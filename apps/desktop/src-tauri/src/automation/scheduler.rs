@@ -18,6 +18,7 @@ use crate::workspace::fs::write_atomic;
 use crate::workspace::projects::is_store_id;
 
 const FIRED_EVENT: &str = "schedule-fired";
+const TRIGGER_FIRED_EVENT: &str = "bot-trigger-fired";
 const FILES_EVENT: &str = "schedule-files-changed";
 const INSTRUCTIONS: &str = "INSTRUCTIONS.md";
 const PROPOSED: &str = "INSTRUCTIONS.proposed.md";
@@ -75,7 +76,7 @@ impl Repeat {
         }
     }
 
-    fn cron(&self) -> AppResult<Option<Cron>> {
+    pub fn cron(&self) -> AppResult<Option<Cron>> {
         let Some(pattern) = self.pattern() else {
             return Ok(None);
         };
@@ -100,6 +101,9 @@ fn upcoming<Tz: TimeZone>(cron: &Cron, after: &DateTime<Tz>, count: usize) -> Ve
 #[serde(rename_all = "camelCase")]
 pub struct ScheduleEntry {
     id: String,
+    // Set on a bot's schedule trigger, whose `id` is the trigger's.
+    #[serde(default)]
+    bot_id: Option<String>,
     repeat: Repeat,
     enabled: bool,
     // Unix ms; due times at or before it are already handled (fired, skipped, or before the schedule was active).
@@ -109,6 +113,7 @@ pub struct ScheduleEntry {
 
 struct Entry {
     id: String,
+    bot_id: Option<String>,
     cron: Option<Cron>,
     enabled: bool,
     after: i64,
@@ -132,6 +137,41 @@ pub struct ScheduleFire {
     kind: FireKind,
 }
 
+#[derive(Clone, Debug, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TriggerFire {
+    bot_id: String,
+    trigger_id: String,
+    due_at: i64,
+    fired_at: i64,
+    kind: FireKind,
+}
+
+enum Fire {
+    Schedule(ScheduleFire),
+    Trigger(TriggerFire),
+}
+
+impl Fire {
+    fn of(entry: &Entry, due_at: i64, fired_at: i64, kind: FireKind) -> Self {
+        match &entry.bot_id {
+            Some(bot_id) => Self::Trigger(TriggerFire {
+                bot_id: bot_id.clone(),
+                trigger_id: entry.id.clone(),
+                due_at,
+                fired_at,
+                kind,
+            }),
+            None => Self::Schedule(ScheduleFire {
+                schedule_id: entry.id.clone(),
+                due_at,
+                fired_at,
+                kind,
+            }),
+        }
+    }
+}
+
 // The frontend's `after` can trail one this loop already advanced, so the later of the two wins. A trailing `after`
 // also means the frontend has not seen the latest fire yet, so its `running: false` is stale and the fire's stands.
 fn merge_entries(current: &[Entry], incoming: Vec<ScheduleEntry>) -> Vec<Entry> {
@@ -146,6 +186,7 @@ fn merge_entries(current: &[Entry], incoming: Vec<ScheduleEntry>) -> Vec<Entry> 
             Entry {
                 after: known.map_or(entry.after, |known| known.after.max(entry.after)),
                 id: entry.id,
+                bot_id: entry.bot_id,
                 cron,
                 enabled: entry.enabled,
                 running: entry.running
@@ -156,7 +197,7 @@ fn merge_entries(current: &[Entry], incoming: Vec<ScheduleEntry>) -> Vec<Entry> 
 }
 
 // However many due times passed since `after` (app closed, Mac asleep), a schedule fires once.
-fn due_fires<Tz: TimeZone>(entries: &mut [Entry], now: &DateTime<Tz>) -> Vec<ScheduleFire> {
+fn due_fires<Tz: TimeZone>(entries: &mut [Entry], now: &DateTime<Tz>) -> Vec<Fire> {
     let now_ms = now.timestamp_millis();
     entries
         .iter_mut()
@@ -182,12 +223,7 @@ fn due_fires<Tz: TimeZone>(entries: &mut [Entry], now: &DateTime<Tz>) -> Vec<Sch
                 FireKind::Run
             };
             entry.running = true;
-            Some(ScheduleFire {
-                schedule_id: entry.id.clone(),
-                due_at: due,
-                fired_at: now_ms,
-                kind,
-            })
+            Some(Fire::of(entry, due, now_ms, kind))
         })
         .collect()
 }
@@ -212,18 +248,33 @@ fn next_due<Tz: TimeZone>(entries: &[Entry], now: &DateTime<Tz>) -> Option<i64> 
         .min()
 }
 
+// Automations and bots' schedule triggers sync their own lists, so one never replaces the other's.
+#[derive(Default)]
+struct Lists {
+    schedules: Vec<Entry>,
+    triggers: Vec<Entry>,
+}
+
 #[derive(Default)]
 pub struct Scheduler {
-    entries: Mutex<Vec<Entry>>,
+    entries: Mutex<Lists>,
     changed: Notify,
     watcher: Mutex<Option<notify::RecommendedWatcher>>,
 }
 
 impl Scheduler {
-    fn tick<Tz: TimeZone>(&self, now: &DateTime<Tz>) -> Option<(Vec<ScheduleFire>, Option<i64>)> {
-        let mut entries = self.entries.lock().ok()?;
-        let fires = due_fires(&mut entries, now);
-        Some((fires, next_due(&entries, now)))
+    fn tick<Tz: TimeZone>(&self, now: &DateTime<Tz>) -> Option<(Vec<Fire>, Option<i64>)> {
+        let mut lists = self.entries.lock().ok()?;
+        let mut fires = due_fires(&mut lists.schedules, now);
+        fires.extend(due_fires(&mut lists.triggers, now));
+        let next = [
+            next_due(&lists.schedules, now),
+            next_due(&lists.triggers, now),
+        ]
+        .into_iter()
+        .flatten()
+        .min();
+        Some((fires, next))
     }
 }
 
@@ -245,7 +296,11 @@ async fn run_loop(app: AppHandle) {
             return;
         };
         for fire in fires {
-            if let Err(error) = app.emit(FIRED_EVENT, &fire) {
+            let sent = match &fire {
+                Fire::Schedule(fire) => app.emit(FIRED_EVENT, fire),
+                Fire::Trigger(fire) => app.emit(TRIGGER_FIRED_EVENT, fire),
+            };
+            if let Err(error) = sent {
                 eprintln!("Could not send a schedule run to the window: {error}");
             }
         }
@@ -267,9 +322,29 @@ pub async fn scheduler_sync(
     entries: Vec<ScheduleEntry>,
 ) -> AppResult<()> {
     {
-        let mut current = state.entries.lock().map_err(poisoned)?;
-        let merged = merge_entries(&current, entries);
-        *current = merged;
+        let mut lists = state.entries.lock().map_err(poisoned)?;
+        let entries = entries
+            .into_iter()
+            .filter(|entry| entry.bot_id.is_none())
+            .collect();
+        lists.schedules = merge_entries(&lists.schedules, entries);
+    }
+    state.changed.notify_one();
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn scheduler_sync_triggers(
+    state: State<'_, Scheduler>,
+    entries: Vec<ScheduleEntry>,
+) -> AppResult<()> {
+    {
+        let mut lists = state.entries.lock().map_err(poisoned)?;
+        let entries = entries
+            .into_iter()
+            .filter(|entry| entry.bot_id.is_some())
+            .collect();
+        lists.triggers = merge_entries(&lists.triggers, entries);
     }
     state.changed.notify_one();
     Ok(())
@@ -544,6 +619,7 @@ mod tests {
     fn entry(repeat: Repeat, after: DateTime<Tz>) -> Entry {
         Entry {
             id: "s1".into(),
+            bot_id: None,
             cron: repeat.cron().unwrap(),
             enabled: true,
             after: after.timestamp_millis(),
@@ -552,6 +628,20 @@ mod tests {
     }
 
     const DAILY_8: Repeat = Repeat::Daily { hour: 8, minute: 0 };
+
+    fn kind_of(fire: &Fire) -> FireKind {
+        match fire {
+            Fire::Schedule(fire) => fire.kind,
+            Fire::Trigger(fire) => fire.kind,
+        }
+    }
+
+    fn due_of(fire: &Fire) -> i64 {
+        match fire {
+            Fire::Schedule(fire) => fire.due_at,
+            Fire::Trigger(fire) => fire.due_at,
+        }
+    }
 
     #[test]
     fn hourly_runs_at_the_minute_of_the_next_hour() {
@@ -673,8 +763,11 @@ mod tests {
         let now = local(2026, 6, 10, 8, 0) + chrono::Duration::milliseconds(300);
         let fires = due_fires(&mut entries, &now);
         assert_eq!(fires.len(), 1);
-        assert_eq!(fires[0].kind, FireKind::Run);
-        assert_eq!(fires[0].due_at, local(2026, 6, 10, 8, 0).timestamp_millis());
+        assert_eq!(kind_of(&fires[0]), FireKind::Run);
+        assert_eq!(
+            due_of(&fires[0]),
+            local(2026, 6, 10, 8, 0).timestamp_millis()
+        );
         assert!(due_fires(&mut entries, &(now + chrono::Duration::seconds(30))).is_empty());
     }
 
@@ -684,8 +777,11 @@ mod tests {
         let now = local(2026, 6, 10, 12, 0);
         let fires = due_fires(&mut entries, &now);
         assert_eq!(fires.len(), 1);
-        assert_eq!(fires[0].kind, FireKind::RunLate);
-        assert_eq!(fires[0].due_at, local(2026, 6, 10, 8, 0).timestamp_millis());
+        assert_eq!(kind_of(&fires[0]), FireKind::RunLate);
+        assert_eq!(
+            due_of(&fires[0]),
+            local(2026, 6, 10, 8, 0).timestamp_millis()
+        );
         assert_eq!(entries[0].after, now.timestamp_millis());
         assert!(due_fires(&mut entries, &now).is_empty());
         assert_eq!(
@@ -703,7 +799,7 @@ mod tests {
         entries[0].running = true;
         let fires = due_fires(&mut entries, &local(2026, 6, 10, 10, 0));
         assert_eq!(fires.len(), 1);
-        assert_eq!(fires[0].kind, FireKind::SkippedRunning);
+        assert_eq!(kind_of(&fires[0]), FireKind::SkippedRunning);
         assert!(due_fires(&mut entries, &local(2026, 6, 10, 10, 0)).is_empty());
     }
 
@@ -731,6 +827,7 @@ mod tests {
         }];
         let incoming = |after| ScheduleEntry {
             id: "s1".into(),
+            bot_id: None,
             repeat: DAILY_8,
             enabled: true,
             after,
@@ -761,6 +858,61 @@ mod tests {
             serde_json::to_string(&fire).unwrap(),
             r#"{"scheduleId":"s1","dueAt":1,"firedAt":2,"kind":"skippedRunning"}"#
         );
+    }
+
+    #[test]
+    fn a_bot_trigger_fires_as_a_trigger_and_serializes_with_its_bot() {
+        let mut entries = [Entry {
+            id: "t1".into(),
+            bot_id: Some("b1".into()),
+            ..entry(DAILY_8, local(2026, 6, 9, 9, 0))
+        }];
+        let fires = due_fires(&mut entries, &local(2026, 6, 10, 8, 0));
+        let [Fire::Trigger(fire)] = fires.as_slice() else {
+            panic!("expected one trigger fire");
+        };
+        assert_eq!(
+            serde_json::to_value(fire).unwrap(),
+            serde_json::json!({
+                "botId": "b1",
+                "triggerId": "t1",
+                "dueAt": local(2026, 6, 10, 8, 0).timestamp_millis(),
+                "firedAt": local(2026, 6, 10, 8, 0).timestamp_millis(),
+                "kind": "run"
+            })
+        );
+    }
+
+    #[test]
+    fn schedules_and_triggers_sync_without_replacing_each_other() {
+        let scheduler = Scheduler::default();
+        let wire = |id: &str, bot: Option<&str>| ScheduleEntry {
+            id: id.into(),
+            bot_id: bot.map(Into::into),
+            repeat: DAILY_8,
+            enabled: true,
+            after: local(2026, 6, 9, 9, 0).timestamp_millis(),
+            running: false,
+        };
+        {
+            let mut lists = scheduler.entries.lock().unwrap();
+            lists.schedules = merge_entries(&lists.schedules, vec![wire("s1", None)]);
+            lists.triggers = merge_entries(&lists.triggers, vec![wire("t1", Some("b1"))]);
+        }
+        let (fires, next) = scheduler.tick(&local(2026, 6, 10, 8, 0)).unwrap();
+        assert_eq!(fires.len(), 2);
+        assert!(matches!(fires[0], Fire::Schedule(_)));
+        assert!(matches!(fires[1], Fire::Trigger(_)));
+        assert_eq!(next, Some(local(2026, 6, 11, 8, 0).timestamp_millis()));
+    }
+
+    #[test]
+    fn an_entry_without_a_bot_reads_as_an_automation() {
+        let entry: ScheduleEntry = serde_json::from_str(
+            r#"{"id":"s1","repeat":{"type":"manual"},"enabled":true,"after":0,"running":false}"#,
+        )
+        .unwrap();
+        assert_eq!(entry.bot_id, None);
     }
 
     #[test]

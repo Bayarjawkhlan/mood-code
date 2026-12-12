@@ -159,7 +159,7 @@ export const ScheduleDialog = ({ schedule, withTemplate = false, onClose, onCrea
       onClose()
     } catch (error) {
       const detail = String(error)
-      toast.error(t`Could not save the schedule: ${detail}`)
+      toast.error(t`Could not save the automation: ${detail}`)
       setIsSaving(false)
     }
   }
@@ -176,7 +176,7 @@ export const ScheduleDialog = ({ schedule, withTemplate = false, onClose, onCrea
           <DialogHeader>
             <div className='flex items-center gap-2 pr-8'>
               <DialogTitle className='flex-1'>
-                {schedule ? <Trans>Edit schedule</Trans> : <Trans>New schedule</Trans>}
+                {schedule ? <Trans>Edit automation</Trans> : <Trans>New automation</Trans>}
               </DialogTitle>
               {schedule ? null : (
                 <TemplateMenu
@@ -213,7 +213,7 @@ export const ScheduleDialog = ({ schedule, withTemplate = false, onClose, onCrea
               id='schedule-description'
               required
               value={description}
-              placeholder={t`What this schedule is for`}
+              placeholder={t`What this automation is for`}
               onChange={(event) => setDescription(event.target.value)}
             />
           </div>

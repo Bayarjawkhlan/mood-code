@@ -39,6 +39,9 @@ export type OsPermission = {
 
 export type DirEntry = { name: string; path: string; isDir: boolean; isIgnored: boolean }
 export type ResolvedPath = { path: string; isDir: boolean }
+
+// `title` is an HTML page's `<title>`; `text` is sent for Markdown files only.
+export type PreviewInfo = { size: number; modifiedMs: number; title: string | null; text: string | null }
 // `to` equals `from` when a move had nothing to do: the item was already in that folder.
 export type MovedPath = { from: string; to: string }
 // `path` is relative to the project folder, with `/` separators.
@@ -57,6 +60,8 @@ export type GitBranch = {
   ahead: number
   behind: number
   committedAt: number
+  // The checkout that has the branch, when one does: the repository's own folder or one of its worktrees.
+  worktreePath: string | null
 }
 // `defaultBranch`: what the remote's HEAD points at, else a local main or master.
 export type GitBranches = { current: string | null; defaultBranch: string | null; branches: Array<GitBranch> }
@@ -139,7 +144,14 @@ type SubThreadWake = 'now' | 'afterTurn' | 'off'
 
 export type SubThreadResultPost = { text: string; wake: SubThreadWake }
 
-type ThreadToolName = 'thread_create' | 'thread_send' | 'thread_read' | 'thread_wait' | 'thread_list'
+type ThreadToolName =
+  | 'thread_create'
+  | 'thread_send'
+  | 'thread_read'
+  | 'thread_wait'
+  | 'thread_list'
+  | 'bot_trigger_create'
+  | 'bot_trigger_list'
 
 export type ThreadToolCall = { callId: number; threadId: string; tool: ThreadToolName; args: unknown }
 
@@ -510,6 +522,25 @@ export type ProviderInstanceStatus = {
   checkedAt: number
   // Ollama instances only: what its server says. `signInCommand` then holds the command for the next setup step.
   ollama?: OllamaStatus | null
+  update?: CliUpdate | null
+}
+
+export type CliInstallMethod =
+  | { type: 'homebrew'; name: string; cask: boolean }
+  | { type: 'npm'; package: string }
+  | { type: 'pnpm'; package: string }
+  | { type: 'bun'; package: string }
+  | { type: 'claudeNative' }
+  | { type: 'uv'; tool: string }
+  | { type: 'unknown' }
+
+export type CliUpdate = {
+  latest: string
+  method: CliInstallMethod
+  command: string
+  // False for an unknown install: `command` is only a suggestion to copy.
+  runnable: boolean
+  skipped: boolean
 }
 
 type OllamaSetup = 'notInstalled' | 'notRunning' | 'noModels' | 'ready'
@@ -645,7 +676,112 @@ export type OpenSessionRequest = {
   simulators: boolean
   // Whether the thread's agent gets the thread tools (thread_create, thread_send, thread_read, thread_wait, thread_list).
   threads: boolean
+  // Set on a bot's chat and its workers; Rust puts the bot's soul and memory in front of the prompts.
+  bot?: BotRequest
 }
+
+type BotRole = 'chat' | 'worker'
+type BotRequest = { botId: string; role: BotRole }
+export type BotTemplate = 'maintainer' | 'reviewer' | 'blank'
+type BotProject = { id: string; name: string; path: string }
+// `homeFolder` may start with `~/`; Rust stores it expanded.
+export type BotSettings = {
+  name: string
+  instanceId: string
+  model: string | null
+  homeFolder: string
+  projects: Array<BotProject>
+  accessOwner: Access
+  accessOthersMax: Access
+}
+export type GithubEvent =
+  | 'ciFailed'
+  | 'pullRequestOpened'
+  | 'reviewRequested'
+  | 'issueOpened'
+  | 'issueLabeled'
+  | 'mentioned'
+// A `github` trigger needs at least one `owner/name`; Rust keeps `branch` only for CI and pull requests and requires
+// `label` for Issue labeled.
+export type TriggerWhen =
+  | { type: 'schedule'; repeat: Repeat }
+  | { type: 'github'; event: GithubEvent; repos: Array<string>; branch: string | null; label: string | null }
+// `chat` posts into the bot's chat; the others start a worker in one of the bot's projects.
+export type WorkIn =
+  | { type: 'chat' }
+  | { type: 'worktree'; projectId: string }
+  | { type: 'checkout'; projectId: string }
+// `anchorAt` (Unix ms): due times at or before it are handled; Rust moves it on create, a new `when` and resume.
+export type Trigger = {
+  id: string
+  name: string
+  when: TriggerWhen
+  prompt: string
+  workIn: WorkIn
+  access: Access
+  enabled: boolean
+  anchorAt: number
+  createdAt: number
+}
+export type TriggerDraft = Pick<Trigger, 'name' | 'when' | 'prompt' | 'workIn' | 'access' | 'enabled'>
+type BotChannel = 'github'
+// `maxAccess` never exceeds the bot's `accessOthersMax`; Rust lowers it when that drops.
+export type Asker = { login: string; channels: Array<BotChannel>; maxAccess: Access; canAskFor: string }
+type GithubChannel = { enabled: boolean; repos: Array<string> }
+export type AccessDraft = { askers: Array<Asker>; github: GithubChannel }
+type ChannelState = 'off' | 'paused' | 'listening' | 'signedOut' | 'rateLimited' | 'error'
+// `login` is the gh account replies post as; times are Unix ms.
+export type ChannelStatus = {
+  state: ChannelState
+  login: string | null
+  checkedAt: number | null
+  resumesAt: number | null
+  message: string | null
+}
+type ActivityKind = 'dropped' | 'received' | 'triggerFired' | 'answered' | 'notAnswered' | 'replyFailed'
+// `reference` is `owner/name#number`; `detail` is the trigger's name, the reply's URL or the error.
+export type BotActivity = {
+  at: number
+  kind: ActivityKind
+  login: string | null
+  reference: string
+  url: string
+  detail: string | null
+}
+// A GitHub request that passed Who can ask (or an event for a trigger), handed to the web view once. `prompt` is what
+// the agent gets, with the outside text wrapped as untrusted; `text` is the person's own words for the chat.
+export type ChannelRequest = {
+  id: string
+  botId: string
+  triggerId: string | null
+  event: GithubEvent
+  requester: string | null
+  asker: 'owner' | 'asker' | null
+  access: Access
+  repo: string
+  number: number | null
+  url: string
+  text: string | null
+  prompt: string
+  reply: boolean
+  receivedAt: number
+  state: 'queued' | 'delivered' | 'answered' | 'notAnswered'
+}
+// `folder` holds SOUL.md, MEMORY.md and memory/ in the Memory vault; `purpose` is SOUL.md's first line of prose.
+export type Bot = Omit<BotSettings, 'homeFolder'> & {
+  id: string
+  handle: string
+  homeFolder: string
+  paused: boolean
+  createdAt: number
+  folder: string
+  purpose: string | null
+  triggers: Array<Trigger>
+  askers: Array<Asker>
+  github: GithubChannel
+}
+// `name` is relative to the bot's folder: `SOUL.md`, `MEMORY.md` or `memory/<file>.md`.
+export type BotFile = { name: string; path: string; lines: number; title: string | null }
 
 type MemoryProject = { name: string; path: string }
 export type MemoryRequest = { project: MemoryProject | null }
@@ -875,10 +1011,19 @@ export type Repeat =
   | { type: 'weekdays'; hour: number; minute: number }
   | { type: 'weekly'; weekday: number; hour: number; minute: number }
   | { type: 'custom'; cron: string }
-// `after` (Unix ms): due times at or before it are already handled.
-export type ScheduleEntry = { id: string; repeat: Repeat; enabled: boolean; after: number; running: boolean }
+// `after` (Unix ms): due times at or before it are already handled. A bot's trigger sets `botId`, and `id` is the
+// trigger's.
+export type ScheduleEntry = {
+  id: string
+  botId?: string
+  repeat: Repeat
+  enabled: boolean
+  after: number
+  running: boolean
+}
 type ScheduleFireKind = 'run' | 'runLate' | 'skippedRunning'
 export type ScheduleFire = { scheduleId: string; dueAt: number; firedAt: number; kind: ScheduleFireKind }
+export type TriggerFire = { botId: string; triggerId: string; dueAt: number; firedAt: number; kind: ScheduleFireKind }
 export type ScheduleFiles = { instructions: string; proposed: string | null }
 export type ImportableTask = { folder: string; name: string; description: string; instructions: string }
 
@@ -902,9 +1047,10 @@ export type Skill = {
   links: Array<string>
   // Other real SKILL.md files with the same name.
   copies: Array<string>
+  manualOnly: boolean
 }
 
-export type SkillFolder = {
+type SkillFolder = {
   path: string
   agent: SkillAgent
   source: SkillSource
@@ -931,6 +1077,129 @@ export type InspectedSkill = {
 }
 
 export type SkillInspection = { id: string; source: string; skills: Array<InspectedSkill> }
+
+export type HubAgentId =
+  | 'claude'
+  | 'codex'
+  | 'antigravity'
+  | 'cursor'
+  | 'opencode'
+  | 'copilot'
+  | 'hermes'
+  | 'openclaw'
+  | 'gemini'
+  | 'qwen'
+  | 'kiro'
+
+export type HubAgent = {
+  id: HubAgentId
+  tag: string
+  name: string
+  home: string
+  skills: string | null
+  readsSharedSkills: boolean
+  instructions: string | null
+  hooks: boolean
+  mcp: string | null
+}
+
+export type HubAgents = { home: string; shared: string; agents: Array<HubAgent> }
+
+export type HubFormat = 'markdown' | 'json' | 'jsonc' | 'json5' | 'toml' | 'yaml'
+
+export type HookFormat = 'claude' | 'cursor' | 'copilot' | 'antigravity' | 'hermes'
+
+export type ProblemKind =
+  | 'sharedInstructionsMissing'
+  | 'skillsNotLinked'
+  | 'skillCopies'
+  | 'instructionsNotShared'
+  | 'mcpMissing'
+  | 'hooksNotShared'
+
+export type SyncProblem = {
+  kind: ProblemKind
+  fixable: boolean
+  items: Array<{ agent: HubAgentId; names: Array<string> }>
+  source: HubAgentId | null
+}
+
+export type SyncRatio = { using: number; of: number }
+
+export type SyncCheck = {
+  shared: { path: string; skills: number; instructionFiles: number; hookScripts: number; mcpServers: number }
+  agents: Array<{ id: HubAgentId; problems: number }>
+  skills: SyncRatio
+  instructions: SyncRatio
+  hooks: SyncRatio
+  problems: Array<SyncProblem>
+  checkedAt: number
+}
+
+export type DiffLine = { kind: 'same' | 'add' | 'remove' | 'gap'; text: string }
+
+export type PlanOp =
+  | { type: 'create'; path: string; agent: HubAgentId | null; diff: Array<DiffLine> }
+  | { type: 'link'; path: string; target: string; agent: HubAgentId }
+  | { type: 'replace'; path: string; target: string; agent: HubAgentId }
+  | { type: 'edit'; path: string; agent: HubAgentId | null; diff: Array<DiffLine> }
+
+export type SyncPlan = { id: string; ops: Array<PlanOp>; skipped: Array<{ path: string; reason: string }> }
+
+export type OpResult = { path: string; error: string | null }
+
+export type HubSection = 'instructions' | 'hooks' | 'configs'
+
+type FileGroupKind =
+  | { type: 'shared' }
+  | { type: 'profiles' }
+  | { type: 'agent'; agent: HubAgentId }
+  | { type: 'agentHome' }
+  | { type: 'projects' }
+
+export type HubFile = {
+  path: string
+  exists: boolean
+  readers: Array<HubAgentId>
+  project: { id: string; name: string } | null
+  pointer: string | null
+  mcp: number | null
+  hooks: number | null
+  hookFormat: HookFormat | null
+  isSource: boolean
+}
+
+export type FileGroup = { kind: FileGroupKind; folder: string | null; files: Array<HubFile> }
+
+// `version` is a hash of the bytes on disk, or `missing`; a save names the version it started from.
+export type HubText = { path: string; text: string; version: string; format: HubFormat; exists: boolean }
+
+export type WriteOutcome =
+  | { type: 'saved'; version: string; backup: string | null }
+  | { type: 'conflict'; version: string }
+  | { type: 'invalid'; message: string; line: number | null }
+
+export type HookTest = { exitCode: number | null; output: string; timedOut: boolean }
+
+export type OffHook = { id: string; event: string; entry: unknown }
+
+export type McpTransport = 'stdio' | 'http'
+
+export type McpServer = {
+  name: string
+  transport: McpTransport
+  command: string | null
+  args: Array<string>
+  url: string | null
+  env: Record<string, string>
+  headers: Record<string, string>
+}
+
+export type McpRow = {
+  name: string
+  entries: Array<{ agent: HubAgentId | null; file: string; server: McpServer }>
+  state: 'ok' | 'signIn' | 'error'
+}
 
 // Mirrors QuitMode in src-tauri/src/menu.rs.
 export type QuitMode = 'immediately' | 'hold' | 'ask'
@@ -1152,6 +1421,60 @@ export type HandoffRequest = {
   interrupted: string | null
 }
 
+export const CLI_SOURCES = ['claude', 'codex', 'opencode', 'cursor', 'gemini', 'antigravity'] as const
+
+export type CliSource = (typeof CLI_SOURCES)[number]
+
+// `snippet` marks where the query matched between \u0002 and \u0003; null without a query.
+export type FoundSession = {
+  source: CliSource
+  id: string
+  title: string
+  firstPrompt: string
+  cwd: string | null
+  cwdExists: boolean
+  branch: string | null
+  model: string | null
+  turns: number
+  startedAt: number | null
+  updatedAt: number
+  configDir: string | null
+  canResume: boolean
+  snippet: string | null
+}
+
+type CliSourceInfo = { source: CliSource; supported: boolean; canResume: boolean }
+
+export type CliHistorySearch = {
+  sessions: Array<FoundSession>
+  counts: Array<{ source: CliSource; count: number }>
+  total: number
+  sources: Array<CliSourceInfo>
+  indexing: boolean
+}
+
+export type TranscriptEntry =
+  | { type: 'prompt'; text: string; at: number | null }
+  | { type: 'reply'; text: string }
+  | { type: 'tool'; name: string; detail: string }
+
+export type CliTranscript = {
+  source: CliSource
+  id: string
+  title: string | null
+  cwd: string | null
+  cwdExists: boolean
+  branch: string | null
+  model: string | null
+  startedAt: number | null
+  updatedAt: number | null
+  turns: number
+  configDir: string | null
+  canResume: boolean
+  entries: Array<TranscriptEntry>
+  truncated: boolean
+}
+
 export const ipc = {
   fontsList: () => invoke<Array<FontFamily>>('fonts_list'),
   themesSearch: (query: string, sort: ThemeSort) => invoke<Array<ThemeExtension>>('themes_search', { query, sort }),
@@ -1252,6 +1575,11 @@ export const ipc = {
     invoke<void>('pr_action', { repo, number, action, root }),
   projectIcon: (root: string) => invoke<FoundIcon | null>('project_icon', { root }),
   imageDataUrl: (path: string) => invoke<string>('image_data_url', { path }),
+  // `root` is the thread's folder: only files inside it are read, served to previews or opened.
+  previewRead: (root: string, path: string) => invoke<PreviewInfo>('preview_read', { root, path }),
+  previewOpen: (root: string, path: string) => invoke<void>('preview_open', { root, path }),
+  previewExport: (root: string, path: string, destination: string) =>
+    invoke<void>('preview_export', { root, path, destination }),
   saveProjectIcon: (projectId: string, dataUrl: string) => invoke<string>('save_project_icon', { projectId, dataUrl }),
   readProjectIcon: (projectId: string) => invoke<string | null>('read_project_icon', { projectId }),
   removeProjectIcon: (projectId: string) => invoke<void>('remove_project_icon', { projectId }),
@@ -1308,10 +1636,23 @@ export const ipc = {
     invoke<ProviderInstance>('provider_set_env', { id, vars }),
   providerSetModels: (id: string, models: ModelPrefs) =>
     invoke<ProviderInstance>('provider_set_models', { id, models }),
+  // Fetches the latest versions older than `maxAgeSecs`; true when any changed, so statuses need detecting again.
+  cliUpdatesCheck: (ids: Array<string> | null, maxAgeSecs: number) =>
+    invoke<boolean>('cli_updates_check', { ids, maxAgeSecs }),
+  cliUpdateSkip: (kind: AgentKind, version: string | null) => invoke<void>('cli_update_skip', { kind, version }),
   usageRead: (account: AccountRef) => invoke<UsageRead>('usage_read', { account }),
   // Reads the agent CLIs' logs; `refresh` re-reads new or changed files, otherwise the last scan is reused.
   usageDashboard: (range: UsageRange, provider: AgentKind | null, refresh: boolean) =>
     invoke<UsageDashboard>('usage_dashboard', { range, provider, refresh }),
+  // `exclude` holds the CLI session ids of Mood Code's own threads, which are neither listed nor counted.
+  cliHistorySearch: (query: string, source: CliSource | null, exclude: Array<string>) =>
+    invoke<CliHistorySearch>('cli_history_search', { query, source, exclude }),
+  cliHistoryTranscript: (source: CliSource, id: string) =>
+    invoke<CliTranscript>('cli_history_transcript', { source, id }),
+  // Refreshes the index and watches the CLIs' folders until `cliHistoryUnwatch`; `cli-history-changed` fires after.
+  cliHistoryWatch: () => invoke<void>('cli_history_watch'),
+  cliHistoryUnwatch: () => invoke<void>('cli_history_unwatch'),
+  onCliHistoryChanged: (handler: () => void) => listen<null>('cli-history-changed', () => handler()),
   // Returns when the resume fires (Unix ms): a minute after `resetsAt`, or after now when that has passed.
   limitResumeSet: (threadId: string, resetsAt: number) => invoke<number>('limit_resume_set', { threadId, resetsAt }),
   limitResumeClear: (threadId: string) => invoke<void>('limit_resume_clear', { threadId }),
@@ -1443,6 +1784,8 @@ export const ipc = {
     getCurrentWebviewWindow().onCloseRequested(handler),
   windowDestroy: () => getCurrentWebviewWindow().destroy(),
   schedulerSync: (entries: Array<ScheduleEntry>) => invoke<void>('scheduler_sync', { entries }),
+  // Bots' schedule triggers, kept apart from the automations so neither sync replaces the other.
+  schedulerSyncTriggers: (entries: Array<ScheduleEntry>) => invoke<void>('scheduler_sync_triggers', { entries }),
   // Rejects with a message when a custom cron pattern is invalid; empty for a manual repeat.
   schedulePreview: (repeat: Repeat, count: number) => invoke<Array<number>>('schedule_preview', { repeat, count }),
   // Creates the folder with an empty INSTRUCTIONS.md when missing and starts watching it.
@@ -1471,6 +1814,30 @@ export const ipc = {
     invoke<Array<string>>('skills_install', { id, keys, project, replace }),
   skillsDiscard: (id: string) => invoke<void>('skills_discard', { id }),
   onSkillsChanged: (handler: () => void) => listen<null>('skills-changed', () => handler()),
+  hubAgents: () => invoke<HubAgents>('hub_agents'),
+  hubSyncCheck: () => invoke<SyncCheck>('hub_sync_check'),
+  // Plans hold no writes; only `hubSyncApply` with the plan's id writes, after the user approved it.
+  hubSyncPlan: (kinds: Array<ProblemKind>) => invoke<SyncPlan>('hub_sync_plan', { kinds }),
+  hubMcpPlan: (server: McpServer, agents: Array<HubAgentId>) => invoke<SyncPlan>('hub_mcp_plan', { server, agents }),
+  hubSyncApply: (id: string) => invoke<Array<OpResult>>('hub_sync_apply', { id }),
+  hubFiles: (section: HubSection, projects: Array<SkillProjectRef>) =>
+    invoke<Array<FileGroup>>('hub_files', { section, projects }),
+  hubRead: (path: string) => invoke<HubText>('hub_read', { path }),
+  hubVersion: (path: string) => invoke<string>('hub_version', { path }),
+  hubWrite: (path: string, text: string, base: string) => invoke<WriteOutcome>('hub_write', { path, text, base }),
+  hubRestore: (path: string, backup: string) => invoke<WriteOutcome>('hub_restore', { path, backup }),
+  hubSkillFiles: (dir: string) => invoke<Array<string>>('hub_skill_files', { dir }),
+  hubSkillCreate: (name: string) => invoke<string>('hub_skill_create', { name }),
+  hubHookTest: (command: string, event: string, timeout: number | null) =>
+    invoke<HookTest>('hub_hook_test', { command, event, timeout }),
+  hubHooksOff: (path: string) => invoke<Array<OffHook>>('hub_hooks_off', { path }),
+  hubHooksOffSet: (path: string, hooks: Array<OffHook>) => invoke<void>('hub_hooks_off_set', { path, hooks }),
+  hubMcpList: () => invoke<Array<McpRow>>('hub_mcp_list'),
+  // Watches every registry file; `hub-changed` carries the paths that changed.
+  hubWatch: () => invoke<void>('hub_watch'),
+  hubUnwatch: () => invoke<void>('hub_unwatch'),
+  onHubChanged: (handler: (paths: Array<string>) => void) =>
+    listen<Array<string>>('hub-changed', (event) => handler(event.payload)),
   onScheduleFired: (handler: (fire: ScheduleFire) => void) =>
     listen<ScheduleFire>('schedule-fired', (event) => handler(event.payload)),
   onScheduleFilesChanged: (handler: (scheduleId: string) => void) =>
@@ -1493,6 +1860,41 @@ export const ipc = {
   memoryUndoChange: (id: string) => invoke<MemoryUndo>('memory_undo_change', { id }),
   // Runs the curator once; resolves to the changes it made, usually none.
   memoryCurate: (request: CurateRequest) => invoke<Array<MemoryChange>>('memory_curate', { request }),
+  botsList: () => invoke<Array<Bot>>('bots_list'),
+  botsCreate: (settings: BotSettings, template: BotTemplate) => invoke<Bot>('bots_create', { settings, template }),
+  // A new name gives a new handle, and the bot's folder moves with it.
+  botsUpdate: (id: string, settings: BotSettings) => invoke<Bot>('bots_update', { id, settings }),
+  botsSetPaused: (id: string, paused: boolean) => invoke<void>('bots_set_paused', { id, paused }),
+  // Moves the soul and memory to the Trash; the home folder stays.
+  botsDelete: (id: string) => invoke<void>('bots_delete', { id }),
+  botsFiles: (id: string) => invoke<Array<BotFile>>('bots_files', { id }),
+  botsReadFile: (id: string, name: string) => invoke<string>('bots_read_file', { id, name }),
+  // With `base`, a file that changed on disk since it was read is refused ("… changed on disk") instead of replaced.
+  botsWriteFile: (id: string, name: string, text: string, base: string | null) =>
+    invoke<void>('bots_write_file', { id, name, text, base }),
+  onBotsChanged: (handler: () => void) => listen<null>('bots-changed', () => handler()),
+  // A null trigger id creates one. Rust checks the draft: a real schedule, a prompt, one of the bot's projects.
+  botsTriggerSave: (botId: string, triggerId: string | null, draft: TriggerDraft) =>
+    invoke<Trigger>('bots_trigger_save', { botId, triggerId, draft }),
+  botsTriggerSetEnabled: (botId: string, triggerId: string, enabled: boolean) =>
+    invoke<Trigger>('bots_trigger_set_enabled', { botId, triggerId, enabled }),
+  botsTriggerDelete: (botId: string, triggerId: string) => invoke<void>('bots_trigger_delete', { botId, triggerId }),
+  onBotTriggerFired: (handler: (fire: TriggerFire) => void) =>
+    listen<TriggerFire>('bot-trigger-fired', (event) => handler(event.payload)),
+  // Rust checks every login and repository and caps each person at the bot's access for others.
+  botsAccessSave: (id: string, draft: AccessDraft) => invoke<Bot>('bots_access_save', { id, draft }),
+  // By bot id.
+  botsGithubStatus: () => invoke<Record<string, ChannelStatus>>('bots_github_status'),
+  botsGithubCheckNow: () => invoke<void>('bots_github_check_now'),
+  onBotsGithubChanged: (handler: () => void) => listen<null>('bots-github-changed', () => handler()),
+  // Newest first.
+  botsActivity: (botId: string) => invoke<Array<BotActivity>>('bots_activity', { botId }),
+  // Each queued request comes out once.
+  botsRequestsTake: () => invoke<Array<ChannelRequest>>('bots_requests_take'),
+  onBotRequests: (handler: () => void) => listen<null>('bot-requests', () => handler()),
+  // `text` null when the turn did not finish; posts only once per request. Resolves to the comment's URL.
+  botsGithubReply: (requestId: string, text: string | null) =>
+    invoke<string | null>('bots_github_reply', { requestId, text }),
   remoteStatus: () => invoke<RemoteStatus>('remote_status'),
   // Saves remote.json and starts, restarts or stops the server to match.
   remoteConfigure: (patch: RemoteConfigPatch) => invoke<RemoteStatus>('remote_configure', { patch }),

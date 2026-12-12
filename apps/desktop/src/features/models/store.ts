@@ -1,8 +1,9 @@
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { create } from 'zustand'
-import { useSettingsDialog } from '@/features/settings/store'
+import { useSettingsPage } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
+import { leaveFullPage } from '@/features/shell/utils'
 import { commandTabKey, openCommandTab } from '@/features/terminal/utils'
 import { ipc } from '@/lib/ipc'
 import type {
@@ -32,6 +33,7 @@ type ProvidersStore = {
   usage: Record<string, InstanceUsage>
   usageLoading: Record<string, boolean>
   lastChoice: ModelChoice | null
+  waitingUpdates: Array<string>
   load: () => Promise<void>
   detect: (ids?: Array<string>, options?: { quiet?: boolean }) => Promise<Array<ProviderInstanceStatus>>
   create: (draft: ProviderInstanceDraft) => Promise<ProviderInstance>
@@ -80,6 +82,7 @@ export const useProviders = create<ProvidersStore>()((set, get) => ({
   usage: {},
   usageLoading: {},
   lastChoice: null,
+  waitingUpdates: [],
 
   load: async () => {
     const [kinds, instances] = await Promise.all([ipc.providersKinds(), ipc.providersList()])
@@ -307,7 +310,7 @@ const watchSignIn = (instance: ProviderInstance) => {
       const { displayName } = instance
       toast.success(status?.ollama ? t`${displayName} is ready` : t`${displayName} is signed in`, {
         description: status?.email ?? undefined,
-        action: { label: t`Open Providers`, onClick: () => useSettingsDialog.getState().open('accounts') }
+        action: { label: t`Open Providers`, onClick: () => useSettingsPage.getState().open('accounts') }
       })
       return
     }
@@ -328,7 +331,7 @@ export const signInInTerminal = (instance: ProviderInstance, command: string) =>
         .catch(() => undefined)
   })
   useLayout.getState().setTerminalOpen(true)
-  useSettingsDialog.getState().close()
+  leaveFullPage()
   watchSignIn(instance)
 }
 

@@ -2,10 +2,13 @@ mod agents;
 mod app;
 mod appearance;
 mod automation;
+mod bots;
+mod cli_history;
 mod environments;
 mod error;
 mod formatter;
 mod git;
+mod hub;
 mod lsp;
 pub mod memory;
 mod orchestration;
@@ -22,6 +25,7 @@ mod workspace;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let providers = providers::Providers::default();
+    let cli_updates = providers::updates::CliUpdates::default();
     let remote = remote::Remote::default();
     let environments = environments::Environments::default();
     let builder = tauri::Builder::default()
@@ -33,8 +37,14 @@ pub fn run() {
         .manage(agents::RunsState::default())
         .manage(agents::SessionHost::new(providers.clone()))
         .manage(providers.clone())
+        .manage(cli_updates.clone())
         .manage(providers::usage::scan::UsageLogs::default())
         .manage(workspace::fs::WatcherState::default())
+        .manage(workspace::preview::Previews::default())
+        .register_asynchronous_uri_scheme_protocol(
+            workspace::preview::SCHEME,
+            workspace::preview::handle,
+        )
         .manage(voice::VoiceState::default())
         .manage(plugins::Plugins::default())
         .manage(lsp::LanguageServers::default())
@@ -46,7 +56,10 @@ pub fn run() {
         .manage(app::menu::QuitState::default())
         .manage(automation::scheduler::Scheduler::default())
         .manage(memory::Memory::default())
+        .manage(bots::Bots::default())
+        .manage(bots::GithubChannels::default())
         .manage(skills::Skills::default())
+        .manage(hub::Hub::default())
         .manage(appearance::fonts::Fonts::default())
         .manage(git::source_control::GitProbe::default())
         .manage(automation::limit_resume::LimitResumes::default())
@@ -55,6 +68,7 @@ pub fn run() {
         .manage(remote.clone())
         .manage(environments.clone())
         .manage(orchestration::Orchestration::default())
+        .manage(cli_history::CliHistory::default())
         .on_window_event(terminal::on_window_event)
         .on_window_event(workspace::fs::on_window_event)
         .on_window_event(lsp::on_window_event)
@@ -67,6 +81,7 @@ pub fn run() {
         .setup(move |app| {
             app::window::create_main(app.handle())?;
             providers.init(&app::store::data_dir(app.handle())?);
+            cli_updates.init(&app::store::data_dir(app.handle())?);
             agents::host::prune_stale_images(app.handle());
             app::tray::setup(app.handle())?;
             #[cfg(target_os = "macos")]
@@ -77,6 +92,8 @@ pub fn run() {
             remote.init(app.handle(), app::store::data_dir(app.handle())?);
             environments.init(app.handle(), app::store::data_dir(app.handle())?);
             orchestration::init(app.handle());
+            cli_history::start(app.handle());
+            bots::start_channels(app.handle());
             Ok(())
         });
     #[cfg(target_os = "macos")]
@@ -165,8 +182,29 @@ pub fn run() {
             skills::skills_inspect,
             skills::skills_install,
             skills::skills_discard,
+            hub::hub_agents,
+            hub::hub_sync_check,
+            hub::hub_sync_plan,
+            hub::hub_mcp_plan,
+            hub::hub_sync_apply,
+            hub::hub_files,
+            hub::hub_read,
+            hub::hub_version,
+            hub::hub_write,
+            hub::hub_restore,
+            hub::hub_skill_files,
+            hub::hub_skill_create,
+            hub::hub_hook_test,
+            hub::hub_hooks_off,
+            hub::hub_hooks_off_set,
+            hub::hub_mcp_list,
+            hub::hub_watch,
+            hub::hub_unwatch,
             workspace::projects::project_icon,
             workspace::projects::image_data_url,
+            workspace::preview::preview_read,
+            workspace::preview::preview_open,
+            workspace::preview::preview_export,
             workspace::projects::scratch_dir,
             workspace::projects::scratch_remove,
             workspace::projects::save_project_icon,
@@ -200,10 +238,16 @@ pub fn run() {
             providers::provider_delete,
             providers::provider_set_env,
             providers::provider_set_models,
+            providers::updates::cli_updates_check,
+            providers::updates::cli_update_skip,
             providers::accounts::accounts_detect,
             providers::accounts::account_inspect,
             providers::usage::usage_read,
             providers::usage::dashboard::usage_dashboard,
+            cli_history::cli_history_search,
+            cli_history::cli_history_transcript,
+            cli_history::cli_history_watch,
+            cli_history::cli_history_unwatch,
             automation::limit_resume::limit_resume_set,
             automation::limit_resume::limit_resume_clear,
             git::snapshots::snapshot_take,
@@ -230,6 +274,7 @@ pub fn run() {
             workspace::search::search_start,
             workspace::search::search_cancel,
             automation::scheduler::scheduler_sync,
+            automation::scheduler::scheduler_sync_triggers,
             automation::scheduler::schedule_preview,
             automation::scheduler::schedule_dir,
             automation::scheduler::schedule_files,
@@ -274,6 +319,23 @@ pub fn run() {
             memory::memory_changes,
             memory::memory_undo_change,
             memory::memory_curate,
+            bots::bots_list,
+            bots::bots_create,
+            bots::bots_update,
+            bots::bots_set_paused,
+            bots::bots_delete,
+            bots::bots_files,
+            bots::bots_read_file,
+            bots::bots_write_file,
+            bots::bots_trigger_save,
+            bots::bots_trigger_set_enabled,
+            bots::bots_trigger_delete,
+            bots::bots_access_save,
+            bots::github::bots_github_status,
+            bots::github::bots_github_check_now,
+            bots::github::bots_activity,
+            bots::github::bots_requests_take,
+            bots::github::bots_github_reply,
             remote::remote_status,
             remote::remote_configure,
             remote::remote_pair_start,

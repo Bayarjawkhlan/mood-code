@@ -20,14 +20,14 @@ export const THREAD_JUMP_COUNT = 9
 export const MAIN_WINDOW_COMMANDS: ReadonlySet<string> = new Set([
   'general.addProject',
   'view.toggleSidebar',
+  'view.searchThreads',
   'view.back',
   'view.forward',
   'view.openIdeWindow',
   'schedules.new',
   'skills.installFromLink',
   'remote.phoneAccess',
-  'simulators.open',
-  'usage.openDashboard'
+  'simulators.open'
 ])
 
 export const ISSUES_URL = 'https://github.com/Bayarjawkhlan/mood-code/issues/new'

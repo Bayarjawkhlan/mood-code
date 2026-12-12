@@ -45,7 +45,7 @@ export const ChangesList = ({ root }: { root: string }) => {
         <section key={group} aria-label={translate(GROUP_TITLES[group])} className='flex flex-col'>
           <div className='flex h-6 items-center gap-1.5 px-1 text-[11px] font-medium tracking-wide text-muted-foreground uppercase'>
             <span className='truncate'>{translate(GROUP_TITLES[group])}</span>
-            <span className='rounded-full bg-sidebar-accent px-1.5 text-[10px] text-foreground tabular-nums'>
+            <span className='rounded-sm bg-sidebar-accent px-1.5 text-[10px] text-foreground tabular-nums'>
               {groups[group].length}
             </span>
             {groups[group].length > 0 ? (

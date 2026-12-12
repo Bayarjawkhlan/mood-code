@@ -5,7 +5,7 @@ set), a colour from a palette of twelve, an image or chosen icon, a pinned flag 
 (model, effort and access level), all set in Settings → Projects. Its image is the favicon, app icon or logo found in
 the folder when it was added; without an image or icon, its tile shows the short name on its colour.
 
-**Archived project**: a project hidden from the project pickers and the thread list filter; its threads are kept.
+**Archived project**: a project hidden from the project pickers and the rail's project filter; its threads are kept.
 Restored from the Archived group in Settings → Projects.
 
 **No-project thread**: a thread not tied to a project; it works in its own scratch folder.
@@ -30,7 +30,7 @@ own name and icon. Avoid: user agent, external agent.
 **Account**: one signed-in identity of a provider, tied to that provider's config folder. A provider can have several
 accounts; usage limits are per account.
 
-**Thread**: one conversation with one provider, shown as a row in the thread list. It belongs to a project or is a
+**Thread**: one conversation with one provider, shown as a row under its project in the **rail**. It belongs to a project or is a
 no-project thread. Called a session before [ADR 0014](docs/adr/0014-session-renamed-thread.md); "session" now means
 only the provider CLI's own session, which a thread keeps open and resumes by its id.
 
@@ -59,6 +59,29 @@ stays warm after the last turn, while a reply rereads the thread at the cached p
 **Sub-thread**: a thread another thread's agent started with `thread_create`. It is a full thread, listed under its
 **parent thread** in the sidebar, and posts its final reply back into the parent. Avoid: child thread, worker.
 
+**Bot**: a named agent with a lasting identity: a handle (`@moss`), a soul, its own memory, its own chat, workers and
+a home folder. Its chat is a thread that lives on the bot's page, not in the rail. Avoid: assistant, persona.
+
+**Soul**: a bot's `SOUL.md`, who it is and how it works, sent to its agent at the start of every chat and worker.
+**Bot memory** is its `MEMORY.md` and `memory/*.md`; both live in the Memory vault under `bots/<handle>/`.
+
+**Worker**: a sub-thread a bot started for one piece of work, in one of the bot's projects and in its own worktree
+when it changes code. It keeps its source (Chat, GitHub, Slack, Linear or a trigger) and requester. Only a bot has
+workers; another thread's helpers are sub-threads. Avoid: job, task.
+
+**Trigger**: what gives a bot work without anyone asking: a schedule, or a GitHub event (CI failing, a pull request
+opened, a label, a mention). A schedule trigger runs on the Automations engine; an event trigger on the GitHub
+channel's polling. Either posts into the bot's chat or starts a worker. Avoid: cron job, hook.
+
+**Channel**: where a bot can be reached: its Chat, GitHub (mentions of its handle on the repositories it listens on),
+and later Slack and Linear. Avoid: integration, connector.
+
+**Who can ask**: a bot's list of people whose requests it accepts, each with the most access they get and what they
+may ask for. The owner is always on it; anyone else is ignored, checked by Mood Code before the agent sees a request.
+Avoid: allowlist (in copy), whitelist.
+
+**Requester**: the person a bot's request came from, kept on the turn and on every worker it starts.
+
 **Subagent run** and **side chat**: conversations inside a thread with their own page: a subagent the agent
 delegated work to, or a question asked with `/btw` without interrupting the main conversation. The thread header
 still groups them as "Sub-threads"; in new copy call them subagent runs and side chats.
@@ -71,28 +94,42 @@ folder to that prompt's turn snapshot. **Roll back to start** is a rewind to the
 **Turn snapshot**: a hidden git ref `refs/mood/<thread>/turn-N` holding the thread folder's full state right before
 turn N; `turn-0` is the start point. Avoid: checkpoint, backup.
 
+**Find sessions**: the **sidebar item** and dialog that search the sessions other agent CLIs on this Mac kept
+(Claude Code, Codex, OpenCode, Cursor, Gemini CLI) by their prompts and replies, and import the chosen ones. It never
+searches Mood Code's own threads. Avoid: history search, session import.
+
+**Imported thread**: a thread made from another CLI's session by Find sessions. Its earlier turns are history only;
+with **Resume in the same CLI session** the next prompt continues that session in its original folder, otherwise a
+new session starts with the history as a hand-off. Importing the same session again opens this thread.
+
 **Snoozed**: a thread hidden from the list until a chosen time.
 
 **Settled**: a thread the user marked as done, or that auto-settle found idle for the set number of days; kept, but
 listed apart from active threads.
 
-**Pinned thread**: a thread the user keeps first in the thread list, above the other active threads. Settling,
+**Pinned thread**: a thread the user keeps first under its project in the rail, above the other active threads. Settling,
 snoozing or archiving it takes the pin away; auto-settle leaves it alone.
 
-**Archived thread**: a thread the user hid from the thread list without deleting it; its history is kept. Unlike a
+**Archived thread**: a thread the user hid from the rail without deleting it; its history is kept. Unlike a
 settled thread it is not listed at all, only in Settings → Archive, where it is restored or deleted.
 
 **Unread thread**: a thread whose finished turn the user has not opened yet, or one marked unread by hand; it shows
 a blue dot until opened.
 
-**Activity bar**: the narrow column of **page** icons at the far left of the main window that never collapses. Not the
+**Rail**: the column at the far left of the main window with the search field, the **sidebar items**, the projects
+and their threads, the computers, the usage meter and the footer buttons. Collapsed, it shows icons only. Not the
 prompt rail, which belongs to a thread.
 
-**Page**: what one activity bar icon shows: Workspace, Inbox, Schedules, Skills, Memory or Plugins. Workspace and Inbox share
-the same splits and differ only in their left sidebar; the other pages fill the window on their own.
+**Sidebar item**: one **page** link in the **rail**: Inbox, Threads, Find sessions (a dialog, not a page), Automations, Memory, Agent Hub or Plugins. A
+**pinned** item shows in the rail; the others are under **More**.
 
-**More menu**: the ⋯ button at the bottom of the **activity bar** and its menu: **Activity monitor**, **Open ports**
-and the keep-awake switch.
+**More**: the rail item whose popover lists the sidebar items that are not pinned, each with Pin.
+
+**Tab**: one entry in the title row: the Inbox tab, a **page** tab or a **thread** tab. A thread tab stays until
+closed; the **splits** show the focused tab's thread beside others.
+
+**Page**: Threads, Inbox, Automations, Agent Hub, Memory or Plugins. Threads shows the splits; the other pages fill the
+window right of the rail on their own.
 
 **Activity monitor**: the panel showing how much memory and CPU Mood Code, its agents and its terminals use on this
 computer, per project and thread.
@@ -100,7 +137,7 @@ computer, per project and thread.
 **Open ports**: the panel listing the TCP ports programs on this computer are listening on, with the process behind
 each; the ones started from Mood Code are grouped first.
 
-**Workspace**: the **page** where threads are worked on, in splits, with the thread list beside them.
+**Workspace**: the old name of the Threads **page**, where threads are worked on in splits.
 
 **Inbox**: the **page** whose list shows, across every project and environment, the threads that need the user
 (approvals, questions, failed turns not yet opened), the ones working, and finished unread ones. It shares the
@@ -151,17 +188,17 @@ sidebar's header, the rightmost editor group's tab row, the bottom panel's tab r
 **Editor group**: one side of the editor panel, with its own row of tabs; the editor has one or two. Not a split:
 splits hold threads, editor groups hold files.
 
-**Schedule**: saved instructions an agent runs on its own at set times (or by hand) in a chosen folder, on this Mac
+**Automation**: saved instructions an agent runs on its own at set times (or by hand) in a chosen folder, on this Mac
 or another **environment**. It has a history of runs. A folder only gives the run its files; it does not tie the
-run to a project.
+run to a project. Avoid: schedule, routine. Code ids, routes and stored keys stay `schedules`.
 
-**Schedule run**: one thread started by a schedule; listed only in that schedule's history, never in the thread list,
+**Automation run**: one thread started by an automation; listed only in that automation's history, never in the rail,
 and in the **Inbox** only while it needs the user. Opened in a **run card**, which is not a split.
 
-**Run card**: the card beside the open schedule on the Schedules **page** that shows one **schedule run**, headed by
+**Run card**: the card beside the open automation on the Automations **page** that shows one **automation run**, headed by
 its date and time. It cannot be split or dragged. Avoid: run split, thread detail.
 
-**Template**: a ready-made **schedule** the user picks when creating one.
+**Template**: a ready-made **automation** the user picks when creating one.
 
 **Memory vault**: small Markdown notes Mood Code keeps about the user and each project (`~/.mood-code/vault/`), listed
 by label in index files; threads get the labels and read whole notes only when needed.
@@ -203,7 +240,7 @@ thread of a project on this Mac can run its turns there, on a mirror of the proj
 files, can show here too. Not a **Paired device**: a phone drives environments, it never is one.
 
 **Phone app**: Mood Code on an iPhone or Android phone. Once paired, it lists and drives the desktop's threads,
-terminals and project files, and shows the desktop's **Inbox** and **Schedules** as tabs. "Native" names only its
+terminals and project files, and shows the desktop's **Inbox** and **Automations** as tabs. "Native" names only its
 folder and package, and "mobile app" is not a term.
 
 **Pairing**: adding a paired device: the phone scans a single-use QR code from Settings → Devices (valid 5 minutes),
@@ -241,9 +278,24 @@ Material is built in; others (Catppuccin Icons, Symbols, vscode-icons) are plugi
 task calls for it. A skill linked into several agents' folders is one skill; two real folders with one name are two
 copies.
 
-**Skills page**: the **page** that lists every skill on this Mac in one list (All, Home and Plugin tabs, filters by
-agent and project, search), opens one to read, reveal or delete, and installs skills from a link. Avoid: skills view,
-skill browser.
+**Skills page**: the old name of Agent Hub's Skills section; see **Agent Hub**.
+
+**Agent Hub**: the **page** with every skill, **instruction file**, **hook**, config file and **MCP server** the agent
+CLIs on this Mac read, each editable in one editor. It replaces the Skills page. Avoid: agent settings, config manager.
+
+**Agent Sync**: Agent Hub's Overview section. It checks that every agent uses the **shared folder** and proposes fixes
+that write nothing until approved. Avoid: sync, doctor.
+
+**Shared folder**: `~/.agents`, the one place shared skills, `main.md`, hook scripts and `mcp.json` live. Avoid: global
+folder.
+
+**Instruction file**: a Markdown file an agent reads at the start of every chat (`CLAUDE.md`, `AGENTS.md`,
+`GEMINI.md`, the shared `main.md`). Avoid: MD, rules file, memory file.
+
+**Hook**: a command an agent runs on an event (before a prompt, after a tool call, when a turn ends). Avoid: trigger,
+callback.
+
+**MCP server**: a tool server an agent connects to, listed in its config file. Avoid: connector, MCP tool.
 
 **Skill folder**: one folder Mood Code scans for skills, such as `~/.agents/skills` or `<project>/.claude/skills`. The
 folder decides which agents see its skills (`.agents` is shared by Codex, Cursor and OpenCode). Avoid: source, skill

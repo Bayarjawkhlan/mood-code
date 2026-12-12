@@ -64,7 +64,7 @@ export const PermissionsSection = () => {
           <Trans>Refresh</Trans>
         </Button>
       </div>
-      <div className='divide-y rounded-lg border bg-card'>
+      <div className='settings-rows'>
         {permissions === null ? (
           <p className='flex items-center gap-2 px-4 py-3 text-xs text-muted-foreground'>
             <Spinner className='size-3' />

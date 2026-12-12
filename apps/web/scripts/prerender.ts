@@ -16,15 +16,21 @@ const SITE_URL = process.env.SITE_URL?.replace(/\/$/, '')
 
 const server = (await import(pathToFileURL(join(ssr, 'entry-server.js')).href)) as Server
 const template = readFileSync(join(dist, 'index.html'), 'utf8')
-// The font is only found once the CSS has loaded; preloading it lets the first text paint in Geist without a swap.
-const font = readdirSync(join(dist, 'assets')).find((file) => /^geist-latin-wght-normal-.*\.woff2$/.test(file))
-if (!font) throw new Error('Geist font file not found in the client build')
-const fontPreload = `<link rel="preload" href="/assets/${font}" as="font" type="font/woff2" crossorigin />`
+// The fonts are only found once the CSS has loaded; preloading the body and headline weights avoids a swap on first paint.
+const assets = readdirSync(join(dist, 'assets'))
+const fontPreload = [400, 600]
+  .map((weight) => {
+    const font = assets.find((file) => new RegExp(`^ibm-plex-sans-latin-${weight}-normal-.*\\.woff2$`).test(file))
+    if (!font) throw new Error(`IBM Plex Sans ${weight} not found in the client build`)
+    return `<link rel="preload" href="/assets/${font}" as="font" type="font/woff2" crossorigin />`
+  })
+  .join('\n    ')
 
 const escape = (text: string) =>
   text.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
 
-const OG_ALT = 'Mood Code: your coding agents in one window, shown over the app with threads, chat and Git side by side'
+const OG_ALT =
+  'Mood Code: run the agents, read the code, one window, over a screenshot of the app with a thread and its Git panel'
 
 // Cloudflare Pages serves `download.html` at `/download` without a trailing-slash redirect; `vite preview` does too.
 const fileFor = (route: string) => (route === '/' ? 'index.html' : `${route.slice(1)}.html`)

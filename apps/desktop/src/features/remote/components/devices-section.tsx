@@ -36,7 +36,7 @@ export const Group = ({ title, description, action, children }: GroupProps) => (
       </div>
       {action}
     </div>
-    <div className='divide-y overflow-hidden rounded-lg border bg-card'>{children}</div>
+    <div className='settings-rows'>{children}</div>
   </div>
 )
 
@@ -189,7 +189,7 @@ export const DevicesSection = () => {
   const server = serverText(status.server)
   return (
     <div className='flex flex-col gap-8'>
-      <div className='divide-y rounded-lg border bg-card'>
+      <div className='settings-rows'>
         <SettingsRowFrame
           id='remote-enabled'
           title={t`Allow mobile connections`}
@@ -275,7 +275,7 @@ export const DevicesSection = () => {
         )}
       </Group>
 
-      <div className='rounded-lg border bg-card'>
+      <div className='rounded-sm border border-line'>
         <SettingsRowFrame
           id='remote-reset'
           title={t`Reset pairing key`}

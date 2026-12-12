@@ -1,6 +1,6 @@
 import { useLingui } from '@lingui/react/macro'
 import { openIdeWindow } from '@/features/ide-window/utils'
-import { useSettingsDialog } from '@/features/settings/store'
+import { useSettingsPage } from '@/features/settings/store'
 import { SimulatorButton } from '@/features/simulators/components/simulator-button'
 import { cn } from '@/lib/utils'
 import { isIdeWindow } from '@/lib/window'
@@ -8,9 +8,32 @@ import { PanelBottomIcon, PanelRightIcon, SettingsIcon, SquareCodeIcon } from 'l
 import { useLayout } from '../store'
 import { BarButton } from './bar-button'
 
-type PanelTogglesProps = { withIdeWindow?: boolean; className?: string }
+export const PanelToggles = ({ className }: { className?: string }) => {
+  const { t } = useLingui()
 
-export const PanelToggles = ({ withIdeWindow = false, className }: PanelTogglesProps) => {
+  // The main window's bottom panel and right sidebar toggles sit in the title row.
+  if (!isIdeWindow) {
+    return (
+      <div className={cn('flex shrink-0 items-center gap-0.5', className)}>
+        <BarButton label={t`Open IDE window`} command='view.openIdeWindow' onClick={openIdeWindow}>
+          <SquareCodeIcon />
+        </BarButton>
+        <SimulatorButton />
+      </div>
+    )
+  }
+
+  return (
+    <div className={cn('flex shrink-0 items-center gap-0.5', className)}>
+      <LayoutToggles />
+      <BarButton label={t`Settings`} command='general.settings' onClick={() => useSettingsPage.getState().open()}>
+        <SettingsIcon />
+      </BarButton>
+    </div>
+  )
+}
+
+export const LayoutToggles = () => {
   const { t } = useLingui()
   const terminalOpen = useLayout((state) => state.terminalOpen)
   const rightSidebarOpen = useLayout((state) => state.rightSidebarOpen)
@@ -18,12 +41,7 @@ export const PanelToggles = ({ withIdeWindow = false, className }: PanelTogglesP
   const toggleRightSidebar = useLayout((state) => state.toggleRightSidebar)
 
   return (
-    <div className={cn('flex shrink-0 items-center gap-0.5', className)}>
-      {withIdeWindow && !isIdeWindow ? (
-        <BarButton label={t`Open IDE window`} command='view.openIdeWindow' onClick={openIdeWindow}>
-          <SquareCodeIcon />
-        </BarButton>
-      ) : null}
+    <>
       <BarButton
         label={t`Toggle bottom panel`}
         command='view.toggleTerminal'
@@ -40,13 +58,6 @@ export const PanelToggles = ({ withIdeWindow = false, className }: PanelTogglesP
       >
         <PanelRightIcon />
       </BarButton>
-      {isIdeWindow ? (
-        <BarButton label={t`Settings`} command='general.settings' onClick={() => useSettingsDialog.getState().open()}>
-          <SettingsIcon />
-        </BarButton>
-      ) : (
-        <SimulatorButton />
-      )}
-    </div>
+    </>
   )
 }

@@ -5,6 +5,7 @@ import { Pressable, type StyleProp, StyleSheet, View, type ViewStyle } from 'rea
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect'
 
 import { Icon, type IconName } from '@/components/icon'
+import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 const LIQUID_GLASS = isLiquidGlassAvailable()
@@ -92,7 +93,7 @@ export function GlassCapsule({ buttons, height = 44 }: { buttons: CapsuleButton[
   const theme = useTheme()
   const visible = buttons.filter((button) => !button.hidden)
   return (
-    <Glass interactive style={{ height, borderRadius: height / 2, flexDirection: 'row', paddingHorizontal: 6 }}>
+    <Glass interactive style={{ height, borderRadius: RADIUS, flexDirection: 'row', paddingHorizontal: 6 }}>
       {visible.map((button) => (
         <Pressable
           key={button.label}

@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 import type { ReactNode } from 'react'
+import { AccessNotches } from '@/components/access-notches'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
@@ -39,7 +40,7 @@ import { cn } from '@/lib/utils'
 import { CheckIcon, FolderOpenIcon, ImageIcon, ScanSearchIcon, ShapesIcon, XIcon } from 'lucide-react'
 import { ACCESS_OPTIONS } from '../constants'
 import { useSettings } from '../store'
-import { SettingsRowFrame } from './settings-card'
+import { SettingsGroupHeading, SettingsRowFrame } from './settings-card'
 
 type ProjectPageProps = { project: Project; onBack: () => void }
 
@@ -69,12 +70,12 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
   const hasImage = project.image !== null || (project.icon ?? null) !== null
   const id = (name: string) => `project-${name}`
   return (
-    <div className='flex flex-col gap-6'>
-      <div className='flex items-center gap-3 px-4'>
+    <div className='flex min-w-0 flex-col gap-8'>
+      <div className='flex items-center gap-3'>
         <ProjectAvatar project={project} size='lg' />
         <div className='flex min-w-0 flex-col'>
-          <span className='truncate text-sm font-medium text-foreground'>{project.name}</span>
-          <span className='truncate text-xs text-muted-foreground'>{project.path}</span>
+          <span className='truncate text-[17px] font-semibold text-foreground'>{project.name}</span>
+          <span className='truncate font-mono text-xs text-muted-foreground'>{project.path}</span>
         </div>
       </div>
 
@@ -164,7 +165,17 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
               aria-describedby={`${id('access')}-description`}
               className='w-44 text-[13px]'
             >
-              <SelectValue>{translate(ACCESS_OPTIONS.find((option) => option.id === access)?.label ?? '')}</SelectValue>
+              <SelectValue>
+                <span className='flex items-center gap-2'>
+                  <AccessNotches
+                    level={Math.max(
+                      0,
+                      ACCESS_OPTIONS.findIndex((option) => option.id === access)
+                    )}
+                  />
+                  {translate(ACCESS_OPTIONS.find((option) => option.id === access)?.label ?? '')}
+                </span>
+              </SelectValue>
             </SelectTrigger>
             <SelectContent position='popper' align='end' className='w-72'>
               <SelectGroup>
@@ -201,7 +212,7 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
       {project.environmentId === undefined ? <ProjectWorktreesGroup project={project} /> : null}
 
       <section className='flex flex-col gap-2'>
-        <h3 className='px-4 text-xs font-medium text-muted-foreground'>
+        <h3 className='label'>
           <Trans>Scripts</Trans>
         </h3>
         <ProjectScriptsSection projectId={project.id} />
@@ -268,9 +279,9 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
 type GroupProps = { title: string; children: ReactNode }
 
 const Group = ({ title, children }: GroupProps) => (
-  <section className='flex flex-col gap-2'>
-    <h3 className='px-4 text-xs font-medium text-muted-foreground'>{title}</h3>
-    <div className='divide-y rounded-lg border bg-card'>{children}</div>
+  <section className='flex flex-col'>
+    <SettingsGroupHeading>{title}</SettingsGroupHeading>
+    <div className='settings-rows'>{children}</div>
   </section>
 )
 
@@ -301,7 +312,6 @@ const ProjectNameInput = ({ id, project }: ProjectNameInputProps) => {
       id={id}
       aria-describedby={`${id}-description`}
       value={name}
-      data-escape-reverts={name !== project.name || undefined}
       onChange={(event) => setName(event.target.value)}
       onBlur={handleCommit}
       onKeyDown={handleKeyDown}
@@ -347,7 +357,6 @@ const ProjectInitialsInput = ({ id, project }: ProjectInitialsInputProps) => {
         value={text}
         placeholder={projectInitials(project.name)}
         onChange={handleChange}
-        data-escape-reverts={isEdited || undefined}
         onFocus={() => setFocusedValue(text)}
         onBlur={() => setFocusedValue(null)}
         onKeyDown={handleKeyDown}

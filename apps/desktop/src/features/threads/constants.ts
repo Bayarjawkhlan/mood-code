@@ -1,5 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
+import type { ToolAction } from '@mood-code/protocol/tools'
 import type { ComposerCommand } from '@/features/composer/types'
 import type { SubThreadStatus } from '@/features/workspace/types'
 
@@ -15,6 +16,9 @@ export const SIDE_QUESTION_ENTRY: ComposerCommand = {
 }
 
 export const STICK_TO_BOTTOM_PX = 80
+
+// The ledger's text keeps the Chat width setting; the 52px turn gutter sits outside it.
+export const LEDGER_COLUMN = 'mx-auto w-full max-w-[calc(var(--chat-width)+52px)] px-6'
 
 // Below this width the composer's pickers show only their icons, so three splits beside the right sidebar still fit.
 export const COMPACT_COMPOSER_PX = 360
@@ -42,9 +46,21 @@ export const LIMIT_RESUME_PROMPT = 'Continue where you left off.'
 // Long enough to read the line and press Edit, short enough that an unattended thread barely pauses.
 export const HANDOFF_COUNTDOWN_MS = 30_000
 
-// The card is 16rem plus 1rem to the edge and 1rem to the chat, kept on both sides so the chat stays centred.
-// The column class in thread-chat.tsx repeats twice this (36rem); change both together.
-export const CARD_SIDE_REM = 18
+export const TOOL_TAGS: Record<ToolAction, MessageDescriptor> = {
+  run: msg`CMD`,
+  read: msg`READ`,
+  list: msg`LIST`,
+  edit: msg`EDIT`,
+  write: msg`WRITE`,
+  delete: msg`DELETE`,
+  move: msg`MOVE`,
+  search: msg`SEARCH`,
+  fetch: msg`WEB`,
+  webSearch: msg`WEB`,
+  todo: msg`TODO`,
+  agent: msg`TASK`,
+  mcp: msg`MCP`,
+  other: msg`TOOL`
+}
 
-// The narrowest the chat column gets to make room for the card beside it.
-export const CARD_MIN_COLUMN_REM = 40
+export const THINK_TAG = msg`THINK`

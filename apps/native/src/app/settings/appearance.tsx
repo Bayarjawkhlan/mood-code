@@ -14,6 +14,7 @@ import { SettingsPage } from '@/features/settings/settings-page'
 import { TERMINAL_FONT_SIZE, TEXT_SIZE } from '@/lib/text-size'
 import { useConnection } from '@/stores/connection'
 import { FONTS } from '@/theme/fonts'
+import { RADIUS } from '@/theme/identity'
 import type { Palette } from '@/theme/palette'
 import { paletteFor } from '@/theme/themes'
 import { useTheme } from '@/theme/use-theme'
@@ -68,8 +69,7 @@ function SchemeTile({ label, value, selected, light, dark }: SchemeTileProps) {
         gap: 10,
         paddingTop: 14,
         paddingBottom: 12,
-        borderRadius: 22,
-        borderCurve: 'continuous',
+        borderRadius: RADIUS,
         backgroundColor: theme.surfaceGroup,
         borderWidth: 2,
         borderColor: selected ? theme.tint : 'transparent'
@@ -104,7 +104,7 @@ function Swatch({ palette }: { palette: Palette }) {
       style={{
         width: 44,
         height: 44,
-        borderRadius: 22,
+        borderRadius: RADIUS,
         backgroundColor: palette.background,
         borderWidth: 1,
         borderColor: theme.rule,
@@ -135,8 +135,7 @@ function ThemeCard({ id, label, selected }: { id: ThemeFamilyId; label: string; 
         width: '48.5%',
         padding: 14,
         gap: 14,
-        borderRadius: 22,
-        borderCurve: 'continuous',
+        borderRadius: RADIUS,
         backgroundColor: theme.surfaceGroup,
         borderWidth: 2,
         borderColor: selected ? theme.tint : 'transparent'

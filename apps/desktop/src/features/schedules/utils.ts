@@ -2,6 +2,7 @@ import { plural, t } from '@lingui/core/macro'
 import { open } from '@tauri-apps/plugin-dialog'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import type { RingState } from '@/components/status-ring'
 import { useEnvironments } from '@/features/environments/store'
 import { isConnected } from '@/features/environments/utils'
 import { useProviders } from '@/features/models/store'
@@ -98,7 +99,22 @@ export const formatWhen = (time: number, now: number) => {
 
 export const timeZoneName = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
-export const runStatusLabel = (run: ScheduleRun, needsYou: boolean) => {
+export const runRing = (run: Pick<ScheduleRun, 'status'>, needsYou: boolean): RingState => {
+  switch (run.status) {
+    case 'running':
+      return needsYou ? 'needsYou' : 'working'
+    case 'done':
+      return 'doneUnread'
+    case 'failed':
+      return 'failed'
+    case 'stopped':
+      return 'idle'
+    case 'skipped':
+      return 'snoozed'
+  }
+}
+
+export const runStatusLabel = (run: Pick<ScheduleRun, 'status' | 'reason'>, needsYou: boolean) => {
   if (run.status === 'running' && needsYou) return t`Needs you`
   switch (run.status) {
     case 'running':
@@ -129,7 +145,7 @@ export const pickFolder = async () => {
   const selected = await open({
     directory: true,
     multiple: false,
-    title: t`Folder the schedule runs in`
+    title: t`Folder the automation runs in`
   })
   return typeof selected === 'string' ? selected : null
 }
@@ -310,7 +326,7 @@ const startRun = async (scheduleId: string, request: RunRequest) => {
   const { instances } = useProviders.getState()
   const instance = instances.find((entry) => entry.id === schedule.choice.instanceId)
   if (!instance && instances.length > 0) {
-    failRun(schedule, request, t`Its provider instance was deleted; edit the schedule to pick another`)
+    failRun(schedule, request, t`Its provider instance was deleted; edit the automation to pick another`)
     return null
   }
   if (instance?.enabled === false) {
@@ -600,7 +616,7 @@ export const deleteSchedule = async (id: string) => {
     await ipc.scheduleRemove(id)
   } catch (error) {
     const detail = String(error)
-    toast.error(t`Could not remove the schedule folder: ${detail}`)
+    toast.error(t`Could not remove the automation folder: ${detail}`)
   }
 }
 

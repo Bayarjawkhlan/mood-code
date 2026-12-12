@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
-import { PAGES } from '@/features/shell/constants'
+import { GO_PAGES } from '@/features/shell/constants'
 import { THREAD_JUMP_COUNT } from '@/features/shortcuts/constants'
 import type { NativeMenuItem } from '@/lib/ipc'
 import type { MenuDef, MenuItemDef } from './types'
@@ -48,7 +48,7 @@ export const MENUS: ReadonlyArray<MenuDef> = [
       command(msg`New Thread`, 'thread.new'),
       command(msg`New Thread Without Project`, 'thread.newWithoutProject'),
       command(msg`Add Project…`, 'general.addProject'),
-      command(msg`New Schedule…`, 'schedules.new'),
+      command(msg`New Automation…`, 'schedules.new'),
       command(msg`Install Skill from Link…`, 'skills.installFromLink'),
       SEPARATOR,
       command(msg`Save`, 'editor.save'),
@@ -131,8 +131,7 @@ export const MENUS: ReadonlyArray<MenuDef> = [
     title: msg`Go`,
     role: null,
     items: [
-      ...PAGES.map((page) => command(page.label, page.command)),
-      command(msg`Usage`, 'usage.openDashboard'),
+      ...GO_PAGES.map((page) => command(page.label, page.command)),
       SEPARATOR,
       command(msg`Back`, 'view.back'),
       command(msg`Forward`, 'view.forward'),

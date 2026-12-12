@@ -4,14 +4,16 @@ import { Pressable, type StyleProp, View, type ViewStyle } from 'react-native'
 
 import { Icon, type IconName } from '@/components/icon'
 import { Txt } from '@/components/text'
+import { HAIRLINE, RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 export function SectionHeader({ title }: { title: string }) {
   return (
     <Txt
-      variant='meta'
+      variant='label'
       weight='medium'
       tone='secondary'
+      accessibilityRole='header'
       style={{ paddingHorizontal: 23, paddingTop: 24, paddingBottom: 10 }}
     >
       {title}
@@ -26,9 +28,10 @@ export function GroupCard({ children, style }: { children: ReactNode; style?: St
       style={[
         {
           marginHorizontal: 17,
-          borderRadius: 22,
-          borderCurve: 'continuous',
+          borderRadius: RADIUS,
           backgroundColor: theme.surfaceGroup,
+          borderWidth: HAIRLINE,
+          borderColor: theme.line,
           overflow: 'hidden'
         },
         style

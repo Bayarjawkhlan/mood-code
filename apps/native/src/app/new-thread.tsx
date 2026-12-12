@@ -35,6 +35,7 @@ import { useKeyboardHeight } from '@/lib/use-keyboard-height'
 import { useCapability, useConnection } from '@/stores/connection'
 import { useThreads } from '@/stores/threads'
 import { seedTranscript, transcriptKey } from '@/stores/transcripts'
+import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 // undefined while choosing; null is "No project".
@@ -93,7 +94,7 @@ function Row({
       >
         <View style={{ width: 20, alignItems: 'center' }}>{leading}</View>
         <View style={{ flex: 1, paddingVertical: 11, gap: 1 }}>
-          <Txt weight='bold' numberOfLines={2}>
+          <Txt weight='semibold' numberOfLines={2}>
             {title}
           </Txt>
           <Txt variant='meta' tone='secondary' numberOfLines={1} ellipsizeMode='middle'>
@@ -119,7 +120,7 @@ function CancelButton({ onPress }: { onPress: () => void }) {
       style={({ pressed }) => ({
         height: 44,
         paddingHorizontal: 18,
-        borderRadius: 22,
+        borderRadius: RADIUS,
         justifyContent: 'center',
         backgroundColor: theme.surfaceGroup,
         opacity: pressed ? 0.6 : 1

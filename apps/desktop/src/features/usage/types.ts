@@ -20,4 +20,5 @@ export type BreakdownRow = {
   value: number | null
   cost: string
   tokens: number
+  sessions: string
 }

@@ -21,6 +21,13 @@ export const ROLE_LABELS: Record<PluginRole, MessageDescriptor> = {
   icons: msg`Icons`
 }
 
+export const ROLE_TAGS: Record<PluginRole, MessageDescriptor> = {
+  formatter: msg({ message: 'Fmt', comment: 'Short tag for a formatter' }),
+  languageServer: msg({ message: 'LSP', comment: 'Short tag for a language server' }),
+  linter: msg({ message: 'Lint', comment: 'Short tag for a linter' }),
+  icons: msg({ message: 'Icons', comment: 'Short tag for an icon theme' })
+}
+
 // The language or app a toolchain tool needs, and how to get it.
 export const NEEDS: Record<PluginNeeds, { name: string; command: string | null; url: string }> = {
   go: { name: 'Go', command: 'brew install go', url: 'https://go.dev/dl/' },

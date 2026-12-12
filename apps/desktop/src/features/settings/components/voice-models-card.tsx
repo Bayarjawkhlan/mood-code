@@ -72,7 +72,7 @@ export const VoiceModelsCard = () => {
   const languageName = code ? (new Intl.DisplayNames([i18n.locale], { type: 'language' }).of(code) ?? code) : ''
   return (
     <section aria-label={t`Speech models`} className='flex flex-col gap-2'>
-      <h3 className='px-4 text-[13px] font-medium text-muted-foreground'>
+      <h3 className='label'>
         <Trans>Speech models</Trans>
       </h3>
       <p className='px-4 text-xs text-muted-foreground'>
@@ -80,7 +80,7 @@ export const VoiceModelsCard = () => {
           Dictation runs on this computer with the selected model. Bigger models hear better but start slower.
         </Trans>
       </p>
-      <div role='radiogroup' aria-label={t`Speech model`} className='divide-y rounded-lg border bg-card'>
+      <div role='radiogroup' aria-label={t`Speech model`} className='settings-rows'>
         {models === null ? (
           <p className='flex items-center gap-2 px-4 py-3 text-xs text-muted-foreground'>
             <Spinner className='size-3' />

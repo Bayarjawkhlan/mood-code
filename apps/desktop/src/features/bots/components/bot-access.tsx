@@ -1,0 +1,567 @@
+import { Trans, useLingui } from '@lingui/react/macro'
+import { openUrl } from '@tauri-apps/plugin-opener'
+import type { FormEvent, ReactNode } from 'react'
+import { useEffect, useState } from 'react'
+import { AccessNotches } from '@/components/access-notches'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
+import { ACCESS_OPTIONS } from '@/features/settings/constants'
+import { formatClock, timeAgo, useDateFormat } from '@/lib/dates'
+import { useTranslate } from '@/lib/i18n'
+import { ipc } from '@/lib/ipc'
+import type { Access, AccessDraft, Asker, Bot, BotActivity, ChannelStatus } from '@/lib/ipc'
+import { cn } from '@/lib/utils'
+import { RefreshCwIcon, ShieldIcon, XIcon } from 'lucide-react'
+import { ACTIVITY_SHOWN, GITHUB_POLL_SECONDS } from '../constants'
+import { useBots } from '../store'
+import { checkGithubNow, saveAccess } from '../utils'
+import { isGithubLogin, mentionText, repoFromInput } from '../views'
+import { SourceTag } from './source-tag'
+
+const accessLevel = (access: Access) =>
+  Math.max(
+    0,
+    ACCESS_OPTIONS.findIndex((option) => option.id === access)
+  )
+
+export const BotAccess = ({ bot, now }: { bot: Bot; now: number }) => {
+  const { t } = useLingui()
+  useDateFormat()
+
+  const status = useBots((state) => state.github[bot.id] ?? null)
+
+  const [activity, setActivity] = useState<Array<BotActivity>>([])
+  const [repoInput, setRepoInput] = useState('')
+  const [loginInput, setLoginInput] = useState('')
+
+  useEffect(() => {
+    let cancelled = false
+    const load = () =>
+      ipc
+        .botsActivity(bot.id)
+        .then((entries) => {
+          if (!cancelled) setActivity(entries)
+        })
+        .catch((error: unknown) => console.error('Could not read the bot activity', error))
+    void load()
+    const stop = ipc.onBotsGithubChanged(() => void load())
+    return () => {
+      cancelled = true
+      void stop.then((unlisten) => unlisten())
+    }
+  }, [bot.id])
+
+  const save = (patch: Partial<AccessDraft>) => saveAccess(bot.id, { askers: bot.askers, github: bot.github, ...patch })
+
+  const handleAddRepo = async (event: FormEvent) => {
+    event.preventDefault()
+    const repo = repoFromInput(repoInput)
+    if (repo === null) return
+    if (await save({ github: { ...bot.github, repos: [...bot.github.repos, repo] } })) setRepoInput('')
+  }
+
+  const handleRemoveRepo = (repo: string) =>
+    void save({ github: { ...bot.github, repos: bot.github.repos.filter((item) => item !== repo) } })
+
+  const handleGithubOn = (enabled: boolean) => void save({ github: { ...bot.github, enabled } })
+
+  const handleAddAsker = async (event: FormEvent) => {
+    event.preventDefault()
+    const login = loginInput.trim().replace(/^@/, '')
+    if (!isGithubLogin(login)) return
+    const asker: Asker = { login, channels: ['github'], maxAccess: bot.accessOthersMax, canAskFor: '' }
+    if (await save({ askers: [...bot.askers, asker] })) setLoginInput('')
+  }
+
+  const handleAsker = (login: string, patch: Partial<Asker>) =>
+    void save({ askers: bot.askers.map((asker) => (asker.login === login ? { ...asker, ...patch } : asker)) })
+
+  const handleRemoveAsker = (login: string) =>
+    void save({ askers: bot.askers.filter((asker) => asker.login !== login) })
+
+  const name = bot.name
+  const mention = mentionText(bot.handle)
+  const repoDraft = repoFromInput(repoInput)
+  const loginDraft = loginInput.trim().replace(/^@/, '')
+  const owner = status?.login ?? null
+  return (
+    <div className='h-full overflow-y-auto'>
+      <div className='mx-auto flex max-w-5xl flex-col gap-8 px-8 py-7'>
+        <header className='flex flex-col gap-1'>
+          <h1 className='text-lg font-medium'>
+            <Trans>Access</Trans>
+          </h1>
+          <p className='text-[13.5px] text-fg2'>
+            <Trans>
+              Where {name} can be reached, and who it listens to. Everything runs on this Mac; there is no Mood Code
+              server.
+            </Trans>
+          </p>
+        </header>
+
+        <section className='flex flex-col'>
+          <SectionLabel>
+            <Trans>Channels</Trans>
+          </SectionLabel>
+          <ChannelRow tag='CH' title={t`Chat`} dot='ok'>
+            <Trans>In Mood Code and in the phone app. Always on.</Trans>
+          </ChannelRow>
+          <ChannelRow
+            tag='GH'
+            title={t`GitHub`}
+            dot={githubDot(bot, status)}
+            action={
+              <div className='flex items-center gap-2'>
+                <Button
+                  size='sm'
+                  variant='ghost'
+                  disabled={!bot.github.enabled || bot.paused}
+                  onClick={() => void checkGithubNow()}
+                >
+                  <RefreshCwIcon data-icon='inline-start' />
+                  <Trans>Check now</Trans>
+                </Button>
+                <Switch
+                  checked={bot.github.enabled}
+                  aria-label={bot.github.enabled ? t`Stop listening on GitHub` : t`Listen on GitHub`}
+                  onCheckedChange={handleGithubOn}
+                />
+              </div>
+            }
+          >
+            <p>
+              {owner === null ? (
+                <Trans>
+                  Reads mentions, issues, pull requests and CI runs with gh, as the account it is signed in to. Checks
+                  every {GITHUB_POLL_SECONDS} s while this Mac is awake. Replies post as you.
+                </Trans>
+              ) : (
+                <Trans>
+                  Reads mentions, issues, pull requests and CI runs with gh, signed in as {owner}. Checks every{' '}
+                  {GITHUB_POLL_SECONDS} s while this Mac is awake. Replies post as you.
+                </Trans>
+              )}
+            </p>
+            <GithubState bot={bot} status={status} now={now} />
+            <div className='flex flex-wrap items-center gap-1.5 pt-1'>
+              {bot.github.repos.map((repo) => (
+                <span
+                  key={repo}
+                  className='flex items-center gap-1 rounded-[3px] border border-line2 py-0.5 pr-0.5 pl-1.5 font-mono text-[11.5px] text-fg2'
+                >
+                  {repo}
+                  <button
+                    type='button'
+                    aria-label={t`Stop listening on ${repo}`}
+                    onClick={() => handleRemoveRepo(repo)}
+                    className='icon-action size-4 [&_svg]:size-3'
+                  >
+                    <XIcon />
+                  </button>
+                </span>
+              ))}
+              <form onSubmit={(event) => void handleAddRepo(event)} className='flex items-center gap-1.5'>
+                <Input
+                  value={repoInput}
+                  onChange={(event) => setRepoInput(event.target.value)}
+                  placeholder={t`owner/name`}
+                  aria-label={t`Repository to listen on`}
+                  autoComplete='off'
+                  spellCheck={false}
+                  className='h-7 w-44 font-mono md:text-[12px]'
+                />
+                <Button type='submit' size='sm' variant='secondary' disabled={repoDraft === null}>
+                  <Trans>Add</Trans>
+                </Button>
+              </form>
+            </div>
+            <p className='pt-1'>
+              <Trans>
+                How to ask: write <span className='font-mono text-foreground'>{mention}</span> in an issue, a pull
+                request or a comment on these repositories. Others need to be on Who can ask.
+              </Trans>
+            </p>
+          </ChannelRow>
+          <ChannelRow tag='SL' title={t`Slack`} dot='off' isMuted>
+            <Trans>Socket Mode, with no public URL. Comes in a later version.</Trans>
+          </ChannelRow>
+          <ChannelRow tag='LN' title={t`Linear`} dot='off' isMuted>
+            <Trans>Reads issues that mention or are labeled for {name}. Comes in a later version.</Trans>
+          </ChannelRow>
+          <ChannelRow tag='WH' title={t`Webhooks`} dot='off' isMuted>
+            <Trans>Need a public URL, so a relay or a tunnel. Not in this version.</Trans>
+          </ChannelRow>
+        </section>
+
+        <section className='flex flex-col gap-3'>
+          <div className='flex items-center gap-3'>
+            <SectionLabel>
+              <Trans>Who can ask</Trans>
+            </SectionLabel>
+            <form onSubmit={(event) => void handleAddAsker(event)} className='flex items-center gap-1.5'>
+              <Input
+                value={loginInput}
+                onChange={(event) => setLoginInput(event.target.value)}
+                placeholder={t`GitHub username`}
+                aria-label={t`GitHub username to add`}
+                autoComplete='off'
+                spellCheck={false}
+                className='h-7 w-44 md:text-[12.5px]'
+              />
+              <Button type='submit' size='sm' variant='secondary' disabled={!isGithubLogin(loginDraft)}>
+                <Trans>Add person</Trans>
+              </Button>
+            </form>
+          </div>
+          <p className='flex gap-3 rounded-[3px] border border-warn px-4 py-3 text-[13px] text-fg2'>
+            <ShieldIcon aria-hidden className='mt-0.5 size-4 shrink-0 text-warn' />
+            <span>
+              <Trans>
+                Anyone on this list can make {name} run commands on this Mac with your access. Mood Code checks the list
+                before a request reaches the agent; it is not left to the prompt. People other than you start at{' '}
+                <strong className='font-medium text-foreground'>Supervised</strong>.
+              </Trans>
+            </span>
+          </p>
+          <table className='w-full text-left text-[13px]'>
+            <thead>
+              <tr className='border-b border-line'>
+                <th className='py-2 label font-normal'>
+                  <Trans>Who</Trans>
+                </th>
+                <th className='py-2 label font-normal'>
+                  <Trans>Where</Trans>
+                </th>
+                <th className='py-2 label font-normal'>
+                  <Trans>Most access</Trans>
+                </th>
+                <th className='py-2 label font-normal'>
+                  <Trans>Can ask for</Trans>
+                </th>
+                <th className='w-8'>
+                  <span className='sr-only'>
+                    <Trans>Remove</Trans>
+                  </span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr className='h-11 border-b border-line'>
+                <td>
+                  {owner ?? <Trans>You</Trans>}{' '}
+                  {owner === null ? null : (
+                    <span className='text-[12px] text-muted-foreground'>
+                      <Trans>you</Trans>
+                    </span>
+                  )}
+                </td>
+                <td>
+                  <span className='flex gap-1'>
+                    <SourceTag tag='CH' />
+                    <SourceTag tag='GH' />
+                  </span>
+                </td>
+                <td>
+                  <AccessLabel access={bot.accessOwner} />
+                </td>
+                <td className='text-muted-foreground'>
+                  <Trans>Everything</Trans>
+                </td>
+                <td />
+              </tr>
+              {bot.askers.map((asker) => (
+                <AskerRow
+                  key={`${asker.login}:${asker.canAskFor}`}
+                  asker={asker}
+                  othersMax={bot.accessOthersMax}
+                  onChange={(patch) => handleAsker(asker.login, patch)}
+                  onRemove={() => handleRemoveAsker(asker.login)}
+                />
+              ))}
+              <tr className='h-11 border-b border-line text-muted-foreground'>
+                <td className='text-foreground'>
+                  <Trans>Anyone else</Trans>
+                </td>
+                <td>
+                  <Trans>any channel</Trans>
+                </td>
+                <td>
+                  <Trans>Ignored</Trans>
+                </td>
+                <td>
+                  <Trans>Not answered</Trans>
+                </td>
+                <td />
+              </tr>
+            </tbody>
+          </table>
+        </section>
+
+        <section className='flex flex-col gap-1'>
+          <SectionLabel>
+            <Trans>Activity</Trans>
+          </SectionLabel>
+          {activity.length === 0 ? (
+            <p className='text-[13px] text-muted-foreground'>
+              <Trans>Nothing yet. Requests, dropped requests, trigger runs and replies show here.</Trans>
+            </p>
+          ) : (
+            <ul className='flex flex-col'>
+              {activity.slice(0, ACTIVITY_SHOWN).map((entry) => (
+                <ActivityRow key={`${entry.at}-${entry.kind}-${entry.url}`} entry={entry} now={now} />
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </div>
+  )
+}
+
+type Dot = 'ok' | 'warn' | 'bad' | 'off'
+
+const githubDot = (bot: Bot, status: ChannelStatus | null): Dot => {
+  if (!bot.github.enabled || bot.paused || bot.github.repos.length === 0) return 'off'
+  switch (status?.state) {
+    case 'listening':
+      return 'ok'
+    case 'rateLimited':
+      return 'warn'
+    case 'signedOut':
+    case 'error':
+      return 'bad'
+    case 'off':
+    case 'paused':
+    case undefined:
+      return 'off'
+  }
+}
+
+const SectionLabel = ({ children }: { children: ReactNode }) => (
+  <div className='flex items-center gap-3'>
+    <h2 className='label'>{children}</h2>
+    <span aria-hidden className='h-px flex-1 bg-line' />
+  </div>
+)
+
+type ChannelRowProps = {
+  tag: string
+  title: string
+  dot: Dot
+  isMuted?: boolean
+  action?: ReactNode
+  children: ReactNode
+}
+
+const ChannelRow = ({ tag, title, dot, isMuted = false, action, children }: ChannelRowProps) => (
+  <div className={cn('flex items-start gap-3 border-b border-line py-3.5', isMuted && 'opacity-60')}>
+    <SourceTag tag={tag} className='mt-0.5' />
+    <div className='flex min-w-0 flex-1 flex-col gap-1'>
+      <h3 className='flex items-center gap-2 text-[13.5px] font-medium'>
+        {title}
+        <span
+          aria-hidden
+          className={cn(
+            'size-1.5 rounded-full',
+            dot === 'ok' && 'bg-ok',
+            dot === 'warn' && 'bg-warn',
+            dot === 'bad' && 'bg-bad',
+            dot === 'off' && 'bg-line2'
+          )}
+        />
+      </h3>
+      <div className='flex flex-col gap-1 text-[12.5px] text-muted-foreground'>{children}</div>
+    </div>
+    {action}
+  </div>
+)
+
+const GithubState = ({ bot, status, now }: { bot: Bot; status: ChannelStatus | null; now: number }) => {
+  if (!bot.github.enabled) return null
+  if (bot.paused) {
+    return (
+      <p>
+        <Trans>Paused with the bot.</Trans>
+      </p>
+    )
+  }
+  if (bot.github.repos.length === 0) {
+    return (
+      <p>
+        <Trans>Add a repository to start listening.</Trans>
+      </p>
+    )
+  }
+  const checked = status?.checkedAt == null ? null : timeAgo(status.checkedAt, now)
+  const resumes = status?.resumesAt == null ? null : formatClock(status.resumesAt)
+  const message = status?.message ?? ''
+  switch (status?.state) {
+    case 'listening':
+      return checked === null ? null : (
+        <p>
+          <Trans>Checked {checked}.</Trans>
+        </p>
+      )
+    case 'rateLimited':
+      return (
+        <p className='text-warn'>
+          {resumes === null ? (
+            <Trans>GitHub asked Mood Code to slow down; it waits before checking again.</Trans>
+          ) : (
+            <Trans>GitHub asked Mood Code to slow down; it checks again at {resumes}.</Trans>
+          )}
+        </p>
+      )
+    case 'signedOut':
+      return (
+        <p className='text-bad'>
+          <Trans>gh is not signed in. Sign in under Settings → Source control, then check again.</Trans>
+        </p>
+      )
+    case 'error':
+      return <p className='whitespace-pre-wrap text-bad'>{message}</p>
+    case 'off':
+    case 'paused':
+    case undefined:
+      return null
+  }
+}
+
+const AccessLabel = ({ access }: { access: Access }) => {
+  const translate = useTranslate()
+
+  const level = accessLevel(access)
+  return (
+    <span className='flex items-center gap-1.5'>
+      <AccessNotches level={level} />
+      {translate(ACCESS_OPTIONS[level]?.label ?? ACCESS_OPTIONS[0].label)}
+    </span>
+  )
+}
+
+type AskerRowProps = {
+  asker: Asker
+  othersMax: Access
+  onChange: (patch: Partial<Asker>) => void
+  onRemove: () => void
+}
+
+const AskerRow = ({ asker, othersMax, onChange, onRemove }: AskerRowProps) => {
+  const { t } = useLingui()
+  const translate = useTranslate()
+
+  const [canAskFor, setCanAskFor] = useState(asker.canAskFor)
+
+  const handleBlur = () => {
+    if (canAskFor.trim() !== asker.canAskFor) onChange({ canAskFor })
+  }
+
+  const login = asker.login
+  const options = ACCESS_OPTIONS.filter((option) => accessLevel(option.id) <= accessLevel(othersMax))
+  return (
+    <tr className='h-11 border-b border-line'>
+      <td>{login}</td>
+      <td>
+        <SourceTag tag='GH' />
+      </td>
+      <td>
+        <Select value={asker.maxAccess} onValueChange={(value) => onChange({ maxAccess: value as Access })}>
+          <SelectTrigger aria-label={t`Most access for ${login}`} size='sm' className='w-44 text-[12.5px]'>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent position='popper' align='start'>
+            <SelectGroup>
+              {options.map((option) => (
+                <SelectItem key={option.id} value={option.id} className='text-[12.5px]'>
+                  <AccessNotches level={accessLevel(option.id)} />
+                  {translate(option.label)}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          </SelectContent>
+        </Select>
+      </td>
+      <td className='pr-2'>
+        <Input
+          value={canAskFor}
+          onChange={(event) => setCanAskFor(event.target.value)}
+          onBlur={handleBlur}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter') event.currentTarget.blur()
+          }}
+          placeholder={t`Anything; the bot reads this`}
+          aria-label={t`What ${login} can ask for`}
+          className='h-7 md:text-[12.5px]'
+        />
+      </td>
+      <td>
+        <button type='button' aria-label={t`Remove ${login}`} onClick={onRemove} className='icon-action'>
+          <XIcon />
+        </button>
+      </td>
+    </tr>
+  )
+}
+
+const ActivityRow = ({ entry, now }: { entry: BotActivity; now: number }) => {
+  const who = entry.login === null ? null : `@${entry.login}`
+  const where = entry.reference
+  const detail = entry.detail ?? ''
+  const text = (() => {
+    switch (entry.kind) {
+      case 'dropped':
+        return (
+          <Trans>
+            Dropped {who} on {where}: not on Who can ask
+          </Trans>
+        )
+      case 'received':
+        return (
+          <Trans>
+            Request from {who} on {where}
+          </Trans>
+        )
+      case 'triggerFired':
+        return (
+          <Trans>
+            Trigger “{detail}” fired on {where}
+          </Trans>
+        )
+      case 'answered':
+        return <Trans>Replied on {where}</Trans>
+      case 'notAnswered':
+        return <Trans>Did not reply on {where}: the turn did not finish</Trans>
+      case 'replyFailed':
+        return (
+          <Trans>
+            Could not reply on {where}: {detail}
+          </Trans>
+        )
+    }
+  })()
+  return (
+    <li className='flex h-8 items-center gap-3 border-b border-line text-[12.5px]'>
+      <span
+        className={cn(
+          'min-w-0 flex-1 truncate',
+          entry.kind === 'dropped' && 'text-muted-foreground',
+          entry.kind === 'replyFailed' && 'text-bad'
+        )}
+      >
+        {text}
+      </span>
+      <button
+        type='button'
+        onClick={() => void openUrl(entry.url)}
+        className='shrink-0 font-mono text-[11.5px] text-signal hover:underline'
+      >
+        {where}
+      </button>
+      <span className='w-20 shrink-0 text-right font-mono text-[11.5px] text-muted-foreground tabular-nums'>
+        {timeAgo(entry.at, now)}
+      </span>
+    </li>
+  )
+}

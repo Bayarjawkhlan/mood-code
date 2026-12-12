@@ -25,7 +25,7 @@ async function runNow(schedule: ScheduleView) {
     const { threadId } = await request({ type: 'runSchedule', scheduleId: schedule.id })
     if (threadId) router.push({ pathname: '/thread/[threadId]', params: { threadId } })
   } catch (error) {
-    Alert.alert(i18n._(msg`Could not run the schedule`), errorMessage(error))
+    Alert.alert(i18n._(msg`Could not run the automation`), errorMessage(error))
   }
 }
 
@@ -36,7 +36,7 @@ async function setEnabled(schedule: ScheduleView, enabled: boolean) {
     await request({ type: 'setScheduleEnabled', scheduleId: schedule.id, enabled })
   } catch (error) {
     patchSchedule(schedule.id, { enabled: schedule.enabled })
-    Alert.alert(i18n._(msg`Could not change the schedule`), errorMessage(error))
+    Alert.alert(i18n._(msg`Could not change the automation`), errorMessage(error))
   }
 }
 

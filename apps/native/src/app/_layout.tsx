@@ -48,7 +48,7 @@ function AppStack({ theme }: { theme: Palette }) {
         headerShadowVisible: false,
         headerBackButtonDisplayMode: 'minimal',
         headerTintColor: theme.text,
-        headerTitleStyle: { fontFamily: FONTS.bold, color: theme.text }
+        headerTitleStyle: { fontFamily: FONTS.semibold, color: theme.text }
       }}
     >
       <Stack.Screen name='(main)' options={{ headerShown: false }} />

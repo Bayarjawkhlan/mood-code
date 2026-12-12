@@ -1,3 +1,4 @@
+import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -34,27 +35,48 @@ export const MergeDialog = ({ pr, isBusy, onMerge, onClose }: MergeDialogProps) 
   const [deleteBranch, setDeleteBranch] = useState(pr.merge.deleteBranch)
 
   const { number, baseRef, headRef } = pr
+  const commits = pr.timeline.filter((entry) => entry.type === 'commit').length
+  const describe = (id: MergeMethod) => {
+    switch (id) {
+      case 'squash':
+        return plural(commits, {
+          one: `# commit becomes one on ${baseRef}`,
+          other: `# commits become one on ${baseRef}`
+        })
+      case 'merge':
+        return t`Keeps every commit and adds a merge commit`
+      case 'rebase':
+        return t`Replays the commits on top of ${baseRef}`
+    }
+  }
   return (
     <Dialog open onOpenChange={(open) => (open || isBusy ? null : onClose())}>
       <DialogContent className='sm:max-w-md'>
         <DialogHeader>
           <DialogTitle>{t`Merge #${number}`}</DialogTitle>
           <DialogDescription>
-            <Trans>
-              Merges {headRef} into {baseRef} on GitHub.
-            </Trans>
+            {plural(commits, {
+              one: `# commit from ${headRef} into ${baseRef}.`,
+              other: `# commits from ${headRef} into ${baseRef}.`
+            })}
           </DialogDescription>
         </DialogHeader>
         <RadioGroup
           value={method}
           onValueChange={(value) => setMethod(value as MergeMethod)}
           aria-label={t`Merge method`}
-          className='gap-2.5'
+          className='gap-2'
         >
           {allowed.map((option) => (
-            <Label key={option.id} className='gap-2 font-normal'>
-              <RadioGroupItem value={option.id} />
-              {translate(option.label)}
+            <Label
+              key={option.id}
+              className='items-start gap-3 rounded-[3px] border p-3 font-normal has-data-[state=checked]:border-foreground/60'
+            >
+              <RadioGroupItem value={option.id} className='mt-0.5' />
+              <span className='flex flex-col gap-0.5'>
+                <span className='text-[13px] text-foreground'>{translate(option.label)}</span>
+                <span className='text-xs text-muted-foreground'>{describe(option.id)}</span>
+              </span>
             </Label>
           ))}
         </RadioGroup>

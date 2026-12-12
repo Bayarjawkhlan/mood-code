@@ -10,7 +10,6 @@ import type { Project, Thread } from '@/features/workspace/types'
 import { setThreadArchived } from '@/features/workspace/utils'
 import { formatDateTime, useDateFormat } from '@/lib/dates'
 import { ArchiveRestoreIcon, SearchIcon, Trash2Icon } from 'lucide-react'
-import { useSettingsDialog } from '../store'
 
 export const ArchiveSection = () => {
   const navigate = useNavigate()
@@ -18,13 +17,11 @@ export const ArchiveSection = () => {
 
   const threads = useWorkspace((state) => state.threads)
   const projects = useWorkspace((state) => state.projects)
-  const close = useSettingsDialog((state) => state.close)
 
   const [search, setSearch] = useState('')
   const [deleting, setDeleting] = useState<Thread | null>(null)
 
   const handleOpen = (threadId: string) => {
-    close()
     void navigate({ to: '/threads/$threadId', params: { threadId } })
   }
 
@@ -41,7 +38,7 @@ export const ArchiveSection = () => {
 
   if (archived.length === 0) {
     return (
-      <Empty className='rounded-lg border py-10'>
+      <Empty className='rounded-sm border border-line py-10'>
         <EmptyHeader>
           <EmptyTitle className='text-[13px]'>
             <Trans>No archived threads</Trans>
@@ -76,7 +73,7 @@ export const ArchiveSection = () => {
           <Trans>No archived threads match “{search.trim()}”.</Trans>
         </p>
       ) : (
-        <div className='divide-y rounded-lg border bg-card'>
+        <div className='settings-rows'>
           {shown.map((thread) => (
             <ArchivedRow
               key={thread.id}

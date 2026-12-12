@@ -6,6 +6,7 @@ import { useHasPendingRequest } from '@/features/threads/store'
 import { useThreadField } from '@/features/threads/utils'
 import { setThreadUnread } from '@/features/workspace/utils'
 import { formatDateTime, useDateFormat } from '@/lib/dates'
+import { cn } from '@/lib/utils'
 import { XIcon } from 'lucide-react'
 import { useSchedules } from '../store'
 import type { ScheduleRun } from '../types'
@@ -33,11 +34,16 @@ export const RunCard = ({ run, onClose }: RunCardProps) => {
 
   const when = formatDateTime(run.startedAt)
   return (
-    <section aria-label={t`Schedule run from ${when}`} className='flex h-full min-w-0 flex-col'>
-      <header className='flex h-11 shrink-0 items-center gap-2 border-b pr-2 pl-4'>
+    <section aria-label={t`Automation run from ${when}`} className='flex h-full min-w-0 flex-col'>
+      <header
+        className={cn(
+          'flex min-h-14 shrink-0 items-center gap-2.5 border-b border-line pr-3 pl-5',
+          needsYou && run.status === 'running' && 'bg-warn/8'
+        )}
+      >
         <RunStatusIcon run={run} needsYou={needsYou} />
-        <h2 className='min-w-0 truncate text-[13px] font-medium'>{when}</h2>
-        <span className='min-w-0 flex-1 truncate text-xs text-muted-foreground'>{runStatusLabel(run, needsYou)}</span>
+        <h2 className='min-w-0 truncate text-[14px] font-medium text-foreground'>{runStatusLabel(run, needsYou)}</h2>
+        <span className='min-w-0 flex-1 truncate font-mono text-[11.5px] text-muted-foreground'>{when}</span>
         <IconTooltip label={t`Close the run`}>
           <button type='button' aria-label={t`Close the run`} onClick={onClose} className='icon-action'>
             <XIcon />

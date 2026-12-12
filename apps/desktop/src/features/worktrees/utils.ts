@@ -129,23 +129,25 @@ export const createWorktreePullRequest = (threadId: string) => {
   startCommit(path, 'createPr')
 }
 
-export const deleteThreadWorktree = async (threadId: string, force: boolean) => {
+export const deleteThreadWorktree = async (threadId: string, force: boolean, options?: { keepBranch?: boolean }) => {
   const thread = findThread(threadId)
   const project = thread ? projectOf(thread) : null
   const worktree = thread?.worktree
   if (!thread || !project || !worktree || refusesWhileRunning(thread)) return false
   try {
     if (worktree.path) {
+      const keepBranch = options?.keepBranch === true
+      // Without a branch the remove leaves it alone; with one it deletes it only when merged.
       const { branchDeleted } = await ipc.worktreeRemove(
         project.path,
         worktree.root ?? worktree.path,
-        worktree.branch,
-        worktree.base,
+        keepBranch ? null : worktree.branch,
+        keepBranch ? null : worktree.base,
         force
       )
       const { branch } = worktree
       toast.success(t`Worktree deleted`, {
-        description: branchDeleted ? undefined : t`The branch ${branch} keeps its unmerged commits.`
+        description: branchDeleted || keepBranch ? undefined : t`The branch ${branch} keeps its unmerged commits.`
       })
     }
   } catch (error) {

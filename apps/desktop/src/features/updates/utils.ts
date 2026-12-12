@@ -1,4 +1,4 @@
-import { useSettings, useSettingsDialog } from '@/features/settings/store'
+import { useSettings, useSettingsPage } from '@/features/settings/store'
 import { ipc } from '@/lib/ipc'
 import type { AppAbout, UpdateInfo } from '@/lib/ipc'
 import { AUTO_CHECK_INTERVAL_MS, MIN_CHECK_GAP_MS } from './constants'
@@ -97,7 +97,7 @@ export const retryUpdate = (status: Extract<UpdateStatus, { kind: 'error' }>) =>
 }
 
 export const openAboutAndCheck = () => {
-  useSettingsDialog.getState().open('about')
+  useSettingsPage.getState().open('about')
   void checkForUpdates({ automatic: false })
 }
 

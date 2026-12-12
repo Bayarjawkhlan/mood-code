@@ -4,7 +4,7 @@ import type { RunPart, ToolCallInfo } from '@mood-code/protocol/tools'
 import { simulatorCall } from '@/features/simulators/tool-call'
 import type { ChatItem, SubThread, ThinkingItem, ToolItem, UserItem } from '@/features/workspace/types'
 import type { ToolEdit } from '@/lib/ipc'
-import type { TranscriptRow } from './types'
+import type { LedgerTurn, TranscriptRow } from './types'
 
 // Above this many line pairs the counts fall back to the lines left after the common start and end.
 const MAX_DIFF_CELLS = 4_000_000
@@ -123,35 +123,64 @@ export const workFolds = (items: ReadonlyArray<ChatItem>) => {
   return folds
 }
 
-// `isRunning` is about the last turn: it is the one still running.
-export const transcriptRows = (
+const toolsIn = (items: ReadonlyArray<ChatItem>) => items.filter((item): item is ToolItem => item.kind === 'tool')
+
+const turnRows = (turn: Turn, isRunning: boolean, byId: ReadonlyMap<string, SubThread>): Array<TranscriptRow> => {
+  const prompt = turn.prompt
+  const split = workSplit(turn, isRunning)
+  if (!split || !prompt) return segmentRows(turn.items, byId)
+  let isFirstFold = true
+  const work = splitWork(split.work, isLargeReply).flatMap((piece): Array<TranscriptRow> => {
+    if (piece.kind === 'open') return segmentRows([piece.item], byId)
+    const isFirst = isFirstFold
+    isFirstFold = false
+    return [
+      {
+        kind: 'work',
+        id: isFirst ? `work-${prompt.id}` : `work-${piece.items[0]?.id}`,
+        durationMs: isFirst ? (prompt.turn?.durationMs ?? null) : null,
+        tools: toolsIn(piece.items),
+        rows: segmentRows(piece.items, byId)
+      }
+    ]
+  })
+  return [...work, ...segmentRows(split.rest, byId)]
+}
+
+// `isRunning` is about the last turn: it is the one still running. Turns are numbered from the first prompt.
+export const ledgerTurns = (
   items: ReadonlyArray<ChatItem>,
   subThreads: ReadonlyArray<SubThread>,
   isRunning: boolean
-): Array<TranscriptRow> => {
+): Array<LedgerTurn> => {
   const byId = new Map(subThreads.map((sub) => [sub.id, sub]))
   const turns = turnsOf(items)
-  return turns.flatMap((turn, index) => {
-    const prompt = turn.prompt
-    const split = workSplit(turn, isRunning && index === turns.length - 1)
-    if (!split || !prompt) return segmentRows(prompt ? [prompt, ...turn.items] : turn.items, byId)
-    let isFirstFold = true
-    const work = splitWork(split.work, isLargeReply).flatMap((piece): Array<TranscriptRow> => {
-      if (piece.kind === 'open') return segmentRows([piece.item], byId)
-      const isFirst = isFirstFold
-      isFirstFold = false
-      return [
-        {
-          kind: 'work',
-          id: isFirst ? `work-${prompt.id}` : `work-${piece.items[0]?.id}`,
-          durationMs: isFirst ? (prompt.turn?.durationMs ?? null) : null,
-          costUsd: isFirst ? (prompt.turn?.costUsd ?? null) : null,
-          rows: segmentRows(piece.items, byId)
-        }
-      ]
-    })
-    return [...segmentRows([prompt], byId), ...work, ...segmentRows(split.rest, byId)]
+  let number = 0
+  return turns.map((turn, index) => {
+    const isLive = isRunning && index === turns.length - 1
+    if (turn.prompt) number += 1
+    return {
+      id: turn.prompt?.id ?? `lead-${turn.items[0]?.id}`,
+      number: turn.prompt ? number : null,
+      prompt: turn.prompt,
+      isRunning: isLive,
+      tools: toolsIn(turn.items),
+      rows: turnRows(turn, isLive, byId)
+    }
   })
+}
+
+export const lineTotals = (tools: ReadonlyArray<ToolItem>) => {
+  let added = 0
+  let removed = 0
+  let isCounted = false
+  for (const tool of tools) {
+    if (tool.added === undefined || tool.removed === undefined) continue
+    added += tool.added
+    removed += tool.removed
+    isCounted = true
+  }
+  return isCounted ? { added, removed } : null
 }
 
 export const callInfo = (item: ToolItem): ToolCallInfo => toolCallInfo(item.name, item.detail)
@@ -186,87 +215,82 @@ const partText = (part: RunPart) => {
   }
 }
 
-const joinParts = (texts: ReadonlyArray<string>) => {
-  const [first, ...others] = texts
-  if (first === undefined) return ''
-  const last = others.pop()
-  if (last === undefined) return first
-  let head = first
-  for (const text of others) head = t`${head}, ${text}`
-  return t`${head} and ${last}`
+const runningText = (part: RunPart) => {
+  const { count } = part
+  switch (part.key) {
+    case 'command':
+      return plural(count, { one: 'running # command', other: 'running # commands' })
+    case 'read':
+    case 'list':
+      return plural(count, { one: 'reading # file', other: 'reading # files' })
+    case 'edit':
+      return plural(count, { one: 'editing # file', other: 'editing # files' })
+    case 'search':
+    case 'webSearch':
+      return t`searching`
+    case 'fetch':
+      return plural(count, { one: 'fetching # page', other: 'fetching # pages' })
+    case 'agent':
+      return plural(count, { one: 'running # agent', other: 'running # agents' })
+    case 'mcp': {
+      const server = part.server?.name ?? 'MCP'
+      return t`using ${server}`
+    }
+    case 'todo':
+    case 'other':
+      return plural(count, { one: 'running # tool', other: 'running # tools' })
+  }
 }
 
 const upperFirst = (text: string) => text.charAt(0).toLocaleUpperCase() + text.slice(1)
 
-// "Used Sentry, ran 2 commands and changed 1 file"; thoughts are not counted.
-export const runSentence = (calls: ReadonlyArray<ToolCallInfo>) => upperFirst(joinParts(runParts(calls).map(partText)))
-
-const baseName = (path: string) => path.split(/[\\/]/).findLast(Boolean) ?? path
-
-// What a still running call is doing, for the end of its run summary.
-export const liveText = (call: ToolCallInfo) => {
-  const { target, title } = call
-  const name = baseName(target)
-  switch (call.action) {
-    case 'run':
-      return t`Running ${target}`
-    case 'read':
-    case 'list':
-      return t`Reading ${name}`
-    case 'edit':
-    case 'write':
-    case 'delete':
-    case 'move':
-      return t`Editing ${name}`
-    case 'search':
-      return t`Searching ${target}`
-    case 'fetch':
-      return t`Fetching ${target}`
-    case 'webSearch':
-      return t`Searching the web for ${target}`
-    case 'todo':
-      return t`Updating the to-do list`
-    case 'agent':
-      return t`Starting an agent`
-    case 'mcp': {
-      const server = call.server?.name ?? 'MCP'
-      return t`Using ${server}: ${title}`
-    }
-    case 'other':
-      return t`Using ${title}`
-  }
+// Finished calls first, still running ones last; thoughts are not counted.
+const workParts = (tools: ReadonlyArray<ToolItem>) => {
+  const done = tools.filter((tool) => tool.output !== null).map(callInfo)
+  const running = tools.filter((tool) => tool.output === null).map(callInfo)
+  return [...runParts(done).map(partText), ...runParts(running).map(runningText)]
 }
 
-// The verb before a row's argument; null for a command, whose row shows the command alone.
-export const rowVerb = (call: ToolCallInfo) => {
+export const liveSummary = (tools: ReadonlyArray<ToolItem>) => upperFirst(workParts(tools).join(' · '))
+
+// `duration` is already formatted; null on turns saved before their length was recorded.
+export const workedSummary = (duration: string | null, tools: ReadonlyArray<ToolItem>) => {
+  const parts = workParts(tools)
+  if (duration === null) return parts.length > 0 ? upperFirst(parts.join(' · ')) : t`Show the work`
+  return [t`Worked ${duration}`, ...parts].join(' · ')
+}
+
+// Null when the kind tag and the target already say what ran.
+export const rowLabel = (call: ToolCallInfo) => {
   switch (call.action) {
-    case 'run':
-      return null
-    case 'read':
-      return t`Read`
-    case 'list':
-      return t`Listed`
-    case 'edit':
-      return t`Edited`
-    case 'write':
-      return t`Wrote`
-    case 'delete':
-      return t`Deleted`
-    case 'move':
-      return t`Moved`
-    case 'search':
-      return t`Searched`
-    case 'fetch':
-      return t`Fetched`
-    case 'webSearch':
-      return t`Searched the web`
     case 'todo':
       return t`Updated the to-do list`
-    case 'agent':
-      return t`Agent`
     case 'mcp':
       return `${call.server?.name ?? 'MCP'} · ${call.title}`
     case 'other':
-      return upperFirst(call.title)
+      return call.title
+    case 'run':
+    case 'read':
+    case 'list':
+    case 'edit':
+    case 'write':
+    case 'delete':
+    case 'move':
+    case 'search':
+    case 'fetch':
+    case 'webSearch':
+    case 'agent':
+      return null
   }
 }
+
+export const formatTimer = (ms: number) => {
+  const total = Math.max(0, Math.floor(ms / 1000))
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const seconds = String(total % 60).padStart(2, '0')
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, '0')}:${seconds}` : `${minutes}:${seconds}`
+}
+
+// Sub-cent turns keep four places, so a cheap turn does not read as free.
+export const formatCost = (usd: number) => `$${usd < 0.01 ? usd.toFixed(4) : usd.toFixed(2)}`

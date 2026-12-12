@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { create } from 'zustand'
-import { useSettingsDialog } from '@/features/settings/store'
+import { useSettingsPage } from '@/features/settings/store'
 import { translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type { GitTool, ScmProvider, ScmProviderStatus } from '@/lib/ipc'
@@ -28,7 +28,7 @@ const tellMissing = (git: GitTool) => {
   isMissingToldOnce = true
   toast.error(translate(GIT_MISSING_TEXT[git.reason].title), {
     description: t`Mood Code’s git features are off until it works.`,
-    action: { label: t`Set up`, onClick: () => useSettingsDialog.getState().open('sourceControl') }
+    action: { label: t`Set up`, onClick: () => useSettingsPage.getState().open('sourceControl') }
   })
 }
 

@@ -14,7 +14,7 @@ export type Download = Asset & { label: string }
 
 type Rule = { platform: Platform; label: string; test: RegExp }
 
-// Names follow tauri-action: `Mood Code_0.1.0_aarch64.dmg`, `_x64_en-US.msi`, `_x64-setup.exe`, `_amd64.AppImage`.
+// Names follow tauri-action: `Mood Code_0.1.0_aarch64.dmg`, `_x64_en-US.msi`, `_x64-setup.exe`, `_amd64.AppImage`, `-1.x86_64.rpm`.
 const RULES: ReadonlyArray<Rule> = [
   { platform: 'macos', label: 'Apple silicon', test: /_(aarch64|arm64)\.dmg$/i },
   { platform: 'macos', label: 'Intel', test: /_(x64|x86_64)\.dmg$/i },
@@ -22,7 +22,8 @@ const RULES: ReadonlyArray<Rule> = [
   { platform: 'windows', label: 'Installer (.msi)', test: /_(x64|x86_64)(_[a-z]{2}-[A-Z]{2})?\.msi$/i },
   { platform: 'windows', label: 'Setup (.exe)', test: /_(x64|x86_64)-setup\.exe$/i },
   { platform: 'linux', label: 'AppImage', test: /_(amd64|x86_64|x64)\.AppImage$/i },
-  { platform: 'linux', label: 'Debian, Ubuntu (.deb)', test: /_(amd64|x86_64|x64)\.deb$/i }
+  { platform: 'linux', label: 'Debian, Ubuntu (.deb)', test: /_(amd64|x86_64|x64)\.deb$/i },
+  { platform: 'linux', label: 'Fedora, openSUSE (.rpm)', test: /[-.](x86_64|amd64)\.rpm$/i }
 ]
 
 export const downloadsFor = (release: Release, platform: Platform): Array<Download> =>

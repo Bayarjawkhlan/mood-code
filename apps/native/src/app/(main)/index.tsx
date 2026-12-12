@@ -8,11 +8,12 @@ import { Redirect, router } from 'expo-router'
 import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { Button } from '@/components/button'
 import { FilterMenu, type FilterOption } from '@/components/filter-menu'
 import { GlassCapsule, GlassCircle } from '@/components/glass'
 import { Icon } from '@/components/icon'
 import { SearchField } from '@/components/search-field'
-import { PillButton, StateView } from '@/components/state-view'
+import { StateView } from '@/components/state-view'
 import { StatusCapsule } from '@/components/status-capsule'
 import { Txt } from '@/components/text'
 import { Wordmark } from '@/components/wordmark'
@@ -34,6 +35,7 @@ import { TAB_BAR_HEIGHT } from '@/lib/tab-bar'
 import { useNow } from '@/lib/use-now'
 import { useActiveDesktop, useConnection } from '@/stores/connection'
 import { useThreads } from '@/stores/threads'
+import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 type Item =
@@ -169,7 +171,7 @@ export default function ThreadsScreen() {
               onChangeText={setQuery}
               placeholder={t`Search threads`}
               autoFocus
-              style={{ flex: 1, height: 44, borderRadius: 22 }}
+              style={{ flex: 1, height: 44, borderRadius: RADIUS }}
             />
             <GlassCircle icon='close' label={t`Close search`} onPress={closeSearch} />
           </Animated.View>
@@ -285,7 +287,7 @@ export default function ThreadsScreen() {
             case 'group':
               return (
                 <Txt
-                  variant='meta'
+                  variant='label'
                   weight='medium'
                   tone='secondary'
                   numberOfLines={1}
@@ -327,8 +329,8 @@ export default function ThreadsScreen() {
                         ? t`No active threads match these filters.`
                         : t`Start one with New thread.`}
                   </Txt>
-                  {query ? <PillButton label={t`Clear search`} onPress={() => setQuery('')} /> : null}
-                  {!query && filtered ? <PillButton label={t`Clear filters`} onPress={clearFilters} /> : null}
+                  {query ? <Button label={t`Clear search`} onPress={() => setQuery('')} /> : null}
+                  {!query && filtered ? <Button label={t`Clear filters`} onPress={clearFilters} /> : null}
                 </View>
               )
           }

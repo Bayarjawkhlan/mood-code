@@ -1,0 +1,47 @@
+{
+ "total_count": 2,
+ "workflow_runs": [
+  {
+   "id": 48717034825,
+   "name": "CI",
+   "display_title": "Merge pull request #26 from rs/fix",
+   "head_branch": "main",
+   "head_sha": "94e0b1b25fddb764322e4c7f9f6d8394a1c672b9",
+   "status": "completed",
+   "conclusion": "failure",
+   "event": "push",
+   "run_attempt": 1,
+   "html_url": "https://github.com/rs/cors/actions/runs/48717034825",
+   "created_at": "2026-12-12T06:40:00Z",
+   "updated_at": "2026-12-12T06:47:00Z",
+   "actor": {
+    "login": "narangerelt",
+    "id": 1,
+    "type": "User",
+    "site_admin": false,
+    "html_url": "https://github.com/narangerelt"
+   }
+  },
+  {
+   "id": 48640101239,
+   "name": "CI",
+   "display_title": "Try a fix",
+   "head_branch": "ana/preflight",
+   "head_sha": "5abc615b76850b5aa7b8b773db796129a1d4e71b",
+   "status": "completed",
+   "conclusion": "failure",
+   "event": "pull_request",
+   "run_attempt": 2,
+   "html_url": "https://github.com/rs/cors/actions/runs/48640101239",
+   "created_at": "2026-12-12T06:41:00Z",
+   "updated_at": "2026-12-12T06:48:00Z",
+   "actor": {
+    "login": "ana-k",
+    "id": 1,
+    "type": "User",
+    "site_admin": false,
+    "html_url": "https://github.com/ana-k"
+   }
+  }
+ ]
+}

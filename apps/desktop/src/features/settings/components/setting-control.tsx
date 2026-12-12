@@ -1,4 +1,7 @@
-import { Plural, Trans, useLingui } from '@lingui/react/macro'
+import { Plural, useLingui } from '@lingui/react/macro'
+import { RadioGroup as RadioGroupPrimitive } from 'radix-ui'
+import { AccessNotches } from '@/components/access-notches'
+import { Segmented } from '@/components/segmented'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
@@ -11,7 +14,6 @@ import { ThemePicker } from '@/features/themes/components/theme-picker'
 import { WorktreeLocationInput } from '@/features/worktrees/components/worktree-location-input'
 import { useTranslate } from '@/lib/i18n'
 import type { Label } from '@/lib/i18n'
-import type { Access } from '@/lib/ipc'
 import {
   ACCESS_OPTIONS,
   AUTO_SETTLE_DAYS,
@@ -40,7 +42,7 @@ import {
   USAGE_DISPLAY_OPTIONS,
   WORKTREE_INACTIVE_DAYS
 } from '../constants'
-import { DEFAULT_SETTINGS, useSettings } from '../store'
+import { useSettings } from '../store'
 import type { Settings, SettingsField } from '../types'
 import {
   clampInactiveDays,
@@ -62,7 +64,6 @@ type SettingControlProps = { field: SettingsField; id: string; describedBy: stri
 
 export const SettingControl = ({ field, id, describedBy }: SettingControlProps) => {
   const { t } = useLingui()
-  const translate = useTranslate()
   const settings = useSettings()
 
   switch (field) {
@@ -73,20 +74,14 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'editorFontSize':
     case 'terminalFontSize':
       return (
-        <Select value={String(settings[field])} onValueChange={(value) => settings.update({ [field]: Number(value) })}>
-          <SelectTrigger id={id} aria-describedby={describedBy} className='w-44 text-[13px]'>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent position='popper' align='end'>
-            <SelectGroup>
-              {FONT_SIZES.map((size) => (
-                <SelectItem key={size} value={String(size)} className='text-[13px]'>
-                  <Trans>{size} px</Trans>
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
+        <NumberField
+          id={id}
+          describedBy={describedBy}
+          value={settings[field]}
+          range={{ min: FONT_SIZES[0], max: FONT_SIZES[FONT_SIZES.length - 1] ?? FONT_SIZES[0] }}
+          unit={t`px`}
+          onChange={(size) => settings.update({ [field]: size })}
+        />
       )
     case 'notifySound':
       return <NotificationSoundSelect id={id} describedBy={describedBy} />
@@ -142,23 +137,17 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <FallbackChainEditor id={id} describedBy={describedBy} />
     case 'interfaceFontSize':
       return (
-        <Select
-          value={String(settings.interfaceFontSize)}
-          onValueChange={(value) => settings.update({ interfaceFontSize: Number(value) })}
-        >
-          <SelectTrigger id={id} aria-describedby={describedBy} className='w-44 text-[13px]'>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent position='popper' align='end'>
-            <SelectGroup>
-              {INTERFACE_FONT_SIZES.map((size) => (
-                <SelectItem key={size} value={String(size)} className='text-[13px]'>
-                  {size === DEFAULT_SETTINGS.interfaceFontSize ? t`${size} (standard)` : size}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
+        <NumberField
+          id={id}
+          describedBy={describedBy}
+          value={settings.interfaceFontSize}
+          range={{
+            min: INTERFACE_FONT_SIZES[0],
+            max: INTERFACE_FONT_SIZES[INTERFACE_FONT_SIZES.length - 1] ?? INTERFACE_FONT_SIZES[0]
+          }}
+          unit={t`px`}
+          onChange={(size) => settings.update({ interfaceFontSize: size })}
+        />
       )
     case 'codeFontFamily':
       return <FontPicker kind='code' id={id} describedBy={describedBy} />
@@ -184,7 +173,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
               const days = event.target.valueAsNumber
               if (Number.isFinite(days)) settings.update({ autoSettleDays: clampSettleDays(days) })
             }}
-            className='w-20 tabular-nums md:text-[13px]'
+            className='h-7 w-16 font-mono tabular-nums md:text-[13px]'
           />
           <Plural value={settings.autoSettleDays} one='day' other='days' />
         </div>
@@ -205,7 +194,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
               const days = event.target.valueAsNumber
               if (Number.isFinite(days)) settings.update({ worktreeInactiveDays: clampInactiveDays(days) })
             }}
-            className='w-20 tabular-nums md:text-[13px]'
+            className='h-7 w-16 font-mono tabular-nums md:text-[13px]'
           />
           <Plural value={settings.worktreeInactiveDays} one='day' other='days' />
         </div>
@@ -225,7 +214,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
             const count = event.target.valueAsNumber
             if (Number.isFinite(count)) settings.update({ subThreadsMax: clampSubThreadsMax(count) })
           }}
-          className='w-20 tabular-nums md:text-[13px]'
+          className='h-7 w-16 font-mono tabular-nums md:text-[13px]'
         />
       )
     case 'subThreadDepth':
@@ -244,7 +233,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
               const depth = event.target.valueAsNumber
               if (Number.isFinite(depth)) settings.update({ subThreadDepth: clampSubThreadDepth(depth) })
             }}
-            className='w-20 tabular-nums md:text-[13px]'
+            className='h-7 w-16 font-mono tabular-nums md:text-[13px]'
           />
           <Plural value={settings.subThreadDepth} one='level' other='levels' />
         </div>
@@ -375,28 +364,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <DefaultAgentSelect id={id} describedBy={describedBy} />
     case 'defaultModel':
       return <DefaultModelSelect id={id} describedBy={describedBy} />
-    case 'access': {
-      const current = ACCESS_OPTIONS.find((option) => option.id === settings.access)
-      return (
-        <Select value={settings.access} onValueChange={(value) => settings.update({ access: value as Access })}>
-          <SelectTrigger id={id} aria-describedby={describedBy} className='w-44 text-[13px]'>
-            <SelectValue>{current ? translate(current.label) : null}</SelectValue>
-          </SelectTrigger>
-          <SelectContent position='popper' align='end' className='w-72'>
-            <SelectGroup>
-              {ACCESS_OPTIONS.map((option) => (
-                <SelectItem key={option.id} value={option.id} className='py-1.5'>
-                  <span className='flex flex-col items-start gap-0.5'>
-                    <span className='text-[13px]'>{translate(option.label)}</span>
-                    <span className='text-xs text-muted-foreground'>{translate(option.description)}</span>
-                  </span>
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-      )
-    }
+    case 'access':
+      return <AccessCards id={id} describedBy={describedBy} />
   }
 }
 
@@ -435,6 +404,18 @@ const OptionSelect = <F extends OptionFieldName>({ field, options, id, described
   const handleChange = (next: string) => {
     const option = options.find((candidate) => candidate.id === next)
     if (option) update({ [field]: option.id })
+  }
+
+  if (options.length <= SEGMENTED_MAX && options.every((option) => !option.hint)) {
+    return (
+      <Segmented
+        value={value}
+        options={options}
+        onChange={(next) => update({ [field]: next })}
+        labelledBy={`${id}-label`}
+        describedBy={describedBy}
+      />
+    )
   }
 
   return (
@@ -501,5 +482,74 @@ const DiffColorsSelect = ({ id, describedBy }: { id: string; describedBy: string
         </SelectGroup>
       </SelectContent>
     </Select>
+  )
+}
+
+const SEGMENTED_MAX = 4
+
+type NumberFieldProps = {
+  id: string
+  describedBy: string
+  value: number
+  range: { min: number; max: number }
+  unit?: string
+  onChange: (value: number) => void
+}
+
+const NumberField = ({ id, describedBy, value, range, unit, onChange }: NumberFieldProps) => (
+  <div className='flex items-center gap-2 text-[13px] text-muted-foreground'>
+    <Input
+      id={id}
+      aria-describedby={describedBy}
+      type='number'
+      inputMode='numeric'
+      min={range.min}
+      max={range.max}
+      step={1}
+      value={value}
+      onChange={(event) => {
+        const next = event.target.valueAsNumber
+        if (Number.isFinite(next)) onChange(Math.min(range.max, Math.max(range.min, Math.round(next))))
+      }}
+      className='h-7 w-16 font-mono tabular-nums md:text-[13px]'
+    />
+    {unit ? <span className='font-mono text-xs'>{unit}</span> : null}
+  </div>
+)
+
+const AccessCards = ({ id, describedBy }: { id: string; describedBy: string }) => {
+  const translate = useTranslate()
+  const access = useSettings((state) => state.access)
+  const update = useSettings((state) => state.update)
+
+  return (
+    <RadioGroupPrimitive.Root
+      id={id}
+      aria-labelledby={`${id}-label`}
+      aria-describedby={describedBy}
+      value={access}
+      onValueChange={(value) => {
+        const option = ACCESS_OPTIONS.find((candidate) => candidate.id === value)
+        if (option) update({ access: option.id })
+      }}
+      className='grid w-full grid-cols-4 gap-2'
+    >
+      {ACCESS_OPTIONS.map((option, level) => (
+        <RadioGroupPrimitive.Item
+          key={option.id}
+          value={option.id}
+          className='group flex flex-col items-start gap-1.5 rounded-sm border border-line p-3 text-left outline-none hover:border-line2 focus-visible:ring-2 focus-visible:ring-ring aria-checked:border-foreground'
+        >
+          <span className='flex items-center gap-2 text-foreground'>
+            <span className='flex size-3.5 items-center justify-center rounded-full border border-muted-foreground group-aria-checked:border-foreground'>
+              <span className='size-1.5 rounded-full bg-foreground opacity-0 group-aria-checked:opacity-100' />
+            </span>
+            <AccessNotches level={level} />
+          </span>
+          <span className='text-[13.5px] font-medium text-foreground'>{translate(option.label)}</span>
+          <span className='text-[12.5px] leading-4.5 text-muted-foreground'>{translate(option.description)}</span>
+        </RadioGroupPrimitive.Item>
+      ))}
+    </RadioGroupPrimitive.Root>
   )
 }

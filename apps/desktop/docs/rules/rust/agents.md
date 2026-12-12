@@ -206,6 +206,11 @@ tools:
 
 The block also gives the vault folder, so an agent that did not start the server can read the files.
 
+A bot's chat and workers open with `OpenRequest.bot` (`{ botId, role }`). The host puts the `<bot>` block
+(`bots/context.rs`: who the bot is, its `SOUL.md` and `MEMORY.md`, and for the chat its projects and the worker rule)
+in front of the Memory block on the first prompt, after a rewind or fork, and on any prompt where the block's hash
+differs from the last one sent, so an edited soul or memory reaches the agent on its next turn.
+
 The thread tools (`thread_create`, `thread_send`, `thread_read`, `thread_wait`, `thread_list`, spec `desktop/0071`)
 come from the same server when `OpenRequest.threads` is set: the server gets `--threads <port> --thread-token <token>`
 and forwards each call over loopback to the app (`orchestration/`), which hands it to the web view. OpenCode never

@@ -7,10 +7,11 @@ import { exitCodeOf, prettyJson, runIcons } from '@mood-code/protocol/tools'
 import type { ToolCallInfo } from '@mood-code/protocol/tools'
 
 import { Icon } from '@/components/icon'
-import { Spinner } from '@/components/spinner'
+import { StatusRing } from '@/components/status-ring'
 import { Txt } from '@/components/text'
 import { duration } from '@/lib/time'
 import { FONTS } from '@/theme/fonts'
+import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 import {
@@ -64,8 +65,7 @@ function OutputBox({ text, isError, note }: { text: string; isError: boolean; no
         backgroundColor: theme.surfaceCode,
         borderWidth: 1,
         borderColor: isError ? theme.dangerSurface : theme.separator,
-        borderRadius: 10,
-        borderCurve: 'continuous',
+        borderRadius: RADIUS,
         maxHeight: 320,
         overflow: 'hidden'
       }}
@@ -147,7 +147,7 @@ export const ToolCallRow = memo(function ToolCallRow({ item }: { item: ToolItem 
             </Txt>
           </Txt>
         ) : null}
-        {item.output === null ? <Spinner color={theme.working} size={11} /> : null}
+        {item.output === null ? <StatusRing state='working' decorative size={11} /> : null}
         {item.isError ? (
           <Txt variant='caption' tone='danger'>
             <Trans>failed</Trans>
@@ -233,7 +233,7 @@ export const ToolRun = memo(function ToolRun({ items }: { items: RunItem[] }) {
         <Txt variant='small' tone='secondary' numberOfLines={1} style={{ flex: 1 }}>
           {live ? `${sentence} · ${live}…` : sentence}
         </Txt>
-        {current ? <Spinner color={theme.working} size={11} /> : null}
+        {current ? <StatusRing state='working' decorative size={11} /> : null}
         {failed > 0 ? (
           <Txt variant='caption' tone='danger'>
             {t`${failed} failed`}

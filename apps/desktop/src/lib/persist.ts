@@ -1,5 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
+import { BOT_SOURCE_IDS } from '@/features/bots/constants'
+import { botsSnapshot, hydrateBots, useBots } from '@/features/bots/store'
 import { isGrantableDir } from '@/features/composer/utils'
 import { revealInFinder } from '@/features/files/utils'
 import {
@@ -33,6 +35,7 @@ import { ZOOM_MAX, ZOOM_MIN } from '@/features/shell/constants'
 import { useLayout } from '@/features/shell/store'
 import { hydrateShortcuts, shortcutsSnapshot, useShortcuts } from '@/features/shortcuts/store'
 import { hydrateSplits, splitsSnapshot, useSplits } from '@/features/splits/store'
+import { hydrateTabs, tabsSnapshot, useTabs } from '@/features/tabs/store'
 import { isKnownTheme } from '@/features/themes/utils'
 import { NO_PROJECT, PROJECT_COLORS, PROJECT_ICONS } from '@/features/workspace/constants'
 import { locationKeyOf, useProjectIcons, useWorkspace } from '@/features/workspace/store'
@@ -43,19 +46,22 @@ import type {
   Project,
   ProjectId,
   PromptImage,
+  PromptRequest,
   QueuedPrompt,
   ScheduleLink,
   SubThread,
   SyncConflict,
   Thread,
+  ThreadBot,
   ThreadFallback,
+  ThreadImport,
   ThreadLimit,
   ThreadWorktree,
   TurnStatus
 } from '@/features/workspace/types'
 import { assignMissingColors, cleanInitials } from '@/features/workspace/utils'
 import { migrateWorktreeSettings } from '@/features/worktrees/migrate'
-import { ipc } from './ipc'
+import { CLI_SOURCES, ipc } from './ipc'
 import type { AgentKind, PendingStart, PrState, SubagentStatus } from './ipc'
 import { isRecord, numberOr, oneOf, parseEditFields, parseList, parseTurn, stringOr } from './parse'
 import type { Json } from './parse'
@@ -88,16 +94,28 @@ type PersistedState = {
   formatter?: unknown
   shortcuts: ReturnType<typeof shortcutsSnapshot>
   splits: ReturnType<typeof splitsSnapshot>
+  tabs: ReturnType<typeof tabsSnapshot>
   schedules: ReturnType<typeof schedulesSnapshot>
+  bots: ReturnType<typeof botsSnapshot>
   memory: ReturnType<typeof memorySnapshot>
   reviewNotes: ReturnType<typeof reviewNotesSnapshot>
 }
 
-// The providers, plugins, shortcuts, splits, schedules, memory and review notes slices are validated by their own
-// stores when hydrated.
+// The providers, plugins, shortcuts, splits, tabs, schedules, bots, memory and review notes slices are validated by
+// their own stores when hydrated.
 type LoadedState = Omit<
   PersistedState,
-  'settings' | 'providers' | 'plugins' | 'formatter' | 'shortcuts' | 'splits' | 'schedules' | 'memory' | 'reviewNotes'
+  | 'settings'
+  | 'providers'
+  | 'plugins'
+  | 'formatter'
+  | 'shortcuts'
+  | 'splits'
+  | 'tabs'
+  | 'schedules'
+  | 'bots'
+  | 'memory'
+  | 'reviewNotes'
 > & {
   settings: Settings
   savedPrompts: unknown
@@ -106,7 +124,9 @@ type LoadedState = Omit<
   formatter: unknown
   shortcuts: unknown
   splits: unknown
+  tabs: unknown
   schedules: unknown
+  bots: unknown
   memory: unknown
   reviewNotes: unknown
 }
@@ -217,7 +237,10 @@ const parseItem = (raw: unknown): ChatItem | null => {
         fileSnapshot: parseFileSnapshot(raw),
         ...(raw.handoff === true && { handoff: true }),
         ...(raw.beforeHandoff === true && { beforeHandoff: true }),
+        ...(raw.imported === true && { imported: true }),
         ...(raw.wake === true && { wake: true }),
+        ...parsePromptRequest(raw.request),
+        ...(typeof raw.sentAt === 'number' && { sentAt: raw.sentAt }),
         ...(turn && { turn })
       }
     }
@@ -300,9 +323,29 @@ const parseSubThread = (raw: unknown): SubThread | null => {
   }
 }
 
+const ASKER_ROLES = ['owner', 'asker'] as const
+
+const parsePromptRequest = (raw: unknown): { request?: PromptRequest } => {
+  if (!isRecord(raw)) return {}
+  return {
+    request: {
+      source: oneOf(raw.source, BOT_SOURCE_IDS, 'chat'),
+      requestId: stringOr(raw.requestId, null),
+      requester: stringOr(raw.requester, null),
+      asker: oneOf(raw.asker, ASKER_ROLES, null),
+      access: parseAccess(raw.access),
+      reference: stringOr(raw.reference, null),
+      url: stringOr(raw.url, null),
+      text: stringOr(raw.text, null),
+      trigger: stringOr(raw.trigger, null),
+      reply: raw.reply === true
+    }
+  }
+}
+
 const parseQueued = (raw: unknown): QueuedPrompt | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.text !== 'string') return null
-  return { id: raw.id, text: raw.text, images: parseList(raw.images, parseImage) }
+  return { id: raw.id, text: raw.text, images: parseList(raw.images, parseImage), ...parsePromptRequest(raw.request) }
 }
 
 // A turn cannot outlive the app, so a thread saved mid-run is restored as stopped.
@@ -337,15 +380,31 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     ...(typeof raw.runsOn === 'string' && { runsOn: raw.runsOn }),
     ...parseComputeThreads(raw.computeThreads),
     ...parseScheduleLink(raw.schedule),
+    ...parseBotLink(raw.bot),
     ...parseLimit(raw.limit),
     ...parseFallback(raw.fallback),
     ...parsePullRequests(raw.pullRequests),
     ...parseThreadParent(raw.parent),
     ...(raw.wakeOnResults === false && { wakeOnResults: false }),
+    ...parseImport(raw.imported),
     queue: parseList(raw.queue, parseQueued),
     unread: raw.unread === true,
     items: parseList(raw.items, parseItem),
     subThreads: parseList(raw.subThreads, parseSubThread)
+  }
+}
+
+const parseImport = (raw: unknown): { imported?: ThreadImport } => {
+  if (!isRecord(raw) || typeof raw.sessionId !== 'string') return {}
+  const source = oneOf(raw.source, CLI_SOURCES, null)
+  if (source === null) return {}
+  return {
+    imported: {
+      source,
+      sessionId: raw.sessionId,
+      resumed: raw.resumed === true,
+      importedAt: numberOr(raw.importedAt, 0)
+    }
   }
 }
 
@@ -404,6 +463,14 @@ const parseScheduleLink = (raw: unknown): { schedule?: ScheduleLink } => {
   if (!isRecord(raw) || typeof raw.scheduleId !== 'string') return {}
   const role = oneOf(raw.role, ['run', 'improve'], null)
   return role ? { schedule: { scheduleId: raw.scheduleId, role } } : {}
+}
+
+const parseBotLink = (raw: unknown): { bot?: ThreadBot } => {
+  if (!isRecord(raw) || typeof raw.botId !== 'string') return {}
+  if (raw.role === 'chat') return { bot: { botId: raw.botId, role: 'chat' } }
+  if (raw.role !== 'worker') return {}
+  const source = oneOf(raw.source, BOT_SOURCE_IDS, 'chat')
+  return { bot: { botId: raw.botId, role: 'worker', source, requester: stringOr(raw.requester, null) } }
 }
 
 const parsePendingStart = (raw: unknown): PendingStart | null => {
@@ -596,7 +663,9 @@ const parseState = (stored: unknown, home: string | null): Parsed => {
       formatter: raw.formatter,
       shortcuts: raw.shortcuts,
       splits: raw.splits,
+      tabs: raw.tabs,
       schedules: raw.schedules,
+      bots: raw.bots,
       memory: raw.memory,
       reviewNotes: raw.reviewNotes
     }
@@ -644,7 +713,9 @@ const snapshot = (): PersistedState => {
     formatter: legacyFormatter,
     shortcuts: shortcutsSnapshot(),
     splits: splitsSnapshot(),
+    tabs: tabsSnapshot(),
     schedules: schedulesSnapshot(),
+    bots: botsSnapshot(),
     memory: memorySnapshot(),
     reviewNotes: reviewNotesSnapshot()
   }
@@ -762,7 +833,13 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
     hydratePlugins(parsed.state.plugins, parsed.state.formatter)
     hydrateShortcuts(parsed.state.shortcuts)
     if (hydrateSchedules(parsed.state.schedules, workspace.threads)) migrateScheduleThreads()
+    hydrateBots(parsed.state.bots)
     hydrateSplits(parsed.state.splits, workspace.threads)
+    hydrateTabs(
+      parsed.state.tabs,
+      workspace.threads,
+      useSplits.getState().splits.map((split) => split.threadId)
+    )
     hydrateMemory(parsed.state.memory, workspace.threads)
     hydrateReviewNotes(parsed.state.reviewNotes)
   }
@@ -791,6 +868,9 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
   useSchedules.subscribe((state, previous) => {
     if (state.schedules !== previous.schedules) save()
   })
+  useBots.subscribe((state, previous) => {
+    if (state.runs !== previous.runs) save()
+  })
   useMemory.subscribe((state, previous) => {
     if (PERSISTED_MEMORY_KEYS.some((key) => state[key] !== previous[key])) save()
   })
@@ -799,6 +879,9 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
   })
   useSplits.subscribe((state, previous) => {
     if (state.splits !== previous.splits || state.focused !== previous.focused) save()
+  })
+  useTabs.subscribe((state, previous) => {
+    if (state.threadIds !== previous.threadIds || state.pages !== previous.pages) save()
   })
   useProviders.subscribe((state, previous) => {
     if (PERSISTED_PROVIDER_KEYS.some((key) => state[key] !== previous[key])) save()

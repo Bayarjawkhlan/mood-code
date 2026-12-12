@@ -63,8 +63,8 @@ export const NoteView = ({ note, vault, folders }: NoteViewProps) => {
   const project = vault.projects[note.scope] ?? null
   return (
     <div className='flex h-full min-h-0 flex-col'>
-      <header className='flex h-11 shrink-0 items-center gap-2 border-b px-4'>
-        <span className='flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted-foreground'>
+      <header className='flex min-h-14 shrink-0 items-center gap-2 border-b border-line px-6'>
+        <span className='flex min-w-0 flex-1 items-center gap-1.5 font-mono text-xs text-muted-foreground'>
           {project ? <ProjectAvatar project={project} size='xs' /> : null}
           <span className='truncate'>{folderName(note.scope, vault)}</span>
         </span>
@@ -90,7 +90,7 @@ export const NoteView = ({ note, vault, folders }: NoteViewProps) => {
           </div>
           {note.properties.length > 0 ? (
             <section aria-label={t`Properties`} className='flex flex-col gap-1.5'>
-              <h2 className='text-xs font-medium text-muted-foreground'>
+              <h2 className='label'>
                 <Trans>Properties</Trans>
               </h2>
               <dl className='grid grid-cols-[8rem_1fr] gap-x-3 gap-y-1 text-[13px]'>
@@ -111,7 +111,7 @@ export const NoteView = ({ note, vault, folders }: NoteViewProps) => {
             </section>
           ) : null}
           {note.body ? (
-            <div className='markdown border-t pt-4 text-sm leading-relaxed break-words select-text'>
+            <div className='markdown border-t border-line pt-4 text-sm leading-relaxed break-words select-text'>
               <Markdown remarkPlugins={REMARK_PLUGINS} components={COMPONENTS} urlTransform={urlTransform}>
                 {linkWikiLinks(note.body)}
               </Markdown>

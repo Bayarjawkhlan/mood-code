@@ -34,9 +34,10 @@ const fn theme(id: &'static str, (r, g, b): (u8, u8, u8), dark: bool) -> Theme {
 }
 
 // Each theme's `--background` and `color-scheme` in src/styles/themes.css; a test keeps the two equal.
-const THEMES: [Theme; 18] = [
-    theme("theme", (0x28, 0x2c, 0x34), true),
-    theme("theme-darker", (0x23, 0x27, 0x2e), true),
+const THEMES: [Theme; 19] = [
+    theme("theme", (0x1a, 0x1a, 0x18), true),
+    theme("theme-darker", (0x12, 0x12, 0x11), true),
+    theme("mood-light", (0xec, 0xe9, 0xe2), false),
     theme("github-dark-default", (0x0d, 0x11, 0x17), true),
     theme("github-dark-dimmed", (0x22, 0x27, 0x2e), true),
     theme("github-dark-high-contrast", (0x0a, 0x0c, 0x10), true),

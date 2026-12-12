@@ -1,7 +1,7 @@
-import type { Thread } from '@/features/workspace/types'
+import type { ChatItem, Thread, ToolItem } from '@/features/workspace/types'
 import { sliceWhole } from '@/lib/utils'
-import { REPLY_LINE_MAX_CHARS, SECTION_OF } from './constants'
-import type { Inbox, InboxReason, PendingByThread } from './types'
+import { INBOX_SECTIONS, REPLY_LINE_MAX_CHARS, SECTION_OF } from './constants'
+import type { Inbox, InboxEntry, InboxReason, InboxScope, InboxSummary, PendingByThread } from './types'
 
 // workspace/utils' listOrderAt, which this file cannot import: that module needs the Tauri runtime.
 const listOrderAt = (thread: Thread) => thread.turnStartedAt ?? thread.lastTurnEndedAt ?? thread.updatedAt
@@ -43,6 +43,50 @@ export const inboxOf = (
 }
 
 export const inboxCount = (inbox: Inbox) => inbox.needsYou.length + inbox.unread.length
+
+export const inboxEntries = (inbox: Inbox): Array<InboxEntry> => INBOX_SECTIONS.flatMap((section) => inbox[section])
+
+const computerOf = (thread: Thread) => thread.environmentId ?? null
+
+export const scopedInbox = (inbox: Inbox, scope: InboxScope): Inbox => {
+  if (scope.kind === 'everywhere') return inbox
+  const keep = (entries: Array<InboxEntry>) =>
+    entries.filter((entry) => computerOf(entry.thread) === scope.environmentId)
+  return { needsYou: keep(inbox.needsYou), working: keep(inbox.working), unread: keep(inbox.unread) }
+}
+
+export const inboxSummary = (inbox: Inbox): InboxSummary => {
+  const threads = inboxEntries(inbox).map((entry) => entry.thread)
+  const projects = new Set(threads.flatMap((thread) => (thread.projectId === null ? [] : [thread.projectId])))
+  const computers = new Set(threads.map(computerOf))
+  return { threads: threads.length, projects: projects.size, computers: computers.size }
+}
+
+// A selection that left the Inbox falls back to the first thread that needs the user.
+export const selectedEntry = (inbox: Inbox, threadId: string | null): InboxEntry | null =>
+  inboxEntries(inbox).find((entry) => entry.thread.id === threadId) ?? inbox.needsYou[0] ?? null
+
+export const entryAfter = (inbox: Inbox, threadId: string | null, step: 1 | -1): InboxEntry | null => {
+  const entries = inboxEntries(inbox)
+  const at = entries.findIndex((entry) => entry.thread.id === threadId)
+  if (at === -1) return entries[0] ?? null
+  return entries[Math.min(Math.max(at + step, 0), entries.length - 1)] ?? null
+}
+
+export const lastTurnTools = (items: ReadonlyArray<ChatItem>): Array<ToolItem> => {
+  const start = items.findLastIndex((item) => item.kind === 'user')
+  return items.slice(start + 1).filter((item): item is ToolItem => item.kind === 'tool')
+}
+
+export const runningTool = (items: ReadonlyArray<ChatItem>): ToolItem | null =>
+  lastTurnTools(items).findLast((tool) => tool.output === null) ?? null
+
+export const turnCount = (items: ReadonlyArray<ChatItem>) => items.filter((item) => item.kind === 'user').length
+
+export const lastReply = (items: ReadonlyArray<ChatItem>) => {
+  const reply = items.findLast((item) => item.kind === 'assistant')
+  return reply?.kind === 'assistant' ? reply.text.trim() || null : null
+}
 
 export const clip = (text: string, max: number) => (text.length > max ? `${sliceWhole(text, max - 1)}…` : text)
 

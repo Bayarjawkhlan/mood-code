@@ -5,7 +5,6 @@ import {
   SELECTION_TEXT_MIN,
   loadTheme,
   mapTheme,
-  scope,
   selectionTextContrast,
   t3PaletteTheme,
   themeBlock,
@@ -29,29 +28,11 @@ const t3 = (name: string, scheme: Scheme) => () => {
   return t3PaletteTheme(file[scheme], loadTheme(`vscode/${scheme}_modern.json`, reader))
 }
 
-// Theme keeps the mapping and lifts ADR 0008 chose for it, so the default theme does not shift.
-const THEME_FAMILY = {
-  map: {
-    '--secondary': ui('button.background'),
-    '--muted-foreground': scope('comment'),
-    '--git-modified': scope('entity.name.type'),
-    '--git-added': scope('string'),
-    '--git-deleted': scope('variable')
-  },
-  lifts: {
-    '--muted-foreground': '#959ba7',
-    '--sidebar-foreground': '#959ba7',
-    '--ring': '#6b9cff',
-    '--sidebar-ring': '#6b9cff',
-    '--git-deleted': '#f47285',
-    '--git-ignored': '#9298a3'
-  }
-}
-
 // Ids are the `theme` setting's values (`THEMES` in src/features/settings/constants.ts); the first is `:root`.
 const VARIANTS: ReadonlyArray<Variant> = [
-  { id: 'theme', load: vscode('theme/Theme.json'), scheme: 'dark', ...THEME_FAMILY },
-  { id: 'theme-darker', load: vscode('theme/ThemeDarker.json'), scheme: 'dark', ...THEME_FAMILY },
+  { id: 'theme', load: vscode('mood/mood.json'), scheme: 'dark' },
+  { id: 'theme-darker', load: vscode('mood/mood-darker.json'), scheme: 'dark' },
+  { id: 'mood-light', load: vscode('mood/mood-light.json'), scheme: 'light' },
   { id: 'github-dark-default', load: vscode('primer/dark-default.json'), scheme: 'dark' },
   { id: 'github-dark-dimmed', load: vscode('primer/dark-dimmed.json'), scheme: 'dark' },
   { id: 'github-dark-high-contrast', load: vscode('primer/dark-high-contrast.json'), scheme: 'dark' },

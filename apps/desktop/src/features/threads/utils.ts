@@ -2,6 +2,7 @@ import { plural, t } from '@lingui/core/macro'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
+import { lowerAccess } from '@/features/bots/views'
 import type { ComposerImage, ComposerSubmission, DictationState } from '@/features/composer/types'
 import {
   WHISPER_SAMPLE_RATE,
@@ -59,6 +60,7 @@ import type {
   Project,
   ProjectId,
   Prompt,
+  PromptRequest,
   QueuedPrompt,
   SubThread,
   SubThreadStatus,
@@ -84,8 +86,6 @@ import type {
   ToolEdit
 } from '@/lib/ipc'
 import {
-  CARD_MIN_COLUMN_REM,
-  CARD_SIDE_REM,
   DELTA_FLUSH_MS,
   HANDOFF_COUNTDOWN_MS,
   LIMIT_RESUME_PROMPT,
@@ -132,7 +132,7 @@ export const defaultChoice = (agent: AgentKind): ModelChoice => {
 
 // A disabled or deleted instance cannot start a thread: its choice moves to an enabled instance, of the same kind
 // if any. Before the instances load nothing is known to be missing, so the choice stays.
-const usableChoice = (
+export const usableChoice = (
   choice: ModelChoice,
   instances: ReadonlyArray<ProviderInstance> = useProviders.getState().instances
 ): ModelChoice => {
@@ -363,6 +363,8 @@ type LiveState = {
   autoResumedFor: number | null
   // New attached folders that the open CLI process has not been told about yet.
   dirsChanged: boolean
+  // The open CLI process runs below the thread's own access, for a bot chat turn someone else asked for.
+  accessCapped: boolean
   // Set while the first turn after moving to another account of the same agent runs: if it fails before any reply,
   // the session did not survive the copy and the thread is handed off instead.
   continuation: { interruptedId: string | null } | null
@@ -386,6 +388,7 @@ const liveState = (threadId: string) => {
       limit: null,
       autoResumedFor: null,
       dirsChanged: false,
+      accessCapped: false,
       continuation: null,
       simulatedLimit: null
     }
@@ -533,7 +536,8 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
         name: event.name,
         detail: event.detail,
         output: null,
-        isError: false
+        isError: false,
+        startedAt: Date.now()
       })
       return
     case 'toolEdits':
@@ -684,7 +688,8 @@ const openThread = async (threadId: string) => {
       options: optionsOf(choice, thread.extraDirs ?? []),
       memory: memoryRequestFor(thread),
       simulators: useSettings.getState().agentsUseSimulators,
-      threads: thread.schedule?.role !== 'improve'
+      threads: thread.schedule?.role !== 'improve',
+      ...(thread.bot && { bot: { botId: thread.bot.botId, role: thread.bot.role } })
     },
     (event) => handleEvent(threadId, event)
   )
@@ -765,6 +770,18 @@ const notifyStopFailed = (error: unknown) => {
 
 type TurnOrigin = 'user' | 'handoff' | 'wake'
 
+// A turn that continues another (a resume after a usage limit, sub-thread results) keeps that turn's access cap.
+const continuedRequest = (thread: Thread): PromptRequest | undefined => {
+  const last = thread.items.findLast((item): item is UserItem => item.kind === 'user' && item.wake !== true)
+  return last?.request?.access ? { ...last.request, requestId: null, reply: false, text: null } : undefined
+}
+
+const withContinuedRequest = (threadId: string, prompt: Prompt): Prompt => {
+  const thread = findThread(threadId)
+  const request = thread ? continuedRequest(thread) : undefined
+  return request ? { ...prompt, request } : prompt
+}
+
 const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'user') => {
   const before = findThread(threadId)
   if (!before) return
@@ -777,7 +794,9 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
   if (!thread) return
   const draft = pendingHandoff(thread)
   // A prompt sent while a hand-off waits goes with it, so the new agent never starts without the context.
-  const prompt = draft ? { ...typed, text: `${draft.text}\n\n${typed.text}` } : typed
+  const merged = draft ? { ...typed, text: `${draft.text}\n\n${typed.text}` } : typed
+  const continued = origin === 'wake' && !merged.request ? continuedRequest(thread) : undefined
+  const prompt: Prompt = continued ? { ...merged, request: continued } : merged
   if (draft) dropHandoff(threadId, draft.id)
   const messageId = newId()
   const userItem: UserItem = {
@@ -787,8 +806,10 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
     images: prompt.images,
     messageId,
     fileSnapshot: { kind: 'none' },
+    sentAt: Date.now(),
     ...((origin === 'handoff' || draft) && { handoff: true }),
-    ...(origin === 'wake' && { wake: true })
+    ...(origin === 'wake' && { wake: true }),
+    ...(prompt.request && { request: prompt.request })
   }
   const live = liveState(threadId)
   live.stopRequested = false
@@ -815,10 +836,14 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
   try {
     const cwd = await resolveCwd(thread)
     await ensureOpen(threadId)
-    if (live.dirsChanged) {
+    const cap = prompt.request?.access ?? null
+    if (live.dirsChanged || cap !== null || live.accessCapped) {
       const current = findThread(threadId) ?? thread
-      await ipc.sessionSetOptions(threadId, optionsOf(threadChoice(current), current.extraDirs ?? []))
+      const choice = threadChoice(current)
+      const access = cap === null ? choice.access : lowerAccess(choice.access, cap)
+      await ipc.sessionSetOptions(threadId, optionsOf({ ...choice, access }, current.extraDirs ?? []))
       live.dirsChanged = false
+      live.accessCapped = access !== choice.access
     }
     const fileSnapshot = await takeFileSnapshot(cwd, threadId, userItem.id)
     change(threadId, (current) => ({
@@ -885,7 +910,8 @@ export const runHere = (threadId: string) => {
   const last = thread.items.findLast((item): item is UserItem => item.kind === 'user')
   useWorkspace.getState().updateThread(threadId, { runsOn: undefined })
   if (thread.projectId !== null) useWorkspace.getState().updateProject(thread.projectId, { lastRunsOn: undefined })
-  if (last) sendOrQueue(threadId, { text: last.text, images: last.images })
+  if (last)
+    sendOrQueue(threadId, { text: last.text, images: last.images, ...(last.request && { request: last.request }) })
 }
 
 // A finished turn's length and cost show on its "Worked for" line instead of a notice.
@@ -1305,12 +1331,6 @@ export const useForkThread = (threadId: string) => {
   )
 }
 
-// `chatWidth` is the --chat-width value: a px length, or a percentage for the full width.
-export const hasRoomForCard = (width: number, chatWidth: string, rem: number) => {
-  const column = chatWidth.endsWith('px') ? Number.parseFloat(chatWidth) : Number.POSITIVE_INFINITY
-  return width - 2 * CARD_SIDE_REM * rem >= Math.min(column, CARD_MIN_COLUMN_REM * rem)
-}
-
 export const forkThread = async (threadId: string, fromItemId: string | null) => {
   const source = findThread(threadId)
   if (!source) return null
@@ -1403,6 +1423,8 @@ export const changeChoice = async (threadId: string, next: ModelChoice) => {
   const isHome = thread.fallback?.home.instanceId === next.instanceId
   useWorkspace.getState().updateThread(threadId, { choice: next, ...(isHome && { fallback: undefined }) })
   if (!opened.has(threadId)) return
+  // A capped turn keeps its cap; the next turn sends the new options.
+  if (liveState(threadId).accessCapped && isRunning(thread)) return
   ipc.sessionSetOptions(threadId, optionsOf(next, findThread(threadId)?.extraDirs ?? [])).catch((error: unknown) => {
     const reason = String(error)
     toast.error(t`Could not apply the model options: ${reason}`)
@@ -1676,7 +1698,7 @@ export const resumeAfterLimitNow = (threadId: string) => {
   if (!thread || isRunning(thread)) return
   dismissLimit(threadId)
   unparkThread(threadId)
-  sendOrQueue(threadId, { text: LIMIT_RESUME_PROMPT, images: [] })
+  sendOrQueue(threadId, withContinuedRequest(threadId, { text: LIMIT_RESUME_PROMPT, images: [] }))
 }
 
 const handleLimitResumeDue = (threadId: string) => {
@@ -1883,7 +1905,7 @@ const switchOnLimit = async (threadId: string, reported: number | null) => {
   const after = findThread(threadId)
   if (after && !pendingHandoff(after)) {
     liveState(threadId).continuation = { interruptedId: target.interruptedId }
-    sendOrQueue(threadId, { text: LIMIT_RESUME_PROMPT, images: [] })
+    sendOrQueue(threadId, withContinuedRequest(threadId, { text: LIMIT_RESUME_PROMPT, images: [] }))
   }
   return true
 }

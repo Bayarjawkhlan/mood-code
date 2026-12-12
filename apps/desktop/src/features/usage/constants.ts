@@ -26,3 +26,8 @@ export const TOKEN_KINDS = [
   { id: 'cacheWrite', label: msg`Cache write`, color: 'var(--chart-3)' },
   { id: 'output', label: msg`Output`, color: 'var(--chart-4)' }
 ] as const
+
+export const LIMIT_DISPLAYS = [
+  { id: 'used', label: msg`Used` },
+  { id: 'left', label: msg({ message: 'Left', context: 'usage remaining' }) }
+] as const

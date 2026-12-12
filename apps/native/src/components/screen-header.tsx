@@ -39,7 +39,7 @@ export function ScreenHeader({ title, subtitle, right, onBack }: Props) {
       >
         <GlassCircle icon='chevronLeft' label={t`Back`} onPress={onBack ?? (() => router.back())} />
         <View style={{ flex: 1, minWidth: 0 }}>
-          <Txt variant='navTitle' weight='bold' numberOfLines={1} accessibilityRole='header'>
+          <Txt variant='navTitle' weight='semibold' numberOfLines={1} accessibilityRole='header'>
             {title}
           </Txt>
           {subtitle ? (

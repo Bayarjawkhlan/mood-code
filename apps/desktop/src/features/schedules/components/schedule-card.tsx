@@ -1,5 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
+import { StatusRing } from '@/components/status-ring'
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,9 +14,10 @@ import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { EllipsisIcon, PauseIcon, PencilIcon, PlayIcon, Trash2Icon, TriangleAlertIcon } from 'lucide-react'
+import { RECENT_RUNS } from '../constants'
 import { useSchedules } from '../store'
 import type { Schedule } from '../types'
-import { isEnvironmentMissing, runNow, scheduleStatusLabel, setScheduleEnabled } from '../utils'
+import { isEnvironmentMissing, runNow, runRing, scheduleStatusLabel, setScheduleEnabled } from '../utils'
 import { DeleteScheduleDialog } from './delete-schedule-dialog'
 import { ScheduleDialog } from './schedule-dialog'
 
@@ -32,11 +34,15 @@ export const ScheduleCard = ({ schedule, isOpen }: ScheduleCardProps) => {
 
   const { name } = schedule
   const status = scheduleStatusLabel(schedule)
+  const isRunning = schedule.history.some((run) => run.status === 'running')
+  const ring = isRunning ? 'working' : schedule.enabled ? 'idle' : 'snoozed'
+  const recent = schedule.history.slice(0, RECENT_RUNS)
+  const empty = RECENT_RUNS - recent.length
   return (
     <li
       className={cn(
-        'group/card relative flex flex-col gap-1 rounded-lg border bg-card p-2.5 hover:bg-accent/40 has-data-[state=open]:bg-accent/40',
-        isOpen && 'border-ring/60 bg-accent/60 hover:bg-accent/60'
+        'group/card relative flex flex-col gap-1 border-b border-line py-3 pr-3 pl-5 hover:bg-raise has-data-[state=open]:bg-raise',
+        isOpen && 'bg-raise'
       )}
     >
       <button
@@ -44,13 +50,14 @@ export const ScheduleCard = ({ schedule, isOpen }: ScheduleCardProps) => {
         aria-current={isOpen ? 'true' : undefined}
         aria-label={schedule.unread ? t`${name}, ${status}, new run` : t`${name}, ${status}`}
         onClick={() => openSchedule(schedule.id)}
-        className='absolute inset-0 rounded-lg focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none'
+        className='absolute inset-0 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset'
       />
-      <div className='pointer-events-none flex items-center gap-1.5'>
+      <div className='pointer-events-none flex items-center gap-2'>
+        <StatusRing state={ring} />
         {schedule.unread ? (
-          <span role='img' aria-label={t`New run`} className='size-1.5 shrink-0 rounded-full bg-[#61afef]' />
+          <span role='img' aria-label={t`New run`} className='size-1.5 shrink-0 rounded-full bg-signal' />
         ) : null}
-        <span className={cn('min-w-0 flex-1 truncate text-[13px]', schedule.unread && 'font-medium')}>
+        <span className={cn('min-w-0 flex-1 truncate text-[14px] text-foreground', schedule.unread && 'font-medium')}>
           {schedule.name}
         </span>
         {isEnvironmentGone ? (
@@ -68,11 +75,11 @@ export const ScheduleCard = ({ schedule, isOpen }: ScheduleCardProps) => {
           </Tooltip>
         ) : null}
         <DropdownMenu>
-          <IconTooltip label={t`Schedule actions`}>
+          <IconTooltip label={t`Automation actions`}>
             <DropdownMenuTrigger asChild>
               <button
                 type='button'
-                aria-label={t`Schedule actions`}
+                aria-label={t`Automation actions`}
                 className='pointer-events-auto relative icon-action'
               >
                 <EllipsisIcon />
@@ -100,14 +107,24 @@ export const ScheduleCard = ({ schedule, isOpen }: ScheduleCardProps) => {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <p className='pointer-events-none line-clamp-2 text-xs text-muted-foreground'>{schedule.description}</p>
-      <span
-        className={cn(
-          'pointer-events-none text-[11px]',
-          schedule.enabled ? 'text-foreground' : 'text-muted-foreground'
-        )}
-      >
-        {status}
+      <p className='pointer-events-none line-clamp-2 pl-6 text-[12.5px] text-fg2'>{schedule.description}</p>
+      <span className='pointer-events-none flex items-center gap-2 pl-6'>
+        <span
+          className={cn(
+            'min-w-0 flex-1 truncate font-mono text-[10.5px] tracking-[0.08em] uppercase',
+            isRunning ? 'text-signal' : 'text-muted-foreground'
+          )}
+        >
+          {status}
+        </span>
+        <span aria-hidden className='flex shrink-0 items-center gap-0.5'>
+          {recent.map((run) => (
+            <StatusRing key={run.id} state={runRing(run, false)} className='size-3' />
+          ))}
+          {Array.from({ length: empty }, (_, index) => (
+            <StatusRing key={index} state='read' className='size-3 opacity-60' />
+          ))}
+        </span>
       </span>
       {isEditing ? <ScheduleDialog schedule={schedule} onClose={() => setIsEditing(false)} /> : null}
       <DeleteScheduleDialog schedule={schedule} open={isDeleting} onOpenChange={setIsDeleting} />

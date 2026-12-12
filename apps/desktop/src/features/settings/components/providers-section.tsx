@@ -40,7 +40,7 @@ export const ProvidersSection = () => {
 
   const selected = instances.find((instance) => instance.id === selectedId) ?? instances[0]
   return (
-    <div className='grid min-h-[600px] grid-cols-[248px_minmax(0,1fr)] overflow-hidden rounded-lg border bg-card'>
+    <div className='grid grid-cols-[272px_minmax(0,1fr)] items-start gap-7'>
       <ProviderList
         instances={instances}
         statuses={statuses}

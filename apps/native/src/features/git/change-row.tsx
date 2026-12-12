@@ -59,7 +59,7 @@ export const ChangeRow = memo(function ChangeRow({ file, last, onPress, chosen }
         ) : null}
         <Txt
           variant='meta'
-          weight='bold'
+          weight='semibold'
           color={changeColor(theme, file.change)}
           style={{ width: 14, textAlign: 'center', fontFamily: FONTS.mono }}
         >

@@ -48,7 +48,7 @@ export const UsageMeter = ({ limit, provider, now }: UsageMeterProps) => {
         {timeLeft === null ? null : (
           <div
             title={t`Time left in this window`}
-            className='absolute inset-y-1 w-0.5 -translate-x-1/2 rounded-full bg-foreground/80'
+            className='absolute inset-y-1 w-0.5 -translate-x-1/2 bg-foreground/80'
             style={{ left: `${timeLeft * 100}%` }}
           />
         )}

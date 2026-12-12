@@ -9,12 +9,12 @@ src/
   app/          window, menu, tray, updates, notifications, store
   system/       process, shell_env, power, permissions, load, activity/
   appearance/   themes, fonts
-  workspace/    fs, search, projects
+  workspace/    fs, search, projects, preview
   git/          git (mod.rs), source_control, issues, pull_requests, snapshots, worktrees
   terminal/     terminal (mod.rs), history
   providers/    providers (mod.rs), accounts, usage
   automation/   scheduler, limit_resume
-  agents/  environments/  formatter/  lsp/  memory/  orchestration/  plugins/  remote/
+  agents/  bots/  cli_history/  environments/  formatter/  hub/  lsp/  memory/  orchestration/  plugins/  remote/
   simulators/  skills/  voice.rs
 ```
 
@@ -74,6 +74,8 @@ src/
   - `search.rs`: project-wide text search (`search_start`, `search_cancel`).
   - `projects.rs`: project icon detection (a bounded, scored walk of the folder, spec `desktop/0017`), stored project
     images, image data URLs, per-thread scratch folders.
+  - `preview.rs`: preview cards (spec `desktop/0079`): the `mood-preview` URI scheme with its CSP, serving files only
+    inside folders `preview_read` registered, and `preview_open` / `preview_export`.
 - `git/`
   - `mod.rs`: the `git_*` and `gh_*` commands.
   - `source_control.rs`: the git check (`GitProbe`, cached; every git command calls `require` first so the macOS
@@ -95,6 +97,8 @@ src/
   - `mod.rs`: provider instances (`Providers`, `providers.json`, migrated from `state.json` accounts), their
     detection (version, sign-in) and keychain-stored secret environment variables.
   - `accounts.rs`: detecting accounts per provider and inspecting a config folder (signed in, email, plan).
+  - `updates.rs`: agent CLI updates (spec `desktop/0080`): each CLI's feed, the install method from the binary's
+    real path, version comparison, `cli-updates.json` (latest versions, skipped versions), `cli_updates_check`.
   - `usage/`: `mod.rs` holds `usage_read` and the one `UsageWindow` type that `SessionEvent::Usage` also uses. The
     usage dashboard (spec `desktop/0030`): `scan.rs` (the record shape, finding log files, the per-file cache in
     `usage-cache.json` keyed by size and modified time), one parser per CLI (`claude.rs`, `codex.rs`, `gemini.rs`,
@@ -102,7 +106,8 @@ src/
     `dashboard.rs` (`usage_dashboard`: totals per range, provider, model and day).
 - `automation/`: timers that start or resume runs; the web view starts the run itself.
   - `scheduler.rs`: schedule timing (`Scheduler`, cron via `croner`), schedule folders under `user_dir`, and the
-    Claude desktop task import. It only emits `schedule-fired`.
+    Claude desktop task import. Automations and bots' schedule triggers sync separate lists (`scheduler_sync`,
+    `scheduler_sync_triggers`); it only emits `schedule-fired` and `bot-trigger-fired`.
   - `limit_resume.rs`: resumes after a usage limit (spec `desktop/0018`): `thread id → resume time`, a loop that
     re-reads the wall clock at least every 30 s and emits `limit-resume-due`.
 - `agents/`: long-lived CLI sessions (`SessionHost`, `session_*`, `provider_catalog`), one folder per provider; see
@@ -128,9 +133,27 @@ src/
   `mod.rs` (`Memory` state, the `memory_*` commands, `SessionMemory`, `ToolServer`: how each CLI registers the
   server).
 - `orchestration/`: sub-threads (spec `desktop/0071`). `policy.rs` (pure: account and provider pick, access, cap
-  and depth, the result text), `tools.rs` (the thread tools' schemas and the MCP side of the loopback call), `mod.rs`
+  and depth, the result text), `tools.rs` (the thread tools' and a bot chat's trigger tools' schemas, and the MCP side of the loopback call), `mod.rs`
   (the token bridge to the web view and the `threads_*` commands). Sub-thread worktrees and merges are in
   `git/worktrees.rs` and `git/snapshots.rs`.
+- `bots/`: bots (spec `_root/0076`, ADRs 0023 and 0024). `store.rs` (`bots.json` in the data folder, the bot folders under
+  `<vault>/bots/<handle>/`, handles, file names a bot may have, saves that refuse a file changed on disk and keep
+  `.backups/`, the triggers' saves), `triggers.rs` (the trigger model and the checks a saved trigger passes), `access.rs` (Who can ask and the
+  GitHub channel's settings, their checks, and `admit`, the gate every outside request passes),
+  `soul.rs` (the Maintainer, Reviewer and Blank `SOUL.md` and the first `MEMORY.md`), `context.rs` (the
+  `<bot>` block with the soul and memory a bot's chat and workers get), `mod.rs` (`Bots` state, the `bots_*` commands,
+  `bots-changed`, `session_bot` for `session_open`). `github/`: the GitHub channel: `api.rs` (`gh api -i` calls and their
+  answers, rate limit verdicts, posting a comment), `events.rs` (payloads into happenings, mentions, matching triggers,
+  routing through the gate), `cursor.rs` (`bot-channels.json`: cursors, seen keys, activity, the request queue),
+  `prompt.rs` (the agent's prompt with outside text wrapped, the reply body), `mod.rs` (`GithubChannels` state, the
+  polling loop, the `bots_github_*`, `bots_activity` and `bots_requests_take` commands). Fixtures are in
+  `tests/fixtures/bots/`.
+- `cli_history/`: Find sessions (spec `desktop/0078`), read-only. `reader.rs` (the `Reader` trait, `Session` and
+  `Entry`, prompt cleaning, which sources resume), one reader per CLI (`claude.rs`, `codex.rs`, `opencode.rs`,
+  `cursor.rs`, `gemini.rs`; SQLite sources are read from a temporary copy), `index.rs` (`cli-history.db` in the data
+  folder: a row per session, FTS5 over title, prompts and replies, files by size and modified time), `mod.rs`
+  (`CliHistory` state: the batched background refresh, the folder watcher while the dialog is open, the
+  `cli_history_*` commands, `cli-history-changed`). Fixtures are in `tests/fixtures/cli_history/`.
 - `remote/`: the phone server, pairing and the bridge to the web view's dispatcher (spec `desktop/0021`); see
   [remote.md](remote.md).
 - `environments/`: this Mac as the client of other computers' servers (spec `_root/0033`). `config.rs`
@@ -149,6 +172,13 @@ src/
   size checks, finding candidates), `install.rs` (`.agents/skills` plus the relative `.claude/skills` link, Delete to
   the Trash and its Undo), `mod.rs` (`Skills` state: the folder watcher, pending inspections, undos; the `skills_*`
   commands).
+- `hub/`: Agent Hub (spec `desktop/0074`). `registry.rs` (each agent's home, skills folder, instruction files, hooks
+  files and config files with their formats; project files; `format_for`), `files.rs` (versions as content hashes,
+  parse checks, backups in `<data dir>/agent-hub/backups/`, saves refused on a changed version, the write allowlist),
+  `mcp.rs` (MCP servers read and written per agent dialect; TOML through `toml_edit` to keep comments), `sync.rs`
+  (Agent Sync: the check, the plan with diffs, applying an approved plan), `hooks.rs` (Test runs and the hooks turned
+  off, in `<data dir>/agent-hub/hooks-off.json`), `mod.rs` (`Hub` state: stored plans, the one-second stat poll that emits
+  `hub-changed`; the `hub_*` commands).
 - `voice.rs`: the speech model catalog (Whisper on whisper.cpp, Parakeet on ONNX Runtime), download and removal,
   and on-device transcription with an unload timer.
 

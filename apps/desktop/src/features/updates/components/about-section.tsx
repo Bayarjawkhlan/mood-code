@@ -249,7 +249,7 @@ export const AboutSection = ({ rows }: { rows: ReadonlyArray<SettingsRowDef> }) 
   const { version } = about
   return (
     <div className='flex flex-col gap-6'>
-      <div className='flex items-center gap-4 rounded-lg border bg-card p-4'>
+      <div className='flex items-center gap-4 rounded-sm border border-line p-4'>
         <img src='/favicon.svg' alt='' className='size-14 shrink-0' />
         <div className='flex min-w-0 flex-col gap-0.5'>
           <span className='text-base font-medium text-foreground'>Mood Code</span>
@@ -258,20 +258,20 @@ export const AboutSection = ({ rows }: { rows: ReadonlyArray<SettingsRowDef> }) 
       </div>
 
       <section aria-label={t`Updates`} className='flex flex-col gap-2'>
-        <h3 className='px-4 text-[13px] font-medium text-muted-foreground'>
+        <h3 className='label'>
           <Trans>Updates</Trans>
         </h3>
-        <div className='divide-y rounded-lg border bg-card'>
+        <div className='settings-rows'>
           <UpdateRow about={about} />
         </div>
         <SettingsCard rows={rows} />
       </section>
 
       <section aria-label={t`Build`} className='flex flex-col gap-2'>
-        <h3 className='px-4 text-[13px] font-medium text-muted-foreground'>
+        <h3 className='label'>
           <Trans>Build</Trans>
         </h3>
-        <div className='divide-y rounded-lg border bg-card'>
+        <div className='settings-rows'>
           <DetailRow label={t`Version`} value={about.version} />
           <DetailRow label={t`Build`} value={buildLabel(t`Development build`)} />
           <DetailRow label='Tauri' value={about.tauriVersion} />

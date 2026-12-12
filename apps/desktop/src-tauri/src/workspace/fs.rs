@@ -148,7 +148,7 @@ pub async fn write_file(path: String, contents: String) -> AppResult<()> {
 }
 
 // A save through a link edits the file it points at; renaming over the link would swap it for a copy.
-fn save_target(path: &Path) -> std::io::Result<PathBuf> {
+pub(crate) fn save_target(path: &Path) -> std::io::Result<PathBuf> {
     if path.is_symlink() {
         path.canonicalize()
     } else {

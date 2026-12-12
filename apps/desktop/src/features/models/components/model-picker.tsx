@@ -2,7 +2,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useRef, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
-import { useSettings, useSettingsDialog } from '@/features/settings/store'
+import { useSettings, useSettingsPage } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
 import type { AgentKind, ProviderInstance } from '@/lib/ipc'
@@ -135,7 +135,7 @@ export const ModelPicker = ({
 
   const handleOpenProviders = () => {
     setIsOpen(false)
-    useSettingsDialog.getState().open('accounts')
+    useSettingsPage.getState().open('accounts')
   }
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -168,7 +168,7 @@ export const ModelPicker = ({
         aria-label={label}
         data-model-picker
         className={cn(
-          'h-7 gap-1.5 rounded-full px-2.5 text-[13px] font-normal text-muted-foreground',
+          'h-7 gap-1.5 rounded-sm px-2.5 text-[13px] font-normal text-muted-foreground',
           showsLogoOnly && 'w-7 px-0',
           className
         )}

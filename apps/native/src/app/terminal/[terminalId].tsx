@@ -18,6 +18,7 @@ import { type TerminalMessage, terminalHtml } from '@/features/terminal/terminal
 import { TERMINAL_FONT_SIZE } from '@/lib/text-size'
 import { i18n } from '@/locales/i18n'
 import { useConnection } from '@/stores/connection'
+import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 type WebViewHandle = { injectJavaScript: (script: string) => void }
@@ -213,8 +214,7 @@ export default function TerminalScreen() {
                     minWidth: 44,
                     height: 36,
                     paddingHorizontal: 10,
-                    borderRadius: 9,
-                    borderCurve: 'continuous',
+                    borderRadius: RADIUS,
                     alignItems: 'center',
                     justifyContent: 'center',
                     backgroundColor: active ? theme.tint : pressed ? theme.selected : theme.background

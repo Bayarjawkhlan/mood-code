@@ -21,6 +21,7 @@ use super::{
     Access, AccountRef, AgentKind, ApprovalDecision, Catalog, EventSink, IDLE_CLOSE_AFTER,
     ImageInput, SessionEvent, SessionInfo, SessionOptions, SinkSlot, is_safe_id, scratch_cwd,
 };
+use crate::bots::{BotRequest, SessionBot, block_hash};
 use crate::error::{AppError, AppResult, blocking};
 use crate::memory::{self, MemoryRequest, SessionMemory, ToolServer};
 use crate::providers::Providers;
@@ -91,6 +92,9 @@ struct SessionState {
     tools: Option<ToolServer>,
     // The next prompt carries the Memory block: the first prompt, and the first after a rewind or fork.
     memory_due: bool,
+    // Set on a bot's chat and its workers: the soul and memory go with the first prompt and whenever they change.
+    bot: Option<SessionBot>,
+    bot_sent: Option<u64>,
 }
 
 impl SessionState {
@@ -172,6 +176,8 @@ pub struct OpenRequest {
     // Whether the thread's agent gets the thread tools (create, message, read and wait on other threads).
     #[serde(default)]
     pub threads: bool,
+    #[serde(default)]
+    pub bot: Option<BotRequest>,
 }
 
 type OpenCodeSlot = Arc<tokio::sync::Mutex<Option<Arc<OpenCodeServer>>>>;
@@ -403,7 +409,7 @@ impl SessionHost {
 
     #[cfg(test)]
     pub async fn open(&self, request: OpenRequest, sink: EventSink) -> AppResult<SessionInfo> {
-        self.open_with_memory(request, sink, None, None).await
+        self.open_with_memory(request, sink, None, None, None).await
     }
 
     pub async fn open_with_memory(
@@ -412,6 +418,7 @@ impl SessionHost {
         sink: EventSink,
         memory: Option<SessionMemory>,
         tools: Option<ToolServer>,
+        bot: Option<SessionBot>,
     ) -> AppResult<SessionInfo> {
         self.start_reaper();
         request.account = self.canonical(&request.account);
@@ -446,6 +453,8 @@ impl SessionHost {
                         memory: None,
                         tools: None,
                         memory_due,
+                        bot: None,
+                        bot_sent: None,
                     },
                     request.resume_id.clone(),
                     sink,
@@ -462,6 +471,7 @@ impl SessionHost {
         );
         state.memory = memory;
         state.tools = tools;
+        state.bot = bot;
         if state.account != request.account {
             self.transfer(&session, &mut state, request.account).await?;
         }
@@ -790,7 +800,21 @@ impl SessionHost {
             }
             _ => None,
         };
-        let text = with_memory.as_deref().unwrap_or(text);
+        let bot_block = match state.bot.clone() {
+            Some(bot) => Some(blocking(move || Ok(bot.block())).await?),
+            None => None,
+        };
+        let bot_hash = bot_block.as_deref().map(block_hash);
+        let with_bot = match bot_block {
+            Some(block) if !is_command && (state.memory_due || state.bot_sent != bot_hash) => Some(
+                format!("{block}\n\n{}", with_memory.as_deref().unwrap_or(text)),
+            ),
+            _ => None,
+        };
+        let text = with_bot
+            .as_deref()
+            .or(with_memory.as_deref())
+            .unwrap_or(text);
         let cwd = state.cwd.clone();
         match &mut state.live {
             Some(Live::Claude(process)) => process.apply_options(&options).await?,
@@ -876,6 +900,7 @@ impl SessionHost {
         }
         if !is_command {
             state.memory_due = false;
+            state.bot_sent = bot_hash;
         }
         Ok(())
     }
@@ -1191,6 +1216,8 @@ impl SessionHost {
                 memory: state.memory.clone(),
                 tools: state.tools.clone(),
                 memory_due: true,
+                bot: state.bot.clone(),
+                bot_sent: None,
             },
             Some(new_provider_id),
             no_sink(),
@@ -1537,7 +1564,8 @@ pub async fn session_open(
         return Err(AppError::msg("The session to resume has an invalid id"));
     }
     check_options(&request.options)?;
-    let memory = memory::session_memory(&app, &memory, request.memory.as_ref()).await?;
+    let memory_state = memory;
+    let memory = memory::session_memory(&app, &memory_state, request.memory.as_ref()).await?;
     let simulators = if request.simulators && crate::simulators::agent_ready().await {
         Some(crate::app::store::data_dir(&app)?)
     } else {
@@ -1547,8 +1575,13 @@ pub async fn session_open(
         .threads
         .then(|| orchestration.link(&request.session_id))
         .flatten();
-    let tools = ToolServer::new(memory.clone(), simulators, threads)?;
-    host.open_with_memory(request, channel_sink(on_event), memory, tools)
+    let bot_chat = request
+        .bot
+        .as_ref()
+        .is_some_and(|bot| bot.role == crate::bots::BotRole::Chat);
+    let tools = ToolServer::new(memory.clone(), simulators, threads, bot_chat)?;
+    let bot = crate::bots::session_bot(&app, &memory_state, request.bot.as_ref()).await?;
+    host.open_with_memory(request, channel_sink(on_event), memory, tools, bot)
         .await
 }
 
@@ -1831,6 +1864,7 @@ mod tests {
                         memory: None,
                         simulators: false,
                         threads: false,
+                        bot: None,
                     },
                     sink,
                 )
@@ -1979,6 +2013,7 @@ mod tests {
                     memory: None,
                     simulators: false,
                     threads: false,
+                    bot: None,
                 },
                 sink,
             )
@@ -2095,6 +2130,7 @@ mod tests {
                     memory: None,
                     simulators: false,
                     threads: false,
+                    bot: None,
                 },
                 sink,
                 Some(SessionMemory::for_test(&vault, project.clone())),
@@ -2103,6 +2139,7 @@ mod tests {
                     None,
                     &program,
                 )),
+                None,
             )
             .await
             .unwrap();
@@ -2149,6 +2186,7 @@ mod tests {
                     memory: None,
                     simulators: false,
                     threads: false,
+                    bot: None,
                 },
                 sink,
             )
@@ -2250,6 +2288,7 @@ mod tests {
                         memory: None,
                         simulators: false,
                         threads: false,
+                        bot: None,
                     },
                     sink,
                 )
@@ -2322,6 +2361,7 @@ mod tests {
                     memory: None,
                     simulators: false,
                     threads: false,
+                    bot: None,
                 },
                 fork_sink,
             )
@@ -2409,6 +2449,7 @@ mod tests {
                         memory: None,
                         simulators: false,
                         threads: false,
+                        bot: None,
                     },
                     sink,
                 )
@@ -2444,6 +2485,7 @@ mod tests {
                     memory: None,
                     simulators: false,
                     threads: false,
+                    bot: None,
                 },
                 sink,
             )

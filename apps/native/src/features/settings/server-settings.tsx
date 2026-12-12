@@ -84,8 +84,8 @@ const TOGGLES: Record<string, ToggleText> = {
     description: msg`Inactivity does not settle a thread whose last reply you have not opened.`
   },
   settleScheduleRuns: {
-    label: msg`Settle finished schedule runs`,
-    description: msg`A finished schedule run moves to Settled.`
+    label: msg`Settle finished automation runs`,
+    description: msg`A finished automation run moves to Settled.`
   },
   agentsUseSimulators: {
     label: msg`Agents can use simulators`,

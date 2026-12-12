@@ -70,7 +70,7 @@ export const SimulatorsSection = ({ rows }: { rows: ReadonlyArray<SettingsRowDef
           </IconTooltip>
         }
       >
-        <div className='divide-y rounded-lg border bg-card'>
+        <div className='settings-rows'>
           <XcodeRow />
           <AndroidRow />
         </div>
@@ -78,7 +78,7 @@ export const SimulatorsSection = ({ rows }: { rows: ReadonlyArray<SettingsRowDef
 
       {PLATFORMS.filter((platform) => isPlatformShown(tools, platform)).map((platform) => (
         <Group key={platform} title={translate(PLATFORM_INFO[platform].title)}>
-          <div className='divide-y overflow-hidden rounded-lg border bg-card'>
+          <div className='settings-rows'>
             <DeviceList platform={platform} />
           </div>
         </Group>

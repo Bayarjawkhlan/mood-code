@@ -5,13 +5,14 @@ import { KeyboardAvoidingView, TextInput, View } from 'react-native'
 import { useLingui } from '@lingui/react/macro'
 import { router, useLocalSearchParams } from 'expo-router'
 
+import { Button } from '@/components/button'
 import { GlassCircle } from '@/components/glass'
 import { SheetHeader } from '@/components/sheet-header'
-import { PillButton } from '@/components/state-view'
 import { Txt } from '@/components/text'
 import { actOnPullRequest } from '@/features/pull-requests/actions'
 import { useConnection } from '@/stores/connection'
 import { FONTS } from '@/theme/fonts'
+import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 export default function PullRequestReplySheet() {
@@ -60,15 +61,14 @@ export default function PullRequestReplySheet() {
             flex: 1,
             maxHeight: 280,
             padding: 14,
-            borderRadius: 18,
-            borderCurve: 'continuous',
+            borderRadius: RADIUS,
             backgroundColor: theme.surfaceGroup,
             color: theme.text,
             fontFamily: FONTS.regular,
             fontSize: 17
           }}
         />
-        <PillButton
+        <Button
           label={isChanges ? t`Request changes` : t`Comment`}
           kind='primary'
           grow

@@ -445,7 +445,7 @@ export const SETTINGS_SECTIONS = [
         group: msg`Sub-threads`
       }
     ],
-    keywords: msg`threads new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive automation sub-thread subthread orchestration parallel workers depth nested cap`
+    keywords: msg`threads new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive automation schedule sub-thread subthread orchestration parallel workers depth nested cap`
   },
   {
     // Keeps the `accounts` id that the usage popover opens; the Providers section replaces its body.

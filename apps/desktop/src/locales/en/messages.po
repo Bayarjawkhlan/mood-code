@@ -11574,8 +11574,8 @@ msgid "Threads here get the memory labels and tools, and the curator may save no
 msgstr "Threads here get the memory labels and tools, and the curator may save notes about this project."
 
 #: src/features/settings/constants.ts:448
-msgid "threads new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive automation sub-thread subthread orchestration parallel workers depth nested cap"
-msgstr "threads new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive automation sub-thread subthread orchestration parallel workers depth nested cap"
+msgid "threads new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive automation schedule sub-thread subthread orchestration parallel workers depth nested cap"
+msgstr "threads new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive automation schedule sub-thread subthread orchestration parallel workers depth nested cap"
 
 #: src/features/settings/components/add-provider-dialog.tsx:296
 msgid "Threads run in Claude Code against this Ollama server, on the models it has pulled. Empty uses the local server."

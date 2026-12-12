@@ -283,9 +283,10 @@ fn with_csp_meta(html: &[u8]) -> Vec<u8> {
 
 fn request_path(uri_path: &str) -> PathBuf {
     let decoded = percent_decode_str(uri_path).decode_utf8_lossy();
+    let path: &str = &decoded;
     #[cfg(windows)]
-    let decoded = decoded.trim_start_matches('/');
-    Path::new(&*decoded).to_path_buf()
+    let path = path.trim_start_matches('/');
+    PathBuf::from(path)
 }
 
 fn served_file(roots: &[PathBuf], path: &Path) -> Option<PathBuf> {

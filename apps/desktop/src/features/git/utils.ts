@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { useProviders } from '@/features/models/store'
 import { refOf } from '@/features/models/utils'
@@ -8,7 +8,7 @@ import { useSettings } from '@/features/settings/store'
 import { commitInstanceOf, commitProvider } from '@/features/settings/utils'
 import { i18n } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
-import type { GitBranch, GitCommitResult, GitStatus, InstanceRef, PrOptions } from '@/lib/ipc'
+import type { GitBranch, GitCommitResult, GitDiffSummary, GitStatus, InstanceRef, PrOptions } from '@/lib/ipc'
 import { useGit } from './store'
 import type { ChangeGroup, ChangedFile, CommitPlan, GitAction, GitChange } from './types'
 
@@ -80,6 +80,44 @@ const runFileAction = async (root: string, failure: string, action: () => Promis
     toast.error(failure, { description: errorText(error) })
   }
   refreshAll(root)
+}
+
+type CheckoutInfo = { branch: string | null; summary: GitDiffSummary | null }
+
+const NO_CHECKOUT: CheckoutInfo = { branch: null, summary: null }
+
+// The Git tab's folder comes from the store; any other folder (an unfocused split's) is read on its own.
+export const useCheckoutInfo = (root: string | null, reloadKey?: unknown): CheckoutInfo => {
+  const isTracked = useGit((state) => root !== null && state.root === root)
+  const trackedBranch = useGit((state) =>
+    root !== null && state.root === root ? (state.status?.branch ?? null) : null
+  )
+  const trackedSummary = useGit((state) => (root !== null && state.root === root ? state.summary : null))
+
+  const [loaded, setLoaded] = useState<(CheckoutInfo & { root: string }) | null>(null)
+
+  useGitOverview(root)
+
+  useEffect(() => {
+    if (root === null || isTracked) return
+    let isCurrent = true
+    void Promise.all([
+      ipc.gitBranches(root).then(
+        (branches) => branches.current,
+        () => null
+      ),
+      ipc.gitDiffSummary(root).catch(() => null)
+    ]).then(([branch, summary]) => {
+      if (isCurrent) setLoaded({ root, branch, summary })
+    })
+    return () => {
+      isCurrent = false
+    }
+  }, [root, isTracked, reloadKey])
+
+  if (root === null) return NO_CHECKOUT
+  if (isTracked) return { branch: trackedBranch, summary: trackedSummary }
+  return loaded?.root === root ? loaded : NO_CHECKOUT
 }
 
 export const stagePaths = (root: string, paths: Array<string>) =>

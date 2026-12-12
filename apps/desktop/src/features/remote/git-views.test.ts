@@ -26,7 +26,8 @@ const branches: GitBranches = {
       upstream: null,
       ahead: 0,
       behind: 0,
-      committedAt: 300
+      committedAt: 300,
+      worktreePath: null
     },
     {
       name: 'main',
@@ -35,7 +36,8 @@ const branches: GitBranches = {
       upstream: 'origin/main',
       ahead: 0,
       behind: 0,
-      committedAt: 100
+      committedAt: 100,
+      worktreePath: null
     },
     {
       name: 'feat/login',
@@ -44,7 +46,8 @@ const branches: GitBranches = {
       upstream: 'origin/feat/login',
       ahead: 2,
       behind: 1,
-      committedAt: 200
+      committedAt: 200,
+      worktreePath: null
     }
   ]
 }

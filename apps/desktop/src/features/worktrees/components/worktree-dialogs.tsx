@@ -1,4 +1,4 @@
-import { Trans, useLingui } from '@lingui/react/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useState } from 'react'
 import {
   AlertDialog,
@@ -10,11 +10,14 @@ import {
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
 import type { WorktreeState } from '@/lib/ipc'
+import { cn } from '@/lib/utils'
+import { GitMergeIcon } from 'lucide-react'
 import { useWorktreeDialog } from '../store'
 import { deleteThreadWorktree, mergeWorktree, readWorktreeState, uncommittedLabel, unmergedLabel } from '../utils'
 
@@ -39,17 +42,32 @@ const MergeDialog = ({ thread, onClose }: DialogProps) => {
   const { t } = useLingui()
 
   const [mode, setMode] = useState<'merge' | 'squash'>('squash')
+  const [deletesWorktree, setDeletesWorktree] = useState(true)
+  const [deletesBranch, setDeletesBranch] = useState(false)
+  const [unmerged, setUnmerged] = useState<number | null>(null)
   const [isBusy, setIsBusy] = useState(false)
+
+  useEffect(() => {
+    let isCurrent = true
+    void readWorktreeState(thread).then((state) => {
+      if (isCurrent) setUnmerged(state?.unmerged ?? null)
+    })
+    return () => {
+      isCurrent = false
+    }
+  }, [thread])
 
   const handleMerge = async () => {
     setIsBusy(true)
     const merged = await mergeWorktree(thread.id, mode === 'squash')
+    if (merged && deletesWorktree) await deleteThreadWorktree(thread.id, false, { keepBranch: !deletesBranch })
     setIsBusy(false)
     if (merged) onClose()
   }
 
   const base = thread.worktree?.base ?? ''
   const branch = thread.worktree?.branch ?? ''
+  const title = thread.title
   return (
     <AlertDialog open onOpenChange={(open) => !open && onClose()}>
       <AlertDialogContent>
@@ -59,8 +77,9 @@ const MergeDialog = ({ thread, onClose }: DialogProps) => {
           </AlertDialogTitle>
           <AlertDialogDescription>
             <Trans>
-              Brings the commits of {branch} into {base}. If the two conflict nothing is merged and the worktree stays
-              as it is.
+              Brings the commits of <span className='font-mono'>{branch}</span> into{' '}
+              <span className='font-mono'>{base}</span>. If the two conflict nothing is merged and the worktree stays as
+              it is.
             </Trans>
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -75,7 +94,7 @@ const MergeDialog = ({ thread, onClose }: DialogProps) => {
             <span className='flex flex-col gap-0.5'>
               <Trans>Squash into one commit</Trans>
               <span className='text-xs text-muted-foreground'>
-                <Trans>Named after the thread</Trans>
+                <Trans>Named after the thread: “{title}”</Trans>
               </span>
             </span>
           </Label>
@@ -89,11 +108,59 @@ const MergeDialog = ({ thread, onClose }: DialogProps) => {
             </span>
           </Label>
         </RadioGroup>
+        <div className='flex flex-col gap-3'>
+          <Label className='flex items-start gap-2 font-normal'>
+            <Checkbox
+              checked={deletesWorktree}
+              onCheckedChange={(checked) => setDeletesWorktree(checked === true)}
+              className='mt-0.5'
+            />
+            <span className='flex flex-col gap-0.5'>
+              <Trans>Delete the worktree</Trans>
+              <span className='text-xs text-muted-foreground'>
+                <Trans>
+                  The thread stays and works in the project folder from now on. Its turn snapshots are deleted, so its
+                  files can no longer be rolled back.
+                </Trans>
+              </span>
+            </span>
+          </Label>
+          <Label className={cn('flex items-start gap-2 font-normal', !deletesWorktree && 'opacity-50')}>
+            <Checkbox
+              checked={deletesWorktree && deletesBranch}
+              disabled={!deletesWorktree}
+              onCheckedChange={(checked) => setDeletesBranch(checked === true)}
+              className='mt-0.5'
+            />
+            <span className='flex flex-col gap-0.5'>
+              <Trans>Delete the branch</Trans>
+              <span className='text-xs text-muted-foreground'>
+                {!deletesWorktree ? (
+                  <Trans>The worktree still has the branch checked out.</Trans>
+                ) : deletesBranch ? (
+                  <Trans>
+                    The branch <span className='font-mono'>{branch}</span> is deleted after the merge.
+                  </Trans>
+                ) : unmerged === null ? (
+                  <Trans>
+                    The branch <span className='font-mono'>{branch}</span> is kept.
+                  </Trans>
+                ) : (
+                  <Trans>
+                    The branch <span className='font-mono'>{branch}</span> is kept with its{' '}
+                    <Plural value={unmerged} one='# commit' other='# commits' />.
+                  </Trans>
+                )}
+              </span>
+            </span>
+          </Label>
+        </div>
         <AlertDialogFooter>
           <AlertDialogCancel>
             <Trans>Cancel</Trans>
           </AlertDialogCancel>
           <Button disabled={isBusy} onClick={() => void handleMerge()}>
+            <GitMergeIcon />
             <Trans>Merge</Trans>
           </Button>
         </AlertDialogFooter>

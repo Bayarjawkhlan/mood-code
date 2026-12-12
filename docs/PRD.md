@@ -41,14 +41,15 @@ Chromium runtimes. One Tauri app cuts that memory.
   sidebar…; items drag to reorder, and the Customize sidebar dialog pins, orders and resets them. Order and pins are
   saved with the settings. Inbox, Automations, Skills, Memory, Plugins, Pull requests, Usage and Settings are full pages right of
   the rail (⌥⌘1–⌥⌘8 and the Go menu also open Threads), and leaving one returns to the same thread. The splits sit right of the rail,
-  each with a header (project avatar, project / thread title, the thread card button when the card has no room, a
-  close × on hover, right-click for the thread menu). There are as many splits as fit at 320px; an add that would
+  each with a header (spec `desktop/0075`: project avatar, project / thread title, the branch chip, the linked pull
+  request's `#n` chip that opens it, then Sub-threads with a ring and count, **Git** with the changes against the base,
+  Fork, Rewind and the ⋯ menu, a close × on hover, right-click for the thread menu). There are as many splits as fit at 320px; an add that would
   push one below is refused ("Not enough room"), and splits placed earlier keep 320px and scroll sideways when the
   area narrows. Open IDE window and Open simulator sit in the right sidebar's header. The editor area fills when no
   thread is open. The layout is agent-first (spec `desktop/0077` AC-8): rail → agent splits → editor → right
   sidebar (Files, Search, Git, Scripts), with the bottom panel under the editor. **Split editors** put a second
   editor group beside the first (agent → editor | editor); **split agents** put threads side by side, each with its
-  own header (status ring, project, title), composer and statusline, and the focused split's header carries a 2px
+  own header (project, title, branch), composer and statusline, and the focused split's header carries a 2px
   top rule. The shown thread tab names the open file, or "2 editors" while the editor is split.
 - **IDE window** (spec `desktop/0039`, replaces the IDE view of `desktop/0035`): a second window, titled
   `<project> — IDE`, with only the editor, its bottom panel (that project's terminals) and the right sidebar for one
@@ -61,20 +62,33 @@ Chromium runtimes. One Tauri app cuts that memory.
   palette moves it to the other side in that window. ⌘W with the editor focused closes the active tab, then the
   empty editor group, and once no tab is left the window itself (asking about unsaved files as any close does); a
   focused terminal keeps ⌘W for Kill terminal (spec `desktop/0065`).
-- **Active project**: the project of the last focused split, or the one picked at the top of the right sidebar. It
-  drives ⌘B (right sidebar Files), the terminal folder, terminal tabs and the new-thread palette.
+- **Active project**: the folder of the last focused split's thread (its worktree, or the project folder), or the one
+  picked at the top of the right sidebar. A pick there pins it ("Pinned here") until the Git button of a thread, or a
+  pick of the active thread's entry, makes it follow the active thread again (spec `desktop/0075`). It drives ⌘B
+  (right sidebar Files), the terminal folder, terminal tabs and the new-thread palette.
+- **Thread Git button** (spec `desktop/0075`): opens the right sidebar on Git set to the thread's folder (its worktree
+  and branch, or the project folder); it stays pressed while the sidebar shows Git for that thread, and a second press
+  closes the sidebar. The Git shortcut (⌃⇧G) does the same for the focused thread. The ⋯ menu lists, in this order:
+  the folder with Copy path and Reveal in Finder, Project settings…, Fork thread, the branch (opens the branch list),
+  Commit & push, Commit, Push, Pull requests (`#n` when one is linked; Create pull request for a thread without a
+  worktree), Changes vs base, the Worktree group for worktree threads, and Close split in a split. The branch list
+  disables branches checked out in the project folder or another worktree and says where, lists remote branches
+  below, and creates a branch from the current one.
 - **Project icons**: adding a project scans its folder (bounded depth, entries and time) for a favicon, app icon,
   logo, `icons` folder, Tauri, iOS or Android icon and uses the best square one. Without one, the project's tile shows
   its short name (1–3 letters) on one of twelve colours, picked at random when it is added; both are editable in
   Settings → Projects, which can also detect the icon again or remove it (spec `desktop/0017`).
-- **Right sidebar**: project picker and four tabs. Files (tree with New File, New Folder, Refresh, Collapse; right-click
+- **Right sidebar**: four tabs and, under them, the location row: the project, its branch and whether it follows the
+  active thread (its worktree or the project folder) or is pinned. Its picker lists the project's checkouts (the
+  active thread's worktree, other threads' worktrees with their ring and title, bot workers' worktrees, the project
+  folder with its branch), the other projects and Add project…. Files (tree with New File, New Folder, Refresh, Collapse; right-click
   a folder or file for new file or folder, Reveal in Finder, Open in Integrated Terminal, Find in Folder, Cut, Copy and
   Paste with Finder's `name copy.ext` names, Copy Path / Relative Path, inline Rename, Delete to the Trash after a confirm
   that Settings → General can switch off, and Open to the Side for files; each with a rebindable key while the tree has
   focus, spec `desktop/0027`), Search
   (ripgrep's libraries, match case / whole word / regex, include and exclude globs, streamed and cancellable; the
   tree, Search and ⌘P skip `.git`, `.DS_Store` and `Thumbs.db`, spec `desktop/0026`), Git
-  (branch, Commit & push with Commit / Push / Create PR, changes against origin, commit box with a generated message,
+  (branch, marked "worktree" in a worktree, Commit & push with Commit / Push / Create PR, changes against origin, commit box with a generated message,
   default-branch guard, GitHub issues dialog, Pull requests) and Scripts (named project commands, each run in its own terminal tab,
   with optional shortcuts). When the open file's language has a plugin that isn't installed, an alert here reads "Get
   the Go plugin for completions, formatting, errors and hovers": Install… opens its install picker, Not now stops asking in that
@@ -92,14 +106,14 @@ Chromium runtimes. One Tauri app cuts that memory.
   ones included, in a hidden ref `refs/mood/<thread>/turn-<N>`, without touching the index, HEAD or branch; untracked
   files over 20 MB are left out and the turn says so. A prompt's **Rewind and restore files** opens a dialog whose
   **Restore files** box (checked) also resets the folder to that turn's snapshot (files created since are removed,
-  git-ignored files stay); **Roll back to start** in the thread card and the thread's right-click menu does the same
+  git-ignored files stay); **Roll back to start** (the split header's Rewind button) and the thread's right-click menu does the same
   for the first prompt. Agents that cannot rewind their chat get **Restore files** only. Both are refused while a turn
   runs; snapshots are deleted with the thread or its worktree. A thread reads as a numbered ledger that fills its
   split edge to edge (spec `desktop/0077`): each turn has a 52 px gutter with its number ("01") and send time, the
   prompt as a `›` line, the work, the reply as plain prose and a mono footer with the turn's cost, its +/− line counts
-  and **Fork** and **Rewind** (Restore files for agents that cannot rewind). The thread's card (project, Project
-  settings, Fork, branch, Commit & push, Pull requests, changes) opens from the split header's Thread actions button
-  (specs `desktop/0026`, `desktop/0037`, `desktop/ui/0009`). A Claude or Codex
+  and **Fork** and **Rewind** (Restore files for agents that cannot rewind). The split header's ⋯ menu holds the thread's
+  folder, Project settings, Fork, branch and git actions (specs `desktop/0026`, `desktop/0037`, `desktop/ui/0009`,
+  `desktop/0075`). A Claude or Codex
   turn stopped by a usage limit shows when the limit resets; the thread can resume on its own a minute after, and
   can snooze until then (spec `desktop/0018`). With a fallback chain set, the thread instead moves to the next account
   with room and continues: another account of the same CLI resumes the same session from a copy of its session file,
@@ -634,7 +648,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   thread's agent, terminals, Files tree, Git tab, Quick Open and editor then use the worktree. The thread row and
   header show the branch with a worktree icon. The thread menus offer **Merge into <base>** (squash or merge commit;
   refused with the conflicting files, nothing touched, when the branches conflict or the worktree has uncommitted
-  changes), **Create pull request**, **Open worktree in Finder** and **Delete worktree**, which states the uncommitted
+  changes; **Delete the worktree**, on by default, moves the thread to the project folder afterwards, and **Delete the
+  branch**, off by default, deletes the merged branch with it), **Create pull request**, **Open worktree in Finder** and **Delete worktree**, which states the uncommitted
   changes and unmerged commits first, asks a second time before losing uncommitted changes, is refused while the agent
   runs, keeps an unmerged branch and prunes git's record. Archiving such a thread offers to delete its worktree;
   Settings → Projects lists the project's worktrees with size, merged and stale (no thread uses it, or its folder is

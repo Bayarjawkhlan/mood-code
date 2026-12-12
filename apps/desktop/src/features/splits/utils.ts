@@ -12,6 +12,7 @@ export const focusSplit = (index: number) => {
   if (!split) return
   splits.focus(index)
   const workspace = useWorkspace.getState()
+  if (workspace.locationPinned) return
   const thread = workspace.threads.find((candidate) => candidate.id === split.threadId)
   const key = thread ? locationKeyOf(thread) : null
   if (key !== null && key !== workspace.activeProjectKey) workspace.setActiveProjectKey(key)

@@ -60,6 +60,8 @@ export type GitBranch = {
   ahead: number
   behind: number
   committedAt: number
+  // The checkout that has the branch, when one does: the repository's own folder or one of its worktrees.
+  worktreePath: string | null
 }
 // `defaultBranch`: what the remote's HEAD points at, else a local main or master.
 export type GitBranches = { current: string | null; defaultBranch: string | null; branches: Array<GitBranch> }

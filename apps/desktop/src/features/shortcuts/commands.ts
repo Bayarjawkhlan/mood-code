@@ -5,6 +5,7 @@ import { dictateAt, submitComposerAt } from '@/features/composer/utils'
 import { useEditor } from '@/features/editor/store'
 import { moveIdeSidebar, openIdeWindow } from '@/features/ide-window/utils'
 import { useRemote } from '@/features/remote/store'
+import { showGitForFocusedThread } from '@/features/right-sidebar/utils'
 import { useSchedules } from '@/features/schedules/store'
 import { useSettingsPage } from '@/features/settings/store'
 import { GO_PAGES } from '@/features/shell/constants'
@@ -222,7 +223,7 @@ registerCommands([
     category: 'View',
     defaultKeys: keys('Ctrl+Shift+KeyG'),
     when: 'always',
-    run: () => useLayout.getState().showRightSidebar('git')
+    run: () => showGitForFocusedThread()
   },
   {
     id: 'view.scripts',

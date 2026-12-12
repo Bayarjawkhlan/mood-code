@@ -60,12 +60,19 @@ export const rememberWorkspaceHref = (href: string) => {
   workspaceHref = href
 }
 
+type Navigate = ReturnType<typeof useNavigate>
+
+let pageNavigate: Navigate | null = null
+
+const showInMainWindow = (pageId: PageId) =>
+  ipc
+    .windowShowPage(pageId)
+    .catch((error: unknown) => console.error('Could not show the page in the main window', error))
+
 // The browser history drives the router, so the address bar's path is the current route outside React too.
-export const openPage = (pageId: PageId, navigate: ReturnType<typeof useNavigate>) => {
+export const openPage = (pageId: PageId, navigate: Navigate) => {
   if (isIdeWindow) {
-    ipc
-      .windowShowPage(pageId)
-      .catch((error: unknown) => console.error('Could not show the page in the main window', error))
+    void showInMainWindow(pageId)
     return
   }
   const page = PAGES.find((item) => item.id === pageId)
@@ -77,7 +84,13 @@ export const openPage = (pageId: PageId, navigate: ReturnType<typeof useNavigate
   if (fullPageOfPath(window.location.pathname) !== null) void navigate({ href: workspaceHref ?? '/' })
 }
 
-export const watchPageRequests = (navigate: ReturnType<typeof useNavigate>) => {
+export const showPage = (pageId: PageId) => {
+  if (isIdeWindow) void showInMainWindow(pageId)
+  else if (pageNavigate !== null) openPage(pageId, pageNavigate)
+}
+
+export const watchPageRequests = (navigate: Navigate) => {
+  pageNavigate = navigate
   const stop = ipc.onOpenPage((pageId) => {
     const page = PAGES.find((item) => item.id === pageId)
     if (page) openPage(page.id, navigate)

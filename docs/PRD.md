@@ -31,17 +31,16 @@ Chromium runtimes. One Tauri app cuts that memory.
   title, pull request number when linked, age; pinned first, sub-threads under their parent; hover for Snooze and
   Settle, drag to a split, right-click for the thread menu, hover card for details) and collapsible **Snoozed** and
   **Settled** groups; threads without a project close the list; the computers with their thread counts once an
-  environment is added; the 5-hour usage meter of the last used account; footer buttons Phone remote, Usage, Activity
-  monitor (Activity monitor, Open ports and keep this Mac awake, with a dot while it holds), Environments, the update
+  environment is added; the 5-hour usage meter of the last used account; footer buttons Phone remote, Usage (the Usage
+  page), Activity monitor (the Activity and Ports popover, with a dot while it keeps this Mac awake), Environments, the update
   item while an update is pending, and Settings. ⌥⌘B collapses the rail to icons only (items, More, project tiles
   with a ring for the most urgent thread, footer). **Sidebar items** pinned by default are Inbox, Threads and
-  Automations (Find sessions joins them when it exists); Memory, Skills and Plugins (and Pull requests once it is a
-  page) sit under **More**, a popover listing "Not in the sidebar" with each item's description and Pin, a note and
+  Automations (Find sessions joins them when it exists); Memory, Skills, Plugins and Pull requests sit under **More**, a popover listing "Not in the sidebar" with each item's description and Pin, a note and
   Customize sidebar…. An unpinned item shows in the rail, with a pin button, while its page is open. Right-click an
   item for Open, Open in a new tab, Move up, Move down, Unpin from sidebar ("Moves it to More") and Customize
   sidebar…; items drag to reorder, and the Customize sidebar dialog pins, orders and resets them. Order and pins are
-  saved with the settings. Inbox, Automations, Skills, Memory and Plugins are full pages right of the rail (⌥⌘1–⌥⌘6
-  and the Go menu also open Threads), and leaving one returns to the same thread. The splits sit right of the rail,
+  saved with the settings. Inbox, Automations, Skills, Memory, Plugins, Pull requests and Usage are full pages right of
+  the rail (⌥⌘1–⌥⌘8 and the Go menu also open Threads), and leaving one returns to the same thread. The splits sit right of the rail,
   each with a header (project avatar, project / thread title, the thread card button when the card has no room, a
   close × on hover, right-click for the thread menu). There are as many splits as fit at 320px; an add that would
   push one below is refused ("Not enough room"), and splits placed earlier keep 320px and scroll sideways when the
@@ -145,19 +144,26 @@ Chromium runtimes. One Tauri app cuts that memory.
   when the file exists (`src/greet.ts:42` too): a click opens the file at that line and selects it in the Files tree.
   Code blocks have Copy; `bash`, `sh`, `zsh`, `shell` and `console` blocks also have Run, which runs the command in a
   new terminal tab in the thread's folder (spec `desktop/0014`).
-- **Pull requests** (spec `desktop/0031`): one dialog, opened from the Git tab, the thread ⋯ menu or the palette,
-  lists the GitHub pull requests of every project (views Mine, Review requested, All open, Closed; search with
-  `label:`, `author:`, `is:draft`; sort; project and state filters) and opens one in place with a breadcrumb back:
-  Summary (editable reviewers and labels, description, checks with Re-run failed), Timeline (commits, comments,
-  reviews, a comment box) and Code (changed files in the diff view). Actions: Merge (squash, merge commit or rebase,
-  delete branch), Close / Reopen, Ready for review / Convert to draft, Comment, Approve, Request changes, Update
-  branch, Check out, Open on GitHub. A pull request link of the thread project's repository in an agent reply or a
+- **Pull requests** (spec `desktop/0031`, page in `desktop/0077`): a page tab (⌥⌘7), opened from the rail (under
+  More), Go → Pull requests, the palette, the Git tab, the thread ⋯ menu and a thread's `#n` badge or pull request
+  card (those open that pull request). The list shows whether `gh` is signed in and the GitHub pull requests of every
+  project (views Mine, Review requested, All open, Closed; search with `label:`, `author:`, `is:draft`; sort; a
+  Filters popover for state and projects with a count; "updated … · every minute" with refresh; rows with project,
+  state, labels, branch, author, age, checks, review and comments; "n of m" and Load more). Opening one turns the
+  list into a 320 px column beside it (its title goes back to the whole list): a header with state, project, number,
+  updated time, refresh, Open on GitHub, **Merge…** and ⋯, the title, "wants to merge n commits into base ← head", a
+  copyable `gh pr checkout n`, +/− in n files, and the tabs Summary (description, checks with Re-run failed; editable
+  reviewers and labels and the threads on this branch beside them), Timeline (commits, comments, reviews, a comment
+  box with Request changes, Approve and Comment) and Code (changed files in the diff view, Open in editor). Actions:
+  Merge (a dialog: squash, merge commit or rebase, each described, and delete the branch), Close / Reopen, Ready for
+  review / Convert to draft, Update branch, Check out, Copy link, Open on GitHub. With GitHub off the page says so and
+  links to Settings → Source control. A pull request link of the thread project's repository in an agent reply or a
   command's output links it to the thread: a `#n` badge on the row (also on the phone) and a card under the message;
-  nothing opens by itself. Data comes from `gh`; the dialog refreshes every 60 s, linked states every 5 minutes and
+  nothing opens by itself. Data comes from `gh`; the page refreshes every 60 s, linked states every 5 minutes and
   on focus.
 - **Review notes** (spec `desktop/0050`): in a diff (a Git tab diff tab or a pull request's Code tab) hovering a line
   shows a `+` in the gutter; a click, or a drag over several lines, opens a note editor under the lines (⌘↵ saves),
-  and saved notes stay inline with edit and delete. Notes collect per project (per pull request in the dialog) in a
+  and saved notes stay inline with edit and delete. Notes collect per project (per pull request on its page) in a
   pending review, kept across files and restarts, shown as a bar "n notes · Send to agent · Discard" above the diff
   and in the Git tab. Send to agent sends one prompt (per note: `path:lines`, the quoted lines, the note) to the
   thread that edited those files (a pull request's linked thread), else the thread on screen, or to one picked from
@@ -216,8 +222,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   favourites, order, hidden and custom like any other; it has no usage meter. Usage meters for Claude and
   Codex; on macOS the Claude sign-in is read through `/usr/bin/security`, which its keychain item trusts, and kept
   for the app's run (spec `desktop/0026`).
-- **Activity monitor and Open ports** (spec `desktop/0060`): the rail footer's Activity monitor menu opens one
-  floating panel beside the rail with two tabs, refreshed every 2 seconds only while it is open. Activity shows a memory bar of this
+- **Activity monitor and Open ports** (spec `desktop/0060`, popover in `desktop/0077`): the rail footer's Activity
+  monitor button opens a 600 px popover beside it with two tabs, Activity and Ports (with the port count), refreshed
+  every 2 seconds only while it is open, and the "Keep this Mac awake while agents work" switch at its foot. Activity shows a memory bar of this
   computer's total split into Mood Code, Agents and Terminals, then rows by project for each thread's agent CLI,
   each shared agent server (Codex, OpenCode) and each terminal tab, with CPU and memory summed over the whole process
   tree, sorted by memory and Mood Code last; each row's menu has Open and Stop (asks first; a thread's turn stops as
@@ -225,10 +232,13 @@ Chromium runtimes. One Tauri app cuts that memory.
   before Other apps, with Open in browser, Copy URL and, only for Mood Code's own agents and terminals, Stop. Rust
   checks every Stop against a fresh process table and refuses any process not under one of Mood Code's own agents,
   servers or terminals. Work on other environments shows as "Running on <environment>" rows without numbers.
-- **Usage dashboard**: the rail footer's Usage button or usage meter, Go → Usage, Settings → Usage and the command palette open a full-window dialog
-  with Cost, Tokens and Limits over the past 24 hours, 7, 30 or 90 days, for all providers or one: the total with its
-  sessions, a line per provider, a daily (hourly for 24 hours) chart, totals with cache savings, cost or tokens by
-  type, and a breakdown by model or day. It counts every session on this Mac from the CLIs' own logs (Claude Code,
+- **Usage page**: the rail footer's Usage button or usage meter, Go → Usage (⌥⌘8), Settings → Usage and the command
+  palette open the Usage page tab, with a provider menu, the range (past 24 hours, 7, 30 or 90 days) and Show (Cost,
+  Tokens, Limits). Cost and Tokens show the total with its sessions, per day and the busiest day, a note when some
+  tokens have no price, a line per provider, a daily (hourly for 24 hours) chart with a hover readout, totals with
+  cache savings, cost or tokens by type, and a breakdown by model or day. Limits shows each account's 5-hour and
+  weekly meters with a tick for how much of the window has passed and the reset time, as Used or Left, "Not signed
+  in" with Open Settings, and a link to the fallback chain. It counts every session on this Mac from the CLIs' own logs (Claude Code,
   Codex, OpenCode, Gemini CLI, each account's folder included); cost is an estimate at API prices from a bundled table
   built from LiteLLM's, and a model with no price shows "—" (spec `desktop/0030`). Counts read `950`, `1.2K`, `3.4M`,
   `10.9B`, `1.2T` and cost `$4,394.92` in every language (spec `desktop/0037`).

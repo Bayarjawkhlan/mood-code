@@ -5,7 +5,7 @@ describe('parseSidebarItems', () => {
   it('starts from the defaults', () => {
     expect(parseSidebarItems(undefined)).toEqual(DEFAULT_SIDEBAR_ITEMS)
     expect(pinnedItems(DEFAULT_SIDEBAR_ITEMS)).toEqual(['inbox', 'threads', 'schedules'])
-    expect(unpinnedItems(DEFAULT_SIDEBAR_ITEMS)).toEqual(['memory', 'skills', 'plugins'])
+    expect(unpinnedItems(DEFAULT_SIDEBAR_ITEMS)).toEqual(['memory', 'skills', 'plugins', 'pullRequests'])
   })
 
   it('keeps the saved order and pins, drops unknown and repeated ids', () => {

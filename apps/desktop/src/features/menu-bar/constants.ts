@@ -132,7 +132,6 @@ export const MENUS: ReadonlyArray<MenuDef> = [
     role: null,
     items: [
       ...PAGES.map((page) => command(page.label, page.command)),
-      command(msg`Usage`, 'usage.openDashboard'),
       SEPARATOR,
       command(msg`Back`, 'view.back'),
       command(msg`Forward`, 'view.forward'),

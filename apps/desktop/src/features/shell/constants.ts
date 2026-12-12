@@ -1,5 +1,14 @@
 import { msg } from '@lingui/core/macro'
-import { BrainIcon, ClockIcon, InboxIcon, MessagesSquareIcon, PuzzleIcon, SparklesIcon } from 'lucide-react'
+import {
+  BrainIcon,
+  ClockIcon,
+  GaugeIcon,
+  GitPullRequestIcon,
+  InboxIcon,
+  MessagesSquareIcon,
+  PuzzleIcon,
+  SparklesIcon
+} from 'lucide-react'
 
 export const DEFAULT_SIDEBAR_WIDTH = 280
 
@@ -17,7 +26,7 @@ export const ZOOM_STEP = 0.1
 
 export const FULLSCREEN_SETTLE_MS = 400
 
-// ⌥⌘1–⌥⌘6 and the Go menu follow this order. A page with a path fills the window right of the rail.
+// ⌥⌘1–⌥⌘8 and the Go menu follow this order. A page with a path fills the window right of the rail.
 export const PAGES = [
   {
     id: 'workspace',
@@ -66,5 +75,21 @@ export const PAGES = [
     icon: PuzzleIcon,
     command: 'view.plugins',
     path: '/plugins'
+  },
+  {
+    id: 'pullRequests',
+    label: msg`Pull requests`,
+    title: msg`Go to Pull requests`,
+    icon: GitPullRequestIcon,
+    command: 'view.pullRequests',
+    path: '/pull-requests'
+  },
+  {
+    id: 'usage',
+    label: msg`Usage`,
+    title: msg`Go to Usage`,
+    icon: GaugeIcon,
+    command: 'view.usage',
+    path: '/usage'
   }
 ] as const

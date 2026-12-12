@@ -1,6 +1,9 @@
+import { PAGES } from './constants'
 import type { FullPageId } from './types'
 
-const FULL_PAGES: ReadonlyArray<FullPageId> = ['inbox', 'schedules', 'skills', 'memory', 'plugins']
-
-export const fullPageOfPath = (pathname: string): FullPageId | null =>
-  FULL_PAGES.find((page) => pathname === `/${page}` || pathname.startsWith(`/${page}/`)) ?? null
+export const fullPageOfPath = (pathname: string): FullPageId | null => {
+  for (const page of PAGES) {
+    if (page.path !== null && (pathname === page.path || pathname.startsWith(`${page.path}/`))) return page.id
+  }
+  return null
+}

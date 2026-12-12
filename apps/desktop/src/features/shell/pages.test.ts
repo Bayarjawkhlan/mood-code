@@ -7,6 +7,8 @@ describe('fullPageOfPath', () => {
     expect(fullPageOfPath('/schedules/abc')).toBe('schedules')
     expect(fullPageOfPath('/memory')).toBe('memory')
     expect(fullPageOfPath('/inbox')).toBe('inbox')
+    expect(fullPageOfPath('/pull-requests')).toBe('pullRequests')
+    expect(fullPageOfPath('/usage')).toBe('usage')
   })
 
   it('leaves workspace routes alone', () => {

@@ -1,3 +1,4 @@
+import { plural } from '@lingui/core/macro'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { useEffect, useState } from 'react'
@@ -26,6 +27,8 @@ import { formatCount } from '@/features/git/utils'
 import { timeAgo } from '@/features/issues/utils'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { copyToClipboard } from '@/features/sidebar/utils'
+import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
+import { useWorkspace } from '@/features/workspace/store'
 import { useDateFormat } from '@/lib/dates'
 import { ipc } from '@/lib/ipc'
 import type { PrAction, PrDetail, PrRef } from '@/lib/ipc'
@@ -42,9 +45,9 @@ import {
   RefreshCwIcon,
   RotateCcwIcon
 } from 'lucide-react'
-import { DIALOG_REFRESH_MS } from '../constants'
+import { LIST_REFRESH_MS } from '../constants'
 import type { PrTab } from '../types'
-import { errorText, failedRunIds, runPrAction } from '../utils'
+import { errorText, failedRunIds, repoName, runPrAction } from '../utils'
 import { MergeDialog } from './merge-dialog'
 import { PrCodeTab } from './pr-code-tab'
 import { PrStateBadge } from './pr-state-icon'
@@ -84,7 +87,7 @@ export const PrDetailView = ({ pr, root }: PrDetailViewProps) => {
   }, [pr.repo, pr.number, reloads])
 
   useEffect(() => {
-    const timer = setInterval(() => setReloads((count) => count + 1), DIALOG_REFRESH_MS)
+    const timer = setInterval(() => setReloads((count) => count + 1), LIST_REFRESH_MS)
     return () => clearInterval(timer)
   }, [])
 
@@ -146,16 +149,18 @@ export const PrDetailView = ({ pr, root }: PrDetailViewProps) => {
         onValueChange={(value) => setTab(value as PrTab)}
         className='flex min-h-0 flex-1 flex-col gap-0'
       >
-        <div className='shrink-0 border-b px-4'>
+        <div className='shrink-0 border-b px-6'>
           <TabsList variant='line'>
             <TabsTrigger value='summary'>
               <Trans>Summary</Trans>
             </TabsTrigger>
             <TabsTrigger value='timeline'>
               <Trans>Timeline</Trans>
+              <span className='font-mono text-[11px] text-muted-foreground tabular-nums'>{detail.timeline.length}</span>
             </TabsTrigger>
             <TabsTrigger value='code'>
               <Trans>Code</Trans>
+              <span className='font-mono text-[11px] text-muted-foreground tabular-nums'>{detail.changedFiles}</span>
             </TabsTrigger>
           </TabsList>
         </div>
@@ -214,48 +219,57 @@ type PrHeaderProps = {
 const PrHeader = ({ pr, root, now, busy, isRefreshing, onAction, onMerge, onCheckout, onRefresh }: PrHeaderProps) => {
   const { t } = useLingui()
   useDateFormat()
+  const project = useWorkspace((state) => state.projects.find((candidate) => candidate.path === root) ?? null)
 
-  const { author, number, changedFiles } = pr
+  const { author, number, changedFiles, baseRef, headRef } = pr
   const age = timeAgo(pr.updatedAt, now)
   const checkout = `gh pr checkout ${pr.number}`
+  const commits = pr.timeline.filter((entry) => entry.type === 'commit').length
   const isOpen = pr.state === 'open' || pr.state === 'draft'
-  const canMerge = pr.state === 'open' && pr.merge.canMerge && (pr.merge.squash || pr.merge.merge || pr.merge.rebase)
+  const canMerge = pr.merge.canMerge && (pr.merge.squash || pr.merge.merge || pr.merge.rebase)
   const failedRuns = failedRunIds(pr.checks)
   const isBusy = busy !== null
+  const added = formatCount(pr.additions)
+  const deleted = formatCount(pr.deletions)
+  const login = author ?? '?'
+  const mergeText = plural(commits, {
+    one: `${login} wants to merge # commit into`,
+    other: `${login} wants to merge # commits into`
+  })
   return (
-    <header className='flex shrink-0 flex-col gap-2 border-b px-4 py-3'>
-      <div className='flex items-center gap-2 text-sm'>
-        <button
-          type='button'
-          onClick={() => void openUrl(pr.url)}
-          className='flex items-center gap-1 rounded font-medium text-muted-foreground focus-ring hover:text-foreground'
-        >
-          {`${pr.repo} #${number}`}
-          <ExternalLinkIcon aria-hidden className='size-3.5' />
-        </button>
+    <header className='flex shrink-0 flex-col gap-2 px-6 pt-4 pb-3'>
+      <div className='flex items-center gap-2 text-[13px]'>
         <PrStateBadge state={pr.state} />
+        <ProjectAvatar project={project} size='sm' />
+        <span className='truncate text-fg2'>{project?.name ?? repoName(pr.repo)}</span>
+        <span className='font-mono text-muted-foreground tabular-nums'>#{number}</span>
         <div className='ml-auto flex items-center gap-1.5'>
+          <span className='font-mono text-[11px] text-muted-foreground'>{t`updated ${age}`}</span>
           <IconTooltip label={t`Refresh`}>
             <Button size='icon-sm' variant='ghost' aria-label={t`Refresh pull request`} onClick={onRefresh}>
               <RefreshCwIcon className={isRefreshing ? 'animate-spin' : undefined} />
             </Button>
           </IconTooltip>
+          <Button size='sm' variant='outline' onClick={() => void openUrl(pr.url)}>
+            <ExternalLinkIcon />
+            <Trans>Open on GitHub</Trans>
+          </Button>
           {pr.state === 'draft' ? (
             <Button size='sm' variant='outline' disabled={isBusy} onClick={() => onAction({ type: 'ready' })}>
               {busy === 'ready' ? <Spinner /> : <GitPullRequestIcon />}
               <Trans>Ready for review</Trans>
             </Button>
           ) : null}
-          {canMerge ? (
-            <Button size='sm' disabled={isBusy} onClick={onMerge}>
+          {pr.state === 'open' ? (
+            <Button size='sm' disabled={isBusy || !canMerge} onClick={onMerge}>
               {busy === 'merge' ? <Spinner /> : <GitMergeIcon />}
-              <Trans>Merge</Trans>
+              <Trans>Merge…</Trans>
             </Button>
           ) : null}
           <DropdownMenu>
             <IconTooltip label={t`Pull request actions`}>
               <DropdownMenuTrigger asChild>
-                <Button size='icon-sm' variant='ghost' aria-label={t`Pull request actions`}>
+                <Button size='icon-sm' variant='outline' aria-label={t`Pull request actions`}>
                   {isBusy ? <Spinner /> : <MoreHorizontalIcon />}
                 </Button>
               </DropdownMenuTrigger>
@@ -272,7 +286,14 @@ const PrHeader = ({ pr, root, now, busy, isRefreshing, onAction, onMerge, onChec
               <DropdownMenuSeparator />
               <DropdownMenuItem disabled={isBusy || root === null || pr.state === 'merged'} onSelect={onCheckout}>
                 <GitBranchIcon />
-                {root === null ? t`Check out (no local project)` : t`Check out`}
+                {root === null ? (
+                  t`Check out (no local project)`
+                ) : (
+                  <span className='flex flex-col'>
+                    <Trans>Check out</Trans>
+                    <span className='font-mono text-[11px] text-muted-foreground'>{t`into ${root}`}</span>
+                  </span>
+                )}
               </DropdownMenuItem>
               {isOpen ? (
                 <DropdownMenuItem disabled={isBusy} onSelect={() => onAction({ type: 'updateBranch' })}>
@@ -324,26 +345,30 @@ const PrHeader = ({ pr, root, now, busy, isRefreshing, onAction, onMerge, onChec
           </DropdownMenu>
         </div>
       </div>
-      <h2 className='text-lg leading-snug font-semibold text-foreground select-text'>{pr.title}</h2>
-      <div className='flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs text-muted-foreground'>
-        <span>{author ? t`${author} · updated ${age}` : t`updated ${age}`}</span>
+      <h1 className='text-xl leading-snug font-semibold text-foreground select-text'>{pr.title}</h1>
+      <div className='flex flex-wrap items-center gap-x-2 gap-y-1.5 text-[13px] text-fg2'>
+        <span>{mergeText}</span>
+        <span className='flex min-w-0 items-center gap-1.5 font-mono text-[12px]'>
+          <span className='truncate rounded-[3px] border px-1.5 py-0.5 text-foreground'>{baseRef}</span>
+          <span aria-hidden className='text-muted-foreground'>
+            ←
+          </span>
+          <span className='truncate rounded-[3px] border px-1.5 py-0.5 text-foreground'>{headRef}</span>
+        </span>
         <button
           type='button'
           onClick={() => void copyToClipboard(checkout, t`Command`)}
-          className='flex items-center gap-1.5 rounded-md border bg-muted px-2 py-0.5 font-mono text-[11px] text-foreground focus-ring hover:bg-accent'
+          className='flex items-center gap-1.5 rounded-[3px] border bg-raise px-1.5 py-0.5 font-mono text-[12px] text-foreground focus-ring hover:bg-accent'
         >
           {checkout}
           <CopyIcon aria-hidden className='size-3' />
         </button>
-        <span className='flex min-w-0 items-center gap-1 font-mono'>
-          <span className='truncate'>{pr.baseRef}</span>
-          <span aria-hidden>←</span>
-          <span className='truncate'>{pr.headRef}</span>
-        </span>
-        <span className='flex items-center gap-1.5 tabular-nums'>
-          <Plural value={changedFiles} one='# file' other='# files' />
-          <span className='font-mono text-diff-added'>+{formatCount(pr.additions)}</span>
-          <span className='font-mono text-diff-deleted'>−{formatCount(pr.deletions)}</span>
+        <span className='flex items-center gap-1.5 font-mono text-[12px] tabular-nums'>
+          <span className='text-diff-added'>+{added}</span>
+          <span className='text-diff-deleted'>−{deleted}</span>
+          <span className='text-muted-foreground'>
+            <Plural value={changedFiles} one='in # file' other='in # files' />
+          </span>
         </span>
       </div>
     </header>

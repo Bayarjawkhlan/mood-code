@@ -20,7 +20,6 @@ import { watchMemory } from '@/features/memory/utils'
 import { watchDockBadge, watchNotificationClicks } from '@/features/notifications/utils'
 import { watchOrchestration } from '@/features/orchestration/utils'
 import { PluginDialogs } from '@/features/plugins/components/plugin-dialogs'
-import { PullRequestsDialog } from '@/features/pull-requests/components/pull-requests-dialog'
 import { watchPullRequests } from '@/features/pull-requests/utils'
 import { watchRemote } from '@/features/remote/utils'
 import { RightSidebar } from '@/features/right-sidebar/components/right-sidebar'
@@ -51,7 +50,6 @@ import {
   watchLimitResumes
 } from '@/features/threads/utils'
 import { watchUpdates } from '@/features/updates/utils'
-import { UsageDashboard } from '@/features/usage/components/usage-dashboard'
 import { useWorkspace } from '@/features/workspace/store'
 import { lookUpMissingProjectIcons, useActiveLocation } from '@/features/workspace/utils'
 import { WorktreeDialogs } from '@/features/worktrees/components/worktree-dialogs'
@@ -274,8 +272,6 @@ function Page() {
       <NewThreadPalette />
       <SettingsDialog />
       <SimulatorPicker />
-      <UsageDashboard />
-      <PullRequestsDialog />
       <WorktreeDialogs />
       <PluginDialogs />
       <SplitThreadPicker />

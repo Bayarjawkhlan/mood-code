@@ -123,6 +123,16 @@ msgstr "Optionen für {0}"
 msgid "{0} settings"
 msgstr "Einstellungen für {0}"
 
+#. placeholder {0}: current.pullRequests.length
+#: src/features/pull-requests/components/pr-list.tsx:233
+msgid "{0} shown"
+msgstr "{0} angezeigt"
+
+#. placeholder {0}: current.pullRequests.length
+#: src/features/pull-requests/components/pr-list.tsx:232
+msgid "{0} shown · state {stateLabel}"
+msgstr "{0} angezeigt · Status {stateLabel}"
+
 #. placeholder {0}: request.deviceName
 #: src/features/remote/components/pair-dialog.tsx:136
 msgid "{0} wants to control Mood Code"
@@ -178,9 +188,9 @@ msgstr "{amount, plural, one {In # Minute} other {In # Minuten}}"
 msgid "{amount, plural, one {minute} other {minutes}}"
 msgstr "{amount, plural, one {Minute} other {Minuten}}"
 
-#: src/features/pull-requests/components/pr-detail.tsx:329
-msgid "{author} · updated {age}"
-msgstr "{author} · aktualisiert {age}"
+#: src/features/usage/components/limits-view.tsx:187
+msgid "{amount} · resets in {duration}"
+msgstr "{amount} · setzt sich in {duration} zurück"
 
 #: src/features/pull-requests/components/pr-timeline-tab.tsx:125
 msgid "{author} merged this pull request · {at}"
@@ -203,14 +213,26 @@ msgstr "{baseUrl} · Ollama {version}"
 msgid "{changed, plural, one {Brought back # changed file from {name}} other {Brought back # changed files from {name}}}"
 msgstr "{changed, plural, one {# geänderte Datei von {name} zurückgeholt} other {# geänderte Dateien von {name} zurückgeholt}}"
 
-#: src/features/pull-requests/components/pr-detail.tsx:344
-msgid "{changedFiles, plural, one {# file} other {# files}}"
-msgstr "{changedFiles, plural, one {# Datei} other {# Dateien}}"
+#: src/features/pull-requests/components/pr-detail.tsx:370
+msgid "{changedFiles, plural, one {in # file} other {in # files}}"
+msgstr "{changedFiles, plural, one {in # Datei} other {in # Dateien}}"
 
 #: src/features/issues/components/issue-row.tsx:41
-#: src/features/pull-requests/components/pr-row.tsx:69
+#: src/features/pull-requests/components/pr-row.tsx:76
 msgid "{comments, plural, one {# comment} other {# comments}}"
 msgstr "{comments, plural, one {# Kommentar} other {# Kommentare}}"
+
+#: src/features/pull-requests/components/pr-detail.tsx:235
+msgid "{commits, plural, one {{login} wants to merge # commit into} other {{login} wants to merge # commits into}}"
+msgstr "{commits, plural, one {{login} möchte # Commit mergen in} other {{login} möchte # Commits mergen in}}"
+
+#: src/features/pull-requests/components/merge-dialog.tsx:42
+msgid "{commits, plural, one {# commit becomes one on {baseRef}} other {# commits become one on {baseRef}}}"
+msgstr "{commits, plural, one {# Commit wird einer auf {baseRef}} other {# Commits werden einer auf {baseRef}}}"
+
+#: src/features/pull-requests/components/merge-dialog.tsx:58
+msgid "{commits, plural, one {# commit from {headRef} into {baseRef}.} other {# commits from {headRef} into {baseRef}.}}"
+msgstr "{commits, plural, one {# Commit von {headRef} in {baseRef}.} other {# Commits von {headRef} in {baseRef}.}}"
 
 #: src/features/skills/components/skill-row.tsx:29
 msgid "{copies, plural, one {# copy} other {# copies}}"
@@ -232,7 +254,7 @@ msgstr "{count, plural, one {# Bild} other {# Bilder}}"
 msgid "{count, plural, one {# note} other {# notes}}"
 msgstr "{count, plural, one {# Notiz} other {# Notizen}}"
 
-#: src/features/usage/components/spend-view.tsx:52
+#: src/features/usage/components/spend-view.tsx:53
 msgid "{count, plural, one {# session} other {# sessions}}"
 msgstr "{count, plural, one {# Sitzung} other {# Sitzungen}}"
 
@@ -414,7 +436,7 @@ msgstr "vor {duration}"
 msgid "{failed, plural, one {# failed} other {# failed}}"
 msgstr "{failed, plural, one {# fehlgeschlagen} other {# fehlgeschlagen}}"
 
-#: src/features/pull-requests/components/pr-summary-tab.tsx:185
+#: src/features/pull-requests/components/pr-summary-tab.tsx:192
 msgid "{failed} of {total} failed"
 msgstr "{failed} von {total} fehlgeschlagen"
 
@@ -701,7 +723,7 @@ msgstr "{namespace} · {downloads} Downloads · {license}"
 msgid "{outdated} outdated"
 msgstr "{outdated} veraltet"
 
-#: src/features/pull-requests/components/pr-summary-tab.tsx:186
+#: src/features/pull-requests/components/pr-summary-tab.tsx:193
 msgid "{passed} of {total} passed"
 msgstr "{passed} von {total} bestanden"
 
@@ -746,7 +768,7 @@ msgstr "{resultCount, plural, one {# Treffer} other {# Treffer}}"
 msgid "{results} in {fileCount}"
 msgstr "{results} in {fileCount}"
 
-#: src/features/pull-requests/components/pr-summary-tab.tsx:183
+#: src/features/pull-requests/components/pr-summary-tab.tsx:190
 msgid "{running} of {total} running"
 msgstr "{running} von {total} laufen"
 
@@ -763,11 +785,11 @@ msgstr "{seconds} s"
 msgid "{section} settings restored to defaults"
 msgstr "Einstellungen für {section} auf Standard zurückgesetzt"
 
-#: src/features/usage/components/spend-view.tsx:101
+#: src/features/usage/components/spend-view.tsx:115
 msgid "{sessions} · API estimate"
 msgstr "{sessions} · API-Schätzung"
 
-#: src/features/activity/components/activity-list.tsx:103
+#: src/features/activity/components/activity-list.tsx:116
 msgid "{sharedBy, plural, one {Shared by # thread} other {Shared by # threads}}"
 msgstr "{sharedBy, plural, one {Von # Thread geteilt} other {Von # Threads geteilt}}"
 
@@ -776,7 +798,7 @@ msgid "{shortcut} to stop"
 msgstr "{shortcut} zum Stoppen"
 
 #: src/features/issues/components/issues-dialog.tsx:205
-#: src/features/pull-requests/components/pr-list.tsx:206
+#: src/features/pull-requests/components/pr-list.tsx:294
 msgid "{shown} of {total}"
 msgstr "{shown} von {total}"
 
@@ -784,6 +806,14 @@ msgstr "{shown} von {total}"
 #: src/features/settings/components/usage-meter.tsx:23
 msgid "{shown}% {word}, resets in {0}"
 msgstr "{shown} % {word}, wird in {0} zurückgesetzt"
+
+#: src/features/usage/components/limits-view.tsx:161
+msgid "{shown}% left"
+msgstr "{shown} % übrig"
+
+#: src/features/usage/components/limits-view.tsx:161
+msgid "{shown}% used"
+msgstr "{shown} % verbraucht"
 
 #: src/features/plugins/components/install-picker-dialog.tsx:33
 msgid "{size} · Download"
@@ -882,6 +912,10 @@ msgstr "{title} behält sein Tastenkürzel"
 msgid "{title}, {projectName}, {status}"
 msgstr "{title}, {projectName}, {status}"
 
+#: src/features/usage/components/limits-view.tsx:168
+msgid "{title}: {amount}, resets in {duration}"
+msgstr "{title}: {amount}, setzt sich in {duration} zurück"
+
 #: src/features/language-server/components/language-server-status.tsx:85
 msgid "{title}: {name}"
 msgstr "{title}: {name}"
@@ -899,7 +933,7 @@ msgstr "{tool} braucht Genehmigung"
 msgid "{toolName} in <0>{folder}</0> stays"
 msgstr "{toolName} in <0>{folder}</0> bleibt"
 
-#: src/features/activity/components/memory-bar.tsx:23
+#: src/features/activity/components/memory-bar.tsx:26
 msgid "{total} total"
 msgstr "{total} gesamt"
 
@@ -907,7 +941,7 @@ msgstr "{total} gesamt"
 msgid "{TTL_MINUTES, plural, one {Prompt cache stays warm for # minute after the last turn} other {Prompt cache stays warm for # minutes after the last turn}}"
 msgstr "{TTL_MINUTES, plural, one {Der Prompt-Cache bleibt nach dem letzten Durchlauf # Minute warm} other {Der Prompt-Cache bleibt nach dem letzten Durchlauf # Minuten warm}}"
 
-#: src/features/usage/components/spend-view.tsx:104
+#: src/features/usage/components/spend-view.tsx:138
 msgid "{unpriced} tokens are from models with no price and are left out of the cost."
 msgstr "{unpriced} Tokens stammen von Modellen ohne Preis und fehlen in den Kosten."
 
@@ -1162,7 +1196,8 @@ msgstr "# Werktägliche Repo-Prüfung\n"
 msgid "#{number} · updated {age}"
 msgstr "#{number} · aktualisiert {age}"
 
-#: src/features/pull-requests/components/pr-row.tsx:40
+#: src/features/pull-requests/components/pr-row.tsx:45
+#: src/features/pull-requests/components/pr-row.tsx:104
 msgid "#{number} {state}: {title}"
 msgstr "#{number} {state}: {title}"
 
@@ -1364,6 +1399,10 @@ msgstr "Ein Sub-Thread darf auf einem anderen Anbieter laufen, wann immer der Ag
 msgid "A terminal you are not looking at rings its bell, as many tools do when a long command ends."
 msgstr "Ein Terminal, das du gerade nicht ansiehst, lässt die Glocke ertönen, wie viele Tools am Ende eines langen Befehls."
 
+#: src/features/pull-requests/components/pr-summary-tab.tsx:293
+msgid "A thread on {headRef} links here. Its row in the sidebar shows #{number}."
+msgstr "Ein Thread auf {headRef} verweist hierher. Seine Zeile in der Seitenleiste zeigt #{number}."
+
 #: src/features/themes/utils.ts:134
 msgid "A token colour file is not a TextMate theme"
 msgstr "Eine Token-Farbdatei ist kein TextMate-Theme"
@@ -1434,7 +1473,11 @@ msgstr "Zugriff widerrufen"
 msgid "Accessibility"
 msgstr "Bedienungshilfen"
 
-#: src/features/activity/components/activity-list.tsx:125
+#: src/features/pull-requests/components/pr-list.tsx:157
+msgid "Across your projects with a GitHub remote, read through the GitHub CLI"
+msgstr "Aus deinen Projekten mit GitHub-Remote, gelesen über die GitHub CLI"
+
+#: src/features/activity/components/activity-list.tsx:140
 msgid "Actions for {title}"
 msgstr "Aktionen für {title}"
 
@@ -1451,20 +1494,19 @@ msgstr "Aktiv · {repeat}"
 msgid "Active project"
 msgstr "Aktives Projekt"
 
-#: src/features/activity/components/activity-panel.tsx:53
+#: src/features/activity/components/activity-panel.tsx:78
 msgid "Activity"
 msgstr "Aktivität"
 
-#: src/features/shell/components/activity-menu.tsx:41
-#: src/features/shell/components/activity-menu.tsx:65
+#: src/features/shell/components/activity-menu.tsx:31
 msgid "Activity monitor"
 msgstr "Aktivitätsanzeige"
 
-#: src/features/shell/components/activity-menu.tsx:41
+#: src/features/shell/components/activity-menu.tsx:31
 msgid "Activity monitor · Keeping this Mac awake"
 msgstr "Aktivitätsanzeige · Hält diesen Mac wach"
 
-#: src/features/activity/components/activity-panel.tsx:36
+#: src/features/activity/components/activity-panel.tsx:42
 msgid "Activity monitor and open ports"
 msgstr "Aktivitätsanzeige und offene Ports"
 
@@ -1742,8 +1784,8 @@ msgstr "Alle Plugins"
 msgid "All projects"
 msgstr "Alle Projekte"
 
-#: src/features/usage/components/usage-dashboard.tsx:106
-#: src/features/usage/components/usage-dashboard.tsx:113
+#: src/features/usage/components/usage-header.tsx:60
+#: src/features/usage/components/usage-header.tsx:70
 msgid "All providers"
 msgstr "Alle Anbieter"
 
@@ -1902,13 +1944,13 @@ msgstr "Genehmigungen"
 msgid "Approve"
 msgstr "Genehmigen"
 
-#: src/features/pull-requests/components/pr-row.tsx:98
+#: src/features/pull-requests/components/pr-row.tsx:145
 #: src/features/pull-requests/constants.ts:66
-#: src/features/pull-requests/utils.ts:172
+#: src/features/pull-requests/utils.ts:155
 msgid "Approved"
 msgstr "Genehmigt"
 
-#: src/features/pull-requests/utils.ts:172
+#: src/features/pull-requests/utils.ts:155
 msgid "Approving…"
 msgstr "Wird genehmigt…"
 
@@ -1985,6 +2027,10 @@ msgstr "Zugewiesen: {assignees}"
 #: src/features/settings/components/snooze-presets-editor.tsx:165
 msgid "at"
 msgstr "um"
+
+#: src/features/usage/components/limits-view.tsx:124
+msgid "At a limit, a thread moves to the next account in the fallback chain and continues, or waits and resumes when it resets."
+msgstr "An einem Limit wechselt ein Thread zum nächsten Konto der Ausweichkette und macht weiter, oder er wartet und setzt fort, sobald das Limit zurückgesetzt ist."
 
 #: src/features/schedules/components/repeat-field.tsx:58
 msgid "at minute"
@@ -2071,7 +2117,7 @@ msgstr "Automatisierungslauf vom {when}"
 
 #: src/features/schedules/components/schedules-sidebar.tsx:20
 #: src/features/schedules/components/schedules-sidebar.tsx:66
-#: src/features/shell/constants.ts:40
+#: src/features/shell/constants.ts:49
 #: src/features/sidebar/constants.ts:67
 msgid "Automations"
 msgstr "Automatisierungen"
@@ -2081,7 +2127,7 @@ msgid "Available · {path}"
 msgstr "Verfügbar · {path}"
 
 #: src/features/environments/components/add-project-dialog.tsx:210
-#: src/features/menu-bar/constants.ts:137
+#: src/features/menu-bar/constants.ts:136
 #: src/features/settings/components/add-provider-dialog.tsx:334
 #: src/features/settings/components/custom-agent-form.tsx:141
 #: src/features/skills/components/install-dialog.tsx:171
@@ -2098,12 +2144,12 @@ msgstr "Zurück zu den Branches"
 msgid "Back to the chat"
 msgstr "Zurück zum Chat"
 
-#: src/features/shortcuts/constants.ts:82
+#: src/features/shortcuts/constants.ts:81
 msgctxt "key"
 msgid "Backslash"
 msgstr "Umgekehrter Schrägstrich"
 
-#: src/features/shortcuts/constants.ts:89
+#: src/features/shortcuts/constants.ts:88
 msgctxt "key"
 msgid "Backtick"
 msgstr "Gravis"
@@ -2186,7 +2232,7 @@ msgstr "Branch-Name"
 msgid "Branch prefix"
 msgstr "Branch-Präfix"
 
-#: src/features/pull-requests/utils.ts:180
+#: src/features/pull-requests/utils.ts:163
 msgid "Branch updated"
 msgstr "Branch aktualisiert"
 
@@ -2199,11 +2245,11 @@ msgstr "Branch: {branchName}"
 msgid "Branches"
 msgstr "Branches"
 
-#: src/features/usage/components/spend-view.tsx:170
+#: src/features/usage/components/spend-view.tsx:206
 msgid "Break down by"
 msgstr "Aufschlüsseln nach"
 
-#: src/features/usage/components/spend-view.tsx:169
+#: src/features/usage/components/spend-view.tsx:205
 msgid "Breakdown"
 msgstr "Aufschlüsselung"
 
@@ -2234,7 +2280,11 @@ msgstr "Mitgeliefert"
 msgid "Bundled with Mood Code"
 msgstr "In Mood Code enthalten"
 
-#: src/features/pull-requests/components/pr-row.tsx:61
+#: src/features/usage/components/spend-view.tsx:128
+msgid "Busiest day"
+msgstr "Stärkster Tag"
+
+#: src/features/pull-requests/components/pr-row.tsx:67
 msgid "by {author} · updated {age}"
 msgstr "von {author} · aktualisiert {age}"
 
@@ -2246,7 +2296,7 @@ msgstr "Cache {countdown}"
 msgid "Cache read"
 msgstr "Cache-Lesen"
 
-#: src/features/usage/components/spend-view.tsx:91
+#: src/features/usage/components/spend-view.tsx:104
 msgid "Cache savings"
 msgstr "Cache-Ersparnis"
 
@@ -2254,7 +2304,7 @@ msgstr "Cache-Ersparnis"
 msgid "Cache write"
 msgstr "Cache-Schreiben"
 
-#: src/features/usage/components/spend-view.tsx:88
+#: src/features/usage/components/spend-view.tsx:101
 msgid "Cached input"
 msgstr "Eingabe aus dem Cache"
 
@@ -2266,7 +2316,7 @@ msgstr "Kamera"
 msgid "Can’t hear {languageName}, the dictation language."
 msgstr "Versteht {languageName}, die Diktiersprache, nicht."
 
-#: src/features/activity/components/stop-dialog.tsx:45
+#: src/features/activity/components/stop-dialog.tsx:49
 #: src/features/composer/components/access-picker.tsx:133
 #: src/features/editor/components/save-changes-dialog.tsx:76
 #: src/features/environments/components/add-environment-dialog.tsx:351
@@ -2280,8 +2330,8 @@ msgstr "Versteht {languageName}, die Diktiersprache, nicht."
 #: src/features/memory/components/note-editor.tsx:106
 #: src/features/plugins/components/install-picker-dialog.tsx:131
 #: src/features/plugins/components/remove-plugin-dialog.tsx:71
-#: src/features/pull-requests/components/merge-dialog.tsx:67
-#: src/features/pull-requests/components/pr-detail.tsx:190
+#: src/features/pull-requests/components/merge-dialog.tsx:89
+#: src/features/pull-requests/components/pr-detail.tsx:195
 #: src/features/remote/components/device-row.tsx:72
 #: src/features/remote/components/devices-section.tsx:309
 #: src/features/review-notes/components/note-card.tsx:121
@@ -2371,7 +2421,8 @@ msgstr "Ändern…"
 msgid "Changed by an agent"
 msgstr "Von einem Agenten geändert"
 
-#: src/features/pull-requests/components/pr-code-tab.tsx:71
+#: src/features/pull-requests/components/pr-code-tab.tsx:77
+#: src/features/pull-requests/components/pr-code-tab.tsx:88
 msgid "Changed files"
 msgstr "Geänderte Dateien"
 
@@ -2388,9 +2439,9 @@ msgstr "Änderungen"
 msgid "Changes in {path}"
 msgstr "Änderungen in {path}"
 
-#: src/features/pull-requests/components/pr-row.tsx:100
+#: src/features/pull-requests/components/pr-row.tsx:147
 #: src/features/pull-requests/constants.ts:67
-#: src/features/pull-requests/utils.ts:174
+#: src/features/pull-requests/utils.ts:157
 msgid "Changes requested"
 msgstr "Änderungen angefordert"
 
@@ -2426,7 +2477,7 @@ msgstr "„Günstigstes“ ist schnell und kostengünstig. Wähle oben Claude od
 
 #: src/features/models/components/picker-models.tsx:86
 #: src/features/models/components/picker-models.tsx:100
-#: src/features/pull-requests/components/pr-list.tsx:163
+#: src/features/pull-requests/components/pr-list.tsx:222
 #: src/features/settings/components/provider-detail.tsx:151
 #: src/features/simulators/components/simulators-section.tsx:59
 #: src/features/simulators/components/simulators-section.tsx:63
@@ -2457,15 +2508,15 @@ msgstr "Nach Updates suchen…"
 msgid "Check manually"
 msgstr "Selbst prüfen"
 
-#: src/features/pull-requests/components/pr-detail.tsx:275
+#: src/features/pull-requests/components/pr-detail.tsx:293
 msgid "Check out"
 msgstr "Auschecken"
 
-#: src/features/pull-requests/components/pr-detail.tsx:275
+#: src/features/pull-requests/components/pr-detail.tsx:290
 msgid "Check out (no local project)"
 msgstr "Auschecken (kein lokales Projekt)"
 
-#: src/features/pull-requests/components/pr-detail.tsx:193
+#: src/features/pull-requests/components/pr-detail.tsx:198
 msgid "Check out anyway"
 msgstr "Trotzdem auschecken"
 
@@ -2473,7 +2524,7 @@ msgstr "Trotzdem auschecken"
 msgid "Check out feature branch & continue"
 msgstr "Feature-Branch auschecken & fortfahren"
 
-#: src/features/pull-requests/components/pr-detail.tsx:183
+#: src/features/pull-requests/components/pr-detail.tsx:188
 msgid "Check out with uncommitted changes?"
 msgstr "Mit nicht committeten Änderungen auschecken?"
 
@@ -2494,7 +2545,7 @@ msgstr "{0} geprüft"
 msgid "Checked at {checkedAt}"
 msgstr "Geprüft um {checkedAt}"
 
-#: src/features/pull-requests/utils.ts:182
+#: src/features/pull-requests/utils.ts:165
 msgid "Checked out"
 msgstr "Ausgecheckt"
 
@@ -2515,7 +2566,7 @@ msgstr "Suche nach Updates…"
 msgid "Checking git…"
 msgstr "Git wird geprüft…"
 
-#: src/features/pull-requests/utils.ts:182
+#: src/features/pull-requests/utils.ts:165
 msgid "Checking out…"
 msgstr "Wird ausgecheckt…"
 
@@ -2531,8 +2582,8 @@ msgstr "Wird ausgecheckt…"
 msgid "Checking…"
 msgstr "Wird geprüft…"
 
-#: src/features/pull-requests/components/pr-summary-tab.tsx:197
-#: src/features/pull-requests/components/pr-summary-tab.tsx:200
+#: src/features/pull-requests/components/pr-summary-tab.tsx:204
+#: src/features/pull-requests/components/pr-summary-tab.tsx:207
 msgid "Checks"
 msgstr "Checks"
 
@@ -2540,15 +2591,15 @@ msgstr "Checks"
 msgid "Checks at launch and every 6 hours and downloads a new version in the background. The activity bar shows when it is ready to install."
 msgstr "Sucht beim Start und alle 6 Stunden und lädt eine neue Version im Hintergrund. Die Aktivitätsleiste zeigt, wann sie zur Installation bereitsteht."
 
-#: src/features/pull-requests/components/pr-row.tsx:88
+#: src/features/pull-requests/components/pr-row.tsx:135
 msgid "Checks failed"
 msgstr "Checks fehlgeschlagen"
 
-#: src/features/pull-requests/components/pr-row.tsx:86
+#: src/features/pull-requests/components/pr-row.tsx:133
 msgid "Checks passed"
 msgstr "Checks bestanden"
 
-#: src/features/pull-requests/components/pr-row.tsx:90
+#: src/features/pull-requests/components/pr-row.tsx:137
 msgid "Checks running"
 msgstr "Checks laufen"
 
@@ -2617,7 +2668,7 @@ msgstr "Symbol wählen"
 msgid "Choose model"
 msgstr "Modell wählen"
 
-#: src/features/menu-bar/constants.ts:161
+#: src/features/menu-bar/constants.ts:160
 msgid "Choose Model…"
 msgstr "Modell wählen…"
 
@@ -2629,6 +2680,11 @@ msgstr "Worktree-Ordner wählen"
 #: src/features/worktrees/components/worktree-location-input.tsx:38
 msgid "Choose…"
 msgstr "Wählen…"
+
+#: src/features/pull-requests/components/pr-list.tsx:236
+msgctxt "continuous integration"
+msgid "CI"
+msgstr "CI"
 
 #: src/features/plugins/constants.ts:66
 msgid "clang-format, and clangd with clang-tidy checks."
@@ -2642,7 +2698,7 @@ msgstr "Claude speichert die Unterhaltung im Cache, damit jede Antwort weniger k
 msgid "Claude Code is not installed"
 msgstr "Claude Code ist nicht installiert"
 
-#: src/features/usage/components/usage-dashboard.tsx:180
+#: src/routes/usage.tsx:69
 msgid "Claude Code, Codex, OpenCode and Gemini CLI write their token counts to log files on this Mac. None has written any in the last 90 days."
 msgstr "Claude Code, Codex, OpenCode und Gemini CLI schreiben ihre Token-Zahlen in Logdateien auf diesem Mac. Keines hat in den letzten 90 Tagen welche geschrieben."
 
@@ -2761,7 +2817,7 @@ msgstr "Andere Tabs schließen"
 msgid "Close Others"
 msgstr "Andere schließen"
 
-#: src/features/pull-requests/components/pr-detail.tsx:313
+#: src/features/pull-requests/components/pr-detail.tsx:334
 msgid "Close pull request"
 msgstr "Pull Request schließen"
 
@@ -2786,7 +2842,7 @@ msgstr "Einstellungen schließen"
 msgid "Close split"
 msgstr "Split schließen"
 
-#: src/features/menu-bar/constants.ts:168
+#: src/features/menu-bar/constants.ts:167
 msgid "Close Split"
 msgstr "Split schließen"
 
@@ -2807,11 +2863,6 @@ msgstr "Durchlauf schließen"
 #: src/features/terminal/components/terminal-panel.tsx:185
 msgid "Close this terminal?"
 msgstr "Dieses Terminal schließen?"
-
-#: src/features/usage/components/usage-dashboard.tsx:139
-#: src/features/usage/components/usage-dashboard.tsx:141
-msgid "Close usage dashboard"
-msgstr "Nutzungs-Dashboard schließen"
 
 #: src/features/shortcuts/commands.ts:118
 msgid "Close window"
@@ -2845,7 +2896,7 @@ msgstr "Geschlossen · {at}"
 msgid "Closed as not planned"
 msgstr "Als nicht geplant geschlossen"
 
-#: src/features/pull-requests/utils.ts:162
+#: src/features/pull-requests/utils.ts:145
 msgid "Closing…"
 msgstr "Wird geschlossen…"
 
@@ -2853,7 +2904,7 @@ msgstr "Wird geschlossen…"
 msgid "CMD"
 msgstr "CMD"
 
-#: src/features/pull-requests/components/pr-detail.tsx:158
+#: src/features/pull-requests/components/pr-detail.tsx:162
 #: src/features/workspace/constants.ts:91
 msgid "Code"
 msgstr "Code"
@@ -2915,19 +2966,19 @@ msgstr "Komfortabel"
 msgid "Coming soon"
 msgstr "Demnächst"
 
-#: src/features/shortcuts/constants.ts:79
+#: src/features/shortcuts/constants.ts:78
 msgctxt "key"
 msgid "Comma"
 msgstr "Komma"
 
 #: src/features/formatter/components/custom-formatter-dialog.tsx:110
-#: src/features/pull-requests/components/pr-detail.tsx:332
+#: src/features/pull-requests/components/pr-detail.tsx:360
 #: src/features/scripts/components/script-dialog.tsx:191
 #: src/features/terminal/utils.ts:692
 msgid "Command"
 msgstr "Befehl"
 
-#: src/features/shortcuts/constants.ts:61
+#: src/features/shortcuts/constants.ts:60
 msgctxt "key"
 msgid "Command"
 msgstr "Befehlstaste"
@@ -2957,7 +3008,7 @@ msgstr "Befehlsvorschläge"
 msgid "Comment"
 msgstr "Kommentieren"
 
-#: src/features/pull-requests/utils.ts:170
+#: src/features/pull-requests/utils.ts:153
 msgid "Comment added"
 msgstr "Kommentar hinzugefügt"
 
@@ -2965,11 +3016,12 @@ msgstr "Kommentar hinzugefügt"
 msgid "Commented"
 msgstr "Kommentiert"
 
-#: src/features/pull-requests/utils.ts:170
+#: src/features/pull-requests/utils.ts:153
 msgid "Commenting…"
 msgstr "Wird kommentiert…"
 
 #: src/features/issues/components/issue-detail.tsx:127
+#: src/features/pull-requests/components/pr-list.tsx:242
 msgid "Comments"
 msgstr "Kommentare"
 
@@ -3121,7 +3173,7 @@ msgstr "Verbindung verloren. Verbinde erneut…"
 msgid "Context lines"
 msgstr "Kontextzeilen"
 
-#: src/features/shortcuts/constants.ts:58
+#: src/features/shortcuts/constants.ts:57
 msgctxt "key"
 msgid "Control"
 msgstr "Control"
@@ -3130,15 +3182,15 @@ msgstr "Control"
 msgid "Conventional commits, e.g. feat(ui): …"
 msgstr "Conventional Commits, z. B. feat(ui): …"
 
-#: src/features/pull-requests/components/pr-detail.tsx:286
+#: src/features/pull-requests/components/pr-detail.tsx:307
 msgid "Convert to draft"
 msgstr "In Entwurf umwandeln"
 
-#: src/features/pull-requests/utils.ts:168
+#: src/features/pull-requests/utils.ts:151
 msgid "Converted to draft"
 msgstr "In Entwurf umgewandelt"
 
-#: src/features/pull-requests/utils.ts:168
+#: src/features/pull-requests/utils.ts:151
 msgid "Converting to draft…"
 msgstr "Wird in Entwurf umgewandelt…"
 
@@ -3171,7 +3223,7 @@ msgstr "Kopiert die Anweisungen der geplanten Aufgaben von Claude Desktop. Impor
 #: src/features/language-server/components/hover-card.tsx:94
 #: src/features/menu-bar/constants.ts:23
 #: src/features/response-links/components/code-block-frame.tsx:31
-#: src/features/shortcuts/constants.ts:94
+#: src/features/shortcuts/constants.ts:93
 msgid "Copy"
 msgstr "Kopieren"
 
@@ -3216,7 +3268,7 @@ msgstr "Zeile nach oben kopieren"
 msgid "Copy Line Up"
 msgstr "Zeile nach oben kopieren"
 
-#: src/features/pull-requests/components/pr-detail.tsx:270
+#: src/features/pull-requests/components/pr-detail.tsx:284
 #: src/features/remote/components/pair-dialog.tsx:216
 #: src/features/remote/components/pair-dialog.tsx:255
 msgid "Copy link"
@@ -3260,8 +3312,8 @@ msgstr "Relativen Pfad kopieren"
 msgid "Copy theme JSON"
 msgstr "Theme-JSON kopieren"
 
-#: src/features/activity/components/ports-list.tsx:83
-#: src/features/activity/components/ports-list.tsx:84
+#: src/features/activity/components/ports-list.tsx:87
+#: src/features/activity/components/ports-list.tsx:88
 msgid "Copy URL"
 msgstr "URL kopieren"
 
@@ -3270,8 +3322,8 @@ msgstr "URL kopieren"
 msgid "Cost"
 msgstr "Kosten"
 
-#: src/features/usage/components/spend-view.tsx:154
-#: src/features/usage/components/spend-view.tsx:156
+#: src/features/usage/components/spend-view.tsx:190
+#: src/features/usage/components/spend-view.tsx:192
 msgid "Cost by type"
 msgstr "Kosten nach Art"
 
@@ -3525,7 +3577,7 @@ msgstr "Dieses Bild konnte nicht gelesen werden"
 msgid "Could not read the instructions: {detail}"
 msgstr "Anweisungen konnten nicht gelesen werden: {detail}"
 
-#: src/features/usage/components/usage-dashboard.tsx:165
+#: src/routes/usage.tsx:54
 msgid "Could not read the usage logs"
 msgstr "Die Nutzungslogs konnten nicht gelesen werden"
 
@@ -3688,9 +3740,13 @@ msgstr "Update auf Mood Code {version} fehlgeschlagen"
 msgid "Could not use that vault folder: {reason}"
 msgstr "Dieser Vault-Ordner kann nicht verwendet werden: {reason}"
 
-#: src/features/activity/components/activity-list.tsx:46
+#: src/features/activity/components/activity-list.tsx:48
 msgid "CPU"
 msgstr "CPU"
+
+#: src/features/activity/components/memory-bar.tsx:30
+msgid "CPU and memory of everything Mood Code started"
+msgstr "CPU und Speicher von allem, was Mood Code gestartet hat"
 
 #: src/features/pull-requests/constants.ts:74
 msgid "Create a merge commit"
@@ -3831,7 +3887,7 @@ msgstr "Seitenleiste anpassen …"
 #: src/features/files/components/file-tree.tsx:323
 #: src/features/files/components/file-tree.tsx:367
 #: src/features/menu-bar/constants.ts:22
-#: src/features/shortcuts/constants.ts:96
+#: src/features/shortcuts/constants.ts:95
 msgid "Cut"
 msgstr "Ausschneiden"
 
@@ -3851,11 +3907,11 @@ msgstr "Täglich um {time}"
 msgid "Daily change review"
 msgstr "Tägliche Änderungsprüfung"
 
-#: src/features/usage/components/spend-view.tsx:59
+#: src/features/usage/components/spend-view.tsx:72
 msgid "Daily cost"
 msgstr "Kosten pro Tag"
 
-#: src/features/usage/components/spend-view.tsx:59
+#: src/features/usage/components/spend-view.tsx:72
 msgid "Daily tokens"
 msgstr "Tokens pro Tag"
 
@@ -3881,7 +3937,7 @@ msgstr "Datenbank"
 msgid "Date"
 msgstr "Datum"
 
-#: src/features/usage/components/spend-view.tsx:172
+#: src/features/usage/components/spend-view.tsx:208
 #: src/features/usage/constants.ts:20
 msgid "Day"
 msgstr "Tag"
@@ -3961,7 +4017,7 @@ msgstr "Definitionen"
 msgid "Delete"
 msgstr "Löschen"
 
-#: src/features/shortcuts/constants.ts:67
+#: src/features/shortcuts/constants.ts:66
 msgctxt "key"
 msgid "Delete"
 msgstr "Rückschritt"
@@ -4017,7 +4073,7 @@ msgstr "Instanz löschen"
 msgid "Delete note"
 msgstr "Notiz löschen"
 
-#: src/features/pull-requests/components/merge-dialog.tsx:63
+#: src/features/pull-requests/components/merge-dialog.tsx:85
 msgid "Delete the branch after merging"
 msgstr "Branch nach dem Mergen löschen"
 
@@ -4108,7 +4164,7 @@ msgstr "Mit Begründung ablehnen"
 msgid "Dependency updates"
 msgstr "Abhängigkeits-Updates"
 
-#: src/features/pull-requests/components/pr-summary-tab.tsx:116
+#: src/features/pull-requests/components/pr-summary-tab.tsx:123
 #: src/features/schedules/components/schedule-dialog.tsx:210
 msgid "Description"
 msgstr "Beschreibung"
@@ -4175,7 +4231,7 @@ msgstr "geräte telefon handy mobil fernsteuerung koppeln kopplung gekoppelt qr 
 msgid "Dictate"
 msgstr "Diktieren"
 
-#: src/features/menu-bar/constants.ts:162
+#: src/features/menu-bar/constants.ts:161
 msgid "Dictation"
 msgstr "Diktat"
 
@@ -4314,7 +4370,7 @@ msgstr "Fertig, ungelesen"
 msgid "Double-click to rename"
 msgstr "Doppelklicken zum Umbenennen"
 
-#: src/features/shortcuts/constants.ts:72
+#: src/features/shortcuts/constants.ts:71
 msgctxt "key"
 msgid "Down arrow"
 msgstr "Pfeil nach unten"
@@ -4440,7 +4496,7 @@ msgstr "Formatierer bearbeiten"
 msgid "Edit instructions"
 msgstr "Anweisungen bearbeiten"
 
-#: src/features/pull-requests/components/pr-summary-tab.tsx:87
+#: src/features/pull-requests/components/pr-summary-tab.tsx:93
 msgid "Edit labels"
 msgstr "Labels bearbeiten"
 
@@ -4454,7 +4510,7 @@ msgstr "Notiz bearbeiten"
 msgid "Edit project script"
 msgstr "Projektskript bearbeiten"
 
-#: src/features/pull-requests/components/pr-summary-tab.tsx:50
+#: src/features/pull-requests/components/pr-summary-tab.tsx:56
 msgid "Edit reviewers"
 msgstr "Reviewer bearbeiten"
 
@@ -4516,7 +4572,7 @@ msgstr "Leer nutzt den Standard der CLI."
 msgid "emulator found on the PATH"
 msgstr "Emulator im PATH gefunden"
 
-#: src/features/shortcuts/constants.ts:76
+#: src/features/shortcuts/constants.ts:75
 msgctxt "key"
 msgid "End"
 msgstr "Ende"
@@ -4564,7 +4620,7 @@ msgstr "Umgebungen"
 msgid "environments environment remote computer mac machine server another desktop pair link code connect ssh offline reconnect rename remove"
 msgstr "umgebungen umgebung remote computer mac rechner server anderer desktop koppeln link code verbinden ssh offline neu verbinden umbenennen entfernen"
 
-#: src/features/shortcuts/constants.ts:88
+#: src/features/shortcuts/constants.ts:87
 msgctxt "key"
 msgid "Equals"
 msgstr "Gleichheitszeichen"
@@ -4589,10 +4645,14 @@ msgstr "Zurücksetzen… (vorher herunterfahren)"
 msgid "Erasing…"
 msgstr "Wird zurückgesetzt…"
 
-#: src/features/shortcuts/constants.ts:66
+#: src/features/shortcuts/constants.ts:65
 msgctxt "key"
 msgid "Escape"
 msgstr "Escape"
+
+#: src/features/activity/components/activity-panel.tsx:89
+msgid "every 2s"
+msgstr "alle 2 s"
 
 #: src/features/themes/components/theme-editor-dialog.tsx:130
 msgid "Every colour of the app, the editor, the git status and the terminal. The preview follows each change."
@@ -4681,7 +4741,7 @@ msgstr "fehlgeschlagen"
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
-#: src/features/pull-requests/utils.ts:184
+#: src/features/pull-requests/utils.ts:167
 msgid "Failed checks re-running"
 msgstr "Fehlgeschlagene Checks laufen erneut"
 
@@ -4694,6 +4754,7 @@ msgid "Fallback {position}: {name}"
 msgstr "Ausweichkonto {position}: {name}"
 
 #: src/features/settings/constants.ts:386
+#: src/features/usage/components/limits-view.tsx:134
 msgid "Fallback chain"
 msgstr "Ausweichkette"
 
@@ -4771,6 +4832,10 @@ msgstr "Dateien"
 msgid "Files are in {where}."
 msgstr "Die Dateien liegen in {where}."
 
+#: src/features/pull-requests/components/pr-code-tab.tsx:124
+msgid "Files open in the editor from {root}. Check out the branch first to run it."
+msgstr "Dateien öffnen sich im Editor aus {root}. Checke den Branch zuerst aus, um ihn auszuführen."
+
 #: src/features/threads/utils.ts:1277
 msgid "Files restored"
 msgstr "Dateien wiederhergestellt"
@@ -4826,7 +4891,8 @@ msgid "Filter projects…"
 msgstr "Projekte filtern…"
 
 #: src/features/issues/components/issues-toolbar.tsx:99
-#: src/features/pull-requests/components/pr-toolbar.tsx:90
+#: src/features/pull-requests/components/pr-toolbar.tsx:89
+#: src/features/pull-requests/components/pr-toolbar.tsx:172
 #: src/features/skills/components/skill-filters.tsx:51
 #: src/features/skills/components/skill-filters.tsx:53
 msgid "Filters"
@@ -4941,6 +5007,10 @@ msgstr "Schriftgröße"
 msgid "font size wrap language server lsp typescript javascript hover errors diagnostics definition tsserver node ide sidebar left right side"
 msgstr "schriftgröße umbruch sprachserver lsp typescript javascript hover fehler diagnose definition tsserver node ide seitenleiste links rechts seite"
 
+#: src/features/pull-requests/components/pr-toolbar.tsx:252
+msgid "For Mine and Review requested. All open and Closed set it themselves."
+msgstr "Für Meine und Review angefragt. Alle offenen und Geschlossen legen ihn selbst fest."
+
 #: src/features/settings/components/project-page.tsx:230
 msgid "Forget the commands run in Mood Code’s terminals in this project."
 msgstr "Vergisst die in den Terminals von Mood Code ausgeführten Befehle in diesem Projekt."
@@ -5008,11 +5078,11 @@ msgstr "Das Formatieren von {file} wurde nach {seconds} s abgebrochen."
 msgid "Formatting, type errors, hovers and Go to Definition for TypeScript and JavaScript."
 msgstr "Formatierung, Typfehler, Hover-Infos und Gehe zu Definition für TypeScript und JavaScript."
 
-#: src/features/menu-bar/constants.ts:138
+#: src/features/menu-bar/constants.ts:137
 msgid "Forward"
 msgstr "Vorwärts"
 
-#: src/features/shortcuts/constants.ts:68
+#: src/features/shortcuts/constants.ts:67
 msgctxt "key"
 msgid "Forward delete"
 msgstr "Entfernen"
@@ -5047,7 +5117,7 @@ msgstr "aus {parentTitle}"
 msgid "From {source} into {targetName}. Check each skill and its scripts before you install it."
 msgstr "Von {source} nach {targetName}. Prüfe jeden Skill und seine Skripte, bevor du ihn installierst."
 
-#: src/features/activity/components/ports-list.tsx:26
+#: src/features/activity/components/ports-list.tsx:20
 msgid "From Mood Code"
 msgstr "Aus Mood Code"
 
@@ -5126,7 +5196,7 @@ msgstr "Xcode holen"
 msgid "Gets the file’s text on stdin and prints the formatted text on stdout. <0>{file}</0> passes the file’s path. Runs in the project folder; stopped after 20 s."
 msgstr "Erhält den Text der Datei über stdin und gibt den formatierten Text über stdout aus. <0>{file}</0> übergibt den Pfad der Datei. Läuft im Projektordner; wird nach 20 s abgebrochen."
 
-#: src/features/pull-requests/utils.ts:200
+#: src/features/pull-requests/utils.ts:183
 msgid "gh could not finish this on #{number}"
 msgstr "gh konnte das bei #{number} nicht abschließen"
 
@@ -5168,6 +5238,10 @@ msgstr "Git benötigt die Command Line Tools von Apple"
 msgid "Git status"
 msgstr "Git-Status"
 
+#: src/routes/pull-requests.tsx:74
+msgid "GitHub is off"
+msgstr "GitHub ist aus"
+
 #: src/features/source-control/constants.ts:85
 msgid "GitHub is off in Settings → Source control"
 msgstr "GitHub ist in Einstellungen → Source Control aus"
@@ -5179,10 +5253,6 @@ msgstr "GitHub-Issues von {repo}"
 #: src/features/skills/components/install-dialog.tsx:190
 msgid "GitHub link, owner/repo, or skill link"
 msgstr "GitHub-Link, owner/repo oder Skill-Link"
-
-#: src/features/pull-requests/components/pull-requests-dialog.tsx:100
-msgid "GitHub pull requests of your projects"
-msgstr "GitHub-Pull-Requests deiner Projekte"
 
 #: src/features/threads/components/grant-dirs-dialog.tsx:30
 msgid "Give the agent access outside the project?"
@@ -5204,7 +5274,7 @@ msgstr "Zurück"
 msgid "Go forward"
 msgstr "Vorwärts"
 
-#: src/features/shell/constants.ts:41
+#: src/features/shell/constants.ts:50
 msgid "Go to Automations"
 msgstr "Zu Automatisierungen"
 
@@ -5221,15 +5291,15 @@ msgstr "Zur Definition wechseln"
 msgid "Go to file"
 msgstr "Gehe zu Datei"
 
-#: src/features/menu-bar/constants.ts:140
+#: src/features/menu-bar/constants.ts:139
 msgid "Go to File…"
 msgstr "Gehe zu Datei…"
 
-#: src/features/shell/constants.ts:33
+#: src/features/shell/constants.ts:42
 msgid "Go to Inbox"
 msgstr "Zum Eingang"
 
-#: src/features/shell/constants.ts:57
+#: src/features/shell/constants.ts:66
 msgid "Go to Memory"
 msgstr "Zum Gedächtnis"
 
@@ -5237,7 +5307,7 @@ msgstr "Zum Gedächtnis"
 msgid "Go to next problem"
 msgstr "Zum nächsten Problem"
 
-#: src/features/shell/constants.ts:65
+#: src/features/shell/constants.ts:74
 msgid "Go to Plugins"
 msgstr "Zu Plugins"
 
@@ -5245,11 +5315,15 @@ msgstr "Zu Plugins"
 msgid "Go to previous problem"
 msgstr "Zum vorherigen Problem"
 
-#: src/features/shell/constants.ts:49
+#: src/features/shell/constants.ts:82
+msgid "Go to Pull requests"
+msgstr "Zu Pull Requests"
+
+#: src/features/shell/constants.ts:58
 msgid "Go to Skills"
 msgstr "Zu Skills"
 
-#: src/features/menu-bar/constants.ts:143
+#: src/features/menu-bar/constants.ts:142
 msgid "Go to Thread"
 msgstr "Gehe zu Thread"
 
@@ -5257,9 +5331,13 @@ msgstr "Gehe zu Thread"
 msgid "Go to thread tab {position}"
 msgstr "Zum Thread-Tab {position}"
 
-#: src/features/shell/constants.ts:25
+#: src/features/shell/constants.ts:34
 msgid "Go to Threads"
 msgstr "Zu den Threads"
+
+#: src/features/shell/constants.ts:90
+msgid "Go to Usage"
+msgstr "Zur Nutzung"
 
 #: src/features/plugins/constants.ts:62
 msgid "gofmt, gopls for errors and definitions, and golangci-lint on save."
@@ -5318,7 +5396,7 @@ msgstr "HEAD → Arbeitsverzeichnis"
 msgid "Heavy"
 msgstr "Schwer"
 
-#: src/features/menu-bar/constants.ts:199
+#: src/features/menu-bar/constants.ts:198
 msgid "Help"
 msgstr "Hilfe"
 
@@ -5326,7 +5404,7 @@ msgstr "Hilfe"
 msgid "Hidden from the thread list, with their history kept. Restore puts a thread back where it was."
 msgstr "Aus der Thread-Liste ausgeblendet, mit erhaltenem Verlauf. Wiederherstellen setzt einen Thread an seinen alten Platz zurück."
 
-#: src/features/shortcuts/constants.ts:101
+#: src/features/shortcuts/constants.ts:100
 msgid "Hide"
 msgstr "Ausblenden"
 
@@ -5377,7 +5455,7 @@ msgstr "⌘Q halten zum Beenden"
 msgid "Holding ⌘Q for a second keeps a stray press from closing every running thread."
 msgstr "Wenn du ⌘Q eine Sekunde gedrückt hältst, schließt ein versehentlicher Tastendruck nicht alle laufenden Threads."
 
-#: src/features/shell/components/activity-menu.tsx:81
+#: src/features/activity/components/activity-panel.tsx:114
 msgid "Holding the Mac awake"
 msgstr "Hält den Mac wach"
 
@@ -5388,7 +5466,7 @@ msgstr "Hält den Mac wach"
 msgid "Home"
 msgstr "Home"
 
-#: src/features/shortcuts/constants.ts:75
+#: src/features/shortcuts/constants.ts:74
 msgctxt "key"
 msgid "Home"
 msgstr "Pos1"
@@ -5413,11 +5491,11 @@ msgstr "Stündlich"
 msgid "Hourly at :{minute}"
 msgstr "Stündlich bei :{minute}"
 
-#: src/features/usage/components/spend-view.tsx:59
+#: src/features/usage/components/spend-view.tsx:72
 msgid "Hourly cost"
 msgstr "Kosten pro Stunde"
 
-#: src/features/usage/components/spend-view.tsx:59
+#: src/features/usage/components/spend-view.tsx:72
 msgid "Hourly tokens"
 msgstr "Tokens pro Stunde"
 
@@ -5460,6 +5538,10 @@ msgstr "Wie viel der Agent eines neuen Threads ohne Rückfrage tun darf."
 #: src/features/settings/constants.ts:368
 msgid "How much a new thread’s agent may do without asking. The composer changes it per thread."
 msgstr "Wie viel der Agent eines neuen Threads ohne Nachfrage tun darf. Im Nachrichtenfeld änderst du es je Thread."
+
+#: src/features/usage/components/limits-view.tsx:174
+msgid "How much of the window has passed"
+msgstr "Wie viel des Zeitfensters vergangen ist"
 
 #: src/features/settings/constants.ts:840
 msgid "How the thread list shows when a thread was last active."
@@ -5504,7 +5586,7 @@ msgid "Identity"
 msgstr "Identität"
 
 #: src/components/status-ring.tsx:9
-#: src/features/activity/components/activity-list.tsx:103
+#: src/features/activity/components/activity-list.tsx:116
 msgid "Idle"
 msgstr "Untätig"
 
@@ -5641,7 +5723,7 @@ msgid "Inactivity does not settle a thread whose last reply you have not opened.
 msgstr "Inaktivität erledigt keinen Thread, dessen letzte Antwort du nicht geöffnet hast. Angeheftete Threads werden nie erledigt."
 
 #: src/features/inbox/components/inbox-header.tsx:35
-#: src/features/shell/constants.ts:32
+#: src/features/shell/constants.ts:41
 #: src/features/sidebar/constants.ts:40
 msgid "Inbox"
 msgstr "Eingang"
@@ -5839,6 +5921,10 @@ msgstr "Schriftgröße der Oberfläche"
 msgid "Internet"
 msgstr "Internet"
 
+#: src/features/pull-requests/components/pr-detail.tsx:294
+msgid "into {root}"
+msgstr "in {root}"
+
 #: src/features/simulators/constants.ts:11
 msgid "iOS simulators"
 msgstr "iOS-Simulatoren"
@@ -6001,13 +6087,17 @@ msgstr "Modell geladen lassen"
 msgid "Keep this Mac awake while agents are working"
 msgstr "Diesen Mac wach halten, solange Agenten arbeiten"
 
-#: src/features/shell/components/activity-menu.tsx:78
+#: src/features/activity/components/activity-panel.tsx:110
 msgid "Keep this Mac awake while agents work"
 msgstr "Diesen Mac wach halten, solange Agenten arbeiten"
 
 #: src/features/settings/constants.ts:418
 msgid "Keep threads with unread replies"
 msgstr "Threads mit ungelesenen Antworten behalten"
+
+#: src/features/pull-requests/components/merge-dialog.tsx:47
+msgid "Keeps every commit and adds a merge commit"
+msgstr "Behält jeden Commit und fügt einen Merge-Commit hinzu"
 
 #: src/features/worktrees/components/worktree-dialogs.tsx:87
 msgid "Keeps every commit of the branch"
@@ -6024,7 +6114,7 @@ msgstr "Tastenkürzel"
 msgid "Keyboard and scrolling"
 msgstr "Tastatur und Scrollen"
 
-#: src/features/menu-bar/constants.ts:202
+#: src/features/menu-bar/constants.ts:201
 msgid "Keyboard Shortcuts"
 msgstr "Tastenkürzel"
 
@@ -6041,7 +6131,7 @@ msgstr "Tastenkürzel auf Standard zurückgesetzt"
 msgid "Kill terminal"
 msgstr "Terminal beenden"
 
-#: src/features/menu-bar/constants.ts:179
+#: src/features/menu-bar/constants.ts:178
 msgid "Kill Terminal"
 msgstr "Terminal beenden"
 
@@ -6057,11 +6147,11 @@ msgstr "ktlint formatiert und prüft; das Kotlin LSP von JetBrains liefert Fehle
 msgid "Label"
 msgstr "Label"
 
-#: src/features/pull-requests/components/pr-summary-tab.tsx:83
+#: src/features/pull-requests/components/pr-summary-tab.tsx:89
 msgid "Labels"
 msgstr "Labels"
 
-#: src/features/pull-requests/utils.ts:178
+#: src/features/pull-requests/utils.ts:161
 msgid "Labels updated"
 msgstr "Labels aktualisiert"
 
@@ -6127,12 +6217,17 @@ msgstr "übrig"
 msgid "Left"
 msgstr "Links"
 
-#: src/features/shortcuts/constants.ts:73
+#: src/features/usage/constants.ts:32
+msgctxt "usage remaining"
+msgid "Left"
+msgstr "Übrig"
+
+#: src/features/shortcuts/constants.ts:72
 msgctxt "key"
 msgid "Left arrow"
 msgstr "Pfeil nach links"
 
-#: src/features/shortcuts/constants.ts:85
+#: src/features/shortcuts/constants.ts:84
 msgctxt "key"
 msgid "Left bracket"
 msgstr "Eckige Klammer auf"
@@ -6171,6 +6266,10 @@ msgstr "Hell"
 msgid "Limits"
 msgstr "Limits"
 
+#: src/features/usage/components/limits-view.tsx:49
+msgid "Limits the providers report for each account. The tick marks how much of the window has passed."
+msgstr "Limits, die die Anbieter für jedes Konto melden. Der Strich zeigt, wie viel des Zeitfensters vergangen ist."
+
 #: src/features/review-notes/components/note-card.tsx:15
 msgid "Line {lines}"
 msgstr "Zeile {lines}"
@@ -6187,7 +6286,7 @@ msgstr "Zeilen {lines}"
 msgid "Lines kept above the screen in each terminal. Applies to new output; more lines use more memory."
 msgstr "Zeilen, die in jedem Terminal oberhalb des Bildschirms erhalten bleiben. Gilt für neue Ausgabe; mehr Zeilen brauchen mehr Speicher."
 
-#: src/features/pull-requests/components/pr-detail.tsx:268
+#: src/features/pull-requests/components/pr-detail.tsx:282
 #: src/features/skills/components/install-dialog.tsx:183
 msgid "Link"
 msgstr "Link"
@@ -6221,8 +6320,12 @@ msgstr "Lauscht auf"
 msgid "Listening on port {0}."
 msgstr "Lauscht auf Port {0}."
 
+#: src/features/activity/components/ports-list.tsx:23
+msgid "Listening ports on this Mac. A port started by a thread or a terminal shows where it came from."
+msgstr "Offene Ports auf diesem Mac. Ein Port, den ein Thread oder ein Terminal gestartet hat, zeigt, woher er kommt."
+
 #: src/features/issues/components/issues-dialog.tsx:209
-#: src/features/pull-requests/components/pr-list.tsx:210
+#: src/features/pull-requests/components/pr-list.tsx:298
 msgid "Load more"
 msgstr "Mehr laden"
 
@@ -6246,7 +6349,7 @@ msgstr "Labels werden geladen…"
 msgid "Loading providers…"
 msgstr "Anbieter werden geladen…"
 
-#: src/features/pull-requests/components/pr-list.tsx:137
+#: src/features/pull-requests/components/pr-list.tsx:196
 msgid "Loading pull requests"
 msgstr "Pull Requests werden geladen"
 
@@ -6344,7 +6447,7 @@ msgstr "Alle als gelesen markieren"
 msgid "Mark as read"
 msgstr "Als gelesen markieren"
 
-#: src/features/menu-bar/constants.ts:165
+#: src/features/menu-bar/constants.ts:164
 msgid "Mark as Read"
 msgstr "Als gelesen markieren"
 
@@ -6355,11 +6458,11 @@ msgstr "Als gelesen markieren"
 msgid "Mark as unread"
 msgstr "Als ungelesen markieren"
 
-#: src/features/menu-bar/constants.ts:164
+#: src/features/menu-bar/constants.ts:163
 msgid "Mark as Unread"
 msgstr "Als ungelesen markieren"
 
-#: src/features/pull-requests/utils.ts:166
+#: src/features/pull-requests/utils.ts:149
 msgid "Marking ready for review…"
 msgstr "Wird als bereit zum Review markiert…"
 
@@ -6387,13 +6490,13 @@ msgstr "Mittel"
 #: src/features/memory/components/memory-sidebar.tsx:38
 #: src/features/memory/components/project-memory-group.tsx:26
 #: src/features/settings/constants.ts:462
-#: src/features/shell/constants.ts:56
+#: src/features/shell/constants.ts:65
 #: src/features/sidebar/constants.ts:76
 msgid "Memory"
 msgstr "Gedächtnis"
 
-#: src/features/activity/components/activity-list.tsx:49
-#: src/features/activity/components/memory-bar.tsx:21
+#: src/features/activity/components/activity-list.tsx:51
+#: src/features/activity/components/memory-bar.tsx:23
 msgctxt "RAM"
 msgid "Memory"
 msgstr "Arbeitsspeicher"
@@ -6410,7 +6513,7 @@ msgstr "Gedächtnis ist aus"
 msgid "Memory is off for every project in Settings → Memory."
 msgstr "Das Gedächtnis ist für alle Projekte unter Einstellungen → Gedächtnis ausgeschaltet."
 
-#: src/features/activity/components/memory-bar.tsx:28
+#: src/features/activity/components/memory-bar.tsx:35
 msgid "Memory used by Mood Code, agents and terminals"
 msgstr "Speicher von Mood Code, Agenten und Terminals"
 
@@ -6431,13 +6534,12 @@ msgstr "Menü jetzt: {0}"
 msgid "Menu now: no options left for today"
 msgstr "Menü jetzt: keine Optionen mehr für heute"
 
-#: src/features/pull-requests/components/merge-dialog.tsx:74
-#: src/features/pull-requests/components/pr-detail.tsx:252
+#: src/features/pull-requests/components/merge-dialog.tsx:96
 #: src/features/worktrees/components/worktree-dialogs.tsx:97
 msgid "Merge"
 msgstr "Mergen"
 
-#: src/features/pull-requests/components/merge-dialog.tsx:41
+#: src/features/pull-requests/components/merge-dialog.tsx:56
 msgid "Merge #{number}"
 msgstr "#{number} mergen"
 
@@ -6458,9 +6560,13 @@ msgstr "In {base} mergen…"
 msgid "Merge into parent"
 msgstr "In übergeordneten Thread zusammenführen"
 
-#: src/features/pull-requests/components/merge-dialog.tsx:51
+#: src/features/pull-requests/components/merge-dialog.tsx:67
 msgid "Merge method"
 msgstr "Merge-Methode"
+
+#: src/features/pull-requests/components/pr-detail.tsx:266
+msgid "Merge…"
+msgstr "Mergen …"
 
 #: src/features/worktrees/components/project-worktrees-group.tsx:162
 msgid "merged"
@@ -6468,7 +6574,7 @@ msgstr "gemergt"
 
 #: src/features/pull-requests/constants.ts:29
 #: src/features/pull-requests/constants.ts:44
-#: src/features/pull-requests/utils.ts:160
+#: src/features/pull-requests/utils.ts:143
 msgid "Merged"
 msgstr "Gemergt"
 
@@ -6484,11 +6590,7 @@ msgstr "In {base} gemergt"
 msgid "Merged into the default branch, here or on the remote. Checked at launch and every hour."
 msgstr "In den Standard-Branch gemergt, hier oder auf dem Remote. Geprüft beim Start und jede Stunde."
 
-#: src/features/pull-requests/components/merge-dialog.tsx:43
-msgid "Merges {headRef} into {baseRef} on GitHub."
-msgstr "Mergt {headRef} auf GitHub in {baseRef}."
-
-#: src/features/pull-requests/utils.ts:160
+#: src/features/pull-requests/utils.ts:143
 msgid "Merging…"
 msgstr "Wird gemergt…"
 
@@ -6531,7 +6633,7 @@ msgstr "Meine"
 msgid "Minimal"
 msgstr "Minimal"
 
-#: src/features/shortcuts/constants.ts:102
+#: src/features/shortcuts/constants.ts:101
 msgid "Minimise"
 msgstr "Im Dock ablegen"
 
@@ -6539,7 +6641,7 @@ msgstr "Im Dock ablegen"
 msgid "Minimize"
 msgstr "Im Dock ablegen"
 
-#: src/features/shortcuts/constants.ts:87
+#: src/features/shortcuts/constants.ts:86
 msgctxt "key"
 msgid "Minus"
 msgstr "Minus"
@@ -6566,7 +6668,7 @@ msgstr "mix format, der Sprachserver Expert sowie Credo beim Speichern, wenn das
 msgid "Mobile app"
 msgstr "Mobile App"
 
-#: src/features/usage/components/spend-view.tsx:172
+#: src/features/usage/components/spend-view.tsx:208
 #: src/features/usage/constants.ts:19
 msgid "Model"
 msgstr "Modell"
@@ -6983,7 +7085,7 @@ msgstr "Neuer Durchlauf"
 msgid "New terminal"
 msgstr "Neues Terminal"
 
-#: src/features/menu-bar/constants.ts:175
+#: src/features/menu-bar/constants.ts:174
 msgid "New Terminal"
 msgstr "Neues Terminal"
 
@@ -7001,7 +7103,7 @@ msgid "New thread"
 msgstr "Neuer Thread"
 
 #: src/features/menu-bar/constants.ts:48
-#: src/features/menu-bar/constants.ts:157
+#: src/features/menu-bar/constants.ts:156
 msgid "New Thread"
 msgstr "Neuer Thread"
 
@@ -7086,7 +7188,7 @@ msgstr "Nächster Durchlauf: {when}"
 msgid "Next tab"
 msgstr "Nächster Tab"
 
-#: src/features/menu-bar/constants.ts:150
+#: src/features/menu-bar/constants.ts:149
 msgid "Next Tab"
 msgstr "Nächster Tab"
 
@@ -7094,7 +7196,7 @@ msgstr "Nächster Tab"
 msgid "Next terminal"
 msgstr "Nächstes Terminal"
 
-#: src/features/menu-bar/constants.ts:182
+#: src/features/menu-bar/constants.ts:181
 msgid "Next Terminal"
 msgstr "Nächstes Terminal"
 
@@ -7152,11 +7254,12 @@ msgstr "Kein Build für diesen Mac"
 msgid "No changes. The working tree is clean."
 msgstr "Keine Änderungen. Das Arbeitsverzeichnis ist sauber."
 
-#: src/features/pull-requests/components/pr-summary-tab.tsx:218
+#: src/features/pull-requests/components/pr-summary-tab.tsx:225
 msgid "No checks ran on this pull request."
 msgstr "Für diesen Pull Request liefen keine Checks."
 
 #: src/features/settings/components/usage-list.tsx:45
+#: src/features/usage/components/limits-view.tsx:63
 msgid "No Claude or Codex instance reads usage. Turn it on in Settings → Providers."
 msgstr "Keine Claude- oder Codex-Instanz liest die Nutzung. Schalte sie unter Einstellungen → Anbieter ein."
 
@@ -7254,7 +7357,7 @@ msgstr "Keine Issues für diese Filter."
 msgid "No label matches."
 msgstr "Kein Label gefunden."
 
-#: src/features/pull-requests/components/pr-summary-tab.tsx:104
+#: src/features/pull-requests/components/pr-summary-tab.tsx:110
 msgid "No labels"
 msgstr "Keine Labels"
 
@@ -7303,7 +7406,7 @@ msgstr "Noch keine Notizen"
 msgid "No Ollama server answers at {baseUrl}. Start it in a terminal, or open the Ollama app."
 msgstr "Unter {baseUrl} antwortet kein Ollama-Server. Starte ihn in einem Terminal oder öffne die Ollama-App."
 
-#: src/features/activity/components/ports-list.tsx:27
+#: src/features/activity/components/ports-list.tsx:21
 msgid "No other listening ports"
 msgstr "Keine weiteren offenen Ports"
 
@@ -7311,7 +7414,7 @@ msgstr "Keine weiteren offenen Ports"
 msgid "No plugins match"
 msgstr "Keine passenden Plugins"
 
-#: src/features/activity/components/ports-list.tsx:26
+#: src/features/activity/components/ports-list.tsx:20
 msgid "No ports from Mood Code"
 msgstr "Keine Ports aus Mood Code"
 
@@ -7344,7 +7447,7 @@ msgstr "Kein Präfix"
 msgid "No project"
 msgstr "Kein Projekt"
 
-#: src/features/pull-requests/components/pr-list.tsx:129
+#: src/features/pull-requests/components/pr-list.tsx:188
 msgid "No project has a GitHub remote"
 msgstr "Kein Projekt hat ein GitHub-Remote"
 
@@ -7370,7 +7473,7 @@ msgstr "In dieser Umgebung ist kein Anbieter dieses Agenten eingeschaltet."
 msgid "No provider of this agent is turned on."
 msgstr "Kein Anbieter dieses Agenten ist aktiviert."
 
-#: src/features/pull-requests/components/pr-list.tsx:154
+#: src/features/pull-requests/components/pr-list.tsx:213
 msgid "No pull requests"
 msgstr "Keine Pull Requests"
 
@@ -7378,7 +7481,7 @@ msgstr "Keine Pull Requests"
 msgid "No results"
 msgstr "Keine Ergebnisse"
 
-#: src/features/pull-requests/components/pr-summary-tab.tsx:71
+#: src/features/pull-requests/components/pr-summary-tab.tsx:77
 msgid "No reviewers"
 msgstr "Keine Reviewer"
 
@@ -7439,6 +7542,10 @@ msgstr "Kein passender Thread."
 msgid "No thread to send the notes to. Start one first."
 msgstr "Kein Thread, an den die Notizen gehen können. Starte zuerst einen."
 
+#: src/features/pull-requests/components/pr-summary-tab.tsx:267
+msgid "No thread works on {headRef}."
+msgstr "Kein Thread arbeitet auf {headRef}."
+
 #: src/features/sidebar/components/rail-projects.tsx:82
 msgid "No threads here. Show all projects"
 msgstr "Hier gibt es keine Threads. Alle Projekte zeigen"
@@ -7451,7 +7558,7 @@ msgstr "Keine Threads für „{query}“."
 msgid "No threads yet. Start one to send it notes."
 msgstr "Noch keine Threads. Starte einen, um ihm Notizen zu schicken."
 
-#: src/features/usage/components/usage-dashboard.tsx:177
+#: src/routes/usage.tsx:66
 msgid "No usage found"
 msgstr "Keine Nutzung gefunden"
 
@@ -7460,6 +7567,7 @@ msgid "No usage in this range."
 msgstr "Keine Nutzung in diesem Zeitraum."
 
 #: src/features/settings/components/usage-list.tsx:92
+#: src/features/usage/components/limits-view.tsx:115
 msgid "No usage limits reported."
 msgstr "Keine Nutzungslimits gemeldet."
 
@@ -7588,6 +7696,10 @@ msgstr "Nicht jetzt"
 msgid "Not now in these projects"
 msgstr "In diesen Projekten „Nicht jetzt“"
 
+#: src/features/usage/components/limits-view.tsx:78
+msgid "Not read"
+msgstr "Nicht gelesen"
+
 #: src/features/settings/components/provider-env.tsx:138
 msgid "Not secret: kept in the settings file"
 msgstr "Nicht geheim: in der Einstellungsdatei gespeichert"
@@ -7602,6 +7714,7 @@ msgid "Not signed in"
 msgstr "Nicht angemeldet"
 
 #: src/features/settings/components/usage-list.tsx:79
+#: src/features/usage/components/limits-view.tsx:96
 msgid "Not signed in. Open Settings to sign in."
 msgstr "Nicht angemeldet. Öffne die Einstellungen, um dich anzumelden."
 
@@ -7626,7 +7739,7 @@ msgstr "Notizen über dich und deine Projekte, die Agents lesen"
 msgid "Nothing is installed until you review it."
 msgstr "Nichts wird installiert, bevor du es geprüft hast."
 
-#: src/features/pull-requests/components/pr-list.tsx:157
+#: src/features/pull-requests/components/pr-list.tsx:216
 msgid "Nothing matches this view and these filters."
 msgstr "Nichts passt zu dieser Ansicht und diesen Filtern."
 
@@ -7757,7 +7870,7 @@ msgstr "Nur Bilder können angehängt werden: {names}"
 msgid "Only when Mood Code is in the background"
 msgstr "Nur wenn Mood Code im Hintergrund ist"
 
-#: src/features/activity/components/activity-list.tsx:134
+#: src/features/activity/components/activity-list.tsx:149
 #: src/features/git/utils.ts:196
 #: src/features/orchestration/components/thread-result-card.tsx:29
 #: src/features/sidebar/components/rail-nav.tsx:198
@@ -7824,11 +7937,12 @@ msgstr "IDE-Fenster öffnen"
 msgid "Open in a new tab"
 msgstr "In neuem Tab öffnen"
 
-#: src/features/activity/components/ports-list.tsx:74
-#: src/features/activity/components/ports-list.tsx:75
+#: src/features/activity/components/ports-list.tsx:78
+#: src/features/activity/components/ports-list.tsx:79
 msgid "Open in browser"
 msgstr "Im Browser öffnen"
 
+#: src/features/pull-requests/components/pr-code-tab.tsx:142
 #: src/features/skills/components/skill-detail-dialog.tsx:130
 msgid "Open in editor"
 msgstr "Im Editor öffnen"
@@ -7842,7 +7956,7 @@ msgstr "Im integrierten Terminal öffnen"
 msgid "Open in Integrated Terminal"
 msgstr "Im integrierten Terminal öffnen"
 
-#: src/features/menu-bar/constants.ts:167
+#: src/features/menu-bar/constants.ts:166
 msgid "Open in New Split…"
 msgstr "In neuem Split öffnen…"
 
@@ -7867,17 +7981,14 @@ msgid "Open Mood Code"
 msgstr "Mood Code öffnen"
 
 #: src/features/issues/components/issue-detail.tsx:63
-#: src/features/pull-requests/components/pr-detail.tsx:266
+#: src/features/pull-requests/components/pr-detail.tsx:255
+#: src/features/pull-requests/components/pr-detail.tsx:280
 msgid "Open on GitHub"
 msgstr "Auf GitHub öffnen"
 
 #: src/features/orchestration/components/sub-thread-menu-items.tsx:25
 msgid "Open parent thread"
 msgstr "Übergeordneten Thread öffnen"
-
-#: src/features/shell/components/activity-menu.tsx:69
-msgid "Open ports"
-msgstr "Offene Ports"
 
 #: src/features/models/store.ts:310
 msgid "Open Providers"
@@ -7886,6 +7997,10 @@ msgstr "Anbieter öffnen"
 #: src/features/settings/components/permissions-section.tsx:129
 #: src/features/shortcuts/commands.ts:69
 msgid "Open settings"
+msgstr "Einstellungen öffnen"
+
+#: src/features/usage/components/limits-view.tsx:99
+msgid "Open Settings"
 msgstr "Einstellungen öffnen"
 
 #: src/routes/memory.tsx:80
@@ -7909,7 +8024,7 @@ msgstr "Simulator-Taste bei den Panel-Schaltern"
 msgid "Open simulator…"
 msgstr "Simulator öffnen…"
 
-#: src/features/menu-bar/constants.ts:192
+#: src/features/menu-bar/constants.ts:191
 msgid "Open Simulator…"
 msgstr "Simulator öffnen…"
 
@@ -7952,7 +8067,6 @@ msgid "Open URL"
 msgstr "URL öffnen"
 
 #: src/features/settings/components/settings-section-body.tsx:88
-#: src/features/usage/utils.ts:49
 msgid "Open usage dashboard"
 msgstr "Nutzungs-Dashboard öffnen"
 
@@ -7977,7 +8091,7 @@ msgstr "Wird geöffnet…"
 msgid "Opens in its own window, outside Mood Code."
 msgstr "Öffnet sich in einem eigenen Fenster außerhalb von Mood Code."
 
-#: src/features/shortcuts/constants.ts:59
+#: src/features/shortcuts/constants.ts:58
 msgctxt "key"
 msgid "Option"
 msgstr "Wahltaste"
@@ -8034,7 +8148,7 @@ msgstr "Ormolu und haskell-language-server, mit GHCup installiert."
 msgid "Other"
 msgstr "Andere"
 
-#: src/features/activity/components/ports-list.tsx:27
+#: src/features/activity/components/ports-list.tsx:21
 msgid "Other apps"
 msgstr "Andere Apps"
 
@@ -8055,7 +8169,7 @@ msgstr "Andere Fenster"
 msgid "Outdated"
 msgstr "Veraltet"
 
-#: src/features/usage/components/spend-view.tsx:90
+#: src/features/usage/components/spend-view.tsx:103
 #: src/features/usage/constants.ts:27
 msgid "Output"
 msgstr "Ausgabe"
@@ -8065,12 +8179,12 @@ msgstr "Ausgabe"
 msgid "Package"
 msgstr "Paket"
 
-#: src/features/shortcuts/constants.ts:78
+#: src/features/shortcuts/constants.ts:77
 msgctxt "key"
 msgid "Page down"
 msgstr "Bild ab"
 
-#: src/features/shortcuts/constants.ts:77
+#: src/features/shortcuts/constants.ts:76
 msgctxt "key"
 msgid "Page up"
 msgstr "Bild auf"
@@ -8161,7 +8275,7 @@ msgstr "Letzte 24 h"
 #: src/features/editor/components/editor-context-menu.tsx:69
 #: src/features/files/components/file-tree.tsx:374
 #: src/features/menu-bar/constants.ts:24
-#: src/features/shortcuts/constants.ts:95
+#: src/features/shortcuts/constants.ts:94
 msgid "Paste"
 msgstr "Einsetzen"
 
@@ -8213,11 +8327,15 @@ msgstr "Pausiert; nichts läuft, bis du ihn fortsetzt."
 msgid "Pending review"
 msgstr "Offenes Review"
 
+#: src/features/usage/components/spend-view.tsx:120
+msgid "Per day"
+msgstr "Pro Tag"
+
 #: src/features/settings/constants.ts:478
 msgid "Percent of each limit left, or percent used."
 msgstr "Prozent des jeweils verbleibenden Limits oder Prozent der Nutzung."
 
-#: src/features/shortcuts/constants.ts:80
+#: src/features/shortcuts/constants.ts:79
 msgctxt "key"
 msgid "Period"
 msgstr "Punkt"
@@ -8243,7 +8361,7 @@ msgstr "Telefonzugriff aus"
 msgid "Phone access on · {connected} connected"
 msgstr "Telefonzugriff an · {connected} verbunden"
 
-#: src/features/menu-bar/constants.ts:193
+#: src/features/menu-bar/constants.ts:192
 msgid "Phone Access…"
 msgstr "Telefonzugriff…"
 
@@ -8279,6 +8397,11 @@ msgstr "Wähle die Seiten der Seitenleiste und ihre Reihenfolge. Die übrigen st
 #: src/features/sidebar/components/new-thread-palette.tsx:101
 msgid "Pick the project the thread works in"
 msgstr "Wähle das Projekt, in dem der Thread arbeitet"
+
+#: src/features/activity/components/ports-list.tsx:70
+#: src/features/activity/components/stop-dialog.tsx:34
+msgid "pid {pid}"
+msgstr "PID {pid}"
 
 #: src/features/settings/components/project-page.tsx:112
 #: src/features/sidebar/components/rail-nav.tsx:393
@@ -8339,7 +8462,7 @@ msgid "Plugin"
 msgstr "Plugin"
 
 #: src/features/plugins/components/plugins-header.tsx:21
-#: src/features/shell/constants.ts:64
+#: src/features/shell/constants.ts:73
 #: src/features/sidebar/constants.ts:94
 msgid "Plugins"
 msgstr "Plugins"
@@ -8366,7 +8489,7 @@ msgstr "Port {port}"
 msgid "Port in use: another app already listens on {0}. Pick another port."
 msgstr "Port belegt: Eine andere App lauscht bereits auf {0}. Wähle einen anderen Port."
 
-#: src/features/activity/components/activity-panel.tsx:56
+#: src/features/activity/components/activity-panel.tsx:81
 msgid "Ports"
 msgstr "Ports"
 
@@ -8374,7 +8497,7 @@ msgstr "Ports"
 msgid "Post to GitHub"
 msgstr "Auf GitHub veröffentlichen"
 
-#: src/features/pull-requests/utils.ts:186
+#: src/features/pull-requests/utils.ts:169
 #: src/features/review-notes/utils.ts:122
 msgid "Posting review comments…"
 msgstr "Review-Kommentare werden veröffentlicht…"
@@ -8415,7 +8538,7 @@ msgstr "Vorheriges Bild"
 msgid "Previous tab"
 msgstr "Vorheriger Tab"
 
-#: src/features/menu-bar/constants.ts:149
+#: src/features/menu-bar/constants.ts:148
 msgid "Previous Tab"
 msgstr "Vorheriger Tab"
 
@@ -8423,7 +8546,7 @@ msgstr "Vorheriger Tab"
 msgid "Previous terminal"
 msgstr "Vorheriges Terminal"
 
-#: src/features/menu-bar/constants.ts:181
+#: src/features/menu-bar/constants.ts:180
 msgid "Previous Terminal"
 msgstr "Vorheriges Terminal"
 
@@ -8431,8 +8554,8 @@ msgstr "Vorheriges Terminal"
 msgid "Primary"
 msgstr "Primär"
 
-#: src/features/usage/components/spend-view.tsx:87
-#: src/features/usage/components/spend-view.tsx:97
+#: src/features/usage/components/spend-view.tsx:100
+#: src/features/usage/components/spend-view.tsx:111
 msgid "Processed tokens"
 msgstr "Verarbeitete Tokens"
 
@@ -8484,7 +8607,7 @@ msgstr "Projektansichten"
 msgid "Project: {projectName}. Change project"
 msgstr "Projekt: {projectName}. Projekt wechseln"
 
-#: src/features/pull-requests/components/pr-toolbar.tsx:122
+#: src/features/pull-requests/components/pr-toolbar.tsx:258
 #: src/features/right-sidebar/components/project-picker.tsx:64
 #: src/features/settings/components/new-thread-project-select.tsx:49
 #: src/features/settings/constants.ts:500
@@ -8555,12 +8678,12 @@ msgstr "Pull Request #{number}"
 msgid "Pull request #{number}: {title}"
 msgstr "Pull Request #{number}: {title}"
 
-#: src/features/pull-requests/components/pr-detail.tsx:256
-#: src/features/pull-requests/components/pr-detail.tsx:258
+#: src/features/pull-requests/components/pr-detail.tsx:270
+#: src/features/pull-requests/components/pr-detail.tsx:272
 msgid "Pull request actions"
 msgstr "Pull-Request-Aktionen"
 
-#: src/features/pull-requests/utils.ts:162
+#: src/features/pull-requests/utils.ts:145
 msgid "Pull request closed"
 msgstr "Pull Request geschlossen"
 
@@ -8572,19 +8695,20 @@ msgstr "Pull Request erstellt"
 msgid "Pull request opened"
 msgstr "Pull Request geöffnet"
 
-#: src/features/pull-requests/utils.ts:164
+#: src/features/pull-requests/utils.ts:147
 msgid "Pull request reopened"
 msgstr "Pull Request wieder geöffnet"
 
-#: src/features/pull-requests/components/pr-list.tsx:169
+#: src/features/pull-requests/components/pr-list.tsx:154
+#: src/features/pull-requests/components/pr-list.tsx:246
+#: src/features/pull-requests/components/pr-toolbar.tsx:164
 #: src/features/pull-requests/components/pull-requests-button.tsx:13
 #: src/features/pull-requests/components/pull-requests-button.tsx:16
-#: src/features/pull-requests/components/pull-requests-dialog.tsx:92
-#: src/features/pull-requests/components/pull-requests-dialog.tsx:98
 #: src/features/settings/constants.ts:599
 #: src/features/settings/constants.ts:605
 #: src/features/settings/constants.ts:611
 #: src/features/settings/constants.ts:617
+#: src/features/shell/constants.ts:81
 #: src/features/sidebar/constants.ts:103
 #: src/features/threads/components/thread-actions-menu.tsx:163
 msgid "Pull requests"
@@ -8594,11 +8718,11 @@ msgstr "Pull Requests"
 msgid "Pull requests across every project"
 msgstr "Pull Requests aller Projekte"
 
-#: src/features/pull-requests/components/pull-requests-dialog.tsx:109
+#: src/routes/pull-requests.tsx:104
 msgid "Pull requests are read through the GitHub CLI. Run this in a terminal, then retry:"
 msgstr "Pull Requests werden über die GitHub CLI gelesen. Führe das in einem Terminal aus und versuch es dann erneut:"
 
-#: src/features/pull-requests/components/pr-list.tsx:132
+#: src/features/pull-requests/components/pr-list.tsx:191
 msgid "Pull requests show for projects whose git remote is on GitHub."
 msgstr "Pull Requests erscheinen für Projekte, deren Git-Remote auf GitHub liegt."
 
@@ -8662,7 +8786,7 @@ msgstr "Prompt in Warteschlange"
 
 #: src/features/inbox/utils.ts:145
 #: src/features/shell/components/quit-handler.tsx:71
-#: src/features/shortcuts/constants.ts:100
+#: src/features/shortcuts/constants.ts:99
 msgid "Quit"
 msgstr "Beenden"
 
@@ -8674,7 +8798,7 @@ msgstr "Mood Code beenden?"
 msgid "Quit with ⌘Q"
 msgstr "Mit ⌘Q beenden"
 
-#: src/features/shortcuts/constants.ts:84
+#: src/features/shortcuts/constants.ts:83
 msgctxt "key"
 msgid "Quote"
 msgstr "Anführungszeichen"
@@ -8687,7 +8811,7 @@ msgstr "Verspätet gelaufen"
 msgid "Rang the bell"
 msgstr "Hat die Glocke geläutet"
 
-#: src/features/usage/components/usage-dashboard.tsx:149
+#: src/features/usage/components/usage-header.tsx:83
 msgid "Range"
 msgstr "Zeitraum"
 
@@ -8695,15 +8819,15 @@ msgstr "Zeitraum"
 msgid "Rating"
 msgstr "Bewertung"
 
-#: src/features/pull-requests/components/pr-summary-tab.tsx:212
+#: src/features/pull-requests/components/pr-summary-tab.tsx:219
 msgid "Re-run failed"
 msgstr "Fehlgeschlagene erneut ausführen"
 
-#: src/features/pull-requests/components/pr-detail.tsx:301
+#: src/features/pull-requests/components/pr-detail.tsx:322
 msgid "Re-run failed checks"
 msgstr "Fehlgeschlagene Checks erneut ausführen"
 
-#: src/features/pull-requests/utils.ts:184
+#: src/features/pull-requests/utils.ts:167
 msgid "Re-running failed checks…"
 msgstr "Fehlgeschlagene Checks werden erneut ausgeführt…"
 
@@ -8715,12 +8839,16 @@ msgstr "Gelesen"
 msgid "READ"
 msgstr "LESEN"
 
+#: src/features/usage/components/limits-view.tsx:139
+msgid "Read by Claude and Codex instances that have usage reading on, in Settings → Providers. The same 5-hour meter sits at the bottom of the sidebar."
+msgstr "Gelesen von Claude- und Codex-Instanzen, bei denen das Lesen der Nutzung an ist, in Einstellungen → Anbieter. Dieselbe 5-Stunden-Anzeige steht unten in der Seitenleiste."
+
 #: src/features/simulators/constants.ts:63
 msgid "Read screen"
 msgstr "Bildschirm lesen"
 
-#: src/features/usage/components/usage-dashboard.tsx:128
-#: src/features/usage/components/usage-dashboard.tsx:132
+#: src/features/usage/components/usage-header.tsx:85
+#: src/features/usage/components/usage-header.tsx:89
 msgid "Read the logs again"
 msgstr "Logs neu einlesen"
 
@@ -8746,6 +8874,7 @@ msgstr "Logs der Agents werden gelesen …"
 
 #: src/features/settings/components/provider-detail.tsx:272
 #: src/features/settings/components/usage-list.tsx:92
+#: src/features/usage/components/limits-view.tsx:115
 msgid "Reading usage…"
 msgstr "Nutzung wird gelesen…"
 
@@ -8753,9 +8882,9 @@ msgstr "Nutzung wird gelesen…"
 msgid "Reads the 5-hour and weekly limits of this sign-in for the usage meters."
 msgstr "Liest die 5-Stunden- und Wochenlimits dieser Anmeldung für die Nutzungsanzeigen."
 
-#: src/features/pull-requests/components/pr-detail.tsx:246
-#: src/features/pull-requests/components/pr-detail.tsx:292
-#: src/features/pull-requests/utils.ts:166
+#: src/features/pull-requests/components/pr-detail.tsx:260
+#: src/features/pull-requests/components/pr-detail.tsx:313
+#: src/features/pull-requests/utils.ts:149
 msgid "Ready for review"
 msgstr "Bereit zum Review"
 
@@ -8812,18 +8941,18 @@ msgid "Red & green"
 msgstr "Rot & Grün"
 
 #: src/features/menu-bar/constants.ts:21
-#: src/features/shortcuts/constants.ts:99
+#: src/features/shortcuts/constants.ts:98
 msgid "Redo"
 msgstr "Wiederholen"
 
-#: src/features/activity/components/activity-panel.tsx:59
+#: src/features/activity/components/activity-panel.tsx:91
 #: src/features/files/components/files-tab.tsx:42
 #: src/features/git/components/git-tab.tsx:46
 #: src/features/git/components/git-tab.tsx:49
 #: src/features/issues/components/issues-toolbar.tsx:160
 #: src/features/plugins/components/plugins-header.tsx:30
-#: src/features/pull-requests/components/pr-detail.tsx:238
-#: src/features/pull-requests/components/pr-toolbar.tsx:151
+#: src/features/pull-requests/components/pr-detail.tsx:248
+#: src/features/pull-requests/components/pr-toolbar.tsx:115
 #: src/features/settings/components/permissions-section.tsx:64
 #: src/features/skills/components/skills-header.tsx:25
 #: src/features/worktrees/components/project-worktrees-group.tsx:72
@@ -8835,11 +8964,11 @@ msgstr "Aktualisieren"
 msgid "Refresh issues"
 msgstr "Issues aktualisieren"
 
-#: src/features/pull-requests/components/pr-detail.tsx:239
+#: src/features/pull-requests/components/pr-detail.tsx:249
 msgid "Refresh pull request"
 msgstr "Pull Request aktualisieren"
 
-#: src/features/pull-requests/components/pr-toolbar.tsx:155
+#: src/features/pull-requests/components/pr-toolbar.tsx:119
 msgid "Refresh pull requests"
 msgstr "Pull Requests aktualisieren"
 
@@ -9048,11 +9177,11 @@ msgstr "Geschlossenen Tab wieder öffnen"
 msgid "Reopen Closed Tab"
 msgstr "Geschlossenen Tab wieder öffnen"
 
-#: src/features/pull-requests/components/pr-detail.tsx:320
+#: src/features/pull-requests/components/pr-detail.tsx:341
 msgid "Reopen pull request"
 msgstr "Pull Request wieder öffnen"
 
-#: src/features/pull-requests/utils.ts:164
+#: src/features/pull-requests/utils.ts:147
 msgid "Reopening…"
 msgstr "Wird wieder geöffnet…"
 
@@ -9071,6 +9200,10 @@ msgstr "Ersetzen"
 msgid "Replace what you wrote?"
 msgstr "Was du geschrieben hast, ersetzen?"
 
+#: src/features/pull-requests/components/merge-dialog.tsx:49
+msgid "Replays the commits on top of {baseRef}"
+msgstr "Spielt die Commits auf {baseRef} neu ein"
+
 #: src/features/schedules/constants.ts:49
 msgid "Repo health"
 msgstr "Repo-Zustand"
@@ -9080,7 +9213,7 @@ msgstr "Repo-Zustand"
 msgid "Report an issue"
 msgstr "Problem melden"
 
-#: src/features/menu-bar/constants.ts:203
+#: src/features/menu-bar/constants.ts:202
 msgid "Report an Issue…"
 msgstr "Problem melden…"
 
@@ -9092,7 +9225,7 @@ msgstr "Anfragen"
 msgid "Request changes"
 msgstr "Änderungen anfordern"
 
-#: src/features/pull-requests/utils.ts:174
+#: src/features/pull-requests/utils.ts:157
 msgid "Requesting changes…"
 msgstr "Änderungen werden angefordert…"
 
@@ -9238,12 +9371,12 @@ msgid "Resumes {resumeTime}"
 msgstr "Fortsetzung: {resumeTime}"
 
 #: src/features/issues/components/gh-setup.tsx:31
-#: src/features/pull-requests/components/pr-detail.tsx:123
+#: src/features/pull-requests/components/pr-detail.tsx:126
 #: src/features/schedules/utils.ts:686
 msgid "Retry"
 msgstr "Erneut versuchen"
 
-#: src/features/shortcuts/constants.ts:65
+#: src/features/shortcuts/constants.ts:64
 msgctxt "key"
 msgid "Return"
 msgstr "Zeilenschalter"
@@ -9280,7 +9413,7 @@ msgstr "Im Finder zeigen"
 msgid "Review"
 msgstr "Prüfen"
 
-#: src/features/pull-requests/utils.ts:186
+#: src/features/pull-requests/utils.ts:169
 #: src/features/review-notes/utils.ts:138
 msgid "Review comments posted"
 msgstr "Review-Kommentare veröffentlicht"
@@ -9302,7 +9435,7 @@ msgstr "Review für {title} eingereiht"
 msgid "Review requested"
 msgstr "Review angefragt"
 
-#: src/features/pull-requests/components/pr-row.tsx:102
+#: src/features/pull-requests/components/pr-row.tsx:149
 msgid "Review required"
 msgstr "Review erforderlich"
 
@@ -9310,11 +9443,11 @@ msgstr "Review erforderlich"
 msgid "Review sent to {title}"
 msgstr "Review an {title} gesendet"
 
-#: src/features/pull-requests/components/pr-summary-tab.tsx:46
+#: src/features/pull-requests/components/pr-summary-tab.tsx:52
 msgid "Reviewers"
 msgstr "Reviewer"
 
-#: src/features/pull-requests/utils.ts:176
+#: src/features/pull-requests/utils.ts:159
 msgid "Reviewers updated"
 msgstr "Reviewer aktualisiert"
 
@@ -9346,12 +9479,12 @@ msgstr "Auf den Stand vor diesem Prompt zurückspulen?"
 msgid "Right"
 msgstr "Rechts"
 
-#: src/features/shortcuts/constants.ts:74
+#: src/features/shortcuts/constants.ts:73
 msgctxt "key"
 msgid "Right arrow"
 msgstr "Pfeil nach rechts"
 
-#: src/features/shortcuts/constants.ts:86
+#: src/features/shortcuts/constants.ts:85
 msgctxt "key"
 msgid "Right bracket"
 msgstr "Eckige Klammer zu"
@@ -9482,11 +9615,11 @@ msgstr "Führt <0>{target}</0> aus"
 msgid "Running language servers"
 msgstr "Laufende Sprachserver"
 
-#: src/features/activity/components/activity-list.tsx:104
+#: src/features/activity/components/activity-list.tsx:117
 msgid "Running on {environmentName}"
 msgstr "Läuft auf {environmentName}"
 
-#: src/features/activity/components/activity-list.tsx:104
+#: src/features/activity/components/activity-list.tsx:117
 msgid "Running on another environment"
 msgstr "Läuft auf einer anderen Umgebung"
 
@@ -9529,6 +9662,11 @@ msgstr "Laufzeit"
 #: src/features/plugins/constants.ts:63
 msgid "rustfmt, rust-analyzer for errors and definitions, and clippy warnings."
 msgstr "rustfmt, rust-analyzer für Fehler und Definitionen und clippy-Warnungen."
+
+#: src/features/pull-requests/components/pr-list.tsx:239
+msgctxt "review"
+msgid "RV"
+msgstr "RV"
 
 #: src/features/settings/components/snooze-presets-editor.tsx:225
 msgid "Same time as an option above"
@@ -9776,11 +9914,11 @@ msgstr "Branch suchen oder erstellen"
 msgid "Search plugins"
 msgstr "Plugins durchsuchen"
 
-#: src/features/pull-requests/components/pr-toolbar.tsx:65
+#: src/features/pull-requests/components/pr-toolbar.tsx:198
 msgid "Search pull requests"
 msgstr "Pull Requests durchsuchen"
 
-#: src/features/pull-requests/components/pr-toolbar.tsx:64
+#: src/features/pull-requests/components/pr-toolbar.tsx:68
 msgid "Search pull requests, or label:bug"
 msgstr "Pull Requests durchsuchen, oder label:bug"
 
@@ -9807,6 +9945,10 @@ msgstr "Themes suchen…"
 msgid "Search threads"
 msgstr "Threads durchsuchen"
 
+#: src/features/pull-requests/components/pr-toolbar.tsx:179
+msgid "Search, or label:bug"
+msgstr "Suchen, oder label:bug"
+
 #: src/features/threads/tool-runs.ts:230
 msgid "searching"
 msgstr "sucht"
@@ -9831,7 +9973,7 @@ msgstr "Geheim: im Schlüsselbund gespeichert"
 msgid "Select a thread to see what it needs."
 msgstr "Wähle einen Thread, um zu sehen, was er braucht."
 
-#: src/features/shortcuts/constants.ts:97
+#: src/features/shortcuts/constants.ts:96
 msgid "Select all"
 msgstr "Alles auswählen"
 
@@ -9855,7 +9997,7 @@ msgstr "Markierter Text wird in die Zwischenablage kopiert."
 msgid "Selection"
 msgstr "Auswahl"
 
-#: src/features/shortcuts/constants.ts:83
+#: src/features/shortcuts/constants.ts:82
 msgctxt "key"
 msgid "Semicolon"
 msgstr "Semikolon"
@@ -9886,7 +10028,7 @@ msgstr "senden send enter nachrichtenfeld composer tools werkzeuge verlauf trans
 msgid "Send message"
 msgstr "Nachricht senden"
 
-#: src/features/menu-bar/constants.ts:159
+#: src/features/menu-bar/constants.ts:158
 msgid "Send Message"
 msgstr "Nachricht senden"
 
@@ -10033,7 +10175,7 @@ msgstr "Shell"
 msgid "shfmt, bash-language-server and ShellCheck."
 msgstr "shfmt, bash-language-server und ShellCheck."
 
-#: src/features/shortcuts/constants.ts:60
+#: src/features/shortcuts/constants.ts:59
 msgctxt "key"
 msgid "Shift"
 msgstr "Umschalttaste"
@@ -10063,7 +10205,7 @@ msgid "Shortcut, now none. Press to record."
 msgstr "Tastenkürzel, derzeit keines. Drücken zum Aufnehmen."
 
 #: src/features/simulators/components/device-row.tsx:101
-#: src/features/usage/components/usage-dashboard.tsx:150
+#: src/features/usage/components/usage-header.tsx:84
 msgid "Show"
 msgstr "Anzeigen"
 
@@ -10082,6 +10224,11 @@ msgstr "Alle anzeigen"
 #: src/features/shortcuts/commands.ts:57
 msgid "Show all commands"
 msgstr "Alle Befehle anzeigen"
+
+#: src/features/usage/components/limits-view.tsx:52
+#: src/features/usage/components/limits-view.tsx:55
+msgid "Show as"
+msgstr "Anzeigen als"
 
 #: src/features/settings/constants.ts:799
 msgid "Show bold text in the bright variant of its colour, as most terminals do."
@@ -10143,10 +10290,6 @@ msgstr "Wochenlimits pro Modell anzeigen"
 msgid "Show phone access"
 msgstr "Telefonzugriff anzeigen"
 
-#: src/features/pull-requests/utils.ts:124
-msgid "Show pull requests"
-msgstr "Pull Requests anzeigen"
-
 #: src/features/shortcuts/commands.ts:220
 msgid "Show scripts"
 msgstr "Skripte anzeigen"
@@ -10155,6 +10298,10 @@ msgstr "Skripte anzeigen"
 #: src/features/source-control/components/provider-row.tsx:116
 msgid "Show terminal"
 msgstr "Terminal anzeigen"
+
+#: src/features/pull-requests/components/pr-toolbar.tsx:158
+msgid "Show the whole list"
+msgstr "Ganze Liste zeigen"
 
 #: src/features/threads/tool-runs.ts:259
 msgid "Show the work"
@@ -10283,6 +10430,10 @@ msgstr "Angemeldet als {0}"
 msgid "Signed in as {account}"
 msgstr "Angemeldet als {account}"
 
+#: src/features/pull-requests/components/pr-list.tsx:164
+msgid "Signed in to gh as"
+msgstr "Bei gh angemeldet als"
+
 #: src/features/simulators/components/tool-rows.tsx:76
 msgid "simctl available · {developerDir}"
 msgstr "simctl verfügbar · {developerDir}"
@@ -10316,7 +10467,7 @@ msgstr "Einmalig gültig. Läuft ab in {0}"
 msgid "Skill folders"
 msgstr "Skill-Ordner"
 
-#: src/features/shell/constants.ts:48
+#: src/features/shell/constants.ts:57
 #: src/features/sidebar/constants.ts:85
 #: src/features/skills/components/skills-header.tsx:20
 msgid "Skills"
@@ -10350,7 +10501,7 @@ msgstr "Übersprungen ({reason})"
 msgid "Sky"
 msgstr "Himmelblau"
 
-#: src/features/shortcuts/constants.ts:81
+#: src/features/shortcuts/constants.ts:80
 msgctxt "key"
 msgid "Slash"
 msgstr "Schrägstrich"
@@ -10413,7 +10564,7 @@ msgid "Some keys run more than one command"
 msgstr "Manche Tasten führen mehr als einen Befehl aus"
 
 #: src/features/issues/components/issues-toolbar.tsx:59
-#: src/features/pull-requests/components/pr-toolbar.tsx:53
+#: src/features/pull-requests/components/pr-toolbar.tsx:64
 #: src/features/themes/components/add-theme-dialog.tsx:201
 #: src/features/themes/components/add-theme-dialog.tsx:204
 msgid "Sort"
@@ -10435,10 +10586,11 @@ msgid "Source control providers"
 msgstr "Source-Control-Anbieter"
 
 #: src/features/issues/components/gh-setup.tsx:27
+#: src/routes/pull-requests.tsx:83
 msgid "Source control settings"
 msgstr "Einstellungen für Versionsverwaltung"
 
-#: src/features/shortcuts/constants.ts:70
+#: src/features/shortcuts/constants.ts:69
 msgctxt "key"
 msgid "Space"
 msgstr "Leertaste"
@@ -10493,7 +10645,7 @@ msgstr "Nach rechts teilen"
 msgid "Split terminal"
 msgstr "Terminal teilen"
 
-#: src/features/menu-bar/constants.ts:177
+#: src/features/menu-bar/constants.ts:176
 #: src/features/terminal/components/terminal-tab.tsx:122
 msgid "Split Terminal"
 msgstr "Terminal teilen"
@@ -10602,8 +10754,8 @@ msgid "Starts the agent in ACP mode. Quote a path or argument that has spaces."
 msgstr "Startet den Agenten im ACP-Modus. Setze einen Pfad oder ein Argument mit Leerzeichen in Anführungszeichen."
 
 #: src/features/issues/components/issues-toolbar.tsx:114
-#: src/features/pull-requests/components/pr-toolbar.tsx:101
-#: src/features/pull-requests/components/pr-toolbar.tsx:110
+#: src/features/pull-requests/components/pr-toolbar.tsx:233
+#: src/features/pull-requests/components/pr-toolbar.tsx:242
 msgid "State"
 msgstr "Status"
 
@@ -10628,12 +10780,12 @@ msgstr "läuft noch"
 msgid "Still running…"
 msgstr "Läuft noch…"
 
-#: src/features/activity/components/ports-list.tsx:93
-#: src/features/activity/components/ports-list.tsx:94
-#: src/features/activity/components/stop-dialog.tsx:53
+#: src/features/activity/components/ports-list.tsx:97
+#: src/features/activity/components/ports-list.tsx:98
+#: src/features/activity/components/stop-dialog.tsx:57
 #: src/features/composer/components/composer.tsx:504
 #: src/features/composer/components/composer.tsx:505
-#: src/features/menu-bar/constants.ts:160
+#: src/features/menu-bar/constants.ts:159
 #: src/features/scripts/components/script-list.tsx:63
 #: src/features/scripts/components/script-list.tsx:99
 #: src/features/settings/components/microphone-select.tsx:119
@@ -10646,7 +10798,7 @@ msgstr "Stoppen"
 msgid "Stop {name}"
 msgstr "{name} stoppen"
 
-#: src/features/activity/components/stop-dialog.tsx:30
+#: src/features/activity/components/stop-dialog.tsx:31
 msgid "Stop {name}?"
 msgstr "{name} stoppen?"
 
@@ -10679,7 +10831,7 @@ msgstr "Stoppe zuerst den laufenden Durchlauf"
 msgid "Stop the current turn to rewind"
 msgstr "Stoppe den laufenden Durchlauf, um zurückzuspulen"
 
-#: src/features/activity/components/activity-list.tsx:139
+#: src/features/activity/components/activity-list.tsx:154
 msgid "Stop…"
 msgstr "Stoppen …"
 
@@ -10775,7 +10927,7 @@ msgstr "Nach jedem Durchlauf Verbesserungen vorschlagen"
 msgid "Suggested for your projects"
 msgstr "Vorschläge für deine Projekte"
 
-#: src/features/pull-requests/components/pr-detail.tsx:152
+#: src/features/pull-requests/components/pr-detail.tsx:155
 msgid "Summary"
 msgstr "Übersicht"
 
@@ -10795,7 +10947,7 @@ msgstr "swift-format und sourcekit-lsp aus Xcode und SwiftLint beim Speichern."
 msgid "Swipe"
 msgstr "Wischen"
 
-#: src/features/shortcuts/constants.ts:103
+#: src/features/shortcuts/constants.ts:102
 msgid "Switch apps"
 msgstr "Apps wechseln"
 
@@ -10852,7 +11004,7 @@ msgstr "Systemuhr"
 msgid "System default"
 msgstr "Systemstandard"
 
-#: src/features/shortcuts/constants.ts:69
+#: src/features/shortcuts/constants.ts:68
 msgctxt "key"
 msgid "Tab"
 msgstr "Tabulator"
@@ -10899,7 +11051,7 @@ msgstr "Vorlagen"
 
 #: src/features/activity/utils.ts:106
 #: src/features/menu-bar/constants.ts:117
-#: src/features/menu-bar/constants.ts:172
+#: src/features/menu-bar/constants.ts:171
 #: src/features/settings/constants.ts:726
 #: src/features/shortcuts/constants.ts:12
 #: src/features/terminal/components/terminal-panel.tsx:99
@@ -11264,11 +11416,11 @@ msgstr "Der Port muss eine Zahl von 1 bis 65535 sein."
 msgid "The previous run is still going"
 msgstr "Der vorherige Durchlauf läuft noch"
 
-#: src/features/activity/components/stop-dialog.tsx:39
+#: src/features/activity/components/stop-dialog.tsx:43
 msgid "The process ends with everything it started. Unsaved work in it is lost."
 msgstr "Der Prozess endet mit allem, was er gestartet hat. Nicht gesicherte Arbeit darin geht verloren."
 
-#: src/features/pull-requests/components/pr-detail.tsx:185
+#: src/features/pull-requests/components/pr-detail.tsx:190
 msgid "The project folder has changes that are not committed. gh carries them over to the pull request's branch, or stops if they clash with it."
 msgstr "Der Projektordner hat Änderungen, die nicht committet sind. gh nimmt sie in den Branch des Pull Requests mit oder bricht ab, wenn sie damit kollidieren."
 
@@ -11340,7 +11492,7 @@ msgstr "Der Thread existiert nicht mehr."
 msgid "The thread stays and works in the project folder from now on. Its turn snapshots are deleted, so its files can no longer be rolled back."
 msgstr "Der Thread bleibt und arbeitet ab jetzt im Projektordner. Seine Durchlauf-Snapshots werden gelöscht, seine Dateien lassen sich also nicht mehr zurücksetzen."
 
-#: src/features/activity/components/stop-dialog.tsx:34
+#: src/features/activity/components/stop-dialog.tsx:38
 msgid "The thread’s turn stops and its agent process ends with everything it started, such as dev servers. The next prompt starts the agent again."
 msgstr "Der Turn des Threads stoppt, und sein Agent-Prozess endet mit allem, was er gestartet hat, etwa Dev-Servern. Der nächste Prompt startet den Agenten neu."
 
@@ -11457,6 +11609,7 @@ msgstr "Dieser Ordner ist kein Git-Repository"
 #: src/features/environments/components/environment-picker.tsx:112
 #: src/features/environments/components/environments-section.tsx:215
 #: src/features/inbox/components/inbox-header.tsx:54
+#: src/features/pull-requests/components/pr-summary-tab.tsx:275
 #: src/features/remote/constants.ts:44
 #: src/features/schedules/components/schedule-detail.tsx:78
 #: src/features/schedules/components/schedule-dialog.tsx:292
@@ -11523,12 +11676,12 @@ msgid "This thread’s project was removed."
 msgstr "Das Projekt dieses Threads wurde entfernt."
 
 #: src/features/activity/utils.ts:102
-#: src/features/menu-bar/constants.ts:154
+#: src/features/menu-bar/constants.ts:153
 #: src/features/shortcuts/constants.ts:9
 msgid "Thread"
 msgstr "Thread"
 
-#: src/features/menu-bar/constants.ts:145
+#: src/features/menu-bar/constants.ts:144
 msgid "Thread {position}"
 msgstr "Thread {position}"
 
@@ -11564,7 +11717,7 @@ msgid "Thread times"
 msgstr "Thread-Zeiten"
 
 #: src/features/settings/constants.ts:343
-#: src/features/shell/constants.ts:24
+#: src/features/shell/constants.ts:33
 #: src/features/sidebar/constants.ts:49
 msgid "Threads"
 msgstr "Threads"
@@ -11576,6 +11729,10 @@ msgstr "Threads hier erhalten die Gedächtnis-Labels und -Werkzeuge, und der Kur
 #: src/features/settings/constants.ts:448
 msgid "threads new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive automation schedule sub-thread subthread orchestration parallel workers depth nested cap"
 msgstr "threads neuer thread new thread standard default agent agenten modell model aufwand effort denken reasoning ausweichen ausweichkette fallback chain failover wechseln switch konto account übergabe hand-off handoff nutzung usage zugriff access berechtigungen permissions projekt project zurückstellen snooze vorgaben presets optionen options später later heute abend tonight morgen tomorrow nächste woche next week erinnern remind nutzungslimits usage limits kontingent quota rate limit reset zurücksetzen fortsetzen resume continue aufwecken wake automatisch erledigen auto-settle settle inaktiv inactive idle ungelesen unread archiv archive automatisierung automation zeitplan schedule sub-thread subthread orchestrierung orchestration parallel workers tiefe depth verschachtelt nested obergrenze cap"
+
+#: src/features/pull-requests/components/pr-summary-tab.tsx:264
+msgid "Threads on this branch"
+msgstr "Threads auf diesem Branch"
 
 #: src/features/settings/components/add-provider-dialog.tsx:296
 msgid "Threads run in Claude Code against this Ollama server, on the models it has pulled. Empty uses the local server."
@@ -11605,7 +11762,7 @@ msgstr "Zeitformat"
 msgid "Time left in this window"
 msgstr "Verbleibende Zeit in diesem Zeitfenster"
 
-#: src/features/pull-requests/components/pr-detail.tsx:155
+#: src/features/pull-requests/components/pr-detail.tsx:158
 #: src/features/pull-requests/components/pr-timeline-tab.tsx:47
 msgid "Timeline"
 msgstr "Verlauf"
@@ -11670,7 +11827,7 @@ msgstr "Seitenleiste ein-/ausblenden"
 msgid "Toggle terminal"
 msgstr "Terminal ein-/ausblenden"
 
-#: src/features/menu-bar/constants.ts:176
+#: src/features/menu-bar/constants.ts:175
 msgid "Toggle Terminal"
 msgstr "Terminal ein-/ausblenden"
 
@@ -11679,8 +11836,8 @@ msgstr "Terminal ein-/ausblenden"
 msgid "Tokens"
 msgstr "Tokens"
 
-#: src/features/usage/components/spend-view.tsx:154
-#: src/features/usage/components/spend-view.tsx:156
+#: src/features/usage/components/spend-view.tsx:190
+#: src/features/usage/components/spend-view.tsx:192
 msgid "Tokens by type"
 msgstr "Tokens nach Art"
 
@@ -11709,11 +11866,11 @@ msgstr "Tool-Aufrufe"
 msgid "Tools"
 msgstr "Tools"
 
-#: src/features/usage/components/spend-view.tsx:97
+#: src/features/usage/components/spend-view.tsx:111
 msgid "Total cost"
 msgstr "Gesamtkosten"
 
-#: src/features/usage/components/spend-view.tsx:144
+#: src/features/usage/components/spend-view.tsx:178
 msgid "Totals"
 msgstr "Summen"
 
@@ -11731,7 +11888,7 @@ msgstr "Versuche ein kürzeres oder anderes Wort."
 #: src/features/models/components/picker-models.tsx:111
 #: src/features/updates/components/about-section.tsx:221
 #: src/features/updates/components/update-item.tsx:189
-#: src/features/usage/components/usage-dashboard.tsx:170
+#: src/routes/usage.tsx:59
 msgid "Try again"
 msgstr "Erneut versuchen"
 
@@ -11762,6 +11919,10 @@ msgstr "Runde {turns}"
 #: src/features/remote/components/devices-section.tsx:273
 msgid "Turn on Allow mobile connections to pair a device."
 msgstr "Schalte „Mobile Verbindungen erlauben“ ein, um ein Gerät zu koppeln."
+
+#: src/routes/pull-requests.tsx:77
+msgid "Turn on GitHub in Settings → Source control to see the pull requests of your projects."
+msgstr "Schalte GitHub in Einstellungen → Versionsverwaltung ein, um die Pull Requests deiner Projekte zu sehen."
 
 #: src/routes/memory.tsx:75
 msgid "Turn on Mood Code memory to keep notes about you and your projects that agents can read."
@@ -11821,7 +11982,7 @@ msgstr "TypeScript {typescriptVersion}, die Kopie von Mood Code (das Projekt hat
 msgid "Typing while scrolled up scrolls back to the prompt."
 msgstr "Tippen beim Hochscrollen springt zurück zur Eingabezeile."
 
-#: src/features/usage/components/spend-view.tsx:89
+#: src/features/usage/components/spend-view.tsx:102
 msgid "Uncached input"
 msgstr "Eingabe ohne Cache"
 
@@ -11846,7 +12007,7 @@ msgstr "Unter Mehr"
 #: src/features/scripts/utils.ts:55
 #: src/features/settings/utils.ts:137
 #: src/features/shortcuts/components/keybindings-section.tsx:129
-#: src/features/shortcuts/constants.ts:98
+#: src/features/shortcuts/constants.ts:97
 #: src/features/skills/utils.ts:67
 msgid "Undo"
 msgstr "Rückgängig"
@@ -11859,11 +12020,11 @@ msgstr "Rückgängig gemacht"
 msgid "Unknown"
 msgstr "Unbekannt"
 
-#: src/features/usage/components/spend-view.tsx:67
+#: src/features/usage/components/spend-view.tsx:80
 msgid "Unknown model"
 msgstr "Unbekanntes Modell"
 
-#: src/features/activity/components/ports-list.tsx:66
+#: src/features/activity/components/ports-list.tsx:67
 msgid "Unknown process"
 msgstr "Unbekannter Prozess"
 
@@ -11921,7 +12082,7 @@ msgstr "Alle unstagen"
 msgid "untracked"
 msgstr "nicht verfolgt"
 
-#: src/features/shortcuts/constants.ts:71
+#: src/features/shortcuts/constants.ts:70
 msgctxt "key"
 msgid "Up arrow"
 msgstr "Pfeil nach oben"
@@ -11944,7 +12105,7 @@ msgstr "Aktualisieren"
 msgid "Update ({updateSize})"
 msgstr "Aktualisieren ({updateSize})"
 
-#: src/features/pull-requests/components/pr-detail.tsx:280
+#: src/features/pull-requests/components/pr-detail.tsx:301
 msgid "Update branch"
 msgstr "Branch aktualisieren"
 
@@ -11959,13 +12120,18 @@ msgstr "Aktualisiert"
 
 #. placeholder {0}: formatAge(read.fetchedAt, now)
 #: src/features/settings/components/usage-list.tsx:62
+#: src/features/usage/components/limits-view.tsx:77
 msgid "Updated {0}"
 msgstr "Aktualisiert {0}"
 
-#: src/features/pull-requests/components/pr-detail.tsx:329
-#: src/features/pull-requests/components/pr-row.tsx:61
+#: src/features/pull-requests/components/pr-detail.tsx:247
+#: src/features/pull-requests/components/pr-row.tsx:67
 msgid "updated {age}"
 msgstr "aktualisiert {age}"
+
+#: src/features/pull-requests/components/pr-toolbar.tsx:113
+msgid "updated {age} · every minute"
+msgstr "aktualisiert {age} · jede Minute"
 
 #: src/features/memory/utils.ts:299
 msgid "Updated {when}"
@@ -11996,11 +12162,11 @@ msgstr "Updates sind für Entwicklungs-Builds aus."
 msgid "Updates aren’t set up for this build."
 msgstr "Updates sind für diesen Build nicht eingerichtet."
 
-#: src/features/pull-requests/utils.ts:180
+#: src/features/pull-requests/utils.ts:163
 msgid "Updating branch…"
 msgstr "Branch wird aktualisiert…"
 
-#: src/features/pull-requests/utils.ts:178
+#: src/features/pull-requests/utils.ts:161
 msgid "Updating labels…"
 msgstr "Labels werden aktualisiert…"
 
@@ -12008,12 +12174,13 @@ msgstr "Labels werden aktualisiert…"
 msgid "Updating Mood Code on {name} to {version}. It reconnects once it restarts."
 msgstr "Mood Code auf {name} wird auf {version} aktualisiert. Es verbindet sich wieder, sobald es neu gestartet ist."
 
-#: src/features/pull-requests/utils.ts:176
+#: src/features/pull-requests/utils.ts:159
 msgid "Updating reviewers…"
 msgstr "Reviewer werden aktualisiert…"
 
 #: src/features/environments/constants.ts:12
 #: src/features/settings/components/usage-list.tsx:60
+#: src/features/usage/components/limits-view.tsx:75
 msgid "Updating…"
 msgstr "Aktualisiere…"
 
@@ -12025,17 +12192,13 @@ msgstr "Hochladen…"
 msgid "Uploaded icon"
 msgstr "Hochgeladenes Symbol"
 
-#: src/features/menu-bar/constants.ts:135
 #: src/features/settings/components/provider-detail.tsx:240
 #: src/features/settings/constants.ts:471
+#: src/features/shell/constants.ts:89
 #: src/features/sidebar/components/rail-footer.tsx:119
-#: src/features/usage/components/usage-dashboard.tsx:93
+#: src/features/usage/components/usage-header.tsx:54
 msgid "Usage"
 msgstr "Nutzung"
-
-#: src/features/usage/components/usage-dashboard.tsx:88
-msgid "Usage dashboard"
-msgstr "Nutzungs-Dashboard"
 
 #: src/features/settings/components/provider-detail.tsx:56
 msgid "Usage has not been read yet."
@@ -12117,6 +12280,7 @@ msgid "used"
 msgstr "verbraucht"
 
 #: src/features/settings/constants.ts:189
+#: src/features/usage/constants.ts:31
 msgid "Used"
 msgstr "Verbraucht"
 
@@ -12179,7 +12343,7 @@ msgstr "Versionsverwaltung"
 msgid "View"
 msgstr "Darstellung"
 
-#: src/features/pull-requests/components/pr-toolbar.tsx:143
+#: src/features/pull-requests/components/pr-toolbar.tsx:103
 msgid "Views"
 msgstr "Ansichten"
 
@@ -12373,9 +12537,13 @@ msgstr "Ganzes Wort"
 msgid "Wide"
 msgstr "Breit"
 
-#: src/features/menu-bar/constants.ts:186
+#: src/features/menu-bar/constants.ts:185
 msgid "Window"
 msgstr "Fenster"
+
+#: src/features/pull-requests/components/pr-toolbar.tsx:261
+msgid "with a GitHub remote"
+msgstr "mit GitHub-Remote"
 
 #: src/features/settings/constants.ts:663
 #: src/features/settings/constants.ts:703

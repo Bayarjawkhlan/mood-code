@@ -1,6 +1,5 @@
-import { msg } from '@lingui/core/macro'
 import { useSettingsDialog } from '@/features/settings/store'
-import { registerCommands } from '@/features/shortcuts/store'
+import { showPage } from '@/features/shell/utils'
 import { ipc } from '@/lib/ipc'
 import type { AgentKind, UsageRange } from '@/lib/ipc'
 import { useUsageDashboard } from './store'
@@ -27,11 +26,8 @@ export const loadDashboard = async (refresh: boolean) => {
 
 export const openUsageDashboard = () => {
   useSettingsDialog.getState().close()
-  useUsageDashboard.getState().setOpen(true)
-  void loadDashboard(true)
+  showPage('usage')
 }
-
-export const closeUsageDashboard = () => useUsageDashboard.getState().setOpen(false)
 
 export const changeRange = (range: UsageRange) => {
   useUsageDashboard.getState().setRange(range)
@@ -42,14 +38,3 @@ export const changeProvider = (provider: AgentKind | null) => {
   useUsageDashboard.getState().setProvider(provider)
   void loadDashboard(false)
 }
-
-registerCommands([
-  {
-    id: 'usage.openDashboard',
-    title: msg`Open usage dashboard`,
-    category: 'General',
-    defaultKeys: null,
-    when: 'always',
-    run: openUsageDashboard
-  }
-])

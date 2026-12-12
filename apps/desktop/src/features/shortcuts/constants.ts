@@ -27,8 +27,7 @@ export const MAIN_WINDOW_COMMANDS: ReadonlySet<string> = new Set([
   'schedules.new',
   'skills.installFromLink',
   'remote.phoneAccess',
-  'simulators.open',
-  'usage.openDashboard'
+  'simulators.open'
 ])
 
 export const ISSUES_URL = 'https://github.com/Bayarjawkhlan/mood-code/issues/new'

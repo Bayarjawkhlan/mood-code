@@ -99,11 +99,11 @@ export const NAV_ITEMS = [
   },
   {
     id: 'pullRequests',
-    page: null,
+    page: 'pullRequests',
     label: msg`Pull requests`,
     description: msg`Pull requests across every project`,
     icon: GitPullRequestIcon,
     pinned: false,
-    available: false
+    available: true
   }
 ] as const satisfies ReadonlyArray<NavItem>

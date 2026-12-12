@@ -1,4 +1,4 @@
-import { useLingui } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useRef, useState } from 'react'
 import type { ReactNode, Ref } from 'react'
 import { AccessPicker } from '@/features/composer/components/access-picker'
@@ -7,6 +7,7 @@ import { Composer } from '@/features/composer/components/composer'
 import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
 import { EnvironmentPicker } from '@/features/environments/components/environment-picker'
 import { RemoteModelPicker } from '@/features/environments/components/remote-model-picker'
+import { useEnvironment, useEnvironments } from '@/features/environments/store'
 import { baseName } from '@/features/files/paths'
 import { ModelPicker } from '@/features/models/components/model-picker'
 import { useCapabilities, useProviders } from '@/features/models/store'
@@ -15,10 +16,11 @@ import { useSettings } from '@/features/settings/store'
 import { ipc } from '@/lib/ipc'
 import type { AgentKind } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
-import { FolderIcon } from 'lucide-react'
+import { FolderIcon, LaptopIcon, ServerIcon } from 'lucide-react'
 import { COMPACT_COMPOSER_PX, SIDE_QUESTION_ENTRY } from '../constants'
 import { choiceProvider, useDictation, useIsFolderBusy } from '../utils'
 import { CacheCountdown } from './cache-countdown'
+import { StatuslineCell, TurnStats } from './statusline'
 
 type ThreadComposerProps = {
   composerRef?: Ref<ComposerHandle>
@@ -39,6 +41,9 @@ type ThreadComposerProps = {
   onRunsOnChange?: (environmentId: string | null) => void
   // Takes the folder label's place: the new-thread page's current checkout or new worktree choice.
   workspaceSlot?: ReactNode
+  // Lines the prompt up with the ledger above it; the statusline under it always spans the full width.
+  columnClassName?: string
+  className?: string
   onChoiceChange: (choice: ModelChoice) => void
   onStartNewThread?: (choice: ModelChoice) => void
   onSubmit: (submission: ComposerSubmission) => boolean
@@ -60,6 +65,8 @@ export const ThreadComposer = ({
   runsOn,
   onRunsOnChange,
   workspaceSlot,
+  columnClassName,
+  className,
   onChoiceChange,
   onStartNewThread,
   onSubmit,
@@ -75,6 +82,8 @@ export const ThreadComposer = ({
   const loadCatalog = useProviders((state) => state.loadCatalog)
   const capabilities = useCapabilities(threadProvider ?? choiceProvider(choice))
   const isFolderBusy = useIsFolderBusy(projectPath)
+  const remoteEnvironment = useEnvironment(environmentId)
+  const hasEnvironments = useEnvironments((state) => state.environments.length > 0)
 
   const sendKey = useSettings((state) => (state.sendWith === 'enter' ? 'Enter' : '⌘Enter'))
 
@@ -105,24 +114,29 @@ export const ThreadComposer = ({
       ? [SIDE_QUESTION_ENTRY, ...cliCommands]
       : cliCommands
   const listFiles = projectPath ? () => ipc.listFiles(projectPath) : undefined
+  const remoteName = remoteEnvironment?.name ?? t`Other computer`
   return (
-    <div ref={rootRef} className={cn('flex min-w-0 flex-col', isHidden && 'hidden')}>
-      <Composer
-        ref={composerRef}
-        autoFocus={autoFocus}
-        isRunning={isRunning}
-        history={history}
-        commands={commands}
-        listFiles={listFiles}
-        placeholder={isRunning ? t`Queue a follow-up. ${sendKey} adds it to the list` : undefined}
-        dictationState={dictation.state}
-        dictationProgress={dictation.progress}
-        onDictateStart={dictation.start}
-        onDictateStop={dictation.stop}
-        onSubmit={onSubmit}
-        onStop={onStop}
-        modelSlot={
-          environmentId === undefined ? (
+    <div ref={rootRef} className={cn('flex min-w-0 flex-col', className)}>
+      <div className={cn(columnClassName, isHidden && 'hidden')}>
+        <Composer
+          ref={composerRef}
+          autoFocus={autoFocus}
+          isRunning={isRunning}
+          history={history}
+          commands={commands}
+          listFiles={listFiles}
+          placeholder={isRunning ? t`Queue a follow-up. ${sendKey} adds it to the list` : undefined}
+          dictationState={dictation.state}
+          dictationProgress={dictation.progress}
+          onDictateStart={dictation.start}
+          onDictateStop={dictation.stop}
+          onSubmit={onSubmit}
+          onStop={onStop}
+        />
+      </div>
+      <div className='statusline'>
+        <StatuslineCell>
+          {environmentId === undefined ? (
             <ModelPicker
               value={choice}
               onChange={onChoiceChange}
@@ -137,37 +151,56 @@ export const ThreadComposer = ({
               onChange={onChoiceChange}
               threadProvider={threadProvider}
             />
-          )
-        }
-      />
-      <div className='flex min-w-0 items-center gap-0.5 pt-1'>
-        {runsOn !== undefined && onRunsOnChange ? (
-          <EnvironmentPicker
-            value={runsOn}
-            agent={threadProvider ?? choiceProvider(choice)}
-            isRunning={isRunning}
-            isCompact={isCompact}
-            onChange={onRunsOnChange}
-          />
-        ) : null}
+          )}
+        </StatuslineCell>
         {projectPath && environmentId === undefined ? (
-          <div className='flex min-w-0 items-center gap-1 pl-2 text-xs text-muted-foreground'>
+          <StatuslineCell isPadded={workspaceSlot === undefined}>
             {workspaceSlot ?? (
               <>
-                <FolderIcon className='size-3.5 shrink-0' />
+                <FolderIcon aria-label={t`Project`} />
                 {isCompact ? null : <span className='truncate'>{baseName(projectPath)}</span>}
               </>
             )}
-          </div>
+          </StatuslineCell>
         ) : null}
+        {projectPath ? (
+          <StatuslineCell>
+            <BranchSwitcher root={projectPath} isBusy={isFolderBusy} isCompact={isCompact} />
+          </StatuslineCell>
+        ) : null}
+        <StatuslineCell>
+          <AccessPicker
+            value={choice.access}
+            onChange={(access) => onChoiceChange({ ...choice, access })}
+            isCompact={isCompact}
+          />
+        </StatuslineCell>
         {threadId === undefined ? null : <CacheCountdown threadId={threadId} />}
+        {environmentId !== undefined ? (
+          <StatuslineCell isPadded>
+            <ServerIcon aria-hidden />
+            {isCompact ? null : <span className='truncate'>{remoteName}</span>}
+          </StatuslineCell>
+        ) : runsOn !== undefined && onRunsOnChange && hasEnvironments ? (
+          <StatuslineCell>
+            <EnvironmentPicker
+              value={runsOn}
+              agent={threadProvider ?? choiceProvider(choice)}
+              isRunning={isRunning}
+              isCompact={isCompact}
+              onChange={onRunsOnChange}
+            />
+          </StatuslineCell>
+        ) : isCompact ? null : (
+          <StatuslineCell isPadded>
+            <LaptopIcon aria-hidden />
+            <span className='truncate'>
+              <Trans>This Mac</Trans>
+            </span>
+          </StatuslineCell>
+        )}
         <div className='flex-1' />
-        {projectPath ? <BranchSwitcher root={projectPath} isBusy={isFolderBusy} isCompact={isCompact} /> : null}
-        <AccessPicker
-          value={choice.access}
-          onChange={(access) => onChoiceChange({ ...choice, access })}
-          isCompact={isCompact}
-        />
+        {threadId === undefined ? null : <TurnStats threadId={threadId} />}
       </div>
     </div>
   )

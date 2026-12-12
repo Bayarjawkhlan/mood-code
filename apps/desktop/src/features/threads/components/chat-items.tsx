@@ -10,7 +10,7 @@ import { CodeBlockFrame } from '@/features/response-links/components/code-block-
 import { ChatLink, InlineCodePath } from '@/features/response-links/components/path-link'
 import { SimulatorToolCard } from '@/features/simulators/components/simulator-tool-card'
 import { simulatorCall } from '@/features/simulators/tool-call'
-import type { ChatItem } from '@/features/workspace/types'
+import type { ChatItem, UserItem } from '@/features/workspace/types'
 import { useHighlightedCode } from '@/hooks/use-highlighted-code'
 import { cn } from '@/lib/utils'
 import { ChevronRightIcon, MessageCircleQuestionMarkIcon } from 'lucide-react'
@@ -53,59 +53,49 @@ export const MarkdownPre = ({ children, node: _node, ...props }: ComponentProps<
 
 const MARKDOWN_COMPONENTS: Components = { a: ChatLink, code: InlineCodePath, pre: MarkdownPre }
 
-const NO_SKILLS: ReadonlySet<string> = new Set()
+type PromptLineProps = { item: UserItem; skillNames: ReadonlySet<string> }
+
+export const PromptLine = memo(({ item, skillNames }: PromptLineProps) => {
+  const body = <PromptView text={item.text} images={item.images} names={skillNames} />
+  const folded = item.wake ? (
+    <Trans>Sub-thread results sent to the agent</Trans>
+  ) : item.handoff ? (
+    <Trans>Hand-off sent to the new agent</Trans>
+  ) : null
+  return (
+    <div
+      data-prompt-id={item.id}
+      className='-mx-1.5 flex min-w-0 items-start gap-2 rounded px-1.5 text-[15px] leading-6 font-medium transition-colors duration-500 data-[flash=true]:bg-raise'
+    >
+      <span aria-hidden className='shrink-0 font-mono text-muted-foreground'>
+        ›
+      </span>
+      {folded === null ? (
+        <div className='min-w-0 flex-1'>{body}</div>
+      ) : (
+        <details className='group min-w-0 flex-1'>
+          <summary className='flex cursor-default list-none items-center gap-1.5 text-muted-foreground'>
+            {folded}
+            <ChevronRightIcon className='size-3.5 shrink-0 transition-transform group-open:rotate-90' />
+          </summary>
+          <div className='mt-2'>{body}</div>
+        </details>
+      )}
+    </div>
+  )
+})
+
+PromptLine.displayName = 'PromptLine'
 
 type ChatItemViewProps = {
-  item: Exclude<ChatItem, { kind: 'subThread' | 'memory' | 'handoff' | 'threadResult' }>
-  skillNames?: ReadonlySet<string>
+  item: Exclude<ChatItem, { kind: 'user' | 'subThread' | 'memory' | 'handoff' | 'threadResult' }>
 }
 
-export const ChatItemView = memo(({ item, skillNames = NO_SKILLS }: ChatItemViewProps) => {
+export const ChatItemView = memo(({ item }: ChatItemViewProps) => {
   switch (item.kind) {
-    case 'user':
-      if (item.wake) {
-        return (
-          <details
-            data-prompt-id={item.id}
-            className='group ml-auto w-full max-w-[85%] min-w-0 rounded-lg bg-secondary text-sm transition-shadow duration-500 data-[flash=true]:ring-2 data-[flash=true]:ring-ring'
-          >
-            <summary className='flex cursor-default list-none items-center gap-1.5 px-3 py-2 text-muted-foreground'>
-              <ChevronRightIcon className='size-3 shrink-0 transition-transform group-open:rotate-90' />
-              <Trans>Sub-thread results sent to the agent</Trans>
-            </summary>
-            <div className='border-t px-3 py-2'>
-              <PromptView text={item.text} images={item.images} names={skillNames} />
-            </div>
-          </details>
-        )
-      }
-      if (item.handoff) {
-        return (
-          <details
-            data-prompt-id={item.id}
-            className='group ml-auto w-full max-w-[85%] min-w-0 rounded-lg bg-secondary text-sm transition-shadow duration-500 data-[flash=true]:ring-2 data-[flash=true]:ring-ring'
-          >
-            <summary className='flex cursor-default list-none items-center gap-1.5 px-3 py-2 text-muted-foreground'>
-              <ChevronRightIcon className='size-3 shrink-0 transition-transform group-open:rotate-90' />
-              <Trans>Hand-off sent to the new agent</Trans>
-            </summary>
-            <div className='border-t px-3 py-2'>
-              <PromptView text={item.text} images={item.images} names={skillNames} />
-            </div>
-          </details>
-        )
-      }
-      return (
-        <div
-          data-prompt-id={item.id}
-          className='ml-auto w-fit max-w-[85%] min-w-0 rounded-lg bg-secondary px-3 py-2 transition-shadow duration-500 data-[flash=true]:ring-2 data-[flash=true]:ring-ring'
-        >
-          <PromptView text={item.text} images={item.images} names={skillNames} />
-        </div>
-      )
     case 'assistant':
       return (
-        <div className='markdown text-sm leading-relaxed select-text'>
+        <div className='markdown text-[15px] leading-relaxed select-text'>
           <Markdown remarkPlugins={REMARK_PLUGINS} components={MARKDOWN_COMPONENTS}>
             {item.text}
           </Markdown>
@@ -125,9 +115,7 @@ export const ChatItemView = memo(({ item, skillNames = NO_SKILLS }: ChatItemView
         <div
           className={cn(
             'text-xs whitespace-pre-wrap select-text',
-            item.tone === 'error'
-              ? 'rounded-md border border-destructive/40 bg-destructive/10 p-2 text-destructive'
-              : 'text-muted-foreground'
+            item.tone === 'error' ? 'border-l-2 border-bad py-0.5 pl-3 text-bad' : 'text-muted-foreground'
           )}
         >
           {item.text}
@@ -135,7 +123,7 @@ export const ChatItemView = memo(({ item, skillNames = NO_SKILLS }: ChatItemView
       )
     case 'questions':
       return (
-        <div className='rounded-md border bg-muted/40 px-2.5 py-2 text-xs'>
+        <div className='rounded border border-line px-2.5 py-2 text-xs'>
           <div className='flex items-center gap-1.5 text-muted-foreground'>
             <MessageCircleQuestionMarkIcon className='size-3.5 shrink-0' />
             <span className='font-medium text-foreground'>

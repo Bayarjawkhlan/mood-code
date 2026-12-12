@@ -1,5 +1,5 @@
 import { Trans } from '@lingui/react/macro'
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
 import { EnvironmentNotice } from '@/features/environments/components/environment-notice'
@@ -7,20 +7,16 @@ import { useEnvironment } from '@/features/environments/store'
 import { isConnected, useRemoteThread } from '@/features/environments/utils'
 import { useCapabilities, useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
-import { useSettings } from '@/features/settings/store'
-import { useLayout } from '@/features/shell/store'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { UserItem } from '@/features/workspace/types'
-import { useThreadLocation } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
-import { STICK_TO_BOTTOM_PX } from '../constants'
+import { LEDGER_COLUMN, STICK_TO_BOTTOM_PX } from '../constants'
 import { useHasPendingRequest, useRewind } from '../store'
 import {
   changeChoice,
   changeRunsOn,
   defaultChoice,
-  hasRoomForCard,
   moveQueued,
   promptHistory,
   removeQueued,
@@ -42,7 +38,6 @@ import { PromptRail } from './prompt-rail'
 import { RequestPanel } from './request-panel'
 import { RewindDialog } from './rewind-dialog'
 import { SwitchBackChip } from './switch-back-chip'
-import { ThreadCard } from './thread-card'
 import { ThreadComposer } from './thread-composer'
 
 // A `card` is a schedule run's run card: no header, no forks and no side questions.
@@ -73,11 +68,7 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChat
   const setDraftOpen = useWorkspace((state) => state.setDraftOpen)
   const capabilities = useCapabilities(agent)
   const canRewindChat = capabilities?.rewind === true
-  const location = useThreadLocation(threadId)
   const hasRequest = useHasPendingRequest(threadId)
-  const chatWidth = useSettings((state) => state.chatWidth)
-  const interfaceFontSize = useSettings((state) => state.interfaceFontSize)
-  const setThreadCardOverflow = useLayout((state) => state.setThreadCardOverflow)
   const fork = useForkThread(threadId)
   const rewindRequest = useRewind((state) => (state.request?.threadId === threadId ? state.request : null))
   const openRewind = useRewind((state) => state.open)
@@ -89,8 +80,6 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChat
   const stickToBottom = useRef(true)
   const foldAnchor = useRef<number | null>(null)
   const hadRequest = useRef(hasRequest)
-  const rootRef = useRef<HTMLDivElement>(null)
-  const [cardFits, setCardFits] = useState<boolean | null>(null)
 
   const lastItem = items?.at(-1)
   const scrollSignal = `${items?.length}:${lastItem?.kind === 'assistant' ? lastItem.text.length : 0}`
@@ -124,30 +113,6 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChat
     if (hadRequest.current && !hasRequest && document.activeElement === document.body) composerRef.current?.focus()
     hadRequest.current = hasRequest
   }, [hasRequest])
-
-  const isInSplit = layout === 'split'
-  const isCard = layout === 'card'
-  const isFound = items !== undefined
-  useEffect(() => {
-    const element = rootRef.current
-    if (!isInSplit || !element) return
-    const measure = () => {
-      const rootStyle = getComputedStyle(document.documentElement)
-      const rem = Number.parseFloat(rootStyle.fontSize)
-      setCardFits(hasRoomForCard(element.clientWidth, rootStyle.getPropertyValue('--chat-width').trim(), rem))
-    }
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(element)
-    return () => observer.disconnect()
-  }, [isInSplit, isFound, chatWidth, interfaceFontSize])
-
-  const isCardOverflowing = isInSplit && cardFits === false
-  useEffect(() => {
-    if (!isCardOverflowing) return
-    setThreadCardOverflow(threadId, true)
-    return () => setThreadCardOverflow(threadId, false)
-  }, [isCardOverflowing, threadId, setThreadCardOverflow])
 
   const handleScroll = () => {
     const element = scrollRef.current
@@ -200,35 +165,19 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChat
   }
 
   const isRunning = turnStartedAt !== null
+  const isCard = layout === 'card'
   const isRemote = environmentId !== undefined
   const rewindItem = rewindRequest ? items.find((item) => item.id === rewindRequest.itemId) : undefined
   const isOffline = isRemote && !isConnected(environment?.status)
-  const onFork = capabilities?.fork && !isRemote ? () => void fork(null) : undefined
-  // A split gets the floating card when it has room beside the chat, else its header opens it as a popover. The column
-  // narrows on both sides so it stays centred beside the card.
-  const hasCard = isInSplit && cardFits === true
-  const column = cn(
-    'mx-auto w-full max-w-(--chat-width) px-4',
-    hasCard && 'max-w-[min(var(--chat-width),calc(100cqw-36rem))]'
-  )
   return (
-    <div ref={rootRef} className='@container relative flex h-full flex-col'>
-      {hasCard ? (
-        <ThreadCard
-          threadId={threadId}
-          location={location}
-          subThreads={subThreads}
-          onFork={onFork}
-          className='absolute top-3 right-4 z-10'
-        />
-      ) : null}
+    <div className='@container relative flex h-full flex-col'>
       <div className='relative min-h-0 flex-1'>
         <div
           ref={scrollRef}
           onScroll={handleScroll}
-          className={cn('h-full [scrollbar-gutter:stable_both-edges] overflow-y-auto', isInSplit && 'pt-3')}
+          className='h-full [scrollbar-gutter:stable_both-edges] overflow-y-auto'
         >
-          <div className={cn(column, 'flex flex-col gap-3 pt-2 pb-6')}>
+          <div className={cn(LEDGER_COLUMN, 'flex flex-col pt-5 pb-6')}>
             <ChatTranscript
               threadId={threadId}
               items={items}
@@ -238,29 +187,32 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChat
               onRewind={!isRemote && runsOn === null ? handleRewind : undefined}
               onForkFrom={capabilities?.fork && !isRemote && !isCard && runsOn === null ? handleForkFrom : undefined}
             />
-            {turnStartedAt !== null ? <WorkingIndicator startedAt={turnStartedAt} /> : null}
+            {turnStartedAt !== null ? <WorkingIndicator startedAt={turnStartedAt} className='mt-4 ml-[52px]' /> : null}
           </div>
         </div>
         <PromptRail items={items} scrollRef={scrollRef} onJump={handleJump} />
       </div>
-      <div className={cn(column, 'shrink-0 pb-4')}>
-        {isRemote ? null : <LimitNotice threadId={threadId} />}
-        {isRemote ? null : <SwitchBackChip threadId={threadId} />}
-        <ParkedNotice threadId={threadId} />
-        <PromptQueue
-          queue={queue}
-          isRunning={isRunning}
-          onEdit={(item, text) => updateQueued(threadId, item, text)}
-          onRemove={(itemId) => removeQueued(threadId, itemId)}
-          onMove={(itemId, beforeId) => moveQueued(threadId, itemId, beforeId)}
-          onSendNow={(itemId) => sendQueuedNow(threadId, itemId)}
-        />
-        {isOffline ? <EnvironmentNotice environmentId={environmentId} /> : null}
-        {isOffline ? null : (
-          <RequestPanel threadId={threadId} isRunning={isRunning} onStop={() => stopTurn(threadId)} />
-        )}
+      <div className='shrink-0 border-t border-line'>
+        <div className={cn(LEDGER_COLUMN, 'flex flex-col pt-2 empty:hidden')}>
+          {isRemote ? null : <LimitNotice threadId={threadId} />}
+          {isRemote ? null : <SwitchBackChip threadId={threadId} />}
+          <ParkedNotice threadId={threadId} />
+          <PromptQueue
+            queue={queue}
+            isRunning={isRunning}
+            onEdit={(item, text) => updateQueued(threadId, item, text)}
+            onRemove={(itemId) => removeQueued(threadId, itemId)}
+            onMove={(itemId, beforeId) => moveQueued(threadId, itemId, beforeId)}
+            onSendNow={(itemId) => sendQueuedNow(threadId, itemId)}
+          />
+          {isOffline ? <EnvironmentNotice environmentId={environmentId} /> : null}
+          {isOffline ? null : (
+            <RequestPanel threadId={threadId} isRunning={isRunning} onStop={() => stopTurn(threadId)} />
+          )}
+        </div>
         <ThreadComposer
           composerRef={composerRef}
+          columnClassName={LEDGER_COLUMN}
           isHidden={hasRequest || isOffline}
           autoFocus={autoFocus}
           choice={savedChoice ?? defaultChoice(agent)}

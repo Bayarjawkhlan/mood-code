@@ -83,6 +83,8 @@ export type UserItem = Prompt & {
   beforeHandoff?: true
   // A turn Mood Code started to hand sub-thread results to the agent; the results show as their own items.
   wake?: true
+  // Missing on prompts saved before send times were recorded.
+  sentAt?: number
   // How the turn this prompt started ended; missing while it runs and on turns saved before it was recorded.
   turn?: TurnRecord
 }
@@ -101,6 +103,8 @@ export type ToolItem = {
   edits?: Array<ToolEdit>
   added?: number
   removed?: number
+  // Only set while the app runs; a reload drops it, and a call still running then never finishes.
+  startedAt?: number
 }
 
 export type ThinkingItem = { id: string; kind: 'thinking'; text: string }

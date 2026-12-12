@@ -153,6 +153,17 @@
   @apply flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-background/70 hover:text-foreground [&>svg]:size-3.5;
 }
 
+/* The pickers inside are shared with dialogs, so the statusline reshapes their buttons instead of each picker. */
+@utility statusline {
+  @apply flex h-[26px] min-w-0 shrink-0 items-stretch overflow-hidden border-t border-line font-mono text-[11.5px] text-muted-foreground;
+  & [data-slot='button'] {
+    @apply h-full max-w-56 gap-1.5 rounded-none px-2 font-mono text-[11.5px] font-normal text-fg2 hover:bg-raise hover:text-foreground;
+  }
+  & [data-slot='button'] svg {
+    @apply size-3;
+  }
+}
+
 @utility path-link {
   @apply cursor-pointer rounded-sm text-(--code-function) underline-offset-2 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring;
 }

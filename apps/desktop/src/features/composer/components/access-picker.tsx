@@ -17,9 +17,18 @@ import { ACCESS_OPTIONS } from '@/features/settings/constants'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useTranslate } from '@/lib/i18n'
 import type { Access } from '@/lib/ipc'
+import { cn } from '@/lib/utils'
 import { ChevronDownIcon } from 'lucide-react'
 
 type AccessPickerProps = { value: Access; onChange: (access: Access) => void; isCompact?: boolean }
+
+const AccessNotches = ({ level }: { level: number }) => (
+  <span aria-hidden className='flex h-2.5 shrink-0 items-stretch gap-px'>
+    {ACCESS_OPTIONS.map((option, index) => (
+      <span key={option.id} className={cn('w-[3px] bg-current', index > level && 'opacity-25')} />
+    ))}
+  </span>
+)
 
 export const AccessPicker = ({ value, onChange, isCompact }: AccessPickerProps) => {
   const { t } = useLingui()
@@ -43,8 +52,9 @@ export const AccessPicker = ({ value, onChange, isCompact }: AccessPickerProps) 
     onChange('full')
   }
 
-  const current = ACCESS_OPTIONS.find((option) => option.id === value) ?? ACCESS_OPTIONS[1]
-  const CurrentIcon = current.icon
+  const found = ACCESS_OPTIONS.findIndex((option) => option.id === value)
+  const level = found === -1 ? 1 : found
+  const current = ACCESS_OPTIONS[level] ?? ACCESS_OPTIONS[1]
   const currentLabel = translate(current.label)
   const label = t`Permissions: ${currentLabel}`
   const trigger = (
@@ -55,7 +65,7 @@ export const AccessPicker = ({ value, onChange, isCompact }: AccessPickerProps) 
         aria-label={label}
         className='text-muted-foreground hover:text-foreground'
       >
-        <CurrentIcon />
+        <AccessNotches level={level} />
         {isCompact ? null : (
           <>
             {currentLabel}

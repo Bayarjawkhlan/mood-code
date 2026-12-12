@@ -18,7 +18,7 @@ const composerTheme = EditorView.theme({
   '&': { maxHeight: '40vh', backgroundColor: 'transparent', color: 'var(--foreground)', fontSize: '14px' },
   '&.cm-focused': { outline: 'none' },
   '.cm-scroller': { overflow: 'auto', fontFamily: 'var(--font-sans)', lineHeight: '1.6' },
-  '.cm-content': { minHeight: '3.2em', padding: '0', caretColor: 'var(--code-cursor)', userSelect: 'text' },
+  '.cm-content': { minHeight: '1.6em', padding: '0', caretColor: 'var(--code-cursor)', userSelect: 'text' },
   '.cm-line': { padding: '0' },
   '.cm-placeholder': { color: 'var(--muted-foreground)' },
   '.cm-cursor, .cm-dropCursor': { borderLeftColor: 'var(--code-cursor)', borderLeftWidth: '2px' },
@@ -492,10 +492,10 @@ export const removeImageTokens = (view: EditorView, id: string) => {
 
 export const promptExtensions: Extension = [mentionHighlight, skillChips, fileChips, imageChips, composerTheme]
 
-// Above the composer theme, whose two-line min-height would leave a blank line under a one-line bubble.
+// Above the composer theme, so a sent prompt gets the ledger's prompt size and no scroll box.
 export const sentPromptTheme = Prec.highest(
   EditorView.theme({
-    '&': { maxHeight: 'none' },
+    '&': { maxHeight: 'none', fontSize: '15px', fontWeight: '500' },
     '.cm-scroller': { overflow: 'visible' },
     '.cm-content': { minHeight: '0', caretColor: 'transparent' }
   })

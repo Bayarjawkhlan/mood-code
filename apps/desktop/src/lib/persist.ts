@@ -230,6 +230,7 @@ const parseItem = (raw: unknown): ChatItem | null => {
         ...(raw.handoff === true && { handoff: true }),
         ...(raw.beforeHandoff === true && { beforeHandoff: true }),
         ...(raw.wake === true && { wake: true }),
+        ...(typeof raw.sentAt === 'number' && { sentAt: raw.sentAt }),
         ...(turn && { turn })
       }
     }

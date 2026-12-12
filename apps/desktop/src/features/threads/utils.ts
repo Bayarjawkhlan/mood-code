@@ -84,8 +84,6 @@ import type {
   ToolEdit
 } from '@/lib/ipc'
 import {
-  CARD_MIN_COLUMN_REM,
-  CARD_SIDE_REM,
   DELTA_FLUSH_MS,
   HANDOFF_COUNTDOWN_MS,
   LIMIT_RESUME_PROMPT,
@@ -533,7 +531,8 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
         name: event.name,
         detail: event.detail,
         output: null,
-        isError: false
+        isError: false,
+        startedAt: Date.now()
       })
       return
     case 'toolEdits':
@@ -787,6 +786,7 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
     images: prompt.images,
     messageId,
     fileSnapshot: { kind: 'none' },
+    sentAt: Date.now(),
     ...((origin === 'handoff' || draft) && { handoff: true }),
     ...(origin === 'wake' && { wake: true })
   }
@@ -1303,12 +1303,6 @@ export const useForkThread = (threadId: string) => {
     },
     [threadId, navigate]
   )
-}
-
-// `chatWidth` is the --chat-width value: a px length, or a percentage for the full width.
-export const hasRoomForCard = (width: number, chatWidth: string, rem: number) => {
-  const column = chatWidth.endsWith('px') ? Number.parseFloat(chatWidth) : Number.POSITIVE_INFINITY
-  return width - 2 * CARD_SIDE_REM * rem >= Math.min(column, CARD_MIN_COLUMN_REM * rem)
 }
 
 export const forkThread = async (threadId: string, fromItemId: string | null) => {

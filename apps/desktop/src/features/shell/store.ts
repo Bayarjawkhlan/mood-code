@@ -24,8 +24,6 @@ type LayoutStore = {
   rightSidebarWidth: number
   zoom: number
   isFullscreen: boolean
-  // Threads whose actions card has no room beside the chat, so their split header offers it as a popover.
-  threadCardOverflow: ReadonlyArray<string>
   toggleSidebar: () => void
   toggleRightSidebar: () => void
   showRightSidebar: (tab?: RightSidebarTabId) => void
@@ -39,7 +37,6 @@ type LayoutStore = {
   zoomBy: (steps: number) => void
   resetZoom: () => void
   setFullscreen: (isFullscreen: boolean) => void
-  setThreadCardOverflow: (threadId: string, isOverflowing: boolean) => void
 }
 
 export const useLayout = create<LayoutStore>()((set) => ({
@@ -54,7 +51,6 @@ export const useLayout = create<LayoutStore>()((set) => ({
   rightSidebarWidth: DEFAULT_RIGHT_SIDEBAR_WIDTH,
   zoom: 1,
   isFullscreen: false,
-  threadCardOverflow: [],
   toggleSidebar: () => set((state) => ({ sidebarOpen: !state.sidebarOpen })),
   toggleRightSidebar: () => set((state) => ({ rightSidebarOpen: !state.rightSidebarOpen })),
   showRightSidebar: (tab) =>
@@ -69,11 +65,5 @@ export const useLayout = create<LayoutStore>()((set) => ({
   setRightSidebarWidth: (rightSidebarWidth) => set({ rightSidebarWidth: Math.round(rightSidebarWidth) }),
   zoomBy: (steps) => set((state) => ({ zoom: steppedZoom(state.zoom, steps) })),
   resetZoom: () => set({ zoom: 1 }),
-  setFullscreen: (isFullscreen) => set({ isFullscreen }),
-  setThreadCardOverflow: (threadId, isOverflowing) =>
-    set((state) => ({
-      threadCardOverflow: isOverflowing
-        ? [...state.threadCardOverflow.filter((id) => id !== threadId), threadId]
-        : state.threadCardOverflow.filter((id) => id !== threadId)
-    }))
+  setFullscreen: (isFullscreen) => set({ isFullscreen })
 }))

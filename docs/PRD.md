@@ -91,10 +91,12 @@ Chromium runtimes. One Tauri app cuts that memory.
   **Restore files** box (checked) also resets the folder to that turn's snapshot (files created since are removed,
   git-ignored files stay); **Roll back to start** in the thread card and the thread's right-click menu does the same
   for the first prompt. Agents that cannot rewind their chat get **Restore files** only. Both are refused while a turn
-  runs; snapshots are deleted with the thread or its worktree. Messages and the
-  composer share one centred column per split; the thread's card (project, Project settings, Fork, branch, Commit &
-  push, Pull requests, changes) floats beside the chat in its split whenever it fits, else the split header's Thread
-  actions button opens it as a popover (specs `desktop/0026`, `desktop/0037`, `desktop/ui/0009`). A Claude or Codex
+  runs; snapshots are deleted with the thread or its worktree. A thread reads as a numbered ledger that fills its
+  split edge to edge (spec `desktop/0077`): each turn has a 52 px gutter with its number ("01") and send time, the
+  prompt as a `›` line, the work, the reply as plain prose and a mono footer with the turn's cost, its +/− line counts
+  and **Fork** and **Rewind** (Restore files for agents that cannot rewind). The thread's card (project, Project
+  settings, Fork, branch, Commit & push, Pull requests, changes) opens from the split header's Thread actions button
+  (specs `desktop/0026`, `desktop/0037`, `desktop/ui/0009`). A Claude or Codex
   turn stopped by a usage limit shows when the limit resets; the thread can resume on its own a minute after, and
   can snooze until then (spec `desktop/0018`). With a fallback chain set, the thread instead moves to the next account
   with room and continues: another account of the same CLI resumes the same session from a copy of its session file,
@@ -151,14 +153,15 @@ Chromium runtimes. One Tauri app cuts that memory.
   ("3 subagents", "2 working · 1 done", elapsed time, a status dot per avatar). A lone running subagent opens by
   itself; a card of two or more stays closed until clicked, so long batches don't push the chat away. Each entry shows
   its live activity and opens its sub-thread (spec `desktop/ui/0008`).
-- **Tool calls in the chat** (spec `desktop/ui/0010`): the tool calls between two agent messages fold into one quiet
-  line with each kind's icon and a plain sentence ("Used Sentry, ran 2 commands and changed 1 file", in German too);
-  a lone call shows as its own row. A running run stays folded and ends with what it is doing now and a spinner. Rows
-  open by kind: an edit shows an inline diff with its +/− line counts, a command its output and exit status, a read or
+- **Tool calls in the chat** (specs `desktop/ui/0010`, `desktop/0077`): the tool calls between two agent messages fold
+  into one mono summary ("Read 1 file · changed 3 files · running 1 command", in German too); a lone call shows as its
+  own row. A running run shows its rows as they come and folds once it ends. Each row is one mono line: a kind tag
+  (READ, LIST, EDIT, WRITE, DELETE, MOVE, CMD, SEARCH, WEB, TODO, TASK, MCP, TOOL, THINK), the target, +/− counts and a
+  check, `failed`, or a running timer. Rows open by kind: an edit shows an inline diff with its +/− line counts, a command its output and exit status, a read or
   search clickable paths, an MCP call pretty JSON. MCP servers show their name and, for about 70 well-known ones,
   their Simple Icons logo, else a plug. The agent's thinking (Claude, Codex, OpenCode, ACP agents) shows as dimmed
-  "Thought" rows. A finished turn folds everything before its final reply under "Worked for 1m 36s" (with its cost
-  when known), but a large in-between message such as a table stays open; the running turn and a turn that failed or
+  THINK rows. A finished turn folds everything before its final reply under "Worked 1m 36s · read 6 files · ran 4
+  commands", but a large in-between message such as a table stays open; the running turn and a turn that failed or
   asked a question stay open. Simulator tool calls keep their card. The phone app shows the same runs, rows, thoughts
   and fold, with a plug icon for every MCP server.
 - **Questions and approvals**: when the agent asks multiple-choice questions (Claude's `AskUserQuestion`, Codex's
@@ -167,13 +170,17 @@ Chromium runtimes. One Tauri app cuts that memory.
   and Submit (⌘↩) once every question has one; approvals offer Allow once, Allow for this thread or Deny, and typed
   text denies with that reason. The thread row shows Needs input; the transcript keeps a card of the answers, or says
   the questions went unanswered when the turn stopped (spec `desktop/0029`).
-- **Composer**: access level (Supervised, Auto-accept edits, Auto, Full access); branch
-  switcher; attach files and folders (folders outside the project only after a confirm); `/skill` chips. The text is
+- **Composer**: a `›` prompt line with attach, dictation and send (stop while a turn runs) at its end, the queued
+  prompts listed above it ("QUEUED 2", edit, reorder, Send now, remove), and "Working · 0:43 · ⌘. to stop" at the end
+  of the ledger while a turn runs. Under it a 26 px mono statusline (spec `desktop/0077`): the agent and model menu,
+  the project, the branch switcher, the access level as four notches with its name (Supervised, Auto-accept edits,
+  Auto, Full access), the prompt cache timer, the environment, and on the right the turn number and the thread's
+  cost. Attach files and folders (folders outside the project only after a confirm); `/skill` chips. The text is
   plain: `1. `, `- `, `> `, `#` and ` ``` ` stay as typed, with no lists, headings or code blocks, and is sent as
   written (spec `desktop/0038`). Each image gets a chip in the text where it was added, kept in step with the
   thumbnails (removing either removes both, undo brings it back) and sent as `[Image #N]` in text order. A sent prompt
   shows in the thread in a read-only composer view, as plain text with its chips, long ones collapsed; clicking any
-  image opens a full-window viewer with ←/→ (spec `desktop/0028`). In a Claude thread, a timer in the composer footer
+  image opens a full-window viewer with ←/→ (spec `desktop/0028`). In a Claude thread, a timer in the statusline
   counts down the 5 minutes the prompt cache stays warm after a turn ends, muted at 0:00 and hidden while a turn runs;
   Settings → Chat → Prompt cache, with a sentence on why the cache matters, turns it off (specs `desktop/0054`,
   `desktop/0059`).

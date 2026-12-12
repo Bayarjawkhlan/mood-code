@@ -1,6 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
-import { useLayout } from '@/features/shell/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { ThreadContextMenu } from '@/features/sidebar/components/thread-context-menu'
 import { ThreadCardButton } from '@/features/threads/components/thread-card-button'
@@ -19,7 +18,6 @@ export const SplitHeader = ({ split, index, isFocused, canClose }: SplitHeaderPr
 
   const thread = useWorkspace((state) => state.threads.find((item) => item.id === split.threadId))
   const location = useThreadLocation(split.threadId)
-  const hasCardButton = useLayout((state) => state.threadCardOverflow.includes(split.threadId))
   const close = useSplits((state) => state.close)
 
   if (!thread) return null
@@ -54,7 +52,7 @@ export const SplitHeader = ({ split, index, isFocused, canClose }: SplitHeaderPr
             <span className={cn('min-w-0 truncate font-medium', current)}>{thread.title}</span>
           )}
         </span>
-        {hasCardButton && !sub ? <ThreadCardButton threadId={thread.id} /> : null}
+        {sub ? null : <ThreadCardButton threadId={thread.id} />}
         {canClose ? (
           <IconTooltip label={t`Close split`} command='thread.closeSplit'>
             <button

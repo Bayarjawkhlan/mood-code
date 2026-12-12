@@ -36,7 +36,7 @@ msgstr "„{title}“, seine Sub-Threads und seine Durchlauf-Snapshots werden au
 msgid "“{title}”, its sub-threads and its turn snapshots are removed from Mood Code. The agent CLI keeps its own transcript files. This cannot be undone."
 msgstr "„{title}“, seine Sub-Threads und seine Durchlauf-Snapshots werden aus Mood Code entfernt. Die Agent-CLI behält ihre eigenen Transkriptdateien. Das lässt sich nicht rückgängig machen."
 
-#: src/features/threads/components/prompt-queue.tsx:142
+#: src/features/threads/components/prompt-queue.tsx:146
 msgid "(images only)"
 msgstr "(nur Bilder)"
 
@@ -77,7 +77,7 @@ msgid "{0, plural, one {level} other {levels}}"
 msgstr "{0, plural, one {Ebene} other {Ebenen}}"
 
 #. placeholder {0}: skipped.length
-#: src/features/threads/utils.ts:739
+#: src/features/threads/utils.ts:738
 msgid "{0, plural, one {This turn's snapshot leaves out # untracked file over 20 MB, so restoring files will not touch it: {names}} other {This turn's snapshot leaves out # untracked files over 20 MB, so restoring files will not touch them: {names}}}"
 msgstr "{0, plural, one {Der Snapshot dieses Durchlaufs lässt # ungetrackte Datei über 20 MB aus, Dateien wiederherstellen fasst sie also nicht an: {names}} other {Der Snapshot dieses Durchlaufs lässt # ungetrackte Dateien über 20 MB aus, Dateien wiederherstellen fasst sie also nicht an: {names}}}"
 
@@ -204,7 +204,7 @@ msgstr "{count, plural, one {# Datei wurde in diesem Durchlauf hier und auf {nam
 msgid "{count, plural, one {# folder} other {# folders}}"
 msgstr "{count, plural, one {# Ordner} other {# Ordner}}"
 
-#: src/features/threads/utils.ts:2082
+#: src/features/threads/utils.ts:2076
 msgid "{count, plural, one {# image} other {# images}}"
 msgstr "{count, plural, one {# Bild} other {# Bilder}}"
 
@@ -240,7 +240,7 @@ msgstr "{count, plural, one {# nicht gemergter Commit} other {# nicht gemergte C
 msgid "{count, plural, one {Added {first}} other {Added # themes: {list}}}"
 msgstr "{count, plural, one {{first} hinzugefügt} other {# Themes hinzugefügt: {list}}}"
 
-#: src/features/threads/tool-runs.ts:169
+#: src/features/threads/tool-runs.ts:198
 msgid "{count, plural, one {changed # file} other {changed # files}}"
 msgstr "{count, plural, one {# Datei geändert} other {# Dateien geändert}}"
 
@@ -248,9 +248,17 @@ msgstr "{count, plural, one {# Datei geändert} other {# Dateien geändert}}"
 msgid "{count, plural, one {Deleted # worktree} other {Deleted # worktrees}}"
 msgstr "{count, plural, one {# Worktree gelöscht} other {# Worktrees gelöscht}}"
 
-#: src/features/threads/tool-runs.ts:173
+#: src/features/threads/tool-runs.ts:227
+msgid "{count, plural, one {editing # file} other {editing # files}}"
+msgstr "{count, plural, one {bearbeitet # Datei} other {bearbeitet # Dateien}}"
+
+#: src/features/threads/tool-runs.ts:202
 msgid "{count, plural, one {fetched # page} other {fetched # pages}}"
 msgstr "{count, plural, one {# Seite abgerufen} other {# Seiten abgerufen}}"
+
+#: src/features/threads/tool-runs.ts:232
+msgid "{count, plural, one {fetching # page} other {fetching # pages}}"
+msgstr "{count, plural, one {lädt # Seite} other {lädt # Seiten}}"
 
 #: src/features/skills/components/install-dialog.tsx:175
 msgid "{count, plural, one {Install # skill} other {Install # skills}}"
@@ -260,7 +268,7 @@ msgstr "{count, plural, one {# Skill installieren} other {# Skills installieren}
 msgid "{count, plural, one {Installed # skill to {target}} other {Installed # skills to {target}}}"
 msgstr "{count, plural, one {# Skill in {target} installiert} other {# Skills in {target} installiert}}"
 
-#: src/features/threads/tool-runs.ts:167
+#: src/features/threads/tool-runs.ts:196
 msgid "{count, plural, one {listed # folder} other {listed # folders}}"
 msgstr "{count, plural, one {# Ordner aufgelistet} other {# Ordner aufgelistet}}"
 
@@ -268,31 +276,47 @@ msgstr "{count, plural, one {# Ordner aufgelistet} other {# Ordner aufgelistet}}
 msgid "{count, plural, one {Move # item to the Trash?} other {Move # items to the Trash?}}"
 msgstr "{count, plural, one {# Objekt in den Papierkorb legen?} other {# Objekte in den Papierkorb legen?}}"
 
-#: src/features/threads/tool-runs.ts:163
+#: src/features/threads/tool-runs.ts:192
 msgid "{count, plural, one {ran # command} other {ran # commands}}"
 msgstr "{count, plural, one {# Befehl ausgeführt} other {# Befehle ausgeführt}}"
 
-#: src/features/threads/tool-runs.ts:165
+#: src/features/threads/tool-runs.ts:194
 msgid "{count, plural, one {read # file} other {read # files}}"
 msgstr "{count, plural, one {# Datei gelesen} other {# Dateien gelesen}}"
 
-#: src/features/threads/tool-runs.ts:171
+#: src/features/threads/tool-runs.ts:225
+msgid "{count, plural, one {reading # file} other {reading # files}}"
+msgstr "{count, plural, one {liest # Datei} other {liest # Dateien}}"
+
+#: src/features/threads/tool-runs.ts:234
+msgid "{count, plural, one {running # agent} other {running # agents}}"
+msgstr "{count, plural, one {# Agent läuft} other {# Agenten laufen}}"
+
+#: src/features/threads/tool-runs.ts:222
+msgid "{count, plural, one {running # command} other {running # commands}}"
+msgstr "{count, plural, one {# Befehl läuft} other {# Befehle laufen}}"
+
+#: src/features/threads/tool-runs.ts:241
+msgid "{count, plural, one {running # tool} other {running # tools}}"
+msgstr "{count, plural, one {# Tool läuft} other {# Tools laufen}}"
+
+#: src/features/threads/tool-runs.ts:200
 msgid "{count, plural, one {searched # time} other {searched # times}}"
 msgstr "{count, plural, one {einmal gesucht} other {# Mal gesucht}}"
 
-#: src/features/threads/tool-runs.ts:175
+#: src/features/threads/tool-runs.ts:204
 msgid "{count, plural, one {searched the web} other {searched the web # times}}"
 msgstr "{count, plural, one {im Web gesucht} other {# Mal im Web gesucht}}"
 
-#: src/features/threads/tool-runs.ts:179
+#: src/features/threads/tool-runs.ts:208
 msgid "{count, plural, one {started # agent} other {started # agents}}"
 msgstr "{count, plural, one {# Agent gestartet} other {# Agenten gestartet}}"
 
-#: src/features/threads/tool-runs.ts:185
+#: src/features/threads/tool-runs.ts:214
 msgid "{count, plural, one {used # tool} other {used # tools}}"
 msgstr "{count, plural, one {# Tool verwendet} other {# Tools verwendet}}"
 
-#: src/features/threads/utils.ts:2145
+#: src/features/threads/utils.ts:2139
 msgid "{count} done"
 msgstr "{count} fertig"
 
@@ -300,15 +324,15 @@ msgstr "{count} fertig"
 msgid "{count} earlier items are only on {name}."
 msgstr "{count} frühere Einträge gibt es nur auf {name}."
 
-#: src/features/threads/utils.ts:2147
+#: src/features/threads/utils.ts:2141
 msgid "{count} failed"
 msgstr "{count} fehlgeschlagen"
 
-#: src/features/threads/utils.ts:2149
+#: src/features/threads/utils.ts:2143
 msgid "{count} stopped"
 msgstr "{count} gestoppt"
 
-#: src/features/threads/utils.ts:2143
+#: src/features/threads/utils.ts:2137
 msgid "{count} working"
 msgstr "{count} arbeiten"
 
@@ -366,7 +390,7 @@ msgstr "{downloaded} von {total}"
 msgid "{duration} ago"
 msgstr "vor {duration}"
 
-#: src/features/threads/components/tool-run.tsx:206
+#: src/features/threads/components/tool-run.tsx:184
 msgid "{failed, plural, one {# failed} other {# failed}}"
 msgstr "{failed, plural, one {# fehlgeschlagen} other {# fehlgeschlagen}}"
 
@@ -390,17 +414,9 @@ msgstr "{flagged, plural, one {# Skript zu prüfen} other {# Skripte zu prüfen}
 msgid "{free} GB free · {cores}"
 msgstr "{free} GB frei · {cores}"
 
-#: src/features/threads/utils.ts:1737
+#: src/features/threads/utils.ts:1731
 msgid "{fromName} hit its usage limit. Switched to {toName} · {model}"
 msgstr "{fromName} hat sein Nutzungslimit erreicht. Gewechselt zu {toName} · {model}"
-
-#: src/features/threads/tool-runs.ts:196
-msgid "{head} and {last}"
-msgstr "{head} und {last}"
-
-#: src/features/threads/tool-runs.ts:195
-msgid "{head}, {text}"
-msgstr "{head}, {text}"
 
 #: src/features/skills/components/install-review.tsx:103
 msgid "{hidden, plural, one {and # more file} other {and # more files}}"
@@ -432,7 +448,7 @@ msgstr "{id} ist bereits in der Liste"
 msgid "{imported, plural, one {Imported # paused schedule} other {Imported # paused schedules}}"
 msgstr "{imported, plural, one {# pausierter Zeitplan importiert} other {# pausierte Zeitpläne importiert}}"
 
-#: src/features/threads/utils.ts:1390
+#: src/features/threads/utils.ts:1384
 msgid "{instanceName} cannot take over a running thread; start a new thread to use it"
 msgstr "{instanceName} kann einen laufenden Thread nicht übernehmen; starte einen neuen Thread, um sie zu nutzen"
 
@@ -731,6 +747,10 @@ msgstr "{sessions} · API-Schätzung"
 msgid "{sharedBy, plural, one {Shared by # thread} other {Shared by # threads}}"
 msgstr "{sharedBy, plural, one {Von # Thread geteilt} other {Von # Threads geteilt}}"
 
+#: src/features/threads/components/chat-transcript.tsx:359
+msgid "{shortcut} to stop"
+msgstr "{shortcut} zum Stoppen"
+
 #: src/features/issues/components/issues-dialog.tsx:205
 #: src/features/pull-requests/components/pr-list.tsx:206
 msgid "{shown} of {total}"
@@ -761,7 +781,7 @@ msgstr "{size} px"
 msgid "{skipped, plural, one {# skipped} other {# skipped}}"
 msgstr "{skipped, plural, one {# übersprungen} other {# übersprungen}}"
 
-#: src/features/threads/utils.ts:1347
+#: src/features/threads/utils.ts:1341
 msgid "{sourceTitle} (fork)"
 msgstr "{sourceTitle} (Fork)"
 
@@ -859,7 +879,7 @@ msgstr "{toolName} in <0>{folder}</0> bleibt"
 msgid "{total} total"
 msgstr "{total} gesamt"
 
-#: src/features/threads/components/cache-countdown.tsx:53
+#: src/features/threads/components/cache-countdown.tsx:52
 msgid "{TTL_MINUTES, plural, one {Prompt cache stays warm for # minute after the last turn} other {Prompt cache stays warm for # minutes after the last turn}}"
 msgstr "{TTL_MINUTES, plural, one {Der Prompt-Cache bleibt nach dem letzten Durchlauf # Minute warm} other {Der Prompt-Cache bleibt nach dem letzten Durchlauf # Minuten warm}}"
 
@@ -1296,7 +1316,7 @@ msgstr "Eine Übersicht der Release-Risiken aus dem aktuellen Stand."
 msgid "a removed environment"
 msgstr "einer entfernten Umgebung"
 
-#: src/lib/persist.ts:680
+#: src/lib/persist.ts:681
 msgid "A removed project"
 msgstr "Ein entferntes Projekt"
 
@@ -1376,7 +1396,7 @@ msgstr "Akzent"
 msgid "Access"
 msgstr "Zugriff"
 
-#: src/features/composer/components/access-picker.tsx:88
+#: src/features/composer/components/access-picker.tsx:98
 #: src/features/settings/components/project-page.tsx:156
 #: src/features/settings/constants.ts:367
 msgid "Access level"
@@ -1602,7 +1622,6 @@ msgid "After creating it. Otherwise a notice links to it."
 msgstr "Nach dem Erstellen. Sonst verlinkt ein Hinweis darauf."
 
 #: src/features/schedules/components/schedule-detail.tsx:94
-#: src/features/threads/tool-runs.ts:266
 msgid "Agent"
 msgstr "Agent"
 
@@ -1695,7 +1714,7 @@ msgstr "Alle Plugins"
 #: src/features/sidebar/components/project-filter.tsx:75
 #: src/features/sidebar/components/project-filter.tsx:111
 #: src/features/skills/components/skill-filters.tsx:82
-#: src/lib/persist.ts:679
+#: src/lib/persist.ts:680
 msgid "All projects"
 msgstr "Alle Projekte"
 
@@ -1883,7 +1902,7 @@ msgstr "Archiviert"
 msgid "Ask"
 msgstr "Fragen"
 
-#: src/features/threads/constants.ts:13
+#: src/features/threads/constants.ts:14
 msgid "Ask a side question without interrupting the turn"
 msgstr "Stelle eine Zwischenfrage, ohne den Durchlauf zu unterbrechen"
 
@@ -1936,7 +1955,7 @@ msgstr "bei Minute"
 msgid "At most {MAX_CUSTOM_ADDRESSES} addresses"
 msgstr "Höchstens {MAX_CUSTOM_ADDRESSES} Adressen"
 
-#: src/features/composer/components/composer.tsx:474
+#: src/features/composer/components/composer.tsx:478
 msgid "Attach"
 msgstr "Anhängen"
 
@@ -1944,7 +1963,7 @@ msgstr "Anhängen"
 msgid "Attach files"
 msgstr "Dateien anhängen"
 
-#: src/features/composer/components/composer.tsx:468
+#: src/features/composer/components/composer.tsx:472
 msgid "Attach files or a folder"
 msgstr "Dateien oder einen Ordner anhängen"
 
@@ -2158,6 +2177,10 @@ msgstr "In Mood Code enthalten"
 msgid "by {author} · updated {age}"
 msgstr "von {author} · aktualisiert {age}"
 
+#: src/features/threads/components/cache-countdown.tsx:47
+msgid "cache {countdown}"
+msgstr "Cache {countdown}"
+
 #: src/features/usage/constants.ts:25
 msgid "Cache read"
 msgstr "Cache-Lesen"
@@ -2183,7 +2206,7 @@ msgid "Can’t hear {languageName}, the dictation language."
 msgstr "Versteht {languageName}, die Diktiersprache, nicht."
 
 #: src/features/activity/components/stop-dialog.tsx:45
-#: src/features/composer/components/access-picker.tsx:123
+#: src/features/composer/components/access-picker.tsx:133
 #: src/features/editor/components/save-changes-dialog.tsx:76
 #: src/features/environments/components/add-environment-dialog.tsx:351
 #: src/features/environments/components/add-project-dialog.tsx:222
@@ -2622,7 +2645,7 @@ msgstr "Klicke ein Tastenkürzel an und drücke dann die neuen Tasten. Für ein 
 msgid "Click Allow on {0} if it shows this Mac’s key:"
 msgstr "Klicke auf {0} auf Erlauben, wenn dort der Schlüssel dieses Macs steht:"
 
-#: src/features/threads/components/prompt-queue.tsx:137
+#: src/features/threads/components/prompt-queue.tsx:141
 msgid "Click to edit"
 msgstr "Zum Bearbeiten klicken"
 
@@ -2696,8 +2719,8 @@ msgid "Close settings"
 msgstr "Einstellungen schließen"
 
 #: src/features/shortcuts/commands.ts:328
-#: src/features/splits/components/split-header.tsx:59
-#: src/features/splits/components/split-header.tsx:62
+#: src/features/splits/components/split-header.tsx:57
+#: src/features/splits/components/split-header.tsx:60
 #: src/features/threads/components/thread-actions-menu.tsx:187
 msgid "Close split"
 msgstr "Split schließen"
@@ -2764,6 +2787,10 @@ msgstr "Als nicht geplant geschlossen"
 #: src/features/pull-requests/utils.ts:162
 msgid "Closing…"
 msgstr "Wird geschlossen…"
+
+#: src/features/threads/constants.ts:50
+msgid "CMD"
+msgstr "CMD"
 
 #: src/features/pull-requests/components/pr-detail.tsx:158
 #: src/features/workspace/constants.ts:91
@@ -3187,6 +3214,10 @@ msgstr "Kosten"
 msgid "Cost by type"
 msgstr "Kosten nach Art"
 
+#: src/features/threads/components/statusline.tsx:46
+msgid "Cost of this thread so far"
+msgstr "Bisherige Kosten dieses Threads"
+
 #: src/features/settings/components/custom-agent-form.tsx:58
 msgid "Could not add the agent"
 msgstr "Agent konnte nicht hinzugefügt werden"
@@ -3204,7 +3235,7 @@ msgstr "Das Telefon konnte nicht beantwortet werden"
 msgid "Could not answer: {reason}"
 msgstr "Antworten fehlgeschlagen: {reason}"
 
-#: src/features/threads/utils.ts:1408
+#: src/features/threads/utils.ts:1402
 msgid "Could not apply the model options: {reason}"
 msgstr "Modelloptionen konnten nicht angewendet werden: {reason}"
 
@@ -3329,7 +3360,7 @@ msgstr "{name} konnte nicht zurückgesetzt werden"
 msgid "Could not find the definition: {reason}"
 msgstr "Die Definition wurde nicht gefunden: {reason}"
 
-#: src/features/threads/utils.ts:1370
+#: src/features/threads/utils.ts:1364
 msgid "Could not fork: {reason}"
 msgstr "Forken fehlgeschlagen: {reason}"
 
@@ -3337,8 +3368,8 @@ msgstr "Forken fehlgeschlagen: {reason}"
 msgid "Could not format {file}"
 msgstr "{file} konnte nicht formatiert werden"
 
-#: src/features/threads/utils.ts:1836
-#: src/features/threads/utils.ts:1911
+#: src/features/threads/utils.ts:1830
+#: src/features/threads/utils.ts:1905
 msgid "Could not hand the thread over: {reason}"
 msgstr "Der Thread konnte nicht übergeben werden: {reason}"
 
@@ -3516,7 +3547,7 @@ msgstr "Zeitplan konnte nicht gespeichert werden: {detail}"
 msgid "Could not save: {reason}"
 msgstr "Speichern fehlgeschlagen: {reason}"
 
-#: src/features/threads/utils.ts:1647
+#: src/features/threads/utils.ts:1641
 msgid "Could not schedule the resume: {reason}"
 msgstr "Fortsetzen konnte nicht geplant werden: {reason}"
 
@@ -3524,7 +3555,7 @@ msgstr "Fortsetzen konnte nicht geplant werden: {reason}"
 msgid "Could not shut down {name}"
 msgstr "{name} konnte nicht heruntergefahren werden"
 
-#: src/features/threads/utils.ts:754
+#: src/features/threads/utils.ts:753
 msgid "Could not snapshot the files before this prompt"
 msgstr "Dateien vor diesem Prompt konnten nicht gesichert werden"
 
@@ -3545,15 +3576,15 @@ msgstr "Terminal konnte nicht gestartet werden"
 msgid "Could not stop it: {reason}"
 msgstr "Konnte nicht gestoppt werden: {reason}"
 
-#: src/features/threads/utils.ts:763
+#: src/features/threads/utils.ts:762
 msgid "Could not stop: {reason}"
 msgstr "Stoppen fehlgeschlagen: {reason}"
 
-#: src/features/threads/utils.ts:1963
+#: src/features/threads/utils.ts:1957
 msgid "Could not switch back"
 msgstr "Zurückwechseln fehlgeschlagen"
 
-#: src/features/threads/utils.ts:1398
+#: src/features/threads/utils.ts:1392
 msgid "Could not switch instances: {reason}"
 msgstr "Instanz konnte nicht gewechselt werden: {reason}"
 
@@ -3874,6 +3905,10 @@ msgctxt "key"
 msgid "Delete"
 msgstr "Rückschritt"
 
+#: src/features/threads/constants.ts:55
+msgid "DELETE"
+msgstr "LÖSCHEN"
+
 #. placeholder {0}: thread.title
 #: src/features/settings/components/archive-section.tsx:134
 msgid "Delete {0}"
@@ -3977,10 +4012,6 @@ msgstr "Löschen…"
 #: src/features/git/constants.ts:19
 msgid "deleted"
 msgstr "gelöscht"
-
-#: src/features/threads/tool-runs.ts:254
-msgid "Deleted"
-msgstr "Gelöscht"
 
 #. placeholder {0}: instance.displayName
 #: src/features/settings/components/provider-detail.tsx:122
@@ -4201,7 +4232,8 @@ msgstr "Nicht speichern"
 #: src/features/schedules/utils.ts:107
 #: src/features/settings/components/add-provider-dialog.tsx:348
 #: src/features/sidebar/components/customize-sidebar-dialog.tsx:69
-#: src/features/threads/constants.ts:24
+#: src/features/threads/components/tool-run.tsx:89
+#: src/features/threads/constants.ts:28
 msgid "Done"
 msgstr "Fertig"
 
@@ -4279,8 +4311,8 @@ msgid "Drag {name} to reorder"
 msgstr "{name} zum Sortieren ziehen"
 
 #: src/features/formatter/components/custom-formatter-list.tsx:92
-#: src/features/threads/components/prompt-queue.tsx:109
-#: src/features/threads/components/prompt-queue.tsx:112
+#: src/features/threads/components/prompt-queue.tsx:113
+#: src/features/threads/components/prompt-queue.tsx:116
 msgid "Drag to reorder"
 msgstr "Zum Sortieren ziehen"
 
@@ -4313,10 +4345,14 @@ msgstr "Jedes Telefon und jeder Desktop wird einmal gekoppelt; Widerrufen trennt
 #: src/features/schedules/components/schedule-panel.tsx:57
 #: src/features/scripts/components/script-list.tsx:51
 #: src/features/themes/components/theme-picker.tsx:192
-#: src/features/threads/components/prompt-queue.tsx:164
-#: src/features/threads/components/prompt-queue.tsx:169
+#: src/features/threads/components/prompt-queue.tsx:168
+#: src/features/threads/components/prompt-queue.tsx:173
 msgid "Edit"
 msgstr "Bearbeiten"
+
+#: src/features/threads/constants.ts:53
+msgid "EDIT"
+msgstr "ÄNDERN"
 
 #: src/features/formatter/components/custom-formatter-list.tsx:118
 #: src/features/scripts/components/script-list.tsx:54
@@ -4360,14 +4396,6 @@ msgstr "Theme bearbeiten"
 #: src/features/scripts/components/script-list.tsx:107
 msgid "Edit…"
 msgstr "Bearbeiten…"
-
-#: src/features/threads/tool-runs.ts:250
-msgid "Edited"
-msgstr "Bearbeitet"
-
-#: src/features/threads/tool-runs.ts:220
-msgid "Editing {name}"
-msgstr "Bearbeite {name}"
 
 #: src/features/settings/constants.ts:656
 #: src/features/shortcuts/constants.ts:10
@@ -4432,7 +4460,7 @@ msgstr "Enter"
 msgid "Enter for a new line"
 msgstr "Enter für neue Zeile"
 
-#: src/lib/persist.ts:681
+#: src/lib/persist.ts:682
 msgid "Entries that could not be read"
 msgstr "Einträge, die nicht gelesen werden konnten"
 
@@ -4565,7 +4593,7 @@ msgstr "Extrahoch"
 
 #: src/features/sidebar/utils.ts:99
 #: src/features/simulators/components/simulator-tool-card.tsx:75
-#: src/features/threads/components/tool-run.tsx:161
+#: src/features/threads/components/tool-run.tsx:85
 msgid "failed"
 msgstr "fehlgeschlagen"
 
@@ -4574,8 +4602,8 @@ msgstr "fehlgeschlagen"
 #: src/features/pull-requests/constants.ts:58
 #: src/features/schedules/utils.ts:109
 #: src/features/threads/components/tool-call-content.tsx:31
-#: src/features/threads/constants.ts:25
-#: src/features/threads/utils.ts:1453
+#: src/features/threads/constants.ts:29
+#: src/features/threads/utils.ts:1447
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
@@ -4629,14 +4657,6 @@ msgstr "feat(scope): what changed"
 #: src/features/settings/constants.ts:522
 msgid "Fetch first, then branch from the base branch’s tip on the remote. Without a remote, or offline, the local branch is used."
 msgstr "Erst fetchen, dann vom neuesten Stand des Basis-Branches auf dem Remote abzweigen. Ohne Remote oder offline wird der lokale Branch genutzt."
-
-#: src/features/threads/tool-runs.ts:260
-msgid "Fetched"
-msgstr "Abgerufen"
-
-#: src/features/threads/tool-runs.ts:224
-msgid "Fetching {target}"
-msgstr "Rufe {target} ab"
 
 #: src/features/skills/components/install-dialog.tsx:233
 msgid "Fetching…"
@@ -4702,7 +4722,7 @@ msgstr "einzuschließende Dateien (z. B. src, *.ts)"
 msgid "Files to include and exclude"
 msgstr "Dateien ein- und ausschließen"
 
-#: src/features/composer/components/composer.tsx:487
+#: src/features/composer/components/composer.tsx:491
 msgid "Files…"
 msgstr "Dateien…"
 
@@ -4782,7 +4802,7 @@ msgstr "Sitzungen finden"
 msgid "Finish later"
 msgstr "Später beenden"
 
-#: src/features/threads/utils.ts:1453
+#: src/features/threads/utils.ts:1447
 msgid "Finished"
 msgstr "Fertig"
 
@@ -4826,7 +4846,7 @@ msgstr "Ordnername"
 msgid "Folder the schedule runs in"
 msgstr "Ordner, in dem der Zeitplan läuft"
 
-#: src/features/composer/components/composer.tsx:491
+#: src/features/composer/components/composer.tsx:495
 msgid "Folder…"
 msgstr "Ordner…"
 
@@ -4855,8 +4875,11 @@ msgstr "Vergisst die in den Terminals von Mood Code ausgeführten Befehle in die
 msgid "Forget the commands run in Mood Code’s terminals, for all projects."
 msgstr "Vergisst die in den Terminals von Mood Code ausgeführten Befehle, für alle Projekte."
 
-#: src/features/threads/components/chat-transcript.tsx:171
-#: src/features/threads/components/chat-transcript.tsx:190
+#: src/features/threads/components/chat-transcript.tsx:237
+msgid "Fork"
+msgstr "Fork"
+
+#: src/features/threads/components/chat-transcript.tsx:235
 msgid "Fork from here"
 msgstr "Ab hier forken"
 
@@ -5192,7 +5215,7 @@ msgstr "Grün"
 msgid "Hand-off message"
 msgstr "Übergabenachricht"
 
-#: src/features/threads/components/chat-items.tsx:90
+#: src/features/threads/components/chat-items.tsx:63
 msgid "Hand-off sent to the new agent"
 msgstr "Übergabe an den neuen Agenten gesendet"
 
@@ -5200,7 +5223,7 @@ msgstr "Übergabe an den neuen Agenten gesendet"
 msgid "Hand-off to <0>{target}</0>"
 msgstr "Übergabe an <0>{target}</0>"
 
-#: src/features/threads/utils.ts:613
+#: src/features/threads/utils.ts:612
 msgid "Has a question for you"
 msgstr "Hat eine Frage an dich"
 
@@ -5944,7 +5967,7 @@ msgstr "Terminal beenden"
 msgid "Kill Terminal"
 msgstr "Terminal beenden"
 
-#: src/lib/persist.ts:677
+#: src/lib/persist.ts:678
 msgid "Kind"
 msgstr "Art"
 
@@ -6095,6 +6118,10 @@ msgstr "Link"
 msgid "Linter"
 msgstr "Linter"
 
+#: src/features/threads/constants.ts:52
+msgid "LIST"
+msgstr "LISTE"
+
 #: src/features/schedules/constants.ts:150
 msgid "List merged or abandoned branches to delete."
 msgstr "Listet zusammengeführte oder verwaiste Branches zum Löschen auf."
@@ -6106,10 +6133,6 @@ msgstr "Listet veraltete Pakete und sichere Upgrades auf."
 #: src/features/simulators/constants.ts:58
 msgid "List simulators"
 msgstr "Simulatoren auflisten"
-
-#: src/features/threads/tool-runs.ts:248
-msgid "Listed"
-msgstr "Aufgelistet"
 
 #: src/features/remote/components/devices-section.tsx:230
 msgid "Listen on"
@@ -6269,6 +6292,10 @@ msgstr "Material (eingebaut)"
 #: src/features/models/constants.ts:48
 msgid "Max"
 msgstr "Max"
+
+#: src/features/threads/constants.ts:62
+msgid "MCP"
+msgstr "MCP"
 
 #: src/features/models/constants.ts:45
 msgid "Medium"
@@ -6533,7 +6560,7 @@ msgstr "Mood Code vergisst die Befehle, die in seinen Terminals {where} ausgefü
 msgid "Mood Code is up to date."
 msgstr "Mood Code ist auf dem neuesten Stand."
 
-#: src/lib/persist.ts:674
+#: src/lib/persist.ts:675
 msgid "Mood Code no longer has saved prompts. These are the ones you had, kept here so none are lost."
 msgstr "Mood Code hat keine gespeicherten Prompts mehr. Hier stehen deine bisherigen, damit keiner verloren geht."
 
@@ -6621,6 +6648,10 @@ msgstr "die meiste verbleibende Nutzung der {provider}-Konten"
 msgid "Mouse and clipboard"
 msgstr "Maus und Zwischenablage"
 
+#: src/features/threads/constants.ts:56
+msgid "MOVE"
+msgstr "VERSCH."
+
 #: src/features/files/components/trash-dialog.tsx:31
 msgid "Move “{name}” to the Trash?"
 msgstr "„{name}“ in den Papierkorb legen?"
@@ -6686,10 +6717,6 @@ msgstr "In den Papierkorb legen"
 msgid "Move up"
 msgstr "Nach oben"
 
-#: src/features/threads/tool-runs.ts:256
-msgid "Moved"
-msgstr "Verschoben"
-
 #: src/features/memory/utils.ts:367
 msgid "Moved “{title}” to the Trash"
 msgstr "„{title}“ in den Papierkorb gelegt"
@@ -6741,7 +6768,7 @@ msgstr "{toolNames} braucht {name}. Installiere es und prüfe dann erneut."
 msgid "Needs approval"
 msgstr "Genehmigung nötig"
 
-#: src/features/threads/utils.ts:1480
+#: src/features/threads/utils.ts:1474
 msgid "Needs approval: {tool}"
 msgstr "Braucht Genehmigung: {tool}"
 
@@ -7102,7 +7129,7 @@ msgstr "Noch keine Favoriten. Markiere ein Modell mit einem Stern, um es hier zu
 msgid "No file open"
 msgstr "Keine Datei geöffnet"
 
-#: src/features/threads/utils.ts:257
+#: src/features/threads/utils.ts:255
 #: src/features/threads/utils.ts:1215
 msgid "No file snapshot for this prompt"
 msgstr "Kein Datei-Snapshot für diesen Prompt"
@@ -7216,7 +7243,7 @@ msgstr "Kein Präfix"
 #: src/features/sidebar/components/rail-projects.tsx:102
 #: src/features/sidebar/components/rail-thread-row.tsx:69
 #: src/features/sidebar/components/thread-hover-card.tsx:79
-#: src/features/splits/components/split-header.tsx:36
+#: src/features/splits/components/split-header.tsx:34
 #: src/features/splits/components/split-thread-picker.tsx:46
 #: src/features/splits/components/split-thread-picker.tsx:80
 #: src/features/workspace/utils.ts:362
@@ -7651,7 +7678,7 @@ msgstr "Nur wenn Mood Code im Hintergrund ist"
 #: src/features/orchestration/components/thread-result-card.tsx:29
 #: src/features/sidebar/components/rail-nav.tsx:198
 #: src/features/simulators/components/device-row.tsx:101
-#: src/features/threads/utils.ts:1443
+#: src/features/threads/utils.ts:1437
 msgid "Open"
 msgstr "Öffnen"
 
@@ -7914,6 +7941,10 @@ msgstr "Andere"
 msgid "Other apps"
 msgstr "Andere Apps"
 
+#: src/features/threads/components/thread-composer.tsx:117
+msgid "Other computer"
+msgstr "Anderer Computer"
+
 #: src/features/settings/components/font-picker.tsx:60
 msgid "Other fonts"
 msgstr "Weitere Schriften"
@@ -8073,6 +8104,10 @@ msgstr "Pausieren"
 msgid "Paused"
 msgstr "Pausiert"
 
+#: src/features/threads/components/prompt-queue.tsx:94
+msgid "paused until you send"
+msgstr "pausiert, bis du sendest"
+
 #: src/features/schedules/components/schedule-detail.tsx:41
 msgid "Paused; nothing runs until you resume it."
 msgstr "Pausiert; nichts läuft, bis du ihn fortsetzt."
@@ -8090,7 +8125,7 @@ msgctxt "key"
 msgid "Period"
 msgstr "Punkt"
 
-#: src/features/composer/components/access-picker.tsx:80
+#: src/features/composer/components/access-picker.tsx:90
 #: src/features/settings/constants.ts:1037
 msgid "Permissions"
 msgstr "Berechtigungen"
@@ -8099,7 +8134,7 @@ msgstr "Berechtigungen"
 msgid "permissions privacy security microphone camera screen recording accessibility full disk access automation local network firewall developer mode symlinks kvm emulator portal grant allow"
 msgstr "berechtigungen datenschutz sicherheit mikrofon kamera bildschirmaufnahme bedienungshilfen festplattenvollzugriff automation lokales netzwerk firewall entwicklermodus symlinks emulator erlauben"
 
-#: src/features/composer/components/access-picker.tsx:49
+#: src/features/composer/components/access-picker.tsx:59
 msgid "Permissions: {currentLabel}"
 msgstr "Berechtigungen: {currentLabel}"
 
@@ -8315,6 +8350,7 @@ msgstr "Programme wie tmux, Neovim und solche über SSH können die Zwischenabla
 #: src/features/skills/components/install-dialog.tsx:202
 #: src/features/skills/components/skill-filters.tsx:77
 #: src/features/skills/components/skill-filters.tsx:79
+#: src/features/threads/components/thread-composer.tsx:160
 msgid "Project"
 msgstr "Projekt"
 
@@ -8366,8 +8402,8 @@ msgstr "Projekte"
 msgid "Projects on this Mac"
 msgstr "Projekte auf diesem Mac"
 
-#: src/features/threads/utils.ts:2081
-#: src/lib/persist.ts:675
+#: src/features/threads/utils.ts:2075
+#: src/lib/persist.ts:676
 msgid "Prompt"
 msgstr "Prompt"
 
@@ -8498,32 +8534,28 @@ msgstr "Steht vor jedem neuen Worktree-Branch, wie in mood/fix-login. Leer lasse
 msgid "Question {position}"
 msgstr "Frage {position}"
 
-#: src/features/threads/components/chat-items.tsx:142
+#: src/features/threads/components/chat-items.tsx:130
 #: src/features/threads/components/request-panel.tsx:186
 msgid "Questions"
 msgstr "Fragen"
 
-#: src/features/composer/components/composer.tsx:515
+#: src/features/composer/components/composer.tsx:511
 msgid "Queue"
 msgstr "Einreihen"
 
-#: src/features/threads/components/thread-composer.tsx:117
+#: src/features/threads/components/thread-composer.tsx:128
 msgid "Queue a follow-up. {sendKey} adds it to the list"
 msgstr "Folge-Prompt einreihen. {sendKey} fügt ihn der Liste hinzu"
 
-#: src/features/composer/components/composer.tsx:525
+#: src/features/composer/components/composer.tsx:521
 msgid "Queue message"
 msgstr "Nachricht einreihen"
 
 #: src/features/threads/components/prompt-queue.tsx:89
-msgid "Queued · {queued}"
-msgstr "In Warteschlange · {queued}"
+msgid "Queued"
+msgstr "Wartend"
 
-#: src/features/threads/components/prompt-queue.tsx:91
-msgid "Queued · {queued}<0> · paused until you send</0>"
-msgstr "In Warteschlange · {queued}<0> · pausiert bis zum Senden</0>"
-
-#: src/features/threads/components/prompt-queue.tsx:130
+#: src/features/threads/components/prompt-queue.tsx:134
 msgid "Queued prompt"
 msgstr "Prompt in Warteschlange"
 
@@ -8575,9 +8607,12 @@ msgid "Re-running failed checks…"
 msgstr "Fehlgeschlagene Checks werden erneut ausgeführt…"
 
 #: src/components/status-ring.tsx:16
-#: src/features/threads/tool-runs.ts:246
 msgid "Read"
 msgstr "Gelesen"
+
+#: src/features/threads/constants.ts:51
+msgid "READ"
+msgstr "LESEN"
 
 #: src/features/simulators/constants.ts:63
 msgid "Read screen"
@@ -8595,10 +8630,6 @@ msgstr "Nutzungslimits lesen"
 #: src/features/memory/components/memory-section.tsx:115
 msgid "Read, write, move and delete notes, and undo what agents saved, on the Memory page."
 msgstr "Auf der Gedächtnis-Seite liest, schreibst, verschiebst und löschst du Notizen und machst rückgängig, was Agenten gespeichert haben."
-
-#: src/features/threads/tool-runs.ts:215
-msgid "Reading {name}"
-msgstr "Lese {name}"
 
 #: src/features/environments/components/add-project-dialog.tsx:197
 msgid "Reading folders…"
@@ -8765,7 +8796,7 @@ msgstr "Remote-Link"
 #: src/features/settings/components/provider-env.tsx:150
 #: src/features/settings/components/voice-models-card.tsx:143
 #: src/features/sidebar/components/project-filter.tsx:251
-#: src/features/threads/components/prompt-queue.tsx:176
+#: src/features/threads/components/prompt-queue.tsx:181
 #: src/features/workspace/components/remove-project-dialog.tsx:53
 msgid "Remove"
 msgstr "Entfernen"
@@ -8808,7 +8839,7 @@ msgstr "Eigenes Modell entfernen"
 msgid "Remove from favorites"
 msgstr "Aus Favoriten entfernen"
 
-#: src/features/threads/components/prompt-queue.tsx:181
+#: src/features/threads/components/prompt-queue.tsx:186
 msgid "Remove from queue"
 msgstr "Aus Warteschlange entfernen"
 
@@ -9057,13 +9088,14 @@ msgstr "Wiederherstellen"
 msgid "Restore defaults"
 msgstr "Standard wiederherstellen"
 
+#: src/features/threads/components/chat-transcript.tsx:243
 #: src/features/threads/components/rewind-dialog.tsx:68
 #: src/features/threads/components/rewind-dialog.tsx:97
 #: src/features/threads/components/rewind-dialog.tsx:102
 msgid "Restore files"
 msgstr "Dateien wiederherstellen"
 
-#: src/features/threads/components/chat-transcript.tsx:153
+#: src/features/threads/components/chat-transcript.tsx:221
 msgid "Restore files to before this prompt"
 msgstr "Dateien auf den Stand vor diesem Prompt zurücksetzen"
 
@@ -9080,7 +9112,7 @@ msgstr "Dateien auf den Anfang zurücksetzen?"
 msgid "Restore files to the start…"
 msgstr "Dateien auf den Anfang zurücksetzen…"
 
-#: src/features/threads/utils.ts:755
+#: src/features/threads/utils.ts:754
 msgid "Restoring files to before it will not be available. {reason}"
 msgstr "Dateien auf den Stand davor zurückzusetzen ist dann nicht möglich. {reason}"
 
@@ -9139,7 +9171,7 @@ msgstr "Datei zeigen"
 #: src/features/threads/components/thread-card.tsx:119
 #: src/features/worktrees/components/project-worktrees-group.tsx:184
 #: src/features/worktrees/components/project-worktrees-group.tsx:188
-#: src/lib/persist.ts:716
+#: src/lib/persist.ts:717
 msgid "Reveal in Finder"
 msgstr "Im Finder zeigen"
 
@@ -9195,12 +9227,13 @@ msgstr "Widerrufen"
 msgid "Revoke {0}?"
 msgstr "{0} widerrufen?"
 
-#: src/features/threads/components/chat-transcript.tsx:154
+#: src/features/threads/components/chat-transcript.tsx:224
+#: src/features/threads/components/chat-transcript.tsx:243
 #: src/features/threads/components/rewind-dialog.tsx:115
 msgid "Rewind"
 msgstr "Zurückspulen"
 
-#: src/features/threads/components/chat-transcript.tsx:154
+#: src/features/threads/components/chat-transcript.tsx:223
 msgid "Rewind and restore files"
 msgstr "Zurückspulen und Dateien wiederherstellen"
 
@@ -9327,7 +9360,7 @@ msgstr "läuft"
 #: src/features/pull-requests/constants.ts:56
 #: src/features/schedules/utils.ts:105
 #: src/features/simulators/utils.ts:182
-#: src/features/threads/constants.ts:23
+#: src/features/threads/constants.ts:27
 msgid "Running"
 msgstr "Läuft"
 
@@ -9338,10 +9371,6 @@ msgstr "Läuft · {name}"
 #: src/features/settings/components/add-provider-dialog.tsx:182
 msgid "Running · v{ollamaVersion}"
 msgstr "Läuft · v{ollamaVersion}"
-
-#: src/features/threads/tool-runs.ts:212
-msgid "Running {target}"
-msgstr "Führe {target} aus"
 
 #: src/features/plugins/components/running-servers.tsx:21
 msgid "Running language servers"
@@ -9438,11 +9467,11 @@ msgstr "Gespeichert {when}"
 msgid "Saved in the keychain"
 msgstr "Im Schlüsselbund gespeichert"
 
-#: src/lib/persist.ts:673
+#: src/lib/persist.ts:674
 msgid "Saved prompts"
 msgstr "Gespeicherte Prompts"
 
-#: src/lib/persist.ts:711
+#: src/lib/persist.ts:712
 msgid "Saved prompts were removed"
 msgstr "Gespeicherte Prompts wurden entfernt"
 
@@ -9498,7 +9527,7 @@ msgid "Scheme"
 msgstr "Schema"
 
 #: src/features/memory/constants.ts:20
-#: src/lib/persist.ts:678
+#: src/lib/persist.ts:679
 msgid "Scope"
 msgstr "Bereich"
 
@@ -9566,6 +9595,10 @@ msgstr "Verlauf"
 #: src/features/sidebar/components/rail.tsx:94
 msgid "Search"
 msgstr "Suche"
+
+#: src/features/threads/constants.ts:57
+msgid "SEARCH"
+msgstr "SUCHE"
 
 #: src/features/editor/components/quick-open.tsx:81
 msgid "Search {projectName}…"
@@ -9690,25 +9723,13 @@ msgstr "Themes suchen…"
 msgid "Search threads"
 msgstr "Threads durchsuchen"
 
-#: src/features/threads/tool-runs.ts:258
-msgid "Searched"
-msgstr "Gesucht"
-
-#: src/features/threads/tool-runs.ts:262
-msgid "Searched the web"
-msgstr "Im Web gesucht"
-
-#: src/features/threads/tool-runs.ts:222
-msgid "Searching {target}"
-msgstr "Suche {target}"
+#: src/features/threads/tool-runs.ts:230
+msgid "searching"
+msgstr "sucht"
 
 #: src/features/themes/components/add-theme-dialog.tsx:292
 msgid "Searching Open VSX…"
 msgstr "Open VSX wird durchsucht…"
-
-#: src/features/threads/tool-runs.ts:226
-msgid "Searching the web for {target}"
-msgstr "Suche im Web nach {target}"
 
 #: src/features/themes/components/theme-preview.tsx:121
 msgid "Secondary"
@@ -9751,8 +9772,8 @@ msgctxt "key"
 msgid "Semicolon"
 msgstr "Semikolon"
 
-#: src/features/composer/components/composer.tsx:515
-#: src/features/composer/components/composer.tsx:525
+#: src/features/composer/components/composer.tsx:511
+#: src/features/composer/components/composer.tsx:521
 #: src/features/threads/components/handoff-draft.tsx:78
 msgid "Send"
 msgstr "Senden"
@@ -9761,7 +9782,7 @@ msgstr "Senden"
 msgid "Send .env files to environments"
 msgstr ".env-Dateien an Umgebungen senden"
 
-#: src/features/threads/utils.ts:1322
+#: src/features/threads/utils.ts:1316
 msgid "Send a prompt before forking this thread"
 msgstr "Sende einen Prompt, bevor du diesen Thread forkst"
 
@@ -9777,7 +9798,7 @@ msgstr "Nachricht senden"
 msgid "Send Message"
 msgstr "Nachricht senden"
 
-#: src/features/threads/components/prompt-queue.tsx:162
+#: src/features/threads/components/prompt-queue.tsx:166
 msgid "Send now"
 msgstr "Jetzt senden"
 
@@ -9805,16 +9826,16 @@ msgstr "Sendet eine echte Systembenachrichtigung und spielt den Ton."
 msgid "Sends in {seconds} s"
 msgstr "Wird in {seconds} s gesendet"
 
-#: src/features/threads/components/chat-transcript.tsx:176
+#: src/features/threads/components/chat-transcript.tsx:80
 msgid "Sent before forking was supported"
 msgstr "Gesendet, bevor Forken unterstützt wurde"
 
-#: src/features/threads/components/chat-transcript.tsx:73
+#: src/features/threads/components/chat-transcript.tsx:76
 msgid "Sent before rewinding was supported"
 msgstr "Gesendet, bevor Zurückspulen unterstützt wurde"
 
-#: src/features/threads/components/chat-transcript.tsx:72
-#: src/features/threads/components/chat-transcript.tsx:174
+#: src/features/threads/components/chat-transcript.tsx:75
+#: src/features/threads/components/chat-transcript.tsx:79
 msgid "Sent to the agent this thread had before a hand-off"
 msgstr "An den Agenten gesendet, den dieser Thread vor einer Übergabe hatte"
 
@@ -10043,7 +10064,7 @@ msgstr "Skripte anzeigen"
 msgid "Show terminal"
 msgstr "Terminal anzeigen"
 
-#: src/features/threads/components/chat-transcript.tsx:271
+#: src/features/threads/tool-runs.ts:259
 msgid "Show the work"
 msgstr "Arbeitsschritte anzeigen"
 
@@ -10093,8 +10114,8 @@ msgstr "Wird heruntergefahren…"
 msgid "Side by side"
 msgstr "Nebeneinander"
 
-#: src/features/splits/components/split-header.tsx:50
-#: src/features/threads/components/sub-thread-card.tsx:21
+#: src/features/splits/components/split-header.tsx:48
+#: src/features/threads/components/sub-thread-card.tsx:26
 #: src/features/threads/components/sub-thread-view.tsx:36
 #: src/features/threads/components/thread-card.tsx:158
 msgid "Side question"
@@ -10330,7 +10351,7 @@ msgstr "Leertaste"
 msgid "Speech model"
 msgstr "Sprachmodell"
 
-#: src/features/threads/utils.ts:1527
+#: src/features/threads/utils.ts:1521
 msgid "Speech model ready. Click the microphone to dictate."
 msgstr "Sprachmodell bereit. Klicke auf das Mikrofon, um zu diktieren."
 
@@ -10475,10 +10496,6 @@ msgstr "Diktat starten oder stoppen"
 msgid "Start thread from issue"
 msgstr "Thread aus Issue starten"
 
-#: src/features/threads/tool-runs.ts:230
-msgid "Starting an agent"
-msgstr "Starte einen Agenten"
-
 #: src/features/language-server/components/language-server-status.tsx:14
 #: src/features/threads/components/subagent-group.tsx:60
 msgid "Starting…"
@@ -10518,8 +10535,8 @@ msgstr "Läuft noch…"
 #: src/features/activity/components/ports-list.tsx:93
 #: src/features/activity/components/ports-list.tsx:94
 #: src/features/activity/components/stop-dialog.tsx:53
-#: src/features/composer/components/composer.tsx:501
-#: src/features/composer/components/composer.tsx:506
+#: src/features/composer/components/composer.tsx:504
+#: src/features/composer/components/composer.tsx:505
 #: src/features/menu-bar/constants.ts:160
 #: src/features/scripts/components/script-list.tsx:63
 #: src/features/scripts/components/script-list.tsx:99
@@ -10562,7 +10579,7 @@ msgstr "Aktuellen Durchlauf stoppen"
 msgid "Stop the current turn first"
 msgstr "Stoppe zuerst den laufenden Durchlauf"
 
-#: src/features/threads/components/chat-transcript.tsx:70
+#: src/features/threads/components/chat-transcript.tsx:73
 msgid "Stop the current turn to rewind"
 msgstr "Stoppe den laufenden Durchlauf, um zurückzuspulen"
 
@@ -10575,7 +10592,7 @@ msgid "stopped"
 msgstr "gestoppt"
 
 #: src/features/schedules/utils.ts:111
-#: src/features/threads/constants.ts:26
+#: src/features/threads/constants.ts:30
 #: src/features/threads/utils.ts:892
 msgid "Stopped"
 msgstr "Gestoppt"
@@ -10605,6 +10622,7 @@ msgid "StyLua, and lua-language-server for errors, hovers and completions."
 msgstr "StyLua und lua-language-server für Fehler, Hover-Infos und Vervollständigungen."
 
 #: src/components/status-ring.tsx:15
+#: src/features/threads/components/sub-thread-card.tsx:26
 msgid "Sub-thread"
 msgstr "Sub-Thread"
 
@@ -10612,7 +10630,7 @@ msgstr "Sub-Thread"
 msgid "Sub-thread depth"
 msgstr "Sub-Thread-Tiefe"
 
-#: src/features/threads/components/chat-items.tsx:74
+#: src/features/threads/components/chat-items.tsx:61
 msgid "Sub-thread results sent to the agent"
 msgstr "Sub-Thread-Ergebnisse an den Agenten gesendet"
 
@@ -10637,7 +10655,7 @@ msgstr "Sub-Threads · {count} · {running} laufen"
 msgid "Sub-threads running at once"
 msgstr "Gleichzeitig laufende Sub-Threads"
 
-#: src/features/threads/utils.ts:296
+#: src/features/threads/utils.ts:294
 msgid "Subagent"
 msgstr "Subagent"
 
@@ -10693,11 +10711,11 @@ msgstr "Branch wechseln, wenn die Threads in diesem Ordner fertig sind"
 msgid "Switch project…"
 msgstr "Projekt wechseln…"
 
-#: src/features/composer/components/access-picker.tsx:113
+#: src/features/composer/components/access-picker.tsx:123
 msgid "Switch to Full access?"
 msgstr "Zu Vollzugriff wechseln?"
 
-#: src/features/threads/utils.ts:1739
+#: src/features/threads/utils.ts:1733
 msgid "Switched back to {toName} · {model}"
 msgstr "Zurückgewechselt zu {toName} · {model}"
 
@@ -10763,6 +10781,10 @@ msgstr "Tippen"
 msgid "Taplo, for formatting, errors and hovers."
 msgstr "Taplo für Formatierung, Fehler und Hover-Infos."
 
+#: src/features/threads/constants.ts:61
+msgid "TASK"
+msgstr "AUFGABE"
+
 #: src/features/workspace/constants.ts:33
 msgid "Teal"
 msgstr "Blaugrün"
@@ -10796,7 +10818,7 @@ msgstr "Terminal {number}"
 msgid "Terminal bell"
 msgstr "Terminal-Glocke"
 
-#: src/lib/persist.ts:676
+#: src/lib/persist.ts:677
 msgid "Terminal command"
 msgstr "Terminalbefehl"
 
@@ -10854,7 +10876,7 @@ msgstr "Diese Umgebung wurde entfernt."
 msgid "That file is too large to open from another computer."
 msgstr "Diese Datei ist zu groß, um sie von einem anderen Computer zu öffnen."
 
-#: src/features/threads/utils.ts:1384
+#: src/features/threads/utils.ts:1378
 msgid "That instance belongs to another agent; start a new thread to use it"
 msgstr "Diese Instanz gehört zu einem anderen Agent; starte einen neuen Thread, um sie zu nutzen"
 
@@ -10886,7 +10908,7 @@ msgstr "Dieser Prompt wurde bereits gesendet, daher wurde deine Änderung als ne
 msgid "That run’s thread no longer exists"
 msgstr "Der Thread dieses Durchlaufs existiert nicht mehr"
 
-#: src/features/threads/utils.ts:1952
+#: src/features/threads/utils.ts:1946
 msgid "The account this thread started on is turned off or was removed"
 msgstr "Das Konto, mit dem dieser Thread begann, ist ausgeschaltet oder wurde entfernt"
 
@@ -10910,11 +10932,11 @@ msgstr "Der Agent arbeitet noch darin. Stoppe zuerst den Thread."
 msgid "The agent reads the branch’s commits and changes, and fills in the template when there is one. Without it, the commits give the text."
 msgstr "Der Agent liest die Commits und Änderungen des Branches und füllt die Vorlage aus, wenn es eine gibt. Ohne ihn kommt der Text aus den Commits."
 
-#: src/features/composer/components/access-picker.tsx:116
+#: src/features/composer/components/access-picker.tsx:126
 msgid "The agent will run commands and edit files anywhere your account can reach, without asking first."
 msgstr "Der Agent führt Befehle aus und bearbeitet Dateien überall dort, wo dein Account hinkommt – ohne vorher zu fragen."
 
-#: src/routes/index.tsx:219
+#: src/routes/index.tsx:223
 msgid "The agent works in an empty scratch folder made for this thread."
 msgstr "Der Agent arbeitet in einem leeren Scratch-Ordner, der für diesen Thread angelegt wurde."
 
@@ -10986,7 +11008,7 @@ msgstr "Das Kommandozeilen-Tool, das Mood Code für jeden Host verwendet. Wird e
 msgid "The connection a new thread starts with. Add or turn on connections in Providers."
 msgstr "Die Verbindung, mit der ein neuer Thread startet. Verbindungen kannst du unter Anbieter hinzufügen oder einschalten."
 
-#: src/features/threads/utils.ts:1741
+#: src/features/threads/utils.ts:1735
 msgid "The conversation could not continue on {toName}, so it starts again there from a hand-off."
 msgstr "Die Unterhaltung konnte auf {toName} nicht weitergehen, daher beginnt sie dort neu mit einer Übergabe."
 
@@ -11154,7 +11176,7 @@ msgstr "Der Projektordner hat Änderungen, die nicht committet sind. gh nimmt si
 msgid "The project is copied there for each turn and the changed files come back here. Git stays on this Mac."
 msgstr "Für jeden Durchlauf wird das Projekt dorthin kopiert, und die geänderten Dateien kommen hierher zurück. Git bleibt auf diesem Mac."
 
-#: src/features/threads/utils.ts:199
+#: src/features/threads/utils.ts:197
 msgid "The provider instance this thread used was deleted. Pick another model to continue."
 msgstr "Die Anbieter-Instanz dieses Threads wurde gelöscht. Wähle ein anderes Modell, um fortzufahren."
 
@@ -11162,7 +11184,7 @@ msgstr "Die Anbieter-Instanz dieses Threads wurde gelöscht. Wähle ein anderes 
 msgid "The provider that decides, after a thread has been idle for 10 minutes or is settled, what is worth keeping."
 msgstr "Der Anbieter, der entscheidet, was behalten werden soll, nachdem ein Thread 10 Minuten untätig war oder erledigt wurde."
 
-#: src/features/threads/components/chat-items.tsx:142
+#: src/features/threads/components/chat-items.tsx:130
 msgid "The questions went unanswered"
 msgstr "Die Fragen blieben unbeantwortet"
 
@@ -11210,7 +11232,7 @@ msgstr "Das Theme wird aus Mood Code entfernt. Falls es in Verwendung ist, wechs
 msgid "The thread is still running in this worktree."
 msgstr "Der Thread läuft noch in diesem Worktree."
 
-#: src/features/threads/utils.ts:675
+#: src/features/threads/utils.ts:674
 msgid "The thread no longer exists."
 msgstr "Der Thread existiert nicht mehr."
 
@@ -11230,7 +11252,7 @@ msgstr "Der Worktree des Threads wurde behalten"
 msgid "The tile’s colour when the project has no image."
 msgstr "Die Farbe der Kachel, wenn das Projekt kein Bild hat."
 
-#: src/routes/index.tsx:211
+#: src/routes/index.tsx:215
 msgid "The usual account is out of usage, so this thread starts on the first account in the fallback chain with room."
 msgstr "Das übliche Konto hat keine Nutzung mehr, daher startet dieser Thread mit dem ersten Konto der Ausweichkette, das noch Kontingent hat."
 
@@ -11280,6 +11302,10 @@ msgstr "Diese Pfade kommen in den Papierkorb. Agenten, die den Skill verlieren: 
 msgid "These tools install with your own toolchain. Mood Code runs these commands in a new terminal tab in your home folder, then checks which tools arrived."
 msgstr "Diese Werkzeuge werden mit deiner eigenen Toolchain installiert. Mood Code führt die Befehle in einem neuen Terminal-Tab in deinem Benutzerordner aus und prüft dann, welche Werkzeuge angekommen sind."
 
+#: src/features/threads/constants.ts:66
+msgid "THINK"
+msgstr "DENKEN"
+
 #: src/features/workspace/utils.ts:123
 msgid "This afternoon"
 msgstr "Heute Nachmittag"
@@ -11322,7 +11348,7 @@ msgid "This folder is empty."
 msgstr "Dieser Ordner ist leer."
 
 #: src/features/git/components/git-tab.tsx:65
-#: src/features/threads/utils.ts:255
+#: src/features/threads/utils.ts:253
 msgid "This folder is not a git repository"
 msgstr "Dieser Ordner ist kein Git-Repository"
 
@@ -11334,10 +11360,11 @@ msgstr "Dieser Ordner ist kein Git-Repository"
 #: src/features/schedules/components/schedule-detail.tsx:78
 #: src/features/schedules/components/schedule-dialog.tsx:292
 #: src/features/sidebar/components/rail-footer.tsx:49
+#: src/features/threads/components/thread-composer.tsx:198
 msgid "This Mac"
 msgstr "Dieser Mac"
 
-#: src/features/threads/utils.ts:1330
+#: src/features/threads/utils.ts:1324
 msgid "This message was sent before forking was supported"
 msgstr "Diese Nachricht wurde gesendet, bevor Forken unterstützt wurde"
 
@@ -11390,13 +11417,9 @@ msgid "This thread runs in a scratch folder. Pick a project above to see and run
 msgstr "Dieser Thread läuft in einem temporären Ordner. Wähle oben ein Projekt, um seine Skripte zu sehen und auszuführen."
 
 #: src/features/environments/compute.ts:271
-#: src/features/threads/utils.ts:635
+#: src/features/threads/utils.ts:634
 msgid "This thread’s project was removed."
 msgstr "Das Projekt dieses Threads wurde entfernt."
-
-#: src/features/threads/components/tool-run.tsx:119
-msgid "Thought"
-msgstr "Gedanke"
 
 #: src/features/activity/utils.ts:102
 #: src/features/menu-bar/constants.ts:154
@@ -11427,7 +11450,7 @@ msgid "Thread finished"
 msgstr "Thread fertig"
 
 #: src/features/threads/components/sub-thread-view.tsx:19
-#: src/features/threads/components/thread-chat.tsx:197
+#: src/features/threads/components/thread-chat.tsx:162
 msgid "Thread not found."
 msgstr "Thread nicht gefunden."
 
@@ -11514,6 +11537,10 @@ msgstr "Heute"
 msgid "today at {clock}"
 msgstr "heute um {clock}"
 
+#: src/features/threads/constants.ts:60
+msgid "TODO"
+msgstr "TODO"
+
 #: src/features/shell/components/panel-toggles.tsx:46
 #: src/features/shortcuts/commands.ts:196
 msgid "Toggle bottom panel"
@@ -11569,6 +11596,10 @@ msgstr "morgen um {clock}"
 msgid "Tool"
 msgstr "Werkzeug"
 
+#: src/features/threads/constants.ts:63
+msgid "TOOL"
+msgstr "TOOL"
+
 #: src/features/settings/constants.ts:900
 msgid "Tool calls"
 msgstr "Tool-Aufrufe"
@@ -11610,6 +11641,14 @@ msgstr "Versuche einen anderen Tab oder leere Suche und Kategorie."
 #: src/routes/skills.tsx:88
 msgid "Try another tab, or clear the search and filters."
 msgstr "Probier einen anderen Tab, oder setze Suche und Filter zurück."
+
+#: src/features/threads/components/chat-transcript.tsx:163
+msgid "Turn {number}"
+msgstr "Runde {number}"
+
+#: src/features/threads/components/statusline.tsx:43
+msgid "turn {turns}"
+msgstr "Runde {turns}"
 
 #: src/features/remote/components/devices-section.tsx:273
 msgid "Turn on Allow mobile connections to pair a device."
@@ -11814,11 +11853,11 @@ msgstr "Aktualisiert {when}"
 msgid "Updated memory: {label}"
 msgstr "Gedächtnis aktualisiert: {label}"
 
-#: src/features/threads/tool-runs.ts:177
+#: src/features/threads/tool-runs.ts:206
 msgid "updated the to-do list"
 msgstr "die To-do-Liste aktualisiert"
 
-#: src/features/threads/tool-runs.ts:264
+#: src/features/threads/tool-runs.ts:267
 msgid "Updated the to-do list"
 msgstr "To-do-Liste aktualisiert"
 
@@ -11850,10 +11889,6 @@ msgstr "Mood Code auf {name} wird auf {version} aktualisiert. Es verbindet sich 
 #: src/features/pull-requests/utils.ts:176
 msgid "Updating reviewers…"
 msgstr "Reviewer werden aktualisiert…"
-
-#: src/features/threads/tool-runs.ts:228
-msgid "Updating the to-do list"
-msgstr "Aktualisiere die To-do-Liste"
 
 #: src/features/environments/constants.ts:12
 #: src/features/settings/components/usage-list.tsx:60
@@ -11892,7 +11927,7 @@ msgstr "Nutzungslimit erreicht oder fortgesetzt"
 msgid "Usage limit reached."
 msgstr "Nutzungslimit erreicht."
 
-#: src/features/threads/utils.ts:1488
+#: src/features/threads/utils.ts:1482
 msgid "Usage limit reset, continuing"
 msgstr "Nutzungslimit zurückgesetzt, es geht weiter"
 
@@ -11923,7 +11958,7 @@ msgstr "{name} zum Formatieren verwenden"
 msgid "Use a template"
 msgstr "Vorlage verwenden"
 
-#: src/features/composer/components/access-picker.tsx:126
+#: src/features/composer/components/access-picker.tsx:136
 msgid "Use Full access"
 msgstr "Vollzugriff verwenden"
 
@@ -11963,7 +11998,7 @@ msgstr "verbraucht"
 msgid "Used"
 msgstr "Verbraucht"
 
-#: src/features/threads/tool-runs.ts:182
+#: src/features/threads/tool-runs.ts:211
 msgid "used {server}"
 msgstr "{server} verwendet"
 
@@ -11984,13 +12019,9 @@ msgstr "Nutzt dein {language} · Befehl"
 msgid "Using {0}"
 msgstr "{0} wird verwendet"
 
-#: src/features/threads/tool-runs.ts:233
-msgid "Using {server}: {title}"
-msgstr "Verwende {server}: {title}"
-
-#: src/features/threads/tool-runs.ts:236
-msgid "Using {title}"
-msgstr "Verwende {title}"
+#: src/features/threads/tool-runs.ts:237
+msgid "using {server}"
+msgstr "verwendet {server}"
 
 #: src/features/settings/components/provider-env.tsx:131
 msgid "value"
@@ -12066,6 +12097,11 @@ msgstr "Aufwecken"
 #: src/features/orchestration/components/sub-thread-menu-items.tsx:39
 msgid "Wake on sub-thread results"
 msgstr "Bei Sub-Thread-Ergebnissen aufwecken"
+
+#: src/features/threads/constants.ts:58
+#: src/features/threads/constants.ts:59
+msgid "WEB"
+msgstr "WEB"
 
 #: src/features/updates/constants.ts:17
 #: src/features/workspace/constants.ts:92
@@ -12228,8 +12264,8 @@ msgstr "Zeilenumbruch"
 msgid "Work in"
 msgstr "Arbeiten in"
 
-#: src/features/threads/components/chat-transcript.tsx:271
-msgid "Worked for {duration}"
+#: src/features/threads/tool-runs.ts:260
+msgid "Worked {duration}"
 msgstr "{duration} gearbeitet"
 
 #: src/components/status-ring.tsx:10
@@ -12237,9 +12273,9 @@ msgstr "{duration} gearbeitet"
 msgid "Working"
 msgstr "Arbeitet"
 
-#: src/features/threads/components/chat-transcript.tsx:295
-msgid "Working · {duration}"
-msgstr "Arbeitet · {duration}"
+#: src/features/threads/components/chat-transcript.tsx:355
+msgid "Working · {elapsed}"
+msgstr "Arbeitet · {elapsed}"
 
 #: src/features/git/components/git-actions.tsx:82
 msgid "Working…"
@@ -12302,6 +12338,10 @@ msgstr "Lange Zeilen in Diff-Tabs umbrechen, statt seitlich zu scrollen."
 msgid "Wrench"
 msgstr "Schraubenschlüssel"
 
+#: src/features/threads/constants.ts:54
+msgid "WRITE"
+msgstr "SCHREIBEN"
+
 #: src/features/review-notes/components/note-card.tsx:108
 msgid "Write a note for the agent…"
 msgstr "Schreib eine Notiz für den Agenten…"
@@ -12334,10 +12374,6 @@ msgstr "Von dir geschrieben"
 #: src/features/git/components/commit-dialog.tsx:50
 msgid "Written from your changes. Edit it before committing."
 msgstr "Aus deinen Änderungen erstellt. Bearbeite sie vor dem Committen."
-
-#: src/features/threads/tool-runs.ts:252
-msgid "Wrote"
-msgstr "Geschrieben"
 
 #: src/features/simulators/constants.ts:35
 msgid "Xcode is not installed."
@@ -12381,7 +12417,7 @@ msgstr "Du hast {currentVersion}."
 msgid "Your changes are lost if you don’t save them."
 msgstr "Deine Änderungen gehen verloren, wenn du sie nicht speicherst."
 
-#: src/features/threads/utils.ts:1536
+#: src/features/threads/utils.ts:1530
 msgid "Your chosen microphone is not connected. Recording from the system default."
 msgstr "Dein gewähltes Mikrofon ist nicht verbunden. Aufnahme über den Systemstandard."
 
@@ -12393,19 +12429,19 @@ msgstr "Dein gewähltes Mikrofon ist nicht verbunden. Der Systemstandard wird ge
 msgid "your prompt named “{word}”"
 msgstr "dein Prompt nannte „{word}“"
 
-#: src/lib/persist.ts:713
+#: src/lib/persist.ts:714
 msgid "Your saved prompts are kept in saved-prompts.md in Mood Code’s data folder."
 msgstr "Deine gespeicherten Prompts liegen in saved-prompts.md im Datenordner von Mood Code."
 
-#: src/lib/persist.ts:762
+#: src/lib/persist.ts:763
 msgid "Your saved state could not be read or moved aside, so changes in this run are not saved. {reason}"
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen oder beiseitegelegt werden, daher werden Änderungen in dieser Sitzung nicht gespeichert. {reason}"
 
-#: src/lib/persist.ts:757
+#: src/lib/persist.ts:758
 msgid "Your saved state could not be read, so Mood Code started fresh."
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen werden, daher startet Mood Code neu."
 
-#: src/lib/persist.ts:756
+#: src/lib/persist.ts:757
 msgid "Your saved state could not be read, so Mood Code started fresh. The old file is kept as {backup}."
 msgstr "Dein gespeicherter Zustand konnte nicht gelesen werden, daher startet Mood Code neu. Die alte Datei bleibt als {backup} erhalten."
 

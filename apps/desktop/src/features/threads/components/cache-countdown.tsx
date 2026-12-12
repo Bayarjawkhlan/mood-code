@@ -1,10 +1,9 @@
-import { Plural } from '@lingui/react/macro'
+import { Plural, Trans } from '@lingui/react/macro'
 import { useEffect, useState } from 'react'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useSettings } from '@/features/settings/store'
 import { useWorkspace } from '@/features/workspace/store'
 import { cn } from '@/lib/utils'
-import { TimerIcon } from 'lucide-react'
 import { PROMPT_CACHE_TTL_MS, cacheMsLeft, formatCacheCountdown } from '../prompt-cache'
 
 const TICK_MS = 1000
@@ -34,18 +33,18 @@ export const CacheCountdown = ({ threadId }: { threadId: string }) => {
   if (!isOn || endedAt === null) return null
 
   const msLeft = cacheMsLeft(endedAt, now)
+  const countdown = formatCacheCountdown(msLeft)
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <span
           tabIndex={0}
           className={cn(
-            'flex shrink-0 items-center gap-1 rounded-md px-1.5 text-xs tabular-nums focus-ring',
-            msLeft > 0 ? 'text-foreground' : 'text-muted-foreground/60'
+            'flex shrink-0 items-center border-r border-line px-2 tabular-nums focus-ring',
+            msLeft > 0 ? 'text-fg2' : 'text-muted-foreground/60'
           )}
         >
-          <TimerIcon className='size-3.5 shrink-0' />
-          {formatCacheCountdown(msLeft)}
+          <Trans>cache {countdown}</Trans>
         </span>
       </TooltipTrigger>
       <TooltipContent side='top'>

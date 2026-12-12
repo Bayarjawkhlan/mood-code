@@ -176,6 +176,8 @@ function Page() {
           <ThreadComposer
             autoFocus
             composerRef={composerRef}
+            className='rounded border border-line'
+            columnClassName='px-3'
             choice={remoteChoice ?? choice}
             projectPath={null}
             environmentId={environmentId}
@@ -186,6 +188,8 @@ function Page() {
           <ThreadComposer
             autoFocus
             composerRef={composerRef}
+            className='rounded border border-line'
+            columnClassName='px-3'
             choice={choice}
             projectPath={project?.path ?? null}
             runsOn={project && !isWorktree ? (project.lastRunsOn ?? null) : undefined}

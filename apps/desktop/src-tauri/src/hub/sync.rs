@@ -699,6 +699,7 @@ mod tests {
             Allowed {
                 files: Vec::new(),
                 trees: vec![self.home.clone()],
+                projects: Vec::new(),
             }
         }
     }
@@ -828,6 +829,7 @@ mod tests {
         let allowed = Allowed {
             files: Vec::new(),
             trees: vec![f.home.join(SHARED_DIR)],
+            projects: Vec::new(),
         };
         let discard = |_: &Path| Ok(());
         let results = apply(

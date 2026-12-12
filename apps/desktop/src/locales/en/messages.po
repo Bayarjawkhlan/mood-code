@@ -116,7 +116,7 @@ msgid "{0, plural, one {# thing to fix} other {# things to fix}}"
 msgstr "{0, plural, one {# thing to fix} other {# things to fix}}"
 
 #. placeholder {0}: running.length
-#: src/features/settings/components/cli-update-dialog.tsx:74
+#: src/features/settings/components/cli-update-dialog.tsx:73
 msgid "{0, plural, one {# thread is running on this CLI. Updating it now can break its turn.} other {# threads are running on this CLI. Updating it now can break their turns.}}"
 msgstr "{0, plural, one {# thread is running on this CLI. Updating it now can break its turn.} other {# threads are running on this CLI. Updating it now can break their turns.}}"
 
@@ -514,11 +514,11 @@ msgstr "{displayName} (turned off)"
 msgid "{displayName} is now on version {version}"
 msgstr "{displayName} is now on version {version}"
 
-#: src/features/models/store.ts:309
+#: src/features/models/store.ts:311
 msgid "{displayName} is ready"
 msgstr "{displayName} is ready"
 
-#: src/features/models/store.ts:309
+#: src/features/models/store.ts:311
 msgid "{displayName} is signed in"
 msgstr "{displayName} is signed in"
 
@@ -530,7 +530,7 @@ msgstr "{displayName} is still on version {version}"
 msgid "{displayName} is turned off in Settings → Providers"
 msgstr "{displayName} is turned off in Settings → Providers"
 
-#: src/features/models/cli-updates.ts:80
+#: src/features/models/cli-updates.ts:92
 msgid "{displayName} updates when its running threads finish"
 msgstr "{displayName} updates when its running threads finish"
 
@@ -3366,7 +3366,7 @@ msgstr "Click to edit"
 #: src/features/composer/components/image-viewer.tsx:94
 #: src/features/editor/components/tab-context-menu.tsx:24
 #: src/features/menu-bar/constants.ts:57
-#: src/features/settings/components/cli-update-dialog.tsx:89
+#: src/features/settings/components/cli-update-dialog.tsx:88
 #: src/features/terminal/components/terminal-panel.tsx:196
 msgid "Close"
 msgstr "Close"
@@ -7965,7 +7965,7 @@ msgstr "Mood Code {version} is ready."
 msgid "Mood Code cannot read this agent's sessions yet."
 msgstr "Mood Code cannot read this agent's sessions yet."
 
-#: src/features/settings/components/cli-update-dialog.tsx:62
+#: src/features/settings/components/cli-update-dialog.tsx:61
 msgid "Mood Code could not tell how this CLI was installed, so it does not run anything for you. This is the usual command; run it where you installed the CLI."
 msgstr "Mood Code could not tell how this CLI was installed, so it does not run anything for you. This is the usual command; run it where you installed the CLI."
 
@@ -8006,7 +8006,7 @@ msgstr "Mood Code on {0} has this key:"
 msgid "Mood Code on {name} is already up to date. Update this Mac instead."
 msgstr "Mood Code on {name} is already up to date. Update this Mac instead."
 
-#: src/features/settings/components/cli-update-dialog.tsx:60
+#: src/features/settings/components/cli-update-dialog.tsx:59
 msgid "Mood Code runs this command in a new terminal tab, then reads the version again."
 msgstr "Mood Code runs this command in a new terminal tab, then reads the version again."
 
@@ -9062,7 +9062,7 @@ msgstr "Not installed. Install runs <0/>"
 
 #: src/features/plugins/components/plugin-nudge.tsx:38
 #: src/features/plugins/components/toolchain-dialog.tsx:59
-#: src/features/settings/components/cli-update-dialog.tsx:89
+#: src/features/settings/components/cli-update-dialog.tsx:88
 msgid "Not now"
 msgstr "Not now"
 
@@ -9447,7 +9447,7 @@ msgid "Open parent thread"
 msgstr "Open parent thread"
 
 #: src/features/models/cli-updates.ts:58
-#: src/features/models/store.ts:311
+#: src/features/models/store.ts:313
 msgid "Open Providers"
 msgstr "Open Providers"
 
@@ -11227,7 +11227,7 @@ msgstr "Ruff formats and lints; pyright checks types and finds definitions."
 #: src/features/schedules/components/schedule-history.tsx:36
 #: src/features/scripts/components/script-list.tsx:75
 #: src/features/scripts/components/script-list.tsx:94
-#: src/features/settings/components/cli-update-dialog.tsx:101
+#: src/features/settings/components/cli-update-dialog.tsx:100
 msgid "Run"
 msgstr "Run"
 
@@ -11896,7 +11896,7 @@ msgstr "Set as the upstream branch."
 msgid "Set up"
 msgstr "Set up"
 
-#: src/features/models/store.ts:323
+#: src/features/models/store.ts:325
 msgid "Set up · {displayName}"
 msgstr "Set up · {displayName}"
 
@@ -12232,7 +12232,7 @@ msgstr "sign in"
 msgid "Sign in"
 msgstr "Sign in"
 
-#: src/features/models/store.ts:323
+#: src/features/models/store.ts:325
 msgid "Sign in · {displayName}"
 msgstr "Sign in · {displayName}"
 
@@ -12268,7 +12268,7 @@ msgstr "Sign in with the CLI’s own login, in a terminal tab."
 msgid "Sign in with the CLI’s own login."
 msgstr "Sign in with the CLI’s own login."
 
-#: src/features/models/store.ts:338
+#: src/features/models/store.ts:340
 msgid "Sign out · {displayName}"
 msgstr "Sign out · {displayName}"
 
@@ -14214,7 +14214,7 @@ msgstr "Update · {displayName}"
 msgid "Update ({updateSize})"
 msgstr "Update ({updateSize})"
 
-#: src/features/settings/components/cli-update-dialog.tsx:54
+#: src/features/settings/components/cli-update-dialog.tsx:53
 msgid "Update {displayName} to {latest}?"
 msgstr "Update {displayName} to {latest}?"
 
@@ -14231,11 +14231,11 @@ msgstr "Update available: {version} → {latest}"
 msgid "Update branch"
 msgstr "Update branch"
 
-#: src/features/settings/components/cli-update-dialog.tsx:93
+#: src/features/settings/components/cli-update-dialog.tsx:92
 msgid "Update now"
 msgstr "Update now"
 
-#: src/features/settings/components/cli-update-dialog.tsx:96
+#: src/features/settings/components/cli-update-dialog.tsx:95
 msgid "Update when they finish"
 msgstr "Update when they finish"
 

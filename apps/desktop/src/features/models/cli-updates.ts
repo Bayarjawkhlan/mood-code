@@ -10,7 +10,7 @@ import { ipc } from '@/lib/ipc'
 import type { CliUpdate, ProviderInstance } from '@/lib/ipc'
 import { CLI_UPDATE_DAILY_MAX_AGE_S, CLI_UPDATE_START_MAX_AGE_S, CLI_UPDATE_TICK_MS } from './constants'
 import { useProviders } from './store'
-import { runningOnBinary, updateFamily } from './update-rules'
+import { runWhenIdle, runningOnBinary, updateFamily } from './update-rules'
 import { errorMessage } from './utils'
 
 export const checkCliUpdates = async (ids: Array<string> | null, maxAgeSecs: number) => {
@@ -75,12 +75,19 @@ export const runCliUpdate = (instance: ProviderInstance, update: CliUpdate, bina
   leaveFullPage()
 }
 
+const setWaiting = (binary: string, isWaiting: boolean) =>
+  useProviders.setState(({ waitingUpdates }) => ({
+    waitingUpdates: isWaiting ? [...waitingUpdates, binary] : waitingUpdates.filter((item) => item !== binary)
+  }))
+
 export const runCliUpdateWhenIdle = (instance: ProviderInstance, update: CliUpdate, binary: string) => {
-  const { displayName } = instance
-  toast(t`${displayName} updates when its running threads finish`)
-  const unsubscribe = useWorkspace.subscribe(() => {
-    if (runningThreadsFor(binary).length > 0) return
-    unsubscribe()
-    runCliUpdate(instance, update, binary)
+  const outcome = runWhenIdle({
+    isArmed: () => useProviders.getState().waitingUpdates.includes(binary),
+    setArmed: (isArmed) => setWaiting(binary, isArmed),
+    isBusy: () => runningThreadsFor(binary).length > 0,
+    subscribe: (listener) => useWorkspace.subscribe(listener),
+    run: () => runCliUpdate(instance, update, binary)
   })
+  const { displayName } = instance
+  if (outcome === 'armed') toast(t`${displayName} updates when its running threads finish`)
 }

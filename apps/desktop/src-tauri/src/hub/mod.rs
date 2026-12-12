@@ -124,13 +124,14 @@ fn allowed(app: &AppHandle, providers: &Providers, home: &Path) -> AppResult<All
         files.extend(PROFILE_FILES.iter().map(|name| dir.join(name)));
         trees.push(dir.join("skills"));
     }
-    for root in known_roots(app)? {
+    let projects = known_roots(app)?;
+    for root in &projects {
         files.extend(PROJECT_INSTRUCTIONS.iter().map(|(name, _)| root.join(name)));
         files.extend(PROJECT_CONFIGS.iter().map(|(name, _, _)| root.join(name)));
         let project = ProjectRef {
             id: String::new(),
             name: String::new(),
-            path: path_text(&root),
+            path: path_text(root),
         };
         trees.extend(
             project_folders(&project)
@@ -141,6 +142,7 @@ fn allowed(app: &AppHandle, providers: &Providers, home: &Path) -> AppResult<All
     Ok(Allowed {
         files: files.into_iter().flat_map(variants).collect(),
         trees: trees.into_iter().flat_map(variants).collect(),
+        projects: projects.into_iter().flat_map(variants).collect(),
     })
 }
 
@@ -729,22 +731,14 @@ pub async fn hub_restore(
     blocking(move || {
         let file = PathBuf::from(&path);
         allowed.require(&file)?;
-        let saved = PathBuf::from(&backup)
-            .canonicalize()
-            .map_err(|_| AppError::msg("That backup is gone."))?;
-        if !backups
-            .canonicalize()
-            .is_ok_and(|root| saved.starts_with(root))
-        {
-            return Err(AppError::msg("That is not an Agent Hub backup."));
-        }
-        let text = String::from_utf8(std::fs::read(&saved)?)
-            .map_err(|_| AppError::msg("That backup is not text."))?;
         let target = if file.is_symlink() {
             file.canonicalize()?
         } else {
             file.clone()
         };
+        let saved = files::backup_of(&backups, &target, Path::new(&backup))?;
+        let text = String::from_utf8(std::fs::read(&saved)?)
+            .map_err(|_| AppError::msg("That backup is not text."))?;
         let base = files::version_at(&target)?;
         files::write(&file, &text, &base, format_for(&file), &backups, now_ms())
     })

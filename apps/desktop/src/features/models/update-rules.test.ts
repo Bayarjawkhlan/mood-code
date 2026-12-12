@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import type { CliUpdate, ProviderInstance, ProviderInstanceStatus } from '@/lib/ipc'
-import { hasPendingUpdate, pendingUpdate, runningOnBinary, updateFamily } from './update-rules'
+import { hasPendingUpdate, pendingUpdate, runWhenIdle, runningOnBinary, updateFamily } from './update-rules'
 
 const update = (skipped: boolean): CliUpdate => ({
   latest: '0.45.0',
@@ -67,5 +67,48 @@ describe('runningOnBinary', () => {
     ]
     const running = runningOnBinary(threads, (thread) => thread.instanceId, statuses, '/bin/claude')
     expect(running.map((thread) => thread.id)).toEqual(['a', 'b'])
+  })
+})
+
+describe('runWhenIdle', () => {
+  const setup = (isBusy: boolean) => {
+    const state = { isArmed: false, isBusy, listeners: new Set<() => void>() }
+    const run = vi.fn()
+    const wait = {
+      isArmed: () => state.isArmed,
+      setArmed: (isArmed: boolean) => {
+        state.isArmed = isArmed
+      },
+      isBusy: () => state.isBusy,
+      subscribe: (listener: () => void) => {
+        state.listeners.add(listener)
+        return () => state.listeners.delete(listener)
+      },
+      run
+    }
+    const notify = () => [...state.listeners].forEach((listener) => listener())
+    return { state, run, wait, notify }
+  }
+
+  it('waits once however often it is asked, then runs once', () => {
+    const { state, run, wait, notify } = setup(true)
+    expect(runWhenIdle(wait)).toBe('armed')
+    expect(runWhenIdle(wait)).toBe('already')
+    expect(state.listeners.size).toBe(1)
+    notify()
+    expect(run).not.toHaveBeenCalled()
+    state.isBusy = false
+    notify()
+    notify()
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(state.isArmed).toBe(false)
+    expect(state.listeners.size).toBe(0)
+  })
+
+  it('runs at once when nothing is running', () => {
+    const { state, run, wait } = setup(false)
+    expect(runWhenIdle(wait)).toBe('ran')
+    expect(run).toHaveBeenCalledTimes(1)
+    expect(state.listeners.size).toBe(0)
   })
 })

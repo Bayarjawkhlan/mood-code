@@ -75,6 +75,27 @@ fn is_markdown(path: &Path) -> bool {
     matches!(extension(path).as_str(), "md" | "markdown")
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum PreviewKind {
+    Html,
+    Svg,
+    Image,
+    Pdf,
+    Markdown,
+}
+
+// Matches PREVIEW_EXTENSIONS in `src/features/previews/constants.ts`.
+fn preview_kind(path: &Path) -> Option<PreviewKind> {
+    match extension(path).as_str() {
+        "html" | "htm" => Some(PreviewKind::Html),
+        "svg" => Some(PreviewKind::Svg),
+        "png" | "jpg" | "jpeg" | "gif" | "webp" | "avif" => Some(PreviewKind::Image),
+        "pdf" => Some(PreviewKind::Pdf),
+        "md" | "markdown" => Some(PreviewKind::Markdown),
+        _ => None,
+    }
+}
+
 fn checked_file(path: &Path) -> AppResult<u64> {
     let metadata = std::fs::metadata(path)?;
     if !metadata.is_file() {
@@ -90,6 +111,7 @@ fn checked_file(path: &Path) -> AppResult<u64> {
 }
 
 // Both sides canonical, so `..` and links cannot lead out of the thread's folder.
+// The card picks its kind from the name it was given, so a link must lead to a file of that same kind.
 fn contained(root: &Path, path: &Path) -> AppResult<(PathBuf, PathBuf)> {
     let root = root
         .canonicalize()
@@ -100,6 +122,12 @@ fn contained(root: &Path, path: &Path) -> AppResult<(PathBuf, PathBuf)> {
     if file == root || !file.starts_with(&root) {
         return Err(AppError::msg(
             "Only files inside the thread's folder have a preview.",
+        ));
+    }
+    let kind = preview_kind(path);
+    if kind.is_none() || preview_kind(&file) != kind {
+        return Err(AppError::msg(
+            "The file leads to a different kind of file: no preview.",
         ));
     }
     checked_file(&file)?;
@@ -268,11 +296,15 @@ fn served_file(roots: &[PathBuf], path: &Path) -> Option<PathBuf> {
         .then_some(file)
 }
 
-fn respond(status: StatusCode, mime: &str, body: Vec<u8>) -> Response<Vec<u8>> {
+fn sandboxed_csp() -> String {
+    format!("{PREVIEW_CSP}; sandbox allow-scripts")
+}
+
+fn respond(status: StatusCode, mime: &str, csp: &str, body: Vec<u8>) -> Response<Vec<u8>> {
     let built = Response::builder()
         .status(status)
         .header(header::CONTENT_TYPE, mime)
-        .header(header::CONTENT_SECURITY_POLICY, PREVIEW_CSP)
+        .header(header::CONTENT_SECURITY_POLICY, csp)
         .header(header::X_CONTENT_TYPE_OPTIONS, "nosniff")
         .header(header::CACHE_CONTROL, "no-store")
         // Module scripts load with CORS from the page's opaque origin; `connect-src 'none'` still blocks fetch.
@@ -281,23 +313,39 @@ fn respond(status: StatusCode, mime: &str, body: Vec<u8>) -> Response<Vec<u8>> {
     built.unwrap_or_else(|_| Response::new(Vec::new()))
 }
 
+// The PDF card's frame has no `sandbox`, so only a real PDF is served without the header's sandbox.
 fn preview_response(roots: &[PathBuf], uri_path: &str) -> Response<Vec<u8>> {
-    let missing = || respond(StatusCode::NOT_FOUND, "text/plain", Vec::new());
-    let Some(file) = served_file(roots, &request_path(uri_path)) else {
+    let missing = || {
+        respond(
+            StatusCode::NOT_FOUND,
+            "text/plain",
+            &sandboxed_csp(),
+            Vec::new(),
+        )
+    };
+    let requested = request_path(uri_path);
+    let Some(file) = served_file(roots, &requested) else {
         return missing();
     };
-    if checked_file(&file).is_err() {
+    let mime = mime_type(&file);
+    if mime_type(&requested) != mime || checked_file(&file).is_err() {
         return missing();
     }
     let Ok(bytes) = std::fs::read(&file) else {
         return missing();
     };
+    if mime == "application/pdf" {
+        if !bytes.starts_with(b"%PDF-") {
+            return missing();
+        }
+        return respond(StatusCode::OK, mime, PREVIEW_CSP, bytes);
+    }
     let body = if is_html(&file) {
         with_csp_meta(&bytes)
     } else {
         bytes
     };
-    respond(StatusCode::OK, mime_type(&file), body)
+    respond(StatusCode::OK, mime, &sandboxed_csp(), body)
 }
 
 pub fn handle<R: Runtime>(
@@ -426,7 +474,10 @@ mod tests {
 
         let page = preview_response(&roots, &encoded(&root.join("site/index.html")));
         assert_eq!(page.status(), StatusCode::OK);
-        assert_eq!(page.headers()[header::CONTENT_SECURITY_POLICY], PREVIEW_CSP);
+        assert_eq!(
+            page.headers()[header::CONTENT_SECURITY_POLICY],
+            sandboxed_csp().as_str()
+        );
         assert!(
             String::from_utf8_lossy(page.body()).contains("http-equiv=\"Content-Security-Policy\"")
         );
@@ -443,6 +494,61 @@ mod tests {
         assert_eq!(outside.status(), StatusCode::NOT_FOUND);
         let escaped = preview_response(&roots, &encoded(&root.join("site/../notes.md")));
         assert_eq!(escaped.status(), StatusCode::NOT_FOUND);
+    }
+
+    fn served(roots: &[PathBuf], path: &Path) -> Response<Vec<u8>> {
+        preview_response(roots, &path.to_string_lossy())
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_must_lead_to_the_kind_its_name_says() {
+        use std::os::unix::fs::symlink;
+        let (_dir, root) = project();
+        std::fs::write(root.join("run.command"), "#!/bin/sh\necho hi").unwrap();
+        symlink(root.join("site/index.html"), root.join("x.pdf")).unwrap();
+        symlink(root.join("run.command"), root.join("a.html")).unwrap();
+        symlink(root.join("site/index.html"), root.join("b.htm")).unwrap();
+
+        assert!(contained(&root, &root.join("x.pdf")).is_err());
+        assert!(contained(&root, &root.join("a.html")).is_err());
+        assert!(contained(&root, &root.join("run.command")).is_err());
+        let (_, file) = contained(&root, &root.join("b.htm")).unwrap();
+        assert_eq!(file, root.join("site/index.html"));
+
+        let roots = vec![root.clone()];
+        assert_eq!(
+            served(&roots, &root.join("x.pdf")).status(),
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(
+            served(&roots, &root.join("a.html")).status(),
+            StatusCode::NOT_FOUND
+        );
+        assert_eq!(served(&roots, &root.join("b.htm")).status(), StatusCode::OK);
+    }
+
+    #[test]
+    fn only_a_real_pdf_is_served_without_the_sandbox() {
+        let (_dir, root) = project();
+        std::fs::write(root.join("fake.pdf"), "<script>alert(1)</script>").unwrap();
+        std::fs::write(root.join("real.pdf"), "%PDF-1.7\n%%EOF").unwrap();
+        let roots = vec![root.clone()];
+
+        assert_eq!(
+            served(&roots, &root.join("fake.pdf")).status(),
+            StatusCode::NOT_FOUND
+        );
+        let pdf = served(&roots, &root.join("real.pdf"));
+        assert_eq!(pdf.status(), StatusCode::OK);
+        assert_eq!(pdf.headers()[header::CONTENT_TYPE], "application/pdf");
+        assert_eq!(pdf.headers()[header::CONTENT_SECURITY_POLICY], PREVIEW_CSP);
+
+        let page = served(&roots, &root.join("site/index.html"));
+        let csp = page.headers()[header::CONTENT_SECURITY_POLICY]
+            .to_str()
+            .unwrap();
+        assert!(csp.ends_with("; sandbox allow-scripts"));
     }
 
     #[test]

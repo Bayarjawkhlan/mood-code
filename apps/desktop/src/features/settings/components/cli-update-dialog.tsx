@@ -1,4 +1,5 @@
 import { Plural, Trans } from '@lingui/react/macro'
+import { useShallow } from 'zustand/react/shallow'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -27,11 +28,10 @@ type CliUpdateDialogProps = {
 
 export const CliUpdateDialog = ({ instance, update, binary, onClose }: CliUpdateDialogProps) => {
   const statuses = useProviders((state) => state.statuses)
-  const runningTitles = useWorkspace((state) =>
-    runningOnBinary(state.threads, (thread) => threadChoice(thread).instanceId, statuses, binary)
-      .map((thread) => thread.title)
-      .join('\n')
+  const running = useWorkspace(
+    useShallow((state) => runningOnBinary(state.threads, (thread) => threadChoice(thread).instanceId, statuses, binary))
   )
+  const isWaiting = useProviders((state) => state.waitingUpdates.includes(binary))
 
   const handleRun = () => {
     onClose()
@@ -43,7 +43,6 @@ export const CliUpdateDialog = ({ instance, update, binary, onClose }: CliUpdate
     runCliUpdateWhenIdle(instance, update, binary)
   }
 
-  const running = runningTitles === '' ? [] : runningTitles.split('\n')
   const { displayName } = instance
   const { latest, command } = update
   return (
@@ -77,9 +76,9 @@ export const CliUpdateDialog = ({ instance, update, binary, onClose }: CliUpdate
               />
             </p>
             <ul className='flex flex-col gap-0.5'>
-              {running.map((title, index) => (
-                <li key={`${index}:${title}`} className='truncate font-mono text-[11.5px] text-muted-foreground'>
-                  {title}
+              {running.map((thread) => (
+                <li key={thread.id} className='truncate font-mono text-[11.5px] text-muted-foreground'>
+                  {thread.title}
                 </li>
               ))}
             </ul>
@@ -92,7 +91,7 @@ export const CliUpdateDialog = ({ instance, update, binary, onClose }: CliUpdate
               <Button variant='outline' onClick={handleRun}>
                 <Trans>Update now</Trans>
               </Button>
-              <AlertDialogAction onClick={handleWait}>
+              <AlertDialogAction disabled={isWaiting} onClick={handleWait}>
                 <Trans>Update when they finish</Trans>
               </AlertDialogAction>
             </>

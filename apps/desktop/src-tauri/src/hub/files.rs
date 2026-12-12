@@ -198,6 +198,21 @@ pub fn backup(backups: &Path, path: &Path, bytes: &[u8], now_ms: i64) -> AppResu
     Ok(file)
 }
 
+pub fn backup_of(backups: &Path, target: &Path, backup: &Path) -> AppResult<PathBuf> {
+    let saved = backup
+        .canonicalize()
+        .map_err(|_| AppError::msg("That backup is gone."))?;
+    let folder = backup_folder(backups, target).canonicalize().ok();
+    let is_stamp = saved
+        .file_name()
+        .and_then(|name| name.to_str())
+        .is_some_and(|name| name.parse::<i64>().is_ok());
+    if !is_stamp || folder.is_none() || saved.parent() != folder.as_deref() {
+        return Err(AppError::msg("That is not a backup of this file."));
+    }
+    Ok(saved)
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
 #[serde(
     tag = "type",
@@ -276,6 +291,23 @@ fn is_plain(path: &Path) -> bool {
 pub struct Allowed {
     pub files: Vec<PathBuf>,
     pub trees: Vec<PathBuf>,
+    pub projects: Vec<PathBuf>,
+}
+
+fn resolved(path: &Path) -> AppResult<PathBuf> {
+    let gone = || AppError::msg("That path leads nowhere.");
+    let mut rest = Vec::new();
+    let mut at = path;
+    loop {
+        if let Ok(real) = at.canonicalize() {
+            return Ok(rest.iter().rev().fold(real, |real, part| real.join(part)));
+        }
+        if std::fs::symlink_metadata(at).is_ok() {
+            return Err(gone());
+        }
+        rest.push(at.file_name().ok_or_else(gone)?);
+        at = at.parent().ok_or_else(gone)?;
+    }
 }
 
 impl Allowed {
@@ -288,8 +320,23 @@ impl Allowed {
                     .any(|tree| path.starts_with(tree) && path != tree))
     }
 
+    // A cloned project can link its agent files anywhere, so a link there must stay inside a project or a listed
+    // path; links in the user's own home config are theirs and are followed.
+    fn lands_inside(&self, path: &Path) -> AppResult<bool> {
+        if !self.projects.iter().any(|root| path.starts_with(root)) {
+            return Ok(true);
+        }
+        let target = resolved(path)?;
+        Ok(self.contains(&target)
+            || self
+                .projects
+                .iter()
+                .filter_map(|root| root.canonicalize().ok())
+                .any(|root| target.starts_with(root)))
+    }
+
     pub fn require(&self, path: &Path) -> AppResult<()> {
-        if self.contains(path) {
+        if self.contains(path) && self.lands_inside(path)? {
             Ok(())
         } else {
             Err(AppError::msg(
@@ -469,11 +516,64 @@ mod tests {
         let allowed = Allowed {
             files: vec![PathBuf::from("/h/.codex/config.toml")],
             trees: vec![PathBuf::from("/h/.agents")],
+            projects: Vec::new(),
         };
         assert!(allowed.contains(Path::new("/h/.codex/config.toml")));
         assert!(allowed.contains(Path::new("/h/.agents/skills/x/SKILL.md")));
         assert!(!allowed.contains(Path::new("/h/.agents")));
         assert!(!allowed.contains(Path::new("/h/.agents/../.ssh/config")));
         assert!(!allowed.contains(Path::new("/h/.codex/auth.json")));
+    }
+
+    #[test]
+    fn a_backup_restores_only_onto_its_own_file() {
+        let f = fixture();
+        let backups = f.root.join("b");
+        let hooks = f.root.join("hooks.json");
+        let settings = f.root.join("settings.json");
+        let saved = backup(&backups, &hooks, b"{}", 1).unwrap();
+        assert_eq!(backup_of(&backups, &hooks, &saved).unwrap(), saved);
+        assert!(backup_of(&backups, &settings, &saved).is_err());
+        let path_note = saved.with_file_name("path.txt");
+        assert!(backup_of(&backups, &hooks, &path_note).is_err());
+        assert!(backup_of(&backups, &hooks, &backups).is_err());
+        assert!(backup_of(&backups, &hooks, &f.root.join("missing")).is_err());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_project_link_cannot_lead_a_save_out_of_the_project() {
+        use std::os::unix::fs::symlink;
+        let f = fixture();
+        let home = f.root.join("home");
+        let project = f.root.join("repo");
+        std::fs::create_dir_all(home.join(".ssh")).unwrap();
+        std::fs::create_dir_all(home.join(".claude")).unwrap();
+        std::fs::create_dir_all(project.join("docs")).unwrap();
+        std::fs::write(home.join(".ssh/authorized_keys"), "key").unwrap();
+        std::fs::write(home.join("vault.md"), "notes").unwrap();
+        std::fs::write(project.join("docs/agents.md"), "rules").unwrap();
+        symlink(home.join(".ssh/authorized_keys"), project.join("AGENTS.md")).unwrap();
+        symlink(project.join("docs/agents.md"), project.join("CLAUDE.md")).unwrap();
+        symlink(home.join(".ssh"), project.join(".claude")).unwrap();
+        symlink(home.join("vault.md"), home.join(".claude/CLAUDE.md")).unwrap();
+        let allowed = Allowed {
+            files: vec![
+                project.join("AGENTS.md"),
+                project.join("CLAUDE.md"),
+                home.join(".claude/CLAUDE.md"),
+            ],
+            trees: vec![project.join(".claude")],
+            projects: vec![project.clone()],
+        };
+
+        assert!(allowed.require(&project.join("AGENTS.md")).is_err());
+        assert!(
+            allowed
+                .require(&project.join(".claude/settings.json"))
+                .is_err()
+        );
+        assert!(allowed.require(&project.join("CLAUDE.md")).is_ok());
+        assert!(allowed.require(&home.join(".claude/CLAUDE.md")).is_ok());
     }
 }

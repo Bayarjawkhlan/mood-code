@@ -33,6 +33,7 @@ type ProvidersStore = {
   usage: Record<string, InstanceUsage>
   usageLoading: Record<string, boolean>
   lastChoice: ModelChoice | null
+  waitingUpdates: Array<string>
   load: () => Promise<void>
   detect: (ids?: Array<string>, options?: { quiet?: boolean }) => Promise<Array<ProviderInstanceStatus>>
   create: (draft: ProviderInstanceDraft) => Promise<ProviderInstance>
@@ -81,6 +82,7 @@ export const useProviders = create<ProvidersStore>()((set, get) => ({
   usage: {},
   usageLoading: {},
   lastChoice: null,
+  waitingUpdates: [],
 
   load: async () => {
     const [kinds, instances] = await Promise.all([ipc.providersKinds(), ipc.providersList()])

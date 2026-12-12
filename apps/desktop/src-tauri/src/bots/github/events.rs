@@ -493,11 +493,9 @@ pub fn route(bot: &Bot, owner: Option<&str>, happening: &Happening) -> Vec<Route
     fires
         .into_iter()
         .map(|trigger| {
-            let cap = match (&admission, &happening.author) {
-                (Some(admission), _) => admission.access(),
-                (None, Some(_)) => bot.access_others_max,
-                (None, None) => trigger.access,
-            };
+            let cap = admission
+                .as_ref()
+                .map_or(bot.access_others_max, Admission::access);
             Route::Fire {
                 trigger_id: trigger.id.clone(),
                 access: access::lower(trigger.access, cap),
@@ -776,6 +774,22 @@ mod tests {
             [Route::Fire {
                 access: Access::Auto,
                 admission: Some(Admission::Owner { .. }),
+                ..
+            }]
+        ));
+    }
+
+    #[test]
+    fn events_without_an_author_run_at_others_access() {
+        let issues = happenings(Endpoint::Issues, "rs/cors", "moss", &fixture("issues.json"));
+        let bot = bot(vec![trigger("o", GithubEvent::IssueOpened, None, None)]);
+        let mut anonymous = issues[0].clone();
+        anonymous.author = None;
+        assert!(matches!(
+            route(&bot, Some("narangerelt"), &anonymous).as_slice(),
+            [Route::Fire {
+                access: Access::Supervised,
+                admission: None,
                 ..
             }]
         ));

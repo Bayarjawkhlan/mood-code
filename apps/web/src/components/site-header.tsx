@@ -1,46 +1,48 @@
 import { Link } from '@tanstack/react-router'
-import { GithubMark } from '@/components/github-mark'
+import { MoodMark } from '@/components/mood-mark'
 import { REPO_URL } from '@/lib/site'
-import { DownloadIcon, LayoutGridIcon, SmartphoneIcon } from 'lucide-react'
+import { DownloadIcon } from 'lucide-react'
+
+const SECTIONS = [
+  { hash: 'features', label: 'Features' },
+  { hash: 'phone', label: 'Phone' },
+  { hash: 'compare', label: 'Compare' },
+  { hash: 'faq', label: 'FAQ' },
+  { hash: 'download', label: 'Download' }
+] as const
 
 const ITEM =
-  'flex size-11 items-center justify-center gap-2 rounded-full text-[15px] font-medium text-muted-foreground transition-colors hover:text-white max-md:glass max-md:text-white md:w-auto md:px-4 md:hover:bg-white/6 aria-[current=page]:glass aria-[current=page]:text-white'
+  'flex min-h-11 items-center px-2.5 text-[13px] text-muted-foreground transition-colors hover:text-foreground'
 
 export const SiteHeader = () => (
-  <header className='fixed inset-x-0 top-[14px] z-30 px-3 sm:px-[var(--gut)]'>
-    <div className='mx-auto flex h-14 max-w-[1100px] glass items-center justify-between gap-4 rounded-full bg-black/55 py-1.5 pr-1.5 pl-4 backdrop-blur-xl'>
-      <Link to='/' className='flex min-h-11 items-center gap-2.5 rounded-full font-semibold text-white'>
-        <img src='/favicon.svg' alt='' width={28} height={28} className='size-7' />
-        <span className='max-[400px]:sr-only'>Mood Code</span>
-      </Link>
-      <nav aria-label='Main'>
-        <ul className='flex items-center gap-1.5 md:gap-1'>
-          <li>
-            <Link to='/' hash='features' activeOptions={{ includeHash: true }} className={ITEM}>
-              <LayoutGridIcon className='size-4' aria-hidden='true' />
-              <span className='max-md:sr-only'>Features</span>
-            </Link>
-          </li>
-          <li>
-            <Link to='/mobile' className={ITEM}>
-              <SmartphoneIcon className='size-4' aria-hidden='true' />
-              <span className='max-md:sr-only'>Mobile</span>
-            </Link>
-          </li>
-          <li>
-            <a href={REPO_URL} className={ITEM}>
-              <GithubMark className='size-4' />
-              <span className='max-md:sr-only'>GitHub</span>
-            </a>
-          </li>
-          <li>
-            <Link to='/download' className='btn-primary size-11 gap-2 rounded-full p-0 text-[15px] md:w-auto md:px-5'>
-              <DownloadIcon className='size-4' aria-hidden='true' />
-              <span className='max-md:sr-only'>Download</span>
-            </Link>
-          </li>
-        </ul>
-      </nav>
+  <header className='sticky top-0 z-30 border-b bg-background'>
+    <div className='wrap flex h-14 items-center justify-between gap-6'>
+      <div className='flex items-center gap-6'>
+        <Link to='/' className='flex min-h-11 items-center gap-2 text-[14px] font-semibold text-foreground'>
+          <MoodMark className='h-[15px] w-auto' />
+          Mood Code
+        </Link>
+        <nav aria-label='Sections' className='max-md:hidden'>
+          <ul className='flex items-center'>
+            {SECTIONS.map((section) => (
+              <li key={section.hash}>
+                <Link to='/' hash={section.hash} className={ITEM}>
+                  {section.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+      </div>
+      <div className='flex items-center gap-2'>
+        <a href={REPO_URL} className={`${ITEM} max-sm:hidden`}>
+          GitHub
+        </a>
+        <Link to='/download' className='btn-ink min-h-9 px-3 text-[13px]'>
+          <DownloadIcon className='size-3.5' aria-hidden='true' />
+          Download
+        </Link>
+      </div>
     </div>
   </header>
 )

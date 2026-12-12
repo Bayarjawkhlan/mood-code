@@ -15,9 +15,9 @@ export type PagePath = (typeof NAV)[number]['to']
 
 const PAGES: Record<PagePath, { title: string; description: string }> = {
   '/': {
-    title: 'Your coding agents in one window: Mood Code',
+    title: 'Run the agents, read the code, one window: Mood Code',
     description:
-      'A desktop app that runs Claude Code, Codex, OpenCode and Gemini CLI threads side by side, with a code editor, a terminal and Git in one small Tauri window. Free and open source.'
+      'A desktop app that runs Claude Code, Codex, OpenCode, Gemini CLI and a dozen more side by side, next to a code editor, a terminal and Git in one small Tauri window, with a phone app to steer it. Free and open source.'
   },
   '/download': {
     title: 'Download Mood Code for macOS, Windows and Linux',

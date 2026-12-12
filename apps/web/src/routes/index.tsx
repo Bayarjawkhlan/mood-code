@@ -1,278 +1,104 @@
-import { useState } from 'react'
-import type { CSSProperties } from 'react'
+import type { ReactNode } from 'react'
 import { Link, createFileRoute } from '@tanstack/react-router'
-import { AGENTS, AgentLogo } from '@/components/agent-logo'
-import { Closing } from '@/components/closing'
-import { CtaActions, SiteClaim } from '@/components/cta'
-import { FeatureScreen } from '@/components/feature-screen'
-import type { Callout, Keys } from '@/components/feature-screen'
-import { GithubMark } from '@/components/github-mark'
-import { HeroGround } from '@/components/hero-ground'
+import { Ring } from '@/components/ring'
+import type { RingState } from '@/components/ring'
 import { LazyShot, Screenshot } from '@/components/screenshot'
-import { WhenNear } from '@/components/when-near'
-import type { ShotId } from '@/lib/shots'
-import { REPO_URL } from '@/lib/site'
-import {
-  CheckIcon,
-  KeyRoundIcon,
-  LockIcon,
-  MinusIcon,
-  PauseIcon,
-  PlayIcon,
-  PlusIcon,
-  QrCodeIcon,
-  ShieldCheckIcon,
-  UserXIcon,
-  XIcon
-} from 'lucide-react'
+import { downloadsFor } from '@/lib/releases'
+import { RELEASES_URL, REPO_URL } from '@/lib/site'
+import { useLatestRelease } from '@/lib/use-latest-release'
+import { ChevronDownIcon, DownloadIcon, FeatherIcon, KeyRoundIcon, LockIcon, UserXIcon } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 
-const WINDOW_SIZES = '(min-width: 840px) 740px, calc(100vw - 52px)'
-
-const Hero = () => {
-  const [running, setRunning] = useState(false)
-  const [paused, setPaused] = useState(false)
-
-  return (
-    <section className='relative overflow-hidden pt-32 pb-16 sm:pt-40 sm:pb-24'>
-      <HeroGround paused={paused} onRunningChange={setRunning} />
-      <div className='relative z-[1] wrap flex flex-col items-center text-center'>
-        <h1 className='enter claim-hero'>
-          <SiteClaim now />
-        </h1>
-        <p className='mt-6 max-w-2xl enter lede' style={{ animationDelay: '80ms' }}>
-          Run agent threads side by side, read the code they change, and keep a terminal below. Free and open source,
-          with your own plans and no account.
-        </p>
-        <div className='mt-9 w-full enter' style={{ animationDelay: '160ms' }}>
-          <CtaActions />
-        </div>
-        <div className='shot-ground mt-12 w-full max-w-[77.5rem] enter-media sm:mt-16'>
-          <div className='glass-frame'>
-            <Screenshot id='hero' priority />
-          </div>
-        </div>
-        {running ? (
-          <button
-            type='button'
-            aria-label={paused ? 'Play the background animation' : 'Pause the background animation'}
-            onClick={() => setPaused(!paused)}
-            className='absolute right-0 -bottom-12 flex size-11 glass items-center justify-center rounded-full text-white sm:-bottom-16'
-          >
-            {paused ? (
-              <PlayIcon className='size-4' aria-hidden='true' />
-            ) : (
-              <PauseIcon className='size-4' aria-hidden='true' />
-            )}
-          </button>
-        ) : null}
-      </div>
-    </section>
-  )
-}
-
-const WindowShot = ({ id }: { id: ShotId }) => (
-  <div className='glass-frame'>
-    <LazyShot id={id} sizes={WINDOW_SIZES} />
+const SectionHead = ({ id, label, title, lede }: { id: string; label: string; title: ReactNode; lede?: ReactNode }) => (
+  <div className='max-w-[42rem]'>
+    <p className='label'>{label}</p>
+    <h2 id={id} className='mt-4 heading'>
+      {title}
+    </h2>
+    {lede ? <p className='mt-4 lede'>{lede}</p> : null}
   </div>
 )
 
-const AgentTiles = () => (
-  <ul aria-label='Agents it runs' className='mt-8 flex flex-wrap justify-center gap-x-5 gap-y-4'>
-    {AGENTS.map((agent) => (
-      <li key={agent.id} className='flex w-20 flex-col items-center gap-2 text-xs text-muted-foreground'>
-        <span className='flex size-14 glass items-center justify-center rounded-[18px]'>
-          <AgentLogo agent={agent.id} className='size-6' />
-        </span>
-        {agent.label}
-      </li>
-    ))}
-  </ul>
-)
+const HeroActions = () => {
+  const state = useLatestRelease()
+  const mac = state.kind === 'ready' ? downloadsFor(state.release, 'macos') : []
+  const appleSilicon = mac.find((item) => item.label === 'Apple silicon')?.url
+  const content = (
+    <>
+      <DownloadIcon className='size-4' aria-hidden='true' />
+      Download for macOS
+    </>
+  )
 
-const FEATURES: ReadonlyArray<{
-  id: string
-  claim: [string, string, string]
-  lede: string
-  shot: ShotId
-  callouts: ReadonlyArray<Callout>
-  keys?: Keys
-}> = [
-  {
-    id: 'editor',
-    claim: ['Read the diff,', 'run the ', 'tests'],
-    lede: 'CodeMirror tabs with ⌘P, diff tabs and format on save. Below it, a terminal that suggests commands from your own history.',
-    shot: 'tab-editor',
-    callouts: [
-      { label: 'Commit & push', side: 'left', y: 34 },
-      { label: 'Diff tabs', side: 'right', y: 9 },
-      { label: 'Terminal', side: 'right', y: 62 }
-    ],
-    keys: { keys: ['⌘', 'P'], caption: 'Open a file in a tab' }
-  },
-  {
-    id: 'git',
-    claim: ['From commit', 'to ', 'merged'],
-    lede: 'A generated commit message, Commit & push, and Create PR from the Git tab. Review, check and merge pull requests in place.',
-    shot: 'tab-git',
-    callouts: [
-      { label: 'Merge in place', side: 'right', y: 22 },
-      { label: 'Checks', side: 'left', y: 85 }
-    ]
-  }
-]
-
-const LATER: typeof FEATURES = [
-  {
-    id: 'schedules',
-    claim: ['Agents that keep', 'a ', 'timetable'],
-    lede: 'Give an agent instructions, a folder and a repeat. Each run lands in the schedule’s History, and the Inbox lists it only when it needs you.',
-    shot: 'tab-schedules',
-    callouts: [
-      { label: 'Folder and repeat', side: 'right', y: 34 },
-      { label: 'Instructions', side: 'right', y: 62 }
-    ]
-  },
-  {
-    id: 'usage',
-    claim: ['What every agent', 'really ', 'costs'],
-    lede: 'Cost and tokens, read from the CLIs’ own logs on this computer, from the past 24 hours to 90 days, by provider, model or day.',
-    shot: 'tab-usage',
-    callouts: [
-      { label: '24 hours to 90 days', side: 'left', y: 21, reach: 4.5 },
-      { label: 'By provider', side: 'right', y: 58 }
-    ]
-  },
-  {
-    id: 'environments',
-    claim: ['Another computer,', 'right ', 'here'],
-    lede: 'Pair a second computer running Mood Code, or reach it over SSH. Its threads, files and terminals open here.',
-    shot: 'tab-environments',
-    callouts: [{ label: 'A paired computer', side: 'right', y: 46 }]
-  }
-]
-
-const Claim = ({ parts }: { parts: [string, string, string] }) => (
-  <>
-    <span className='sm:block'>{parts[0]} </span>
-    <span className='sm:block'>
-      {parts[1]}
-      <span className='accent'>{parts[2]}</span>
-    </span>
-  </>
-)
-
-const Features = ({ list }: { list: typeof FEATURES }) =>
-  list.map((feature) => (
-    <FeatureScreen
-      key={feature.id}
-      id={feature.id}
-      claim={<Claim parts={feature.claim} />}
-      lede={feature.lede}
-      callouts={feature.callouts}
-      keys={feature.keys}
-    >
-      <WindowShot id={feature.shot} />
-    </FeatureScreen>
-  ))
-
-const INBOX_STACK: ReadonlyArray<ShotId> = ['inbox-thread-1', 'inbox-thread-2', 'inbox-thread-3']
-
-const Inbox = () => (
-  <FeatureScreen
-    id='inbox'
-    className='inbox-moment screen'
-    innerClassName='inbox-pin'
-    claim={<Claim parts={['Every thread that needs you,', 'in one ', 'Inbox']} />}
-    lede='Needs you, Working and Done, unread, across every project and environment. Approve a command from its row; a reply stays unread until you open it.'
-    callouts={[
-      { label: 'Needs you', side: 'left', y: 26 },
-      { label: 'Working', side: 'left', y: 47 },
-      { label: 'Done, unread', side: 'left', y: 68 }
-    ]}
-  >
-    <div className='glass-frame'>
-      <WhenNear placeholder={<div className='shot-window aspect-[740/463] bg-surface' />} className='relative'>
-        <div aria-hidden='true' className='pointer-events-none absolute inset-0'>
-          {INBOX_STACK.map((id, index) => (
-            <div key={id} className='inbox-card absolute inset-0' style={{ '--i': index } as CSSProperties}>
-              <Screenshot id={id} sizes={WINDOW_SIZES} className='size-full' />
-            </div>
-          ))}
-        </div>
-        <div className='inbox-final'>
-          <Screenshot id='inbox' sizes={WINDOW_SIZES} />
-        </div>
-      </WhenNear>
+  return (
+    <div className='flex flex-col gap-2 sm:flex-row sm:items-center'>
+      {appleSilicon ? (
+        <a href={appleSilicon} className='btn-ink'>
+          {content}
+        </a>
+      ) : (
+        <Link to='/download' className='btn-ink'>
+          {content}
+        </Link>
+      )}
+      <Link to='/download' className='btn-line'>
+        Windows and Linux
+      </Link>
+      <a href={REPO_URL} className='btn-ghost'>
+        Source on GitHub
+      </a>
     </div>
-  </FeatureScreen>
+  )
+}
+
+const Hero = () => (
+  <section aria-labelledby='hero-title' className='pt-16 pb-20 sm:pt-24 sm:pb-28'>
+    <div className='wrap'>
+      <p className='flex items-center gap-2 label'>
+        <Ring state='working' className='size-3.5' />
+        Open source · macOS · Windows · Linux
+      </p>
+      <h1 id='hero-title' className='mt-6 display'>
+        <span className='block'>Run the agents.</span>
+        <span className='block'>Read the code.</span>
+        <span className='block text-muted-foreground'>One window.</span>
+      </h1>
+      <p className='mt-6 max-w-[36rem] lede'>
+        Claude Code, Codex, OpenCode, Gemini CLI and a dozen more, next to a code editor and a terminal in one small
+        Tauri window, with a phone app to steer it. No account, no relay, no telemetry.
+      </p>
+      <div className='mt-8'>
+        <HeroActions />
+      </div>
+      <p className='mt-6 font-mono text-[12px] text-dim'>Free · uses the agent plans you already have</p>
+      <Screenshot id='hero' priority className='mt-12 sm:mt-14' />
+    </div>
+  </section>
 )
 
-const PhoneFeature = () => (
-  <FeatureScreen
-    id='phone-remote'
-    claim={<Claim parts={['Answer an approval', 'from your ', 'phone']} />}
-    lede='A paired phone lists your threads, sends prompts and answers approvals while the desktop window is hidden.'
-    callouts={[
-      { label: 'Allow once', side: 'left', y: 70, reach: 3.5 },
-      { label: 'Deny', side: 'right', y: 76, reach: 8 }
-    ]}
-    stageClassName='w-[260px] max-sm:w-[220px]'
-  >
-    <LazyShot id='tab-phone' className='flex justify-center' frameClassName='max-sm:w-[220px]' />
-  </FeatureScreen>
-)
-
-const SAFETY: ReadonlyArray<{ icon: LucideIcon; title: string; body: string; tone: string }> = [
-  {
-    icon: UserXIcon,
-    title: 'An app with no account or analytics',
-    body: 'Nothing to sign up for. No telemetry, crash reports or usage data leave your computer.',
-    tone: 'text-lime'
-  },
-  {
-    icon: LockIcon,
-    title: 'No relay server for the phone app',
-    body: 'The phone remote is off until you turn it on. It pairs by QR code and connects directly, encrypted.',
-    tone: 'text-blue'
-  },
-  {
-    icon: KeyRoundIcon,
-    title: 'API keys in the keychain',
-    body: 'A key you add for a provider stays in the system keychain, out of any settings file you might share.',
-    tone: 'text-orange'
-  },
-  {
-    icon: ShieldCheckIcon,
-    title: 'A small Tauri app',
-    body: 'It uses the system webview instead of shipping its own copy of Chromium.',
-    tone: 'text-white'
-  }
+const RINGS: ReadonlyArray<{ state: RingState; title: string; body: string }> = [
+  { state: 'working', title: 'Working', body: 'The arc turns while the agent runs.' },
+  { state: 'needsYou', title: 'Needs you', body: 'An approval or a question waits.' },
+  { state: 'doneUnread', title: 'Done, unread', body: 'Finished. The reply is yours to read.' },
+  { state: 'failed', title: 'Failed', body: 'Stopped on an error.' },
+  { state: 'subThread', title: 'Sub-thread', body: 'One agent handed work to another.' }
 ]
 
-const Safety = () => (
-  <section id='safety' aria-labelledby='safety-claim' className='screen scroll-mt-4'>
-    <div className='wrap flex flex-col items-center text-center'>
-      <h2 id='safety-claim' className='max-w-4xl claim'>
-        <span className='sm:block'>
-          <span className='accent'>Four</span> access levels
-        </span>{' '}
-        <span className='sm:block'>for every agent thread</span>
-      </h2>
-      <p className='mt-5 max-w-2xl lede'>
-        Pick how much an agent may do on its own in each thread. Your code, prompts and threads stay on your computer.
-      </p>
-      <div className='shot-ground mt-12 w-full max-w-[47.5rem] sm:mt-14'>
-        <WindowShot id='safety' />
-      </div>
-      <ul className='mt-14 grid w-full gap-4 text-left sm:grid-cols-2 lg:grid-cols-4'>
-        {SAFETY.map(({ icon: Icon, title, body, tone }) => (
-          <li key={title} className='glass-card'>
-            <span className='flex size-11 glass items-center justify-center rounded-full'>
-              <Icon className={`size-5 ${tone}`} strokeWidth={1.75} aria-hidden='true' />
-            </span>
-            <h3 className='mt-4 text-[17px] leading-snug font-semibold tracking-[-0.01em] text-white'>{title}</h3>
-            <p className='mt-2 text-sm text-muted-foreground'>{body}</p>
+const MoodRing = () => (
+  <section id='ring' aria-labelledby='ring-title' className='section'>
+    <div className='wrap'>
+      <SectionHead
+        id='ring-title'
+        label='The mood ring'
+        title='Every thread wears its state.'
+        lede='Glance at the rail, a tab or your phone and you know which agent needs you, which is busy and which has finished. Same ring in every theme.'
+      />
+      <ul className='mt-12 grid grid-cols-2 border-t sm:grid-cols-3 lg:grid-cols-5 lg:border-t-0'>
+        {RINGS.map((item) => (
+          <li key={item.state} className='border-b px-0 py-6 sm:px-5 lg:border-b-0 lg:border-l lg:last:border-r'>
+            <Ring state={item.state} className='size-6' />
+            <h3 className='mt-5 text-[14px] font-semibold text-foreground'>{item.title}</h3>
+            <p className='mt-2 max-w-[16rem] pr-4 text-[13px] leading-relaxed text-muted-foreground'>{item.body}</p>
           </li>
         ))}
       </ul>
@@ -280,47 +106,181 @@ const Safety = () => (
   </section>
 )
 
-const PHONE_STEPS = [
-  { icon: QrCodeIcon, text: 'Pair once by QR code, after an Allow with matching fingerprints' },
-  { icon: LockIcon, text: 'Direct and encrypted over your network or Tailscale' },
-  { icon: CheckIcon, text: 'Send prompts, stop turns and answer approvals' }
+type Feature = { title: string; body: string }
+
+const FEATURE_GROUPS: ReadonlyArray<{ label: string; items: ReadonlyArray<Feature> }> = [
+  {
+    label: 'Agents',
+    items: [
+      {
+        title: 'Many agents, one composer',
+        body: 'Claude Code, Codex, OpenCode, Gemini CLI, Muse Code and every ACP agent. Ollama runs Claude Code on local models.'
+      },
+      {
+        title: 'Threads in parallel',
+        body: 'As many thread splits as fit side by side, each in its own git worktree if you like.'
+      },
+      {
+        title: 'Four access levels',
+        body: 'Supervised, Auto-accept edits, Auto and Full access. Approvals and questions show inline.'
+      },
+      {
+        title: 'Inbox',
+        body: 'Threads that need you, threads at work and replies you have not read, across every project.'
+      },
+      {
+        title: 'Find sessions',
+        body: 'Search the sessions Claude Code, Codex, OpenCode, Cursor and Gemini CLI kept on your computer, and import them as threads.'
+      },
+      {
+        title: 'Automations',
+        body: 'Agents that run on a timer, each run kept in its automation’s history.'
+      },
+      {
+        title: 'Bots',
+        body: 'A named agent with its own soul, memory and chat. It acts on a schedule or a GitHub event and hands code work to workers.'
+      },
+      { title: 'Memory', body: 'A Markdown vault your agents keep and you can browse, edit and undo.' },
+      {
+        title: 'Agent Hub',
+        body: 'Skills, instructions, hooks and MCP configs for every agent, editable in one place and kept in sync. Install a skill from a link after reviewing it.'
+      }
+    ]
+  },
+  {
+    label: 'Editor and terminal',
+    items: [
+      { title: 'Editor', body: 'CodeMirror 6 with tabs, diffs, ⌘P and ⌘F.' },
+      {
+        title: 'Language plugins',
+        body: 'One click installs a formatter, a language server and a linter, from pinned, checksummed downloads.'
+      },
+      { title: 'Terminal', body: 'PTY tabs per project, with suggestions from your own history.' },
+      { title: 'Git', body: 'Changes, commits, branches, pull requests and review notes on diff lines.' },
+      {
+        title: 'Themes',
+        body: 'Nineteen dark and light themes, plus imported VS Code themes and file icon themes.'
+      }
+    ]
+  },
+  {
+    label: 'Everywhere else',
+    items: [
+      {
+        title: 'Phone app',
+        body: 'Pair by QR, then answer the Inbox, steer automations and open terminals from iOS or Android.'
+      },
+      { title: 'Environments', body: 'Another computer running Mood Code becomes a place to run threads.' },
+      {
+        title: 'Activity monitor',
+        body: 'CPU and memory for each thread and terminal. Stop a runaway dev server.'
+      },
+      {
+        title: 'Usage',
+        body: 'Meters for Claude and Codex, and a dashboard of cost and tokens from each CLI’s own logs.'
+      },
+      { title: 'Languages', body: 'English and German.' }
+    ]
+  }
+]
+
+const RUNS = [
+  'Claude Code',
+  'Codex',
+  'OpenCode',
+  'Gemini CLI',
+  'Muse Code',
+  'Cursor',
+  'Qwen Code',
+  'MiniMax',
+  'Grok',
+  'Kiro',
+  'Kimi',
+  'Cline',
+  'Pi',
+  'Ollama',
+  'your own ACP agent'
+]
+
+const FeatureColumn = ({ label, items, start }: { label: string; items: ReadonlyArray<Feature>; start: number }) => (
+  <div>
+    <h3 className='border-b pb-3 label'>{label}</h3>
+    <ol>
+      {items.map((item, index) => (
+        <li key={item.title} className='flex gap-6 border-b py-5 last:border-b-0'>
+          <span className='w-5 shrink-0 font-mono text-[11px] leading-[1.6] text-dim'>
+            {String(start + index).padStart(2, '0')}
+          </span>
+          <div>
+            <h4 className='text-[14px] leading-snug font-semibold text-foreground'>{item.title}</h4>
+            <p className='mt-1.5 text-[13px] leading-relaxed text-muted-foreground'>{item.body}</p>
+          </div>
+        </li>
+      ))}
+    </ol>
+  </div>
+)
+
+const Features = () => {
+  const starts = FEATURE_GROUPS.map((_, index) =>
+    FEATURE_GROUPS.slice(0, index).reduce((sum, group) => sum + group.items.length, 1)
+  )
+
+  return (
+    <section id='features' aria-labelledby='features-title' className='section'>
+      <div className='wrap'>
+        <SectionHead
+          id='features-title'
+          label='What is in the window'
+          title='Nineteen things, one app.'
+          lede='Everything below ships today. Nothing needs an account.'
+        />
+        <div className='mt-12 grid gap-10 lg:grid-cols-3 lg:gap-12'>
+          {FEATURE_GROUPS.map((group, index) => (
+            <FeatureColumn key={group.label} label={group.label} items={group.items} start={starts[index] ?? 1} />
+          ))}
+        </div>
+        <div className='mt-14 border-y py-5'>
+          <h3 className='label'>Runs</h3>
+          <p className='mt-3 font-mono text-[12px] leading-relaxed text-muted-foreground'>{RUNS.join(' · ')}</p>
+        </div>
+      </div>
+    </section>
+  )
+}
+
+const PHONE_ROWS = [
+  { verb: 'Read', what: 'Every thread, live, with its tool calls' },
+  { verb: 'Answer', what: 'Approvals and the agent’s questions' },
+  { verb: 'Steer', what: 'Automations, new prompts and terminals' }
 ]
 
 const Phone = () => (
-  <section id='phone' aria-labelledby='phone-claim' className='screen overflow-hidden'>
-    <div className='wrap grid items-center gap-14 lg:grid-cols-12 lg:gap-x-6'>
-      <div className='relative isolate flex justify-center lg:col-span-5'>
-        <div
-          aria-hidden='true'
-          className='absolute inset-0 -z-10 bg-[radial-gradient(50%_50%_at_50%_50%,rgb(59_130_255/0.35),transparent)] blur-2xl'
+  <section id='phone' aria-labelledby='phone-title' className='section'>
+    <div className='wrap grid items-center gap-14 lg:grid-cols-[1fr_auto] lg:gap-20'>
+      <div>
+        <SectionHead
+          id='phone-title'
+          label='Phone'
+          title='Say yes from your phone.'
+          lede='Turn on the remote in Settings → Devices and scan a QR code. Your phone then talks to your computer directly, over your network or Tailscale, encrypted end to end. No relay server sits in between.'
         />
-        <LazyShot id='phone-section' className='phone-rise' frameClassName='max-sm:w-[220px]' />
-      </div>
-      <div className='min-w-0 lg:col-span-7 lg:pl-10'>
-        <h2 id='phone-claim' className='claim'>
-          <span className='sm:block'>Your threads,</span>{' '}
-          <span className='sm:block'>
-            always in <span className='accent'>reach</span>
-          </span>
-        </h2>
-        <p className='mt-5 max-w-xl lede'>
-          The phone app for iPhone and Android drives the desktop app while you are away from your desk, with its Inbox
-          and Schedules. It is coming to the App Store and Google Play.
-        </p>
-        <ul className='mt-8 flex flex-col gap-3'>
-          {PHONE_STEPS.map(({ icon: Icon, text }) => (
-            <li key={text} className='flex glass items-center gap-4 rounded-[22px] p-3 pr-5 text-[15px] text-white'>
-              <span className='flex size-11 shrink-0 glass items-center justify-center rounded-full text-blue'>
-                <Icon className='size-5' aria-hidden='true' />
-              </span>
-              {text}
-            </li>
+        <dl className='mt-8 grid max-w-[32rem] grid-cols-[6rem_1fr] gap-y-2.5 text-[13px]'>
+          {PHONE_ROWS.map((row) => (
+            <div key={row.verb} className='contents'>
+              <dt className='text-muted-foreground'>{row.verb}</dt>
+              <dd className='text-foreground'>{row.what}</dd>
+            </div>
           ))}
-        </ul>
-        <Link to='/mobile' className='mt-8 btn-secondary btn-lg'>
-          Read about the phone app
-        </Link>
+        </dl>
+        <p className='mt-8 font-mono text-[12px] text-dim'>
+          iOS and Android · not in the stores yet ·{' '}
+          <Link to='/mobile' className='text-muted-foreground underline underline-offset-4 hover:text-foreground'>
+            about the phone app
+          </Link>
+        </p>
       </div>
+      <LazyShot id='phone-section' className='flex justify-center' />
     </div>
   </section>
 )
@@ -338,93 +298,127 @@ const COMPARISON: ReadonlyArray<{ row: string; ours: Mark; ides: Mark; wrappers:
   { row: 'No account and no analytics', ours: 'yes', ides: 'some', wrappers: 'some' }
 ]
 
-const MARKS: Record<Mark, { icon: LucideIcon; label: string; className: string }> = {
-  yes: { icon: CheckIcon, label: 'Yes', className: 'bg-lime text-black' },
-  some: { icon: MinusIcon, label: 'Some', className: 'glass text-white' },
-  no: { icon: XIcon, label: 'No', className: 'border border-white/15 text-white/60' }
+const MARK_LABEL: Record<Mark, string> = { yes: 'Yes', some: 'Some', no: 'No' }
+
+const MarkGlyph = ({ mark }: { mark: Mark }) => {
+  switch (mark) {
+    case 'yes':
+      return <circle cx={6} cy={6} r={4.5} fill='currentColor' />
+    case 'some':
+      return (
+        <>
+          <circle cx={6} cy={6} r={4.25} fill='none' stroke='currentColor' strokeWidth={1.25} />
+          <path d='M6 1.75a4.25 4.25 0 0 0 0 8.5Z' fill='currentColor' />
+        </>
+      )
+    case 'no':
+      return <circle cx={6} cy={6} r={4.25} fill='none' stroke='currentColor' strokeWidth={1.25} />
+  }
 }
 
-const MarkCell = ({ mark }: { mark: Mark }) => {
-  const { icon: Icon, label, className } = MARKS[mark]
-  return (
-    <td className='px-1 py-1.5 text-center align-middle sm:px-3 sm:py-2'>
-      <span className={`mx-auto flex size-7 items-center justify-center rounded-full ${className}`}>
-        <Icon className='size-4' strokeWidth={2.5} aria-hidden='true' />
-        <span className='sr-only'>{label}</span>
-      </span>
-    </td>
-  )
-}
+const MarkCell = ({ mark, ours = false }: { mark: Mark; ours?: boolean }) => (
+  <td className={`px-2 py-3 text-center sm:px-4 ${ours ? 'bg-surface' : ''}`}>
+    <span
+      className={`inline-flex items-center gap-1.5 font-mono text-[11px] ${mark === 'no' ? 'text-dim' : 'text-muted-foreground'}`}
+    >
+      <svg viewBox='0 0 12 12' aria-hidden='true' className='size-3 text-foreground'>
+        <MarkGlyph mark={mark} />
+      </svg>
+      <span className='max-sm:sr-only'>{MARK_LABEL[mark]}</span>
+    </span>
+  </td>
+)
 
-const Comparison = () => (
-  <section id='compare' aria-labelledby='compare-claim' className='screen scroll-mt-4'>
-    <div className='wrap flex flex-col items-center text-center'>
-      <h2 id='compare-claim' className='max-w-4xl claim'>
-        <span className='sm:block'>Mood Code next to IDEs</span>{' '}
-        <span className='sm:block'>
-          and agent <span className='accent'>wrappers</span>
-        </span>
-      </h2>
-      <p className='mt-5 max-w-2xl lede'>
-        An IDE with an agent panel keeps one agent. A wrapper keeps the agents but sends you elsewhere to read the code.
-        Mood Code keeps both.
-      </p>
-      <div className='mt-12 grid w-full items-center gap-10 text-left sm:mt-14 lg:grid-cols-12 lg:gap-x-8'>
-        <div className='min-w-0 lg:col-span-7'>
-          <div className='glass overflow-x-auto rounded-[26px] p-2 sm:p-3'>
-            <table className='w-full border-collapse text-left'>
-              <thead>
-                <tr>
-                  <th scope='col' className='px-3 py-3 sm:px-4'>
-                    <span className='sr-only'>Feature</span>
-                  </th>
-                  <th scope='col' className='px-1 py-3 text-center sm:px-2'>
-                    <span
-                      data-selected=''
-                      className='inline-flex min-h-8 glass items-center rounded-full px-2.5 text-xs font-semibold whitespace-nowrap text-white sm:px-3 sm:text-sm'
-                    >
-                      Mood Code
-                    </span>
-                  </th>
-                  <th
-                    scope='col'
-                    className='px-1 py-3 text-center text-xs font-medium text-muted-foreground sm:px-2 sm:text-sm'
-                  >
-                    IDEs<span className='hidden sm:inline'> with an agent</span>
-                  </th>
-                  <th
-                    scope='col'
-                    className='px-1 py-3 text-center text-xs font-medium text-muted-foreground sm:px-2 sm:text-sm'
-                  >
-                    <span className='sm:hidden'>Wrappers</span>
-                    <span className='hidden sm:inline'>Agent wrappers</span>
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {COMPARISON.map((item) => (
-                  <tr key={item.row} className='border-t border-white/[0.08]'>
-                    <th scope='row' className='px-3 py-2 text-sm font-normal text-white sm:px-4 sm:text-[15px]'>
-                      {item.row}
-                    </th>
-                    <MarkCell mark={item.ours} />
-                    <MarkCell mark={item.ides} />
-                    <MarkCell mark={item.wrappers} />
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <p className='mt-4 text-sm text-muted-foreground'>
-            “Some” means it depends on the product or needs an extension.
-          </p>
-        </div>
-        <div className='shot-ground min-w-0 lg:col-span-5'>
-          <div className='glass-frame'>
-            <LazyShot id='compare' />
-          </div>
-        </div>
+const Compare = () => (
+  <section id='compare' aria-labelledby='compare-title' className='section'>
+    <div className='wrap'>
+      <SectionHead
+        id='compare-title'
+        label='Compare'
+        title='Next to IDEs and agent wrappers.'
+        lede='An IDE with an agent panel keeps one agent. A wrapper keeps the agents but sends you elsewhere to read the code. Mood Code keeps both.'
+      />
+      <div className='mt-12 overflow-x-auto'>
+        <table className='w-full border-collapse text-left'>
+          <thead>
+            <tr className='border-b'>
+              <th scope='col' className='py-3 pr-4 label'>
+                Feature
+              </th>
+              <th scope='col' className='w-[16%] bg-surface px-2 py-3 text-center text-[12px] font-semibold sm:px-4'>
+                Mood Code
+              </th>
+              <th scope='col' className='w-[16%] px-2 py-3 text-center text-[12px] font-medium sm:px-4'>
+                IDEs<span className='max-sm:sr-only'> with an agent</span>
+              </th>
+              <th scope='col' className='w-[16%] px-2 py-3 text-center text-[12px] font-medium sm:px-4'>
+                <span className='sm:hidden'>Wrappers</span>
+                <span className='max-sm:hidden'>Agent wrappers</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {COMPARISON.map((item) => (
+              <tr key={item.row} className='border-b'>
+                <th scope='row' className='py-3 pr-4 text-[13px] font-normal text-foreground'>
+                  {item.row}
+                </th>
+                <MarkCell mark={item.ours} ours />
+                <MarkCell mark={item.ides} />
+                <MarkCell mark={item.wrappers} />
+              </tr>
+            ))}
+          </tbody>
+        </table>
       </div>
+      <p className='mt-6 text-[12px] text-dim'>“Some” means it depends on the product or needs an extension.</p>
+    </div>
+  </section>
+)
+
+const PRIVACY: ReadonlyArray<{ icon: LucideIcon; title: string; body: string }> = [
+  {
+    icon: UserXIcon,
+    title: 'No account, no analytics',
+    body: 'Nothing to sign up for. No telemetry, crash reports or usage data leave your computer.'
+  },
+  {
+    icon: LockIcon,
+    title: 'No relay for the phone',
+    body: 'The remote is off until you turn it on. It pairs by QR and connects directly, encrypted.'
+  },
+  {
+    icon: KeyRoundIcon,
+    title: 'Keys in the keychain',
+    body: 'A provider key stays in the system keychain, out of any settings file you might share.'
+  },
+  {
+    icon: FeatherIcon,
+    title: 'A small Tauri app',
+    body: 'It uses the system webview instead of shipping its own copy of Chromium.'
+  }
+]
+
+const Privacy = () => (
+  <section id='privacy' aria-labelledby='privacy-title' className='section'>
+    <div className='wrap'>
+      <SectionHead id='privacy-title' label='Your machine stays yours' title='Nothing phones home.' />
+      <ul className='mt-12 grid gap-8 sm:grid-cols-2 lg:grid-cols-4 lg:gap-6'>
+        {PRIVACY.map(({ icon: Icon, title, body }) => (
+          <li key={title} className='border-t border-t-[#56534c] pt-5'>
+            <Icon className='size-4 text-muted-foreground' strokeWidth={1.5} aria-hidden='true' />
+            <h3 className='mt-4 text-[14px] font-semibold text-foreground'>{title}</h3>
+            <p className='mt-2 text-[13px] leading-relaxed text-muted-foreground'>{body}</p>
+          </li>
+        ))}
+      </ul>
+      <p className='mt-10 text-[13px] text-muted-foreground'>
+        What it stores and which services it contacts:{' '}
+        <Link to='/privacy' className='text-link'>
+          the privacy policy
+        </Link>
+        .
+      </p>
     </div>
   </section>
 )
@@ -440,11 +434,7 @@ const FAQ = [
   },
   {
     q: 'Which agents does it run?',
-    a: 'Claude Code, Codex, OpenCode, Gemini CLI and Muse Code. Each runs as its own official command line tool, with its own models and limits.'
-  },
-  {
-    q: 'Which computers does it run on?',
-    a: 'macOS on Apple silicon and Intel, Windows and Linux. The phone app for iPhone and Android is coming.'
+    a: 'Claude Code, Codex, OpenCode, Gemini CLI and Muse Code, plus Cursor, Qwen Code, MiniMax, Grok, Kiro, Kimi, Cline, Pi and any custom ACP agent. Each runs as its own official command line tool.'
   },
   {
     q: 'Can an agent change files without asking?',
@@ -452,15 +442,15 @@ const FAQ = [
   },
   {
     q: 'Does my code leave my computer?',
-    a: 'Only through the agent CLIs you run, to the provider you chose. Mood Code has no server of its own; the privacy policy lists what else it contacts, such as GitHub for updates.'
+    a: 'Only through the agent CLIs you run, to the provider you chose. Mood Code has no server of its own.'
   },
   {
     q: 'How does the phone connect?',
-    a: 'You turn on the remote in Settings → Devices and scan a QR code. The phone then talks to your computer directly over your network or Tailscale, encrypted end to end.'
+    a: 'Turn on the remote in Settings → Devices and scan a QR code. The phone talks to your computer directly, over your network or Tailscale, encrypted end to end.'
   },
   {
     q: 'Can I bring my VS Code theme?',
-    a: 'Yes. Eighteen themes are built in, and you can import any VS Code theme from Open VSX, a file or a link.'
+    a: 'Yes. Nineteen themes are built in, and you can import any VS Code theme from Open VSX, a file or a link.'
   },
   {
     q: 'How do I see what my agents cost?',
@@ -469,31 +459,102 @@ const FAQ = [
 ]
 
 const Faq = () => (
-  <section id='faq' aria-labelledby='faq-claim' className='screen scroll-mt-4'>
-    <div className='wrap flex flex-col items-center text-center'>
-      <h2 id='faq-claim' className='claim'>
-        Questions, <span className='accent'>answered</span>
-      </h2>
-      <p className='mt-5 lede'>Something missing? Ask it in an issue on GitHub.</p>
-      <a href={`${REPO_URL}/issues`} className='mt-7 btn-secondary btn-lg'>
-        <GithubMark className='size-5' />
-        Open a GitHub issue
-      </a>
-      <div className='mt-12 flex w-full max-w-3xl flex-col gap-3 text-left'>
-        {FAQ.map((item) => (
-          <details key={item.q} className='group glass rounded-[26px]'>
-            <summary className='flex min-h-16 cursor-pointer list-none items-center gap-4 rounded-[26px] px-5 py-4 text-[17px] font-semibold tracking-[-0.01em] text-white sm:px-6 [&::-webkit-details-marker]:hidden'>
-              <span
+  <section id='faq' aria-labelledby='faq-title' className='section'>
+    <div className='wrap grid gap-12 lg:grid-cols-[1fr_2fr] lg:gap-14'>
+      <div>
+        <p className='label'>FAQ</p>
+        <h2 id='faq-title' className='mt-4 heading'>
+          <span className='lg:block'>Questions,</span> <span className='lg:block'>answered.</span>
+        </h2>
+        <p className='mt-4 text-[14px] text-muted-foreground'>
+          Something missing?{' '}
+          <a href={`${REPO_URL}/issues`} className='text-link'>
+            Ask in an issue on GitHub.
+          </a>
+        </p>
+      </div>
+      <div className='border-t'>
+        {FAQ.map((item, index) => (
+          <details key={item.q} open={index === 0} className='group border-b'>
+            <summary className='flex min-h-14 cursor-pointer list-none items-center gap-5 py-3 text-[14px] font-medium text-foreground [&::-webkit-details-marker]:hidden'>
+              <span className='w-7 shrink-0 font-mono text-[11px] text-dim'>Q{String(index + 1).padStart(2, '0')}</span>
+              <span className='flex-1'>{item.q}</span>
+              <ChevronDownIcon
+                className='size-3.5 shrink-0 text-dim transition-[rotate] duration-200 group-open:rotate-180'
                 aria-hidden='true'
-                className='flex size-8 shrink-0 glass items-center justify-center rounded-full transition-[rotate] duration-200 group-open:rotate-45 group-open:text-orange'
-              >
-                <PlusIcon className='size-4' strokeWidth={2.25} />
-              </span>
-              {item.q}
+              />
             </summary>
-            <p className='max-w-2xl pr-6 pb-6 pl-[4.25rem] text-muted-foreground sm:pl-[4.5rem]'>{item.a}</p>
+            <p className='max-w-[38rem] pb-5 pl-12 text-[13px] leading-relaxed text-muted-foreground'>{item.a}</p>
           </details>
         ))}
+      </div>
+    </div>
+  </section>
+)
+
+const BUILDS = [
+  { platform: 'macOS, Apple silicon', file: 'Mood.Code_<version>_aarch64.dmg' },
+  { platform: 'macOS, Intel', file: 'Mood.Code_<version>_x64.dmg' },
+  { platform: 'Windows x64', file: 'Mood.Code_<version>_x64-setup.exe or .msi' },
+  { platform: 'Linux x64', file: '.AppImage, .deb or .rpm' }
+]
+
+const NOTES = [
+  'The macOS builds aren’t signed yet: right-click the app and choose Open the first time.',
+  'The Windows builds aren’t signed either, so SmartScreen warns on the first run.',
+  'Linux builds need glibc 2.39 or later (Ubuntu 24.04 and newer).'
+]
+
+const Download = () => (
+  <section id='download' aria-labelledby='download-title' className='section'>
+    <div className='wrap grid gap-12 lg:grid-cols-[2fr_3fr] lg:gap-14'>
+      <div>
+        <SectionHead
+          id='download-title'
+          label='Download'
+          title='Get the latest build.'
+          lede='Every release is on GitHub. Once installed, the app updates itself from Settings → About.'
+        />
+        <div className='mt-8 flex flex-wrap gap-2'>
+          <a href={`${RELEASES_URL}/latest`} className='btn-ink'>
+            <DownloadIcon className='size-4' aria-hidden='true' />
+            Latest release
+          </a>
+          <Link to='/download' className='btn-ghost'>
+            Pick a file
+          </Link>
+        </div>
+      </div>
+      <div className='min-w-0'>
+        <table className='w-full border-collapse text-left'>
+          <thead>
+            <tr className='border-b'>
+              <th scope='col' className='w-[40%] py-3 pr-4 label'>
+                Platform
+              </th>
+              <th scope='col' className='py-3 label'>
+                File
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {BUILDS.map((build) => (
+              <tr key={build.platform} className='border-b'>
+                <th scope='row' className='py-3.5 pr-4 text-[13px] font-medium text-foreground'>
+                  {build.platform}
+                </th>
+                <td className='py-3.5 font-mono text-[11px] [overflow-wrap:anywhere] text-muted-foreground'>
+                  {build.file}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <ul className='mt-6 flex list-disc flex-col gap-1.5 pl-4 text-[12px] text-muted-foreground marker:text-dim'>
+          {NOTES.map((note) => (
+            <li key={note}>{note}</li>
+          ))}
+        </ul>
       </div>
     </div>
   </section>
@@ -502,29 +563,13 @@ const Faq = () => (
 const Home = () => (
   <>
     <Hero />
-    <div id='features' className='scroll-mt-4'>
-      <FeatureScreen
-        id='threads'
-        claim={<Claim parts={['Your agents, working', 'in ', 'parallel']} />}
-        lede='Open as many splits as fit, each with its own agent, model and access level. Approve a command from the card in the chat.'
-        extra={<AgentTiles />}
-        callouts={[
-          { label: 'Approve from the card', side: 'left', y: 62 },
-          { label: 'Its own agent and model', side: 'right', y: 87 }
-        ]}
-      >
-        <WindowShot id='tab-threads' />
-      </FeatureScreen>
-      <Features list={FEATURES} />
-      <Inbox />
-      <Features list={LATER} />
-      <PhoneFeature />
-    </div>
-    <Safety />
+    <MoodRing />
+    <Features />
     <Phone />
-    <Comparison />
+    <Compare />
+    <Privacy />
     <Faq />
-    <Closing />
+    <Download />
   </>
 )
 

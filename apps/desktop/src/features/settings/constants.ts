@@ -273,11 +273,11 @@ export const THEMES = [
   { id: 'theme', label: 'Mood', scheme: 'dark' },
   { id: 'theme-darker', label: 'Mood Darker', scheme: 'dark' },
   { id: 'mood-light', label: 'Mood Light', scheme: 'light' },
-  { id: 'github-dark-default', label: 'GitHub Dark Default', scheme: 'dark' },
+  { id: 'github-dark-default', label: 'GitHub Dark Default', short: 'GitHub Dark', scheme: 'dark' },
   { id: 'github-dark-dimmed', label: 'GitHub Dark Dimmed', scheme: 'dark' },
-  { id: 'github-dark-high-contrast', label: 'GitHub Dark High Contrast', scheme: 'dark' },
-  { id: 'github-light-default', label: 'GitHub Light Default', scheme: 'light' },
-  { id: 'github-light-high-contrast', label: 'GitHub Light High Contrast', scheme: 'light' },
+  { id: 'github-dark-high-contrast', label: 'GitHub Dark High Contrast', short: 'GitHub Dark HC', scheme: 'dark' },
+  { id: 'github-light-default', label: 'GitHub Light Default', short: 'GitHub Light', scheme: 'light' },
+  { id: 'github-light-high-contrast', label: 'GitHub Light High Contrast', short: 'GitHub Light HC', scheme: 'light' },
   { id: 'dark-modern', label: 'Dark Modern', scheme: 'dark' },
   { id: 'light-modern', label: 'Light Modern', scheme: 'light' },
   { id: 'monokai', label: 'Monokai', scheme: 'dark' },
@@ -895,7 +895,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'interfaceFontSize',
         title: msg`Interface font size`,
-        description: msg`Scales text and spacing across the app. 14 is the standard size.`,
+        description: msg`Scales text and spacing across the app. 13 is the standard size.`,
         group: msg`Text and layout`
       },
       {

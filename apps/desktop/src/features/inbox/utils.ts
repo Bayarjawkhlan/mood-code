@@ -32,17 +32,6 @@ export const sectionLabel = (section: InboxSection) => {
   }
 }
 
-export const sectionEmptyText = (section: InboxSection) => {
-  switch (section) {
-    case 'needsYou':
-      return t`Nothing waits for you.`
-    case 'working':
-      return t`No agent is working.`
-    case 'unread':
-      return t`Every finished thread is read.`
-  }
-}
-
 export const reasonLabel = (reason: InboxReason) => {
   switch (reason) {
     case 'approval':

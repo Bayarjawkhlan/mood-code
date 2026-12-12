@@ -11,7 +11,7 @@ import { useNow } from '@/hooks/use-now'
 import { useDateFormat } from '@/lib/dates'
 import { useTranslate } from '@/lib/i18n'
 import { LaptopIcon, PencilIcon, ServerIcon, TriangleAlertIcon } from 'lucide-react'
-import { PREVIEW_REFRESH_MS, RECENT_RUNS_DETAIL } from '../constants'
+import { APPROVAL_TIMEOUT_MS, HISTORY_LIMIT, PREVIEW_REFRESH_MS, RECENT_RUNS_DETAIL } from '../constants'
 import { useSchedules } from '../store'
 import type { Schedule } from '../types'
 import {
@@ -53,7 +53,7 @@ export const ScheduleDetail = ({ schedule, onEdit }: ScheduleDetailProps) => {
       ? t`Manual; runs only when you press Run now.`
       : nextRun === undefined
         ? (preview.error ?? '…')
-        : t`Next run: ${when}`
+        : `${when.charAt(0).toLocaleUpperCase()}${when.slice(1)}`
   const zone = timeZoneName()
   const displayName = instance?.displayName ?? ''
   const agentName = !instance
@@ -63,8 +63,9 @@ export const ScheduleDetail = ({ schedule, onEdit }: ScheduleDetailProps) => {
       : displayName
   const environment = runEnvironment(schedule, environments)
   const isEnvironmentGone = schedule.runsOn !== null && environment === null
-  const recent = schedule.history.slice(0, RECENT_RUNS_DETAIL).toReversed()
+  const recent = schedule.history.slice(0, RECENT_RUNS_DETAIL)
   const runCount = recent.length
+  const approvalMinutes = APPROVAL_TIMEOUT_MS / 60_000
   const doneCount = recent.filter((run) => run.status === 'done').length
   const failedCount = recent.filter((run) => run.status === 'failed').length
   return (
@@ -147,6 +148,22 @@ export const ScheduleDetail = ({ schedule, onEdit }: ScheduleDetailProps) => {
             )}
           />
           {access ? translate(access.label) : schedule.choice.access}
+        </dd>
+        <dt className='text-muted-foreground'>
+          <Trans>If it asks</Trans>
+        </dt>
+        <dd>
+          <Plural
+            value={approvalMinutes}
+            one='Wait up to # minute, then stop the run'
+            other='Wait up to # minutes, then stop the run'
+          />
+        </dd>
+        <dt className='text-muted-foreground'>
+          <Trans>Keep</Trans>
+        </dt>
+        <dd>
+          <Plural value={HISTORY_LIMIT} one='The last run' other='The last # runs' />
         </dd>
       </dl>
       <section aria-label={t`Instructions`} className='flex flex-col gap-2'>

@@ -99,7 +99,7 @@ const IssueBody = ({ issue }: { issue: Issue }) => {
           {issue.title} <span className='font-normal text-muted-foreground'>#{issue.number}</span>
         </h2>
         <div className='flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground'>
-          <span className='flex items-center gap-1 rounded-full border px-2 py-0.5 text-foreground'>
+          <span className='flex items-center gap-1 rounded-sm border border-line px-2 py-0.5 text-foreground'>
             <IssueStateIcon state={issue.state} className='size-3.5' />
             {translate(ISSUE_STATE_LABELS[issue.state])}
           </span>

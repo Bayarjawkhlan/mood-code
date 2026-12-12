@@ -35,7 +35,7 @@ import { ThemeEditorDialog } from './theme-editor-dialog'
 
 type ThemePickerProps = { id: string; describedBy: string }
 
-type Card = { id: string; label: string; user: UserTheme | null }
+type Card = { id: string; label: string; title: string; user: UserTheme | null }
 
 export const ThemePicker = ({ id, describedBy }: ThemePickerProps) => {
   const { t } = useLingui()
@@ -49,14 +49,19 @@ export const ThemePicker = ({ id, describedBy }: ThemePickerProps) => {
   const [deleting, setDeleting] = useState<UserTheme | null>(null)
 
   const builtIn = (scheme: 'dark' | 'light'): Array<Card> =>
-    THEMES.filter((item) => item.scheme === scheme).map((item) => ({ id: item.id, label: item.label, user: null }))
+    THEMES.filter((item) => item.scheme === scheme).map((item) => ({
+      id: item.id,
+      label: 'short' in item ? item.short : item.label,
+      title: item.label,
+      user: null
+    }))
   const groups = [
     { key: 'dark', label: msg`Dark`, cards: builtIn('dark') },
     { key: 'light', label: msg`Light`, cards: builtIn('light') },
     {
       key: 'custom',
       label: msg`Custom`,
-      cards: userThemes.map((item) => ({ id: item.id, label: item.label, user: item }))
+      cards: userThemes.map((item) => ({ id: item.id, label: item.label, title: item.label, user: item }))
     }
   ]
 
@@ -81,14 +86,14 @@ export const ThemePicker = ({ id, describedBy }: ThemePickerProps) => {
                 </span>
                 <span aria-hidden className='h-px flex-1 bg-line' />
               </div>
-              <div className='grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2.5'>
+              <div className='grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-2.5'>
                 {group.cards.map((card) => {
-                  const { label } = card
+                  const label = card.title
                   return (
                     <div key={card.id} className='group/card relative'>
                       <RadioGroupPrimitive.Item
                         value={card.id}
-                        title={card.user?.origin ?? undefined}
+                        title={card.user?.origin ?? card.title}
                         className='group flex w-full flex-col items-stretch overflow-hidden rounded-sm border border-line text-left outline-none hover:border-line2 focus-visible:ring-2 focus-visible:ring-ring aria-checked:border-foreground'
                       >
                         {/* The preview takes the theme's own variables, whatever theme the app shows. */}
@@ -105,26 +110,23 @@ export const ThemePicker = ({ id, describedBy }: ThemePickerProps) => {
                                         : 'size-1.5 rounded-full border border-foreground'
                                   }
                                 />
-                                <span className='h-0.5 flex-1 rounded-full bg-muted-foreground' />
+                                <span className='h-0.5 flex-1 bg-muted-foreground' />
                               </span>
                             ))}
                           </span>
                           <span className='flex flex-1 flex-col gap-1.5 bg-background p-2.5'>
-                            <span className='h-0.5 w-4/5 rounded-full bg-foreground' />
-                            <span className='h-0.5 w-3/5 rounded-full bg-muted-foreground' />
-                            <span className='h-0.5 w-2/3 rounded-full bg-muted-foreground' />
+                            <span className='h-0.5 w-4/5 bg-foreground' />
+                            <span className='h-0.5 w-3/5 bg-muted-foreground' />
+                            <span className='h-0.5 w-2/3 bg-muted-foreground' />
                             <span className='mt-auto flex items-center gap-1.5 border-t border-line pt-1.5'>
                               <span className='size-1 rounded-full bg-signal' />
-                              <span className='h-0.5 w-1/3 rounded-full bg-muted-foreground' />
+                              <span className='h-0.5 w-1/3 bg-muted-foreground' />
                             </span>
                           </span>
                         </span>
-                        <span className='flex h-7 items-center justify-between gap-2 border-t border-line bg-background px-2.5 text-[12.5px] text-fg2 group-aria-checked:text-foreground'>
+                        <span className='flex h-7 items-center justify-between gap-1.5 border-t border-line bg-background px-2 text-[12.5px] text-fg2 group-aria-checked:text-foreground'>
                           <span className='truncate'>{card.label}</span>
-                          <CheckIcon
-                            aria-hidden
-                            className='size-3.5 shrink-0 opacity-0 group-aria-checked:opacity-100'
-                          />
+                          <CheckIcon aria-hidden className='hidden size-3.5 shrink-0 group-aria-checked:block' />
                         </span>
                       </RadioGroupPrimitive.Item>
                       <div className='absolute top-1.5 right-1.5 opacity-0 transition-opacity group-focus-within/card:opacity-100 group-hover/card:opacity-100 has-aria-expanded:opacity-100'>

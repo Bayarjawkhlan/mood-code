@@ -103,11 +103,10 @@ export const PromptQueue = ({ queue, isRunning, onEdit, onRemove, onMove, onSend
             className={cn(
               'group/queue relative flex min-h-7 items-start gap-1 rounded px-1 py-0.5 hover:bg-raise',
               drag?.id === item.id && 'bg-raise opacity-70',
-              insertBefore === item.id &&
-                'before:absolute before:inset-x-1 before:-top-px before:h-0.5 before:rounded-full before:bg-ring',
+              insertBefore === item.id && 'before:absolute before:inset-x-1 before:-top-px before:h-0.5 before:bg-ring',
               insertBefore === 'end' &&
                 index === queue.length - 1 &&
-                'after:absolute after:inset-x-1 after:-bottom-px after:h-0.5 after:rounded-full after:bg-ring'
+                'after:absolute after:inset-x-1 after:-bottom-px after:h-0.5 after:bg-ring'
             )}
           >
             <IconTooltip label={t`Drag to reorder`} side='left'>

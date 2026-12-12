@@ -171,7 +171,7 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChat
   const isOffline = isRemote && !isConnected(environment?.status)
   return (
     <div className='@container relative flex h-full flex-col'>
-      <div className='relative min-h-0 flex-1'>
+      <div className='group/chat relative min-h-0 flex-1'>
         <div
           ref={scrollRef}
           onScroll={handleScroll}

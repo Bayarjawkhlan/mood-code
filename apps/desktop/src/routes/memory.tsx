@@ -6,9 +6,11 @@ import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
+import { MemoryHeader } from '@/features/memory/components/memory-header'
 import { MemorySidebar } from '@/features/memory/components/memory-sidebar'
 import { NoteEditor } from '@/features/memory/components/note-editor'
 import { NoteView } from '@/features/memory/components/note-view'
+import { RecentChanges } from '@/features/memory/components/recent-changes'
 import { useMemory } from '@/features/memory/store'
 import { folderOptions, loadVault } from '@/features/memory/utils'
 import { useSettingsPage } from '@/features/settings/store'
@@ -88,53 +90,63 @@ function Page() {
   const editedPath = draft?.kind === 'edit' ? draft.path : null
   const note = vault?.notes.find((candidate) => candidate.path === (editedPath ?? selectedPath)) ?? null
   return (
-    <ResizablePanelGroup orientation='horizontal' className='h-full' onLayoutChanged={handleLayoutChanged}>
-      <RememberedPanel id='sidebar' sizeKey='sidebarWidth' panelRef={sidebarRef} minSize={220} maxSize={480}>
-        <div className='flex h-full flex-col border-r border-line bg-background'>
-          <MemorySidebar vault={vault} folders={folders} now={now} />
-        </div>
-      </RememberedPanel>
-      <ResizableHandle />
-      <ResizablePanel id='memory' minSize={360}>
-        <div className='flex h-full min-w-0 flex-col bg-background'>
-          <div className='min-h-0 flex-1'>
-            <div className='h-full min-w-0 overflow-hidden'>
-              {draft?.kind === 'new' ? (
-                <NoteEditor key={draftKey} note={null} folder={draft.folder} folders={folders} />
-              ) : draft?.kind === 'edit' && note ? (
-                <NoteEditor key={draftKey} note={note} folder={note.scope} folders={folders} />
-              ) : note && vault ? (
-                <NoteView note={note} vault={vault} folders={folders} />
-              ) : (
-                <Empty className='h-full'>
-                  <EmptyHeader>
-                    <EmptyMedia variant='icon'>
-                      <BrainIcon />
-                    </EmptyMedia>
-                    <EmptyTitle>
-                      <Trans>No note open</Trans>
-                    </EmptyTitle>
-                    <EmptyDescription>
-                      <Trans>
-                        Pick a note on the left to read it, or write one yourself. Agents read these notes by their
-                        labels; the ones you write are never changed by the curator.
-                      </Trans>
-                    </EmptyDescription>
-                  </EmptyHeader>
-                  <EmptyContent>
-                    <Button
-                      size='sm'
-                      onClick={() => useMemory.getState().setDraft({ kind: 'new', folder: selectedFolder })}
-                    >
-                      <Trans>New note</Trans>
-                    </Button>
-                  </EmptyContent>
-                </Empty>
-              )}
+    <div className='flex h-full min-w-0 flex-col bg-background'>
+      <MemoryHeader count={vault?.notes.length ?? null} />
+      <div className='flex min-h-0 flex-1'>
+        <ResizablePanelGroup orientation='horizontal' className='min-w-0 flex-1' onLayoutChanged={handleLayoutChanged}>
+          <RememberedPanel id='sidebar' sizeKey='sidebarWidth' panelRef={sidebarRef} minSize={220} maxSize={480}>
+            <div className='flex h-full flex-col border-r border-line bg-background'>
+              <MemorySidebar vault={vault} folders={folders} now={now} />
             </div>
-          </div>
-        </div>
-      </ResizablePanel>
-    </ResizablePanelGroup>
+          </RememberedPanel>
+          <ResizableHandle />
+          <ResizablePanel id='memory' minSize={360}>
+            <div className='flex h-full min-w-0 flex-col bg-background'>
+              <div className='min-h-0 flex-1'>
+                <div className='h-full min-w-0 overflow-hidden'>
+                  {draft?.kind === 'new' ? (
+                    <NoteEditor key={draftKey} note={null} folder={draft.folder} folders={folders} />
+                  ) : draft?.kind === 'edit' && note ? (
+                    <NoteEditor key={draftKey} note={note} folder={note.scope} folders={folders} />
+                  ) : note && vault ? (
+                    <NoteView note={note} vault={vault} folders={folders} />
+                  ) : (
+                    <Empty className='h-full'>
+                      <EmptyHeader>
+                        <EmptyMedia variant='icon'>
+                          <BrainIcon />
+                        </EmptyMedia>
+                        <EmptyTitle>
+                          <Trans>No note open</Trans>
+                        </EmptyTitle>
+                        <EmptyDescription>
+                          <Trans>
+                            Pick a note on the left to read it, or write one yourself. Agents read these notes by their
+                            labels; the ones you write are never changed by the curator.
+                          </Trans>
+                        </EmptyDescription>
+                      </EmptyHeader>
+                      <EmptyContent>
+                        <Button
+                          size='sm'
+                          onClick={() => useMemory.getState().setDraft({ kind: 'new', folder: selectedFolder })}
+                        >
+                          <Trans>New note</Trans>
+                        </Button>
+                      </EmptyContent>
+                    </Empty>
+                  )}
+                </div>
+              </div>
+            </div>
+          </ResizablePanel>
+        </ResizablePanelGroup>
+        {vault && vault.changes.length > 0 ? (
+          <aside className='hidden w-[clamp(16rem,24%,22rem)] shrink-0 flex-col border-l border-line xl:flex'>
+            <RecentChanges changes={vault.changes} now={now} layout='column' />
+          </aside>
+        ) : null}
+      </div>
+    </div>
   )
 }

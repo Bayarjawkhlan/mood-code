@@ -33,7 +33,7 @@ export const MemoryBar = ({ totals }: { totals: MemoryTotals }) => {
       <div
         role='img'
         aria-label={t`Memory used by Mood Code, agents and terminals`}
-        className='flex h-2 overflow-hidden rounded-full bg-muted'
+        className='flex h-2 overflow-hidden bg-muted'
       >
         {parts.map((part) => (
           <div key={part.id} className={part.colour} style={{ width: share(part.bytes, totals.total) }} />

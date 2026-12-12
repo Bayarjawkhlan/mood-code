@@ -8,6 +8,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/componen
 import { ImportDialog } from '@/features/schedules/components/import-dialog'
 import { ScheduleDialog } from '@/features/schedules/components/schedule-dialog'
 import { SchedulePanel } from '@/features/schedules/components/schedule-panel'
+import { SchedulesHeader } from '@/features/schedules/components/schedules-header'
 import { SchedulesSidebar } from '@/features/schedules/components/schedules-sidebar'
 import { useSchedules } from '@/features/schedules/store'
 import { RememberedPanel } from '@/features/shell/components/remembered-panel'
@@ -55,11 +56,12 @@ function Page() {
   }
 
   return (
-    <>
-      <ResizablePanelGroup orientation='horizontal' className='h-full' onLayoutChanged={handleLayoutChanged}>
+    <div className='flex h-full min-w-0 flex-col bg-background'>
+      <SchedulesHeader onImport={() => setIsImporting(true)} />
+      <ResizablePanelGroup orientation='horizontal' className='min-h-0 flex-1' onLayoutChanged={handleLayoutChanged}>
         <RememberedPanel id='sidebar' sizeKey='sidebarWidth' panelRef={sidebarRef} minSize={220} maxSize={480}>
           <div className='flex h-full flex-col border-r border-line bg-background'>
-            <SchedulesSidebar openScheduleId={scheduleId} onImport={() => setIsImporting(true)} />
+            <SchedulesSidebar openScheduleId={scheduleId} />
           </div>
         </RememberedPanel>
         <ResizableHandle />
@@ -98,6 +100,6 @@ function Page() {
         />
       ) : null}
       {isImporting ? <ImportDialog onClose={() => setIsImporting(false)} /> : null}
-    </>
+    </div>
   )
 }

@@ -166,9 +166,9 @@ const LimitRow = ({ limit, display, now }: LimitRowProps) => {
       <div
         role='img'
         aria-label={resetsIn === null ? `${title}: ${amount}` : t`${title}: ${amount}, resets in ${duration}`}
-        className='relative h-1.5 rounded-full bg-line'
+        className='relative h-1.5 bg-line'
       >
-        <div className={cn('absolute inset-y-0 left-0 rounded-full', tone)} style={{ width: `${shown}%` }} />
+        <div className={cn('absolute inset-y-0 left-0', tone)} style={{ width: `${shown}%` }} />
         {passed === null ? null : (
           <div
             title={t`How much of the window has passed`}

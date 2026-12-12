@@ -82,10 +82,10 @@ export const MicrophoneSelect = ({ id, describedBy }: MicrophoneSelectProps) => 
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={Math.round(level * 100)}
-          className='h-1.5 w-20 overflow-hidden rounded-full bg-muted'
+          className='h-1.5 w-20 overflow-hidden bg-muted'
         >
           <span
-            className='block h-full rounded-full bg-git-added transition-[width] duration-100'
+            className='block h-full bg-git-added transition-[width] duration-100'
             style={{ width: `${Math.round(level * 100)}%` }}
           />
         </span>

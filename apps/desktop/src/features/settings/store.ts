@@ -39,7 +39,7 @@ export const DEFAULT_SETTINGS: Settings = {
   theme: 'theme',
   userThemes: [],
   interfaceFontFamily: DEFAULT_INTERFACE_FONT,
-  interfaceFontSize: 14,
+  interfaceFontSize: 13,
   chatWidth: 'comfortable',
   sendWith: 'enter',
   toolCalls: 'all',
@@ -151,7 +151,7 @@ useSettings.subscribe((state, previous) => {
     else root.style.removeProperty('--ui-font-family')
   }
   if (state.interfaceFontSize !== previous.interfaceFontSize) {
-    root.style.fontSize = `${(state.interfaceFontSize / 14) * 100}%`
+    root.style.fontSize = `${(state.interfaceFontSize / 13) * 100}%`
   }
   if (state.chatWidth !== previous.chatWidth) {
     const width = CHAT_WIDTH_OPTIONS.find((option) => option.id === state.chatWidth)?.width

@@ -22,7 +22,7 @@ type SpendViewProps = { dashboard: UsageDashboard; mode: 'cost' | 'tokens' }
 type CardProps = { title: string; action?: React.ReactNode; children: React.ReactNode }
 
 const Card = ({ title, action, children }: CardProps) => (
-  <section className='flex flex-col gap-4 rounded-[3px] border bg-panel p-5'>
+  <section className='flex min-w-0 flex-col gap-4 rounded-[3px] border border-line bg-panel p-5'>
     <header className='flex min-h-7 items-center justify-between gap-3'>
       <h2 className='label'>{title}</h2>
       {action}
@@ -81,7 +81,8 @@ export const SpendView = ({ dashboard, mode }: SpendViewProps) => {
             provider: row.provider,
             value: measure(row),
             cost: showCost(row),
-            tokens: processedTokens(row.tokens)
+            tokens: processedTokens(row.tokens),
+            sessions: sessionsText(row.sessions)
           }))
           .sort((a, b) => byMeasure(a.value, b.value) || b.tokens - a.tokens)
       : dashboard.days
@@ -93,7 +94,8 @@ export const SpendView = ({ dashboard, mode }: SpendViewProps) => {
             provider: null,
             value: measure(day),
             cost: showCost(day),
-            tokens: processedTokens(day.tokens)
+            tokens: processedTokens(day.tokens),
+            sessions: sessionsText(day.sessions)
           }))
 
   const totals = [
@@ -162,23 +164,23 @@ export const SpendView = ({ dashboard, mode }: SpendViewProps) => {
         </ul>
       ) : null}
 
-      <Card title={chartTitle}>
-        <AreaChart
-          label={chartTitle}
-          points={points}
-          color={provider ? PROVIDER_ACCENTS[provider] : 'var(--chart-1)'}
-          formatValue={(value) => (isCost ? formatDollars(value, locale) : showTokens(value))}
-          formatAxis={(value) => (isCost ? formatCompactDollars(value, locale) : showTokens(value))}
-          formatTick={(start) => (hourly ? formatClock(start) : formatDate(start, DAY))}
-          formatPoint={(start) => (hourly ? formatDate(start, { ...DAY, ...CLOCK }) : formatDate(start, WEEKDAY_DAY))}
-        />
-      </Card>
+      <div className='grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,24rem)]'>
+        <Card title={chartTitle}>
+          <AreaChart
+            label={chartTitle}
+            points={points}
+            color={provider ? PROVIDER_ACCENTS[provider] : 'var(--chart-1)'}
+            formatValue={(value) => (isCost ? formatDollars(value, locale) : showTokens(value))}
+            formatAxis={(value) => (isCost ? formatCompactDollars(value, locale) : showTokens(value))}
+            formatTick={(start) => (hourly ? formatClock(start) : formatDate(start, DAY))}
+            formatPoint={(start) => (hourly ? formatDate(start, { ...DAY, ...CLOCK }) : formatDate(start, WEEKDAY_DAY))}
+          />
+        </Card>
 
-      <div className='grid gap-6 lg:grid-cols-2'>
         <Card title={t`Totals`}>
-          <dl className='grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 text-[13px]'>
+          <dl className='flex flex-col divide-y divide-line text-[13px]'>
             {totals.map((row) => (
-              <div key={row.label} className='contents'>
+              <div key={row.label} className='flex items-center justify-between gap-4 py-2.5 first:pt-0'>
                 <dt className='text-muted-foreground'>{row.label}</dt>
                 <dd className={cn('text-right font-mono text-foreground tabular-nums', row.isGain && 'text-ok')}>
                   {row.value}
@@ -186,6 +188,15 @@ export const SpendView = ({ dashboard, mode }: SpendViewProps) => {
               </div>
             ))}
           </dl>
+        </Card>
+      </div>
+
+      <div className='grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(17rem,24rem)]'>
+        <Card
+          title={t`Breakdown`}
+          action={<Segmented label={t`Break down by`} value={breakdown} options={BREAKDOWNS} onChange={setBreakdown} />}
+        >
+          <BreakdownTable rows={rows} whole={whole} nameLabel={breakdown === 'model' ? t`Model` : t`Day`} />
         </Card>
         <Card title={isCost ? t`Cost by type` : t`Tokens by type`}>
           <TypeBar
@@ -200,13 +211,6 @@ export const SpendView = ({ dashboard, mode }: SpendViewProps) => {
           />
         </Card>
       </div>
-
-      <Card
-        title={t`Breakdown`}
-        action={<Segmented label={t`Break down by`} value={breakdown} options={BREAKDOWNS} onChange={setBreakdown} />}
-      >
-        <BreakdownTable rows={rows} whole={whole} nameLabel={breakdown === 'model' ? t`Model` : t`Day`} />
-      </Card>
     </div>
   )
 }

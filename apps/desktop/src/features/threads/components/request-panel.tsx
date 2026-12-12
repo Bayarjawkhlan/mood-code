@@ -459,7 +459,7 @@ const OptionList = ({ refs, multiSelect, label, options, disabled, onPick }: Opt
           aria-hidden
           className={cn(
             'mt-px flex size-5 shrink-0 items-center justify-center border text-[11px] font-medium tabular-nums',
-            multiSelect ? 'rounded-[5px]' : 'rounded-full',
+            multiSelect ? 'rounded-[3px]' : 'rounded-full',
             option.selected
               ? 'border-primary bg-primary text-primary-foreground'
               : 'border-border text-muted-foreground'
@@ -513,7 +513,7 @@ const PanelFooter = ({ isRunning, children, onStop }: PanelFooterProps) => {
             size='icon-sm'
             aria-label={t`Stop`}
             onClick={onStop}
-            className='rounded-full'
+            className='rounded-sm'
           >
             <SquareIcon className='size-3 fill-current' />
           </Button>

@@ -16,7 +16,7 @@ export const SwitchBackChip = ({ threadId }: SwitchBackChipProps) => {
       <Button
         variant='outline'
         size='xs'
-        className='rounded-full text-muted-foreground'
+        className='rounded-sm text-muted-foreground'
         onClick={() => void switchBack(threadId, { auto: false })}
       >
         <ArrowLeftRightIcon />

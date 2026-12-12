@@ -99,8 +99,8 @@ export const UsageMeter = () => {
       <span className='shrink-0 label'>
         <Trans>{provider} 5h</Trans>
       </span>
-      <span aria-hidden className='h-1 min-w-6 flex-1 overflow-hidden rounded-full bg-line'>
-        <span className={cn('block h-full rounded-full', tone)} style={{ width: `${used}%` }} />
+      <span aria-hidden className='h-1 min-w-6 flex-1 overflow-hidden bg-line'>
+        <span className={cn('block h-full', tone)} style={{ width: `${used}%` }} />
       </span>
       <span className='font-mono text-[11px] text-muted-foreground tabular-nums'>
         <Trans>{used}% used</Trans>

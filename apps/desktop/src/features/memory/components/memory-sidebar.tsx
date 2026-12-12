@@ -1,11 +1,10 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
-import { Input } from '@/components/ui/input'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import type { MemoryNote } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
-import { ChevronRightIcon, FolderIcon, NotebookIcon, PlusIcon, SearchIcon, UserIcon } from 'lucide-react'
+import { ChevronRightIcon, FolderIcon, NotebookIcon, PlusIcon, UserIcon } from 'lucide-react'
 import { useMemory } from '../store'
 import { buildTree, changedPaths, folderOf } from '../tree'
 import type { FolderNode, FolderOption, VaultView } from '../types'
@@ -18,9 +17,7 @@ type MemorySidebarProps = { vault: VaultView | null; folders: ReadonlyArray<Fold
 export const MemorySidebar = ({ vault, folders, now }: MemorySidebarProps) => {
   const { t } = useLingui()
   const query = useMemory((state) => state.query)
-  const setQuery = useMemory((state) => state.setQuery)
   const selectedFolder = useMemory((state) => state.selectedFolder)
-  const setDraft = useMemory((state) => state.setDraft)
   const dotsSince = useMemory((state) => state.dotsSince)
   const seenPaths = useMemory((state) => state.seenPaths)
 
@@ -33,41 +30,11 @@ export const MemorySidebar = ({ vault, folders, now }: MemorySidebarProps) => {
   for (const path of seenPaths) changed.delete(path)
   return (
     <div className='flex min-h-0 flex-1 flex-col'>
-      <header className='flex min-h-14 shrink-0 items-center gap-1 border-b border-line pr-3 pl-4'>
-        <div className='flex min-w-0 flex-1 flex-col'>
-          <h1 className='truncate text-lg leading-6 font-semibold text-foreground'>
-            <Trans>Memory</Trans>
-          </h1>
-          <p className='truncate font-mono text-[11.5px] text-muted-foreground'>
-            <Trans>A Markdown vault your agents keep</Trans>
-          </p>
-        </div>
-        <IconTooltip label={t`New note`}>
-          <button
-            type='button'
-            aria-label={t`New note`}
-            onClick={() => setDraft({ kind: 'new', folder: selectedFolder })}
-            className='icon-action'
-          >
-            <PlusIcon />
-          </button>
-        </IconTooltip>
-      </header>
-      <div className='relative shrink-0 px-2 py-2'>
-        <SearchIcon className='pointer-events-none absolute top-5.5 left-4 size-3.5 -translate-y-1/2 text-muted-foreground' />
-        <Input
-          aria-label={t`Search memory notes`}
-          placeholder={t`Search notes`}
-          value={query}
-          onChange={(event) => setQuery(event.target.value)}
-          spellCheck={false}
-          autoComplete='off'
-          className='h-7 pl-7 md:text-[13px]'
-        />
-      </div>
-      <div className='flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2 pb-2.5'>
+      <div className='flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto px-2 py-2.5'>
         {vault && vault.changes.length > 0 && query.trim() === '' ? (
-          <RecentChanges changes={vault.changes} now={now} />
+          <div className='xl:hidden'>
+            <RecentChanges changes={vault.changes} now={now} />
+          </div>
         ) : null}
         {vault && tree.length === 0 ? (
           <p className='px-2 py-4 text-center text-xs text-muted-foreground'>

@@ -36,7 +36,8 @@ export const ScheduleCard = ({ schedule, isOpen }: ScheduleCardProps) => {
   const status = scheduleStatusLabel(schedule)
   const isRunning = schedule.history.some((run) => run.status === 'running')
   const ring = isRunning ? 'working' : schedule.enabled ? 'idle' : 'snoozed'
-  const recent = schedule.history.slice(0, RECENT_RUNS).toReversed()
+  const recent = schedule.history.slice(0, RECENT_RUNS)
+  const empty = RECENT_RUNS - recent.length
   return (
     <li
       className={cn(
@@ -119,6 +120,9 @@ export const ScheduleCard = ({ schedule, isOpen }: ScheduleCardProps) => {
         <span aria-hidden className='flex shrink-0 items-center gap-0.5'>
           {recent.map((run) => (
             <StatusRing key={run.id} state={runRing(run, false)} className='size-3' />
+          ))}
+          {Array.from({ length: empty }, (_, index) => (
+            <StatusRing key={index} state='read' className='size-3 opacity-60' />
           ))}
         </span>
       </span>

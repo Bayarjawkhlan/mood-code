@@ -168,7 +168,7 @@ export const ModelPicker = ({
         aria-label={label}
         data-model-picker
         className={cn(
-          'h-7 gap-1.5 rounded-full px-2.5 text-[13px] font-normal text-muted-foreground',
+          'h-7 gap-1.5 rounded-sm px-2.5 text-[13px] font-normal text-muted-foreground',
           showsLogoOnly && 'w-7 px-0',
           className
         )}

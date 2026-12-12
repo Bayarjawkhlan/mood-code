@@ -8,7 +8,7 @@ import { ClockIcon, InboxIcon } from 'lucide-react'
 import { INBOX_SECTIONS } from '../constants'
 import { entryAfter, inboxEntries } from '../sections'
 import type { Inbox, UpcomingRun } from '../types'
-import { markAllRead, openSchedule, sectionEmptyText, sectionLabel } from '../utils'
+import { markAllRead, openSchedule, sectionLabel } from '../utils'
 import { InboxRow } from './inbox-row'
 
 type InboxListProps = {
@@ -44,6 +44,7 @@ export const InboxList = ({ inbox, upcoming, now, selectedId, onSelect, onOpen }
 
   const entries = inboxEntries(inbox)
   const hasUnread = entries.some((entry) => entry.thread.unread)
+  const sections = INBOX_SECTIONS.filter((section) => inbox[section].length > 0)
   if (entries.length === 0 && upcoming.length === 0) {
     return (
       <Empty className='min-w-0 flex-1'>
@@ -67,7 +68,12 @@ export const InboxList = ({ inbox, upcoming, now, selectedId, onSelect, onOpen }
 
   return (
     <div onKeyDown={handleKeyDown} className='min-h-0 min-w-0 flex-1 overflow-y-auto pb-6'>
-      {INBOX_SECTIONS.map((section, index) => {
+      {sections.length === 0 ? (
+        <p className='border-b border-line px-7 py-3 text-[13px] text-muted-foreground'>
+          <Trans>All caught up</Trans>
+        </p>
+      ) : null}
+      {sections.map((section, index) => {
         const sectionEntries = inbox[section]
         const label = sectionLabel(section)
         return (
@@ -87,24 +93,18 @@ export const InboxList = ({ inbox, upcoming, now, selectedId, onSelect, onOpen }
                 </button>
               ) : null}
             </h2>
-            {sectionEntries.length === 0 ? (
-              <p className='border-b border-line px-7 py-3 text-[13px] text-muted-foreground/80'>
-                {sectionEmptyText(section)}
-              </p>
-            ) : (
-              <ul aria-label={t`${label} threads`}>
-                {sectionEntries.map((entry) => (
-                  <InboxRow
-                    key={entry.thread.id}
-                    entry={entry}
-                    now={now}
-                    isSelected={entry.thread.id === selectedId}
-                    onSelect={onSelect}
-                    onOpen={onOpen}
-                  />
-                ))}
-              </ul>
-            )}
+            <ul aria-label={t`${label} threads`}>
+              {sectionEntries.map((entry) => (
+                <InboxRow
+                  key={entry.thread.id}
+                  entry={entry}
+                  now={now}
+                  isSelected={entry.thread.id === selectedId}
+                  onSelect={onSelect}
+                  onOpen={onOpen}
+                />
+              ))}
+            </ul>
           </section>
         )
       })}

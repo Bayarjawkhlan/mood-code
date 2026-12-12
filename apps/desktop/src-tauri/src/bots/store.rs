@@ -3,6 +3,7 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::soul::{self, Template};
+use super::triggers::{self, TRIGGERS_MAX, Trigger, TriggerDraft};
 use crate::agents::Access;
 use crate::error::{AppError, AppResult};
 use crate::memory::slugify;
@@ -41,6 +42,8 @@ pub struct Bot {
     pub access_others_max: Access,
     pub paused: bool,
     pub created_at: i64,
+    #[serde(default)]
+    pub triggers: Vec<Trigger>,
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq)]
@@ -257,6 +260,7 @@ impl BotStore {
             access_others_max: settings.access_others_max,
             paused: false,
             created_at: now,
+            triggers: Vec::new(),
         };
         std::fs::create_dir_all(&home)?;
         let folder = self.folder(&bot);
@@ -314,17 +318,85 @@ impl BotStore {
         Ok(bot)
     }
 
-    pub fn set_paused(&self, id: &str, paused: bool) -> AppResult<Bot> {
+    fn change_bot<T>(&self, id: &str, edit: impl FnOnce(&mut Bot) -> AppResult<T>) -> AppResult<T> {
         let mut manifest = self.load()?;
         let bot = manifest
             .bots
             .iter_mut()
             .find(|bot| bot.id == id)
             .ok_or_else(|| AppError::msg("That bot no longer exists"))?;
-        bot.paused = paused;
-        let bot = bot.clone();
+        let result = edit(bot)?;
         self.save(&manifest)?;
-        Ok(bot)
+        Ok(result)
+    }
+
+    // Times that passed while the bot was paused never fire, so resuming restarts every trigger's count.
+    pub fn set_paused(&self, id: &str, paused: bool, now: i64) -> AppResult<Bot> {
+        self.change_bot(id, |bot| {
+            if bot.paused && !paused {
+                for trigger in &mut bot.triggers {
+                    trigger.anchor_at = trigger.anchor_at.max(now);
+                }
+            }
+            bot.paused = paused;
+            Ok(bot.clone())
+        })
+    }
+
+    // `trigger_id` None creates one with `new_id`.
+    pub fn save_trigger(
+        &self,
+        bot_id: &str,
+        trigger_id: Option<&str>,
+        draft: TriggerDraft,
+        new_id: String,
+        now: i64,
+    ) -> AppResult<Trigger> {
+        self.change_bot(bot_id, |bot| {
+            let draft = triggers::checked(draft, &bot.projects)?;
+            match trigger_id {
+                None => {
+                    if bot.triggers.len() >= TRIGGERS_MAX {
+                        return Err(AppError::msg(format!(
+                            "A bot can have at most {TRIGGERS_MAX} triggers"
+                        )));
+                    }
+                    let trigger = triggers::created(draft, new_id, now);
+                    bot.triggers.push(trigger.clone());
+                    Ok(trigger)
+                }
+                Some(trigger_id) => {
+                    let slot = trigger_slot(bot, trigger_id)?;
+                    *slot = triggers::updated(slot, draft, now);
+                    Ok(slot.clone())
+                }
+            }
+        })
+    }
+
+    pub fn set_trigger_enabled(
+        &self,
+        bot_id: &str,
+        trigger_id: &str,
+        enabled: bool,
+        now: i64,
+    ) -> AppResult<Trigger> {
+        self.change_bot(bot_id, |bot| {
+            let slot = trigger_slot(bot, trigger_id)?;
+            *slot = triggers::with_enabled(slot, enabled, now);
+            Ok(slot.clone())
+        })
+    }
+
+    pub fn delete_trigger(&self, bot_id: &str, trigger_id: &str) -> AppResult<()> {
+        self.change_bot(bot_id, |bot| {
+            let before = bot.triggers.len();
+            bot.triggers.retain(|trigger| trigger.id != trigger_id);
+            if bot.triggers.len() == before {
+                return Err(AppError::msg("That trigger no longer exists"));
+            }
+            Ok(())
+        })
     }
 
     // `discard` gets the bot's folder (the app moves it to the Trash); the manifest changes only after it succeeds.
@@ -413,6 +485,13 @@ impl BotStore {
     }
 }
 
+fn trigger_slot<'a>(bot: &'a mut Bot, trigger_id: &str) -> AppResult<&'a mut Trigger> {
+    bot.triggers
+        .iter_mut()
+        .find(|trigger| trigger.id == trigger_id)
+        .ok_or_else(|| AppError::msg("That trigger no longer exists"))
+}
+
 fn backup(folder: &Path, name: &str, text: &str, now: i64) -> AppResult<()> {
     let dir = folder.join(BACKUP_DIR);
     std::fs::create_dir_all(&dir)?;
@@ -445,6 +524,8 @@ pub fn purpose(soul_text: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::automation::scheduler::Repeat;
+    use crate::bots::triggers::{TriggerWhen, WorkIn};
 
     struct Fixture {
         _dir: tempfile::TempDir,
@@ -696,6 +777,105 @@ mod tests {
         assert_eq!(
             std::fs::read_to_string(f.root.join("data/bots.json")).unwrap(),
             "{not json"
+        );
+    }
+
+    fn trigger_draft(name: &str) -> TriggerDraft {
+        TriggerDraft {
+            name: name.into(),
+            when: TriggerWhen::Schedule {
+                repeat: Repeat::Weekdays { hour: 9, minute: 0 },
+            },
+            prompt: "Triage new issues.".into(),
+            work_in: WorkIn::Chat,
+            access: Access::Supervised,
+            enabled: true,
+        }
+    }
+
+    #[test]
+    fn a_manifest_from_before_triggers_reads_with_none() {
+        let f = fixture();
+        std::fs::create_dir_all(f.root.join("data")).unwrap();
+        std::fs::write(
+            f.root.join("data/bots.json"),
+            r#"{"version":1,"bots":[{"id":"b1","handle":"moss","name":"Moss","instanceId":"claude:default",
+                "model":null,"homeFolder":"/h/moss","projects":[],"accessOwner":"auto",
+                "accessOthersMax":"supervised","paused":false,"createdAt":1}]}"#,
+        )
+        .unwrap();
+        assert!(f.store.get("b1").unwrap().triggers.is_empty());
+    }
+
+    #[test]
+    fn triggers_are_saved_toggled_and_deleted_in_the_manifest() {
+        let f = fixture();
+        f.store
+            .create(settings("Moss"), Template::Blank, "b1".into(), 1)
+            .unwrap();
+        let made = f
+            .store
+            .save_trigger("b1", None, trigger_draft("Triage"), "t1".into(), 10)
+            .unwrap();
+        assert_eq!((made.id.as_str(), made.anchor_at), ("t1", 10));
+        let renamed = f
+            .store
+            .save_trigger(
+                "b1",
+                Some("t1"),
+                trigger_draft("Morning triage"),
+                "unused".into(),
+                20,
+            )
+            .unwrap();
+        assert_eq!((renamed.id.as_str(), renamed.anchor_at), ("t1", 10));
+        assert!(
+            f.store
+                .save_trigger("b1", Some("nope"), trigger_draft("x"), "x".into(), 20)
+                .is_err()
+        );
+        f.store.set_trigger_enabled("b1", "t1", false, 30).unwrap();
+        let resumed = f.store.set_trigger_enabled("b1", "t1", true, 40).unwrap();
+        assert_eq!(resumed.anchor_at, 40);
+        let bot = f.store.update("b1", settings("Moss")).unwrap();
+        assert_eq!(bot.triggers.len(), 1);
+        f.store.delete_trigger("b1", "t1").unwrap();
+        assert!(f.store.get("b1").unwrap().triggers.is_empty());
+        assert!(f.store.delete_trigger("b1", "t1").is_err());
+    }
+
+    #[test]
+    fn resuming_a_bot_restarts_its_triggers() {
+        let f = fixture();
+        f.store
+            .create(settings("Moss"), Template::Blank, "b1".into(), 1)
+            .unwrap();
+        f.store
+            .save_trigger("b1", None, trigger_draft("Triage"), "t1".into(), 10)
+            .unwrap();
+        f.store.set_paused("b1", true, 20).unwrap();
+        assert_eq!(f.store.get("b1").unwrap().triggers[0].anchor_at, 10);
+        f.store.set_paused("b1", false, 30).unwrap();
+        assert_eq!(f.store.get("b1").unwrap().triggers[0].anchor_at, 30);
+        f.store.set_paused("b1", false, 40).unwrap();
+        assert_eq!(f.store.get("b1").unwrap().triggers[0].anchor_at, 30);
+    }
+
+    #[test]
+    fn a_bot_has_a_trigger_cap() {
+        let f = fixture();
+        f.store
+            .create(settings("Moss"), Template::Blank, "b1".into(), 1)
+            .unwrap();
+        for n in 0..TRIGGERS_MAX {
+            f.store
+                .save_trigger("b1", None, trigger_draft("T"), format!("t{n}"), 1)
+                .unwrap();
+        }
+        assert!(
+            f.store
+                .save_trigger("b1", None, trigger_draft("T"), "over".into(), 1)
+                .is_err()
         );
     }
 

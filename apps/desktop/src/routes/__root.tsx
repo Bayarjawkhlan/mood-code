@@ -4,7 +4,7 @@ import { usePanelRef } from 'react-resizable-panels'
 import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { BotDialogs } from '@/features/bots/components/bot-dialogs'
-import { botPath, watchBots } from '@/features/bots/utils'
+import { botPath, watchBots, watchTriggers } from '@/features/bots/utils'
 import { EditorPanel } from '@/features/editor/components/editor-panel'
 import { QuickOpen } from '@/features/editor/components/quick-open'
 import { SaveChangesDialog } from '@/features/editor/components/save-changes-dialog'
@@ -123,6 +123,7 @@ function Page() {
   useEffect(() => watchMemory(), [])
 
   useEffect(() => watchBots(), [])
+  useEffect(() => watchTriggers(), [])
 
   useEffect(() => startScheduler(), [])
 

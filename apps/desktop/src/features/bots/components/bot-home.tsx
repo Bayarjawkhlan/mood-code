@@ -9,6 +9,7 @@ import { approvalVerb } from '@/features/inbox/utils'
 import { useProviders } from '@/features/models/store'
 import { providerLabel } from '@/features/models/utils'
 import { latestPullRequest } from '@/features/pull-requests/utils'
+import { formatWhen } from '@/features/schedules/utils'
 import { ACCESS_OPTIONS } from '@/features/settings/constants'
 import { threadRingState } from '@/features/sidebar/utils'
 import { usePendingApprovals, usePendingQuestions } from '@/features/threads/store'
@@ -20,9 +21,10 @@ import { lastActivityAt } from '@/features/workspace/utils'
 import { timeAgo, useDateFormat } from '@/lib/dates'
 import { useTranslate } from '@/lib/i18n'
 import type { ApprovalDecision, Bot } from '@/lib/ipc'
-import { CircleHelpIcon, MessageSquareIcon, ShieldIcon } from 'lucide-react'
+import { ActivityIcon, ArrowRightIcon, CircleHelpIcon, ClockIcon, MessageSquareIcon, ShieldIcon } from 'lucide-react'
+import { HOME_TRIGGERS_SHOWN } from '../constants'
 import { useBots } from '../store'
-import { sourceTag, useBotNeedsYou } from '../utils'
+import { sourceTag, triggerWhenLabel, useBotNeedsYou, useNextRuns } from '../utils'
 import { chatOf, workersOf } from '../views'
 import { BotAvatar } from './bot-avatar'
 import { SourceTag } from './source-tag'
@@ -53,7 +55,7 @@ export const BotHome = ({ bot, now }: { bot: Bot; now: number }) => {
   const name = bot.name
   return (
     <div className='h-full overflow-y-auto'>
-      <div className='mx-auto flex max-w-4xl flex-col gap-8 px-8 py-7'>
+      <div className='mx-auto flex max-w-6xl flex-col gap-8 px-8 py-7'>
         <header className='flex items-start gap-4'>
           <BotAvatar size='lg' />
           <div className='flex min-w-0 flex-1 flex-col gap-1'>
@@ -81,47 +83,57 @@ export const BotHome = ({ bot, now }: { bot: Bot; now: number }) => {
           </Button>
         </header>
 
-        <section className='flex flex-col gap-2'>
-          <h2 className='label'>
-            <Trans>Needs you</Trans> {needsYou > 0 ? <span className='text-warn'>{needsYou}</span> : null}
-          </h2>
-          {needsYou === 0 ? (
-            <p className='text-[13px] text-muted-foreground'>
-              <Trans>Nothing waits for you. Approvals and questions from {name} and its workers show here.</Trans>
-            </p>
-          ) : (
-            <>
-              {asking.map((thread) => (
-                <ThreadRequests key={thread.id} thread={thread} isChat={thread.id === chat?.id} onOpen={handleOpen} />
-              ))}
-              <p className='text-[12px] text-muted-foreground'>
-                <Trans>These are in your Inbox and on your phone too.</Trans>
-              </p>
-            </>
-          )}
-        </section>
+        <div className='grid grid-cols-1 gap-x-10 gap-y-8 lg:grid-cols-[minmax(0,1fr)_17rem]'>
+          <div className='flex min-w-0 flex-col gap-8'>
+            <section className='flex flex-col gap-2'>
+              <h2 className='label'>
+                <Trans>Needs you</Trans> {needsYou > 0 ? <span className='text-warn'>{needsYou}</span> : null}
+              </h2>
+              {needsYou === 0 ? (
+                <p className='text-[13px] text-muted-foreground'>
+                  <Trans>Nothing waits for you. Approvals and questions from {name} and its workers show here.</Trans>
+                </p>
+              ) : (
+                <>
+                  {asking.map((thread) => (
+                    <ThreadRequests
+                      key={thread.id}
+                      thread={thread}
+                      isChat={thread.id === chat?.id}
+                      onOpen={handleOpen}
+                    />
+                  ))}
+                  <p className='text-[12px] text-muted-foreground'>
+                    <Trans>These are in your Inbox and on your phone too.</Trans>
+                  </p>
+                </>
+              )}
+            </section>
 
-        <section className='flex flex-col gap-2'>
-          <h2 className='label'>
-            <Trans>Working on</Trans> {workers.length > 0 ? workers.length : null}
-          </h2>
-          {workers.length === 0 ? (
-            <p className='text-[13px] text-muted-foreground'>
-              <Trans>No workers yet. Ask {name} for a code change in its chat and it starts one.</Trans>
-            </p>
-          ) : (
-            <>
-              <ul className='flex flex-col border-t border-line'>
-                {workers.map((thread) => (
-                  <WorkerRow key={thread.id} thread={thread} now={now} onOpen={handleOpen} />
-                ))}
-              </ul>
-              <p className='text-[12px] text-muted-foreground'>
-                <Trans>Each worker is a sub-thread of {name}, in its own worktree when it changes code.</Trans>
-              </p>
-            </>
-          )}
-        </section>
+            <section className='flex flex-col gap-2'>
+              <h2 className='label'>
+                <Trans>Working on</Trans> {workers.length > 0 ? workers.length : null}
+              </h2>
+              {workers.length === 0 ? (
+                <p className='text-[13px] text-muted-foreground'>
+                  <Trans>No workers yet. Ask {name} for a code change in its chat and it starts one.</Trans>
+                </p>
+              ) : (
+                <>
+                  <ul className='flex flex-col border-t border-line'>
+                    {workers.map((thread) => (
+                      <WorkerRow key={thread.id} thread={thread} now={now} onOpen={handleOpen} />
+                    ))}
+                  </ul>
+                  <p className='text-[12px] text-muted-foreground'>
+                    <Trans>Each worker is a sub-thread of {name}, in its own worktree when it changes code.</Trans>
+                  </p>
+                </>
+              )}
+            </section>
+          </div>
+          <HomeTriggers bot={bot} now={now} />
+        </div>
       </div>
     </div>
   )
@@ -259,5 +271,77 @@ const WorkerRow = ({ thread, now, onOpen }: WorkerRowProps) => {
         {timeAgo(lastActivityAt(thread), now)}
       </span>
     </li>
+  )
+}
+
+const HomeTriggers = ({ bot, now }: { bot: Bot; now: number }) => {
+  const nextRuns = useNextRuns(bot)
+  const setSection = useBots((state) => state.setSection)
+  const openTrigger = useBots((state) => state.openTrigger)
+  useDateFormat()
+
+  const handleOpen = (triggerId: string | null) => {
+    openTrigger(bot.id, triggerId === null ? null : { kind: 'trigger', id: triggerId })
+    setSection(bot.id, 'triggers')
+  }
+
+  const shown = [...bot.triggers]
+    .sort((a, b) => (nextRuns[a.id] ?? Number.POSITIVE_INFINITY) - (nextRuns[b.id] ?? Number.POSITIVE_INFINITY))
+    .slice(0, HOME_TRIGGERS_SHOWN)
+  return (
+    <aside className='flex flex-col gap-2'>
+      <h2 className='label'>
+        <Trans>Triggers</Trans>
+      </h2>
+      {shown.length === 0 ? (
+        <p className='text-[13px] text-muted-foreground'>
+          <Trans>None yet. A trigger starts work on a schedule.</Trans>
+        </p>
+      ) : (
+        <ul className='flex flex-col border-t border-line'>
+          {shown.map((trigger) => {
+            const Icon = trigger.when.type === 'schedule' ? ClockIcon : ActivityIcon
+            const nextAt = nextRuns[trigger.id]
+            const next = nextAt === undefined ? null : formatWhen(nextAt, now)
+            const when = triggerWhenLabel(trigger)
+            return (
+              <li key={trigger.id} className='border-b border-line'>
+                <button
+                  type='button'
+                  onClick={() => handleOpen(trigger.id)}
+                  className='flex w-full items-start gap-2.5 py-2.5 text-left focus-ring hover:bg-raise/60'
+                >
+                  <Icon aria-hidden className='mt-0.5 size-4 shrink-0 text-muted-foreground' />
+                  <span className='flex min-w-0 flex-col gap-0.5'>
+                    <span className='truncate text-[13px]'>{trigger.name}</span>
+                    <span className='truncate text-[12px] text-muted-foreground'>
+                      {next === null ? (
+                        bot.paused ? (
+                          <Trans>{when} · paused with the bot</Trans>
+                        ) : (
+                          <Trans>{when} · off</Trans>
+                        )
+                      ) : (
+                        <Trans>
+                          {when} · next {next}
+                        </Trans>
+                      )}
+                    </span>
+                  </span>
+                </button>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      <button
+        type='button'
+        onClick={() => handleOpen(null)}
+        className='flex w-fit items-center gap-1 text-[12.5px] text-fg2 underline-offset-2 focus-ring hover:underline'
+      >
+        <Trans>All triggers</Trans>
+        <ArrowRightIcon aria-hidden className='size-3.5' />
+      </button>
+    </aside>
   )
 }

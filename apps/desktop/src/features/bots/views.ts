@@ -1,7 +1,7 @@
-import type { Thread } from '@/features/workspace/types'
-import type { Bot } from '@/lib/ipc'
+import type { Thread, TurnStatus } from '@/features/workspace/types'
+import type { Access, Bot, Repeat, ScheduleEntry, Trigger, WorkIn } from '@/lib/ipc'
 import { HANDLE_MAX_CHARS } from './constants'
-import type { BotProjectPick } from './types'
+import type { BotProjectPick, TriggerRun } from './types'
 
 // The same rule as Rust's `slugify`, so the dialog shows the handle the bot will get (before a `-2` for a clash).
 export const botHandle = (name: string) => {
@@ -56,4 +56,137 @@ export const pickBotProject = (
   const wanted = asked.trim().toLowerCase()
   const found = usable.find((project) => project.id === asked || project.name.toLowerCase() === wanted)
   return found ? { project: found } : { refusal: `"${asked}" is not one of ${bot.name}'s projects: ${names}.` }
+}
+
+// Triggers
+
+const ACCESS_LEVELS: ReadonlyArray<Access> = ['supervised', 'autoEdits', 'auto', 'full']
+
+export const lowerAccess = (a: Access, b: Access) => (ACCESS_LEVELS.indexOf(a) <= ACCESS_LEVELS.indexOf(b) ? a : b)
+
+// A fire's run starts at the fire time, so the latest run is where the next due time is counted from.
+export const triggerAfter = (trigger: Pick<Trigger, 'anchorAt'>, runs: ReadonlyArray<TriggerRun>) =>
+  runs.reduce((after, run) => Math.max(after, run.startedAt), trigger.anchorAt)
+
+export const isTriggerLive = (bot: Pick<Bot, 'paused'>, trigger: Pick<Trigger, 'enabled'>) =>
+  trigger.enabled && !bot.paused
+
+export const triggerEntries = (
+  bots: ReadonlyArray<Bot>,
+  runs: Readonly<Record<string, ReadonlyArray<TriggerRun> | undefined>>
+): Array<ScheduleEntry> =>
+  bots.flatMap((bot) =>
+    bot.triggers.flatMap((trigger): Array<ScheduleEntry> => {
+      if (trigger.when.type !== 'schedule') return []
+      const list = runs[trigger.id] ?? []
+      return [
+        {
+          id: trigger.id,
+          botId: bot.id,
+          repeat: trigger.when.repeat,
+          enabled: isTriggerLive(bot, trigger),
+          after: triggerAfter(trigger, list),
+          running: list.some((run) => run.status === 'running')
+        }
+      ]
+    })
+  )
+
+const pad = (value: number) => String(value).padStart(2, '0')
+
+const ENGLISH_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+
+// For the agent, so it stays English whatever language the app shows.
+export const repeatText = (repeat: Repeat) => {
+  switch (repeat.type) {
+    case 'manual':
+      return 'only when run by hand'
+    case 'hourly':
+      return `every hour at :${pad(repeat.minute)}`
+    case 'daily':
+      return `every day at ${pad(repeat.hour)}:${pad(repeat.minute)}`
+    case 'weekdays':
+      return `every weekday at ${pad(repeat.hour)}:${pad(repeat.minute)}`
+    case 'weekly':
+      return `every ${ENGLISH_DAYS[repeat.weekday] ?? 'week'} at ${pad(repeat.hour)}:${pad(repeat.minute)}`
+    case 'custom':
+      return `on the cron pattern ${repeat.cron}`
+  }
+}
+
+export type TriggerOccasion = { kind: 'scheduled'; due: string; late: boolean } | { kind: 'test' }
+
+// The agent reads this, so it stays English; the first line says where the request came from, like a source chip.
+export const triggerPrompt = (name: string, occasion: TriggerOccasion, prompt: string) => {
+  const when =
+    occasion.kind === 'test'
+      ? 'a test run started by the owner'
+      : `scheduled for ${occasion.due}${occasion.late ? ', running late because this Mac was asleep or Mood Code was closed' : ''}`
+  return `[Trigger "${name}" · ${when}]\n\n${prompt}`
+}
+
+export type RunEnd = { status: TurnStatus; endedAt: number; reason: string | null }
+
+// Null while the run's thread still has work for it: a turn going, a prompt queued, or no turn ended since it began.
+export const runEnd = (
+  run: Pick<TriggerRun, 'startedAt'>,
+  thread: Pick<Thread, 'turnStartedAt' | 'queue' | 'lastTurnEndedAt' | 'lastTurnStatus'> | undefined,
+  now: number
+): RunEnd | null => {
+  if (!thread) return { status: 'failed', endedAt: now, reason: 'its thread was deleted' }
+  if (thread.turnStartedAt !== null || thread.queue.length > 0) return null
+  if (thread.lastTurnEndedAt === null || thread.lastTurnEndedAt < run.startedAt) return null
+  return { status: thread.lastTurnStatus ?? 'failed', endedAt: thread.lastTurnEndedAt, reason: null }
+}
+
+type Json = Record<string, unknown>
+
+type Refusal = { refusal: string }
+
+const intArg = (args: Json, key: string, min: number, max: number, fallback: number | null): number | Refusal => {
+  const value = args[key]
+  if (value === undefined || value === null) {
+    return fallback ?? { refusal: `Pass "${key}" (${min}-${max}).` }
+  }
+  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
+    ? value
+    : { refusal: `"${key}" must be a whole number from ${min} to ${max}.` }
+}
+
+const isRefusal = (value: unknown): value is Refusal =>
+  typeof value === 'object' && value !== null && 'refusal' in value
+
+// The arguments of the bot_trigger_create tool, read into the Automations engine's repeat.
+export const repeatFromToolArgs = (args: Json): Repeat | Refusal => {
+  const minute = intArg(args, 'minute', 0, 59, 0)
+  if (isRefusal(minute)) return minute
+  const every = args.every
+  if (every === 'hour') return { type: 'hourly', minute }
+  if (every === 'cron') {
+    const cron = typeof args.cron === 'string' ? args.cron.trim() : ''
+    return cron === '' ? { refusal: 'Pass "cron", a 5-field pattern such as 0 9 * * 1-5.' } : { type: 'custom', cron }
+  }
+  if (every !== 'day' && every !== 'weekday' && every !== 'week') {
+    return { refusal: '"every" must be one of hour, day, weekday, week or cron.' }
+  }
+  const hour = intArg(args, 'hour', 0, 23, null)
+  if (isRefusal(hour)) return hour
+  if (every === 'day') return { type: 'daily', hour, minute }
+  if (every === 'weekday') return { type: 'weekdays', hour, minute }
+  const weekday = intArg(args, 'weekday', 0, 6, null)
+  if (isRefusal(weekday)) return weekday
+  return { type: 'weekly', weekday, hour, minute }
+}
+
+export const workInFromToolArgs = (
+  bot: Pick<Bot, 'name' | 'projects'>,
+  known: ReadonlyArray<{ id: string; path: string }>,
+  args: Json
+): WorkIn | Refusal => {
+  const kind = args.workIn ?? 'chat'
+  if (kind === 'chat') return { type: 'chat' }
+  if (kind !== 'worktree' && kind !== 'checkout') return { refusal: '"workIn" must be chat, worktree or checkout.' }
+  const asked = typeof args.project === 'string' && args.project.trim() !== '' ? args.project : null
+  const picked = pickBotProject(bot, known, asked)
+  return 'refusal' in picked ? picked : { type: kind, projectId: picked.project.id }
 }

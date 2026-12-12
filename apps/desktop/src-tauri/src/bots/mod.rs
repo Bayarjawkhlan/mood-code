@@ -1,6 +1,7 @@
 mod context;
 mod soul;
 mod store;
+mod triggers;
 
 use std::sync::{Arc, Mutex};
 
@@ -9,10 +10,11 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use crate::error::{AppError, AppResult, blocking};
 use crate::memory::{self, Memory};
-pub use context::{BotRequest, SessionBot, block_hash};
+pub use context::{BotRequest, BotRole, SessionBot, block_hash};
 use soul::Template;
 pub use store::BOTS_FOLDER;
 use store::{Bot, BotFile, BotSettings, BotStore, SOUL};
+use triggers::{Trigger, TriggerDraft};
 
 const CHANGED_EVENT: &str = "bots-changed";
 
@@ -147,7 +149,7 @@ pub async fn bots_set_paused(
     paused: bool,
 ) -> AppResult<()> {
     change(&app, &memory, &bots, move |store| {
-        store.set_paused(&id, paused).map(|_| ())
+        store.set_paused(&id, paused, now_ms()).map(|_| ())
     })
     .await
 }
@@ -205,6 +207,51 @@ pub async fn bots_write_file(
 ) -> AppResult<()> {
     change(&app, &memory, &bots, move |store| {
         store.write_file(&id, &name, &text, base.as_deref(), now_ms())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn bots_trigger_save(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    bots: State<'_, Bots>,
+    bot_id: String,
+    trigger_id: Option<String>,
+    draft: TriggerDraft,
+) -> AppResult<Trigger> {
+    let new_id = uuid::Uuid::new_v4().to_string();
+    change(&app, &memory, &bots, move |store| {
+        store.save_trigger(&bot_id, trigger_id.as_deref(), draft, new_id, now_ms())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn bots_trigger_set_enabled(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    bots: State<'_, Bots>,
+    bot_id: String,
+    trigger_id: String,
+    enabled: bool,
+) -> AppResult<Trigger> {
+    change(&app, &memory, &bots, move |store| {
+        store.set_trigger_enabled(&bot_id, &trigger_id, enabled, now_ms())
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn bots_trigger_delete(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    bots: State<'_, Bots>,
+    bot_id: String,
+    trigger_id: String,
+) -> AppResult<()> {
+    change(&app, &memory, &bots, move |store| {
+        store.delete_trigger(&bot_id, &trigger_id)
     })
     .await
 }

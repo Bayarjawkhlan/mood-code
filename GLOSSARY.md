@@ -69,6 +69,10 @@ a home folder. Its chat is a thread that lives on the bot's page, not in the rai
 when it changes code. It keeps its source (Chat, GitHub, Slack, Linear or a trigger) and requester. Only a bot has
 workers; another thread's helpers are sub-threads. Avoid: job, task.
 
+**Trigger**: what gives a bot work without anyone asking: a schedule now, an event (CI failing, a mention) once the
+outside channels exist. A schedule trigger runs on the Automations engine; it posts into the bot's chat or starts a
+worker. Avoid: cron job, hook.
+
 **Subagent run** and **side chat**: conversations inside a thread with their own page: a subagent the agent
 delegated work to, or a question asked with `/btw` without interrupting the main conversation. The thread header
 still groups them as "Sub-threads"; in new copy call them subagent runs and side chats.

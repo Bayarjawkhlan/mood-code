@@ -99,7 +99,7 @@ export const formatWhen = (time: number, now: number) => {
 
 export const timeZoneName = () => Intl.DateTimeFormat().resolvedOptions().timeZone
 
-export const runRing = (run: ScheduleRun, needsYou: boolean): RingState => {
+export const runRing = (run: Pick<ScheduleRun, 'status'>, needsYou: boolean): RingState => {
   switch (run.status) {
     case 'running':
       return needsYou ? 'needsYou' : 'working'
@@ -114,7 +114,7 @@ export const runRing = (run: ScheduleRun, needsYou: boolean): RingState => {
   }
 }
 
-export const runStatusLabel = (run: ScheduleRun, needsYou: boolean) => {
+export const runStatusLabel = (run: Pick<ScheduleRun, 'status' | 'reason'>, needsYou: boolean) => {
   if (run.status === 'running' && needsYou) return t`Needs you`
   switch (run.status) {
     case 'running':

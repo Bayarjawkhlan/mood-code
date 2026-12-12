@@ -139,7 +139,14 @@ type SubThreadWake = 'now' | 'afterTurn' | 'off'
 
 export type SubThreadResultPost = { text: string; wake: SubThreadWake }
 
-type ThreadToolName = 'thread_create' | 'thread_send' | 'thread_read' | 'thread_wait' | 'thread_list'
+type ThreadToolName =
+  | 'thread_create'
+  | 'thread_send'
+  | 'thread_read'
+  | 'thread_wait'
+  | 'thread_list'
+  | 'bot_trigger_create'
+  | 'bot_trigger_list'
 
 export type ThreadToolCall = { callId: number; threadId: string; tool: ThreadToolName; args: unknown }
 
@@ -663,6 +670,29 @@ export type BotSettings = {
   accessOwner: Access
   accessOthersMax: Access
 }
+type GithubEvent = 'ciFailed' | 'pullRequestOpened' | 'reviewRequested' | 'issueOpened' | 'issueLabeled' | 'mentioned'
+// Rust refuses to save a `github` trigger until the GitHub channel polls for its events.
+type TriggerWhen =
+  | { type: 'schedule'; repeat: Repeat }
+  | { type: 'github'; event: GithubEvent; repos: Array<string>; branch: string | null; label: string | null }
+// `chat` posts into the bot's chat; the others start a worker in one of the bot's projects.
+export type WorkIn =
+  | { type: 'chat' }
+  | { type: 'worktree'; projectId: string }
+  | { type: 'checkout'; projectId: string }
+// `anchorAt` (Unix ms): due times at or before it are handled; Rust moves it on create, a new `when` and resume.
+export type Trigger = {
+  id: string
+  name: string
+  when: TriggerWhen
+  prompt: string
+  workIn: WorkIn
+  access: Access
+  enabled: boolean
+  anchorAt: number
+  createdAt: number
+}
+export type TriggerDraft = Pick<Trigger, 'name' | 'when' | 'prompt' | 'workIn' | 'access' | 'enabled'>
 // `folder` holds SOUL.md, MEMORY.md and memory/ in the Memory vault; `purpose` is SOUL.md's first line of prose.
 export type Bot = Omit<BotSettings, 'homeFolder'> & {
   id: string
@@ -672,6 +702,7 @@ export type Bot = Omit<BotSettings, 'homeFolder'> & {
   createdAt: number
   folder: string
   purpose: string | null
+  triggers: Array<Trigger>
 }
 // `name` is relative to the bot's folder: `SOUL.md`, `MEMORY.md` or `memory/<file>.md`.
 export type BotFile = { name: string; path: string; lines: number; title: string | null }
@@ -904,10 +935,19 @@ export type Repeat =
   | { type: 'weekdays'; hour: number; minute: number }
   | { type: 'weekly'; weekday: number; hour: number; minute: number }
   | { type: 'custom'; cron: string }
-// `after` (Unix ms): due times at or before it are already handled.
-export type ScheduleEntry = { id: string; repeat: Repeat; enabled: boolean; after: number; running: boolean }
+// `after` (Unix ms): due times at or before it are already handled. A bot's trigger sets `botId`, and `id` is the
+// trigger's.
+export type ScheduleEntry = {
+  id: string
+  botId?: string
+  repeat: Repeat
+  enabled: boolean
+  after: number
+  running: boolean
+}
 type ScheduleFireKind = 'run' | 'runLate' | 'skippedRunning'
 export type ScheduleFire = { scheduleId: string; dueAt: number; firedAt: number; kind: ScheduleFireKind }
+export type TriggerFire = { botId: string; triggerId: string; dueAt: number; firedAt: number; kind: ScheduleFireKind }
 export type ScheduleFiles = { instructions: string; proposed: string | null }
 export type ImportableTask = { folder: string; name: string; description: string; instructions: string }
 
@@ -1472,6 +1512,8 @@ export const ipc = {
     getCurrentWebviewWindow().onCloseRequested(handler),
   windowDestroy: () => getCurrentWebviewWindow().destroy(),
   schedulerSync: (entries: Array<ScheduleEntry>) => invoke<void>('scheduler_sync', { entries }),
+  // Bots' schedule triggers, kept apart from the automations so neither sync replaces the other.
+  schedulerSyncTriggers: (entries: Array<ScheduleEntry>) => invoke<void>('scheduler_sync_triggers', { entries }),
   // Rejects with a message when a custom cron pattern is invalid; empty for a manual repeat.
   schedulePreview: (repeat: Repeat, count: number) => invoke<Array<number>>('schedule_preview', { repeat, count }),
   // Creates the folder with an empty INSTRUCTIONS.md when missing and starts watching it.
@@ -1535,6 +1577,14 @@ export const ipc = {
   botsWriteFile: (id: string, name: string, text: string, base: string | null) =>
     invoke<void>('bots_write_file', { id, name, text, base }),
   onBotsChanged: (handler: () => void) => listen<null>('bots-changed', () => handler()),
+  // A null trigger id creates one. Rust checks the draft: a real schedule, a prompt, one of the bot's projects.
+  botsTriggerSave: (botId: string, triggerId: string | null, draft: TriggerDraft) =>
+    invoke<Trigger>('bots_trigger_save', { botId, triggerId, draft }),
+  botsTriggerSetEnabled: (botId: string, triggerId: string, enabled: boolean) =>
+    invoke<Trigger>('bots_trigger_set_enabled', { botId, triggerId, enabled }),
+  botsTriggerDelete: (botId: string, triggerId: string) => invoke<void>('bots_trigger_delete', { botId, triggerId }),
+  onBotTriggerFired: (handler: (fire: TriggerFire) => void) =>
+    listen<TriggerFire>('bot-trigger-fired', (event) => handler(event.payload)),
   remoteStatus: () => invoke<RemoteStatus>('remote_status'),
   // Saves remote.json and starts, restarts or stops the server to match.
   remoteConfigure: (patch: RemoteConfigPatch) => invoke<RemoteStatus>('remote_configure', { patch }),

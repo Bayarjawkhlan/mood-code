@@ -63,7 +63,7 @@ The folders behind them are in [UI structure](../rules/ui/structure.md) and
 
 Every call goes through `ipc` in `src/lib/ipc.ts`. A command that streams gets its own channel: agent sessions,
 terminals, search, downloads and the phone bridge. Broadcasts are global events: `fs-changed` and `menu-command` (sent only to their window, so heard
-with the window's own `listen`), `open-settings`, `state-sync`, `quit-requested`, `quit-hold-released`, `schedule-fired`, `schedule-files-changed`, `skills-changed`, `bots-changed`, `limit-resume-due` and
+with the window's own `listen`), `open-settings`, `state-sync`, `quit-requested`, `quit-hold-released`, `schedule-fired`, `bot-trigger-fired`, `schedule-files-changed`, `skills-changed`, `bots-changed`, `limit-resume-due` and
 `remote-changed`. When to use which: [IPC](../rules/rust/ipc.md).
 
 ## Processes and background work

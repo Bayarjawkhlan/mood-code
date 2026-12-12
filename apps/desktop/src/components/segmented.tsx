@@ -5,7 +5,7 @@ import { cn } from '@/lib/utils'
 
 type SegmentedProps<T extends string> = {
   value: T
-  options: ReadonlyArray<{ id: T; label: Label }>
+  options: ReadonlyArray<{ id: T; label: Label; disabled?: boolean }>
   onChange: (value: T) => void
   labelledBy?: string
   label?: string
@@ -44,7 +44,8 @@ export const Segmented = <T extends string>({
         <ToggleGroupPrimitive.Item
           key={option.id}
           value={option.id}
-          className='border-l border-line px-2.5 text-[13px] whitespace-nowrap text-fg2 outline-none first:border-l-0 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-[state=on]:bg-raise data-[state=on]:text-foreground'
+          disabled={option.disabled}
+          className='border-l border-line px-2.5 text-[13px] whitespace-nowrap text-fg2 outline-none first:border-l-0 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset disabled:pointer-events-none disabled:opacity-50 data-[state=on]:bg-raise data-[state=on]:text-foreground'
         >
           {translate(option.label)}
         </ToggleGroupPrimitive.Item>

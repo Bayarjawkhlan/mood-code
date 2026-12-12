@@ -1,6 +1,6 @@
 import { msg } from '@lingui/core/macro'
 import type { Access } from '@/lib/ipc'
-import { HouseIcon, MessageSquareIcon, NotebookPenIcon } from 'lucide-react'
+import { ClockIcon, HouseIcon, MessageSquareIcon, NotebookPenIcon } from 'lucide-react'
 
 // The tag is the short source chip on a worker or request; only Chat exists until the outside channels land.
 export const BOT_SOURCES = [
@@ -22,8 +22,42 @@ export const BOT_TEMPLATES = [
 export const BOT_SECTIONS = [
   { id: 'home', label: msg`Home`, icon: HouseIcon },
   { id: 'chat', label: msg`Chat`, icon: MessageSquareIcon },
+  { id: 'triggers', label: msg`Triggers`, icon: ClockIcon },
   { id: 'soul', label: msg`Soul & memory`, icon: NotebookPenIcon }
 ] as const
+
+// Only Schedule can be saved until the outside channels land (spec 0076 phases 3 and 4).
+export const TRIGGER_KINDS = [
+  { id: 'schedule', label: msg`Schedule` },
+  { id: 'github', label: msg`GitHub` },
+  { id: 'slack', label: msg`Slack` },
+  { id: 'linear', label: msg`Linear` },
+  { id: 'webhook', label: msg`Webhook` }
+] as const
+
+export const WORK_IN_KINDS = [
+  {
+    id: 'chat',
+    description: msg`The instructions arrive as a message; the bot starts workers when it needs them.`
+  },
+  {
+    id: 'worktree',
+    description: msg`A worker in its own git worktree of the project, on a new branch.`
+  },
+  {
+    id: 'checkout',
+    description: msg`A worker in the project folder, which you may be editing too.`
+  }
+] as const
+
+// A trigger never fires by hand alone, so Manual is not offered.
+export const TRIGGER_REPEAT_KINDS = ['hourly', 'daily', 'weekdays', 'weekly', 'custom'] as const
+
+export const TRIGGER_RUNS_LIMIT = 50
+
+export const HOME_TRIGGERS_SHOWN = 4
+
+export const TRIGGER_SYNC_DELAY_MS = 50
 
 export const DEFAULT_OWNER_ACCESS: Access = 'auto'
 

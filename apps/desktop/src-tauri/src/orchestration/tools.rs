@@ -14,6 +14,9 @@ pub const TOOLS: [&str; 5] = [
 ];
 // These only look or wait, so they never ask; creating and sending ask like other tools.
 pub const READ_ONLY: [&str; 3] = ["thread_read", "thread_wait", "thread_list"];
+// Offered only to a bot's chat; the page answers them for the calling chat's own bot.
+pub const BOT_TOOLS: [&str; 2] = ["bot_trigger_create", "bot_trigger_list"];
+pub const BOT_READ_ONLY: [&str; 1] = ["bot_trigger_list"];
 pub const DEFAULT_WAIT_SECS: u64 = 600;
 pub const MAX_WAIT_SECS: u64 = 1800;
 // Longer than the longest wait, so the agent's CLI never gives up on a call the app still answers.
@@ -151,6 +154,41 @@ pub fn definitions() -> Vec<Value> {
     ]
 }
 
+pub fn bot_definitions() -> Vec<Value> {
+    vec![
+        json!({
+            "name": "bot_trigger_create",
+            "description": "Create a schedule trigger for you, this bot: at the times given, Mood Code posts the instructions into this chat (or starts a worker in one of your projects) without the owner asking. Use it when the owner asks for recurring work, such as \"every weekday at 9, triage new issues\". Times are this Mac's local time. Returns the trigger and when it runs next.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "name": { "type": "string", "description": "Short name, such as Weekday triage" },
+                    "prompt": { "type": "string", "description": "The instructions to run each time, complete on their own" },
+                    "every": { "type": "string", "enum": ["hour", "day", "weekday", "week", "cron"], "description": "hour: every hour at minute; day: every day; weekday: Monday to Friday; week: once a week on weekday; cron: the cron field" },
+                    "hour": { "type": "integer", "description": "0-23, for day, weekday and week" },
+                    "minute": { "type": "integer", "description": "0-59 (default 0)" },
+                    "weekday": { "type": "integer", "description": "For week: 0 Sunday, 1 Monday … 6 Saturday" },
+                    "cron": { "type": "string", "description": "For cron: a 5-field pattern (minute hour day-of-month month day-of-week), such as 0 9 * * 1-5" },
+                    "workIn": { "type": "string", "enum": ["chat", "worktree", "checkout"], "description": "chat (default): the instructions arrive in this chat. worktree: a new worker in its own git worktree of project. checkout: a new worker in project's folder" },
+                    "project": { "type": "string", "description": "For worktree and checkout: one of your projects, by name" }
+                },
+                "required": ["name", "prompt", "every"]
+            },
+            "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false }
+        }),
+        json!({
+            "name": "bot_trigger_list",
+            "description": "List your triggers: name, when each runs, next and last run, and whether it is on.",
+            "inputSchema": { "type": "object", "properties": {} },
+            "annotations": { "readOnlyHint": true, "openWorldHint": false }
+        }),
+    ]
+}
+
+pub fn is_tool(name: &str) -> bool {
+    TOOLS.contains(&name) || BOT_TOOLS.contains(&name)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -234,5 +272,7 @@ mod tests {
             MAX_WAIT_SECS
         );
         assert_eq!(definitions().len(), TOOLS.len());
+        assert_eq!(bot_definitions().len(), BOT_TOOLS.len());
+        assert!(is_tool("bot_trigger_create") && is_tool("thread_list") && !is_tool("memory_read"));
     }
 }

@@ -1,7 +1,15 @@
 import { plural, t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { useBots } from '@/features/bots/store'
-import { pickBotProject } from '@/features/bots/views'
+import type { BotSource } from '@/features/bots/types'
+import {
+  isTriggerLive,
+  lowerAccess,
+  pickBotProject,
+  repeatFromToolArgs,
+  repeatText,
+  workInFromToolArgs
+} from '@/features/bots/views'
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { isSignedIn, providerLabel } from '@/features/models/utils'
@@ -22,7 +30,7 @@ import { titleFromPrompt } from '@/features/workspace/utils'
 import { worktreeSlug } from '@/features/worktrees/names'
 import { defaultBase, newThreadWorktree } from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
-import type { SubThreadPlanRequest, ThreadToolCall, ThreadToolReply } from '@/lib/ipc'
+import type { Access, Bot, SubThreadPlanRequest, ThreadToolCall, ThreadToolReply, Trigger } from '@/lib/ipc'
 import { DEFAULT_WAIT_SECONDS, MAX_PROMPT_CHARS, MAX_TITLE_CHARS, MAX_WAIT_SECONDS } from './constants'
 import {
   childrenOf,
@@ -88,7 +96,15 @@ const parentFolder = (parent: Thread) => {
   return root ?? refuse('This thread has no folder on this computer, so it cannot start sub-threads.')
 }
 
-const planRequest = (parent: Thread, args: Json, workspace: ThreadParent['workspace']): SubThreadPlanRequest => {
+// Where a bot's worker came from when no one asked in the chat: a trigger, with the most access it gives.
+type WorkerOrigin = { source: BotSource; requester: string | null; access: Access }
+
+const planRequest = (
+  parent: Thread,
+  args: Json,
+  workspace: ThreadParent['workspace'],
+  origin: WorkerOrigin | null
+): SubThreadPlanRequest => {
   const { instances, statuses, usage } = useProviders.getState()
   const { subThreadsMax, subThreadDepth, subThreadsOtherProviders } = useSettings.getState()
   const choice = threadChoice(parent)
@@ -97,7 +113,7 @@ const planRequest = (parent: Thread, args: Json, workspace: ThreadParent['worksp
   return {
     parentInstanceId: choice.instanceId,
     parentKind: kind,
-    parentAccess: choice.access,
+    parentAccess: origin ? lowerAccess(choice.access, origin.access) : choice.access,
     parentDepth: parent.parent?.depth ?? 0,
     running: children.filter(isBusy).length,
     limits: { maxRunning: subThreadsMax, maxDepth: subThreadDepth, otherProviders: subThreadsOtherProviders },
@@ -136,14 +152,20 @@ const botWorkerPlacement = async (
   caller: Thread,
   args: Json,
   workspace: ThreadParent['workspace'],
-  title: string
+  title: string,
+  origin: WorkerOrigin | null
 ): Promise<{ placement: Placement; where: string }> => {
   const botId = caller.bot?.botId ?? ''
   const bot = useBots.getState().bots.find((candidate) => candidate.id === botId) ?? refuse('This bot was deleted.')
   const picked = pickBotProject(bot, useWorkspace.getState().projects, stringArg(args, 'project'))
   if ('refusal' in picked) return refuse(picked.refusal)
   const { project } = picked
-  const link: Placement['bot'] = { botId, role: 'worker', source: 'chat', requester: null }
+  const link: Placement['bot'] = {
+    botId,
+    role: 'worker',
+    source: origin?.source ?? 'chat',
+    requester: origin?.requester ?? null
+  }
   if (workspace === 'shared') {
     return {
       placement: { projectId: project.id as ProjectId, bot: link },
@@ -165,7 +187,9 @@ const workerPrompt = (prompt: string, parent: Thread, where: string, readOnly: b
   return `[Worker of the bot chat "${parent.title}" (${parent.id}). ${where}${access} Your final reply is posted back to the chat.]\n\n${prompt}`
 }
 
-const createSubThread = async (caller: Thread, args: Json) => {
+type Spawned = { thread: Thread; access: Access; queued: boolean }
+
+const spawnSubThread = async (caller: Thread, args: Json, origin: WorkerOrigin | null): Promise<Spawned> => {
   const prompt = stringArg(args, 'prompt') ?? refuse('thread_create needs a prompt.')
   if (prompt.length > MAX_PROMPT_CHARS) refuse(`The prompt is longer than ${MAX_PROMPT_CHARS} characters.`)
   const rawWorkspace = args.workspace ?? 'own'
@@ -175,8 +199,8 @@ const createSubThread = async (caller: Thread, args: Json) => {
   const folder = isBotChat ? null : parentFolder(caller)
   const id = newId()
   const title = clip(stringArg(args, 'title') ?? titleFromPrompt(prompt), MAX_TITLE_CHARS).split('\n')[0] ?? ''
-  const botWorker = isBotChat ? await botWorkerPlacement(caller, args, workspace, title) : null
-  const plan = await ipc.threadsPlan(planRequest(caller, args, workspace))
+  const botWorker = isBotChat ? await botWorkerPlacement(caller, args, workspace, title, origin) : null
+  const plan = await ipc.threadsPlan(planRequest(caller, args, workspace, origin))
   if (plan.type === 'refused') return refuse(plan.reason)
 
   const choice: ModelChoice = {
@@ -244,13 +268,99 @@ const createSubThread = async (caller: Thread, args: Json) => {
   }
   useWorkspace.getState().addThread(thread)
   if (!plan.queued) sendPrompt(id, { text, images: [] })
+  return { thread, access: plan.access, queued: plan.queued }
+}
+
+const createSubThread = async (caller: Thread, args: Json) => {
+  const { thread, access, queued } = await spawnSubThread(caller, args, null)
+  const { id, title } = thread
+  const workspace = thread.parent?.workspace ?? 'own'
   const account = accountOf(thread)
-  const start = plan.queued
+  const start = queued
     ? `It waits for a free slot: at most ${useSettings.getState().subThreadsMax} sub-threads run at once per thread.`
     : 'It is working now.'
   return ok(
-    `Created sub-thread ${id} "${title}" on ${account}, workspace ${workspace}, access ${plan.access}. ${start} Its final reply is posted back to you when it finishes a turn; thread_wait blocks for it if you must.`
+    `Created sub-thread ${id} "${title}" on ${account}, workspace ${workspace}, access ${access}. ${start} Its final reply is posted back to you when it finishes a turn; thread_wait blocks for it if you must.`
   )
+}
+
+// A trigger's worker: a sub-thread of the bot's chat, as if the chat had called thread_create. Throws the refusal text.
+export const startBotWorker = async (
+  chat: Thread,
+  task: { prompt: string; title: string; project: string; workspace: ThreadParent['workspace'] },
+  origin: WorkerOrigin
+) => (await spawnSubThread(chat, task, origin)).thread.id
+
+const botOfChat = (caller: Thread): Bot => {
+  if (caller.bot?.role !== 'chat') return refuse('Only a bot’s own chat can use the bot tools.')
+  const { botId } = caller.bot
+  return useBots.getState().bots.find((bot) => bot.id === botId) ?? refuse('This bot was deleted.')
+}
+
+const nextRunText = async (trigger: Trigger) => {
+  if (trigger.when.type !== 'schedule') return 'when its event happens'
+  const [next] = await ipc.schedulePreview(trigger.when.repeat, 1).catch(() => [])
+  return next === undefined
+    ? 'not scheduled'
+    : new Date(next).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+}
+
+const workInText = (bot: Bot, trigger: Trigger) => {
+  if (trigger.workIn.type === 'chat') return 'posts into this chat'
+  const { projectId } = trigger.workIn
+  const project = bot.projects.find((candidate) => candidate.id === projectId)?.name ?? 'a removed project'
+  return trigger.workIn.type === 'worktree'
+    ? `starts a worker in a new worktree of ${project}`
+    : `starts a worker in ${project}'s checkout`
+}
+
+const whenText = (trigger: Trigger) =>
+  trigger.when.type === 'schedule' ? repeatText(trigger.when.repeat) : `on GitHub ${trigger.when.event}`
+
+const createBotTrigger = async (caller: Thread, args: Json) => {
+  const bot = botOfChat(caller)
+  const name = stringArg(args, 'name') ?? refuse('bot_trigger_create needs a name.')
+  const prompt = stringArg(args, 'prompt') ?? refuse('bot_trigger_create needs a prompt.')
+  const repeat = repeatFromToolArgs(args)
+  if ('refusal' in repeat) return refuse(repeat.refusal)
+  const workIn = workInFromToolArgs(bot, useWorkspace.getState().projects, args)
+  if ('refusal' in workIn) return refuse(workIn.refusal)
+  const trigger = await ipc
+    .botsTriggerSave(bot.id, null, {
+      name,
+      prompt,
+      when: { type: 'schedule', repeat },
+      workIn,
+      access: bot.accessOwner,
+      enabled: true
+    })
+    .catch((error: unknown) => refuse(error instanceof Error ? error.message : String(error)))
+  const next = await nextRunText(trigger)
+  const paused = bot.paused ? ' The bot is paused, so it fires only once the owner resumes it.' : ''
+  return ok(
+    `Created trigger "${trigger.name}": runs ${whenText(trigger)} and ${workInText(bot, trigger)}. Next run: ${next}.${paused} The owner can edit, pause or delete it in your Triggers section.`
+  )
+}
+
+const listBotTriggers = async (caller: Thread) => {
+  const bot = botOfChat(caller)
+  if (bot.triggers.length === 0) return ok('You have no triggers yet.')
+  const { runs } = useBots.getState()
+  const lines = await Promise.all(
+    bot.triggers.map(async (trigger) => {
+      const last = runs[trigger.id]?.[0]
+      const lastText = last
+        ? `last ran ${new Date(last.startedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })} (${last.status})`
+        : 'never ran'
+      const state = isTriggerLive(bot, trigger)
+        ? `on, next ${await nextRunText(trigger)}`
+        : bot.paused
+          ? 'paused with the bot'
+          : 'off'
+      return `- ${trigger.name} (${trigger.id}): ${whenText(trigger)}, ${workInText(bot, trigger)}; ${state}; ${lastText}`
+    })
+  )
+  return ok(lines.join('\n'))
 }
 
 const sendToThread = (caller: Thread, args: Json) => {
@@ -353,6 +463,10 @@ const handleCall = async ({ callId, threadId, tool, args }: ThreadToolCall) => {
         return waitForThreads(caller, parsed)
       case 'thread_list':
         return listThreads(caller)
+      case 'bot_trigger_create':
+        return createBotTrigger(caller, parsed)
+      case 'bot_trigger_list':
+        return listBotTriggers(caller)
     }
   }
   const answer = await reply().catch((error: unknown): ThreadToolReply => ({

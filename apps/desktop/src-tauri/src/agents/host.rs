@@ -1575,7 +1575,11 @@ pub async fn session_open(
         .threads
         .then(|| orchestration.link(&request.session_id))
         .flatten();
-    let tools = ToolServer::new(memory.clone(), simulators, threads)?;
+    let bot_chat = request
+        .bot
+        .as_ref()
+        .is_some_and(|bot| bot.role == crate::bots::BotRole::Chat);
+    let tools = ToolServer::new(memory.clone(), simulators, threads, bot_chat)?;
     let bot = crate::bots::session_bot(&app, &memory_state, request.bot.as_ref()).await?;
     host.open_with_memory(request, channel_sink(on_event), memory, tools, bot)
         .await

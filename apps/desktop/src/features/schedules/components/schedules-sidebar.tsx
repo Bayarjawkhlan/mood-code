@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { BotTriggerCards } from '@/features/bots/components/bot-trigger-cards'
 import { ClockIcon, LayoutTemplateIcon, PlusIcon } from 'lucide-react'
 import { useSchedules } from '../store'
 import { ScheduleCard } from './schedule-card'
@@ -47,6 +48,7 @@ export const SchedulesSidebar = ({ openScheduleId }: SchedulesSidebarProps) => {
           ))}
         </ul>
       )}
+      <BotTriggerCards />
     </div>
   )
 }

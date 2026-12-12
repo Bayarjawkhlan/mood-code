@@ -1,6 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { BOT_SOURCE_IDS } from '@/features/bots/constants'
+import { botsSnapshot, hydrateBots, useBots } from '@/features/bots/store'
 import { isGrantableDir } from '@/features/composer/utils'
 import { revealInFinder } from '@/features/files/utils'
 import {
@@ -93,12 +94,13 @@ type PersistedState = {
   splits: ReturnType<typeof splitsSnapshot>
   tabs: ReturnType<typeof tabsSnapshot>
   schedules: ReturnType<typeof schedulesSnapshot>
+  bots: ReturnType<typeof botsSnapshot>
   memory: ReturnType<typeof memorySnapshot>
   reviewNotes: ReturnType<typeof reviewNotesSnapshot>
 }
 
-// The providers, plugins, shortcuts, splits, tabs, schedules, memory and review notes slices are validated by their
-// own stores when hydrated.
+// The providers, plugins, shortcuts, splits, tabs, schedules, bots, memory and review notes slices are validated by
+// their own stores when hydrated.
 type LoadedState = Omit<
   PersistedState,
   | 'settings'
@@ -109,6 +111,7 @@ type LoadedState = Omit<
   | 'splits'
   | 'tabs'
   | 'schedules'
+  | 'bots'
   | 'memory'
   | 'reviewNotes'
 > & {
@@ -121,6 +124,7 @@ type LoadedState = Omit<
   splits: unknown
   tabs: unknown
   schedules: unknown
+  bots: unknown
   memory: unknown
   reviewNotes: unknown
 }
@@ -622,6 +626,7 @@ const parseState = (stored: unknown, home: string | null): Parsed => {
       splits: raw.splits,
       tabs: raw.tabs,
       schedules: raw.schedules,
+      bots: raw.bots,
       memory: raw.memory,
       reviewNotes: raw.reviewNotes
     }
@@ -671,6 +676,7 @@ const snapshot = (): PersistedState => {
     splits: splitsSnapshot(),
     tabs: tabsSnapshot(),
     schedules: schedulesSnapshot(),
+    bots: botsSnapshot(),
     memory: memorySnapshot(),
     reviewNotes: reviewNotesSnapshot()
   }
@@ -788,6 +794,7 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
     hydratePlugins(parsed.state.plugins, parsed.state.formatter)
     hydrateShortcuts(parsed.state.shortcuts)
     if (hydrateSchedules(parsed.state.schedules, workspace.threads)) migrateScheduleThreads()
+    hydrateBots(parsed.state.bots)
     hydrateSplits(parsed.state.splits, workspace.threads)
     hydrateTabs(
       parsed.state.tabs,
@@ -821,6 +828,9 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
   })
   useSchedules.subscribe((state, previous) => {
     if (state.schedules !== previous.schedules) save()
+  })
+  useBots.subscribe((state, previous) => {
+    if (state.runs !== previous.runs) save()
   })
   useMemory.subscribe((state, previous) => {
     if (PERSISTED_MEMORY_KEYS.some((key) => state[key] !== previous[key])) save()

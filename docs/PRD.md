@@ -120,7 +120,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   agent if it is idle (a thread menu switch turns the wake off). At most 6 run at once per parent (more wait) and they
   nest 2 levels deep, both set in Settings → Threads. The phone pill and the desktop row count running sub-threads
   with subagents.
-- **Bots** (spec `_root/0076`, phase 1): a bot is a named agent with a soul, its own memory, its own chat and
+- **Bots** (spec `_root/0076`, phases 1 and 2): a bot is a named agent with a soul, its own memory, its own chat and
   workers. The rail's **Bots** group (between the sidebar items and Projects, also as tiles in the collapsed rail)
   has **New bot** (+, or the New bot… command) and one row per bot with its ink avatar, name, ring and Needs you count;
   while a bot's page is open its workers list under it with ring, title, source tag and age. **New bot** asks for a
@@ -128,13 +128,14 @@ Chromium runtimes. One Tauri app cuts that memory.
   agent and model, its projects, Your access (default Auto), Others' access (default Supervised; it applies once other
   people can ask) and a home folder (default `~/bots/<handle>`, its scratch space and the chat's working folder).
   Each bot opens as its own page tab with a sidebar: status ("Working · This Mac"), **Home** (with its Needs you
-  count), **Chat**, **Soul & memory**, its **Workers**, the home folder, "Works while this Mac is awake", **Pause**
+  count), **Chat**, **Triggers** (count), **Soul & memory**, its **Workers**, the home folder, "Works while this Mac is awake", **Pause**
   and **Settings** (edit everything above, or Delete: the chat is deleted, the soul and memory go to the Trash, the
   workers stay as threads in their projects, the home folder stays). **Home** shows the header (purpose from
   `SOUL.md`'s first line, agent, access, projects, **Message <name>**), **Needs you** (approval cards with the exact
   command and Approve / Deny, question cards with Answer, from the chat and every worker; the same items are in the
   Inbox and on the phone) and **Working on** (each worker's ring, title, source and requester, pull request, branch
-  and age). **Chat** is the bot's own thread in the ledger layout, hidden from the rail and tabs; a link to it opens
+  and age), with a **Triggers** column on wide windows (the next four by next run, "Every weekday at 9:00 · next
+  tomorrow at 9:00", and All triggers). **Chat** is the bot's own thread in the ledger layout, hidden from the rail and tabs; a link to it opens
   the bot page. Rust puts `SOUL.md` and `MEMORY.md` in front of the chat's first prompt and in front of any later
   prompt once either file changed, and does the same for workers. For a code change the bot calls `thread_create`
   with `project` (one of its projects): the worker is a sub-thread of the chat in that project, in a new worktree from
@@ -142,8 +143,22 @@ Chromium runtimes. One Tauri app cuts that memory.
   and requester. **Soul & memory** lists `SOUL.md`, `MEMORY.md` and `memory/*.md` from
   `<vault>/bots/<handle>/` with a Markdown editor (Saved / Edited, ⌘S, Reload, Show in Finder, Save; leaving an edited
   file asks Save, Discard or Cancel; a file the bot changed since it was opened is not overwritten unless asked), and
-  every save keeps the replaced text in `.backups/` (the last 10 per file). Triggers, outside channels (GitHub,
-  Slack, Linear) and Who can ask are later phases; Pause is stored but has nothing to stop until they exist.
+  every save keeps the replaced text in `.backups/` (the last 10 per file). **Triggers** lists each trigger (clock
+  icon, name, when, last run and next run, an on/off switch) with **New trigger**; a trigger opens in an editor
+  beside the list: name, **When** (Schedule; GitHub, Slack and Linear are shown but wait for their channels, Webhook
+  waits for a relay), the repeat (hourly, daily, weekdays, weekly or a cron pattern, with the next times and the time
+  zone, as in Automations), **Do** (the instructions), **Work in** (the bot's chat, a new worktree of one of its
+  projects, or a project's current checkout), **Access** (for workers: the lower of it and your access), **Test**
+  (runs the saved trigger once now), Save, Delete and its last 10 runs (a click opens the chat or the worker).
+  Schedule triggers run on the Automations engine and are listed under **Bot triggers** on the Automations page
+  (a click opens the bot's Triggers). When one is due, its instructions go into the bot's chat as a message whose
+  first line names the trigger and the due time, or start a worker (source TR, requester the trigger's name) that
+  reports back to the chat. Like automations, times missed while the Mac slept or Mood Code was closed fire once,
+  marked late, and a trigger whose last run is still going skips with that reason. **Pause** stops every trigger
+  (running workers keep going); on resume, times that passed while paused do not fire. In the chat the bot can make
+  its own schedule triggers when you ask ("every weekday at 9, triage new issues") with the `bot_trigger_create` and
+  `bot_trigger_list` tools, which only a bot's chat gets. Outside channels (GitHub, Slack, Linear), event triggers and
+  Who can ask are later phases.
 - **Inbox** (specs `desktop/0051`, `desktop/0077` AC-12): the home page. The app opens on it at launch (the saved
   splits wait behind it, so Threads and the thread tabs return to them); the Inbox tab or rail item (its count is
   Needs you plus unread), ⌥⌘2 or Go → Inbox open it too. The header reads "5 threads · 3 projects · 2 computers";

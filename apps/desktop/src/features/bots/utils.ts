@@ -1,21 +1,27 @@
 import { t } from '@lingui/core/macro'
+import { useEffect, useState } from 'react'
 import type { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import type { RingState } from '@/components/status-ring'
 import { useMemory } from '@/features/memory/store'
 import type { ModelChoice } from '@/features/models/types'
+import { startBotWorker } from '@/features/orchestration/utils'
+import { PREVIEW_REFRESH_MS } from '@/features/schedules/constants'
+import { repeatLabel } from '@/features/schedules/utils'
 import { openPage, showPage } from '@/features/shell/utils'
 import { useTabs } from '@/features/tabs/store'
 import { useApprovals, useQuestions } from '@/features/threads/store'
-import { choiceProvider, deleteThread, isRunning, usableChoice } from '@/features/threads/utils'
+import { choiceProvider, deleteThread, isRunning, sendPrompt, usableChoice } from '@/features/threads/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
+import { useNow } from '@/hooks/use-now'
 import { ipc } from '@/lib/ipc'
-import type { Bot, BotSettings, BotTemplate } from '@/lib/ipc'
-import { BOTS_FOLDER, BOT_SOURCES } from './constants'
+import type { Bot, BotSettings, BotTemplate, Repeat, Trigger, TriggerDraft, TriggerFire } from '@/lib/ipc'
+import { BOTS_FOLDER, BOT_SOURCES, TRIGGER_SYNC_DELAY_MS } from './constants'
 import { useBots } from './store'
-import type { BotSection, BotSource } from './types'
-import { botThreadIds, chatOf, needsYouCount } from './views'
+import type { BotSection, BotSource, TriggerRun } from './types'
+import { botThreadIds, chatOf, isTriggerLive, needsYouCount, runEnd, triggerEntries, triggerPrompt } from './views'
+import type { TriggerOccasion } from './views'
 
 type Navigate = ReturnType<typeof useNavigate>
 
@@ -156,6 +162,7 @@ export const deleteBot = async (bot: Bot) => {
     toast.error(t`Could not delete the bot`, { description: errorText(error) })
     return false
   }
+  for (const trigger of bot.triggers) useBots.getState().dropRuns(trigger.id)
   const { threads, changeThread } = useWorkspace.getState()
   for (const thread of threads) {
     if (thread.bot?.botId !== bot.id) continue
@@ -189,4 +196,283 @@ export const botRing = (needsYou: number, working: boolean, paused: boolean): Ri
 export const botStatusLabel = (working: boolean, paused: boolean) => {
   if (paused) return t`Paused · This Mac`
   return working ? t`Working · This Mac` : t`Idle · This Mac`
+}
+
+// Triggers: Rust's scheduler, the Automations engine, says when one is due; this side posts it into the bot.
+
+const findBot = (botId: string) => useBots.getState().bots.find((bot) => bot.id === botId)
+
+const findThread = (threadId: string) => useWorkspace.getState().threads.find((thread) => thread.id === threadId)
+
+export const triggerWhenLabel = (trigger: Trigger) => {
+  switch (trigger.when.type) {
+    case 'schedule':
+      return repeatLabel(trigger.when.repeat)
+    case 'github':
+      return t`GitHub`
+  }
+}
+
+const isTriggerRunGoing = (triggerId: string) =>
+  starting.has(triggerId) || (useBots.getState().runs[triggerId] ?? []).some((run) => run.status === 'running')
+
+const replaceTrigger = (botId: string, trigger: Trigger) =>
+  useBots
+    .getState()
+    .setBots(
+      useBots
+        .getState()
+        .bots.map((bot) =>
+          bot.id === botId
+            ? { ...bot, triggers: bot.triggers.map((item) => (item.id === trigger.id ? trigger : item)) }
+            : bot
+        )
+    )
+
+export const saveTrigger = async (botId: string, triggerId: string | null, draft: TriggerDraft) => {
+  try {
+    const trigger = await ipc.botsTriggerSave(botId, triggerId, draft)
+    const bot = findBot(botId)
+    if (bot && triggerId === null) {
+      useBots
+        .getState()
+        .setBots(
+          useBots
+            .getState()
+            .bots.map((item) => (item.id === botId ? { ...item, triggers: [...item.triggers, trigger] } : item))
+        )
+    } else replaceTrigger(botId, trigger)
+    return trigger
+  } catch (error) {
+    toast.error(t`Could not save the trigger`, { description: errorText(error) })
+    return null
+  }
+}
+
+export const setTriggerEnabled = async (botId: string, triggerId: string, enabled: boolean) => {
+  try {
+    replaceTrigger(botId, await ipc.botsTriggerSetEnabled(botId, triggerId, enabled))
+  } catch (error) {
+    toast.error(enabled ? t`Could not turn the trigger on` : t`Could not turn the trigger off`, {
+      description: errorText(error)
+    })
+  }
+}
+
+export const deleteTrigger = async (botId: string, triggerId: string) => {
+  try {
+    await ipc.botsTriggerDelete(botId, triggerId)
+  } catch (error) {
+    toast.error(t`Could not delete the trigger`, { description: errorText(error) })
+    return false
+  }
+  useBots
+    .getState()
+    .setBots(
+      useBots
+        .getState()
+        .bots.map((bot) =>
+          bot.id === botId ? { ...bot, triggers: bot.triggers.filter((trigger) => trigger.id !== triggerId) } : bot
+        )
+    )
+  useBots.getState().dropRuns(triggerId)
+  return true
+}
+
+type TriggerRequest = { dueAt: number; at: number; occasion: TriggerOccasion }
+
+const starting = new Set<string>()
+
+const endRun = (bot: Bot, trigger: Trigger, request: TriggerRequest, status: 'failed' | 'skipped', reason: string) =>
+  useBots.getState().addRun({
+    id: newId(),
+    botId: bot.id,
+    triggerId: trigger.id,
+    threadId: null,
+    dueAt: request.dueAt,
+    startedAt: request.at,
+    endedAt: request.at,
+    status,
+    late: request.occasion.kind === 'scheduled' && request.occasion.late,
+    reason
+  })
+
+// Resolves to the thread the instructions went to: the bot's chat, or a new worker of it.
+const deliver = async (bot: Bot, trigger: Trigger, request: TriggerRequest) => {
+  const chatId = ensureBotChat(bot)
+  const text = triggerPrompt(trigger.name, request.occasion, trigger.prompt)
+  const { workIn } = trigger
+  if (workIn.type === 'chat') {
+    sendPrompt(chatId, { text, images: [] })
+    return chatId
+  }
+  const chat = findThread(chatId)
+  const project = bot.projects.find((candidate) => candidate.id === workIn.projectId)
+  if (!chat) throw new Error(t`The bot’s chat could not be opened`)
+  if (!project) throw new Error(t`Its project is no longer one of the bot’s projects`)
+  return startBotWorker(
+    chat,
+    {
+      prompt: text,
+      title: trigger.name,
+      project: project.name,
+      workspace: workIn.type === 'worktree' ? 'own' : 'shared'
+    },
+    { source: 'trigger', requester: trigger.name, access: trigger.access }
+  )
+}
+
+const startTriggerRun = async (botId: string, triggerId: string, request: TriggerRequest) => {
+  const bot = findBot(botId)
+  const trigger = bot?.triggers.find((item) => item.id === triggerId)
+  if (!bot || !trigger || starting.has(triggerId)) return
+  starting.add(triggerId)
+  try {
+    const threadId = await deliver(bot, trigger, request)
+    useBots.getState().addRun({
+      id: newId(),
+      botId,
+      triggerId,
+      threadId,
+      dueAt: request.dueAt,
+      startedAt: request.at,
+      endedAt: null,
+      status: 'running',
+      late: request.occasion.kind === 'scheduled' && request.occasion.late,
+      reason: null
+    })
+  } catch (error) {
+    const reason = errorText(error)
+    endRun(bot, trigger, request, 'failed', reason)
+    const name = trigger.name
+    toast.error(t`Trigger ${name} failed`, { description: reason })
+  } finally {
+    starting.delete(triggerId)
+  }
+}
+
+export const runTriggerNow = (botId: string, triggerId: string) => {
+  if (isTriggerRunGoing(triggerId)) {
+    toast.error(t`The last run of this trigger is still going`)
+    return
+  }
+  const now = Date.now()
+  void startTriggerRun(botId, triggerId, { dueAt: now, at: now, occasion: { kind: 'test' } })
+}
+
+// The agent reads the due time, so it is in the system locale whatever language the app shows.
+const dueText = (dueAt: number) =>
+  new Date(dueAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
+
+const handleTriggerFire = (fire: TriggerFire) => {
+  const bot = findBot(fire.botId)
+  const trigger = bot?.triggers.find((item) => item.id === fire.triggerId)
+  if (!bot || !trigger || !isTriggerLive(bot, trigger)) return
+  const request: TriggerRequest = {
+    dueAt: fire.dueAt,
+    at: fire.firedAt,
+    occasion: { kind: 'scheduled', due: dueText(fire.dueAt), late: fire.kind === 'runLate' }
+  }
+  if (fire.kind === 'skippedRunning' || starting.has(trigger.id)) {
+    endRun(bot, trigger, request, 'skipped', t`the last run was still going`)
+    return
+  }
+  void startTriggerRun(bot.id, trigger.id, request)
+}
+
+const runningRuns = () =>
+  Object.values(useBots.getState().runs).flatMap((runs) => runs.filter((run) => run.status === 'running'))
+
+const checkRuns = (runs: ReadonlyArray<TriggerRun>) => {
+  const now = Date.now()
+  for (const run of runs) {
+    const end = run.threadId === null ? null : runEnd(run, findThread(run.threadId), now)
+    if (!end) continue
+    const reason = end.reason === null ? null : t`its thread was deleted`
+    useBots.getState().updateRun(run.triggerId, run.id, { status: end.status, endedAt: end.endedAt, reason })
+  }
+}
+
+let syncTimer: ReturnType<typeof setTimeout> | undefined
+// Rust fires runs missed while the app was closed as soon as it has the list, so it waits for the listener and bots.
+let listening = false
+
+const syncSoon = () => {
+  if (!listening || !useBots.getState().isLoaded) return
+  clearTimeout(syncTimer)
+  syncTimer = setTimeout(() => {
+    const { bots, runs } = useBots.getState()
+    ipc
+      .schedulerSyncTriggers(triggerEntries(bots, runs))
+      .catch((error: unknown) => console.error('Could not sync the bot triggers', error))
+  }, TRIGGER_SYNC_DELAY_MS)
+}
+
+export const watchTriggers = () => {
+  let cancelled = false
+  let running = runningRuns()
+  const stops: Array<() => void> = [
+    useBots.subscribe((state, previous) => {
+      if (state.runs !== previous.runs) running = runningRuns()
+      if (state.bots !== previous.bots || state.runs !== previous.runs || state.isLoaded !== previous.isLoaded)
+        syncSoon()
+    }),
+    useWorkspace.subscribe((state, previous) => {
+      if (state.threads === previous.threads || running.length === 0) return
+      // Ending a run changes the bots store, so the check runs outside this notification.
+      const current = running
+      queueMicrotask(() => checkRuns(current))
+    })
+  ]
+  ipc
+    .onBotTriggerFired(handleTriggerFire)
+    .then((unlisten) => {
+      if (cancelled) {
+        unlisten()
+        return
+      }
+      stops.push(unlisten)
+      listening = true
+      syncSoon()
+    })
+    .catch((error: unknown) => console.error('Could not listen for bot triggers', error))
+  return () => {
+    cancelled = true
+    listening = false
+    clearTimeout(syncTimer)
+    for (const stop of stops) stop()
+  }
+}
+
+// When each of the bot's schedule triggers fires next, by trigger id; a trigger that is off or paused has none.
+export const useNextRuns = (bot: Bot) => {
+  const key = JSON.stringify(
+    bot.triggers.flatMap((trigger) =>
+      trigger.when.type === 'schedule' && isTriggerLive(bot, trigger) ? [[trigger.id, trigger.when.repeat]] : []
+    )
+  )
+  const now = useNow(PREVIEW_REFRESH_MS)
+
+  const [next, setNext] = useState<Record<string, number>>({})
+
+  useEffect(() => {
+    let cancelled = false
+    const live = JSON.parse(key) as Array<[string, Repeat]>
+    void Promise.all(
+      live.map(async ([id, repeat]) => {
+        const [at] = await ipc.schedulePreview(repeat, 1).catch(() => [])
+        return [id, at] as const
+      })
+    ).then((pairs) => {
+      if (cancelled) return
+      const found: Record<string, number> = {}
+      for (const [id, at] of pairs) if (at !== undefined) found[id] = at
+      setNext(found)
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [key, now])
+
+  return next
 }

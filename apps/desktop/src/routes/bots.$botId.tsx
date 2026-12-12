@@ -4,6 +4,7 @@ import { BotChat } from '@/features/bots/components/bot-chat'
 import { BotHome } from '@/features/bots/components/bot-home'
 import { BotSidebar } from '@/features/bots/components/bot-sidebar'
 import { BotSoul } from '@/features/bots/components/bot-soul'
+import { BotTriggers } from '@/features/bots/components/bot-triggers'
 import { useBots } from '@/features/bots/store'
 import { useNow } from '@/hooks/use-now'
 
@@ -34,6 +35,7 @@ function Page() {
       <div className='min-w-0 flex-1'>
         {section === 'home' ? <BotHome bot={bot} now={now} /> : null}
         {section === 'chat' ? <BotChat bot={bot} /> : null}
+        {section === 'triggers' ? <BotTriggers bot={bot} now={now} /> : null}
         {section === 'soul' ? <BotSoul bot={bot} /> : null}
       </div>
     </div>

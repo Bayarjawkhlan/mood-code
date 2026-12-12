@@ -102,7 +102,8 @@ src/
     `dashboard.rs` (`usage_dashboard`: totals per range, provider, model and day).
 - `automation/`: timers that start or resume runs; the web view starts the run itself.
   - `scheduler.rs`: schedule timing (`Scheduler`, cron via `croner`), schedule folders under `user_dir`, and the
-    Claude desktop task import. It only emits `schedule-fired`.
+    Claude desktop task import. Automations and bots' schedule triggers sync separate lists (`scheduler_sync`,
+    `scheduler_sync_triggers`); it only emits `schedule-fired` and `bot-trigger-fired`.
   - `limit_resume.rs`: resumes after a usage limit (spec `desktop/0018`): `thread id → resume time`, a loop that
     re-reads the wall clock at least every 30 s and emits `limit-resume-due`.
 - `agents/`: long-lived CLI sessions (`SessionHost`, `session_*`, `provider_catalog`), one folder per provider; see
@@ -128,12 +129,13 @@ src/
   `mod.rs` (`Memory` state, the `memory_*` commands, `SessionMemory`, `ToolServer`: how each CLI registers the
   server).
 - `orchestration/`: sub-threads (spec `desktop/0071`). `policy.rs` (pure: account and provider pick, access, cap
-  and depth, the result text), `tools.rs` (the thread tools' schemas and the MCP side of the loopback call), `mod.rs`
+  and depth, the result text), `tools.rs` (the thread tools' and a bot chat's trigger tools' schemas, and the MCP side of the loopback call), `mod.rs`
   (the token bridge to the web view and the `threads_*` commands). Sub-thread worktrees and merges are in
   `git/worktrees.rs` and `git/snapshots.rs`.
 - `bots/`: bots (spec `_root/0076`, ADR 0023). `store.rs` (`bots.json` in the data folder, the bot folders under
   `<vault>/bots/<handle>/`, handles, file names a bot may have, saves that refuse a file changed on disk and keep
-  `.backups/`), `soul.rs` (the Maintainer, Reviewer and Blank `SOUL.md` and the first `MEMORY.md`), `context.rs` (the
+  `.backups/`, the triggers' saves), `triggers.rs` (the trigger model and the checks a saved trigger passes),
+  `soul.rs` (the Maintainer, Reviewer and Blank `SOUL.md` and the first `MEMORY.md`), `context.rs` (the
   `<bot>` block with the soul and memory a bot's chat and workers get), `mod.rs` (`Bots` state, the `bots_*` commands,
   `bots-changed`, `session_bot` for `session_open`).
 - `remote/`: the phone server, pairing and the bridge to the web view's dispatcher (spec `desktop/0021`); see

@@ -97,6 +97,8 @@ src/
   - `mod.rs`: provider instances (`Providers`, `providers.json`, migrated from `state.json` accounts), their
     detection (version, sign-in) and keychain-stored secret environment variables.
   - `accounts.rs`: detecting accounts per provider and inspecting a config folder (signed in, email, plan).
+  - `updates.rs`: agent CLI updates (spec `desktop/0080`): each CLI's feed, the install method from the binary's
+    real path, version comparison, `cli-updates.json` (latest versions, skipped versions), `cli_updates_check`.
   - `usage/`: `mod.rs` holds `usage_read` and the one `UsageWindow` type that `SessionEvent::Usage` also uses. The
     usage dashboard (spec `desktop/0030`): `scan.rs` (the record shape, finding log files, the per-file cache in
     `usage-cache.json` keyed by size and modified time), one parser per CLI (`claude.rs`, `codex.rs`, `gemini.rs`,

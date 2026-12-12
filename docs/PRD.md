@@ -288,7 +288,12 @@ Chromium runtimes. One Tauri app cuts that memory.
   with a 64k context, pull a model) with the command to run. Its models come from the server's `/api/tags` and take
   favourites, order, hidden and custom like any other; it has no usage meter. Usage meters for Claude and
   Codex; on macOS the Claude sign-in is read through `/usr/bin/security`, which its keychain item trusts, and kept
-  for the app's run (spec `desktop/0026`).
+  for the app's run (spec `desktop/0026`). At start and about once a day Mood Code reads each CLI's latest version
+  (npm, GitHub releases, or Homebrew's API for a Homebrew install; Cursor, Muse, Kiro, MiniMax and custom agents have
+  no feed) and shows "Update available: 0.41 → 0.45" on the provider, with a dot on the rail's Settings button.
+  Update shows the exact command for how the CLI was installed (Homebrew, npm, pnpm, Bun, uv or `claude update`),
+  lists that CLI's running threads to wait for or update over, runs it in a terminal tab and reads the version again;
+  Skip this version hides the badge until a newer one ships (spec `desktop/0080`).
 - **Activity monitor and Open ports** (spec `desktop/0060`, popover in `desktop/0077`): the rail footer's Activity
   monitor button opens a 600 px popover beside it with two tabs, Activity and Ports (with the port count), refreshed
   every 2 seconds only while it is open, and the "Keep this Mac awake while agents work" switch at its foot. Activity shows a memory bar of this

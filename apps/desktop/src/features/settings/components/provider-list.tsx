@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useProviders } from '@/features/models/store'
+import { pendingUpdate } from '@/features/models/update-rules'
 import { errorMessage, statusLine } from '@/features/models/utils'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
 import type { ProviderInstance, ProviderInstanceStatus } from '@/lib/ipc'
@@ -42,6 +43,9 @@ export const ProviderList = ({ instances, statuses, selectedId, onSelect, onAdd 
       >
         {instances.map((instance) => {
           const status = statuses[instance.id]
+          const cliUpdate = pendingUpdate(status)
+          const version = status?.version ?? ''
+          const latest = cliUpdate?.latest ?? ''
           const isSelected = instance.id === selectedId
           return (
             <div
@@ -93,6 +97,13 @@ export const ProviderList = ({ instances, statuses, selectedId, onSelect, onAdd 
                   <StatusDot state={status?.state} />
                   <span className='truncate'>{statusLine(status)}</span>
                 </span>
+                {cliUpdate ? (
+                  <span className='truncate font-mono text-[11px] text-signal tabular-nums'>
+                    <Trans>
+                      Update available: {version} → {latest}
+                    </Trans>
+                  </span>
+                ) : null}
               </span>
               <Switch
                 size='sm'

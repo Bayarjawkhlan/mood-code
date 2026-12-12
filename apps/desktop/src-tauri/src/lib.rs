@@ -25,6 +25,7 @@ mod workspace;
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let providers = providers::Providers::default();
+    let cli_updates = providers::updates::CliUpdates::default();
     let remote = remote::Remote::default();
     let environments = environments::Environments::default();
     let builder = tauri::Builder::default()
@@ -36,6 +37,7 @@ pub fn run() {
         .manage(agents::RunsState::default())
         .manage(agents::SessionHost::new(providers.clone()))
         .manage(providers.clone())
+        .manage(cli_updates.clone())
         .manage(providers::usage::scan::UsageLogs::default())
         .manage(workspace::fs::WatcherState::default())
         .manage(workspace::preview::Previews::default())
@@ -78,6 +80,7 @@ pub fn run() {
         .setup(move |app| {
             app::window::create_main(app.handle())?;
             providers.init(&app::store::data_dir(app.handle())?);
+            cli_updates.init(&app::store::data_dir(app.handle())?);
             agents::host::prune_stale_images(app.handle());
             app::tray::setup(app.handle())?;
             #[cfg(target_os = "macos")]
@@ -233,6 +236,8 @@ pub fn run() {
             providers::provider_delete,
             providers::provider_set_env,
             providers::provider_set_models,
+            providers::updates::cli_updates_check,
+            providers::updates::cli_update_skip,
             providers::accounts::accounts_detect,
             providers::accounts::account_inspect,
             providers::usage::usage_read,

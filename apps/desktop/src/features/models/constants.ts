@@ -91,3 +91,8 @@ export const CUSTOM_ICON_PX = 64
 
 // Agents users asked for that have no stable ACP or headless mode yet.
 export const COMING_SOON_AGENTS = [{ id: 'deepseek', label: 'DeepSeek Harness', program: 'dsh' }] as const
+
+export const CLI_UPDATE_TICK_MS = 60 * 60_000
+export const CLI_UPDATE_START_MAX_AGE_S = 60 * 60
+// A little under a day, so the hourly tick fetches about once a day rather than every 25 hours.
+export const CLI_UPDATE_DAILY_MAX_AGE_S = 23 * 60 * 60

@@ -15,18 +15,35 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import { checkCliUpdates, skipCliUpdate } from '@/features/models/cli-updates'
 import { SignInCommand } from '@/features/models/components/sign-in-command'
 import { signInInTerminal, useProviders } from '@/features/models/store'
 import type { InstanceUsage } from '@/features/models/types'
-import { errorMessage, formatAge, formatArgs, parseArgs, providerLabel, statusLine } from '@/features/models/utils'
+import {
+  errorMessage,
+  formatAge,
+  formatArgs,
+  installMethodLine,
+  parseArgs,
+  providerLabel,
+  statusLine
+} from '@/features/models/utils'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
 import { threadChoice } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ProviderInstance, ProviderInstanceDraft, ProviderInstanceStatus } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
-import { FolderOpenIcon, LogInIcon, RefreshCwIcon, SquareTerminalIcon, Trash2Icon } from 'lucide-react'
+import {
+  ArrowUpCircleIcon,
+  FolderOpenIcon,
+  LogInIcon,
+  RefreshCwIcon,
+  SquareTerminalIcon,
+  Trash2Icon
+} from 'lucide-react'
 import { joinCommand, splitCommand } from '../command-line'
+import { CliUpdateDialog } from './cli-update-dialog'
 import { ColorSwatches } from './color-swatches'
 import { CommitInput } from './commit-input'
 import { CustomAgentIconPicker } from './custom-agent-icon-picker'
@@ -83,6 +100,7 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
   )
 
   const [isDeleting, setIsDeleting] = useState(false)
+  const [isUpdating, setIsUpdating] = useState(false)
 
   const save = async (patch: Partial<ProviderInstanceDraft>) => {
     try {
@@ -104,6 +122,7 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
 
   const handleRefresh = async () => {
     try {
+      await checkCliUpdates([instance.id], 0)
       await detect([instance.id])
       await refreshUsage(instance.id)
     } catch (error) {
@@ -130,6 +149,10 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
   const kindLabel = kindInfo?.label ?? providerLabel(instance.kind)
   const signInCommand = status?.state === 'notSignedIn' ? status.signInCommand : null
   const ollama = status?.ollama ?? null
+  const cliUpdate = status?.update ?? null
+  const binary = status?.binary ?? null
+  const version = status?.version ?? ''
+  const latest = cliUpdate?.latest ?? ''
   const notice = usage && status?.signedIn && !isUsageLoading ? usageNotice(instance, usage, now) : null
   const id = (name: string) => `provider-${name}`
   return (
@@ -200,6 +223,34 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
           ) : null}
           {ollama && status?.state !== 'disabled' ? (
             <OllamaContextNote ollama={ollama} className='px-4 py-2.5' />
+          ) : null}
+          {cliUpdate ? (
+            <SettingsRowFrame
+              id={id('update')}
+              title={cliUpdate.skipped ? t`Version ${latest} skipped` : t`Update available: ${version} → ${latest}`}
+              description={installMethodLine(cliUpdate.method)}
+            >
+              <span className='flex items-center gap-2'>
+                {cliUpdate.skipped ? (
+                  <Button variant='ghost' size='sm' onClick={() => void skipCliUpdate(instance, null)}>
+                    <Trans>Show again</Trans>
+                  </Button>
+                ) : (
+                  <Button variant='ghost' size='sm' onClick={() => void skipCliUpdate(instance, latest)}>
+                    <Trans>Skip this version</Trans>
+                  </Button>
+                )}
+                <Button
+                  id={id('update')}
+                  variant={cliUpdate.skipped ? 'outline' : 'default'}
+                  size='sm'
+                  onClick={() => setIsUpdating(true)}
+                >
+                  <ArrowUpCircleIcon data-icon='inline-start' />
+                  <Trans>Update</Trans>
+                </Button>
+              </span>
+            </SettingsRowFrame>
           ) : null}
         </DetailSection>
 
@@ -419,6 +470,10 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
           </SettingsRowFrame>
         </DetailSection>
       </div>
+
+      {isUpdating && cliUpdate && binary ? (
+        <CliUpdateDialog instance={instance} update={cliUpdate} binary={binary} onClose={() => setIsUpdating(false)} />
+      ) : null}
 
       <AlertDialog open={isDeleting} onOpenChange={setIsDeleting}>
         <AlertDialogContent>

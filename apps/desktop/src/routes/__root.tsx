@@ -20,6 +20,7 @@ import { IdeWorkbench } from '@/features/ide-window/components/ide-workbench'
 import { syncAcrossWindows, watchSettingsRequests } from '@/features/ide-window/utils'
 import { watchTray } from '@/features/inbox/utils'
 import { watchMemory } from '@/features/memory/utils'
+import { watchCliUpdates } from '@/features/models/cli-updates'
 import { watchDockBadge, watchNotificationClicks } from '@/features/notifications/utils'
 import { watchOrchestration } from '@/features/orchestration/utils'
 import { PluginDialogs } from '@/features/plugins/components/plugin-dialogs'
@@ -102,6 +103,7 @@ function Page() {
 
   useEffect(() => watchWorktreeCleanup(), [])
   useEffect(() => watchUpdates(), [])
+  useEffect(() => watchCliUpdates(), [])
 
   useEffect(() => watchLimitResumes(), [])
   useEffect(() => watchHandoffs(), [])

@@ -115,10 +115,15 @@ msgstr "{0, plural, one {# subagent} other {# subagents}}"
 msgid "{0, plural, one {# thing to fix} other {# things to fix}}"
 msgstr "{0, plural, one {# thing to fix} other {# things to fix}}"
 
+#. placeholder {0}: running.length
+#: src/features/settings/components/cli-update-dialog.tsx:74
+msgid "{0, plural, one {# thread is running on this CLI. Updating it now can break its turn.} other {# threads are running on this CLI. Updating it now can break their turns.}}"
+msgstr "{0, plural, one {# thread is running on this CLI. Updating it now can break its turn.} other {# threads are running on this CLI. Updating it now can break their turns.}}"
+
 #. placeholder {0}: countOf(row.id)
 #. placeholder {0}: summary.threads
 #: src/features/inbox/components/inbox-header.tsx:27
-#: src/features/sidebar/components/rail-footer.tsx:71
+#: src/features/sidebar/components/rail-footer.tsx:72
 msgid "{0, plural, one {# thread} other {# threads}}"
 msgstr "{0, plural, one {# thread} other {# threads}}"
 
@@ -166,7 +171,7 @@ msgid "{0} is on another environment. Its files and terminals work from here."
 msgstr "{0} is on another environment. Its files and terminals work from here."
 
 #. placeholder {0}: instance.displayName
-#: src/features/settings/components/provider-list.tsx:100
+#: src/features/settings/components/provider-list.tsx:111
 msgid "{0} on"
 msgstr "{0} on"
 
@@ -201,7 +206,7 @@ msgid "{0} wants to use this computer as an environment"
 msgstr "{0} wants to use this computer as an environment"
 
 #. placeholder {0}: kindInfo?.program ?? instance.kind
-#: src/features/settings/components/provider-detail.tsx:173
+#: src/features/settings/components/provider-detail.tsx:196
 msgid "{0} was not found. Install it in a terminal, then check again."
 msgstr "{0} was not found. Install it in a terminal, then check again."
 
@@ -488,12 +493,12 @@ msgstr "{cpus, plural, one {# CPU} other {# CPUs}}"
 msgid "{date} at {clock}"
 msgstr "{date} at {clock}"
 
-#: src/features/models/utils.ts:286
+#: src/features/models/utils.ts:287
 #: src/lib/dates.ts:40
 msgid "{days}d"
 msgstr "{days}d"
 
-#: src/features/models/utils.ts:286
+#: src/features/models/utils.ts:287
 msgid "{days}d {restHours}h"
 msgstr "{days}d {restHours}h"
 
@@ -505,6 +510,10 @@ msgstr "{detail} Install runs <0/>"
 msgid "{displayName} (turned off)"
 msgstr "{displayName} (turned off)"
 
+#: src/features/models/cli-updates.ts:60
+msgid "{displayName} is now on version {version}"
+msgstr "{displayName} is now on version {version}"
+
 #: src/features/models/store.ts:309
 msgid "{displayName} is ready"
 msgstr "{displayName} is ready"
@@ -513,9 +522,17 @@ msgstr "{displayName} is ready"
 msgid "{displayName} is signed in"
 msgstr "{displayName} is signed in"
 
+#: src/features/models/cli-updates.ts:59
+msgid "{displayName} is still on version {version}"
+msgstr "{displayName} is still on version {version}"
+
 #: src/features/schedules/utils.ts:334
 msgid "{displayName} is turned off in Settings → Providers"
 msgstr "{displayName} is turned off in Settings → Providers"
+
+#: src/features/models/cli-updates.ts:80
+msgid "{displayName} updates when its running threads finish"
+msgstr "{displayName} updates when its running threads finish"
 
 #: src/features/themes/components/add-theme-dialog.tsx:124
 msgid "{displayName}: {detail}"
@@ -538,7 +555,7 @@ msgstr "{doneCount, plural, one {# done} other {# done}}"
 msgid "{downloaded} of {total}"
 msgstr "{downloaded} of {total}"
 
-#: src/features/models/utils.ts:292
+#: src/features/models/utils.ts:293
 msgid "{duration} ago"
 msgstr "{duration} ago"
 
@@ -610,12 +627,12 @@ msgstr "{hookCount, plural, one {# hook} other {# hooks}}"
 msgid "{hookScripts, plural, one {# hook script} other {# hook scripts}}"
 msgstr "{hookScripts, plural, one {# hook script} other {# hook scripts}}"
 
-#: src/features/models/utils.ts:283
+#: src/features/models/utils.ts:284
 #: src/lib/dates.ts:38
 msgid "{hours}h"
 msgstr "{hours}h"
 
-#: src/features/models/utils.ts:283
+#: src/features/models/utils.ts:284
 #: src/features/workspace/utils.ts:65
 msgid "{hours}h {restMinutes}m"
 msgstr "{hours}h {restMinutes}m"
@@ -666,7 +683,7 @@ msgstr "{keys} overlaps {overlapped}, the shortcut for {name}. Replace it and th
 msgid "{keys} would fire while you type. Add ⌘, ⌃ or ⌥."
 msgstr "{keys} would fire while you type. Add ⌘, ⌃ or ⌥."
 
-#: src/features/settings/components/provider-detail.tsx:404
+#: src/features/settings/components/provider-detail.tsx:455
 msgid "{kindLabel} needs at least one instance. Turn it off instead."
 msgstr "{kindLabel} needs at least one instance. Turn it off instead."
 
@@ -706,7 +723,7 @@ msgstr "{megabytes} MB"
 msgid "{minutes, plural, one {no one answered an approval within # minute} other {no one answered an approval within # minutes}}"
 msgstr "{minutes, plural, one {no one answered an approval within # minute} other {no one answered an approval within # minutes}}"
 
-#: src/features/models/utils.ts:280
+#: src/features/models/utils.ts:281
 #: src/lib/dates.ts:36
 msgid "{minutes}m"
 msgstr "{minutes}m"
@@ -723,7 +740,7 @@ msgstr "{modelName} has no reasoning levels."
 msgid "{models, plural, one {Ollama is ready with # model.} other {Ollama is ready with # models.}}"
 msgstr "{models, plural, one {Ollama is ready with # model.} other {Ollama is ready with # models.}}"
 
-#: src/features/models/utils.ts:198
+#: src/features/models/utils.ts:199
 msgid "{models, plural, one {Ready · # model} other {Ready · # models}}"
 msgstr "{models, plural, one {Ready · # model} other {Ready · # models}}"
 
@@ -783,7 +800,7 @@ msgstr "{name} download page"
 msgid "{name} files"
 msgstr "{name} files"
 
-#: src/features/models/utils.ts:162
+#: src/features/models/utils.ts:163
 msgid "{name} has no fast mode."
 msgstr "{name} has no fast mode."
 
@@ -941,7 +958,7 @@ msgstr "{projectName} has no Prettier or Biome of its own, so the plugin’s for
 msgid "{projectName}’s current checkout"
 msgstr "{projectName}’s current checkout"
 
-#: src/features/sidebar/components/rail-footer.tsx:103
+#: src/features/sidebar/components/rail-footer.tsx:104
 msgid "{provider} 5h"
 msgstr "{provider} 5h"
 
@@ -1052,7 +1069,7 @@ msgstr "{summary} is not signed in."
 msgid "{takenCount, plural, one {Replace # skill?} other {Replace # skills?}}"
 msgstr "{takenCount, plural, one {Replace # skill?} other {Replace # skills?}}"
 
-#: src/features/settings/components/provider-detail.tsx:437
+#: src/features/settings/components/provider-detail.tsx:492
 msgid "{threadCount, plural, one {# thread uses it; they continue on the default {kindLabel} instance.} other {# threads use it; they continue on the default {kindLabel} instance.}}"
 msgstr "{threadCount, plural, one {# thread uses it; they continue on the default {kindLabel} instance.} other {# threads use it; they continue on the default {kindLabel} instance.}}"
 
@@ -1151,7 +1168,7 @@ msgstr "{unsavedCount, plural, one {Save changes to # file?} other {Save changes
 msgid "{updates, plural, one {# update} other {# updates}}"
 msgstr "{updates, plural, one {# update} other {# updates}}"
 
-#: src/features/sidebar/components/rail-footer.tsx:109
+#: src/features/sidebar/components/rail-footer.tsx:110
 msgid "{used}% used"
 msgstr "{used}% used"
 
@@ -1510,7 +1527,7 @@ msgstr "5 lines"
 msgid "5 minutes"
 msgstr "5 minutes"
 
-#: src/features/models/utils.ts:251
+#: src/features/models/utils.ts:252
 msgid "5-hour"
 msgstr "5-hour"
 
@@ -1906,7 +1923,7 @@ msgid "Add Project…"
 msgstr "Add Project…"
 
 #: src/features/settings/components/add-provider-dialog.tsx:138
-#: src/features/settings/components/provider-list.tsx:111
+#: src/features/settings/components/provider-list.tsx:122
 msgid "Add provider"
 msgstr "Add provider"
 
@@ -1947,7 +1964,7 @@ msgstr "added {added}"
 msgid "Added {name}"
 msgstr "Added {name}"
 
-#: src/features/settings/components/provider-detail.tsx:380
+#: src/features/settings/components/provider-detail.tsx:431
 msgid "Added after the program on every run. Quote an argument that has spaces."
 msgstr "Added after the program on every run. Quote an argument that has spaces."
 
@@ -2441,11 +2458,11 @@ msgstr "Attach folders"
 msgid "Attached images"
 msgstr "Attached images"
 
-#: src/features/models/utils.ts:209
+#: src/features/models/utils.ts:210
 msgid "Authenticated"
 msgstr "Authenticated"
 
-#: src/features/models/utils.ts:209
+#: src/features/models/utils.ts:210
 msgid "Authenticated · {plan}"
 msgstr "Authenticated · {plan}"
 
@@ -2581,7 +2598,7 @@ msgstr "behind a symlink here, not written"
 msgid "Binary file: not shown in the editor"
 msgstr "Binary file: not shown in the editor"
 
-#: src/features/settings/components/provider-detail.tsx:319
+#: src/features/settings/components/provider-detail.tsx:370
 msgid "Binary path"
 msgstr "Binary path"
 
@@ -2794,7 +2811,7 @@ msgstr "Can’t hear {languageName}, the dictation language."
 #: src/features/schedules/components/schedule-dialog.tsx:358
 #: src/features/scripts/components/script-dialog.tsx:206
 #: src/features/settings/components/add-provider-dialog.tsx:250
-#: src/features/settings/components/provider-detail.tsx:447
+#: src/features/settings/components/provider-detail.tsx:502
 #: src/features/shell/components/quit-handler.tsx:68
 #: src/features/shortcuts/components/keybinding-row.tsx:166
 #: src/features/shortcuts/components/keybinding-row.tsx:189
@@ -2946,7 +2963,7 @@ msgstr "Cheapest is fast and low-cost. Pick Claude or Codex above to choose anot
 #: src/features/models/components/picker-models.tsx:86
 #: src/features/models/components/picker-models.tsx:100
 #: src/features/pull-requests/components/pr-list.tsx:222
-#: src/features/settings/components/provider-detail.tsx:152
+#: src/features/settings/components/provider-detail.tsx:175
 #: src/features/simulators/components/simulators-section.tsx:59
 #: src/features/simulators/components/simulators-section.tsx:63
 #: src/features/source-control/components/git-install-actions.tsx:76
@@ -3000,12 +3017,12 @@ msgstr "Check out with uncommitted changes?"
 msgid "Check the terminal tab, then use Check again."
 msgstr "Check the terminal tab, then use Check again."
 
-#: src/features/settings/components/provider-detail.tsx:148
+#: src/features/settings/components/provider-detail.tsx:171
 msgid "Check the version and sign-in again"
 msgstr "Check the version and sign-in again"
 
 #. placeholder {0}: formatAge(status.checkedAt, now)
-#: src/features/settings/components/provider-detail.tsx:146
+#: src/features/settings/components/provider-detail.tsx:169
 msgid "Checked {0}"
 msgstr "Checked {0}"
 
@@ -3042,10 +3059,10 @@ msgstr "Checking git…"
 msgid "Checking out…"
 msgstr "Checking out…"
 
-#: src/features/models/utils.ts:204
+#: src/features/models/utils.ts:205
 #: src/features/settings/components/permissions-section.tsx:71
-#: src/features/settings/components/provider-detail.tsx:146
-#: src/features/settings/components/provider-detail.tsx:178
+#: src/features/settings/components/provider-detail.tsx:169
+#: src/features/settings/components/provider-detail.tsx:201
 #: src/features/settings/components/voice-models-card.tsx:87
 #: src/features/simulators/components/tool-rows.tsx:66
 #: src/features/simulators/components/tool-rows.tsx:108
@@ -3088,12 +3105,12 @@ msgid "Choose a config folder"
 msgstr "Choose a config folder"
 
 #. placeholder {0}: instance.displayName
-#: src/features/settings/components/provider-detail.tsx:115
+#: src/features/settings/components/provider-detail.tsx:134
 msgid "Choose a config folder for {0}"
 msgstr "Choose a config folder for {0}"
 
-#: src/features/settings/components/provider-detail.tsx:364
-#: src/features/settings/components/provider-detail.tsx:368
+#: src/features/settings/components/provider-detail.tsx:415
+#: src/features/settings/components/provider-detail.tsx:419
 msgid "Choose a folder"
 msgstr "Choose a folder"
 
@@ -3101,7 +3118,7 @@ msgstr "Choose a folder"
 msgid "Choose a formatter program"
 msgstr "Choose a formatter program"
 
-#: src/features/models/utils.ts:176
+#: src/features/models/utils.ts:177
 msgid "Choose a model"
 msgstr "Choose a model"
 
@@ -3166,7 +3183,7 @@ msgstr "clang-format, and clangd with clang-tidy checks."
 msgid "Claude caches the conversation so each reply costs less. The cache expires a few minutes after a turn ends, and the next message then costs more."
 msgstr "Claude caches the conversation so each reply costs less. The cache expires a few minutes after a turn ends, and the next message then costs more."
 
-#: src/features/models/utils.ts:189
+#: src/features/models/utils.ts:190
 msgid "Claude Code is not installed"
 msgstr "Claude Code is not installed"
 
@@ -3248,6 +3265,7 @@ msgstr "Click to edit"
 #: src/features/composer/components/image-viewer.tsx:94
 #: src/features/editor/components/tab-context-menu.tsx:24
 #: src/features/menu-bar/constants.ts:57
+#: src/features/settings/components/cli-update-dialog.tsx:89
 #: src/features/terminal/components/terminal-panel.tsx:196
 msgid "Close"
 msgstr "Close"
@@ -3412,8 +3430,8 @@ msgstr "Colors for additions and deletions, including change counts."
 #: src/features/settings/components/add-provider-dialog.tsx:279
 #: src/features/settings/components/project-page.tsx:99
 #: src/features/settings/components/project-page.tsx:383
-#: src/features/settings/components/provider-detail.tsx:229
-#: src/features/settings/components/provider-detail.tsx:234
+#: src/features/settings/components/provider-detail.tsx:280
+#: src/features/settings/components/provider-detail.tsx:285
 msgid "Colour"
 msgstr "Colour"
 
@@ -3601,7 +3619,7 @@ msgstr "Committing…"
 msgid "Compare"
 msgstr "Compare"
 
-#: src/features/sidebar/components/rail-footer.tsx:60
+#: src/features/sidebar/components/rail-footer.tsx:61
 msgid "Computers"
 msgstr "Computers"
 
@@ -3614,7 +3632,7 @@ msgid "Config"
 msgstr "Config"
 
 #: src/features/settings/components/add-provider-dialog.tsx:305
-#: src/features/settings/components/provider-detail.tsx:338
+#: src/features/settings/components/provider-detail.tsx:389
 msgid "Config folder"
 msgstr "Config folder"
 
@@ -3897,7 +3915,7 @@ msgid "Could not change mobile connections"
 msgstr "Could not change mobile connections"
 
 #. placeholder {0}: instance.displayName
-#: src/features/settings/components/provider-detail.tsx:110
+#: src/features/settings/components/provider-detail.tsx:129
 msgid "Could not check {0}"
 msgstr "Could not check {0}"
 
@@ -3963,7 +3981,7 @@ msgid "Could not create the worktree: {reason}"
 msgstr "Could not create the worktree: {reason}"
 
 #. placeholder {0}: instance.displayName
-#: src/features/settings/components/provider-detail.tsx:125
+#: src/features/settings/components/provider-detail.tsx:144
 msgid "Could not delete {0}"
 msgstr "Could not delete {0}"
 
@@ -4150,7 +4168,7 @@ msgstr "Could not read the usage logs"
 msgid "Could not read your skills: {reason}"
 msgstr "Could not read your skills: {reason}"
 
-#: src/features/settings/components/provider-detail.tsx:56
+#: src/features/settings/components/provider-detail.tsx:73
 msgid "Could not refresh."
 msgstr "Could not refresh."
 
@@ -4204,7 +4222,7 @@ msgid "Could not run this turn on {name}: {reason}"
 msgstr "Could not run this turn on {name}: {reason}"
 
 #: src/features/bots/components/bot-soul.tsx:103
-#: src/features/settings/components/provider-detail.tsx:91
+#: src/features/settings/components/provider-detail.tsx:109
 msgid "Could not save"
 msgstr "Could not save"
 
@@ -4232,6 +4250,10 @@ msgstr "Could not save the models"
 #: src/features/memory/utils.ts:347
 msgid "Could not save the note: {reason}"
 msgstr "Could not save the note: {reason}"
+
+#: src/features/models/cli-updates.ts:49
+msgid "Could not save the skipped version"
+msgstr "Could not save the skipped version"
 
 #: src/features/bots/utils.ts:247
 msgid "Could not save the trigger"
@@ -4287,11 +4309,11 @@ msgstr "Could not switch back"
 msgid "Could not switch instances: {reason}"
 msgstr "Could not switch instances: {reason}"
 
-#: src/features/settings/components/provider-list.tsx:30
+#: src/features/settings/components/provider-list.tsx:31
 msgid "Could not turn {name} off"
 msgstr "Could not turn {name} off"
 
-#: src/features/settings/components/provider-list.tsx:30
+#: src/features/settings/components/provider-list.tsx:31
 msgid "Could not turn {name} on"
 msgstr "Could not turn {name} on"
 
@@ -4546,7 +4568,7 @@ msgid "Daily tokens"
 msgstr "Daily tokens"
 
 #: src/features/settings/components/project-page.tsx:252
-#: src/features/settings/components/provider-detail.tsx:398
+#: src/features/settings/components/provider-detail.tsx:449
 msgid "Danger zone"
 msgstr "Danger zone"
 
@@ -4593,10 +4615,10 @@ msgstr "default"
 #: src/features/memory/components/memory-section.tsx:76
 #: src/features/models/components/picker-efforts.tsx:35
 #: src/features/models/components/picker-efforts.tsx:72
-#: src/features/models/utils.ts:179
+#: src/features/models/utils.ts:180
 #: src/features/review-notes/components/review-bar.tsx:61
 #: src/features/settings/components/add-provider-dialog.tsx:312
-#: src/features/settings/components/provider-detail.tsx:360
+#: src/features/settings/components/provider-detail.tsx:411
 msgid "Default"
 msgstr "Default"
 
@@ -4640,8 +4662,8 @@ msgstr "Definitions"
 #: src/features/schedules/components/delete-schedule-dialog.tsx:42
 #: src/features/scripts/components/script-list.tsx:111
 #: src/features/settings/components/archive-section.tsx:136
-#: src/features/settings/components/provider-detail.tsx:417
-#: src/features/settings/components/provider-detail.tsx:450
+#: src/features/settings/components/provider-detail.tsx:468
+#: src/features/settings/components/provider-detail.tsx:505
 #: src/features/sidebar/components/delete-thread-dialog.tsx:62
 #: src/features/sidebar/components/rail-thread-row.tsx:157
 #: src/features/themes/components/theme-picker.tsx:204
@@ -4665,7 +4687,7 @@ msgid "Delete {0}"
 msgstr "Delete {0}"
 
 #. placeholder {0}: instance.displayName
-#: src/features/settings/components/provider-detail.tsx:427
+#: src/features/settings/components/provider-detail.tsx:482
 msgid "Delete {0}?"
 msgstr "Delete {0}?"
 
@@ -4706,7 +4728,7 @@ msgstr "Delete bot"
 msgid "Delete file"
 msgstr "Delete file"
 
-#: src/features/settings/components/provider-detail.tsx:401
+#: src/features/settings/components/provider-detail.tsx:452
 msgid "Delete instance"
 msgstr "Delete instance"
 
@@ -4773,7 +4795,7 @@ msgid "deleted"
 msgstr "deleted"
 
 #. placeholder {0}: instance.displayName
-#: src/features/settings/components/provider-detail.tsx:122
+#: src/features/settings/components/provider-detail.tsx:141
 msgid "Deleted {0}"
 msgstr "Deleted {0}"
 
@@ -4928,8 +4950,8 @@ msgstr "Diffs"
 msgid "Ding"
 msgstr "Ding"
 
-#: src/features/models/utils.ts:187
-#: src/features/models/utils.ts:216
+#: src/features/models/utils.ts:188
+#: src/features/models/utils.ts:217
 msgid "Disabled"
 msgstr "Disabled"
 
@@ -4975,7 +4997,7 @@ msgid "Dismissed"
 msgstr "Dismissed"
 
 #: src/features/settings/components/add-provider-dialog.tsx:264
-#: src/features/settings/components/provider-detail.tsx:209
+#: src/features/settings/components/provider-detail.tsx:260
 msgid "Display name"
 msgstr "Display name"
 
@@ -5243,12 +5265,12 @@ msgid "Effort"
 msgstr "Effort"
 
 #. placeholder {0}: kindInfo?.program ?? ''
-#: src/features/settings/components/provider-detail.tsx:325
+#: src/features/settings/components/provider-detail.tsx:376
 msgid "Empty runs {0} from PATH."
 msgstr "Empty runs {0} from PATH."
 
 #. placeholder {0}: kindInfo.defaultConfigDir
-#: src/features/settings/components/provider-detail.tsx:349
+#: src/features/settings/components/provider-detail.tsx:400
 msgid "Empty uses the CLI’s default ({0})."
 msgstr "Empty uses the CLI’s default ({0})."
 
@@ -5261,7 +5283,7 @@ msgstr "Empty uses the CLI’s default folder ({0})."
 msgid "Empty uses the CLI’s default folder."
 msgstr "Empty uses the CLI’s default folder."
 
-#: src/features/settings/components/provider-detail.tsx:351
+#: src/features/settings/components/provider-detail.tsx:402
 msgid "Empty uses the CLI’s default."
 msgstr "Empty uses the CLI’s default."
 
@@ -5317,7 +5339,7 @@ msgstr "Environment, one per line: API_KEY=…"
 
 #: src/features/environments/components/environments-section.tsx:204
 #: src/features/settings/constants.ts:1089
-#: src/features/sidebar/components/rail-footer.tsx:132
+#: src/features/sidebar/components/rail-footer.tsx:134
 msgid "Environments"
 msgstr "Environments"
 
@@ -5506,7 +5528,7 @@ msgstr "Fast"
 msgid "Fast mode"
 msgstr "Fast mode"
 
-#: src/features/models/utils.ts:159
+#: src/features/models/utils.ts:160
 msgid "Fast mode is unknown until the model list loads."
 msgstr "Fast mode is unknown until the model list loads."
 
@@ -5842,8 +5864,8 @@ msgid "Found"
 msgstr "Found"
 
 #. placeholder {0}: status.binary
-#: src/features/settings/components/provider-detail.tsx:289
-#: src/features/settings/components/provider-detail.tsx:322
+#: src/features/settings/components/provider-detail.tsx:340
+#: src/features/settings/components/provider-detail.tsx:373
 msgid "Found at {0}"
 msgstr "Found at {0}"
 
@@ -6373,7 +6395,7 @@ msgstr "How wide the conversation and composer get."
 #: src/features/settings/components/custom-agent-form.tsx:96
 #: src/features/settings/components/custom-agent-icon-picker.tsx:29
 #: src/features/settings/components/project-page.tsx:108
-#: src/features/settings/components/provider-detail.tsx:220
+#: src/features/settings/components/provider-detail.tsx:271
 msgid "Icon"
 msgstr "Icon"
 
@@ -6397,7 +6419,7 @@ msgid "IDE window sidebar"
 msgstr "IDE window sidebar"
 
 #: src/features/settings/components/add-provider-dialog.tsx:36
-#: src/features/settings/components/provider-detail.tsx:206
+#: src/features/settings/components/provider-detail.tsx:257
 msgid "Identity"
 msgstr "Identity"
 
@@ -6694,9 +6716,37 @@ msgstr "Installed · v{0}"
 msgid "Installed {installedCount}"
 msgstr "Installed {installedCount}"
 
+#: src/features/models/utils.ts:383
+msgid "Installed as a uv tool."
+msgstr "Installed as a uv tool."
+
 #: src/features/settings/components/font-picker.tsx:62
 msgid "Installed fonts"
 msgstr "Installed fonts"
+
+#: src/features/models/utils.ts:379
+msgid "Installed globally with Bun."
+msgstr "Installed globally with Bun."
+
+#: src/features/models/utils.ts:375
+msgid "Installed globally with npm."
+msgstr "Installed globally with npm."
+
+#: src/features/models/utils.ts:377
+msgid "Installed globally with pnpm."
+msgstr "Installed globally with pnpm."
+
+#: src/features/models/utils.ts:381
+msgid "Installed with Claude Code’s native installer, which also updates on its own."
+msgstr "Installed with Claude Code’s native installer, which also updates on its own."
+
+#: src/features/models/utils.ts:372
+msgid "Installed with Homebrew as {name}."
+msgstr "Installed with Homebrew as {name}."
+
+#: src/features/models/utils.ts:372
+msgid "Installed with Homebrew as the {name} cask."
+msgstr "Installed with Homebrew as the {name} cask."
 
 #: src/features/plugins/components/plugin-detail-dialog.tsx:42
 msgid "Installed, update available"
@@ -6848,7 +6898,7 @@ msgstr "It stops firing and its run history goes. Threads it started stay."
 msgid "Its chat is deleted and its soul and memory go to the Trash. Its workers stay as threads in their projects, and its home folder stays."
 msgstr "Its chat is deleted and its soul and memory go to the Trash. Its workers stay as threads in their projects, and its home folder stays."
 
-#: src/features/settings/components/provider-detail.tsx:122
+#: src/features/settings/components/provider-detail.tsx:141
 msgid "Its config folder stays on disk."
 msgstr "Its config folder stays on disk."
 
@@ -6898,7 +6948,7 @@ msgstr "Its provider instance was deleted; edit the automation to pick another"
 msgid "Its scratch space. Soul and memory live in your Memory vault."
 msgstr "Its scratch space. Soul and memory live in your Memory vault."
 
-#: src/features/settings/components/provider-detail.tsx:430
+#: src/features/settings/components/provider-detail.tsx:485
 msgid "Its settings, models and secret variables are removed from Mood Code. The config folder stays on disk."
 msgstr "Its settings, models and secret variables are removed from Mood Code. The config folder stays on disk."
 
@@ -6947,7 +6997,7 @@ msgstr "Jump to prompt: {jumpTarget}"
 msgid "Jump to the bottom when typing"
 msgstr "Jump to the bottom when typing"
 
-#: src/features/models/utils.ts:292
+#: src/features/models/utils.ts:293
 #: src/lib/dates.ts:45
 msgid "just now"
 msgstr "just now"
@@ -7085,12 +7135,12 @@ msgstr "last seen just now"
 msgid "Launch app"
 msgstr "Launch app"
 
-#: src/features/settings/components/provider-detail.tsx:379
+#: src/features/settings/components/provider-detail.tsx:430
 msgid "Launch arguments"
 msgstr "Launch arguments"
 
 #: src/features/settings/components/custom-agent-form.tsx:102
-#: src/features/settings/components/provider-detail.tsx:286
+#: src/features/settings/components/provider-detail.tsx:337
 msgid "Launch command"
 msgstr "Launch command"
 
@@ -7324,7 +7374,7 @@ msgstr "mac.example.com or 203.0.113.7"
 msgid "macOS blocks notifications from Mood Code. Allow them in System Settings → Notifications."
 msgstr "macOS blocks notifications from Mood Code. Allow them in System Settings → Notifications."
 
-#: src/features/settings/components/provider-detail.tsx:61
+#: src/features/settings/components/provider-detail.tsx:78
 msgid "macOS did not let Mood Code read the Claude sign-in from the keychain. Choose Always Allow when it asks on the next refresh."
 msgstr "macOS did not let Mood Code read the Claude sign-in from the keychain. Choose Always Allow when it asks on the next refresh."
 
@@ -7703,6 +7753,14 @@ msgstr "Mood Code {version} is ready."
 msgid "Mood Code cannot read this agent's sessions yet."
 msgstr "Mood Code cannot read this agent's sessions yet."
 
+#: src/features/settings/components/cli-update-dialog.tsx:62
+msgid "Mood Code could not tell how this CLI was installed, so it does not run anything for you. This is the usual command; run it where you installed the CLI."
+msgstr "Mood Code could not tell how this CLI was installed, so it does not run anything for you. This is the usual command; run it where you installed the CLI."
+
+#: src/features/models/utils.ts:385
+msgid "Mood Code could not tell how this was installed."
+msgstr "Mood Code could not tell how this was installed."
+
 #: src/features/plugins/components/remove-plugin-dialog.tsx:43
 msgid "Mood Code deletes its own copies of this plugin’s tools and stops using the plugin."
 msgstr "Mood Code deletes its own copies of this plugin’s tools and stops using the plugin."
@@ -7735,6 +7793,10 @@ msgstr "Mood Code on {0} has this key:"
 #: src/features/environments/utils.ts:746
 msgid "Mood Code on {name} is already up to date. Update this Mac instead."
 msgstr "Mood Code on {name} is already up to date. Update this Mac instead."
+
+#: src/features/settings/components/cli-update-dialog.tsx:60
+msgid "Mood Code runs this command in a new terminal tab, then reads the version again."
+msgstr "Mood Code runs this command in a new terminal tab, then reads the version again."
 
 #: src/features/language-server/utils.ts:323
 msgid "Mood Code uses only its bundled schemas and does not download others."
@@ -8333,7 +8395,7 @@ msgstr "No device matches."
 msgid "No devices paired yet."
 msgstr "No devices paired yet."
 
-#: src/features/settings/components/provider-detail.tsx:50
+#: src/features/settings/components/provider-detail.tsx:67
 msgid "No earlier values to show."
 msgstr "No earlier values to show."
 
@@ -8421,7 +8483,7 @@ msgstr "No models match “{0}”."
 msgid "No models match."
 msgstr "No models match."
 
-#: src/features/models/utils.ts:195
+#: src/features/models/utils.ts:196
 msgid "No models pulled"
 msgstr "No models pulled"
 
@@ -8639,7 +8701,7 @@ msgstr "No usage in this range."
 msgid "No usage limits reported."
 msgstr "No usage limits reported."
 
-#: src/features/settings/components/provider-detail.tsx:274
+#: src/features/settings/components/provider-detail.tsx:325
 msgid "No usage read yet."
 msgstr "No usage read yet."
 
@@ -8751,7 +8813,7 @@ msgstr "Not granted"
 msgid "Not in the sidebar"
 msgstr "Not in the sidebar"
 
-#: src/features/models/utils.ts:214
+#: src/features/models/utils.ts:215
 #: src/features/plugins/constants.ts:8
 #: src/features/settings/components/add-provider-dialog.tsx:180
 #: src/features/settings/components/add-provider-dialog.tsx:189
@@ -8768,6 +8830,7 @@ msgstr "Not installed. Install runs <0/>"
 
 #: src/features/plugins/components/plugin-nudge.tsx:38
 #: src/features/plugins/components/toolchain-dialog.tsx:59
+#: src/features/settings/components/cli-update-dialog.tsx:89
 msgid "Not now"
 msgstr "Not now"
 
@@ -8799,7 +8862,7 @@ msgstr "not sent to the agent yet"
 msgid "Not set"
 msgstr "Not set"
 
-#: src/features/models/utils.ts:212
+#: src/features/models/utils.ts:213
 #: src/features/source-control/components/provider-row.tsx:102
 msgid "Not signed in"
 msgstr "Not signed in"
@@ -8894,7 +8957,7 @@ msgstr "notifications notify alerts banner system finished done failed error app
 msgid "Notify me when"
 msgstr "Notify me when"
 
-#: src/features/models/utils.ts:279
+#: src/features/models/utils.ts:280
 #: src/features/sidebar/components/rail-thread-row.tsx:126
 #: src/features/workspace/utils.ts:53
 msgid "now"
@@ -8926,7 +8989,7 @@ msgstr "ok"
 msgid "Oldest"
 msgstr "Oldest"
 
-#: src/features/models/utils.ts:189
+#: src/features/models/utils.ts:190
 msgid "Ollama is not installed"
 msgstr "Ollama is not installed"
 
@@ -8934,7 +8997,7 @@ msgstr "Ollama is not installed"
 msgid "Ollama threads run in Claude Code, and claude was not found. Install it in a terminal, then check again."
 msgstr "Ollama threads run in Claude Code, and claude was not found. Install it in a terminal, then check again."
 
-#: src/features/settings/components/provider-detail.tsx:324
+#: src/features/settings/components/provider-detail.tsx:375
 msgid "Ollama threads run in Claude Code. Empty runs claude from PATH."
 msgstr "Ollama threads run in Claude Code. Empty runs claude from PATH."
 
@@ -9129,6 +9192,7 @@ msgstr "Open on GitHub"
 msgid "Open parent thread"
 msgstr "Open parent thread"
 
+#: src/features/models/cli-updates.ts:58
 #: src/features/models/store.ts:311
 msgid "Open Providers"
 msgstr "Open Providers"
@@ -9575,7 +9639,7 @@ msgstr "PHP CS Fixer, Intelephense, and PHPStan on save."
 msgid "Pick a file to see and edit it here."
 msgstr "Pick a file to see and edit it here."
 
-#: src/features/models/utils.ts:158
+#: src/features/models/utils.ts:159
 msgid "Pick a model to use fast mode."
 msgstr "Pick a model to use fast mode."
 
@@ -9873,7 +9937,7 @@ msgstr "Proposed instructions"
 msgid "Provider"
 msgstr "Provider"
 
-#: src/features/settings/components/provider-list.tsx:40
+#: src/features/settings/components/provider-list.tsx:41
 msgid "Provider instances"
 msgstr "Provider instances"
 
@@ -10090,7 +10154,7 @@ msgstr "Read screen"
 msgid "Read the logs again"
 msgstr "Read the logs again"
 
-#: src/features/settings/components/provider-detail.tsx:244
+#: src/features/settings/components/provider-detail.tsx:295
 msgid "Read usage limits"
 msgstr "Read usage limits"
 
@@ -10114,13 +10178,13 @@ msgstr "Reading the agents’ logs…"
 msgid "Reading the sessions on this Mac…"
 msgstr "Reading the sessions on this Mac…"
 
-#: src/features/settings/components/provider-detail.tsx:273
+#: src/features/settings/components/provider-detail.tsx:324
 #: src/features/settings/components/usage-list.tsx:92
 #: src/features/usage/components/limits-view.tsx:115
 msgid "Reading usage…"
 msgstr "Reading usage…"
 
-#: src/features/settings/components/provider-detail.tsx:245
+#: src/features/settings/components/provider-detail.tsx:296
 msgid "Reads the 5-hour and weekly limits of this sign-in for the usage meters."
 msgstr "Reads the 5-hour and weekly limits of this sign-in for the usage meters."
 
@@ -10398,7 +10462,7 @@ msgstr "Removed the {name} plugin"
 msgid "removed, skipped"
 msgstr "removed, skipped"
 
-#: src/features/settings/components/provider-detail.tsx:405
+#: src/features/settings/components/provider-detail.tsx:456
 msgid "Removes it from Mood Code; its config folder stays on disk."
 msgstr "Removes it from Mood Code; its config folder stays on disk."
 
@@ -10823,6 +10887,7 @@ msgstr "Ruff formats and lints; pyright checks types and finds definitions."
 #: src/features/schedules/components/schedule-history.tsx:36
 #: src/features/scripts/components/script-list.tsx:75
 #: src/features/scripts/components/script-list.tsx:94
+#: src/features/settings/components/cli-update-dialog.tsx:101
 msgid "Run"
 msgstr "Run"
 
@@ -10832,7 +10897,7 @@ msgid "Run {name}"
 msgstr "Run {name}"
 
 #: src/features/settings/components/ollama-setup.tsx:86
-#: src/features/settings/components/provider-detail.tsx:186
+#: src/features/settings/components/provider-detail.tsx:209
 msgid "Run in a terminal"
 msgstr "Run in a terminal"
 
@@ -10959,7 +11024,7 @@ msgstr "Runs on: {name}"
 msgid "Runs only when you press Run now."
 msgstr "Runs only when you press Run now."
 
-#: src/features/settings/components/provider-detail.tsx:282
+#: src/features/settings/components/provider-detail.tsx:333
 msgid "Runtime"
 msgstr "Runtime"
 
@@ -11292,8 +11357,8 @@ msgstr "Search results"
 msgid "Search sessions"
 msgstr "Search sessions"
 
-#: src/features/settings/components/settings-nav.tsx:45
-#: src/features/settings/components/settings-nav.tsx:46
+#: src/features/settings/components/settings-nav.tsx:48
+#: src/features/settings/components/settings-nav.tsx:49
 msgid "Search settings"
 msgstr "Search settings"
 
@@ -11454,7 +11519,7 @@ msgid "Server"
 msgstr "Server"
 
 #: src/features/settings/components/add-provider-dialog.tsx:284
-#: src/features/settings/components/provider-detail.tsx:305
+#: src/features/settings/components/provider-detail.tsx:356
 msgid "Server address"
 msgstr "Server address"
 
@@ -11462,7 +11527,7 @@ msgstr "Server address"
 msgid "Server name"
 msgstr "Server name"
 
-#: src/features/models/utils.ts:193
+#: src/features/models/utils.ts:194
 msgid "Server not running"
 msgstr "Server not running"
 
@@ -11497,7 +11562,7 @@ msgid "Sets {0}."
 msgstr "Sets {0}."
 
 #. placeholder {0}: kindInfo.configEnv
-#: src/features/settings/components/provider-detail.tsx:343
+#: src/features/settings/components/provider-detail.tsx:394
 msgid "Sets <0>{0}</0>."
 msgstr "Sets <0>{0}</0>."
 
@@ -11505,15 +11570,19 @@ msgstr "Sets <0>{0}</0>."
 #: src/features/settings/components/settings-header.tsx:10
 #: src/features/shell/components/panel-toggles.tsx:29
 #: src/features/shell/constants.ts:104
-#: src/features/sidebar/components/rail-footer.tsx:142
+#: src/features/sidebar/components/rail-footer.tsx:144
 msgid "Settings"
 msgstr "Settings"
+
+#: src/features/sidebar/components/rail-footer.tsx:144
+msgid "Settings · Agent CLI update available"
+msgstr "Settings · Agent CLI update available"
 
 #: src/features/orchestration/components/sub-thread-origin.tsx:35
 msgid "Settings allow other providers"
 msgstr "Settings allow other providers"
 
-#: src/features/settings/components/settings-nav.tsx:36
+#: src/features/settings/components/settings-nav.tsx:39
 msgid "Settings sections"
 msgstr "Settings sections"
 
@@ -11636,6 +11705,10 @@ msgstr "Show {hidden} more"
 msgid "Show a toast when a thread you are not looking at finishes or needs you."
 msgstr "Show a toast when a thread you are not looking at finishes or needs you."
 
+#: src/features/settings/components/provider-detail.tsx:236
+msgid "Show again"
+msgstr "Show again"
+
 #: src/features/settings/constants.ts:153
 msgid "Show all"
 msgstr "Show all"
@@ -11749,7 +11822,7 @@ msgstr "Show usage as"
 msgid "Show values"
 msgstr "Show values"
 
-#: src/features/settings/components/provider-detail.tsx:50
+#: src/features/settings/components/provider-detail.tsx:67
 msgid "Showing values from {age}."
 msgstr "Showing values from {age}."
 
@@ -11757,7 +11830,7 @@ msgstr "Showing values from {age}."
 msgid "Showing: {label}"
 msgstr "Showing: {label}"
 
-#: src/features/settings/components/provider-detail.tsx:210
+#: src/features/settings/components/provider-detail.tsx:261
 msgid "Shown in the model picker and threads."
 msgstr "Shown in the model picker and threads."
 
@@ -11765,7 +11838,7 @@ msgstr "Shown in the model picker and threads."
 msgid "Shown in the thread list and the pickers."
 msgstr "Shown in the thread list and the pickers."
 
-#: src/features/settings/components/provider-detail.tsx:220
+#: src/features/settings/components/provider-detail.tsx:271
 msgid "Shown wherever this agent appears."
 msgstr "Shown wherever this agent appears."
 
@@ -11808,7 +11881,7 @@ msgstr "Sidebar"
 msgid "sign in"
 msgstr "sign in"
 
-#: src/features/settings/components/provider-detail.tsx:186
+#: src/features/settings/components/provider-detail.tsx:209
 #: src/features/source-control/components/provider-row.tsx:138
 #: src/features/source-control/components/provider-row.tsx:148
 msgid "Sign in"
@@ -11842,7 +11915,7 @@ msgstr "Sign in to the GitHub CLI (gh auth login) to create pull requests"
 msgid "Sign in to use it."
 msgstr "Sign in to use it."
 
-#: src/features/settings/components/provider-detail.tsx:175
+#: src/features/settings/components/provider-detail.tsx:198
 msgid "Sign in with the CLI’s own login, in a terminal tab."
 msgstr "Sign in with the CLI’s own login, in a terminal tab."
 
@@ -11922,6 +11995,7 @@ msgstr "Skills, instructions, hooks and MCPs"
 msgid "Skip the thread or terminal shown in the window, even while you are in another app."
 msgstr "Skip the thread or terminal shown in the window, even while you are in another app."
 
+#: src/features/settings/components/provider-detail.tsx:240
 #: src/features/updates/components/update-item.tsx:177
 msgid "Skip this version"
 msgstr "Skip this version"
@@ -12214,7 +12288,7 @@ msgstr "Starting…"
 msgid "Starts from"
 msgstr "Starts from"
 
-#: src/features/settings/components/provider-detail.tsx:290
+#: src/features/settings/components/provider-detail.tsx:341
 msgid "Starts the agent in ACP mode. Quote a path or argument that has spaces."
 msgstr "Starts the agent in ACP mode. Quote a path or argument that has spaces."
 
@@ -12225,7 +12299,7 @@ msgstr "Starts the agent in ACP mode. Quote a path or argument that has spaces."
 msgid "State"
 msgstr "State"
 
-#: src/features/settings/components/provider-detail.tsx:163
+#: src/features/settings/components/provider-detail.tsx:186
 msgid "Status"
 msgstr "Status"
 
@@ -12512,7 +12586,7 @@ msgstr "TASK"
 msgid "Teal"
 msgstr "Teal"
 
-#: src/features/settings/components/provider-detail.tsx:230
+#: src/features/settings/components/provider-detail.tsx:281
 msgid "Tells two instances of one provider apart."
 msgstr "Tells two instances of one provider apart."
 
@@ -12983,7 +13057,7 @@ msgstr "The reasoning effort a new thread starts with. Pick a default model that
 msgid "The run works with the folder’s files; it does not join that project’s threads."
 msgstr "The run works with the folder’s files; it does not join that project’s threads."
 
-#: src/features/settings/components/provider-detail.tsx:58
+#: src/features/settings/components/provider-detail.tsx:75
 msgid "The saved sign-in has expired; running a prompt with this instance renews it."
 msgstr "The saved sign-in has expired; running a prompt with this instance renews it."
 
@@ -12999,7 +13073,7 @@ msgstr "The shell, the mouse and clipboard, scrolling and drawing in the termina
 msgid "The side of the editor the sidebar (Files, Git, Search and Scripts) is on when an IDE window opens. Move IDE sidebar to the other side switches it in an open window."
 msgstr "The side of the editor the sidebar (Files, Git, Search and Scripts) is on when an IDE window opens. Move IDE sidebar to the other side switches it in an open window."
 
-#: src/features/settings/components/provider-detail.tsx:62
+#: src/features/settings/components/provider-detail.tsx:79
 msgid "The sign-in could not be read."
 msgstr "The sign-in could not be read."
 
@@ -13172,7 +13246,7 @@ msgstr "This hook is a manifest with a handler; edit it as text."
 #: src/features/remote/constants.ts:44
 #: src/features/schedules/components/schedule-detail.tsx:119
 #: src/features/schedules/components/schedule-dialog.tsx:292
-#: src/features/sidebar/components/rail-footer.tsx:52
+#: src/features/sidebar/components/rail-footer.tsx:53
 #: src/features/threads/components/thread-composer.tsx:200
 msgid "This Mac"
 msgstr "This Mac"
@@ -13205,7 +13279,7 @@ msgstr "This provider has no side questions"
 msgid "This run did not start a thread."
 msgstr "This run did not start a thread."
 
-#: src/features/settings/components/provider-detail.tsx:271
+#: src/features/settings/components/provider-detail.tsx:322
 msgid "This sign-in reports no usage limits."
 msgstr "This sign-in reports no usage limits."
 
@@ -13555,7 +13629,7 @@ msgid "turned off, skipped"
 msgstr "turned off, skipped"
 
 #: src/features/settings/components/ollama-setup.tsx:12
-#: src/features/settings/components/provider-detail.tsx:177
+#: src/features/settings/components/provider-detail.tsx:200
 msgid "Turned off: it is hidden from the model picker and cannot start threads."
 msgstr "Turned off: it is hidden from the model picker and cannot start threads."
 
@@ -13722,17 +13796,43 @@ msgid "Upcoming automation runs"
 msgstr "Upcoming automation runs"
 
 #: src/features/environments/components/environments-section.tsx:130
+#: src/features/settings/components/provider-detail.tsx:250
 msgid "Update"
 msgstr "Update"
+
+#: src/features/models/cli-updates.ts:68
+msgid "Update · {displayName}"
+msgstr "Update · {displayName}"
 
 #: src/features/plugins/components/plugin-card.tsx:107
 #: src/features/plugins/components/plugin-detail-dialog.tsx:306
 msgid "Update ({updateSize})"
 msgstr "Update ({updateSize})"
 
+#: src/features/settings/components/cli-update-dialog.tsx:54
+msgid "Update {displayName} to {latest}?"
+msgstr "Update {displayName} to {latest}?"
+
+#: src/features/settings/components/settings-nav.tsx:81
+msgid "Update available"
+msgstr "Update available"
+
+#: src/features/settings/components/provider-detail.tsx:230
+#: src/features/settings/components/provider-list.tsx:102
+msgid "Update available: {version} → {latest}"
+msgstr "Update available: {version} → {latest}"
+
 #: src/features/pull-requests/components/pr-detail.tsx:301
 msgid "Update branch"
 msgstr "Update branch"
+
+#: src/features/settings/components/cli-update-dialog.tsx:93
+msgid "Update now"
+msgstr "Update now"
+
+#: src/features/settings/components/cli-update-dialog.tsx:96
+msgid "Update when they finish"
+msgstr "Update when they finish"
 
 #: src/features/plugins/components/plugin-card.tsx:107
 #: src/features/plugins/components/plugin-detail-dialog.tsx:306
@@ -13817,15 +13917,15 @@ msgstr "Uploaded icon"
 msgid "URL"
 msgstr "URL"
 
-#: src/features/settings/components/provider-detail.tsx:241
+#: src/features/settings/components/provider-detail.tsx:292
 #: src/features/settings/constants.ts:466
 #: src/features/shell/constants.ts:91
-#: src/features/sidebar/components/rail-footer.tsx:122
+#: src/features/sidebar/components/rail-footer.tsx:124
 #: src/features/usage/components/usage-header.tsx:54
 msgid "Usage"
 msgstr "Usage"
 
-#: src/features/settings/components/provider-detail.tsx:56
+#: src/features/settings/components/provider-detail.tsx:73
 msgid "Usage has not been read yet."
 msgstr "Usage has not been read yet."
 
@@ -13963,6 +14063,10 @@ msgstr "Vault location"
 msgid "Version"
 msgstr "Version"
 
+#: src/features/settings/components/provider-detail.tsx:230
+msgid "Version {latest} skipped"
+msgstr "Version {latest} skipped"
+
 #: src/features/updates/components/about-section.tsx:256
 msgid "Version {version}"
 msgstr "Version {version}"
@@ -14051,12 +14155,12 @@ msgstr "Weekdays"
 msgid "Weekdays at {time}"
 msgstr "Weekdays at {time}"
 
-#: src/features/models/utils.ts:253
+#: src/features/models/utils.ts:254
 #: src/features/schedules/constants.ts:9
 msgid "Weekly"
 msgstr "Weekly"
 
-#: src/features/models/utils.ts:256
+#: src/features/models/utils.ts:257
 msgid "Weekly · {label}"
 msgstr "Weekly · {label}"
 
@@ -14200,7 +14304,7 @@ msgstr "Where both apply, yours runs. Review them in Settings → Keybindings."
 msgid "Where new worktrees go, what they start from and when they are cleaned up."
 msgstr "Where new worktrees go, what they start from and when they are cleaned up."
 
-#: src/features/settings/components/provider-detail.tsx:306
+#: src/features/settings/components/provider-detail.tsx:357
 msgid "Where Ollama listens. Empty uses http://localhost:11434."
 msgstr "Where Ollama listens. Empty uses http://localhost:11434."
 
@@ -14387,7 +14491,7 @@ msgstr "Write each variable as NAME=value. This line is not: {0}"
 msgid "Write SOUL.md yourself"
 msgstr "Write SOUL.md yourself"
 
-#: src/features/settings/components/provider-detail.tsx:99
+#: src/features/settings/components/provider-detail.tsx:117
 msgid "Write the command that starts the agent; close any open quote."
 msgstr "Write the command that starts the agent; close any open quote."
 

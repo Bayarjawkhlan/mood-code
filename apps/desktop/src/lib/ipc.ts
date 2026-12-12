@@ -520,6 +520,25 @@ export type ProviderInstanceStatus = {
   checkedAt: number
   // Ollama instances only: what its server says. `signInCommand` then holds the command for the next setup step.
   ollama?: OllamaStatus | null
+  update?: CliUpdate | null
+}
+
+export type CliInstallMethod =
+  | { type: 'homebrew'; name: string; cask: boolean }
+  | { type: 'npm'; package: string }
+  | { type: 'pnpm'; package: string }
+  | { type: 'bun'; package: string }
+  | { type: 'claudeNative' }
+  | { type: 'uv'; tool: string }
+  | { type: 'unknown' }
+
+export type CliUpdate = {
+  latest: string
+  method: CliInstallMethod
+  command: string
+  // False for an unknown install: `command` is only a suggestion to copy.
+  runnable: boolean
+  skipped: boolean
 }
 
 type OllamaSetup = 'notInstalled' | 'notRunning' | 'noModels' | 'ready'
@@ -1563,6 +1582,10 @@ export const ipc = {
     invoke<ProviderInstance>('provider_set_env', { id, vars }),
   providerSetModels: (id: string, models: ModelPrefs) =>
     invoke<ProviderInstance>('provider_set_models', { id, models }),
+  // Fetches the latest versions older than `maxAgeSecs`; true when any changed, so statuses need detecting again.
+  cliUpdatesCheck: (ids: Array<string> | null, maxAgeSecs: number) =>
+    invoke<boolean>('cli_updates_check', { ids, maxAgeSecs }),
+  cliUpdateSkip: (kind: AgentKind, version: string | null) => invoke<void>('cli_update_skip', { kind, version }),
   usageRead: (account: AccountRef) => invoke<UsageRead>('usage_read', { account }),
   // Reads the agent CLIs' logs; `refresh` re-reads new or changed files, otherwise the last scan is reused.
   usageDashboard: (range: UsageRange, provider: AgentKind | null, refresh: boolean) =>

@@ -3,6 +3,7 @@ import { StatusRing } from '@/components/status-ring'
 import type { RingState } from '@/components/status-ring'
 import { useEnvironments } from '@/features/environments/store'
 import { useProviders } from '@/features/models/store'
+import { hasPendingUpdate } from '@/features/models/update-rules'
 import { providerLabel } from '@/features/models/utils'
 import { PhoneAccessButton } from '@/features/remote/components/phone-access-button'
 import { useSettingsPage } from '@/features/settings/store'
@@ -114,6 +115,7 @@ export const UsageMeter = () => {
 
 export const FooterButtons = ({ isCollapsed }: { isCollapsed: boolean }) => {
   const { t } = useLingui()
+  const hasCliUpdate = useProviders((state) => hasPendingUpdate(state.instances, state.statuses))
 
   return (
     <div className={cn('flex items-center gap-0.5', isCollapsed && 'flex-col')}>
@@ -139,13 +141,16 @@ export const FooterButtons = ({ isCollapsed }: { isCollapsed: boolean }) => {
       <span aria-hidden className={isCollapsed ? 'h-1' : 'flex-1'} />
       <UpdateItem />
       <BarButton
-        label={t`Settings`}
+        label={hasCliUpdate ? t`Settings · Agent CLI update available` : t`Settings`}
         command='general.settings'
         side={isCollapsed ? 'right' : 'top'}
-        className='size-8'
+        className='relative size-8'
         onClick={() => useSettingsPage.getState().open()}
       >
         <SettingsIcon />
+        {hasCliUpdate ? (
+          <span aria-hidden className='absolute top-1.5 right-1.5 size-1.5 rounded-full bg-signal' />
+        ) : null}
       </BarButton>
     </div>
   )

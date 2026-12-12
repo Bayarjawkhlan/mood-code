@@ -1,5 +1,7 @@
 import { useLingui } from '@lingui/react/macro'
 import { Kbd } from '@/components/ui/kbd'
+import { useProviders } from '@/features/models/store'
+import { hasPendingUpdate } from '@/features/models/update-rules'
 import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { SearchIcon } from 'lucide-react'
@@ -25,6 +27,7 @@ export const SettingsNav = ({
 }: SettingsNavProps) => {
   const { t } = useLingui()
   const translate = useTranslate()
+  const hasCliUpdate = useProviders((state) => hasPendingUpdate(state.instances, state.statuses))
 
   const handleKeyDown = (event: React.KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== 'Escape' || !query) return
@@ -72,6 +75,12 @@ export const SettingsNav = ({
                   )}
                 >
                   {translate(item.label)}
+                  {item.id === 'accounts' && hasCliUpdate ? (
+                    <>
+                      <span aria-hidden className='ml-auto size-1.5 rounded-full bg-signal' />
+                      <span className='sr-only'>{t`Update available`}</span>
+                    </>
+                  ) : null}
                 </button>
               )
             })}

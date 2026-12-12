@@ -56,8 +56,8 @@ export const GO_PAGES = [
   },
   {
     id: 'skills',
-    label: msg`Skills`,
-    title: msg`Go to Skills`,
+    label: msg`Agent Hub`,
+    title: msg`Go to Agent Hub`,
     icon: SparklesIcon,
     command: 'view.skills',
     path: '/skills'

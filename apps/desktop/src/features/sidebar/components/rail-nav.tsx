@@ -1,5 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import {
   ContextMenu,
@@ -9,6 +9,8 @@ import {
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { useHub } from '@/features/agent-hub/store'
+import { loadSync } from '@/features/agent-hub/utils'
 import { inboxCount } from '@/features/inbox/sections'
 import { useInbox } from '@/features/inbox/utils'
 import { useSchedules } from '@/features/schedules/store'
@@ -260,9 +262,10 @@ const NavCount = ({ id, now, isCollapsed }: { id: NavItemId; now: number; isColl
       return isCollapsed ? null : <ThreadsCount now={now} />
     case 'schedules':
       return isCollapsed ? null : <SchedulesCount />
+    case 'skills':
+      return isCollapsed ? null : <HubCount />
     case 'findSessions':
     case 'memory':
-    case 'skills':
     case 'plugins':
     case 'pullRequests':
       return null
@@ -300,6 +303,17 @@ const ThreadsCount = ({ now }: { now: number }) => {
   )
 
   return count > 0 ? <span className={COUNT}>{count}</span> : null
+}
+
+// Agent Sync checks once on its own, so the rail shows the count before Agent Hub is opened.
+const HubCount = () => {
+  const count = useHub((state) => state.sync?.agents.filter((agent) => agent.problems > 0).length ?? null)
+
+  useEffect(() => {
+    if (useHub.getState().sync === null) void loadSync()
+  }, [])
+
+  return count ? <span className={cn(COUNT, 'text-warn')}>{count}</span> : null
 }
 
 const SchedulesCount = () => {

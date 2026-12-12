@@ -80,6 +80,7 @@ pub struct Skill {
     dir: String,
     links: Vec<String>,
     copies: Vec<String>,
+    manual_only: bool,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -105,6 +106,8 @@ pub struct SkillScan {
 pub(crate) struct SkillMeta {
     pub name: Option<String>,
     pub description: Option<String>,
+    #[serde(rename = "disable-model-invocation")]
+    pub disable_model_invocation: Option<bool>,
 }
 
 pub(crate) fn split_front_matter(text: &str) -> (Option<&str>, &str) {
@@ -136,6 +139,7 @@ fn loose_meta(front: &str) -> SkillMeta {
     SkillMeta {
         name: field("name"),
         description: field("description"),
+        disable_model_invocation: field("disable-model-invocation").map(|value| value == "true"),
     }
 }
 
@@ -285,6 +289,7 @@ struct Found {
     name: String,
     description: String,
     updated_at: u64,
+    manual_only: bool,
 }
 
 struct FolderResult {
@@ -335,12 +340,13 @@ fn read_entry(entry: &Path) -> EntryResult {
     let (Ok(dir), Ok(file)) = (entry.canonicalize(), skill_md.canonicalize()) else {
         return EntryResult::Skipped;
     };
-    let Some((name, description)) = std::fs::read_to_string(&file)
-        .ok()
-        .and_then(|text| name_and_description(&text))
-    else {
+    let Ok(text) = std::fs::read_to_string(&file) else {
         return EntryResult::Skipped;
     };
+    let Some((name, description)) = name_and_description(&text) else {
+        return EntryResult::Skipped;
+    };
+    let manual_only = read_meta(&text).0.disable_model_invocation == Some(true);
     EntryResult::Skill(Found {
         entry: entry.to_path_buf(),
         is_link,
@@ -349,6 +355,7 @@ fn read_entry(entry: &Path) -> EntryResult {
         file,
         name,
         description,
+        manual_only,
     })
 }
 
@@ -447,6 +454,7 @@ fn merge(results: &[(&FolderSpec, &FolderResult)]) -> Vec<Skill> {
                 file,
                 links: group.links,
                 copies,
+                manual_only: group.found.manual_only,
             }
         })
         .collect();

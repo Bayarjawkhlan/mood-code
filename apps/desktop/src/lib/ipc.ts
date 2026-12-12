@@ -971,9 +971,10 @@ export type Skill = {
   links: Array<string>
   // Other real SKILL.md files with the same name.
   copies: Array<string>
+  manualOnly: boolean
 }
 
-export type SkillFolder = {
+type SkillFolder = {
   path: string
   agent: SkillAgent
   source: SkillSource
@@ -1000,6 +1001,129 @@ export type InspectedSkill = {
 }
 
 export type SkillInspection = { id: string; source: string; skills: Array<InspectedSkill> }
+
+export type HubAgentId =
+  | 'claude'
+  | 'codex'
+  | 'antigravity'
+  | 'cursor'
+  | 'opencode'
+  | 'copilot'
+  | 'hermes'
+  | 'openclaw'
+  | 'gemini'
+  | 'qwen'
+  | 'kiro'
+
+export type HubAgent = {
+  id: HubAgentId
+  tag: string
+  name: string
+  home: string
+  skills: string | null
+  readsSharedSkills: boolean
+  instructions: string | null
+  hooks: boolean
+  mcp: string | null
+}
+
+export type HubAgents = { home: string; shared: string; agents: Array<HubAgent> }
+
+export type HubFormat = 'markdown' | 'json' | 'jsonc' | 'json5' | 'toml' | 'yaml'
+
+export type HookFormat = 'claude' | 'cursor' | 'copilot' | 'antigravity' | 'hermes'
+
+export type ProblemKind =
+  | 'sharedInstructionsMissing'
+  | 'skillsNotLinked'
+  | 'skillCopies'
+  | 'instructionsNotShared'
+  | 'mcpMissing'
+  | 'hooksNotShared'
+
+export type SyncProblem = {
+  kind: ProblemKind
+  fixable: boolean
+  items: Array<{ agent: HubAgentId; names: Array<string> }>
+  source: HubAgentId | null
+}
+
+export type SyncRatio = { using: number; of: number }
+
+export type SyncCheck = {
+  shared: { path: string; skills: number; instructionFiles: number; hookScripts: number; mcpServers: number }
+  agents: Array<{ id: HubAgentId; problems: number }>
+  skills: SyncRatio
+  instructions: SyncRatio
+  hooks: SyncRatio
+  problems: Array<SyncProblem>
+  checkedAt: number
+}
+
+export type DiffLine = { kind: 'same' | 'add' | 'remove' | 'gap'; text: string }
+
+export type PlanOp =
+  | { type: 'create'; path: string; agent: HubAgentId | null; diff: Array<DiffLine> }
+  | { type: 'link'; path: string; target: string; agent: HubAgentId }
+  | { type: 'replace'; path: string; target: string; agent: HubAgentId }
+  | { type: 'edit'; path: string; agent: HubAgentId | null; diff: Array<DiffLine> }
+
+export type SyncPlan = { id: string; ops: Array<PlanOp>; skipped: Array<{ path: string; reason: string }> }
+
+export type OpResult = { path: string; error: string | null }
+
+export type HubSection = 'instructions' | 'hooks' | 'configs'
+
+type FileGroupKind =
+  | { type: 'shared' }
+  | { type: 'profiles' }
+  | { type: 'agent'; agent: HubAgentId }
+  | { type: 'agentHome' }
+  | { type: 'projects' }
+
+export type HubFile = {
+  path: string
+  exists: boolean
+  readers: Array<HubAgentId>
+  project: { id: string; name: string } | null
+  pointer: string | null
+  mcp: number | null
+  hooks: number | null
+  hookFormat: HookFormat | null
+  isSource: boolean
+}
+
+export type FileGroup = { kind: FileGroupKind; folder: string | null; files: Array<HubFile> }
+
+// `version` is a hash of the bytes on disk, or `missing`; a save names the version it started from.
+export type HubText = { path: string; text: string; version: string; format: HubFormat; exists: boolean }
+
+export type WriteOutcome =
+  | { type: 'saved'; version: string; backup: string | null }
+  | { type: 'conflict'; version: string }
+  | { type: 'invalid'; message: string; line: number | null }
+
+export type HookTest = { exitCode: number | null; output: string; timedOut: boolean }
+
+export type OffHook = { id: string; event: string; entry: unknown }
+
+export type McpTransport = 'stdio' | 'http'
+
+export type McpServer = {
+  name: string
+  transport: McpTransport
+  command: string | null
+  args: Array<string>
+  url: string | null
+  env: Record<string, string>
+  headers: Record<string, string>
+}
+
+export type McpRow = {
+  name: string
+  entries: Array<{ agent: HubAgentId | null; file: string; server: McpServer }>
+  state: 'ok' | 'signIn' | 'error'
+}
 
 // Mirrors QuitMode in src-tauri/src/menu.rs.
 export type QuitMode = 'immediately' | 'hold' | 'ask'
@@ -1542,6 +1666,30 @@ export const ipc = {
     invoke<Array<string>>('skills_install', { id, keys, project, replace }),
   skillsDiscard: (id: string) => invoke<void>('skills_discard', { id }),
   onSkillsChanged: (handler: () => void) => listen<null>('skills-changed', () => handler()),
+  hubAgents: () => invoke<HubAgents>('hub_agents'),
+  hubSyncCheck: () => invoke<SyncCheck>('hub_sync_check'),
+  // Plans hold no writes; only `hubSyncApply` with the plan's id writes, after the user approved it.
+  hubSyncPlan: (kinds: Array<ProblemKind>) => invoke<SyncPlan>('hub_sync_plan', { kinds }),
+  hubMcpPlan: (server: McpServer, agents: Array<HubAgentId>) => invoke<SyncPlan>('hub_mcp_plan', { server, agents }),
+  hubSyncApply: (id: string) => invoke<Array<OpResult>>('hub_sync_apply', { id }),
+  hubFiles: (section: HubSection, projects: Array<SkillProjectRef>) =>
+    invoke<Array<FileGroup>>('hub_files', { section, projects }),
+  hubRead: (path: string) => invoke<HubText>('hub_read', { path }),
+  hubVersion: (path: string) => invoke<string>('hub_version', { path }),
+  hubWrite: (path: string, text: string, base: string) => invoke<WriteOutcome>('hub_write', { path, text, base }),
+  hubRestore: (path: string, backup: string) => invoke<WriteOutcome>('hub_restore', { path, backup }),
+  hubSkillFiles: (dir: string) => invoke<Array<string>>('hub_skill_files', { dir }),
+  hubSkillCreate: (name: string) => invoke<string>('hub_skill_create', { name }),
+  hubHookTest: (command: string, event: string, timeout: number | null) =>
+    invoke<HookTest>('hub_hook_test', { command, event, timeout }),
+  hubHooksOff: (path: string) => invoke<Array<OffHook>>('hub_hooks_off', { path }),
+  hubHooksOffSet: (path: string, hooks: Array<OffHook>) => invoke<void>('hub_hooks_off_set', { path, hooks }),
+  hubMcpList: () => invoke<Array<McpRow>>('hub_mcp_list'),
+  // Watches every registry file; `hub-changed` carries the paths that changed.
+  hubWatch: () => invoke<void>('hub_watch'),
+  hubUnwatch: () => invoke<void>('hub_unwatch'),
+  onHubChanged: (handler: (paths: Array<string>) => void) =>
+    listen<Array<string>>('hub-changed', (event) => handler(event.payload)),
   onScheduleFired: (handler: (fire: ScheduleFire) => void) =>
     listen<ScheduleFire>('schedule-fired', (event) => handler(event.payload)),
   onScheduleFilesChanged: (handler: (scheduleId: string) => void) =>

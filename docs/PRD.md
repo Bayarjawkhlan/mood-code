@@ -322,26 +322,44 @@ Chromium runtimes. One Tauri app cuts that memory.
   Catppuccin Icons, Symbols, vscode-icons and Seti are icon themes: Use, or Settings → Appearance → Icon theme, switches
   the file tree, tabs, quick open and file chips; Material stays built in and fills any icon a theme lacks. TypeScript
   starts installed; formatters downloaded before plugins are moved into their plugin, which becomes installed.
-- **Skills** (spec `desktop/0056`): the Skills page lists every skill on this Mac, one row per real `SKILL.md`: a skill
-  linked into several agents' folders is one row with all its agents, and two real folders with one name show
-  "2 copies". It scans the Home skill folders (`~/.agents`, `~/.claude`, `~/.codex` without `.system`, `~/.cursor`,
-  `~/.config/opencode`, `~/.gemini`, each `/skills`), the same folders in every local project, and the `skills/`
-  folders of Claude's installed plugins and Codex's enabled ones; it rescans on open, on Refresh and when a watched
-  folder changes. Header: count, the "N folders" popover (each folder's path and skill count, "n skipped" for broken
-  links or front matter without a name and description, missing folders under "Not found"), Refresh and **Install
-  from link**. All / Home / Plugin tabs (project skills only under All), Filters (one agent, one project, each with
-  its count) and search over name and description (⌘F). A row opens the detail: source, description, agents, updated
-  date, path with Copy, the other copies, the whole SKILL.md rendered; Reveal file, Open in editor (a main-window
-  editor tab) and Delete… for Home and project skills, which lists the folder and every link to it, moves them to the
-  Trash and offers Undo. Plugin skills say "Remove the plugin to remove this skill". **Install from link** (also File
-  → Install Skill from Link…) takes a GitHub repo, `tree/` or SKILL.md blob link, `owner/repo` (or `owner/repo@skill`),
-  a skills.sh link or install command (read, never run), or an https SKILL.md or .zip link, and a Project (None installs
-  for all projects). Rust downloads into a temp folder (through `gh` when signed in, else anonymously), refusing paths
-  outside the archive, links and oversized downloads, then shows each skill found with a checkbox (all checked when
-  five or fewer), its file list with scripts and executables flagged, its SKILL.md and an "Installed" mark when the
-  name is taken. Install puts each into `.agents/skills/<name>` of the home folder or project with a relative link
-  from `.claude/skills/<name>` (none when `.claude/skills` already links to `.agents/skills`); a taken name asks to
-  Replace (the old folder goes to the Trash) or Cancel. Remote environments' skills are not shown.
+- **Agent Hub** (spec `desktop/0074`, replaces the Skills page of `desktop/0056`): one page for everything the agent
+  CLIs on this Mac read, with its own sidebar: Overview, Skills, Instructions, Hooks, and Configs & MCPs (each with a
+  count), the detected agents as two-letter tags (Claude Code, Codex, Antigravity, Cursor, OpenCode, GitHub Copilot,
+  Hermes Agent, OpenClaw, Gemini CLI, Qwen Code, Kiro; an agent shows only when its home folder exists; clicking one
+  filters every section) and the shared folder `~/.agents` with Open. The rail item's badge is the number of agents
+  out of sync. Locations come from a Rust registry per agent; a location no CLI documents is left out.
+  **Overview (Agent Sync)** checks that every agent uses the shared folder: shared skills linked into each agent that
+  keeps its own skills folder (Codex, OpenCode, Gemini CLI and Copilot read `~/.agents/skills` themselves), no copies
+  where a link belongs, `~/.agents/main.md` present and referenced by each agent's instruction file, hooks calling
+  scripts in `~/.agents/hooks`, and the servers of `~/.agents/mcp.json` present in each agent's MCP config. It shows
+  "n of m agents are out of sync" with a ring, what is shared (skills, instructions, hook scripts as "n of m agents"),
+  and one row per problem with the affected agents and a fix. Every fix and **Review and fix all…** open a review of
+  each file operation (create, link, replace a copy with a link, edit with a diff); nothing is written until
+  **Approve**, and an edit whose file changed since the review is refused. Hooks that do not call the shared scripts
+  are shown but not fixed automatically.
+  **Skills** keeps 0056's scanner and copies detection: a list with search, All / Copies / Manual filters and "manual
+  only" and "copy" labels, **Install from link** (unchanged, with its review) and **New skill** (creates
+  `~/.agents/skills/<name>/SKILL.md` from a template and links it into the agents that need links). The editor's meta
+  row shows the agents that read the skill, its source, its files (each opens in the editor) and an Automatic /
+  Manual only menu that writes `disable-model-invocation`; Delete… is in the overflow menu with Undo.
+  **Instructions** groups Shared (`README.md`, `main.md`, missing ones with Create), Claude profiles, agent home files
+  and the added projects' `AGENTS.md`, `CLAUDE.md` and `GEMINI.md` (a file that only says `@AGENTS.md` shows the
+  pointer), filtered All / Global / Projects. **Hooks** lists each agent's hooks files with counts; the editor has a
+  Form view (event and its meaning, editable command, timeout, Test, which runs the command once with a sample payload
+  in a temp folder and shows the exit code and output, and an on/off switch that removes the hook from the file and
+  keeps it in Mood Code so turning it on puts it back) and a JSON view; Add hook offers only that agent's events.
+  **Configs & MCPs** lists config files per agent with their MCP counts and `~/.agents/mcp.json` as the source, and a
+  table of MCP servers across agents (type, command or URL, agents, state: ok, sign in from Claude's needs-auth
+  cache, or error); selecting one shows each agent's entry with env and header values masked until Show. **Add
+  server** and **Share with all agents** write each agent's own format (JSON, OpenCode's JSONC without comments,
+  Codex's TOML with its comments kept) after the review; Hermes' YAML and OpenClaw's JSON5 are listed but not
+  written. One editor serves every section: file name and path, Saved or Edited with ⌘S, Copy path, Show in Finder,
+  Open in an editor tab, Reload, Save; line numbers and syntax colours. Saves write the real file behind a link,
+  atomically and keeping its mode; JSON, JSONC, TOML and YAML that do not parse are not saved and the error shows with
+  its line; the previous text is first copied to `<app data>/agent-hub/backups/<file>-<hash>/<time>` (last 20 per
+  file) and the toast offers Undo. A file that changes on disk while open reloads when clean and shows **Reload** /
+  **Keep mine** when edited; leaving an edited file asks Save, Discard or Cancel. Writes are refused outside the
+  registry's files, the skill folders and the added projects' known files. Remote environments are not shown.
 - **Automations** (spec `desktop/0055`): own scheduler with a menu bar icon (closing the window keeps them running; the
   icon shows the Needs you count and lists those threads, each opening its thread, plus Open Inbox). The Automations
   page has the automation cards in its left sidebar (Import from Claude and New automation above them) and one rounded

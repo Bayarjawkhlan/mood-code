@@ -103,7 +103,7 @@ a blue dot until opened.
 and their threads, the computers, the usage meter and the footer buttons. Collapsed, it shows icons only. Not the
 prompt rail, which belongs to a thread.
 
-**Sidebar item**: one **page** link in the **rail**: Inbox, Threads, Automations, Memory, Skills or Plugins. A
+**Sidebar item**: one **page** link in the **rail**: Inbox, Threads, Automations, Memory, Agent Hub or Plugins. A
 **pinned** item shows in the rail; the others are under **More**.
 
 **More**: the rail item whose popover lists the sidebar items that are not pinned, each with Pin.
@@ -111,7 +111,7 @@ prompt rail, which belongs to a thread.
 **Tab**: one entry in the title row: the Inbox tab, a **page** tab or a **thread** tab. A thread tab stays until
 closed; the **splits** show the focused tab's thread beside others.
 
-**Page**: Threads, Inbox, Automations, Skills, Memory or Plugins. Threads shows the splits; the other pages fill the
+**Page**: Threads, Inbox, Automations, Agent Hub, Memory or Plugins. Threads shows the splits; the other pages fill the
 window right of the rail on their own.
 
 **Activity monitor**: the panel showing how much memory and CPU Mood Code, its agents and its terminals use on this
@@ -261,9 +261,24 @@ Material is built in; others (Catppuccin Icons, Symbols, vscode-icons) are plugi
 task calls for it. A skill linked into several agents' folders is one skill; two real folders with one name are two
 copies.
 
-**Skills page**: the **page** that lists every skill on this Mac in one list (All, Home and Plugin tabs, filters by
-agent and project, search), opens one to read, reveal or delete, and installs skills from a link. Avoid: skills view,
-skill browser.
+**Skills page**: the old name of Agent Hub's Skills section; see **Agent Hub**.
+
+**Agent Hub**: the **page** with every skill, **instruction file**, **hook**, config file and **MCP server** the agent
+CLIs on this Mac read, each editable in one editor. It replaces the Skills page. Avoid: agent settings, config manager.
+
+**Agent Sync**: Agent Hub's Overview section. It checks that every agent uses the **shared folder** and proposes fixes
+that write nothing until approved. Avoid: sync, doctor.
+
+**Shared folder**: `~/.agents`, the one place shared skills, `main.md`, hook scripts and `mcp.json` live. Avoid: global
+folder.
+
+**Instruction file**: a Markdown file an agent reads at the start of every chat (`CLAUDE.md`, `AGENTS.md`,
+`GEMINI.md`, the shared `main.md`). Avoid: MD, rules file, memory file.
+
+**Hook**: a command an agent runs on an event (before a prompt, after a tool call, when a turn ends). Avoid: trigger,
+callback.
+
+**MCP server**: a tool server an agent connects to, listed in its config file. Avoid: connector, MCP tool.
 
 **Skill folder**: one folder Mood Code scans for skills, such as `~/.agents/skills` or `<project>/.claude/skills`. The
 folder decides which agents see its skills (`.agents` is shared by Codex, Cursor and OpenCode). Avoid: source, skill

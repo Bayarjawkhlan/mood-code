@@ -82,8 +82,8 @@ export const NAV_ITEMS = [
   {
     id: 'skills',
     page: 'skills',
-    label: msg`Skills`,
-    description: msg`The skills your agents can use`,
+    label: msg`Agent Hub`,
+    description: msg`Skills, instructions, hooks and MCPs`,
     icon: SparklesIcon,
     pinned: false,
     available: true

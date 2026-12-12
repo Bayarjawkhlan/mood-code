@@ -14,7 +14,7 @@ src/
   terminal/     terminal (mod.rs), history
   providers/    providers (mod.rs), accounts, usage
   automation/   scheduler, limit_resume
-  agents/  bots/  environments/  formatter/  lsp/  memory/  orchestration/  plugins/  remote/
+  agents/  bots/  environments/  formatter/  hub/  lsp/  memory/  orchestration/  plugins/  remote/
   simulators/  skills/  voice.rs
 ```
 
@@ -156,6 +156,13 @@ src/
   size checks, finding candidates), `install.rs` (`.agents/skills` plus the relative `.claude/skills` link, Delete to
   the Trash and its Undo), `mod.rs` (`Skills` state: the folder watcher, pending inspections, undos; the `skills_*`
   commands).
+- `hub/`: Agent Hub (spec `desktop/0074`). `registry.rs` (each agent's home, skills folder, instruction files, hooks
+  files and config files with their formats; project files; `format_for`), `files.rs` (versions as content hashes,
+  parse checks, backups in `<data dir>/agent-hub/backups/`, saves refused on a changed version, the write allowlist),
+  `mcp.rs` (MCP servers read and written per agent dialect; TOML through `toml_edit` to keep comments), `sync.rs`
+  (Agent Sync: the check, the plan with diffs, applying an approved plan), `hooks.rs` (Test runs and the hooks turned
+  off, in `<data dir>/agent-hub/hooks-off.json`), `mod.rs` (`Hub` state: stored plans, the one-second stat poll that emits
+  `hub-changed`; the `hub_*` commands).
 - `voice.rs`: the speech model catalog (Whisper on whisper.cpp, Parakeet on ONNX Runtime), download and removal,
   and on-device transcription with an unload timer.
 

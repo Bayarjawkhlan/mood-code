@@ -7,6 +7,7 @@ mod environments;
 mod error;
 mod formatter;
 mod git;
+mod hub;
 mod lsp;
 pub mod memory;
 mod orchestration;
@@ -49,6 +50,7 @@ pub fn run() {
         .manage(memory::Memory::default())
         .manage(bots::Bots::default())
         .manage(skills::Skills::default())
+        .manage(hub::Hub::default())
         .manage(appearance::fonts::Fonts::default())
         .manage(git::source_control::GitProbe::default())
         .manage(automation::limit_resume::LimitResumes::default())
@@ -167,6 +169,24 @@ pub fn run() {
             skills::skills_inspect,
             skills::skills_install,
             skills::skills_discard,
+            hub::hub_agents,
+            hub::hub_sync_check,
+            hub::hub_sync_plan,
+            hub::hub_mcp_plan,
+            hub::hub_sync_apply,
+            hub::hub_files,
+            hub::hub_read,
+            hub::hub_version,
+            hub::hub_write,
+            hub::hub_restore,
+            hub::hub_skill_files,
+            hub::hub_skill_create,
+            hub::hub_hook_test,
+            hub::hub_hooks_off,
+            hub::hub_hooks_off_set,
+            hub::hub_mcp_list,
+            hub::hub_watch,
+            hub::hub_unwatch,
             workspace::projects::project_icon,
             workspace::projects::image_data_url,
             workspace::projects::scratch_dir,

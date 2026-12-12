@@ -895,7 +895,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'interfaceFontSize',
         title: msg`Interface font size`,
-        description: msg`Scales text and spacing across the app. 13 is the standard size.`,
+        description: msg`Scales text and spacing across the app.`,
         group: msg`Text and layout`
       },
       {

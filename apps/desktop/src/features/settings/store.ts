@@ -129,6 +129,11 @@ type SettingsStore = Settings & {
   update: (patch: Partial<Settings>) => void
 }
 
+// 14 stays 100% so a saved size renders as it always did; 13 is only the fresh-install default.
+export const applyInterfaceFontSize = (size: number) => {
+  document.documentElement.style.fontSize = `${(size / 14) * 100}%`
+}
+
 export const isDarkTheme = (theme: string) => themeScheme(theme, useSettings.getState().userThemes) !== 'light'
 
 export const useSettings = create<SettingsStore>()((set) => ({
@@ -150,9 +155,7 @@ useSettings.subscribe((state, previous) => {
     if (family && family !== DEFAULT_INTERFACE_FONT) root.style.setProperty('--ui-font-family', family)
     else root.style.removeProperty('--ui-font-family')
   }
-  if (state.interfaceFontSize !== previous.interfaceFontSize) {
-    root.style.fontSize = `${(state.interfaceFontSize / 13) * 100}%`
-  }
+  if (state.interfaceFontSize !== previous.interfaceFontSize) applyInterfaceFontSize(state.interfaceFontSize)
   if (state.chatWidth !== previous.chatWidth) {
     const width = CHAT_WIDTH_OPTIONS.find((option) => option.id === state.chatWidth)?.width
     root.style.setProperty('--chat-width', width ?? null)

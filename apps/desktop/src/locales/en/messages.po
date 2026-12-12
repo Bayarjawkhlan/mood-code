@@ -9882,8 +9882,8 @@ msgid "scalafmt, and Metals installed with Coursier."
 msgstr "scalafmt, and Metals installed with Coursier."
 
 #: src/features/settings/constants.ts:898
-msgid "Scales text and spacing across the app. 13 is the standard size."
-msgstr "Scales text and spacing across the app. 13 is the standard size."
+msgid "Scales text and spacing across the app."
+msgstr "Scales text and spacing across the app."
 
 #: src/features/remote/utils.ts:1294
 msgid "Scan the code again on the phone."

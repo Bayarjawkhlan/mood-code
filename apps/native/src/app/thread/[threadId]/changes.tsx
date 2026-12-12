@@ -6,9 +6,10 @@ import { Plural, useLingui } from '@lingui/react/macro'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { Button } from '@/components/button'
 import { GroupCard, SectionHeader } from '@/components/grouped'
 import { ScreenHeader, useHeaderInset } from '@/components/screen-header'
-import { PillButton, StateView } from '@/components/state-view'
+import { StateView } from '@/components/state-view'
 import { Txt } from '@/components/text'
 import { loadGitStatus } from '@/features/git/actions'
 import { ChangeRow } from '@/features/git/change-row'
@@ -125,7 +126,7 @@ export default function ChangesScreen() {
       <View style={{ flex: 1, paddingTop: listed ? 0 : headerInset }}>{body}</View>
       {listed ? (
         <View style={{ position: 'absolute', left: 20, right: 20, bottom: insets.bottom + 12 }}>
-          <PillButton
+          <Button
             label={running ? t`Commit after this turn` : t`Commit…`}
             kind='primary'
             grow

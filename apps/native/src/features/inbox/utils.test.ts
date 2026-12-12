@@ -57,7 +57,7 @@ describe('inboxItems', () => {
     })
     const items = inboxItems(view, { a: thread('a') })
     expect(items).toEqual([
-      { type: 'section', section: 'unread' },
+      { type: 'section', section: 'unread', count: 1 },
       { type: 'row', section: 'unread', reason: 'done', thread: thread('a') }
     ])
   })

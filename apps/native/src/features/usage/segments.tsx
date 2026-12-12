@@ -3,6 +3,7 @@ import { Pressable, View } from 'react-native'
 import * as Haptics from 'expo-haptics'
 
 import { Txt } from '@/components/text'
+import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 type Option<T extends string> = { value: T; label: string }
@@ -37,7 +38,7 @@ export function Segments<T extends string>({ options, value, label, stretch, onC
               alignItems: 'center',
               paddingHorizontal: 14,
               paddingVertical: 8,
-              borderRadius: 999,
+              borderRadius: RADIUS,
               backgroundColor: selected ? theme.surfaceGroup : pressed ? theme.selected : 'transparent'
             })}
           >

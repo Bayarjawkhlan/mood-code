@@ -7,9 +7,11 @@ import { CameraView, useCameraPermissions } from 'expo-camera'
 import { router } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
-import { PillButton, StateView } from '@/components/state-view'
+import { Button } from '@/components/button'
+import { StateView } from '@/components/state-view'
 import { Txt } from '@/components/text'
 import { linkProblemMessage, stagePairLink } from '@/features/pairing/pending-link'
+import { RADIUS } from '@/theme/identity'
 
 export default function ScanScreen() {
   const insets = useSafeAreaInsets()
@@ -32,7 +34,7 @@ export default function ScanScreen() {
               : { label: t`Open Settings`, onPress: () => void Linking.openSettings() }
           }
         >
-          <PillButton label={t`Paste the link instead`} onPress={() => router.back()} />
+          <Button label={t`Paste the link instead`} onPress={() => router.back()} />
         </StateView>
       </View>
     )
@@ -62,8 +64,7 @@ export default function ScanScreen() {
           style={{
             width: 250,
             height: 250,
-            borderRadius: 34,
-            borderCurve: 'continuous',
+            borderRadius: RADIUS,
             borderWidth: 3,
             borderColor: 'rgba(255,255,255,0.85)'
           }}

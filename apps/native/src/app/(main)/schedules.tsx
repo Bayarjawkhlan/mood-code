@@ -11,6 +11,7 @@ import { GlassCapsule } from '@/components/glass'
 import { Icon } from '@/components/icon'
 import { StateView } from '@/components/state-view'
 import { StatusCapsule } from '@/components/status-capsule'
+import { StatusRing } from '@/components/status-ring'
 import { Txt } from '@/components/text'
 import { Wordmark } from '@/components/wordmark'
 import { reconnectNow } from '@/connection/session'
@@ -45,13 +46,11 @@ const ScheduleRow = memo(function ScheduleRow({ schedule, now }: { schedule: Sch
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingLeft: 17, paddingRight: 12, gap: 10 }}>
         <View style={{ flex: 1, paddingVertical: 14, gap: 4 }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-            {schedule.unread ? (
-              <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.tint }} />
-            ) : null}
+            {schedule.unread ? <StatusRing state='doneUnread' size={10} decorative /> : null}
             <Txt variant='rowTitle' weight='medium' numberOfLines={1} style={{ flex: 1 }}>
               {name}
             </Txt>
-            <Txt variant='meta' weight='medium' color={schedule.enabled ? theme.success : theme.textSecondary}>
+            <Txt variant='label' weight='medium' color={schedule.enabled ? theme.ok : theme.textSecondary}>
               {schedule.enabled ? t`Active` : t`Paused`}
             </Txt>
           </View>

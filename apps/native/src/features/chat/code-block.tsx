@@ -8,6 +8,7 @@ import * as Clipboard from 'expo-clipboard'
 import { Icon } from '@/components/icon'
 import { type Line, highlightLines, parserFor } from '@/features/files/highlight'
 import { FONTS } from '@/theme/fonts'
+import { RADIUS } from '@/theme/identity'
 import type { Palette } from '@/theme/palette'
 import { useTheme } from '@/theme/use-theme'
 
@@ -43,8 +44,7 @@ export const CodeBlock = memo(function CodeBlock({ code, language }: { code: str
         backgroundColor: theme.surfaceCode,
         borderWidth: 1,
         borderColor: theme.separator,
-        borderRadius: 10,
-        borderCurve: 'continuous',
+        borderRadius: RADIUS,
         overflow: 'hidden'
       }}
     >

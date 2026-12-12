@@ -9,7 +9,7 @@ import { router } from 'expo-router'
 import { Icon } from '@/components/icon'
 import { ProjectIcon } from '@/components/project-icon'
 import { ProviderMark } from '@/components/provider-mark'
-import { Spinner } from '@/components/spinner'
+import { StatusRing } from '@/components/status-ring'
 import { Txt } from '@/components/text'
 import { type SwipePrimary, SwipeRow, useRowAccessibilityActions } from '@/features/threads/swipe-row'
 import { markUnread } from '@/features/threads/thread-actions'
@@ -24,8 +24,8 @@ function StatusLabel({ thread, now }: { thread: ThreadSummary; now: number }) {
   if (thread.status === 'running')
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-        <Spinner color={theme.working} />
-        <Txt variant='meta' weight='semibold' color={theme.working}>
+        <StatusRing state='working' decorative />
+        <Txt variant='label' weight='medium' color={theme.signal}>
           <Trans>Working</Trans>
         </Txt>
       </View>
@@ -33,8 +33,8 @@ function StatusLabel({ thread, now }: { thread: ThreadSummary; now: number }) {
   if ((thread.pendingQuestions ?? 0) > 0 && thread.pendingApprovals === 0)
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-        <Icon name='bubble' size={15} color={theme.warning} />
-        <Txt variant='meta' weight='semibold' color={theme.warning}>
+        <StatusRing state='needsYou' decorative />
+        <Txt variant='label' weight='medium' color={theme.warn}>
           <Trans>Needs input</Trans>
         </Txt>
       </View>
@@ -42,8 +42,8 @@ function StatusLabel({ thread, now }: { thread: ThreadSummary; now: number }) {
   if (thread.status === 'waitingApproval' || thread.pendingApprovals > 0)
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-        <Icon name='approval' size={15} color={theme.warning} />
-        <Txt variant='meta' weight='semibold' color={theme.warning}>
+        <StatusRing state='needsYou' decorative />
+        <Txt variant='label' weight='medium' color={theme.warn}>
           <Trans>Needs approval</Trans>
         </Txt>
       </View>
@@ -52,8 +52,8 @@ function StatusLabel({ thread, now }: { thread: ThreadSummary; now: number }) {
     const resets = thread.limit.resetsAt ? untilTime(t, thread.limit.resetsAt, now) : null
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-        <Icon name='limit' size={14} color={theme.warning} />
-        <Txt variant='meta' weight='semibold' color={theme.warning}>
+        <Icon name='limit' size={14} color={theme.warn} />
+        <Txt variant='label' weight='medium' color={theme.warn}>
           {resets ? t`Usage limit · ${resets}` : t`Usage limit`}
         </Txt>
       </View>
@@ -63,8 +63,8 @@ function StatusLabel({ thread, now }: { thread: ThreadSummary; now: number }) {
     const until = thread.snoozedUntil ? untilTime(t, thread.snoozedUntil, now) : null
     return (
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-        <Icon name='snooze' size={15} color={theme.textSecondary} />
-        <Txt variant='meta' tone='secondary'>
+        <StatusRing state='snoozed' decorative />
+        <Txt variant='label' tone='secondary'>
           {until ? t`Snoozed · ${until}` : t`Snoozed`}
         </Txt>
       </View>
@@ -72,8 +72,8 @@ function StatusLabel({ thread, now }: { thread: ThreadSummary; now: number }) {
   }
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-      {thread.unread ? <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: theme.tint }} /> : null}
-      <Txt variant='small' tone='secondary' style={{ fontVariant: ['tabular-nums'] }}>
+      {thread.unread ? <StatusRing state='doneUnread' size={10} decorative /> : null}
+      <Txt variant='label' tone='secondary' style={{ fontVariant: ['tabular-nums'] }}>
         {relativeTime(t, thread.lastActivityAt, now)}
       </Txt>
     </View>
@@ -97,7 +97,7 @@ function PullRequestBadge({ pullRequest }: { pullRequest: PullRequestView }) {
       style={{ flexDirection: 'row', alignItems: 'center', gap: 2 }}
     >
       <Icon name='pullRequest' size={12} color={color} />
-      <Txt variant='small' color={color} style={{ fontVariant: ['tabular-nums'] }}>
+      <Txt variant='small' mono color={color}>
         #{number}
       </Txt>
     </View>
@@ -115,7 +115,7 @@ function SubagentsBadge({ counts }: { counts: TurnSubThreadsView }) {
       style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}
     >
       <Icon name='subagent' size={12} color={theme.textSecondary} />
-      <Txt variant='small' tone='secondary' style={{ fontVariant: ['tabular-nums'] }}>
+      <Txt variant='small' mono tone='secondary'>
         {running}/{started}
       </Txt>
     </View>

@@ -10,8 +10,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
 import { GlassCapsule } from '@/components/glass'
 import { ScreenHeader, useHeaderInset } from '@/components/screen-header'
-import { Spinner } from '@/components/spinner'
 import { StateView } from '@/components/state-view'
+import { StatusRing } from '@/components/status-ring'
 import { Txt } from '@/components/text'
 import { errorMessage, rememberLastThread, request } from '@/connection/session'
 import { loadOlder, loadTail, unwatchThread, watchThread } from '@/connection/sync'
@@ -47,7 +47,7 @@ function WorkingLine({ since }: { since: number | null }) {
   const duration = since ? elapsed(t, since, now) : null
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, paddingVertical: 4 }}>
-      <Spinner color={theme.working} />
+      <StatusRing state='working' decorative />
       <Txt variant='meta' weight='semibold' color={theme.working}>
         {duration ? t`Working · ${duration}` : t`Working`}
       </Txt>

@@ -15,7 +15,7 @@ export function ProviderMark({ agent, size = 16 }: { agent: string; size?: numbe
         <Icon name='globe' size={size} color={theme.brandCodex} weight='light' />
       )}
       <Txt
-        weight='bold'
+        weight='semibold'
         color={theme.text}
         style={{ position: 'absolute', right: -2, bottom: -2, fontSize: 6.5, lineHeight: 8 }}
       >

@@ -85,17 +85,17 @@ function Page() {
           <Spinner />
         </div>
       ) : category === 'custom' ? (
-        <div className='min-h-0 flex-1 overflow-y-auto px-4 py-4'>
+        <div className='min-h-0 flex-1 overflow-y-auto px-7 py-5'>
           <CustomFormatterList />
         </div>
       ) : shown.length > 0 ? (
-        <div className='flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 py-4'>
+        <div className='flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pt-5 pb-8'>
           {suggested.length > 0 ? (
             <section className='flex flex-col gap-2'>
-              <h2 className='text-xs font-medium text-muted-foreground'>
+              <h2 className='px-7 label'>
                 <Trans>Suggested for your projects</Trans>
               </h2>
-              <ul className='grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-2'>
+              <ul className='flex flex-col border-t border-line'>
                 {suggested.map((plugin) => (
                   <PluginCard key={plugin.id} plugin={plugin} />
                 ))}
@@ -104,11 +104,11 @@ function Page() {
           ) : null}
           <section className='flex flex-col gap-2'>
             {suggested.length > 0 ? (
-              <h2 className='text-xs font-medium text-muted-foreground'>
+              <h2 className='px-7 label'>
                 <Trans>All plugins</Trans>
               </h2>
             ) : null}
-            <ul className='grid grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] gap-2'>
+            <ul className='flex flex-col border-t border-line'>
               {others.map((plugin) => (
                 <PluginCard key={plugin.id} plugin={plugin} />
               ))}

@@ -410,7 +410,7 @@ const OptionSelect = <F extends OptionFieldName>({ field, options, id, described
     return (
       <Segmented
         value={value}
-        options={options.map((option) => ({ id: option.id, label: translate(option.label) }))}
+        options={options}
         onChange={(next) => update({ [field]: next })}
         labelledBy={`${id}-label`}
         describedBy={describedBy}

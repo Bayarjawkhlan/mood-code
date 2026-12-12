@@ -1,5 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
+import { Segmented } from '@/components/segmented'
 import { Button } from '@/components/ui/button'
 import { useProviders } from '@/features/models/store'
 import { formatAge, formatDuration, isSignedIn, percentLeft, windowLength, windowTitle } from '@/features/models/utils'
@@ -10,7 +11,6 @@ import type { UsageWindow } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { ArrowRightIcon } from 'lucide-react'
 import { LIMIT_DISPLAYS } from '../constants'
-import { Segmented } from './segmented'
 
 const TICK_MS = 30_000
 

@@ -24,7 +24,19 @@ import type { ParkedBucket, Project, Thread } from '@/features/workspace/types'
 import { changeProjectImage, detectProjectIcon, pickProjectFolder } from '@/features/workspace/utils'
 import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-import { ChevronRightIcon, EllipsisIcon, PlusIcon } from 'lucide-react'
+import {
+  ArrowUpIcon,
+  ChevronDownIcon,
+  ChevronRightIcon,
+  EllipsisIcon,
+  FolderOpenIcon,
+  ImageIcon,
+  PinOffIcon,
+  PlusIcon,
+  ScanSearchIcon,
+  SettingsIcon,
+  XIcon
+} from 'lucide-react'
 import { PARKED_PAGE_SIZE } from '../constants'
 import { useRail } from '../store'
 import type { RailGroup } from '../utils'
@@ -212,6 +224,7 @@ const ProjectMenu = ({ project, isCollapsed, groupKey }: ProjectMenuProps) => {
         <DropdownMenuContent align='start' side='right' className='min-w-52'>
           <DropdownMenuGroup>
             <DropdownMenuItem onSelect={() => startDraft(project.id)}>
+              <PlusIcon />
               <Trans>New thread</Trans>
             </DropdownMenuItem>
           </DropdownMenuGroup>
@@ -219,10 +232,12 @@ const ProjectMenu = ({ project, isCollapsed, groupKey }: ProjectMenuProps) => {
           <DropdownMenuGroup>
             {isLocal ? (
               <DropdownMenuItem onSelect={() => updateProject(project.id, { pinned: !project.pinned })}>
+                {project.pinned ? <PinOffIcon /> : <ArrowUpIcon />}
                 {project.pinned ? <Trans>Unpin from top</Trans> : <Trans>Pin to top</Trans>}
               </DropdownMenuItem>
             ) : null}
             <DropdownMenuItem onSelect={() => toggleProject(groupKey)}>
+              {isCollapsed ? <ChevronRightIcon /> : <ChevronDownIcon />}
               {isCollapsed ? <Trans>Expand</Trans> : <Trans>Collapse</Trans>}
             </DropdownMenuItem>
           </DropdownMenuGroup>
@@ -231,21 +246,26 @@ const ProjectMenu = ({ project, isCollapsed, groupKey }: ProjectMenuProps) => {
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
                 <DropdownMenuItem onSelect={() => void changeProjectImage(project)}>
+                  <ImageIcon />
                   <Trans>Change image…</Trans>
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => void detectProjectIcon(project)}>
+                  <ScanSearchIcon />
                   <Trans>Detect icon again</Trans>
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => useSettingsPage.getState().openProject(project.id)}>
+                  <SettingsIcon />
                   <Trans>Project settings…</Trans>
                 </DropdownMenuItem>
                 <DropdownMenuItem onSelect={() => revealInFinder(project.path)}>
+                  <FolderOpenIcon />
                   <Trans>Reveal in Finder</Trans>
                 </DropdownMenuItem>
               </DropdownMenuGroup>
               <DropdownMenuSeparator />
               <DropdownMenuGroup>
                 <DropdownMenuItem variant='destructive' onSelect={() => setRemoving(project)}>
+                  <XIcon />
                   <Trans>Remove…</Trans>
                 </DropdownMenuItem>
               </DropdownMenuGroup>

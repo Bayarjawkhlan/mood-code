@@ -23,7 +23,7 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { ProjectChoice } from '@/features/workspace/types'
 import { localProjects, paletteProjects, pickProjectFolder, useDefaultThreadProject } from '@/features/workspace/utils'
 import { cn } from '@/lib/utils'
-import { FolderPlusIcon, PinIcon } from 'lucide-react'
+import { PlusIcon } from 'lucide-react'
 import { projectItemValue, useStartDraft } from '../utils'
 
 const NO_PROJECT_VALUE = 'no project scratch'
@@ -69,6 +69,11 @@ export const NewThreadPalette = () => {
   }
 
   const ordered = paletteProjects(localProjects(projects))
+  const pinned = ordered.filter((project) => project.pinned)
+  const projectGroups = [
+    { key: 'pinned', heading: t`Pinned`, projects: pinned },
+    { key: 'others', heading: pinned.length > 0 ? t`Others` : t`Projects`, projects: ordered.filter((p) => !p.pinned) }
+  ].filter((group) => group.projects.length > 0)
   const remoteGroups = remoteProjectGroups(projects, environments)
 
   const handleKeyDown = (event: React.KeyboardEvent) => {
@@ -91,7 +96,7 @@ export const NewThreadPalette = () => {
       <DialogContent
         showCloseButton={false}
         onCloseAutoFocus={handleCloseAutoFocus}
-        className='top-1/3 translate-y-0 overflow-hidden rounded-[16px]! p-0 sm:max-w-xl'
+        className='top-1/3 translate-y-0 overflow-hidden p-0 sm:max-w-xl'
       >
         <DialogHeader className='sr-only'>
           <DialogTitle>
@@ -106,39 +111,46 @@ export const NewThreadPalette = () => {
             defaultProject ? projectItemValue(defaultProject) : isNoProjectDefault ? NO_PROJECT_VALUE : undefined
           }
           onKeyDown={handleKeyDown}
-          className='rounded-[16px]!'
+          className='[&_[cmdk-group-heading]]:label'
         >
-          <CommandInput placeholder={t`New thread in…`} />
+          <div className='flex items-center gap-2 border-b border-line px-4 py-2.5'>
+            <span className='label text-fg2'>
+              <Trans>New thread</Trans>
+            </span>
+            <span className='font-mono text-[10.5px] text-muted-foreground'>⌘N</span>
+            <span className='ml-auto font-mono text-[11px] text-muted-foreground'>
+              <Trans>Esc to close</Trans>
+            </span>
+          </div>
+          <CommandInput placeholder={t`Filter projects`} />
           <CommandList className='max-h-96'>
             <CommandEmpty>
               <Trans>No project matches.</Trans>
             </CommandEmpty>
-            {ordered.length > 0 ? (
-              <CommandGroup heading={t`Projects`}>
-                {ordered.map((project, index) => (
-                  <CommandItem
-                    key={project.id}
-                    value={projectItemValue(project)}
-                    onSelect={() => handleChoose(project.id)}
-                    className='gap-2.5'
-                  >
-                    <ProjectAvatar project={project} size='md' />
-                    <span className='shrink-0 font-medium'>{project.name}</span>
-                    <span className='min-w-0 truncate text-xs text-muted-foreground'>{project.path}</span>
-                    {project.pinned ? (
-                      <PinIcon
-                        role='img'
-                        aria-label={t`Pinned`}
-                        className='ml-auto size-3 shrink-0 fill-current text-muted-foreground'
-                      />
-                    ) : null}
-                    {index < PROJECT_SHORTCUT_COUNT ? (
-                      <CommandShortcut className={cn(project.pinned && 'ml-0')}>⌘{index + 1}</CommandShortcut>
-                    ) : null}
-                  </CommandItem>
-                ))}
+            {projectGroups.map((group) => (
+              <CommandGroup key={group.key} heading={group.heading}>
+                {group.projects.map((project) => {
+                  const index = ordered.indexOf(project)
+                  return (
+                    <CommandItem
+                      key={project.id}
+                      value={projectItemValue(project)}
+                      onSelect={() => handleChoose(project.id)}
+                      className='gap-2.5'
+                    >
+                      <ProjectAvatar project={project} size='sm' />
+                      <span className='shrink-0'>{project.name}</span>
+                      <span className='min-w-0 truncate font-mono text-[11px] text-muted-foreground'>
+                        {project.path}
+                      </span>
+                      {index < PROJECT_SHORTCUT_COUNT ? (
+                        <CommandShortcut className='font-mono'>⌘{index + 1}</CommandShortcut>
+                      ) : null}
+                    </CommandItem>
+                  )
+                })}
               </CommandGroup>
-            ) : null}
+            ))}
             {remoteGroups.map(({ environment, projects: group }) => (
               <CommandGroup key={environment.id} heading={environment.name}>
                 {group.map((project) => (
@@ -148,9 +160,9 @@ export const NewThreadPalette = () => {
                     onSelect={() => handleChoose(project.id)}
                     className={cn('gap-2.5', !isConnected(environment.status) && 'opacity-60')}
                   >
-                    <ProjectAvatar project={project} size='md' />
-                    <span className='shrink-0 font-medium'>{project.name}</span>
-                    <span className='min-w-0 truncate text-xs text-muted-foreground'>
+                    <ProjectAvatar project={project} size='sm' />
+                    <span className='shrink-0'>{project.name}</span>
+                    <span className='min-w-0 truncate font-mono text-[11px] text-muted-foreground'>
                       {environment.name} · {project.remotePath ?? project.path}
                     </span>
                   </CommandItem>
@@ -164,14 +176,16 @@ export const NewThreadPalette = () => {
                 onSelect={() => handleChoose(NO_PROJECT)}
                 className='gap-2.5'
               >
-                <ProjectAvatar project={null} size='md' />
-                <span className='font-medium'>
+                <ProjectAvatar project={null} size='sm' />
+                <span>
                   <Trans>No project</Trans>
                 </span>
-                <span className='min-w-0 truncate text-xs text-muted-foreground'>
-                  <Trans>Runs in an empty scratch folder</Trans>
+                <span className='min-w-0 truncate font-mono text-[11px] text-muted-foreground'>
+                  <Trans>scratch folder</Trans>
                 </span>
-                {noProjectKeys ? <CommandShortcut>{formatCombo(noProjectKeys)}</CommandShortcut> : null}
+                {noProjectKeys ? (
+                  <CommandShortcut className='font-mono'>{formatCombo(noProjectKeys)}</CommandShortcut>
+                ) : null}
               </CommandItem>
               <CommandItem
                 value='add project folder'
@@ -179,16 +193,16 @@ export const NewThreadPalette = () => {
                 onSelect={() => void handleAddProject()}
                 className='gap-2.5'
               >
-                <span className='flex size-5 items-center justify-center text-muted-foreground'>
-                  <FolderPlusIcon className='size-3.5' />
+                <span className='flex size-4 items-center justify-center text-muted-foreground'>
+                  <PlusIcon className='size-3.5' />
                 </span>
                 <span>
-                  <Trans>Add project…</Trans>
+                  <Trans>Add a project folder…</Trans>
                 </span>
               </CommandItem>
             </CommandGroup>
           </CommandList>
-          <div className='-mx-1 -mb-1 flex items-center gap-3 border-t px-4 py-2 text-[11px] text-muted-foreground'>
+          <div className='-mx-1 -mb-1 flex items-center gap-3 border-t border-line px-4 py-2 font-mono text-[11px] text-muted-foreground'>
             <span className='flex items-center gap-1'>
               <Kbd>↑</Kbd>
               <Kbd>↓</Kbd>

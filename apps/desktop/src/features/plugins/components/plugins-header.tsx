@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { CustomFormatterDialog } from '@/features/formatter/components/custom-formatter-dialog'
 import { PageHeader } from '@/features/shell/components/page-header'
-import { IconButton } from '@/features/shortcuts/components/icon-button'
 import { cn } from '@/lib/utils'
 import { ChevronDownIcon, PlusIcon, RefreshCwIcon } from 'lucide-react'
 
@@ -17,19 +16,30 @@ export const PluginsHeader = ({ count, updates, isRefreshing, onRefresh }: Plugi
 
   return (
     <PageHeader>
-      <h1 className='text-sm font-medium'>
-        <Trans>Plugins</Trans>
-      </h1>
-      {count !== null ? <span className='text-sm text-muted-foreground tabular-nums'>{count}</span> : null}
+      <div className='flex min-w-0 flex-col'>
+        <h1 className='text-lg leading-6 font-semibold text-foreground'>
+          <Trans>Plugins</Trans>
+        </h1>
+        <p className='truncate font-mono text-[11.5px] text-muted-foreground'>
+          <Trans>A formatter, a language server and a linter for each language</Trans>
+          {count !== null ? (
+            <>
+              {' · '}
+              <Plural value={count} one='# plugin' other='# plugins' />
+            </>
+          ) : null}
+        </p>
+      </div>
       {updates > 0 ? (
         <Badge variant='secondary' className='tabular-nums'>
           <Plural value={updates} one='# update' other='# updates' />
         </Badge>
       ) : null}
       <div className='flex-1' />
-      <IconButton label={t`Refresh`} disabled={isRefreshing} onClick={onRefresh}>
-        <RefreshCwIcon className={cn(isRefreshing && 'animate-spin')} />
-      </IconButton>
+      <Button variant='outline' size='sm' disabled={isRefreshing} onClick={onRefresh} aria-label={t`Refresh`}>
+        <RefreshCwIcon data-icon='inline-start' className={cn(isRefreshing && 'animate-spin')} />
+        <Trans>Refresh</Trans>
+      </Button>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
           <Button size='sm'>

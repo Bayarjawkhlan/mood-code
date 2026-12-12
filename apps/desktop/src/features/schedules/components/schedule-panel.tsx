@@ -39,14 +39,14 @@ export const SchedulePanel = ({ schedule, view }: SchedulePanelProps) => {
       : null
   const scheduleCard = (
     <div className='flex h-full min-w-0 flex-col'>
-      <header className='flex h-11 shrink-0 items-center gap-2 border-b pr-2 pl-4'>
-        <h1 className='min-w-0 flex-1 truncate text-sm font-medium'>{schedule.name}</h1>
+      <header className='flex min-h-14 shrink-0 items-center gap-2 pr-3 pl-7'>
+        <h1 className='min-w-0 flex-1 truncate text-[17px] font-semibold text-foreground'>{schedule.name}</h1>
         <Switch
           checked={schedule.enabled}
           onCheckedChange={(checked) => setScheduleEnabled(schedule.id, checked)}
           aria-label={schedule.enabled ? t`Active` : t`Paused`}
         />
-        <span className='w-12 text-xs text-muted-foreground'>
+        <span className='w-12 text-[13px] text-fg2'>
           {schedule.enabled ? <Trans>Active</Trans> : <Trans>Paused</Trans>}
         </span>
         <Button size='sm' onClick={() => void runNow(schedule.id)}>
@@ -79,11 +79,16 @@ export const SchedulePanel = ({ schedule, view }: SchedulePanelProps) => {
         onValueChange={(value) => setTab(value as ScheduleTab)}
         className='flex min-h-0 flex-1 flex-col gap-0'
       >
-        <div className='shrink-0 border-b px-4'>
+        <div className='shrink-0 border-b border-line px-7'>
           <TabsList variant='line'>
             {SCHEDULE_TABS.map((item) => (
               <TabsTrigger key={item.id} value={item.id}>
                 {translate(item.label)}
+                {item.id === 'history' && schedule.history.length > 0 ? (
+                  <span className='font-mono text-[11px] text-muted-foreground tabular-nums'>
+                    {schedule.history.length}
+                  </span>
+                ) : null}
               </TabsTrigger>
             ))}
           </TabsList>

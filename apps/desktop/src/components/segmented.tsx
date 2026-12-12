@@ -1,10 +1,11 @@
-import type { ReactNode } from 'react'
 import { ToggleGroup as ToggleGroupPrimitive } from 'radix-ui'
+import { useTranslate } from '@/lib/i18n'
+import type { Label } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 
 type SegmentedProps<T extends string> = {
   value: T
-  options: ReadonlyArray<{ id: T; label: ReactNode }>
+  options: ReadonlyArray<{ id: T; label: Label }>
   onChange: (value: T) => void
   labelledBy?: string
   label?: string
@@ -21,6 +22,8 @@ export const Segmented = <T extends string>({
   describedBy,
   className
 }: SegmentedProps<T>) => {
+  const translate = useTranslate()
+
   // Radix sends an empty value when the pressed item is pressed again; a segmented control always keeps one.
   const handleChange = (next: string) => {
     const option = options.find((candidate) => candidate.id === next)
@@ -43,7 +46,7 @@ export const Segmented = <T extends string>({
           value={option.id}
           className='border-l border-line px-2.5 text-[13px] whitespace-nowrap text-fg2 outline-none first:border-l-0 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset data-[state=on]:bg-raise data-[state=on]:text-foreground'
         >
-          {option.label}
+          {translate(option.label)}
         </ToggleGroupPrimitive.Item>
       ))}
     </ToggleGroupPrimitive.Root>

@@ -1,4 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
+import { Segmented } from '@/components/segmented'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
@@ -16,7 +17,6 @@ import { cn } from '@/lib/utils'
 import { ChevronDownIcon, RotateCwIcon } from 'lucide-react'
 import { MODES, RANGES } from '../constants'
 import type { UsageMode } from '../types'
-import { Segmented } from './segmented'
 
 const ALL = 'all'
 

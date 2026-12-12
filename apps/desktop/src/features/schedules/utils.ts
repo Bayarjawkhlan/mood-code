@@ -2,6 +2,7 @@ import { plural, t } from '@lingui/core/macro'
 import { open } from '@tauri-apps/plugin-dialog'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import type { RingState } from '@/components/status-ring'
 import { useEnvironments } from '@/features/environments/store'
 import { isConnected } from '@/features/environments/utils'
 import { useProviders } from '@/features/models/store'
@@ -97,6 +98,21 @@ export const formatWhen = (time: number, now: number) => {
 }
 
 export const timeZoneName = () => Intl.DateTimeFormat().resolvedOptions().timeZone
+
+export const runRing = (run: ScheduleRun, needsYou: boolean): RingState => {
+  switch (run.status) {
+    case 'running':
+      return needsYou ? 'needsYou' : 'working'
+    case 'done':
+      return 'doneUnread'
+    case 'failed':
+      return 'failed'
+    case 'stopped':
+      return 'idle'
+    case 'skipped':
+      return 'snoozed'
+  }
+}
 
 export const runStatusLabel = (run: ScheduleRun, needsYou: boolean) => {
   if (run.status === 'running' && needsYou) return t`Needs you`

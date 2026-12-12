@@ -1,6 +1,7 @@
 import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { formatCompact, formatCompactDollars, formatDollars } from '@mood-code/numbers'
+import { Segmented } from '@/components/segmented'
 import { PROVIDER_ACCENTS } from '@/features/models/constants'
 import { providerLabel } from '@/features/models/utils'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
@@ -14,7 +15,6 @@ import { useUsageDashboard } from '../store'
 import type { BreakdownRow, TokenKind } from '../types'
 import { AreaChart } from './area-chart'
 import { BreakdownTable } from './breakdown-table'
-import { Segmented } from './segmented'
 import { TypeBar } from './type-bar'
 
 type SpendViewProps = { dashboard: UsageDashboard; mode: 'cost' | 'tokens' }

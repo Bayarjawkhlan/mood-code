@@ -90,16 +90,15 @@ function Page() {
   return (
     <ResizablePanelGroup orientation='horizontal' className='h-full' onLayoutChanged={handleLayoutChanged}>
       <RememberedPanel id='sidebar' sizeKey='sidebarWidth' panelRef={sidebarRef} minSize={220} maxSize={480}>
-        <div className='flex h-full flex-col bg-sidebar'>
+        <div className='flex h-full flex-col border-r border-line bg-background'>
           <MemorySidebar vault={vault} folders={folders} now={now} />
         </div>
       </RememberedPanel>
       <ResizableHandle />
       <ResizablePanel id='memory' minSize={360}>
-        <div className='flex h-full min-w-0 flex-col bg-sidebar'>
-          <div className='h-2 shrink-0' />
-          <div className='min-h-0 flex-1 px-2 pb-2'>
-            <div className='h-full min-w-0 overflow-hidden rounded-xl border bg-background'>
+        <div className='flex h-full min-w-0 flex-col bg-background'>
+          <div className='min-h-0 flex-1'>
+            <div className='h-full min-w-0 overflow-hidden'>
               {draft?.kind === 'new' ? (
                 <NoteEditor key={draftKey} note={null} folder={draft.folder} folders={folders} />
               ) : draft?.kind === 'edit' && note ? (

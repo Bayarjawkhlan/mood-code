@@ -28,7 +28,7 @@ export const RecentChanges = ({ changes, now }: RecentChangesProps) => {
         type='button'
         aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
-        className='flex h-7 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-muted-foreground hover:bg-sidebar-accent'
+        className='flex h-7 items-center gap-1 rounded-sm px-1.5 label hover:bg-raise'
       >
         <ChevronRightIcon className={cn('size-3.5 transition-transform', isOpen && 'rotate-90')} />
         <Trans>Recent changes</Trans>
@@ -76,7 +76,7 @@ const RecentChangeRow = ({ change, now }: RecentChangeRowProps) => {
   const { label } = change
   const summary = changeSummary(change.kind, timeAgo(change.at, now))
   return (
-    <li className='group/change flex items-start gap-1.5 rounded-md px-1.5 py-1 hover:bg-sidebar-accent/60'>
+    <li className='group/change flex items-start gap-1.5 rounded-sm px-1.5 py-1 hover:bg-raise'>
       <Icon className='mt-0.5 size-3.5 shrink-0 text-muted-foreground' />
       <div className='flex min-w-0 flex-1 flex-col'>
         {change.kind === 'removed' ? (
@@ -93,7 +93,7 @@ const RecentChangeRow = ({ change, now }: RecentChangeRowProps) => {
             {label}
           </button>
         )}
-        <span className='flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground'>
+        <span className='flex min-w-0 items-center gap-1 font-mono text-[11px] text-muted-foreground'>
           <span className='shrink-0'>{summary}</span>
           {thread ? (
             <>

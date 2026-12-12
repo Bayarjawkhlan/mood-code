@@ -38,6 +38,11 @@ pub fn run() {
         .manage(providers.clone())
         .manage(providers::usage::scan::UsageLogs::default())
         .manage(workspace::fs::WatcherState::default())
+        .manage(workspace::preview::Previews::default())
+        .register_asynchronous_uri_scheme_protocol(
+            workspace::preview::SCHEME,
+            workspace::preview::handle,
+        )
         .manage(voice::VoiceState::default())
         .manage(plugins::Plugins::default())
         .manage(lsp::LanguageServers::default())
@@ -192,6 +197,9 @@ pub fn run() {
             hub::hub_unwatch,
             workspace::projects::project_icon,
             workspace::projects::image_data_url,
+            workspace::preview::preview_read,
+            workspace::preview::preview_open,
+            workspace::preview::preview_export,
             workspace::projects::scratch_dir,
             workspace::projects::scratch_remove,
             workspace::projects::save_project_icon,

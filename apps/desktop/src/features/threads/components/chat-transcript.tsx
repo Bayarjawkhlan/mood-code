@@ -6,8 +6,12 @@ import { StatusRing } from '@/components/status-ring'
 import { ComputeNotice } from '@/features/environments/components/compute-notice'
 import { MemoryChatLine } from '@/features/memory/components/memory-chat-line'
 import { ThreadResultCard } from '@/features/orchestration/components/thread-result-card'
+import { PreviewCards } from '@/features/previews/components/preview-cards'
+import { turnPreviews } from '@/features/previews/detect'
+import type { PreviewRef } from '@/features/previews/types'
 import { PrCards } from '@/features/pull-requests/components/pr-card'
 import { PathScopeProvider } from '@/features/response-links/components/path-scope-provider'
+import { useThreadPathScope } from '@/features/response-links/utils'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useCommandKeys } from '@/features/shortcuts/store'
@@ -55,11 +59,14 @@ export const ChatTranscript = ({
   const toolCalls = useSettings((state) => state.toolCalls)
   const pullRequests = useThreadField(threadId, 'pullRequests')
   const isGithubOn = useSettings((state) => state.scmProviders.includes('github'))
+  const { root } = useThreadPathScope(threadId)
 
   const turns = useMemo(
     () => ledgerTurns(filterTranscript(items, toolCalls), subThreads, isRunning),
     [items, toolCalls, subThreads, isRunning]
   )
+  // From every item, so cards stay when Settings hides tool calls.
+  const previews = useMemo(() => turnPreviews(items, root), [items, root])
   const cardsByItem = useMemo(() => {
     const byItem = new Map<string, Array<LinkedPullRequest>>()
     if (!isGithubOn) return byItem
@@ -117,6 +124,7 @@ export const ChatTranscript = ({
           key={turn.id}
           turn={turn}
           isFirst={index === 0}
+          previews={turn.prompt ? previews.get(turn.prompt.id) : undefined}
           skillNames={skillNames}
           canRewindChat={canRewindChat}
           rewindBlocked={turn.prompt ? rewindBlockedReason(turn.prompt) : null}
@@ -134,6 +142,7 @@ export const ChatTranscript = ({
 type LedgerTurnViewProps = {
   turn: LedgerTurn
   isFirst: boolean
+  previews: ReadonlyArray<PreviewRef> | undefined
   skillNames: ReadonlySet<string>
   canRewindChat: boolean
   rewindBlocked: string | null
@@ -146,6 +155,7 @@ type LedgerTurnViewProps = {
 const LedgerTurnView = ({
   turn,
   isFirst,
+  previews,
   skillNames,
   canRewindChat,
   rewindBlocked,
@@ -178,6 +188,7 @@ const LedgerTurnView = ({
       <div className='flex min-w-0 flex-col gap-2.5'>
         {prompt ? <PromptLine item={prompt} skillNames={skillNames} /> : null}
         {children}
+        {previews ? <PreviewCards previews={previews} /> : null}
         {prompt && !turn.isRunning ? (
           <TurnFooter
             prompt={prompt}

@@ -212,3 +212,97 @@
     @apply border-l-2 pl-3 text-muted-foreground;
   }
 }
+
+/* Chat replies: sized in em so a smaller container (the Markdown preview card) scales the whole reply. */
+.markdown.reply {
+  line-height: 1.6;
+  & > * + * {
+    margin-top: 0.75em;
+  }
+  & h1,
+  & h2,
+  & h3,
+  & h4 {
+    @apply font-semibold tracking-[-0.005em] text-foreground;
+    margin-top: 1.25em;
+    line-height: 1.35;
+  }
+  & > :first-child {
+    margin-top: 0;
+  }
+  & h1 {
+    font-size: 1.2em;
+  }
+  & h2 {
+    font-size: 1.0667em;
+  }
+  & h3,
+  & h4 {
+    font-size: 1em;
+  }
+  & :is(h1, h2, h3, h4) + * {
+    margin-top: 0.4em;
+  }
+  & strong {
+    @apply font-semibold text-foreground;
+  }
+  /* A paragraph that opens in bold ("Done:", "Blocked:") starts a section, and its list hugs it. */
+  & * + p:has(> strong:first-child) {
+    margin-top: 1em;
+  }
+  & p + :is(ul, ol) {
+    margin-top: 0.3em;
+  }
+  & ul,
+  & ol {
+    padding-left: 1.25em;
+  }
+  & li + li,
+  & li > :is(ul, ol) {
+    margin-top: 0.2em;
+  }
+  & li::marker {
+    @apply text-muted-foreground;
+  }
+  & a {
+    @apply text-signal decoration-signal/40 underline-offset-[0.2em] hover:decoration-signal;
+  }
+  & code {
+    @apply rounded border border-line bg-raise font-mono;
+    padding: 0.05em 0.3em;
+    font-size: 0.84em;
+  }
+  & pre {
+    @apply rounded border border-line bg-panel;
+    padding: 0.75em 0.9em;
+    font-size: 0.8125em;
+    line-height: 1.55;
+  }
+  & pre code {
+    @apply border-0 bg-transparent p-0;
+    font-size: inherit;
+  }
+  & table {
+    @apply block w-max max-w-full border-collapse overflow-x-auto;
+    font-size: 0.8667em;
+  }
+  & th,
+  & td {
+    @apply border border-line text-left;
+    padding: 0.35em 0.75em;
+  }
+  & th {
+    @apply bg-raise font-medium text-fg2;
+  }
+  & td[data-numeric] {
+    @apply font-mono tabular-nums;
+  }
+  & blockquote {
+    @apply border-l-2 border-line2 text-fg2;
+    padding-left: 0.9em;
+  }
+  & hr {
+    @apply border-line;
+    margin-block: 1.25em;
+  }
+}

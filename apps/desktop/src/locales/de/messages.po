@@ -986,7 +986,7 @@ msgstr "{sessions} · API-Schätzung"
 msgid "{sharedBy, plural, one {Shared by # thread} other {Shared by # threads}}"
 msgstr "{sharedBy, plural, one {Von # Thread geteilt} other {Von # Threads geteilt}}"
 
-#: src/features/threads/components/chat-transcript.tsx:361
+#: src/features/threads/components/chat-transcript.tsx:372
 msgid "{shortcut} to stop"
 msgstr "{shortcut} zum Stoppen"
 
@@ -2742,8 +2742,8 @@ msgstr "Cache-Schreiben"
 msgid "Cached input"
 msgstr "Eingabe aus dem Cache"
 
-#: src/features/threads/components/chat-transcript.tsx:74
-#: src/features/threads/components/chat-transcript.tsx:80
+#: src/features/threads/components/chat-transcript.tsx:81
+#: src/features/threads/components/chat-transcript.tsx:87
 msgid "Came with the imported session"
 msgstr "Kam mit der importierten Sitzung"
 
@@ -4005,6 +4005,10 @@ msgstr "Das Sprachmodell konnte nicht geladen werden"
 msgid "Could not erase {name}"
 msgstr "{name} konnte nicht zurückgesetzt werden"
 
+#: src/features/previews/utils.ts:63
+msgid "Could not export {name}: {message}"
+msgstr "{name} konnte nicht exportiert werden: {message}"
+
 #: src/features/language-server/extensions.tsx:354
 msgid "Could not find the definition: {reason}"
 msgstr "Die Definition wurde nicht gefunden: {reason}"
@@ -4066,6 +4070,10 @@ msgstr "In den Papierkorb legen fehlgeschlagen: {reason}"
 #: src/features/simulators/utils.ts:130
 msgid "Could not open {name}"
 msgstr "{name} konnte nicht geöffnet werden"
+
+#: src/features/previews/utils.ts:44
+msgid "Could not open {name}: {message}"
+msgstr "{name} konnte nicht geöffnet werden: {message}"
 
 #: src/features/agent-hub/utils.ts:72
 msgid "Could not open {name}: {reason}"
@@ -4995,6 +5003,10 @@ msgstr "dockerfile-language-server für Fehler und Hover-Infos sowie hadolint be
 msgid "Docs"
 msgstr "Docs"
 
+#: src/features/previews/utils.ts:29
+msgid "Document"
+msgstr "Dokument"
+
 #: src/features/editor/components/save-changes-dialog.tsx:73
 #: src/features/ide-window/components/close-window-guard.tsx:75
 msgid "Don’t save"
@@ -5430,6 +5442,18 @@ msgstr "Experiment"
 msgid "Expires in {0}"
 msgstr "Läuft ab in {0}"
 
+#: src/features/previews/components/preview-card.tsx:95
+msgid "Export"
+msgstr "Exportieren"
+
+#: src/features/previews/utils.ts:52
+msgid "Export {name}"
+msgstr "{name} exportieren"
+
+#: src/features/previews/utils.ts:60
+msgid "Exported {name}"
+msgstr "{name} exportiert"
+
 #: src/features/formatter/components/custom-formatter-dialog.tsx:103
 msgid "Extensions such as <0>.ts, .tsx</0> or exact file names such as <1>Dockerfile</1>."
 msgstr "Endungen wie <0>.ts, .tsx</0> oder exakte Dateinamen wie <1>Dockerfile</1>."
@@ -5741,11 +5765,11 @@ msgstr "Vergisst die in den Terminals von Mood Code ausgeführten Befehle in die
 msgid "Forget the commands run in Mood Code’s terminals, for all projects."
 msgstr "Vergisst die in den Terminals von Mood Code ausgeführten Befehle, für alle Projekte."
 
-#: src/features/threads/components/chat-transcript.tsx:239
+#: src/features/threads/components/chat-transcript.tsx:250
 msgid "Fork"
 msgstr "Fork"
 
-#: src/features/threads/components/chat-transcript.tsx:237
+#: src/features/threads/components/chat-transcript.tsx:248
 msgid "Fork from here"
 msgstr "Ab hier forken"
 
@@ -6115,7 +6139,7 @@ msgstr "Grün"
 msgid "Hand-off message"
 msgstr "Übergabenachricht"
 
-#: src/features/threads/components/chat-items.tsx:63
+#: src/features/threads/components/chat-items.tsx:71
 msgid "Hand-off sent to the new agent"
 msgstr "Übergabe an den neuen Agenten gesendet"
 
@@ -6395,6 +6419,7 @@ msgid "ignored"
 msgstr "ignoriert"
 
 #: src/features/issues/components/issue-markdown.tsx:16
+#: src/features/previews/utils.ts:25
 msgid "Image"
 msgstr "Bild"
 
@@ -7213,6 +7238,10 @@ msgstr "Lauscht auf Port {0}."
 #: src/features/activity/components/ports-list.tsx:23
 msgid "Listening ports on this Mac. A port started by a thread or a terminal shows where it came from."
 msgstr "Offene Ports auf diesem Mac. Ein Port, den ein Thread oder ein Terminal gestartet hat, zeigt, woher er kommt."
+
+#: src/features/previews/utils.ts:21
+msgid "Live page"
+msgstr "Live-Seite"
 
 #: src/features/issues/components/issues-dialog.tsx:209
 #: src/features/pull-requests/components/pr-list.tsx:298
@@ -8969,6 +8998,7 @@ msgstr "Nur wenn Mood Code im Hintergrund ist"
 #: src/features/agent-hub/components/hub-sidebar.tsx:144
 #: src/features/git/utils.ts:196
 #: src/features/orchestration/components/thread-result-card.tsx:29
+#: src/features/previews/components/preview-card.tsx:98
 #: src/features/sidebar/components/rail-nav.tsx:200
 #: src/features/simulators/components/device-row.tsx:101
 #: src/features/threads/utils.ts:1438
@@ -8988,6 +9018,7 @@ msgid "Open"
 msgstr "Offen"
 
 #: src/features/composer/components/image-thumbnails.tsx:31
+#: src/features/previews/components/preview-card.tsx:78
 #: src/features/simulators/components/simulator-tool-card.tsx:39
 msgid "Open {name}"
 msgstr "{name} öffnen"
@@ -9481,6 +9512,10 @@ msgstr "Pausiert; nichts läuft, bis du ihn fortsetzt."
 msgid "Pausing stops triggers and channels; running workers keep going."
 msgstr "Pausieren stoppt Auslöser und Kanäle; laufende Worker arbeiten weiter."
 
+#: src/features/previews/utils.ts:27
+msgid "PDF"
+msgstr "PDF"
+
 #: src/features/review-notes/components/review-bar.tsx:131
 msgid "Pending review"
 msgstr "Offenes Review"
@@ -9945,7 +9980,7 @@ msgstr "Frage"
 msgid "Question {position}"
 msgstr "Frage {position}"
 
-#: src/features/threads/components/chat-items.tsx:130
+#: src/features/threads/components/chat-items.tsx:138
 #: src/features/threads/components/request-panel.tsx:186
 msgid "Questions"
 msgstr "Fragen"
@@ -10553,14 +10588,14 @@ msgstr "Wiederherstellen"
 msgid "Restore defaults"
 msgstr "Standard wiederherstellen"
 
-#: src/features/threads/components/chat-transcript.tsx:245
+#: src/features/threads/components/chat-transcript.tsx:256
 #: src/features/threads/components/rewind-dialog.tsx:68
 #: src/features/threads/components/rewind-dialog.tsx:97
 #: src/features/threads/components/rewind-dialog.tsx:102
 msgid "Restore files"
 msgstr "Dateien wiederherstellen"
 
-#: src/features/threads/components/chat-transcript.tsx:223
+#: src/features/threads/components/chat-transcript.tsx:234
 msgid "Restore files to before this prompt"
 msgstr "Dateien auf den Stand vor diesem Prompt zurücksetzen"
 
@@ -10717,13 +10752,13 @@ msgstr "Widerrufen"
 msgid "Revoke {0}?"
 msgstr "{0} widerrufen?"
 
-#: src/features/threads/components/chat-transcript.tsx:226
-#: src/features/threads/components/chat-transcript.tsx:245
+#: src/features/threads/components/chat-transcript.tsx:237
+#: src/features/threads/components/chat-transcript.tsx:256
 #: src/features/threads/components/rewind-dialog.tsx:115
 msgid "Rewind"
 msgstr "Zurückspulen"
 
-#: src/features/threads/components/chat-transcript.tsx:225
+#: src/features/threads/components/chat-transcript.tsx:236
 msgid "Rewind and restore files"
 msgstr "Zurückspulen und Dateien wiederherstellen"
 
@@ -11399,16 +11434,16 @@ msgstr "Wird in {seconds} s gesendet"
 msgid "Sent as written, after a line naming the trigger and the time it was due."
 msgstr "Wird so gesendet, wie es hier steht, nach einer Zeile mit dem Auslöser und der fälligen Zeit."
 
-#: src/features/threads/components/chat-transcript.tsx:82
+#: src/features/threads/components/chat-transcript.tsx:89
 msgid "Sent before forking was supported"
 msgstr "Gesendet, bevor Forken unterstützt wurde"
 
-#: src/features/threads/components/chat-transcript.tsx:77
+#: src/features/threads/components/chat-transcript.tsx:84
 msgid "Sent before rewinding was supported"
 msgstr "Gesendet, bevor Zurückspulen unterstützt wurde"
 
-#: src/features/threads/components/chat-transcript.tsx:76
-#: src/features/threads/components/chat-transcript.tsx:81
+#: src/features/threads/components/chat-transcript.tsx:83
+#: src/features/threads/components/chat-transcript.tsx:88
 msgid "Sent to the agent this thread had before a hand-off"
 msgstr "An den Agenten gesendet, den dieser Thread vor einer Übergabe hatte"
 
@@ -12258,7 +12293,7 @@ msgstr "Aktuellen Durchlauf stoppen"
 msgid "Stop the current turn first"
 msgstr "Stoppe zuerst den laufenden Durchlauf"
 
-#: src/features/threads/components/chat-transcript.tsx:73
+#: src/features/threads/components/chat-transcript.tsx:80
 msgid "Stop the current turn to rewind"
 msgstr "Stoppe den laufenden Durchlauf, um zurückzuspulen"
 
@@ -12317,7 +12352,7 @@ msgstr "Sub-Thread"
 msgid "Sub-thread depth"
 msgstr "Sub-Thread-Tiefe"
 
-#: src/features/threads/components/chat-items.tsx:61
+#: src/features/threads/components/chat-items.tsx:69
 msgid "Sub-thread results sent to the agent"
 msgstr "Sub-Thread-Ergebnisse an den Agenten gesendet"
 
@@ -12373,6 +12408,10 @@ msgstr "Beaufsichtigt"
 #: src/features/settings/constants.ts:46
 msgid "Supported providers approve routine actions; others still ask."
 msgstr "Unterstützte Anbieter genehmigen Routineaktionen; andere fragen weiterhin nach."
+
+#: src/features/previews/utils.ts:23
+msgid "SVG image"
+msgstr "SVG-Bild"
 
 #: src/features/plugins/constants.ts:75
 msgid "swift-format and sourcekit-lsp from Xcode, and SwiftLint on save."
@@ -12932,7 +12971,7 @@ msgstr "Die Anbieter-Instanz dieses Threads wurde gelöscht. Wähle ein anderes 
 msgid "The provider that decides, after a thread has been idle for 10 minutes or is settled, what is worth keeping."
 msgstr "Der Anbieter, der entscheidet, was behalten werden soll, nachdem ein Thread 10 Minuten untätig war oder erledigt wurde."
 
-#: src/features/threads/components/chat-items.tsx:130
+#: src/features/threads/components/chat-items.tsx:138
 msgid "The questions went unanswered"
 msgstr "Die Fragen blieben unbeantwortet"
 
@@ -13459,7 +13498,7 @@ msgstr "Erneut versuchen"
 msgid "Try another tab, or clear the search and category."
 msgstr "Versuche einen anderen Tab oder leere Suche und Kategorie."
 
-#: src/features/threads/components/chat-transcript.tsx:165
+#: src/features/threads/components/chat-transcript.tsx:175
 msgid "Turn {number}"
 msgstr "Runde {number}"
 
@@ -14254,7 +14293,7 @@ msgstr "Worker ändern Code nur hier, jeder in seinem eigenen Worktree."
 msgid "Working"
 msgstr "Arbeitet"
 
-#: src/features/threads/components/chat-transcript.tsx:357
+#: src/features/threads/components/chat-transcript.tsx:368
 msgid "Working · {elapsed}"
 msgstr "Arbeitet · {elapsed}"
 

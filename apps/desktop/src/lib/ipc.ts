@@ -39,6 +39,9 @@ export type OsPermission = {
 
 export type DirEntry = { name: string; path: string; isDir: boolean; isIgnored: boolean }
 export type ResolvedPath = { path: string; isDir: boolean }
+
+// `title` is an HTML page's `<title>`; `text` is sent for Markdown files only.
+export type PreviewInfo = { size: number; modifiedMs: number; title: string | null; text: string | null }
 // `to` equals `from` when a move had nothing to do: the item was already in that folder.
 export type MovedPath = { from: string; to: string }
 // `path` is relative to the project folder, with `/` separators.
@@ -1499,6 +1502,11 @@ export const ipc = {
     invoke<void>('pr_action', { repo, number, action, root }),
   projectIcon: (root: string) => invoke<FoundIcon | null>('project_icon', { root }),
   imageDataUrl: (path: string) => invoke<string>('image_data_url', { path }),
+  // `root` is the thread's folder: only files inside it are read, served to previews or opened.
+  previewRead: (root: string, path: string) => invoke<PreviewInfo>('preview_read', { root, path }),
+  previewOpen: (root: string, path: string) => invoke<void>('preview_open', { root, path }),
+  previewExport: (root: string, path: string, destination: string) =>
+    invoke<void>('preview_export', { root, path, destination }),
   saveProjectIcon: (projectId: string, dataUrl: string) => invoke<string>('save_project_icon', { projectId, dataUrl }),
   readProjectIcon: (projectId: string) => invoke<string | null>('read_project_icon', { projectId }),
   removeProjectIcon: (projectId: string) => invoke<void>('remove_project_icon', { projectId }),

@@ -3023,6 +3023,7 @@ dependencies = [
  "objc2-foundation",
  "objc2-user-notifications",
  "ort",
+ "percent-encoding",
  "portable-pty",
  "qrcode",
  "regex",

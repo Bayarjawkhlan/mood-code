@@ -200,7 +200,17 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Agent replies**: file paths the agent writes as inline code or links, and the files named on tool cards, are links
   when the file exists (`src/greet.ts:42` too): a click opens the file at that line and selects it in the Files tree.
   Code blocks have Copy; `bash`, `sh`, `zsh`, `shell` and `console` blocks also have Run, which runs the command in a
-  new terminal tab in the thread's folder (spec `desktop/0014`).
+  new terminal tab in the thread's folder (spec `desktop/0014`). Replies read like chat, not a document (spec
+  `desktop/0079`): 15px Plex Sans, headings sized for chat, bold lead-ins ("Done:", "Blocked:") opening tight lists,
+  tables with hairlines and mono numbers, code on the raised surface, quotes as a left rule, links in the signal
+  colour.
+- **Preview cards** (spec `desktop/0079`): every HTML page, SVG, image, PDF or Markdown file a turn writes or edits, or
+  its reply links or names in inline code, gets a card at the end of the turn (at most six, inside the thread's
+  folder only, once the write has finished): a window strip with the file name, a live 260px preview (the page scaled
+  down, the image, the PDF's first page, the rendered Markdown), the title (`<title>`, first heading or file name),
+  the kind and path, and Export (save a copy) and Open ↗ (HTML and PDF in the default app, images in the image viewer,
+  Markdown in the editor). Pages run their scripts in a sandboxed frame with no access to the app or the network;
+  files beside the page load, CDN assets only after Open.
 - **Pull requests** (spec `desktop/0031`, page in `desktop/0077`): a page tab (⌥⌘7), opened from the rail (under
   More), Go → Pull requests, the palette, the Git tab, the thread ⋯ menu and a thread's `#n` badge or pull request
   card (those open that pull request). The list shows whether `gh` is signed in and the GitHub pull requests of every

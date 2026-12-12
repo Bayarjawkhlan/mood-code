@@ -9,7 +9,7 @@ src/
   app/          window, menu, tray, updates, notifications, store
   system/       process, shell_env, power, permissions, load, activity/
   appearance/   themes, fonts
-  workspace/    fs, search, projects
+  workspace/    fs, search, projects, preview
   git/          git (mod.rs), source_control, issues, pull_requests, snapshots, worktrees
   terminal/     terminal (mod.rs), history
   providers/    providers (mod.rs), accounts, usage
@@ -74,6 +74,8 @@ src/
   - `search.rs`: project-wide text search (`search_start`, `search_cancel`).
   - `projects.rs`: project icon detection (a bounded, scored walk of the folder, spec `desktop/0017`), stored project
     images, image data URLs, per-thread scratch folders.
+  - `preview.rs`: preview cards (spec `desktop/0079`): the `mood-preview` URI scheme with its CSP, serving files only
+    inside folders `preview_read` registered, and `preview_open` / `preview_export`.
 - `git/`
   - `mod.rs`: the `git_*` and `gh_*` commands.
   - `source_control.rs`: the git check (`GitProbe`, cached; every git command calls `require` first so the macOS

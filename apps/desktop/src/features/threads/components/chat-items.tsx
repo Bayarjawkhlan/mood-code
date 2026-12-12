@@ -51,7 +51,15 @@ export const MarkdownPre = ({ children, node: _node, ...props }: ComponentProps<
   return <pre {...props}>{children}</pre>
 }
 
-const MARKDOWN_COMPONENTS: Components = { a: ChatLink, code: InlineCodePath, pre: MarkdownPre }
+const NUMERIC_CELL = /^[\s$€£¥~≈<>±+−-]*\d[\d\s.,:/]*(?:%|[a-zµ]{1,3}|×)?$/i
+
+const MarkdownCell = ({ children, node: _node, ...props }: ComponentProps<'td'> & ExtraProps) => (
+  <td {...props} data-numeric={typeof children === 'string' && NUMERIC_CELL.test(children.trim()) ? '' : undefined}>
+    {children}
+  </td>
+)
+
+const MARKDOWN_COMPONENTS: Components = { a: ChatLink, code: InlineCodePath, pre: MarkdownPre, td: MarkdownCell }
 
 type PromptLineProps = { item: UserItem; skillNames: ReadonlySet<string> }
 
@@ -95,7 +103,7 @@ export const ChatItemView = memo(({ item }: ChatItemViewProps) => {
   switch (item.kind) {
     case 'assistant':
       return (
-        <div className='markdown text-[15px] leading-relaxed select-text'>
+        <div className='markdown reply text-[15px] select-text'>
           <Markdown remarkPlugins={REMARK_PLUGINS} components={MARKDOWN_COMPONENTS}>
             {item.text}
           </Markdown>

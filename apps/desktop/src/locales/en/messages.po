@@ -469,8 +469,8 @@ msgid "{id} is already in the list"
 msgstr "{id} is already in the list"
 
 #: src/features/schedules/components/import-dialog.tsx:56
-msgid "{imported, plural, one {Imported # paused schedule} other {Imported # paused schedules}}"
-msgstr "{imported, plural, one {Imported # paused schedule} other {Imported # paused schedules}}"
+msgid "{imported, plural, one {Imported # paused automation} other {Imported # paused automations}}"
+msgstr "{imported, plural, one {Imported # paused automation} other {Imported # paused automations}}"
 
 #: src/features/threads/utils.ts:1384
 msgid "{instanceName} cannot take over a running thread; start a new thread to use it"
@@ -1303,8 +1303,8 @@ msgid "A favicon, app icon or logo found in the folder, or one you pick; else th
 msgstr "A favicon, app icon or logo found in the folder, or one you pick; else the short name."
 
 #: src/features/settings/constants.ts:426
-msgid "A finished schedule run is marked settled. Runs live only in their schedule’s History either way."
-msgstr "A finished schedule run is marked settled. Runs live only in their schedule’s History either way."
+msgid "A finished automation run is marked settled. Runs live only in their automation’s History either way."
+msgstr "A finished automation run is marked settled. Runs live only in their automation’s History either way."
 
 #: src/features/settings/components/ollama-setup.tsx:37
 msgid "A loaded model runs with a context of {contextLength} tokens; agents need at least {minContext}. Restart the server with <0>OLLAMA_CONTEXT_LENGTH={minContext}</0> or raise Context length in the Ollama app’s settings."
@@ -1347,10 +1347,6 @@ msgstr "a removed environment"
 #: src/lib/persist.ts:681
 msgid "A removed project"
 msgstr "A removed project"
-
-#: src/features/schedules/components/schedules-sidebar.tsx:48
-msgid "A schedule runs an agent on its own at set times, like a morning summary or a nightly check."
-msgstr "A schedule runs an agent on its own at set times, like a morning summary or a nightly check."
 
 #: src/features/skills/components/install-review.tsx:21
 msgid "A script or executable file. An agent may run it when it uses this skill."
@@ -1834,6 +1830,10 @@ msgstr "An agent asks for your approval or has a question."
 msgid "An agent runs the instructions on its own at the set times. Each run is listed in History."
 msgstr "An agent runs the instructions on its own at the set times. Each run is listed in History."
 
+#: src/features/schedules/components/schedules-sidebar.tsx:48
+msgid "An automation runs an agent on its own at set times, like a morning summary or a nightly check."
+msgstr "An automation runs an agent on its own at set times, like a morning summary or a nightly check."
+
 #: src/features/sidebar/components/rail-nav.tsx:402
 msgid "An item here shows in the sidebar while its page is open. Right-click a sidebar item to unpin it."
 msgstr "An item here shows in the sidebar while its page is open. Right-click a sidebar item to unpin it."
@@ -2053,6 +2053,28 @@ msgstr "Automatically check for updates"
 #: src/features/settings/constants.ts:238
 msgid "Automation"
 msgstr "Automation"
+
+#: src/features/schedules/components/schedule-card.tsx:71
+#: src/features/schedules/components/schedule-card.tsx:75
+#: src/features/schedules/components/schedule-panel.tsx:62
+#: src/features/schedules/components/schedule-panel.tsx:64
+msgid "Automation actions"
+msgstr "Automation actions"
+
+#: src/features/inbox/components/inbox-row.tsx:99
+msgid "Automation run"
+msgstr "Automation run"
+
+#: src/features/schedules/components/run-card.tsx:36
+msgid "Automation run from {when}"
+msgstr "Automation run from {when}"
+
+#: src/features/schedules/components/schedules-sidebar.tsx:20
+#: src/features/schedules/components/schedules-sidebar.tsx:66
+#: src/features/shell/constants.ts:40
+#: src/features/sidebar/constants.ts:67
+msgid "Automations"
+msgstr "Automations"
 
 #: src/features/source-control/components/git-row.tsx:34
 msgid "Available · {path}"
@@ -3139,8 +3161,8 @@ msgid "Copies"
 msgstr "Copies"
 
 #: src/features/schedules/components/import-dialog.tsx:72
-msgid "Copies the instructions of Claude desktop’s scheduled tasks. Imported schedules start paused and run only by hand until you set a time; turn the task off in Claude desktop so it does not run twice. Claude’s files are not changed."
-msgstr "Copies the instructions of Claude desktop’s scheduled tasks. Imported schedules start paused and run only by hand until you set a time; turn the task off in Claude desktop so it does not run twice. Claude’s files are not changed."
+msgid "Copies the instructions of Claude desktop’s scheduled tasks. Imported automations start paused and run only by hand until you set a time; turn the task off in Claude desktop so it does not run twice. Claude’s files are not changed."
+msgstr "Copies the instructions of Claude desktop’s scheduled tasks. Imported automations start paused and run only by hand until you set a time; turn the task off in Claude desktop so it does not run twice. Claude’s files are not changed."
 
 #: src/components/ui/code-block.tsx:113
 #: src/features/editor/components/editor-context-menu.tsx:65
@@ -3520,13 +3542,13 @@ msgstr "Could not refresh."
 msgid "Could not remove {name}"
 msgstr "Could not remove {name}"
 
+#: src/features/schedules/utils.ts:603
+msgid "Could not remove the automation folder: {detail}"
+msgstr "Could not remove the automation folder: {detail}"
+
 #: src/features/environments/utils.ts:717
 msgid "Could not remove the environment"
 msgstr "Could not remove the environment"
-
-#: src/features/schedules/utils.ts:603
-msgid "Could not remove the schedule folder: {detail}"
-msgstr "Could not remove the schedule folder: {detail}"
 
 #: src/features/settings/components/voice-models-card.tsx:67
 msgid "Could not remove the speech model"
@@ -3564,6 +3586,10 @@ msgstr "Could not run this turn on {name}: {reason}"
 msgid "Could not save"
 msgstr "Could not save"
 
+#: src/features/schedules/components/schedule-dialog.tsx:162
+msgid "Could not save the automation: {detail}"
+msgstr "Could not save the automation: {detail}"
+
 #: src/features/settings/components/provider-env.tsx:78
 msgid "Could not save the environment"
 msgstr "Could not save the environment"
@@ -3576,10 +3602,6 @@ msgstr "Could not save the models"
 #: src/features/memory/utils.ts:348
 msgid "Could not save the note: {reason}"
 msgstr "Could not save the note: {reason}"
-
-#: src/features/schedules/components/schedule-dialog.tsx:162
-msgid "Could not save the schedule: {detail}"
-msgstr "Could not save the schedule: {detail}"
 
 #: src/features/editor/utils.ts:427
 #: src/features/editor/utils.ts:766
@@ -3675,8 +3697,8 @@ msgid "Create a merge commit"
 msgstr "Create a merge commit"
 
 #: src/routes/schedules.tsx:83
-msgid "Create a schedule, or start from a template, with the buttons on the left."
-msgstr "Create a schedule, or start from a template, with the buttons on the left."
+msgid "Create an automation, or start from a template, with the buttons on the left."
+msgstr "Create an automation, or start from a template, with the buttons on the left."
 
 #: src/features/git/components/branch-picker.tsx:64
 msgid "Create and switch"
@@ -4004,8 +4026,8 @@ msgid "Delete the worktree and lose {changes}? This cannot be undone."
 msgstr "Delete the worktree and lose {changes}? This cannot be undone."
 
 #: src/features/schedules/components/delete-schedule-dialog.tsx:28
-msgid "Delete this schedule?"
-msgstr "Delete this schedule?"
+msgid "Delete this automation?"
+msgstr "Delete this automation?"
 
 #: src/features/sidebar/components/delete-thread-dialog.tsx:51
 msgid "Delete this thread?"
@@ -4061,14 +4083,14 @@ msgstr "Deleted {0}"
 msgid "Deleted {name}"
 msgstr "Deleted {name}"
 
+#: src/features/inbox/components/inbox-detail.tsx:63
+#: src/features/inbox/components/inbox-row.tsx:67
+msgid "Deleted automation"
+msgstr "Deleted automation"
+
 #: src/features/environments/components/compute-notice.tsx:19
 msgid "deleted by the agent, kept here"
 msgstr "deleted by the agent, kept here"
-
-#: src/features/inbox/components/inbox-detail.tsx:63
-#: src/features/inbox/components/inbox-row.tsx:67
-msgid "Deleted schedule"
-msgstr "Deleted schedule"
 
 #: src/features/inbox/components/inbox-detail.tsx:333
 #: src/features/inbox/components/inbox-row.tsx:187
@@ -4406,6 +4428,10 @@ msgstr "EDIT"
 msgid "Edit {name}"
 msgstr "Edit {name}"
 
+#: src/features/schedules/components/schedule-dialog.tsx:179
+msgid "Edit automation"
+msgstr "Edit automation"
+
 #: src/features/formatter/components/custom-formatter-dialog.tsx:65
 msgid "Edit formatter"
 msgstr "Edit formatter"
@@ -4431,10 +4457,6 @@ msgstr "Edit project script"
 #: src/features/pull-requests/components/pr-summary-tab.tsx:50
 msgid "Edit reviewers"
 msgstr "Edit reviewers"
-
-#: src/features/schedules/components/schedule-dialog.tsx:179
-msgid "Edit schedule"
-msgstr "Edit schedule"
 
 #: src/features/themes/components/theme-editor-dialog.tsx:128
 msgid "Edit theme"
@@ -4895,8 +4917,8 @@ msgid "Folder name"
 msgstr "Folder name"
 
 #: src/features/schedules/utils.ts:132
-msgid "Folder the schedule runs in"
-msgstr "Folder the schedule runs in"
+msgid "Folder the automation runs in"
+msgstr "Folder the automation runs in"
 
 #: src/features/composer/components/composer.tsx:495
 msgid "Folder…"
@@ -5182,6 +5204,10 @@ msgstr "Go back"
 msgid "Go forward"
 msgstr "Go forward"
 
+#: src/features/shell/constants.ts:41
+msgid "Go to Automations"
+msgstr "Go to Automations"
+
 #: src/features/language-server/extensions.tsx:514
 msgid "Go to definition"
 msgstr "Go to definition"
@@ -5218,10 +5244,6 @@ msgstr "Go to Plugins"
 #: src/features/language-server/extensions.tsx:519
 msgid "Go to previous problem"
 msgstr "Go to previous problem"
-
-#: src/features/shell/constants.ts:41
-msgid "Go to Schedules"
-msgstr "Go to Schedules"
 
 #: src/features/shell/constants.ts:49
 msgid "Go to Skills"
@@ -5408,8 +5430,8 @@ msgid "Hovered row"
 msgstr "Hovered row"
 
 #: src/features/settings/constants.ts:886
-msgid "How clock times show across the app: threads, snooze, usage resets and schedules."
-msgstr "How clock times show across the app: threads, snooze, usage resets and schedules."
+msgid "How clock times show across the app: threads, snooze, usage resets and automations."
+msgstr "How clock times show across the app: threads, snooze, usage resets and automations."
 
 #: src/features/settings/constants.ts:438
 msgid "How deep sub-threads nest. At 2, a sub-thread can start its own sub-threads, and theirs cannot start more."
@@ -5927,8 +5949,8 @@ msgid "Its own key must read <0>{0}</0> in its Pair a desktop window. If either 
 msgstr "Its own key must read <0>{0}</0> in its Pair a desktop window. If either key differs, cancel."
 
 #: src/features/schedules/utils.ts:313
-msgid "Its provider instance was deleted; edit the schedule to pick another"
-msgstr "Its provider instance was deleted; edit the schedule to pick another"
+msgid "Its provider instance was deleted; edit the automation to pick another"
+msgstr "Its provider instance was deleted; edit the automation to pick another"
 
 #: src/features/settings/components/provider-detail.tsx:429
 msgid "Its settings, models and secret variables are removed from Mood Code. The config folder stays on disk."
@@ -6883,6 +6905,18 @@ msgstr "never connected"
 msgid "Never granted, attached as paths only: <0>{withheld}</0>"
 msgstr "Never granted, attached as paths only: <0>{withheld}</0>"
 
+#: src/features/schedules/components/schedule-dialog.tsx:179
+#: src/features/schedules/components/schedules-sidebar.tsx:27
+#: src/features/schedules/components/schedules-sidebar.tsx:30
+#: src/features/schedules/components/schedules-sidebar.tsx:56
+#: src/features/shortcuts/commands.ts:88
+msgid "New automation"
+msgstr "New automation"
+
+#: src/features/menu-bar/constants.ts:51
+msgid "New Automation…"
+msgstr "New Automation…"
+
 #: src/features/git/components/branch-picker.tsx:52
 msgid "New branch from {base}"
 msgstr "New branch from {base}"
@@ -6942,18 +6976,6 @@ msgstr "New pull requests open as drafts, so nobody is asked to review them yet.
 #: src/features/schedules/components/schedule-card.tsx:51
 msgid "New run"
 msgstr "New run"
-
-#: src/features/schedules/components/schedule-dialog.tsx:179
-#: src/features/schedules/components/schedules-sidebar.tsx:27
-#: src/features/schedules/components/schedules-sidebar.tsx:30
-#: src/features/schedules/components/schedules-sidebar.tsx:56
-#: src/features/shortcuts/commands.ts:88
-msgid "New schedule"
-msgstr "New schedule"
-
-#: src/features/menu-bar/constants.ts:51
-msgid "New Schedule…"
-msgstr "New Schedule…"
 
 #: src/features/terminal/components/terminal-panel.tsx:119
 #: src/features/terminal/components/terminal-panel.tsx:177
@@ -7100,6 +7122,14 @@ msgstr "No archived threads"
 #: src/features/settings/components/archive-section.tsx:76
 msgid "No archived threads match “{0}”."
 msgstr "No archived threads match “{0}”."
+
+#: src/routes/schedules.tsx:80
+msgid "No automation open"
+msgstr "No automation open"
+
+#: src/features/schedules/components/schedules-sidebar.tsx:45
+msgid "No automations yet"
+msgstr "No automations yet"
 
 #: src/features/notifications/components/test-notification-row.tsx:35
 msgid "No banner? Check that System Settings → Notifications allows Mood Code, and that Focus is off."
@@ -7355,14 +7385,6 @@ msgstr "No reviewers"
 #: src/features/schedules/components/schedule-history.tsx:32
 msgid "No runs yet. Press Run now to try it."
 msgstr "No runs yet. Press Run now to try it."
-
-#: src/routes/schedules.tsx:80
-msgid "No schedule open"
-msgstr "No schedule open"
-
-#: src/features/schedules/components/schedules-sidebar.tsx:45
-msgid "No schedules yet"
-msgstr "No schedules yet"
 
 #: src/features/scripts/components/script-list.tsx:133
 msgid "No scripts yet"
@@ -9583,28 +9605,6 @@ msgstr "Scan the day's commits for correctness, UX and test gaps."
 msgid "Scan this code with the Mood Code app. The phone has to reach this computer on one of its addresses."
 msgstr "Scan this code with the Mood Code app. The phone has to reach this computer on one of its addresses."
 
-#: src/features/schedules/components/schedule-card.tsx:71
-#: src/features/schedules/components/schedule-card.tsx:75
-#: src/features/schedules/components/schedule-panel.tsx:62
-#: src/features/schedules/components/schedule-panel.tsx:64
-msgid "Schedule actions"
-msgstr "Schedule actions"
-
-#: src/features/inbox/components/inbox-row.tsx:99
-msgid "Schedule run"
-msgstr "Schedule run"
-
-#: src/features/schedules/components/run-card.tsx:36
-msgid "Schedule run from {when}"
-msgstr "Schedule run from {when}"
-
-#: src/features/schedules/components/schedules-sidebar.tsx:20
-#: src/features/schedules/components/schedules-sidebar.tsx:65
-#: src/features/shell/constants.ts:40
-#: src/features/sidebar/constants.ts:67
-msgid "Schedules"
-msgstr "Schedules"
-
 #: src/features/themes/components/theme-editor-dialog.tsx:148
 #: src/features/themes/components/theme-editor-dialog.tsx:157
 msgid "Scheme"
@@ -9998,8 +9998,8 @@ msgid "Settle"
 msgstr "Settle"
 
 #: src/features/settings/constants.ts:425
-msgid "Settle schedule runs automatically when they finish"
-msgstr "Settle schedule runs automatically when they finish"
+msgid "Settle automation runs automatically when they finish"
+msgstr "Settle automation runs automatically when they finish"
 
 #: src/features/settings/constants.ts:406
 msgid "Settle threads with no activity and no running turn, at launch and every hour."
@@ -11181,8 +11181,8 @@ msgid "The long-standing VS Code icon set, with icons for almost every file type
 msgstr "The long-standing VS Code icon set, with icons for almost every file type."
 
 #: src/features/settings/constants.ts:835
-msgid "The Mac does not go to sleep while a thread or schedule is running. The display may still sleep. A dot on the ⋯ button at the bottom of the activity bar shows when it is held."
-msgstr "The Mac does not go to sleep while a thread or schedule is running. The display may still sleep. A dot on the ⋯ button at the bottom of the activity bar shows when it is held."
+msgid "The Mac does not go to sleep while a thread or automation is running. The display may still sleep. A dot on the ⋯ button at the bottom of the activity bar shows when it is held."
+msgstr "The Mac does not go to sleep while a thread or automation is running. The display may still sleep. A dot on the ⋯ button at the bottom of the activity bar shows when it is held."
 
 #: src/features/settings/constants.ts:356
 msgid "The model a new thread starts with, from the default agent’s list."
@@ -11574,8 +11574,8 @@ msgid "Threads here get the memory labels and tools, and the curator may save no
 msgstr "Threads here get the memory labels and tools, and the curator may save notes about this project."
 
 #: src/features/settings/constants.ts:448
-msgid "threads new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive schedule sub-thread subthread orchestration parallel workers depth nested cap"
-msgstr "threads new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive schedule sub-thread subthread orchestration parallel workers depth nested cap"
+msgid "threads new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive automation sub-thread subthread orchestration parallel workers depth nested cap"
+msgstr "threads new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive automation sub-thread subthread orchestration parallel workers depth nested cap"
 
 #: src/features/settings/components/add-provider-dialog.tsx:296
 msgid "Threads run in Claude Code against this Ollama server, on the models it has pulled. Empty uses the local server."
@@ -11932,8 +11932,8 @@ msgid "Up next"
 msgstr "Up next"
 
 #: src/features/inbox/components/inbox-list.tsx:119
-msgid "Upcoming schedule runs"
-msgstr "Upcoming schedule runs"
+msgid "Upcoming automation runs"
+msgstr "Upcoming automation runs"
 
 #: src/features/environments/components/environments-section.tsx:130
 msgid "Update"
@@ -12280,13 +12280,13 @@ msgstr "What the memory vault keeps about this project."
 msgid "What the note is about"
 msgstr "What the note is about"
 
+#: src/features/schedules/components/schedule-dialog.tsx:216
+msgid "What this automation is for"
+msgstr "What this automation is for"
+
 #: src/features/settings/components/permissions-section.tsx:60
 msgid "What this computer lets Mood Code and the tools it runs use."
 msgstr "What this computer lets Mood Code and the tools it runs use."
-
-#: src/features/schedules/components/schedule-dialog.tsx:216
-msgid "What this schedule is for"
-msgstr "What this schedule is for"
 
 #: src/features/updates/components/update-item.tsx:172
 msgid "What’s new"

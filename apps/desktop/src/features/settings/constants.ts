@@ -422,8 +422,8 @@ export const SETTINGS_SECTIONS = [
       },
       {
         field: 'settleScheduleRuns',
-        title: msg`Settle schedule runs automatically when they finish`,
-        description: msg`A finished schedule run is marked settled. Runs live only in their schedule’s History either way.`,
+        title: msg`Settle automation runs automatically when they finish`,
+        description: msg`A finished automation run is marked settled. Runs live only in their automation’s History either way.`,
         group: msg`Auto-settle`
       },
       {
@@ -445,7 +445,7 @@ export const SETTINGS_SECTIONS = [
         group: msg`Sub-threads`
       }
     ],
-    keywords: msg`threads new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive schedule sub-thread subthread orchestration parallel workers depth nested cap`
+    keywords: msg`threads new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive automation sub-thread subthread orchestration parallel workers depth nested cap`
   },
   {
     // Keeps the `accounts` id that the usage popover opens; the Providers section replaces its body.
@@ -832,7 +832,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'keepAwake',
         title: msg`Keep this Mac awake while agents are working`,
-        description: msg`The Mac does not go to sleep while a thread or schedule is running. The display may still sleep. A dot on the ⋯ button at the bottom of the activity bar shows when it is held.`
+        description: msg`The Mac does not go to sleep while a thread or automation is running. The display may still sleep. A dot on the ⋯ button at the bottom of the activity bar shows when it is held.`
       },
       {
         field: 'threadTimes',
@@ -883,7 +883,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'timeFormat',
         title: msg`Time format`,
-        description: msg`How clock times show across the app: threads, snooze, usage resets and schedules.`
+        description: msg`How clock times show across the app: threads, snooze, usage resets and automations.`
       }
     ],
     keywords: msg`theme colours colors dark light darker github high contrast modern monokai ocean grove iris ember t3 create add import custom open vsx vs code font typeface typography monospace size width language english german deutsch time format clock 12-hour 24-hour am pm`

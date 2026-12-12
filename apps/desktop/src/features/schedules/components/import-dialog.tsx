@@ -53,7 +53,7 @@ export const ImportDialog = ({ onClose }: ImportDialogProps) => {
     setIsImporting(true)
     const imported = await importTasks((tasks ?? []).filter((task) => chosen.has(task.folder)))
     if (imported > 0) {
-      toast.success(plural(imported, { one: 'Imported # paused schedule', other: 'Imported # paused schedules' }), {
+      toast.success(plural(imported, { one: 'Imported # paused automation', other: 'Imported # paused automations' }), {
         description: t`Set a time on each, then turn the task off in Claude desktop so it does not run twice.`
       })
     }
@@ -70,9 +70,9 @@ export const ImportDialog = ({ onClose }: ImportDialogProps) => {
           </DialogTitle>
           <DialogDescription>
             <Trans>
-              Copies the instructions of Claude desktop’s scheduled tasks. Imported schedules start paused and run only
-              by hand until you set a time; turn the task off in Claude desktop so it does not run twice. Claude’s files
-              are not changed.
+              Copies the instructions of Claude desktop’s scheduled tasks. Imported automations start paused and run
+              only by hand until you set a time; turn the task off in Claude desktop so it does not run twice. Claude’s
+              files are not changed.
             </Trans>
           </DialogDescription>
         </DialogHeader>

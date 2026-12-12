@@ -17,7 +17,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   a 38px **title row** across the window, then the rail | thread splits | right panel (editor groups with the bottom
   panel under them) | full-height right sidebar. The title row holds the traffic lights, the sidebar toggle (⌥⌘B), the
   **tabs** and, on the right, Split (open a thread in a new split), Bottom panel (⌘J) and Right sidebar (⌘B). Tabs, in
-  order: the pinned **Inbox** tab with its count, one closable **page tab** per open page (Schedules, Skills, Memory,
+  order: the pinned **Inbox** tab with its count, one closable **page tab** per open page (Automations, Skills, Memory,
   Plugins), a divider, one closable **thread tab** per open thread (ring, project tile, title; right-click for the
   thread menu, middle-click closes) and + (new thread). The selected tab has a raised fill and a 2px top rule. A
   thread tab opens when its thread is shown; clicking it shows the thread in the focused split, or focuses the split
@@ -25,7 +25,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   closes that split; closing the only split's tab shows the neighbouring tab. ⌘1–⌘9 go to thread tab 1–9 and ⌘W
   closes the focused split, or the thread's tab when it is the only one. Tabs and their order are remembered.
   The **rail** (236px) at the left: search (⌘K, filters the rail's threads by title) and New thread; the sidebar items
-  (Inbox with its count, Threads, Schedules, then More); **Projects** with the project filter and Add project, each
+  (Inbox with its count, Threads, Automations, then More); **Projects** with the project filter and Add project, each
   project with its tile and name (click to collapse; hovering shows New thread and its menu: New thread, Pin to top,
   Collapse, Change image…, Detect icon again, Project settings…, Reveal in Finder, Remove…), its threads (ring,
   title, pull request number when linked, age; pinned first, sub-threads under their parent; hover for Snooze and
@@ -35,12 +35,12 @@ Chromium runtimes. One Tauri app cuts that memory.
   monitor (Activity monitor, Open ports and keep this Mac awake, with a dot while it holds), Environments, the update
   item while an update is pending, and Settings. ⌥⌘B collapses the rail to icons only (items, More, project tiles
   with a ring for the most urgent thread, footer). **Sidebar items** pinned by default are Inbox, Threads and
-  Schedules (Find sessions joins them when it exists); Memory, Skills and Plugins (and Pull requests once it is a
+  Automations (Find sessions joins them when it exists); Memory, Skills and Plugins (and Pull requests once it is a
   page) sit under **More**, a popover listing "Not in the sidebar" with each item's description and Pin, a note and
   Customize sidebar…. An unpinned item shows in the rail, with a pin button, while its page is open. Right-click an
   item for Open, Open in a new tab, Move up, Move down, Unpin from sidebar ("Moves it to More") and Customize
   sidebar…; items drag to reorder, and the Customize sidebar dialog pins, orders and resets them. Order and pins are
-  saved with the settings. Inbox, Schedules, Skills, Memory and Plugins are full pages right of the rail (⌥⌘1–⌥⌘6
+  saved with the settings. Inbox, Automations, Skills, Memory and Plugins are full pages right of the rail (⌥⌘1–⌥⌘6
   and the Go menu also open Threads), and leaving one returns to the same thread. The splits sit right of the rail,
   each with a header (project avatar, project / thread title, the thread card button when the card has no room, a
   close × on hover, right-click for the thread menu). There are as many splits as fit at 320px; an add that would
@@ -126,7 +126,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   Needs you plus unread), ⌥⌘2 or Go → Inbox open it too. The header reads "5 threads · 3 projects · 2 computers";
   once an environment is added a scope switch shows Everywhere, This Mac or one computer. Sections, across every
   project: **Needs you** (approvals, the agent's questions, failed turns not yet opened, with Mark all read on its
-  line), **Working**, **Done, unread** and **Up next** (the next three schedule runs, each opening its schedule).
+  line), **Working**, **Done, unread** and **Up next** (the next three automation runs, each opening its automation).
   A row shows the status ring, project tile, project, agent (or "sub-thread") and branch, age, the title, then the
   pending item: "APPROVAL Run `npm test`" with Allow once, Allow for this thread (agents that support it), Deny and
   Open thread; "QUESTION …" with one button per choice when it is a single one-choice question of up to four
@@ -293,21 +293,21 @@ Chromium runtimes. One Tauri app cuts that memory.
   name is taken. Install puts each into `.agents/skills/<name>` of the home folder or project with a relative link
   from `.claude/skills/<name>` (none when `.claude/skills` already links to `.agents/skills`); a taken name asks to
   Replace (the old folder goes to the Trash) or Cancel. Remote environments' skills are not shown.
-- **Schedules** (spec `desktop/0055`): own scheduler with a menu bar icon (closing the window keeps them running; the
-  icon shows the Needs you count and lists those threads, each opening its thread, plus Open Inbox). The Schedules
-  page has the schedule cards in its left sidebar (Import from Claude and New schedule above them) and one rounded
-  card on the right: the open schedule with **Detail** (description, next run, folder, Run on, repeat, agent, model,
+- **Automations** (spec `desktop/0055`): own scheduler with a menu bar icon (closing the window keeps them running; the
+  icon shows the Needs you count and lists those threads, each opening its thread, plus Open Inbox). The Automations
+  page has the automation cards in its left sidebar (Import from Claude and New automation above them) and one rounded
+  card on the right: the open automation with **Detail** (description, next run, folder, Run on, repeat, agent, model,
   access, the instructions as Markdown, Suggest improvements after each run, the proposal diff to Apply or Discard)
   and **History** (runs newest first with status, ran late, skipped reason and environment). Clicking a run opens the
   **run card** beside it, a full thread view with the composer that is not a split; the divider resizes and the
-  widths, open schedule, tab and run are remembered. Schedule runs never join the thread list, splits or project
+  widths, open automation, tab and run are remembered. Automation runs never join the thread list, splits or project
   filters; Inbox lists one only while it needs the user (an approval, a question, a failure not yet opened), and it or
-  its notification opens the run card. One dialog creates and edits a schedule (File → New Schedule… opens it): Use
+  its notification opens the run card. One dialog creates and edits an automation (File → New Automation… opens it): Use
   template (six built-in templates), any folder (projects as shortcuts, Choose folder…, or a new scratch folder each
   run; never tied to a project), Run on (This Mac or a connected environment, mirrored and synced back as in spec
   `_root/0048`; offline when due skips the run "Environment offline"), agent, model, access and repeat. "Improve from
-  this run" starts a hidden one-off agent turn in the schedule folder that proposes new instructions; there is no
-  schedule chat. Claude desktop scheduled tasks import paused.
+  this run" starts a hidden one-off agent turn in the automation folder that proposes new instructions; there is no
+  automation chat. Claude desktop scheduled tasks import paused.
 - **Terminal**: PTY tabs per project, numbered Terminal 1, 2, 3 within the project and renumbered as tabs close;
   rename by double-click or the tab's right-click menu (an empty name brings the number back); a tab opened to run
   one command (a project script) is named after it (spec `desktop/ui/0007`). Warp-style ghost suggestions from a per-project
@@ -364,7 +364,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   minutes, 1 minute by default), and Advanced: Use GPU for Whisper and Keep model loaded (5, 15, 60 minutes or
   Always);
   confirmations, hold ⌘Q to quit, keep this Mac awake while agents are working (off by default; `caffeinate -i` while
-  any local thread or schedule run is in a turn, released when all are idle or on quit, also a switch in the
+  any local thread or automation run is in a turn, released when all are idle or on quit, also a switch in the
   rail footer's Activity monitor menu, which shows a dot while it holds, spec `desktop/0054`); Threads holds new thread defaults (agent,
   model, effort, access, project), snooze options, the fallback chain (an ordered list of accounts a thread moves
   along at a usage limit, each at its default or a picked model; a new thread whose account is out of usage starts on
@@ -451,14 +451,14 @@ Chromium runtimes. One Tauri app cuts that memory.
   **App → Usage** shows the desktop's usage dashboard: **Usage** (24h, 7d, 30d or 90d; cost at full API rates or
   tokens; a bar chart; each provider's share) and **Limits** (each account's session and weekly windows with percent
   left, pace and time to reset).
-  The phone app has a native tab bar with **Threads**, **Inbox**, **Schedules** and **Pulls**, and a separate
+  The phone app has a native tab bar with **Threads**, **Inbox**, **Automations** and **Pulls**, and a separate
   **New thread** button at its end (a round Liquid Glass button on iOS 26, a fifth item on Android) that opens the new
   thread sheet; it always opens on Threads (spec `native/0044`). **Inbox** (`inbox.v1`) lists the desktop Inbox's
   Needs you, Working and Unread groups live, with the Inbox count as the tab's badge; a swipe or a long press marks a
-  row read or unread. **Schedules** (`schedules.v1`) lists each schedule's name, next run, Active or Paused and a dot
-  for an unseen run; a schedule opens its History (date, status, duration), a run opens in the thread chat with its
-  composer, and a native menu runs it now, pauses or resumes it. Schedules are created and edited on the desktop only,
-  and schedule runs stay out of the phone's Threads tab. A tab whose capability the desktop doesn't list is hidden.
+  row read or unread. **Automations** (`schedules.v1`) lists each automation's name, next run, Active or Paused and a dot
+  for an unseen run; an automation opens its History (date, status, duration), a run opens in the thread chat with its
+  composer, and a native menu runs it now, pauses or resumes it. Automations are created and edited on the desktop only,
+  and automation runs stay out of the phone's Threads tab. A tab whose capability the desktop doesn't list is hidden.
   **Pulls** (spec `_root/0045`, `pullRequests.v1`) lists the GitHub pull requests of the desktop's projects and its
   environments' projects, read with the desktop's `gh`: each row shows the project, title, number, author, labels,
   updated time, checks and review state; pull to refresh, scroll for more; native filter chips **Filters** (project),

@@ -37,8 +37,8 @@ export const PAGES = [
   },
   {
     id: 'schedules',
-    label: msg`Schedules`,
-    title: msg`Go to Schedules`,
+    label: msg`Automations`,
+    title: msg`Go to Automations`,
     icon: ClockIcon,
     command: 'view.schedules',
     path: '/schedules'

@@ -273,8 +273,8 @@ msgid "#{number} by {author}"
 msgstr "#{number} von {author}"
 
 #: src/features/settings/server-settings.tsx:88
-msgid "A finished schedule run moves to Settled."
-msgstr "Ein beendeter Zeitplanlauf wandert zu Erledigt."
+msgid "A finished automation run moves to Settled."
+msgstr "Ein beendeter Automatisierungslauf wandert zu Erledigt."
 
 #: src/app/settings/organization.tsx:18
 msgid "A heading for each project."
@@ -472,6 +472,32 @@ msgstr "Automatisch erledigen"
 #: src/features/settings/server-settings.tsx:79
 msgid "Auto-settle inactive threads"
 msgstr "Inaktive Threads automatisch erledigen"
+
+#: src/app/schedule/[scheduleId].tsx:155
+msgid "Automation"
+msgstr "Automatisierung"
+
+#: src/app/(main)/schedules.tsx:66
+#: src/app/schedule/[scheduleId].tsx:160
+msgid "Automation actions"
+msgstr "Automatisierungsaktionen"
+
+#: src/app/thread/[threadId]/index.tsx:208
+#: src/features/threads/thread-row.tsx:139
+msgid "Automation run"
+msgstr "Automatisierungslauf"
+
+#: src/app/(main)/_layout.tsx:30
+msgid "Automations"
+msgstr "Automatisierungen"
+
+#: src/app/(main)/schedules.tsx:123
+msgid "Automations are made on the desktop, in its Automations page. They show here to watch and run."
+msgstr "Automatisierungen legst du am Desktop auf seiner Seite Automatisierungen an. Hier siehst du sie und kannst sie ausführen."
+
+#: src/app/(main)/schedules.tsx:112
+msgid "Automations need a newer desktop app"
+msgstr "Automatisierungen brauchen eine neuere Desktop-App"
 
 #: src/components/screen-header.tsx:40
 #: src/features/settings/settings-page.tsx:22
@@ -818,8 +844,8 @@ msgid "Could not attach the photo"
 msgstr "Foto konnte nicht angehängt werden"
 
 #: src/features/schedules/schedule-menu.tsx:39
-msgid "Could not change the schedule"
-msgstr "Der Zeitplan konnte nicht geändert werden"
+msgid "Could not change the automation"
+msgstr "Die Automatisierung konnte nicht geändert werden"
 
 #: src/features/settings/server-settings.tsx:119
 msgid "Could not change the setting"
@@ -890,8 +916,8 @@ msgid "Could not refresh; showing the last values read."
 msgstr "Aktualisieren fehlgeschlagen; es werden die zuletzt gelesenen Werte gezeigt."
 
 #: src/features/schedules/schedule-menu.tsx:28
-msgid "Could not run the schedule"
-msgstr "Der Zeitplan konnte nicht ausgeführt werden"
+msgid "Could not run the automation"
+msgstr "Die Automatisierung konnte nicht ausgeführt werden"
 
 #: src/app/settings/provider-accounts.tsx:49
 msgid "Could not sign out"
@@ -1367,6 +1393,10 @@ msgstr "Limits erscheinen für Claude- und Codex-Konten, die am Desktop angemeld
 msgid "Listed"
 msgstr "Aufgelistet"
 
+#: src/app/(main)/schedules.tsx:118
+msgid "Loading automations…"
+msgstr "Automatisierungen werden geladen…"
+
 #: src/app/thread/[threadId]/files.tsx:208
 msgid "Loading files…"
 msgstr "Dateien werden geladen…"
@@ -1382,10 +1412,6 @@ msgstr "Pull Request wird geladen…"
 #: src/app/(main)/pulls.tsx:241
 msgid "Loading pull requests…"
 msgstr "Pull Requests werden geladen…"
-
-#: src/app/(main)/schedules.tsx:118
-msgid "Loading schedules…"
-msgstr "Zeitpläne werden geladen…"
 
 #: src/app/thread/[threadId]/diff.tsx:96
 msgid "Loading the diff…"
@@ -1588,6 +1614,10 @@ msgstr "Keine aktiven Threads passen zu diesen Filtern."
 msgid "No archived threads"
 msgstr "Keine archivierten Threads"
 
+#: src/app/(main)/schedules.tsx:122
+msgid "No automations yet"
+msgstr "Noch keine Automatisierungen"
+
 #: src/app/thread/[threadId]/changes.tsx:78
 msgid "No changes"
 msgstr "Keine Änderungen"
@@ -1658,10 +1688,6 @@ msgstr "Auf diesem Desktop gibt es noch keine Projekte. Füge eins in Mood Code 
 #: src/app/schedule/[scheduleId].tsx:134
 msgid "No runs yet"
 msgstr "Noch keine Durchläufe"
-
-#: src/app/(main)/schedules.tsx:122
-msgid "No schedules yet"
-msgstr "Noch keine Zeitpläne"
 
 #: src/app/thread/[threadId]/index.tsx:75
 msgid "No shells are open for {projectName} yet."
@@ -2191,32 +2217,6 @@ msgstr "QR-Code scannen"
 msgid "Scan the code on your computer again."
 msgstr "Scanne den Code auf deinem Computer erneut."
 
-#: src/app/schedule/[scheduleId].tsx:155
-msgid "Schedule"
-msgstr "Zeitplan"
-
-#: src/app/(main)/schedules.tsx:66
-#: src/app/schedule/[scheduleId].tsx:160
-msgid "Schedule actions"
-msgstr "Zeitplan-Aktionen"
-
-#: src/app/thread/[threadId]/index.tsx:208
-#: src/features/threads/thread-row.tsx:139
-msgid "Schedule run"
-msgstr "Zeitplan-Durchlauf"
-
-#: src/app/(main)/_layout.tsx:30
-msgid "Schedules"
-msgstr "Zeitpläne"
-
-#: src/app/(main)/schedules.tsx:123
-msgid "Schedules are made on the desktop, in its Schedules page. They show here to watch and run."
-msgstr "Zeitpläne legst du am Desktop auf seiner Seite Zeitpläne an. Hier siehst du sie und kannst sie ausführen."
-
-#: src/app/(main)/schedules.tsx:112
-msgid "Schedules need a newer desktop app"
-msgstr "Zeitpläne brauchen eine neuere Desktop-App"
-
 #: src/app/settings/archived.tsx:140
 msgid "Search archived threads"
 msgstr "Archivierte Threads durchsuchen"
@@ -2290,8 +2290,8 @@ msgid "Settle"
 msgstr "Erledigen"
 
 #: src/features/settings/server-settings.tsx:87
-msgid "Settle finished schedule runs"
-msgstr "Beendete Zeitplanläufe erledigen"
+msgid "Settle finished automation runs"
+msgstr "Beendete Automatisierungsläufe erledigen"
 
 #: src/features/threads/thread-actions.ts:24
 msgid "Settle this thread?"
@@ -2893,13 +2893,13 @@ msgstr "Ungelesen"
 msgid "Up"
 msgstr "Nach oben"
 
+#: src/app/(main)/schedules.tsx:113
+msgid "Update Mood Code on the computer to see its automations here."
+msgstr "Aktualisiere Mood Code auf dem Computer, um seine Automatisierungen hier zu sehen."
+
 #: src/app/(main)/inbox.tsx:75
 msgid "Update Mood Code on the computer to see its Inbox here."
 msgstr "Aktualisiere Mood Code auf dem Computer, um seinen Eingang hier zu sehen."
-
-#: src/app/(main)/schedules.tsx:113
-msgid "Update Mood Code on the computer to see its schedules here."
-msgstr "Aktualisiere Mood Code auf dem Computer, um seine Zeitpläne hier zu sehen."
 
 #: src/app/(main)/pulls.tsx:226
 msgid "Update Mood Code on the computer to see pull requests here."

@@ -129,7 +129,7 @@ export const pickFolder = async () => {
   const selected = await open({
     directory: true,
     multiple: false,
-    title: t`Folder the schedule runs in`
+    title: t`Folder the automation runs in`
   })
   return typeof selected === 'string' ? selected : null
 }
@@ -310,7 +310,7 @@ const startRun = async (scheduleId: string, request: RunRequest) => {
   const { instances } = useProviders.getState()
   const instance = instances.find((entry) => entry.id === schedule.choice.instanceId)
   if (!instance && instances.length > 0) {
-    failRun(schedule, request, t`Its provider instance was deleted; edit the schedule to pick another`)
+    failRun(schedule, request, t`Its provider instance was deleted; edit the automation to pick another`)
     return null
   }
   if (instance?.enabled === false) {
@@ -600,7 +600,7 @@ export const deleteSchedule = async (id: string) => {
     await ipc.scheduleRemove(id)
   } catch (error) {
     const detail = String(error)
-    toast.error(t`Could not remove the schedule folder: ${detail}`)
+    toast.error(t`Could not remove the automation folder: ${detail}`)
   }
 }
 

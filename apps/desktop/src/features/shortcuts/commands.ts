@@ -85,7 +85,7 @@ registerCommands([
   },
   {
     id: 'schedules.new',
-    title: msg`New schedule`,
+    title: msg`New automation`,
     category: 'General',
     defaultKeys: null,
     when: 'always',

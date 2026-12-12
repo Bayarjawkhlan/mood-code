@@ -116,7 +116,7 @@ export const InboxList = ({ inbox, upcoming, now, selectedId, onSelect, onOpen }
             </span>
             <span aria-hidden className='mx-2 h-px flex-1 bg-line' />
           </h2>
-          <ul aria-label={t`Upcoming schedule runs`}>
+          <ul aria-label={t`Upcoming automation runs`}>
             {upcoming.map((run) => (
               <li key={run.scheduleId}>
                 <button

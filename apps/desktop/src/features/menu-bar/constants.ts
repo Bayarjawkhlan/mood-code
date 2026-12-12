@@ -48,7 +48,7 @@ export const MENUS: ReadonlyArray<MenuDef> = [
       command(msg`New Thread`, 'thread.new'),
       command(msg`New Thread Without Project`, 'thread.newWithoutProject'),
       command(msg`Add Project…`, 'general.addProject'),
-      command(msg`New Schedule…`, 'schedules.new'),
+      command(msg`New Automation…`, 'schedules.new'),
       command(msg`Install Skill from Link…`, 'skills.installFromLink'),
       SEPARATOR,
       command(msg`Save`, 'editor.save'),

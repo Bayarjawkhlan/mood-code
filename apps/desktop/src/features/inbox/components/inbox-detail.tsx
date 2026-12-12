@@ -60,7 +60,7 @@ const Detail = ({ entry, now, onOpen }: InboxDetailProps & { entry: InboxEntry }
   const projectName =
     scheduleId === null
       ? withEnvironment(project?.name ?? t`No project`, thread.environmentId, environments)
-      : (scheduleName ?? t`Deleted schedule`)
+      : (scheduleName ?? t`Deleted automation`)
   const kicker = question ? t`${agent} asks` : approval ? t`${agent} needs approval` : reasonLabel(reason)
   const turn = turnCount(thread.items)
   const age = timeAgo(lastActivityAt(thread), now)

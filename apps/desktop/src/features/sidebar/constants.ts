@@ -64,7 +64,7 @@ export const NAV_ITEMS = [
   {
     id: 'schedules',
     page: 'schedules',
-    label: msg`Schedules`,
+    label: msg`Automations`,
     description: msg`Prompts that run on a timer`,
     icon: ClockIcon,
     pinned: true,

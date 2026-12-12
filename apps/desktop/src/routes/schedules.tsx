@@ -77,10 +77,10 @@ function Page() {
                         <ClockIcon />
                       </EmptyMedia>
                       <EmptyTitle>
-                        <Trans>No schedule open</Trans>
+                        <Trans>No automation open</Trans>
                       </EmptyTitle>
                       <EmptyDescription>
-                        <Trans>Create a schedule, or start from a template, with the buttons on the left.</Trans>
+                        <Trans>Create an automation, or start from a template, with the buttons on the left.</Trans>
                       </EmptyDescription>
                     </EmptyHeader>
                   </Empty>

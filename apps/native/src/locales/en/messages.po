@@ -273,8 +273,8 @@ msgid "#{number} by {author}"
 msgstr "#{number} by {author}"
 
 #: src/features/settings/server-settings.tsx:88
-msgid "A finished schedule run moves to Settled."
-msgstr "A finished schedule run moves to Settled."
+msgid "A finished automation run moves to Settled."
+msgstr "A finished automation run moves to Settled."
 
 #: src/app/settings/organization.tsx:18
 msgid "A heading for each project."
@@ -472,6 +472,32 @@ msgstr "Auto-settle"
 #: src/features/settings/server-settings.tsx:79
 msgid "Auto-settle inactive threads"
 msgstr "Auto-settle inactive threads"
+
+#: src/app/schedule/[scheduleId].tsx:155
+msgid "Automation"
+msgstr "Automation"
+
+#: src/app/(main)/schedules.tsx:66
+#: src/app/schedule/[scheduleId].tsx:160
+msgid "Automation actions"
+msgstr "Automation actions"
+
+#: src/app/thread/[threadId]/index.tsx:208
+#: src/features/threads/thread-row.tsx:139
+msgid "Automation run"
+msgstr "Automation run"
+
+#: src/app/(main)/_layout.tsx:30
+msgid "Automations"
+msgstr "Automations"
+
+#: src/app/(main)/schedules.tsx:123
+msgid "Automations are made on the desktop, in its Automations page. They show here to watch and run."
+msgstr "Automations are made on the desktop, in its Automations page. They show here to watch and run."
+
+#: src/app/(main)/schedules.tsx:112
+msgid "Automations need a newer desktop app"
+msgstr "Automations need a newer desktop app"
 
 #: src/components/screen-header.tsx:40
 #: src/features/settings/settings-page.tsx:22
@@ -818,8 +844,8 @@ msgid "Could not attach the photo"
 msgstr "Could not attach the photo"
 
 #: src/features/schedules/schedule-menu.tsx:39
-msgid "Could not change the schedule"
-msgstr "Could not change the schedule"
+msgid "Could not change the automation"
+msgstr "Could not change the automation"
 
 #: src/features/settings/server-settings.tsx:119
 msgid "Could not change the setting"
@@ -890,8 +916,8 @@ msgid "Could not refresh; showing the last values read."
 msgstr "Could not refresh; showing the last values read."
 
 #: src/features/schedules/schedule-menu.tsx:28
-msgid "Could not run the schedule"
-msgstr "Could not run the schedule"
+msgid "Could not run the automation"
+msgstr "Could not run the automation"
 
 #: src/app/settings/provider-accounts.tsx:49
 msgid "Could not sign out"
@@ -1367,6 +1393,10 @@ msgstr "Limits show for Claude and Codex accounts that are signed in on the desk
 msgid "Listed"
 msgstr "Listed"
 
+#: src/app/(main)/schedules.tsx:118
+msgid "Loading automations…"
+msgstr "Loading automations…"
+
 #: src/app/thread/[threadId]/files.tsx:208
 msgid "Loading files…"
 msgstr "Loading files…"
@@ -1382,10 +1412,6 @@ msgstr "Loading pull request…"
 #: src/app/(main)/pulls.tsx:241
 msgid "Loading pull requests…"
 msgstr "Loading pull requests…"
-
-#: src/app/(main)/schedules.tsx:118
-msgid "Loading schedules…"
-msgstr "Loading schedules…"
 
 #: src/app/thread/[threadId]/diff.tsx:96
 msgid "Loading the diff…"
@@ -1588,6 +1614,10 @@ msgstr "No active threads match these filters."
 msgid "No archived threads"
 msgstr "No archived threads"
 
+#: src/app/(main)/schedules.tsx:122
+msgid "No automations yet"
+msgstr "No automations yet"
+
 #: src/app/thread/[threadId]/changes.tsx:78
 msgid "No changes"
 msgstr "No changes"
@@ -1658,10 +1688,6 @@ msgstr "No projects on this desktop yet. Add one in Mood Code on the desktop."
 #: src/app/schedule/[scheduleId].tsx:134
 msgid "No runs yet"
 msgstr "No runs yet"
-
-#: src/app/(main)/schedules.tsx:122
-msgid "No schedules yet"
-msgstr "No schedules yet"
 
 #: src/app/thread/[threadId]/index.tsx:75
 msgid "No shells are open for {projectName} yet."
@@ -2191,32 +2217,6 @@ msgstr "Scan QR code"
 msgid "Scan the code on your computer again."
 msgstr "Scan the code on your computer again."
 
-#: src/app/schedule/[scheduleId].tsx:155
-msgid "Schedule"
-msgstr "Schedule"
-
-#: src/app/(main)/schedules.tsx:66
-#: src/app/schedule/[scheduleId].tsx:160
-msgid "Schedule actions"
-msgstr "Schedule actions"
-
-#: src/app/thread/[threadId]/index.tsx:208
-#: src/features/threads/thread-row.tsx:139
-msgid "Schedule run"
-msgstr "Schedule run"
-
-#: src/app/(main)/_layout.tsx:30
-msgid "Schedules"
-msgstr "Schedules"
-
-#: src/app/(main)/schedules.tsx:123
-msgid "Schedules are made on the desktop, in its Schedules page. They show here to watch and run."
-msgstr "Schedules are made on the desktop, in its Schedules page. They show here to watch and run."
-
-#: src/app/(main)/schedules.tsx:112
-msgid "Schedules need a newer desktop app"
-msgstr "Schedules need a newer desktop app"
-
 #: src/app/settings/archived.tsx:140
 msgid "Search archived threads"
 msgstr "Search archived threads"
@@ -2290,8 +2290,8 @@ msgid "Settle"
 msgstr "Settle"
 
 #: src/features/settings/server-settings.tsx:87
-msgid "Settle finished schedule runs"
-msgstr "Settle finished schedule runs"
+msgid "Settle finished automation runs"
+msgstr "Settle finished automation runs"
 
 #: src/features/threads/thread-actions.ts:24
 msgid "Settle this thread?"
@@ -2893,13 +2893,13 @@ msgstr "Unread"
 msgid "Up"
 msgstr "Up"
 
+#: src/app/(main)/schedules.tsx:113
+msgid "Update Mood Code on the computer to see its automations here."
+msgstr "Update Mood Code on the computer to see its automations here."
+
 #: src/app/(main)/inbox.tsx:75
 msgid "Update Mood Code on the computer to see its Inbox here."
 msgstr "Update Mood Code on the computer to see its Inbox here."
-
-#: src/app/(main)/schedules.tsx:113
-msgid "Update Mood Code on the computer to see its schedules here."
-msgstr "Update Mood Code on the computer to see its schedules here."
 
 #: src/app/(main)/pulls.tsx:226
 msgid "Update Mood Code on the computer to see pull requests here."

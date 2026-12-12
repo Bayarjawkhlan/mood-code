@@ -64,7 +64,7 @@ export const InboxRow = memo(({ entry, now, isSelected, onSelect, onOpen }: Inbo
   const projectName =
     scheduleId === null
       ? withEnvironment(project?.name ?? t`No project`, thread.environmentId, environments)
-      : (scheduleName ?? t`Deleted schedule`)
+      : (scheduleName ?? t`Deleted automation`)
   const approval = reason === 'approval' ? approvals[0] : undefined
   const question = reason === 'question' ? questions[0] : undefined
   const ring = threadRingState(thread, reason === 'approval' || reason === 'question')
@@ -96,7 +96,7 @@ export const InboxRow = memo(({ entry, now, isSelected, onSelect, onOpen }: Inbo
               {scheduleId === null ? (
                 <ProjectAvatar project={project} size='sm' />
               ) : (
-                <ClockIcon role='img' aria-label={t`Schedule run`} className='size-3.5 shrink-0' />
+                <ClockIcon role='img' aria-label={t`Automation run`} className='size-3.5 shrink-0' />
               )}
               <span className='min-w-0 truncate text-fg2'>{projectName}</span>
               <Dot />

@@ -89,7 +89,7 @@ a blue dot until opened.
 and their threads, the computers, the usage meter and the footer buttons. Collapsed, it shows icons only. Not the
 prompt rail, which belongs to a thread.
 
-**Sidebar item**: one **page** link in the **rail**: Inbox, Threads, Schedules, Memory, Skills or Plugins. A
+**Sidebar item**: one **page** link in the **rail**: Inbox, Threads, Automations, Memory, Skills or Plugins. A
 **pinned** item shows in the rail; the others are under **More**.
 
 **More**: the rail item whose popover lists the sidebar items that are not pinned, each with Pin.
@@ -97,7 +97,7 @@ prompt rail, which belongs to a thread.
 **Tab**: one entry in the title row: the Inbox tab, a **page** tab or a **thread** tab. A thread tab stays until
 closed; the **splits** show the focused tab's thread beside others.
 
-**Page**: Threads, Inbox, Schedules, Skills, Memory or Plugins. Threads shows the splits; the other pages fill the
+**Page**: Threads, Inbox, Automations, Skills, Memory or Plugins. Threads shows the splits; the other pages fill the
 window right of the rail on their own.
 
 **Activity monitor**: the panel showing how much memory and CPU Mood Code, its agents and its terminals use on this
@@ -157,17 +157,17 @@ sidebar's header, the rightmost editor group's tab row, the bottom panel's tab r
 **Editor group**: one side of the editor panel, with its own row of tabs; the editor has one or two. Not a split:
 splits hold threads, editor groups hold files.
 
-**Schedule**: saved instructions an agent runs on its own at set times (or by hand) in a chosen folder, on this Mac
+**Automation**: saved instructions an agent runs on its own at set times (or by hand) in a chosen folder, on this Mac
 or another **environment**. It has a history of runs. A folder only gives the run its files; it does not tie the
-run to a project.
+run to a project. Avoid: schedule, routine. Code ids, routes and stored keys stay `schedules`.
 
-**Schedule run**: one thread started by a schedule; listed only in that schedule's history, never in the rail,
+**Automation run**: one thread started by an automation; listed only in that automation's history, never in the rail,
 and in the **Inbox** only while it needs the user. Opened in a **run card**, which is not a split.
 
-**Run card**: the card beside the open schedule on the Schedules **page** that shows one **schedule run**, headed by
+**Run card**: the card beside the open automation on the Automations **page** that shows one **automation run**, headed by
 its date and time. It cannot be split or dragged. Avoid: run split, thread detail.
 
-**Template**: a ready-made **schedule** the user picks when creating one.
+**Template**: a ready-made **automation** the user picks when creating one.
 
 **Memory vault**: small Markdown notes Mood Code keeps about the user and each project (`~/.mood-code/vault/`), listed
 by label in index files; threads get the labels and read whole notes only when needed.
@@ -209,7 +209,7 @@ thread of a project on this Mac can run its turns there, on a mirror of the proj
 files, can show here too. Not a **Paired device**: a phone drives environments, it never is one.
 
 **Phone app**: Mood Code on an iPhone or Android phone. Once paired, it lists and drives the desktop's threads,
-terminals and project files, and shows the desktop's **Inbox** and **Schedules** as tabs. "Native" names only its
+terminals and project files, and shows the desktop's **Inbox** and **Automations** as tabs. "Native" names only its
 folder and package, and "mobile app" is not a term.
 
 **Pairing**: adding a paired device: the phone scans a single-use QR code from Settings → Devices (valid 5 minutes),

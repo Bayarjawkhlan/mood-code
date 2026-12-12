@@ -17,17 +17,17 @@ export const SchedulesSidebar = ({ openScheduleId, onImport }: SchedulesSidebarP
     <div className='flex min-h-0 flex-1 flex-col'>
       <header className='flex h-9 shrink-0 items-center gap-1 pr-2 pl-3'>
         <h1 className='flex-1 truncate text-[13px] font-medium'>
-          <Trans>Schedules</Trans>
+          <Trans>Automations</Trans>
         </h1>
         <IconTooltip label={t`Import from Claude`}>
           <button type='button' aria-label={t`Import from Claude`} onClick={onImport} className='icon-action'>
             <DownloadIcon />
           </button>
         </IconTooltip>
-        <IconTooltip label={t`New schedule`}>
+        <IconTooltip label={t`New automation`}>
           <button
             type='button'
-            aria-label={t`New schedule`}
+            aria-label={t`New automation`}
             onClick={() => setCreateOpen(true)}
             className='icon-action'
           >
@@ -42,18 +42,18 @@ export const SchedulesSidebar = ({ openScheduleId, onImport }: SchedulesSidebarP
               <ClockIcon />
             </EmptyMedia>
             <EmptyTitle className='text-[13px]'>
-              <Trans>No schedules yet</Trans>
+              <Trans>No automations yet</Trans>
             </EmptyTitle>
             <EmptyDescription className='text-xs'>
               <Trans>
-                A schedule runs an agent on its own at set times, like a morning summary or a nightly check.
+                An automation runs an agent on its own at set times, like a morning summary or a nightly check.
               </Trans>
             </EmptyDescription>
           </EmptyHeader>
           <EmptyContent className='gap-1.5'>
             <Button size='sm' onClick={() => setCreateOpen(true)}>
               <PlusIcon />
-              <Trans>New schedule</Trans>
+              <Trans>New automation</Trans>
             </Button>
             <Button size='sm' variant='ghost' onClick={() => setCreateOpen(true, true)}>
               <LayoutTemplateIcon />
@@ -62,7 +62,10 @@ export const SchedulesSidebar = ({ openScheduleId, onImport }: SchedulesSidebarP
           </EmptyContent>
         </Empty>
       ) : (
-        <ul aria-label={t`Schedules`} className='flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-2 pt-1 pb-2.5'>
+        <ul
+          aria-label={t`Automations`}
+          className='flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto px-2 pt-1 pb-2.5'
+        >
           {schedules.map((schedule) => (
             <ScheduleCard key={schedule.id} schedule={schedule} isOpen={schedule.id === openScheduleId} />
           ))}

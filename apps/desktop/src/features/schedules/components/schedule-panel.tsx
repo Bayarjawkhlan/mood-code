@@ -59,9 +59,9 @@ export const SchedulePanel = ({ schedule, view }: SchedulePanelProps) => {
           </button>
         </IconTooltip>
         <DropdownMenu>
-          <IconTooltip label={t`Schedule actions`}>
+          <IconTooltip label={t`Automation actions`}>
             <DropdownMenuTrigger asChild>
-              <button type='button' aria-label={t`Schedule actions`} className='icon-action'>
+              <button type='button' aria-label={t`Automation actions`} className='icon-action'>
                 <EllipsisIcon />
               </button>
             </DropdownMenuTrigger>

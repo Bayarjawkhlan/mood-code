@@ -33,7 +33,7 @@ export const RunCard = ({ run, onClose }: RunCardProps) => {
 
   const when = formatDateTime(run.startedAt)
   return (
-    <section aria-label={t`Schedule run from ${when}`} className='flex h-full min-w-0 flex-col'>
+    <section aria-label={t`Automation run from ${when}`} className='flex h-full min-w-0 flex-col'>
       <header className='flex h-11 shrink-0 items-center gap-2 border-b pr-2 pl-4'>
         <RunStatusIcon run={run} needsYou={needsYou} />
         <h2 className='min-w-0 truncate text-[13px] font-medium'>{when}</h2>

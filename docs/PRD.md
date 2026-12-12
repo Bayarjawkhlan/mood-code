@@ -39,7 +39,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   Customize sidebar…. An unpinned item shows in the rail, with a pin button, while its page is open. Right-click an
   item for Open, Open in a new tab, Move up, Move down, Unpin from sidebar ("Moves it to More") and Customize
   sidebar…; items drag to reorder, and the Customize sidebar dialog pins, orders and resets them. Order and pins are
-  saved with the settings. Inbox, Automations, Skills, Memory, Plugins, Pull requests and Usage are full pages right of
+  saved with the settings. Inbox, Automations, Skills, Memory, Plugins, Pull requests, Usage and Settings are full pages right of
   the rail (⌥⌘1–⌥⌘8 and the Go menu also open Threads), and leaving one returns to the same thread. The splits sit right of the rail,
   each with a header (project avatar, project / thread title, the thread card button when the card has no room, a
   close × on hover, right-click for the thread menu). There are as many splits as fit at 320px; an add that would
@@ -359,9 +359,15 @@ Chromium runtimes. One Tauri app cuts that memory.
   and every icon-only button shows its name and current keys in a tooltip. ⌃⌘E opens the IDE window. A shortcut can be two steps, VS Code style
   (⌘R then W, spec `desktop/ui/0005`): a corner hint waits for the second key, Escape cancels, and the menu bar shows such
   keys in the item title.
-- **Settings** (spec `desktop/0059`): five groups, Agents (Threads, Providers, Memory, Usage, Archive), Workspace
-  (Projects, Worktrees, Source control, Simulators), Editor & terminal (Editor, Diffs, Terminal), Interface (General,
-  Appearance, Chat, Notifications, Keybindings, Voice) and System (Permissions, Devices, Environments, About);
+- **Settings** (specs `desktop/0059`, `desktop/0077`): a closable page tab (⌘, opens it and focuses Search settings)
+  with its own column: Search settings, then five groups, Agents (Threads, Providers, Usage, Memory, Permissions),
+  Workspace (Projects, Worktrees, Source control, Archive), Editing (Editor, Diffs, Terminal, Simulators), App
+  (General, Appearance, Chat, Notifications, Keybindings, Voice) and Connections (Devices, Environments), and About on
+  its own. Each section has a title, a one-line description and hairline rows under small uppercase group headings;
+  short choices are segmented controls, the access level is four cards with notch glyphs, Projects lists the projects
+  beside the picked one's settings, Notifications is a table of events with their rings, Appearance a grid of theme
+  previews (Dark, Light, Custom with Add theme and Create theme) and Keybindings a table filtered by category or by
+  changed shortcuts;
   Permissions lists only the running OS's permissions (macOS: microphone, camera, screen recording, accessibility,
   Full Disk Access, automation, local network; Windows: microphone, camera, firewall, Developer Mode; Linux:
   microphone, screen capture, the Android emulator's `kvm` access, firewall), each with what needs it, Granted, Not

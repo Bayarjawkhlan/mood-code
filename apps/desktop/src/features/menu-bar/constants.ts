@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
-import { PAGES } from '@/features/shell/constants'
+import { GO_PAGES } from '@/features/shell/constants'
 import { THREAD_JUMP_COUNT } from '@/features/shortcuts/constants'
 import type { NativeMenuItem } from '@/lib/ipc'
 import type { MenuDef, MenuItemDef } from './types'
@@ -131,7 +131,7 @@ export const MENUS: ReadonlyArray<MenuDef> = [
     title: msg`Go`,
     role: null,
     items: [
-      ...PAGES.map((page) => command(page.label, page.command)),
+      ...GO_PAGES.map((page) => command(page.label, page.command)),
       SEPARATOR,
       command(msg`Back`, 'view.back'),
       command(msg`Forward`, 'view.forward'),

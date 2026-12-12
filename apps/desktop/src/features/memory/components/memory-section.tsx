@@ -8,7 +8,6 @@ import { revealInFinder } from '@/features/files/utils'
 import { useProviders } from '@/features/models/store'
 import { SettingsRowFrame } from '@/features/settings/components/settings-card'
 import { CHEAPEST_MODEL } from '@/features/settings/constants'
-import { useSettingsDialog } from '@/features/settings/store'
 import { openPage } from '@/features/shell/utils'
 import { ipc } from '@/lib/ipc'
 import { BrainIcon, FolderOpenIcon } from 'lucide-react'
@@ -43,7 +42,6 @@ export const MemorySection = () => {
   }, [vaultDir])
 
   const handleOpenPage = () => {
-    useSettingsDialog.getState().close()
     openPage('memory', navigate)
   }
 
@@ -54,7 +52,7 @@ export const MemorySection = () => {
 
   return (
     <div className='flex flex-col gap-6'>
-      <div className='divide-y rounded-lg border bg-card'>
+      <div className='settings-rows'>
         <SettingsRowFrame
           id='memory-enabled'
           title={t`Use Mood Code memory`}
@@ -108,7 +106,7 @@ export const MemorySection = () => {
         </SettingsRowFrame>
       </div>
 
-      <div className='divide-y rounded-lg border bg-card'>
+      <div className='settings-rows'>
         <SettingsRowFrame
           id='memory-page'
           title={t`Notes`}

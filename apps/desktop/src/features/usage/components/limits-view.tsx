@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { Button } from '@/components/ui/button'
 import { useProviders } from '@/features/models/store'
 import { formatAge, formatDuration, isSignedIn, percentLeft, windowLength, windowTitle } from '@/features/models/utils'
-import { useSettings, useSettingsDialog } from '@/features/settings/store'
+import { useSettings, useSettingsPage } from '@/features/settings/store'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
 import { useNow } from '@/hooks/use-now'
 import type { UsageWindow } from '@/lib/ipc'
@@ -34,7 +34,7 @@ export const LimitsView = () => {
     }
   }, [])
 
-  const handleOpenProviders = () => useSettingsDialog.getState().open('accounts')
+  const handleOpenProviders = () => useSettingsPage.getState().open('accounts')
 
   const metered = instances.filter(
     (instance) =>
@@ -128,7 +128,7 @@ export const LimitsView = () => {
         </span>
         <button
           type='button'
-          onClick={() => useSettingsDialog.getState().open('agents')}
+          onClick={() => useSettingsPage.getState().open('agents')}
           className='flex shrink-0 items-center gap-1 rounded-[3px] text-foreground underline underline-offset-2 focus-ring'
         >
           <Trans>Fallback chain</Trans>

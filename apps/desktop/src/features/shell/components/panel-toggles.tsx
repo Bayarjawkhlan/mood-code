@@ -1,6 +1,6 @@
 import { useLingui } from '@lingui/react/macro'
 import { openIdeWindow } from '@/features/ide-window/utils'
-import { useSettingsDialog } from '@/features/settings/store'
+import { useSettingsPage } from '@/features/settings/store'
 import { SimulatorButton } from '@/features/simulators/components/simulator-button'
 import { cn } from '@/lib/utils'
 import { isIdeWindow } from '@/lib/window'
@@ -26,7 +26,7 @@ export const PanelToggles = ({ className }: { className?: string }) => {
   return (
     <div className={cn('flex shrink-0 items-center gap-0.5', className)}>
       <LayoutToggles />
-      <BarButton label={t`Settings`} command='general.settings' onClick={() => useSettingsDialog.getState().open()}>
+      <BarButton label={t`Settings`} command='general.settings' onClick={() => useSettingsPage.getState().open()}>
         <SettingsIcon />
       </BarButton>
     </div>

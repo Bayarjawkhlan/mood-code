@@ -4,7 +4,7 @@ import { useProviders } from '@/features/models/store'
 import { formatAge, isSignedIn } from '@/features/models/utils'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
 import { cn } from '@/lib/utils'
-import { useSettings, useSettingsDialog } from '../store'
+import { useSettings, useSettingsPage } from '../store'
 import { UsageMeter } from './usage-meter'
 
 const TICK_MS = 30_000
@@ -31,7 +31,7 @@ export const UsageList = ({ className }: UsageListProps) => {
     return () => window.clearInterval(timer)
   }, [])
 
-  const handleOpenProviders = () => useSettingsDialog.getState().open('accounts')
+  const handleOpenProviders = () => useSettingsPage.getState().open('accounts')
 
   const metered = instances.filter(
     (instance) =>

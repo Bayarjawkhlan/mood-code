@@ -5,7 +5,7 @@ import { useEnvironments } from '@/features/environments/store'
 import { useProviders } from '@/features/models/store'
 import { providerLabel } from '@/features/models/utils'
 import { PhoneAccessButton } from '@/features/remote/components/phone-access-button'
-import { useSettingsDialog } from '@/features/settings/store'
+import { useSettingsPage } from '@/features/settings/store'
 import { ActivityMenu } from '@/features/shell/components/activity-menu'
 import { BarButton } from '@/features/shell/components/bar-button'
 import { UpdateItem } from '@/features/updates/components/update-item'
@@ -59,7 +59,7 @@ export const Computers = ({ now }: { now: number }) => {
         <li key={row.id}>
           <button
             type='button'
-            onClick={() => useSettingsDialog.getState().open('environments')}
+            onClick={() => useSettingsPage.getState().open('environments')}
             className='flex h-6 w-full items-center gap-2 rounded-[3px] px-2 text-[12px] text-fg2 focus-ring hover:bg-raise/60 hover:text-foreground'
           >
             <StatusRing state={row.ring} className='size-3.5' />
@@ -129,7 +129,7 @@ export const FooterButtons = ({ isCollapsed }: { isCollapsed: boolean }) => {
         label={t`Environments`}
         side={isCollapsed ? 'right' : 'top'}
         className='size-8'
-        onClick={() => useSettingsDialog.getState().open('environments')}
+        onClick={() => useSettingsPage.getState().open('environments')}
       >
         <MonitorIcon />
       </BarButton>
@@ -140,7 +140,7 @@ export const FooterButtons = ({ isCollapsed }: { isCollapsed: boolean }) => {
         command='general.settings'
         side={isCollapsed ? 'right' : 'top'}
         className='size-8'
-        onClick={() => useSettingsDialog.getState().open()}
+        onClick={() => useSettingsPage.getState().open()}
       >
         <SettingsIcon />
       </BarButton>

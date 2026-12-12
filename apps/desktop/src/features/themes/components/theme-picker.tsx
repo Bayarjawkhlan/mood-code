@@ -1,6 +1,7 @@
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { RadioGroup as RadioGroupPrimitive } from 'radix-ui'
 import {
   AlertDialog,
@@ -26,7 +27,7 @@ import { THEMES } from '@/features/settings/constants'
 import { useSettings } from '@/features/settings/store'
 import { copyToClipboard } from '@/features/sidebar/utils'
 import { useTranslate } from '@/lib/i18n'
-import { CopyIcon, EllipsisIcon, PaintbrushIcon, PlusIcon } from 'lucide-react'
+import { CheckIcon, CopyIcon, EllipsisIcon, PencilIcon, PlusIcon } from 'lucide-react'
 import type { ThemeEditorTarget, UserTheme } from '../types'
 import { deleteTheme, duplicateTheme, exportTheme } from '../utils'
 import { AddThemeDialog } from './add-theme-dialog'
@@ -57,91 +58,123 @@ export const ThemePicker = ({ id, describedBy }: ThemePickerProps) => {
       label: msg`Custom`,
       cards: userThemes.map((item) => ({ id: item.id, label: item.label, user: item }))
     }
-  ].filter((group) => group.cards.length > 0)
+  ]
 
   const deletingLabel = deleting?.label ?? ''
   return (
-    <div className='flex w-full flex-col gap-3'>
-      <div className='flex items-center justify-end gap-2'>
-        <Button variant='outline' size='sm' onClick={() => setEditor({ mode: 'create', base: theme })}>
-          <PaintbrushIcon /> <Trans>Create theme</Trans>
-        </Button>
-        <Button variant='outline' size='sm' onClick={() => setIsAdding(true)}>
-          <PlusIcon /> <Trans>Add theme</Trans>
-        </Button>
-      </div>
+    <div className='flex w-full flex-col'>
       <RadioGroup
         id={id}
         aria-label={t`Theme`}
         aria-describedby={describedBy}
         value={theme}
         onValueChange={(value) => update({ theme: value })}
-        className='gap-4'
+        className='gap-8'
       >
-        {groups.map((group) => (
-          <div key={group.key} role='group' aria-labelledby={`${id}-${group.key}`} className='flex flex-col gap-2'>
-            <span id={`${id}-${group.key}`} className='text-xs font-medium text-muted-foreground'>
-              {translate(group.label)}
-            </span>
-            <div className='grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-2'>
-              {group.cards.map((card) => {
-                const { label } = card
-                return (
-                  <div key={card.id} className='group/card relative'>
-                    <RadioGroupPrimitive.Item
-                      value={card.id}
-                      title={card.user?.origin ?? undefined}
-                      className='group flex w-full flex-col items-stretch gap-1.5 rounded-lg p-1 focus-ring'
-                    >
-                      <span className='w-full overflow-hidden rounded-md ring-1 ring-border group-hover:ring-foreground/30 group-aria-checked:ring-2 group-aria-checked:ring-ring'>
+        {groups.map((group) => {
+          const count = group.cards.length
+          return (
+            <div key={group.key} role='group' aria-labelledby={`${id}-${group.key}`} className='flex flex-col gap-3'>
+              <div className='flex items-center gap-3'>
+                <span id={`${id}-${group.key}`} className='label'>
+                  {translate(group.label)} · {count}
+                </span>
+                <span aria-hidden className='h-px flex-1 bg-line' />
+              </div>
+              <div className='grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2.5'>
+                {group.cards.map((card) => {
+                  const { label } = card
+                  return (
+                    <div key={card.id} className='group/card relative'>
+                      <RadioGroupPrimitive.Item
+                        value={card.id}
+                        title={card.user?.origin ?? undefined}
+                        className='group flex w-full flex-col items-stretch overflow-hidden rounded-sm border border-line text-left outline-none hover:border-line2 focus-visible:ring-2 focus-visible:ring-ring aria-checked:border-foreground'
+                      >
                         {/* The preview takes the theme's own variables, whatever theme the app shows. */}
-                        <span data-theme={card.id} aria-hidden className='flex h-14 w-full'>
-                          <span className='w-1/3 bg-sidebar' />
-                          <span className='flex flex-1 flex-col bg-background'>
-                            <span className='h-2.5 bg-titlebar' />
-                            <span className='flex flex-1 flex-col justify-center gap-1.5 px-2'>
-                              <span className='h-1 w-4/5 rounded-full bg-(--code-keyword)' />
-                              <span className='h-1 w-1/2 rounded-full bg-(--code-selection)' />
-                              <span className='h-1 w-2/3 rounded-full bg-(--code-function)' />
+                        <span data-theme={card.id} aria-hidden className='flex h-[86px] w-full'>
+                          <span className='flex w-[40%] flex-col gap-2 border-r border-line bg-rail p-2.5'>
+                            {[0, 1, 2].map((row) => (
+                              <span key={row} className='flex items-center gap-1.5'>
+                                <span
+                                  className={
+                                    row === 0
+                                      ? 'size-1.5 rounded-full border border-signal'
+                                      : row === 1
+                                        ? 'size-1.5 rounded-full bg-foreground'
+                                        : 'size-1.5 rounded-full border border-foreground'
+                                  }
+                                />
+                                <span className='h-0.5 flex-1 rounded-full bg-muted-foreground' />
+                              </span>
+                            ))}
+                          </span>
+                          <span className='flex flex-1 flex-col gap-1.5 bg-background p-2.5'>
+                            <span className='h-0.5 w-4/5 rounded-full bg-foreground' />
+                            <span className='h-0.5 w-3/5 rounded-full bg-muted-foreground' />
+                            <span className='h-0.5 w-2/3 rounded-full bg-muted-foreground' />
+                            <span className='mt-auto flex items-center gap-1.5 border-t border-line pt-1.5'>
+                              <span className='size-1 rounded-full bg-signal' />
+                              <span className='h-0.5 w-1/3 rounded-full bg-muted-foreground' />
                             </span>
                           </span>
                         </span>
-                      </span>
-                      <span className='truncate px-1 text-center text-xs leading-4 text-muted-foreground group-aria-checked:text-foreground'>
-                        {card.label}
-                      </span>
-                    </RadioGroupPrimitive.Item>
-                    <div className='absolute top-2 right-2 opacity-0 transition-opacity group-focus-within/card:opacity-100 group-hover/card:opacity-100 has-aria-expanded:opacity-100'>
-                      {card.user ? (
-                        <UserThemeMenu
-                          theme={card.user}
-                          onEdit={() => setEditor({ mode: 'edit', id: card.id })}
-                          onDelete={() => setDeleting(card.user)}
-                        />
-                      ) : (
-                        <Tooltip>
-                          <TooltipTrigger asChild>
-                            <Button
-                              variant='secondary'
-                              size='icon-xs'
-                              aria-label={t`Customise ${label}`}
-                              onClick={() => setEditor({ mode: 'create', base: card.id })}
-                            >
-                              <CopyIcon />
-                            </Button>
-                          </TooltipTrigger>
-                          <TooltipContent>
-                            <Trans>Customise a copy</Trans>
-                          </TooltipContent>
-                        </Tooltip>
-                      )}
+                        <span className='flex h-7 items-center justify-between gap-2 border-t border-line bg-background px-2.5 text-[12.5px] text-fg2 group-aria-checked:text-foreground'>
+                          <span className='truncate'>{card.label}</span>
+                          <CheckIcon
+                            aria-hidden
+                            className='size-3.5 shrink-0 opacity-0 group-aria-checked:opacity-100'
+                          />
+                        </span>
+                      </RadioGroupPrimitive.Item>
+                      <div className='absolute top-1.5 right-1.5 opacity-0 transition-opacity group-focus-within/card:opacity-100 group-hover/card:opacity-100 has-aria-expanded:opacity-100'>
+                        {card.user ? (
+                          <UserThemeMenu
+                            theme={card.user}
+                            onEdit={() => setEditor({ mode: 'edit', id: card.id })}
+                            onDelete={() => setDeleting(card.user)}
+                          />
+                        ) : (
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <Button
+                                variant='secondary'
+                                size='icon-xs'
+                                aria-label={t`Customise ${label}`}
+                                onClick={() => setEditor({ mode: 'create', base: card.id })}
+                              >
+                                <CopyIcon />
+                              </Button>
+                            </TooltipTrigger>
+                            <TooltipContent>
+                              <Trans>Customise a copy</Trans>
+                            </TooltipContent>
+                          </Tooltip>
+                        )}
+                      </div>
                     </div>
-                  </div>
-                )
-              })}
+                  )
+                })}
+                {group.key === 'custom' ? (
+                  <>
+                    <AddCard
+                      icon={<PlusIcon />}
+                      title={t`Add theme`}
+                      description={t`Open VSX, file or link`}
+                      onClick={() => setIsAdding(true)}
+                    />
+                    <AddCard
+                      icon={<PencilIcon />}
+                      title={t`Create theme`}
+                      description={t`Every token, live`}
+                      onClick={() => setEditor({ mode: 'create', base: theme })}
+                    />
+                  </>
+                ) : null}
+              </div>
             </div>
-          </div>
-        ))}
+          )
+        })}
       </RadioGroup>
       <ThemeEditorDialog target={editor} onClose={() => setEditor(null)} />
       <AddThemeDialog open={isAdding} onOpenChange={setIsAdding} />
@@ -205,3 +238,17 @@ const UserThemeMenu = ({ theme, onEdit, onDelete }: UserThemeMenuProps) => {
     </DropdownMenu>
   )
 }
+
+type AddCardProps = { icon: ReactNode; title: string; description: string; onClick: () => void }
+
+const AddCard = ({ icon, title, description, onClick }: AddCardProps) => (
+  <button
+    type='button'
+    onClick={onClick}
+    className='flex h-[115px] flex-col items-center justify-center gap-1 rounded-sm border border-dashed border-line2 text-fg2 focus-ring hover:border-foreground/40 hover:text-foreground [&>svg]:size-3.5'
+  >
+    {icon}
+    <span className='pt-1 text-[13px]'>{title}</span>
+    <span className='text-[11.5px] text-muted-foreground'>{description}</span>
+  </button>
+)

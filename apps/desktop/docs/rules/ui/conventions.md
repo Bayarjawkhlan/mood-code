@@ -11,7 +11,7 @@ Keep this order, with a blank line between groups:
 
 1. Router hooks (`useNavigate`, `Route.useParams`).
 2. Store selectors (`useWorkspace((state) => …)`): one selector per value, never the whole store, so a component
-   re-renders only when its slice changes. The settings dialog is the one exception.
+   re-renders only when its slice changes. A settings control is the one exception.
 3. Refs and local state.
 4. Effects (only to sync with something outside React: the DOM, IPC listeners, CodeMirror).
 5. Handlers (`handleX`).

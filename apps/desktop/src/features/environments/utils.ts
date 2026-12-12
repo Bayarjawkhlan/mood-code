@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { toast } from 'sonner'
 import type { Command, CommandResult, DesktopPending, Event, FileTransferMode, Outcome } from '@mood-code/protocol'
 import type { ModelChoice } from '@/features/models/types'
-import { useSettingsDialog } from '@/features/settings/store'
+import { leaveFullPage } from '@/features/shell/utils'
 import {
   openEnvironmentTerminal,
   remoteTerminalExited,
@@ -772,7 +772,7 @@ export const addRemoteProject = async (environmentId: string, path: string): Pro
 }
 
 export const openTerminalOn = (environment: Environment) => {
-  useSettingsDialog.getState().close()
+  leaveFullPage()
   openEnvironmentTerminal(environment.id, environment.name)
 }
 

@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { baseName } from '@/features/files/paths'
 import { SETTINGS_SECTIONS } from '@/features/settings/constants'
-import { useSettings, useSettingsDialog } from '@/features/settings/store'
+import { useSettings, useSettingsPage } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { useShortcuts } from '@/features/shortcuts/store'
 import { useWorkspace } from '@/features/workspace/store'
@@ -80,19 +80,9 @@ export const syncAcrossWindows = () => {
   }
 }
 
-// Settings live in the main window, which owns the saved state; an IDE window hands every open request to it.
-export const forwardSettingsToMain = () =>
-  useSettingsDialog.subscribe((state, previous) => {
-    if (!state.isOpen || previous.isOpen) return
-    useSettingsDialog.getState().close()
-    ipc
-      .windowShowSettings(state.section)
-      .catch((error: unknown) => console.error('Could not open settings in the main window', error))
-  })
-
 export const watchSettingsRequests = () => {
   const stop = ipc.onOpenSettings((section) => {
-    useSettingsDialog.getState().open(SETTINGS_SECTIONS.find((item) => item.id === section)?.id)
+    useSettingsPage.getState().open(SETTINGS_SECTIONS.find((item) => item.id === section)?.id)
   })
   return () => void stop.then((unlisten) => unlisten())
 }

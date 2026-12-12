@@ -217,6 +217,7 @@ export type SettingsRowDef = {
 export type SettingsSectionDef = {
   id: string
   label: MessageDescriptor
+  description: MessageDescriptor
   group: MessageDescriptor | null
   icon: LucideIcon
   rows: ReadonlyArray<SettingsRowDef>
@@ -241,6 +242,7 @@ type SettingsSectionComponent =
   | 'environments'
   | 'usage'
   | 'notifications'
+  | 'appearance'
   | 'about'
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['id']

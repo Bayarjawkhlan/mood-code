@@ -33,7 +33,7 @@ The folders behind them are in [UI structure](../rules/ui/structure.md) and
   location key in `window.__MOOD_IDE_KEY__` (`lib/window.ts`), and the root route renders `features/ide-window`
   instead of the shell. It reads `state.json` but never saves it (`save_state` refuses any window but `main`);
   settings and keybindings travel between windows on the `state-sync` event, and Settings open in the main window.
-- Settings is a dialog, not a route.
+- Settings is a page tab (`/settings`, in `PAGES` but not `GO_PAGES`, so it has ⌘, instead of a ⌥⌘ digit).
 
 ## State
 

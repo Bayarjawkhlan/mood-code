@@ -12,7 +12,7 @@ import { PrListView } from '@/features/pull-requests/components/pr-list'
 import { usePullRequests } from '@/features/pull-requests/store'
 import type { ProjectRepo } from '@/features/pull-requests/types'
 import { projectRepos } from '@/features/pull-requests/utils'
-import { useSettings, useSettingsDialog } from '@/features/settings/store'
+import { useSettings, useSettingsPage } from '@/features/settings/store'
 import { useWorkspace } from '@/features/workspace/store'
 import { localProjects } from '@/features/workspace/utils'
 import type { GhStatus } from '@/lib/ipc'
@@ -64,7 +64,7 @@ function Page() {
     void loadGh({ force: true }).then(setGh)
   }
 
-  const handleOpenSettings = () => useSettingsDialog.getState().open('sourceControl')
+  const handleOpenSettings = () => useSettingsPage.getState().open('sourceControl')
 
   if (!isGithubOn) {
     return (

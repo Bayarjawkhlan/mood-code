@@ -13,7 +13,7 @@ import {
 } from '@/components/ui/context-menu'
 import { useCapabilities } from '@/features/models/store'
 import { SubThreadContextItems } from '@/features/orchestration/components/sub-thread-menu-items'
-import { useSettings, useSettingsDialog } from '@/features/settings/store'
+import { useSettings, useSettingsPage } from '@/features/settings/store'
 import { useSplits } from '@/features/splits/store'
 import { useHasRoomForSplit, useIsThreadInSplit } from '@/features/splits/utils'
 import { forkThread, simulateUsageLimit, useRollBack } from '@/features/threads/utils'
@@ -57,7 +57,7 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
   const openInSplit = useSplits((state) => state.openInSplit)
   const hasRoomForSplit = useHasRoomForSplit()
   const isInSplit = useIsThreadInSplit(thread.id)
-  const openProjectSettings = useSettingsDialog((state) => state.openProject)
+  const openProjectSettings = useSettingsPage((state) => state.openProject)
   const confirmsDelete = useSettings((state) => state.confirmDeleteThread)
   const capabilities = useCapabilities(thread.agent)
   const canFork = capabilities?.fork === true

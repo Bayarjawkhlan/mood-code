@@ -70,7 +70,7 @@ export const navGroups = () =>
   SETTINGS_SECTIONS.reduce<Array<{ label: SectionEntry['group']; sections: Array<SectionEntry> }>>(
     (groups, section) => {
       const last = groups.at(-1)
-      if (last && last.label.id === section.group.id) last.sections.push(section)
+      if (last && last.label?.id === section.group?.id) last.sections.push(section)
       else groups.push({ label: section.group, sections: [section] })
       return groups
     },
@@ -132,8 +132,6 @@ export const restoreSectionDefaults = (id: SettingsSection) => {
   update(pick(DEFAULT_SETTINGS, fields))
   const section = translate(getSection(id).label)
   toast(t`${section} settings restored to defaults`, {
-    // The open dialog sets pointer-events: none on <body>, which the toaster inherits.
-    className: 'pointer-events-auto',
     action: { label: t`Undo`, onClick: () => useSettings.getState().update(previous) }
   })
 }

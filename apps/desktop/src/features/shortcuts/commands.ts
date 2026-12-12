@@ -5,8 +5,8 @@ import { useEditor } from '@/features/editor/store'
 import { moveIdeSidebar, openIdeWindow } from '@/features/ide-window/utils'
 import { useRemote } from '@/features/remote/store'
 import { useSchedules } from '@/features/schedules/store'
-import { useSettingsDialog } from '@/features/settings/store'
-import { PAGES } from '@/features/shell/constants'
+import { useSettingsPage } from '@/features/settings/store'
+import { GO_PAGES } from '@/features/shell/constants'
 import { useLayout } from '@/features/shell/store'
 import { openPage } from '@/features/shell/utils'
 import { focusRailSearch, startDraft } from '@/features/sidebar/utils'
@@ -32,7 +32,7 @@ const threadRoot = (target: Element | null) =>
   document.querySelector(`${THREAD_SELECTOR}[data-focused]`) ??
   document.querySelector(THREAD_SELECTOR)
 
-const pageCommands = PAGES.map((page, index): Command => ({
+const pageCommands = GO_PAGES.map((page, index): Command => ({
   id: page.command,
   title: page.title,
   category: 'View',
@@ -70,7 +70,7 @@ registerCommands([
     category: 'General',
     defaultKeys: keys('Meta+Comma'),
     when: 'always',
-    run: () => useSettingsDialog.getState().open()
+    run: () => useSettingsPage.getState().focusSearch()
   },
   {
     id: 'general.addProject',
@@ -127,7 +127,7 @@ registerCommands([
     category: 'General',
     defaultKeys: null,
     when: 'always',
-    run: () => useSettingsDialog.getState().open('keybindings')
+    run: () => useSettingsPage.getState().open('keybindings')
   },
   {
     id: 'general.checkForUpdates',

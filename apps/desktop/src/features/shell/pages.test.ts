@@ -9,6 +9,7 @@ describe('fullPageOfPath', () => {
     expect(fullPageOfPath('/inbox')).toBe('inbox')
     expect(fullPageOfPath('/pull-requests')).toBe('pullRequests')
     expect(fullPageOfPath('/usage')).toBe('usage')
+    expect(fullPageOfPath('/settings')).toBe('settings')
   })
 
   it('leaves workspace routes alone', () => {

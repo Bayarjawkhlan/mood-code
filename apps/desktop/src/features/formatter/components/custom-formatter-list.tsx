@@ -75,7 +75,7 @@ export const CustomFormatterList = () => {
           <Trans>No custom formatters. Add one to use Black, dprint or your own script for some file types.</Trans>
         </div>
       ) : (
-        <ol ref={listRef} className='divide-y rounded-lg border bg-card'>
+        <ol ref={listRef} className='divide-y divide-line rounded-sm border border-line'>
           {formatters.map((formatter) => {
             const { name } = formatter
             return (

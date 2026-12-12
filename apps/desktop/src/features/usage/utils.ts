@@ -1,4 +1,3 @@
-import { useSettingsDialog } from '@/features/settings/store'
 import { showPage } from '@/features/shell/utils'
 import { ipc } from '@/lib/ipc'
 import type { AgentKind, UsageRange } from '@/lib/ipc'
@@ -25,7 +24,6 @@ export const loadDashboard = async (refresh: boolean) => {
 }
 
 export const openUsageDashboard = () => {
-  useSettingsDialog.getState().close()
   showPage('usage')
 }
 

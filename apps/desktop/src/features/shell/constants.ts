@@ -7,6 +7,7 @@ import {
   InboxIcon,
   MessagesSquareIcon,
   PuzzleIcon,
+  SettingsIcon,
   SparklesIcon
 } from 'lucide-react'
 
@@ -27,7 +28,7 @@ export const ZOOM_STEP = 0.1
 export const FULLSCREEN_SETTLE_MS = 400
 
 // ⌥⌘1–⌥⌘8 and the Go menu follow this order. A page with a path fills the window right of the rail.
-export const PAGES = [
+export const GO_PAGES = [
   {
     id: 'workspace',
     label: msg`Threads`,
@@ -91,5 +92,18 @@ export const PAGES = [
     icon: GaugeIcon,
     command: 'view.usage',
     path: '/usage'
+  }
+] as const
+
+// Settings opens with ⌘, instead of a ⌥⌘ digit, so it stays out of the Go menu.
+export const PAGES = [
+  ...GO_PAGES,
+  {
+    id: 'settings',
+    label: msg`Settings`,
+    title: msg`Open settings`,
+    icon: SettingsIcon,
+    command: 'general.settings',
+    path: '/settings'
   }
 ] as const

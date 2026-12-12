@@ -1,5 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
+import type { RingState } from '@/components/status-ring'
 import type { OsPermissionId } from '@/lib/ipc'
 import {
   ArchiveIcon,
@@ -29,7 +30,7 @@ import {
   SmartphoneIcon,
   SquareTerminalIcon
 } from 'lucide-react'
-import type { SettingsSectionDef } from './types'
+import type { SettingsField, SettingsSectionDef } from './types'
 
 export const ACCESS_OPTIONS = [
   { id: 'supervised', label: msg`Supervised`, description: msg`Ask before commands and file changes.`, icon: LockIcon },
@@ -341,6 +342,7 @@ export const SETTINGS_SECTIONS = [
     // Keeps the `agents` id from before the section was renamed, so links and saved dialog state still open it.
     id: 'agents',
     label: msg`Threads`,
+    description: msg`What a new thread starts with, what happens at a usage limit, and when threads settle.`,
     group: msg`Agents`,
     icon: MessagesSquareIcon,
     rows: [
@@ -365,7 +367,8 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'access',
         title: msg`Access level`,
-        description: msg`How much a new thread’s agent may do without asking. The composer changes it per thread.`,
+        description: msg`How much a new thread’s agent may do without asking. The statusline changes it per thread.`,
+        stacked: true,
         group: msg`New threads`
       },
       {
@@ -404,27 +407,27 @@ export const SETTINGS_SECTIONS = [
         field: 'autoSettle',
         title: msg`Auto-settle inactive threads`,
         description: msg`Settle threads with no activity and no running turn, at launch and every hour.`,
-        group: msg`Auto-settle`
+        group: msg`Settling`
       },
       {
         field: 'autoSettleDays',
         title: msg`Days of inactivity before auto-settle`,
         description: msg`Any new prompt brings a settled thread back.`,
-        group: msg`Auto-settle`,
+        group: msg`Settling`,
         dependsOn: 'autoSettle'
       },
       {
         field: 'autoSettleKeepUnread',
         title: msg`Keep threads with unread replies`,
         description: msg`Inactivity does not settle a thread whose last reply you have not opened. Pinned threads never settle.`,
-        group: msg`Auto-settle`,
+        group: msg`Settling`,
         dependsOn: 'autoSettle'
       },
       {
         field: 'settleScheduleRuns',
         title: msg`Settle automation runs automatically when they finish`,
         description: msg`A finished automation run is marked settled. Runs live only in their automation’s History either way.`,
-        group: msg`Auto-settle`
+        group: msg`Settling`
       },
       {
         field: 'subThreadsMax',
@@ -451,6 +454,7 @@ export const SETTINGS_SECTIONS = [
     // Keeps the `accounts` id that the usage popover opens; the Providers section replaces its body.
     id: 'accounts',
     label: msg`Providers`,
+    description: msg`The agent CLIs Mood Code drives, their accounts, models and environment.`,
     group: msg`Agents`,
     icon: GaugeIcon,
     rows: [],
@@ -458,17 +462,9 @@ export const SETTINGS_SECTIONS = [
     keywords: msg`providers instance account usage limits plan sign in claude codex opencode gemini muse models binary config environment`
   },
   {
-    id: 'memory',
-    label: msg`Memory`,
-    group: msg`Agents`,
-    icon: BrainIcon,
-    rows: [],
-    component: 'memory',
-    keywords: msg`memory vault notes remember curator labels obsidian`
-  },
-  {
     id: 'usage',
     label: msg`Usage`,
+    description: msg`How much of each account’s limits is left, and how the meters show it.`,
     group: msg`Agents`,
     icon: ChartColumnIcon,
     rows: [
@@ -487,17 +483,29 @@ export const SETTINGS_SECTIONS = [
     keywords: msg`usage limits quota rate limit five hour 5-hour weekly window reset remaining used percent meter`
   },
   {
-    id: 'archive',
-    label: msg({ message: 'Archive', context: 'settings section' }),
+    id: 'memory',
+    label: msg`Memory`,
+    description: msg`Notes about you and your projects that agents read by their labels.`,
     group: msg`Agents`,
-    icon: ArchiveIcon,
+    icon: BrainIcon,
     rows: [],
-    component: 'archive',
-    keywords: msg`archive archived threads hidden restore delete unarchive`
+    component: 'memory',
+    keywords: msg`memory vault notes remember curator labels obsidian`
+  },
+  {
+    id: 'permissions',
+    label: msg`Permissions`,
+    description: msg`What this computer lets Mood Code use, and where to grant the rest.`,
+    group: msg`Agents`,
+    icon: FingerprintIcon,
+    rows: [],
+    component: 'permissions',
+    keywords: msg`permissions privacy security microphone camera screen recording accessibility full disk access automation local network firewall developer mode symlinks kvm emulator portal grant allow`
   },
   {
     id: 'projects',
     label: msg`Projects`,
+    description: msg`Each project’s name, icon, scripts and the defaults its threads start with.`,
     group: msg`Workspace`,
     icon: FolderGit2Icon,
     rows: [],
@@ -507,6 +515,7 @@ export const SETTINGS_SECTIONS = [
   {
     id: 'worktrees',
     label: msg`Worktrees`,
+    description: msg`Where new worktrees go, what they start from and when they are cleaned up.`,
     group: msg`Workspace`,
     icon: FolderTreeIcon,
     rows: [
@@ -559,6 +568,7 @@ export const SETTINGS_SECTIONS = [
   {
     id: 'sourceControl',
     label: msg`Source control`,
+    description: msg`Git, the hosting CLIs, commit messages and pull requests.`,
     group: msg`Workspace`,
     icon: GitBranchIcon,
     rows: [
@@ -627,34 +637,20 @@ export const SETTINGS_SECTIONS = [
     keywords: msg`git github gitlab forgejo gitea bitbucket azure devops gh glab fj az cli install sign in login providers command line tools xcode commit pull request pr draft template browser main fetch fast-forward`
   },
   {
-    id: 'simulators',
-    label: msg`Simulators`,
+    id: 'archive',
+    label: msg({ message: 'Archive', context: 'settings section' }),
+    description: msg`Archived threads. Restore one to bring it back, or delete it for good.`,
     group: msg`Workspace`,
-    icon: SmartphoneIcon,
-    rows: [
-      {
-        field: 'agentsUseSimulators',
-        title: msg`Agents can use simulators`,
-        description: msg`New threads get tools to boot a simulator, launch apps, tap, type, read the screen and take screenshots. The device still opens in its own window.`
-      },
-      {
-        field: 'simulatorsInTopBar',
-        title: msg`Open simulator button in the panel toggles`,
-        description: msg`The phone button at the right end of the panel toggles. The command palette and Window → Open Simulator… work either way.`
-      },
-      {
-        field: 'simulatorColdBoot',
-        title: msg`Cold boot Android emulators`,
-        description: msg`Start from a fresh boot instead of the saved quick-boot snapshot. Slower, but fixes an emulator stuck at start.`
-      }
-    ],
-    component: 'simulators',
-    keywords: msg`simulators simulator emulators emulator mobile ios iphone ipad android avd virtual device xcode simctl adb sdk boot shut down erase cold boot agents agent-device tools tap screenshot`
+    icon: ArchiveIcon,
+    rows: [],
+    component: 'archive',
+    keywords: msg`archive archived threads hidden restore delete unarchive`
   },
   {
     id: 'editor',
     label: msg`Editor`,
-    group: msg`Editor & terminal`,
+    description: msg`Text, wrapping, formatting and language servers in the code editor.`,
+    group: msg`Editing`,
     icon: CodeXmlIcon,
     rows: [
       { field: 'editorFontSize', title: msg`Font size`, description: msg`Text size in the code editor, in pixels.` },
@@ -685,7 +681,8 @@ export const SETTINGS_SECTIONS = [
   {
     id: 'diffs',
     label: msg`Diffs`,
-    group: msg`Editor & terminal`,
+    description: msg`How changes read in diff tabs and in a turn’s changed files.`,
+    group: msg`Editing`,
     icon: FileDiffIcon,
     rows: [
       {
@@ -724,7 +721,8 @@ export const SETTINGS_SECTIONS = [
   {
     id: 'terminal',
     label: msg`Terminal`,
-    group: msg`Editor & terminal`,
+    description: msg`The shell, the mouse and clipboard, scrolling and drawing in the terminal.`,
+    group: msg`Editing`,
     icon: SquareTerminalIcon,
     rows: [
       { field: 'terminalFontSize', title: msg`Font size`, description: msg`Text size in the terminal, in pixels.` },
@@ -804,9 +802,36 @@ export const SETTINGS_SECTIONS = [
     keywords: msg`history suggestions autosuggest clear commands zsh bash copy paste select right click clipboard osc 52 tmux option alt meta scroll speed scrollback gpu webgl renderer bold bright`
   },
   {
+    id: 'simulators',
+    label: msg`Simulators`,
+    description: msg`iOS simulators and Android emulators for you and your agents.`,
+    group: msg`Editing`,
+    icon: SmartphoneIcon,
+    rows: [
+      {
+        field: 'agentsUseSimulators',
+        title: msg`Agents can use simulators`,
+        description: msg`New threads get tools to boot a simulator, launch apps, tap, type, read the screen and take screenshots. The device still opens in its own window.`
+      },
+      {
+        field: 'simulatorsInTopBar',
+        title: msg`Open simulator button in the panel toggles`,
+        description: msg`The phone button at the right end of the panel toggles. The command palette and Window → Open Simulator… work either way.`
+      },
+      {
+        field: 'simulatorColdBoot',
+        title: msg`Cold boot Android emulators`,
+        description: msg`Start from a fresh boot instead of the saved quick-boot snapshot. Slower, but fixes an emulator stuck at start.`
+      }
+    ],
+    component: 'simulators',
+    keywords: msg`simulators simulator emulators emulator mobile ios iphone ipad android avd virtual device xcode simctl adb sdk boot shut down erase cold boot agents agent-device tools tap screenshot`
+  },
+  {
     id: 'general',
     label: msg`General`,
-    group: msg`Interface`,
+    description: msg`Confirmations, quitting, sleep and how the rail shows times.`,
+    group: msg`App`,
     icon: SlidersHorizontalIcon,
     rows: [
       {
@@ -845,7 +870,8 @@ export const SETTINGS_SECTIONS = [
   {
     id: 'appearance',
     label: msg`Appearance`,
-    group: msg`Interface`,
+    description: msg`Colour comes from your theme. Layout, rings and the statusline stay the same in every one.`,
+    group: msg`App`,
     icon: PaletteIcon,
     rows: [
       {
@@ -857,41 +883,54 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'iconTheme',
         title: msg`Icon theme`,
-        description: msg`File and folder icons in the file tree, tabs, quick open and file chips. Install more on the Plugins page.`
+        description: msg`File and folder icons in the file tree, tabs, quick open and file chips. Install more on the Plugins page.`,
+        group: msg`Text and layout`
       },
       {
         field: 'interfaceFontFamily',
         title: msg`Interface font`,
-        description: msg`Everything outside code blocks and the terminal.`
+        description: msg`Everything outside code blocks and the terminal.`,
+        group: msg`Text and layout`
       },
       {
         field: 'interfaceFontSize',
         title: msg`Interface font size`,
-        description: msg`Scales text and spacing across the app. 14 is the standard size.`
+        description: msg`Scales text and spacing across the app. 14 is the standard size.`,
+        group: msg`Text and layout`
       },
       {
         field: 'codeFontFamily',
         title: msg`Code font`,
-        description: msg`The editor, diffs, code in chat and the terminal.`
+        description: msg`The editor, diffs, code in chat and the terminal.`,
+        group: msg`Text and layout`
       },
-      { field: 'chatWidth', title: msg`Chat width`, description: msg`How wide the conversation and composer get.` },
+      {
+        field: 'chatWidth',
+        title: msg`Chat width`,
+        description: msg`How wide the conversation and composer get.`,
+        group: msg`Text and layout`
+      },
       {
         field: 'language',
         title: msg`Language`,
-        description: msg`The language of menus, settings and messages. System follows your Mac.`
+        description: msg`The language of menus, settings and messages. System follows your Mac.`,
+        group: msg`Text and layout`
       },
       {
         field: 'timeFormat',
         title: msg`Time format`,
-        description: msg`How clock times show across the app: threads, snooze, usage resets and automations.`
+        description: msg`How clock times show across the app: threads, snooze, usage resets and automations.`,
+        group: msg`Text and layout`
       }
     ],
+    component: 'appearance',
     keywords: msg`theme colours colors dark light darker github high contrast modern monokai ocean grove iris ember t3 create add import custom open vsx vs code font typeface typography monospace size width language english german deutsch time format clock 12-hour 24-hour am pm`
   },
   {
     id: 'chat',
     label: msg`Chat`,
-    group: msg`Interface`,
+    description: msg`Sending, tool calls and the prompt cache in a thread.`,
+    group: msg`App`,
     icon: MessageSquareTextIcon,
     rows: [
       { field: 'sendWith', title: msg`Send with`, description: msg`The key that sends a message from the composer.` },
@@ -913,7 +952,8 @@ export const SETTINGS_SECTIONS = [
   {
     id: 'notifications',
     label: msg`Notifications`,
-    group: msg`Interface`,
+    description: msg`Which events reach you, and how. Rings show the state each event comes from.`,
+    group: msg`App`,
     icon: BellIcon,
     rows: [
       {
@@ -950,13 +990,13 @@ export const SETTINGS_SECTIONS = [
         field: 'notifyOnlyInBackground',
         title: msg`Only when Mood Code is in the background`,
         description: msg`No system notification while the Mood Code window is focused.`,
-        group: msg`When`
+        group: msg`Quiet rules`
       },
       {
         field: 'notifySkipShownThread',
         title: msg`Not for the thread I’m looking at`,
         description: msg`Skip the thread or terminal shown in the window, even while you are in another app.`,
-        group: msg`When`
+        group: msg`Quiet rules`
       },
       {
         field: 'notifyToast',
@@ -989,7 +1029,8 @@ export const SETTINGS_SECTIONS = [
   {
     id: 'keybindings',
     label: msg`Keybindings`,
-    group: msg`Interface`,
+    description: msg`Every command, its shortcut and where it works. A second key after the first makes a two-step shortcut.`,
+    group: msg`App`,
     icon: KeyboardIcon,
     rows: [],
     component: 'keybindings',
@@ -998,7 +1039,8 @@ export const SETTINGS_SECTIONS = [
   {
     id: 'voice',
     label: msg`Voice`,
-    group: msg`Interface`,
+    description: msg`Dictation on this computer: the speech model, the microphone and the language.`,
+    group: msg`App`,
     icon: MicIcon,
     rows: [
       {
@@ -1033,18 +1075,10 @@ export const SETTINGS_SECTIONS = [
     keywords: msg`dictation microphone whisper parakeet speech model download remove input device test level silence stop gpu memory loaded`
   },
   {
-    id: 'permissions',
-    label: msg`Permissions`,
-    group: msg`System`,
-    icon: FingerprintIcon,
-    rows: [],
-    component: 'permissions',
-    keywords: msg`permissions privacy security microphone camera screen recording accessibility full disk access automation local network firewall developer mode symlinks kvm emulator portal grant allow`
-  },
-  {
     id: 'devices',
     label: msg`Devices`,
-    group: msg`System`,
+    description: msg`The phone remote. It talks to this Mac directly over your network or Tailscale.`,
+    group: msg`Connections`,
     icon: MonitorSmartphoneIcon,
     rows: [],
     component: 'devices',
@@ -1053,7 +1087,8 @@ export const SETTINGS_SECTIONS = [
   {
     id: 'environments',
     label: msg`Environments`,
-    group: msg`System`,
+    description: msg`Other computers this Mac runs threads and terminals on.`,
+    group: msg`Connections`,
     icon: ServerIcon,
     rows: [],
     component: 'environments',
@@ -1062,7 +1097,8 @@ export const SETTINGS_SECTIONS = [
   {
     id: 'about',
     label: msg`About`,
-    group: msg`System`,
+    description: msg`The version, updates and where to report a problem.`,
+    group: null,
     icon: InfoIcon,
     rows: [
       {
@@ -1137,3 +1173,12 @@ export const PAGE_LINKS = [
     keywords: msg`formatters format save prettier biome ruff rustfmt gofmt google-java-format clang-format csharpier swift-format ktlint shfmt rubocop black custom command install download uninstall language server linter eslint`
   }
 ] as const
+
+// The ring each notification event comes from, as threads and the Inbox show it.
+export const NOTIFICATION_RINGS: ReadonlyArray<{ field: SettingsField; ring: RingState }> = [
+  { field: 'notifyFinished', ring: 'doneUnread' },
+  { field: 'notifyNeedsInput', ring: 'needsYou' },
+  { field: 'notifyFailed', ring: 'failed' },
+  { field: 'notifyUsageLimit', ring: 'snoozed' },
+  { field: 'notifyTerminalBell', ring: 'idle' }
+]

@@ -24,7 +24,6 @@ import { watchPullRequests } from '@/features/pull-requests/utils'
 import { watchRemote } from '@/features/remote/utils'
 import { RightSidebar } from '@/features/right-sidebar/components/right-sidebar'
 import { startScheduler } from '@/features/schedules/utils'
-import { SettingsDialog } from '@/features/settings/components/settings-dialog'
 import { QuitHandler } from '@/features/shell/components/quit-handler'
 import { RememberedPanel } from '@/features/shell/components/remembered-panel'
 import { TitleRow } from '@/features/shell/components/title-row'
@@ -270,7 +269,6 @@ function Page() {
       )}
       <CommandPalette />
       <NewThreadPalette />
-      <SettingsDialog />
       <SimulatorPicker />
       <WorktreeDialogs />
       <PluginDialogs />

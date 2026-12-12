@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { RotateCcwIcon, TriangleAlertIcon } from 'lucide-react'
+import { CATEGORY_LABELS } from '../constants'
 import { useShortcuts } from '../store'
 import type { Command, KeyBinding } from '../types'
 import {
@@ -111,63 +112,71 @@ export const KeybindingRow = ({ command, held, onAnnounce }: KeybindingRowProps)
   const recordingLabel = firstStep ? `${formatStep(firstStep)} …` : held ? `${held}…` : t`Press keys…`
   const spokenKeys = combo ? speakCombo(combo) : null
   return (
-    <div className='flex flex-col'>
-      <div className='flex min-h-12 items-center gap-3 px-4 py-2'>
-        <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-          <span className='truncate text-[13px] leading-5 text-foreground'>{title}</span>
-          {context ? <span className='text-xs leading-4 text-muted-foreground'>{context}</span> : null}
-        </div>
-        {isOverridden(command, overrides) ? (
-          <IconTooltip label={defaultLabel ? t`Reset to ${defaultLabel}` : t`Reset to no shortcut`}>
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              aria-label={spokenDefault ? t`Reset ${title} to ${spokenDefault}` : t`Reset ${title} to no shortcut`}
-              onClick={handleReset}
-              className='text-muted-foreground hover:text-foreground'
-            >
-              <RotateCcwIcon />
-            </Button>
-          </IconTooltip>
-        ) : null}
-        <button
-          type='button'
-          data-keys-for={command.id}
-          aria-label={
-            isRecording
-              ? t`Recording a shortcut for ${title}`
-              : spokenKeys
-                ? t`Change the shortcut for ${title}, now ${spokenKeys}`
-                : t`Change the shortcut for ${title}, now none`
-          }
-          onClick={handleKeysClick}
-          onBlur={handleBlur}
-          className={cn(
-            'flex h-7 min-w-32 shrink-0 cursor-default items-center justify-end gap-1 input-field px-1.5 text-xs text-muted-foreground focus-ring hover:border-input',
-            isRecording && 'border-ring bg-accent text-foreground'
-          )}
-        >
+    <div role='row' className='flex flex-col border-b border-line'>
+      <div className='grid min-h-10 grid-cols-[96px_minmax(0,1fr)_200px_128px_112px] items-center py-1.5'>
+        <span role='cell' className='font-mono text-[11.5px] text-muted-foreground'>
+          {translate(CATEGORY_LABELS[command.category])}
+        </span>
+        <span role='cell' className='truncate pr-4 text-[13px] text-foreground'>
+          {title}
+        </span>
+        <span role='cell' className='flex min-w-0 items-center text-xs'>
           {isRecording ? (
-            <span className='px-1'>{recordingLabel}</span>
+            <span className='rounded-sm border border-ring px-1.5 py-0.5 text-foreground'>{recordingLabel}</span>
           ) : combo ? (
-            <ComboKeys combo={combo} className='bg-transparent text-foreground' />
+            <ComboKeys combo={combo} className='border border-line bg-transparent font-mono text-foreground' />
           ) : (
-            <span className='px-1'>
-              <Trans>None</Trans>
+            <span className='font-mono text-muted-foreground'>
+              <Trans>Not set</Trans>
             </span>
           )}
-        </button>
+        </span>
+        <span role='cell' className='truncate text-[12.5px] text-muted-foreground'>
+          {context ?? <Trans>Always</Trans>}
+        </span>
+        <span role='cell' className='flex items-center justify-end gap-0.5'>
+          {isOverridden(command, overrides) ? (
+            <IconTooltip label={defaultLabel ? t`Reset to ${defaultLabel}` : t`Reset to no shortcut`}>
+              <Button
+                variant='ghost'
+                size='icon-xs'
+                aria-label={spokenDefault ? t`Reset ${title} to ${spokenDefault}` : t`Reset ${title} to no shortcut`}
+                onClick={handleReset}
+                className='text-muted-foreground hover:text-foreground'
+              >
+                <RotateCcwIcon />
+              </Button>
+            </IconTooltip>
+          ) : null}
+          <Button
+            variant='ghost'
+            size='xs'
+            data-keys-for={command.id}
+            aria-label={
+              isRecording
+                ? t`Recording a shortcut for ${title}`
+                : spokenKeys
+                  ? t`Change the shortcut for ${title}, now ${spokenKeys}`
+                  : t`Change the shortcut for ${title}, now none`
+            }
+            onClick={handleKeysClick}
+            onBlur={handleBlur}
+            className={cn('text-[12.5px] text-fg2 hover:text-foreground', isRecording && 'text-foreground')}
+          >
+            {isRecording ? <Trans>Cancel</Trans> : combo ? <Trans>Change</Trans> : <Trans>Record</Trans>}
+          </Button>
+        </span>
       </div>
 
       {hint ? (
-        <p className='flex items-center gap-2 px-4 pb-2.5 text-xs text-foreground'>
+        <p className='flex items-center gap-2 pb-2.5 text-xs text-foreground'>
           <TriangleAlertIcon className='size-3.5 shrink-0 text-muted-foreground' />
           {hintText(hint, formatCombo)}
         </p>
       ) : null}
 
       {recorder.kind === 'conflict' && isMine ? (
-        <div role='alert' className='flex flex-wrap items-center gap-x-3 gap-y-2 px-4 pb-3 text-xs text-foreground'>
+        <div role='alert' className='flex flex-wrap items-center gap-x-3 gap-y-2 pb-3 text-xs text-foreground'>
           <TriangleAlertIcon className='size-3.5 shrink-0 text-muted-foreground' />
           <span className='min-w-0 flex-1'>
             <ConflictText combo={recorder.combo} otherKeys={otherKeys} other={conflictWith} />

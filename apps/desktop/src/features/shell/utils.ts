@@ -89,6 +89,11 @@ export const showPage = (pageId: PageId) => {
   else if (pageNavigate !== null) openPage(pageId, pageNavigate)
 }
 
+// The bottom panel only shows beside the threads, so work that opens a terminal leaves a full page first.
+export const leaveFullPage = () => {
+  if (!isIdeWindow && fullPageOfPath(window.location.pathname) !== null) showPage('workspace')
+}
+
 export const watchPageRequests = (navigate: Navigate) => {
   pageNavigate = navigate
   const stop = ipc.onOpenPage((pageId) => {

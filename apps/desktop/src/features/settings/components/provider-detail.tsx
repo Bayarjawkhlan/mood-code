@@ -134,14 +134,15 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
   const id = (name: string) => `provider-${name}`
   return (
     <div className='flex min-h-0 min-w-0 flex-col'>
-      <header className='flex h-11 shrink-0 items-center gap-2.5 border-b pr-2 pl-4'>
+      <header className='flex min-h-9 shrink-0 items-center gap-2.5'>
+        <StatusDot state={status?.state} className='size-2' />
         <AgentLogo agent={instance.kind} icon={instance.icon} className='size-4' />
-        <h3 className='truncate text-[13px] font-medium text-foreground'>{instance.displayName}</h3>
-        <span className='truncate text-xs text-muted-foreground'>
+        <h3 className='truncate text-[17px] font-semibold text-foreground'>{instance.displayName}</h3>
+        <span className='truncate font-mono text-xs text-muted-foreground'>
           {kindLabel}
           {status?.version ? ` · v${status.version}` : ''}
         </span>
-        <span className='ml-auto shrink-0 text-xs text-muted-foreground tabular-nums'>
+        <span className='ml-auto shrink-0 font-mono text-[11.5px] text-muted-foreground tabular-nums'>
           {isDetecting ? t`Checking…` : status ? t`Checked ${formatAge(status.checkedAt, now)}` : null}
         </span>
         <IconTooltip label={t`Check the version and sign-in again`} side='top'>
@@ -158,7 +159,7 @@ export const ProviderDetail = ({ instance, status, now, onDeleted }: ProviderDet
         </IconTooltip>
       </header>
 
-      <div className='flex min-h-0 flex-col gap-6 overflow-y-auto p-4'>
+      <div className='flex min-h-0 flex-col gap-7 pt-5'>
         <DetailSection title={t`Status`}>
           <SettingsRowFrame
             id={id('status')}

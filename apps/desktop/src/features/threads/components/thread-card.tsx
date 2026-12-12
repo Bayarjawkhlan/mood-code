@@ -5,7 +5,7 @@ import { GitActions } from '@/features/git/components/git-actions'
 import { useGit } from '@/features/git/store'
 import { useGitOverview } from '@/features/git/utils'
 import { useCapabilities } from '@/features/models/store'
-import { useSettingsDialog } from '@/features/settings/store'
+import { useSettingsPage } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { copyToClipboard } from '@/features/sidebar/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
@@ -44,7 +44,7 @@ export const ThreadCard = ({ threadId, location, subThreads, className, onFork, 
 
   const root = location?.root ?? null
   const isRepo = useGit((state) => root !== null && state.root === root && state.status?.isRepo === true)
-  const openProjectSettings = useSettingsDialog((state) => state.openProject)
+  const openProjectSettings = useSettingsPage((state) => state.openProject)
   const canRewindChat = useCapabilities(useThreadField(threadId, 'agent'))?.rewind === true
   const isRunning = useThreadField(threadId, 'turnStartedAt') != null
   const rollBack = useRollBack(threadId)

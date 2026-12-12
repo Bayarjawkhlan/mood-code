@@ -1,19 +1,21 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { Segmented } from '@/components/segmented'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
-import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
+import { Switch } from '@/components/ui/switch'
 import { useTranslate } from '@/lib/i18n'
 import { RotateCcwIcon, SearchIcon } from 'lucide-react'
-import { CATEGORY_LABELS, SECOND_STEP_MS } from '../constants'
+import { CATEGORY_LABELS, COMMAND_CATEGORIES, SECOND_STEP_MS } from '../constants'
 import { useShortcuts } from '../store'
-import type { KeyBinding } from '../types'
+import type { CommandCategory, KeyBinding } from '../types'
 import {
   comboFromEvent,
   groupByCategory,
   heldModifiers,
   hintText,
+  isOverridden,
   keysButtonFor,
   matchesQuery,
   speakCombo,
@@ -39,6 +41,8 @@ export const KeybindingsSection = () => {
   const translate = useTranslate()
 
   const [query, setQuery] = useState('')
+  const [category, setCategory] = useState<CommandCategory | 'all'>('all')
+  const [isChangedOnly, setChangedOnly] = useState(false)
   const [held, setHeld] = useState('')
   const [announcement, setAnnouncement] = useState('')
 
@@ -124,77 +128,94 @@ export const KeybindingsSection = () => {
     resetAll()
     setAnnouncement(t`Every shortcut is back to its default`)
     toast(t`Keyboard shortcuts reset to defaults`, {
-      // The open dialog sets pointer-events: none on <body>, which the toaster inherits.
-      className: 'pointer-events-auto',
       action: { label: t`Undo`, onClick: () => useShortcuts.setState({ overrides: previous }) }
     })
   }
 
   const visible = Object.values(commands).filter(
-    (command) => command.rebindable !== false && matchesQuery(command, overrides, query)
+    (command) =>
+      command.rebindable !== false &&
+      matchesQuery(command, overrides, query) &&
+      (category === 'all' || command.category === category) &&
+      (!isChangedOnly || isOverridden(command, overrides))
   )
-  const groups = groupByCategory(visible)
+  const rows = groupByCategory(visible).flatMap((group) => group.commands)
+  const filters = [
+    { id: 'all' as const, label: t`All` },
+    ...COMMAND_CATEGORIES.map((item) => ({ id: item, label: translate(CATEGORY_LABELS[item]) }))
+  ]
   const trimmed = query.trim()
   return (
     <div className='flex flex-col gap-5'>
-      <div className='flex items-center gap-2'>
-        <InputGroup className='h-8 flex-1'>
-          <InputGroupAddon>
-            <SearchIcon />
-          </InputGroupAddon>
-          <InputGroupInput
+      <div className='flex flex-wrap items-center gap-2'>
+        <label className='flex h-7 w-64 items-center gap-2 input-field px-2 text-muted-foreground'>
+          <SearchIcon aria-hidden className='size-3.5 shrink-0' />
+          <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder={t`Search commands or keys`}
+            placeholder={t`Search commands or press keys`}
             aria-label={t`Search keyboard shortcuts`}
             spellCheck={false}
             autoComplete='off'
-            className='md:text-[13px]'
+            className='min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground'
           />
-        </InputGroup>
-        <Button
-          variant='ghost'
-          size='sm'
-          disabled={Object.keys(overrides).length === 0}
-          onClick={handleResetAll}
-          className='text-[13px] text-muted-foreground'
-        >
-          <RotateCcwIcon data-icon='inline-start' />
-          <Trans>Reset all</Trans>
-        </Button>
+        </label>
+        <Segmented value={category} options={filters} onChange={setCategory} label={t`Category`} />
+        <div className='ml-auto flex items-center gap-3'>
+          <label className='flex items-center gap-2 text-[13px] text-fg2'>
+            <Switch size='sm' checked={isChangedOnly} onCheckedChange={setChangedOnly} />
+            <Trans>Show changed only</Trans>
+          </label>
+          <Button
+            variant='outline'
+            size='sm'
+            disabled={Object.keys(overrides).length === 0}
+            onClick={handleResetAll}
+            className='text-[13px]'
+          >
+            <RotateCcwIcon data-icon='inline-start' />
+            <Trans>Reset all</Trans>
+          </Button>
+        </div>
       </div>
 
-      <p className='px-1 text-xs text-muted-foreground'>
+      <p className='text-[12.5px] text-muted-foreground'>
         <Trans>
-          Click a shortcut, then press the new keys. For a two-step shortcut, press the second key within a second.
-          Escape cancels, Backspace removes the shortcut.
+          Click Change, then press the new keys. For a two-step shortcut, press the second key within a second. Escape
+          cancels, Backspace removes the shortcut.
         </Trans>
       </p>
 
       <KeyConflicts onAnnounce={setAnnouncement} />
 
-      {groups.length > 0 ? (
-        groups.map((group) => (
-          <section
-            key={group.category}
-            aria-labelledby={`keys-group-${group.category}`}
-            className='flex flex-col gap-2'
-          >
-            <h3 id={`keys-group-${group.category}`} className='px-1 text-xs font-medium text-muted-foreground'>
-              {translate(CATEGORY_LABELS[group.category])}
-            </h3>
-            <div className='divide-y rounded-lg border bg-card'>
-              {group.commands.map((command) => (
-                <KeybindingRow key={command.id} command={command} held={held} onAnnounce={setAnnouncement} />
-              ))}
-            </div>
-          </section>
-        ))
+      {rows.length > 0 ? (
+        <div role='table' aria-label={t`Keyboard shortcuts`} className='flex flex-col'>
+          <div role='row' className='grid grid-cols-[96px_minmax(0,1fr)_200px_128px_112px] border-b border-line pb-2'>
+            <span role='columnheader' className='label'>
+              <Trans>Category</Trans>
+            </span>
+            <span role='columnheader' className='label'>
+              <Trans>Command</Trans>
+            </span>
+            <span role='columnheader' className='label'>
+              <Trans>Shortcut</Trans>
+            </span>
+            <span role='columnheader' className='label'>
+              <Trans>When</Trans>
+            </span>
+            <span role='columnheader' className='sr-only'>
+              <Trans>Change</Trans>
+            </span>
+          </div>
+          {rows.map((command) => (
+            <KeybindingRow key={command.id} command={command} held={held} onAnnounce={setAnnouncement} />
+          ))}
+        </div>
       ) : (
         <Empty className='py-16'>
           <EmptyHeader>
             <EmptyTitle className='text-[13px]'>
-              <Trans>No command matches “{trimmed}”</Trans>
+              {trimmed ? <Trans>No command matches “{trimmed}”</Trans> : <Trans>No command matches</Trans>}
             </EmptyTitle>
             <EmptyDescription className='text-xs'>
               <Trans>Search by name, or by keys like ⌘J.</Trans>

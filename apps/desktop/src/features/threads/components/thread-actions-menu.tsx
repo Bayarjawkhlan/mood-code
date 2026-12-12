@@ -16,7 +16,7 @@ import { BranchPicker } from '@/features/git/components/branch-picker'
 import { useGit } from '@/features/git/store'
 import { formatCount, pushOnly, startCommit, useGitOverview } from '@/features/git/utils'
 import { openPullRequests } from '@/features/pull-requests/utils'
-import { useSettings, useSettingsDialog } from '@/features/settings/store'
+import { useSettings, useSettingsPage } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { copyToClipboard } from '@/features/sidebar/utils'
 import { useSplits } from '@/features/splits/store'
@@ -55,7 +55,7 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
   const splitCount = useSplits((state) => state.splits.length)
   const splitIndex = useSplits((state) => state.splits.findIndex((split) => split.threadId === threadId))
   const closeSplit = useSplits((state) => state.close)
-  const openProjectSettings = useSettingsDialog((state) => state.openProject)
+  const openProjectSettings = useSettingsPage((state) => state.openProject)
   const isGithubOn = useSettings((state) => state.scmProviders.includes('github'))
   const worktree = useWorkspace((state) => state.threads.find((thread) => thread.id === threadId)?.worktree)
   const isRunning = useWorkspace(

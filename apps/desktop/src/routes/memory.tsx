@@ -11,7 +11,7 @@ import { NoteEditor } from '@/features/memory/components/note-editor'
 import { NoteView } from '@/features/memory/components/note-view'
 import { useMemory } from '@/features/memory/store'
 import { folderOptions, loadVault } from '@/features/memory/utils'
-import { useSettingsDialog } from '@/features/settings/store'
+import { useSettingsPage } from '@/features/settings/store'
 import { RememberedPanel } from '@/features/shell/components/remembered-panel'
 import { useLayout } from '@/features/shell/store'
 import { useWorkspace } from '@/features/workspace/store'
@@ -76,7 +76,7 @@ function Page() {
           </EmptyDescription>
         </EmptyHeader>
         <EmptyContent>
-          <Button variant='secondary' size='sm' onClick={() => useSettingsDialog.getState().open('memory')}>
+          <Button variant='secondary' size='sm' onClick={() => useSettingsPage.getState().open('memory')}>
             <Trans>Open Settings → Memory</Trans>
           </Button>
         </EmptyContent>

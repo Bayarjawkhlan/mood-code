@@ -1,8 +1,11 @@
 import { create } from 'zustand'
+import { showPage } from '@/features/shell/utils'
 import { DEFAULT_SIDEBAR_ITEMS } from '@/features/sidebar/nav'
 import { themeScheme, writeUserThemes } from '@/features/themes/utils'
 import { DEFAULT_SNOOZE_PRESETS } from '@/features/workspace/constants'
 import { activateLanguage } from '@/lib/i18n'
+import { ipc } from '@/lib/ipc'
+import { isIdeWindow } from '@/lib/window'
 import {
   CHAT_WIDTH_OPTIONS,
   DEFAULT_CODE_FONT,
@@ -165,26 +168,44 @@ useSettings.subscribe((state, previous) => {
   }
 })
 
-type SettingsDialogStore = {
-  isOpen: boolean
+type SettingsPageStore = {
   section: SettingsSection
   // The Projects section shows this project's page; null shows the list.
   projectId: string | null
+  searchRequest: number
   open: (section?: SettingsSection) => void
   openProject: (projectId: string | null) => void
-  close: () => void
+  focusSearch: () => void
 }
 
-export const useSettingsDialog = create<SettingsDialogStore>()((set) => ({
-  isOpen: false,
+// Settings live in the main window, which owns the saved state; an IDE window hands every open request to it.
+const showSettings = (section: SettingsSection) => {
+  if (!isIdeWindow) {
+    showPage('settings')
+    return
+  }
+  ipc
+    .windowShowSettings(section)
+    .catch((error: unknown) => console.error('Could not open settings in the main window', error))
+}
+
+export const useSettingsPage = create<SettingsPageStore>()((set, get) => ({
   section: SETTINGS_SECTIONS[0].id,
   projectId: null,
-  open: (section) =>
+  searchRequest: 0,
+  open: (section) => {
     set((state) => ({
-      isOpen: true,
       section: section ?? state.section,
       projectId: section === undefined ? state.projectId : null
-    })),
-  openProject: (projectId) => set({ isOpen: true, section: 'projects', projectId }),
-  close: () => set({ isOpen: false })
+    }))
+    showSettings(get().section)
+  },
+  openProject: (projectId) => {
+    set({ section: 'projects', projectId })
+    showSettings('projects')
+  },
+  focusSearch: () => {
+    get().open()
+    set((state) => ({ searchRequest: state.searchRequest + 1 }))
+  }
 }))

@@ -6,5 +6,6 @@ export const PAGE_TAB_IDS: ReadonlyArray<PageTabId> = [
   'memory',
   'plugins',
   'pullRequests',
-  'usage'
+  'usage',
+  'settings'
 ]

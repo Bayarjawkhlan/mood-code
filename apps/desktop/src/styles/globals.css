@@ -149,6 +149,11 @@
   @apply rounded-xl bg-popover text-popover-foreground shadow-[0_16px_48px_-12px_rgb(0_0_0/0.5)] ring-1 ring-line2;
 }
 
+/* Settings rows bring their own hairline; padding is reset so every row lines up with the group heading. */
+@utility settings-rows {
+  @apply flex flex-col *:border-b *:border-line *:px-0!;
+}
+
 @utility icon-action {
   @apply flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-background/70 hover:text-foreground [&>svg]:size-3.5;
 }

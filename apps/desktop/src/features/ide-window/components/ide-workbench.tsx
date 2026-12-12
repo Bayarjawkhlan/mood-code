@@ -21,7 +21,7 @@ import { ShortcutHandler } from '@/features/shortcuts/components/shortcut-handle
 import { TerminalPanel } from '@/features/terminal/components/terminal-panel'
 import { watchTerminalFocus } from '@/features/terminal/utils'
 import { useActiveLocation } from '@/features/workspace/utils'
-import { forwardSettingsToMain, syncAcrossWindows } from '../utils'
+import { syncAcrossWindows } from '../utils'
 import { CloseWindowGuard } from './close-window-guard'
 
 export const IdeWorkbench = () => {
@@ -44,8 +44,6 @@ export const IdeWorkbench = () => {
   const terminalRef = usePanelRef()
 
   useEffect(() => syncAcrossWindows(), [])
-
-  useEffect(() => forwardSettingsToMain(), [])
 
   useEffect(() => watchTerminalFocus(), [])
 

@@ -1,5 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
+import { AccessNotches } from '@/components/access-notches'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,18 +18,9 @@ import { ACCESS_OPTIONS } from '@/features/settings/constants'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useTranslate } from '@/lib/i18n'
 import type { Access } from '@/lib/ipc'
-import { cn } from '@/lib/utils'
 import { ChevronDownIcon } from 'lucide-react'
 
 type AccessPickerProps = { value: Access; onChange: (access: Access) => void; isCompact?: boolean }
-
-const AccessNotches = ({ level }: { level: number }) => (
-  <span aria-hidden className='flex h-2.5 shrink-0 items-stretch gap-px'>
-    {ACCESS_OPTIONS.map((option, index) => (
-      <span key={option.id} className={cn('w-[3px] bg-current', index > level && 'opacity-25')} />
-    ))}
-  </span>
-)
 
 export const AccessPicker = ({ value, onChange, isCompact }: AccessPickerProps) => {
   const { t } = useLingui()

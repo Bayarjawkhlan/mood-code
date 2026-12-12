@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react'
 import type { ComponentProps } from 'react'
 import { useNavigate, useParams, useRouterState } from '@tanstack/react-router'
 import { StatusRing } from '@/components/status-ring'
+import { useEditor } from '@/features/editor/store'
 import { inboxCount } from '@/features/inbox/sections'
 import { useInbox } from '@/features/inbox/utils'
 import { PAGES } from '@/features/shell/constants'
@@ -19,7 +20,7 @@ import { useWorkspace } from '@/features/workspace/store'
 import { useNow } from '@/hooks/use-now'
 import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-import { Columns2Icon, PlusIcon, XIcon } from 'lucide-react'
+import { Columns2Icon, FileIcon, PlusIcon, XIcon } from 'lucide-react'
 import { useTabs } from '../store'
 import type { PageTabId } from '../types'
 import { closePageTab, closeThreadTab, showThread } from '../utils'
@@ -241,8 +242,31 @@ const ThreadTab = ({ threadId, isActive, isInSplit, splitCount }: ThreadTabProps
               <Trans>Split with {others} more</Trans>
             </span>
           </span>
+        ) : isActive ? (
+          <EditorHint />
         ) : null}
       </TabFrame>
     </ThreadContextMenu>
+  )
+}
+
+const EditorHint = () => {
+  const groups = useEditor((state) => state.groups.filter((group) => group.tabs.length > 0).length)
+  const activeName = useEditor((state) => {
+    const group = state.groups.find((item) => item.id === state.focusedGroupId)
+    return group?.tabs.find((tab) => tab.id === group.activeId)?.name ?? null
+  })
+
+  if (groups === 0) return null
+
+  return (
+    <span className='flex max-w-28 min-w-0 shrink-[2] items-center gap-1 font-mono text-[11px] text-muted-foreground'>
+      {groups > 1 ? (
+        <Columns2Icon aria-hidden className='size-3 shrink-0' />
+      ) : (
+        <FileIcon aria-hidden className='size-3 shrink-0' />
+      )}
+      <span className='truncate'>{groups > 1 ? <Trans>{groups} editors</Trans> : activeName}</span>
+    </span>
   )
 }

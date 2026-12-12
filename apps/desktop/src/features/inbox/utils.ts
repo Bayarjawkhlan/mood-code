@@ -1,16 +1,18 @@
 import { t } from '@lingui/core/macro'
-import { useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { useNavigate } from '@tanstack/react-router'
+import { useSchedules } from '@/features/schedules/store'
 import { openPage } from '@/features/shell/utils'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import { openThreadById } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
+import { setThreadUnread } from '@/features/workspace/utils'
 import { i18n } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
-import type { TraySpec } from '@/lib/ipc'
-import { TRAY_MAX_THREADS, TRAY_TITLE_MAX_CHARS } from './constants'
-import { clip, inboxOf } from './sections'
-import type { InboxReason, InboxSection } from './types'
+import type { ApprovalKind, TraySpec } from '@/lib/ipc'
+import { TRAY_MAX_THREADS, TRAY_TITLE_MAX_CHARS, UPCOMING_MAX_RUNS } from './constants'
+import { clip, inboxEntries, inboxOf } from './sections'
+import type { Inbox, InboxReason, InboxScope, InboxSection, UpcomingRun } from './types'
 
 export const useInbox = (now: number) => {
   const threads = useWorkspace((state) => state.threads)
@@ -54,6 +56,73 @@ export const reasonLabel = (reason: InboxReason) => {
     case 'done':
       return t`Done`
   }
+}
+
+export const approvalVerb = (kind: ApprovalKind, tool: string) => {
+  switch (kind) {
+    case 'command':
+      return t`Run`
+    case 'fileChange':
+      return t`Edit`
+    case 'tool':
+      return tool
+  }
+}
+
+export const markAllRead = (inbox: Inbox) => {
+  for (const { thread } of inboxEntries(inbox)) if (thread.unread) setThreadUnread(thread.id, false)
+}
+
+export const openSchedule = (scheduleId: string, navigate: ReturnType<typeof useNavigate>) => {
+  useSchedules.getState().openSchedule(scheduleId)
+  openPage('schedules', navigate)
+}
+
+const UPCOMING_REFRESH_MS = 60_000
+
+// Next due times come from Rust, which owns the cron parsing; a schedule whose preview fails is left out.
+export const useUpcomingRuns = (scope: InboxScope) => {
+  const schedules = useSchedules((state) => state.schedules)
+  const [runs, setRuns] = useState<Array<UpcomingRun>>([])
+  const [tick, setTick] = useState(0)
+
+  useEffect(() => {
+    const timer = setInterval(() => setTick((current) => current + 1), UPCOMING_REFRESH_MS)
+    return () => clearInterval(timer)
+  }, [])
+
+  const environmentId = scope.kind === 'computer' ? scope.environmentId : undefined
+  useEffect(() => {
+    let cancelled = false
+    const due = schedules.filter(
+      (schedule) =>
+        schedule.enabled &&
+        schedule.repeat.type !== 'manual' &&
+        (environmentId === undefined || schedule.runsOn === environmentId)
+    )
+    void Promise.all(
+      due.map((schedule) =>
+        ipc.schedulePreview(schedule.repeat, 1).then(
+          ([at]) =>
+            at === undefined ? [] : [{ scheduleId: schedule.id, name: schedule.name, folder: schedule.folder, at }],
+          () => []
+        )
+      )
+    ).then((found) => {
+      if (cancelled) return
+      setRuns(
+        found
+          .flat()
+          .sort((a, b) => a.at - b.at)
+          .slice(0, UPCOMING_MAX_RUNS)
+      )
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [schedules, environmentId, tick])
+
+  return runs
 }
 
 const traySpec = (): TraySpec => {

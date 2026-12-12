@@ -9,8 +9,9 @@ import { useIssues } from '@/features/issues/store'
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { useSettings } from '@/features/settings/store'
+import { rememberWorkspaceHref } from '@/features/shell/utils'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
-import { takeStartupSplit } from '@/features/splits/utils'
+import { isLaunching, splitHref, takeStartupSplit } from '@/features/splits/utils'
 import { ThreadComposer } from '@/features/threads/components/thread-composer'
 import { defaultChoice, pickNewThreadChoice, startThread, toPrompt, useThreadNavigator } from '@/features/threads/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
@@ -26,17 +27,12 @@ import { ChevronDownIcon } from 'lucide-react'
 const NOW_TICK_MS = 30_000
 
 export const Route = createFileRoute('/')({
+  // Launch opens the Inbox; the saved splits wait behind it, so Threads and the thread tabs return to them.
   beforeLoad: ({ preload }) => {
-    if (preload) return
+    if (preload || !isLaunching()) return
     const split = takeStartupSplit()
-    if (split?.subId) {
-      throw redirect({
-        to: '/threads/$threadId/$subThreadId',
-        params: { threadId: split.threadId, subThreadId: split.subId },
-        replace: true
-      })
-    }
-    if (split) throw redirect({ to: '/threads/$threadId', params: { threadId: split.threadId }, replace: true })
+    rememberWorkspaceHref(split ? splitHref(split) : '/')
+    throw redirect({ to: '/inbox', replace: true })
   },
   component: Page
 })

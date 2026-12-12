@@ -51,6 +51,11 @@ export const openSplitPicker = () => {
 let startupHandled = false
 let restoredKey: string | null = null
 
+export const isLaunching = () => !startupHandled
+
+export const splitHref = (split: Split) =>
+  split.subId === null ? `/threads/${split.threadId}` : `/threads/${split.threadId}/${split.subId}`
+
 // The app always launches on `/`; only the first route load reopens the saved splits.
 export const takeStartupSplit = () => {
   if (startupHandled) return null

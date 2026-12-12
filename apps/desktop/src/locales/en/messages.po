@@ -11,7 +11,7 @@ msgstr ""
 msgid " and "
 msgstr " and "
 
-#: src/routes/index.tsx:146
+#: src/routes/index.tsx:142
 msgctxt "home heading, after the project"
 msgid "?"
 msgstr "?"
@@ -49,10 +49,20 @@ msgstr "(no output)"
 msgid "{0, plural, one {# comment} other {# comments}}"
 msgstr "{0, plural, one {# comment} other {# comments}}"
 
+#. placeholder {0}: summary.computers
+#: src/features/inbox/components/inbox-header.tsx:29
+msgid "{0, plural, one {# computer} other {# computers}}"
+msgstr "{0, plural, one {# computer} other {# computers}}"
+
 #. placeholder {0}: files.length
 #: src/features/search/components/search-tab.tsx:179
 msgid "{0, plural, one {# file} other {# files}}"
 msgstr "{0, plural, one {# file} other {# files}}"
+
+#. placeholder {0}: summary.projects
+#: src/features/inbox/components/inbox-header.tsx:28
+msgid "{0, plural, one {# project} other {# projects}}"
+msgstr "{0, plural, one {# project} other {# projects}}"
 
 #. placeholder {0}: subThreads.length
 #: src/features/threads/components/subagent-group.tsx:110
@@ -60,6 +70,8 @@ msgid "{0, plural, one {# subagent} other {# subagents}}"
 msgstr "{0, plural, one {# subagent} other {# subagents}}"
 
 #. placeholder {0}: countOf(row.id)
+#. placeholder {0}: summary.threads
+#: src/features/inbox/components/inbox-header.tsx:27
 #: src/features/sidebar/components/rail-footer.tsx:68
 msgid "{0, plural, one {# thread} other {# threads}}"
 msgstr "{0, plural, one {# thread} other {# threads}}"
@@ -129,6 +141,14 @@ msgstr "{0} was not found. Install it in a terminal, then check again."
 #: src/lib/dates.ts:45
 msgid "{age} ago"
 msgstr "{age} ago"
+
+#: src/features/inbox/components/inbox-detail.tsx:64
+msgid "{agent} asks"
+msgstr "{agent} asks"
+
+#: src/features/inbox/components/inbox-detail.tsx:64
+msgid "{agent} needs approval"
+msgstr "{agent} needs approval"
 
 #: src/features/workspace/utils.ts:217
 msgid "{agents}, {threads}"
@@ -224,7 +244,7 @@ msgstr "{count, plural, one {# skill} other {# skills}}"
 msgid "{count, plural, one {# subagent running} other {# subagents running}}"
 msgstr "{count, plural, one {# subagent running} other {# subagents running}}"
 
-#: src/features/tabs/components/tab-strip.tsx:176
+#: src/features/tabs/components/tab-strip.tsx:177
 msgid "{count, plural, one {# thread needs you or is unread} other {# threads need you or are unread}}"
 msgstr "{count, plural, one {# thread needs you or is unread} other {# threads need you or are unread}}"
 
@@ -418,6 +438,10 @@ msgstr "{free} GB free · {cores}"
 msgid "{fromName} hit its usage limit. Switched to {toName} · {model}"
 msgstr "{fromName} hit its usage limit. Switched to {toName} · {model}"
 
+#: src/features/tabs/components/tab-strip.tsx:269
+msgid "{groups} editors"
+msgstr "{groups} editors"
+
 #: src/features/skills/components/install-review.tsx:103
 msgid "{hidden, plural, one {and # more file} other {and # more files}}"
 msgstr "{hidden, plural, one {and # more file} other {and # more files}}"
@@ -498,7 +522,7 @@ msgstr "{label} copied"
 msgid "{label} hex"
 msgstr "{label} hex"
 
-#: src/features/inbox/components/inbox-view.tsx:61
+#: src/features/inbox/components/inbox-list.tsx:95
 msgid "{label} threads"
 msgstr "{label} threads"
 
@@ -821,7 +845,7 @@ msgstr "{threadCount, plural, one {# thread uses it; they continue on the defaul
 msgid "{threadCount, plural, one {Its # thread is removed from Mood Code. The folder stays on disk.} other {Its # threads are removed from Mood Code. The folder stays on disk.}}"
 msgstr "{threadCount, plural, one {Its # thread is removed from Mood Code. The folder stays on disk.} other {Its # threads are removed from Mood Code. The folder stays on disk.}}"
 
-#: src/features/inbox/utils.ts:72
+#: src/features/inbox/utils.ts:141
 msgid "{title} — {status}"
 msgstr "{title} — {status}"
 
@@ -854,7 +878,7 @@ msgstr "{title} is now {spoken}. The other command has no shortcut."
 msgid "{title} keeps its shortcut"
 msgstr "{title} keeps its shortcut"
 
-#: src/features/inbox/components/inbox-row.tsx:72
+#: src/features/inbox/components/inbox-row.tsx:85
 msgid "{title}, {projectName}, {status}"
 msgstr "{title}, {projectName}, {status}"
 
@@ -1145,6 +1169,10 @@ msgstr "#{number} {state}: {title}"
 #: src/features/issues/components/issue-row.tsx:36
 msgid "#{number} by {author} · updated {age}"
 msgstr "#{number} by {author} · updated {age}"
+
+#: src/features/inbox/components/inbox-row.tsx:225
+msgid "+{extra} more"
+msgstr "+{extra} more"
 
 #: src/features/editor/components/editor-group.tsx:81
 msgid "<0/> to open a file"
@@ -1694,7 +1722,7 @@ msgstr "All apps, data and settings on this simulator ({runtime}) are deleted, a
 msgid "All apps, data and settings on this simulator are deleted, as on a new device. This cannot be undone."
 msgstr "All apps, data and settings on this simulator are deleted, as on a new device. This cannot be undone."
 
-#: src/features/inbox/components/inbox-view.tsx:37
+#: src/features/inbox/components/inbox-list.tsx:55
 msgid "All caught up"
 msgstr "All caught up"
 
@@ -1727,7 +1755,7 @@ msgstr "All providers"
 msgid "Allow"
 msgstr "Allow"
 
-#: src/features/inbox/components/inbox-row.tsx:187
+#: src/features/inbox/components/inbox-detail.tsx:295
 #: src/features/threads/components/request-panel.tsx:354
 msgid "Allow {tool}?"
 msgstr "Allow {tool}?"
@@ -1736,6 +1764,8 @@ msgstr "Allow {tool}?"
 msgid "Allow commands and edits without prompts."
 msgstr "Allow commands and edits without prompts."
 
+#: src/features/inbox/components/inbox-detail.tsx:329
+#: src/features/inbox/components/inbox-row.tsx:183
 #: src/features/threads/components/request-panel.tsx:300
 msgid "Allow for this thread"
 msgstr "Allow for this thread"
@@ -1745,7 +1775,8 @@ msgstr "Allow for this thread"
 msgid "Allow mobile connections"
 msgstr "Allow mobile connections"
 
-#: src/features/inbox/components/inbox-row.tsx:197
+#: src/features/inbox/components/inbox-detail.tsx:325
+#: src/features/inbox/components/inbox-row.tsx:179
 #: src/features/threads/components/request-panel.tsx:299
 msgid "Allow once"
 msgstr "Allow once"
@@ -1827,6 +1858,10 @@ msgstr "Another {kindLabel} instance uses the default folder, so a second accoun
 msgid "another command"
 msgstr "another command"
 
+#: src/features/inbox/components/inbox-row.tsx:245
+msgid "Answer in thread"
+msgstr "Answer in thread"
+
 #: src/features/settings/components/add-provider-dialog.tsx:243
 msgid "Any ACP agent CLI"
 msgstr "Any ACP agent CLI"
@@ -1854,6 +1889,10 @@ msgstr "Applied when you leave the field. The default is {DEFAULT_PORT}."
 #: src/features/schedules/components/proposal-card.tsx:34
 msgid "Apply"
 msgstr "Apply"
+
+#: src/features/inbox/components/inbox-row.tsx:168
+msgid "Approval"
+msgstr "Approval"
 
 #: src/features/threads/components/request-panel.tsx:347
 msgid "Approvals"
@@ -2285,8 +2324,8 @@ msgstr "Change after this turn"
 msgid "Change image…"
 msgstr "Change image…"
 
-#: src/routes/index.tsx:135
-#: src/routes/index.tsx:159
+#: src/routes/index.tsx:131
+#: src/routes/index.tsx:155
 msgid "Change project"
 msgstr "Change project"
 
@@ -2664,7 +2703,7 @@ msgid "Close {confirmingTitle}?"
 msgstr "Close {confirmingTitle}?"
 
 #: src/features/editor/components/editor-tab.tsx:61
-#: src/features/tabs/components/tab-strip.tsx:140
+#: src/features/tabs/components/tab-strip.tsx:141
 msgid "Close {label}"
 msgstr "Close {label}"
 
@@ -2719,8 +2758,8 @@ msgid "Close settings"
 msgstr "Close settings"
 
 #: src/features/shortcuts/commands.ts:328
-#: src/features/splits/components/split-header.tsx:57
-#: src/features/splits/components/split-header.tsx:60
+#: src/features/splits/components/split-header.tsx:68
+#: src/features/splits/components/split-header.tsx:71
 #: src/features/threads/components/thread-actions-menu.tsx:187
 msgid "Close split"
 msgstr "Close split"
@@ -4026,16 +4065,19 @@ msgstr "Deleted {name}"
 msgid "deleted by the agent, kept here"
 msgstr "deleted by the agent, kept here"
 
-#: src/features/inbox/components/inbox-row.tsx:60
+#: src/features/inbox/components/inbox-detail.tsx:63
+#: src/features/inbox/components/inbox-row.tsx:67
 msgid "Deleted schedule"
 msgstr "Deleted schedule"
 
-#: src/features/inbox/components/inbox-row.tsx:200
+#: src/features/inbox/components/inbox-detail.tsx:333
+#: src/features/inbox/components/inbox-row.tsx:187
 #: src/features/remote/components/pair-dialog.tsx:165
 #: src/features/threads/components/request-panel.tsx:301
 msgid "Deny"
 msgstr "Deny"
 
+#: src/features/inbox/components/inbox-detail.tsx:333
 #: src/features/threads/components/request-panel.tsx:398
 msgid "Deny with reason"
 msgstr "Deny with reason"
@@ -4072,6 +4114,10 @@ msgstr "Detail"
 #: src/features/plugins/components/plugin-card.tsx:114
 msgid "Details"
 msgstr "Details"
+
+#: src/features/inbox/components/inbox-detail.tsx:77
+msgid "Details of {title}"
+msgstr "Details of {title}"
 
 #: src/features/settings/utils.ts:147
 msgid "Detect automatically"
@@ -4226,7 +4272,7 @@ msgstr "Don’t save"
 msgid "Don’t Save"
 msgstr "Don’t Save"
 
-#: src/features/inbox/utils.ts:55
+#: src/features/inbox/utils.ts:57
 #: src/features/memory/components/note-editor.tsx:113
 #: src/features/remote/components/pair-dialog.tsx:125
 #: src/features/schedules/utils.ts:107
@@ -4238,7 +4284,7 @@ msgid "Done"
 msgstr "Done"
 
 #: src/components/status-ring.tsx:12
-#: src/features/inbox/utils.ts:29
+#: src/features/inbox/utils.ts:31
 msgid "Done, unread"
 msgstr "Done, unread"
 
@@ -4337,6 +4383,7 @@ msgid "Each phone or desktop pairs once; Revoke disconnects it for good."
 msgstr "Each phone or desktop pairs once; Revoke disconnects it for good."
 
 #: src/features/formatter/components/custom-formatter-list.tsx:114
+#: src/features/inbox/utils.ts:66
 #: src/features/memory/components/note-menu.tsx:41
 #: src/features/memory/components/note-view.tsx:73
 #: src/features/menu-bar/constants.ts:69
@@ -4396,6 +4443,10 @@ msgstr "Edit theme"
 #: src/features/scripts/components/script-list.tsx:107
 msgid "Edit…"
 msgstr "Edit…"
+
+#: src/features/inbox/components/inbox-row.tsx:269
+msgid "Editing <0>{target}</0>"
+msgstr "Editing <0>{target}</0>"
 
 #: src/features/settings/constants.ts:656
 #: src/features/shortcuts/constants.ts:10
@@ -4525,7 +4576,7 @@ msgstr "Escape"
 msgid "Every colour of the app, the editor, the git status and the terminal. The preview follows each change."
 msgstr "Every colour of the app, the editor, the git status and the terminal. The preview follows each change."
 
-#: src/features/inbox/utils.ts:40
+#: src/features/inbox/utils.ts:42
 msgid "Every finished thread is read."
 msgstr "Every finished thread is read."
 
@@ -4542,10 +4593,6 @@ msgstr "Every paired phone disconnects and has to scan a new QR code. This canno
 msgid "Every phone has to pair again."
 msgstr "Every phone has to pair again."
 
-#: src/features/inbox/components/inbox-view.tsx:26
-msgid "Every project and environment"
-msgstr "Every project and environment"
-
 #: src/features/shortcuts/components/keybindings-section.tsx:125
 msgid "Every shortcut is back to its default"
 msgstr "Every shortcut is back to its default"
@@ -4553,6 +4600,10 @@ msgstr "Every shortcut is back to its default"
 #: src/features/settings/constants.ts:865
 msgid "Everything outside code blocks and the terminal."
 msgstr "Everything outside code blocks and the terminal."
+
+#: src/features/inbox/components/inbox-header.tsx:51
+msgid "Everywhere"
+msgstr "Everywhere"
 
 #: src/features/threads/components/tool-call-content.tsx:29
 msgid "Exit code {code}"
@@ -4598,7 +4649,8 @@ msgid "failed"
 msgstr "failed"
 
 #: src/components/status-ring.tsx:13
-#: src/features/inbox/utils.ts:51
+#: src/features/inbox/components/inbox-row.tsx:331
+#: src/features/inbox/utils.ts:53
 #: src/features/pull-requests/constants.ts:58
 #: src/features/schedules/utils.ts:109
 #: src/features/threads/components/tool-call-content.tsx:31
@@ -4964,6 +5016,10 @@ msgstr "Found on this Mac, update available"
 #: src/features/plugins/components/install-picker-dialog.tsx:28
 msgid "Found, version {version}"
 msgstr "Found, version {version}"
+
+#: src/features/inbox/components/inbox-row.tsx:309
+msgid "from {parentTitle}"
+msgstr "from {parentTitle}"
 
 #: src/features/skills/components/install-dialog.tsx:144
 msgid "From {source} into {targetName}. Check each skill and its scripts before you install it."
@@ -5562,7 +5618,7 @@ msgstr "In-app toast"
 msgid "Inactivity does not settle a thread whose last reply you have not opened. Pinned threads never settle."
 msgstr "Inactivity does not settle a thread whose last reply you have not opened. Pinned threads never settle."
 
-#: src/features/inbox/components/inbox-view.tsx:23
+#: src/features/inbox/components/inbox-header.tsx:35
 #: src/features/shell/constants.ts:32
 #: src/features/sidebar/constants.ts:40
 msgid "Inbox"
@@ -6254,8 +6310,13 @@ msgstr "Manual; runs only when you press Run now."
 msgid "Marimba"
 msgstr "Marimba"
 
-#: src/features/inbox/components/inbox-row.tsx:213
-#: src/features/inbox/components/inbox-row.tsx:216
+#: src/features/inbox/components/inbox-list.tsx:86
+msgid "Mark all read"
+msgstr "Mark all read"
+
+#: src/features/inbox/components/inbox-detail.tsx:119
+#: src/features/inbox/components/inbox-row.tsx:362
+#: src/features/inbox/components/inbox-row.tsx:365
 #: src/features/shortcuts/commands.ts:362
 #: src/features/sidebar/components/thread-context-menu.tsx:143
 msgid "Mark as read"
@@ -6265,8 +6326,8 @@ msgstr "Mark as read"
 msgid "Mark as Read"
 msgstr "Mark as Read"
 
-#: src/features/inbox/components/inbox-row.tsx:213
-#: src/features/inbox/components/inbox-row.tsx:216
+#: src/features/inbox/components/inbox-row.tsx:362
+#: src/features/inbox/components/inbox-row.tsx:365
 #: src/features/shortcuts/commands.ts:351
 #: src/features/sidebar/components/thread-context-menu.tsx:143
 msgid "Mark as unread"
@@ -6763,7 +6824,7 @@ msgstr "Narrow"
 msgid "Needs {name} for {toolNames}. Install it, then check again."
 msgstr "Needs {name} for {toolNames}. Install it, then check again."
 
-#: src/features/inbox/utils.ts:47
+#: src/features/inbox/utils.ts:49
 #: src/features/threads/components/needs-approval-badge.tsx:27
 msgid "Needs approval"
 msgstr "Needs approval"
@@ -6772,7 +6833,7 @@ msgstr "Needs approval"
 msgid "Needs approval: {tool}"
 msgstr "Needs approval: {tool}"
 
-#: src/features/inbox/utils.ts:49
+#: src/features/inbox/utils.ts:51
 #: src/features/settings/constants.ts:927
 #: src/features/threads/components/needs-approval-badge.tsx:22
 msgid "Needs input"
@@ -6800,8 +6861,8 @@ msgid "Needs Xcode, above."
 msgstr "Needs Xcode, above."
 
 #: src/components/status-ring.tsx:11
-#: src/features/inbox/utils.ts:25
-#: src/features/inbox/utils.ts:68
+#: src/features/inbox/utils.ts:27
+#: src/features/inbox/utils.ts:137
 #: src/features/schedules/utils.ts:102
 msgid "Needs you"
 msgstr "Needs you"
@@ -6910,8 +6971,8 @@ msgstr "New Terminal"
 #: src/features/sidebar/components/rail.tsx:48
 #: src/features/sidebar/components/rail.tsx:51
 #: src/features/sidebar/components/rail.tsx:141
-#: src/features/tabs/components/tab-strip.tsx:72
-#: src/features/tabs/components/tab-strip.tsx:75
+#: src/features/tabs/components/tab-strip.tsx:73
+#: src/features/tabs/components/tab-strip.tsx:76
 #: src/features/workspace/store.ts:143
 #: src/features/workspace/utils.ts:49
 msgid "New thread"
@@ -7027,7 +7088,7 @@ msgstr "Next: {next}"
 msgid "No access granted to {paths}"
 msgstr "No access granted to {paths}"
 
-#: src/features/inbox/utils.ts:38
+#: src/features/inbox/utils.ts:40
 msgid "No agent is working."
 msgstr "No agent is working."
 
@@ -7229,7 +7290,8 @@ msgid "No prefix"
 msgstr "No prefix"
 
 #: src/features/activity/utils.ts:115
-#: src/features/inbox/components/inbox-row.tsx:59
+#: src/features/inbox/components/inbox-detail.tsx:62
+#: src/features/inbox/components/inbox-row.tsx:66
 #: src/features/right-sidebar/components/project-picker.tsx:107
 #: src/features/right-sidebar/components/project-picker.tsx:115
 #: src/features/right-sidebar/components/right-sidebar.tsx:110
@@ -7243,12 +7305,12 @@ msgstr "No prefix"
 #: src/features/sidebar/components/rail-projects.tsx:102
 #: src/features/sidebar/components/rail-thread-row.tsx:69
 #: src/features/sidebar/components/thread-hover-card.tsx:79
-#: src/features/splits/components/split-header.tsx:34
+#: src/features/splits/components/split-header.tsx:45
 #: src/features/splits/components/split-thread-picker.tsx:46
 #: src/features/splits/components/split-thread-picker.tsx:80
 #: src/features/workspace/utils.ts:362
 #: src/features/workspace/utils.ts:385
-#: src/routes/index.tsx:166
+#: src/routes/index.tsx:162
 msgid "No project"
 msgstr "No project"
 
@@ -7562,7 +7624,7 @@ msgstr "Nothing to commit"
 msgid "Nothing to download"
 msgstr "Nothing to download"
 
-#: src/features/inbox/utils.ts:36
+#: src/features/inbox/utils.ts:38
 msgid "Nothing waits for you."
 msgstr "Nothing waits for you."
 
@@ -7770,7 +7832,7 @@ msgstr "Open in split"
 msgid "Open in split…"
 msgstr "Open in split…"
 
-#: src/features/inbox/utils.ts:74
+#: src/features/inbox/utils.ts:143
 msgid "Open Inbox"
 msgstr "Open Inbox"
 
@@ -7778,7 +7840,7 @@ msgstr "Open Inbox"
 msgid "Open Memory page"
 msgstr "Open Memory page"
 
-#: src/features/inbox/utils.ts:75
+#: src/features/inbox/utils.ts:144
 msgid "Open Mood Code"
 msgstr "Open Mood Code"
 
@@ -7840,6 +7902,11 @@ msgstr "Open terminal"
 #: src/features/settings/constants.ts:615
 msgid "Open the pull request in the browser"
 msgstr "Open the pull request in the browser"
+
+#: src/features/inbox/components/inbox-detail.tsx:71
+#: src/features/inbox/components/inbox-row.tsx:190
+msgid "Open thread"
+msgstr "Open thread"
 
 #: src/features/shell/components/title-row.tsx:39
 #: src/features/shortcuts/commands.ts:320
@@ -7917,6 +7984,10 @@ msgstr "Option as Alt"
 msgid "Options"
 msgstr "Options"
 
+#: src/features/inbox/components/inbox-detail.tsx:231
+msgid "Or answer in your words"
+msgstr "Or answer in your words"
+
 #: src/features/themes/components/add-theme-dialog.tsx:253
 msgid "or https://…/theme.json"
 msgstr "or https://…/theme.json"
@@ -7924,6 +7995,10 @@ msgstr "or https://…/theme.json"
 #: src/features/themes/components/add-theme-dialog.tsx:229
 msgid "or import a file"
 msgstr "or import a file"
+
+#: src/features/inbox/components/inbox-detail.tsx:311
+msgid "Or tell it why not"
+msgstr "Or tell it why not"
 
 #: src/features/workspace/constants.ts:30
 msgid "Orange"
@@ -8530,6 +8605,10 @@ msgstr "Pushing…"
 msgid "Put before each new worktree branch, as in mood/fix-login. Leave empty for none."
 msgstr "Put before each new worktree branch, as in mood/fix-login. Leave empty for none."
 
+#: src/features/inbox/components/inbox-row.tsx:220
+msgid "Question"
+msgstr "Question"
+
 #: src/features/threads/components/request-panel.tsx:194
 msgid "Question {position}"
 msgstr "Question {position}"
@@ -8559,7 +8638,7 @@ msgstr "Queued"
 msgid "Queued prompt"
 msgstr "Queued prompt"
 
-#: src/features/inbox/utils.ts:76
+#: src/features/inbox/utils.ts:145
 #: src/features/shell/components/quit-handler.tsx:71
 #: src/features/shortcuts/constants.ts:100
 msgid "Quit"
@@ -9292,6 +9371,7 @@ msgstr "RuboCop formats and lints; ruby-lsp for errors and definitions."
 msgid "Ruff formats and lints; pyright checks types and finds definitions."
 msgstr "Ruff formats and lints; pyright checks types and finds definitions."
 
+#: src/features/inbox/utils.ts:64
 #: src/features/plugins/components/toolchain-dialog.tsx:62
 #: src/features/response-links/components/code-block-frame.tsx:45
 #: src/features/scripts/components/script-list.tsx:75
@@ -9356,7 +9436,7 @@ msgstr "Run Whisper models on the graphics card. Turn off if dictation freezes t
 msgid "running"
 msgstr "running"
 
-#: src/features/inbox/utils.ts:53
+#: src/features/inbox/utils.ts:55
 #: src/features/pull-requests/constants.ts:56
 #: src/features/schedules/utils.ts:105
 #: src/features/simulators/utils.ts:182
@@ -9371,6 +9451,10 @@ msgstr "Running · {name}"
 #: src/features/settings/components/add-provider-dialog.tsx:182
 msgid "Running · v{ollamaVersion}"
 msgstr "Running · v{ollamaVersion}"
+
+#: src/features/inbox/components/inbox-row.tsx:261
+msgid "Running <0>{target}</0>"
+msgstr "Running <0>{target}</0>"
 
 #: src/features/plugins/components/running-servers.tsx:21
 msgid "Running language servers"
@@ -9506,7 +9590,7 @@ msgstr "Scan this code with the Mood Code app. The phone has to reach this compu
 msgid "Schedule actions"
 msgstr "Schedule actions"
 
-#: src/features/inbox/components/inbox-row.tsx:79
+#: src/features/inbox/components/inbox-row.tsx:99
 msgid "Schedule run"
 msgstr "Schedule run"
 
@@ -9743,6 +9827,10 @@ msgstr "Secret"
 msgid "Secret: kept in the keychain"
 msgstr "Secret: kept in the keychain"
 
+#: src/features/inbox/components/inbox-detail.tsx:35
+msgid "Select a thread to see what it needs."
+msgstr "Select a thread to see what it needs."
+
 #: src/features/shortcuts/constants.ts:97
 msgid "Select all"
 msgstr "Select all"
@@ -9785,6 +9873,10 @@ msgstr "Send .env files to environments"
 #: src/features/threads/utils.ts:1316
 msgid "Send a prompt before forking this thread"
 msgstr "Send a prompt before forking this thread"
+
+#: src/features/inbox/components/inbox-detail.tsx:247
+msgid "Send answer"
+msgstr "Send answer"
 
 #: src/features/settings/constants.ts:911
 msgid "send enter composer tools transcript cache timer countdown"
@@ -9898,8 +9990,8 @@ msgstr "Settings sections"
 msgid "Settings…"
 msgstr "Settings…"
 
-#: src/features/inbox/components/inbox-row.tsx:241
-#: src/features/inbox/components/inbox-row.tsx:244
+#: src/features/inbox/components/inbox-row.tsx:390
+#: src/features/inbox/components/inbox-row.tsx:393
 #: src/features/sidebar/components/rail-thread-row.tsx:148
 #: src/features/sidebar/components/thread-context-menu.tsx:178
 msgid "Settle"
@@ -10068,6 +10160,10 @@ msgstr "Show terminal"
 msgid "Show the work"
 msgstr "Show the work"
 
+#: src/features/inbox/components/inbox-header.tsx:45
+msgid "Show threads from"
+msgstr "Show threads from"
+
 #: src/features/settings/constants.ts:477
 msgid "Show usage as"
 msgstr "Show usage as"
@@ -10114,7 +10210,7 @@ msgstr "Shutting down…"
 msgid "Side by side"
 msgstr "Side by side"
 
-#: src/features/splits/components/split-header.tsx:48
+#: src/features/splits/components/split-header.tsx:59
 #: src/features/threads/components/sub-thread-card.tsx:26
 #: src/features/threads/components/sub-thread-view.tsx:36
 #: src/features/threads/components/thread-card.tsx:158
@@ -10267,9 +10363,9 @@ msgstr "Slate"
 msgid "Slow"
 msgstr "Slow"
 
-#: src/features/inbox/components/inbox-row.tsx:224
-#: src/features/inbox/components/inbox-row.tsx:226
-#: src/features/inbox/components/inbox-row.tsx:234
+#: src/features/inbox/components/inbox-row.tsx:373
+#: src/features/inbox/components/inbox-row.tsx:375
+#: src/features/inbox/components/inbox-row.tsx:383
 #: src/features/settings/constants.ts:382
 #: src/features/sidebar/components/rail-thread-row.tsx:132
 #: src/features/sidebar/components/rail-thread-row.tsx:134
@@ -10402,7 +10498,7 @@ msgstr "Split terminal"
 msgid "Split Terminal"
 msgstr "Split Terminal"
 
-#: src/features/tabs/components/tab-strip.tsx:241
+#: src/features/tabs/components/tab-strip.tsx:242
 msgid "Split with {others} more"
 msgstr "Split with {others} more"
 
@@ -10621,6 +10717,10 @@ msgstr "studio.local or 192.168.1.20:47321"
 msgid "StyLua, and lua-language-server for errors, hovers and completions."
 msgstr "StyLua, and lua-language-server for errors, hovers and completions."
 
+#: src/features/inbox/components/inbox-row.tsx:104
+msgid "sub-thread"
+msgstr "sub-thread"
+
 #: src/components/status-ring.tsx:15
 #: src/features/threads/components/sub-thread-card.tsx:26
 msgid "Sub-thread"
@@ -10757,7 +10857,7 @@ msgctxt "key"
 msgid "Tab"
 msgstr "Tab"
 
-#: src/features/tabs/components/tab-strip.tsx:55
+#: src/features/tabs/components/tab-strip.tsx:56
 msgid "Tabs"
 msgstr "Tabs"
 
@@ -10936,7 +11036,7 @@ msgstr "The agent reads the branch’s commits and changes, and fills in the tem
 msgid "The agent will run commands and edit files anywhere your account can reach, without asking first."
 msgstr "The agent will run commands and edit files anywhere your account can reach, without asking first."
 
-#: src/routes/index.tsx:223
+#: src/routes/index.tsx:219
 msgid "The agent works in an empty scratch folder made for this thread."
 msgstr "The agent works in an empty scratch folder made for this thread."
 
@@ -11252,7 +11352,7 @@ msgstr "The thread’s worktree was kept"
 msgid "The tile’s colour when the project has no image."
 msgstr "The tile’s colour when the project has no image."
 
-#: src/routes/index.tsx:215
+#: src/routes/index.tsx:211
 msgid "The usual account is out of usage, so this thread starts on the first account in the fallback chain with room."
 msgstr "The usual account is out of usage, so this thread starts on the first account in the fallback chain with room."
 
@@ -11356,6 +11456,7 @@ msgstr "This folder is not a git repository"
 #: src/features/environments/components/environment-picker.tsx:49
 #: src/features/environments/components/environment-picker.tsx:112
 #: src/features/environments/components/environments-section.tsx:215
+#: src/features/inbox/components/inbox-header.tsx:54
 #: src/features/remote/constants.ts:44
 #: src/features/schedules/components/schedule-detail.tsx:78
 #: src/features/schedules/components/schedule-dialog.tsx:292
@@ -11488,7 +11589,7 @@ msgstr "Threads start with the labels of saved notes and get tools to read them;
 msgid "Threads that need you, are working or finished unread"
 msgstr "Threads that need you, are working or finished unread"
 
-#: src/features/inbox/components/inbox-view.tsx:40
+#: src/features/inbox/components/inbox-list.tsx:58
 msgid "Threads that wait for you, threads an agent is working on and finished threads you have not opened show here."
 msgstr "Threads that wait for you, threads an agent is working on and finished threads you have not opened show here."
 
@@ -11646,6 +11747,14 @@ msgstr "Try another tab, or clear the search and filters."
 msgid "Turn {number}"
 msgstr "Turn {number}"
 
+#: src/features/inbox/components/inbox-row.tsx:313
+msgid "turn {turn}"
+msgstr "turn {turn}"
+
+#: src/features/inbox/components/inbox-detail.tsx:86
+msgid "turn {turn} · {age}"
+msgstr "turn {turn} · {age}"
+
 #: src/features/threads/components/statusline.tsx:43
 msgid "turn {turns}"
 msgstr "turn {turns}"
@@ -11680,9 +11789,17 @@ msgstr "Type a command…"
 msgid "Type a question after {slashCommand}"
 msgstr "Type a question after {slashCommand}"
 
+#: src/features/inbox/components/inbox-detail.tsx:316
+msgid "Type a reason to deny"
+msgstr "Type a reason to deny"
+
 #: src/features/threads/components/request-panel.tsx:387
 msgid "Type a reason to deny, or pick an option above"
 msgstr "Type a reason to deny, or pick an option above"
+
+#: src/features/inbox/components/inbox-detail.tsx:235
+msgid "Type an answer"
+msgstr "Type an answer"
 
 #: src/features/threads/components/request-panel.tsx:238
 msgid "Type your own answer, or leave this blank to use the selected option"
@@ -11783,10 +11900,6 @@ msgstr "Unpin thread"
 msgid "unread"
 msgstr "unread"
 
-#: src/features/inbox/components/inbox-row.tsx:96
-msgid "Unread result"
-msgstr "Unread result"
-
 #: src/features/files/components/trash-dialog.tsx:38
 msgid "Unsaved changes in {unsaved} will be lost. You can restore the files from the Trash."
 msgstr "Unsaved changes in {unsaved} will be lost. You can restore the files from the Trash."
@@ -11812,6 +11925,15 @@ msgstr "untracked"
 msgctxt "key"
 msgid "Up arrow"
 msgstr "Up arrow"
+
+#: src/features/inbox/components/inbox-list.tsx:112
+#: src/features/inbox/components/inbox-list.tsx:115
+msgid "Up next"
+msgstr "Up next"
+
+#: src/features/inbox/components/inbox-list.tsx:119
+msgid "Upcoming schedule runs"
+msgstr "Upcoming schedule runs"
 
 #: src/features/environments/components/environments-section.tsx:130
 msgid "Update"
@@ -12137,12 +12259,12 @@ msgstr "Weekly · {label}"
 msgid "Weekly at {time}"
 msgstr "Weekly at {time}"
 
-#: src/routes/index.tsx:132
+#: src/routes/index.tsx:128
 msgctxt "home heading, before the project"
 msgid "What should we build in"
 msgstr "What should we build in"
 
-#: src/routes/index.tsx:157
+#: src/routes/index.tsx:153
 msgid "What should we build?"
 msgstr "What should we build?"
 
@@ -12264,12 +12386,13 @@ msgstr "Word wrap"
 msgid "Work in"
 msgstr "Work in"
 
+#: src/features/inbox/components/inbox-row.tsx:340
 #: src/features/threads/tool-runs.ts:260
 msgid "Worked {duration}"
 msgstr "Worked {duration}"
 
 #: src/components/status-ring.tsx:10
-#: src/features/inbox/utils.ts:27
+#: src/features/inbox/utils.ts:29
 msgid "Working"
 msgstr "Working"
 

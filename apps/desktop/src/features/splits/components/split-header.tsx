@@ -1,8 +1,11 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
+import { StatusRing } from '@/components/status-ring'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { ThreadContextMenu } from '@/features/sidebar/components/thread-context-menu'
+import { threadRingState } from '@/features/sidebar/utils'
 import { ThreadCardButton } from '@/features/threads/components/thread-card-button'
+import { useNeedsApproval, useNeedsInput } from '@/features/threads/store'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import { useThreadLocation } from '@/features/workspace/utils'
@@ -19,6 +22,8 @@ export const SplitHeader = ({ split, index, isFocused, canClose }: SplitHeaderPr
   const thread = useWorkspace((state) => state.threads.find((item) => item.id === split.threadId))
   const location = useThreadLocation(split.threadId)
   const close = useSplits((state) => state.close)
+  const needsApproval = useNeedsApproval(split.threadId)
+  const needsInput = useNeedsInput(split.threadId)
 
   if (!thread) return null
 
@@ -26,8 +31,14 @@ export const SplitHeader = ({ split, index, isFocused, canClose }: SplitHeaderPr
   const current = isFocused ? 'text-foreground' : 'text-muted-foreground'
   return (
     <ThreadContextMenu thread={thread}>
-      <div className='group/split-header flex h-9 shrink-0 items-center gap-1 border-b pr-1.5 pl-3'>
+      <div
+        className={cn(
+          'group/split-header relative flex h-9 shrink-0 items-center gap-1 border-b border-line pr-1.5 pl-3',
+          canClose && isFocused && 'before:absolute before:inset-x-0 before:top-0 before:h-0.5 before:bg-foreground'
+        )}
+      >
         <span className='flex min-w-0 flex-1 items-center gap-1.5 text-[0.8125rem]'>
+          <StatusRing state={threadRingState(thread, needsApproval || needsInput)} className='size-3.5' />
           <ProjectAvatar project={location?.project ?? null} size='sm' />
           {/* The project name gives way first, so the title stays readable in a narrow split. */}
           <span className='min-w-4 shrink-[1000] truncate text-muted-foreground'>

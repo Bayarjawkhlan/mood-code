@@ -46,7 +46,11 @@ Chromium runtimes. One Tauri app cuts that memory.
   close × on hover, right-click for the thread menu). There are as many splits as fit at 320px; an add that would
   push one below is refused ("Not enough room"), and splits placed earlier keep 320px and scroll sideways when the
   area narrows. Open IDE window and Open simulator sit in the right sidebar's header. The editor area fills when no
-  thread is open.
+  thread is open. The layout is agent-first (spec `desktop/0077` AC-8): rail → agent splits → editor → right
+  sidebar (Files, Search, Git, Scripts), with the bottom panel under the editor. **Split editors** put a second
+  editor group beside the first (agent → editor | editor); **split agents** put threads side by side, each with its
+  own header (status ring, project, title), composer and statusline, and the focused split's header carries a 2px
+  top rule. The shown thread tab names the open file, or "2 editors" while the editor is split.
 - **IDE window** (spec `desktop/0039`, replaces the IDE view of `desktop/0035`): a second window, titled
   `<project> — IDE`, with only the editor, its bottom panel (that project's terminals) and the right sidebar for one
   project. It opens from the first panel toggle in the right sidebar's header, ⌃⌘E (the active project), the
@@ -117,12 +121,26 @@ Chromium runtimes. One Tauri app cuts that memory.
   agent if it is idle (a thread menu switch turns the wake off). At most 6 run at once per parent (more wait) and they
   nest 2 levels deep, both set in Settings → Threads. The phone pill and the desktop row count running sub-threads
   with subagents.
-- **Inbox** (spec `desktop/0051`): the Inbox tab or rail item (its count is Needs you plus unread), ⌥⌘2 or
-  Go → Inbox open a page listing, across every project and environment, **Needs you** (approvals,
-  the agent's questions, failed turns not yet opened), **Working** and **Done, unread**. A row shows the project,
-  title, status, elapsed time and the reply's last line; it approves or denies an approval inline, marks read or
-  unread, snoozes and settles, and opens the thread in the focused split on a click. A finished turn the user has not opened is unread
-  until opened; Mark as unread or Mark as read (row right-click, the palette, the Thread menu) sets it by hand.
+- **Inbox** (specs `desktop/0051`, `desktop/0077` AC-12): the home page. The app opens on it at launch (the saved
+  splits wait behind it, so Threads and the thread tabs return to them); the Inbox tab or rail item (its count is
+  Needs you plus unread), ⌥⌘2 or Go → Inbox open it too. The header reads "5 threads · 3 projects · 2 computers";
+  once an environment is added a scope switch shows Everywhere, This Mac or one computer. Sections, across every
+  project: **Needs you** (approvals, the agent's questions, failed turns not yet opened, with Mark all read on its
+  line), **Working**, **Done, unread** and **Up next** (the next three schedule runs, each opening its schedule).
+  A row shows the status ring, project tile, project, agent (or "sub-thread") and branch, age, the title, then the
+  pending item: "APPROVAL Run `npm test`" with Allow once, Allow for this thread (agents that support it), Deny and
+  Open thread; "QUESTION …" with one button per choice when it is a single one-choice question of up to four
+  choices, and Answer in thread; the running call and its timer ("Running `npm test` 0:42 · turn 2", or "from
+  <parent>" for a sub-thread); or the reply's last line with "Worked 4m 22s +38 −6". Hovering a row shows Mark as
+  read / unread, Snooze and Settle; right-click opens the thread menu. Clicking a row selects it and shows its
+  detail on the right (the first thread that needs you is selected by default): the agent's kicker ("Claude asks"),
+  turn and age, title, project, branch and agent, the last reply, then for a question every question with its
+  choices and "Or answer in your words" and Send answer (drafts are shared with the thread's own panel), for an
+  approval the command or diff with "Or tell it why not", Allow once, Allow for this thread and Deny (Deny with
+  reason once a reason is typed), and otherwise the work summary and Mark as read; Open thread ↵ is always there.
+  Double-click or Enter opens the selected thread, ↑/↓ move the selection. A finished turn the user has not opened
+  is unread until opened; Mark as unread or Mark as read (row right-click, the palette, the Thread menu) sets it by
+  hand.
 - **Agent replies**: file paths the agent writes as inline code or links, and the files named on tool cards, are links
   when the file exists (`src/greet.ts:42` too): a click opens the file at that line and selects it in the Files tree.
   Code blocks have Copy; `bash`, `sh`, `zsh`, `shell` and `console` blocks also have Run, which runs the command in a

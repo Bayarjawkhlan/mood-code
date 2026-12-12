@@ -36,6 +36,7 @@ type ThreadComposerProps = {
   // Set for a thread or draft on another computer: its agents and models come from there.
   environmentId?: string
   hasSideQuestion?: boolean
+  placeholder?: string
   // Where this Mac's thread runs its turns; undefined hides the picker (a remote thread, or no project).
   runsOn?: string | null
   onRunsOnChange?: (environmentId: string | null) => void
@@ -62,6 +63,7 @@ export const ThreadComposer = ({
   threadProvider,
   environmentId,
   hasSideQuestion = true,
+  placeholder,
   runsOn,
   onRunsOnChange,
   workspaceSlot,
@@ -125,7 +127,7 @@ export const ThreadComposer = ({
           history={history}
           commands={commands}
           listFiles={listFiles}
-          placeholder={isRunning ? t`Queue a follow-up. ${sendKey} adds it to the list` : undefined}
+          placeholder={isRunning ? t`Queue a follow-up. ${sendKey} adds it to the list` : placeholder}
           dictationState={dictation.state}
           dictationProgress={dictation.progress}
           onDictateStart={dictation.start}

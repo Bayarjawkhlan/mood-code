@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
+import { BodyEditor } from '@/components/body-editor'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -10,7 +11,6 @@ import type { MemoryNote, MemoryNoteInput } from '@/lib/ipc'
 import { useMemory } from '../store'
 import type { FolderId, FolderOption } from '../types'
 import { createMemoryNote, saveMemoryNote } from '../utils'
-import { BodyEditor } from './body-editor'
 
 type NoteEditorProps = { note: MemoryNote | null; folder: FolderId; folders: ReadonlyArray<FolderOption> }
 

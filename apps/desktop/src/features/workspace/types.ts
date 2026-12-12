@@ -1,3 +1,4 @@
+import type { BotSource } from '@/features/bots/types'
 import type { ModelChoice } from '@/features/models/types'
 import type { ProjectScript } from '@/features/scripts/types'
 import type {
@@ -166,6 +167,12 @@ export type ThreadParent = {
 // A run is a thread a schedule started; an improve thread is the hidden one-off turn that proposes new instructions.
 export type ScheduleLink = { scheduleId: string; role: 'run' | 'improve' }
 
+// A bot's chat is hidden from the rail and tabs like a schedule run; a worker is a sub-thread of that chat and keeps
+// the channel and person its request came from (`requester` null is the owner).
+export type ThreadBot =
+  | { botId: string; role: 'chat' }
+  | { botId: string; role: 'worker'; source: BotSource; requester: string | null }
+
 export type TurnStatus = 'done' | 'failed' | 'stopped'
 
 // `itemId` is the chat item the pull request card sits under: null when it was found in a sub-thread. The rest is
@@ -227,6 +234,7 @@ export type Thread = {
   parent?: ThreadParent
   // False when a sub-thread's result must not start a turn here; missing is on.
   wakeOnResults?: false
+  bot?: ThreadBot
 }
 
 export type NoticeAction = { kind: 'runHere' } | { kind: 'switchBack' }

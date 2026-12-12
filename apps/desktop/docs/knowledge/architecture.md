@@ -34,6 +34,10 @@ The folders behind them are in [UI structure](../rules/ui/structure.md) and
   instead of the shell. It reads `state.json` but never saves it (`save_state` refuses any window but `main`);
   settings and keybindings travel between windows on the `state-sync` event, and Settings open in the main window.
 - Settings is a page tab (`/settings`, in `PAGES` but not `GO_PAGES`, so it has ⌘, instead of a ⌥⌘ digit).
+- `/bots/$botId`: a bot's page (`features/bots`). `PAGES` has one `bot` entry so `/bots/…` is a full page; each open
+  bot is its own tab (`botIds` in the tabs store), and its section is `sections` in the bots store, not the URL. A
+  bot's chat is a thread with `bot.role: 'chat'`, hidden like a schedule run; `/threads/<its id>` redirects to the
+  bot page.
 
 ## State
 
@@ -41,7 +45,7 @@ The folders behind them are in [UI structure](../rules/ui/structure.md) and
   after a store changes, with a version number and migrations ([ADR 0005](../../../../docs/adr/0005-json-state-file.md)).
 - `state.json` is in the app data folder (`src-tauri/src/app/store.rs`). A file that can't be read is moved aside to
   `state.json.bak-<time>` and the app starts fresh.
-- Rust keeps its own files beside it, such as `providers.json`, `remote.json` and `environments.json`. Folders the
+- Rust keeps its own files beside it, such as `providers.json`, `remote.json`, `environments.json` and `bots.json`. Folders the
   user opens (schedules, the memory vault) are in `~/.mood-code`.
 - Remote environments' projects and threads sit in the workspace store with an `environmentId` and
   `<environment id>~<remote id>` ids; `persist.ts` leaves them out, and they are read again on every connect. Their
@@ -59,7 +63,7 @@ The folders behind them are in [UI structure](../rules/ui/structure.md) and
 
 Every call goes through `ipc` in `src/lib/ipc.ts`. A command that streams gets its own channel: agent sessions,
 terminals, search, downloads and the phone bridge. Broadcasts are global events: `fs-changed` and `menu-command` (sent only to their window, so heard
-with the window's own `listen`), `open-settings`, `state-sync`, `quit-requested`, `quit-hold-released`, `schedule-fired`, `schedule-files-changed`, `skills-changed`, `limit-resume-due` and
+with the window's own `listen`), `open-settings`, `state-sync`, `quit-requested`, `quit-hold-released`, `schedule-fired`, `schedule-files-changed`, `skills-changed`, `bots-changed`, `limit-resume-due` and
 `remote-changed`. When to use which: [IPC](../rules/rust/ipc.md).
 
 ## Processes and background work

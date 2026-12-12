@@ -1,5 +1,6 @@
 import { msg } from '@lingui/core/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
+import { useBots } from '@/features/bots/store'
 import { dictateAt, submitComposerAt } from '@/features/composer/utils'
 import { useEditor } from '@/features/editor/store'
 import { moveIdeSidebar, openIdeWindow } from '@/features/ide-window/utils'
@@ -93,6 +94,14 @@ registerCommands([
       openPage('schedules', navigate)
       useSchedules.getState().setCreateOpen(true)
     }
+  },
+  {
+    id: 'general.newBot',
+    title: msg`New bot…`,
+    category: 'General',
+    defaultKeys: null,
+    when: 'always',
+    run: () => useBots.getState().setCreating(true)
   },
   {
     id: 'skills.installFromLink',

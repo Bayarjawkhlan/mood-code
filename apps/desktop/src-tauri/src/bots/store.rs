@@ -1,0 +1,710 @@
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+use super::soul::{self, Template};
+use crate::agents::Access;
+use crate::error::{AppError, AppResult};
+use crate::memory::slugify;
+use crate::workspace::fs::write_atomic;
+
+pub const SOUL: &str = "SOUL.md";
+pub const MEMORY: &str = "MEMORY.md";
+pub const BOTS_FOLDER: &str = "bots";
+const MEMORY_DIR: &str = "memory";
+const BACKUP_DIR: &str = ".backups";
+const BACKUPS_KEPT: usize = 10;
+const MANIFEST_VERSION: u32 = 1;
+const NAME_MAX_CHARS: usize = 40;
+const HANDLE_MAX: usize = 32;
+const FILE_CAP: usize = 256 * 1024;
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct BotProject {
+    pub id: String,
+    pub name: String,
+    pub path: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Bot {
+    pub id: String,
+    pub handle: String,
+    pub name: String,
+    pub instance_id: String,
+    pub model: Option<String>,
+    pub home_folder: String,
+    pub projects: Vec<BotProject>,
+    pub access_owner: Access,
+    pub access_others_max: Access,
+    pub paused: bool,
+    pub created_at: i64,
+}
+
+#[derive(Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct BotSettings {
+    pub name: String,
+    pub instance_id: String,
+    pub model: Option<String>,
+    pub home_folder: String,
+    pub projects: Vec<BotProject>,
+    pub access_owner: Access,
+    pub access_others_max: Access,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct BotFile {
+    pub name: String,
+    pub path: String,
+    pub lines: usize,
+    pub title: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Default)]
+struct Manifest {
+    version: u32,
+    bots: Vec<Bot>,
+}
+
+pub struct BotStore {
+    manifest: PathBuf,
+    vault: PathBuf,
+    home: PathBuf,
+}
+
+fn one_line_name(raw: &str) -> AppResult<String> {
+    let name = raw.split_whitespace().collect::<Vec<_>>().join(" ");
+    if name.is_empty() {
+        return Err(AppError::msg("A bot needs a name"));
+    }
+    if name.chars().count() > NAME_MAX_CHARS {
+        return Err(AppError::msg(format!(
+            "A bot's name can have at most {NAME_MAX_CHARS} characters"
+        )));
+    }
+    Ok(name)
+}
+
+fn base_handle(name: &str) -> String {
+    match slugify(name, HANDLE_MAX) {
+        slug if slug.is_empty() => "bot".into(),
+        slug => slug,
+    }
+}
+
+// Only these names are bot files, so a path from the web view can never leave the bot's folder.
+fn file_rel(name: &str) -> AppResult<PathBuf> {
+    if name == SOUL || name == MEMORY {
+        return Ok(PathBuf::from(name));
+    }
+    let valid = name
+        .strip_prefix("memory/")
+        .and_then(|rest| rest.strip_suffix(".md"))
+        .is_some_and(|stem| {
+            !stem.is_empty()
+                && !stem.starts_with('.')
+                && stem
+                    .chars()
+                    .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
+        });
+    if valid {
+        Ok(PathBuf::from(name))
+    } else {
+        Err(AppError::msg(format!(
+            "{name} is not one of the bot's files"
+        )))
+    }
+}
+
+fn file_title(text: &str) -> Option<String> {
+    text.lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty())
+        .map(|line| line.trim_start_matches('#').trim().to_string())
+        .filter(|line| !line.is_empty())
+}
+
+fn read_capped(path: &Path) -> AppResult<Option<String>> {
+    match std::fs::read_to_string(path) {
+        Ok(text) if text.len() > FILE_CAP => Err(AppError::msg("That file is too large to open")),
+        Ok(text) => Ok(Some(text)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error.into()),
+    }
+}
+
+impl BotStore {
+    pub fn new(manifest: PathBuf, vault: PathBuf, home: PathBuf) -> Self {
+        Self {
+            manifest,
+            vault,
+            home,
+        }
+    }
+
+    // A manifest that cannot be read stops every change, so a broken file is never replaced by an empty list.
+    fn load(&self) -> AppResult<Manifest> {
+        match std::fs::read(&self.manifest) {
+            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| {
+                AppError::msg(format!(
+                    "{} is unreadable: {error}",
+                    self.manifest.display()
+                ))
+            }),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Manifest {
+                version: MANIFEST_VERSION,
+                bots: Vec::new(),
+            }),
+            Err(error) => Err(error.into()),
+        }
+    }
+
+    fn save(&self, manifest: &Manifest) -> AppResult<()> {
+        if let Some(parent) = self.manifest.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        write_atomic(&self.manifest, &serde_json::to_vec_pretty(manifest)?)
+    }
+
+    pub fn list(&self) -> AppResult<Vec<Bot>> {
+        Ok(self.load()?.bots)
+    }
+
+    pub fn get(&self, id: &str) -> AppResult<Bot> {
+        self.load()?
+            .bots
+            .into_iter()
+            .find(|bot| bot.id == id)
+            .ok_or_else(|| AppError::msg("That bot no longer exists"))
+    }
+
+    pub fn folder(&self, bot: &Bot) -> PathBuf {
+        self.vault.join(BOTS_FOLDER).join(&bot.handle)
+    }
+
+    fn free_handle(&self, bots: &[Bot], base: &str, own_id: Option<&str>) -> String {
+        (1..)
+            .map(|n| {
+                if n == 1 {
+                    base.to_string()
+                } else {
+                    format!("{base}-{n}")
+                }
+            })
+            .find(|handle| {
+                let owner = bots.iter().find(|bot| &bot.handle == handle);
+                match owner {
+                    Some(bot) => Some(bot.id.as_str()) == own_id,
+                    None => !self.vault.join(BOTS_FOLDER).join(handle).exists(),
+                }
+            })
+            .expect("an unused handle")
+    }
+
+    fn home_path(&self, raw: &str) -> AppResult<PathBuf> {
+        let raw = raw.trim();
+        let path = match raw.strip_prefix('~') {
+            Some("") => self.home.clone(),
+            Some(rest) if rest.starts_with('/') => self.home.join(rest.trim_start_matches('/')),
+            _ => PathBuf::from(raw),
+        };
+        if !path.is_absolute() {
+            return Err(AppError::msg("The home folder must be a full path"));
+        }
+        Ok(path)
+    }
+
+    fn check(&self, settings: &BotSettings) -> AppResult<(String, PathBuf)> {
+        let name = one_line_name(&settings.name)?;
+        if settings.instance_id.trim().is_empty() {
+            return Err(AppError::msg("Pick the agent the bot runs on"));
+        }
+        if settings
+            .projects
+            .iter()
+            .any(|project| !Path::new(&project.path).is_absolute())
+        {
+            return Err(AppError::msg(
+                "A bot's projects must be folders on this Mac",
+            ));
+        }
+        Ok((name, self.home_path(&settings.home_folder)?))
+    }
+
+    pub fn create(
+        &self,
+        settings: BotSettings,
+        template: Template,
+        id: String,
+        now: i64,
+    ) -> AppResult<Bot> {
+        let (name, home) = self.check(&settings)?;
+        let mut manifest = self.load()?;
+        let handle = self.free_handle(&manifest.bots, &base_handle(&name), None);
+        let bot = Bot {
+            id,
+            handle,
+            name,
+            instance_id: settings.instance_id,
+            model: settings.model,
+            home_folder: home.to_string_lossy().into_owned(),
+            projects: settings.projects,
+            access_owner: settings.access_owner,
+            access_others_max: settings.access_others_max,
+            paused: false,
+            created_at: now,
+        };
+        std::fs::create_dir_all(&home)?;
+        let folder = self.folder(&bot);
+        std::fs::create_dir_all(folder.join(MEMORY_DIR))?;
+        let project_names: Vec<&str> = bot.projects.iter().map(|p| p.name.as_str()).collect();
+        write_atomic(
+            &folder.join(SOUL),
+            soul::soul_text(template, &bot.name, &project_names).as_bytes(),
+        )?;
+        write_atomic(
+            &folder.join(MEMORY),
+            soul::memory_text(&bot.name).as_bytes(),
+        )?;
+        manifest.version = MANIFEST_VERSION;
+        manifest.bots.push(bot.clone());
+        self.save(&manifest)?;
+        Ok(bot)
+    }
+
+    // A new name brings a new handle, and the bot's folder moves with it.
+    pub fn update(&self, id: &str, settings: BotSettings) -> AppResult<Bot> {
+        let (name, home) = self.check(&settings)?;
+        let mut manifest = self.load()?;
+        let at = manifest
+            .bots
+            .iter()
+            .position(|bot| bot.id == id)
+            .ok_or_else(|| AppError::msg("That bot no longer exists"))?;
+        let before = manifest.bots[at].clone();
+        let handle = if one_line_name(&before.name)? == name {
+            before.handle.clone()
+        } else {
+            self.free_handle(&manifest.bots, &base_handle(&name), Some(id))
+        };
+        let bot = Bot {
+            handle,
+            name,
+            instance_id: settings.instance_id,
+            model: settings.model,
+            home_folder: home.to_string_lossy().into_owned(),
+            projects: settings.projects,
+            access_owner: settings.access_owner,
+            access_others_max: settings.access_others_max,
+            ..before.clone()
+        };
+        std::fs::create_dir_all(&home)?;
+        if bot.handle != before.handle {
+            let (from, to) = (self.folder(&before), self.folder(&bot));
+            if from.exists() {
+                std::fs::rename(&from, &to)?;
+            }
+        }
+        manifest.bots[at] = bot.clone();
+        self.save(&manifest)?;
+        Ok(bot)
+    }
+
+    pub fn set_paused(&self, id: &str, paused: bool) -> AppResult<Bot> {
+        let mut manifest = self.load()?;
+        let bot = manifest
+            .bots
+            .iter_mut()
+            .find(|bot| bot.id == id)
+            .ok_or_else(|| AppError::msg("That bot no longer exists"))?;
+        bot.paused = paused;
+        let bot = bot.clone();
+        self.save(&manifest)?;
+        Ok(bot)
+    }
+
+    // `discard` gets the bot's folder (the app moves it to the Trash); the manifest changes only after it succeeds.
+    pub fn delete(&self, id: &str, discard: impl FnOnce(&Path) -> AppResult<()>) -> AppResult<Bot> {
+        let mut manifest = self.load()?;
+        let at = manifest
+            .bots
+            .iter()
+            .position(|bot| bot.id == id)
+            .ok_or_else(|| AppError::msg("That bot no longer exists"))?;
+        let folder = self.folder(&manifest.bots[at]);
+        if folder.exists() {
+            discard(&folder)?;
+        }
+        let bot = manifest.bots.remove(at);
+        self.save(&manifest)?;
+        Ok(bot)
+    }
+
+    pub fn files(&self, id: &str) -> AppResult<Vec<BotFile>> {
+        let folder = self.folder(&self.get(id)?);
+        let mut names = vec![SOUL.to_string(), MEMORY.to_string()];
+        let mut notes: Vec<String> = std::fs::read_dir(folder.join(MEMORY_DIR))
+            .map(|entries| {
+                entries
+                    .flatten()
+                    .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_file()))
+                    .map(|entry| format!("memory/{}", entry.file_name().to_string_lossy()))
+                    .filter(|name| file_rel(name).is_ok())
+                    .collect()
+            })
+            .unwrap_or_default();
+        notes.sort();
+        names.extend(notes);
+        Ok(names
+            .into_iter()
+            .map(|name| {
+                let path = folder.join(&name);
+                let text = read_capped(&path).ok().flatten().unwrap_or_default();
+                BotFile {
+                    lines: text.lines().count(),
+                    title: file_title(&text),
+                    path: path.to_string_lossy().into_owned(),
+                    name,
+                }
+            })
+            .collect())
+    }
+
+    pub fn read_file(&self, id: &str, name: &str) -> AppResult<String> {
+        let path = self.folder(&self.get(id)?).join(file_rel(name)?);
+        Ok(read_capped(&path)?.unwrap_or_default())
+    }
+
+    // `base` is the text the editor loaded; a file that changed on disk since then (the bot saving to its memory) is
+    // refused instead of overwritten. The replaced text is kept in `.backups/`.
+    pub fn write_file(
+        &self,
+        id: &str,
+        name: &str,
+        text: &str,
+        base: Option<&str>,
+        now: i64,
+    ) -> AppResult<()> {
+        if text.len() > FILE_CAP {
+            return Err(AppError::msg("That file is too large to save"));
+        }
+        let folder = self.folder(&self.get(id)?);
+        let path = folder.join(file_rel(name)?);
+        let current = read_capped(&path)?;
+        if let Some(base) = base
+            && current.as_deref().unwrap_or_default() != base
+        {
+            return Err(AppError::msg(format!("{name} changed on disk")));
+        }
+        if current.as_deref() == Some(text) {
+            return Ok(());
+        }
+        if let Some(previous) = current.filter(|previous| !previous.is_empty()) {
+            backup(&folder, name, &previous, now)?;
+        }
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        write_atomic(&path, text.as_bytes())
+    }
+}
+
+fn backup(folder: &Path, name: &str, text: &str, now: i64) -> AppResult<()> {
+    let dir = folder.join(BACKUP_DIR);
+    std::fs::create_dir_all(&dir)?;
+    let stem = name.replace('/', "__");
+    write_atomic(&dir.join(format!("{stem}.{now}")), text.as_bytes())?;
+    let prefix = format!("{stem}.");
+    let mut kept: Vec<(i64, PathBuf)> = std::fs::read_dir(&dir)?
+        .flatten()
+        .filter_map(|entry| {
+            let file = entry.file_name().to_string_lossy().into_owned();
+            let at = file.strip_prefix(&prefix)?.parse().ok()?;
+            Some((at, entry.path()))
+        })
+        .collect();
+    kept.sort_by_key(|(at, _)| std::cmp::Reverse(*at));
+    for (_, old) in kept.into_iter().skip(BACKUPS_KEPT) {
+        std::fs::remove_file(old)?;
+    }
+    Ok(())
+}
+
+pub fn purpose(soul_text: &str) -> Option<String> {
+    soul_text
+        .lines()
+        .map(str::trim)
+        .find(|line| !line.is_empty() && !line.starts_with('#'))
+        .map(|line| line.chars().take(160).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Fixture {
+        _dir: tempfile::TempDir,
+        store: BotStore,
+        root: PathBuf,
+    }
+
+    fn fixture() -> Fixture {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().to_path_buf();
+        let store = BotStore::new(
+            root.join("data/bots.json"),
+            root.join("vault"),
+            root.join("home"),
+        );
+        Fixture {
+            _dir: dir,
+            store,
+            root,
+        }
+    }
+
+    fn settings(name: &str) -> BotSettings {
+        BotSettings {
+            name: name.into(),
+            instance_id: "claude:default".into(),
+            model: Some("opus".into()),
+            home_folder: format!("~/bots/{}", base_handle(name)),
+            projects: vec![BotProject {
+                id: "p1".into(),
+                name: "cors".into(),
+                path: "/work/cors".into(),
+            }],
+            access_owner: Access::Auto,
+            access_others_max: Access::Supervised,
+        }
+    }
+
+    #[test]
+    fn create_writes_the_soul_memory_and_manifest() {
+        let f = fixture();
+        let bot = f
+            .store
+            .create(settings("  Moss "), Template::Maintainer, "b1".into(), 7)
+            .unwrap();
+        assert_eq!(bot.name, "Moss");
+        assert_eq!(bot.handle, "moss");
+        assert_eq!(
+            bot.home_folder,
+            f.root.join("home/bots/moss").to_string_lossy()
+        );
+        assert!(f.root.join("home/bots/moss").is_dir());
+        let folder = f.root.join("vault/bots/moss");
+        let soul = std::fs::read_to_string(folder.join(SOUL)).unwrap();
+        assert!(soul.starts_with("# Moss\n"));
+        assert!(soul.contains("cors"));
+        assert!(folder.join(MEMORY).is_file());
+        assert!(folder.join("memory").is_dir());
+        assert_eq!(f.store.list().unwrap(), vec![bot.clone()]);
+        assert_eq!(f.store.get("b1").unwrap(), bot);
+        let second = f
+            .store
+            .create(settings("moss"), Template::Blank, "b2".into(), 8)
+            .unwrap();
+        assert_eq!(second.handle, "moss-2");
+        assert_eq!(
+            purpose(&std::fs::read_to_string(f.root.join("vault/bots/moss-2/SOUL.md")).unwrap()),
+            None
+        );
+    }
+
+    #[test]
+    fn create_refuses_bad_input() {
+        let f = fixture();
+        let empty = BotSettings {
+            name: "   ".into(),
+            ..settings("x")
+        };
+        assert!(
+            f.store
+                .create(empty, Template::Blank, "b".into(), 0)
+                .is_err()
+        );
+        let relative = BotSettings {
+            home_folder: "bots/x".into(),
+            ..settings("x")
+        };
+        assert!(
+            f.store
+                .create(relative, Template::Blank, "b".into(), 0)
+                .is_err()
+        );
+        let long = settings(&"a".repeat(NAME_MAX_CHARS + 1));
+        assert!(
+            f.store
+                .create(long, Template::Blank, "b".into(), 0)
+                .is_err()
+        );
+        assert!(f.store.list().unwrap().is_empty());
+    }
+
+    #[test]
+    fn rename_moves_the_folder_and_keeps_the_files() {
+        let f = fixture();
+        f.store
+            .create(settings("Moss"), Template::Reviewer, "b1".into(), 1)
+            .unwrap();
+        f.store
+            .write_file("b1", MEMORY, "# Memory\n\n- likes tests\n", None, 2)
+            .unwrap();
+        let renamed = f.store.update("b1", settings("Fern Bot")).unwrap();
+        assert_eq!(renamed.handle, "fern-bot");
+        assert!(!f.root.join("vault/bots/moss").exists());
+        assert_eq!(
+            f.store.read_file("b1", MEMORY).unwrap(),
+            "# Memory\n\n- likes tests\n"
+        );
+        let same = f
+            .store
+            .update(
+                "b1",
+                BotSettings {
+                    access_owner: Access::Full,
+                    ..settings("Fern Bot")
+                },
+            )
+            .unwrap();
+        assert_eq!(same.handle, "fern-bot");
+        assert_eq!(same.access_owner, Access::Full);
+        assert_eq!(same.created_at, 1);
+        assert!(f.store.update("nope", settings("x")).is_err());
+    }
+
+    #[test]
+    fn delete_discards_the_folder_then_the_entry() {
+        let f = fixture();
+        f.store
+            .create(settings("Moss"), Template::Blank, "b1".into(), 1)
+            .unwrap();
+        let failed = f
+            .store
+            .delete("b1", |_| Err(AppError::msg("Trash unavailable")));
+        assert!(failed.is_err());
+        assert_eq!(f.store.list().unwrap().len(), 1);
+        let removed = f
+            .store
+            .delete("b1", |folder| Ok(std::fs::remove_dir_all(folder)?))
+            .unwrap();
+        assert_eq!(removed.id, "b1");
+        assert!(f.store.list().unwrap().is_empty());
+        assert!(!f.root.join("vault/bots/moss").exists());
+        assert!(f.root.join("home/bots/moss").exists());
+    }
+
+    #[test]
+    fn soul_and_memory_round_trip_with_backups() {
+        let f = fixture();
+        f.store
+            .create(settings("Moss"), Template::Blank, "b1".into(), 1)
+            .unwrap();
+        let first = f.store.read_file("b1", SOUL).unwrap();
+        f.store
+            .write_file("b1", SOUL, "# Moss\n\nNew soul.\n", Some(&first), 100)
+            .unwrap();
+        assert_eq!(
+            f.store.read_file("b1", SOUL).unwrap(),
+            "# Moss\n\nNew soul.\n"
+        );
+        let backups = f.root.join("vault/bots/moss/.backups");
+        assert_eq!(
+            std::fs::read_to_string(backups.join("SOUL.md.100")).unwrap(),
+            first
+        );
+        f.store
+            .write_file("b1", "memory/cors.md", "# Notes on cors\n", None, 101)
+            .unwrap();
+        let files = f.store.files("b1").unwrap();
+        let names: Vec<&str> = files.iter().map(|file| file.name.as_str()).collect();
+        assert_eq!(names, vec![SOUL, MEMORY, "memory/cors.md"]);
+        assert_eq!(files[2].title.as_deref(), Some("Notes on cors"));
+        assert_eq!(files[0].lines, 3);
+    }
+
+    #[test]
+    fn a_file_changed_on_disk_is_not_overwritten() {
+        let f = fixture();
+        f.store
+            .create(settings("Moss"), Template::Blank, "b1".into(), 1)
+            .unwrap();
+        let loaded = f.store.read_file("b1", MEMORY).unwrap();
+        f.store
+            .write_file("b1", MEMORY, "the bot saved this", None, 2)
+            .unwrap();
+        let refused = f
+            .store
+            .write_file("b1", MEMORY, "my edit", Some(&loaded), 3)
+            .unwrap_err();
+        assert!(refused.to_string().contains("changed on disk"));
+        assert_eq!(
+            f.store.read_file("b1", MEMORY).unwrap(),
+            "the bot saved this"
+        );
+    }
+
+    #[test]
+    fn backups_keep_only_the_newest() {
+        let f = fixture();
+        f.store
+            .create(settings("Moss"), Template::Blank, "b1".into(), 1)
+            .unwrap();
+        for at in 0..(BACKUPS_KEPT as i64 + 5) {
+            f.store
+                .write_file("b1", SOUL, &format!("version {at}"), None, 1_000 + at)
+                .unwrap();
+        }
+        let count = std::fs::read_dir(f.root.join("vault/bots/moss/.backups"))
+            .unwrap()
+            .count();
+        assert_eq!(count, BACKUPS_KEPT);
+    }
+
+    #[test]
+    fn only_bot_files_can_be_named() {
+        assert!(file_rel("SOUL.md").is_ok());
+        assert!(file_rel("memory/ci-notes.md").is_ok());
+        for bad in [
+            "../SOUL.md",
+            "memory/../../x.md",
+            "memory/.hidden.md",
+            "memory/a/b.md",
+            "notes.md",
+            "memory/x.txt",
+            "/etc/passwd",
+        ] {
+            assert!(file_rel(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn an_unreadable_manifest_stops_changes() {
+        let f = fixture();
+        std::fs::create_dir_all(f.root.join("data")).unwrap();
+        std::fs::write(f.root.join("data/bots.json"), "{not json").unwrap();
+        assert!(
+            f.store
+                .create(settings("Moss"), Template::Blank, "b1".into(), 1)
+                .is_err()
+        );
+        assert_eq!(
+            std::fs::read_to_string(f.root.join("data/bots.json")).unwrap(),
+            "{not json"
+        );
+    }
+
+    #[test]
+    fn purpose_is_the_first_line_of_prose() {
+        assert_eq!(
+            purpose("# Moss\n\nReviews pull requests.\n\n## How").as_deref(),
+            Some("Reviews pull requests.")
+        );
+        assert_eq!(purpose("# Moss\n\n## How\n"), None);
+    }
+}

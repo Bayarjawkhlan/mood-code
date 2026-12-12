@@ -30,6 +30,7 @@ const threadsByBucket = (
   const query = search.trim().toLowerCase()
   const matches = (thread: Thread) =>
     thread.schedule === undefined &&
+    thread.bot === undefined &&
     (filter === null || (filter === NO_PROJECT ? thread.projectId === null : thread.projectId === filter)) &&
     (!query || thread.title.toLowerCase().includes(query))
   const visible = threads.filter(matches).sort((a, b) => listOrderAt(b) - listOrderAt(a))

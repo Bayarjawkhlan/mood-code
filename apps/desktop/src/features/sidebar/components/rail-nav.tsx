@@ -293,7 +293,10 @@ const InboxCount = ({ now, isCollapsed }: { now: number; isCollapsed: boolean })
 const ThreadsCount = ({ now }: { now: number }) => {
   const count = useWorkspace(
     (state) =>
-      state.threads.filter((thread) => thread.schedule === undefined && threadBucket(thread, now) === 'active').length
+      state.threads.filter(
+        (thread) =>
+          thread.schedule === undefined && thread.bot?.role !== 'chat' && threadBucket(thread, now) === 'active'
+      ).length
   )
 
   return count > 0 ? <span className={COUNT}>{count}</span> : null

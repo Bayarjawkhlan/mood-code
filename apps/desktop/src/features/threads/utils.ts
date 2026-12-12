@@ -130,7 +130,7 @@ export const defaultChoice = (agent: AgentKind): ModelChoice => {
 
 // A disabled or deleted instance cannot start a thread: its choice moves to an enabled instance, of the same kind
 // if any. Before the instances load nothing is known to be missing, so the choice stays.
-const usableChoice = (
+export const usableChoice = (
   choice: ModelChoice,
   instances: ReadonlyArray<ProviderInstance> = useProviders.getState().instances
 ): ModelChoice => {
@@ -683,7 +683,8 @@ const openThread = async (threadId: string) => {
       options: optionsOf(choice, thread.extraDirs ?? []),
       memory: memoryRequestFor(thread),
       simulators: useSettings.getState().agentsUseSimulators,
-      threads: thread.schedule?.role !== 'improve'
+      threads: thread.schedule?.role !== 'improve',
+      ...(thread.bot && { bot: { botId: thread.bot.botId, role: thread.bot.role } })
     },
     (event) => handleEvent(threadId, event)
   )

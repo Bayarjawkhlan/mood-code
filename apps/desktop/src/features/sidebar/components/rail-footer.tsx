@@ -36,7 +36,10 @@ export const Computers = ({ now }: { now: number }) => {
   const environments = useEnvironments((state) => state.environments)
   const countsKey = useWorkspace((state) =>
     state.threads
-      .filter((thread) => thread.schedule === undefined && threadBucket(thread, now) === 'active')
+      .filter(
+        (thread) =>
+          thread.schedule === undefined && thread.bot?.role !== 'chat' && threadBucket(thread, now) === 'active'
+      )
       .map((thread) => thread.environmentId ?? '')
       .join('\n')
   )

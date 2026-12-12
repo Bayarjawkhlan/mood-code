@@ -645,7 +645,36 @@ export type OpenSessionRequest = {
   simulators: boolean
   // Whether the thread's agent gets the thread tools (thread_create, thread_send, thread_read, thread_wait, thread_list).
   threads: boolean
+  // Set on a bot's chat and its workers; Rust puts the bot's soul and memory in front of the prompts.
+  bot?: BotRequest
 }
+
+type BotRole = 'chat' | 'worker'
+type BotRequest = { botId: string; role: BotRole }
+export type BotTemplate = 'maintainer' | 'reviewer' | 'blank'
+type BotProject = { id: string; name: string; path: string }
+// `homeFolder` may start with `~/`; Rust stores it expanded.
+export type BotSettings = {
+  name: string
+  instanceId: string
+  model: string | null
+  homeFolder: string
+  projects: Array<BotProject>
+  accessOwner: Access
+  accessOthersMax: Access
+}
+// `folder` holds SOUL.md, MEMORY.md and memory/ in the Memory vault; `purpose` is SOUL.md's first line of prose.
+export type Bot = Omit<BotSettings, 'homeFolder'> & {
+  id: string
+  handle: string
+  homeFolder: string
+  paused: boolean
+  createdAt: number
+  folder: string
+  purpose: string | null
+}
+// `name` is relative to the bot's folder: `SOUL.md`, `MEMORY.md` or `memory/<file>.md`.
+export type BotFile = { name: string; path: string; lines: number; title: string | null }
 
 type MemoryProject = { name: string; path: string }
 export type MemoryRequest = { project: MemoryProject | null }
@@ -1493,6 +1522,19 @@ export const ipc = {
   memoryUndoChange: (id: string) => invoke<MemoryUndo>('memory_undo_change', { id }),
   // Runs the curator once; resolves to the changes it made, usually none.
   memoryCurate: (request: CurateRequest) => invoke<Array<MemoryChange>>('memory_curate', { request }),
+  botsList: () => invoke<Array<Bot>>('bots_list'),
+  botsCreate: (settings: BotSettings, template: BotTemplate) => invoke<Bot>('bots_create', { settings, template }),
+  // A new name gives a new handle, and the bot's folder moves with it.
+  botsUpdate: (id: string, settings: BotSettings) => invoke<Bot>('bots_update', { id, settings }),
+  botsSetPaused: (id: string, paused: boolean) => invoke<void>('bots_set_paused', { id, paused }),
+  // Moves the soul and memory to the Trash; the home folder stays.
+  botsDelete: (id: string) => invoke<void>('bots_delete', { id }),
+  botsFiles: (id: string) => invoke<Array<BotFile>>('bots_files', { id }),
+  botsReadFile: (id: string, name: string) => invoke<string>('bots_read_file', { id, name }),
+  // With `base`, a file that changed on disk since it was read is refused ("… changed on disk") instead of replaced.
+  botsWriteFile: (id: string, name: string, text: string, base: string | null) =>
+    invoke<void>('bots_write_file', { id, name, text, base }),
+  onBotsChanged: (handler: () => void) => listen<null>('bots-changed', () => handler()),
   remoteStatus: () => invoke<RemoteStatus>('remote_status'),
   // Saves remote.json and starts, restarts or stops the server to match.
   remoteConfigure: (patch: RemoteConfigPatch) => invoke<RemoteStatus>('remote_configure', { patch }),

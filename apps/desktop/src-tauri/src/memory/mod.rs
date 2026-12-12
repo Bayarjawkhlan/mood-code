@@ -21,7 +21,7 @@ pub use block::with_block;
 pub use changes::RecentChange;
 pub use edit::{FolderInput, NoteInput};
 use vault::Vault;
-pub use vault::{Applied, NoteEntry, ProjectRef, Undo, contains_secret};
+pub use vault::{Applied, NoteEntry, ProjectRef, Undo, contains_secret, one_line, slugify};
 
 pub fn serve_mcp_if_asked() -> Option<i32> {
     let args: Vec<String> = std::env::args().skip(1).collect();
@@ -31,7 +31,7 @@ pub fn serve_mcp_if_asked() -> Option<i32> {
 #[derive(Default)]
 pub struct Memory(Mutex<Option<PathBuf>>);
 
-fn vault_dir(app: &AppHandle, memory: &Memory) -> AppResult<PathBuf> {
+pub fn vault_dir(app: &AppHandle, memory: &Memory) -> AppResult<PathBuf> {
     let custom = memory
         .0
         .lock()

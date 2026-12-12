@@ -40,10 +40,10 @@ import { RewindDialog } from './rewind-dialog'
 import { SwitchBackChip } from './switch-back-chip'
 import { ThreadComposer } from './thread-composer'
 
-// A `card` is a schedule run's run card: no header, no forks and no side questions.
-type ThreadChatProps = { threadId: string; autoFocus: boolean; layout?: 'split' | 'card' }
+// A `card` is a schedule run's run card or a bot's chat: no header, no forks and no side questions.
+type ThreadChatProps = { threadId: string; autoFocus: boolean; layout?: 'split' | 'card'; placeholder?: string }
 
-export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChatProps) => {
+export const ThreadChat = ({ threadId, autoFocus, layout = 'split', placeholder }: ThreadChatProps) => {
   const navigate = useNavigate()
 
   const items = useThreadField(threadId, 'items')
@@ -223,6 +223,7 @@ export const ThreadChat = ({ threadId, autoFocus, layout = 'split' }: ThreadChat
           threadProvider={agent}
           environmentId={environmentId}
           hasSideQuestion={!isCard}
+          placeholder={placeholder}
           runsOn={environmentId === undefined && projectId !== null && !hasWorktree ? runsOn : undefined}
           onRunsOnChange={(next) => changeRunsOn(threadId, next)}
           onChoiceChange={(choice) => void changeChoice(threadId, choice)}

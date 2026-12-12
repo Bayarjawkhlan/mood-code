@@ -4,6 +4,9 @@ import { useEffect, useRef } from 'react'
 import type { ComponentProps } from 'react'
 import { useNavigate, useParams, useRouterState } from '@tanstack/react-router'
 import { StatusRing } from '@/components/status-ring'
+import { BotAvatar } from '@/features/bots/components/bot-avatar'
+import { useBots } from '@/features/bots/store'
+import { botPath, botRing, openBot, useBotNeedsYou, useBotWorking } from '@/features/bots/utils'
 import { useEditor } from '@/features/editor/store'
 import { inboxCount } from '@/features/inbox/sections'
 import { useInbox } from '@/features/inbox/utils'
@@ -23,7 +26,7 @@ import { cn } from '@/lib/utils'
 import { Columns2Icon, FileIcon, PlusIcon, XIcon } from 'lucide-react'
 import { useTabs } from '../store'
 import type { PageTabId } from '../types'
-import { closePageTab, closeThreadTab, showThread } from '../utils'
+import { closeBotTab, closePageTab, closeThreadTab, showThread } from '../utils'
 
 const INBOX_TICK_MS = 60_000
 
@@ -34,12 +37,14 @@ export const TabStrip = () => {
   const fullPage = useRouterState({ select: (state) => fullPageOfPath(state.location.pathname) })
   const threadIds = useTabs((state) => state.threadIds)
   const pages = useTabs((state) => state.pages)
+  const botIds = useTabs((state) => state.botIds)
+  const openBotId = useRouterState({ select: (state) => botPath(state.location.pathname) })
   const splitIdsKey = useSplits((state) => state.splits.map((split) => split.threadId).join('\n'))
   const setPaletteOpen = useWorkspace((state) => state.setPaletteOpen)
 
   const stripRef = useRef<HTMLDivElement>(null)
 
-  const activeKey = fullPage ?? threadId ?? null
+  const activeKey = (fullPage === 'bot' ? openBotId : fullPage) ?? threadId ?? null
 
   useEffect(() => {
     if (activeKey === null) return
@@ -59,6 +64,9 @@ export const TabStrip = () => {
       <InboxTab isActive={fullPage === 'inbox'} />
       {pages.map((page) => (
         <PageTab key={page} page={page} isActive={fullPage === page} />
+      ))}
+      {botIds.map((botId) => (
+        <BotTab key={botId} botId={botId} isActive={fullPage === 'bot' && openBotId === botId} />
       ))}
       <span aria-hidden className='mx-1.5 my-2.5 w-px shrink-0 bg-line2' />
       {threadIds.map((id) => (
@@ -202,6 +210,30 @@ const PageTab = ({ page, isActive }: { page: PageTabId; isActive: boolean }) => 
     >
       <Icon className='size-3.5 shrink-0' />
       <span className='truncate'>{label}</span>
+    </TabFrame>
+  )
+}
+
+const BotTab = ({ botId, isActive }: { botId: string; isActive: boolean }) => {
+  const navigate = useNavigate()
+  const bot = useBots((state) => state.bots.find((item) => item.id === botId) ?? null)
+  const needsYou = useBotNeedsYou(botId)
+  const working = useBotWorking(botId)
+
+  if (!bot) return null
+
+  return (
+    <TabFrame
+      tabKey={botId}
+      label={bot.name}
+      isActive={isActive}
+      className='max-w-48'
+      onOpen={() => openBot(botId, navigate)}
+      onClose={() => closeBotTab(botId, navigate)}
+    >
+      <StatusRing state={botRing(needsYou, working, bot.paused)} />
+      <BotAvatar />
+      <span className='truncate'>{bot.name}</span>
     </TabFrame>
   )
 }

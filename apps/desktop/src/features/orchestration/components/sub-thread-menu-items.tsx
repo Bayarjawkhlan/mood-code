@@ -15,7 +15,8 @@ export const SubThreadContextItems = ({ thread }: SubThreadContextItemsProps) =>
   const hasSubThreads = useWorkspace((state) => state.threads.some((item) => item.parent?.threadId === thread.id))
 
   if (!parentExists && !hasSubThreads) return null
-  const canMerge = parentExists && thread.parent?.workspace === 'own' && thread.worktree?.path != null
+  const canMerge =
+    parentExists && thread.parent?.workspace === 'own' && thread.worktree?.path != null && thread.bot === undefined
   return (
     <>
       <ContextMenuSeparator />

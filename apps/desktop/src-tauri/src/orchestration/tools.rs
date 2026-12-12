@@ -100,7 +100,8 @@ pub fn definitions() -> Vec<Value> {
                     "prompt": { "type": "string", "description": "The whole task; the sub-thread does not see this conversation" },
                     "title": { "type": "string", "description": "Optional short title for the sidebar" },
                     "provider": { "type": "string", "description": "Optional provider or model the user asked for (claude, codex, gpt, gemini, opencode…)" },
-                    "workspace": { "type": "string", "enum": ["own", "shared"], "description": "own (default): a new git worktree from this thread's current files, uncommitted work included. shared: this thread's folder, read-only unless this thread has Full access" }
+                    "workspace": { "type": "string", "enum": ["own", "shared"], "description": "own (default): a new git worktree from this thread's current files, uncommitted work included. shared: this thread's folder, read-only unless this thread has Full access" },
+                    "project": { "type": "string", "description": "Only for a bot's chat: which of the bot's projects the worker changes, by name. The worker's worktree starts from that project's checked-out branch" }
                 },
                 "required": ["prompt"]
             },

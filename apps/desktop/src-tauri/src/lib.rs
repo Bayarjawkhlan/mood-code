@@ -2,6 +2,7 @@ mod agents;
 mod app;
 mod appearance;
 mod automation;
+mod bots;
 mod environments;
 mod error;
 mod formatter;
@@ -46,6 +47,7 @@ pub fn run() {
         .manage(app::menu::QuitState::default())
         .manage(automation::scheduler::Scheduler::default())
         .manage(memory::Memory::default())
+        .manage(bots::Bots::default())
         .manage(skills::Skills::default())
         .manage(appearance::fonts::Fonts::default())
         .manage(git::source_control::GitProbe::default())
@@ -274,6 +276,14 @@ pub fn run() {
             memory::memory_changes,
             memory::memory_undo_change,
             memory::memory_curate,
+            bots::bots_list,
+            bots::bots_create,
+            bots::bots_update,
+            bots::bots_set_paused,
+            bots::bots_delete,
+            bots::bots_files,
+            bots::bots_read_file,
+            bots::bots_write_file,
             remote::remote_status,
             remote::remote_configure,
             remote::remote_pair_start,

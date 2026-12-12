@@ -3,6 +3,8 @@ import { Outlet, createRootRoute, useNavigate, useParams, useRouterState } from 
 import { usePanelRef } from 'react-resizable-panels'
 import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
+import { BotDialogs } from '@/features/bots/components/bot-dialogs'
+import { botPath, watchBots } from '@/features/bots/utils'
 import { EditorPanel } from '@/features/editor/components/editor-panel'
 import { QuickOpen } from '@/features/editor/components/quick-open'
 import { SaveChangesDialog } from '@/features/editor/components/save-changes-dialog'
@@ -120,6 +122,8 @@ function Page() {
 
   useEffect(() => watchMemory(), [])
 
+  useEffect(() => watchBots(), [])
+
   useEffect(() => startScheduler(), [])
 
   useEffect(() => syncAcrossWindows(), [])
@@ -134,7 +138,10 @@ function Page() {
 
   useEffect(() => {
     if (fullPage === null) rememberWorkspaceHref(href)
-    else if (fullPage !== 'inbox') useTabs.getState().openPage(fullPage)
+    else if (fullPage === 'bot') {
+      const botId = botPath(new URL(href, window.location.origin).pathname)
+      if (botId !== null) useTabs.getState().openBot(botId)
+    } else if (fullPage !== 'inbox') useTabs.getState().openPage(fullPage)
   }, [fullPage, href])
 
   useEffect(() => {
@@ -272,6 +279,7 @@ function Page() {
       <SimulatorPicker />
       <WorktreeDialogs />
       <PluginDialogs />
+      <BotDialogs />
       <SplitThreadPicker />
       <ThreadDragLayer />
       <QuitHandler />

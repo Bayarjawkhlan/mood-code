@@ -1,5 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
+import { BOT_SOURCE_IDS } from '@/features/bots/constants'
 import { isGrantableDir } from '@/features/composer/utils'
 import { revealInFinder } from '@/features/files/utils'
 import {
@@ -49,6 +50,7 @@ import type {
   SubThread,
   SyncConflict,
   Thread,
+  ThreadBot,
   ThreadFallback,
   ThreadLimit,
   ThreadWorktree,
@@ -350,6 +352,7 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     ...(typeof raw.runsOn === 'string' && { runsOn: raw.runsOn }),
     ...parseComputeThreads(raw.computeThreads),
     ...parseScheduleLink(raw.schedule),
+    ...parseBotLink(raw.bot),
     ...parseLimit(raw.limit),
     ...parseFallback(raw.fallback),
     ...parsePullRequests(raw.pullRequests),
@@ -417,6 +420,14 @@ const parseScheduleLink = (raw: unknown): { schedule?: ScheduleLink } => {
   if (!isRecord(raw) || typeof raw.scheduleId !== 'string') return {}
   const role = oneOf(raw.role, ['run', 'improve'], null)
   return role ? { schedule: { scheduleId: raw.scheduleId, role } } : {}
+}
+
+const parseBotLink = (raw: unknown): { bot?: ThreadBot } => {
+  if (!isRecord(raw) || typeof raw.botId !== 'string') return {}
+  if (raw.role === 'chat') return { bot: { botId: raw.botId, role: 'chat' } }
+  if (raw.role !== 'worker') return {}
+  const source = oneOf(raw.source, BOT_SOURCE_IDS, 'chat')
+  return { bot: { botId: raw.botId, role: 'worker', source, requester: stringOr(raw.requester, null) } }
 }
 
 const parsePendingStart = (raw: unknown): PendingStart | null => {

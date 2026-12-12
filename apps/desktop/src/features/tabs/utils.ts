@@ -1,4 +1,5 @@
 import type { useNavigate } from '@tanstack/react-router'
+import { botPath } from '@/features/bots/utils'
 import { fullPageOfPath } from '@/features/shell/pages'
 import { openPage, rememberWorkspaceHref } from '@/features/shell/utils'
 import { useSplits } from '@/features/splits/store'
@@ -39,6 +40,11 @@ export const closeThreadTab = (threadId: string, navigate: Navigate) => {
 export const closePageTab = (page: PageTabId, navigate: Navigate) => {
   useTabs.getState().closePage(page)
   if (fullPageOfPath(window.location.pathname) === page) openPage('workspace', navigate)
+}
+
+export const closeBotTab = (botId: string, navigate: Navigate) => {
+  useTabs.getState().closeBot(botId)
+  if (botPath(window.location.pathname) === botId) openPage('workspace', navigate)
 }
 
 export const showThreadTab = (position: number, navigate: Navigate) => {

@@ -14,7 +14,7 @@ src/
   terminal/     terminal (mod.rs), history
   providers/    providers (mod.rs), accounts, usage
   automation/   scheduler, limit_resume
-  agents/  environments/  formatter/  lsp/  memory/  orchestration/  plugins/  remote/
+  agents/  bots/  environments/  formatter/  lsp/  memory/  orchestration/  plugins/  remote/
   simulators/  skills/  voice.rs
 ```
 
@@ -131,6 +131,11 @@ src/
   and depth, the result text), `tools.rs` (the thread tools' schemas and the MCP side of the loopback call), `mod.rs`
   (the token bridge to the web view and the `threads_*` commands). Sub-thread worktrees and merges are in
   `git/worktrees.rs` and `git/snapshots.rs`.
+- `bots/`: bots (spec `_root/0076`, ADR 0023). `store.rs` (`bots.json` in the data folder, the bot folders under
+  `<vault>/bots/<handle>/`, handles, file names a bot may have, saves that refuse a file changed on disk and keep
+  `.backups/`), `soul.rs` (the Maintainer, Reviewer and Blank `SOUL.md` and the first `MEMORY.md`), `context.rs` (the
+  `<bot>` block with the soul and memory a bot's chat and workers get), `mod.rs` (`Bots` state, the `bots_*` commands,
+  `bots-changed`, `session_bot` for `session_open`).
 - `remote/`: the phone server, pairing and the bridge to the web view's dispatcher (spec `desktop/0021`); see
   [remote.md](remote.md).
 - `environments/`: this Mac as the client of other computers' servers (spec `_root/0033`). `config.rs`

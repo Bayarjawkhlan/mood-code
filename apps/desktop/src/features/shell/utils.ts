@@ -2,6 +2,7 @@ import { getCurrentWebview } from '@tauri-apps/api/webview'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { useRouterState } from '@tanstack/react-router'
 import type { useNavigate } from '@tanstack/react-router'
+import { useBots } from '@/features/bots/store'
 import { ipc } from '@/lib/ipc'
 import { isMacOS } from '@/lib/utils'
 import { isIdeWindow } from '@/lib/window'
@@ -75,7 +76,11 @@ export const openPage = (pageId: PageId, navigate: Navigate) => {
     void showInMainWindow(pageId)
     return
   }
-  const page = PAGES.find((item) => item.id === pageId)
+  if (pageId === 'bot') {
+    useBots.getState().setCreating(true)
+    return
+  }
+  const page = PAGES.find((item): item is Exclude<(typeof PAGES)[number], { id: 'bot' }> => item.id === pageId)
   if (!page) return
   if (page.path !== null) {
     if (window.location.pathname !== page.path) void navigate({ to: page.path })

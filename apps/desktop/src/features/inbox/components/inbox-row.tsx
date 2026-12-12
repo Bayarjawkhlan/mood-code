@@ -10,6 +10,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
+import { BotAvatar } from '@/features/bots/components/bot-avatar'
+import { useBots } from '@/features/bots/store'
 import { useEnvironments } from '@/features/environments/store'
 import { withEnvironment } from '@/features/environments/utils'
 import { PROVIDERS } from '@/features/models/constants'
@@ -56,15 +58,20 @@ export const InboxRow = memo(({ entry, now, isSelected, onSelect, onOpen }: Inbo
   const scheduleName = useSchedules((state) =>
     scheduleId === null ? null : (state.schedules.find((schedule) => schedule.id === scheduleId)?.name ?? null)
   )
+  const botName = useBots((state) =>
+    thread.bot ? (state.bots.find((bot) => bot.id === thread.bot?.botId)?.name ?? null) : null
+  )
   const environments = useEnvironments((state) => state.environments)
   const approvals = usePendingApprovals(thread.id)
   const questions = usePendingQuestions(thread.id)
   useDateFormat()
 
   const projectName =
-    scheduleId === null
-      ? withEnvironment(project?.name ?? t`No project`, thread.environmentId, environments)
-      : (scheduleName ?? t`Deleted automation`)
+    scheduleId !== null
+      ? (scheduleName ?? t`Deleted automation`)
+      : thread.bot?.role === 'chat'
+        ? (botName ?? t`Deleted bot`)
+        : withEnvironment(project?.name ?? t`No project`, thread.environmentId, environments)
   const approval = reason === 'approval' ? approvals[0] : undefined
   const question = reason === 'question' ? questions[0] : undefined
   const ring = threadRingState(thread, reason === 'approval' || reason === 'question')
@@ -93,7 +100,9 @@ export const InboxRow = memo(({ entry, now, isSelected, onSelect, onOpen }: Inbo
           </span>
           <div className='pointer-events-none flex min-w-0 flex-1 flex-col gap-1'>
             <div className='flex h-4.5 items-center gap-1.5 text-[12.5px] text-muted-foreground'>
-              {scheduleId === null ? (
+              {thread.bot?.role === 'chat' ? (
+                <BotAvatar />
+              ) : scheduleId === null ? (
                 <ProjectAvatar project={project} size='sm' />
               ) : (
                 <ClockIcon role='img' aria-label={t`Automation run`} className='size-3.5 shrink-0' />
@@ -101,7 +110,13 @@ export const InboxRow = memo(({ entry, now, isSelected, onSelect, onOpen }: Inbo
               <span className='min-w-0 truncate text-fg2'>{projectName}</span>
               <Dot />
               <span className='shrink-0 font-mono text-[11.5px]'>
-                {thread.parent ? <Trans>sub-thread</Trans> : agent}
+                {thread.bot?.role === 'worker' && botName !== null ? (
+                  <Trans>worker of {botName}</Trans>
+                ) : thread.parent ? (
+                  <Trans>sub-thread</Trans>
+                ) : (
+                  agent
+                )}
               </span>
               {branch ? (
                 <>

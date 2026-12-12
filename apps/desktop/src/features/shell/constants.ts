@@ -1,5 +1,6 @@
 import { msg } from '@lingui/core/macro'
 import {
+  BotIcon,
   BrainIcon,
   ClockIcon,
   GaugeIcon,
@@ -95,7 +96,7 @@ export const GO_PAGES = [
   }
 ] as const
 
-// Settings opens with ⌘, instead of a ⌥⌘ digit, so it stays out of the Go menu.
+// Settings opens with ⌘, instead of a ⌥⌘ digit, so it stays out of the Go menu, and so does a bot.
 export const PAGES = [
   ...GO_PAGES,
   {
@@ -105,5 +106,14 @@ export const PAGES = [
     icon: SettingsIcon,
     command: 'general.settings',
     path: '/settings'
+  },
+  // Each bot is its own tab at /bots/<id>; the entry only makes those paths a full page.
+  {
+    id: 'bot',
+    label: msg`Bot`,
+    title: msg`New bot…`,
+    icon: BotIcon,
+    command: 'general.newBot',
+    path: '/bots'
   }
 ] as const

@@ -20,6 +20,7 @@ import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SkillsRouteImport } from './routes/skills'
 import { Route as ThreadsRouteRouteImport } from './routes/threads/route'
 import { Route as UsageRouteImport } from './routes/usage'
+import { Route as BotsBotIdRouteImport } from './routes/bots.$botId'
 import { Route as ThreadsThreadIdRouteImport } from './routes/threads/$threadId'
 import { Route as ThreadsThreadIdSubThreadIdRouteImport } from './routes/threads/$threadId_.$subThreadId'
 
@@ -78,6 +79,11 @@ const UsageRoute = UsageRouteImport.update({
   path: '/usage',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BotsBotIdRoute = BotsBotIdRouteImport.update({
+  id: '/bots/$botId',
+  path: '/bots/$botId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ThreadsThreadIdRoute = ThreadsThreadIdRouteImport.update({
   id: '/$threadId',
   path: '/$threadId',
@@ -102,6 +108,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof SettingsRoute
   '/skills': typeof SkillsRoute
   '/usage': typeof UsageRoute
+  '/bots/$botId': typeof BotsBotIdRoute
   '/threads/$threadId': typeof ThreadsThreadIdRoute
   '/threads/$threadId/$subThreadId': typeof ThreadsThreadIdSubThreadIdRoute
 }
@@ -117,6 +124,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsRoute
   '/skills': typeof SkillsRoute
   '/usage': typeof UsageRoute
+  '/bots/$botId': typeof BotsBotIdRoute
   '/threads/$threadId': typeof ThreadsThreadIdRoute
   '/threads/$threadId/$subThreadId': typeof ThreadsThreadIdSubThreadIdRoute
 }
@@ -133,6 +141,7 @@ export interface FileRoutesById {
   '/settings': typeof SettingsRoute
   '/skills': typeof SkillsRoute
   '/usage': typeof UsageRoute
+  '/bots/$botId': typeof BotsBotIdRoute
   '/threads/$threadId': typeof ThreadsThreadIdRoute
   '/threads/$threadId_/$subThreadId': typeof ThreadsThreadIdSubThreadIdRoute
 }
@@ -150,6 +159,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/skills'
     | '/usage'
+    | '/bots/$botId'
     | '/threads/$threadId'
     | '/threads/$threadId/$subThreadId'
   fileRoutesByTo: FileRoutesByTo
@@ -165,6 +175,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/skills'
     | '/usage'
+    | '/bots/$botId'
     | '/threads/$threadId'
     | '/threads/$threadId/$subThreadId'
   id:
@@ -180,6 +191,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/skills'
     | '/usage'
+    | '/bots/$botId'
     | '/threads/$threadId'
     | '/threads/$threadId_/$subThreadId'
   fileRoutesById: FileRoutesById
@@ -196,6 +208,7 @@ export interface RootRouteChildren {
   SettingsRoute: typeof SettingsRoute
   SkillsRoute: typeof SkillsRoute
   UsageRoute: typeof UsageRoute
+  BotsBotIdRoute: typeof BotsBotIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -277,6 +290,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof UsageRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/bots/$botId': {
+      id: '/bots/$botId'
+      path: '/bots/$botId'
+      fullPath: '/bots/$botId'
+      preLoaderRoute: typeof BotsBotIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/threads/$threadId': {
       id: '/threads/$threadId'
       path: '/$threadId'
@@ -320,6 +340,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsRoute: SettingsRoute,
   SkillsRoute: SkillsRoute,
   UsageRoute: UsageRoute,
+  BotsBotIdRoute: BotsBotIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

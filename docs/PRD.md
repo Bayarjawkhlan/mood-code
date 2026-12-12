@@ -120,6 +120,30 @@ Chromium runtimes. One Tauri app cuts that memory.
   agent if it is idle (a thread menu switch turns the wake off). At most 6 run at once per parent (more wait) and they
   nest 2 levels deep, both set in Settings → Threads. The phone pill and the desktop row count running sub-threads
   with subagents.
+- **Bots** (spec `_root/0076`, phase 1): a bot is a named agent with a soul, its own memory, its own chat and
+  workers. The rail's **Bots** group (between the sidebar items and Projects, also as tiles in the collapsed rail)
+  has **New bot** (+, or the New bot… command) and one row per bot with its ink avatar, name, ring and Needs you count;
+  while a bot's page is open its workers list under it with ring, title, source tag and age. **New bot** asks for a
+  name (its handle, `@moss`, comes from it), Starts from (Maintainer, Reviewer or Blank, which fills `SOUL.md`), the
+  agent and model, its projects, Your access (default Auto), Others' access (default Supervised; it applies once other
+  people can ask) and a home folder (default `~/bots/<handle>`, its scratch space and the chat's working folder).
+  Each bot opens as its own page tab with a sidebar: status ("Working · This Mac"), **Home** (with its Needs you
+  count), **Chat**, **Soul & memory**, its **Workers**, the home folder, "Works while this Mac is awake", **Pause**
+  and **Settings** (edit everything above, or Delete: the chat is deleted, the soul and memory go to the Trash, the
+  workers stay as threads in their projects, the home folder stays). **Home** shows the header (purpose from
+  `SOUL.md`'s first line, agent, access, projects, **Message <name>**), **Needs you** (approval cards with the exact
+  command and Approve / Deny, question cards with Answer, from the chat and every worker; the same items are in the
+  Inbox and on the phone) and **Working on** (each worker's ring, title, source and requester, pull request, branch
+  and age). **Chat** is the bot's own thread in the ledger layout, hidden from the rail and tabs; a link to it opens
+  the bot page. Rust puts `SOUL.md` and `MEMORY.md` in front of the chat's first prompt and in front of any later
+  prompt once either file changed, and does the same for workers. For a code change the bot calls `thread_create`
+  with `project` (one of its projects): the worker is a sub-thread of the chat in that project, in a new worktree from
+  its checked-out branch (`shared` uses the project folder), at the bot's access for you, and keeps its source (Chat)
+  and requester. **Soul & memory** lists `SOUL.md`, `MEMORY.md` and `memory/*.md` from
+  `<vault>/bots/<handle>/` with a Markdown editor (Saved / Edited, ⌘S, Reload, Show in Finder, Save; leaving an edited
+  file asks Save, Discard or Cancel; a file the bot changed since it was opened is not overwritten unless asked), and
+  every save keeps the replaced text in `.backups/` (the last 10 per file). Triggers, outside channels (GitHub,
+  Slack, Linear) and Who can ask are later phases; Pause is stored but has nothing to stop until they exist.
 - **Inbox** (specs `desktop/0051`, `desktop/0077` AC-12): the home page. The app opens on it at launch (the saved
   splits wait behind it, so Threads and the thread tabs return to them); the Inbox tab or rail item (its count is
   Needs you plus unread), ⌥⌘2 or Go → Inbox open it too. The header reads "5 threads · 3 projects · 2 computers";

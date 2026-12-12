@@ -7,15 +7,20 @@ import type { PageTabId } from './types'
 type TabsStore = {
   threadIds: Array<string>
   pages: Array<PageTabId>
+  botIds: Array<string>
   openThread: (threadId: string) => void
   closeThread: (threadId: string) => void
   openPage: (page: PageTabId) => void
   closePage: (page: PageTabId) => void
+  openBot: (botId: string) => void
+  closeBot: (botId: string) => void
+  keepBots: (botIds: ReadonlySet<string>) => void
 }
 
 export const useTabs = create<TabsStore>()((set, get) => ({
   threadIds: [],
   pages: [],
+  botIds: [],
   openThread: (threadId) => {
     if (!get().threadIds.includes(threadId)) set((state) => ({ threadIds: [...state.threadIds, threadId] }))
   },
@@ -23,11 +28,19 @@ export const useTabs = create<TabsStore>()((set, get) => ({
   openPage: (page) => {
     if (!get().pages.includes(page)) set((state) => ({ pages: [...state.pages, page] }))
   },
-  closePage: (page) => set((state) => ({ pages: state.pages.filter((id) => id !== page) }))
+  closePage: (page) => set((state) => ({ pages: state.pages.filter((id) => id !== page) })),
+  openBot: (botId) => {
+    if (!get().botIds.includes(botId)) set((state) => ({ botIds: [...state.botIds, botId] }))
+  },
+  closeBot: (botId) => set((state) => ({ botIds: state.botIds.filter((id) => id !== botId) })),
+  keepBots: (botIds) => {
+    const kept = get().botIds.filter((id) => botIds.has(id))
+    if (kept.length !== get().botIds.length) set({ botIds: kept })
+  }
 }))
 
 const isTabbable = (thread: Thread | undefined) =>
-  thread !== undefined && thread.archivedAt === null && thread.schedule === undefined
+  thread !== undefined && thread.archivedAt === null && thread.schedule === undefined && thread.bot?.role !== 'chat'
 
 useWorkspace.subscribe((state, previous) => {
   if (state.threads === previous.threads) return
@@ -39,8 +52,8 @@ useWorkspace.subscribe((state, previous) => {
 })
 
 export const tabsSnapshot = () => {
-  const { threadIds, pages } = useTabs.getState()
-  return { threadIds, pages }
+  const { threadIds, pages, botIds } = useTabs.getState()
+  return { threadIds, pages, botIds }
 }
 
 const isPageTab = (value: unknown): value is PageTabId => PAGE_TAB_IDS.some((page) => page === value)
@@ -54,5 +67,10 @@ export const hydrateTabs = (data: unknown, threads: Array<Thread>, splitThreadId
   const threadIds = [...new Set(rawIds.filter((id): id is string => typeof id === 'string'))].filter((id) =>
     isTabbable(byId.get(id))
   )
-  useTabs.setState({ threadIds, pages: [...new Set(rawPages.filter(isPageTab))] })
+  const rawBots = Array.isArray(stored?.botIds) ? stored.botIds : []
+  useTabs.setState({
+    threadIds,
+    pages: [...new Set(rawPages.filter(isPageTab))],
+    botIds: [...new Set(rawBots.filter((id): id is string => typeof id === 'string'))]
+  })
 }

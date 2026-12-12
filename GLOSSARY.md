@@ -59,6 +59,16 @@ stays warm after the last turn, while a reply rereads the thread at the cached p
 **Sub-thread**: a thread another thread's agent started with `thread_create`. It is a full thread, listed under its
 **parent thread** in the sidebar, and posts its final reply back into the parent. Avoid: child thread, worker.
 
+**Bot**: a named agent with a lasting identity: a handle (`@moss`), a soul, its own memory, its own chat, workers and
+a home folder. Its chat is a thread that lives on the bot's page, not in the rail. Avoid: assistant, persona.
+
+**Soul**: a bot's `SOUL.md`, who it is and how it works, sent to its agent at the start of every chat and worker.
+**Bot memory** is its `MEMORY.md` and `memory/*.md`; both live in the Memory vault under `bots/<handle>/`.
+
+**Worker**: a sub-thread a bot started for one piece of work, in one of the bot's projects and in its own worktree
+when it changes code. It keeps its source (Chat, GitHub, Slack, Linear or a trigger) and requester. Only a bot has
+workers; another thread's helpers are sub-threads. Avoid: job, task.
+
 **Subagent run** and **side chat**: conversations inside a thread with their own page: a subagent the agent
 delegated work to, or a question asked with `/btw` without interrupting the main conversation. The thread header
 still groups them as "Sub-threads"; in new copy call them subagent runs and side chats.

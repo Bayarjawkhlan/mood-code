@@ -1,5 +1,7 @@
 import { plural, t } from '@lingui/core/macro'
 import { toast } from 'sonner'
+import { useBots } from '@/features/bots/store'
+import { pickBotProject } from '@/features/bots/views'
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { isSignedIn, providerLabel } from '@/features/models/utils'
@@ -15,9 +17,10 @@ import {
   wakeThread
 } from '@/features/threads/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
-import type { ChatItem, Thread, ThreadParent, TurnStatus } from '@/features/workspace/types'
+import type { ChatItem, ProjectId, Thread, ThreadParent, TurnStatus } from '@/features/workspace/types'
 import { titleFromPrompt } from '@/features/workspace/utils'
 import { worktreeSlug } from '@/features/worktrees/names'
+import { defaultBase, newThreadWorktree } from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
 import type { SubThreadPlanRequest, ThreadToolCall, ThreadToolReply } from '@/lib/ipc'
 import { DEFAULT_WAIT_SECONDS, MAX_PROMPT_CHARS, MAX_TITLE_CHARS, MAX_WAIT_SECONDS } from './constants'
@@ -125,18 +128,57 @@ const subThreadPrompt = (prompt: string, parent: Thread, workspace: ThreadParent
   return `[Sub-thread of "${parent.title}" (${parent.id}). ${where} Your final reply is posted back to the parent.]\n\n${prompt}`
 }
 
+type Placement = Partial<Pick<Thread, 'worktree' | 'cwd' | 'projectId' | 'bot'>>
+
+// A bot's chat works in its home folder, so its workers start from one of the bot's projects instead: a new
+// worktree from the project's checked-out branch, made on the worker's first send, or the project folder itself.
+const botWorkerPlacement = async (
+  caller: Thread,
+  args: Json,
+  workspace: ThreadParent['workspace'],
+  title: string
+): Promise<{ placement: Placement; where: string }> => {
+  const botId = caller.bot?.botId ?? ''
+  const bot = useBots.getState().bots.find((candidate) => candidate.id === botId) ?? refuse('This bot was deleted.')
+  const picked = pickBotProject(bot, useWorkspace.getState().projects, stringArg(args, 'project'))
+  if ('refusal' in picked) return refuse(picked.refusal)
+  const { project } = picked
+  const link: Placement['bot'] = { botId, role: 'worker', source: 'chat', requester: null }
+  if (workspace === 'shared') {
+    return {
+      placement: { projectId: project.id as ProjectId, bot: link },
+      where: `You work in the ${project.name} project folder, which the owner may be editing too.`
+    }
+  }
+  const branches = await ipc.gitBranches(project.path).catch(() => null)
+  const base = branches ? defaultBase(branches) : null
+  if (base === null)
+    return refuse(`${project.name} is not a git repository with a branch, so a worker cannot get its own worktree.`)
+  return {
+    placement: { projectId: project.id as ProjectId, worktree: newThreadWorktree(title, base), bot: link },
+    where: `You work in your own git worktree of ${project.name}, on a new branch from ${base}.`
+  }
+}
+
+const workerPrompt = (prompt: string, parent: Thread, where: string, readOnly: boolean) => {
+  const access = readOnly ? ' Your access is read-only: read and report, do not edit files.' : ''
+  return `[Worker of the bot chat "${parent.title}" (${parent.id}). ${where}${access} Your final reply is posted back to the chat.]\n\n${prompt}`
+}
+
 const createSubThread = async (caller: Thread, args: Json) => {
   const prompt = stringArg(args, 'prompt') ?? refuse('thread_create needs a prompt.')
   if (prompt.length > MAX_PROMPT_CHARS) refuse(`The prompt is longer than ${MAX_PROMPT_CHARS} characters.`)
   const rawWorkspace = args.workspace ?? 'own'
   if (rawWorkspace !== 'own' && rawWorkspace !== 'shared') refuse('workspace must be "own" or "shared".')
   const workspace = rawWorkspace === 'shared' ? 'shared' : 'own'
-  const folder = parentFolder(caller)
+  const isBotChat = caller.bot?.role === 'chat'
+  const folder = isBotChat ? null : parentFolder(caller)
+  const id = newId()
+  const title = clip(stringArg(args, 'title') ?? titleFromPrompt(prompt), MAX_TITLE_CHARS).split('\n')[0] ?? ''
+  const botWorker = isBotChat ? await botWorkerPlacement(caller, args, workspace, title) : null
   const plan = await ipc.threadsPlan(planRequest(caller, args, workspace))
   if (plan.type === 'refused') return refuse(plan.reason)
 
-  const id = newId()
-  const title = clip(stringArg(args, 'title') ?? titleFromPrompt(prompt), MAX_TITLE_CHARS).split('\n')[0] ?? ''
   const choice: ModelChoice = {
     instanceId: plan.instanceId,
     model: null,
@@ -153,8 +195,8 @@ const createSubThread = async (caller: Thread, args: Json) => {
     reason: plan.reason,
     ...(plan.queued && { waiting: true })
   }
-  let placement: Pick<Thread, 'worktree' | 'cwd'> = { cwd: folder }
-  if (workspace === 'own') {
+  let placement: Placement = botWorker?.placement ?? (folder === null ? {} : { cwd: folder })
+  if (workspace === 'own' && folder !== null) {
     const { worktreeBranchPrefix, worktreeLocation } = useSettings.getState()
     const branch = `${worktreeBranchPrefix.trim()}${worktreeSlug(title, id)}`
     try {
@@ -170,7 +212,10 @@ const createSubThread = async (caller: Thread, args: Json) => {
       return refuse(error instanceof Error ? error.message : String(error))
     }
   }
-  const text = subThreadPrompt(prompt, caller, workspace, plan.access === 'supervised' && workspace === 'shared')
+  const readOnly = plan.access === 'supervised' && workspace === 'shared'
+  const text = botWorker
+    ? workerPrompt(prompt, caller, botWorker.where, readOnly)
+    : subThreadPrompt(prompt, caller, workspace, readOnly)
   const thread: Thread = {
     id,
     projectId: caller.projectId,

@@ -16,6 +16,7 @@ import { useNow } from '@/hooks/use-now'
 import { PlusIcon, SearchIcon, XIcon } from 'lucide-react'
 import { focusRailSearch, railGroups, useStartDraft } from '../utils'
 import { CustomizeSidebarDialog } from './customize-sidebar-dialog'
+import { BotTiles, RailBots } from './rail-bots'
 import { Computers, FooterButtons, UsageMeter } from './rail-footer'
 import { RailNav } from './rail-nav'
 import { RailProjects } from './rail-projects'
@@ -59,6 +60,7 @@ const ExpandedRail = ({ now }: { now: number }) => {
       <ScrollArea className='min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!'>
         <div className='flex flex-col gap-4 px-2 pb-3'>
           <RailNav now={now} isCollapsed={false} />
+          <RailBots now={now} />
           <RailProjects now={now} />
         </div>
       </ScrollArea>
@@ -151,6 +153,7 @@ const CollapsedRail = ({ now }: { now: number }) => {
       <span aria-hidden className='my-2 h-px w-6 shrink-0 bg-line' />
       <ScrollArea className='min-h-0 w-full flex-1'>
         <div className='flex flex-col items-center gap-1 pb-2'>
+          <BotTiles />
           {groups.map((group) =>
             group.project ? (
               <ProjectTile key={group.key} project={group.project} threadId={group.active[0]?.id ?? null} now={now} />

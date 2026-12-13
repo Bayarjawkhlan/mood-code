@@ -3,22 +3,18 @@ import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent, RefObject } from 'react'
 import type { ChatItem } from '@/features/workspace/types'
 import { cn } from '@/lib/utils'
-import {
-  PROMPT_FLASH_MS,
-  PROMPT_RAIL_MIN_PROMPTS,
-  PROMPT_RAIL_SPACING_PX,
-  PROMPT_RAIL_TARGET_OFFSET_PX,
-  PROMPT_RAIL_WIDE_GUTTER_PX
-} from '../constants'
+import { PROMPT_RAIL_MIN_PROMPTS, PROMPT_RAIL_SPACING_PX, PROMPT_RAIL_WIDE_GUTTER_PX } from '../constants'
 import type { RailView } from '../types'
 import {
   markdownPlainText,
+  promptElements,
   promptRailItems,
   railIndexAt,
   railMarkCount,
   railMarkIndex,
   railTopPercent,
-  railView
+  railView,
+  scrollToPrompt
 } from '../utils'
 
 const EMPTY_VIEW: RailView = { lit: [], current: null }
@@ -29,21 +25,12 @@ const sameView = (a: RailView, b: RailView) =>
 // Fisheye widths as fractions of the 24px strip, by distance from the hovered mark.
 const FISHEYE = ['scale-x-100', 'scale-x-[0.667]', 'scale-x-[0.417]']
 
-const promptElements = (scroller: HTMLElement) => {
-  const elements = new Map<string, HTMLElement>()
-  for (const element of scroller.querySelectorAll<HTMLElement>('[data-prompt-id]')) {
-    if (element.dataset.promptId) elements.set(element.dataset.promptId, element)
-  }
-  return elements
-}
-
 type PromptRailProps = { items: Array<ChatItem>; scrollRef: RefObject<HTMLDivElement | null>; onJump: () => void }
 
 export const PromptRail = ({ items, scrollRef, onJump }: PromptRailProps) => {
   const { t } = useLingui()
 
   const railRef = useRef<HTMLButtonElement>(null)
-  const flashRef = useRef<{ element: HTMLElement; timer: number } | null>(null)
   const [view, setView] = useState<RailView>(EMPTY_VIEW)
   const [gutter, setGutter] = useState(0)
   const [railHeight, setRailHeight] = useState(0)
@@ -108,37 +95,13 @@ export const PromptRail = ({ items, scrollRef, onJump }: PromptRailProps) => {
     }
   }, [isShown])
 
-  useEffect(
-    () => () => {
-      const flash = flashRef.current
-      if (!flash) return
-      clearTimeout(flash.timer)
-      delete flash.element.dataset.flash
-    },
-    []
-  )
-
   const jumpTo = (index: number) => {
     const scroller = scrollRef.current
     const item = railItems[index]
     const element = scroller && item ? promptElements(scroller).get(item.id) : undefined
     if (!scroller || !element) return
     onJump()
-    const top =
-      element.getBoundingClientRect().top -
-      scroller.getBoundingClientRect().top +
-      scroller.scrollTop -
-      PROMPT_RAIL_TARGET_OFFSET_PX
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    scroller.scrollTo({ top, behavior: reduced ? 'auto' : 'smooth' })
-    const previous = flashRef.current
-    if (previous) {
-      clearTimeout(previous.timer)
-      delete previous.element.dataset.flash
-    }
-    element.dataset.flash = 'true'
-    const timer = window.setTimeout(() => delete element.dataset.flash, PROMPT_FLASH_MS)
-    flashRef.current = { element, timer }
+    scrollToPrompt(scroller, element)
   }
 
   const indexAt = (event: MouseEvent<HTMLElement>) => {

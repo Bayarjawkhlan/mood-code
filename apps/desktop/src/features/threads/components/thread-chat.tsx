@@ -184,6 +184,7 @@ export const ThreadChat = ({
       <div className='group/chat relative min-h-0 flex-1'>
         <div
           ref={scrollRef}
+          data-chat-scroller
           onScroll={handleScroll}
           className='h-full [scrollbar-gutter:stable_both-edges] overflow-y-auto'
         >

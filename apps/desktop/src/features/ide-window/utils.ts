@@ -41,7 +41,7 @@ export const moveIdeSidebar = () => {
 // The IDE window shows only its own project, whatever thread the saved state last focused.
 export const startIdeWindow = () => {
   if (ideWindowKey === null) return
-  useWorkspace.setState({ activeProjectKey: ideWindowKey, draftOpen: false })
+  useWorkspace.setState({ activeProjectKey: ideWindowKey })
   useLayout.setState({ rightSidebarOpen: true })
 }
 

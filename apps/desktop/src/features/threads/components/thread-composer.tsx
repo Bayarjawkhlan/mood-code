@@ -1,6 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useRef, useState } from 'react'
-import type { ReactNode, Ref } from 'react'
+import type { Ref } from 'react'
 import { AccessPicker } from '@/features/composer/components/access-picker'
 import { BranchSwitcher } from '@/features/composer/components/branch-switcher'
 import { Composer } from '@/features/composer/components/composer'
@@ -10,7 +10,7 @@ import { RemoteModelPicker } from '@/features/environments/components/remote-mod
 import { useEnvironment, useEnvironments } from '@/features/environments/store'
 import { baseName } from '@/features/files/paths'
 import { ModelPicker } from '@/features/models/components/model-picker'
-import { useCapabilities, useProviders } from '@/features/models/store'
+import { useCapabilities } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { useSettings } from '@/features/settings/store'
 import { ipc } from '@/lib/ipc'
@@ -18,7 +18,7 @@ import type { AgentKind } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { FolderIcon, LaptopIcon, ServerIcon } from 'lucide-react'
 import { COMPACT_COMPOSER_PX, SIDE_QUESTION_ENTRY } from '../constants'
-import { choiceProvider, useDictation, useIsFolderBusy } from '../utils'
+import { choiceProvider, useCatalogCommands, useDictation, useIsFolderBusy } from '../utils'
 import { CacheCountdown } from './cache-countdown'
 import { StatuslineCell, TurnStats } from './statusline'
 
@@ -40,8 +40,6 @@ type ThreadComposerProps = {
   // Where this Mac's thread runs its turns; undefined hides the picker (a remote thread, or no project).
   runsOn?: string | null
   onRunsOnChange?: (environmentId: string | null) => void
-  // Takes the folder label's place: the new-thread page's current checkout or new worktree choice.
-  workspaceSlot?: ReactNode
   // Lines the prompt up with the ledger above it; the statusline under it always spans the full width.
   columnClassName?: string
   className?: string
@@ -66,7 +64,6 @@ export const ThreadComposer = ({
   placeholder,
   runsOn,
   onRunsOnChange,
-  workspaceSlot,
   columnClassName,
   className,
   onChoiceChange,
@@ -76,12 +73,6 @@ export const ThreadComposer = ({
 }: ThreadComposerProps) => {
   const { t } = useLingui()
 
-  const catalog = useProviders((state) => state.catalogs[choice.instanceId])
-  const isCatalogLoading = useProviders((state) => state.catalogLoads[choice.instanceId] !== undefined)
-  const hasInstance = useProviders(
-    (state) => environmentId === undefined && state.instances.some((instance) => instance.id === choice.instanceId)
-  )
-  const loadCatalog = useProviders((state) => state.loadCatalog)
   const capabilities = useCapabilities(threadProvider ?? choiceProvider(choice))
   const isFolderBusy = useIsFolderBusy(projectPath)
   const remoteEnvironment = useEnvironment(environmentId)
@@ -89,6 +80,7 @@ export const ThreadComposer = ({
 
   const sendKey = useSettings((state) => (state.sendWith === 'enter' ? 'Enter' : '⌘Enter'))
 
+  const cliCommands = useCatalogCommands(choice.instanceId, environmentId === undefined)
   const dictation = useDictation()
   const rootRef = useRef<HTMLDivElement>(null)
   const [isCompact, setIsCompact] = useState(false)
@@ -103,14 +95,6 @@ export const ThreadComposer = ({
     return () => observer.disconnect()
   }, [])
 
-  // Slash commands come from the instance's catalog, which the picker would otherwise load only when opened.
-  useEffect(() => {
-    if (hasInstance && !catalog && !isCatalogLoading) void loadCatalog(choice.instanceId)
-  }, [hasInstance, catalog, isCatalogLoading, loadCatalog, choice.instanceId])
-
-  const cliCommands = (environmentId === undefined ? (catalog?.commands ?? []) : []).filter(
-    (command) => command.name.replace(/^\//, '') !== SIDE_QUESTION_ENTRY.name
-  )
   const commands =
     hasSideQuestion && capabilities?.sideQuestion && environmentId === undefined
       ? [SIDE_QUESTION_ENTRY, ...cliCommands]
@@ -156,13 +140,9 @@ export const ThreadComposer = ({
           )}
         </StatuslineCell>
         {projectPath && environmentId === undefined ? (
-          <StatuslineCell isPadded={workspaceSlot === undefined}>
-            {workspaceSlot ?? (
-              <>
-                <FolderIcon aria-label={t`Project`} />
-                {isCompact ? null : <span className='truncate'>{baseName(projectPath)}</span>}
-              </>
-            )}
+          <StatuslineCell isPadded>
+            <FolderIcon aria-label={t`Project`} />
+            {isCompact ? null : <span className='truncate'>{baseName(projectPath)}</span>}
           </StatuslineCell>
         ) : null}
         {projectPath ? (

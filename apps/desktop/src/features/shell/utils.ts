@@ -56,7 +56,7 @@ export const useHasTrafficLights = () => {
 
 let workspaceHref: string | null = null
 
-// Leaving for a full page and coming back lands where the user was: the same thread, sub-thread or draft.
+// Leaving for a full page and coming back lands where the user was: the same thread or sub-thread.
 export const rememberWorkspaceHref = (href: string) => {
   workspaceHref = href
 }
@@ -86,7 +86,7 @@ export const openPage = (pageId: PageId, navigate: Navigate) => {
     if (window.location.pathname !== page.path) void navigate({ to: page.path })
     return
   }
-  if (fullPageOfPath(window.location.pathname) !== null) void navigate({ href: workspaceHref ?? '/' })
+  if (fullPageOfPath(window.location.pathname) !== null) void navigate({ href: workspaceHref ?? '/threads' })
 }
 
 export const showPage = (pageId: PageId) => {

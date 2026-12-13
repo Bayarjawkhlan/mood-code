@@ -56,7 +56,7 @@ export const SplitThreadPicker = () => {
       return
     }
     openInSplit(threadId)
-    // From a full page or the new thread page the splits are not on screen until the URL names the thread.
+    // From a full page or the empty Threads page the splits are not on screen until the URL names the thread.
     void navigate({ to: '/threads/$threadId', params: { threadId } })
   }
 

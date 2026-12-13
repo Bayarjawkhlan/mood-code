@@ -13,6 +13,7 @@ import {
 import { useEnvironments } from '@/features/environments/store'
 import { withEnvironment } from '@/features/environments/utils'
 import { revealInFinder } from '@/features/files/utils'
+import { useNewThread } from '@/features/new-thread/store'
 import { nestSubThreads } from '@/features/orchestration/views'
 import { useSettingsPage } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
@@ -40,7 +41,7 @@ import {
 import { PARKED_PAGE_SIZE } from '../constants'
 import { useRail } from '../store'
 import type { RailGroup } from '../utils'
-import { parkedKey, railGroups, useStartDraft } from '../utils'
+import { parkedKey, railGroups } from '../utils'
 import { ProjectFilter } from './project-filter'
 import { RailThreadRow } from './rail-thread-row'
 
@@ -54,11 +55,11 @@ export const RailProjects = ({ now }: { now: number }) => {
   const search = useWorkspace((state) => state.search)
   const setFilter = useWorkspace((state) => state.setProjectFilter)
 
-  const startDraft = useStartDraft()
+  const openNewThread = useNewThread((state) => state.open)
 
   const handleAddProject = async () => {
     const project = await pickProjectFolder()
-    if (project) startDraft(project.id)
+    if (project) openNewThread(project.id)
   }
 
   const groups = railGroups(threads, projects, filter, search, now)
@@ -108,7 +109,7 @@ const ProjectGroup = ({ group, now }: { group: RailGroup; now: number }) => {
   const isCollapsed = useRail((state) => state.collapsedProjects.includes(group.key))
   const toggleProject = useRail((state) => state.toggleProject)
 
-  const startDraft = useStartDraft()
+  const openNewThread = useNewThread((state) => state.open)
 
   const { project } = group
   const name = project ? withEnvironment(project.name, project.environmentId, environments) : t`No project`
@@ -134,7 +135,7 @@ const ProjectGroup = ({ group, now }: { group: RailGroup; now: number }) => {
             <button
               type='button'
               aria-label={project ? t`New thread in ${name}` : t`New thread without a project`}
-              onClick={() => startDraft(project?.id ?? NO_PROJECT)}
+              onClick={() => openNewThread(project?.id ?? NO_PROJECT)}
               className='icon-action'
             >
               <PlusIcon />
@@ -208,7 +209,7 @@ const ProjectMenu = ({ project, isCollapsed, groupKey }: ProjectMenuProps) => {
 
   const [removing, setRemoving] = useState<Project | null>(null)
 
-  const startDraft = useStartDraft()
+  const openNewThread = useNewThread((state) => state.open)
 
   const isLocal = project.environmentId === undefined
   return (
@@ -223,7 +224,7 @@ const ProjectMenu = ({ project, isCollapsed, groupKey }: ProjectMenuProps) => {
         </IconTooltip>
         <DropdownMenuContent align='start' side='right' className='min-w-52'>
           <DropdownMenuGroup>
-            <DropdownMenuItem onSelect={() => startDraft(project.id)}>
+            <DropdownMenuItem onSelect={() => openNewThread(project.id)}>
               <PlusIcon />
               <Trans>New thread</Trans>
             </DropdownMenuItem>

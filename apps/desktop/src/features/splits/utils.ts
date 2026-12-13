@@ -18,7 +18,7 @@ export const focusSplit = (index: number) => {
   if (key !== null && key !== workspace.activeProjectKey) workspace.setActiveProjectKey(key)
 }
 
-// `viewingThreadId` is null while the thread area shows a draft or nothing, so no split is on screen then.
+// `viewingThreadId` is null while the thread area shows nothing, so no split is on screen then.
 export const isThreadShown = (threadId: string) =>
   (useWorkspace.getState().viewingThreadId !== null &&
     useSplits.getState().splits.some((split) => split.threadId === threadId)) ||

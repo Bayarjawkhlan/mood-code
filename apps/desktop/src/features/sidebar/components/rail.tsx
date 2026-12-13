@@ -4,6 +4,7 @@ import { StatusRing } from '@/components/status-ring'
 import type { RingState } from '@/components/status-ring'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { useInbox } from '@/features/inbox/utils'
+import { useNewThread } from '@/features/new-thread/store'
 import { BarButton } from '@/features/shell/components/bar-button'
 import { useLayout } from '@/features/shell/store'
 import { ComboKeys } from '@/features/shortcuts/components/combo-keys'
@@ -14,7 +15,7 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
 import { useNow } from '@/hooks/use-now'
 import { PlusIcon, SearchIcon, XIcon } from 'lucide-react'
-import { focusRailSearch, railGroups, useStartDraft } from '../utils'
+import { focusRailSearch, railGroups } from '../utils'
 import { CustomizeSidebarDialog } from './customize-sidebar-dialog'
 import { BotTiles, RailBots } from './rail-bots'
 import { Computers, FooterButtons, UsageMeter } from './rail-footer'
@@ -37,7 +38,7 @@ export const Rail = () => {
 
 const ExpandedRail = ({ now }: { now: number }) => {
   const { t } = useLingui()
-  const setPaletteOpen = useWorkspace((state) => state.setPaletteOpen)
+  const openNewThread = useNewThread((state) => state.open)
 
   return (
     <aside
@@ -50,7 +51,7 @@ const ExpandedRail = ({ now }: { now: number }) => {
           <button
             type='button'
             aria-label={t`New thread`}
-            onClick={() => setPaletteOpen(true)}
+            onClick={() => openNewThread()}
             className='flex size-7 shrink-0 items-center justify-center rounded-[3px] border border-line text-fg2 focus-ring hover:bg-raise hover:text-foreground [&_svg]:size-4'
           >
             <PlusIcon />
@@ -119,7 +120,7 @@ const RailSearch = () => {
 
 const CollapsedRail = ({ now }: { now: number }) => {
   const { t } = useLingui()
-  const setPaletteOpen = useWorkspace((state) => state.setPaletteOpen)
+  const openNewThread = useNewThread((state) => state.open)
   const threads = useWorkspace((state) => state.threads)
   const projects = useWorkspace((state) => state.projects)
 
@@ -144,7 +145,7 @@ const CollapsedRail = ({ now }: { now: number }) => {
           command='thread.new'
           side='right'
           className='size-8'
-          onClick={() => setPaletteOpen(true)}
+          onClick={() => openNewThread()}
         >
           <PlusIcon />
         </BarButton>
@@ -174,10 +175,10 @@ const ProjectTile = ({ project, threadId, now }: ProjectTileProps) => {
   const navigate = useNavigate()
 
   const inbox = useInbox(now)
-  const startDraft = useStartDraft()
+  const openNewThread = useNewThread((state) => state.open)
 
   const handleClick = () => {
-    if (threadId === null) startDraft(project.id)
+    if (threadId === null) openNewThread(project.id)
     else void navigate({ to: '/threads/$threadId', params: { threadId } })
   }
 

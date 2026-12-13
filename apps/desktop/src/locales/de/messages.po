@@ -2889,7 +2889,7 @@ msgstr "Versteht {languageName}, die Diktiersprache, nicht."
 #: src/features/pull-requests/components/merge-dialog.tsx:89
 #: src/features/pull-requests/components/pr-detail.tsx:195
 #: src/features/remote/components/device-row.tsx:72
-#: src/features/remote/components/devices-section.tsx:309
+#: src/features/remote/components/devices-section.tsx:307
 #: src/features/review-notes/components/note-card.tsx:121
 #: src/features/schedules/components/delete-schedule-dialog.tsx:39
 #: src/features/schedules/components/import-dialog.tsx:112
@@ -5550,7 +5550,7 @@ msgstr "Jeder Befehl, sein Kürzel und wo es wirkt. Eine zweite Taste nach der e
 msgid "Every item is in the sidebar."
 msgstr "Alle Einträge sind in der Seitenleiste."
 
-#: src/features/remote/components/devices-section.tsx:304
+#: src/features/remote/components/devices-section.tsx:302
 msgid "Every paired phone disconnects and has to scan a new QR code. This cannot be undone."
 msgstr "Alle gekoppelten Telefone werden getrennt und müssen einen neuen QR-Code scannen. Das kann nicht rückgängig gemacht werden."
 
@@ -7625,7 +7625,7 @@ msgstr "Maintainer"
 msgid "Maintenance"
 msgstr "Wartung"
 
-#: src/features/remote/components/devices-section.tsx:282
+#: src/features/remote/components/devices-section.tsx:281
 msgid "Makes a new key for this computer and unpairs every phone and desktop."
 msgstr "Erstellt einen neuen Schlüssel für diesen Computer und entkoppelt alle Telefone und Desktops."
 
@@ -10923,7 +10923,7 @@ msgid "Requesting changes…"
 msgstr "Änderungen werden angefordert…"
 
 #: src/features/plugins/components/plugin-detail-dialog.tsx:212
-#: src/features/remote/components/devices-section.tsx:312
+#: src/features/remote/components/devices-section.tsx:310
 #: src/features/settings/components/project-page.tsx:149
 msgid "Reset"
 msgstr "Zurücksetzen"
@@ -10944,11 +10944,11 @@ msgstr "{title} auf kein Tastenkürzel zurücksetzen"
 msgid "Reset all"
 msgstr "Alle zurücksetzen"
 
-#: src/features/remote/components/devices-section.tsx:281
+#: src/features/remote/components/devices-section.tsx:280
 msgid "Reset pairing key"
 msgstr "Kopplungsschlüssel zurücksetzen"
 
-#: src/features/remote/components/devices-section.tsx:301
+#: src/features/remote/components/devices-section.tsx:299
 msgid "Reset the pairing key?"
 msgstr "Kopplungsschlüssel zurücksetzen?"
 
@@ -10972,7 +10972,7 @@ msgstr "Auf kein Tastenkürzel zurücksetzen"
 msgid "Reset zoom"
 msgstr "Zoom zurücksetzen"
 
-#: src/features/remote/components/devices-section.tsx:285
+#: src/features/remote/components/devices-section.tsx:284
 msgid "Reset…"
 msgstr "Zurücksetzen…"
 

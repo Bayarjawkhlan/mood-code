@@ -275,17 +275,15 @@ export const DevicesSection = () => {
         )}
       </Group>
 
-      <div className='rounded-sm border border-line'>
-        <SettingsRowFrame
-          id='remote-reset'
-          title={t`Reset pairing key`}
-          description={t`Makes a new key for this computer and unpairs every phone and desktop.`}
-        >
-          <Button id='remote-reset' variant='outline' size='sm' onClick={() => setIsResetting(true)}>
-            <Trans>Reset…</Trans>
-          </Button>
-        </SettingsRowFrame>
-      </div>
+      <SettingsRowFrame
+        id='remote-reset'
+        title={t`Reset pairing key`}
+        description={t`Makes a new key for this computer and unpairs every phone and desktop.`}
+      >
+        <Button id='remote-reset' variant='outline' size='sm' onClick={() => setIsResetting(true)}>
+          <Trans>Reset…</Trans>
+        </Button>
+      </SettingsRowFrame>
 
       <PairDialog
         kind={pairing ?? 'phone'}

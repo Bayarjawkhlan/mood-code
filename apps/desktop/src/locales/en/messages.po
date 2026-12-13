@@ -2889,7 +2889,7 @@ msgstr "Can’t hear {languageName}, the dictation language."
 #: src/features/pull-requests/components/merge-dialog.tsx:89
 #: src/features/pull-requests/components/pr-detail.tsx:195
 #: src/features/remote/components/device-row.tsx:72
-#: src/features/remote/components/devices-section.tsx:309
+#: src/features/remote/components/devices-section.tsx:307
 #: src/features/review-notes/components/note-card.tsx:121
 #: src/features/schedules/components/delete-schedule-dialog.tsx:39
 #: src/features/schedules/components/import-dialog.tsx:112
@@ -5550,7 +5550,7 @@ msgstr "Every command, its shortcut and where it works. A second key after the f
 msgid "Every item is in the sidebar."
 msgstr "Every item is in the sidebar."
 
-#: src/features/remote/components/devices-section.tsx:304
+#: src/features/remote/components/devices-section.tsx:302
 msgid "Every paired phone disconnects and has to scan a new QR code. This cannot be undone."
 msgstr "Every paired phone disconnects and has to scan a new QR code. This cannot be undone."
 
@@ -7625,7 +7625,7 @@ msgstr "Maintainer"
 msgid "Maintenance"
 msgstr "Maintenance"
 
-#: src/features/remote/components/devices-section.tsx:282
+#: src/features/remote/components/devices-section.tsx:281
 msgid "Makes a new key for this computer and unpairs every phone and desktop."
 msgstr "Makes a new key for this computer and unpairs every phone and desktop."
 
@@ -10923,7 +10923,7 @@ msgid "Requesting changes…"
 msgstr "Requesting changes…"
 
 #: src/features/plugins/components/plugin-detail-dialog.tsx:212
-#: src/features/remote/components/devices-section.tsx:312
+#: src/features/remote/components/devices-section.tsx:310
 #: src/features/settings/components/project-page.tsx:149
 msgid "Reset"
 msgstr "Reset"
@@ -10944,11 +10944,11 @@ msgstr "Reset {title} to no shortcut"
 msgid "Reset all"
 msgstr "Reset all"
 
-#: src/features/remote/components/devices-section.tsx:281
+#: src/features/remote/components/devices-section.tsx:280
 msgid "Reset pairing key"
 msgstr "Reset pairing key"
 
-#: src/features/remote/components/devices-section.tsx:301
+#: src/features/remote/components/devices-section.tsx:299
 msgid "Reset the pairing key?"
 msgstr "Reset the pairing key?"
 
@@ -10972,7 +10972,7 @@ msgstr "Reset to no shortcut"
 msgid "Reset zoom"
 msgstr "Reset zoom"
 
-#: src/features/remote/components/devices-section.tsx:285
+#: src/features/remote/components/devices-section.tsx:284
 msgid "Reset…"
 msgstr "Reset…"
 

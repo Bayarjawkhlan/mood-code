@@ -9,7 +9,7 @@ type StatuslineCellProps = { children: ReactNode; isPadded?: boolean; className?
 export const StatuslineCell = ({ children, isPadded = false, className }: StatuslineCellProps) => (
   <div
     className={cn(
-      'flex min-w-0 shrink-0 items-center border-r border-line [&>svg]:size-3 [&>svg]:shrink-0',
+      'flex min-w-0 shrink items-center border-r border-line [&>svg]:size-3 [&>svg]:shrink-0',
       isPadded && 'gap-1.5 px-2',
       className
     )}

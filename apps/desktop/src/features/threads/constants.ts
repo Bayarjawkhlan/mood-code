@@ -21,7 +21,7 @@ export const STICK_TO_BOTTOM_PX = 80
 export const LEDGER_COLUMN = 'mx-auto w-full max-w-[calc(var(--chat-width)+52px)] px-6'
 
 // Below this width the composer's pickers show only their icons, so three splits beside the right sidebar still fit.
-export const COMPACT_COMPOSER_PX = 360
+export const COMPACT_COMPOSER_PX = 640
 
 export const SUB_THREAD_STATUS_LABELS: Record<SubThreadStatus, MessageDescriptor> = {
   running: msg`Running`,

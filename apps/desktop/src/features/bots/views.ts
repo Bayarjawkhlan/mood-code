@@ -15,7 +15,7 @@ export const botHandle = (name: string) => {
   return trimmed === '' ? 'bot' : trimmed
 }
 
-export const defaultHomeFolder = (handle: string) => `~/bots/${handle}`
+export const defaultHomeFolder = (handle: string) => `~/.mood-code/bots/${handle}`
 
 const isBotChat = (thread: Thread, botId: string) => thread.bot?.role === 'chat' && thread.bot.botId === botId
 

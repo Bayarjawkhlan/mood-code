@@ -65,7 +65,7 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Active project**: the folder of the last focused split's thread (its worktree, or the project folder), or the one
   picked at the top of the right sidebar. A pick there pins it ("Pinned here") until the Git button of a thread, or a
   pick of the active thread's entry, makes it follow the active thread again (spec `desktop/0075`). It drives ⌘B
-  (right sidebar Files), the terminal folder, terminal tabs and the new-thread palette.
+  (right sidebar Files), the terminal folder, terminal tabs and the New thread dialog's default project.
 - **Thread Git button** (spec `desktop/0075`): opens the right sidebar on Git set to the thread's folder (its worktree
   and branch, or the project folder); it stays pressed while the sidebar shows Git for that thread, and a second press
   closes the sidebar. The Git shortcut (⌃⇧G) does the same for the focused thread. The ⋯ menu lists, in this order:
@@ -93,6 +93,17 @@ Chromium runtimes. One Tauri app cuts that memory.
   with optional shortcuts). When the open file's language has a plugin that isn't installed, an alert here reads "Get
   the Go plugin for completions, formatting, errors and hovers": Install… opens its install picker, Not now stops asking in that
   project.
+- **New thread** (spec `desktop/0081`): a dialog over whatever page is open, never a page of its own. ⌘N, the rail's
+  and the tab strip's +, File → New Thread, a project's New thread in the rail, Add project, the model picker's "start
+  a new thread" and Start thread from a GitHub issue (prompt typed in, not sent, on the default agent) open it;
+  ⇧⌘N opens it on No project. The header reads "New thread ⌘N" and "Esc to close"; the prompt (the composer, `@`
+  files, `/` commands) sits on top. Left, **Project**: Filter projects, Pinned, Others, each other computer's projects,
+  No project (scratch folder) and Add a project folder…; a row shows the tile, name and "last used" or its thread
+  count, and ↑↓ in the prompt or the filter move the pick. Right: **Checkout** (Current checkout or New worktree, with
+  the branch it will make and "from <base>", which picks the base; hidden for No project and another computer's
+  projects), **Run on** (This Mac, or an environment for a project on its current checkout), **Agent** and
+  **Access**, then where the defaults come from. The footer has Attach, **Start and stay here** (starts it and closes
+  the dialog) and **Start thread** (also the composer's send key), which opens the new thread.
 - **Threads**: listed in the rail under their project (see Layout), pinned first, with Snoozed and Settled groups per
   project; ⌘1–⌘9 go to thread tabs. A row shows its running subagents count and its linked pull request
   (`#3`, coloured by state), and hovering it shows a card with whether it needs input or approval, the sub-thread's
@@ -158,7 +169,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   while a bot's page is open its workers list under it with ring, title, source tag and age. **New bot** asks for a
   name (its handle, `@moss`, comes from it), Starts from (Maintainer, Reviewer or Blank, which fills `SOUL.md`), the
   agent and model, its projects, Your access (default Auto), Others' access (default Supervised; the most anyone
-  else's request runs with) and a home folder (default `~/bots/<handle>`, its scratch space and the chat's working folder).
+  else's request runs with) and a home folder (default `~/.mood-code/bots/<handle>`, its scratch space and the chat's working folder).
   Each bot opens as its own page tab with a sidebar: status ("Working · This Mac"), **Home** (with its Needs you
   count), **Chat**, **Triggers** (count), **Access** (people count), **Soul & memory**, its **Workers**, the home folder, "Works while this Mac is awake", **Pause**
   and **Settings** (edit everything above, or Delete: the chat is deleted, the soul and memory go to the Trash, the
@@ -211,7 +222,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   posts the bot's last reply as a comment through `gh` as you, ending "Asked by @ana-k via Moss" and "— Moss (bot)".
   Events from people not on the list run at most at Others' access. The chat's header filters turns: All, You,
   GitHub, Triggers. Home's **Reach it from** lists Chat and GitHub with their state and links to Access.
-- **Inbox** (specs `desktop/0051`, `desktop/0077` AC-12): the home page. The app opens on it at launch (the saved
+- **Inbox** (specs `desktop/0051`, `desktop/0077` AC-12): the home page; `/` always leads to it, and Threads with no thread
+  open shows an empty state with New thread. The app opens on it at launch (the saved
   splits wait behind it, so Threads and the thread tabs return to them); the Inbox tab or rail item (its count is
   Needs you plus unread), ⌥⌘2 or Go → Inbox open it too. The header reads "5 threads · 3 projects · 2 computers";
   once an environment is added a scope switch shows Everywhere, This Mac or one computer. Sections, across every
@@ -634,7 +646,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   renamed, reconnected and removed; removing one asks it to forget this computer, and when it cannot be reached the
   toast says to revoke this computer there. When the other computer runs a different version and is reached over SSH,
   **Update** has its own updater check, download and restart, and the link reconnects when both versions match. Their
-  projects show in the new thread palette and the project filter under the environment's name; **Add project** asks
+  projects show in the New thread dialog and the project filter under the environment's name; **Add project** asks
   which computer when there are environments, then browses the other computer's folders under its home. Their threads
   list in the sidebar with the environment's name and are driven from here (send, start, stop, model and access changes,
   approvals, Questions, settle, snooze). Offline environments keep their threads listed, greyed, and readable. A remote
@@ -659,7 +671,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   environments are listed but need SSH for now. The phone's thread composer has the same choice in a native menu,
   and its environment filter counts a thread where it runs.
 - **Worktree per thread** (specs `desktop/0053`, `desktop/0067`): every new thread in a git project starts in its own
-  worktree by default; the new-thread composer's folder button can still pick **Current checkout** or **New worktree**
+  worktree by default; the New thread dialog's Checkout switch can still pick **Current checkout** or **New worktree**
   with a base branch (default the checked-out one). Settings → Projects → Worktrees lets a project opt out and holds an
   optional setup command; a project whose last thread ran on an environment and a folder that is not a git repository
   keep Current checkout. On the first send Mood Code runs `git worktree add` under

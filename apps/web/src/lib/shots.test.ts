@@ -30,7 +30,7 @@ describe('shot list', () => {
     }
   })
 
-  it('has the hero, the eight tabs, the phone section and /mobile', () => {
+  it('has the hero, the seven tabs, the phone section and /mobile', () => {
     const ids = Object.keys(SHOTS)
     for (const id of [
       'hero',
@@ -38,7 +38,6 @@ describe('shot list', () => {
       'tab-editor',
       'tab-git',
       'tab-usage',
-      'tab-phone',
       'tab-environments',
       'tab-inbox',
       'tab-schedules',

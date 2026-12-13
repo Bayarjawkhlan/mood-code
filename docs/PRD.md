@@ -589,7 +589,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   dot, Forget, **+** to pair another, and the environments the desktop reaches), **Notifications** (in-app alerts while
   connected for a thread that needs an answer or finished its turn; no push), **Appearance** (System, Light or Dark;
   the desktop's themes as light and dark pairs shared through `packages/themes`; text size; terminal font size),
-  **Keyboard** (Return sends or inserts a new line), **Microphone** (dictation language), **Language**,
+  **Keyboard** (Return sends or inserts a new line), **Microphone** (dictation language; Phone language falls back to a recognizer locale of the same language, US
+  English for English, when the phone's own region has none), **Language**,
   **Organization** (one list or by project, sort by activity or title, the Settled section collapsed, expanded or
   hidden), **Thread behavior** (confirm before settling, open the last thread on launch), **Archived threads**
   (search, unarchive) and **About**. All of it is stored on the phone.

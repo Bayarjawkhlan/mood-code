@@ -6,6 +6,7 @@ import { msg } from '@lingui/core/macro'
 import { getLocales } from 'expo-localization'
 import { ExpoSpeechRecognitionModule, useSpeechRecognitionEvent } from 'expo-speech-recognition'
 
+import { dictationLocale } from '@/lib/dictation-locale'
 import { i18n } from '@/locales/i18n'
 
 // Codes the user caused (stopping, saying nothing) end dictation quietly.
@@ -14,6 +15,12 @@ const QUIET_ERRORS = new Set(['aborted', 'no-speech', 'speech-timeout'])
 function joined(before: string, spoken: string) {
   if (!before) return spoken
   return /\s$/.test(before) ? before + spoken : `${before} ${spoken}`
+}
+
+async function phoneDictationLocale() {
+  const phoneTag = getLocales()[0]?.languageTag ?? 'en-US'
+  const { locales, installedLocales } = await ExpoSpeechRecognitionModule.getSupportedLocales({})
+  return dictationLocale(phoneTag, [...installedLocales, ...locales]) ?? phoneTag
 }
 
 // `language` is a BCP 47 tag; null follows the phone's first language.
@@ -47,7 +54,7 @@ export function useDictation(text: string, onText: (text: string) => void, langu
     before.current = text
     setListening(true)
     ExpoSpeechRecognitionModule.start({
-      lang: language ?? getLocales()[0]?.languageTag ?? 'en-US',
+      lang: language ?? (await phoneDictationLocale()),
       interimResults: true,
       continuous: true,
       addsPunctuation: true

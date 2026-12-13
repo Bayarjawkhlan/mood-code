@@ -391,7 +391,7 @@ msgstr "Allow once"
 msgid "Allow the camera for Mood Code in Settings."
 msgstr "Allow the camera for Mood Code in Settings."
 
-#: src/lib/use-dictation.ts:43
+#: src/lib/use-dictation.ts:50
 msgid "Allow the microphone and speech recognition for Mood Code in Settings."
 msgstr "Allow the microphone and speech recognition for Mood Code in Settings."
 
@@ -1044,23 +1044,23 @@ msgstr "Detached HEAD"
 msgid "Dictate"
 msgstr "Dictate"
 
-#: src/app/settings/microphone.tsx:47
+#: src/app/settings/microphone.tsx:55
 msgid "Dictation in the composer uses the phone’s own speech recognition. The desktop does not offer transcription to the phone yet; when it does, the choice appears here."
 msgstr "Dictation in the composer uses the phone’s own speech recognition. The desktop does not offer transcription to the phone yet; when it does, the choice appears here."
 
-#: src/app/settings/microphone.tsx:50
+#: src/app/settings/microphone.tsx:58
 msgid "Dictation language"
 msgstr "Dictation language"
 
-#: src/lib/use-dictation.ts:42
+#: src/lib/use-dictation.ts:49
 msgid "Dictation needs permission"
 msgstr "Dictation needs permission"
 
-#: src/lib/use-dictation.ts:31
+#: src/lib/use-dictation.ts:38
 msgid "Dictation stopped"
 msgstr "Dictation stopped"
 
-#: src/lib/use-dictation.ts:36
+#: src/lib/use-dictation.ts:43
 msgid "Dictation unavailable"
 msgstr "Dictation unavailable"
 
@@ -1410,7 +1410,7 @@ msgstr "Loading automations…"
 msgid "Loading files…"
 msgstr "Loading files…"
 
-#: src/app/settings/microphone.tsx:61
+#: src/app/settings/microphone.tsx:69
 msgid "Loading languages…"
 msgstr "Loading languages…"
 
@@ -1509,7 +1509,7 @@ msgid "Messages, labels and headings scale with this size."
 msgstr "Messages, labels and headings scale with this size."
 
 #: src/app/settings/index.tsx:60
-#: src/app/settings/microphone.tsx:41
+#: src/app/settings/microphone.tsx:49
 msgid "Microphone"
 msgstr "Microphone"
 
@@ -1930,7 +1930,7 @@ msgid "Paused"
 msgstr "Paused"
 
 #: src/app/settings/index.tsx:61
-#: src/app/settings/microphone.tsx:53
+#: src/app/settings/microphone.tsx:61
 msgid "Phone language"
 msgstr "Phone language"
 
@@ -2448,7 +2448,7 @@ msgstr "Sort threads by"
 msgid "Source control"
 msgstr "Source control"
 
-#: src/app/settings/microphone.tsx:44
+#: src/app/settings/microphone.tsx:52
 msgid "Speech recognition"
 msgstr "Speech recognition"
 
@@ -2763,7 +2763,7 @@ msgstr "This folder is empty."
 msgid "This link comes from a newer Mood Code. Update the app on your phone."
 msgstr "This link comes from a newer Mood Code. Update the app on your phone."
 
-#: src/app/settings/microphone.tsx:44
+#: src/app/settings/microphone.tsx:52
 msgid "This phone"
 msgstr "This phone"
 
@@ -2771,7 +2771,7 @@ msgstr "This phone"
 msgid "This phone forgets the desktop and its key. To use it again, pair from the desktop’s Settings → Devices. Also remove this phone there."
 msgstr "This phone forgets the desktop and its key. To use it again, pair from the desktop’s Settings → Devices. Also remove this phone there."
 
-#: src/lib/use-dictation.ts:36
+#: src/lib/use-dictation.ts:43
 msgid "This phone has no speech recognition turned on."
 msgstr "This phone has no speech recognition turned on."
 
@@ -2849,7 +2849,7 @@ msgstr "Tokens processed"
 msgid "Too much to send"
 msgstr "Too much to send"
 
-#: src/app/settings/microphone.tsx:42
+#: src/app/settings/microphone.tsx:50
 msgid "Transcribes on"
 msgstr "Transcribes on"
 

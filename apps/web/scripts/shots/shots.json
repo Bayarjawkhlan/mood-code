@@ -66,13 +66,6 @@
       "open": "Usage dashboard, All providers, 30 days, Cost. It reads the agents' logs in the home folder, so it shows the owner's real totals (spec web/0063).",
       "alt": "The usage dashboard with the total cost for the past 30 days, split by Claude, Codex and OpenCode"
     },
-    "tab-phone": {
-      "page": "/#features",
-      "device": "phone",
-      "display": 240,
-      "open": "Phone app, the Codex thread on itsdangerous with its Run a command? card for `git push`: Allow once, Allow for this thread and Deny.",
-      "alt": "The phone app showing a Codex thread that asks to run git push, with Allow once and Deny"
-    },
     "tab-environments": {
       "page": "/#features",
       "device": "desktop",

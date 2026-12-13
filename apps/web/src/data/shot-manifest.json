@@ -41,14 +41,14 @@
   "mobile-hero": {
     "width": 240,
     "height": 522,
-    "v": "25c856bc",
-    "app": "0.1.4"
+    "v": "3a7584c1",
+    "app": "0.1.8"
   },
   "phone-section": {
     "width": 240,
     "height": 522,
-    "v": "cc612a11",
-    "app": "0.1.4"
+    "v": "c2b38b50",
+    "app": "0.1.8"
   },
   "safety": {
     "width": 740,
@@ -84,12 +84,6 @@
     "v": "fa4cf219",
     "app": "0.1.4",
     "radius": 13.2
-  },
-  "tab-phone": {
-    "width": 240,
-    "height": 522,
-    "v": "d7881797",
-    "app": "0.1.4"
   },
   "tab-schedules": {
     "width": 740,

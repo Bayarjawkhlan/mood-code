@@ -11,15 +11,20 @@ import { setSettings } from '@/connection/session'
 import { languageName } from '@/features/settings/languages'
 import { ChoiceRow, Footnote } from '@/features/settings/rows'
 import { SettingsPage } from '@/features/settings/settings-page'
+import { dictationLocale } from '@/lib/dictation-locale'
 import { useConnection } from '@/stores/connection'
 import { useTheme } from '@/theme/use-theme'
 
 type Language = { tag: string; name: string }
 
-async function recognizerLanguages(): Promise<Language[]> {
+async function recognizerLanguages(): Promise<{ languages: Language[]; phoneTag: string | null }> {
   const { locales, installedLocales } = await ExpoSpeechRecognitionModule.getSupportedLocales({})
   const tags = [...new Set([...installedLocales, ...locales])]
-  return tags.map((tag) => ({ tag, name: languageName(tag) })).sort((a, b) => a.name.localeCompare(b.name))
+  const phoneTag = getLocales()[0]?.languageTag
+  return {
+    languages: tags.map((tag) => ({ tag, name: languageName(tag) })).sort((a, b) => a.name.localeCompare(b.name)),
+    phoneTag: phoneTag ? (dictationLocale(phoneTag, tags) ?? phoneTag) : null
+  }
 }
 
 export default function MicrophoneScreen() {
@@ -27,14 +32,17 @@ export default function MicrophoneScreen() {
   const { t } = useLingui()
   const language = useConnection((state) => state.settings.dictationLanguage)
   const [languages, setLanguages] = useState<Language[] | null>(null)
+  const [phoneTag, setPhoneTag] = useState<string | null>(getLocales()[0]?.languageTag ?? null)
 
   useEffect(() => {
     recognizerLanguages()
-      .then(setLanguages)
+      .then((result) => {
+        setLanguages(result.languages)
+        setPhoneTag(result.phoneTag)
+      })
       .catch(() => setLanguages([]))
   }, [])
 
-  const phoneTag = getLocales()[0]?.languageTag
   const phoneName = phoneTag ? languageName(phoneTag) : null
 
   return (

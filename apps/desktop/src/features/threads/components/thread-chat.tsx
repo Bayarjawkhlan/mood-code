@@ -1,13 +1,13 @@
 import { Trans } from '@lingui/react/macro'
 import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
 import type { ReactNode } from 'react'
-import { useNavigate } from '@tanstack/react-router'
 import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
 import { EnvironmentNotice } from '@/features/environments/components/environment-notice'
 import { useEnvironment } from '@/features/environments/store'
 import { isConnected, useRemoteThread } from '@/features/environments/utils'
 import { useCapabilities, useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
+import { useNewThread } from '@/features/new-thread/store'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { UserItem } from '@/features/workspace/types'
@@ -59,8 +59,6 @@ export const ThreadChat = ({
   turnFilter,
   promptHeader
 }: ThreadChatProps) => {
-  const navigate = useNavigate()
-
   const items = useThreadField(threadId, 'items')
   const subThreads = useThreadField(threadId, 'subThreads')
   const queue = useThreadField(threadId, 'queue')
@@ -79,8 +77,7 @@ export const ThreadChat = ({
       ? (worktreePath ?? state.projects.find((project) => project.id === projectId)?.path ?? null)
       : null
   )
-  const setDraftProject = useWorkspace((state) => state.setDraftProject)
-  const setDraftOpen = useWorkspace((state) => state.setDraftOpen)
+  const openNewThread = useNewThread((state) => state.open)
   const capabilities = useCapabilities(agent)
   const canRewindChat = capabilities?.rewind === true
   const hasRequest = useHasPendingRequest(threadId)
@@ -166,9 +163,7 @@ export const ThreadChat = ({
 
   const handleStartNewThread = (choice: ModelChoice) => {
     useProviders.getState().setLastChoice(choice)
-    setDraftProject(projectId ?? NO_PROJECT)
-    setDraftOpen(true)
-    void navigate({ to: '/' })
+    openNewThread(projectId ?? NO_PROJECT)
   }
 
   if (!items || !subThreads || !queue || !agent) {

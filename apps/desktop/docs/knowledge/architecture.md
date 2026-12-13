@@ -17,8 +17,9 @@ The folders behind them are in [UI structure](../rules/ui/structure.md) and
 
 ## Routes
 
-- `/`: the new thread page. On startup it redirects to what the focused split last showed.
-- `/threads`: a layout route that renders the thread splits. Its children (a thread, a sub-thread) have no component:
+- `/`: redirects to `/inbox`. At launch it first remembers what the focused split last showed, so Threads returns
+  there. A new thread starts in the New thread dialog (`features/new-thread`), which opens over any page.
+- `/threads`: a layout route that renders the thread splits, or an empty state with New thread when none is open. Its children (a thread, a sub-thread) have no component:
   the URL only says what the focused split shows. Thread tabs and page tabs are `features/tabs/store.ts`, saved in
   `state.json`; a tab is a thread or page that is open, and splits are a view of the focused tab's thread beside
   others.

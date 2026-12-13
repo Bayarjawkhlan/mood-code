@@ -36,13 +36,19 @@ export type ComposerHandle = {
   setText: (text: string, images?: Array<ComposerImage>) => void
   insertText: (text: string) => void
   clear: () => void
+  submit: () => void
+  attach: (kind: AttachKind) => void
 }
+
+export type AttachKind = 'files' | 'folder'
 
 export type ComposerProps = {
   ref?: Ref<ComposerHandle>
   placeholder?: string
   autoFocus?: boolean
   isRunning?: boolean
+  // False leaves out attach, dictate and send, for a host that offers them itself.
+  hasActions?: boolean
   history?: Array<string>
   commands?: Array<ComposerCommand>
   modelSlot?: ReactNode

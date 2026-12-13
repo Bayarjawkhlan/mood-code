@@ -31,6 +31,10 @@ export const newThreadWorktree = (text: string, base: string): ThreadWorktree =>
   root: null
 })
 
+// The branch the thread gets ends in a random tail, picked when it starts.
+export const branchPreview = (prefix: string, text: string) =>
+  `${prefix.trim()}${worktreeSlug(text, '').replace(/-$/, '')}`
+
 // Turn snapshots are of the worktree's files, so they go with it instead of being restored onto the project folder.
 const leaveWorktree = (threadId: string, projectPath: string) => {
   void ipc.snapshotsPrune(projectPath, threadId).catch(() => undefined)

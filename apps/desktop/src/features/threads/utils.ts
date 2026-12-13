@@ -91,7 +91,8 @@ import {
   LIMIT_RESUME_PROMPT,
   PROMPT_PREVIEW_CHARS,
   PROMPT_RAIL_MIN_MARK_SPACING_PX,
-  SIDE_QUESTION_COMMAND
+  SIDE_QUESTION_COMMAND,
+  SIDE_QUESTION_ENTRY
 } from './constants'
 import {
   accountLabel,
@@ -1525,6 +1526,22 @@ const pcmToBase64 = (samples: Float32Array) => {
     binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000))
   }
   return btoa(binary)
+}
+
+// Slash commands come from the instance's catalog, which the model picker would otherwise load only when opened.
+export const useCatalogCommands = (instanceId: string, isLocal: boolean) => {
+  const catalog = useProviders((state) => state.catalogs[instanceId])
+  const isCatalogLoading = useProviders((state) => state.catalogLoads[instanceId] !== undefined)
+  const hasInstance = useProviders((state) => isLocal && state.instances.some((instance) => instance.id === instanceId))
+  const loadCatalog = useProviders((state) => state.loadCatalog)
+
+  useEffect(() => {
+    if (hasInstance && !catalog && !isCatalogLoading) void loadCatalog(instanceId)
+  }, [hasInstance, catalog, isCatalogLoading, loadCatalog, instanceId])
+
+  return (isLocal ? (catalog?.commands ?? []) : []).filter(
+    (command) => command.name.replace(/^\//, '') !== SIDE_QUESTION_ENTRY.name
+  )
 }
 
 export const useDictation = () => {

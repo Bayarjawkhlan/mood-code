@@ -56,7 +56,7 @@ theme's dark graphite, the type is IBM Plex, areas are split by hairlines, and t
 - **3px corners** on buttons, inputs and tiles (`rounded-xs`). Never pills. Screenshots keep the window's own corner.
 - **Ink buttons.** The main action is foreground on background (`btn-ink`); the second is a hairline outline
   (`btn-line`); the third is text only (`btn-ghost`). One ink button per group.
-- **Mono says what the machine says**: section labels, numbers (01–19, Q01–Q08), file names, commands, the "Runs" list.
+- **Mono says what the machine says**: section labels, numbers (01–04, Q01–Q08), file names, commands, the "Runs" list.
   Labels are uppercase mono 11px with wide tracking (`label`).
 - **No decoration**: no gradients, glass, glows, sparkles or emoji. The ring glyphs are the only ornament.
 - Headlines are sentences that end in a full stop, broken by hand where the design breaks them. The hero's third line
@@ -71,7 +71,7 @@ theme's dark graphite, the type is IBM Plex, areas are split by hairlines, and t
 | `muted-foreground` | `#9c988f` | Ledes, body text, labels |
 | `dim` | `#85817a` | Numbers, footnotes, the mono line under the hero |
 | `border` | `#2a2926` | Every hairline |
-| `surface` / `raised` | `#171715` / `#1f1f1c` | A selected column or row (the Mood Code column in Compare), button hover |
+| `surface` / `raised` | `#171715` / `#1f1f1c` | A selected row, button hover |
 | `signal`, `warn`, `bad`, `good` | `#62adf2`, `#e8a84c`, `#ec6a5e`, `#8cc27a` | Ring states only: Working, Needs you, Failed; the dot in the m mark |
 
 ## Type

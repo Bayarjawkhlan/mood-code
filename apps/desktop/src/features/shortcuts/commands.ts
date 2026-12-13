@@ -4,6 +4,7 @@ import { useBots } from '@/features/bots/store'
 import { dictateAt, submitComposerAt } from '@/features/composer/utils'
 import { useEditor } from '@/features/editor/store'
 import { moveIdeSidebar, openIdeWindow } from '@/features/ide-window/utils'
+import { useNewThread } from '@/features/new-thread/store'
 import { useRemote } from '@/features/remote/store'
 import { showGitForFocusedThread } from '@/features/right-sidebar/utils'
 import { useSchedules } from '@/features/schedules/store'
@@ -11,7 +12,7 @@ import { useSettingsPage } from '@/features/settings/store'
 import { GO_PAGES } from '@/features/shell/constants'
 import { useLayout } from '@/features/shell/store'
 import { openPage } from '@/features/shell/utils'
-import { focusRailSearch, startDraft } from '@/features/sidebar/utils'
+import { focusRailSearch } from '@/features/sidebar/utils'
 import { useSkills } from '@/features/skills/store'
 import { useSplits } from '@/features/splits/store'
 import { openSplitPicker } from '@/features/splits/utils'
@@ -80,9 +81,9 @@ registerCommands([
     category: 'General',
     defaultKeys: null,
     when: 'always',
-    run: ({ navigate }) =>
+    run: () =>
       void pickProjectFolder().then((project) => {
-        if (project) startDraft(project.id, navigate)
+        if (project) useNewThread.getState().open(project.id)
       })
   },
   {
@@ -289,7 +290,7 @@ registerCommands([
     defaultKeys: keys('Meta+KeyN'),
     when: 'always',
     unless: 'terminal',
-    run: () => useWorkspace.getState().setPaletteOpen(true)
+    run: () => useNewThread.getState().open()
   },
   {
     id: 'thread.newWithoutProject',
@@ -297,13 +298,7 @@ registerCommands([
     category: 'Thread',
     defaultKeys: keys('Shift+Meta+KeyN'),
     when: 'always',
-    run: ({ navigate }) => {
-      const workspace = useWorkspace.getState()
-      workspace.setDraftProject(NO_PROJECT)
-      workspace.setDraftOpen(true)
-      workspace.setPaletteOpen(false)
-      void navigate({ to: '/' })
-    }
+    run: () => useNewThread.getState().open(NO_PROJECT)
   },
   ...Array.from({ length: THREAD_JUMP_COUNT }, (_, index) => jumpToThread(index + 1)),
   {
@@ -340,6 +335,11 @@ registerCommands([
     defaultKeys: keys('Meta+KeyW'),
     when: 'thread',
     run: ({ navigate }) => {
+      // The dialog's prompt is a composer, which counts as a thread; ⌘W there must not close the split behind it.
+      if (useNewThread.getState().isOpen) {
+        useNewThread.getState().close()
+        return
+      }
       const { splits, focused, close } = useSplits.getState()
       const split = splits[focused]
       if (!split) return

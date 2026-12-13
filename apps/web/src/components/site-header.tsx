@@ -6,7 +6,6 @@ import { DownloadIcon } from 'lucide-react'
 const SECTIONS = [
   { hash: 'features', label: 'Features' },
   { hash: 'phone', label: 'Phone' },
-  { hash: 'compare', label: 'Compare' },
   { hash: 'faq', label: 'FAQ' },
   { hash: 'download', label: 'Download' }
 ] as const

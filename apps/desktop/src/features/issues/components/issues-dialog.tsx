@@ -6,13 +6,12 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { useGit } from '@/features/git/store'
+import { useNewThread } from '@/features/new-thread/store'
 import { useSettingsPage } from '@/features/settings/store'
-import { useStartDraft } from '@/features/sidebar/utils'
 import type { Project } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
 import type { GhStatus, IssueDetail as Issue, IssueLabel, IssueSummary } from '@/lib/ipc'
 import { DEFAULT_FILTERS, SEARCH_DEBOUNCE_MS } from '../constants'
-import { useIssues } from '../store'
 import type { IssueFilters } from '../types'
 import { ghProblem, issuePrompt } from '../utils'
 import { GhSetup } from './gh-setup'
@@ -32,7 +31,6 @@ type IssuesDialogProps = { root: string; repo: string; project: Project | null; 
 export const IssuesDialog = ({ root, repo, project, onClose }: IssuesDialogProps) => {
   const { t } = useLingui()
   const loadGh = useGit((state) => state.loadGh)
-  const startDraft = useStartDraft()
 
   const [gh, setGh] = useState<GhStatus | null>(null)
   const [search, setSearch] = useState('')
@@ -130,9 +128,8 @@ export const IssuesDialog = ({ root, repo, project, onClose }: IssuesDialogProps
 
   const handleStart = (issue: Issue) => {
     if (!project) return
-    useIssues.getState().setDraftPrompt({ projectId: project.id, text: issuePrompt(issue) })
     onClose()
-    startDraft(project.id)
+    useNewThread.getState().open(project.id, issuePrompt(issue))
   }
 
   const problem = gh === null ? null : ghProblem(gh)

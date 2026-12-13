@@ -109,7 +109,7 @@ mod tests {
             folder: PathBuf::from("/vault/bots/moss"),
             name: "Moss".into(),
             handle: "moss".into(),
-            home_folder: "/Users/me/bots/moss".into(),
+            home_folder: "/Users/me/.mood-code/bots/moss".into(),
             projects: projects.iter().map(|name| name.to_string()).collect(),
             role,
         }
@@ -128,7 +128,7 @@ mod tests {
         assert!(block.contains("<memory>\n- flaky timer test\n</memory>"));
         assert!(block.contains("/vault/bots/moss/MEMORY.md"));
         assert!(block.contains("(one of: cors, itsdangerous)"));
-        assert!(block.contains("/Users/me/bots/moss is your scratch space"));
+        assert!(block.contains("/Users/me/.mood-code/bots/moss is your scratch space"));
     }
 
     #[test]

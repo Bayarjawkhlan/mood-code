@@ -21,6 +21,7 @@ import { syncAcrossWindows, watchSettingsRequests } from '@/features/ide-window/
 import { watchTray } from '@/features/inbox/utils'
 import { watchMemory } from '@/features/memory/utils'
 import { watchCliUpdates } from '@/features/models/cli-updates'
+import { NewThreadDialog } from '@/features/new-thread/components/new-thread-dialog'
 import { watchDockBadge, watchNotificationClicks } from '@/features/notifications/utils'
 import { watchOrchestration } from '@/features/orchestration/utils'
 import { PluginDialogs } from '@/features/plugins/components/plugin-dialogs'
@@ -36,7 +37,6 @@ import { useLayout } from '@/features/shell/store'
 import { applyZoom, rememberWorkspaceHref, watchFullscreen, watchPageRequests } from '@/features/shell/utils'
 import { CommandPalette } from '@/features/shortcuts/components/command-palette'
 import { ShortcutHandler } from '@/features/shortcuts/components/shortcut-handler'
-import { NewThreadPalette } from '@/features/sidebar/components/new-thread-palette'
 import { Rail } from '@/features/sidebar/components/rail'
 import { SimulatorPicker } from '@/features/simulators/components/simulator-picker'
 import { SplitThreadPicker } from '@/features/splits/components/split-thread-picker'
@@ -53,7 +53,6 @@ import {
   watchLimitResumes
 } from '@/features/threads/utils'
 import { watchUpdates } from '@/features/updates/utils'
-import { useWorkspace } from '@/features/workspace/store'
 import { lookUpMissingProjectIcons, useActiveLocation } from '@/features/workspace/utils'
 import { WorktreeDialogs } from '@/features/worktrees/components/worktree-dialogs'
 import { watchWorktreeCleanup } from '@/features/worktrees/utils'
@@ -77,7 +76,6 @@ function Page() {
   const resetFiles = useFiles((state) => state.reset)
   const refreshFiles = useFiles((state) => state.refreshLoaded)
   const refreshGit = useGit((state) => state.refresh)
-  const draftOpen = useWorkspace((state) => state.draftOpen)
   const rightSidebarOpen = useLayout((state) => state.rightSidebarOpen)
   const terminalOpen = useLayout((state) => state.terminalOpen)
   const zoom = useLayout((state) => state.zoom)
@@ -188,7 +186,7 @@ function Page() {
   }
 
   const hasEditorArea = hasEditor || terminalOpen
-  const hasThreadArea = threadId !== undefined || draftOpen || !hasEditorArea
+  const hasThreadArea = threadId !== undefined || !hasEditorArea
   return (
     <>
       <div className='flex h-full flex-col'>
@@ -280,7 +278,7 @@ function Page() {
         </>
       )}
       <CommandPalette />
-      <NewThreadPalette />
+      <NewThreadDialog />
       <SimulatorPicker />
       <WorktreeDialogs />
       <PluginDialogs />

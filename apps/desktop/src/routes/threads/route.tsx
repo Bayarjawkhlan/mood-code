@@ -5,6 +5,7 @@ import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { isRemoteThread } from '@/features/environments/utils'
 import { SplitPane } from '@/features/splits/components/split-pane'
+import { ThreadsEmpty } from '@/features/splits/components/threads-empty'
 import { MIN_SPLIT_WIDTH } from '@/features/splits/constants'
 import { useSplits } from '@/features/splits/store'
 import { isRestoredFocus, splitKey, splitsLayout, takeStartupSplit } from '@/features/splits/utils'
@@ -51,7 +52,7 @@ function Page() {
     const { splits: current, focused: index } = useSplits.getState()
     const target = current[index]
     if (!target) {
-      void navigate({ to: '/' })
+      if (threadId !== undefined) void navigate({ to: '/threads' })
       return
     }
     if (target.threadId === threadId && target.subId === (subThreadId ?? null)) return
@@ -117,6 +118,7 @@ function Page() {
 
   return (
     <div ref={areaRef} className='h-full overflow-x-auto overflow-y-hidden overscroll-x-contain'>
+      {splits.length === 0 ? <ThreadsEmpty /> : null}
       {/* Splits keep their minimum width when the card narrows after they were placed; the row scrolls instead. */}
       <ResizablePanelGroup
         orientation='horizontal'
@@ -124,6 +126,7 @@ function Page() {
         defaultLayout={defaultLayout}
         onLayoutChanged={handleLayoutChanged}
         style={{ minWidth: splits.length * MIN_SPLIT_WIDTH }}
+        className={splits.length === 0 ? 'hidden' : undefined}
       >
         {splits.map((split, index) => (
           <Fragment key={split.id}>

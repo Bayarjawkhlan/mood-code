@@ -14,7 +14,7 @@ export const showThread = (threadId: string, navigate: Navigate) =>
   void navigate({ to: '/threads/$threadId', params: { threadId } })
 
 // A thread shown in one of several splits closes its split; the only split shows the neighbouring tab instead,
-// quietly when a page or the new thread page covers the splits.
+// quietly when a page covers the splits.
 export const closeThreadTab = (threadId: string, navigate: Navigate) => {
   const at = useTabs.getState().threadIds.indexOf(threadId)
   useTabs.getState().closeThread(threadId)
@@ -34,7 +34,7 @@ export const closeThreadTab = (threadId: string, navigate: Navigate) => {
   }
   const [split] = splits
   useSplits.setState({ splits: next !== null && split ? [{ ...split, threadId: next, subId: null }] : [], focused: 0 })
-  rememberWorkspaceHref(next === null ? '/' : `/threads/${next}`)
+  rememberWorkspaceHref(next === null ? '/threads' : `/threads/${next}`)
 }
 
 export const closePageTab = (page: PageTabId, navigate: Navigate) => {

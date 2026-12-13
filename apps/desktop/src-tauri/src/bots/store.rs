@@ -577,7 +577,7 @@ mod tests {
             name: name.into(),
             instance_id: "claude:default".into(),
             model: Some("opus".into()),
-            home_folder: format!("~/bots/{}", base_handle(name)),
+            home_folder: format!("~/.mood-code/bots/{}", base_handle(name)),
             projects: vec![BotProject {
                 id: "p1".into(),
                 name: "cors".into(),
@@ -599,9 +599,9 @@ mod tests {
         assert_eq!(bot.handle, "moss");
         assert_eq!(
             bot.home_folder,
-            f.root.join("home/bots/moss").to_string_lossy()
+            f.root.join("home/.mood-code/bots/moss").to_string_lossy()
         );
-        assert!(f.root.join("home/bots/moss").is_dir());
+        assert!(f.root.join("home/.mood-code/bots/moss").is_dir());
         let folder = f.root.join("vault/bots/moss");
         let soul = std::fs::read_to_string(folder.join(SOUL)).unwrap();
         assert!(soul.starts_with("# Moss\n"));
@@ -701,7 +701,7 @@ mod tests {
         assert_eq!(removed.id, "b1");
         assert!(f.store.list().unwrap().is_empty());
         assert!(!f.root.join("vault/bots/moss").exists());
-        assert!(f.root.join("home/bots/moss").exists());
+        assert!(f.root.join("home/.mood-code/bots/moss").exists());
     }
 
     #[test]

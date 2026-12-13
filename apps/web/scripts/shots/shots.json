@@ -36,7 +36,7 @@
         }
       },
       "open": "Workspace, project cors. Left sidebar: the thread list with four threads (one working, one needs input, two done). One split: the Claude Code thread \"Rate limit the preflight requests\" after its turn, tool cards and the reply showing. Right panel: the Git tab with two changed files and the generated commit message.",
-      "alt": "Mood Code with the thread list on the left, a Claude Code thread that added rate limiting to the cors project in the middle, and the Git tab with two changed files on the right"
+      "alt": "Mood Code with the thread list on the left, a Claude Code thread that added rate limiting to the cors project in the middle, and the Git tab with its staged change on the right"
     },
     "tab-threads": {
       "page": "/#features",
@@ -91,8 +91,8 @@
       "page": "/#features",
       "device": "desktop",
       "display": 740,
-      "open": "Schedules page: Daily change review (paused), Release readiness and Weekday repo audit. Weekday repo audit open on Detail: folder, repeat, agent, access and instructions.",
-      "alt": "The Schedules page with three schedules, one open on its folder, weekday repeat, agent and instructions"
+      "open": "Automations page: Daily change review (paused), Release readiness and Weekday repo audit. Weekday repo audit open on Detail: next run, last runs, folder, run on, repeat, agent and access.",
+      "alt": "The Automations page with three automations, one open on its next run, folder, weekday repeat, agent and access"
     },
     "inbox-thread-1": {
       "page": "/#inbox",
@@ -119,7 +119,7 @@
       "page": "/#inbox",
       "device": "desktop",
       "display": 740,
-      "open": "Inbox page with the three threads above in Needs you, Working and Done, unread; the cors thread open beside it while it works.",
+      "open": "Inbox page, left sidebar collapsed: Needs you (the Codex git push approval with Allow once on its row), Working (the cors thread) and Done, unread (slugify); the Codex approval open beside it.",
       "alt": "The Inbox listing three threads by what they need: one approval, one working and one finished unread"
     },
     "safety": {
@@ -135,19 +135,6 @@
       "display": 240,
       "open": "Phone app, Threads tab, connected: cors working, itsdangerous needing approval, and two finished threads.",
       "alt": "The phone app listing four threads, one working and one waiting for approval"
-    },
-    "compare": {
-      "page": "/#compare",
-      "device": "desktop",
-      "display": 520,
-      "crop": {
-        "x": 389,
-        "y": 440,
-        "width": 636,
-        "height": 364
-      },
-      "open": "A new thread on cors, left sidebar and right panel hidden, the composer's model picker open: the provider rail with Favorites, Claude Code, Codex and OpenCode (Gemini CLI and Muse Code turned off in Settings, Providers), Claude Code selected and its models listed with Opus checked.",
-      "alt": "The model picker open in a new thread, with Claude Code, Codex and OpenCode in its provider rail and Claude Code's models listed"
     },
     "mobile-hero": {
       "page": "/mobile",

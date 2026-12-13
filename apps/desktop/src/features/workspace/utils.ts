@@ -408,13 +408,6 @@ export const useDefaultThreadProject = () => {
   return fixed ?? activeProject
 }
 
-export const useDraftProject = () => {
-  const defaultProject = useDefaultThreadProject()
-  const choice = useWorkspace((state) => state.draftProject ?? state.projectFilter)
-  const chosen = useWorkspace((state) => findProject(state.projects, choice))
-  return choice === null ? defaultProject : chosen
-}
-
 const saveProjectImage = async (projectId: ProjectId, dataUrl: string) => {
   const path = await ipc.saveProjectIcon(projectId, dataUrl)
   useProjectIcons.getState().remember(path, dataUrl)
@@ -512,7 +505,6 @@ export const setProjectArchived = (project: Project, archived: boolean) => {
   workspace.updateProject(project.id, { archived })
   if (!archived) return
   if (workspace.projectFilter === project.id) workspace.setProjectFilter(null)
-  if (workspace.draftProject === project.id) workspace.setDraftProject(null)
 }
 
 export const chooseProjectIcon = (project: Project, icon: ProjectIconId) =>

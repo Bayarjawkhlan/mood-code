@@ -4,6 +4,7 @@ import { Ring } from '@/components/ring'
 import type { RingState } from '@/components/ring'
 import { LazyShot, Screenshot } from '@/components/screenshot'
 import { downloadsFor } from '@/lib/releases'
+import type { ShotId } from '@/lib/shots'
 import { RELEASES_URL, REPO_URL } from '@/lib/site'
 import { useLatestRelease } from '@/lib/use-latest-release'
 import { ChevronDownIcon, DownloadIcon, FeatherIcon, KeyRoundIcon, LockIcon, UserXIcon } from 'lucide-react'
@@ -106,81 +107,44 @@ const MoodRing = () => (
   </section>
 )
 
-type Feature = { title: string; body: string }
-
-const FEATURE_GROUPS: ReadonlyArray<{ label: string; items: ReadonlyArray<Feature> }> = [
+const HIGHLIGHTS: ReadonlyArray<{
+  shot: ShotId
+  label: string
+  title: string
+  body: string
+  points: ReadonlyArray<string>
+}> = [
   {
-    label: 'Agents',
-    items: [
-      {
-        title: 'Many agents, one composer',
-        body: 'Claude Code, Codex, OpenCode, Gemini CLI, Muse Code and every ACP agent. Ollama runs Claude Code on local models.'
-      },
-      {
-        title: 'Threads in parallel',
-        body: 'As many thread splits as fit side by side, each in its own git worktree if you like.'
-      },
-      {
-        title: 'Four access levels',
-        body: 'Supervised, Auto-accept edits, Auto and Full access. Approvals and questions show inline.'
-      },
-      {
-        title: 'Inbox',
-        body: 'Threads that need you, threads at work and replies you have not read, across every project.'
-      },
-      {
-        title: 'Find sessions',
-        body: 'Search the sessions Claude Code, Codex, OpenCode, Cursor and Gemini CLI kept on your computer, and import them as threads.'
-      },
-      {
-        title: 'Automations',
-        body: 'Agents that run on a timer, each run kept in its automation’s history.'
-      },
-      {
-        title: 'Bots',
-        body: 'A named agent with its own soul, memory and chat. It acts on a schedule or a GitHub event and hands code work to workers.'
-      },
-      { title: 'Memory', body: 'A Markdown vault your agents keep and you can browse, edit and undo.' },
-      {
-        title: 'Agent Hub',
-        body: 'Skills, instructions, hooks and MCP configs for every agent, editable in one place and kept in sync. Install a skill from a link after reviewing it.'
-      }
+    shot: 'tab-threads',
+    label: 'Threads',
+    title: 'Agents side by side.',
+    body: 'Run Claude Code on one task and Codex on another, each in its own split and, if you like, its own git worktree.',
+    points: ['Approvals and questions show inline', 'Four access levels, from Supervised to Full access']
+  },
+  {
+    shot: 'inbox',
+    label: 'Inbox',
+    title: 'See who needs you.',
+    body: 'Every thread in every project, sorted into Needs you, Working and Done, unread. Allow a command right from its row.',
+    points: ['The same mood ring on the rail, tabs and phone', 'Replies you have not read stay marked']
+  },
+  {
+    shot: 'tab-editor',
+    label: 'Editor, Git and terminal',
+    title: 'Read the code in the same window.',
+    body: 'Check what the agent changed in a diff tab, run the tests in a terminal below and commit without switching apps.',
+    points: [
+      'CodeMirror tabs with ⌘P and ⌘F',
+      'Branches, pull requests and checks',
+      'One-click language servers and formatters'
     ]
   },
   {
-    label: 'Editor and terminal',
-    items: [
-      { title: 'Editor', body: 'CodeMirror 6 with tabs, diffs, ⌘P and ⌘F.' },
-      {
-        title: 'Language plugins',
-        body: 'One click installs a formatter, a language server and a linter, from pinned, checksummed downloads.'
-      },
-      { title: 'Terminal', body: 'PTY tabs per project, with suggestions from your own history.' },
-      { title: 'Git', body: 'Changes, commits, branches, pull requests and review notes on diff lines.' },
-      {
-        title: 'Themes',
-        body: 'Nineteen dark and light themes, plus imported VS Code themes and file icon themes.'
-      }
-    ]
-  },
-  {
-    label: 'Everywhere else',
-    items: [
-      {
-        title: 'Phone app',
-        body: 'Pair by QR, then answer the Inbox, steer automations and open terminals from iOS or Android.'
-      },
-      { title: 'Environments', body: 'Another computer running Mood Code becomes a place to run threads.' },
-      {
-        title: 'Activity monitor',
-        body: 'CPU and memory for each thread and terminal. Stop a runaway dev server.'
-      },
-      {
-        title: 'Usage',
-        body: 'Meters for Claude and Codex, and a dashboard of cost and tokens from each CLI’s own logs.'
-      },
-      { title: 'Languages', body: 'English and German.' }
-    ]
+    shot: 'tab-schedules',
+    label: 'Automations',
+    title: 'Work that runs while you sleep.',
+    body: 'Give an agent instructions, a folder and a repeat. It runs on time, on this computer or another, and keeps every run in its history.',
+    points: ['Run now or pause any time', 'Its own agent and access level']
   }
 ]
 
@@ -202,52 +166,49 @@ const RUNS = [
   'your own ACP agent'
 ]
 
-const FeatureColumn = ({ label, items, start }: { label: string; items: ReadonlyArray<Feature>; start: number }) => (
-  <div>
-    <h3 className='border-b pb-3 label'>{label}</h3>
-    <ol>
-      {items.map((item, index) => (
-        <li key={item.title} className='flex gap-6 border-b py-5 last:border-b-0'>
-          <span className='w-5 shrink-0 font-mono text-[11px] leading-[1.6] text-dim'>
-            {String(start + index).padStart(2, '0')}
-          </span>
-          <div>
-            <h4 className='text-[14px] leading-snug font-semibold text-foreground'>{item.title}</h4>
-            <p className='mt-1.5 text-[13px] leading-relaxed text-muted-foreground'>{item.body}</p>
-          </div>
-        </li>
-      ))}
-    </ol>
-  </div>
-)
-
-const Features = () => {
-  const starts = FEATURE_GROUPS.map((_, index) =>
-    FEATURE_GROUPS.slice(0, index).reduce((sum, group) => sum + group.items.length, 1)
-  )
-
-  return (
-    <section id='features' aria-labelledby='features-title' className='section'>
-      <div className='wrap'>
-        <SectionHead
-          id='features-title'
-          label='What is in the window'
-          title='Nineteen things, one app.'
-          lede='Everything below ships today. Nothing needs an account.'
-        />
-        <div className='mt-12 grid gap-10 lg:grid-cols-3 lg:gap-12'>
-          {FEATURE_GROUPS.map((group, index) => (
-            <FeatureColumn key={group.label} label={group.label} items={group.items} start={starts[index] ?? 1} />
-          ))}
-        </div>
-        <div className='mt-14 border-y py-5'>
-          <h3 className='label'>Runs</h3>
-          <p className='mt-3 font-mono text-[12px] leading-relaxed text-muted-foreground'>{RUNS.join(' · ')}</p>
-        </div>
+const Features = () => (
+  <section id='features' aria-labelledby='features-title' className='section'>
+    <div className='wrap'>
+      <SectionHead
+        id='features-title'
+        label='Features'
+        title='What it does best.'
+        lede='A few highlights. Everything ships today and needs no account.'
+      />
+      <ol className='mt-12'>
+        {HIGHLIGHTS.map((item, index) => (
+          <li
+            key={item.shot}
+            className={`grid items-center gap-8 border-t py-12 lg:gap-14 lg:py-16 ${index % 2 === 1 ? 'lg:grid-cols-[740px_1fr]' : 'lg:grid-cols-[1fr_740px]'}`}
+          >
+            <div className={index % 2 === 1 ? 'lg:order-last' : undefined}>
+              <p className='flex gap-4 label'>
+                <span className='text-dim'>{String(index + 1).padStart(2, '0')}</span>
+                {item.label}
+              </p>
+              <h3 className='mt-4 text-[24px] leading-tight font-semibold tracking-[-0.02em] text-foreground'>
+                {item.title}
+              </h3>
+              <p className='mt-3 max-w-[28rem] text-[14px] leading-relaxed text-muted-foreground'>{item.body}</p>
+              <ul className='mt-6 max-w-[28rem] border-t'>
+                {item.points.map((point) => (
+                  <li key={point} className='border-b py-2.5 text-[13px] text-foreground'>
+                    {point}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            <LazyShot id={item.shot} />
+          </li>
+        ))}
+      </ol>
+      <div className='border-y py-5'>
+        <h3 className='label'>Runs</h3>
+        <p className='mt-3 font-mono text-[12px] leading-relaxed text-muted-foreground'>{RUNS.join(' · ')}</p>
       </div>
-    </section>
-  )
-}
+    </div>
+  </section>
+)
 
 const PHONE_ROWS = [
   { verb: 'Read', what: 'Every thread, live, with its tool calls' },
@@ -281,97 +242,6 @@ const Phone = () => (
         </p>
       </div>
       <LazyShot id='phone-section' className='flex justify-center' />
-    </div>
-  </section>
-)
-
-type Mark = 'yes' | 'some' | 'no'
-
-const COMPARISON: ReadonlyArray<{ row: string; ours: Mark; ides: Mark; wrappers: Mark }> = [
-  { row: 'Runs Claude Code, Codex, OpenCode and Gemini CLI', ours: 'yes', ides: 'some', wrappers: 'yes' },
-  { row: 'Uses your own CLI plans and limits', ours: 'yes', ides: 'some', wrappers: 'yes' },
-  { row: 'Several agent threads side by side', ours: 'yes', ides: 'some', wrappers: 'yes' },
-  { row: 'Code editor with diff tabs and format on save', ours: 'yes', ides: 'yes', wrappers: 'no' },
-  { row: 'Terminal with suggestions from your history', ours: 'yes', ides: 'some', wrappers: 'some' },
-  { row: 'Pull requests: review, checks and merge', ours: 'yes', ides: 'some', wrappers: 'some' },
-  { row: 'Phone remote with no relay server', ours: 'yes', ides: 'no', wrappers: 'some' },
-  { row: 'No account and no analytics', ours: 'yes', ides: 'some', wrappers: 'some' }
-]
-
-const MARK_LABEL: Record<Mark, string> = { yes: 'Yes', some: 'Some', no: 'No' }
-
-const MarkGlyph = ({ mark }: { mark: Mark }) => {
-  switch (mark) {
-    case 'yes':
-      return <circle cx={6} cy={6} r={4.5} fill='currentColor' />
-    case 'some':
-      return (
-        <>
-          <circle cx={6} cy={6} r={4.25} fill='none' stroke='currentColor' strokeWidth={1.25} />
-          <path d='M6 1.75a4.25 4.25 0 0 0 0 8.5Z' fill='currentColor' />
-        </>
-      )
-    case 'no':
-      return <circle cx={6} cy={6} r={4.25} fill='none' stroke='currentColor' strokeWidth={1.25} />
-  }
-}
-
-const MarkCell = ({ mark, ours = false }: { mark: Mark; ours?: boolean }) => (
-  <td className={`px-2 py-3 text-center sm:px-4 ${ours ? 'bg-surface' : ''}`}>
-    <span
-      className={`inline-flex items-center gap-1.5 font-mono text-[11px] ${mark === 'no' ? 'text-dim' : 'text-muted-foreground'}`}
-    >
-      <svg viewBox='0 0 12 12' aria-hidden='true' className='size-3 text-foreground'>
-        <MarkGlyph mark={mark} />
-      </svg>
-      <span className='max-sm:sr-only'>{MARK_LABEL[mark]}</span>
-    </span>
-  </td>
-)
-
-const Compare = () => (
-  <section id='compare' aria-labelledby='compare-title' className='section'>
-    <div className='wrap'>
-      <SectionHead
-        id='compare-title'
-        label='Compare'
-        title='Next to IDEs and agent wrappers.'
-        lede='An IDE with an agent panel keeps one agent. A wrapper keeps the agents but sends you elsewhere to read the code. Mood Code keeps both.'
-      />
-      <div className='mt-12 overflow-x-auto'>
-        <table className='w-full border-collapse text-left'>
-          <thead>
-            <tr className='border-b'>
-              <th scope='col' className='py-3 pr-4 label'>
-                Feature
-              </th>
-              <th scope='col' className='w-[16%] bg-surface px-2 py-3 text-center text-[12px] font-semibold sm:px-4'>
-                Mood Code
-              </th>
-              <th scope='col' className='w-[16%] px-2 py-3 text-center text-[12px] font-medium sm:px-4'>
-                IDEs<span className='max-sm:sr-only'> with an agent</span>
-              </th>
-              <th scope='col' className='w-[16%] px-2 py-3 text-center text-[12px] font-medium sm:px-4'>
-                <span className='sm:hidden'>Wrappers</span>
-                <span className='max-sm:hidden'>Agent wrappers</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>
-            {COMPARISON.map((item) => (
-              <tr key={item.row} className='border-b'>
-                <th scope='row' className='py-3 pr-4 text-[13px] font-normal text-foreground'>
-                  {item.row}
-                </th>
-                <MarkCell mark={item.ours} ours />
-                <MarkCell mark={item.ides} />
-                <MarkCell mark={item.wrappers} />
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-      <p className='mt-6 text-[12px] text-dim'>“Some” means it depends on the product or needs an extension.</p>
     </div>
   </section>
 )
@@ -566,7 +436,6 @@ const Home = () => (
     <MoodRing />
     <Features />
     <Phone />
-    <Compare />
     <Privacy />
     <Faq />
     <Download />

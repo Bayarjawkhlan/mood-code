@@ -83,8 +83,6 @@ export const SNOOZE_UNITS = [
   { id: 'days', minutes: 24 * 60 }
 ] as const
 
-export const PROJECT_SHORTCUT_COUNT = 9
-
 // Ids are saved in state.json; renaming one drops the icon from projects that use it.
 export const PROJECT_ICONS = [
   { id: 'folder', label: msg`Folder`, icon: FolderIcon },

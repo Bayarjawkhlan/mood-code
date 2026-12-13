@@ -19,7 +19,7 @@ import { cn } from '@/lib/utils'
 import { ArrowUpIcon, FileIcon, FolderIcon, PaperclipIcon, SquareIcon } from 'lucide-react'
 import { enterKey, newlineKey } from '../input'
 import { imageIdsIn, imagesToTokens, serializeImages } from '../prompt-text'
-import type { ComposerAttachment, ComposerImage, ComposerProps } from '../types'
+import type { AttachKind, ComposerAttachment, ComposerImage, ComposerProps } from '../types'
 import {
   attachedFiles,
   attachedImage,
@@ -62,6 +62,7 @@ export const Composer = ({
   placeholder: placeholderProp,
   autoFocus,
   isRunning = false,
+  hasActions = true,
   history: promptHistory,
   commands,
   modelSlot,
@@ -108,6 +109,7 @@ export const Composer = ({
   })
   const dictateRef = useRef(() => {})
   const addPathsRef = useRef<(paths: Array<string>, atCursor: boolean) => Promise<void>>(() => Promise.resolve())
+  const pickRef = useRef<(kind: AttachKind) => Promise<void>>(() => Promise.resolve())
   const [images, setImages] = useState<Array<ComposerImage>>([])
   const [hasText, setHasText] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
@@ -215,6 +217,19 @@ export const Composer = ({
     viewRef.current?.focus()
   }
 
+  const handlePick = async (kind: AttachKind) => {
+    try {
+      const picked =
+        kind === 'files'
+          ? await open({ multiple: true, title: t`Attach files` })
+          : await open({ directory: true, multiple: true, title: t`Attach folders` })
+      if (picked) await addPaths(picked, pickerFocused.current)
+    } catch (error) {
+      const reason = String(error)
+      toast.error(t`Could not open the picker: ${reason}`)
+    }
+  }
+
   const handleDictate = async () => {
     const view = viewRef.current
     if (!view || !onDictateStart || !onDictateStop) return
@@ -245,6 +260,7 @@ export const Composer = ({
     }
     dictateRef.current = () => void handleDictate()
     addPathsRef.current = addPaths
+    pickRef.current = handlePick
     openImageRef.current = (id) => {
       const index = images.findIndex((image) => image.id === id)
       if (index >= 0) setViewerIndex(index)
@@ -328,11 +344,14 @@ export const Composer = ({
   }, [commandKey])
 
   // The window's native drag and drop gives file paths, which HTML drop events do not. Each composer hit-tests its
-  // pane's drop zone; zones never overlap, so only one composer takes a drop.
+  // pane's drop zone; pane zones never overlap, so only one composer takes a drop.
   useEffect(() => {
     const isOver = (position: PhysicalPosition) => {
       const card = cardRef.current
       if (!card) return false
+      // A modal's drop zone lies over the panes' zones, so the composers behind it sit the drop out.
+      const modal = document.querySelector('[data-drop-zone="modal"]')
+      if (modal && !modal.contains(card)) return false
       const zone = card.closest('[data-drop-zone]') ?? card
       const { x, y } = position.toLogical(window.devicePixelRatio)
       const rect = zone.getBoundingClientRect()
@@ -391,9 +410,11 @@ export const Composer = ({
         insertAtCursor(view, text)
         view.focus()
       },
-      clear: () => clear()
+      clear: () => clear(),
+      submit: () => void submit(),
+      attach: (kind) => void pickRef.current(kind)
     }),
-    [clear, setAttached, registerImages]
+    [clear, submit, setAttached, registerImages]
   )
 
   const addFiles = async (files: Array<File>) => {
@@ -417,19 +438,6 @@ export const Composer = ({
     event.preventDefault()
     event.stopPropagation()
     void addFiles(files)
-  }
-
-  const handlePick = async (kind: 'files' | 'folder') => {
-    try {
-      const picked =
-        kind === 'files'
-          ? await open({ multiple: true, title: t`Attach files` })
-          : await open({ directory: true, multiple: true, title: t`Attach folders` })
-      if (picked) await addPaths(picked, pickerFocused.current)
-    } catch (error) {
-      const reason = String(error)
-      toast.error(t`Could not open the picker: ${reason}`)
-    }
   }
 
   const handleRemoveImage = (id: string) => {
@@ -467,7 +475,7 @@ export const Composer = ({
           ›
         </span>
         <div ref={hostRef} onMouseDown={handleCardMouseDown} className='min-w-0 flex-1 py-[3px] select-text' />
-        <div className='flex shrink-0 items-center gap-1'>
+        <div className={cn('flex shrink-0 items-center gap-1', !hasActions && 'hidden')}>
           <DropdownMenu>
             <IconTooltip label={t`Attach files or a folder`} side='top'>
               <DropdownMenuTrigger asChild>

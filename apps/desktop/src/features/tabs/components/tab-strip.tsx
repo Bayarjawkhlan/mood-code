@@ -10,6 +10,7 @@ import { botPath, botRing, openBot, useBotNeedsYou, useBotWorking } from '@/feat
 import { useEditor } from '@/features/editor/store'
 import { inboxCount } from '@/features/inbox/sections'
 import { useInbox } from '@/features/inbox/utils'
+import { useNewThread } from '@/features/new-thread/store'
 import { PAGES } from '@/features/shell/constants'
 import { fullPageOfPath } from '@/features/shell/pages'
 import { openPage } from '@/features/shell/utils'
@@ -40,7 +41,7 @@ export const TabStrip = () => {
   const botIds = useTabs((state) => state.botIds)
   const openBotId = useRouterState({ select: (state) => botPath(state.location.pathname) })
   const splitIdsKey = useSplits((state) => state.splits.map((split) => split.threadId).join('\n'))
-  const setPaletteOpen = useWorkspace((state) => state.setPaletteOpen)
+  const openNewThread = useNewThread((state) => state.open)
 
   const stripRef = useRef<HTMLDivElement>(null)
 
@@ -82,7 +83,7 @@ export const TabStrip = () => {
         <button
           type='button'
           aria-label={t`New thread`}
-          onClick={() => setPaletteOpen(true)}
+          onClick={() => openNewThread()}
           className='mx-1 flex size-7 shrink-0 items-center justify-center self-center rounded-[3px] text-muted-foreground focus-ring hover:bg-raise hover:text-foreground [&_svg]:size-4'
         >
           <PlusIcon />

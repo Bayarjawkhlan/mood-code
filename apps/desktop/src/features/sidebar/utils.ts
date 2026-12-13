@@ -1,6 +1,5 @@
 import { t } from '@lingui/core/macro'
-import { useCallback } from 'react'
-import { useNavigate } from '@tanstack/react-router'
+import type { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import type { RingState } from '@/components/status-ring'
 import { useFindSessions } from '@/features/find-sessions/store'
@@ -9,7 +8,6 @@ import { useLayout } from '@/features/shell/store'
 import { openPage } from '@/features/shell/utils'
 import { deleteThread } from '@/features/threads/utils'
 import { NO_PROJECT } from '@/features/workspace/constants'
-import { useWorkspace } from '@/features/workspace/store'
 import type { ParkedBucket, Project, ProjectChoice, Thread, ThreadBucket } from '@/features/workspace/types'
 import {
   helpersRunningLabel,
@@ -123,20 +121,6 @@ export const threadRowLabel = (thread: Thread, projectName: string, now: number,
 // Formatting a date for every row on every render is wasted work; the tooltip is filled in on hover instead.
 export const showDateTitle = (timestamp: number) => (event: React.PointerEvent<HTMLElement>) => {
   event.currentTarget.title = formatDateTime(timestamp)
-}
-
-export const startDraft = (choice: ProjectChoice, navigate: ReturnType<typeof useNavigate>) => {
-  const workspace = useWorkspace.getState()
-  workspace.setDraftProject(choice)
-  workspace.setDraftOpen(true)
-  if (choice !== NO_PROJECT) workspace.setActiveProjectKey(choice)
-  workspace.setPaletteOpen(false)
-  void navigate({ to: '/' })
-}
-
-export const useStartDraft = () => {
-  const navigate = useNavigate()
-  return useCallback((choice: ProjectChoice) => startDraft(choice, navigate), [navigate])
 }
 
 export const copyToClipboard = (text: string, label: string) =>

@@ -1,15 +1,9 @@
 {
-  "compare": {
-    "width": 520,
-    "height": 298,
-    "v": "b43a76bd",
-    "app": "0.1.4"
-  },
   "hero": {
     "width": 1280,
     "height": 808,
-    "v": "d7ea7c0b",
-    "app": "0.1.4",
+    "v": "47d03eb9",
+    "app": "0.1.6",
     "radius": 15.3,
     "narrow": {
       "width": 480,
@@ -19,8 +13,8 @@
   "inbox": {
     "width": 740,
     "height": 463,
-    "v": "877e3607",
-    "app": "0.1.4",
+    "v": "81730d53",
+    "app": "0.1.6",
     "radius": 13.2
   },
   "inbox-thread-1": {
@@ -65,10 +59,10 @@
   },
   "tab-editor": {
     "width": 740,
-    "height": 463,
-    "v": "831543a9",
-    "app": "0.1.4",
-    "radius": 13.2
+    "height": 501,
+    "v": "8f0c225f",
+    "app": "0.1.6",
+    "radius": 10.1
   },
   "tab-environments": {
     "width": 740,
@@ -100,15 +94,15 @@
   "tab-schedules": {
     "width": 740,
     "height": 463,
-    "v": "e372970d",
-    "app": "0.1.4",
+    "v": "589d95ff",
+    "app": "0.1.6",
     "radius": 13.2
   },
   "tab-threads": {
     "width": 740,
     "height": 463,
-    "v": "c1ae7e4a",
-    "app": "0.1.4",
+    "v": "4df61cee",
+    "app": "0.1.6",
     "radius": 13.2
   },
   "tab-usage": {

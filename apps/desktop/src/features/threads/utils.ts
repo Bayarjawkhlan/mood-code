@@ -89,8 +89,10 @@ import {
   DELTA_FLUSH_MS,
   HANDOFF_COUNTDOWN_MS,
   LIMIT_RESUME_PROMPT,
+  PROMPT_FLASH_MS,
   PROMPT_PREVIEW_CHARS,
   PROMPT_RAIL_MIN_MARK_SPACING_PX,
+  PROMPT_RAIL_TARGET_OFFSET_PX,
   SIDE_QUESTION_COMMAND,
   SIDE_QUESTION_ENTRY
 } from './constants'
@@ -2134,6 +2136,46 @@ export const promptRailItems = (items: Array<ChatItem>): Array<PromptRailItem> =
     }
   }
   return rail
+}
+
+export const promptElements = (scroller: HTMLElement) => {
+  const elements = new Map<string, HTMLElement>()
+  for (const element of scroller.querySelectorAll<HTMLElement>('[data-prompt-id]')) {
+    if (element.dataset.promptId) elements.set(element.dataset.promptId, element)
+  }
+  return elements
+}
+
+let promptFlash: { element: HTMLElement; timer: number } | null = null
+
+export const scrollToPrompt = (scroller: HTMLElement, element: HTMLElement) => {
+  const top =
+    element.getBoundingClientRect().top -
+    scroller.getBoundingClientRect().top +
+    scroller.scrollTop -
+    PROMPT_RAIL_TARGET_OFFSET_PX
+  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  scroller.scrollTo({ top, behavior: reduced ? 'auto' : 'smooth' })
+  if (promptFlash) {
+    clearTimeout(promptFlash.timer)
+    delete promptFlash.element.dataset.flash
+  }
+  element.dataset.flash = 'true'
+  const timer = window.setTimeout(() => delete element.dataset.flash, PROMPT_FLASH_MS)
+  promptFlash = { element, timer }
+}
+
+// A prompt already scrolled to sits on the target line give or take subpixels; it counts as the current one.
+const PROMPT_LINE_SLACK_PX = 2
+
+export const jumpToAdjacentPrompt = (scroller: HTMLElement, direction: 'previous' | 'next') => {
+  const line = scroller.getBoundingClientRect().top + PROMPT_RAIL_TARGET_OFFSET_PX
+  const prompts = [...promptElements(scroller).values()]
+  const target =
+    direction === 'previous'
+      ? prompts.findLast((element) => element.getBoundingClientRect().top < line - PROMPT_LINE_SLACK_PX)
+      : prompts.find((element) => element.getBoundingClientRect().top > line + PROMPT_LINE_SLACK_PX)
+  if (target) scrollToPrompt(scroller, target)
 }
 
 export const markdownPlainText = (markdown: string) =>

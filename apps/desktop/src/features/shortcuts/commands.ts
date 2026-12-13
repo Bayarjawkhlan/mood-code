@@ -17,7 +17,7 @@ import { useSkills } from '@/features/skills/store'
 import { useSplits } from '@/features/splits/store'
 import { openSplitPicker } from '@/features/splits/utils'
 import { closeThreadTab, showThreadTab } from '@/features/tabs/utils'
-import { stopTurn } from '@/features/threads/utils'
+import { jumpToAdjacentPrompt, stopTurn } from '@/features/threads/utils'
 import { openAboutAndCheck } from '@/features/updates/utils'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
@@ -34,6 +34,11 @@ const threadRoot = (target: Element | null) =>
   target?.closest(THREAD_SELECTOR) ??
   document.querySelector(`${THREAD_SELECTOR}[data-focused]`) ??
   document.querySelector(THREAD_SELECTOR)
+
+const jumpToPrompt = (target: Element | null, direction: 'previous' | 'next') => {
+  const scroller = threadRoot(target)?.querySelector<HTMLElement>('[data-chat-scroller]')
+  if (scroller) jumpToAdjacentPrompt(scroller, direction)
+}
 
 const pageCommands = GO_PAGES.map((page, index): Command => ({
   id: page.command,
@@ -319,6 +324,22 @@ registerCommands([
       const threadId = useWorkspace.getState().viewingThreadId
       if (threadId) stopTurn(threadId)
     }
+  },
+  {
+    id: 'thread.previousPrompt',
+    title: msg`Go to previous prompt`,
+    category: 'Thread',
+    defaultKeys: keys('Alt+Meta+ArrowUp'),
+    when: 'thread',
+    run: ({ target }) => jumpToPrompt(target, 'previous')
+  },
+  {
+    id: 'thread.nextPrompt',
+    title: msg`Go to next prompt`,
+    category: 'Thread',
+    defaultKeys: keys('Alt+Meta+ArrowDown'),
+    when: 'thread',
+    run: ({ target }) => jumpToPrompt(target, 'next')
   },
   {
     id: 'thread.openInSplit',

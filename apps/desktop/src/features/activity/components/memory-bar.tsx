@@ -16,17 +16,24 @@ export const MemoryBar = ({ totals }: { totals: MemoryTotals }) => {
     { id: 'terminals', label: <Trans>Terminals</Trans>, bytes: totals.terminals, colour: 'bg-chart-3' }
   ]
   return (
-    <div className='flex flex-col gap-2 rounded-md border p-2.5'>
-      <div className='flex items-baseline justify-between text-xs text-muted-foreground'>
-        <Trans context='RAM'>Memory</Trans>
-        <span className='tabular-nums'>
-          <Trans>{total} total</Trans>
+    <div className='flex flex-col gap-2 rounded-[3px] border p-2.5'>
+      <div className='flex items-baseline justify-between gap-3 text-xs text-muted-foreground'>
+        <span className='flex items-baseline gap-2'>
+          <span className='label'>
+            <Trans context='RAM'>Memory</Trans>
+          </span>
+          <span className='font-mono text-foreground tabular-nums'>
+            <Trans>{total} total</Trans>
+          </span>
+        </span>
+        <span>
+          <Trans>CPU and memory of everything Mood Code started</Trans>
         </span>
       </div>
       <div
         role='img'
         aria-label={t`Memory used by Mood Code, agents and terminals`}
-        className='flex h-2 overflow-hidden rounded-full bg-muted'
+        className='flex h-2 overflow-hidden bg-muted'
       >
         {parts.map((part) => (
           <div key={part.id} className={part.colour} style={{ width: share(part.bytes, totals.total) }} />

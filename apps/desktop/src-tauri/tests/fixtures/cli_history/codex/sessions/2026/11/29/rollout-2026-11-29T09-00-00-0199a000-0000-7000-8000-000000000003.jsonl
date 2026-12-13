@@ -1,0 +1,5 @@
+{"timestamp":"2026-11-29T09:00:00.000Z","type":"session_meta","payload":{"id":"0199a000-0000-7000-8000-000000000003","timestamp":"2026-11-29T09:00:00.000Z","cwd":"/tmp/auth-api","originator":"codex_work_desktop","git":{"branch":"main"}}}
+{"timestamp":"2026-11-29T09:00:01.000Z","type":"response_item","payload":{"type":"message","role":"user","content":[{"type":"input_text","text":"Make the window configurable"}]}}
+{"timestamp":"2026-11-29T09:00:01.000Z","type":"event_msg","payload":{"type":"item_completed","item":{"type":"UserMessage","id":"i1","content":[{"type":"text","text":"Make the window configurable"}]}}}
+{"timestamp":"2026-11-29T09:00:09.000Z","type":"event_msg","payload":{"type":"item_completed","item":{"type":"AgentMessage","id":"i2","content":[{"type":"Text","text":"Added windowMs."}],"phase":"final"}}}
+{"timestamp":"2026-11-29T09:00:09.000Z","type":"response_item","payload":{"type":"message","role":"assistant","content":[{"type":"output_text","text":"Added windowMs."}]}}

@@ -1,7 +1,11 @@
 import { create } from 'zustand'
+import { showPage } from '@/features/shell/utils'
+import { DEFAULT_SIDEBAR_ITEMS } from '@/features/sidebar/nav'
 import { themeScheme, writeUserThemes } from '@/features/themes/utils'
 import { DEFAULT_SNOOZE_PRESETS } from '@/features/workspace/constants'
 import { activateLanguage } from '@/lib/i18n'
+import { ipc } from '@/lib/ipc'
+import { isIdeWindow } from '@/lib/window'
 import {
   CHAT_WIDTH_OPTIONS,
   DEFAULT_CODE_FONT,
@@ -28,13 +32,14 @@ export const DEFAULT_SETTINGS: Settings = {
   confirmTrash: true,
   quitMode: 'hold',
   keepAwake: false,
+  sidebarItems: [...DEFAULT_SIDEBAR_ITEMS],
   threadTimes: 'relative',
   timeFormat: 'system',
   language: 'system',
   theme: 'theme',
   userThemes: [],
   interfaceFontFamily: DEFAULT_INTERFACE_FONT,
-  interfaceFontSize: 14,
+  interfaceFontSize: 13,
   chatWidth: 'comfortable',
   sendWith: 'enter',
   toolCalls: 'all',
@@ -124,6 +129,11 @@ type SettingsStore = Settings & {
   update: (patch: Partial<Settings>) => void
 }
 
+// 14 stays 100% so a saved size renders as it always did; 13 is only the fresh-install default.
+export const applyInterfaceFontSize = (size: number) => {
+  document.documentElement.style.fontSize = `${(size / 14) * 100}%`
+}
+
 export const isDarkTheme = (theme: string) => themeScheme(theme, useSettings.getState().userThemes) !== 'light'
 
 export const useSettings = create<SettingsStore>()((set) => ({
@@ -145,9 +155,7 @@ useSettings.subscribe((state, previous) => {
     if (family && family !== DEFAULT_INTERFACE_FONT) root.style.setProperty('--ui-font-family', family)
     else root.style.removeProperty('--ui-font-family')
   }
-  if (state.interfaceFontSize !== previous.interfaceFontSize) {
-    root.style.fontSize = `${(state.interfaceFontSize / 14) * 100}%`
-  }
+  if (state.interfaceFontSize !== previous.interfaceFontSize) applyInterfaceFontSize(state.interfaceFontSize)
   if (state.chatWidth !== previous.chatWidth) {
     const width = CHAT_WIDTH_OPTIONS.find((option) => option.id === state.chatWidth)?.width
     root.style.setProperty('--chat-width', width ?? null)
@@ -163,26 +171,44 @@ useSettings.subscribe((state, previous) => {
   }
 })
 
-type SettingsDialogStore = {
-  isOpen: boolean
+type SettingsPageStore = {
   section: SettingsSection
   // The Projects section shows this project's page; null shows the list.
   projectId: string | null
+  searchRequest: number
   open: (section?: SettingsSection) => void
   openProject: (projectId: string | null) => void
-  close: () => void
+  focusSearch: () => void
 }
 
-export const useSettingsDialog = create<SettingsDialogStore>()((set) => ({
-  isOpen: false,
+// Settings live in the main window, which owns the saved state; an IDE window hands every open request to it.
+const showSettings = (section: SettingsSection) => {
+  if (!isIdeWindow) {
+    showPage('settings')
+    return
+  }
+  ipc
+    .windowShowSettings(section)
+    .catch((error: unknown) => console.error('Could not open settings in the main window', error))
+}
+
+export const useSettingsPage = create<SettingsPageStore>()((set, get) => ({
   section: SETTINGS_SECTIONS[0].id,
   projectId: null,
-  open: (section) =>
+  searchRequest: 0,
+  open: (section) => {
     set((state) => ({
-      isOpen: true,
       section: section ?? state.section,
       projectId: section === undefined ? state.projectId : null
-    })),
-  openProject: (projectId) => set({ isOpen: true, section: 'projects', projectId }),
-  close: () => set({ isOpen: false })
+    }))
+    showSettings(get().section)
+  },
+  openProject: (projectId) => {
+    set({ section: 'projects', projectId })
+    showSettings('projects')
+  },
+  focusSearch: () => {
+    get().open()
+    set((state) => ({ searchRequest: state.searchRequest + 1 }))
+  }
 }))

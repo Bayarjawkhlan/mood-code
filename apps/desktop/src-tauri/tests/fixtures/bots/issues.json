@@ -1,0 +1,72 @@
+[
+ {
+  "url": "https://api.github.com/repos/rs/cors/issues/215",
+  "html_url": "https://github.com/rs/cors/issues/215",
+  "id": 5215,
+  "number": 215,
+  "title": "Vary header missing on 204",
+  "user": {
+   "login": "tomasz",
+   "id": 1,
+   "type": "User",
+   "site_admin": false,
+   "html_url": "https://github.com/tomasz"
+  },
+  "labels": [
+   {
+    "name": "bug",
+    "color": "d73a4a"
+   }
+  ],
+  "state": "open",
+  "created_at": "2026-12-12T06:10:00Z",
+  "updated_at": "2026-12-12T06:10:00Z",
+  "body": "Preflight answers with 204 but no Vary: Origin.",
+  "author_association": "NONE"
+ },
+ {
+  "url": "https://api.github.com/repos/rs/cors/issues/216",
+  "html_url": "https://github.com/rs/cors/pull/216",
+  "id": 5216,
+  "number": 216,
+  "title": "Rate limit the preflight cache",
+  "user": {
+   "login": "ana-k",
+   "id": 1,
+   "type": "User",
+   "site_admin": false,
+   "html_url": "https://github.com/ana-k"
+  },
+  "labels": [],
+  "state": "open",
+  "created_at": "2026-12-12T06:11:00Z",
+  "updated_at": "2026-12-12T06:12:00Z",
+  "body": "Fixes #200. @moss can you review?",
+  "pull_request": {
+   "url": "https://api.github.com/repos/rs/cors/pulls/216",
+   "html_url": "https://github.com/rs/cors/pull/216",
+   "diff_url": "https://github.com/rs/cors/pull/216.diff",
+   "patch_url": "https://github.com/rs/cors/pull/216.patch",
+   "merged_at": null
+  }
+ },
+ {
+  "url": "https://api.github.com/repos/rs/cors/issues/120",
+  "html_url": "https://github.com/rs/cors/issues/120",
+  "id": 5120,
+  "number": 120,
+  "title": "Old issue",
+  "user": {
+   "login": "ana-k",
+   "id": 1,
+   "type": "User",
+   "site_admin": false,
+   "html_url": "https://github.com/ana-k"
+  },
+  "labels": [],
+  "state": "open",
+  "created_at": "2026-10-01T00:00:00Z",
+  "updated_at": "2026-12-12T06:13:00Z",
+  "body": null
+ }
+]

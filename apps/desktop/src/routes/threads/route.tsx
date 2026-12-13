@@ -8,6 +8,7 @@ import { SplitPane } from '@/features/splits/components/split-pane'
 import { MIN_SPLIT_WIDTH } from '@/features/splits/constants'
 import { useSplits } from '@/features/splits/store'
 import { isRestoredFocus, splitKey, splitsLayout, takeStartupSplit } from '@/features/splits/utils'
+import { useTabs } from '@/features/tabs/store'
 import { useThreadNavigator } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import { setThreadUnread } from '@/features/workspace/utils'
@@ -29,6 +30,7 @@ function Page() {
   const focusedThreadId = useSplits((state) => state.splits[state.focused]?.threadId ?? null)
   const focusedKey = useSplits((state) => splitKey(state.splits[state.focused]))
   const idsKey = useSplits((state) => state.splits.map((split) => split.id).join())
+  const threadIdsKey = useSplits((state) => state.splits.map((split) => split.threadId).join('\n'))
   const focusedExists = useWorkspace((state) => state.threads.some((thread) => thread.id === focusedThreadId))
   const openThread = useWorkspace((state) => state.openThread)
   const setViewingThread = useWorkspace((state) => state.setViewingThread)
@@ -69,6 +71,12 @@ function Page() {
     if (isRemoteThread(focusedThreadId)) setThreadUnread(focusedThreadId, false)
     openThread(focusedThreadId, { keepActiveProject: isRestoredFocus(focusedKey) })
   }, [focusedThreadId, focusedKey, focusedExists, openThread])
+
+  useEffect(() => {
+    if (threadIdsKey === '') return
+    const known = new Set(useWorkspace.getState().threads.map((thread) => thread.id))
+    for (const id of threadIdsKey.split('\n')) if (known.has(id)) useTabs.getState().openThread(id)
+  }, [threadIdsKey, focusedExists])
 
   useEffect(() => {
     setViewingThread(focusedThreadId)

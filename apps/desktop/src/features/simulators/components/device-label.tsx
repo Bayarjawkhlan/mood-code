@@ -18,7 +18,7 @@ export const DeviceLabel = ({ device, showRuntime, className }: DeviceLabelProps
         <span className='shrink-0 text-xs text-muted-foreground'>{device.runtime}</span>
       ) : null}
       {state ? (
-        <span className='flex shrink-0 items-center gap-1.5 rounded-full border px-2 py-px text-[11px] text-muted-foreground'>
+        <span className='flex shrink-0 items-center gap-1.5 rounded-sm border border-line px-2 py-px text-[11px] text-muted-foreground'>
           <span
             aria-hidden
             className={cn('size-1.5 rounded-full', device.state === 'booted' ? 'bg-git-added' : 'bg-git-modified')}

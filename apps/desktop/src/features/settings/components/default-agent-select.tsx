@@ -1,5 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
+import { Segmented } from '@/components/segmented'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { useProviders } from '@/features/models/store'
 import { effortLabel, pickerModels } from '@/features/models/utils'
@@ -7,6 +8,8 @@ import { useSettings } from '../store'
 import { commitInstanceOf, defaultChoiceOf } from '../utils'
 
 const CLI_DEFAULT = 'cli-default'
+
+const SEGMENTED_EFFORTS_MAX = 4
 
 // The next new thread starts from the last pick, so a changed default replaces it.
 const applyDefaultChoice = () => {
@@ -113,6 +116,19 @@ export const DefaultEffortSelect = ({ id, describedBy }: DefaultSelectProps) => 
   const handleChange = (value: string) => {
     useSettings.getState().update({ defaultEffort: value === CLI_DEFAULT ? '' : value })
     applyDefaultChoice()
+  }
+
+  if (efforts.length > 0 && efforts.length <= SEGMENTED_EFFORTS_MAX) {
+    const shown = efforts.includes(defaultEffort) ? defaultEffort : (model?.defaultEffort ?? '')
+    return (
+      <Segmented
+        labelledBy={`${id}-label`}
+        describedBy={describedBy}
+        value={shown}
+        options={efforts.map((effort) => ({ id: effort, label: effortLabel(effort) }))}
+        onChange={handleChange}
+      />
+    )
   }
 
   return (

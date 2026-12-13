@@ -10,7 +10,7 @@ export function SheetHeader({ title, left, right }: { title: string; left?: Reac
       <View style={{ width: 96, alignItems: 'flex-start' }}>{left}</View>
       <Txt
         variant='navTitle'
-        weight='bold'
+        weight='semibold'
         numberOfLines={1}
         accessibilityRole='header'
         style={{ flex: 1, textAlign: 'center', fontSize: 18 }}

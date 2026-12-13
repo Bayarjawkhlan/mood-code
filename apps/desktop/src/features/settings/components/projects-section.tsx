@@ -1,17 +1,18 @@
-import { Trans, useLingui } from '@lingui/react/macro'
+import { Plural, Trans } from '@lingui/react/macro'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
 import { localProjects, paletteProjects, pickProjectFolder, setProjectArchived } from '@/features/workspace/utils'
-import { ArchiveRestoreIcon, ChevronRightIcon, FolderPlusIcon, PinIcon } from 'lucide-react'
-import { useSettingsDialog } from '../store'
+import { cn } from '@/lib/utils'
+import { PlusIcon } from 'lucide-react'
+import { useSettingsPage } from '../store'
 import { ProjectPage } from './project-page'
 
 export const ProjectsSection = () => {
-  const projectId = useSettingsDialog((state) => state.projectId)
-  const openProject = useSettingsDialog((state) => state.openProject)
+  const projectId = useSettingsPage((state) => state.projectId)
+  const openProject = useSettingsPage((state) => state.openProject)
   const projects = useWorkspace((state) => state.projects)
 
   const handleAdd = async () => {
@@ -19,92 +20,110 @@ export const ProjectsSection = () => {
     if (project) openProject(project.id)
   }
 
-  const project = projects.find((candidate) => candidate.id === projectId)
-  if (project) return <ProjectPage project={project} onBack={() => openProject(null)} />
-
   const active = paletteProjects(localProjects(projects))
   const archived = localProjects(projects).filter((candidate) => candidate.archived === true)
+  const selected = projects.find((candidate) => candidate.id === projectId) ?? active[0] ?? null
   return (
-    <div className='flex flex-col gap-6'>
-      <div className='flex flex-col gap-2'>
-        <div className='flex items-center justify-between px-4'>
-          <p className='text-xs text-muted-foreground'>
-            <Trans>Name, icon, new thread defaults and scripts, per project.</Trans>
-          </p>
-          <Button variant='outline' size='sm' onClick={() => void handleAdd()}>
-            <FolderPlusIcon data-icon='inline-start' />
-            <Trans>Add project…</Trans>
-          </Button>
-        </div>
-        {active.length === 0 ? (
-          <Empty className='rounded-lg border py-10'>
-            <EmptyHeader>
-              <EmptyTitle className='text-[13px]'>
-                <Trans>No projects yet</Trans>
-              </EmptyTitle>
-              <EmptyDescription className='text-xs'>
-                <Trans>Add a folder to start threads in it.</Trans>
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : (
-          <div className='divide-y rounded-lg border bg-card'>
-            {active.map((item) => (
-              <ProjectListRow key={item.id} project={item} onOpen={() => openProject(item.id)} />
-            ))}
+    <div className='grid grid-cols-[288px_minmax(0,1fr)] items-start gap-7'>
+      <div className='flex flex-col gap-6'>
+        <section className='flex flex-col gap-2'>
+          <div className='flex items-center justify-between gap-2'>
+            <h3 className='label'>
+              <Trans>Order in the rail</Trans>
+            </h3>
+            <Button variant='outline' size='xs' onClick={() => void handleAdd()}>
+              <PlusIcon data-icon='inline-start' />
+              <Trans>Add project</Trans>
+            </Button>
           </div>
-        )}
-      </div>
-      {archived.length > 0 ? (
-        <div className='flex flex-col gap-2'>
-          <h3 className='px-4 text-xs font-medium text-muted-foreground'>
-            <Trans>Archived</Trans>
-          </h3>
-          <div className='divide-y rounded-lg border bg-card'>
-            {archived.map((item) => (
-              <div key={item.id} className='flex min-h-12 items-center gap-3 px-4 py-2'>
-                <ProjectAvatar project={item} size='md' />
-                <button
-                  type='button'
-                  onClick={() => openProject(item.id)}
-                  className='flex min-w-0 flex-1 flex-col items-start rounded-sm text-left focus-ring'
+          {active.length === 0 ? (
+            <Empty className='rounded-sm border border-line py-10'>
+              <EmptyHeader>
+                <EmptyTitle className='text-[13px]'>
+                  <Trans>No projects yet</Trans>
+                </EmptyTitle>
+                <EmptyDescription className='text-xs'>
+                  <Trans>Add a folder to start threads in it.</Trans>
+                </EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          ) : (
+            <div className='flex flex-col border-t border-line'>
+              {active.map((item) => (
+                <ProjectListRow
+                  key={item.id}
+                  project={item}
+                  isSelected={item.id === selected?.id}
+                  onOpen={() => openProject(item.id)}
+                />
+              ))}
+            </div>
+          )}
+        </section>
+        {archived.length > 0 ? (
+          <section className='flex flex-col gap-2'>
+            <h3 className='label'>
+              <Trans>Archived</Trans> · {archived.length}
+            </h3>
+            <div className='flex flex-col gap-1.5'>
+              {archived.map((item) => (
+                <div
+                  key={item.id}
+                  className={cn(
+                    'flex items-center gap-2.5 rounded-sm border border-dashed border-line2 py-1.5 pr-1.5 pl-2.5',
+                    item.id === selected?.id && 'border-solid border-foreground/40'
+                  )}
                 >
-                  <span className='truncate text-[13px] text-muted-foreground'>{item.name}</span>
-                  <span className='max-w-full truncate text-xs text-muted-foreground/70'>{item.path}</span>
-                </button>
-                <Button variant='ghost' size='sm' onClick={() => setProjectArchived(item, false)}>
-                  <ArchiveRestoreIcon data-icon='inline-start' />
-                  <Trans>Restore</Trans>
-                </Button>
-              </div>
-            ))}
-          </div>
-        </div>
-      ) : null}
+                  <ProjectAvatar project={item} size='sm' />
+                  <button
+                    type='button'
+                    onClick={() => openProject(item.id)}
+                    className='min-w-0 flex-1 truncate rounded-sm text-left text-[13px] text-muted-foreground focus-ring'
+                  >
+                    {item.name}
+                  </button>
+                  <Button variant='ghost' size='xs' onClick={() => setProjectArchived(item, false)}>
+                    <Trans>Restore</Trans>
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </section>
+        ) : null}
+      </div>
+      {selected ? <ProjectPage key={selected.id} project={selected} onBack={() => openProject(null)} /> : null}
     </div>
   )
 }
 
-type ProjectListRowProps = { project: Project; onOpen: () => void }
+type ProjectListRowProps = { project: Project; isSelected: boolean; onOpen: () => void }
 
-const ProjectListRow = ({ project, onOpen }: ProjectListRowProps) => {
-  const { t } = useLingui()
+const ProjectListRow = ({ project, isSelected, onOpen }: ProjectListRowProps) => {
+  const threads = useWorkspace(
+    (state) => state.threads.filter((thread) => thread.projectId === project.id && thread.archivedAt === null).length
+  )
 
   return (
     <button
       type='button'
       onClick={onOpen}
-      className='flex min-h-12 w-full items-center gap-3 px-4 py-2 text-left focus-ring first:rounded-t-lg last:rounded-b-lg hover:bg-accent/50 focus-visible:ring-inset'
+      aria-current={isSelected ? 'true' : undefined}
+      title={project.path}
+      className={cn(
+        'flex min-h-9 w-full items-center gap-2.5 border-b border-line px-2.5 text-left focus-ring hover:bg-raise focus-visible:ring-inset',
+        isSelected && 'bg-raise'
+      )}
     >
-      <ProjectAvatar project={project} size='md' />
-      <span className='flex min-w-0 flex-1 flex-col'>
-        <span className='truncate text-[13px] text-foreground'>{project.name}</span>
-        <span className='truncate text-xs text-muted-foreground'>{project.path}</span>
-      </span>
+      <ProjectAvatar project={project} size='sm' />
+      <span className='min-w-0 flex-1 truncate text-[13px] text-foreground'>{project.name}</span>
       {project.pinned ? (
-        <PinIcon aria-label={t`Pinned`} className='size-3.5 fill-current text-muted-foreground' />
+        <span className='label text-fg2'>
+          <Trans>Pinned</Trans>
+        </span>
       ) : null}
-      <ChevronRightIcon className='size-4 text-muted-foreground' />
+      <span className='shrink-0 font-mono text-[11px] text-muted-foreground'>
+        <Plural value={threads} one='# thread' other='# threads' />
+      </span>
     </button>
   )
 }

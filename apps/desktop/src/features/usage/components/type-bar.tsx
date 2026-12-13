@@ -14,7 +14,7 @@ export const TypeBar = ({ label, parts, format }: TypeBarProps) => {
 
   return (
     <div className='flex flex-col gap-4'>
-      <div role='img' aria-label={label} className='flex h-3 overflow-hidden rounded-full bg-muted'>
+      <div role='img' aria-label={label} className='flex h-2 overflow-hidden bg-line'>
         {whole > 0
           ? parts.map((part) => (
               <div key={part.id} style={{ width: `${(part.value / whole) * 100}%`, backgroundColor: part.color }} />

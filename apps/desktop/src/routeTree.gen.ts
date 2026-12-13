@@ -11,11 +11,16 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as IdeRouteImport } from './routes/ide'
+import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as MemoryRouteImport } from './routes/memory'
 import { Route as PluginsRouteImport } from './routes/plugins'
+import { Route as PullRequestsRouteImport } from './routes/pull-requests'
 import { Route as SchedulesRouteImport } from './routes/schedules'
+import { Route as SettingsRouteImport } from './routes/settings'
 import { Route as SkillsRouteImport } from './routes/skills'
 import { Route as ThreadsRouteRouteImport } from './routes/threads/route'
+import { Route as UsageRouteImport } from './routes/usage'
+import { Route as BotsBotIdRouteImport } from './routes/bots.$botId'
 import { Route as ThreadsThreadIdRouteImport } from './routes/threads/$threadId'
 import { Route as ThreadsThreadIdSubThreadIdRouteImport } from './routes/threads/$threadId_.$subThreadId'
 
@@ -29,6 +34,11 @@ const IdeRoute = IdeRouteImport.update({
   path: '/ide',
   getParentRoute: () => rootRouteImport,
 } as any)
+const InboxRoute = InboxRouteImport.update({
+  id: '/inbox',
+  path: '/inbox',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MemoryRoute = MemoryRouteImport.update({
   id: '/memory',
   path: '/memory',
@@ -39,9 +49,19 @@ const PluginsRoute = PluginsRouteImport.update({
   path: '/plugins',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PullRequestsRoute = PullRequestsRouteImport.update({
+  id: '/pull-requests',
+  path: '/pull-requests',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const SchedulesRoute = SchedulesRouteImport.update({
   id: '/schedules',
   path: '/schedules',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SettingsRoute = SettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SkillsRoute = SkillsRouteImport.update({
@@ -52,6 +72,16 @@ const SkillsRoute = SkillsRouteImport.update({
 const ThreadsRouteRoute = ThreadsRouteRouteImport.update({
   id: '/threads',
   path: '/threads',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const UsageRoute = UsageRouteImport.update({
+  id: '/usage',
+  path: '/usage',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BotsBotIdRoute = BotsBotIdRouteImport.update({
+  id: '/bots/$botId',
+  path: '/bots/$botId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ThreadsThreadIdRoute = ThreadsThreadIdRouteImport.update({
@@ -70,10 +100,15 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/threads': typeof ThreadsRouteRouteWithChildren
   '/ide': typeof IdeRoute
+  '/inbox': typeof InboxRoute
   '/memory': typeof MemoryRoute
   '/plugins': typeof PluginsRoute
+  '/pull-requests': typeof PullRequestsRoute
   '/schedules': typeof SchedulesRoute
+  '/settings': typeof SettingsRoute
   '/skills': typeof SkillsRoute
+  '/usage': typeof UsageRoute
+  '/bots/$botId': typeof BotsBotIdRoute
   '/threads/$threadId': typeof ThreadsThreadIdRoute
   '/threads/$threadId/$subThreadId': typeof ThreadsThreadIdSubThreadIdRoute
 }
@@ -81,10 +116,15 @@ export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/threads': typeof ThreadsRouteRouteWithChildren
   '/ide': typeof IdeRoute
+  '/inbox': typeof InboxRoute
   '/memory': typeof MemoryRoute
   '/plugins': typeof PluginsRoute
+  '/pull-requests': typeof PullRequestsRoute
   '/schedules': typeof SchedulesRoute
+  '/settings': typeof SettingsRoute
   '/skills': typeof SkillsRoute
+  '/usage': typeof UsageRoute
+  '/bots/$botId': typeof BotsBotIdRoute
   '/threads/$threadId': typeof ThreadsThreadIdRoute
   '/threads/$threadId/$subThreadId': typeof ThreadsThreadIdSubThreadIdRoute
 }
@@ -93,10 +133,15 @@ export interface FileRoutesById {
   '/': typeof IndexRoute
   '/threads': typeof ThreadsRouteRouteWithChildren
   '/ide': typeof IdeRoute
+  '/inbox': typeof InboxRoute
   '/memory': typeof MemoryRoute
   '/plugins': typeof PluginsRoute
+  '/pull-requests': typeof PullRequestsRoute
   '/schedules': typeof SchedulesRoute
+  '/settings': typeof SettingsRoute
   '/skills': typeof SkillsRoute
+  '/usage': typeof UsageRoute
+  '/bots/$botId': typeof BotsBotIdRoute
   '/threads/$threadId': typeof ThreadsThreadIdRoute
   '/threads/$threadId_/$subThreadId': typeof ThreadsThreadIdSubThreadIdRoute
 }
@@ -106,10 +151,15 @@ export interface FileRouteTypes {
     | '/'
     | '/threads'
     | '/ide'
+    | '/inbox'
     | '/memory'
     | '/plugins'
+    | '/pull-requests'
     | '/schedules'
+    | '/settings'
     | '/skills'
+    | '/usage'
+    | '/bots/$botId'
     | '/threads/$threadId'
     | '/threads/$threadId/$subThreadId'
   fileRoutesByTo: FileRoutesByTo
@@ -117,10 +167,15 @@ export interface FileRouteTypes {
     | '/'
     | '/threads'
     | '/ide'
+    | '/inbox'
     | '/memory'
     | '/plugins'
+    | '/pull-requests'
     | '/schedules'
+    | '/settings'
     | '/skills'
+    | '/usage'
+    | '/bots/$botId'
     | '/threads/$threadId'
     | '/threads/$threadId/$subThreadId'
   id:
@@ -128,10 +183,15 @@ export interface FileRouteTypes {
     | '/'
     | '/threads'
     | '/ide'
+    | '/inbox'
     | '/memory'
     | '/plugins'
+    | '/pull-requests'
     | '/schedules'
+    | '/settings'
     | '/skills'
+    | '/usage'
+    | '/bots/$botId'
     | '/threads/$threadId'
     | '/threads/$threadId_/$subThreadId'
   fileRoutesById: FileRoutesById
@@ -140,10 +200,15 @@ export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   ThreadsRouteRoute: typeof ThreadsRouteRouteWithChildren
   IdeRoute: typeof IdeRoute
+  InboxRoute: typeof InboxRoute
   MemoryRoute: typeof MemoryRoute
   PluginsRoute: typeof PluginsRoute
+  PullRequestsRoute: typeof PullRequestsRoute
   SchedulesRoute: typeof SchedulesRoute
+  SettingsRoute: typeof SettingsRoute
   SkillsRoute: typeof SkillsRoute
+  UsageRoute: typeof UsageRoute
+  BotsBotIdRoute: typeof BotsBotIdRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -162,6 +227,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IdeRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/inbox': {
+      id: '/inbox'
+      path: '/inbox'
+      fullPath: '/inbox'
+      preLoaderRoute: typeof InboxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/memory': {
       id: '/memory'
       path: '/memory'
@@ -176,11 +248,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PluginsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/pull-requests': {
+      id: '/pull-requests'
+      path: '/pull-requests'
+      fullPath: '/pull-requests'
+      preLoaderRoute: typeof PullRequestsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/schedules': {
       id: '/schedules'
       path: '/schedules'
       fullPath: '/schedules'
       preLoaderRoute: typeof SchedulesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings': {
+      id: '/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof SettingsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/skills': {
@@ -195,6 +281,20 @@ declare module '@tanstack/react-router' {
       path: '/threads'
       fullPath: '/threads'
       preLoaderRoute: typeof ThreadsRouteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/usage': {
+      id: '/usage'
+      path: '/usage'
+      fullPath: '/usage'
+      preLoaderRoute: typeof UsageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/bots/$botId': {
+      id: '/bots/$botId'
+      path: '/bots/$botId'
+      fullPath: '/bots/$botId'
+      preLoaderRoute: typeof BotsBotIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/threads/$threadId': {
@@ -232,10 +332,15 @@ const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   ThreadsRouteRoute: ThreadsRouteRouteWithChildren,
   IdeRoute: IdeRoute,
+  InboxRoute: InboxRoute,
   MemoryRoute: MemoryRoute,
   PluginsRoute: PluginsRoute,
+  PullRequestsRoute: PullRequestsRoute,
   SchedulesRoute: SchedulesRoute,
+  SettingsRoute: SettingsRoute,
   SkillsRoute: SkillsRoute,
+  UsageRoute: UsageRoute,
+  BotsBotIdRoute: BotsBotIdRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

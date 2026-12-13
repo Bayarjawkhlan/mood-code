@@ -25,7 +25,7 @@ export const DeleteScheduleDialog = ({ schedule, open, onOpenChange }: DeleteSch
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>
-            <Trans>Delete this schedule?</Trans>
+            <Trans>Delete this automation?</Trans>
           </AlertDialogTitle>
           <AlertDialogDescription>
             <Trans>

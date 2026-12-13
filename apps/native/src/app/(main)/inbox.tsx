@@ -91,13 +91,13 @@ export default function InboxScreen() {
     if (item.type === 'section')
       return (
         <Txt
-          variant='meta'
+          variant='label'
           weight='medium'
           tone='secondary'
           accessibilityRole='header'
           style={{ paddingHorizontal: 23, paddingTop: 18, paddingBottom: 6 }}
         >
-          {t(SECTION_TITLES[item.section])}
+          {`${t(SECTION_TITLES[item.section])} · ${item.count}`}
         </Txt>
       )
     return (

@@ -20,7 +20,8 @@ const LIBRARIES: [name: string, license: string][] = [
   ['Lezer parsers', 'MIT'],
   ['TweetNaCl.js', 'Unlicense'],
   ['Zustand', 'MIT'],
-  ['DM Sans', 'SIL Open Font License 1.1']
+  ['React Native SVG', 'MIT'],
+  ['IBM Plex Sans and IBM Plex Mono', 'SIL Open Font License 1.1']
 ]
 
 export default function LicensesScreen() {

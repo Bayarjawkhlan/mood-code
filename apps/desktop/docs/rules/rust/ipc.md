@@ -22,3 +22,5 @@ The frontend and Rust talk only through Tauri commands, one channel per streamin
 - Paths cross IPC as absolute strings. The frontend joins paths only with `joinPath` from `features/files/paths.ts`.
 - The CSP in `tauri.conf.json` exists because any script in the web view can call file and process commands; its
   `style-src` nonce stays off, since a nonce voids the `'unsafe-inline'` that shiki, xterm and Radix need.
+- `frame-src` allows only the `mood-preview` scheme (`workspace/preview.rs`), so a preview page in its sandboxed frame
+  cannot navigate to the web; a test there keeps it that way.

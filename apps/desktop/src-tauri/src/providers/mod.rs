@@ -1,4 +1,5 @@
 pub mod accounts;
+pub mod updates;
 pub mod usage;
 
 use std::path::{Path, PathBuf};
@@ -164,6 +165,7 @@ pub struct InstanceStatus {
     // Unix milliseconds.
     pub checked_at: i64,
     pub ollama: Option<ollama::OllamaStatus>,
+    pub update: Option<updates::CliUpdate>,
 }
 
 #[derive(Serialize, Clone, Debug)]
@@ -825,19 +827,31 @@ async fn version(runtime: &Runtime, binary: &Path) -> Option<String> {
         .or_else(|| parse_version(&String::from_utf8_lossy(&output.stderr)))
 }
 
-async fn detect(instance: Instance) -> InstanceStatus {
-    let kind = provider(instance.kind);
+fn plain_runtime(instance: &Instance) -> Runtime {
     let plain_env = instance
         .env
         .iter()
         .filter(|var| !var.secret)
         .filter_map(|var| Some((var.name.clone(), var.value.clone()?)))
         .collect();
-    let runtime = runtime_of(&instance, plain_env);
+    runtime_of(instance, plain_env)
+}
+
+fn binary_of(instance: &Instance) -> Option<PathBuf> {
+    resolve_binary(&plain_runtime(instance).program)
+}
+
+async fn detect(instance: Instance, updates: updates::CliUpdates) -> InstanceStatus {
+    let kind = provider(instance.kind);
+    let runtime = plain_runtime(&instance);
     let binary = resolve_binary(&runtime.program);
     let version = match &binary {
         Some(binary) => version(&runtime, binary).await,
         None => None,
+    };
+    let update = match (&binary, &version) {
+        (Some(binary), Some(version)) => updates.update_for(instance.kind, binary, version).await,
+        _ => None,
     };
     let env: Vec<(String, String)> = instance
         .env
@@ -860,7 +874,10 @@ async fn detect(instance: Instance) -> InstanceStatus {
         _ => None,
     };
     if let Some(ollama) = &ollama {
-        return ollama_status(&instance, binary, version, ollama.clone());
+        return InstanceStatus {
+            update,
+            ..ollama_status(&instance, binary, version, ollama.clone())
+        };
     }
     let state = if !instance.enabled {
         InstanceState::Disabled
@@ -888,6 +905,7 @@ async fn detect(instance: Instance) -> InstanceStatus {
         install_hint: kind.install_hint().to_string(),
         checked_at: now_millis(),
         ollama: None,
+        update,
     }
 }
 
@@ -928,6 +946,7 @@ fn ollama_status(
             .unwrap_or_else(|| provider(instance.kind).install_hint().to_string()),
         checked_at: now_millis(),
         ollama: Some(ollama),
+        update: None,
     }
 }
 
@@ -1029,6 +1048,7 @@ pub async fn providers_kinds() -> AppResult<Vec<KindInfo>> {
 #[tauri::command]
 pub async fn providers_detect(
     providers: State<'_, Providers>,
+    updates: State<'_, updates::CliUpdates>,
     ids: Option<Vec<String>>,
 ) -> AppResult<Vec<InstanceStatus>> {
     let instances: Vec<Instance> = providers
@@ -1038,7 +1058,7 @@ pub async fn providers_detect(
         .collect();
     let tasks: Vec<_> = instances
         .into_iter()
-        .map(|instance| tokio::spawn(detect(instance)))
+        .map(|instance| tokio::spawn(detect(instance, updates.inner().clone())))
         .collect();
     let mut statuses = Vec::with_capacity(tasks.len());
     for task in tasks {

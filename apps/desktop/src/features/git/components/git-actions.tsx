@@ -27,7 +27,9 @@ const ROW =
 
 const SHIP_ACTIONS = new Set(['commitPush', 'push', 'createPr'])
 
-export const GitActions = ({ root, className }: { root: string; className?: string }) => {
+type GitActionsProps = { root: string; projectFolder: string | null; isWorktree: boolean; className?: string }
+
+export const GitActions = ({ root, projectFolder, isWorktree, className }: GitActionsProps) => {
   const { t } = useLingui()
   const translate = useTranslate()
   const status = useGit((state) => state.status)
@@ -57,7 +59,13 @@ export const GitActions = ({ root, className }: { root: string; className?: stri
         <PopoverTrigger asChild>
           <button type='button' className={ROW} disabled={busy !== null} aria-label={t`Branch: ${branchName}`}>
             {busy?.action === 'checkout' || busy?.action === 'branch' ? <Spinner /> : <GitBranchIcon />}
-            <span className='min-w-0 flex-1 truncate'>{branch ?? t`Detached HEAD`}</span>
+            <span className='min-w-0 truncate font-mono text-[12px]'>{branch ?? t`Detached HEAD`}</span>
+            {isWorktree ? (
+              <span className='shrink-0 text-[11px] text-muted-foreground'>
+                <Trans>worktree</Trans>
+              </span>
+            ) : null}
+            <span className='flex-1' />
             {current && (current.ahead > 0 || current.behind > 0) ? (
               <span className='shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums'>
                 {current.ahead > 0 ? `↑${current.ahead}` : ''}
@@ -68,7 +76,12 @@ export const GitActions = ({ root, className }: { root: string; className?: stri
           </button>
         </PopoverTrigger>
         <PopoverContent align='start' className='w-72 gap-0 p-1'>
-          <BranchPicker root={root} onDone={() => setIsPickerOpen(false)} />
+          <BranchPicker
+            root={root}
+            projectFolder={projectFolder}
+            isWorktree={isWorktree}
+            onDone={() => setIsPickerOpen(false)}
+          />
         </PopoverContent>
       </Popover>
       <div className='flex items-center gap-0.5'>

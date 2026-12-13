@@ -9,6 +9,7 @@ import { forgetDesktop, reconnectNow } from '@/connection/session'
 import { showActions } from '@/lib/action-sheet'
 import { appear, disappear, reflow } from '@/lib/motion'
 import { useActiveDesktop, useConnection } from '@/stores/connection'
+import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 export function OfflineBanner() {
@@ -28,8 +29,7 @@ export function OfflineBanner() {
         marginTop: 12,
         padding: 14,
         gap: 10,
-        borderRadius: 18,
-        borderCurve: 'continuous',
+        borderRadius: RADIUS,
         backgroundColor: status.problem === 'unpaired' ? theme.warningSurface : theme.surfaceGroup
       }}
     >

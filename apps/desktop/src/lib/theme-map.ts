@@ -270,7 +270,7 @@ export const ui =
   }
 
 // Must match VS Code: the longest matching selector wins, then the later rule. Descendant selectors are skipped.
-export const scope =
+const scope =
   (name: string, fallback?: Resolve): Resolve =>
   (theme) => {
     let best: { length: number; foreground: string } | undefined

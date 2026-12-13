@@ -5,10 +5,12 @@ import { Alert, Pressable, TextInput, View } from 'react-native'
 import { useLingui } from '@lingui/react/macro'
 import type { QuestionPrompt, QuestionView } from '@mood-code/protocol'
 
+import { Button } from '@/components/button'
 import { Icon } from '@/components/icon'
 import { Txt } from '@/components/text'
 import { errorMessage, request } from '@/connection/session'
 import { FONTS } from '@/theme/fonts'
+import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 type Entry = { picked: number[]; text: string }
@@ -58,8 +60,7 @@ function OptionRow({
         gap: 10,
         alignItems: 'flex-start',
         padding: 10,
-        borderRadius: 12,
-        borderCurve: 'continuous',
+        borderRadius: RADIUS,
         backgroundColor: selected ? theme.selected : 'transparent',
         opacity: pressed ? 0.7 : 1
       })}
@@ -68,7 +69,7 @@ function OptionRow({
         style={{
           width: 22,
           height: 22,
-          borderRadius: multiSelect ? 6 : 11,
+          borderRadius: multiSelect ? RADIUS : 11,
           alignItems: 'center',
           justifyContent: 'center',
           backgroundColor: selected ? theme.tint : 'transparent',
@@ -130,8 +131,7 @@ export function QuestionCard({ threadId, question }: { threadId: string; questio
     <View
       style={{
         backgroundColor: theme.warningSurface,
-        borderRadius: 22,
-        borderCurve: 'continuous',
+        borderRadius: RADIUS,
         padding: 16,
         gap: 14
       }}
@@ -177,8 +177,7 @@ export function QuestionCard({ threadId, question }: { threadId: string; questio
                 maxHeight: 120,
                 paddingHorizontal: 12,
                 paddingVertical: 10,
-                borderRadius: 12,
-                borderCurve: 'continuous',
+                borderRadius: RADIUS,
                 backgroundColor: theme.background,
                 color: theme.text,
                 fontFamily: FONTS.regular,
@@ -188,23 +187,7 @@ export function QuestionCard({ threadId, question }: { threadId: string; questio
           </View>
         )
       })}
-      <Pressable
-        onPress={() => void submit()}
-        disabled={!complete || sending}
-        accessibilityRole='button'
-        style={({ pressed }) => ({
-          height: 42,
-          borderRadius: 21,
-          alignItems: 'center',
-          justifyContent: 'center',
-          backgroundColor: theme.tint,
-          opacity: !complete || sending ? 0.5 : pressed ? 0.75 : 1
-        })}
-      >
-        <Txt variant='meta' weight='semibold' color={theme.onTint}>
-          {t`Submit`}
-        </Txt>
-      </Pressable>
+      <Button label={t`Submit`} kind='primary' fill disabled={!complete || sending} onPress={() => void submit()} />
     </View>
   )
 }

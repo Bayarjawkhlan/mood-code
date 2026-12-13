@@ -5,6 +5,7 @@ import { parseCustomFormatters, parseFormatterTools } from '@/features/formatter
 import type { ModelChoice } from '@/features/models/types'
 import { MAX_SOUND_VOLUME, NOTIFICATION_SOUNDS } from '@/features/notifications/constants'
 import { migrateNotificationMode } from '@/features/notifications/rules'
+import { parseSidebarItems } from '@/features/sidebar/nav'
 import { parseScmProviders } from '@/features/source-control/store'
 import { parseUserThemes } from '@/features/themes/utils'
 import {
@@ -32,6 +33,7 @@ import {
   KEEP_LOADED_OPTIONS,
   LANGUAGE_OPTIONS,
   LEGACY_ACCESS,
+  LEGACY_DEFAULT_FONTS,
   OPTION_AS_ALT_OPTIONS,
   PAGE_LINKS,
   QUIT_OPTIONS,
@@ -68,7 +70,7 @@ export const navGroups = () =>
   SETTINGS_SECTIONS.reduce<Array<{ label: SectionEntry['group']; sections: Array<SectionEntry> }>>(
     (groups, section) => {
       const last = groups.at(-1)
-      if (last && last.label.id === section.group.id) last.sections.push(section)
+      if (last && last.label?.id === section.group?.id) last.sections.push(section)
       else groups.push({ label: section.group, sections: [section] })
       return groups
     },
@@ -130,8 +132,6 @@ export const restoreSectionDefaults = (id: SettingsSection) => {
   update(pick(DEFAULT_SETTINGS, fields))
   const section = translate(getSection(id).label)
   toast(t`${section} settings restored to defaults`, {
-    // The open dialog sets pointer-events: none on <body>, which the toaster inherits.
-    className: 'pointer-events-auto',
     action: { label: t`Undo`, onClick: () => useSettings.getState().update(previous) }
   })
 }
@@ -300,12 +300,13 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
         : DEFAULT_SETTINGS.worktreeInactiveDays,
     subThreadsMax: clampSubThreadsMax(stored.subThreadsMax),
     subThreadDepth: clampSubThreadDepth(stored.subThreadDepth),
-    codeFontFamily: font || DEFAULT_CODE_FONT,
-    interfaceFontFamily: uiFont || DEFAULT_INTERFACE_FONT,
+    codeFontFamily: font && !LEGACY_DEFAULT_FONTS.includes(font) ? font : DEFAULT_CODE_FONT,
+    interfaceFontFamily: uiFont && !LEGACY_DEFAULT_FONTS.includes(uiFont) ? uiFont : DEFAULT_INTERFACE_FONT,
     userThemes: parseUserThemes(stored.userThemes),
     customFormatters: parseCustomFormatters(stored.customFormatters),
     disabledFormatters: parseFormatterTools(stored.disabledFormatters),
-    scmProviders: parseScmProviders(stored.scmProviders)
+    scmProviders: parseScmProviders(stored.scmProviders),
+    sidebarItems: parseSidebarItems(stored.sidebarItems)
   } satisfies Partial<Settings>
 }
 

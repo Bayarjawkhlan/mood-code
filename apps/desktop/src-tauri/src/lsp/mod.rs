@@ -444,7 +444,7 @@ pub async fn lsp_start(
     }
     let locator = Locator::new(crate::plugins::plugins_dir(&app)?);
     let launch = match servers::plan(&locator, plugin, server_id, Path::new(&root)).await? {
-        servers::Plan::Ready(launch) => launch,
+        servers::Plan::Ready(launch) => *launch,
         servers::Plan::NoNode => return Ok(LspStart::NoNode),
     };
     let running = spawn_server(

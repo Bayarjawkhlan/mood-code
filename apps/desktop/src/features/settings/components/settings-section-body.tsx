@@ -9,12 +9,15 @@ import { KeybindingsSection } from '@/features/shortcuts/components/keybindings-
 import { SimulatorsSection } from '@/features/simulators/components/simulators-section'
 import { SourceControlSection } from '@/features/source-control/components/source-control-section'
 import { ClearHistoryButton } from '@/features/terminal/components/clear-history-button'
+import { ThemePicker } from '@/features/themes/components/theme-picker'
 import { AboutSection } from '@/features/updates/components/about-section'
 import { openUsageDashboard } from '@/features/usage/utils'
 import { ChartAreaIcon } from 'lucide-react'
+import { NOTIFICATION_RINGS } from '../constants'
 import type { SettingsRowDef, SettingsSectionDef } from '../types'
 import { componentOf } from '../utils'
 import { ArchiveSection } from './archive-section'
+import { NotificationEvents } from './notification-events'
 import { PermissionsSection } from './permissions-section'
 import { ProjectsSection } from './projects-section'
 import { ProvidersSection } from './providers-section'
@@ -28,6 +31,8 @@ type SettingsSectionBodyProps = {
   rows?: ReadonlyArray<SettingsRowDef>
 }
 
+const isEventRow = (row: SettingsRowDef) => NOTIFICATION_RINGS.some((entry) => entry.field === row.field)
+
 export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps) => {
   const { t } = useLingui()
 
@@ -40,7 +45,7 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       return <ProvidersSection />
     case 'voice':
       return (
-        <div className='flex flex-col gap-6'>
+        <div className='flex flex-col gap-8'>
           <VoiceModelsCard />
           <SettingsCard rows={section.rows} />
         </div>
@@ -73,16 +78,26 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       return <AboutSection rows={section.rows} />
     case 'notifications':
       return (
-        <SettingsCard rows={section.rows}>
-          <TestNotificationRow />
-        </SettingsCard>
+        <div className='flex flex-col gap-8'>
+          <NotificationEvents rows={section.rows.filter(isEventRow)} />
+          <SettingsCard rows={section.rows.filter((row) => !isEventRow(row))}>
+            <TestNotificationRow />
+          </SettingsCard>
+        </div>
+      )
+    case 'appearance':
+      return (
+        <div className='flex flex-col gap-8'>
+          <ThemePicker id='setting-theme' describedBy='setting-theme-label' />
+          <SettingsCard rows={section.rows.filter((row) => row.field !== 'theme')} />
+        </div>
       )
     case 'usage':
       return (
         <>
-          <div className='rounded-lg border bg-card'>
+          <div className='rounded-sm border border-line'>
             <UsageList />
-            <div className='border-t p-2'>
+            <div className='border-t border-line p-2'>
               <Button variant='ghost' size='sm' className='text-[13px]' onClick={openUsageDashboard}>
                 <ChartAreaIcon data-icon='inline-start' />
                 <Trans>Open usage dashboard</Trans>
@@ -94,7 +109,7 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       )
     case 'terminal':
       return (
-        <div className='flex flex-col gap-6'>
+        <div className='flex flex-col gap-8'>
           <SettingsCard rows={section.rows.filter((row) => !row.group)}>
             <SettingsRowFrame
               id='terminal-history'

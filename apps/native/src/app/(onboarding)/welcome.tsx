@@ -8,14 +8,15 @@ import { router } from 'expo-router'
 import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { Button } from '@/components/button'
 import { Icon } from '@/components/icon'
-import { PillButton } from '@/components/state-view'
 import { Txt } from '@/components/text'
 import { MOCK_DESKTOP } from '@/dev/flag'
 import { linkProblemMessage, stagePairLink } from '@/features/pairing/pending-link'
 import { appear, disappear } from '@/lib/motion'
 import { useConnection } from '@/stores/connection'
 import { FONTS } from '@/theme/fonts'
+import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 const MARK = require('../../../assets/mark.png') as number
@@ -34,7 +35,7 @@ function Step({ number, text }: { number: number; text: string }) {
           justifyContent: 'center'
         }}
       >
-        <Txt variant='caption' weight='bold' tone='secondary'>
+        <Txt variant='caption' weight='semibold' tone='secondary'>
           {number}
         </Txt>
       </View>
@@ -90,7 +91,7 @@ export default function WelcomeScreen() {
     >
       <View style={{ alignItems: 'center', gap: 14 }}>
         <Image source={MARK} style={{ width: 96, height: 96 }} accessibilityIgnoresInvertColors />
-        <Txt variant='stateTitle' weight='bold' style={{ fontSize: 28, lineHeight: 34 }}>
+        <Txt variant='stateTitle' weight='semibold' style={{ fontSize: 28, lineHeight: 34 }}>
           Mood Code
         </Txt>
         <Txt tone='secondary' style={{ textAlign: 'center' }}>
@@ -133,7 +134,7 @@ export default function WelcomeScreen() {
               selectionColor={theme.tint}
               style={{
                 height: 50,
-                borderRadius: 25,
+                borderRadius: RADIUS,
                 paddingHorizontal: 18,
                 backgroundColor: theme.surfaceGroup,
                 color: theme.text,
@@ -148,7 +149,7 @@ export default function WelcomeScreen() {
                 </Txt>
               </Animated.View>
             ) : null}
-            <PillButton
+            <Button
               label={t`Pair with this link`}
               kind='primary'
               grow
@@ -157,7 +158,7 @@ export default function WelcomeScreen() {
             />
           </Animated.View>
         ) : null}
-        <PillButton
+        <Button
           label={t`Scan QR code`}
           kind={manual ? 'secondary' : 'primary'}
           grow
@@ -165,11 +166,11 @@ export default function WelcomeScreen() {
         />
         {manual ? null : (
           <Animated.View exiting={disappear}>
-            <PillButton label={t`Paste link`} grow onPress={() => void pasteLink()} />
+            <Button label={t`Paste link`} grow onPress={() => void pasteLink()} />
           </Animated.View>
         )}
-        {MOCK_DESKTOP ? <PillButton label={t`Use the demo desktop`} grow onPress={() => void pairDemo()} /> : null}
-        {hasDesktops ? <PillButton label={t`Cancel`} grow onPress={() => router.back()} /> : null}
+        {MOCK_DESKTOP ? <Button label={t`Use the demo desktop`} grow onPress={() => void pairDemo()} /> : null}
+        {hasDesktops ? <Button label={t`Cancel`} grow onPress={() => router.back()} /> : null}
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center', marginTop: 16 }}>
           <Icon name='shield' size={14} color={theme.textTertiary} />
           <Txt variant='caption' tone='tertiary'>

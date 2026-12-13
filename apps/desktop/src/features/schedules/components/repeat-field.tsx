@@ -7,6 +7,7 @@ import { useDateFormat } from '@/lib/dates'
 import { useTranslate } from '@/lib/i18n'
 import type { Repeat } from '@/lib/ipc'
 import { PREVIEW_REFRESH_MS, REPEAT_KINDS, WEEKDAYS } from '../constants'
+import type { RepeatKind } from '../types'
 import { formatWhen, repeatOfKind, timeValue, timeZoneName, weekdayName, withTime } from '../utils'
 import type { RepeatPreview } from '../utils'
 
@@ -14,9 +15,10 @@ type RepeatFieldProps = {
   value: Repeat
   preview: RepeatPreview
   onChange: (repeat: Repeat) => void
+  kinds?: ReadonlyArray<RepeatKind>
 }
 
-export const RepeatField = ({ value, preview, onChange }: RepeatFieldProps) => {
+export const RepeatField = ({ value, preview, onChange, kinds }: RepeatFieldProps) => {
   const { t } = useLingui()
   const translate = useTranslate()
   useDateFormat()
@@ -45,7 +47,7 @@ export const RepeatField = ({ value, preview, onChange }: RepeatFieldProps) => {
           </SelectTrigger>
           <SelectContent position='popper' align='start'>
             <SelectGroup>
-              {REPEAT_KINDS.map((option) => (
+              {REPEAT_KINDS.filter((option) => kinds?.includes(option.id) ?? true).map((option) => (
                 <SelectItem key={option.id} value={option.id} className='text-[13px]'>
                   {translate(option.label)}
                 </SelectItem>

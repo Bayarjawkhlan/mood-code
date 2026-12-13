@@ -1,7 +1,10 @@
+import type { BotSource } from '@/features/bots/types'
 import type { ModelChoice } from '@/features/models/types'
 import type { ProjectScript } from '@/features/scripts/types'
 import type {
+  Access,
   AgentKind,
+  CliSource,
   MemoryChange,
   PendingStart,
   PickReason,
@@ -61,7 +64,22 @@ export type ThreadWorktree = { base: string; branch: string; path: string | null
 
 export type PromptImage = { name: string; mediaType: string; dataBase64: string }
 
-export type Prompt = { text: string; images: Array<PromptImage> }
+// A bot chat prompt that came from outside the owner's composer. `access` caps the turn below the chat's own access;
+// `requestId` names the channel request whose reply is posted back when `reply` is set.
+export type PromptRequest = {
+  source: BotSource
+  requestId: string | null
+  requester: string | null
+  asker: 'owner' | 'asker' | null
+  access: Access | null
+  reference: string | null
+  url: string | null
+  text: string | null
+  trigger: string | null
+  reply: boolean
+}
+
+export type Prompt = { text: string; images: Array<PromptImage>; request?: PromptRequest }
 
 // `taken` is a file checkpoint from before turn snapshots, kept so older prompts can still be restored.
 export type FileSnapshot =
@@ -81,8 +99,12 @@ export type UserItem = Prompt & {
   handoff?: true
   // Sent to the agent the thread had before a hand-off; the current agent's session does not know it.
   beforeHandoff?: true
+  // Came with a session imported from another CLI; Mood Code never sent it, so rewind and fork cannot reach it.
+  imported?: true
   // A turn Mood Code started to hand sub-thread results to the agent; the results show as their own items.
   wake?: true
+  // Missing on prompts saved before send times were recorded.
+  sentAt?: number
   // How the turn this prompt started ended; missing while it runs and on turns saved before it was recorded.
   turn?: TurnRecord
 }
@@ -101,6 +123,8 @@ export type ToolItem = {
   edits?: Array<ToolEdit>
   added?: number
   removed?: number
+  // Only set while the app runs; a reload drops it, and a call still running then never finishes.
+  startedAt?: number
 }
 
 export type ThinkingItem = { id: string; kind: 'thinking'; text: string }
@@ -161,6 +185,12 @@ export type ThreadParent = {
 
 // A run is a thread a schedule started; an improve thread is the hidden one-off turn that proposes new instructions.
 export type ScheduleLink = { scheduleId: string; role: 'run' | 'improve' }
+
+// A bot's chat is hidden from the rail and tabs like a schedule run; a worker is a sub-thread of that chat and keeps
+// the channel and person its request came from (`requester` null is the owner).
+export type ThreadBot =
+  | { botId: string; role: 'chat' }
+  | { botId: string; role: 'worker'; source: BotSource; requester: string | null }
 
 export type TurnStatus = 'done' | 'failed' | 'stopped'
 
@@ -223,7 +253,13 @@ export type Thread = {
   parent?: ThreadParent
   // False when a sub-thread's result must not start a turn here; missing is on.
   wakeOnResults?: false
+  bot?: ThreadBot
+  // Set on a thread imported from another agent CLI's session; its earlier turns are history only.
+  imported?: ThreadImport
 }
+
+// `resumed` threads continue the CLI session itself (`externalId` is its id); the others start a new one.
+export type ThreadImport = { source: CliSource; sessionId: string; resumed: boolean; importedAt: number }
 
 export type NoticeAction = { kind: 'runHere' } | { kind: 'switchBack' }
 

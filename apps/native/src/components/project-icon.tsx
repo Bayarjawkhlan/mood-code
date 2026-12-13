@@ -4,6 +4,7 @@ import type { ProjectView } from '@mood-code/protocol'
 
 import { Icon } from '@/components/icon'
 import { Txt } from '@/components/text'
+import { RADIUS } from '@/theme/identity'
 import { PROJECT_COLORS } from '@/theme/palette'
 import { useTheme } from '@/theme/use-theme'
 
@@ -18,15 +19,14 @@ export function ProjectIcon({ project, size = 16 }: { project: ProjectView | und
       style={{
         width: size,
         height: size,
-        borderRadius: size * 0.26,
-        borderCurve: 'continuous',
+        borderRadius: RADIUS,
         backgroundColor: background,
         alignItems: 'center',
         justifyContent: 'center'
       }}
     >
       <Txt
-        weight='bold'
+        weight='semibold'
         color='#FFFFFF'
         style={{ fontSize: size * (letters.length > 1 ? 0.42 : 0.56), lineHeight: size * 0.6, letterSpacing: -0.2 }}
       >

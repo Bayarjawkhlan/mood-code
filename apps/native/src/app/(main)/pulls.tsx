@@ -8,10 +8,11 @@ import { router, useFocusEffect } from 'expo-router'
 import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { Button } from '@/components/button'
 import { FilterMenu, type FilterOption } from '@/components/filter-menu'
 import { GlassCapsule } from '@/components/glass'
 import { Icon } from '@/components/icon'
-import { PillButton, StateView } from '@/components/state-view'
+import { StateView } from '@/components/state-view'
 import { StatusCapsule } from '@/components/status-capsule'
 import { Txt } from '@/components/text'
 import { Wordmark } from '@/components/wordmark'
@@ -253,7 +254,7 @@ export default function PullsScreen() {
         title={t`No matching pull requests`}
         message={t`Pull requests from the selected environments' projects appear here.`}
       >
-        {filtered ? <PillButton label={t`Clear filters`} onPress={() => setFilters(DEFAULT_FILTERS)} /> : null}
+        {filtered ? <Button label={t`Clear filters`} onPress={() => setFilters(DEFAULT_FILTERS)} /> : null}
       </StateView>
     )
   }

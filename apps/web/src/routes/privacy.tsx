@@ -8,21 +8,16 @@ const Privacy = () => (
   <article className='py-16 md:py-24'>
     <div className='wrap'>
       <header className='max-w-3xl'>
-        <p className='enter font-mono text-sm font-medium text-orange'>Privacy policy</p>
-        <h1
-          className='mt-4 enter text-5xl font-semibold tracking-[-0.045em] text-white md:text-6xl'
-          style={{ animationDelay: '60ms' }}
-        >
-          Privacy policy for the Mood Code desktop app
-        </h1>
-        <p className='mt-4 enter text-sm text-muted-foreground' style={{ animationDelay: '120ms' }}>
+        <p className='label'>Privacy policy</p>
+        <h1 className='mt-4 heading sm:text-[3.25rem]'>Privacy policy for the Mood Code desktop app</h1>
+        <p className='mt-4 text-sm text-muted-foreground'>
           Last updated <time dateTime={UPDATED}>{UPDATED_LABEL}</time>
         </p>
       </header>
 
       <div className='prose-page mt-10 max-w-3xl'>
-        <div className='rounded-3xl border bg-surface p-6'>
-          <p className='!mb-0 !max-w-none text-white'>
+        <div className='rounded-xs border bg-surface p-6'>
+          <p className='!mb-0 !max-w-none text-foreground'>
             Mood Code has no account, no analytics, no telemetry, no crash reporting and no server of its own. Your
             code, prompts and threads stay on your computer, except where you send them to a service you chose, such as
             the agent CLI you run. The project never receives them.

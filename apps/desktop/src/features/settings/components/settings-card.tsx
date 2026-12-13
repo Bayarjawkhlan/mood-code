@@ -15,17 +15,24 @@ type SettingsRowFrameProps = {
 }
 
 export const SettingsRowFrame = ({ id, title, description, stacked = false, children }: SettingsRowFrameProps) => (
-  <div className={cn('flex min-h-14 px-4 py-3', stacked ? 'flex-col gap-3' : 'items-center gap-6')}>
-    <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-      <label htmlFor={id} className='text-[13px] leading-5 text-foreground'>
+  <div className={cn('flex min-h-16 border-b border-line py-3.5', stacked ? 'flex-col gap-3' : 'items-center gap-8')}>
+    <div className='flex min-w-0 flex-1 flex-col gap-1'>
+      <label id={`${id}-label`} htmlFor={id} className='text-[13.5px] leading-5 font-medium text-foreground'>
         {title}
       </label>
-      <div id={`${id}-description`} className='text-xs leading-4 text-pretty text-muted-foreground'>
+      <div id={`${id}-description`} className='text-[12.5px] leading-4.5 text-pretty text-muted-foreground'>
         {description}
       </div>
     </div>
     <div className={cn('flex', stacked ? 'w-full' : 'shrink-0 justify-end')}>{children}</div>
   </div>
+)
+
+export const SettingsGroupHeading = ({ children }: { children: ReactNode }) => (
+  <h3 className='flex items-center gap-3 pb-1'>
+    <span className='label'>{children}</span>
+    <span aria-hidden className='h-px flex-1 bg-line' />
+  </h3>
 )
 
 const SettingsRow = ({ row }: { row: SettingsRowDef }) => {
@@ -52,34 +59,20 @@ type SettingsCardProps = { rows: ReadonlyArray<SettingsRowDef>; children?: React
 export const SettingsCard = ({ rows, children }: SettingsCardProps) => {
   const translate = useTranslate()
   const groups = rowGroups(rows)
-  if (groups.length <= 1 && !groups[0]?.label) {
-    return (
-      <div className='divide-y rounded-lg border bg-card'>
-        {rows.map((row) => (
-          <SettingsRow key={row.field} row={row} />
-        ))}
-        {children}
-      </div>
-    )
-  }
   return (
-    <div className='flex flex-col gap-6'>
+    <div className='flex flex-col gap-8'>
       {groups.map((group, index) => (
         <section
           key={group.label?.id ?? index}
           aria-label={group.label ? translate(group.label) : undefined}
-          className='flex flex-col gap-2'
+          className='flex flex-col'
         >
-          {group.label ? (
-            <h3 className='px-4 text-[13px] font-medium text-muted-foreground'>{translate(group.label)}</h3>
-          ) : null}
-          {group.note ? <p className='px-4 text-xs text-muted-foreground'>{translate(group.note)}</p> : null}
-          <div className='divide-y rounded-lg border bg-card'>
-            {group.rows.map((row) => (
-              <SettingsRow key={row.field} row={row} />
-            ))}
-            {index === groups.length - 1 ? children : null}
-          </div>
+          {group.label ? <SettingsGroupHeading>{translate(group.label)}</SettingsGroupHeading> : null}
+          {group.note ? <p className='pt-1 text-[12.5px] text-muted-foreground'>{translate(group.note)}</p> : null}
+          {group.rows.map((row) => (
+            <SettingsRow key={row.field} row={row} />
+          ))}
+          {index === groups.length - 1 ? children : null}
         </section>
       ))}
     </div>

@@ -36,10 +36,10 @@ export const ProjectWorktreesGroup = ({ project }: ProjectWorktreesGroupProps) =
   const id = (name: string) => `project-worktree-${name}`
   return (
     <section className='flex flex-col gap-2'>
-      <h3 className='px-4 text-xs font-medium text-muted-foreground'>
+      <h3 className='label'>
         <Trans>Worktrees</Trans>
       </h3>
-      <div className='divide-y rounded-lg border bg-card'>
+      <div className='settings-rows'>
         <SettingsRowFrame
           id={id('default')}
           title={t`Start new threads in a worktree`}

@@ -16,3 +16,6 @@ export type BranchGuard = { plan: CommitPlan; branch: string }
 export type ChangeGroup = 'staged' | 'unstaged'
 
 export type ChangedFile = { path: string; letter: string; change: GitChange }
+
+// Where a local branch is checked out, seen from the folder the list is for.
+export type BranchPlace = 'here' | 'projectFolder' | 'otherWorktree' | null

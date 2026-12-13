@@ -1,8 +1,9 @@
 import { msg, t } from '@lingui/core/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import { toast } from 'sonner'
-import { useSettings, useSettingsDialog } from '@/features/settings/store'
+import { useSettings, useSettingsPage } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
+import { leaveFullPage } from '@/features/shell/utils'
 import { registerCommands } from '@/features/shortcuts/store'
 import { commandTabKey, openCommandTab } from '@/features/terminal/utils'
 import { translate } from '@/lib/i18n'
@@ -190,7 +191,7 @@ const runInTerminal = (title: string, command: string) => {
     if (activity === 'exited' || (activity === 'idle' && sawRunning)) void loadSimulators()
   })
   useLayout.getState().setTerminalOpen(true)
-  useSettingsDialog.getState().close()
+  leaveFullPage()
   useSimulators.getState().setPickerOpen(false)
 }
 
@@ -208,7 +209,7 @@ export const openSimulatorPicker = () => {
 
 export const openSimulatorSettings = () => {
   useSimulators.getState().setPickerOpen(false)
-  useSettingsDialog.getState().open('simulators')
+  useSettingsPage.getState().open('simulators')
 }
 
 registerCommands([

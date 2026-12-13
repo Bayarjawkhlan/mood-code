@@ -10,7 +10,6 @@ import { useFiles } from '@/features/files/store'
 import { BranchGuardDialog } from '@/features/git/components/branch-guard-dialog'
 import { CommitDialog } from '@/features/git/components/commit-dialog'
 import { useGit } from '@/features/git/store'
-import { PullRequestsDialog } from '@/features/pull-requests/components/pull-requests-dialog'
 import { RightSidebar } from '@/features/right-sidebar/components/right-sidebar'
 import { useSettings } from '@/features/settings/store'
 import { PanelToggles } from '@/features/shell/components/panel-toggles'
@@ -22,7 +21,7 @@ import { ShortcutHandler } from '@/features/shortcuts/components/shortcut-handle
 import { TerminalPanel } from '@/features/terminal/components/terminal-panel'
 import { watchTerminalFocus } from '@/features/terminal/utils'
 import { useActiveLocation } from '@/features/workspace/utils'
-import { forwardSettingsToMain, syncAcrossWindows } from '../utils'
+import { syncAcrossWindows } from '../utils'
 import { CloseWindowGuard } from './close-window-guard'
 
 export const IdeWorkbench = () => {
@@ -45,8 +44,6 @@ export const IdeWorkbench = () => {
   const terminalRef = usePanelRef()
 
   useEffect(() => syncAcrossWindows(), [])
-
-  useEffect(() => forwardSettingsToMain(), [])
 
   useEffect(() => watchTerminalFocus(), [])
 
@@ -150,7 +147,6 @@ export const IdeWorkbench = () => {
         </>
       )}
       <CommandPalette />
-      <PullRequestsDialog />
       <CloseWindowGuard />
     </>
   )

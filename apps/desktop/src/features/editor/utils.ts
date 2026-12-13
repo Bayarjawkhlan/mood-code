@@ -478,8 +478,9 @@ const editingExtensions = (tabId: string, onChange: (update: ViewUpdate) => void
 export const plainEditorExtensions = (
   fontSize: number,
   wrap: boolean,
-  onChange: (update: ViewUpdate) => void
-): Extension => [viewExtensions(fontSize, wrap, false), editingKeys(onChange)]
+  onChange: (update: ViewUpdate) => void,
+  showLineNumbers = false
+): Extension => [viewExtensions(fontSize, wrap, showLineNumbers), editingKeys(onChange)]
 
 const revealRange = (path: string, { start, end }: LspRange) =>
   revealInFile(path, {

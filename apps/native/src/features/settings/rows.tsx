@@ -8,6 +8,7 @@ import * as Haptics from 'expo-haptics'
 import { Icon, type IconName } from '@/components/icon'
 import { NativeSwitch } from '@/components/native-controls'
 import { Txt } from '@/components/text'
+import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 export function Notice({ title, message }: { title: string; message: string }) {
@@ -19,13 +20,12 @@ export function Notice({ title, message }: { title: string; message: string }) {
         marginTop: 8,
         padding: 20,
         gap: 6,
-        borderRadius: 22,
-        borderCurve: 'continuous',
+        borderRadius: RADIUS,
         borderWidth: 1,
         borderColor: theme.rule
       }}
     >
-      <Txt weight='bold'>{title}</Txt>
+      <Txt weight='semibold'>{title}</Txt>
       <Txt variant='meta' tone='secondary'>
         {message}
       </Txt>

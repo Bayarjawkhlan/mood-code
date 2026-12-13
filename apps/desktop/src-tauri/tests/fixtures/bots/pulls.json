@@ -1,0 +1,56 @@
+[
+ {
+  "url": "https://api.github.com/repos/rs/cors/pulls/216",
+  "id": 6216,
+  "html_url": "https://github.com/rs/cors/pull/216",
+  "number": 216,
+  "state": "open",
+  "title": "Rate limit the preflight cache",
+  "user": {
+   "login": "ana-k",
+   "id": 1,
+   "type": "User",
+   "site_admin": false,
+   "html_url": "https://github.com/ana-k"
+  },
+  "body": "Fixes #200. @moss can you review?",
+  "draft": false,
+  "created_at": "2026-12-12T06:11:00Z",
+  "updated_at": "2026-12-12T06:12:00Z",
+  "head": {
+   "ref": "ana/preflight",
+   "sha": "a1b2c3d4"
+  },
+  "base": {
+   "ref": "main",
+   "sha": "0f0f0f0f"
+  }
+ },
+ {
+  "url": "https://api.github.com/repos/rs/cors/pulls/217",
+  "id": 6217,
+  "html_url": "https://github.com/rs/cors/pull/217",
+  "number": 217,
+  "state": "open",
+  "title": "Docs",
+  "user": {
+   "login": "tomasz",
+   "id": 1,
+   "type": "User",
+   "site_admin": false,
+   "html_url": "https://github.com/tomasz"
+  },
+  "body": null,
+  "draft": false,
+  "created_at": "2026-12-12T06:20:00Z",
+  "updated_at": "2026-12-12T06:20:00Z",
+  "head": {
+   "ref": "docs",
+   "sha": "b2"
+  },
+  "base": {
+   "ref": "v2",
+   "sha": "c3"
+  }
+ }
+]

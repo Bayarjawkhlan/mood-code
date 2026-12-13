@@ -8,11 +8,12 @@ import * as Haptics from 'expo-haptics'
 import { router, useLocalSearchParams } from 'expo-router'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { Button } from '@/components/button'
 import { GlassCircle } from '@/components/glass'
 import { GroupCard, SectionHeader } from '@/components/grouped'
 import { Icon } from '@/components/icon'
 import { SheetHeader } from '@/components/sheet-header'
-import { PillButton, StateView } from '@/components/state-view'
+import { StateView } from '@/components/state-view'
 import { Txt } from '@/components/text'
 import { commitChanges, generateCommitMessage, loadGitStatus } from '@/features/git/actions'
 import { ChangeRow } from '@/features/git/change-row'
@@ -21,6 +22,7 @@ import { useConnection } from '@/stores/connection'
 import { useGitStatus } from '@/stores/git'
 import { useThread } from '@/stores/threads'
 import { FONTS } from '@/theme/fonts'
+import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 const PLANS: readonly GitCommitPlan[] = ['commit', 'commitPush', 'createPr']
@@ -147,8 +149,7 @@ export default function CommitSheet() {
                   minHeight: 96,
                   maxHeight: 220,
                   padding: 14,
-                  borderRadius: 18,
-                  borderCurve: 'continuous',
+                  borderRadius: RADIUS,
                   backgroundColor: theme.surfaceGroup,
                   color: theme.text,
                   fontFamily: FONTS.mono,
@@ -181,7 +182,7 @@ export default function CommitSheet() {
             </View>
             <View style={{ paddingHorizontal: 20 }}>
               {buttons.map((next, index) => (
-                <PillButton
+                <Button
                   key={next}
                   label={label(next)}
                   kind={index === 0 ? 'primary' : 'secondary'}

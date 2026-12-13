@@ -200,7 +200,7 @@ export const PromptRail = ({ items, scrollRef, onJump }: PromptRailProps) => {
         ref={railRef}
         type='button'
         aria-label={t`Jump to prompt: ${jumpTarget}`}
-        className="pointer-events-auto absolute top-1/2 -translate-y-1/2 cursor-pointer rounded-sm before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+        className="pointer-events-auto absolute top-1/2 -translate-y-1/2 cursor-pointer rounded-sm opacity-0 transition-opacity duration-150 group-hover/chat:opacity-100 before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
         style={{
           left: isWide ? 12 : 2,
           width: isWide ? 32 : 12,
@@ -222,7 +222,7 @@ export const PromptRail = ({ items, scrollRef, onJump }: PromptRailProps) => {
               key={mark.id ?? index}
               aria-hidden
               className={cn(
-                'absolute left-0 h-0.5 w-6 origin-left -translate-y-1/2 rounded-full transition-[scale,background-color] duration-150',
+                'absolute left-0 h-0.5 w-6 origin-left -translate-y-1/2 transition-[scale,background-color] duration-150',
                 mark.current ? 'bg-foreground' : mark.lit ? 'bg-foreground/45' : 'bg-muted-foreground/35',
                 distance === null
                   ? mark.current

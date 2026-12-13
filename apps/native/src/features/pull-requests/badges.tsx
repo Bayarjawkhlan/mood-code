@@ -15,6 +15,7 @@ import type {
 import { Icon, type IconName } from '@/components/icon'
 import { Txt } from '@/components/text'
 import { readableTextOn } from '@/lib/color'
+import { RADIUS } from '@/theme/identity'
 import type { Palette } from '@/theme/palette'
 import { useTheme } from '@/theme/use-theme'
 
@@ -100,8 +101,7 @@ export function StateBadge({ state }: { state: PullRequestState }) {
         gap: 4,
         paddingHorizontal: 10,
         height: 26,
-        borderRadius: 13,
-        borderCurve: 'continuous',
+        borderRadius: RADIUS,
         backgroundColor: color
       }}
     >
@@ -142,9 +142,15 @@ export function LabelChip({ label }: { label: PullRequestLabel }) {
   const color = /^[0-9a-f]{6}$/i.test(label.color) ? `#${label.color}` : '#8E8E93'
   return (
     <View
-      style={{ paddingHorizontal: 8, height: 20, borderRadius: 10, justifyContent: 'center', backgroundColor: color }}
+      style={{
+        paddingHorizontal: 8,
+        height: 20,
+        borderRadius: RADIUS,
+        justifyContent: 'center',
+        backgroundColor: color
+      }}
     >
-      <Txt variant='badge' weight='medium' color={readableTextOn(color)} numberOfLines={1}>
+      <Txt variant='caption' weight='medium' color={readableTextOn(color)} numberOfLines={1}>
         {label.name}
       </Txt>
     </View>

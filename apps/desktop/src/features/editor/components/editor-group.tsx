@@ -1,11 +1,8 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useRef } from 'react'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
-import { PanelToggles } from '@/features/shell/components/panel-toggles'
-import { useToggleSpot } from '@/features/shell/utils'
 import { ComboKeys } from '@/features/shortcuts/components/combo-keys'
 import { useCommandKeys } from '@/features/shortcuts/store'
-import { isIdeWindow } from '@/lib/window'
 import { CodeIcon } from 'lucide-react'
 import { useEditor } from '../store'
 import { CodeEditor } from './code-editor'
@@ -19,10 +16,7 @@ export const EditorGroup = ({ groupId }: EditorGroupProps) => {
   const group = useEditor((state) => state.groups.find((item) => item.id === groupId))
   const isFocused = useEditor((state) => state.focusedGroupId === groupId)
   const focusGroup = useEditor((state) => state.focusGroup)
-  const isRightmost = useEditor((state) => state.groups.at(-1)?.id === groupId)
   const quickOpenKeys = useCommandKeys('editor.quickOpen')
-
-  const toggleSpot = useToggleSpot()
 
   const sectionRef = useRef<HTMLElement>(null)
 
@@ -40,7 +34,6 @@ export const EditorGroup = ({ groupId }: EditorGroupProps) => {
   if (!group) return null
 
   const activeTab = group.tabs.find((tab) => tab.id === group.activeId)
-  const hasToggles = !isIdeWindow && isRightmost && toggleSpot === 'editor'
   return (
     <section
       ref={sectionRef}
@@ -51,9 +44,8 @@ export const EditorGroup = ({ groupId }: EditorGroupProps) => {
       onFocusCapture={handleFocus}
       className='flex h-full min-w-0 flex-col bg-background outline-none'
     >
-      {group.tabs.length > 0 || hasToggles ? (
+      {group.tabs.length > 0 ? (
         <div className='flex h-9 shrink-0 items-stretch bg-sidebar select-none'>
-          {/* Tabs scroll under the toggles, which never move off the row. */}
           <div
             data-tab-row={groupId}
             className='flex min-w-0 flex-1 [scrollbar-width:none] items-stretch overflow-x-auto'
@@ -69,7 +61,6 @@ export const EditorGroup = ({ groupId }: EditorGroupProps) => {
             ))}
             <div className='min-w-4 flex-1 border-b' />
           </div>
-          {hasToggles ? <PanelToggles className='border-b px-1.5' /> : null}
         </div>
       ) : null}
       {activeTab?.kind === 'diff' ? (

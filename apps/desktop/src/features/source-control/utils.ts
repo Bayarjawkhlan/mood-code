@@ -3,8 +3,9 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import { toast } from 'sonner'
 import { useGit } from '@/features/git/store'
 import { refreshAll } from '@/features/git/utils'
-import { useSettings, useSettingsDialog } from '@/features/settings/store'
+import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
+import { leaveFullPage } from '@/features/shell/utils'
 import { useTerminals } from '@/features/terminal/store'
 import { commandTabKey, openCommandTab } from '@/features/terminal/utils'
 import type { PaneActivity } from '@/features/terminal/utils'
@@ -80,7 +81,7 @@ export const showInstallTerminal = (target: InstallTarget) => {
   const terminals = useTerminals.getState()
   if (tabId && terminals.tabs.some((tab) => tab.id === tabId)) terminals.setActiveTab(tabId)
   useLayout.getState().setTerminalOpen(true)
-  useSettingsDialog.getState().close()
+  leaveFullPage()
 }
 
 // Install, then switch on: the provider turns on only once its CLI is found.
@@ -138,7 +139,7 @@ export const signInProvider = (provider: ScmProvider) => {
     if (activity === 'running') sawRunning = true
     if (activity === 'exited' || (activity === 'idle' && sawRunning)) void loadProvider(provider)
   })
-  useSettingsDialog.getState().close()
+  leaveFullPage()
 }
 
 export const checkGitAgain = async () => {

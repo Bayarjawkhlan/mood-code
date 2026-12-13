@@ -82,7 +82,7 @@ export const SourceControlSection = ({ rows }: { rows: ReadonlyArray<SettingsRow
           </IconTooltip>
         }
       >
-        <div className='divide-y rounded-lg border bg-card'>
+        <div className='settings-rows'>
           <GitRow />
         </div>
       </Group>
@@ -91,7 +91,7 @@ export const SourceControlSection = ({ rows }: { rows: ReadonlyArray<SettingsRow
         title={t`Source control providers`}
         description={t`The command-line tool Mood Code uses for each host. Switching on a missing one installs it first.`}
       >
-        <div className='divide-y rounded-lg border bg-card'>
+        <div className='settings-rows'>
           {SCM_ROWS.map((row) =>
             row === 'bitbucket' ? <BitbucketRow key={row} /> : <ProviderRow key={row} provider={row} />
           )}

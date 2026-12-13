@@ -558,7 +558,7 @@ impl Vault {
                         format!("{}-{n}", base.slug)
                     }
                 })
-                .find(|slug| !map.contains_key(slug))
+                .find(|slug| !map.contains_key(slug) && slug != crate::bots::BOTS_FOLDER)
                 .expect("an unused folder name");
             map.insert(slug.clone(), key);
             write_atomic(&file, serde_json::to_vec_pretty(&map)?.as_slice())?;

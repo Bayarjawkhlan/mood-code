@@ -10,6 +10,7 @@ type WorkspaceStore = {
   projectFilter: ProjectChoice | null
   lastThreadId: string | null
   activeProjectKey: LocationKey | null
+  locationPinned: boolean
   draftProject: ProjectChoice | null
   draftOpen: boolean
   paletteOpen: boolean
@@ -20,6 +21,8 @@ type WorkspaceStore = {
   removeProject: (id: string) => void
   setProjectFilter: (filter: ProjectChoice | null) => void
   setActiveProjectKey: (key: LocationKey | null) => void
+  pinLocation: (key: LocationKey) => void
+  followThread: (id: string) => void
   openThread: (id: string, options?: { keepActiveProject?: boolean }) => void
   setDraftProject: (choice: ProjectChoice | null) => void
   setDraftOpen: (draftOpen: boolean) => void
@@ -72,6 +75,7 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
   projectFilter: null,
   lastThreadId: null,
   activeProjectKey: null,
+  locationPinned: false,
   draftProject: null,
   draftOpen: false,
   paletteOpen: false,
@@ -106,11 +110,18 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
         projectFilter: state.projectFilter === id ? null : state.projectFilter,
         draftProject: state.draftProject === id ? null : state.draftProject,
         activeProjectKey: state.activeProjectKey === id ? null : state.activeProjectKey,
+        locationPinned: state.activeProjectKey === id ? false : state.locationPinned,
         lastThreadId: threads.some((thread) => thread.id === state.lastThreadId) ? state.lastThreadId : null
       }
     }),
   setProjectFilter: (projectFilter) => set({ projectFilter }),
   setActiveProjectKey: (activeProjectKey) => set({ activeProjectKey }),
+  pinLocation: (key) => set({ activeProjectKey: key, locationPinned: true }),
+  followThread: (id) =>
+    set((state) => {
+      const thread = state.threads.find((candidate) => candidate.id === id)
+      return { locationPinned: false, activeProjectKey: thread ? locationKeyOf(thread) : state.activeProjectKey }
+    }),
   openThread: (id, options) =>
     set((state) => {
       const thread = state.threads.find((candidate) => candidate.id === id)
@@ -119,7 +130,7 @@ export const useWorkspace = create<WorkspaceStore>()((set, get) => ({
         : state.threads
       // A remote thread's project lives on another computer, so the local panels stay where they were.
       const remote = thread?.environmentId !== undefined
-      const follows = thread !== undefined && !remote && !options?.keepActiveProject
+      const follows = thread !== undefined && !remote && !options?.keepActiveProject && !state.locationPinned
       const focus = { draftOpen: false, activeProjectKey: follows ? locationKeyOf(thread) : state.activeProjectKey }
       if (state.lastThreadId === id) return { threads, ...focus }
       const projects = remote ? state.projects : markUsed(state.projects, thread?.projectId ?? null)

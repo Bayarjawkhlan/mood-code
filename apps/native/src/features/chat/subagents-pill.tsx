@@ -9,6 +9,7 @@ import { Icon } from '@/components/icon'
 import { Txt } from '@/components/text'
 import { subagentsRunningLabel } from '@/features/threads/utils'
 import { appear, disappear } from '@/lib/motion'
+import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 const HEIGHT = 34
@@ -31,7 +32,7 @@ export function SubagentsPill({ counts, onPress }: { counts: TurnSubThreadsView;
           interactive
           style={{
             height: HEIGHT,
-            borderRadius: HEIGHT / 2,
+            borderRadius: RADIUS,
             paddingHorizontal: 14,
             flexDirection: 'row',
             alignItems: 'center',

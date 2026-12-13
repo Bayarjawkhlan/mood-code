@@ -35,7 +35,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     package: 'app.moodcode.mobile',
     adaptiveIcon: {
       foregroundImage: './assets/adaptive-icon.png',
-      backgroundColor: '#262A33'
+      backgroundColor: '#ECE9E2'
     }
   },
   // The English permission texts live in infoPlist and the constants above; these are their German versions.

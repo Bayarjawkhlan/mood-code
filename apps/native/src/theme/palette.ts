@@ -31,6 +31,16 @@ const light = {
   fileGit: '#F09265',
   fileCode: '#4B6AEA',
   shadow: '0 6px 24px rgba(0, 0, 0, 0.08), 0 1px 3px rgba(0, 0, 0, 0.06)',
+  rail: '#F4F4F5',
+  panel: '#FFFFFF',
+  raise: '#F0F0F2',
+  line: '#E4E4E7',
+  line2: '#D2D2D6',
+  fg2: '#4F4F55',
+  signal: '#4B6AEA',
+  ok: '#2F9E58',
+  warn: '#C26A0A',
+  bad: '#D93A3A',
   syntax: {
     text: '#1F2227',
     lineNumber: '#74747D',
@@ -71,7 +81,7 @@ const light = {
 
 export type Palette = Omit<typeof light, 'scheme'> & { scheme: 'light' | 'dark' }
 
-// Derived from Mood Code's default dark theme (One Dark, apps/desktop/src/styles/themes.css).
+// Fallback for a theme family that has no variant for a scheme; the families themselves are built in themes.ts.
 const dark: Palette = {
   scheme: 'dark',
   background: '#282C34',
@@ -105,6 +115,16 @@ const dark: Palette = {
   fileGit: '#F09265',
   fileCode: '#61AFEF',
   shadow: '0 6px 24px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.3)',
+  rail: '#21252B',
+  panel: '#21252B',
+  raise: '#333842',
+  line: '#3E4452',
+  line2: '#4E5565',
+  fg2: '#B4B9C3',
+  signal: '#6B9CFF',
+  ok: '#89CA78',
+  warn: '#E5C07B',
+  bad: '#E05561',
   syntax: {
     text: '#ABB2BF',
     lineNumber: '#495162',

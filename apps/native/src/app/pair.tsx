@@ -7,13 +7,14 @@ import { router } from 'expo-router'
 import Animated from 'react-native-reanimated'
 import { useSafeAreaInsets } from 'react-native-safe-area-context'
 
+import { Button } from '@/components/button'
 import { Icon } from '@/components/icon'
-import { PillButton } from '@/components/state-view'
 import { Txt } from '@/components/text'
 import { clearPairing, startPairing } from '@/connection/session'
 import { takePairLink } from '@/features/pairing/pending-link'
 import { appear, disappear } from '@/lib/motion'
 import { useConnection } from '@/stores/connection'
+import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 const MARK = require('../../assets/mark.png') as number
@@ -27,8 +28,7 @@ function Fingerprint({ value }: { value: string }) {
         gap: 6,
         paddingVertical: 18,
         paddingHorizontal: 24,
-        borderRadius: 22,
-        borderCurve: 'continuous',
+        borderRadius: RADIUS,
         backgroundColor: theme.surfaceGroup
       }}
     >
@@ -98,8 +98,7 @@ export default function PairScreen() {
             style={{
               width: 56,
               height: 56,
-              borderRadius: 16,
-              borderCurve: 'continuous',
+              borderRadius: RADIUS,
               backgroundColor: theme.surfaceGroup,
               alignItems: 'center',
               justifyContent: 'center'
@@ -110,7 +109,7 @@ export default function PairScreen() {
         </View>
         {phase === null ? (
           <>
-            <Txt variant='stateTitle' weight='bold'>
+            <Txt variant='stateTitle' weight='semibold'>
               <Trans>No pairing link</Trans>
             </Txt>
             <Txt tone='secondary' style={{ textAlign: 'center' }}>
@@ -119,14 +118,14 @@ export default function PairScreen() {
           </>
         ) : phase.kind === 'connecting' ? (
           <>
-            <Txt variant='stateTitle' weight='bold' style={{ textAlign: 'center' }}>
+            <Txt variant='stateTitle' weight='semibold' style={{ textAlign: 'center' }}>
               {machine ? t`Connecting to ${machine}` : t`Connecting to your computer`}
             </Txt>
             <ActivityIndicator color={theme.textSecondary} />
           </>
         ) : phase.kind === 'waiting' ? (
           <>
-            <Txt variant='stateTitle' weight='bold' style={{ textAlign: 'center' }}>
+            <Txt variant='stateTitle' weight='semibold' style={{ textAlign: 'center' }}>
               {machine ? t`Waiting for approval on ${machine}` : t`Waiting for approval on your computer`}
             </Txt>
             <Txt tone='secondary' style={{ textAlign: 'center' }}>
@@ -134,12 +133,12 @@ export default function PairScreen() {
             </Txt>
           </>
         ) : phase.kind === 'paired' ? (
-          <Txt variant='stateTitle' weight='bold' style={{ textAlign: 'center' }}>
+          <Txt variant='stateTitle' weight='semibold' style={{ textAlign: 'center' }}>
             {machine ? t`Paired with ${machine}` : t`Paired with your computer`}
           </Txt>
         ) : (
           <>
-            <Txt variant='stateTitle' weight='bold' style={{ textAlign: 'center' }}>
+            <Txt variant='stateTitle' weight='semibold' style={{ textAlign: 'center' }}>
               {phase.title}
             </Txt>
             <Txt tone='secondary' selectable style={{ textAlign: 'center' }}>
@@ -170,12 +169,12 @@ export default function PairScreen() {
       <View style={{ flex: 1 }} />
       {phase?.kind === 'failed' && phase.retry === 'again' && link ? (
         <Animated.View entering={appear} exiting={disappear}>
-          <PillButton label={t`Try again`} kind='primary' grow onPress={() => void startPairing(link)} />
+          <Button label={t`Try again`} kind='primary' grow onPress={() => void startPairing(link)} />
         </Animated.View>
       ) : null}
       {phase === null || phase.kind === 'failed' ? (
         <Animated.View entering={appear} exiting={disappear}>
-          <PillButton
+          <Button
             label={t`Scan a new code`}
             kind={phase?.kind === 'failed' && phase.retry === 'again' ? 'secondary' : 'primary'}
             grow
@@ -183,7 +182,7 @@ export default function PairScreen() {
           />
         </Animated.View>
       ) : null}
-      {phase?.kind !== 'paired' ? <PillButton label={t`Cancel`} grow onPress={() => router.back()} /> : null}
+      {phase?.kind !== 'paired' ? <Button label={t`Cancel`} grow onPress={() => router.back()} /> : null}
     </View>
   )
 }

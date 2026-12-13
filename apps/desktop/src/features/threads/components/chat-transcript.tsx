@@ -1,24 +1,31 @@
+import { useLingui as useLinguiContext } from '@lingui/react'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { memo, useEffect, useMemo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
-import { Button } from '@/components/ui/button'
-import { Spinner } from '@/components/ui/spinner'
+import { StatusRing } from '@/components/status-ring'
 import { ComputeNotice } from '@/features/environments/components/compute-notice'
 import { MemoryChatLine } from '@/features/memory/components/memory-chat-line'
 import { ThreadResultCard } from '@/features/orchestration/components/thread-result-card'
+import { PreviewCards } from '@/features/previews/components/preview-cards'
+import { turnPreviews } from '@/features/previews/detect'
+import type { PreviewRef } from '@/features/previews/types'
 import { PrCards } from '@/features/pull-requests/components/pr-card'
 import { PathScopeProvider } from '@/features/response-links/components/path-scope-provider'
+import { useThreadPathScope } from '@/features/response-links/utils'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
-import type { ChatItem, LinkedPullRequest, SubThread, UserItem } from '@/features/workspace/types'
+import { useCommandKeys } from '@/features/shortcuts/store'
+import { formatCombo } from '@/features/shortcuts/utils'
+import type { ChatItem, LinkedPullRequest, SubThread, ToolItem, UserItem } from '@/features/workspace/types'
 import { formatDuration } from '@/features/workspace/utils'
+import { formatClock, useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { ChevronDownIcon, GitForkIcon, Undo2Icon } from 'lucide-react'
+import { ChevronRightIcon, GitForkIcon, Undo2Icon } from 'lucide-react'
 import { snapshotRefOf } from '../snapshots'
-import { transcriptRows } from '../tool-runs'
-import type { TranscriptRow } from '../types'
-import { filterTranscript, revertBlockedReason, useSkillNames, useThreadField } from '../utils'
-import { ChatItemView } from './chat-items'
+import { formatCost, formatTimer, ledgerTurns, lineTotals, workedSummary } from '../tool-runs'
+import type { LedgerTurn, TranscriptRow } from '../types'
+import { filterTranscript, revertBlockedReason, useNow, useSkillNames, useThreadField } from '../utils'
+import { ChatItemView, PromptLine } from './chat-items'
 import { HandoffDraft } from './handoff-draft'
 import { SubThreadCard } from './sub-thread-card'
 import { SubagentGroup } from './subagent-group'
@@ -34,6 +41,9 @@ type ChatTranscriptProps = {
   canRewindChat: boolean
   onRewind?: (item: UserItem) => void
   onForkFrom?: (itemId: string) => void
+  // A bot's chat shows only some channels' turns, and a source line above each prompt.
+  turnFilter?: (prompt: UserItem | null) => boolean
+  promptHeader?: (prompt: UserItem) => ReactNode
 }
 
 export const ChatTranscript = ({
@@ -43,7 +53,9 @@ export const ChatTranscript = ({
   isRunning,
   canRewindChat,
   onRewind,
-  onForkFrom
+  onForkFrom,
+  turnFilter,
+  promptHeader
 }: ChatTranscriptProps) => {
   const { t } = useLingui()
 
@@ -52,11 +64,14 @@ export const ChatTranscript = ({
   const toolCalls = useSettings((state) => state.toolCalls)
   const pullRequests = useThreadField(threadId, 'pullRequests')
   const isGithubOn = useSettings((state) => state.scmProviders.includes('github'))
+  const { root } = useThreadPathScope(threadId)
 
-  const rows = useMemo(
-    () => transcriptRows(filterTranscript(items, toolCalls), subThreads, isRunning),
+  const turns = useMemo(
+    () => ledgerTurns(filterTranscript(items, toolCalls), subThreads, isRunning),
     [items, toolCalls, subThreads, isRunning]
   )
+  // From every item, so cards stay when Settings hides tool calls.
+  const previews = useMemo(() => turnPreviews(items, root), [items, root])
   const cardsByItem = useMemo(() => {
     const byItem = new Map<string, Array<LinkedPullRequest>>()
     if (!isGithubOn) return byItem
@@ -68,11 +83,17 @@ export const ChatTranscript = ({
   }, [pullRequests, isGithubOn])
   const rewindBlockedReason = (item: UserItem) => {
     if (isRunning) return t`Stop the current turn to rewind`
+    if (item.imported) return t`Came with the imported session`
     if (!canRewindChat) return revertBlockedReason(item.fileSnapshot)
     if (item.beforeHandoff) return t`Sent to the agent this thread had before a hand-off`
     return item.messageId === null ? t`Sent before rewinding was supported` : null
   }
-  const renderRow = (row: TranscriptRow): ReactNode => {
+  const forkBlockedReason = (item: UserItem) => {
+    if (item.imported) return t`Came with the imported session`
+    if (item.beforeHandoff) return t`Sent to the agent this thread had before a hand-off`
+    return item.messageId === null ? t`Sent before forking was supported` : null
+  }
+  const renderRow = (row: TranscriptRow, isFlat: boolean): ReactNode => {
     switch (row.kind) {
       case 'item':
         return (
@@ -80,21 +101,16 @@ export const ChatTranscript = ({
             key={row.item.id}
             threadId={threadId}
             item={row.item}
-            skillNames={skillNames}
             subThread={row.subThread}
             pullRequests={cardsByItem.get(row.item.id)}
-            rewindBlocked={row.item.kind === 'user' ? rewindBlockedReason(row.item) : null}
-            canRewindChat={canRewindChat}
-            onRewind={onRewind}
-            onForkFrom={onForkFrom}
           />
         )
       case 'run':
-        return <ToolRun key={row.id} items={row.items} />
+        return <ToolRun key={row.id} items={row.items} isFlat={isFlat} />
       case 'work':
         return (
-          <WorkFold key={row.id} durationMs={row.durationMs} costUsd={row.costUsd}>
-            {row.rows.map(renderRow)}
+          <WorkFold key={row.id} durationMs={row.durationMs} tools={row.tools}>
+            {row.rows.map((inner) => renderRow(inner, true))}
           </WorkFold>
         )
       case 'subagents': {
@@ -106,23 +122,181 @@ export const ChatTranscript = ({
       }
     }
   }
-  return <PathScopeProvider threadId={threadId}>{rows.map(renderRow)}</PathScopeProvider>
+  const shown = turnFilter ? turns.filter((turn) => turnFilter(turn.prompt)) : turns
+  return (
+    <PathScopeProvider threadId={threadId}>
+      {shown.map((turn, index) => (
+        <LedgerTurnView
+          key={turn.id}
+          turn={turn}
+          isFirst={index === 0}
+          header={turn.prompt && promptHeader ? promptHeader(turn.prompt) : null}
+          previews={turn.prompt ? previews.get(turn.prompt.id) : undefined}
+          skillNames={skillNames}
+          canRewindChat={canRewindChat}
+          rewindBlocked={turn.prompt ? rewindBlockedReason(turn.prompt) : null}
+          forkBlocked={turn.prompt ? forkBlockedReason(turn.prompt) : null}
+          onRewind={onRewind}
+          onForkFrom={onForkFrom}
+        >
+          {turn.rows.map((row) => renderRow(row, false))}
+        </LedgerTurnView>
+      ))}
+    </PathScopeProvider>
+  )
 }
 
-type ChatRowProps = {
-  threadId: string
-  item: ChatItem
+type LedgerTurnViewProps = {
+  turn: LedgerTurn
+  isFirst: boolean
+  previews: ReadonlyArray<PreviewRef> | undefined
   skillNames: ReadonlySet<string>
-  subThread: SubThread | undefined
-  // Linked pull requests whose card sits under this item.
-  pullRequests: ReadonlyArray<LinkedPullRequest> | undefined
-  rewindBlocked: string | null
   canRewindChat: boolean
+  rewindBlocked: string | null
+  forkBlocked: string | null
+  onRewind?: (item: UserItem) => void
+  onForkFrom?: (itemId: string) => void
+  header: ReactNode
+  children: ReactNode
+}
+
+const LedgerTurnView = ({
+  turn,
+  isFirst,
+  previews,
+  skillNames,
+  canRewindChat,
+  rewindBlocked,
+  forkBlocked,
+  onRewind,
+  onForkFrom,
+  header,
+  children
+}: LedgerTurnViewProps) => {
+  const { t } = useLingui()
+  useDateFormat()
+
+  const { prompt } = turn
+  const number = turn.number === null ? null : String(turn.number).padStart(2, '0')
+  const sentAt = prompt?.sentAt
+  return (
+    <section
+      aria-label={number === null ? undefined : t`Turn ${number}`}
+      className={cn(
+        'relative grid grid-cols-[52px_minmax(0,1fr)]',
+        !isFirst &&
+          'mt-6 pt-6 before:absolute before:top-0 before:right-0 before:left-[52px] before:border-t before:border-line'
+      )}
+    >
+      <div className='flex flex-col font-mono leading-6 tabular-nums'>
+        {number === null ? null : <span className='text-[12px] text-fg2'>{number}</span>}
+        {sentAt === undefined ? null : (
+          <span className='text-[10.5px] leading-3 text-muted-foreground'>{formatClock(sentAt)}</span>
+        )}
+      </div>
+      <div className='flex min-w-0 flex-col gap-2.5'>
+        {header}
+        {prompt ? <PromptLine item={prompt} skillNames={skillNames} /> : null}
+        {children}
+        {previews ? <PreviewCards previews={previews} /> : null}
+        {prompt && !turn.isRunning ? (
+          <TurnFooter
+            prompt={prompt}
+            tools={turn.tools}
+            canRewindChat={canRewindChat}
+            rewindBlocked={rewindBlocked}
+            forkBlocked={forkBlocked}
+            onRewind={onRewind}
+            onForkFrom={onForkFrom}
+          />
+        ) : null}
+      </div>
+    </section>
+  )
+}
+
+type TurnFooterProps = {
+  prompt: UserItem
+  tools: Array<ToolItem>
+  canRewindChat: boolean
+  rewindBlocked: string | null
+  forkBlocked: string | null
   onRewind?: (item: UserItem) => void
   onForkFrom?: (itemId: string) => void
 }
 
-// Memoized so a streaming flush re-renders only the row whose item changed; callers must pass stable handlers.
+const TurnFooter = ({
+  prompt,
+  tools,
+  canRewindChat,
+  rewindBlocked,
+  forkBlocked,
+  onRewind,
+  onForkFrom
+}: TurnFooterProps) => {
+  const { t } = useLingui()
+
+  const cost = prompt.turn?.costUsd ?? null
+  const totals = lineTotals(tools)
+  if (cost === null && totals === null && !onRewind && !onForkFrom) return null
+
+  const rewindHint = !canRewindChat
+    ? t`Restore files to before this prompt`
+    : snapshotRefOf(prompt.fileSnapshot)
+      ? t`Rewind and restore files`
+      : t`Rewind`
+  return (
+    <div className='flex h-6 items-center gap-3 font-mono text-[11.5px] text-muted-foreground tabular-nums'>
+      {cost === null ? null : <span>{formatCost(cost)}</span>}
+      {totals === null ? null : (
+        <span>
+          <span className='text-git-added'>+{totals.added}</span>{' '}
+          <span className='text-git-deleted'>−{totals.removed}</span>
+        </span>
+      )}
+      {onForkFrom ? (
+        <FooterAction hint={t`Fork from here`} blocked={forkBlocked} onClick={() => onForkFrom(prompt.id)}>
+          <GitForkIcon />
+          <Trans>Fork</Trans>
+        </FooterAction>
+      ) : null}
+      {onRewind ? (
+        <FooterAction hint={rewindHint} blocked={rewindBlocked} onClick={() => onRewind(prompt)}>
+          <Undo2Icon />
+          {canRewindChat ? <Trans>Rewind</Trans> : <Trans>Restore files</Trans>}
+        </FooterAction>
+      ) : null}
+    </div>
+  )
+}
+
+type FooterActionProps = { hint: string; blocked: string | null; onClick: () => void; children: ReactNode }
+
+const FooterAction = ({ hint, blocked, onClick, children }: FooterActionProps) => (
+  <IconTooltip label={blocked ?? hint} side='top'>
+    {/* A disabled button fires no pointer events, so the wrapper keeps the tooltip working. */}
+    <span className='inline-flex'>
+      <button
+        type='button'
+        disabled={blocked !== null}
+        onClick={onClick}
+        className='inline-flex h-5 items-center gap-1 rounded px-1 focus-ring hover:bg-raise hover:text-foreground disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-3'
+      >
+        {children}
+      </button>
+    </span>
+  </IconTooltip>
+)
+
+type ChatRowProps = {
+  threadId: string
+  item: ChatItem
+  subThread: SubThread | undefined
+  // Linked pull requests whose card sits under this item.
+  pullRequests: ReadonlyArray<LinkedPullRequest> | undefined
+}
+
+// Memoized so a streaming flush re-renders only the row whose item changed.
 const ChatRow = memo((props: ChatRowProps) => {
   const { pullRequests } = props
   const row = <ChatRowItem {...props} />
@@ -137,63 +311,12 @@ const ChatRow = memo((props: ChatRowProps) => {
 
 ChatRow.displayName = 'ChatRow'
 
-const ChatRowItem = ({
-  threadId,
-  item,
-  skillNames,
-  subThread,
-  rewindBlocked,
-  canRewindChat,
-  onRewind,
-  onForkFrom
-}: ChatRowProps) => {
-  const { t } = useLingui()
-
-  const rewindLabel = (user: UserItem) => {
-    if (!canRewindChat) return t`Restore files to before this prompt`
-    return snapshotRefOf(user.fileSnapshot) ? t`Rewind and restore files` : t`Rewind`
-  }
-
+const ChatRowItem = ({ threadId, item, subThread }: ChatRowProps) => {
   switch (item.kind) {
     case 'subThread':
       return subThread ? <SubThreadCard threadId={threadId} subThread={subThread} /> : null
     case 'user':
-      return (
-        <MessageActions align='end'>
-          <ChatItemView item={item} skillNames={skillNames} />
-          {onRewind ? (
-            <ActionButton label={rewindLabel(item)} blocked={rewindBlocked} onClick={() => onRewind(item)}>
-              <Undo2Icon />
-            </ActionButton>
-          ) : null}
-          {onForkFrom ? (
-            <ActionButton
-              label={t`Fork from here`}
-              blocked={
-                item.beforeHandoff
-                  ? t`Sent to the agent this thread had before a hand-off`
-                  : item.messageId === null
-                    ? t`Sent before forking was supported`
-                    : null
-              }
-              onClick={() => onForkFrom(item.id)}
-            >
-              <GitForkIcon />
-            </ActionButton>
-          ) : null}
-        </MessageActions>
-      )
-    case 'assistant':
-      return onForkFrom ? (
-        <MessageActions align='start'>
-          <ChatItemView item={item} />
-          <ActionButton label={t`Fork from here`} blocked={null} onClick={() => onForkFrom(item.id)}>
-            <GitForkIcon />
-          </ActionButton>
-        </MessageActions>
-      ) : (
-        <ChatItemView item={item} />
-      )
+      return null
     case 'notice':
       if (item.action?.kind === 'switchBack') return <SwitchNotice threadId={threadId} item={item} />
       return item.action || item.conflicts ? (
@@ -201,6 +324,7 @@ const ChatRowItem = ({
       ) : (
         <ChatItemView item={item} />
       )
+    case 'assistant':
     case 'tool':
     case 'thinking':
     case 'questions':
@@ -214,86 +338,50 @@ const ChatRowItem = ({
   }
 }
 
-type MessageActionsProps = { align: 'start' | 'end'; children: [ReactNode, ...Array<ReactNode>] }
+type WorkFoldProps = { durationMs: number | null; tools: Array<ToolItem>; children: ReactNode }
 
-const MessageActions = ({ align, children: [message, ...actions] }: MessageActionsProps) => (
-  <div className={cn('group/message flex flex-col gap-0.5', align === 'end' ? 'items-end' : 'items-stretch')}>
-    {message}
-    <div
-      className={cn(
-        'flex h-6 items-center gap-0.5 opacity-0 transition-opacity group-focus-within/message:opacity-100 group-hover/message:opacity-100',
-        align === 'end' ? 'justify-end' : 'justify-start'
-      )}
-    >
-      {actions}
-    </div>
-  </div>
-)
+const WorkFold = ({ durationMs, tools, children }: WorkFoldProps) => {
+  useLinguiContext()
 
-type ActionButtonProps = { label: string; blocked: string | null; onClick: () => void; children: ReactNode }
-
-const ActionButton = ({ label, blocked, onClick, children }: ActionButtonProps) => (
-  <IconTooltip label={blocked ?? label} side='top'>
-    <span className='inline-flex'>
-      <Button
-        type='button'
-        variant='ghost'
-        size='icon-xs'
-        aria-label={label}
-        disabled={blocked !== null}
-        onClick={onClick}
-        className='text-muted-foreground hover:text-foreground'
-      >
-        {children}
-      </Button>
-    </span>
-  </IconTooltip>
-)
-
-type WorkFoldProps = { durationMs: number | null; costUsd: number | null; children: ReactNode }
-
-const WorkFold = ({ durationMs, costUsd, children }: WorkFoldProps) => {
   const [isOpen, setOpen] = useState(false)
 
-  const duration = durationMs === null ? null : formatDuration(durationMs)
-  const cost = costUsd === null ? null : costUsd.toFixed(4)
   return (
-    <div className='flex flex-col gap-3'>
+    <div className='flex flex-col gap-1.5'>
       <button
         type='button'
         aria-expanded={isOpen}
         onClick={() => setOpen(!isOpen)}
-        className={cn(
-          'flex items-center gap-1 rounded-sm text-left text-xs text-muted-foreground focus-ring hover:text-foreground',
-          isOpen && 'border-b pb-2'
-        )}
+        className='flex max-w-full min-w-0 items-center gap-1.5 self-start rounded text-left font-mono text-[12px] text-muted-foreground focus-ring hover:text-foreground'
       >
-        {duration === null ? <Trans>Show the work</Trans> : <Trans>Worked for {duration}</Trans>}
-        {cost === null ? null : <span className='tabular-nums opacity-70'>· ${cost}</span>}
-        <ChevronDownIcon className={cn('size-3 shrink-0 transition-transform', !isOpen && '-rotate-90')} />
+        <ChevronRightIcon className={cn('size-3 shrink-0 transition-transform', isOpen && 'rotate-90')} />
+        <span className='truncate'>
+          {workedSummary(durationMs === null ? null : formatDuration(durationMs), tools)}
+        </span>
       </button>
-      {isOpen ? children : null}
+      {isOpen ? <div className='ml-1.5 flex flex-col gap-2 border-l border-line pl-3'>{children}</div> : null}
     </div>
   )
 }
 
-type WorkingIndicatorProps = { startedAt: number }
+type WorkingIndicatorProps = { startedAt: number; className?: string }
 
-export const WorkingIndicator = ({ startedAt }: WorkingIndicatorProps) => {
-  const [now, setNow] = useState(() => Date.now())
+export const WorkingIndicator = ({ startedAt, className }: WorkingIndicatorProps) => {
+  const now = useNow(true)
+  const stopKeys = useCommandKeys('thread.stop')
 
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(timer)
-  }, [])
-
-  const duration = formatDuration(now - startedAt)
+  const elapsed = formatTimer(now - startedAt)
+  const shortcut = stopKeys === null ? null : formatCombo(stopKeys)
   return (
-    <div className='flex items-center gap-2 text-xs text-muted-foreground' role='status'>
-      <Spinner className='size-3' />
-      <span className='tabular-nums'>
-        <Trans>Working · {duration}</Trans>
+    <div className={cn('flex items-center gap-2 font-mono text-[12px]', className)} role='status'>
+      <StatusRing state='working' className='size-3.5' />
+      <span className='text-signal tabular-nums'>
+        <Trans>Working · {elapsed}</Trans>
       </span>
+      {shortcut === null ? null : (
+        <span className='text-muted-foreground'>
+          <Trans>{shortcut} to stop</Trans>
+        </span>
+      )}
     </div>
   )
 }

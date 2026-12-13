@@ -10,10 +10,11 @@ import * as Clipboard from 'expo-clipboard'
 import { router } from 'expo-router'
 
 import { Icon, type IconName } from '@/components/icon'
-import { Spinner } from '@/components/spinner'
+import { StatusRing } from '@/components/status-ring'
 import { Txt } from '@/components/text'
 import { Markdown } from '@/features/chat/markdown'
 import { ThoughtRow, ToolCallRow } from '@/features/chat/tool-run'
+import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 type Props = { item: ChatItemView; threadId: string; footer: boolean }
@@ -25,8 +26,7 @@ function UserBubble({ text, imageCount }: { text: string; imageCount: number }) 
       <View
         style={{
           backgroundColor: theme.userBubble,
-          borderRadius: 20,
-          borderCurve: 'continuous',
+          borderRadius: RADIUS,
           paddingHorizontal: 15,
           paddingVertical: 10,
           gap: 6
@@ -98,8 +98,7 @@ function SubThreadRow({ item, threadId }: { item: Extract<ChatItemView, { kind: 
         gap: 12,
         paddingHorizontal: 14,
         paddingVertical: 11,
-        borderRadius: 16,
-        borderCurve: 'continuous',
+        borderRadius: RADIUS,
         backgroundColor: pressed ? theme.selected : theme.surfaceGroup
       })}
     >
@@ -109,7 +108,7 @@ function SubThreadRow({ item, threadId }: { item: Extract<ChatItemView, { kind: 
           {item.title}
         </Txt>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-          {item.status === 'running' ? <Spinner color={theme.working} size={12} /> : null}
+          {item.status === 'running' ? <StatusRing state='working' decorative size={12} /> : null}
           <Txt variant='caption' color={statusColor}>
             {item.subKind === 'subagent' ? t`Subagent` : t`Side thread`} · {t(SUB_STATUS[item.status])}
           </Txt>

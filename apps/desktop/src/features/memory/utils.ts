@@ -4,7 +4,6 @@ import type { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { useProviders } from '@/features/models/store'
 import { refOf } from '@/features/models/utils'
-import { useSettingsDialog } from '@/features/settings/store'
 import { openPage } from '@/features/shell/utils'
 import { questionsSummary } from '@/features/threads/questions'
 import { newId, useWorkspace } from '@/features/workspace/store'
@@ -398,6 +397,5 @@ export const openProjectMemory = async (project: Project, navigate: ReturnType<t
   } catch (error) {
     errorMessage((reason) => t`Could not open the project's notes: ${reason}`)(error)
   }
-  useSettingsDialog.getState().close()
   openPage('memory', navigate)
 }

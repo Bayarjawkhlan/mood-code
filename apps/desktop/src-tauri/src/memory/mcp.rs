@@ -23,6 +23,8 @@ pub struct ServerArgs {
     pub simulators: Option<PathBuf>,
     // How this session's agent reaches the app for the thread tools; None leaves them out.
     pub threads: Option<ThreadLink>,
+    // A bot's chat also gets the bot tools, which go to the app over the same link.
+    pub bot: bool,
 }
 
 pub fn launch_args(
@@ -30,6 +32,7 @@ pub fn launch_args(
     project: Option<&ProjectRef>,
     simulators: Option<&Path>,
     threads: Option<&ThreadLink>,
+    bot: bool,
 ) -> Vec<String> {
     let mut args = vec![FLAG.to_string()];
     if let Some(vault) = vault {
@@ -53,6 +56,9 @@ pub fn launch_args(
             "--thread-token".into(),
             link.token.clone(),
         ]);
+        if bot {
+            args.push("--bot-tools".into());
+        }
     }
     args
 }
@@ -78,11 +84,13 @@ pub fn parse_args(args: &[String]) -> Option<ServerArgs> {
         .and_then(|port| port.parse().ok())
         .zip(value("--thread-token"))
         .map(|(port, token)| ThreadLink { port, token });
+    let bot = threads.is_some() && args.iter().any(|arg| arg == "--bot-tools");
     Some(ServerArgs {
         vault,
         project,
         simulators: value("--simulators").map(PathBuf::from),
         threads,
+        bot,
     })
 }
 
@@ -91,6 +99,7 @@ pub struct Server {
     project: Option<ProjectRef>,
     simulators: Option<Arc<Agent>>,
     threads: Option<ThreadLink>,
+    bot: bool,
 }
 
 impl Server {
@@ -99,8 +108,13 @@ impl Server {
             vault: args.vault.map(Vault::new),
             project: args.project,
             simulators: args.simulators.map(|dir| Arc::new(Agent::new(dir))),
+            bot: args.bot && args.threads.is_some(),
             threads: args.threads,
         }
+    }
+
+    fn routes_to_app(&self, name: &str) -> bool {
+        thread_tools::TOOLS.contains(&name) || (self.bot && thread_tools::BOT_TOOLS.contains(&name))
     }
 }
 
@@ -304,6 +318,9 @@ fn tools(server: &Server) -> Vec<Value> {
     if server.threads.is_some() {
         tools.extend(thread_tools::definitions());
     }
+    if server.bot {
+        tools.extend(thread_tools::bot_definitions());
+    }
     tools
 }
 
@@ -326,7 +343,7 @@ fn step(server: &Server, line: &str, today: &str) -> Step {
         "tools/call" => {
             let name = params["name"].as_str().unwrap_or_default();
             if let Some(link) = &server.threads
-                && thread_tools::TOOLS.contains(&name)
+                && server.routes_to_app(name)
             {
                 return Step::Thread {
                     id,
@@ -399,6 +416,7 @@ mod tests {
             project: project.cloned(),
             simulators: None,
             threads: None,
+            bot: false,
         }
     }
 
@@ -422,6 +440,7 @@ mod tests {
             project: None,
             simulators: Some(dir.path().to_path_buf()),
             threads: None,
+            bot: false,
         });
         let names = tool_names(&both);
         assert_eq!(&names[..3], TOOLS);
@@ -457,6 +476,27 @@ mod tests {
             ..ServerArgs::default()
         });
         assert_eq!(tool_names(&threads_only), thread_tools::TOOLS);
+        let bot_chat = Server::new(ServerArgs {
+            threads: Some(ThreadLink {
+                port: 1,
+                token: "t".into(),
+            }),
+            bot: true,
+            ..ServerArgs::default()
+        });
+        assert_eq!(&tool_names(&bot_chat)[5..], thread_tools::BOT_TOOLS);
+        let bot_without_link = Server::new(ServerArgs {
+            bot: true,
+            ..ServerArgs::default()
+        });
+        assert!(tool_names(&bot_without_link).is_empty());
+        let refused = handle(
+            &threads_only,
+            &json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"bot_trigger_list","arguments":{}}}).to_string(),
+            "2026-12-12",
+        )
+        .unwrap();
+        assert!(refused.contains("Unknown tool bot_trigger_list"));
     }
 
     #[test]
@@ -471,6 +511,7 @@ mod tests {
             Some(&project),
             Some(Path::new("/d")),
             Some(&link),
+            true,
         );
         assert_eq!(
             parse_args(&args),
@@ -479,10 +520,11 @@ mod tests {
                 project: Some(project.clone()),
                 simulators: Some("/d".into()),
                 threads: Some(link),
+                bot: true,
             })
         );
         assert_eq!(
-            parse_args(&launch_args(None, Some(&project), None, None)),
+            parse_args(&launch_args(None, Some(&project), None, None, true)),
             Some(ServerArgs::default())
         );
         assert_eq!(parse_args(&["--other".into()]), None);

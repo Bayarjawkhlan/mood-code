@@ -1,5 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
+import { AccessNotches } from '@/components/access-notches'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,8 +44,9 @@ export const AccessPicker = ({ value, onChange, isCompact }: AccessPickerProps) 
     onChange('full')
   }
 
-  const current = ACCESS_OPTIONS.find((option) => option.id === value) ?? ACCESS_OPTIONS[1]
-  const CurrentIcon = current.icon
+  const found = ACCESS_OPTIONS.findIndex((option) => option.id === value)
+  const level = found === -1 ? 1 : found
+  const current = ACCESS_OPTIONS[level] ?? ACCESS_OPTIONS[1]
   const currentLabel = translate(current.label)
   const label = t`Permissions: ${currentLabel}`
   const trigger = (
@@ -55,7 +57,7 @@ export const AccessPicker = ({ value, onChange, isCompact }: AccessPickerProps) 
         aria-label={label}
         className='text-muted-foreground hover:text-foreground'
       >
-        <CurrentIcon />
+        <AccessNotches level={level} />
         {isCompact ? null : (
           <>
             {currentLabel}

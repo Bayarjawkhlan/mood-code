@@ -80,7 +80,11 @@ export const GitTab = ({ location }: { location: ActiveLocation }) => {
           <ReviewBar target={{ kind: 'local', root }} className='border-t' />
           <ScrollArea className='min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!'>
             <div className='flex flex-col gap-3 p-2'>
-              <GitActions root={root} />
+              <GitActions
+                root={root}
+                projectFolder={location.project?.path ?? null}
+                isWorktree={location.branch !== undefined}
+              />
               <CommitBox root={root} />
               <ChangesList root={root} />
             </div>

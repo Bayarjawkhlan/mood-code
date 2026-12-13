@@ -13,7 +13,7 @@ import { useSettings } from '@/features/settings/store'
 import { useTranslate } from '@/lib/i18n'
 import type { PluginInfo, PluginRole } from '@/lib/ipc'
 import { CheckIcon, DownloadIcon, EllipsisIcon, RefreshCwIcon } from 'lucide-react'
-import { ROLE_LABELS } from '../constants'
+import { ROLE_LABELS, ROLE_TAGS } from '../constants'
 import { downloadSize, isComingSoon, outdatedTools, pluginSize } from '../filter'
 import { usePlugins } from '../store'
 import { downloadKey, formatSize, updatePlugin } from '../utils'
@@ -50,37 +50,57 @@ export const PluginCard = ({ plugin }: { plugin: PluginInfo }) => {
   const updateBytes = downloadSize(outdated)
   const updateSize = formatSize(updateBytes)
   return (
-    <li className='relative flex flex-col gap-3 rounded-lg border bg-card p-3 hover:bg-accent/40'>
+    <li className='relative flex items-center gap-4 border-b border-line px-7 py-3 hover:bg-raise'>
       <button
         type='button'
         aria-label={t`${name} details`}
         onClick={() => openDetail(plugin.id)}
-        className='absolute inset-0 rounded-lg focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
+        className='absolute inset-0 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset'
       />
-      <div className='flex min-w-0 items-start gap-3'>
+      <div className='flex min-w-0 flex-1 items-center gap-3.5'>
         <PluginLogo plugin={plugin} isInstalled={isInstalled} />
         <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
           <span className='flex min-w-0 items-center gap-2'>
-            <span className='truncate text-[13px] font-medium'>{plugin.name}</span>
+            <span className='truncate text-[14px] font-medium text-foreground'>{plugin.name}</span>
             {isSoon ? (
               <Badge variant='outline' className='h-4 px-1.5 text-[11px] text-muted-foreground'>
                 <Trans>Coming soon</Trans>
               </Badge>
             ) : null}
           </span>
-          <span className='truncate text-xs text-muted-foreground'>
-            {isIconTheme ? <Trans>Icon theme</Trans> : includes}
-          </span>
+          {isIconTheme ? (
+            <span className='truncate text-[12.5px] text-muted-foreground'>
+              <Trans>Icon theme</Trans>
+            </span>
+          ) : (
+            <span className='flex min-w-0 flex-wrap items-center gap-x-3 font-mono text-[11px] text-muted-foreground'>
+              {roles.map((role) => (
+                <span key={role} className='flex min-w-0 items-center gap-1.5'>
+                  <span className='tracking-[0.08em] uppercase'>{translate(ROLE_TAGS[role])}</span>
+                  <span className='truncate text-fg2'>
+                    {plugin.tools
+                      .filter((tool) => tool.roles.includes(role))
+                      .map((tool) => tool.name)
+                      .join(', ')}
+                  </span>
+                </span>
+              ))}
+              <span className='sr-only'>{includes}</span>
+            </span>
+          )}
         </div>
       </div>
       {progress !== undefined ? (
         <Progress
           value={progress ? (progress.downloaded / Math.max(progress.total, 1)) * 100 : 0}
           aria-label={t`Installing ${name}`}
+          className='w-32'
         />
       ) : null}
-      <div className='pointer-events-none relative z-10 flex items-center gap-2 [&>*]:pointer-events-auto'>
-        <span className='flex-1 text-xs text-muted-foreground tabular-nums'>{size > 0 ? formatSize(size) : null}</span>
+      <div className='pointer-events-none relative z-10 flex shrink-0 items-center gap-2 [&>*]:pointer-events-auto'>
+        <span className='font-mono text-[11px] text-muted-foreground tabular-nums'>
+          {size > 0 ? formatSize(size) : null}
+        </span>
         {outdated.length > 0 ? (
           <Button size='xs' variant='secondary' onClick={() => void updatePlugin(plugin)}>
             <RefreshCwIcon data-icon='inline-start' />
@@ -99,8 +119,8 @@ export const PluginCard = ({ plugin }: { plugin: PluginInfo }) => {
         ) : null}
         {isInstalled ? (
           <>
-            <span className='flex items-center gap-1 text-xs text-muted-foreground'>
-              <CheckIcon className='size-3.5' />
+            <span className='flex items-center gap-1 text-[12.5px] text-fg2'>
+              <CheckIcon className='size-3.5 text-ok' />
               <Trans>Installed</Trans>
             </span>
             <DropdownMenu>
@@ -121,7 +141,7 @@ export const PluginCard = ({ plugin }: { plugin: PluginInfo }) => {
             </DropdownMenu>
           </>
         ) : (
-          <Button size='xs' disabled={isSoon} onClick={() => openPicker(plugin.id)}>
+          <Button size='xs' variant='outline' disabled={isSoon} onClick={() => openPicker(plugin.id)}>
             <DownloadIcon data-icon='inline-start' />
             <Trans>Install</Trans>
           </Button>

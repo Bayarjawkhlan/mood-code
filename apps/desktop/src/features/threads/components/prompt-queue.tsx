@@ -83,27 +83,30 @@ export const PromptQueue = ({ queue, isRunning, onEdit, onRemove, onMove, onSend
   const insertBefore = drag && drag.beforeId !== nextId(queue, drag.id) ? (drag.beforeId ?? 'end') : null
   const queued = queue.length
   return (
-    <div className='mx-3 rounded-t-xl border border-b-0 bg-card/60 px-1.5 pt-1.5 pb-1'>
-      <div className='px-2 pb-1 text-[11px] font-medium text-muted-foreground'>
-        {isRunning ? (
-          <Trans>Queued · {queued}</Trans>
-        ) : (
-          <Trans>
-            Queued · {queued}
-            <span className='font-normal'> · paused until you send</span>
-          </Trans>
+    <div className='flex items-start gap-3 pb-1'>
+      <div className='flex h-7 shrink-0 items-center gap-1.5'>
+        <span className='label'>
+          <Trans>Queued</Trans>
+        </span>
+        <span className='font-mono text-[11.5px] text-fg2 tabular-nums'>{queued}</span>
+        {isRunning ? null : (
+          <span className='text-[11.5px] text-muted-foreground'>
+            <Trans>paused until you send</Trans>
+          </span>
         )}
       </div>
-      <ol ref={listRef} className='flex flex-col'>
-        {queue.map((item) => (
+      <ol ref={listRef} className='flex min-w-0 flex-1 flex-col'>
+        {queue.map((item, index) => (
           <li
             key={item.id}
             data-queue-row={item.id}
             className={cn(
-              'group/queue relative flex min-h-7 items-start gap-1 rounded-md px-1 py-0.5 hover:bg-accent/50',
-              drag?.id === item.id && 'bg-accent/60 opacity-70',
-              insertBefore === item.id &&
-                'before:absolute before:inset-x-1 before:-top-px before:h-0.5 before:rounded-full before:bg-ring'
+              'group/queue relative flex min-h-7 items-start gap-1 rounded px-1 py-0.5 hover:bg-raise',
+              drag?.id === item.id && 'bg-raise opacity-70',
+              insertBefore === item.id && 'before:absolute before:inset-x-1 before:-top-px before:h-0.5 before:bg-ring',
+              insertBefore === 'end' &&
+                index === queue.length - 1 &&
+                'after:absolute after:inset-x-1 after:-bottom-px after:h-0.5 after:bg-ring'
             )}
           >
             <IconTooltip label={t`Drag to reorder`} side='left'>
@@ -135,7 +138,7 @@ export const PromptQueue = ({ queue, isRunning, onEdit, onRemove, onMove, onSend
                 type='button'
                 onClick={() => setEditing({ item, text: item.text })}
                 title={t`Click to edit`}
-                className='min-w-0 flex-1 cursor-text truncate py-1 text-left text-[13px] leading-5'
+                className='min-w-0 flex-1 cursor-text truncate py-1 text-left text-[13px] leading-5 text-fg2'
               >
                 {item.text || (
                   <span className='text-muted-foreground'>
@@ -173,23 +176,22 @@ export const PromptQueue = ({ queue, isRunning, onEdit, onRemove, onMove, onSend
                   <PencilIcon />
                 </Button>
               </IconTooltip>
-              <IconTooltip label={t`Remove`} side='top'>
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='icon-xs'
-                  aria-label={t`Remove from queue`}
-                  onClick={() => onRemove(item.id)}
-                  className='text-muted-foreground hover:text-destructive'
-                >
-                  <XIcon />
-                </Button>
-              </IconTooltip>
             </div>
+            <IconTooltip label={t`Remove`} side='top'>
+              <Button
+                type='button'
+                variant='ghost'
+                size='icon-xs'
+                aria-label={t`Remove from queue`}
+                onClick={() => onRemove(item.id)}
+                className='mt-0.5 shrink-0 text-muted-foreground hover:text-bad'
+              >
+                <XIcon />
+              </Button>
+            </IconTooltip>
           </li>
         ))}
       </ol>
-      {insertBefore === 'end' ? <div className='mx-1 h-0.5 rounded-full bg-ring' /> : null}
     </div>
   )
 }

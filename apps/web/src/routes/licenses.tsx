@@ -46,21 +46,16 @@ const Licenses = () => {
     <section className='py-16 md:py-24'>
       <div className='wrap'>
         <div className='max-w-3xl'>
-          <p className='enter font-mono text-sm font-medium text-orange'>Licenses</p>
-          <h1
-            className='mt-4 enter text-5xl font-semibold tracking-[-0.045em] text-white md:text-6xl'
-            style={{ animationDelay: '60ms' }}
-          >
-            Open source licenses in the Mood Code app
-          </h1>
-          <p className='mt-5 enter text-lg text-muted-foreground' style={{ animationDelay: '120ms' }}>
+          <p className='label'>Licenses</p>
+          <h1 className='mt-4 heading sm:text-[3.25rem]'>Open source licenses in the Mood Code app</h1>
+          <p className='mt-5 text-lg text-muted-foreground'>
             Mood Code is built on {PACKAGES.length.toLocaleString('en')} open source packages: {npmCount} from npm,{' '}
             {crateCount} Rust crates, the JSON Schemas of {schemaCount} projects and {toolCount} tools its language
             plugins install. Thank you to everyone who maintains them.
           </p>
         </div>
 
-        <div className='sticky top-16 z-10 mt-10 border-b bg-background py-4'>
+        <div className='sticky top-14 z-10 mt-10 border-b bg-background py-4'>
           <div className='flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between'>
             <label className='relative block w-full sm:max-w-sm'>
               <SearchIcon
@@ -73,7 +68,7 @@ const Licenses = () => {
                 value={query}
                 onChange={(event) => setQuery(event.target.value)}
                 placeholder='Filter by package or license'
-                className='min-h-11 w-full rounded-md border bg-surface pr-3 pl-9 text-sm text-white placeholder:text-muted-foreground focus-visible:border-ring'
+                className='focus-visible:border-ring min-h-11 w-full rounded-xs border bg-surface pr-3 pl-9 text-sm text-foreground placeholder:text-muted-foreground'
                 autoComplete='off'
                 spellCheck={false}
               />
@@ -93,7 +88,7 @@ const Licenses = () => {
           {groups.map(([license, entries]) => (
             <section key={license} aria-labelledby={slug(license)}>
               <div className='flex items-baseline justify-between gap-3 border-b pb-3'>
-                <h2 id={slug(license)} className='font-mono text-sm break-all text-white'>
+                <h2 id={slug(license)} className='font-mono text-sm break-all text-foreground'>
                   {license}
                 </h2>
                 <span className='shrink-0 text-xs text-muted-foreground'>
@@ -102,13 +97,13 @@ const Licenses = () => {
               </div>
               <ul className='grid grid-cols-1 gap-x-8 sm:grid-cols-2 lg:grid-cols-3'>
                 {entries.map((entry) => (
-                  <li key={`${entry.ecosystem}:${entry.name}`} className='border-b border-white/10'>
+                  <li key={`${entry.ecosystem}:${entry.name}`} className='border-b'>
                     <a
                       href={entry.url}
                       className='group flex min-h-11 items-baseline justify-between gap-3 py-2.5 text-sm'
                       rel='noopener'
                     >
-                      <span className='min-w-0 [overflow-wrap:anywhere] text-white group-hover:text-blue'>
+                      <span className='min-w-0 [overflow-wrap:anywhere] text-foreground group-hover:text-signal'>
                         {entry.name}
                       </span>
                       <span className='max-w-[45%] shrink-0 text-right font-mono text-xs [overflow-wrap:anywhere] text-muted-foreground'>

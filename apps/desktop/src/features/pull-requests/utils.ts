@@ -1,8 +1,7 @@
-import { msg, t } from '@lingui/core/macro'
+import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { useSettings } from '@/features/settings/store'
-import { registerCommands, useShortcuts } from '@/features/shortcuts/store'
-import type { Command } from '@/features/shortcuts/types'
+import { showPage } from '@/features/shell/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { LinkedPullRequest, Project, Thread } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
@@ -40,7 +39,10 @@ export const projectRepos = async (projects: ReadonlyArray<Project>): Promise<Ar
 
 const isGithubOn = () => useSettings.getState().scmProviders.includes('github')
 
-export const openPullRequests = (detail: PrRef | null = null) => usePullRequests.getState().open(detail)
+export const openPullRequests = (detail: PrRef | null = null) => {
+  usePullRequests.getState().showDetail(detail)
+  showPage('pullRequests')
+}
 
 export const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -119,38 +121,19 @@ const refreshLinkedPullRequests = async () => {
   applyBriefs(await ipc.prStates(refs).catch(() => []))
 }
 
-const OPEN_COMMAND: Command = {
-  id: 'git.pullRequests',
-  title: msg`Show pull requests`,
-  category: 'General',
-  defaultKeys: null,
-  when: 'always',
-  run: () => openPullRequests()
-}
-
 export const watchPullRequests = () => {
   let lastFocusRefresh = 0
-  const syncCommand = (isOn: boolean) =>
-    isOn ? registerCommands([OPEN_COMMAND]) : useShortcuts.getState().unregister([OPEN_COMMAND.id])
   const handleFocus = () => {
     if (Date.now() - lastFocusRefresh < FOCUS_REFRESH_GAP_MS) return
     lastFocusRefresh = Date.now()
     void refreshLinkedPullRequests()
   }
-  syncCommand(isGithubOn())
   void refreshLinkedPullRequests()
   const timer = setInterval(() => void refreshLinkedPullRequests(), LINKED_REFRESH_MS)
   window.addEventListener('focus', handleFocus)
-  const unsubscribe = useSettings.subscribe((state, previous) => {
-    const isOn = state.scmProviders.includes('github')
-    if (isOn === previous.scmProviders.includes('github')) return
-    syncCommand(isOn)
-    if (!isOn) usePullRequests.getState().close()
-  })
   return () => {
     clearInterval(timer)
     window.removeEventListener('focus', handleFocus)
-    unsubscribe()
   }
 }
 

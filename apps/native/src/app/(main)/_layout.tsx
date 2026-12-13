@@ -27,7 +27,7 @@ export default function MainTabs() {
         <NativeTabs.Trigger.Badge hidden={badge === null}>{badge ?? undefined}</NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name='schedules' hidden={!hasSchedules}>
-        <NativeTabs.Trigger.Label>{t`Schedules`}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>{t`Automations`}</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon sf='clock.arrow.circlepath' md='schedule' />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name='pulls'>

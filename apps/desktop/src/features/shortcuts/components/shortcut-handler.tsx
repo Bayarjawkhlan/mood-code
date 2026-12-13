@@ -3,7 +3,7 @@ import { useEffect } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { watchMenuBar } from '@/features/menu-bar/utils'
-import { useSettingsDialog } from '@/features/settings/store'
+import { useSettingsPage } from '@/features/settings/store'
 import { isInTerminal } from '@/features/terminal/utils'
 // Registers the app-wide commands; without this import they never reach the registry.
 import '../commands'
@@ -33,7 +33,7 @@ export const ShortcutHandler = () => {
       toast(t`New default shortcuts share keys with some of yours`, {
         description: t`Where both apply, yours runs. Review them in Settings → Keybindings.`,
         duration: 15_000,
-        action: { label: t`Review`, onClick: () => useSettingsDialog.getState().open('keybindings') }
+        action: { label: t`Review`, onClick: () => useSettingsPage.getState().open('keybindings') }
       })
     })
     return () => clearTimeout(timer)

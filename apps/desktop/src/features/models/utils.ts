@@ -5,6 +5,7 @@ import type {
   AgentKind,
   Catalog,
   CatalogModel,
+  CliInstallMethod,
   InstanceRef,
   ModelPrefs,
   OllamaStatus,
@@ -362,4 +363,25 @@ export const resizeIcon = async (file: Blob): Promise<string> => {
   context.drawImage(bitmap, (CUSTOM_ICON_PX - width) / 2, (CUSTOM_ICON_PX - height) / 2, width, height)
   bitmap.close()
   return canvas.toDataURL('image/png')
+}
+
+export const installMethodLine = (method: CliInstallMethod) => {
+  switch (method.type) {
+    case 'homebrew': {
+      const { name } = method
+      return method.cask ? t`Installed with Homebrew as the ${name} cask.` : t`Installed with Homebrew as ${name}.`
+    }
+    case 'npm':
+      return t`Installed globally with npm.`
+    case 'pnpm':
+      return t`Installed globally with pnpm.`
+    case 'bun':
+      return t`Installed globally with Bun.`
+    case 'claudeNative':
+      return t`Installed with Claude Code’s native installer, which also updates on its own.`
+    case 'uv':
+      return t`Installed as a uv tool.`
+    case 'unknown':
+      return t`Mood Code could not tell how this was installed.`
+  }
 }

@@ -22,7 +22,7 @@ pub struct Launch {
 }
 
 pub enum Plan {
-    Ready(Launch),
+    Ready(Box<Launch>),
     NoNode,
 }
 
@@ -168,7 +168,7 @@ async fn jdtls(
         "-data".into(),
         path(&data),
     ]);
-    Ok(Plan::Ready(Launch {
+    Ok(Plan::Ready(Box::new(Launch {
         program: java,
         args,
         env: Vec::new(),
@@ -176,7 +176,7 @@ async fn jdtls(
         version,
         initialization_options: Value::Null,
         settings: Value::Null,
-    }))
+    })))
 }
 
 // Formatting stays with Prettier, and schemas load from Mood Code's own folder only, never over the network.
@@ -247,7 +247,7 @@ pub async fn plan(
     } else {
         (path.clone(), extra.collect())
     };
-    Ok(Plan::Ready(Launch {
+    Ok(Plan::Ready(Box::new(Launch {
         program,
         args,
         env,
@@ -255,7 +255,7 @@ pub async fn plan(
         version,
         initialization_options,
         settings,
-    }))
+    })))
 }
 
 #[cfg(test)]

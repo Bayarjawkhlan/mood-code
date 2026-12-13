@@ -27,7 +27,7 @@ const FileGroup = ({ root, file, isCollapsed, onToggle }: FileGroupProps) => {
         <FileIcon name={name} className='mr-0.5' />
         <span className='shrink-0 truncate'>{name}</span>
         <span className='min-w-0 flex-1 truncate text-[12px] text-muted-foreground'>{folder}</span>
-        <span className='shrink-0 rounded-full bg-secondary px-1.5 text-[11px] leading-4 text-secondary-foreground'>
+        <span className='shrink-0 rounded-sm bg-secondary px-1.5 text-[11px] leading-4 text-secondary-foreground'>
           {file.matches.length}
         </span>
       </button>

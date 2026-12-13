@@ -228,7 +228,7 @@ export default function PullRequestScreen() {
         }
       >
         <View style={{ paddingHorizontal: 20, gap: 10 }}>
-          <Txt variant='stateTitle' weight='bold' selectable>
+          <Txt variant='stateTitle' weight='semibold' selectable>
             {pr.title}
           </Txt>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>

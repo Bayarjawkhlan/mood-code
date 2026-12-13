@@ -30,18 +30,18 @@ const PlatformCard = ({
   const downloads = state.kind === 'ready' ? downloadsFor(state.release, platform) : []
   return (
     <li
-      className={`flex flex-col rounded-3xl border bg-surface p-6 ${current ? 'border-orange ring-1 ring-orange/40' : ''}`}
+      className={`flex flex-col rounded-xs border bg-surface p-6 ${current ? 'border-foreground/60' : ''}`}
       aria-current={current ? 'true' : undefined}
     >
       <div className='flex items-center justify-between gap-3'>
-        <h2 className='text-lg font-semibold text-white'>{label}</h2>
-        {current ? <span className='font-mono text-xs text-blue'>Your system</span> : null}
+        <h2 className='text-lg font-semibold text-foreground'>{label}</h2>
+        {current ? <span className='font-mono text-xs text-signal'>Your system</span> : null}
       </div>
       <div className='mt-5 flex flex-1 flex-col gap-2'>
         {state.kind === 'loading' ? (
           <>
-            <span className='h-11 animate-pulse rounded-md bg-raised' />
-            <span className='h-11 animate-pulse rounded-md bg-raised/60' />
+            <span className='h-11 animate-pulse rounded-xs bg-raised' />
+            <span className='h-11 animate-pulse rounded-xs bg-raised/60' />
           </>
         ) : null}
         {state.kind === 'ready' && downloads.length === 0 ? (
@@ -51,7 +51,7 @@ const PlatformCard = ({
           <a
             key={download.url}
             href={download.url}
-            className={`${index === 0 && current ? 'btn-primary' : 'btn-secondary'} justify-between`}
+            className={`${index === 0 && current ? 'btn-ink' : 'btn-line'} justify-between`}
           >
             <span className='flex items-center gap-2'>
               <DownloadIcon className='size-4' aria-hidden='true' />
@@ -76,24 +76,15 @@ const DownloadPage = () => {
   ]
 
   return (
-    <section className='flex min-h-svh flex-col justify-center pt-28 pb-12 md:pt-32 md:pb-16'>
+    <section className='py-16 md:py-24'>
       <div className='wrap'>
         <div className='max-w-2xl'>
-          <p className='enter font-mono text-sm font-medium text-orange'>Download</p>
-          <h1
-            className='mt-4 enter text-5xl font-semibold tracking-[-0.045em] text-white md:text-7xl'
-            style={{ animationDelay: '60ms' }}
-          >
-            Download the Mood Code desktop app
-          </h1>
-          <p
-            className='mt-5 enter text-lg text-muted-foreground'
-            style={{ animationDelay: '120ms' }}
-            aria-live='polite'
-          >
+          <p className='label'>Download</p>
+          <h1 className='mt-4 heading sm:text-[3.25rem]'>Download the Mood Code desktop app</h1>
+          <p className='mt-5 text-lg text-muted-foreground' aria-live='polite'>
             {state.kind === 'ready' ? (
               <>
-                Version <span className='font-mono text-white'>{state.release.tag}</span>
+                Version <span className='font-mono text-foreground'>{state.release.tag}</span>
                 {state.release.publishedAt ? `, released ${formatDate(state.release.publishedAt)}.` : '.'} Every file
                 comes from the{' '}
                 <a href={state.release.url} className='text-link'>
@@ -110,18 +101,18 @@ const DownloadPage = () => {
         </div>
 
         {state.kind === 'none' ? (
-          <div className='mt-10 rounded-3xl border bg-surface p-6 md:p-8'>
-            <h2 className='text-lg font-semibold text-white'>No desktop app release yet</h2>
+          <div className='mt-10 rounded-xs border bg-surface p-6 md:p-8'>
+            <h2 className='text-lg font-semibold text-foreground'>No desktop app release yet</h2>
             <p className='mt-3 max-w-2xl text-muted-foreground'>
               Builds for macOS, Windows and Linux will appear on the GitHub releases page. Until then you can build Mood
               Code from source: it needs Node 24, pnpm, Rust and a signed-in Claude Code or Codex CLI.
             </p>
             <div className='mt-6 flex flex-col gap-3 sm:flex-row'>
-              <a href={RELEASES_URL} className='btn-primary'>
+              <a href={RELEASES_URL} className='btn-ink'>
                 See GitHub releases
                 <ExternalLinkIcon className='size-4' aria-hidden='true' />
               </a>
-              <a href={`${REPO_URL}#run-it`} className='btn-secondary'>
+              <a href={`${REPO_URL}#run-it`} className='btn-line'>
                 Read the build steps
               </a>
             </div>
@@ -142,14 +133,14 @@ const DownloadPage = () => {
 
         <div className='mt-12 grid gap-8 text-sm text-muted-foreground md:grid-cols-2 md:gap-x-6'>
           <div>
-            <h2 className='text-lg font-semibold text-white'>Before you download</h2>
+            <h2 className='text-lg font-semibold text-foreground'>Before you download</h2>
             <p className='mt-2 max-w-xl'>
               Mood Code runs the agent CLIs on your computer. Install Claude Code or Codex and sign in once in a
               terminal; Mood Code picks them up from there.
             </p>
           </div>
           <div>
-            <h2 className='text-lg font-semibold text-white'>Which Mac download?</h2>
+            <h2 className='text-lg font-semibold text-foreground'>Which Mac download?</h2>
             <p className='mt-2 max-w-xl'>
               Apple silicon is for Macs with an M-series chip. Intel is for older Macs. Check under Apple menu, About
               This Mac. The phone app is{' '}

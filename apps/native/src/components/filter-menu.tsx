@@ -6,6 +6,7 @@ import * as Haptics from 'expo-haptics'
 import { Icon, type IconName } from '@/components/icon'
 import { Txt } from '@/components/text'
 import { readableTextOn } from '@/lib/color'
+import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 export type FilterOption = { id: string; label: string }
@@ -75,8 +76,7 @@ export function FilterMenu({ header, allLabel, options, selectedId, onSelect, pl
           height: 34,
           maxWidth: 230,
           paddingHorizontal: 14,
-          borderRadius: 17,
-          borderCurve: 'continuous',
+          borderRadius: RADIUS,
           flexDirection: 'row',
           alignItems: 'center',
           gap: 6,

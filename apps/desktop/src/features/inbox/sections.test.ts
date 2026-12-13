@@ -1,6 +1,19 @@
 import { describe, expect, it } from 'vitest'
-import type { ChatItem, Thread } from '@/features/workspace/types'
-import { inboxCount, inboxOf, inboxReason, replyLine } from './sections'
+import type { ChatItem, ProjectId, Thread } from '@/features/workspace/types'
+import {
+  entryAfter,
+  inboxCount,
+  inboxOf,
+  inboxReason,
+  inboxSummary,
+  lastReply,
+  lastTurnTools,
+  replyLine,
+  runningTool,
+  scopedInbox,
+  selectedEntry,
+  turnCount
+} from './sections'
 
 const NOW = 1_800_000_000_000
 
@@ -103,5 +116,91 @@ describe('replyLine', () => {
     const line = replyLine([assistant('x'.repeat(500))])
     expect(line?.length).toBe(200)
     expect(line?.endsWith('…')).toBe(true)
+  })
+})
+
+const tool = (id: string, output: string | null): ChatItem => ({
+  id,
+  kind: 'tool',
+  toolId: null,
+  name: 'Bash',
+  detail: id,
+  output,
+  isError: false
+})
+
+const prompt = (id: string): ChatItem => ({
+  id,
+  kind: 'user',
+  text: id,
+  images: [],
+  messageId: null,
+  fileSnapshot: { kind: 'none' }
+})
+
+const sample = () =>
+  inboxOf(
+    [
+      thread({ id: 'asks', projectId: 'p1' as ProjectId, lastTurnEndedAt: NOW - 1000 }),
+      thread({ id: 'remote', projectId: 'p2' as ProjectId, environmentId: 'mini', turnStartedAt: NOW }),
+      thread({ id: 'done', projectId: 'p1' as ProjectId, unread: true, lastTurnEndedAt: NOW - 2000 })
+    ],
+    { asks: [{}] },
+    {},
+    NOW
+  )
+
+describe('scopedInbox', () => {
+  it('keeps everything everywhere and one computer’s threads otherwise', () => {
+    const inbox = sample()
+    expect(scopedInbox(inbox, { kind: 'everywhere' })).toBe(inbox)
+    const mac = scopedInbox(inbox, { kind: 'computer', environmentId: null })
+    expect(mac.needsYou.map((entry) => entry.thread.id)).toEqual(['asks'])
+    expect(mac.working).toEqual([])
+    const mini = scopedInbox(inbox, { kind: 'computer', environmentId: 'mini' })
+    expect(mini.working.map((entry) => entry.thread.id)).toEqual(['remote'])
+    expect(mini.unread).toEqual([])
+  })
+})
+
+describe('inboxSummary', () => {
+  it('counts threads, distinct projects and computers', () => {
+    expect(inboxSummary(sample())).toEqual({ threads: 3, projects: 2, computers: 2 })
+  })
+})
+
+describe('selectedEntry', () => {
+  it('keeps a listed selection and falls back to the first thread that needs you', () => {
+    const inbox = sample()
+    expect(selectedEntry(inbox, 'done')?.thread.id).toBe('done')
+    expect(selectedEntry(inbox, 'gone')?.thread.id).toBe('asks')
+    expect(selectedEntry(inboxOf([], {}, {}, NOW), null)).toBeNull()
+  })
+})
+
+describe('entryAfter', () => {
+  it('steps through the sections in order and stops at either end', () => {
+    const inbox = sample()
+    expect(entryAfter(inbox, 'asks', 1)?.thread.id).toBe('remote')
+    expect(entryAfter(inbox, 'remote', 1)?.thread.id).toBe('done')
+    expect(entryAfter(inbox, 'done', 1)?.thread.id).toBe('done')
+    expect(entryAfter(inbox, 'asks', -1)?.thread.id).toBe('asks')
+    expect(entryAfter(inbox, null, 1)?.thread.id).toBe('asks')
+  })
+})
+
+describe('turn helpers', () => {
+  const items = [prompt('one'), tool('a', 'ok'), assistant('First'), prompt('two'), tool('b', 'ok'), tool('c', null)]
+
+  it('reads the last turn’s tools and the call still running', () => {
+    expect(lastTurnTools(items).map((item) => item.id)).toEqual(['b', 'c'])
+    expect(runningTool(items)?.id).toBe('c')
+    expect(runningTool(items.slice(0, 5))).toBeNull()
+  })
+
+  it('counts prompts and finds the last reply', () => {
+    expect(turnCount(items)).toBe(2)
+    expect(lastReply(items)).toBe('First')
+    expect(lastReply([assistant('  ')])).toBeNull()
   })
 })

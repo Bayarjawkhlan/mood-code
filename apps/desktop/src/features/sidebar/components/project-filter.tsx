@@ -12,7 +12,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useEnvironments } from '@/features/environments/store'
 import { remoteProjectGroups, withEnvironment } from '@/features/environments/utils'
-import { useSettingsDialog } from '@/features/settings/store'
+import { useSettingsPage } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { RemoveProjectDialog } from '@/features/workspace/components/remove-project-dialog'
@@ -61,7 +61,7 @@ export const ProjectFilter = () => {
 
   const handleOpenSettings = (project: Project) => {
     setOpen(false)
-    useSettingsDialog.getState().openProject(project.id)
+    useSettingsPage.getState().openProject(project.id)
   }
 
   const current = findProject(projects, filter)

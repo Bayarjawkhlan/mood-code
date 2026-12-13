@@ -4,6 +4,7 @@ import { useLingui } from '@lingui/react/macro'
 
 import { Txt } from '@/components/text'
 import { useConnection } from '@/stores/connection'
+import { HAIRLINE, RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 export function StatusCapsule({ onPress }: { onPress: () => void }) {
@@ -33,13 +34,14 @@ export function StatusCapsule({ onPress }: { onPress: () => void }) {
         gap: 5,
         paddingHorizontal: 8,
         height: 22,
-        borderRadius: 11,
-        backgroundColor: theme.surfaceGroup,
+        borderRadius: RADIUS,
+        borderWidth: HAIRLINE,
+        borderColor: theme.line,
         opacity: pressed ? 0.6 : 1
       })}
     >
       <View style={{ width: 6, height: 6, borderRadius: 3, backgroundColor: color }} />
-      <Txt variant='badge' weight='bold' tone='secondary' style={{ letterSpacing: 0.6, textTransform: 'uppercase' }}>
+      <Txt variant='label' weight='medium' tone='secondary'>
         {label}
       </Txt>
     </Pressable>

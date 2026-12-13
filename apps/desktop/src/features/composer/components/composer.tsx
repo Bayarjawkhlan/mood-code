@@ -454,84 +454,80 @@ export const Composer = ({
       onPasteCapture={handlePasteCapture}
       onMouseDown={handleCardMouseDown}
       className={cn(
-        'relative flex cursor-text flex-col rounded-2xl border bg-card shadow-sm transition-colors focus-within:border-muted-foreground/35',
-        isDragging && 'border-ring/70 bg-accent',
+        'relative flex cursor-text flex-col rounded transition-colors',
+        isDragging && 'bg-raise outline-1 outline-ring outline-dashed',
         className
       )}
     >
       {images.length > 0 && (
-        <ImageThumbnails images={images} className='px-3 pt-3' onOpen={setViewerIndex} onRemove={handleRemoveImage} />
+        <ImageThumbnails images={images} className='pt-2.5 pl-5' onOpen={setViewerIndex} onRemove={handleRemoveImage} />
       )}
-      <div ref={hostRef} onMouseDown={handleCardMouseDown} className='min-w-0 px-4 pt-3 pb-1 select-text' />
-      <div onMouseDown={handleCardMouseDown} className='flex items-center gap-1 px-2 pt-1 pb-2'>
-        <DropdownMenu>
-          <IconTooltip label={t`Attach files or a folder`} side='top'>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type='button'
-                variant='ghost'
-                size='icon-sm'
-                aria-label={t`Attach`}
-                onPointerDown={() => {
-                  pickerFocused.current = viewRef.current?.hasFocus === true
-                }}
-                className='rounded-full text-muted-foreground hover:text-foreground'
-              >
-                <PaperclipIcon />
+      <div onMouseDown={handleCardMouseDown} className='flex items-start gap-2 py-2'>
+        <span aria-hidden className='pt-[3px] font-mono text-[15px] leading-[22.4px] text-muted-foreground'>
+          ›
+        </span>
+        <div ref={hostRef} onMouseDown={handleCardMouseDown} className='min-w-0 flex-1 py-[3px] select-text' />
+        <div className='flex shrink-0 items-center gap-1'>
+          <DropdownMenu>
+            <IconTooltip label={t`Attach files or a folder`} side='top'>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon-sm'
+                  aria-label={t`Attach`}
+                  onPointerDown={() => {
+                    pickerFocused.current = viewRef.current?.hasFocus === true
+                  }}
+                  className='text-muted-foreground hover:text-foreground'
+                >
+                  <PaperclipIcon />
+                </Button>
+              </DropdownMenuTrigger>
+            </IconTooltip>
+            <DropdownMenuContent side='top' align='start' onCloseAutoFocus={(event) => event.preventDefault()}>
+              <DropdownMenuItem onSelect={() => void handlePick('files')}>
+                <FileIcon />
+                <Trans>Files…</Trans>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => void handlePick('folder')}>
+                <FolderIcon />
+                <Trans>Folder…</Trans>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+          {modelSlot}
+          {onDictateStart && onDictateStop && (
+            <DictationButton state={dictationState} progress={dictationProgress} onClick={() => void handleDictate()} />
+          )}
+          {showStop ? (
+            <IconTooltip label={t`Stop`} command='thread.stop' side='top'>
+              <Button type='button' size='icon-sm' aria-label={t`Stop`} onClick={onStop}>
+                <SquareIcon className='size-3 fill-current' />
               </Button>
-            </DropdownMenuTrigger>
-          </IconTooltip>
-          <DropdownMenuContent side='top' align='start' onCloseAutoFocus={(event) => event.preventDefault()}>
-            <DropdownMenuItem onSelect={() => void handlePick('files')}>
-              <FileIcon />
-              <Trans>Files…</Trans>
-            </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => void handlePick('folder')}>
-              <FolderIcon />
-              <Trans>Folder…</Trans>
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-        <div onMouseDown={handleCardMouseDown} className='flex-1 self-stretch' />
-        {modelSlot}
-        {onDictateStart && onDictateStop && (
-          <DictationButton state={dictationState} progress={dictationProgress} onClick={() => void handleDictate()} />
-        )}
-        {showStop ? (
-          <IconTooltip label={t`Stop`} command='thread.stop' side='top'>
-            <Button
-              type='button'
-              variant='secondary'
-              size='icon-sm'
-              aria-label={t`Stop`}
-              onClick={onStop}
-              className='rounded-full'
+            </IconTooltip>
+          ) : (
+            <IconTooltip
+              label={isRunning ? t`Queue` : t`Send`}
+              command={sendWith === 'modEnter' ? 'thread.send' : undefined}
+              combo={sendWith === 'enter' ? ENTER : undefined}
+              side='top'
             >
-              <SquareIcon className='size-3 fill-current' />
-            </Button>
-          </IconTooltip>
-        ) : (
-          <IconTooltip
-            label={isRunning ? t`Queue` : t`Send`}
-            command={sendWith === 'modEnter' ? 'thread.send' : undefined}
-            combo={sendWith === 'enter' ? ENTER : undefined}
-            side='top'
-          >
-            {/* A disabled button fires no pointer events, so the wrapper keeps the tooltip working. */}
-            <span className='inline-flex'>
-              <Button
-                type='button'
-                size='icon-sm'
-                aria-label={isRunning ? t`Queue message` : t`Send`}
-                disabled={!canSend}
-                onClick={() => submit()}
-                className='rounded-full'
-              >
-                <ArrowUpIcon />
-              </Button>
-            </span>
-          </IconTooltip>
-        )}
+              {/* A disabled button fires no pointer events, so the wrapper keeps the tooltip working. */}
+              <span className='inline-flex'>
+                <Button
+                  type='button'
+                  size='icon-sm'
+                  aria-label={isRunning ? t`Queue message` : t`Send`}
+                  disabled={!canSend}
+                  onClick={() => submit()}
+                >
+                  <ArrowUpIcon />
+                </Button>
+              </span>
+            </IconTooltip>
+          )}
+        </div>
       </div>
       <ImageViewer
         images={images}

@@ -1,8 +1,9 @@
 # Theming
 
-- Eighteen built-in themes, dark and light: Theme (the default, never removed), Theme Darker, five GitHub themes, Dark
-  Modern, Light Modern, Monokai, and T3 Code's Ocean, Grove, Iris and Ember as Dark and Light each. Users add their
-  own (below). Why: [ADR 0012](../../../../../docs/adr/0012-open-theme-list-and-user-themes.md), spec `desktop/0016`.
+- Nineteen built-in themes, dark and light: Mood (id `theme`, the default, never removed), Mood Darker, Mood Light,
+  five GitHub themes, Dark Modern, Light Modern, Monokai, and T3 Code's Ocean, Grove, Iris and Ember as Dark and Light
+  each. Users add their own (below). Why: [ADR 0012](../../../../../docs/adr/0012-open-theme-list-and-user-themes.md),
+  [ADR 0022](../../../../../docs/adr/0022-mood-themes-and-identity-tokens.md), specs `desktop/0016` and `desktop/0077`.
 - Settings → Appearance → Theme picks one (`theme` setting, a string). Built-in ids, labels and each theme's `scheme`
   (`dark` or `light`) are in `THEMES` in `features/settings/constants.ts`; the picker (`features/themes`) groups the
   cards into Dark, Light and Custom. A saved id that is neither built in nor a user theme falls back to `theme`
@@ -11,7 +12,7 @@
   also knows user themes). Every colour is a CSS variable, so the UI, CodeMirror and chat code recolour without any
   React work.
 - All colours are CSS variables in `src/styles/themes.css`, generated, as hex values. `:root` (with
-  `[data-theme="theme"]`) holds Theme; every other theme has its own `[data-theme]` block. Every block has
+  `[data-theme="theme"]`) holds Mood; every other theme has its own `[data-theme]` block. Every block has
   `color-scheme` and every token:
   - shadcn tokens (`--background`, `--primary`, `--sidebar`, …) plus `--input-background` for inset fields and
     `--titlebar` for the title bar in theme previews;
@@ -19,11 +20,16 @@
     attribute, operator, punctuation, cursor, selection, line highlight, line numbers, and error, warning and info
     for diagnostics);
   - `--git-*` for file status (Tailwind `text-git-modified` and friends) and `--ansi-*` for terminal colours.
+- Identity roles (`--rail`, `--panel`, `--raise`, `--line`, `--line2`, `--fg2`, `--signal`, `--ok`, `--warn`, `--bad`;
+  Tailwind `bg-rail`, `border-line`, `text-fg2`, `text-signal`, …) are aliases in `globals.css` on `:root` and every
+  `[data-theme]`, derived from the tokens above. New UI uses them. Never add them to `themes.css` or `TOKENS`: `:root`
+  would then give every stored user theme Mood's values.
 - `--diff-added` and `--diff-deleted` (`globals.css`, Tailwind `text-diff-added`) colour diff tabs, `+N −N` counts
   and chat diff lines. They point at `--git-added` / `--git-deleted`, or at the fixed blue and orange pair when
   Settings → Diffs → Diff colors sets `data-diff-colors="blueOrange"` on `<html>`.
-- `themes.css` is never edited by hand. `pnpm themes` runs `scripts/themes/generate.ts`. It reads the vendored theme
-  files in `scripts/themes/source/` (`theme/`, `primer/`, `vscode/`, `t3code/`, each MIT with its licence alongside).
+- `themes.css` is never edited by hand. `pnpm themes` runs `scripts/themes/generate.ts`. It reads the theme files in
+  `scripts/themes/source/`: the Mood themes in `mood/` (the owner's own; they `include` vendored files for syntax
+  colours) and the vendored `theme/`, `primer/`, `vscode/`, `t3code/` (each MIT with its licence alongside).
   It also writes the same values to `packages/themes/themes.json`, which the phone app builds its palettes from;
   commit both. A new built-in theme also gets a place in `THEME_FAMILIES` in `packages/themes/index.ts`.
 - The mapping lives in `src/lib/theme-map.ts`, shared by the generator (Node with type stripping: relative imports
@@ -32,17 +38,15 @@
   (`constant` covers `constant.numeric`). A key the theme leaves out takes VS Code's own default for that scheme
   (`DEFAULTS`). T3 Code palettes go through `t3PaletteTheme()` (its roles as VS Code keys) with Dark Modern or Light
   Modern code colours. Never copy this logic elsewhere. Commit the regenerated file.
-- Per-theme mapping overrides live in `VARIANTS` in the generator: Theme and Theme Darker keep their grey secondary
-  button, comment-coloured muted text and syntax-coloured git status. Monokai uses its inactive selection for
+- Per-theme mapping overrides live in `VARIANTS` in the generator. Monokai uses its inactive selection for
   `--accent`, because its active one is too light for coloured text.
 - Selection: `--code-selection` is opaque (flattened over the editor) and lifted to 1.8:1 against `--background`;
   the generator fails if `--foreground` drops under 3:1 on it. The editor highlights the active line only while the
   selection is empty, because CodeMirror paints line backgrounds over its selection layer.
 - Contrast: muted text, sidebar text and git status colours must keep WCAG AA 4.5:1 on their surfaces, and the focus
   ring 3:1. Where a theme's own value fails, the generator lifts it toward white on a dark theme or black on a light
-  one, just far enough to pass, and prints each lift. Theme and Theme Darker use the fixed lifts from ADR 0008
-  instead (muted and sidebar text `#959ba7`, ignored `#9298a3`, deleted `#f47285`, ring `#6b9cff`). The generator
-  stops with an error if a lift cannot pass.
+  one, just far enough to pass, and prints each lift. The Mood sources are tuned to pass without lifts; keep it that
+  way when changing them. The generator stops with an error if a lift cannot pass.
 - The saved theme is applied before first paint: `src-tauri/src/app/window.rs` creates the main window with an
   initialization script that sets `data-theme` and the `dark` class, and a matching window background. A test keeps
   its backgrounds and schemes equal to `themes.css`. For a user theme it also injects the theme's block into
@@ -69,8 +73,13 @@
   user themes fall back to Theme's value until edited), run `pnpm themes`; for a syntax colour, also map it in the
   CodeMirror `HighlightStyle` and the shiki `tokenColors`. Adding or removing a built-in theme also changes `THEMES`
   in `constants.ts` and in `app/window.rs`, and needs an ADR.
-- UI text is 13px: `text-sm` is remapped to 0.8125rem in `@theme`, and `body` uses it.
-- Fonts: `--ui-font-family` (Interface font) and `--code-font-family` (Code font) are set on `<html>` by the settings
-  store; `--font-sans` and `--font-mono` point at them. The pickers list installed families from `fonts_list`
+- UI text is 13px: `text-sm` is remapped to 0.8125rem in `@theme`, and `body` uses it. Section labels use the
+  `label` utility (uppercase mono 10.5px, 0.08em tracking, muted).
+- Shape: every `rounded-*` step is `--radius` (3px); only `rounded-full` stays round (avatars, dots). Hairlines are
+  1px `border-line`. Shadows only on popovers, menus, dialogs and tooltips; no gradients, glass or backdrop blur.
+  Primary buttons are ink (`bg-foreground text-background`); secondary and outline are outlined.
+- Fonts: IBM Plex Sans and IBM Plex Mono are bundled (`src/styles/fonts.css`, from `@fontsource`, latin and
+  latin-ext, sans 400/500/600 and mono 400/500) and are the defaults. `--ui-font-family` (Interface font) and
+  `--code-font-family` (Code font) are set on `<html>` by the settings store; `--font-sans` and `--font-mono` point at them. The pickers list installed families from `fonts_list`
   (Rust, `fontdb`, cached per run). xterm reads `--code-font-family` when a terminal opens and again for every open
   terminal when the setting changes.

@@ -12,6 +12,7 @@ export const focusSplit = (index: number) => {
   if (!split) return
   splits.focus(index)
   const workspace = useWorkspace.getState()
+  if (workspace.locationPinned) return
   const thread = workspace.threads.find((candidate) => candidate.id === split.threadId)
   const key = thread ? locationKeyOf(thread) : null
   if (key !== null && key !== workspace.activeProjectKey) workspace.setActiveProjectKey(key)
@@ -50,6 +51,11 @@ export const openSplitPicker = () => {
 
 let startupHandled = false
 let restoredKey: string | null = null
+
+export const isLaunching = () => !startupHandled
+
+export const splitHref = (split: Split) =>
+  split.subId === null ? `/threads/${split.threadId}` : `/threads/${split.threadId}/${split.subId}`
 
 // The app always launches on `/`; only the first route load reopens the saved splits.
 export const takeStartupSplit = () => {

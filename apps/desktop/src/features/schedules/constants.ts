@@ -192,3 +192,7 @@ Find tests in the project in this folder that pass and fail without a code chang
 Report what you find; do not change, commit or delete anything unless the instructions above say otherwise.`
   }
 ]
+
+export const RECENT_RUNS = 5
+
+export const RECENT_RUNS_DETAIL = 14

@@ -1,14 +1,12 @@
-import { Plural, Trans, useLingui } from '@lingui/react/macro'
+import { Plural, useLingui } from '@lingui/react/macro'
 import type { RefObject } from 'react'
-import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group'
+import { Segmented } from '@/components/segmented'
 import { Kbd } from '@/components/ui/kbd'
-import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useTranslate } from '@/lib/i18n'
 import { SearchIcon } from 'lucide-react'
 import { PLUGIN_CATEGORIES, PLUGIN_TABS } from '../constants'
 import { usePlugins } from '../store'
-import type { PluginCategoryFilter, PluginFilters, PluginTab } from '../types'
+import type { PluginFilters } from '../types'
 
 type PluginsToolbarProps = {
   filters: PluginFilters
@@ -25,22 +23,16 @@ export const PluginsToolbar = ({ filters, installedCount, resultCount, searchRef
   const setQuery = usePlugins((state) => state.setQuery)
 
   const isSearching = filters.query.trim() !== ''
+  const tabs = PLUGIN_TABS.map((item) => ({
+    id: item.id,
+    label: item.id === 'installed' ? t`Installed ${installedCount}` : translate(item.label)
+  }))
+  const categories = [{ id: 'any' as const, label: t`Any kind` }, ...PLUGIN_CATEGORIES]
   return (
-    <div className='flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2'>
-      <Tabs value={filters.tab} onValueChange={(value) => setTab(value as PluginTab)}>
-        <TabsList>
-          {PLUGIN_TABS.map((item) => (
-            <TabsTrigger key={item.id} value={item.id}>
-              {item.id === 'installed' ? <Trans>Installed ({installedCount})</Trans> : translate(item.label)}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-      </Tabs>
-      <InputGroup className='h-7 w-56'>
-        <InputGroupAddon>
-          <SearchIcon />
-        </InputGroupAddon>
-        <InputGroupInput
+    <div className='flex shrink-0 flex-wrap items-center gap-2 border-b border-line px-7 py-2.5'>
+      <label className='flex h-7 w-60 items-center gap-2 input-field px-2 text-muted-foreground'>
+        <SearchIcon aria-hidden className='size-3.5 shrink-0' />
+        <input
           ref={searchRef}
           type='search'
           aria-label={t`Search plugins`}
@@ -53,28 +45,20 @@ export const PluginsToolbar = ({ filters, installedCount, resultCount, searchRef
               setQuery('')
             }
           }}
+          className='min-w-0 flex-1 bg-transparent text-[13px] text-foreground outline-none placeholder:text-muted-foreground'
         />
-        <InputGroupAddon align='inline-end'>
-          <Kbd>⌘F</Kbd>
-        </InputGroupAddon>
-      </InputGroup>
-      <ToggleGroup
-        type='single'
-        size='sm'
-        variant='outline'
-        aria-label={t`Category`}
-        value={filters.category ?? ''}
-        onValueChange={(value) => setCategory(value === '' ? null : (value as PluginCategoryFilter))}
-      >
-        {PLUGIN_CATEGORIES.map((item) => (
-          <ToggleGroupItem key={item.id} value={item.id} className='h-7 px-2.5 text-xs'>
-            {translate(item.label)}
-          </ToggleGroupItem>
-        ))}
-      </ToggleGroup>
+        <Kbd className='bg-transparent font-mono text-[10.5px]'>⌘F</Kbd>
+      </label>
+      <Segmented label={t`Show`} value={filters.tab} options={tabs} onChange={setTab} />
+      <Segmented
+        label={t`Category`}
+        value={filters.category ?? 'any'}
+        options={categories}
+        onChange={(value) => setCategory(value === 'any' ? null : value)}
+      />
       <div className='flex-1' />
       {isSearching ? (
-        <span className='text-xs text-muted-foreground tabular-nums'>
+        <span className='font-mono text-[11.5px] text-muted-foreground tabular-nums'>
           <Plural value={resultCount} one='# result' other='# results' />
         </span>
       ) : null}

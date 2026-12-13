@@ -4,6 +4,7 @@ import { useLingui } from '@lingui/react/macro'
 import type { LimitWindowView } from '@mood-code/protocol'
 
 import { Txt } from '@/components/text'
+import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 import { countdown, paceOf } from './utils'
@@ -48,8 +49,7 @@ export function LimitCard({ window, now }: { window: LimitWindowView; now: numbe
         marginBottom: 12,
         padding: 16,
         gap: 10,
-        borderRadius: 22,
-        borderCurve: 'continuous',
+        borderRadius: RADIUS,
         backgroundColor: theme.surfaceGroup
       }}
     >
@@ -64,7 +64,7 @@ export function LimitCard({ window, now }: { window: LimitWindowView; now: numbe
         ) : null}
       </View>
       <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 6 }}>
-        <Txt weight='bold' style={{ fontSize: 40, lineHeight: 46 }}>
+        <Txt weight='semibold' style={{ fontSize: 40, lineHeight: 46 }}>
           {percent}
         </Txt>
         <Txt variant='meta' tone='secondary'>
@@ -80,7 +80,7 @@ export function LimitCard({ window, now }: { window: LimitWindowView; now: numbe
         accessible
         accessibilityRole='progressbar'
         accessibilityValue={{ min: 0, max: 100, now: Math.round(left * 100) }}
-        style={{ height: 8, borderRadius: 4, backgroundColor: theme.rule, overflow: 'hidden' }}
+        style={{ height: 8, borderRadius: RADIUS, backgroundColor: theme.rule, overflow: 'hidden' }}
       >
         <View style={{ width: `${left * 100}%`, height: '100%', backgroundColor: theme.tint }} />
       </View>

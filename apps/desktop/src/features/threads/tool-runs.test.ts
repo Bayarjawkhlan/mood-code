@@ -1,10 +1,20 @@
 import { i18n } from '@lingui/core'
 import { afterEach, beforeAll, describe, expect, it } from 'vitest'
-import { toolCallInfo } from '@mood-code/protocol/tools'
-import type { ChatItem, ToolItem, UserItem } from '@/features/workspace/types'
+import type { ChatItem, SubThread, ToolItem, UserItem } from '@/features/workspace/types'
 import { messages as de } from '@/locales/de/messages.po'
 import { messages as en } from '@/locales/en/messages.po'
-import { countLineChanges, editCounts, runSentence, transcriptRows, workFolds } from './tool-runs'
+import {
+  countLineChanges,
+  editCounts,
+  formatCost,
+  formatTimer,
+  ledgerTurns,
+  lineTotals,
+  liveSummary,
+  workFolds,
+  workedSummary
+} from './tool-runs'
+import type { TranscriptRow } from './types'
 
 const user = (id: string, turn?: UserItem['turn']): UserItem => ({
   id,
@@ -29,8 +39,14 @@ const thought = (id: string): ChatItem => ({ id, kind: 'thinking', text: 'hmm' }
 const notice = (id: string, tone: 'info' | 'error' = 'info'): ChatItem => ({ id, kind: 'notice', text: id, tone })
 const done = { durationMs: 96_000, status: 'done' as const, costUsd: null }
 
+const flatRows = (items: Array<ChatItem>, subThreads: Array<SubThread> = [], isRunning = false) =>
+  ledgerTurns(items, subThreads, isRunning).flatMap((turn): Array<TranscriptRow> => [
+    ...(turn.prompt ? [{ kind: 'item' as const, item: turn.prompt, subThread: undefined }] : []),
+    ...turn.rows
+  ])
+
 const shape = (items: Array<ChatItem>, isRunning = false) =>
-  transcriptRows(items, [], isRunning).map((row) => {
+  flatRows(items, [], isRunning).map((row) => {
     switch (row.kind) {
       case 'item':
         return row.item.id
@@ -70,7 +86,7 @@ describe('countLineChanges', () => {
   })
 })
 
-describe('transcriptRows', () => {
+describe('ledgerTurns', () => {
   it('folds the calls between two messages into one run with thoughts inside', () => {
     expect(shape([user('p'), thought('t1'), tool('a'), tool('b'), reply('r'), tool('c')], true)).toEqual([
       'p',
@@ -100,7 +116,7 @@ describe('transcriptRows', () => {
       createdAt: 0,
       items: []
     }
-    expect(transcriptRows(items, [sub], true).map((row) => row.kind)).toEqual([
+    expect(flatRows(items, [sub], true).map((row) => row.kind)).toEqual([
       'item',
       'run',
       'item',
@@ -176,29 +192,72 @@ describe('transcriptRows', () => {
   })
 })
 
-describe('runSentence', () => {
+describe('ledgerTurns numbering', () => {
+  it('numbers turns from the first prompt and leaves what came before unnumbered', () => {
+    const turns = ledgerTurns([notice('n'), user('p', done), reply('r'), user('q'), tool('a', 'Bash', null)], [], true)
+    expect(turns.map((turn) => [turn.number, turn.isRunning])).toEqual([
+      [null, false],
+      [1, false],
+      [2, true]
+    ])
+    expect(turns[2]?.tools.map((item) => item.id)).toEqual(['a'])
+  })
+})
+
+describe('lineTotals', () => {
+  it('adds up the counted edits and is null when none were counted', () => {
+    expect(
+      lineTotals([
+        tool('a'),
+        { ...tool('b', 'Edit'), added: 3, removed: 1 },
+        { ...tool('c', 'Edit'), added: 2, removed: 0 }
+      ])
+    ).toEqual({
+      added: 5,
+      removed: 1
+    })
+    expect(lineTotals([tool('a')])).toBeNull()
+  })
+})
+
+describe('work summaries', () => {
   afterEach(() => i18n.activate('en'))
 
-  const calls = [
-    toolCallInfo('mcp__claude_ai_Sentry__search_issues', '{"query":"x"}'),
-    toolCallInfo('Bash', 'ls'),
-    toolCallInfo('Bash', 'pnpm test'),
-    toolCallInfo('Edit', '/w/a.ts')
-  ]
+  const sentry = { ...tool('s', 'mcp__claude_ai_Sentry__search_issues'), detail: '{"query":"x"}' }
+  const edit = { ...tool('e', 'Edit'), detail: '/w/a.ts' }
+  const tools = [sentry, tool('ls'), tool('test'), edit]
 
-  it('words one kind and a mix in English', () => {
+  it('words a finished turn with its length in English', () => {
     i18n.activate('en')
-    expect(runSentence([toolCallInfo('Bash', 'a'), toolCallInfo('Bash', 'b'), toolCallInfo('Bash', 'c')])).toBe(
-      'Ran 3 commands'
-    )
-    expect(runSentence(calls.slice(1))).toBe('Ran 2 commands and changed 1 file')
-    expect(runSentence(calls)).toBe('Used Sentry, ran 2 commands and changed 1 file')
+    expect(workedSummary('11m 0s', tools)).toBe('Worked 11m 0s · used Sentry · ran 2 commands · changed 1 file')
+    expect(workedSummary(null, [tool('a'), tool('b')])).toBe('Ran 2 commands')
+    expect(workedSummary(null, [])).toBe('Show the work')
   })
 
-  it('words the same run in German', () => {
+  it('puts the calls still running last', () => {
+    i18n.activate('en')
+    expect(liveSummary([{ ...tool('r', 'Read'), detail: '/a' }, edit, tool('t', 'Bash', null)])).toBe(
+      'Read 1 file · changed 1 file · running 1 command'
+    )
+  })
+
+  it('words the same turn in German', () => {
     i18n.activate('de')
-    expect(runSentence([toolCallInfo('Read', '/a')])).toBe('1 Datei gelesen')
-    expect(runSentence(calls)).toBe('Sentry verwendet, 2 Befehle ausgeführt und 1 Datei geändert')
-    expect(runSentence([toolCallInfo('Grep', 'a')])).toBe('Einmal gesucht')
+    expect(workedSummary('11m 0s', tools)).toBe(
+      '11m 0s gearbeitet · Sentry verwendet · 2 Befehle ausgeführt · 1 Datei geändert'
+    )
+  })
+})
+
+describe('formatTimer and formatCost', () => {
+  it('counts minutes and seconds, then hours', () => {
+    expect(formatTimer(43_000)).toBe('0:43')
+    expect(formatTimer(605_000)).toBe('10:05')
+    expect(formatTimer(3_725_000)).toBe('1:02:05')
+  })
+
+  it('keeps four places below a cent', () => {
+    expect(formatCost(0.712)).toBe('$0.71')
+    expect(formatCost(0.0042)).toBe('$0.0042')
   })
 })

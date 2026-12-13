@@ -17,6 +17,7 @@ import { Segments } from '@/features/usage/segments'
 import { UsageChart } from '@/features/usage/usage-chart'
 import { type Measure, shareOf, valueOf } from '@/features/usage/utils'
 import { useCapability, useConnection } from '@/stores/connection'
+import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 type Tab = 'usage' | 'limits'
@@ -160,8 +161,7 @@ function UsageTab({ usage, range, measure, onRange, onMeasure }: UsageTabProps) 
             marginTop: 16,
             padding: 16,
             gap: 12,
-            borderRadius: 22,
-            borderCurve: 'continuous',
+            borderRadius: RADIUS,
             backgroundColor: theme.surfaceGroup
           }}
         >
@@ -169,7 +169,7 @@ function UsageTab({ usage, range, measure, onRange, onMeasure }: UsageTabProps) 
             <Txt variant='meta' tone='secondary'>
               {measure === 'cost' ? t`Raw token cost` : t`Tokens processed`}
             </Txt>
-            <Txt weight='bold' style={{ fontSize: 36, lineHeight: 42 }}>
+            <Txt weight='semibold' style={{ fontSize: 36, lineHeight: 42 }}>
               {measure === 'cost' && total !== null ? `${formatValue(total)}*` : formatValue(total)}
             </Txt>
             {measure === 'cost' ? (
@@ -204,7 +204,7 @@ function UsageTab({ usage, range, measure, onRange, onMeasure }: UsageTabProps) 
                     <Txt weight='medium'>{provider.name}</Txt>
                     <Txt>{formatValue(measure === 'cost' ? (provider.cost ?? null) : provider.tokens)}</Txt>
                   </View>
-                  <View style={{ height: 4, borderRadius: 2, backgroundColor: theme.rule, overflow: 'hidden' }}>
+                  <View style={{ height: 4, borderRadius: RADIUS, backgroundColor: theme.rule, overflow: 'hidden' }}>
                     <View style={{ width: `${share * 100}%`, height: '100%', backgroundColor: theme.tint }} />
                   </View>
                   <Txt variant='caption' tone='secondary'>

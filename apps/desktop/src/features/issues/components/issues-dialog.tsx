@@ -6,7 +6,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { useGit } from '@/features/git/store'
-import { useSettingsDialog } from '@/features/settings/store'
+import { useSettingsPage } from '@/features/settings/store'
 import { useStartDraft } from '@/features/sidebar/utils'
 import type { Project } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
@@ -97,7 +97,7 @@ export const IssuesDialog = ({ root, repo, project, onClose }: IssuesDialogProps
 
   const handleOpenSettings = () => {
     onClose()
-    useSettingsDialog.getState().open('sourceControl')
+    useSettingsPage.getState().open('sourceControl')
   }
 
   const handleRetry = () => {

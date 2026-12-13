@@ -152,12 +152,12 @@ export default function ScheduleHistoryScreen() {
         renderItem={({ item }) => <RunRow run={item} now={now} />}
       />
       <ScreenHeader
-        title={schedule?.name ?? t`Schedule`}
+        title={schedule?.name ?? t`Automation`}
         subtitle={t`History`}
         right={
           schedule ? (
             <ScheduleMenu schedule={schedule}>
-              <View accessible accessibilityRole='button' accessibilityLabel={t`Schedule actions`}>
+              <View accessible accessibilityRole='button' accessibilityLabel={t`Automation actions`}>
                 <GlassCircleFace icon='ellipsis' />
               </View>
             </ScheduleMenu>

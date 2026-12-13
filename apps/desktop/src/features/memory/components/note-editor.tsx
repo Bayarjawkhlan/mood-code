@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
+import { BodyEditor } from '@/components/body-editor'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -10,7 +11,6 @@ import type { MemoryNote, MemoryNoteInput } from '@/lib/ipc'
 import { useMemory } from '../store'
 import type { FolderId, FolderOption } from '../types'
 import { createMemoryNote, saveMemoryNote } from '../utils'
-import { BodyEditor } from './body-editor'
 
 type NoteEditorProps = { note: MemoryNote | null; folder: FolderId; folders: ReadonlyArray<FolderOption> }
 
@@ -98,7 +98,7 @@ export const NoteEditor = ({ note, folder, folders }: NoteEditorProps) => {
   const change = (patch: Partial<MemoryNoteInput>) => setInput((current) => ({ ...current, ...patch }))
   return (
     <div className='flex h-full min-h-0 flex-col' onKeyDown={handleKeyDown}>
-      <header className='flex h-11 shrink-0 items-center gap-2 border-b px-4'>
+      <header className='flex min-h-14 shrink-0 items-center gap-2 border-b border-line px-6'>
         <h2 className='flex-1 truncate text-[13px] font-medium'>
           {note ? <Trans>Edit note</Trans> : <Trans>New note</Trans>}
         </h2>
@@ -113,7 +113,7 @@ export const NoteEditor = ({ note, folder, folders }: NoteEditorProps) => {
           <Trans>Done</Trans>
         </Button>
       </header>
-      <div className='flex shrink-0 flex-col gap-3 border-b px-4 py-3'>
+      <div className='flex shrink-0 flex-col gap-3 border-b border-line px-6 py-3'>
         {note === null ? (
           <label className='flex items-center gap-3 text-xs text-muted-foreground'>
             <span className='w-12 shrink-0'>

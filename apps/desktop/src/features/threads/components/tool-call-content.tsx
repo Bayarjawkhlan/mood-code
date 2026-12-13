@@ -12,7 +12,7 @@ const MAX_PATH_LINES = 300
 const Output = ({ children, isError }: { children: ReactNode; isError: boolean }) => (
   <pre
     className={cn(
-      'max-h-64 overflow-auto rounded-md bg-muted/50 px-2 py-1.5 font-mono text-[11px] whitespace-pre-wrap select-text',
+      'max-h-64 overflow-auto rounded border border-line bg-panel px-2 py-1.5 font-mono text-[11px] whitespace-pre-wrap select-text',
       isError && 'text-destructive'
     )}
   >
@@ -57,7 +57,7 @@ export const ToolCallContent = ({ item, call }: ToolCallContentProps) => {
         return (
           <>
             {edits.map((edit, index) => (
-              <div key={index} className='overflow-hidden rounded-md border'>
+              <div key={index} className='overflow-hidden rounded border border-line'>
                 <InlineDiff path={edit.path} original={edit.oldText ?? ''} modified={edit.newText ?? ''} />
               </div>
             ))}
@@ -86,5 +86,5 @@ export const ToolCallContent = ({ item, call }: ToolCallContentProps) => {
         return <Output isError={item.isError}>{output ? prettyJson(output) : empty}</Output>
     }
   })()
-  return <div className='mt-0.5 mb-1.5 ml-5.5 flex flex-col gap-1.5'>{body}</div>
+  return <div className='mt-1 mb-1.5 ml-16 flex flex-col gap-1.5'>{body}</div>
 }

@@ -1,8 +1,5 @@
 import { plural, t } from '@lingui/core/macro'
-import type { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
-import { useEditor } from '@/features/editor/store'
-import { openPage } from '@/features/shell/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import { localProjects } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
@@ -55,7 +52,6 @@ export const sourceName = (source: SkillSource) => {
 
 export const deleteSkill = async (skill: Skill) => {
   const { name } = skill
-  useSkills.getState().openSkill(null)
   try {
     const { undoId } = await ipc.skillsDelete(skill.dir, skill.links)
     await loadSkills()
@@ -79,12 +75,6 @@ export const deleteSkill = async (skill: Skill) => {
     const reason = errorText(error)
     toast.error(t`Could not delete ${name}: ${reason}`)
   }
-}
-
-export const openSkillInEditor = (skill: Skill, navigate: ReturnType<typeof useNavigate>) => {
-  useSkills.getState().openSkill(null)
-  openPage('workspace', navigate)
-  useEditor.getState().openFile(skill.file)
 }
 
 export const installSkills = async (
@@ -119,20 +109,4 @@ export const watchSkills = () => {
     stopListening?.()
     ipc.skillsUnwatch().catch((error: unknown) => console.error('Could not stop watching skills', error))
   }
-}
-
-const isFindKey = (event: KeyboardEvent) =>
-  event.code === 'KeyF' && event.metaKey && !event.shiftKey && !event.altKey && !event.ctrlKey
-
-// ⌘F belongs to the editor's find elsewhere; on the Skills page it focuses the search, unless a dialog is open.
-export const watchFindKey = (input: () => HTMLInputElement | null) => {
-  const handleKeyDown = (event: KeyboardEvent) => {
-    const { openSkillId, isInstallOpen } = useSkills.getState()
-    if (!isFindKey(event) || openSkillId !== null || isInstallOpen) return
-    event.preventDefault()
-    input()?.focus()
-    input()?.select()
-  }
-  window.addEventListener('keydown', handleKeyDown)
-  return () => window.removeEventListener('keydown', handleKeyDown)
 }

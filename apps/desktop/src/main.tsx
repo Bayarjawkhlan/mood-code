@@ -8,7 +8,7 @@ import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { startIdeWindow } from '@/features/ide-window/utils'
 import { adoptDownloads } from '@/features/plugins/utils'
-import { isDarkTheme, useSettings } from '@/features/settings/store'
+import { applyInterfaceFontSize, isDarkTheme, useSettings } from '@/features/settings/store'
 import { activateLanguage, i18n } from '@/lib/i18n'
 import { hydrate } from '@/lib/persist'
 import { isIdeWindow } from '@/lib/window'
@@ -48,6 +48,7 @@ void hydrate({ readOnly: isIdeWindow }).then((notice) => {
   startIdeWindow()
   if (!isIdeWindow) void adoptDownloads()
   activateLanguage(useSettings.getState().language)
+  applyInterfaceFontSize(useSettings.getState().interfaceFontSize)
   createRoot(root).render(
     <StrictMode>
       <I18nProvider i18n={i18n}>

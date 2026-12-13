@@ -17,6 +17,7 @@ export const StopDialog = () => {
   const askStop = useActivityPanel((state) => state.askStop)
 
   const name = target?.name ?? ''
+  const pid = target?.pid ?? 0
   return (
     <AlertDialog
       open={target !== null}
@@ -29,6 +30,9 @@ export const StopDialog = () => {
           <AlertDialogTitle>
             <Trans>Stop {name}?</Trans>
           </AlertDialogTitle>
+          <p className='font-mono text-xs text-muted-foreground'>
+            <Trans>pid {pid}</Trans>
+          </p>
           <AlertDialogDescription>
             {target?.threadId ? (
               <Trans>

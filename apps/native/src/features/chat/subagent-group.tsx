@@ -7,7 +7,7 @@ import type { SubThreadStatus, SubThreadView } from '@mood-code/protocol'
 import Animated from 'react-native-reanimated'
 
 import { Icon } from '@/components/icon'
-import { Spinner } from '@/components/spinner'
+import { StatusRing } from '@/components/status-ring'
 import { Txt } from '@/components/text'
 import { SUB_STATUS, openSubThread } from '@/features/chat/chat-item'
 import {
@@ -22,6 +22,7 @@ import {
 import { appear } from '@/lib/motion'
 import { duration } from '@/lib/time'
 import { useNow } from '@/lib/use-now'
+import { RADIUS } from '@/theme/identity'
 import type { Palette } from '@/theme/palette'
 import { useTheme } from '@/theme/use-theme'
 
@@ -117,8 +118,7 @@ function Entry({
         gap: 11,
         paddingHorizontal: 10,
         paddingVertical: 8,
-        borderRadius: 12,
-        borderCurve: 'continuous',
+        borderRadius: RADIUS,
         backgroundColor: pressed ? theme.selected : 'transparent'
       })}
     >
@@ -128,7 +128,7 @@ function Entry({
           {member.title}
         </Txt>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
-          {member.status === 'running' ? <Spinner color={theme.working} size={11} /> : null}
+          {member.status === 'running' ? <StatusRing state='working' decorative size={11} /> : null}
           <Txt variant='caption' color={textColor(theme, member.status)}>
             {status}
           </Txt>
@@ -172,7 +172,7 @@ export const SubagentGroup = memo(function SubagentGroup({
   const extra = members.length - MAX_AVATARS
   const shown = members.slice(0, MAX_AVATARS).reverse()
   return (
-    <View style={{ borderRadius: 16, borderCurve: 'continuous', backgroundColor: theme.surfaceGroup }}>
+    <View style={{ borderRadius: RADIUS, backgroundColor: theme.surfaceGroup }}>
       <Pressable
         onPress={() => onToggle(id)}
         accessibilityRole='button'

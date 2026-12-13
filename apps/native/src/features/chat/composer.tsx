@@ -23,6 +23,7 @@ import {
 import { useDictation } from '@/lib/use-dictation'
 import { useConnection } from '@/stores/connection'
 import { FONTS } from '@/theme/fonts'
+import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 const BUTTON = 34
@@ -60,7 +61,7 @@ function Thumbnail({ image, onRemove }: { image: PickedImage; onRemove: () => vo
       <Image
         source={{ uri: image.uri }}
         accessibilityIgnoresInvertColors
-        style={{ width: 58, height: 58, borderRadius: 12, borderCurve: 'continuous', backgroundColor: theme.selected }}
+        style={{ width: 58, height: 58, borderRadius: RADIUS, backgroundColor: theme.selected }}
       />
       <Pressable
         onPress={onRemove}
@@ -281,18 +282,18 @@ export function Composer({
           borderRadius: BUTTON / 2,
           alignItems: 'center',
           justifyContent: 'center',
-          backgroundColor: showStop ? theme.text : canSend ? theme.tint : theme.tintMuted,
+          backgroundColor: showStop || canSend ? theme.text : theme.raise,
           opacity: pressed ? 0.7 : 1
         })}
       >
         {busy && !showStop ? (
-          <ActivityIndicator color={theme.onTint} size='small' />
+          <ActivityIndicator color={theme.background} size='small' />
         ) : (
           <Icon
             name={showStop ? 'stop' : 'arrowUp'}
             size={showStop ? 12 : 16}
             weight='bold'
-            color={showStop ? theme.background : theme.onTint}
+            color={showStop || canSend ? theme.background : theme.textTertiary}
           />
         )}
       </Pressable>
@@ -309,7 +310,7 @@ export function Composer({
             alignSelf: 'center',
             paddingHorizontal: 12,
             paddingVertical: 5,
-            borderRadius: 14,
+            borderRadius: RADIUS,
             backgroundColor: theme.surfaceGroup
           }}
         >
@@ -322,7 +323,7 @@ export function Composer({
           </Txt>
         </Animated.View>
       ) : null}
-      <Glass interactive style={{ borderRadius: 26, borderCurve: 'continuous' }}>
+      <Glass interactive style={{ borderRadius: RADIUS }}>
         <View onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
           {!alwaysStacked && width > 0 ? (
             <Text

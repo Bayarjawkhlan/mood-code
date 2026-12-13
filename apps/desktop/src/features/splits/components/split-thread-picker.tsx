@@ -39,7 +39,11 @@ export const SplitThreadPicker = () => {
   const shown = new Set(shownKey.split(','))
   const candidates = threads.filter(
     (thread) =>
-      thread.schedule === undefined && thread.settledAt === null && thread.archivedAt === null && !shown.has(thread.id)
+      thread.schedule === undefined &&
+      thread.bot?.role !== 'chat' &&
+      thread.settledAt === null &&
+      thread.archivedAt === null &&
+      !shown.has(thread.id)
   )
   const groups = groupByProject(candidates, projects)
 

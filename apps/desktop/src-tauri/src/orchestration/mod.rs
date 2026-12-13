@@ -97,7 +97,7 @@ impl Orchestration {
                 "This thread can no longer use the thread tools. Mood Code restarted; send a new prompt to reconnect.",
             );
         };
-        if !tools::TOOLS.contains(&request.tool.as_str()) {
+        if !tools::is_tool(&request.tool) {
             return ToolReply::error(format!("Unknown tool {}", request.tool));
         }
         let timeout = if request.tool == "thread_wait" {

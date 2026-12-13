@@ -1,10 +1,4 @@
-import {
-  DEFAULT_THEME_FAMILY,
-  THEME_FAMILIES,
-  THEME_VARIANTS,
-  type ThemeFamilyId,
-  type ThemeVariant
-} from '@mood-code/themes'
+import { THEME_FAMILIES, THEME_VARIANTS, type ThemeFamilyId, type ThemeVariant } from '@mood-code/themes'
 
 import { PALETTES, type Palette } from '@/theme/palette'
 
@@ -45,6 +39,10 @@ function fromVariant({ scheme, tokens }: ThemeVariant): Palette {
   const danger = token('--destructive', base.danger)
   const success = token('--git-added', base.success)
   const working = token('--chart-1', base.working)
+  const foreground = token('--foreground', base.syntax.text)
+  const added = token('--git-added', success)
+  const modified = token('--git-modified', warning)
+  const deleted = token('--git-deleted', danger)
   return {
     ...base,
     scheme,
@@ -70,6 +68,16 @@ function fromVariant({ scheme, tokens }: ThemeVariant): Palette {
     dangerSurface: mix(danger, background, 0.14),
     success,
     merged: token('--chart-4', base.merged),
+    rail: token('--sidebar', base.rail),
+    panel: token('--card', base.panel),
+    raise: mix(foreground, background, 0.07),
+    line: border,
+    line2: mix(foreground, border, 0.14),
+    fg2: mix(foreground, secondary, 0.7),
+    signal: tint,
+    ok: added,
+    warn: modified,
+    bad: deleted,
     grabber: mix(secondary, background, 0.55),
     userBubble: mix(text, background, 0.07),
     brandCodex: text,
@@ -120,8 +128,7 @@ export function paletteFor(familyId: ThemeFamilyId, scheme: Scheme): Palette {
   const family = THEME_FAMILIES.find((candidate) => candidate.id === familyId)
   const variantId = family?.[scheme] ?? null
   const variant = variantId ? THEME_VARIANTS[variantId] : undefined
-  // The default theme keeps the phone's hand-tuned palettes; they were drawn from it.
-  if (!variant || familyId === DEFAULT_THEME_FAMILY) return PALETTES[scheme]
+  if (!variant) return PALETTES[scheme]
   const key = `${familyId}:${scheme}`
   const cached = cache.get(key)
   if (cached) return cached

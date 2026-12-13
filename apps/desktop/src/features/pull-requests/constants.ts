@@ -4,7 +4,7 @@ import type { CheckState, PrState, ReviewState } from '@/lib/ipc'
 import type { PrFilters } from './types'
 
 export const SEARCH_DEBOUNCE_MS = 300
-export const DIALOG_REFRESH_MS = 60_000
+export const LIST_REFRESH_MS = 60_000
 export const LINKED_REFRESH_MS = 5 * 60_000
 // Remotes rarely change; a stale list only delays linking a new remote's pull requests.
 export const REPOS_CACHE_MS = 5 * 60_000

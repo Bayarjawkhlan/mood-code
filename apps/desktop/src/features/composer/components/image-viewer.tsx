@@ -68,7 +68,7 @@ export const ImageViewer = ({ images, index, onIndexChange, onClose }: ImageView
               aria-label={t`Previous image`}
               disabled={count < 2}
               onClick={() => handleStep(-1)}
-              className='rounded-full text-white hover:bg-white/15 hover:text-white'
+              className='rounded-sm text-white hover:bg-white/15 hover:text-white'
             >
               <ChevronLeftIcon />
             </Button>
@@ -81,7 +81,7 @@ export const ImageViewer = ({ images, index, onIndexChange, onClose }: ImageView
               aria-label={t`Next image`}
               disabled={count < 2}
               onClick={() => handleStep(1)}
-              className='rounded-full text-white hover:bg-white/15 hover:text-white'
+              className='rounded-sm text-white hover:bg-white/15 hover:text-white'
             >
               <ChevronRightIcon />
             </Button>
@@ -92,7 +92,7 @@ export const ImageViewer = ({ images, index, onIndexChange, onClose }: ImageView
               variant='ghost'
               size='icon-sm'
               aria-label={t`Close`}
-              className='absolute top-4 right-4 rounded-full text-white hover:bg-white/15 hover:text-white'
+              className='absolute top-4 right-4 rounded-sm text-white hover:bg-white/15 hover:text-white'
             >
               <XIcon />
             </Button>

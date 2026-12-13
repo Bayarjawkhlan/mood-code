@@ -1,32 +1,42 @@
 import { Trans } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
+import { StatusRing } from '@/components/status-ring'
 import type { SubThread } from '@/features/workspace/types'
-import { BotIcon, ChevronRightIcon, MessageCircleQuestionIcon } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { formatTimer } from '../tool-runs'
+import { subagentElapsed, useNow } from '../utils'
 import { SubThreadStatusBadge } from './sub-thread-status'
 
 type SubThreadCardProps = { threadId: string; subThread: SubThread }
 
 export const SubThreadCard = ({ threadId, subThread }: SubThreadCardProps) => {
-  const Icon = subThread.kind === 'side' ? MessageCircleQuestionIcon : BotIcon
+  const isRunning = subThread.status === 'running'
+  const now = useNow(isRunning)
+
+  const elapsed = subagentElapsed(subThread, now)
   return (
     <Link
       to='/threads/$threadId/$subThreadId'
       params={{ threadId, subThreadId: subThread.id }}
-      className='group/card flex items-start gap-2.5 rounded-lg border bg-card/60 px-3 py-2 text-sm hover:bg-accent/50 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none'
+      title={subThread.description === '' ? undefined : subThread.description}
+      className='flex h-7 max-w-full min-w-0 items-center gap-2 self-start rounded border border-line px-2 text-[13px] hover:bg-raise focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none'
     >
-      <Icon className='mt-0.5 size-4 shrink-0 text-muted-foreground' />
-      <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
-        <div className='flex items-center gap-2'>
-          <span className='truncate font-medium'>
-            {subThread.kind === 'side' ? <Trans>Side question</Trans> : subThread.title}
-          </span>
-          <SubThreadStatusBadge status={subThread.status} />
-        </div>
-        {subThread.description ? (
-          <p className='line-clamp-2 text-xs text-muted-foreground'>{subThread.description}</p>
-        ) : null}
-      </div>
-      <ChevronRightIcon className='mt-0.5 size-4 shrink-0 text-muted-foreground opacity-0 group-hover/card:opacity-100' />
+      <StatusRing state='subThread' className='size-3.5' />
+      <span className='shrink-0 label text-signal'>
+        {subThread.kind === 'side' ? <Trans>Side question</Trans> : <Trans>Sub-thread</Trans>}
+      </span>
+      {subThread.kind === 'side' ? null : <span className='min-w-0 truncate'>{subThread.title}</span>}
+      {elapsed === null ? null : (
+        <span
+          className={cn(
+            'shrink-0 font-mono text-[11.5px] tabular-nums',
+            isRunning ? 'text-signal' : 'text-muted-foreground'
+          )}
+        >
+          {formatTimer(elapsed)}
+        </span>
+      )}
+      {subThread.status === 'done' || isRunning ? null : <SubThreadStatusBadge status={subThread.status} />}
     </Link>
   )
 }

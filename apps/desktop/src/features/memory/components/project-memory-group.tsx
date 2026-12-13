@@ -22,10 +22,10 @@ export const ProjectMemoryGroup = ({ project }: ProjectMemoryGroupProps) => {
   const id = `project-memory-${project.id}`
   return (
     <section className='flex flex-col gap-2'>
-      <h3 className='px-4 text-xs font-medium text-muted-foreground'>
+      <h3 className='label'>
         <Trans>Memory</Trans>
       </h3>
-      <div className='divide-y rounded-lg border bg-card'>
+      <div className='settings-rows'>
         <SettingsRowFrame
           id={id}
           title={t`Use memory in this project`}

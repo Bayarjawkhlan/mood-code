@@ -12,9 +12,13 @@ import { changeSummary, openMemoryLink, undoRecentChange } from '../utils'
 
 const KIND_ICONS = { added: FilePlusIcon, updated: FilePenIcon, removed: FileXIcon } as const
 
-type RecentChangesProps = { changes: ReadonlyArray<MemoryRecentChange>; now: number }
+type RecentChangesProps = {
+  changes: ReadonlyArray<MemoryRecentChange>
+  now: number
+  layout?: 'inline' | 'column'
+}
 
-export const RecentChanges = ({ changes, now }: RecentChangesProps) => {
+export const RecentChanges = ({ changes, now, layout = 'inline' }: RecentChangesProps) => {
   const { t } = useLingui()
 
   const [isOpen, setIsOpen] = useState(true)
@@ -22,13 +26,27 @@ export const RecentChanges = ({ changes, now }: RecentChangesProps) => {
 
   const shown = showsAll ? changes : changes.slice(0, RECENT_SHOWN)
   const hidden = changes.length - RECENT_SHOWN
+  if (layout === 'column') {
+    return (
+      <section aria-label={t`Recent changes`} className='flex min-h-0 flex-1 flex-col'>
+        <h2 className='flex h-10 shrink-0 items-center border-b border-line px-4 label'>
+          <Trans>Recent changes</Trans>
+        </h2>
+        <ul className='flex min-h-0 flex-1 flex-col overflow-y-auto'>
+          {changes.map((change) => (
+            <RecentChangeRow key={change.id} change={change} now={now} layout={layout} />
+          ))}
+        </ul>
+      </section>
+    )
+  }
   return (
     <section aria-label={t`Recent changes`} className='flex flex-col'>
       <button
         type='button'
         aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
-        className='flex h-7 items-center gap-1 rounded-md px-1.5 text-xs font-medium text-muted-foreground hover:bg-sidebar-accent'
+        className='flex h-7 items-center gap-1 rounded-sm px-1.5 label hover:bg-raise'
       >
         <ChevronRightIcon className={cn('size-3.5 transition-transform', isOpen && 'rotate-90')} />
         <Trans>Recent changes</Trans>
@@ -36,7 +54,7 @@ export const RecentChanges = ({ changes, now }: RecentChangesProps) => {
       {isOpen ? (
         <ul className='flex flex-col gap-0.5 pb-1'>
           {shown.map((change) => (
-            <RecentChangeRow key={change.id} change={change} now={now} />
+            <RecentChangeRow key={change.id} change={change} now={now} layout={layout} />
           ))}
           {hidden > 0 ? (
             <li>
@@ -56,9 +74,9 @@ export const RecentChanges = ({ changes, now }: RecentChangesProps) => {
   )
 }
 
-type RecentChangeRowProps = { change: MemoryRecentChange; now: number }
+type RecentChangeRowProps = { change: MemoryRecentChange; now: number; layout: 'inline' | 'column' }
 
-const RecentChangeRow = ({ change, now }: RecentChangeRowProps) => {
+const RecentChangeRow = ({ change, now, layout }: RecentChangeRowProps) => {
   const thread = useWorkspace((state) =>
     change.threadId === null ? undefined : state.threads.find((candidate) => candidate.id === change.threadId)
   )
@@ -76,7 +94,12 @@ const RecentChangeRow = ({ change, now }: RecentChangeRowProps) => {
   const { label } = change
   const summary = changeSummary(change.kind, timeAgo(change.at, now))
   return (
-    <li className='group/change flex items-start gap-1.5 rounded-md px-1.5 py-1 hover:bg-sidebar-accent/60'>
+    <li
+      className={cn(
+        'group/change flex items-start gap-1.5 hover:bg-raise',
+        layout === 'column' ? 'border-b border-line px-4 py-2.5' : 'rounded-sm px-1.5 py-1'
+      )}
+    >
       <Icon className='mt-0.5 size-3.5 shrink-0 text-muted-foreground' />
       <div className='flex min-w-0 flex-1 flex-col'>
         {change.kind === 'removed' ? (
@@ -93,7 +116,7 @@ const RecentChangeRow = ({ change, now }: RecentChangeRowProps) => {
             {label}
           </button>
         )}
-        <span className='flex min-w-0 items-center gap-1 text-[11px] text-muted-foreground'>
+        <span className='flex min-w-0 items-center gap-1 font-mono text-[11px] text-muted-foreground'>
           <span className='shrink-0'>{summary}</span>
           {thread ? (
             <>

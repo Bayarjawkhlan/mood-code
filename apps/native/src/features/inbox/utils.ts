@@ -5,7 +5,7 @@ const INBOX_SECTIONS = ['needsYou', 'working', 'unread'] as const
 export type InboxSection = (typeof INBOX_SECTIONS)[number]
 
 export type InboxItem =
-  | { type: 'section'; section: InboxSection }
+  | { type: 'section'; section: InboxSection; count: number }
   | { type: 'row'; section: InboxSection; reason: InboxReason; thread: ThreadSummary }
 
 // An entry whose thread hasn't reached this phone yet is left out until it does; empty groups are left out.
@@ -17,7 +17,7 @@ export function inboxItems(inbox: InboxView, threads: Record<string, ThreadSumma
       return thread ? [{ type: 'row', section, reason: entry.reason, thread }] : []
     })
     if (rows.length === 0) continue
-    items.push({ type: 'section', section }, ...rows)
+    items.push({ type: 'section', section, count: rows.length }, ...rows)
   }
   return items
 }

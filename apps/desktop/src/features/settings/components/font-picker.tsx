@@ -13,8 +13,8 @@ import type { FontKind } from '../utils'
 type FontPickerProps = { kind: FontKind; id: string; describedBy: string }
 
 const FIELDS = {
-  code: { field: 'codeFontFamily', fallback: DEFAULT_CODE_FONT, defaultLabel: 'JetBrains Mono' },
-  interface: { field: 'interfaceFontFamily', fallback: DEFAULT_INTERFACE_FONT, defaultLabel: 'Geist' }
+  code: { field: 'codeFontFamily', fallback: DEFAULT_CODE_FONT, defaultLabel: 'IBM Plex Mono' },
+  interface: { field: 'interfaceFontFamily', fallback: DEFAULT_INTERFACE_FONT, defaultLabel: 'IBM Plex Sans' }
 } as const
 
 export const FontPicker = ({ kind, id, describedBy }: FontPickerProps) => {

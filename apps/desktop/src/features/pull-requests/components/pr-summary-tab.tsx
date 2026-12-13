@@ -1,10 +1,15 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
+import { StatusRing } from '@/components/status-ring'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
+import { useEnvironments } from '@/features/environments/store'
 import { IssueMarkdown } from '@/features/issues/components/issue-markdown'
 import { LabelChip } from '@/features/issues/components/label-chip'
+import { threadRingState } from '@/features/sidebar/utils'
+import { openThreadById } from '@/features/threads/utils'
+import { useWorkspace } from '@/features/workspace/store'
 import { useTranslate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type { CheckState, PrAction, PrCheck, PrDetail, ReviewState } from '@/lib/ipc'
@@ -23,6 +28,7 @@ import {
   ThumbsUpIcon
 } from 'lucide-react'
 import { CHECK_STATE_LABELS, REVIEW_STATE_LABELS } from '../constants'
+import { samePullRequest } from '../links'
 import { failedRunIds } from '../utils'
 import { PickPopover } from './pick-popover'
 
@@ -40,8 +46,8 @@ export const PrSummaryTab = ({ pr, busy, onAction }: PrSummaryTabProps) => {
   const labels = pr.labels.map((label) => label.name)
   return (
     <ScrollArea className='h-full [&_[data-slot=scroll-area-viewport]>div]:block!'>
-      <div className='flex flex-col gap-6 p-4 lg:flex-row-reverse lg:items-start'>
-        <aside className='flex shrink-0 flex-col gap-5 lg:w-64'>
+      <div className='flex flex-col gap-6 px-6 py-4 lg:flex-row-reverse lg:items-start'>
+        <aside className='flex shrink-0 flex-col gap-5 lg:w-72'>
           <SideSection
             title={t`Reviewers`}
             action={
@@ -111,6 +117,7 @@ export const PrSummaryTab = ({ pr, busy, onAction }: PrSummaryTabProps) => {
               </div>
             )}
           </SideSection>
+          <BranchThreads pr={pr} />
         </aside>
         <div className='flex min-w-0 flex-1 flex-col gap-6'>
           <section aria-label={t`Description`} className='rounded-lg border p-4'>
@@ -128,7 +135,7 @@ type SideSectionProps = { title: string; action: React.ReactNode; children: Reac
 const SideSection = ({ title, action, children }: SideSectionProps) => (
   <section aria-label={title} className='flex flex-col gap-2'>
     <div className='flex h-6 items-center justify-between'>
-      <h3 className='text-xs font-medium tracking-wide text-muted-foreground uppercase'>{title}</h3>
+      <h3 className='label'>{title}</h3>
       {action}
     </div>
     {children}
@@ -196,7 +203,7 @@ const ChecksSection = ({ pr, busy, onAction }: ChecksSectionProps) => {
   return (
     <section aria-label={t`Checks`} className='flex flex-col gap-2'>
       <div className='flex h-7 items-center gap-2'>
-        <h3 className='text-xs font-medium tracking-wide text-muted-foreground uppercase'>
+        <h3 className='label'>
           <Trans>Checks</Trans>
         </h3>
         {pr.checks.length > 0 ? <ChecksSummary checks={pr.checks} /> : null}
@@ -238,5 +245,57 @@ const ChecksSection = ({ pr, busy, onAction }: ChecksSectionProps) => {
         </ul>
       )}
     </section>
+  )
+}
+
+const BranchThreads = ({ pr }: { pr: PrDetail }) => {
+  const { t } = useLingui()
+  const environments = useEnvironments((state) => state.environments)
+  const threads = useWorkspace((state) => state.threads)
+
+  const shown = threads.filter(
+    (thread) =>
+      thread.archivedAt === null &&
+      (thread.pullRequests?.some((link) => samePullRequest(link, pr)) === true ||
+        thread.worktree?.branch === pr.headRef)
+  )
+  const { headRef, number } = pr
+  return (
+    <SideSection title={t`Threads on this branch`} action={null}>
+      {shown.length === 0 ? (
+        <span className='text-xs text-muted-foreground'>
+          <Trans>No thread works on {headRef}.</Trans>
+        </span>
+      ) : (
+        <>
+          <ul className='flex flex-col gap-1'>
+            {shown.map((thread) => {
+              const where =
+                thread.environmentId === undefined
+                  ? t`This Mac`
+                  : (environments.find((environment) => environment.id === thread.environmentId)?.name ?? '')
+              return (
+                <li key={thread.id}>
+                  <button
+                    type='button'
+                    onClick={() => openThreadById(thread.id)}
+                    className='flex w-full min-w-0 items-center gap-2 rounded-[3px] py-0.5 text-left text-[13px] focus-ring hover:text-foreground'
+                  >
+                    <StatusRing state={threadRingState(thread, false)} />
+                    <span className='min-w-0 flex-1 truncate'>{thread.title}</span>
+                    <span className='shrink-0 font-mono text-[11px] text-muted-foreground'>{where}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+          <p className='text-xs text-muted-foreground'>
+            <Trans>
+              A thread on {headRef} links here. Its row in the sidebar shows #{number}.
+            </Trans>
+          </p>
+        </>
+      )}
+    </SideSection>
   )
 }

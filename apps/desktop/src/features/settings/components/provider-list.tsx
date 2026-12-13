@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { useProviders } from '@/features/models/store'
+import { pendingUpdate } from '@/features/models/update-rules'
 import { errorMessage, statusLine } from '@/features/models/utils'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
 import type { ProviderInstance, ProviderInstanceStatus } from '@/lib/ipc'
@@ -34,23 +35,17 @@ export const ProviderList = ({ instances, statuses, selectedId, onSelect, onAdd 
   }
 
   return (
-    <div className='flex min-h-0 flex-col border-r bg-sidebar/40'>
-      <div className='flex h-11 shrink-0 items-center justify-between gap-2 border-b pr-1.5 pl-3'>
-        <span className='text-xs font-medium text-muted-foreground'>
-          <Trans>Instances</Trans>
-        </span>
-        <Button variant='ghost' size='sm' onClick={onAdd} className='text-[13px] text-muted-foreground'>
-          <PlusIcon data-icon='inline-start' />
-          <Trans>Add provider</Trans>
-        </Button>
-      </div>
+    <div className='flex flex-col gap-2.5'>
       <div
         role='listbox'
         aria-label={t`Provider instances`}
-        className='flex min-h-0 flex-col gap-px overflow-y-auto p-1'
+        className='flex flex-col overflow-hidden rounded-sm border border-line'
       >
         {instances.map((instance) => {
           const status = statuses[instance.id]
+          const cliUpdate = pendingUpdate(status)
+          const version = status?.version ?? ''
+          const latest = cliUpdate?.latest ?? ''
           const isSelected = instance.id === selectedId
           return (
             <div
@@ -66,8 +61,8 @@ export const ProviderList = ({ instances, statuses, selectedId, onSelect, onAdd 
                 }
               }}
               className={cn(
-                'flex cursor-default items-center gap-2.5 rounded-md px-2 py-2 focus-ring outline-none hover:bg-muted/60',
-                isSelected && 'bg-muted hover:bg-muted'
+                'flex cursor-default items-center gap-2.5 border-b border-line px-3 py-2.5 focus-ring outline-none last:border-b-0 hover:bg-raise focus-visible:ring-inset',
+                isSelected && 'bg-raise'
               )}
             >
               <span className='relative flex shrink-0'>
@@ -98,10 +93,17 @@ export const ProviderList = ({ instances, statuses, selectedId, onSelect, onAdd 
                     <span className='shrink-0 text-[11px] text-muted-foreground tabular-nums'>v{status.version}</span>
                   ) : null}
                 </span>
-                <span className='flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground'>
+                <span className='flex min-w-0 items-center gap-1.5 font-mono text-[11px] text-muted-foreground'>
                   <StatusDot state={status?.state} />
                   <span className='truncate'>{statusLine(status)}</span>
                 </span>
+                {cliUpdate ? (
+                  <span className='truncate font-mono text-[11px] text-signal tabular-nums'>
+                    <Trans>
+                      Update available: {version} → {latest}
+                    </Trans>
+                  </span>
+                ) : null}
               </span>
               <Switch
                 size='sm'
@@ -115,6 +117,10 @@ export const ProviderList = ({ instances, statuses, selectedId, onSelect, onAdd 
           )
         })}
       </div>
+      <Button variant='outline' size='sm' onClick={onAdd} className='w-full text-[13px]'>
+        <PlusIcon data-icon='inline-start' />
+        <Trans>Add provider</Trans>
+      </Button>
     </div>
   )
 }

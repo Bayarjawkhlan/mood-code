@@ -121,7 +121,7 @@ function Inline({ text }: { text: string }) {
   const theme = useTheme()
   return parseInline(text).map((span, index) => {
     const style = {
-      fontFamily: span.code ? FONTS.mono : span.bold ? FONTS.bold : FONTS.regular,
+      fontFamily: span.code ? FONTS.mono : span.bold ? FONTS.semibold : FONTS.regular,
       fontStyle: span.italic ? ('italic' as const) : undefined,
       textDecorationLine: span.strike ? ('line-through' as const) : span.href ? ('underline' as const) : undefined,
       color: span.code ? theme.textSecondary : span.href ? theme.tint : undefined,
@@ -158,7 +158,7 @@ function renderBlock(block: Block, index: number, color: { rule: string; seconda
         <Txt
           key={index}
           variant={block.level <= 2 ? 'rowTitle' : 'chat'}
-          weight='bold'
+          weight='semibold'
           selectable
           style={{ marginTop: 6, fontSize: block.level === 1 ? 21 : block.level === 2 ? 19 : 17 }}
         >

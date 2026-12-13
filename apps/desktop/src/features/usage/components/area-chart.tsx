@@ -105,7 +105,9 @@ export const AreaChart = ({
                 key={point.start}
                 x={xAt(index)}
                 y={HEIGHT - 8}
-                textAnchor={index === 0 && points.length > 1 ? 'start' : 'middle'}
+                textAnchor={
+                  points.length < 2 ? 'middle' : index === 0 ? 'start' : index === points.length - 1 ? 'end' : 'middle'
+                }
                 className='fill-muted-foreground text-[11px] tabular-nums'
               >
                 {formatTick(point.start)}

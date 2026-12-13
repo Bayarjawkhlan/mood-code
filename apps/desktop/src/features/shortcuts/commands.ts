@@ -1,18 +1,21 @@
 import { msg } from '@lingui/core/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
+import { useBots } from '@/features/bots/store'
 import { dictateAt, submitComposerAt } from '@/features/composer/utils'
 import { useEditor } from '@/features/editor/store'
 import { moveIdeSidebar, openIdeWindow } from '@/features/ide-window/utils'
 import { useRemote } from '@/features/remote/store'
+import { showGitForFocusedThread } from '@/features/right-sidebar/utils'
 import { useSchedules } from '@/features/schedules/store'
-import { useSettingsDialog } from '@/features/settings/store'
-import { PAGES } from '@/features/shell/constants'
+import { useSettingsPage } from '@/features/settings/store'
+import { GO_PAGES } from '@/features/shell/constants'
 import { useLayout } from '@/features/shell/store'
 import { openPage } from '@/features/shell/utils'
-import { startDraft, threadsByBucket } from '@/features/sidebar/utils'
+import { focusRailSearch, startDraft } from '@/features/sidebar/utils'
 import { useSkills } from '@/features/skills/store'
 import { useSplits } from '@/features/splits/store'
 import { openSplitPicker } from '@/features/splits/utils'
+import { closeThreadTab, showThreadTab } from '@/features/tabs/utils'
 import { stopTurn } from '@/features/threads/utils'
 import { openAboutAndCheck } from '@/features/updates/utils'
 import { NO_PROJECT } from '@/features/workspace/constants'
@@ -31,7 +34,7 @@ const threadRoot = (target: Element | null) =>
   document.querySelector(`${THREAD_SELECTOR}[data-focused]`) ??
   document.querySelector(THREAD_SELECTOR)
 
-const pageCommands = PAGES.map((page, index): Command => ({
+const pageCommands = GO_PAGES.map((page, index): Command => ({
   id: page.command,
   title: page.title,
   category: 'View',
@@ -42,16 +45,12 @@ const pageCommands = PAGES.map((page, index): Command => ({
 
 const jumpToThread = (position: number): Command => ({
   id: `thread.jump${position}`,
-  title: msg`Go to thread ${position}`,
+  title: msg`Go to thread tab ${position}`,
   category: 'Thread',
   defaultKeys: keys(`Meta+Digit${position}`),
   when: 'always',
   unless: 'palette',
-  run: ({ navigate }) => {
-    const { threads, projectFilter, search } = useWorkspace.getState()
-    const thread = threadsByBucket(threads, projectFilter, search, Date.now()).active[position - 1]
-    if (thread) void navigate({ to: '/threads/$threadId', params: { threadId: thread.id } })
-  }
+  run: ({ navigate }) => showThreadTab(position, navigate)
 })
 
 registerCommands([
@@ -73,7 +72,7 @@ registerCommands([
     category: 'General',
     defaultKeys: keys('Meta+Comma'),
     when: 'always',
-    run: () => useSettingsDialog.getState().open()
+    run: () => useSettingsPage.getState().focusSearch()
   },
   {
     id: 'general.addProject',
@@ -88,7 +87,7 @@ registerCommands([
   },
   {
     id: 'schedules.new',
-    title: msg`New schedule`,
+    title: msg`New automation`,
     category: 'General',
     defaultKeys: null,
     when: 'always',
@@ -96,6 +95,14 @@ registerCommands([
       openPage('schedules', navigate)
       useSchedules.getState().setCreateOpen(true)
     }
+  },
+  {
+    id: 'general.newBot',
+    title: msg`New bot…`,
+    category: 'General',
+    defaultKeys: null,
+    when: 'always',
+    run: () => useBots.getState().setCreating(true)
   },
   {
     id: 'skills.installFromLink',
@@ -130,7 +137,7 @@ registerCommands([
     category: 'General',
     defaultKeys: null,
     when: 'always',
-    run: () => useSettingsDialog.getState().open('keybindings')
+    run: () => useSettingsPage.getState().open('keybindings')
   },
   {
     id: 'general.checkForUpdates',
@@ -167,6 +174,15 @@ registerCommands([
     defaultKeys: keys('Alt+Meta+KeyB'),
     when: 'always',
     run: () => useLayout.getState().toggleSidebar()
+  },
+  {
+    id: 'view.searchThreads',
+    title: msg`Search threads`,
+    category: 'View',
+    defaultKeys: keys('Meta+KeyK'),
+    when: 'always',
+    unless: 'terminal',
+    run: focusRailSearch
   },
   ...pageCommands,
   {
@@ -207,7 +223,7 @@ registerCommands([
     category: 'View',
     defaultKeys: keys('Ctrl+Shift+KeyG'),
     when: 'always',
-    run: () => useLayout.getState().showRightSidebar('git')
+    run: () => showGitForFocusedThread()
   },
   {
     id: 'view.scripts',
@@ -323,9 +339,13 @@ registerCommands([
     category: 'Thread',
     defaultKeys: keys('Meta+KeyW'),
     when: 'thread',
-    run: () => {
+    run: ({ navigate }) => {
       const { splits, focused, close } = useSplits.getState()
-      if (splits[focused]) close(focused)
+      const split = splits[focused]
+      if (!split) return
+      // The only split closes its thread's tab, which shows the neighbouring tab.
+      if (splits.length > 1) close(focused)
+      else closeThreadTab(split.threadId, navigate)
     }
   },
   {

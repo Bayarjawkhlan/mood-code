@@ -40,7 +40,7 @@ export const ImageThumbnails = ({ images, className, onOpen, onRemove }: ImageTh
                   type='button'
                   aria-label={t`Remove ${name}`}
                   onClick={() => onRemove(image.id)}
-                  className='absolute top-1 right-1 flex size-4.5 items-center justify-center rounded-full bg-background/85 text-foreground opacity-80 ring-1 ring-border transition-opacity group-hover/thumb:opacity-100 hover:bg-background focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring'
+                  className='absolute top-1 right-1 flex size-4.5 items-center justify-center rounded-sm bg-background/85 text-foreground opacity-80 ring-1 ring-border transition-opacity group-hover/thumb:opacity-100 hover:bg-background focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-ring'
                 >
                   <XIcon className='size-3' />
                 </button>

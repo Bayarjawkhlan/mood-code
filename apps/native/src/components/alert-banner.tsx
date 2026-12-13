@@ -12,6 +12,7 @@ import { Icon } from '@/components/icon'
 import { Txt } from '@/components/text'
 import { appear, disappear } from '@/lib/motion'
 import { dismissAlert, useAlerts } from '@/stores/alerts'
+import { RADIUS } from '@/theme/identity'
 import { useTheme } from '@/theme/use-theme'
 
 const VISIBLE_MS = 5000
@@ -63,7 +64,7 @@ export function AlertBanner() {
         accessibilityHint={hint}
         style={({ pressed }) => ({ opacity: pressed ? 0.7 : 1 })}
       >
-        <Glass interactive style={{ borderRadius: 22, borderCurve: 'continuous' }}>
+        <Glass interactive style={{ borderRadius: RADIUS }}>
           <View
             style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 16, paddingVertical: 12 }}
           >

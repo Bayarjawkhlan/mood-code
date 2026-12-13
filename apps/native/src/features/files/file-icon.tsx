@@ -35,7 +35,7 @@ export function FileIcon({ name, size = 17 }: { name: string; size?: number }) {
     return (
       <View style={{ width: size + 8, alignItems: 'center' }}>
         <Txt
-          weight='bold'
+          weight='semibold'
           numberOfLines={1}
           color={theme.fileMarkdown}
           style={{ fontSize: size - 5, lineHeight: size, letterSpacing: -0.5 }}

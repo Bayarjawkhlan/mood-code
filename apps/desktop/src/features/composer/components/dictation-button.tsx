@@ -37,7 +37,7 @@ export const DictationButton = ({ state, progress, onClick }: DictationButtonPro
         disabled={state === 'downloading' || state === 'transcribing'}
         onClick={onClick}
         className={cn(
-          'rounded-full text-muted-foreground hover:text-foreground disabled:opacity-100',
+          'rounded-sm text-muted-foreground hover:text-foreground disabled:opacity-100',
           state === 'recording' && 'bg-destructive/15 text-destructive hover:bg-destructive/25 hover:text-destructive'
         )}
       >

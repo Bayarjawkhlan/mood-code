@@ -6,13 +6,15 @@ import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, Command
 import { Input } from '@/components/ui/input'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { GitBranch } from '@/lib/ipc'
-import { ArrowLeftIcon, CheckIcon, CloudIcon, GitBranchIcon, GitBranchPlusIcon } from 'lucide-react'
+import { ArrowLeftIcon, CheckIcon, CloudIcon, GitBranchPlusIcon } from 'lucide-react'
+import { branchPlace } from '../branches'
 import { useGit } from '../store'
+import type { BranchPlace } from '../types'
 import { checkoutBranch, createBranch, localName } from '../utils'
 
-type BranchPickerProps = { root: string; onDone: () => void }
+type BranchPickerProps = { root: string; projectFolder: string | null; isWorktree: boolean; onDone: () => void }
 
-export const BranchPicker = ({ root, onDone }: BranchPickerProps) => {
+export const BranchPicker = ({ root, projectFolder, isWorktree, onDone }: BranchPickerProps) => {
   const { t } = useLingui()
   const branches = useGit((state) => state.branches)
   const busy = useGit((state) => state.busy)
@@ -72,39 +74,55 @@ export const BranchPicker = ({ root, onDone }: BranchPickerProps) => {
   const localNames = new Set(local.map((branch) => branch.name))
   // A remote branch that already has a local twin adds nothing to the list.
   const remote = branches?.branches.filter((branch) => branch.isRemote && !localNames.has(localName(branch))) ?? []
+  const places = new Map(local.map((branch) => [branch.name, branchPlace(branch, projectFolder)]))
+  const hasElsewhere = [...places.values()].some((place) => place === 'projectFolder' || place === 'otherWorktree')
+  const placeNote = (place: BranchPlace) => {
+    switch (place) {
+      case 'here':
+        return isWorktree ? t`this worktree` : null
+      case 'projectFolder':
+        return t`in the project folder`
+      case 'otherWorktree':
+        return t`in another worktree`
+      case null:
+        return null
+    }
+  }
   return (
     <Command className='bg-transparent'>
       <CommandInput autoFocus value={search} onValueChange={setSearch} placeholder={t`Search branches`} />
-      <CommandList className='max-h-72'>
+      <CommandList className='max-h-80'>
         <CommandEmpty>
           <Trans>No branch matches.</Trans>
         </CommandEmpty>
-        <CommandGroup>
-          <CommandItem value={`create ${search}`} onSelect={() => setNewName(search)}>
-            <GitBranchPlusIcon />
-            {search ? t`Create branch "${search}"` : t`Create branch…`}
-          </CommandItem>
-        </CommandGroup>
         {local.length > 0 ? (
           <CommandGroup heading={t`Local`}>
-            {local.map((branch) => (
-              <CommandItem
-                key={branch.name}
-                value={branch.name}
-                disabled={busy !== null}
-                onSelect={() => (branch.name === current ? onDone() : handleCheckout(branch))}
-              >
-                <GitBranchIcon />
-                <span className='min-w-0 flex-1 truncate'>{branch.name}</span>
-                {branch.ahead > 0 || branch.behind > 0 ? (
-                  <span className='shrink-0 font-mono text-[10px] text-muted-foreground tabular-nums'>
-                    {branch.ahead > 0 ? `↑${branch.ahead}` : ''}
-                    {branch.behind > 0 ? ` ↓${branch.behind}` : ''}
-                  </span>
-                ) : null}
-                {branch.name === current ? <CheckIcon className='text-foreground' /> : null}
-              </CommandItem>
-            ))}
+            {local.map((branch) => {
+              const place = places.get(branch.name) ?? null
+              const isElsewhere = place === 'projectFolder' || place === 'otherWorktree'
+              const note = placeNote(place)
+              return (
+                <CommandItem
+                  key={branch.name}
+                  value={branch.name}
+                  disabled={busy !== null || isElsewhere}
+                  onSelect={() => (branch.name === current ? onDone() : handleCheckout(branch))}
+                >
+                  {branch.name === current ? <CheckIcon className='text-foreground' /> : <span className='size-4' />}
+                  <span className='min-w-0 truncate font-mono text-[12px]'>{branch.name}</span>
+                  <span className='flex-1' />
+                  {branch.ahead > 0 || branch.behind > 0 ? (
+                    <span className='shrink-0 font-mono text-[10px] text-muted-foreground tabular-nums'>
+                      {branch.ahead > 0 ? `↑${branch.ahead}` : ''}
+                      {branch.behind > 0 ? ` ↓${branch.behind}` : ''}
+                    </span>
+                  ) : null}
+                  {note ? (
+                    <span className='min-w-10 shrink-[3] truncate text-[11px] text-muted-foreground'>{note}</span>
+                  ) : null}
+                </CommandItem>
+              )
+            })}
           </CommandGroup>
         ) : null}
         {remote.length > 0 ? (
@@ -117,12 +135,35 @@ export const BranchPicker = ({ root, onDone }: BranchPickerProps) => {
                 onSelect={() => handleCheckout(branch)}
               >
                 <CloudIcon />
-                <span className='min-w-0 flex-1 truncate'>{branch.name}</span>
+                <span className='min-w-0 flex-1 truncate font-mono text-[12px]'>{branch.name}</span>
               </CommandItem>
             ))}
           </CommandGroup>
         ) : null}
+        <CommandGroup forceMount className='border-t border-line'>
+          <CommandItem value={`create ${search}`} onSelect={() => setNewName(search)}>
+            <GitBranchPlusIcon />
+            <span className='min-w-0 flex-1 truncate'>{search ? t`Create branch "${search}"` : t`Create branch…`}</span>
+            <span className='shrink-0 truncate text-[11px] text-muted-foreground'>
+              <Trans>
+                from <span className='font-mono'>{base}</span>
+              </Trans>
+            </span>
+          </CommandItem>
+        </CommandGroup>
       </CommandList>
+      {isWorktree || hasElsewhere ? (
+        <p className='border-t border-line px-2 py-2 text-[11px] leading-4 text-muted-foreground'>
+          {isWorktree ? (
+            <Trans>
+              A branch checked out in another worktree can’t be checked out here too. Switching only changes this
+              thread’s worktree.
+            </Trans>
+          ) : (
+            <Trans>A branch checked out in another worktree can’t be checked out here too.</Trans>
+          )}
+        </p>
+      ) : null}
     </Command>
   )
 }

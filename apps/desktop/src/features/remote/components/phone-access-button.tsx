@@ -9,7 +9,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
-import { useSettingsDialog } from '@/features/settings/store'
+import { useSettingsPage } from '@/features/settings/store'
 import { BarButton } from '@/features/shell/components/bar-button'
 import { cn } from '@/lib/utils'
 import { RadioTowerIcon, SmartphoneIcon } from 'lucide-react'
@@ -53,7 +53,7 @@ export const PhoneAccessButton = () => {
           </DropdownMenuCheckboxItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onSelect={() => useSettingsDialog.getState().open('devices')}>
+        <DropdownMenuItem onSelect={() => useSettingsPage.getState().open('devices')}>
           <SmartphoneIcon />
           <Trans>Paired devices…</Trans>
         </DropdownMenuItem>

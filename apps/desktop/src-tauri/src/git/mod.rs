@@ -143,6 +143,7 @@ pub struct Branch {
     ahead: u32,
     behind: u32,
     committed_at: i64,
+    worktree_path: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -392,7 +393,7 @@ fn parse_branches(text: &str) -> Vec<Branch> {
     text.lines()
         .filter_map(|line| {
             let fields: Vec<&str> = line.split('\0').collect();
-            let [refname, short, head, upstream, track, date] = fields[..] else {
+            let [refname, short, head, upstream, track, date, worktree] = fields[..] else {
                 return None;
             };
             let is_remote = refname.starts_with("refs/remotes/");
@@ -408,6 +409,7 @@ fn parse_branches(text: &str) -> Vec<Branch> {
                 ahead,
                 behind,
                 committed_at: date.parse().unwrap_or(0),
+                worktree_path: (!worktree.is_empty()).then(|| worktree.to_string()),
             })
         })
         .collect()
@@ -679,7 +681,7 @@ pub async fn git_branches(root: String, probe: State<'_, GitProbe>) -> AppResult
         &[
             "for-each-ref",
             "--sort=-committerdate",
-            "--format=%(refname)%00%(refname:short)%00%(HEAD)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(committerdate:unix)",
+            "--format=%(refname)%00%(refname:short)%00%(HEAD)%00%(upstream:short)%00%(upstream:track,nobracket)%00%(committerdate:unix)%00%(worktreepath)",
             "refs/heads",
             "refs/remotes",
         ],
@@ -1748,7 +1750,7 @@ mod tests {
 
     #[test]
     fn branches_from_for_each_ref() {
-        let text = "refs/heads/feat/x\0feat/x\0 \0\0\x001796354026\nrefs/heads/main\0main\0*\0origin/main\0ahead 2, behind 1\x001796354026\nrefs/remotes/origin/HEAD\0origin\0 \0\0\x001796354026\nrefs/remotes/origin/main\0origin/main\0 \0\0\x001796354026\n";
+        let text = "refs/heads/feat/x\0feat/x\0 \0\0\x001796354026\0/tmp/wt/x\nrefs/heads/main\0main\0*\0origin/main\0ahead 2, behind 1\x001796354026\0/tmp/project\nrefs/remotes/origin/HEAD\0origin\0 \0\0\x001796354026\0\nrefs/remotes/origin/main\0origin/main\0 \0\0\x001796354026\0\n";
         let branches = parse_branches(text);
         assert_eq!(branches.len(), 3);
         assert_eq!(
@@ -1761,9 +1763,12 @@ mod tests {
                 ahead: 2,
                 behind: 1,
                 committed_at: 1_796_354_026,
+                worktree_path: Some("/tmp/project".into()),
             }
         );
+        assert_eq!(branches[0].worktree_path.as_deref(), Some("/tmp/wt/x"));
         assert!(branches[2].is_remote);
+        assert_eq!(branches[2].worktree_path, None);
         assert_eq!(parse_track("gone"), (0, 0));
     }
 

@@ -17,7 +17,15 @@ import { keys } from '@/features/shortcuts/utils'
 import { ipc } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { ArrowUpIcon, FileIcon, FolderIcon, PaperclipIcon, SquareIcon } from 'lucide-react'
-import { enterKey, newlineKey } from '../input'
+import { enterKey } from '../input'
+import {
+  backspaceAtBlock,
+  dedentInBlock,
+  deleteForwardAtBlock,
+  deleteListMarker,
+  indentInBlock,
+  markdownNewline
+} from '../markdown'
 import { imageIdsIn, imagesToTokens, serializeImages } from '../prompt-text'
 import type { AttachKind, ComposerAttachment, ComposerImage, ComposerProps } from '../types'
 import {
@@ -30,8 +38,10 @@ import {
   composerActions,
   composerDrafts,
   deleteFileChipBackward,
+  fenceLanguageAt,
   insertAtCursor,
   insertImageTokens,
+  leaveCodeBlockDown,
   mentionSource,
   promptExtensions,
   readImageFiles,
@@ -40,6 +50,7 @@ import {
   removeImageTokens,
   renderCompletionDescription,
   replaceDoc,
+  setFenceLanguage,
   skillNames,
   tokenPaths,
   unchipBackward
@@ -47,6 +58,7 @@ import {
 import { DictationButton } from './dictation-button'
 import { ImageThumbnails } from './image-thumbnails'
 import { ImageViewer } from './image-viewer'
+import { LanguagePicker } from './language-picker'
 
 const FILE_LIST_TTL_MS = 15_000
 
@@ -54,6 +66,8 @@ const ENTER = keys('Enter')
 
 const composerAttributes = (label: string) =>
   EditorView.contentAttributes.of({ 'data-composer-input': '', 'aria-label': label })
+
+type LanguagePick = { from: number; anchor: HTMLElement; value: string }
 
 const sameIds = (images: Array<ComposerImage>, ids: Array<string>) =>
   images.length === ids.length && images.every((image, index) => image.id === ids[index])
@@ -117,6 +131,7 @@ export const Composer = ({
   const [hasText, setHasText] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
+  const [languagePick, setLanguagePick] = useState<LanguagePick | null>(null)
   const openImageRef = useRef((_id: string) => {})
 
   const getFiles = useCallback(() => {
@@ -285,7 +300,13 @@ export const Composer = ({
           namesCompartment.current.of(skillNames.of(new Set((initial.commands ?? []).map(commandName)))),
           attachedCompartment.current.of(attachedFiles.of(new Map())),
           imagesCompartment.current.of(chipImages.of(new Map())),
-          composerActions.of({ openImage: (id) => openImageRef.current(id) }),
+          composerActions.of({
+            openImage: (id) => openImageRef.current(id),
+            pickLanguage: (from, anchor) => {
+              const value = fenceLanguageAt(view, from)
+              if (value !== null) setLanguagePick({ from, anchor, value })
+            }
+          }),
           autocompletion({
             override: [commandSource(() => latest.current.commands ?? []), mentionSource(getFiles)],
             icons: false,
@@ -297,12 +318,21 @@ export const Composer = ({
           labelCompartment.current.of(composerAttributes(initial.messageLabel)),
           keymap.of([
             { key: 'Tab', run: acceptCompletion },
+            { key: 'Tab', run: indentInBlock, shift: dedentInBlock },
             // With ⌘Enter to send, the thread.send shortcut sends and Enter is a plain new line.
             { key: 'Enter', run: enterKey(() => useSettings.getState().sendWith === 'enter', submit) },
-            { key: 'Shift-Enter', run: newlineKey },
-            { key: 'Backspace', run: (target) => deleteFileChipBackward(target) || unchipBackward(target) },
+            { key: 'Shift-Enter', run: markdownNewline },
+            {
+              key: 'Backspace',
+              run: (target) =>
+                backspaceAtBlock(target) ||
+                deleteFileChipBackward(target) ||
+                unchipBackward(target) ||
+                deleteListMarker(target)
+            },
+            { key: 'Delete', run: deleteForwardAtBlock },
             { key: 'ArrowUp', run: recallOlder },
-            { key: 'ArrowDown', run: recallNewer },
+            { key: 'ArrowDown', run: (target) => leaveCodeBlockDown(target) || recallNewer(target) },
             ...historyKeymap,
             ...defaultKeymap
           ]),
@@ -466,6 +496,13 @@ export const Composer = ({
     view.focus()
   }
 
+  const handlePickLanguage = (token: string) => {
+    const view = viewRef.current
+    if (view && languagePick) setFenceLanguage(view, languagePick.from, token)
+    setLanguagePick(null)
+    view?.focus()
+  }
+
   const handleCardMouseDown = (event: React.MouseEvent) => {
     if (event.target !== event.currentTarget) return
     event.preventDefault()
@@ -562,6 +599,15 @@ export const Composer = ({
         onIndexChange={setViewerIndex}
         onClose={() => setViewerIndex(null)}
       />
+      {languagePick ? (
+        <LanguagePicker
+          key={languagePick.from}
+          anchor={languagePick.anchor}
+          value={languagePick.value}
+          onPick={handlePickLanguage}
+          onClose={() => setLanguagePick(null)}
+        />
+      ) : null}
     </div>
   )
 }

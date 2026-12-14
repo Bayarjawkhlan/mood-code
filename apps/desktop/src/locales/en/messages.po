@@ -765,7 +765,7 @@ msgstr "{name} — IDE"
 msgid "{name} ({reason})"
 msgstr "{name} ({reason})"
 
-#: src/features/editor/utils.ts:389
+#: src/features/editor/utils.ts:353
 msgid "{name} (diff)"
 msgstr "{name} (diff)"
 
@@ -931,7 +931,7 @@ msgstr "{outOfSync} to fix"
 msgid "{passed} of {total} passed"
 msgstr "{passed} of {total} passed"
 
-#: src/features/editor/utils.ts:394
+#: src/features/editor/utils.ts:358
 msgid "{path} (changes since HEAD)"
 msgstr "{path} (changes since HEAD)"
 
@@ -1932,7 +1932,7 @@ msgstr "Add hook"
 msgid "Add MCP server"
 msgstr "Add MCP server"
 
-#: src/features/editor/utils.ts:1209
+#: src/features/editor/utils.ts:1173
 msgid "Add next occurrence"
 msgstr "Add next occurrence"
 
@@ -2474,7 +2474,7 @@ msgstr "Ask"
 msgid "Ask a side question without interrupting the turn"
 msgstr "Ask a side question without interrupting the turn"
 
-#: src/features/composer/components/composer.tsx:82
+#: src/features/composer/components/composer.tsx:96
 msgid "Ask anything. @ to mention a file, / for commands"
 msgstr "Ask anything. @ to mention a file, / for commands"
 
@@ -2527,20 +2527,20 @@ msgstr "at minute"
 msgid "At most {MAX_CUSTOM_ADDRESSES} addresses"
 msgstr "At most {MAX_CUSTOM_ADDRESSES} addresses"
 
-#: src/features/composer/components/composer.tsx:505
+#: src/features/composer/components/composer.tsx:542
 #: src/features/new-thread/components/new-thread-dialog.tsx:305
 msgid "Attach"
 msgstr "Attach"
 
-#: src/features/composer/components/composer.tsx:227
+#: src/features/composer/components/composer.tsx:242
 msgid "Attach files"
 msgstr "Attach files"
 
-#: src/features/composer/components/composer.tsx:499
+#: src/features/composer/components/composer.tsx:536
 msgid "Attach files or a folder"
 msgstr "Attach files or a folder"
 
-#: src/features/composer/components/composer.tsx:228
+#: src/features/composer/components/composer.tsx:243
 msgid "Attach folders"
 msgstr "Attach folders"
 
@@ -3422,7 +3422,7 @@ msgstr "Close a split, the right panel or the right sidebar to add another."
 msgid "Close All"
 msgstr "Close All"
 
-#: src/features/editor/utils.ts:1165
+#: src/features/editor/utils.ts:1129
 msgid "Close all tabs"
 msgstr "Close all tabs"
 
@@ -3431,7 +3431,7 @@ msgstr "Close all tabs"
 msgid "Close issue"
 msgstr "Close issue"
 
-#: src/features/editor/utils.ts:1162
+#: src/features/editor/utils.ts:1126
 msgid "Close other tabs"
 msgstr "Close other tabs"
 
@@ -3449,7 +3449,7 @@ msgstr "Close pull request"
 msgid "Close Saved"
 msgstr "Close Saved"
 
-#: src/features/editor/utils.ts:1164
+#: src/features/editor/utils.ts:1128
 msgid "Close saved tabs"
 msgstr "Close saved tabs"
 
@@ -3465,7 +3465,7 @@ msgid "Close Split"
 msgstr "Close Split"
 
 #: src/features/editor/components/editor-tab.tsx:58
-#: src/features/editor/utils.ts:1156
+#: src/features/editor/utils.ts:1120
 msgid "Close tab"
 msgstr "Close tab"
 
@@ -3534,6 +3534,10 @@ msgstr "Code and editor"
 #: src/features/settings/constants.ts:903
 msgid "Code font"
 msgstr "Code font"
+
+#: src/features/composer/utils.ts:590
+msgid "Code language: {label}"
+msgstr "Code language: {label}"
 
 #: src/features/settings/constants.ts:823
 msgid "Cold boot Android emulators"
@@ -3910,7 +3914,7 @@ msgstr "Copy error"
 msgid "Copy file"
 msgstr "Copy file"
 
-#: src/features/editor/utils.ts:1206
+#: src/features/editor/utils.ts:1170
 msgid "Copy line down"
 msgstr "Copy line down"
 
@@ -3918,7 +3922,7 @@ msgstr "Copy line down"
 msgid "Copy Line Down"
 msgstr "Copy Line Down"
 
-#: src/features/editor/utils.ts:1205
+#: src/features/editor/utils.ts:1169
 msgid "Copy line up"
 msgstr "Copy line up"
 
@@ -3938,7 +3942,7 @@ msgstr "Copy on select"
 
 #: src/features/agent-hub/components/hub-editor.tsx:77
 #: src/features/agent-hub/components/hub-editor.tsx:81
-#: src/features/editor/utils.ts:1166
+#: src/features/editor/utils.ts:1130
 #: src/features/files/utils.ts:436
 #: src/features/sidebar/components/thread-context-menu.tsx:116
 #: src/features/threads/components/thread-actions-menu.tsx:119
@@ -3953,7 +3957,7 @@ msgstr "Copy path"
 msgid "Copy Path"
 msgstr "Copy Path"
 
-#: src/features/editor/utils.ts:1167
+#: src/features/editor/utils.ts:1131
 #: src/features/files/utils.ts:437
 msgid "Copy relative path"
 msgstr "Copy relative path"
@@ -4025,11 +4029,11 @@ msgstr "Could not ask for improvements: {detail}"
 msgid "Could not ask for the permission"
 msgstr "Could not ask for the permission"
 
-#: src/features/composer/components/composer.tsx:450
+#: src/features/composer/components/composer.tsx:480
 msgid "Could not attach the image: {reason}"
 msgstr "Could not attach the image: {reason}"
 
-#: src/features/composer/components/composer.tsx:218
+#: src/features/composer/components/composer.tsx:233
 msgid "Could not attach: {reason}"
 msgstr "Could not attach: {reason}"
 
@@ -4086,7 +4090,7 @@ msgid "Could not copy: {0}"
 msgstr "Could not copy: {0}"
 
 #: src/features/activity/utils.ts:93
-#: src/features/editor/utils.ts:653
+#: src/features/editor/utils.ts:617
 #: src/features/language-server/components/hover-card.tsx:85
 msgid "Could not copy: {reason}"
 msgstr "Could not copy: {reason}"
@@ -4248,7 +4252,7 @@ msgstr "Could not open the microphone"
 msgid "Could not open the page"
 msgstr "Could not open the page"
 
-#: src/features/composer/components/composer.tsx:232
+#: src/features/composer/components/composer.tsx:247
 #: src/features/worktrees/components/worktree-location-input.tsx:21
 msgid "Could not open the picker: {reason}"
 msgstr "Could not open the picker: {reason}"
@@ -4257,7 +4261,7 @@ msgstr "Could not open the picker: {reason}"
 msgid "Could not open the project's notes: {reason}"
 msgstr "Could not open the project's notes: {reason}"
 
-#: src/features/editor/utils.ts:665
+#: src/features/editor/utils.ts:629
 #: src/features/files/utils.ts:313
 #: src/features/terminal/utils.ts:366
 msgid "Could not paste: {reason}"
@@ -4398,8 +4402,8 @@ msgstr "Could not save the trigger"
 msgid "Could not save who can ask"
 msgstr "Could not save who can ask"
 
-#: src/features/editor/utils.ts:427
-#: src/features/editor/utils.ts:767
+#: src/features/editor/utils.ts:391
+#: src/features/editor/utils.ts:731
 msgid "Could not save: {reason}"
 msgstr "Could not save: {reason}"
 
@@ -5060,7 +5064,7 @@ msgstr "Dictate"
 msgid "Dictation"
 msgstr "Dictation"
 
-#: src/features/composer/components/composer.tsx:249
+#: src/features/composer/components/composer.tsx:264
 msgid "Dictation failed: {reason}"
 msgstr "Dictation failed: {reason}"
 
@@ -5616,7 +5620,7 @@ msgstr "Exit code {code}"
 msgid "Expand"
 msgstr "Expand"
 
-#: src/features/editor/utils.ts:1204
+#: src/features/editor/utils.ts:1168
 msgid "Expand selection"
 msgstr "Expand selection"
 
@@ -5734,7 +5738,7 @@ msgstr "Fetching…"
 msgid "Fewer {label}"
 msgstr "Fewer {label}"
 
-#: src/features/composer/utils.ts:581
+#: src/features/composer/utils.ts:815
 msgid "file"
 msgstr "file"
 
@@ -5795,7 +5799,7 @@ msgstr "files to include (e.g. src, *.ts)"
 msgid "Files to include and exclude"
 msgstr "Files to include and exclude"
 
-#: src/features/composer/components/composer.tsx:518
+#: src/features/composer/components/composer.tsx:555
 #: src/features/new-thread/components/new-thread-dialog.tsx:311
 msgid "Files…"
 msgstr "Files…"
@@ -5851,7 +5855,7 @@ msgstr "Find"
 msgid "Find and import sessions from your agent CLIs"
 msgstr "Find and import sessions from your agent CLIs"
 
-#: src/features/editor/utils.ts:1181
+#: src/features/editor/utils.ts:1145
 msgid "Find in file"
 msgstr "Find in file"
 
@@ -5933,7 +5937,7 @@ msgstr "Folder name"
 msgid "Folder the automation runs in"
 msgstr "Folder the automation runs in"
 
-#: src/features/composer/components/composer.tsx:522
+#: src/features/composer/components/composer.tsx:559
 #: src/features/new-thread/components/new-thread-dialog.tsx:315
 msgid "Folder…"
 msgstr "Folder…"
@@ -5989,7 +5993,7 @@ msgstr "Form"
 msgid "Format a file each time you save it. Each language plugin on the Plugins page picks its formatter."
 msgstr "Format a file each time you save it. Each language plugin on the Plugins page picks its formatter."
 
-#: src/features/editor/utils.ts:1148
+#: src/features/editor/utils.ts:1112
 msgid "Format document"
 msgstr "Format document"
 
@@ -6297,7 +6301,7 @@ msgid "Go to Definition"
 msgstr "Go to Definition"
 
 #: src/features/editor/components/quick-open.tsx:76
-#: src/features/editor/utils.ts:1129
+#: src/features/editor/utils.ts:1093
 msgid "Go to file"
 msgstr "Go to file"
 
@@ -7870,7 +7874,7 @@ msgstr "Merged into the default branch, here or on the remote. Checked at launch
 msgid "Merging…"
 msgstr "Merging…"
 
-#: src/features/composer/components/composer.tsx:83
+#: src/features/composer/components/composer.tsx:97
 msgid "Message"
 msgstr "Message"
 
@@ -8184,7 +8188,7 @@ msgstr "Move IDE Sidebar to Other Side"
 msgid "Move IDE sidebar to the other side"
 msgstr "Move IDE sidebar to the other side"
 
-#: src/features/editor/utils.ts:1208
+#: src/features/editor/utils.ts:1172
 msgid "Move line down"
 msgstr "Move line down"
 
@@ -8192,7 +8196,7 @@ msgstr "Move line down"
 msgid "Move Line Down"
 msgstr "Move Line Down"
 
-#: src/features/editor/utils.ts:1207
+#: src/features/editor/utils.ts:1171
 msgid "Move line up"
 msgstr "Move line up"
 
@@ -8533,7 +8537,7 @@ msgstr "Next run"
 msgid "next run {when}"
 msgstr "next run {when}"
 
-#: src/features/editor/utils.ts:1197
+#: src/features/editor/utils.ts:1161
 msgid "Next tab"
 msgstr "Next tab"
 
@@ -8734,6 +8738,10 @@ msgstr "No label matches."
 #: src/features/pull-requests/components/pr-summary-tab.tsx:110
 msgid "No labels"
 msgstr "No labels"
+
+#: src/features/composer/components/language-picker.tsx:57
+msgid "No language matches."
+msgstr "No language matches."
 
 #: src/features/pull-requests/components/pick-popover.tsx:53
 msgid "No match."
@@ -9343,7 +9351,7 @@ msgstr "Only a project on this Mac can run on {name}."
 msgid "Only Apple’s Command Line Tools are installed, and they have no simulators."
 msgstr "Only Apple’s Command Line Tools are installed, and they have no simulators."
 
-#: src/features/composer/components/composer.tsx:445
+#: src/features/composer/components/composer.tsx:475
 msgid "Only images can be attached: {names}"
 msgstr "Only images can be attached: {names}"
 
@@ -9852,12 +9860,12 @@ msgstr "Paste file"
 msgid "Paste the clipboard with a right click. ⌃-click still opens the menu."
 msgstr "Paste the clipboard with a right click. ⌃-click still opens the menu."
 
-#: src/features/composer/utils.ts:587
+#: src/features/composer/utils.ts:821
 msgid "pasted image"
 msgstr "pasted image"
 
 #: src/features/agent-hub/components/hub-editor.tsx:82
-#: src/features/editor/utils.ts:899
+#: src/features/editor/utils.ts:863
 #: src/features/files/utils.ts:391
 #: src/features/sidebar/components/thread-context-menu.tsx:114
 #: src/features/threads/components/thread-actions-menu.tsx:123
@@ -10056,6 +10064,12 @@ msgstr "Pinned here"
 msgid "Plain Markdown. Every new chat and worker starts from these."
 msgstr "Plain Markdown. Every new chat and worker starts from these."
 
+#: src/features/composer/components/language-picker.tsx:62
+#: src/features/composer/components/language-picker.tsx:68
+#: src/features/composer/utils.ts:564
+msgid "Plain text"
+msgstr "Plain text"
+
 #: src/features/scripts/constants.ts:5
 msgid "Play"
 msgstr "Play"
@@ -10141,7 +10155,7 @@ msgstr "Prettier, and yaml-language-server with schemas for GitHub workflows, Co
 msgid "Previous image"
 msgstr "Previous image"
 
-#: src/features/editor/utils.ts:1189
+#: src/features/editor/utils.ts:1153
 msgid "Previous tab"
 msgstr "Previous tab"
 
@@ -10396,7 +10410,7 @@ msgstr "Question {position}"
 msgid "Questions"
 msgstr "Questions"
 
-#: src/features/composer/components/composer.tsx:538
+#: src/features/composer/components/composer.tsx:575
 msgid "Queue"
 msgstr "Queue"
 
@@ -10404,7 +10418,7 @@ msgstr "Queue"
 msgid "Queue a follow-up. {sendKey} adds it to the list"
 msgstr "Queue a follow-up. {sendKey} adds it to the list"
 
-#: src/features/composer/components/composer.tsx:548
+#: src/features/composer/components/composer.tsx:585
 msgid "Queue message"
 msgstr "Queue message"
 
@@ -10651,7 +10665,7 @@ msgstr "Refresh pull requests"
 msgid "Relative"
 msgstr "Relative"
 
-#: src/features/editor/utils.ts:901
+#: src/features/editor/utils.ts:865
 #: src/features/files/utils.ts:394
 msgid "Relative path"
 msgstr "Relative path"
@@ -10866,7 +10880,7 @@ msgstr "renamed"
 msgid "Rendering"
 msgstr "Rendering"
 
-#: src/features/editor/utils.ts:1173
+#: src/features/editor/utils.ts:1137
 msgid "Reopen closed tab"
 msgstr "Reopen closed tab"
 
@@ -11117,7 +11131,7 @@ msgid "Reveal"
 msgstr "Reveal"
 
 #: src/features/editor/components/tab-context-menu.tsx:44
-#: src/features/editor/utils.ts:1168
+#: src/features/editor/utils.ts:1132
 #: src/features/files/components/file-tree.tsx:316
 #: src/features/files/components/file-tree.tsx:355
 #: src/features/files/utils.ts:430
@@ -11440,7 +11454,7 @@ msgstr "Same time as an option above"
 #: src/features/bots/components/bot-soul.tsx:257
 #: src/features/bots/components/trigger-editor.tsx:425
 #: src/features/editor/components/save-changes-dialog.tsx:79
-#: src/features/editor/utils.ts:1140
+#: src/features/editor/utils.ts:1104
 #: src/features/environments/components/environments-section.tsx:72
 #: src/features/formatter/components/custom-formatter-dialog.tsx:140
 #: src/features/ide-window/components/close-window-guard.tsx:81
@@ -11700,6 +11714,10 @@ msgstr "Search issues, e.g. crash label:bug"
 msgid "Search keyboard shortcuts"
 msgstr "Search keyboard shortcuts"
 
+#: src/features/composer/components/language-picker.tsx:54
+msgid "Search languages"
+msgstr "Search languages"
+
 #: src/features/memory/components/memory-header.tsx:34
 msgid "Search memory notes"
 msgstr "Search memory notes"
@@ -11800,7 +11818,7 @@ msgstr "Select all"
 msgid "Select All"
 msgstr "Select All"
 
-#: src/features/editor/utils.ts:1212
+#: src/features/editor/utils.ts:1176
 msgid "Select all occurrences"
 msgstr "Select all occurrences"
 
@@ -11825,8 +11843,8 @@ msgctxt "key"
 msgid "Semicolon"
 msgstr "Semicolon"
 
-#: src/features/composer/components/composer.tsx:538
-#: src/features/composer/components/composer.tsx:548
+#: src/features/composer/components/composer.tsx:575
+#: src/features/composer/components/composer.tsx:585
 #: src/features/threads/components/handoff-draft.tsx:78
 msgid "Send"
 msgstr "Send"
@@ -12127,7 +12145,7 @@ msgstr "Show bold text in the bright variant of its colour, as most terminals do
 msgid "Show changed only"
 msgstr "Show changed only"
 
-#: src/features/editor/utils.ts:1203
+#: src/features/editor/utils.ts:1167
 msgid "Show completions"
 msgstr "Show completions"
 
@@ -12552,7 +12570,7 @@ msgstr "Speed"
 msgid "split"
 msgstr "split"
 
-#: src/features/editor/utils.ts:1169
+#: src/features/editor/utils.ts:1133
 msgid "Split editor left"
 msgstr "Split editor left"
 
@@ -12560,7 +12578,7 @@ msgstr "Split editor left"
 msgid "Split Editor Left"
 msgstr "Split Editor Left"
 
-#: src/features/editor/utils.ts:1170
+#: src/features/editor/utils.ts:1134
 msgid "Split editor right"
 msgstr "Split editor right"
 
@@ -12737,8 +12755,8 @@ msgstr "Still running…"
 #: src/features/activity/components/ports-list.tsx:97
 #: src/features/activity/components/ports-list.tsx:98
 #: src/features/activity/components/stop-dialog.tsx:57
-#: src/features/composer/components/composer.tsx:531
-#: src/features/composer/components/composer.tsx:532
+#: src/features/composer/components/composer.tsx:568
+#: src/features/composer/components/composer.tsx:569
 #: src/features/menu-bar/constants.ts:159
 #: src/features/scripts/components/script-list.tsx:63
 #: src/features/scripts/components/script-list.tsx:99

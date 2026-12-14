@@ -315,11 +315,16 @@ Chromium runtimes. One Tauri app cuts that memory.
   of the ledger while a turn runs. Under it a 26 px mono statusline (spec `desktop/0077`): the agent and model menu,
   the project, the branch switcher, the access level as four notches with its name (Supervised, Auto-accept edits,
   Auto, Full access), the prompt cache timer, the environment, and on the right the turn number and the thread's
-  cost. Attach files and folders (folders outside the project only after a confirm); `/skill` chips. The text is
-  plain: `1. `, `- `, `> `, `#` and ` ``` ` stay as typed, with no lists, headings or code blocks, and is sent as
-  written (spec `desktop/0038`). Each image gets a chip in the text where it was added, kept in step with the
-  thumbnails (removing either removes both, undo brings it back) and sent as `[Image #N]` in text order. A sent prompt
-  shows in the thread in a read-only composer view, as plain text with its chips, long ones collapsed; clicking any
+  cost. Attach files and folders (folders outside the project only after a confirm); `/skill` chips. Markdown live
+  preview (`docs/composer-markdown-shortcuts-design.md`): ` ``` ` then ⇧↩ opens a framed code block with a "Plain
+  text" language picker on its top edge (picking one writes ` ```ts ` and colours the code; typing it works too); in a
+  block ⇧↩ is a new line, ⇧↩ on a second empty last line or ↓ on the last line leaves it. `1. `, `- ` and `* ` start
+  lists (bullets drawn as a dot); ⇧↩ adds the next item, on an empty item it leaves the list. Inline `code`, **bold**
+  and _italic_ style only where CommonMark parses them. Fence lines and inline markers hide unless the cursor is on
+  them. ↩ only sends (or breaks the line with ⌘↩ to send), and the text is sent exactly as typed. Each image gets a
+  chip in the text where it was added, kept in step with the thumbnails (removing either removes both, undo brings it
+  back) and sent as `[Image #N]` in text order. A sent prompt shows in the thread in a read-only composer view with
+  the same formatting and its chips, long ones collapsed; clicking any
   image opens a full-window viewer with ←/→ (spec `desktop/0028`). In a Claude thread, a timer in the statusline
   counts down the 5 minutes the prompt cache stays warm after a turn ends, muted at 0:00 and hidden while a turn runs;
   Settings → Chat → Prompt cache, with a sentence on why the cache matters, turns it off (specs `desktop/0054`,

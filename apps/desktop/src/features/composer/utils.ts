@@ -1,12 +1,24 @@
 import type { Completion, CompletionContext, CompletionResult, CompletionSource } from '@codemirror/autocomplete'
+import { HighlightStyle, syntaxHighlighting } from '@codemirror/language'
 import { Annotation, Facet, Prec, RangeSetBuilder, StateEffect, StateField } from '@codemirror/state'
-import type { Extension } from '@codemirror/state'
+import type { Extension, Range } from '@codemirror/state'
 import { Decoration, EditorView, MatchDecorator, ViewPlugin, WidgetType } from '@codemirror/view'
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { t } from '@lingui/core/macro'
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { codeTokenStyles } from '@/features/editor/constants'
 import { translate } from '@/lib/i18n'
 import type { ImageInput } from '@/lib/ipc'
+import {
+  codeBlocks,
+  fenceLanguageChange,
+  findLanguage,
+  hiddenMarkers,
+  inlineMarkdown,
+  leaveBlockBelow,
+  markdownSupport
+} from './markdown'
+import type { CodeBlock, InlineStyle } from './markdown'
 import { imageToken, imageTokenRanges } from './prompt-text'
 import type { ComposerAttachment, ComposerCommand, ComposerImage } from './types'
 
@@ -65,6 +77,57 @@ const composerTheme = EditorView.theme({
   },
   '.cm-image-chip img': { width: '16px', height: '16px', flexShrink: '0', borderRadius: '3px', objectFit: 'cover' },
   '.cm-image-chip-name': { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  '.cm-md-strong': { fontWeight: '600' },
+  '.cm-md-em': { fontStyle: 'italic' },
+  '.cm-md-code': {
+    padding: '0 3px',
+    borderRadius: '4px',
+    fontFamily: 'var(--font-mono)',
+    fontSize: '0.88em',
+    backgroundColor: 'var(--muted)'
+  },
+  '.cm-md-list-number': { color: 'var(--muted-foreground)' },
+  '.cm-md-bullet': { display: 'inline-block', width: '0.6em', color: 'var(--muted-foreground)', textAlign: 'center' },
+  '.cm-line.cm-code-line': {
+    padding: '0 12px',
+    fontFamily: 'var(--font-mono)',
+    fontSize: '12.5px',
+    backgroundColor: 'var(--muted)',
+    borderLeft: '1px solid var(--border)',
+    borderRight: '1px solid var(--border)',
+    tabSize: '2'
+  },
+  '.cm-line.cm-code-open': {
+    paddingTop: '4px',
+    borderTop: '1px solid var(--border)',
+    borderRadius: '8px 8px 0 0',
+    color: 'var(--muted-foreground)'
+  },
+  '.cm-line.cm-code-close': {
+    paddingBottom: '4px',
+    borderBottom: '1px solid var(--border)',
+    borderRadius: '0 0 8px 8px',
+    color: 'var(--muted-foreground)'
+  },
+  '.cm-line.cm-code-collapsed': { height: '8px', paddingBottom: '0', fontSize: '0', lineHeight: '0' },
+  '.cm-code-lang': {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '2px',
+    height: '20px',
+    padding: '0 6px',
+    border: 'none',
+    borderRadius: '5px',
+    fontFamily: 'var(--font-sans)',
+    fontSize: '11.5px',
+    lineHeight: '20px',
+    verticalAlign: 'middle',
+    color: 'var(--muted-foreground)',
+    backgroundColor: 'color-mix(in oklab, var(--foreground) 7%, transparent)'
+  },
+  'button.cm-code-lang': { cursor: 'pointer' },
+  'button.cm-code-lang:hover, button.cm-code-lang:focus-visible': { color: 'var(--foreground)', outline: 'none' },
+  '.cm-code-lang svg': { width: '12px', height: '12px', flexShrink: '0' },
   '.cm-tooltip': {
     backgroundColor: 'var(--popover)',
     color: 'var(--popover-foreground)',
@@ -105,6 +168,8 @@ const composerTheme = EditorView.theme({
     color: 'var(--muted-foreground)'
   }
 })
+
+const codeHighlight = HighlightStyle.define(codeTokenStyles)
 
 // Lookbehind keeps the preceding space out of the decorated range.
 const mentionDecorator = new MatchDecorator({
@@ -387,7 +452,10 @@ export const deleteFileChipBackward = (view: EditorView) => {
   return true
 }
 
-export type ComposerViewActions = { openImage: (id: string) => void }
+export type ComposerViewActions = {
+  openImage: (id: string) => void
+  pickLanguage?: (from: number, anchor: HTMLElement) => void
+}
 
 const NO_ACTIONS: ComposerViewActions = { openImage: () => {} }
 
@@ -490,7 +558,173 @@ export const removeImageTokens = (view: EditorView, id: string) => {
   if (changes.length > 0) view.dispatch({ changes, userEvent: 'delete' })
 }
 
-export const promptExtensions: Extension = [mentionHighlight, skillChips, fileChips, imageChips, composerTheme]
+// Lucide's `chevron-down`.
+const CHEVRON_PATHS = ['m6 9 6 6 6-6']
+
+const languageLabel = (lang: string) => (lang ? (findLanguage(lang)?.name ?? lang) : t`Plain text`)
+
+class CodeHeaderWidget extends WidgetType {
+  constructor(
+    readonly from: number,
+    readonly lang: string,
+    readonly isInteractive: boolean
+  ) {
+    super()
+  }
+
+  eq(other: CodeHeaderWidget) {
+    return other.from === this.from && other.lang === this.lang && other.isInteractive === this.isInteractive
+  }
+
+  toDOM(view: EditorView) {
+    const label = languageLabel(this.lang)
+    if (!this.isInteractive) {
+      const pill = document.createElement('span')
+      pill.className = 'cm-code-lang'
+      pill.textContent = label
+      return pill
+    }
+    const pill = document.createElement('button')
+    pill.type = 'button'
+    pill.className = 'cm-code-lang'
+    pill.setAttribute('aria-label', t`Code language: ${label}`)
+    pill.append(label, lucideIcon(CHEVRON_PATHS))
+    pill.addEventListener('mousedown', (event) => event.preventDefault())
+    pill.addEventListener('click', () => view.state.facet(composerActions).pickLanguage?.(this.from, pill))
+    return pill
+  }
+
+  ignoreEvent() {
+    return true
+  }
+}
+
+class EmptyWidget extends WidgetType {
+  eq() {
+    return true
+  }
+
+  toDOM() {
+    return document.createElement('span')
+  }
+}
+
+class BulletWidget extends WidgetType {
+  eq() {
+    return true
+  }
+
+  toDOM() {
+    const bullet = document.createElement('span')
+    bullet.className = 'cm-md-bullet'
+    bullet.textContent = '•'
+    return bullet
+  }
+}
+
+const CODE_LINE = Decoration.line({ class: 'cm-code-line' })
+const CODE_OPEN = Decoration.line({ class: 'cm-code-line cm-code-open' })
+const CODE_CLOSE = Decoration.line({ class: 'cm-code-line cm-code-close' })
+const CODE_CLOSE_HIDDEN = Decoration.line({ class: 'cm-code-line cm-code-close cm-code-collapsed' })
+const HIDE_CLOSE = Decoration.replace({ widget: new EmptyWidget() })
+const HIDE_MARK = Decoration.replace({})
+const BULLET = Decoration.replace({ widget: new BulletWidget() })
+const LIST_NUMBER = Decoration.mark({ class: 'cm-md-list-number' })
+const INLINE: Record<InlineStyle, Decoration> = {
+  code: Decoration.mark({ class: 'cm-md-code' }),
+  strong: Decoration.mark({ class: 'cm-md-strong' }),
+  em: Decoration.mark({ class: 'cm-md-em' })
+}
+
+// Markdown that overlaps a chip stays plain, so a hidden marker never cuts into a chip's replaced range.
+const overlapsChip = (view: EditorView, from: number, to: number) =>
+  view.state.facet(EditorView.atomicRanges).some((source) => {
+    let hit = false
+    source(view).between(from, to, (start, end) => {
+      if (start >= to || end <= from) return
+      hit = true
+      return false
+    })
+    return hit
+  })
+
+const blockDecorations = (view: EditorView, block: CodeBlock, hiddenSides: ReadonlySet<'open' | 'close'>) => {
+  const { state } = view
+  const ranges: Array<Range<Decoration>> = [CODE_OPEN.range(block.from)]
+  for (let pos = block.codeFrom; pos <= block.codeTo;) {
+    const line = state.doc.lineAt(pos)
+    ranges.push(CODE_LINE.range(line.from))
+    pos = line.to + 1
+  }
+  ranges.push((hiddenSides.has('close') ? CODE_CLOSE_HIDDEN : CODE_CLOSE).range(block.closeFrom))
+  if (hiddenSides.has('open')) {
+    const header = new CodeHeaderWidget(block.from, block.lang, !state.readOnly)
+    ranges.push(Decoration.replace({ widget: header }).range(block.from, block.openTo))
+  }
+  if (hiddenSides.has('close')) ranges.push(HIDE_CLOSE.range(block.closeFrom, block.to))
+  return ranges
+}
+
+const markdownDecorations = (view: EditorView) => {
+  const { state } = view
+  const blocks = codeBlocks(state)
+  const { spans, lists } = inlineMarkdown(state)
+  const shown = spans.filter((span) => !overlapsChip(view, span.from, span.to))
+  const { fences, marks } = hiddenMarkers(state, blocks, shown)
+  const ranges: Array<Range<Decoration>> = []
+  for (const block of blocks) {
+    const hiddenSides = new Set(fences.filter((fence) => fence.block === block).map((fence) => fence.side))
+    ranges.push(...blockDecorations(view, block, hiddenSides))
+  }
+  for (const span of shown) ranges.push(INLINE[span.style].range(span.from, span.to))
+  for (const mark of marks) if (mark.to > mark.from) ranges.push(HIDE_MARK.range(mark.from, mark.to))
+  for (const list of lists) {
+    if (overlapsChip(view, list.from, list.to)) continue
+    ranges.push((list.kind === 'bullet' ? BULLET : LIST_NUMBER).range(list.from, list.to))
+  }
+  return Decoration.set(ranges, true)
+}
+
+const markdownView = ViewPlugin.fromClass(
+  class {
+    decorations: DecorationSet
+
+    constructor(view: EditorView) {
+      this.decorations = markdownDecorations(view)
+    }
+
+    update(update: ViewUpdate) {
+      if (update.transactions.length > 0 || update.viewportChanged) this.decorations = markdownDecorations(update.view)
+    }
+  },
+  { decorations: (plugin) => plugin.decorations }
+)
+
+// A wrapped last line moves down within itself first; only its last row leaves the block.
+export const leaveCodeBlockDown = (view: EditorView) => {
+  const { main } = view.state.selection
+  if (!main.empty || view.moveVertically(main, true).head <= view.state.doc.lineAt(main.head).to) return false
+  return leaveBlockBelow(view)
+}
+
+export const setFenceLanguage = (view: EditorView, from: number, token: string) => {
+  const changes = fenceLanguageChange(view.state, from, token)
+  if (changes) view.dispatch({ changes, userEvent: 'input' })
+}
+
+export const fenceLanguageAt = (view: EditorView, from: number) =>
+  codeBlocks(view.state).find((block) => block.from === from)?.lang ?? null
+
+export const promptExtensions: Extension = [
+  markdownSupport,
+  syntaxHighlighting(codeHighlight),
+  mentionHighlight,
+  skillChips,
+  fileChips,
+  imageChips,
+  markdownView,
+  composerTheme
+]
 
 // Above the composer theme, so a sent prompt gets the ledger's prompt size and no scroll box.
 export const sentPromptTheme = Prec.highest(

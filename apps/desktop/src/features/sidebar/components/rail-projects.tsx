@@ -106,7 +106,7 @@ export const RailProjects = ({ now }: { now: number }) => {
 const ProjectGroup = ({ group, now }: { group: RailGroup; now: number }) => {
   const { t } = useLingui()
   const environments = useEnvironments((state) => state.environments)
-  const isCollapsed = useRail((state) => state.collapsedProjects.includes(group.key))
+  const isCollapsed = useRail((state) => !state.expandedProjects.includes(group.key))
   const toggleProject = useRail((state) => state.toggleProject)
 
   const openNewThread = useNewThread((state) => state.open)

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 
 type RailStore = {
-  collapsedProjects: ReadonlyArray<string>
+  expandedProjects: ReadonlyArray<string>
   // `<project key>/<bucket>` of the Settled and Snoozed groups that are open, and of those showing every row.
   openParked: ReadonlyArray<string>
   allParked: ReadonlyArray<string>
@@ -16,11 +16,11 @@ const toggled = (list: ReadonlyArray<string>, key: string) =>
   list.includes(key) ? list.filter((item) => item !== key) : [...list, key]
 
 export const useRail = create<RailStore>()((set) => ({
-  collapsedProjects: [],
+  expandedProjects: [],
   openParked: [],
   allParked: [],
   isCustomizing: false,
-  toggleProject: (key) => set((state) => ({ collapsedProjects: toggled(state.collapsedProjects, key) })),
+  toggleProject: (key) => set((state) => ({ expandedProjects: toggled(state.expandedProjects, key) })),
   toggleParked: (key) =>
     set((state) => ({
       openParked: toggled(state.openParked, key),

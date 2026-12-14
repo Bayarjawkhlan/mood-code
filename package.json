@@ -31,6 +31,7 @@
     "gen:check": "pnpm --filter @mood-code/protocol run gen && git diff --exit-code -- packages/protocol/ts/generated && test -z \"$(git ls-files --others --exclude-standard -- packages/protocol/ts/generated)\"",
     "check": "pnpm fmt:check && pnpm lint && pnpm check-types && pnpm build && pnpm lint:rust && pnpm test && pnpm knip && pnpm gen:check",
     "clean": "rm -rf node_modules apps/*/node_modules packages/*/node_modules apps/*/dist apps/web/dist-ssr apps/native/.expo",
+    "clean:rust": "cd apps/desktop/src-tauri && if command -v cargo-sweep >/dev/null; then cargo sweep --time 7; else cargo clean -p mood-code; fi",
     "prepare": "lefthook install"
   },
   "devDependencies": {

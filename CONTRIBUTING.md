@@ -23,6 +23,27 @@ lints them with oxlint, and runs `cargo fmt --check` when a Rust file is staged.
 `pnpm dev` runs all three at once. For Expo's key menu, run `pnpm dev:native` in its own terminal. The first phone
 build is `pnpm native:ios` or `pnpm native:android`.
 
+## Rust builds
+
+Debug builds keep line tables only, enough for backtraces with file and line. To step through locals in a debugger,
+build with `CARGO_PROFILE_DEV_DEBUG=true`.
+
+Each git worktree builds every crate into its own `apps/desktop/src-tauri/target/`. To share compiled dependencies
+between worktrees, point Cargo's build directory at one place, for example in `~/.cargo/config.toml`:
+
+```toml
+[build]
+build-dir = "{cargo-cache-home}/build/mood-code"
+```
+
+A new worktree then builds only `mood-code` and `mood-protocol`, and its `target/` keeps just the final binary. Two
+builds can't use the build directory at once: a second build waits for the first one (`Blocking waiting for file lock on
+build directory`). Keep it out of CI, where the cache and the Windows ort-sys step expect `target/`.
+
+`pnpm clean:rust` frees space: it runs `cargo sweep --time 7` (files unused for 7 days) when
+[cargo-sweep](https://github.com/holmgr/cargo-sweep) is installed, and `cargo clean -p mood-code` otherwise. Nothing
+runs it for you. `cargo clean` in `apps/desktop/src-tauri/` removes everything, the shared build directory included.
+
 ## Check
 
 ```sh

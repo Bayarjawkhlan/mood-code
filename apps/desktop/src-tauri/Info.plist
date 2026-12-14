@@ -6,5 +6,15 @@
   <string>Mood Code uses the microphone for dictation in the composer.</string>
   <key>NSCameraUsageDescription</key>
   <string>Tools Mood Code runs, such as simulators and agents, may use the camera.</string>
+  <key>NSDocumentsFolderUsageDescription</key>
+  <string>The terminal, editor and agents work in the projects you keep in Documents.</string>
+  <key>NSDesktopFolderUsageDescription</key>
+  <string>The terminal, editor and agents work in the projects you keep on the Desktop.</string>
+  <key>NSDownloadsFolderUsageDescription</key>
+  <string>The terminal, editor and agents work in files you keep in Downloads.</string>
+  <key>NSRemovableVolumesUsageDescription</key>
+  <string>The terminal, editor and agents work in projects on external drives.</string>
+  <key>NSNetworkVolumesUsageDescription</key>
+  <string>The terminal, editor and agents work in projects on network drives.</string>
 </dict>
 </plist>

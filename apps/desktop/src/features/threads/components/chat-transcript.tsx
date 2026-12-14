@@ -26,6 +26,7 @@ import { formatCost, formatTimer, ledgerTurns, lineTotals, workedSummary } from 
 import type { LedgerTurn, TranscriptRow } from '../types'
 import { filterTranscript, revertBlockedReason, useNow, useSkillNames, useThreadField } from '../utils'
 import { ChatItemView, PromptLine } from './chat-items'
+import { ChildThreadsGroup } from './child-threads-group'
 import { HandoffDraft } from './handoff-draft'
 import { SubThreadCard } from './sub-thread-card'
 import { SubagentGroup } from './subagent-group'
@@ -115,11 +116,13 @@ export const ChatTranscript = ({
         )
       case 'subagents': {
         const [first] = row.subThreads
-        if (row.subThreads.length === 1 || !agent) {
-          return first ? <SubThreadCard key={row.id} threadId={threadId} subThread={first} /> : null
-        }
+        if (!agent) return first ? <SubThreadCard key={row.id} threadId={threadId} subThread={first} /> : null
         return <SubagentGroup key={row.id} threadId={threadId} agent={agent} subThreads={row.subThreads} />
       }
+      case 'childThreads':
+        return agent ? (
+          <ChildThreadsGroup key={row.id} threadId={threadId} agent={agent} threadIds={row.threadIds} />
+        ) : null
     }
   }
   const shown = turnFilter ? turns.filter((turn) => turnFilter(turn.prompt)) : turns

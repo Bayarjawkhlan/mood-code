@@ -47,6 +47,13 @@ export const MarkdownPre = ({ children, node: _node, ...props }: ComponentProps<
         </CodeBlockFrame>
       )
     }
+    if (typeof code === 'string') {
+      return (
+        <CodeBlockFrame code={code} language='text'>
+          <pre {...props}>{children}</pre>
+        </CodeBlockFrame>
+      )
+    }
   }
   return <pre {...props}>{children}</pre>
 }

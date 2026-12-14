@@ -796,6 +796,30 @@ fn parse_check(raw: &Value) -> Option<Check> {
     }
 }
 
+// A re-run or an edited title starts a new run of the same check on the same commit; GitHub shows only the newest.
+fn latest_checks(rollup: &[Value]) -> Vec<Check> {
+    let mut latest: Vec<(Check, String)> = Vec::new();
+    for raw in rollup {
+        let Some(check) = parse_check(raw) else {
+            continue;
+        };
+        let started = raw
+            .get("startedAt")
+            .and_then(Value::as_str)
+            .unwrap_or_default()
+            .to_string();
+        match latest
+            .iter_mut()
+            .find(|(seen, _)| seen.name == check.name && seen.workflow == check.workflow)
+        {
+            Some(entry) if started >= entry.1 => *entry = (check, started),
+            Some(_) => {}
+            None => latest.push((check, started)),
+        }
+    }
+    latest.into_iter().map(|(check, _)| check).collect()
+}
+
 fn reviewers(requests: Vec<RawReviewRequest>, latest: &[RawReview]) -> Vec<Reviewer> {
     let mut reviewers: Vec<Reviewer> = requests
         .into_iter()
@@ -889,13 +913,7 @@ fn parse_detail(text: &str, repo_text: &str, repo: &str) -> AppResult<PrDetail> 
     let raw: RawPr = serde_json::from_str(text)?;
     let settings: RawRepoResponse = serde_json::from_str(repo_text)?;
     let entries = timeline(&raw);
-    let checks = raw
-        .status_check_rollup
-        .as_deref()
-        .unwrap_or_default()
-        .iter()
-        .filter_map(parse_check)
-        .collect();
+    let checks = latest_checks(raw.status_check_rollup.as_deref().unwrap_or_default());
     Ok(PrDetail {
         repo: repo.to_string(),
         number: raw.number,
@@ -1430,6 +1448,22 @@ pub async fn pr_action(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn keeps_only_the_newest_run_of_each_check() {
+        let rollup: Vec<Value> = serde_json::from_str(
+            r#"[
+            {"__typename":"CheckRun","name":"conventional","workflowName":"PR title","status":"COMPLETED","conclusion":"FAILURE","startedAt":"2026-12-14T08:34:08Z","detailsUrl":""},
+            {"__typename":"CheckRun","name":"js","workflowName":"CI","status":"COMPLETED","conclusion":"SUCCESS","startedAt":"2026-12-14T08:34:09Z","detailsUrl":""},
+            {"__typename":"CheckRun","name":"conventional","workflowName":"PR title","status":"COMPLETED","conclusion":"SUCCESS","startedAt":"2026-12-14T08:36:00Z","detailsUrl":""}
+        ]"#,
+        )
+        .unwrap();
+        let checks = latest_checks(&rollup);
+        assert_eq!(checks.len(), 2);
+        assert_eq!(checks[0].name, "conventional");
+        assert_eq!(checks[0].state, CheckState::Passed);
+    }
 
     // `gh pr view 3 --repo Bayarjawkhlan/mood-code --json …`, trimmed; reviews and comments from cli/cli#15281.
     const VIEW: &str = r#"{"additions":2629,"author":{"id":"U_kgDOBprNYg","is_bot":false,"login":"Bayarjawkhlan","name":"Bayarjavkhlan"},"baseRefName":"main","baseRefOid":"40eaa7f7b6748f440af2f3c9f6d9ed6753cc7fab","body":"What changed","changedFiles":49,"closedAt":"2026-12-08T08:51:41Z","comments":[{"id":"IC_kwDODKw3uc8AAAABviOxSw","author":{"login":"cli-triage"},"authorAssociation":"NONE","body":"**Recommendation**","createdAt":"2026-12-08T08:51:10Z","includesCreatedEdit":false,"isMinimized":false,"minimizedReason":"","reactionGroups":[],"url":"https://github.com/cli/cli/pull/15281#issuecomment-7484977483","viewerDidAuthor":false}],"commits":[{"authoredDate":"2026-12-08T08:50:27Z","authors":[{"email":"b@example.com","id":"U_kgDOBprNYg","login":"Bayarjawkhlan","name":"Bayarjawkhlan"}],"committedDate":"2026-12-08T08:50:27Z","messageBody":"body","messageHeadline":"feat(native): translate the phone app","oid":"f03ba22210822935c9de2783a630574074c5b764"}],"createdAt":"2026-12-08T08:50:47Z","deletions":335,"headRefName":"feat/native-i18n-motion","headRefOid":"f03ba22210822935c9de2783a630574074c5b764","isDraft":false,"labels":[{"id":"LA_1","name":"dependencies","description":"","color":"0366d6"}],"latestReviews":[{"id":"","author":{"login":"copilot-pull-request-reviewer"},"authorAssociation":"CONTRIBUTOR","body":"Looks fine","submittedAt":"2026-12-08T08:51:05Z","includesCreatedEdit":false,"reactionGroups":[],"state":"COMMENTED","commit":{"oid":"daf6"}},{"id":"","author":{"login":"tidy-dev"},"authorAssociation":"MEMBER","body":"","submittedAt":"2026-12-08T08:51:06Z","includesCreatedEdit":false,"reactionGroups":[],"state":"APPROVED","commit":{"oid":"daf6"}}],"mergedAt":"2026-12-08T08:51:41Z","mergedBy":{"id":"U_kgDOBprNYg","is_bot":false,"login":"Bayarjawkhlan","name":"Bayarjavkhlan"},"number":3,"reviewDecision":"REVIEW_REQUIRED","reviewRequests":[{"__typename":"User","login":"tidy-dev"},{"__typename":"Team","name":"Core","slug":"cli/core"}],"reviews":[{"id":"PRR_kwDODKw3uc8AAAABcuan-g","author":{"login":"copilot-pull-request-reviewer"},"authorAssociation":"CONTRIBUTOR","body":"Looks fine","submittedAt":"2026-12-08T08:51:05Z","includesCreatedEdit":false,"reactionGroups":[],"state":"COMMENTED","commit":{"oid":"daf6"}},{"id":"PRR_2","author":{"login":"me"},"authorAssociation":"MEMBER","body":"","submittedAt":null,"includesCreatedEdit":false,"reactionGroups":[],"state":"PENDING","commit":{"oid":"daf6"}}],"state":"MERGED","statusCheckRollup":[{"__typename":"CheckRun","completedAt":"2026-12-08T08:51:03Z","conclusion":"SUCCESS","detailsUrl":"https://github.com/Bayarjawkhlan/mood-code/actions/runs/48023475843/job/147330140725","name":"changes","startedAt":"2026-12-08T08:50:53Z","status":"COMPLETED","workflowName":"CI"},{"__typename":"CheckRun","completedAt":"0001-01-01T00:00:00Z","conclusion":"","detailsUrl":"https://github.com/Bayarjawkhlan/mood-code/actions/runs/48023476071/job/147330141712","name":"Analyze (rust)","startedAt":"2026-12-08T08:50:53Z","status":"IN_PROGRESS","workflowName":"CodeQL"},{"__typename":"CheckRun","completedAt":"2026-12-08T08:52:22Z","conclusion":"FAILURE","detailsUrl":"https://github.com/Bayarjawkhlan/mood-code/actions/runs/48023475843/job/147330256851","name":"js","startedAt":"2026-12-08T08:51:05Z","status":"COMPLETED","workflowName":"CI"},{"__typename":"StatusContext","context":"vercel","state":"SUCCESS","targetUrl":"https://vercel.com/x","startedAt":"2026-12-08T08:51:05Z"}],"title":"feat(native): translate the phone app with Lingui","updatedAt":"2026-12-08T08:51:41Z","url":"https://github.com/Bayarjawkhlan/mood-code/pull/3"}"#;

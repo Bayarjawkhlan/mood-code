@@ -1,6 +1,8 @@
 import { useLingui } from '@lingui/react/macro'
+import { ChecksStatus } from '@/features/pull-requests/components/checks-status'
 import { PrStateIcon } from '@/features/pull-requests/components/pr-state-icon'
 import { PR_STATE_COLORS } from '@/features/pull-requests/constants'
+import type { ChecksCount } from '@/features/pull-requests/types'
 import { openPullRequests } from '@/features/pull-requests/utils'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { LinkedPullRequest } from '@/features/workspace/types'
@@ -22,7 +24,7 @@ export const BranchChip = ({ branch, isWorktree, isPending, base }: BranchChipPr
       : t`Branch ${branch}`
   return (
     <IconTooltip label={label}>
-      <span aria-label={label} className={cn(CHIP, 'max-w-56 shrink-[100]')}>
+      <span aria-label={label} className={cn(CHIP, 'max-w-56 shrink-0')}>
         <GitBranchIcon aria-hidden />
         <span className='truncate'>{branch}</span>
       </span>
@@ -30,7 +32,12 @@ export const BranchChip = ({ branch, isWorktree, isPending, base }: BranchChipPr
   )
 }
 
-export const PullRequestChip = ({ pullRequest }: { pullRequest: LinkedPullRequest }) => {
+type PullRequestChipProps = {
+  pullRequest: Pick<LinkedPullRequest, 'repo' | 'number' | 'title' | 'state'>
+  checks: ChecksCount | null
+}
+
+export const PullRequestChip = ({ pullRequest, checks }: PullRequestChipProps) => {
   const { t } = useLingui()
 
   const { number, title } = pullRequest
@@ -48,6 +55,7 @@ export const PullRequestChip = ({ pullRequest }: { pullRequest: LinkedPullReques
         )}
       >
         <PrStateIcon state={pullRequest.state} isDecorative />#{number}
+        {checks ? <ChecksStatus checks={checks} isCompact /> : null}
       </button>
     </IconTooltip>
   )

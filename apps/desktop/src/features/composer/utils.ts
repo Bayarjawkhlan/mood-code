@@ -514,8 +514,8 @@ export const renderCompletionDescription = (completion: CommandCompletion) => {
 export const commandSource =
   (getCommands: () => Array<ComposerCommand>): CompletionSource =>
   (context: CompletionContext): CompletionResult | null => {
-    const before = context.state.sliceDoc(0, context.pos)
-    if (!/^\/[\w:.-]*$/.test(before)) return null
+    const match = context.matchBefore(/(?:^|\s)\/[\w:.-]*$/)
+    if (!match) return null
     const commands = getCommands().map((command): CommandCompletion => {
       const name = command.name.replace(/^\//, '')
       return {
@@ -525,7 +525,8 @@ export const commandSource =
         apply: `/${name} `
       }
     })
-    return commands.length ? { from: 0, options: commands, validFor: /^\/[\w:.-]*$/ } : null
+    const from = match.from + match.text.indexOf('/')
+    return commands.length ? { from, options: commands, validFor: /^\/[\w:.-]*$/ } : null
   }
 
 export const mentionSource =
@@ -542,6 +543,9 @@ export const mentionSource =
       validFor: /^[^\s@]*$/
     }
   }
+
+// In memory only: a draft outlives switching threads or pages, not a restart.
+export const composerDrafts = new Map<string, string>()
 
 export const replaceDoc = (view: EditorView, text: string, isRecall = false) => {
   view.dispatch({

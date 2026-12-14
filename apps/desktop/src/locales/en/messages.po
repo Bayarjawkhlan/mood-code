@@ -564,6 +564,14 @@ msgstr "{existing} files"
 msgid "{failed, plural, one {# failed} other {# failed}}"
 msgstr "{failed, plural, one {# failed} other {# failed}}"
 
+#: src/features/pull-requests/components/checks-status.tsx:20
+msgid "{failed} failed"
+msgstr "{failed} failed"
+
+#: src/features/pull-requests/components/checks-status.tsx:21
+msgid "{failed} of {total} checks failed"
+msgstr "{failed} of {total} checks failed"
+
 #: src/features/pull-requests/components/pr-summary-tab.tsx:192
 msgid "{failed} of {total} failed"
 msgstr "{failed} of {total} failed"
@@ -749,7 +757,7 @@ msgstr "{models, plural, one {Ready · # model} other {Ready · # models}}"
 msgid "{months}mo ago"
 msgstr "{months}mo ago"
 
-#: src/features/ide-window/utils.ts:20
+#: src/features/ide-window/utils.ts:23
 msgid "{name} — IDE"
 msgstr "{name} — IDE"
 
@@ -983,9 +991,17 @@ msgstr "{results} in {fileCount}"
 msgid "{runCount, plural, one {Last run} other {Last # runs}}"
 msgstr "{runCount, plural, one {Last run} other {Last # runs}}"
 
+#: src/features/pull-requests/components/checks-status.tsx:28
+msgid "{running} of {total} checks running"
+msgstr "{running} of {total} checks running"
+
 #: src/features/pull-requests/components/pr-summary-tab.tsx:190
 msgid "{running} of {total} running"
 msgstr "{running} of {total} running"
+
+#: src/features/pull-requests/components/checks-status.tsx:27
+msgid "{running} running"
+msgstr "{running} running"
 
 #: src/features/shell/components/quit-handler.tsx:59
 #: src/features/updates/components/restart-dialog.tsx:29
@@ -2151,7 +2167,7 @@ msgstr "Agents with their own skills folder get a link to each shared skill."
 #: src/features/find-sessions/components/find-sessions-dialog.tsx:224
 #: src/features/issues/constants.ts:18
 #: src/features/plugins/constants.ts:6
-#: src/features/pull-requests/constants.ts:26
+#: src/features/pull-requests/constants.ts:28
 #: src/features/shortcuts/components/keybindings-section.tsx:144
 msgid "All"
 msgstr "All"
@@ -2181,11 +2197,15 @@ msgstr "all call {onlyScript}"
 msgid "All caught up"
 msgstr "All caught up"
 
+#: src/features/pull-requests/components/checks-status.tsx:30
+msgid "All checks passed"
+msgstr "All checks passed"
+
 #: src/features/remote/constants.ts:39
 msgid "All networks"
 msgstr "All networks"
 
-#: src/features/pull-requests/constants.ts:21
+#: src/features/pull-requests/constants.ts:23
 msgid "All open"
 msgstr "All open"
 
@@ -2404,12 +2424,12 @@ msgid "Approve"
 msgstr "Approve"
 
 #: src/features/pull-requests/components/pr-row.tsx:145
-#: src/features/pull-requests/constants.ts:66
-#: src/features/pull-requests/utils.ts:155
+#: src/features/pull-requests/constants.ts:68
+#: src/features/pull-requests/utils.ts:163
 msgid "Approved"
 msgstr "Approved"
 
-#: src/features/pull-requests/utils.ts:155
+#: src/features/pull-requests/utils.ts:163
 msgid "Approving…"
 msgstr "Approving…"
 
@@ -2454,7 +2474,7 @@ msgstr "Ask"
 msgid "Ask a side question without interrupting the turn"
 msgstr "Ask a side question without interrupting the turn"
 
-#: src/features/composer/components/composer.tsx:80
+#: src/features/composer/components/composer.tsx:82
 msgid "Ask anything. @ to mention a file, / for commands"
 msgstr "Ask anything. @ to mention a file, / for commands"
 
@@ -2507,20 +2527,20 @@ msgstr "at minute"
 msgid "At most {MAX_CUSTOM_ADDRESSES} addresses"
 msgstr "At most {MAX_CUSTOM_ADDRESSES} addresses"
 
-#: src/features/composer/components/composer.tsx:486
+#: src/features/composer/components/composer.tsx:505
 #: src/features/new-thread/components/new-thread-dialog.tsx:305
 msgid "Attach"
 msgstr "Attach"
 
-#: src/features/composer/components/composer.tsx:224
+#: src/features/composer/components/composer.tsx:227
 msgid "Attach files"
 msgstr "Attach files"
 
-#: src/features/composer/components/composer.tsx:480
+#: src/features/composer/components/composer.tsx:499
 msgid "Attach files or a folder"
 msgstr "Attach files or a folder"
 
-#: src/features/composer/components/composer.tsx:225
+#: src/features/composer/components/composer.tsx:228
 msgid "Attach folders"
 msgstr "Attach folders"
 
@@ -2748,7 +2768,7 @@ msgstr "Branch"
 msgid "branch {branch}"
 msgstr "branch {branch}"
 
-#: src/features/threads/components/thread-chips.tsx:22
+#: src/features/threads/components/thread-chips.tsx:24
 msgid "Branch {branch}"
 msgstr "Branch {branch}"
 
@@ -2765,12 +2785,12 @@ msgstr "Branch name"
 msgid "Branch prefix"
 msgstr "Branch prefix"
 
-#: src/features/pull-requests/utils.ts:163
+#: src/features/pull-requests/utils.ts:171
 msgid "Branch updated"
 msgstr "Branch updated"
 
 #: src/features/composer/components/branch-switcher.tsx:66
-#: src/features/git/components/git-actions.tsx:60
+#: src/features/git/components/git-actions.tsx:63
 msgid "Branch: {branchName}"
 msgstr "Branch: {branchName}"
 
@@ -2924,7 +2944,7 @@ msgstr "Cancel"
 msgid "Cancel auto-resume"
 msgstr "Cancel auto-resume"
 
-#: src/features/pull-requests/constants.ts:61
+#: src/features/pull-requests/constants.ts:63
 msgid "Cancelled"
 msgstr "Cancelled"
 
@@ -2989,7 +3009,7 @@ msgstr "Changed files"
 msgid "changed on both"
 msgstr "changed on both"
 
-#: src/features/git/components/git-actions.tsx:143
+#: src/features/git/components/git-actions.tsx:155
 #: src/features/git/constants.ts:23
 msgid "Changes"
 msgstr "Changes"
@@ -2999,13 +3019,13 @@ msgid "Changes in {path}"
 msgstr "Changes in {path}"
 
 #: src/features/pull-requests/components/pr-row.tsx:147
-#: src/features/pull-requests/constants.ts:67
-#: src/features/pull-requests/utils.ts:157
+#: src/features/pull-requests/constants.ts:69
+#: src/features/pull-requests/utils.ts:165
 msgid "Changes requested"
 msgstr "Changes requested"
 
-#: src/features/git/components/git-actions.tsx:143
-#: src/features/threads/components/thread-actions-menu.tsx:212
+#: src/features/git/components/git-actions.tsx:155
+#: src/features/threads/components/thread-actions-menu.tsx:221
 msgid "Changes vs {base}"
 msgstr "Changes vs {base}"
 
@@ -3133,7 +3153,7 @@ msgstr "Checked at {checkedAt}"
 msgid "Checked every minute with gh while this Mac is awake."
 msgstr "Checked every minute with gh while this Mac is awake."
 
-#: src/features/pull-requests/utils.ts:165
+#: src/features/pull-requests/utils.ts:173
 msgid "Checked out"
 msgstr "Checked out"
 
@@ -3154,7 +3174,7 @@ msgstr "Checking for updates…"
 msgid "Checking git…"
 msgstr "Checking git…"
 
-#: src/features/pull-requests/utils.ts:165
+#: src/features/pull-requests/utils.ts:173
 msgid "Checking out…"
 msgstr "Checking out…"
 
@@ -3188,6 +3208,7 @@ msgstr "Checks at launch and every 6 hours and downloads a new version in the ba
 msgid "Checks failed"
 msgstr "Checks failed"
 
+#: src/features/pull-requests/components/checks-status.tsx:30
 #: src/features/pull-requests/components/pr-row.tsx:133
 msgid "Checks passed"
 msgstr "Checks passed"
@@ -3433,9 +3454,9 @@ msgid "Close saved tabs"
 msgstr "Close saved tabs"
 
 #: src/features/shortcuts/commands.ts:354
-#: src/features/splits/components/split-header.tsx:116
 #: src/features/splits/components/split-header.tsx:119
-#: src/features/threads/components/thread-actions-menu.tsx:227
+#: src/features/splits/components/split-header.tsx:122
+#: src/features/threads/components/thread-actions-menu.tsx:236
 msgid "Close split"
 msgstr "Close split"
 
@@ -3474,13 +3495,13 @@ msgstr "Close Window"
 msgid "Closed"
 msgstr "Closed"
 
-#: src/features/pull-requests/constants.ts:30
-#: src/features/pull-requests/constants.ts:45
+#: src/features/pull-requests/constants.ts:32
+#: src/features/pull-requests/constants.ts:47
 msgctxt "pull request state"
 msgid "Closed"
 msgstr "Closed"
 
-#: src/features/pull-requests/constants.ts:22
+#: src/features/pull-requests/constants.ts:24
 msgctxt "pull requests view"
 msgid "Closed"
 msgstr "Closed"
@@ -3493,7 +3514,7 @@ msgstr "Closed · {at}"
 msgid "Closed as not planned"
 msgstr "Closed as not planned"
 
-#: src/features/pull-requests/utils.ts:145
+#: src/features/pull-requests/utils.ts:153
 msgid "Closing…"
 msgstr "Closing…"
 
@@ -3624,15 +3645,15 @@ msgstr "Command, for example ~/.agents/hooks/notify.sh"
 msgid "Comment"
 msgstr "Comment"
 
-#: src/features/pull-requests/utils.ts:153
+#: src/features/pull-requests/utils.ts:161
 msgid "Comment added"
 msgstr "Comment added"
 
-#: src/features/pull-requests/constants.ts:68
+#: src/features/pull-requests/constants.ts:70
 msgid "Commented"
 msgstr "Commented"
 
-#: src/features/pull-requests/utils.ts:153
+#: src/features/pull-requests/utils.ts:161
 msgid "Commenting…"
 msgstr "Commenting…"
 
@@ -3643,16 +3664,16 @@ msgstr "Comments"
 
 #: src/features/git/components/commit-box.tsx:55
 #: src/features/git/components/commit-box.tsx:68
-#: src/features/git/components/git-actions.tsx:113
+#: src/features/git/components/git-actions.tsx:125
 #: src/features/git/constants.ts:26
-#: src/features/threads/components/thread-actions-menu.tsx:172
+#: src/features/threads/components/thread-actions-menu.tsx:174
 msgid "Commit"
 msgstr "Commit"
 
 #: src/features/git/components/commit-box.tsx:72
-#: src/features/git/components/git-actions.tsx:95
+#: src/features/git/components/git-actions.tsx:107
 #: src/features/git/constants.ts:27
-#: src/features/threads/components/thread-actions-menu.tsx:165
+#: src/features/threads/components/thread-actions-menu.tsx:167
 msgid "Commit & push"
 msgstr "Commit & push"
 
@@ -3815,11 +3836,11 @@ msgstr "Conventional commits, e.g. feat(ui): …"
 msgid "Convert to draft"
 msgstr "Convert to draft"
 
-#: src/features/pull-requests/utils.ts:151
+#: src/features/pull-requests/utils.ts:159
 msgid "Converted to draft"
 msgstr "Converted to draft"
 
-#: src/features/pull-requests/utils.ts:151
+#: src/features/pull-requests/utils.ts:159
 msgid "Converting to draft…"
 msgstr "Converting to draft…"
 
@@ -3920,8 +3941,8 @@ msgstr "Copy on select"
 #: src/features/editor/utils.ts:1166
 #: src/features/files/utils.ts:436
 #: src/features/sidebar/components/thread-context-menu.tsx:116
-#: src/features/threads/components/thread-actions-menu.tsx:117
-#: src/features/threads/components/thread-actions-menu.tsx:120
+#: src/features/threads/components/thread-actions-menu.tsx:119
+#: src/features/threads/components/thread-actions-menu.tsx:122
 msgid "Copy path"
 msgstr "Copy path"
 
@@ -4004,11 +4025,11 @@ msgstr "Could not ask for improvements: {detail}"
 msgid "Could not ask for the permission"
 msgstr "Could not ask for the permission"
 
-#: src/features/composer/components/composer.tsx:431
+#: src/features/composer/components/composer.tsx:450
 msgid "Could not attach the image: {reason}"
 msgstr "Could not attach the image: {reason}"
 
-#: src/features/composer/components/composer.tsx:215
+#: src/features/composer/components/composer.tsx:218
 msgid "Could not attach: {reason}"
 msgstr "Could not attach: {reason}"
 
@@ -4211,7 +4232,7 @@ msgstr "Could not open settings"
 msgid "Could not open the browser: {reason}"
 msgstr "Could not open the browser: {reason}"
 
-#: src/features/ide-window/utils.ts:22
+#: src/features/ide-window/utils.ts:25
 msgid "Could not open the IDE window"
 msgstr "Could not open the IDE window"
 
@@ -4227,7 +4248,7 @@ msgstr "Could not open the microphone"
 msgid "Could not open the page"
 msgstr "Could not open the page"
 
-#: src/features/composer/components/composer.tsx:229
+#: src/features/composer/components/composer.tsx:232
 #: src/features/worktrees/components/worktree-location-input.tsx:21
 msgid "Could not open the picker: {reason}"
 msgstr "Could not open the picker: {reason}"
@@ -4498,7 +4519,7 @@ msgstr "Create {name}"
 msgid "Create {path}"
 msgstr "Create {path}"
 
-#: src/features/pull-requests/constants.ts:74
+#: src/features/pull-requests/constants.ts:76
 msgid "Create a merge commit"
 msgstr "Create a merge commit"
 
@@ -4534,12 +4555,12 @@ msgstr "Create branch…"
 msgid "Create from {sourceName}’s…"
 msgstr "Create from {sourceName}’s…"
 
-#: src/features/git/components/git-actions.tsx:125
-#: src/features/git/components/git-actions.tsx:134
+#: src/features/git/components/git-actions.tsx:137
+#: src/features/git/components/git-actions.tsx:146
 msgid "Create PR"
 msgstr "Create PR"
 
-#: src/features/threads/components/thread-actions-menu.tsx:205
+#: src/features/threads/components/thread-actions-menu.tsx:214
 #: src/features/worktrees/components/worktree-menu-items.tsx:47
 #: src/features/worktrees/components/worktree-menu-items.tsx:81
 msgid "Create pull request"
@@ -4978,13 +4999,13 @@ msgid "Design"
 msgstr "Design"
 
 #: src/features/composer/components/branch-switcher.tsx:65
-#: src/features/git/components/git-actions.tsx:54
+#: src/features/git/components/git-actions.tsx:57
 msgid "detached HEAD"
 msgstr "detached HEAD"
 
 #: src/features/composer/components/branch-switcher.tsx:78
-#: src/features/git/components/git-actions.tsx:62
-#: src/features/threads/components/thread-actions-menu.tsx:157
+#: src/features/git/components/git-actions.tsx:65
+#: src/features/threads/components/thread-actions-menu.tsx:159
 #: src/features/worktrees/components/project-worktrees-group.tsx:159
 msgid "Detached HEAD"
 msgstr "Detached HEAD"
@@ -5039,7 +5060,7 @@ msgstr "Dictate"
 msgid "Dictation"
 msgstr "Dictation"
 
-#: src/features/composer/components/composer.tsx:246
+#: src/features/composer/components/composer.tsx:249
 msgid "Dictation failed: {reason}"
 msgstr "Dictation failed: {reason}"
 
@@ -5130,7 +5151,7 @@ msgstr "Disconnected microphone"
 msgid "Dismiss"
 msgstr "Dismiss"
 
-#: src/features/pull-requests/constants.ts:69
+#: src/features/pull-requests/constants.ts:71
 msgid "Dismissed"
 msgstr "Dismissed"
 
@@ -5252,8 +5273,8 @@ msgstr "Downloading the speech model… {percent}%"
 msgid "Downloads on first use"
 msgstr "Downloads on first use"
 
-#: src/features/pull-requests/constants.ts:28
-#: src/features/pull-requests/constants.ts:43
+#: src/features/pull-requests/constants.ts:30
+#: src/features/pull-requests/constants.ts:45
 msgid "Draft"
 msgstr "Draft"
 
@@ -5645,7 +5666,7 @@ msgstr "failed"
 #: src/components/status-ring.tsx:13
 #: src/features/inbox/components/inbox-row.tsx:346
 #: src/features/inbox/utils.ts:42
-#: src/features/pull-requests/constants.ts:58
+#: src/features/pull-requests/constants.ts:60
 #: src/features/schedules/utils.ts:125
 #: src/features/threads/components/tool-call-content.tsx:31
 #: src/features/threads/constants.ts:29
@@ -5653,7 +5674,7 @@ msgstr "failed"
 msgid "Failed"
 msgstr "Failed"
 
-#: src/features/pull-requests/utils.ts:167
+#: src/features/pull-requests/utils.ts:175
 msgid "Failed checks re-running"
 msgstr "Failed checks re-running"
 
@@ -5713,7 +5734,7 @@ msgstr "Fetching…"
 msgid "Fewer {label}"
 msgstr "Fewer {label}"
 
-#: src/features/composer/utils.ts:577
+#: src/features/composer/utils.ts:581
 msgid "file"
 msgstr "file"
 
@@ -5774,7 +5795,7 @@ msgstr "files to include (e.g. src, *.ts)"
 msgid "Files to include and exclude"
 msgstr "Files to include and exclude"
 
-#: src/features/composer/components/composer.tsx:499
+#: src/features/composer/components/composer.tsx:518
 #: src/features/new-thread/components/new-thread-dialog.tsx:311
 msgid "Files…"
 msgstr "Files…"
@@ -5912,7 +5933,7 @@ msgstr "Folder name"
 msgid "Folder the automation runs in"
 msgstr "Folder the automation runs in"
 
-#: src/features/composer/components/composer.tsx:503
+#: src/features/composer/components/composer.tsx:522
 #: src/features/new-thread/components/new-thread-dialog.tsx:315
 msgid "Folder…"
 msgstr "Folder…"
@@ -5955,8 +5976,8 @@ msgid "Fork from here"
 msgstr "Fork from here"
 
 #: src/features/sidebar/components/thread-context-menu.tsx:152
-#: src/features/splits/components/split-header.tsx:103
-#: src/features/threads/components/thread-actions-menu.tsx:150
+#: src/features/splits/components/split-header.tsx:106
+#: src/features/threads/components/thread-actions-menu.tsx:152
 msgid "Fork thread"
 msgstr "Fork thread"
 
@@ -6135,7 +6156,7 @@ msgstr "Get Xcode"
 msgid "Gets the file’s text on stdin and prints the formatted text on stdout. <0>{file}</0> passes the file’s path. Runs in the project folder; stopped after 20 s."
 msgstr "Gets the file’s text on stdin and prints the formatted text on stdout. <0>{file}</0> passes the file’s path. Runs in the project folder; stopped after 20 s."
 
-#: src/features/pull-requests/utils.ts:183
+#: src/features/pull-requests/utils.ts:191
 msgid "gh could not finish this on #{number}"
 msgstr "gh could not finish this on #{number}"
 
@@ -6901,7 +6922,7 @@ msgstr "Install skill from link"
 msgid "Install Skill from Link…"
 msgstr "Install Skill from Link…"
 
-#: src/features/git/components/git-actions.tsx:50
+#: src/features/git/components/git-actions.tsx:53
 msgid "Install the GitHub CLI (brew install gh) to create pull requests"
 msgstr "Install the GitHub CLI (brew install gh) to create pull requests"
 
@@ -7318,7 +7339,7 @@ msgstr "Label"
 msgid "Labels"
 msgstr "Labels"
 
-#: src/features/pull-requests/utils.ts:161
+#: src/features/pull-requests/utils.ts:169
 msgid "Labels updated"
 msgstr "Labels updated"
 
@@ -7697,7 +7718,7 @@ msgstr "Mark as Unread"
 msgid "Markdown"
 msgstr "Markdown"
 
-#: src/features/pull-requests/utils.ts:149
+#: src/features/pull-requests/utils.ts:157
 msgid "Marking ready for review…"
 msgstr "Marking ready for review…"
 
@@ -7827,9 +7848,9 @@ msgstr "Merge…"
 msgid "merged"
 msgstr "merged"
 
-#: src/features/pull-requests/constants.ts:29
-#: src/features/pull-requests/constants.ts:44
-#: src/features/pull-requests/utils.ts:143
+#: src/features/pull-requests/constants.ts:31
+#: src/features/pull-requests/constants.ts:46
+#: src/features/pull-requests/utils.ts:151
 msgid "Merged"
 msgstr "Merged"
 
@@ -7845,11 +7866,11 @@ msgstr "Merged into {base}"
 msgid "Merged into the default branch, here or on the remote. Checked at launch and every hour."
 msgstr "Merged into the default branch, here or on the remote. Checked at launch and every hour."
 
-#: src/features/pull-requests/utils.ts:143
+#: src/features/pull-requests/utils.ts:151
 msgid "Merging…"
 msgstr "Merging…"
 
-#: src/features/composer/components/composer.tsx:81
+#: src/features/composer/components/composer.tsx:83
 msgid "Message"
 msgstr "Message"
 
@@ -7885,7 +7906,7 @@ msgstr "Microphone {0}"
 msgid "Mid"
 msgstr "Mid"
 
-#: src/features/pull-requests/constants.ts:19
+#: src/features/pull-requests/constants.ts:21
 msgid "Mine"
 msgstr "Mine"
 
@@ -8085,8 +8106,8 @@ msgstr "More commit actions"
 msgid "More for {name}"
 msgstr "More for {name}"
 
-#: src/features/git/components/git-actions.tsx:98
-#: src/features/git/components/git-actions.tsx:102
+#: src/features/git/components/git-actions.tsx:110
+#: src/features/git/components/git-actions.tsx:114
 msgid "More push actions"
 msgstr "More push actions"
 
@@ -8103,7 +8124,7 @@ msgid "Most access for {login}"
 msgstr "Most access for {login}"
 
 #: src/features/issues/constants.ts:12
-#: src/features/pull-requests/constants.ts:15
+#: src/features/pull-requests/constants.ts:17
 msgid "Most commented"
 msgstr "Most commented"
 
@@ -8295,7 +8316,7 @@ msgstr "Needs Xcode, above."
 msgid "Needs you"
 msgstr "Needs you"
 
-#: src/features/pull-requests/constants.ts:60
+#: src/features/pull-requests/constants.ts:62
 msgid "Neutral"
 msgstr "Neutral"
 
@@ -8470,7 +8491,7 @@ msgstr "New trigger"
 msgid "New worktree"
 msgstr "New worktree"
 
-#: src/features/threads/components/thread-chips.tsx:19
+#: src/features/threads/components/thread-chips.tsx:21
 #: src/features/worktrees/components/worktree-badge.tsx:13
 msgid "New worktree from {base}, made on the first send"
 msgstr "New worktree from {base}, made on the first send"
@@ -8482,7 +8503,7 @@ msgid "New worktrees"
 msgstr "New worktrees"
 
 #: src/features/issues/constants.ts:9
-#: src/features/pull-requests/constants.ts:14
+#: src/features/pull-requests/constants.ts:16
 #: src/features/themes/constants.ts:16
 msgid "Newest"
 msgstr "Newest"
@@ -8800,7 +8821,7 @@ msgstr "no project"
 #: src/features/sidebar/components/rail-projects.tsx:115
 #: src/features/sidebar/components/rail-thread-row.tsx:69
 #: src/features/sidebar/components/thread-hover-card.tsx:79
-#: src/features/splits/components/split-header.tsx:59
+#: src/features/splits/components/split-header.tsx:60
 #: src/features/splits/components/split-thread-picker.tsx:50
 #: src/features/splits/components/split-thread-picker.tsx:84
 #: src/features/workspace/utils.ts:362
@@ -9044,7 +9065,7 @@ msgid "Not asked yet"
 msgstr "Not asked yet"
 
 #: src/features/environments/constants.ts:5
-#: src/features/ide-window/utils.ts:16
+#: src/features/ide-window/utils.ts:19
 msgid "Not available on remote environments yet"
 msgstr "Not available on remote environments yet"
 
@@ -9322,7 +9343,7 @@ msgstr "Only a project on this Mac can run on {name}."
 msgid "Only Apple’s Command Line Tools are installed, and they have no simulators."
 msgstr "Only Apple’s Command Line Tools are installed, and they have no simulators."
 
-#: src/features/composer/components/composer.tsx:426
+#: src/features/composer/components/composer.tsx:445
 msgid "Only images can be attached: {names}"
 msgstr "Only images can be attached: {names}"
 
@@ -9356,8 +9377,8 @@ msgctxt "issue state"
 msgid "Open"
 msgstr "Open"
 
-#: src/features/pull-requests/constants.ts:27
-#: src/features/pull-requests/constants.ts:42
+#: src/features/pull-requests/constants.ts:29
+#: src/features/pull-requests/constants.ts:44
 msgctxt "pull request state"
 msgid "Open"
 msgstr "Open"
@@ -9380,7 +9401,7 @@ msgstr "Open a file from the file tree"
 msgid "Open a project first"
 msgstr "Open a project first"
 
-#: src/features/ide-window/utils.ts:28
+#: src/features/ide-window/utils.ts:31
 msgid "Open a project to use the IDE window"
 msgstr "Open a project to use the IDE window"
 
@@ -9392,7 +9413,7 @@ msgstr "Open a simulator or emulator…"
 msgid "Open a thread or pick a project above to see its files here."
 msgstr "Open a thread or pick a project above to see its files here."
 
-#: src/features/ide-window/utils.ts:34
+#: src/features/ide-window/utils.ts:37
 msgid "Open an IDE window to move its sidebar"
 msgstr "Open an IDE window to move its sidebar"
 
@@ -9800,7 +9821,7 @@ msgstr "Parakeet TDT v3"
 msgid "Part of your Memory vault, so the memory curator tidies it like any note."
 msgstr "Part of your Memory vault, so the memory curator tidies it like any note."
 
-#: src/features/pull-requests/constants.ts:57
+#: src/features/pull-requests/constants.ts:59
 msgid "Passed"
 msgstr "Passed"
 
@@ -9831,7 +9852,7 @@ msgstr "Paste file"
 msgid "Paste the clipboard with a right click. ⌃-click still opens the menu."
 msgstr "Paste the clipboard with a right click. ⌃-click still opens the menu."
 
-#: src/features/composer/utils.ts:583
+#: src/features/composer/utils.ts:587
 msgid "pasted image"
 msgstr "pasted image"
 
@@ -9839,7 +9860,7 @@ msgstr "pasted image"
 #: src/features/editor/utils.ts:899
 #: src/features/files/utils.ts:391
 #: src/features/sidebar/components/thread-context-menu.tsx:114
-#: src/features/threads/components/thread-actions-menu.tsx:121
+#: src/features/threads/components/thread-actions-menu.tsx:123
 msgid "Path"
 msgstr "Path"
 
@@ -10083,7 +10104,7 @@ msgstr "Ports"
 msgid "Post to GitHub"
 msgstr "Post to GitHub"
 
-#: src/features/pull-requests/utils.ts:169
+#: src/features/pull-requests/utils.ts:177
 #: src/features/review-notes/utils.ts:124
 msgid "Posting review comments…"
 msgstr "Posting review comments…"
@@ -10158,7 +10179,7 @@ msgstr "Programs such as tmux, Neovim and ones over SSH can set the clipboard (O
 #: src/features/settings/components/project-page.tsx:82
 #: src/features/settings/constants.ts:376
 #: src/features/skills/components/install-dialog.tsx:202
-#: src/features/threads/components/thread-composer.tsx:144
+#: src/features/threads/components/thread-composer.tsx:145
 msgid "Project"
 msgstr "Project"
 
@@ -10195,7 +10216,7 @@ msgstr "project rename icon image pin archive remove scripts defaults folder"
 #: src/features/sidebar/components/project-filter.tsx:245
 #: src/features/sidebar/components/rail-projects.tsx:259
 #: src/features/sidebar/components/thread-context-menu.tsx:130
-#: src/features/threads/components/thread-actions-menu.tsx:143
+#: src/features/threads/components/thread-actions-menu.tsx:145
 msgid "Project settings…"
 msgstr "Project settings…"
 
@@ -10274,12 +10295,12 @@ msgid "providers instance account usage limits plan sign in claude codex opencod
 msgstr "providers instance account usage limits plan sign in claude codex opencode gemini muse models binary config environment"
 
 #: src/features/pull-requests/components/pr-thread-badge.tsx:14
-#: src/features/threads/components/thread-chips.tsx:37
+#: src/features/threads/components/thread-chips.tsx:44
 msgid "Pull request #{number}"
 msgstr "Pull request #{number}"
 
 #: src/features/pull-requests/components/pr-thread-badge.tsx:14
-#: src/features/threads/components/thread-chips.tsx:37
+#: src/features/threads/components/thread-chips.tsx:44
 msgid "Pull request #{number}: {title}"
 msgstr "Pull request #{number}: {title}"
 
@@ -10288,7 +10309,7 @@ msgstr "Pull request #{number}: {title}"
 msgid "Pull request actions"
 msgstr "Pull request actions"
 
-#: src/features/pull-requests/utils.ts:145
+#: src/features/pull-requests/utils.ts:153
 msgid "Pull request closed"
 msgstr "Pull request closed"
 
@@ -10301,7 +10322,7 @@ msgstr "Pull request created"
 msgid "Pull request opened"
 msgstr "Pull request opened"
 
-#: src/features/pull-requests/utils.ts:147
+#: src/features/pull-requests/utils.ts:155
 msgid "Pull request reopened"
 msgstr "Pull request reopened"
 
@@ -10316,7 +10337,7 @@ msgstr "Pull request reopened"
 #: src/features/settings/constants.ts:627
 #: src/features/shell/constants.ts:83
 #: src/features/sidebar/constants.ts:103
-#: src/features/threads/components/thread-actions-menu.tsx:192
+#: src/features/threads/components/thread-actions-menu.tsx:201
 msgid "Pull requests"
 msgstr "Pull requests"
 
@@ -10336,8 +10357,8 @@ msgstr "Pull requests show for projects whose git remote is on GitHub."
 msgid "Pulse"
 msgstr "Pulse"
 
-#: src/features/git/components/git-actions.tsx:117
-#: src/features/threads/components/thread-actions-menu.tsx:179
+#: src/features/git/components/git-actions.tsx:129
+#: src/features/threads/components/thread-actions-menu.tsx:181
 msgid "Push"
 msgstr "Push"
 
@@ -10375,15 +10396,15 @@ msgstr "Question {position}"
 msgid "Questions"
 msgstr "Questions"
 
-#: src/features/composer/components/composer.tsx:519
+#: src/features/composer/components/composer.tsx:538
 msgid "Queue"
 msgstr "Queue"
 
-#: src/features/threads/components/thread-composer.tsx:114
+#: src/features/threads/components/thread-composer.tsx:115
 msgid "Queue a follow-up. {sendKey} adds it to the list"
 msgstr "Queue a follow-up. {sendKey} adds it to the list"
 
-#: src/features/composer/components/composer.tsx:529
+#: src/features/composer/components/composer.tsx:548
 msgid "Queue message"
 msgstr "Queue message"
 
@@ -10447,7 +10468,7 @@ msgstr "Re-run failed"
 msgid "Re-run failed checks"
 msgstr "Re-run failed checks"
 
-#: src/features/pull-requests/utils.ts:167
+#: src/features/pull-requests/utils.ts:175
 msgid "Re-running failed checks…"
 msgstr "Re-running failed checks…"
 
@@ -10532,7 +10553,7 @@ msgstr "Reads the 5-hour and weekly limits of this sign-in for the usage meters.
 
 #: src/features/pull-requests/components/pr-detail.tsx:260
 #: src/features/pull-requests/components/pr-detail.tsx:313
-#: src/features/pull-requests/utils.ts:149
+#: src/features/pull-requests/utils.ts:157
 msgid "Ready for review"
 msgstr "Ready for review"
 
@@ -10544,7 +10565,7 @@ msgstr "Reasoning"
 msgid "Reasoning level"
 msgstr "Reasoning level"
 
-#: src/features/pull-requests/constants.ts:75
+#: src/features/pull-requests/constants.ts:77
 msgid "Rebase and merge"
 msgstr "Rebase and merge"
 
@@ -10556,7 +10577,7 @@ msgid "Recent changes"
 msgstr "Recent changes"
 
 #: src/features/issues/constants.ts:11
-#: src/features/pull-requests/constants.ts:13
+#: src/features/pull-requests/constants.ts:15
 msgid "Recently updated"
 msgstr "Recently updated"
 
@@ -10857,7 +10878,7 @@ msgstr "Reopen Closed Tab"
 msgid "Reopen pull request"
 msgstr "Reopen pull request"
 
-#: src/features/pull-requests/utils.ts:147
+#: src/features/pull-requests/utils.ts:155
 msgid "Reopening…"
 msgstr "Reopening…"
 
@@ -10926,7 +10947,7 @@ msgstr "Request changes"
 msgid "Request from {who} on {where}"
 msgstr "Request from {who} on {where}"
 
-#: src/features/pull-requests/utils.ts:157
+#: src/features/pull-requests/utils.ts:165
 msgid "Requesting changes…"
 msgstr "Requesting changes…"
 
@@ -11043,7 +11064,7 @@ msgid "Restore files to the start?"
 msgstr "Restore files to the start?"
 
 #: src/features/sidebar/components/thread-context-menu.tsx:158
-#: src/features/splits/components/split-header.tsx:46
+#: src/features/splits/components/split-header.tsx:47
 msgid "Restore files to the start…"
 msgstr "Restore files to the start…"
 
@@ -11105,8 +11126,8 @@ msgstr "Reveal"
 #: src/features/menu-bar/constants.ts:65
 #: src/features/settings/components/project-page.tsx:235
 #: src/features/sidebar/components/rail-projects.tsx:263
-#: src/features/threads/components/thread-actions-menu.tsx:127
-#: src/features/threads/components/thread-actions-menu.tsx:130
+#: src/features/threads/components/thread-actions-menu.tsx:129
+#: src/features/threads/components/thread-actions-menu.tsx:132
 #: src/features/worktrees/components/project-worktrees-group.tsx:184
 #: src/features/worktrees/components/project-worktrees-group.tsx:188
 #: src/lib/persist.ts:773
@@ -11121,7 +11142,7 @@ msgstr "Review"
 msgid "Review and fix all…"
 msgstr "Review and fix all…"
 
-#: src/features/pull-requests/utils.ts:169
+#: src/features/pull-requests/utils.ts:177
 #: src/features/review-notes/utils.ts:140
 msgid "Review comments posted"
 msgstr "Review comments posted"
@@ -11139,8 +11160,8 @@ msgid "Review queued for {title}"
 msgstr "Review queued for {title}"
 
 #: src/features/bots/constants.ts:60
-#: src/features/pull-requests/constants.ts:20
-#: src/features/pull-requests/constants.ts:65
+#: src/features/pull-requests/constants.ts:22
+#: src/features/pull-requests/constants.ts:67
 msgid "Review requested"
 msgstr "Review requested"
 
@@ -11168,7 +11189,7 @@ msgstr "Reviewer"
 msgid "Reviewers"
 msgstr "Reviewers"
 
-#: src/features/pull-requests/utils.ts:159
+#: src/features/pull-requests/utils.ts:167
 msgid "Reviewers updated"
 msgstr "Reviewers updated"
 
@@ -11239,7 +11260,7 @@ msgid "Roll back to start?"
 msgstr "Roll back to start?"
 
 #: src/features/sidebar/components/thread-context-menu.tsx:158
-#: src/features/splits/components/split-header.tsx:46
+#: src/features/splits/components/split-header.tsx:47
 msgid "Roll back to start…"
 msgstr "Roll back to start…"
 
@@ -11324,7 +11345,7 @@ msgid "running"
 msgstr "running"
 
 #: src/features/inbox/utils.ts:44
-#: src/features/pull-requests/constants.ts:56
+#: src/features/pull-requests/constants.ts:58
 #: src/features/schedules/utils.ts:121
 #: src/features/simulators/utils.ts:183
 #: src/features/threads/constants.ts:27
@@ -11804,8 +11825,8 @@ msgctxt "key"
 msgid "Semicolon"
 msgstr "Semicolon"
 
-#: src/features/composer/components/composer.tsx:519
-#: src/features/composer/components/composer.tsx:529
+#: src/features/composer/components/composer.tsx:538
+#: src/features/composer/components/composer.tsx:548
 #: src/features/threads/components/handoff-draft.tsx:78
 msgid "Send"
 msgstr "Send"
@@ -12240,7 +12261,7 @@ msgstr "Shutting down…"
 msgid "Side by side"
 msgstr "Side by side"
 
-#: src/features/splits/components/split-header.tsx:73
+#: src/features/splits/components/split-header.tsx:74
 #: src/features/threads/components/sub-thread-card.tsx:26
 #: src/features/threads/components/sub-thread-view.tsx:36
 #: src/features/threads/components/sub-threads-button.tsx:60
@@ -12283,7 +12304,7 @@ msgstr "Sign in opens Codeberg. For another server, run fj -H <host> auth login 
 msgid "Sign in to {name}"
 msgstr "Sign in to {name}"
 
-#: src/features/git/components/git-actions.tsx:53
+#: src/features/git/components/git-actions.tsx:56
 msgid "Sign in to the GitHub CLI (gh auth login) to create pull requests"
 msgstr "Sign in to the GitHub CLI (gh auth login) to create pull requests"
 
@@ -12376,7 +12397,7 @@ msgstr "Skip the thread or terminal shown in the window, even while you are in a
 msgid "Skip this version"
 msgstr "Skip this version"
 
-#: src/features/pull-requests/constants.ts:59
+#: src/features/pull-requests/constants.ts:61
 msgid "Skipped"
 msgstr "Skipped"
 
@@ -12573,7 +12594,7 @@ msgstr "Split with {others} more"
 msgid "sql-formatter, and sqls for completions."
 msgstr "sql-formatter, and sqls for completions."
 
-#: src/features/pull-requests/constants.ts:73
+#: src/features/pull-requests/constants.ts:75
 msgid "Squash and merge"
 msgstr "Squash and merge"
 
@@ -12716,8 +12737,8 @@ msgstr "Still running…"
 #: src/features/activity/components/ports-list.tsx:97
 #: src/features/activity/components/ports-list.tsx:98
 #: src/features/activity/components/stop-dialog.tsx:57
-#: src/features/composer/components/composer.tsx:512
-#: src/features/composer/components/composer.tsx:513
+#: src/features/composer/components/composer.tsx:531
+#: src/features/composer/components/composer.tsx:532
 #: src/features/menu-bar/constants.ts:159
 #: src/features/scripts/components/script-list.tsx:63
 #: src/features/scripts/components/script-list.tsx:99
@@ -13680,7 +13701,7 @@ msgstr "This hook is a manifest with a handler; edit it as text."
 #: src/features/schedules/components/schedule-detail.tsx:119
 #: src/features/schedules/components/schedule-dialog.tsx:292
 #: src/features/sidebar/components/rail-footer.tsx:53
-#: src/features/threads/components/thread-composer.tsx:180
+#: src/features/threads/components/thread-composer.tsx:181
 msgid "This Mac"
 msgstr "This Mac"
 
@@ -13759,8 +13780,8 @@ msgstr "Thread"
 msgid "Thread {position}"
 msgstr "Thread {position}"
 
-#: src/features/threads/components/thread-actions-menu.tsx:236
-#: src/features/threads/components/thread-actions-menu.tsx:242
+#: src/features/threads/components/thread-actions-menu.tsx:245
+#: src/features/threads/components/thread-actions-menu.tsx:251
 msgid "Thread actions"
 msgstr "Thread actions"
 
@@ -14121,8 +14142,8 @@ msgstr "Uncached input"
 msgid "Unchanged lines shown around each change. The rest fold into a bar you can click to expand."
 msgstr "Unchanged lines shown around each change. The rest fold into a bar you can click to expand."
 
-#: src/features/git/components/git-actions.tsx:143
-#: src/features/threads/components/thread-actions-menu.tsx:212
+#: src/features/git/components/git-actions.tsx:155
+#: src/features/threads/components/thread-actions-menu.tsx:221
 msgid "Uncommitted changes"
 msgstr "Uncommitted changes"
 
@@ -14316,11 +14337,11 @@ msgstr "Updates are off for development builds."
 msgid "Updates aren’t set up for this build."
 msgstr "Updates aren’t set up for this build."
 
-#: src/features/pull-requests/utils.ts:163
+#: src/features/pull-requests/utils.ts:171
 msgid "Updating branch…"
 msgstr "Updating branch…"
 
-#: src/features/pull-requests/utils.ts:161
+#: src/features/pull-requests/utils.ts:169
 msgid "Updating labels…"
 msgstr "Updating labels…"
 
@@ -14328,7 +14349,7 @@ msgstr "Updating labels…"
 msgid "Updating Mood Code on {name} to {version}. It reconnects once it restarts."
 msgstr "Updating Mood Code on {name} to {version}. It reconnects once it restarts."
 
-#: src/features/pull-requests/utils.ts:159
+#: src/features/pull-requests/utils.ts:167
 msgid "Updating reviewers…"
 msgstr "Updating reviewers…"
 
@@ -14864,7 +14885,7 @@ msgstr "Working · This Mac"
 msgid "Working on"
 msgstr "Working on"
 
-#: src/features/git/components/git-actions.tsx:95
+#: src/features/git/components/git-actions.tsx:107
 msgid "Working…"
 msgstr "Working…"
 
@@ -14879,7 +14900,7 @@ msgstr "Works while this Mac is awake."
 msgid "Workspace"
 msgstr "Workspace"
 
-#: src/features/git/components/git-actions.tsx:65
+#: src/features/git/components/git-actions.tsx:68
 msgid "worktree"
 msgstr "worktree"
 
@@ -14901,7 +14922,7 @@ msgstr "Worktree location"
 msgid "Worktree of this thread · follows the active thread"
 msgstr "Worktree of this thread · follows the active thread"
 
-#: src/features/threads/components/thread-chips.tsx:21
+#: src/features/threads/components/thread-chips.tsx:23
 #: src/features/worktrees/components/worktree-badge.tsx:13
 msgid "Worktree on {branch}"
 msgstr "Worktree on {branch}"

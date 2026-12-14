@@ -55,7 +55,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   `<project> — IDE`, with only the editor, its bottom panel (that project's terminals) and the right sidebar for one
   project. It opens from the first panel toggle in the right sidebar's header, ⌃⌘E (the active project), the
   View menu or the palette; opening it again for the same project brings that window forward, another project gets
-  its own. Closing it asks about unsaved files and never closes the main window; quitting closes all. Its size and
+  its own. While a project's IDE window is open, a file opened from a thread (a path link or a file card's Open)
+  opens in that window, which comes forward, instead of the main window's right sidebar. Closing it asks about unsaved files and never closes the main window; quitting closes all. Its size and
   place are remembered. Settings and keybindings changed in either window apply in both, and Settings always open in
   the main window, which alone saves the app state; a file saved in one window reloads in the other when its buffer
   is clean. Its sidebar opens on the side set in Settings → Editor (left by default); ⌃⌘B, the View menu or the
@@ -70,7 +71,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   and branch, or the project folder); it stays pressed while the sidebar shows Git for that thread, and a second press
   closes the sidebar. The Git shortcut (⌃⇧G) does the same for the focused thread. The ⋯ menu lists, in this order:
   the folder with Copy path and Reveal in Finder, Project settings…, Fork thread, the branch (opens the branch list),
-  Commit & push, Commit, Push, Pull requests (`#n` when one is linked; Create pull request for a thread without a
+  Commit & push, Commit, Push, Pull requests (the branch's pull request with its title, `#n` and checks — N
+  failed, N running or passed — when the branch has one, else `#n` when one is linked; Create pull request for a thread without a
   worktree), Changes vs base, the Worktree group for worktree threads, and Close split in a split. The branch list
   disables branches checked out in the project folder or another worktree and says where, lists remote branches
   below, and creates a branch from the current one.
@@ -88,7 +90,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   focus, spec `desktop/0027`), Search
   (ripgrep's libraries, match case / whole word / regex, include and exclude globs, streamed and cancellable; the
   tree, Search and ⌘P skip `.git`, `.DS_Store` and `Thumbs.db`, spec `desktop/0026`), Git
-  (branch, marked "worktree" in a worktree, Commit & push with Commit / Push / Create PR, changes against origin, commit box with a generated message,
+  (branch, marked "worktree" in a worktree, the branch's pull request with its checks (opens it), Commit & push with Commit / Push / Create PR, changes against origin, commit box with a generated message,
   default-branch guard, GitHub issues dialog, Pull requests) and Scripts (named project commands, each run in its own terminal tab,
   with optional shortcuts). When the open file's language has a plugin that isn't installed, an alert here reads "Get
   the Go plugin for completions, formatting, errors and hovers": Install… opens its install picker, Not now stops asking in that

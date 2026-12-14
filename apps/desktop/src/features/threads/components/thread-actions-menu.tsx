@@ -15,7 +15,8 @@ import { revealInFinder } from '@/features/files/utils'
 import { BranchPicker } from '@/features/git/components/branch-picker'
 import { useGit } from '@/features/git/store'
 import { formatCount, pushOnly, startCommit, useGitOverview } from '@/features/git/utils'
-import { latestPullRequest, openPullRequests } from '@/features/pull-requests/utils'
+import { BranchPrSummary } from '@/features/pull-requests/components/checks-status'
+import { latestPullRequest, openPullRequests, useBranchPullRequest } from '@/features/pull-requests/utils'
 import { compactPath, useHomeFolder } from '@/features/right-sidebar/utils'
 import { useSettings, useSettingsPage } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
@@ -69,6 +70,7 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
     const thread = state.threads.find((candidate) => candidate.id === threadId)
     return thread ? latestPullRequest(thread) : null
   })
+  const branchPullRequest = useBranchPullRequest(root, status?.branch ?? null)
   const home = useHomeFolder()
 
   const [isBranchOpen, setBranchOpen] = useState(false)
@@ -180,7 +182,14 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
           </DropdownMenuItem>
         )
       case 'pullRequests':
-        return (
+        return branchPullRequest ? (
+          <DropdownMenuItem
+            key={entry}
+            onSelect={() => openPullRequests({ repo: branchPullRequest.repo, number: branchPullRequest.number })}
+          >
+            <BranchPrSummary pullRequest={branchPullRequest} />
+          </DropdownMenuItem>
+        ) : (
           <DropdownMenuItem
             key={entry}
             onSelect={() =>

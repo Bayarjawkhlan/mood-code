@@ -6,6 +6,8 @@ import type { PrFilters } from './types'
 export const SEARCH_DEBOUNCE_MS = 300
 export const LIST_REFRESH_MS = 60_000
 export const LINKED_REFRESH_MS = 5 * 60_000
+export const BRANCH_REFRESH_GAP_MS = 15_000
+export const BRANCH_RUNNING_REFRESH_MS = 30_000
 // Remotes rarely change; a stale list only delays linking a new remote's pull requests.
 export const REPOS_CACHE_MS = 5 * 60_000
 

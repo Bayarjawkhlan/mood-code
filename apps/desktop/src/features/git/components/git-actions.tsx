@@ -4,6 +4,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Spinner } from '@/components/ui/spinner'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { BranchPrSummary } from '@/features/pull-requests/components/checks-status'
+import { openPullRequests, useBranchPullRequest } from '@/features/pull-requests/utils'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { GITHUB_OFF } from '@/features/source-control/constants'
@@ -42,6 +44,7 @@ export const GitActions = ({ root, projectFolder, isWorktree, className }: GitAc
   const [isPickerOpen, setIsPickerOpen] = useState(false)
 
   const branch = status?.branch ?? null
+  const pullRequest = useBranchPullRequest(root, branch)
   const current = branches?.branches.find((item) => !item.isRemote && item.name === branch)
   const isShipping = busy !== null && SHIP_ACTIONS.has(busy.action)
   const ghHint = !isGithubOn
@@ -84,6 +87,15 @@ export const GitActions = ({ root, projectFolder, isWorktree, className }: GitAc
           />
         </PopoverContent>
       </Popover>
+      {pullRequest ? (
+        <button
+          type='button'
+          onClick={() => openPullRequests({ repo: pullRequest.repo, number: pullRequest.number })}
+          className='flex w-full min-w-0 items-center gap-2 rounded-md px-2 py-1 text-left text-[13px] focus-ring hover:bg-sidebar-accent [&>svg]:size-4 [&>svg]:shrink-0'
+        >
+          <BranchPrSummary pullRequest={pullRequest} />
+        </button>
+      ) : null}
       <div className='flex items-center gap-0.5'>
         <button
           type='button'

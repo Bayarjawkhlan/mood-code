@@ -1,4 +1,5 @@
 import { t } from '@lingui/core/macro'
+import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { useSettings } from '@/features/settings/store'
 import { showPage } from '@/features/shell/utils'
@@ -6,10 +7,17 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { LinkedPullRequest, Project, Thread } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
 import type { PrAction, PrBrief, PrCheck, PrRef } from '@/lib/ipc'
-import { LINKED_REFRESH_MS, REPOS_CACHE_MS } from './constants'
+import { countChecks, isLive, pickBranchPullRequest } from './checks'
+import {
+  BRANCH_REFRESH_GAP_MS,
+  BRANCH_RUNNING_REFRESH_MS,
+  LINKED_REFRESH_MS,
+  LIST_REFRESH_MS,
+  REPOS_CACHE_MS
+} from './constants'
 import { findPullRequests, mentionsPullRequest, samePullRequest } from './links'
-import { usePullRequests } from './store'
-import type { ProjectRepo } from './types'
+import { useBranchPullRequests, usePullRequests } from './store'
+import type { BranchPullRequest, ProjectRepo } from './types'
 
 // Focus comes and goes as the user switches apps; one refresh per stretch is enough.
 const FOCUS_REFRESH_GAP_MS = 30_000
@@ -190,3 +198,58 @@ export const failedRunIds = (checks: ReadonlyArray<PrCheck>) => [
 ]
 
 export const repoName = (repo: string) => repo.split('/').at(-1) ?? repo
+
+const fetchBranchPullRequest = async (root: string, branch: string): Promise<BranchPullRequest | null> => {
+  const [repo] = await reposOf(root)
+  if (repo === undefined) return null
+  const page = await ipc.prList({
+    repos: [repo],
+    search: `head:${branch}`,
+    sort: 'updated',
+    view: 'all',
+    state: 'all',
+    after: null
+  })
+  const found = pickBranchPullRequest(page.pullRequests, branch)
+  if (found === null) return null
+  const checks =
+    isLive(found) && found.checks !== null ? countChecks((await ipc.prView(found.repo, found.number)).checks) : null
+  return { repo: found.repo, number: found.number, title: found.title, state: found.state, checks }
+}
+
+const branchKey = (root: string, branch: string) => `${root}\n${branch}`
+const branchFetches = new Map<string, { at: number; done: Promise<void> }>()
+
+// The thread header and the Git panel both ask; requests within the gap share one gh call.
+const refreshBranchPullRequest = (root: string, branch: string) => {
+  const key = branchKey(root, branch)
+  const known = branchFetches.get(key)
+  if (known && Date.now() - known.at < BRANCH_REFRESH_GAP_MS) return known.done
+  const done = fetchBranchPullRequest(root, branch).then(
+    (pullRequest) => useBranchPullRequests.getState().setBranch(key, pullRequest),
+    () => undefined
+  )
+  branchFetches.set(key, { at: Date.now(), done })
+  return done
+}
+
+export const useBranchPullRequest = (root: string | null, branch: string | null) => {
+  const isOn = useSettings((state) => state.scmProviders.includes('github'))
+  const key = isOn && root !== null && branch !== null ? branchKey(root, branch) : null
+  const pullRequest = useBranchPullRequests((state) => (key === null ? null : (state.byBranch[key] ?? null)))
+  const isRunning = (pullRequest?.checks?.running ?? 0) > 0
+
+  useEffect(() => {
+    if (!isOn || root === null || branch === null) return
+    const refresh = () => void refreshBranchPullRequest(root, branch)
+    refresh()
+    const timer = setInterval(refresh, isRunning ? BRANCH_RUNNING_REFRESH_MS : LIST_REFRESH_MS)
+    window.addEventListener('focus', refresh)
+    return () => {
+      clearInterval(timer)
+      window.removeEventListener('focus', refresh)
+    }
+  }, [isOn, root, branch, isRunning])
+
+  return pullRequest
+}

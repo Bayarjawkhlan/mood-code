@@ -2,7 +2,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { Link } from '@tanstack/react-router'
 import { useCheckoutInfo } from '@/features/git/utils'
 import { useCapabilities } from '@/features/models/store'
-import { latestPullRequest } from '@/features/pull-requests/utils'
+import { latestPullRequest, useBranchPullRequest } from '@/features/pull-requests/utils'
 import { useSettings } from '@/features/settings/store'
 import { BarButton } from '@/features/shell/components/bar-button'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
@@ -33,6 +33,7 @@ export const SplitHeader = ({ split, index, isFocused, canClose }: SplitHeaderPr
   const fork = useForkThread(split.threadId)
   const rollBack = useRollBack(split.threadId)
   const checkout = useCheckoutInfo(location?.root ?? null, thread?.lastTurnEndedAt)
+  const branchPullRequest = useBranchPullRequest(location?.root ?? null, thread?.worktree?.branch ?? checkout.branch)
 
   if (!thread) return null
 
@@ -40,7 +41,7 @@ export const SplitHeader = ({ split, index, isFocused, canClose }: SplitHeaderPr
   const current = isFocused ? 'text-foreground' : 'text-muted-foreground'
   const worktree = thread.worktree
   const branch = worktree?.branch ?? checkout.branch
-  const pullRequest = isGithubOn ? latestPullRequest(thread) : null
+  const pullRequest = isGithubOn ? (branchPullRequest ?? latestPullRequest(thread)) : null
   const isRunning = thread.turnStartedAt !== null
   const onFork = capabilities?.fork && thread.environmentId === undefined ? () => void fork(null) : undefined
   const rollBackLabel = capabilities?.rewind ? t`Roll back to start…` : t`Restore files to the start…`
@@ -84,7 +85,9 @@ export const SplitHeader = ({ split, index, isFocused, canClose }: SplitHeaderPr
                   base={worktree?.base ?? null}
                 />
               ) : null}
-              {pullRequest ? <PullRequestChip pullRequest={pullRequest} /> : null}
+              {pullRequest ? (
+                <PullRequestChip pullRequest={pullRequest} checks={branchPullRequest?.checks ?? null} />
+              ) : null}
             </>
           )}
         </span>

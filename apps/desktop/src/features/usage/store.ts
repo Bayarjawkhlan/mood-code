@@ -21,7 +21,7 @@ type UsageDashboardStore = {
 export const useUsageDashboard = create<UsageDashboardStore>()((set) => ({
   range: DEFAULT_RANGE,
   provider: null,
-  mode: 'cost',
+  mode: 'limits',
   breakdown: 'model',
   load: { type: 'loading' },
   isRefreshing: false,

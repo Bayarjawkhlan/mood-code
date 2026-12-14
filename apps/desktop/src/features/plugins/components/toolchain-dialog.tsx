@@ -27,7 +27,7 @@ export const ToolchainDialog = ({ plugin, toolIds, onClose }: ToolchainDialogPro
   const { name } = plugin
   return (
     <AlertDialog open onOpenChange={(isOpen) => (isOpen ? null : onClose())}>
-      <AlertDialogContent className='sm:max-w-lg'>
+      <AlertDialogContent className='data-[size=default]:sm:max-w-lg'>
         <AlertDialogHeader>
           <AlertDialogTitle>
             <Trans>Run the {name} install commands?</Trans>

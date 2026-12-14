@@ -48,9 +48,15 @@ const SubagentAvatar = ({ agent, status }: SubagentAvatarProps) => (
   </span>
 )
 
-type SubagentEntryProps = { threadId: string; agent: AgentKind; subThread: SubThread; now: number }
+type SubagentEntryProps = {
+  threadId: string
+  agent: AgentKind
+  subThread: SubThread
+  now: number
+  isChildThread: boolean
+}
 
-const SubagentEntry = ({ threadId, agent, subThread, now }: SubagentEntryProps) => {
+const SubagentEntry = ({ threadId, agent, subThread, now, isChildThread }: SubagentEntryProps) => {
   const { t } = useLingui()
   const translate = useTranslate()
 
@@ -60,8 +66,9 @@ const SubagentEntry = ({ threadId, agent, subThread, now }: SubagentEntryProps) 
   const detail = isRunning ? (subagentActivity(subThread) ?? t`Starting…`) : subThread.title
   return (
     <Link
-      to='/threads/$threadId/$subThreadId'
-      params={{ threadId, subThreadId: subThread.id }}
+      {...(isChildThread
+        ? { to: '/threads/$threadId', params: { threadId: subThread.id } }
+        : { to: '/threads/$threadId/$subThreadId', params: { threadId, subThreadId: subThread.id } })}
       className='group/entry flex min-w-0 items-center gap-2.5 rounded-md px-2 py-1.5 hover:bg-accent/50 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none'
     >
       <SubagentAvatar agent={agent} status={subThread.status} />
@@ -87,15 +94,22 @@ const SubagentEntry = ({ threadId, agent, subThread, now }: SubagentEntryProps) 
   )
 }
 
-type SubagentGroupProps = { threadId: string; agent: AgentKind; subThreads: Array<SubThread> }
+type SubagentGroupProps = {
+  threadId: string
+  agent: AgentKind
+  subThreads: Array<SubThread>
+  // Set for threads made with thread_create: each has its own agent and page.
+  agentOf?: ReadonlyMap<string, AgentKind>
+}
 
 const sameMembers = (previous: SubagentGroupProps, next: SubagentGroupProps) =>
   previous.threadId === next.threadId &&
   previous.agent === next.agent &&
   previous.subThreads.length === next.subThreads.length &&
-  previous.subThreads.every((sub, index) => sub === next.subThreads[index])
+  previous.subThreads.every((sub, index) => sub === next.subThreads[index]) &&
+  previous.agentOf === next.agentOf
 
-export const SubagentGroup = memo(({ threadId, agent, subThreads }: SubagentGroupProps) => {
+export const SubagentGroup = memo(({ threadId, agent, subThreads, agentOf }: SubagentGroupProps) => {
   const { t } = useLingui()
 
   const [toggled, setToggled] = useState<boolean | null>(null)
@@ -107,7 +121,9 @@ export const SubagentGroup = memo(({ threadId, agent, subThreads }: SubagentGrou
   const open = toggled ?? (isRunning && subThreads.length === 1)
   const elapsed = subagentGroupElapsed(subThreads, now)
   const summary = subagentSummary(subThreads)
-  const label = plural(subThreads.length, { one: '# subagent', other: '# subagents' })
+  const label = agentOf
+    ? plural(subThreads.length, { one: '# sub-thread', other: '# sub-threads' })
+    : plural(subThreads.length, { one: '# subagent', other: '# subagents' })
   const summaryText = summary.map((part) => part.text).join(', ')
   return (
     <Collapsible open={open} onOpenChange={setToggled}>
@@ -120,7 +136,7 @@ export const SubagentGroup = memo(({ threadId, agent, subThreads }: SubagentGrou
       >
         <span aria-hidden className='flex shrink-0 items-center -space-x-1.5'>
           {subThreads.slice(0, MAX_AVATARS).map((sub) => (
-            <SubagentAvatar key={sub.id} agent={agent} status={sub.status} />
+            <SubagentAvatar key={sub.id} agent={agentOf?.get(sub.id) ?? agent} status={sub.status} />
           ))}
           {subThreads.length > MAX_AVATARS ? (
             <span className='relative inline-flex size-6 items-center justify-center rounded-full border bg-muted text-[10px] font-medium text-muted-foreground ring-2 ring-background'>
@@ -149,7 +165,14 @@ export const SubagentGroup = memo(({ threadId, agent, subThreads }: SubagentGrou
       <CollapsibleContent>
         <div className='mt-1 flex max-h-72 flex-col overflow-y-auto rounded-lg border bg-card/40 p-1'>
           {subThreads.map((sub) => (
-            <SubagentEntry key={sub.id} threadId={threadId} agent={agent} subThread={sub} now={now} />
+            <SubagentEntry
+              key={sub.id}
+              threadId={threadId}
+              agent={agentOf?.get(sub.id) ?? agent}
+              subThread={sub}
+              now={now}
+              isChildThread={agentOf !== undefined}
+            />
           ))}
         </div>
       </CollapsibleContent>

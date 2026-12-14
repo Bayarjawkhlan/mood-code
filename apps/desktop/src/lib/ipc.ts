@@ -24,6 +24,7 @@ export type OsPermissionId =
   | 'camera'
   | 'screenRecording'
   | 'accessibility'
+  | 'filesAndFolders'
   | 'fullDiskAccess'
   | 'automation'
   | 'localNetwork'

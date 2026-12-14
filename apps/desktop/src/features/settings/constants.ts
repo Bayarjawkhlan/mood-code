@@ -231,9 +231,13 @@ export const OS_PERMISSIONS: Record<OsPermissionId, { title: MessageDescriptor; 
     description: msg`Agents and tools that take screenshots of other windows.`
   },
   accessibility: { title: msg`Accessibility`, description: msg`Agents and tools that control other apps.` },
+  filesAndFolders: {
+    title: msg`Files and folders`,
+    description: msg`The terminal, editor and agents in Documents, Desktop and Downloads. Without it, Tab completion and ls there fail.`
+  },
   fullDiskAccess: {
     title: msg`Full Disk Access`,
-    description: msg`Agents that work in protected folders, such as Mail, Messages or Safari data.`
+    description: msg`Every folder, as in a normal terminal, including Mail, Messages and Safari data.`
   },
   automation: {
     title: msg`Automation`,
@@ -500,7 +504,7 @@ export const SETTINGS_SECTIONS = [
     icon: FingerprintIcon,
     rows: [],
     component: 'permissions',
-    keywords: msg`permissions privacy security microphone camera screen recording accessibility full disk access automation local network firewall developer mode symlinks kvm emulator portal grant allow`
+    keywords: msg`permissions privacy security microphone camera screen recording accessibility files folders documents desktop downloads terminal full disk access automation local network firewall developer mode symlinks kvm emulator portal grant allow`
   },
   {
     id: 'projects',

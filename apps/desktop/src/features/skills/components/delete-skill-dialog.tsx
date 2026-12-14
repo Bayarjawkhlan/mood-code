@@ -29,7 +29,7 @@ export const DeleteSkillDialog = ({ skill, home, open, onOpenChange }: DeleteSki
   const agents = skill.agents.map((agent) => translate(AGENT_LABELS[agent])).join(', ')
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className='sm:max-w-lg'>
+      <AlertDialogContent className='data-[size=default]:sm:max-w-lg'>
         <AlertDialogHeader>
           <AlertDialogTitle>
             <Trans>Delete {name}?</Trans>

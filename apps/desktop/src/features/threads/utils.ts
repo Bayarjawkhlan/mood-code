@@ -2236,6 +2236,25 @@ export const subagentSummary = (subThreads: Array<SubThread>) =>
     .filter(({ count }) => count > 0)
     .map(({ status, count }) => ({ status, text: summaryText(status, count) }))
 
+// The timer covers the current or last turn, not the thread's whole life.
+export const childThreadAsSubThread = (thread: Thread): SubThread => {
+  const isWorking = thread.turnStartedAt !== null || thread.parent?.waiting === true
+  const lastStart =
+    thread.lastTurnEndedAt !== null && thread.lastTurnDurationMs !== null
+      ? thread.lastTurnEndedAt - thread.lastTurnDurationMs
+      : thread.createdAt
+  return {
+    id: thread.id,
+    kind: 'subagent',
+    title: thread.title,
+    description: thread.title,
+    status: isWorking ? 'running' : (thread.lastTurnStatus ?? 'done'),
+    createdAt: thread.turnStartedAt ?? lastStart,
+    ...(!isWorking && thread.lastTurnEndedAt !== null && { endedAt: thread.lastTurnEndedAt }),
+    items: thread.items
+  }
+}
+
 export const subagentElapsed = (sub: SubThread, now: number) => {
   if (sub.status === 'running') return now - sub.createdAt
   return sub.endedAt === undefined ? null : sub.endedAt - sub.createdAt

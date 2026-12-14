@@ -50,6 +50,7 @@
     "targets": "all",
     "createUpdaterArtifacts": false,
     "macOS": {
+      "signingIdentity": "-",
       "minimumSystemVersion": "10.15"
     },
     "icon": [

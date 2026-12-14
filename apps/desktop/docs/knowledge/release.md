@@ -32,20 +32,25 @@ Until then Settings → About says "Updates aren't set up for this build" and th
 
 Repository → Settings → Secrets and variables → Actions → New repository secret:
 
+Set all six `APPLE_*` secrets together to sign with Developer ID and notarize. The certificate must be a Developer ID
+Application certificate. Apple Development certificates cannot sign a public release for notarization. Set none of
+them to use ad hoc signing.
+
 | Secret                               | Value                                                                      |
 | ------------------------------------ | -------------------------------------------------------------------------- |
 | `TAURI_SIGNING_PRIVATE_KEY`          | The contents of `~/.tauri/mood-code.key`                                   |
 | `TAURI_SIGNING_PRIVATE_KEY_PASSWORD` | Its password                                                               |
-| `APPLE_CERTIFICATE`                  | Optional. The Developer ID Application `.p12`, base64: `base64 -i cert.p12` |
-| `APPLE_CERTIFICATE_PASSWORD`         | Optional. The `.p12` export password                                       |
-| `APPLE_SIGNING_IDENTITY`             | Optional. `Developer ID Application: Your Name (TEAMID)`                   |
-| `APPLE_ID`                           | Optional. Your Apple ID email, for notarization                            |
-| `APPLE_PASSWORD`                     | Optional. An app-specific password from appleid.apple.com                  |
-| `APPLE_TEAM_ID`                      | Optional. Your 10-character team ID                                        |
+| `APPLE_CERTIFICATE`                  | Base64 Developer ID Application `.p12`: `openssl base64 -A -in cert.p12` |
+| `APPLE_CERTIFICATE_PASSWORD`         | The `.p12` export password                                               |
+| `APPLE_SIGNING_IDENTITY`             | `Developer ID Application: Your Name (TEAMID)`                           |
+| `APPLE_ID`                           | Your Apple ID email for notarization                                     |
+| `APPLE_PASSWORD`                     | An app-specific password from appleid.apple.com                          |
+| `APPLE_TEAM_ID`                      | Your 10-character team ID                                                |
 
-The two `TAURI_SIGNING_*` secrets are required: with the updater on, a build without them fails. Without the Apple
-secrets the macOS builds are unsigned; macOS then blocks the first launch until the user right-clicks the app and
-chooses Open. Windows builds are not code signed, so SmartScreen warns on first run.
+The two `TAURI_SIGNING_*` secrets are required: with the updater on, a build without them fails. When all Apple
+secrets are unset, macOS builds use ad hoc signing and Gatekeeper may require the user to allow the app in System
+Settings → Privacy & Security. If any Apple secret is set, the Release workflow requires all six before building.
+Windows builds are not code signed, so SmartScreen warns on first run.
 
 ## Cutting a release
 

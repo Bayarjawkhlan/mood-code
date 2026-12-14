@@ -38,6 +38,35 @@ jobs:
             echo "release=true" >> "$GITHUB_OUTPUT"
           fi
 
+      - name: Validate Apple signing credentials
+        if: steps.check.outputs.release == 'true'
+        env:
+          APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_SIGNING_IDENTITY: ${{ secrets.APPLE_SIGNING_IDENTITY }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          configured=0
+          for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+            if [ -n "${!name}" ]; then
+              configured=1
+            fi
+          done
+          missing=()
+          if [ "$configured" -eq 1 ]; then
+            for name in APPLE_CERTIFICATE APPLE_CERTIFICATE_PASSWORD APPLE_SIGNING_IDENTITY APPLE_ID APPLE_PASSWORD APPLE_TEAM_ID; do
+              if [ -z "${!name}" ]; then
+                missing+=("$name")
+              fi
+            done
+          fi
+          if [ "${#missing[@]}" -gt 0 ]; then
+            printf '::error title=Incomplete Apple signing configuration::Set all six Apple release secrets, or leave all unset for ad hoc signing. Missing: %s\n' "${missing[*]}"
+            exit 1
+          fi
+
   build:
     needs: version
     if: needs.version.outputs.release == 'true'
@@ -90,7 +119,7 @@ jobs:
         run: mkdir -p apps/desktop/src-tauri/target/{debug,release}/build/{examples,deps}
 
       # Unset secrets arrive as empty strings, which the Tauri CLI would try to use; only set ones are exported.
-      - name: Apple signing and notarization (optional)
+      - name: Apple signing and notarization
         if: runner.os == 'macOS'
         env:
           APPLE_CERTIFICATE: ${{ secrets.APPLE_CERTIFICATE }}

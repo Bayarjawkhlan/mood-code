@@ -1,6 +1,9 @@
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
+import { useEditor } from '@/features/editor/store'
+import { revealInFile } from '@/features/editor/utils'
 import { baseName } from '@/features/files/paths'
+import { revealInTree } from '@/features/files/utils'
 import { SETTINGS_SECTIONS } from '@/features/settings/constants'
 import { useSettings, useSettingsPage } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
@@ -83,6 +86,16 @@ export const syncAcrossWindows = () => {
 export const watchSettingsRequests = () => {
   const stop = ipc.onOpenSettings((section) => {
     useSettingsPage.getState().open(SETTINGS_SECTIONS.find((item) => item.id === section)?.id)
+  })
+  return () => void stop.then((unlisten) => unlisten())
+}
+
+export const watchRevealRequests = () => {
+  const stop = ipc.onIdeReveal(({ path, line, column }) => {
+    useLayout.getState().showRightSidebar('files')
+    if (line === null) useEditor.getState().openFile(path)
+    else revealInFile(path, { line, column: (column ?? 1) - 1, length: 0 })
+    revealInTree(path)
   })
   return () => void stop.then((unlisten) => unlisten())
 }

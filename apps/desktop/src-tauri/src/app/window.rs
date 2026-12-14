@@ -322,6 +322,35 @@ pub async fn ide_window_open(app: AppHandle, key: String, title: String) -> AppR
     Ok(())
 }
 
+#[derive(Serialize, Clone)]
+pub struct IdeReveal {
+    path: String,
+    line: Option<u32>,
+    column: Option<u32>,
+}
+
+// Returns false when no IDE window shows that project, so the caller opens the file where it is.
+#[tauri::command]
+pub async fn ide_window_reveal(
+    app: AppHandle,
+    key: String,
+    path: String,
+    line: Option<u32>,
+    column: Option<u32>,
+) -> AppResult<bool> {
+    let label = ide_label(&key);
+    let Some(window) = app.get_webview_window(&label) else {
+        return Ok(false);
+    };
+    bring_forward(&window)?;
+    app.emit_to(
+        label.as_str(),
+        "ide-reveal",
+        IdeReveal { path, line, column },
+    )?;
+    Ok(true)
+}
+
 // Settings live in the main window, which owns the saved state; an IDE window asks it to open them.
 #[tauri::command]
 pub async fn window_show_settings(app: AppHandle, section: Option<String>) -> AppResult<()> {

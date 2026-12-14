@@ -50,6 +50,8 @@ export type ComposerProps = {
   // False leaves out attach, dictate and send, for a host that offers them itself.
   hasActions?: boolean
   history?: Array<string>
+  // Unsent text is kept under this key and restored when a composer with the same key mounts.
+  draftKey?: string
   commands?: Array<ComposerCommand>
   modelSlot?: ReactNode
   dictationState?: DictationState

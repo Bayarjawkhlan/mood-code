@@ -14,6 +14,7 @@ type UpdatesMode = 'ready' | 'development' | 'unconfigured'
 export type AppAbout = { version: string; tauriVersion: string; webviewVersion: string | null; updates: UpdatesMode }
 // `date` is the release's RFC 3339 `pub_date` from latest.json.
 export type UpdateInfo = { version: string; currentVersion: string; notes: string | null; date: string | null }
+export type IdeReveal = { path: string; line: number | null; column: number | null }
 export type UpdateProgress = { downloaded: number; total: number | null }
 
 export type NotificationPermission = 'granted' | 'denied' | 'unknown'
@@ -1771,6 +1772,10 @@ export const ipc = {
   windowShow: () => invoke<void>('window_show'),
   windowLabel: () => getCurrentWebviewWindow().label,
   ideWindowOpen: (key: string, title: string) => invoke<void>('ide_window_open', { key, title }),
+  ideWindowReveal: (key: string, path: string, line: number | null, column: number | null) =>
+    invoke<boolean>('ide_window_reveal', { key, path, line, column }),
+  onIdeReveal: (handler: (reveal: IdeReveal) => void) =>
+    listenHere<IdeReveal>('ide-reveal', (event) => handler(event.payload)),
   windowShowSettings: (section: string | null) => invoke<void>('window_show_settings', { section }),
   onOpenSettings: (handler: (section: string | null) => void) =>
     listenHere<string | null>('open-settings', (event) => handler(event.payload)),

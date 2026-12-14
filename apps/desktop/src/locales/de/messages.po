@@ -749,7 +749,7 @@ msgstr "{models, plural, one {Bereit · # Modell} other {Bereit · # Modelle}}"
 msgid "{months}mo ago"
 msgstr "vor {months} Mon."
 
-#: src/features/ide-window/utils.ts:20
+#: src/features/ide-window/utils.ts:23
 msgid "{name} — IDE"
 msgstr "{name} — IDE"
 
@@ -2454,7 +2454,7 @@ msgstr "Fragen"
 msgid "Ask a side question without interrupting the turn"
 msgstr "Stelle eine Zwischenfrage, ohne den Durchlauf zu unterbrechen"
 
-#: src/features/composer/components/composer.tsx:80
+#: src/features/composer/components/composer.tsx:82
 msgid "Ask anything. @ to mention a file, / for commands"
 msgstr "Frag etwas. @ erwähnt eine Datei, / öffnet Befehle"
 
@@ -2507,20 +2507,20 @@ msgstr "bei Minute"
 msgid "At most {MAX_CUSTOM_ADDRESSES} addresses"
 msgstr "Höchstens {MAX_CUSTOM_ADDRESSES} Adressen"
 
-#: src/features/composer/components/composer.tsx:486
+#: src/features/composer/components/composer.tsx:505
 #: src/features/new-thread/components/new-thread-dialog.tsx:305
 msgid "Attach"
 msgstr "Anhängen"
 
-#: src/features/composer/components/composer.tsx:224
+#: src/features/composer/components/composer.tsx:227
 msgid "Attach files"
 msgstr "Dateien anhängen"
 
-#: src/features/composer/components/composer.tsx:480
+#: src/features/composer/components/composer.tsx:499
 msgid "Attach files or a folder"
 msgstr "Dateien oder einen Ordner anhängen"
 
-#: src/features/composer/components/composer.tsx:225
+#: src/features/composer/components/composer.tsx:228
 msgid "Attach folders"
 msgstr "Ordner anhängen"
 
@@ -4004,11 +4004,11 @@ msgstr "Verbesserungen konnten nicht angefragt werden: {detail}"
 msgid "Could not ask for the permission"
 msgstr "Die Berechtigung konnte nicht angefragt werden"
 
-#: src/features/composer/components/composer.tsx:431
+#: src/features/composer/components/composer.tsx:450
 msgid "Could not attach the image: {reason}"
 msgstr "Bild konnte nicht angehängt werden: {reason}"
 
-#: src/features/composer/components/composer.tsx:215
+#: src/features/composer/components/composer.tsx:218
 msgid "Could not attach: {reason}"
 msgstr "Anhängen fehlgeschlagen: {reason}"
 
@@ -4211,7 +4211,7 @@ msgstr "Einstellungen konnten nicht geöffnet werden"
 msgid "Could not open the browser: {reason}"
 msgstr "Der Browser konnte nicht geöffnet werden: {reason}"
 
-#: src/features/ide-window/utils.ts:22
+#: src/features/ide-window/utils.ts:25
 msgid "Could not open the IDE window"
 msgstr "Das IDE-Fenster konnte nicht geöffnet werden"
 
@@ -4227,7 +4227,7 @@ msgstr "Das Mikrofon konnte nicht geöffnet werden"
 msgid "Could not open the page"
 msgstr "Seite konnte nicht geöffnet werden"
 
-#: src/features/composer/components/composer.tsx:229
+#: src/features/composer/components/composer.tsx:232
 #: src/features/worktrees/components/worktree-location-input.tsx:21
 msgid "Could not open the picker: {reason}"
 msgstr "Auswahl konnte nicht geöffnet werden: {reason}"
@@ -5039,7 +5039,7 @@ msgstr "Diktieren"
 msgid "Dictation"
 msgstr "Diktat"
 
-#: src/features/composer/components/composer.tsx:246
+#: src/features/composer/components/composer.tsx:249
 msgid "Dictation failed: {reason}"
 msgstr "Diktat fehlgeschlagen: {reason}"
 
@@ -5713,7 +5713,7 @@ msgstr "Wird geladen…"
 msgid "Fewer {label}"
 msgstr "Weniger {label}"
 
-#: src/features/composer/utils.ts:577
+#: src/features/composer/utils.ts:581
 msgid "file"
 msgstr "Datei"
 
@@ -5774,7 +5774,7 @@ msgstr "einzuschließende Dateien (z. B. src, *.ts)"
 msgid "Files to include and exclude"
 msgstr "Dateien ein- und ausschließen"
 
-#: src/features/composer/components/composer.tsx:499
+#: src/features/composer/components/composer.tsx:518
 #: src/features/new-thread/components/new-thread-dialog.tsx:311
 msgid "Files…"
 msgstr "Dateien…"
@@ -5912,7 +5912,7 @@ msgstr "Ordnername"
 msgid "Folder the automation runs in"
 msgstr "Ordner, in dem die Automatisierung läuft"
 
-#: src/features/composer/components/composer.tsx:503
+#: src/features/composer/components/composer.tsx:522
 #: src/features/new-thread/components/new-thread-dialog.tsx:315
 msgid "Folder…"
 msgstr "Ordner…"
@@ -7849,7 +7849,7 @@ msgstr "In den Standard-Branch gemergt, hier oder auf dem Remote. Geprüft beim 
 msgid "Merging…"
 msgstr "Wird gemergt…"
 
-#: src/features/composer/components/composer.tsx:81
+#: src/features/composer/components/composer.tsx:83
 msgid "Message"
 msgstr "Nachricht"
 
@@ -9044,7 +9044,7 @@ msgid "Not asked yet"
 msgstr "Noch nicht gefragt"
 
 #: src/features/environments/constants.ts:5
-#: src/features/ide-window/utils.ts:16
+#: src/features/ide-window/utils.ts:19
 msgid "Not available on remote environments yet"
 msgstr "In Remote-Umgebungen noch nicht verfügbar"
 
@@ -9322,7 +9322,7 @@ msgstr "Nur ein Projekt auf diesem Mac kann auf {name} laufen."
 msgid "Only Apple’s Command Line Tools are installed, and they have no simulators."
 msgstr "Nur die Command Line Tools von Apple sind installiert, und sie enthalten keine Simulatoren."
 
-#: src/features/composer/components/composer.tsx:426
+#: src/features/composer/components/composer.tsx:445
 msgid "Only images can be attached: {names}"
 msgstr "Nur Bilder können angehängt werden: {names}"
 
@@ -9380,7 +9380,7 @@ msgstr "Öffne eine Datei aus dem Dateibaum"
 msgid "Open a project first"
 msgstr "Öffne zuerst ein Projekt"
 
-#: src/features/ide-window/utils.ts:28
+#: src/features/ide-window/utils.ts:31
 msgid "Open a project to use the IDE window"
 msgstr "Öffne ein Projekt, um das IDE-Fenster zu nutzen"
 
@@ -9392,7 +9392,7 @@ msgstr "Simulator oder Emulator öffnen…"
 msgid "Open a thread or pick a project above to see its files here."
 msgstr "Öffne einen Thread oder wähle oben ein Projekt, um hier seine Dateien zu sehen."
 
-#: src/features/ide-window/utils.ts:34
+#: src/features/ide-window/utils.ts:37
 msgid "Open an IDE window to move its sidebar"
 msgstr "Öffne ein IDE-Fenster, um seine Seitenleiste zu verschieben"
 
@@ -9831,7 +9831,7 @@ msgstr "Datei einsetzen"
 msgid "Paste the clipboard with a right click. ⌃-click still opens the menu."
 msgstr "Die Zwischenablage mit einem Rechtsklick einfügen. ⌃-Klick öffnet weiterhin das Menü."
 
-#: src/features/composer/utils.ts:583
+#: src/features/composer/utils.ts:587
 msgid "pasted image"
 msgstr "eingefügtes Bild"
 
@@ -10158,7 +10158,7 @@ msgstr "Programme wie tmux, Neovim und solche über SSH können die Zwischenabla
 #: src/features/settings/components/project-page.tsx:82
 #: src/features/settings/constants.ts:376
 #: src/features/skills/components/install-dialog.tsx:202
-#: src/features/threads/components/thread-composer.tsx:144
+#: src/features/threads/components/thread-composer.tsx:145
 msgid "Project"
 msgstr "Projekt"
 
@@ -10375,15 +10375,15 @@ msgstr "Frage {position}"
 msgid "Questions"
 msgstr "Fragen"
 
-#: src/features/composer/components/composer.tsx:519
+#: src/features/composer/components/composer.tsx:538
 msgid "Queue"
 msgstr "Einreihen"
 
-#: src/features/threads/components/thread-composer.tsx:114
+#: src/features/threads/components/thread-composer.tsx:115
 msgid "Queue a follow-up. {sendKey} adds it to the list"
 msgstr "Folge-Prompt einreihen. {sendKey} fügt ihn der Liste hinzu"
 
-#: src/features/composer/components/composer.tsx:529
+#: src/features/composer/components/composer.tsx:548
 msgid "Queue message"
 msgstr "Nachricht einreihen"
 
@@ -11804,8 +11804,8 @@ msgctxt "key"
 msgid "Semicolon"
 msgstr "Semikolon"
 
-#: src/features/composer/components/composer.tsx:519
-#: src/features/composer/components/composer.tsx:529
+#: src/features/composer/components/composer.tsx:538
+#: src/features/composer/components/composer.tsx:548
 #: src/features/threads/components/handoff-draft.tsx:78
 msgid "Send"
 msgstr "Senden"
@@ -12716,8 +12716,8 @@ msgstr "Läuft noch…"
 #: src/features/activity/components/ports-list.tsx:97
 #: src/features/activity/components/ports-list.tsx:98
 #: src/features/activity/components/stop-dialog.tsx:57
-#: src/features/composer/components/composer.tsx:512
-#: src/features/composer/components/composer.tsx:513
+#: src/features/composer/components/composer.tsx:531
+#: src/features/composer/components/composer.tsx:532
 #: src/features/menu-bar/constants.ts:159
 #: src/features/scripts/components/script-list.tsx:63
 #: src/features/scripts/components/script-list.tsx:99
@@ -13680,7 +13680,7 @@ msgstr "Dieser Hook ist ein Manifest mit Handler; bearbeite ihn als Text."
 #: src/features/schedules/components/schedule-detail.tsx:119
 #: src/features/schedules/components/schedule-dialog.tsx:292
 #: src/features/sidebar/components/rail-footer.tsx:53
-#: src/features/threads/components/thread-composer.tsx:180
+#: src/features/threads/components/thread-composer.tsx:181
 msgid "This Mac"
 msgstr "Dieser Mac"
 

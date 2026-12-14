@@ -10,6 +10,7 @@ import { locationKeyOf, useWorkspace } from '@/features/workspace/store'
 import type { LocationKey } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
 import type { ResolvedPath } from '@/lib/ipc'
+import { isIdeWindow } from '@/lib/window'
 import { CHECK_DELAY_MS, MAX_CHECK_BATCH, MAX_PATH_LENGTH, RECHECK_DELAY_MS, SHELL_LANGUAGES } from './constants'
 import type { PathCheck, PathRef, PathScope, ShellLanguage } from './types'
 
@@ -209,8 +210,7 @@ const showLocation = (key: LocationKey) => {
   if (workspace.activeProjectKey !== key) workspace.setActiveProjectKey(key)
 }
 
-export const openResolvedPath = (target: ResolvedPath, ref: PathRef, scope: PathScope | null) => {
-  const location = treeLocation(target.path, scope)
+const openHere = (target: ResolvedPath, ref: PathRef, location: LocationKey | null) => {
   if (location !== null) {
     showLocation(location)
     useLayout.getState().showRightSidebar('files')
@@ -222,6 +222,20 @@ export const openResolvedPath = (target: ResolvedPath, ref: PathRef, scope: Path
     revealInFinder(target.path)
   }
   if (location !== null) revealInTree(target.path)
+}
+
+export const openResolvedPath = (target: ResolvedPath, ref: PathRef, scope: PathScope | null) => {
+  const location = treeLocation(target.path, scope)
+  if (isIdeWindow || location === null || target.isDir) {
+    openHere(target, ref, location)
+    return
+  }
+  void ipc
+    .ideWindowReveal(location, target.path, ref.line, ref.column)
+    .catch(() => false)
+    .then((isShown) => {
+      if (!isShown) openHere(target, ref, location)
+    })
 }
 
 const isShellLanguage = (language: string): language is ShellLanguage =>

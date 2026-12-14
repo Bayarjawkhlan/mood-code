@@ -28,6 +28,7 @@ import {
   commandName,
   commandSource,
   composerActions,
+  composerDrafts,
   deleteFileChipBackward,
   insertAtCursor,
   insertImageTokens,
@@ -64,6 +65,7 @@ export const Composer = ({
   isRunning = false,
   hasActions = true,
   history: promptHistory,
+  draftKey,
   commands,
   modelSlot,
   dictationState = 'idle',
@@ -103,6 +105,7 @@ export const Composer = ({
     listFiles,
     commands,
     promptHistory,
+    draftKey,
     placeholder,
     messageLabel,
     autoFocus
@@ -254,6 +257,7 @@ export const Composer = ({
       listFiles,
       commands,
       promptHistory,
+      draftKey,
       placeholder,
       messageLabel,
       autoFocus
@@ -313,12 +317,19 @@ export const Composer = ({
             setImages((current) =>
               sameIds(current, ids) ? current : ids.flatMap((id) => imageRegistry.current.get(id) ?? [])
             )
+            const key = latest.current.draftKey
+            if (key !== undefined) {
+              if (text.trim().length > 0) composerDrafts.set(key, text)
+              else composerDrafts.delete(key)
+            }
             latest.current.onChange?.(text)
           })
         ]
       })
     })
     viewRef.current = view
+    const draft = initial.draftKey === undefined ? undefined : composerDrafts.get(initial.draftKey)
+    if (draft !== undefined) replaceDoc(view, draft)
     const unregister = registerComposer(view.contentDOM, { submit, dictate: () => dictateRef.current() })
     if (initial.autoFocus) view.focus()
     return () => {
@@ -328,6 +339,14 @@ export const Composer = ({
     }
     // Every dependency is stable, so the view is created once; props reach it through `latest` and the compartments.
   }, [getFiles, submit, recallOlder, recallNewer])
+
+  const shownDraftKey = useRef(draftKey)
+  useEffect(() => {
+    const view = viewRef.current
+    if (!view || shownDraftKey.current === draftKey) return
+    shownDraftKey.current = draftKey
+    replaceDoc(view, draftKey === undefined ? '' : (composerDrafts.get(draftKey) ?? ''))
+  }, [draftKey])
 
   useEffect(() => {
     viewRef.current?.dispatch({ effects: placeholderCompartment.current.reconfigure(placeholderText(placeholder)) })

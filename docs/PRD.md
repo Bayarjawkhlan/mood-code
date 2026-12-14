@@ -55,7 +55,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   `<project> — IDE`, with only the editor, its bottom panel (that project's terminals) and the right sidebar for one
   project. It opens from the first panel toggle in the right sidebar's header, ⌃⌘E (the active project), the
   View menu or the palette; opening it again for the same project brings that window forward, another project gets
-  its own. Closing it asks about unsaved files and never closes the main window; quitting closes all. Its size and
+  its own. While a project's IDE window is open, a file opened from a thread (a path link or a file card's Open)
+  opens in that window, which comes forward, instead of the main window's right sidebar. Closing it asks about unsaved files and never closes the main window; quitting closes all. Its size and
   place are remembered. Settings and keybindings changed in either window apply in both, and Settings always open in
   the main window, which alone saves the app state; a file saved in one window reloads in the other when its buffer
   is clean. Its sidebar opens on the side set in Settings → Editor (left by default); ⌃⌘B, the View menu or the

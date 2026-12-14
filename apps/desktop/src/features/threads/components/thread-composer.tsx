@@ -109,6 +109,7 @@ export const ThreadComposer = ({
           autoFocus={autoFocus}
           isRunning={isRunning}
           history={history}
+          draftKey={threadId}
           commands={commands}
           listFiles={listFiles}
           placeholder={isRunning ? t`Queue a follow-up. ${sendKey} adds it to the list` : placeholder}

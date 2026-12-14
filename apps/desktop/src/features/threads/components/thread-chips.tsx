@@ -22,7 +22,7 @@ export const BranchChip = ({ branch, isWorktree, isPending, base }: BranchChipPr
       : t`Branch ${branch}`
   return (
     <IconTooltip label={label}>
-      <span aria-label={label} className={cn(CHIP, 'max-w-56 shrink-[100]')}>
+      <span aria-label={label} className={cn(CHIP, 'max-w-56 shrink-0')}>
         <GitBranchIcon aria-hidden />
         <span className='truncate'>{branch}</span>
       </span>

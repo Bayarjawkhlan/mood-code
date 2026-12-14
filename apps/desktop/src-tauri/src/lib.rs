@@ -305,6 +305,7 @@ pub fn run() {
             app::window::window_close,
             app::window::window_show,
             app::window::ide_window_open,
+            app::window::ide_window_reveal,
             app::window::window_show_settings,
             app::window::window_show_page,
             memory::memory_configure,

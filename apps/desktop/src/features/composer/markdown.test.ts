@@ -164,7 +164,7 @@ describe('Shift+Enter in a list', () => {
 
   it('stays a plain line break for text that is not a list', () => {
     for (const text of ['**bold**|', 'a * b|', '1.5 kg|', 'plain|']) {
-      const before = text.replace('|', '')
+      const before = text.replaceAll('|', '')
       expect(press(text, markdownNewline).text).toBe(`${before}\n|`)
     }
   })

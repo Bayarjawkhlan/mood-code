@@ -101,7 +101,12 @@ msgid "{0, plural, one {# session} other {# sessions}}"
 msgstr "{0, plural, one {# Sitzung} other {# Sitzungen}}"
 
 #. placeholder {0}: subThreads.length
-#: src/features/threads/components/subagent-group.tsx:110
+#: src/features/threads/components/subagent-group.tsx:125
+msgid "{0, plural, one {# sub-thread} other {# sub-threads}}"
+msgstr "{0, plural, one {# Sub-Thread} other {# Sub-Threads}}"
+
+#. placeholder {0}: subThreads.length
+#: src/features/threads/components/subagent-group.tsx:126
 msgid "{0, plural, one {# subagent} other {# subagents}}"
 msgstr "{0, plural, one {# Subagent} other {# Subagenten}}"
 
@@ -382,7 +387,7 @@ msgstr "{count, plural, one {{first} hinzugefügt} other {# Themes hinzugefügt:
 msgid "{count, plural, one {Approve # change} other {Approve # changes}}"
 msgstr "{count, plural, one {# Änderung freigeben} other {# Änderungen freigeben}}"
 
-#: src/features/threads/tool-runs.ts:198
+#: src/features/threads/tool-runs.ts:229
 msgid "{count, plural, one {changed # file} other {changed # files}}"
 msgstr "{count, plural, one {# Datei geändert} other {# Dateien geändert}}"
 
@@ -390,15 +395,15 @@ msgstr "{count, plural, one {# Datei geändert} other {# Dateien geändert}}"
 msgid "{count, plural, one {Deleted # worktree} other {Deleted # worktrees}}"
 msgstr "{count, plural, one {# Worktree gelöscht} other {# Worktrees gelöscht}}"
 
-#: src/features/threads/tool-runs.ts:227
+#: src/features/threads/tool-runs.ts:258
 msgid "{count, plural, one {editing # file} other {editing # files}}"
 msgstr "{count, plural, one {bearbeitet # Datei} other {bearbeitet # Dateien}}"
 
-#: src/features/threads/tool-runs.ts:202
+#: src/features/threads/tool-runs.ts:233
 msgid "{count, plural, one {fetched # page} other {fetched # pages}}"
 msgstr "{count, plural, one {# Seite abgerufen} other {# Seiten abgerufen}}"
 
-#: src/features/threads/tool-runs.ts:232
+#: src/features/threads/tool-runs.ts:263
 msgid "{count, plural, one {fetching # page} other {fetching # pages}}"
 msgstr "{count, plural, one {lädt # Seite} other {lädt # Seiten}}"
 
@@ -410,7 +415,7 @@ msgstr "{count, plural, one {# Skill installieren} other {# Skills installieren}
 msgid "{count, plural, one {Installed # skill to {target}} other {Installed # skills to {target}}}"
 msgstr "{count, plural, one {# Skill in {target} installiert} other {# Skills in {target} installiert}}"
 
-#: src/features/threads/tool-runs.ts:196
+#: src/features/threads/tool-runs.ts:227
 msgid "{count, plural, one {listed # folder} other {listed # folders}}"
 msgstr "{count, plural, one {# Ordner aufgelistet} other {# Ordner aufgelistet}}"
 
@@ -418,43 +423,43 @@ msgstr "{count, plural, one {# Ordner aufgelistet} other {# Ordner aufgelistet}}
 msgid "{count, plural, one {Move # item to the Trash?} other {Move # items to the Trash?}}"
 msgstr "{count, plural, one {# Objekt in den Papierkorb legen?} other {# Objekte in den Papierkorb legen?}}"
 
-#: src/features/threads/tool-runs.ts:192
+#: src/features/threads/tool-runs.ts:223
 msgid "{count, plural, one {ran # command} other {ran # commands}}"
 msgstr "{count, plural, one {# Befehl ausgeführt} other {# Befehle ausgeführt}}"
 
-#: src/features/threads/tool-runs.ts:194
+#: src/features/threads/tool-runs.ts:225
 msgid "{count, plural, one {read # file} other {read # files}}"
 msgstr "{count, plural, one {# Datei gelesen} other {# Dateien gelesen}}"
 
-#: src/features/threads/tool-runs.ts:225
+#: src/features/threads/tool-runs.ts:256
 msgid "{count, plural, one {reading # file} other {reading # files}}"
 msgstr "{count, plural, one {liest # Datei} other {liest # Dateien}}"
 
-#: src/features/threads/tool-runs.ts:234
+#: src/features/threads/tool-runs.ts:265
 msgid "{count, plural, one {running # agent} other {running # agents}}"
 msgstr "{count, plural, one {# Agent läuft} other {# Agenten laufen}}"
 
-#: src/features/threads/tool-runs.ts:222
+#: src/features/threads/tool-runs.ts:253
 msgid "{count, plural, one {running # command} other {running # commands}}"
 msgstr "{count, plural, one {# Befehl läuft} other {# Befehle laufen}}"
 
-#: src/features/threads/tool-runs.ts:241
+#: src/features/threads/tool-runs.ts:272
 msgid "{count, plural, one {running # tool} other {running # tools}}"
 msgstr "{count, plural, one {# Tool läuft} other {# Tools laufen}}"
 
-#: src/features/threads/tool-runs.ts:200
+#: src/features/threads/tool-runs.ts:231
 msgid "{count, plural, one {searched # time} other {searched # times}}"
 msgstr "{count, plural, one {einmal gesucht} other {# Mal gesucht}}"
 
-#: src/features/threads/tool-runs.ts:204
+#: src/features/threads/tool-runs.ts:235
 msgid "{count, plural, one {searched the web} other {searched the web # times}}"
 msgstr "{count, plural, one {im Web gesucht} other {# Mal im Web gesucht}}"
 
-#: src/features/threads/tool-runs.ts:208
+#: src/features/threads/tool-runs.ts:239
 msgid "{count, plural, one {started # agent} other {started # agents}}"
 msgstr "{count, plural, one {# Agent gestartet} other {# Agenten gestartet}}"
 
-#: src/features/threads/tool-runs.ts:214
+#: src/features/threads/tool-runs.ts:245
 msgid "{count, plural, one {used # tool} other {used # tools}}"
 msgstr "{count, plural, one {# Tool verwendet} other {# Tools verwendet}}"
 
@@ -712,7 +717,7 @@ msgstr "Hex {label}"
 msgid "{label} threads"
 msgstr "{label}: Threads"
 
-#: src/features/threads/components/subagent-group.tsx:115
+#: src/features/threads/components/subagent-group.tsx:131
 msgid "{label}: {summaryText}"
 msgstr "{label}: {summaryText}"
 
@@ -1024,7 +1029,7 @@ msgstr "{sessions} · API-Schätzung"
 msgid "{sharedBy, plural, one {Shared by # thread} other {Shared by # threads}}"
 msgstr "{sharedBy, plural, one {Von # Thread geteilt} other {Von # Threads geteilt}}"
 
-#: src/features/threads/components/chat-transcript.tsx:382
+#: src/features/threads/components/chat-transcript.tsx:385
 msgid "{shortcut} to stop"
 msgstr "{shortcut} zum Stoppen"
 
@@ -1497,7 +1502,7 @@ msgstr "⌘↵ zum Speichern"
 msgid "⌘Enter"
 msgstr "⌘Enter"
 
-#: src/features/settings/constants.ts:1155
+#: src/features/settings/constants.ts:1159
 msgid "1 minute"
 msgstr "1 Minute"
 
@@ -1505,7 +1510,7 @@ msgstr "1 Minute"
 msgid "10 lines"
 msgstr "10 Zeilen"
 
-#: src/features/settings/constants.ts:1153
+#: src/features/settings/constants.ts:1157
 msgid "10 seconds"
 msgstr "10 Sekunden"
 
@@ -1521,11 +1526,11 @@ msgstr "10×"
 msgid "12-hour"
 msgstr "12 Stunden"
 
-#: src/features/settings/constants.ts:1161
+#: src/features/settings/constants.ts:1165
 msgid "15 minutes"
 msgstr "15 Minuten"
 
-#: src/features/settings/constants.ts:1156
+#: src/features/settings/constants.ts:1160
 msgid "2 minutes"
 msgstr "2 Minuten"
 
@@ -1533,7 +1538,7 @@ msgstr "2 Minuten"
 msgid "24-hour"
 msgstr "24 Stunden"
 
-#: src/features/settings/constants.ts:1144
+#: src/features/settings/constants.ts:1148
 msgid "25 European languages, fast and accurate."
 msgstr "25 europäische Sprachen, schnell und genau."
 
@@ -1557,7 +1562,7 @@ msgstr "3×"
 msgid "30 days"
 msgstr "30 Tage"
 
-#: src/features/settings/constants.ts:1154
+#: src/features/settings/constants.ts:1158
 msgid "30 seconds"
 msgstr "30 Sekunden"
 
@@ -1565,7 +1570,7 @@ msgstr "30 Sekunden"
 msgid "5 lines"
 msgstr "5 Zeilen"
 
-#: src/features/settings/constants.ts:1160
+#: src/features/settings/constants.ts:1164
 msgid "5 minutes"
 msgstr "5 Minuten"
 
@@ -1585,7 +1590,7 @@ msgstr "5×"
 msgid "50,000 lines"
 msgstr "50.000 Zeilen"
 
-#: src/features/settings/constants.ts:1162
+#: src/features/settings/constants.ts:1166
 msgid "60 minutes"
 msgstr "60 Minuten"
 
@@ -1621,7 +1626,7 @@ msgstr "Für dieses Plugin läuft noch ein Download. Warte, bis er fertig ist, u
 msgid "A favicon, app icon or logo found in the folder, or one you pick; else the short name."
 msgstr "Ein Favicon, App-Symbol oder Logo aus dem Ordner oder eines deiner Wahl; sonst der Kurzname."
 
-#: src/features/settings/constants.ts:429
+#: src/features/settings/constants.ts:433
 msgid "A finished automation run is marked settled. Runs live only in their automation’s History either way."
 msgstr "Ein beendeter Automatisierungslauf wird als erledigt markiert. Durchläufe stehen so oder so nur im Verlauf ihrer Automatisierung."
 
@@ -1657,7 +1662,7 @@ msgstr "eine neue Sitzung"
 msgid "A new worktree of {projectName}"
 msgstr "Ein neuer Worktree von {projectName}"
 
-#: src/features/settings/constants.ts:696
+#: src/features/settings/constants.ts:700
 msgid "A newly opened diff tab leaves out changes that only touch spaces, tabs or line breaks."
 msgstr "Ein neu geöffneter Diff-Tab lässt Änderungen aus, die nur Leerzeichen, Tabs oder Zeilenumbrüche betreffen."
 
@@ -1695,11 +1700,11 @@ msgstr "Ein Skript oder eine ausführbare Datei. Ein Agent kann sie ausführen, 
 msgid "A small, quiet set of file and folder icons."
 msgstr "Ein kleiner, ruhiger Satz Datei- und Ordnersymbole."
 
-#: src/features/settings/constants.ts:447
+#: src/features/settings/constants.ts:451
 msgid "A sub-thread may run on another provider whenever the agent asks. Off, only when your latest prompt names that provider."
 msgstr "Ein Sub-Thread darf auf einem anderen Anbieter laufen, wann immer der Agent darum bittet. Aus: nur, wenn dein letzter Prompt diesen Anbieter nennt."
 
-#: src/features/settings/constants.ts:986
+#: src/features/settings/constants.ts:990
 msgid "A terminal you are not looking at rings its bell, as many tools do when a long command ends."
 msgstr "Ein Terminal, das du gerade nicht ansiehst, lässt die Glocke ertönen, wie viele Tools am Ende eines langen Befehls."
 
@@ -1715,15 +1720,15 @@ msgstr "Eine Token-Farbdatei ist kein TextMate-Theme"
 msgid "A trigger gives {name} work on a schedule, such as a weekday triage. You can also ask in its chat: “every weekday at 9, triage new issues”."
 msgstr "Ein Auslöser gibt {name} nach Zeitplan Arbeit, etwa eine Triage an Werktagen. Du kannst auch im Chat fragen: „jeden Werktag um 9 neue Issues sichten“."
 
-#: src/features/settings/constants.ts:962
+#: src/features/settings/constants.ts:966
 msgid "A turn ends and the agent waits for your next prompt."
 msgstr "Ein Durchlauf endet und der Agent wartet auf deinen nächsten Prompt."
 
-#: src/features/settings/constants.ts:974
+#: src/features/settings/constants.ts:978
 msgid "A turn ends with an error. Stopping a turn yourself never notifies."
 msgstr "Ein Durchlauf endet mit einem Fehler. Wenn du ihn selbst stoppst, gibt es keine Benachrichtigung."
 
-#: src/features/settings/constants.ts:980
+#: src/features/settings/constants.ts:984
 msgid "A turn stops on a usage limit, and later resumes once the limit resets."
 msgstr "Ein Durchlauf stoppt an einem Nutzungslimit und läuft später weiter, sobald das Limit zurückgesetzt ist."
 
@@ -1743,19 +1748,19 @@ msgstr "Ein Worker im Projektordner, den du vielleicht auch gerade bearbeitest."
 msgid "Abort"
 msgstr "Abbrechen"
 
-#: src/features/settings/constants.ts:1099
+#: src/features/settings/constants.ts:1103
 msgid "About"
 msgstr "Info"
 
-#: src/features/settings/constants.ts:1120
+#: src/features/settings/constants.ts:1124
 msgid "About 100 languages, fastest."
 msgstr "Etwa 100 Sprachen, am schnellsten."
 
-#: src/features/settings/constants.ts:1126
+#: src/features/settings/constants.ts:1130
 msgid "About 100 languages, more accurate, slower."
 msgstr "Etwa 100 Sprachen, genauer, langsamer."
 
-#: src/features/settings/constants.ts:1138
+#: src/features/settings/constants.ts:1142
 msgid "About 100 languages, most accurate, needs a fast computer."
 msgstr "Etwa 100 Sprachen, am genauesten, braucht einen schnellen Computer."
 
@@ -1763,7 +1768,7 @@ msgstr "Etwa 100 Sprachen, am genauesten, braucht einen schnellen Computer."
 msgid "About me"
 msgstr "Über mich"
 
-#: src/features/settings/constants.ts:1111
+#: src/features/settings/constants.ts:1115
 msgid "about version update updates upgrade release releases release notes changelog build commit tauri webview licence licences license licenses github website report issue"
 msgstr "info about version update updates aktualisierung upgrade release releases versionshinweise release notes changelog build commit tauri webview lizenz lizenzen licence licences license licenses github website webseite problem melden report issue"
 
@@ -1785,7 +1790,7 @@ msgstr "Zugriff und wer fragen darf"
 
 #: src/features/composer/components/access-picker.tsx:90
 #: src/features/settings/components/project-page.tsx:157
-#: src/features/settings/constants.ts:369
+#: src/features/settings/constants.ts:373
 msgid "Access level"
 msgstr "Zugriffsstufe"
 
@@ -2043,8 +2048,8 @@ msgstr "Adresse oder Link"
 msgid "Addresses"
 msgstr "Adressen"
 
-#: src/features/settings/constants.ts:1065
-#: src/features/settings/constants.ts:1071
+#: src/features/settings/constants.ts:1069
+#: src/features/settings/constants.ts:1075
 msgid "Advanced"
 msgstr "Erweitert"
 
@@ -2057,7 +2062,7 @@ msgstr "Nachdem eine Datei bearbeitet wurde"
 msgid "After a tool call fails"
 msgstr "Wenn ein Tool-Aufruf fehlschlägt"
 
-#: src/features/settings/constants.ts:626
+#: src/features/settings/constants.ts:630
 msgid "After creating it. Otherwise a notice links to it."
 msgstr "Nach dem Erstellen. Sonst verlinkt ein Hinweis darauf."
 
@@ -2118,11 +2123,11 @@ msgstr "Agent, Modell und Zugriff"
 #: src/features/activity/components/memory-bar.tsx:15
 #: src/features/agent-hub/components/add-server-dialog.tsx:137
 #: src/features/agent-hub/components/mcp-table.tsx:147
-#: src/features/settings/constants.ts:346
-#: src/features/settings/constants.ts:458
-#: src/features/settings/constants.ts:468
-#: src/features/settings/constants.ts:489
-#: src/features/settings/constants.ts:499
+#: src/features/settings/constants.ts:350
+#: src/features/settings/constants.ts:462
+#: src/features/settings/constants.ts:472
+#: src/features/settings/constants.ts:493
+#: src/features/settings/constants.ts:503
 msgid "Agents"
 msgstr "Agenten"
 
@@ -2138,11 +2143,11 @@ msgstr "Agenten und Werkzeuge, die andere Apps steuern."
 msgid "Agents and tools that take screenshots of other windows."
 msgstr "Agenten und Werkzeuge, die Bildschirmfotos anderer Fenster machen."
 
-#: src/features/settings/constants.ts:253
+#: src/features/settings/constants.ts:257
 msgid "Agents and tools that take screenshots, through the desktop portal on Wayland."
 msgstr "Agenten und Werkzeuge, die Bildschirmfotos machen, über das Desktop-Portal unter Wayland."
 
-#: src/features/settings/constants.ts:813
+#: src/features/settings/constants.ts:817
 msgid "Agents can use simulators"
 msgstr "Agenten dürfen Simulatoren nutzen"
 
@@ -2150,13 +2155,9 @@ msgstr "Agenten dürfen Simulatoren nutzen"
 msgid "Agents need a context of at least {minContext} tokens. Start the server with <0>OLLAMA_CONTEXT_LENGTH={minContext}</0> or set Context length in the Ollama app’s settings; <1>ollama ps</1> shows what a loaded model uses."
 msgstr "Agents brauchen einen Kontext von mindestens {minContext} Tokens. Starte den Server mit <0>OLLAMA_CONTEXT_LENGTH={minContext}</0> oder stelle Context length in den Einstellungen der Ollama-App ein; <1>ollama ps</1> zeigt, was ein geladenes Modell nutzt."
 
-#: src/features/settings/constants.ts:240
+#: src/features/settings/constants.ts:244
 msgid "Agents that script other apps with AppleScript. macOS asks for each app the first time."
 msgstr "Agenten, die andere Apps mit AppleScript steuern. macOS fragt beim ersten Mal für jede App."
-
-#: src/features/settings/constants.ts:236
-msgid "Agents that work in protected folders, such as Mail, Messages or Safari data."
-msgstr "Agenten, die in geschützten Ordnern arbeiten, etwa mit Daten von Mail, Nachrichten oder Safari."
 
 #: src/features/agent-hub/components/overview-section.tsx:100
 msgid "Agents with their own skills folder get a link to each shared skill."
@@ -2267,7 +2268,7 @@ msgstr "Erlaube nur, wenn der andere Computer diesen Code für seinen eigenen Sc
 msgid "Allow only if the phone in your hand shows this code. The phone waits up to a minute."
 msgstr "Erlaube nur, wenn das Telefon in deiner Hand diesen Code anzeigt. Das Telefon wartet bis zu eine Minute."
 
-#: src/features/settings/constants.ts:446
+#: src/features/settings/constants.ts:450
 msgid "Allow other providers for sub-threads"
 msgstr "Andere Anbieter für Sub-Threads erlauben"
 
@@ -2280,16 +2281,16 @@ msgstr "Wenn du erlaubst, bekommt {0} vollen Zugriff auf diesen Computer: Er kan
 msgid "Already in {targetName}: {takenNames}. Replace moves the old folders to the Trash first; nothing is merged."
 msgstr "Schon in {targetName}: {takenNames}. Ersetzen legt die alten Ordner zuerst in den Papierkorb; nichts wird zusammengeführt."
 
-#: src/features/settings/constants.ts:479
+#: src/features/settings/constants.ts:483
 msgid "Also list weekly limits that apply to one model, such as Opus or Spark."
 msgstr "Zeigt auch Wochenlimits, die für ein einzelnes Modell gelten, z. B. Opus oder Spark."
 
-#: src/features/settings/constants.ts:1163
+#: src/features/settings/constants.ts:1167
 #: src/features/shortcuts/components/keybinding-row.tsx:135
 msgid "Always"
 msgstr "Immer"
 
-#: src/features/settings/constants.ts:595
+#: src/features/settings/constants.ts:599
 msgid "Always let me edit the commit message first"
 msgstr "Commit-Nachricht immer zuerst bearbeiten lassen"
 
@@ -2305,7 +2306,7 @@ msgstr "{hash} geändert"
 msgid "Amending…"
 msgstr "Commit wird geändert…"
 
-#: src/features/settings/constants.ts:968
+#: src/features/settings/constants.ts:972
 msgid "An agent asks for your approval or has a question."
 msgstr "Ein Agent bittet um deine Genehmigung oder hat eine Frage."
 
@@ -2329,7 +2330,7 @@ msgstr "Ein Eintrag hier erscheint in der Seitenleiste, solange seine Seite offe
 msgid "and"
 msgstr "und"
 
-#: src/features/settings/constants.ts:255
+#: src/features/settings/constants.ts:259
 msgid "Android emulator"
 msgstr "Android-Emulator"
 
@@ -2369,11 +2370,11 @@ msgstr "jeder Kanal"
 msgid "Any kind"
 msgstr "Alle Arten"
 
-#: src/features/settings/constants.ts:415
+#: src/features/settings/constants.ts:419
 msgid "Any new prompt brings a settled thread back."
 msgstr "Jeder neue Prompt holt einen erledigten Thread zurück."
 
-#: src/features/settings/constants.ts:561
+#: src/features/settings/constants.ts:565
 msgid "Any new prompt counts as activity. A running thread keeps its worktree."
 msgstr "Jeder neue Prompt zählt als Aktivität. Ein laufender Thread behält seinen Worktree."
 
@@ -2389,16 +2390,16 @@ msgstr "Jede Person auf dieser Liste kann {name} mit deinem Zugriff Befehle auf 
 msgid "Anything; the bot reads this"
 msgstr "Alles; der Bot liest das"
 
-#: src/features/settings/constants.ts:834
-#: src/features/settings/constants.ts:874
-#: src/features/settings/constants.ts:933
-#: src/features/settings/constants.ts:956
-#: src/features/settings/constants.ts:1033
-#: src/features/settings/constants.ts:1043
+#: src/features/settings/constants.ts:838
+#: src/features/settings/constants.ts:878
+#: src/features/settings/constants.ts:937
+#: src/features/settings/constants.ts:960
+#: src/features/settings/constants.ts:1037
+#: src/features/settings/constants.ts:1047
 msgid "App"
 msgstr "App"
 
-#: src/features/settings/constants.ts:872
+#: src/features/settings/constants.ts:876
 msgid "Appearance"
 msgstr "Darstellung"
 
@@ -2437,7 +2438,7 @@ msgstr "Wird genehmigt…"
 msgid "Archive"
 msgstr "Archivieren"
 
-#: src/features/settings/constants.ts:641
+#: src/features/settings/constants.ts:645
 msgctxt "settings section"
 msgid "Archive"
 msgstr "Archiv"
@@ -2446,7 +2447,7 @@ msgstr "Archiv"
 msgid "Archive a thread from its right-click menu to hide it from the list without deleting it."
 msgstr "Archiviere einen Thread über sein Kontextmenü, um ihn aus der Liste auszublenden, ohne ihn zu löschen."
 
-#: src/features/settings/constants.ts:647
+#: src/features/settings/constants.ts:651
 msgid "archive archived threads hidden restore delete unarchive"
 msgstr "archiv archive archivierte threads archived ausgeblendet hidden wiederherstellen restore löschen delete dearchivieren unarchive"
 
@@ -2458,7 +2459,7 @@ msgstr "Thread archivieren"
 msgid "Archived"
 msgstr "Archiviert"
 
-#: src/features/settings/constants.ts:642
+#: src/features/settings/constants.ts:646
 msgid "Archived threads. Restore one to bring it back, or delete it for good."
 msgstr "Archivierte Threads. Stell einen wieder her oder lösche ihn endgültig."
 
@@ -2478,15 +2479,15 @@ msgstr "Stelle eine Zwischenfrage, ohne den Durchlauf zu unterbrechen"
 msgid "Ask anything. @ to mention a file, / for commands"
 msgstr "Frag etwas. @ erwähnt eine Datei, / öffnet Befehle"
 
-#: src/features/settings/constants.ts:850
+#: src/features/settings/constants.ts:854
 msgid "Ask before a file or folder in the Files tree goes to the Trash. Off, Delete and ⌘⌫ act at once."
 msgstr "Fragt nach, bevor eine Datei oder ein Ordner aus dem Dateibaum in den Papierkorb wandert. Aus: Löschen und ⌘⌫ wirken sofort."
 
-#: src/features/settings/constants.ts:840
+#: src/features/settings/constants.ts:844
 msgid "Ask before a thread and its sub-threads are removed."
 msgstr "Fragt nach, bevor ein Thread und seine Sub-Threads entfernt werden."
 
-#: src/features/settings/constants.ts:845
+#: src/features/settings/constants.ts:849
 msgid "Ask before closing or killing a terminal whose command is still running."
 msgstr "Fragt nach, bevor ein Terminal geschlossen oder beendet wird, in dem noch ein Befehl läuft."
 
@@ -2494,7 +2495,7 @@ msgstr "Fragt nach, bevor ein Terminal geschlossen oder beendet wird, in dem noc
 msgid "Ask before commands and file changes."
 msgstr "Fragt vor Befehlen und Dateiänderungen nach."
 
-#: src/features/settings/constants.ts:589
+#: src/features/settings/constants.ts:593
 msgid "Ask before committing to the default branch"
 msgstr "Vor Commits auf den Standard-Branch nachfragen"
 
@@ -2569,7 +2570,7 @@ msgstr "Änderungen automatisch annehmen"
 msgid "Auto-approve edits, ask before other actions."
 msgstr "Änderungen automatisch genehmigen, vor anderen Aktionen nachfragen."
 
-#: src/features/settings/constants.ts:408
+#: src/features/settings/constants.ts:412
 msgid "Auto-settle inactive threads"
 msgstr "Inaktive Threads automatisch erledigen"
 
@@ -2581,11 +2582,11 @@ msgstr "Automatisch"
 msgid "Automatic: agents pick it when it fits"
 msgstr "Automatisch: Agenten wählen ihn, wenn er passt"
 
-#: src/features/settings/constants.ts:1106
+#: src/features/settings/constants.ts:1110
 msgid "Automatically check for updates"
 msgstr "Automatisch nach Updates suchen"
 
-#: src/features/settings/constants.ts:239
+#: src/features/settings/constants.ts:243
 msgid "Automation"
 msgstr "Automation"
 
@@ -2712,7 +2713,7 @@ msgstr "Blau"
 msgid "Blue & orange"
 msgstr "Blau & Orange"
 
-#: src/features/settings/constants.ts:796
+#: src/features/settings/constants.ts:800
 msgid "Bold text in bright colours"
 msgstr "Fetter Text in hellen Farben"
 
@@ -2781,7 +2782,7 @@ msgstr "Abzweigen von"
 msgid "Branch name"
 msgstr "Branch-Name"
 
-#: src/features/settings/constants.ts:536
+#: src/features/settings/constants.ts:540
 msgid "Branch prefix"
 msgstr "Branch-Präfix"
 
@@ -2794,7 +2795,7 @@ msgstr "Branch aktualisiert"
 msgid "Branch: {branchName}"
 msgstr "Branch: {branchName}"
 
-#: src/features/settings/constants.ts:633
+#: src/features/settings/constants.ts:637
 msgid "Branches"
 msgstr "Branches"
 
@@ -2861,8 +2862,8 @@ msgstr "Cache-Schreiben"
 msgid "Cached input"
 msgstr "Eingabe aus dem Cache"
 
-#: src/features/threads/components/chat-transcript.tsx:86
-#: src/features/threads/components/chat-transcript.tsx:92
+#: src/features/threads/components/chat-transcript.tsx:87
+#: src/features/threads/components/chat-transcript.tsx:93
 msgid "Came with the imported session"
 msgstr "Kam mit der importierten Sitzung"
 
@@ -3037,11 +3038,11 @@ msgstr "Kanäle"
 #: src/features/bots/components/bot-home.tsx:217
 #: src/features/bots/constants.ts:7
 #: src/features/bots/constants.ts:24
-#: src/features/settings/constants.ts:931
+#: src/features/settings/constants.ts:935
 msgid "Chat"
 msgstr "Chat"
 
-#: src/features/settings/constants.ts:909
+#: src/features/settings/constants.ts:913
 msgid "Chat width"
 msgstr "Chatbreite"
 
@@ -3062,7 +3063,7 @@ msgstr "Günstigstes ({cheapest})"
 msgid "Cheapest is fast and low-cost."
 msgstr "Das günstigste ist schnell und kostengünstig."
 
-#: src/features/settings/constants.ts:584
+#: src/features/settings/constants.ts:588
 msgid "Cheapest is fast and low-cost. Pick Claude or Codex above to choose another model."
 msgstr "„Günstigstes“ ist schnell und kostengünstig. Wähle oben Claude oder Codex, um ein anderes Modell zu wählen."
 
@@ -3200,7 +3201,7 @@ msgstr "Checkout"
 msgid "Checks"
 msgstr "Checks"
 
-#: src/features/settings/constants.ts:1107
+#: src/features/settings/constants.ts:1111
 msgid "Checks at launch and every 6 hours and downloads a new version in the background. The activity bar shows when it is ready to install."
 msgstr "Sucht beim Start und alle 6 Stunden und lädt eine neue Version im Hintergrund. Die Aktivitätsleiste zeigt, wann sie zur Installation bereitsteht."
 
@@ -3221,7 +3222,7 @@ msgstr "Checks laufen"
 msgid "Chime"
 msgstr "Glockenspiel"
 
-#: src/features/settings/constants.ts:383
+#: src/features/settings/constants.ts:387
 msgid "Choices in every snooze menu, listed soonest first. Weekdays mean the next one after today."
 msgstr "Auswahl in jedem Zurückstell-Menü, die früheste zuerst. Wochentage meinen den nächsten nach heute."
 
@@ -3308,7 +3309,7 @@ msgstr "CI fehlgeschlagen"
 msgid "clang-format, and clangd with clang-tidy checks."
 msgstr "clang-format und clangd mit clang-tidy-Prüfungen."
 
-#: src/features/settings/constants.ts:947
+#: src/features/settings/constants.ts:951
 msgid "Claude caches the conversation so each reply costs less. The cache expires a few minutes after a turn ends, and the next message then costs more."
 msgstr "Claude speichert die Unterhaltung im Cache, damit jede Antwort weniger kostet. Der Cache läuft einige Minuten nach dem Ende eines Durchlaufs ab, und die nächste Nachricht kostet dann mehr."
 
@@ -3328,10 +3329,10 @@ msgstr "Claude-Profile"
 msgid "Claude's Ultracode mode for this thread"
 msgstr "Claudes Ultracode-Modus für diesen Thread"
 
-#: src/features/settings/constants.ts:544
-#: src/features/settings/constants.ts:550
-#: src/features/settings/constants.ts:556
-#: src/features/settings/constants.ts:562
+#: src/features/settings/constants.ts:548
+#: src/features/settings/constants.ts:554
+#: src/features/settings/constants.ts:560
+#: src/features/settings/constants.ts:566
 msgid "Cleanup"
 msgstr "Aufräumen"
 
@@ -3531,7 +3532,7 @@ msgstr "Code"
 msgid "Code and editor"
 msgstr "Code und Editor"
 
-#: src/features/settings/constants.ts:903
+#: src/features/settings/constants.ts:907
 msgid "Code font"
 msgstr "Code-Schrift"
 
@@ -3539,7 +3540,7 @@ msgstr "Code-Schrift"
 msgid "Code language: {label}"
 msgstr "Codesprache: {label}"
 
-#: src/features/settings/constants.ts:823
+#: src/features/settings/constants.ts:827
 msgid "Cold boot Android emulators"
 msgstr "Android-Emulatoren per Kaltstart starten"
 
@@ -3555,7 +3556,7 @@ msgstr "Ordner einklappen"
 msgid "Collapse sidebar"
 msgstr "Seitenleiste einklappen"
 
-#: src/features/settings/constants.ts:716
+#: src/features/settings/constants.ts:720
 msgid "Colors for additions and deletions, including change counts."
 msgstr "Farben für Hinzufügungen und Löschungen, auch bei den Änderungszahlen."
 
@@ -3568,11 +3569,11 @@ msgstr "Farben für Hinzufügungen und Löschungen, auch bei den Änderungszahle
 msgid "Colour"
 msgstr "Farbe"
 
-#: src/features/settings/constants.ts:873
+#: src/features/settings/constants.ts:877
 msgid "Colour comes from your theme. Layout, rings and the statusline stay the same in every one."
 msgstr "Die Farben kommen aus deinem Theme. Layout, Ringe und Statuszeile bleiben in jedem gleich."
 
-#: src/features/settings/constants.ts:880
+#: src/features/settings/constants.ts:884
 msgid "Colours for the whole app: panels, editor, chat code and terminal."
 msgstr "Farben für die ganze App: Panels, Editor, Code im Chat und Terminal."
 
@@ -3636,7 +3637,7 @@ msgstr "Befehlspalette"
 msgid "Command Palette…"
 msgstr "Befehlspalette…"
 
-#: src/features/settings/constants.ts:736
+#: src/features/settings/constants.ts:740
 msgid "Command suggestions"
 msgstr "Befehlsvorschläge"
 
@@ -3681,7 +3682,7 @@ msgstr "Committen"
 msgid "Commit & push"
 msgstr "Committen & pushen"
 
-#: src/features/settings/constants.ts:596
+#: src/features/settings/constants.ts:600
 msgid "Commit & push opens the generated message for you to change before it commits."
 msgstr "„Commit & Push“ öffnet die erzeugte Nachricht zum Ändern, bevor committet wird."
 
@@ -3699,11 +3700,11 @@ msgstr "Committen & pushen auf Standard-Branch?"
 msgid "Commit message"
 msgstr "Commit-Nachricht"
 
-#: src/features/settings/constants.ts:577
+#: src/features/settings/constants.ts:581
 msgid "Commit message agent"
 msgstr "Commit-Nachrichten-Agent"
 
-#: src/features/settings/constants.ts:583
+#: src/features/settings/constants.ts:587
 msgid "Commit message model"
 msgstr "Modell für Commit-Nachrichten"
 
@@ -3719,11 +3720,11 @@ msgstr "Auf Standard-Branch committen?"
 msgid "Commit, push & create PR"
 msgstr "Committen, pushen & PR erstellen"
 
-#: src/features/settings/constants.ts:579
-#: src/features/settings/constants.ts:585
-#: src/features/settings/constants.ts:591
-#: src/features/settings/constants.ts:597
-#: src/features/settings/constants.ts:603
+#: src/features/settings/constants.ts:583
+#: src/features/settings/constants.ts:589
+#: src/features/settings/constants.ts:595
+#: src/features/settings/constants.ts:601
+#: src/features/settings/constants.ts:607
 msgid "Commits"
 msgstr "Commits"
 
@@ -3773,23 +3774,23 @@ msgstr "Konfigurationsordner"
 msgid "Configs & MCPs"
 msgstr "Konfigs & MCPs"
 
-#: src/features/settings/constants.ts:844
+#: src/features/settings/constants.ts:848
 msgid "Confirm before closing a busy terminal"
 msgstr "Vor dem Schließen eines aktiven Terminals bestätigen"
 
-#: src/features/settings/constants.ts:839
+#: src/features/settings/constants.ts:843
 msgid "Confirm before deleting a thread"
 msgstr "Vor dem Löschen eines Threads bestätigen"
 
-#: src/features/settings/constants.ts:849
+#: src/features/settings/constants.ts:853
 msgid "Confirm before moving files to Trash"
 msgstr "Vor dem Verschieben in den Papierkorb nachfragen"
 
-#: src/features/settings/constants.ts:868
+#: src/features/settings/constants.ts:872
 msgid "confirm quit sleep awake caffeinate coffee time clock trash delete"
 msgstr "bestätigen confirm beenden quit ruhezustand schlafen sleep wach awake caffeinate kaffee coffee zeit time uhr clock papierkorb trash löschen delete"
 
-#: src/features/settings/constants.ts:833
+#: src/features/settings/constants.ts:837
 msgid "Confirmations, quitting, sleep and how the rail shows times."
 msgstr "Rückfragen, Beenden, Ruhezustand und wie die Leiste Zeiten zeigt."
 
@@ -3818,12 +3819,12 @@ msgstr "Verbinde…"
 msgid "Connection lost. Reconnecting…"
 msgstr "Verbindung verloren. Verbinde erneut…"
 
-#: src/features/settings/constants.ts:1081
-#: src/features/settings/constants.ts:1091
+#: src/features/settings/constants.ts:1085
+#: src/features/settings/constants.ts:1095
 msgid "Connections"
 msgstr "Verbindungen"
 
-#: src/features/settings/constants.ts:710
+#: src/features/settings/constants.ts:714
 msgid "Context lines"
 msgstr "Kontextzeilen"
 
@@ -3936,7 +3937,7 @@ msgstr "Zeile nach oben kopieren"
 msgid "Copy link"
 msgstr "Link kopieren"
 
-#: src/features/settings/constants.ts:741
+#: src/features/settings/constants.ts:745
 msgid "Copy on select"
 msgstr "Beim Markieren kopieren"
 
@@ -4535,7 +4536,7 @@ msgstr "Erstelle links eine Automatisierung oder starte mit einer Vorlage."
 msgid "Create and switch"
 msgstr "Erstellen und wechseln"
 
-#: src/features/settings/constants.ts:607
+#: src/features/settings/constants.ts:611
 msgid "Create as draft"
 msgstr "Als Entwurf erstellen"
 
@@ -4737,11 +4738,11 @@ msgstr "Datum"
 msgid "Day"
 msgstr "Tag"
 
-#: src/features/settings/constants.ts:560
+#: src/features/settings/constants.ts:564
 msgid "Days of inactivity"
 msgstr "Tage ohne Aktivität"
 
-#: src/features/settings/constants.ts:414
+#: src/features/settings/constants.ts:418
 msgid "Days of inactivity before auto-settle"
 msgstr "Tage Inaktivität bis zum automatischen Erledigen"
 
@@ -4772,7 +4773,7 @@ msgstr "Standard ({0})"
 
 #: src/features/settings/components/commit-agent-select.tsx:39
 #: src/features/settings/constants.ts:80
-#: src/features/settings/constants.ts:351
+#: src/features/settings/constants.ts:355
 msgid "Default agent"
 msgstr "Standard-Agent"
 
@@ -4780,13 +4781,13 @@ msgstr "Standard-Agent"
 msgid "Default Claude"
 msgstr "Claude-Standard"
 
-#: src/features/settings/constants.ts:363
+#: src/features/settings/constants.ts:367
 msgid "Default effort"
 msgstr "Standard-Aufwand"
 
 #: src/features/models/components/picker-efforts.tsx:56
 #: src/features/settings/components/fallback-chain-editor.tsx:122
-#: src/features/settings/constants.ts:357
+#: src/features/settings/constants.ts:361
 msgid "Default model"
 msgstr "Standardmodell"
 
@@ -4859,7 +4860,7 @@ msgstr "{name} löschen?"
 msgid "Delete {shownName}?"
 msgstr "{shownName} löschen?"
 
-#: src/features/settings/constants.ts:542
+#: src/features/settings/constants.ts:546
 msgid "Delete a worktree when its thread is deleted"
 msgstr "Worktree löschen, wenn sein Thread gelöscht wird"
 
@@ -4935,11 +4936,11 @@ msgstr "Worktree löschen"
 msgid "Delete worktree…"
 msgstr "Worktree löschen…"
 
-#: src/features/settings/constants.ts:554
+#: src/features/settings/constants.ts:558
 msgid "Delete worktrees of inactive threads"
 msgstr "Worktrees inaktiver Threads löschen"
 
-#: src/features/settings/constants.ts:548
+#: src/features/settings/constants.ts:552
 msgid "Delete worktrees whose branch is merged"
 msgstr "Worktrees löschen, deren Branch gemergt ist"
 
@@ -5036,7 +5037,7 @@ msgstr "Automatisch erkennen"
 msgid "Detect icon again"
 msgstr "Symbol neu erkennen"
 
-#: src/features/settings/constants.ts:248
+#: src/features/settings/constants.ts:252
 msgid "Developer Mode"
 msgstr "Entwicklermodus"
 
@@ -5048,11 +5049,11 @@ msgstr "Entwicklungs-Build"
 msgid "Device Hub is open. Pick it under Available in its sidebar to see its screen."
 msgstr "Device Hub ist geöffnet. Wähle ihn in seiner Seitenleiste unter „Available“ aus, um seinen Bildschirm zu sehen."
 
-#: src/features/settings/constants.ts:1079
+#: src/features/settings/constants.ts:1083
 msgid "Devices"
 msgstr "Geräte"
 
-#: src/features/settings/constants.ts:1085
+#: src/features/settings/constants.ts:1089
 msgid "devices phone phones mobile remote pair pairing paired qr code scan revoke unpair tailscale lan wifi network port listen address connect connection key reset desktop"
 msgstr "geräte telefon handy mobil fernsteuerung koppeln kopplung gekoppelt qr code scannen widerrufen entkoppeln tailscale lan wlan netzwerk port lauschen adresse verbinden verbindung schlüssel zurücksetzen desktop"
 
@@ -5072,11 +5073,11 @@ msgstr "Diktat fehlgeschlagen: {reason}"
 msgid "Dictation in the composer."
 msgstr "Diktat im Eingabefeld."
 
-#: src/features/settings/constants.ts:1075
+#: src/features/settings/constants.ts:1079
 msgid "dictation microphone whisper parakeet speech model download remove input device test level silence stop gpu memory loaded"
 msgstr "diktat mikrofon sprachmodell herunterladen entfernen eingabegerät test pegel stille stopp grafikkarte speicher geladen"
 
-#: src/features/settings/constants.ts:1042
+#: src/features/settings/constants.ts:1046
 msgid "Dictation on this computer: the speech model, the microphone and the language."
 msgstr "Diktieren auf diesem Computer: Sprachmodell, Mikrofon und Sprache."
 
@@ -5084,7 +5085,7 @@ msgstr "Diktieren auf diesem Computer: Sprachmodell, Mikrofon und Sprache."
 msgid "Dictation runs on this computer with the selected model. Bigger models hear better but start slower."
 msgstr "Das Diktat läuft mit dem gewählten Modell auf diesem Computer. Größere Modelle verstehen besser, starten aber langsamer."
 
-#: src/features/settings/constants.ts:1059
+#: src/features/settings/constants.ts:1063
 msgid "Dictation stops and transcribes on its own after this much quiet."
 msgstr "Das Diktat stoppt und transkribiert von selbst nach so viel Stille."
 
@@ -5092,20 +5093,20 @@ msgstr "Das Diktat stoppt und transkribiert von selbst nach so viel Stille."
 msgid "Did not reply on {where}: the turn did not finish"
 msgstr "Keine Antwort auf {where}: der Turn wurde nicht fertig"
 
-#: src/features/settings/constants.ts:715
+#: src/features/settings/constants.ts:719
 msgid "Diff colors"
 msgstr "Diff-Farben"
 
-#: src/features/settings/constants.ts:719
+#: src/features/settings/constants.ts:723
 msgid "diff diffs layout split side by side inline stacked unified whitespace wrap line numbers gutter context expanded collapsed unchanged fold colours colors red green blue orange colorblind additions deletions"
 msgstr "diff diffs layout ansicht split nebeneinander side by side inline gestapelt stacked unified leerzeichen whitespace umbrechen wrap zeilennummern line numbers gutter kontext context ausgeklappt expanded eingeklappt collapsed unverändert unchanged falten fold farben colours colors rot red grün green blau blue orange farbenblind colorblind hinzufügungen additions löschungen deletions"
 
 #: src/features/editor/components/diff-editor.tsx:160
-#: src/features/settings/constants.ts:690
+#: src/features/settings/constants.ts:694
 msgid "Diff layout"
 msgstr "Diff-Layout"
 
-#: src/features/settings/constants.ts:683
+#: src/features/settings/constants.ts:687
 msgid "Diffs"
 msgstr "Diffs"
 
@@ -5176,7 +5177,7 @@ msgstr "Zeigt die mobile Seitenleiste an."
 msgid "Do"
 msgstr "Aufgabe"
 
-#: src/features/settings/constants.ts:1009
+#: src/features/settings/constants.ts:1013
 msgid "Dock badge"
 msgstr "Dock-Kennzeichen"
 
@@ -5292,7 +5293,7 @@ msgstr "{name} zum Sortieren ziehen"
 msgid "Drag to reorder"
 msgstr "Zum Sortieren ziehen"
 
-#: src/features/settings/constants.ts:791
+#: src/features/settings/constants.ts:795
 msgid "Draw the terminal with WebGL. Auto falls back to the standard renderer when WebGL is unavailable."
 msgstr "Das Terminal mit WebGL zeichnen. Automatisch weicht auf den Standard-Renderer aus, wenn WebGL nicht verfügbar ist."
 
@@ -5328,7 +5329,7 @@ msgstr "Jeder neue Thread bekommt einen eigenen Checkout auf einem neuen Branch.
 msgid "Each phone or desktop pairs once; Revoke disconnects it for good."
 msgstr "Jedes Telefon und jeder Desktop wird einmal gekoppelt; Widerrufen trennt es endgültig."
 
-#: src/features/settings/constants.ts:508
+#: src/features/settings/constants.ts:512
 msgid "Each project’s name, icon, scripts and the defaults its threads start with."
 msgstr "Name, Symbol und Skripte jedes Projekts und die Vorgaben, mit denen seine Threads starten."
 
@@ -5407,10 +5408,10 @@ msgstr "Bearbeiten…"
 msgid "Edited"
 msgstr "Bearbeitet"
 
-#: src/features/settings/constants.ts:653
-#: src/features/settings/constants.ts:685
-#: src/features/settings/constants.ts:725
-#: src/features/settings/constants.ts:808
+#: src/features/settings/constants.ts:657
+#: src/features/settings/constants.ts:689
+#: src/features/settings/constants.ts:729
+#: src/features/settings/constants.ts:812
 msgid "Editing"
 msgstr "Bearbeiten"
 
@@ -5418,7 +5419,7 @@ msgstr "Bearbeiten"
 msgid "Editing <0>{target}</0>"
 msgstr "Bearbeitet <0>{target}</0>"
 
-#: src/features/settings/constants.ts:651
+#: src/features/settings/constants.ts:655
 #: src/features/shortcuts/constants.ts:10
 msgid "Editor"
 msgstr "Editor"
@@ -5463,7 +5464,7 @@ msgctxt "key"
 msgid "End"
 msgstr "Ende"
 
-#: src/features/settings/constants.ts:1132
+#: src/features/settings/constants.ts:1136
 msgid "English only, fast and accurate."
 msgstr "Nur Englisch, schnell und genau."
 
@@ -5505,12 +5506,12 @@ msgid "Environment, one per line: API_KEY=…"
 msgstr "Umgebung, eine pro Zeile: API_KEY=…"
 
 #: src/features/environments/components/environments-section.tsx:204
-#: src/features/settings/constants.ts:1089
+#: src/features/settings/constants.ts:1093
 #: src/features/sidebar/components/rail-footer.tsx:134
 msgid "Environments"
 msgstr "Umgebungen"
 
-#: src/features/settings/constants.ts:1095
+#: src/features/settings/constants.ts:1099
 msgid "environments environment remote computer mac machine server another desktop pair link code connect ssh offline reconnect rename remove"
 msgstr "umgebungen umgebung remote computer mac rechner server anderer desktop koppeln link code verbinden ssh offline neu verbinden umbenennen entfernen"
 
@@ -5566,9 +5567,13 @@ msgstr "alle 2 s"
 msgid "Every colour of the app, the editor, the git status and the terminal. The preview follows each change."
 msgstr "Jede Farbe der App, des Editors, des Git-Status und des Terminals. Die Vorschau folgt jeder Änderung."
 
-#: src/features/settings/constants.ts:1032
+#: src/features/settings/constants.ts:1036
 msgid "Every command, its shortcut and where it works. A second key after the first makes a two-step shortcut."
 msgstr "Jeder Befehl, sein Kürzel und wo es wirkt. Eine zweite Taste nach der ersten ergibt ein zweistufiges Kürzel."
+
+#: src/features/settings/constants.ts:240
+msgid "Every folder, as in a normal terminal, including Mail, Messages and Safari data."
+msgstr "Jeder Ordner wie in einem normalen Terminal, auch Daten von Mail, Nachrichten und Safari."
 
 #: src/features/sidebar/components/customize-sidebar-dialog.tsx:54
 #: src/features/sidebar/components/rail-nav.tsx:380
@@ -5599,7 +5604,7 @@ msgstr "Jedes Token, live"
 msgid "Everything"
 msgstr "Alles"
 
-#: src/features/settings/constants.ts:892
+#: src/features/settings/constants.ts:896
 msgid "Everything outside code blocks and the terminal."
 msgstr "Alles außerhalb von Codeblöcken und Terminal."
 
@@ -5682,7 +5687,7 @@ msgstr "Fehlgeschlagen"
 msgid "Failed checks re-running"
 msgstr "Fehlgeschlagene Checks laufen erneut"
 
-#: src/features/settings/constants.ts:973
+#: src/features/settings/constants.ts:977
 msgid "Failed or stopped by an error"
 msgstr "Fehlgeschlagen oder durch einen Fehler gestoppt"
 
@@ -5690,7 +5695,7 @@ msgstr "Fehlgeschlagen oder durch einen Fehler gestoppt"
 msgid "Fallback {position}: {name}"
 msgstr "Ausweichkonto {position}: {name}"
 
-#: src/features/settings/constants.ts:389
+#: src/features/settings/constants.ts:393
 #: src/features/usage/components/limits-view.tsx:134
 msgid "Fallback chain"
 msgstr "Ausweichkette"
@@ -5709,7 +5714,7 @@ msgstr "Schnellmodus"
 msgid "Fast mode is unknown until the model list loads."
 msgstr "Der schnelle Modus ist unbekannt, bis die Modellliste geladen ist."
 
-#: src/features/settings/constants.ts:778
+#: src/features/settings/constants.ts:782
 msgid "Fast scroll speed"
 msgstr "Schnelle Scrollgeschwindigkeit"
 
@@ -5726,7 +5731,7 @@ msgstr "Favoriten"
 msgid "feat(scope): what changed"
 msgstr "feat(scope): what changed"
 
-#: src/features/settings/constants.ts:531
+#: src/features/settings/constants.ts:535
 msgid "Fetch first, then branch from the base branch’s tip on the remote. Without a remote, or offline, the local branch is used."
 msgstr "Erst fetchen, dann vom neuesten Stand des Basis-Branches auf dem Remote abzweigen. Ohne Remote oder offline wird der lokale Branch genutzt."
 
@@ -5746,7 +5751,7 @@ msgstr "Datei"
 msgid "File"
 msgstr "Datei"
 
-#: src/features/settings/constants.ts:886
+#: src/features/settings/constants.ts:890
 msgid "File and folder icons in the file tree, tabs, quick open and file chips. Install more on the Plugins page."
 msgstr "Datei- und Ordnersymbole im Dateibaum, in Tabs, im Schnellöffnen und in Datei-Chips. Weitere gibt es auf der Plugins-Seite."
 
@@ -5765,6 +5770,10 @@ msgstr "Dateitypen"
 #: src/features/skills/components/install-review.tsx:89
 msgid "Files"
 msgstr "Dateien"
+
+#: src/features/settings/constants.ts:235
+msgid "Files and folders"
+msgstr "Dateien und Ordner"
 
 #: src/features/skills/utils.ts:91
 msgid "Files are in {where}."
@@ -5843,7 +5852,7 @@ msgstr "Filter"
 msgid "Final answers only"
 msgstr "Nur finale Antworten"
 
-#: src/features/settings/constants.ts:940
+#: src/features/settings/constants.ts:944
 msgid "Final answers only keeps your prompts and the agent’s last reply of each turn, hiding tool calls and working notes."
 msgstr "„Nur finale Antworten“ behält deine Prompts und die letzte Antwort des Agenten je Durchlauf und blendet Tool-Aufrufe und Arbeitsnotizen aus."
 
@@ -5900,7 +5909,7 @@ msgstr "Wird am Telefon abgeschlossen…"
 msgid "Fires when someone asks you, the gh account, for a review."
 msgstr "Löst aus, wenn dich, das gh-Konto, jemand um ein Review bittet."
 
-#: src/features/settings/constants.ts:246
+#: src/features/settings/constants.ts:250
 msgid "Firewall"
 msgstr "Firewall"
 
@@ -5950,12 +5959,12 @@ msgstr "Folgt Einstellungen → Agenten."
 msgid "Follows the last model you picked."
 msgstr "Folgt dem zuletzt gewählten Modell."
 
-#: src/features/settings/constants.ts:656
-#: src/features/settings/constants.ts:728
+#: src/features/settings/constants.ts:660
+#: src/features/settings/constants.ts:732
 msgid "Font size"
 msgstr "Schriftgröße"
 
-#: src/features/settings/constants.ts:679
+#: src/features/settings/constants.ts:683
 msgid "font size wrap language server lsp typescript javascript hover errors diagnostics definition tsserver node ide sidebar left right side"
 msgstr "schriftgröße umbruch sprachserver lsp typescript javascript hover fehler diagnose definition tsserver node ide seitenleiste links rechts seite"
 
@@ -5971,11 +5980,11 @@ msgstr "Vergisst die in den Terminals von Mood Code ausgeführten Befehle in die
 msgid "Forget the commands run in Mood Code’s terminals, for all projects."
 msgstr "Vergisst die in den Terminals von Mood Code ausgeführten Befehle, für alle Projekte."
 
-#: src/features/threads/components/chat-transcript.tsx:260
+#: src/features/threads/components/chat-transcript.tsx:263
 msgid "Fork"
 msgstr "Fork"
 
-#: src/features/threads/components/chat-transcript.tsx:258
+#: src/features/threads/components/chat-transcript.tsx:261
 msgid "Fork from here"
 msgstr "Ab hier forken"
 
@@ -5989,7 +5998,7 @@ msgstr "Thread forken"
 msgid "Form"
 msgstr "Formular"
 
-#: src/features/settings/constants.ts:665
+#: src/features/settings/constants.ts:669
 msgid "Format a file each time you save it. Each language plugin on the Plugins page picks its formatter."
 msgstr "Eine Datei bei jedem Speichern formatieren. Jedes Sprach-Plugin auf der Plugins-Seite wählt seinen Formatierer."
 
@@ -6002,7 +6011,7 @@ msgstr "Dokument formatieren"
 msgid "Format Document"
 msgstr "Dokument formatieren"
 
-#: src/features/settings/constants.ts:664
+#: src/features/settings/constants.ts:668
 msgid "Format on save"
 msgstr "Beim Speichern formatieren"
 
@@ -6014,15 +6023,15 @@ msgstr "Mit {name} formatieren"
 msgid "Formatter"
 msgstr "Formatierer"
 
-#: src/features/settings/constants.ts:1171
+#: src/features/settings/constants.ts:1175
 msgid "Formatters"
 msgstr "Formatierer"
 
-#: src/features/settings/constants.ts:1173
+#: src/features/settings/constants.ts:1177
 msgid "formatters format save prettier biome ruff rustfmt gofmt google-java-format clang-format csharpier swift-format ktlint shfmt rubocop black custom command install download uninstall language server linter eslint"
 msgstr "formatierer formatieren speichern prettier biome ruff rustfmt gofmt google-java-format clang-format csharpier swift-format ktlint shfmt rubocop black eigene befehl installieren herunterladen deinstallieren sprachserver linter eslint"
 
-#: src/features/settings/constants.ts:1172
+#: src/features/settings/constants.ts:1176
 msgid "Formatters, language servers and linters live on the Plugins page now, one plugin per language. Custom formatters are under Custom there."
 msgstr "Formatierer, Sprachserver und Linter sind jetzt auf der Plugins-Seite, ein Plugin pro Sprache. Eigene Formatierer stehen dort unter Benutzerdefiniert."
 
@@ -6105,11 +6114,11 @@ msgstr "Voll"
 msgid "Full access"
 msgstr "Vollzugriff"
 
-#: src/features/settings/constants.ts:235
+#: src/features/settings/constants.ts:239
 msgid "Full Disk Access"
 msgstr "Festplattenvollzugriff"
 
-#: src/features/settings/constants.ts:732
+#: src/features/settings/constants.ts:736
 msgid "Full path of the shell new terminals start, as listed in /etc/shells, such as /bin/zsh. Leave empty for your login shell."
 msgstr "Vollständiger Pfad der Shell, mit der neue Terminals starten, wie in /etc/shells aufgeführt, z. B. /bin/zsh. Leer lassen für deine Login-Shell."
 
@@ -6117,7 +6126,7 @@ msgstr "Vollständiger Pfad der Shell, mit der neue Terminals starten, wie in /e
 msgid "Game"
 msgstr "Spiel"
 
-#: src/features/settings/constants.ts:832
+#: src/features/settings/constants.ts:836
 #: src/features/shortcuts/constants.ts:7
 msgid "General"
 msgstr "Allgemein"
@@ -6192,7 +6201,7 @@ msgstr "Git läuft nicht"
 msgid "Git for this thread"
 msgstr "Git für diesen Thread"
 
-#: src/features/settings/constants.ts:637
+#: src/features/settings/constants.ts:641
 msgid "git github gitlab forgejo gitea bitbucket azure devops gh glab fj az cli install sign in login providers command line tools xcode commit pull request pr draft template browser main fetch fast-forward"
 msgstr "git github gitlab forgejo gitea bitbucket azure devops gh glab fj az cli installieren anmelden login anbieter kommandozeilen tools xcode commit pull request pr entwurf vorlage browser main fetch fast-forward"
 
@@ -6212,7 +6221,7 @@ msgstr "Git benötigt die Command Line Tools von Apple"
 msgid "Git status"
 msgstr "Git-Status"
 
-#: src/features/settings/constants.ts:571
+#: src/features/settings/constants.ts:575
 msgid "Git, the hosting CLIs, commit messages and pull requests."
 msgstr "Git, die Hosting-CLIs, Commit-Nachrichten und Pull Requests."
 
@@ -6365,7 +6374,7 @@ msgstr "gofmt, gopls für Fehler und Definitionen und golangci-lint beim Speiche
 msgid "google-java-format and the Eclipse language server."
 msgstr "google-java-format und der Eclipse-Sprachserver."
 
-#: src/features/settings/constants.ts:790
+#: src/features/settings/constants.ts:794
 msgid "GPU acceleration"
 msgstr "GPU-Beschleunigung"
 
@@ -6389,7 +6398,7 @@ msgstr "Grün"
 msgid "Hand-off message"
 msgstr "Übergabenachricht"
 
-#: src/features/threads/components/chat-items.tsx:73
+#: src/features/threads/components/chat-items.tsx:80
 msgid "Hand-off sent to the new agent"
 msgstr "Übergabe an den neuen Agenten gesendet"
 
@@ -6417,8 +6426,8 @@ msgstr "Header"
 msgid "Headers, one per line: Authorization: Bearer …"
 msgstr "Header, einer pro Zeile: Authorization: Bearer …"
 
-#: src/features/settings/constants.ts:1139
-#: src/features/settings/constants.ts:1145
+#: src/features/settings/constants.ts:1143
+#: src/features/settings/constants.ts:1149
 msgid "Heavy"
 msgstr "Schwer"
 
@@ -6457,7 +6466,7 @@ msgstr "Werte verbergen"
 
 #: src/features/editor/components/diff-editor.tsx:149
 #: src/features/editor/components/diff-editor.tsx:154
-#: src/features/settings/constants.ts:695
+#: src/features/settings/constants.ts:699
 msgid "Hide whitespace changes"
 msgstr "Leerraumänderungen ausblenden"
 
@@ -6470,7 +6479,7 @@ msgstr "Hoch"
 msgid "History"
 msgstr "Verlauf"
 
-#: src/features/settings/constants.ts:802
+#: src/features/settings/constants.ts:806
 msgid "history suggestions autosuggest clear commands zsh bash copy paste select right click clipboard osc 52 tmux option alt meta scroll speed scrollback gpu webgl renderer bold bright"
 msgstr "verlauf vorschläge befehle löschen kopieren einfügen markieren rechtsklick zwischenablage wahltaste scrollen geschwindigkeit zeilen grafikkarte fett hell"
 
@@ -6482,7 +6491,7 @@ msgstr "⌘Q halten"
 msgid "Hold ⌘Q to quit"
 msgstr "⌘Q halten zum Beenden"
 
-#: src/features/settings/constants.ts:855
+#: src/features/settings/constants.ts:859
 msgid "Holding ⌘Q for a second keeps a stray press from closing every running thread."
 msgstr "Wenn du ⌘Q eine Sekunde gedrückt hältst, schließt ein versehentlicher Tastendruck nicht alle laufenden Threads."
 
@@ -6559,27 +6568,27 @@ msgstr "Hover-Infos, Fehler und Gehe zu Definition sind aus: {name} braucht Node
 msgid "Hovered row"
 msgstr "Überfahrene Zeile"
 
-#: src/features/settings/constants.ts:684
+#: src/features/settings/constants.ts:688
 msgid "How changes read in diff tabs and in a turn’s changed files."
 msgstr "Wie Änderungen in Diff-Tabs und in den geänderten Dateien eines Turns aussehen."
 
-#: src/features/settings/constants.ts:922
+#: src/features/settings/constants.ts:926
 msgid "How clock times show across the app: threads, snooze, usage resets and automations."
 msgstr "Wie Uhrzeiten in der App angezeigt werden: Threads, Zurückstellen, Nutzungs-Resets und Automatisierungen."
 
-#: src/features/settings/constants.ts:441
+#: src/features/settings/constants.ts:445
 msgid "How deep sub-threads nest. At 2, a sub-thread can start its own sub-threads, and theirs cannot start more."
 msgstr "Wie tief Sub-Threads verschachtelt werden. Bei 2 kann ein Sub-Thread eigene Sub-Threads starten, deren Sub-Threads aber keine weiteren."
 
-#: src/features/settings/constants.ts:773
+#: src/features/settings/constants.ts:777
 msgid "How far the mouse wheel or trackpad scrolls."
 msgstr "Wie weit Mausrad oder Trackpad scrollen."
 
-#: src/features/settings/constants.ts:1070
+#: src/features/settings/constants.ts:1074
 msgid "How long the speech model stays in memory after dictation, so the next one starts at once."
 msgstr "Wie lange das Sprachmodell nach einem Diktat im Speicher bleibt, damit das nächste sofort startet."
 
-#: src/features/settings/constants.ts:1022
+#: src/features/settings/constants.ts:1026
 msgid "How loud the notification sound plays."
 msgstr "Wie laut der Benachrichtigungston spielt."
 
@@ -6587,7 +6596,7 @@ msgstr "Wie laut der Benachrichtigungston spielt."
 msgid "how many agents use the shared copy"
 msgstr "wie viele Agenten die geteilte Fassung nutzen"
 
-#: src/features/settings/constants.ts:435
+#: src/features/settings/constants.ts:439
 msgid "How many sub-threads one thread’s agent can run at the same time. More wait for a free slot."
 msgstr "Wie viele Sub-Threads der Agent eines Threads gleichzeitig laufen lassen kann. Weitere warten auf einen freien Platz."
 
@@ -6595,11 +6604,11 @@ msgstr "Wie viele Sub-Threads der Agent eines Threads gleichzeitig laufen lassen
 msgid "How much a new thread’s agent may do without asking."
 msgstr "Wie viel der Agent eines neuen Threads ohne Rückfrage tun darf."
 
-#: src/features/settings/constants.ts:370
+#: src/features/settings/constants.ts:374
 msgid "How much a new thread’s agent may do without asking. The statusline changes it per thread."
 msgstr "Wie viel der Agent eines neuen Threads ohne Rückfrage tun darf. Die Statuszeile ändert es pro Thread."
 
-#: src/features/settings/constants.ts:467
+#: src/features/settings/constants.ts:471
 msgid "How much of each account’s limits is left, and how the meters show it."
 msgstr "Wie viel von den Limits jedes Kontos übrig ist und wie die Anzeigen es zeigen."
 
@@ -6607,7 +6616,7 @@ msgstr "Wie viel von den Limits jedes Kontos übrig ist und wie die Anzeigen es 
 msgid "How much of the window has passed"
 msgstr "Wie viel des Zeitfensters vergangen ist"
 
-#: src/features/settings/constants.ts:865
+#: src/features/settings/constants.ts:869
 msgid "How the thread list shows when a thread was last active."
 msgstr "Wie die Thread-Liste anzeigt, wann ein Thread zuletzt aktiv war."
 
@@ -6619,7 +6628,7 @@ msgstr "So fragst du: Schreib <0>{mention}</0> in ein Issue, einen Pull Request 
 msgid "How to merge"
 msgstr "Wie gemergt wird"
 
-#: src/features/settings/constants.ts:910
+#: src/features/settings/constants.ts:914
 msgid "How wide the conversation and composer get."
 msgstr "Wie breit die Unterhaltung und das Nachrichtenfeld werden."
 
@@ -6632,7 +6641,7 @@ msgid "Icon"
 msgstr "Symbol"
 
 #: src/features/plugins/components/plugin-card.tsx:73
-#: src/features/settings/constants.ts:885
+#: src/features/settings/constants.ts:889
 msgid "Icon theme"
 msgstr "Symboldesign"
 
@@ -6646,7 +6655,7 @@ msgstr "Symboldesigns"
 msgid "Icons"
 msgstr "Symbole"
 
-#: src/features/settings/constants.ts:674
+#: src/features/settings/constants.ts:678
 msgid "IDE window sidebar"
 msgstr "Seitenleiste im IDE-Fenster"
 
@@ -6755,7 +6764,7 @@ msgstr "In"
 msgid "in {project}"
 msgstr "in {project}"
 
-#: src/features/settings/constants.ts:945
+#: src/features/settings/constants.ts:949
 msgid "In a Claude thread, a timer beside the composer counts down the minutes the prompt cache stays warm after a turn, while replying is cheapest."
 msgstr "In einem Claude-Thread zählt ein Timer neben dem Nachrichtenfeld die Minuten herunter, die der Prompt-Cache nach einem Durchlauf warm bleibt – solange ist Antworten am günstigsten."
 
@@ -6787,8 +6796,8 @@ msgstr "Im Simulator. Das Starten kann einen Moment dauern."
 msgid "In sync"
 msgstr "Synchron"
 
-#: src/features/settings/constants.ts:1005
-#: src/features/settings/constants.ts:1011
+#: src/features/settings/constants.ts:1009
+#: src/features/settings/constants.ts:1015
 msgid "In the app"
 msgstr "In der App"
 
@@ -6821,11 +6830,11 @@ msgstr "Im Terminal"
 msgid "In use"
 msgstr "In Verwendung"
 
-#: src/features/settings/constants.ts:1003
+#: src/features/settings/constants.ts:1007
 msgid "In-app toast"
 msgstr "Hinweis in der App"
 
-#: src/features/settings/constants.ts:422
+#: src/features/settings/constants.ts:426
 msgid "Inactivity does not settle a thread whose last reply you have not opened. Pinned threads never settle."
 msgstr "Inaktivität erledigt keinen Thread, dessen letzte Antwort du nicht geöffnet hast. Angeheftete Threads werden nie erledigt."
 
@@ -7035,11 +7044,11 @@ msgstr "Anweisungen"
 msgid "Interface"
 msgstr "Oberfläche"
 
-#: src/features/settings/constants.ts:891
+#: src/features/settings/constants.ts:895
 msgid "Interface font"
 msgstr "Schrift der Oberfläche"
 
-#: src/features/settings/constants.ts:897
+#: src/features/settings/constants.ts:901
 msgid "Interface font size"
 msgstr "Schriftgröße der Oberfläche"
 
@@ -7055,7 +7064,7 @@ msgstr "in {root}"
 msgid "iOS simulators"
 msgstr "iOS-Simulatoren"
 
-#: src/features/settings/constants.ts:807
+#: src/features/settings/constants.ts:811
 msgid "iOS simulators and Android emulators for you and your agents."
 msgstr "iOS-Simulatoren und Android-Emulatoren für dich und deine Agenten."
 
@@ -7241,7 +7250,7 @@ msgstr "JSON5 · nicht geprüft"
 msgid "Jump to prompt: {jumpTarget}"
 msgstr "Zum Prompt springen: {jumpTarget}"
 
-#: src/features/settings/constants.ts:753
+#: src/features/settings/constants.ts:757
 msgid "Jump to the bottom when typing"
 msgstr "Beim Tippen nach unten springen"
 
@@ -7258,7 +7267,7 @@ msgstr "Behalten"
 msgid "Keep it at the top of the project pickers."
 msgstr "Behalte es oben in den Projektauswahlen."
 
-#: src/features/settings/constants.ts:631
+#: src/features/settings/constants.ts:635
 msgid "Keep local main up to date"
 msgstr "Lokalen main aktuell halten"
 
@@ -7266,11 +7275,11 @@ msgstr "Lokalen main aktuell halten"
 msgid "Keep mine"
 msgstr "Meine behalten"
 
-#: src/features/settings/constants.ts:1069
+#: src/features/settings/constants.ts:1073
 msgid "Keep model loaded"
 msgstr "Modell geladen lassen"
 
-#: src/features/settings/constants.ts:859
+#: src/features/settings/constants.ts:863
 msgid "Keep this Mac awake while agents are working"
 msgstr "Diesen Mac wach halten, solange Agenten arbeiten"
 
@@ -7278,7 +7287,7 @@ msgstr "Diesen Mac wach halten, solange Agenten arbeiten"
 msgid "Keep this Mac awake while agents work"
 msgstr "Diesen Mac wach halten, solange Agenten arbeiten"
 
-#: src/features/settings/constants.ts:421
+#: src/features/settings/constants.ts:425
 msgid "Keep threads with unread replies"
 msgstr "Threads mit ungelesenen Antworten behalten"
 
@@ -7290,14 +7299,14 @@ msgstr "Behält jeden Commit und fügt einen Merge-Commit hinzu"
 msgid "Keeps every commit of the branch"
 msgstr "Behält jeden Commit des Branches"
 
-#: src/features/settings/constants.ts:1031
+#: src/features/settings/constants.ts:1035
 msgid "Keybindings"
 msgstr "Tastenkürzel"
 
-#: src/features/settings/constants.ts:767
-#: src/features/settings/constants.ts:774
-#: src/features/settings/constants.ts:780
-#: src/features/settings/constants.ts:786
+#: src/features/settings/constants.ts:771
+#: src/features/settings/constants.ts:778
+#: src/features/settings/constants.ts:784
+#: src/features/settings/constants.ts:790
 msgid "Keyboard and scrolling"
 msgstr "Tastatur und Scrollen"
 
@@ -7309,7 +7318,7 @@ msgstr "Tastenkürzel"
 msgid "Keyboard Shortcuts"
 msgstr "Tastenkürzel"
 
-#: src/features/settings/constants.ts:1037
+#: src/features/settings/constants.ts:1041
 msgid "keyboard shortcuts keys hotkeys bindings command palette"
 msgstr "tastenkürzel tastaturkürzel shortcuts keyboard shortcuts tasten keys hotkeys belegung bindings befehlspalette command palette"
 
@@ -7347,12 +7356,12 @@ msgstr "Labels"
 msgid "Labels updated"
 msgstr "Labels aktualisiert"
 
-#: src/features/settings/constants.ts:915
-#: src/features/settings/constants.ts:1048
+#: src/features/settings/constants.ts:919
+#: src/features/settings/constants.ts:1052
 msgid "Language"
 msgstr "Sprache"
 
-#: src/features/settings/constants.ts:669
+#: src/features/settings/constants.ts:673
 msgid "Language features"
 msgstr "Sprachfunktionen"
 
@@ -7440,11 +7449,11 @@ msgstr "Weggelassen"
 msgid "Left Sidebar"
 msgstr "Linke Seitenleiste"
 
-#: src/features/settings/constants.ts:759
+#: src/features/settings/constants.ts:763
 msgid "Let programs copy to the clipboard"
 msgstr "Programme in die Zwischenablage kopieren lassen"
 
-#: src/features/settings/constants.ts:246
+#: src/features/settings/constants.ts:250
 msgid "Lets the phone app reach this computer over the network."
 msgstr "Lässt die Telefon-App diesen Computer über das Netzwerk erreichen."
 
@@ -7452,7 +7461,7 @@ msgstr "Lässt die Telefon-App diesen Computer über das Netzwerk erreichen."
 msgid "Licenses"
 msgstr "Lizenzen"
 
-#: src/features/settings/constants.ts:1121
+#: src/features/settings/constants.ts:1125
 #: src/features/themes/components/theme-editor-dialog.tsx:163
 #: src/features/themes/components/theme-picker.tsx:60
 msgid "Light"
@@ -7470,7 +7479,7 @@ msgstr "Limits, die die Anbieter für jedes Konto melden. Der Strich zeigt, wie 
 msgid "Line {lines}"
 msgstr "Zeile {lines}"
 
-#: src/features/settings/constants.ts:705
+#: src/features/settings/constants.ts:709
 msgid "Line numbers"
 msgstr "Zeilennummern"
 
@@ -7484,7 +7493,7 @@ msgstr "Linear"
 msgid "Lines {lines}"
 msgstr "Zeilen {lines}"
 
-#: src/features/settings/constants.ts:785
+#: src/features/settings/constants.ts:789
 msgid "Lines kept above the screen in each terminal. Applies to new output; more lines use more memory."
 msgstr "Zeilen, die in jedem Terminal oberhalb des Bildschirms erhalten bleiben. Gilt für neue Ausgabe; mehr Zeilen brauchen mehr Speicher."
 
@@ -7594,7 +7603,7 @@ msgstr "Wird geladen…"
 msgid "Local"
 msgstr "Lokal"
 
-#: src/features/settings/constants.ts:243
+#: src/features/settings/constants.ts:247
 msgid "Local network"
 msgstr "Lokales Netzwerk"
 
@@ -7765,7 +7774,7 @@ msgstr "Mittel"
 
 #: src/features/memory/components/memory-header.tsx:19
 #: src/features/memory/components/project-memory-group.tsx:26
-#: src/features/settings/constants.ts:487
+#: src/features/settings/constants.ts:491
 #: src/features/shell/constants.ts:67
 #: src/features/sidebar/constants.ts:76
 msgid "Memory"
@@ -7797,7 +7806,7 @@ msgstr "Speicher von Mood Code, Agenten und Terminals"
 msgid "Memory vault folder"
 msgstr "Gedächtnis-Vault-Ordner"
 
-#: src/features/settings/constants.ts:493
+#: src/features/settings/constants.ts:497
 msgid "memory vault notes remember curator labels obsidian"
 msgstr "gedächtnis memory vault notizen notes merken remember curator labels obsidian"
 
@@ -7866,7 +7875,7 @@ msgstr "In „{title}“ zusammengeführt"
 msgid "Merged into {base}"
 msgstr "In {base} gemergt"
 
-#: src/features/settings/constants.ts:549
+#: src/features/settings/constants.ts:553
 msgid "Merged into the default branch, here or on the remote. Checked at launch and every hour."
 msgstr "In den Standard-Branch gemergt, hier oder auf dem Remote. Geprüft beim Start und jede Stunde."
 
@@ -7891,12 +7900,12 @@ msgstr "Nachricht (⌘↵ zum Committen)"
 msgid "Message {name}"
 msgstr "{name} schreiben"
 
-#: src/features/settings/constants.ts:601
+#: src/features/settings/constants.ts:605
 msgid "Message style"
 msgstr "Nachrichtenstil"
 
 #: src/features/settings/constants.ts:227
-#: src/features/settings/constants.ts:1053
+#: src/features/settings/constants.ts:1057
 msgid "Microphone"
 msgstr "Mikrofon"
 
@@ -7905,8 +7914,8 @@ msgstr "Mikrofon"
 msgid "Microphone {0}"
 msgstr "Mikrofon {0}"
 
-#: src/features/settings/constants.ts:1127
-#: src/features/settings/constants.ts:1133
+#: src/features/settings/constants.ts:1131
+#: src/features/settings/constants.ts:1137
 msgid "Mid"
 msgstr "Mittel"
 
@@ -8144,10 +8153,10 @@ msgstr "am meisten Platz im 5-Stunden-Fenster, {left} % übrig"
 msgid "most usage left of the {provider} accounts"
 msgstr "die meiste verbleibende Nutzung der {provider}-Konten"
 
-#: src/features/settings/constants.ts:743
-#: src/features/settings/constants.ts:749
-#: src/features/settings/constants.ts:755
-#: src/features/settings/constants.ts:761
+#: src/features/settings/constants.ts:747
+#: src/features/settings/constants.ts:753
+#: src/features/settings/constants.ts:759
+#: src/features/settings/constants.ts:765
 msgid "Mouse and clipboard"
 msgstr "Maus und Zwischenablage"
 
@@ -8286,7 +8295,7 @@ msgid "Needs approval: {tool}"
 msgstr "Braucht Genehmigung: {tool}"
 
 #: src/features/inbox/utils.ts:40
-#: src/features/settings/constants.ts:967
+#: src/features/settings/constants.ts:971
 #: src/features/threads/components/needs-approval-badge.tsx:22
 msgid "Needs input"
 msgstr "Eingabe nötig"
@@ -8324,7 +8333,7 @@ msgstr "Braucht dich"
 msgid "Neutral"
 msgstr "Neutral"
 
-#: src/features/settings/constants.ts:1152
+#: src/features/settings/constants.ts:1156
 msgid "Never"
 msgstr "Nie"
 
@@ -8409,7 +8418,7 @@ msgstr "Neue Notiz"
 msgid "New note in {name}"
 msgstr "Neue Notiz in {name}"
 
-#: src/features/settings/constants.ts:608
+#: src/features/settings/constants.ts:612
 msgid "New pull requests open as drafts, so nobody is asked to review them yet."
 msgstr "Neue Pull Requests starten als Entwurf, damit noch niemand um ein Review gebeten wird."
 
@@ -8469,15 +8478,15 @@ msgid "New Thread Without Project"
 msgstr "Neuer Thread ohne Projekt"
 
 #: src/features/settings/components/project-page.tsx:135
-#: src/features/settings/constants.ts:353
-#: src/features/settings/constants.ts:359
-#: src/features/settings/constants.ts:365
-#: src/features/settings/constants.ts:372
-#: src/features/settings/constants.ts:378
+#: src/features/settings/constants.ts:357
+#: src/features/settings/constants.ts:363
+#: src/features/settings/constants.ts:369
+#: src/features/settings/constants.ts:376
+#: src/features/settings/constants.ts:382
 msgid "New threads"
 msgstr "Neue Threads"
 
-#: src/features/settings/constants.ts:814
+#: src/features/settings/constants.ts:818
 msgid "New threads get tools to boot a simulator, launch apps, tap, type, read the screen and take screenshots. The device still opens in its own window."
 msgstr "Neue Threads bekommen Werkzeuge, um einen Simulator zu starten, Apps zu öffnen, zu tippen, Text einzugeben, den Bildschirm zu lesen und Bildschirmfotos zu machen. Das Gerät öffnet sich weiter in einem eigenen Fenster."
 
@@ -8500,9 +8509,9 @@ msgstr "Neuer Worktree"
 msgid "New worktree from {base}, made on the first send"
 msgstr "Neuer Worktree von {base}, erstellt beim ersten Senden"
 
-#: src/features/settings/constants.ts:526
-#: src/features/settings/constants.ts:532
-#: src/features/settings/constants.ts:538
+#: src/features/settings/constants.ts:530
+#: src/features/settings/constants.ts:536
+#: src/features/settings/constants.ts:542
 msgid "New worktrees"
 msgstr "Neue Worktrees"
 
@@ -8925,7 +8934,7 @@ msgstr "Noch keine Skills. Installiere einen von einem Link oder erstelle einen 
 msgid "No sub-threads"
 msgstr "Keine Sub-Threads"
 
-#: src/features/settings/constants.ts:992
+#: src/features/settings/constants.ts:996
 msgid "No system notification while the Mood Code window is focused."
 msgstr "Keine Systembenachrichtigung, solange das Mood Code-Fenster aktiv ist."
 
@@ -9090,7 +9099,7 @@ msgstr "Noch nicht erstellt"
 msgid "Not enough room"
 msgstr "Nicht genug Platz"
 
-#: src/features/settings/constants.ts:997
+#: src/features/settings/constants.ts:1001
 msgid "Not for the thread I’m looking at"
 msgstr "Nicht für den Thread, den ich gerade ansehe"
 
@@ -9165,7 +9174,7 @@ msgstr "Nicht angemeldet"
 msgid "Not signed in. Open Settings to sign in."
 msgstr "Nicht angemeldet. Öffne die Einstellungen, um dich anzumelden."
 
-#: src/features/settings/constants.ts:543
+#: src/features/settings/constants.ts:547
 msgid "Not while another thread uses it. A worktree with uncommitted changes is never deleted, and its branch is always kept."
 msgstr "Nicht, solange ein anderer Thread ihn nutzt. Ein Worktree mit nicht committeten Änderungen wird nie gelöscht, und sein Branch bleibt immer erhalten."
 
@@ -9182,7 +9191,7 @@ msgstr "Notizen"
 msgid "Notes about you and your projects that agents read"
 msgstr "Notizen über dich und deine Projekte, die Agents lesen"
 
-#: src/features/settings/constants.ts:488
+#: src/features/settings/constants.ts:492
 msgid "Notes about you and your projects that agents read by their labels."
 msgstr "Notizen über dich und deine Projekte, die Agenten anhand ihrer Labels lesen."
 
@@ -9234,7 +9243,7 @@ msgstr "Nichts wartet auf dich. Freigaben und Fragen von {name} und seinen Worke
 msgid "Nothing yet. Requests, dropped requests, trigger runs and replies show here."
 msgstr "Noch nichts. Anfragen, verworfene Anfragen, Trigger-Läufe und Antworten erscheinen hier."
 
-#: src/features/settings/constants.ts:954
+#: src/features/settings/constants.ts:958
 msgid "Notifications"
 msgstr "Benachrichtigungen"
 
@@ -9242,15 +9251,15 @@ msgstr "Benachrichtigungen"
 msgid "Notifications are working."
 msgstr "Benachrichtigungen funktionieren."
 
-#: src/features/settings/constants.ts:1027
+#: src/features/settings/constants.ts:1031
 msgid "notifications notify alerts banner system finished done failed error approval question needs input usage limit terminal bell focus background sound volume test dock badge toast"
 msgstr "benachrichtigungen notifications mitteilungen alerts banner system fertig finished done fehlgeschlagen failed fehler error genehmigung approval frage question eingabe needs input nutzungslimit usage limit terminal glocke bell fokus focus hintergrund background ton sound lautstärke volume test dock kennzeichen badge hinweis toast"
 
-#: src/features/settings/constants.ts:963
-#: src/features/settings/constants.ts:969
-#: src/features/settings/constants.ts:975
-#: src/features/settings/constants.ts:981
-#: src/features/settings/constants.ts:987
+#: src/features/settings/constants.ts:967
+#: src/features/settings/constants.ts:973
+#: src/features/settings/constants.ts:979
+#: src/features/settings/constants.ts:985
+#: src/features/settings/constants.ts:991
 msgid "Notify me when"
 msgstr "Benachrichtige mich, wenn"
 
@@ -9271,7 +9280,7 @@ msgstr "Aus"
 msgid "off · kept by Mood Code"
 msgstr "aus · von Mood Code aufbewahrt"
 
-#: src/features/settings/constants.ts:590
+#: src/features/settings/constants.ts:594
 msgid "Offers to check out a feature branch first when you commit on main or the remote’s default branch."
 msgstr "Bietet an, zuerst einen Feature-Branch auszuchecken, wenn du auf main oder dem Standard-Branch des Remotes committest."
 
@@ -9363,7 +9372,7 @@ msgstr "Nur Personen auf Wer fragen darf; andere Erwähnungen werden verworfen, 
 msgid "Only people who can triage the repository can add labels."
 msgstr "Nur wer im Repository triagieren darf, kann Labels setzen."
 
-#: src/features/settings/constants.ts:991
+#: src/features/settings/constants.ts:995
 msgid "Only when Mood Code is in the background"
 msgstr "Nur wenn Mood Code im Hintergrund ist"
 
@@ -9531,7 +9540,7 @@ msgstr "Einstellungen → Anbieter öffnen"
 msgid "Open simulator"
 msgstr "Simulator öffnen"
 
-#: src/features/settings/constants.ts:818
+#: src/features/settings/constants.ts:822
 msgid "Open simulator button in the panel toggles"
 msgstr "Simulator-Taste bei den Panel-Schaltern"
 
@@ -9551,7 +9560,7 @@ msgstr "Systemeinstellungen öffnen"
 msgid "Open terminal"
 msgstr "Terminal öffnen"
 
-#: src/features/settings/constants.ts:625
+#: src/features/settings/constants.ts:629
 msgid "Open the pull request in the browser"
 msgstr "Pull Request im Browser öffnen"
 
@@ -9644,7 +9653,7 @@ msgstr "Option {position}: Einheit"
 msgid "Option {position}: when"
 msgstr "Option {position}: Zeitpunkt"
 
-#: src/features/settings/constants.ts:765
+#: src/features/settings/constants.ts:769
 msgid "Option as Alt"
 msgstr "Wahltaste als Alt"
 
@@ -9692,7 +9701,7 @@ msgstr "Andere Apps"
 msgid "Other computer"
 msgstr "Anderer Computer"
 
-#: src/features/settings/constants.ts:1090
+#: src/features/settings/constants.ts:1094
 msgid "Other computers this Mac runs threads and terminals on."
 msgstr "Andere Computer, auf denen dieser Mac Threads und Terminals ausführt."
 
@@ -9817,11 +9826,11 @@ msgstr "Kopplungslink kopiert"
 msgid "Pairing QR code"
 msgstr "QR-Code zum Koppeln"
 
-#: src/features/settings/constants.ts:1131
+#: src/features/settings/constants.ts:1135
 msgid "Parakeet TDT v2"
 msgstr "Parakeet TDT v2"
 
-#: src/features/settings/constants.ts:1143
+#: src/features/settings/constants.ts:1147
 msgid "Parakeet TDT v3"
 msgstr "Parakeet TDT v3"
 
@@ -9837,7 +9846,7 @@ msgstr "Bestanden"
 msgid "Passed for today"
 msgstr "Für heute vorbei"
 
-#: src/features/settings/constants.ts:602
+#: src/features/settings/constants.ts:606
 msgid "Passed to the model that writes commit messages. Leave empty for conventional commits."
 msgstr "Wird an das Modell übergeben, das Commit-Nachrichten schreibt. Leer lassen für Conventional Commits."
 
@@ -9856,7 +9865,7 @@ msgstr "Einsetzen"
 msgid "Paste file"
 msgstr "Datei einsetzen"
 
-#: src/features/settings/constants.ts:748
+#: src/features/settings/constants.ts:752
 msgid "Paste the clipboard with a right click. ⌃-click still opens the menu."
 msgstr "Die Zwischenablage mit einem Rechtsklick einfügen. ⌃-Klick öffnet weiterhin das Menü."
 
@@ -9927,7 +9936,7 @@ msgstr "Man erwähnt ihn als @{handle}."
 msgid "Per day"
 msgstr "Pro Tag"
 
-#: src/features/settings/constants.ts:474
+#: src/features/settings/constants.ts:478
 msgid "Percent of each limit left, or percent used."
 msgstr "Prozent des jeweils verbleibenden Limits oder Prozent der Nutzung."
 
@@ -9937,13 +9946,13 @@ msgid "Period"
 msgstr "Punkt"
 
 #: src/features/composer/components/access-picker.tsx:82
-#: src/features/settings/constants.ts:497
+#: src/features/settings/constants.ts:501
 msgid "Permissions"
 msgstr "Berechtigungen"
 
-#: src/features/settings/constants.ts:503
-msgid "permissions privacy security microphone camera screen recording accessibility full disk access automation local network firewall developer mode symlinks kvm emulator portal grant allow"
-msgstr "berechtigungen datenschutz sicherheit mikrofon kamera bildschirmaufnahme bedienungshilfen festplattenvollzugriff automation lokales netzwerk firewall entwicklermodus symlinks emulator erlauben"
+#: src/features/settings/constants.ts:507
+msgid "permissions privacy security microphone camera screen recording accessibility files folders documents desktop downloads terminal full disk access automation local network firewall developer mode symlinks kvm emulator portal grant allow"
+msgstr "berechtigungen datenschutz sicherheit mikrofon kamera bildschirmaufnahme bedienungshilfen dateien ordner dokumente schreibtisch downloads terminal festplattenvollzugriff automation lokales netzwerk firewall entwicklermodus symlinks emulator erlauben"
 
 #: src/features/composer/components/access-picker.tsx:51
 msgid "Permissions: {currentLabel}"
@@ -10074,7 +10083,7 @@ msgstr "Nur Text"
 msgid "Play"
 msgstr "Abspielen"
 
-#: src/features/settings/constants.ts:1016
+#: src/features/settings/constants.ts:1020
 msgid "Plays with each system notification."
 msgstr "Spielt bei jeder Systembenachrichtigung."
 
@@ -10180,7 +10189,7 @@ msgstr "Primär"
 msgid "Processed tokens"
 msgstr "Verarbeitete Tokens"
 
-#: src/features/settings/constants.ts:760
+#: src/features/settings/constants.ts:764
 msgid "Programs such as tmux, Neovim and ones over SSH can set the clipboard (OSC 52). They can never read it."
 msgstr "Programme wie tmux, Neovim und solche über SSH können die Zwischenablage setzen (OSC 52). Lesen können sie sie nie."
 
@@ -10191,7 +10200,7 @@ msgstr "Programme wie tmux, Neovim und solche über SSH können die Zwischenabla
 #: src/features/new-thread/components/project-list.tsx:85
 #: src/features/right-sidebar/components/right-sidebar.tsx:54
 #: src/features/settings/components/project-page.tsx:82
-#: src/features/settings/constants.ts:376
+#: src/features/settings/constants.ts:380
 #: src/features/skills/components/install-dialog.tsx:202
 #: src/features/threads/components/thread-composer.tsx:145
 msgid "Project"
@@ -10223,7 +10232,7 @@ msgstr "Projektnotizen"
 msgid "Project options"
 msgstr "Projektoptionen"
 
-#: src/features/settings/constants.ts:513
+#: src/features/settings/constants.ts:517
 msgid "project rename icon image pin archive remove scripts defaults folder"
 msgstr "projekt project umbenennen rename symbol icon bild image anheften pin archiv archivieren archive entfernen remove skripte scripts standard defaults ordner folder"
 
@@ -10245,7 +10254,7 @@ msgstr "Projektansichten"
 #: src/features/pull-requests/components/pr-toolbar.tsx:258
 #: src/features/right-sidebar/components/location-picker.tsx:177
 #: src/features/settings/components/new-thread-project-select.tsx:49
-#: src/features/settings/constants.ts:507
+#: src/features/settings/constants.ts:511
 #: src/features/sidebar/components/project-filter.tsx:123
 #: src/features/sidebar/components/rail-projects.tsx:68
 #: src/features/sidebar/components/rail-projects.tsx:71
@@ -10261,11 +10270,11 @@ msgstr "Projekte auf diesem Mac"
 msgid "Prompt"
 msgstr "Prompt"
 
-#: src/features/settings/constants.ts:946
+#: src/features/settings/constants.ts:950
 msgid "Prompt cache"
 msgstr "Prompt-Cache"
 
-#: src/features/settings/constants.ts:944
+#: src/features/settings/constants.ts:948
 msgid "Prompt cache countdown"
 msgstr "Prompt-Cache-Countdown"
 
@@ -10300,11 +10309,11 @@ msgid "Provider instances"
 msgstr "Anbieter-Instanzen"
 
 #: src/features/models/components/picker-rail.tsx:29
-#: src/features/settings/constants.ts:456
+#: src/features/settings/constants.ts:460
 msgid "Providers"
 msgstr "Anbieter"
 
-#: src/features/settings/constants.ts:462
+#: src/features/settings/constants.ts:466
 msgid "providers instance account usage limits plan sign in claude codex opencode gemini muse models binary config environment"
 msgstr "anbieter providers instanz instance konto account nutzung usage limits limit plan abo anmelden sign in claude codex opencode gemini muse modelle models binary programm config konfiguration umgebung environment"
 
@@ -10345,10 +10354,10 @@ msgstr "Pull Request wieder geöffnet"
 #: src/features/pull-requests/components/pr-toolbar.tsx:164
 #: src/features/pull-requests/components/pull-requests-button.tsx:13
 #: src/features/pull-requests/components/pull-requests-button.tsx:16
-#: src/features/settings/constants.ts:609
-#: src/features/settings/constants.ts:615
-#: src/features/settings/constants.ts:621
-#: src/features/settings/constants.ts:627
+#: src/features/settings/constants.ts:613
+#: src/features/settings/constants.ts:619
+#: src/features/settings/constants.ts:625
+#: src/features/settings/constants.ts:631
 #: src/features/shell/constants.ts:83
 #: src/features/sidebar/constants.ts:103
 #: src/features/threads/components/thread-actions-menu.tsx:201
@@ -10388,7 +10397,7 @@ msgstr "Auf {target} gepusht, aber gh konnte den Pull Request nicht öffnen: {re
 msgid "Pushing…"
 msgstr "Push läuft…"
 
-#: src/features/settings/constants.ts:537
+#: src/features/settings/constants.ts:541
 msgid "Put before each new worktree branch, as in mood/fix-login. Leave empty for none."
 msgstr "Steht vor jedem neuen Worktree-Branch, wie in mood/fix-login. Leer lassen für keins."
 
@@ -10405,7 +10414,7 @@ msgstr "Frage"
 msgid "Question {position}"
 msgstr "Frage {position}"
 
-#: src/features/threads/components/chat-items.tsx:153
+#: src/features/threads/components/chat-items.tsx:160
 #: src/features/threads/components/request-panel.tsx:186
 msgid "Questions"
 msgstr "Fragen"
@@ -10430,8 +10439,8 @@ msgstr "Wartend"
 msgid "Queued prompt"
 msgstr "Prompt in Warteschlange"
 
-#: src/features/settings/constants.ts:993
-#: src/features/settings/constants.ts:999
+#: src/features/settings/constants.ts:997
+#: src/features/settings/constants.ts:1003
 msgid "Quiet rules"
 msgstr "Ruheregeln"
 
@@ -10445,7 +10454,7 @@ msgstr "Beenden"
 msgid "Quit Mood Code?"
 msgstr "Mood Code beenden?"
 
-#: src/features/settings/constants.ts:854
+#: src/features/settings/constants.ts:858
 msgid "Quit with ⌘Q"
 msgstr "Mit ⌘Q beenden"
 
@@ -10875,8 +10884,8 @@ msgstr "Umbenennen…"
 msgid "renamed"
 msgstr "umbenannt"
 
-#: src/features/settings/constants.ts:792
-#: src/features/settings/constants.ts:798
+#: src/features/settings/constants.ts:796
+#: src/features/settings/constants.ts:802
 msgid "Rendering"
 msgstr "Darstellung"
 
@@ -11058,14 +11067,14 @@ msgstr "Wiederherstellen"
 msgid "Restore defaults"
 msgstr "Standard wiederherstellen"
 
-#: src/features/threads/components/chat-transcript.tsx:266
+#: src/features/threads/components/chat-transcript.tsx:269
 #: src/features/threads/components/rewind-dialog.tsx:68
 #: src/features/threads/components/rewind-dialog.tsx:97
 #: src/features/threads/components/rewind-dialog.tsx:102
 msgid "Restore files"
 msgstr "Dateien wiederherstellen"
 
-#: src/features/threads/components/chat-transcript.tsx:244
+#: src/features/threads/components/chat-transcript.tsx:247
 msgid "Restore files to before this prompt"
 msgstr "Dateien auf den Stand vor diesem Prompt zurücksetzen"
 
@@ -11095,7 +11104,7 @@ msgstr "Ergebnis"
 msgid "Resume"
 msgstr "Fortsetzen"
 
-#: src/features/settings/constants.ts:396
+#: src/features/settings/constants.ts:400
 msgid "Resume after usage limits"
 msgstr "Nach Nutzungslimits fortsetzen"
 
@@ -11221,13 +11230,13 @@ msgstr "Widerrufen"
 msgid "Revoke {0}?"
 msgstr "{0} widerrufen?"
 
-#: src/features/threads/components/chat-transcript.tsx:247
-#: src/features/threads/components/chat-transcript.tsx:266
+#: src/features/threads/components/chat-transcript.tsx:250
+#: src/features/threads/components/chat-transcript.tsx:269
 #: src/features/threads/components/rewind-dialog.tsx:115
 msgid "Rewind"
 msgstr "Zurückspulen"
 
-#: src/features/threads/components/chat-transcript.tsx:246
+#: src/features/threads/components/chat-transcript.tsx:249
 msgid "Rewind and restore files"
 msgstr "Zurückspulen und Dateien wiederherstellen"
 
@@ -11257,7 +11266,7 @@ msgstr "Rechte Wahltaste"
 msgid "Right Sidebar"
 msgstr "Rechte Seitenleiste"
 
-#: src/features/settings/constants.ts:747
+#: src/features/settings/constants.ts:751
 msgid "Right-click pastes"
 msgstr "Rechtsklick fügt ein"
 
@@ -11350,7 +11359,7 @@ msgstr "Führe das in einem Terminal aus und prüfe dann erneut."
 msgid "Run threads on another computer with Mood Code, from this window."
 msgstr "Führe Threads auf einem anderen Computer mit Mood Code aus, direkt aus diesem Fenster."
 
-#: src/features/settings/constants.ts:1064
+#: src/features/settings/constants.ts:1068
 msgid "Run Whisper models on the graphics card. Turn off if dictation freezes the computer."
 msgstr "Whisper-Modelle auf der Grafikkarte ausführen. Schalte es aus, wenn das Diktat den Computer einfrieren lässt."
 
@@ -11533,7 +11542,7 @@ msgstr "Beschreibe in SOUL.md, wer {name} ist"
 msgid "scalafmt, and Metals installed with Coursier."
 msgstr "scalafmt und Metals, mit Coursier installiert."
 
-#: src/features/settings/constants.ts:898
+#: src/features/settings/constants.ts:902
 msgid "Scales text and spacing across the app."
 msgstr "Skaliert Text und Abstände in der ganzen App."
 
@@ -11567,7 +11576,7 @@ msgstr "Bereich"
 msgid "scratch folder"
 msgstr "Scratch-Ordner"
 
-#: src/features/settings/constants.ts:252
+#: src/features/settings/constants.ts:256
 msgid "Screen capture"
 msgstr "Bildschirmaufnahme"
 
@@ -11603,11 +11612,11 @@ msgstr "Skripte gehören zu einem Projekt"
 msgid "Scripts of {name}"
 msgstr "Skripte von {name}"
 
-#: src/features/settings/constants.ts:772
+#: src/features/settings/constants.ts:776
 msgid "Scroll speed"
 msgstr "Scrollgeschwindigkeit"
 
-#: src/features/settings/constants.ts:779
+#: src/features/settings/constants.ts:783
 msgid "Scroll speed while ⌥ is held."
 msgstr "Scrollgeschwindigkeit, während ⌥ gedrückt ist."
 
@@ -11619,7 +11628,7 @@ msgstr "Zum Ende scrollen"
 msgid "Scroll to start"
 msgstr "Zum Anfang scrollen"
 
-#: src/features/settings/constants.ts:784
+#: src/features/settings/constants.ts:788
 msgid "Scrollback"
 msgstr "Verlauf"
 
@@ -11786,7 +11795,7 @@ msgstr "Threads durchsuchen"
 msgid "Search, or label:bug"
 msgstr "Suchen, oder label:bug"
 
-#: src/features/threads/tool-runs.ts:230
+#: src/features/threads/tool-runs.ts:261
 msgid "searching"
 msgstr "sucht"
 
@@ -11830,7 +11839,7 @@ msgstr "Alle Vorkommen auswählen"
 msgid "Select for import"
 msgstr "Zum Import auswählen"
 
-#: src/features/settings/constants.ts:742
+#: src/features/settings/constants.ts:746
 msgid "Selecting text copies it to the clipboard."
 msgstr "Markierter Text wird in die Zwischenablage kopiert."
 
@@ -11861,7 +11870,7 @@ msgstr "Sende einen Prompt, bevor du diesen Thread forkst"
 msgid "Send answer"
 msgstr "Antwort senden"
 
-#: src/features/settings/constants.ts:950
+#: src/features/settings/constants.ts:954
 msgid "send enter composer tools transcript cache timer countdown"
 msgstr "senden send enter nachrichtenfeld composer tools werkzeuge verlauf transcript cache timer countdown"
 
@@ -11889,11 +11898,11 @@ msgstr "An den Agenten senden"
 msgid "Send to thread"
 msgstr "An Thread senden"
 
-#: src/features/settings/constants.ts:936
+#: src/features/settings/constants.ts:940
 msgid "Send with"
 msgstr "Senden mit"
 
-#: src/features/settings/constants.ts:932
+#: src/features/settings/constants.ts:936
 msgid "Sending, tool calls and the prompt cache in a thread."
 msgstr "Senden, Tool-Aufrufe und der Prompt-Cache in einem Thread."
 
@@ -11913,16 +11922,16 @@ msgstr "Wird nach einer Zeile mit dem Ereignis gesendet; diese werden ausgefüll
 msgid "Sent as written, after a line naming the trigger and the time it was due."
 msgstr "Wird so gesendet, wie es hier steht, nach einer Zeile mit dem Auslöser und der fälligen Zeit."
 
-#: src/features/threads/components/chat-transcript.tsx:94
+#: src/features/threads/components/chat-transcript.tsx:95
 msgid "Sent before forking was supported"
 msgstr "Gesendet, bevor Forken unterstützt wurde"
 
-#: src/features/threads/components/chat-transcript.tsx:89
+#: src/features/threads/components/chat-transcript.tsx:90
 msgid "Sent before rewinding was supported"
 msgstr "Gesendet, bevor Zurückspulen unterstützt wurde"
 
-#: src/features/threads/components/chat-transcript.tsx:88
-#: src/features/threads/components/chat-transcript.tsx:93
+#: src/features/threads/components/chat-transcript.tsx:89
+#: src/features/threads/components/chat-transcript.tsx:94
 msgid "Sent to the agent this thread had before a hand-off"
 msgstr "An den Agenten gesendet, den dieser Thread vor einer Übergabe hatte"
 
@@ -12015,11 +12024,11 @@ msgstr "Einstellungen…"
 msgid "Settle"
 msgstr "Erledigen"
 
-#: src/features/settings/constants.ts:428
+#: src/features/settings/constants.ts:432
 msgid "Settle automation runs automatically when they finish"
 msgstr "Automatisierungsläufe nach dem Ende automatisch erledigen"
 
-#: src/features/settings/constants.ts:409
+#: src/features/settings/constants.ts:413
 msgid "Settle threads with no activity and no running turn, at launch and every hour."
 msgstr "Threads ohne Aktivität und ohne laufenden Durchlauf beim Start und stündlich erledigen."
 
@@ -12027,10 +12036,10 @@ msgstr "Threads ohne Aktivität und ohne laufenden Durchlauf beim Start und stü
 msgid "Settled"
 msgstr "Erledigt"
 
-#: src/features/settings/constants.ts:410
-#: src/features/settings/constants.ts:416
-#: src/features/settings/constants.ts:423
-#: src/features/settings/constants.ts:430
+#: src/features/settings/constants.ts:414
+#: src/features/settings/constants.ts:420
+#: src/features/settings/constants.ts:427
+#: src/features/settings/constants.ts:434
 msgid "Settling"
 msgstr "Erledigen"
 
@@ -12066,7 +12075,7 @@ msgstr "Geteilter Ordner"
 msgid "Shared instructions file ({main}) is missing"
 msgstr "Die geteilte Anweisungsdatei ({main}) fehlt"
 
-#: src/features/settings/constants.ts:731
+#: src/features/settings/constants.ts:735
 msgid "Shell"
 msgstr "Shell"
 
@@ -12116,7 +12125,7 @@ msgstr "Anzeigen"
 msgid "Show {hidden} more"
 msgstr "{hidden} weitere anzeigen"
 
-#: src/features/settings/constants.ts:1004
+#: src/features/settings/constants.ts:1008
 msgid "Show a toast when a thread you are not looking at finishes or needs you."
 msgstr "Zeigt einen Hinweis, wenn ein Thread, den du gerade nicht ansiehst, fertig ist oder dich braucht."
 
@@ -12137,7 +12146,7 @@ msgstr "Alle Befehle anzeigen"
 msgid "Show as"
 msgstr "Anzeigen als"
 
-#: src/features/settings/constants.ts:797
+#: src/features/settings/constants.ts:801
 msgid "Show bold text in the bright variant of its colour, as most terminals do."
 msgstr "Fetten Text in der hellen Variante seiner Farbe zeigen, wie die meisten Terminals."
 
@@ -12149,7 +12158,7 @@ msgstr "Nur geänderte zeigen"
 msgid "Show completions"
 msgstr "Vervollständigungen anzeigen"
 
-#: src/features/settings/constants.ts:691
+#: src/features/settings/constants.ts:695
 msgid "Show diffs side by side or inline. The toggle in the diff toolbar changes it per tab."
 msgstr "Diffs nebeneinander oder inline anzeigen. Der Schalter in der Diff-Leiste ändert es je Tab."
 
@@ -12192,7 +12201,7 @@ msgstr "Tastenkürzel anzeigen"
 msgid "Show less"
 msgstr "Weniger anzeigen"
 
-#: src/features/settings/constants.ts:706
+#: src/features/settings/constants.ts:710
 msgid "Show line numbers beside both sides of a diff."
 msgstr "Zeilennummern neben beiden Seiten eines Diffs anzeigen."
 
@@ -12200,7 +12209,7 @@ msgstr "Zeilennummern neben beiden Seiten eines Diffs anzeigen."
 msgid "Show more"
 msgstr "Mehr anzeigen"
 
-#: src/features/settings/constants.ts:478
+#: src/features/settings/constants.ts:482
 msgid "Show per-model weekly limits"
 msgstr "Wochenlimits pro Modell anzeigen"
 
@@ -12221,7 +12230,7 @@ msgstr "Terminal anzeigen"
 msgid "Show the whole list"
 msgstr "Ganze Liste zeigen"
 
-#: src/features/threads/tool-runs.ts:259
+#: src/features/threads/tool-runs.ts:290
 msgid "Show the work"
 msgstr "Arbeitsschritte anzeigen"
 
@@ -12229,7 +12238,7 @@ msgstr "Arbeitsschritte anzeigen"
 msgid "Show threads from"
 msgstr "Threads zeigen von"
 
-#: src/features/settings/constants.ts:473
+#: src/features/settings/constants.ts:477
 msgid "Show usage as"
 msgstr "Nutzung anzeigen als"
 
@@ -12372,7 +12381,7 @@ msgstr "Nutzungslimit simulieren (Entwicklung)"
 msgid "Simulator settings"
 msgstr "Simulator-Einstellungen"
 
-#: src/features/settings/constants.ts:806
+#: src/features/settings/constants.ts:810
 msgid "Simulators"
 msgstr "Simulatoren"
 
@@ -12380,7 +12389,7 @@ msgstr "Simulatoren"
 msgid "Simulators and tools that agents run with the camera."
 msgstr "Simulatoren und Werkzeuge, die Agenten mit der Kamera ausführen."
 
-#: src/features/settings/constants.ts:828
+#: src/features/settings/constants.ts:832
 msgid "simulators simulator emulators emulator mobile ios iphone ipad android avd virtual device xcode simctl adb sdk boot shut down erase cold boot agents agent-device tools tap screenshot"
 msgstr "simulatoren simulator emulatoren emulator mobil mobile ios iphone ipad android avd virtuelles gerät virtual device xcode simctl adb sdk starten boot herunterfahren shut down löschen erase kaltstart cold boot agents agent-device werkzeuge tools tippen tap bildschirmfoto screenshot"
 
@@ -12406,7 +12415,7 @@ msgstr "Skills von GitHub, skills.sh oder ein Link zu einer SKILL.md- oder .zip-
 msgid "Skills, instructions, hooks and MCPs"
 msgstr "Skills, Anweisungen, Hooks und MCPs"
 
-#: src/features/settings/constants.ts:998
+#: src/features/settings/constants.ts:1002
 msgid "Skip the thread or terminal shown in the window, even while you are in another app."
 msgstr "Lässt den Thread oder das Terminal aus, das im Fenster zu sehen ist, auch wenn du in einer anderen App bist."
 
@@ -12457,7 +12466,7 @@ msgstr "Langsam"
 #: src/features/inbox/components/inbox-row.tsx:388
 #: src/features/inbox/components/inbox-row.tsx:390
 #: src/features/inbox/components/inbox-row.tsx:398
-#: src/features/settings/constants.ts:385
+#: src/features/settings/constants.ts:389
 #: src/features/sidebar/components/rail-thread-row.tsx:132
 #: src/features/sidebar/components/rail-thread-row.tsx:134
 #: src/features/sidebar/components/rail-thread-row.tsx:142
@@ -12465,7 +12474,7 @@ msgstr "Langsam"
 msgid "Snooze"
 msgstr "Zurückstellen"
 
-#: src/features/settings/constants.ts:403
+#: src/features/settings/constants.ts:407
 msgid "Snooze a thread stopped by a usage limit until the limit resets. Turn on resume to continue it then."
 msgstr "Einen von einem Nutzungslimit gestoppten Thread bis zum Reset des Limits zurückstellen. Schalte „Fortsetzen“ ein, um ihn dann weiterzuführen."
 
@@ -12474,11 +12483,11 @@ msgstr "Einen von einem Nutzungslimit gestoppten Thread bis zum Reset des Limits
 msgid "Snooze option {0}"
 msgstr "Zurückstell-Option {0}"
 
-#: src/features/settings/constants.ts:382
+#: src/features/settings/constants.ts:386
 msgid "Snooze options"
 msgstr "Zurückstell-Optionen"
 
-#: src/features/settings/constants.ts:402
+#: src/features/settings/constants.ts:406
 msgid "Snooze until limits reset"
 msgstr "Bis zum Reset der Limits zurückstellen"
 
@@ -12519,9 +12528,9 @@ msgstr "Sortierung"
 msgid "Soul & memory"
 msgstr "Soul & Gedächtnis"
 
-#: src/features/settings/constants.ts:1015
-#: src/features/settings/constants.ts:1017
-#: src/features/settings/constants.ts:1023
+#: src/features/settings/constants.ts:1019
+#: src/features/settings/constants.ts:1021
+#: src/features/settings/constants.ts:1027
 msgid "Sound"
 msgstr "Ton"
 
@@ -12531,7 +12540,7 @@ msgid "source"
 msgstr "Quelle"
 
 #: src/features/git/components/git-tab.tsx:42
-#: src/features/settings/constants.ts:570
+#: src/features/settings/constants.ts:574
 msgid "Source control"
 msgstr "Versionsverwaltung"
 
@@ -12682,11 +12691,11 @@ msgstr "Starten und hierbleiben"
 msgid "Start from"
 msgstr "Ausgangspunkt"
 
-#: src/features/settings/constants.ts:824
+#: src/features/settings/constants.ts:828
 msgid "Start from a fresh boot instead of the saved quick-boot snapshot. Slower, but fixes an emulator stuck at start."
 msgstr "Mit einem frischen Start statt des gespeicherten Quick-Boot-Snapshots starten. Langsamer, behebt aber einen Emulator, der beim Start hängt."
 
-#: src/features/settings/constants.ts:530
+#: src/features/settings/constants.ts:534
 msgid "Start from remote"
 msgstr "Vom Remote starten"
 
@@ -12711,7 +12720,7 @@ msgid "Started"
 msgstr "Gestartet"
 
 #: src/features/language-server/components/language-server-status.tsx:14
-#: src/features/threads/components/subagent-group.tsx:60
+#: src/features/threads/components/subagent-group.tsx:66
 msgid "Starting…"
 msgstr "Wird gestartet…"
 
@@ -12774,7 +12783,7 @@ msgstr "{name} stoppen"
 msgid "Stop {name}?"
 msgstr "{name} stoppen?"
 
-#: src/features/settings/constants.ts:1058
+#: src/features/settings/constants.ts:1062
 msgid "Stop after silence"
 msgstr "Nach Stille stoppen"
 
@@ -12807,7 +12816,7 @@ msgstr "Aktuellen Durchlauf stoppen"
 msgid "Stop the current turn first"
 msgstr "Stoppe zuerst den laufenden Durchlauf"
 
-#: src/features/threads/components/chat-transcript.tsx:85
+#: src/features/threads/components/chat-transcript.tsx:86
 msgid "Stop the current turn to rewind"
 msgstr "Stoppe den laufenden Durchlauf, um zurückzuspulen"
 
@@ -12862,17 +12871,17 @@ msgstr "Sub-Thread"
 msgid "Sub-thread"
 msgstr "Sub-Thread"
 
-#: src/features/settings/constants.ts:440
+#: src/features/settings/constants.ts:444
 msgid "Sub-thread depth"
 msgstr "Sub-Thread-Tiefe"
 
-#: src/features/threads/components/chat-items.tsx:71
+#: src/features/threads/components/chat-items.tsx:78
 msgid "Sub-thread results sent to the agent"
 msgstr "Sub-Thread-Ergebnisse an den Agenten gesendet"
 
-#: src/features/settings/constants.ts:436
-#: src/features/settings/constants.ts:442
-#: src/features/settings/constants.ts:448
+#: src/features/settings/constants.ts:440
+#: src/features/settings/constants.ts:446
+#: src/features/settings/constants.ts:452
 #: src/features/threads/components/sub-threads-button.tsx:48
 #: src/features/threads/components/thread-header.tsx:78
 msgid "Sub-threads"
@@ -12888,7 +12897,7 @@ msgstr "Sub-Threads · {count}"
 msgid "Sub-threads · {count} · {running} running"
 msgstr "Sub-Threads · {count} · {running} laufen"
 
-#: src/features/settings/constants.ts:434
+#: src/features/settings/constants.ts:438
 msgid "Sub-threads running at once"
 msgstr "Gleichzeitig laufende Sub-Threads"
 
@@ -12968,7 +12977,7 @@ msgstr "Zu {name} gewechselt"
 msgid "Switched to a new branch {name}"
 msgstr "Zu neuem Branch {name} gewechselt"
 
-#: src/features/settings/constants.ts:249
+#: src/features/settings/constants.ts:253
 msgid "Symbolic links, which skill installs use."
 msgstr "Symbolische Links, die Skill-Installationen nutzen."
 
@@ -13038,7 +13047,7 @@ msgstr "Vorlagen"
 #: src/features/activity/utils.ts:106
 #: src/features/menu-bar/constants.ts:117
 #: src/features/menu-bar/constants.ts:171
-#: src/features/settings/constants.ts:723
+#: src/features/settings/constants.ts:727
 #: src/features/shortcuts/constants.ts:12
 #: src/features/terminal/components/terminal-panel.tsx:99
 #: src/features/terminal/components/terminal-panel.tsx:110
@@ -13052,7 +13061,7 @@ msgstr "Terminal"
 msgid "Terminal {number}"
 msgstr "Terminal {number}"
 
-#: src/features/settings/constants.ts:985
+#: src/features/settings/constants.ts:989
 msgid "Terminal bell"
 msgstr "Terminal-Glocke"
 
@@ -13100,25 +13109,25 @@ msgstr "Testbenachrichtigung"
 msgid "Tests"
 msgstr "Tests"
 
-#: src/features/settings/constants.ts:887
-#: src/features/settings/constants.ts:893
-#: src/features/settings/constants.ts:899
-#: src/features/settings/constants.ts:905
-#: src/features/settings/constants.ts:911
-#: src/features/settings/constants.ts:917
-#: src/features/settings/constants.ts:923
+#: src/features/settings/constants.ts:891
+#: src/features/settings/constants.ts:897
+#: src/features/settings/constants.ts:903
+#: src/features/settings/constants.ts:909
+#: src/features/settings/constants.ts:915
+#: src/features/settings/constants.ts:921
+#: src/features/settings/constants.ts:927
 msgid "Text and layout"
 msgstr "Text und Layout"
 
-#: src/features/settings/constants.ts:656
+#: src/features/settings/constants.ts:660
 msgid "Text size in the code editor, in pixels."
 msgstr "Textgröße im Code-Editor in Pixeln."
 
-#: src/features/settings/constants.ts:728
+#: src/features/settings/constants.ts:732
 msgid "Text size in the terminal, in pixels."
 msgstr "Textgröße im Terminal in Pixeln."
 
-#: src/features/settings/constants.ts:652
+#: src/features/settings/constants.ts:656
 msgid "Text, wrapping, formatting and language servers in the code editor."
 msgstr "Text, Umbruch, Formatierung und Language Server im Code-Editor."
 
@@ -13166,7 +13175,7 @@ msgstr "Der Thread dieses Durchlaufs existiert nicht mehr"
 msgid "The account this thread started on is turned off or was removed"
 msgstr "Das Konto, mit dem dieser Thread begann, ist ausgeschaltet oder wurde entfernt"
 
-#: src/features/settings/constants.ts:457
+#: src/features/settings/constants.ts:461
 msgid "The agent CLIs Mood Code drives, their accounts, models and environment."
 msgstr "Die Agenten-CLIs, die Mood Code steuert, ihre Konten, Modelle und Umgebung."
 
@@ -13186,7 +13195,7 @@ msgstr "Der Agent hat eine Frage"
 msgid "The agent is still working in it. Stop the thread first."
 msgstr "Der Agent arbeitet noch darin. Stoppe zuerst den Thread."
 
-#: src/features/settings/constants.ts:620
+#: src/features/settings/constants.ts:624
 msgid "The agent reads the branch’s commits and changes, and fills in the template when there is one. Without it, the commits give the text."
 msgstr "Der Agent liest die Commits und Änderungen des Branches und füllt die Vorlage aus, wenn es eine gibt. Ohne ihn kommt der Text aus den Commits."
 
@@ -13294,7 +13303,7 @@ msgstr "Der Befehl, der den Agenten im ACP-Modus startet. Ein Programmname wird 
 msgid "The command-line tool Mood Code uses for each host. Switching on a missing one installs it first."
 msgstr "Das Kommandozeilen-Tool, das Mood Code für jeden Host verwendet. Wird ein fehlendes aktiviert, wird es zuerst installiert."
 
-#: src/features/settings/constants.ts:352
+#: src/features/settings/constants.ts:356
 msgid "The connection a new thread starts with. Add or turn on connections in Providers."
 msgstr "Die Verbindung, mit der ein neuer Thread startet. Verbindungen kannst du unter Anbieter hinzufügen oder einschalten."
 
@@ -13302,15 +13311,15 @@ msgstr "Die Verbindung, mit der ein neuer Thread startet. Verbindungen kannst du
 msgid "The conversation could not continue on {toName}, so it starts again there from a hand-off."
 msgstr "Die Unterhaltung konnte auf {toName} nicht weitergehen, daher beginnt sie dort neu mit einer Übergabe."
 
-#: src/features/settings/constants.ts:1010
+#: src/features/settings/constants.ts:1014
 msgid "The Dock icon shows how many threads need your input."
 msgstr "Das Dock-Symbol zeigt, wie viele Threads deine Eingabe brauchen."
 
-#: src/features/settings/constants.ts:904
+#: src/features/settings/constants.ts:908
 msgid "The editor, diffs, code in chat and the terminal."
 msgstr "Der Editor, Diffs, Code im Chat und das Terminal."
 
-#: src/features/settings/constants.ts:255
+#: src/features/settings/constants.ts:259
 msgid "The emulator needs access to /dev/kvm, through the kvm group."
 msgstr "Der Emulator braucht Zugriff auf /dev/kvm, über die Gruppe kvm."
 
@@ -13318,7 +13327,7 @@ msgstr "Der Emulator braucht Zugriff auf /dev/kvm, über die Gruppe kvm."
 msgid "The folder is copied there for each run and the changed files come back here. This Mac still starts every run, so it must be awake when one is due; an environment that is offline then skips the run."
 msgstr "Der Ordner wird für jeden Durchlauf dorthin kopiert, und die geänderten Dateien kommen hierher zurück. Dieser Mac startet trotzdem jeden Durchlauf und muss daher wach sein, wenn einer fällig ist; ist die Umgebung dann offline, wird der Durchlauf übersprungen."
 
-#: src/features/settings/constants.ts:525
+#: src/features/settings/constants.ts:529
 msgid "The folder new worktrees go in. Empty uses Mood Code’s data folder. Existing worktrees stay where they are."
 msgstr "Der Ordner für neue Worktrees. Leer nutzt den Datenordner von Mood Code. Bestehende Worktrees bleiben, wo sie sind."
 
@@ -13346,7 +13355,7 @@ msgstr "Bei der GitHub CLI ist niemand angemeldet"
 msgid "The hook is added to this file. Save to write it."
 msgstr "Der Hook wird dieser Datei hinzugefügt. Speichere, um ihn zu schreiben."
 
-#: src/features/settings/constants.ts:1054
+#: src/features/settings/constants.ts:1058
 msgid "The input dictation records from. Test shows its level."
 msgstr "Der Eingang, von dem das Diktat aufnimmt. Test zeigt seinen Pegel."
 
@@ -13358,11 +13367,11 @@ msgstr "Die Anweisungen sind leer"
 msgid "The instructions arrive as a message; the bot starts workers when it needs them."
 msgstr "Die Anweisungen kommen als Nachricht an; der Bot startet Worker, wenn er sie braucht."
 
-#: src/features/settings/constants.ts:936
+#: src/features/settings/constants.ts:940
 msgid "The key that sends a message from the composer."
 msgstr "Die Taste, die eine Nachricht aus dem Nachrichtenfeld sendet."
 
-#: src/features/settings/constants.ts:916
+#: src/features/settings/constants.ts:920
 msgid "The language of menus, settings and messages. System follows your Mac."
 msgstr "Die Sprache von Menüs, Einstellungen und Meldungen. „System“ folgt deinem Mac."
 
@@ -13374,7 +13383,7 @@ msgstr "Der Sprachserver wurde mit Exit-Code {code} beendet."
 msgid "The language server stopped."
 msgstr "Der Sprachserver wurde beendet."
 
-#: src/features/settings/constants.ts:1049
+#: src/features/settings/constants.ts:1053
 msgid "The language you dictate in. Detecting it works, but naming it is faster and more accurate."
 msgstr "Die Sprache, in der du diktierst. Automatische Erkennung funktioniert, aber die Sprache anzugeben ist schneller und genauer."
 
@@ -13391,11 +13400,11 @@ msgstr "der letzte Lauf lief noch"
 msgid "The long-standing VS Code icon set, with icons for almost every file type."
 msgstr "Der bewährte VS-Code-Symbolsatz mit Symbolen für fast jeden Dateityp."
 
-#: src/features/settings/constants.ts:860
+#: src/features/settings/constants.ts:864
 msgid "The Mac does not go to sleep while a thread or automation is running. The display may still sleep. A dot on the ⋯ button at the bottom of the activity bar shows when it is held."
 msgstr "Der Mac geht nicht in den Ruhezustand, solange ein Thread oder Automatisierung läuft. Der Bildschirm kann trotzdem ausgehen. Ein Punkt auf der ⋯-Taste unten in der Aktivitätsleiste zeigt, wann er wach gehalten wird."
 
-#: src/features/settings/constants.ts:358
+#: src/features/settings/constants.ts:362
 msgid "The model a new thread starts with, from the default agent’s list."
 msgstr "Das Modell, mit dem ein neuer Thread startet, aus der Liste des Standard-Agenten."
 
@@ -13463,15 +13472,15 @@ msgstr "Der andere Computer hat den Thread nicht gestartet."
 msgid "The other computer revoked this Mac in Settings → Devices. Remove it and pair again."
 msgstr "Der andere Computer hat diesen Mac unter Einstellungen → Geräte widerrufen. Entferne ihn und kopple neu."
 
-#: src/features/settings/constants.ts:244
+#: src/features/settings/constants.ts:248
 msgid "The phone app connecting over Wi-Fi. macOS asks the first time the phone server starts."
 msgstr "Die Telefon-App, die sich über WLAN verbindet. macOS fragt beim ersten Start des Telefon-Servers."
 
-#: src/features/settings/constants.ts:819
+#: src/features/settings/constants.ts:823
 msgid "The phone button at the right end of the panel toggles. The command palette and Window → Open Simulator… work either way."
 msgstr "Die Telefon-Taste am rechten Ende der Panel-Schalter. Die Befehlspalette und Fenster → Simulator öffnen… funktionieren in jedem Fall."
 
-#: src/features/settings/constants.ts:1080
+#: src/features/settings/constants.ts:1084
 msgid "The phone remote. It talks to this Mac directly over your network or Tailscale."
 msgstr "Die Handy-Fernbedienung. Sie spricht direkt über dein Netzwerk oder Tailscale mit diesem Mac."
 
@@ -13511,11 +13520,11 @@ msgstr "Die Anbieter-Instanz dieses Threads wurde gelöscht. Wähle ein anderes 
 msgid "The provider that decides, after a thread has been idle for 10 minutes or is settled, what is worth keeping."
 msgstr "Der Anbieter, der entscheidet, was behalten werden soll, nachdem ein Thread 10 Minuten untätig war oder erledigt wurde."
 
-#: src/features/threads/components/chat-items.tsx:153
+#: src/features/threads/components/chat-items.tsx:160
 msgid "The questions went unanswered"
 msgstr "Die Fragen blieben unbeantwortet"
 
-#: src/features/settings/constants.ts:364
+#: src/features/settings/constants.ts:368
 msgid "The reasoning effort a new thread starts with. Pick a default model that offers a choice."
 msgstr "Der Denkaufwand, mit dem ein neuer Thread startet. Wähle ein Standardmodell, das eine Auswahl bietet."
 
@@ -13531,11 +13540,11 @@ msgstr "Die gespeicherte Anmeldung ist abgelaufen; ein Prompt mit dieser Instanz
 msgid "The server at {baseUrl} has no models yet. Pull one that can use tools."
 msgstr "Der Server unter {baseUrl} hat noch keine Modelle. Lade eins herunter, das Tools nutzen kann."
 
-#: src/features/settings/constants.ts:724
+#: src/features/settings/constants.ts:728
 msgid "The shell, the mouse and clipboard, scrolling and drawing in the terminal."
 msgstr "Shell, Maus und Zwischenablage, Scrollen und Darstellung im Terminal."
 
-#: src/features/settings/constants.ts:675
+#: src/features/settings/constants.ts:679
 msgid "The side of the editor the sidebar (Files, Git, Search and Scripts) is on when an IDE window opens. Move IDE sidebar to the other side switches it in an open window."
 msgstr "Auf welcher Seite des Editors die Seitenleiste (Dateien, Git, Suche und Skripte) steht, wenn ein IDE-Fenster öffnet. „IDE-Seitenleiste auf die andere Seite verschieben“ wechselt sie in einem offenen Fenster."
 
@@ -13550,6 +13559,10 @@ msgstr "Die Vorlage füllt Name, Beschreibung, Anweisungen und Wiederholung aus.
 #: src/features/source-control/utils.ts:112
 msgid "The terminal tab shows what went wrong."
 msgstr "Der Terminal-Tab zeigt, was schiefgelaufen ist."
+
+#: src/features/settings/constants.ts:236
+msgid "The terminal, editor and agents in Documents, Desktop and Downloads. Without it, Tab completion and ls there fail."
+msgstr "Terminal, Editor und Agenten in Dokumente, Schreibtisch und Downloads. Ohne sie schlagen dort Tab-Vervollständigung und ls fehl."
 
 #: src/features/themes/components/theme-picker.tsx:190
 msgid "The theme is removed from Mood Code. If it is in use, the app switches back to Theme."
@@ -13584,7 +13597,7 @@ msgstr "Die Farbe der Kachel, wenn das Projekt kein Bild hat."
 msgid "The usual account is out of usage, so this thread starts on the first account in the fallback chain with room."
 msgstr "Das übliche Konto hat keine Nutzung mehr, daher startet dieser Thread mit dem ersten Konto der Ausweichkette, das noch Kontingent hat."
 
-#: src/features/settings/constants.ts:1100
+#: src/features/settings/constants.ts:1104
 msgid "The version, updates and where to report a problem."
 msgstr "Die Version, Updates und wo du ein Problem meldest."
 
@@ -13604,13 +13617,13 @@ msgstr "Der Worktree hat den Branch noch ausgecheckt."
 msgid "Their branches are kept. Change this in Settings → Worktrees."
 msgstr "Ihre Branches bleiben erhalten. Ändern unter Einstellungen → Worktrees."
 
-#: src/features/settings/constants.ts:879
+#: src/features/settings/constants.ts:883
 #: src/features/themes/components/add-theme-dialog.tsx:148
 #: src/features/themes/components/theme-picker.tsx:73
 msgid "Theme"
 msgstr "Theme"
 
-#: src/features/settings/constants.ts:927
+#: src/features/settings/constants.ts:931
 msgid "theme colours colors dark light darker github high contrast modern monokai ocean grove iris ember t3 create add import custom open vsx vs code font typeface typography monospace size width language english german deutsch time format clock 12-hour 24-hour am pm"
 msgstr "theme farben colours colors dunkel hell dark light dunkler github high contrast kontrast modern monokai ocean grove iris ember t3 erstellen create hinzufügen add importieren import eigen custom öffnen open vsx vs code schrift font schriftart typeface typografie typography monospace größe size breite width sprache language englisch english deutsch german zeit zeitformat time format uhr clock 12-stunden 24-stunden 12-hour 24-hour am pm"
 
@@ -13807,7 +13820,7 @@ msgstr "Thread-Aktionen"
 msgid "Thread archived"
 msgstr "Thread archiviert"
 
-#: src/features/settings/constants.ts:961
+#: src/features/settings/constants.ts:965
 msgid "Thread finished"
 msgstr "Thread fertig"
 
@@ -13820,11 +13833,11 @@ msgstr "Thread nicht gefunden."
 msgid "Thread split"
 msgstr "Thread-Split"
 
-#: src/features/settings/constants.ts:864
+#: src/features/settings/constants.ts:868
 msgid "Thread times"
 msgstr "Thread-Zeiten"
 
-#: src/features/settings/constants.ts:344
+#: src/features/settings/constants.ts:348
 #: src/features/shell/constants.ts:35
 #: src/features/sidebar/constants.ts:49
 msgid "Threads"
@@ -13834,7 +13847,7 @@ msgstr "Threads"
 msgid "Threads here get the memory labels and tools, and the curator may save notes about this project."
 msgstr "Threads hier erhalten die Gedächtnis-Labels und -Werkzeuge, und der Kurator darf Notizen zu diesem Projekt speichern."
 
-#: src/features/settings/constants.ts:451
+#: src/features/settings/constants.ts:455
 msgid "threads new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive automation schedule sub-thread subthread orchestration parallel workers depth nested cap"
 msgstr "threads neuer thread new thread standard default agent agenten modell model aufwand effort denken reasoning ausweichen ausweichkette fallback chain failover wechseln switch konto account übergabe hand-off handoff nutzung usage zugriff access berechtigungen permissions projekt project zurückstellen snooze vorgaben presets optionen options später later heute abend tonight morgen tomorrow nächste woche next week erinnern remind nutzungslimits usage limits kontingent quota rate limit reset zurücksetzen fortsetzen resume continue aufwecken wake automatisch erledigen auto-settle settle inaktiv inactive idle ungelesen unread archiv archive automatisierung automation zeitplan schedule sub-thread subthread orchestrierung orchestration parallel workers tiefe depth verschachtelt nested obergrenze cap"
 
@@ -13862,7 +13875,7 @@ msgstr "Hier erscheinen Threads, die auf dich warten, Threads, an denen ein Agen
 msgid "Time"
 msgstr "Zeit"
 
-#: src/features/settings/constants.ts:921
+#: src/features/settings/constants.ts:925
 msgid "Time format"
 msgstr "Zeitformat"
 
@@ -13974,7 +13987,7 @@ msgstr "Werkzeug"
 msgid "TOOL"
 msgstr "TOOL"
 
-#: src/features/settings/constants.ts:939
+#: src/features/settings/constants.ts:943
 msgid "Tool calls"
 msgstr "Tool-Aufrufe"
 
@@ -14044,7 +14057,7 @@ msgstr "Erneut versuchen"
 msgid "Try another tab, or clear the search and category."
 msgstr "Versuche einen anderen Tab oder leere Suche und Kategorie."
 
-#: src/features/threads/components/chat-transcript.tsx:184
+#: src/features/threads/components/chat-transcript.tsx:187
 msgid "Turn {number}"
 msgstr "Runde {number}"
 
@@ -14136,7 +14149,7 @@ msgstr "Antwort eingeben"
 msgid "Type your own answer, or leave this blank to use the selected option"
 msgstr "Schreib deine eigene Antwort oder lass das Feld leer, um die gewählte Option zu nehmen"
 
-#: src/features/settings/constants.ts:670
+#: src/features/settings/constants.ts:674
 msgid "Types and docs on hover, errors and warnings in the code and Go to Definition, from the language server and linter of each installed language plugin."
 msgstr "Typen und Dokumentation beim Überfahren, Fehler und Warnungen im Code und Gehe zu Definition, vom Sprachserver und Linter jedes installierten Sprach-Plugins."
 
@@ -14148,7 +14161,7 @@ msgstr "TypeScript {typescriptVersion}, aus den node_modules des Projekts"
 msgid "TypeScript {typescriptVersion}, Mood Code’s copy (the project has no TypeScript 6 or older)"
 msgstr "TypeScript {typescriptVersion}, die Kopie von Mood Code (das Projekt hat kein TypeScript 6 oder älter)"
 
-#: src/features/settings/constants.ts:754
+#: src/features/settings/constants.ts:758
 msgid "Typing while scrolled up scrolls back to the prompt."
 msgstr "Tippen beim Hochscrollen springt zurück zur Eingabezeile."
 
@@ -14156,7 +14169,7 @@ msgstr "Tippen beim Hochscrollen springt zurück zur Eingabezeile."
 msgid "Uncached input"
 msgstr "Eingabe ohne Cache"
 
-#: src/features/settings/constants.ts:711
+#: src/features/settings/constants.ts:715
 msgid "Unchanged lines shown around each change. The rest fold into a bar you can click to expand."
 msgstr "Unveränderte Zeilen rund um jede Änderung. Der Rest wird in einer Leiste eingeklappt, die du zum Ausklappen anklicken kannst."
 
@@ -14334,11 +14347,11 @@ msgstr "Aktualisiert {when}"
 msgid "Updated memory: {label}"
 msgstr "Gedächtnis aktualisiert: {label}"
 
-#: src/features/threads/tool-runs.ts:206
+#: src/features/threads/tool-runs.ts:237
 msgid "updated the to-do list"
 msgstr "die To-do-Liste aktualisiert"
 
-#: src/features/threads/tool-runs.ts:267
+#: src/features/threads/tool-runs.ts:298
 msgid "Updated the to-do list"
 msgstr "To-do-Liste aktualisiert"
 
@@ -14390,7 +14403,7 @@ msgid "URL"
 msgstr "URL"
 
 #: src/features/settings/components/provider-detail.tsx:292
-#: src/features/settings/constants.ts:466
+#: src/features/settings/constants.ts:470
 #: src/features/shell/constants.ts:91
 #: src/features/sidebar/components/rail-footer.tsx:124
 #: src/features/usage/components/usage-header.tsx:54
@@ -14401,7 +14414,7 @@ msgstr "Nutzung"
 msgid "Usage has not been read yet."
 msgstr "Die Nutzung wurde noch nicht gelesen."
 
-#: src/features/settings/constants.ts:979
+#: src/features/settings/constants.ts:983
 msgid "Usage limit reached or resumed"
 msgstr "Nutzungslimit erreicht oder fortgesetzt"
 
@@ -14413,13 +14426,13 @@ msgstr "Nutzungslimit erreicht."
 msgid "Usage limit reset, continuing"
 msgstr "Nutzungslimit zurückgesetzt, es geht weiter"
 
-#: src/features/settings/constants.ts:392
-#: src/features/settings/constants.ts:398
-#: src/features/settings/constants.ts:404
+#: src/features/settings/constants.ts:396
+#: src/features/settings/constants.ts:402
+#: src/features/settings/constants.ts:408
 msgid "Usage limits"
 msgstr "Nutzungslimits"
 
-#: src/features/settings/constants.ts:483
+#: src/features/settings/constants.ts:487
 msgid "usage limits quota rate limit five hour 5-hour weekly window reset remaining used percent meter"
 msgstr "nutzung usage limits limit kontingent quota rate limit fünf stunden five hour 5-hour 5-stunden wöchentlich weekly zeitfenster window reset zurücksetzen verbleibend remaining verbraucht used prozent percent anzeige meter"
 
@@ -14444,7 +14457,7 @@ msgstr "Vorlage verwenden"
 msgid "Use Full access"
 msgstr "Vollzugriff verwenden"
 
-#: src/features/settings/constants.ts:1063
+#: src/features/settings/constants.ts:1067
 msgid "Use GPU"
 msgstr "GPU nutzen"
 
@@ -14472,7 +14485,7 @@ msgstr "Vorlage verwenden"
 msgid "Use the project’s own Prettier or Biome"
 msgstr "Prettier oder Biome des Projekts verwenden"
 
-#: src/features/settings/constants.ts:613
+#: src/features/settings/constants.ts:617
 msgid "Use the repository’s template"
 msgstr "Vorlage des Repositorys verwenden"
 
@@ -14485,7 +14498,7 @@ msgstr "verbraucht"
 msgid "Used"
 msgstr "Verbraucht"
 
-#: src/features/threads/tool-runs.ts:211
+#: src/features/threads/tool-runs.ts:242
 msgid "used {server}"
 msgstr "{server} verwendet"
 
@@ -14506,7 +14519,7 @@ msgstr "Nutzt dein {language} · Befehl"
 msgid "Using {0}"
 msgstr "{0} wird verwendet"
 
-#: src/features/threads/tool-runs.ts:237
+#: src/features/threads/tool-runs.ts:268
 msgid "using {server}"
 msgstr "verwendet {server}"
 
@@ -14560,11 +14573,11 @@ msgstr "Ansichten"
 msgid "Violet"
 msgstr "Violett"
 
-#: src/features/settings/constants.ts:1041
+#: src/features/settings/constants.ts:1045
 msgid "Voice"
 msgstr "Spracheingabe"
 
-#: src/features/settings/constants.ts:1021
+#: src/features/settings/constants.ts:1025
 msgid "Volume"
 msgstr "Lautstärke"
 
@@ -14652,7 +14665,7 @@ msgstr "Wöchentlich um {time}"
 msgid "What {login} can ask for"
 msgstr "Wonach {login} fragen darf"
 
-#: src/features/settings/constants.ts:345
+#: src/features/settings/constants.ts:349
 msgid "What a new thread starts with, what happens at a usage limit, and when threads settle."
 msgstr "Womit ein neuer Thread startet, was bei einem Nutzungslimit passiert und wann Threads als erledigt gelten."
 
@@ -14668,7 +14681,7 @@ msgstr "Was er gelernt hat · {lines}"
 msgid "What starts work without you asking"
 msgstr "Was Arbeit startet, ohne dass du fragst"
 
-#: src/features/threads/components/chat-items.tsx:89
+#: src/features/threads/components/chat-items.tsx:96
 msgid "What the agent got"
 msgstr "Was der Agent bekam"
 
@@ -14692,7 +14705,7 @@ msgstr "Wofür diese Automatisierung ist"
 msgid "What this computer lets Mood Code and the tools it runs use."
 msgstr "Was dieser Computer Mood Code und den Werkzeugen, die es startet, erlaubt."
 
-#: src/features/settings/constants.ts:498
+#: src/features/settings/constants.ts:502
 msgid "What this computer lets Mood Code use, and where to grant the rest."
 msgstr "Was dieser Computer Mood Code nutzen lässt und wo du den Rest erlaubst."
 
@@ -14727,7 +14740,7 @@ msgstr "Wenn ein Subagent startet"
 msgid "When a thread runs on another computer, its copy of the project includes .env files."
 msgstr "Läuft ein Thread auf einem anderen Computer, enthält seine Kopie des Projekts die .env-Dateien."
 
-#: src/features/settings/constants.ts:390
+#: src/features/settings/constants.ts:394
 msgid "When a thread’s account hits its usage limit, the thread moves to the next account here with room and continues. A new thread whose account is out of usage starts on the first one."
 msgstr "Erreicht das Konto eines Threads sein Nutzungslimit, wechselt der Thread zum nächsten Konto hier mit Kontingent und macht weiter. Ein neuer Thread, dessen Konto keine Nutzung mehr hat, startet mit dem ersten."
 
@@ -14735,7 +14748,7 @@ msgstr "Erreicht das Konto eines Threads sein Nutzungslimit, wechselt der Thread
 msgid "When a turn ends"
 msgstr "Wenn ein Durchlauf endet"
 
-#: src/features/settings/constants.ts:397
+#: src/features/settings/constants.ts:401
 msgid "When a turn stops on a Claude or Codex usage limit, send “Continue” once the limit resets. You can cancel it in each thread."
 msgstr "Stoppt ein Durchlauf an einem Claude- oder Codex-Nutzungslimit, wird „Continue“ gesendet, sobald das Limit zurückgesetzt wird. Du kannst es in jedem Thread abbrechen."
 
@@ -14747,7 +14760,7 @@ msgstr "Wann Agenten diesen Skill nutzen"
 msgid "When an error occurs"
 msgstr "Wenn ein Fehler auftritt"
 
-#: src/features/settings/constants.ts:632
+#: src/features/settings/constants.ts:636
 msgid "When Mood Code fetches, such as for a worktree that starts from the remote, the local default branch moves up to the remote’s. Skipped when it has commits of its own, or is checked out with uncommitted changes."
 msgstr "Wenn Mood Code fetcht, etwa für einen Worktree, der vom Remote startet, rückt der lokale Standard-Branch auf den Stand des Remotes vor. Übersprungen, wenn er eigene Commits hat oder mit nicht committeten Änderungen ausgecheckt ist."
 
@@ -14759,11 +14772,11 @@ msgstr "Wenn der Agent um Erlaubnis bittet"
 msgid "When the agent notifies you"
 msgstr "Wenn der Agent dich benachrichtigt"
 
-#: src/features/settings/constants.ts:614
+#: src/features/settings/constants.ts:618
 msgid "When the repository has a pull request template, the description starts from it."
 msgstr "Hat das Repository eine Pull-Request-Vorlage, beginnt die Beschreibung damit."
 
-#: src/features/settings/constants.ts:555
+#: src/features/settings/constants.ts:559
 msgid "When the thread has had no activity for the days below. Checked at launch and every hour."
 msgstr "Wenn der Thread die unten genannten Tage keine Aktivität hatte. Geprüft beim Start und jede Stunde."
 
@@ -14779,7 +14792,7 @@ msgstr "Wo"
 msgid "Where {name} can be reached, and who it listens to. Everything runs on this Mac; there is no Mood Code server."
 msgstr "Wo {name} erreichbar ist und auf wen er hört. Alles läuft auf diesem Mac; es gibt keinen Mood-Code-Server."
 
-#: src/features/settings/constants.ts:377
+#: src/features/settings/constants.ts:381
 msgid "Where a new thread starts when you have not picked a project. Each project can set its own model."
 msgstr "Wo ein neuer Thread startet, wenn du kein Projekt gewählt hast. Jedes Projekt kann ein eigenes Modell festlegen."
 
@@ -14787,7 +14800,7 @@ msgstr "Wo ein neuer Thread startet, wenn du kein Projekt gewählt hast. Jedes P
 msgid "Where both apply, yours runs. Review them in Settings → Keybindings."
 msgstr "Wo beide gelten, wird deins ausgeführt. Prüfe sie unter Einstellungen → Tastenkürzel."
 
-#: src/features/settings/constants.ts:518
+#: src/features/settings/constants.ts:522
 msgid "Where new worktrees go, what they start from and when they are cleaned up."
 msgstr "Wo neue Worktrees landen, wovon sie starten und wann sie aufgeräumt werden."
 
@@ -14803,27 +14816,27 @@ msgstr "Wo dein eigenes Tastenkürzel und ein Standard an derselben Stelle gelte
 msgid "Which computer is the folder on?"
 msgstr "Auf welchem Computer liegt der Ordner?"
 
-#: src/features/settings/constants.ts:955
+#: src/features/settings/constants.ts:959
 msgid "Which events reach you, and how. Rings show the state each event comes from."
 msgstr "Welche Ereignisse dich erreichen und wie. Ringe zeigen den Zustand, aus dem jedes Ereignis kommt."
 
-#: src/features/settings/constants.ts:766
+#: src/features/settings/constants.ts:770
 msgid "Which Option key sends Alt (Meta) to the shell instead of typing special characters."
 msgstr "Welche Wahltaste Alt (Meta) an die Shell sendet, statt Sonderzeichen zu tippen."
 
-#: src/features/settings/constants.ts:737
+#: src/features/settings/constants.ts:741
 msgid "While you type, show the last matching command you ran in this project in grey. → accepts it."
 msgstr "Beim Tippen wird der zuletzt ausgeführte passende Befehl dieses Projekts grau angezeigt. → übernimmt ihn."
 
-#: src/features/settings/constants.ts:1119
+#: src/features/settings/constants.ts:1123
 msgid "Whisper Base"
 msgstr "Whisper Base"
 
-#: src/features/settings/constants.ts:1137
+#: src/features/settings/constants.ts:1141
 msgid "Whisper Large v3 Turbo"
 msgstr "Whisper Large v3 Turbo"
 
-#: src/features/settings/constants.ts:1125
+#: src/features/settings/constants.ts:1129
 msgid "Whisper Small"
 msgstr "Whisper Small"
 
@@ -14859,8 +14872,8 @@ msgstr "Fenster"
 msgid "with a GitHub remote"
 msgstr "mit GitHub-Remote"
 
-#: src/features/settings/constants.ts:659
-#: src/features/settings/constants.ts:700
+#: src/features/settings/constants.ts:663
+#: src/features/settings/constants.ts:704
 msgid "Word wrap"
 msgstr "Zeilenumbruch"
 
@@ -14870,7 +14883,7 @@ msgid "Work in"
 msgstr "Arbeiten in"
 
 #: src/features/inbox/components/inbox-row.tsx:355
-#: src/features/threads/tool-runs.ts:260
+#: src/features/threads/tool-runs.ts:291
 msgid "Worked {duration}"
 msgstr "{duration} gearbeitet"
 
@@ -14891,7 +14904,7 @@ msgstr "Worker ändern Code nur hier, jeder in seinem eigenen Worktree."
 msgid "Working"
 msgstr "Arbeitet"
 
-#: src/features/threads/components/chat-transcript.tsx:378
+#: src/features/threads/components/chat-transcript.tsx:381
 msgid "Working · {elapsed}"
 msgstr "Arbeitet · {elapsed}"
 
@@ -14911,10 +14924,10 @@ msgstr "Wird ausgeführt…"
 msgid "Works while this Mac is awake."
 msgstr "Arbeitet, solange dieser Mac wach ist."
 
-#: src/features/settings/constants.ts:509
-#: src/features/settings/constants.ts:519
-#: src/features/settings/constants.ts:572
-#: src/features/settings/constants.ts:643
+#: src/features/settings/constants.ts:513
+#: src/features/settings/constants.ts:523
+#: src/features/settings/constants.ts:576
+#: src/features/settings/constants.ts:647
 msgid "Workspace"
 msgstr "Arbeitsbereich"
 
@@ -14932,7 +14945,7 @@ msgstr "Worktree"
 msgid "Worktree deleted"
 msgstr "Worktree gelöscht"
 
-#: src/features/settings/constants.ts:524
+#: src/features/settings/constants.ts:528
 msgid "Worktree location"
 msgstr "Worktree-Ort"
 
@@ -14949,11 +14962,11 @@ msgstr "Worktree auf {branch}"
 msgid "Worktree setup"
 msgstr "Worktree-Setup"
 
-#: src/features/settings/constants.ts:566
+#: src/features/settings/constants.ts:570
 msgid "worktree worktrees git branch prefix mood location folder remote fetch origin cleanup delete merged inactive stale"
 msgstr "worktree worktrees git branch präfix mood ort ordner remote fetch origin aufräumen löschen gemergt inaktiv veraltet"
 
-#: src/features/settings/constants.ts:517
+#: src/features/settings/constants.ts:521
 #: src/features/worktrees/components/project-worktrees-group.tsx:40
 msgid "Worktrees"
 msgstr "Worktrees"
@@ -14962,11 +14975,11 @@ msgstr "Worktrees"
 msgid "Worktrees on disk"
 msgstr "Worktrees auf der Festplatte"
 
-#: src/features/settings/constants.ts:660
+#: src/features/settings/constants.ts:664
 msgid "Wrap long lines at the panel edge instead of scrolling sideways."
 msgstr "Lange Zeilen am Panelrand umbrechen, statt seitlich zu scrollen."
 
-#: src/features/settings/constants.ts:701
+#: src/features/settings/constants.ts:705
 msgid "Wrap long lines in diff tabs instead of scrolling sideways."
 msgstr "Lange Zeilen in Diff-Tabs umbrechen, statt seitlich zu scrollen."
 
@@ -14999,11 +15012,11 @@ msgstr "Schreibe den Befehl, der den Agenten startet; schließe offene Anführun
 msgid "Write the first prompt and pick where the thread runs"
 msgstr "Schreib den ersten Prompt und wähle, wo der Thread läuft"
 
-#: src/features/settings/constants.ts:619
+#: src/features/settings/constants.ts:623
 msgid "Write the title and description with the commit message agent"
 msgstr "Titel und Beschreibung mit dem Commit-Nachrichten-Agenten schreiben"
 
-#: src/features/settings/constants.ts:578
+#: src/features/settings/constants.ts:582
 msgid "Writes commit messages for ✨ and for Commit & push when the message box is empty."
 msgstr "Schreibt Commit-Nachrichten für ✨ und für „Commit & Push“, wenn das Nachrichtenfeld leer ist."
 

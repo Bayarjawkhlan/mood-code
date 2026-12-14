@@ -56,6 +56,8 @@ const shape = (items: Array<ChatItem>, isRunning = false) =>
         return { work: row.durationMs, rows: row.rows.length }
       case 'subagents':
         return 'subagents'
+      case 'childThreads':
+        return { childThreads: row.threadIds }
     }
   })
 
@@ -184,6 +186,45 @@ describe('ledgerTurns', () => {
       'q',
       's'
     ])
+  })
+
+  it('keeps subagents out of a finished turn’s fold, grouped together', () => {
+    const subagent = (id: string): SubThread => ({
+      id,
+      kind: 'subagent',
+      title: id,
+      description: '',
+      status: 'running',
+      createdAt: 0,
+      items: []
+    })
+    const items: Array<ChatItem> = [
+      user('p', done),
+      tool('a'),
+      { id: 's1', kind: 'subThread', subThreadId: 'x' },
+      { id: 's2', kind: 'subThread', subThreadId: 'y' },
+      tool('b'),
+      reply('r')
+    ]
+    const rows = flatRows(items, [subagent('x'), subagent('y')])
+    expect(rows.map((row) => row.kind)).toEqual(['item', 'work', 'subagents', 'work', 'item'])
+    const group = rows.find((row) => row.kind === 'subagents')
+    expect(group?.kind === 'subagents' && group.subThreads.map((sub) => sub.id)).toEqual(['x', 'y'])
+  })
+
+  it('turns thread_create calls into one sub-threads panel kept out of the fold', () => {
+    const created = (id: string, child: string) =>
+      tool(id, 'mcp__mood-code__thread_create', `Created sub-thread ${child} "Research" on Claude, workspace own.`)
+    expect(shape([user('p', done), tool('a'), created('c1', 'x'), created('c2', 'y'), tool('b'), reply('r')])).toEqual([
+      'p',
+      { work: 96_000, rows: 1 },
+      { childThreads: ['x', 'y'] },
+      { work: null, rows: 1 },
+      'r'
+    ])
+    expect(
+      shape([user('p'), { ...tool('e', 'mcp__mood-code__thread_create', 'Refused'), isError: true }], true)
+    ).toEqual(['p', ['e']])
   })
 
   it('tells the phone only about recorded finished turns', () => {

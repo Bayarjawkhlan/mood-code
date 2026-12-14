@@ -47,7 +47,7 @@ export const CliUpdateDialog = ({ instance, update, binary, onClose }: CliUpdate
   const { latest, command } = update
   return (
     <AlertDialog open onOpenChange={(isOpen) => (isOpen ? null : onClose())}>
-      <AlertDialogContent className='sm:max-w-lg'>
+      <AlertDialogContent className='data-[size=default]:sm:max-w-lg'>
         <AlertDialogHeader>
           <AlertDialogTitle>
             <Trans>

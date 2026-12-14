@@ -21,6 +21,7 @@ export type RailView = { lit: Array<boolean>; current: number | null }
 export type TranscriptRow =
   | { kind: 'item'; item: ChatItem; subThread: SubThread | undefined }
   | { kind: 'subagents'; id: string; subThreads: Array<SubThread> }
+  | { kind: 'childThreads'; id: string; threadIds: Array<string> }
   | { kind: 'run'; id: string; items: Array<ToolItem | ThinkingItem> }
   | { kind: 'work'; id: string; durationMs: number | null; tools: Array<ToolItem>; rows: Array<TranscriptRow> }
 

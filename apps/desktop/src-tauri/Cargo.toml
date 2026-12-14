@@ -9,7 +9,7 @@ edition = "2024"
 [lib]
 # The `_lib` suffix keeps the lib name distinct from the bin name (cargo#8519 on Windows).
 name = "mood_code_lib"
-crate-type = ["staticlib", "cdylib", "rlib"]
+crate-type = ["rlib"]
 
 [build-dependencies]
 tauri-build = { version = "2", features = [] }
@@ -61,6 +61,9 @@ lzma-rust2 = { version = "0.15.8", default-features = false, features = ["std", 
 toml_edit = "0.25.21"
 md-5 = "0.11.0"
 percent-encoding = "2.3.2"
+
+[profile.dev]
+debug = "line-tables-only"
 
 [profile.release]
 codegen-units = 1

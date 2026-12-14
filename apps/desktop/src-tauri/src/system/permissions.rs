@@ -72,6 +72,32 @@ mod os {
 
     const ANSWER_TIMEOUT: Duration = Duration::from_secs(120);
 
+    // Reading a protected folder is the only check, and it can show the prompt, so it runs only on Request.
+    static FOLDERS: std::sync::Mutex<Option<PermissionStatus>> = std::sync::Mutex::new(None);
+    const PROTECTED_FOLDERS: [&str; 3] = ["Documents", "Desktop", "Downloads"];
+
+    fn request_folders() -> PermissionStatus {
+        let Some(home) = crate::providers::accounts::home() else {
+            return PermissionStatus::Unknown;
+        };
+        let denied = PROTECTED_FOLDERS.iter().any(|name| {
+            matches!(std::fs::read_dir(home.join(name)), Err(error) if error.kind() == std::io::ErrorKind::PermissionDenied)
+        });
+        let status = granted(!denied);
+        if let Ok(mut slot) = FOLDERS.lock() {
+            *slot = Some(status);
+        }
+        status
+    }
+
+    fn folders_status() -> PermissionStatus {
+        FOLDERS
+            .lock()
+            .ok()
+            .and_then(|slot| *slot)
+            .unwrap_or(PermissionStatus::Unknown)
+    }
+
     fn media_type(id: &str) -> Option<&'static AVMediaType> {
         // SAFETY: AVFoundation's media type constants are immutable statics set at load time.
         unsafe {
@@ -147,6 +173,11 @@ mod os {
                 can_request: !accessibility,
             },
             Permission {
+                id: "filesAndFolders",
+                status: folders_status(),
+                can_request: folders_status() != PermissionStatus::Granted,
+            },
+            Permission {
                 id: "fullDiskAccess",
                 status: full_disk_access(),
                 can_request: false,
@@ -192,6 +223,10 @@ mod os {
                 unsafe { CGRequestScreenCaptureAccess() };
                 Ok(())
             }
+            "filesAndFolders" => {
+                crate::error::blocking(|| Ok(request_folders())).await?;
+                Ok(())
+            }
             "accessibility" => {
                 let key = NSString::from_str("AXTrustedCheckOptionPrompt");
                 let options = NSDictionary::from_slices(&[&*key], &[&*NSNumber::new_bool(true)]);
@@ -212,6 +247,7 @@ mod os {
             "camera" => "Privacy_Camera",
             "screenRecording" => "Privacy_ScreenCapture",
             "accessibility" => "Privacy_Accessibility",
+            "filesAndFolders" => "Privacy_FilesAndFolders",
             "fullDiskAccess" => "Privacy_AllFiles",
             "automation" => "Privacy_Automation",
             "localNetwork" => "Privacy_LocalNetwork",

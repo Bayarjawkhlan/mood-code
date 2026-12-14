@@ -22,7 +22,7 @@ export const BranchGuardDialog = ({ root }: { root: string }) => {
   const commitHere = guard?.plan === 'commit' ? t`Commit to ${branch}` : t`Commit & push to ${branch}`
   return (
     <AlertDialog open={guard !== null} onOpenChange={(open) => (open ? null : resolveGuard(root, 'abort'))}>
-      <AlertDialogContent className='sm:max-w-lg'>
+      <AlertDialogContent className='data-[size=default]:sm:max-w-lg'>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>

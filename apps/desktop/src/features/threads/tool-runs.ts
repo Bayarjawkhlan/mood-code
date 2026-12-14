@@ -1,6 +1,6 @@
 import { plural, t } from '@lingui/core/macro'
 import { isLargeMessage, runParts, splitWork, toolCallInfo } from '@mood-code/protocol/tools'
-import type { RunPart, ToolCallInfo } from '@mood-code/protocol/tools'
+import type { RunPart, ToolCallInfo, WorkPiece } from '@mood-code/protocol/tools'
 import { simulatorCall } from '@/features/simulators/tool-call'
 import type { ChatItem, SubThread, ThinkingItem, ToolItem, UserItem } from '@/features/workspace/types'
 import type { ToolEdit } from '@/lib/ipc'
@@ -60,10 +60,24 @@ export type RunItem = ToolItem | ThinkingItem
 const isRunItem = (item: ChatItem): item is RunItem =>
   item.kind === 'thinking' || (item.kind === 'tool' && simulatorCall(item.name, item.detail, item.output) === null)
 
+const CREATED_SUB_THREAD = /^Created sub-thread (\S+) /
+
+// The id comes from the reply text `createSubThread` writes in `features/orchestration/utils.ts`.
+const childThreadId = (item: ChatItem) =>
+  item.kind === 'tool' && item.name.endsWith('thread_create') && !item.isError
+    ? (CREATED_SUB_THREAD.exec(item.output ?? '')?.[1] ?? null)
+    : null
+
 const segmentRows = (items: ReadonlyArray<ChatItem>, byId: ReadonlyMap<string, SubThread>) => {
   const rows: Array<TranscriptRow> = []
   for (const item of items) {
     const last = rows.at(-1)
+    const childId = childThreadId(item)
+    if (childId !== null) {
+      if (last?.kind === 'childThreads') last.threadIds.push(childId)
+      else rows.push({ kind: 'childThreads', id: item.id, threadIds: [childId] })
+      continue
+    }
     if (isRunItem(item)) {
       if (last?.kind === 'run') last.items.push(item)
       else rows.push({ kind: 'run', id: item.id, items: [item] })
@@ -129,9 +143,26 @@ const turnRows = (turn: Turn, isRunning: boolean, byId: ReadonlyMap<string, SubT
   const prompt = turn.prompt
   const split = workSplit(turn, isRunning)
   if (!split || !prompt) return segmentRows(turn.items, byId)
+  // Subagents and sub-threads stay out of the fold: they keep running after the turn ends.
+  const panelOf = (item: ChatItem) => {
+    if (childThreadId(item) !== null) return 'childThreads'
+    return item.kind === 'subThread' && byId.get(item.subThreadId)?.kind === 'subagent' ? 'subagents' : null
+  }
+  const sameGroup = (piece: WorkPiece<ChatItem> | undefined, panel: string | null) =>
+    panel !== null && piece?.kind === 'open' && panelOf(piece.item) === panel
   let isFirstFold = true
-  const work = splitWork(split.work, isLargeReply).flatMap((piece): Array<TranscriptRow> => {
-    if (piece.kind === 'open') return segmentRows([piece.item], byId)
+  const pieces = splitWork(split.work, (item) => isLargeReply(item) || panelOf(item) !== null)
+  const work = pieces.flatMap((piece, index): Array<TranscriptRow> => {
+    if (piece.kind === 'open') {
+      const panel = panelOf(piece.item)
+      if (sameGroup(pieces[index - 1], panel)) return []
+      const group = [piece.item]
+      for (const next of pieces.slice(index + 1)) {
+        if (!sameGroup(next, panel) || next.kind !== 'open') break
+        group.push(next.item)
+      }
+      return segmentRows(group, byId)
+    }
     const isFirst = isFirstFold
     isFirstFold = false
     return [

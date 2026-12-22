@@ -211,11 +211,16 @@ A bot's chat and workers open with `OpenRequest.bot` (`{ botId, role }`). The ho
 in front of the Memory block on the first prompt, after a rewind or fork, and on any prompt where the block's hash
 differs from the last one sent, so an edited soul or memory reaches the agent on its next turn.
 
-The thread tools (`thread_create`, `thread_send`, `thread_read`, `thread_wait`, `thread_list`, spec `desktop/0071`)
+The thread tools (`orchestration/tools.rs`, specs `desktop/0071` and `desktop/0086`)
 come from the same server when `OpenRequest.threads` is set: the server gets `--threads <port> --thread-token <token>`
 and forwards each call over loopback to the app (`orchestration/`), which hands it to the web view. OpenCode never
-gets them, because its server is shared by every thread on the instance. `thread_read`, `thread_wait` and
-`thread_list` never ask.
+gets them, because its server is shared by every thread on the instance. Only `thread_create` and `thread_send` ask in
+the CLI; `thread_handoff` asks on a card in the app.
+
+`thread_approve` answers a sub-thread's permission request for its parent's agent. `orchestration/policy.rs` decides,
+from the facts each adapter gives in `agents/approval.rs` when it raises the request: a request without its exact text, or
+one that writes protected files, runs elevated, asks the user to decide or only offers "always", stays with the user. A
+new adapter must fill in these facts.
 
 ## Changing a parser
 

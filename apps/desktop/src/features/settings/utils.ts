@@ -7,7 +7,7 @@ import { MAX_SOUND_VOLUME, NOTIFICATION_SOUNDS } from '@/features/notifications/
 import { migrateNotificationMode } from '@/features/notifications/rules'
 import { parseSidebarItems } from '@/features/sidebar/nav'
 import { parseScmProviders } from '@/features/source-control/store'
-import { parseUserThemes } from '@/features/themes/utils'
+import { parsePluginThemes, parseUserThemes } from '@/features/themes/utils'
 import {
   DEFAULT_SNOOZE_PRESETS,
   MAX_SNOOZE_MINUTES,
@@ -18,6 +18,7 @@ import type { SnoozePreset } from '@/features/workspace/types'
 import { i18n, searchText, translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type { Access, AgentKind, FontFamily, ProviderInstance } from '@/lib/ipc'
+import { parseList } from '@/lib/parse'
 import {
   ACCESS_OPTIONS,
   AUTO_SETTLE_DAYS,
@@ -303,6 +304,8 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     codeFontFamily: font && !LEGACY_DEFAULT_FONTS.includes(font) ? font : DEFAULT_CODE_FONT,
     interfaceFontFamily: uiFont && !LEGACY_DEFAULT_FONTS.includes(uiFont) ? uiFont : DEFAULT_INTERFACE_FONT,
     userThemes: parseUserThemes(stored.userThemes),
+    pluginThemes: parsePluginThemes(stored.pluginThemes),
+    hiddenTabs: parseList(stored.hiddenTabs, (id) => (typeof id === 'string' ? id : null)),
     customFormatters: parseCustomFormatters(stored.customFormatters),
     disabledFormatters: parseFormatterTools(stored.disabledFormatters),
     scmProviders: parseScmProviders(stored.scmProviders),

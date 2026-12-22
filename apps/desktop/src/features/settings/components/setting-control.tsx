@@ -154,6 +154,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'interfaceFontFamily':
       return <FontPicker kind='interface' id={id} describedBy={describedBy} />
     case 'userThemes':
+    case 'pluginThemes':
+    case 'hiddenTabs':
     case 'skippedUpdateVersion':
       return null
     case 'autoSettleDays':

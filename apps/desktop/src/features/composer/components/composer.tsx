@@ -360,7 +360,14 @@ export const Composer = ({
     viewRef.current = view
     const draft = initial.draftKey === undefined ? undefined : composerDrafts.get(initial.draftKey)
     if (draft !== undefined) replaceDoc(view, draft)
-    const unregister = registerComposer(view.contentDOM, { submit, dictate: () => dictateRef.current() })
+    const unregister = registerComposer(view.contentDOM, {
+      submit,
+      dictate: () => dictateRef.current(),
+      insert: (text) => {
+        insertAtCursor(view, text)
+        view.focus()
+      }
+    })
     if (initial.autoFocus) view.focus()
     return () => {
       unregister()

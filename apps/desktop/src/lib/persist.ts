@@ -17,7 +17,6 @@ import { parseThreadParent } from '@/features/orchestration/views'
 import { hydratePlugins, pluginsSnapshot, usePlugins } from '@/features/plugins/store'
 import { hydrateReviewNotes, reviewNotesSnapshot, useReviewNotes } from '@/features/review-notes/store'
 import { RIGHT_SIDEBAR_TABS } from '@/features/right-sidebar/constants'
-import type { RightSidebarTabId } from '@/features/right-sidebar/types'
 import { hydrateSchedules, schedulesSnapshot, useSchedules } from '@/features/schedules/store'
 import { migrateScheduleThreads } from '@/features/schedules/utils'
 import { parseScript } from '@/features/scripts/utils'
@@ -36,7 +35,8 @@ import { useLayout } from '@/features/shell/store'
 import { hydrateShortcuts, shortcutsSnapshot, useShortcuts } from '@/features/shortcuts/store'
 import { hydrateSplits, splitsSnapshot, useSplits } from '@/features/splits/store'
 import { hydrateTabs, tabsSnapshot, useTabs } from '@/features/tabs/store'
-import { isKnownTheme } from '@/features/themes/utils'
+import { customThemes, isKnownTheme } from '@/features/themes/utils'
+import { isToolTabId } from '@/features/user-plugins/contributions'
 import { NO_PROJECT, PROJECT_COLORS, PROJECT_ICONS } from '@/features/workspace/constants'
 import { locationKeyOf, useProjectIcons, useWorkspace } from '@/features/workspace/store'
 import type {
@@ -138,7 +138,7 @@ const nearest = (value: unknown, options: ReadonlyArray<number>, fallback: numbe
     ? options.reduce((best, option) => (Math.abs(option - value) < Math.abs(best - value) ? option : best), fallback)
     : fallback
 
-const RIGHT_SIDEBAR_TAB_IDS: ReadonlyArray<RightSidebarTabId> = RIGHT_SIDEBAR_TABS.map((tab) => tab.id)
+const RIGHT_SIDEBAR_TAB_IDS = RIGHT_SIDEBAR_TABS.map((tab) => tab.id)
 const TURN_STATUSES: ReadonlyArray<TurnStatus> = ['done', 'failed', 'stopped']
 const SUBAGENT_STATUSES: ReadonlyArray<SubagentStatus> = ['running', 'done', 'failed', 'stopped']
 const AGENT_KINDS: ReadonlyArray<AgentKind> = AGENT_OPTIONS.map((option) => option.id)
@@ -508,7 +508,7 @@ const parseSettings = (raw: unknown): Settings => {
       DEFAULT_SETTINGS.commitAgent
     ),
     access: parseAccess(stored.access) ?? DEFAULT_SETTINGS.access,
-    theme: isKnownTheme(stored.theme, additions.userThemes) ? stored.theme : DEFAULT_SETTINGS.theme,
+    theme: isKnownTheme(stored.theme, customThemes(additions)) ? stored.theme : DEFAULT_SETTINGS.theme,
     editorFontSize: nearest(stored.editorFontSize, FONT_SIZES, DEFAULT_SETTINGS.editorFontSize),
     terminalFontSize: nearest(stored.terminalFontSize, FONT_SIZES, DEFAULT_SETTINGS.terminalFontSize)
   }
@@ -527,7 +527,9 @@ const parseLayout = (raw: unknown): PersistedState['layout'] => {
     sidebarOpen: typeof stored.sidebarOpen === 'boolean' ? stored.sidebarOpen : defaults.sidebarOpen,
     // The bottom panel opening at launch opens the right sidebar with it, as opening it any other way does.
     rightSidebarOpen: rightSidebarOpen || terminalOpen,
-    rightSidebarTab: oneOf(stored.rightSidebarTab, RIGHT_SIDEBAR_TAB_IDS, defaults.rightSidebarTab),
+    rightSidebarTab: isToolTabId(stored.rightSidebarTab)
+      ? stored.rightSidebarTab
+      : oneOf(stored.rightSidebarTab, RIGHT_SIDEBAR_TAB_IDS, defaults.rightSidebarTab),
     terminalOpen,
     terminalHeight: numberOr(stored.terminalHeight, defaults.terminalHeight),
     sidebarWidth: numberOr(stored.sidebarWidth, defaults.sidebarWidth),

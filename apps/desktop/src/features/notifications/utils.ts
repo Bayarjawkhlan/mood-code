@@ -1,6 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { isPermissionGranted, onAction, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
+import { toast } from 'sonner'
 import { useSettings } from '@/features/settings/store'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import { ipc } from '@/lib/ipc'
@@ -48,6 +49,12 @@ export const notify = async ({ event, title, body, target, isTargetShown }: Noti
     playNotificationSound(settings.notifySound, settings.notifySoundVolume)
   }
   return isFocused
+}
+
+// Always carries the plugin's name, so a notice cannot pass for Mood Code's own.
+export const notifyFromPlugin = async (pluginName: string, title: string, body: string) => {
+  if (await isWindowFocused()) toast(title, { description: `${body}\n${pluginName}`.trim() })
+  else if (await canNotify()) sendNotification({ title: `${pluginName}: ${title}`, body })
 }
 
 // Skips every rule, so the user hears and sees exactly what a real event sends.

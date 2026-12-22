@@ -49,8 +49,10 @@ import type {
   ThreadReport,
   TurnStatus
 } from '@/features/workspace/types'
-import { setThreadArchived, settleThread, titleFromPrompt } from '@/features/workspace/utils'
+import { setThreadArchived, titleFromPrompt } from '@/features/workspace/utils'
 import { worktreeSlug } from '@/features/worktrees/names'
+import { removalOf } from '@/features/worktrees/removal'
+import { settleKeepingWorktree } from '@/features/worktrees/settled'
 import { defaultBase, effectiveWorkspace, newThreadWorktree } from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
 import type {
@@ -1378,7 +1380,7 @@ const refreshAutoClose = () => {
   const next = Math.min(...Object.values(closesAt))
   if (Number.isFinite(next)) closeTimer = setTimeout(refreshAutoClose, next - now + 50)
   for (const id of due) {
-    settleThread(id, true)
+    settleKeepingWorktree(id)
     closeSession(id)
   }
 }
@@ -1462,6 +1464,8 @@ export const setWakeOnResults = (threadId: string, on: boolean) =>
   change(threadId, ({ wakeOnResults: _old, ...thread }) => (on ? thread : { ...thread, wakeOnResults: false }))
 
 export const mergeIntoParent = async (threadId: string) => {
+  const asked = findThread(threadId)
+  if (asked) await removalOf(asked)
   const sub = findThread(threadId)
   const parent = sub?.parent ? findThread(sub.parent.threadId) : undefined
   const path = sub?.worktree?.path

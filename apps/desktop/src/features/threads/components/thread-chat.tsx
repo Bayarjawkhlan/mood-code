@@ -22,6 +22,7 @@ import {
   defaultChoice,
   moveQueued,
   promptHistory,
+  refusesSharedRewind,
   removeQueued,
   restoreFilesToPrompt,
   rewindToPrompt,
@@ -156,7 +157,9 @@ export const ThreadChat = ({
   }
 
   const handleRewind = useCallback(
-    (item: UserItem) => openRewind({ threadId, itemId: item.id, isStart: false }),
+    (item: UserItem) => {
+      if (!refusesSharedRewind(threadId)) openRewind({ threadId, itemId: item.id, isStart: false })
+    },
     [openRewind, threadId]
   )
 

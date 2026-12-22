@@ -4,6 +4,7 @@ import { toast } from 'sonner'
 import type { Command, CommandResult, DesktopPending, Event, FileTransferMode, Outcome } from '@mood-code/protocol'
 import type { ModelChoice } from '@/features/models/types'
 import { leaveFullPage } from '@/features/shell/utils'
+import { useRail } from '@/features/sidebar/store'
 import {
   openEnvironmentTerminal,
   remoteTerminalExited,
@@ -150,11 +151,14 @@ const asThread = (value: unknown) => value as Thread
 
 const asProject = (value: unknown) => value as Project
 
+const mirroredProject = (environmentId: string, project: Project) =>
+  toLocalProject(environmentId, project, useRail.getState().hiddenRemote[remoteKey(environmentId, project.id)])
+
 // Mirrors of this Mac's projects run its threads' turns over there; they are never listed here as remote projects.
 const listedProjects = (environmentId: string, values: Array<unknown>) => {
   const projects = values.map(asProject)
   noteMirrorProjects(environmentId, projects)
-  return projects.filter((project) => project.mirror !== true).map((project) => toLocalProject(environmentId, project))
+  return projects.filter((project) => project.mirror !== true).map((project) => mirroredProject(environmentId, project))
 }
 
 const isShadow = (environmentId: string, thread: Thread) => isMirrorProject(environmentId, thread.projectId)
@@ -764,7 +768,7 @@ export const addRemoteProject = async (environmentId: string, path: string): Pro
   const outcome = await relayToEnvironment(environmentId, { type: 'desktopProjectAdd', path })
   if (outcome.status === 'error') return outcome.error.message
   if (outcome.result.type !== 'desktopProjectAdd') return t`The other computer did not add the project.`
-  const project = toLocalProject(environmentId, asProject(outcome.result.project))
+  const project = mirroredProject(environmentId, asProject(outcome.result.project))
   useWorkspace.setState((state) => ({
     projects: [...state.projects.filter((candidate) => candidate.id !== project.id), project]
   }))

@@ -15,22 +15,31 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
 import { useNow } from '@/hooks/use-now'
 import { PlusIcon, SearchIcon, XIcon } from 'lucide-react'
-import { focusRailSearch, railGroups } from '../utils'
+import { railGroups } from '../groups'
+import { focusRailSearch } from '../utils'
 import { CustomizeSidebarDialog } from './customize-sidebar-dialog'
+import { HiddenProjects } from './hidden-projects'
 import { BotTiles, RailBots } from './rail-bots'
 import { Computers, FooterButtons, UsageMeter } from './rail-footer'
+import { RailFrame } from './rail-frame'
 import { RailNav } from './rail-nav'
 import { RailProjects } from './rail-projects'
 
 const NOW_TICK_MS = 30_000
 
-export const Rail = () => {
+export const Rail = ({ pageMin }: { pageMin: number }) => {
   const sidebarOpen = useLayout((state) => state.sidebarOpen)
   const now = useNow(NOW_TICK_MS)
 
   return (
     <>
-      {sidebarOpen ? <ExpandedRail now={now} /> : <CollapsedRail now={now} />}
+      {sidebarOpen ? (
+        <RailFrame pageMin={pageMin}>
+          <ExpandedRail now={now} />
+        </RailFrame>
+      ) : (
+        <CollapsedRail now={now} />
+      )}
       <CustomizeSidebarDialog />
     </>
   )
@@ -41,10 +50,7 @@ const ExpandedRail = ({ now }: { now: number }) => {
   const openNewThread = useNewThread((state) => state.open)
 
   return (
-    <aside
-      aria-label={t`Sidebar`}
-      className='flex h-full w-59 shrink-0 flex-col border-r border-line bg-rail text-sidebar-foreground'
-    >
+    <>
       <div className='flex shrink-0 items-center gap-1.5 p-2'>
         <RailSearch />
         <IconTooltip label={t`New thread`} command='thread.new'>
@@ -65,12 +71,13 @@ const ExpandedRail = ({ now }: { now: number }) => {
           <RailProjects now={now} />
         </div>
       </ScrollArea>
+      <HiddenProjects now={now} />
       <div className='flex shrink-0 flex-col gap-1 border-t border-line px-2 pt-2 pb-1.5'>
         <Computers now={now} />
         <UsageMeter />
         <FooterButtons isCollapsed={false} />
       </div>
-    </aside>
+    </>
   )
 }
 

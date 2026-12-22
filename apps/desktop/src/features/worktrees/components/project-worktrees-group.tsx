@@ -14,7 +14,8 @@ import { ipc } from '@/lib/ipc'
 import type { WorktreeEntry } from '@/lib/ipc'
 import { FolderGit2Icon, FolderOpenIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
 import { formatSize } from '../names'
-import { deleteListedWorktree, isStaleWorktree, uncommittedLabel } from '../utils'
+import { idleTargets } from '../targets'
+import { deleteListedWorktree, ignoredLabel, isStaleWorktree, uncommittedLabel } from '../utils'
 
 type ProjectWorktreesGroupProps = { project: Project }
 
@@ -26,7 +27,7 @@ export const ProjectWorktreesGroup = ({ project }: ProjectWorktreesGroupProps) =
   const [entries, setEntries] = useState<Array<WorktreeEntry> | null>(null)
 
   const load = useCallback(() => {
-    ipc.worktreeList(project.path, location).then(setEntries, () => setEntries([]))
+    ipc.worktreeList(project.path, location, true).then(setEntries, () => setEntries([]))
   }, [project.path, location])
 
   useEffect(() => {
@@ -127,18 +128,19 @@ type WorktreeRowProps = { project: Project; entry: WorktreeEntry; onChanged: () 
 const WorktreeRow = ({ project, entry, onChanged }: WorktreeRowProps) => {
   const { t } = useLingui()
   const isStale = useWorkspace((state) => isStaleWorktree(entry, state.threads))
-  const isRunning = useWorkspace((state) =>
-    state.threads.some(
-      (thread) =>
-        thread.turnStartedAt !== null && (thread.worktree?.root === entry.path || thread.worktree?.path === entry.path)
-    )
-  )
+  const isRunning = useWorkspace((state) => idleTargets(state.threads, [entry.path]).length === 0)
 
   const [isConfirming, setIsConfirming] = useState(false)
   const [isBusy, setIsBusy] = useState(false)
 
+  const ignored = ignoredLabel(entry.ignored)
+  const losses = [
+    ...(entry.uncommitted > 0 ? [uncommittedLabel(entry.uncommitted)] : []),
+    ...(ignored ? [ignored] : [])
+  ]
+
   const handleDelete = async () => {
-    if (entry.uncommitted > 0 && !isConfirming) {
+    if (losses.length > 0 && !isConfirming) {
       setIsConfirming(true)
       return
     }
@@ -149,8 +151,8 @@ const WorktreeRow = ({ project, entry, onChanged }: WorktreeRowProps) => {
     onChanged()
   }
 
-  const changes = uncommittedLabel(entry.uncommitted)
-  const deleteLabel = isConfirming ? t`Delete and lose ${changes}` : t`Delete worktree`
+  const size = formatSize(entry.size ?? 0)
+  const deleteLabel = isConfirming ? t`Delete and lose them` : t`Delete worktree`
   return (
     <li className='flex items-center gap-2 py-1.5'>
       <FolderGit2Icon className='size-3.5 shrink-0 text-muted-foreground' />
@@ -169,15 +171,7 @@ const WorktreeRow = ({ project, entry, onChanged }: WorktreeRowProps) => {
           ) : null}
         </span>
         <span className='truncate text-xs text-muted-foreground'>
-          {entry.missing ? (
-            <Trans>Folder missing</Trans>
-          ) : entry.uncommitted > 0 ? (
-            <>
-              {formatSize(entry.size)} · {changes}
-            </>
-          ) : (
-            formatSize(entry.size)
-          )}
+          {entry.missing ? <Trans>Folder missing</Trans> : [size, ...losses].join(' · ')}
         </span>
       </span>
       {entry.missing ? null : (

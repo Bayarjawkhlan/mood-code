@@ -42,6 +42,23 @@ export const inboxOf = (
   return inbox
 }
 
+// A plain list of ids, so a view that only asks this does not follow every streamed token.
+export const waitingProjects = (
+  projectIds: ReadonlyArray<string>,
+  threads: ReadonlyArray<Thread>,
+  approvals: PendingByThread,
+  questions: PendingByThread,
+  now: number
+) => {
+  const waiting = new Set<string>()
+  for (const thread of threads) {
+    if (thread.projectId === null || waiting.has(thread.projectId)) continue
+    const reason = inboxReason(thread, approvals[thread.id]?.length ?? 0, questions[thread.id]?.length ?? 0, now)
+    if (reason && SECTION_OF[reason] === 'needsYou') waiting.add(thread.projectId)
+  }
+  return projectIds.filter((id) => waiting.has(id))
+}
+
 export const inboxCount = (inbox: Inbox) => inbox.needsYou.length + inbox.unread.length
 
 export const inboxEntries = (inbox: Inbox): Array<InboxEntry> => INBOX_SECTIONS.flatMap((section) => inbox[section])

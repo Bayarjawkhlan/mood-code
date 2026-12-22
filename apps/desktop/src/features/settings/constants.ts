@@ -120,6 +120,18 @@ export const THREAD_TIME_OPTIONS = [
   { id: 'clock', label: msg`System clock` }
 ] as const
 
+export const THREAD_GROUPING_OPTIONS = [
+  { id: 'shared', label: msg`When shared` },
+  { id: 'always', label: msg`Always` },
+  { id: 'never', label: msg`Never` }
+] as const
+
+export const WORKTREE_SETTLED_OPTIONS = [
+  { id: 'keep', label: msg`Keep it` },
+  { id: 'ask', label: msg`Ask me` },
+  { id: 'remove', label: msg`Remove it` }
+] as const
+
 export const TIME_FORMAT_OPTIONS = [
   { id: 'system', label: msg`System` },
   { id: '12h', label: msg`12-hour` },
@@ -382,6 +394,12 @@ export const SETTINGS_SECTIONS = [
         group: msg`New threads`
       },
       {
+        field: 'threadGrouping',
+        title: msg`Group threads by worktree`,
+        description: msg`Threads in the same checkout sit under one branch row in the sidebar.`,
+        group: msg`Sidebar`
+      },
+      {
         field: 'snoozePresets',
         title: msg`Snooze options`,
         description: msg`Choices in every snooze menu, listed soonest first. Weekdays mean the next one after today.`,
@@ -434,7 +452,7 @@ export const SETTINGS_SECTIONS = [
         group: msg`Settling`
       }
     ],
-    keywords: msg`threads new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive automation schedule`
+    keywords: msg`threads sidebar group worktree branch new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive automation schedule`
   },
   {
     id: 'orchestration',
@@ -567,7 +585,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'worktreeDeleteWithThread',
         title: msg`Delete a worktree when its thread is deleted`,
-        description: msg`Not while another thread uses it. A worktree with uncommitted changes is never deleted, and its branch is always kept.`,
+        description: msg`Not while another thread uses it. A worktree with uncommitted changes or ignored files that would be lost is never deleted, and its branch is always kept.`,
         group: msg`Cleanup`
       },
       {
@@ -588,9 +606,16 @@ export const SETTINGS_SECTIONS = [
         description: msg`Any new prompt counts as activity. A running thread keeps its worktree.`,
         group: msg`Cleanup`,
         dependsOn: 'worktreeDeleteInactive'
+      },
+      {
+        field: 'worktreeWhenSettled',
+        title: msg`When every thread in a worktree is settled`,
+        description: msg`Removing keeps the branch. A worktree with uncommitted changes, commits that are not pushed, ignored files that would be lost or a running thread always stays.`,
+        group: msg`Cleanup`
       }
     ],
-    keywords: msg`worktree worktrees git branch prefix mood location folder remote fetch origin cleanup delete merged inactive stale`
+    component: 'worktrees',
+    keywords: msg`worktree worktrees git branch prefix mood location folder remote fetch origin cleanup delete remove merged settled inactive stale`
   },
   {
     id: 'sourceControl',
@@ -1139,7 +1164,7 @@ export const SETTINGS_SECTIONS = [
   }
 ] as const satisfies ReadonlyArray<SettingsSectionDef>
 
-// Mirrors MODEL_SIZE in src-tauri/src/voice.rs; the backend only reports a size once the file is on disk.
+// The ids mirror MODELS in src-tauri/src/voice/models.rs.
 export const VOICE_MODELS = [
   {
     id: 'whisper-base',

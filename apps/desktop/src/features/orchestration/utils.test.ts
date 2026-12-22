@@ -4,7 +4,9 @@ import { useSplits } from '@/features/splits/store'
 import { useApprovals } from '@/features/threads/store'
 import { answerApproval, closeSession, removeQueued, sendPrompt, sendQueuedNow } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
-import type { Thread, ThreadHandoffItem, ThreadQuestionItem } from '@/features/workspace/types'
+import type { Project, Thread, ThreadHandoffItem, ThreadQuestionItem } from '@/features/workspace/types'
+import { settleThread } from '@/features/workspace/utils'
+import { watchSettledWorktrees } from '@/features/worktrees/settled'
 import type * as Ipc from '@/lib/ipc'
 import type {
   SessionEvent,
@@ -59,6 +61,7 @@ const app = vi.hoisted(() => ({
   sessions: new Map<string, (event: SessionEvent) => void>(),
   sent: [] as Array<{ threadId: string; text: string }>,
   closed: [] as Array<string>,
+  cleaned: [] as Array<string>,
   replies: new Map<number, (reply: ThreadToolReply) => void>(),
   worktrees: 0,
   isCallSeen: true,
@@ -97,6 +100,10 @@ vi.mock('@/lib/ipc', async (original) => {
       return { base: 'main', branch: 'mood/x', path: '/wt', root: '/wt' }
     },
     worktreeUnmerged: () => 2,
+    worktreeCleanup: (_root: string, target: string) => {
+      app.cleaned.push(target)
+      return { kind: 'removed' }
+    },
     scratchDir: () => '/scratch',
     sessionOpen: (request: { sessionId: string }, onEvent: (event: SessionEvent) => void) => {
       app.sessions.set(request.sessionId, onEvent)
@@ -189,6 +196,7 @@ beforeEach(() => {
   app.sessions.clear()
   app.sent.length = 0
   app.closed.length = 0
+  app.cleaned.length = 0
   app.worktrees = 0
   app.isCallSeen = true
   app.approve.mockReset()
@@ -540,6 +548,24 @@ describe('closing finished sub-threads', () => {
     await vi.advanceTimersByTimeAsync(6000)
     expect(must(id).settledAt).not.toBeNull()
     expect(app.closed).toEqual([id])
+  })
+
+  it('keeps the worktree of one that closed by itself, whatever happens to settled worktrees', async () => {
+    useSettings.getState().update({ worktreeWhenSettled: 'remove' })
+    const project = { id: 'x', name: 'x', path: '/x' } as unknown as Project
+    const worktree = { base: 'main', branch: 'b', path: '/other', root: '/other' }
+    await start([aThread('p', { projectId: project.id }), aThread('mine', { projectId: project.id, worktree })])
+    useWorkspace.setState({ projects: [project] })
+    const stopWatching = watchSettledWorktrees()
+    const { id } = await createSub('p')
+    await endTurn(id)
+    await vi.advanceTimersByTimeAsync(AUTO_CLOSE_MS + 100)
+    expect(must(id).settledAt).not.toBeNull()
+    settleThread('mine', true)
+    await settle()
+    stopWatching()
+    expect(app.cleaned).toEqual(['/other'])
+    expect(must(id)).toMatchObject({ worktree: { path: '/wt' }, parent: { unmerged: 2 } })
   })
 
   it('counts from the moment the user leaves one that was open in front of them', async () => {

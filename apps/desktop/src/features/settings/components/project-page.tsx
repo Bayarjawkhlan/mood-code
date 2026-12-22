@@ -15,11 +15,13 @@ import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { ProjectScriptsSection } from '@/features/scripts/components/project-scripts-section'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { setProjectHidden } from '@/features/sidebar/utils'
 import { ClearHistoryButton } from '@/features/terminal/components/clear-history-button'
 import { newThreadChoice } from '@/features/threads/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { RemoveProjectDialog } from '@/features/workspace/components/remove-project-dialog'
 import { PROJECT_COLORS, PROJECT_ICONS } from '@/features/workspace/constants'
+import { isHidden } from '@/features/workspace/hidden'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
 import {
@@ -43,6 +45,58 @@ import { useSettings } from '../store'
 import { SettingsGroupHeading, SettingsRowFrame } from './settings-card'
 
 type ProjectPageProps = { project: Project; onBack: () => void }
+
+const ProjectTitle = ({ project }: { project: Project }) => (
+  <div className='flex items-center gap-3'>
+    <ProjectAvatar project={project} size='lg' />
+    <div className='flex min-w-0 flex-col'>
+      <span className='truncate text-[17px] font-semibold text-foreground'>{project.name}</span>
+      <span className='truncate font-mono text-xs text-muted-foreground'>{project.remotePath ?? project.path}</span>
+    </div>
+  </div>
+)
+
+const ShowInSidebarRow = ({ id, project }: { id: string; project: Project }) => {
+  const { t } = useLingui()
+
+  return (
+    <SettingsRowFrame
+      id={id}
+      title={t`Show in sidebar`}
+      description={t`Off moves it to Hidden projects at the bottom of the sidebar. Its threads and agents keep running.`}
+    >
+      <Switch
+        id={id}
+        aria-describedby={`${id}-description`}
+        checked={!isHidden(project)}
+        onCheckedChange={(shown) => setProjectHidden(project, !shown)}
+      />
+    </SettingsRowFrame>
+  )
+}
+
+// The rest of a remote project's settings belong to its own computer.
+export const RemoteProjectPage = ({ project }: { project: Project }) => {
+  const { t } = useLingui()
+  const environments = useEnvironments((state) => state.environments)
+
+  const computer = environments.find((environment) => environment.id === project.environmentId)?.name
+  return (
+    <div className='flex min-w-0 flex-col gap-8'>
+      <ProjectTitle project={project} />
+      <Group title={t`Project`}>
+        <ShowInSidebarRow id='project-show' project={project} />
+      </Group>
+      <p className='text-xs text-muted-foreground'>
+        {computer ? (
+          <Trans>Change its other settings in Mood Code on {computer}.</Trans>
+        ) : (
+          <Trans>Change its other settings in Mood Code on that computer.</Trans>
+        )}
+      </p>
+    </div>
+  )
+}
 
 export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
   const { t } = useLingui()
@@ -71,15 +125,10 @@ export const ProjectPage = ({ project, onBack }: ProjectPageProps) => {
   const id = (name: string) => `project-${name}`
   return (
     <div className='flex min-w-0 flex-col gap-8'>
-      <div className='flex items-center gap-3'>
-        <ProjectAvatar project={project} size='lg' />
-        <div className='flex min-w-0 flex-col'>
-          <span className='truncate text-[17px] font-semibold text-foreground'>{project.name}</span>
-          <span className='truncate font-mono text-xs text-muted-foreground'>{project.path}</span>
-        </div>
-      </div>
+      <ProjectTitle project={project} />
 
       <Group title={t`Project`}>
+        <ShowInSidebarRow id={id('show')} project={project} />
         <SettingsRowFrame id={id('name')} title={t`Name`} description={t`Shown in the thread list and the pickers.`}>
           <ProjectNameInput key={project.id} id={id('name')} project={project} />
         </SettingsRowFrame>

@@ -87,7 +87,7 @@ export const matchingPaths = (
 
 const RELATED_WEIGHT = 0.35
 
-export const tagId = (tag: string) => `#${tag}`
+const tagId = (tag: string) => `#${tag}`
 
 export const visibleGraph = (
   graph: MemoryGraph,
@@ -242,8 +242,8 @@ export const readableOn = (color: Rgb, background: Rgb, atLeast: number): Rgb =>
   return end
 }
 
-export const MIN_ZOOM = 0.05
-export const MAX_ZOOM = 8
+const MIN_ZOOM = 0.05
+const MAX_ZOOM = 8
 
 export const toScreen = (view: GraphView, point: Point): Point => ({
   x: point.x * view.zoom + view.x,

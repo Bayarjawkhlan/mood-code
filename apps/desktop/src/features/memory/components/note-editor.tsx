@@ -168,7 +168,7 @@ export const NoteEditor = ({ note, folder, folders }: NoteEditorProps) => {
         initial={saved.body}
         label={t`Note text`}
         onChange={(body) => change({ body })}
-        completion={noteLinkCompletion(() => useMemory.getState().vault?.notes ?? [], note?.path ?? null)}
+        extension={noteLinkCompletion(() => useMemory.getState().vault?.notes ?? [], note?.path ?? null)}
       />
     </div>
   )

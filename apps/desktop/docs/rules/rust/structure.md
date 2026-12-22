@@ -127,7 +127,8 @@ src/
   downloads), `icons.rs` (icon theme maps; Seti's font glyphs written out as SVGs), `mod.rs` (the `plugins_*`, `plugin_*` and `icon_theme_load` commands).
 - `memory/`: the memory vault (spec 0012). `vault.rs` (layout, index lines, notes, search, secret check, undo, the
   `by: user` mark the curator respects), `edit.rs` (the Memory page's hand edits: create, save with rename, move,
-  each with its index line), `changes.rs` (the change log in `<vault>/.changes.json` behind Recent changes),
+  each with its index line, and the links that follow a rename), `links.rs` (parsing, resolving and rewriting links in
+  notes), `graph.rs` (notes, links, related scoring, backlinks; cached by file time and size), `changes.rs` (the change log in `<vault>/.changes.json` behind Recent changes),
   `block.rs` (the Memory block of a thread's first prompt), `mcp.rs` (the stdio MCP server the app binary runs with
   `--memory-mcp`; it also serves the simulator and thread tools), `curator.rs` (the one-shot curator run and its JSON answer),
   `mod.rs` (`Memory` state, the `memory_*` commands, `SessionMemory`, `ToolServer`: how each CLI registers the

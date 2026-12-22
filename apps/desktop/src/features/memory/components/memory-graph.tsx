@@ -12,7 +12,6 @@ import { matchingPaths, neighboursOf, visibleGraph } from '../graph'
 import { useMemory } from '../store'
 import type { FolderOption, GraphNode, VaultView } from '../types'
 import { useGraphCanvas } from '../use-graph-canvas'
-import type { GraphHover } from '../use-graph-canvas'
 import { graphFolderName, openNote, vaultColors } from '../utils'
 import { GraphSettingsPanel } from './graph-settings'
 import { NoteContextMenuContent } from './note-menu'
@@ -55,7 +54,12 @@ export const MemoryGraph = ({ vault, folders }: MemoryGraphProps) => {
     if (node?.kind === 'tag') updateGraph({ search: settings.search === id ? '' : id })
   }
 
-  const { viewRef, hover, isBusy, swatches } = useGraphCanvas(canvasRef, {
+  const {
+    viewRef,
+    hovered: hoveredId,
+    isBusy,
+    swatches
+  } = useGraphCanvas(canvasRef, {
     isSmall: false,
     graph,
     settings,
@@ -110,7 +114,7 @@ export const MemoryGraph = ({ vault, folders }: MemoryGraphProps) => {
   }
 
   const menuNote = vault.notes.find((note) => note.path === menuPath)
-  const hovered = hover ? nodes.get(hover.id) : undefined
+  const hovered = hoveredId === null ? undefined : nodes.get(hoveredId)
   const focused = focusedId === null ? undefined : nodes.get(focusedId)
   const noteCount = graph.nodes.filter((node) => node.kind === 'note').length
   const lineCount = graph.edges.length
@@ -163,7 +167,7 @@ export const MemoryGraph = ({ vault, folders }: MemoryGraphProps) => {
           <Trans>Arranging the notes…</Trans>
         </p>
       ) : null}
-      {hover && hovered ? <HoverCard hover={hover} node={hovered} vault={vault} /> : null}
+      {hovered ? <HoverCard node={hovered} vault={vault} /> : null}
       <div className='absolute top-3 right-3 flex flex-col items-end gap-2'>
         <div className='flex gap-1 rounded-md border border-line bg-background p-0.5'>
           <IconTooltip label={t`Fit the whole graph`}>
@@ -208,7 +212,7 @@ export const MemoryGraph = ({ vault, folders }: MemoryGraphProps) => {
           </Trans>
         </GraphHint>
       ) : null}
-      <p className='pointer-events-none absolute bottom-3 left-4 font-mono text-[11px] text-muted-foreground tabular-nums'>
+      <p className='pointer-events-none absolute bottom-3 left-3 rounded-sm bg-background px-1 font-mono text-[11px] text-muted-foreground tabular-nums'>
         <Plural value={noteCount} one='# note' other='# notes' />
         {' · '}
         <Plural value={lineCount} one='# line' other='# lines' />
@@ -233,18 +237,14 @@ const FocusedNote = ({ node, vault, lines }: { node: GraphNode; vault: VaultView
   )
 }
 
-const CARD_WIDTH = 256
-
-const HoverCard = ({ hover, node, vault }: { hover: GraphHover; node: GraphNode; vault: VaultView }) => {
+// Docked in a corner: beside the dot it would cover the neighbours' titles.
+const HoverCard = ({ node, vault }: { node: GraphNode; vault: VaultView }) => {
   useDateFormat()
 
   const folder = graphFolderName(node.folder, vault)
   const date = formatDate(node.updatedAt, { dateStyle: 'medium' })
   return (
-    <div
-      style={{ left: hover.x + hover.radius + 12, top: hover.y, width: CARD_WIDTH }}
-      className='pointer-events-none absolute z-10 flex -translate-y-1/2 flex-col gap-0.5 rounded-md border border-line bg-popover px-3 py-2 text-popover-foreground shadow-md'
-    >
+    <div className='pointer-events-none absolute right-3 bottom-3 z-10 flex w-72 max-w-[calc(100%-1.5rem)] flex-col gap-0.5 rounded-md border border-line bg-popover px-3 py-2 text-popover-foreground'>
       <span className='text-[13px] font-medium break-words'>{node.title}</span>
       {node.kind === 'note' && node.label !== node.title ? (
         <span className='text-xs break-words text-muted-foreground'>{node.label}</span>

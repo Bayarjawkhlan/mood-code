@@ -216,5 +216,9 @@ const NoteGraphCanvas = ({ path, vault, steps }: { path: string; vault: VaultVie
   })
 
   // The lists under it say the same in words, so a screen reader skips the picture.
-  return <canvas ref={canvasRef} aria-hidden className='block h-60 w-full rounded-md border border-line' />
+  return (
+    <div aria-hidden className='h-60 overflow-hidden rounded-md border border-line'>
+      <canvas ref={canvasRef} className='block size-full' />
+    </div>
+  )
 }

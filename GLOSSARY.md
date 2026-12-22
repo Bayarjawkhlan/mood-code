@@ -207,6 +207,13 @@ by label in index files; threads get the labels and read whole notes only when n
 lists what agents changed lately. A note the user created or edited there is the user's, and the **memory curator**
 leaves it alone.
 
+**Memory graph**: the **memory vault** drawn as dots (notes) and lines on the **Memory page**. The **note graph** is the
+same for one open note and the notes near it. Avoid: graph view, knowledge graph, mind map.
+
+**Link**, **related**, **linked from**: a note links to another when it names it with `[[…]]` or a Markdown link. Two
+notes that do not link but share a rare tag, a title or uncommon words are related. Linked from lists the notes that
+link to the open one. Avoid: backlinks, references, connections.
+
 **Memory curator**: the cheap model run that decides, strictly, what from an idle thread is worth keeping in the
 memory vault, and where.
 

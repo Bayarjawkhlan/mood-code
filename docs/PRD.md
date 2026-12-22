@@ -381,8 +381,16 @@ Chromium runtimes. One Tauri app cuts that memory.
   shows title and label fields over a CodeMirror source editor (Done, Esc or the Save key saves). New note, Move to,
   Reveal in Finder and Delete (to the Trash, with Undo) keep every index line in sync, and the secret check refuses
   key-like text. A note created or edited there carries `by: user` in its front matter ("Written by you"): the
-  curator never updates, merges or prunes it and its prompt says which notes are the user's. No memory graph, no
-  backlinks.
+  curator never updates, merges or prunes it and its prompt says which notes are the user's. The header switches
+  between Notes and **Graph** (spec `desktop/0089`): every note is a dot in its folder's colour, sized by its lines;
+  links are solid lines, related notes (a rare shared tag, one naming the other's title, or shared uncommon words) are
+  fainter and dashed, at most four per note. Pan, zoom at the pointer, drag a dot, hover to light its neighbours, click
+  to open the note beside the graph, right-click for its menu, or use Tab, the arrows and Enter. Its settings filter by
+  words, `#tag` and folder, show tags, missing notes and index files, and set sizes and forces. Dots keep their places
+  between visits and a new note grows in without moving the rest. Under an open note: a note graph (1 to 3 steps),
+  Linked from with the line around each link, and Related with its reason and a Link button. Typing `[[` completes note
+  titles, and renaming or moving a note updates the links to it, with Undo. Agents pass `related` when they save a
+  note, get likely related notes back, and add links with `memory_link`.
 - **Plugins** (spec `desktop/0057`): the Plugins page lists one language plugin per language and the icon themes as
   cards (logo, what it includes, size, Install or Installed ✓ with ⋯ Details / Remove…, Update with its size), with
   All / Installed (n) / Not installed tabs, search, the Languages / Icon themes / Custom chips and a "Suggested for

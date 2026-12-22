@@ -6,8 +6,6 @@ import type { GraphCanvas } from './graph-canvas'
 import { useMemory } from './store'
 import type { FolderId, GraphColor, GraphSettings, GraphView, VisibleGraph } from './types'
 
-export type GraphHover = { id: string; x: number; y: number; radius: number }
-
 type GraphCanvasInput = {
   isSmall: boolean
   graph: VisibleGraph
@@ -29,7 +27,7 @@ export const useGraphCanvas = (canvasRef: RefObject<HTMLCanvasElement | null>, i
   const viewRef = useRef<GraphCanvas>(null)
   const inputRef = useRef(input)
   const settingsRef = useRef(settings)
-  const [hover, setHover] = useState<GraphHover | null>(null)
+  const [hovered, setHovered] = useState<string | null>(null)
   const [isBusy, setIsBusy] = useState(false)
   const [swatches, setSwatches] = useState<ReadonlyMap<FolderId, string>>(new Map())
 
@@ -43,7 +41,7 @@ export const useGraphCanvas = (canvasRef: RefObject<HTMLCanvasElement | null>, i
     const view = createGraphCanvas(canvas, {
       isSmall,
       view: isSmall ? null : useMemory.getState().camera,
-      onHover: setHover,
+      onHover: setHovered,
       onOpen: (id) => inputRef.current.onOpen(id),
       onBackground: () => inputRef.current.onBackground(),
       onPositions: useMemory.getState().savePositions,
@@ -81,5 +79,5 @@ export const useGraphCanvas = (canvasRef: RefObject<HTMLCanvasElement | null>, i
     viewRef.current?.setMarks({ selected, matches })
   }, [selected, matches])
 
-  return { viewRef, hover, isBusy, swatches }
+  return { viewRef, hovered, isBusy, swatches }
 }

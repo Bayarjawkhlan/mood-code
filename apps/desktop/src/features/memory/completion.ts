@@ -1,4 +1,7 @@
+import { autocompletion } from '@codemirror/autocomplete'
 import type { Completion, CompletionContext, CompletionResult } from '@codemirror/autocomplete'
+import type { Extension } from '@codemirror/state'
+import { EditorView } from '@codemirror/view'
 import type { MemoryNote } from '@/lib/ipc'
 
 export type LinkTarget = Pick<MemoryNote, 'path' | 'title' | 'label'>
@@ -31,7 +34,7 @@ export const openLinkAt = (before: string) => {
   return /[[\]|#]/.test(typed) ? null : { start: start + 2, typed }
 }
 
-export const noteLinkCompletion =
+const noteLinkSource =
   (notes: () => ReadonlyArray<LinkTarget>, own: string | null) =>
   (context: CompletionContext): CompletionResult | null => {
     const line = context.state.doc.lineAt(context.pos)
@@ -40,7 +43,7 @@ export const noteLinkCompletion =
     const from = line.from + open.start
     const options: Array<Completion> = linkTargets(notes(), open.typed, own).map((note) => ({
       label: note.title,
-      detail: note.path,
+      detail: note.label === note.title ? note.path : note.label,
       apply: (view, _completion, start, end) => {
         const after = view.state.sliceDoc(end, end + 2)
         // The editor closes brackets as they are typed, so the ones already there are taken over.
@@ -55,3 +58,42 @@ export const noteLinkCompletion =
     }))
     return options.length === 0 ? null : { from, options, filter: false }
   }
+
+const completionTheme = EditorView.theme({
+  '.cm-tooltip.cm-tooltip-autocomplete': {
+    border: '1px solid var(--border)',
+    borderRadius: 'var(--radius)',
+    boxShadow: '0 8px 24px rgb(0 0 0 / 0.2)',
+    overflow: 'hidden'
+  },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul': {
+    minWidth: '18rem',
+    maxWidth: '32rem',
+    maxHeight: '18rem',
+    padding: '4px',
+    fontFamily: 'var(--font-sans)',
+    fontSize: '13px'
+  },
+  '.cm-tooltip.cm-tooltip-autocomplete > ul > li': {
+    display: 'flex',
+    alignItems: 'baseline',
+    gap: '10px',
+    padding: '3px 8px',
+    borderRadius: 'var(--radius)',
+    lineHeight: '1.5'
+  },
+  '.cm-completionLabel': { flexShrink: '0', whiteSpace: 'nowrap' },
+  '.cm-completionDetail': {
+    marginLeft: '0',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    fontStyle: 'normal',
+    color: 'var(--muted-foreground)'
+  }
+})
+
+export const noteLinkCompletion = (notes: () => ReadonlyArray<LinkTarget>, own: string | null): Extension => [
+  autocompletion({ override: [noteLinkSource(notes, own)], icons: false }),
+  completionTheme
+]

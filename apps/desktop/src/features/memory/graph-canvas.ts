@@ -71,7 +71,7 @@ type GraphCanvasOptions = {
   // The small graph under a note: it lays out before it shows and leaves plain scrolling to the page.
   isSmall: boolean
   view: GraphView | null
-  onHover: (hover: { id: string; x: number; y: number; radius: number } | null) => void
+  onHover: (id: string | null) => void
   onOpen: (id: string) => void
   onBackground: () => void
   onPositions: (positions: GraphPositions) => void
@@ -134,7 +134,7 @@ const readTokens = (host: HTMLElement, names: ReadonlyArray<string>): Map<string
 const DOT_CONTRAST = 4.5
 
 const readTheme = (host: HTMLElement, colors: ReadonlyMap<FolderId, GraphColor>): Theme => {
-  const names = ['--background', '--foreground', '--fg2', '--muted-foreground', '--signal', '--ok']
+  const names = ['--background', '--foreground', '--fg2', '--muted-foreground', '--signal']
   for (const color of colors.values()) {
     if ('token' in color) names.push(color.token)
     else names.push(color.light, color.dark)
@@ -151,7 +151,7 @@ const readTheme = (host: HTMLElement, colors: ReadonlyMap<FolderId, GraphColor>)
     })
   )
   const muted = read('--muted-foreground')
-  const tag = readableOn(read('--ok'), background, DOT_CONTRAST)
+  const tag = read('--fg2')
   const cache = new Map<string, string>()
   return {
     background,
@@ -223,6 +223,7 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
   let hovered: string | null = null
   let focused: string | null = null
   let selected: string | null = null
+  let selectedAt = -Infinity
   let matches: ReadonlySet<string> | null = null
 
   let frame = 0
@@ -537,6 +538,11 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
     if (!context) return
     const { x, y } = toScreen(view, dot)
     const radius = Math.max(0, dot.radius * (1 - (1 - dot.grown) ** 3) + extra)
+    if (dot.kind === 'tag') {
+      const side = radius * 1.6
+      context.rect(x - side / 2, y - side / 2, side, side)
+      return
+    }
     context.moveTo(x + radius, y)
     context.arc(x, y, radius, 0, Math.PI * 2)
   }
@@ -653,6 +659,8 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
     if (isQuiet) return
     if (areSizesStale) updateSizes()
     draw()
+    // Opening a note narrows the graph and can push that note's own dot out of sight.
+    if (performance.now() - selectedAt < 600) reveal(selected)
     request()
   }
 
@@ -672,18 +680,13 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
   }
   watchDensity()
 
-  const showHover = () => {
-    const dot = hovered === null ? undefined : byId.get(hovered)
-    options.onHover(dot ? { id: dot.id, ...toScreen(view, dot), radius: dot.radius } : null)
-  }
-
   const setHovered = (id: string | null) => {
     canvas.style.cursor = id === null ? '' : 'pointer'
     if (hovered === id) return
     hovered = id
     isLightStale = true
     areLabelsStale = true
-    showHover()
+    options.onHover(id)
     request()
   }
 
@@ -734,7 +737,6 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
     if (!press.moved) {
       if (Math.hypot(point.x - press.start.x, point.y - press.start.y) < DRAG_SLOP) return
       press.moved = true
-      options.onHover(null)
       canvas.style.cursor = 'grabbing'
       if (press.dot && !isQuiet) {
         if (isPinned) finishLayout()
@@ -799,7 +801,6 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
 
   const zoomBy = (point: Point, factor: number) => {
     follows = false
-    options.onHover(null)
     const from = motion?.kind === 'zoom' ? motion.zoom : view.zoom
     motion = { kind: 'zoom', at: point, zoom: zoomAt(view, point, from * factor).zoom }
     request()
@@ -828,7 +829,6 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
   const fit = () => {
     if (size.width === 0 || dots.length === 0) return
     follows = false
-    options.onHover(null)
     motion = { kind: 'travel', from: view, to: fitted(), started: performance.now() }
     request()
   }
@@ -984,13 +984,21 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
     request()
   }
 
+  // Moves only as far as it takes to bring the dot and its title on screen.
   const reveal = (id: string | null) => {
     const dot = id === null ? undefined : byId.get(id)
-    if (dot && !isOnScreen(dot, -48)) {
+    if (dot && size.width > 0) {
+      const margin = { x: Math.min(96, size.width / 3), y: Math.min(56, size.height / 3) }
       const { x, y } = toScreen(view, dot)
-      const to = { ...view, x: view.x + size.width / 2 - x, y: view.y + size.height / 2 - y }
-      follows = false
-      motion = { kind: 'travel', from: view, to, started: performance.now() }
+      const to = {
+        ...view,
+        x: view.x + clamp(x, margin.x, size.width - margin.x) - x,
+        y: view.y + clamp(y, margin.y, size.height - margin.y) - y
+      }
+      if (to.x !== view.x || to.y !== view.y) {
+        follows = false
+        motion = { kind: 'travel', from: view, to, started: performance.now() }
+      }
     }
     request()
   }
@@ -1011,14 +1019,18 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
       readColors()
     },
     setMarks: (marks: { selected: string | null; matches: ReadonlySet<string> | null }) => {
+      const isOther = marks.selected !== selected
       selected = marks.selected
       matches = marks.matches
       isLightStale = true
       areLabelsStale = true
+      if (isOther && isPlaced && !options.isSmall) {
+        selectedAt = performance.now()
+        reveal(selected)
+      }
       request()
     },
     fit,
-    reveal,
     zoom: (factor: number) => zoomBy({ x: size.width / 2, y: size.height / 2 }, factor),
     focus,
     focusFirst: () => {
@@ -1045,6 +1057,7 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
       observer.disconnect()
       stopDensity()
       if (!isUnsettled()) savePositions()
+      if (isQuiet) options.onBusy(false)
       canvas.removeEventListener('pointerdown', handleDown)
       canvas.removeEventListener('pointermove', handleMove)
       canvas.removeEventListener('pointerup', handleUp)

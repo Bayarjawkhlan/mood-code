@@ -1,6 +1,5 @@
-import { autocompletion } from '@codemirror/autocomplete'
-import type { CompletionSource } from '@codemirror/autocomplete'
 import { EditorState } from '@codemirror/state'
+import type { Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { languageCompartment, loadLanguage, plainEditorExtensions } from '@/features/editor/utils'
@@ -11,17 +10,17 @@ type BodyEditorProps = {
   label: string
   onChange: (text: string) => void
   // Read once, when the editor opens.
-  completion?: CompletionSource
+  extension?: Extension
 }
 
-export const BodyEditor = ({ initial, label, onChange, completion }: BodyEditorProps) => {
+export const BodyEditor = ({ initial, label, onChange, extension }: BodyEditorProps) => {
   const fontSize = useSettings((state) => state.editorFontSize)
 
   const hostRef = useRef<HTMLDivElement>(null)
   const onChangeRef = useRef(onChange)
   const initialRef = useRef(initial)
   const fontSizeRef = useRef(fontSize)
-  const completionRef = useRef(completion)
+  const extensionRef = useRef(extension)
 
   useLayoutEffect(() => {
     onChangeRef.current = onChange
@@ -39,7 +38,7 @@ export const BodyEditor = ({ initial, label, onChange, completion }: BodyEditorP
           plainEditorExtensions(fontSizeRef.current, true, (update) =>
             onChangeRef.current(update.state.doc.toString())
           ),
-          completionRef.current ? autocompletion({ override: [completionRef.current], icons: false }) : [],
+          extensionRef.current ?? [],
           EditorView.contentAttributes.of({ 'aria-label': label })
         ]
       })

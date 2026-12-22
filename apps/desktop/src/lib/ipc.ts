@@ -846,7 +846,7 @@ export type MemoryReason =
   | { type: 'tags'; tags: Array<string> }
   | { type: 'mention'; by: string }
   | { type: 'words'; words: Array<string> }
-export type MemoryGraphLine =
+type MemoryGraphLine =
   | { from: string; to: string; kind: 'link' }
   | { from: string; to: string; kind: 'related'; reason: MemoryReason }
 // `missing` holds the paths that links name and no note has; lines may lead to them.

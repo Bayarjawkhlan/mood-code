@@ -224,11 +224,17 @@ fn parse(rel: &str, text: &str, stamp: (Option<SystemTime>, u64)) -> Parsed {
     };
     let mut links: Vec<(LinkKind, String)> = Vec::new();
     let mut seen = HashSet::new();
+    // The path in a link is not the note's own words, and its folder often is another note's title.
+    let mut own_words = String::with_capacity(text.len());
+    let mut copied = 0;
     for link in find_links(text) {
+        own_words.push_str(&text[copied..link.target_span.start]);
+        copied = link.target_span.end;
         if seen.insert((link.kind, link.target.clone())) {
             links.push((link.kind, link.target));
         }
     }
+    own_words.push_str(&text[copied..]);
     Parsed {
         stamp,
         title: note_title(text).unwrap_or_else(|| stem(rel).to_string()),
@@ -236,7 +242,7 @@ fn parse(rel: &str, text: &str, stamp: (Option<SystemTime>, u64)) -> Parsed {
         is_yours: is_users(text),
         links,
         index_lines,
-        words: words(note_body(text))
+        words: words(note_body(&own_words))
             .take(TEXT_WORDS_CAP)
             .map(|word| hash(&word))
             .collect(),
@@ -917,6 +923,8 @@ mod tests {
         write(&vault, "app/notes/e", "# Terminal font rendering\n");
         write(&vault, "app/notes/f", "# Blurry rendering of terminals\n");
         write(&vault, "site/notes/g", "# Font of a terminal\n");
+        write(&vault, "app/notes/h", "# Tides\n\n[[harbor/notes/x]]\n");
+        write(&vault, "harbor/overview", "# Harbor\n");
         let graph = graph(&vault);
         let reason = |a: &str, b: &str| {
             graph
@@ -944,6 +952,7 @@ mod tests {
             })
         );
         assert_eq!(reason("app/notes/e", "site/notes/g"), None);
+        assert_eq!(reason("app/notes/h", "harbor/overview"), None);
         assert!(
             !graph
                 .lines

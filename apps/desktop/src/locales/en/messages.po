@@ -725,7 +725,7 @@ msgstr "{label} threads"
 msgid "{label}: {summaryText}"
 msgstr "{label}: {summaryText}"
 
-#: src/features/memory/components/memory-graph.tsx:214
+#: src/features/memory/components/memory-graph.tsx:218
 msgid "{lineCount, plural, one {# line} other {# lines}}"
 msgstr "{lineCount, plural, one {# line} other {# lines}}"
 
@@ -928,7 +928,7 @@ msgstr "{namespace} · {downloads} downloads · {license}"
 msgid "{needsYou, plural, one {{name}, # needs you} other {{name}, # need you}}"
 msgstr "{needsYou, plural, one {{name}, # needs you} other {{name}, # need you}}"
 
-#: src/features/memory/components/memory-graph.tsx:212
+#: src/features/memory/components/memory-graph.tsx:216
 msgid "{noteCount, plural, one {# note} other {# notes}}"
 msgstr "{noteCount, plural, one {# note} other {# notes}}"
 
@@ -1152,7 +1152,7 @@ msgstr "{title} is now {spoken}. The other command has no shortcut."
 msgid "{title} keeps its shortcut"
 msgstr "{title} keeps its shortcut"
 
-#: src/features/memory/components/memory-graph.tsx:230
+#: src/features/memory/components/memory-graph.tsx:234
 msgid "{title}, {folder}, {lines, plural, one {# line} other {# lines}}"
 msgstr "{title}, {folder}, {lines, plural, one {# line} other {# lines}}"
 
@@ -2483,7 +2483,7 @@ msgstr "Archived threads. Restore one to bring it back, or delete it for good."
 msgid "Arguments"
 msgstr "Arguments"
 
-#: src/features/memory/components/memory-graph.tsx:163
+#: src/features/memory/components/memory-graph.tsx:167
 msgid "Arranging the notes…"
 msgstr "Arranging the notes…"
 
@@ -3398,7 +3398,7 @@ msgstr "Clear terminal history"
 msgid "Clear terminal history?"
 msgstr "Clear terminal history?"
 
-#: src/features/memory/components/memory-graph.tsx:201
+#: src/features/memory/components/memory-graph.tsx:205
 msgid "Clear the filters"
 msgstr "Clear the filters"
 
@@ -5626,7 +5626,7 @@ msgstr "Every folder, as in a normal terminal, including Mail, Messages and Safa
 msgid "Every item is in the sidebar."
 msgstr "Every item is in the sidebar."
 
-#: src/features/memory/components/memory-graph.tsx:128
+#: src/features/memory/components/memory-graph.tsx:132
 msgid "Every note becomes a dot here, with a line to each note it links to or is related to. Notes appear as agents save them, or when you write one."
 msgstr "Every note becomes a dot here, with a line to each note it links to or is related to. Notes appear as agents save them, or when you write one."
 
@@ -5963,8 +5963,8 @@ msgstr "Fires when someone asks you, the gh account, for a review."
 msgid "Firewall"
 msgstr "Firewall"
 
-#: src/features/memory/components/memory-graph.tsx:169
-#: src/features/memory/components/memory-graph.tsx:172
+#: src/features/memory/components/memory-graph.tsx:173
+#: src/features/memory/components/memory-graph.tsx:176
 msgid "Fit the whole graph"
 msgstr "Fit the whole graph"
 
@@ -6458,8 +6458,8 @@ msgid "Graph"
 msgstr "Graph"
 
 #: src/features/memory/components/graph-settings.tsx:39
-#: src/features/memory/components/memory-graph.tsx:179
-#: src/features/memory/components/memory-graph.tsx:182
+#: src/features/memory/components/memory-graph.tsx:183
+#: src/features/memory/components/memory-graph.tsx:186
 msgid "Graph settings"
 msgstr "Graph settings"
 
@@ -7896,7 +7896,7 @@ msgstr "Memory"
 msgid "Memory folders"
 msgstr "Memory folders"
 
-#: src/features/memory/components/memory-graph.tsx:145
+#: src/features/memory/components/memory-graph.tsx:149
 msgid "Memory graph, {noteCount} notes and {lineCount} lines. Arrow keys move between notes, Enter opens one, Escape clears."
 msgstr "Memory graph, {noteCount} notes and {lineCount} lines. Arrow keys move between notes, Enter opens one, Escape clears."
 
@@ -8874,7 +8874,7 @@ msgstr "No labels"
 msgid "No language matches."
 msgstr "No language matches."
 
-#: src/features/memory/components/memory-graph.tsx:206
+#: src/features/memory/components/memory-graph.tsx:210
 msgid "No lines yet. A note gets one when it links to another with [[ ]], or shares a tag or a subject with it."
 msgstr "No lines yet. A note gets one when it links to another with [[ ]], or shares a tag or a subject with it."
 
@@ -8915,7 +8915,7 @@ msgstr "No note has this name yet"
 msgid "No note open"
 msgstr "No note open"
 
-#: src/features/memory/components/memory-graph.tsx:195
+#: src/features/memory/components/memory-graph.tsx:199
 msgid "No note passes the filters."
 msgstr "No note passes the filters."
 
@@ -9382,7 +9382,7 @@ msgstr "Nothing to commit"
 msgid "Nothing to download"
 msgstr "Nothing to download"
 
-#: src/features/memory/components/memory-graph.tsx:125
+#: src/features/memory/components/memory-graph.tsx:129
 msgid "Nothing to draw yet"
 msgstr "Nothing to draw yet"
 

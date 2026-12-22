@@ -518,8 +518,7 @@ fn rank(access: Access) -> u8 {
 // The access a thread needs to do this itself without asking the user.
 fn needed(facts: &ApprovalFacts, sub: Access) -> Access {
     // On Auto the CLI lets routine work pass, so what it still asks about is what it judged worth asking.
-    let escalates =
-        rank(sub) >= rank(Access::Auto) || (facts.leaves_sandbox && sub != Access::Supervised);
+    let escalates = rank(sub) >= rank(Access::Auto) || facts.leaves_sandbox;
     match facts.kind {
         _ if escalates => Access::Full,
         ApprovalKind::FileChange => Access::AutoEdits,
@@ -556,6 +555,9 @@ pub fn allow_refusal(
             UserOnly::Decision => "it is a plan or a question for the user",
             UserOnly::OwnTools => "it is one of Mood Code's thread tools",
             UserOnly::AlwaysOnly => "the agent only offers to always allow it",
+            UserOnly::NotUnderstood => {
+                "it is not a plain command or file change that Mood Code can check in full"
+            }
         };
         return Some(format!(
             "Only the user can allow this request: {why}. {user}"
@@ -1053,7 +1055,8 @@ mod tests {
         let mut leaving = facts(ApprovalKind::Command);
         leaving.leaves_sandbox = true;
         assert!(allow(Access::Auto, Access::AutoEdits, &leaving).is_some());
-        assert_eq!(allow(Access::Auto, Access::Supervised, &leaving), None);
+        assert!(allow(Access::Auto, Access::Supervised, &leaving).is_some());
+        assert_eq!(allow(Access::Full, Access::Supervised, &leaving), None);
     }
 
     #[test]
@@ -1123,6 +1126,7 @@ mod tests {
             UserOnly::Decision,
             UserOnly::OwnTools,
             UserOnly::AlwaysOnly,
+            UserOnly::NotUnderstood,
         ] {
             let mut marked = facts(ApprovalKind::Command);
             marked.user_only = Some(user_only);

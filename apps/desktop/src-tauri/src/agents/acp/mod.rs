@@ -656,10 +656,7 @@ fn on_update(shared: &Shared, sink: &SinkSlot, update: &Value) {
 }
 
 fn ask_permission(conn: &Conn, ledger: &SharedLedger, sink: &SinkSlot, id: &Value, params: &Value) {
-    let request_id = match id {
-        Value::String(text) => format!("acp-{text}"),
-        other => format!("acp-{other}"),
-    };
+    let request_id = approval::unique_request_id(id);
     // A request outside a turn has nobody to answer it.
     if !ledger.lock().is_running() {
         let _ = conn.stdin.send(events::cancelled_permission(id));

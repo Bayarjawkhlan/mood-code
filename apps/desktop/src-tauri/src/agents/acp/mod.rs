@@ -666,14 +666,23 @@ fn ask_permission(conn: &Conn, ledger: &SharedLedger, sink: &SinkSlot, id: &Valu
         return;
     }
     let (ask, replies) = events::permission(&request_id, id, params);
-    ledger.lock().approvals.insert(
+    let mut state = ledger.lock();
+    let facts = approval::acp_facts(
+        &ask,
+        &params["toolCall"],
+        events::allows_once(params),
+        &state.roots,
+    );
+    state.approvals.insert(
         request_id,
         PendingApproval {
+            facts,
             replies,
             remember: None,
             stdin: conn.stdin.clone(),
         },
     );
+    drop(state);
     sink.emit(ask.event());
 }
 

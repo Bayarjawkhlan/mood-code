@@ -983,6 +983,16 @@ pub async fn worktree_merge_into_parent(
 }
 
 #[tauri::command]
+pub async fn worktree_unmerged(
+    path: String,
+    sub_thread_id: String,
+    probe: State<'_, GitProbe>,
+) -> AppResult<u32> {
+    probe.require().await?;
+    blocking(move || super::snapshots::unmerged_files(Path::new(&path), &sub_thread_id)).await
+}
+
+#[tauri::command]
 pub async fn worktree_cleanup(
     root: String,
     worktrees: Vec<String>,
@@ -1167,7 +1177,10 @@ mod tests {
 
         fs::write(path.join("b.txt"), "from the sub-thread\n").unwrap();
         fs::write(path.join("a.txt"), "one\nparent wip\nsub line\n").unwrap();
+        let unmerged = || super::super::snapshots::unmerged_files(&path, "sub-2").unwrap();
+        assert!(unmerged() > 0);
         let merged = super::super::snapshots::merge_into_parent(&root, &path, "sub-2").unwrap();
+        assert_eq!(unmerged(), 0);
         assert_eq!(
             merged,
             super::super::snapshots::MergedIntoParent::for_test(2)

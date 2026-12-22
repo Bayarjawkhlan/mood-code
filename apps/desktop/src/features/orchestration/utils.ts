@@ -1317,19 +1317,24 @@ const refreshAutoClose = () => {
   const threads = threadsNow()
   const closesAt: Record<string, number> = {}
   const due: Array<string> = []
+  let heldId: string | null = null
   if (useSettings.getState().subThreadsAutoClose) {
     for (const thread of threads) {
-      if (!thread.parent || thread.id === focus) continue
+      if (!thread.parent) continue
       const at = autoCloseAt(thread, threads, {
         hasOpenRequest: hasOpenRequest(thread.id),
         heldAt: Math.max(startedAt, heldAt.get(thread.id) ?? 0)
       })
       if (at === null) continue
+      if (thread.id === focus) {
+        heldId = focus
+        continue
+      }
       if (at <= now) due.push(thread.id)
       else closesAt[thread.id] = at
     }
   }
-  useAutoClose.getState().setClosesAt(closesAt)
+  useAutoClose.getState().set({ closesAt, heldId })
   clearTimeout(closeTimer)
   const next = Math.min(...Object.values(closesAt))
   if (Number.isFinite(next)) closeTimer = setTimeout(refreshAutoClose, next - now + 50)

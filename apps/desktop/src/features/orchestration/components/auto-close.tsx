@@ -43,14 +43,20 @@ export const AutoCloseNotice = ({ threadId }: AutoCloseNoticeProps) => {
   const closesAt = useAutoClose((state) => state.closesAt[threadId])
   const parent = useThreadField(threadId, 'parent')
 
-  if (closesAt === undefined) return null
+  const isHeld = useAutoClose((state) => state.heldId === threadId)
+
+  if (closesAt === undefined && !isHeld) return null
   return (
     <div className='mb-2 flex items-center gap-2 rounded-lg border bg-muted/40 px-3 py-1.5 text-xs text-muted-foreground'>
       <TimerIcon aria-hidden className='size-3.5 shrink-0' />
       <span className='min-w-0 flex-1 truncate'>
-        <Trans>
-          This sub-thread is finished and closes in <TimeLeft closesAt={closesAt} />
-        </Trans>
+        {closesAt === undefined ? (
+          <Trans>This sub-thread is finished and closes two minutes after you leave it.</Trans>
+        ) : (
+          <Trans>
+            This sub-thread is finished and closes in <TimeLeft closesAt={closesAt} />
+          </Trans>
+        )}
       </span>
       <UnmergedFlag files={parent?.unmerged} />
       <Button variant='ghost' size='xs' onClick={() => keepSubThreadOpen(threadId)}>

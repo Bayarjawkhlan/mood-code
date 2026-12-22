@@ -629,7 +629,7 @@ msgstr "{failedCount, plural, one {# failed} other {# failed}}"
 msgid "{fileCount, plural, one {# file} other {# files}}"
 msgstr "{fileCount, plural, one {# file} other {# files}}"
 
-#: src/features/orchestration/utils.ts:1436
+#: src/features/orchestration/utils.ts:1441
 msgid "{files, plural, one {# changed file is now an uncommitted change in the parent’s folder.} other {# changed files are now uncommitted changes in the parent’s folder.}}"
 msgstr "{files, plural, one {# changed file is now an uncommitted change in the parent’s folder.} other {# changed files are now uncommitted changes in the parent’s folder.}}"
 
@@ -2821,7 +2821,7 @@ msgstr "Bot triggers"
 msgid "Both"
 msgstr "Both"
 
-#: src/features/orchestration/utils.ts:1426
+#: src/features/orchestration/utils.ts:1431
 msgid "Both the sub-thread and its parent must be idle to merge."
 msgstr "Both the sub-thread and its parent must be idle to merge."
 
@@ -3596,8 +3596,8 @@ msgid "Closed as not planned"
 msgstr "Closed as not planned"
 
 #: src/features/sidebar/components/rail-thread-row.tsx:145
-msgid "closes in <0/>"
-msgstr "closes in <0/>"
+msgid "Closes by itself when the time is up"
+msgstr "Closes by itself when the time is up"
 
 #: src/features/orchestration/components/sub-thread-dock.tsx:166
 msgid "Closes in <0/>"
@@ -4294,7 +4294,7 @@ msgstr "Could not keep the proposal: {detail}"
 msgid "Could not load the model list."
 msgstr "Could not load the model list."
 
-#: src/features/orchestration/utils.ts:1442
+#: src/features/orchestration/utils.ts:1447
 msgid "Could not merge into the parent"
 msgstr "Could not merge into the parent"
 
@@ -4924,7 +4924,7 @@ msgstr "Definitions"
 #: src/features/settings/components/provider-detail.tsx:468
 #: src/features/settings/components/provider-detail.tsx:505
 #: src/features/sidebar/components/delete-thread-dialog.tsx:62
-#: src/features/sidebar/components/rail-thread-row.tsx:184
+#: src/features/sidebar/components/rail-thread-row.tsx:185
 #: src/features/themes/components/theme-picker.tsx:204
 #: src/features/themes/components/theme-picker.tsx:237
 #: src/features/themes/components/theme-preview.tsx:124
@@ -7485,9 +7485,9 @@ msgstr "Keep mine"
 msgid "Keep model loaded"
 msgstr "Keep model loaded"
 
-#: src/features/orchestration/components/auto-close.tsx:57
+#: src/features/orchestration/components/auto-close.tsx:63
 #: src/features/orchestration/components/sub-thread-dock.tsx:174
-#: src/features/sidebar/components/rail-thread-row.tsx:154
+#: src/features/sidebar/components/rail-thread-row.tsx:155
 msgid "Keep open"
 msgstr "Keep open"
 
@@ -8087,7 +8087,7 @@ msgstr "merged"
 msgid "Merged"
 msgstr "Merged"
 
-#: src/features/orchestration/utils.ts:1435
+#: src/features/orchestration/utils.ts:1440
 msgid "Merged into “{title}”"
 msgstr "Merged into “{title}”"
 
@@ -11365,7 +11365,7 @@ msgstr "Restart to update?"
 
 #: src/features/settings/components/archive-section.tsx:126
 #: src/features/settings/components/projects-section.tsx:86
-#: src/features/sidebar/components/rail-thread-row.tsx:181
+#: src/features/sidebar/components/rail-thread-row.tsx:182
 #: src/features/sidebar/components/thread-context-menu.tsx:178
 #: src/features/threads/components/parked-notice.tsx:52
 msgid "Restore"
@@ -12339,7 +12339,7 @@ msgstr "Settings…"
 
 #: src/features/inbox/components/inbox-row.tsx:405
 #: src/features/inbox/components/inbox-row.tsx:408
-#: src/features/sidebar/components/rail-thread-row.tsx:175
+#: src/features/sidebar/components/rail-thread-row.tsx:176
 #: src/features/sidebar/components/thread-context-menu.tsx:178
 msgid "Settle"
 msgstr "Settle"
@@ -12787,9 +12787,9 @@ msgstr "Slow"
 #: src/features/inbox/components/inbox-row.tsx:390
 #: src/features/inbox/components/inbox-row.tsx:398
 #: src/features/settings/constants.ts:389
-#: src/features/sidebar/components/rail-thread-row.tsx:159
-#: src/features/sidebar/components/rail-thread-row.tsx:161
-#: src/features/sidebar/components/rail-thread-row.tsx:169
+#: src/features/sidebar/components/rail-thread-row.tsx:160
+#: src/features/sidebar/components/rail-thread-row.tsx:162
+#: src/features/sidebar/components/rail-thread-row.tsx:170
 #: src/features/sidebar/components/thread-context-menu.tsx:170
 msgid "Snooze"
 msgstr "Snooze"
@@ -13162,7 +13162,7 @@ msgstr "Stop listening on GitHub"
 msgid "Stop the agent first"
 msgstr "Stop the agent first"
 
-#: src/features/orchestration/utils.ts:1426
+#: src/features/orchestration/utils.ts:1431
 msgid "Stop the agents first"
 msgstr "Stop the agents first"
 
@@ -14169,9 +14169,13 @@ msgstr "This run did not start a thread."
 msgid "This sign-in reports no usage limits."
 msgstr "This sign-in reports no usage limits."
 
-#: src/features/orchestration/components/auto-close.tsx:51
+#: src/features/orchestration/components/auto-close.tsx:56
 msgid "This sub-thread is finished and closes in <0/>"
 msgstr "This sub-thread is finished and closes in <0/>"
+
+#: src/features/orchestration/components/auto-close.tsx:54
+msgid "This sub-thread is finished and closes two minutes after you leave it."
+msgstr "This sub-thread is finished and closes two minutes after you leave it."
 
 #: src/features/threads/components/sub-thread-view.tsx:19
 msgid "This sub-thread is gone."
@@ -15023,7 +15027,7 @@ msgstr "Waits for {titles}"
 msgid "Waits for a free slot"
 msgstr "Waits for a free slot"
 
-#: src/features/sidebar/components/rail-thread-row.tsx:189
+#: src/features/sidebar/components/rail-thread-row.tsx:190
 #: src/features/threads/components/parked-notice.tsx:52
 msgid "Wake"
 msgstr "Wake"

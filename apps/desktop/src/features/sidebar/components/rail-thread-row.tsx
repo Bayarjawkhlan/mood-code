@@ -40,6 +40,7 @@ import {
   PinIcon,
   RotateCcwIcon,
   SunIcon,
+  TimerIcon,
   TimerOffIcon,
   Trash2Icon
 } from 'lucide-react'
@@ -142,9 +143,10 @@ export const RailThreadRow = memo(({ thread, now, depth = 0, bucket }: RailThrea
           ) : closesAt === undefined ? (
             activityTime(activityAt, now, threadTimes)
           ) : (
-            <Trans>
-              closes in <TimeLeft closesAt={closesAt} />
-            </Trans>
+            <span className='flex items-center gap-1' title={t`Closes by itself when the time is up`}>
+              <TimerIcon aria-hidden className='size-3' />
+              <TimeLeft closesAt={closesAt} />
+            </span>
           )}
         </span>
         <div className='relative hidden shrink-0 items-center gap-0.5 group-focus-within/row:flex group-hover/row:flex group-has-data-[state=open]/row:flex'>

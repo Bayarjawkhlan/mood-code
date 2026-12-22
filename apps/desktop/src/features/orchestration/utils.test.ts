@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSettings } from '@/features/settings/store'
+import { useSplits } from '@/features/splits/store'
 import { useApprovals } from '@/features/threads/store'
 import { answerApproval, closeSession, sendPrompt } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
@@ -455,6 +456,22 @@ describe('closing finished sub-threads', () => {
     await vi.advanceTimersByTimeAsync(6000)
     expect(must(id).settledAt).not.toBeNull()
     expect(app.closed).toEqual([id])
+  })
+
+  it('counts from the moment the user leaves one that was open in front of them', async () => {
+    await start([aThread('p')])
+    const { id } = await createSub('p')
+    const splits = useSplits.getState()
+    useSplits.setState({ splits: [{ ...splits.splits[0], threadId: id }] as typeof splits.splits, focused: 0 })
+    useWorkspace.setState({ viewingThreadId: id })
+    await endTurn(id)
+    await vi.advanceTimersByTimeAsync(AUTO_CLOSE_MS * 2)
+    expect(must(id).settledAt).toBeNull()
+    expect(useAutoClose.getState()).toMatchObject({ heldId: id, closesAt: {} })
+    useWorkspace.setState({ viewingThreadId: null })
+    expect(useAutoClose.getState().closesAt[id]).toBe(Date.now() + AUTO_CLOSE_MS)
+    await vi.advanceTimersByTimeAsync(AUTO_CLOSE_MS + 100)
+    expect(must(id).settledAt).not.toBeNull()
   })
 
   it('leaves them open when the setting is off', async () => {

@@ -57,6 +57,7 @@ pub fn run() {
         .manage(automation::scheduler::Scheduler::default())
         .manage(automation::files::ScheduleFolders::default())
         .manage(automation::github::GithubPoller::default())
+        .manage(automation::events::Automations::default())
         .manage(memory::Memory::default())
         .manage(bots::Bots::default())
         .manage(bots::GithubChannels::default())
@@ -95,7 +96,14 @@ pub fn run() {
             environments.init(app.handle(), app::store::data_dir(app.handle())?);
             orchestration::init(app.handle());
             cli_history::start(app.handle());
-            automation::github::start(app.handle(), vec![std::sync::Arc::new(bots::BotSource)]);
+            automation::events::start_web_calls(app.handle());
+            automation::github::start(
+                app.handle(),
+                vec![
+                    std::sync::Arc::new(bots::BotSource),
+                    std::sync::Arc::new(automation::events::AutomationSource),
+                ],
+            );
             Ok(())
         });
     #[cfg(target_os = "macos")]
@@ -288,6 +296,18 @@ pub fn run() {
             automation::files::schedule_finish_draft,
             automation::files::schedule_remove,
             automation::files::schedule_import_list,
+            automation::events::automation_sync,
+            automation::events::automation_events_take,
+            automation::events::automation_events_done,
+            automation::events::automation_status,
+            automation::events::automation_token_new,
+            automation::events::automation_prompt,
+            automation::events::automation_rules,
+            automation::events::automation_test_event,
+            automation::check::automation_check,
+            automation::allow::automation_rule_offers,
+            automation::allow::automation_allow_always,
+            automation::allow::automation_rule_remove,
             system::power::power_keep_awake,
             system::activity::activity_read,
             system::activity::activity_ports,

@@ -3,8 +3,10 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Instant;
 
+use super::ApprovalDecision;
 use super::approval::{AllowRule, PendingApproval};
 use super::question::PendingQuestion;
+use crate::automation::rules::StandingRule;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TurnPhase {
@@ -39,11 +41,28 @@ pub struct Ledger {
     pub questions: HashMap<String, PendingQuestion>,
     // Kept across process restarts, for as long as the app has the session open.
     pub allowed: Vec<AllowRule>,
+    // The automation this session is a run of, and what its owner always allows in it.
+    pub automation: Option<String>,
+    pub standing: Vec<StandingRule>,
     // The working folder and the extra folders: where a remembered file-tool rule applies.
     pub roots: Vec<PathBuf>,
 }
 
 impl Ledger {
+    // Every adapter hands its requests in here. False when a standing rule answered, so nobody is asked.
+    pub fn ask(&mut self, request_id: String, pending: PendingApproval) -> bool {
+        if self
+            .standing
+            .iter()
+            .any(|standing| standing.rule.allows(&pending.facts))
+        {
+            let _ = pending.answer(ApprovalDecision::Once, None);
+            return false;
+        }
+        self.approvals.insert(request_id, pending);
+        true
+    }
+
     pub fn is_running(&self) -> bool {
         matches!(self.turn, TurnPhase::Running { .. })
     }
@@ -121,6 +140,8 @@ impl SharedLedger {
             approvals: HashMap::new(),
             questions: HashMap::new(),
             allowed: Vec::new(),
+            automation: None,
+            standing: Vec::new(),
             roots: Vec::new(),
         })))
     }
@@ -135,7 +156,12 @@ impl SharedLedger {
 
 #[cfg(test)]
 mod tests {
+    use serde_json::json;
+    use tokio::sync::mpsc;
+
     use super::*;
+    use crate::agents::approval::{Replies, claude_facts};
+    use crate::automation::rules::RuleKind;
 
     #[test]
     fn end_turn_records_claude_head_and_reports_stop() {
@@ -162,5 +188,41 @@ mod tests {
         );
         assert!(!state.is_running());
         assert_eq!(state.request_interrupt(), None);
+    }
+
+    #[test]
+    fn a_standing_rule_answers_once_and_anything_else_waits() {
+        let ledger = SharedLedger::new(None);
+        let mut state = ledger.lock();
+        state.standing = vec![StandingRule {
+            id: "r1".into(),
+            created_at: 1,
+            rule: RuleKind::CommandPrefix {
+                tool: "Bash".into(),
+                prefix: "git push".into(),
+            },
+        }];
+        let (stdin, mut sent) = mpsc::unbounded_channel();
+        let mut ask = |command: &str| {
+            state.ask(
+                command.into(),
+                PendingApproval {
+                    facts: claude_facts("Bash", &json!({ "command": command }), &[]),
+                    replies: Replies {
+                        once: "once".into(),
+                        session: "session".into(),
+                        deny: "deny".into(),
+                        reason_at: None,
+                    },
+                    remember: None,
+                    stdin: stdin.clone(),
+                },
+            )
+        };
+        assert!(!ask("git push origin main"));
+        assert!(ask("git push origin main && rm -rf ~"));
+        assert_eq!(sent.try_recv().unwrap(), "once");
+        assert!(sent.try_recv().is_err());
+        assert_eq!(state.approvals.len(), 1);
     }
 }

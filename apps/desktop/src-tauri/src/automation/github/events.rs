@@ -97,6 +97,19 @@ impl Endpoint {
         matches!(self, Self::Comments | Self::ReviewComments | Self::Issues)
     }
 
+    // Newest first, for finding one recent event.
+    pub fn newest_path(self, repo: &str) -> String {
+        match self {
+            Self::Issues => {
+                format!("repos/{repo}/issues?state=all&sort=created&direction=desc&per_page=30")
+            }
+            Self::Comments | Self::ReviewComments => self
+                .path(repo, "1970-01-01T00:00:00Z")
+                .replace("direction=asc", "direction=desc"),
+            _ => self.path(repo, ""),
+        }
+    }
+
     pub fn path(self, repo: &str, since: &str) -> String {
         match self {
             Self::Comments => format!(
@@ -177,6 +190,39 @@ impl Happening {
             run_name: None,
             tag: None,
         }
+    }
+
+    // Made-up values for a test run when GitHub has no event to test with.
+    pub fn sample(event: GithubEvent, repo: &str, at: i64) -> Self {
+        let is_run = matches!(event, GithubEvent::CiFailed | GithubEvent::CiPassed);
+        let is_release = event == GithubEvent::ReleasePublished;
+        let is_issue = matches!(event, GithubEvent::IssueOpened | GithubEvent::IssueLabeled);
+        let is_pr = !is_run && !is_release && !is_issue;
+        let page = match (is_run, is_release, is_issue) {
+            (true, _, _) => "actions",
+            (_, true, _) => "releases",
+            (_, _, true) => "issues",
+            _ => "pulls",
+        };
+        let mut made = Self::new(
+            "sample".to_string(),
+            at,
+            event,
+            repo,
+            format!("https://github.com/{repo}/{page}"),
+        );
+        made.title = Some("Sample title".to_string());
+        made.text = Some("Sample text. This is a test, nothing happened on GitHub.".to_string());
+        made.author = Some("octocat".to_string());
+        made.creator = made.author.clone();
+        made.number = (is_pr || is_issue).then_some(1);
+        made.is_pr = is_pr;
+        made.base = is_pr.then(|| "main".to_string());
+        made.head = (is_pr || is_run).then(|| "sample-branch".to_string());
+        made.label = (event == GithubEvent::IssueLabeled).then(|| "sample".to_string());
+        made.run_name = is_run.then(|| "CI".to_string());
+        made.tag = is_release.then(|| "v1.0.0".to_string());
+        made
     }
 
     pub fn branch(&self) -> Option<&str> {

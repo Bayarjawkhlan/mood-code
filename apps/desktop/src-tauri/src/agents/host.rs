@@ -22,6 +22,8 @@ use super::{
     IDLE_CLOSE_AFTER, ImageInput, SessionEvent, SessionInfo, SessionOptions, SinkSlot, is_safe_id,
     scratch_cwd,
 };
+use crate::automation::events::Automations;
+use crate::automation::rules::StandingRule;
 use crate::bots::{BotRequest, SessionBot, block_hash};
 use crate::error::{AppError, AppResult, blocking};
 use crate::memory::{self, MemoryRequest, SessionMemory, ToolServer};
@@ -179,6 +181,12 @@ pub struct OpenRequest {
     pub threads: bool,
     #[serde(default)]
     pub bot: Option<BotRequest>,
+    // Set while the thread is a run of this automation, so what its owner always allows applies.
+    #[serde(default)]
+    pub automation: Option<String>,
+    // Read from the app's own file when the session opens, never sent by the page.
+    #[serde(skip)]
+    pub standing: Vec<StandingRule>,
 }
 
 type OpenCodeSlot = Arc<tokio::sync::Mutex<Option<Arc<OpenCodeServer>>>>;
@@ -487,6 +495,8 @@ impl SessionHost {
             let mut ledger = session.ledger.lock();
             ledger.last_activity = Instant::now();
             ledger.roots = state.roots();
+            ledger.automation = request.automation;
+            ledger.standing = request.standing;
         }
         self.ensure_live(&session, &mut state).await?;
         Ok(session.info(&state))
@@ -994,6 +1004,26 @@ impl SessionHost {
         let session = self.session(session_id)?;
         let state = session.state.lock().await;
         Ok(state.options.access)
+    }
+
+    pub fn automation_of(&self, session_id: &str) -> AppResult<Option<String>> {
+        Ok(self.session(session_id)?.ledger.lock().automation.clone())
+    }
+
+    // Every open run of the automation follows a rule that was added or removed.
+    pub fn set_standing(&self, automation: &str, rules: &[StandingRule]) -> AppResult<()> {
+        let sessions = self
+            .0
+            .sessions
+            .lock()
+            .map_err(|error| AppError::msg(error.to_string()))?;
+        for session in sessions.values() {
+            let mut ledger = session.ledger.lock();
+            if ledger.automation.as_deref() == Some(automation) {
+                ledger.standing = rules.to_vec();
+            }
+        }
+        Ok(())
     }
 
     pub fn answer_approval(
@@ -1582,7 +1612,7 @@ pub async fn session_open(
     host: State<'_, SessionHost>,
     memory: State<'_, memory::Memory>,
     orchestration: State<'_, crate::orchestration::Orchestration>,
-    request: OpenRequest,
+    mut request: OpenRequest,
     on_event: Channel<SessionEvent>,
 ) -> AppResult<SessionInfo> {
     if request
@@ -1597,6 +1627,9 @@ pub async fn session_open(
         return Err(AppError::msg("The session to resume has an invalid id"));
     }
     check_options(&request.options)?;
+    if let Some(automation) = &request.automation {
+        request.standing = app.state::<Automations>().rules(&app, automation)?;
+    }
     let memory_state = memory;
     let memory = memory::session_memory(&app, &memory_state, request.memory.as_ref()).await?;
     let simulators = if request.simulators && crate::simulators::agent_ready().await {
@@ -1898,6 +1931,8 @@ mod tests {
                         simulators: false,
                         threads: false,
                         bot: None,
+                        automation: None,
+                        standing: Vec::new(),
                     },
                     sink,
                 )
@@ -2047,6 +2082,8 @@ mod tests {
                     simulators: false,
                     threads: false,
                     bot: None,
+                    automation: None,
+                    standing: Vec::new(),
                 },
                 sink,
             )
@@ -2164,6 +2201,8 @@ mod tests {
                     simulators: false,
                     threads: false,
                     bot: None,
+                    automation: None,
+                    standing: Vec::new(),
                 },
                 sink,
                 Some(SessionMemory::for_test(&vault, project.clone())),
@@ -2220,6 +2259,8 @@ mod tests {
                     simulators: false,
                     threads: false,
                     bot: None,
+                    automation: None,
+                    standing: Vec::new(),
                 },
                 sink,
             )
@@ -2322,6 +2363,8 @@ mod tests {
                         simulators: false,
                         threads: false,
                         bot: None,
+                        automation: None,
+                        standing: Vec::new(),
                     },
                     sink,
                 )
@@ -2395,6 +2438,8 @@ mod tests {
                     simulators: false,
                     threads: false,
                     bot: None,
+                    automation: None,
+                    standing: Vec::new(),
                 },
                 fork_sink,
             )
@@ -2483,6 +2528,8 @@ mod tests {
                         simulators: false,
                         threads: false,
                         bot: None,
+                        automation: None,
+                        standing: Vec::new(),
                     },
                     sink,
                 )
@@ -2519,6 +2566,8 @@ mod tests {
                     simulators: false,
                     threads: false,
                     bot: None,
+                    automation: None,
+                    standing: Vec::new(),
                 },
                 sink,
             )

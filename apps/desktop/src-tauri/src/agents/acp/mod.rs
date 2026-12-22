@@ -670,7 +670,7 @@ fn ask_permission(conn: &Conn, ledger: &SharedLedger, sink: &SinkSlot, id: &Valu
         events::allows_once(params),
         &state.roots,
     );
-    state.approvals.insert(
+    let asks = state.ask(
         request_id,
         PendingApproval {
             facts,
@@ -680,7 +680,9 @@ fn ask_permission(conn: &Conn, ledger: &SharedLedger, sink: &SinkSlot, id: &Valu
         },
     );
     drop(state);
-    sink.emit(ask.event());
+    if asks {
+        sink.emit(ask.event());
+    }
 }
 
 // Opens a throwaway session in a scratch folder to read the models and commands the agent offers.

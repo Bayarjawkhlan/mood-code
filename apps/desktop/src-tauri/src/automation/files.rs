@@ -6,6 +6,7 @@ use notify::{RecursiveMode, Watcher};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use super::events::Automations;
 use crate::app::store::user_dir;
 use crate::error::{AppError, AppResult, blocking};
 use crate::skills::scan::read_meta;
@@ -210,6 +211,7 @@ fn finish_draft(dir: &Path, keep: bool) -> AppResult<bool> {
 #[tauri::command]
 pub async fn schedule_remove(app: AppHandle, schedule_id: String) -> AppResult<()> {
     let dir = schedule_path(&app, &schedule_id)?;
+    app.state::<Automations>().forget(&app, &schedule_id)?;
     blocking(move || match std::fs::remove_dir_all(&dir) {
         Ok(()) => Ok(()),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(()),

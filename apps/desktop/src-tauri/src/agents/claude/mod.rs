@@ -426,7 +426,7 @@ fn ask_permission(
         }
         let allow = protocol::permission_reply(request_id, true, &input);
         let facts = approval::claude_facts(&tool, &input, &state.roots);
-        state.approvals.insert(
+        let asks = state.ask(
             request_id.to_string(),
             PendingApproval {
                 facts,
@@ -440,6 +440,9 @@ fn ask_permission(
                 stdin: stdin.clone(),
             },
         );
+        if !asks {
+            return;
+        }
         Ask {
             request_id: request_id.to_string(),
             kind: approval::claude_kind(&tool),

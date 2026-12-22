@@ -1033,7 +1033,7 @@ fn ask(
     let line = |reply: &str| reply_line(&ask.request_id, reply, directory, session_id);
     let mut state = ledger.lock();
     let facts = approval::opencode_facts(&ask, &asked, directory, &state.roots);
-    state.approvals.insert(
+    let asks = state.ask(
         ask.request_id.clone(),
         PendingApproval {
             facts,
@@ -1048,7 +1048,9 @@ fn ask(
         },
     );
     drop(state);
-    sink.emit(ask.event());
+    if asks {
+        sink.emit(ask.event());
+    }
 }
 
 pub fn listening_url(line: &str) -> Option<String> {

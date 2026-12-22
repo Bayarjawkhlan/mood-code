@@ -40,6 +40,7 @@ export const branchPreview = (prefix: string, text: string) =>
 const leaveWorktree = async (threadId: string, projectPath: string) => {
   useWorkspace.getState().changeThread(threadId, ({ worktree: _gone, cwd: _folder, ...rest }) => ({
     ...rest,
+    ...(rest.parent && { parent: { ...rest.parent, unmerged: undefined } }),
     items: rest.items.map((item) =>
       item.kind === 'user' && item.fileSnapshot.kind !== 'notGitRepo'
         ? { ...item, fileSnapshot: { kind: 'none' } }

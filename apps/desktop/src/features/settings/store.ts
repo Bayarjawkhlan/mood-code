@@ -77,8 +77,10 @@ export const DEFAULT_SETTINGS: Settings = {
   autoSettleKeepUnread: false,
   settleScheduleRuns: true,
   subThreadsMax: 6,
-  subThreadDepth: 2,
+  subThreadDepth: 4,
   subThreadsOtherProviders: false,
+  subThreadsAutoClose: true,
+  coordinatorsApprove: false,
   voiceLanguage: 'system',
   voiceModel: 'whisper-base',
   // Empty is the system default input.

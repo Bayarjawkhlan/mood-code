@@ -23,6 +23,7 @@ import { watchMemory } from '@/features/memory/utils'
 import { watchCliUpdates } from '@/features/models/cli-updates'
 import { NewThreadDialog } from '@/features/new-thread/components/new-thread-dialog'
 import { watchDockBadge, watchNotificationClicks } from '@/features/notifications/utils'
+import { ParentRemovalDialog } from '@/features/orchestration/components/parent-removal-dialog'
 import { watchOrchestration } from '@/features/orchestration/utils'
 import { PluginDialogs } from '@/features/plugins/components/plugin-dialogs'
 import { watchPullRequests } from '@/features/pull-requests/utils'
@@ -285,6 +286,7 @@ function Page() {
       <SaveChangesDialog />
       <AddProjectDialog />
       <GrantDirsDialog />
+      <ParentRemovalDialog />
       {rootPath === null ? null : (
         <>
           <CommitDialog root={rootPath} />

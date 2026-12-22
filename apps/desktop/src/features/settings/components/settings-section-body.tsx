@@ -4,6 +4,7 @@ import { EnvironmentsSection } from '@/features/environments/components/environm
 import { LanguageServerStatus } from '@/features/language-server/components/language-server-status'
 import { MemorySection } from '@/features/memory/components/memory-section'
 import { TestNotificationRow } from '@/features/notifications/components/test-notification-row'
+import { OrchestrationSection } from '@/features/orchestration/components/orchestration-section'
 import { DevicesSection } from '@/features/remote/components/devices-section'
 import { KeybindingsSection } from '@/features/shortcuts/components/keybindings-section'
 import { SimulatorsSection } from '@/features/simulators/components/simulators-section'
@@ -93,6 +94,8 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
           </SettingsCard>
         </div>
       )
+    case 'orchestration':
+      return <OrchestrationSection rows={section.rows} />
     case 'appearance':
       return (
         <div className='flex flex-col gap-8'>

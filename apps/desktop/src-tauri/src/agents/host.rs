@@ -18,8 +18,9 @@ use super::ollama;
 use super::opencode::{self, OpenCodeServer};
 use super::provider::{Runtime, provider};
 use super::{
-    Access, AccountRef, AgentKind, ApprovalDecision, Catalog, EventSink, IDLE_CLOSE_AFTER,
-    ImageInput, SessionEvent, SessionInfo, SessionOptions, SinkSlot, is_safe_id, scratch_cwd,
+    Access, AccountRef, AgentKind, ApprovalDecision, ApprovalFacts, Catalog, EventSink,
+    IDLE_CLOSE_AFTER, ImageInput, SessionEvent, SessionInfo, SessionOptions, SinkSlot, is_safe_id,
+    scratch_cwd,
 };
 use crate::bots::{BotRequest, SessionBot, block_hash};
 use crate::error::{AppError, AppResult, blocking};
@@ -973,6 +974,26 @@ impl SessionHost {
         apply_options(&mut state, options, running).await?;
         session.ledger.lock().roots = state.roots();
         Ok(())
+    }
+
+    pub fn approval_facts(
+        &self,
+        session_id: &str,
+        request_id: &str,
+    ) -> AppResult<Option<ApprovalFacts>> {
+        let session = self.session(session_id)?;
+        let ledger = session.ledger.lock();
+        Ok(ledger
+            .approvals
+            .get(request_id)
+            .map(|pending| pending.facts.clone()))
+    }
+
+    // What the session runs with now, a bot turn's cap included.
+    pub async fn access_of(&self, session_id: &str) -> AppResult<Access> {
+        let session = self.session(session_id)?;
+        let state = session.state.lock().await;
+        Ok(state.options.access)
     }
 
     pub fn answer_approval(

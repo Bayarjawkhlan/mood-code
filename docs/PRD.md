@@ -141,18 +141,30 @@ Chromium runtimes. One Tauri app cuts that memory.
   "Switched to Claude (Personal) · Opus 5.5 High" marks the move; the thread returns to its first account at the next
   prompt once that one resets when the move is lossless, else a chip offers "Claude (Work) has room again · Switch
   back" (spec `desktop/0069`).
-- **Thread orchestration** (spec `desktop/0071`): a thread's agent can start, message, read and wait on its own
-  sub-threads through Mood Code's built-in MCP server (`thread_create`, `thread_send`, `thread_read`, `thread_wait`,
-  `thread_list`; Claude, Codex and ACP agents, not OpenCode). A sub-thread is a full thread listed under its parent in
-  the sidebar, with the account it runs on and why it was picked; it runs on the parent's provider, on the account
+- **Thread orchestration** (specs `desktop/0071`, `desktop/0086`): a thread's agent can start, message, read, stop and
+  wait on its own sub-threads through Mood Code's built-in MCP server (Claude, Codex and ACP agents, not OpenCode). A sub-thread is a full thread
+  listed under its parent in the sidebar, with the account it runs on and why it was picked; it runs on the parent's provider, on the account
   with the most room in its 5-hour window, at that account's default model, and on another provider only when the
-  user's latest prompt names it or Settings → Threads allows other providers. It never gets more access than its
+  user's latest prompt names it or Settings → Orchestration allows other providers. It never gets more access than its
   parent. `own` (the default) works in a new worktree started from a snapshot of the parent's folder, uncommitted work
   included, with "Merge into parent" in its menu; `shared` works in the parent's folder, read-only unless the parent
   has Full access. When a sub-thread finishes a turn, its final reply is posted into the parent and wakes the parent's
-  agent if it is idle (a thread menu switch turns the wake off). At most 6 run at once per parent (more wait) and they
-  nest 2 levels deep, both set in Settings → Threads. The phone pill and the desktop row count running sub-threads
-  with subagents.
+  agent if it is idle (a thread menu switch turns the wake off); a result the parent has not read goes out with its next
+  prompt, also after a failed or stopped turn. At most 6 run at once per parent (more wait) and they nest 4 levels deep.
+  The phone pill and the desktop row count running sub-threads with subagents.
+  - **Phases and reports**: a sub-thread can wait for others to complete first, and is marked blocked when one does not.
+    It reports completed, failed or blocked, and can ask its parent a question that the user may answer too; the first
+    answer counts.
+  - **Dock**: above the composer, a parent's sub-threads by state, with Open, Stop and Keep open. Those that need the
+    user come first and are answered in place.
+  - **Hand-offs**: an agent can give work to another thread of the project or a new one, after the user agrees on a card.
+  - **Closing**: two minutes after its result reached the parent, a sub-thread settles and its agent process ends. The
+    row and the thread show the time left and Keep open, and flag changes not merged into the parent.
+  - **Approvals**: off by default, a parent's agent may answer a sub-thread's permission requests once each, up to its own
+    access level. Protected files, elevated commands, anything but a plain command or file change, and work someone else asked a bot for stay with the user.
+  - Deleting or archiving a parent asks whether its running and waiting sub-threads stop or become threads of their own.
+  - Settings → Orchestration shows which agents get the tools, checks the tool server, holds the options and has five
+    prompts to start from.
 - **Find sessions** (spec `desktop/0078`): the rail item (history icon) opens a large dialog, "Find sessions",
   that searches the sessions other agent CLIs kept on this Mac, never Mood Code's own threads: Claude Code
   (`~/.claude/projects` and every Claude config folder), Codex (`~/.codex/sessions` and `archived_sessions`, per
@@ -536,8 +548,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   rail footer's Activity monitor menu, which shows a dot while it holds, spec `desktop/0054`); Threads holds new thread defaults (agent,
   model, effort, access, project), snooze options, the fallback chain (an ordered list of accounts a thread moves
   along at a usage limit, each at its default or a picked model; a new thread whose account is out of usage starts on
-  the first one with room), sub-threads (how many run at once, how deep they nest, other providers), usage limit resume
-  and auto-settle (days, keep unread threads); Usage shows each account's limits as remaining or used; a Projects
+  the first one with room), usage limit resume and auto-settle (days, keep unread threads); Orchestration holds the
+  sub-thread options; Usage shows each account's limits as remaining or used; a Projects
   page per project (short name, colour, icon, pin, archive, defaults, scripts, terminal history, memory, remove).
   Searching "formatters" offers a link to the Plugins page, where formatters now live.
 - **Notifications** (spec `desktop/0049`): Settings → Notifications switches system notifications per event (thread

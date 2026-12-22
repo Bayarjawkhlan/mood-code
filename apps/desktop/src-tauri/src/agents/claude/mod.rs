@@ -425,9 +425,11 @@ fn ask_permission(
             return;
         }
         let allow = protocol::permission_reply(request_id, true, &input);
+        let facts = approval::claude_facts(&tool, &input, &state.roots);
         state.approvals.insert(
             request_id.to_string(),
             PendingApproval {
+                facts,
                 replies: Replies {
                     once: allow.clone(),
                     session: allow,

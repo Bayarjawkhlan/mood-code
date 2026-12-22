@@ -28,7 +28,8 @@ import {
   ShieldOffIcon,
   SlidersHorizontalIcon,
   SmartphoneIcon,
-  SquareTerminalIcon
+  SquareTerminalIcon,
+  WorkflowIcon
 } from 'lucide-react'
 import type { SettingsField, SettingsSectionDef } from './types'
 
@@ -280,8 +281,7 @@ export const WORKTREE_INACTIVE_DAYS = { min: 1, max: 365 } as const
 
 export const SUB_THREADS_MAX = { min: 1, max: 20 } as const
 
-// Orca allows 4 levels of nested workers; deeper fan-out spends usage faster than anyone can follow.
-export const SUB_THREAD_DEPTH = { min: 1, max: 4 } as const
+export const SUB_THREAD_DEPTH = { min: 1, max: 8 } as const
 
 // Ids match the `[data-theme]` blocks that scripts/themes/generate.ts writes to src/styles/themes.css, and THEMES in
 // src-tauri/src/app/window.rs. The first is the default.
@@ -450,7 +450,17 @@ export const SETTINGS_SECTIONS = [
         title: msg`Settle automation runs automatically when they finish`,
         description: msg`A finished automation run is marked settled. Runs live only in their automation’s History either way.`,
         group: msg`Settling`
-      },
+      }
+    ],
+    keywords: msg`threads sidebar group worktree branch new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive automation schedule`
+  },
+  {
+    id: 'orchestration',
+    label: msg`Orchestration`,
+    description: msg`How an agent starts and leads sub-threads, and what they may do on their own.`,
+    group: msg`Agents`,
+    icon: WorkflowIcon,
+    rows: [
       {
         field: 'subThreadsMax',
         title: msg`Sub-threads running at once`,
@@ -459,8 +469,8 @@ export const SETTINGS_SECTIONS = [
       },
       {
         field: 'subThreadDepth',
-        title: msg`Sub-thread depth`,
-        description: msg`How deep sub-threads nest. At 2, a sub-thread can start its own sub-threads, and theirs cannot start more.`,
+        title: msg`Worker nesting limit`,
+        description: msg`How deep sub-threads nest. At 1, only the thread you started can start others.`,
         group: msg`Sub-threads`
       },
       {
@@ -468,9 +478,22 @@ export const SETTINGS_SECTIONS = [
         title: msg`Allow other providers for sub-threads`,
         description: msg`A sub-thread may run on another provider whenever the agent asks. Off, only when your latest prompt names that provider.`,
         group: msg`Sub-threads`
+      },
+      {
+        field: 'subThreadsAutoClose',
+        title: msg`Close finished sub-threads`,
+        description: msg`Two minutes after its result reached the parent, a sub-thread settles and its agent process ends. Its worktree stays, and a new prompt brings it back.`,
+        group: msg`Sub-threads`
+      },
+      {
+        field: 'coordinatorsApprove',
+        title: msg`Let coordinators approve permissions`,
+        description: msg`When a sub-thread asks for permission, its parent thread’s agent may allow it once or deny it, up to the parent’s own access level. You can still answer first. Protected files, elevated commands, anything but a plain command or file change, and work that someone else asked a bot for always wait for you.`,
+        group: msg`Permissions`
       }
     ],
-    keywords: msg`threads sidebar group worktree branch new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive automation schedule sub-thread subthread orchestration parallel workers depth nested cap`
+    component: 'orchestration',
+    keywords: msg`orchestration coordinator parent sub-thread subthread parallel workers depth nesting nested cap limit close finished settle approve permissions phases tools mcp check hand off prompts`
   },
   {
     // Keeps the `accounts` id that the usage popover opens; the Providers section replaces its body.

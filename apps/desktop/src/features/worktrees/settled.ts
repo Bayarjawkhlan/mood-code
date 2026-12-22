@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { useSettings, useSettingsPage } from '@/features/settings/store'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
+import { settleThread } from '@/features/workspace/utils'
 import { useWorktreeDialog } from './store'
 import { isSettledTarget, settledTargets, threadsOn } from './targets'
 import { cleanUpWorktree, keptReason, localProjectOf } from './utils'
@@ -96,6 +97,18 @@ const askAbout = (fresh: Settled) => {
   }
 }
 
+let isSettlingQuietly = false
+
+// A sub-thread that closes by itself leaves its worktree alone, whatever the setting for settled worktrees says.
+export const settleKeepingWorktree = (threadId: string) => {
+  isSettlingQuietly = true
+  try {
+    settleThread(threadId, true)
+  } finally {
+    isSettlingQuietly = false
+  }
+}
+
 // Only what becomes settled while the app runs counts, so a launch never asks about old worktrees again.
 export const watchSettledWorktrees = () => {
   let known: Settled = settledNow()
@@ -105,7 +118,7 @@ export const watchSettledWorktrees = () => {
     const fresh = new Map([...settled].filter(([target]) => !known.has(target)))
     for (const target of known.keys()) if (!settled.has(target)) toast.dismiss(toastId(target))
     known = settled
-    if (fresh.size === 0) return
+    if (fresh.size === 0 || isSettlingQuietly) return
     switch (useSettings.getState().worktreeWhenSettled) {
       case 'keep':
         return

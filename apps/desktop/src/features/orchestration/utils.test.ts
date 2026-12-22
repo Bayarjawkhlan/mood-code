@@ -1,0 +1,610 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useSettings } from '@/features/settings/store'
+import { useSplits } from '@/features/splits/store'
+import { useApprovals } from '@/features/threads/store'
+import { answerApproval, closeSession, removeQueued, sendPrompt, sendQueuedNow } from '@/features/threads/utils'
+import { useWorkspace } from '@/features/workspace/store'
+import type { Project, Thread, ThreadHandoffItem, ThreadQuestionItem } from '@/features/workspace/types'
+import { settleThread } from '@/features/workspace/utils'
+import { watchSettledWorktrees } from '@/features/worktrees/settled'
+import type * as Ipc from '@/lib/ipc'
+import type {
+  SessionEvent,
+  SubThreadPlanRequest,
+  SubThreadResultRequest,
+  ThreadToolCall,
+  ThreadToolReply
+} from '@/lib/ipc'
+import { AUTO_CLOSE_MS } from './constants'
+import { aSub, aThread, link, waitingSub } from './fixtures'
+import { useAutoClose, useParentRemoval } from './store'
+import { answerHandoff, answerThreadQuestion, askAboutSubThreads, removeParent, watchOrchestration } from './utils'
+
+// The stores touch the page as they load, and the tests run without one.
+vi.hoisted(() => {
+  const element = {
+    style: { setProperty: () => undefined, removeProperty: () => undefined },
+    classList: { toggle: () => false, add: () => undefined, remove: () => undefined },
+    dataset: {},
+    setAttribute: () => undefined,
+    append: () => undefined,
+    appendChild: () => undefined,
+    addEventListener: () => undefined
+  }
+  const page = {
+    documentElement: element,
+    head: element,
+    body: element,
+    createElement: () => element,
+    createTextNode: () => element,
+    querySelector: () => null,
+    getElementById: () => null,
+    getElementsByTagName: () => [element],
+    addEventListener: () => undefined,
+    fonts: { ready: Promise.resolve() }
+  }
+  vi.stubGlobal('document', page)
+  vi.stubGlobal('window', globalThis)
+  vi.stubGlobal('location', { pathname: '/', origin: 'http://localhost', href: 'http://localhost/', search: '' })
+  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined }))
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined })
+  vi.stubGlobal('addEventListener', () => undefined)
+  vi.stubGlobal('__TAURI_INTERNALS__', {
+    metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main', windowLabel: 'main' } },
+    invoke: () => Promise.resolve(null),
+    transformCallback: () => 0
+  })
+})
+
+const app = vi.hoisted(() => ({
+  onCall: null as ((call: ThreadToolCall) => void) | null,
+  sessions: new Map<string, (event: SessionEvent) => void>(),
+  sent: [] as Array<{ threadId: string; text: string }>,
+  closed: [] as Array<string>,
+  cleaned: [] as Array<string>,
+  replies: new Map<number, (reply: ThreadToolReply) => void>(),
+  worktrees: 0,
+  isCallSeen: true,
+  approve: vi.fn()
+}))
+
+vi.mock('@/lib/ipc', async (original) => {
+  const actual = await original<typeof Ipc>()
+  const known: Record<string, (...args: Array<never>) => unknown> = {
+    threadsAttach: (onCall: (call: ThreadToolCall) => void) => {
+      app.onCall = onCall
+    },
+    threadsReply: (callId: number, reply: ThreadToolReply) => {
+      app.replies.get(callId)?.(reply)
+      return app.isCallSeen
+    },
+    threadsPlan: (request: SubThreadPlanRequest) => ({
+      type: 'start',
+      instanceId: 'claude:default',
+      kind: 'claude',
+      reason: { provider: { kind: 'parent' }, account: { kind: 'onlyAccount' } },
+      access: request.parentAccess,
+      depth: request.parentDepth + 1,
+      queued: false,
+      waitsOn: []
+    }),
+    threadsResult: (request: SubThreadResultRequest) => ({
+      text: `${request.title}: ${request.cutOff ? 'cut off' : (request.report?.status ?? request.outcome)}: ${request.reply}`,
+      wake: !request.wake ? 'off' : request.parentRunning ? 'afterTurn' : 'now',
+      status: request.report?.status ?? (request.outcome === 'done' ? 'completed' : 'failed')
+    }),
+    threadsApproval: () => ({ exact: 'pnpm test', refusal: null }),
+    threadsApprove: app.approve,
+    worktreeFromParent: () => {
+      app.worktrees += 1
+      return { base: 'main', branch: 'mood/x', path: '/wt', root: '/wt' }
+    },
+    worktreeUnmerged: () => 2,
+    worktreeCleanup: (_root: string, target: string) => {
+      app.cleaned.push(target)
+      return { kind: 'removed' }
+    },
+    scratchDir: () => '/scratch',
+    sessionOpen: (request: { sessionId: string }, onEvent: (event: SessionEvent) => void) => {
+      app.sessions.set(request.sessionId, onEvent)
+      return { providerSessionId: 'x', running: false, pendingStart: null }
+    },
+    sessionSend: (threadId: string, _id: string, text: string) => {
+      app.sent.push({ threadId, text })
+    },
+    sessionInterrupt: (threadId: string) => {
+      app.sessions.get(threadId)?.({ type: 'turnDone', ok: false, stopped: true, costUsd: null, durationMs: null })
+    },
+    sessionClose: (threadId: string) => {
+      app.closed.push(threadId)
+    }
+  }
+  const ipc = new Proxy(
+    {},
+    {
+      get:
+        (_target, name: string) =>
+        (...args: Array<never>) =>
+          Promise.resolve(known[name]?.(...args) ?? null)
+    }
+  )
+  return { ...actual, ipc }
+})
+
+vi.mock('@/features/notifications/utils', () => ({ notify: () => Promise.resolve(false) }))
+
+const thread = (id: string) => useWorkspace.getState().threads.find((item) => item.id === id)
+
+const must = (id: string): Thread => {
+  const found = thread(id)
+  if (!found) throw new Error(`No thread ${id}`)
+  return found
+}
+
+const subsOf = (id: string) => useWorkspace.getState().threads.filter((item) => item.parent?.threadId === id)
+
+const settle = () => vi.advanceTimersByTimeAsync(20)
+
+let nextCall = 0
+
+const callTool = (threadId: string, tool: ThreadToolCall['tool'], args: unknown = {}) => {
+  nextCall += 1
+  const callId = nextCall
+  const reply = new Promise<ThreadToolReply>((resolve) => app.replies.set(callId, resolve))
+  app.onCall?.({ callId, threadId, tool, args })
+  return reply
+}
+
+const say = (threadId: string, text: string) =>
+  app.sessions.get(threadId)?.({ type: 'text', text, parentToolUseId: null })
+
+const endTurn = async (threadId: string, how: 'done' | 'failed' | 'stopped' = 'done') => {
+  app.sessions.get(threadId)?.({
+    type: 'turnDone',
+    ok: how === 'done',
+    stopped: how === 'stopped',
+    costUsd: null,
+    durationMs: null
+  })
+  await settle()
+}
+
+const start = (threads: Array<Thread>) => {
+  useWorkspace.setState({ threads, projects: [] })
+  unwatch = watchOrchestration()
+  return settle()
+}
+
+const runTurn = async (threadId: string, text = 'go') => {
+  sendPrompt(threadId, { text, images: [] })
+  await settle()
+}
+
+const createSub = async (parentId: string, args: Record<string, unknown> = {}) => {
+  const reply = await callTool(parentId, 'thread_create', { prompt: 'Write tests', title: 'Tests', ...args })
+  await settle()
+  const id = /sub-thread (\S+) /.exec(reply.text)?.[1] ?? ''
+  return { reply, id }
+}
+
+const lastSent = (threadId: string) => app.sent.findLast((entry) => entry.threadId === threadId)?.text ?? ''
+
+let unwatch = () => undefined as void
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  app.sessions.clear()
+  app.sent.length = 0
+  app.closed.length = 0
+  app.cleaned.length = 0
+  app.worktrees = 0
+  app.isCallSeen = true
+  app.approve.mockReset()
+  useSettings.getState().update({ subThreadsMax: 6, subThreadsAutoClose: true, coordinatorsApprove: false })
+})
+
+afterEach(async () => {
+  unwatch()
+  useWorkspace.setState({ threads: [] })
+  for (const id of app.sessions.keys()) closeSession(id)
+  await vi.runAllTimersAsync()
+  useApprovals.setState({ byThread: {} })
+  useParentRemoval.getState().close()
+  vi.useRealTimers()
+})
+
+describe('results', () => {
+  it('holds a result while the parent works and sends it with the next prompt after a failed turn', async () => {
+    await start([aThread('p')])
+    await runTurn('p')
+    const { id } = await createSub('p')
+    say(id, 'All good')
+    await endTurn(id)
+    expect(must('p').items.at(-1)).toMatchObject({ kind: 'threadResult', delivered: false })
+    const before = app.sent.length
+    await endTurn('p', 'failed')
+    expect(app.sent).toHaveLength(before)
+    await runTurn('p', 'what now?')
+    expect(lastSent('p')).toContain('All good')
+    expect(lastSent('p').endsWith('what now?')).toBe(true)
+    expect(must('p').items.findLast((item) => item.kind === 'user')).toMatchObject({ text: 'what now?' })
+    expect(must('p').items.find((item) => item.kind === 'threadResult')).toMatchObject({ delivered: true })
+  })
+
+  it('wakes an idle parent, with the report instead of how the turn ended', async () => {
+    await start([aThread('p')])
+    await runTurn('p')
+    const { id } = await createSub('p')
+    await endTurn('p')
+    await callTool(id, 'thread_report', { status: 'failed', summary: 'Two tests fail' })
+    await endTurn(id)
+    expect(lastSent('p')).toContain('Tests: failed')
+    expect(must('p').turnStartedAt).not.toBeNull()
+    expect((await callTool('p', 'thread_list')).text).toContain('failed (“Two tests fail”)')
+  })
+
+  it('sends a result the usual way when the parent was stopped while it waited for it', async () => {
+    await start([aThread('p')])
+    await runTurn('p')
+    const { id } = await createSub('p')
+    const waiting = callTool('p', 'thread_wait')
+    await settle()
+    await endTurn('p', 'stopped')
+    expect(await waiting).toMatchObject({ isError: true })
+    say(id, 'All good')
+    await endTurn(id)
+    expect(lastSent('p')).toContain('All good')
+  })
+
+  it('holds a result again when its turn was stopped before the agent read it', async () => {
+    await start([aThread('p')])
+    const { id } = await createSub('p')
+    say(id, 'All good')
+    await endTurn(id)
+    const result = () => must('p').items.find((item) => item.kind === 'threadResult')
+    expect(result()).toMatchObject({ delivered: true })
+    await endTurn('p', 'stopped')
+    expect(result()).toMatchObject({ delivered: false })
+    await runTurn('p', 'go on')
+    expect(lastSent('p')).toContain('All good')
+    say('p', 'Thanks')
+    await endTurn('p', 'stopped')
+    expect(result()).toMatchObject({ delivered: true })
+  })
+
+  it('tells the parent about a turn that quitting cut off, without starting it', async () => {
+    await start([aThread('p'), aSub('a', { title: 'Cut', cutOff: true, lastTurnStatus: 'stopped' })])
+    expect(must('p').items).toMatchObject([{ kind: 'threadResult', text: 'Cut: cut off: null', delivered: false }])
+    expect(must('p').turnStartedAt).toBeNull()
+    expect(must('a').cutOff).toBeUndefined()
+  })
+})
+
+describe('thread_create', () => {
+  it('makes one sub-thread when the agent retries a call that timed out', async () => {
+    await start([aThread('p')])
+    app.isCallSeen = false
+    const first = await createSub('p')
+    app.isCallSeen = true
+    const second = await createSub('p')
+    expect(second.id).toBe(first.id)
+    expect(app.worktrees).toBe(1)
+    const named = await Promise.all([createSub('p', { requestId: 'r' }), createSub('p', { requestId: 'r' })])
+    expect(named[0].id).toBe(named[1].id)
+    expect((await callTool('p', 'thread_create', { prompt: 'x', requestId: 'r' })).text).toContain('already done')
+    expect(subsOf('p')).toHaveLength(2)
+  })
+
+  it('starts a phase when the one before it completed, and blocks it when that failed', async () => {
+    await start([aThread('p')])
+    const one = await createSub('p', { title: 'One' })
+    const two = await createSub('p', { title: 'Two', dependsOn: [one.id] })
+    const three = await createSub('p', { title: 'Three', dependsOn: [two.id] })
+    expect(two.reply.text).toContain('waiting for "One"')
+    expect(must(two.id).turnStartedAt).toBeNull()
+    say(one.id, 'The plan is ready')
+    await endTurn(one.id)
+    expect(must(two.id).turnStartedAt).not.toBeNull()
+    expect(lastSent(two.id)).toContain('Sub-thread "One"')
+    expect(lastSent(two.id)).toContain('/wt')
+    expect(lastSent(two.id)).toContain('The plan is ready')
+    await endTurn(two.id, 'stopped')
+    expect(must(three.id).parent).toMatchObject({ blockedBy: { title: 'Two', reason: 'failed' } })
+    expect(must(three.id).items).toEqual([])
+    expect(must('p').items).toContainEqual(expect.objectContaining({ kind: 'threadResult', status: 'blocked' }))
+    await callTool('p', 'thread_send', { threadId: three.id, message: 'Do it anyway' })
+    await settle()
+    expect(lastSent(three.id)).toContain('Write tests')
+    expect(must(three.id).queue).toHaveLength(1)
+  })
+
+  it('stops one whose prompt the user removed, and blocks what waited for it', async () => {
+    await start([aThread('p')])
+    const one = await createSub('p', { title: 'One' })
+    const two = await createSub('p', { title: 'Two', dependsOn: [one.id] })
+    const three = await createSub('p', { title: 'Three', dependsOn: [two.id] })
+    removeQueued(two.id, must(two.id).queue[0]?.id ?? '')
+    await settle()
+    expect(must(two.id)).toMatchObject({ lastTurnStatus: 'stopped', turnStartedAt: null })
+    expect(must(two.id).parent?.waiting).toBeUndefined()
+    expect(must(three.id).parent).toMatchObject({ blockedBy: { title: 'Two', reason: 'failed' } })
+    const told = must('p').items.filter((item) => item.kind === 'threadResult' && item.threadId === two.id)
+    expect(told).toHaveLength(1)
+  })
+
+  it('starts a waiting one when the user sends its prompt now', async () => {
+    await start([aThread('p')])
+    const one = await createSub('p', { title: 'One' })
+    const two = await createSub('p', { title: 'Two', dependsOn: [one.id] })
+    sendQueuedNow(two.id, must(two.id).queue[0]?.id ?? '')
+    await settle()
+    expect(must(two.id).turnStartedAt).not.toBeNull()
+    expect(must('p').items).toEqual([])
+  })
+
+  it('keeps the bot, the person who asked and their cap on what a worker starts', async () => {
+    const bot = { botId: 'b', role: 'worker' as const, source: 'github' as const, requester: 'octocat' }
+    const choice = {
+      instanceId: 'claude:default',
+      model: null,
+      effort: null,
+      fast: false,
+      ultracode: false,
+      access: 'supervised' as const
+    }
+    await start([aThread('w', { bot, choice, parent: link({ threadId: 'chat' }) })])
+    const { id } = await createSub('w')
+    expect(must(id).bot).toEqual(bot)
+    expect(must(id).choice?.access).toBe('supervised')
+    expect((await callTool('w', 'thread_handoff', { goal: 'g', context: 'c', nextSteps: 'n' })).text).toContain(
+      'octocat'
+    )
+  })
+})
+
+describe('questions', () => {
+  it('gives the first answer to the sub-thread and tells the second it was late', async () => {
+    await start([aThread('p')])
+    const { id } = await createSub('p')
+    const asking = callTool(id, 'thread_ask', { question: 'Which port?' })
+    await settle()
+    expect(lastSent('p')).toContain('Which port?')
+    const question = must('p').items.find((item): item is ThreadQuestionItem => item.kind === 'threadQuestion')
+    expect((await callTool('p', 'thread_list')).text).toContain('asked you: “Which port?”')
+    answerThreadQuestion('p', question?.id ?? '', '8080')
+    expect((await asking).text).toContain('8080')
+    const late = await callTool('p', 'thread_reply', { threadId: id, questionId: question?.id, answer: '3000' })
+    expect(late).toMatchObject({ isError: true })
+    expect(late.text).toContain('The user already answered')
+  })
+
+  it('returns after ten minutes, and a later answer starts the sub-thread again', async () => {
+    await start([aThread('p')])
+    const { id } = await createSub('p')
+    const asking = callTool(id, 'thread_ask', { question: 'Which port?' })
+    await vi.advanceTimersByTimeAsync(600_000)
+    expect((await asking).text).toContain('No answer yet')
+    const results = () => must('p').items.filter((item) => item.kind === 'threadResult')
+    await endTurn(id)
+    expect(results()).toEqual([])
+    const question = must('p').items.find((item): item is ThreadQuestionItem => item.kind === 'threadQuestion')
+    await callTool('p', 'thread_reply', { threadId: id, questionId: question?.id, answer: '3000' })
+    await settle()
+    expect(lastSent(id)).toContain('3000')
+    await endTurn(id)
+    expect(results()).toHaveLength(1)
+  })
+
+  it('ends a wait early once, and not again for the same question', async () => {
+    await start([aThread('p')])
+    await runTurn('p')
+    const { id } = await createSub('p')
+    const waiting = callTool('p', 'thread_wait')
+    await settle()
+    void callTool(id, 'thread_ask', { question: 'Which port?' })
+    expect((await waiting).text).toContain('Returned early')
+    const again = callTool('p', 'thread_wait', { timeoutSeconds: 5 })
+    await vi.advanceTimersByTimeAsync(5000)
+    expect((await again).text).toContain('Timed out')
+  })
+})
+
+describe('approvals', () => {
+  const ask = (threadId: string) =>
+    app.sessions.get(threadId)?.({
+      type: 'approvalRequested',
+      requestId: '1',
+      kind: 'command',
+      tool: 'Bash',
+      detail: 'pnpm test'
+    })
+
+  it('wakes the parent only when coordinators may approve', async () => {
+    await start([aThread('p')])
+    const { id } = await createSub('p')
+    ask(id)
+    await settle()
+    expect(lastSent('p')).toBe('')
+    expect((await callTool('p', 'thread_list')).text).toContain('needs approval for Bash')
+    useSettings.getState().update({ coordinatorsApprove: true })
+    await settle()
+    expect(lastSent('p')).toContain('requestId 1')
+    expect(lastSent('p')).toContain('pnpm test')
+  })
+
+  it('sends a request again when the turn that carried it failed unread', async () => {
+    useSettings.getState().update({ coordinatorsApprove: true })
+    await start([aThread('p')])
+    const { id } = await createSub('p')
+    ask(id)
+    await settle()
+    expect(lastSent('p')).toContain('requestId 1')
+    await endTurn('p', 'failed')
+    await runTurn('p', 'go on')
+    expect(lastSent('p')).toContain('requestId 1')
+    expect(lastSent('p').endsWith('go on')).toBe(true)
+  })
+
+  it('writes the decision into the sub-thread, and the first answer wins', async () => {
+    await start([aThread('p', { title: 'Lead' })])
+    const { id } = await createSub('p')
+    ask(id)
+    app.approve.mockResolvedValue({ type: 'answered', exact: 'pnpm test --all' })
+    const args = { threadId: id, requestId: '1', decision: 'allow', reason: 'Runs the tests' }
+    expect((await callTool('p', 'thread_approve', args)).isError).toBe(false)
+    const notice = must(id).items.at(-1)
+    expect(notice?.kind === 'notice' ? notice.text : '').toContain('Lead')
+    expect(notice?.kind === 'notice' ? notice.text : '').toContain('pnpm test --all')
+    expect(notice?.kind === 'notice' ? notice.text : '').toContain('Runs the tests')
+    app.sessions.get(id)?.({ type: 'approvalResolved', requestId: '1', decision: 'once' })
+    expect((await callTool('p', 'thread_approve', args)).text).toContain('You already allowed this')
+    await answerApproval(id, '1', 'deny')
+  })
+
+  it('passes a refusal on and tells the agent when the user was first', async () => {
+    await start([aThread('p')])
+    const { id } = await createSub('p')
+    ask(id)
+    app.approve.mockResolvedValue({ type: 'refused', reason: 'The user has to answer it.' })
+    const args = { threadId: id, requestId: '1', decision: 'allow', reason: 'x' }
+    expect(await callTool('p', 'thread_approve', args)).toEqual({ text: 'The user has to answer it.', isError: true })
+    app.sessions.get(id)?.({ type: 'approvalResolved', requestId: '1', decision: 'deny' })
+    expect((await callTool('p', 'thread_approve', args)).text).toContain('The user already denied this')
+  })
+})
+
+describe('stopping', () => {
+  it('stops a sub-thread with its own sub-threads and does not start the parent for it', async () => {
+    await start([aThread('p')])
+    const { id } = await createSub('p')
+    const below = await createSub(id, { title: 'Below' })
+    expect((await callTool('p', 'thread_stop', { threadId: id })).text).toContain('and 1 of its own')
+    await settle()
+    expect(must(id).lastTurnStatus).toBe('stopped')
+    expect(must(below.id).lastTurnStatus).toBe('stopped')
+    expect(app.sent.filter((entry) => entry.threadId === 'p')).toEqual([])
+    expect(app.sent.filter((entry) => entry.threadId === id)).toHaveLength(1)
+  })
+
+  it('asks before a parent goes, then stops its sub-threads or keeps them on their own', async () => {
+    await start([aThread('p'), aSub('a'), aThread('q'), aSub('b', { parent: link({ threadId: 'q' }) })])
+    await runTurn('a')
+    await runTurn('b')
+    expect(askAboutSubThreads('p', 'delete')).toBe(true)
+    expect(useParentRemoval.getState().request).toEqual({ threadId: 'p', verb: 'delete' })
+    removeParent({ threadId: 'p', verb: 'delete' }, false)
+    removeParent({ threadId: 'q', verb: 'archive' }, true)
+    await settle()
+    expect(thread('p')).toBeUndefined()
+    expect(must('a').lastTurnStatus).toBe('stopped')
+    expect(must('q').archivedAt).not.toBeNull()
+    expect(must('b').parent).toBeUndefined()
+    expect(must('b').turnStartedAt).not.toBeNull()
+    expect(askAboutSubThreads('q', 'delete')).toBe(false)
+  })
+
+  it('stops one that would go on by itself later, and asks about it when the parent goes', async () => {
+    const limit = { hitAt: Date.now(), resetsAt: Date.now() + 3_600_000, resumeAt: Date.now() + 3_600_000 }
+    const draft = { id: 'h', kind: 'handoff' as const, text: 'Go on', target: 'Codex', sendAt: Date.now() + 30_000 }
+    await start([
+      aThread('p'),
+      aSub('a', { lastTurnStatus: 'failed', limit }),
+      aSub('b', { lastTurnStatus: 'failed', items: [draft] })
+    ])
+    expect(askAboutSubThreads('p', 'delete')).toBe(true)
+    for (const id of ['a', 'b']) {
+      expect((await callTool('p', 'thread_stop', { threadId: id })).text).toContain('Stopped')
+      expect(must(id).lastTurnStatus).toBe('stopped')
+    }
+    expect(must('a').limit?.resumeAt).toBeNull()
+    expect(must('b').items).toMatchObject([{ kind: 'handoff', text: 'Go on', sendAt: null }])
+    expect(askAboutSubThreads('p', 'delete')).toBe(false)
+  })
+
+  it('never starts a waiting sub-thread after its parent was deleted another way', async () => {
+    useSettings.getState().update({ subThreadsMax: 1 })
+    await start([aThread('p'), aSub('a'), waitingSub('b')])
+    await settle()
+    expect(must('b').turnStartedAt).not.toBeNull()
+    useWorkspace.getState().addThread(waitingSub('c'))
+    await settle()
+    useWorkspace.getState().deleteThread('p')
+    await settle()
+    expect(must('b').lastTurnStatus).toBe('stopped')
+    expect(must('c')).toMatchObject({ turnStartedAt: null, lastTurnStatus: 'stopped' })
+    expect(app.sent.filter((entry) => entry.threadId === 'c')).toEqual([])
+  })
+})
+
+describe('closing finished sub-threads', () => {
+  it('settles one two minutes after its result arrived and ends its process', async () => {
+    await start([aThread('p')])
+    const { id } = await createSub('p')
+    await endTurn(id)
+    expect(must(id).parent?.unmerged).toBe(2)
+    expect(useAutoClose.getState().closesAt[id]).toBeGreaterThan(Date.now())
+    await vi.advanceTimersByTimeAsync(AUTO_CLOSE_MS - 5000)
+    expect(must(id).settledAt).toBeNull()
+    await vi.advanceTimersByTimeAsync(6000)
+    expect(must(id).settledAt).not.toBeNull()
+    expect(app.closed).toEqual([id])
+  })
+
+  it('keeps the worktree of one that closed by itself, whatever happens to settled worktrees', async () => {
+    useSettings.getState().update({ worktreeWhenSettled: 'remove' })
+    const project = { id: 'x', name: 'x', path: '/x' } as unknown as Project
+    const worktree = { base: 'main', branch: 'b', path: '/other', root: '/other' }
+    await start([aThread('p', { projectId: project.id }), aThread('mine', { projectId: project.id, worktree })])
+    useWorkspace.setState({ projects: [project] })
+    const stopWatching = watchSettledWorktrees()
+    const { id } = await createSub('p')
+    await endTurn(id)
+    await vi.advanceTimersByTimeAsync(AUTO_CLOSE_MS + 100)
+    expect(must(id).settledAt).not.toBeNull()
+    settleThread('mine', true)
+    await settle()
+    stopWatching()
+    expect(app.cleaned).toEqual(['/other'])
+    expect(must(id)).toMatchObject({ worktree: { path: '/wt' }, parent: { unmerged: 2 } })
+  })
+
+  it('counts from the moment the user leaves one that was open in front of them', async () => {
+    await start([aThread('p')])
+    const { id } = await createSub('p')
+    const splits = useSplits.getState()
+    useSplits.setState({ splits: [{ ...splits.splits[0], threadId: id }] as typeof splits.splits, focused: 0 })
+    useWorkspace.setState({ viewingThreadId: id })
+    await endTurn(id)
+    await vi.advanceTimersByTimeAsync(AUTO_CLOSE_MS * 2)
+    expect(must(id).settledAt).toBeNull()
+    expect(useAutoClose.getState()).toMatchObject({ heldId: id, closesAt: {} })
+    useWorkspace.setState({ viewingThreadId: null })
+    expect(useAutoClose.getState().closesAt[id]).toBe(Date.now() + AUTO_CLOSE_MS)
+    await vi.advanceTimersByTimeAsync(AUTO_CLOSE_MS + 100)
+    expect(must(id).settledAt).not.toBeNull()
+  })
+
+  it('leaves them open when the setting is off', async () => {
+    useSettings.getState().update({ subThreadsAutoClose: false })
+    await start([aThread('p')])
+    const { id } = await createSub('p')
+    await endTurn(id)
+    await vi.advanceTimersByTimeAsync(AUTO_CLOSE_MS * 2)
+    expect(must(id).settledAt).toBeNull()
+  })
+})
+
+it('hands work off only after the user agreed, to a thread that is nobody’s sub-thread', async () => {
+  await start([aThread('p', { title: 'Lead' })])
+  const calling = callTool('p', 'thread_handoff', { title: 'Docs', goal: 'Write docs', context: 'c', nextSteps: 'n' })
+  await settle()
+  expect(useWorkspace.getState().threads).toHaveLength(1)
+  const item = must('p').items.find((entry): entry is ThreadHandoffItem => entry.kind === 'threadHandoff')
+  await Promise.all([answerHandoff('p', item?.id ?? '', true), answerHandoff('p', item?.id ?? '', true)])
+  expect((await calling).text).toContain('Handed off')
+  await settle()
+  const made = useWorkspace.getState().threads.filter((entry) => entry.id !== 'p')
+  expect(made).toHaveLength(1)
+  expect(made[0]?.parent).toBeUndefined()
+  expect(made[0]?.items[0]).toMatchObject({ kind: 'user', from: { kind: 'handoff', title: 'Lead' } })
+})

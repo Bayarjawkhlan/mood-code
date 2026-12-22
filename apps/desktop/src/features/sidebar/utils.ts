@@ -3,6 +3,8 @@ import type { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import type { RingState } from '@/components/status-ring'
 import { useFindSessions } from '@/features/find-sessions/store'
+import { askAboutSubThreads } from '@/features/orchestration/utils'
+import { didNotComplete } from '@/features/orchestration/views'
 import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { leaveFullPage, openPage } from '@/features/shell/utils'
@@ -11,7 +13,13 @@ import { deleteThread } from '@/features/threads/utils'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ParkedBucket, Project, ProjectChoice, Thread } from '@/features/workspace/types'
-import { helpersRunningLabel, lastActivityAt, runningSubagents, threadBucket } from '@/features/workspace/utils'
+import {
+  helpersRunningLabel,
+  lastActivityAt,
+  runningSubagents,
+  setThreadArchived,
+  threadBucket
+} from '@/features/workspace/utils'
 import { formatDateTime, timeAgo } from '@/lib/dates'
 import { ALL_PROJECTS_VALUE, NAV_ITEMS, NO_PROJECT_VALUE } from './constants'
 import { useRail } from './store'
@@ -68,14 +76,19 @@ export const copyToClipboard = (text: string, label: string) =>
   )
 
 export const requestDeleteThread = (threadId: string, openConfirm: () => void) => {
+  if (askAboutSubThreads(threadId, 'delete')) return
   if (useSettings.getState().confirmDeleteThread) openConfirm()
   else deleteThread(threadId)
+}
+
+export const requestArchiveThread = (threadId: string) => {
+  if (!askAboutSubThreads(threadId, 'archive')) setThreadArchived(threadId, true)
 }
 
 export const threadRingState = (thread: Thread, needsYou: boolean): RingState => {
   if (needsYou) return 'needsYou'
   if (thread.turnStartedAt !== null) return 'working'
-  if (thread.lastTurnStatus === 'failed') return 'failed'
+  if (thread.lastTurnStatus === 'failed' || didNotComplete(thread)) return 'failed'
   if (thread.unread) return 'doneUnread'
   if (thread.parent) return 'subThread'
   return thread.lastTurnStatus === 'done' ? 'read' : 'idle'

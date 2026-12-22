@@ -65,6 +65,11 @@ stays warm after the last turn, while a reply rereads the thread at the cached p
 **Sub-thread**: a thread another thread's agent started with `thread_create`. It is a full thread, listed under its
 **parent thread** in the sidebar, and posts its final reply back into the parent. Avoid: child thread, worker.
 
+**Coordinator**: a thread that has started sub-threads. Say "parent thread" where one is meant.
+
+**Report**: how a sub-thread says it finished: completed, failed or blocked. Blocked also marks a sub-thread that never
+started because one it waited for did not complete.
+
 **Bot**: a named agent with a lasting identity: a handle (`@moss`), a soul, its own memory, its own chat, workers and
 a home folder. Its chat is a thread that lives on the bot's page, not in the rail. Avoid: assistant, persona.
 

@@ -19,7 +19,7 @@ import { useHasRoomForSplit, useIsThreadInSplit } from '@/features/splits/utils'
 import { forkThread, simulateUsageLimit, useRollBack } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
-import { setThreadArchived, setThreadPinned, setThreadUnread, settleThread } from '@/features/workspace/utils'
+import { setThreadPinned, setThreadUnread, settleThread } from '@/features/workspace/utils'
 import { WorktreeContextItems } from '@/features/worktrees/components/worktree-menu-items'
 import { ipc } from '@/lib/ipc'
 import {
@@ -40,7 +40,7 @@ import {
   Settings2Icon,
   Trash2Icon
 } from 'lucide-react'
-import { copyToClipboard, requestDeleteThread } from '../utils'
+import { copyToClipboard, requestArchiveThread, requestDeleteThread } from '../utils'
 import { DeleteThreadDialog } from './delete-thread-dialog'
 import { SnoozeContextItems } from './snooze-menu-items'
 
@@ -178,7 +178,7 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
             {isSettled ? t`Restore` : t`Settle`}
           </ContextMenuItem>
           <ContextMenuSeparator />
-          <ContextMenuItem disabled={thread.turnStartedAt !== null} onSelect={() => setThreadArchived(thread.id, true)}>
+          <ContextMenuItem disabled={thread.turnStartedAt !== null} onSelect={() => requestArchiveThread(thread.id)}>
             <ArchiveIcon />
             <Trans>Archive thread</Trans>
           </ContextMenuItem>

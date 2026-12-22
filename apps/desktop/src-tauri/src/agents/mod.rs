@@ -22,6 +22,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 pub use crate::providers::usage::UsageWindow;
+pub use approval::{ApprovalFacts, UserOnly};
 pub use host::SessionHost;
 pub use oneshot::RunsState;
 

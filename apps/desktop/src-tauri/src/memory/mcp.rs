@@ -333,11 +333,17 @@ fn step(server: &Server, line: &str, today: &str) -> Step {
     };
     let params = &message["params"];
     let result = match message["method"].as_str().unwrap_or_default() {
-        "initialize" => json!({
-            "protocolVersion": params["protocolVersion"].as_str().unwrap_or(PROTOCOL_VERSION),
-            "capabilities": { "tools": { "listChanged": false } },
-            "serverInfo": { "name": SERVER_NAME, "version": env!("CARGO_PKG_VERSION") },
-        }),
+        "initialize" => {
+            let mut result = json!({
+                "protocolVersion": params["protocolVersion"].as_str().unwrap_or(PROTOCOL_VERSION),
+                "capabilities": { "tools": { "listChanged": false } },
+                "serverInfo": { "name": SERVER_NAME, "version": env!("CARGO_PKG_VERSION") },
+            });
+            if server.threads.is_some() {
+                result["instructions"] = json!(thread_tools::INSTRUCTIONS);
+            }
+            result
+        }
         "ping" => json!({}),
         "tools/list" => json!({ "tools": tools(server) }),
         "tools/call" => {
@@ -484,7 +490,10 @@ mod tests {
             bot: true,
             ..ServerArgs::default()
         });
-        assert_eq!(&tool_names(&bot_chat)[5..], thread_tools::BOT_TOOLS);
+        assert_eq!(
+            &tool_names(&bot_chat)[thread_tools::TOOLS.len()..],
+            thread_tools::BOT_TOOLS
+        );
         let bot_without_link = Server::new(ServerArgs {
             bot: true,
             ..ServerArgs::default()
@@ -542,6 +551,21 @@ mod tests {
         );
         assert_eq!(init["result"]["protocolVersion"], "2025-03-26");
         assert_eq!(init["result"]["serverInfo"]["name"], SERVER_NAME);
+        assert!(init["result"]["instructions"].is_null());
+        let with_threads = Server::new(ServerArgs {
+            threads: Some(ThreadLink {
+                port: 1,
+                token: "t".into(),
+            }),
+            ..ServerArgs::default()
+        });
+        let guide = handle(
+            &with_threads,
+            r#"{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}"#,
+            "x",
+        )
+        .unwrap();
+        assert!(guide.contains("dependsOn") && guide.contains("never report its work as finished"));
         assert_eq!(
             handle(
                 &server(&vault, None),

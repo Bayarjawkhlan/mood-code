@@ -11,6 +11,9 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useEnvironments } from '@/features/environments/store'
 import { isConnected, withEnvironment } from '@/features/environments/utils'
+import { TimeLeft, UnmergedFlag } from '@/features/orchestration/components/auto-close'
+import { useAutoClose } from '@/features/orchestration/store'
+import { keepSubThreadOpen } from '@/features/orchestration/utils'
 import { busySubThreads } from '@/features/orchestration/views'
 import { PrThreadBadge } from '@/features/pull-requests/components/pr-thread-badge'
 import { latestPullRequest } from '@/features/pull-requests/utils'
@@ -30,7 +33,17 @@ import {
 } from '@/features/workspace/utils'
 import { useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { AlarmClockIcon, BotIcon, CheckIcon, PinIcon, RotateCcwIcon, SunIcon, Trash2Icon } from 'lucide-react'
+import {
+  AlarmClockIcon,
+  BotIcon,
+  CheckIcon,
+  PinIcon,
+  RotateCcwIcon,
+  SunIcon,
+  TimerIcon,
+  TimerOffIcon,
+  Trash2Icon
+} from 'lucide-react'
 import { requestDeleteThread, showDateTitle, threadRingState, threadRowLabel } from '../utils'
 import { DeleteThreadDialog } from './delete-thread-dialog'
 import { SnoozeDropdownItems } from './snooze-menu-items'
@@ -55,6 +68,7 @@ export const RailThreadRow = memo(({ thread, now, depth = 0, bucket, showsBranch
   const environments = useEnvironments((state) => state.environments)
   const threadTimes = useSettings((state) => state.threadTimes)
   const isGithubOn = useSettings((state) => state.scmProviders.includes('github'))
+  const closesAt = useAutoClose((state) => state.closesAt[thread.id])
   const needsApproval = useNeedsApproval(thread.id)
   const needsInput = useNeedsInput(thread.id)
   useDateFormat()
@@ -113,6 +127,7 @@ export const RailThreadRow = memo(({ thread, now, depth = 0, bucket, showsBranch
           <PinIcon aria-hidden className='pointer-events-none size-3 shrink-0 text-muted-foreground' />
         ) : null}
         {pullRequest ? <PrThreadBadge pullRequest={pullRequest} className='font-mono text-[11px]' /> : null}
+        <UnmergedFlag files={thread.parent?.unmerged} />
         {helpers > 0 ? (
           <IconTooltip label={helpersRunningLabel(subagents, subThreads)}>
             <span
@@ -128,11 +143,25 @@ export const RailThreadRow = memo(({ thread, now, depth = 0, bucket, showsBranch
           onPointerEnter={isRunning ? undefined : showDateTitle(activityAt)}
           className='pointer-events-auto relative shrink-0 font-mono text-[11px] text-muted-foreground tabular-nums group-focus-within/row:hidden group-hover/row:hidden group-has-data-[state=open]/row:hidden'
         >
-          {isRunning ? t`now` : activityTime(activityAt, now, threadTimes)}
+          {isRunning ? (
+            t`now`
+          ) : closesAt === undefined ? (
+            activityTime(activityAt, now, threadTimes)
+          ) : (
+            <span className='flex items-center gap-1' title={t`Closes by itself when the time is up`}>
+              <TimerIcon aria-hidden className='size-3' />
+              <TimeLeft closesAt={closesAt} />
+            </span>
+          )}
         </span>
         <div className='relative hidden shrink-0 items-center gap-0.5 group-focus-within/row:flex group-hover/row:flex group-has-data-[state=open]/row:flex'>
           {bucket === 'active' ? (
             <>
+              {closesAt === undefined ? null : (
+                <RowAction label={t`Keep open`} onClick={() => keepSubThreadOpen(thread.id)}>
+                  <TimerOffIcon />
+                </RowAction>
+              )}
               <DropdownMenu>
                 <IconTooltip label={t`Snooze`}>
                   <DropdownMenuTrigger asChild>

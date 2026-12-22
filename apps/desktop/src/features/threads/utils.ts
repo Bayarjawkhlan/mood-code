@@ -47,6 +47,8 @@ import {
 } from '@/features/models/utils'
 import { turnEndEvent } from '@/features/notifications/rules'
 import { notify } from '@/features/notifications/utils'
+import { coordinatorAnswer, recordAnswer } from '@/features/orchestration/answers'
+import { didNotComplete } from '@/features/orchestration/views'
 import { linkPullRequests } from '@/features/pull-requests/utils'
 import { useSettings } from '@/features/settings/store'
 import type { FallbackEntry, ToolCallsMode } from '@/features/settings/types'
@@ -611,6 +613,7 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
       appendNotice(threadId, event.message, 'error')
       return
     case 'approvalRequested':
+      recordAnswer(threadId, event.requestId, null)
       useApprovals.getState().add(threadId, {
         requestId: event.requestId,
         kind: event.kind,
@@ -620,6 +623,9 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
       void notifyApproval(threadId, event.tool)
       return
     case 'approvalResolved':
+      // A parent thread that answered has already written its own name here.
+      if (event.decision !== null && !coordinatorAnswer(threadId, event.requestId))
+        recordAnswer(threadId, event.requestId, { by: 'user', decision: event.decision })
       useApprovals.getState().remove(threadId, event.requestId)
       return
     case 'questionRequested':
@@ -686,6 +692,12 @@ export const deleteThread = (threadId: string) => {
     .catch((error: unknown) => console.error('Could not remove the scratch folder', error))
 }
 
+// Ends the agent's process; the next prompt opens the same conversation again.
+export const closeSession = (threadId: string) => {
+  if (!opened.delete(threadId)) return
+  ipc.sessionClose(threadId).catch((error: unknown) => console.error('Could not close the session', error))
+}
+
 const openThread = async (threadId: string) => {
   const thread = findThread(threadId)
   if (!thread) throw new Error(t`The thread no longer exists.`)
@@ -737,13 +749,22 @@ const ensureOpen = (threadId: string): Promise<void> => {
   return opening
 }
 
-type TurnEndListener = (threadId: string, status: TurnStatus) => void
+type TurnEndListener = (thread: Thread, status: TurnStatus) => void
 
 let turnEndListener: TurnEndListener | null = null
 
 // Sub-thread orchestration hears every turn end here; threads/utils cannot import it without a cycle.
 export const onTurnEnd = (listener: TurnEndListener) => {
   turnEndListener = listener
+}
+
+type TurnStartListener = (threadId: string, prompt: string) => string | null
+
+let turnStartListener: TurnStartListener | null = null
+
+// Gives the text the agent gets instead of the prompt the chat shows; null leaves the prompt as it is.
+export const onTurnStart = (listener: TurnStartListener) => {
+  turnStartListener = listener
 }
 
 const failTurn = (threadId: string, message: string, action?: NoticeAction) => {
@@ -763,7 +784,8 @@ const failTurn = (threadId: string, message: string, action?: NoticeAction) => {
   const continuation = live.continuation
   live.continuation = null
   if (continuation) void handOffAfterFailedResume(threadId, continuation.interruptedId)
-  turnEndListener?.(threadId, 'failed')
+  const ended = findThread(threadId)
+  if (ended) turnEndListener?.(ended, 'failed')
 }
 
 const SKIPPED_NAMES_SHOWN = 3
@@ -801,7 +823,7 @@ const notifyStopFailed = (error: unknown) => {
 type TurnOrigin = 'user' | 'handoff' | 'wake'
 
 // A turn that continues another (a resume after a usage limit, sub-thread results) keeps that turn's access cap.
-const continuedRequest = (thread: Thread): PromptRequest | undefined => {
+export const continuedRequest = (thread: Thread): PromptRequest | undefined => {
   const last = thread.items.findLast((item): item is UserItem => item.kind === 'user' && item.wake !== true)
   return last?.request?.access ? { ...last.request, requestId: null, reply: false, text: null } : undefined
 }
@@ -839,7 +861,8 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
     sentAt: Date.now(),
     ...((origin === 'handoff' || draft) && { handoff: true }),
     ...(origin === 'wake' && { wake: true }),
-    ...(prompt.request && { request: prompt.request })
+    ...(prompt.request && { request: prompt.request }),
+    ...(prompt.from && { from: prompt.from })
   }
   const live = liveState(threadId)
   live.stopRequested = false
@@ -851,6 +874,8 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
   change(threadId, (current) => ({
     ...current,
     limit: undefined,
+    report: undefined,
+    cutOff: undefined,
     // A sub-thread's first prompt starts with Mood Code's preamble, and its creator already named it.
     title:
       current.parent !== undefined || current.items.some((item) => item.kind === 'user')
@@ -859,8 +884,9 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
     turnStartedAt: Date.now(),
     items: [...current.items, userItem]
   }))
+  const sentText = turnStartListener?.(threadId, prompt.text) ?? prompt.text
   if (thread.runsOn !== undefined && thread.environmentId === undefined) {
-    await runTurnOnEnvironment(threadId, thread, userItem, prompt)
+    await runTurnOnEnvironment(threadId, thread, userItem, { ...prompt, text: sentText })
     return
   }
   try {
@@ -885,7 +911,7 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
     await ipc.sessionSend(
       threadId,
       messageId,
-      prompt.text,
+      sentText,
       prompt.images.map(({ mediaType, dataBase64 }) => ({ mediaType, dataBase64 }))
     )
     // Rust drops the pending start once the prompt is sent; keeping it would replay the start after a restart.
@@ -994,13 +1020,14 @@ const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null, q
   const sendNowId = live.sendNowId
   live.sendNowId = null
   live.stopRequested = false
-  const queue = findThread(threadId)?.queue ?? []
+  const ended = findThread(threadId)
+  const queue = ended?.queue ?? []
   const next = sendNowId ? queue.find((item) => item.id === sendNowId) : status === 'done' ? queue[0] : undefined
   if (next) {
     removeQueued(threadId, next.id)
     void runTurn(threadId, next)
   }
-  turnEndListener?.(threadId, status)
+  if (ended) turnEndListener?.(ended, status)
 }
 
 const worktreeFor = (workspace: WorkspaceChoice, text: string) => {
@@ -1156,6 +1183,14 @@ export const answerApproval = async (
     await ipc.agentAnswerApproval(threadId, requestId, decision, denyReason)
   } catch (error) {
     useApprovals.getState().remove(threadId, requestId)
+    const coordinator = coordinatorAnswer(threadId, requestId)
+    if (coordinator) {
+      const { title } = coordinator
+      toast.info(
+        coordinator.decision === 'deny' ? t`“${title}” already denied this` : t`“${title}” already allowed this`
+      )
+      return
+    }
     const reason = String(error)
     toast.error(t`Could not answer: ${reason}`)
   }
@@ -1444,6 +1479,9 @@ export const forkThread = async (threadId: string, fromItemId: string | null) =>
       archivedAt: null,
       turnStartedAt: null,
       queue: [],
+      report: undefined,
+      // Only the source is the sub-thread that call made, so a retry never finds the fork.
+      ...(source.parent && { parent: { ...source.parent, requestId: undefined } }),
       unread: false,
       // Checkpoints are stored under the source thread's id, so the fork cannot restore them.
       items: items.map((item) => (item.kind === 'user' ? { ...item, fileSnapshot: { kind: 'none' } } : item)),
@@ -1552,7 +1590,7 @@ const notifyTurnEnd = async (
   show(thread.title, { description: body, action: toastOpen(threadId) })
 }
 
-const notifyNeedsInput = async (threadId: string, body: string) => {
+export const notifyNeedsInput = async (threadId: string, body: string) => {
   const thread = findThread(threadId)
   if (!thread || thread.schedule?.role === 'improve') return
   const isFocused = await notify({
@@ -2331,7 +2369,7 @@ export const childThreadAsSubThread = (thread: Thread): SubThread => {
     kind: 'subagent',
     title: thread.title,
     description: thread.title,
-    status: isWorking ? 'running' : (thread.lastTurnStatus ?? 'done'),
+    status: isWorking ? 'running' : didNotComplete(thread) ? 'failed' : (thread.lastTurnStatus ?? 'done'),
     createdAt: thread.turnStartedAt ?? lastStart,
     ...(!isWorking && thread.lastTurnEndedAt !== null && { endedAt: thread.lastTurnEndedAt }),
     items: thread.items

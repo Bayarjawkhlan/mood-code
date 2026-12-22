@@ -9,6 +9,7 @@ use tauri::{AppHandle, State};
 
 use crate::app::store::data_dir;
 use crate::error::{AppError, AppResult, blocking};
+use crate::git::ignored_files::{self, IgnoredFiles};
 use crate::git::source_control::GitProbe;
 
 const INCLUDE_FILE: &str = ".worktreeinclude";
@@ -34,6 +35,7 @@ pub struct WorktreeState {
     uncommitted: u32,
     // Commits on the worktree's branch that its base does not have; None without a base or a readable branch.
     unmerged: Option<u32>,
+    ignored: IgnoredFiles,
 }
 
 #[derive(Serialize, Debug)]
@@ -58,6 +60,7 @@ pub struct WorktreeEntry {
     merged: bool,
     uncommitted: u32,
     unpushed: u32,
+    ignored: IgnoredFiles,
     size: Option<u64>,
 }
 
@@ -126,7 +129,7 @@ fn output(dir: &Path, args: &[&str]) -> AppResult<Output> {
         .map_err(|error| AppError::msg(format!("Could not run git: {error}")))
 }
 
-fn run(dir: &Path, args: &[&str]) -> AppResult<String> {
+pub(super) fn run(dir: &Path, args: &[&str]) -> AppResult<String> {
     let result = output(dir, args)?;
     if !result.status.success() {
         return Err(super::failure(&result, &format!("git {} failed", args[0])));
@@ -138,7 +141,7 @@ fn succeeds(dir: &Path, args: &[&str]) -> bool {
     matches!(output(dir, args), Ok(result) if result.status.success())
 }
 
-fn trimmed(dir: &Path, args: &[&str]) -> AppResult<String> {
+pub(super) fn trimmed(dir: &Path, args: &[&str]) -> AppResult<String> {
     Ok(run(dir, args)?.trim().to_string())
 }
 
@@ -381,18 +384,20 @@ fn ahead(dir: &Path, base: &str) -> Option<u32> {
         .ok()
 }
 
-fn state(dir: &Path, base: Option<&str>) -> AppResult<WorktreeState> {
+fn state(root: &Path, dir: &Path, base: Option<&str>) -> AppResult<WorktreeState> {
     if !dir.is_dir() {
         return Ok(WorktreeState {
             exists: false,
             uncommitted: 0,
             unmerged: None,
+            ignored: IgnoredFiles::NONE,
         });
     }
     Ok(WorktreeState {
         exists: true,
         uncommitted: uncommitted(dir)?,
         unmerged: base.and_then(|base| ahead(dir, base)),
+        ignored: ignored_files::at_risk(root, dir),
     })
 }
 
@@ -686,6 +691,11 @@ fn list(root: &Path, managed: &[PathBuf], with_size: bool) -> AppResult<Vec<Work
                 },
                 branch: item.branch,
                 missing,
+                ignored: if missing {
+                    IgnoredFiles::NONE
+                } else {
+                    ignored_files::at_risk(root, &item.path)
+                },
                 uncommitted: if missing {
                     0
                 } else {
@@ -898,40 +908,50 @@ pub enum CleanupRule {
     Pushed,
 }
 
-// Never deletes a worktree with uncommitted changes, checked right before; its branch is always kept.
-fn cleanup(root: &Path, worktrees: &[String], rule: CleanupRule) -> AppResult<Vec<String>> {
-    let items = listed(root)?;
-    let mut removed = Vec::new();
-    for worktree in worktrees {
-        let path = Path::new(worktree);
-        let Some(item) = items
-            .iter()
-            .skip(1)
-            .find(|item| same_path(&item.path, path))
-        else {
-            continue;
-        };
-        if item.prunable || !path.is_dir() {
-            continue;
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Cleanup {
+    Removed,
+    Missing,
+    Uncommitted,
+    NotMerged,
+    Unpushed,
+    IgnoredFiles { ignored: IgnoredFiles },
+}
+
+// Every check runs right before the removal, and the branch is always kept.
+fn cleanup(root: &Path, worktree: &Path, rule: CleanupRule) -> AppResult<Cleanup> {
+    let found = listed(root)?
+        .into_iter()
+        .skip(1)
+        .find(|item| same_path(&item.path, worktree));
+    let Some(item) = found.filter(|item| !item.prunable && worktree.is_dir()) else {
+        run(root, &["worktree", "prune"])?;
+        return Ok(Cleanup::Missing);
+    };
+    let branch = item.branch.as_deref();
+    if uncommitted(worktree)? > 0 {
+        return Ok(Cleanup::Uncommitted);
+    }
+    match rule {
+        CleanupRule::Clean => {}
+        CleanupRule::Merged => {
+            if !branch.is_some_and(|branch| merged_into_default(root, branch)) {
+                return Ok(Cleanup::NotMerged);
+            }
         }
-        let branch = item.branch.as_deref();
-        let allowed = match rule {
-            CleanupRule::Clean => true,
-            CleanupRule::Merged => branch.is_some_and(|branch| merged_into_default(root, branch)),
-            CleanupRule::Pushed => matches!(unpushed(root, path, branch), Ok(0)),
-        };
-        if !allowed {
-            continue;
-        }
-        if !matches!(uncommitted(path), Ok(0)) {
-            continue;
-        }
-        if remove_listed(root, path, false).is_ok() {
-            removed.push(worktree.clone());
+        CleanupRule::Pushed => {
+            if unpushed(root, worktree, branch)? > 0 {
+                return Ok(Cleanup::Unpushed);
+            }
         }
     }
-    run(root, &["worktree", "prune"])?;
-    Ok(removed)
+    let ignored = ignored_files::at_risk(root, worktree);
+    if !ignored.is_safe() {
+        return Ok(Cleanup::IgnoredFiles { ignored });
+    }
+    remove_listed(root, worktree, false)?;
+    Ok(Cleanup::Removed)
 }
 
 #[derive(Deserialize, Debug)]
@@ -1023,22 +1043,23 @@ pub async fn worktree_merge_into_parent(
 #[tauri::command]
 pub async fn worktree_cleanup(
     root: String,
-    worktrees: Vec<String>,
+    path: String,
     rule: CleanupRule,
     probe: State<'_, GitProbe>,
-) -> AppResult<Vec<String>> {
+) -> AppResult<Cleanup> {
     probe.require().await?;
-    blocking(move || cleanup(Path::new(&root), &worktrees, rule)).await
+    blocking(move || cleanup(Path::new(&root), Path::new(&path), rule)).await
 }
 
 #[tauri::command]
 pub async fn worktree_state(
+    root: String,
     path: String,
     base: Option<String>,
     probe: State<'_, GitProbe>,
 ) -> AppResult<WorktreeState> {
     probe.require().await?;
-    blocking(move || state(Path::new(&path), base.as_deref())).await
+    blocking(move || state(Path::new(&root), Path::new(&path), base.as_deref())).await
 }
 
 #[tauri::command]
@@ -1322,14 +1343,15 @@ mod tests {
         fs::write(path.join("a.txt"), "changed\n").unwrap();
         fs::write(path.join("c.txt"), "untracked\n").unwrap();
         assert_eq!(
-            state(&path, Some("main")).unwrap(),
+            state(&root, &path, Some("main")).unwrap(),
             WorktreeState {
                 exists: true,
                 uncommitted: 2,
-                unmerged: Some(1)
+                unmerged: Some(1),
+                ignored: IgnoredFiles::NONE,
             }
         );
-        assert!(!state(&dir.path().join("gone"), None).unwrap().exists);
+        assert!(!state(&root, &dir.path().join("gone"), None).unwrap().exists);
     }
 
     #[test]
@@ -1579,14 +1601,15 @@ mod tests {
             merge(&root, &path, &made.branch, "main", false, "Land").unwrap();
         }
         fs::write(PathBuf::from(&dirty.path).join("a.txt"), "wip\n").unwrap();
-        let all: Vec<String> = [&fresh, &landed, &dirty]
-            .iter()
-            .map(|made| made.root.clone())
-            .collect();
+        let clean_up = |made: &CreatedWorktree, rule| cleanup(&root, Path::new(&made.root), rule);
 
-        let removed = cleanup(&root, &all, CleanupRule::Merged).unwrap();
+        let results =
+            [&fresh, &landed, &dirty].map(|made| clean_up(made, CleanupRule::Merged).unwrap());
 
-        assert_eq!(removed, vec![landed.root.clone()]);
+        assert_eq!(
+            results,
+            [Cleanup::NotMerged, Cleanup::Removed, Cleanup::Uncommitted]
+        );
         assert!(!Path::new(&landed.root).exists());
         assert!(Path::new(&fresh.root).is_dir());
         assert!(Path::new(&dirty.root).is_dir());
@@ -1595,8 +1618,12 @@ mod tests {
             &["rev-parse", "--verify", "--quiet", "refs/heads/mood/landed"]
         ));
 
-        let removed = cleanup(&root, &all, CleanupRule::Clean).unwrap();
-        assert_eq!(removed, vec![fresh.root.clone()]);
+        let results =
+            [&fresh, &landed, &dirty].map(|made| clean_up(made, CleanupRule::Clean).unwrap());
+        assert_eq!(
+            results,
+            [Cleanup::Removed, Cleanup::Missing, Cleanup::Uncommitted]
+        );
         assert!(Path::new(&dirty.root).is_dir());
     }
 
@@ -1657,12 +1684,54 @@ mod tests {
         assert_eq!(counts, vec![0, 0, 1, 0]);
         assert!(entries.iter().all(|entry| entry.size.is_none()));
 
-        let all: Vec<String> = made.iter().map(|tree| tree.root.clone()).collect();
-        let removed = cleanup(&root, &all, CleanupRule::Pushed).unwrap();
+        let results: Vec<Cleanup> = made
+            .iter()
+            .map(|tree| cleanup(&root, Path::new(&tree.root), CleanupRule::Pushed).unwrap())
+            .collect();
         assert_eq!(
-            removed,
-            vec![all[0].clone(), all[1].clone(), all[3].clone()]
+            results,
+            vec![
+                Cleanup::Removed,
+                Cleanup::Removed,
+                Cleanup::Unpushed,
+                Cleanup::Removed
+            ]
         );
-        assert!(Path::new(&all[2]).is_dir());
+        assert!(Path::new(&made[2].root).is_dir());
+    }
+
+    #[test]
+    fn cleanup_keeps_a_worktree_whose_ignored_files_would_be_lost() {
+        let (dir, root) = repo();
+        for (slug, rule) in [
+            ("clean", CleanupRule::Clean),
+            ("pushed", CleanupRule::Pushed),
+        ] {
+            let made = create(&root, &top(&dir, slug), &format!("mood/{slug}"), "main").unwrap();
+            let path = PathBuf::from(&made.root);
+            fs::write(path.join(".env"), "SECRET=2\n").unwrap();
+
+            let kept = cleanup(&root, &path, rule).unwrap();
+
+            assert!(matches!(kept, Cleanup::IgnoredFiles { .. }), "{kept:?}");
+            assert!(path.join(".env").is_file());
+            let entries = list(&root, &[dir.path().join("worktrees")], false).unwrap();
+            let entry = entries.iter().find(|entry| entry.path.ends_with(slug));
+            assert!(!entry.unwrap().ignored.is_safe());
+
+            fs::write(path.join(".env"), "SECRET=1\n").unwrap();
+            assert_eq!(cleanup(&root, &path, rule).unwrap(), Cleanup::Removed);
+        }
+    }
+
+    #[test]
+    fn cleanup_answers_in_the_shape_the_frontend_reads() {
+        let kept = Cleanup::IgnoredFiles {
+            ignored: IgnoredFiles::UNKNOWN,
+        };
+        assert_eq!(
+            serde_json::to_value(kept).unwrap(),
+            serde_json::json!({ "kind": "ignoredFiles", "ignored": { "count": 0, "complete": false } })
+        );
     }
 }

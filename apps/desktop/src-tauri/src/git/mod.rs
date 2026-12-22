@@ -1,3 +1,4 @@
+pub mod ignored_files;
 pub mod issues;
 pub mod pull_requests;
 pub mod snapshots;

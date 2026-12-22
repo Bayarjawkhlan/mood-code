@@ -714,7 +714,11 @@ Chromium runtimes. One Tauri app cuts that memory.
   skips uncommitted or unpushed work. The section lists every worktree with its threads and state, and Remove all
   settled takes the clean ones. Threads that share a worktree count as one: it is not removed while any of them runs,
   and a rewind is refused while another one runs there. The last two run at launch, hourly and when switched on, skip running threads, and
-  never delete a worktree with uncommitted changes (checked right before) or a branch.
+  never delete a worktree with uncommitted changes (checked right before) or a branch. No automatic or bulk removal
+  takes a worktree with ignored files that would be lost: any ignored file without an identical copy in the project
+  folder, apart from generated folders (`node_modules`, `target`, `dist` and the like), `.DS_Store`, `*.log` and
+  `*.tsbuildinfo`. The list, the delete and the merge dialog say how many. A message sent to a thread while its
+  worktree is being removed waits, then runs where the thread works by then.
 
 - **Saved prompts removed** (spec `desktop/0059`, superseding `desktop/0052`): there is no Saved prompts section, `/`
   entry, palette command, terminal tab item or Save as prompt. On the first launch after the update, anyone who had

@@ -23,11 +23,11 @@ msgstr "„{name}“, die Anweisungen und der Verlauf werden entfernt. Die Threa
 msgid "“{running}” is running here."
 msgstr "„{running}“ läuft hier."
 
-#: src/features/threads/utils.ts:1259
+#: src/features/threads/utils.ts:1280
 msgid "“{title}” is running in the same worktree. Rewinding would undo its changes too, so stop it first."
 msgstr "„{title}“ läuft im selben Worktree. Zurückspulen würde auch seine Änderungen rückgängig machen, also stoppe ihn zuerst."
 
-#: src/features/worktrees/utils.ts:109
+#: src/features/worktrees/utils.ts:124
 msgid "“{title}” is still running in this worktree."
 msgstr "„{title}“ läuft noch in diesem Worktree."
 
@@ -147,6 +147,11 @@ msgstr "{0, plural, one {# Thread} other {# Threads}}"
 msgid "{0, plural, one {# turn} other {# turns}}"
 msgstr "{0, plural, one {# Runde} other {# Runden}}"
 
+#. placeholder {0}: failures.length
+#: src/features/worktrees/settled.ts:38
+msgid "{0, plural, one {Could not remove the worktree} other {Could not remove # worktrees}}"
+msgstr "{0, plural, one {Worktree konnte nicht entfernt werden} other {# Worktrees konnten nicht entfernt werden}}"
+
 #. placeholder {0}: settings.autoSettleDays
 #. placeholder {0}: settings.worktreeInactiveDays
 #: src/features/settings/components/setting-control.tsx:184
@@ -165,7 +170,7 @@ msgid "{0, plural, one {level} other {levels}}"
 msgstr "{0, plural, one {Ebene} other {Ebenen}}"
 
 #. placeholder {0}: skipped.length
-#: src/features/threads/utils.ts:749
+#: src/features/threads/utils.ts:770
 msgid "{0, plural, one {This turn's snapshot leaves out # untracked file over 20 MB, so restoring files will not touch it: {names}} other {This turn's snapshot leaves out # untracked files over 20 MB, so restoring files will not touch them: {names}}}"
 msgstr "{0, plural, one {Der Snapshot dieses Durchlaufs lässt # ungetrackte Datei über 20 MB aus, Dateien wiederherstellen fasst sie also nicht an: {names}} other {Der Snapshot dieses Durchlaufs lässt # ungetrackte Dateien über 20 MB aus, Dateien wiederherstellen fasst sie also nicht an: {names}}}"
 
@@ -350,7 +355,11 @@ msgstr "{count, plural, one {# Datei wurde in diesem Durchlauf hier und auf {nam
 msgid "{count, plural, one {# file} other {# files}}"
 msgstr "{count, plural, one {# Datei} other {# Dateien}}"
 
-#: src/features/threads/utils.ts:2155
+#: src/features/worktrees/utils.ts:98
+msgid "{count, plural, one {# ignored file would be lost} other {# ignored files would be lost}}"
+msgstr "{count, plural, one {# ignorierte Datei ginge verloren} other {# ignorierte Dateien gingen verloren}}"
+
+#: src/features/threads/utils.ts:2183
 msgid "{count, plural, one {# image} other {# images}}"
 msgstr "{count, plural, one {# Bild} other {# Bilder}}"
 
@@ -387,15 +396,15 @@ msgstr "{count, plural, one {# Subagent läuft} other {# Subagenten laufen}}"
 msgid "{count, plural, one {# thread needs you or is unread} other {# threads need you or are unread}}"
 msgstr "{count, plural, one {# Thread braucht dich oder ist ungelesen} other {# Threads brauchen dich oder sind ungelesen}}"
 
-#: src/features/sidebar/components/branch-row.tsx:114
+#: src/features/sidebar/components/branch-row.tsx:102
 msgid "{count, plural, one {# thread} other {# threads}}"
 msgstr "{count, plural, one {# Thread} other {# Threads}}"
 
-#: src/features/worktrees/utils.ts:89
+#: src/features/worktrees/utils.ts:90
 msgid "{count, plural, one {# uncommitted change} other {# uncommitted changes}}"
 msgstr "{count, plural, one {# nicht committete Änderung} other {# nicht committete Änderungen}}"
 
-#: src/features/worktrees/utils.ts:91
+#: src/features/worktrees/utils.ts:92
 msgid "{count, plural, one {# unmerged commit} other {# unmerged commits}}"
 msgstr "{count, plural, one {# nicht gemergter Commit} other {# nicht gemergte Commits}}"
 
@@ -403,7 +412,7 @@ msgstr "{count, plural, one {# nicht gemergter Commit} other {# nicht gemergte C
 msgid "{count, plural, one {Added {first}} other {Added # themes: {list}}}"
 msgstr "{count, plural, one {{first} hinzugefügt} other {# Themes hinzugefügt: {list}}}"
 
-#: src/features/worktrees/settled.ts:76
+#: src/features/worktrees/settled.ts:79
 msgid "{count, plural, one {All threads in # worktree are settled} other {All threads in # worktrees are settled}}"
 msgstr "{count, plural, one {Alle Threads in # Worktree sind erledigt} other {Alle Threads in # Worktrees sind erledigt}}"
 
@@ -411,11 +420,15 @@ msgstr "{count, plural, one {Alle Threads in # Worktree sind erledigt} other {Al
 msgid "{count, plural, one {Approve # change} other {Approve # changes}}"
 msgstr "{count, plural, one {# Änderung freigeben} other {# Änderungen freigeben}}"
 
+#: src/features/worktrees/utils.ts:102
+msgid "{count, plural, one {At least # ignored file would be lost} other {At least # ignored files would be lost}}"
+msgstr "{count, plural, one {Mindestens # ignorierte Datei ginge verloren} other {Mindestens # ignorierte Dateien gingen verloren}}"
+
 #: src/features/threads/tool-runs.ts:229
 msgid "{count, plural, one {changed # file} other {changed # files}}"
 msgstr "{count, plural, one {# Datei geändert} other {# Dateien geändert}}"
 
-#: src/features/worktrees/utils.ts:327
+#: src/features/worktrees/utils.ts:373
 msgid "{count, plural, one {Deleted # worktree} other {Deleted # worktrees}}"
 msgstr "{count, plural, one {# Worktree gelöscht} other {# Worktrees gelöscht}}"
 
@@ -463,7 +476,7 @@ msgstr "{count, plural, one {liest # Datei} other {liest # Dateien}}"
 msgid "{count, plural, one {Remove # settled worktree?} other {Remove # settled worktrees?}}"
 msgstr "{count, plural, one {# erledigten Worktree entfernen?} other {# erledigte Worktrees entfernen?}}"
 
-#: src/features/worktrees/settled.ts:43
+#: src/features/worktrees/settled.ts:46
 msgid "{count, plural, one {Removed # worktree} other {Removed # worktrees}}"
 msgstr "{count, plural, one {# Worktree entfernt} other {# Worktrees entfernt}}"
 
@@ -499,7 +512,7 @@ msgstr "{count, plural, one {# Tool verwendet} other {# Tools verwendet}}"
 msgid "{count} across your agents"
 msgstr "{count} über deine Agenten"
 
-#: src/features/threads/utils.ts:2258
+#: src/features/threads/utils.ts:2286
 msgid "{count} done"
 msgstr "{count} fertig"
 
@@ -507,15 +520,15 @@ msgstr "{count} fertig"
 msgid "{count} earlier items are only on {name}."
 msgstr "{count} frühere Einträge gibt es nur auf {name}."
 
-#: src/features/threads/utils.ts:2260
+#: src/features/threads/utils.ts:2288
 msgid "{count} failed"
 msgstr "{count} fehlgeschlagen"
 
-#: src/features/threads/utils.ts:2262
+#: src/features/threads/utils.ts:2290
 msgid "{count} stopped"
 msgstr "{count} gestoppt"
 
-#: src/features/threads/utils.ts:2256
+#: src/features/threads/utils.ts:2284
 msgid "{count} working"
 msgstr "{count} arbeiten"
 
@@ -633,7 +646,7 @@ msgstr "{flagged, plural, one {# Skript zu prüfen} other {# Skripte zu prüfen}
 msgid "{free} GB free · {cores}"
 msgstr "{free} GB frei · {cores}"
 
-#: src/features/threads/utils.ts:1810
+#: src/features/threads/utils.ts:1838
 msgid "{fromName} hit its usage limit. Switched to {toName} · {model}"
 msgstr "{fromName} hat sein Nutzungslimit erreicht. Gewechselt zu {toName} · {model}"
 
@@ -683,6 +696,10 @@ msgstr "{hours} Std. {restMinutes} Min."
 msgid "{id} is already in the list"
 msgstr "{id} ist bereits in der Liste"
 
+#: src/features/worktrees/components/worktree-dialogs.tsx:317
+msgid "{ignored}. Files git ignores are on no branch."
+msgstr "{ignored}. Von git ignorierte Dateien liegen auf keinem Branch."
+
 #: src/features/schedules/components/import-dialog.tsx:56
 msgid "{imported, plural, one {Imported # paused automation} other {Imported # paused automations}}"
 msgstr "{imported, plural, one {# pausierte Automatisierung importiert} other {# pausierte Automatisierungen importiert}}"
@@ -691,7 +708,7 @@ msgstr "{imported, plural, one {# pausierte Automatisierung importiert} other {#
 msgid "{imported, plural, one {Imported # session as a thread} other {Imported # sessions as threads}}"
 msgstr "{imported, plural, one {# Sitzung als Thread importiert} other {# Sitzungen als Threads importiert}}"
 
-#: src/features/threads/utils.ts:1445
+#: src/features/threads/utils.ts:1472
 msgid "{instanceName} cannot take over a running thread; start a new thread to use it"
 msgstr "{instanceName} kann einen laufenden Thread nicht übernehmen; starte einen neuen Thread, um sie zu nutzen"
 
@@ -744,6 +761,10 @@ msgstr "{label} kopiert"
 #: src/features/themes/components/theme-editor-dialog.tsx:224
 msgid "{label} hex"
 msgstr "Hex {label}"
+
+#: src/features/sidebar/components/branch-row.tsx:140
+msgid "{label} options"
+msgstr "Optionen für {label}"
 
 #: src/features/inbox/components/inbox-list.tsx:96
 msgid "{label} threads"
@@ -1099,7 +1120,7 @@ msgstr "{size} MB"
 msgid "{skills, plural, one {# skill} other {# skills}}"
 msgstr "{skills, plural, one {# Skill} other {# Skills}}"
 
-#: src/features/threads/utils.ts:1402
+#: src/features/threads/utils.ts:1429
 msgid "{sourceTitle} (fork)"
 msgstr "{sourceTitle} (Fork)"
 
@@ -1283,7 +1304,7 @@ msgstr "{who} auf {where}"
 msgid "{years}y ago"
 msgstr "vor {years} J."
 
-#: src/features/threads/utils.ts:1112
+#: src/features/threads/utils.ts:1133
 msgid "/, the home folder and hidden folders in it are never granted; the agent gets the path only."
 msgstr "/, der Home-Ordner und darin versteckte Ordner werden nie freigegeben; der Agent erhält nur den Pfad."
 
@@ -2266,7 +2287,7 @@ msgstr "Alle Projekte"
 msgid "All providers"
 msgstr "Alle Anbieter"
 
-#: src/features/worktrees/settled.ts:89
+#: src/features/worktrees/settled.ts:92
 msgid "All threads in {branch} are settled"
 msgstr "Alle Threads in {branch} sind erledigt"
 
@@ -2831,10 +2852,14 @@ msgid "Branch from"
 msgstr "Abzweigen von"
 
 #: src/features/git/components/branch-picker.tsx:61
-#: src/features/sidebar/components/branch-row.tsx:172
+#: src/features/sidebar/components/branch-row.tsx:214
 #: src/features/sidebar/components/thread-context-menu.tsx:120
 msgid "Branch name"
 msgstr "Branch-Name"
+
+#: src/features/sidebar/components/branch-row.tsx:138
+msgid "Branch options"
+msgstr "Branch-Optionen"
 
 #: src/features/settings/constants.ts:558
 msgid "Branch prefix"
@@ -2865,7 +2890,7 @@ msgstr "Aufschlüsselung"
 msgid "Bring All to Front"
 msgstr "Alle nach vorne bringen"
 
-#: src/features/worktrees/components/worktree-dialogs.tsx:101
+#: src/features/worktrees/components/worktree-dialogs.tsx:108
 msgid "Brings the commits of <0>{branch}</0> into <1>{base}</1>. If the two conflict nothing is merged and the worktree stays as it is."
 msgstr "Bringt die Commits von <0>{branch}</0> nach <1>{base}</1>. Gibt es Konflikte, wird nichts gemergt und der Worktree bleibt, wie er ist."
 
@@ -2990,8 +3015,8 @@ msgstr "Versteht {languageName}, die Diktiersprache, nicht."
 #: src/features/threads/components/rewind-dialog.tsx:109
 #: src/features/updates/components/restart-dialog.tsx:37
 #: src/features/workspace/components/remove-project-dialog.tsx:50
-#: src/features/worktrees/components/worktree-dialogs.tsx:179
-#: src/features/worktrees/components/worktree-dialogs.tsx:329
+#: src/features/worktrees/components/worktree-dialogs.tsx:187
+#: src/features/worktrees/components/worktree-dialogs.tsx:347
 #: src/features/worktrees/components/worktree-list.tsx:113
 msgid "Cancel"
 msgstr "Abbrechen"
@@ -3052,7 +3077,7 @@ msgstr "Tastenkürzel für {title} ändern, aktuell {spokenKeys}"
 msgid "Change the shortcut for {title}, now none"
 msgstr "Tastenkürzel für {title} ändern, aktuell keines"
 
-#: src/features/threads/utils.ts:902
+#: src/features/threads/utils.ts:923
 msgid "Change where this thread runs after this turn."
 msgstr "Ändere nach diesem Durchlauf, wo dieser Thread läuft."
 
@@ -3392,7 +3417,7 @@ msgstr "Claude-Profile"
 msgid "Claude's Ultracode mode for this thread"
 msgstr "Claudes Ultracode-Modus für diesen Thread"
 
-#: src/features/worktrees/components/worktree-list.tsx:205
+#: src/features/worktrees/components/worktree-list.tsx:207
 msgid "Clean"
 msgstr "Sauber"
 
@@ -3968,7 +3993,7 @@ msgstr "Kopieren und Verschieben gehen auf einem anderen Computer nur innerhalb 
 msgid "Copy branch"
 msgstr "Branch kopieren"
 
-#: src/features/sidebar/components/branch-row.tsx:175
+#: src/features/sidebar/components/branch-row.tsx:217
 msgid "Copy branch name"
 msgstr "Branch-Namen kopieren"
 
@@ -4077,8 +4102,8 @@ msgstr "Anbieter konnte nicht hinzugefügt werden"
 msgid "Could not answer the phone"
 msgstr "Das Telefon konnte nicht beantwortet werden"
 
-#: src/features/threads/utils.ts:1135
-#: src/features/threads/utils.ts:1153
+#: src/features/threads/utils.ts:1156
+#: src/features/threads/utils.ts:1174
 msgid "Could not answer: {reason}"
 msgstr "Antworten fehlgeschlagen: {reason}"
 
@@ -4086,7 +4111,7 @@ msgstr "Antworten fehlgeschlagen: {reason}"
 msgid "Could not apply the changes: {reason}"
 msgstr "Die Änderungen konnten nicht angewendet werden: {reason}"
 
-#: src/features/threads/utils.ts:1465
+#: src/features/threads/utils.ts:1492
 msgid "Could not apply the model options: {reason}"
 msgstr "Modelloptionen konnten nicht angewendet werden: {reason}"
 
@@ -4110,7 +4135,7 @@ msgstr "Bild konnte nicht angehängt werden: {reason}"
 msgid "Could not attach: {reason}"
 msgstr "Anhängen fehlgeschlagen: {reason}"
 
-#: src/features/worktrees/components/worktree-list.tsx:193
+#: src/features/worktrees/components/worktree-list.tsx:194
 msgid "Could not be read"
 msgstr "Nicht lesbar"
 
@@ -4184,7 +4209,7 @@ msgstr "Der Bot konnte nicht erstellt werden"
 msgid "Could not create the skill: {reason}"
 msgstr "Der Skill konnte nicht erstellt werden: {reason}"
 
-#: src/features/worktrees/utils.ts:81
+#: src/features/worktrees/utils.ts:82
 msgid "Could not create the worktree: {reason}"
 msgstr "Der Worktree konnte nicht erstellt werden: {reason}"
 
@@ -4209,9 +4234,9 @@ msgstr "Notiz konnte nicht gelöscht werden: {reason}"
 msgid "Could not delete the trigger"
 msgstr "Der Auslöser konnte nicht gelöscht werden"
 
-#: src/features/worktrees/utils.ts:167
-#: src/features/worktrees/utils.ts:243
-#: src/features/worktrees/utils.ts:282
+#: src/features/worktrees/utils.ts:194
+#: src/features/worktrees/utils.ts:266
+#: src/features/worktrees/utils.ts:336
 msgid "Could not delete the worktree"
 msgstr "Der Worktree konnte nicht gelöscht werden"
 
@@ -4239,7 +4264,7 @@ msgstr "{name} konnte nicht exportiert werden: {message}"
 msgid "Could not find the definition: {reason}"
 msgstr "Die Definition wurde nicht gefunden: {reason}"
 
-#: src/features/threads/utils.ts:1425
+#: src/features/threads/utils.ts:1452
 msgid "Could not fork: {reason}"
 msgstr "Forken fehlgeschlagen: {reason}"
 
@@ -4247,8 +4272,8 @@ msgstr "Forken fehlgeschlagen: {reason}"
 msgid "Could not format {file}"
 msgstr "{file} konnte nicht formatiert werden"
 
-#: src/features/threads/utils.ts:1909
-#: src/features/threads/utils.ts:1984
+#: src/features/threads/utils.ts:1937
+#: src/features/threads/utils.ts:2012
 msgid "Could not hand the thread over: {reason}"
 msgstr "Der Thread konnte nicht übergeben werden: {reason}"
 
@@ -4280,7 +4305,7 @@ msgstr "Modellliste konnte nicht geladen werden."
 msgid "Could not merge into the parent"
 msgstr "Zusammenführen mit dem übergeordneten Thread fehlgeschlagen"
 
-#: src/features/worktrees/utils.ts:132
+#: src/features/worktrees/utils.ts:147
 msgid "Could not merge the worktree"
 msgstr "Der Worktree konnte nicht gemergt werden"
 
@@ -4401,10 +4426,6 @@ msgstr "Umgebung konnte nicht entfernt werden"
 msgid "Could not remove the speech model"
 msgstr "Das Sprachmodell konnte nicht entfernt werden"
 
-#: src/features/worktrees/settled.ts:32
-msgid "Could not remove the worktree"
-msgstr "Der Worktree konnte nicht entfernt werden"
-
 #: src/features/environments/utils.ts:703
 msgid "Could not rename the environment"
 msgstr "Umgebung konnte nicht umbenannt werden"
@@ -4417,7 +4438,7 @@ msgstr "Konnte auf {where} nicht antworten: {detail}"
 msgid "Could not reset the pairing key"
 msgstr "Kopplungsschlüssel konnte nicht zurückgesetzt werden"
 
-#: src/features/threads/utils.ts:1335
+#: src/features/threads/utils.ts:1358
 msgid "Could not restore the files"
 msgstr "Die Dateien konnten nicht wiederhergestellt werden"
 
@@ -4433,11 +4454,11 @@ msgstr "{name} konnte nicht im Finder gezeigt werden: {reason}"
 msgid "Could not revoke the device"
 msgstr "Gerät konnte nicht widerrufen werden"
 
-#: src/features/threads/utils.ts:1266
+#: src/features/threads/utils.ts:1287
 msgid "Could not rewind"
 msgstr "Zurückspulen nicht möglich"
 
-#: src/features/threads/utils.ts:1311
+#: src/features/threads/utils.ts:1334
 msgid "Could not rewind: {reason}"
 msgstr "Zurückspulen fehlgeschlagen: {reason}"
 
@@ -4492,7 +4513,7 @@ msgstr "Wer fragen darf, konnte nicht gespeichert werden"
 msgid "Could not save: {reason}"
 msgstr "Speichern fehlgeschlagen: {reason}"
 
-#: src/features/threads/utils.ts:1720
+#: src/features/threads/utils.ts:1748
 msgid "Could not schedule the resume: {reason}"
 msgstr "Fortsetzen konnte nicht geplant werden: {reason}"
 
@@ -4504,7 +4525,7 @@ msgstr "Die Sitzungen konnten nicht durchsucht werden"
 msgid "Could not shut down {name}"
 msgstr "{name} konnte nicht heruntergefahren werden"
 
-#: src/features/threads/utils.ts:764
+#: src/features/threads/utils.ts:785
 msgid "Could not snapshot the files before this prompt"
 msgstr "Dateien vor diesem Prompt konnten nicht gesichert werden"
 
@@ -4525,15 +4546,15 @@ msgstr "Terminal konnte nicht gestartet werden"
 msgid "Could not stop it: {reason}"
 msgstr "Konnte nicht gestoppt werden: {reason}"
 
-#: src/features/threads/utils.ts:773
+#: src/features/threads/utils.ts:794
 msgid "Could not stop: {reason}"
 msgstr "Stoppen fehlgeschlagen: {reason}"
 
-#: src/features/threads/utils.ts:2036
+#: src/features/threads/utils.ts:2064
 msgid "Could not switch back"
 msgstr "Zurückwechseln fehlgeschlagen"
 
-#: src/features/threads/utils.ts:1453
+#: src/features/threads/utils.ts:1480
 msgid "Could not switch instances: {reason}"
 msgstr "Instanz konnte nicht gewechselt werden: {reason}"
 
@@ -4948,13 +4969,13 @@ msgstr "{shownName} löschen?"
 msgid "Delete a worktree when its thread is deleted"
 msgstr "Worktree löschen, wenn sein Thread gelöscht wird"
 
-#: src/features/worktrees/components/project-worktrees-group.tsx:150
-msgid "Delete and lose {changes}"
-msgstr "Löschen und {changes} verlieren"
-
-#: src/features/worktrees/components/worktree-dialogs.tsx:332
+#: src/features/worktrees/components/worktree-dialogs.tsx:350
 msgid "Delete and lose changes"
 msgstr "Löschen und Änderungen verlieren"
+
+#: src/features/worktrees/components/project-worktrees-group.tsx:155
+msgid "Delete and lose them"
+msgstr "Löschen und verlieren"
 
 #: src/features/bots/components/bot-dialog.tsx:240
 msgid "Delete bot"
@@ -4973,7 +4994,7 @@ msgstr "Instanz löschen"
 msgid "Delete note"
 msgstr "Notiz löschen"
 
-#: src/features/worktrees/components/worktree-dialogs.tsx:155
+#: src/features/worktrees/components/worktree-dialogs.tsx:163
 msgid "Delete the branch"
 msgstr "Branch löschen"
 
@@ -4981,11 +5002,11 @@ msgstr "Branch löschen"
 msgid "Delete the branch after merging"
 msgstr "Branch nach dem Mergen löschen"
 
-#: src/features/worktrees/components/worktree-dialogs.tsx:141
+#: src/features/worktrees/components/worktree-dialogs.tsx:148
 msgid "Delete the worktree"
 msgstr "Worktree löschen"
 
-#: src/features/worktrees/components/worktree-dialogs.tsx:322
+#: src/features/worktrees/components/worktree-dialogs.tsx:340
 msgid "Delete the worktree and lose {changes}? This cannot be undone."
 msgstr "Worktree löschen und {changes} verlieren? Das lässt sich nicht rückgängig machen."
 
@@ -4997,7 +5018,7 @@ msgstr "Diese Automatisierung löschen?"
 msgid "Delete this thread?"
 msgstr "Diesen Thread löschen?"
 
-#: src/features/worktrees/components/worktree-dialogs.tsx:282
+#: src/features/worktrees/components/worktree-dialogs.tsx:295
 msgid "Delete this worktree?"
 msgstr "Diesen Worktree löschen?"
 
@@ -5009,14 +5030,14 @@ msgstr "Thread löschen"
 msgid "Delete thread…"
 msgstr "Thread löschen…"
 
-#: src/features/worktrees/components/project-worktrees-group.tsx:150
-#: src/features/worktrees/components/worktree-dialogs.tsx:332
+#: src/features/worktrees/components/project-worktrees-group.tsx:155
+#: src/features/worktrees/components/worktree-dialogs.tsx:350
 msgid "Delete worktree"
 msgstr "Worktree löschen"
 
 #: src/features/worktrees/components/worktree-menu-items.tsx:68
 #: src/features/worktrees/components/worktree-menu-items.tsx:106
-#: src/features/worktrees/utils.ts:183
+#: src/features/worktrees/utils.ts:206
 msgid "Delete worktree…"
 msgstr "Worktree löschen…"
 
@@ -5095,7 +5116,7 @@ msgstr "Detached HEAD"
 #: src/features/composer/components/branch-switcher.tsx:78
 #: src/features/git/components/git-actions.tsx:65
 #: src/features/threads/components/thread-actions-menu.tsx:159
-#: src/features/worktrees/components/project-worktrees-group.tsx:156
+#: src/features/worktrees/components/project-worktrees-group.tsx:161
 #: src/features/worktrees/components/worktree-list.tsx:152
 msgid "Detached HEAD"
 msgstr "Detached HEAD"
@@ -5768,7 +5789,7 @@ msgstr "fehlgeschlagen"
 #: src/features/schedules/utils.ts:125
 #: src/features/threads/components/tool-call-content.tsx:31
 #: src/features/threads/constants.ts:29
-#: src/features/threads/utils.ts:1510
+#: src/features/threads/utils.ts:1538
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
@@ -5872,7 +5893,7 @@ msgstr "Die Dateien liegen in {where}."
 msgid "Files open in the editor from {root}. Check out the branch first to run it."
 msgstr "Dateien öffnen sich im Editor aus {root}. Checke den Branch zuerst aus, um ihn auszuführen."
 
-#: src/features/threads/utils.ts:1338
+#: src/features/threads/utils.ts:1361
 msgid "Files restored"
 msgstr "Dateien wiederhergestellt"
 
@@ -5982,7 +6003,7 @@ msgstr "Sitzungen finden"
 msgid "Finish later"
 msgstr "Später beenden"
 
-#: src/features/threads/utils.ts:1510
+#: src/features/threads/utils.ts:1538
 msgid "Finished"
 msgstr "Fertig"
 
@@ -6023,8 +6044,8 @@ msgstr "Fokussierte Eingabe"
 msgid "Folder"
 msgstr "Ordner"
 
-#: src/features/worktrees/components/project-worktrees-group.tsx:170
-#: src/features/worktrees/components/worktree-list.tsx:191
+#: src/features/worktrees/components/project-worktrees-group.tsx:174
+#: src/features/worktrees/components/worktree-list.tsx:192
 msgid "Folder missing"
 msgstr "Ordner fehlt"
 
@@ -6500,7 +6521,7 @@ msgstr "Übergabe an den neuen Agenten gesendet"
 msgid "Hand-off to <0>{target}</0>"
 msgstr "Übergabe an <0>{target}</0>"
 
-#: src/features/threads/utils.ts:622
+#: src/features/threads/utils.ts:623
 msgid "Has a question for you"
 msgstr "Hat eine Frage an dich"
 
@@ -6537,11 +6558,11 @@ msgstr "In der Seitenleiste ausgeblendet"
 msgid "Hidden from the thread list, with their history kept. Restore puts a thread back where it was."
 msgstr "Aus der Thread-Liste ausgeblendet, mit erhaltenem Verlauf. Wiederherstellen setzt einen Thread an seinen alten Platz zurück."
 
-#: src/features/sidebar/components/hidden-projects.tsx:36
+#: src/features/sidebar/components/hidden-projects.tsx:43
 msgid "Hidden projects"
 msgstr "Ausgeblendete Projekte"
 
-#: src/features/sidebar/components/hidden-projects.tsx:50
+#: src/features/sidebar/components/hidden-projects.tsx:57
 msgid "Hidden projects ({count})"
 msgstr "Ausgeblendete Projekte ({count})"
 
@@ -6742,7 +6763,7 @@ msgstr "Wie die Thread-Liste anzeigt, wann ein Thread zuletzt aktiv war."
 msgid "How to ask: write <0>{mention}</0> in an issue, a pull request or a comment on these repositories. Others need to be on Who can ask."
 msgstr "So fragst du: Schreib <0>{mention}</0> in ein Issue, einen Pull Request oder einen Kommentar in diesen Repositories. Andere müssen auf Wer fragen darf stehen."
 
-#: src/features/worktrees/components/worktree-dialogs.tsx:111
+#: src/features/worktrees/components/worktree-dialogs.tsx:118
 msgid "How to merge"
 msgstr "Wie gemergt wird"
 
@@ -7245,11 +7266,11 @@ msgstr "Das Gerät wird jetzt getrennt und kann Mood Code nicht mehr steuern. Um
 msgid "It disconnects now and can no longer use this computer as an environment. To use it again, pair it with a new code."
 msgstr "Er wird jetzt getrennt und kann diesen Computer nicht mehr als Umgebung nutzen. Um ihn wieder zu verwenden, kopple ihn mit einem neuen Code."
 
-#: src/features/worktrees/settled.ts:57
-msgid "It has uncommitted changes or commits that are not pushed."
-msgstr "Er hat nicht committete Änderungen oder nicht gepushte Commits."
+#: src/features/worktrees/utils.ts:315
+msgid "It has commits that are not pushed."
+msgstr "Er hat Commits, die nicht gepusht sind."
 
-#: src/features/worktrees/utils.ts:279
+#: src/features/worktrees/utils.ts:311
 msgid "It has uncommitted changes."
 msgstr "Er hat nicht committete Änderungen."
 
@@ -7277,9 +7298,13 @@ msgstr "Dort läuft Mood Code {remoteVersion}, auf diesem Mac {localVersion}. Ak
 msgid "It stops firing and its run history goes. Threads it started stay."
 msgstr "Er löst nicht mehr aus und sein Verlauf wird gelöscht. Threads, die er gestartet hat, bleiben."
 
-#: src/features/worktrees/components/worktree-dialogs.tsx:193
+#: src/features/worktrees/components/worktree-dialogs.tsx:201
 msgid "Its {threads} threads stay and work in the project folder from now on. Their turn snapshots are deleted, so their files can no longer be rolled back."
 msgstr "Seine {threads} Threads bleiben und arbeiten ab jetzt im Projektordner. Ihre Turn-Snapshots werden gelöscht, ihre Dateien lassen sich also nicht mehr zurücksetzen."
+
+#: src/features/worktrees/utils.ts:313
+msgid "Its branch is not merged yet."
+msgstr "Sein Branch ist noch nicht gemergt."
 
 #: src/features/bots/components/bot-dialog.tsx:261
 msgid "Its chat is deleted and its soul and memory go to the Trash. Its workers stay as threads in their projects, and its home folder stays."
@@ -7302,15 +7327,19 @@ msgstr "Seine Umgebung wurde entfernt"
 msgid "Its environment was removed, so it runs on This Mac. Edit it to pick another."
 msgstr "Seine Umgebung wurde entfernt, deshalb läuft er auf diesem Mac. Bearbeite ihn, um eine andere zu wählen."
 
-#: src/features/worktrees/components/worktree-dialogs.tsx:291
+#: src/features/worktrees/components/worktree-dialogs.tsx:304
 msgid "Its folder is already gone; Mood Code forgets it and prunes git’s record of it."
 msgstr "Sein Ordner ist schon weg; Mood Code vergisst ihn und entfernt den Eintrag in git."
 
-#: src/features/worktrees/components/worktree-dialogs.tsx:297
+#: src/features/worktrees/utils.ts:309
+msgid "Its folder is already gone."
+msgstr "Sein Ordner ist schon weg."
+
+#: src/features/worktrees/components/worktree-dialogs.tsx:310
 msgid "Its folder is deleted with {changes}, which are lost."
 msgstr "Sein Ordner wird mit {changes} gelöscht, die verloren gehen."
 
-#: src/features/worktrees/components/worktree-dialogs.tsx:299
+#: src/features/worktrees/components/worktree-dialogs.tsx:312
 msgid "Its folder is deleted. It has no uncommitted changes."
 msgstr "Sein Ordner wird gelöscht. Er hat keine nicht committeten Änderungen."
 
@@ -7352,7 +7381,7 @@ msgstr "Seine Threads verschwinden aus diesem Fenster, und der andere Computer w
 msgid "Its unstaged changes are lost. This cannot be undone."
 msgstr "Ihre nicht gestagten Änderungen gehen verloren. Das lässt sich nicht rückgängig machen."
 
-#: src/features/worktrees/utils.ts:181
+#: src/features/worktrees/utils.ts:204
 msgid "Its worktree is still on disk."
 msgstr "Sein Worktree liegt noch auf der Festplatte."
 
@@ -7425,11 +7454,11 @@ msgstr "Threads mit ungelesenen Antworten behalten"
 msgid "Keeps every commit and adds a merge commit"
 msgstr "Behält jeden Commit und fügt einen Merge-Commit hinzu"
 
-#: src/features/worktrees/components/worktree-dialogs.tsx:128
+#: src/features/worktrees/components/worktree-dialogs.tsx:135
 msgid "Keeps every commit of the branch"
 msgstr "Behält jeden Commit des Branches"
 
-#: src/features/worktrees/settled.ts:56
+#: src/features/worktrees/settled.ts:59
 msgid "Kept the worktree of {branch}"
 msgstr "Worktree von {branch} behalten"
 
@@ -7962,7 +7991,7 @@ msgid "Menu now: no options left for today"
 msgstr "Menü jetzt: keine Optionen mehr für heute"
 
 #: src/features/pull-requests/components/merge-dialog.tsx:96
-#: src/features/worktrees/components/worktree-dialogs.tsx:183
+#: src/features/worktrees/components/worktree-dialogs.tsx:191
 msgid "Merge"
 msgstr "Mergen"
 
@@ -7970,11 +7999,11 @@ msgstr "Mergen"
 msgid "Merge #{number}"
 msgstr "#{number} mergen"
 
-#: src/features/worktrees/components/worktree-dialogs.tsx:126
+#: src/features/worktrees/components/worktree-dialogs.tsx:133
 msgid "Merge commit"
 msgstr "Merge-Commit"
 
-#: src/features/worktrees/components/worktree-dialogs.tsx:98
+#: src/features/worktrees/components/worktree-dialogs.tsx:105
 msgid "Merge into {base}?"
 msgstr "In {base} mergen?"
 
@@ -7995,7 +8024,7 @@ msgstr "Merge-Methode"
 msgid "Merge…"
 msgstr "Mergen …"
 
-#: src/features/worktrees/components/project-worktrees-group.tsx:159
+#: src/features/worktrees/components/project-worktrees-group.tsx:164
 msgid "merged"
 msgstr "gemergt"
 
@@ -8009,7 +8038,7 @@ msgstr "Gemergt"
 msgid "Merged into “{title}”"
 msgstr "In „{title}“ zusammengeführt"
 
-#: src/features/worktrees/utils.ts:129
+#: src/features/worktrees/utils.ts:144
 msgid "Merged into {base}"
 msgstr "In {base} gemergt"
 
@@ -8407,7 +8436,7 @@ msgstr "NAME"
 msgid "Name, for example context7"
 msgstr "Name, zum Beispiel context7"
 
-#: src/features/worktrees/components/worktree-dialogs.tsx:119
+#: src/features/worktrees/components/worktree-dialogs.tsx:126
 msgid "Named after the thread: “{title}”"
 msgstr "Nach dem Thread benannt: „{title}“"
 
@@ -8428,7 +8457,7 @@ msgstr "{toolNames} braucht {name}. Installiere es und prüfe dann erneut."
 msgid "Needs approval"
 msgstr "Genehmigung nötig"
 
-#: src/features/threads/utils.ts:1537
+#: src/features/threads/utils.ts:1565
 msgid "Needs approval: {tool}"
 msgstr "Braucht Genehmigung: {tool}"
 
@@ -8601,7 +8630,7 @@ msgstr "Neuer Thread"
 msgid "New Thread"
 msgstr "Neuer Thread"
 
-#: src/features/sidebar/components/branch-row.tsx:159
+#: src/features/sidebar/components/branch-row.tsx:199
 msgid "New thread here"
 msgstr "Neuer Thread hier"
 
@@ -8609,11 +8638,11 @@ msgstr "Neuer Thread hier"
 msgid "New thread in {name}"
 msgstr "Neuer Thread in {name}"
 
-#: src/features/sidebar/components/branch-row.tsx:118
+#: src/features/sidebar/components/branch-row.tsx:105
 msgid "New thread in the project folder"
 msgstr "Neuer Thread im Projektordner"
 
-#: src/features/sidebar/components/branch-row.tsx:118
+#: src/features/sidebar/components/branch-row.tsx:105
 #: src/features/worktrees/components/worktree-menu-items.tsx:50
 #: src/features/worktrees/components/worktree-menu-items.tsx:88
 msgid "New thread in this worktree"
@@ -8721,7 +8750,7 @@ msgstr "Nächste Woche"
 msgid "Next: {next}"
 msgstr "Nächster: {next}"
 
-#: src/features/threads/utils.ts:1111
+#: src/features/threads/utils.ts:1132
 msgid "No access granted to {paths}"
 msgstr "Kein Zugriff gewährt auf {paths}"
 
@@ -8848,8 +8877,8 @@ msgstr "Noch keine Favoriten. Markiere ein Modell mit einem Stern, um es hier zu
 msgid "No file open"
 msgstr "Keine Datei geöffnet"
 
-#: src/features/threads/utils.ts:262
-#: src/features/threads/utils.ts:1275
+#: src/features/threads/utils.ts:263
+#: src/features/threads/utils.ts:1296
 msgid "No file snapshot for this prompt"
 msgstr "Kein Datei-Snapshot für diesen Prompt"
 
@@ -9259,6 +9288,10 @@ msgstr "Noch nicht erstellt"
 msgid "Not enough room"
 msgstr "Nicht genug Platz"
 
+#: src/features/worktrees/utils.ts:101
+msgid "Not every ignored file could be checked"
+msgstr "Nicht jede ignorierte Datei konnte geprüft werden"
+
 #: src/features/settings/constants.ts:1026
 msgid "Not for the thread I’m looking at"
 msgstr "Nicht für den Thread, den ich gerade ansehe"
@@ -9335,8 +9368,8 @@ msgid "Not signed in. Open Settings to sign in."
 msgstr "Nicht angemeldet. Öffne die Einstellungen, um dich anzumelden."
 
 #: src/features/settings/constants.ts:565
-msgid "Not while another thread uses it. A worktree with uncommitted changes is never deleted, and its branch is always kept."
-msgstr "Nicht, solange ein anderer Thread ihn nutzt. Ein Worktree mit nicht committeten Änderungen wird nie gelöscht, und sein Branch bleibt immer erhalten."
+msgid "Not while another thread uses it. A worktree with uncommitted changes or ignored files that would be lost is never deleted, and its branch is always kept."
+msgstr "Nicht, solange ein anderer Thread ihn nutzt. Ein Worktree mit nicht committeten Änderungen oder ignorierten Dateien, die verloren gingen, wird nie gelöscht, und sein Branch bleibt immer erhalten."
 
 #: src/features/memory/components/note-editor.tsx:166
 msgid "Note text"
@@ -9545,8 +9578,8 @@ msgid "Only when Mood Code is in the background"
 msgstr "Nur wenn Mood Code im Hintergrund ist"
 
 #: src/features/worktrees/components/worktree-list.tsx:104
-msgid "Only worktrees without uncommitted changes or commits that are not pushed are removed. Branches are kept. The threads stay and work in the project folder from now on, and their files can no longer be rolled back."
-msgstr "Nur Worktrees ohne nicht committete Änderungen und ohne nicht gepushte Commits werden entfernt. Branches bleiben erhalten. Die Threads bleiben und arbeiten ab jetzt im Projektordner, ihre Dateien lassen sich nicht mehr zurücksetzen."
+msgid "Only worktrees without uncommitted changes, commits that are not pushed or ignored files that would be lost are removed. Branches are kept. The threads stay and work in the project folder from now on, and their files can no longer be rolled back."
+msgstr "Entfernt werden nur Worktrees ohne nicht committete Änderungen, nicht gepushte Commits oder ignorierte Dateien, die verloren gingen. Branches bleiben erhalten. Die Threads bleiben und arbeiten ab jetzt im Projektordner, und ihre Dateien lassen sich nicht mehr zurücksetzen."
 
 #: src/features/activity/components/activity-list.tsx:149
 #: src/features/agent-hub/components/hub-sidebar.tsx:144
@@ -9556,7 +9589,7 @@ msgstr "Nur Worktrees ohne nicht committete Änderungen und ohne nicht gepushte 
 #: src/features/previews/components/preview-card.tsx:98
 #: src/features/sidebar/components/rail-nav.tsx:200
 #: src/features/simulators/components/device-row.tsx:101
-#: src/features/threads/utils.ts:1500
+#: src/features/threads/utils.ts:1528
 msgid "Open"
 msgstr "Öffnen"
 
@@ -9662,7 +9695,7 @@ msgstr "Im Split öffnen"
 msgid "Open in split…"
 msgstr "Im Split öffnen…"
 
-#: src/features/sidebar/components/branch-row.tsx:164
+#: src/features/sidebar/components/branch-row.tsx:206
 msgid "Open in terminal"
 msgstr "Im Terminal öffnen"
 
@@ -10385,7 +10418,7 @@ msgstr "Projekt"
 
 #: src/features/right-sidebar/components/location-picker.tsx:116
 #: src/features/right-sidebar/components/location-picker.tsx:124
-#: src/features/sidebar/components/branch-row.tsx:108
+#: src/features/sidebar/components/branch-row.tsx:96
 msgid "Project folder"
 msgstr "Projektordner"
 
@@ -10393,7 +10426,7 @@ msgstr "Projektordner"
 msgid "Project folder · follows the active thread"
 msgstr "Projektordner · folgt dem aktiven Thread"
 
-#: src/features/sidebar/components/branch-row.tsx:127
+#: src/features/sidebar/components/branch-row.tsx:115
 msgid "Project folder {label}, {threadCount}"
 msgstr "Projektordner {label}, {threadCount}"
 
@@ -10447,7 +10480,7 @@ msgstr "Projekte"
 msgid "Projects on this Mac"
 msgstr "Projekte auf diesem Mac"
 
-#: src/features/threads/utils.ts:2154
+#: src/features/threads/utils.ts:2182
 #: src/lib/persist.ts:744
 msgid "Prompt"
 msgstr "Prompt"
@@ -11019,11 +11052,11 @@ msgstr "Das {name}-Plugin entfernen?"
 msgid "Remove variable"
 msgstr "Variable entfernen"
 
-#: src/features/worktrees/settled.ts:91
+#: src/features/worktrees/settled.ts:94
 msgid "Remove worktree"
 msgstr "Worktree entfernen"
 
-#: src/features/sidebar/components/branch-row.tsx:185
+#: src/features/sidebar/components/branch-row.tsx:229
 msgid "Remove worktree…"
 msgstr "Worktree entfernen…"
 
@@ -11032,7 +11065,7 @@ msgstr "Worktree entfernen…"
 #: src/features/settings/components/project-page.tsx:314
 #: src/features/sidebar/components/project-header.tsx:202
 #: src/features/worktrees/components/worktree-list.tsx:181
-#: src/features/worktrees/settled.ts:59
+#: src/features/worktrees/settled.ts:62
 msgid "Remove…"
 msgstr "Entfernen…"
 
@@ -11064,7 +11097,7 @@ msgstr "Entferntes Projekt"
 msgid "Removed the {name} plugin"
 msgstr "Das {name}-Plugin wurde entfernt"
 
-#: src/features/worktrees/settled.ts:52
+#: src/features/worktrees/settled.ts:54
 msgid "Removed the worktree of {branch}"
 msgstr "Worktree von {branch} entfernt"
 
@@ -11081,8 +11114,8 @@ msgid "Removes the project and its threads from Mood Code. The folder and its fi
 msgstr "Entfernt das Projekt und seine Threads aus Mood Code. Der Ordner und seine Dateien bleiben auf der Festplatte."
 
 #: src/features/settings/constants.ts:590
-msgid "Removing keeps the branch. A worktree with uncommitted changes, commits that are not pushed or a running thread always stays."
-msgstr "Beim Entfernen bleibt der Branch erhalten. Ein Worktree mit nicht committeten Änderungen, nicht gepushten Commits oder einem laufenden Thread bleibt immer bestehen."
+msgid "Removing keeps the branch. A worktree with uncommitted changes, commits that are not pushed, ignored files that would be lost or a running thread always stays."
+msgstr "Beim Entfernen bleibt der Branch erhalten. Ein Worktree mit nicht committeten Änderungen, nicht gepushten Commits, ignorierten Dateien, die verloren gingen, oder einem laufenden Thread bleibt immer bestehen."
 
 #: src/features/environments/components/environments-section.tsx:139
 #: src/features/sidebar/components/project-filter.tsx:233
@@ -11251,7 +11284,7 @@ msgstr "Zurücksetzen…"
 msgid "Resets {resetTime}"
 msgstr "Zurücksetzung: {resetTime}"
 
-#: src/features/sidebar/components/rail-frame.tsx:69
+#: src/features/sidebar/components/rail-frame.tsx:78
 msgid "Resize the sidebar"
 msgstr "Breite der Seitenleiste ändern"
 
@@ -11314,7 +11347,7 @@ msgstr "Dateien auf den Anfang zurücksetzen?"
 msgid "Restore files to the start…"
 msgstr "Dateien auf den Anfang zurücksetzen…"
 
-#: src/features/threads/utils.ts:765
+#: src/features/threads/utils.ts:786
 msgid "Restoring files to before it will not be available. {reason}"
 msgstr "Dateien auf den Stand davor zurückzusetzen ist dann nicht möglich. {reason}"
 
@@ -11371,12 +11404,12 @@ msgstr "Anzeigen"
 #: src/features/memory/components/note-menu.tsx:97
 #: src/features/menu-bar/constants.ts:65
 #: src/features/settings/components/project-page.tsx:284
-#: src/features/sidebar/components/branch-row.tsx:168
+#: src/features/sidebar/components/branch-row.tsx:210
 #: src/features/sidebar/components/project-header.tsx:195
 #: src/features/threads/components/thread-actions-menu.tsx:129
 #: src/features/threads/components/thread-actions-menu.tsx:132
-#: src/features/worktrees/components/project-worktrees-group.tsx:181
-#: src/features/worktrees/components/project-worktrees-group.tsx:185
+#: src/features/worktrees/components/project-worktrees-group.tsx:178
+#: src/features/worktrees/components/project-worktrees-group.tsx:182
 #: src/lib/persist.ts:785
 msgid "Reveal in Finder"
 msgstr "Im Finder zeigen"
@@ -11425,7 +11458,7 @@ msgid "Review the changes"
 msgstr "Änderungen prüfen"
 
 #: src/features/agent-hub/components/add-server-dialog.tsx:157
-#: src/features/worktrees/settled.ts:82
+#: src/features/worktrees/settled.ts:85
 msgid "Review…"
 msgstr "Prüfen…"
 
@@ -12087,7 +12120,7 @@ msgstr "Senden"
 msgid "Send .env files to environments"
 msgstr ".env-Dateien an Umgebungen senden"
 
-#: src/features/threads/utils.ts:1377
+#: src/features/threads/utils.ts:1400
 msgid "Send a prompt before forking this thread"
 msgstr "Sende einen Prompt, bevor du diesen Thread forkst"
 
@@ -12230,7 +12263,7 @@ msgstr "Einstellungen · Update für eine Agent-CLI verfügbar"
 msgid "Settings allow other providers"
 msgstr "Die Einstellungen erlauben andere Anbieter"
 
-#: src/features/sidebar/components/hidden-projects.tsx:75
+#: src/features/sidebar/components/hidden-projects.tsx:82
 msgid "Settings of {name}"
 msgstr "Einstellungen von {name}"
 
@@ -12257,7 +12290,7 @@ msgstr "Erledigen"
 msgid "Settle all its threads to remove it."
 msgstr "Erledige alle seine Threads, um ihn zu entfernen."
 
-#: src/features/sidebar/components/branch-row.tsx:180
+#: src/features/sidebar/components/branch-row.tsx:224
 msgid "Settle all threads"
 msgstr "Alle Threads erledigen"
 
@@ -12362,7 +12395,7 @@ msgstr "Anzeigen"
 msgid "Show {hidden} more"
 msgstr "{hidden} weitere anzeigen"
 
-#: src/features/sidebar/components/hidden-projects.tsx:86
+#: src/features/sidebar/components/hidden-projects.tsx:93
 msgid "Show {name}"
 msgstr "{name} einblenden"
 
@@ -12467,7 +12500,7 @@ msgstr "Wochenlimits pro Modell anzeigen"
 msgid "Show phone access"
 msgstr "Telefonzugriff anzeigen"
 
-#: src/features/sidebar/components/hidden-projects.tsx:83
+#: src/features/sidebar/components/hidden-projects.tsx:90
 #: src/features/sidebar/components/project-header.tsx:174
 msgid "Show project"
 msgstr "Projekt einblenden"
@@ -12552,7 +12585,7 @@ msgstr "Nebenfrage"
 
 #: src/components/ui/sidebar.tsx:201
 #: src/features/settings/constants.ts:400
-#: src/features/sidebar/components/rail-frame.tsx:60
+#: src/features/sidebar/components/rail-frame.tsx:69
 #: src/features/sidebar/components/rail.tsx:137
 msgid "Sidebar"
 msgstr "Seitenleiste"
@@ -12818,7 +12851,7 @@ msgstr "Leertaste"
 msgid "Speech model"
 msgstr "Sprachmodell"
 
-#: src/features/threads/utils.ts:1600
+#: src/features/threads/utils.ts:1628
 msgid "Speech model ready. Click the microphone to dictate."
 msgstr "Sprachmodell bereit. Klicke auf das Mikrofon, um zu diktieren."
 
@@ -12881,7 +12914,7 @@ msgstr "sql-formatter und sqls für Vervollständigungen."
 msgid "Squash and merge"
 msgstr "Squashen und mergen"
 
-#: src/features/worktrees/components/worktree-dialogs.tsx:117
+#: src/features/worktrees/components/worktree-dialogs.tsx:124
 msgid "Squash into one commit"
 msgstr "Zu einem Commit zusammenfassen"
 
@@ -12918,7 +12951,7 @@ msgstr "Stage Änderungen oder gib zuerst eine neue Nachricht ein."
 msgid "Staged"
 msgstr "Gestagt"
 
-#: src/features/worktrees/components/project-worktrees-group.tsx:164
+#: src/features/worktrees/components/project-worktrees-group.tsx:169
 msgid "stale"
 msgstr "veraltet"
 
@@ -13055,8 +13088,8 @@ msgstr "Auf {repo} nicht mehr zuhören"
 msgid "Stop listening on GitHub"
 msgstr "Auf GitHub nicht mehr zuhören"
 
-#: src/features/worktrees/components/project-worktrees-group.tsx:192
-#: src/features/worktrees/utils.ts:105
+#: src/features/worktrees/components/project-worktrees-group.tsx:189
+#: src/features/worktrees/utils.ts:120
 msgid "Stop the agent first"
 msgstr "Stoppe zuerst den Agenten"
 
@@ -13068,7 +13101,7 @@ msgstr "Stoppe zuerst die Agenten"
 msgid "Stop the current turn"
 msgstr "Aktuellen Durchlauf stoppen"
 
-#: src/features/threads/utils.ts:1289
+#: src/features/threads/utils.ts:1312
 msgid "Stop the current turn first"
 msgstr "Stoppe zuerst den laufenden Durchlauf"
 
@@ -13086,7 +13119,7 @@ msgstr "gestoppt"
 
 #: src/features/schedules/utils.ts:127
 #: src/features/threads/constants.ts:30
-#: src/features/threads/utils.ts:923
+#: src/features/threads/utils.ts:944
 msgid "Stopped"
 msgstr "Gestoppt"
 
@@ -13157,7 +13190,7 @@ msgstr "Sub-Threads · {count} · {running} laufen"
 msgid "Sub-threads running at once"
 msgstr "Gleichzeitig laufende Sub-Threads"
 
-#: src/features/threads/utils.ts:301
+#: src/features/threads/utils.ts:302
 msgid "Subagent"
 msgstr "Subagent"
 
@@ -13221,7 +13254,7 @@ msgstr "Projekt oder Worktree wechseln…"
 msgid "Switch to Full access?"
 msgstr "Zu Vollzugriff wechseln?"
 
-#: src/features/threads/utils.ts:1812
+#: src/features/threads/utils.ts:1840
 msgid "Switched back to {toName} · {model}"
 msgstr "Zurückgewechselt zu {toName} · {model}"
 
@@ -13395,7 +13428,7 @@ msgstr "Diese Umgebung wurde entfernt."
 msgid "That file is too large to open from another computer."
 msgstr "Diese Datei ist zu groß, um sie von einem anderen Computer zu öffnen."
 
-#: src/features/threads/utils.ts:1439
+#: src/features/threads/utils.ts:1466
 msgid "That instance belongs to another agent; start a new thread to use it"
 msgstr "Diese Instanz gehört zu einem anderen Agent; starte einen neuen Thread, um sie zu nutzen"
 
@@ -13419,7 +13452,7 @@ msgstr "Diesem Mood-Code-Theme fehlen Schema oder Hintergrund."
 msgid "That path is not in a project on the other computer."
 msgstr "Dieser Pfad liegt in keinem Projekt auf dem anderen Computer."
 
-#: src/features/threads/utils.ts:1179
+#: src/features/threads/utils.ts:1200
 msgid "That prompt was already sent, so your edit was queued as a new prompt"
 msgstr "Dieser Prompt wurde bereits gesendet, daher wurde deine Änderung als neuer Prompt eingereiht"
 
@@ -13427,7 +13460,7 @@ msgstr "Dieser Prompt wurde bereits gesendet, daher wurde deine Änderung als ne
 msgid "That run’s thread no longer exists"
 msgstr "Der Thread dieses Durchlaufs existiert nicht mehr"
 
-#: src/features/threads/utils.ts:2025
+#: src/features/threads/utils.ts:2053
 msgid "The account this thread started on is turned off or was removed"
 msgstr "Das Konto, mit dem dieser Thread begann, ist ausgeschaltet oder wurde entfernt"
 
@@ -13447,7 +13480,7 @@ msgstr "Der Agent ist fertig, ohne neue Anweisungen vorzuschlagen"
 msgid "The agent has a question"
 msgstr "Der Agent hat eine Frage"
 
-#: src/features/worktrees/components/worktree-dialogs.tsx:287
+#: src/features/worktrees/components/worktree-dialogs.tsx:300
 msgid "The agent is still working in it. Stop the thread first."
 msgstr "Der Agent arbeitet noch darin. Stoppe zuerst den Thread."
 
@@ -13487,32 +13520,32 @@ msgstr "den Bot"
 msgid "The bot’s chat could not be opened"
 msgstr "Der Chat des Bots konnte nicht geöffnet werden"
 
-#: src/features/worktrees/components/worktree-dialogs.tsx:309
+#: src/features/worktrees/components/worktree-dialogs.tsx:327
 msgid "The branch {branch} is deleted too, once its work is in the base branch."
 msgstr "Der Branch {branch} wird auch gelöscht, sobald seine Arbeit im Basis-Branch ist."
 
-#: src/features/worktrees/components/worktree-dialogs.tsx:305
+#: src/features/worktrees/components/worktree-dialogs.tsx:323
 msgid "The branch {branch} is kept with its {commits}."
 msgstr "Der Branch {branch} bleibt mit seinen {commits} erhalten."
 
-#: src/features/worktrees/utils.ts:163
+#: src/features/worktrees/utils.ts:188
 msgid "The branch {branch} keeps its unmerged commits."
 msgstr "Der Branch {branch} behält seine nicht gemergten Commits."
 
-#: src/features/worktrees/components/worktree-dialogs.tsx:160
+#: src/features/worktrees/components/worktree-dialogs.tsx:168
 msgid "The branch <0>{branch}</0> is deleted after the merge."
 msgstr "Der Branch <0>{branch}</0> wird nach dem Merge gelöscht."
 
-#: src/features/worktrees/components/worktree-dialogs.tsx:168
+#: src/features/worktrees/components/worktree-dialogs.tsx:176
 msgid "The branch <0>{branch}</0> is kept with its {unmerged, plural, one {# commit} other {# commits}}."
 msgstr "Der Branch <0>{branch}</0> bleibt mit {unmerged, plural, one {seinem # Commit} other {seinen # Commits}} erhalten."
 
-#: src/features/worktrees/components/worktree-dialogs.tsx:164
+#: src/features/worktrees/components/worktree-dialogs.tsx:172
 msgid "The branch <0>{branch}</0> is kept."
 msgstr "Der Branch <0>{branch}</0> bleibt erhalten."
 
-#: src/features/worktrees/settled.ts:44
-#: src/features/worktrees/settled.ts:52
+#: src/features/worktrees/settled.ts:47
+#: src/features/worktrees/settled.ts:54
 msgid "The branch is kept."
 msgstr "Der Branch bleibt erhalten."
 
@@ -13536,7 +13569,7 @@ msgstr "Der Chat geht auf den Stand vor deinem ersten Prompt zurück, der wieder
 msgid "The chat runs with your access ({ownerAccess}). Approvals go to Home and your Inbox."
 msgstr "Der Chat läuft mit deinem Zugriff ({ownerAccess}). Freigaben landen in Home und in deinem Eingang."
 
-#: src/features/threads/utils.ts:1322
+#: src/features/threads/utils.ts:1345
 msgid "The chat was rewound, but the files could not be restored"
 msgstr "Der Chat wurde zurückgespult, aber die Dateien konnten nicht wiederhergestellt werden"
 
@@ -13568,7 +13601,7 @@ msgstr "Das Kommandozeilen-Tool, das Mood Code für jeden Host verwendet. Wird e
 msgid "The connection a new thread starts with. Add or turn on connections in Providers."
 msgstr "Die Verbindung, mit der ein neuer Thread startet. Verbindungen kannst du unter Anbieter hinzufügen oder einschalten."
 
-#: src/features/threads/utils.ts:1814
+#: src/features/threads/utils.ts:1842
 msgid "The conversation could not continue on {toName}, so it starts again there from a hand-off."
 msgstr "Die Unterhaltung konnte auf {toName} nicht weitergehen, daher beginnt sie dort neu mit einer Übergabe."
 
@@ -13773,7 +13806,7 @@ msgstr "Der Projektordner hat Änderungen, die nicht committet sind. gh nimmt si
 msgid "The project is copied there for each turn and the changed files come back here. Git stays on this Mac."
 msgstr "Für jeden Durchlauf wird das Projekt dorthin kopiert, und die geänderten Dateien kommen hierher zurück. Git bleibt auf diesem Mac."
 
-#: src/features/threads/utils.ts:204
+#: src/features/threads/utils.ts:205
 msgid "The provider instance this thread used was deleted. Pick another model to continue."
 msgstr "Die Anbieter-Instanz dieses Threads wurde gelöscht. Wähle ein anderes Modell, um fortzufahren."
 
@@ -13829,15 +13862,15 @@ msgstr "Terminal, Editor und Agenten in Dokumente, Schreibtisch und Downloads. O
 msgid "The theme is removed from Mood Code. If it is in use, the app switches back to Theme."
 msgstr "Das Theme wird aus Mood Code entfernt. Falls es in Verwendung ist, wechselt die App zurück zu Theme."
 
-#: src/features/worktrees/utils.ts:108
+#: src/features/worktrees/utils.ts:123
 msgid "The thread is still running in this worktree."
 msgstr "Der Thread läuft noch in diesem Worktree."
 
-#: src/features/threads/utils.ts:684
+#: src/features/threads/utils.ts:687
 msgid "The thread no longer exists."
 msgstr "Der Thread existiert nicht mehr."
 
-#: src/features/worktrees/components/worktree-dialogs.tsx:198
+#: src/features/worktrees/components/worktree-dialogs.tsx:206
 msgid "The thread stays and works in the project folder from now on. Its turn snapshots are deleted, so its files can no longer be rolled back."
 msgstr "Der Thread bleibt und arbeitet ab jetzt im Projektordner. Seine Durchlauf-Snapshots werden gelöscht, seine Dateien lassen sich also nicht mehr zurücksetzen."
 
@@ -13845,9 +13878,13 @@ msgstr "Der Thread bleibt und arbeitet ab jetzt im Projektordner. Seine Durchlau
 msgid "The thread’s turn stops and its agent process ends with everything it started, such as dev servers. The next prompt starts the agent again."
 msgstr "Der Turn des Threads stoppt, und sein Agent-Prozess endet mit allem, was er gestartet hat, etwa Dev-Servern. Der nächste Prompt startet den Agenten neu."
 
-#: src/features/worktrees/utils.ts:279
+#: src/features/worktrees/utils.ts:334
 msgid "The thread’s worktree was kept"
 msgstr "Der Worktree des Threads wurde behalten"
+
+#: src/features/threads/utils.ts:1298
+msgid "The thread’s worktree was removed."
+msgstr "Der Worktree des Threads wurde entfernt."
 
 #: src/features/settings/components/project-page.tsx:150
 msgid "The tile’s colour when the project has no image."
@@ -13869,15 +13906,15 @@ msgstr "Der Worker bekommt den niedrigeren Wert von diesem und deinem Zugriff ({
 msgid "The working tree is clean."
 msgstr "Das Arbeitsverzeichnis ist sauber."
 
-#: src/features/worktrees/components/worktree-dialogs.tsx:158
+#: src/features/worktrees/components/worktree-dialogs.tsx:166
 msgid "The worktree still has the branch checked out."
 msgstr "Der Worktree hat den Branch noch ausgecheckt."
 
-#: src/features/worktrees/settled.ts:44
+#: src/features/worktrees/settled.ts:47
 msgid "Their branches are kept."
 msgstr "Ihre Branches bleiben erhalten."
 
-#: src/features/worktrees/utils.ts:328
+#: src/features/worktrees/utils.ts:374
 msgid "Their branches are kept. Change this in Settings → Worktrees."
 msgstr "Ihre Branches bleiben erhalten. Ändern unter Einstellungen → Worktrees."
 
@@ -13977,7 +14014,7 @@ msgid "This folder is empty."
 msgstr "Dieser Ordner ist leer."
 
 #: src/features/git/components/git-tab.tsx:65
-#: src/features/threads/utils.ts:260
+#: src/features/threads/utils.ts:261
 msgid "This folder is not a git repository"
 msgstr "Dieser Ordner ist kein Git-Repository"
 
@@ -14000,7 +14037,7 @@ msgstr "Dieser Hook ist ein Manifest mit Handler; bearbeite ihn als Text."
 msgid "This Mac"
 msgstr "Dieser Mac"
 
-#: src/features/threads/utils.ts:1385
+#: src/features/threads/utils.ts:1408
 msgid "This message was sent before forking was supported"
 msgstr "Diese Nachricht wurde gesendet, bevor Forken unterstützt wurde"
 
@@ -14016,11 +14053,11 @@ msgstr "Heute Morgen"
 msgid "this project"
 msgstr "diesem Projekt"
 
-#: src/features/threads/utils.ts:1302
+#: src/features/threads/utils.ts:1325
 msgid "This prompt was sent before rewinding was supported"
 msgstr "Dieser Prompt wurde gesendet, bevor Zurückspulen unterstützt wurde"
 
-#: src/features/threads/utils.ts:1218
+#: src/features/threads/utils.ts:1239
 msgid "This provider has no side questions"
 msgstr "Dieser Anbieter unterstützt keine Zwischenfragen"
 
@@ -14057,7 +14094,7 @@ msgid "This thread runs in a scratch folder. Pick a project above to see and run
 msgstr "Dieser Thread läuft in einem temporären Ordner. Wähle oben ein Projekt, um seine Skripte zu sehen und auszuführen."
 
 #: src/features/environments/compute.ts:271
-#: src/features/threads/utils.ts:644
+#: src/features/threads/utils.ts:647
 msgid "This thread’s project was removed."
 msgstr "Das Projekt dieses Threads wurde entfernt."
 
@@ -14080,7 +14117,7 @@ msgstr "Thread {position}"
 msgid "Thread actions"
 msgstr "Thread-Aktionen"
 
-#: src/features/worktrees/utils.ts:180
+#: src/features/worktrees/utils.ts:203
 msgid "Thread archived"
 msgstr "Thread archiviert"
 
@@ -14397,7 +14434,7 @@ msgstr "Text eingeben"
 msgid "Type a command…"
 msgstr "Befehl eingeben…"
 
-#: src/features/threads/utils.ts:1035
+#: src/features/threads/utils.ts:1056
 msgid "Type a question after {slashCommand}"
 msgstr "Gib nach {slashCommand} eine Frage ein"
 
@@ -14691,7 +14728,7 @@ msgstr "Nutzungslimit erreicht oder fortgesetzt"
 msgid "Usage limit reached."
 msgstr "Nutzungslimit erreicht."
 
-#: src/features/threads/utils.ts:1545
+#: src/features/threads/utils.ts:1573
 msgid "Usage limit reset, continuing"
 msgstr "Nutzungslimit zurückgesetzt, es geht weiter"
 
@@ -15218,12 +15255,12 @@ msgstr "Worktree"
 msgid "Worktree"
 msgstr "Worktree"
 
-#: src/features/sidebar/components/branch-row.tsx:127
+#: src/features/sidebar/components/branch-row.tsx:115
 msgid "Worktree {label}, {threadCount}"
 msgstr "Worktree {label}, {threadCount}"
 
-#: src/features/worktrees/utils.ts:162
-#: src/features/worktrees/utils.ts:240
+#: src/features/worktrees/utils.ts:187
+#: src/features/worktrees/utils.ts:263
 msgid "Worktree deleted"
 msgstr "Worktree gelöscht"
 
@@ -15240,7 +15277,7 @@ msgstr "Worktree dieses Threads · folgt dem aktiven Thread"
 msgid "Worktree on {branch}"
 msgstr "Worktree auf {branch}"
 
-#: src/features/worktrees/utils.ts:54
+#: src/features/worktrees/utils.ts:55
 msgid "Worktree setup"
 msgstr "Worktree-Setup"
 
@@ -15399,7 +15436,7 @@ msgstr "Dein Zugriff"
 msgid "Your changes are lost if you don’t save them."
 msgstr "Deine Änderungen gehen verloren, wenn du sie nicht speicherst."
 
-#: src/features/threads/utils.ts:1609
+#: src/features/threads/utils.ts:1637
 msgid "Your chosen microphone is not connected. Recording from the system default."
 msgstr "Dein gewähltes Mikrofon ist nicht verbunden. Aufnahme über den Systemstandard."
 

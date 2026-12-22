@@ -26,7 +26,7 @@ import { isClean, isUnreadable, listWorktrees } from '../listing'
 import { removeSettledWorktrees, toastRemoved } from '../settled'
 import { useWorktreeDialog } from '../store'
 import { isDone, isSettledTarget, threadsOn } from '../targets'
-import { uncommittedLabel } from '../utils'
+import { ignoredLabel, uncommittedLabel } from '../utils'
 
 export const WorktreeList = () => {
   const { t } = useLingui()
@@ -102,9 +102,9 @@ export const WorktreeList = () => {
             </AlertDialogTitle>
             <AlertDialogDescription>
               <Trans>
-                Only worktrees without uncommitted changes or commits that are not pushed are removed. Branches are
-                kept. The threads stay and work in the project folder from now on, and their files can no longer be
-                rolled back.
+                Only worktrees without uncommitted changes, commits that are not pushed or ignored files that would be
+                lost are removed. Branches are kept. The threads stay and work in the project folder from now on, and
+                their files can no longer be rolled back.
               </Trans>
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -187,13 +187,15 @@ const WorktreeListRow = ({ listed: { project, entry } }: { listed: ListedWorktre
 const WorktreeStateLabel = ({ entry }: { entry: WorktreeEntry }) => {
   const { t } = useLingui()
 
+  const ignored = ignoredLabel(entry.ignored)
   const parts = entry.missing
     ? [t`Folder missing`]
     : isUnreadable(entry)
       ? [t`Could not be read`]
       : [
           ...(entry.uncommitted > 0 ? [uncommittedLabel(entry.uncommitted)] : []),
-          ...(entry.unpushed > 0 ? [unpushedLabel(entry.unpushed)] : [])
+          ...(entry.unpushed > 0 ? [unpushedLabel(entry.unpushed)] : []),
+          ...(ignored === null ? [] : [ignored])
         ]
   return (
     <span

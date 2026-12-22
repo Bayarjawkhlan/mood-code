@@ -562,7 +562,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'worktreeDeleteWithThread',
         title: msg`Delete a worktree when its thread is deleted`,
-        description: msg`Not while another thread uses it. A worktree with uncommitted changes is never deleted, and its branch is always kept.`,
+        description: msg`Not while another thread uses it. A worktree with uncommitted changes or ignored files that would be lost is never deleted, and its branch is always kept.`,
         group: msg`Cleanup`
       },
       {
@@ -587,7 +587,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'worktreeWhenSettled',
         title: msg`When every thread in a worktree is settled`,
-        description: msg`Removing keeps the branch. A worktree with uncommitted changes, commits that are not pushed or a running thread always stays.`,
+        description: msg`Removing keeps the branch. A worktree with uncommitted changes, commits that are not pushed, ignored files that would be lost or a running thread always stays.`,
         group: msg`Cleanup`
       }
     ],

@@ -24,6 +24,7 @@ import { threadsOn, worktreeTarget } from '../targets'
 import {
   deleteListedWorktree,
   deleteThreadWorktree,
+  ignoredLabel,
   mergeWorktree,
   readWorktreeState,
   uncommittedLabel,
@@ -58,6 +59,9 @@ const useSharers = (thread: Thread) =>
     })
   )
 
+const useProjectPath = (thread: Thread) =>
+  useWorkspace((state) => state.projects.find((project) => project.id === thread.projectId)?.path ?? null)
+
 const MergeDialog = ({ thread, onClose }: DialogProps) => {
   const { t } = useLingui()
   const sharers = useSharers(thread)
@@ -65,20 +69,21 @@ const MergeDialog = ({ thread, onClose }: DialogProps) => {
   const [mode, setMode] = useState<'merge' | 'squash'>('squash')
   const [deletesWorktree, setDeletesWorktree] = useState(true)
   const [deletesBranch, setDeletesBranch] = useState(false)
-  const [unmerged, setUnmerged] = useState<number | null>(null)
+  const [state, setState] = useState<WorktreeState | null>(null)
   const [isBusy, setIsBusy] = useState(false)
 
+  const root = useProjectPath(thread)
   const path = thread.worktree?.path ?? null
   const base = thread.worktree?.base ?? ''
   useEffect(() => {
     let isCurrent = true
-    void readWorktreeState(path, base).then((state) => {
-      if (isCurrent) setUnmerged(state?.unmerged ?? null)
+    void readWorktreeState(root, path, base).then((next) => {
+      if (isCurrent) setState(next)
     })
     return () => {
       isCurrent = false
     }
-  }, [path, base])
+  }, [root, path, base])
 
   const handleMerge = async () => {
     setIsBusy(true)
@@ -88,6 +93,8 @@ const MergeDialog = ({ thread, onClose }: DialogProps) => {
     if (merged) onClose()
   }
 
+  const unmerged = state?.unmerged ?? null
+  const ignored = state ? ignoredLabel(state.ignored) : null
   const branch = thread.worktree?.branch ?? ''
   const title = thread.title
   return (
@@ -142,6 +149,7 @@ const MergeDialog = ({ thread, onClose }: DialogProps) => {
               <span className='text-xs text-muted-foreground'>
                 <AfterwardsNote threads={sharers.length} />
               </span>
+              {deletesWorktree && ignored !== null ? <span className='text-xs text-warn'>{ignored}</span> : null}
             </span>
           </Label>
           <Label className={cn('flex items-start gap-2 font-normal', !deletesWorktree && 'opacity-50')}>
@@ -203,9 +211,11 @@ const AfterwardsNote = ({ threads }: { threads: number }) =>
 
 const DeleteThreadWorktreeDialog = ({ thread, onClose }: DialogProps) => {
   const sharers = useSharers(thread)
+  const root = useProjectPath(thread)
 
   return (
     <DeleteDialog
+      root={root}
       path={thread.worktree?.path ?? null}
       base={thread.worktree?.base ?? null}
       branch={thread.worktree?.branch ?? ''}
@@ -220,6 +230,7 @@ type DeleteUnusedDialogProps = { project: Project; entry: WorktreeEntry; onClose
 
 const DeleteUnusedDialog = ({ project, entry, onClose }: DeleteUnusedDialogProps) => (
   <DeleteDialog
+    root={project.path}
     path={entry.path}
     base={null}
     branch={entry.branch}
@@ -230,6 +241,7 @@ const DeleteUnusedDialog = ({ project, entry, onClose }: DeleteUnusedDialogProps
 )
 
 type DeleteDialogProps = {
+  root: string | null
   path: string | null
   base: string | null
   branch: string | null
@@ -238,7 +250,7 @@ type DeleteDialogProps = {
   onClose: () => void
 }
 
-const DeleteDialog = ({ path, base, branch, threads, onDelete, onClose }: DeleteDialogProps) => {
+const DeleteDialog = ({ root, path, base, branch, threads, onDelete, onClose }: DeleteDialogProps) => {
   const [state, setState] = useState<WorktreeState | null>(null)
   const [isLoaded, setIsLoaded] = useState(false)
   const [isConfirming, setIsConfirming] = useState(false)
@@ -246,7 +258,7 @@ const DeleteDialog = ({ path, base, branch, threads, onDelete, onClose }: Delete
 
   useEffect(() => {
     let isCurrent = true
-    void readWorktreeState(path, base).then((next) => {
+    void readWorktreeState(root, path, base).then((next) => {
       if (!isCurrent) return
       setState(next)
       setIsLoaded(true)
@@ -254,7 +266,7 @@ const DeleteDialog = ({ path, base, branch, threads, onDelete, onClose }: Delete
     return () => {
       isCurrent = false
     }
-  }, [path, base])
+  }, [root, path, base])
 
   const uncommitted = state?.uncommitted ?? 0
   const unmerged = state?.unmerged ?? 0
@@ -274,6 +286,7 @@ const DeleteDialog = ({ path, base, branch, threads, onDelete, onClose }: Delete
   const isRunning = threads.some((thread) => thread.turnStartedAt !== null)
   const changes = uncommittedLabel(uncommitted)
   const commits = unmergedLabel(unmerged)
+  const ignored = state ? ignoredLabel(state.ignored) : null
   return (
     <AlertDialog open onOpenChange={(open) => !open && onClose()}>
       <AlertDialogContent>
@@ -299,6 +312,11 @@ const DeleteDialog = ({ path, base, branch, threads, onDelete, onClose }: Delete
                     <Trans>Its folder is deleted. It has no uncommitted changes.</Trans>
                   )}
                 </span>
+                {ignored === null ? null : (
+                  <span className='text-warn'>
+                    <Trans>{ignored}. Files git ignores are on no branch.</Trans>
+                  </span>
+                )}
                 {branch === null ? null : (
                   <span>
                     {unmerged > 0 ? (

@@ -3,40 +3,43 @@ import { toast } from 'sonner'
 import { useSettings, useSettingsPage } from '@/features/settings/store'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
-import { ipc } from '@/lib/ipc'
 import { useWorktreeDialog } from './store'
 import { isSettledTarget, settledTargets, threadsOn } from './targets'
-import { forgetWorktrees, localProjectOf } from './utils'
+import { cleanUpWorktree, keptReason, localProjectOf } from './utils'
 
 type Settled = ReadonlyMap<string, Thread>
+type Kept = Parameters<typeof keptReason>[0]
 
 const toastId = (target: string) => `worktree-settled:${target}`
 
 const settledNow = () => settledTargets(useWorkspace.getState().threads)
 
-// Rust keeps a worktree with uncommitted or unpushed work; a thread may have woken up since the caller looked.
+// One at a time, so each is checked right before its own removal: a thread may wake up while the others are removed.
 export const removeSettledWorktrees = async (targets: ReadonlyArray<string>) => {
-  const byProject = new Map<string, Array<string>>()
-  const { threads } = useWorkspace.getState()
-  for (const target of targets) {
-    const [owner] = threadsOn(threads, target)
-    const project = owner ? localProjectOf(owner) : null
-    if (project) byProject.set(project.path, [...(byProject.get(project.path) ?? []), target])
-  }
   const removed: Array<string> = []
-  for (const [root, group] of byProject) {
+  const kept = new Map<string, Kept>()
+  const failures: Array<string> = []
+  const isReady = (target: string) => isSettledTarget(useWorkspace.getState().threads, target)
+  for (const target of targets) {
+    const [owner] = threadsOn(useWorkspace.getState().threads, target)
+    const project = owner ? localProjectOf(owner) : null
+    if (!project) continue
     try {
-      const ready = group.filter((target) => isSettledTarget(useWorkspace.getState().threads, target))
-      if (ready.length > 0) removed.push(...(await ipc.worktreeCleanup(root, ready, 'pushed')))
+      const result = await cleanUpWorktree(project.path, target, 'pushed', () => isReady(target))
+      if (result?.kind === 'removed') removed.push(target)
+      else if (result) kept.set(target, result)
     } catch (error) {
-      toast.error(t`Could not remove the worktree`, {
-        description: error instanceof Error ? error.message : String(error)
-      })
-      return { removed, failed: true }
+      failures.push(error instanceof Error ? error.message : String(error))
     }
   }
-  if (removed.length > 0) forgetWorktrees(new Set(removed))
-  return { removed, failed: false }
+  const [failure] = failures
+  if (failure !== undefined) {
+    toast.error(
+      plural(failures.length, { one: 'Could not remove the worktree', other: 'Could not remove # worktrees' }),
+      { description: failure }
+    )
+  }
+  return { removed, kept, failed: failures.length > 0 }
 }
 
 export const toastRemoved = (count: number) =>
@@ -46,15 +49,15 @@ export const toastRemoved = (count: number) =>
 
 const removeOne = async (target: string, owner: Thread) => {
   const branch = owner.worktree?.branch ?? ''
-  const { removed, failed } = await removeSettledWorktrees([target])
-  if (failed) return
+  const { removed, kept } = await removeSettledWorktrees([target])
   if (removed.includes(target)) {
     toast.success(t`Removed the worktree of ${branch}`, { description: t`The branch is kept.` })
     return
   }
-  if (!isSettledTarget(useWorkspace.getState().threads, target)) return
+  const result = kept.get(target)
+  if (!result) return
   toast(t`Kept the worktree of ${branch}`, {
-    description: t`It has uncommitted changes or commits that are not pushed.`,
+    description: keptReason(result),
     action: {
       label: t`Remove…`,
       onClick: () => useWorktreeDialog.getState().open({ kind: 'delete', threadId: owner.id })

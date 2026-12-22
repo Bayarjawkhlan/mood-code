@@ -12,7 +12,8 @@ const UNREADABLE = 0xffffffff
 
 export const isUnreadable = (entry: WorktreeEntry) => entry.unpushed === UNREADABLE
 
-export const isClean = (entry: WorktreeEntry) => !entry.missing && entry.uncommitted === 0 && entry.unpushed === 0
+export const isClean = ({ missing, uncommitted, unpushed, ignored }: WorktreeEntry) =>
+  !missing && uncommitted === 0 && unpushed === 0 && ignored.count === 0 && ignored.complete
 
 // Two projects inside one repository both list its worktrees; a worktree's folder carries the id of the one it is for.
 const isMadeFor = (project: Project, entry: WorktreeEntry) => entry.path.includes(`/${project.id.toLowerCase()}/`)

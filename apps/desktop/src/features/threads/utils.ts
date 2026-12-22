@@ -71,6 +71,7 @@ import type {
   UserItem
 } from '@/features/workspace/types'
 import { lastActivityAt, snoozeThread, threadBucket, titleFromPrompt } from '@/features/workspace/utils'
+import { removalOf } from '@/features/worktrees/removal'
 import { runningSharer } from '@/features/worktrees/targets'
 import type { WorkspaceChoice } from '@/features/worktrees/types'
 import { createThreadWorktree, deleteWorktreeOfDeletedThread, newThreadWorktree } from '@/features/worktrees/utils'
@@ -636,7 +637,9 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
   }
 }
 
-const resolveCwd = async (thread: Thread) => {
+const resolveCwd = async (asked: Thread) => {
+  await removalOf(asked)
+  const thread = findThread(asked.id) ?? asked
   if (thread.cwd) return thread.cwd
   if (thread.worktree?.path) return thread.worktree.path
   if (thread.projectId !== null) {
@@ -683,11 +686,13 @@ const openThread = async (threadId: string) => {
   const thread = findThread(threadId)
   if (!thread) throw new Error(t`The thread no longer exists.`)
   const choice = threadChoice(thread)
+  const cwd = await resolveCwd(thread)
+  openedIn.set(threadId, cwd)
   const info = await ipc.sessionOpen(
     {
       sessionId: threadId,
       account: instanceRefOf(choice, thread.agent),
-      cwd: await resolveCwd(thread),
+      cwd,
       resumeId: thread.externalId,
       pendingStart: thread.pendingStart,
       options: optionsOf(choice, thread.extraDirs ?? []),
@@ -701,9 +706,25 @@ const openThread = async (threadId: string) => {
   applyInfo(threadId, info)
 }
 
-const ensureOpen = (threadId: string) => {
+const openedIn = new Map<string, string>()
+
+// Its worktree was removed while the session was open; opening it again moves the agent to the project folder.
+const isOpenElsewhere = (threadId: string) => {
+  const thread = findThread(threadId)
+  const folder = openedIn.get(threadId)
+  if (!thread || folder === undefined || thread.projectId === null) return false
+  const project = useWorkspace.getState().projects.find((candidate) => candidate.id === thread.projectId)
+  const current = thread.cwd ?? (thread.worktree ? thread.worktree.path : project?.path)
+  return current != null && current !== folder
+}
+
+const ensureOpen = (threadId: string): Promise<void> => {
+  const thread = findThread(threadId)
+  const removal = thread ? removalOf(thread) : null
+  if (removal) return removal.then(() => ensureOpen(threadId))
   const existing = opened.get(threadId)
-  if (existing) return existing
+  if (existing && !isOpenElsewhere(threadId)) return existing
+  openedIn.delete(threadId)
   const opening = openThread(threadId).catch((error: unknown) => {
     opened.delete(threadId)
     throw error
@@ -1273,7 +1294,9 @@ const restoreSnapshot = async (thread: Thread, item: UserItem) => {
   if (blocked !== null) throw new Error(blocked)
   const snapshot = snapshotRefOf(item.fileSnapshot)
   if (!snapshot) throw new Error(revertBlockedReason(item.fileSnapshot) ?? t`No file snapshot for this prompt`)
-  await ipc.snapshotRestore(await resolveCwd(thread), thread.id, snapshot)
+  const cwd = await resolveCwd(thread)
+  if (thread.worktree && !findThread(thread.id)?.worktree) throw new Error(t`The thread’s worktree was removed.`)
+  await ipc.snapshotRestore(cwd, thread.id, snapshot)
 }
 
 const promptToChange = (threadId: string, itemId: string) => {
@@ -1395,8 +1418,12 @@ export const forkThread = async (threadId: string, fromItemId: string | null) =>
     const info = await ipc.sessionFork(threadId, forkId, upToMessageId)
     const now = Date.now()
     const sourceTitle = source.title
+    // The source's worktree may have been removed during the calls above.
+    const { worktree, cwd: folder } = findThread(threadId) ?? source
     useWorkspace.getState().addThread({
       ...source,
+      worktree,
+      cwd: folder,
       id: forkId,
       scratchPath: source.projectId === null ? cwd : null,
       title: t`${sourceTitle} (fork)`,
@@ -1476,6 +1503,7 @@ useWorkspace.subscribe((state, previous) => {
     interruptsBeforeClose.delete(thread.id)
     if (opened.has(thread.id)) void interrupt.then(() => ipc.sessionClose(thread.id)).catch(() => undefined)
     opened.delete(thread.id)
+    openedIn.delete(thread.id)
     liveStates.delete(thread.id)
     useApprovals.getState().clear(thread.id)
     clearQuestions(thread.id)

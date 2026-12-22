@@ -15,7 +15,7 @@ import type { WorktreeEntry } from '@/lib/ipc'
 import { FolderGit2Icon, FolderOpenIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
 import { formatSize } from '../names'
 import { idleTargets } from '../targets'
-import { deleteListedWorktree, isStaleWorktree, uncommittedLabel } from '../utils'
+import { deleteListedWorktree, ignoredLabel, isStaleWorktree, uncommittedLabel } from '../utils'
 
 type ProjectWorktreesGroupProps = { project: Project }
 
@@ -133,8 +133,14 @@ const WorktreeRow = ({ project, entry, onChanged }: WorktreeRowProps) => {
   const [isConfirming, setIsConfirming] = useState(false)
   const [isBusy, setIsBusy] = useState(false)
 
+  const ignored = ignoredLabel(entry.ignored)
+  const losses = [
+    ...(entry.uncommitted > 0 ? [uncommittedLabel(entry.uncommitted)] : []),
+    ...(ignored ? [ignored] : [])
+  ]
+
   const handleDelete = async () => {
-    if (entry.uncommitted > 0 && !isConfirming) {
+    if (losses.length > 0 && !isConfirming) {
       setIsConfirming(true)
       return
     }
@@ -146,8 +152,7 @@ const WorktreeRow = ({ project, entry, onChanged }: WorktreeRowProps) => {
   }
 
   const size = formatSize(entry.size ?? 0)
-  const changes = uncommittedLabel(entry.uncommitted)
-  const deleteLabel = isConfirming ? t`Delete and lose ${changes}` : t`Delete worktree`
+  const deleteLabel = isConfirming ? t`Delete and lose them` : t`Delete worktree`
   return (
     <li className='flex items-center gap-2 py-1.5'>
       <FolderGit2Icon className='size-3.5 shrink-0 text-muted-foreground' />
@@ -166,15 +171,7 @@ const WorktreeRow = ({ project, entry, onChanged }: WorktreeRowProps) => {
           ) : null}
         </span>
         <span className='truncate text-xs text-muted-foreground'>
-          {entry.missing ? (
-            <Trans>Folder missing</Trans>
-          ) : entry.uncommitted > 0 ? (
-            <>
-              {size} · {changes}
-            </>
-          ) : (
-            size
-          )}
+          {entry.missing ? <Trans>Folder missing</Trans> : [size, ...losses].join(' · ')}
         </span>
       </span>
       {entry.missing ? null : (

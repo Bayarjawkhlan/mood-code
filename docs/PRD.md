@@ -529,10 +529,12 @@ Chromium runtimes. One Tauri app cuts that memory.
   microphone, screen capture, the Android emulator's `kvm` access, firewall), each with what needs it, Granted, Not
   granted, Not asked yet or Check manually where the OS can't be read, Request where the OS can prompt, Open settings,
   and a Refresh that also runs when the window regains focus; Voice dictates on this computer with one selected
-  speech model from five, each downloaded (pinned and checksummed) or removed on its row: Whisper Base (existing
+  speech model from five, each downloaded (pinned and checksummed; a dropped, cancelled or quit download
+  continues where it stopped, and the disk is checked first) or removed on its row, with the same progress and Cancel in
+  the composer when dictation has no model yet: Whisper Base (existing
   users keep it), Small and Large v3 Turbo on whisper.cpp, and Parakeet TDT v2 (English) and v3 (25 European
   languages) on ONNX Runtime (not on Intel Macs, which have no ONNX Runtime build), a row saying when it can't hear the dictation language; plus a microphone picker with a
-  Test level meter (a missing device falls back to the system default with a notice), Stop after silence (Never to 2
+  Test level meter (a missing device falls back to the system default with a notice; unplugging it keeps what was said), Stop after silence (Never to 2
   minutes, 1 minute by default), and Advanced: Use GPU for Whisper and Keep model loaded (5, 15, 60 minutes or
   Always);
   confirmations, hold ⌘Q to quit, keep this Mac awake while agents are working (off by default; `caffeinate -i` while

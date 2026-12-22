@@ -1139,7 +1139,7 @@ export const SETTINGS_SECTIONS = [
   }
 ] as const satisfies ReadonlyArray<SettingsSectionDef>
 
-// Mirrors MODEL_SIZE in src-tauri/src/voice.rs; the backend only reports a size once the file is on disk.
+// The ids mirror MODELS in src-tauri/src/voice/models.rs.
 export const VOICE_MODELS = [
   {
     id: 'whisper-base',

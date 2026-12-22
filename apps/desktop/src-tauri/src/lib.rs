@@ -265,6 +265,8 @@ pub fn run() {
             voice::voice_models,
             voice::voice_model_remove,
             voice::voice_model_download,
+            voice::voice_download_status,
+            voice::voice_download_cancel,
             voice::voice_transcribe,
             terminal::terminal_open,
             terminal::terminal_write,

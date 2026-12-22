@@ -1,22 +1,26 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useEffect, useState } from 'react'
+import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Spinner } from '@/components/ui/spinner'
+import { canHear, downloadFraction, downloadOf, languageCode } from '@/features/voice/download'
+import { useVoice } from '@/features/voice/store'
+import {
+  cancelVoiceDownload,
+  downloadLine,
+  failureMessage,
+  loadVoiceModels,
+  startVoiceDownload
+} from '@/features/voice/utils'
 import { i18n, useTranslate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
-import type { VoiceDownloadProgress, VoiceModelInfo } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { DownloadIcon, Trash2Icon } from 'lucide-react'
 import { DEFAULT_VOICE_MODEL, VOICE_MODELS } from '../constants'
 import { useSettings } from '../store'
 import { formatMegabytes, voiceLanguageTag } from '../utils'
-
-type Download = { id: string; progress: VoiceDownloadProgress | null }
-
-const languageCode = (setting: string) => voiceLanguageTag(setting)?.split(/[-_]/)[0]?.toLowerCase() ?? null
 
 export const VoiceModelsCard = () => {
   const { t } = useLingui()
@@ -24,43 +28,23 @@ export const VoiceModelsCard = () => {
   const selected = useSettings((state) => state.voiceModel)
   const voiceLanguage = useSettings((state) => state.voiceLanguage)
   const update = useSettings((state) => state.update)
-
-  const [models, setModels] = useState<Array<VoiceModelInfo> | null>(null)
-  const [download, setDownload] = useState<Download | null>(null)
+  const models = useVoice((state) => state.models)
+  const download = useVoice((state) => state.download)
 
   useEffect(() => {
-    let isCurrent = true
-    ipc.voiceModels().then(
-      (list) => {
-        if (isCurrent) setModels(list)
-      },
-      (error: unknown) => toast.error(t`Could not check the speech models`, { description: String(error) })
+    loadVoiceModels().catch((error: unknown) =>
+      toast.error(t`Could not check the speech models`, { description: String(error) })
     )
-    return () => {
-      isCurrent = false
-    }
   }, [t])
-
-  const replace = (info: VoiceModelInfo) =>
-    setModels((current) => current?.map((model) => (model.id === info.id ? info : model)) ?? null)
-
-  const handleDownload = async (id: string) => {
-    setDownload({ id, progress: null })
-    try {
-      replace(await ipc.voiceModelDownload(id, (progress) => setDownload({ id, progress })))
-    } catch (error) {
-      toast.error(t`Could not download the speech model`, { description: String(error) })
-    } finally {
-      setDownload(null)
-    }
-  }
 
   const handleRemove = async (id: string) => {
     try {
-      const info = await ipc.voiceModelRemove(id)
-      replace(info)
-      if (selected === id) {
-        const next = models?.find((model) => model.id !== id && model.installed)?.id ?? DEFAULT_VOICE_MODEL
+      const wasInstalled = models?.some((model) => model.id === id && model.installed)
+      await ipc.voiceModelRemove(id)
+      if (downloadOf(download, id)?.type === 'failed') cancelVoiceDownload()
+      const left = await loadVoiceModels()
+      if (selected === id && wasInstalled) {
+        const next = left.find((model) => model.installed)?.id ?? DEFAULT_VOICE_MODEL
         update({ voiceModel: next })
       }
     } catch (error) {
@@ -68,7 +52,7 @@ export const VoiceModelsCard = () => {
     }
   }
 
-  const code = languageCode(voiceLanguage)
+  const code = languageCode(voiceLanguageTag(voiceLanguage))
   const languageName = code ? (new Intl.DisplayNames([i18n.locale], { type: 'language' }).of(code) ?? code) : ''
   return (
     <section aria-label={t`Speech models`} className='flex flex-col gap-2'>
@@ -91,10 +75,10 @@ export const VoiceModelsCard = () => {
             const model = models.find((candidate) => candidate.id === entry.id)
             if (!model) return null
             const isSelected = selected === entry.id
-            const isDownloading = download?.id === entry.id
-            const cannotHear = code !== null && model.languages !== null && !model.languages.includes(code)
-            const total = download?.progress?.total ?? model.sizeBytes
-            const done = download?.progress?.downloaded ?? 0
+            const own = downloadOf(download, entry.id)
+            const isDownloading = own?.type === 'running'
+            const cannotHear = !canHear(model, code)
+            const partial = formatMegabytes(model.partialBytes)
             return (
               <div key={entry.id} className='flex items-center gap-3 px-4 py-3'>
                 <button
@@ -126,33 +110,53 @@ export const VoiceModelsCard = () => {
                       <Trans>Can’t hear {languageName}, the dictation language.</Trans>
                     </span>
                   ) : null}
-                  {isDownloading ? (
-                    <span className='flex flex-col gap-1 pt-1 text-xs text-muted-foreground'>
-                      <Trans>
-                        Downloading · {formatMegabytes(done)} of {formatMegabytes(total)}
-                      </Trans>
-                      <Progress value={(done / total) * 100} className='max-w-80' aria-label={t`Download progress`} />
+                  {own?.type === 'running' ? (
+                    <span className='flex flex-col gap-1 pt-1 text-xs text-muted-foreground tabular-nums'>
+                      {downloadLine(own)}
+                      <Progress
+                        value={downloadFraction(own) * 100}
+                        className='max-w-80'
+                        aria-label={t`Download progress`}
+                      />
+                    </span>
+                  ) : own?.type === 'failed' ? (
+                    <span role='alert' className='text-xs text-destructive'>
+                      {failureMessage(own.failure)}
+                    </span>
+                  ) : model.partialBytes > 0 ? (
+                    <span className='text-xs text-muted-foreground'>
+                      <Trans>{partial} already downloaded</Trans>
                     </span>
                   ) : null}
                 </div>
                 {isDownloading ? (
-                  <Spinner className='size-4 text-muted-foreground' />
-                ) : model.installed ? (
+                  <Button variant='ghost' size='sm' onClick={cancelVoiceDownload}>
+                    <Trans>Cancel</Trans>
+                  </Button>
+                ) : null}
+                {!isDownloading && (model.installed || model.partialBytes > 0) ? (
                   <Button variant='ghost' size='sm' onClick={() => void handleRemove(entry.id)}>
                     <Trash2Icon data-icon='inline-start' />
                     <Trans>Remove</Trans>
                   </Button>
-                ) : (
+                ) : null}
+                {!isDownloading && !model.installed ? (
                   <Button
                     variant='outline'
                     size='sm'
-                    disabled={download !== null}
-                    onClick={() => void handleDownload(entry.id)}
+                    disabled={download.type === 'running'}
+                    onClick={() => void startVoiceDownload(entry.id)}
                   >
                     <DownloadIcon data-icon='inline-start' />
-                    <Trans>Download</Trans>
+                    {own?.type === 'failed' ? (
+                      <Trans>Try again</Trans>
+                    ) : model.partialBytes > 0 ? (
+                      <Trans>Continue</Trans>
+                    ) : (
+                      <Trans>Download</Trans>
+                    )}
                   </Button>
-                )}
+                ) : null}
               </div>
             )
           })

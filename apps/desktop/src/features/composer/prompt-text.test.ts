@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { imageIdsIn, imageToken, imageTokenRanges, imagesToTokens, serializeImages } from './prompt-text'
+import { appendText, imageIdsIn, imageToken, imageTokenRanges, imagesToTokens, serializeImages } from './prompt-text'
 
 describe('image tokens', () => {
   const images = new Map([
@@ -46,5 +46,13 @@ describe('image tokens', () => {
     const sent = serializeImages(draft, images)
     expect(sent.text).toBe('before\n```ts\nconst a = 1\n```\n[Image #1] after')
     expect(imagesToTokens(sent.text, ['a'])).toBe(draft)
+  })
+})
+
+describe('appendText', () => {
+  it('puts one space between a draft and dictated text', () => {
+    expect(appendText('', 'hello')).toBe('hello')
+    expect(appendText('Fix this', 'hello')).toBe('Fix this hello')
+    expect(appendText('Fix this\n', 'hello')).toBe('Fix this\nhello')
   })
 })

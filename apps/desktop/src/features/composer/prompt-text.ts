@@ -44,3 +44,6 @@ export const imagesToTokens = (text: string, ids: ReadonlyArray<string>) => {
   const separator = replaced === '' || /\s$/.test(replaced) ? '' : ' '
   return `${replaced}${separator}${rest.join(' ')}`
 }
+
+export const appendText = (draft: string, text: string) =>
+  draft === '' || /\s$/.test(draft) ? `${draft}${text}` : `${draft} ${text}`

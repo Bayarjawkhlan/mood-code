@@ -113,6 +113,7 @@ export const ThreadComposer = ({
           commands={commands}
           listFiles={listFiles}
           placeholder={isRunning ? t`Queue a follow-up. ${sendKey} adds it to the list` : placeholder}
+          isHidden={isHidden}
           dictationState={dictation.state}
           dictationProgress={dictation.progress}
           onDictateStart={dictation.start}

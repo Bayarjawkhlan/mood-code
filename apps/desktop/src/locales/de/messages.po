@@ -19,11 +19,11 @@ msgstr ", verspätet"
 msgid "“{name}”, its instructions and its history are removed. The threads of its past runs move to Settings → Archive. This cannot be undone."
 msgstr "„{name}“, die Anweisungen und der Verlauf werden entfernt. Die Threads der bisherigen Durchläufe kommen in Einstellungen → Archiv. Das lässt sich nicht rückgängig machen."
 
-#: src/features/threads/utils.ts:1153
+#: src/features/threads/utils.ts:1157
 msgid "“{title}” already allowed this"
 msgstr "„{title}“ hat das schon erlaubt"
 
-#: src/features/threads/utils.ts:1153
+#: src/features/threads/utils.ts:1157
 msgid "“{title}” already denied this"
 msgstr "„{title}“ hat das schon abgelehnt"
 
@@ -161,7 +161,7 @@ msgid "{0, plural, one {level} other {levels}}"
 msgstr "{0, plural, one {Ebene} other {Ebenen}}"
 
 #. placeholder {0}: skipped.length
-#: src/features/threads/utils.ts:769
+#: src/features/threads/utils.ts:773
 msgid "{0, plural, one {This turn's snapshot leaves out # untracked file over 20 MB, so restoring files will not touch it: {names}} other {This turn's snapshot leaves out # untracked files over 20 MB, so restoring files will not touch them: {names}}}"
 msgstr "{0, plural, one {Der Snapshot dieses Durchlaufs lässt # ungetrackte Datei über 20 MB aus, Dateien wiederherstellen fasst sie also nicht an: {names}} other {Der Snapshot dieses Durchlaufs lässt # ungetrackte Dateien über 20 MB aus, Dateien wiederherstellen fasst sie also nicht an: {names}}}"
 
@@ -358,7 +358,7 @@ msgstr "{count, plural, one {# Datei wurde in diesem Durchlauf hier und auf {nam
 msgid "{count, plural, one {# file} other {# files}}"
 msgstr "{count, plural, one {# Datei} other {# Dateien}}"
 
-#: src/features/threads/utils.ts:2161
+#: src/features/threads/utils.ts:2184
 msgid "{count, plural, one {# image} other {# images}}"
 msgstr "{count, plural, one {# Bild} other {# Bilder}}"
 
@@ -507,7 +507,7 @@ msgstr "{count, plural, one {# Tool verwendet} other {# Tools verwendet}}"
 msgid "{count} across your agents"
 msgstr "{count} über deine Agenten"
 
-#: src/features/threads/utils.ts:2264
+#: src/features/threads/utils.ts:2287
 msgid "{count} done"
 msgstr "{count} fertig"
 
@@ -515,15 +515,15 @@ msgstr "{count} fertig"
 msgid "{count} earlier items are only on {name}."
 msgstr "{count} frühere Einträge gibt es nur auf {name}."
 
-#: src/features/threads/utils.ts:2266
+#: src/features/threads/utils.ts:2289
 msgid "{count} failed"
 msgstr "{count} fehlgeschlagen"
 
-#: src/features/threads/utils.ts:2268
+#: src/features/threads/utils.ts:2291
 msgid "{count} stopped"
 msgstr "{count} gestoppt"
 
-#: src/features/threads/utils.ts:2262
+#: src/features/threads/utils.ts:2285
 msgid "{count} working"
 msgstr "{count} arbeiten"
 
@@ -645,7 +645,7 @@ msgstr "{flagged, plural, one {# Skript zu prüfen} other {# Skripte zu prüfen}
 msgid "{free} GB free · {cores}"
 msgstr "{free} GB frei · {cores}"
 
-#: src/features/threads/utils.ts:1816
+#: src/features/threads/utils.ts:1839
 msgid "{fromName} hit its usage limit. Switched to {toName} · {model}"
 msgstr "{fromName} hat sein Nutzungslimit erreicht. Gewechselt zu {toName} · {model}"
 
@@ -703,7 +703,7 @@ msgstr "{imported, plural, one {# pausierte Automatisierung importiert} other {#
 msgid "{imported, plural, one {Imported # session as a thread} other {Imported # sessions as threads}}"
 msgstr "{imported, plural, one {# Sitzung als Thread importiert} other {# Sitzungen als Threads importiert}}"
 
-#: src/features/threads/utils.ts:1451
+#: src/features/threads/utils.ts:1455
 msgid "{instanceName} cannot take over a running thread; start a new thread to use it"
 msgstr "{instanceName} kann einen laufenden Thread nicht übernehmen; starte einen neuen Thread, um sie zu nutzen"
 
@@ -829,6 +829,10 @@ msgstr "{name} existiert bereits"
 #: src/features/remote/utils.ts:1318
 msgid "{name} can no longer connect"
 msgstr "{name} kann sich nicht mehr verbinden"
+
+#: src/features/threads/utils.ts:1617
+msgid "{name} can’t hear {language}. Pick another model or language in Settings → Voice."
+msgstr "{name} versteht {language} nicht. Wähle ein anderes Modell oder eine andere Sprache unter Einstellungen → Spracheingabe."
 
 #: src/features/agent-hub/utils.ts:127
 msgid "{name} changed on disk"
@@ -976,6 +980,10 @@ msgstr "{outOfSync} von {total} Agenten sind nicht synchron"
 msgid "{outOfSync} to fix"
 msgstr "{outOfSync} zu beheben"
 
+#: src/features/settings/components/voice-models-card.tsx:128
+msgid "{partial} already downloaded"
+msgstr "{partial} schon geladen"
+
 #: src/features/pull-requests/components/pr-summary-tab.tsx:193
 msgid "{passed} of {total} passed"
 msgstr "{passed} von {total} bestanden"
@@ -1107,7 +1115,7 @@ msgstr "{size} MB"
 msgid "{skills, plural, one {# skill} other {# skills}}"
 msgstr "{skills, plural, one {# Skill} other {# Skills}}"
 
-#: src/features/threads/utils.ts:1405
+#: src/features/threads/utils.ts:1409
 msgid "{sourceTitle} (fork)"
 msgstr "{sourceTitle} (Fork)"
 
@@ -1288,7 +1296,7 @@ msgstr "{who} auf {where}"
 msgid "{years}y ago"
 msgstr "vor {years} J."
 
-#: src/features/threads/utils.ts:1127
+#: src/features/threads/utils.ts:1131
 msgid "/, the home folder and hidden folders in it are never granted; the agent gets the path only."
 msgstr "/, der Home-Ordner und darin versteckte Ordner werden nie freigegeben; der Agent erhält nur den Pfad."
 
@@ -2299,6 +2307,10 @@ msgstr "Befehle und Änderungen ohne Nachfrage erlauben."
 msgid "Allow for this thread"
 msgstr "Für diesen Thread erlauben"
 
+#: src/features/composer/utils.ts:957
+msgid "Allow it in the system settings, then try again."
+msgstr "Erlaube es in den Systemeinstellungen und versuche es dann erneut."
+
 #: src/features/remote/components/devices-section.tsx:195
 #: src/features/remote/components/phone-access-button.tsx:52
 msgid "Allow mobile connections"
@@ -2391,6 +2403,10 @@ msgstr "Android-Emulatoren"
 #: src/features/settings/components/add-provider-dialog.tsx:324
 msgid "Another {kindLabel} instance uses the default folder, so a second account needs a folder of its own. It is created when you sign in."
 msgstr "Eine andere {kindLabel}-Instanz nutzt den Standardordner, daher braucht ein zweites Konto einen eigenen Ordner. Er wird beim Anmelden erstellt."
+
+#: src/features/composer/utils.ts:968
+msgid "Another app may be using it. Close that app or pick another microphone in Settings → Voice."
+msgstr "Vielleicht nutzt es gerade eine andere App. Schließe sie oder wähle unter Einstellungen → Spracheingabe ein anderes Mikrofon."
 
 #: src/features/shortcuts/components/keybinding-row.tsx:28
 msgid "another command"
@@ -2535,7 +2551,7 @@ msgstr "Fragen"
 msgid "Ask a side question without interrupting the turn"
 msgstr "Stelle eine Zwischenfrage, ohne den Durchlauf zu unterbrechen"
 
-#: src/features/composer/components/composer.tsx:96
+#: src/features/composer/components/composer.tsx:102
 msgid "Ask anything. @ to mention a file, / for commands"
 msgstr "Frag etwas. @ erwähnt eine Datei, / öffnet Befehle"
 
@@ -2596,20 +2612,20 @@ msgstr "bei Minute"
 msgid "At most {MAX_CUSTOM_ADDRESSES} addresses"
 msgstr "Höchstens {MAX_CUSTOM_ADDRESSES} Adressen"
 
-#: src/features/composer/components/composer.tsx:542
+#: src/features/composer/components/composer.tsx:569
 #: src/features/new-thread/components/new-thread-dialog.tsx:305
 msgid "Attach"
 msgstr "Anhängen"
 
-#: src/features/composer/components/composer.tsx:242
+#: src/features/composer/components/composer.tsx:248
 msgid "Attach files"
 msgstr "Dateien anhängen"
 
-#: src/features/composer/components/composer.tsx:536
+#: src/features/composer/components/composer.tsx:563
 msgid "Attach files or a folder"
 msgstr "Dateien oder einen Ordner anhängen"
 
-#: src/features/composer/components/composer.tsx:243
+#: src/features/composer/components/composer.tsx:249
 msgid "Attach folders"
 msgstr "Ordner anhängen"
 
@@ -2952,7 +2968,7 @@ msgstr "Darf fragen nach"
 msgid "can resume · session id kept"
 msgstr "fortsetzbar · Sitzungs-ID bleibt"
 
-#: src/features/settings/components/voice-models-card.tsx:126
+#: src/features/settings/components/voice-models-card.tsx:110
 msgid "Can’t hear {languageName}, the dictation language."
 msgstr "Versteht {languageName}, die Diktiersprache, nicht."
 
@@ -2967,6 +2983,7 @@ msgstr "Versteht {languageName}, die Diktiersprache, nicht."
 #: src/features/bots/components/bot-soul.tsx:251
 #: src/features/bots/components/trigger-editor.tsx:479
 #: src/features/composer/components/access-picker.tsx:125
+#: src/features/composer/components/dictation-notice.tsx:42
 #: src/features/editor/components/save-changes-dialog.tsx:76
 #: src/features/environments/components/add-environment-dialog.tsx:351
 #: src/features/environments/components/add-project-dialog.tsx:222
@@ -2993,6 +3010,7 @@ msgstr "Versteht {languageName}, die Diktiersprache, nicht."
 #: src/features/scripts/components/script-dialog.tsx:206
 #: src/features/settings/components/add-provider-dialog.tsx:250
 #: src/features/settings/components/provider-detail.tsx:502
+#: src/features/settings/components/voice-models-card.tsx:134
 #: src/features/shell/components/quit-handler.tsx:68
 #: src/features/shortcuts/components/keybinding-row.tsx:166
 #: src/features/shortcuts/components/keybinding-row.tsx:189
@@ -3063,7 +3081,7 @@ msgstr "Tastenkürzel für {title} ändern, aktuell {spokenKeys}"
 msgid "Change the shortcut for {title}, now none"
 msgstr "Tastenkürzel für {title} ändern, aktuell keines"
 
-#: src/features/threads/utils.ts:926
+#: src/features/threads/utils.ts:930
 msgid "Change where this thread runs after this turn."
 msgstr "Ändere nach diesem Durchlauf, wo dieser Thread läuft."
 
@@ -3200,6 +3218,10 @@ msgstr "Feature-Branch auschecken & fortfahren"
 msgid "Check out with uncommitted changes?"
 msgstr "Mit nicht committeten Änderungen auschecken?"
 
+#: src/features/threads/utils.ts:1640
+msgid "Check that it is not muted, or pick another one in Settings → Voice."
+msgstr "Prüfe, ob es stummgeschaltet ist, oder wähle unter Einstellungen → Spracheingabe ein anderes."
+
 #: src/features/source-control/utils.ts:59
 msgid "Check the terminal tab, then use Check again."
 msgstr "Sieh im Terminal-Tab nach und nutze dann „Erneut prüfen“."
@@ -3254,12 +3276,16 @@ msgstr "Git wird geprüft…"
 msgid "Checking out…"
 msgstr "Wird ausgecheckt…"
 
+#: src/features/voice/utils.ts:61
+msgid "Checking the download…"
+msgstr "Download wird geprüft…"
+
 #: src/features/models/utils.ts:205
 #: src/features/orchestration/components/orchestration-tools-card.tsx:101
 #: src/features/settings/components/permissions-section.tsx:71
 #: src/features/settings/components/provider-detail.tsx:169
 #: src/features/settings/components/provider-detail.tsx:201
-#: src/features/settings/components/voice-models-card.tsx:87
+#: src/features/settings/components/voice-models-card.tsx:71
 #: src/features/simulators/components/tool-rows.tsx:66
 #: src/features/simulators/components/tool-rows.tsx:108
 #: src/features/source-control/components/git-row.tsx:34
@@ -3468,6 +3494,7 @@ msgstr "Zum Bearbeiten klicken"
 #: src/components/ui/dialog.tsx:122
 #: src/components/ui/sheet.tsx:80
 #: src/features/bots/components/trigger-editor.tsx:183
+#: src/features/composer/components/dictation-notice.tsx:57
 #: src/features/composer/components/image-viewer.tsx:94
 #: src/features/editor/components/tab-context-menu.tsx:24
 #: src/features/menu-bar/constants.ts:57
@@ -3624,7 +3651,7 @@ msgstr "Code und Editor"
 msgid "Code font"
 msgstr "Code-Schrift"
 
-#: src/features/composer/utils.ts:590
+#: src/features/composer/utils.ts:592
 msgid "Code language: {label}"
 msgstr "Codesprache: {label}"
 
@@ -3891,6 +3918,10 @@ msgstr "Rückfragen, Beenden, Ruhezustand und wie die Leiste Zeiten zeigt."
 msgid "Connect"
 msgstr "Verbinden"
 
+#: src/features/composer/utils.ts:963
+msgid "Connect one, then try again."
+msgstr "Schließe eines an und versuche es dann erneut."
+
 #: src/features/environments/constants.ts:9
 msgid "Connected"
 msgstr "Verbunden"
@@ -3908,6 +3939,10 @@ msgstr "Verbinde über SSH; Mood Code dort zu starten, kann eine Minute dauern�
 msgid "Connecting…"
 msgstr "Verbinde…"
 
+#: src/features/voice/utils.ts:59
+msgid "Connection lost, trying again · {done} of {total}"
+msgstr "Verbindung verloren, neuer Versuch · {done} von {total}"
+
 #: src/features/terminal/utils.ts:575
 msgid "Connection lost. Reconnecting…"
 msgstr "Verbindung verloren. Verbinde erneut…"
@@ -3920,6 +3955,10 @@ msgstr "Verbindungen"
 #: src/features/settings/constants.ts:737
 msgid "Context lines"
 msgstr "Kontextzeilen"
+
+#: src/features/settings/components/voice-models-card.tsx:154
+msgid "Continue"
+msgstr "Fortsetzen"
 
 #: src/features/shortcuts/constants.ts:57
 msgctxt "key"
@@ -3973,6 +4012,7 @@ msgid "copy"
 msgstr "Kopie"
 
 #: src/components/ui/code-block.tsx:113
+#: src/features/composer/components/composer.tsx:276
 #: src/features/editor/components/editor-context-menu.tsx:65
 #: src/features/files/components/file-tree.tsx:326
 #: src/features/files/components/file-tree.tsx:371
@@ -4099,8 +4139,8 @@ msgstr "Anbieter konnte nicht hinzugefügt werden"
 msgid "Could not answer the phone"
 msgstr "Das Telefon konnte nicht beantwortet werden"
 
-#: src/features/threads/utils.ts:1158
-#: src/features/threads/utils.ts:1176
+#: src/features/threads/utils.ts:1162
+#: src/features/threads/utils.ts:1180
 msgid "Could not answer: {reason}"
 msgstr "Antworten fehlgeschlagen: {reason}"
 
@@ -4108,7 +4148,7 @@ msgstr "Antworten fehlgeschlagen: {reason}"
 msgid "Could not apply the changes: {reason}"
 msgstr "Die Änderungen konnten nicht angewendet werden: {reason}"
 
-#: src/features/threads/utils.ts:1471
+#: src/features/threads/utils.ts:1475
 msgid "Could not apply the model options: {reason}"
 msgstr "Modelloptionen konnten nicht angewendet werden: {reason}"
 
@@ -4124,17 +4164,21 @@ msgstr "Verbesserungen konnten nicht angefragt werden: {detail}"
 msgid "Could not ask for the permission"
 msgstr "Die Berechtigung konnte nicht angefragt werden"
 
-#: src/features/composer/components/composer.tsx:480
+#: src/features/composer/components/composer.tsx:506
 msgid "Could not attach the image: {reason}"
 msgstr "Bild konnte nicht angehängt werden: {reason}"
 
-#: src/features/composer/components/composer.tsx:233
+#: src/features/composer/components/composer.tsx:239
 msgid "Could not attach: {reason}"
 msgstr "Anhängen fehlgeschlagen: {reason}"
 
 #: src/features/environments/compute.ts:195
 msgid "Could not bring the changes back from {name}; nothing was applied. {reason}"
 msgstr "Die Änderungen von {name} konnten nicht zurückgeholt werden; nichts wurde übernommen. {reason}"
+
+#: src/features/voice/utils.ts:76
+msgid "Could not cancel the download"
+msgstr "Der Download konnte nicht abgebrochen werden"
 
 #: src/features/remote/utils.ts:1288
 msgid "Could not change mobile connections"
@@ -4157,7 +4201,7 @@ msgstr "Berechtigungen konnten nicht geprüft werden"
 msgid "Could not check the sign-in: {detail}"
 msgstr "Anmeldung konnte nicht geprüft werden: {detail}"
 
-#: src/features/settings/components/voice-models-card.tsx:37
+#: src/features/settings/components/voice-models-card.tsx:36
 msgid "Could not check the speech models"
 msgstr "Die Sprachmodelle konnten nicht geprüft werden"
 
@@ -4241,7 +4285,12 @@ msgstr "Änderungen konnten nicht verworfen werden"
 msgid "Could not discard the proposal: {detail}"
 msgstr "Vorschlag konnte nicht verworfen werden: {detail}"
 
-#: src/features/settings/components/voice-models-card.tsx:52
+#: src/features/composer/components/dictation-notice.tsx:49
+msgid "Could not download {name}"
+msgstr "{name} konnte nicht geladen werden"
+
+#: src/features/voice/utils.ts:69
+#: src/features/voice/utils.ts:103
 msgid "Could not download the speech model"
 msgstr "Das Sprachmodell konnte nicht geladen werden"
 
@@ -4257,7 +4306,7 @@ msgstr "{name} konnte nicht exportiert werden: {message}"
 msgid "Could not find the definition: {reason}"
 msgstr "Die Definition wurde nicht gefunden: {reason}"
 
-#: src/features/threads/utils.ts:1431
+#: src/features/threads/utils.ts:1435
 msgid "Could not fork: {reason}"
 msgstr "Forken fehlgeschlagen: {reason}"
 
@@ -4265,8 +4314,8 @@ msgstr "Forken fehlgeschlagen: {reason}"
 msgid "Could not format {file}"
 msgstr "{file} konnte nicht formatiert werden"
 
-#: src/features/threads/utils.ts:1915
-#: src/features/threads/utils.ts:1990
+#: src/features/threads/utils.ts:1938
+#: src/features/threads/utils.ts:2013
 msgid "Could not hand the thread over: {reason}"
 msgstr "Der Thread konnte nicht übergeben werden: {reason}"
 
@@ -4335,7 +4384,7 @@ msgstr "Der Browser konnte nicht geöffnet werden: {reason}"
 msgid "Could not open the IDE window"
 msgstr "Das IDE-Fenster konnte nicht geöffnet werden"
 
-#: src/features/settings/components/microphone-select.tsx:65
+#: src/features/composer/utils.ts:967
 msgid "Could not open the microphone"
 msgstr "Das Mikrofon konnte nicht geöffnet werden"
 
@@ -4347,7 +4396,7 @@ msgstr "Das Mikrofon konnte nicht geöffnet werden"
 msgid "Could not open the page"
 msgstr "Seite konnte nicht geöffnet werden"
 
-#: src/features/composer/components/composer.tsx:247
+#: src/features/composer/components/composer.tsx:253
 #: src/features/worktrees/components/worktree-location-input.tsx:21
 msgid "Could not open the picker: {reason}"
 msgstr "Auswahl konnte nicht geöffnet werden: {reason}"
@@ -4355,6 +4404,10 @@ msgstr "Auswahl konnte nicht geöffnet werden: {reason}"
 #: src/features/memory/utils.ts:401
 msgid "Could not open the project's notes: {reason}"
 msgstr "Notizen des Projekts konnten nicht geöffnet werden: {reason}"
+
+#: src/features/composer/utils.ts:921
+msgid "Could not open the system settings"
+msgstr "Die Systemeinstellungen konnten nicht geöffnet werden"
 
 #: src/features/editor/utils.ts:629
 #: src/features/files/utils.ts:313
@@ -4415,7 +4468,7 @@ msgstr "Automatisierungsordner konnte nicht entfernt werden: {detail}"
 msgid "Could not remove the environment"
 msgstr "Umgebung konnte nicht entfernt werden"
 
-#: src/features/settings/components/voice-models-card.tsx:67
+#: src/features/settings/components/voice-models-card.tsx:51
 msgid "Could not remove the speech model"
 msgstr "Das Sprachmodell konnte nicht entfernt werden"
 
@@ -4431,7 +4484,7 @@ msgstr "Konnte auf {where} nicht antworten: {detail}"
 msgid "Could not reset the pairing key"
 msgstr "Kopplungsschlüssel konnte nicht zurückgesetzt werden"
 
-#: src/features/threads/utils.ts:1338
+#: src/features/threads/utils.ts:1342
 msgid "Could not restore the files"
 msgstr "Die Dateien konnten nicht wiederhergestellt werden"
 
@@ -4447,7 +4500,7 @@ msgstr "{name} konnte nicht im Finder gezeigt werden: {reason}"
 msgid "Could not revoke the device"
 msgstr "Gerät konnte nicht widerrufen werden"
 
-#: src/features/threads/utils.ts:1314
+#: src/features/threads/utils.ts:1318
 msgid "Could not rewind: {reason}"
 msgstr "Zurückspulen fehlgeschlagen: {reason}"
 
@@ -4502,7 +4555,7 @@ msgstr "Wer fragen darf, konnte nicht gespeichert werden"
 msgid "Could not save: {reason}"
 msgstr "Speichern fehlgeschlagen: {reason}"
 
-#: src/features/threads/utils.ts:1726
+#: src/features/threads/utils.ts:1749
 msgid "Could not schedule the resume: {reason}"
 msgstr "Fortsetzen konnte nicht geplant werden: {reason}"
 
@@ -4514,7 +4567,7 @@ msgstr "Die Sitzungen konnten nicht durchsucht werden"
 msgid "Could not shut down {name}"
 msgstr "{name} konnte nicht heruntergefahren werden"
 
-#: src/features/threads/utils.ts:784
+#: src/features/threads/utils.ts:788
 msgid "Could not snapshot the files before this prompt"
 msgstr "Dateien vor diesem Prompt konnten nicht gesichert werden"
 
@@ -4535,15 +4588,15 @@ msgstr "Terminal konnte nicht gestartet werden"
 msgid "Could not stop it: {reason}"
 msgstr "Konnte nicht gestoppt werden: {reason}"
 
-#: src/features/threads/utils.ts:793
+#: src/features/threads/utils.ts:797
 msgid "Could not stop: {reason}"
 msgstr "Stoppen fehlgeschlagen: {reason}"
 
-#: src/features/threads/utils.ts:2042
+#: src/features/threads/utils.ts:2065
 msgid "Could not switch back"
 msgstr "Zurückwechseln fehlgeschlagen"
 
-#: src/features/threads/utils.ts:1459
+#: src/features/threads/utils.ts:1463
 msgid "Could not switch instances: {reason}"
 msgstr "Instanz konnte nicht gewechselt werden: {reason}"
 
@@ -5170,11 +5223,12 @@ msgstr "geräte telefon handy mobil fernsteuerung koppeln kopplung gekoppelt qr 
 msgid "Dictate"
 msgstr "Diktieren"
 
+#: src/features/composer/components/composer.tsx:276
 #: src/features/menu-bar/constants.ts:161
 msgid "Dictation"
 msgstr "Diktat"
 
-#: src/features/composer/components/composer.tsx:264
+#: src/features/composer/utils.ts:973
 msgid "Dictation failed: {reason}"
 msgstr "Diktat fehlgeschlagen: {reason}"
 
@@ -5186,11 +5240,15 @@ msgstr "Diktat im Eingabefeld."
 msgid "dictation microphone whisper parakeet speech model download remove input device test level silence stop gpu memory loaded"
 msgstr "diktat mikrofon sprachmodell herunterladen entfernen eingabegerät test pegel stille stopp grafikkarte speicher geladen"
 
+#: src/features/composer/components/dictation-notice.tsx:32
+msgid "Dictation needs {name} first. You can record as soon as the download is done."
+msgstr "Zum Diktieren wird zuerst {name} geladen. Du kannst aufnehmen, sobald der Download fertig ist."
+
 #: src/features/settings/constants.ts:1069
 msgid "Dictation on this computer: the speech model, the microphone and the language."
 msgstr "Diktieren auf diesem Computer: Sprachmodell, Mikrofon und Sprache."
 
-#: src/features/settings/components/voice-models-card.tsx:79
+#: src/features/settings/components/voice-models-card.tsx:63
 msgid "Dictation runs on this computer with the selected model. Bigger models hear better but start slower."
 msgstr "Das Diktat läuft mit dem gewählten Modell auf diesem Computer. Größere Modelle verstehen besser, starten aber langsamer."
 
@@ -5354,7 +5412,7 @@ msgid "Down arrow"
 msgstr "Pfeil nach unten"
 
 #: src/features/plugins/components/plugin-detail-dialog.tsx:114
-#: src/features/settings/components/voice-models-card.tsx:153
+#: src/features/settings/components/voice-models-card.tsx:156
 msgid "Download"
 msgstr "Herunterladen"
 
@@ -5362,7 +5420,7 @@ msgstr "Herunterladen"
 msgid "Download and install"
 msgstr "Laden und installieren"
 
-#: src/features/settings/components/voice-models-card.tsx:134
+#: src/features/settings/components/voice-models-card.tsx:119
 msgid "Download progress"
 msgstr "Download-Fortschritt"
 
@@ -5375,11 +5433,9 @@ msgstr "Update laden"
 msgid "Download: {totalSize}"
 msgstr "Download: {totalSize}"
 
-#. placeholder {0}: formatMegabytes(done)
-#. placeholder {1}: formatMegabytes(total)
-#: src/features/settings/components/voice-models-card.tsx:131
-msgid "Downloading · {0} of {1}"
-msgstr "Lädt herunter · {0} von {1}"
+#: src/features/voice/utils.ts:57
+msgid "Downloading · {done} of {total}"
+msgstr "Wird geladen · {done} von {total}"
 
 #: src/features/language-server/components/language-server-status.tsx:18
 msgid "Downloading {name}… {percent}%"
@@ -5396,8 +5452,8 @@ msgid "Downloading Mood Code {version}…"
 msgstr "Mood Code {version} wird heruntergeladen…"
 
 #: src/features/composer/components/dictation-button.tsx:24
-msgid "Downloading the speech model… {percent}%"
-msgstr "Sprachmodell wird geladen… {percent} %"
+msgid "Downloading the speech model… {percent}%. Click for details."
+msgstr "Sprachmodell wird geladen… {percent} %. Klicke für Details."
 
 #: src/features/simulators/components/agents-simulator-switch.tsx:38
 msgid "Downloads on first use"
@@ -5810,7 +5866,7 @@ msgstr "fehlgeschlagen"
 #: src/features/schedules/utils.ts:125
 #: src/features/threads/components/tool-call-content.tsx:31
 #: src/features/threads/constants.ts:29
-#: src/features/threads/utils.ts:1516
+#: src/features/threads/utils.ts:1520
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
@@ -5874,7 +5930,7 @@ msgstr "Wird geladen…"
 msgid "Fewer {label}"
 msgstr "Weniger {label}"
 
-#: src/features/composer/utils.ts:815
+#: src/features/composer/utils.ts:833
 msgid "file"
 msgstr "Datei"
 
@@ -5914,7 +5970,7 @@ msgstr "Die Dateien liegen in {where}."
 msgid "Files open in the editor from {root}. Check out the branch first to run it."
 msgstr "Dateien öffnen sich im Editor aus {root}. Checke den Branch zuerst aus, um ihn auszuführen."
 
-#: src/features/threads/utils.ts:1341
+#: src/features/threads/utils.ts:1345
 msgid "Files restored"
 msgstr "Dateien wiederhergestellt"
 
@@ -5939,7 +5995,7 @@ msgstr "einzuschließende Dateien (z. B. src, *.ts)"
 msgid "Files to include and exclude"
 msgstr "Dateien ein- und ausschließen"
 
-#: src/features/composer/components/composer.tsx:555
+#: src/features/composer/components/composer.tsx:582
 #: src/features/new-thread/components/new-thread-dialog.tsx:311
 msgid "Files…"
 msgstr "Dateien…"
@@ -6024,7 +6080,7 @@ msgstr "Sitzungen finden"
 msgid "Finish later"
 msgstr "Später beenden"
 
-#: src/features/threads/utils.ts:1516
+#: src/features/threads/utils.ts:1520
 msgid "Finished"
 msgstr "Fertig"
 
@@ -6077,7 +6133,7 @@ msgstr "Ordnername"
 msgid "Folder the automation runs in"
 msgstr "Ordner, in dem die Automatisierung läuft"
 
-#: src/features/composer/components/composer.tsx:559
+#: src/features/composer/components/composer.tsx:586
 #: src/features/new-thread/components/new-thread-dialog.tsx:315
 msgid "Folder…"
 msgstr "Ordner…"
@@ -6591,7 +6647,7 @@ msgstr "Übergeben von „{sender}“"
 msgid "Handed off to “{title}”"
 msgstr "Übergeben an „{title}“"
 
-#: src/features/threads/utils.ts:626
+#: src/features/threads/utils.ts:630
 msgid "Has a question for you"
 msgstr "Hat eine Frage an dich"
 
@@ -6825,6 +6881,14 @@ msgstr "So nutzt du es"
 #: src/features/settings/constants.ts:937
 msgid "How wide the conversation and composer get."
 msgstr "Wie breit die Unterhaltung und das Nachrichtenfeld werden."
+
+#: src/features/voice/utils.ts:36
+msgid "Hugging Face is not answering properly (error {status}). Try again in a few minutes."
+msgstr "Hugging Face antwortet nicht richtig (Fehler {status}). Versuche es in ein paar Minuten erneut."
+
+#: src/features/voice/utils.ts:35
+msgid "Hugging Face no longer offers this model (error {status}). Update Mood Code or pick another model."
+msgstr "Hugging Face bietet dieses Modell nicht mehr an (Fehler {status}). Aktualisiere Mood Code oder wähle ein anderes Modell."
 
 #: src/features/scripts/components/script-dialog.tsx:120
 #: src/features/settings/components/custom-agent-form.tsx:96
@@ -8103,7 +8167,7 @@ msgstr "In den Standard-Branch gemergt, hier oder auf dem Remote. Geprüft beim 
 msgid "Merging…"
 msgstr "Wird gemergt…"
 
-#: src/features/composer/components/composer.tsx:97
+#: src/features/composer/components/composer.tsx:103
 msgid "Message"
 msgstr "Nachricht"
 
@@ -8248,6 +8312,10 @@ msgstr "Mood Code {version} ist bereit."
 msgid "Mood Code cannot read this agent's sessions yet."
 msgstr "Mood Code kann die Sitzungen dieses Agenten noch nicht lesen."
 
+#: src/features/voice/utils.ts:47
+msgid "Mood Code could not save the model: {reason}. Check the disk, then try again."
+msgstr "Mood Code konnte das Modell nicht speichern: {reason}. Prüfe das Laufwerk und versuche es dann erneut."
+
 #: src/features/settings/components/cli-update-dialog.tsx:61
 msgid "Mood Code could not tell how this CLI was installed, so it does not run anything for you. This is the usual command; run it where you installed the CLI."
 msgstr "Mood Code kann nicht erkennen, wie diese CLI installiert wurde, und führt deshalb nichts für dich aus. Das ist der übliche Befehl; führe ihn dort aus, wo du die CLI installiert hast."
@@ -8271,6 +8339,10 @@ msgstr "Mood Code installiert es nicht. Führe das in einem Terminal aus; dieser
 #: src/features/terminal/components/clear-history-button.tsx:45
 msgid "Mood Code forgets the commands run in its terminals {where} and stops suggesting them. Your shell’s own history is not touched."
 msgstr "Mood Code vergisst die Befehle, die in seinen Terminals {where} ausgeführt wurden, und schlägt sie nicht mehr vor. Der Verlauf deiner Shell bleibt unberührt."
+
+#: src/features/composer/utils.ts:956
+msgid "Mood Code is not allowed to use the microphone"
+msgstr "Mood Code darf das Mikrofon nicht verwenden"
 
 #: src/features/updates/components/about-section.tsx:127
 msgid "Mood Code is up to date."
@@ -8528,7 +8600,7 @@ msgstr "{toolNames} braucht {name}. Installiere es und prüfe dann erneut."
 msgid "Needs approval"
 msgstr "Genehmigung nötig"
 
-#: src/features/threads/utils.ts:1543
+#: src/features/threads/utils.ts:1547
 msgid "Needs approval: {tool}"
 msgstr "Braucht Genehmigung: {tool}"
 
@@ -8816,7 +8888,7 @@ msgstr "Nächste Woche"
 msgid "Next: {next}"
 msgstr "Nächster: {next}"
 
-#: src/features/threads/utils.ts:1126
+#: src/features/threads/utils.ts:1130
 msgid "No access granted to {paths}"
 msgstr "Kein Zugriff gewährt auf {paths}"
 
@@ -8947,8 +9019,8 @@ msgstr "Noch keine Favoriten. Markiere ein Modell mit einem Stern, um es hier zu
 msgid "No file open"
 msgstr "Keine Datei geöffnet"
 
-#: src/features/threads/utils.ts:262
-#: src/features/threads/utils.ts:1279
+#: src/features/threads/utils.ts:266
+#: src/features/threads/utils.ts:1283
 msgid "No file snapshot for this prompt"
 msgstr "Kein Datei-Snapshot für diesen Prompt"
 
@@ -9013,6 +9085,10 @@ msgstr "Keine MCP-Server gefunden."
 #: src/features/threads/components/sub-thread-view.tsx:55
 msgid "No messages were reported."
 msgstr "Es wurden keine Nachrichten gemeldet."
+
+#: src/features/composer/utils.ts:963
+msgid "No microphone is connected"
+msgstr "Kein Mikrofon angeschlossen"
 
 #. placeholder {0}: filter.trim()
 #: src/features/settings/components/provider-models.tsx:232
@@ -9179,6 +9255,10 @@ msgstr "Keine Skills passen."
 #: src/features/agent-hub/components/skills-section.tsx:207
 msgid "No skills yet. Install one from a link, or make a new one."
 msgstr "Noch keine Skills. Installiere einen von einem Link oder erstelle einen neuen."
+
+#: src/features/threads/utils.ts:1651
+msgid "No speech was heard."
+msgstr "Es wurde keine Sprache erkannt."
 
 #: src/features/threads/components/thread-header.tsx:42
 msgid "No sub-threads"
@@ -9626,7 +9706,7 @@ msgstr "Nur ein Projekt auf diesem Mac kann auf {name} laufen."
 msgid "Only Apple’s Command Line Tools are installed, and they have no simulators."
 msgstr "Nur die Command Line Tools von Apple sind installiert, und sie enthalten keine Simulatoren."
 
-#: src/features/composer/components/composer.tsx:475
+#: src/features/composer/components/composer.tsx:501
 msgid "Only images can be attached: {names}"
 msgstr "Nur Bilder können angehängt werden: {names}"
 
@@ -9653,7 +9733,7 @@ msgstr "Nur wenn Mood Code im Hintergrund ist"
 #: src/features/previews/components/preview-card.tsx:98
 #: src/features/sidebar/components/rail-nav.tsx:200
 #: src/features/simulators/components/device-row.tsx:101
-#: src/features/threads/utils.ts:1506
+#: src/features/threads/utils.ts:1510
 msgid "Open"
 msgstr "Öffnen"
 
@@ -9790,6 +9870,7 @@ msgstr "Übergeordneten Thread öffnen"
 msgid "Open Providers"
 msgstr "Anbieter öffnen"
 
+#: src/features/composer/utils.ts:958
 #: src/features/settings/components/permissions-section.tsx:129
 #: src/features/shell/constants.ts:105
 #: src/features/shortcuts/commands.ts:77
@@ -10167,7 +10248,7 @@ msgstr "Datei einsetzen"
 msgid "Paste the clipboard with a right click. ⌃-click still opens the menu."
 msgstr "Die Zwischenablage mit einem Rechtsklick einfügen. ⌃-Klick öffnet weiterhin das Menü."
 
-#: src/features/composer/utils.ts:821
+#: src/features/composer/utils.ts:839
 msgid "pasted image"
 msgstr "eingefügtes Bild"
 
@@ -10374,7 +10455,7 @@ msgstr "Einfaches Markdown. Jeder neue Chat und Worker beginnt damit."
 
 #: src/features/composer/components/language-picker.tsx:62
 #: src/features/composer/components/language-picker.tsx:68
-#: src/features/composer/utils.ts:564
+#: src/features/composer/utils.ts:566
 msgid "Plain text"
 msgstr "Nur Text"
 
@@ -10501,7 +10582,7 @@ msgstr "Programme wie tmux, Neovim und solche über SSH können die Zwischenabla
 #: src/features/settings/components/project-page.tsx:82
 #: src/features/settings/constants.ts:380
 #: src/features/skills/components/install-dialog.tsx:202
-#: src/features/threads/components/thread-composer.tsx:145
+#: src/features/threads/components/thread-composer.tsx:146
 msgid "Project"
 msgstr "Projekt"
 
@@ -10565,7 +10646,7 @@ msgid "Projects on this Mac"
 msgstr "Projekte auf diesem Mac"
 
 #: src/features/orchestration/components/orchestration-section.tsx:84
-#: src/features/threads/utils.ts:2160
+#: src/features/threads/utils.ts:2183
 #: src/lib/persist.ts:753
 msgid "Prompt"
 msgstr "Prompt"
@@ -10723,7 +10804,7 @@ msgstr "Frage {position}"
 msgid "Questions"
 msgstr "Fragen"
 
-#: src/features/composer/components/composer.tsx:575
+#: src/features/composer/components/composer.tsx:602
 msgid "Queue"
 msgstr "Einreihen"
 
@@ -10731,7 +10812,7 @@ msgstr "Einreihen"
 msgid "Queue a follow-up. {sendKey} adds it to the list"
 msgstr "Folge-Prompt einreihen. {sendKey} fügt ihn der Liste hinzu"
 
-#: src/features/composer/components/composer.tsx:585
+#: src/features/composer/components/composer.tsx:612
 msgid "Queue message"
 msgstr "Nachricht einreihen"
 
@@ -11046,7 +11127,7 @@ msgstr "Remote-Link"
 #: src/features/plugins/components/remove-plugin-dialog.tsx:74
 #: src/features/settings/components/project-page.tsx:463
 #: src/features/settings/components/provider-env.tsx:150
-#: src/features/settings/components/voice-models-card.tsx:143
+#: src/features/settings/components/voice-models-card.tsx:140
 #: src/features/sidebar/components/project-filter.tsx:251
 #: src/features/threads/components/prompt-queue.tsx:180
 #: src/features/workspace/components/remove-project-dialog.tsx:53
@@ -11399,7 +11480,7 @@ msgstr "Dateien auf den Anfang zurücksetzen?"
 msgid "Restore files to the start…"
 msgstr "Dateien auf den Anfang zurücksetzen…"
 
-#: src/features/threads/utils.ts:785
+#: src/features/threads/utils.ts:789
 msgid "Restoring files to before it will not be available. {reason}"
 msgstr "Dateien auf den Stand davor zurückzusetzen ist dann nicht möglich. {reason}"
 
@@ -12172,8 +12253,8 @@ msgctxt "key"
 msgid "Semicolon"
 msgstr "Semikolon"
 
-#: src/features/composer/components/composer.tsx:575
-#: src/features/composer/components/composer.tsx:585
+#: src/features/composer/components/composer.tsx:602
+#: src/features/composer/components/composer.tsx:612
 #: src/features/threads/components/handoff-draft.tsx:78
 msgid "Send"
 msgstr "Senden"
@@ -12182,7 +12263,7 @@ msgstr "Senden"
 msgid "Send .env files to environments"
 msgstr ".env-Dateien an Umgebungen senden"
 
-#: src/features/threads/utils.ts:1380
+#: src/features/threads/utils.ts:1384
 msgid "Send a prompt before forking this thread"
 msgstr "Sende einen Prompt, bevor du diesen Thread forkst"
 
@@ -12836,6 +12917,10 @@ msgstr "Sanfte Pastell-Symbole für Dateien und Ordner, Mocha bei dunklen und La
 msgid "Some keys run more than one command"
 msgstr "Manche Tasten führen mehr als einen Befehl aus"
 
+#: src/features/voice/utils.ts:32
+msgid "Something on your network, such as a proxy or a sign-in page, answered instead of Hugging Face. Check your connection, then try again."
+msgstr "Statt Hugging Face hat etwas in deinem Netzwerk geantwortet, zum Beispiel ein Proxy oder eine Anmeldeseite. Prüfe deine Verbindung und versuche es dann erneut."
+
 #: src/features/issues/components/issues-toolbar.tsx:59
 #: src/features/pull-requests/components/pr-toolbar.tsx:64
 #: src/features/themes/components/add-theme-dialog.tsx:201
@@ -12878,16 +12963,20 @@ msgctxt "key"
 msgid "Space"
 msgstr "Leertaste"
 
-#: src/features/settings/components/voice-models-card.tsx:83
+#: src/features/settings/components/voice-models-card.tsx:67
 msgid "Speech model"
 msgstr "Sprachmodell"
 
-#: src/features/threads/utils.ts:1606
+#: src/features/composer/components/dictation-notice.tsx:38
+msgid "Speech model download"
+msgstr "Download des Sprachmodells"
+
+#: src/features/voice/utils.ts:85
 msgid "Speech model ready. Click the microphone to dictate."
 msgstr "Sprachmodell bereit. Klicke auf das Mikrofon, um zu diktieren."
 
-#: src/features/settings/components/voice-models-card.tsx:74
-#: src/features/settings/components/voice-models-card.tsx:76
+#: src/features/settings/components/voice-models-card.tsx:58
+#: src/features/settings/components/voice-models-card.tsx:60
 msgid "Speech models"
 msgstr "Sprachmodelle"
 
@@ -13117,8 +13206,8 @@ msgstr "Läuft noch…"
 #: src/features/activity/components/ports-list.tsx:97
 #: src/features/activity/components/ports-list.tsx:98
 #: src/features/activity/components/stop-dialog.tsx:57
-#: src/features/composer/components/composer.tsx:568
-#: src/features/composer/components/composer.tsx:569
+#: src/features/composer/components/composer.tsx:595
+#: src/features/composer/components/composer.tsx:596
 #: src/features/menu-bar/constants.ts:159
 #: src/features/orchestration/components/sub-thread-dock.tsx:179
 #: src/features/scripts/components/script-list.tsx:63
@@ -13170,7 +13259,7 @@ msgstr "Stoppe zuerst die Agenten"
 msgid "Stop the current turn"
 msgstr "Aktuellen Durchlauf stoppen"
 
-#: src/features/threads/utils.ts:1293
+#: src/features/threads/utils.ts:1297
 msgid "Stop the current turn first"
 msgstr "Stoppe zuerst den laufenden Durchlauf"
 
@@ -13193,7 +13282,7 @@ msgstr "gestoppt"
 #: src/features/orchestration/labels.ts:66
 #: src/features/schedules/utils.ts:127
 #: src/features/threads/constants.ts:30
-#: src/features/threads/utils.ts:947
+#: src/features/threads/utils.ts:951
 msgid "Stopped"
 msgstr "Gestoppt"
 
@@ -13270,7 +13359,7 @@ msgstr "Gleichzeitig laufende Sub-Threads"
 msgid "Sub-threads: {summary}"
 msgstr "Sub-Threads: {summary}"
 
-#: src/features/threads/utils.ts:301
+#: src/features/threads/utils.ts:305
 msgid "Subagent"
 msgstr "Subagent"
 
@@ -13334,7 +13423,7 @@ msgstr "Projekt oder Worktree wechseln…"
 msgid "Switch to Full access?"
 msgstr "Zu Vollzugriff wechseln?"
 
-#: src/features/threads/utils.ts:1818
+#: src/features/threads/utils.ts:1841
 msgid "Switched back to {toName} · {model}"
 msgstr "Zurückgewechselt zu {toName} · {model}"
 
@@ -13512,7 +13601,7 @@ msgstr "Diese Umgebung wurde entfernt."
 msgid "That file is too large to open from another computer."
 msgstr "Diese Datei ist zu groß, um sie von einem anderen Computer zu öffnen."
 
-#: src/features/threads/utils.ts:1445
+#: src/features/threads/utils.ts:1449
 msgid "That instance belongs to another agent; start a new thread to use it"
 msgstr "Diese Instanz gehört zu einem anderen Agent; starte einen neuen Thread, um sie zu nutzen"
 
@@ -13536,7 +13625,7 @@ msgstr "Diesem Mood-Code-Theme fehlen Schema oder Hintergrund."
 msgid "That path is not in a project on the other computer."
 msgstr "Dieser Pfad liegt in keinem Projekt auf dem anderen Computer."
 
-#: src/features/threads/utils.ts:1202
+#: src/features/threads/utils.ts:1206
 msgid "That prompt was already sent, so your edit was queued as a new prompt"
 msgstr "Dieser Prompt wurde bereits gesendet, daher wurde deine Änderung als neuer Prompt eingereiht"
 
@@ -13548,7 +13637,7 @@ msgstr "Der Thread dieses Durchlaufs existiert nicht mehr"
 msgid "That thread was deleted"
 msgstr "Dieser Thread wurde gelöscht"
 
-#: src/features/threads/utils.ts:2031
+#: src/features/threads/utils.ts:2054
 msgid "The account this thread started on is turned off or was removed"
 msgstr "Das Konto, mit dem dieser Thread begann, ist ausgeschaltet oder wurde entfernt"
 
@@ -13656,7 +13745,7 @@ msgstr "Der Chat geht auf den Stand vor deinem ersten Prompt zurück, der wieder
 msgid "The chat runs with your access ({ownerAccess}). Approvals go to Home and your Inbox."
 msgstr "Der Chat läuft mit deinem Zugriff ({ownerAccess}). Freigaben landen in Home und in deinem Eingang."
 
-#: src/features/threads/utils.ts:1325
+#: src/features/threads/utils.ts:1329
 msgid "The chat was rewound, but the files could not be restored"
 msgstr "Der Chat wurde zurückgespult, aber die Dateien konnten nicht wiederhergestellt werden"
 
@@ -13688,17 +13777,33 @@ msgstr "Der Befehl, der den Agenten im ACP-Modus startet. Ein Programmname wird 
 msgid "The command-line tool Mood Code uses for each host. Switching on a missing one installs it first."
 msgstr "Das Kommandozeilen-Tool, das Mood Code für jeden Host verwendet. Wird ein fehlendes aktiviert, wird es zuerst installiert."
 
+#: src/features/composer/components/composer.tsx:272
+msgid "The composer was closed before the dictation was ready"
+msgstr "Das Eingabefeld wurde geschlossen, bevor das Diktat fertig war"
+
 #: src/features/settings/constants.ts:356
 msgid "The connection a new thread starts with. Add or turn on connections in Providers."
 msgstr "Die Verbindung, mit der ein neuer Thread startet. Verbindungen kannst du unter Anbieter hinzufügen oder einschalten."
 
-#: src/features/threads/utils.ts:1820
+#: src/features/voice/utils.ts:28
+msgid "The connection was lost. Check your internet connection, then try again. The download continues where it stopped."
+msgstr "Die Verbindung wurde unterbrochen. Prüfe deine Internetverbindung und versuche es dann erneut. Der Download geht dort weiter, wo er aufgehört hat."
+
+#: src/features/threads/utils.ts:1843
 msgid "The conversation could not continue on {toName}, so it starts again there from a hand-off."
 msgstr "Die Unterhaltung konnte auf {toName} nicht weitergehen, daher beginnt sie dort neu mit einer Übergabe."
 
 #: src/features/settings/constants.ts:1037
 msgid "The Dock icon shows how many threads need your input."
 msgstr "Das Dock-Symbol zeigt, wie viele Threads deine Eingabe brauchen."
+
+#: src/features/voice/utils.ts:43
+msgid "The download needs {needed}, but only {free} is free. Free up space, then try again."
+msgstr "Der Download braucht {needed}, aber nur {free} sind frei. Gib Speicherplatz frei und versuche es dann erneut."
+
+#: src/features/voice/utils.ts:39
+msgid "The downloaded file was damaged and has been deleted. Try again to download it from the start."
+msgstr "Die geladene Datei war beschädigt und wurde gelöscht. Versuche es erneut, um sie von vorn zu laden."
 
 #: src/features/settings/constants.ts:931
 msgid "The editor, diffs, code in chat and the terminal."
@@ -13788,6 +13893,10 @@ msgstr "Der bewährte VS-Code-Symbolsatz mit Symbolen für fast jeden Dateityp."
 #: src/features/settings/constants.ts:887
 msgid "The Mac does not go to sleep while a thread or automation is running. The display may still sleep. A dot on the ⋯ button at the bottom of the activity bar shows when it is held."
 msgstr "Der Mac geht nicht in den Ruhezustand, solange ein Thread oder Automatisierung läuft. Der Bildschirm kann trotzdem ausgehen. Ein Punkt auf der ⋯-Taste unten in der Aktivitätsleiste zeigt, wann er wach gehalten wird."
+
+#: src/features/threads/utils.ts:1639
+msgid "The microphone recorded no sound"
+msgstr "Das Mikrofon hat keinen Ton aufgenommen"
 
 #: src/features/settings/constants.ts:362
 msgid "The model a new thread starts with, from the default agent’s list."
@@ -13897,7 +14006,7 @@ msgstr "Der Projektordner hat Änderungen, die nicht committet sind. gh nimmt si
 msgid "The project is copied there for each turn and the changed files come back here. Git stays on this Mac."
 msgstr "Für jeden Durchlauf wird das Projekt dorthin kopiert, und die geänderten Dateien kommen hierher zurück. Git bleibt auf diesem Mac."
 
-#: src/features/threads/utils.ts:204
+#: src/features/threads/utils.ts:208
 msgid "The provider instance this thread used was deleted. Pick another model to continue."
 msgstr "Die Anbieter-Instanz dieses Threads wurde gelöscht. Wähle ein anderes Modell, um fortzufahren."
 
@@ -13912,6 +14021,10 @@ msgstr "Die Fragen blieben unbeantwortet"
 #: src/features/settings/constants.ts:368
 msgid "The reasoning effort a new thread starts with. Pick a default model that offers a choice."
 msgstr "Der Denkaufwand, mit dem ein neuer Thread startet. Wähle ein Standardmodell, das eine Auswahl bietet."
+
+#: src/features/threads/utils.ts:1635
+msgid "The recording was too short. Click the microphone, speak, then click it again."
+msgstr "Die Aufnahme war zu kurz. Klicke auf das Mikrofon, sprich und klicke dann noch einmal darauf."
 
 #: src/features/schedules/components/schedule-dialog.tsx:274
 msgid "The run works with the folder’s files; it does not join that project’s threads."
@@ -13965,7 +14078,7 @@ msgstr "Der Thread wird aus Mood Code entfernt. Das lässt sich nicht rückgäng
 msgid "The thread is still running in this worktree."
 msgstr "Der Thread läuft noch in diesem Worktree."
 
-#: src/features/threads/utils.ts:694
+#: src/features/threads/utils.ts:698
 msgid "The thread no longer exists."
 msgstr "Der Thread existiert nicht mehr."
 
@@ -14114,7 +14227,7 @@ msgid "This folder is empty."
 msgstr "Dieser Ordner ist leer."
 
 #: src/features/git/components/git-tab.tsx:65
-#: src/features/threads/utils.ts:260
+#: src/features/threads/utils.ts:264
 msgid "This folder is not a git repository"
 msgstr "Dieser Ordner ist kein Git-Repository"
 
@@ -14133,11 +14246,11 @@ msgstr "Dieser Hook ist ein Manifest mit Handler; bearbeite ihn als Text."
 #: src/features/schedules/components/schedule-detail.tsx:119
 #: src/features/schedules/components/schedule-dialog.tsx:292
 #: src/features/sidebar/components/rail-footer.tsx:53
-#: src/features/threads/components/thread-composer.tsx:181
+#: src/features/threads/components/thread-composer.tsx:182
 msgid "This Mac"
 msgstr "Dieser Mac"
 
-#: src/features/threads/utils.ts:1388
+#: src/features/threads/utils.ts:1392
 msgid "This message was sent before forking was supported"
 msgstr "Diese Nachricht wurde gesendet, bevor Forken unterstützt wurde"
 
@@ -14153,11 +14266,11 @@ msgstr "Heute Morgen"
 msgid "this project"
 msgstr "diesem Projekt"
 
-#: src/features/threads/utils.ts:1305
+#: src/features/threads/utils.ts:1309
 msgid "This prompt was sent before rewinding was supported"
 msgstr "Dieser Prompt wurde gesendet, bevor Zurückspulen unterstützt wurde"
 
-#: src/features/threads/utils.ts:1241
+#: src/features/threads/utils.ts:1245
 msgid "This provider has no side questions"
 msgstr "Dieser Anbieter unterstützt keine Zwischenfragen"
 
@@ -14202,7 +14315,7 @@ msgid "This thread runs in a scratch folder. Pick a project above to see and run
 msgstr "Dieser Thread läuft in einem temporären Ordner. Wähle oben ein Projekt, um seine Skripte zu sehen und auszuführen."
 
 #: src/features/environments/compute.ts:271
-#: src/features/threads/utils.ts:648
+#: src/features/threads/utils.ts:652
 msgid "This thread’s project was removed."
 msgstr "Das Projekt dieses Threads wurde entfernt."
 
@@ -14457,12 +14570,15 @@ msgstr "Auslöser"
 msgid "Try a shorter or different word."
 msgstr "Versuche ein kürzeres oder anderes Wort."
 
+#: src/features/composer/components/dictation-notice.tsx:54
 #: src/features/environments/components/environment-notice.tsx:29
 #: src/features/environments/components/environments-section.tsx:135
 #: src/features/files/components/file-tree.tsx:629
 #: src/features/models/components/picker-models.tsx:111
+#: src/features/settings/components/voice-models-card.tsx:152
 #: src/features/updates/components/about-section.tsx:221
 #: src/features/updates/components/update-item.tsx:189
+#: src/features/voice/utils.ts:105
 #: src/routes/usage.tsx:59
 msgid "Try again"
 msgstr "Erneut versuchen"
@@ -14547,7 +14663,7 @@ msgstr "Text eingeben"
 msgid "Type a command…"
 msgstr "Befehl eingeben…"
 
-#: src/features/threads/utils.ts:1050
+#: src/features/threads/utils.ts:1054
 msgid "Type a question after {slashCommand}"
 msgstr "Gib nach {slashCommand} eine Frage ein"
 
@@ -14844,7 +14960,7 @@ msgstr "Nutzungslimit erreicht oder fortgesetzt"
 msgid "Usage limit reached."
 msgstr "Nutzungslimit erreicht."
 
-#: src/features/threads/utils.ts:1551
+#: src/features/threads/utils.ts:1555
 msgid "Usage limit reset, continuing"
 msgstr "Nutzungslimit zurückgesetzt, es geht weiter"
 
@@ -15596,7 +15712,7 @@ msgstr "Deine Antwort"
 msgid "Your changes are lost if you don’t save them."
 msgstr "Deine Änderungen gehen verloren, wenn du sie nicht speicherst."
 
-#: src/features/threads/utils.ts:1615
+#: src/features/threads/utils.ts:1626
 msgid "Your chosen microphone is not connected. Recording from the system default."
 msgstr "Dein gewähltes Mikrofon ist nicht verbunden. Aufnahme über den Systemstandard."
 

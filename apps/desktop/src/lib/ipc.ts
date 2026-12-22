@@ -635,7 +635,13 @@ export type UsageDashboard = {
 }
 
 // `languages` null means Whisper's ~100; otherwise ISO 639-1 codes.
-export type VoiceModelInfo = { id: string; installed: boolean; sizeBytes: number; languages: Array<string> | null }
+export type VoiceModelInfo = {
+  id: string
+  installed: boolean
+  sizeBytes: number
+  partialBytes: number
+  languages: Array<string> | null
+}
 // `keepLoadedMinutes` null keeps the model loaded until the app quits.
 export type VoiceTranscribeOptions = {
   model: string
@@ -643,7 +649,22 @@ export type VoiceTranscribeOptions = {
   useGpu: boolean
   keepLoadedMinutes: number | null
 }
-export type VoiceDownloadProgress = { downloaded: number; total: number }
+export type VoiceDownloadFailure =
+  | { type: 'connection' }
+  | { type: 'server'; status: number }
+  | { type: 'checksum' }
+  | { type: 'diskFull'; needed: number; free: number }
+  | { type: 'storage'; reason: string }
+export type VoiceDownload =
+  | { type: 'idle' }
+  | {
+      type: 'running'
+      model: string
+      downloaded: number
+      total: number
+      phase: 'downloading' | 'retrying' | 'checking'
+    }
+  | { type: 'failed'; model: string; failure: VoiceDownloadFailure }
 
 export type SessionOptions = {
   model: string | null
@@ -1700,11 +1721,13 @@ export const ipc = {
     invoke<void>('snapshot_restore', { root, threadId, snapshot }),
   snapshotsPrune: (root: string, threadId: string) => invoke<void>('snapshots_prune', { root, threadId }),
   voiceModels: () => invoke<Array<VoiceModelInfo>>('voice_models'),
-  voiceModelDownload: (id: string, onProgress: (progress: VoiceDownloadProgress) => void) => {
-    const channel = new Channel<VoiceDownloadProgress>()
-    channel.onmessage = onProgress
-    return invoke<VoiceModelInfo>('voice_model_download', { id, onProgress: channel })
-  },
+  // Resolves once the download has started; `onVoiceDownload` reports the rest.
+  voiceModelDownload: (id: string) => invoke<void>('voice_model_download', { id }),
+  voiceDownloadStatus: () => invoke<VoiceDownload>('voice_download_status'),
+  // Also clears a failed download.
+  voiceDownloadCancel: () => invoke<void>('voice_download_cancel'),
+  onVoiceDownload: (handler: (download: VoiceDownload) => void) =>
+    listen<VoiceDownload>('voice-download', (event) => handler(event.payload)),
   voiceModelRemove: (id: string) => invoke<VoiceModelInfo>('voice_model_remove', { id }),
   // `pcm` is base64 of 16-bit little-endian mono samples; `options.language` a BCP 47 tag, or null for auto-detect.
   voiceTranscribe: (pcm: string, sampleRate: number, options: VoiceTranscribeOptions) =>

@@ -21,7 +21,7 @@ export const DictationButton = ({ state, progress, onClick }: DictationButtonPro
   const percent = Math.round(Math.min(1, Math.max(0, progress ?? 0)) * 100)
   const label = {
     idle: t`Dictate`,
-    downloading: t`Downloading the speech model… ${percent}%`,
+    downloading: t`Downloading the speech model… ${percent}%. Click for details.`,
     recording: t`Stop dictation`,
     transcribing: t`Transcribing…`
   }[state]
@@ -34,7 +34,7 @@ export const DictationButton = ({ state, progress, onClick }: DictationButtonPro
         size='icon-sm'
         aria-label={label}
         aria-pressed={state === 'recording'}
-        disabled={state === 'downloading' || state === 'transcribing'}
+        disabled={state === 'transcribing'}
         onClick={onClick}
         className={cn(
           'rounded-sm text-muted-foreground hover:text-foreground disabled:opacity-100',

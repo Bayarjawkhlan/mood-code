@@ -24,7 +24,7 @@ import { countLabel, stateLabel } from '../labels'
 import { withDescendants } from '../lifecycle'
 import { useAutoClose } from '../store'
 import { answerThreadQuestion, keepSubThreadOpen, stopSubThread } from '../utils'
-import { isBusy } from '../views'
+import { isActive, isBusy } from '../views'
 import { AnswerField } from './answer-field'
 import { TimeLeft, UnmergedFlag } from './auto-close'
 
@@ -174,7 +174,7 @@ const SubThreadRow = ({ parentId, row, now, approval, input, question }: SubThre
               <Trans>Keep open</Trans>
             </Button>
           )}
-          {isBusy(thread) ? (
+          {isActive(thread) ? (
             <Button variant='ghost' size='xs' aria-label={t`Stop ${title}`} onClick={() => stopSubThread(thread.id)}>
               <Trans>Stop</Trans>
             </Button>

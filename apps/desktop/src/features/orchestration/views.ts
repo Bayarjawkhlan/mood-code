@@ -138,6 +138,13 @@ export const parseThreadParent = (raw: unknown): { parent?: ThreadParent } => {
 export const isBusy = (thread: Pick<Thread, 'turnStartedAt' | 'parent'>) =>
   thread.turnStartedAt !== null || thread.parent?.waiting === true
 
+// It ended its turn, and a usage limit's reset or a hand-off to another account starts it again by itself.
+export const continuesLater = (thread: Pick<Thread, 'limit' | 'items'>) =>
+  thread.limit?.resumeAt != null || thread.items.some((item) => item.kind === 'handoff' && item.sendAt !== null)
+
+export const isActive = (thread: Pick<Thread, 'turnStartedAt' | 'parent' | 'limit' | 'items'>) =>
+  isBusy(thread) || continuesLater(thread)
+
 export const didNotComplete = (thread: Pick<Thread, 'parent' | 'report'>) =>
   thread.parent?.blockedBy !== undefined || (thread.report !== undefined && thread.report.status !== 'completed')
 

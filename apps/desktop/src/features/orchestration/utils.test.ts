@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useSettings } from '@/features/settings/store'
 import { useSplits } from '@/features/splits/store'
 import { useApprovals } from '@/features/threads/store'
-import { answerApproval, closeSession, sendPrompt } from '@/features/threads/utils'
+import { answerApproval, closeSession, removeQueued, sendPrompt, sendQueuedNow } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread, ThreadHandoffItem, ThreadQuestionItem } from '@/features/workspace/types'
 import type * as Ipc from '@/lib/ipc'
@@ -235,6 +235,35 @@ describe('results', () => {
     expect((await callTool('p', 'thread_list')).text).toContain('failed (“Two tests fail”)')
   })
 
+  it('sends a result the usual way when the parent was stopped while it waited for it', async () => {
+    await start([aThread('p')])
+    await runTurn('p')
+    const { id } = await createSub('p')
+    const waiting = callTool('p', 'thread_wait')
+    await settle()
+    await endTurn('p', 'stopped')
+    expect(await waiting).toMatchObject({ isError: true })
+    say(id, 'All good')
+    await endTurn(id)
+    expect(lastSent('p')).toContain('All good')
+  })
+
+  it('holds a result again when its turn was stopped before the agent read it', async () => {
+    await start([aThread('p')])
+    const { id } = await createSub('p')
+    say(id, 'All good')
+    await endTurn(id)
+    const result = () => must('p').items.find((item) => item.kind === 'threadResult')
+    expect(result()).toMatchObject({ delivered: true })
+    await endTurn('p', 'stopped')
+    expect(result()).toMatchObject({ delivered: false })
+    await runTurn('p', 'go on')
+    expect(lastSent('p')).toContain('All good')
+    say('p', 'Thanks')
+    await endTurn('p', 'stopped')
+    expect(result()).toMatchObject({ delivered: true })
+  })
+
   it('tells the parent about a turn that quitting cut off, without starting it', async () => {
     await start([aThread('p'), aSub('a', { title: 'Cut', cutOff: true, lastTurnStatus: 'stopped' })])
     expect(must('p').items).toMatchObject([{ kind: 'threadResult', text: 'Cut: cut off: null', delivered: false }])
@@ -279,6 +308,30 @@ describe('thread_create', () => {
     await settle()
     expect(lastSent(three.id)).toContain('Write tests')
     expect(must(three.id).queue).toHaveLength(1)
+  })
+
+  it('stops one whose prompt the user removed, and blocks what waited for it', async () => {
+    await start([aThread('p')])
+    const one = await createSub('p', { title: 'One' })
+    const two = await createSub('p', { title: 'Two', dependsOn: [one.id] })
+    const three = await createSub('p', { title: 'Three', dependsOn: [two.id] })
+    removeQueued(two.id, must(two.id).queue[0]?.id ?? '')
+    await settle()
+    expect(must(two.id)).toMatchObject({ lastTurnStatus: 'stopped', turnStartedAt: null })
+    expect(must(two.id).parent?.waiting).toBeUndefined()
+    expect(must(three.id).parent).toMatchObject({ blockedBy: { title: 'Two', reason: 'failed' } })
+    const told = must('p').items.filter((item) => item.kind === 'threadResult' && item.threadId === two.id)
+    expect(told).toHaveLength(1)
+  })
+
+  it('starts a waiting one when the user sends its prompt now', async () => {
+    await start([aThread('p')])
+    const one = await createSub('p', { title: 'One' })
+    const two = await createSub('p', { title: 'Two', dependsOn: [one.id] })
+    sendQueuedNow(two.id, must(two.id).queue[0]?.id ?? '')
+    await settle()
+    expect(must(two.id).turnStartedAt).not.toBeNull()
+    expect(must('p').items).toEqual([])
   })
 
   it('keeps the bot, the person who asked and their cap on what a worker starts', async () => {
@@ -371,6 +424,19 @@ describe('approvals', () => {
     expect(lastSent('p')).toContain('pnpm test')
   })
 
+  it('sends a request again when the turn that carried it failed unread', async () => {
+    useSettings.getState().update({ coordinatorsApprove: true })
+    await start([aThread('p')])
+    const { id } = await createSub('p')
+    ask(id)
+    await settle()
+    expect(lastSent('p')).toContain('requestId 1')
+    await endTurn('p', 'failed')
+    await runTurn('p', 'go on')
+    expect(lastSent('p')).toContain('requestId 1')
+    expect(lastSent('p').endsWith('go on')).toBe(true)
+  })
+
   it('writes the decision into the sub-thread, and the first answer wins', async () => {
     await start([aThread('p', { title: 'Lead' })])
     const { id } = await createSub('p')
@@ -427,6 +493,24 @@ describe('stopping', () => {
     expect(must('b').parent).toBeUndefined()
     expect(must('b').turnStartedAt).not.toBeNull()
     expect(askAboutSubThreads('q', 'delete')).toBe(false)
+  })
+
+  it('stops one that would go on by itself later, and asks about it when the parent goes', async () => {
+    const limit = { hitAt: Date.now(), resetsAt: Date.now() + 3_600_000, resumeAt: Date.now() + 3_600_000 }
+    const draft = { id: 'h', kind: 'handoff' as const, text: 'Go on', target: 'Codex', sendAt: Date.now() + 30_000 }
+    await start([
+      aThread('p'),
+      aSub('a', { lastTurnStatus: 'failed', limit }),
+      aSub('b', { lastTurnStatus: 'failed', items: [draft] })
+    ])
+    expect(askAboutSubThreads('p', 'delete')).toBe(true)
+    for (const id of ['a', 'b']) {
+      expect((await callTool('p', 'thread_stop', { threadId: id })).text).toContain('Stopped')
+      expect(must(id).lastTurnStatus).toBe('stopped')
+    }
+    expect(must('a').limit?.resumeAt).toBeNull()
+    expect(must('b').items).toMatchObject([{ kind: 'handoff', text: 'Go on', sendAt: null }])
+    expect(askAboutSubThreads('p', 'delete')).toBe(false)
   })
 
   it('never starts a waiting sub-thread after its parent was deleted another way', async () => {

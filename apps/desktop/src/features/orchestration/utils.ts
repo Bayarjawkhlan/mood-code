@@ -19,9 +19,11 @@ import { accountLabel } from '@/features/threads/fallback'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import type { PendingApproval } from '@/features/threads/types'
 import {
+  cancelLimitResume,
   closeSession,
   continuedRequest,
   deleteThread,
+  editHandoff,
   isRunning,
   notifyNeedsInput,
   onTurnEnd,
@@ -97,6 +99,7 @@ import {
   childrenOf,
   clip,
   finalReply,
+  isActive,
   isBusy,
   lastMessages,
   latestUserPrompt,
@@ -661,12 +664,17 @@ const listThreads = (caller: Thread, args: Json) => {
   return ok(lines.length === 0 ? 'You have no sub-threads yet. thread_create starts one.' : lines.join('\n'))
 }
 
-type Waiter = { ids: ReadonlySet<string>; settle: () => void }
+type Waiter = { callerId: string; ids: ReadonlySet<string>; settle: () => void; abandon: () => void }
 
 const waiters = new Set<Waiter>()
 
 const settleWaiters = () => {
   for (const waiter of [...waiters]) waiter.settle()
+}
+
+// The turn that called thread_wait is over, so nobody reads its answer: results go to the parent in the usual way.
+const abandonWaiters = (callerId: string) => {
+  for (const waiter of [...waiters]) if (waiter.callerId === callerId) waiter.abandon()
 }
 
 const isAwaited = (threadId: string) => [...waiters].some((waiter) => waiter.ids.has(threadId))
@@ -703,20 +711,24 @@ const waitForThreads = async (caller: Thread, args: Json) => {
       : DEFAULT_WAIT_SECONDS
   const isOver = () => ids.every((id) => !isBusyById(id)) || ids.some((id) => newNeed(caller.id, id) !== null)
   if (!isOver()) {
-    await new Promise<void>((resolve) => {
-      const waiter: Waiter = { ids: new Set(ids), settle: () => undefined }
-      const timer = setTimeout(() => {
-        waiters.delete(waiter)
-        resolve()
-      }, seconds * 1000)
-      waiter.settle = () => {
-        if (!isOver()) return
+    const isAbandoned = await new Promise<boolean>((resolve) => {
+      const finish = (abandoned: boolean) => {
         clearTimeout(timer)
         waiters.delete(waiter)
-        resolve()
+        resolve(abandoned)
+      }
+      const timer = setTimeout(() => finish(false), seconds * 1000)
+      const waiter: Waiter = {
+        callerId: caller.id,
+        ids: new Set(ids),
+        settle: () => {
+          if (isOver()) finish(false)
+        },
+        abandon: () => finish(true)
       }
       waiters.add(waiter)
     })
+    if (isAbandoned) return refuse('The turn that waited has ended.')
   }
   const needs = ids.flatMap((id) => newNeed(caller.id, id) ?? [])
   returnedNeeds.set(caller.id, new Set([...(returnedNeeds.get(caller.id) ?? []), ...needs]))
@@ -855,10 +867,23 @@ const cancelWaiting = (threadId: string) =>
     return { ...thread, parent, lastTurnStatus: 'stopped' }
   })
 
+const cancelContinuing = (thread: Thread) => {
+  if (thread.limit?.resumeAt != null) cancelLimitResume(thread.id)
+  // Editing a hand-off draft stops its countdown and keeps the draft for the user.
+  for (const item of thread.items)
+    if (item.kind === 'handoff' && item.sendAt !== null) editHandoff(thread.id, item.id, item.text)
+  change(thread.id, (current) => ({ ...current, lastTurnStatus: 'stopped' }))
+}
+
 const stopWithDescendants = (threadId: string, isQuiet: boolean) => {
-  const stopped = withDescendants(threadsNow(), threadId).filter(isBusy)
+  const stopped = withDescendants(threadsNow(), threadId).filter(isActive)
   for (const thread of stopped) {
     const isTop = thread.id === threadId
+    if (!isBusy(thread)) {
+      cancelContinuing(thread)
+      if (isTop && !isQuiet) tellParent(thread, 'was stopped before it could continue', 'failed', true)
+      continue
+    }
     if (thread.turnStartedAt === null) {
       cancelWaiting(thread.id)
       if (isTop && !isQuiet) tellParent(thread, 'was stopped before it started', 'failed', true)
@@ -1078,8 +1103,10 @@ const handleCall = async ({ callId, threadId, tool, args }: ThreadToolCall) => {
   if (tool === 'thread_create') creating.settle(createKey(threadId, parsed), wasSeen)
 }
 
-// Which results each running turn carries, to hold them again if its agent never read the prompt.
-const carried = new Map<string, Array<string>>()
+// What each running turn carries, to hold it again if its agent never read the prompt.
+type Carried = { ids: Array<string>; approvals: Array<string> }
+
+const carried = new Map<string, Carried>()
 
 // Approval requests a parent may answer, by request; `announced` ones already went to it.
 type ApprovalNote = { parentId: string; text: string }
@@ -1092,12 +1119,16 @@ const takePending = (parentId: string) => {
   const parent = findThread(parentId)
   if (!parent) return []
   const { ids, texts } = pendingDelivery(parent.items)
-  if (ids.length > 0) {
-    changeItems(parentId, (items) => markSent(items, new Set(ids), Date.now()))
-    carried.set(parentId, [...(carried.get(parentId) ?? []), ...ids])
-  }
+  if (ids.length > 0) changeItems(parentId, (items) => markSent(items, new Set(ids), Date.now()))
   const notes = [...approvalNotes].filter(([key, note]) => note.parentId === parentId && !announced.has(key))
   for (const [key] of notes) announced.add(key)
+  if (ids.length > 0 || notes.length > 0) {
+    const before = carried.get(parentId)
+    carried.set(parentId, {
+      ids: [...(before?.ids ?? []), ...ids],
+      approvals: [...(before?.approvals ?? []), ...notes.map(([key]) => key)]
+    })
+  }
   return [...texts, ...notes.map(([, note]) => note.text)]
 }
 
@@ -1169,10 +1200,13 @@ const countUnmerged = async (sub: Thread) => {
 const handleTurnEnd = (thread: Thread, status: TurnStatus) => {
   const threadId = thread.id
   returnedNeeds.delete(threadId)
-  const sent = carried.get(threadId) ?? []
+  abandonWaiters(threadId)
+  const sent = carried.get(threadId)
   carried.delete(threadId)
-  if (status === 'failed' && sent.length > 0 && !wasRead(thread.items))
-    changeItems(threadId, (items) => markUnsent(items, new Set(sent)))
+  if (status !== 'done' && sent && !wasRead(thread.items)) {
+    if (sent.ids.length > 0) changeItems(threadId, (items) => markUnsent(items, new Set(sent.ids)))
+    for (const key of sent.approvals) announced.delete(key)
+  }
   if (thread.parent) {
     const parentId = thread.parent.threadId
     const parent = findThread(parentId)
@@ -1199,13 +1233,18 @@ let recheckTimer: ReturnType<typeof setTimeout> | undefined
 
 // Starts waiting sub-threads as phases complete and slots free up, and blocks those whose phase did not.
 const takeNextSteps = (mayWake = true) => {
-  const { start, block, clear, cancel, recheckAt } = nextSteps(
+  const { start, block, clear, cancel, emptied, recheckAt } = nextSteps(
     threadsNow(),
     useSettings.getState().subThreadsMax,
     Date.now()
   )
   for (const id of clear) clearWaiting(id)
   for (const id of cancel) cancelWaiting(id)
+  for (const id of emptied) {
+    const sub = findThread(id)
+    cancelWaiting(id)
+    if (sub) tellParent(sub, 'never started: the user removed its prompt', 'failed', mayWake)
+  }
   for (const { id, blockedBy } of block) {
     const sub = findThread(id)
     if (!sub?.parent) continue

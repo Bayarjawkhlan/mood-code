@@ -36,11 +36,13 @@ import {
   SUB_THREADS_MAX,
   SUB_THREAD_DEPTH,
   TERMINAL_GPU_OPTIONS,
+  THREAD_GROUPING_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
   USAGE_DISPLAY_OPTIONS,
-  WORKTREE_INACTIVE_DAYS
+  WORKTREE_INACTIVE_DAYS,
+  WORKTREE_SETTLED_OPTIONS
 } from '../constants'
 import { useSettings } from '../store'
 import type { Settings, SettingsField } from '../types'
@@ -91,6 +93,10 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <OptionSelect field={field} options={QUIT_OPTIONS} id={id} describedBy={describedBy} />
     case 'threadTimes':
       return <OptionSelect field={field} options={THREAD_TIME_OPTIONS} id={id} describedBy={describedBy} />
+    case 'threadGrouping':
+      return <OptionSelect field={field} options={THREAD_GROUPING_OPTIONS} id={id} describedBy={describedBy} />
+    case 'worktreeWhenSettled':
+      return <OptionSelect field={field} options={WORKTREE_SETTLED_OPTIONS} id={id} describedBy={describedBy} />
     case 'timeFormat':
       return <OptionSelect field={field} options={TIME_FORMAT_OPTIONS} id={id} describedBy={describedBy} />
     case 'language':
@@ -372,6 +378,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
 type OptionFieldName =
   | 'quitMode'
   | 'threadTimes'
+  | 'threadGrouping'
+  | 'worktreeWhenSettled'
   | 'timeFormat'
   | 'language'
   | 'chatWidth'

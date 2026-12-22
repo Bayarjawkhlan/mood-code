@@ -11,7 +11,7 @@ import {
 } from '@/components/ui/dropdown-menu'
 import { useEnvironments } from '@/features/environments/store'
 import { isConnected, withEnvironment } from '@/features/environments/utils'
-import { isBusy } from '@/features/orchestration/views'
+import { busySubThreads } from '@/features/orchestration/views'
 import { PrThreadBadge } from '@/features/pull-requests/components/pr-thread-badge'
 import { latestPullRequest } from '@/features/pull-requests/utils'
 import { useSettings } from '@/features/settings/store'
@@ -41,17 +41,17 @@ type RailThreadRowProps = {
   thread: Thread
   now: number
   depth?: number
+  // A row that is not under a branch row names its worktree's branch on a second line.
+  showsBranch?: boolean
   bucket: Exclude<ThreadBucket, 'archived'>
 }
 
-export const RailThreadRow = memo(({ thread, now, depth = 0, bucket }: RailThreadRowProps) => {
+export const RailThreadRow = memo(({ thread, now, depth = 0, bucket, showsBranch = false }: RailThreadRowProps) => {
   const params = useParams({ strict: false })
   const { t } = useLingui()
 
   const project = useWorkspace((state) => state.projects.find((item) => item.id === thread.projectId) ?? null)
-  const subThreads = useWorkspace(
-    (state) => state.threads.filter((item) => item.parent?.threadId === thread.id && isBusy(item)).length
-  )
+  const subThreads = useWorkspace((state) => busySubThreads(state.threads).get(thread.id) ?? 0)
   const environments = useEnvironments((state) => state.environments)
   const threadTimes = useSettings((state) => state.threadTimes)
   const isGithubOn = useSettings((state) => state.scmProviders.includes('github'))
@@ -73,6 +73,7 @@ export const RailThreadRow = memo(({ thread, now, depth = 0, bucket }: RailThrea
   const subagents = runningSubagents(thread)
   const helpers = subagents + subThreads
   const pullRequest = isGithubOn && bucket === 'active' ? latestPullRequest(thread) : null
+  const branch = showsBranch ? (thread.worktree?.branch ?? null) : null
   const ring =
     bucket === 'snoozed'
       ? 'snoozed'
@@ -83,7 +84,8 @@ export const RailThreadRow = memo(({ thread, now, depth = 0, bucket }: RailThrea
     <ThreadContextMenu thread={thread}>
       <div
         className={cn(
-          'group/row relative flex h-7 shrink-0 items-center gap-2 rounded-[3px] pr-1.5 text-[13px] text-fg2 hover:bg-raise/60 hover:text-foreground has-data-[state=open]:bg-raise/60',
+          'group/row relative flex shrink-0 items-center gap-2.5 rounded-[3px] py-1.5 pr-1.5 text-[13px] text-fg2 hover:bg-raise/60 hover:text-foreground has-data-[state=open]:bg-raise/60 data-[state=open]:bg-raise/60',
+          branch === null ? 'h-9' : 'h-12',
           bucket !== 'active' && 'text-muted-foreground',
           isActive && 'bg-raise text-foreground hover:bg-raise',
           isOffline && 'opacity-60'
@@ -101,8 +103,11 @@ export const RailThreadRow = memo(({ thread, now, depth = 0, bucket }: RailThrea
           />
         </ThreadHoverCard>
         <StatusRing state={ring} className='pointer-events-none' />
-        <span className={cn('pointer-events-none min-w-0 flex-1 truncate', thread.unread && 'font-medium')}>
-          {thread.title}
+        <span className='pointer-events-none flex min-w-0 flex-1 flex-col'>
+          <span className={cn('truncate', thread.unread && 'font-medium')}>{thread.title}</span>
+          {branch === null ? null : (
+            <span className='truncate font-mono text-[11px] leading-4 text-muted-foreground'>{branch}</span>
+          )}
         </span>
         {thread.pinnedAt !== null && bucket === 'active' ? (
           <PinIcon aria-hidden className='pointer-events-none size-3 shrink-0 text-muted-foreground' />

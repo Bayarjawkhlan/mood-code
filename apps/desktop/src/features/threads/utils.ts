@@ -74,6 +74,9 @@ import type {
   UserItem
 } from '@/features/workspace/types'
 import { lastActivityAt, snoozeThread, threadBucket, titleFromPrompt } from '@/features/workspace/utils'
+import { removalOf } from '@/features/worktrees/removal'
+import { runningSharer } from '@/features/worktrees/targets'
+import type { WorkspaceChoice } from '@/features/worktrees/types'
 import { createThreadWorktree, deleteWorktreeOfDeletedThread, newThreadWorktree } from '@/features/worktrees/utils'
 import { useNow as useTickingNow } from '@/hooks/use-now'
 import { i18n } from '@/lib/i18n'
@@ -638,7 +641,9 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
   }
 }
 
-const resolveCwd = async (thread: Thread) => {
+const resolveCwd = async (asked: Thread) => {
+  await removalOf(asked)
+  const thread = findThread(asked.id) ?? asked
   if (thread.cwd) return thread.cwd
   if (thread.worktree?.path) return thread.worktree.path
   if (thread.projectId !== null) {
@@ -685,11 +690,13 @@ const openThread = async (threadId: string) => {
   const thread = findThread(threadId)
   if (!thread) throw new Error(t`The thread no longer exists.`)
   const choice = threadChoice(thread)
+  const cwd = await resolveCwd(thread)
+  openedIn.set(threadId, cwd)
   const info = await ipc.sessionOpen(
     {
       sessionId: threadId,
       account: instanceRefOf(choice, thread.agent),
-      cwd: await resolveCwd(thread),
+      cwd,
       resumeId: thread.externalId,
       pendingStart: thread.pendingStart,
       options: optionsOf(choice, thread.extraDirs ?? []),
@@ -703,9 +710,25 @@ const openThread = async (threadId: string) => {
   applyInfo(threadId, info)
 }
 
-const ensureOpen = (threadId: string) => {
+const openedIn = new Map<string, string>()
+
+// Its worktree was removed while the session was open; opening it again moves the agent to the project folder.
+const isOpenElsewhere = (threadId: string) => {
+  const thread = findThread(threadId)
+  const folder = openedIn.get(threadId)
+  if (!thread || folder === undefined || thread.projectId === null) return false
+  const project = useWorkspace.getState().projects.find((candidate) => candidate.id === thread.projectId)
+  const current = thread.cwd ?? (thread.worktree ? thread.worktree.path : project?.path)
+  return current != null && current !== folder
+}
+
+const ensureOpen = (threadId: string): Promise<void> => {
+  const thread = findThread(threadId)
+  const removal = thread ? removalOf(thread) : null
+  if (removal) return removal.then(() => ensureOpen(threadId))
   const existing = opened.get(threadId)
-  if (existing) return existing
+  if (existing && !isOpenElsewhere(threadId)) return existing
+  openedIn.delete(threadId)
   const opening = openThread(threadId).catch((error: unknown) => {
     opened.delete(threadId)
     throw error
@@ -980,17 +1003,27 @@ const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null, q
   turnEndListener?.(threadId, status)
 }
 
-// `worktreeBase` starts the thread in a new worktree of the project from that branch, made on the first send.
+const worktreeFor = (workspace: WorkspaceChoice, text: string) => {
+  switch (workspace.kind) {
+    case 'checkout':
+      return undefined
+    // The worktree itself is made on the first send.
+    case 'worktree':
+      return newThreadWorktree(text, workspace.base)
+    case 'existing':
+      return { ...workspace.worktree }
+  }
+}
+
 export const startThread = (
   projectId: ProjectId | null,
   picked: ModelChoice,
   submission: ComposerSubmission,
-  worktreeBase: string | null = null
+  workspace: WorkspaceChoice = { kind: 'checkout' }
 ) => {
   const choice = usableChoice(picked)
   useProviders.getState().setLastChoice(choice)
-  const worktree =
-    projectId !== null && worktreeBase !== null ? newThreadWorktree(submission.text, worktreeBase) : undefined
+  const worktree = projectId === null ? undefined : worktreeFor(workspace, submission.text)
   const thread = useWorkspace.getState().createThread(projectId, choiceProvider(choice), choice, worktree)
   submitPrompt(thread.id, submission)
   return thread
@@ -1243,10 +1276,31 @@ const askSideQuestion = (threadId: string, question: string) => {
   return true
 }
 
+const sharedRewindBlock = (thread: Thread) => {
+  const root = threadRoot(thread)
+  const other = runningSharer(useWorkspace.getState().threads, thread, root)
+  if (!other) return null
+  const { title } = other
+  return t`“${title}” is running in the same worktree. Rewinding would undo its changes too, so stop it first.`
+}
+
+export const refusesSharedRewind = (threadId: string) => {
+  const thread = findThread(threadId)
+  const reason = thread ? sharedRewindBlock(thread) : null
+  if (reason === null) return false
+  toast.error(t`Could not rewind`, { description: reason })
+  return true
+}
+
 const restoreSnapshot = async (thread: Thread, item: UserItem) => {
+  // Checked again: another thread may have started while the chat was rewound.
+  const blocked = sharedRewindBlock(thread)
+  if (blocked !== null) throw new Error(blocked)
   const snapshot = snapshotRefOf(item.fileSnapshot)
   if (!snapshot) throw new Error(revertBlockedReason(item.fileSnapshot) ?? t`No file snapshot for this prompt`)
-  await ipc.snapshotRestore(await resolveCwd(thread), thread.id, snapshot)
+  const cwd = await resolveCwd(thread)
+  if (thread.worktree && !findThread(thread.id)?.worktree) throw new Error(t`The thread’s worktree was removed.`)
+  await ipc.snapshotRestore(cwd, thread.id, snapshot)
 }
 
 const promptToChange = (threadId: string, itemId: string) => {
@@ -1262,6 +1316,7 @@ const promptToChange = (threadId: string, itemId: string) => {
     toast.error(t`Stop the current turn first`)
     return null
   }
+  if (refusesSharedRewind(threadId)) return null
   return { thread, item, index }
 }
 
@@ -1320,7 +1375,7 @@ export const useRollBack = (threadId: string) => {
     return firstPromptOf(thread.items)?.id ?? null
   })
   const rollBack = useCallback(() => {
-    if (firstPromptId === null) return
+    if (firstPromptId === null || refusesSharedRewind(threadId)) return
     void navigate({ to: '/threads/$threadId', params: { threadId } })
     useRewind.getState().open({ threadId, itemId: firstPromptId, isStart: true })
   }, [firstPromptId, navigate, threadId])
@@ -1367,8 +1422,12 @@ export const forkThread = async (threadId: string, fromItemId: string | null) =>
     const info = await ipc.sessionFork(threadId, forkId, upToMessageId)
     const now = Date.now()
     const sourceTitle = source.title
+    // The source's worktree may have been removed during the calls above.
+    const { worktree, cwd: folder } = findThread(threadId) ?? source
     useWorkspace.getState().addThread({
       ...source,
+      worktree,
+      cwd: folder,
       id: forkId,
       scratchPath: source.projectId === null ? cwd : null,
       title: t`${sourceTitle} (fork)`,
@@ -1448,6 +1507,7 @@ useWorkspace.subscribe((state, previous) => {
     interruptsBeforeClose.delete(thread.id)
     if (opened.has(thread.id)) void interrupt.then(() => ipc.sessionClose(thread.id)).catch(() => undefined)
     opened.delete(thread.id)
+    openedIn.delete(thread.id)
     liveStates.delete(thread.id)
     useApprovals.getState().clear(thread.id)
     clearQuestions(thread.id)

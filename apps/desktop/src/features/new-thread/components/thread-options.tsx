@@ -48,6 +48,7 @@ export const ThreadOptions = ({
       {isLocalProject ? (
         <OptionField label={<Trans>Checkout</Trans>}>
           <CheckoutField
+            projectId={project.id}
             root={project.path}
             branches={branches}
             value={workspace}

@@ -12,7 +12,8 @@ import {
   runningTool,
   scopedInbox,
   selectedEntry,
-  turnCount
+  turnCount,
+  waitingProjects
 } from './sections'
 
 const NOW = 1_800_000_000_000
@@ -202,5 +203,19 @@ describe('turn helpers', () => {
     expect(turnCount(items)).toBe(2)
     expect(lastReply(items)).toBe('First')
     expect(lastReply([assistant('  ')])).toBeNull()
+  })
+})
+
+describe('waitingProjects', () => {
+  it('names the asked projects with a thread that needs you, in their own order', () => {
+    const [p, q, r] = ['p', 'q', 'r'] as Array<ProjectId>
+    const threads = [
+      thread({ id: 'a', projectId: q }),
+      thread({ id: 'b', projectId: p, unread: true, lastTurnStatus: 'failed' }),
+      thread({ id: 'c', projectId: r, unread: true, lastTurnStatus: 'done' })
+    ]
+    const approvals = { a: [{}] } as unknown as Parameters<typeof waitingProjects>[2]
+    expect(waitingProjects(['p', 'q', 'r'], threads, approvals, {}, NOW)).toEqual(['p', 'q'])
+    expect(waitingProjects(['r'], threads, approvals, {}, NOW)).toEqual([])
   })
 })

@@ -859,7 +859,12 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       }
       const worktreeBase = command.worktreeBase ?? null
       if (worktreeBase !== null && !project) return failure('badRequest', 'A worktree needs a project.')
-      const thread = startThread(project?.id ?? null, choice, submission, worktreeBase)
+      const thread = startThread(
+        project?.id ?? null,
+        choice,
+        submission,
+        worktreeBase === null ? { kind: 'checkout' } : { kind: 'worktree', base: worktreeBase }
+      )
       return ok({ type: 'startThread', threadId: thread.id })
     }
     case 'interrupt': {

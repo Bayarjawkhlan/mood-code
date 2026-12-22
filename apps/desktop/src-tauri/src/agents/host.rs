@@ -420,6 +420,7 @@ impl SessionHost {
         tools: Option<ToolServer>,
         bot: Option<SessionBot>,
     ) -> AppResult<SessionInfo> {
+        check_folder(&request.cwd)?;
         self.start_reaper();
         request.account = self.canonical(&request.account);
         let existing = self
@@ -781,6 +782,7 @@ impl SessionHost {
                 "A turn is already running; wait for it or stop it first",
             ));
         }
+        check_folder(&state.cwd)?;
         let options = state.options.clone();
         let restart = match &state.live {
             Some(Live::Claude(process)) => process.launched_dirs() != options.extra_dirs.as_slice(),
@@ -1375,6 +1377,16 @@ async fn apply_options(
 }
 
 // Model and effort ride as CLI arguments (`--model <value>`), so a value that reads as a flag is refused.
+// A live CLI keeps running in a folder that was deleted under it, and a new one fails with an unrelated error.
+fn check_folder(cwd: &str) -> AppResult<()> {
+    if Path::new(cwd).is_dir() {
+        return Ok(());
+    }
+    Err(AppError::msg(format!(
+        "The folder this thread works in is gone: {cwd}"
+    )))
+}
+
 fn check_options(options: &SessionOptions) -> AppResult<()> {
     if !options
         .extra_dirs

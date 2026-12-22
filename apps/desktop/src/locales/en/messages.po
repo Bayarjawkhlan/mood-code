@@ -2697,11 +2697,11 @@ msgctxt "key"
 msgid "Backtick"
 msgstr "Backtick"
 
-#: src/features/worktrees/components/checkout-field.tsx:97
+#: src/features/worktrees/components/checkout-field.tsx:100
 msgid "Base branch"
 msgstr "Base branch"
 
-#: src/features/worktrees/components/checkout-field.tsx:96
+#: src/features/worktrees/components/checkout-field.tsx:99
 msgid "Base branch: {base}"
 msgstr "Base branch: {base}"
 
@@ -2826,7 +2826,7 @@ msgstr "branch {branch}"
 msgid "Branch {branch}"
 msgstr "Branch {branch}"
 
-#: src/features/worktrees/components/checkout-field.tsx:99
+#: src/features/worktrees/components/checkout-field.tsx:102
 msgid "Branch from"
 msgstr "Branch from"
 
@@ -4710,7 +4710,7 @@ msgstr "Curator model"
 msgid "current"
 msgstr "current"
 
-#: src/features/worktrees/components/checkout-field.tsx:64
+#: src/features/worktrees/components/checkout-field.tsx:67
 msgid "Current checkout"
 msgstr "Current checkout"
 
@@ -5701,7 +5701,7 @@ msgstr "Everything your agents read"
 msgid "Everywhere"
 msgstr "Everywhere"
 
-#: src/features/worktrees/components/checkout-field.tsx:71
+#: src/features/worktrees/components/checkout-field.tsx:74
 msgid "Existing"
 msgstr "Existing"
 
@@ -6164,7 +6164,7 @@ msgstr "Found on this Mac, update available"
 msgid "Found, version {version}"
 msgstr "Found, version {version}"
 
-#: src/features/worktrees/components/checkout-field.tsx:105
+#: src/features/worktrees/components/checkout-field.tsx:108
 msgid "from {base}"
 msgstr "from {base}"
 
@@ -8651,7 +8651,7 @@ msgstr "New threads in this project start here."
 msgid "New trigger"
 msgstr "New trigger"
 
-#: src/features/worktrees/components/checkout-field.tsx:67
+#: src/features/worktrees/components/checkout-field.tsx:70
 msgid "New worktree"
 msgstr "New worktree"
 
@@ -8758,7 +8758,7 @@ msgstr "No automations yet"
 msgid "No banner? Check that System Settings → Notifications allows Mood Code, and that Focus is off."
 msgstr "No banner? Check that System Settings → Notifications allows Mood Code, and that Focus is off."
 
-#: src/features/worktrees/components/checkout-field.tsx:98
+#: src/features/worktrees/components/checkout-field.tsx:101
 msgid "No branch matches"
 msgstr "No branch matches"
 
@@ -9166,7 +9166,7 @@ msgstr "No workers yet. Ask {name} for a code change in its chat or on GitHub an
 msgid "no worktree"
 msgstr "no worktree"
 
-#: src/features/worktrees/components/checkout-field.tsx:80
+#: src/features/worktrees/components/checkout-field.tsx:83
 msgid "No worktree matches"
 msgstr "No worktree matches"
 
@@ -13511,6 +13511,7 @@ msgstr "The branch <0>{branch}</0> is kept with its {unmerged, plural, one {# co
 msgid "The branch <0>{branch}</0> is kept."
 msgstr "The branch <0>{branch}</0> is kept."
 
+#: src/features/worktrees/settled.ts:44
 #: src/features/worktrees/settled.ts:52
 msgid "The branch is kept."
 msgstr "The branch is kept."
@@ -15211,7 +15212,7 @@ msgstr "Workspace"
 msgid "worktree"
 msgstr "worktree"
 
-#: src/features/worktrees/components/checkout-field.tsx:79
+#: src/features/worktrees/components/checkout-field.tsx:82
 #: src/features/worktrees/components/worktree-menu-items.tsx:46
 #: src/features/worktrees/components/worktree-menu-items.tsx:83
 msgid "Worktree"
@@ -15247,7 +15248,7 @@ msgstr "Worktree setup"
 msgid "worktree worktrees git branch prefix mood location folder remote fetch origin cleanup delete remove merged settled inactive stale"
 msgstr "worktree worktrees git branch prefix mood location folder remote fetch origin cleanup delete remove merged settled inactive stale"
 
-#: src/features/worktrees/components/checkout-field.tsx:78
+#: src/features/worktrees/components/checkout-field.tsx:81
 msgid "Worktree: {existingBranch}"
 msgstr "Worktree: {existingBranch}"
 
@@ -15256,7 +15257,7 @@ msgstr "Worktree: {existingBranch}"
 msgid "Worktrees"
 msgstr "Worktrees"
 
-#: src/features/worktrees/components/checkout-field.tsx:81
+#: src/features/worktrees/components/checkout-field.tsx:84
 msgid "Worktrees of this project"
 msgstr "Worktrees of this project"
 

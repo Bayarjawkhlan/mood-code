@@ -2697,11 +2697,11 @@ msgctxt "key"
 msgid "Backtick"
 msgstr "Gravis"
 
-#: src/features/worktrees/components/checkout-field.tsx:97
+#: src/features/worktrees/components/checkout-field.tsx:100
 msgid "Base branch"
 msgstr "Basis-Branch"
 
-#: src/features/worktrees/components/checkout-field.tsx:96
+#: src/features/worktrees/components/checkout-field.tsx:99
 msgid "Base branch: {base}"
 msgstr "Basis-Branch: {base}"
 
@@ -2826,7 +2826,7 @@ msgstr "Branch {branch}"
 msgid "Branch {branch}"
 msgstr "Branch {branch}"
 
-#: src/features/worktrees/components/checkout-field.tsx:99
+#: src/features/worktrees/components/checkout-field.tsx:102
 msgid "Branch from"
 msgstr "Abzweigen von"
 
@@ -4710,7 +4710,7 @@ msgstr "Kurator-Modell"
 msgid "current"
 msgstr "aktuell"
 
-#: src/features/worktrees/components/checkout-field.tsx:64
+#: src/features/worktrees/components/checkout-field.tsx:67
 msgid "Current checkout"
 msgstr "Aktueller Checkout"
 
@@ -5701,7 +5701,7 @@ msgstr "Alles, was deine Agenten lesen"
 msgid "Everywhere"
 msgstr "Überall"
 
-#: src/features/worktrees/components/checkout-field.tsx:71
+#: src/features/worktrees/components/checkout-field.tsx:74
 msgid "Existing"
 msgstr "Vorhandener"
 
@@ -6164,7 +6164,7 @@ msgstr "Auf diesem Mac gefunden, Update verfügbar"
 msgid "Found, version {version}"
 msgstr "Gefunden, Version {version}"
 
-#: src/features/worktrees/components/checkout-field.tsx:105
+#: src/features/worktrees/components/checkout-field.tsx:108
 msgid "from {base}"
 msgstr "von {base}"
 
@@ -8651,7 +8651,7 @@ msgstr "Neue Threads in diesem Projekt starten hier."
 msgid "New trigger"
 msgstr "Neuer Auslöser"
 
-#: src/features/worktrees/components/checkout-field.tsx:67
+#: src/features/worktrees/components/checkout-field.tsx:70
 msgid "New worktree"
 msgstr "Neuer Worktree"
 
@@ -8758,7 +8758,7 @@ msgstr "Noch keine Automatisierungen"
 msgid "No banner? Check that System Settings → Notifications allows Mood Code, and that Focus is off."
 msgstr "Kein Banner? Prüfe, ob Systemeinstellungen → Mitteilungen Mood Code erlaubt und ob der Fokus aus ist."
 
-#: src/features/worktrees/components/checkout-field.tsx:98
+#: src/features/worktrees/components/checkout-field.tsx:101
 msgid "No branch matches"
 msgstr "Kein Branch passt"
 
@@ -9166,7 +9166,7 @@ msgstr "Noch keine Worker. Bitte {name} im Chat oder auf GitHub um eine Codeänd
 msgid "no worktree"
 msgstr "kein Worktree"
 
-#: src/features/worktrees/components/checkout-field.tsx:80
+#: src/features/worktrees/components/checkout-field.tsx:83
 msgid "No worktree matches"
 msgstr "Kein passender Worktree"
 
@@ -13511,6 +13511,7 @@ msgstr "Der Branch <0>{branch}</0> bleibt mit {unmerged, plural, one {seinem # C
 msgid "The branch <0>{branch}</0> is kept."
 msgstr "Der Branch <0>{branch}</0> bleibt erhalten."
 
+#: src/features/worktrees/settled.ts:44
 #: src/features/worktrees/settled.ts:52
 msgid "The branch is kept."
 msgstr "Der Branch bleibt erhalten."
@@ -15211,7 +15212,7 @@ msgstr "Arbeitsbereich"
 msgid "worktree"
 msgstr "Worktree"
 
-#: src/features/worktrees/components/checkout-field.tsx:79
+#: src/features/worktrees/components/checkout-field.tsx:82
 #: src/features/worktrees/components/worktree-menu-items.tsx:46
 #: src/features/worktrees/components/worktree-menu-items.tsx:83
 msgid "Worktree"
@@ -15247,7 +15248,7 @@ msgstr "Worktree-Setup"
 msgid "worktree worktrees git branch prefix mood location folder remote fetch origin cleanup delete remove merged settled inactive stale"
 msgstr "worktree worktrees git branch präfix mood ort ordner remote fetch origin aufräumen löschen gemergt inaktiv veraltet entfernen remove erledigt settled"
 
-#: src/features/worktrees/components/checkout-field.tsx:78
+#: src/features/worktrees/components/checkout-field.tsx:81
 msgid "Worktree: {existingBranch}"
 msgstr "Worktree: {existingBranch}"
 
@@ -15256,7 +15257,7 @@ msgstr "Worktree: {existingBranch}"
 msgid "Worktrees"
 msgstr "Worktrees"
 
-#: src/features/worktrees/components/checkout-field.tsx:81
+#: src/features/worktrees/components/checkout-field.tsx:84
 msgid "Worktrees of this project"
 msgstr "Worktrees dieses Projekts"
 

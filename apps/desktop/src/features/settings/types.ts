@@ -37,7 +37,7 @@ export type TimeFormat = (typeof TIME_FORMAT_OPTIONS)[number]['id']
 
 export type ThreadGrouping = (typeof THREAD_GROUPING_OPTIONS)[number]['id']
 
-export type WorktreeWhenSettled = (typeof WORKTREE_SETTLED_OPTIONS)[number]['id']
+type WorktreeWhenSettled = (typeof WORKTREE_SETTLED_OPTIONS)[number]['id']
 
 export type ThreadTimes = (typeof THREAD_TIME_OPTIONS)[number]['id']
 

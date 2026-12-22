@@ -41,7 +41,7 @@ export const removeSettledWorktrees = async (targets: ReadonlyArray<string>) => 
 
 export const toastRemoved = (count: number) =>
   toast.success(plural(count, { one: 'Removed # worktree', other: 'Removed # worktrees' }), {
-    description: t`Their branches are kept.`
+    description: count === 1 ? t`The branch is kept.` : t`Their branches are kept.`
   })
 
 const removeOne = async (target: string, owner: Thread) => {

@@ -19,7 +19,7 @@ export type RailNode = ({ kind: 'thread' } & ThreadRow) | BranchNode
 const HOME = ''
 
 // `<project key>/<worktree folder>`; nothing after the slash is the project's own folder.
-export const branchKey = (groupKey: string, path: string | null) => `${groupKey}/${path ?? HOME}`
+const branchKey = (groupKey: string, path: string | null) => `${groupKey}/${path ?? HOME}`
 
 // Null when the thread shares its folder with no row: no checkout yet, another machine, or a folder of its own.
 const checkoutOf = (thread: Thread, project: Project, worktrees: ReadonlyMap<string, MadeWorktree>) => {

@@ -150,7 +150,7 @@ const BranchRow = ({ node, project, isFolded }: BranchRowProps) => {
           <span aria-hidden className='pointer-events-none font-mono text-[11px] text-muted-foreground tabular-nums'>
             {count}
           </span>
-          <StatusRing state={ring} className='pointer-events-none' />
+          <StatusRing state={ring} className={cn('pointer-events-none', ring === 'idle' && 'text-muted-foreground')} />
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent className='min-w-52'>

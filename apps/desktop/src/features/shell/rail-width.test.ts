@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { pageMinWidth, parseRailWidth, railWidthLimit } from './rail-width'
+import { fullPageMinWidth, parseRailWidth, railWidthLimit, workbenchMinWidth } from './rail-width'
 
 describe('parseRailWidth', () => {
   it('keeps a width in range and falls back on bad input', () => {
@@ -11,12 +11,13 @@ describe('parseRailWidth', () => {
 })
 
 describe('railWidthLimit', () => {
-  const page = { hasList: false, hasThreads: true, hasEditor: false, hasRightSidebar: false }
+  const page = { hasThreads: true, hasEditor: false, hasRightSidebar: false }
 
   it('leaves the page its minimum', () => {
-    expect(railWidthLimit(1440, pageMinWidth(page))).toBe(480)
-    expect(railWidthLimit(1000, pageMinWidth({ ...page, hasEditor: true }))).toBe(399)
-    expect(railWidthLimit(900, pageMinWidth({ ...page, hasEditor: true, hasRightSidebar: true }))).toBe(200)
-    expect(pageMinWidth({ ...page, hasThreads: false, hasList: true })).toBe(581)
+    expect(railWidthLimit(1440, workbenchMinWidth(page))).toBe(480)
+    expect(railWidthLimit(1000, workbenchMinWidth({ ...page, hasEditor: true }))).toBe(399)
+    expect(railWidthLimit(900, workbenchMinWidth({ ...page, hasEditor: true, hasRightSidebar: true }))).toBe(200)
+    expect(fullPageMinWidth('inbox')).toBe(680)
+    expect(fullPageMinWidth('plugins')).toBe(360)
   })
 })

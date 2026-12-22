@@ -15,7 +15,7 @@ import type { WorkspaceChoice } from '../types'
 import { branchPreview, defaultBase } from '../utils'
 
 const segment =
-  'h-8 min-w-0 rounded-none! border-line px-1 text-[13px] text-fg2 not-last:border-r data-[state=on]:bg-raise data-[state=on]:text-foreground'
+  'h-8 min-w-0 rounded-none! border-line px-2 text-[13px] text-fg2 not-last:border-r data-[state=on]:bg-raise data-[state=on]:text-foreground'
 
 type CheckoutFieldProps = {
   projectId: string
@@ -58,7 +58,10 @@ export const CheckoutField = ({ projectId, root, branches, value, prompt, onChan
         value={value.kind}
         onValueChange={handleKindChange}
         aria-label={t`Checkout`}
-        className={cn('grid w-full rounded border border-line', hasExisting ? 'grid-cols-3' : 'grid-cols-2')}
+        className={cn(
+          'grid w-full rounded border border-line',
+          hasExisting ? 'grid-cols-[auto_auto_auto]' : 'grid-cols-2'
+        )}
       >
         <ToggleGroupItem value='checkout' className={segment}>
           <Trans>Current checkout</Trans>

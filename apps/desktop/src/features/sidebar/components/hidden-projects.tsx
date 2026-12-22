@@ -69,7 +69,7 @@ const HiddenProjectRow = ({ project, needsYou }: { project: Project; needsYou: b
 
   const name = withEnvironment(project.name, project.environmentId, environments)
   return (
-    <div className='group/hidden relative flex h-8 shrink-0 items-center gap-2.5 rounded-[3px] pr-1 pl-2 hover:bg-raise/60'>
+    <div className='group/hidden relative flex h-8 shrink-0 items-center gap-2.5 rounded-[3px] pr-1.5 pl-2 hover:bg-raise/60'>
       <button
         type='button'
         aria-label={t`Settings of ${name}`}
@@ -90,7 +90,7 @@ const HiddenProjectRow = ({ project, needsYou }: { project: Project; needsYou: b
           <EyeIcon />
         </button>
       </IconTooltip>
-      {needsYou ? <StatusRing state='needsYou' className='pointer-events-none mr-0.5' /> : null}
+      {needsYou ? <StatusRing state='needsYou' className='pointer-events-none' /> : null}
     </div>
   )
 }

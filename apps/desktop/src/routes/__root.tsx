@@ -33,7 +33,7 @@ import { QuitHandler } from '@/features/shell/components/quit-handler'
 import { RememberedPanel } from '@/features/shell/components/remembered-panel'
 import { TitleRow } from '@/features/shell/components/title-row'
 import { fullPageOfPath } from '@/features/shell/pages'
-import { PAGE_MIN, pageMinWidth } from '@/features/shell/rail-width'
+import { PAGE_MIN, fullPageMinWidth, workbenchMinWidth } from '@/features/shell/rail-width'
 import { useLayout } from '@/features/shell/store'
 import { applyZoom, rememberWorkspaceHref, watchFullscreen, watchPageRequests } from '@/features/shell/utils'
 import { CommandPalette } from '@/features/shortcuts/components/command-palette'
@@ -190,16 +190,10 @@ function Page() {
 
   const hasEditorArea = hasEditor || terminalOpen
   const hasThreadArea = threadId !== undefined || !hasEditorArea
-  const pageMin = pageMinWidth(
+  const pageMin =
     fullPage === null
-      ? { hasList: false, hasThreads: hasThreadArea, hasEditor: hasEditorArea, hasRightSidebar: rightSidebarOpen }
-      : {
-          hasList: fullPage === 'schedules' || fullPage === 'memory',
-          hasThreads: false,
-          hasEditor: false,
-          hasRightSidebar: false
-        }
-  )
+      ? workbenchMinWidth({ hasThreads: hasThreadArea, hasEditor: hasEditorArea, hasRightSidebar: rightSidebarOpen })
+      : fullPageMinWidth(fullPage)
   return (
     <>
       <div className='flex h-full flex-col'>

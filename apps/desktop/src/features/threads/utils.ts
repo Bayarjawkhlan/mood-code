@@ -71,6 +71,8 @@ import type {
   UserItem
 } from '@/features/workspace/types'
 import { lastActivityAt, snoozeThread, threadBucket, titleFromPrompt } from '@/features/workspace/utils'
+import { runningSharer } from '@/features/worktrees/targets'
+import type { WorkspaceChoice } from '@/features/worktrees/types'
 import { createThreadWorktree, deleteWorktreeOfDeletedThread, newThreadWorktree } from '@/features/worktrees/utils'
 import { useNow as useTickingNow } from '@/hooks/use-now'
 import { ipc } from '@/lib/ipc'
@@ -976,17 +978,27 @@ const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null, q
   turnEndListener?.(threadId, status)
 }
 
-// `worktreeBase` starts the thread in a new worktree of the project from that branch, made on the first send.
+const worktreeFor = (workspace: WorkspaceChoice, text: string) => {
+  switch (workspace.kind) {
+    case 'checkout':
+      return undefined
+    // The worktree itself is made on the first send.
+    case 'worktree':
+      return newThreadWorktree(text, workspace.base)
+    case 'existing':
+      return { ...workspace.worktree }
+  }
+}
+
 export const startThread = (
   projectId: ProjectId | null,
   picked: ModelChoice,
   submission: ComposerSubmission,
-  worktreeBase: string | null = null
+  workspace: WorkspaceChoice = { kind: 'checkout' }
 ) => {
   const choice = usableChoice(picked)
   useProviders.getState().setLastChoice(choice)
-  const worktree =
-    projectId !== null && worktreeBase !== null ? newThreadWorktree(submission.text, worktreeBase) : undefined
+  const worktree = projectId === null ? undefined : worktreeFor(workspace, submission.text)
   const thread = useWorkspace.getState().createThread(projectId, choiceProvider(choice), choice, worktree)
   submitPrompt(thread.id, submission)
   return thread
@@ -1239,7 +1251,26 @@ const askSideQuestion = (threadId: string, question: string) => {
   return true
 }
 
+const sharedRewindBlock = (thread: Thread) => {
+  const root = threadRoot(thread)
+  const other = runningSharer(useWorkspace.getState().threads, thread, root)
+  if (!other) return null
+  const { title } = other
+  return t`“${title}” is running in the same worktree. Rewinding would undo its changes too, so stop it first.`
+}
+
+export const refusesSharedRewind = (threadId: string) => {
+  const thread = findThread(threadId)
+  const reason = thread ? sharedRewindBlock(thread) : null
+  if (reason === null) return false
+  toast.error(t`Could not rewind`, { description: reason })
+  return true
+}
+
 const restoreSnapshot = async (thread: Thread, item: UserItem) => {
+  // Checked again: another thread may have started while the chat was rewound.
+  const blocked = sharedRewindBlock(thread)
+  if (blocked !== null) throw new Error(blocked)
   const snapshot = snapshotRefOf(item.fileSnapshot)
   if (!snapshot) throw new Error(revertBlockedReason(item.fileSnapshot) ?? t`No file snapshot for this prompt`)
   await ipc.snapshotRestore(await resolveCwd(thread), thread.id, snapshot)
@@ -1258,6 +1289,7 @@ const promptToChange = (threadId: string, itemId: string) => {
     toast.error(t`Stop the current turn first`)
     return null
   }
+  if (refusesSharedRewind(threadId)) return null
   return { thread, item, index }
 }
 
@@ -1316,7 +1348,7 @@ export const useRollBack = (threadId: string) => {
     return firstPromptOf(thread.items)?.id ?? null
   })
   const rollBack = useCallback(() => {
-    if (firstPromptId === null) return
+    if (firstPromptId === null || refusesSharedRewind(threadId)) return
     void navigate({ to: '/threads/$threadId', params: { threadId } })
     useRewind.getState().open({ threadId, itemId: firstPromptId, isStart: true })
   }, [firstPromptId, navigate, threadId])

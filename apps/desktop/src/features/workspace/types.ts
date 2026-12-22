@@ -41,6 +41,8 @@ export type Project = {
   // Missing on projects added before colours; they get one hashed from the id.
   color?: ProjectColorId | null
   archived?: boolean
+  // When it was hidden from the sidebar's list; missing means shown. For a remote project it is this Mac's choice.
+  hiddenAt?: number
   // What a new thread in this project starts with; null follows the last choice and Settings.
   threadDefaults?: ModelChoice | null
   // Set on a remote environment's project, mirrored here and never saved; its id is `<environment>~<remote id>`,
@@ -61,6 +63,8 @@ export type Project = {
 
 // `path` and `root` stay null until the thread's first send creates the worktree.
 export type ThreadWorktree = { base: string; branch: string; path: string | null; root: string | null }
+
+export type MadeWorktree = ThreadWorktree & { path: string }
 
 export type PromptImage = { name: string; mediaType: string; dataBase64: string }
 

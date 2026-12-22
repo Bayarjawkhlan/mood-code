@@ -7,6 +7,7 @@ import {
   DEFAULT_SIDEBAR_WIDTH,
   DEFAULT_TERMINAL_HEIGHT
 } from './constants'
+import { RAIL_WIDTH, clampRailWidth } from './rail-width'
 import { steppedZoom } from './utils'
 
 type LayoutStore = {
@@ -17,6 +18,7 @@ type LayoutStore = {
   // An IDE window's own side once moved; until then it follows the setting.
   ideSidebarSide: IdeSidebarSide | null
   terminalOpen: boolean
+  railWidth: number
   // The Schedules and Memory pages' list width.
   sidebarWidth: number
   editorWidth: number
@@ -30,6 +32,7 @@ type LayoutStore = {
   setRightSidebarTab: (tab: RightSidebarTabId) => void
   toggleTerminal: () => void
   setTerminalOpen: (terminalOpen: boolean) => void
+  setRailWidth: (railWidth: number) => void
   setSidebarWidth: (sidebarWidth: number) => void
   setEditorWidth: (editorWidth: number) => void
   setTerminalHeight: (terminalHeight: number) => void
@@ -45,6 +48,7 @@ export const useLayout = create<LayoutStore>()((set) => ({
   rightSidebarTab: 'files',
   ideSidebarSide: null,
   terminalOpen: false,
+  railWidth: RAIL_WIDTH.default,
   sidebarWidth: DEFAULT_SIDEBAR_WIDTH,
   editorWidth: DEFAULT_EDITOR_WIDTH,
   terminalHeight: DEFAULT_TERMINAL_HEIGHT,
@@ -59,6 +63,7 @@ export const useLayout = create<LayoutStore>()((set) => ({
   toggleTerminal: () =>
     set((state) => (state.terminalOpen ? { terminalOpen: false } : { terminalOpen: true, rightSidebarOpen: true })),
   setTerminalOpen: (terminalOpen) => set(terminalOpen ? { terminalOpen, rightSidebarOpen: true } : { terminalOpen }),
+  setRailWidth: (railWidth) => set({ railWidth: clampRailWidth(railWidth) }),
   setSidebarWidth: (sidebarWidth) => set({ sidebarWidth: Math.round(sidebarWidth) }),
   setEditorWidth: (editorWidth) => set({ editorWidth: Math.round(editorWidth) }),
   setTerminalHeight: (terminalHeight) => set({ terminalHeight: Math.round(terminalHeight) }),

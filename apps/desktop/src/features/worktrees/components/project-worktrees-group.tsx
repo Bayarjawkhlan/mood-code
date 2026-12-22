@@ -14,6 +14,7 @@ import { ipc } from '@/lib/ipc'
 import type { WorktreeEntry } from '@/lib/ipc'
 import { FolderGit2Icon, FolderOpenIcon, RefreshCwIcon, Trash2Icon } from 'lucide-react'
 import { formatSize } from '../names'
+import { idleTargets } from '../targets'
 import { deleteListedWorktree, isStaleWorktree, uncommittedLabel } from '../utils'
 
 type ProjectWorktreesGroupProps = { project: Project }
@@ -26,7 +27,7 @@ export const ProjectWorktreesGroup = ({ project }: ProjectWorktreesGroupProps) =
   const [entries, setEntries] = useState<Array<WorktreeEntry> | null>(null)
 
   const load = useCallback(() => {
-    ipc.worktreeList(project.path, location).then(setEntries, () => setEntries([]))
+    ipc.worktreeList(project.path, location, true).then(setEntries, () => setEntries([]))
   }, [project.path, location])
 
   useEffect(() => {
@@ -127,12 +128,7 @@ type WorktreeRowProps = { project: Project; entry: WorktreeEntry; onChanged: () 
 const WorktreeRow = ({ project, entry, onChanged }: WorktreeRowProps) => {
   const { t } = useLingui()
   const isStale = useWorkspace((state) => isStaleWorktree(entry, state.threads))
-  const isRunning = useWorkspace((state) =>
-    state.threads.some(
-      (thread) =>
-        thread.turnStartedAt !== null && (thread.worktree?.root === entry.path || thread.worktree?.path === entry.path)
-    )
-  )
+  const isRunning = useWorkspace((state) => idleTargets(state.threads, [entry.path]).length === 0)
 
   const [isConfirming, setIsConfirming] = useState(false)
   const [isBusy, setIsBusy] = useState(false)
@@ -149,6 +145,7 @@ const WorktreeRow = ({ project, entry, onChanged }: WorktreeRowProps) => {
     onChanged()
   }
 
+  const size = formatSize(entry.size ?? 0)
   const changes = uncommittedLabel(entry.uncommitted)
   const deleteLabel = isConfirming ? t`Delete and lose ${changes}` : t`Delete worktree`
   return (
@@ -173,10 +170,10 @@ const WorktreeRow = ({ project, entry, onChanged }: WorktreeRowProps) => {
             <Trans>Folder missing</Trans>
           ) : entry.uncommitted > 0 ? (
             <>
-              {formatSize(entry.size)} · {changes}
+              {size} · {changes}
             </>
           ) : (
-            formatSize(entry.size)
+            size
           )}
         </span>
       </span>

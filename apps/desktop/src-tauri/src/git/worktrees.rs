@@ -4,7 +4,7 @@ use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
 
 use ignore::gitignore::{Gitignore, GitignoreBuilder};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, State};
 
 use crate::app::store::data_dir;
@@ -57,7 +57,8 @@ pub struct WorktreeEntry {
     missing: bool,
     merged: bool,
     uncommitted: u32,
-    size: u64,
+    unpushed: u32,
+    size: Option<u64>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -640,7 +641,22 @@ fn dir_size(path: &Path) -> u64 {
         .unwrap_or(0)
 }
 
-fn list(root: &Path, managed: &[PathBuf]) -> AppResult<Vec<WorktreeEntry>> {
+// Commits on the worktree's HEAD that would exist nowhere else: on no remote, not in the default branch or the
+// project's own checkout, and not merged into the default branch by a squash.
+fn unpushed(root: &Path, worktree: &Path, branch: Option<&str>) -> AppResult<u32> {
+    let checkout = trimmed(root, &["rev-parse", "HEAD"]).ok();
+    let default = default_branch(root).and_then(|name| commit_of(root, &name).ok());
+    let mut args = vec!["rev-list", "--count", "HEAD", "--not", "--remotes"];
+    args.extend(checkout.as_deref());
+    args.extend(default.as_deref());
+    let count = trimmed(worktree, &args)?.parse().unwrap_or(u32::MAX);
+    if count > 0 && branch.is_some_and(|branch| merged_into_default(root, branch)) {
+        return Ok(0);
+    }
+    Ok(count)
+}
+
+fn list(root: &Path, managed: &[PathBuf], with_size: bool) -> AppResult<Vec<WorktreeEntry>> {
     let managed: Vec<PathBuf> = managed
         .iter()
         .map(|dir| fs::canonicalize(dir).unwrap_or_else(|_| dir.clone()))
@@ -662,6 +678,12 @@ fn list(root: &Path, managed: &[PathBuf]) -> AppResult<Vec<WorktreeEntry>> {
                     .branch
                     .as_deref()
                     .is_some_and(|branch| is_merged(root, branch, &base)),
+                unpushed: if missing {
+                    0
+                } else {
+                    // An unreadable worktree must not pass for a clean one.
+                    unpushed(root, &item.path, item.branch.as_deref()).unwrap_or(u32::MAX)
+                },
                 branch: item.branch,
                 missing,
                 uncommitted: if missing {
@@ -669,7 +691,7 @@ fn list(root: &Path, managed: &[PathBuf]) -> AppResult<Vec<WorktreeEntry>> {
                 } else {
                     uncommitted(&item.path).unwrap_or(0)
                 },
-                size: if missing { 0 } else { dir_size(&item.path) },
+                size: with_size.then(|| if missing { 0 } else { dir_size(&item.path) }),
             }
         })
         .collect())
@@ -841,14 +863,21 @@ fn has_moved(root: &Path, branch: &str) -> bool {
         .unwrap_or(false)
 }
 
-fn merged_into_default(root: &Path, branch: &str) -> bool {
-    let remote = run(root, &["remote"]).ok().and_then(|text| {
+fn origin(root: &Path) -> Option<String> {
+    run(root, &["remote"]).ok().and_then(|text| {
         text.lines()
             .find(|name| *name == "origin")
             .map(str::to_string)
-    });
-    let default = default_branch_of(root, remote.as_deref().unwrap_or("origin"));
-    let Some(default) = default else {
+    })
+}
+
+fn default_branch(root: &Path) -> Option<String> {
+    default_branch_of(root, origin(root).as_deref().unwrap_or("origin"))
+}
+
+fn merged_into_default(root: &Path, branch: &str) -> bool {
+    let remote = origin(root);
+    let Some(default) = default_branch(root) else {
         return false;
     };
     let mut targets = vec![default.clone()];
@@ -861,8 +890,16 @@ fn merged_into_default(root: &Path, branch: &str) -> bool {
     has_moved(root, branch) && targets.iter().any(|target| is_merged(root, branch, target))
 }
 
+#[derive(Deserialize, Debug, Clone, Copy, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub enum CleanupRule {
+    Clean,
+    Merged,
+    Pushed,
+}
+
 // Never deletes a worktree with uncommitted changes, checked right before; its branch is always kept.
-fn cleanup(root: &Path, worktrees: &[String], merged_only: bool) -> AppResult<Vec<String>> {
+fn cleanup(root: &Path, worktrees: &[String], rule: CleanupRule) -> AppResult<Vec<String>> {
     let items = listed(root)?;
     let mut removed = Vec::new();
     for worktree in worktrees {
@@ -877,12 +914,13 @@ fn cleanup(root: &Path, worktrees: &[String], merged_only: bool) -> AppResult<Ve
         if item.prunable || !path.is_dir() {
             continue;
         }
-        if merged_only
-            && !item
-                .branch
-                .as_deref()
-                .is_some_and(|branch| merged_into_default(root, branch))
-        {
+        let branch = item.branch.as_deref();
+        let allowed = match rule {
+            CleanupRule::Clean => true,
+            CleanupRule::Merged => branch.is_some_and(|branch| merged_into_default(root, branch)),
+            CleanupRule::Pushed => matches!(unpushed(root, path, branch), Ok(0)),
+        };
+        if !allowed {
             continue;
         }
         if !matches!(uncommitted(path), Ok(0)) {
@@ -896,7 +934,7 @@ fn cleanup(root: &Path, worktrees: &[String], merged_only: bool) -> AppResult<Ve
     Ok(removed)
 }
 
-#[derive(serde::Deserialize, Debug)]
+#[derive(Deserialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct WorktreeOptions {
     location: Option<String>,
@@ -986,11 +1024,11 @@ pub async fn worktree_merge_into_parent(
 pub async fn worktree_cleanup(
     root: String,
     worktrees: Vec<String>,
-    merged_only: bool,
+    rule: CleanupRule,
     probe: State<'_, GitProbe>,
 ) -> AppResult<Vec<String>> {
     probe.require().await?;
-    blocking(move || cleanup(Path::new(&root), &worktrees, merged_only)).await
+    blocking(move || cleanup(Path::new(&root), &worktrees, rule)).await
 }
 
 #[tauri::command]
@@ -1054,6 +1092,7 @@ pub async fn worktree_list(
     app: AppHandle,
     root: String,
     location: Option<String>,
+    with_size: bool,
     probe: State<'_, GitProbe>,
 ) -> AppResult<Vec<WorktreeEntry>> {
     probe.require().await?;
@@ -1062,7 +1101,7 @@ pub async fn worktree_list(
     if !managed.contains(&chosen) {
         managed.push(chosen);
     }
-    blocking(move || list(Path::new(&root), &managed)).await
+    blocking(move || list(Path::new(&root), &managed, with_size)).await
 }
 
 #[cfg(test)]
@@ -1393,13 +1432,13 @@ mod tests {
                 elsewhere.to_str().unwrap(),
             ],
         );
-        let entries = list(&root, &[dir.path().join("worktrees")]).unwrap();
+        let entries = list(&root, &[dir.path().join("worktrees")], true).unwrap();
         assert_eq!(entries.len(), 1);
         assert_eq!(entries[0].branch.as_deref(), Some("mood/one"));
         assert!(entries[0].merged);
-        assert!(entries[0].size > 0);
+        assert!(entries[0].size.is_some_and(|size| size > 0));
         fs::remove_dir_all(&made.path).unwrap();
-        let entries = list(&root, &[dir.path().join("worktrees")]).unwrap();
+        let entries = list(&root, &[dir.path().join("worktrees")], true).unwrap();
         assert!(entries[0].missing);
     }
 
@@ -1545,7 +1584,7 @@ mod tests {
             .map(|made| made.root.clone())
             .collect();
 
-        let removed = cleanup(&root, &all, true).unwrap();
+        let removed = cleanup(&root, &all, CleanupRule::Merged).unwrap();
 
         assert_eq!(removed, vec![landed.root.clone()]);
         assert!(!Path::new(&landed.root).exists());
@@ -1556,8 +1595,74 @@ mod tests {
             &["rev-parse", "--verify", "--quiet", "refs/heads/mood/landed"]
         ));
 
-        let removed = cleanup(&root, &all, false).unwrap();
+        let removed = cleanup(&root, &all, CleanupRule::Clean).unwrap();
         assert_eq!(removed, vec![fresh.root.clone()]);
         assert!(Path::new(&dirty.root).is_dir());
+    }
+
+    #[test]
+    fn cleanup_keeps_a_worktree_whose_commits_are_nowhere_else() {
+        let (dir, root) = repo();
+        let remote = dir.path().join("remote.git");
+        sh(
+            dir.path(),
+            &[
+                "init",
+                "-q",
+                "--bare",
+                "--object-format=sha256",
+                "remote.git",
+            ],
+        );
+        sh(
+            &root,
+            &["remote", "add", "origin", &remote.to_string_lossy()],
+        );
+        let made: Vec<CreatedWorktree> = ["fresh", "pushed", "ahead", "squashed"]
+            .iter()
+            .map(|name| {
+                let branch = format!("mood/{name}");
+                create(&root, &top(&dir, name), &branch, "main").unwrap()
+            })
+            .collect();
+        for tree in &made[1..] {
+            let path = PathBuf::from(&tree.path);
+            let file = format!("{}.txt", tree.branch.replace('/', "-"));
+            fs::write(path.join(file), "x\n").unwrap();
+            sh(&path, &["add", "-A"]);
+            sh(&path, &["commit", "-q", "-m", "work"]);
+        }
+        sh(&root, &["push", "-q", "origin", "mood/pushed"]);
+        let squashed = &made[3];
+        merge(
+            &root,
+            Path::new(&squashed.path),
+            &squashed.branch,
+            "main",
+            true,
+            "Land",
+        )
+        .unwrap();
+
+        let entries = list(&root, &[dir.path().join("worktrees")], false).unwrap();
+        let counts: Vec<u32> = made
+            .iter()
+            .map(|tree| {
+                let entry = entries
+                    .iter()
+                    .find(|entry| entry.branch.as_deref() == Some(tree.branch.as_str()));
+                entry.unwrap().unpushed
+            })
+            .collect();
+        assert_eq!(counts, vec![0, 0, 1, 0]);
+        assert!(entries.iter().all(|entry| entry.size.is_none()));
+
+        let all: Vec<String> = made.iter().map(|tree| tree.root.clone()).collect();
+        let removed = cleanup(&root, &all, CleanupRule::Pushed).unwrap();
+        assert_eq!(
+            removed,
+            vec![all[0].clone(), all[1].clone(), all[3].clone()]
+        );
+        assert!(Path::new(&all[2]).is_dir());
     }
 }

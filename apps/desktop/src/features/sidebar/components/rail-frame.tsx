@@ -1,5 +1,5 @@
 import { useLingui } from '@lingui/react/macro'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { RAIL_WIDTH, RAIL_WIDTH_STEP, railWidthLimit } from '@/features/shell/rail-width'
 import { useLayout } from '@/features/shell/store'
 import { cn } from '@/lib/utils'
@@ -15,6 +15,15 @@ export const RailFrame = ({ pageMin, children }: RailFrameProps) => {
   const asideRef = useRef<HTMLElement>(null)
   const dragRef = useRef<{ x: number; width: number } | null>(null)
   const [isDragging, setIsDragging] = useState(false)
+  const [shown, setShown] = useState(width)
+
+  useEffect(() => {
+    const aside = asideRef.current
+    if (!aside) return
+    const observer = new ResizeObserver(() => setShown(aside.offsetWidth))
+    observer.observe(aside)
+    return () => observer.disconnect()
+  }, [])
 
   const resizeTo = (next: number) => {
     const available = asideRef.current?.parentElement?.clientWidth
@@ -67,7 +76,7 @@ export const RailFrame = ({ pageMin, children }: RailFrameProps) => {
         tabIndex={0}
         aria-orientation='vertical'
         aria-label={t`Resize the sidebar`}
-        aria-valuenow={width}
+        aria-valuenow={shown}
         aria-valuemin={RAIL_WIDTH.min}
         aria-valuemax={RAIL_WIDTH.max}
         onPointerDown={handlePointerDown}

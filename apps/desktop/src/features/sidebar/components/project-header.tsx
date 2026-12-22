@@ -72,7 +72,7 @@ export const ProjectHeader = ({ group, isCollapsed }: ProjectHeaderProps) => {
           {group.active.length}
         </span>
       ) : null}
-      <div className='relative hidden items-center gap-0.5 group-focus-within/project:flex group-hover/project:flex group-has-data-[state=open]/project:flex'>
+      <div className='relative hidden items-center gap-0.5 group-focus-within/project:flex group-hover/project:flex has-[[aria-haspopup=menu][aria-expanded=true]]:flex'>
         <IconTooltip label={newThreadLabel}>
           <button
             type='button'

@@ -1,11 +1,13 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useMemo } from 'react'
+import { useShallow } from 'zustand/react/shallow'
+import { memo, useMemo } from 'react'
 import { StatusRing } from '@/components/status-ring'
 import { useEnvironments } from '@/features/environments/store'
 import { withEnvironment } from '@/features/environments/utils'
-import { useInbox } from '@/features/inbox/utils'
+import { waitingProjects } from '@/features/inbox/sections'
 import { useSettingsPage } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { useApprovals, useQuestions } from '@/features/threads/store'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { hiddenProjects } from '@/features/workspace/hidden'
 import { useWorkspace } from '@/features/workspace/store'
@@ -22,14 +24,19 @@ export const HiddenProjects = ({ now }: { now: number }) => {
   return hidden.length === 0 ? null : <HiddenSection projects={hidden} now={now} />
 }
 
+const useWaitingProjects = (projects: Array<Project>, now: number) => {
+  const approvals = useApprovals((state) => state.byThread)
+  const questions = useQuestions((state) => state.byThread)
+  const ids = useMemo(() => projects.map((project) => project.id), [projects])
+  return useWorkspace(useShallow((state) => waitingProjects(ids, state.threads, approvals, questions, now)))
+}
+
 const HiddenSection = ({ projects, now }: { projects: Array<Project>; now: number }) => {
   const { t } = useLingui()
   const isOpen = useRail((state) => state.hiddenOpen)
   const toggleHidden = useRail((state) => state.toggleHidden)
-  const inbox = useInbox(now)
+  const waiting = useWaitingProjects(projects, now)
 
-  const waiting = new Set(inbox.needsYou.map((entry) => entry.thread.projectId))
-  const needsYou = projects.some((project) => waiting.has(project.id))
   const count = projects.length
   return (
     <section
@@ -49,12 +56,12 @@ const HiddenSection = ({ projects, now }: { projects: Array<Project>; now: numbe
         <span className='min-w-0 flex-1 truncate text-left'>
           <Trans>Hidden projects ({count})</Trans>
         </span>
-        {needsYou ? <StatusRing state='needsYou' /> : null}
+        {waiting.length > 0 ? <StatusRing state='needsYou' /> : null}
       </button>
       {isOpen ? (
         <div className='flex min-h-0 flex-col gap-px overflow-y-auto overscroll-contain'>
           {projects.map((project) => (
-            <HiddenProjectRow key={project.id} project={project} needsYou={waiting.has(project.id)} />
+            <HiddenProjectRow key={project.id} project={project} needsYou={waiting.includes(project.id)} />
           ))}
         </div>
       ) : null}
@@ -62,7 +69,7 @@ const HiddenSection = ({ projects, now }: { projects: Array<Project>; now: numbe
   )
 }
 
-const HiddenProjectRow = ({ project, needsYou }: { project: Project; needsYou: boolean }) => {
+const HiddenProjectRow = memo(({ project, needsYou }: { project: Project; needsYou: boolean }) => {
   const { t } = useLingui()
   const environments = useEnvironments((state) => state.environments)
   const openProject = useSettingsPage((state) => state.openProject)
@@ -93,4 +100,6 @@ const HiddenProjectRow = ({ project, needsYou }: { project: Project; needsYou: b
       {needsYou ? <StatusRing state='needsYou' className='pointer-events-none' /> : null}
     </div>
   )
-}
+})
+
+HiddenProjectRow.displayName = 'HiddenProjectRow'

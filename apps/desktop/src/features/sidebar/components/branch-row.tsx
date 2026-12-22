@@ -2,13 +2,8 @@ import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { memo, useEffect, useState } from 'react'
 import { StatusRing } from '@/components/status-ring'
-import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuItem,
-  ContextMenuSeparator,
-  ContextMenuTrigger
-} from '@/components/ui/context-menu'
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { revealInFinder } from '@/features/files/utils'
 import { useNewThread } from '@/features/new-thread/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
@@ -21,6 +16,7 @@ import { cn } from '@/lib/utils'
 import {
   CheckIcon,
   ChevronRightIcon,
+  EllipsisIcon,
   FolderOpenIcon,
   GitBranchIcon,
   HouseIcon,
@@ -32,6 +28,8 @@ import { useRail } from '../store'
 import { summaryRing } from '../tree'
 import type { BranchNode } from '../tree'
 import { copyToClipboard, openTerminalAt } from '../utils'
+import { CONTEXT_PARTS, DROPDOWN_PARTS } from './menu-parts'
+import type { MenuParts } from './menu-parts'
 import { RailThreadRow } from './rail-thread-row'
 
 type BranchGroupProps = { node: BranchNode; project: Project; now: number }
@@ -82,7 +80,6 @@ const BranchRow = ({ node, project, isFolded }: BranchRowProps) => {
   const { t } = useLingui()
   const toggleBranch = useRail((state) => state.toggleBranch)
   const openNewThread = useNewThread((state) => state.open)
-  const openWorktreeDialog = useWorktreeDialog((state) => state.open)
   const approvals = useApprovals((state) => state.byThread)
   const questions = useQuestions((state) => state.byThread)
 
@@ -95,15 +92,6 @@ const BranchRow = ({ node, project, isFolded }: BranchRowProps) => {
   const handleNewThread = () =>
     openNewThread(project.id, null, worktree ? { kind: 'existing', worktree } : { kind: 'checkout' })
 
-  const handleSettleAll = () => {
-    for (const thread of threads) settleThread(thread.id, true)
-  }
-
-  const handleRemove = () => {
-    const owner = threads.find((thread) => thread.worktree?.path === worktree?.path)
-    if (owner) openWorktreeDialog({ kind: 'delete', threadId: owner.id })
-  }
-
   const branch = worktree ? worktree.branch : homeBranch
   const label = branch ?? t`Project folder`
   const count = threads.length
@@ -112,11 +100,11 @@ const BranchRow = ({ node, project, isFolded }: BranchRowProps) => {
     (threadId) => (approvals[threadId]?.length ?? 0) + (questions[threadId]?.length ?? 0) > 0
   )
   const threadCount = plural(count, { one: '# thread', other: '# threads' })
-  const folder = worktree ? worktree.path : project.path
   // Another computer starts threads in its own project folder only.
   const canStartHere = isLocal || worktree === null
   const newThreadLabel = worktree ? t`New thread in this worktree` : t`New thread in the project folder`
   const Icon = worktree ? GitBranchIcon : HouseIcon
+  const menu = { node, project, branch, canStartHere, onNewThread: handleNewThread }
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild>
@@ -138,15 +126,27 @@ const BranchRow = ({ node, project, isFolded }: BranchRowProps) => {
           />
           <Icon aria-hidden className='pointer-events-none size-3.5 shrink-0 text-muted-foreground' />
           <span className='pointer-events-none min-w-0 flex-1 truncate font-mono text-[12px]'>{label}</span>
-          {canStartHere ? (
-            <div className='relative hidden items-center group-focus-within/branch:flex group-hover/branch:flex group-data-[state=open]/branch:flex'>
+          <div className='relative hidden items-center gap-0.5 group-focus-within/branch:flex group-hover/branch:flex group-data-[state=open]/branch:flex has-[[aria-haspopup=menu][aria-expanded=true]]:flex'>
+            {canStartHere ? (
               <IconTooltip label={newThreadLabel}>
                 <button type='button' aria-label={newThreadLabel} onClick={handleNewThread} className='icon-action'>
                   <PlusIcon />
                 </button>
               </IconTooltip>
-            </div>
-          ) : null}
+            ) : null}
+            <DropdownMenu>
+              <IconTooltip label={t`Branch options`}>
+                <DropdownMenuTrigger asChild>
+                  <button type='button' aria-label={t`${label} options`} className='icon-action'>
+                    <EllipsisIcon />
+                  </button>
+                </DropdownMenuTrigger>
+              </IconTooltip>
+              <DropdownMenuContent align='start' side='right' className='min-w-52'>
+                <BranchMenuItems parts={DROPDOWN_PARTS} {...menu} />
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
           <span aria-hidden className='pointer-events-none font-mono text-[11px] text-muted-foreground tabular-nums'>
             {count}
           </span>
@@ -154,38 +154,82 @@ const BranchRow = ({ node, project, isFolded }: BranchRowProps) => {
         </div>
       </ContextMenuTrigger>
       <ContextMenuContent className='min-w-52'>
-        <ContextMenuItem disabled={!canStartHere} onSelect={handleNewThread}>
+        <BranchMenuItems parts={CONTEXT_PARTS} {...menu} />
+      </ContextMenuContent>
+    </ContextMenu>
+  )
+}
+
+type BranchMenuItemsProps = {
+  parts: MenuParts
+  node: BranchNode
+  project: Project
+  branch: string | null
+  canStartHere: boolean
+  onNewThread: () => void
+}
+
+const BranchMenuItems = ({
+  parts: { Group, Item, Separator },
+  node: { worktree, rows },
+  project,
+  branch,
+  canStartHere,
+  onNewThread
+}: BranchMenuItemsProps) => {
+  const { t } = useLingui()
+  const openWorktreeDialog = useWorktreeDialog((state) => state.open)
+
+  const handleSettleAll = () => {
+    for (const { thread } of rows) settleThread(thread.id, true)
+  }
+
+  const handleRemove = () => {
+    const owner = rows.find(({ thread }) => thread.worktree?.path === worktree?.path)
+    if (owner) openWorktreeDialog({ kind: 'delete', threadId: owner.thread.id })
+  }
+
+  const isLocal = project.environmentId === undefined
+  const folder = worktree ? worktree.path : project.path
+  return (
+    <>
+      <Group>
+        <Item disabled={!canStartHere} onSelect={onNewThread}>
           <PlusIcon />
           <Trans>New thread here</Trans>
-        </ContextMenuItem>
-        <ContextMenuSeparator />
-        <ContextMenuItem disabled={!isLocal} onSelect={() => openTerminalAt(folder, worktree ? folder : project.id)}>
+        </Item>
+      </Group>
+      <Separator />
+      <Group>
+        <Item disabled={!isLocal} onSelect={() => openTerminalAt(folder, worktree ? folder : project.id)}>
           <SquareTerminalIcon />
           <Trans>Open in terminal</Trans>
-        </ContextMenuItem>
-        <ContextMenuItem disabled={!isLocal} onSelect={() => revealInFinder(folder)}>
+        </Item>
+        <Item disabled={!isLocal} onSelect={() => revealInFinder(folder)}>
           <FolderOpenIcon />
           <Trans>Reveal in Finder</Trans>
-        </ContextMenuItem>
-        <ContextMenuItem
+        </Item>
+        <Item
           disabled={branch === null}
           onSelect={() => branch !== null && void copyToClipboard(branch, t`Branch name`)}
         >
           <GitBranchIcon />
           <Trans>Copy branch name</Trans>
-        </ContextMenuItem>
-        <ContextMenuSeparator />
-        <ContextMenuItem onSelect={handleSettleAll}>
+        </Item>
+      </Group>
+      <Separator />
+      <Group>
+        <Item onSelect={handleSettleAll}>
           <CheckIcon />
           <Trans>Settle all threads</Trans>
-        </ContextMenuItem>
+        </Item>
         {worktree && isLocal ? (
-          <ContextMenuItem variant='destructive' onSelect={handleRemove}>
+          <Item variant='destructive' onSelect={handleRemove}>
             <Trash2Icon />
             <Trans>Remove worktree…</Trans>
-          </ContextMenuItem>
+          </Item>
         ) : null}
-      </ContextMenuContent>
-    </ContextMenu>
+      </Group>
+    </>
   )
 }

@@ -1,17 +1,19 @@
 import type { Thread, ThreadParent, ThreadResultItem } from '@/features/workspace/types'
 import { AUTO_CLOSE_MS, FAILURE_GRACE_MS } from './constants'
 import { dependencyState, openQuestionsOf } from './states'
-import { childrenOf, isBusy } from './views'
+import { childrenOf, isActive } from './views'
 
 type BlockedBy = NonNullable<ThreadParent['blockedBy']>
 
 export type NextSteps = {
   start: Array<string>
   block: Array<{ id: string; blockedBy: BlockedBy }>
-  // Marked as waiting or blocked, but the user already sent it a prompt or emptied its queue.
+  // Marked as waiting or blocked, but the user already sent it a prompt.
   clear: Array<string>
   // Waiting under a parent that is gone, so nobody would ever get the result.
   cancel: Array<string>
+  // The user removed its prompt, so it has nothing to start with.
+  emptied: Array<string>
   recheckAt: number | null
 }
 
@@ -19,18 +21,22 @@ const isGone = (parent: Thread | undefined) => !parent || parent.archivedAt !== 
 
 // Waiting sub-threads start oldest first, once their dependencies completed and as the cap leaves room.
 export const nextSteps = (threads: ReadonlyArray<Thread>, maxRunning: number, now: number): NextSteps => {
-  const steps: NextSteps = { start: [], block: [], clear: [], cancel: [], recheckAt: null }
+  const steps: NextSteps = { start: [], block: [], clear: [], cancel: [], emptied: [], recheckAt: null }
   const byId = new Map(threads.map((thread) => [thread.id, thread]))
   const ready = new Map<string, Array<Thread>>()
   for (const child of threads) {
     if (child.parent?.blockedBy && child.turnStartedAt !== null) steps.clear.push(child.id)
     if (!child.parent?.waiting) continue
-    if (child.turnStartedAt !== null || child.queue.length === 0) {
+    if (child.turnStartedAt !== null) {
       steps.clear.push(child.id)
       continue
     }
     if (isGone(byId.get(child.parent.threadId))) {
       steps.cancel.push(child.id)
+      continue
+    }
+    if (child.queue.length === 0) {
+      steps.emptied.push(child.id)
       continue
     }
     const dependencies = (child.parent.dependsOn ?? []).map((id) => {
@@ -80,7 +86,7 @@ export const withDescendants = (threads: ReadonlyArray<Thread>, id: string): Arr
 }
 
 export const liveChildren = (threads: ReadonlyArray<Thread>, parentId: string) =>
-  childrenOf(threads, parentId).filter((child) => withDescendants(threads, child.id).some(isBusy))
+  childrenOf(threads, parentId).filter((child) => withDescendants(threads, child.id).some(isActive))
 
 // Compares two moments, so a prompt the user sends later to a sub-thread of an archived parent is left alone.
 export const orphanedNow = (threads: ReadonlyArray<Thread>, before: ReadonlyArray<Thread>): Array<string> => {
@@ -91,7 +97,7 @@ export const orphanedNow = (threads: ReadonlyArray<Thread>, before: ReadonlyArra
   if (left.size === 0) return []
   return threads
     .filter((thread) => thread.parent && left.has(thread.parent.threadId))
-    .filter((thread) => withDescendants(threads, thread.id).some(isBusy))
+    .filter((thread) => withDescendants(threads, thread.id).some(isActive))
     .map((thread) => thread.id)
 }
 
@@ -110,9 +116,14 @@ export const autoCloseAt = (
   const { parent, lastTurnEndedAt } = thread
   if (!parent || parent.keepOpen || lastTurnEndedAt === null) return null
   if (thread.settledAt !== null || thread.archivedAt !== null || thread.pinnedAt !== null) return null
-  if (isBusy(thread) || hasOpenRequest || thread.queue.length > 0 || thread.limit?.resumeAt != null) return null
-  if (openQuestionsOf(threads, thread).length > 0) return null
-  if (withDescendants(threads, thread.id).some(isBusy)) return null
+  if (hasOpenRequest || thread.queue.length > 0 || openQuestionsOf(threads, thread).length > 0) return null
+  if (withDescendants(threads, thread.id).some(isActive)) return null
+  // Settling hides a card or draft that waits for the user, and ending the process kills its own subagents.
+  if (
+    thread.items.some((item) => item.kind === 'handoff' || (item.kind === 'threadHandoff' && item.status === 'asking'))
+  )
+    return null
+  if (thread.subThreads.some((sub) => sub.kind === 'subagent' && sub.status === 'running')) return null
   const result = threads
     .find((candidate) => candidate.id === parent.threadId)
     ?.items.findLast((item): item is ThreadResultItem => item.kind === 'threadResult' && item.threadId === thread.id)

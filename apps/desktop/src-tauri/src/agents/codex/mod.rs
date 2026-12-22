@@ -441,13 +441,10 @@ fn ask_approval(
         }
         _ => (
             approval::codex_command_detail(params),
-            approval::codex_command_facts(params),
+            approval::codex_command_facts(params, &route.ledger.lock().roots),
         ),
     };
-    let request_id = match id {
-        Value::String(text) => text.clone(),
-        other => other.to_string(),
-    };
+    let request_id = approval::unique_request_id(id);
     route.ledger.lock().approvals.insert(
         request_id.clone(),
         PendingApproval {
@@ -494,10 +491,7 @@ fn ask_question(
     else {
         return false;
     };
-    let request_id = match id {
-        Value::String(text) => text.clone(),
-        other => other.to_string(),
-    };
+    let request_id = approval::unique_request_id(id);
     let reply = {
         let id = id.clone();
         let params = params.clone();

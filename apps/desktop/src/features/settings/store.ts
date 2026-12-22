@@ -13,6 +13,7 @@ import {
   NEW_THREAD_PROJECT,
   SETTINGS_SECTIONS
 } from './constants'
+import { DEFAULT_THREAD_TREE } from './options'
 import type { Settings, SettingsSection } from './types'
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -34,6 +35,7 @@ export const DEFAULT_SETTINGS: Settings = {
   keepAwake: false,
   sidebarItems: [...DEFAULT_SIDEBAR_ITEMS],
   threadTimes: 'relative',
+  ...DEFAULT_THREAD_TREE,
   timeFormat: 'system',
   language: 'system',
   theme: 'theme',

@@ -132,4 +132,14 @@ describe('autoCloseAt', () => {
     const below = aSub('b', { parent: link({ threadId: 'a' }), turnStartedAt: T0 })
     expect(closeAt({}, FREE, parent, [below])).toBeNull()
   })
+
+  it('never closes over a card or draft that waits for the user, or over running subagents', () => {
+    const card = { id: 'h', kind: 'threadHandoff' as const, targetId: null, title: 'x', text: 'x', sentTo: null }
+    expect(closeAt({ items: [{ ...card, status: 'asking' }] })).toBeNull()
+    expect(closeAt({ items: [{ ...card, status: 'declined' }] })).not.toBeNull()
+    expect(closeAt({ items: [{ id: 'd', kind: 'handoff', text: 'x', target: 'Codex', sendAt: null }] })).toBeNull()
+    const helper = { id: 's', kind: 'subagent' as const, title: 's', description: 's', createdAt: T0, items: [] }
+    expect(closeAt({ subThreads: [{ ...helper, status: 'running' }] })).toBeNull()
+    expect(closeAt({ subThreads: [{ ...helper, status: 'done' }] })).not.toBeNull()
+  })
 })

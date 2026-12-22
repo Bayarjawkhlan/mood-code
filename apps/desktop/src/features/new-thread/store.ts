@@ -1,5 +1,6 @@
 import { create } from 'zustand'
 import type { ProjectChoice } from '@/features/workspace/types'
+import type { WorkspaceChoice } from '@/features/worktrees/types'
 
 type NewThreadStore = {
   isOpen: boolean
@@ -7,7 +8,9 @@ type NewThreadStore = {
   project: ProjectChoice | null
   // Typed into the prompt, not sent, when the dialog opens (a thread from a GitHub issue).
   prompt: string | null
-  open: (project?: ProjectChoice | null, prompt?: string | null) => void
+  // Where the thread starts when it is opened from a branch row or a thread; null follows the project's default.
+  workspace: WorkspaceChoice | null
+  open: (project?: ProjectChoice | null, prompt?: string | null, workspace?: WorkspaceChoice | null) => void
   close: () => void
   setProject: (project: ProjectChoice) => void
 }
@@ -16,7 +19,8 @@ export const useNewThread = create<NewThreadStore>()((set) => ({
   isOpen: false,
   project: null,
   prompt: null,
-  open: (project = null, prompt = null) => set({ isOpen: true, project, prompt }),
+  workspace: null,
+  open: (project = null, prompt = null, workspace = null) => set({ isOpen: true, project, prompt, workspace }),
   close: () => set({ isOpen: false }),
   setProject: (project) => set({ project })
 }))

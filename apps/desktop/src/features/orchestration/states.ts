@@ -2,7 +2,7 @@ import type { PendingApproval } from '@/features/threads/types'
 import type { Thread, ThreadQuestionItem, ThreadReport } from '@/features/workspace/types'
 import type { DependencyState } from '@/lib/ipc'
 import { FAILURE_GRACE_MS, MAX_STATE_DETAIL_CHARS } from './constants'
-import { childrenOf, clip, isBusy } from './views'
+import { childrenOf, clip, continuesLater, isBusy } from './views'
 
 export const openQuestionsOf = (
   threads: ReadonlyArray<Thread>,
@@ -15,9 +15,6 @@ export const openQuestionsOf = (
       item.kind === 'threadQuestion' && item.threadId === thread.id && item.answer === null && item.closed === undefined
   )
 }
-
-const continuesLater = (thread: Thread) =>
-  thread.limit?.resumeAt != null || thread.items.some((item) => item.kind === 'handoff' && item.sendAt !== null)
 
 export const dependencyState = (
   dependency: Thread | undefined,

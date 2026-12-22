@@ -42,8 +42,10 @@ export const parseRemotePath = (path: string): RemotePath | null => {
   }
 }
 
-export const toLocalProject = (environmentId: string, remote: Project): Project => ({
+// `hiddenAt` is this Mac's own choice; what the other computer hides in its sidebar stays its own.
+export const toLocalProject = (environmentId: string, remote: Project, hiddenAt?: number): Project => ({
   ...remote,
+  hiddenAt,
   id: remoteKey(environmentId, remote.id) as ProjectId,
   path: remoteRoot(environmentId, remote.id),
   remotePath: remote.path,

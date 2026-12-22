@@ -138,8 +138,29 @@ export const parseThreadParent = (raw: unknown): { parent?: ThreadParent } => {
 export const isBusy = (thread: Pick<Thread, 'turnStartedAt' | 'parent'>) =>
   thread.turnStartedAt !== null || thread.parent?.waiting === true
 
+// It ended its turn, and a usage limit's reset or a hand-off to another account starts it again by itself.
+export const continuesLater = (thread: Pick<Thread, 'limit' | 'items'>) =>
+  thread.limit?.resumeAt != null || thread.items.some((item) => item.kind === 'handoff' && item.sendAt !== null)
+
+export const isActive = (thread: Pick<Thread, 'turnStartedAt' | 'parent' | 'limit' | 'items'>) =>
+  isBusy(thread) || continuesLater(thread)
+
 export const didNotComplete = (thread: Pick<Thread, 'parent' | 'report'>) =>
   thread.parent?.blockedBy !== undefined || (thread.report !== undefined && thread.report.status !== 'completed')
+
+let busyCounts: { threads: ReadonlyArray<Thread>; counts: ReadonlyMap<string, number> } | null = null
+
+// Every row of the rail asks on every reply token, so the count is made once per version of the list.
+export const busySubThreads = (threads: ReadonlyArray<Thread>) => {
+  if (busyCounts?.threads === threads) return busyCounts.counts
+  const counts = new Map<string, number>()
+  for (const thread of threads) {
+    if (thread.parent && isBusy(thread))
+      counts.set(thread.parent.threadId, (counts.get(thread.parent.threadId) ?? 0) + 1)
+  }
+  busyCounts = { threads, counts }
+  return counts
+}
 
 export const childrenOf = (threads: ReadonlyArray<Thread>, parentId: string) =>
   threads.filter((thread) => thread.parent?.threadId === parentId)

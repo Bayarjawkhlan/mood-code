@@ -218,9 +218,10 @@ gets them, because its server is shared by every thread on the instance. Only `t
 the CLI; `thread_handoff` asks on a card in the app.
 
 `thread_approve` answers a sub-thread's permission request for its parent's agent. `orchestration/policy.rs` decides,
-from the facts each adapter gives in `agents/approval.rs` when it raises the request: a request without its exact text, or
-one that writes protected files, runs elevated, asks the user to decide or only offers "always", stays with the user. A
-new adapter must fill in these facts.
+from the facts each adapter gives in `agents/approval.rs` when it raises the request. A coordinator may allow only a
+command or file change whose every input field, path and word the app knows and checked, whatever the tool is called;
+everything else is `NotUnderstood` and stays with the user. So do protected files, elevated commands and requests that
+only offer "always". A new adapter must fill in these facts and make its request ids with `unique_request_id`.
 
 ## Changing a parser
 

@@ -20,6 +20,7 @@ import { formattingLocale } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import { sliceWhole } from '@/lib/utils'
 import { NO_PROJECT, PROJECT_COLORS, PROJECT_INITIALS_MAX, SNOOZE_UNITS, WEEKDAYS } from './constants'
+import { lastActivityAt, listOrderAt, threadBucket } from './order'
 import { projectIdOfKey, useProjectIcons, useWorkspace, worktreeOfKey } from './store'
 import type {
   ActiveLocation,
@@ -33,16 +34,10 @@ import type {
   SnoozeDay,
   SnoozePreset,
   SnoozeUnit,
-  Thread,
-  ThreadBucket
+  Thread
 } from './types'
 
-export const threadBucket = (thread: Thread, now: number): ThreadBucket => {
-  if (thread.archivedAt !== null) return 'archived'
-  if (thread.settledAt !== null) return 'settled'
-  if (thread.snoozedUntil !== null && thread.snoozedUntil > now) return 'snoozed'
-  return 'active'
-}
+export { lastActivityAt, listOrderAt, threadBucket }
 
 export const titleFromPrompt = (prompt: string) => {
   const line = prompt.trim().split('\n')[0] ?? ''
@@ -64,10 +59,6 @@ export const formatDuration = (ms: number) => {
   const restMinutes = minutes % 60
   return t`${hours}h ${restMinutes}m`
 }
-
-export const lastActivityAt = (thread: Thread) => thread.lastTurnEndedAt ?? thread.updatedAt
-
-export const listOrderAt = (thread: Thread) => thread.turnStartedAt ?? lastActivityAt(thread)
 
 const MINUTE_MS = 60_000
 

@@ -54,6 +54,7 @@ import {
   WORKTREE_INACTIVE_DAYS
 } from './constants'
 import { parseFallbackChain } from './fallback-chain'
+import { optionOr, parseThreadTree } from './options'
 import { DEFAULT_SETTINGS, useSettings } from './store'
 import type { CommitAgent, Settings, SettingsField, SettingsRowDef, SettingsSection, SettingsSectionDef } from './types'
 
@@ -196,9 +197,6 @@ export const parseAccess = (value: unknown): Access | null => {
   return legacy ?? ACCESS_OPTIONS.find((option) => option.id === value)?.id ?? null
 }
 
-const optionOr = <T extends string>(value: unknown, options: ReadonlyArray<{ id: T }>, fallback: T): T =>
-  options.find((option) => option.id === value)?.id ?? fallback
-
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/
 
 const parseSnoozePreset = (raw: unknown): SnoozePreset | null => {
@@ -267,6 +265,7 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
           timeFormat: optionOr(stored.timeFormat, TIME_FORMAT_OPTIONS, timeFormat)
         }
       : { threadTimes: stored.timeFormat === 'system' ? ('clock' as const) : threadTimes, timeFormat }),
+    ...parseThreadTree(stored),
     language: optionOr(stored.language, LANGUAGE_OPTIONS, language),
     chatWidth: optionOr(stored.chatWidth, CHAT_WIDTH_OPTIONS, chatWidth),
     sendWith: optionOr(stored.sendWith, SEND_WITH_OPTIONS, sendWith),

@@ -82,7 +82,10 @@ export type PrOptions = {
 
 export type CreatedWorktree = { path: string; root: string; branch: string; copied: Array<string> }
 
-export type WorktreeState = { exists: boolean; uncommitted: number; unmerged: number | null }
+// Files git ignores that only the worktree has. Not `complete` means the check hit a limit, so there may be more.
+export type IgnoredFiles = { count: number; complete: boolean }
+
+export type WorktreeState = { exists: boolean; uncommitted: number; unmerged: number | null; ignored: IgnoredFiles }
 
 export type WorktreeMergeResult = { base: string; commit: string }
 
@@ -197,8 +200,20 @@ export type WorktreeEntry = {
   missing: boolean
   merged: boolean
   uncommitted: number
-  size: number
+  // Commits that exist on no remote and not in the default branch.
+  unpushed: number
+  ignored: IgnoredFiles
+  // Null when the list was asked for without sizes.
+  size: number | null
 }
+
+// `merged` also needs the branch merged into the default one, `pushed` that no commit exists only here.
+export type WorktreeCleanupRule = 'clean' | 'merged' | 'pushed'
+
+export type WorktreeCleanup =
+  | { kind: 'removed' | 'missing' | 'uncommitted' | 'notMerged' | 'unpushed' }
+  | { kind: 'ignoredFiles'; ignored: IgnoredFiles }
+
 // `added` and `removed` are null for binary files.
 type GitFileStat = { path: string; added: number | null; removed: number | null }
 // `remote` is where a push without an upstream goes.
@@ -1578,9 +1593,10 @@ export const ipc = {
   worktreeCreate: (root: string, projectId: string, branch: string, base: string, options: WorktreeOptions) =>
     invoke<CreatedWorktree>('worktree_create', { root, projectId, branch, base, options }),
   // Returns the worktrees removed; one with uncommitted changes is skipped, and branches are kept.
-  worktreeCleanup: (root: string, worktrees: Array<string>, mergedOnly: boolean) =>
-    invoke<Array<string>>('worktree_cleanup', { root, worktrees, mergedOnly }),
-  worktreeState: (path: string, base: string | null) => invoke<WorktreeState>('worktree_state', { path, base }),
+  worktreeCleanup: (root: string, path: string, rule: WorktreeCleanupRule) =>
+    invoke<WorktreeCleanup>('worktree_cleanup', { root, path, rule }),
+  worktreeState: (root: string, path: string, base: string | null) =>
+    invoke<WorktreeState>('worktree_state', { root, path, base }),
   // A worktree for a sub-thread from a snapshot of its parent's folder, uncommitted and untracked work included.
   worktreeFromParent: (
     parent: string,
@@ -1598,7 +1614,9 @@ export const ipc = {
   // Without `force` a worktree with uncommitted changes is refused; the branch goes only when it is merged.
   worktreeRemove: (root: string, path: string, branch: string | null, base: string | null, force: boolean) =>
     invoke<{ branchDeleted: boolean }>('worktree_remove', { root, path, branch, base, force }),
-  worktreeList: (root: string, location: string) => invoke<Array<WorktreeEntry>>('worktree_list', { root, location }),
+  // `withSize` walks every file of each worktree, which is slow with a `node_modules` in it.
+  worktreeList: (root: string, location: string, withSize: boolean) =>
+    invoke<Array<WorktreeEntry>>('worktree_list', { root, location, withSize }),
   // `owner/repo` of the project's GitHub remote (origin first), or null.
   issuesRepo: (root: string) => invoke<string | null>('issues_repo', { root }),
   gitToolStatus: (force: boolean) => invoke<GitTool>('git_tool_status', { force }),

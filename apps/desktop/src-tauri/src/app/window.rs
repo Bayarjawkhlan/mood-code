@@ -71,8 +71,11 @@ fn is_hex(value: &str) -> bool {
     })
 }
 
+// A plugin's theme is `plugin-<plugin>--<theme>`, two ids of up to 64 characters each.
+const MAX_THEME_ID: usize = 160;
+
 fn is_name(value: &str, prefix: &str) -> bool {
-    value.len() <= 64
+    value.len() <= MAX_THEME_ID
         && value.strip_prefix(prefix).is_some_and(|rest| {
             !rest.is_empty()
                 && rest
@@ -94,12 +97,16 @@ fn rgb(hex: &str) -> Option<Color> {
 
 // Mirrors userThemeCss in src/features/themes/utils.ts; every name and value is checked before it reaches CSS.
 fn user_theme(state: &serde_json::Value, id: &str) -> Option<Saved> {
-    if !is_name(id, "user-") {
+    let list = if is_name(id, "user-") {
+        "userThemes"
+    } else if is_name(id, "plugin-") {
+        "pluginThemes"
+    } else {
         return None;
-    }
+    };
     let theme = state
         .get("settings")?
-        .get("userThemes")?
+        .get(list)?
         .as_array()?
         .iter()
         .find(|theme| theme.get("id").and_then(serde_json::Value::as_str) == Some(id))?;
@@ -481,5 +488,20 @@ mod tests {
             "id": "user-\"x", "scheme": "dark", "tokens": { "--background": "#000000" }
         }] } });
         assert!(saved_theme(&unsafe_id).is_none());
+    }
+
+    #[test]
+    fn a_plugin_theme_comes_only_from_the_plugin_list() {
+        let id = "plugin-quiet-dark--quiet-dark";
+        let theme = serde_json::json!([{
+            "id": id, "scheme": "dark", "tokens": { "--background": "#101010" }
+        }]);
+        let state = serde_json::json!({ "settings": { "theme": id, "pluginThemes": theme } });
+        assert_eq!(
+            saved_theme(&state).unwrap().background,
+            Color(0x10, 0x10, 0x10, 0xff)
+        );
+        let wrong = serde_json::json!({ "settings": { "theme": id, "userThemes": theme } });
+        assert!(saved_theme(&wrong).is_none());
     }
 }

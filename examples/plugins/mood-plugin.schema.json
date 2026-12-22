@@ -1,0 +1,476 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://raw.githubusercontent.com/bayarjawkhlan/mood-code/main/examples/plugins/mood-plugin.schema.json",
+  "title": "Mood Code plugin",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["manifestVersion", "id", "name", "version", "contributes"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "manifestVersion": {
+      "const": 1
+    },
+    "id": {
+      "$ref": "#/$defs/id",
+      "description": "A name of its own in lowercase letters, digits and dashes.",
+      "minLength": 2
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "version": {
+      "type": "string",
+      "description": "A semantic version such as 1.0.0."
+    },
+    "description": {
+      "type": "string",
+      "maxLength": 300
+    },
+    "author": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "url": {
+          "$ref": "#/$defs/url"
+        }
+      }
+    },
+    "homepage": {
+      "$ref": "#/$defs/url"
+    },
+    "icon": {
+      "$ref": "#/$defs/path",
+      "description": "A png, webp or svg file of at most 256 KB."
+    },
+    "engines": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["moodCode"],
+      "properties": {
+        "moodCode": {
+          "type": "string",
+          "description": "The Mood Code versions it works with, such as >=0.3.0."
+        }
+      }
+    },
+    "permissions": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "enum": ["workspace:read", "workspace:write", "git:read", "threads:read", "composer:write", "notifications"]
+      }
+    },
+    "network": {
+      "type": "array",
+      "description": "The public hosts mood.fetch may reach over https.",
+      "maxItems": 20,
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z0-9-]+(\\.[a-z0-9-]+)+$"
+      }
+    },
+    "programs": {
+      "type": "array",
+      "description": "Command lines the plugin's tools and commands can run.",
+      "maxItems": 50,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "command"],
+        "properties": {
+          "id": {
+            "$ref": "#/$defs/id"
+          },
+          "command": {
+            "$ref": "#/$defs/command"
+          },
+          "allowArgs": {
+            "type": "boolean",
+            "description": "Lets the plugin's tools add arguments."
+          }
+        }
+      }
+    },
+    "contributes": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What the plugin adds.",
+      "required": [],
+      "properties": {
+        "tools": {
+          "type": "array",
+          "description": "Pages in the right sidebar.",
+          "maxItems": 10,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "entry"],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "title": {
+                "$ref": "#/$defs/title"
+              },
+              "icon": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "activity",
+                      "archive",
+                      "bell",
+                      "book-open",
+                      "bookmark",
+                      "box",
+                      "braces",
+                      "bug",
+                      "calendar",
+                      "chart-bar",
+                      "clock",
+                      "cloud",
+                      "code",
+                      "database",
+                      "eye",
+                      "file-text",
+                      "flag",
+                      "flask-conical",
+                      "folder",
+                      "git-branch",
+                      "globe",
+                      "hammer",
+                      "image",
+                      "key",
+                      "layers",
+                      "link",
+                      "list",
+                      "list-todo",
+                      "map",
+                      "message-square",
+                      "package",
+                      "palette",
+                      "puzzle",
+                      "rocket",
+                      "search",
+                      "server",
+                      "shield",
+                      "star",
+                      "terminal",
+                      "zap"
+                    ]
+                  },
+                  {
+                    "$ref": "#/$defs/path"
+                  }
+                ],
+                "description": "A name from the list, or an svg or png file."
+              },
+              "entry": {
+                "$ref": "#/$defs/path",
+                "description": "The tool's HTML page."
+              }
+            }
+          }
+        },
+        "themes": {
+          "type": "array",
+          "description": "VS Code colour themes.",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "kind", "path"],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "title": {
+                "$ref": "#/$defs/title"
+              },
+              "kind": {
+                "enum": ["dark", "light"]
+              },
+              "path": {
+                "$ref": "#/$defs/path"
+              }
+            }
+          }
+        },
+        "iconThemes": {
+          "type": "array",
+          "description": "VS Code file icon themes.",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "path"],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "title": {
+                "$ref": "#/$defs/title"
+              },
+              "path": {
+                "$ref": "#/$defs/path"
+              }
+            }
+          }
+        },
+        "formatters": {
+          "type": "array",
+          "description": "Programs that take a file on stdin and print it formatted.",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "fileTypes", "command"],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "title": {
+                "$ref": "#/$defs/title"
+              },
+              "fileTypes": {
+                "$ref": "#/$defs/fileTypes"
+              },
+              "command": {
+                "$ref": "#/$defs/command"
+              }
+            }
+          }
+        },
+        "languageServers": {
+          "type": "array",
+          "description": "Language servers that speak LSP on stdin and stdout.",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "fileTypes", "languageId", "command"],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "title": {
+                "$ref": "#/$defs/title"
+              },
+              "fileTypes": {
+                "$ref": "#/$defs/fileTypes"
+              },
+              "languageId": {
+                "type": "string",
+                "maxLength": 64
+              },
+              "command": {
+                "$ref": "#/$defs/command"
+              },
+              "install": {
+                "type": "string",
+                "maxLength": 300,
+                "description": "How to get the program, shown when it is missing."
+              }
+            }
+          }
+        },
+        "commands": {
+          "type": "array",
+          "description": "Entries in the command palette.",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "action"],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "title": {
+                "$ref": "#/$defs/title"
+              },
+              "action": {
+                "description": "What the command does.",
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "Opens one of the plugin's tools.",
+                    "required": ["type", "tool"],
+                    "properties": {
+                      "type": {
+                        "const": "openTool"
+                      },
+                      "tool": {
+                        "$ref": "#/$defs/id"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "Puts a prompt in the message box without sending it.",
+                    "required": ["type", "prompt"],
+                    "properties": {
+                      "type": {
+                        "const": "insertPrompt"
+                      },
+                      "prompt": {
+                        "$ref": "#/$defs/id"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "Runs a program and shows its output.",
+                    "required": ["type", "program"],
+                    "properties": {
+                      "type": {
+                        "const": "runProgram"
+                      },
+                      "program": {
+                        "$ref": "#/$defs/id"
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "Opens an https link in the browser.",
+                    "required": ["type", "url"],
+                    "properties": {
+                      "type": {
+                        "const": "openUrl"
+                      },
+                      "url": {
+                        "$ref": "#/$defs/url"
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "keybindings": {
+          "type": "array",
+          "description": "Shortcuts for the plugin's commands.",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["command", "key"],
+            "properties": {
+              "command": {
+                "$ref": "#/$defs/id"
+              },
+              "key": {
+                "type": "string",
+                "description": "Such as Mod+Shift+T."
+              }
+            }
+          }
+        },
+        "statusItems": {
+          "type": "array",
+          "description": "Short texts at the end of a thread's statusline.",
+          "maxItems": 2,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "text"],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "text": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 24
+              },
+              "tool": {
+                "$ref": "#/$defs/id"
+              }
+            }
+          }
+        },
+        "prompts": {
+          "type": "array",
+          "description": "Markdown files that go into the message box.",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "path"],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "title": {
+                "$ref": "#/$defs/title"
+              },
+              "path": {
+                "$ref": "#/$defs/path"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "id": {
+      "type": "string",
+      "maxLength": 64,
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64
+    },
+    "path": {
+      "type": "string",
+      "description": "A path inside the plugin's folder, with / and no ..",
+      "minLength": 1,
+      "maxLength": 512,
+      "pattern": "^(?!/)(?!.*(^|/)\\.\\.(/|$)).+$"
+    },
+    "url": {
+      "type": "string",
+      "maxLength": 2048,
+      "pattern": "^https://"
+    },
+    "command": {
+      "type": "array",
+      "description": "The program and its arguments, without a shell. The program is a name on the PATH or {plugin}/file.",
+      "minItems": 1,
+      "maxItems": 64,
+      "items": {
+        "type": "string",
+        "maxLength": 1024
+      }
+    },
+    "fileTypes": {
+      "type": "array",
+      "description": "Extensions like .sql or file names like Dockerfile.",
+      "minItems": 1,
+      "maxItems": 50,
+      "items": {
+        "type": "string",
+        "maxLength": 64
+      }
+    }
+  }
+}

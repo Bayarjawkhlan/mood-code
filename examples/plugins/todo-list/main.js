@@ -27,6 +27,6 @@ const refresh = async () => {
   }
 }
 
-document.getElementById('refresh').addEventListener('click', refresh)
-mood.on('context', refresh)
-refresh()
+document.getElementById('refresh').addEventListener('click', () => void refresh())
+mood.on('context', () => void refresh())
+void refresh()

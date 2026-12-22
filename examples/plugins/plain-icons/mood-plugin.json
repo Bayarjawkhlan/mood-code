@@ -1,0 +1,20 @@
+{
+  "$schema": "../mood-plugin.schema.json",
+  "manifestVersion": 1,
+  "id": "plain-icons",
+  "name": "Plain icons",
+  "version": "1.0.0",
+  "description": "Plain outline icons for files and folders.",
+  "engines": {
+    "moodCode": ">=0.2.3"
+  },
+  "contributes": {
+    "iconThemes": [
+      {
+        "id": "icons",
+        "title": "Plain icons",
+        "path": "icons/theme.json"
+      }
+    ]
+  }
+}

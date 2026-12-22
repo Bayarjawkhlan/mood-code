@@ -1,13 +1,12 @@
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
-use serde_json::{Value, json};
 
 use super::library::Library;
 use super::manifest::{MANIFEST_FILE, is_kebab};
 use crate::error::{AppError, AppResult};
 
-pub const SCHEMA_URL: &str = "https://raw.githubusercontent.com/bayarjawkhlan/mood-code/main/examples/plugins/mood-plugin.schema.json";
+const SCHEMA_URL: &str = "https://raw.githubusercontent.com/bayarjawkhlan/mood-code/main/examples/plugins/mood-plugin.schema.json";
 
 #[derive(Deserialize, Clone, Copy, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -20,116 +19,52 @@ pub enum Kind {
     Commands,
 }
 
-type Files = &'static [(&'static str, &'static str)];
+// The example plugins of the repository are the templates, so what a new plugin starts from is tested as they are.
+struct Template {
+    manifest: &'static str,
+    // The example's own name, which the new plugin's takes the place of.
+    id: &'static str,
+    name: &'static str,
+    files: &'static [(&'static str, &'static str)],
+}
+
+macro_rules! example {
+    ($id:literal, $name:literal, [$($file:literal),* $(,)?]) => {
+        Template {
+            manifest: include_str!(concat!("../../../../../examples/plugins/", $id, "/mood-plugin.json")),
+            id: $id,
+            name: $name,
+            files: &[$((
+                $file,
+                include_str!(concat!("../../../../../examples/plugins/", $id, "/", $file)),
+            )),*],
+        }
+    };
+}
 
 impl Kind {
-    fn files(self) -> Files {
+    fn template(self) -> Template {
         match self {
-            Self::Tool => &[
-                ("index.html", include_str!("templates/tool/index.html")),
-                ("main.js", include_str!("templates/tool/main.js")),
-                ("style.css", include_str!("templates/tool/style.css")),
-            ],
-            Self::Theme => &[(
-                "themes/dark.json",
-                include_str!("templates/theme/themes/dark.json"),
-            )],
-            Self::IconTheme => &[
-                (
+            Self::Tool => example!(
+                "todo-list",
+                "Todo list",
+                ["index.html", "main.js", "style.css"]
+            ),
+            Self::Theme => example!("quiet-dark", "Quiet dark", ["themes/dark.json"]),
+            Self::IconTheme => example!(
+                "plain-icons",
+                "Plain icons",
+                [
                     "icons/theme.json",
-                    include_str!("templates/icon-theme/icons/theme.json"),
-                ),
-                (
                     "icons/file.svg",
-                    include_str!("templates/icon-theme/icons/file.svg"),
-                ),
-                (
                     "icons/text.svg",
-                    include_str!("templates/icon-theme/icons/text.svg"),
-                ),
-                (
                     "icons/folder.svg",
-                    include_str!("templates/icon-theme/icons/folder.svg"),
-                ),
-                (
                     "icons/folder-open.svg",
-                    include_str!("templates/icon-theme/icons/folder-open.svg"),
-                ),
-            ],
-            Self::Formatter => &[("format.mjs", include_str!("templates/formatter/format.mjs"))],
-            Self::LanguageServer => &[(
-                "server.mjs",
-                include_str!("templates/language-server/server.mjs"),
-            )],
-            Self::Commands => &[(
-                "prompts/review.md",
-                include_str!("templates/commands/prompts/review.md"),
-            )],
-        }
-    }
-
-    fn about(self) -> &'static str {
-        match self {
-            Self::Tool => "Lists the TODO comments of the open project.",
-            Self::Theme => "A dark colour theme.",
-            Self::IconTheme => "Plain outline icons for files and folders.",
-            Self::Formatter => "Removes spaces at the end of lines in text files.",
-            Self::LanguageServer => "Marks TODO in text files.",
-            Self::Commands => "A review prompt with a command and a shortcut.",
-        }
-    }
-
-    fn permissions(self) -> Value {
-        match self {
-            Self::Tool => json!(["workspace:read"]),
-            _ => json!([]),
-        }
-    }
-
-    fn contributes(self, name: &str) -> Value {
-        match self {
-            Self::Tool => json!({
-                "tools": [{ "id": "main", "title": name, "icon": "list-todo", "entry": "index.html" }],
-                "commands": [{
-                    "id": "open",
-                    "title": "Open the todo list",
-                    "action": { "type": "openTool", "tool": "main" }
-                }],
-                "statusItems": [{ "id": "count", "text": "todos", "tool": "main" }]
-            }),
-            Self::Theme => json!({
-                "themes": [{ "id": "dark", "title": name, "kind": "dark", "path": "themes/dark.json" }]
-            }),
-            Self::IconTheme => json!({
-                "iconThemes": [{ "id": "icons", "title": name, "path": "icons/theme.json" }]
-            }),
-            Self::Formatter => json!({
-                "formatters": [{
-                    "id": "main",
-                    "title": name,
-                    "fileTypes": [".txt"],
-                    "command": ["node", "{plugin}/format.mjs"]
-                }]
-            }),
-            Self::LanguageServer => json!({
-                "languageServers": [{
-                    "id": "main",
-                    "title": name,
-                    "fileTypes": [".txt"],
-                    "languageId": "plaintext",
-                    "command": ["node", "{plugin}/server.mjs"],
-                    "install": "Install Node.js from nodejs.org."
-                }]
-            }),
-            Self::Commands => json!({
-                "commands": [{
-                    "id": "review",
-                    "title": "Insert the review prompt",
-                    "action": { "type": "insertPrompt", "prompt": "review" }
-                }],
-                "keybindings": [{ "command": "review", "key": "Mod+Alt+Shift+R" }],
-                "prompts": [{ "id": "review", "title": "Review my changes", "path": "prompts/review.md" }]
-            }),
+                ]
+            ),
+            Self::Formatter => example!("trim-spaces", "Trim spaces", ["format.mjs"]),
+            Self::LanguageServer => example!("todo-server", "Todo server", ["server.mjs"]),
+            Self::Commands => example!("review-prompts", "Review prompts", ["prompts/review.md"]),
         }
     }
 }
@@ -152,12 +87,34 @@ fn id_from(name: &str) -> String {
     }
 }
 
-fn readme(name: &str, about: &str) -> String {
+fn readme(name: &str) -> String {
     format!(
-        "# {name}\n\n{about}\n\nThis is a plugin for Mood Code. `{MANIFEST_FILE}` says what it adds and what it may do.\n\n\
-         Mood Code reads this folder as it is, so saving a file is enough to see a change. Plugins > Create a plugin\n\
-         explains every field and every call. Before you share the folder as a Git repository, press Check plugin.\n"
+        "# {name}\n\nThis is a plugin for Mood Code. `{MANIFEST_FILE}` says what it adds and what it may do.\n\n\
+         Mood Code reads this folder as it is, so saving a file is enough to see a change. Plugins > Add plugin >\n\
+         Create a plugin explains every field and every call. Before you share the folder as a Git repository, press\n\
+         Check plugin.\n"
     )
+}
+
+// Replaced in the text, not parsed and written again, so the file keeps the order and the shape people read.
+fn manifest_text(
+    template: &Template,
+    id: &str,
+    name: &str,
+    app_version: &str,
+) -> AppResult<String> {
+    let quoted = |text: &str| serde_json::to_string(text);
+    Ok(template
+        .manifest
+        .replace("../mood-plugin.schema.json", SCHEMA_URL)
+        .replacen(
+            &format!("\"id\": {}", quoted(template.id)?),
+            &format!("\"id\": {}", quoted(id)?),
+            1,
+        )
+        .replace(&quoted(template.name)?, &quoted(name)?)
+        .replacen("\"version\": \"1.0.0\"", "\"version\": \"0.1.0\"", 1)
+        .replacen(">=0.2.3", &format!(">={app_version}"), 1))
 }
 
 fn write_files(
@@ -167,21 +124,11 @@ fn write_files(
     name: &str,
     app_version: &str,
 ) -> AppResult<()> {
-    let manifest = json!({
-        "$schema": SCHEMA_URL,
-        "manifestVersion": 1,
-        "id": id,
-        "name": name,
-        "version": "0.1.0",
-        "description": kind.about(),
-        "engines": { "moodCode": format!(">={app_version}") },
-        "permissions": kind.permissions(),
-        "contributes": kind.contributes(name),
-    });
-    let manifest = format!("{}\n", serde_json::to_string_pretty(&manifest)?);
+    let template = kind.template();
+    let manifest = manifest_text(&template, id, name, app_version)?;
     std::fs::write(folder.join(MANIFEST_FILE), manifest)?;
-    std::fs::write(folder.join("README.md"), readme(name, kind.about()))?;
-    for (path, text) in kind.files() {
+    std::fs::write(folder.join("README.md"), readme(name))?;
+    for (path, text) in template.files {
         let path = folder.join(path);
         if let Some(parent) = path.parent() {
             std::fs::create_dir_all(parent)?;
@@ -253,8 +200,43 @@ mod tests {
             .unwrap();
             let id = fixture.library.adopt(&path).unwrap();
             assert_eq!(fixture.library.check(&id).unwrap(), [], "{kind:?}");
-            assert_eq!(fixture.library.active(&id).unwrap().manifest.name, name);
+            let manifest = fixture.library.active(&id).unwrap().manifest.clone();
+            assert_eq!((manifest.name, manifest.version.as_str()), (name, "0.1.0"));
+            let text = std::fs::read_to_string(path.join(MANIFEST_FILE)).unwrap();
+            assert!(text.contains(SCHEMA_URL), "{kind:?}");
+            assert!(text.contains(&format!(">={}", env!("CARGO_PKG_VERSION"))));
+            assert!(!text.contains(kind.template().name), "{kind:?}");
         }
+    }
+
+    #[test]
+    fn every_example_is_valid_and_is_a_template() {
+        let examples = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../examples/plugins");
+        let fixture = Fixture::new();
+        let mut names = Vec::new();
+        for entry in std::fs::read_dir(&examples).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                let id = fixture.library.adopt(&path).unwrap();
+                assert_eq!(fixture.library.check(&id).unwrap(), [], "{id}");
+                assert_eq!(path.file_name().unwrap().to_str(), Some(id.as_str()));
+                names.push(id);
+            }
+        }
+        names.sort();
+        let mut templates = KINDS.map(|kind| kind.template().id);
+        templates.sort_unstable();
+        assert_eq!(names, templates);
+    }
+
+    #[test]
+    fn a_name_with_quotes_stays_one_value() {
+        let fixture = Fixture::new();
+        let name = "A \"b\", \\ c";
+        let parent = fixture.temp.path();
+        let path = create(&fixture.library, Kind::Tool, name, parent, "0.2.3").unwrap();
+        let id = fixture.library.adopt(&path).unwrap();
+        assert_eq!(fixture.library.active(&id).unwrap().manifest.name, name);
     }
 
     #[test]

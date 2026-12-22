@@ -1416,6 +1416,75 @@ mod tests {
         *value.pointer_mut(pointer).unwrap() = to;
     }
 
+    // Every key path with list items folded together: `contributes.tools[].id`.
+    fn manifest_keys(value: &Value, path: &str, found: &mut std::collections::BTreeSet<String>) {
+        match value {
+            Value::Object(map) => {
+                for (key, value) in map {
+                    let path = at(path, key);
+                    found.insert(path.clone());
+                    manifest_keys(value, &path, found);
+                }
+            }
+            Value::Array(items) => {
+                for item in items {
+                    manifest_keys(item, &format!("{path}[]"), found);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn schema_keys(schema: &Value, path: &str, found: &mut std::collections::BTreeSet<String>) {
+        if let Some(map) = schema.get("properties").and_then(Value::as_object) {
+            for (key, value) in map {
+                let path = at(path, key);
+                found.insert(path.clone());
+                schema_keys(value, &path, found);
+            }
+        }
+        if let Some(items) = schema.get("items") {
+            schema_keys(items, &format!("{path}[]"), found);
+        }
+        for option in schema
+            .get("oneOf")
+            .and_then(Value::as_array)
+            .into_iter()
+            .flatten()
+        {
+            schema_keys(option, path, found);
+        }
+    }
+
+    #[test]
+    fn the_json_schema_knows_the_same_keys_and_names() {
+        let schema: Value = serde_json::from_str(include_str!(
+            "../../../../../examples/plugins/mood-plugin.schema.json"
+        ))
+        .unwrap();
+        let (mut wanted, mut found) = Default::default();
+        manifest_keys(&full(), "", &mut wanted);
+        schema_keys(&schema, "", &mut found);
+        assert_eq!(found, wanted);
+        let list = |pointer: &str| schema.pointer(pointer).unwrap().clone();
+        assert_eq!(
+            list("/properties/contributes/properties/tools/items/properties/icon/anyOf/0/enum"),
+            Value::from(TOOL_ICONS.to_vec())
+        );
+        assert_eq!(
+            list("/properties/permissions/items/enum"),
+            Value::from(Permission::ALL.map(Permission::name).to_vec())
+        );
+        for (list, max) in [
+            ("tools", MAX_TOOLS),
+            ("commands", MAX_ITEMS),
+            ("statusItems", MAX_STATUS_ITEMS),
+        ] {
+            let pointer = format!("/properties/contributes/properties/{list}/maxItems");
+            assert_eq!(schema.pointer(&pointer), Some(&Value::from(max)), "{list}");
+        }
+    }
+
     #[test]
     fn the_whole_manifest_is_read() {
         let root = plugin();

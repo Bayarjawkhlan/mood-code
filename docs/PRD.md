@@ -161,7 +161,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   - **Closing**: two minutes after its result reached the parent, a sub-thread settles and its agent process ends. The
     row and the thread show the time left and Keep open, and flag changes not merged into the parent.
   - **Approvals**: off by default, a parent's agent may answer a sub-thread's permission requests once each, up to its own
-    access level. Protected files, elevated commands and work someone else asked a bot for stay with the user.
+    access level. Protected files, elevated commands, anything but a plain command or file change, and work someone else asked a bot for stay with the user.
   - Deleting or archiving a parent asks whether its running and waiting sub-threads stop or become threads of their own.
   - Settings → Orchestration shows which agents get the tools, checks the tool server, holds the options and has five
     prompts to start from.

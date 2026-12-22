@@ -488,7 +488,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'coordinatorsApprove',
         title: msg`Let coordinators approve permissions`,
-        description: msg`When a sub-thread asks for permission, its parent thread’s agent may allow it once or deny it, up to the parent’s own access level. You can still answer first. Protected files, elevated commands and work that someone else asked a bot for always wait for you.`,
+        description: msg`When a sub-thread asks for permission, its parent thread’s agent may allow it once or deny it, up to the parent’s own access level. You can still answer first. Protected files, elevated commands, anything but a plain command or file change, and work that someone else asked a bot for always wait for you.`,
         group: msg`Permissions`
       }
     ],

@@ -15597,8 +15597,8 @@ msgid "When a chat starts"
 msgstr "When a chat starts"
 
 #: src/features/settings/constants.ts:491
-msgid "When a sub-thread asks for permission, its parent thread’s agent may allow it once or deny it, up to the parent’s own access level. You can still answer first. Protected files, elevated commands and work that someone else asked a bot for always wait for you."
-msgstr "When a sub-thread asks for permission, its parent thread’s agent may allow it once or deny it, up to the parent’s own access level. You can still answer first. Protected files, elevated commands and work that someone else asked a bot for always wait for you."
+msgid "When a sub-thread asks for permission, its parent thread’s agent may allow it once or deny it, up to the parent’s own access level. You can still answer first. Protected files, elevated commands, anything but a plain command or file change, and work that someone else asked a bot for always wait for you."
+msgstr "When a sub-thread asks for permission, its parent thread’s agent may allow it once or deny it, up to the parent’s own access level. You can still answer first. Protected files, elevated commands, anything but a plain command or file change, and work that someone else asked a bot for always wait for you."
 
 #: src/features/agent-hub/constants.ts:100
 msgid "When a subagent ends"

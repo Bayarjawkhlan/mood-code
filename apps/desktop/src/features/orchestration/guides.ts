@@ -36,9 +36,9 @@ The task: [describe it, or leave this out to hand off the current one]`
     prompt: msg`Work on this in phases, one sub-thread each: [describe the goal]
 
 1. Split it into phases where each one needs the result of the one before, for example plan, build, review.
-2. Create them all now with thread_create. Give every phase after the first the id of the phase before it in dependsOn, so it starts by itself once that one completed. Use workspace shared when a phase must see the files of the one before it.
+2. Create them all now with thread_create. Give every phase after the first the id of the phase before it in dependsOn, so it starts by itself once that one completed. It then gets that phase’s report and the folder its files are in.
 3. Tell each one to end with thread_report: completed only if its checks passed, failed or blocked if not.
-4. If a phase fails, the next one stays blocked. Read what went wrong, then fix it with thread_send or tell me what you need.
+4. If a phase fails, the next one stays blocked. Read what went wrong, then fix it and start the blocked one with thread_send, or tell me what you need.
 5. Finish with a short summary of each phase.`
   },
   {

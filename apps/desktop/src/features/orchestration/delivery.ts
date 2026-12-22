@@ -1,5 +1,6 @@
 import type { ChatItem, Thread, ThreadAnswer, ThreadQuestionItem, UserItem } from '@/features/workspace/types'
-import { asData, wakePrompt } from './views'
+import { MAX_READ_CHARS } from './constants'
+import { asData, clip, finalReply, wakePrompt } from './views'
 
 const isWaitingToBeSent = (item: ChatItem) =>
   !('delivered' in item) || item.delivered
@@ -94,6 +95,17 @@ export const requesterOf = (thread: Pick<Thread, 'bot' | 'items'>): string | nul
   if (!request || request.asker === 'owner') return null
   return request.requester ?? request.trigger ?? 'someone else'
 }
+
+export const phaseContext = (phases: ReadonlyArray<Pick<Thread, 'id' | 'title' | 'worktree' | 'report' | 'items'>>) =>
+  phases
+    .map(({ id, title, worktree, report, items }) => {
+      const where = worktree?.path ? ` Its files are in ${worktree.path}, which you may read but not change.` : ''
+      const said = [report?.summary, finalReply(items)]
+        .filter((text) => text != null && text.trim() !== '')
+        .join('\n\n')
+      return `Sub-thread "${title}" (${id}) completed before you.${where}${said === '' ? '' : `\n${asData(clip(said, MAX_READ_CHARS))}`}`
+    })
+    .join('\n\n')
 
 type HandoffParts = { from: string; goal: string; context: string; nextSteps: string; where: string | null }
 

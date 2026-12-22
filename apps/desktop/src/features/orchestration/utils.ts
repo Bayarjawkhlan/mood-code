@@ -79,6 +79,7 @@ import {
   markSent,
   markUnsent,
   pendingDelivery,
+  phaseContext,
   requesterOf,
   resultIdsOf,
   settleQuestion,
@@ -1223,12 +1224,22 @@ const takeNextSteps = (mayWake = true) => {
     if (mayWake) setTimeout(() => deliverPending(threadId), BLOCKED_DELAY_MS)
   }
   for (const id of start) {
+    addPhaseContext(id)
     clearWaiting(id)
     startQueued(id)
   }
   clearTimeout(recheckTimer)
   if (recheckAt !== null) recheckTimer = setTimeout(takeNextSteps, Math.max(0, recheckAt - Date.now()) + 50)
 }
+
+// A phase was described before the ones it waits for ran, so it hears at its start what they did and where.
+const addPhaseContext = (threadId: string) =>
+  change(threadId, (thread) => {
+    const [first, ...rest] = thread.queue
+    const phases = (thread.parent?.dependsOn ?? []).flatMap((id) => findThread(id) ?? [])
+    if (!first || phases.length === 0 || !neverStarted(thread)) return thread
+    return { ...thread, queue: [{ ...first, text: `${first.text}\n\n${phaseContext(phases)}` }, ...rest] }
+  })
 
 const clearWaiting = (threadId: string) =>
   change(threadId, (thread) => {

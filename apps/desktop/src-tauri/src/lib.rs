@@ -58,6 +58,7 @@ pub fn run() {
         .manage(automation::files::ScheduleFolders::default())
         .manage(automation::github::GithubPoller::default())
         .manage(automation::events::Automations::default())
+        .manage(automation::agent::Proposals::default())
         .manage(memory::Memory::default())
         .manage(bots::Bots::default())
         .manage(bots::GithubChannels::default())
@@ -308,6 +309,8 @@ pub fn run() {
             automation::allow::automation_rule_offers,
             automation::allow::automation_allow_always,
             automation::allow::automation_rule_remove,
+            automation::agent::automation_propose,
+            automation::agent::automation_proposal_answer,
             system::power::power_keep_awake,
             system::activity::activity_read,
             system::activity::activity_ports,

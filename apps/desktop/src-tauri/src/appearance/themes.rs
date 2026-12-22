@@ -106,14 +106,24 @@ fn is_public_v4(ip: Ipv4Addr) -> bool {
         || ip.is_broadcast()
         || ip.is_multicast()
         || first == 0
-        || (first == 100 && (64..128).contains(&second)))
+        || first >= 240
+        || (first == 100 && (64..128).contains(&second))
+        || (first == 198 && (second == 18 || second == 19))
+        || (first == 192 && second == 0 && ip.octets()[2] == 0))
 }
 
 fn is_public_v6(ip: Ipv6Addr) -> bool {
     if let Some(v4) = ip.to_ipv4_mapped() {
         return is_public_v4(v4);
     }
-    !(ip.is_loopback()
+    // NAT64, 6to4 and Teredo addresses carry an IPv4 one, which may be private.
+    let segments = ip.segments();
+    let embeds_v4 = segments[..6] == [0; 6]
+        || segments[0] == 0x2002
+        || (segments[0] == 0x64 && segments[1] == 0xff9b)
+        || (segments[0] == 0x2001 && segments[1] == 0);
+    !(embeds_v4
+        || ip.is_loopback()
         || ip.is_unspecified()
         || ip.is_unique_local()
         || ip.is_unicast_link_local()
@@ -135,7 +145,7 @@ fn public_addrs(addrs: impl IntoIterator<Item = SocketAddr>) -> Vec<SocketAddr> 
 }
 
 // Checks addresses after lookup, so a public name that resolves to a private address (DNS rebinding) is refused.
-struct PublicResolver;
+pub(crate) struct PublicResolver;
 
 impl reqwest::dns::Resolve for PublicResolver {
     fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
@@ -446,6 +456,10 @@ fn package_files(bytes: Vec<u8>) -> AppResult<BTreeMap<String, String>> {
     Ok(files)
 }
 
+pub(crate) fn parse_jsonc(text: &str) -> Option<Value> {
+    serde_json::from_str(&strip_jsonc(text.trim_start_matches('\u{feff}'))?).ok()
+}
+
 // The same JSONC rules as `stripJsonc` in `src/lib/theme-map.ts`, so both sides read a theme file alike.
 fn strip_jsonc(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
@@ -521,6 +535,27 @@ fn theme_references(path: &str, text: &str) -> Vec<String> {
         .iter()
         .filter_map(|key| join_relative(path, file.get(key)?.as_str()?))
         .collect()
+}
+
+// A theme and the files it includes, keyed the way `ThemePackage.files` is.
+pub(crate) fn theme_files(
+    path: &str,
+    read: impl Fn(&str) -> Option<String>,
+) -> BTreeMap<String, String> {
+    const MAX_FILES: usize = 16;
+    let mut pending = vec![path.to_owned()];
+    let mut files = BTreeMap::new();
+    while let Some(path) = pending.pop() {
+        let key = format!("extension/{path}");
+        if files.len() < MAX_FILES
+            && !files.contains_key(&key)
+            && let Some(text) = read(&path)
+        {
+            pending.extend(theme_references(&path, &text));
+            files.insert(key, text);
+        }
+    }
+    files
 }
 
 fn referenced_files(
@@ -733,6 +768,28 @@ mod tests {
             vec![addr("93.184.215.14:443"), addr("[2606:4700::1111]:443")]
         );
         assert!(is_public_v4(Ipv4Addr::new(100, 128, 0, 1)));
+        for private in [
+            "0.0.0.0:443",
+            "10.0.0.1:443",
+            "169.254.169.254:443",
+            "192.0.0.8:443",
+            "198.18.0.1:443",
+            "224.0.0.1:443",
+            "240.0.0.1:443",
+            "255.255.255.255:443",
+            "[::1]:443",
+            "[::]:443",
+            "[::7f00:1]:443",
+            "[::ffff:127.0.0.1]:443",
+            "[::ffff:10.0.0.1]:443",
+            "[64:ff9b::7f00:1]:443",
+            "[2002:7f00:1::]:443",
+            "[2001:0:7f00:1::]:443",
+            "[fe80::1]:443",
+            "[ff02::1]:443",
+        ] {
+            assert_eq!(public_addrs([addr(private)]), vec![], "{private}");
+        }
     }
 
     #[test]

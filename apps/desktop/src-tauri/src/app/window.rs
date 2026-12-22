@@ -10,6 +10,7 @@ use tauri::{
 
 use crate::app::store;
 use crate::error::{AppError, AppResult, blocking};
+use crate::user_plugins::lockdown;
 use crate::workspace::fs::write_atomic;
 
 pub const MAIN_WINDOW: &str = "main";
@@ -193,7 +194,10 @@ pub fn create_main(app: &AppHandle) -> tauri::Result<()> {
     if std::env::args().any(|arg| arg == HIDDEN_FLAG) {
         builder = builder.visible(false);
     }
-    builder.build()?;
+    let window = builder
+        .initialization_script_for_all_frames(lockdown::FRAME_SCRIPT)
+        .build()?;
+    lockdown::install(&window);
     Ok(())
 }
 
@@ -314,7 +318,10 @@ pub async fn ide_window_open(app: AppHandle, key: String, title: String) -> AppR
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
         .initialization_script(format!("window.__MOOD_IDE_KEY__ = {key};"));
     builder = in_saved_theme(&app, builder);
-    let window = builder.build()?;
+    let window = builder
+        .initialization_script_for_all_frames(lockdown::FRAME_SCRIPT)
+        .build()?;
+    lockdown::install(&window);
     if let Some(bounds) = bounds {
         window.set_size(LogicalSize::new(bounds.width, bounds.height))?;
         window.set_position(LogicalPosition::new(bounds.x, bounds.y))?;

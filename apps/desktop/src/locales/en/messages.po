@@ -3595,7 +3595,7 @@ msgstr "Closed · {at}"
 msgid "Closed as not planned"
 msgstr "Closed as not planned"
 
-#: src/features/sidebar/components/rail-thread-row.tsx:145
+#: src/features/sidebar/components/rail-thread-row.tsx:146
 msgid "Closes by itself when the time is up"
 msgstr "Closes by itself when the time is up"
 
@@ -4924,7 +4924,7 @@ msgstr "Definitions"
 #: src/features/settings/components/provider-detail.tsx:468
 #: src/features/settings/components/provider-detail.tsx:505
 #: src/features/sidebar/components/delete-thread-dialog.tsx:62
-#: src/features/sidebar/components/rail-thread-row.tsx:185
+#: src/features/sidebar/components/rail-thread-row.tsx:186
 #: src/features/themes/components/theme-picker.tsx:204
 #: src/features/themes/components/theme-picker.tsx:237
 #: src/features/themes/components/theme-preview.tsx:124
@@ -7487,7 +7487,7 @@ msgstr "Keep model loaded"
 
 #: src/features/orchestration/components/auto-close.tsx:63
 #: src/features/orchestration/components/sub-thread-dock.tsx:174
-#: src/features/sidebar/components/rail-thread-row.tsx:155
+#: src/features/sidebar/components/rail-thread-row.tsx:156
 msgid "Keep open"
 msgstr "Keep open"
 
@@ -9086,7 +9086,7 @@ msgstr "no project"
 #: src/features/sidebar/components/project-filter.tsx:72
 #: src/features/sidebar/components/project-filter.tsx:119
 #: src/features/sidebar/components/rail-projects.tsx:115
-#: src/features/sidebar/components/rail-thread-row.tsx:82
+#: src/features/sidebar/components/rail-thread-row.tsx:83
 #: src/features/sidebar/components/thread-hover-card.tsx:79
 #: src/features/splits/components/split-header.tsx:60
 #: src/features/splits/components/split-thread-picker.tsx:50
@@ -9530,7 +9530,7 @@ msgid "Notify me when"
 msgstr "Notify me when"
 
 #: src/features/models/utils.ts:280
-#: src/features/sidebar/components/rail-thread-row.tsx:141
+#: src/features/sidebar/components/rail-thread-row.tsx:142
 #: src/features/workspace/utils.ts:53
 msgid "now"
 msgstr "now"
@@ -11365,7 +11365,7 @@ msgstr "Restart to update?"
 
 #: src/features/settings/components/archive-section.tsx:126
 #: src/features/settings/components/projects-section.tsx:86
-#: src/features/sidebar/components/rail-thread-row.tsx:182
+#: src/features/sidebar/components/rail-thread-row.tsx:183
 #: src/features/sidebar/components/thread-context-menu.tsx:178
 #: src/features/threads/components/parked-notice.tsx:52
 msgid "Restore"
@@ -12339,7 +12339,7 @@ msgstr "Settings…"
 
 #: src/features/inbox/components/inbox-row.tsx:405
 #: src/features/inbox/components/inbox-row.tsx:408
-#: src/features/sidebar/components/rail-thread-row.tsx:176
+#: src/features/sidebar/components/rail-thread-row.tsx:177
 #: src/features/sidebar/components/thread-context-menu.tsx:178
 msgid "Settle"
 msgstr "Settle"
@@ -12787,9 +12787,9 @@ msgstr "Slow"
 #: src/features/inbox/components/inbox-row.tsx:390
 #: src/features/inbox/components/inbox-row.tsx:398
 #: src/features/settings/constants.ts:389
-#: src/features/sidebar/components/rail-thread-row.tsx:160
-#: src/features/sidebar/components/rail-thread-row.tsx:162
-#: src/features/sidebar/components/rail-thread-row.tsx:170
+#: src/features/sidebar/components/rail-thread-row.tsx:161
+#: src/features/sidebar/components/rail-thread-row.tsx:163
+#: src/features/sidebar/components/rail-thread-row.tsx:171
 #: src/features/sidebar/components/thread-context-menu.tsx:170
 msgid "Snooze"
 msgstr "Snooze"
@@ -15027,7 +15027,7 @@ msgstr "Waits for {titles}"
 msgid "Waits for a free slot"
 msgstr "Waits for a free slot"
 
-#: src/features/sidebar/components/rail-thread-row.tsx:190
+#: src/features/sidebar/components/rail-thread-row.tsx:191
 #: src/features/threads/components/parked-notice.tsx:52
 msgid "Wake"
 msgstr "Wake"

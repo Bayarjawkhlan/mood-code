@@ -6,7 +6,7 @@ import { childrenOf, isBusy } from './views'
 export type DockGroup = 'needsAnswer' | 'working' | 'waiting' | 'blocked' | 'failed' | 'stopped' | 'completed'
 
 // The order of the rows and of the counts.
-export const DOCK_GROUPS = [
+const DOCK_GROUPS = [
   'needsAnswer',
   'failed',
   'blocked',
@@ -16,7 +16,7 @@ export const DOCK_GROUPS = [
   'stopped'
 ] as const satisfies ReadonlyArray<DockGroup>
 
-export const dockGroupOf = (state: WorkerState): DockGroup => {
+const dockGroupOf = (state: WorkerState): DockGroup => {
   switch (state.kind) {
     case 'approval':
     case 'input':

@@ -1,12 +1,67 @@
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use super::super::access::{self, Admission, Channel, same_repo};
-use super::super::store::Bot;
-use super::super::triggers::{GithubEvent, Trigger, TriggerWhen};
-use crate::agents::Access;
+use crate::error::{AppError, AppResult};
+use crate::git::issues::{is_repo_part, parse_github_remote};
 
 // Every reply Mood Code posts carries this, so a bot never answers itself or another bot's reply.
 pub const MARKER: &str = "<!-- mood-code-bot";
+
+pub fn repo_of(raw: &str) -> AppResult<String> {
+    let raw = raw.trim();
+    if let Some(repo) = parse_github_remote(raw) {
+        return Ok(repo);
+    }
+    let bare = raw.trim_end_matches('/');
+    match bare.split_once('/') {
+        Some((owner, name)) if is_repo_part(owner) && is_repo_part(name) => Ok(bare.to_string()),
+        _ => Err(AppError::msg(format!(
+            "{raw} is not a GitHub repository; write it as owner/name"
+        ))),
+    }
+}
+
+pub fn same_repo(a: &str, b: &str) -> bool {
+    a.eq_ignore_ascii_case(b)
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum GithubEvent {
+    CiFailed,
+    CiPassed,
+    PullRequestOpened,
+    PullRequestReady,
+    PullRequestMerged,
+    // Closed without a merge.
+    PullRequestClosed,
+    ReviewRequested,
+    IssueOpened,
+    IssueLabeled,
+    ReleasePublished,
+    Mentioned,
+}
+
+impl GithubEvent {
+    pub fn endpoints(self) -> &'static [Endpoint] {
+        match self {
+            Self::CiFailed => &[Endpoint::FailedRuns],
+            Self::CiPassed => &[Endpoint::PassedRuns],
+            Self::PullRequestOpened => &[Endpoint::Pulls],
+            Self::PullRequestMerged | Self::PullRequestClosed => &[Endpoint::ClosedPulls],
+            Self::PullRequestReady | Self::ReviewRequested | Self::IssueLabeled => {
+                &[Endpoint::Events]
+            }
+            Self::IssueOpened => &[Endpoint::Issues],
+            Self::ReleasePublished => &[Endpoint::Releases],
+            Self::Mentioned => &[
+                Endpoint::Comments,
+                Endpoint::ReviewComments,
+                Endpoint::Issues,
+            ],
+        }
+    }
+}
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Endpoint {
@@ -14,8 +69,11 @@ pub enum Endpoint {
     ReviewComments,
     Issues,
     Pulls,
+    ClosedPulls,
     Events,
-    Runs,
+    FailedRuns,
+    PassedRuns,
+    Releases,
 }
 
 impl Endpoint {
@@ -25,8 +83,11 @@ impl Endpoint {
             Self::ReviewComments => "reviewComments",
             Self::Issues => "issues",
             Self::Pulls => "pulls",
+            Self::ClosedPulls => "closedPulls",
             Self::Events => "events",
-            Self::Runs => "runs",
+            Self::FailedRuns => "runs",
+            Self::PassedRuns => "passedRuns",
+            Self::Releases => "releases",
         }
     }
 
@@ -50,13 +111,19 @@ impl Endpoint {
             Self::Pulls => {
                 format!("repos/{repo}/pulls?state=open&sort=created&direction=desc&per_page=30")
             }
+            Self::ClosedPulls => {
+                format!("repos/{repo}/pulls?state=closed&sort=updated&direction=desc&per_page=30")
+            }
             Self::Events => format!("repos/{repo}/issues/events?per_page=50"),
-            Self::Runs => format!("repos/{repo}/actions/runs?status=failure&per_page=20"),
+            Self::FailedRuns => format!("repos/{repo}/actions/runs?status=failure&per_page=20"),
+            Self::PassedRuns => format!("repos/{repo}/actions/runs?status=success&per_page=20"),
+            Self::Releases => format!("repos/{repo}/releases?per_page=10"),
         }
     }
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
 pub struct Happening {
     // Unique per repository; a happening with a key already seen is never handled twice.
     pub key: String,
@@ -66,16 +133,23 @@ pub struct Happening {
     pub repo: String,
     pub number: Option<u64>,
     pub is_pr: bool,
+    // Who caused it, which decides what a bot may do; `creator` wrote the issue or pull request.
     pub author: Option<String>,
+    pub creator: Option<String>,
     pub url: String,
     pub title: Option<String>,
     pub text: Option<String>,
-    pub branch: Option<String>,
+    pub base: Option<String>,
+    pub head: Option<String>,
+    pub draft: Option<bool>,
+    // The label an Issue labeled event added.
     pub label: Option<String>,
+    pub labels: Vec<String>,
     pub reviewer: Option<String>,
     pub sha: Option<String>,
     pub run_id: Option<u64>,
     pub run_name: Option<String>,
+    pub tag: Option<String>,
 }
 
 impl Happening {
@@ -88,16 +162,36 @@ impl Happening {
             number: None,
             is_pr: false,
             author: None,
+            creator: None,
             url,
             title: None,
             text: None,
-            branch: None,
+            base: None,
+            head: None,
+            draft: None,
             label: None,
+            labels: Vec::new(),
             reviewer: None,
             sha: None,
             run_id: None,
             run_name: None,
+            tag: None,
         }
+    }
+
+    pub fn branch(&self) -> Option<&str> {
+        match self.event {
+            GithubEvent::CiFailed | GithubEvent::CiPassed => self.head.as_deref(),
+            _ => self.base.as_deref(),
+        }
+    }
+
+    // The branches and draft state of a pull request, which GitHub leaves out of its issue events.
+    pub fn read_pull(&mut self, pull: &Value) {
+        self.base = str_at(pull, "/base/ref");
+        self.head = str_at(pull, "/head/ref");
+        self.draft = pull["draft"].as_bool();
+        self.sha = str_at(pull, "/head/sha");
     }
 
     pub fn reference(&self) -> String {
@@ -123,6 +217,17 @@ fn str_at(value: &Value, pointer: &str) -> Option<String> {
 
 fn login(value: &Value, pointer: &str) -> Option<String> {
     str_at(value, pointer).filter(|login| !login.is_empty())
+}
+
+fn labels(value: &Value, pointer: &str) -> Vec<String> {
+    value
+        .pointer(pointer)
+        .and_then(Value::as_array)
+        .into_iter()
+        .flatten()
+        .filter_map(|label| label["name"].as_str())
+        .map(str::to_string)
+        .collect()
 }
 
 fn last_number(url: &str) -> Option<u64> {
@@ -245,6 +350,8 @@ fn issue(item: &Value, repo: &str, handle: &str) -> Vec<Happening> {
         happening.number = Some(number);
         happening.is_pr = is_pr;
         happening.author = login(item, "/user/login");
+        happening.creator = happening.author.clone();
+        happening.labels = labels(item, "/labels");
         happening.title = str_at(item, "/title");
         happening.text = Some(body.to_string()).filter(|text| !text.is_empty());
         happening
@@ -259,21 +366,72 @@ fn issue(item: &Value, repo: &str, handle: &str) -> Vec<Happening> {
     found
 }
 
-fn pull(item: &Value, repo: &str) -> Option<Happening> {
+fn pull_of(
+    item: &Value,
+    repo: &str,
+    key: String,
+    at: &str,
+    event: GithubEvent,
+) -> Option<Happening> {
     let mut happening = Happening::new(
-        format!("po:{}", item["id"].as_u64()?),
-        millis(item["created_at"].as_str()?)?,
-        GithubEvent::PullRequestOpened,
+        key,
+        millis(item[at].as_str()?)?,
+        event,
         repo,
         item["html_url"].as_str()?.to_string(),
     );
     happening.number = item["number"].as_u64();
     happening.is_pr = true;
     happening.author = login(item, "/user/login");
+    happening.creator = happening.author.clone();
+    happening.labels = labels(item, "/labels");
     happening.title = str_at(item, "/title");
     happening.text = str_at(item, "/body").filter(|text| !text.is_empty() && !is_ours(text));
-    happening.branch = str_at(item, "/base/ref");
-    happening.sha = str_at(item, "/head/sha");
+    happening.read_pull(item);
+    Some(happening)
+}
+
+fn pull(item: &Value, repo: &str) -> Option<Happening> {
+    let key = format!("po:{}", item["id"].as_u64()?);
+    pull_of(
+        item,
+        repo,
+        key,
+        "created_at",
+        GithubEvent::PullRequestOpened,
+    )
+}
+
+// A pull request can be reopened and closed again, so the time is part of the key.
+fn closed_pull(item: &Value, repo: &str) -> Option<Happening> {
+    let id = item["id"].as_u64()?;
+    let (kind, at, event) = if item["merged_at"].is_string() {
+        ("pm", "merged_at", GithubEvent::PullRequestMerged)
+    } else {
+        ("pc", "closed_at", GithubEvent::PullRequestClosed)
+    };
+    let key = format!("{kind}:{id}:{}", item[at].as_str()?);
+    pull_of(item, repo, key, at, event)
+}
+
+fn release(item: &Value, repo: &str) -> Option<Happening> {
+    if item["draft"].as_bool() == Some(true) {
+        return None;
+    }
+    let mut happening = Happening::new(
+        format!("rel:{}", item["id"].as_u64()?),
+        millis(item["published_at"].as_str()?)?,
+        GithubEvent::ReleasePublished,
+        repo,
+        item["html_url"].as_str()?.to_string(),
+    );
+    happening.author = login(item, "/author/login");
+    happening.creator = happening.author.clone();
+    happening.title = str_at(item, "/name")
+        .filter(|name| !name.is_empty())
+        .or_else(|| str_at(item, "/tag_name"));
+    happening.text = str_at(item, "/body").filter(|text| !text.is_empty());
+    happening.tag = str_at(item, "/tag_name");
     Some(happening)
 }
 
@@ -281,6 +439,7 @@ fn issue_event(item: &Value, repo: &str) -> Option<Happening> {
     let event = match item["event"].as_str()? {
         "labeled" => GithubEvent::IssueLabeled,
         "review_requested" => GithubEvent::ReviewRequested,
+        "ready_for_review" => GithubEvent::PullRequestReady,
         _ => return None,
     };
     let mut happening = Happening::new(
@@ -295,6 +454,9 @@ fn issue_event(item: &Value, repo: &str) -> Option<Happening> {
         .pointer("/issue/pull_request")
         .is_some_and(|pr| !pr.is_null());
     happening.author = login(item, "/actor/login");
+    happening.creator = login(item, "/issue/user/login");
+    happening.labels = labels(item, "/issue/labels");
+    happening.draft = item.pointer("/issue/draft").and_then(Value::as_bool);
     happening.title = str_at(item, "/issue/title");
     happening.label = str_at(item, "/label/name");
     happening.reviewer = login(item, "/requested_reviewer/login");
@@ -304,21 +466,25 @@ fn issue_event(item: &Value, repo: &str) -> Option<Happening> {
     Some(happening)
 }
 
-fn failed_run(item: &Value, repo: &str) -> Option<Happening> {
-    if item["conclusion"].as_str()? != "failure" {
-        return None;
-    }
+fn finished_run(item: &Value, repo: &str) -> Option<Happening> {
+    let (kind, event) = match item["conclusion"].as_str()? {
+        "failure" => ("r", GithubEvent::CiFailed),
+        "success" => ("rp", GithubEvent::CiPassed),
+        _ => return None,
+    };
     let id = item["id"].as_u64()?;
     let attempt = item["run_attempt"].as_u64().unwrap_or(1);
     let mut happening = Happening::new(
-        format!("r:{id}:{attempt}"),
+        format!("{kind}:{id}:{attempt}"),
         millis(item["updated_at"].as_str()?)?,
-        GithubEvent::CiFailed,
+        event,
         repo,
         item["html_url"].as_str()?.to_string(),
     );
     happening.author = login(item, "/actor/login");
-    happening.branch = str_at(item, "/head_branch");
+    happening.creator = happening.author.clone();
+    happening.head = str_at(item, "/head_branch");
+    happening.base = str_at(item, "/pull_requests/0/base/ref");
     happening.sha = str_at(item, "/head_sha");
     happening.run_id = Some(id);
     happening.run_name = str_at(item, "/name");
@@ -335,231 +501,22 @@ pub fn happenings(endpoint: Endpoint, repo: &str, handle: &str, json: &Value) ->
             Endpoint::Issues => issue(item, repo, handle),
             Endpoint::Pulls => pull(item, repo).into_iter().collect(),
             Endpoint::Events => issue_event(item, repo).into_iter().collect(),
-            Endpoint::Runs => failed_run(item, repo).into_iter().collect::<Vec<_>>(),
-        })
-        .collect()
-}
-
-fn same_text(a: Option<&str>, b: Option<&str>) -> bool {
-    match (a, b) {
-        (Some(a), Some(b)) => a.eq_ignore_ascii_case(b),
-        _ => false,
-    }
-}
-
-pub fn trigger_matches(when: &TriggerWhen, happening: &Happening, owner: Option<&str>) -> bool {
-    let TriggerWhen::Github {
-        event,
-        repos,
-        branch,
-        label,
-    } = when
-    else {
-        return false;
-    };
-    if *event != happening.event || !repos.iter().any(|repo| same_repo(repo, &happening.repo)) {
-        return false;
-    }
-    match event {
-        GithubEvent::CiFailed | GithubEvent::PullRequestOpened => {
-            branch.is_none() || same_text(branch.as_deref(), happening.branch.as_deref())
-        }
-        GithubEvent::IssueLabeled => same_text(label.as_deref(), happening.label.as_deref()),
-        GithubEvent::ReviewRequested => same_text(owner, happening.reviewer.as_deref()),
-        GithubEvent::IssueOpened | GithubEvent::Mentioned => true,
-    }
-}
-
-fn live_github_triggers(bot: &Bot) -> impl Iterator<Item = &Trigger> {
-    bot.triggers
-        .iter()
-        .filter(|trigger| trigger.enabled && matches!(trigger.when, TriggerWhen::Github { .. }))
-}
-
-fn channel_listens(bot: &Bot, repo: &str) -> bool {
-    bot.github.enabled && bot.github.repos.iter().any(|known| same_repo(known, repo))
-}
-
-pub fn watched_repos(bot: &Bot) -> Vec<String> {
-    if bot.paused {
-        return Vec::new();
-    }
-    let mut repos: Vec<String> = Vec::new();
-    let channel = bot.github.repos.iter().filter(|_| bot.github.enabled);
-    let triggers = live_github_triggers(bot).flat_map(|trigger| match &trigger.when {
-        TriggerWhen::Github { repos, .. } => repos.as_slice(),
-        TriggerWhen::Schedule { .. } => &[],
-    });
-    for repo in channel.chain(triggers) {
-        if !repos.iter().any(|known| same_repo(known, repo)) {
-            repos.push(repo.clone());
-        }
-    }
-    repos
-}
-
-pub fn endpoints(bot: &Bot, repo: &str) -> Vec<Endpoint> {
-    let mut wanted: Vec<Endpoint> = Vec::new();
-    if channel_listens(bot, repo) {
-        wanted.extend([
-            Endpoint::Comments,
-            Endpoint::ReviewComments,
-            Endpoint::Issues,
-        ]);
-    }
-    for trigger in live_github_triggers(bot) {
-        let TriggerWhen::Github { event, repos, .. } = &trigger.when else {
-            continue;
-        };
-        if !repos.iter().any(|known| same_repo(known, repo)) {
-            continue;
-        }
-        match event {
-            GithubEvent::Mentioned => {
-                wanted.extend([
-                    Endpoint::Comments,
-                    Endpoint::ReviewComments,
-                    Endpoint::Issues,
-                ]);
+            Endpoint::ClosedPulls => closed_pull(item, repo).into_iter().collect(),
+            Endpoint::FailedRuns | Endpoint::PassedRuns => {
+                finished_run(item, repo).into_iter().collect()
             }
-            GithubEvent::IssueOpened => wanted.push(Endpoint::Issues),
-            GithubEvent::PullRequestOpened => wanted.push(Endpoint::Pulls),
-            GithubEvent::IssueLabeled | GithubEvent::ReviewRequested => {
-                wanted.push(Endpoint::Events)
-            }
-            GithubEvent::CiFailed => wanted.push(Endpoint::Runs),
-        }
-    }
-    wanted.sort();
-    wanted.dedup();
-    wanted
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum Route {
-    Request {
-        admission: Admission,
-    },
-    Fire {
-        trigger_id: String,
-        admission: Option<Admission>,
-        access: Access,
-    },
-    Dropped,
-}
-
-fn admit(bot: &Bot, owner: Option<&str>, author: &str) -> Option<Admission> {
-    access::admit(
-        &bot.askers,
-        bot.access_owner,
-        bot.access_others_max,
-        owner,
-        Channel::Github,
-        author,
-    )
-}
-
-// Where one happening goes. A mention reaches the bot only through Who can ask; other events are information, and
-// one caused by someone not on the list runs at most at the bot's access for others.
-pub fn route(bot: &Bot, owner: Option<&str>, happening: &Happening) -> Vec<Route> {
-    let fires: Vec<&Trigger> = live_github_triggers(bot)
-        .filter(|trigger| trigger_matches(&trigger.when, happening, owner))
-        .collect();
-    let admission = happening
-        .author
-        .as_deref()
-        .and_then(|author| admit(bot, owner, author));
-    if happening.event == GithubEvent::Mentioned {
-        if happening.author.is_none()
-            || (fires.is_empty() && !channel_listens(bot, &happening.repo))
-        {
-            return Vec::new();
-        }
-        let Some(admission) = admission else {
-            return vec![Route::Dropped];
-        };
-        if fires.is_empty() {
-            return vec![Route::Request { admission }];
-        }
-        return fires
-            .into_iter()
-            .map(|trigger| Route::Fire {
-                trigger_id: trigger.id.clone(),
-                access: access::lower(trigger.access, admission.access()),
-                admission: Some(admission.clone()),
-            })
-            .collect();
-    }
-    fires
-        .into_iter()
-        .map(|trigger| {
-            let cap = admission
-                .as_ref()
-                .map_or(bot.access_others_max, Admission::access);
-            Route::Fire {
-                trigger_id: trigger.id.clone(),
-                access: access::lower(trigger.access, cap),
-                admission: admission.clone(),
-            }
+            Endpoint::Releases => release(item, repo).into_iter().collect::<Vec<_>>(),
         })
         .collect()
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
-    use crate::bots::access::{Asker, GithubChannel};
-    use crate::bots::triggers::WorkIn;
 
-    fn fixture(name: &str) -> Value {
+    pub fn fixture(name: &str) -> Value {
         let path = format!("{}/tests/fixtures/bots/{name}", env!("CARGO_MANIFEST_DIR"));
         serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap()
-    }
-
-    fn trigger(id: &str, event: GithubEvent, branch: Option<&str>, label: Option<&str>) -> Trigger {
-        Trigger {
-            id: id.into(),
-            name: id.into(),
-            when: TriggerWhen::Github {
-                event,
-                repos: vec!["rs/cors".into()],
-                branch: branch.map(str::to_string),
-                label: label.map(str::to_string),
-            },
-            prompt: "Look.".into(),
-            work_in: WorkIn::Chat,
-            access: Access::Auto,
-            enabled: true,
-            anchor_at: 0,
-            created_at: 0,
-        }
-    }
-
-    fn bot(triggers: Vec<Trigger>) -> Bot {
-        Bot {
-            id: "b1".into(),
-            handle: "moss".into(),
-            name: "Moss".into(),
-            instance_id: "claude:default".into(),
-            model: None,
-            home_folder: "/h/moss".into(),
-            projects: vec![],
-            access_owner: Access::Auto,
-            access_others_max: Access::Supervised,
-            paused: false,
-            created_at: 0,
-            triggers,
-            askers: vec![Asker {
-                login: "ana-k".into(),
-                channels: vec![Channel::Github],
-                max_access: Access::AutoEdits,
-                can_ask_for: "Code changes in cors".into(),
-            }],
-            github: GithubChannel {
-                enabled: true,
-                repos: vec!["rs/cors".into()],
-            },
-        }
     }
 
     #[test]
@@ -637,8 +594,8 @@ mod tests {
             Some("Vary header missing on 204")
         );
         let pulls = happenings(Endpoint::Pulls, "rs/cors", "moss", &fixture("pulls.json"));
-        assert_eq!(pulls[0].branch.as_deref(), Some("main"));
-        assert_eq!(pulls[1].branch.as_deref(), Some("v2"));
+        assert_eq!(pulls[0].branch(), Some("main"));
+        assert_eq!(pulls[1].branch(), Some("v2"));
         let events = happenings(
             Endpoint::Events,
             "rs/cors",
@@ -649,14 +606,14 @@ mod tests {
         assert_eq!(events[0].label.as_deref(), Some("bot:moss"));
         assert_eq!(events[1].reviewer.as_deref(), Some("narangerelt"));
         let runs = happenings(
-            Endpoint::Runs,
+            Endpoint::FailedRuns,
             "rs/cors",
             "moss",
             &fixture("actions-runs.json"),
         );
         assert_eq!(runs[0].key, "r:48717034825:1");
         assert_eq!(runs[1].key, "r:48640101239:2");
-        assert_eq!(runs[0].branch.as_deref(), Some("main"));
+        assert_eq!(runs[0].branch(), Some("main"));
         assert_eq!(
             newest_update(&fixture("issues.json")).as_deref(),
             Some("2026-12-12T06:13:00Z")
@@ -664,161 +621,52 @@ mod tests {
     }
 
     #[test]
-    fn events_match_their_triggers() {
-        let owner = Some("narangerelt");
-        let runs = happenings(
-            Endpoint::Runs,
-            "rs/cors",
-            "moss",
-            &fixture("actions-runs.json"),
-        );
-        let on_main = trigger("ci", GithubEvent::CiFailed, Some("main"), None);
-        assert!(trigger_matches(&on_main.when, &runs[0], owner));
-        assert!(!trigger_matches(&on_main.when, &runs[1], owner));
-        let any_branch = trigger("ci", GithubEvent::CiFailed, None, None);
-        assert!(trigger_matches(&any_branch.when, &runs[1], owner));
-        let events = happenings(
-            Endpoint::Events,
-            "rs/cors",
-            "moss",
-            &fixture("issue-events.json"),
-        );
-        let labeled = trigger("l", GithubEvent::IssueLabeled, None, Some("BOT:moss"));
-        let matched: Vec<&str> = events
-            .iter()
-            .filter(|h| trigger_matches(&labeled.when, h, owner))
-            .map(|h| h.key.as_str())
-            .collect();
-        assert_eq!(matched, vec!["e:38985999901"]);
-        let review = trigger("r", GithubEvent::ReviewRequested, None, None);
-        let asked: Vec<&str> = events
-            .iter()
-            .filter(|h| trigger_matches(&review.when, h, owner))
-            .map(|h| h.key.as_str())
-            .collect();
-        assert_eq!(asked, vec!["e:38985999902"]);
-        let mut elsewhere = runs[0].clone();
-        elsewhere.repo = "rs/other".into();
-        assert!(!trigger_matches(&on_main.when, &elsewhere, owner));
-    }
-
-    #[test]
-    fn an_unknown_author_never_reaches_the_agent() {
-        let comments = happenings(
-            Endpoint::Comments,
-            "rs/cors",
-            "moss",
-            &fixture("issue-comments.json"),
-        );
-        let bot = bot(vec![]);
-        let owner = Some("narangerelt");
-        assert_eq!(
-            route(&bot, owner, &comments[0]),
-            vec![Route::Request {
-                admission: Admission::Asker {
-                    access: Access::Supervised,
-                    can_ask_for: "Code changes in cors".into()
-                }
-            }]
-        );
-        assert_eq!(route(&bot, owner, &comments[1]), vec![Route::Dropped]);
-        assert_eq!(route(&bot, owner, &comments[2]), vec![Route::Dropped]);
-        assert_eq!(route(&bot, None, &comments[0]), vec![Route::Dropped]);
-        let quiet = Bot {
-            github: GithubChannel {
-                enabled: false,
-                repos: vec!["rs/cors".into()],
-            },
-            ..bot.clone()
+    fn closed_pulls_releases_and_passed_runs_are_read() {
+        let pull = |id: u64, merged: Option<&str>| {
+            serde_json::json!({
+                "id": id, "number": id, "html_url": format!("https://github.com/rs/cors/pull/{id}"),
+                "title": "Cache", "user": { "login": "ana-k" }, "body": "", "draft": false,
+                "created_at": "2026-12-12T06:00:00Z", "closed_at": "2026-12-12T07:00:00Z", "merged_at": merged,
+                "base": { "ref": "main" }, "head": { "ref": "ana/cache", "sha": "abc" },
+                "labels": [{ "name": "bug" }]
+            })
         };
-        assert!(route(&quiet, owner, &comments[0]).is_empty());
-    }
+        let json = serde_json::json!([pull(1, Some("2026-12-12T07:00:00Z")), pull(2, None)]);
+        let closed = happenings(Endpoint::ClosedPulls, "rs/cors", "", &json);
+        assert_eq!(closed[0].event, GithubEvent::PullRequestMerged);
+        assert_eq!(closed[1].event, GithubEvent::PullRequestClosed);
+        assert_eq!(closed[0].key, "pm:1:2026-12-12T07:00:00Z");
+        assert_eq!(closed[0].at, millis("2026-12-12T07:00:00Z").unwrap());
+        assert_eq!(closed[0].labels, ["bug"]);
+        assert_eq!(closed[0].head.as_deref(), Some("ana/cache"));
 
-    #[test]
-    fn a_mention_trigger_takes_the_mention_at_the_lower_access() {
-        let comments = happenings(
-            Endpoint::Comments,
-            "rs/cors",
-            "moss",
-            &fixture("issue-comments.json"),
-        );
-        let bot = bot(vec![trigger("m", GithubEvent::Mentioned, None, None)]);
-        let routes = route(&bot, Some("narangerelt"), &comments[0]);
-        assert!(matches!(
-            routes.as_slice(),
-            [Route::Fire { trigger_id, access: Access::Supervised, admission: Some(_) }] if trigger_id == "m"
-        ));
-        assert_eq!(
-            route(&bot, Some("narangerelt"), &comments[1]),
-            vec![Route::Dropped]
-        );
-    }
-
-    #[test]
-    fn events_from_people_off_the_list_run_at_others_access() {
-        let issues = happenings(Endpoint::Issues, "rs/cors", "moss", &fixture("issues.json"));
-        let bot = bot(vec![trigger("o", GithubEvent::IssueOpened, None, None)]);
-        let routes = route(&bot, Some("narangerelt"), &issues[0]);
-        assert!(matches!(
-            routes.as_slice(),
-            [Route::Fire {
-                access: Access::Supervised,
-                admission: None,
-                ..
-            }]
-        ));
-        let mut by_owner = issues[0].clone();
-        by_owner.author = Some("narangerelt".into());
-        assert!(matches!(
-            route(&bot, Some("narangerelt"), &by_owner).as_slice(),
-            [Route::Fire {
-                access: Access::Auto,
-                admission: Some(Admission::Owner { .. }),
-                ..
-            }]
-        ));
-    }
-
-    #[test]
-    fn events_without_an_author_run_at_others_access() {
-        let issues = happenings(Endpoint::Issues, "rs/cors", "moss", &fixture("issues.json"));
-        let bot = bot(vec![trigger("o", GithubEvent::IssueOpened, None, None)]);
-        let mut anonymous = issues[0].clone();
-        anonymous.author = None;
-        assert!(matches!(
-            route(&bot, Some("narangerelt"), &anonymous).as_slice(),
-            [Route::Fire {
-                access: Access::Supervised,
-                admission: None,
-                ..
-            }]
-        ));
-    }
-
-    #[test]
-    fn a_paused_bot_watches_nothing_and_endpoints_follow_the_triggers() {
-        let bot = bot(vec![
-            trigger("ci", GithubEvent::CiFailed, Some("main"), None),
-            Trigger {
-                enabled: false,
-                ..trigger("pr", GithubEvent::PullRequestOpened, None, None)
-            },
+        let releases = serde_json::json!([
+            { "id": 9, "tag_name": "v1.2.0", "name": "", "draft": false, "html_url": "https://github.com/rs/cors/releases/9",
+              "published_at": "2026-12-12T08:00:00Z", "author": { "login": "rs" }, "body": "Notes" },
+            { "id": 10, "tag_name": "v1.3.0", "draft": true, "html_url": "x", "published_at": null }
         ]);
-        assert_eq!(watched_repos(&bot), vec!["rs/cors"]);
-        assert_eq!(
-            endpoints(&bot, "RS/cors"),
-            vec![
-                Endpoint::Comments,
-                Endpoint::ReviewComments,
-                Endpoint::Issues,
-                Endpoint::Runs
-            ]
-        );
-        let paused = Bot {
-            paused: true,
-            ..bot.clone()
+        let found = happenings(Endpoint::Releases, "rs/cors", "", &releases);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].title.as_deref(), Some("v1.2.0"));
+
+        let mut runs = fixture("actions-runs.json");
+        let list = if runs.is_array() {
+            &mut runs
+        } else {
+            &mut runs["workflow_runs"]
         };
-        assert!(watched_repos(&paused).is_empty());
-        assert!(endpoints(&bot, "rs/other").is_empty());
+        list[0]["conclusion"] = "success".into();
+        let passed = happenings(Endpoint::PassedRuns, "rs/cors", "", &runs);
+        assert_eq!(passed[0].event, GithubEvent::CiPassed);
+        assert_ne!(passed[0].key, "r:48717034825:1");
+    }
+
+    #[test]
+    fn a_repository_is_an_owner_and_a_name() {
+        assert_eq!(repo_of("https://github.com/rs/cors").unwrap(), "rs/cors");
+        assert_eq!(repo_of(" rs/cors/ ").unwrap(), "rs/cors");
+        for bad in ["rs", "rs/cors/pulls", "../etc", "rs/cors?x=1", ""] {
+            assert!(repo_of(bad).is_err(), "{bad}");
+        }
     }
 }

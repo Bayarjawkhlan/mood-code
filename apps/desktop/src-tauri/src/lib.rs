@@ -55,6 +55,8 @@ pub fn run() {
         .manage(system::activity::Activity::default())
         .manage(app::menu::QuitState::default())
         .manage(automation::scheduler::Scheduler::default())
+        .manage(automation::files::ScheduleFolders::default())
+        .manage(automation::github::GithubPoller::default())
         .manage(memory::Memory::default())
         .manage(bots::Bots::default())
         .manage(bots::GithubChannels::default())
@@ -93,7 +95,7 @@ pub fn run() {
             environments.init(app.handle(), app::store::data_dir(app.handle())?);
             orchestration::init(app.handle());
             cli_history::start(app.handle());
-            bots::start_channels(app.handle());
+            automation::github::start(app.handle(), vec![std::sync::Arc::new(bots::BotSource)]);
             Ok(())
         });
     #[cfg(target_os = "macos")]
@@ -279,13 +281,13 @@ pub fn run() {
             automation::scheduler::scheduler_sync,
             automation::scheduler::scheduler_sync_triggers,
             automation::scheduler::schedule_preview,
-            automation::scheduler::schedule_dir,
-            automation::scheduler::schedule_files,
-            automation::scheduler::schedule_write_instructions,
-            automation::scheduler::schedule_resolve_proposal,
-            automation::scheduler::schedule_finish_draft,
-            automation::scheduler::schedule_remove,
-            automation::scheduler::schedule_import_list,
+            automation::files::schedule_dir,
+            automation::files::schedule_files,
+            automation::files::schedule_write_instructions,
+            automation::files::schedule_resolve_proposal,
+            automation::files::schedule_finish_draft,
+            automation::files::schedule_remove,
+            automation::files::schedule_import_list,
             system::power::power_keep_awake,
             system::activity::activity_read,
             system::activity::activity_ports,

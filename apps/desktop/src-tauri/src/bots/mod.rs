@@ -10,11 +10,12 @@ use std::sync::{Arc, Mutex};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::automation::github::GithubPoller;
 use crate::error::{AppError, AppResult, blocking};
 use crate::memory::{self, Memory};
 use access::AccessDraft;
 pub use context::{BotRequest, BotRole, SessionBot, block_hash};
-pub use github::{GithubChannels, start as start_channels};
+pub use github::{BotSource, GithubChannels};
 use soul::Template;
 pub use store::BOTS_FOLDER;
 use store::{Bot, BotFile, BotSettings, BotStore, SOUL};
@@ -156,7 +157,7 @@ pub async fn bots_set_paused(
         store.set_paused(&id, paused, now_ms()).map(|_| ())
     })
     .await?;
-    app.state::<GithubChannels>().poll_soon();
+    app.state::<GithubPoller>().poll_soon();
     Ok(())
 }
 
@@ -165,7 +166,7 @@ pub async fn bots_access_save(
     app: AppHandle,
     memory: State<'_, Memory>,
     bots: State<'_, Bots>,
-    channels: State<'_, GithubChannels>,
+    poller: State<'_, GithubPoller>,
     id: String,
     draft: AccessDraft,
 ) -> AppResult<BotEntry> {
@@ -174,7 +175,7 @@ pub async fn bots_access_save(
         Ok(entry(store, bot))
     })
     .await?;
-    channels.poll_soon();
+    poller.poll_soon();
     Ok(saved)
 }
 
@@ -249,7 +250,7 @@ pub async fn bots_trigger_save(
         store.save_trigger(&bot_id, trigger_id.as_deref(), draft, new_id, now_ms())
     })
     .await?;
-    app.state::<GithubChannels>().poll_soon();
+    app.state::<GithubPoller>().poll_soon();
     Ok(trigger)
 }
 
@@ -266,7 +267,7 @@ pub async fn bots_trigger_set_enabled(
         store.set_trigger_enabled(&bot_id, &trigger_id, enabled, now_ms())
     })
     .await?;
-    app.state::<GithubChannels>().poll_soon();
+    app.state::<GithubPoller>().poll_soon();
     Ok(trigger)
 }
 

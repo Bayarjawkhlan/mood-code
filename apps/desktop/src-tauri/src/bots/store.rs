@@ -548,7 +548,7 @@ pub fn purpose(soul_text: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::automation::scheduler::Repeat;
+    use crate::automation::repeat::Repeat;
     use crate::bots::triggers::{TriggerWhen, WorkIn};
 
     struct Fixture {

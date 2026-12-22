@@ -1,8 +1,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::agents::Access;
+use crate::automation::github::events::{repo_of, same_repo};
 use crate::error::{AppError, AppResult};
-use crate::git::issues::{is_repo_part, parse_github_remote};
 
 const ASKERS_MAX: usize = 100;
 const REPOS_MAX: usize = 20;
@@ -69,24 +69,6 @@ fn login_of(raw: &str) -> AppResult<String> {
     } else {
         Err(AppError::msg(format!("{raw} is not a GitHub username")))
     }
-}
-
-pub fn repo_of(raw: &str) -> AppResult<String> {
-    let raw = raw.trim();
-    if let Some(repo) = parse_github_remote(raw) {
-        return Ok(repo);
-    }
-    let bare = raw.trim_end_matches('/');
-    match bare.split_once('/') {
-        Some((owner, name)) if is_repo_part(owner) && is_repo_part(name) => Ok(bare.to_string()),
-        _ => Err(AppError::msg(format!(
-            "{raw} is not a GitHub repository; write it as owner/name"
-        ))),
-    }
-}
-
-pub fn same_repo(a: &str, b: &str) -> bool {
-    a.eq_ignore_ascii_case(b)
 }
 
 // The list as it is stored: real logins and repositories, each once, and no one above the bot's others' access.

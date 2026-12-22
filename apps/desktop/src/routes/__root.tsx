@@ -53,6 +53,7 @@ import {
   watchLimitResumes
 } from '@/features/threads/utils'
 import { watchUpdates } from '@/features/updates/utils'
+import { watchVoiceDownload } from '@/features/voice/utils'
 import { lookUpMissingProjectIcons, useActiveLocation } from '@/features/workspace/utils'
 import { WorktreeDialogs } from '@/features/worktrees/components/worktree-dialogs'
 import { watchWorktreeCleanup } from '@/features/worktrees/utils'
@@ -102,6 +103,7 @@ function Page() {
   useEffect(() => watchWorktreeCleanup(), [])
   useEffect(() => watchUpdates(), [])
   useEffect(() => watchCliUpdates(), [])
+  useEffect(() => watchVoiceDownload(), [])
 
   useEffect(() => watchLimitResumes(), [])
   useEffect(() => watchHandoffs(), [])

@@ -52,6 +52,9 @@ import { useSettings } from '@/features/settings/store'
 import type { FallbackEntry, ToolCallsMode } from '@/features/settings/types'
 import { commitInstanceOf, voiceLanguageTag } from '@/features/settings/utils'
 import { isThreadShown } from '@/features/splits/utils'
+import { canHear, downloadFraction, isMicWaiting, languageCode } from '@/features/voice/download'
+import { useVoice } from '@/features/voice/store'
+import { loadVoiceModels, startVoiceDownload, voiceModelName } from '@/features/voice/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type {
   ChatItem,
@@ -73,6 +76,7 @@ import type {
 import { lastActivityAt, snoozeThread, threadBucket, titleFromPrompt } from '@/features/workspace/utils'
 import { createThreadWorktree, deleteWorktreeOfDeletedThread, newThreadWorktree } from '@/features/worktrees/utils'
 import { useNow as useTickingNow } from '@/hooks/use-now'
+import { i18n } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type {
   AgentKind,
@@ -1546,55 +1550,74 @@ export const useCatalogCommands = (instanceId: string, isLocal: boolean) => {
   )
 }
 
+const isSilent = (samples: Float32Array) => samples.every((sample) => Math.abs(sample) < 0.0005)
+
 export const useDictation = () => {
   const microphone = useMicrophoneCapture()
 
-  const [state, setState] = useState<DictationState>('idle')
-  const [progress, setProgress] = useState(0)
+  const selected = useSettings((state) => state.voiceModel)
+  const isWaiting = useVoice((state) => isMicWaiting(state.download, state.models, selected))
+  const progress = useVoice((state) => downloadFraction(state.download))
+  const [activity, setActivity] = useState<Exclude<DictationState, 'downloading'>>('idle')
 
-  const start = async (onSilence: () => void) => {
-    const settings = useSettings.getState()
-    const model = (await ipc.voiceModels()).find((entry) => entry.id === settings.voiceModel)
-    if (!model?.installed) {
-      setState('downloading')
-      setProgress(0)
-      try {
-        await ipc.voiceModelDownload(settings.voiceModel, ({ downloaded, total }) =>
-          setProgress(total > 0 ? downloaded / total : 0)
-        )
-      } finally {
-        setState('idle')
-      }
-      toast.success(t`Speech model ready. Click the microphone to dictate.`)
+  const start = async (onEnd: () => void) => {
+    if (isWaiting) {
+      useVoice.setState((state) => ({ isNoticeOpen: !state.isNoticeOpen }))
       return
     }
+    const settings = useSettings.getState()
+    const model = (await loadVoiceModels()).find((entry) => entry.id === settings.voiceModel)
+    if (!model?.installed) {
+      useVoice.setState({ isNoticeOpen: true })
+      await startVoiceDownload(settings.voiceModel)
+      return
+    }
+    const code = languageCode(voiceLanguageTag(settings.voiceLanguage))
+    if (code !== null && !canHear(model, code)) {
+      const name = voiceModelName(model.id)
+      const language = new Intl.DisplayNames([i18n.locale], { type: 'language' }).of(code) ?? code
+      throw new Error(t`${name} can’t hear ${language}. Pick another model or language in Settings → Voice.`)
+    }
     const silence = settings.voiceSilenceStop
-    const { fellBack } = await microphone.start({
+    const { isStarted, fellBack } = await microphone.start({
       deviceId: settings.voiceMicrophone,
       silenceMs: silence === 'never' ? null : Number(silence) * 1000,
-      onSilence
+      onEnd
     })
+    if (!isStarted) return
     if (fellBack) toast(t`Your chosen microphone is not connected. Recording from the system default.`)
-    setState('recording')
+    setActivity('recording')
   }
 
   const stop = async () => {
-    setState('transcribing')
+    setActivity('transcribing')
     try {
       const samples = await microphone.stop()
-      if (samples.length === 0) return ''
+      if (samples.length === 0) {
+        toast(t`The recording was too short. Click the microphone, speak, then click it again.`)
+        return ''
+      }
+      if (isSilent(samples)) {
+        toast.error(t`The microphone recorded no sound`, {
+          description: t`Check that it is not muted, or pick another one in Settings → Voice.`
+        })
+        return ''
+      }
       const settings = useSettings.getState()
-      return await ipc.voiceTranscribe(pcmToBase64(samples), WHISPER_SAMPLE_RATE, {
+      const text = await ipc.voiceTranscribe(pcmToBase64(samples), WHISPER_SAMPLE_RATE, {
         model: settings.voiceModel,
         language: voiceLanguageTag(settings.voiceLanguage),
         useGpu: settings.voiceUseGpu,
         keepLoadedMinutes: settings.voiceKeepLoaded === 'always' ? null : Number(settings.voiceKeepLoaded)
       })
+      if (text === '') toast(t`No speech was heard.`)
+      return text
     } finally {
-      setState('idle')
+      setActivity('idle')
     }
   }
 
+  const state: DictationState = activity === 'idle' && isWaiting ? 'downloading' : activity
   return { state, progress, start, stop }
 }
 

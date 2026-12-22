@@ -54,6 +54,8 @@ export type ComposerProps = {
   draftKey?: string
   commands?: Array<ComposerCommand>
   modelSlot?: ReactNode
+  // Set while the host hides the composer; a running dictation stops and its text goes into the draft.
+  isHidden?: boolean
   dictationState?: DictationState
   dictationProgress?: number
   className?: string
@@ -61,7 +63,7 @@ export type ComposerProps = {
   onStop?: () => void
   onChange?: (text: string) => void
   listFiles?: () => Promise<Array<string>>
-  // `onSilence` stops dictation the way a second click would.
-  onDictateStart?: (onSilence: () => void) => Promise<void>
+  // `onEnd` stops dictation the way a second click would.
+  onDictateStart?: (onEnd: () => void) => Promise<void>
   onDictateStop?: () => Promise<string>
 }

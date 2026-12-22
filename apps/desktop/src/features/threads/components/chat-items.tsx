@@ -74,10 +74,13 @@ export const PromptLine = memo(({ item, skillNames }: PromptLineProps) => {
   // A request from outside shows the person's own words; the prompt the agent got stays one click away.
   const shown = item.request?.text ?? null
   const body = <PromptView text={shown ?? item.text} images={item.images} names={skillNames} />
+  const sender = item.from?.title ?? ''
   const folded = item.wake ? (
     <Trans>Sub-thread results sent to the agent</Trans>
   ) : item.handoff ? (
     <Trans>Hand-off sent to the new agent</Trans>
+  ) : item.from?.kind === 'handoff' ? (
+    <Trans>Handed off from “{sender}”</Trans>
   ) : null
   return (
     <div
@@ -118,7 +121,7 @@ export const PromptLine = memo(({ item, skillNames }: PromptLineProps) => {
 PromptLine.displayName = 'PromptLine'
 
 type ChatItemViewProps = {
-  item: Exclude<ChatItem, { kind: 'user' | 'subThread' | 'memory' | 'handoff' | 'threadResult' }>
+  item: Extract<ChatItem, { kind: 'assistant' | 'tool' | 'thinking' | 'notice' | 'questions' }>
 }
 
 export const ChatItemView = memo(({ item }: ChatItemViewProps) => {

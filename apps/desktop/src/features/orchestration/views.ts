@@ -138,6 +138,9 @@ export const parseThreadParent = (raw: unknown): { parent?: ThreadParent } => {
 export const isBusy = (thread: Pick<Thread, 'turnStartedAt' | 'parent'>) =>
   thread.turnStartedAt !== null || thread.parent?.waiting === true
 
+export const didNotComplete = (thread: Pick<Thread, 'parent' | 'report'>) =>
+  thread.parent?.blockedBy !== undefined || (thread.report !== undefined && thread.report.status !== 'completed')
+
 export const childrenOf = (threads: ReadonlyArray<Thread>, parentId: string) =>
   threads.filter((thread) => thread.parent?.threadId === parentId)
 

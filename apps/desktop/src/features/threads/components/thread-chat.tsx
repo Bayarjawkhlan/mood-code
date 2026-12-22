@@ -8,6 +8,8 @@ import { isConnected, useRemoteThread } from '@/features/environments/utils'
 import { useCapabilities, useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { useNewThread } from '@/features/new-thread/store'
+import { AutoCloseNotice } from '@/features/orchestration/components/auto-close'
+import { SubThreadDock } from '@/features/orchestration/components/sub-thread-dock'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { UserItem } from '@/features/workspace/types'
@@ -210,6 +212,8 @@ export const ThreadChat = ({
           {isRemote ? null : <LimitNotice threadId={threadId} />}
           {isRemote ? null : <SwitchBackChip threadId={threadId} />}
           <ParkedNotice threadId={threadId} />
+          {isRemote ? null : <AutoCloseNotice threadId={threadId} />}
+          {isRemote ? null : <SubThreadDock threadId={threadId} />}
           <PromptQueue
             queue={queue}
             isRunning={isRunning}

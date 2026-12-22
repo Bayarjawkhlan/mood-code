@@ -270,6 +270,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'autoSettle':
     case 'settleScheduleRuns':
     case 'subThreadsOtherProviders':
+    case 'subThreadsAutoClose':
+    case 'coordinatorsApprove':
     case 'notifyToast':
     case 'notifyFinished':
     case 'notifyNeedsInput':

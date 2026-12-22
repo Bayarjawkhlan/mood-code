@@ -48,6 +48,7 @@ import {
 import { turnEndEvent } from '@/features/notifications/rules'
 import { notify } from '@/features/notifications/utils'
 import { coordinatorAnswer, recordAnswer } from '@/features/orchestration/answers'
+import { didNotComplete } from '@/features/orchestration/views'
 import { linkPullRequests } from '@/features/pull-requests/utils'
 import { useSettings } from '@/features/settings/store'
 import type { FallbackEntry, ToolCallsMode } from '@/features/settings/types'
@@ -2276,8 +2277,6 @@ export const subagentSummary = (subThreads: Array<SubThread>) =>
 // The timer covers the current or last turn, not the thread's whole life.
 export const childThreadAsSubThread = (thread: Thread): SubThread => {
   const isWorking = thread.turnStartedAt !== null || thread.parent?.waiting === true
-  const didNotComplete =
-    thread.parent?.blockedBy !== undefined || (thread.report !== undefined && thread.report.status !== 'completed')
   const lastStart =
     thread.lastTurnEndedAt !== null && thread.lastTurnDurationMs !== null
       ? thread.lastTurnEndedAt - thread.lastTurnDurationMs
@@ -2287,7 +2286,7 @@ export const childThreadAsSubThread = (thread: Thread): SubThread => {
     kind: 'subagent',
     title: thread.title,
     description: thread.title,
-    status: isWorking ? 'running' : didNotComplete ? 'failed' : (thread.lastTurnStatus ?? 'done'),
+    status: isWorking ? 'running' : didNotComplete(thread) ? 'failed' : (thread.lastTurnStatus ?? 'done'),
     createdAt: thread.turnStartedAt ?? lastStart,
     ...(!isWorking && thread.lastTurnEndedAt !== null && { endedAt: thread.lastTurnEndedAt }),
     items: thread.items

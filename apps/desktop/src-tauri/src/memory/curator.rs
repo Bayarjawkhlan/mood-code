@@ -30,15 +30,18 @@ Scopes: "me" holds facts and preferences about the user that apply to every proj
 
 Make at most 3 changes. Prefer updating an existing note to adding a near-duplicate. When an index is at its cap of 60 entries, merge or remove old notes there instead of adding.
 
-Notes marked [written by the user] are the user's own corrections. Never update, merge or remove them; add a new note instead. When an index is full and you cannot make room without touching the user's notes, make no change there.
+Link notes that belong together. Give a note you add the paths of the saved notes it belongs with in "related". While tidying you may also use "link" to add links to a saved note, when the two notes clearly bear on each other; leave the rest unlinked.
+
+Notes marked [written by the user] are the user's own corrections. Never update, link, merge or remove them; add a new note instead. When an index is full and you cannot make room without touching the user's notes, make no change there.
 
 Reply with JSON only, no prose and no code fence:
 {"changes": [
-  {"action": "add", "scope": "me" | "notes" | "project", "type": "preference" | "decision" | "lesson" | "fact", "title": "...", "label": "...", "body": "..."},
+  {"action": "add", "scope": "me" | "notes" | "project", "type": "preference" | "decision" | "lesson" | "fact", "title": "...", "label": "...", "body": "...", "related": ["<path of a saved note>"]},
   {"action": "update", "path": "<path of a saved note>", "label": "...", "body": "<the whole new body>"},
+  {"action": "link", "path": "<path of a saved note>", "related": ["<path of a saved note>"]},
   {"action": "remove", "path": "<path of a saved note>"}
 ]}
-label: one line under 90 characters that says what the note holds, so an agent can tell whether to open it. body: at most 8 short lines of plain Markdown, without front matter or a heading."#;
+label: one line under 90 characters that says what the note holds, so an agent can tell whether to open it. body: at most 8 short lines of plain Markdown, without front matter or a heading. related: may be left out; an update keeps the links the note has."#;
 
 fn tail(text: &str, max_chars: usize) -> &str {
     let count = text.chars().count();
@@ -232,7 +235,8 @@ mod tests {
             Change::Update {
                 path: "me/t".into(),
                 label: None,
-                body: "B2".into()
+                body: "B2".into(),
+                related: None
             }
         );
         assert_eq!(
@@ -240,6 +244,14 @@ mod tests {
             Change::Remove {
                 path: "me/a".into()
             }
+        );
+        assert_eq!(
+            parse_changes(r#"{"changes":[{"action":"link","path":"me/a","related":["me/b"]}]}"#)
+                .unwrap(),
+            [Change::Link {
+                path: "me/a".into(),
+                related: vec!["me/b".into()]
+            }]
         );
         assert!(parse_changes("Nothing worth saving.").is_err());
     }

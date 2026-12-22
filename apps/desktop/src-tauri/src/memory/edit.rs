@@ -1,9 +1,12 @@
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
+use super::changes::CHANGED_SINCE;
+use super::graph::FILE_CAP;
+use super::links::{Names, Rename};
 use super::vault::{
-    INDEX_CAP, Scope, USER_NOTE_CHAR_CAP, Vault, check_safe, entry_count, front_value, index_line,
-    is_users, line_label, line_target, note_kind, note_text, note_title, one_line, scope_of,
-    set_line, shown_body, stem_for,
+    INDEX_CAP, LinkEdit, Renamed, Scope, USER_NOTE_CHAR_CAP, Undo, Vault, check_safe, entry_count,
+    front_value, index_line, is_users, line_label, line_target, note_kind, note_text, note_title,
+    one_line, scope_of, set_line, shown_body, stem_for,
 };
 use crate::error::{AppError, AppResult};
 
@@ -27,6 +30,20 @@ pub struct NoteInput {
     pub title: String,
     pub label: String,
     pub body: String,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedNote {
+    pub path: String,
+    // Set when the note got a new path; its links in other notes followed.
+    pub undo: Option<Undo>,
+}
+
+struct Relinked {
+    text: String,
+    links: Vec<LinkEdit>,
+    names: (Names, Names),
 }
 
 const STANDARD_KEYS: [&str; 5] = ["type", "scope", "date", "project", "by"];
@@ -145,6 +162,14 @@ fn replace_line(index: &str, old: &str, line: &str) -> String {
     text
 }
 
+struct Renaming<'a> {
+    from: &'a str,
+    to: &'a str,
+    previous: String,
+    text: String,
+    indexes: Vec<(String, String)>,
+}
+
 fn full(index: &str) -> AppError {
     AppError::msg(format!(
         "{index} already has {INDEX_CAP} entries; delete or move a note first"
@@ -211,7 +236,241 @@ impl Vault {
         self.free_name_for(dir, &wanted, Some(rel))
     }
 
-    pub fn save_note(&self, raw: &str, input: &NoteInput, today: &str) -> AppResult<String> {
+    // What every other note reads once `from` has become `to`; nothing is written yet.
+    fn relink(&self, from: &str, to: &str, text: String, managed: &[&str]) -> Relinked {
+        let paths = self.markdown();
+        let before = Names::new(paths.iter().map(String::as_str));
+        let after = Names::new(
+            paths
+                .iter()
+                .map(String::as_str)
+                .filter(|path| *path != from && *path != to)
+                .chain([to]),
+        );
+        let rename = Rename {
+            from,
+            to,
+            before: &before,
+            after: &after,
+        };
+        let links = paths
+            .iter()
+            .filter(|path| {
+                *path != from && *path != to && !managed.contains(&format!("{path}.md").as_str())
+            })
+            .filter(|path| {
+                std::fs::metadata(self.root().join(format!("{path}.md")))
+                    .is_ok_and(|metadata| metadata.len() <= FILE_CAP)
+            })
+            .filter_map(|path| {
+                let before = self.note_text(path)?;
+                let after = rename.apply(path, &before)?;
+                Some(LinkEdit {
+                    path: path.clone(),
+                    before,
+                    after,
+                })
+            })
+            .collect();
+        let text = rename.apply(from, &text).unwrap_or(text);
+        Relinked {
+            text,
+            links,
+            names: (before, after),
+        }
+    }
+
+    // All of the files or none: a failed write puts back the ones already written.
+    fn write_together(&self, files: &[(String, &str)]) -> AppResult<()> {
+        let mut done: Vec<(&str, Option<String>)> = Vec::new();
+        for (path, text) in files {
+            let previous = self.read(path);
+            if let Err(error) = self.write(path, text) {
+                self.put_back(&done);
+                return Err(error);
+            }
+            done.push((path, previous));
+        }
+        Ok(())
+    }
+
+    fn put_back(&self, files: &[(&str, Option<String>)]) {
+        for (path, previous) in files.iter().rev() {
+            let _ = match previous {
+                Some(text) => self.write(path, text),
+                None => std::fs::remove_file(self.root().join(path)).map_err(AppError::from),
+            };
+        }
+    }
+
+    fn rename_unlocked(&self, rename: Renaming) -> AppResult<SavedNote> {
+        let Renaming {
+            from,
+            to,
+            previous,
+            text,
+            indexes,
+        } = rename;
+        let managed: Vec<&str> = indexes.iter().map(|(index, _)| index.as_str()).collect();
+        let Relinked {
+            text,
+            links,
+            names: (before, after),
+        } = self.relink(from, to, text, &managed);
+        let follow = Rename {
+            from,
+            to,
+            before: &before,
+            after: &after,
+        };
+        let indexes: Vec<(String, String)> = indexes
+            .into_iter()
+            .map(|(index, text)| {
+                let own = index.trim_end_matches(".md");
+                let text = follow.apply(own, &text).unwrap_or(text);
+                (index, text)
+            })
+            .collect();
+        let index = self.index_of(from)?;
+        let line_before = self
+            .read(&index)
+            .unwrap_or_default()
+            .lines()
+            .find(|line| line_target(line) == Some(from))
+            .map(str::to_string);
+        let mut files = vec![(format!("{to}.md"), text.as_str())];
+        files.extend(
+            links
+                .iter()
+                .map(|edit| (format!("{}.md", edit.path), edit.after.as_str())),
+        );
+        files.extend(
+            indexes
+                .iter()
+                .map(|(index, text)| (index.clone(), text.as_str())),
+        );
+        let originals: Vec<(&str, Option<String>)> = files
+            .iter()
+            .map(|(path, _)| (path.as_str(), self.read(path)))
+            .collect();
+        self.write_together(&files)?;
+        if let Err(error) = std::fs::remove_file(self.file(from)?) {
+            self.put_back(&originals);
+            return Err(error.into());
+        }
+        self.follow_edits(&links);
+        let indexes = originals
+            .iter()
+            .skip(1 + links.len())
+            .zip(&indexes)
+            .map(|((_, before), (index, after))| LinkEdit {
+                path: index.trim_end_matches(".md").to_string(),
+                before: before.clone().unwrap_or_default(),
+                after: after.clone(),
+            })
+            .collect();
+        Ok(SavedNote {
+            path: to.to_string(),
+            undo: Some(Undo {
+                path: from.to_string(),
+                previous: Some(previous),
+                index,
+                line_before,
+                line_after: None,
+                renamed: Some(Renamed {
+                    to: to.to_string(),
+                    after: text,
+                    links,
+                    indexes,
+                }),
+            }),
+        })
+    }
+
+    // A linking note edited since the rename keeps the edit; only its links are turned back.
+    pub(super) fn undo_rename_unlocked(
+        &self,
+        rel: &str,
+        undo: &Undo,
+        renamed: &Renamed,
+    ) -> AppResult<()> {
+        let to = self.rel(&renamed.to)?;
+        let to_index = self.index_of(&to)?;
+        if self.note_text(&to).as_deref() != Some(renamed.after.as_str()) {
+            return Err(AppError::msg(CHANGED_SINCE));
+        }
+        if to == rel || self.file(rel)?.exists() {
+            return Err(AppError::msg(format!("There is already a note at {rel}")));
+        }
+        let previous = undo.previous.clone().unwrap_or_default();
+        let mut indexes = vec![(
+            undo.index.clone(),
+            self.read(&undo.index).unwrap_or_default(),
+        )];
+        match (&undo.line_before, to_index == undo.index) {
+            (Some(line), true) => indexes[0].1 = replace_line(&indexes[0].1, &to, line),
+            (line, same) => {
+                indexes[0].1 = set_line(&indexes[0].1, rel, line.as_deref()).0;
+                if same {
+                    indexes[0].1 = set_line(&indexes[0].1, &to, None).0;
+                } else {
+                    let text = self.read(&to_index).unwrap_or_default();
+                    indexes.push((to_index, set_line(&text, &to, None).0));
+                }
+            }
+        }
+        let managed: Vec<&str> = indexes.iter().map(|(index, _)| index.as_str()).collect();
+        let Relinked {
+            mut links,
+            names: (before, after),
+            ..
+        } = self.relink(&to, rel, String::new(), &managed);
+        let back = Rename {
+            from: &to,
+            to: rel,
+            before: &before,
+            after: &after,
+        };
+        for (index, text) in &mut indexes {
+            if let Some(turned) = back.apply(index.trim_end_matches(".md"), text) {
+                *text = turned;
+            }
+            let own = index.trim_end_matches(".md");
+            if let Some(edit) = renamed.indexes.iter().find(|edit| edit.path == own)
+                && self.read(index).as_deref() == Some(edit.after.as_str())
+            {
+                text.clone_from(&edit.before);
+            }
+        }
+        for edit in &renamed.links {
+            let path = self.rel(&edit.path)?;
+            if self.note_text(&path).as_deref() == Some(edit.after.as_str()) {
+                links.retain(|link| link.path != path);
+                links.push(LinkEdit {
+                    path,
+                    before: edit.after.clone(),
+                    after: edit.before.clone(),
+                });
+            }
+        }
+        let mut files = vec![(format!("{rel}.md"), previous.as_str())];
+        files.extend(
+            links
+                .iter()
+                .map(|edit| (format!("{}.md", edit.path), edit.after.as_str())),
+        );
+        files.extend(
+            indexes
+                .iter()
+                .map(|(index, text)| (index.clone(), text.as_str())),
+        );
+        self.write_together(&files)?;
+        std::fs::remove_file(self.file(&to)?)?;
+        self.follow_edits(&links);
+        Ok(())
+    }
+
+    pub fn save_note(&self, raw: &str, input: &NoteInput, today: &str) -> AppResult<SavedNote> {
         let rel = self.rel(raw)?;
         let Fields { title, label, body } = fields(input)?;
         self.locked(|| {
@@ -233,17 +492,26 @@ impl Vault {
                 note_text(&scope, kind, today, &title, &body, true),
                 &previous,
             );
-            self.write(&format!("{target}.md"), &text)?;
-            if target != rel {
-                std::fs::remove_file(self.file(&rel)?)?;
-            }
             let lines = replace_line(&index_text, &rel, &index_line(&target, &label));
+            if target != rel {
+                return self.rename_unlocked(Renaming {
+                    from: &rel,
+                    to: &target,
+                    previous,
+                    text,
+                    indexes: vec![(index, lines)],
+                });
+            }
+            self.write(&format!("{rel}.md"), &text)?;
             self.write(&index, &lines)?;
-            Ok(target)
+            Ok(SavedNote {
+                path: rel.clone(),
+                undo: None,
+            })
         })
     }
 
-    pub fn move_note(&self, raw: &str, to: &Scope) -> AppResult<String> {
+    pub fn move_note(&self, raw: &str, to: &Scope) -> AppResult<SavedNote> {
         let rel = self.rel(raw)?;
         self.locked(|| {
             let index = self.index_of(&rel)?;
@@ -252,7 +520,10 @@ impl Vault {
                 .ok_or_else(|| AppError::msg(format!("{rel} is not in the memory vault")))?;
             let from = scope_of(&rel).ok_or_else(|| AppError::msg("Not a memory note"))?;
             if folder_name(&from) == folder_name(to) {
-                return Ok(rel);
+                return Ok(SavedNote {
+                    path: rel.clone(),
+                    undo: None,
+                });
             }
             let stem = rel.rsplit('/').next().unwrap_or(&rel).to_string();
             let target = match to {
@@ -287,14 +558,16 @@ impl Vault {
                 ),
                 &previous,
             );
-            self.write(&format!("{target}.md"), &text)?;
-            std::fs::remove_file(self.file(&rel)?)?;
             let (source, _) = set_line(&index_text, &rel, None);
-            self.write(&index, &source)?;
             let (destination, _) =
                 set_line(&target_text, &target, Some(&index_line(&target, &label)));
-            self.write(&target_index, &destination)?;
-            Ok(target)
+            self.rename_unlocked(Renaming {
+                from: &rel,
+                to: &target,
+                previous,
+                text,
+                indexes: vec![(target_index, destination), (index, source)],
+            })
         })
     }
 }
@@ -384,7 +657,7 @@ mod tests {
         let saved = vault
             .save_note(&second, &input("Coffee", "", "Flat white."), "2026-12-10")
             .unwrap();
-        assert_eq!(saved, "me/coffee-2");
+        assert_eq!(saved.path, "me/coffee-2");
         assert!(vault.note_text("me/coffee").unwrap().contains("Black."));
     }
 
@@ -415,7 +688,8 @@ mod tests {
                 &input("Renamed", "New label", "One, edited."),
                 "2026-12-10",
             )
-            .unwrap();
+            .unwrap()
+            .path;
         assert_eq!(rel, "notes/2026-12-01-renamed");
         assert!(vault.note_text(&first.path).is_none());
         let text = vault.note_text(&rel).unwrap();
@@ -430,7 +704,7 @@ mod tests {
         let same = vault
             .save_note(&rel, &input("Renamed", "", "Again."), "2026-12-10")
             .unwrap();
-        assert_eq!(same, rel);
+        assert_eq!((same.path, same.undo), (rel, None));
         assert_eq!(
             lines_of(&vault, "notes/index.md")[0],
             "- [[notes/2026-12-01-renamed]]: Renamed"
@@ -458,7 +732,7 @@ mod tests {
             })
             .unwrap();
         assert_eq!(folder, Scope::Project(project));
-        let moved = vault.move_note(&added.path, &folder).unwrap();
+        let moved = vault.move_note(&added.path, &folder).unwrap().path;
         assert_eq!(moved, "mood-code/notes/2026-12-07-use-pnpm");
         assert!(vault.note_text(&added.path).is_none());
         assert!(lines_of(&vault, "notes/index.md").is_empty());
@@ -469,8 +743,8 @@ mod tests {
         let text = vault.note_text(&moved).unwrap();
         assert!(text.contains("scope: project\ndate: 2026-12-07\nproject: mood-code\n"));
         assert!(!text.contains("by: user"));
-        assert_eq!(vault.move_note(&moved, &folder).unwrap(), moved);
-        let back = vault.move_note(&moved, &Scope::Me).unwrap();
+        assert_eq!(vault.move_note(&moved, &folder).unwrap().path, moved);
+        let back = vault.move_note(&moved, &Scope::Me).unwrap().path;
         assert_eq!(back, "me/2026-12-07-use-pnpm");
         assert!(vault.note_text(&back).unwrap().contains("scope: me\n"));
         assert!(
@@ -493,6 +767,7 @@ mod tests {
             path: rel.clone(),
             label: None,
             body: "Milk.".into(),
+            related: None,
         };
         assert!(vault.apply(&update, None, "2026-12-10").is_err());
         let remove = Change::Remove { path: rel.clone() };
@@ -513,6 +788,7 @@ mod tests {
                     title: "Overview".into(),
                     label: "".into(),
                     body: "The curator's.".into(),
+                    related: Vec::new(),
                 },
                 scope_project(&scope),
                 "2026-12-10",
@@ -532,6 +808,152 @@ mod tests {
             Scope::Project(project) => Some(project),
             _ => None,
         }
+    }
+
+    fn put(vault: &Vault, path: &str, text: &str) {
+        let file = vault.root().join(format!("{path}.md"));
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+        std::fs::write(file, text).unwrap();
+    }
+
+    const LINKING: &str = "---\naliases: [x]\nby: user\n---\n#  Kept   as is\r\n\n* see [[Notes/2026-12-01-First|the first]],\t[[2026-12-01-first#Part]]\n\
+                           and [md](../notes/2026-12-01-first.md) `[[notes/2026-12-01-first]]`   ";
+
+    fn linked_vault() -> (tempfile::TempDir, Vault, String) {
+        let (dir, vault) = vault();
+        let first = vault
+            .add(&Scope::Notes, None, "First", "", "One.", "2026-12-01")
+            .unwrap()
+            .path;
+        vault
+            .add(&Scope::Notes, None, "Second", "", "Two.", "2026-12-01")
+            .unwrap();
+        put(&vault, "me/linking", LINKING);
+        put(&vault, "me/other", "# Other\n\n[[me/linking]]\n");
+        (dir, vault, first)
+    }
+
+    fn all(vault: &Vault) -> Vec<(String, String)> {
+        let mut paths = vault.markdown();
+        paths.sort();
+        paths
+            .into_iter()
+            .map(|path| (path.clone(), vault.note_text(&path).unwrap()))
+            .collect()
+    }
+
+    #[test]
+    fn a_rename_updates_links_and_undo_restores_every_byte() {
+        let (_dir, vault, first) = linked_vault();
+        let before = all(&vault);
+        let saved = vault
+            .save_note(
+                &first,
+                &input("Renamed", "", "One. [[first]]"),
+                "2026-12-10",
+            )
+            .unwrap();
+        assert_eq!(saved.path, "notes/2026-12-01-renamed");
+        assert_eq!(
+            vault.note_text("me/linking").unwrap(),
+            LINKING
+                .replace("[[Notes/2026-12-01-First|", "[[notes/2026-12-01-renamed|")
+                .replace("[[2026-12-01-first#", "[[2026-12-01-renamed#")
+                .replace(
+                    "(../notes/2026-12-01-first.md)",
+                    "(../notes/2026-12-01-renamed.md)"
+                )
+        );
+        let undo = saved.undo.unwrap();
+        let renamed = undo.renamed.as_ref().unwrap();
+        assert_eq!(renamed.links.len(), 1);
+        let wire: Undo = serde_json::from_str(&serde_json::to_string(&undo).unwrap()).unwrap();
+        vault.undo(&wire).unwrap();
+        assert_eq!(all(&vault), before);
+        assert!(vault.undo(&undo).is_err());
+    }
+
+    #[test]
+    fn a_move_updates_links_and_undo_restores_both_indexes() {
+        let (_dir, vault, first) = linked_vault();
+        vault
+            .add(&Scope::Me, None, "Taste", "", "Plain.", "2026-12-01")
+            .unwrap();
+        let before = all(&vault);
+        let moved = vault.move_note(&first, &Scope::Me).unwrap();
+        assert_eq!(moved.path, "me/2026-12-01-first");
+        let text = vault.note_text("me/linking").unwrap();
+        assert!(text.contains("[[me/2026-12-01-first|the first]],\t[[2026-12-01-first#Part]]"));
+        assert!(text.contains("[md](2026-12-01-first.md) `[[notes/2026-12-01-first]]`   "));
+        vault.undo(&moved.undo.unwrap()).unwrap();
+        assert_eq!(all(&vault), before);
+    }
+
+    #[test]
+    fn undoing_a_rename_keeps_later_edits() {
+        let (_dir, vault, first) = linked_vault();
+        let saved = vault
+            .save_note(&first, &input("Renamed", "", "One."), "2026-12-10")
+            .unwrap();
+        put(
+            &vault,
+            "me/linking",
+            "Edited since. [[notes/2026-12-01-renamed]]\n",
+        );
+        put(&vault, "me/new", "[[2026-12-01-renamed]]\n");
+        let undo = saved.undo.unwrap();
+        vault.undo(&undo).unwrap();
+        assert_eq!(
+            vault.note_text("me/linking").unwrap(),
+            "Edited since. [[notes/2026-12-01-first]]\n"
+        );
+        assert_eq!(vault.note_text("me/new").unwrap(), "[[2026-12-01-first]]\n");
+        let saved = vault
+            .save_note(&first, &input("Renamed", "", "One."), "2026-12-10")
+            .unwrap();
+        put(&vault, &saved.path, "# Renamed\n\nChanged since.\n");
+        assert!(vault.undo(&saved.undo.unwrap()).is_err());
+        assert!(
+            vault
+                .note_text(&saved.path)
+                .unwrap()
+                .contains("Changed since.")
+        );
+    }
+
+    #[test]
+    fn a_rename_keeps_an_agents_change_undoable() {
+        let (_dir, vault, first) = linked_vault();
+        let added = vault
+            .add(
+                &Scope::Me,
+                None,
+                "Agent",
+                "",
+                &format!("See [[{first}]]."),
+                "2026-12-02",
+            )
+            .unwrap();
+        vault.record(std::slice::from_ref(&added), None, 1).unwrap();
+        vault
+            .save_note(&first, &input("Renamed", "", "One."), "2026-12-10")
+            .unwrap();
+        assert!(vault.note_text(&added.path).unwrap().contains("-renamed]]"));
+        assert!(vault.recent_changes()[0].can_undo);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_rename_that_cannot_finish_changes_nothing() {
+        use std::os::unix::fs::PermissionsExt;
+        let (_dir, vault, first) = linked_vault();
+        let before = all(&vault);
+        let folder = vault.root().join("me");
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o555)).unwrap();
+        let failed = vault.save_note(&first, &input("Renamed", "", "One."), "2026-12-10");
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(failed.is_err());
+        assert_eq!(all(&vault), before);
     }
 
     #[test]

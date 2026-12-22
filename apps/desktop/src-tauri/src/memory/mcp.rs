@@ -4,15 +4,24 @@ use std::sync::{Arc, Mutex};
 
 use serde_json::{Value, json};
 
+use super::graph::Suggestion;
 use super::vault::{ProjectRef, Scope, Vault};
+use crate::error::{AppError, AppResult};
 use crate::orchestration::tools::{self as thread_tools, ThreadLink};
 use crate::simulators::agent::{self, Agent};
 
 pub const FLAG: &str = "--memory-mcp";
 // The app finds the agent's saves in tool output by this text, so it must match the `memory_write` reply.
 pub const SAVED: &str = "Saved to memory as [[";
+// The same for the `memory_link` reply.
+pub const LINKED: &str = "Linked in memory: [[";
 pub const SERVER_NAME: &str = "mood-code";
-pub const TOOLS: [&str; 3] = ["memory_search", "memory_read", "memory_write"];
+pub const TOOLS: [&str; 4] = [
+    "memory_search",
+    "memory_read",
+    "memory_write",
+    "memory_link",
+];
 const PROTOCOL_VERSION: &str = "2025-06-18";
 
 #[derive(Debug, PartialEq, Default)]
@@ -238,9 +247,23 @@ fn memory_tools() -> Value {
                     "scope": { "type": "string", "description": "\"me\" (about the user), \"notes\" (decisions and lessons for every project) or \"project\" (this project)" },
                     "title": { "type": "string" },
                     "body": { "type": "string", "description": "At most 10 short lines of Markdown" },
-                    "label": { "type": "string", "description": "One line, under 90 characters, saying what the note holds" }
+                    "label": { "type": "string", "description": "One line, under 90 characters, saying what the note holds" },
+                    "related": { "type": "array", "items": { "type": "string" }, "description": "Paths of saved notes this one belongs with, for example [\"me/preferences\"]" }
                 },
                 "required": ["scope", "title", "body"]
+            },
+            "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false }
+        },
+        {
+            "name": "memory_link",
+            "description": "Add links from a saved memory note to related notes. Use it when memory_write answers with likely related notes that fit. It only adds to the note's Related line and never changes a note the user wrote.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "path": { "type": "string", "description": "The note that gets the links" },
+                    "related": { "type": "array", "items": { "type": "string" }, "description": "Paths of the notes to link to" }
+                },
+                "required": ["path", "related"]
             },
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false }
         }
@@ -249,6 +272,78 @@ fn memory_tools() -> Value {
 
 fn text_result(text: String, is_error: bool) -> Value {
     json!({ "content": [{ "type": "text", "text": text }], "isError": is_error })
+}
+
+fn paths(args: &Value) -> Vec<String> {
+    match &args["related"] {
+        Value::Array(paths) => paths
+            .iter()
+            .filter_map(|path| path.as_str().map(str::to_string))
+            .collect(),
+        Value::String(paths) => paths
+            .split(',')
+            .map(|path| path.trim().to_string())
+            .collect(),
+        _ => Vec::new(),
+    }
+}
+
+fn dropped(vault: &Vault, listed: &[String]) -> String {
+    let unknown: Vec<&str> = listed
+        .iter()
+        .filter(|path| {
+            vault
+                .known_notes(std::slice::from_ref(path), None)
+                .is_empty()
+        })
+        .map(String::as_str)
+        .collect();
+    if unknown.is_empty() {
+        String::new()
+    } else {
+        format!(
+            " Not linked, there is no such note: {}.",
+            unknown.join(", ")
+        )
+    }
+}
+
+fn suggested(vault: &Vault, path: &str) -> String {
+    let lines: Vec<String> = vault
+        .likely_related(path)
+        .unwrap_or_default()
+        .iter()
+        .map(Suggestion::line)
+        .collect();
+    if lines.is_empty() {
+        String::new()
+    } else {
+        format!(
+            "\nLikely related notes it does not link to yet; add the ones that fit with memory_link:\n{}",
+            lines.join("\n")
+        )
+    }
+}
+
+fn link(vault: &Vault, project: Option<&ProjectRef>, args: &Value) -> AppResult<String> {
+    let path = args["path"].as_str().unwrap_or_default();
+    let rel = vault.rel(path)?;
+    let folder = rel.split('/').next().unwrap_or_default();
+    let known = super::in_session_scope(&rel, project)
+        || (project.is_none() && vault.existing_project(folder).is_some());
+    if !known {
+        return Err(AppError::msg(format!(
+            "{rel} belongs to another project; link a note of this session's scopes"
+        )));
+    }
+    let listed = paths(args);
+    let applied = vault.link_agents_note(&rel, &listed)?;
+    super::record_changes(vault.root(), std::slice::from_ref(&applied), None);
+    Ok(format!(
+        "{LINKED}{}]].{}",
+        applied.path,
+        dropped(vault, &listed)
+    ))
 }
 
 fn call_tool(
@@ -296,11 +391,32 @@ fn call_tool(
                     true,
                 );
             };
-            match vault.add(&scope, None, arg("title"), arg("label"), arg("body"), today) {
-                Ok(applied) => text_result(format!("{SAVED}{}]].", applied.path), false),
+            let related = paths(args);
+            match vault.add_linked(
+                &scope,
+                None,
+                arg("title"),
+                arg("label"),
+                arg("body"),
+                &related,
+                today,
+            ) {
+                Ok(applied) => text_result(
+                    format!(
+                        "{SAVED}{}]].{}{}",
+                        applied.path,
+                        dropped(vault, &related),
+                        suggested(vault, &applied.path)
+                    ),
+                    false,
+                ),
                 Err(error) => text_result(error.to_string(), true),
             }
         }
+        "memory_link" => match link(vault, project, args) {
+            Ok(text) => text_result(text, false),
+            Err(error) => text_result(error.to_string(), true),
+        },
         _ => text_result(format!("Unknown tool {name}"), true),
     }
 }
@@ -443,8 +559,8 @@ mod tests {
             bot: false,
         });
         let names = tool_names(&both);
-        assert_eq!(&names[..3], TOOLS);
-        assert_eq!(&names[3..], agent::TOOLS);
+        assert_eq!(&names[..4], TOOLS);
+        assert_eq!(&names[4..], agent::TOOLS);
         let simulators_only = Server::new(ServerArgs {
             simulators: Some(dir.path().to_path_buf()),
             ..ServerArgs::default()
@@ -627,6 +743,56 @@ mod tests {
             json!({"jsonrpc":"2.0","id":11,"method":"tools/call","params":{"name":"memory_write","arguments":{"scope":"mood-code","title":"Tabs","body":"Two spaces."}}}),
         );
         assert_eq!(known_project["result"]["isError"], false);
+        let tool = |project: Option<&ProjectRef>, name: &str, arguments: Value| {
+            let reply = call(
+                &vault,
+                project,
+                json!({"jsonrpc":"2.0","id":12,"method":"tools/call","params":{"name":name,"arguments":arguments}}),
+            );
+            let result = &reply["result"];
+            (
+                result["content"][0]["text"].as_str().unwrap().to_string(),
+                result["isError"] == true,
+            )
+        };
+        let (text, _) = tool(
+            Some(&project),
+            "memory_write",
+            json!({"scope":"project","title":"Lockfile checks","body":"Why we use pnpm in CI.","related":["mood-code/notes/2026-12-07-tabs","me/nope","../x"]}),
+        );
+        assert!(text.starts_with(
+            "Saved to memory as [[mood-code/notes/2026-12-07-lockfile-checks]]. Not linked, there is no such note: me/nope, ../x."
+        ));
+        assert!(
+            text.contains(
+                "- [[mood-code/notes/2026-12-07-use-pnpm]]: Use pnpm (named in its text)"
+            )
+        );
+        assert!(!text.contains("- [[mood-code/notes/2026-12-07-tabs]]"));
+        let note = "mood-code/notes/2026-12-07-lockfile-checks";
+        assert!(
+            vault.note_text(note).unwrap().ends_with(
+                "Why we use pnpm in CI.\n\nRelated: [[mood-code/notes/2026-12-07-tabs]]\n"
+            )
+        );
+        let (text, failed) = tool(
+            Some(&project),
+            "memory_link",
+            json!({"path":note,"related":["mood-code/notes/2026-12-07-use-pnpm"]}),
+        );
+        assert_eq!((text, failed), (format!("{LINKED}{note}]]."), false));
+        assert!(vault.note_text(note).unwrap().ends_with(
+            "\nRelated: [[mood-code/notes/2026-12-07-tabs]], [[mood-code/notes/2026-12-07-use-pnpm]]\n"
+        ));
+        let other = ProjectRef::from_path("Other", "/p/other").unwrap();
+        assert!(
+            tool(
+                Some(&other),
+                "memory_link",
+                json!({"path":note,"related":["me/x"]})
+            )
+            .1
+        );
         let unknown = call(
             &vault,
             None,

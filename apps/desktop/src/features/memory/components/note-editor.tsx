@@ -8,6 +8,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { useCommandKeys } from '@/features/shortcuts/store'
 import { comboFromEvent } from '@/features/shortcuts/utils'
 import type { MemoryNote, MemoryNoteInput } from '@/lib/ipc'
+import { noteLinkCompletion } from '../completion'
 import { useMemory } from '../store'
 import type { FolderId, FolderOption } from '../types'
 import { createMemoryNote, saveMemoryNote } from '../utils'
@@ -163,7 +164,12 @@ export const NoteEditor = ({ note, folder, folders }: NoteEditorProps) => {
           />
         </label>
       </div>
-      <BodyEditor initial={saved.body} label={t`Note text`} onChange={(body) => change({ body })} />
+      <BodyEditor
+        initial={saved.body}
+        label={t`Note text`}
+        onChange={(body) => change({ body })}
+        completion={noteLinkCompletion(() => useMemory.getState().vault?.notes ?? [], note?.path ?? null)}
+      />
     </div>
   )
 }

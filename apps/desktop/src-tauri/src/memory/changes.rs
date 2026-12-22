@@ -1,11 +1,12 @@
 use serde::{Deserialize, Serialize};
 
-use super::vault::{Applied, ChangeKind, Undo, Vault};
+use super::vault::{Applied, ChangeKind, LinkEdit, Undo, Vault};
 use crate::error::{AppError, AppResult};
 
 const LOG_FILE: &str = ".changes.json";
 const KEEP: usize = 200;
-const CHANGED_SINCE: &str = "The note has changed since, so this can no longer be undone";
+pub(super) const CHANGED_SINCE: &str =
+    "The note has changed since, so this can no longer be undone";
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -57,6 +58,16 @@ impl Vault {
         self.locked(|| {
             let mut log = self.log();
             for change in changes {
+                // The memory server logs its own edit first; the app then adds the thread it came from.
+                if let Some(logged) = log
+                    .iter_mut()
+                    .find(|entry| !entry.undone && entry.undo == change.undo)
+                {
+                    if logged.thread_id.is_none() {
+                        logged.thread_id = thread_id.map(str::to_string);
+                    }
+                    continue;
+                }
                 let after = match change.kind {
                     ChangeKind::Removed => None,
                     ChangeKind::Added | ChangeKind::Updated => self.note_text(&change.path),
@@ -118,6 +129,35 @@ impl Vault {
             self.undo_unlocked(&entry.undo)?;
             self.mark_undone_unlocked(&entry.undo)?;
             Ok(entry.undo)
+        })
+    }
+
+    // Links that followed a rename are not an edit, so the change before them can still be undone.
+    pub(super) fn follow_edits(&self, edits: &[LinkEdit]) {
+        let mut log = self.log();
+        let mut changed = false;
+        for entry in &mut log {
+            let edit = edits
+                .iter()
+                .find(|edit| edit.path == entry.path && entry.after.as_ref() == Some(&edit.before));
+            if let Some(edit) = edit {
+                entry.after = Some(edit.after.clone());
+                changed = true;
+            }
+        }
+        if changed && let Err(error) = self.save_log(&log) {
+            eprintln!("Could not record memory changes: {error}");
+        }
+    }
+
+    pub(super) fn latest_change(&self, raw: &str, since: i64) -> Option<Applied> {
+        let rel = self.rel(raw).ok()?;
+        let entry = self.log().into_iter().find(|entry| entry.path == rel)?;
+        (entry.at >= since && self.can_undo(&entry)).then_some(Applied {
+            kind: entry.kind,
+            label: entry.label,
+            path: entry.path,
+            undo: entry.undo,
         })
     }
 

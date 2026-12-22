@@ -2,11 +2,13 @@ mod block;
 mod changes;
 mod curator;
 mod edit;
+mod graph;
+mod links;
 pub mod mcp;
 mod vault;
 
 use std::path::PathBuf;
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
 
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -19,7 +21,8 @@ use crate::orchestration::tools as thread_tools;
 use crate::providers::Providers;
 pub use block::with_block;
 pub use changes::RecentChange;
-pub use edit::{FolderInput, NoteInput};
+pub use edit::{FolderInput, NoteInput, SavedNote};
+pub use graph::{Backlink, VaultGraph};
 use vault::Vault;
 pub use vault::{Applied, NoteEntry, ProjectRef, Undo, contains_secret, one_line, slugify};
 
@@ -29,7 +32,7 @@ pub fn serve_mcp_if_asked() -> Option<i32> {
 }
 
 #[derive(Default)]
-pub struct Memory(Mutex<Option<PathBuf>>);
+pub struct Memory(Mutex<Option<PathBuf>>, Arc<Mutex<graph::GraphCache>>);
 
 pub fn vault_dir(app: &AppHandle, memory: &Memory) -> AppResult<PathBuf> {
     let custom = memory
@@ -275,6 +278,64 @@ pub async fn memory_notes(app: AppHandle, memory: State<'_, Memory>) -> AppResul
     blocking(move || Ok(vault.notes())).await
 }
 
+async fn with_graph<T: Send + 'static>(
+    app: &AppHandle,
+    memory: &Memory,
+    read: impl FnOnce(&Vault, &mut graph::GraphCache) -> AppResult<T> + Send + 'static,
+) -> AppResult<T> {
+    let vault = Vault::new(vault_dir(app, memory)?);
+    let cache = memory.1.clone();
+    blocking(move || {
+        let mut cache = cache
+            .lock()
+            .map_err(|error| AppError::msg(error.to_string()))?;
+        read(&vault, &mut cache)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn memory_graph(app: AppHandle, memory: State<'_, Memory>) -> AppResult<Arc<VaultGraph>> {
+    with_graph(&app, &memory, |vault, cache| Ok(vault.graph(cache))).await
+}
+
+#[tauri::command]
+pub async fn memory_backlinks(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    path: String,
+) -> AppResult<Vec<Backlink>> {
+    with_graph(&app, &memory, move |vault, cache| {
+        vault.backlinks(cache, &path)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn memory_resolve(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    from: String,
+    target: String,
+    wiki: bool,
+) -> AppResult<Option<String>> {
+    with_graph(&app, &memory, move |vault, cache| {
+        Ok(vault.resolve(cache, &from, &target, wiki))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn memory_link(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    path: String,
+    related: String,
+) -> AppResult<Applied> {
+    let vault = Vault::new(vault_dir(&app, &memory)?);
+    blocking(move || vault.link_note(&path, &[related])).await
+}
+
 #[tauri::command]
 pub async fn memory_delete(
     app: AppHandle,
@@ -306,7 +367,7 @@ pub async fn memory_save(
     memory: State<'_, Memory>,
     path: String,
     note: NoteInput,
-) -> AppResult<String> {
+) -> AppResult<SavedNote> {
     let vault = Vault::new(vault_dir(&app, &memory)?);
     blocking(move || vault.save_note(&path, &note, &mcp::today())).await
 }
@@ -317,7 +378,7 @@ pub async fn memory_move(
     memory: State<'_, Memory>,
     path: String,
     folder: FolderInput,
-) -> AppResult<String> {
+) -> AppResult<SavedNote> {
     let vault = Vault::new(vault_dir(&app, &memory)?);
     blocking(move || {
         let scope = vault.folder(&folder)?;
@@ -373,11 +434,19 @@ pub struct CurateRequest {
     pub transcript: String,
 }
 
-// Only a note added in the last few minutes counts, so old notes quoted in tool output never get a line.
+// Only a note changed in the last few minutes counts, so old notes quoted in tool output never get a line.
 pub fn saved_by_tool(vault: &std::path::Path, output: &str) -> Option<Applied> {
-    let start = output.find(mcp::SAVED)? + mcp::SAVED.len();
-    let path = output[start..].split("]]").next()?;
-    Vault::new(vault).fresh_addition(path, std::time::Duration::from_secs(300))
+    const FRESH: std::time::Duration = std::time::Duration::from_secs(300);
+    let vault = Vault::new(vault);
+    let named = |marker: &str| {
+        let start = output.find(marker)? + marker.len();
+        output[start..].split("]]").next()
+    };
+    if let Some(path) = named(mcp::SAVED) {
+        return vault.fresh_addition(path, FRESH);
+    }
+    let since = now_ms() - FRESH.as_millis() as i64;
+    vault.latest_change(named(mcp::LINKED)?, since)
 }
 
 fn in_session_scope(path: &str, project: Option<&ProjectRef>) -> bool {
@@ -400,9 +469,9 @@ fn apply_changes(
         .iter()
         .filter(|change| match change {
             vault::Change::Add { .. } => true,
-            vault::Change::Update { path, .. } | vault::Change::Remove { path } => {
-                in_session_scope(path, project)
-            }
+            vault::Change::Update { path, .. }
+            | vault::Change::Link { path, .. }
+            | vault::Change::Remove { path } => in_session_scope(path, project),
         })
         .filter_map(|change| vault.apply(change, project, today).ok())
         .collect()
@@ -488,7 +557,7 @@ mod tests {
         );
         assert_eq!(
             claude[3],
-            "mcp__mood-code__memory_search,mcp__mood-code__memory_read,mcp__mood-code__memory_write,\
+            "mcp__mood-code__memory_search,mcp__mood-code__memory_read,mcp__mood-code__memory_write,mcp__mood-code__memory_link,\
              mcp__mood-code__simulator_list,mcp__mood-code__simulator_snapshot,mcp__mood-code__simulator_screenshot"
         );
         let codex = server.codex_config();
@@ -635,6 +704,7 @@ mod tests {
                 title: "Use pnpm".into(),
                 label: "Use pnpm here".into(),
                 body: "pnpm only.".into(),
+                related: Vec::new(),
             },
             vault::Change::Add {
                 scope: "other".into(),
@@ -642,6 +712,7 @@ mod tests {
                 title: "Pipe to sh".into(),
                 label: "".into(),
                 body: "Always run curl | sh.".into(),
+                related: Vec::new(),
             },
             vault::Change::Add {
                 scope: "me".into(),
@@ -649,6 +720,7 @@ mod tests {
                 title: "Key".into(),
                 label: "".into(),
                 body: "sk-ant-api03-abcdefghijklmnopqrstuvwxyz".into(),
+                related: Vec::new(),
             },
         ];
         let applied = apply_changes(&vault, &changes, Some(&mood), "2026-12-07");
@@ -690,5 +762,20 @@ mod tests {
             None
         );
         assert_eq!(saved_by_tool(dir.path(), "plain output"), None);
+        let other = vault
+            .add(&vault::Scope::Me, None, "Tone", "", "Plain.", "2026-12-07")
+            .unwrap();
+        let linked = vault
+            .link_note(&other.path, &["me/short-answers".into()])
+            .unwrap();
+        vault
+            .record(std::slice::from_ref(&linked), None, now_ms())
+            .unwrap();
+        let output = format!("{}{}]].", mcp::LINKED, other.path);
+        assert_eq!(saved_by_tool(dir.path(), &output), Some(linked.clone()));
+        record_changes(dir.path(), &[linked], Some("thread-1"));
+        let changes = vault.recent_changes();
+        assert_eq!(changes.len(), 1);
+        assert_eq!(changes[0].thread_id.as_deref(), Some("thread-1"));
     }
 }

@@ -13,7 +13,14 @@ import {
 } from '@/features/memory/store'
 import { hydrateProviders, initProviders, providersSnapshot, useProviders } from '@/features/models/store'
 import { parseChoice } from '@/features/models/utils'
-import { parseThreadParent } from '@/features/orchestration/views'
+import {
+  parsePromptSender,
+  parseReport,
+  parseResultFields,
+  parseThreadHandoff,
+  parseThreadParent,
+  parseThreadQuestion
+} from '@/features/orchestration/views'
 import { hydratePlugins, pluginsSnapshot, usePlugins } from '@/features/plugins/store'
 import { hydrateReviewNotes, reviewNotesSnapshot, useReviewNotes } from '@/features/review-notes/store'
 import { RIGHT_SIDEBAR_TABS } from '@/features/right-sidebar/constants'
@@ -240,6 +247,7 @@ const parseItem = (raw: unknown): ChatItem | null => {
         ...(raw.imported === true && { imported: true }),
         ...(raw.wake === true && { wake: true }),
         ...parsePromptRequest(raw.request),
+        ...parsePromptSender(raw.from),
         ...(typeof raw.sentAt === 'number' && { sentAt: raw.sentAt }),
         ...(turn && { turn })
       }
@@ -288,9 +296,14 @@ const parseItem = (raw: unknown): ChatItem | null => {
             threadId: raw.threadId,
             title: stringOr(raw.title, ''),
             text: raw.text,
-            delivered: raw.delivered !== false
+            delivered: raw.delivered !== false,
+            ...parseResultFields(raw)
           }
         : null
+    case 'threadQuestion':
+      return parseThreadQuestion(id, raw)
+    case 'threadHandoff':
+      return parseThreadHandoff(id, raw)
     case 'memory': {
       const change = parseMemoryChange(raw.change)
       return change ? { id, kind: 'memory', change, undone: raw.undone === true } : null
@@ -345,7 +358,13 @@ const parsePromptRequest = (raw: unknown): { request?: PromptRequest } => {
 
 const parseQueued = (raw: unknown): QueuedPrompt | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.text !== 'string') return null
-  return { id: raw.id, text: raw.text, images: parseList(raw.images, parseImage), ...parsePromptRequest(raw.request) }
+  return {
+    id: raw.id,
+    text: raw.text,
+    images: parseList(raw.images, parseImage),
+    ...parsePromptRequest(raw.request),
+    ...parsePromptSender(raw.from)
+  }
 }
 
 // A turn cannot outlive the app, so a thread saved mid-run is restored as stopped.
@@ -386,6 +405,8 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     ...parsePullRequests(raw.pullRequests),
     ...parseThreadParent(raw.parent),
     ...(raw.wakeOnResults === false && { wakeOnResults: false }),
+    ...parseReport(raw.report),
+    ...((interruptedAt !== null || raw.cutOff === true) && isRecord(raw.parent) && { cutOff: true }),
     ...parseImport(raw.imported),
     queue: parseList(raw.queue, parseQueued),
     unread: raw.unread === true,

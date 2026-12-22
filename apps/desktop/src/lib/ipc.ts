@@ -116,8 +116,13 @@ export type SubThreadPlanRequest = {
   hint: string | null
   latestPrompt: string
   accounts: Array<{ instanceId: string; kind: AgentKind; windows: Array<UsageWindow> }>
+  dependsOn: Array<SubThreadDependency>
   now: number
 }
+
+export type DependencyState = 'completed' | 'pending' | 'failed'
+
+type SubThreadDependency = { threadId: string; title: string; own: boolean; state: DependencyState }
 
 export type SubThreadPlan =
   | {
@@ -128,6 +133,7 @@ export type SubThreadPlan =
       access: Access
       depth: number
       queued: boolean
+      waitsOn: Array<string>
     }
   | { type: 'refused'; reason: string }
 
@@ -137,6 +143,8 @@ export type SubThreadResultRequest = {
   threadId: string
   title: string
   outcome: SubThreadOutcome
+  report: { status: ReportStatus; summary: string } | null
+  cutOff: boolean
   reply: string | null
   parentRunning: boolean
   wake: boolean
@@ -144,7 +152,25 @@ export type SubThreadResultRequest = {
 
 type SubThreadWake = 'now' | 'afterTurn' | 'off'
 
-export type SubThreadResultPost = { text: string; wake: SubThreadWake }
+export type ReportStatus = 'completed' | 'failed' | 'blocked'
+
+export type SubThreadResultPost = { text: string; wake: SubThreadWake; status: ReportStatus }
+
+export type CoordinatorApprovalQuery = {
+  parentId: string
+  threadId: string
+  requestId: string
+  coordinator: { enabled: boolean; requester: string | null }
+}
+
+export type CoordinatorApprovalView = { exact: string | null; refusal: string | null }
+
+export type CoordinatorApprovalVerdict =
+  | { type: 'answered'; exact: string | null }
+  | { type: 'gone' }
+  | { type: 'refused'; reason: string }
+
+export type ThreadToolsCheck = { version: string; tools: Array<string> }
 
 type ThreadToolName =
   | 'thread_create'
@@ -152,6 +178,12 @@ type ThreadToolName =
   | 'thread_read'
   | 'thread_wait'
   | 'thread_list'
+  | 'thread_report'
+  | 'thread_ask'
+  | 'thread_reply'
+  | 'thread_stop'
+  | 'thread_approve'
+  | 'thread_handoff'
   | 'bot_trigger_create'
   | 'bot_trigger_list'
 
@@ -1539,6 +1571,7 @@ export const ipc = {
   // Applies the sub-thread's changes since its start (or its last merge) to the parent's folder, uncommitted.
   worktreeMergeIntoParent: (parent: string, path: string, subThreadId: string) =>
     invoke<MergedIntoParent>('worktree_merge_into_parent', { parent, path, subThreadId }),
+  worktreeUnmerged: (path: string, subThreadId: string) => invoke<number>('worktree_unmerged', { path, subThreadId }),
   worktreeMerge: (root: string, path: string, branch: string, base: string, squash: boolean, message: string) =>
     invoke<WorktreeMergeResult>('worktree_merge', { root, path, branch, base, squash, message }),
   // Without `force` a worktree with uncommitted changes is refused; the branch goes only when it is merged.
@@ -1922,9 +1955,15 @@ export const ipc = {
     channel.onmessage = onCall
     return invoke<void>('threads_attach', { onCall: channel })
   },
-  threadsReply: (callId: number, reply: ThreadToolReply) => invoke<void>('threads_reply', { callId, reply }),
+  // False when the call had already timed out on the agent's side.
+  threadsReply: (callId: number, reply: ThreadToolReply) => invoke<boolean>('threads_reply', { callId, reply }),
   threadsPlan: (request: SubThreadPlanRequest) => invoke<SubThreadPlan>('threads_plan', { request }),
   threadsResult: (request: SubThreadResultRequest) => invoke<SubThreadResultPost>('threads_result', { request }),
+  threadsApproval: (query: CoordinatorApprovalQuery) =>
+    invoke<CoordinatorApprovalView | null>('threads_approval', { query }),
+  threadsApprove: (query: CoordinatorApprovalQuery, decision: 'allow' | 'deny', reason: string) =>
+    invoke<CoordinatorApprovalVerdict>('threads_approve', { query, decision, reason }),
+  threadsCheck: () => invoke<ThreadToolsCheck>('threads_check'),
   remotePublish: (events: Array<RemoteEvent>) => invoke<void>('remote_publish', { events }),
   remoteFileList: (root: string, path: string) => invoke<Outcome>('remote_file_list', { root, path }),
   remoteFileRead: (root: string, path: string, maxBytes: number | null) =>

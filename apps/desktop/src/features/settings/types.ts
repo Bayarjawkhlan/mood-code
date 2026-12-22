@@ -141,6 +141,8 @@ export type Settings = {
   // How deep sub-threads nest: at 2, a sub-thread's own sub-thread cannot start more.
   subThreadDepth: number
   subThreadsOtherProviders: boolean
+  subThreadsAutoClose: boolean
+  coordinatorsApprove: boolean
   // 'system' follows the Mac's language, 'auto' lets Whisper detect it, anything else is an ISO 639-1 code.
   voiceLanguage: string
   voiceModel: string
@@ -244,6 +246,7 @@ type SettingsSectionComponent =
   | 'notifications'
   | 'appearance'
   | 'about'
+  | 'orchestration'
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['id']
 

@@ -51,8 +51,9 @@ describe('changed settings', () => {
   })
 
   it('drops the old agent’s model when a patch changes the agent alone', () => {
-    expect(completePatch({ defaultAgent: 'codex' }).defaultModel).toBe('')
-    expect(completePatch({ defaultAgent: 'codex', defaultModel: 'gpt-6' }).defaultModel).toBe('gpt-6')
-    expect(completePatch({ keepAwake: true })).toEqual({ keepAwake: true })
+    const mine = settings({ defaultModel: 'opus' })
+    expect(completePatch(mine, { defaultAgent: 'codex' }).defaultModel).toBe('')
+    expect(completePatch(mine, { defaultAgent: 'codex', defaultModel: 'gpt-6' }).defaultModel).toBe('gpt-6')
+    expect(completePatch(mine, { keepAwake: true })).toEqual({ keepAwake: true })
   })
 })

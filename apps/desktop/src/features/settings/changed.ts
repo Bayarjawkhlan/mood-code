@@ -28,6 +28,16 @@ const RESET_WITH: Partial<Record<SettingsField, ReadonlyArray<SettingsField>>> =
   commitAgent: ['commitInstance', 'commitModel']
 }
 
+// Read apart, a model or an effort would land on another agent.
+const TRAVEL_TOGETHER: ReadonlyArray<ReadonlyArray<SettingsField>> = [
+  ['defaultAgent', 'defaultModel', 'defaultEffort'],
+  ['commitAgent', 'commitModel']
+]
+
+export const withTravelMates = (fields: ReadonlyArray<SettingsField>) => [
+  ...new Set(fields.flatMap((field) => TRAVEL_TOGETHER.find((mates) => mates.includes(field)) ?? [field]))
+]
+
 // Lists load from state.json as new arrays, so they compare by value.
 export const sameValue = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
 
@@ -59,11 +69,17 @@ const withCompanions = (fields: ReadonlyArray<SettingsField>) =>
 
 export const defaultsOf = (fields: ReadonlyArray<SettingsField>) => pick(DEFAULT_SETTINGS, withCompanions(fields))
 
-// A new agent takes its account and model along: what the patch does not name goes back to the default.
-export const completePatch = (patch: Partial<Settings>): Partial<Settings> => ({
-  ...defaultsOf((Object.keys(patch) as Array<SettingsField>).filter((field) => field in RESET_WITH)),
-  ...patch
-})
+// What `patch` changes in `current`. A new agent or model does not keep what hung on the old one: such a field gets the
+// patch's value, or its default when the patch does not name it.
+export const completePatch = (current: Settings, patch: Partial<Settings>): Partial<Settings> => {
+  const isNew = (field: SettingsField) => field in patch && !sameValue(patch[field], current[field])
+  const moved = (Object.keys(RESET_WITH) as Array<SettingsField>).filter(isNew)
+  const full: Settings = { ...current, ...defaultsOf(moved), ...patch }
+  return pick(
+    full,
+    (Object.keys(full) as Array<SettingsField>).filter((field) => !sameValue(full[field], current[field]))
+  )
+}
 
 export const sectionFields = (id: SettingsSection) => rowsOf(getSection(id)).map((row) => row.field)
 

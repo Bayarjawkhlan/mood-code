@@ -1,5 +1,5 @@
 import { isRecord } from '@/lib/parse'
-import { NOT_SETTINGS, changedFields, completePatch, sameValue } from './changed'
+import { NOT_SETTINGS, changedFields, completePatch, pick, sameValue, withTravelMates } from './changed'
 import { NEW_THREAD_PROJECT, THEMES } from './constants'
 import { parseSettings } from './parse'
 import { DEFAULT_SETTINGS } from './store'
@@ -27,7 +27,7 @@ const canTravel = (field: SettingsField, value: unknown) => {
 }
 
 export const settingsFileText = (settings: Settings) => {
-  const fields = changedFields(settings).filter((field) => canTravel(field, settings[field]))
+  const fields = withTravelMates(changedFields(settings)).filter((field) => canTravel(field, settings[field]))
   const values = Object.fromEntries(fields.map((field) => [field, settings[field]]))
   return `${JSON.stringify({ kind: FILE_KIND, version: FILE_VERSION, settings: values }, null, 2)}\n`
 }
@@ -60,12 +60,14 @@ export const readSettingsFile = (text: string, current: Settings): SettingsFile 
   const readable = known.filter(
     ([field, value]) => sameValue(parsed[field], value) || !sameValue(parsed[field], DEFAULT_SETTINGS[field])
   )
-  const fields = readable.map(([field]) => field).filter((field) => !sameValue(parsed[field], current[field]))
-  const readKeys = new Set<string>(readable.map(([field]) => field))
+  const readFields = readable.map(([field]) => field)
+  const changes = completePatch(current, pick(parsed, readFields))
+  const readKeys = new Set<string>(readFields)
   return {
     kind: 'read',
-    changes: completePatch(Object.fromEntries(fields.map((field) => [field, parsed[field]]))),
-    fields,
+    changes,
+    // The account goes with its agent's row, which shows it.
+    fields: (Object.keys(changes) as Array<SettingsField>).filter((field) => !NOT_SETTINGS.includes(field)),
     skipped: given.map(([key]) => key).filter((key) => !readKeys.has(key))
   }
 }

@@ -110,7 +110,12 @@ export const settingValueText = (settings: Settings, field: SettingsField): stri
   if (typeof value !== 'string') return sameValue(value, DEFAULT_SETTINGS[field]) ? t`Default` : t`Your own`
 
   const option = FIELD_OPTIONS[field]?.find((candidate) => candidate.id === value)
-  if (option) return translate(option.label)
+  if (option) {
+    const label = translate(option.label)
+    const hasAccount =
+      (field === 'defaultAgent' && settings.defaultInstance) || (field === 'commitAgent' && settings.commitInstance)
+    return hasAccount ? t`${label}, with a chosen account` : label
+  }
   if (field === 'theme') return themeLabel(value, customThemes(settings))
   if (field === 'newThreadProject') return projectText(value)
   if (field === 'voiceLanguage') return voiceLanguageOptions().find((choice) => choice.id === value)?.label ?? value

@@ -1386,6 +1386,10 @@ msgstr "{label} options"
 msgid "{label} threads"
 msgstr "{label} threads"
 
+#: src/features/settings/value-text.ts:117
+msgid "{label}, with a chosen account"
+msgstr "{label}, with a chosen account"
+
 #: src/features/threads/components/subagent-group.tsx:134
 msgid "{label}: {summaryText}"
 msgstr "{label}: {summaryText}"
@@ -15278,7 +15282,7 @@ msgstr "Not secret: kept in the settings file"
 msgid "not sent to the agent yet"
 msgstr "not sent to the agent yet"
 
-#: src/features/settings/value-text.ts:119
+#: src/features/settings/value-text.ts:124
 #: src/features/shortcuts/components/keybinding-row.tsx:134
 msgid "Not set"
 msgstr "Not set"
@@ -19003,7 +19007,7 @@ msgid "RV"
 msgstr "RV"
 
 #: src/features/settings/components/font-picker.tsx:54
-#: src/features/settings/value-text.ts:117
+#: src/features/settings/value-text.ts:122
 msgid "Same as code"
 msgstr "Same as code"
 

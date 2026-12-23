@@ -96,7 +96,43 @@ describe('settings file', () => {
       file({ defaultAgent: 'codex' }),
       settings({ defaultInstance: 'claude-2', defaultModel: 'opus' })
     )
-    expect(result.fields).toEqual(['defaultAgent'])
-    expect(result.changes).toMatchObject({ defaultAgent: 'codex', defaultInstance: '', defaultModel: '' })
+    expect(result.fields).toEqual(['defaultAgent', 'defaultModel'])
+    expect(result.changes).toEqual({ defaultAgent: 'codex', defaultInstance: '', defaultModel: '' })
   })
+
+  it('keeps an effort the file names and the current one shares', () => {
+    const mine = settings({ defaultModel: 'sonnet', defaultEffort: 'high' })
+    const result = read(file({ defaultModel: 'opus', defaultEffort: 'high' }), mine)
+    expect(result.changes).toEqual({ defaultModel: 'opus' })
+    expect(result.fields).toEqual(['defaultModel'])
+  })
+
+  it('lists what goes back to its default because its model or agent changes', () => {
+    const mine = settings({ defaultModel: 'sonnet', defaultEffort: 'high' })
+    const result = read(file({ defaultModel: 'opus' }), mine)
+    expect(result.changes).toEqual({ defaultModel: 'opus', defaultEffort: '' })
+    expect(result.fields).toEqual(['defaultModel', 'defaultEffort'])
+  })
+
+  it('leaves a model alone that hangs on an agent the file names without changing it', () => {
+    const mine = settings({ defaultModel: 'sonnet', defaultEffort: 'high', defaultInstance: 'claude-2' })
+    expect(read(file({ defaultAgent: 'claude' }), mine).changes).toEqual({})
+  })
+
+  it.each([
+    [{ defaultModel: 'opus' }, { defaultAgent: 'codex', defaultModel: 'gpt-5', defaultInstance: 'codex-2' }],
+    [{ defaultEffort: 'high' }, { defaultAgent: 'codex', defaultModel: 'gpt-5' }],
+    [
+      { defaultModel: 'opus', defaultEffort: 'high' },
+      { defaultModel: 'sonnet', defaultEffort: 'high' }
+    ],
+    [{ commitModel: 'opus' }, { commitAgent: 'codex', commitModel: 'gpt-5', commitInstance: 'codex-2' }]
+  ] satisfies Array<[Partial<Settings>, Partial<Settings>]>)(
+    'brings the agent with its model and effort: %j over %j',
+    (exported, other) => {
+      const mine = settings(other)
+      const result = read(settingsFileText(settings(exported)), mine)
+      expect({ ...mine, ...result.changes }).toEqual(settings(exported))
+    }
+  )
 })

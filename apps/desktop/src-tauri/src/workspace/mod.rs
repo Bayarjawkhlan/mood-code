@@ -10,5 +10,6 @@ pub mod projects;
 pub mod replace;
 pub mod search;
 pub mod server_edits;
+pub mod spelling;
 pub mod symbols;
 pub mod text;

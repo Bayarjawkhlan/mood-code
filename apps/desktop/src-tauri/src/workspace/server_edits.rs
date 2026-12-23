@@ -13,6 +13,7 @@ use crate::workspace::fs::MovedPath;
 use crate::workspace::pattern::{Found, Position};
 use crate::workspace::places::{PlaceRange, byte_at, line_starts};
 use crate::workspace::search::{Caution, MAX_MATCHES, SearchFile, caution_of, to_match};
+use crate::workspace::spelling::Spellings;
 use crate::workspace::text::{TextFile, read_text};
 
 #[derive(Debug, Clone, Deserialize)]
@@ -75,14 +76,19 @@ pub struct Prepared {
 #[derive(Debug)]
 struct Edited {
     path: String,
+    place: PathBuf,
     is_emptied: bool,
     groups: Vec<(usize, Vec<RangeEdit>)>,
 }
 
 impl Edited {
     fn new(path: String) -> Self {
+        let place = Path::new(&path)
+            .canonicalize()
+            .unwrap_or_else(|_| PathBuf::from(&path));
         Self {
             path,
+            place,
             is_emptied: false,
             groups: Vec::new(),
         }
@@ -119,9 +125,10 @@ impl Sorted {
     }
 
     fn file(&mut self, path: String) -> &mut Edited {
-        let at = self.files.iter().position(|file| file.path == path);
+        let new = Edited::new(path);
+        let at = self.files.iter().position(|file| file.place == new.place);
         let at = at.unwrap_or_else(|| {
-            self.files.push(Edited::new(path));
+            self.files.push(new);
             self.files.len() - 1
         });
         &mut self.files[at]
@@ -400,11 +407,20 @@ pub fn prepare(
         .into_iter()
         .map(|step| as_opened(step, opened, &root))
         .collect();
-    let all = sorted(steps);
+    let mut all = sorted(steps);
+    let spellings = Spellings::new(texts);
+    for file in &mut all.files {
+        file.path = spellings.of(&file.path);
+    }
+    let deleted: Vec<PathBuf> = all
+        .deleted
+        .iter()
+        .filter_map(|path| Path::new(path).canonicalize().ok())
+        .collect();
     let files: Vec<&Edited> = all
         .files
         .iter()
-        .filter(|file| !all.deleted.contains(&file.path))
+        .filter(|file| !deleted.contains(&file.place))
         .collect();
     let results = in_parallel(&files, |file| prepared_file(&root, file, texts, name));
     let mut prepared = Prepared {
@@ -607,7 +623,8 @@ mod tests {
         let stale = folder.write("stale.ts", "// a line more\nuse(old)\n");
         fs::write(folder.dir.path().join("outside.ts"), "old").unwrap();
         let outside = folder.dir.path().join("outside.ts");
-        let dotted = format!("{}/../outside.ts", folder.root().display());
+        fs::write(folder.dir.path().join("other.ts"), "old").unwrap();
+        let dotted = format!("{}/../other.ts", folder.root().display());
         let git = folder.write(".git/config", "old");
         let steps = json!([
             { "type": "edit", "path": a, "edits": [edit([0, 13, 0, 16], "new"), edit([1, 0, 1, 3], "new")] },
@@ -760,5 +777,39 @@ mod tests {
             (a.as_str(), 0)
         );
         assert_eq!(folder.read("a.ts"), "on disk");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn one_file_under_two_names_is_changed_once_with_everything() {
+        let folder = Folder::new();
+        let real = folder.write("real/a.ts", "one two three");
+        std::os::unix::fs::symlink(folder.root().join("real"), folder.root().join("link")).unwrap();
+        let mut names = vec![folder.at("link/a.ts")];
+        let other_case = folder.at("real/A.ts");
+        if Path::new(&other_case).exists() {
+            names.push(other_case);
+        }
+        for name in names {
+            folder.write("real/a.ts", "one two three");
+            let steps = json!([
+                { "type": "edit", "path": real, "edits": [edit([0, 0, 0, 3], "1")] },
+                { "type": "edit", "path": name, "edits": [edit([0, 8, 0, 13], "3")] }
+            ]);
+            let prepared = folder.prepare(steps.clone(), None);
+            assert_eq!(prepared.edits.len(), 1, "{name}");
+            let report = folder.apply(&prepared, &HashMap::new());
+            assert_eq!(report.left, []);
+            assert_eq!(folder.read("real/a.ts"), "1 two 3");
+
+            // Unsaved text of a tab counts, whatever name the server uses.
+            let texts = HashMap::from([(name.clone(), "ONE two three".to_owned())]);
+            let steps: Vec<Step> = serde_json::from_value(steps).unwrap();
+            let prepared = prepare(&folder.root(), steps, None, &texts).unwrap();
+            assert_eq!(prepared.edits[0].path, name);
+            let report = folder.apply(&prepared, &texts);
+            assert_eq!((report.written.len(), report.open.len()), (0, 1));
+            assert_eq!(report.open[0].path, name);
+        }
     }
 }

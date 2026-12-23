@@ -1,4 +1,4 @@
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::{Component, Path, PathBuf};
@@ -14,6 +14,7 @@ use crate::error::{AppError, AppResult, blocking};
 use crate::workspace::file_ops::{DoneOp, FileOp, path_after, place_of, plan_ops, run_op, undo_op};
 use crate::workspace::fs::{MovedPath, temp_beside};
 use crate::workspace::pattern::Position;
+use crate::workspace::spelling::Spellings;
 use crate::workspace::text::{
     Expected, Format, LineEnding, LocalPlace, Place, TextFile, Unreadable, WriteOutcome,
     decode_characters, encode, read_text, version_of, write_with,
@@ -385,13 +386,18 @@ pub fn text_map(texts: Vec<OpenText>) -> HashMap<String, String> {
         .collect()
 }
 
-fn prepare(before: TextFile, file: &FileEdits, real: PathBuf) -> Result<Ready, Refusal> {
+fn prepare(
+    before: TextFile,
+    file: &FileEdits,
+    path: String,
+    real: PathBuf,
+) -> Result<Ready, Refusal> {
     if before.version != file.version {
         return Err(Refusal::Changed);
     }
     let after = spliced(&before.text, &file.splices).ok_or(Refusal::Invalid)?;
     Ok(Ready {
-        path: file.path.clone(),
+        path,
         real,
         before,
         after,
@@ -413,18 +419,26 @@ pub fn open_file(text: &str) -> TextFile {
 // Reads every file and makes every new text; nothing is written here.
 pub fn plan(root: &Path, files: &[FileEdits], texts: &HashMap<String, String>) -> AppResult<Plan> {
     let root = canonical_root(root)?;
+    let spellings = Spellings::new(texts);
     let ready = in_parallel(files, |file| {
-        if let Some(text) = texts.get(&file.path) {
-            check_open_place(&root, Path::new(&file.path))?;
-            return prepare(open_file(text), file, PathBuf::new()).map(|ready| (true, ready));
+        let path = spellings.of(&file.path);
+        if let Some(text) = texts.get(&path) {
+            check_open_place(&root, Path::new(&path))?;
+            let place = PathBuf::from(&path);
+            return prepare(open_file(text), file, path, place).map(|ready| (true, ready));
         }
-        let path = Path::new(&file.path);
-        let real = check_place(&root, path)?;
-        prepare(read_text(&real, MAX_EDIT_BYTES)?, file, real).map(|ready| (false, ready))
+        let real = check_place(&root, Path::new(&path))?;
+        prepare(read_text(&real, MAX_EDIT_BYTES)?, file, path, real).map(|ready| (false, ready))
     });
     let mut plan = Plan::default();
+    let mut places = HashSet::new();
     for (file, result) in files.iter().zip(ready) {
         match result {
+            // Two lists of edits for one file, named in two ways, would be written over each other.
+            Ok((_, ready)) if !places.insert(ready.real.clone()) => plan.left.push(LeftFile {
+                path: file.path.clone(),
+                reason: Refusal::Changed,
+            }),
             Ok((_, ready)) if ready.splices.is_empty() => {}
             Ok((true, ready)) => plan.open.push(ready),
             Ok((false, ready)) => plan.files.push(ready),
@@ -881,6 +895,10 @@ pub fn undo(journal: &Path, id: &str, texts: &HashMap<String, String>) -> AppRes
     }
     kept_ops.reverse();
     entry.ops = kept_ops;
+    let spellings = Spellings::new(&texts);
+    for record in &mut entry.files {
+        record.path = spellings.of(&record.path);
+    }
     let results = in_parallel(&entry.files, |record| match texts.get(&record.path) {
         Some(text) => undo_in_editor(record, text),
         None => undo_on_disk(record, &root),
@@ -1224,6 +1242,35 @@ mod tests {
         assert_eq!(folder.undo(&entry.id, &HashMap::new()).restored.len(), 2);
         assert_eq!(fs::read_to_string(&one).unwrap(), "aaa");
         assert_eq!(fs::read_to_string(&two).unwrap(), "aaa");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_with_two_names_is_never_written_twice_or_past_its_tab() {
+        let folder = Folder::new();
+        let path = folder.write("one", "a b");
+        let link = folder.write("two", "");
+        fs::remove_file(&link).unwrap();
+        std::os::unix::fs::symlink(&path, &link).unwrap();
+        let edits = [edit(&path, 0, 1, "x"), edit(&link, 2, 3, "y")];
+        let edits = edits.map(|file| FileEdits {
+            version: version_of(b"a b"),
+            ..file
+        });
+        let report = folder.apply(&edits, &HashMap::new());
+        assert_eq!((report.written.len(), report.left.len()), (1, 1));
+        assert_eq!(fs::read_to_string(&path).unwrap(), "x b");
+
+        let texts = HashMap::from([(link, "unsaved".to_owned())]);
+        let version = version_of(b"x b");
+        let file = FileEdits {
+            version,
+            ..edit(&path, 0, 1, "z")
+        };
+        let report = folder.apply(&[file], &texts);
+        assert_eq!(report.written, []);
+        assert_eq!(report.left[0].reason, Refusal::Changed);
+        assert_eq!(fs::read_to_string(&path).unwrap(), "x b");
     }
 
     #[test]

@@ -38,7 +38,8 @@ vi.mock('@/features/formatter/utils', () => ({ formatDocument }))
 vi.mock('@/features/workspace/utils', () => ({ projectRootOf: () => '/p' }))
 
 const { useEditor } = await import('./store')
-const { keepMine, loadBuffer, mergeBoth, saveDoc, syncWithDisk, takeTheirs } = await import('./buffers')
+const { draftOf, keepMine, loadBuffer, mergeBoth, openDrafts, restoreDraft, saveDoc, syncWithDisk, takeTheirs } =
+  await import('./buffers')
 
 const PATH = '/p/a.ts'
 const BASE = 'one\ntwo\nthree\nfour\nfive\n'
@@ -180,5 +181,42 @@ describe('a file that changes on disk', () => {
     await sync
     expect(change()).toBeUndefined()
     expect(await text()).toBe('new')
+  })
+})
+
+describe('unsaved text from before a restart', () => {
+  const restore = async (meanwhile: (text: string) => string | null) => {
+    await edit('one', 'ONE')
+    const draft = draftOf(PATH)
+    if (!draft) throw new Error('no draft')
+    const { groups, removeTabs } = useEditor.getState()
+    removeTabs(groups.flatMap((group) => group.tabs.map((tab) => ({ groupId: group.id, tabId: tab.id }))))
+    const after = meanwhile(BASE)
+    if (after === null) disk.delete(PATH)
+    else write(after)
+    useEditor.getState().openFile(PATH)
+    restoreDraft(PATH, draft)
+    await openDrafts()
+  }
+
+  it('is back and saves when nobody touched the file', async () => {
+    await restore((before) => before)
+    expect(isDirty()).toBe(true)
+    expect(change()).toBeUndefined()
+    await saveDoc(PATH)
+    expect(onDisk()).toBe(BASE.replace('one', 'ONE'))
+  })
+
+  it('asks when the file changed meanwhile', async () => {
+    await restore((before) => before.replace('five', 'FIVE'))
+    expect(await text()).toBe(BASE.replace('one', 'ONE'))
+    expect(change()).toMatchObject({ kind: 'changed', canMerge: true })
+  })
+
+  it('is back when the file is gone', async () => {
+    await restore(() => null)
+    expect(await text()).toBe(BASE.replace('one', 'ONE'))
+    expect(change()?.kind).toBe('gone')
+    expect(isDirty()).toBe(true)
   })
 })

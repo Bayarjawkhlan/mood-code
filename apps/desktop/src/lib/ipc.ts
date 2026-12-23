@@ -55,6 +55,15 @@ export type FileRead =
   | { type: 'unknownEncoding' }
   | { type: 'notAFile' }
   | { type: 'missing' }
+// Unsaved text kept over a restart. `savedText` is what the edits started from, null when it is not known.
+export type EditorDraft = {
+  id: string
+  text: string
+  savedText: string | null
+  format: TextFormat
+  savedFormat: TextFormat
+  version: string | null
+}
 export type ExpectedFile = { type: 'any' } | { type: 'missing' } | { type: 'version'; version: string }
 export type FileWrite = { type: 'written'; version: string } | { type: 'changed' }
 export type ResolvedPath = { path: string; isDir: boolean }
@@ -1936,6 +1945,15 @@ export const ipc = {
   readFile: (path: string) => invoke<FileRead>('read_file', { path }),
   writeFile: (path: string, text: string, format: TextFormat, expected: ExpectedFile) =>
     invoke<FileWrite>('write_file', { path, text, format, expected }),
+  editorStateLoad: () => invoke<{ session: unknown; drafts: Array<EditorDraft> }>('editor_state_load'),
+  editorSessionSave: (session: unknown) => invoke<void>('editor_session_save', { session }),
+  // False when the text is too much to keep.
+  editorDraftSave: (draft: EditorDraft) => invoke<boolean>('editor_draft_save', { draft }),
+  editorDraftDrop: (id: string) => invoke<void>('editor_draft_drop', { id }),
+  editorOtherSessions: () => invoke<Array<unknown>>('editor_other_sessions'),
+  // The app is about to quit and waits half a second for `editorFlushed`.
+  onEditorFlush: (handler: () => void) => listen('editor-flush', handler),
+  editorFlushed: () => invoke<void>('editor_flushed'),
   // Returns the file written in the data folder; an existing file is never replaced.
   savedPromptsExport: (markdown: string) => invoke<string>('saved_prompts_export', { markdown }),
   watchDir: (path: string) => invoke<void>('watch_dir', { path }),
@@ -2282,7 +2300,7 @@ export const ipc = {
   stateSyncSend: (payload: StateSync) => emit('state-sync', payload),
   onStateSync: (handler: (payload: StateSync) => void) =>
     listen<StateSync>('state-sync', (event) => handler(event.payload)),
-  onWindowCloseRequested: (handler: (event: { preventDefault: () => void }) => void) =>
+  onWindowCloseRequested: (handler: (event: { preventDefault: () => void }) => void | Promise<void>) =>
     getCurrentWebviewWindow().onCloseRequested(handler),
   windowDestroy: () => getCurrentWebviewWindow().destroy(),
   schedulerSync: (entries: Array<ScheduleEntry>) => invoke<Array<ScheduleProblem>>('scheduler_sync', { entries }),

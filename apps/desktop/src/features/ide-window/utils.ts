@@ -1,6 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { revealInFile } from '@/features/editor/buffers'
+import { parseSession } from '@/features/editor/session'
 import { useEditor } from '@/features/editor/store'
 import { baseName } from '@/features/files/paths'
 import { revealInTree } from '@/features/files/utils'
@@ -11,7 +12,7 @@ import { useShortcuts } from '@/features/shortcuts/store'
 import { useWorkspace } from '@/features/workspace/store'
 import type { LocationKey } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
-import { ideWindowKey } from '@/lib/window'
+import { ideWindowKey, isIdeWindow } from '@/lib/window'
 
 const openIdeWindowFor = (key: LocationKey) => {
   const project = useWorkspace.getState().projects.find((item) => item.id === key)
@@ -30,6 +31,21 @@ export const openIdeWindow = () => {
   const key = useWorkspace.getState().activeProjectKey
   if (key === null) toast(t`Open a project to use the IDE window`)
   else openIdeWindowFor(key)
+}
+
+// Windows that were open when the app ended, by quitting, updating or crashing; one the user closed stays closed.
+export const reopenIdeWindows = async () => {
+  if (isIdeWindow) return
+  const sessions = await ipc.editorOtherSessions().catch((error: unknown) => {
+    console.error('Could not read the IDE windows', error)
+    return []
+  })
+  const { projects } = useWorkspace.getState()
+  for (const { key, isOpen } of sessions.map(parseSession)) {
+    if (isOpen && key !== null && (key.startsWith('/') || projects.some((project) => project.id === key))) {
+      openIdeWindowFor(key)
+    }
+  }
 }
 
 export const moveIdeSidebar = () => {

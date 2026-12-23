@@ -11,8 +11,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
+import { dropDrafts, flushBeforeClosing, flushEditor, unkeptTabs } from '@/features/editor/session'
 import type { EditorTab } from '@/features/editor/types'
 import { saveUnsavedTabs, unsavedTabs } from '@/features/editor/utils'
+import { useSettings } from '@/features/settings/store'
 import { ipc } from '@/lib/ipc'
 
 const closeWindow = () =>
@@ -25,11 +27,15 @@ export const CloseWindowGuard = () => {
   const saveRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
-    const stop = ipc.onWindowCloseRequested((event) => {
-      const tabs = unsavedTabs()
-      if (tabs.length === 0) return
-      event.preventDefault()
-      setUnsaved(tabs)
+    const stop = ipc.onWindowCloseRequested(async (event) => {
+      await flushEditor()
+      const tabs = useSettings.getState().askBeforeClosing ? unsavedTabs() : unkeptTabs()
+      if (tabs.length > 0) {
+        event.preventDefault()
+        setUnsaved(tabs)
+        return
+      }
+      await flushBeforeClosing()
     })
     return () => void stop.then((unlisten) => unlisten())
   }, [])
@@ -44,14 +50,18 @@ export const CloseWindowGuard = () => {
     if (!open) setUnsaved([])
   }
 
-  const handleDiscard = () => {
+  const handleDiscard = async () => {
     setUnsaved([])
-    void closeWindow()
+    await dropDrafts(unsaved.map((tab) => tab.id))
+    await flushBeforeClosing()
+    await closeWindow()
   }
 
   const handleSave = async () => {
     setUnsaved([])
-    if (await saveUnsavedTabs()) await closeWindow()
+    if (!(await saveUnsavedTabs())) return
+    await flushBeforeClosing()
+    await closeWindow()
   }
 
   const single = unsaved.length === 1 ? unsaved[0] : undefined
@@ -71,7 +81,7 @@ export const CloseWindowGuard = () => {
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogAction variant='outline' className='sm:mr-auto' onClick={handleDiscard}>
+          <AlertDialogAction variant='outline' className='sm:mr-auto' onClick={() => void handleDiscard()}>
             {single ? <Trans>Don’t save</Trans> : <Trans>Don’t Save</Trans>}
           </AlertDialogAction>
           <AlertDialogCancel>

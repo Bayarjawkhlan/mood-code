@@ -120,6 +120,7 @@ export type Settings = {
   editorFontSize: number
   editorWordWrap: boolean
   formatOnSave: boolean
+  askBeforeClosing: boolean
   languageFeatures: boolean
   // `material` (built in) or an installed icon theme plugin's id.
   iconTheme: string

@@ -1,5 +1,6 @@
+import { foldEffect, foldedRanges } from '@codemirror/language'
 import { unifiedMergeView } from '@codemirror/merge'
-import { Annotation, Compartment, EditorState, Text, Transaction } from '@codemirror/state'
+import { Annotation, Compartment, EditorSelection, EditorState, Text, Transaction } from '@codemirror/state'
 import type { ChangeSet, ChangeSpec, Extension } from '@codemirror/state'
 import { EditorView, ViewPlugin } from '@codemirror/view'
 import type { ViewUpdate } from '@codemirror/view'
@@ -45,7 +46,16 @@ type OnDisk = {
 
 // One slot per editor group showing the file: its own state keeps that group's selection and undo history. `view` is
 // set while the group's view shows the slot; `state` is stale until the view lets go of it.
-type Slot = { state: EditorState; view: EditorView | null }
+type Slot = { state: EditorState; view: EditorView | null; scroll: Scroll | null }
+
+// The line at the top edge and how far it is scrolled past it, which survives a change of width or font.
+type Scroll = { pos: number; offset: number }
+
+export type Position = {
+  ranges: Array<[anchor: number, head: number]>
+  folds: Array<[from: number, to: number]>
+  scroll: Scroll | null
+}
 
 type Buffer = OnDisk & { slots: Map<string, Slot> }
 
@@ -57,14 +67,29 @@ type DiffBuffer = OnDisk & {
   revision: number
 }
 
-// Unsaved text without its editor: of a file that moved, used when its buffer opens at the new path.
-type Draft = Pick<OnDisk, 'saved' | 'savedFormat' | 'format' | 'version'> & { doc: Text }
+// Unsaved text without its editor: of a file that moved, or from before a restart. Its buffer opens with it.
+export type Draft = Pick<OnDisk, 'saved' | 'savedFormat' | 'format' | 'version'> & { doc: Text }
 
 const buffers = new Map<string, Buffer>()
 
 const diffBuffers = new Map<string, DiffBuffer>()
 
 const drafts = new Map<string, Draft>()
+
+// Cursors, folds and scroll from before a restart, taken when the file opens in that group.
+const positions = new Map<string, Position>()
+
+const positionKey = (groupId: string, docId: string) => `${groupId} ${docId}`
+
+type EditListener = (docId: string, isUnsaved: boolean) => void
+
+const editListeners = new Set<EditListener>()
+
+const moveListeners = new Set<() => void>()
+
+export const onEdit = (listener: EditListener) => void editListeners.add(listener)
+
+export const onMove = (listener: () => void) => void moveListeners.add(listener)
 
 // Every editable view showing a document, so format, save and the document's other copies reach it.
 const liveViews = new Map<string, Set<EditorView>>()
@@ -114,7 +139,10 @@ const currentDoc = (docId: string) => {
 
 const refreshDirty = (docId: string) => {
   const file = fileOf(docId)
-  if (file) useEditor.getState().setDirty(docId, isUnsaved(currentDoc(docId), file))
+  if (!file) return
+  const isDirty = isUnsaved(currentDoc(docId), file)
+  useEditor.getState().setDirty(docId, isDirty)
+  for (const listener of editListeners) listener(docId, isDirty)
 }
 
 const diskChangeOf = (docId: string): DiskChange | undefined => useEditor.getState().diskChanges[docId]
@@ -127,6 +155,21 @@ const applyReveal = (view: EditorView, { line, column, length }: EditorReveal) =
   view.dispatch({ selection: { anchor: from, head: to }, effects: EditorView.scrollIntoView(from, { y: 'center' }) })
   view.focus()
 }
+
+const scrollOf = (view: EditorView): Scroll => {
+  const top = view.scrollDOM.scrollTop - view.documentPadding.top
+  const block = view.lineBlockAtHeight(Math.max(top, 0))
+  // Measured from the glyphs like `scrollIntoView`, which would otherwise move the text a pixel on every return.
+  const glyphs = view.coordsAtPos(block.from)
+  const offset = glyphs ? view.scrollDOM.getBoundingClientRect().top - glyphs.top : top - block.top
+  return { pos: block.from, offset }
+}
+
+const trackMoves = EditorView.updateListener.of((update) => {
+  if (update.selectionSet || update.docChanged || update.viewportChanged || update.geometryChanged) {
+    for (const listener of moveListeners) listener()
+  }
+})
 
 const trackView = (docId: string) =>
   ViewPlugin.define((view) => {
@@ -515,6 +558,7 @@ const settleIfDecided = (docId: string, file: OnDisk, doc: Text) => {
 const baseExtensions = (path: string, fontSize: number, wrap: boolean): Extension => [
   viewExtensions(fontSize, wrap),
   trackView(path),
+  trackMoves,
   editingKeys((update) => {
     const buffer = buffers.get(path)
     if (!buffer) return
@@ -537,13 +581,18 @@ const baseExtensions = (path: string, fontSize: number, wrap: boolean): Extensio
 const isOpenIn = (groupId: string, docId: string) =>
   useEditor.getState().groups.some((group) => group.id === groupId && group.tabs.some((tab) => tab.id === docId))
 
-const newBuffer = (path: string, read: FileRead, draft: Draft | undefined): Buffer => {
+// A draft of a big file comes without the text it started from; the disk still has it when nobody wrote since.
+const baseOf = ({ saved, savedFormat, format, version }: Draft, read: FileRead | null) => ({
+  saved: read?.type === 'text' && read.version === version ? docText(read.text) : saved,
+  savedFormat,
+  format,
+  version
+})
+
+const newBuffer = (path: string, read: FileRead | null, draft: Draft | undefined): Buffer | null => {
   const common = { path, theirs: null, saving: null, slots: new Map<string, Slot>() }
-  if (draft) {
-    const { savedFormat, format, version } = draft
-    const isUntouched = read.type === 'text' && read.version === version
-    return { ...common, saved: isUntouched ? docText(read.text) : draft.saved, savedFormat, format, version }
-  }
+  if (draft) return { ...common, ...baseOf(draft, read) }
+  if (!read) return null
   const { text, format, version } = textOf(read)
   return { ...common, saved: docText(text), savedFormat: format, format, version }
 }
@@ -554,12 +603,17 @@ export const loadBuffer = async (path: string, groupId: string, fontSize: number
   if (ready) return ready
   let read: FileRead | null = null
   if (!buffers.has(path)) {
-    read = await readFileAt(path)
+    try {
+      read = await readFileAt(path)
+    } catch (error) {
+      // Another computer that is offline must not keep unsaved text from showing.
+      if (!drafts.has(path)) throw error
+    }
     if (!isOpenIn(groupId, path)) return null
   }
   const draft = drafts.get(path)
   const isNew = !buffers.has(path)
-  const buffer = buffers.get(path) ?? (read ? newBuffer(path, read, draft) : null)
+  const buffer = buffers.get(path) ?? newBuffer(path, read, draft)
   if (!buffer) return null
   buffers.set(path, buffer)
   const existing = buffer.slots.get(groupId)
@@ -567,22 +621,83 @@ export const loadBuffer = async (path: string, groupId: string, fontSize: number
   const first = buffer.slots.values().next().value
   const source = first ? stateOf(first) : null
   const doc = source?.doc ?? draft?.doc ?? buffer.saved ?? Text.empty
+  const state = EditorState.create({
+    doc,
+    selection: source?.selection,
+    extensions: baseExtensions(path, fontSize, wrap)
+  })
+  const position = positions.get(positionKey(groupId, path))
+  positions.delete(positionKey(groupId, path))
   const slot: Slot = {
-    state: EditorState.create({
-      doc,
-      selection: source?.selection,
-      extensions: baseExtensions(path, fontSize, wrap)
-    }),
-    view: null
+    state: position ? movedTo(state, position) : state,
+    view: null,
+    scroll: position?.scroll ?? null
   }
   buffer.slots.set(groupId, slot)
   openDocument(path, doc)
-  if (isNew && draft && read) {
+  if (isNew && draft) {
     drafts.delete(path)
-    compareWithDisk(path, read)
+    if (read) compareWithDisk(path, read)
     refreshDirty(path)
   }
   return slot
+}
+
+const movedTo = (state: EditorState, { ranges, folds }: Position) => {
+  const { length } = state.doc
+  const inside = (pos: number) => Math.min(Math.max(pos, 0), length)
+  const selection =
+    ranges.length > 0
+      ? EditorSelection.create(ranges.map(([anchor, head]) => EditorSelection.range(inside(anchor), inside(head))))
+      : undefined
+  const effects = folds
+    .filter(([from, to]) => from < to && to <= length)
+    .map(([from, to]) => foldEffect.of({ from, to }))
+  return state.update({ selection, effects }).state
+}
+
+export const positionOf = (groupId: string, docId: string): Position | null => {
+  const slot = buffers.get(docId)?.slots.get(groupId)
+  if (!slot) return positions.get(positionKey(groupId, docId)) ?? null
+  const state = stateOf(slot)
+  const folds: Position['folds'] = []
+  foldedRanges(state).between(0, state.doc.length, (from, to) => void folds.push([from, to]))
+  return {
+    ranges: state.selection.ranges.map((range) => [range.anchor, range.head]),
+    folds,
+    scroll: slot.view ? scrollOf(slot.view) : slot.scroll
+  }
+}
+
+export const restorePosition = (groupId: string, docId: string, position: Position) =>
+  positions.set(positionKey(groupId, docId), position)
+
+export const restoreDraft = (docId: string, draft: Draft) => {
+  drafts.set(docId, draft)
+  useEditor.getState().setDirty(docId, true)
+}
+
+export const draftOf = (docId: string): Draft | null => {
+  const file = fileOf(docId)
+  const doc = currentDoc(docId)
+  if (!file || doc === null) return drafts.get(docId) ?? null
+  const { saved, savedFormat, format, version } = file
+  return { doc, saved, savedFormat, format, version }
+}
+
+// Tabs nobody looks at open too, so their text can be saved and compared with the disk like that of any other.
+export const openDrafts = async () => {
+  const { editorFontSize, editorWordWrap } = useSettings.getState()
+  const open = async (groupId: string, tab: EditorTab) => {
+    if (tab.kind === 'file') await loadBuffer(tab.path, groupId, editorFontSize, editorWordWrap)
+    else await loadDiffBuffer(tab.id, tab.root, tab.relativePath, tab.path, tab.originalPath)
+  }
+  for (const docId of [...drafts.keys()]) {
+    for (const { id: groupId, tabs } of useEditor.getState().groups) {
+      const tab = tabs.find((item) => item.id === docId)
+      if (tab) await open(groupId, tab).catch((error: unknown) => console.error('Could not open', docId, error))
+    }
+  }
 }
 
 export const attachView = (path: string, groupId: string, view: EditorView) => {
@@ -590,6 +705,11 @@ export const attachView = (path: string, groupId: string, view: EditorView) => {
   if (!slot) return false
   view.setState(slot.state)
   slot.view = view
+  if (slot.scroll) {
+    const { pos, offset } = slot.scroll
+    const target = Math.min(pos, view.state.doc.length)
+    view.dispatch({ effects: EditorView.scrollIntoView(target, { y: 'start', yMargin: -offset }) })
+  }
   return true
 }
 
@@ -597,6 +717,7 @@ export const detachView = (path: string, groupId: string, view: EditorView) => {
   const slot = buffers.get(path)?.slots.get(groupId)
   if (!slot || slot.view !== view) return
   slot.state = view.state
+  slot.scroll = scrollOf(view)
   slot.view = null
 }
 
@@ -607,6 +728,7 @@ export const moveSlot = (docId: string, fromGroupId: string, toGroupId: string) 
   if (!buffer || !slot || buffer.slots.has(toGroupId)) return
   if (slot.view) {
     slot.state = slot.view.state
+    slot.scroll = scrollOf(slot.view)
     slot.view = null
   }
   buffer.slots.delete(fromGroupId)
@@ -671,8 +793,20 @@ export const loadDiffBuffer = async (
   const versions = await fileVersions(root, relativePath, originalPath)
   const raced = diffBuffers.get(id)
   if (raced) return raced
-  const buffer: DiffBuffer = { path, ...diffSides(versions), theirs: null, saving: null, revision: 0 }
+  const sides = diffSides(versions)
+  const draft = drafts.get(id)
+  const common = { path, theirs: null, saving: null, revision: 0 }
+  if (!draft) {
+    const buffer: DiffBuffer = { ...common, ...sides }
+    diffBuffers.set(id, buffer)
+    return buffer
+  }
+  const read: FileRead = versions.modified ? { type: 'text', ...versions.modified } : { type: 'missing' }
+  const buffer = { ...common, original: sides.original, modified: draft.doc, ...baseOf(draft, read) }
   diffBuffers.set(id, buffer)
+  drafts.delete(id)
+  compareWithDisk(id, read)
+  refreshDirty(id)
   return buffer
 }
 
@@ -761,5 +895,6 @@ export const followMovedFiles = (moves: ReadonlyArray<MovedPath>) => {
     diffBuffers.set(`diff:${target}`, { ...buffer, path: target })
   }
   retargetTabs(moves)
-  for (const [target, draft] of moving) drafts.set(target, draft)
+  for (const [target, draft] of moving) restoreDraft(target, draft)
+  void openDrafts()
 }

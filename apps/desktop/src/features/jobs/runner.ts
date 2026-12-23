@@ -230,6 +230,8 @@ const baseOf = async (project: Project) => {
   return base
 }
 
+class FolderBusyError extends Error {}
+
 const isWanted = (jobId: string) => findJob(jobId)?.phase.kind === 'running'
 
 // The thread and its worktree are saved with the job before any agent starts, so a crash leaves nothing unaccounted.
@@ -238,7 +240,7 @@ const openThread = async (job: Job): Promise<string | null> => {
   if (!project) throw new Error(t`Its project was removed. Give the job another one.`)
   const isRepo = await askGit(project)
   if (!isRepo && boardNow().world.jobs.some((other) => other.id !== job.id && usesFolderOf(project.id, other)))
-    throw new Error(t`Another job works in this project’s folder, and without Git they would share it.`)
+    throw new FolderBusyError(t`Another job works in this project’s folder, and without Git they would share it.`)
   const choice = usableChoice(job.choice ?? projectThreadChoice(project, Date.now()))
   const worktree = isRepo
     ? {
@@ -371,21 +373,19 @@ const begin = async (jobId: string, { text, event, clearsHandIn }: Begin): Promi
     return true
   } catch (error) {
     const reason = errorText(error)
-    change(jobId, (job) =>
-      withEvent(
-        {
-          ...job,
-          phase: { ...before.phase, at: Date.now() },
-          startedAt: before.startedAt,
-          handIn: before.handIn,
-          endedAt: before.endedAt,
-          startError: reason
-        },
+    // Nothing is wrong with a job whose folder is taken: it waits for its turn like before.
+    const isRefused = error instanceof FolderBusyError
+    change(jobId, (job) => {
+      const back = { ...job, startedAt: before.startedAt, handIn: before.handIn, endedAt: before.endedAt }
+      if (isRefused) return { ...back, phase: before.phase, wave: before.wave, timeline: before.timeline }
+      const failedAt = Date.now()
+      return withEvent(
+        { ...back, phase: { ...before.phase, at: failedAt }, startError: reason },
         'startFailed',
-        Date.now(),
+        failedAt,
         reason
       )
-    )
+    })
     toast.error(t`Could not start the job`, { description: `${before.title}: ${reason}` })
     return false
   } finally {

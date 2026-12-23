@@ -1,6 +1,6 @@
 import { fuzzyScore } from '@/lib/fuzzy'
 
-export type GoToPlace = { line: number; column: number }
+type GoToPlace = { line: number; column: number }
 
 export type GoTo =
   | { mode: 'files'; text: string; place: GoToPlace | null }

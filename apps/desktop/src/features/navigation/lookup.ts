@@ -8,7 +8,6 @@ import { useWorkspace } from '@/features/workspace/store'
 import { ipc } from '@/lib/ipc'
 import { unsavedIn } from './project-symbols'
 
-// The project or worktree folder a file is in, the innermost one first.
 export const folderOf = (path: string) => {
   const { projects, threads, activeProjectKey } = useWorkspace.getState()
   const worktrees = threads.flatMap(({ worktree }) => worktree?.path ?? [])

@@ -7,7 +7,6 @@ export type CloseTarget =
   | { kind: 'group'; groupId: string }
   | { kind: 'window' }
 
-// ⌘W in the editor: the active tab, unless it is pinned, which only sends you to one that is not, else the empty focused group, else (IDE window only) the window once no tab is left.
 export const closeTarget = (
   groups: ReadonlyArray<EditorGroup>,
   focusedGroupId: string,

@@ -23,7 +23,7 @@ The folders behind them are in [UI structure](../rules/ui/structure.md) and
   the URL only says what the focused split shows. Thread tabs and page tabs are `features/tabs/store.ts`, saved in
   `state.json`; a tab is a thread or page that is open, and splits are a view of the focused tab's thread beside
   others.
-- `/inbox`, `/schedules`, `/skills`, `/memory`, `/plugins`: full pages that replace everything right of the rail
+- `/inbox`, `/jobs`, `/schedules`, `/skills`, `/memory`, `/plugins`: full pages that replace everything right of the rail
   (`fullPageOfPath` in `features/shell/pages.ts`). Leaving one returns to the last workspace URL. The open schedule,
   tab and run card are `view` in the schedules store, not the URL; a link to a schedule run's thread redirects there.
   Likewise the Memory page's open note, folder and draft live in the memory store; its route's `onEnter` records the
@@ -78,4 +78,7 @@ with the window's own `listen`), `open-settings`, `state-sync`, `quit-requested`
 - **Timers and triggers**: schedules, GitHub events, web calls and usage-limit resumes are watched in
   `src-tauri/src/automation/`, which only emits an event; the web view starts the run
   (`src/features/schedules/engine.ts` decides, `runs.ts` starts). Closing the window hides it to the tray, so the web view stays alive.
+- **Jobs**: the board and what starts next are in `src/features/jobs/engine.ts`, pure functions over the saved jobs and
+  the thread tree. A job stores what was last intended; its column and reason are always derived, so never store them.
+  `begin` in `runner.ts` is the only place that gives a job an agent. Only the main window runs it.
 - **Phone server**: off until turned on in Settings → Devices ([phone remote](../rules/rust/remote.md)).

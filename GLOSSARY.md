@@ -36,6 +36,17 @@ own name and icon. Avoid: user agent, external agent.
 **Account**: one signed-in identity of a provider, tied to that provider's config folder. A provider can have several
 accounts; usage limits are per account.
 
+**Job**: a piece of coding work on the **Jobs** page. It has one main thread and, with Git, one worktree. Its column
+follows what that thread is doing.
+
+**Wave**: the jobs of one project that may run at the same time. The next wave starts when all of them are finished.
+
+**Factory**: the part that starts waiting jobs by itself. Its switch reads Running or Paused; paused, it starts nothing
+and lets running jobs finish.
+
+**Hand-in**: what an agent reports when it thinks its job is done, point by point. The user, never the agent, finishes
+a job.
+
 **Thread**: one conversation with one provider, shown as a row under its project in the **rail**. It belongs to a project or is a
 no-project thread. Called a session before [ADR 0014](docs/adr/0014-session-renamed-thread.md); "session" now means
 only the provider CLI's own session, which a thread keeps open and resumes by its id.

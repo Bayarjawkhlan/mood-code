@@ -26,7 +26,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   closes the focused split, or the thread's tab when it is the only one. Tabs and their order are remembered.
   The **rail** (260px, dragged or set with the arrow keys from 200 to 480px; double-click resets) at the left: search
   (⌘K, filters the rail's projects by name and threads by title, hidden projects included) and New thread; the sidebar items
-  (Inbox with its count, Threads, Automations, then More); **Projects** with the project filter and Add project, each
+  (Inbox with its count, Threads, Jobs with the number that need you, Automations, then More); **Projects** with the project filter and Add project, each
   project with its tile and name (click to collapse; hovering shows New thread and its menu, also on right-click: New
   thread, Pin to top, Collapse, Hide project, Change image…, Detect icon again, Project settings…, Reveal in Finder, Remove…), its threads (ring,
   title, pull request number when linked, age; pinned first, sub-threads under their parent; hover for Snooze and
@@ -45,8 +45,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   Customize sidebar…. An unpinned item shows in the rail, with a pin button, while its page is open. Right-click an
   item for Open, Open in a new tab, Move up, Move down, Unpin from sidebar ("Moves it to More") and Customize
   sidebar…; items drag to reorder, and the Customize sidebar dialog pins, orders and resets them. Order and pins are
-  saved with the settings. Inbox, Automations, Skills, Memory, Plugins, Pull requests, Usage and Settings are full pages right of
-  the rail (⌥⌘1–⌥⌘8 and the Go menu also open Threads), and leaving one returns to the same thread. The splits sit right of the rail,
+  saved with the settings. Inbox, Jobs, Automations, Skills, Memory, Plugins, Pull requests, Usage and Settings are full pages right of
+  the rail (⌥⌘1–⌥⌘9 and the Go menu also open Threads), and leaving one returns to the same thread. The splits sit right of the rail,
   each with a header (spec `desktop/0075`: project avatar, project / thread title, the branch chip, the linked pull
   request's `#n` chip that opens it, then Sub-threads with a ring and count, **Git** with the changes against the base,
   Fork, Rewind and the ⋯ menu, a close × on hover, right-click for the thread menu). There are as many splits as fit at 320px; an add that would
@@ -263,6 +263,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   once an environment is added a scope switch shows Everywhere, This Mac or one computer. Sections, across every
   project: **Needs you** (approvals, the agent's questions, failed turns not yet opened, with Mark all read on its
   line), **Working**, **Done, unread** and **Up next** (the next three automation runs, each opening its automation).
+  A job that needs you shows once, as its thread's row with the job's reason; a job without a thread is listed above.
   A row shows the status ring, project tile, project, agent (or "sub-thread") and branch, age, the title, then the
   pending item: "APPROVAL Run `npm test`" with Allow once, Allow for this thread (agents that support it), Deny and
   Open thread; "QUESTION …" with one button per choice when it is a single one-choice question of up to four
@@ -535,6 +536,28 @@ Chromium runtimes. One Tauri app cuts that memory.
     shows what will happen, always with the access level and the check command, at any access level.
   - **Limits**: 100 automations, 60 runs started per hour together (later ones wait), 30 web calls per hour each.
     Claude desktop scheduled tasks and imported files arrive paused.
+- **Jobs** (spec `_root/0090`, part A): a board of coding work that agents do, with one thread and one worktree per job.
+  - **Page** (⌥⌘9): the columns **Pending**, **Waiting** (Needs you, the waves, Planned, Paused), **Implementing** and
+    **Done** (To review, Finished), or the same as a list; search, a project filter and the counts. A card moves by
+    mouse, from its menu, or with the keyboard (Space picks it up, the arrows move it, Space drops it, Escape puts it
+    back).
+  - **Making jobs**: the line at the top of Pending, the editor (description, done when, project, agent, files), a
+    pasted list (asks before it makes several), **Make a job** on a thread or a GitHub issue, and `/job` in a composer.
+    Make a job on a thread puts that thread itself on the board.
+  - **Moves**: to Waiting asks when it should start (a wave, after certain jobs, a time); to Implementing starts it or
+    goes on; back to Waiting pauses it and keeps its work. Stopping a running job always asks, and throwing its work
+    away names the files that would be lost. A move never commits, merges, pushes or answers a question. Moves that
+    stopped nothing have Undo.
+  - **Waves** count per project: the next one starts when every job of the earlier one is finished by the user. A job
+    that failed or was stopped holds back the ones that need it, with **Go on without it**.
+  - **Factory switch**: Running or Paused, how many jobs at once (3 by default, 2 per project) and why nothing starts.
+    A planned time missed by more than 12 hours needs the user. After a restart an interrupted job goes on by itself
+    once, then needs the user.
+  - **Hand-in**: the agent hands in with the `job_hand_in` tool, saying for each done-when point whether it is met and
+    how it knows. The job then waits under To review until the user finishes it. A turn that ends without a hand-in is
+    asked for one once.
+  - Without Git a job works in the project folder, one at a time. **Show every thread** also lists threads that are not
+    jobs.
 - **Terminal**: PTY tabs per project, numbered Terminal 1, 2, 3 within the project and renumbered as tabs close;
   rename by double-click or the tab's right-click menu (an empty name brings the number back); a tab opened to run
   one command (a project script) is named after it (spec `desktop/ui/0007`). Warp-style ghost suggestions from a per-project

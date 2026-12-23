@@ -32,7 +32,7 @@ const toast = {
 const fileOf = (path: string): SearchFile => ({ path, version: 'v', count: 1, matches: [], ...marked[path] })
 
 const editsPrepare = vi.fn((_root: string, steps: Array<EditStep>): Promise<PreparedEdits> => {
-  const paths = steps.flatMap((step) => (step.type === 'edit' ? [step.path] : []))
+  const paths = steps.flatMap((step) => (step.type === 'edit' ? [step.path.replace('/real/', '/')] : []))
   return Promise.resolve({
     files: paths.map(fileOf),
     edits: paths.map((path) => ({ path, version: 'v', edits: [{ from: 0, to: 1, insert: 'x' }] })),
@@ -110,8 +110,7 @@ const later = () => {
   const promise = new Promise((resolve) => (answer = resolve))
   return { promise, answer }
 }
-const editedPaths = () =>
-  editsPrepare.mock.lastCall?.[1].flatMap((step) => (step.type === 'edit' ? [step.path] : [])) ?? []
+const editedPaths = () => editsApply.mock.lastCall?.[2].map(({ path }) => path)
 const textsOf = (mock: ReturnType<typeof vi.fn>) => mock.mock.calls.map(([text]) => String(text))
 
 describe('moving a file with its imports', () => {
@@ -249,7 +248,7 @@ describe('moving a file with its imports', () => {
     unsaved = [{ path: APP, text: 'a line more\nimport' }]
     answers = [Promise.resolve(editsOf(APP, GEN))]
     expect(await moveWithImports([MOVE])).toBe('moved')
-    expect(editsApply.mock.lastCall?.[2].map(({ path }) => path)).toEqual([GEN])
+    expect(editedPaths()).toEqual([GEN])
     expect(textsOf(toast.warning)).toEqual(['The imports in app.ts were left alone.'])
   })
 
@@ -257,6 +256,21 @@ describe('moving a file with its imports', () => {
     unsaved = [{ path: APP, text: 'import' }]
     answers = [Promise.resolve(editsOf(APP))]
     expect(await moveWithImports([MOVE])).toBe('moved')
-    expect(editsApply.mock.lastCall?.[2].map(({ path }) => path)).toEqual([APP])
+    expect(editedPaths()).toEqual([APP])
+  })
+
+  it('sees that the text changed when the server names the file by its real path', async () => {
+    const [first, second] = [later(), later()]
+    answers = [first.promise, second.promise]
+    const moving = moveWithImports([MOVE])
+    await vi.advanceTimersByTimeAsync(10)
+    type(APP)
+    first.answer(editsOf('/real/shop/app.ts', '/real/shop/gen.ts'))
+    await vi.advanceTimersByTimeAsync(10)
+    expect(asked).toBe(2)
+    type(APP)
+    second.answer(editsOf('/real/shop/app.ts', '/real/shop/gen.ts'))
+    expect(await moving).toBe('moved')
+    expect(editedPaths()).toEqual([GEN])
   })
 })

@@ -4,8 +4,9 @@ import { isInside } from '@/features/files/paths'
 import { ipc } from '@/lib/ipc'
 import { MOVE_POLL_MS, STARTED_FOR_MOVES } from './constants'
 import { matchesFilters } from './file-filters'
+import { prepareEdits } from './prepare'
 import { uriFromPath } from './protocol'
-import { stalePaths } from './stale'
+import { outdatedPaths } from './stale'
 import type { FileOperationFilter, LspWorkspaceEdit } from './types'
 import {
   cancellable,
@@ -66,13 +67,7 @@ const willRenameFilters = (client: ReturnType<typeof rootClients>[number]['clien
   return (operations?.willRename?.filters ?? []) as ReadonlyArray<FileOperationFilter>
 }
 
-export type ImportEdits = {
-  edit: ServerEdit
-  // Files whose text is another one by now than the one the server counted its places in.
-  stale: ReadonlyArray<string>
-}
-
-const askServers = async (root: string, moves: ReadonlyArray<AskedMove>, signal: AbortSignal): Promise<ImportEdits> => {
+const askServers = async (root: string, moves: ReadonlyArray<AskedMove>, signal: AbortSignal) => {
   const asked = rootClients(root).flatMap(({ server, client }) => {
     const filters = willRenameFilters(client)
     const own = moves.filter(({ from, isDir }) => matchesFilters(filters, from, isDir))
@@ -90,23 +85,30 @@ const askServers = async (root: string, moves: ReadonlyArray<AskedMove>, signal:
   const edits = answers.flatMap((answer) => (answer.status === 'fulfilled' ? [answer.value] : []))
   return {
     edit: joinedEdits(edits.map(({ edit }) => edit).filter((edit) => !isEmptyEdit(edit))),
-    stale: [...new Set(edits.flatMap(({ server, edit }) => stalePaths(edit, { server, root, before })))]
+    before,
+    outdated: edits.flatMap(({ server, edit }) => outdatedPaths(edit, server, root))
   }
 }
 
-const work = async (root: string, moves: ReadonlyArray<FileMove>, signal: AbortSignal): Promise<ImportEdits | null> => {
+const work = async (root: string, moves: ReadonlyArray<FileMove>, signal: AbortSignal) => {
   const { paths, close } = await openForMove(root, moves)
+  const renames = moves.map(({ from, to }) => ({ type: 'rename', from, to, ignoreIfExists: false }) as const)
   try {
     while (!signal.aborted && paths.some((path) => isStarting(path))) await pause()
-    if (signal.aborted) return null
-    const first = await askServers(root, moves, signal)
-    return first.stale.length === 0 || signal.aborted ? first : await askServers(root, moves, signal)
+    for (let isLast = false; !signal.aborted; isLast = true) {
+      const { edit, ...asked } = await askServers(root, moves, signal)
+      if (signal.aborted || isEmptyEdit(edit)) return null
+      const prepared = await prepareEdits(root, [...edit.steps, ...renames], null, asked)
+      // A text that changed under the server is worth a second question, not a third.
+      if (isLast || !prepared.files.some(({ locked }) => locked?.type === 'changed')) return prepared
+    }
+    return null
   } finally {
     close()
   }
 }
 
-// What has to change in other files for the move, or null when nobody waited for the answer.
+// The move with what it changes in other files, or null when that is nothing or nobody waited for the answer.
 export const importEdits = (root: string, moves: ReadonlyArray<FileMove>, signal: AbortSignal) =>
   isEnabled() ? Promise.race([work(root, moves, signal), aborted(signal)]) : Promise.resolve(null)
 

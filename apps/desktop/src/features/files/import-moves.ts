@@ -5,7 +5,6 @@ import { isRemotePath } from '@/features/environments/mirror'
 import { MOVE_ASK_MS } from '@/features/language-server/constants'
 import { importEdits } from '@/features/language-server/move-files'
 import type { FileMove } from '@/features/language-server/move-files'
-import { prepareEdits } from '@/features/language-server/prepare'
 import { serverErrorText } from '@/features/language-server/utils'
 import { writeChanges } from '@/features/search/changes'
 import { tickedIn } from '@/features/search/results'
@@ -68,20 +67,14 @@ const isUpdated = (file: SearchFile) => tickedIn(file, {}) > 0
 type Planned = { prepared: PreparedEdits | null; skipped: ReadonlyArray<string> }
 
 const prepare = async (root: string, moves: ReadonlyArray<FileMove>, moved: string): Promise<Planned> => {
-  const answer = await editsFor(root, moves, moved)
-  if (!answer) return { prepared: null, skipped: [] }
-  // No await until the texts are read below: the places fit only the text as it is now.
-  const skipped = answer.stale
-  const steps = answer.edit.steps.filter((step) => step.type !== 'edit' || !skipped.includes(step.path))
-  if (steps.length === 0) return { prepared: null, skipped }
-  const renames = moves.map(({ from, to }) => ({ type: 'rename', from, to, ignoreIfExists: false }) as const)
-  const prepared = await prepareEdits(root, [...steps, ...renames], null)
+  const prepared = await editsFor(root, moves, moved)
+  if (!prepared) return { prepared: null, skipped: [] }
   // Only the move itself counts here, and the plain one says best why it cannot be made.
   const left = prepared.files.filter((file) => !isUpdated(file))
   const canUpdate = prepared.refused.length === 0 && left.length < prepared.files.length
   // `writeChanges` names the locked ones itself.
   const unnamed = canUpdate ? left.filter((file) => !file.locked) : left
-  return { prepared: canUpdate ? prepared : null, skipped: [...skipped, ...unnamed.map((file) => file.path)] }
+  return { prepared: canUpdate ? prepared : null, skipped: unnamed.map((file) => file.path) }
 }
 
 const labelOf = (root: string, moves: ReadonlyArray<FileMove>): EditLabel => {

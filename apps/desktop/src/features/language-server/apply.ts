@@ -7,7 +7,7 @@ import { ipc } from '@/lib/ipc'
 import type { EditLabel, PreparedEdits } from '@/lib/ipc'
 import { withImportEdits } from './move-files'
 import { prepareEdits } from './prepare'
-import { stalePaths } from './stale'
+import { isStale } from './stale'
 import { isEmptyEdit, onlyPath } from './workspace-edit'
 import type { ServerEdit } from './workspace-edit'
 
@@ -53,12 +53,12 @@ export const applyServerEdit = async (answer: ServerEdit, request: EditRequest):
   const { path, root, label } = request
   const edit = await withImportEdits(root, answer, request.signal ?? new AbortController().signal)
   if (isEmptyEdit(edit) || request.signal?.aborted) return 'nothing'
-  if (stalePaths(edit, request).length > 0) throw new Error(staleText())
+  if (isStale(edit, request)) throw new Error(staleText())
   const doc = request.before.get(path)
   if (stateOfDoc(path)?.readOnly && onlyPath(edit) === path) throw new Error(t`This file is open for reading only.`)
   if (doc && onlyPath(edit) === path) return applyHere(edit, request, doc)
   if (request.isQuiet) return 'elsewhere'
-  const prepared = await prepareEdits(root, edit.steps, nameOf(label))
+  const prepared = await prepareEdits(root, edit.steps, nameOf(label), request)
   // The server may know the project by another path, so only now it is sure that this file is all there is.
   if (doc && isHere(prepared, path)) return applyHere(edit, request, doc)
   if (request.signal?.aborted) return 'nothing'

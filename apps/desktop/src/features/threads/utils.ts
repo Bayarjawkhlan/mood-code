@@ -2364,7 +2364,6 @@ export const promptRailItems = (items: Array<ChatItem>): Array<PromptRailItem> =
   return rail
 }
 
-// The items of the turns a chat shows, for a chat that shows only some.
 export const itemsOfTurns = (
   items: Array<ChatItem>,
   turnFilter: ((prompt: UserItem | null) => boolean) | undefined
@@ -2459,7 +2458,6 @@ export const railView = (tops: Array<number>, contentBottom: number, viewportHei
   return { lit, current: firstBelow > 0 ? firstBelow - 1 : null }
 }
 
-// The id of the prompt whose turn is being read.
 export const readPromptId = (scroller: HTMLElement) => {
   const prompts = [...promptElements(scroller)]
   const top = scroller.getBoundingClientRect().top
@@ -2472,7 +2470,10 @@ export const readPromptId = (scroller: HTMLElement) => {
 export const useClaimPointer = (ref: RefObject<HTMLElement | null>) => {
   useEffect(() => {
     const claim = (event: PointerEvent) => {
-      if (event.target instanceof Node && ref.current?.contains(event.target)) event.preventDefault()
+      const { target } = event
+      // Without the default a text field takes neither the focus nor a caret.
+      if (!(target instanceof Element) || target.closest('input, textarea, [contenteditable]')) return
+      if (ref.current?.contains(target)) event.preventDefault()
     }
     window.addEventListener('pointerdown', claim, true)
     return () => window.removeEventListener('pointerdown', claim, true)

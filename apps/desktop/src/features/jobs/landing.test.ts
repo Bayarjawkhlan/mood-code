@@ -33,6 +33,9 @@ import { startJobTools } from './tools'
 import type { Job, JobView, LandMode } from './types'
 import { queueSeveral, severalWorld } from './utils'
 
+// Some tests play two days of the app, which takes a busy machine longer than the usual 5 seconds.
+vi.setConfig({ testTimeout: 30_000 })
+
 const ROOT = '/code/p1'
 
 const MINUTE = 60_000

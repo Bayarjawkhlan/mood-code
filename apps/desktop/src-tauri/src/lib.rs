@@ -57,6 +57,7 @@ pub fn run() {
         .manage(terminal::Terminals::default())
         .manage(terminal::history::History::default())
         .manage(workspace::search::Searches::default())
+        .manage(workspace::symbols::SymbolIndexes::default())
         .manage(system::power::KeepAwake::default())
         .manage(system::activity::Activity::default())
         .manage(app::menu::QuitState::default())
@@ -329,6 +330,9 @@ pub fn run() {
             terminal::history::history_clear,
             workspace::search::search_start,
             workspace::search::search_cancel,
+            workspace::places::places_read,
+            workspace::symbols::symbols_search,
+            workspace::symbols::symbols_in_text,
             workspace::replace::replace_start,
             workspace::replace::replace_cancel,
             workspace::replace::replace_preview,

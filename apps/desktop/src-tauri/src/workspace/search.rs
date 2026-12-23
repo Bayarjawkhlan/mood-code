@@ -264,7 +264,7 @@ fn cut(text: &str, limit: usize) -> String {
     format!("{}…", shown.replace('\n', "↵"))
 }
 
-fn to_match(text: &str, found: &Found, position: &mut Position<'_>) -> SearchMatch {
+pub fn to_match(text: &str, found: &Found, position: &mut Position<'_>) -> SearchMatch {
     position.advance(found.range.start);
     let (line, column) = (position.line, position.column());
     let lead = &text[position.line_start..found.range.start];

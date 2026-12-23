@@ -8,6 +8,7 @@ import { isRemotePath } from '@/features/environments/mirror'
 import { UnreadableFile } from '@/features/files/text'
 import { LanguageServerNotice } from '@/features/language-server/components/language-server-notice'
 import { useSettings } from '@/features/settings/store'
+import { useWatchedSymbols } from '@/features/symbols/watch'
 import { attachView, detachView, loadBuffer } from '../buffers'
 import {
   fontCompartment,
@@ -40,6 +41,8 @@ export const CodeEditor = ({ groupId, path }: CodeEditorProps) => {
   const shownPathRef = useRef<string | null>(null)
   const languageRef = useRef<{ path: string; language: Extension } | null>(null)
   const [error, setError] = useState<{ message: string; canReopen: boolean } | null>(null)
+
+  useWatchedSymbols(path)
 
   useEffect(() => {
     if (!hostRef.current) return

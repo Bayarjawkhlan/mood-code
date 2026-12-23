@@ -3,6 +3,8 @@ import { tags } from '@lezer/highlight'
 
 export const MAX_CLOSED_TABS = 20
 
+export const MAX_RECENT_FILES = 50
+
 export const MAX_EDITOR_GROUPS = 2
 
 // The choice that turns a language off; every other choice is a language's name.

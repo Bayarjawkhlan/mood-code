@@ -1,4 +1,4 @@
-import { foldEffect, foldedRanges } from '@codemirror/language'
+import { foldEffect, foldedRanges, syntaxTree } from '@codemirror/language'
 import { unifiedMergeView } from '@codemirror/merge'
 import { Annotation, ChangeSet, Compartment, EditorSelection, EditorState, Text, Transaction } from '@codemirror/state'
 import type { ChangeSpec, Extension } from '@codemirror/state'
@@ -93,6 +93,9 @@ const drafts = new Map<string, Draft>()
 // Cursors, folds and scroll from before a restart, taken when the file opens in that group.
 const positions = new Map<string, Position>()
 
+// Groups of their own for the editors that Peek opens under a line; the store never lists them.
+export const PEEK_GROUP = 'peek'
+
 const positionKey = (groupId: string, docId: string) => `${groupId} ${docId}`
 
 type EditListener = (docId: string, isUnsaved: boolean) => void
@@ -110,6 +113,34 @@ type RenameListener = (from: string, to: string) => void
 const renameListeners = new Set<RenameListener>()
 
 export const onRename = (listener: RenameListener) => void renameListeners.add(listener)
+
+type ChangeListener = (docId: string, changes: ChangeSet, doc: Text) => void
+
+const changeListeners = new Set<ChangeListener>()
+
+// Once per change of a file, however many views show it.
+export const onDocChange = (listener: ChangeListener) => void changeListeners.add(listener)
+
+const docChanged = (docId: string, changes: ChangeSet, doc: Text) => {
+  changeDocument(docId, changes, doc)
+  for (const listener of changeListeners) listener(docId, changes, doc)
+}
+
+const parseListeners = new Set<(docId: string) => void>()
+
+export const onParsed = (listener: (docId: string) => void) => void parseListeners.add(listener)
+
+export type CursorPlace = { path: string; line: number; column: number }
+
+const cursorListeners = new Set<(place: CursorPlace) => void>()
+
+export const onCursor = (listener: (place: CursorPlace) => void) => void cursorListeners.add(listener)
+
+type MoveFilesListener = (moves: ReadonlyArray<MovedPath>) => void
+
+const moveFilesListeners = new Set<MoveFilesListener>()
+
+export const onFilesMoved = (listener: MoveFilesListener) => void moveFilesListeners.add(listener)
 
 // Every editable view showing a document, so format, save and the document's other copies reach it.
 const liveViews = new Map<string, Set<EditorView>>()
@@ -136,6 +167,13 @@ const isUnsaved = (doc: Text | null, file: OnDisk) =>
 
 const stateOf = (slot: Slot) => slot.view?.state ?? slot.state
 
+// The state in front, whose grammar has read the most of the text.
+export const stateOfDoc = (docId: string) => {
+  const slots = [...(buffers.get(docId)?.slots.values() ?? [])]
+  const slot = slots.find(({ view }) => view) ?? slots[0]
+  return slot ? stateOf(slot) : null
+}
+
 const docOf = (buffer: Buffer) => {
   const slot = buffer.slots.values().next().value
   return slot ? stateOf(slot).doc : null
@@ -149,6 +187,8 @@ const applyToSlot = (slot: Slot, changes: ChangeSet) => {
   if (slot.view) slot.view.dispatch(forwarded(changes))
   else slot.state = slot.state.update(forwarded(changes)).state
 }
+
+export const docIdOf = (view: EditorView) => [...liveViews].find(([, views]) => views.has(view))?.[0] ?? null
 
 const firstLiveView = (docId: string) => liveViews.get(docId)?.values().next().value ?? null
 
@@ -199,10 +239,16 @@ const noteCursor = (docId: string, view: EditorView) => {
     selected: selection.ranges.reduce((total, range) => total + range.to - range.from, 0),
     count: selection.ranges.length
   })
+  // The cursor is about to go elsewhere in the file, so this is no place anyone went to.
+  if (pendingReveal?.path === docId || groupId.startsWith(PEEK_GROUP)) return
+  const place = { path: docId, line: line.number, column: selection.main.head - line.from }
+  for (const listener of cursorListeners) listener(place)
 }
 
 const trackMoves = (docId: string) =>
   EditorView.updateListener.of((update) => {
+    if (syntaxTree(update.startState) !== syntaxTree(update.state))
+      for (const listener of parseListeners) listener(docId)
     if (update.selectionSet || update.docChanged) noteCursor(docId, update.view)
     if (update.selectionSet || update.docChanged || update.viewportChanged || update.geometryChanged) {
       for (const listener of moveListeners) listener()
@@ -243,7 +289,7 @@ const changeDoc = (docId: string, changes: ChangeSpec, isUndoable: boolean) => {
       applied ??= transaction.changes
     }
     const doc = docOf(buffer)
-    if (applied && doc) changeDocument(docId, applied, doc)
+    if (applied && doc) docChanged(docId, applied, doc)
   } else if (diffBuffer?.modified) {
     diffBuffer.modified = EditorState.create({ doc: diffBuffer.modified }).update({ changes }).state.doc
   }
@@ -753,7 +799,7 @@ const baseExtensions = (path: string, isReadOnly: boolean, fontSize: number, wra
     if (!source) return
     if (!isForwarded(update)) {
       for (const slot of slots) if (slot !== source) applyToSlot(slot, update.changes)
-      changeDocument(path, update.changes, update.state.doc)
+      docChanged(path, update.changes, update.state.doc)
     }
     settleIfDecided(path, buffer, update.state.doc)
     refreshDirty(path)
@@ -1145,6 +1191,7 @@ export const followMovedFiles = (moves: ReadonlyArray<MovedPath>) => {
     diffBuffers.set(`diff:${target}`, { ...buffer, path: target })
   }
   retargetTabs(moves)
+  for (const listener of moveFilesListeners) listener(moves)
   for (const [from, { to, draft }] of moving) {
     if (draft) restoreDraft(to, draft)
     for (const listener of renameListeners) listener(from, to)

@@ -10,7 +10,7 @@ import {
   ContextMenuShortcut,
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
-import { goToDefinitionAtCursor, hasLanguageFeatures } from '@/features/language-server/extensions'
+import { canGoToDefinition, goToDefinitionAtCursor } from '@/features/language-server/extensions'
 import { CommandMenuItem } from '@/features/shortcuts/components/command-menu-item'
 import { copySelection, formatActiveTab, pasteClipboard } from '../utils'
 
@@ -29,7 +29,7 @@ export const EditorContextMenu = ({ viewRef, children }: EditorContextMenuProps)
     )
     if (pos !== null && !isInSelection) view.dispatch({ selection: { anchor: pos } })
     setMenu({
-      hasDefinition: hasLanguageFeatures(view),
+      hasDefinition: canGoToDefinition(view),
       hasSelection: view.state.selection.ranges.some((range) => !range.empty),
       isReadOnly: view.state.readOnly
     })

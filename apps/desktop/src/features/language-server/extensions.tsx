@@ -18,6 +18,7 @@ import { openUrl } from '@tauri-apps/plugin-opener'
 import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 import { useEditor } from '@/features/editor/store'
+import { definitionsOf, folderOf, originAt } from '@/features/navigation/lookup'
 import { registerCommands } from '@/features/shortcuts/store'
 import type { Command, CommandRun } from '@/features/shortcuts/types'
 import { keys } from '@/features/shortcuts/utils'
@@ -36,7 +37,7 @@ import {
 } from './protocol'
 import { renderInto } from './render'
 import type { DefinitionTarget, EditorDiagnostic, HoverContent, LspRange, Severity } from './types'
-import { definitionsAt, diagnosticsFor, hoverAt, isEnabled, onDiagnostics, serverRootOf } from './utils'
+import { diagnosticsFor, hoverAt, isEnabled, onDiagnostics, serverRootOf } from './utils'
 
 type LanguageContext = { path: string; reveal: (path: string, range: LspRange) => void }
 
@@ -345,10 +346,11 @@ const openTarget = (view: EditorView, context: LanguageContext, target: Definiti
 
 const goToDefinition = async (view: EditorView, pos: number) => {
   const context = view.state.facet(languageContext)
-  if (!context || !isEnabled()) return
+  const origin = originAt(view, pos)
+  if (!context || !origin) return
   let targets: Array<DefinitionTarget>
   try {
-    targets = await definitionsAt(context.path, pos)
+    targets = await definitionsOf(origin)
   } catch (error) {
     const reason = String(error instanceof Error ? error.message : error)
     toast.error(t`Could not find the definition: ${reason}`)
@@ -357,7 +359,7 @@ const goToDefinition = async (view: EditorView, pos: number) => {
   const [only] = targets
   if (!only) return showMessage(view, pos, t`No definition found`)
   if (targets.length === 1) return openTarget(view, context, only)
-  const root = serverRootOf(context.path)
+  const root = serverRootOf(context.path) ?? folderOf(context.path)
   const items = targets.map((target) => ({
     label: relativeLabel(root, target.path),
     line: target.range.start.line + 1
@@ -381,7 +383,9 @@ const goToDefinition = async (view: EditorView, pos: number) => {
 
 export const goToDefinitionAtCursor = (view: EditorView) => void goToDefinition(view, view.state.selection.main.head)
 
-export const hasLanguageFeatures = (view: EditorView) => view.state.facet(languageContext) !== null && isEnabled()
+export const canGoToDefinition = (view: EditorView) => view.state.facet(languageContext) !== null
+
+const hasLanguageFeatures = (view: EditorView) => canGoToDefinition(view) && isEnabled()
 
 const definitionClick = Prec.high(
   EditorView.domEventHandlers({
@@ -511,7 +515,17 @@ const viewCommand = (
 })
 
 registerCommands([
-  viewCommand('editor.goToDefinition', msg`Go to definition`, 'F12', goToDefinitionAtCursor),
+  {
+    id: 'editor.goToDefinition',
+    title: msg`Go to definition`,
+    category: 'Editor',
+    defaultKeys: keys('F12'),
+    when: 'editor',
+    run: (context) => {
+      const view = editorViewFor(context)
+      if (view) goToDefinitionAtCursor(view)
+    }
+  },
   viewCommand('editor.showHover', msg`Show hover`, 'Meta+KeyK Meta+KeyI', (view) => {
     void showCardAt(view, view.state.selection.main.head)
   }),

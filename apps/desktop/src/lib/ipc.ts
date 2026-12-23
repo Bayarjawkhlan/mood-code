@@ -1592,6 +1592,33 @@ export type SearchFile = {
   // Set when the file is listed but may never be changed.
   locked?: Refusal
 }
+export type SymbolKind =
+  | 'class'
+  | 'interface'
+  | 'enum'
+  | 'type'
+  | 'module'
+  | 'function'
+  | 'method'
+  | 'variable'
+  | 'implementation'
+  | 'selector'
+  | 'heading'
+// `column` and `length` count UTF-16 code units from 0; `line` and `endLine` count from 1.
+export type ScannedSymbol = {
+  name: string
+  kind: SymbolKind
+  line: number
+  column: number
+  length: number
+  endLine: number
+  depth: number
+  container: string | null
+}
+export type SymbolHit = ScannedSymbol & { path: string }
+export type SymbolHits = { hits: Array<SymbolHit>; total: number }
+// Zero-based, as a language server gives them.
+export type PlaceRange = { start: { line: number; character: number }; end: { line: number; character: number } }
 export type LeftOutFiles = {
   reason: 'tooLarge' | 'binary' | 'encoding' | 'slow' | 'link' | 'unreadable'
   count: number
@@ -2458,6 +2485,16 @@ export const ipc = {
     return invoke<SearchOutcome>('search_start', { lane, id, root, query, texts, onResult: channel })
   },
   searchCancel: (id: number, lane: string) => invoke<void>('search_cancel', { lane, id }),
+  placesRead: (files: Array<{ path: string; ranges: Array<PlaceRange> }>, texts: Array<OpenText>) =>
+    invoke<Array<SearchFile>>('places_read', { files, texts }),
+  // `isFresh` looks for changed files first; without it the list from the last look is searched.
+  symbolsSearch: (
+    root: string,
+    query: string,
+    options: { isExact: boolean; isFresh: boolean },
+    texts: Array<OpenText>
+  ) => invoke<SymbolHits>('symbols_search', { root, query, ...options, texts }),
+  symbolsInText: (path: string, text: string) => invoke<Array<ScannedSymbol>>('symbols_in_text', { path, text }),
   // `replaceCancel` stops it between two files; nothing else does.
   replaceStart: (
     id: number,

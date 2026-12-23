@@ -142,6 +142,8 @@ export const MENUS: ReadonlyArray<MenuDef> = [
       command(msg`Forward`, 'view.forward'),
       SEPARATOR,
       command(msg`Go to File…`, 'editor.quickOpen'),
+      command(msg`Go to Symbol in File…`, 'editor.goToSymbol'),
+      command(msg`Go to Symbol in Project…`, 'editor.goToProjectSymbol'),
       {
         kind: 'submenu',
         title: msg`Go to Thread`,

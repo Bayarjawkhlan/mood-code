@@ -42,10 +42,12 @@ import type {
   LspCompletionItem,
   LspCompletionList,
   LspDiagnostic,
+  LspDocumentSymbol,
   LspHover,
   LspLocation,
   LspLocationLink,
-  LspSignatureHelp
+  LspSignatureHelp,
+  LspSymbolInformation
 } from './types'
 
 type FileUpdate = ReturnType<Workspace['syncFiles']>[number]
@@ -63,6 +65,10 @@ const externalRoots = new Map<string, string>()
 const diagnostics = new Map<string, Map<string, Array<EditorDiagnostic>>>()
 
 const diagnosticListeners = new Set<(path: string) => void>()
+
+const readyListeners = new Set<(root: string) => void>()
+
+export const onServerReady = (listener: (root: string) => void) => void readyListeners.add(listener)
 
 class SyncedFile implements WorkspaceFile {
   version = 0
@@ -389,7 +395,12 @@ const connectClient = (connection: Connection, info: LspServerInfo, transport: T
     extensions: [
       {
         clientCapabilities: {
+          workspace: { symbol: {} },
           textDocument: {
+            documentSymbol: { hierarchicalDocumentSymbolSupport: true },
+            references: {},
+            implementation: { linkSupport: true },
+            typeDefinition: { linkSupport: true },
             publishDiagnostics: { versionSupport: true, tagSupport: { valueSet: [1, 2] } },
             completion: {
               completionItem: {
@@ -404,6 +415,11 @@ const connectClient = (connection: Connection, info: LspServerInfo, transport: T
   })
   connection.client = client
   client.connect(transport)
+  client.initializing
+    .then(() => {
+      if (connection.client === client) for (const listener of readyListeners) listener(connection.root)
+    })
+    .catch((error: unknown) => console.error('The language server did not start', error))
   const { settings } = info
   if (!settings) return
   client.initializing
@@ -601,7 +617,9 @@ export const onDiagnostics = (listener: (path: string) => void) => {
 
 export const serverRootOf = (path: string) => documents.get(path)?.root ?? null
 
-type Capability = 'completionProvider' | 'signatureHelpProvider'
+type Capability = 'completionProvider' | 'signatureHelpProvider' | 'documentSymbolProvider' | LocationCapability
+
+type LocationCapability = 'referencesProvider' | 'implementationProvider' | 'typeDefinitionProvider'
 
 // A completion or signature request needs the server to have every edit, so it sends the pending ones now.
 const readyClient = (path: string, capability?: Capability) => {
@@ -703,18 +721,55 @@ export const hoverAt = async (path: string, pos: number): Promise<HoverContent |
   return result ? splitHover(result) : null
 }
 
-export const definitionsAt = async (path: string, pos: number): Promise<Array<DefinitionTarget>> => {
-  const ready = readyClient(path)
-  if (!ready) return []
-  const result = await ready.client.request<unknown, LspLocation | Array<LspLocation | LspLocationLink> | null>(
-    'textDocument/definition',
-    { textDocument: { uri: ready.file.uri }, position: toPosition(ready.file.doc, pos) }
-  )
+type Locations = LspLocation | Array<LspLocation | LspLocationLink> | null
+
+const LOCATION_METHODS = {
+  definitionProvider: 'textDocument/definition',
+  referencesProvider: 'textDocument/references',
+  implementationProvider: 'textDocument/implementation',
+  typeDefinitionProvider: 'textDocument/typeDefinition'
+} as const
+
+// Null when no running server of the file can answer.
+export const locationsAt = async (
+  capability: keyof typeof LOCATION_METHODS,
+  path: string,
+  pos: number
+): Promise<Array<DefinitionTarget> | null> => {
+  // Some servers only announce definitions later, when they have read the project.
+  const ready = isEnabled() ? readyClient(path, capability === 'definitionProvider' ? undefined : capability) : null
+  if (!ready) return null
+  const result = await ready.client.request<unknown, Locations>(LOCATION_METHODS[capability], {
+    textDocument: { uri: ready.file.uri },
+    position: toPosition(ready.file.doc, pos),
+    ...(capability === 'referencesProvider' && { context: { includeDeclaration: true } })
+  })
   const root = documents.get(path)?.root
   const targets = definitionTargets(result)
   if (root) for (const target of targets) if (!projectRootOf(target.path)) externalRoots.set(target.path, root)
   return targets
 }
+
+export const canListSymbols = (path: string) => firstConnected(path, 'documentSymbolProvider') !== null
+
+export const documentSymbols = async (path: string) => {
+  const ready = isEnabled() ? readyClient(path, 'documentSymbolProvider') : null
+  if (!ready) return null
+  const { doc } = ready.file
+  const symbols = await ready.client.request<unknown, Array<LspDocumentSymbol | LspSymbolInformation> | null>(
+    'textDocument/documentSymbol',
+    { textDocument: { uri: ready.file.uri } }
+  )
+  return symbols ? { doc, symbols } : null
+}
+
+// Every running language server of the project, each answering when it can.
+export const projectSymbolRequests = (root: string, query: string) =>
+  [...connections.values()].flatMap(({ root: ownRoot, server, client }) => {
+    if (ownRoot !== root || !isMain(server) || !client?.connected) return []
+    if (!client.serverCapabilities?.workspaceSymbolProvider) return []
+    return client.request<unknown, Array<LspSymbolInformation> | null>('workspace/symbol', { query }).catch(() => null)
+  })
 
 // Installing or removing a plugin's server, or switching language features, changes which servers each file gets.
 const applyServers = () => {

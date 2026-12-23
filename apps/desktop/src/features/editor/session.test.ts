@@ -12,6 +12,7 @@ describe('parseSession', () => {
       focused: 0,
       groups: [],
       closed: [],
+      recent: [],
       encodings: {},
       languages: {},
       indents: {}

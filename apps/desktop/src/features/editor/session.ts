@@ -8,7 +8,7 @@ import { isRecord, numberOr, oneOf, parseList, stringOr } from '@/lib/parse'
 import { ideWindowKey } from '@/lib/window'
 import { draftOf, onEdit, onMove, onRename, openDrafts, positionOf, restoreDraft, restorePosition } from './buffers'
 import type { Draft, Position } from './buffers'
-import { LARGE_TEXT, MAX_CLOSED_TABS, MAX_EDITOR_GROUPS } from './constants'
+import { LARGE_TEXT, MAX_CLOSED_TABS, MAX_EDITOR_GROUPS, MAX_RECENT_FILES } from './constants'
 import { newGroupId, useEditor } from './store'
 import type { EditorTab } from './types'
 
@@ -23,6 +23,7 @@ type Session = {
   focused: number
   groups: Array<SavedGroup>
   closed: Array<EditorTab>
+  recent: Array<string>
   encodings: Record<string, string>
   languages: Record<string, string>
   indents: Record<string, string>
@@ -91,6 +92,7 @@ export const parseSession = (raw: unknown): Session => {
     focused: numberOr(saved.focused, 0),
     groups: parseList(saved.groups, parseGroup).slice(0, MAX_EDITOR_GROUPS),
     closed: parseList(saved.closed, parseTab).slice(-MAX_CLOSED_TABS),
+    recent: parseList(saved.recent, (path) => stringOr(path, null)).slice(0, MAX_RECENT_FILES),
     encodings: parseChoices(saved.encodings),
     languages: parseChoices(saved.languages),
     indents: parseChoices(saved.indents)
@@ -98,7 +100,7 @@ export const parseSession = (raw: unknown): Session => {
 }
 
 const currentSession = (isOpen: boolean): Session => {
-  const { groups, focusedGroupId, closed, encodings, languages, indents } = useEditor.getState()
+  const { groups, focusedGroupId, closed, recent, encodings, languages, indents } = useEditor.getState()
   return {
     key: ideWindowKey,
     isOpen,
@@ -117,6 +119,7 @@ const currentSession = (isOpen: boolean): Session => {
       )
     })),
     closed,
+    recent,
     encodings,
     languages,
     indents
@@ -309,8 +312,8 @@ export const restoreEditor = async () => {
     return { session: null, drafts: [] }
   })
   const saved = parseSession(session)
-  const { closed, encodings, languages, indents } = saved
-  useEditor.setState({ closed, encodings, languages, indents })
+  const { closed, recent, encodings, languages, indents } = saved
+  useEditor.setState({ closed, recent, encodings, languages, indents })
   const ids = saved.groups.map(() => newGroupId())
   const open = new Set(saved.groups.flatMap((group) => group.tabs.map((tab) => tab.id)))
   const focusedGroupId = ids[saved.focused] ?? ids[0]

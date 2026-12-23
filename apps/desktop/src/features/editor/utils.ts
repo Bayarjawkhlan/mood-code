@@ -268,6 +268,18 @@ const statusCommand = (menu: StatusMenu, title: MessageDescriptor): Command => (
   })
 })
 
+const goToCommand = (id: string, title: MessageDescriptor, combo: string, query: string): Command => ({
+  id,
+  title,
+  category: 'General',
+  defaultKeys: keys(combo),
+  when: 'always',
+  run: () => {
+    useShortcuts.getState().setPaletteOpen(false)
+    useEditor.getState().setQuickOpen(true, query)
+  }
+})
+
 registerCommands([
   {
     id: 'editor.quickOpen',
@@ -280,6 +292,8 @@ registerCommands([
       useEditor.getState().setQuickOpen(true)
     }
   },
+  goToCommand('editor.goToSymbol', msg`Go to symbol in file`, 'Shift+Meta+KeyO', '@'),
+  goToCommand('editor.goToProjectSymbol', msg`Go to symbol in project`, 'Meta+KeyT', '#'),
   {
     id: 'editor.save',
     title: msg`Save`,

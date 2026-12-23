@@ -22,6 +22,23 @@ export type LspLocationLink = {
   targetSelectionRange: LspRange
 }
 
+// Two answers to `textDocument/documentSymbol`: a tree, or from older servers a flat list with locations.
+export type LspDocumentSymbol = {
+  name: string
+  kind: number
+  range: LspRange
+  selectionRange: LspRange
+  children?: Array<LspDocumentSymbol>
+}
+
+export type LspSymbolInformation = {
+  name: string
+  kind: number
+  containerName?: string
+  // Some servers leave the range out of `workspace/symbol` until the symbol is resolved.
+  location: { uri: string; range?: LspRange }
+}
+
 export type LspMarkedString = string | { language: string; value: string }
 
 export type LspHover = {

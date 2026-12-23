@@ -3,7 +3,7 @@ import { baseName, isInside, joinPath, movedPath, relativeTo } from '@/features/
 import { useSettings } from '@/features/settings/store'
 import type { DropSide } from '@/lib/drop-zones'
 import type { MovedPath } from '@/lib/ipc'
-import { MAX_CLOSED_TABS, MAX_EDITOR_GROUPS } from './constants'
+import { MAX_CLOSED_TABS, MAX_EDITOR_GROUPS, MAX_RECENT_FILES } from './constants'
 import type { CloseRequest, DiffTab, DiskChange, EditorGroup, EditorTab, TabDrag, TabMode, TabRef } from './types'
 
 // `index` counts positions in the target row without the moved tab; `side` places a group that does not exist yet.
@@ -24,7 +24,10 @@ type EditorStore = {
   closing: CloseRequest | null
   // Most recently closed last, for reopening.
   closed: Array<EditorTab>
+  // Newest first.
+  recent: Array<string>
   quickOpen: boolean
+  quickOpenQuery: string
   drag: TabDrag | null
   openFile: (path: string) => void
   openToSide: (path: string) => void
@@ -45,7 +48,8 @@ type EditorStore = {
   setLanguage: (id: string, language: string | null) => void
   setIndent: (id: string, indent: string | null) => void
   setClosing: (closing: CloseRequest | null) => void
-  setQuickOpen: (open: boolean) => void
+  setQuickOpen: (open: boolean, query?: string) => void
+  setQuickOpenQuery: (query: string) => void
   setDiffView: (ref: TabRef, view: Partial<Pick<DiffTab, 'mode' | 'hideWhitespace'>>) => void
   setDrag: (drag: TabDrag | null) => void
 }
@@ -112,7 +116,9 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   indents: {},
   closing: null,
   closed: [],
+  recent: [],
   quickOpen: false,
+  quickOpenQuery: '',
   drag: null,
   openFile: (path) => get().openTab(fileTab(path)),
   openToSide: (path) =>
@@ -209,7 +215,17 @@ export const useEditor = create<EditorStore>()((set, get) => ({
       const languages = withNewIds(state.languages)
       const indents = withNewIds(state.indents)
       const closed = state.closed.map((tab) => retargeted(tab, moves))
-      return { ...settle(groups, state.focusedGroupId), dirty, diskChanges, encodings, languages, indents, closed }
+      const recent = state.recent.map((path) => movedPath(path, moves))
+      return {
+        ...settle(groups, state.focusedGroupId),
+        dirty,
+        diskChanges,
+        encodings,
+        languages,
+        indents,
+        closed,
+        recent
+      }
     }),
   showAsFile: (id, path) =>
     set((state) => {
@@ -275,7 +291,8 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   setLanguage: (id, language) => set((state) => ({ languages: withChoice(state.languages, id, language) })),
   setIndent: (id, indent) => set((state) => ({ indents: withChoice(state.indents, id, indent) })),
   setClosing: (closing) => set({ closing }),
-  setQuickOpen: (quickOpen) => set({ quickOpen }),
+  setQuickOpen: (quickOpen, quickOpenQuery = '') => set({ quickOpen, quickOpenQuery }),
+  setQuickOpenQuery: (quickOpenQuery) => set({ quickOpenQuery }),
   setDiffView: (ref, view) =>
     set((state) => ({
       groups: state.groups.map((group) =>
@@ -289,6 +306,12 @@ export const useEditor = create<EditorStore>()((set, get) => ({
     })),
   setDrag: (drag) => set({ drag })
 }))
+
+useEditor.subscribe(({ activePath, recent }, previous) => {
+  if (activePath === null || activePath === previous.activePath || recent[0] === activePath) return
+  const others = recent.filter((path) => path !== activePath)
+  useEditor.setState({ recent: [activePath, ...others].slice(0, MAX_RECENT_FILES) })
+})
 
 export const groupOf = (groupId: string) => useEditor.getState().groups.find((group) => group.id === groupId)
 

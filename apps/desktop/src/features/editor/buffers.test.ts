@@ -60,6 +60,7 @@ const {
   mergeBoth,
   openDrafts,
   openPeekGroup,
+  positionOf,
   reopenAs,
   restoreDraft,
   saveDoc,
@@ -270,6 +271,19 @@ describe('unsaved text changed from outside its editor', () => {
     if (!before) throw new Error('nothing unsaved')
     expect(editUnsavedText(before, { from: 0, to: 4, insert: 'ours' })).toBe(true)
     expect(unsavedTexts().map((unsaved) => unsaved.text)).toEqual(['ours'])
+  })
+})
+
+describe('a file that moves while it is open', () => {
+  it('keeps its cursor', async () => {
+    const slot = await open()
+    slot.state = slot.state.update({ selection: { anchor: 9 } }).state
+    const to = '/p/b.ts'
+    followMovedFiles([{ from: PATH, to }])
+    disk.set(to, { text: BASE, format: LF })
+    const moved = await loadBuffer(to, useEditor.getState().focusedGroupId, 13, false)
+    expect(moved?.state.selection.main.head).toBe(9)
+    expect(positionOf(useEditor.getState().focusedGroupId, to)?.ranges).toEqual([[9, 9]])
   })
 })
 

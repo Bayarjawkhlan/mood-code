@@ -159,6 +159,7 @@ export type GitConflictKind = 'bothChanged' | 'deletedByUs' | 'deletedByThem' | 
 export type GitConflictFile = {
   path: string
   kind: GitConflictKind
+  markerSize: number
   count: number | null
   hasMarkers: boolean
   isBinary: boolean

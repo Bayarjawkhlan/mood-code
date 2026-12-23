@@ -7,6 +7,7 @@ import {
   isOpenOnDisk,
   keptLines,
   leftIn,
+  markerSizeOf,
   nextConflict,
   parseConflicts,
   scanConflicts,
@@ -79,6 +80,7 @@ describe('nextConflict', () => {
 const file = (over: Partial<GitConflictFile> = {}): GitConflictFile => ({
   path: 'a.txt',
   kind: 'bothChanged',
+  markerSize: 7,
   count: 0,
   hasMarkers: false,
   isBinary: false,
@@ -91,6 +93,15 @@ describe('what is left of a conflict', () => {
     const [only] = parseConflicts('<<<<<<< a\nTitle\n=======\ntext\n=======\nb\n>>>>>>> b'.split('\n'))
     expect(only?.isUnclear).toBe(true)
     expect(parseConflicts(TEXT).some(({ isUnclear }) => isUnclear)).toBe(false)
+  })
+
+  it('reads markers of the size Git was asked for', () => {
+    const long = TEXT.map((line) => line.replace(/^([<|=>])\1{6}/, (marker) => marker.repeat(2)))
+    expect(parseConflicts(long)).toEqual([])
+    expect(parseConflicts(long, 14)).toEqual(parseConflicts(TEXT))
+    expect(parseConflicts(TEXT, 14)).toEqual([])
+    const known = { root: '/p', sides: { ours: null, theirs: null }, files: [file({ markerSize: 14 })] }
+    expect([markerSizeOf(known, '/p/a.txt'), markerSizeOf(known, '/p/b.txt')]).toEqual([14, 7])
   })
 
   it('sees lines that were left behind by hand', () => {

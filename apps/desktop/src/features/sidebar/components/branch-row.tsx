@@ -50,7 +50,7 @@ export const BranchGroup = memo(({ node, project, now, spot }: BranchGroupProps)
     <div className='flex flex-col gap-px'>
       <BranchRow node={node} project={project} isFolded={isFolded} spot={spot} />
       {!isFolded && node.rows.length === 0 ? (
-        <p className='flex h-8 shrink-0 items-center truncate pl-8 text-[12px] text-muted-foreground'>
+        <p className='flex h-8 shrink-0 items-center truncate pl-12 text-[12px] text-muted-foreground'>
           <Trans>No open threads</Trans>
         </p>
       ) : null}

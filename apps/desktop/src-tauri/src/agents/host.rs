@@ -1908,7 +1908,8 @@ pub async fn session_open(
         Some(BotRole::Look) => BotTools::Look,
         Some(BotRole::Worker) | None => BotTools::None,
     };
-    let mut tools = ToolServer::new(memory.clone(), simulators, threads, bot_tools)?;
+    let mut tools = ToolServer::new(memory.clone(), simulators, threads, bot_tools)?
+        .map(|tools| tools.for_job(request.no_push));
     if bot_role.is_some() {
         let gate = orchestration.link(&request.session_id);
         tools = tools.map(|tools| tools.with_gate(gate));

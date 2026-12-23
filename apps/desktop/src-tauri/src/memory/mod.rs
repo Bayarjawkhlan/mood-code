@@ -125,6 +125,7 @@ pub struct ToolServer {
     // Its token goes through a file: every process of the user can read another one's arguments, and this one is worth a
     // verdict.
     helper: Option<(HelperRole, PathBuf)>,
+    is_job: bool,
 }
 
 impl ToolServer {
@@ -149,6 +150,7 @@ impl ToolServer {
             threads,
             gate: Gate::Open,
             helper: None,
+            is_job: false,
         }))
     }
 
@@ -164,7 +166,12 @@ impl ToolServer {
                 role,
                 std::env::temp_dir().join(format!("mood-code-{}", uuid::Uuid::new_v4())),
             )),
+            is_job: false,
         })
+    }
+
+    pub fn for_job(self, is_job: bool) -> Self {
+        Self { is_job, ..self }
     }
 
     // For a bot's thread. Without a link the notes stay closed.
@@ -189,6 +196,7 @@ impl ToolServer {
             bot: BotTools::None,
             gate: Gate::Open,
             helper: None,
+            is_job: false,
         }
     }
 
@@ -200,7 +208,7 @@ impl ToolServer {
         {
             eprintln!("Could not write the token of a helper thread: {error}");
         }
-        mcp::launch_args(
+        let mut args = mcp::launch_args(
             memory.map(|memory| memory.vault.as_path()),
             memory
                 .and_then(|memory| memory.project.as_ref())
@@ -215,7 +223,11 @@ impl ToolServer {
             self.helper
                 .as_ref()
                 .map(|(role, file)| (*role, file.as_path())),
-        )
+        );
+        if per_session && self.is_job {
+            args.push(mcp::JOB_FLAG.into());
+        }
+        args
     }
 
     // These never stop for approval in the agent's CLI; the rest ask like other tools.

@@ -489,6 +489,16 @@ pub fn definitions() -> Vec<Value> {
     ]
 }
 
+// Claude Code lists our tools by name only and loads them when the agent searches for them. A job depends on these.
+pub fn always_loaded(mut tool: Value) -> Value {
+    tool["_meta"] = json!({ "anthropic/alwaysLoad": true });
+    tool
+}
+
+pub fn is_for_job(tool: &Value) -> bool {
+    matches!(tool["name"].as_str(), Some("job_hand_in" | "job_update"))
+}
+
 pub fn helper_definition(role: HelperRole) -> Value {
     match role {
         HelperRole::Review => json!({

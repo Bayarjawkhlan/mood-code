@@ -91,7 +91,10 @@ pub struct ServerArgs {
     pub gate: Gate,
     // A job's reviewer or planner gets its one tool and none of the others.
     pub helper: Option<HelperRole>,
+    pub is_job: bool,
 }
+
+pub const JOB_FLAG: &str = "--job";
 
 #[allow(
     clippy::too_many_arguments,
@@ -212,6 +215,7 @@ pub fn parse_args(args: &[String]) -> Option<ServerArgs> {
         .and_then(|id| HelperRole::from_id(&id));
     Some(ServerArgs {
         helper,
+        is_job: has(JOB_FLAG),
         vault,
         project,
         own_bot,
@@ -231,6 +235,7 @@ pub struct Server {
     bot: BotTools,
     gate: Gate,
     helper: Option<HelperRole>,
+    is_job: bool,
 }
 
 impl Server {
@@ -247,6 +252,7 @@ impl Server {
             },
             threads: args.threads,
             gate: args.gate,
+            is_job: args.is_job,
             helper: args.helper,
         }
     }
@@ -572,7 +578,9 @@ fn call_tool(
 
 fn tools(server: &Server) -> Vec<Value> {
     if let Some(role) = server.helper {
-        return vec![thread_tools::helper_definition(role)];
+        return vec![thread_tools::always_loaded(
+            thread_tools::helper_definition(role),
+        )];
     }
     let mut tools = Vec::new();
     if server.vault.is_some()
@@ -593,7 +601,13 @@ fn tools(server: &Server) -> Vec<Value> {
         tools.extend(agent::definitions());
     }
     if server.threads.is_some() {
-        tools.extend(thread_tools::definitions());
+        tools.extend(thread_tools::definitions().into_iter().map(|tool| {
+            if server.is_job && thread_tools::is_for_job(&tool) {
+                thread_tools::always_loaded(tool)
+            } else {
+                tool
+            }
+        }));
     }
     if server.bot == BotTools::Chat {
         tools.extend(thread_tools::bot_definitions());
@@ -714,6 +728,7 @@ mod tests {
             bot: BotTools::None,
             gate: Gate::Open,
             helper: None,
+            is_job: false,
         }
     }
 
@@ -741,6 +756,7 @@ mod tests {
             bot: BotTools::None,
             gate: Gate::Open,
             helper: None,
+            is_job: false,
         });
         let names = tool_names(&both);
         assert_eq!(&names[..4], TOOLS);
@@ -878,6 +894,52 @@ mod tests {
     }
 
     #[test]
+    fn only_a_job_has_its_tools_loaded_from_the_start() {
+        let always = |server: &Server| {
+            tools(server)
+                .iter()
+                .filter(|tool| tool["_meta"]["anthropic/alwaysLoad"] == json!(true))
+                .map(|tool| tool["name"].as_str().unwrap().to_string())
+                .collect::<Vec<_>>()
+        };
+        let link = ThreadLink {
+            port: 5123,
+            token: "abc".into(),
+        };
+        let started = |is_job: bool, helper: Option<HelperRole>| {
+            Server::new(ServerArgs {
+                threads: Some(link.clone()),
+                is_job,
+                helper,
+                ..ServerArgs::default()
+            })
+        };
+        assert_eq!(always(&started(true, None)), ["job_hand_in", "job_update"]);
+        assert!(always(&started(false, None)).is_empty());
+        assert_eq!(
+            always(&started(false, Some(HelperRole::Review))),
+            ["job_review"]
+        );
+        assert_eq!(
+            always(&started(false, Some(HelperRole::Plan))),
+            ["job_plan"]
+        );
+        let mut args = launch_args(
+            None,
+            None,
+            None,
+            None,
+            Some(&link),
+            BotTools::None,
+            &Gate::Open,
+            None,
+        );
+        assert!(!parse_args(&args).unwrap().is_job);
+        args.push(JOB_FLAG.into());
+        assert!(parse_args(&args).unwrap().is_job);
+    }
+
+    #[test]
     fn args_round_trip() {
         let project = ProjectRef::from_path("Mood Code", "/p/mood-code").unwrap();
         let link = ThreadLink {
@@ -905,6 +967,7 @@ mod tests {
                 bot: BotTools::Look,
                 gate: Gate::Ask(link),
                 helper: None,
+                is_job: false,
             })
         );
         assert_eq!(

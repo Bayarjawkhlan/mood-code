@@ -2,7 +2,7 @@ import '@/lib/page-stub'
 import { EditorSelection, Text } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
 import { lineHunks } from '@/features/editor/merge'
-import { hunkAt, hunkAtPos, hunkFrom, nextHunk, pickedAt, posOfHunk } from './changes'
+import { hunkAt, hunkAtPos, hunkFrom, hunkToStepFrom, nextHunk, pickedAt, posOfHunk } from './changes'
 import type { Changes } from './changes'
 
 const hunk = (fromA: number, toA: number, fromB: number, toB: number) => ({ fromA, toA, fromB, toB })
@@ -35,9 +35,16 @@ describe('removed lines with one line kept between them', () => {
       expect(hunkAtPos(hunks, doc, pos)).toBe(index)
       const picked = pickedAt({ hunks } as unknown as Changes, doc, EditorSelection.single(pos))
       expect([...(picked?.picked.old ?? [])].map((line) => head[line])).toEqual(index === 0 ? ['X'] : ['Y'])
-      expect(nextHunk(hunks, hunkAtPos(hunks, doc, pos), doc.lineAt(pos).number - 1, 1)).toBe(1 - index)
+      expect(nextHunk(hunks, hunkToStepFrom(hunks, doc, pos), doc.lineAt(pos).number - 1, 1)).toBe(1 - index)
     })
   })
+})
+
+it('goes to removed lines from the line above them', () => {
+  const doc = Text.of(['a', 'b', 'c', ''])
+  const hunks = lineHunks('a\nX\nb\nY\nc\n'.split('\n'), doc.toJSON())
+  expect(nextHunk(hunks, hunkToStepFrom(hunks, doc, 0), 0, 1)).toBe(0)
+  expect(hunkToStepFrom(hunks, doc, doc.line(2).from)).toBe(0)
 })
 
 describe('going to the next change', () => {

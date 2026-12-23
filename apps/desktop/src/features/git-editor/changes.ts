@@ -54,6 +54,14 @@ export const hunkAtPos = (hunks: ReadonlyArray<Hunk>, doc: Text, pos: number) =>
 
 export const posOfHunk = (doc: Text, { fromB }: Hunk) => (fromB < doc.lines ? doc.line(fromB + 1).from : doc.length)
 
+// From the line above removed lines the next change is that one, so for stepping only its own place counts.
+export const hunkToStepFrom = (hunks: ReadonlyArray<Hunk>, doc: Text, pos: number) => {
+  const at = hunkAtPos(hunks, doc, pos)
+  const hunk = hunks[at]
+  const isAbove = hunk?.fromB === doc.lineAt(pos).number && hunk.toB === hunk.fromB
+  return isAbove && posOfHunk(doc, hunk) !== pos ? -1 : at
+}
+
 // The same change after the text or the commit moved on, found by its first line on screen.
 export const hunkFrom = (hunks: ReadonlyArray<Hunk>, doc: Text, pos: number) => {
   const line = pos === doc.length && pos > doc.lineAt(pos).from ? doc.lines : doc.lineAt(pos).number - 1

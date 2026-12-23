@@ -15,7 +15,7 @@ import { baseOf } from './base'
 import { commitAtCursor } from './blame-line'
 import { currentChanges, gitView } from './change-marks'
 import { changeInPanel, openChange } from './change-panel'
-import { changesOf, hunkAtPos, nextHunk, pickedAt, posOfHunk, rangesOf } from './changes'
+import { changesOf, hunkToStepFrom, nextHunk, pickedAt, posOfHunk, rangesOf } from './changes'
 import type { Changes } from './changes'
 import { openCard } from './commit-tooltip'
 import { solveAtCursor } from './conflict-marks'
@@ -63,7 +63,7 @@ export const goToChange = (view: EditorView | null, step: 1 | -1) => {
       ? changes.hunks
       : changes.hunks.map(({ fromA, toA, fromB, toB }) => ({ fromA: fromB, toA: toB, fromB: fromA, toB: toA }))
   const inPanel = changeInPanel(seen.view, seen.path)
-  const here = inPanel && isAt(state.doc, head, inPanel.hunk) ? inPanel.index : hunkAtPos(hunks, state.doc, head)
+  const here = inPanel && isAt(state.doc, head, inPanel.hunk) ? inPanel.index : hunkToStepFrom(hunks, state.doc, head)
   const index = nextHunk(hunks, here, line, step)
   if (index === null) {
     sayAt(seen.view, state.selection.main.head, t`Nothing changed since the last commit`)

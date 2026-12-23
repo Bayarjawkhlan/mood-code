@@ -101,7 +101,7 @@ const SymbolList = ({ path, file, symbols, here, onChosen }: SymbolListProps) =>
     label: symbol.name,
     icon: <SymbolIcon kind={symbol.kind} />,
     isHere: symbol === here,
-    onChoose: () => revealInFile(path, placeOf(file.doc, symbol))
+    onChoose: () => revealInFile(path, placeOf(file.doc, symbol), { isPreview: true })
   }))
   return <CrumbList label={t`Find a symbol`} items={items} onChosen={onChosen} />
 }

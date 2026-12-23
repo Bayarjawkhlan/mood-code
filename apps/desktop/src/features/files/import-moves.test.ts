@@ -14,7 +14,7 @@ const MOVE = { from: '/shop/utils.ts', to: '/shop/tools.ts', isDir: false }
 let open = new Map<string, Text>()
 let answers: Array<Promise<unknown>> = []
 let asked = 0
-let locked: Record<string, Partial<SearchFile>> = {}
+let marked: Record<string, Partial<SearchFile>> = {}
 let report: Partial<EditReport> = {}
 let updateImportsOnMove = 'always'
 const cancelled = vi.fn()
@@ -28,7 +28,7 @@ const toast = {
   success: vi.fn()
 }
 
-const fileOf = (path: string): SearchFile => ({ path, version: 'v', count: 1, matches: [], ...locked[path] })
+const fileOf = (path: string): SearchFile => ({ path, version: 'v', count: 1, matches: [], ...marked[path] })
 
 const editsPrepare = vi.fn((_root: string, steps: Array<EditStep>): Promise<PreparedEdits> => {
   const paths = steps.flatMap((step) => (step.type === 'edit' ? [step.path] : []))
@@ -120,7 +120,7 @@ describe('moving a file with its imports', () => {
     open = new Map([[APP, Text.of(['import'])]])
     answers = []
     asked = 0
-    locked = {}
+    marked = {}
     report = {}
     updateImportsOnMove = 'always'
   })
@@ -195,5 +195,26 @@ describe('moving a file with its imports', () => {
     useImportQuestion.getState().question?.answer(answer)
     expect(await moving).toBe(outcome)
     expect(editsApply).toHaveBeenCalledTimes(writes)
+  })
+
+  it('neither lists nor counts a generated file, but names it', async () => {
+    updateImportsOnMove = 'ask'
+    marked = { [GEN]: { caution: 'generated' } }
+    answers = [Promise.resolve(editsOf(APP, GEN))]
+    const moving = moveWithImports([MOVE])
+    await vi.advanceTimersByTimeAsync(10)
+    expect(useImportQuestion.getState().question?.files).toEqual(['app.ts'])
+    useImportQuestion.getState().question?.answer('update')
+    expect(await moving).toBe('moved')
+    expect(textsOf(toast.success)).toEqual(['Imports updated in 1 file'])
+    expect(textsOf(toast.warning)).toEqual(['The imports in gen.ts were left alone.'])
+  })
+
+  it('asks nothing when only a generated file would change', async () => {
+    updateImportsOnMove = 'ask'
+    marked = { [GEN]: { caution: 'generated' } }
+    answers = [Promise.resolve(editsOf(GEN))]
+    expect(await moveWithImports([MOVE])).toBe('plain')
+    expect(textsOf(toast.warning)).toEqual(['The imports in gen.ts were left alone.'])
   })
 })

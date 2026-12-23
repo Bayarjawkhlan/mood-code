@@ -8,12 +8,13 @@ import { importEdits } from '@/features/language-server/move-files'
 import type { FileMove } from '@/features/language-server/move-files'
 import { serverErrorText } from '@/features/language-server/utils'
 import { writeChanges } from '@/features/search/changes'
+import { tickedIn } from '@/features/search/results'
 import { undoReplacements } from '@/features/search/utils'
 import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { projectRootOf } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
-import type { EditLabel, PreparedEdits } from '@/lib/ipc'
+import type { EditLabel, PreparedEdits, SearchFile } from '@/lib/ipc'
 import { baseName, isInside, relativeTo } from './paths'
 
 export type ImportAnswer = 'update' | 'leave' | 'cancel'
@@ -62,6 +63,9 @@ const editsFor = async (root: string, moves: ReadonlyArray<FileMove>, moved: str
   }
 }
 
+// A generated file and the like stays as it is, as in every change nobody ticked it for.
+const isUpdated = (file: SearchFile) => tickedIn(file, {}) > 0
+
 type Planned = { prepared: PreparedEdits | null; skipped: ReadonlyArray<string> }
 
 const prepare = async (root: string, moves: ReadonlyArray<FileMove>, moved: string): Promise<Planned> => {
@@ -80,8 +84,11 @@ const prepare = async (root: string, moves: ReadonlyArray<FileMove>, moved: stri
     texts.map(({ path, text }) => ({ path, text }))
   )
   // Only the move itself counts here, and the plain one says best why it cannot be made.
-  const canUpdate = prepared.refused.length === 0 && prepared.files.some((file) => !file.locked)
-  return { prepared: canUpdate ? prepared : null, skipped }
+  const left = prepared.files.filter((file) => !isUpdated(file))
+  const canUpdate = prepared.refused.length === 0 && left.length < prepared.files.length
+  // `writeChanges` names the locked ones itself.
+  const unnamed = canUpdate ? left.filter((file) => !file.locked) : left
+  return { prepared: canUpdate ? prepared : null, skipped: [...skipped, ...unnamed.map((file) => file.path)] }
 }
 
 const labelOf = (root: string, moves: ReadonlyArray<FileMove>): EditLabel => {
@@ -144,7 +151,7 @@ export const moveWithImports = async (moves: ReadonlyArray<FileMove>): Promise<'
     if (updateImportsOnMove === 'ask') {
       const answer = await ask(
         moved,
-        prepared.files.flatMap(({ path, locked }) => (locked ? [] : [relativeTo(root, path)]))
+        prepared.files.filter(isUpdated).map(({ path }) => relativeTo(root, path))
       )
       if (answer !== 'update') return answer === 'leave' ? 'plain' : 'cancelled'
     }

@@ -251,7 +251,7 @@ msgid "{0, plural, one {# hour} other {# hours}}"
 msgstr "{0, plural, one {# Stunde} other {# Stunden}}"
 
 #. placeholder {0}: moves.length
-#: src/features/files/import-moves.ts:90
+#: src/features/files/import-moves.ts:97
 msgid "{0, plural, one {# item} other {# items}}"
 msgstr "{0, plural, one {# Element} other {# Elemente}}"
 
@@ -1336,7 +1336,7 @@ msgstr "{files, plural, one {# geänderte Datei} other {# geänderte Dateien}} n
 msgid "{files, plural, one {# file changed} other {# files changed}}"
 msgstr "{files, plural, one {# Datei geändert} other {# Dateien geändert}}"
 
-#: src/features/files/import-moves.ts:119
+#: src/features/files/import-moves.ts:126
 #: src/features/search/utils.ts:540
 msgid "{files, plural, one {# file} other {# files}}"
 msgstr "{files, plural, one {# Datei} other {# Dateien}}"
@@ -1649,7 +1649,7 @@ msgstr "{models, plural, one {Bereit · # Modell} other {Bereit · # Modelle}}"
 msgid "{months}mo ago"
 msgstr "vor {months} Mon."
 
-#: src/features/files/import-moves.ts:107
+#: src/features/files/import-moves.ts:114
 msgid "{more, plural, one {{names} and # more} other {{names} and # more}}"
 msgstr "{more, plural, one {{names} und # weitere} other {{names} und # weitere}}"
 
@@ -1979,7 +1979,7 @@ msgstr "{other}, schreibgeschützt"
 msgid "{others, plural, one {“{name}” and # other project have no check command yet, so their jobs come back without one having run.} other {“{name}” and # other projects have no check command yet, so their jobs come back without one having run.}}"
 msgstr "{others, plural, one {„{name}“ und # weiteres Projekt haben noch keinen Prüfbefehl, also kommen ihre Jobs ohne Prüfung zurück.} other {„{name}“ und # weitere Projekte haben noch keinen Prüfbefehl, also kommen ihre Jobs ohne Prüfung zurück.}}"
 
-#: src/features/files/import-moves.ts:138
+#: src/features/files/import-moves.ts:145
 msgid "{others, plural, one {{name} and # more} other {{name} and # more}}"
 msgstr "{others, plural, one {{name} und # weiteres} other {{name} und # weitere}}"
 
@@ -11812,7 +11812,7 @@ msgstr "Aus {label} importiert. Der nächste Prompt startet eine neue Sitzung mi
 msgid "Imported from T3 Code"
 msgstr "Aus T3 Code importiert"
 
-#: src/features/files/import-moves.ts:121
+#: src/features/files/import-moves.ts:128
 msgid "Imports updated in {count}"
 msgstr "Importe in {count} angepasst"
 
@@ -13735,7 +13735,7 @@ msgstr "Sieht sich gerade um"
 msgid "Looking for devices…"
 msgstr "Suche nach Geräten…"
 
-#: src/features/files/import-moves.ts:46
+#: src/features/files/import-moves.ts:47
 msgid "Looking for imports of {moved}"
 msgstr "Importe von {moved} werden gesucht"
 
@@ -14641,7 +14641,7 @@ msgstr "VERSCH."
 msgid "Move “{name}” to the Trash?"
 msgstr "„{name}“ in den Papierkorb legen?"
 
-#: src/features/files/import-moves.ts:91
+#: src/features/files/import-moves.ts:98
 msgid "Move {count}"
 msgstr "{count} verschieben"
 
@@ -21135,7 +21135,7 @@ msgstr "Tastenkürzel"
 #: src/features/agent-hub/components/mcp-table.tsx:59
 #: src/features/bots/components/bot-chat.tsx:94
 #: src/features/bots/components/part-choice.tsx:54
-#: src/features/files/import-moves.ts:113
+#: src/features/files/import-moves.ts:120
 #: src/features/memory/components/graph-settings.tsx:47
 #: src/features/plugins/components/plugins-toolbar.tsx:52
 #: src/features/previews/components/thread-page.tsx:97
@@ -21609,7 +21609,7 @@ msgstr "Skills von GitHub, skills.sh oder ein Link zu einer SKILL.md- oder .zip-
 msgid "Skills, instructions, hooks and MCPs"
 msgstr "Skills, Anweisungen, Hooks und MCPs"
 
-#: src/features/files/import-moves.ts:45
+#: src/features/files/import-moves.ts:46
 msgid "Skip"
 msgstr "Überspringen"
 
@@ -23498,15 +23498,15 @@ msgstr "Die JSON-Datei des Symboldesigns."
 msgid "The imports are in order already."
 msgstr "Die Importe sind schon geordnet."
 
-#: src/features/files/import-moves.ts:114
+#: src/features/files/import-moves.ts:121
 msgid "The imports in {names} were left alone."
 msgstr "Die Importe in {names} blieben, wie sie waren."
 
-#: src/features/files/import-moves.ts:56
+#: src/features/files/import-moves.ts:57
 msgid "The imports of {moved} were not looked at: {reason}"
 msgstr "Die Importe von {moved} wurden nicht geprüft: {reason}"
 
-#: src/features/files/import-moves.ts:50
+#: src/features/files/import-moves.ts:51
 msgid "The imports of {moved} were not looked at: the language server did not answer in time."
 msgstr "Die Importe von {moved} wurden nicht geprüft: Der Sprachserver hat nicht rechtzeitig geantwortet."
 
@@ -25237,7 +25237,7 @@ msgstr "Unterstrich"
 
 #: src/features/agent-hub/utils.ts:120
 #: src/features/bots/components/board-row.tsx:263
-#: src/features/files/import-moves.ts:120
+#: src/features/files/import-moves.ts:127
 #: src/features/jobs/components/land-bar.tsx:179
 #: src/features/jobs/components/recipes-dialog.tsx:76
 #: src/features/jobs/landing.ts:411

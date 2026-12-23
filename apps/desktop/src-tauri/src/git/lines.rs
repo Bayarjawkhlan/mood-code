@@ -13,7 +13,7 @@ use crate::workspace::fs::MAX_FILE_BYTES;
 use crate::workspace::text::{Encoding, Format, TextFile, Unreadable, decode, encode};
 
 const CONTEXT_LINES: usize = 3;
-const LINK: &str = "120000";
+pub(super) const LINK: &str = "120000";
 const SUBMODULE: &str = "160000";
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -93,6 +93,9 @@ pub(crate) fn quiet_git(dir: &str) -> Command {
             "core.quotePath=false",
             "-c",
             "log.showSignature=false",
+            // Even listing files starts the program a repository names here.
+            "-c",
+            "core.fsmonitor=false",
         ]);
     command
 }
@@ -107,11 +110,11 @@ pub(crate) async fn quiet_run(dir: &str, args: &[&str]) -> AppResult<Vec<u8>> {
     Ok(result.stdout)
 }
 
-struct Entry {
-    mode: String,
-    id: String,
-    stage: String,
-    name: String,
+pub(super) struct Entry {
+    pub(super) mode: String,
+    pub(super) id: String,
+    pub(super) stage: String,
+    pub(super) name: String,
 }
 
 struct Tree {
@@ -135,7 +138,7 @@ fn locate(path: &Path) -> Option<Located> {
     })
 }
 
-fn parse_entries(text: &str) -> Vec<Entry> {
+pub(super) fn parse_entries(text: &str) -> Vec<Entry> {
     text.split('\0')
         .filter_map(|line| {
             let (info, name) = line.split_once('\t')?;
@@ -193,12 +196,18 @@ async fn repository(dir: &str) -> Option<Repository> {
     })
 }
 
-async fn has_filter(dir: &str, name: &str) -> AppResult<bool> {
-    let text = text_of(dir, &["check-attr", "-z", "filter", "--", name]).await?;
-    Ok(!matches!(
-        text.split('\0').nth(2),
-        None | Some("unspecified" | "unset")
-    ))
+// Each of these makes the lines Git keeps differ from the ones on disk.
+const REWRITING: [&str; 3] = ["filter", "working-tree-encoding", "ident"];
+
+async fn is_rewritten(dir: &str, name: &str) -> AppResult<bool> {
+    let args = [&["check-attr", "-z"][..], &REWRITING, &["--", name]].concat();
+    let text = text_of(dir, &args).await?;
+    let fields: Vec<&str> = text.split('\0').collect();
+    Ok(fields
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .any(|[_, _, value]| !matches!(*value, "unspecified" | "unset")))
 }
 
 async fn tree_entry(dir: &str, args: &[&str]) -> AppResult<Option<Tree>> {
@@ -266,8 +275,10 @@ async fn look(at: &Located, path: &Path) -> AppResult<Result<Looked, NoLines>> {
         return Ok(Err(NoLines::NotRepo));
     };
     let entries_of = ["ls-files", "-s", "-z", "--full-name", "--", &at.name];
-    let (listed, filtered) =
-        tokio::join!(text_of(&at.dir, &entries_of), has_filter(&at.dir, &at.name));
+    let (listed, filtered) = tokio::join!(
+        text_of(&at.dir, &entries_of),
+        is_rewritten(&at.dir, &at.name)
+    );
     let mut entries = parse_entries(&listed?);
     if entries.iter().any(|entry| entry.stage != "0") {
         return Ok(Err(NoLines::Conflict));
@@ -943,6 +954,33 @@ pub(crate) mod tests {
             }
         );
         assert!(!Path::new(&mark).exists());
+    }
+
+    #[tokio::test]
+    async fn does_not_start_the_file_system_monitor() {
+        let repo = Repo::new("sha1");
+        repo.commit("a.txt", "a\nb\n");
+        let mark = repo.path("ran");
+        repo.git(&["config", "core.fsmonitor", &format!("touch '{mark}'; cat")]);
+        known(&repo, "a.txt").await;
+        known(&repo, "new.txt").await;
+        quiet_run(&repo.root(), &["ls-files", "-u"]).await.unwrap();
+        assert!(!Path::new(&mark).exists());
+        repo.git(&["status"]);
+        assert!(Path::new(&mark).exists());
+    }
+
+    #[tokio::test]
+    async fn refuses_text_git_rewrites_on_the_way() {
+        let repo = Repo::new("sha1");
+        repo.commit("a.txt", "a\n");
+        for attribute in ["ident", "working-tree-encoding=UTF-16LE"] {
+            repo.write(".gitattributes", format!("*.txt {attribute}\n"));
+            let reason = NoLines::Filter;
+            assert_eq!(base(&repo, "a.txt").await, FileBase::None { reason });
+        }
+        repo.write(".gitattributes", "*.txt -ident -filter text\n");
+        known(&repo, "a.txt").await;
     }
 
     #[tokio::test]

@@ -16,9 +16,8 @@ use crate::workspace::fs::MAX_FILE_BYTES;
 
 const READ_TIMEOUT: Duration = Duration::from_secs(120);
 const PAGE: usize = 50;
-const RECORD: char = '\x1e';
-const FIELD: char = '\x1f';
-const COMMIT_FORMAT: &str = "--format=%x1e%H%x1f%P%x1f%an%x1f%ae%x1f%at%x1f%s%x1f";
+// The one byte no commit message can hold.
+const COMMIT_FORMAT: &str = "--format=%x00%H%x00%P%x00%an%x00%ae%x00%at%x00%s%x00";
 
 struct Reading {
     id: u64,
@@ -119,7 +118,7 @@ const fn null_device() -> &'static str {
     if cfg!(windows) { "NUL" } else { "/dev/null" }
 }
 
-fn is_object_id(text: &str) -> bool {
+pub(super) fn is_object_id(text: &str) -> bool {
     matches!(text.len(), 40 | 64) && text.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
@@ -329,50 +328,57 @@ pub struct History {
     has_more: bool,
 }
 
-fn parse_commit(record: &str) -> Option<(HistoryEntry, &str)> {
-    let mut fields = record.splitn(7, FIELD);
-    let entry = HistoryEntry {
-        id: fields.next()?.to_owned(),
-        parent: fields
-            .next()?
+type Tokens<'a> = std::iter::Peekable<std::str::Split<'a, char>>;
+
+fn next_commit(tokens: &mut Tokens) -> Option<HistoryEntry> {
+    let id = tokens.find(|token| is_object_id(token))?.to_owned();
+    let parents = tokens.next()?;
+    Some(HistoryEntry {
+        id,
+        parent: parents
             .split(' ')
             .next()
             .filter(|id| !id.is_empty())
             .map(str::to_owned),
-        author: fields.next()?.to_owned(),
-        mail: fields.next()?.to_owned(),
-        time: fields.next()?.parse().unwrap_or(0),
-        summary: fields.next()?.to_owned(),
+        author: tokens.next()?.to_owned(),
+        mail: tokens.next()?.to_owned(),
+        time: tokens.next()?.parse().unwrap_or(0),
+        summary: tokens.next()?.to_owned(),
         name: None,
         parent_name: None,
         line: None,
-    };
-    Some((entry, fields.next()?))
+    })
 }
 
 // A merge names no file, so it gets the name the commit after it knows.
 fn parse_history(text: &str, name: &str) -> Vec<HistoryEntry> {
+    let mut tokens = text.split('\0').peekable();
     let mut last = Some(name.to_owned());
-    text.split(RECORD)
-        .filter_map(parse_commit)
-        .map(|(mut entry, rest)| {
-            let mut tokens = rest
-                .split('\0')
-                .map(|token| token.trim_start_matches('\n'))
-                .filter(|token| !token.is_empty());
-            let status = tokens.next().map(|status| &status[..1]);
-            let first = tokens.next().map(str::to_owned);
-            (entry.name, entry.parent_name) = match status {
-                Some("A") => (first, None),
-                Some("D") => (None, first),
-                Some("R" | "C") => (tokens.next().map(str::to_owned), first),
-                Some(_) => (first.clone(), first),
-                None => (last.clone(), last.clone()),
-            };
-            last = entry.parent_name.clone().or_else(|| entry.name.clone());
-            entry
-        })
-        .collect()
+    let mut entries = Vec::new();
+    while let Some(mut entry) = next_commit(&mut tokens) {
+        while tokens.next_if(|token| token.is_empty()).is_some() {}
+        // Git puts a line break between a commit and what it did to the file.
+        let status = tokens
+            .next_if(|token| token.starts_with('\n'))
+            .and_then(|token| token.trim_start_matches('\n').chars().next());
+        let mut name = || tokens.next().map(str::to_owned);
+        (entry.name, entry.parent_name) = match status {
+            Some('A') => (name(), None),
+            Some('D') => (None, name()),
+            Some('R' | 'C') => {
+                let before = name();
+                (name(), before)
+            }
+            Some(_) => {
+                let same = name();
+                (same.clone(), same)
+            }
+            None => (last.clone(), last.clone()),
+        };
+        last = entry.parent_name.clone().or_else(|| entry.name.clone());
+        entries.push(entry);
+    }
+    entries
 }
 
 fn named_side(row: &str, sign: &str, side: &str) -> Option<Option<String>> {
@@ -387,25 +393,25 @@ fn named_side(row: &str, sign: &str, side: &str) -> Option<Option<String>> {
 }
 
 fn parse_line_history(text: &str, name: &str) -> Vec<HistoryEntry> {
-    text.split(RECORD)
-        .filter_map(parse_commit)
-        .map(|(mut entry, patch)| {
-            (entry.name, entry.parent_name) = (Some(name.to_owned()), Some(name.to_owned()));
-            for row in patch.split('\n') {
-                if let Some(side) = named_side(row, "--- ", "a/") {
-                    entry.parent_name = side;
-                } else if let Some(side) = named_side(row, "+++ ", "b/") {
-                    entry.name = side;
-                } else if row.starts_with("@@ ") {
-                    entry.line = row
-                        .split_once('+')
-                        .and_then(|(_, rest)| rest.split([',', ' ']).next()?.parse().ok());
-                    break;
-                }
+    let mut tokens = text.split('\0').peekable();
+    let mut entries = Vec::new();
+    while let Some(mut entry) = next_commit(&mut tokens) {
+        (entry.name, entry.parent_name) = (Some(name.to_owned()), Some(name.to_owned()));
+        for row in tokens.next().unwrap_or_default().split('\n') {
+            if let Some(side) = named_side(row, "--- ", "a/") {
+                entry.parent_name = side;
+            } else if let Some(side) = named_side(row, "+++ ", "b/") {
+                entry.name = side;
+            } else if row.starts_with("@@ ") {
+                entry.line = row
+                    .split_once('+')
+                    .and_then(|(_, rest)| rest.split([',', ' ']).next()?.parse().ok());
+                break;
             }
-            entry
-        })
-        .collect()
+        }
+        entries.push(entry);
+    }
+    entries
 }
 
 async fn history(
@@ -749,5 +755,26 @@ mod tests {
         };
         let (slow, _) = tokio::join!(slow, cancel);
         assert_eq!(slow.unwrap(), None);
+    }
+
+    #[tokio::test]
+    async fn reads_a_subject_with_control_characters_in_it() {
+        let repo = Repo::new("sha1");
+        repo.commit("a.txt", "a\nb\n");
+        repo.write("a.txt", "a\nB\n");
+        let subject = "x\u{1f}\u{e9}\u{1e}\u{e9}\u{1f}\u{1f}y";
+        repo.git(&["commit", "-q", "-a", "-m", subject]);
+        let commit = head(&repo);
+        for range in [None, Some((2, 2))] {
+            let found = history(&repo.root(), &commit, "a.txt", range, 0)
+                .await
+                .unwrap();
+            assert_eq!(found.entries.len(), 2);
+            assert_eq!(found.entries[0].summary, subject);
+            assert_eq!(found.entries[0].name.as_deref(), Some("a.txt"));
+            assert_eq!(found.entries[0].parent.as_ref(), Some(&found.entries[1].id));
+        }
+        let blamed = blame(&repo.root(), &commit, "a.txt", None).await.unwrap();
+        assert!(blamed.commits.iter().any(|one| one.summary == subject));
     }
 }

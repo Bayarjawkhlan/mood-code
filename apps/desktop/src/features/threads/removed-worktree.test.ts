@@ -1,5 +1,7 @@
 import '@/lib/test-page'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { computeBlocker } from '@/features/environments/compute'
+import { useEnvironments } from '@/features/environments/store'
 import { aPrompt, aThread } from '@/features/orchestration/fixtures'
 import { useSettings } from '@/features/settings/store'
 import { useWorkspace } from '@/features/workspace/store'
@@ -194,4 +196,15 @@ describe('a prompt whose removed worktree cannot be made again', () => {
       'send and more in /w/x'
     ])
   })
+})
+
+it('keeps a thread with a worktree, or one to get back, from running on another computer', () => {
+  const environment = { id: 'e', name: 'Studio', via: 'ssh', status: { state: 'connected' } }
+  useEnvironments.setState({ environments: [environment] } as unknown as Parameters<typeof useEnvironments.setState>[0])
+  load({ worktree: undefined })
+  expect(computeBlocker(thread(), 'e')).toBeNull()
+  load({ worktree: undefined, removedWorktree: { base: 'main', branch: 'mood/x' } })
+  expect(computeBlocker(thread(), 'e')).toContain('this Mac only')
+  load()
+  expect(computeBlocker(thread(), 'e')).toContain('this Mac only')
 })

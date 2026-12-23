@@ -245,9 +245,12 @@ describe('cleaning up settled worktrees', () => {
     expect(ipc.worktreeCleanup).toHaveBeenCalledTimes(1)
   })
 
-  it('lets the threads remember the worktree, a guest too', async () => {
-    load(thread('a', 'x'), thread('guest', 'none', { worktree: undefined, cwd: '/w/x' }))
+  it('lets the threads remember the worktree, a guest too, but not one that runs on another computer', async () => {
+    const guest = { worktree: undefined, cwd: '/w/x' }
+    load(thread('a', 'x'), thread('guest', 'none', guest), thread('away', 'none', { ...guest, runsOn: 'e' }))
     await cleaned()
+    expect(find('away')).toMatchObject({ runsOn: 'e' })
+    expect(find('away')?.removedWorktree).toBeUndefined()
     for (const id of ['a', 'guest']) {
       expect(find(id)?.worktree).toBeUndefined()
       expect(find(id)?.cwd).toBeUndefined()

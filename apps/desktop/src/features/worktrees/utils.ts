@@ -43,7 +43,8 @@ export const branchPreview = (prefix: string, text: string) =>
 const leaveWorktree = async (threadId: string, projectPath: string, removedWorktree?: RemovedWorktree) => {
   useWorkspace.getState().changeThread(threadId, ({ worktree: _gone, cwd: _folder, ...rest }) => ({
     ...rest,
-    ...(removedWorktree && { removedWorktree }),
+    // Turns on another computer use the project folder, so such a thread has no worktree to get back.
+    ...(removedWorktree && rest.runsOn === undefined && { removedWorktree }),
     ...(rest.parent && { parent: { ...rest.parent, unmerged: undefined } }),
     items: rest.items.map((item) =>
       item.kind === 'user' && item.fileSnapshot.kind !== 'notGitRepo'
@@ -448,12 +449,13 @@ export const cleanUpWorktree = async (
   projectPath: string,
   target: string,
   rule: WorktreeCleanupRule,
-  isReady: () => boolean
+  isReady: () => boolean,
+  { remembers }: { remembers: boolean } = { remembers: true }
 ): Promise<WorktreeCleanup | null> => {
   if (isBeingRemoved(target) || !isReady()) return null
   return holdTurnsWhile(target, async () => {
     const result = await ipc.worktreeCleanup(projectPath, target, rule)
-    if (result.kind === 'removed') await forgetWorktree(target, { remembers: true })
+    if (result.kind === 'removed') await forgetWorktree(target, { remembers })
     return result
   })
 }

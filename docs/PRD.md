@@ -40,7 +40,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   worktree makes that Always or Never, and a worktree thread without a branch row names its branch on a second line.
   Open projects and folded branches are kept across launches. At the bottom, one **Settled** list holds
   the settled threads of every project, the last settled first, five cards high and then scrolling, with Restore and
-  Delete on hover; a removed worktree's name is struck through. **Hidden projects** fold under it, with the waiting
+  Delete on hover; a removed worktree's name is struck through; a search opens the list without changing its saved state. **Hidden projects** fold under it, with the waiting
   ring when one needs an answer; both together take at most half of the rail's height. Then the computers with their thread counts once an
   environment is added; the 5-hour usage meter of the last used account; footer buttons Phone remote, Usage (the Usage
   page), Activity monitor (the Activity and Ports popover, with a dot while it keeps this Mac awake), Environments, the update
@@ -966,13 +966,19 @@ Chromium runtimes. One Tauri app cuts that memory.
   `origin` (a branch that never moved is not counted as merged; on); delete worktrees whose threads have been
   inactive for N days (default 30; off). Deleting a worktree deletes its threads' turn snapshots. When every
   thread in a worktree is settled, Mood Code removes it after some days (default, 14 days after the last one was
-  settled; 0 removes it at once; restoring a thread stops the count), asks, or keeps it; removing keeps the branch and
-  skips uncommitted or unpushed work. A pinned worktree, or one with a pinned thread, is never removed by a cleanup. A
-  message to a thread whose worktree a cleanup removed makes the worktree again from its branch and says so in the
-  thread. The section lists every worktree with its threads and state, and Remove all
+  settled; 0 removes it at once; restoring a thread stops the count; a sub-thread that closed by itself never starts it),
+  asks, or keeps it; removing keeps the branch and
+  skips uncommitted or unpushed work. No cleanup removes a pinned
+  worktree, one with a pinned thread, one with a busy terminal, or one with unsaved text in an editor tab of any window.
+  A message to a thread whose worktree a cleanup removed makes the worktree again from its branch and says so in the
+  thread: from the base when the branch is gone, from the default branch when both are, and in a new folder when
+  something is left at the old one. When that fails, the thread shows the error with **Continue in the project folder**,
+  and the text that was typed goes along with the next message that gets through. A worktree made again is not removed
+  as merged until its branch moves or its threads are settled. A thread with a worktree, or with one to get back, runs
+  on this Mac only. The section lists every worktree with its threads and state, and Remove all
   settled takes the clean ones. Threads that share a worktree count as one: it is not removed while any of them runs,
   and a rewind is refused while another one runs there. The merged, inactive and settled rules run at launch
-  and hourly (the first two also when switched on), skip running threads, and
+  and hourly (the first two also when switched on, the settled one never sooner than the next hour), skip running threads, and
   never delete a worktree with uncommitted changes (checked right before) or a branch. No automatic or bulk removal
   takes a worktree with ignored files that would be lost: any ignored file without an identical copy in the project
   folder, apart from generated folders (`node_modules`, `target`, `dist` and the like), `.DS_Store`, `*.log` and

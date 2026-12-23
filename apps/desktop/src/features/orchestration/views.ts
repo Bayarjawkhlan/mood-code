@@ -1,6 +1,7 @@
 import { isHiddenThread } from '@/features/workspace/order'
 import type {
   ChatItem,
+  ProjectId,
   PromptSender,
   Thread,
   ThreadHandoffItem,
@@ -70,15 +71,19 @@ export const parsePromptSender = (raw: unknown): { from?: PromptSender } => {
   return kind === 'task' || kind === 'message' || kind === 'handoff' ? { from: { kind, threadId, title } } : {}
 }
 
-export const parseResultFields = (raw: Json): Pick<ThreadResultItem, 'status' | 'at' | 'deliveredAt'> => {
+export const parseResultFields = (raw: Json): Pick<ThreadResultItem, 'status' | 'at' | 'deliveredAt' | 'asks'> => {
   const at = timeOf(raw.at)
   const deliveredAt = timeOf(raw.deliveredAt)
   return {
     ...(isReportStatus(raw.status) && { status: raw.status }),
     ...(at !== undefined && { at }),
-    ...(deliveredAt !== undefined && { deliveredAt })
+    ...(deliveredAt !== undefined && { deliveredAt }),
+    ...parseAsks(raw.asks)
   }
 }
+
+export const parseAsks = (raw: unknown): Pick<Thread, 'asks'> =>
+  isRecord(raw) && typeof raw.projectId === 'string' ? { asks: { projectId: raw.projectId as ProjectId } } : {}
 
 export const parseThreadQuestion = (id: string, raw: Json): ThreadQuestionItem | null => {
   if (typeof raw.threadId !== 'string' || typeof raw.question !== 'string') return null

@@ -23,6 +23,7 @@ const DEFAULTS: MemorySettings = {
   curatorModel: '',
   disabledProjects: [],
   privateProjects: [],
+  closedPaths: {},
   checkedAt: {},
   soulsDrafted: [],
   pageSeenAt: 0,
@@ -73,10 +74,11 @@ type MemoryStore = MemorySettings & {
   toggleFolder: (folder: FolderId) => void
 }
 
-const listed = (ids: ReadonlyArray<ProjectId>, id: ProjectId, isListed: boolean) => {
-  const others = ids.filter((other) => other !== id)
-  return isListed ? [...others, id] : others
-}
+const listed = (ids: ReadonlyArray<ProjectId>, id: ProjectId) => [...ids.filter((other) => other !== id), id]
+
+// Other ids for the same folder open along with it.
+const opened = (ids: ReadonlyArray<ProjectId>, id: ProjectId, paths: Readonly<Record<ProjectId, string>>) =>
+  ids.filter((other) => other !== id && (paths[id] === undefined || paths[other] !== paths[id]))
 
 export const useMemory = create<MemoryStore>()((set) => ({
   ...DEFAULTS,
@@ -95,9 +97,13 @@ export const useMemory = create<MemoryStore>()((set) => ({
   camera: null,
   update: (patch) => set(patch),
   setProjectEnabled: (projectId, enabled) =>
-    set((state) => ({ disabledProjects: listed(state.disabledProjects, projectId, !enabled) })),
+    set(({ disabledProjects, closedPaths }) => ({
+      disabledProjects: enabled ? opened(disabledProjects, projectId, closedPaths) : listed(disabledProjects, projectId)
+    })),
   setProjectShared: (projectId, shared) =>
-    set((state) => ({ privateProjects: listed(state.privateProjects, projectId, !shared) })),
+    set(({ privateProjects, closedPaths }) => ({
+      privateProjects: shared ? opened(privateProjects, projectId, closedPaths) : listed(privateProjects, projectId)
+    })),
   markChecked: (threadId, at) => set((state) => ({ checkedAt: { ...state.checkedAt, [threadId]: at } })),
   markSoulDrafted: (projectId) => set((state) => ({ soulsDrafted: [...new Set([...state.soulsDrafted, projectId])] })),
   setSoulDrafting: (projectId, isDrafting) =>
@@ -152,6 +158,7 @@ export const PERSISTED_MEMORY_KEYS = [
   'curatorModel',
   'disabledProjects',
   'privateProjects',
+  'closedPaths',
   'checkedAt',
   'soulsDrafted',
   'pageSeenAt',
@@ -171,6 +178,7 @@ export const memorySnapshot = (): MemorySnapshot => {
     curatorModel: state.curatorModel,
     disabledProjects: state.disabledProjects,
     privateProjects: state.privateProjects,
+    closedPaths: state.closedPaths,
     checkedAt: state.checkedAt,
     soulsDrafted: state.soulsDrafted,
     pageSeenAt: state.pageSeenAt,
@@ -202,6 +210,11 @@ export const hydrateMemory = (raw: unknown, threads: ReadonlyArray<Thread>) => {
     curatorModel: typeof raw.curatorModel === 'string' ? raw.curatorModel : DEFAULTS.curatorModel,
     disabledProjects: projectIds(raw.disabledProjects),
     privateProjects: projectIds(raw.privateProjects),
+    closedPaths: isRecord(raw.closedPaths)
+      ? Object.fromEntries(
+          Object.entries(raw.closedPaths).filter((entry): entry is [ProjectId, string] => typeof entry[1] === 'string')
+        )
+      : {},
     soulsDrafted: projectIds(raw.soulsDrafted),
     checkedAt: Object.fromEntries(
       Object.entries(checked).filter(
@@ -239,7 +252,8 @@ export const parseMemoryChange = (raw: unknown): MemoryChange | null => {
       previous: textOrNull(undo.previous),
       index: undo.index,
       lineBefore: textOrNull(undo.lineBefore),
-      lineAfter: textOrNull(undo.lineAfter)
+      lineAfter: textOrNull(undo.lineAfter),
+      ...(typeof undo.left === 'string' && { left: undo.left })
     }
   }
 }

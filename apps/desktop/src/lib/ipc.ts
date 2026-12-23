@@ -1194,6 +1194,8 @@ export type MemoryUndo = {
   index: string
   lineBefore: string | null
   lineAfter: string | null
+  // A mark of the note as this change left it; undo refuses a note that reads differently by now.
+  left?: string
   // A rename or move: the note's new path and the notes whose links followed it.
   renamed?: {
     to: string
@@ -1268,6 +1270,8 @@ export type CurateRequest = {
   account: AccountRef
   model: string | null
   project: MemoryProject | null
+  // The folders of the projects a bot's thread works in; its own project is none of them.
+  worksIn: Array<string>
   // Null for a project on another computer, whose soul this one leaves alone.
   folder: string | null
   transcript: string
@@ -1277,6 +1281,9 @@ export type MemoryAccess = {
   // Every local project, the last used first.
   projects: Array<MemoryProject & { on: boolean; shared: boolean; archived: boolean }>
 }
+// The real paths of the projects that are private or off, removed ones too.
+export type ClosedFolders = { private: Array<string>; off: Array<string> }
+export type AskedProject = { type: 'open' } | { type: 'unknown' } | { type: 'refused'; reason: string }
 export type SoulDraftRequest = {
   threadId: string | null
   account: AccountRef
@@ -2630,9 +2637,13 @@ export const ipc = {
     listen<string>('schedule-files-changed', (event) => handler(event.payload)),
   // Null puts the vault back at its default, ~/.mood-code/vault.
   memoryConfigure: (vaultDir: string | null) => invoke<void>('memory_configure', { vaultDir }),
-  // Rejects with the reason, in words for an agent, when no other project may ask this one now.
-  memoryCheckAsked: (project: MemoryProject) => invoke<void>('memory_check_asked', { project }),
-  memorySetAccess: (access: MemoryAccess) => invoke<void>('memory_set_access', { access }),
+  // Whether another project may ask this one now. `unknown` also stands for one that is closed.
+  memoryCheckAsked: (path: string) => invoke<AskedProject>('memory_check_asked', { path }),
+  // Answers with where each path really leads.
+  memorySetAccess: (access: MemoryAccess, closed: ClosedFolders) =>
+    invoke<Array<{ path: string; real: string }>>('memory_set_access', { access, closed }),
+  // The names of the closed projects inside this folder.
+  memoryClosedInside: (path: string) => invoke<Array<string>>('memory_closed_inside', { path }),
   memoryVault: () => invoke<string>('memory_vault'),
   memoryNotes: () => invoke<Array<MemoryNote>>('memory_notes'),
   // Project path → its vault folder; a project that never ran a thread with memory is missing.

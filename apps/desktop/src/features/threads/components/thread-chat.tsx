@@ -293,7 +293,7 @@ export const ThreadChat = ({
           history={promptHistory(items)}
           threadProvider={agent}
           environmentId={environmentId}
-          hasSideQuestion={!isCard}
+          hasSideQuestion={!isCard && askedId === undefined}
           isReadOnly={askedId !== undefined}
           placeholder={
             placeholder ??

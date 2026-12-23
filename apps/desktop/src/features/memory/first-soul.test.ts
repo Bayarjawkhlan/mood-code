@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/lib/test-page'
+import { useBots } from '@/features/bots/store'
 import { useProviders } from '@/features/models/store'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, Thread } from '@/features/workspace/types'
+import type { Bot } from '@/lib/ipc'
 import { CURATOR_IDLE_MS, CURATOR_POLL_MS } from './constants'
 import { hydrateMemory, memorySnapshot, useMemory } from './store'
 import { watchMemory, writeSoul } from './utils'
@@ -12,7 +14,7 @@ const calls = vi.hoisted(() => ({ curate: vi.fn(), draft: vi.fn() }))
 vi.mock('@/lib/ipc', () => ({
   ipc: {
     memoryConfigure: () => Promise.resolve(),
-    memorySetAccess: () => Promise.resolve(),
+    memorySetAccess: () => Promise.resolve([]),
     memoryCurate: calls.curate,
     memoryDraftSoul: calls.draft
   }
@@ -43,7 +45,7 @@ const added = {
   undo: { path: 'teka/SOUL', previous: null, index: 'teka/index.md', lineBefore: null, lineAfter: null }
 }
 
-describe('the first soul of a project', () => {
+describe('what the curator is asked after a thread', () => {
   let stop = () => {}
 
   const run = async (threads: Array<Thread>, projects = [project()]) => {
@@ -123,6 +125,19 @@ describe('the first soul of a project', () => {
     await run([thread({ id: 't4', lastTurnEndedAt: Date.now() })])
     await writeSoul(project(), true)
     expect(calls.draft).not.toHaveBeenCalled()
+  })
+
+  it('reads no thread whose project was removed, as its notes would go to every project', async () => {
+    await run([thread({ projectId: 'gone' as Thread['projectId'] })])
+    expect(calls.curate).not.toHaveBeenCalled()
+  })
+
+  it('names the projects of a bot, so a private one keeps what the bot learned there', async () => {
+    useBots.setState({ bots: [{ id: 'b', projects: [{ id: 'p1' }] } as unknown as Bot] })
+    const items = [{ id: 'i1', kind: 'user', text: 'Build it', by: 'owner' }] as Thread['items']
+    await run([thread({ projectId: null, bot: { botId: 'b', role: 'chat' } as Thread['bot'], items })])
+    expect(calls.curate.mock.calls[0]?.[0]).toMatchObject({ project: null, worksIn: ['/p/teka'] })
+    useBots.setState({ bots: [] })
   })
 
   it('tells the curator where the thread worked', async () => {

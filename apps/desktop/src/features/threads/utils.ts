@@ -278,10 +278,11 @@ export const useIsFolderBusy = (root: string | null) =>
 // The commands and skills the thread's instance offers, for showing `/name` tokens as chips.
 export const useSkillNames = (threadId: string) => {
   const agent = useThreadField(threadId, 'agent')
+  const answers = useThreadField(threadId, 'asks') !== undefined
   const instanceId = useThreadField(threadId, 'choice')?.instanceId ?? null
   const commands = useProviders((state) => (instanceId ? state.catalogs[instanceId]?.commands : undefined))
   const hasSideQuestion = useProviders(
-    (state) => state.kinds.find((info) => info.kind === agent)?.capabilities.sideQuestion === true
+    (state) => !answers && state.kinds.find((info) => info.kind === agent)?.capabilities.sideQuestion === true
   )
   return useMemo(
     () =>

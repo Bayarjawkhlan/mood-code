@@ -10,6 +10,7 @@ import { timeAgo, useDateFormat } from '@/lib/dates'
 import { BrainIcon } from 'lucide-react'
 import { useMemory } from '../store'
 import { soulFolder, soulLines } from '../tree'
+import { useClosedInside } from '../use-closed-inside'
 import { useSoulState } from '../use-soul-state'
 import { loadVault, openProjectMemory, openSoul, writeSoul } from '../utils'
 
@@ -54,7 +55,7 @@ export const ProjectMemoryGroup = ({ project }: ProjectMemoryGroupProps) => {
           <SettingsRowFrame
             id={`${id}-shared`}
             title={t`Other projects can read it`}
-            description={t`Agents in your other projects see what this project is, find its notes and may ask a question about it. When this is off, they get none of that. You still see everything on the Memory page.`}
+            description={<SharedDescription project={project} isShared={isShared} />}
           >
             <Switch
               id={`${id}-shared`}
@@ -77,6 +78,32 @@ export const ProjectMemoryGroup = ({ project }: ProjectMemoryGroupProps) => {
         </SettingsRowFrame>
       </div>
     </section>
+  )
+}
+
+type SharedDescriptionProps = { project: Project; isShared: boolean }
+
+const SharedDescription = ({ project, isShared }: SharedDescriptionProps) => {
+  const inside = useClosedInside(project.path)
+  const names = inside.join(', ')
+  return (
+    <div className='flex flex-col gap-1'>
+      <p>
+        <Trans>
+          Agents in your other projects see what this project is, find its notes and may ask a question about it. When
+          this is off, Mood Code’s memory and questions leave this project out. An agent with full access can still read
+          its files on this Mac.
+        </Trans>
+      </p>
+      {isShared && inside.length > 0 ? (
+        <p className='text-foreground'>
+          <Trans>
+            Other projects cannot ask about this one now, because its folder also holds a project they cannot read:{' '}
+            {names}.
+          </Trans>
+        </p>
+      ) : null}
+    </div>
   )
 }
 

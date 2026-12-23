@@ -11,6 +11,11 @@ vi.mock('@/lib/ipc', () => ({
   ipc: { memoryConfigure: () => Promise.resolve(), memorySetAccess: saved }
 }))
 
+const REALS: Record<string, string> = { '/link/teka': '/p/teka' }
+
+const placesOf = ({ projects }: { projects: Array<{ path: string }> }) =>
+  Promise.resolve(projects.map(({ path }) => ({ path, real: REALS[path] ?? path })))
+
 const project = (id: string, patch: Partial<Project> = {}) =>
   ({ id, name: id.toUpperCase(), path: `/p/${id}`, lastUsedAt: null, ...patch }) as unknown as Project
 
@@ -24,7 +29,7 @@ describe('what the memory servers are told about the projects', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.spyOn(console, 'error').mockImplementation(() => {})
-    saved.mockReset().mockResolvedValue(undefined)
+    saved.mockReset().mockImplementation(placesOf)
     useMemory.setState(useMemory.getInitialState())
     useWorkspace.setState({ projects: [teka, shop, project('far', { environmentId: 'mac-mini' })], threads: [] })
     stop = watchMemory()
@@ -74,11 +79,47 @@ describe('what the memory servers are told about the projects', () => {
     saved.mockRejectedValueOnce(new Error('full'))
     useMemory.getState().setProjectShared(teka.id, false)
     await vi.advanceTimersByTimeAsync(0)
-    const failed = last()
+    const failed = saved.mock.lastCall
     useMemory.getState().bumpRevision()
     await vi.advanceTimersByTimeAsync(0)
-    expect(saved).toHaveBeenCalledTimes(3)
-    expect(last()).toEqual(failed)
+    expect(saved.mock.calls[2]).toEqual(failed)
+  })
+
+  it('keeps a closed project closed when it is added again another way', async () => {
+    const again = project('again', { path: '/link/teka' })
+    for (const [list, close] of [
+      ['privateProjects', 'setProjectShared'],
+      ['disabledProjects', 'setProjectEnabled']
+    ] as const) {
+      useWorkspace.setState({ projects: [teka, shop] })
+      useMemory.getState()[close](teka.id, false)
+      await vi.advanceTimersByTimeAsync(0)
+      useWorkspace.setState({ projects: [shop] })
+      await vi.advanceTimersByTimeAsync(0)
+      const snapshot = memorySnapshot()
+      useMemory.setState(useMemory.getInitialState())
+      hydrateMemory(snapshot, [])
+      await vi.advanceTimersByTimeAsync(0)
+
+      const calls = saved.mock.calls.length
+      useWorkspace.setState({ projects: [shop, again] })
+      await vi.advanceTimersByTimeAsync(0)
+      // The list of the very first save already closes it, before the page knows where the new path leads.
+      const isPrivate = list === 'privateProjects'
+      expect(saved.mock.calls[calls]?.[1]).toEqual({
+        private: isPrivate ? ['/p/teka'] : [],
+        off: isPrivate ? [] : ['/p/teka']
+      })
+      expect(useMemory.getState()[list]).toEqual(['teka', 'again'])
+
+      useMemory.getState()[close](again.id, true)
+      await vi.advanceTimersByTimeAsync(0)
+      expect(useMemory.getState()[list]).toEqual([])
+      expect(saved.mock.lastCall?.[1]).toEqual({ private: [], off: [] })
+      useWorkspace.setState({ projects: [teka, shop] })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(useMemory.getState()[list]).toEqual([])
+    }
   })
 
   it('keeps the choice over a restart', () => {

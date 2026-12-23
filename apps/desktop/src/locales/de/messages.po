@@ -49,11 +49,11 @@ msgstr "„{running}“ läuft hier."
 msgid "“{sharer}” works in the same worktree, so its files stay."
 msgstr "„{sharer}“ arbeitet im selben Worktree, deshalb bleiben die Dateien."
 
-#: src/features/threads/utils.ts:1347
+#: src/features/threads/utils.ts:1348
 msgid "“{title}” already allowed this"
 msgstr "„{title}“ hat das schon erlaubt"
 
-#: src/features/threads/utils.ts:1347
+#: src/features/threads/utils.ts:1348
 msgid "“{title}” already denied this"
 msgstr "„{title}“ hat das schon abgelehnt"
 
@@ -85,7 +85,7 @@ msgstr "„{title}“ hat diese Datei gelöscht. Ihr Text ist noch hier."
 msgid "“{title}” failed"
 msgstr "„{title}“ ist fehlgeschlagen"
 
-#: src/features/threads/utils.ts:1489
+#: src/features/threads/utils.ts:1490
 msgid "“{title}” is running in the same worktree. Rewinding would undo its changes too, so stop it first."
 msgstr "„{title}“ läuft im selben Worktree. Zurückspulen würde auch seine Änderungen rückgängig machen, also stoppe ihn zuerst."
 
@@ -421,7 +421,7 @@ msgid "{0, plural, one {The next job starts when the running one ends.} other {T
 msgstr "{0, plural, one {Der nächste Job startet, wenn der laufende endet.} other {Der nächste Job startet, wenn einer von # endet.}}"
 
 #. placeholder {0}: skipped.length
-#: src/features/threads/utils.ts:878
+#: src/features/threads/utils.ts:879
 msgid "{0, plural, one {This turn's snapshot leaves out # untracked file over 20 MB, so restoring files will not touch it: {names}} other {This turn's snapshot leaves out # untracked files over 20 MB, so restoring files will not touch them: {names}}}"
 msgstr "{0, plural, one {Der Snapshot dieses Durchlaufs lässt # ungetrackte Datei über 20 MB aus, Dateien wiederherstellen fasst sie also nicht an: {names}} other {Der Snapshot dieses Durchlaufs lässt # ungetrackte Dateien über 20 MB aus, Dateien wiederherstellen fasst sie also nicht an: {names}}}"
 
@@ -797,7 +797,7 @@ msgstr "{count, plural, one {# Stunde} other {# Stunden}}"
 msgid "{count, plural, one {# ignored file would be lost} other {# ignored files would be lost}}"
 msgstr "{count, plural, one {# ignorierte Datei ginge verloren} other {# ignorierte Dateien gingen verloren}}"
 
-#: src/features/threads/utils.ts:2494
+#: src/features/threads/utils.ts:2495
 msgid "{count, plural, one {# image} other {# images}}"
 msgstr "{count, plural, one {# Bild} other {# Bilder}}"
 
@@ -1066,7 +1066,7 @@ msgstr "{count, plural, one {Das Review beanstandet noch # Punkt} other {Das Rev
 msgid "{count, plural, one {Try # more time} other {Try # more times}}"
 msgstr "{count, plural, one {Noch # Mal versuchen} other {Noch # Mal versuchen}}"
 
-#: src/features/memory/utils.ts:500
+#: src/features/memory/utils.ts:554
 msgid "{count, plural, one {Updated the links in # note} other {Updated the links in # notes}}"
 msgstr "{count, plural, one {Links in # Notiz aktualisiert} other {Links in # Notizen aktualisiert}}"
 
@@ -1106,7 +1106,7 @@ msgstr "{count, plural, other {Das ist eine Liste mit # Einträgen.}}"
 msgid "{count} across your agents"
 msgstr "{count} über deine Agenten"
 
-#: src/features/threads/utils.ts:2641
+#: src/features/threads/utils.ts:2642
 msgid "{count} done"
 msgstr "{count} fertig"
 
@@ -1114,11 +1114,11 @@ msgstr "{count} fertig"
 msgid "{count} earlier items are only on {name}."
 msgstr "{count} frühere Einträge gibt es nur auf {name}."
 
-#: src/features/threads/utils.ts:2643
+#: src/features/threads/utils.ts:2644
 msgid "{count} failed"
 msgstr "{count} fehlgeschlagen"
 
-#: src/features/threads/utils.ts:2645
+#: src/features/threads/utils.ts:2646
 msgid "{count} stopped"
 msgstr "{count} gestoppt"
 
@@ -1126,7 +1126,7 @@ msgstr "{count} gestoppt"
 msgid "{count} tokens"
 msgstr "{count} Tokens"
 
-#: src/features/threads/utils.ts:2639
+#: src/features/threads/utils.ts:2640
 msgid "{count} working"
 msgstr "{count} arbeiten"
 
@@ -1229,7 +1229,7 @@ msgstr "{failed} von {total} fehlgeschlagen"
 msgid "{fileCount, plural, one {# file} other {# files}}"
 msgstr "{fileCount, plural, one {# Datei} other {# Dateien}}"
 
-#: src/features/orchestration/utils.ts:1682
+#: src/features/orchestration/utils.ts:1835
 msgid "{files, plural, one {# changed file is now an uncommitted change in the parent’s folder.} other {# changed files are now uncommitted changes in the parent’s folder.}}"
 msgstr "{files, plural, one {# geänderte Datei ist jetzt eine nicht committete Änderung im Ordner des übergeordneten Threads.} other {# geänderte Dateien sind jetzt nicht committete Änderungen im Ordner des übergeordneten Threads.}}"
 
@@ -1269,7 +1269,7 @@ msgstr "{found, plural, one {# Vorschlag} other {# Vorschläge}}"
 msgid "{free} GB free · {cores}"
 msgstr "{free} GB frei · {cores}"
 
-#: src/features/threads/utils.ts:2126
+#: src/features/threads/utils.ts:2127
 msgid "{fromName} hit its usage limit. Switched to {toName} · {model}"
 msgstr "{fromName} hat sein Nutzungslimit erreicht. Gewechselt zu {toName} · {model}"
 
@@ -1349,7 +1349,7 @@ msgstr "{imported, plural, one {# pausierte Automatisierung importiert} other {#
 msgid "{imported, plural, one {Imported # session as a thread} other {Imported # sessions as threads}}"
 msgstr "{imported, plural, one {# Sitzung als Thread importiert} other {# Sitzungen als Threads importiert}}"
 
-#: src/features/threads/utils.ts:1685
+#: src/features/threads/utils.ts:1686
 msgid "{instanceName} cannot take over a running thread; start a new thread to use it"
 msgstr "{instanceName} kann einen laufenden Thread nicht übernehmen; starte einen neuen Thread, um sie zu nutzen"
 
@@ -1557,7 +1557,7 @@ msgstr "{name} hat um diesen Job gebeten. So gestartet darf sein Agent höchsten
 msgid "{name} can no longer connect"
 msgstr "{name} kann sich nicht mehr verbinden"
 
-#: src/features/threads/utils.ts:1855
+#: src/features/threads/utils.ts:1856
 msgid "{name} can’t hear {language}. Pick another model or language in Settings → Voice."
 msgstr "{name} versteht {language} nicht. Wähle ein anderes Modell oder eine andere Sprache unter Einstellungen → Spracheingabe."
 
@@ -1798,7 +1798,7 @@ msgstr "Der Ordner von {name} fehlt, deshalb arbeitet der Bot ohne Soul, Gedäch
 msgid "{name}’s memory"
 msgstr "Gedächtnis von {name}"
 
-#: src/features/memory/components/project-memory-group.tsx:116
+#: src/features/memory/components/project-memory-group.tsx:143
 #: src/features/memory/use-note-name.ts:24
 msgid "{name}’s soul"
 msgstr "Soul von {name}"
@@ -2035,7 +2035,7 @@ msgstr "{size} MB"
 msgid "{skills, plural, one {# skill} other {# skills}}"
 msgstr "{skills, plural, one {# Skill} other {# Skills}}"
 
-#: src/features/threads/utils.ts:1639
+#: src/features/threads/utils.ts:1640
 msgid "{sourceTitle} (fork)"
 msgstr "{sourceTitle} (Fork)"
 
@@ -2351,7 +2351,7 @@ msgstr "{why}. Sein Rezept verlangt es nicht."
 msgid "{years}y ago"
 msgstr "vor {years} J."
 
-#: src/features/threads/utils.ts:1321
+#: src/features/threads/utils.ts:1322
 msgid "/, the home folder and hidden folders in it are never granted; the agent gets the path only."
 msgstr "/, der Home-Ordner und darin versteckte Ordner werden nie freigegeben; der Agent erhält nur den Pfad."
 
@@ -3309,7 +3309,7 @@ msgstr "Ein kleiner, ruhiger Satz Datei- und Ordnersymbole."
 msgid "A strict housekeeper that trusts no package older than its changelog."
 msgstr "Ein strenger Hausverwalter, der keinem Paket traut, das älter ist als sein Changelog."
 
-#: src/features/orchestration/utils.ts:861
+#: src/features/orchestration/utils.ts:997
 msgid "A sub-thread has a question for you"
 msgstr "Ein Sub-Thread hat eine Frage an dich"
 
@@ -3568,7 +3568,7 @@ msgstr "{typed} hinzufügen"
 msgid "Add a bot"
 msgstr "Bot hinzufügen"
 
-#: src/features/memory/utils.ts:157
+#: src/features/memory/utils.ts:166
 msgid "Add a Claude or Codex account in Settings → Providers first."
 msgstr "Füge zuerst in Einstellungen → Anbieter einen Claude- oder Codex-Account hinzu."
 
@@ -4029,9 +4029,9 @@ msgstr "Agenten bei der Arbeit, jeder in seinem eigenen Thread und Worktree."
 msgid "Agents can use simulators"
 msgstr "Agenten dürfen Simulatoren nutzen"
 
-#: src/features/memory/components/project-memory-group.tsx:57
-msgid "Agents in your other projects see what this project is, find its notes and may ask a question about it. When this is off, they get none of that. You still see everything on the Memory page."
-msgstr "Agenten in deinen anderen Projekten sehen, was dieses Projekt ist, finden seine Notizen und dürfen eine Frage dazu stellen. Ist das aus, bekommen sie nichts davon. Auf der Seite Gedächtnis siehst du weiterhin alles."
+#: src/features/memory/components/project-memory-group.tsx:92
+msgid "Agents in your other projects see what this project is, find its notes and may ask a question about it. When this is off, Mood Code’s memory and questions leave this project out. An agent with full access can still read its files on this Mac."
+msgstr "Agenten in deinen anderen Projekten sehen, was dieses Projekt ist, finden seine Notizen und dürfen eine Frage dazu stellen. Ist das aus, lassen Gedächtnis und Fragen von Mood Code dieses Projekt aus. Ein Agent mit vollem Zugriff kann seine Dateien auf diesem Mac trotzdem lesen."
 
 #: src/features/memory/components/note-view.tsx:142
 msgid "Agents keep these parts up to date. “From you” is yours: no agent changes it."
@@ -5117,15 +5117,15 @@ msgstr "Bot-Auslöser"
 msgid "Both"
 msgstr "Beide"
 
-#: src/features/memory/utils.ts:410
+#: src/features/memory/utils.ts:464
 msgid "Both about {words}"
 msgstr "Beide über {words}"
 
-#: src/features/memory/utils.ts:404
+#: src/features/memory/utils.ts:458
 msgid "Both tagged {tags}"
 msgstr "Beide mit dem Tag {tags}"
 
-#: src/features/orchestration/utils.ts:1672
+#: src/features/orchestration/utils.ts:1825
 msgid "Both the sub-thread and its parent must be idle to merge."
 msgstr "Der Sub-Thread und sein übergeordneter Thread müssen beide untätig sein, damit du zusammenführen kannst."
 
@@ -5547,7 +5547,7 @@ msgstr "Tastenkürzel für {title} ändern, aktuell {spokenKeys}"
 msgid "Change the shortcut for {title}, now none"
 msgstr "Tastenkürzel für {title} ändern, aktuell keines"
 
-#: src/features/threads/utils.ts:1065
+#: src/features/threads/utils.ts:1066
 msgid "Change where this thread runs after this turn."
 msgstr "Ändere nach diesem Durchlauf, wo dieser Thread läuft."
 
@@ -5832,7 +5832,7 @@ msgstr "Prüfung bestanden"
 msgid "Check plugin"
 msgstr "Plugin prüfen"
 
-#: src/features/threads/utils.ts:1878
+#: src/features/threads/utils.ts:1879
 msgid "Check that it is not muted, or pick another one in Settings → Voice."
 msgstr "Prüfe, ob es stummgeschaltet ist, oder wähle unter Einstellungen → Spracheingabe ein anderes."
 
@@ -7078,7 +7078,7 @@ msgstr "{name} konnte nicht hinzugefügt werden"
 msgid "Could not add the agent"
 msgstr "Agent konnte nicht hinzugefügt werden"
 
-#: src/features/memory/utils.ts:547
+#: src/features/memory/utils.ts:601
 msgid "Could not add the link: {reason}"
 msgstr "Der Link konnte nicht hinzugefügt werden: {reason}"
 
@@ -7094,9 +7094,9 @@ msgstr "Der Skill konnte nicht hinzugefügt werden"
 msgid "Could not answer the phone"
 msgstr "Das Telefon konnte nicht beantwortet werden"
 
-#: src/features/threads/utils.ts:1352
-#: src/features/threads/utils.ts:1363
-#: src/features/threads/utils.ts:1382
+#: src/features/threads/utils.ts:1353
+#: src/features/threads/utils.ts:1364
+#: src/features/threads/utils.ts:1383
 msgid "Could not answer: {reason}"
 msgstr "Antworten fehlgeschlagen: {reason}"
 
@@ -7104,7 +7104,7 @@ msgstr "Antworten fehlgeschlagen: {reason}"
 msgid "Could not apply the changes: {reason}"
 msgstr "Die Änderungen konnten nicht angewendet werden: {reason}"
 
-#: src/features/threads/utils.ts:1705
+#: src/features/threads/utils.ts:1706
 msgid "Could not apply the model options: {reason}"
 msgstr "Modelloptionen konnten nicht angewendet werden: {reason}"
 
@@ -7239,7 +7239,7 @@ msgstr "{name} konnte nicht gelöscht werden: {reason}"
 msgid "Could not delete the bot"
 msgstr "Der Bot konnte nicht gelöscht werden"
 
-#: src/features/memory/utils.ts:607
+#: src/features/memory/utils.ts:661
 msgid "Could not delete the note: {reason}"
 msgstr "Notiz konnte nicht gelöscht werden: {reason}"
 
@@ -7298,7 +7298,7 @@ msgstr "Die Einstellungen konnten nicht exportiert werden"
 msgid "Could not find the definition: {reason}"
 msgstr "Die Definition wurde nicht gefunden: {reason}"
 
-#: src/features/threads/utils.ts:1665
+#: src/features/threads/utils.ts:1666
 msgid "Could not fork: {reason}"
 msgstr "Forken fehlgeschlagen: {reason}"
 
@@ -7306,8 +7306,8 @@ msgstr "Forken fehlgeschlagen: {reason}"
 msgid "Could not format {file}"
 msgstr "{file} konnte nicht formatiert werden"
 
-#: src/features/threads/utils.ts:2226
-#: src/features/threads/utils.ts:2310
+#: src/features/threads/utils.ts:2227
+#: src/features/threads/utils.ts:2311
 msgid "Could not hand the thread over: {reason}"
 msgstr "Der Thread konnte nicht übergeben werden: {reason}"
 
@@ -7347,7 +7347,7 @@ msgstr "Modellliste konnte nicht geladen werden."
 msgid "Could not make a new folder"
 msgstr "Der neue Ordner konnte nicht angelegt werden"
 
-#: src/features/orchestration/utils.ts:1688
+#: src/features/orchestration/utils.ts:1841
 msgid "Could not merge into the parent"
 msgstr "Zusammenführen mit dem übergeordneten Thread fehlgeschlagen"
 
@@ -7359,7 +7359,7 @@ msgstr "Der Worktree konnte nicht gemergt werden"
 msgid "Could not move the folder back"
 msgstr "Der Ordner konnte nicht zurückgelegt werden"
 
-#: src/features/memory/utils.ts:591
+#: src/features/memory/utils.ts:645
 msgid "Could not move the note: {reason}"
 msgstr "Die Notiz konnte nicht verschoben werden: {reason}"
 
@@ -7422,7 +7422,7 @@ msgstr "Seite konnte nicht geöffnet werden"
 msgid "Could not open the picker: {reason}"
 msgstr "Auswahl konnte nicht geöffnet werden: {reason}"
 
-#: src/features/memory/utils.ts:628
+#: src/features/memory/utils.ts:682
 msgid "Could not open the project's notes: {reason}"
 msgstr "Notizen des Projekts konnten nicht geöffnet werden: {reason}"
 
@@ -7536,7 +7536,7 @@ msgstr "Konnte auf {where} nicht antworten: {detail}"
 msgid "Could not reset the pairing key"
 msgstr "Kopplungsschlüssel konnte nicht zurückgesetzt werden"
 
-#: src/features/threads/utils.ts:1567
+#: src/features/threads/utils.ts:1568
 msgid "Could not restore the files"
 msgstr "Die Dateien konnten nicht wiederhergestellt werden"
 
@@ -7552,11 +7552,11 @@ msgstr "{name} konnte nicht im Finder gezeigt werden: {reason}"
 msgid "Could not revoke the device"
 msgstr "Gerät konnte nicht widerrufen werden"
 
-#: src/features/threads/utils.ts:1496
+#: src/features/threads/utils.ts:1497
 msgid "Could not rewind"
 msgstr "Zurückspulen nicht möglich"
 
-#: src/features/threads/utils.ts:1543
+#: src/features/threads/utils.ts:1544
 msgid "Could not rewind: {reason}"
 msgstr "Zurückspulen fehlgeschlagen: {reason}"
 
@@ -7597,8 +7597,8 @@ msgstr "Umgebung konnte nicht gespeichert werden"
 msgid "Could not save the models"
 msgstr "Modelle konnten nicht gespeichert werden"
 
-#: src/features/memory/utils.ts:564
-#: src/features/memory/utils.ts:581
+#: src/features/memory/utils.ts:618
+#: src/features/memory/utils.ts:635
 msgid "Could not save the note: {reason}"
 msgstr "Die Notiz konnte nicht gespeichert werden: {reason}"
 
@@ -7620,7 +7620,7 @@ msgstr "Wer fragen darf, konnte nicht gespeichert werden"
 msgid "Could not save: {reason}"
 msgstr "Speichern fehlgeschlagen: {reason}"
 
-#: src/features/threads/utils.ts:2026
+#: src/features/threads/utils.ts:2027
 msgid "Could not schedule the resume: {reason}"
 msgstr "Fortsetzen konnte nicht geplant werden: {reason}"
 
@@ -7632,7 +7632,7 @@ msgstr "Die Sitzungen konnten nicht durchsucht werden"
 msgid "Could not shut down {name}"
 msgstr "{name} konnte nicht heruntergefahren werden"
 
-#: src/features/threads/utils.ts:893
+#: src/features/threads/utils.ts:894
 msgid "Could not snapshot the files before this prompt"
 msgstr "Dateien vor diesem Prompt konnten nicht gesichert werden"
 
@@ -7652,7 +7652,7 @@ msgstr "Kopplung konnte nicht gestartet werden"
 msgid "Could not start the job"
 msgstr "Der Job konnte nicht starten"
 
-#: src/features/orchestration/utils.ts:1123
+#: src/features/orchestration/utils.ts:1259
 msgid "Could not start the new thread"
 msgstr "Der neue Thread konnte nicht gestartet werden"
 
@@ -7674,15 +7674,15 @@ msgstr "Konnte nicht starten: {text}"
 msgid "Could not stop it: {reason}"
 msgstr "Konnte nicht gestoppt werden: {reason}"
 
-#: src/features/threads/utils.ts:902
+#: src/features/threads/utils.ts:903
 msgid "Could not stop: {reason}"
 msgstr "Stoppen fehlgeschlagen: {reason}"
 
-#: src/features/threads/utils.ts:2362
+#: src/features/threads/utils.ts:2363
 msgid "Could not switch back"
 msgstr "Zurückwechseln fehlgeschlagen"
 
-#: src/features/threads/utils.ts:1693
+#: src/features/threads/utils.ts:1694
 msgid "Could not switch instances: {reason}"
 msgstr "Instanz konnte nicht gewechselt werden: {reason}"
 
@@ -7718,9 +7718,9 @@ msgstr "Der Auslöser konnte nicht eingeschaltet werden"
 msgid "Could not undo the save of {name}: {reason}"
 msgstr "Das Speichern von {name} konnte nicht rückgängig gemacht werden: {reason}"
 
-#: src/features/memory/utils.ts:302
-#: src/features/memory/utils.ts:460
-#: src/features/memory/utils.ts:616
+#: src/features/memory/utils.ts:356
+#: src/features/memory/utils.ts:514
+#: src/features/memory/utils.ts:670
 #: src/features/skills/utils.ts:70
 msgid "Could not undo: {reason}"
 msgstr "Rückgängig machen fehlgeschlagen: {reason}"
@@ -7742,7 +7742,7 @@ msgstr "Mood Code konnte nicht aktualisiert werden"
 msgid "Could not update Mood Code."
 msgstr "Mood Code konnte nicht aktualisiert werden."
 
-#: src/features/memory/utils.ts:472
+#: src/features/memory/utils.ts:526
 msgid "Could not update the links in the open note: {reason}"
 msgstr "Die Links in der geöffneten Notiz konnten nicht aktualisiert werden: {reason}"
 
@@ -7750,11 +7750,11 @@ msgstr "Die Links in der geöffneten Notiz konnten nicht aktualisiert werden: {r
 msgid "Could not update to Mood Code {version}"
 msgstr "Update auf Mood Code {version} fehlgeschlagen"
 
-#: src/features/memory/utils.ts:229
+#: src/features/memory/utils.ts:240
 msgid "Could not use that vault folder: {reason}"
 msgstr "Dieser Vault-Ordner kann nicht verwendet werden: {reason}"
 
-#: src/features/memory/utils.ts:188
+#: src/features/memory/utils.ts:197
 msgid "Could not write the soul: {reason}"
 msgstr "Soul konnte nicht geschrieben werden: {reason}"
 
@@ -8130,7 +8130,7 @@ msgstr "Debug"
 msgid "Decline"
 msgstr "Ablehnen"
 
-#: src/features/orchestration/utils.ts:1107
+#: src/features/orchestration/utils.ts:1243
 msgid "Decline this hand-off, or ask the agent to pick another."
 msgstr "Lehne diese Übergabe ab oder bitte den Agenten, einen anderen zu wählen."
 
@@ -9456,7 +9456,7 @@ msgstr "fehlgeschlagen"
 #: src/features/schedules/runs.ts:518
 #: src/features/threads/components/tool-call-content.tsx:33
 #: src/features/threads/constants.ts:44
-#: src/features/threads/utils.ts:1754
+#: src/features/threads/utils.ts:1755
 msgid "Failed"
 msgstr "Fehlgeschlagen"
 
@@ -9609,7 +9609,7 @@ msgstr "Dateien, die er wohl ändert, eine pro Zeile"
 msgid "Files open in the editor from {root}. Check out the branch first to run it."
 msgstr "Dateien öffnen sich im Editor aus {root}. Checke den Branch zuerst aus, um ihn auszuführen."
 
-#: src/features/threads/utils.ts:1570
+#: src/features/threads/utils.ts:1571
 msgid "Files restored"
 msgstr "Dateien wiederhergestellt"
 
@@ -9833,7 +9833,7 @@ msgstr "Abschließen …"
 #: src/features/jobs/labels.ts:794
 #: src/features/jobs/utils.ts:725
 #: src/features/schedules/runs.ts:515
-#: src/features/threads/utils.ts:1754
+#: src/features/threads/utils.ts:1755
 msgid "Finished"
 msgstr "Fertig"
 
@@ -10811,7 +10811,7 @@ msgstr "enthält eine Datenbankmigration ({file})"
 msgid "has a file the rules do not know ({file})"
 msgstr "hat eine Datei, die die Regeln nicht kennen ({file})"
 
-#: src/features/threads/utils.ts:685
+#: src/features/threads/utils.ts:686
 msgid "Has a question for you"
 msgstr "Hat eine Frage an dich"
 
@@ -13008,7 +13008,7 @@ msgstr "Link"
 msgid "Link {path} to {target}"
 msgstr "{path} mit {target} verlinken"
 
-#: src/features/memory/utils.ts:545
+#: src/features/memory/utils.ts:599
 msgid "Link added"
 msgstr "Link hinzugefügt"
 
@@ -13487,7 +13487,7 @@ msgstr "Termin-Vorbereiter"
 #: src/features/bots/components/export-bot-dialog.tsx:210
 #: src/features/bots/components/review-bot-dialog.tsx:83
 #: src/features/memory/components/memory-header.tsx:27
-#: src/features/memory/components/project-memory-group.tsx:33
+#: src/features/memory/components/project-memory-group.tsx:34
 #: src/features/settings/constants.ts:642
 #: src/features/shell/constants.ts:68
 #: src/features/sidebar/constants.ts:145
@@ -13513,7 +13513,7 @@ msgstr "Gedächtnisgraph, {noteCount} Notizen und {lineCount} Linien. Pfeiltaste
 msgid "Memory is off"
 msgstr "Gedächtnis ist aus"
 
-#: src/features/memory/components/project-memory-group.tsx:42
+#: src/features/memory/components/project-memory-group.tsx:43
 msgid "Memory is off for every project in Settings → Memory."
 msgstr "Das Gedächtnis ist für alle Projekte unter Einstellungen → Gedächtnis ausgeschaltet."
 
@@ -13521,7 +13521,7 @@ msgstr "Das Gedächtnis ist für alle Projekte unter Einstellungen → Gedächtn
 msgid "Memory used by Mood Code, agents and terminals"
 msgstr "Speicher von Mood Code, Agenten und Terminals"
 
-#: src/features/memory/utils.ts:318
+#: src/features/memory/utils.ts:372
 msgid "Memory vault folder"
 msgstr "Gedächtnis-Vault-Ordner"
 
@@ -13638,7 +13638,7 @@ msgstr "Gemergt"
 msgid "Merged changes that people can see: commands, settings, names, defaults"
 msgstr "Gemergte Änderungen, die man sieht: Befehle, Einstellungen, Namen, Standardwerte"
 
-#: src/features/orchestration/utils.ts:1681
+#: src/features/orchestration/utils.ts:1834
 msgid "Merged into “{title}”"
 msgstr "In „{title}“ zusammengeführt"
 
@@ -14205,7 +14205,7 @@ msgstr "In den Papierkorb legen"
 msgid "Move up"
 msgstr "Nach oben"
 
-#: src/features/memory/utils.ts:600
+#: src/features/memory/utils.ts:654
 msgid "Moved “{title}” to the Trash"
 msgstr "„{title}“ in den Papierkorb gelegt"
 
@@ -14294,11 +14294,11 @@ msgstr "Name, zum Beispiel context7"
 msgid "Named after the thread: “{title}”"
 msgstr "Nach dem Thread benannt: „{title}“"
 
-#: src/features/memory/utils.ts:407
+#: src/features/memory/utils.ts:461
 msgid "Named in this note"
 msgstr "In dieser Notiz genannt"
 
-#: src/features/memory/utils.ts:407
+#: src/features/memory/utils.ts:461
 msgid "Names this note"
 msgstr "Nennt diese Notiz"
 
@@ -14324,7 +14324,7 @@ msgid "Needs approval"
 msgstr "Genehmigung nötig"
 
 #: src/features/jobs/labels.ts:455
-#: src/features/threads/utils.ts:1784
+#: src/features/threads/utils.ts:1785
 msgid "Needs approval: {tool}"
 msgstr "Braucht Genehmigung: {tool}"
 
@@ -14740,7 +14740,7 @@ msgstr "Als Nächstes: „{0}“ ansehen"
 msgid "No"
 msgstr "Nein"
 
-#: src/features/threads/utils.ts:1320
+#: src/features/threads/utils.ts:1321
 msgid "No access granted to {paths}"
 msgstr "Kein Zugriff gewährt auf {paths}"
 
@@ -14906,8 +14906,8 @@ msgstr "Keine Datei ist geändert. Der Agent sagt, warum: {noChange}"
 msgid "No file open"
 msgstr "Keine Datei geöffnet"
 
-#: src/features/threads/utils.ts:311
-#: src/features/threads/utils.ts:1505
+#: src/features/threads/utils.ts:312
+#: src/features/threads/utils.ts:1506
 msgid "No file snapshot for this prompt"
 msgstr "Kein Datei-Snapshot für diesen Prompt"
 
@@ -15062,7 +15062,7 @@ msgstr "Keine Notiz passt zu den Filtern."
 msgid "No note shares a tag or a subject with this one."
 msgstr "Keine Notiz teilt ein Tag oder Thema mit dieser."
 
-#: src/features/memory/utils.ts:626
+#: src/features/memory/utils.ts:680
 msgid "No notes for {name} yet"
 msgstr "Noch keine Notizen für {name}"
 
@@ -15254,7 +15254,7 @@ msgstr "Noch keine Skills. Installiere einen von einem Link oder erstelle einen 
 msgid "No soul yet"
 msgstr "Noch kein Soul"
 
-#: src/features/threads/utils.ts:1889
+#: src/features/threads/utils.ts:1890
 msgid "No speech was heard."
 msgstr "Es wurde keine Sprache erkannt."
 
@@ -16227,7 +16227,7 @@ msgstr "„{title}“ kannst nur du mergen, Welle {wave} wartet also auf dich."
 #: src/features/jobs/utils.ts:331
 #: src/features/jobs/utils.ts:365
 #: src/features/jobs/utils.ts:786
-#: src/features/memory/components/project-memory-group.tsx:157
+#: src/features/memory/components/project-memory-group.tsx:184
 #: src/features/orchestration/components/sub-thread-dock.tsx:185
 #: src/features/orchestration/components/thread-handoff-card.tsx:49
 #: src/features/orchestration/components/thread-question-card.tsx:24
@@ -16240,7 +16240,7 @@ msgstr "„{title}“ kannst nur du mergen, Welle {wave} wartet also auf dich."
 #: src/features/settings/constants.ts:235
 #: src/features/sidebar/components/rail-nav.tsx:203
 #: src/features/simulators/components/device-row.tsx:101
-#: src/features/threads/utils.ts:1741
+#: src/features/threads/utils.ts:1742
 #: src/features/user-plugins/components/plugin-notices.tsx:134
 msgid "Open"
 msgstr "Öffnen"
@@ -16694,7 +16694,7 @@ msgstr "Anderer Computer"
 msgid "Other computers this Mac runs threads and terminals on."
 msgstr "Andere Computer, auf denen dieser Mac Threads und Terminals ausführt."
 
-#: src/features/memory/utils.ts:392
+#: src/features/memory/utils.ts:446
 msgid "Other files"
 msgstr "Andere Dateien"
 
@@ -16706,9 +16706,13 @@ msgstr "Weitere Schriften"
 msgid "Other projects"
 msgstr "Andere Projekte"
 
-#: src/features/memory/components/project-memory-group.tsx:56
+#: src/features/memory/components/project-memory-group.tsx:57
 msgid "Other projects can read it"
 msgstr "Andere Projekte dürfen es lesen"
+
+#: src/features/memory/components/project-memory-group.tsx:100
+msgid "Other projects cannot ask about this one now, because its folder also holds a project they cannot read: {names}."
+msgstr "Andere Projekte können zu diesem gerade nichts fragen, weil in seinem Ordner auch ein Projekt liegt, das sie nicht lesen dürfen: {names}."
 
 #: src/features/jobs/components/thread-cards.tsx:43
 msgid "Other threads"
@@ -16847,11 +16851,11 @@ msgstr "Parakeet TDT v2"
 msgid "Parakeet TDT v3"
 msgstr "Parakeet TDT v3"
 
-#: src/features/orchestration/utils.ts:1008
+#: src/features/orchestration/utils.ts:1144
 msgid "Parent thread “{title}” allowed {tool} once"
 msgstr "Der übergeordnete Thread „{title}“ hat {tool} einmal erlaubt"
 
-#: src/features/orchestration/utils.ts:1008
+#: src/features/orchestration/utils.ts:1144
 msgid "Parent thread “{title}” denied {tool}"
 msgstr "Der übergeordnete Thread „{title}“ hat {tool} abgelehnt"
 
@@ -17466,7 +17470,7 @@ msgstr "Projekt für diese Sitzung"
 msgid "Project name"
 msgstr "Projektname"
 
-#: src/features/memory/components/project-memory-group.tsx:70
+#: src/features/memory/components/project-memory-group.tsx:71
 msgid "Project notes"
 msgstr "Projektnotizen"
 
@@ -17519,7 +17523,7 @@ msgid "Projects on this Mac"
 msgstr "Projekte auf diesem Mac"
 
 #: src/features/orchestration/components/orchestration-section.tsx:84
-#: src/features/threads/utils.ts:2493
+#: src/features/threads/utils.ts:2494
 #: src/features/user-plugins/components/plugin-agent-box.tsx:49
 #: src/lib/persist.ts:803
 msgid "Prompt"
@@ -18058,7 +18062,7 @@ msgstr "Bereit zum Ansehen"
 msgid "Ready to look at"
 msgstr "Fertig zum Ansehen"
 
-#: src/features/orchestration/utils.ts:1015
+#: src/features/orchestration/utils.ts:1151
 msgid "Reason: {reason}"
 msgstr "Grund: {reason}"
 
@@ -18468,11 +18472,11 @@ msgstr "{name} entfernt"
 msgid "Removed {name}, but it still trusts this computer"
 msgstr "{name} entfernt, vertraut diesem Computer aber noch"
 
-#: src/features/memory/utils.ts:448
+#: src/features/memory/utils.ts:502
 msgid "Removed {when}"
 msgstr "Entfernt {when}"
 
-#: src/features/memory/utils.ts:127
+#: src/features/memory/utils.ts:129
 msgid "Removed from memory: {label}"
 msgstr "Aus dem Gedächtnis entfernt: {label}"
 
@@ -18824,7 +18828,7 @@ msgstr "Dateien auf den Anfang zurücksetzen?"
 msgid "Restore files to the start…"
 msgstr "Dateien auf den Anfang zurücksetzen…"
 
-#: src/features/threads/utils.ts:894
+#: src/features/threads/utils.ts:895
 msgid "Restoring files to before it will not be available. {reason}"
 msgstr "Dateien auf den Stand davor zurückzusetzen ist dann nicht möglich. {reason}"
 
@@ -19507,7 +19511,7 @@ msgstr "Gespeichert"
 msgid "Saved {name}"
 msgstr "{name} gespeichert"
 
-#: src/features/memory/utils.ts:444
+#: src/features/memory/utils.ts:498
 msgid "Saved {when}"
 msgstr "Gespeichert {when}"
 
@@ -19527,7 +19531,7 @@ msgstr "Gespeicherte Prompts"
 msgid "Saved prompts were removed"
 msgstr "Gespeicherte Prompts wurden entfernt"
 
-#: src/features/memory/utils.ts:123
+#: src/features/memory/utils.ts:125
 msgid "Saved to memory: {label}"
 msgstr "Im Gedächtnis gespeichert: {label}"
 
@@ -19932,7 +19936,7 @@ msgstr "Senden"
 msgid "Send .env files to environments"
 msgstr ".env-Dateien an Umgebungen senden"
 
-#: src/features/threads/utils.ts:1609
+#: src/features/threads/utils.ts:1610
 msgid "Send a prompt before forking this thread"
 msgstr "Sende einen Prompt, bevor du diesen Thread forkst"
 
@@ -20447,7 +20451,7 @@ msgstr "In der Auswahl anzeigen"
 msgid "Show its job"
 msgstr "Job anzeigen"
 
-#: src/features/memory/components/project-memory-group.tsx:75
+#: src/features/memory/components/project-memory-group.tsx:76
 msgid "Show its memory"
 msgstr "Gedächtnis anzeigen"
 
@@ -21521,7 +21525,7 @@ msgstr "Keine Jobs mehr starten ab"
 msgid "Stop the agent first"
 msgstr "Stoppe zuerst den Agenten"
 
-#: src/features/orchestration/utils.ts:1672
+#: src/features/orchestration/utils.ts:1825
 msgid "Stop the agents first"
 msgstr "Stoppe zuerst die Agenten"
 
@@ -21529,7 +21533,7 @@ msgstr "Stoppe zuerst die Agenten"
 msgid "Stop the current turn"
 msgstr "Aktuellen Durchlauf stoppen"
 
-#: src/features/threads/utils.ts:1521
+#: src/features/threads/utils.ts:1522
 msgid "Stop the current turn first"
 msgstr "Stoppe zuerst den laufenden Durchlauf"
 
@@ -21564,9 +21568,13 @@ msgstr "gestoppt"
 #: src/features/schedules/constants.ts:138
 #: src/features/schedules/labels.ts:185
 #: src/features/threads/constants.ts:45
-#: src/features/threads/utils.ts:1110
+#: src/features/threads/utils.ts:1111
 msgid "Stopped"
 msgstr "Gestoppt"
+
+#: src/features/orchestration/utils.ts:629
+msgid "Stopped “{title}”, because a question to another project may take {minutes} minutes at most"
+msgstr "„{title}“ wurde gestoppt, weil eine Frage an ein anderes Projekt höchstens {minutes} Minuten dauern darf"
 
 #: src/features/jobs/labels.ts:395
 msgid "Stopped after {cost}, its cost limit. Its work is kept."
@@ -21715,7 +21723,7 @@ msgid "Sub-threads: {summary}"
 msgstr "Sub-Threads: {summary}"
 
 #: src/features/threads/components/find-parts.tsx:73
-#: src/features/threads/utils.ts:351
+#: src/features/threads/utils.ts:352
 msgid "Subagent"
 msgstr "Subagent"
 
@@ -21802,7 +21810,7 @@ msgstr "Projekt oder Worktree wechseln…"
 msgid "Switch to Full access?"
 msgstr "Zu Vollzugriff wechseln?"
 
-#: src/features/threads/utils.ts:2128
+#: src/features/threads/utils.ts:2129
 msgid "Switched back to {toName} · {model}"
 msgstr "Zurückgewechselt zu {toName} · {model}"
 
@@ -22102,7 +22110,7 @@ msgstr "Diese Umgebung wurde entfernt."
 msgid "That file has no automations in it"
 msgstr "In dieser Datei sind keine Automatisierungen"
 
-#: src/features/threads/utils.ts:1679
+#: src/features/threads/utils.ts:1680
 msgid "That instance belongs to another agent; start a new thread to use it"
 msgstr "Diese Instanz gehört zu einem anderen Agent; starte einen neuen Thread, um sie zu nutzen"
 
@@ -22130,7 +22138,7 @@ msgstr "Dieser Pfad liegt in keinem Projekt auf dem anderen Computer."
 msgid "That picture could not be read. Use a PNG, JPEG or WebP image."
 msgstr "Das Bild konnte nicht gelesen werden. Nimm ein PNG, JPEG oder WebP."
 
-#: src/features/threads/utils.ts:1408
+#: src/features/threads/utils.ts:1409
 msgid "That prompt was already sent, so your edit was queued as a new prompt"
 msgstr "Dieser Prompt wurde bereits gesendet, daher wurde deine Änderung als neuer Prompt eingereiht"
 
@@ -22138,7 +22146,7 @@ msgstr "Dieser Prompt wurde bereits gesendet, daher wurde deine Änderung als ne
 msgid "That run’s thread no longer exists"
 msgstr "Der Thread dieses Durchlaufs existiert nicht mehr"
 
-#: src/features/orchestration/utils.ts:1106
+#: src/features/orchestration/utils.ts:1242
 msgid "That thread was deleted"
 msgstr "Dieser Thread wurde gelöscht"
 
@@ -22158,7 +22166,7 @@ msgstr "Damit würde der Job auf sich selbst warten, deshalb wurde nichts geänd
 msgid "The access of “{title}” lets its agent stop and ask you before a command."
 msgstr "Der Zugriff von „{title}“ lässt seinen Agenten vor einem Befehl anhalten und dich fragen."
 
-#: src/features/threads/utils.ts:2351
+#: src/features/threads/utils.ts:2352
 msgid "The account this thread started on is turned off or was removed"
 msgstr "Das Konto, mit dem dieser Thread begann, ist ausgeschaltet oder wurde entfernt"
 
@@ -22271,6 +22279,10 @@ msgstr "Der Agent schreibt einen neuen Plan und wartet wieder auf dein Ja. Gebau
 msgid "The agent writes a plan before it changes a file."
 msgstr "Der Agent schreibt einen Plan, bevor er eine Datei ändert."
 
+#: src/features/orchestration/utils.ts:650
+msgid "The agents asked other projects {most} questions for this prompt, which is the limit"
+msgstr "Die Agenten haben für diesen Prompt {most} Fragen an andere Projekte gestellt, mehr sind nicht erlaubt"
+
 #: src/features/simulators/components/tool-rows.tsx:143
 msgid "The Android emulator was not found. Install Android Studio, then create a virtual device in its Device Manager."
 msgstr "Der Android-Emulator wurde nicht gefunden. Installiere Android Studio und erstelle dann in dessen Device Manager ein virtuelles Gerät."
@@ -22379,7 +22391,7 @@ msgstr "Der Chat geht auf den Stand vor diesem Prompt zurück. Dein Prompt und d
 msgid "The chat goes back to before your first prompt, which returns to the composer."
 msgstr "Der Chat geht auf den Stand vor deinem ersten Prompt zurück, der wieder in den Composer kommt."
 
-#: src/features/threads/utils.ts:1554
+#: src/features/threads/utils.ts:1555
 msgid "The chat was rewound, but the files could not be restored"
 msgstr "Der Chat wurde zurückgespult, aber die Dateien konnten nicht wiederhergestellt werden"
 
@@ -22476,7 +22488,7 @@ msgstr "Die Verbindung, mit der ein neuer Thread startet. Verbindungen kannst du
 msgid "The connection was lost. Check your internet connection, then try again. The download continues where it stopped."
 msgstr "Die Verbindung wurde unterbrochen. Prüfe deine Internetverbindung und versuche es dann erneut. Der Download geht dort weiter, wo er aufgehört hat."
 
-#: src/features/threads/utils.ts:2130
+#: src/features/threads/utils.ts:2131
 msgid "The conversation could not continue on {toName}, so it starts again there from a hand-off."
 msgstr "Die Unterhaltung konnte auf {toName} nicht weitergehen, daher beginnt sie dort neu mit einer Übergabe."
 
@@ -22681,7 +22693,7 @@ msgstr "Die Markdown-Datei."
 msgid "The merge stays"
 msgstr "Der Merge bleibt"
 
-#: src/features/threads/utils.ts:1877
+#: src/features/threads/utils.ts:1878
 msgid "The microphone recorded no sound"
 msgstr "Das Mikrofon hat keinen Ton aufgenommen"
 
@@ -22950,7 +22962,7 @@ msgstr "Die Warteschlange. Jobs starten von selbst, Welle für Welle oder zu ein
 msgid "The reasoning effort a new thread starts with. Pick a default model that offers a choice."
 msgstr "Der Denkaufwand, mit dem ein neuer Thread startet. Wähle ein Standardmodell, das eine Auswahl bietet."
 
-#: src/features/threads/utils.ts:1873
+#: src/features/threads/utils.ts:1874
 msgid "The recording was too short. Click the microphone, speak, then click it again."
 msgstr "Die Aufnahme war zu kurz. Klicke auf das Mikrofon, sprich und klicke dann noch einmal darauf."
 
@@ -23030,7 +23042,7 @@ msgstr "Die Slack-Kanäle deiner Wahl und, wenn du willst, offene Issues"
 msgid "The soul and all that is switched on goes into the file. Your settings do not: who can ask, access levels, projects, the home folder and chats."
 msgstr "Der Soul und alles, was eingeschaltet ist, kommt in die Datei. Deine Einstellungen nicht: wer ihn fragen darf, Zugriffsstufen, Projekte, der Home-Ordner und Chats."
 
-#: src/features/orchestration/utils.ts:918
+#: src/features/orchestration/utils.ts:1054
 msgid "The sub-thread stopped, so it no longer waits for this answer"
 msgstr "Der Sub-Thread wurde gestoppt und wartet nicht mehr auf diese Antwort"
 
@@ -23078,7 +23090,7 @@ msgstr "Der Thread wird aus Mood Code entfernt. Das lässt sich nicht rückgäng
 msgid "The thread is still running in this worktree."
 msgstr "Der Thread läuft noch in diesem Worktree."
 
-#: src/features/threads/utils.ts:767
+#: src/features/threads/utils.ts:768
 msgid "The thread no longer exists."
 msgstr "Der Thread existiert nicht mehr."
 
@@ -23103,7 +23115,7 @@ msgstr "Der Turn des Threads stoppt, und sein Agent-Prozess endet mit allem, was
 msgid "The thread’s worktree was kept"
 msgstr "Der Worktree des Threads wurde behalten"
 
-#: src/features/threads/utils.ts:1507
+#: src/features/threads/utils.ts:1508
 msgid "The thread’s worktree was removed."
 msgstr "Der Worktree des Threads wurde entfernt."
 
@@ -23239,7 +23251,7 @@ msgstr "Dann laufende Threads, dann der Rest"
 msgid "There are {MAX_SCHEDULES} automations, which is the limit. Delete one to make another."
 msgstr "Es gibt {MAX_SCHEDULES} Automatisierungen, das ist die Grenze. Lösche eine, um eine neue anzulegen."
 
-#: src/features/memory/utils.ts:529
+#: src/features/memory/utils.ts:583
 msgid "There is no note at {path}"
 msgstr "Unter {path} gibt es keine Notiz"
 
@@ -23366,7 +23378,7 @@ msgid "This folder is empty."
 msgstr "Dieser Ordner ist leer."
 
 #: src/features/git/components/git-tab.tsx:74
-#: src/features/threads/utils.ts:309
+#: src/features/threads/utils.ts:310
 msgid "This folder is not a git repository"
 msgstr "Dieser Ordner ist kein Git-Repository"
 
@@ -23423,7 +23435,7 @@ msgstr "Dieser Mac läuft mit Akku: Zugeklappt schläft er, und ein leerer Akku 
 msgid "this Mac was asleep or Mood Code was closed"
 msgstr "dieser Mac schlief oder Mood Code war geschlossen"
 
-#: src/features/threads/utils.ts:1617
+#: src/features/threads/utils.ts:1618
 msgid "This message was sent before forking was supported"
 msgstr "Diese Nachricht wurde gesendet, bevor Forken unterstützt wurde"
 
@@ -23455,11 +23467,11 @@ msgstr "Dieses Projekt hat keinen Prüfbefehl, also läuft keine Prüfung und de
 msgid "This project has no check command, so no job goes by itself."
 msgstr "Dieses Projekt hat keinen Prüfbefehl, deshalb geht kein Job von selbst."
 
-#: src/features/threads/utils.ts:1534
+#: src/features/threads/utils.ts:1535
 msgid "This prompt was sent before rewinding was supported"
 msgstr "Dieser Prompt wurde gesendet, bevor Zurückspulen unterstützt wurde"
 
-#: src/features/threads/utils.ts:1448
+#: src/features/threads/utils.ts:1449
 msgid "This provider has no side questions"
 msgstr "Dieser Anbieter unterstützt keine Zwischenfragen"
 
@@ -23521,13 +23533,13 @@ msgid "This thread runs in a scratch folder. Pick a project above to see and run
 msgstr "Dieser Thread läuft in einem temporären Ordner. Wähle oben ein Projekt, um seine Skripte zu sehen und auszuführen."
 
 #: src/features/environments/compute.ts:272
-#: src/features/threads/utils.ts:709
-#: src/features/threads/utils.ts:761
+#: src/features/threads/utils.ts:710
+#: src/features/threads/utils.ts:762
 msgid "This thread’s project was removed."
 msgstr "Das Projekt dieses Threads wurde entfernt."
 
 #. placeholder {0}: settled.answer.text
-#: src/features/orchestration/utils.ts:917
+#: src/features/orchestration/utils.ts:1053
 msgid "This was already answered: {0}"
 msgstr "Das wurde schon beantwortet: {0}"
 
@@ -23598,7 +23610,7 @@ msgstr "Threads"
 msgid "Threads and projects"
 msgstr "Threads und Projekte"
 
-#: src/features/memory/components/project-memory-group.tsx:41
+#: src/features/memory/components/project-memory-group.tsx:42
 msgid "Threads here get the memory labels and tools, and the curator may save notes about this project."
 msgstr "Threads hier erhalten die Gedächtnis-Labels und -Werkzeuge, und der Kurator darf Notizen zu diesem Projekt speichern."
 
@@ -24109,7 +24121,7 @@ msgstr "Text eingeben"
 msgid "Type a command…"
 msgstr "Befehl eingeben…"
 
-#: src/features/threads/utils.ts:1231
+#: src/features/threads/utils.ts:1232
 msgid "Type a question after {slashCommand}"
 msgstr "Gib nach {slashCommand} eine Frage ein"
 
@@ -24183,10 +24195,10 @@ msgstr "Unterstrich"
 #: src/features/jobs/utils.ts:59
 #: src/features/memory/components/memory-chat-line.tsx:47
 #: src/features/memory/components/recent-changes.tsx:152
-#: src/features/memory/utils.ts:185
-#: src/features/memory/utils.ts:502
-#: src/features/memory/utils.ts:545
-#: src/features/memory/utils.ts:602
+#: src/features/memory/utils.ts:194
+#: src/features/memory/utils.ts:556
+#: src/features/memory/utils.ts:599
+#: src/features/memory/utils.ts:656
 #: src/features/menu-bar/constants.ts:20
 #: src/features/review-notes/utils.ts:87
 #: src/features/scripts/utils.ts:55
@@ -24383,20 +24395,20 @@ msgstr "aktualisiert {age}"
 msgid "updated {age} · every minute"
 msgstr "aktualisiert {age} · jede Minute"
 
-#: src/features/memory/utils.ts:119
+#: src/features/memory/utils.ts:121
 msgid "Updated {name}’s soul: {label}"
 msgstr "Soul von {name} aktualisiert: {label}"
 
-#: src/features/memory/components/project-memory-group.tsx:136
-#: src/features/memory/utils.ts:446
+#: src/features/memory/components/project-memory-group.tsx:163
+#: src/features/memory/utils.ts:500
 msgid "Updated {when}"
 msgstr "Aktualisiert {when}"
 
-#: src/features/memory/components/project-memory-group.tsx:123
+#: src/features/memory/components/project-memory-group.tsx:150
 msgid "Updated {when} by <0>{title}</0>"
 msgstr "Aktualisiert {when} von <0>{title}</0>"
 
-#: src/features/memory/utils.ts:125
+#: src/features/memory/utils.ts:127
 msgid "Updated memory: {label}"
 msgstr "Gedächtnis aktualisiert: {label}"
 
@@ -24491,7 +24503,7 @@ msgstr "Nutzungslimit erreicht oder fortgesetzt"
 msgid "Usage limit reached."
 msgstr "Nutzungslimit erreicht."
 
-#: src/features/threads/utils.ts:1793
+#: src/features/threads/utils.ts:1794
 msgid "Usage limit reset, continuing"
 msgstr "Nutzungslimit zurückgesetzt, es geht weiter"
 
@@ -24547,7 +24559,7 @@ msgstr "GPU nutzen"
 msgid "Use lowercase letters, digits and hyphens."
 msgstr "Verwende Kleinbuchstaben, Ziffern und Bindestriche."
 
-#: src/features/memory/components/project-memory-group.tsx:38
+#: src/features/memory/components/project-memory-group.tsx:39
 msgid "Use memory in this project"
 msgstr "Gedächtnis in diesem Projekt verwenden"
 
@@ -24797,11 +24809,11 @@ msgstr "Bei Sub-Thread-Ergebnissen aufwecken"
 msgid "Wants a trigger: {name}"
 msgstr "Möchte einen Auslöser: {name}"
 
-#: src/features/orchestration/utils.ts:1058
+#: src/features/orchestration/utils.ts:1194
 msgid "Wants to hand off work to “{title}”"
 msgstr "Möchte Arbeit an „{title}“ übergeben"
 
-#: src/features/orchestration/utils.ts:1058
+#: src/features/orchestration/utils.ts:1194
 msgid "Wants to hand off work to a new thread"
 msgstr "Möchte Arbeit an einen neuen Thread übergeben"
 
@@ -25026,7 +25038,7 @@ msgstr "Was es in Mood Code gespeichert hat, wird gelöscht. Dein Ordner bleibt,
 msgid "What its tools may ask Mood Code to do. Ask only for what you use."
 msgstr "Was seine Tools von Mood Code verlangen dürfen. Verlange nur, was du nutzt."
 
-#: src/features/threads/utils.ts:994
+#: src/features/threads/utils.ts:995
 msgid "What other people ask a bot runs on this Mac only"
 msgstr "Was andere einen Bot fragen, läuft nur auf diesem Mac"
 
@@ -25075,7 +25087,7 @@ msgstr "Was der Prüfbefehl ausgegeben hat"
 msgid "What the check or the review finds goes back to the agent, at most twice each. Then the job needs you."
 msgstr "Was Prüfung oder Review finden, geht zurück an den Agenten, jeweils höchstens zweimal. Danach braucht der Job dich."
 
-#: src/features/memory/components/project-memory-group.tsx:71
+#: src/features/memory/components/project-memory-group.tsx:72
 msgid "What the memory vault keeps about this project."
 msgstr "Was der Gedächtnis-Vault über dieses Projekt enthält."
 
@@ -25107,7 +25119,7 @@ msgstr "Was dieser Computer Mood Code und den Werkzeugen, die es startet, erlaub
 msgid "What this computer lets Mood Code use, and where to grant the rest."
 msgstr "Was dieser Computer Mood Code nutzen lässt und wo du den Rest erlaubst."
 
-#: src/features/memory/components/project-memory-group.tsx:141
+#: src/features/memory/components/project-memory-group.tsx:168
 msgid "What this project is, for somebody who does not have it open. It is written on its own after the first finished thread, and agents keep it up to date."
 msgstr "Was dieses Projekt ist, für alle, die es nicht offen haben. Der Soul entsteht von selbst nach dem ersten fertigen Thread, und Agenten halten ihn aktuell."
 
@@ -25739,11 +25751,11 @@ msgid "Write each variable as NAME=value. This line is not: {0}"
 msgstr "Schreibe jede Variable als NAME=Wert. Diese Zeile ist es nicht: {0}"
 
 #: src/features/memory/components/memory-sidebar.tsx:160
-#: src/features/memory/components/project-memory-group.tsx:153
+#: src/features/memory/components/project-memory-group.tsx:180
 msgid "Write it"
 msgstr "Schreiben"
 
-#: src/features/memory/components/project-memory-group.tsx:153
+#: src/features/memory/components/project-memory-group.tsx:180
 msgid "Write it again"
 msgstr "Neu schreiben"
 
@@ -25808,7 +25820,7 @@ msgstr "Nachricht wird geschrieben…"
 msgid "Writing the soul…"
 msgstr "Soul wird geschrieben…"
 
-#: src/features/memory/components/project-memory-group.tsx:153
+#: src/features/memory/components/project-memory-group.tsx:180
 msgid "Writing…"
 msgstr "Wird geschrieben…"
 
@@ -25824,11 +25836,11 @@ msgstr "Aus deinen Änderungen erstellt. Bearbeite sie vor dem Committen."
 msgid "Written to each chosen agent’s config in its own format, after you review it."
 msgstr "Wird nach deiner Prüfung in die Konfiguration jedes gewählten Agenten geschrieben, in deren eigenem Format."
 
-#: src/features/memory/utils.ts:184
+#: src/features/memory/utils.ts:193
 msgid "Wrote {name}’s soul again"
 msgstr "Soul von {name} neu geschrieben"
 
-#: src/features/memory/utils.ts:119
+#: src/features/memory/utils.ts:121
 msgid "Wrote {name}’s soul: {label}"
 msgstr "Soul von {name} geschrieben: {label}"
 
@@ -25983,7 +25995,7 @@ msgstr "Deine Prüfung ist"
 msgid "Your check is left out for now: this project has no command for it yet."
 msgstr "Deine Prüfung entfällt vorerst: Dieses Projekt hat noch keinen Befehl dafür."
 
-#: src/features/threads/utils.ts:1864
+#: src/features/threads/utils.ts:1865
 msgid "Your chosen microphone is not connected. Recording from the system default."
 msgstr "Dein gewähltes Mikrofon ist nicht verbunden. Aufnahme über den Systemstandard."
 

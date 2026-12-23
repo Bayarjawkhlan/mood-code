@@ -17,4 +17,8 @@ export const MAX_OPTIONS = 8
 export const CREATE_TIMEOUT_MS = 300_000
 export const MAX_PROJECT_THREADS = 50
 
+// Questions to other projects: how many one prompt of the user may lead to, and how long one may take.
+export const MAX_QUESTIONS = 10
+export const QUESTION_MINUTES = 10
+
 export const BLOCKED_DELAY_MS = 1000

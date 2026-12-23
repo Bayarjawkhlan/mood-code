@@ -15,6 +15,8 @@ export type MemorySettings = {
   disabledProjects: Array<ProjectId>
   // Projects whose memory no other project may read or ask about.
   privateProjects: Array<ProjectId>
+  // Where the projects of both lists really are, removed ones too: one added again has a new id.
+  closedPaths: Record<ProjectId, string>
   // When the curator last looked at each thread, so it runs once per idle period.
   checkedAt: Record<string, number>
   // Projects whose first soul was written, already there or tried, so one the owner deletes does not come back.

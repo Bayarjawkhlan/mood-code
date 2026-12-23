@@ -484,7 +484,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   Properties from its front matter and the body rendered like chat Markdown, with `[[links]]` that open notes; Edit
   shows title and label fields over a CodeMirror source editor (Done, Esc or the Save key saves). New note, Move to,
   Reveal in Finder and Delete (to the Trash, with Undo) keep every index line in sync, and the secret check refuses
-  key-like text. A note created or edited there carries `by: user` in its front matter ("Written by you"): the
+  key-like text and addresses with a login (`postgres://name:password@…`). A note created or edited there carries `by: user` in its front matter ("Written by you"): the
   curator never updates, merges or prunes it and its prompt says which notes are the user's. The header switches
   between Notes and **Graph** (spec `desktop/0089`): every note is a dot in its folder's colour, sized by its lines;
   links are solid lines, related notes (a rare shared tag, one naming the other's title, or shared uncommon words) are
@@ -510,7 +510,15 @@ Chromium runtimes. One Tauri app cuts that memory.
   it starts nothing and asks nobody else. It uses the sub-thread limits, shows under the asking thread with the project's
   picture, and its answer comes back like any sub-thread's. Refused for archived and remote projects, a folder that is
   gone, automations, and work for people other than the owner; a bot asks only its own projects. Settings → Projects →
-  Memory: **Other projects can read it** (on). Off: other projects do not see it listed, find its notes or ask it.
+  Memory: **Other projects can read it** (on). Off: other projects do not see it listed, find its notes or ask it, and
+  refusals sound as if it did not exist. Its own threads then save to its own notes only, never to About me or Notes, and
+  the curator does the same. A project whose folder holds such a project cannot be asked either; its settings row says
+  which one. The choice belongs to the folder, so it stays when the project is removed and added again. Closing, archiving
+  or removing a project stops the threads that answer about it and leaves out answers not yet delivered. One prompt of the
+  user may lead to 10 questions over all its sub-threads, and one question may take 10 minutes; a line in the thread says
+  when a limit was hit. What another project's notes say reaches an agent marked as data. OpenCode shares one tool server
+  between threads, so while a project is closed no OpenCode thread saves to About me or Notes, and a bot on OpenCode gets
+  no memory tools.
 - **Plugins** (spec `desktop/0057`): the Plugins page lists one language plugin per language and the icon themes as
   cards (logo, what it includes, size, Install or Installed ✓ with ⋯ Details / Remove…, Update with its size), with
   All / Installed (n) / Not installed tabs, search, the Languages / Icon themes / Custom chips and a "Suggested for

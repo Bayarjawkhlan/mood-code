@@ -204,6 +204,8 @@ export type ThreadResultItem = {
   at?: number
   delivered: boolean
   deliveredAt?: number
+  // The project whose question this answers. Gone once the answer was left out because that project closed.
+  asks?: Thread['asks']
 }
 
 export type ThreadAnswer = { text: string; by: 'user' | 'agent' }

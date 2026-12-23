@@ -17,6 +17,7 @@ import {
 import { hydrateProviders, initProviders, providersSnapshot, useProviders } from '@/features/models/store'
 import { parseChoice } from '@/features/models/utils'
 import {
+  parseAsks,
   parsePromptSender,
   parseReport,
   parseResultFields,
@@ -420,8 +421,7 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     ...parseComputeThreads(raw.computeThreads),
     ...parseScheduleLink(raw.schedule),
     ...parseHelper(raw.helper),
-    ...(isRecord(raw.asks) &&
-      typeof raw.asks.projectId === 'string' && { asks: { projectId: raw.asks.projectId as ProjectId } }),
+    ...parseAsks(raw.asks),
     ...link,
     ...parseLimit(raw.limit),
     ...parseFallback(raw.fallback),

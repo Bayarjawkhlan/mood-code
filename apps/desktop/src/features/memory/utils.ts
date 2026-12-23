@@ -3,16 +3,18 @@ import { open } from '@tauri-apps/plugin-dialog'
 import type { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { isFromOutside, mayBecomeNotes, worksFor } from '@/features/bots/caps'
+import { useBots } from '@/features/bots/store'
 import { useProviders } from '@/features/models/store'
 import { refOf } from '@/features/models/utils'
 import { openPage } from '@/features/shell/utils'
 import { questionsSummary } from '@/features/threads/questions'
 import { newId, useWorkspace } from '@/features/workspace/store'
-import type { ChatItem, Project, Thread } from '@/features/workspace/types'
+import type { ChatItem, Project, ProjectId, Thread } from '@/features/workspace/types'
 import { localProjects, projectColor } from '@/features/workspace/utils'
 import { translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type {
+  ClosedFolders,
   CurateRequest,
   MemoryAccess,
   MemoryChange,
@@ -128,6 +130,12 @@ export const memoryLine = (change: MemoryChange, projectName: string | undefined
   }
 }
 
+const botProjects = (thread: Thread) => {
+  const bot = thread.bot && useBots.getState().bots.find((candidate) => candidate.id === thread.bot?.botId)
+  const ids = new Set(bot?.projects.map(({ id }) => id))
+  return useWorkspace.getState().projects.flatMap(({ id, path }) => (ids.has(id) ? [path] : []))
+}
+
 const findThread = (threadId: string) => useWorkspace.getState().threads.find((thread) => thread.id === threadId)
 
 const curateThread = async (thread: Thread, now: number) => {
@@ -139,6 +147,7 @@ const curateThread = async (thread: Thread, now: number) => {
     threadId: thread.id,
     ...choice,
     project: projectOf(thread),
+    worksIn: botProjects(thread),
     folder: soulProject && (thread.cwd ?? thread.worktree?.path ?? soulProject.path),
     transcript: transcriptOf(thread.items)
   }
@@ -192,6 +201,8 @@ export const writeSoul = async (project: Project, isFirst: boolean) => {
 const isDue = (thread: Thread, now: number) => {
   const endedAt = thread.lastTurnEndedAt
   if (endedAt === null || thread.turnStartedAt !== null || !isMemoryOn(thread)) return false
+  // Its project was removed. Without one, what it learned there would go to the notes every project reads.
+  if (thread.projectId !== null && projectOf(thread) === null) return false
   if (!thread.items.some((item) => item.kind === 'user') || !mayBecomeNotes(thread)) return false
   const checkedAt = useMemory.getState().checkedAt[thread.id]
   if (checkedAt === undefined ? now - endedAt > CURATOR_MAX_AGE_MS : checkedAt >= endedAt) return false
@@ -245,22 +256,65 @@ const accessNow = (): MemoryAccess => {
   }
 }
 
+const closedNow = (): ClosedFolders => {
+  const { disabledProjects, privateProjects, closedPaths } = useMemory.getState()
+  const placesOf = (ids: ReadonlyArray<ProjectId>) => [...new Set(ids.flatMap((id) => closedPaths[id] ?? []))]
+  return { private: placesOf(privateProjects), off: placesOf(disabledProjects) }
+}
+
+// Remembers where the closed projects really are, and closes one that was added again in such a place.
+const keepClosed = (places: ReadonlyArray<{ path: string; real: string }>) => {
+  const { disabledProjects, privateProjects, closedPaths } = useMemory.getState()
+  const reals = new Map(places.map(({ path, real }) => [path, real]))
+  const projects = localProjects(useWorkspace.getState().projects)
+  const paths = { ...closedPaths }
+  const withReturned = (ids: Array<ProjectId>) => {
+    const closed = new Set(ids.flatMap((id) => closedPaths[id] ?? []))
+    const added = projects.flatMap(({ id, path }) => {
+      const real = reals.get(path)
+      return real !== undefined && !ids.includes(id) && closed.has(real) ? [id] : []
+    })
+    return added.length === 0 ? ids : [...ids, ...added]
+  }
+  const next = { disabledProjects: withReturned(disabledProjects), privateProjects: withReturned(privateProjects) }
+  const listed = new Set([...next.disabledProjects, ...next.privateProjects])
+  for (const { id, path } of projects) {
+    const real = reals.get(path)
+    if (real !== undefined && listed.has(id)) paths[id] = real
+  }
+  const kept = Object.fromEntries(Object.entries(paths).filter(([id]) => listed.has(id as ProjectId)))
+  if (JSON.stringify([kept, next]) !== JSON.stringify([closedPaths, { disabledProjects, privateProjects }]))
+    useMemory.setState({ ...next, closedPaths: kept })
+}
+
 let sentAccess = ''
 
-let savingAccess: Promise<void> = Promise.resolve()
+let savingAccess = Promise.resolve(true)
 
 // The memory servers read this list on every call. One save after the other, or an older list could land last.
 const saveAccess = () => {
   const access = accessNow()
-  const text = JSON.stringify(access)
+  const closed = closedNow()
+  const text = JSON.stringify([access, closed])
   if (text === sentAccess) return
   sentAccess = text
   savingAccess = savingAccess
-    .then(() => ipc.memorySetAccess(access))
+    .then(() => ipc.memorySetAccess(access, closed))
+    .then((places) => {
+      if (sentAccess === text) keepClosed(places)
+      return true
+    })
     .catch((error: unknown) => {
       sentAccess = ''
       console.error('Could not save which projects use memory', error)
+      return false
     })
+}
+
+// False when what is on the disk may still be an older list.
+export const accessSaved = () => {
+  saveAccess()
+  return savingAccess
 }
 
 export const watchMemory = () => {

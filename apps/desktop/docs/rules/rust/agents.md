@@ -207,6 +207,10 @@ tools:
 | OpenCode | `OPENCODE_CONFIG_CONTENT` when the instance's server starts (shared, so no project; the block names the scope); `permission_rules` ask for `mood-code_simulator_*` where they ask for `bash` |
 | ACP agents | ACP `mcpServers` in `session/new`, `session/resume` and `session/load`                             |
 
+When the project has a soul (`<project>/SOUL.md`), the block and the description of `project_soul_update` say when to update
+it (`soul::CORE`) and when not (`soul::NOT_CORE`); the curator's prompt uses the same two texts. `memory_read` shows a
+revision under a soul, and an update must send it back, so it never replaces a part the agent has not seen.
+
 The block also gives the vault folder, so an agent that did not start the server can read the files.
 
 A bot's chat and workers open with `OpenRequest.bot` (`{ botId, role }`). The host puts the `<bot>` block

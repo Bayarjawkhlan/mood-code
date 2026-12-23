@@ -125,7 +125,7 @@ const SoulRow = ({ id, project }: { id: string; project: Project }) => {
         )
       }
     >
-      <div className='flex items-center gap-1'>
+      <div className='flex flex-wrap items-center justify-end gap-1'>
         <Button
           id={soul ? undefined : id}
           variant={soul ? 'ghost' : 'outline'}

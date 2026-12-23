@@ -3999,7 +3999,7 @@ msgstr "Agenten dürfen Simulatoren nutzen"
 
 #: src/features/memory/components/note-view.tsx:142
 msgid "Agents keep these parts up to date. “From you” is yours: no agent changes it."
-msgstr "Agents halten diese Abschnitte aktuell. „From you“ gehört dir: Kein Agent ändert ihn."
+msgstr "Agenten halten diese Abschnitte aktuell. „From you“ gehört dir, kein Agent ändert diesen Abschnitt."
 
 #: src/features/settings/components/ollama-setup.tsx:43
 msgid "Agents need a context of at least {minContext} tokens. Start the server with <0>OLLAMA_CONTEXT_LENGTH={minContext}</0> or set Context length in the Ollama app’s settings; <1>ollama ps</1> shows what a loaded model uses."
@@ -8834,7 +8834,7 @@ msgstr "Jeder bekommt einen eigenen Agenten und Worktree und startet von selbst.
 
 #: src/features/memory/components/note-editor.tsx:159
 msgid "Each heading is a part. Agents update the parts when the core of the project changes, and never touch what you write under “From you”."
-msgstr "Jede Überschrift ist ein Abschnitt. Agents aktualisieren die Abschnitte, wenn sich der Kern des Projekts ändert, und rühren nie an, was du unter „From you“ schreibst."
+msgstr "Jede Überschrift ist ein Abschnitt. Agenten aktualisieren die Abschnitte, wenn sich der Kern des Projekts ändert, und rühren nie an, was du unter „From you“ schreibst."
 
 #: src/features/jobs/components/factory-switch.tsx:107
 msgid "Each is a full run of the project’s check command. The others wait their turn."
@@ -24954,7 +24954,7 @@ msgstr "Was dieser Computer Mood Code nutzen lässt und wo du den Rest erlaubst.
 
 #: src/features/memory/components/project-memory-group.tsx:124
 msgid "What this project is, for somebody who does not have it open. It is written on its own after the first finished thread, and agents keep it up to date."
-msgstr "Was dieses Projekt ist, für alle, die es nicht offen haben. Er entsteht von selbst nach dem ersten fertigen Thread, und Agents halten ihn aktuell."
+msgstr "Was dieses Projekt ist, für alle, die es nicht offen haben. Der Soul entsteht von selbst nach dem ersten fertigen Thread, und Agenten halten ihn aktuell."
 
 #: src/features/settings/constants.ts:1179
 msgid "What thread rows show, how the list is grouped and which pages are in it."

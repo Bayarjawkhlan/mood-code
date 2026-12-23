@@ -143,6 +143,8 @@ src/
   notes), `graph.rs` (notes, links, related scoring, backlinks; cached by file time and size), `changes.rs` (the change log in `<vault>/.changes.json` behind Recent changes),
   `block.rs` (the Memory block of a thread's first prompt), `mcp.rs` (the stdio MCP server the app binary runs with
   `--memory-mcp`; it also serves the simulator and thread tools), `curator.rs` (the one-shot curator run and its JSON answer),
+  `soul.rs` (a project's `SOUL.md`: its parts, revisions, merging and limits), `draft.rs` (what a first draft and the
+  curator may read of a project, and the draft run),
   `mod.rs` (`Memory` state, the `memory_*` commands, `SessionMemory`, `ToolServer`: how each CLI registers the
   server).
 - `orchestration/`: sub-threads (spec `desktop/0071`). `policy.rs` (pure: account and provider pick, access, cap

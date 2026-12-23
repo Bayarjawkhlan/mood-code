@@ -199,16 +199,20 @@ export const relativeName = (root: string, path: string) => (isInside(root, path
 export const openProblem = (path: string, { line, column, length }: Problem, isPreview: boolean) =>
   revealInFile(path, { line, column, length }, { isPreview })
 
-export const fixWithAgent = ({ root, project }: ActiveLocation, files: ReadonlyArray<ProblemFile>) => {
+// A new thread in the same folder with the message written, for the person to read and send.
+export const writeToAgent = ({ root, project }: ActiveLocation, prompt: string) => {
   const worktree = useWorkspace.getState().threads.find((thread) => thread.worktree?.path === root)?.worktree
   useNewThread
     .getState()
     .open(
       project?.id ?? NO_PROJECT,
-      buildFixPrompt(root, files),
+      prompt,
       worktree?.path ? { kind: 'existing', worktree: { ...worktree, path: worktree.path } } : null
     )
 }
+
+export const fixWithAgent = (location: ActiveLocation, files: ReadonlyArray<ProblemFile>) =>
+  writeToAgent(location, buildFixPrompt(location.root, files))
 
 registerCommands([
   {

@@ -379,6 +379,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'finalNewline':
     case 'askBeforeClosing':
     case 'languageFeatures':
+    case 'editorChangeMarks':
+    case 'editorBlame':
     case 'commitEditFirst':
     case 'commitAskDefaultBranch':
     case 'prDraft':

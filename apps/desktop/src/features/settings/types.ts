@@ -181,6 +181,8 @@ export type Settings = {
   autoSave: (typeof AUTO_SAVE_OPTIONS)[number]['id']
   askBeforeClosing: boolean
   languageFeatures: boolean
+  editorChangeMarks: boolean
+  editorBlame: boolean
   // `material` (built in) or an installed icon theme plugin's id.
   iconTheme: string
   // Order is priority: the first enabled one matching a file wins over the built-in formatter.

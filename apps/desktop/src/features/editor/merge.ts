@@ -6,7 +6,7 @@ import { changeBetween } from './changes'
 type Change = { from: number; to: number; insert: string }
 
 // Line numbers from 0: lines [fromA, toA) of the old text became lines [fromB, toB) of the new one.
-type Hunk = { fromA: number; toA: number; fromB: number; toB: number }
+export type Hunk = { fromA: number; toA: number; fromB: number; toB: number }
 
 const DIFF_TIMEOUT_MS = 200
 const SURROGATES = 0xd800
@@ -28,7 +28,7 @@ const asCharacters = (all: ReadonlyArray<ReadonlyArray<string>>): Array<string> 
   return ids.size > MAX_DISTINCT_LINES ? null : encoded
 }
 
-const lineHunks = (before: ReadonlyArray<string>, after: ReadonlyArray<string>): Array<Hunk> => {
+export const lineHunks = (before: ReadonlyArray<string>, after: ReadonlyArray<string>): Array<Hunk> => {
   const shorter = Math.min(before.length, after.length)
   let start = 0
   while (start < shorter && before[start] === after[start]) start++

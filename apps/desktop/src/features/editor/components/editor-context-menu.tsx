@@ -10,15 +10,20 @@ import {
   ContextMenuShortcut,
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
+import { historyAt, revertAt, showLineCommit, stageAt } from '@/features/git-editor/commands'
+import { useGitEditor } from '@/features/git-editor/store'
 import { canGoToDefinition, goToDefinitionAtCursor } from '@/features/language-server/extensions'
 import { peekAtCursor } from '@/features/navigation/peek'
 import { findImplementations, findReferences, findTypeDefinition } from '@/features/navigation/places-list'
 import { CommandMenuItem } from '@/features/shortcuts/components/command-menu-item'
 import { copySelection, formatActiveTab, pasteClipboard } from '../utils'
 
-type EditorContextMenuProps = { viewRef: RefObject<EditorView | null>; children: ReactNode }
+type EditorContextMenuProps = { path: string; viewRef: RefObject<EditorView | null>; children: ReactNode }
 
-export const EditorContextMenu = ({ viewRef, children }: EditorContextMenuProps) => {
+export const EditorContextMenu = ({ path, viewRef, children }: EditorContextMenuProps) => {
+  const isInGit = useGitEditor((state) => state.bases[path]?.type === 'known')
+  const setComparing = useGitEditor((state) => state.setComparing)
+
   const [menu, setMenu] = useState({ hasDefinition: false, hasSelection: false, isReadOnly: false })
 
   // As in VS Code, a right-click outside the selection moves the cursor there first.
@@ -84,6 +89,26 @@ export const EditorContextMenu = ({ viewRef, children }: EditorContextMenuProps)
           <Trans>Find Implementations</Trans>
         </CommandMenuItem>
         <ContextMenuSeparator />
+        {isInGit ? (
+          <>
+            <CommandMenuItem command='editor.stageChange' onSelect={withView(stageAt)}>
+              {menu.hasSelection ? <Trans>Stage Selected Lines</Trans> : <Trans>Stage Change</Trans>}
+            </CommandMenuItem>
+            <CommandMenuItem command='editor.revertChange' disabled={menu.isReadOnly} onSelect={withView(revertAt)}>
+              {menu.hasSelection ? <Trans>Revert Selected Lines</Trans> : <Trans>Revert Change</Trans>}
+            </CommandMenuItem>
+            <CommandMenuItem command='editor.fileHistory' onSelect={withView(historyAt)}>
+              {menu.hasSelection ? <Trans>History of Selected Lines</Trans> : <Trans>File History</Trans>}
+            </CommandMenuItem>
+            <CommandMenuItem command='editor.showLineCommit' onSelect={withView((view) => void showLineCommit(view))}>
+              <Trans>Commit of This Line</Trans>
+            </CommandMenuItem>
+            <CommandMenuItem command='editor.compareWith' onSelect={() => setComparing(path)}>
+              <Trans>Compare With…</Trans>
+            </CommandMenuItem>
+            <ContextMenuSeparator />
+          </>
+        ) : null}
         <ContextMenuItem
           disabled={!menu.hasSelection || menu.isReadOnly}
           onSelect={withView((view) => copySelection(view, true))}

@@ -4,11 +4,12 @@ import { useSettings } from '@/features/settings/store'
 import type { DropSide } from '@/lib/drop-zones'
 import type { MovedPath } from '@/lib/ipc'
 import { MAX_CLOSED_TABS, MAX_EDITOR_GROUPS, MAX_RECENT_FILES } from './constants'
-import { asKept, asUnpinned, isPreview, placed, withPin } from './tabs'
+import { asKept, asUnpinned, isPreview, movedId, placed, withPin } from './tabs'
 import type {
   CloseRequest,
   ClosedTab,
   DiffTab,
+  DiffVersus,
   DiskChange,
   EditorGroup,
   EditorTab,
@@ -49,6 +50,7 @@ type EditorStore = {
   openBehind: (path: string) => void
   openDiff: (root: string, relativePath: string, options?: OpenOptions) => void
   openCompare: (root: string, relativePath: string, originalPath: string) => void
+  openVersus: (root: string, relativePath: string, versus: DiffVersus, options?: OpenOptions) => void
   openTab: (tab: EditorTab, index?: number) => void
   keepTab: (ref: TabRef) => void
   setPinned: (ref: TabRef, isPinned: boolean) => void
@@ -131,8 +133,10 @@ const retargeted = (tab: EditorTab, moves: ReadonlyArray<MovedPath>): EditorTab 
   const path = movedPath(tab.path, moves)
   if (path === tab.path) return tab
   if (tab.kind === 'file') return { ...tab, id: path, path, name: baseName(path) }
+  // Two versions from the past stay what they were.
+  if (tab.versus?.modified) return tab
   const relative = isInside(tab.root, path) ? relativeTo(tab.root, path) : tab.relativePath
-  return { ...tab, id: `diff:${path}`, path, name: baseName(path), relativePath: relative }
+  return { ...tab, id: movedId(tab, path), path, name: baseName(path), relativePath: relative }
 }
 
 const withChoice = (choices: Record<string, string>, id: string, choice: string | null) => {
@@ -201,7 +205,7 @@ export const useEditor = create<EditorStore>()((set, get) => ({
     const { diffLayout, diffHideWhitespace } = useSettings.getState()
     get().openTab({
       kind: 'diff',
-      id: `compare:${originalPath}`,
+      id: `compare ${originalPath}:${path}`,
       path,
       name: baseName(path),
       root,
@@ -210,6 +214,23 @@ export const useEditor = create<EditorStore>()((set, get) => ({
       hideWhitespace: diffHideWhitespace,
       originalPath
     })
+  },
+  openVersus: (root, relativePath, versus, options) => {
+    const path = joinPath(root, relativePath)
+    const { diffLayout, diffHideWhitespace } = useSettings.getState()
+    const { original, modified } = versus
+    const tab: DiffTab = {
+      kind: 'diff',
+      id: modified ? `commit ${modified.rev}:${path}` : `versus ${original.rev}:${path}`,
+      path,
+      name: baseName(path),
+      root,
+      relativePath,
+      mode: diffLayout,
+      hideWhitespace: diffHideWhitespace,
+      versus
+    }
+    get().openTab(asOpened(tab, options))
   },
   openTab: (tab, index) =>
     set((state) => {

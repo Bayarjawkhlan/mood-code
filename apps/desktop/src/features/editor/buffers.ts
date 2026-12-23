@@ -11,6 +11,7 @@ import { readFileAt, writeFileAt } from '@/features/environments/utils'
 import { baseName, joinPath, movedPath } from '@/features/files/paths'
 import { PLAIN_FORMAT, textOf } from '@/features/files/text'
 import { formatDocument } from '@/features/formatter/utils'
+import { gitInFile } from '@/features/git-editor/extensions'
 import { completionFeatures } from '@/features/language-server/completion-extension'
 import { languageFeatures } from '@/features/language-server/extensions'
 import type { LspRange } from '@/features/language-server/types'
@@ -43,8 +44,9 @@ import { lineChanges, mergeChanges } from './merge'
 import { isRulesFile, readRules, rulesOf, tidyRulesOf } from './rules'
 import { useStatus } from './status'
 import { useEditor } from './store'
+import { movedId } from './tabs'
 import { tidyChanges } from './tidy'
-import type { DiskChange, EditorReveal, EditorTab } from './types'
+import type { DiffSide, DiffVersus, DiskChange, EditorReveal, EditorTab } from './types'
 
 // What a document knows about its file. `saved` is the text the edits started from, null when that is not known;
 // `version` is null while there is no file on disk; `theirs` is the text on disk while a disk change waits for an answer.
@@ -80,6 +82,8 @@ type DiffBuffer = OnDisk & {
   original: string | null
   modified: Text | null
   revision: number
+  // Both sides are from the past, so there is nothing to edit or save.
+  isReadOnly: boolean
 }
 
 // Unsaved text without its editor: of a file that moved, or from before a restart. Its buffer opens with it.
@@ -316,6 +320,15 @@ const changeDoc = (docId: string, changes: ChangeSpec, isUndoable: boolean) => {
   refreshDirty(docId)
 }
 
+// The text on screen, whether a file or a diff shows it. Null when it is not open, or its file is gone.
+export const docOfId = currentDoc
+
+export const isReadOnlyDoc = (docId: string) =>
+  (buffers.get(docId) ?? diffBuffers.get(docId))?.isReadOnly === true || isReadOnlyPath(docId)
+
+// One step in the undo history, wherever the document shows.
+export const editDoc = (docId: string, changes: ChangeSpec) => changeDoc(docId, changes, true)
+
 export type UnsavedText = { tabId: string; path: string; text: string }
 
 // A file edited both in its tab and in its diff counts by its tab.
@@ -410,7 +423,7 @@ export const formatTab = async (tabId: string) => {
   if (!tab) return
   const root = tab.kind === 'diff' ? tab.root : projectRootOf(tab.path)
   const before = currentDoc(tabId)
-  if (isRemotePath(tab.path) || buffers.get(tabId)?.isReadOnly) return
+  if (isRemotePath(tab.path) || fileOf(tabId)?.isReadOnly) return
   if (!root || before === null) return
   const formatted = await formatDocument(root, tab.path, before.toString())
   // Typing during a slow formatter wins over its output.
@@ -620,7 +633,7 @@ export const saveDoc = async (docId: string, mode: SaveMode = 'asked') => {
   const file = fileOf(docId)
   if (!file) return
   if (mode !== 'asked' && !useEditor.getState().dirty[docId] && !untidy.has(docId)) return
-  if (buffers.get(docId)?.isReadOnly) {
+  if (fileOf(docId)?.isReadOnly) {
     toast.info(t`This file is open for reading only.`)
     return
   }
@@ -834,6 +847,7 @@ const baseExtensions = (path: string, isReadOnly: boolean, fontSize: number, wra
   isLarge(path) || !isLanguagePath(path) ? [] : languageFeatures(path, revealRange),
   isLarge(path) ? [] : completionFeatures({ path, project: projectRootOf(path) ?? path, documents: openDocuments }),
   isLarge(path) ? [] : stickyScroll(path),
+  isLarge(path) ? [] : gitInFile(path),
   isReadOnly || isReadOnlyPath(path) ? EditorState.readOnly.of(true) : [],
   comparison.of(comparisonWith(path))
 ]
@@ -976,7 +990,7 @@ export const openDrafts = async () => {
   const { editorFontSize, editorWordWrap } = useSettings.getState()
   const open = async (groupId: string, tab: EditorTab) => {
     if (tab.kind === 'file') await loadBuffer(tab.path, groupId, editorFontSize, editorWordWrap)
-    else await loadDiffBuffer(tab.id, tab.root, tab.relativePath, tab.path, tab.originalPath)
+    else await loadDiffBuffer(tab.id, tab.root, tab.relativePath, tab.path, tab.originalPath, tab.versus)
   }
   for (const docId of [...drafts.keys()]) {
     for (const { id: groupId, tabs } of useEditor.getState().groups) {
@@ -1089,8 +1103,19 @@ const readOrNull = async (path: string) => {
 const fileVersions = async (
   root: string,
   relativePath: string,
-  originalPath: string | undefined
+  originalPath: string | undefined,
+  versus: DiffVersus | undefined
 ): Promise<GitFileVersions> => {
+  if (versus) {
+    const textAt = async ({ rev, name }: DiffSide) =>
+      name === null ? null : (await ipc.gitFileThen(versus.root, rev, name)).text
+    const [original, modified] = await Promise.all([
+      textAt(versus.original),
+      versus.modified ? textAt(versus.modified) : readOrNull(joinPath(root, relativePath))
+    ])
+    if (modified === null || typeof modified === 'object') return { original, modified }
+    return { original, modified: { text: modified, format: PLAIN_FORMAT, version: '' } }
+  }
   if (originalPath === undefined) return ipc.gitFileVersions(root, relativePath)
   const [original, modified] = await Promise.all([readOrNull(originalPath), readOrNull(joinPath(root, relativePath))])
   return { original: original?.text ?? null, modified }
@@ -1107,16 +1132,18 @@ export const loadDiffBuffer = async (
   root: string,
   relativePath: string,
   path: string,
-  originalPath?: string
+  originalPath?: string,
+  versus?: DiffVersus
 ) => {
   const existing = diffBuffers.get(id)
   if (existing) return existing
-  const [versions] = await Promise.all([fileVersions(root, relativePath, originalPath), readRules(path)])
+  const [versions] = await Promise.all([fileVersions(root, relativePath, originalPath, versus), readRules(path)])
   const raced = diffBuffers.get(id)
   if (raced) return raced
   const sides = diffSides(versions)
   const draft = drafts.get(id)
-  const common = { path, theirs: null, saving: null, revision: 0 }
+  const isReadOnly = versus !== undefined && versus.modified !== null
+  const common = { path, theirs: null, saving: null, revision: 0, isReadOnly }
   useStatus.getState().setIndent(id, indentOf(id, path, draft?.doc ?? sides.modified ?? Text.empty))
   if (!draft) {
     const buffer: DiffBuffer = { ...common, ...sides }
@@ -1135,7 +1162,7 @@ export const loadDiffBuffer = async (
 export const diffExtensions = (id: string, fontSize: number, wrap: boolean, showLineNumbers: boolean) => {
   const buffer = diffBuffers.get(id)
   const original = readOnlyExtensions(fontSize, wrap, showLineNumbers)
-  if (!buffer || buffer.modified === null) return { original, modified: original }
+  if (!buffer || buffer.modified === null || buffer.isReadOnly) return { original, modified: original }
   const modified: Extension = [
     viewExtensions(fontSize, wrap, showLineNumbers),
     indentCompartment.of(indentExtension(indentOf(id, buffer.path, buffer.modified))),
@@ -1160,9 +1187,15 @@ export const diffOriginal = (id: string) => {
   return buffer?.original ?? ''
 }
 
-export const reloadDiffIfClean = async (id: string, root: string, relativePath: string, originalPath?: string) => {
+export const reloadDiffIfClean = async (
+  id: string,
+  root: string,
+  relativePath: string,
+  originalPath?: string,
+  versus?: DiffVersus
+) => {
   const buffer = diffBuffers.get(id)
-  if (!buffer) return
+  if (!buffer || buffer.isReadOnly) return
   if (useEditor.getState().dirty[id]) {
     void syncWithDisk(id)
     return
@@ -1170,7 +1203,7 @@ export const reloadDiffIfClean = async (id: string, root: string, relativePath: 
   const { version } = buffer
   let versions: GitFileVersions
   try {
-    versions = await fileVersions(root, relativePath, originalPath)
+    versions = await fileVersions(root, relativePath, originalPath, versus)
   } catch {
     return
   }
@@ -1226,15 +1259,15 @@ export const followMovedFiles = (moves: ReadonlyArray<MovedPath>) => {
   for (const tab of groups.flatMap((group) => group.tabs)) {
     const target = movedPath(tab.path, moves)
     if (target === tab.path || !dirty[tab.id]) continue
-    const to = tab.kind === 'file' ? target : `diff:${target}`
+    const to = movedId(tab, target)
     // An open diff keeps its buffer; anything else opens again from its text.
     moving.set(tab.id, { to, draft: diffBuffers.has(tab.id) ? null : draftOf(tab.id) })
   }
   for (const [id, buffer] of [...diffBuffers]) {
     const target = movedPath(buffer.path, moves)
-    if (target === buffer.path) continue
+    if (target === buffer.path || buffer.isReadOnly) continue
     diffBuffers.delete(id)
-    diffBuffers.set(`diff:${target}`, { ...buffer, path: target })
+    diffBuffers.set(movedId({ kind: 'diff', id, path: buffer.path }, target), { ...buffer, path: target })
   }
   retargetTabs(moves)
   for (const listener of moveFilesListeners) listener(moves)

@@ -9,9 +9,19 @@ import { commitInstanceOf, commitProvider } from '@/features/settings/utils'
 import { repositoryRoot, uncommittedCount } from '@/features/worktrees/folder-branch'
 import { i18n } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
-import type { GitBranch, GitCommitResult, GitDiffSummary, GitStatus, InstanceRef, PrOptions } from '@/lib/ipc'
+import type {
+  GitBranch,
+  GitCommitResult,
+  GitDiffSummary,
+  GitDiscarded,
+  GitFile,
+  GitStatus,
+  InstanceRef,
+  PrOptions
+} from '@/lib/ipc'
 import { useGit } from './store'
 import type { ChangeGroup, ChangedFile, CommitPlan, GitAction, GitChange } from './types'
+import { offerUndo } from './undo'
 
 export const gitChange = (code: string): GitChange => {
   if (code === '??') return 'untracked'
@@ -38,9 +48,15 @@ const letterChange = (letter: string): GitChange => {
   }
 }
 
+const CONFLICT_CODES = new Set(['DD', 'AU', 'UD', 'UA', 'DU', 'AA', 'UU'])
+
+export const isConflict = (file: GitFile) => CONFLICT_CODES.has(file.code)
+
+// Files with conflicts are in neither group: staging one says it is solved.
 export const changedFiles = (status: GitStatus): Record<ChangeGroup, Array<ChangedFile>> => {
   const groups: Record<ChangeGroup, Array<ChangedFile>> = { staged: [], unstaged: [] }
   for (const file of status.files) {
+    if (isConflict(file)) continue
     const [index = ' ', tree = ' '] = file.code
     if (index !== ' ' && index !== '?') {
       groups.staged.push({ path: file.path, letter: index === 'C' ? 'R' : index, change: letterChange(index) })
@@ -127,8 +143,21 @@ export const stagePaths = (root: string, paths: Array<string>) =>
 export const unstagePaths = (root: string, paths: Array<string>) =>
   runFileAction(root, t`Could not unstage`, () => ipc.gitUnstage(root, paths))
 
+const undoDiscard = async (root: string, items: Array<GitDiscarded>) => {
+  const left = await ipc.gitDiscardUndo(root, items)
+  if (left.length > 0) {
+    const names = left.join(', ')
+    toast.info(t`Not undone, because the file changed since: ${names}`)
+  }
+  refreshAll(root)
+}
+
 export const discardPaths = (root: string, paths: Array<string>) =>
-  runFileAction(root, t`Could not discard changes`, () => ipc.gitDiscard(root, paths))
+  runFileAction(root, t`Could not discard changes`, async () => {
+    const items = await ipc.gitDiscard(root, paths)
+    const name = paths[0]?.split('/').pop() ?? ''
+    if (items.length > 0) offerUndo(t`Discarded the changes to ${name}`, () => undoDiscard(root, items))
+  })
 
 type Step = (text: string) => void
 

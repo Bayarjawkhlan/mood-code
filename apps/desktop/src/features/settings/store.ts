@@ -77,6 +77,8 @@ export const DEFAULT_SETTINGS: Settings = {
   autoSave: 'off',
   askBeforeClosing: false,
   languageFeatures: true,
+  editorChangeMarks: true,
+  editorBlame: true,
   iconTheme: 'material',
   customFormatters: [],
   disabledFormatters: [],

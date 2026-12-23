@@ -10,6 +10,7 @@ import {
   P2,
   T0,
   aChange,
+  aCheck,
   aHandIn,
   aJob,
   aWorld,
@@ -491,6 +492,50 @@ describe('an account at its usage limit', () => {
     expect(readyAt(now, [trying(MINUTE), old, through])).toEqual(['b', 'c', 'd'])
     const accountOf = (job: Job) => (job.projectId === P2 ? 'codex:default' : 'claude:default')
     expect(readyAt(T0 + MINUTE, [hit(T0)], { accountOf })).toEqual(['d'])
+  })
+})
+
+describe('an account used beyond what the factory may use', () => {
+  const high = { percent: 88, at: T0 + 3 * HOUR }
+
+  it('starts, reviews and sends back nothing, and lets a running turn finish', () => {
+    const isHigh = { highUsageOf: () => high, highUsageFor: () => high }
+    const failed = { change: aChange(), check: aCheck('failed') }
+    const world = aWorld({
+      ...isHigh,
+      limits: { total: 9, perProject: 9 },
+      commandOf: () => 'pnpm test',
+      jobs: [
+        running('works'),
+        queued('waits', null, { startAt: T0 }),
+        running('broken', { recipe: 'standard', handIn: aHandIn(), ...failed }),
+        running('unread', { recipe: 'standard', handIn: aHandIn(), change: aChange(), check: aCheck() })
+      ],
+      threads: [atWork('works'), ended('broken'), ended('unread')]
+    })
+    expect(viewIn(world, 'works').column).toBe('implementing')
+    expect(viewIn(world, 'waits').reason).toEqual({ kind: 'usageHigh', ...high })
+    expect(viewIn(world, 'broken')).toMatchObject({ group: 'planned', holdsSlot: false, reason: { kind: 'usageHigh' } })
+    expect(viewIn(world, 'unread').reason).toEqual({ kind: 'reviewWaits', at: high.at })
+    expect(stepsOf(world)).toEqual(['due waits'])
+    expect(nextSteps(world).wakeAt).toBe(high.at)
+    const after = { ...world, highUsageOf: () => null, highUsageFor: () => null }
+    expect(stepsOf(after)).toEqual(['due waits', 'start waits', 'sendBack broken', 'review unread'])
+  })
+})
+
+describe('a limit of its own', () => {
+  const over = { overLimitOf: () => 'time' as const }
+
+  it('stops an agent at work, but not one whose question waits for the user', () => {
+    expect(stepsOf(aWorld({ ...over, jobs: [running('a')], threads: [atWork('a')] }))).toEqual(['overLimit a'])
+    const asks = new Map([['t-a', [{ kind: 'question' as const, text: 'Which?', since: T0 }]]])
+    expect(stepsOf(aWorld({ ...over, jobs: [running('a')], threads: [atWork('a')], requests: asks }))).toEqual([])
+  })
+
+  it('takes nothing from work that is handed in and good', () => {
+    const job = running('a', { handIn: aHandIn(), change: aChange() })
+    expect(stepsOf(aWorld({ ...over, jobs: [job], threads: [ended('a')] }))).toEqual(['handedIn a'])
   })
 })
 

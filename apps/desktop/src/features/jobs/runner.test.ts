@@ -688,6 +688,94 @@ describe('moving a running job', () => {
   })
 })
 
+describe('the limits of a job', () => {
+  const limited = (patch: Partial<Job['limits']>) =>
+    queued('a', 1, { limits: { minutes: null, tokens: null, costUsd: null, ...patch } })
+
+  it('stops at its time, keeps the work, and gets the same time again when told to go on', async () => {
+    await begin([limited({ minutes: 60 })])
+    await settle(59 * 60_000)
+    expect(placeOf('a')).toEqual(['implementing', null, null])
+    await settle(2 * 60_000)
+    expect(placeOf('a')).toEqual(['waiting', 'needsYou', 'overLimit'])
+    expect(app.working.size).toBe(0)
+    expect(app.removed).toEqual([])
+    await restart()
+    await settle(60_000)
+    expect(placeOf('a')).toEqual(['waiting', 'needsYou', 'overLimit'])
+    startByHand('a')
+    await settle(50 * 60_000)
+    expect(placeOf('a')).toEqual(['implementing', null, null])
+    await settle(15 * 60_000)
+    expect(placeOf('a')).toEqual(['waiting', 'needsYou', 'overLimit'])
+  })
+
+  it('does not count the hours a question waited', async () => {
+    await begin([limited({ minutes: 60 })])
+    await settle(10 * 60_000)
+    const threadId = threadOfJob('a').id
+    app.sessions.get(threadId)?.({
+      type: 'questionRequested',
+      requestId: 'q1',
+      questions: [{ question: 'Which?', header: 'Which', options: [], multiSelect: false }]
+    } as unknown as SessionEvent)
+    await settle(8 * 60 * 60_000)
+    expect(placeOf('a')).toEqual(['waiting', 'needsYou', 'question'])
+    app.sessions.get(threadId)?.({ type: 'questionResolved', requestId: 'q1', answers: ['This'] } as never)
+    await settle(40 * 60_000)
+    expect(placeOf('a')).toEqual(['implementing', null, null])
+    await settle(15 * 60_000)
+    expect(placeOf('a')).toEqual(['waiting', 'needsYou', 'overLimit'])
+  })
+
+  it('asks for no hand-in once its money is spent', async () => {
+    await begin([limited({ costUsd: 0.1 })])
+    endTurn(threadOfJob('a').id)
+    await settle(30_000)
+    expect(placeOf('a')).toEqual(['waiting', 'needsYou', 'overLimit'])
+    expect(sentTo('a')).toHaveLength(1)
+  })
+})
+
+describe('an account that is nearly used up', () => {
+  const useUp = (usedFraction: number, resetsAt: number | null) =>
+    useProviders.setState({
+      usage: {
+        'claude:default': {
+          windows: [{ kind: 'fiveHour', usedFraction, resetsAt }],
+          fetchedAt: Date.now(),
+          status: 'fresh'
+        }
+      }
+    })
+
+  afterEach(() => useProviders.setState({ usage: {} }))
+
+  it('gets no new job until the reset, then goes on by itself', async () => {
+    useUp(0.85, Date.now() + 2 * 60 * 60_000)
+    await begin([queued('a')])
+    expect(placeOf('a')).toEqual(['waiting', 'wave', 'usageHigh'])
+    await settle(119 * 60_000)
+    expect(placeOf('a')).toEqual(['waiting', 'wave', 'usageHigh'])
+    await settle(2 * 60_000)
+    expect(placeOf('a')).toEqual(['implementing', null, null])
+  })
+
+  it('also goes on when nobody said when it resets', async () => {
+    useUp(0.99, null)
+    await begin([queued('a')])
+    expect(placeOf('a')).toEqual(['waiting', 'wave', 'usageHigh'])
+    await settle(31 * 60_000)
+    expect(placeOf('a')).toEqual(['implementing', null, null])
+  })
+
+  it('starts below the line the user set', async () => {
+    useUp(0.84, null)
+    await begin([queued('a')])
+    expect(placeOf('a')).toEqual(['implementing', null, null])
+  })
+})
+
 describe('keeping up with the thread', () => {
   it('follows a stop, a message and a settle made outside the board', async () => {
     await begin([queued('a')])

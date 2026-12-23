@@ -1,11 +1,12 @@
 import { create } from 'zustand'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ProjectId, Thread } from '@/features/workspace/types'
-import { isRecord, oneOf, stringOr } from '@/lib/parse'
-import { BOARD_LAYOUTS, CHECKS_AT_ONCE, DEFAULT_LIMITS, MAX_EVENTS } from './constants'
+import { isRecord, numberOr, oneOf, stringOr } from '@/lib/parse'
+import { BOARD_LAYOUTS, CHECKS_AT_ONCE, DEFAULT_LIMITS, MAX_EVENTS, USAGE_STOP } from './constants'
 import type { FactoryState } from './engine'
 import type { Overlap } from './overlaps'
 import {
+  clampTo,
   markInterrupted,
   parseBreakdown,
   parseChecksAtOnce,
@@ -40,6 +41,8 @@ type JobsStore = {
   jobs: Array<Job>
   isPaused: boolean
   limits: FactoryLimits
+  // In percent of an account's usage window. Above it nothing new starts there.
+  usageStopAt: number
   layout: BoardLayout
   // Shows the threads that are not jobs on the board too.
   showsThreads: boolean
@@ -73,6 +76,7 @@ type JobsStore = {
   remove: (ids: ReadonlySet<string>) => void
   setPaused: (isPaused: boolean) => void
   setLimits: (limits: Partial<FactoryLimits>) => void
+  setUsageStopAt: (usageStopAt: number) => void
   setChecksAtOnce: (checksAtOnce: number) => void
   setCheck: (projectId: ProjectId, check: ProjectCheck | null) => void
   setRecipes: (recipes: Array<Recipe>) => void
@@ -95,6 +99,7 @@ export const useJobs = create<JobsStore>()((set) => ({
   jobs: [],
   isPaused: false,
   limits: DEFAULT_LIMITS,
+  usageStopAt: USAGE_STOP.usual,
   layout: 'board',
   showsThreads: false,
   lastProjectId: null,
@@ -131,6 +136,7 @@ export const useJobs = create<JobsStore>()((set) => ({
       openJobId: state.openJobId !== null && ids.has(state.openJobId) ? null : state.openJobId
     })),
   setPaused: (isPaused) => set({ isPaused }),
+  setUsageStopAt: (usageStopAt) => set({ usageStopAt }),
   setLimits: (limits) => set((state) => ({ limits: { ...state.limits, ...limits } })),
   setChecksAtOnce: (checksAtOnce) => set({ checksAtOnce }),
   setCheck: (projectId, check) =>
@@ -203,6 +209,7 @@ export const PERSISTED_JOB_KEYS = [
   'jobs',
   'isPaused',
   'limits',
+  'usageStopAt',
   'layout',
   'showsThreads',
   'lastProjectId',
@@ -219,13 +226,14 @@ export const PERSISTED_JOB_KEYS = [
 
 export const jobsSnapshot = () => {
   const { views, ...state } = useJobs.getState()
-  const { jobs, isPaused, limits, layout, showsThreads, lastProjectId } = state
+  const { jobs, isPaused, limits, usageStopAt, layout, showsThreads, lastProjectId } = state
   const { recipes, checks, checksAtOnce, breakdown, editor, drafts, landModes, nights, merges } = state
   const working = jobs.flatMap((job) => (views.get(job.id)?.isOpen && job.phase.kind === 'running' ? [job.id] : []))
   return {
     jobs,
     isPaused,
     limits,
+    usageStopAt,
     layout,
     showsThreads,
     lastProjectId,
@@ -256,6 +264,7 @@ export const hydrateJobs = (data: unknown, projectIds: ReadonlyArray<string>, th
     jobs: markInterrupted(jobs, working, threads, now),
     isPaused: data.isPaused === true,
     limits: parseFactoryLimits(isRecord(data.limits) ? data.limits : {}),
+    usageStopAt: clampTo(USAGE_STOP, numberOr(data.usageStopAt, USAGE_STOP.usual)),
     layout: oneOf(data.layout, BOARD_LAYOUTS, 'board'),
     showsThreads: data.showsThreads === true,
     recipes: parseRecipes(data.recipes),

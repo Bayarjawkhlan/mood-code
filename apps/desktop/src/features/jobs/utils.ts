@@ -12,7 +12,7 @@ import type { IssueDetail } from '@/lib/ipc'
 import { boardColumns } from './board'
 import type { DropTarget } from './board'
 import { dropBreakdown } from './breakdown'
-import { DEFAULT_RECIPE, MAX_JOBS, MAX_TITLE_CHARS } from './constants'
+import { DEFAULT_JOB_LIMITS, DEFAULT_RECIPE, MAX_JOBS, MAX_TITLE_CHARS } from './constants'
 import { useJobDialogs } from './dialogs'
 import { blockersOf, nextWave, startWarnings, stuckWhy, wouldLoop } from './engine'
 import { NO_TRIES } from './gate'
@@ -82,6 +82,7 @@ export const emptyDraft = (projectId: ProjectId | null = defaultProjectId()): Jo
   projectId,
   recipe: DEFAULT_RECIPE,
   choice: null,
+  limits: DEFAULT_JOB_LIMITS,
   source: null,
   request: null,
   touches: []
@@ -110,7 +111,7 @@ const jobOf = (draft: JobDraft, order: number, now: number): Job => ({
   startAt: null,
   without: [],
   isDue: false,
-  limits: { minutes: null, tokens: null, costUsd: null },
+  granted: null,
   order,
   phase: { kind: 'pending', at: now },
   startError: null,
@@ -189,6 +190,7 @@ const draftOfJob = (job: Job): JobDraft => ({
   projectId: job.projectId,
   recipe: job.recipe,
   choice: job.choice,
+  limits: job.limits,
   source: job.source,
   request: job.request,
   touches: job.touches

@@ -35,7 +35,7 @@ import { ipc } from '@/lib/ipc'
 import { ChevronDownIcon, FileIcon, FolderIcon, PaperclipIcon, PlusIcon, XIcon } from 'lucide-react'
 import { MAX_CHECKS, MAX_TITLE_CHARS } from '../constants'
 import { useJobs } from '../store'
-import type { Job, JobCheck, JobEditor } from '../types'
+import type { Job, JobCheck, JobEditor, JobLimits } from '../types'
 import { askHow, isEditorDirty, saveJobEditor, startByHand } from '../utils'
 import { ProjectSelect } from './project-select'
 import { RecipeField } from './recipe-field'
@@ -264,6 +264,7 @@ const JobForm = ({ editor }: { editor: JobEditor }) => {
             </p>
           </EditorField>
         ) : null}
+        <LimitsField value={draft.limits} onChange={(limits) => changeDraft({ limits })} />
         <DoneWhenField value={draft.doneWhen} onChange={(doneWhen) => changeDraft({ doneWhen })} />
       </div>
       <DialogFooter className='mx-0 mb-0 shrink-0 border-t border-line px-5 py-3'>
@@ -286,6 +287,66 @@ const JobForm = ({ editor }: { editor: JobEditor }) => {
         )}
       </DialogFooter>
     </div>
+  )
+}
+
+type LimitsFieldProps = { value: JobLimits; onChange: (value: JobLimits) => void }
+
+const LimitsField = ({ value, onChange }: LimitsFieldProps) => {
+  const { t } = useLingui()
+
+  return (
+    <EditorField
+      label={t`Limits`}
+      hint={
+        <Trans>
+          At one of them its agent is stopped, its work is kept and the job waits for you. Tokens and cost are counted
+          after each turn. Empty means no limit.
+        </Trans>
+      }
+    >
+      <div className='flex flex-wrap gap-x-4 gap-y-2'>
+        <LimitInput
+          label={t`Minutes`}
+          value={value.minutes}
+          onChange={(minutes) => onChange({ ...value, minutes: minutes && Math.round(minutes) })}
+        />
+        <LimitInput
+          label={t`US dollars`}
+          value={value.costUsd}
+          onChange={(costUsd) => onChange({ ...value, costUsd })}
+        />
+        <LimitInput
+          label={t`Tokens`}
+          value={value.tokens}
+          onChange={(tokens) => onChange({ ...value, tokens: tokens && Math.round(tokens) })}
+        />
+      </div>
+    </EditorField>
+  )
+}
+
+type LimitInputProps = { label: string; value: number | null; onChange: (value: number | null) => void }
+
+const LimitInput = ({ label, value, onChange }: LimitInputProps) => {
+  // The text is kept beside the number, or a point typed for `2.5` would vanish.
+  const [text, setText] = useState(value === null ? '' : String(value))
+
+  return (
+    <label className='flex items-center gap-2 text-[12.5px] text-fg2'>
+      <Input
+        inputMode='decimal'
+        value={text}
+        onChange={(event) => {
+          const next = event.target.value.replace(',', '.').replace(/[^\d.]/g, '')
+          setText(next)
+          const number = Number(next)
+          onChange(next === '' || !Number.isFinite(number) || number <= 0 ? null : number)
+        }}
+        className='w-24 font-mono text-[12.5px]'
+      />
+      {label}
+    </label>
   )
 }
 

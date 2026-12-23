@@ -22,7 +22,7 @@ import { createThreadWorktree, defaultBase, deleteThreadWorktree, hasHadWorktree
 import { ipc } from '@/lib/ipc'
 import { worksForJob } from './asker'
 import { watchBreakdown } from './breakdown'
-import { LIVE_CHANGES_MS, PULSE_MS, REFRESH_MS } from './constants'
+import { LIVE_CHANGES_MS, PULSE_MS, REFRESH_MS, USAGE_READ_MS } from './constants'
 import { useJobDialogs } from './dialogs'
 import { accountOfThread, boardOf, factoryState, hasHandedIn, jobTree, nextSteps, waitsForPlan } from './engine'
 import type { Board, JobStep, JobsWorld } from './engine'
@@ -31,6 +31,8 @@ import { cancelStale, forgetGateWork, gateWork, pinStart, readChange, takeGateSt
 import { dropHelperThreads, reviewersFor } from './helpers'
 import { whyNotAlone } from './land'
 import { forgetLanes, landRulesOf, landingBase, landingNow, runLanes } from './landing'
+import { highUsage, overLimit, spentOf } from './limits'
+import type { LimitKind } from './limits'
 import { tellAbout } from './notices'
 import {
   changeJob as change,
@@ -114,9 +116,36 @@ const openRequests = (now: number) => {
 
 const accountOf = (job: Job) => {
   const kept = findThread(job.threadId)
-  if (kept) return accountOfThread(kept)
+  return kept ? accountOfThread(kept) : (startChoiceOf(job)?.instanceId ?? null)
+}
+
+const startChoiceOf = (job: Job) => {
   const project = useWorkspace.getState().projects.find((candidate) => candidate.id === job.projectId)
-  return project ? usableChoice(job.choice ?? projectThreadChoice(project, Date.now())).instanceId : null
+  return project ? usableChoice(job.choice ?? projectThreadChoice(project, Date.now())) : null
+}
+
+const highUsageNow = (choice: ModelChoice) => {
+  const usage = useProviders.getState().usage[choice.instanceId]
+  return usage ? highUsage(usage, choice, { stopAt: store().usageStopAt, now: Date.now() }) : null
+}
+
+const usageRead = new Map<string, number>()
+
+// Accounts the factory uses or is about to use. Nobody has the usage page open at night.
+const readUsage = (views: ReadonlyMap<string, JobView>) => {
+  if (store().isPaused) return
+  const now = Date.now()
+  const accounts = new Set(
+    store().jobs.flatMap((job) => {
+      const column = views.get(job.id)?.column
+      return column === 'implementing' || column === 'waiting' ? (accountOf(job) ?? []) : []
+    })
+  )
+  for (const id of accounts) {
+    if (now - (usageRead.get(id) ?? 0) < USAGE_READ_MS) continue
+    usageRead.set(id, now)
+    void useProviders.getState().refreshUsage(id)
+  }
 }
 
 const reviewersOf = (job: Job, recipes: ReadonlyArray<Recipe>) => {
@@ -142,6 +171,12 @@ const worldNow = (): JobsWorld => {
     accountOf,
     recipeOf: (job) => recipeOf(job, recipes),
     commandOf: (job) => (job.projectId === null ? null : (checks[job.projectId]?.command ?? null)),
+    overLimitOf: (job) => overLimit(job, factsOf(job, now) ?? job.facts),
+    highUsageOf: (job) => {
+      const choice = findThread(job.threadId)?.choice ?? startChoiceOf(job)
+      return choice && highUsageNow(choice)
+    },
+    highUsageFor: highUsageNow,
     ...gateWork(),
     landing: landingNow(),
     checksAtOnce,
@@ -428,6 +463,9 @@ type Begin = {
   isByHand: boolean
 }
 
+// By the user's word its agent gets all its rounds, its time and its tokens again.
+const newGrant = (job: Job) => ({ ...freshTries, granted: spentOf(factsOf(job, Date.now()) ?? job.facts) })
+
 const isBusy = (jobId: string) => launching.has(jobId) || boardNow().board.views.get(jobId)?.isOpen === true
 
 // Resolves to whether an agent works on the job now. A start that fails puts the job back where it was.
@@ -445,7 +483,7 @@ const begin = async (jobId: string, { text, event, clearsHandIn, isByHand }: Beg
         startError: null,
         handInAskedAt: null,
         ...(clearsHandIn && outdated(job)),
-        ...(isByHand && freshTries),
+        ...(isByHand && newGrant(job)),
         interruptions: event.kind === 'wentOn' ? job.interruptions : 0,
         startedAt: job.startedAt ?? now,
         endedAt: null
@@ -544,7 +582,7 @@ export const checkAgain = (jobId: string) => {
   change(jobId, (job) => ({
     ...job,
     phase: { kind: 'running', at: Math.min(now, job.handIn?.at ?? now) },
-    ...freshTries,
+    ...newGrant(job),
     change: null,
     check: null,
     review: null,
@@ -679,6 +717,20 @@ export const pauseJob = (jobId: string) => {
       },
       'paused',
       now
+    )
+  )
+  stopAgents(jobId)
+  refreshNow()
+}
+
+const stopAtLimit = (jobId: string, what: LimitKind) => {
+  const now = Date.now()
+  change(jobId, (job) =>
+    withEvent(
+      { ...freezeFacts(job), phase: { kind: 'paused', at: now, why: what }, handInAskedAt: null },
+      'hitLimit',
+      now,
+      what
     )
   )
   stopAgents(jobId)
@@ -899,7 +951,7 @@ const take = (step: JobStep) => {
             phase: { kind: 'running', at: step.at },
             ...(current.handIn && current.handIn.at < step.at && outdated(current)),
             // Written to by the user after it had ended: a new order.
-            ...(current.phase.kind !== 'running' && freshTries),
+            ...(current.phase.kind !== 'running' && newGrant(current)),
             startError: null,
             handInAskedAt: null,
             startedAt: current.startedAt ?? step.at,
@@ -923,6 +975,9 @@ const take = (step: JobStep) => {
       return
     case 'askHandIn':
       if (areAccountsReady()) askOnce(job.id)
+      return
+    case 'overLimit':
+      stopAtLimit(job.id, step.what)
       return
     case 'handedIn':
       markHandedIn(job.id)
@@ -966,6 +1021,29 @@ const overlapsNow = ({ jobs }: Pick<JobsWorld, 'jobs'>, views: ReadonlyMap<strin
   return overlapsOf({ jobs, views, changed })
 }
 
+const askedSince = new Map<string, number>()
+
+// The hours a question waited for the user are not the agent's.
+const forgiveWaiting = (views: ReadonlyMap<string, JobView>) => {
+  const now = Date.now()
+  let hasForgiven = false
+  for (const { id } of store().jobs) {
+    const view = views.get(id)
+    const isAsking = view?.isOpen === true && view.group === 'needsYou'
+    const since = askedSince.get(id)
+    if (isAsking) askedSince.set(id, since ?? now)
+    else if (since !== undefined) {
+      askedSince.delete(id)
+      hasForgiven = true
+      change(id, (job) => {
+        const from = job.granted ?? spentOf(null)
+        return { ...job, granted: { ...from, workedMs: from.workedMs + now - since } }
+      })
+    }
+  }
+  return hasForgiven
+}
+
 let timer: ReturnType<typeof setTimeout> | undefined
 let isRefreshing = false
 let isAskedAgain = false
@@ -984,6 +1062,9 @@ const refreshOnce = () => {
   for (const { projectId, phase } of world.jobs)
     if (projectId !== null && phase.kind !== 'finished' && !isSharedByProject.has(projectId)) learnAboutGit(projectId)
   publish(world, board)
+  // The steps below were worked out with the hours still counted.
+  if (forgiveWaiting(board.views)) return null
+  readUsage(board.views)
   cancelStale(world.jobs, board)
   watchBreakdown()
   void readLive(board.views)
@@ -1046,6 +1127,7 @@ const REFRESHING_KEYS = [
   'jobs',
   'isPaused',
   'limits',
+  'usageStopAt',
   'recipes',
   'checks',
   'checksAtOnce',
@@ -1092,6 +1174,8 @@ export const watchJobs = (saveState: () => Promise<void>) => {
     clearTimeout(timer)
     for (const stop of stops) stop()
     forgetGateWork()
+    askedSince.clear()
+    usageRead.clear()
     forgetLanes()
     stopMentions()
   }

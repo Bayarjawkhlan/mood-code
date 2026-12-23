@@ -1,8 +1,9 @@
 import { plural, t } from '@lingui/core/macro'
 import { ACCESS_OPTIONS } from '@/features/settings/constants'
+import { formatCost } from '@/features/threads/tool-runs'
 import { formatDuration } from '@/features/workspace/utils'
 import { CLOCK, WEEKDAY_DAY, formatClock, formatDate, isSameDay } from '@/lib/dates'
-import { translate } from '@/lib/i18n'
+import { i18n, translate } from '@/lib/i18n'
 import type { Access, JobRisk } from '@/lib/ipc'
 import type { FactoryState, StartWarning } from './engine'
 import type { NotAlone } from './land'
@@ -304,6 +305,23 @@ export const notAloneLabel = (why: NotAlone) => {
   }
 }
 
+const overLimitText = ({ what, limit }: Extract<JobReason, { kind: 'overLimit' }>) => {
+  switch (what) {
+    case 'time': {
+      const time = formatDuration(limit * 60_000)
+      return t`Stopped after ${time}, its time limit. Its work is kept.`
+    }
+    case 'tokens': {
+      const count = limit.toLocaleString(i18n.locale)
+      return t`Stopped after ${count} tokens, its limit. Its work is kept.`
+    }
+    case 'cost': {
+      const cost = formatCost(limit)
+      return t`Stopped after ${cost}, its cost limit. Its work is kept.`
+    }
+  }
+}
+
 export const reasonLabel = (reason: JobReason, now: number): string => {
   switch (reason.kind) {
     case 'startFailed': {
@@ -386,6 +404,13 @@ export const reasonLabel = (reason: JobReason, now: number): string => {
       const when = whenLabel(reason.at, now)
       return t`Usage limit, goes on ${when}`
     }
+    case 'overLimit':
+      return overLimitText(reason)
+    case 'usageHigh': {
+      const { percent } = reason
+      const when = whenLabel(reason.at, now)
+      return t`Waits: ${percent} % of the usage window is used, goes on ${when}`
+    }
     case 'starting':
       return t`Starting…`
     case 'handingIn':
@@ -428,6 +453,10 @@ export const warningLabel = (warning: StartWarning) => {
     }
     case 'accountLimit':
       return t`Its account is at the usage limit, so the agent may stop again right away.`
+    case 'usageHigh': {
+      const { percent } = warning
+      return t`${percent} % of its account’s usage window is used, more than you let the factory use.`
+    }
     case 'full':
       return warning.scope === 'all'
         ? plural(warning.limit, {
@@ -530,6 +559,17 @@ const sentBackLabel = (why: string | null) => {
   }
 }
 
+const hitLimitLabel = (what: string | null) => {
+  switch (what) {
+    case 'tokens':
+      return t`Stopped at its token limit`
+    case 'cost':
+      return t`Stopped at its cost limit`
+    default:
+      return t`Stopped at its time limit`
+  }
+}
+
 export const eventLabel = ({ kind, text }: JobEvent) => {
   switch (kind) {
     case 'created':
@@ -578,6 +618,8 @@ export const eventLabel = ({ kind, text }: JobEvent) => {
       return t`Merged into ${text ?? ''}`
     case 'landStopped':
       return text ?? t`Not merged`
+    case 'hitLimit':
+      return hitLimitLabel(text)
     case 'landUndone':
       return t`Its merge into ${text ?? ''} was undone`
     case 'stopped':

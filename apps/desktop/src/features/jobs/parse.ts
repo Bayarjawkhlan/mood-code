@@ -9,9 +9,9 @@ import {
   BUILT_IN_RECIPES,
   CHECKS_AT_ONCE,
   CHECK_MINUTES,
+  DEFAULT_JOB_LIMITS,
   DEFAULT_LIMITS,
   DEFAULT_RECIPE,
-  DEFAULT_TIME_LIMIT_MINUTES,
   JOB_EVENT_KINDS,
   LAND_MODES,
   LIMIT_RANGE,
@@ -48,6 +48,7 @@ import type {
   JobPlan,
   JobQuote,
   JobSource,
+  JobSpent,
   JobTries,
   JobWork,
   LandMode,
@@ -141,7 +142,7 @@ const parsePhase = (raw: unknown, at: number): JobPhase => {
       return {
         kind: 'paused',
         at: since,
-        why: oneOf(raw.why, ['user', 'interrupted'], 'user')
+        why: oneOf(raw.why, ['user', 'interrupted', 'time', 'tokens', 'cost'], 'user')
       }
     case 'finished':
       return {
@@ -416,13 +417,18 @@ const parseFacts = (raw: unknown): JobFacts | null =>
     : null
 
 const parseLimits = (raw: unknown): JobLimits => {
-  if (!isRecord(raw)) return { minutes: DEFAULT_TIME_LIMIT_MINUTES, tokens: null, costUsd: null }
+  if (!isRecord(raw)) return DEFAULT_JOB_LIMITS
   return {
     minutes: countOr(raw.minutes, null),
     tokens: countOr(raw.tokens, null),
     costUsd: countOr(raw.costUsd, null)
   }
 }
+
+const parseSpent = (raw: unknown): JobSpent | null =>
+  isRecord(raw)
+    ? { workedMs: countOr(raw.workedMs, 0), tokens: countOr(raw.tokens, 0), costUsd: countOr(raw.costUsd, 0) }
+    : null
 
 const parseEvent = (raw: unknown): JobEvent | null => {
   if (!isRecord(raw)) return null
@@ -449,6 +455,7 @@ const parseDraft = (raw: Json, known: Known): JobDraft => {
     projectId: projectId !== null && known.projectIds.has(projectId) ? (projectId as ProjectId) : null,
     recipe: stringOr(raw.recipe, DEFAULT_RECIPE),
     choice: parseChoice(raw.choice),
+    limits: parseLimits(raw.limits),
     source: parseSource(raw.source),
     request: parseAsker(raw.request),
     touches: textsOf(raw.touches).slice(0, MAX_TOUCHES)
@@ -489,7 +496,7 @@ const parseJob = (raw: unknown, known: Known, now: number): Job | null => {
     without: textsOf(raw.without),
     startAt,
     isDue: raw.isDue === true,
-    limits: parseLimits(raw.limits),
+    granted: parseSpent(raw.granted),
     order: numberOr(raw.order, 0),
     phase,
     startError: stringOr(raw.startError, null),

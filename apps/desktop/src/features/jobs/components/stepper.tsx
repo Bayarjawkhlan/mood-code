@@ -8,11 +8,13 @@ type StepperProps = {
   value: number
   min: number
   max: number
+  step?: number
+  unit?: string
   onChange: (value: number) => void
   className?: string
 }
 
-export const Stepper = ({ label, value, min, max, onChange, className }: StepperProps) => {
+export const Stepper = ({ label, value, min, max, step = 1, unit, onChange, className }: StepperProps) => {
   const { t } = useLingui()
 
   return (
@@ -23,19 +25,19 @@ export const Stepper = ({ label, value, min, max, onChange, className }: Stepper
         size='icon-xs'
         aria-label={t`Fewer`}
         disabled={value <= min}
-        onClick={() => onChange(value - 1)}
+        onClick={() => onChange(Math.max(min, value - step))}
       >
         <MinusIcon />
       </Button>
-      <span aria-live='polite' className='w-5 text-center font-mono text-[12px] tabular-nums'>
-        {value}
+      <span aria-live='polite' className={cn('text-center font-mono text-[12px] tabular-nums', unit ? 'w-11' : 'w-5')}>
+        {unit ? `${value} ${unit}` : value}
       </span>
       <Button
         variant='outline'
         size='icon-xs'
         aria-label={t`More`}
         disabled={value >= max}
-        onClick={() => onChange(value + 1)}
+        onClick={() => onChange(Math.min(max, value + step))}
       >
         <PlusIcon />
       </Button>

@@ -15,6 +15,7 @@ import {
 } from './constants'
 import { gateOf, isCheckAllowed } from './gate'
 import type { Gate } from './gate'
+import type { HighUsage, LimitKind } from './limits'
 import { hasStage } from './recipes'
 import type { FactoryLimits, Job, JobGroup, JobReason, JobRequest, JobStage, JobView, Recipe, StuckWhy } from './types'
 
@@ -39,6 +40,10 @@ export type JobsWorld = {
   recipeOf: (job: Job) => Recipe
   // The check the user confirmed for the job's project.
   commandOf: (job: Job) => string | null
+  // The limit of its own that the job has reached, and an account used beyond what the factory may use.
+  overLimitOf: (job: Job) => LimitKind | null
+  highUsageOf: (job: Job) => HighUsage | null
+  highUsageFor: (choice: ModelChoice) => HighUsage | null
   // Jobs whose change is read from Git, or whose check runs, right now.
   looking: ReadonlySet<string>
   checking: ReadonlySet<string>
@@ -294,6 +299,9 @@ const placeAfterThread = (job: Job, thread: Thread, state: TreeState, world: Job
   }
 }
 
+const limitOf = ({ limits }: Job, what: LimitKind) =>
+  (what === 'time' ? limits.minutes : what === 'tokens' ? limits.tokens : limits.costUsd) ?? 0
+
 const landReason = ({ landing, landed }: Job): JobReason | null => {
   if (landed) return { kind: 'landed', target: landed.target }
   if (!landing) return null
@@ -359,6 +367,8 @@ const place = (job: Job, world: JobsWorld, state: TreeState): Placed => {
     case 'paused':
       if (isGone) return needsYou({ kind: 'threadDeleted' })
       if (thread && isPutAway(thread) && !isStopping) return finished('settled')
+      if (phase.why === 'time' || phase.why === 'tokens' || phase.why === 'cost')
+        return { ...needsYou({ kind: 'overLimit', what: phase.why, limit: limitOf(job, phase.why) }), ...stop }
       if (phase.why === 'interrupted' && job.interruptions > 1) return needsYou({ kind: 'interruptedAgain' })
       return {
         ...paused(
@@ -553,8 +563,9 @@ const takeAccount = (capacity: Capacity, job: Job, world: JobsWorld) => {
 const accountReason = (job: Job, world: JobsWorld, { holds }: Capacity): JobReason | null => {
   const account = world.accountOf(job)
   const hold = account === null ? undefined : holds.get(account)
-  if (!hold || ('isFree' in hold && hold.isFree)) return null
-  return { kind: 'accountLimit', at: 'at' in hold ? hold.at : null }
+  if (hold && !('isFree' in hold && hold.isFree)) return { kind: 'accountLimit', at: 'at' in hold ? hold.at : null }
+  const high = world.highUsageOf(job)
+  return high && { kind: 'usageHigh', ...high }
 }
 
 const roomFor = (job: Job, world: JobsWorld, capacity: Capacity): JobReason | null => {
@@ -632,17 +643,17 @@ const admit = (world: JobsWorld, views: Map<string, JobView>, gates: ReadonlyMap
       )
       continue
     }
-    const free = candidates.find(({ instanceId }) => {
-      const hold = holds.get(instanceId)
-      return !hold || ('isFree' in hold && hold.isFree)
+    const free = candidates.find((choice) => {
+      const hold = holds.get(choice.instanceId)
+      return hold ? 'isFree' in hold && hold.isFree : world.highUsageFor(choice) === null
     })
     if (free) {
       reviews.set(job.id, free)
       if (holds.has(free.instanceId)) holds.set(free.instanceId, { isFree: false })
       continue
     }
-    const times = candidates.flatMap(({ instanceId }) => {
-      const hold = holds.get(instanceId)
+    const times = candidates.flatMap((choice) => {
+      const hold = holds.get(choice.instanceId) ?? world.highUsageFor(choice)
       return hold && 'at' in hold ? [hold.at] : []
     })
     say(
@@ -685,9 +696,18 @@ export const boardOf = (world: JobsWorld): Board => {
   for (const job of world.jobs.toSorted(byTurn)) {
     if (isInterrupted(job, views.get(job.id)) && !world.isPaused && roomFor(job, world, capacity) === null) take(job)
   }
+  // A round of fixes is a new start for the account, so it waits too.
+  for (const job of world.jobs) {
+    const view = views.get(job.id)
+    if (gates.get(job.id)?.kind !== 'sendBack' || !view) continue
+    const reason = accountReason(job, world, capacity)
+    if (reason === null) continue
+    views.set(job.id, { ...view, column: 'waiting', group: 'planned', isOpen: false, holdsSlot: false, reason })
+    gates.delete(job.id)
+  }
   for (const job of world.jobs.toSorted(byTurn)) {
     const view = views.get(job.id)
-    if (view?.reason?.kind !== 'accountLimit') continue
+    if (view?.reason?.kind !== 'accountLimit' || job.handIn !== null) continue
     const reason = accountReason(job, world, capacity) ?? roomFor(job, world, capacity)
     if (reason === null) take(job)
     views.set(job.id, { ...view, reason: reason ?? { kind: 'next' } })
@@ -740,6 +760,7 @@ export type JobStep =
   | { type: 'start'; jobId: string }
   | { type: 'goOn'; jobId: string }
   | { type: 'askHandIn'; jobId: string }
+  | { type: 'overLimit'; jobId: string; what: LimitKind }
   | { type: 'handedIn'; jobId: string }
   | { type: 'look'; jobId: string }
   | { type: 'check'; jobId: string }
@@ -772,6 +793,12 @@ const gateStep = (job: Job, world: JobsWorld, board: Board): JobStep | null => {
   }
 }
 
+// Its agent works, or is about to be told to. Neither a check, a review nor an open question is held against it.
+const isAgentsTurn = (view: JobView, state: TreeState, gate: Gate | undefined) =>
+  (state.isOpen && state.request === null) ||
+  gate?.kind === 'sendBack' ||
+  (!state.isOpen && !state.isSettling && view.reason?.kind === 'handingIn')
+
 export type NextSteps = { steps: Array<JobStep>; wakeAt: number | null }
 
 export const nextSteps = (world: JobsWorld, board: Board = boardOf(world)): NextSteps => {
@@ -787,6 +814,7 @@ export const nextSteps = (world: JobsWorld, board: Board = boardOf(world)): Next
     if (state.isSettling) times.push(state.settledAt)
     if (view.reason?.kind === 'stopping') times.push(phase.at + STOP_GRACE_MS)
     if (view.reason?.kind === 'accountLimit' && view.reason.at !== null) times.push(view.reason.at)
+    if (view.reason?.kind === 'usageHigh') times.push(view.reason.at)
     if (view.reason?.kind === 'reviewWaits' && view.reason.at !== null) times.push(view.reason.at)
     if (board.gates.get(job.id)?.kind === 'reviewing' && job.review) times.push(job.review.at + REVIEW_LIMIT_MS + 1)
     if (phase.kind !== 'running' && state.isOpen && view.reason?.kind !== 'stopping') {
@@ -804,6 +832,12 @@ export const nextSteps = (world: JobsWorld, board: Board = boardOf(world)): Next
         jobId: job.id,
         at: Math.max(phase.at, lastPromptAt(state.thread))
       })
+      continue
+    }
+    const over =
+      phase.kind === 'running' && isAgentsTurn(view, state, board.gates.get(job.id)) ? world.overLimitOf(job) : null
+    if (over !== null) {
+      steps.push({ type: 'overLimit', jobId: job.id, what: over })
       continue
     }
     if (phase.kind === 'running' && !state.isOpen && !state.isSettling && state.resumesAt === null) {
@@ -830,7 +864,7 @@ export type StartWarning =
   | Extract<
       JobReason,
       {
-        kind: 'blocked' | 'review' | 'heldBack' | 'full' | 'folderBusy' | 'noProject' | 'accountLimit'
+        kind: 'blocked' | 'review' | 'heldBack' | 'full' | 'folderBusy' | 'noProject' | 'accountLimit' | 'usageHigh'
       }
     >
 
@@ -847,7 +881,8 @@ export const startWarnings = (job: Job, world: JobsWorld, board: Board = boardOf
   }
   const room = roomFor(job, world, capacityOf(world, board.views, { exceptId: job.id }))
   // Trying again is what the user asks for on the job that hit the limit itself.
-  if (room && !(room.kind === 'accountLimit' && job.phase.kind === 'running')) warnings.push(room)
+  const isAboutAccount = room?.kind === 'accountLimit' || room?.kind === 'usageHigh'
+  if (room && !(isAboutAccount && job.phase.kind === 'running')) warnings.push(room)
   return warnings as Array<StartWarning>
 }
 
@@ -905,7 +940,9 @@ export const factoryState = (world: JobsWorld, board: Board): FactoryState => {
   const waiting = world.jobs
     .filter((job) => {
       const view = board.views.get(job.id)
-      return view?.column === 'waiting' && (job.phase.kind === 'queued' || view.reason?.kind === 'accountLimit')
+      const kind = view?.reason?.kind
+      const isHeldByAccount = kind === 'accountLimit' || kind === 'usageHigh'
+      return view?.column === 'waiting' && (job.phase.kind === 'queued' || isHeldByAccount)
     })
     .toSorted(byTurn)
   const [starting] = board.ready

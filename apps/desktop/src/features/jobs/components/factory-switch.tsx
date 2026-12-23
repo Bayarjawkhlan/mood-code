@@ -6,7 +6,7 @@ import { Switch } from '@/components/ui/switch'
 import { useNow } from '@/hooks/use-now'
 import { useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { CHECKS_AT_ONCE, LIMIT_RANGE } from '../constants'
+import { CHECKS_AT_ONCE, LIMIT_RANGE, USAGE_STOP } from '../constants'
 import { factoryLabel } from '../labels'
 import { useJobs } from '../store'
 import { Stepper } from './stepper'
@@ -18,6 +18,8 @@ export const FactorySwitch = () => {
   const setPaused = useJobs((state) => state.setPaused)
   const limits = useJobs((state) => state.limits)
   const setLimits = useJobs((state) => state.setLimits)
+  const usageStopAt = useJobs((state) => state.usageStopAt)
+  const setUsageStopAt = useJobs((state) => state.setUsageStopAt)
   const checksAtOnce = useJobs((state) => state.checksAtOnce)
   const setChecksAtOnce = useJobs((state) => state.setChecksAtOnce)
   const factory = useJobs((state) => state.factory)
@@ -77,6 +79,21 @@ export const FactorySwitch = () => {
         />
         <p className='border-b border-line px-3.5 pt-0.5 pb-3 text-[12px] text-muted-foreground'>
           <Trans>A job that waits for your answer makes room for the next one.</Trans>
+        </p>
+        <Stepper
+          label={t`Stop starting jobs at`}
+          value={usageStopAt}
+          min={USAGE_STOP.min}
+          max={USAGE_STOP.max}
+          step={USAGE_STOP.step}
+          unit='%'
+          className='px-3.5 pt-2.5 pb-1'
+          onChange={setUsageStopAt}
+        />
+        <p className='border-b border-line px-3.5 pb-3 text-[12px] text-muted-foreground'>
+          <Trans>
+            Of an account’s usage window. Running turns finish, and the rest goes on by itself after the reset.
+          </Trans>
         </p>
         <Stepper
           label={t`Checks at once`}

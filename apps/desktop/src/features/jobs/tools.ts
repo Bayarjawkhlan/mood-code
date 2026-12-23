@@ -5,7 +5,7 @@ import type { Thread } from '@/features/workspace/types'
 import type { JobToolName, ThreadToolReply } from '@/lib/ipc'
 import { isAskedBy, touchedBy } from './asker'
 import { takePlan } from './breakdown'
-import { AGENT_JOBS_PENDING, AGENT_JOBS_PER_TURN, DEFAULT_RECIPE } from './constants'
+import { AGENT_JOBS_PENDING, AGENT_JOBS_PER_TURN, DEFAULT_JOB_LIMITS, DEFAULT_RECIPE } from './constants'
 import { waitsForPlan } from './engine'
 import { jobOfReviewer, takeVerdict } from './gatekeeper'
 import { readHandInArgs, readJobArgs, readPlanArgs, readReviewArgs } from './hand-in'
@@ -183,6 +183,7 @@ const create = (caller: Thread, args: Args): ThreadToolReply => {
       projectId,
       recipe: DEFAULT_RECIPE,
       choice: null,
+      limits: DEFAULT_JOB_LIMITS,
       source: { kind: 'agent', threadId: caller.id, title: caller.title },
       request: asked.request ?? null,
       touches: told.files

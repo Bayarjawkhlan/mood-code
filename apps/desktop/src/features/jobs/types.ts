@@ -2,6 +2,7 @@ import type { ModelChoice } from '@/features/models/types'
 import type { ProjectId, PromptImage, PromptRequest } from '@/features/workspace/types'
 import type { CheckInput, GitOperation, JobRisk, LandObstacle } from '@/lib/ipc'
 import type { BOARD_LAYOUTS, BUILT_IN_RECIPES, JOB_COLUMNS, JOB_EVENT_KINDS, LAND_MODES, STAGES } from './constants'
+import type { LimitKind } from './limits'
 
 export type JobColumn = (typeof JOB_COLUMNS)[number]
 
@@ -53,7 +54,7 @@ export type JobSource =
 
 type CloseReason = 'accepted' | 'merged' | 'anotherWay' | 'notNeeded'
 
-type PauseReason = 'user' | 'interrupted'
+type PauseReason = 'user' | 'interrupted' | LimitKind
 
 // What was last asked for, and when. Where the job stands also depends on its thread, so only the engine reads this.
 export type JobPhase =
@@ -210,6 +211,8 @@ export type JobLimits = {
   costUsd: number | null
 }
 
+export type JobSpent = { workedMs: number; tokens: number; costUsd: number }
+
 export type JobFacts = {
   added: number
   removed: number
@@ -248,6 +251,8 @@ export type Job = {
   // Its time came while Mood Code was there to see it, so it can no longer be missed.
   isDue: boolean
   limits: JobLimits
+  // What it had used when the user last told it to go on; its limits count from there.
+  granted: JobSpent | null
   // Its place among the jobs of its group, lowest first.
   order: number
   phase: JobPhase
@@ -324,6 +329,9 @@ export type JobReason =
   | { kind: 'interrupted' }
   | { kind: 'stopping' }
   | { kind: 'limit'; at: number }
+  | { kind: 'overLimit'; what: LimitKind; limit: number }
+  // The account has used more than the user lets the factory use; `percent` is how much.
+  | { kind: 'usageHigh'; percent: number; at: number }
   | { kind: 'starting' }
   | { kind: 'handingIn' }
   | { kind: 'handedIn' }
@@ -389,6 +397,7 @@ export type JobDraft = Pick<
   | 'projectId'
   | 'recipe'
   | 'choice'
+  | 'limits'
   | 'source'
   | 'request'
   | 'touches'

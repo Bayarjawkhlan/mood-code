@@ -82,6 +82,7 @@ export const JOB_EVENT_KINDS = [
   'landed',
   'landStopped',
   'landUndone',
+  'hitLimit',
   'stopped',
   'reopened',
   'finished',
@@ -155,7 +156,14 @@ export const LIVE_CHANGES_MS = 30_000
 // The only agents whose CLI can be started without any way to write.
 export const READ_ONLY_AGENTS = ['claude', 'codex', 'ollama'] as const
 
-export const DEFAULT_TIME_LIMIT_MINUTES = 180
+const DEFAULT_TIME_LIMIT_MINUTES = 180
+
+export const DEFAULT_JOB_LIMITS = { minutes: DEFAULT_TIME_LIMIT_MINUTES, tokens: null, costUsd: null } as const
+
+export const USAGE_STOP = { min: 50, max: 100, step: 5, usual: 85 } as const
+
+// How often the factory reads how much of an account is used.
+export const USAGE_READ_MS = 5 * 60 * 1000
 
 export const APPROVAL_WAIT_MS = 10_000
 

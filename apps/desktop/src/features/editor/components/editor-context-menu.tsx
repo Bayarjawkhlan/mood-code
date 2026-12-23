@@ -1,6 +1,6 @@
 import type { EditorView } from '@codemirror/view'
 import { Trans } from '@lingui/react/macro'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { MouseEvent, ReactNode, RefObject } from 'react'
 import {
   ContextMenu,
@@ -11,6 +11,8 @@ import {
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
 import { canGoToDefinition, goToDefinitionAtCursor } from '@/features/language-server/extensions'
+import { openQuickFixes, organizeImportsIn } from '@/features/language-server/quick-fix'
+import { renameAtCursor } from '@/features/language-server/rename'
 import { peekAtCursor } from '@/features/navigation/peek'
 import { findImplementations, findReferences, findTypeDefinition } from '@/features/navigation/places-list'
 import { CommandMenuItem } from '@/features/shortcuts/components/command-menu-item'
@@ -20,6 +22,7 @@ type EditorContextMenuProps = { viewRef: RefObject<EditorView | null>; children:
 
 export const EditorContextMenu = ({ viewRef, children }: EditorContextMenuProps) => {
   const [menu, setMenu] = useState({ hasDefinition: false, hasSelection: false, isReadOnly: false })
+  const afterCloseRef = useRef<((view: EditorView) => void) | null>(null)
 
   // As in VS Code, a right-click outside the selection moves the cursor there first.
   const handleContextMenu = (event: MouseEvent) => {
@@ -42,12 +45,27 @@ export const EditorContextMenu = ({ viewRef, children }: EditorContextMenuProps)
     if (view) action(view)
   }
 
+  // These open a field of their own, which the menu would take the focus from as it closes.
+  const afterClose = (action: (view: EditorView) => void) => () => {
+    afterCloseRef.current = action
+  }
+
+  const handleCloseAutoFocus = (event: Event) => {
+    const view = viewRef.current
+    const action = afterCloseRef.current
+    afterCloseRef.current = null
+    if (!view || !action) return
+    event.preventDefault()
+    view.focus()
+    action(view)
+  }
+
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild onContextMenu={handleContextMenu}>
         {children}
       </ContextMenuTrigger>
-      <ContextMenuContent className='min-w-56'>
+      <ContextMenuContent className='min-w-56' onCloseAutoFocus={handleCloseAutoFocus}>
         <CommandMenuItem
           command='editor.goToDefinition'
           disabled={!menu.hasDefinition}
@@ -84,6 +102,21 @@ export const EditorContextMenu = ({ viewRef, children }: EditorContextMenuProps)
           <Trans>Find Implementations</Trans>
         </CommandMenuItem>
         <ContextMenuSeparator />
+        <CommandMenuItem
+          command='editor.renameSymbol'
+          disabled={!menu.hasDefinition || menu.isReadOnly}
+          onSelect={afterClose(renameAtCursor)}
+        >
+          <Trans>Rename Symbol</Trans>
+        </CommandMenuItem>
+        <CommandMenuItem
+          command='editor.quickFix'
+          disabled={!menu.hasDefinition || menu.isReadOnly}
+          onSelect={afterClose(openQuickFixes)}
+        >
+          <Trans>Quick Fix</Trans>
+        </CommandMenuItem>
+        <ContextMenuSeparator />
         <ContextMenuItem
           disabled={!menu.hasSelection || menu.isReadOnly}
           onSelect={withView((view) => copySelection(view, true))}
@@ -102,6 +135,13 @@ export const EditorContextMenu = ({ viewRef, children }: EditorContextMenuProps)
         <ContextMenuSeparator />
         <CommandMenuItem command='editor.format' disabled={menu.isReadOnly} onSelect={formatActiveTab}>
           <Trans>Format Document</Trans>
+        </CommandMenuItem>
+        <CommandMenuItem
+          command='editor.organizeImports'
+          disabled={!menu.hasDefinition || menu.isReadOnly}
+          onSelect={withView(organizeImportsIn)}
+        >
+          <Trans>Organize Imports</Trans>
         </CommandMenuItem>
       </ContextMenuContent>
     </ContextMenu>

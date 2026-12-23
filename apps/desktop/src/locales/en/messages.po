@@ -7129,7 +7129,7 @@ msgstr "copy"
 #: src/components/ui/code-block.tsx:113
 #: src/features/bots/components/copy-skill-dialog.tsx:107
 #: src/features/composer/components/composer.tsx:281
-#: src/features/editor/components/editor-context-menu.tsx:95
+#: src/features/editor/components/editor-context-menu.tsx:128
 #: src/features/files/components/file-tree.tsx:327
 #: src/features/files/components/file-tree.tsx:372
 #: src/features/language-server/components/hover-card.tsx:94
@@ -8252,7 +8252,7 @@ msgstr "Customize sidebar…"
 msgid "Customize…"
 msgstr "Customize…"
 
-#: src/features/editor/components/editor-context-menu.tsx:91
+#: src/features/editor/components/editor-context-menu.tsx:124
 #: src/features/files/components/file-tree.tsx:324
 #: src/features/files/components/file-tree.tsx:368
 #: src/features/menu-bar/constants.ts:22
@@ -9998,7 +9998,7 @@ msgstr "Find a symbol"
 msgid "Find all references"
 msgstr "Find all references"
 
-#: src/features/editor/components/editor-context-menu.tsx:77
+#: src/features/editor/components/editor-context-menu.tsx:95
 #: src/features/menu-bar/constants.ts:152
 msgid "Find All References"
 msgstr "Find All References"
@@ -10011,7 +10011,7 @@ msgstr "Find and import sessions from your agent CLIs"
 msgid "Find implementations"
 msgstr "Find implementations"
 
-#: src/features/editor/components/editor-context-menu.tsx:84
+#: src/features/editor/components/editor-context-menu.tsx:102
 #: src/features/menu-bar/constants.ts:153
 msgid "Find Implementations"
 msgstr "Find Implementations"
@@ -10390,7 +10390,7 @@ msgstr "Format a file each time you save it. Each language plugin on the Plugins
 msgid "Format document"
 msgstr "Format document"
 
-#: src/features/editor/components/editor-context-menu.tsx:104
+#: src/features/editor/components/editor-context-menu.tsx:137
 #: src/features/menu-bar/constants.ts:87
 msgid "Format Document"
 msgstr "Format Document"
@@ -10905,7 +10905,7 @@ msgstr "Go to Automations"
 msgid "Go to definition"
 msgstr "Go to definition"
 
-#: src/features/editor/components/editor-context-menu.tsx:56
+#: src/features/editor/components/editor-context-menu.tsx:74
 #: src/features/menu-bar/constants.ts:149
 msgid "Go to Definition"
 msgstr "Go to Definition"
@@ -11012,7 +11012,7 @@ msgstr "Go to Threads"
 msgid "Go to type definition"
 msgstr "Go to type definition"
 
-#: src/features/editor/components/editor-context-menu.tsx:70
+#: src/features/editor/components/editor-context-menu.tsx:88
 #: src/features/menu-bar/constants.ts:150
 msgid "Go to Type Definition"
 msgstr "Go to Type Definition"
@@ -17299,6 +17299,10 @@ msgstr "Order of the bots"
 msgid "Organize imports"
 msgstr "Organize imports"
 
+#: src/features/editor/components/editor-context-menu.tsx:144
+msgid "Organize Imports"
+msgstr "Organize Imports"
+
 #: src/features/settings/constants.ts:908
 msgid "Organize imports on save"
 msgstr "Organize imports on save"
@@ -17523,7 +17527,7 @@ msgstr "Passed to the model that writes commit messages. Leave empty for convent
 msgid "Past 24h"
 msgstr "Past 24h"
 
-#: src/features/editor/components/editor-context-menu.tsx:99
+#: src/features/editor/components/editor-context-menu.tsx:132
 #: src/features/files/components/file-tree.tsx:375
 #: src/features/menu-bar/constants.ts:24
 #: src/features/shortcuts/constants.ts:106
@@ -17628,7 +17632,7 @@ msgstr "PDF"
 msgid "Peek definition"
 msgstr "Peek definition"
 
-#: src/features/editor/components/editor-context-menu.tsx:63
+#: src/features/editor/components/editor-context-menu.tsx:81
 #: src/features/menu-bar/constants.ts:151
 msgid "Peek Definition"
 msgstr "Peek Definition"
@@ -18525,6 +18529,10 @@ msgstr "Quick"
 msgid "Quick fix"
 msgstr "Quick fix"
 
+#: src/features/editor/components/editor-context-menu.tsx:117
+msgid "Quick Fix"
+msgstr "Quick Fix"
+
 #: src/features/language-server/components/action-menu.tsx:104
 #: src/features/language-server/components/action-menu.tsx:109
 msgid "Quick fixes"
@@ -19241,6 +19249,10 @@ msgstr "rename move file path import refactor"
 #: src/features/language-server/rename.tsx:116
 msgid "Rename symbol"
 msgstr "Rename symbol"
+
+#: src/features/editor/components/editor-context-menu.tsx:110
+msgid "Rename Symbol"
+msgstr "Rename Symbol"
 
 #: src/features/bots/components/chat-line.tsx:123
 #: src/features/files/components/file-tree.tsx:338

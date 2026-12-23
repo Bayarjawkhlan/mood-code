@@ -165,8 +165,9 @@ export const stoppersOf = (
   const asking = planned.flatMap(({ job }) => {
     return mayStopToAsk(world.accessOf(job)) && !(how.runsOnAuto && canRunOnAuto(job)) ? [job] : []
   })
-  const [others, own] = [asking.filter((job) => job.textBy !== null), asking.filter((job) => job.textBy === null)]
-  if (own.length > 0) stoppers.push({ kind: 'asksBefore', jobs: own })
+  const usual = asking.filter((job) => job.textBy === null)
+  const others = asking.filter((job) => job.textBy !== null)
+  if (usual.length > 0) stoppers.push({ kind: 'asksBefore', jobs: usual })
   if (others.length > 0) stoppers.push({ kind: 'othersText', jobs: others })
   const planning = planned.flatMap(({ job }) => (world.rulesOf(job).recipe.planAsks && job.plan === null ? [job] : []))
   if (planning.length > 0) stoppers.push({ kind: 'asksPlan', jobs: planning })

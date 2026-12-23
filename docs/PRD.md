@@ -589,11 +589,15 @@ Chromium runtimes. One Tauri app cuts that memory.
   - **Making jobs**: the line at the top of Pending, the editor (description, done when, project, agent, files), a
     pasted list (asks before it makes several), **Make a job** on a thread or a GitHub issue, and `/job` in a composer.
     Make a job on a thread puts that thread itself on the board.
-  - **Moves**: to Waiting asks when it should start (a wave, after certain jobs, a time); to Implementing starts it or
+  - **Moves**: to Waiting asks when it should start: as soon as there is room (the default), in the next wave, after
+    certain jobs, or at a time; to Implementing starts it or
     goes on; back to Waiting pauses it and keeps its work. Stopping a running job always asks, and throwing its work
     away names the files that would be lost. A move never commits, merges, pushes or answers a question. Moves that
     stopped nothing have Undo.
-  - **Waves** count per project: the next one starts when every job of the earlier one is finished by the user. A job
+  - **Start jobs…**: a sheet that queues several cards at once, side by side or in waves of a chosen size, now or at a
+    time. It says how many run at once and names what would hold them up. Cards are picked with ⌘-click, Shift-click or
+    X, or all of Pending is taken.
+  - **Waves** count per project. A new job joins the wave that is open; the next one starts when every job of the earlier one is finished by the user. A job
     that failed or was stopped holds back the ones that need it, with **Go on without it**.
   - **Factory switch**: Running or Paused, how many jobs at once (3 by default, 2 per project), how many checks at once
     (2 by default) and why nothing starts.
@@ -634,12 +638,14 @@ Chromium runtimes. One Tauri app cuts that memory.
     more), and the card names the one that held a job back. Landing branches and merges stay on this Mac.
   - **Merging**: the dialog says how far the branch is behind and whether it conflicts. Mood Code merges the target into
     the job's branch, checks that result again and then moves the target. It leaves a checkout with changes alone and
-    says what is in the way. Merge all ready goes one by one and stops at the first problem. Undo works until something is
+    says what is in the way. Merge all ready goes one by one and stops at the first problem. A merge cut off by a quit is
+    put right at the next start and named on the card, which offers Merge again; Do not merge always holds. Undo works until something is
     pushed or newer work stands on it. A conflict goes to the agent with one click, by a rule once by itself.
   - **In Done**: the job's change file by file with notes on its lines, commits, sub-threads, previews and follow-ups that
     become jobs. Merge, Finish, Ask for changes, Throw away, and a Git menu to commit, push and open the pull request,
-    which names the issue the job came from. A branch goes only when the user ticks it. Git in the shell of a job's agent
-    is set up to refuse a push until the job is finished. That is a guard against habit and no lock: `gh` and OpenCode
+    which names the issue the job came from; the card's menu has the same. A branch goes only when the user ticks it. Git in the shell of a job's agent
+    is set up to refuse a push from the job's own repository until the job is finished; a repository its tests make may
+    push to a folder on this Mac. That is a guard against habit and no lock: `gh` and OpenCode
     are not covered.
   - **Limits**: time (3 hours by default), tokens and cost per job. At one of them the agent stops, its work is kept and
     the job needs the user. The factory starts nothing new on an account that has used 85 % of its usage window
@@ -648,7 +654,8 @@ Chromium runtimes. One Tauri app cuts that memory.
     user, what it cost, why jobs stopped, what was merged and what to do next. When two or more jobs ran and none is left
     to run, a notification says the same.
   - **Keep awake**: a switch in the header, the same setting as in the activity monitor. It also holds the Mac awake for
-    jobs planned within 12 hours, and the header says when the Mac runs on battery.
+    jobs planned within 12 hours, and the header says when the Mac runs on battery. Wherever a later start is picked while
+    it is off, a line says so with a button to turn it on. Nothing turns it on by itself.
   - **How the jobs went**: finished per week, the share that passed first time, time and cost, by recipe and agent.
   - **From issues**: pick issues in the Issues dialog, or from the board's menu, to add them as jobs. The automation
     template **Fill the board from new issues** has an agent write them.

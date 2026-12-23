@@ -24,9 +24,12 @@ a file that was never committed.
 - **Branches move by compare-and-swap** (`git update-ref <ref> <new> <old>`). Merging happens in the job's worktree or
   in one the app keeps for it, never in the owner's checkout. If the target is checked out there, a clean folder gets
   the new files with `git read-tree -m -u`. Anything unclear stops the merge and the card says what is in the way.
-  Nothing there is reset, cleaned, stashed or forced. When Git fails or is cut off halfway, the app ends the move or puts
-  back exactly the files it had written. The card names any it could not put back.
-- **Each step is saved before it is taken.** After a crash the app asks Git where things stand and goes on from there.
+  Nothing there is reset, cleaned, stashed or forced. When Git fails or is cut off halfway, the app puts
+  back exactly the files it had written. A mark in the checkout's Git folder says that it was writing, and until when;
+  without it nothing is put back, and a file changed later stays. The card names any that stayed.
+- **Each step is saved before it is taken.** After a crash the app asks Git where things stand. It puts files right but
+  never finishes a merge the owner had asked for: they are asked again. Only a rule that is still on may start over, with
+  every condition checked anew.
 - **Nothing is pushed without a click.** Pushing and opening or merging a pull request start only from the owner's own
   action. No job, landing rule, bot or automation calls them.
 

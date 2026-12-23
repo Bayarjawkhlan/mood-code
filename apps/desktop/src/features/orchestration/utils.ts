@@ -36,6 +36,7 @@ import {
   editHandoff,
   isRunning,
   notifyNeedsInput,
+  onRedeliver,
   onTurnEnd,
   onTurnStart,
   sendPrompt,
@@ -559,17 +560,25 @@ const isClosedTo = (asker: Thread, projectId: ProjectId) =>
   !useMemory.getState().enabled ||
   !askableProjects(asker).some(({ id, archived }) => id === projectId && archived !== true)
 
-const checkOpenTo = async (asker: Thread, projectId: ProjectId) => {
+// Goes up with every change of the switches or the projects.
+let accessChanges = 0
+
+const checkOpenTo = async (asker: Thread, projectId: ProjectId): Promise<boolean> => {
   if (isClosedTo(asker, projectId) && !closedByRust.has(projectId)) return false
   const project = useWorkspace.getState().projects.find((candidate) => candidate.id === projectId)
   if (!project) return false
+  const before = accessChanges
   const answer = (await accessSaved()) ? await ipc.memoryCheckAsked(project.path).catch(() => null) : null
+  // The answer may be from before a project was closed.
+  if (before !== accessChanges) return checkOpenTo(asker, projectId)
   if (answer?.type === 'open') closedByRust.delete(projectId)
   else closedByRust.add(projectId)
   return !isClosedTo(asker, projectId)
 }
 
-// The answers on their way to a thread, without those of a project that closed since.
+const closedText = (title: string, threadId: string) => `Sub-thread "${title}" (${threadId}): ${CLOSED_ANSWER}`
+
+// Leaves out the answers on their way to a thread whose project closed since.
 const withholdAnswers = (askerId: string) => {
   const asker = findThread(askerId)
   const isHeld = (item: ChatItem): item is ThreadResultItem =>
@@ -583,7 +592,7 @@ const withholdAnswers = (askerId: string) => {
     items.map((item) => {
       if (!isHeld(item)) return item
       const { asks: _closed, ...result } = item
-      return { ...result, status: 'failed', text: `Sub-thread "${item.title}" (${item.threadId}): ${CLOSED_ANSWER}` }
+      return { ...result, status: 'failed', text: closedText(item.title, item.threadId) }
     })
   )
 }
@@ -602,6 +611,7 @@ const closeIfNeeded = async (sub: Thread, asker: Thread, projectId: ProjectId) =
 
 // Runs when a switch of the memory or the list of projects changed.
 const recheckQuestions = () => {
+  accessChanges += 1
   for (const sub of threadsNow()) {
     const asker = sub.asks && sub.parent && findThread(sub.parent.threadId)
     if (!sub.asks || !asker) continue
@@ -1502,24 +1512,25 @@ const addResult = (sub: Thread, parentId: string, text: string, status: ReportSt
 const postResult = async (sub: Thread, status: TurnStatus, awaited: boolean, cutOff = false) => {
   const quiet = quietStops.get(sub.id)
   quietStops.delete(sub.id)
-  const parentId = sub.parent?.threadId ?? ''
-  const asker = sub.asks && findThread(parentId)
-  const isLeftOut = sub.asks !== undefined && asker !== undefined && !(await checkOpenTo(asker, sub.asks.projectId))
-  const parent = findThread(parentId)
+  const parent = sub.parent ? findThread(sub.parent.threadId) : undefined
   if (!parent) return
   const post = await ipc.threadsResult({
     threadId: sub.id,
     title: sub.title,
     outcome: status,
-    report: isLeftOut ? { status: 'failed', summary: CLOSED_ANSWER } : (sub.report ?? null),
+    report: sub.report ?? null,
     cutOff,
-    reply: isLeftOut ? null : finalReply(sub.items),
+    reply: finalReply(sub.items),
     parentRunning: isRunning(parent),
     // Starting Mood Code must not start agents, so what quitting cut off waits for the parent's next turn.
     wake: parent.wakeOnResults !== false && !awaited && quiet === undefined && !cutOff
   })
-  addResult(sub, parent.id, post.text, post.status, awaited || quiet === 'knows')
-  if (post.wake === 'now') deliverPending(parent.id)
+  const isDelivered = awaited || quiet === 'knows'
+  // Last, so a project that closed while the lines above waited counts too.
+  if (sub.asks && !(await checkOpenTo(parent, sub.asks.projectId)))
+    addResult(sub, parent.id, closedText(sub.title, sub.id), 'failed', isDelivered)
+  else addResult(sub, parent.id, post.text, post.status, isDelivered)
+  if (post.wake === 'now' || (sub.asks && post.wake === 'afterTurn')) deliverPending(parent.id)
 }
 
 const tellParent = (sub: Thread, what: string, status: ReportStatus, mayWake: boolean) => {
@@ -1761,6 +1772,7 @@ const postCutOff = () => {
 
 export const watchOrchestration = () => {
   onTurnEnd(handleTurnEnd)
+  onRedeliver(deliverPending)
   onTurnStart((threadId, prompt, turn) => {
     if (withPending([''], prompt) === null) return null
     return withPending(takePending(threadId, turn), prompt)

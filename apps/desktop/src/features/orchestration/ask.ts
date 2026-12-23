@@ -1,5 +1,4 @@
 import { isShared, worksFor } from '@/features/bots/caps'
-import { LIMIT_RESUME_PROMPT } from '@/features/threads/constants'
 import type { ChatItem, Project, Thread, UserItem } from '@/features/workspace/types'
 import { QUESTION_MINUTES } from './constants'
 import { withDescendants } from './lifecycle'
@@ -28,14 +27,7 @@ export const askRefusal = (caller: Thread, threads: ReadonlyArray<Thread>): stri
 export const CLOSED_ANSWER =
   'That project can no longer be asked, so what was found there is left out. Go on without it.'
 
-// Not what Mood Code or another agent sent, so an answer that wakes the asker starts no new count.
-const isTyped = (item: ChatItem): item is UserItem =>
-  item.kind === 'user' &&
-  item.from === undefined &&
-  !item.wake &&
-  !item.handoff &&
-  !item.imported &&
-  item.text !== LIMIT_RESUME_PROMPT
+const isTyped = (item: ChatItem): item is UserItem => item.kind === 'user' && item.typed === true
 
 const isFromAgent = (item: ChatItem): item is UserItem => item.kind === 'user' && item.from !== undefined
 

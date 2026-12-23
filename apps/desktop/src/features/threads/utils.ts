@@ -322,6 +322,7 @@ export const toComposerImages = (prompt: Pick<Prompt, 'images'>): Array<Composer
 
 export const toPrompt = (submission: ComposerSubmission, root: string | null): Prompt => ({
   by: 'owner',
+  typed: true,
   text: replaceAttachmentTokens(submission.text, submission.attachments, (attachment) =>
     attachmentMention(attachment, root)
   ),
@@ -943,6 +944,7 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
             : `${typed.text}\n\n${asEarlierWork(waitsFor.request, draft.text)}`,
           images: typed.images,
           ...(typed.from && { from: typed.from }),
+          ...(typed.typed && { typed: true }),
           ...(isSame ? strictest(typed, waitsFor) : { by: 'owner' })
         }
       : typed
@@ -959,7 +961,8 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
     ...((origin === 'handoff' || draft) && { handoff: true }),
     ...(origin === 'wake' && { wake: true }),
     ...(prompt.request ? { request: prompt.request } : { by: prompt.by }),
-    ...(prompt.from && { from: prompt.from })
+    ...(prompt.from && { from: prompt.from }),
+    ...(prompt.typed && { typed: true })
   }
   const live = liveState(threadId)
   live.stopRequested = false
@@ -1079,7 +1082,19 @@ export const runHere = (threadId: string) => {
   const last = thread.items.findLast((item): item is UserItem => item.kind === 'user')
   useWorkspace.getState().updateThread(threadId, { runsOn: undefined })
   if (thread.projectId !== null) useWorkspace.getState().updateProject(thread.projectId, { lastRunsOn: undefined })
-  if (last) sendOrQueue(threadId, { text: last.text, images: last.images, ...worksForOf(thread.bot, last) })
+  if (last) sendAgain(thread, last)
+}
+
+let redeliver: ((threadId: string) => void) | null = null
+
+// Results whose turn failed unread wait in the thread again, so they go out from there and not from the old prompt.
+export const onRedeliver = (listener: (threadId: string) => void) => {
+  redeliver = listener
+}
+
+const sendAgain = ({ id, bot }: Thread, { text, images, wake, from, typed, ...item }: UserItem) => {
+  if (wake) redeliver?.(id)
+  else sendOrQueue(id, { text, images, ...(from && { from }), ...(typed && { typed }), ...worksForOf(bot, item) })
 }
 
 const isWorktreeFailure = (item: ChatItem) => item.kind === 'notice' && item.action?.kind === 'projectFolder'
@@ -1089,7 +1104,7 @@ const unsentPrompts = (items: ReadonlyArray<ChatItem>) => {
   const last = items.findLastIndex((item) => item.kind !== 'user' && !isWorktreeFailure(item))
   return items.filter((item, index): item is UserItem => {
     const next = items[index + 1]
-    return index > last && item.kind === 'user' && next !== undefined && isWorktreeFailure(next)
+    return index > last && item.kind === 'user' && !item.wake && next !== undefined && isWorktreeFailure(next)
   })
 }
 
@@ -1104,7 +1119,7 @@ export const continueInProjectFolder = (threadId: string) => {
     ...rest,
     items: rest.items.filter((item, at) => at < index || (at > index && !isWorktreeFailure(item)))
   }))
-  sendOrQueue(threadId, { text: last.text, images: last.images, ...worksForOf(thread.bot, last) })
+  sendAgain(thread, last)
 }
 
 // A finished turn's length and cost show on its "Worked for" line instead of a notice.

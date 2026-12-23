@@ -101,7 +101,8 @@ export type PromptRequest = {
 // Another thread's agent wrote the prompt: a sub-thread's task, a message between threads, or a hand-off.
 export type PromptSender = { kind: 'task' | 'message' | 'handoff'; threadId: string; title: string }
 
-type PromptBody = { text: string; images: Array<PromptImage>; from?: PromptSender }
+// `typed`: the owner sent it. Missing on what Mood Code itself writes, which can work for the owner too.
+type PromptBody = { text: string; images: Array<PromptImage>; from?: PromptSender; typed?: true }
 
 // Who a turn works for: the owner, or a request with the most access it gives. Every turn that starts says it, so one
 // that cannot tell gets the lowest access instead of the owner's.

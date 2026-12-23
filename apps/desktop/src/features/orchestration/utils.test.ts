@@ -11,6 +11,7 @@ import { childThreadId } from '@/features/threads/tool-runs'
 import {
   answerApproval,
   closeSession,
+  continueInProjectFolder,
   removeQueued,
   sendPrompt,
   sendQueuedNow,
@@ -49,6 +50,7 @@ const app = vi.hoisted(() => ({
   opened: [] as Array<OpenSessionRequest>,
   checkAsked: vi.fn(),
   setAccess: vi.fn(),
+  onResult: vi.fn(),
   plan: vi.fn(),
   onMerged: null as ((threadIds: ReadonlyArray<string>) => void) | null,
   approve: vi.fn()
@@ -79,7 +81,8 @@ vi.mock('@/lib/ipc', async (original) => {
       Object.fromEntries(paths.map((path) => [path, path.split('/').at(-1)])),
     memoryCheckAsked: (path: string) => app.checkAsked(path) ?? { type: 'open' },
     memorySetAccess: (...args: Array<never>) => app.setAccess(...args) ?? [],
-    threadsResult: (request: SubThreadResultRequest) => ({
+    threadsResult: async (request: SubThreadResultRequest) => ({
+      ...(await app.onResult()),
       text: `${request.title}: ${request.cutOff ? 'cut off' : (request.report?.status ?? request.outcome)}: ${request.reply}`,
       wake: !request.wake ? 'off' : request.parentRunning ? 'afterTurn' : 'now',
       status: request.report?.status ?? (request.outcome === 'done' ? 'completed' : 'failed')
@@ -177,7 +180,7 @@ const start = (threads: Array<Thread>) => {
 }
 
 const runTurn = async (threadId: string, text = 'go') => {
-  sendPrompt(threadId, { text, images: [], by: 'owner' })
+  sendPrompt(threadId, { text, images: [], by: 'owner', typed: true })
   await settle()
 }
 
@@ -205,6 +208,7 @@ beforeEach(() => {
   app.opened.length = 0
   app.checkAsked.mockReset()
   app.setAccess.mockReset()
+  app.onResult.mockReset()
   app.plan.mockReset()
   useMemory.setState(useMemory.getInitialState())
   useSettings.getState().update({ subThreadsMax: 6, subThreadsAutoClose: true, coordinatorsApprove: false })
@@ -509,6 +513,29 @@ describe('project_ask, once the project is closed', () => {
     isLeftOut()
   })
 
+  it('leaves out an answer when a project inside is closed while the result is written', async () => {
+    const id = await ask()
+    say(id, SECRET)
+    app.onResult.mockImplementationOnce(() => {
+      app.checkAsked.mockReturnValue({ type: 'unknown' })
+      useMemory.getState().setProjectShared(inner.id, false)
+    })
+    await endTurn(id)
+    isLeftOut()
+  })
+
+  it('asks Rust again when a project is closed while it answers', async () => {
+    const id = await ask()
+    say(id, SECRET)
+    app.checkAsked.mockImplementationOnce(() => {
+      app.checkAsked.mockReturnValue({ type: 'unknown' })
+      useMemory.getState().setProjectShared(inner.id, false)
+      return { type: 'open' }
+    })
+    await endTurn(id)
+    isLeftOut()
+  })
+
   it('leaves out an answer again when the turn that carried it failed unread', async () => {
     const id = await ask()
     say(id, SECRET)
@@ -520,6 +547,33 @@ describe('project_ask, once the project is closed', () => {
     expect(lastSent('p')).not.toContain('4711')
     expect(lastSent('p')).toContain('no longer be asked')
   })
+
+  it.each([false, true])(
+    'checks again before an answer goes out after a removed worktree (closed: %s)',
+    async (closed) => {
+      for (const goOn of [() => continueInProjectFolder('p'), () => runTurn('p', 'Go on')]) {
+        app.sent.length = 0
+        useMemory.setState(useMemory.getInitialState())
+        const id = await ask()
+        useWorkspace.getState().updateThread('p', { removedWorktree: { base: 'main', branch: 'mood/x' } })
+        say(id, SECRET)
+        await endTurn(id)
+        expect(must('p').items.at(-1)).toMatchObject({ action: { kind: 'projectFolder' } })
+        expect(app.sent.filter(({ threadId }) => threadId === 'p')).toEqual([])
+        if (closed) useMemory.getState().setProjectShared(teka.id, false)
+        await settle()
+        void goOn()
+        useWorkspace.getState().updateThread('p', { removedWorktree: undefined })
+        await settle()
+        if (must('p').turnStartedAt === null) await runTurn('p', 'Go on')
+        const said = lastSent('p').split('4711').length - 1
+        expect(said).toBe(closed ? 0 : 1)
+        expect(lastSent('p').includes('no longer be asked')).toBe(closed)
+        unwatch()
+        for (const session of app.sessions.keys()) void closeSession(session)
+      }
+    }
+  )
 
   it('says the same about a closed project inside as about one that does not exist, and waits for the saved list', async () => {
     await start([aThread('p', { projectId: shop.id, items: [aPrompt('go', { by: 'owner' })] })])

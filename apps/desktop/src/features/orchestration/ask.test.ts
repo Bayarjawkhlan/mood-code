@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LIMIT_RESUME_PROMPT } from '@/features/threads/constants'
+import { requestFrom } from '@/features/bots/caps'
 import type { Thread, UserItem } from '@/features/workspace/types'
 import { pickAsked, questionEndsAt, questionPrompt, questionsAsked } from './ask'
 import { T0, aPrompt, aSub, aThread, link } from './fixtures'
@@ -50,7 +50,8 @@ const asked = (id: string, at: number, patch: Partial<Thread> = {}) =>
   })
 
 describe('questionsAsked', () => {
-  const typed = (at: number, patch: Partial<UserItem> = {}) => aPrompt(`t${at}`, { sentAt: at, by: 'owner', ...patch })
+  const typed = (at: number, patch: Partial<UserItem> = {}) =>
+    aPrompt(`t${at}`, { sentAt: at, by: 'owner', typed: true, ...patch })
 
   it('counts over the whole tree since the last prompt somebody typed', () => {
     const root = aThread('p', { items: [typed(T0), typed(T0 + 10)] })
@@ -77,10 +78,17 @@ describe('questionsAsked', () => {
     })
   })
 
-  it('does not start again for what Mood Code sends', () => {
-    const own = [{ wake: true }, { handoff: true }, { imported: true }, { from: agent }, { text: LIMIT_RESUME_PROMPT }]
-    for (const patch of own as Array<Partial<UserItem>>) {
-      const root = aThread('p', { items: [typed(T0), typed(T0 + 9, patch)] })
+  it('does not start again for what Mood Code, a trigger or somebody on GitHub sends', () => {
+    const own: Array<Partial<UserItem>> = [
+      {},
+      { wake: true },
+      { handoff: true },
+      { from: agent },
+      { by: undefined, request: requestFrom('github', 'mallory', 'supervised') },
+      { by: undefined, request: { ...requestFrom('chat', null, 'full'), asker: 'ownEvent', trigger: 'push' } }
+    ]
+    for (const patch of own) {
+      const root = aThread('p', { items: [typed(T0), aPrompt('sent', { sentAt: T0 + 9, by: 'owner', ...patch })] })
       expect(questionsAsked(root, [root, asked('one', T0 + 1)])).toEqual({ since: T0, count: 1 })
     }
   })
@@ -90,9 +98,9 @@ describe('questionEndsAt', () => {
   it('is ten minutes after an agent asked, and never for what the user asks', () => {
     const running = { turnStartedAt: T0 + 5000 }
     expect(questionEndsAt(asked('a', T0, running))).toBe(T0 + 600_000)
-    const resumed = [aPrompt('q', { from: agent, sentAt: T0 }), aPrompt(LIMIT_RESUME_PROMPT, { sentAt: T0 + 5000 })]
+    const resumed = [aPrompt('q', { from: agent, sentAt: T0 }), aPrompt('go on', { by: 'owner', sentAt: T0 + 5000 })]
     expect(questionEndsAt(asked('a', T0, { ...running, items: resumed }))).toBe(T0 + 600_000)
-    const byUser = [...asked('a', T0).items, aPrompt('more', { by: 'owner', sentAt: T0 + 5000 })]
+    const byUser = [...asked('a', T0).items, aPrompt('more', { by: 'owner', typed: true, sentAt: T0 + 5000 })]
     expect(questionEndsAt(asked('a', T0, { ...running, items: byUser }))).toBeNull()
     expect(questionEndsAt(asked('a', T0))).toBeNull()
     expect(questionEndsAt(aSub('w', { ...running, items: asked('a', T0).items }))).toBeNull()

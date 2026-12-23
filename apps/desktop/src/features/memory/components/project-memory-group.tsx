@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
+import { useProviders } from '@/features/models/store'
 import { SettingsRowFrame } from '@/features/settings/components/settings-card'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
@@ -86,6 +87,10 @@ type SharedDescriptionProps = { project: Project; isShared: boolean }
 const SharedDescription = ({ project, isShared }: SharedDescriptionProps) => {
   const inside = useClosedInside(project.path)
   const names = inside.join(', ')
+  const isAnyPrivate = useMemory((state) => state.privateProjects.length > 0)
+  const hasOpenCode = useProviders((state) =>
+    state.instances.some(({ kind, enabled }) => kind === 'opencode' && enabled)
+  )
   return (
     <div className='flex flex-col gap-1'>
       <p>
@@ -95,11 +100,16 @@ const SharedDescription = ({ project, isShared }: SharedDescriptionProps) => {
           its files on this Mac.
         </Trans>
       </p>
+      {isAnyPrivate && hasOpenCode ? (
+        <p>
+          <Trans>While this is off for any project, OpenCode threads save nothing to memory.</Trans>
+        </p>
+      ) : null}
       {isShared && inside.length > 0 ? (
         <p className='text-foreground'>
           <Trans>
-            Other projects cannot ask about this one now, because its folder also holds a project they cannot read:{' '}
-            {names}.
+            Other projects cannot ask about this one now, because its folder or its Git history also holds a project
+            they cannot read: {names}.
           </Trans>
         </p>
       ) : null}

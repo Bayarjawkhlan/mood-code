@@ -512,13 +512,14 @@ Chromium runtimes. One Tauri app cuts that memory.
   gone, automations, and work for people other than the owner; a bot asks only its own projects. Settings → Projects →
   Memory: **Other projects can read it** (on). Off: other projects do not see it listed, find its notes or ask it, and
   refusals sound as if it did not exist. Its own threads then save to its own notes only, never to About me or Notes, and
-  the curator does the same. A project whose folder holds such a project cannot be asked either; its settings row says
-  which one. The choice belongs to the folder, so it stays when the project is removed and added again. Closing, archiving
-  or removing a project stops the threads that answer about it and leaves out answers not yet delivered. One prompt of the
-  user may lead to 10 questions over all its sub-threads, and one question may take 10 minutes; a line in the thread says
+  the curator does the same. A bot that works in such a project saves nothing in a shared one either. A project whose
+  folder or Git history also holds such a project cannot be asked; its settings row says which one, also when the app no
+  longer lists it. The choice belongs to the folder, so it stays when the project is removed and added again. Closing, archiving
+  or removing a project stops the threads that answer about it and leaves out answers not yet delivered. One prompt the
+  owner typed may lead to 10 questions over all its sub-threads, and one question may take 10 minutes; a line in the thread says
   when a limit was hit. What another project's notes say reaches an agent marked as data. OpenCode shares one tool server
-  between threads, so while a project is closed no OpenCode thread saves to About me or Notes, and a bot on OpenCode gets
-  no memory tools.
+  between threads, so while a project is private no OpenCode thread saves anything, which its settings row says when
+  OpenCode is on. A bot on OpenCode and a thread whose memory is off get no memory tools.
 - **Plugins** (spec `desktop/0057`): the Plugins page lists one language plugin per language and the icon themes as
   cards (logo, what it includes, size, Install or Installed ✓ with ⋯ Details / Remove…, Update with its size), with
   All / Installed (n) / Not installed tabs, search, the Languages / Icon themes / Custom chips and a "Suggested for

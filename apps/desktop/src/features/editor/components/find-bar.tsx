@@ -117,6 +117,10 @@ export const FindBar = ({ view }: { view: EditorView }) => {
         role='search'
         aria-label={t`Find in file`}
         onKeyDown={handleKeyDown}
+        // WebKit takes the focus from the field on a click on a button and gives it to nobody.
+        onMouseDown={(event) => {
+          if (event.target instanceof Element && event.target.closest('button')) event.preventDefault()
+        }}
         className='@container flex items-start gap-1 px-2 py-1.5 font-sans text-[13px] text-foreground'
       >
         {isReadOnly ? null : (

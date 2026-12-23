@@ -15,7 +15,7 @@ src/
   providers/    providers (mod.rs), accounts, usage
   automation/   scheduler, limit_resume
   agents/  bots/  cli_history/  environments/  formatter/  hub/  lsp/  memory/  orchestration/  plugins/  remote/
-  simulators/  skills/  voice/
+  simulators/  skills/  user_plugins/  voice/
 ```
 
 ## Rules
@@ -179,6 +179,14 @@ src/
   (Agent Sync: the check, the plan with diffs, applying an approved plan), `hooks.rs` (Test runs and the hooks turned
   off, in `<data dir>/agent-hub/hooks-off.json`), `mod.rs` (`Hub` state: stored plans, the one-second stat poll that emits
   `hub-changed`; the `hub_*` commands).
+- `user_plugins/`: plugins from a folder or a Git link (spec `desktop/0085`, ADR 0025). `manifest.rs` (the parser with
+  every limit, the grants hash), `paths.rs` (reads that cannot leave a folder), `source.rs` (links, versions, the copy
+  from Git and its hash), `library.rs` (`<data dir>/user-plugins.json`: approvals, reviews, updates; `active()` is the
+  gate everything a plugin does passes), `run.rs` (its command lines, with output and time caps), `serve.rs` (the
+  `mood-plugin` URI scheme and its CSP), `bridge.js` and `base.css` (put into every tool's page), `lockdown.rs` (what
+  WebKit's CSP misses), `host/` (the calls a tool can make: the table with each permission, files, Git, fetch),
+  `storage.rs`, `scaffold.rs` (Create a plugin, from `examples/plugins/`), `mod.rs` (the `user_plugin*` commands and
+  `plugin_host_call`).
 - `voice/`: `models.rs` (the speech model catalog: Whisper on whisper.cpp, Parakeet on ONNX Runtime), `download.rs`
   (one resumable download at a time, its state broadcast as `voice-download`, the hash check), `mod.rs` (the `voice_*`
   commands and on-device transcription with an unload timer).

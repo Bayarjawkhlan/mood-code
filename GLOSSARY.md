@@ -326,4 +326,9 @@ Avoid: built-in skill, system skill.
 
 **Plugin**: something the user installs or removes on the Plugins page: a **language plugin** (a language's formatter,
 plus its errors and warnings in the editor) or an **icon theme** (file and folder icons; Material is built in). Not an
-agent plugin, which belongs to a provider.
+agent plugin, which belongs to a provider. One the user adds from a folder or a Git link is listed under **Your
+plugins**. Avoid: extension, add-on.
+
+**Folder plugin**: a **plugin** read from the user's own folder instead of a copy, so saving a file reloads it.
+
+**Plugin tool**: a page a **plugin** adds as a tab in the right sidebar. In the UI: tool. Avoid: panel, widget.

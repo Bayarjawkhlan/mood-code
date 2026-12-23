@@ -230,8 +230,8 @@ the ACP agents apply the user's own allow rules and have no option to leave them
 
 Every prompt says who it is for (`WorksFor` in `features/workspace/types.ts`): the owner, or a request with its access.
 A bot's prompt without a mark is somebody else's at Supervised (`worksForOf` in `features/bots/caps.ts`), never the
-owner's. Work out what a bot tool may do from that turn (`worksFor`), never from the bot's own access, and pass the
-origin on whenever a turn starts, resumes or wakes another. `session_send` gets it as `own_turn`, `shared` and `limited`: in a
+owner's. What a bot tool may do follows from that turn (`worksFor`), not from the bot's own access, and the origin
+travels on when a turn starts, resumes or wakes another. `session_send` gets it as `own_turn`, `shared` and `limited`: in a
 thread that holds somebody else's prompts, the `<bot>` and Memory blocks leave out the notes, and the memory tools,
 which ask the app before each call in any bot thread (`memory/mcp.rs`, `Gate`), are refused.
 
@@ -244,8 +244,8 @@ owner's approval (`agents/limits.rs`). A session whose `limited` changed is star
 | Claude Code, Ollama | `--strict-mcp-config` and `--setting-sources ""`, and never above `acceptEdits`: `auto` and `bypassPermissions` read everything. Reading a `.env` file is denied everywhere, and every shell command asks when one is in the folder |
 | Others   | Nothing holds them (`Capabilities.limits_reads` is false): refused unless the bot's `open_reads` is on |
 
-A new adapter starts with `limits_reads: false`. Set it only after a run against a scratch file showed that a read, a
-symlink out of the folder and a shell command are all blocked or asked.
+`limits_reads` is true for the adapters where a run against a scratch file showed that a read, a symlink out of the
+folder and a shell command are all blocked or asked.
 
 The thread tools (`orchestration/tools.rs`, specs `desktop/0071` and `desktop/0086`)
 come from the same server when `OpenRequest.threads` is set: the server gets `--threads <port> --thread-token <token>`
@@ -267,7 +267,7 @@ projects use and share their memory. A missing or broken file refuses every call
 from the facts each adapter gives in `agents/approval.rs` when it raises the request. A coordinator may allow only a
 command or file change whose every input field, path and word the app knows and checked, whatever the tool is called;
 everything else is `NotUnderstood` and stays with the user. So do protected files, elevated commands and requests that
-only offer "always". The same facts decide an automation's always-allow rules (`automation/rules.rs`). A new adapter must fill in these facts and make its request ids with `unique_request_id`.
+only offer "always". The same facts decide an automation's always-allow rules (`automation/rules.rs`). Each adapter fills in these facts and makes its request ids with `unique_request_id`.
 
 ## Changing a parser
 

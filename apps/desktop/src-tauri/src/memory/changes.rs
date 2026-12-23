@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use super::vault::{Applied, ChangeKind, LinkEdit, LoggedEdit, ProjectRef, Undo, Vault, is_soul};
+use super::vault::{
+    Applied, ChangeKind, LinkEdit, LoggedEdit, ProjectRef, Undo, Vault, is_soul, mark_of,
+};
 use crate::error::{AppError, AppResult};
 
 const LOG_FILE: &str = ".changes.json";
@@ -121,14 +123,17 @@ impl Vault {
     }
 
     // A thread's memory line keeps its Undo for as long as the thread lives, so the log says whether the note still
-    // reads as that change left it. A change the log never held (a note the user just trashed) passes.
+    // reads as that change left it. A change the log no longer holds has its own mark for that, and one that removed the
+    // note passes while the note is gone.
     pub(super) fn undoable_unlocked(&self, undo: &Undo) -> AppResult<Undo> {
         match self.log().iter().find(|entry| &entry.undo == undo) {
             Some(entry) if !self.can_undo(entry) => Err(AppError::msg(CHANGED_SINCE)),
             Some(entry) => Ok(entry.undoable()),
-            // The old text would go over whatever the owner wrote in the soul since.
-            None if self.rel(&undo.path).is_ok_and(|rel| is_soul(&rel))
-                && self.note_text(&undo.path).is_some() =>
+            // A rename checks the text itself.
+            None if undo.renamed.is_none()
+                && self
+                    .note_text(&self.rel(&undo.path)?)
+                    .is_some_and(|text| undo.left.as_ref() != Some(&mark_of(&text))) =>
             {
                 Err(AppError::msg(CHANGED_SINCE))
             }
@@ -417,6 +422,39 @@ mod tests {
         };
         vault.undo(&trashed).unwrap();
         assert_eq!(vault.soul_text(&project).unwrap(), text);
+    }
+
+    #[test]
+    fn an_undo_without_its_log_entry_only_touches_a_note_nobody_changed() {
+        let (_dir, vault) = vault();
+        let note = add(&vault, "Tabs");
+        let update = vault
+            .update(&note.path, None, "Two spaces.", "2026-12-24")
+            .unwrap();
+        let file = vault.root().join(format!("{}.md", note.path));
+        let written = std::fs::read_to_string(&file).unwrap();
+        let index = vault.index_text("notes/index.md");
+
+        std::fs::write(&file, "Typed by the owner.").unwrap();
+        let from_before = Undo {
+            left: None,
+            ..update.undo.clone()
+        };
+        for undo in [&update.undo, &from_before, &note.undo] {
+            let refused = vault.undo(undo).unwrap_err();
+            assert_eq!(refused.to_string(), CHANGED_SINCE);
+        }
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            "Typed by the owner."
+        );
+        assert_eq!(vault.index_text("notes/index.md"), index);
+
+        std::fs::write(&file, written).unwrap();
+        vault.undo(&update.undo).unwrap();
+        assert!(vault.note_text(&note.path).unwrap().contains("Body."));
+        vault.undo(&note.undo).unwrap();
+        assert!(vault.note_text(&note.path).is_none());
     }
 
     #[test]

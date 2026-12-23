@@ -102,6 +102,18 @@ pub struct Undo {
     pub line_after: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub renamed: Option<Box<Renamed>>,
+    // The mark of the text the change left, for when the log has dropped its entry. Missing on older changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left: Option<String>,
+}
+
+pub(super) fn mark_of(text: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(text.as_bytes());
+    digest[..8]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 // A rename or move: where the note went, how it reads there, and the notes whose links followed it.
@@ -316,6 +328,22 @@ pub fn contains_secret(text: &str) -> bool {
         || text
             .split(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '`'))
             .any(looks_like_key)
+}
+
+static PASSWORD: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    Regex::new(r#"[A-Za-z][A-Za-z0-9+.\-]*://[^\s/:@"'<>`]*:([^\s"'<>`]+)@"#).ok()
+});
+
+// Not `http://localhost:3000/@me`: there the colon starts a port.
+fn has_password(text: &str) -> bool {
+    PASSWORD.as_ref().is_some_and(|pattern| {
+        pattern.captures_iter(text).any(|found| {
+            let after = &found[1];
+            after.split_once(['/', '?', '#']).is_none_or(|(port, _)| {
+                port.is_empty() || !port.chars().all(|c| c.is_ascii_digit())
+            })
+        })
+    })
 }
 
 static LOGIN: LazyLock<Option<Regex>> =
@@ -548,6 +576,12 @@ pub(super) fn check_safe(texts: &[&str]) -> AppResult<()> {
     if texts.iter().any(|text| contains_secret(text)) {
         return Err(AppError::msg(
             "That looks like it contains a key, token or password; memory never stores secrets",
+        ));
+    }
+    if texts.iter().any(|text| has_password(text)) {
+        return Err(AppError::msg(
+            "An address in it holds a login (name:password@), and memory never stores secrets. Leave the name and the \
+             password out of the address and save it again",
         ));
     }
     Ok(())
@@ -952,6 +986,7 @@ impl Vault {
                 line_before: line.clone(),
                 line_after: line,
                 renamed: None,
+                left: Some(mark_of(&after)),
             },
             after: Some(after),
         })
@@ -1036,6 +1071,7 @@ impl Vault {
                 line_before,
                 line_after: Some(line),
                 renamed: None,
+                left: Some(mark_of(&after)),
             },
             after: Some(after),
         })
@@ -1107,6 +1143,7 @@ impl Vault {
                 line_before,
                 line_after: Some(line),
                 renamed: None,
+                left: Some(mark_of(&after)),
             },
             after: Some(after),
         })
@@ -1156,6 +1193,7 @@ impl Vault {
                 line_before,
                 line_after: None,
                 renamed: None,
+                left: None,
             },
             after: None,
         })
@@ -1341,7 +1379,8 @@ impl Vault {
                     .as_ref()
                     .is_none_or(|prefix| note.path.starts_with(prefix.as_str()))
             })
-            .filter_map(|note| {
+            .filter_map(|mut note| {
+                note.label = reach.shown_label(&note.label);
                 let text = self.read(&format!("{}.md", note.path))?;
                 let text = reach.shown(&note.path, &text);
                 let haystack =
@@ -1595,6 +1634,62 @@ mod tests {
                 .add(&Scope::Me, None, "Long", "", &body, "2026-12-07")
                 .is_err()
         );
+    }
+
+    #[test]
+    fn an_address_with_a_password_is_refused_in_every_write() {
+        for held in [
+            "Runs on postgres://shop:plum@db.example.com/shop.",
+            "redis://:plum@cache:6379",
+            "https://me:pl/um@example.com",
+            "[db](mysql://root:p@ss@localhost)",
+        ] {
+            assert!(has_password(held), "{held}");
+        }
+        for fine in [
+            "Clone git@github.com:owner/shop.git or ssh://git@github.com:22/owner/shop",
+            "http://localhost:3000/@me and https://medium.com/@shop",
+            "postgres://db.example.com:5432/shop",
+            "Mail shop@example.com: it answers.",
+            "postgres://<name>:<password>@db.example.com",
+        ] {
+            assert!(!has_password(fine), "{fine}");
+        }
+
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::new(dir.path());
+        let project = ProjectRef::from_path("Shop", "/p/shop").unwrap();
+        let held = "The database is postgres://shop:plum@db.example.com/shop.";
+        let told = |result: AppResult<Applied>| {
+            let error = result.unwrap_err().to_string();
+            assert!(
+                error.contains("Leave the name and the password out"),
+                "{error}"
+            );
+        };
+        told(vault.add(&Scope::Notes, None, "Database", "", held, "2026-12-24"));
+        told(vault.add(&Scope::Notes, None, held, "", "Fine.", "2026-12-24"));
+        let note = vault
+            .add(
+                &Scope::Notes,
+                None,
+                "Database",
+                "",
+                "Postgres.",
+                "2026-12-24",
+            )
+            .unwrap();
+        told(vault.update(&note.path, None, held, "2026-12-24"));
+        let parts = |text: &str| [("what_it_is".to_string(), text.to_string())].into();
+        told(vault.draft_soul(&project, &parts(held), None, "2026-12-24"));
+        vault
+            .draft_soul(&project, &parts("A shop."), None, "2026-12-24")
+            .unwrap();
+        let read = super::super::soul::revision(&vault.soul_text(&project).unwrap());
+        for (text, why) in [(held, "Why"), ("A toy shop.", held)] {
+            told(vault.update_soul(&project, &parts(text), why, Some(&read), "2026-12-24"));
+        }
+        assert!(vault.notes().iter().all(|note| !note.body.contains("plum")));
     }
 
     #[test]

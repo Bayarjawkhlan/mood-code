@@ -19,6 +19,12 @@ const TRANSCRIPT_CHARS: usize = 16_000;
 const NOTES_CHARS: usize = 12_000;
 const TIMEOUT: Duration = Duration::from_secs(120);
 
+const SCOPES: &str = r#"Scopes: "me" holds facts and preferences about the user that apply to every project. "notes" holds decisions and lessons that apply to every project. "project" holds what only applies to this session's project; it does not exist when there is no project."#;
+const SCOPE_NAMES: &str = r#""me" | "notes" | "project""#;
+
+const SCOPES_INSIDE: &str = r#"There is one scope, "project": the notes of this session's project, which keeps its memory to itself. Leave out what is only about the user or holds for every project."#;
+const SCOPE_NAMES_INSIDE: &str = r#""project""#;
+
 const SYSTEM_PROMPT: &str = r#"You are the memory curator of Mood Code, a desktop app for coding agents. You read one finished agent session and decide, very strictly, whether anything in it belongs in a small long-term memory vault. Usually nothing does: answer {"changes": []}.
 
 Save something only when all of these hold:
@@ -29,7 +35,7 @@ Save something only when all of these hold:
 
 Never save secrets (keys, tokens, passwords), personal contact details or code.
 
-Scopes: "me" holds facts and preferences about the user that apply to every project. "notes" holds decisions and lessons that apply to every project. "project" holds what only applies to this session's project; it does not exist when there is no project.
+SCOPES
 
 Make at most 3 changes. Prefer updating an existing note to adding a near-duplicate. When an index is at its cap of 60 entries, merge or remove old notes there instead of adding.
 
@@ -39,7 +45,7 @@ Notes marked [written by the user] are the user's own corrections. Never update,
 
 Reply with JSON only, no prose and no code fence:
 {"changes": [
-  {"action": "add", "scope": "me" | "notes" | "project", "type": "preference" | "decision" | "lesson" | "fact", "title": "...", "label": "...", "body": "...", "related": ["<path of a saved note>"]},
+  {"action": "add", "scope": SCOPE_NAMES, "type": "preference" | "decision" | "lesson" | "fact", "title": "...", "label": "...", "body": "...", "related": ["<path of a saved note>"]},
   {"action": "update", "path": "<path of a saved note>", "label": "...", "body": "<the whole new body>"},
   {"action": "link", "path": "<path of a saved note>", "related": ["<path of a saved note>"]},
   {"action": "remove", "path": "<path of a saved note>"}
@@ -52,16 +58,24 @@ pub struct SoulChange {
     pub parts: Parts,
 }
 
-pub fn system_prompt(has_soul: bool) -> String {
+pub fn system_prompt(has_soul: bool, stays_inside: bool) -> String {
+    let (scopes, names) = if stays_inside {
+        (SCOPES_INSIDE, SCOPE_NAMES_INSIDE)
+    } else {
+        (SCOPES, SCOPE_NAMES)
+    };
+    let prompt = SYSTEM_PROMPT
+        .replace("SCOPE_NAMES", names)
+        .replace("SCOPES", scopes);
     if !has_soul {
-        return SYSTEM_PROMPT.to_string();
+        return prompt;
     }
     let parts: Vec<String> = soul::PARTS
         .iter()
         .map(|part| format!("- {}: {}.", part.id, part.holds))
         .collect();
     format!(
-        "{SYSTEM_PROMPT}
+        "{prompt}
 
 The project also has a soul: one file that says what the project is, for somebody who does not have it open. It is \
 listed below with the commits and changed files since its last update. The agent of this session did not update \
@@ -93,6 +107,7 @@ fn tail(text: &str, max_chars: usize) -> &str {
 pub fn curator_input(
     vault: &Vault,
     project: Option<&ProjectRef>,
+    stays_inside: bool,
     evidence: Option<&Evidence>,
     transcript: &str,
 ) -> String {
@@ -107,7 +122,8 @@ pub fn curator_input(
     };
     input.push_str("\nIndex sizes (cap 60):\n");
     for (index, count) in vault.index_sizes(project) {
-        if index != "index.md" {
+        let is_shared = index.starts_with("me/") || index.starts_with("notes/");
+        if index != "index.md" && !(stays_inside && is_shared) {
             input.push_str(&format!("- {index}: {count}\n"));
         }
     }
@@ -116,8 +132,7 @@ pub fn curator_input(
         .into_iter()
         .filter(|note| !is_soul(&note.path))
         .filter(|note| {
-            note.scope == "me"
-                || note.scope == "notes"
+            (!stays_inside && (note.scope == "me" || note.scope == "notes"))
                 || project.is_some_and(|project| project.slug == note.scope)
         })
         .collect();
@@ -328,8 +343,8 @@ mod tests {
 
     #[test]
     fn the_curator_hears_of_the_soul_only_when_there_is_one_to_change() {
-        assert!(!system_prompt(false).contains("soul"));
-        let prompt = system_prompt(true);
+        assert!(!system_prompt(false, false).contains("soul"));
+        let prompt = system_prompt(true, false);
         for words in [
             soul::CORE,
             soul::NOT_CORE,
@@ -365,7 +380,7 @@ mod tests {
             )
             .unwrap();
         let transcript = format!("{}User: always use pnpm here", "x".repeat(TRANSCRIPT_CHARS));
-        let input = curator_input(&vault, Some(&project), None, &transcript);
+        let input = curator_input(&vault, Some(&project), false, None, &transcript);
         assert!(input.contains("Project: Mood Code"));
         assert!(input.contains("- me/index.md: 1"));
         assert!(input.contains("- mood-code/notes/index.md: 0"));
@@ -387,11 +402,27 @@ mod tests {
                 "2026-12-10",
             )
             .unwrap();
-        let marked = curator_input(&vault, Some(&project), None, "User: hi");
+        let marked = curator_input(&vault, Some(&project), false, None, "User: hi");
         assert!(marked.contains("### me/coffee (How I take coffee) [written by the user]\n"));
         assert!(input.ends_with("User: always use pnpm here\n"));
         assert!(input.chars().count() < TRANSCRIPT_CHARS + 2_000);
-        let global = curator_input(&vault, None, None, "User: hi");
+        let global = curator_input(&vault, None, false, None, "User: hi");
         assert!(global.contains("only the \"me\" and \"notes\" scopes exist"));
+
+        let inside = curator_input(&vault, Some(&project), true, None, "User: hi");
+        assert!(inside.contains("- mood-code/notes/index.md: 0"));
+        assert!(!inside.contains("me/") && !inside.contains("Short answers"));
+    }
+
+    #[test]
+    fn a_project_that_keeps_to_itself_is_offered_no_other_scope() {
+        for has_soul in [false, true] {
+            let open = system_prompt(has_soul, false);
+            assert!(open.contains(SCOPES) && open.contains(&format!("\"scope\": {SCOPE_NAMES}")));
+            let inside = system_prompt(has_soul, true);
+            assert!(inside.contains("\"scope\": \"project\", \"type\""));
+            assert!(!inside.contains("\"me\"") && !inside.contains("\"notes\""));
+            assert!(!inside.contains("SCOPE") && !open.contains("SCOPE"));
+        }
     }
 }

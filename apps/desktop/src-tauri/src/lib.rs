@@ -404,6 +404,7 @@ pub fn run() {
             memory::memory_configure,
             memory::memory_set_access,
             memory::memory_check_asked,
+            memory::memory_closed_inside,
             memory::memory_vault,
             memory::memory_notes,
             memory::memory_project_folders,

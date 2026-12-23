@@ -5,8 +5,8 @@ use sha2::{Digest, Sha256};
 use super::edit::compose;
 use super::vault::{
     AGENT_SAVED, Applied, ChangeKind, ProjectRef, Scope, USER_NOTE_CHAR_CAP, Undo, Vault,
-    check_safe, front_value, index_line, is_soul, note_body, note_text, one_line, set_line,
-    slugify,
+    check_safe, front_value, index_line, is_soul, mark_of, note_body, note_text, one_line,
+    set_line, slugify,
 };
 use crate::error::{AppError, AppResult};
 
@@ -479,6 +479,7 @@ impl Vault {
                 line_before,
                 line_after: Some(line),
                 renamed: None,
+                left: Some(mark_of(&after)),
             },
             after: Some(after),
         })

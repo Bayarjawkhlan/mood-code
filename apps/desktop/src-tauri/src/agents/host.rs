@@ -794,7 +794,8 @@ impl SessionHost {
             AgentKind::OpenCode => {
                 let server = self.opencode_server(runtime, state.tools.as_ref()).await?;
                 let resume = session.ledger.lock().provider_id.clone();
-                let hides_memory = session.ledger.lock().is_shared;
+                let is_shared = session.ledger.lock().is_shared;
+                let hides_memory = hides_memory(is_shared, state.memory.as_ref());
                 let session_id = match resume {
                     Some(id) => {
                         server.check_session(&id, &state.cwd).await?;
@@ -934,10 +935,13 @@ impl SessionHost {
         self.ensure_live(&session, &mut state).await?;
         let is_command = text.trim_start().starts_with('/');
         let is_shared = session.ledger.lock().is_shared;
+        let hides_memory = hides_memory(is_shared, state.memory.as_ref());
         let with_memory = match (&state.memory, state.memory_due && !is_shared) {
             (Some(memory), true) => {
                 let memory = memory.clone();
-                let block = blocking(move || Ok(memory.block())).await?;
+                // Mood Code cannot see whether these start its memory server.
+                let names_files = matches!(kind, acp_kinds!());
+                let block = blocking(move || Ok(memory.block(names_files))).await?;
                 memory::with_block(block.as_deref(), text)
             }
             _ => None,
@@ -966,10 +970,10 @@ impl SessionHost {
                 session_id,
                 applied,
             }) => {
-                let wanted = (options.access, options.extra_dirs.clone(), is_shared);
+                let wanted = (options.access, options.extra_dirs.clone(), hides_memory);
                 if *applied != wanted {
                     server
-                        .set_permissions(session_id, &cwd, &options, is_shared)
+                        .set_permissions(session_id, &cwd, &options, hides_memory)
                         .await?;
                     *applied = wanted;
                 }
@@ -1586,6 +1590,12 @@ async fn claude_catalog(runtime: &Runtime, fast: bool) -> AppResult<Catalog> {
 
 // An OpenCode server serves every session of its instance, so Mood Code's MCP server joins it when the server starts.
 // A config the instance sets itself wins.
+// Every OpenCode session of an account shares one tool server, which reads each shared project. So a session that others
+// read, or that may read only some projects, does without its memory tools.
+fn hides_memory(is_shared: bool, memory: Option<&SessionMemory>) -> bool {
+    is_shared || memory.is_some_and(|memory| memory.only_projects.is_some())
+}
+
 fn with_opencode_tools(mut runtime: Runtime, tools: Option<&ToolServer>) -> Runtime {
     if let Some(tools) = tools {
         let (name, value) = tools.opencode_env();
@@ -2138,6 +2148,17 @@ mod tests {
             assert_eq!(state.options.access, Access::Supervised);
             assert!(state.options.read_only);
         });
+    }
+
+    #[test]
+    fn a_bot_on_opencode_gets_no_tools_that_read_every_shared_project() {
+        let owners = SessionMemory::default();
+        let bots = SessionMemory {
+            only_projects: Some(vec!["/p/teka".into()]),
+            ..SessionMemory::default()
+        };
+        assert!(!hides_memory(false, Some(&owners)) && !hides_memory(false, None));
+        assert!(hides_memory(false, Some(&bots)) && hides_memory(true, Some(&owners)));
     }
 
     #[test]

@@ -397,6 +397,7 @@ impl Vault {
                     index_links,
                     logged,
                 })),
+                left: None,
             }),
         })
     }

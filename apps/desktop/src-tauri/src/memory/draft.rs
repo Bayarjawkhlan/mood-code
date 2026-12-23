@@ -641,9 +641,12 @@ mod tests {
         let vault = fixture.vault();
         let note = "Server: ssh://app:hunter2@box.example.com";
         let scope = super::super::vault::Scope::Project(project.clone());
-        vault
-            .add(&scope, None, "Box", "", note, "2026-12-23")
+        let kept = vault
+            .add(&scope, None, "Box", "", "Server.", "2026-12-23")
             .unwrap();
+        let file = vault.root().join(format!("{}.md", kept.path));
+        let old = std::fs::read_to_string(&file).unwrap();
+        std::fs::write(&file, old.replace("Server.", note)).unwrap();
         let root = fixture.root().to_string_lossy().into_owned();
         let last = tauri::async_runtime::block_on(commits(&root, &[]));
         let mut found = files_of(&fixture.root());

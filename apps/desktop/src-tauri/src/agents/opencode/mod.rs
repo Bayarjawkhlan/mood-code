@@ -1104,8 +1104,11 @@ pub fn permission_rules(access: Access, extra_dirs: &[String], hides_memory: boo
     }));
     // Its one tool server cannot tell which session calls, so a session that may not read the notes loses the tools.
     if hides_memory {
-        let tools = format!("{}_memory_*", crate::memory::mcp::SERVER_NAME);
-        rules.push(rule(&tools, "*", "deny"));
+        let server = crate::memory::mcp::SERVER_NAME;
+        rules.extend(
+            ["memory_*", "project_soul_*"]
+                .map(|tools| rule(&format!("{server}_{tools}"), "*", "deny")),
+        );
     }
     Value::Array(rules)
 }
@@ -1417,6 +1420,10 @@ mod tests {
         assert_eq!(
             shared[1],
             json!({ "permission": "mood-code_memory_*", "pattern": "*", "action": "deny" })
+        );
+        assert_eq!(
+            shared[2],
+            json!({ "permission": "mood-code_project_soul_*", "pattern": "*", "action": "deny" })
         );
         assert_eq!(full[0]["permission"], "*");
         assert_eq!(

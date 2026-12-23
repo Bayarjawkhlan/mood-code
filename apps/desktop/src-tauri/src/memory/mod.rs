@@ -22,7 +22,7 @@ use crate::error::{AppError, AppResult, blocking};
 use crate::orchestration::ThreadLink;
 use crate::orchestration::tools::{self as thread_tools, HelperRole};
 use crate::providers::Providers;
-pub use access::Access;
+pub use access::{Access, Asked, ClosedFolders, Place};
 pub use block::with_block;
 pub use changes::RecentChange;
 pub use edit::{FolderInput, NoteInput, SavedNote};
@@ -76,6 +76,8 @@ pub struct SessionMemory {
     pub only_projects: Option<Vec<String>>,
     // It answers a question from another project, so it takes no notes.
     pub only_reads: bool,
+    // One server for every session of its agent, which cannot tell in which project a call was made.
+    pub serves_all: bool,
 }
 
 fn server_program() -> AppResult<String> {
@@ -174,14 +176,16 @@ impl SessionMemory {
         Self {
             vault: self.vault.clone(),
             access: self.access.clone(),
+            serves_all: true,
             ..Self::default()
         }
     }
 
-    pub fn block(&self) -> Option<String> {
+    // `names_files`: for an agent that may start without the memory tools, which then reads the files.
+    pub fn block(&self, names_files: bool) -> Option<String> {
         let vault = Vault::new(&self.vault);
         match access::Reach::load(&vault, self) {
-            Ok(reach) => block::memory_block(&vault, self.project.as_ref(), &reach),
+            Ok(reach) => block::memory_block(&vault, self.project.as_ref(), &reach, names_files),
             Err(error) => {
                 eprintln!("This turn starts without memory: {error}");
                 None
@@ -427,14 +431,25 @@ pub async fn memory_configure(
 }
 
 #[tauri::command]
-pub async fn memory_set_access(app: AppHandle, access: Access) -> AppResult<()> {
+pub async fn memory_set_access(
+    app: AppHandle,
+    access: Access,
+    closed: ClosedFolders,
+) -> AppResult<Vec<Place>> {
     let file = access_file(&app)?;
-    blocking(move || access::save(&file, &access)).await
+    blocking(move || access::save_all(&file, access, &closed)).await
 }
 
 #[tauri::command]
-pub async fn memory_check_asked(app: AppHandle, project: ProjectInput) -> AppResult<()> {
-    check_asked(&app, &project).await
+pub async fn memory_check_asked(app: AppHandle, path: String) -> AppResult<Asked> {
+    let file = access_file(&app)?;
+    blocking(move || access::asked(&file, &path)).await
+}
+
+#[tauri::command]
+pub async fn memory_closed_inside(app: AppHandle, path: String) -> AppResult<Vec<String>> {
+    let file = access_file(&app)?;
+    blocking(move || access::closed_inside(&file, &path)).await
 }
 
 #[tauri::command]
@@ -648,6 +663,9 @@ pub struct CurateRequest {
     pub account: InstanceRef,
     pub model: Option<String>,
     pub project: Option<ProjectInput>,
+    // The folders of the projects a bot's thread works in; its own project is none of them.
+    #[serde(default)]
+    pub works_in: Vec<String>,
     // Where the thread worked. Without it (a project on another computer) the soul is left out.
     pub folder: Option<String>,
     pub transcript: String,
@@ -681,19 +699,30 @@ fn in_session_scope(path: &str, project: Option<&ProjectRef>) -> bool {
     first == "me" || first == "notes" || project.is_some_and(|project| project.slug == first)
 }
 
+// `stays_inside`: the project keeps its memory to itself, so nothing goes to the notes every project reads.
 fn apply_changes(
     vault: &Vault,
     changes: &[vault::Change],
     project: Option<&ProjectRef>,
+    stays_inside: bool,
     today: &str,
 ) -> Vec<Applied> {
+    let is_inside = |path: &str| {
+        in_session_scope(path, project) && !(stays_inside && in_session_scope(path, None))
+    };
     changes
         .iter()
         .filter(|change| match change {
-            vault::Change::Add { .. } => true,
+            vault::Change::Add { scope, .. } => {
+                !stays_inside
+                    || matches!(
+                        vault::Scope::parse(scope, project),
+                        Some(vault::Scope::Project(_))
+                    )
+            }
             vault::Change::Update { path, .. }
             | vault::Change::Link { path, .. }
-            | vault::Change::Remove { path } => in_session_scope(path, project),
+            | vault::Change::Remove { path } => is_inside(path),
         })
         .filter_map(|change| vault.apply(change, project, today).ok())
         .collect()
@@ -714,6 +743,16 @@ pub async fn memory_curate(
         }
         None => None,
     };
+    let stays_inside = {
+        let file = access_file(&app)?;
+        let mut paths = request.works_in;
+        paths.extend(request.project.as_ref().map(|project| project.path.clone()));
+        blocking(move || Ok(access::keeps_to_itself(&file, &paths))).await?
+    };
+    // Every note it could write would be read elsewhere.
+    if stays_inside && project.is_none() {
+        return Ok(Vec::new());
+    }
     let providers = providers.inner().clone();
     let account = request.account.clone();
     let runtime = blocking(move || providers.runtime(&account)).await?;
@@ -724,7 +763,7 @@ pub async fn memory_curate(
         }
         _ => None,
     };
-    let system_prompt = curator::system_prompt(evidence.is_some());
+    let system_prompt = curator::system_prompt(evidence.is_some(), stays_inside);
     let read = evidence.as_ref().map(|evidence| evidence.text.clone());
     let input = {
         let root = root.clone();
@@ -734,6 +773,7 @@ pub async fn memory_curate(
             Ok(curator::curator_input(
                 &Vault::new(root),
                 project.as_ref(),
+                stays_inside,
                 evidence.as_ref(),
                 &transcript,
             ))
@@ -746,7 +786,13 @@ pub async fn memory_curate(
     let thread_id = request.thread_id;
     blocking(move || {
         let vault = Vault::new(&root);
-        let mut applied = apply_changes(&vault, &changes, project.as_ref(), &mcp::today());
+        let mut applied = apply_changes(
+            &vault,
+            &changes,
+            project.as_ref(),
+            stays_inside,
+            &mcp::today(),
+        );
         if let (Some(project), Some(read)) = (&project, &read) {
             applied.extend(apply_soul(
                 &vault,
@@ -907,6 +953,7 @@ mod tests {
                 "/v",
                 "--access",
                 "/v/memory-access.json",
+                "--serves-all",
                 "--simulators",
                 "/data"
             ])
@@ -1014,19 +1061,81 @@ mod tests {
              Assistant: It sounds lovely. Anything else?\n\nUser: No, that's all.",
         ];
         for transcript in transcripts {
-            let input = curator::curator_input(&vault, project.as_ref(), None, transcript);
+            let input = curator::curator_input(&vault, project.as_ref(), false, None, transcript);
             let raw = tauri::async_runtime::block_on(curator::run(
                 &runtime,
                 None,
-                &curator::system_prompt(false),
+                &curator::system_prompt(false, false),
                 &input,
             ))
             .unwrap();
             println!("raw: {raw}");
             let changes = curator::parse_changes(&raw).unwrap();
-            let applied = apply_changes(&vault, &changes, project.as_ref(), &mcp::today());
+            let applied = apply_changes(&vault, &changes, project.as_ref(), false, &mcp::today());
             println!("applied: {applied:?}");
         }
+    }
+
+    #[test]
+    fn nothing_the_curator_learns_leaves_a_project_that_keeps_to_itself() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::new(dir.path());
+        let client = ProjectRef::from_path("Client", "/p/client").unwrap();
+        let shared = vault
+            .add(&vault::Scope::Me, None, "Tone", "", "Plain.", "2026-12-07")
+            .unwrap();
+        let own = vault
+            .add(
+                &vault::Scope::Project(client.clone()),
+                None,
+                "Prices",
+                "",
+                "Old.",
+                "2026-12-07",
+            )
+            .unwrap();
+        let add = |scope: &str| vault::Change::Add {
+            scope: scope.into(),
+            kind: None,
+            title: "Decision".into(),
+            label: String::new(),
+            body: "The client pays 40 per hour.".into(),
+            related: Vec::new(),
+        };
+        let update = |path: &str| vault::Change::Update {
+            path: path.into(),
+            label: None,
+            body: "The client pays 40 per hour.".into(),
+            related: None,
+        };
+        let changes = [
+            add("notes"),
+            add("me"),
+            add("global"),
+            update(&shared.path),
+            vault::Change::Link {
+                path: shared.path.clone(),
+                related: vec![own.path.clone()],
+            },
+            vault::Change::Remove {
+                path: shared.path.clone(),
+            },
+            add("project"),
+            update(&own.path),
+        ];
+        let paths = |stays_inside, project: Option<&ProjectRef>| -> Vec<String> {
+            apply_changes(&vault, &changes, project, stays_inside, "2026-12-07")
+                .into_iter()
+                .map(|applied| applied.path)
+                .collect()
+        };
+        assert_eq!(
+            paths(true, Some(&client)),
+            ["client/notes/2026-12-07-decision", own.path.as_str()]
+        );
+        assert!(vault.note_text(&shared.path).unwrap().contains("Plain."));
+        assert!(paths(true, None).is_empty());
+        assert!(paths(false, Some(&client)).contains(&"notes/2026-12-07-decision".to_string()));
     }
 
     #[test]
@@ -1074,7 +1183,7 @@ mod tests {
                 related: Vec::new(),
             },
         ];
-        let applied = apply_changes(&vault, &changes, Some(&mood), "2026-12-07");
+        let applied = apply_changes(&vault, &changes, Some(&mood), false, "2026-12-07");
         assert_eq!(applied.len(), 1);
         assert_eq!(applied[0].path, "mood-code/notes/2026-12-07-use-pnpm");
         assert!(vault.note_text(&kept.path).is_some());

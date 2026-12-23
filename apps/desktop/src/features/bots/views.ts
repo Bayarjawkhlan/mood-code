@@ -1,5 +1,5 @@
 import type { ChatItem, PromptRequest, Thread, TurnStatus, UserItem } from '@/features/workspace/types'
-import type { Access, Bot, ChannelRequest, Repeat, ScheduleEntry, Trigger, WorkIn } from '@/lib/ipc'
+import type { Access, Bot, BotNotify, ChannelRequest, Repeat, ScheduleEntry, Trigger, WorkIn } from '@/lib/ipc'
 import { HANDLE_MAX_CHARS } from './constants'
 import type { BotProjectPick, ChatFilter, TriggerRun } from './types'
 
@@ -13,6 +13,14 @@ export const botHandle = (name: string) => {
   }
   const trimmed = slug.replace(/^-+|-+$/g, '')
   return trimmed === '' ? 'bot' : trimmed
+}
+
+// The same rule as Rust's `free_handle`, so two bots never get one home folder.
+export const freeHandle = (name: string, taken: ReadonlyArray<string>) => {
+  const base = botHandle(name)
+  let handle = base
+  for (let number = 2; taken.includes(handle); number += 1) handle = `${base}-${number}`
+  return handle
 }
 
 export const defaultHomeFolder = (handle: string) => `~/.mood-code/bots/${handle}`
@@ -260,3 +268,10 @@ export const repoFromInput = (raw: string) => {
   const bare = trimmed.replace(/^(?:https?:\/\/)?github\.com\//i, '')
   return /^[A-Za-z0-9_][A-Za-z0-9_.-]*\/[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(bare) ? bare : null
 }
+
+// A starter trigger is done with once the bot has a real one of that name.
+export const openStarters = (bot: Pick<Bot, 'starterTriggers' | 'triggers'>) =>
+  bot.starterTriggers.filter((starter) => !bot.triggers.some((trigger) => trigger.name === starter.name))
+
+export const wantsNotice = (notify: BotNotify, needsYou: boolean) =>
+  notify === 'all' || (notify === 'needsYou' && needsYou)

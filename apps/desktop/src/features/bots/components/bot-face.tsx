@@ -4,8 +4,8 @@ import { cn } from '@/lib/utils'
 
 const HUES = {
   red: 'var(--ansi-red)',
-  orange: 'color-mix(in oklab, var(--ansi-red) 45%, var(--ansi-yellow))',
-  yellow: 'var(--ansi-yellow)',
+  orange: 'color-mix(in oklch, var(--ansi-red) 45%, var(--ansi-yellow))',
+  yellow: 'light-dark(color-mix(in oklch, var(--ansi-red) 20%, var(--ansi-yellow)), var(--ansi-yellow))',
   green: 'var(--ansi-green)',
   cyan: 'var(--ansi-cyan)',
   blue: 'var(--ansi-blue)',
@@ -13,13 +13,16 @@ const HUES = {
   gray: 'var(--ansi-white)'
 } as const satisfies Record<FaceColor, string>
 
-// Light themes have dark terminal colours, so the skin is mixed towards the page and the ink stays dark in both.
-const faceStyle = (color: FaceColor) =>
-  ({
-    '--skin': `light-dark(color-mix(in oklab, ${HUES[color]} 52%, var(--background)), ${HUES[color]})`,
+// Terminal colours are dark in light themes and near white for grey, so the lightness is set here: ink must read on
+// every skin, and white eyes must read on grey.
+const faceStyle = (color: FaceColor) => {
+  const tone = color === 'gray' ? '0.7 c' : `clamp(${color === 'yellow' ? 0.78 : 0.7}, l, 0.8) clamp(0.1, c, 0.15)`
+  return {
+    '--skin': `oklch(from ${HUES[color]} ${tone} h)`,
     '--ink': 'light-dark(var(--foreground), var(--background))',
     '--paper': 'light-dark(var(--background), var(--foreground))'
-  }) as CSSProperties
+  } as CSSProperties
+}
 
 const Body = ({ d }: { d: string }) => <path d={d} className='fill-(--skin)' />
 
@@ -51,17 +54,24 @@ const DRAWINGS: Record<FaceCharacter, ReactNode> = {
   ),
   cheery: (
     <>
-      <Body d='M16 1.6l3.6 3 4.6-.6 1.5 4.4 4.3 1.9-1 4.6 2 4.2-3.8 2.8-.6 4.7-4.7.3-3 3.5-4-2.4-4.4 1.6-2.7-3.8-4.6-1 .2-4.7L.8 16.5l2.8-3.7-.7-4.7 4.5-1.5 2-4.3 4.5 1z' />
+      <Body d='M16.0 3.4A4.2 4.2 0 0 1 23.4 5.8A4.2 4.2 0 0 1 28.0 12.1A4.2 4.2 0 0 1 28.0 19.9A4.2 4.2 0 0 1 23.4 26.2A4.2 4.2 0 0 1 16.0 28.6A4.2 4.2 0 0 1 8.6 26.2A4.2 4.2 0 0 1 4.0 19.9A4.2 4.2 0 0 1 4.0 12.1A4.2 4.2 0 0 1 8.6 5.8A4.2 4.2 0 0 1 16.0 3.4z' />
       <Line d='M8.4 13.4q2.2-3 4.4 0M19.2 13.4q2.2-3 4.4 0' />
       <Ink d='M9.3 17.3h13.4a6.7 6.7 0 0 1-13.4 0z' />
     </>
   ),
   sleepy: (
     <>
-      <Body d='M8.5 28a7 7 0 0 1-2-13.7A9.8 9.8 0 0 1 24.5 11.6 8.3 8.3 0 0 1 23.5 28z' />
-      <Line d='M8.3 18h4.6M18 18h4.6' />
-      <Dot x={15.5} y={23.2} r={2} />
-      <Line d='M24.3 2.8h4.2l-4.2 4.6h4.2' width={1.9} />
+      <Body d='M8.5 28.5a7 7 0 0 1-2-13.7A9.8 9.8 0 0 1 24.5 12.1a8.3 8.3 0 0 1-1 16.4z' />
+      <Line d='M8.3 18.5h4.6M18 18.5h4.6' />
+      <Dot x={15.5} y={23.7} r={2} />
+      <path
+        d='M24.5 2.5h4.5l-4.5 5h4.5'
+        fill='none'
+        strokeWidth='2'
+        strokeLinecap='round'
+        strokeLinejoin='round'
+        className='stroke-(--skin)'
+      />
     </>
   ),
   curious: (
@@ -103,19 +113,21 @@ const DRAWINGS: Record<FaceCharacter, ReactNode> = {
   ),
   shy: (
     <>
-      <Body d='M3 28V17.5a13 13 0 0 1 26 0V28z' />
-      <Dot x={13} y={17} r={2.1} />
-      <Dot x={23} y={17} r={2.1} />
-      <Line d='M7.3 21.3h2.4M26 21.3h.6' width={2} />
-      <Line d='M2 28.5h28' width={2.6} />
-      <Ink d='M7 28.5v-2.3a2 2 0 0 1 4 0v2.3zM20.5 28.5v-2.3a2 2 0 0 1 4 0v2.3z' />
+      <Body d='M16 3c7.5 0 12.5 5.2 12.5 13.5 0 9-4.5 12.5-12.5 12.5S3.5 25.5 3.5 16.5C3.5 8.2 8.5 3 16 3z' />
+      <g className='fill-(--ink) opacity-25'>
+        <ellipse cx='7.8' cy='20.2' rx='2.8' ry='2' />
+        <ellipse cx='20.6' cy='20.2' rx='3.2' ry='2' />
+      </g>
+      <Dot x={8.6} y={15} r={2.2} />
+      <Dot x={17.6} y={15} r={2.2} />
+      <Line d='M11.9 21.6q1.5 1.5 3 0' width={2.2} />
     </>
   ),
   sly: (
     <>
-      <Body d='M3.5 3l8.3 5.2h8.4L28.5 3v14.5C28.5 25 22 29.5 16 30 10 29.5 3.5 25 3.5 17.5z' />
-      <Ink d='M7 14.2h7a3.5 3.5 0 0 1-7 0zM18 14.2h7a3.5 3.5 0 0 1-7 0z' />
-      <Line d='M12.5 23.2q4.5 1.8 8-1.8' />
+      <Body d='M2.5 2.5l9.2 6.3h8.6l9.2-6.3v11c0 3.6-1.4 6.3-4 8.7L16 30.5l-9.5-8.3c-2.6-2.4-4-5.1-4-8.7z' />
+      <Ink d='M7 13.2h7a3.5 3.5 0 0 1-7 0zM18 13.2h7a3.5 3.5 0 0 1-7 0z' />
+      <Line d='M12.5 21.8q4 1.9 7.5-1.8' />
     </>
   ),
   proud: (
@@ -135,17 +147,17 @@ const DRAWINGS: Record<FaceCharacter, ReactNode> = {
   ),
   cool: (
     <>
-      <Body d='M16 2.5c9 0 13 4.5 13 13.5s-4 13.5-13 13.5S3 25 3 16 7 2.5 16 2.5z' />
-      <Ink d='M3.2 11h25.6v2.2h-1.3l-.6 3.3a3.5 3.5 0 0 1-3.5 2.9h-1.9a3.5 3.5 0 0 1-3.4-2.8l-.7-3.4h-2.8l-.7 3.4a3.5 3.5 0 0 1-3.4 2.8H8.6a3.5 3.5 0 0 1-3.5-2.9l-.6-3.3H3.2z' />
+      <Body d='M16 2.5c9 0 13.3 4.5 13.3 13.5S25 29.5 16 29.5 2.7 25 2.7 16 7 2.5 16 2.5z' />
+      <Ink d='M5 11h22v2l-.8 3.4a3.5 3.5 0 0 1-3.4 2.8h-1.5a3.5 3.5 0 0 1-3.4-2.7L17.3 14h-2.6l-.6 2.5a3.5 3.5 0 0 1-3.4 2.7H9.2a3.5 3.5 0 0 1-3.4-2.8L5 13z' />
       <Line d='M14 24.6q4 1 6.6-1.9' />
     </>
   ),
   dreamy: (
     <>
-      <Body d='M4 15a12 12 0 0 1 24 0v14.5l-4-2.7-4 2.7-4-2.7-4 2.7-4-2.7-4 2.7z' />
-      <Eye x={11} y={14} r={3.9} look={[0.9, -1.7]} />
-      <Eye x={21} y={14} r={3.9} look={[0.9, -1.7]} />
-      <Line d='M13.7 21.3q2.3 1.9 4.6 0' />
+      <Body d='M19.5 1C19 6 28.5 9.5 28.5 18.5 28.5 25.5 23 30 16 30S3.5 25.5 3.5 18.5C3.5 9.5 14.5 9 19.5 1z' />
+      <Eye x={10.8} y={17} r={3.9} look={[0.9, -1.7]} />
+      <Eye x={20.8} y={17} r={3.9} look={[0.9, -1.7]} />
+      <Line d='M13.5 24.2q2.3 1.9 4.6 0' />
     </>
   ),
   chatty: (

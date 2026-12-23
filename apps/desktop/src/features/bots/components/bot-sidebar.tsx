@@ -6,8 +6,9 @@ import { useWorkspace } from '@/features/workspace/store'
 import { useTranslate } from '@/lib/i18n'
 import type { Bot } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
-import { PauseIcon, PlayIcon, SettingsIcon } from 'lucide-react'
+import { PauseIcon, PlayIcon } from 'lucide-react'
 import { BOT_SECTIONS } from '../constants'
+import { faceOf } from '../faces'
 import { useBots } from '../store'
 import type { BotSection } from '../types'
 import { botRing, botStatusLabel, setBotPaused, useBotNeedsYou, useBotWorking } from '../utils'
@@ -23,7 +24,6 @@ export const BotSidebar = ({ bot, section, now }: BotSidebarProps) => {
 
   const threads = useWorkspace((state) => state.threads)
   const setSection = useBots((state) => state.setSection)
-  const setEditing = useBots((state) => state.setEditing)
   const needsYou = useBotNeedsYou(bot.id)
   const working = useBotWorking(bot.id)
 
@@ -31,7 +31,7 @@ export const BotSidebar = ({ bot, section, now }: BotSidebarProps) => {
   return (
     <aside aria-label={t`Bot`} className='flex h-full w-60 shrink-0 flex-col border-r border-line bg-rail'>
       <div className='flex items-center gap-2.5 px-3 py-3'>
-        <BotAvatar size='md' />
+        <BotAvatar face={faceOf(bot)} size='lg' />
         <div className='flex min-w-0 flex-col'>
           <span className='truncate text-[13.5px] font-medium'>{bot.name}</span>
           <span className='flex items-center gap-1.5 text-[11.5px] text-muted-foreground'>
@@ -106,10 +106,6 @@ export const BotSidebar = ({ bot, section, now }: BotSidebarProps) => {
           >
             {bot.paused ? <PlayIcon data-icon='inline-start' /> : <PauseIcon data-icon='inline-start' />}
             {bot.paused ? <Trans>Resume</Trans> : <Trans>Pause</Trans>}
-          </Button>
-          <Button size='sm' variant='ghost' onClick={() => setEditing(bot.id)}>
-            <SettingsIcon data-icon='inline-start' />
-            <Trans>Settings</Trans>
           </Button>
         </div>
       </div>

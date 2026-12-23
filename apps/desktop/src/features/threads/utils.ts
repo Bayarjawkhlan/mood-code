@@ -2,6 +2,7 @@ import { plural, t } from '@lingui/core/macro'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
+import { noticeOf } from '@/features/bots/notices'
 import { lowerAccess } from '@/features/bots/views'
 import type { ComposerImage, ComposerSubmission, DictationState } from '@/features/composer/types'
 import {
@@ -876,9 +877,10 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
     limit: undefined,
     report: undefined,
     cutOff: undefined,
-    // A sub-thread's first prompt starts with Mood Code's preamble, and its creator already named it.
+    // A sub-thread's first prompt starts with Mood Code's preamble, and its creator already named it; a bot's chat has
+    // the bot's name.
     title:
-      current.parent !== undefined || current.items.some((item) => item.kind === 'user')
+      current.parent !== undefined || current.bot?.role === 'chat' || current.items.some((item) => item.kind === 'user')
         ? current.title
         : titleFromPrompt(prompt.text),
     turnStartedAt: Date.now(),
@@ -1577,41 +1579,46 @@ const notifyTurnEnd = async (
 ) => {
   const thread = findThread(threadId)
   if (!thread || thread.schedule?.role === 'improve') return
+  const notice = noticeOf(thread, false)
+  if (!notice) return
   const body = status === 'done' ? t`Finished` : (error?.split('\n')[0]?.trim() ?? '') || t`Failed`
   const isFocused = await notify({
     event: turnEndEvent(status, isLimit),
-    title: thread.title,
+    title: notice.title,
     body,
     target: threadTarget(threadId),
     isTargetShown: isThreadShown(threadId)
   })
   if (!isFocused || !useSettings.getState().notifyToast || isThreadShown(threadId)) return
   const show = status === 'done' ? toast.success : toast.error
-  show(thread.title, { description: body, action: toastOpen(threadId) })
+  show(notice.title, { description: body, icon: notice.icon, action: toastOpen(threadId) })
 }
 
 export const notifyNeedsInput = async (threadId: string, body: string) => {
   const thread = findThread(threadId)
   if (!thread || thread.schedule?.role === 'improve') return
+  const notice = noticeOf(thread, true)
+  if (!notice) return
   const isFocused = await notify({
     event: 'needsInput',
-    title: thread.title,
+    title: notice.title,
     body,
     target: threadTarget(threadId),
     isTargetShown: isThreadShown(threadId)
   })
   if (!isFocused || !useSettings.getState().notifyToast || isThreadShown(threadId)) return
-  toast(thread.title, { description: body, action: toastOpen(threadId) })
+  toast(notice.title, { description: body, icon: notice.icon, action: toastOpen(threadId) })
 }
 
 const notifyApproval = (threadId: string, tool: string) => notifyNeedsInput(threadId, t`Needs approval: ${tool}`)
 
 const notifyLimitResumed = (threadId: string) => {
   const thread = findThread(threadId)
-  if (!thread) return
+  const notice = thread ? noticeOf(thread, false) : null
+  if (!notice) return
   void notify({
     event: 'usageLimit',
-    title: thread.title,
+    title: notice.title,
     body: t`Usage limit reset, continuing`,
     target: threadTarget(threadId),
     isTargetShown: isThreadShown(threadId)

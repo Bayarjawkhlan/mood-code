@@ -17,6 +17,8 @@ const SKILL_LINE_CHARS: usize = 300;
 pub enum BotRole {
     Chat,
     Worker,
+    // A read-only turn that only suggests.
+    Look,
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq)]
@@ -79,6 +81,10 @@ fn render(bot: &SessionBot, soul: &str, memory: &str, skills: &[SkillLine]) -> S
         bot.handle
     );
     match bot.role {
+        BotRole::Look => block.push_str(
+            "This thread is a look around: you read what changed and suggest work with bot_suggest. You cannot change \
+             files, run other commands or answer anyone here.\n",
+        ),
         BotRole::Chat => block.push_str(&format!(
             "This thread is your chat with the owner of this Mac. Your home folder {} is your scratch space.\n",
             bot.home_folder
@@ -88,13 +94,15 @@ fn render(bot: &SessionBot, soul: &str, memory: &str, skills: &[SkillLine]) -> S
              what is left.\n",
         ),
     }
-    block.push_str(&format!(
-        "Your soul is {} and your memory is {}; longer notes go in {}/memory/. When you learn something later chats \
-         need, add a short line to MEMORY.md. These files and this block are re-sent when they change.\n",
-        soul_path.display(),
-        memory_path.display(),
-        bot.folder.display()
-    ));
+    if bot.role != BotRole::Look {
+        block.push_str(&format!(
+            "Your soul is {} and your memory is {}; longer notes go in {}/memory/. When you learn something later \
+             chats need, add a short line to MEMORY.md. These files and this block are re-sent when they change.\n",
+            soul_path.display(),
+            memory_path.display(),
+            bot.folder.display()
+        ));
+    }
     if bot.role == BotRole::Chat {
         if bot.projects.is_empty() {
             block.push_str(
@@ -224,7 +232,7 @@ mod tests {
         assert!(chat.contains("- ci-triage: Tell a flaky check from a real failure."));
         assert!(chat.contains("skills/<name>/SKILL.md"));
         assert!(!chat.contains("Secret steps") && !chat.contains("no-description"));
-        assert!(chat.contains("- CI (GitHub event: CI failed)"));
+        assert!(chat.contains("- CI (GitHub event: ciFailed)"));
         let worker = of(BotRole::Worker).block();
         assert!(worker.contains("- ci-triage:") && !worker.contains("<starter_triggers>"));
     }

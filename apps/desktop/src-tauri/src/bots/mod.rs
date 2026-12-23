@@ -4,10 +4,12 @@ mod context;
 mod face;
 mod fetch;
 pub mod github;
+pub mod look;
 mod package;
 mod starter;
 mod store;
 mod text;
+pub mod tool_args;
 mod triggers;
 
 use std::io::Read;
@@ -17,6 +19,7 @@ use std::sync::{Arc, Mutex};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::automation::events::Automations;
 use crate::automation::github::GithubPoller;
 use crate::error::{AppError, AppResult, blocking};
 use crate::memory::{self, Memory};
@@ -24,10 +27,12 @@ use access::AccessDraft;
 use contents::{BotContents, NamedText};
 pub use context::{BotRequest, BotRole, SessionBot, block_hash};
 pub use github::{BotSource, GithubChannels};
+pub use look::may_run;
 use package::BotPackage;
+use starter::StarterTrigger;
 pub use store::{BOTS_FOLDER, SKILLS_DIR};
-use store::{Bot, BotFile, BotSettings, BotStore, SOUL};
-use triggers::{Trigger, TriggerDraft};
+use store::{Bot, BotFile, BotSettings, BotStore, NewTrigger, SOUL};
+use triggers::{Proposal, Trigger, TriggerDraft};
 
 const CHANGED_EVENT: &str = "bots-changed";
 
@@ -83,6 +88,15 @@ async fn change<T: Send + 'static>(
     Ok(result)
 }
 
+// Under this name a bot's "Always allow" rules live beside the automations' ones.
+pub fn rule_owner(bot_id: &str) -> String {
+    format!("bot:{bot_id}")
+}
+
+pub fn is_rule_owner(owner: &str) -> bool {
+    owner.starts_with("bot:")
+}
+
 fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
 }
@@ -106,11 +120,7 @@ pub async fn session_bot(
             name: bot.name,
             handle: bot.handle,
             home_folder: bot.home_folder,
-            starters: bot
-                .starter_triggers
-                .into_iter()
-                .filter(|starter| !bot.triggers.iter().any(|made| made.name == starter.name))
-                .collect(),
+            starters: bot.starter_triggers,
             role: request.role,
         }))
     })
@@ -206,10 +216,12 @@ pub async fn bots_delete(
     bots: State<'_, Bots>,
     id: String,
 ) -> AppResult<()> {
+    let owner = rule_owner(&id);
     change(&app, &memory, &bots, move |store| {
         store.delete(&id, to_trash).map(|_| ())
     })
-    .await
+    .await?;
+    app.state::<Automations>().forget(&app, &owner)
 }
 
 #[tauri::command]
@@ -342,21 +354,75 @@ pub async fn bots_package_fetch(link: String) -> AppResult<FoundPackage> {
 }
 
 #[tauri::command]
-pub async fn bots_trigger_save(
+pub async fn bots_trigger_create(
     app: AppHandle,
     memory: State<'_, Memory>,
     bots: State<'_, Bots>,
     bot_id: String,
-    trigger_id: Option<String>,
     draft: TriggerDraft,
+    starter: Option<StarterTrigger>,
+    proposal: Option<Proposal>,
 ) -> AppResult<Trigger> {
-    let new_id = uuid::Uuid::new_v4().to_string();
+    let new = NewTrigger {
+        id: uuid::Uuid::new_v4().to_string(),
+        draft,
+        starter,
+        proposal,
+    };
     let trigger = change(&app, &memory, &bots, move |store| {
-        store.save_trigger(&bot_id, trigger_id.as_deref(), draft, new_id, now_ms())
+        store.create_trigger(&bot_id, new, now_ms())
     })
     .await?;
     app.state::<GithubPoller>().poll_soon();
     Ok(trigger)
+}
+
+#[tauri::command]
+pub async fn bots_trigger_update(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    bots: State<'_, Bots>,
+    bot_id: String,
+    trigger_id: String,
+    draft: TriggerDraft,
+) -> AppResult<Trigger> {
+    let trigger = change(&app, &memory, &bots, move |store| {
+        store.update_trigger(&bot_id, &trigger_id, draft, now_ms())
+    })
+    .await?;
+    app.state::<GithubPoller>().poll_soon();
+    Ok(trigger)
+}
+
+#[tauri::command]
+pub async fn bots_trigger_approve(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    bots: State<'_, Bots>,
+    bot_id: String,
+    trigger_id: String,
+) -> AppResult<Trigger> {
+    let trigger = change(&app, &memory, &bots, move |store| {
+        store.approve_trigger(&bot_id, &trigger_id, now_ms())
+    })
+    .await?;
+    app.state::<GithubPoller>().poll_soon();
+    Ok(trigger)
+}
+
+#[tauri::command]
+pub async fn bots_starter_drop(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    bots: State<'_, Bots>,
+    bot_id: String,
+    starter: StarterTrigger,
+) -> AppResult<BotEntry> {
+    change(&app, &memory, &bots, move |store| {
+        let bot = store.drop_starter(&bot_id, &starter)?;
+        Ok(entry(store, bot))
+    })
+    .await
 }
 
 #[tauri::command]

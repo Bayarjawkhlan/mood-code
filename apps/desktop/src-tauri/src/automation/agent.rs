@@ -106,7 +106,7 @@ enum TriggerArgs {
 
 #[derive(Deserialize, Clone, Copy)]
 #[serde(rename_all = "camelCase")]
-enum Every {
+pub enum Every {
     Minutes,
     Hour,
     Day,
@@ -114,6 +114,65 @@ enum Every {
     Week,
     Month,
     Cron,
+}
+
+// How often, in the words both the automation tools and a bot's trigger tools use.
+pub struct RepeatArgs {
+    pub every: Every,
+    pub interval: Option<u32>,
+    pub hour: Option<u8>,
+    pub minute: Option<u8>,
+    pub weekdays: Option<Vec<u8>>,
+    pub day: Option<u8>,
+    pub cron: Option<String>,
+}
+
+pub fn repeat_of(args: RepeatArgs) -> AppResult<Repeat> {
+    let RepeatArgs {
+        every,
+        interval,
+        hour,
+        minute,
+        weekdays,
+        day,
+        cron,
+    } = args;
+    let minute = minute.unwrap_or(0);
+    let at_hour = || hour.ok_or_else(|| AppError::msg("Say the hour (0-23) for this schedule"));
+    let repeat = match every {
+        Every::Minutes => Repeat::Minutes {
+            every: interval.ok_or_else(|| AppError::msg("Say the interval in minutes"))?,
+        },
+        Every::Hour => Repeat::Hourly { minute },
+        Every::Day => Repeat::Daily {
+            hour: at_hour()?,
+            minute,
+        },
+        Every::Weekday => Repeat::Weekdays {
+            hour: at_hour()?,
+            minute,
+        },
+        Every::Week => {
+            let mut weekdays = weekdays.unwrap_or_default();
+            weekdays.sort_unstable();
+            weekdays.dedup();
+            Repeat::Weekly {
+                weekdays,
+                hour: at_hour()?,
+                minute,
+            }
+        }
+        Every::Month => Repeat::Monthly {
+            day: day.ok_or_else(|| AppError::msg("Say the day of the month (1-31)"))?,
+            hour: at_hour()?,
+            minute,
+        },
+        Every::Cron => Repeat::Custom {
+            cron: cron.ok_or_else(|| AppError::msg("Give the cron pattern"))?,
+        },
+    };
+    repeat.timing()?;
+    Ok(repeat)
 }
 
 fn checked_when(args: TriggerArgs, now: i64) -> AppResult<When> {
@@ -127,42 +186,15 @@ fn checked_when(args: TriggerArgs, now: i64) -> AppResult<When> {
             day,
             cron,
         } => {
-            let minute = minute.unwrap_or(0);
-            let at_hour =
-                || hour.ok_or_else(|| AppError::msg("Say the hour (0-23) for this schedule"));
-            let repeat = match every {
-                Every::Minutes => Repeat::Minutes {
-                    every: interval.ok_or_else(|| AppError::msg("Say the interval in minutes"))?,
-                },
-                Every::Hour => Repeat::Hourly { minute },
-                Every::Day => Repeat::Daily {
-                    hour: at_hour()?,
-                    minute,
-                },
-                Every::Weekday => Repeat::Weekdays {
-                    hour: at_hour()?,
-                    minute,
-                },
-                Every::Week => {
-                    let mut weekdays = weekdays.unwrap_or_default();
-                    weekdays.sort_unstable();
-                    weekdays.dedup();
-                    Repeat::Weekly {
-                        weekdays,
-                        hour: at_hour()?,
-                        minute,
-                    }
-                }
-                Every::Month => Repeat::Monthly {
-                    day: day.ok_or_else(|| AppError::msg("Say the day of the month (1-31)"))?,
-                    hour: at_hour()?,
-                    minute,
-                },
-                Every::Cron => Repeat::Custom {
-                    cron: cron.ok_or_else(|| AppError::msg("Give the cron pattern"))?,
-                },
-            };
-            repeat.timing()?;
+            let repeat = repeat_of(RepeatArgs {
+                every,
+                interval,
+                hour,
+                minute,
+                weekdays,
+                day,
+                cron,
+            })?;
             When::Schedule { repeat }
         }
         TriggerArgs::Once { at } => {

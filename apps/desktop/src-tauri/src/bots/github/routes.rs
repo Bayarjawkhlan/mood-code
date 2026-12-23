@@ -3,61 +3,71 @@ use super::super::store::Bot;
 use super::super::triggers::{Trigger, TriggerWhen};
 use crate::agents::Access;
 use crate::automation::github::events::{Endpoint, GithubEvent, Happening, same_repo};
-use crate::automation::github::filters::{self, Filter, FilterField};
+use crate::automation::github::filters;
 
-// A bot's branch is the one CI ran on, or the one a pull request goes into.
-fn filters_of(event: GithubEvent, branch: Option<&str>, label: Option<&str>) -> Vec<Filter> {
-    let field = match event {
-        GithubEvent::CiFailed | GithubEvent::CiPassed => FilterField::HeadBranch,
-        _ => FilterField::BaseBranch,
-    };
-    branch
-        .map(|branch| Filter::is(field, branch))
-        .into_iter()
-        .chain(label.map(|label| Filter::is(FilterField::Label, label)))
-        .collect()
-}
-
-pub fn trigger_matches(when: &TriggerWhen, happening: &Happening, owner: Option<&str>) -> bool {
-    match when {
+fn trigger_matches(trigger: &Trigger, happening: &Happening, owner: Option<&str>) -> bool {
+    match &trigger.when {
         TriggerWhen::Schedule { .. } => false,
         TriggerWhen::Github {
             event,
             repos,
-            branch,
-            label,
+            filters,
         } => {
-            let filters = filters_of(*event, branch.as_deref(), label.as_deref());
-            filters::matches(*event, repos, &filters, happening, owner)
+            happening.at >= trigger.anchor_at
+                && filters::matches(*event, repos, filters, happening, owner)
         }
     }
+}
+
+pub fn needs_pull(bot: &Bot, happening: &Happening) -> bool {
+    live_github_triggers(bot).any(|trigger| {
+        matches!(&trigger.when, TriggerWhen::Github { event, filters, .. }
+            if *event == happening.event && filters::needs_pull(filters, happening))
+    })
 }
 
 fn live_github_triggers(bot: &Bot) -> impl Iterator<Item = &Trigger> {
     bot.triggers
         .iter()
-        .filter(|trigger| trigger.enabled && matches!(trigger.when, TriggerWhen::Github { .. }))
+        .filter(|trigger| trigger.is_live() && !trigger.is_schedule())
 }
 
 fn channel_listens(bot: &Bot, repo: &str) -> bool {
     bot.github.enabled && bot.github.repos.iter().any(|known| same_repo(known, repo))
 }
 
-pub fn watched_repos(bot: &Bot) -> Vec<String> {
-    if bot.paused {
-        return Vec::new();
-    }
-    let mut repos: Vec<String> = Vec::new();
-    let channel = bot.github.repos.iter().filter(|_| bot.github.enabled);
-    let triggers = live_github_triggers(bot).flat_map(|trigger| match &trigger.when {
-        TriggerWhen::Github { repos, .. } => repos.as_slice(),
-        TriggerWhen::Schedule { .. } => &[],
-    });
-    for repo in channel.chain(triggers) {
+fn add_repos<'a>(repos: &mut Vec<String>, more: impl Iterator<Item = &'a String>) {
+    for repo in more {
         if !repos.iter().any(|known| same_repo(known, repo)) {
             repos.push(repo.clone());
         }
     }
+}
+
+fn trigger_repos(bot: &Bot) -> impl Iterator<Item = &String> {
+    live_github_triggers(bot).flat_map(|trigger| match &trigger.when {
+        TriggerWhen::Github { repos, .. } => repos.as_slice(),
+        TriggerWhen::Schedule { .. } => &[],
+    })
+}
+
+pub fn watched_repos(bot: &Bot) -> Vec<String> {
+    let mut repos = Vec::new();
+    if !bot.paused {
+        add_repos(
+            &mut repos,
+            bot.github.repos.iter().filter(|_| bot.github.enabled),
+        );
+        add_repos(&mut repos, trigger_repos(bot));
+    }
+    repos
+}
+
+// A paused bot or channel keeps its place, so resuming catches up instead of starting from now.
+pub fn known_repos(bot: &Bot) -> Vec<String> {
+    let mut repos = Vec::new();
+    add_repos(&mut repos, bot.github.repos.iter());
+    add_repos(&mut repos, trigger_repos(bot));
     repos
 }
 
@@ -111,7 +121,7 @@ fn admit(bot: &Bot, owner: Option<&str>, author: &str) -> Option<Admission> {
 // one caused by someone not on the list runs at most at the bot's access for others.
 pub fn route(bot: &Bot, owner: Option<&str>, happening: &Happening) -> Vec<Route> {
     let fires: Vec<&Trigger> = live_github_triggers(bot)
-        .filter(|trigger| trigger_matches(&trigger.when, happening, owner))
+        .filter(|trigger| trigger_matches(trigger, happening, owner))
         .collect();
     let admission = happening
         .author
@@ -141,16 +151,31 @@ pub fn route(bot: &Bot, owner: Option<&str>, happening: &Happening) -> Vec<Route
     fires
         .into_iter()
         .map(|trigger| {
-            let cap = admission
-                .as_ref()
-                .map_or(bot.access_others_max, Admission::access);
+            let (admission, access) = standing(bot, trigger, owner, happening);
             Route::Fire {
                 trigger_id: trigger.id.clone(),
-                access: access::lower(trigger.access, cap),
-                admission: admission.clone(),
+                admission,
+                access,
             }
         })
         .collect()
+}
+
+// Who caused the event, as the bot knows them, and the most its trigger may run with for them.
+pub fn standing(
+    bot: &Bot,
+    trigger: &Trigger,
+    owner: Option<&str>,
+    happening: &Happening,
+) -> (Option<Admission>, Access) {
+    let admission = happening
+        .author
+        .as_deref()
+        .and_then(|author| admit(bot, owner, author));
+    let cap = admission
+        .as_ref()
+        .map_or(bot.access_others_max, Admission::access);
+    (admission, access::lower(trigger.access, cap))
 }
 
 #[cfg(test)]
@@ -158,23 +183,26 @@ mod tests {
     use super::*;
     use crate::automation::github::events::happenings;
     use crate::automation::github::events::tests::fixture;
+    use crate::automation::github::filters::{Filter, FilterField};
     use crate::bots::access::{Asker, GithubChannel};
-    use crate::bots::triggers::WorkIn;
+    use crate::bots::triggers::{Overlap, Proposal, WorkIn};
 
-    fn trigger(id: &str, event: GithubEvent, branch: Option<&str>, label: Option<&str>) -> Trigger {
+    fn trigger(id: &str, event: GithubEvent, filters: Vec<Filter>) -> Trigger {
         Trigger {
             id: id.into(),
             name: id.into(),
             when: TriggerWhen::Github {
                 event,
                 repos: vec!["rs/cors".into()],
-                branch: branch.map(str::to_string),
-                label: label.map(str::to_string),
+                filters,
             },
             prompt: "Look.".into(),
             work_in: WorkIn::Chat,
             access: Access::Auto,
             enabled: true,
+            overlap: Overlap::Wait,
+            retries: 0,
+            proposal: None,
             anchor_at: 0,
             created_at: 0,
         }
@@ -220,34 +248,42 @@ mod tests {
             "moss",
             &fixture("actions-runs.json"),
         );
-        let on_main = trigger("ci", GithubEvent::CiFailed, Some("main"), None);
-        assert!(trigger_matches(&on_main.when, &runs[0], owner));
-        assert!(!trigger_matches(&on_main.when, &runs[1], owner));
-        let any_branch = trigger("ci", GithubEvent::CiFailed, None, None);
-        assert!(trigger_matches(&any_branch.when, &runs[1], owner));
+        let on_main = trigger(
+            "ci",
+            GithubEvent::CiFailed,
+            vec![Filter::is(FilterField::HeadBranch, "main")],
+        );
+        assert!(trigger_matches(&on_main, &runs[0], owner));
+        assert!(!trigger_matches(&on_main, &runs[1], owner));
+        let any_branch = trigger("ci", GithubEvent::CiFailed, vec![]);
+        assert!(trigger_matches(&any_branch, &runs[1], owner));
         let events = happenings(
             Endpoint::Events,
             "rs/cors",
             "moss",
             &fixture("issue-events.json"),
         );
-        let labeled = trigger("l", GithubEvent::IssueLabeled, None, Some("BOT:moss"));
+        let labeled = trigger(
+            "l",
+            GithubEvent::IssueLabeled,
+            vec![Filter::is(FilterField::Label, "BOT:moss")],
+        );
         let matched: Vec<&str> = events
             .iter()
-            .filter(|h| trigger_matches(&labeled.when, h, owner))
+            .filter(|h| trigger_matches(&labeled, h, owner))
             .map(|h| h.key.as_str())
             .collect();
         assert_eq!(matched, vec!["e:38985999901"]);
-        let review = trigger("r", GithubEvent::ReviewRequested, None, None);
+        let review = trigger("r", GithubEvent::ReviewRequested, vec![]);
         let asked: Vec<&str> = events
             .iter()
-            .filter(|h| trigger_matches(&review.when, h, owner))
+            .filter(|h| trigger_matches(&review, h, owner))
             .map(|h| h.key.as_str())
             .collect();
         assert_eq!(asked, vec!["e:38985999902"]);
         let mut elsewhere = runs[0].clone();
         elsewhere.repo = "rs/other".into();
-        assert!(!trigger_matches(&on_main.when, &elsewhere, owner));
+        assert!(!trigger_matches(&on_main, &elsewhere, owner));
     }
 
     #[test]
@@ -290,7 +326,7 @@ mod tests {
             "moss",
             &fixture("issue-comments.json"),
         );
-        let bot = bot(vec![trigger("m", GithubEvent::Mentioned, None, None)]);
+        let bot = bot(vec![trigger("m", GithubEvent::Mentioned, vec![])]);
         let routes = route(&bot, Some("narangerelt"), &comments[0]);
         assert!(matches!(
             routes.as_slice(),
@@ -305,7 +341,7 @@ mod tests {
     #[test]
     fn events_from_people_off_the_list_run_at_others_access() {
         let issues = happenings(Endpoint::Issues, "rs/cors", "moss", &fixture("issues.json"));
-        let bot = bot(vec![trigger("o", GithubEvent::IssueOpened, None, None)]);
+        let bot = bot(vec![trigger("o", GithubEvent::IssueOpened, vec![])]);
         let routes = route(&bot, Some("narangerelt"), &issues[0]);
         assert!(matches!(
             routes.as_slice(),
@@ -330,7 +366,7 @@ mod tests {
     #[test]
     fn events_without_an_author_run_at_others_access() {
         let issues = happenings(Endpoint::Issues, "rs/cors", "moss", &fixture("issues.json"));
-        let bot = bot(vec![trigger("o", GithubEvent::IssueOpened, None, None)]);
+        let bot = bot(vec![trigger("o", GithubEvent::IssueOpened, vec![])]);
         let mut anonymous = issues[0].clone();
         anonymous.author = None;
         assert!(matches!(
@@ -346,10 +382,14 @@ mod tests {
     #[test]
     fn a_paused_bot_watches_nothing_and_endpoints_follow_the_triggers() {
         let bot = bot(vec![
-            trigger("ci", GithubEvent::CiFailed, Some("main"), None),
+            trigger(
+                "ci",
+                GithubEvent::CiFailed,
+                vec![Filter::is(FilterField::HeadBranch, "main")],
+            ),
             Trigger {
                 enabled: false,
-                ..trigger("pr", GithubEvent::PullRequestOpened, None, None)
+                ..trigger("pr", GithubEvent::PullRequestOpened, vec![])
             },
         ]);
         assert_eq!(watched_repos(&bot), vec!["rs/cors"]);
@@ -367,6 +407,37 @@ mod tests {
             ..bot.clone()
         };
         assert!(watched_repos(&paused).is_empty());
+        assert_eq!(known_repos(&paused), vec!["rs/cors"]);
+        let quiet = Bot {
+            github: GithubChannel {
+                enabled: false,
+                repos: vec!["rs/quiet".into()],
+            },
+            triggers: vec![],
+            ..bot.clone()
+        };
+        assert!(watched_repos(&quiet).is_empty());
+        assert_eq!(known_repos(&quiet), vec!["rs/quiet"]);
         assert!(endpoints(&bot, "rs/other").is_empty());
+    }
+
+    #[test]
+    fn a_trigger_that_waits_for_the_owner_or_was_set_later_never_fires() {
+        let issues = happenings(Endpoint::Issues, "rs/cors", "moss", &fixture("issues.json"));
+        let opened = trigger("o", GithubEvent::IssueOpened, vec![]);
+        let waiting = Trigger {
+            proposal: Some(Proposal {
+                by: "ana-k".into(),
+                cap: Access::Supervised,
+            }),
+            ..opened.clone()
+        };
+        let later = Trigger {
+            anchor_at: issues[0].at + 1,
+            ..opened.clone()
+        };
+        let owner = Some("narangerelt");
+        assert_eq!(route(&bot(vec![opened]), owner, &issues[0]).len(), 1);
+        assert!(route(&bot(vec![waiting, later]), owner, &issues[0]).is_empty());
     }
 }

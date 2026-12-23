@@ -24,8 +24,9 @@ use super::{
 };
 use crate::automation::events::Automations;
 use crate::automation::rules::StandingRule;
-use crate::bots::{BotRequest, SessionBot, block_hash};
+use crate::bots::{BotRequest, BotRole, SessionBot, block_hash, is_rule_owner, rule_owner};
 use crate::error::{AppError, AppResult, blocking};
+use crate::memory::mcp::BotTools;
 use crate::memory::{self, MemoryRequest, SessionMemory, ToolServer};
 use crate::providers::Providers;
 use crate::system::activity::tree::{Owner, Root};
@@ -497,6 +498,11 @@ impl SessionHost {
             ledger.roots = state.roots();
             ledger.automation = request.automation;
             ledger.standing = request.standing;
+            ledger.is_own_turn = request.bot.is_none();
+            ledger.read_only = request
+                .bot
+                .as_ref()
+                .is_some_and(|bot| bot.role == BotRole::Look);
         }
         self.ensure_live(&session, &mut state).await?;
         Ok(session.info(&state))
@@ -1010,6 +1016,15 @@ impl SessionHost {
         Ok(self.session(session_id)?.ledger.lock().automation.clone())
     }
 
+    pub fn set_own_turn(&self, session_id: &str, own_turn: bool) -> AppResult<()> {
+        self.session(session_id)?.ledger.lock().is_own_turn = own_turn;
+        Ok(())
+    }
+
+    pub fn is_own_turn(&self, session_id: &str) -> AppResult<bool> {
+        Ok(self.session(session_id)?.ledger.lock().is_own_turn)
+    }
+
     // Every open run of the automation follows a rule that was added or removed.
     pub fn set_standing(&self, automation: &str, rules: &[StandingRule]) -> AppResult<()> {
         let sessions = self
@@ -1034,6 +1049,17 @@ impl SessionHost {
         reason: Option<&str>,
     ) -> AppResult<()> {
         let session = self.session(session_id)?;
+        // "For this thread" would last into the turns of the other people a bot's chat works for.
+        let is_bot_chat = session
+            .ledger
+            .lock()
+            .automation
+            .as_deref()
+            .is_some_and(is_rule_owner);
+        let decision = match decision {
+            ApprovalDecision::Session if is_bot_chat => ApprovalDecision::Once,
+            decision => decision,
+        };
         let pending = session
             .ledger
             .lock()
@@ -1417,6 +1443,18 @@ async fn apply_options(
     options: SessionOptions,
     running: bool,
 ) -> AppResult<()> {
+    let looks = state
+        .bot
+        .as_ref()
+        .is_some_and(|bot| bot.role == BotRole::Look);
+    let options = SessionOptions {
+        access: if looks {
+            Access::Supervised
+        } else {
+            options.access
+        },
+        ..options
+    };
     if let Some(Live::Claude(process)) = &mut state.live
         && process.is_alive()
         && !running
@@ -1627,6 +1665,11 @@ pub async fn session_open(
         return Err(AppError::msg("The session to resume has an invalid id"));
     }
     check_options(&request.options)?;
+    let bot_role = request.bot.as_ref().map(|bot| bot.role);
+    if let Some(bot) = &request.bot {
+        // Never from the page: a worker or a look around has no rules of its own.
+        request.automation = (bot.role == BotRole::Chat).then(|| rule_owner(&bot.bot_id));
+    }
     if let Some(automation) = &request.automation {
         request.standing = app.state::<Automations>().rules(&app, automation)?;
     }
@@ -1647,11 +1690,12 @@ pub async fn session_open(
         .threads
         .then(|| orchestration.link(&request.session_id))
         .flatten();
-    let bot_chat = request
-        .bot
-        .as_ref()
-        .is_some_and(|bot| bot.role == crate::bots::BotRole::Chat);
-    let tools = ToolServer::new(memory.clone(), simulators, threads, bot_chat)?;
+    let bot_tools = match bot_role {
+        Some(BotRole::Chat) => BotTools::Chat,
+        Some(BotRole::Look) => BotTools::Look,
+        Some(BotRole::Worker) | None => BotTools::None,
+    };
+    let tools = ToolServer::new(memory.clone(), simulators, threads, bot_tools)?;
     host.open_with_memory(request, channel_sink(on_event), memory, tools, bot)
         .await
 }
@@ -1664,7 +1708,10 @@ pub async fn session_send(
     message_id: String,
     text: String,
     images: Vec<ImageInput>,
+    // False when a bot's chat works for someone other than the owner, or by itself.
+    own_turn: bool,
 ) -> AppResult<()> {
+    host.set_own_turn(&session_id, own_turn)?;
     let image_dir = session_image_dir(&images_root(&app)?, &session_id)?;
     host.send(&session_id, &message_id, &text, images, image_dir)
         .await

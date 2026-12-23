@@ -23,6 +23,7 @@ pub use block::with_block;
 pub use changes::RecentChange;
 pub use edit::{FolderInput, NoteInput, SavedNote};
 pub use graph::{Backlink, VaultGraph};
+use mcp::BotTools;
 use vault::Vault;
 pub use vault::{Applied, NoteEntry, ProjectRef, Undo, contains_secret, one_line, slugify};
 
@@ -118,8 +119,8 @@ pub struct ToolServer {
     // Mood Code's data folder when the simulator tools are on.
     simulators: Option<PathBuf>,
     threads: Option<ThreadLink>,
-    // A bot's chat: the bot tools ride on the thread link.
-    bot: bool,
+    // The bot tools ride on the thread link.
+    bot: BotTools,
 }
 
 impl ToolServer {
@@ -127,7 +128,7 @@ impl ToolServer {
         memory: Option<SessionMemory>,
         simulators: Option<PathBuf>,
         threads: Option<ThreadLink>,
-        bot: bool,
+        bot: BotTools,
     ) -> AppResult<Option<Self>> {
         if memory.is_none() && simulators.is_none() && threads.is_none() {
             return Ok(None);
@@ -136,7 +137,11 @@ impl ToolServer {
             program: server_program()?,
             memory,
             simulators,
-            bot: bot && threads.is_some(),
+            bot: if threads.is_some() {
+                bot
+            } else {
+                BotTools::None
+            },
             threads,
         }))
     }
@@ -152,7 +157,7 @@ impl ToolServer {
             memory,
             simulators: simulators.map(PathBuf::from),
             threads: None,
-            bot: false,
+            bot: BotTools::None,
         }
     }
 
@@ -176,6 +181,11 @@ impl ToolServer {
     // These never stop for approval in the agent's CLI; the rest ask like other tools.
     fn approved(&self) -> Vec<&'static str> {
         let mut tools = Vec::new();
+        if self.bot == BotTools::Look {
+            tools.extend(mcp::READS);
+            tools.extend(thread_tools::LOOK_TOOLS);
+            return tools;
+        }
         if self.memory.is_some() {
             tools.extend(mcp::TOOLS);
         }
@@ -185,8 +195,8 @@ impl ToolServer {
         if self.threads.is_some() {
             tools.extend(thread_tools::NEVER_ASK);
         }
-        if self.bot {
-            tools.extend(thread_tools::BOT_READ_ONLY);
+        if self.bot == BotTools::Chat {
+            tools.extend(thread_tools::BOT_NEVER_ASK);
         }
         tools
     }
@@ -203,12 +213,20 @@ impl ToolServer {
             .iter()
             .map(|tool| format!("mcp__{}__{tool}", mcp::SERVER_NAME))
             .collect();
-        vec![
+        let mut args = vec![
             "--mcp-config".into(),
             config.to_string(),
             "--allowedTools".into(),
             allowed.join(","),
-        ]
+        ];
+        // The user's own Claude settings may allow edits without asking; this wins over them.
+        if self.bot == BotTools::Look {
+            args.extend([
+                "--disallowedTools".into(),
+                "Edit,Write,MultiEdit,NotebookEdit".into(),
+            ]);
+        }
+        args
     }
 
     // Thread config overrides use `-c` style dotted keys.
@@ -624,7 +642,10 @@ mod tests {
             simulators_only.claude_args()[3],
             "mcp__mood-code__simulator_list,mcp__mood-code__simulator_snapshot,mcp__mood-code__simulator_screenshot"
         );
-        assert_eq!(ToolServer::new(None, None, None, true).unwrap(), None);
+        assert_eq!(
+            ToolServer::new(None, None, None, BotTools::Chat).unwrap(),
+            None
+        );
         assert!(
             codex["mcp_servers.mood-code"]
                 .get("tool_timeout_sec")
@@ -673,7 +694,7 @@ mod tests {
             json!([program, "--memory-mcp"])
         );
         let bot_chat = ToolServer {
-            bot: true,
+            bot: BotTools::Chat,
             ..server
         };
         let claude = bot_chat.claude_args();
@@ -686,10 +707,23 @@ mod tests {
                 "4100",
                 "--thread-token",
                 "tok",
-                "--bot-tools"
+                "--bot-tools",
+                "chat"
             ])
         );
-        assert!(claude[3].ends_with(",mcp__mood-code__bot_trigger_list"));
+        assert!(claude[3].contains(",mcp__mood-code__bot_trigger_list"));
+        assert!(!claude[3].contains("bot_trigger_create"));
+        assert_eq!(claude.len(), 4);
+        let look = ToolServer {
+            bot: BotTools::Look,
+            ..bot_chat
+        };
+        let claude = look.claude_args();
+        assert!(!claude[3].contains("memory_write") && !claude[3].contains("thread_"));
+        assert_eq!(
+            claude[4..],
+            ["--disallowedTools", "Edit,Write,MultiEdit,NotebookEdit"]
+        );
     }
 
     // LIVE_VAULT=<scratch vault>; runs the curator twice with Claude haiku on the default account.

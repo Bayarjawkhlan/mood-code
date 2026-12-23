@@ -22,7 +22,37 @@ pub const TOOLS: [&str; 4] = [
     "memory_write",
     "memory_link",
 ];
+// What a look around keeps: it takes no notes.
+pub const READS: [&str; 2] = ["memory_search", "memory_read"];
 const PROTOCOL_VERSION: &str = "2025-06-18";
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum BotTools {
+    #[default]
+    None,
+    // A bot's own chat.
+    Chat,
+    // A look around: only what reads, and bot_suggest.
+    Look,
+}
+
+impl BotTools {
+    fn name(self) -> Option<&'static str> {
+        match self {
+            Self::None => None,
+            Self::Chat => Some("chat"),
+            Self::Look => Some("look"),
+        }
+    }
+
+    fn named(name: &str) -> Self {
+        match name {
+            "chat" => Self::Chat,
+            "look" => Self::Look,
+            _ => Self::None,
+        }
+    }
+}
 
 #[derive(Debug, PartialEq, Default)]
 pub struct ServerArgs {
@@ -33,8 +63,8 @@ pub struct ServerArgs {
     pub simulators: Option<PathBuf>,
     // How this session's agent reaches the app for the thread tools; None leaves them out.
     pub threads: Option<ThreadLink>,
-    // A bot's chat also gets the bot tools, which go to the app over the same link.
-    pub bot: bool,
+    // The bot tools go to the app over the same link.
+    pub bot: BotTools,
 }
 
 pub fn launch_args(
@@ -43,7 +73,7 @@ pub fn launch_args(
     own_bot: Option<&str>,
     simulators: Option<&Path>,
     threads: Option<&ThreadLink>,
-    bot: bool,
+    bot: BotTools,
 ) -> Vec<String> {
     let mut args = vec![FLAG.to_string()];
     if let Some(vault) = vault {
@@ -70,8 +100,8 @@ pub fn launch_args(
             "--thread-token".into(),
             link.token.clone(),
         ]);
-        if bot {
-            args.push("--bot-tools".into());
+        if let Some(kind) = bot.name() {
+            args.extend(["--bot-tools".into(), kind.into()]);
         }
     }
     args
@@ -99,7 +129,9 @@ pub fn parse_args(args: &[String]) -> Option<ServerArgs> {
         .and_then(|port| port.parse().ok())
         .zip(value("--thread-token"))
         .map(|(port, token)| ThreadLink { port, token });
-    let bot = threads.is_some() && args.iter().any(|arg| arg == "--bot-tools");
+    let bot = value("--bot-tools")
+        .filter(|_| threads.is_some())
+        .map_or(BotTools::None, |kind| BotTools::named(&kind));
     Some(ServerArgs {
         vault,
         project,
@@ -116,7 +148,7 @@ pub struct Server {
     own_bot: Option<String>,
     simulators: Option<Arc<Agent>>,
     threads: Option<ThreadLink>,
-    bot: bool,
+    bot: BotTools,
 }
 
 impl Server {
@@ -126,13 +158,23 @@ impl Server {
             project: args.project,
             own_bot: args.own_bot,
             simulators: args.simulators.map(|dir| Arc::new(Agent::new(dir))),
-            bot: args.bot && args.threads.is_some(),
+            bot: if args.threads.is_some() {
+                args.bot
+            } else {
+                BotTools::None
+            },
             threads: args.threads,
         }
     }
 
     fn routes_to_app(&self, name: &str) -> bool {
-        thread_tools::TOOLS.contains(&name) || (self.bot && thread_tools::BOT_TOOLS.contains(&name))
+        match self.bot {
+            BotTools::None => thread_tools::TOOLS.contains(&name),
+            BotTools::Chat => {
+                thread_tools::TOOLS.contains(&name) || thread_tools::BOT_TOOLS.contains(&name)
+            }
+            BotTools::Look => thread_tools::LOOK_TOOLS.contains(&name),
+        }
     }
 }
 
@@ -446,7 +488,16 @@ fn tools(server: &Server) -> Vec<Value> {
     if server.vault.is_some()
         && let Value::Array(memory) = memory_tools()
     {
-        tools.extend(memory);
+        tools.extend(memory.into_iter().filter(|tool| {
+            server.bot != BotTools::Look
+                || tool["name"]
+                    .as_str()
+                    .is_some_and(|name| READS.contains(&name))
+        }));
+    }
+    if server.bot == BotTools::Look {
+        tools.extend(thread_tools::look_definitions());
+        return tools;
     }
     if server.simulators.is_some() {
         tools.extend(agent::definitions());
@@ -454,7 +505,7 @@ fn tools(server: &Server) -> Vec<Value> {
     if server.threads.is_some() {
         tools.extend(thread_tools::definitions());
     }
-    if server.bot {
+    if server.bot == BotTools::Chat {
         tools.extend(thread_tools::bot_definitions());
     }
     tools
@@ -475,7 +526,7 @@ fn step(server: &Server, line: &str, today: &str) -> Step {
                 "capabilities": { "tools": { "listChanged": false } },
                 "serverInfo": { "name": SERVER_NAME, "version": env!("CARGO_PKG_VERSION") },
             });
-            if server.threads.is_some() {
+            if server.threads.is_some() && server.bot != BotTools::Look {
                 result["instructions"] = json!(thread_tools::INSTRUCTIONS);
             }
             result
@@ -495,7 +546,9 @@ fn step(server: &Server, line: &str, today: &str) -> Step {
                 };
             }
             match (&server.vault, &server.simulators) {
-                (_, Some(agent)) if name.starts_with("simulator_") => {
+                (_, Some(agent))
+                    if server.bot != BotTools::Look && name.starts_with("simulator_") =>
+                {
                     return Step::Simulator {
                         id,
                         agent: agent.clone(),
@@ -503,14 +556,19 @@ fn step(server: &Server, line: &str, today: &str) -> Step {
                         args: params["arguments"].clone(),
                     };
                 }
-                (Some(vault), _) if name.starts_with("memory_") => call_tool(
-                    vault,
-                    server.project.as_ref(),
-                    server.own_bot.as_deref(),
-                    name,
-                    &params["arguments"],
-                    today,
-                ),
+                (Some(vault), _)
+                    if READS.contains(&name)
+                        || (server.bot != BotTools::Look && name.starts_with("memory_")) =>
+                {
+                    call_tool(
+                        vault,
+                        server.project.as_ref(),
+                        server.own_bot.as_deref(),
+                        name,
+                        &params["arguments"],
+                        today,
+                    )
+                }
                 _ => text_result(format!("Unknown tool {name}"), true),
             }
         }
@@ -560,7 +618,7 @@ mod tests {
             own_bot: None,
             simulators: None,
             threads: None,
-            bot: false,
+            bot: BotTools::None,
         }
     }
 
@@ -585,7 +643,7 @@ mod tests {
             own_bot: None,
             simulators: Some(dir.path().to_path_buf()),
             threads: None,
-            bot: false,
+            bot: BotTools::None,
         });
         let names = tool_names(&both);
         assert_eq!(&names[..4], TOOLS);
@@ -626,15 +684,33 @@ mod tests {
                 port: 1,
                 token: "t".into(),
             }),
-            bot: true,
+            bot: BotTools::Chat,
             ..ServerArgs::default()
         });
         assert_eq!(
             &tool_names(&bot_chat)[thread_tools::TOOLS.len()..],
             thread_tools::BOT_TOOLS
         );
+        let look = Server::new(ServerArgs {
+            vault: Some(dir.path().join("vault")),
+            threads: Some(ThreadLink {
+                port: 1,
+                token: "t".into(),
+            }),
+            bot: BotTools::Look,
+            ..ServerArgs::default()
+        });
+        assert_eq!(
+            tool_names(&look),
+            [READS.as_slice(), thread_tools::LOOK_TOOLS.as_slice()].concat()
+        );
+        for tool in ["memory_write", "thread_create", "bot_trigger_create"] {
+            let line = json!({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":tool,"arguments":{}}});
+            let refused = handle(&look, &line.to_string(), "2026-12-12").unwrap();
+            assert!(refused.contains(&format!("Unknown tool {tool}")));
+        }
         let bot_without_link = Server::new(ServerArgs {
-            bot: true,
+            bot: BotTools::Chat,
             ..ServerArgs::default()
         });
         assert!(tool_names(&bot_without_link).is_empty());
@@ -660,7 +736,7 @@ mod tests {
             Some("moss"),
             Some(Path::new("/d")),
             Some(&link),
-            true,
+            BotTools::Look,
         );
         assert_eq!(
             parse_args(&args),
@@ -670,7 +746,7 @@ mod tests {
                 own_bot: Some("moss".into()),
                 simulators: Some("/d".into()),
                 threads: Some(link),
-                bot: true,
+                bot: BotTools::Look,
             })
         );
         assert_eq!(
@@ -680,7 +756,7 @@ mod tests {
                 Some("moss"),
                 None,
                 None,
-                true
+                BotTools::Chat
             )),
             Some(ServerArgs::default())
         );

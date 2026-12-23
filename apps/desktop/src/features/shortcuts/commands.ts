@@ -108,7 +108,7 @@ registerCommands([
     category: 'General',
     defaultKeys: null,
     when: 'always',
-    run: () => useBots.getState().setCreating(true)
+    run: () => useBots.getState().setDialog({ kind: 'gallery' })
   },
   {
     id: 'skills.installFromLink',

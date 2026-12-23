@@ -4,6 +4,7 @@ import { StatusRing } from '@/components/status-ring'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { BotAvatar } from '@/features/bots/components/bot-avatar'
+import { faceFromName, faceOf } from '@/features/bots/faces'
 import { useBots } from '@/features/bots/store'
 import { useEnvironments } from '@/features/environments/store'
 import { isConnected, remoteProjectGroups } from '@/features/environments/utils'
@@ -134,7 +135,8 @@ const LocationList = ({ location, onDone }: { location: ActiveLocation | null; o
       )
     }
     const isActive = item.thread.id === activeThreadId
-    const botName = item.botId === null ? null : (bots.find((bot) => bot.id === item.botId)?.name ?? null)
+    const bot = bots.find((candidate) => candidate.id === item.botId)
+    const botName = bot?.name ?? null
     const title = item.thread.title
     const note = isActive ? t`this thread` : botName ? `${botName} · ${title}` : title
     return (
@@ -147,7 +149,7 @@ const LocationList = ({ location, onDone }: { location: ActiveLocation | null; o
         {item.botId === null ? (
           <StatusRing state={threadRingState(item.thread, false)} className='mt-0.5 size-3.5' />
         ) : (
-          <BotAvatar className='mt-0.5' />
+          <BotAvatar face={bot ? faceOf(bot) : faceFromName(title)} className='mt-0.5' />
         )}
         <span className='flex min-w-0 flex-1 flex-col'>
           <span className='flex min-w-0 items-baseline gap-1.5'>

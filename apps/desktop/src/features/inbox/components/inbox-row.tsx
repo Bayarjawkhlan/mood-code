@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { BotAvatar } from '@/features/bots/components/bot-avatar'
+import { faceOf } from '@/features/bots/faces'
 import { useBots } from '@/features/bots/store'
 import { useEnvironments } from '@/features/environments/store'
 import { withEnvironment } from '@/features/environments/utils'
@@ -58,14 +59,13 @@ export const InboxRow = memo(({ entry, now, isSelected, onSelect, onOpen }: Inbo
   const scheduleName = useSchedules((state) =>
     scheduleId === null ? null : (state.schedules.find((schedule) => schedule.id === scheduleId)?.name ?? null)
   )
-  const botName = useBots((state) =>
-    thread.bot ? (state.bots.find((bot) => bot.id === thread.bot?.botId)?.name ?? null) : null
-  )
+  const bot = useBots((state) => state.bots.find((candidate) => candidate.id === thread.bot?.botId))
   const environments = useEnvironments((state) => state.environments)
   const approvals = usePendingApprovals(thread.id)
   const questions = usePendingQuestions(thread.id)
   useDateFormat()
 
+  const botName = bot?.name ?? null
   const projectName =
     scheduleId !== null
       ? (scheduleName ?? t`Deleted automation`)
@@ -101,7 +101,9 @@ export const InboxRow = memo(({ entry, now, isSelected, onSelect, onOpen }: Inbo
           <div className='pointer-events-none flex min-w-0 flex-1 flex-col gap-1'>
             <div className='flex h-4.5 items-center gap-1.5 text-[12.5px] text-muted-foreground'>
               {thread.bot?.role === 'chat' ? (
-                <BotAvatar />
+                bot ? (
+                  <BotAvatar face={faceOf(bot)} />
+                ) : null
               ) : scheduleId === null ? (
                 <ProjectAvatar project={project} size='sm' />
               ) : (

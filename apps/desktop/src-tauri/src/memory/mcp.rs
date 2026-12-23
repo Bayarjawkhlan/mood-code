@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use serde_json::{Value, json};
 
 use super::graph::Suggestion;
-use super::vault::{ProjectRef, Scope, Vault};
+use super::vault::{ProjectRef, Scope, Vault, is_open_to};
 use crate::error::{AppError, AppResult};
 use crate::orchestration::tools::{self as thread_tools, ThreadLink};
 use crate::simulators::agent::{self, Agent};
@@ -28,6 +28,7 @@ const PROTOCOL_VERSION: &str = "2025-06-18";
 pub struct ServerArgs {
     pub vault: Option<PathBuf>,
     pub project: Option<ProjectRef>,
+    pub own_bot: Option<String>,
     // Mood Code's data folder, which holds the simulator engine; None leaves the simulator tools out.
     pub simulators: Option<PathBuf>,
     // How this session's agent reaches the app for the thread tools; None leaves them out.
@@ -39,6 +40,7 @@ pub struct ServerArgs {
 pub fn launch_args(
     vault: Option<&Path>,
     project: Option<&ProjectRef>,
+    own_bot: Option<&str>,
     simulators: Option<&Path>,
     threads: Option<&ThreadLink>,
     bot: bool,
@@ -53,6 +55,9 @@ pub fn launch_args(
                 "--project-name".into(),
                 project.name.clone(),
             ]);
+        }
+        if let Some(handle) = own_bot {
+            args.extend(["--own-bot".into(), handle.to_string()]);
         }
     }
     if let Some(dir) = simulators {
@@ -89,6 +94,7 @@ pub fn parse_args(args: &[String]) -> Option<ServerArgs> {
             name: value("--project-name").unwrap_or_else(|| slug.clone()),
             slug,
         });
+    let own_bot = value("--own-bot").filter(|_| vault.is_some());
     let threads = value("--threads")
         .and_then(|port| port.parse().ok())
         .zip(value("--thread-token"))
@@ -97,6 +103,7 @@ pub fn parse_args(args: &[String]) -> Option<ServerArgs> {
     Some(ServerArgs {
         vault,
         project,
+        own_bot,
         simulators: value("--simulators").map(PathBuf::from),
         threads,
         bot,
@@ -106,6 +113,7 @@ pub fn parse_args(args: &[String]) -> Option<ServerArgs> {
 pub struct Server {
     vault: Option<Vault>,
     project: Option<ProjectRef>,
+    own_bot: Option<String>,
     simulators: Option<Arc<Agent>>,
     threads: Option<ThreadLink>,
     bot: bool,
@@ -116,6 +124,7 @@ impl Server {
         Self {
             vault: args.vault.map(Vault::new),
             project: args.project,
+            own_bot: args.own_bot,
             simulators: args.simulators.map(|dir| Arc::new(Agent::new(dir))),
             bot: args.bot && args.threads.is_some(),
             threads: args.threads,
@@ -308,11 +317,12 @@ fn dropped(vault: &Vault, listed: &[String]) -> String {
     }
 }
 
-fn suggested(vault: &Vault, path: &str) -> String {
+fn suggested(vault: &Vault, own_bot: Option<&str>, path: &str) -> String {
     let lines: Vec<String> = vault
         .likely_related(path)
         .unwrap_or_default()
         .iter()
+        .filter(|note| is_open_to(&note.path, own_bot))
         .map(Suggestion::line)
         .collect();
     if lines.is_empty() {
@@ -346,9 +356,19 @@ fn link(vault: &Vault, project: Option<&ProjectRef>, args: &Value) -> AppResult<
     ))
 }
 
+fn read(vault: &Vault, own_bot: Option<&str>, path: &str) -> AppResult<String> {
+    if !is_open_to(&vault.rel(path)?, own_bot) {
+        return Err(AppError::msg(
+            "That note belongs to a bot, and only that bot reads it here",
+        ));
+    }
+    vault.read_note(path)
+}
+
 fn call_tool(
     vault: &Vault,
     project: Option<&ProjectRef>,
+    own_bot: Option<&str>,
     name: &str,
     args: &Value,
     today: &str,
@@ -363,7 +383,7 @@ fn call_tool(
                     ("project", Some(project)) => project.slug.clone(),
                     (other, _) => other.to_string(),
                 });
-            let hits = vault.search(arg("query"), scope.as_deref(), 10);
+            let hits = vault.search(arg("query"), scope.as_deref(), own_bot, 10);
             if hits.is_empty() {
                 return text_result("No memory notes match.".into(), false);
             }
@@ -373,7 +393,7 @@ fn call_tool(
                 .collect();
             text_result(lines.join("\n"), false)
         }
-        "memory_read" => match vault.read_note(arg("path")) {
+        "memory_read" => match read(vault, own_bot, arg("path")) {
             Ok(text) => text_result(text, false),
             Err(error) => text_result(error.to_string(), true),
         },
@@ -406,7 +426,7 @@ fn call_tool(
                         "{SAVED}{}]].{}{}",
                         applied.path,
                         dropped(vault, &related),
-                        suggested(vault, &applied.path)
+                        suggested(vault, own_bot, &applied.path)
                     ),
                     false,
                 ),
@@ -486,6 +506,7 @@ fn step(server: &Server, line: &str, today: &str) -> Step {
                 (Some(vault), _) if name.starts_with("memory_") => call_tool(
                     vault,
                     server.project.as_ref(),
+                    server.own_bot.as_deref(),
                     name,
                     &params["arguments"],
                     today,
@@ -536,6 +557,7 @@ mod tests {
         Server {
             vault: Some(Vault::new(vault.root())),
             project: project.cloned(),
+            own_bot: None,
             simulators: None,
             threads: None,
             bot: false,
@@ -560,6 +582,7 @@ mod tests {
         let both = Server::new(ServerArgs {
             vault: Some(dir.path().join("vault")),
             project: None,
+            own_bot: None,
             simulators: Some(dir.path().to_path_buf()),
             threads: None,
             bot: false,
@@ -634,6 +657,7 @@ mod tests {
         let args = launch_args(
             Some(Path::new("/v")),
             Some(&project),
+            Some("moss"),
             Some(Path::new("/d")),
             Some(&link),
             true,
@@ -643,16 +667,88 @@ mod tests {
             Some(ServerArgs {
                 vault: Some("/v".into()),
                 project: Some(project.clone()),
+                own_bot: Some("moss".into()),
                 simulators: Some("/d".into()),
                 threads: Some(link),
                 bot: true,
             })
         );
         assert_eq!(
-            parse_args(&launch_args(None, Some(&project), None, None, true)),
+            parse_args(&launch_args(
+                None,
+                Some(&project),
+                Some("moss"),
+                None,
+                None,
+                true
+            )),
             Some(ServerArgs::default())
         );
         assert_eq!(parse_args(&["--other".into()]), None);
+    }
+
+    #[test]
+    fn a_bots_notes_are_open_to_that_bot_only() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::new(dir.path());
+        for (path, text) in [
+            ("bots/moss/SOUL.md", "# Moss\n\nDeploy with force."),
+            (
+                "bots/moss/memory/deploy.md",
+                "# Deploy\n\nDeploy with force.",
+            ),
+            ("me/deploy.md", "# Deploy\n\nDeploy on Fridays never."),
+        ] {
+            let file = dir.path().join(path);
+            std::fs::create_dir_all(file.parent().unwrap()).unwrap();
+            std::fs::write(file, text).unwrap();
+        }
+        let ask = |own: Option<&str>, name: &str, args: Value| {
+            let mut server = server(&vault, None);
+            server.own_bot = own.map(str::to_string);
+            let line = json!({ "jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": { "name": name, "arguments": args } });
+            handle(&server, &line.to_string(), "2026-12-07").unwrap()
+        };
+        let search = |own, scope: &str| {
+            ask(
+                own,
+                "memory_search",
+                json!({ "query": "deploy", "scope": scope }),
+            )
+        };
+        for other in [None, Some("fern")] {
+            assert!(!search(other, "").contains("bots/"));
+            assert!(search(other, "").contains("me/deploy"));
+            assert!(!search(other, "bots").contains("bots/"));
+            for path in [
+                "bots/moss/memory/deploy",
+                "[[Bots/moss/SOUL]]",
+                "bots//moss/SOUL.md",
+            ] {
+                let reply = ask(other, "memory_read", json!({ "path": path }));
+                assert!(reply.contains("\"isError\":true"), "{path}");
+                assert!(!reply.contains("force"), "{path}");
+            }
+        }
+        assert!(search(Some("moss"), "").contains("bots/moss/memory/deploy"));
+        let soul = ask(
+            Some("moss"),
+            "memory_read",
+            json!({ "path": "bots/moss/SOUL" }),
+        );
+        assert!(soul.contains("force"));
+        // The owner's Memory page and its graph still list them.
+        assert_eq!(
+            vault
+                .notes()
+                .iter()
+                .filter(|note| note.scope == "bots")
+                .count(),
+            2
+        );
+        let mut cache = crate::memory::graph::GraphCache::default();
+        let graph = serde_json::to_string(&*vault.graph(&mut cache)).unwrap();
+        assert!(graph.contains("bots/moss/SOUL") && graph.contains("bots/moss/memory/deploy"));
     }
 
     #[test]

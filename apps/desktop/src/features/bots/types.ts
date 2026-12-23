@@ -1,11 +1,55 @@
+import type { MessageDescriptor } from '@lingui/core'
 import type { RunStatus } from '@/features/schedules/types'
-import type { BOT_SECTIONS, BOT_SOURCES, BOT_TEMPLATES, CHAT_FILTERS, TRIGGER_KINDS, WORK_IN_KINDS } from './constants'
+import type { FoundPackage, StarterTrigger } from '@/lib/ipc'
+import type { BOT_SECTIONS, BOT_SOURCES, CHAT_FILTERS, TRIGGER_KINDS, WORK_IN_KINDS } from './constants'
+import type { DrawnFace } from './faces'
+import type { CONNECTORS, TEMPLATE_CATEGORIES } from './templates/constants'
+import type { SkillName } from './templates/skills'
 
 export type BotSource = (typeof BOT_SOURCES)[number]['id']
 
 export type BotSection = (typeof BOT_SECTIONS)[number]['id']
 
-export type BotTemplateId = (typeof BOT_TEMPLATES)[number]['id']
+export type TemplateCategory = (typeof TEMPLATE_CATEGORIES)[number]['id']
+
+export type Connector = (typeof CONNECTORS)[number]['id']
+
+// What people read is translated; `rules`, `kickoff`, the skills and the trigger prompts go to the agent and stay
+// English.
+export type BotTemplate = {
+  id: string
+  category: TemplateCategory
+  name: MessageDescriptor
+  line: MessageDescriptor
+  firstChat: MessageDescriptor
+  face: DrawnFace
+  purpose: MessageDescriptor
+  watches: MessageDescriptor
+  does: MessageDescriptor
+  reports: MessageDescriptor
+  rules: ReadonlyArray<string>
+  kickoff: string
+  skills: ReadonlyArray<SkillName>
+  triggers: ReadonlyArray<Omit<StarterTrigger, 'name'> & { name: MessageDescriptor }>
+  connectors: ReadonlyArray<Connector>
+  alsoUses?: ReadonlyArray<Connector>
+  setupNote?: MessageDescriptor
+  example: readonly [MessageDescriptor, MessageDescriptor]
+}
+
+export type ConnectorState = 'ready' | 'missing' | 'checking'
+
+export type CreateSource =
+  | { kind: 'template'; templateId: string }
+  | { kind: 'blank'; name: string }
+  | { kind: 'package'; found: FoundPackage }
+
+export type BotDialogState =
+  | { kind: 'gallery' }
+  | { kind: 'create'; source: CreateSource }
+  | { kind: 'import' }
+  | { kind: 'review'; found: FoundPackage }
+  | { kind: 'export'; botId: string }
 
 export type BotProjectPick = { project: { id: string; name: string; path: string } } | { refusal: string }
 

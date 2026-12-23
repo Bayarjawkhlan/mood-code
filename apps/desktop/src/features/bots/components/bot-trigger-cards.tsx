@@ -1,5 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useNavigate } from '@tanstack/react-router'
+import { faceOf } from '../faces'
 import { useBots } from '../store'
 import { openBot, triggerWhenLabel } from '../utils'
 import { isTriggerLive } from '../views'
@@ -42,7 +43,7 @@ export const BotTriggerCards = () => {
                 onClick={() => handleOpen(bot.id, trigger.id)}
                 className='flex w-full items-start gap-2.5 py-2.5 pr-3 pl-5 text-left focus-ring hover:bg-raise'
               >
-                <BotAvatar size='sm' className='mt-0.5' />
+                <BotAvatar face={faceOf(bot)} className='mt-0.5' />
                 <span className='flex min-w-0 flex-col gap-0.5'>
                   <span className='truncate text-[13.5px]'>{trigger.name}</span>
                   <span className='truncate font-mono text-[10.5px] tracking-[0.08em] text-muted-foreground uppercase'>

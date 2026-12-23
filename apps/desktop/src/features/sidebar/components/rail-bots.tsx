@@ -5,6 +5,7 @@ import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { StatusRing } from '@/components/status-ring'
 import { BotAvatar } from '@/features/bots/components/bot-avatar'
 import { WorkerLine } from '@/features/bots/components/worker-line'
+import { faceOf } from '@/features/bots/faces'
 import { useBots } from '@/features/bots/store'
 import { botPath, botRing, openBot, useBotNeedsYou, useBotWorking } from '@/features/bots/utils'
 import { workersOf } from '@/features/bots/views'
@@ -18,7 +19,7 @@ export const RailBots = ({ now }: { now: number }) => {
   const { t } = useLingui()
   const openId = useRouterState({ select: (state) => botPath(state.location.pathname) })
   const bots = useBots((state) => state.bots)
-  const setCreating = useBots((state) => state.setCreating)
+  const setDialog = useBots((state) => state.setDialog)
 
   return (
     <section aria-label={t`Bots`} className='flex flex-col gap-px'>
@@ -31,7 +32,7 @@ export const RailBots = ({ now }: { now: number }) => {
           <button
             type='button'
             aria-label={t`New bot…`}
-            onClick={() => setCreating(true)}
+            onClick={() => setDialog({ kind: 'gallery' })}
             className='flex size-7 shrink-0 items-center justify-center rounded-[3px] text-muted-foreground hover:bg-raise hover:text-foreground [&_svg]:size-3.5'
           >
             <PlusIcon />
@@ -66,7 +67,7 @@ const BotRow = ({ bot, isOpen, now }: { bot: Bot; isOpen: boolean; now: number }
           isOpen && 'bg-raise'
         )}
       >
-        <BotAvatar />
+        <BotAvatar face={faceOf(bot)} />
         <span className='min-w-0 truncate'>{name}</span>
         <StatusRing state={botRing(needsYou, working, bot.paused)} className='size-3 shrink-0' />
         <span className='flex-1' />
@@ -109,7 +110,7 @@ const BotTile = ({ bot }: { bot: Bot }) => {
         onClick={() => openBot(bot.id, navigate)}
         className='relative flex size-8 items-center justify-center rounded-[3px] focus-ring hover:bg-raise'
       >
-        <BotAvatar size='md' className='size-5 [&_svg]:size-3.5' />
+        <BotAvatar face={faceOf(bot)} size='md' />
         {ring === 'idle' ? null : (
           <span className='absolute -right-0.5 -bottom-0.5 rounded-full bg-rail'>
             <StatusRing state={ring} className='size-3' />

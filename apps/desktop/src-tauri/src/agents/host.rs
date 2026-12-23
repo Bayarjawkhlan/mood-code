@@ -1631,7 +1631,13 @@ pub async fn session_open(
         request.standing = app.state::<Automations>().rules(&app, automation)?;
     }
     let memory_state = memory;
-    let memory = memory::session_memory(&app, &memory_state, request.memory.as_ref()).await?;
+    let bot = crate::bots::session_bot(&app, &memory_state, request.bot.as_ref()).await?;
+    let memory = memory::session_memory(&app, &memory_state, request.memory.as_ref())
+        .await?
+        .map(|memory| memory::SessionMemory {
+            own_bot: bot.as_ref().map(|bot| bot.handle.clone()),
+            ..memory
+        });
     let simulators = if request.simulators && crate::simulators::agent_ready().await {
         Some(crate::app::store::data_dir(&app)?)
     } else {
@@ -1646,7 +1652,6 @@ pub async fn session_open(
         .as_ref()
         .is_some_and(|bot| bot.role == crate::bots::BotRole::Chat);
     let tools = ToolServer::new(memory.clone(), simulators, threads, bot_chat)?;
-    let bot = crate::bots::session_bot(&app, &memory_state, request.bot.as_ref()).await?;
     host.open_with_memory(request, channel_sink(on_event), memory, tools, bot)
         .await
 }

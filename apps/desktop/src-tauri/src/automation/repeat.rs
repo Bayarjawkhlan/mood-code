@@ -6,7 +6,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use crate::error::{AppError, AppResult};
 
 pub const MIN_EVERY_MINUTES: u32 = 5;
-const MAX_EVERY_MINUTES: u32 = 24 * 60;
+pub const MAX_EVERY_MINUTES: u32 = 24 * 60;
 const MINUTE_MS: i64 = 60_000;
 // Longer than any daylight saving gap.
 const MAX_GAP_MINUTES: i64 = 180;

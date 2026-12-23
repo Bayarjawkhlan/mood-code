@@ -2,14 +2,15 @@ import { create } from 'zustand'
 import type { RunStatus } from '@/features/schedules/types'
 import type { Bot, ChannelStatus } from '@/lib/ipc'
 import { TRIGGER_RUNS_LIMIT } from './constants'
-import type { BotSection, TriggerRun, TriggerSelection } from './types'
+import type { BotDialogState, BotSection, TriggerRun, TriggerSelection } from './types'
 
 type BotsStore = {
   bots: Array<Bot>
   isLoaded: boolean
   sections: Record<string, BotSection>
-  isCreating: boolean
-  editingId: string | null
+  dialog: BotDialogState | null
+  // The template last shown in the gallery, so coming back from the form lands on it.
+  templateId: string | null
   // Newest first, by trigger id. Persisted in state.json beside the threads the runs point at.
   runs: Record<string, Array<TriggerRun>>
   // By bot id; not persisted.
@@ -18,8 +19,8 @@ type BotsStore = {
   github: Record<string, ChannelStatus>
   setBots: (bots: Array<Bot>) => void
   setSection: (botId: string, section: BotSection) => void
-  setCreating: (isCreating: boolean) => void
-  setEditing: (botId: string | null) => void
+  setDialog: (dialog: BotDialogState | null) => void
+  setTemplateId: (templateId: string | null) => void
   addRun: (run: TriggerRun) => void
   updateRun: (triggerId: string, runId: string, patch: Partial<Omit<TriggerRun, 'id'>>) => void
   dropRuns: (triggerId: string) => void
@@ -31,15 +32,15 @@ export const useBots = create<BotsStore>()((set) => ({
   bots: [],
   isLoaded: false,
   sections: {},
-  isCreating: false,
-  editingId: null,
+  dialog: null,
+  templateId: null,
   runs: {},
   openTriggers: {},
   github: {},
   setBots: (bots) => set({ bots, isLoaded: true }),
   setSection: (botId, section) => set((state) => ({ sections: { ...state.sections, [botId]: section } })),
-  setCreating: (isCreating) => set({ isCreating }),
-  setEditing: (editingId) => set({ editingId }),
+  setDialog: (dialog) => set({ dialog }),
+  setTemplateId: (templateId) => set({ templateId }),
   addRun: (run) =>
     set((state) => ({
       runs: { ...state.runs, [run.triggerId]: [run, ...(state.runs[run.triggerId] ?? [])].slice(0, TRIGGER_RUNS_LIMIT) }

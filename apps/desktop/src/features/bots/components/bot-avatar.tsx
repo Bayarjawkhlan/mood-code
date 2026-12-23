@@ -1,21 +1,19 @@
+import type { Face } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
-import { BotIcon } from 'lucide-react'
+import { BotFace } from './bot-face'
 
-const SIZES = {
-  sm: 'size-4 [&_svg]:size-3',
-  md: 'size-7 [&_svg]:size-4',
-  lg: 'size-11 [&_svg]:size-6'
-} as const
+const SIZES = { sm: 'size-4', md: 'size-5', lg: 'size-7', xl: 'size-11', '2xl': 'size-14' } as const
 
-export const BotAvatar = ({ size = 'sm', className }: { size?: keyof typeof SIZES; className?: string }) => (
-  <span
-    aria-hidden
-    className={cn(
-      'flex shrink-0 items-center justify-center rounded-[3px] bg-foreground text-background',
-      SIZES[size],
-      className
-    )}
-  >
-    <BotIcon />
-  </span>
-)
+type BotAvatarProps = { face: Face; size?: keyof typeof SIZES; className?: string }
+
+export const BotAvatar = ({ face, size = 'sm', className }: BotAvatarProps) =>
+  face.type === 'picture' ? (
+    <img
+      src={face.dataUrl}
+      alt=''
+      draggable={false}
+      className={cn('shrink-0 rounded-[3px] object-cover', SIZES[size], className)}
+    />
+  ) : (
+    <BotFace character={face.character} color={face.color} className={cn(SIZES[size], className)} />
+  )

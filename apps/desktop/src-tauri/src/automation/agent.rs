@@ -11,9 +11,9 @@ use super::repeat::Repeat;
 use crate::agents::Access;
 use crate::error::{AppError, AppResult};
 
-const NAME_MAX_CHARS: usize = 60;
-const DESCRIPTION_MAX_CHARS: usize = 200;
-const INSTRUCTIONS_MAX_CHARS: usize = 20_000;
+pub const NAME_MAX_CHARS: usize = 60;
+pub const DESCRIPTION_MAX_CHARS: usize = 200;
+pub const INSTRUCTIONS_MAX_CHARS: usize = 20_000;
 const CHECK_MAX_CHARS: usize = 2_000;
 const TRIGGERS_MAX: usize = 10;
 const REPOS_MAX: usize = 20;

@@ -5,6 +5,8 @@ import type { PluginContributes, UserPlugin } from '@/lib/ipc'
 import { buildCommands } from './commands'
 import {
   activePlugins,
+  automationTemplates,
+  botTemplates,
   commandEntries,
   iconThemes,
   keptThemes,
@@ -37,7 +39,18 @@ const contributes: PluginContributes = {
   ],
   keybindings: [{ command: 'open', key: 'Alt+Shift+Meta+KeyT' }],
   statusItems: [{ id: 'count', text: '0 todos', tool: 'todos' }],
-  prompts: [{ id: 'triage', title: 'Triage', path: 'triage.md' }]
+  prompts: [{ id: 'triage', title: 'Triage', path: 'triage.md' }],
+  botTemplates: [{ id: 'moss', title: 'Moss', description: 'Reviews.', path: 'moss.json' }],
+  automationTemplates: [
+    {
+      id: 'audit',
+      title: 'Audit',
+      description: 'Looks.',
+      when: { type: 'github', event: 'ciFailed' },
+      workspace: 'checkout',
+      path: 'audit.md'
+    }
+  ]
 }
 
 const plugin = (id: string, changes: Partial<UserPlugin> = {}): UserPlugin => ({
@@ -83,6 +96,12 @@ describe('what plugins add', () => {
       'plugin.b.triage'
     ])
     expect(prompts(plugins)).toHaveLength(2)
+    expect(botTemplates(plugins)[1]).toMatchObject({ key: 'b/moss', pluginName: 'Plugin b' })
+    expect(automationTemplates(plugins)[0]).toMatchObject({
+      key: 'a/audit',
+      pluginName: 'Plugin a',
+      when: { type: 'github', event: 'ciFailed', repos: [], filters: [] }
+    })
     expect(statusItems(plugins).map(({ key }) => key)).toEqual(['a/count', 'b/count'])
   })
 
@@ -94,7 +113,17 @@ describe('what plugins add', () => {
   ])('takes everything of a plugin away when it is %s', (_, changes) => {
     const plugins = [plugin('a', changes)]
     expect(activePlugins(plugins)).toEqual([])
-    for (const list of [toolTabs, themeRefs, iconThemes, languageServers, commandEntries, prompts, statusItems])
+    for (const list of [
+      toolTabs,
+      themeRefs,
+      iconThemes,
+      languageServers,
+      commandEntries,
+      prompts,
+      statusItems,
+      botTemplates,
+      automationTemplates
+    ])
       expect(list(plugins)).toEqual([])
   })
 

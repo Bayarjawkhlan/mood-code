@@ -5,8 +5,8 @@ mod face;
 mod fetch;
 pub mod github;
 pub mod look;
-mod package;
-mod starter;
+pub mod package;
+pub mod starter;
 mod store;
 mod text;
 pub mod tool_args;
@@ -332,8 +332,17 @@ pub async fn bots_package_write(package: BotPackage, path: String) -> AppResult<
 #[serde(rename_all = "camelCase")]
 pub struct FoundPackage {
     package: BotPackage,
-    // The file's name, or the host the text came from after redirects.
+    // The file's name, the host the text came from after redirects, or the plugin's name.
     source: String,
+}
+
+impl FoundPackage {
+    pub fn parse(bytes: &[u8], source: String) -> AppResult<Self> {
+        Ok(Self {
+            package: package::parse(bytes)?,
+            source,
+        })
+    }
 }
 
 #[tauri::command]
@@ -344,14 +353,8 @@ pub async fn bots_package_read(path: String) -> AppResult<FoundPackage> {
         let mut bytes = Vec::new();
         file.take(package::MAX_BYTES as u64 + 1)
             .read_to_end(&mut bytes)?;
-        Ok(FoundPackage {
-            package: package::parse(&bytes)?,
-            source: path
-                .file_name()
-                .unwrap_or_default()
-                .to_string_lossy()
-                .into_owned(),
-        })
+        let name = path.file_name().unwrap_or_default().to_string_lossy();
+        FoundPackage::parse(&bytes, name.into_owned())
     })
     .await
 }
@@ -359,10 +362,7 @@ pub async fn bots_package_read(path: String) -> AppResult<FoundPackage> {
 #[tauri::command]
 pub async fn bots_package_fetch(link: String) -> AppResult<FoundPackage> {
     let (bytes, source) = fetch::fetch(&link).await?;
-    Ok(FoundPackage {
-        package: package::parse(&bytes)?,
-        source,
-    })
+    FoundPackage::parse(&bytes, source)
 }
 
 #[tauri::command]

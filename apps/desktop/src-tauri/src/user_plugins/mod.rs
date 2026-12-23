@@ -24,6 +24,7 @@ use tokio::sync::oneshot;
 
 use crate::app::store;
 use crate::appearance::themes::theme_files;
+use crate::bots::{FoundPackage, package};
 use crate::error::{AppError, AppResult, blocking};
 use crate::plugins::icons::{self, IconTheme};
 
@@ -463,6 +464,33 @@ fn load_prompt(library: &Library, id: &str, prompt: &str) -> AppResult<String> {
     read_text(&plugin, &found.path, manifest::MAX_PROMPT_BYTES).map(|text| text::block(&text))
 }
 
+// The file is checked again: a folder plugin's files can change between two reads.
+fn load_bot(library: &Library, id: &str, bot: &str) -> AppResult<FoundPackage> {
+    let plugin = library.active(id)?;
+    let found = plugin
+        .manifest
+        .contributes
+        .bot_templates
+        .iter()
+        .find(|item| item.id == bot)
+        .ok_or_else(|| missing("bot template"))?;
+    let bytes = plugin.read_file(&found.path, package::MAX_BYTES as u64)?;
+    FoundPackage::parse(&bytes, plugin.manifest.name.clone())
+}
+
+fn load_automation(library: &Library, id: &str, template: &str) -> AppResult<String> {
+    let plugin = library.active(id)?;
+    let found = plugin
+        .manifest
+        .contributes
+        .automation_templates
+        .iter()
+        .find(|item| item.id == template)
+        .ok_or_else(|| missing("automation template"))?;
+    let bytes = plugin.read_file(&found.path, manifest::MAX_PROMPT_BYTES)?;
+    manifest::instructions(bytes).map_err(|error| AppError::msg(format!("{} {error}", found.path)))
+}
+
 #[tauri::command]
 pub async fn user_plugin_theme(
     plugins: State<'_, UserPlugins>,
@@ -492,6 +520,27 @@ pub async fn user_plugin_prompt(
     prompt: String,
 ) -> AppResult<String> {
     on_library(&plugins, move |library| load_prompt(library, &id, &prompt)).await
+}
+
+#[tauri::command]
+pub async fn user_plugin_bot(
+    plugins: State<'_, UserPlugins>,
+    id: String,
+    bot: String,
+) -> AppResult<FoundPackage> {
+    on_library(&plugins, move |library| load_bot(library, &id, &bot)).await
+}
+
+#[tauri::command]
+pub async fn user_plugin_automation(
+    plugins: State<'_, UserPlugins>,
+    id: String,
+    template: String,
+) -> AppResult<String> {
+    on_library(&plugins, move |library| {
+        load_automation(library, &id, &template)
+    })
+    .await
 }
 
 fn project_folder(root: Option<PathBuf>) -> Option<PathBuf> {
@@ -616,6 +665,46 @@ mod tests {
         ] {
             assert!(!is_edit(root, Path::new(path)), "{path}");
         }
+    }
+
+    #[test]
+    fn templates_come_from_an_active_plugin_and_are_checked_again() {
+        let fixture = Fixture::new();
+        let mut value = manifest("one");
+        value["contributes"] = json!({
+            "botTemplates": [{ "id": "moss", "title": "Moss", "description": "Reviews.", "path": "moss.json" }],
+            "automationTemplates": [{
+                "id": "audit", "title": "Audit", "description": "Looks.", "workspace": "none", "path": "audit.md",
+                "when": { "type": "github", "event": "ciFailed" }
+            }]
+        });
+        let root = fixture.temp.path().join("one");
+        std::fs::create_dir_all(&root).unwrap();
+        let bot = json!({ "format": "mood-bot", "version": 1, "name": "Moss", "face": null, "soul": "# Moss" });
+        std::fs::write(root.join("moss.json"), bot.to_string()).unwrap();
+        std::fs::write(root.join("audit.md"), "Audit\u{200b} it.\n").unwrap();
+        fixture.add_folder("one", &value);
+        let library = &fixture.library;
+        let found = serde_json::to_value(load_bot(library, "one", "moss").unwrap()).unwrap();
+        assert_eq!(found["package"]["soul"], "# Moss");
+        assert_eq!(
+            found["source"],
+            library.active("one").unwrap().manifest.name
+        );
+        assert_eq!(
+            load_automation(library, "one", "audit").unwrap(),
+            "Audit it."
+        );
+
+        let mut full = bot.clone();
+        full["accessOwner"] = json!("full");
+        std::fs::write(root.join("moss.json"), full.to_string()).unwrap();
+        assert!(load_bot(library, "one", "moss").is_err());
+
+        std::fs::write(root.join("moss.json"), bot.to_string()).unwrap();
+        library.set_enabled("one", false).unwrap();
+        assert!(load_bot(library, "one", "moss").is_err());
+        assert!(load_automation(library, "one", "audit").is_err());
     }
 
     #[test]

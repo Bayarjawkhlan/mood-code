@@ -14,7 +14,7 @@ import { kickoffText } from './soul'
 import { useBots } from './store'
 import { createBot, saveBot } from './utils'
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
+export const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 const answerLanguage = () => (i18n.locale === 'de' ? 'German' : 'English')
 

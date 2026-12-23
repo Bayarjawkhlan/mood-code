@@ -163,6 +163,8 @@ pub fn run() {
             user_plugins::user_plugin_theme,
             user_plugins::user_plugin_icon_theme,
             user_plugins::user_plugin_prompt,
+            user_plugins::user_plugin_bot,
+            user_plugins::user_plugin_automation,
             user_plugins::user_plugin_run,
             user_plugins::user_plugin_create,
             user_plugins::plugin_host_call,

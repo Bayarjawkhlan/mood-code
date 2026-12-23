@@ -10,18 +10,24 @@ import { searchText, useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { ChevronLeftIcon, LinkIcon, PlusIcon, SearchIcon, XIcon } from 'lucide-react'
 import { needsSetup } from '../connectors'
+import { pluginBotFace, usePluginBots } from '../plugin-templates'
+import type { PluginBotTemplate } from '../plugin-templates'
 import { useConnectorFacts } from '../setup'
 import { useBots } from '../store'
-import { BOT_TEMPLATES, searchTemplates } from '../templates'
+import { BOT_TEMPLATES, searchPluginBots, searchTemplates } from '../templates'
 import { TEMPLATE_CATEGORIES } from '../templates/constants'
 import type { BotTemplate, TemplateCategory } from '../types'
 import { BotAvatar } from './bot-avatar'
+import { PluginBotDetail } from './plugin-bot-detail'
 import { TemplateDetail } from './template-detail'
 
 // The width the detail column needs beside the list; the `@min-[52rem]` classes below are the same number.
 const TWO_COLUMNS_PX = 832
 
 const ALL = 'all'
+const PLUGINS = 'plugins'
+
+type Entry = { id: string } & ({ kind: 'own'; template: BotTemplate } | { kind: 'plugin'; bot: PluginBotTemplate })
 
 export const TemplateGallery = ({ onClose }: { onClose: () => void }) => {
   const { t } = useLingui()
@@ -32,18 +38,32 @@ export const TemplateGallery = ({ onClose }: { onClose: () => void }) => {
   const setDialog = useBots((state) => state.setDialog)
   const [agent] = useState(() => choiceProvider(newThreadChoice()))
   const facts = useConnectorFacts(agent)
+  const pluginBots = usePluginBots()
 
   const contentRef = useRef<HTMLDivElement>(null)
   const searchRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const listId = useId()
   const [query, setQuery] = useState('')
-  const [category, setCategory] = useState<TemplateCategory | null>(null)
+  const [category, setCategory] = useState<TemplateCategory | typeof PLUGINS | null>(null)
   const [isDetailOpen, setIsDetailOpen] = useState(false)
 
-  const shown = searchTemplates(BOT_TEMPLATES, query, category, searchText)
-  const selected = shown.find((template) => template.id === lastId) ?? shown[0] ?? null
-  const rowId = (template: BotTemplate) => `${listId}-${template.id}`
+  const own = category === PLUGINS ? [] : searchTemplates(BOT_TEMPLATES, query, category, searchText)
+  const fromPlugins = category === null || category === PLUGINS ? searchPluginBots(pluginBots, query) : []
+  const shown: Array<Entry> = [
+    ...own.map((template): Entry => ({ id: template.id, kind: 'own', template })),
+    ...fromPlugins.map((bot): Entry => ({ id: `plugin:${bot.key}`, kind: 'plugin', bot }))
+  ]
+  const groups = [
+    ...TEMPLATE_CATEGORIES.map((item) => ({
+      id: item.id,
+      label: translate(item.label),
+      entries: shown.filter((entry) => entry.kind === 'own' && entry.template.category === item.id)
+    })),
+    { id: PLUGINS, label: t`From plugins`, entries: shown.filter((entry) => entry.kind === 'plugin') }
+  ]
+  const selected = shown.find((entry) => entry.id === lastId) ?? shown[0] ?? null
+  const rowId = (entry: Entry) => `${listId}-${entry.id}`
 
   useEffect(() => {
     if (selected) document.getElementById(rowId(selected))?.scrollIntoView({ block: 'nearest' })
@@ -60,18 +80,20 @@ export const TemplateGallery = ({ onClose }: { onClose: () => void }) => {
   }
 
   const handleCategory = (value: string) => {
-    setCategory(TEMPLATE_CATEGORIES.find((item) => item.id === value)?.id ?? null)
+    setCategory(value === PLUGINS ? PLUGINS : (TEMPLATE_CATEGORIES.find((item) => item.id === value)?.id ?? null))
     setLastId(null)
     listRef.current?.scrollTo({ top: 0 })
   }
 
-  const handleUse = (template: BotTemplate) => {
-    setLastId(template.id)
-    setDialog({ kind: 'create', source: { kind: 'template', templateId: template.id } })
+  const handleUse = (entry: Entry) => {
+    setLastId(entry.id)
+    if (entry.kind === 'own') setDialog({ kind: 'create', source: { kind: 'template', templateId: entry.id } })
+    else if (entry.bot.loaded && 'found' in entry.bot.loaded)
+      setDialog({ kind: 'review', found: entry.bot.loaded.found, from: 'gallery' })
   }
 
-  const handlePick = (template: BotTemplate) => {
-    setLastId(template.id)
+  const handlePick = (entry: Entry) => {
+    setLastId(entry.id)
     if (isNarrow()) setIsDetailOpen(true)
   }
 
@@ -194,6 +216,11 @@ export const TemplateGallery = ({ onClose }: { onClose: () => void }) => {
                         {translate(item.label)}
                       </SelectItem>
                     ))}
+                    {pluginBots.length > 0 ? (
+                      <SelectItem value={PLUGINS}>
+                        <Trans>From plugins</Trans>
+                      </SelectItem>
+                    ) : null}
                   </SelectGroup>
                 </SelectContent>
               </Select>
@@ -206,28 +233,26 @@ export const TemplateGallery = ({ onClose }: { onClose: () => void }) => {
                 aria-label={t`Bot templates`}
                 className='min-h-0 flex-1 scroll-pt-8 overflow-y-auto px-2 pb-3 @min-[52rem]:px-4'
               >
-                {TEMPLATE_CATEGORIES.map((group) => {
-                  const templates = shown.filter((template) => template.category === group.id)
-                  if (templates.length === 0) return null
-                  return (
-                    <div key={group.id} role='group' aria-label={translate(group.label)}>
+                {groups.map((group) =>
+                  group.entries.length === 0 ? null : (
+                    <div key={group.id} role='group' aria-label={group.label}>
                       <p aria-hidden className='sticky top-0 z-1 bg-popover px-2 pt-2.5 pb-1.5 label'>
-                        {translate(group.label)}
+                        {group.label}
                       </p>
-                      {templates.map((template) => (
+                      {group.entries.map((entry) => (
                         <TemplateRow
-                          key={template.id}
-                          id={rowId(template)}
-                          template={template}
-                          isSelected={template === selected}
-                          needsSetup={needsSetup(template, facts)}
+                          key={entry.id}
+                          id={rowId(entry)}
+                          entry={entry}
+                          isSelected={entry === selected}
+                          needsSetup={entry.kind === 'own' && needsSetup(entry.template, facts)}
                           onPick={handlePick}
                           onUse={handleUse}
                         />
                       ))}
                     </div>
                   )
-                })}
+                )}
               </div>
             ) : (
               <div className='flex min-h-0 flex-1 flex-col items-center justify-center gap-3 px-6 pb-16 text-center'>
@@ -251,13 +276,22 @@ export const TemplateGallery = ({ onClose }: { onClose: () => void }) => {
                 isDetailOpen ? 'flex @max-[52rem]:flex-1' : 'hidden'
               )}
             >
-              <TemplateDetail
-                key={`${selected.id}:${isDetailOpen}`}
-                template={selected}
-                facts={facts}
-                isFocused={isDetailOpen}
-                onUse={() => handleUse(selected)}
-              />
+              {selected.kind === 'own' ? (
+                <TemplateDetail
+                  key={`${selected.id}:${isDetailOpen}`}
+                  template={selected.template}
+                  facts={facts}
+                  isFocused={isDetailOpen}
+                  onUse={() => handleUse(selected)}
+                />
+              ) : (
+                <PluginBotDetail
+                  key={`${selected.id}:${isDetailOpen}`}
+                  bot={selected.bot}
+                  isFocused={isDetailOpen}
+                  onReview={() => handleUse(selected)}
+                />
+              )}
             </div>
           ) : null}
         </div>
@@ -268,34 +302,43 @@ export const TemplateGallery = ({ onClose }: { onClose: () => void }) => {
 
 type TemplateRowProps = {
   id: string
-  template: BotTemplate
+  entry: Entry
   isSelected: boolean
   needsSetup: boolean
-  onPick: (template: BotTemplate) => void
-  onUse: (template: BotTemplate) => void
+  onPick: (entry: Entry) => void
+  onUse: (entry: Entry) => void
 }
 
-const TemplateRow = ({ id, template, isSelected, needsSetup: isMissing, onPick, onUse }: TemplateRowProps) => {
+const TemplateRow = ({ id, entry, isSelected, needsSetup: isMissing, onPick, onUse }: TemplateRowProps) => {
   const translate = useTranslate()
 
+  const row =
+    entry.kind === 'own'
+      ? { name: translate(entry.template.name), line: translate(entry.template.line), face: entry.template.face }
+      : { name: entry.bot.template.title, line: entry.bot.template.description, face: pluginBotFace(entry.bot) }
   return (
     <div
       id={id}
       role='option'
       aria-selected={isSelected}
       tabIndex={isSelected ? 0 : -1}
-      onClick={() => onPick(template)}
-      onDoubleClick={() => onUse(template)}
+      onClick={() => onPick(entry)}
+      onDoubleClick={() => onUse(entry)}
       className={cn(
         'flex cursor-default items-center gap-3 rounded-[3px] px-2 py-2 focus-ring hover:bg-raise/60',
         isSelected && 'bg-raise shadow-[inset_2px_0_0_var(--color-foreground)] hover:bg-raise'
       )}
     >
-      <BotAvatar face={template.face} size='lg' className='size-8' />
+      <BotAvatar face={row.face} size='lg' className='size-8' />
       <span className='flex min-w-0 flex-1 flex-col'>
-        <span className='truncate text-[13.5px] font-medium'>{translate(template.name)}</span>
-        <span className='line-clamp-2 text-[12.5px] text-muted-foreground'>{translate(template.line)}</span>
+        <span className='truncate text-[13.5px] font-medium'>{row.name}</span>
+        <span className='line-clamp-2 text-[12.5px] text-muted-foreground'>{row.line}</span>
       </span>
+      {entry.kind === 'plugin' ? (
+        <span className='max-w-28 shrink-0 truncate rounded-[3px] border border-line px-1.5 py-0.5 text-[11.5px] text-muted-foreground'>
+          {entry.bot.pluginName}
+        </span>
+      ) : null}
       {isMissing ? (
         <span className='shrink-0 rounded-[3px] border border-line px-1.5 py-0.5 text-[11.5px] text-warn'>
           <Trans>Needs setup</Trans>

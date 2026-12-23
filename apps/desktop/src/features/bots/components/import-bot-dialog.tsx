@@ -25,7 +25,7 @@ export const ImportBotDialog = ({ onClose }: { onClose: () => void }) => {
     try {
       const found = await read()
       // Closed while it was loading: the review must not open by itself.
-      if (found && useBots.getState().dialog?.kind === 'import') setDialog({ kind: 'review', found })
+      if (found && useBots.getState().dialog?.kind === 'import') setDialog({ kind: 'review', found, from: 'import' })
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : String(caught))
     } finally {

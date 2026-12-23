@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { countHidden } from '../hidden'
 import type { BotTemplate } from '../types'
 import { BOT_NAMES, TEMPLATE_CATEGORIES } from './constants'
-import { BOT_TEMPLATES, freeBotName, searchTemplates } from './index'
+import { BOT_TEMPLATES, freeBotName, searchPluginBots, searchTemplates } from './index'
 import { TEMPLATE_SKILLS, skillDescription, templateSkill } from './skills'
 import type { SkillName } from './skills'
 
@@ -140,5 +140,23 @@ describe('skills that run without anybody watching', () => {
         if (changing.test(paragraph)) expect(paragraph, id).toMatch(/\byes\b|agreed|Never use/)
       }
     }
+  })
+})
+
+describe('bots from plugins', () => {
+  const bot = (title: string, pluginName: string) => ({
+    key: title,
+    pluginId: 'p',
+    pluginName,
+    template: { id: 'x', title, description: 'Reads pull requests.', path: 'x.json' }
+  })
+
+  it('are found by title, description and plugin, and every word has to match', () => {
+    const bots = [bot('Réviewer', 'Release helper'), bot('Triage', 'Desk')]
+    const titles = (query: string) => searchPluginBots(bots, query).map(({ template }) => template.title)
+    expect(titles('')).toHaveLength(2)
+    expect(titles('reviewer')).toEqual(['Réviewer'])
+    expect(titles('desk pull')).toEqual(['Triage'])
+    expect(titles('desk release')).toEqual([])
   })
 })

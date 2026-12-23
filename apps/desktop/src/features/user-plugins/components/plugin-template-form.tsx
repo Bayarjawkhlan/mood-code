@@ -28,6 +28,11 @@ const TEMPLATES: ReadonlyArray<{ kind: PluginTemplate; label: MessageDescriptor;
     kind: 'commands',
     label: msg`Command and prompts`,
     about: msg`Entries for the command palette, and texts for the message box.`
+  },
+  {
+    kind: 'templates',
+    label: msg`Bot and automation`,
+    about: msg`Templates people can start a bot or an automation from.`
   }
 ]
 

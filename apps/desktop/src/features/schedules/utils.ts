@@ -13,7 +13,6 @@ import { answerApproval, answerQuestion, deleteThread, newThreadChoice, submitPr
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { ChatItem, Thread } from '@/features/workspace/types'
 import { localProjects, paletteProjects } from '@/features/workspace/utils'
-import { translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type { AutomationWhen, AutomationWorkspace, ImportableTask, Repeat, ScheduleFiles } from '@/lib/ipc'
 import {
@@ -45,14 +44,14 @@ import type {
   AutomationTrigger,
   DiffLine,
   DraftTrigger,
+  FilledTemplate,
   RepeatKind,
   Schedule,
   ScheduleDraft,
-  ScheduleSettings,
-  ScheduleTemplate
+  ScheduleSettings
 } from './types'
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
+export const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 const findThread = (id: string | null) =>
   id === null ? undefined : useWorkspace.getState().threads.find((thread) => thread.id === id)
@@ -322,12 +321,14 @@ export const openScheduleEditor = async (id: string) => {
 // A template that works in a project starts with the one used last; the editor shows it and it can be changed.
 const lastProjectFolder = () => paletteProjects(localProjects(useWorkspace.getState().projects))[0]?.path ?? null
 
-export const openTemplate = (template: ScheduleTemplate) => {
-  const folder = template.workspace === 'none' ? null : lastProjectFolder()
+export const openTemplate = ({ triggers, workspace, settings, ...texts }: FilledTemplate) => {
+  const folder = workspace === 'none' ? null : lastProjectFolder()
   openNewSchedule({
-    ...templateDraft(template),
+    ...texts,
+    ...settings,
+    triggers: triggers.map(newTrigger),
     folder,
-    workspace: folder === null ? 'none' : template.workspace
+    workspace: folder === null ? 'none' : workspace
   })
 }
 
@@ -344,14 +345,6 @@ export const fillRepos = (repos: ReadonlyArray<string>) => {
     )
   })
 }
-
-const templateDraft = (template: ScheduleTemplate): Partial<ScheduleDraft> => ({
-  name: translate(template.name),
-  description: translate(template.description),
-  instructions: translate(template.instructions),
-  triggers: template.triggers.map(newTrigger),
-  ...template.settings
-})
 
 export const isEditorDirty = ({ draft, saved }: ScheduleEditor) => JSON.stringify(draft) !== JSON.stringify(saved)
 

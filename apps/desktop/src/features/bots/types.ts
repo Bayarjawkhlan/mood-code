@@ -39,16 +39,19 @@ export type BotTemplate = {
 
 export type ConnectorState = 'ready' | 'missing' | 'checking'
 
+// The dialog a bot from outside was opened in, where Back leads.
+export type PackageFrom = 'import' | 'gallery'
+
 export type CreateSource =
   | { kind: 'template'; templateId: string }
   | { kind: 'blank'; name: string }
-  | { kind: 'package'; found: FoundPackage }
+  | { kind: 'package'; found: FoundPackage; from: PackageFrom }
 
 export type BotDialogState =
   | { kind: 'gallery' }
   | { kind: 'create'; source: CreateSource }
   | { kind: 'import' }
-  | { kind: 'review'; found: FoundPackage }
+  | { kind: 'review'; found: FoundPackage; from: PackageFrom }
   | { kind: 'export'; botId: string }
 
 export type BotProjectPick = { project: { id: string; name: string; path: string } } | { refusal: string }

@@ -1225,6 +1225,12 @@ type PluginCommandAction =
   | { type: 'openUrl'; url: string }
 export type PluginCommand = { id: string; title: string; action: PluginCommandAction }
 export type PluginStatusItem = { id: string; text: string; tool: string | null }
+export type PluginBotItem = PluginFileItem & { description: string }
+export type PluginAutomationItem = PluginFileItem & {
+  description: string
+  when: { type: 'schedule'; repeat: StarterRepeat } | { type: 'github'; event: AutomationGithubEvent }
+  workspace: AutomationWorkspace
+}
 export type PluginContributes = {
   tools: Array<PluginTool>
   themes: Array<PluginThemeItem>
@@ -1236,6 +1242,8 @@ export type PluginContributes = {
   keybindings: Array<{ command: string; key: string }>
   statusItems: Array<PluginStatusItem>
   prompts: Array<PluginFileItem>
+  botTemplates: Array<PluginBotItem>
+  automationTemplates: Array<PluginAutomationItem>
 }
 export type PluginManifest = {
   id: string
@@ -1291,7 +1299,7 @@ export type PluginReview = {
   // Set for a new version of an installed plugin.
   update: { label: string; changedFiles: number } | null
 }
-export type PluginTemplate = 'tool' | 'theme' | 'iconTheme' | 'formatter' | 'languageServer' | 'commands'
+export type PluginTemplate = 'tool' | 'theme' | 'iconTheme' | 'formatter' | 'languageServer' | 'commands' | 'templates'
 export type PluginRun = { code: number | null; stdout: string; stderr: string }
 // What Rust allowed a tool to do; everything but `value` is carried out by the page.
 export type PluginHostReply =
@@ -2166,6 +2174,8 @@ export const ipc = {
   userPluginIconTheme: (id: string, theme: string, scheme: 'dark' | 'light') =>
     invoke<IconThemeMap>('user_plugin_icon_theme', { id, theme, scheme }),
   userPluginPrompt: (id: string, prompt: string) => invoke<string>('user_plugin_prompt', { id, prompt }),
+  userPluginBot: (id: string, bot: string) => invoke<FoundPackage>('user_plugin_bot', { id, bot }),
+  userPluginAutomation: (id: string, template: string) => invoke<string>('user_plugin_automation', { id, template }),
   userPluginRun: (id: string, command: string, root: string | null) =>
     invoke<PluginRun>('user_plugin_run', { id, command, root }),
   userPluginCreate: (kind: PluginTemplate, name: string, parent: string) =>

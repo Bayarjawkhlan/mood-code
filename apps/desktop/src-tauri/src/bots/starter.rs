@@ -96,6 +96,15 @@ const DAYS: [&str; 7] = [
     "Saturday",
 ];
 
+impl StarterWhen {
+    pub fn is_real(&self) -> bool {
+        match self {
+            Self::Schedule { repeat } => is_repeat(repeat),
+            Self::Github { .. } => true,
+        }
+    }
+}
+
 fn is_repeat(repeat: &StarterRepeat) -> bool {
     let time = |hour: u8, minute: u8| hour < 24 && minute < 60;
     match repeat {
@@ -144,9 +153,7 @@ pub fn checked(starters: Vec<StarterTrigger>) -> AppResult<Vec<StarterTrigger>> 
                     "The instructions of the trigger “{name}” must have 1 to {PROMPT_MAX_CHARS} characters"
                 )));
             }
-            if let StarterWhen::Schedule { repeat } = &starter.when
-                && !is_repeat(repeat)
-            {
+            if !starter.when.is_real() {
                 return Err(AppError::msg(format!(
                     "The trigger “{name}” has a time that does not exist"
                 )));

@@ -1983,7 +1983,7 @@ msgstr "Einstellungen für {section} auf Standard zurückgesetzt"
 msgid "{selected} selected"
 msgstr "{selected} ausgewählt"
 
-#: src/features/threads/components/thread-composer.tsx:121
+#: src/features/threads/components/thread-composer.tsx:123
 msgid "{sendKey} stops the turn and sends right away"
 msgstr "{sendKey} stoppt den Durchlauf und sendet sofort"
 
@@ -2111,7 +2111,7 @@ msgstr "{threadCount, plural, one {# Thread nutzt sie und läuft mit der Standar
 msgid "{threadCount, plural, one {Its # thread is removed from Mood Code. The folder stays on disk.} other {Its # threads are removed from Mood Code. The folder stays on disk.}}"
 msgstr "{threadCount, plural, one {Sein # Thread wird aus Mood Code entfernt. Der Ordner bleibt auf dem Datenträger.} other {Seine # Threads werden aus Mood Code entfernt. Der Ordner bleibt auf dem Datenträger.}}"
 
-#: src/features/settings/components/projects-section.tsx:161
+#: src/features/settings/components/projects-section.tsx:163
 msgid "{threads, plural, one {# thread} other {# threads}}"
 msgstr "{threads, plural, one {# Thread} other {# Threads}}"
 
@@ -3566,7 +3566,7 @@ msgstr "Füge zuerst in Einstellungen → Anbieter einen Claude- oder Codex-Acco
 msgid "Add a comment; the bot reads it with its board"
 msgstr "Kommentar hinzufügen; der Bot liest ihn mit seinem Board"
 
-#: src/features/settings/components/projects-section.tsx:53
+#: src/features/settings/components/projects-section.tsx:54
 msgid "Add a folder to start threads in it."
 msgstr "Füge einen Ordner hinzu, um darin Threads zu starten."
 
@@ -3711,7 +3711,7 @@ msgid "Add pointers…"
 msgstr "Verweise hinzufügen…"
 
 #: src/features/environments/components/add-project-dialog.tsx:195
-#: src/features/settings/components/projects-section.tsx:43
+#: src/features/settings/components/projects-section.tsx:44
 #: src/features/shortcuts/commands.ts:90
 msgid "Add project"
 msgstr "Projekt hinzufügen"
@@ -4501,7 +4501,7 @@ msgstr "Diesen Thread archivieren?"
 msgid "Archive thread"
 msgstr "Thread archivieren"
 
-#: src/features/settings/components/projects-section.tsx:90
+#: src/features/settings/components/projects-section.tsx:91
 msgid "Archived"
 msgstr "Archiviert"
 
@@ -4594,7 +4594,7 @@ msgstr "Nachfragen"
 msgid "Ask me before merging"
 msgstr "Vor dem Mergen fragen"
 
-#: src/features/threads/components/thread-chat.tsx:298
+#: src/features/threads/components/thread-chat.tsx:299
 msgid "Ask more about {askedName}. The agent here can only read."
 msgstr "Frag mehr über {askedName}. Der Agent hier kann nur lesen."
 
@@ -5339,6 +5339,11 @@ msgstr "Kamera"
 #: src/features/bots/components/bot-access.tsx:341
 msgid "Can ask for"
 msgstr "Darf fragen nach"
+
+#: src/features/threads/components/thread-composer.tsx:181
+#: src/features/threads/components/thread-composer.tsx:182
+msgid "Can only read"
+msgstr "Kann nur lesen"
 
 #: src/features/find-sessions/components/session-preview.tsx:83
 msgid "can resume · session id kept"
@@ -10889,7 +10894,7 @@ msgstr "Ausblenden"
 msgid "Hide {0}"
 msgstr "{0} ausblenden"
 
-#: src/features/settings/components/projects-section.tsx:137
+#: src/features/settings/components/projects-section.tsx:139
 msgid "Hide {name} from the sidebar"
 msgstr "{name} in der Seitenleiste ausblenden"
 
@@ -10897,7 +10902,7 @@ msgstr "{name} in der Seitenleiste ausblenden"
 msgid "Hide {title}"
 msgstr "{title} ausblenden"
 
-#: src/features/settings/components/projects-section.tsx:164
+#: src/features/settings/components/projects-section.tsx:166
 msgid "Hide from sidebar"
 msgstr "In der Seitenleiste ausblenden"
 
@@ -15126,7 +15131,7 @@ msgstr "Kein Projekt mit diesem Namen"
 msgid "No project yet"
 msgstr "Noch kein Projekt"
 
-#: src/features/settings/components/projects-section.tsx:50
+#: src/features/settings/components/projects-section.tsx:51
 msgid "No projects yet"
 msgstr "Noch keine Projekte"
 
@@ -15918,7 +15923,7 @@ msgstr "An"
 msgid "on {environmentName}"
 msgstr "auf {environmentName}"
 
-#: src/features/settings/components/projects-section.tsx:73
+#: src/features/settings/components/projects-section.tsx:74
 msgid "On {name}"
 msgstr "Auf {name}"
 
@@ -16625,7 +16630,7 @@ msgstr "Orchestrierungswerkzeuge"
 msgid "Order"
 msgstr "Reihenfolge"
 
-#: src/features/settings/components/projects-section.tsx:39
+#: src/features/settings/components/projects-section.tsx:40
 msgid "Order in the rail"
 msgstr "Reihenfolge in der Leiste"
 
@@ -16645,7 +16650,7 @@ msgstr "Andere"
 msgid "Other apps"
 msgstr "Andere Apps"
 
-#: src/features/threads/components/thread-composer.tsx:124
+#: src/features/threads/components/thread-composer.tsx:126
 msgid "Other computer"
 msgstr "Anderer Computer"
 
@@ -17154,7 +17159,7 @@ msgid "pinned"
 msgstr "angeheftet"
 
 #: src/features/new-thread/components/project-list.tsx:46
-#: src/features/settings/components/projects-section.tsx:157
+#: src/features/settings/components/projects-section.tsx:159
 msgid "Pinned"
 msgstr "Angeheftet"
 
@@ -17379,7 +17384,7 @@ msgstr "Programme wie Vim können sie ändern, solange sie laufen."
 #: src/features/sidebar/constants.ts:52
 #: src/features/sidebar/constants.ts:81
 #: src/features/skills/components/install-dialog.tsx:202
-#: src/features/threads/components/thread-composer.tsx:168
+#: src/features/threads/components/thread-composer.tsx:170
 msgid "Project"
 msgstr "Projekt"
 
@@ -17744,7 +17749,7 @@ msgstr "Fragen"
 msgid "Queue"
 msgstr "Einreihen"
 
-#: src/features/threads/components/thread-composer.tsx:122
+#: src/features/threads/components/thread-composer.tsx:124
 msgid "Queue a follow-up. {sendKey} adds it to the list"
 msgstr "Folge-Prompt einreihen. {sendKey} fügt ihn der Liste hinzu"
 
@@ -18731,7 +18736,7 @@ msgid "Restart to update?"
 msgstr "Für Update neu starten?"
 
 #: src/features/settings/components/archive-section.tsx:126
-#: src/features/settings/components/projects-section.tsx:110
+#: src/features/settings/components/projects-section.tsx:111
 #: src/features/sidebar/components/rail-thread-row.tsx:155
 #: src/features/sidebar/components/thread-context-menu.tsx:190
 #: src/features/threads/components/parked-notice.tsx:52
@@ -20263,7 +20268,7 @@ msgstr "{hidden} weitere anzeigen"
 msgid "Show {name}"
 msgstr "{name} anzeigen"
 
-#: src/features/settings/components/projects-section.tsx:137
+#: src/features/settings/components/projects-section.tsx:139
 msgid "Show {name} in the sidebar"
 msgstr "{name} in der Seitenleiste einblenden"
 
@@ -20374,7 +20379,7 @@ msgid "Show in Finder"
 msgstr "Im Finder zeigen"
 
 #: src/features/settings/components/project-page.tsx:65
-#: src/features/settings/components/projects-section.tsx:164
+#: src/features/settings/components/projects-section.tsx:166
 msgid "Show in sidebar"
 msgstr "In der Seitenleiste anzeigen"
 
@@ -23330,7 +23335,7 @@ msgstr "Damit kann das Plugin beliebigen Code auf diesem Mac ausführen."
 #: src/features/sidebar/components/rail-footer.tsx:57
 #: src/features/sidebar/components/rail-thread-row.tsx:119
 #: src/features/sidebar/components/thread-row-preview.tsx:128
-#: src/features/threads/components/thread-composer.tsx:204
+#: src/features/threads/components/thread-composer.tsx:213
 msgid "This Mac"
 msgstr "Dieser Mac"
 

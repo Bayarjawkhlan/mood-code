@@ -31,95 +31,97 @@ export const ProjectsSection = () => {
   const archived = localProjects(projects).filter((candidate) => candidate.archived === true)
   const selected = projects.find((candidate) => candidate.id === projectId) ?? active[0] ?? null
   return (
-    <div className='grid grid-cols-[288px_minmax(0,1fr)] items-start gap-7'>
-      <div className='flex flex-col gap-6'>
-        <section className='flex flex-col gap-2'>
-          <div className='flex items-center justify-between gap-2'>
-            <h3 className='label'>
-              <Trans>Order in the rail</Trans>
-            </h3>
-            <Button variant='outline' size='xs' onClick={() => void handleAdd()}>
-              <PlusIcon data-icon='inline-start' />
-              <Trans>Add project</Trans>
-            </Button>
-          </div>
-          {active.length === 0 ? (
-            <Empty className='rounded-sm border border-line py-10'>
-              <EmptyHeader>
-                <EmptyTitle className='text-[13px]'>
-                  <Trans>No projects yet</Trans>
-                </EmptyTitle>
-                <EmptyDescription className='text-xs'>
-                  <Trans>Add a folder to start threads in it.</Trans>
-                </EmptyDescription>
-              </EmptyHeader>
-            </Empty>
-          ) : (
-            <div className='flex flex-col border-t border-line'>
-              {active.map((item) => (
-                <ProjectListRow
-                  key={item.id}
-                  project={item}
-                  isSelected={item.id === selected?.id}
-                  onOpen={() => openProject(item.id)}
-                />
-              ))}
-            </div>
-          )}
-        </section>
-        {remote.map(({ environment: { id, name }, projects: group }) => (
-          <section key={id} className='flex flex-col gap-2'>
-            <h3 className='label'>
-              <Trans>On {name}</Trans>
-            </h3>
-            <div className='flex flex-col border-t border-line'>
-              {group.map((item) => (
-                <ProjectListRow
-                  key={item.id}
-                  project={item}
-                  isSelected={item.id === selected?.id}
-                  onOpen={() => openProject(item.id)}
-                />
-              ))}
-            </div>
-          </section>
-        ))}
-        {archived.length > 0 ? (
+    <div className='@container'>
+      <div className='grid grid-cols-[minmax(0,1fr)] items-start gap-7 @2xl:grid-cols-[288px_minmax(0,1fr)]'>
+        <div className='flex flex-col gap-6'>
           <section className='flex flex-col gap-2'>
-            <h3 className='label'>
-              <Trans>Archived</Trans> · {archived.length}
-            </h3>
-            <div className='flex flex-col gap-1.5'>
-              {archived.map((item) => (
-                <div
-                  key={item.id}
-                  className={cn(
-                    'flex items-center gap-2.5 rounded-sm border border-dashed border-line2 py-1.5 pr-1.5 pl-2.5',
-                    item.id === selected?.id && 'border-solid border-foreground/40'
-                  )}
-                >
-                  <ProjectAvatar project={item} size='sm' />
-                  <button
-                    type='button'
-                    onClick={() => openProject(item.id)}
-                    className='min-w-0 flex-1 truncate rounded-sm text-left text-[13px] text-muted-foreground focus-ring'
-                  >
-                    {item.name}
-                  </button>
-                  <Button variant='ghost' size='xs' onClick={() => setProjectArchived(item, false)}>
-                    <Trans>Restore</Trans>
-                  </Button>
-                </div>
-              ))}
+            <div className='flex items-center justify-between gap-2'>
+              <h3 className='label'>
+                <Trans>Order in the rail</Trans>
+              </h3>
+              <Button variant='outline' size='xs' onClick={() => void handleAdd()}>
+                <PlusIcon data-icon='inline-start' />
+                <Trans>Add project</Trans>
+              </Button>
             </div>
+            {active.length === 0 ? (
+              <Empty className='rounded-sm border border-line py-10'>
+                <EmptyHeader>
+                  <EmptyTitle className='text-[13px]'>
+                    <Trans>No projects yet</Trans>
+                  </EmptyTitle>
+                  <EmptyDescription className='text-xs'>
+                    <Trans>Add a folder to start threads in it.</Trans>
+                  </EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            ) : (
+              <div className='flex flex-col border-t border-line'>
+                {active.map((item) => (
+                  <ProjectListRow
+                    key={item.id}
+                    project={item}
+                    isSelected={item.id === selected?.id}
+                    onOpen={() => openProject(item.id)}
+                  />
+                ))}
+              </div>
+            )}
           </section>
-        ) : null}
+          {remote.map(({ environment: { id, name }, projects: group }) => (
+            <section key={id} className='flex flex-col gap-2'>
+              <h3 className='label'>
+                <Trans>On {name}</Trans>
+              </h3>
+              <div className='flex flex-col border-t border-line'>
+                {group.map((item) => (
+                  <ProjectListRow
+                    key={item.id}
+                    project={item}
+                    isSelected={item.id === selected?.id}
+                    onOpen={() => openProject(item.id)}
+                  />
+                ))}
+              </div>
+            </section>
+          ))}
+          {archived.length > 0 ? (
+            <section className='flex flex-col gap-2'>
+              <h3 className='label'>
+                <Trans>Archived</Trans> · {archived.length}
+              </h3>
+              <div className='flex flex-col gap-1.5'>
+                {archived.map((item) => (
+                  <div
+                    key={item.id}
+                    className={cn(
+                      'flex items-center gap-2.5 rounded-sm border border-dashed border-line2 py-1.5 pr-1.5 pl-2.5',
+                      item.id === selected?.id && 'border-solid border-foreground/40'
+                    )}
+                  >
+                    <ProjectAvatar project={item} size='sm' />
+                    <button
+                      type='button'
+                      onClick={() => openProject(item.id)}
+                      className='min-w-0 flex-1 truncate rounded-sm text-left text-[13px] text-muted-foreground focus-ring'
+                    >
+                      {item.name}
+                    </button>
+                    <Button variant='ghost' size='xs' onClick={() => setProjectArchived(item, false)}>
+                      <Trans>Restore</Trans>
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </section>
+          ) : null}
+        </div>
+        {!selected ? null : selected.environmentId === undefined ? (
+          <ProjectPage key={selected.id} project={selected} onBack={() => openProject(null)} />
+        ) : (
+          <RemoteProjectPage key={selected.id} project={selected} />
+        )}
       </div>
-      {!selected ? null : selected.environmentId === undefined ? (
-        <ProjectPage key={selected.id} project={selected} onBack={() => openProject(null)} />
-      ) : (
-        <RemoteProjectPage key={selected.id} project={selected} />
-      )}
     </div>
   )
 }

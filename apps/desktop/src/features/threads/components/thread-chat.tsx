@@ -293,6 +293,7 @@ export const ThreadChat = ({
           threadProvider={agent}
           environmentId={environmentId}
           hasSideQuestion={!isCard}
+          isReadOnly={askedId !== undefined}
           placeholder={
             placeholder ??
             (askedName === undefined ? undefined : t`Ask more about ${askedName}. The agent here can only read.`)

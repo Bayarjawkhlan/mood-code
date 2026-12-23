@@ -20,7 +20,7 @@ import { usePluginPrompts } from '@/features/user-plugins/prompts'
 import { ipc } from '@/lib/ipc'
 import type { AgentKind } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
-import { FolderIcon, LaptopIcon, ServerIcon } from 'lucide-react'
+import { EyeIcon, FolderIcon, LaptopIcon, ServerIcon } from 'lucide-react'
 import { AUTOMATE_ENTRY, COMPACT_COMPOSER_PX, JOB_ENTRY, SIDE_QUESTION_ENTRY } from '../constants'
 import { choiceProvider, useCatalogCommands, useDictation, useIsFolderBusy } from '../utils'
 import { CacheCountdown } from './cache-countdown'
@@ -41,6 +41,7 @@ type ThreadComposerProps = {
   environmentId?: string
   hasSideQuestion?: boolean
   placeholder?: string
+  isReadOnly?: boolean
   // Where this Mac's thread runs its turns; undefined hides the picker (a remote thread, or no project).
   runsOn?: string | null
   onRunsOnChange?: (environmentId: string | null) => void
@@ -66,6 +67,7 @@ export const ThreadComposer = ({
   environmentId,
   hasSideQuestion = true,
   placeholder,
+  isReadOnly,
   runsOn,
   onRunsOnChange,
   columnClassName,
@@ -174,13 +176,20 @@ export const ThreadComposer = ({
             <BranchSwitcher root={projectPath} isBusy={isFolderBusy} isCompact={isCompact} />
           </StatuslineCell>
         ) : null}
-        <StatuslineCell>
-          <AccessPicker
-            value={choice.access}
-            onChange={(access) => onChoiceChange({ ...choice, access })}
-            isCompact={isCompact}
-          />
-        </StatuslineCell>
+        {isReadOnly ? (
+          <StatuslineCell isPadded>
+            <EyeIcon aria-label={isCompact ? t`Can only read` : undefined} />
+            {isCompact ? null : <Trans>Can only read</Trans>}
+          </StatuslineCell>
+        ) : (
+          <StatuslineCell>
+            <AccessPicker
+              value={choice.access}
+              onChange={(access) => onChoiceChange({ ...choice, access })}
+              isCompact={isCompact}
+            />
+          </StatuslineCell>
+        )}
         {threadId === undefined ? null : <CacheCountdown threadId={threadId} />}
         {environmentId !== undefined ? (
           <StatuslineCell isPadded>

@@ -6626,7 +6626,7 @@ msgstr "Comma"
 #: src/features/pull-requests/components/pr-detail.tsx:367
 #: src/features/scripts/components/script-dialog.tsx:191
 #: src/features/shortcuts/components/keybindings-section.tsx:198
-#: src/features/terminal/utils.ts:703
+#: src/features/terminal/utils.ts:715
 msgid "Command"
 msgstr "Command"
 
@@ -6906,7 +6906,7 @@ msgstr "Connecting…"
 msgid "Connection lost, trying again · {done} of {total}"
 msgstr "Connection lost, trying again · {done} of {total}"
 
-#: src/features/terminal/utils.ts:586
+#: src/features/terminal/utils.ts:598
 msgid "Connection lost. Reconnecting…"
 msgstr "Connection lost. Reconnecting…"
 
@@ -7309,7 +7309,7 @@ msgstr "Could not check the sign-in: {detail}"
 msgid "Could not check the speech models"
 msgstr "Could not check the speech models"
 
-#: src/features/terminal/utils.ts:541
+#: src/features/terminal/utils.ts:553
 msgid "Could not clear the terminal history"
 msgstr "Could not clear the terminal history"
 
@@ -7561,7 +7561,7 @@ msgstr "Could not open the system settings"
 
 #: src/features/editor/utils.ts:91
 #: src/features/files/utils.ts:314
-#: src/features/terminal/utils.ts:377
+#: src/features/terminal/utils.ts:389
 msgid "Could not paste: {reason}"
 msgstr "Could not paste: {reason}"
 
@@ -7785,8 +7785,8 @@ msgstr "Could not start the job"
 msgid "Could not start the new thread"
 msgstr "Could not start the new thread"
 
-#: src/features/terminal/utils.ts:560
-#: src/features/terminal/utils.ts:621
+#: src/features/terminal/utils.ts:572
+#: src/features/terminal/utils.ts:633
 msgid "Could not start the terminal"
 msgstr "Could not start the terminal"
 
@@ -10904,7 +10904,7 @@ msgstr "google-java-format and the Eclipse language server."
 msgid "GPU acceleration"
 msgstr "GPU acceleration"
 
-#: src/features/terminal/utils.ts:143
+#: src/features/terminal/utils.ts:148
 msgid "GPU acceleration is not available"
 msgstr "GPU acceleration is not available"
 
@@ -12975,7 +12975,7 @@ msgid "Keys joined with +, with `Mod`, `Ctrl` or `Alt` among them. `Mod` is ⌘.
 msgstr "Keys joined with +, with `Mod`, `Ctrl` or `Alt` among them. `Mod` is ⌘."
 
 #: src/features/terminal/components/terminal-panel.tsx:139
-#: src/features/terminal/utils.ts:994
+#: src/features/terminal/utils.ts:1006
 msgid "Kill terminal"
 msgstr "Kill terminal"
 
@@ -14884,7 +14884,7 @@ msgstr "New skill…"
 
 #: src/features/terminal/components/terminal-panel.tsx:119
 #: src/features/terminal/components/terminal-panel.tsx:177
-#: src/features/terminal/utils.ts:971
+#: src/features/terminal/utils.ts:983
 msgid "New terminal"
 msgstr "New terminal"
 
@@ -15042,7 +15042,7 @@ msgstr "Next tab"
 msgid "Next Tab"
 msgstr "Next Tab"
 
-#: src/features/terminal/utils.ts:1013
+#: src/features/terminal/utils.ts:1025
 msgid "Next terminal"
 msgstr "Next terminal"
 
@@ -15821,7 +15821,7 @@ msgstr "Normal"
 msgid "Not a regular file: not shown in the editor"
 msgstr "Not a regular file: not shown in the editor"
 
-#: src/features/terminal/utils.ts:186
+#: src/features/terminal/utils.ts:191
 msgid "Not a remote terminal"
 msgstr "Not a remote terminal"
 
@@ -17829,7 +17829,7 @@ msgstr "Previous tab"
 msgid "Previous Tab"
 msgstr "Previous Tab"
 
-#: src/features/terminal/utils.ts:1005
+#: src/features/terminal/utils.ts:1017
 msgid "Previous terminal"
 msgstr "Previous terminal"
 
@@ -18337,7 +18337,7 @@ msgstr "Ran late"
 msgid "ran out of time"
 msgstr "ran out of time"
 
-#: src/features/terminal/utils.ts:392
+#: src/features/terminal/utils.ts:404
 msgid "Rang the bell"
 msgstr "Rang the bell"
 
@@ -21609,7 +21609,7 @@ msgid "Split Right"
 msgstr "Split Right"
 
 #: src/features/terminal/components/terminal-panel.tsx:123
-#: src/features/terminal/utils.ts:983
+#: src/features/terminal/utils.ts:995
 msgid "Split terminal"
 msgstr "Split terminal"
 
@@ -22535,12 +22535,12 @@ msgstr "Templates people can start a bot or an automation from."
 #: src/features/terminal/components/terminal-panel.tsx:99
 #: src/features/terminal/components/terminal-panel.tsx:110
 #: src/features/terminal/components/terminal-tab.tsx:78
-#: src/features/terminal/utils.ts:391
+#: src/features/terminal/utils.ts:403
 #: src/features/themes/constants.ts:20
 msgid "Terminal"
 msgstr "Terminal"
 
-#: src/features/terminal/utils.ts:720
+#: src/features/terminal/utils.ts:732
 msgid "Terminal {number}"
 msgstr "Terminal {number}"
 
@@ -22556,7 +22556,7 @@ msgstr "Terminal command"
 msgid "Terminal font"
 msgstr "Terminal font"
 
-#: src/features/terminal/utils.ts:548
+#: src/features/terminal/utils.ts:560
 msgid "Terminal history cleared"
 msgstr "Terminal history cleared"
 
@@ -22564,7 +22564,7 @@ msgstr "Terminal history cleared"
 msgid "Terminal name"
 msgstr "Terminal name"
 
-#: src/features/terminal/utils.ts:821
+#: src/features/terminal/utils.ts:833
 msgid "Terminal on {name}"
 msgstr "Terminal on {name}"
 
@@ -24400,7 +24400,7 @@ msgstr "Toggle right sidebar"
 msgid "Toggle Sidebar"
 msgstr "Toggle Sidebar"
 
-#: src/features/terminal/utils.ts:957
+#: src/features/terminal/utils.ts:969
 msgid "Toggle terminal"
 msgstr "Toggle terminal"
 

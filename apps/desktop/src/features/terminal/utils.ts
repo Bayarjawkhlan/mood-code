@@ -24,12 +24,15 @@ import {
   ANSI_COLOURS,
   BELL_COOLDOWN_MS,
   DEFAULT_TERMINAL_FONT_SIZE,
+  MAX_FOLDERS,
   MAX_PANES_PER_TAB,
   MAX_PHONE_COLUMNS,
   MAX_PHONE_ROWS,
   MAX_TERMINAL_TITLE_LENGTH,
   TERMINAL_PANEL_ATTRIBUTE
 } from './constants'
+import { placeLinks } from './place-links'
+import { folderInMark } from './places'
 import { useTerminals } from './store'
 import type { CloseTarget, ProjectTerminalTab, TerminalRun } from './types'
 
@@ -46,6 +49,8 @@ type Pane = {
   webgl: WebglAddon | null
   host: HTMLDivElement
   cwd: string | null
+  // Where the shell was, the latest first, and last where it started.
+  folders: ReadonlyArray<string>
   ptyId: number | null
   // Keystrokes typed before the shell has started; sent once it has.
   pending: string
@@ -289,6 +294,7 @@ const createPane = (paneId: string, cwd: string | null) => {
     webgl: null,
     host,
     cwd,
+    folders: cwd === null ? [] : [cwd],
     ptyId: null,
     pending: '',
     opened: false,
@@ -315,6 +321,11 @@ const createPane = (paneId: string, cwd: string | null) => {
     return true
   })
   term.parser.registerOscHandler(633, (data) => {
+    const folder = folderInMark(data)
+    if (folder !== null && folder !== pane.folders[0]) {
+      const others = pane.folders.filter((item) => item !== folder && item !== cwd)
+      pane.folders = [folder, ...others.slice(0, MAX_FOLDERS), ...(cwd === null || cwd === folder ? [] : [cwd])]
+    }
     if (data !== 'R') return false
     pane.rightPrompt?.marker.dispose()
     const marker = term.registerMarker(0)
@@ -325,6 +336,7 @@ const createPane = (paneId: string, cwd: string | null) => {
     copyFromProgram(data)
     return true
   })
+  term.registerLinkProvider(placeLinks(term, cwd ?? '', () => pane.folders))
   host.addEventListener('mouseup', () => copySelection(pane))
   host.addEventListener('contextmenu', (event) => pasteOnRightClick(pane, event))
   term.onWriteParsed(() => refreshSuggestion(pane))

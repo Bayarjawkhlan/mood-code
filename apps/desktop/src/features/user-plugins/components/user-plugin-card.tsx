@@ -41,7 +41,7 @@ export const UserPluginCard = ({ plugin }: { plugin: UserPlugin }) => {
       />
       <div className='flex min-w-0 flex-1 items-center gap-3.5'>
         {/* A plugin that is off or held back serves no files, its icon included. */}
-        <span className='flex size-8 shrink-0 items-center justify-center rounded border border-line text-fg2'>
+        <span className='flex size-9 shrink-0 items-center justify-center rounded-sm border border-line bg-panel text-fg2'>
           <ToolIcon
             pluginId={plugin.id}
             icon={isActive ? (manifest?.icon ?? null) : null}

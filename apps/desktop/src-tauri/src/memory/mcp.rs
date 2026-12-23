@@ -93,6 +93,10 @@ pub struct ServerArgs {
     pub helper: Option<HelperRole>,
 }
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one argument per flag of the server"
+)]
 pub fn launch_args(
     vault: Option<&Path>,
     project: Option<&ProjectRef>,

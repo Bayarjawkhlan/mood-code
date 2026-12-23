@@ -93,6 +93,8 @@
   { "type": "desktopAnswerQuestion", "threadId": "t1", "requestId": "q1", "answers": ["Yes"] },
   { "type": "desktopAnswerQuestion", "threadId": "t1", "requestId": "q1", "answers": null },
   { "type": "fileWrite", "projectId": "p1", "path": "src/main.rs", "text": "fn main() {}\n" },
+  { "type": "fileWrite", "projectId": "p1", "path": "src/main.rs", "text": "fn main() {}\n", "expected": { "type": "version", "version": "9f86d081884c7d65" }, "keepLineEndings": true },
+  { "type": "fileWrite", "projectId": "p1", "path": "src/new.rs", "text": "", "expected": { "type": "missing" } },
   { "type": "desktopTerminalOpen", "cols": 120, "rows": 32 },
   { "type": "fileCreate", "projectId": "p1", "path": "src/lib", "directory": true },
   { "type": "fileRename", "projectId": "p1", "path": "src/main.rs", "name": "app.rs" },

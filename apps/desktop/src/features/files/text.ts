@@ -27,15 +27,18 @@ export const textOf = (read: FileRead): TextFile => {
 
 const BOM = '\uFEFF'
 
-// The other computer sends a file's text as it is. A mixed file takes its commoner ending, since a save from here
-// replaces the whole text there.
-export const fromRawText = (raw: string): Pick<TextFile, 'text' | 'format'> => {
+// Another computer sends a file's text as it is. One that cannot keep the endings of a mixed file apart when it saves
+// gets the commoner one for all of it.
+export const fromRawText = (raw: string, canKeepMixed: boolean): Pick<TextFile, 'text' | 'format'> => {
   const body = raw.startsWith(BOM) ? raw.slice(BOM.length) : raw
+  const text = body.replace(/\r\n?/g, '\n')
+  const breaks = text.split('\n').length - 1
   const windows = body.split('\r\n').length - 1
-  const unix = body.split('\n').length - 1 - windows
+  const isMixed = body.includes('\r') && windows < breaks
+  const commoner = windows * 2 > breaks ? 'crlf' : 'lf'
   return {
-    text: body.replace(/\r\n?/g, '\n'),
-    format: { encoding: body === raw ? 'utf8' : 'utf8Bom', lineEnding: windows > unix ? 'crlf' : 'lf' }
+    text,
+    format: { encoding: body === raw ? 'utf8' : 'utf8Bom', lineEnding: isMixed && canKeepMixed ? 'mixed' : commoner }
   }
 }
 

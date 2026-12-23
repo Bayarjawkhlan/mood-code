@@ -2,7 +2,7 @@ import { Fragment, useEffect } from 'react'
 import { useGroupRef } from 'react-resizable-panels'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { onFilesChanged } from '@/features/environments/utils'
-import { isOpenBuffer, reloadIfClean, reloadOpenBuffers } from '../buffers'
+import { syncOpenBuffers, syncPaths } from '../buffers'
 import { useEditor } from '../store'
 import { EditorGroup } from './editor-group'
 import { TabDragLayer } from './tab-drag-layer'
@@ -15,13 +15,13 @@ export const EditorPanel = () => {
   const panelGroupRef = useGroupRef()
 
   useEffect(() => {
-    const unlisten = onFilesChanged((paths) => {
-      for (const path of paths) if (isOpenBuffer(path)) void reloadIfClean(path)
-    })
-    window.addEventListener('focus', reloadOpenBuffers)
+    const unlisten = onFilesChanged(syncPaths)
+    // While the panel was closed nobody listened.
+    syncOpenBuffers()
+    window.addEventListener('focus', syncOpenBuffers)
     return () => {
       void unlisten.then((stop) => stop())
-      window.removeEventListener('focus', reloadOpenBuffers)
+      window.removeEventListener('focus', syncOpenBuffers)
     }
   }, [])
 

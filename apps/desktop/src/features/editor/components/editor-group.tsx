@@ -7,6 +7,7 @@ import { CodeIcon } from 'lucide-react'
 import { useEditor } from '../store'
 import { CodeEditor } from './code-editor'
 import { DiffEditor } from './diff-editor'
+import { DiskChangeBar } from './disk-change-bar'
 import { EditorTab } from './editor-tab'
 
 type EditorGroupProps = { groupId: string }
@@ -63,6 +64,7 @@ export const EditorGroup = ({ groupId }: EditorGroupProps) => {
           </div>
         </div>
       ) : null}
+      {activeTab ? <DiskChangeBar key={activeTab.id} groupId={groupId} tabId={activeTab.id} /> : null}
       {activeTab?.kind === 'diff' ? (
         <DiffEditor key={activeTab.id} groupId={groupId} tab={activeTab} />
       ) : activeTab ? (

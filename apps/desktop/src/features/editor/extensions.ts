@@ -244,6 +244,19 @@ export const diffTheme = EditorView.theme({
     background: 'var(--diff-deleted)'
   },
   '&.cm-editor.cm-merge-b .cm-changedLineGutter': { background: 'var(--diff-added)' },
+  '&.cm-editor .cm-deletedChunk .cm-chunkButtons': { position: 'sticky', float: 'right', right: '8px', zIndex: '1' },
+  '&.cm-editor .cm-chunk-choice': {
+    margin: '2px 0 0 4px',
+    padding: '0 6px',
+    borderRadius: '3px',
+    border: '1px solid var(--border)',
+    background: 'var(--background)',
+    color: 'var(--foreground)',
+    fontFamily: 'var(--font-sans)',
+    fontSize: '11px',
+    lineHeight: '18px'
+  },
+  '&.cm-editor .cm-chunk-choice:hover': { background: 'var(--accent)' },
   '&.cm-editor .cm-collapsedLines': {
     color: 'var(--muted-foreground)',
     background: 'var(--sidebar)',

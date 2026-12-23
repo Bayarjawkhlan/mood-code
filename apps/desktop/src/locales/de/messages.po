@@ -35,6 +35,14 @@ msgstr "„{title}“ hat das schon erlaubt"
 msgid "“{title}” already denied this"
 msgstr "„{title}“ hat das schon abgelehnt"
 
+#: src/features/editor/components/disk-change-bar.tsx:34
+msgid "“{title}” changed this file while you were editing it."
+msgstr "„{title}“ hat diese Datei geändert, während du sie bearbeitet hast."
+
+#: src/features/editor/components/disk-change-bar.tsx:19
+msgid "“{title}” deleted this file. Its text is still here."
+msgstr "„{title}“ hat diese Datei gelöscht. Ihr Text ist noch hier."
+
 #: src/features/bots/utils.ts:223
 msgid "“{title}” failed"
 msgstr "„{title}“ ist fehlgeschlagen"
@@ -1068,7 +1076,7 @@ msgstr "{name} wurde auf der Festplatte geändert"
 msgid "{name} connected"
 msgstr "{name} verbunden"
 
-#: src/features/environments/utils.ts:722
+#: src/features/environments/utils.ts:756
 msgid "{name} could not be reached. On {name}, open Settings → Devices and revoke this computer."
 msgstr "{name} war nicht erreichbar. Öffne auf {name} Einstellungen → Geräte und widerrufe diesen Computer."
 
@@ -1187,7 +1195,7 @@ msgstr "{name} ist aktuell"
 msgid "{name} is updated"
 msgstr "{name} ist aktualisiert"
 
-#: src/features/environments/utils.ts:719
+#: src/features/environments/utils.ts:753
 msgid "{name} no longer trusts this computer."
 msgstr "{name} vertraut diesem Computer nicht mehr."
 
@@ -2140,7 +2148,7 @@ msgstr "↑↓ zum Wählen"
 msgid "+{extra} more"
 msgstr "+{extra} weitere"
 
-#: src/features/editor/components/editor-group.tsx:81
+#: src/features/editor/components/editor-group.tsx:83
 msgid "<0/> to open a file"
 msgstr "<0/>, um eine Datei zu öffnen"
 
@@ -4014,7 +4022,6 @@ msgstr "Bevor dein Prompt gesendet wird"
 msgid "behind a symlink here, not written"
 msgstr "hier hinter einem Symlink, nicht geschrieben"
 
-#: src/features/environments/utils.ts:586
 #: src/features/files/text.ts:13
 msgid "Binary file: not shown in the editor"
 msgstr "Binärdatei: wird im Editor nicht angezeigt"
@@ -4975,6 +4982,7 @@ msgstr "Zum Bearbeiten klicken"
 #: src/features/bots/components/trigger-editor.tsx:195
 #: src/features/composer/components/dictation-notice.tsx:57
 #: src/features/composer/components/image-viewer.tsx:94
+#: src/features/editor/components/disk-change-bar.tsx:108
 #: src/features/editor/components/tab-context-menu.tsx:24
 #: src/features/memory/components/note-view.tsx:125
 #: src/features/memory/components/note-view.tsx:126
@@ -4990,7 +4998,7 @@ msgstr "Schließen"
 msgid "Close {confirmingTitle}?"
 msgstr "{confirmingTitle} schließen?"
 
-#: src/features/editor/components/editor-tab.tsx:62
+#: src/features/editor/components/editor-tab.tsx:64
 #: src/features/tabs/components/tab-strip.tsx:151
 msgid "Close {label}"
 msgstr "{label} schließen"
@@ -5060,7 +5068,7 @@ msgstr "Split schließen"
 msgid "Close Split"
 msgstr "Split schließen"
 
-#: src/features/editor/components/editor-tab.tsx:59
+#: src/features/editor/components/editor-tab.tsx:61
 #: src/features/editor/utils.ts:280
 msgid "Close tab"
 msgstr "Tab schließen"
@@ -5399,6 +5407,7 @@ msgstr "{hash} committet, aber der Push ist fehlgeschlagen: {reason}"
 msgid "Committing…"
 msgstr "Commit läuft…"
 
+#: src/features/editor/components/disk-change-bar.tsx:83
 #: src/features/environments/components/compute-notice.tsx:40
 msgid "Compare"
 msgstr "Vergleichen"
@@ -5607,9 +5616,9 @@ msgstr "Kopieren"
 msgid "Copy {name}"
 msgstr "{name} kopieren"
 
-#: src/features/environments/utils.ts:608
-#: src/features/environments/utils.ts:636
-#: src/features/environments/utils.ts:648
+#: src/features/environments/utils.ts:642
+#: src/features/environments/utils.ts:670
+#: src/features/environments/utils.ts:682
 msgid "Copy and move work within one project on another computer."
 msgstr "Kopieren und Verschieben gehen auf einem anderen Computer nur innerhalb eines Projekts."
 
@@ -6166,7 +6175,7 @@ msgstr "{name} konnte nicht entfernt werden"
 msgid "Could not remove the automation folder: {detail}"
 msgstr "Automatisierungsordner konnte nicht entfernt werden: {detail}"
 
-#: src/features/environments/utils.ts:728
+#: src/features/environments/utils.ts:762
 msgid "Could not remove the environment"
 msgstr "Umgebung konnte nicht entfernt werden"
 
@@ -6182,7 +6191,7 @@ msgstr "Das Sprachmodell konnte nicht entfernt werden"
 msgid "Could not remove the starter trigger"
 msgstr "Der mitgebrachte Auslöser konnte nicht entfernt werden"
 
-#: src/features/environments/utils.ts:710
+#: src/features/environments/utils.ts:744
 msgid "Could not rename the environment"
 msgstr "Umgebung konnte nicht umbenannt werden"
 
@@ -6269,8 +6278,8 @@ msgstr "Der Auslöser konnte nicht gespeichert werden"
 msgid "Could not save who can ask"
 msgstr "Wer fragen darf, konnte nicht gespeichert werden"
 
-#: src/features/editor/buffers.ts:175
-#: src/features/editor/buffers.ts:381
+#: src/features/editor/buffers.ts:347
+#: src/features/editor/buffers.ts:424
 msgid "Could not save: {reason}"
 msgstr "Speichern fehlgeschlagen: {reason}"
 
@@ -6366,7 +6375,7 @@ msgstr "Rückgängig machen fehlgeschlagen: {reason}"
 msgid "Could not unstage"
 msgstr "Unstagen fehlgeschlagen"
 
-#: src/features/environments/utils.ts:761
+#: src/features/environments/utils.ts:794
 #: src/features/user-plugins/utils.ts:285
 msgid "Could not update {name}"
 msgstr "{name} konnte nicht aktualisiert werden"
@@ -7102,7 +7111,7 @@ msgstr "Diff-Farben"
 msgid "diff diffs layout split side by side inline stacked unified whitespace wrap line numbers gutter context expanded collapsed unchanged fold colours colors red green blue orange colorblind additions deletions"
 msgstr "diff diffs layout ansicht split nebeneinander side by side inline gestapelt stacked unified leerzeichen whitespace umbrechen wrap zeilennummern line numbers gutter kontext context ausgeklappt expanded eingeklappt collapsed unverändert unchanged falten fold farben colours colors rot red grün green blau blue orange farbenblind colorblind hinzufügungen additions löschungen deletions"
 
-#: src/features/editor/components/diff-editor.tsx:152
+#: src/features/editor/components/diff-editor.tsx:162
 #: src/features/settings/constants.ts:753
 msgid "Diff layout"
 msgstr "Diff-Layout"
@@ -7526,7 +7535,7 @@ msgstr "Bearbeitet <0>{target}</0>"
 msgid "Editor"
 msgstr "Editor"
 
-#: src/features/editor/components/editor-group.tsx:41
+#: src/features/editor/components/editor-group.tsx:42
 msgid "Editor group"
 msgstr "Editor-Gruppe"
 
@@ -8944,11 +8953,11 @@ msgstr "Hat sich noch nicht umgesehen"
 msgid "Has your standup notes ready before the meeting: results first, then the plan for today."
 msgstr "Hat deine Standup-Notizen vor dem Termin fertig: erst die Ergebnisse, dann der Plan für heute."
 
-#: src/features/editor/components/diff-editor.tsx:140
+#: src/features/editor/components/diff-editor.tsx:149
 msgid "HEAD → deleted"
 msgstr "HEAD → gelöscht"
 
-#: src/features/editor/components/diff-editor.tsx:140
+#: src/features/editor/components/diff-editor.tsx:149
 msgid "HEAD → working tree"
 msgstr "HEAD → Arbeitsverzeichnis"
 
@@ -9044,8 +9053,8 @@ msgstr "Chats von {name} ausblenden"
 msgid "Hide values"
 msgstr "Werte verbergen"
 
-#: src/features/editor/components/diff-editor.tsx:141
-#: src/features/editor/components/diff-editor.tsx:146
+#: src/features/editor/components/diff-editor.tsx:151
+#: src/features/editor/components/diff-editor.tsx:156
 #: src/features/settings/constants.ts:758
 msgid "Hide whitespace changes"
 msgstr "Leerraumänderungen ausblenden"
@@ -9663,8 +9672,8 @@ msgstr "Repository initialisieren"
 msgid "Initialized a git repository"
 msgstr "Git-Repository initialisiert"
 
-#: src/features/editor/components/diff-editor.tsx:158
-#: src/features/editor/components/diff-editor.tsx:159
+#: src/features/editor/components/diff-editor.tsx:168
+#: src/features/editor/components/diff-editor.tsx:169
 #: src/features/settings/constants.ts:178
 msgid "Inline"
 msgstr "Inline"
@@ -10251,6 +10260,8 @@ msgid "Keep local main up to date"
 msgstr "Lokalen main aktuell halten"
 
 #: src/features/agent-hub/components/hub-editor.tsx:153
+#: src/features/editor/buffers.ts:433
+#: src/features/editor/components/disk-change-bar.tsx:94
 msgid "Keep mine"
 msgstr "Meine behalten"
 
@@ -11027,6 +11038,10 @@ msgstr "Mergen"
 msgid "Merge #{number}"
 msgstr "#{number} mergen"
 
+#: src/features/editor/components/disk-change-bar.tsx:87
+msgid "Merge both"
+msgstr "Beide zusammenführen"
+
 #: src/features/worktrees/components/worktree-dialogs.tsx:133
 msgid "Merge commit"
 msgstr "Merge-Commit"
@@ -11310,7 +11325,7 @@ msgstr "Mood Code hat keine gespeicherten Prompts mehr. Hier stehen deine bisher
 msgid "Mood Code on {0} has this key:"
 msgstr "Mood Code auf {0} hat diesen Schlüssel:"
 
-#: src/features/environments/utils.ts:758
+#: src/features/environments/utils.ts:791
 msgid "Mood Code on {name} is already up to date. Update this Mac instead."
 msgstr "Mood Code auf {name} ist schon aktuell. Aktualisiere stattdessen diesen Mac."
 
@@ -12129,7 +12144,7 @@ msgstr "Kein Ausweichkonto: Ein Thread hält am Nutzungslimit an und kann nach d
 msgid "No favorites yet. Star a model to keep it here."
 msgstr "Noch keine Favoriten. Markiere ein Modell mit einem Stern, um es hier zu behalten."
 
-#: src/features/editor/components/editor-group.tsx:77
+#: src/features/editor/components/editor-group.tsx:79
 msgid "No file open"
 msgstr "Keine Datei geöffnet"
 
@@ -12709,6 +12724,14 @@ msgstr "Nicht gelesen"
 msgid "Not saved"
 msgstr "Nicht gespeichert"
 
+#: src/features/editor/components/disk-change-bar.tsx:32
+msgid "Not saved yet: “{title}” changed this file while you were editing it."
+msgstr "Noch nicht gespeichert: „{title}“ hat diese Datei geändert, während du sie bearbeitet hast."
+
+#: src/features/editor/components/disk-change-bar.tsx:26
+msgid "Not saved yet: this file changed on disk while you were editing it."
+msgstr "Noch nicht gespeichert: Diese Datei hat sich auf der Festplatte geändert, während du sie bearbeitet hast."
+
 #: src/features/agent-hub/components/hub-editor.tsx:170
 msgid "Not saved, line {line}: {reason}"
 msgstr "Nicht gespeichert, Zeile {line}: {reason}"
@@ -12830,7 +12853,7 @@ msgstr "Noch startet sie nichts von allein, also läuft sie nur, wenn du Jetzt a
 msgid "Nothing to amend"
 msgstr "Nichts zu ändern"
 
-#: src/features/environments/utils.ts:606
+#: src/features/environments/utils.ts:640
 msgid "Nothing to change."
 msgstr "Nichts zu ändern."
 
@@ -12984,6 +13007,10 @@ msgstr "Auf einem anderen Rechner wird der Ordner für jeden Durchlauf dorthin k
 #: src/features/schedules/components/repeat-field.tsx:119
 msgid "on day"
 msgstr "am Tag"
+
+#: src/features/editor/components/diff-editor.tsx:149
+msgid "On disk → unsaved"
+msgstr "Festplatte → ungespeichert"
 
 #: src/features/schedules/templates.ts:345
 msgid "On Friday, sum up what you finished this week."
@@ -13201,7 +13228,7 @@ msgstr "{title} öffnen"
 msgid "Open a bot file"
 msgstr "Bot-Datei öffnen"
 
-#: src/features/editor/components/editor-group.tsx:85
+#: src/features/editor/components/editor-group.tsx:87
 msgid "Open a file from the file tree"
 msgstr "Öffne eine Datei aus dem Dateibaum"
 
@@ -14917,7 +14944,7 @@ msgstr "Remote"
 msgid "Remote environment"
 msgstr "Remote-Umgebung"
 
-#: src/features/environments/utils.ts:792
+#: src/features/environments/utils.ts:825
 msgid "remote link"
 msgstr "Remote-Link"
 
@@ -15086,12 +15113,12 @@ msgstr "Entfernen…"
 msgid "Removed"
 msgstr "Entfernt"
 
-#: src/features/environments/utils.ts:719
+#: src/features/environments/utils.ts:753
 #: src/features/user-plugins/utils.ts:272
 msgid "Removed {name}"
 msgstr "{name} entfernt"
 
-#: src/features/environments/utils.ts:721
+#: src/features/environments/utils.ts:755
 msgid "Removed {name}, but it still trusts this computer"
 msgstr "{name} entfernt, vertraut diesem Computer aber noch"
 
@@ -15929,6 +15956,10 @@ msgstr "Speichern"
 msgid "Save All"
 msgstr "Alle speichern"
 
+#: src/features/editor/components/disk-change-bar.tsx:105
+msgid "Save anyway"
+msgstr "Trotzdem speichern"
+
 #: src/features/editor/components/save-changes-dialog.tsx:53
 #: src/features/ide-window/components/close-window-guard.tsx:66
 msgid "Save changes to {singleName}?"
@@ -15941,6 +15972,10 @@ msgstr "Datei speichern…"
 #: src/features/bots/components/trigger-editor.tsx:375
 msgid "Save first; Test runs the saved trigger."
 msgstr "Speichere zuerst; Testen führt den gespeicherten Auslöser aus."
+
+#: src/features/editor/components/disk-change-bar.tsx:105
+msgid "Save it again"
+msgstr "Erneut speichern"
 
 #: src/features/scripts/components/script-list.tsx:136
 msgid "Save the commands you run often in {name}, like <0>pnpm dev</0> or <1>cargo test</1>. Each runs in a terminal tab of its own, with one click or a shortcut."
@@ -16902,8 +16937,8 @@ msgstr "Wird heruntergefahren…"
 msgid "Shy"
 msgstr "Schüchtern"
 
-#: src/features/editor/components/diff-editor.tsx:153
-#: src/features/editor/components/diff-editor.tsx:154
+#: src/features/editor/components/diff-editor.tsx:163
+#: src/features/editor/components/diff-editor.tsx:164
 #: src/features/settings/constants.ts:177
 msgid "Side by side"
 msgstr "Nebeneinander"
@@ -17376,7 +17411,7 @@ msgstr "Zu einem Commit zusammenfassen"
 msgid "SSH"
 msgstr "SSH"
 
-#: src/features/environments/utils.ts:795
+#: src/features/environments/utils.ts:828
 msgid "SSH {target}"
 msgstr "SSH {target}"
 
@@ -17618,6 +17653,10 @@ msgstr "{title} stoppen"
 #: src/features/settings/constants.ts:1121
 msgid "Stop after silence"
 msgstr "Nach Stille stoppen"
+
+#: src/features/editor/components/disk-change-bar.tsx:83
+msgid "Stop comparing"
+msgstr "Vergleich beenden"
 
 #: src/features/composer/components/dictation-button.tsx:25
 msgid "Stop dictation"
@@ -17917,6 +17956,11 @@ msgstr "Nur Tailscale"
 msgid "Tailscale only accepts phones on your tailnet and ignores the local network. This computer only takes nothing from the network: other desktops reach it over SSH."
 msgstr "„Nur Tailscale“ nimmt nur Telefone in deinem Tailnet an und ignoriert das lokale Netzwerk. „Nur dieser Computer“ nimmt nichts aus dem Netzwerk an: andere Desktops erreichen ihn über SSH."
 
+#: src/features/editor/buffers.ts:433
+#: src/features/editor/components/disk-change-bar.tsx:91
+msgid "Take theirs"
+msgstr "Andere übernehmen"
+
 #: src/features/simulators/constants.ts:64
 msgid "Tap"
 msgstr "Tippen"
@@ -18077,10 +18121,6 @@ msgstr "Diese Umgebung wurde entfernt."
 #: src/features/schedules/utils.ts:555
 msgid "That file has no automations in it"
 msgstr "In dieser Datei sind keine Automatisierungen"
-
-#: src/features/environments/utils.ts:587
-msgid "That file is too large to open from another computer."
-msgstr "Diese Datei ist zu groß, um sie von einem anderen Computer zu öffnen."
 
 #: src/features/threads/utils.ts:1582
 msgid "That instance belongs to another agent; start a new thread to use it"
@@ -18345,6 +18385,14 @@ msgstr "Das Ende des fehlgeschlagenen Logs"
 msgid "The file is JSON with these keys only: `format` (`\"mood-bot\"`), `version` (1), `name`, `face` (null, or `{FACE_EXAMPLE}`), `soul` (Markdown that says who the bot is), `skills` (`{SKILL_EXAMPLE}`), `triggers` (`{STARTER_EXAMPLE}`) and `memory` (`{NOTE_EXAMPLE}`)."
 msgstr "Die Datei ist JSON mit nur diesen Schlüsseln: `format` (`\"mood-bot\"`), `version` (1), `name`, `face` (null oder `{FACE_EXAMPLE}`), `soul` (Markdown, das sagt, wer der Bot ist), `skills` (`{SKILL_EXAMPLE}`), `triggers` (`{STARTER_EXAMPLE}`) und `memory` (`{NOTE_EXAMPLE}`)."
 
+#: src/features/editor/components/disk-change-bar.tsx:65
+msgid "The file on disk is different"
+msgstr "Die Datei auf der Festplatte ist anders"
+
+#: src/features/editor/components/disk-change-bar.tsx:22
+msgid "The file on disk is no longer text. Saving replaces it."
+msgstr "Die Datei auf der Festplatte ist kein Text mehr. Speichern ersetzt sie."
+
 #: src/features/bots/templates/releases.ts:35
 msgid "The fix for #512 waits for a review from you. After that, one thing is left."
 msgstr "Der Fix für #512 wartet auf ein Review von dir. Danach bleibt noch eine Sache."
@@ -18542,15 +18590,15 @@ msgstr "dem anderen Computer"
 msgid "The other computer"
 msgstr "Der andere Computer"
 
-#: src/features/environments/utils.ts:778
+#: src/features/environments/utils.ts:811
 msgid "The other computer did not add the project."
 msgstr "Der andere Computer hat das Projekt nicht hinzugefügt."
 
-#: src/features/environments/utils.ts:657
+#: src/features/environments/utils.ts:691
 msgid "The other computer did not copy them."
 msgstr "Der andere Computer hat sie nicht kopiert."
 
-#: src/features/environments/utils.ts:770
+#: src/features/environments/utils.ts:803
 msgid "The other computer did not list its folders."
 msgstr "Der andere Computer hat seine Ordner nicht aufgelistet."
 
@@ -18558,11 +18606,15 @@ msgstr "Der andere Computer hat seine Ordner nicht aufgelistet."
 msgid "The other computer did not make the mirror folder."
 msgstr "Der andere Computer hat den Spiegelordner nicht angelegt."
 
-#: src/features/environments/utils.ts:630
+#: src/features/environments/utils.ts:664
 msgid "The other computer did not rename it."
 msgstr "Der andere Computer hat es nicht umbenannt."
 
-#: src/features/environments/utils.ts:585
+#: src/features/environments/utils.ts:627
+msgid "The other computer did not save the file."
+msgstr "Der andere Computer hat die Datei nicht gespeichert."
+
+#: src/features/environments/utils.ts:597
 msgid "The other computer did not send the file."
 msgstr "Der andere Computer hat die Datei nicht gesendet."
 
@@ -18997,6 +19049,7 @@ msgid "This evening"
 msgstr "Heute Abend"
 
 #: src/features/agent-hub/components/hub-editor.tsx:150
+#: src/features/editor/components/disk-change-bar.tsx:28
 msgid "This file changed on disk while you were editing it."
 msgstr "Diese Datei wurde auf der Festplatte geändert, während du sie bearbeitet hast."
 
@@ -19011,6 +19064,10 @@ msgstr "Diese Datei ist kein UTF-8- oder UTF-16-Text"
 #: src/features/files/text.ts:19
 msgid "This file no longer exists"
 msgstr "Diese Datei gibt es nicht mehr"
+
+#: src/features/editor/components/disk-change-bar.tsx:17
+msgid "This file was deleted. Its text is still here."
+msgstr "Diese Datei wurde gelöscht. Ihr Text ist noch hier."
 
 #: src/features/terminal/components/terminal-panel.tsx:96
 msgid "this folder"
@@ -19876,7 +19933,7 @@ msgstr "Branch wird aktualisiert…"
 msgid "Updating labels…"
 msgstr "Labels werden aktualisiert…"
 
-#: src/features/environments/utils.ts:759
+#: src/features/environments/utils.ts:792
 msgid "Updating Mood Code on {name} to {version}. It reconnects once it restarts."
 msgstr "Mood Code auf {name} wird auf {version} aktualisiert. Es verbindet sich wieder, sobald es neu gestartet ist."
 

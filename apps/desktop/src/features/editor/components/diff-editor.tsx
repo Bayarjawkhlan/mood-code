@@ -14,7 +14,14 @@ import { DIFF_CONTEXT_OPTIONS } from '@/features/settings/constants'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { Columns2Icon, PilcrowIcon, RowsIcon } from 'lucide-react'
-import { diffExtensions, diffRevision, loadDiffBuffer, reloadDiffIfClean, subscribeDiffs } from '../buffers'
+import {
+  diffExtensions,
+  diffOriginal,
+  diffRevision,
+  loadDiffBuffer,
+  reloadDiffIfClean,
+  subscribeDiffs
+} from '../buffers'
 import { ignoringWhitespace, languageCompartment, loadLanguage } from '../extensions'
 import { useEditor } from '../store'
 import type { DiffMode, DiffTab } from '../types'
@@ -29,6 +36,7 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
   const showLineNumbers = useSettings((state) => state.diffLineNumbers)
   const context = useSettings((state) => state.diffContext)
   const gitStatus = useGit((state) => state.status)
+  const isComparing = useEditor((state) => state.diskChanges[tab.id]?.isComparing === true)
 
   const hostRef = useRef<HTMLDivElement>(null)
   const [error, setError] = useState<string | null>(null)
@@ -54,7 +62,7 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
         const key = reviewKey({ kind: 'local', root })
         const oldNotes = reviewNotesExtension({ key, path: relativePath, side: 'old' })
         const newNotes = reviewNotesExtension({ key, path: relativePath, side: 'new' })
-        const original = buffer.original ?? ''
+        const original = diffOriginal(id)
         const modified = buffer.modified ?? ''
         const diffConfig: DiffConfig | undefined = hideWhitespace ? ignoringWhitespace : undefined
         const { lines } = DIFF_CONTEXT_OPTIONS.find((option) => option.id === context) ?? DIFF_CONTEXT_OPTIONS[0]
@@ -137,7 +145,9 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
         <span className='min-w-0 truncate' title={path}>
           {relativePath}
         </span>
-        <span className='shrink-0'>{isDeleted ? t`HEAD → deleted` : t`HEAD → working tree`}</span>
+        <span className='shrink-0'>
+          {isComparing ? t`On disk → unsaved` : isDeleted ? t`HEAD → deleted` : t`HEAD → working tree`}
+        </span>
         <IconTooltip label={t`Hide whitespace changes`}>
           <Toggle
             size='sm'

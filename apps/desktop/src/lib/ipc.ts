@@ -3,7 +3,7 @@ import { emit, listen } from '@tauri-apps/api/event'
 import type { EventCallback } from '@tauri-apps/api/event'
 import { homeDir } from '@tauri-apps/api/path'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
-import type { Command, FileTransferMode, Outcome, Event as RemoteEvent } from '@mood-code/protocol'
+import type { Command, FileExpected, FileTransferMode, Outcome, Event as RemoteEvent } from '@mood-code/protocol'
 import type { Settings } from '@/features/settings/types'
 import type { KeyOverrides } from '@/features/shortcuts/types'
 
@@ -2497,8 +2497,8 @@ export const ipc = {
   remoteFileList: (root: string, path: string) => invoke<Outcome>('remote_file_list', { root, path }),
   remoteFileRead: (root: string, path: string, maxBytes: number | null) =>
     invoke<Outcome>('remote_file_read', { root, path, maxBytes }),
-  remoteFileWrite: (root: string, path: string, text: string) =>
-    invoke<Outcome>('remote_file_write', { root, path, text }),
+  remoteFileWrite: (root: string, path: string, text: string, expected?: FileExpected, keepLineEndings?: boolean) =>
+    invoke<Outcome>('remote_file_write', { root, path, text, expected, keepLineEndings }),
   remoteFileCreate: (root: string, path: string, directory: boolean) =>
     invoke<Outcome>('remote_file_create', { root, path, directory }),
   remoteFileRename: (root: string, path: string, name: string) =>

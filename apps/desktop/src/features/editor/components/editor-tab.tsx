@@ -15,6 +15,7 @@ type EditorTabProps = { groupId: string; tab: EditorTabData; isActive: boolean; 
 export const EditorTab = ({ groupId, tab, isActive, isGroupFocused }: EditorTabProps) => {
   const { t } = useLingui()
   const isDirty = useEditor((state) => state.dirty[tab.id] === true)
+  const isWaiting = useEditor((state) => state.diskChanges[tab.id] !== undefined)
   const isDragged = useEditor((state) => state.drag?.from.groupId === groupId && state.drag.from.tabId === tab.id)
   const setActive = useEditor((state) => state.setActive)
 
@@ -33,6 +34,7 @@ export const EditorTab = ({ groupId, tab, isActive, isGroupFocused }: EditorTabP
     closeTab(ref)
   }
 
+  const isMarked = isDirty || isWaiting
   const label = tabLabel(tab)
   return (
     <TabContextMenu groupId={groupId} tab={tab}>
@@ -64,11 +66,18 @@ export const EditorTab = ({ groupId, tab, isActive, isGroupFocused }: EditorTabP
             onClick={() => closeTab(ref)}
             className={cn(
               'flex size-5 items-center justify-center rounded hover:bg-accent',
-              !isActive && !isDirty && 'invisible group-hover/tab:visible'
+              !isActive && !isMarked && 'invisible group-hover/tab:visible'
             )}
           >
-            {isDirty ? <span className='size-2 rounded-full bg-foreground group-hover/tab:hidden' /> : null}
-            <XIcon className={cn('size-3', isDirty && 'hidden group-hover/tab:block')} />
+            {isMarked ? (
+              <span
+                className={cn(
+                  'size-2 rounded-full group-hover/tab:hidden',
+                  isWaiting ? 'bg-(--code-warning)' : 'bg-foreground'
+                )}
+              />
+            ) : null}
+            <XIcon className={cn('size-3', isMarked && 'hidden group-hover/tab:block')} />
           </button>
         </IconTooltip>
       </div>

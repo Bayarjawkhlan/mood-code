@@ -273,6 +273,13 @@ export const dropDrafts = async (docIds: ReadonlyArray<string>) => {
   await Promise.all(writes.values())
 }
 
+const flushBeforeLeaving = async () => {
+  // Said before the work: turning a big text into a message keeps the window from answering.
+  await ipc.editorFlushed(true, 0)
+  await flushEditor()
+  await ipc.editorFlushed(false, unkeptTabs().length)
+}
+
 const dropClosed = () => {
   const open = new Set(useEditor.getState().groups.flatMap((group) => group.tabs.map((tab) => tab.id)))
   for (const docId of [...kept, ...waiting.keys(), ...failed]) if (!open.has(docId)) dropDraft(docId)
@@ -291,7 +298,7 @@ const watch = () => {
   window.addEventListener('blur', () => void flushEditor())
   ipc
     .onEditorFlush(() => {
-      void flushEditor().finally(() => void ipc.editorFlushed())
+      flushBeforeLeaving().catch((error: unknown) => console.error('Could not keep the open files', error))
     })
     .catch((error: unknown) => console.error('Could not listen for the end of the app', error))
 }

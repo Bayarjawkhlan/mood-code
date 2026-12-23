@@ -126,8 +126,6 @@ export const saveAndClose = async (request: CloseRequest) => {
 
 export const closeTab = (ref: TabRef) => requestClose([ref])
 
-const hasUnsavedTabs = () => Object.values(useEditor.getState().dirty).some(Boolean)
-
 export const unsavedTabs = () => {
   const { groups, dirty } = useEditor.getState()
   return groups
@@ -135,10 +133,10 @@ export const unsavedTabs = () => {
     .filter((tab, index, all) => dirty[tab.id] && all.findIndex((other) => other.id === tab.id) === index)
 }
 
-// True when nothing is left unsaved; a save that fails keeps its tab dirty.
-export const saveUnsavedTabs = async () => {
-  await Promise.all(unsavedTabs().map(saveTab))
-  return !hasUnsavedTabs()
+// True when none of them is left unsaved; a save that fails keeps its tab dirty.
+export const saveTabs = async (tabs: ReadonlyArray<EditorTab>) => {
+  await Promise.all(tabs.map(saveTab))
+  return !tabs.some((tab) => useEditor.getState().dirty[tab.id])
 }
 
 export const closeOthers = (ref: TabRef) =>

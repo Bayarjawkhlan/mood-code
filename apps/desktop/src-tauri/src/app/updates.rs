@@ -8,6 +8,7 @@ use tauri::{AppHandle, Runtime, State};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 use crate::error::{AppError, AppResult, blocking};
+use crate::workspace::editor_state;
 
 // A progress event per chunk would be thousands for one download.
 const PROGRESS_STEP: u64 = 256 * 1024;
@@ -181,6 +182,7 @@ pub async fn update_install<R: Runtime>(
     app: AppHandle<R>,
     state: State<'_, Updates>,
 ) -> AppResult<()> {
+    editor_state::flush_before_installer(app.clone()).await?;
     let pending = state
         .lock()?
         .take_if(|pending| pending.bytes.is_some())
@@ -204,8 +206,7 @@ pub async fn update_install<R: Runtime>(
             "Could not install the update: {error}"
         )));
     }
-    app.request_restart();
-    Ok(())
+    editor_state::restart(app).await
 }
 
 // A paired desktop asks for this when the two apps run different versions. The answer goes back once the check is
@@ -230,13 +231,21 @@ pub async fn update_in_background(app: AppHandle) -> AppResult<Option<String>> {
                 return;
             }
         };
+        if let Err(error) = editor_state::flush_before_installer(app.clone()).await {
+            eprintln!("The requested update waits: {error}");
+            return;
+        }
         #[cfg(windows)]
         {
             use tauri::Manager;
             app.state::<crate::agents::SessionHost>().kill_servers_now();
         }
         match blocking(move || Ok(update.install(&bytes))).await {
-            Ok(Ok(())) => app.request_restart(),
+            Ok(Ok(())) => {
+                if let Err(error) = editor_state::restart(app).await {
+                    eprintln!("The app did not restart for the update: {error}");
+                }
+            }
             Ok(Err(error)) => eprintln!("The requested update did not install: {error}"),
             Err(error) => eprintln!("The requested update did not install: {error}"),
         }

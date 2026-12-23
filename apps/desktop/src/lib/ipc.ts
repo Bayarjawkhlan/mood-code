@@ -1967,9 +1967,12 @@ export const ipc = {
   editorDraftSave: (draft: EditorDraft) => invoke<boolean>('editor_draft_save', { draft }),
   editorDraftDrop: (id: string) => invoke<void>('editor_draft_drop', { id }),
   editorOtherSessions: () => invoke<Array<unknown>>('editor_other_sessions'),
-  // The app is about to quit and waits half a second for `editorFlushed`.
+  // The app is about to quit or restart. It waits half a second for the first `editorFlushed`, longer while one writes.
   onEditorFlush: (handler: () => void) => listen('editor-flush', handler),
-  editorFlushed: () => invoke<void>('editor_flushed'),
+  editorFlushed: (isWriting: boolean, unkept: number) => invoke<void>('editor_flushed', { isWriting, unkept }),
+  // The quit or restart stopped, since this window has text that would be lost; `editorLeave` goes on with it.
+  onEditorUnkept: (handler: () => void) => listenHere('editor-unkept', handler),
+  editorLeave: () => invoke<void>('editor_leave'),
   // Returns the file written in the data folder; an existing file is never replaced.
   savedPromptsExport: (markdown: string) => invoke<string>('saved_prompts_export', { markdown }),
   watchDir: (path: string) => invoke<void>('watch_dir', { path }),

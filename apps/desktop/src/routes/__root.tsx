@@ -10,6 +10,7 @@ import { startTriggerRuns } from '@/features/bots/trigger-runs'
 import { botPath, watchBots, watchChannels } from '@/features/bots/utils'
 import { EditorPanel } from '@/features/editor/components/editor-panel'
 import { QuickOpen } from '@/features/editor/components/quick-open'
+import { QuitGuard } from '@/features/editor/components/quit-guard'
 import { SaveChangesDialog } from '@/features/editor/components/save-changes-dialog'
 import { useHasTabs } from '@/features/editor/store'
 import { AddProjectDialog } from '@/features/environments/components/add-project-dialog'
@@ -300,6 +301,7 @@ function Page() {
       <ShortcutHandler />
       <QuickOpen />
       <SaveChangesDialog />
+      <QuitGuard />
       <AddProjectDialog />
       <GrantDirsDialog />
       <ParentRemovalDialog />

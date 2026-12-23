@@ -135,6 +135,7 @@ pub fn run() {
             workspace::editor_state::editor_draft_drop,
             workspace::editor_state::editor_other_sessions,
             workspace::editor_state::editor_flushed,
+            workspace::editor_state::editor_leave,
             workspace::fs::watch_dir,
             workspace::fs::fs_create_file,
             workspace::fs::fs_create_dir,

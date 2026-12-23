@@ -33,7 +33,11 @@ let failure: Error | null = null
 
 vi.spyOn(ipc, 'editorStateLoad').mockResolvedValue({ session: null, drafts: [] })
 vi.spyOn(ipc, 'editorSessionSave').mockResolvedValue()
-vi.spyOn(ipc, 'onEditorFlush').mockResolvedValue(() => undefined)
+let flush = () => undefined as void
+vi.spyOn(ipc, 'onEditorFlush').mockImplementation((handler) => {
+  flush = handler
+  return Promise.resolve(() => undefined)
+})
 vi.spyOn(ipc, 'gitFileVersions').mockResolvedValue({
   original: 'zero\n',
   modified: { text: 'one\n', format: LF, version: 'v1' }
@@ -119,5 +123,27 @@ describe('a renamed file with unsaved edits', () => {
     failure = null
     await flushEditor()
     await vi.waitFor(() => expect([...onDisk.keys()]).toEqual(['/p/b.ts']))
+  })
+})
+
+describe('a quit', () => {
+  it('hears first that the window writes, then how many files are not kept', async () => {
+    const answers: Array<[boolean, number, number]> = []
+    vi.spyOn(ipc, 'editorFlushed').mockImplementation((isWriting, unkept) => {
+      answers.push([isWriting, unkept, onDisk.size])
+      return Promise.resolve()
+    })
+    await openEdited()
+    flush()
+    await vi.waitFor(() => expect(answers).toHaveLength(2))
+    expect(answers).toEqual([
+      [true, 0, 0],
+      [false, 0, 1]
+    ])
+    answers.length = 0
+    failure = new Error('No space left')
+    setFormat(PATH, { encoding: 'utf8Bom' })
+    flush()
+    await vi.waitFor(() => expect(answers.at(-1)).toEqual([false, 1, 1]))
   })
 })

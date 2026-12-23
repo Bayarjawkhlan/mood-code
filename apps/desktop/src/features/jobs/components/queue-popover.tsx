@@ -15,7 +15,7 @@ import type { JobAsk } from '../dialogs'
 import { whenLabel } from '../labels'
 import { useJobs } from '../store'
 import { EVENING_HOUR, MORNING_HOUR, nextAt, nextHour } from '../times'
-import { answerHow, planAfter, putBack, usualPlan } from '../utils'
+import { answerHow, offersAuto, planAfter, putBack, usualPlan } from '../utils'
 import { AccessHint } from './access-hint'
 import { AwakeHint } from './awake-hint'
 
@@ -51,7 +51,9 @@ const QueueChoices = ({ ask }: { ask: QueueAsk }) => {
   const [page, setPage] = useState<Page>('main')
   const [at, setAt] = useState(() => before.startAt ?? nextHour(now))
   const [picked, setPicked] = useState<ReadonlyArray<string>>(before.after)
-  const [runsOnAuto, setRunsOnAuto] = useState(false)
+  const [wantsAuto, setWantsAuto] = useState(
+    () => before.projectId !== null && useJobDialogs.getState().autoIn.has(before.projectId)
+  )
 
   const job = jobs.find((candidate) => candidate.id === jobId)
   const usual = useMemo(() => usualPlan(before), [before])
@@ -69,7 +71,9 @@ const QueueChoices = ({ ask }: { ask: QueueAsk }) => {
 
   const answer = (plan: Parameters<typeof answerHow>[0]) => {
     hasAnswered.current = true
-    answerHow(plan, { runsOnAuto })
+    const isAsked = plan !== null && job !== undefined && offersAuto(job)
+    if (isAsked && job.projectId !== null) useJobDialogs.getState().setAutoIn(job.projectId, wantsAuto)
+    answerHow(plan, { runsOnAuto: isAsked && wantsAuto })
   }
 
   const handleOpenChange = (open: boolean) => {
@@ -127,7 +131,7 @@ const QueueChoices = ({ ask }: { ask: QueueAsk }) => {
   const nextWave = allWaves.find((number) => number > wave)
   const otherWaves = allWaves.filter((number) => number !== nextWave)
   const accessHint = (className?: string) => (
-    <AccessHint job={job} runsOnAuto={runsOnAuto} onAuto={() => setRunsOnAuto(true)} className={className} />
+    <AccessHint job={job} wantsAuto={wantsAuto} onChange={setWantsAuto} className={className} />
   )
   return (
     <Popover open onOpenChange={handleOpenChange}>

@@ -37,7 +37,7 @@ import {
   takeAsIs,
   takeOffQueue
 } from './runner'
-import { canRunOnAuto } from './several'
+import { canRunOnAuto, mayStopToAsk } from './several'
 import type { HowSeveral, PlannedStart, SeveralWorld } from './several'
 import { jobOfThread, movedParts, useJobs, withEvent } from './store'
 import type { Job, JobColumn, JobDraft, JobPhase, LandMode, QueuePlan } from './types'
@@ -643,6 +643,8 @@ const planLabel = ({ wave, startAt }: QueuePlan, now: number) => {
 }
 
 // Closes the question with what was picked. Null puts the job back where it came from.
+export const offersAuto = (job: Job) => mayStopToAsk(accessOf(job)) && canRunOnAuto(job)
+
 export const answerHow = (plan: QueuePlan | null, { runsOnAuto = false } = {}) => {
   const { ask, setAsk } = useJobDialogs.getState()
   if (ask?.kind !== 'queue') return

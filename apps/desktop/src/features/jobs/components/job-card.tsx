@@ -4,6 +4,7 @@ import type { ReactNode } from 'react'
 import { StatusRing } from '@/components/status-ring'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { useSettings } from '@/features/settings/store'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import { useTranslate } from '@/lib/i18n'
@@ -12,10 +13,12 @@ import { EllipsisIcon } from 'lucide-react'
 import { mainAction } from '../actions'
 import { outsiderName } from '../asker'
 import { COLUMN_LABELS } from '../constants'
-import { cardLabel, notAloneLabel, overlapText, reasonLabel } from '../labels'
+import { cardLabel, cardReasonLabel, notAloneLabel, overlapText, reasonLabel } from '../labels'
 import { whyNotAlone } from '../land'
 import { recipeOf } from '../recipes'
 import { resultLines } from '../results'
+import { accessOf } from '../runner'
+import { mayStopToAsk } from '../several'
 import { useJobs } from '../store'
 import type { Job, JobView } from '../types'
 import { usePick } from '../use-pick'
@@ -136,8 +139,9 @@ type JobStateProps = JobItemProps & { now: number; isInRow?: boolean }
 export const JobState = ({ job, view, now, isInRow }: JobStateProps) => {
   // Said by the group's header already.
   const isPlain = view.reason?.kind === 'finished' && view.reason.how === 'accepted'
-  const reason = view.reason && !isPlain ? reasonLabel(view.reason, now) : null
+  const reason = view.reason && !isPlain ? cardReasonLabel(view.reason, now) : null
   const action = view.reason?.kind === 'heldBack' ? null : mainAction(job, view)
+  const mayAsk = useSettings(() => view.reason?.kind === 'planned' && mayStopToAsk(accessOf(job)))
   if (view.column === 'implementing') {
     const text = reason ?? job.note?.text ?? null
     return (
@@ -174,12 +178,17 @@ export const JobState = ({ job, view, now, isInRow }: JobStateProps) => {
       {view.stage && !isInRow ? <StageSteps job={job} view={view} className='w-full' /> : null}
       {reason === null ? null : (
         <span
-          title={reason}
+          title={view.reason ? reasonLabel(view.reason, now) : undefined}
           className={cn('line-clamp-3 min-w-0 wrap-anywhere', isProblem ? 'text-warn' : 'text-muted-foreground')}
         >
           {reason}
         </span>
       )}
+      {mayAsk ? (
+        <span className='min-w-0 text-warn'>
+          <Trans>Its agent may stop to ask</Trans>
+        </span>
+      ) : null}
       {action ? (
         <button
           type='button'

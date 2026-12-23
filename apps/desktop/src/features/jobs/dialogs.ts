@@ -39,6 +39,8 @@ type JobDialogsStore = {
   checkFor: ProjectId | null
   // Until the next start of the app; the job's own card goes on saying that nothing was checked.
   isCheckNoticeHidden: boolean
+  // Projects whose last job was queued to run on Auto, so ten cards do not need ten answers. Until the next start.
+  autoIn: ReadonlySet<ProjectId>
   setAsk: (ask: JobAsk | null) => void
   setLandAsk: (landAsk: LandAsk | null) => void
   setWide: (isWide: boolean) => void
@@ -53,6 +55,7 @@ type JobDialogsStore = {
   setIssuesOf: (issuesOf: JobDialogsStore['issuesOf']) => void
   setCheckFor: (checkFor: ProjectId | null) => void
   hideCheckNotice: () => void
+  setAutoIn: (projectId: ProjectId, isAuto: boolean) => void
 }
 
 export const useJobDialogs = create<JobDialogsStore>()((set) => ({
@@ -69,6 +72,7 @@ export const useJobDialogs = create<JobDialogsStore>()((set) => ({
   issuesOf: null,
   checkFor: null,
   isCheckNoticeHidden: false,
+  autoIn: new Set(),
   setAsk: (ask) => set({ ask }),
   setLandAsk: (landAsk) => set({ landAsk }),
   setWide: (isWide) => set({ isWide }),
@@ -87,5 +91,9 @@ export const useJobDialogs = create<JobDialogsStore>()((set) => ({
   setInsightOpen: (isInsightOpen) => set({ isInsightOpen }),
   setIssuesOf: (issuesOf) => set({ issuesOf }),
   setCheckFor: (checkFor) => set({ checkFor }),
-  hideCheckNotice: () => set({ isCheckNoticeHidden: true })
+  hideCheckNotice: () => set({ isCheckNoticeHidden: true }),
+  setAutoIn: (projectId, isAuto) =>
+    set(({ autoIn }) => ({
+      autoIn: new Set([...[...autoIn].filter((id) => id !== projectId), ...(isAuto ? [projectId] : [])])
+    }))
 }))

@@ -267,6 +267,27 @@ export const landProblemLabel = (problem: LandProblem, target: string): string =
   }
 }
 
+// A card shows three lines, so the names of the files are left to the panel.
+export const cardReasonLabel = (reason: JobReason, now: number): string => {
+  if (reason.kind !== 'landStopped') return reasonLabel(reason, now)
+  const { problem, target } = reason
+  if (problem.kind === 'left')
+    return plural(problem.paths.length, {
+      one: 'Not merged. # file could not be put back: Git failed halfway.',
+      other: 'Not merged. # files could not be put back: Git failed halfway.'
+    })
+  if (problem.kind !== 'cutOff') return reasonLabel(reason, now)
+  if (problem.obstacle !== null) {
+    const why = obstacleLabel(problem.obstacle, target)
+    return t`Not merged, Mood Code was closed halfway: ${why}`
+  }
+  if (problem.left.length === 0) return reasonLabel(reason, now)
+  return plural(problem.left.length, {
+    one: 'Not merged. # file stays as it is: Mood Code was closed halfway.',
+    other: 'Not merged. # files stay as they are: Mood Code was closed halfway.'
+  })
+}
+
 export const undoCutOffLabel = ({ obstacle, left }: CutOff, target: string) => {
   if (obstacle !== null) {
     const why = obstacleLabel(obstacle, target)

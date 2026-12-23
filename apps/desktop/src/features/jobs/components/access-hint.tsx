@@ -2,20 +2,23 @@ import { Trans } from '@lingui/react/macro'
 import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/utils'
 import { accessOf } from '../runner'
-import { canRunOnAuto, mayStopToAsk } from '../several'
+import { mayStopToAsk } from '../several'
 import type { Job } from '../types'
+import { offersAuto } from '../utils'
 
-type AccessHintProps = { job: Job; runsOnAuto: boolean; onAuto: () => void; className?: string }
+type AccessHintProps = { job: Job; wantsAuto: boolean; onChange: (wantsAuto: boolean) => void; className?: string }
 
-export const AccessHint = ({ job, runsOnAuto, onAuto, className }: AccessHintProps) => {
+export const AccessHint = ({ job, wantsAuto, onChange, className }: AccessHintProps) => {
   const textRef = useRef<HTMLParagraphElement>(null)
   const hasPressed = useRef(false)
   // The button that had the focus is gone once it was pressed.
   useEffect(() => {
-    if (runsOnAuto && hasPressed.current) textRef.current?.focus()
-  }, [runsOnAuto])
+    if (hasPressed.current) textRef.current?.focus()
+  }, [wantsAuto])
 
   if (!mayStopToAsk(accessOf(job))) return null
+  const canChange = offersAuto(job)
+  const runsOnAuto = canChange && wantsAuto
   return (
     <p
       ref={textRef}
@@ -26,22 +29,21 @@ export const AccessHint = ({ job, runsOnAuto, onAuto, className }: AccessHintPro
       {runsOnAuto ? (
         <Trans>Its agent will run on Auto.</Trans>
       ) : (
-        <>
-          <Trans>Its agent may stop and ask you before a command.</Trans>{' '}
-          {canRunOnAuto(job) ? (
-            <button
-              type='button'
-              onClick={() => {
-                hasPressed.current = true
-                onAuto()
-              }}
-              className='rounded-[2px] text-foreground underline underline-offset-3 focus-ring'
-            >
-              <Trans>Let it run on Auto</Trans>
-            </button>
-          ) : null}
-        </>
-      )}
+        <Trans>Its agent may stop and ask you before a command.</Trans>
+      )}{' '}
+      {canChange ? (
+        <button
+          key={String(runsOnAuto)}
+          type='button'
+          onClick={() => {
+            hasPressed.current = true
+            onChange(!runsOnAuto)
+          }}
+          className='rounded-[2px] text-foreground underline underline-offset-3 focus-ring'
+        >
+          {runsOnAuto ? <Trans>Let it ask</Trans> : <Trans>Let it run on Auto</Trans>}
+        </button>
+      ) : null}
     </p>
   )
 }

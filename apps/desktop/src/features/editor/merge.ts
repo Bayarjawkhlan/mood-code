@@ -92,12 +92,15 @@ export const mergeChanges = (base: Text, mine: Text, theirs: Text): ChangeSet | 
   const theirHunks = lineHunks(baseLines, theirLines).filter(
     (hunk) => !myHunks.some((own) => isSameHunk(own, mineLines, hunk, theirLines))
   )
-  const isOverlapping = theirHunks.some((hunk) => myHunks.some((own) => own.fromA <= hunk.toA && hunk.fromA <= own.toA))
-  if (isOverlapping) return null
   const changesOf = (lines: ReadonlyArray<string>, hunks: ReadonlyArray<Hunk>) =>
-    ChangeSet.of(
-      hunks.map((hunk) => changeOf(base, lines, hunk)),
-      base.length
+    hunks.map((hunk) => ({ ...hunk, ...changeOf(base, lines, hunk) }))
+  const [myChanges, theirChanges] = [changesOf(mineLines, myHunks), changesOf(theirLines, theirHunks)]
+  // At the end of the text two changes can meet without neighbouring lines, and one line would then run into another.
+  const isOverlapping = theirChanges.some((change) =>
+    myChanges.some(
+      (own) => (own.fromA <= change.toA && change.fromA <= own.toA) || (own.from <= change.to && change.from <= own.to)
     )
-  return changesOf(theirLines, theirHunks).map(changesOf(mineLines, myHunks))
+  )
+  if (isOverlapping) return null
+  return ChangeSet.of(theirChanges, base.length).map(ChangeSet.of(myChanges, base.length))
 }

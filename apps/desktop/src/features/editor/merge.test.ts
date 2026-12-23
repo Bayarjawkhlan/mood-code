@@ -89,4 +89,33 @@ describe('mergeChanges', () => {
     expect(merged(base, 'one\nTWO\nthree\nfour\nfive\nsix', 'one\ntwo\nTHREE\nfour\nfive\nsix')).toBeNull()
     expect(merged(base, `${base}\nmine`, `${base}\ntheirs`)).toBeNull()
   })
+
+  it('refuses two changes that meet at the end of the text', () => {
+    expect(merged('x\n', 'x\n\nzz', 'x\nnew\n')).toBeNull()
+  })
+
+  it('never makes a line that neither side has', () => {
+    let seed = 11
+    const random = (below: number) => {
+      seed = (seed * 48271) % 2147483647
+      return seed % below
+    }
+    let merges = 0
+    for (let round = 0; round < 4000; round++) {
+      const start = Array.from({ length: random(6) + 1 }, () => ['', 'a', 'b', 'c'][random(4)] ?? '')
+      const side = (name: string) => {
+        const lines = [...start]
+        for (let edit = random(3); edit >= 0; edit--)
+          lines.splice(random(lines.length + 1), random(2), ...['', name, `${name}${name}`].slice(random(4)))
+        return lines.join('\n')
+      }
+      const [mine, theirs] = [side('m'), side('t')]
+      const text = merged(start.join('\n'), mine, theirs)
+      if (text === null) continue
+      merges++
+      const known = new Set([...start, ...mine.split('\n'), ...theirs.split('\n')])
+      expect(text.split('\n').filter((line) => !known.has(line))).toEqual([])
+    }
+    expect(merges).toBeGreaterThan(500)
+  })
 })

@@ -19766,7 +19766,7 @@ msgid "Thread finished"
 msgstr "Thread fertig"
 
 #: src/features/threads/components/sub-thread-view.tsx:19
-#: src/features/threads/components/thread-chat.tsx:203
+#: src/features/threads/components/thread-chat.tsx:204
 msgid "Thread not found."
 msgstr "Thread nicht gefunden."
 

@@ -78,8 +78,14 @@ impl Places {
 
     fn move_python(&self, folder: &Path) -> AppResult<()> {
         let mut files = files_in(&folder.join("bin"));
-        for lib in ["lib", "lib64"] {
-            for version in entries(&folder.join(lib)) {
+        // `lib64` is often a link to `lib`.
+        for lib in ["lib", "lib64"].map(|lib| folder.join(lib)) {
+            let versions = if is_folder(&lib) {
+                entries(&lib)
+            } else {
+                Vec::new()
+            };
+            for version in versions.into_iter().filter(|version| is_folder(version)) {
                 files.extend(
                     files_in(&version.join("site-packages"))
                         .into_iter()
@@ -98,7 +104,7 @@ impl Places {
             if !self.is_named_in(&text)? {
                 continue;
             }
-            let moved = with_long_interpreter(&self.replaced(&text)?);
+            let moved = with_long_interpreter(&self.replaced(&text)?, folder);
             fs::write(&file, &moved)?;
             if self.is_named_in(&moved)? {
                 return Err(AppError::msg(format!(
@@ -116,8 +122,10 @@ impl Places {
         let scopes: Vec<PathBuf> = all
             .iter()
             .filter(|path| {
-                path.file_name()
-                    .is_some_and(|name| name.to_string_lossy().starts_with('@'))
+                is_folder(path)
+                    && path
+                        .file_name()
+                        .is_some_and(|name| name.to_string_lossy().starts_with('@'))
             })
             .flat_map(|scope| entries(scope))
             .collect();
@@ -152,8 +160,15 @@ fn entries(dir: &Path) -> Vec<PathBuf> {
         .unwrap_or_default()
 }
 
-// Not through links: they lead to the interpreter outside.
+fn is_folder(path: &Path) -> bool {
+    fs::symlink_metadata(path).is_ok_and(|meta| meta.is_dir())
+}
+
+// Never through a link, neither the folder nor a file in it: what it leads to is outside the copy and the owner's.
 fn files_in(dir: &Path) -> Vec<PathBuf> {
+    if !is_folder(dir) {
+        return Vec::new();
+    }
     entries(dir)
         .into_iter()
         .filter(|path| fs::symlink_metadata(path).is_ok_and(|meta| meta.is_file()))
@@ -161,15 +176,31 @@ fn files_in(dir: &Path) -> Vec<PathBuf> {
 }
 
 // The kernel cuts the first line of a script at a space, and the copy lies under `Application Support`. This is the
-// form pip writes for such a path: sh starts Python, and Python reads the same lines as a string.
-fn with_long_interpreter(text: &str) -> String {
-    let Some((first, rest)) = text.split_once('\n') else {
+// form pip writes for such a path: sh starts Python, and Python reads the same lines as a string. An interpreter
+// outside the copy, like `/usr/bin/env python3`, was fine as it is.
+fn with_long_interpreter(text: &str, folder: &Path) -> String {
+    let Some((line, rest)) = text
+        .strip_prefix("#!")
+        .and_then(|text| text.split_once('\n'))
+    else {
         return text.to_string();
     };
-    match first.strip_prefix("#!") {
-        Some(program) if program.starts_with('/') && program.contains("python") => {
-            format!("#!/bin/sh\n'''exec' \"{program}\" \"$0\" \"$@\"\n' '''\n{rest}")
-        }
-        _ => text.to_string(),
+    let line = line.trim();
+    // The path itself may hold spaces, so the longest part that is there is the program.
+    let ends = std::iter::once(line.len()).chain(line.rmatch_indices(' ').map(|(at, _)| at));
+    let Some((program, argument)) = ends
+        .map(|end| line.split_at(end))
+        .find(|(program, _)| fs::symlink_metadata(program).is_ok_and(|meta| !meta.is_dir()))
+    else {
+        return text.to_string();
+    };
+    let program = Path::new(program);
+    let is_python = program
+        .file_name()
+        .is_some_and(|name| name.to_string_lossy().contains("python"));
+    if !is_python || !program.starts_with(folder) {
+        return text.to_string();
     }
+    let program = program.display();
+    format!("#!/bin/sh\n'''exec' \"{program}\"{argument} \"$0\" \"$@\"\n' '''\n{rest}")
 }

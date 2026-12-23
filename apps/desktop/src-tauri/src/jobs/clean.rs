@@ -411,6 +411,100 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn a_script_in_a_python_environment_starts_the_way_it_did() {
+        use std::os::unix::fs::PermissionsExt;
+        let repo = Repo::new(&[(".gitignore", ".venv/\n"), ("a.py", "1\n")]);
+        let job = repo.job("x", "main");
+        let root = repo.root();
+        let owner = root.to_str().unwrap();
+        let bin = root.join(".venv/bin");
+        let says = "echo \"$MOOD_BY $1 $2\"\n";
+        write(
+            &root,
+            &[
+                (".venv/pyvenv.cfg", "home = /usr/bin\n"),
+                (
+                    ".venv/bin/python",
+                    "#!/bin/sh\nexport MOOD_BY=venv\nif [ \"$1\" = -E ]; then export MOOD_BY=venv-E; shift; fi\nfile=$1; shift; tail -n +4 \"$file\" | sh -s -- \"$@\"\n",
+                ),
+                (
+                    ".venv/bin/plain",
+                    &format!("#!{owner}/.venv/bin/python\n{says}"),
+                ),
+                (
+                    ".venv/bin/isolated",
+                    &format!("#!{owner}/.venv/bin/python -E\n{says}"),
+                ),
+                (
+                    ".venv/bin/anywhere",
+                    &format!("#!/usr/bin/env python3\n# {owner}/a.py\n"),
+                ),
+            ],
+        );
+        for name in ["python", "plain", "isolated", "anywhere"] {
+            fs::set_permissions(bin.join(name), fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let (_dir, clean) = make(&repo, &job, &repo.tip("job/x"), true);
+        let said = |name: &str| {
+            let ran = std::process::Command::new(clean.join(".venv/bin").join(name))
+                .args(["one", "two"])
+                .output()
+                .unwrap();
+            String::from_utf8(ran.stdout).unwrap().trim().to_string()
+        };
+        assert_eq!(said("plain"), "venv one two");
+        assert_eq!(said("isolated"), "venv-E one two");
+        let anywhere = read(&clean, ".venv/bin/anywhere").unwrap();
+        assert!(anywhere.starts_with("#!/usr/bin/env python3\n"));
+        assert!(!anywhere.contains(owner));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn nothing_behind_a_link_out_of_the_copy_is_written_to() {
+        for (linked, lib) in [
+            (".venv/bin", "lib"),
+            (".venv/lib", "lib"),
+            (".venv/lib64", "lib64"),
+            (".venv/lib/python3.13", "lib"),
+            (".venv/lib/python3.13/site-packages", "lib"),
+        ] {
+            let repo = Repo::new(&[(".gitignore", ".venv/\n"), ("a.py", "1\n")]);
+            let job = repo.job("x", "main");
+            let root = repo.root();
+            let owner = root.to_str().unwrap();
+            let text = format!("{owner}/src\n");
+            write(&root, &[(".venv/pyvenv.cfg", "home = /usr/bin\n")]);
+            let away = tempfile::tempdir().unwrap();
+            let (inside, name) = match linked {
+                ".venv/bin" => ("", "tool"),
+                ".venv/lib" | ".venv/lib64" => ("python3.13/site-packages/", "a.pth"),
+                ".venv/lib/python3.13" => ("site-packages/", "a.pth"),
+                _ => ("", "a.pth"),
+            };
+            let real = format!("{inside}{name}");
+            write(away.path(), &[(&real, &text)]);
+            let link = root.join(linked);
+            fs::create_dir_all(link.parent().unwrap()).unwrap();
+            std::os::unix::fs::symlink(away.path(), &link).unwrap();
+            let (_dir, clean) = make(&repo, &job, &repo.tip("job/x"), true);
+            assert!(clean.join(".venv").join(lib).exists() || linked == ".venv/bin");
+            assert_eq!(read(away.path(), &real), Some(text), "{linked}");
+        }
+
+        let repo = Repo::new(&[(".gitignore", "node_modules/\n"), ("a.js", "1\n")]);
+        let job = repo.job("x", "main");
+        let modules = repo.root().join("node_modules");
+        let away = tempfile::tempdir().unwrap();
+        fs::create_dir(&modules).unwrap();
+        std::os::unix::fs::symlink(repo.root(), away.path().join("own")).unwrap();
+        std::os::unix::fs::symlink(away.path(), modules.join("@scope")).unwrap();
+        let _copy = make(&repo, &job, &repo.tip("job/x"), true);
+        assert_eq!(fs::read_link(away.path().join("own")).unwrap(), repo.root());
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn a_python_environment_tests_the_copy_and_not_the_owners_code() {
         use std::os::unix::fs::PermissionsExt;
         let repo = Repo::new(&[

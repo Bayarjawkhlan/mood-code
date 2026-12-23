@@ -3,17 +3,19 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { useBots } from '@/features/bots/store'
 import { ipc } from '@/lib/ipc'
 import type { MemoryBacklink } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { ChevronRightIcon, LinkIcon } from 'lucide-react'
 import { GRAPH_DEFAULTS, NOTE_GRAPH_STEPS } from '../constants'
-import { around, visibleGraph } from '../graph'
+import { around, botSoulLinks, visibleGraph } from '../graph'
 import { useMemory } from '../store'
 import type { NoteSection, VaultView } from '../types'
 import { useGraphCanvas } from '../use-graph-canvas'
 import { useNoteName } from '../use-note-name'
 import { linkMemoryNote, openNote, reasonText, vaultColors } from '../utils'
+import { SoulAvatars } from './soul-avatars'
 
 type NoteLinksProps = { path: string; vault: VaultView; showsGraph: boolean }
 
@@ -199,15 +201,18 @@ const NoteGraph = ({ path, vault }: { path: string; vault: VaultView }) => {
 }
 
 const NoteGraphCanvas = ({ path, vault, steps }: { path: string; vault: VaultView; steps: number }) => {
+  const bots = useBots((state) => state.bots)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const avatarsRef = useRef<HTMLDivElement>(null)
   const graph = useMemo(
-    () => around(visibleGraph(vault.graph, GRAPH_DEFAULTS, null), path, steps),
-    [vault, path, steps]
+    () => around(visibleGraph(vault.graph, GRAPH_DEFAULTS, null, botSoulLinks(bots, vault.projects)), path, steps),
+    [vault, path, steps, bots]
   )
   const colors = useMemo(() => vaultColors(vault), [vault])
 
   useGraphCanvas(canvasRef, {
     isSmall: true,
+    avatarsRef,
     graph,
     settings: GRAPH_DEFAULTS,
     colors,
@@ -220,6 +225,7 @@ const NoteGraphCanvas = ({ path, vault, steps }: { path: string; vault: VaultVie
   // The lists under it say the same in words, so a screen reader skips the picture.
   return (
     <div aria-hidden className='h-60 overflow-hidden rounded-md border border-line'>
+      <SoulAvatars hostRef={avatarsRef} vault={vault} />
       <canvas ref={canvasRef} className='block size-full' />
     </div>
   )

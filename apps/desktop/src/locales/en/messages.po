@@ -795,7 +795,7 @@ msgstr "{count, plural, one {# hour} other {# hours}}"
 msgid "{count, plural, one {# ignored file would be lost} other {# ignored files would be lost}}"
 msgstr "{count, plural, one {# ignored file would be lost} other {# ignored files would be lost}}"
 
-#: src/features/threads/utils.ts:2446
+#: src/features/threads/utils.ts:2453
 msgid "{count, plural, one {# image} other {# images}}"
 msgstr "{count, plural, one {# image} other {# images}}"
 
@@ -1064,7 +1064,7 @@ msgstr "{count, plural, one {The reviewer still objects to # point} other {The r
 msgid "{count, plural, one {Try # more time} other {Try # more times}}"
 msgstr "{count, plural, one {Try # more time} other {Try # more times}}"
 
-#: src/features/memory/utils.ts:501
+#: src/features/memory/utils.ts:500
 msgid "{count, plural, one {Updated the links in # note} other {Updated the links in # notes}}"
 msgstr "{count, plural, one {Updated the links in # note} other {Updated the links in # notes}}"
 
@@ -1104,7 +1104,7 @@ msgstr "{count, plural, other {This is a list of # items.}}"
 msgid "{count} across your agents"
 msgstr "{count} across your agents"
 
-#: src/features/threads/utils.ts:2593
+#: src/features/threads/utils.ts:2600
 msgid "{count} done"
 msgstr "{count} done"
 
@@ -1112,11 +1112,11 @@ msgstr "{count} done"
 msgid "{count} earlier items are only on {name}."
 msgstr "{count} earlier items are only on {name}."
 
-#: src/features/threads/utils.ts:2595
+#: src/features/threads/utils.ts:2602
 msgid "{count} failed"
 msgstr "{count} failed"
 
-#: src/features/threads/utils.ts:2597
+#: src/features/threads/utils.ts:2604
 msgid "{count} stopped"
 msgstr "{count} stopped"
 
@@ -1124,7 +1124,7 @@ msgstr "{count} stopped"
 msgid "{count} tokens"
 msgstr "{count} tokens"
 
-#: src/features/threads/utils.ts:2591
+#: src/features/threads/utils.ts:2598
 msgid "{count} working"
 msgstr "{count} working"
 
@@ -1227,7 +1227,7 @@ msgstr "{failed} of {total} failed"
 msgid "{fileCount, plural, one {# file} other {# files}}"
 msgstr "{fileCount, plural, one {# file} other {# files}}"
 
-#: src/features/orchestration/utils.ts:1680
+#: src/features/orchestration/utils.ts:1682
 msgid "{files, plural, one {# changed file is now an uncommitted change in the parent’s folder.} other {# changed files are now uncommitted changes in the parent’s folder.}}"
 msgstr "{files, plural, one {# changed file is now an uncommitted change in the parent’s folder.} other {# changed files are now uncommitted changes in the parent’s folder.}}"
 
@@ -1437,7 +1437,7 @@ msgstr "{limit, plural, one {ran longer than # minute} other {ran longer than # 
 msgid "{limit, plural, one {Runs in a clean copy of the last commit, for # minute at most…} other {Runs in a clean copy of the last commit, for # minutes at most…}}"
 msgstr "{limit, plural, one {Runs in a clean copy of the last commit, for # minute at most…} other {Runs in a clean copy of the last commit, for # minutes at most…}}"
 
-#: src/features/memory/components/memory-graph.tsx:229
+#: src/features/memory/components/memory-graph.tsx:242
 msgid "{lineCount, plural, one {# line} other {# lines}}"
 msgstr "{lineCount, plural, one {# line} other {# lines}}"
 
@@ -1810,7 +1810,7 @@ msgstr "{namespace} · {downloads} downloads · {license}"
 msgid "{needsYou, plural, one {# needs you} other {# need you}}"
 msgstr "{needsYou, plural, one {# needs you} other {# need you}}"
 
-#: src/features/memory/components/memory-graph.tsx:227
+#: src/features/memory/components/memory-graph.tsx:240
 msgid "{noteCount, plural, one {# note} other {# notes}}"
 msgstr "{noteCount, plural, one {# note} other {# notes}}"
 
@@ -2169,11 +2169,11 @@ msgstr "{title} options"
 msgid "{title} stopped responding last time"
 msgstr "{title} stopped responding last time"
 
-#: src/features/memory/components/memory-graph.tsx:245
+#: src/features/memory/components/memory-graph.tsx:258
 msgid "{title}, {folder}, {lines, plural, one {# line} other {# lines}}"
 msgstr "{title}, {folder}, {lines, plural, one {# line} other {# lines}}"
 
-#: src/features/inbox/components/inbox-row.tsx:94
+#: src/features/inbox/components/inbox-row.tsx:96
 msgid "{title}, {projectName}, {status}"
 msgstr "{title}, {projectName}, {status}"
 
@@ -2828,7 +2828,7 @@ msgstr "`workspace:write` does not cover files that tools run or follow on their
 msgid "↑↓ to pick"
 msgstr "↑↓ to pick"
 
-#: src/features/inbox/components/inbox-row.tsx:246
+#: src/features/inbox/components/inbox-row.tsx:248
 msgid "+{extra} more"
 msgstr "+{extra} more"
 
@@ -3307,7 +3307,7 @@ msgstr "A small, quiet set of file and folder icons."
 msgid "A strict housekeeper that trusts no package older than its changelog."
 msgstr "A strict housekeeper that trusts no package older than its changelog."
 
-#: src/features/orchestration/utils.ts:859
+#: src/features/orchestration/utils.ts:861
 msgid "A sub-thread has a question for you"
 msgstr "A sub-thread has a question for you"
 
@@ -3558,7 +3558,7 @@ msgstr "Add {typed}"
 msgid "Add a bot"
 msgstr "Add a bot"
 
-#: src/features/memory/utils.ts:158
+#: src/features/memory/utils.ts:157
 msgid "Add a Claude or Codex account in Settings → Providers first."
 msgstr "Add a Claude or Codex account in Settings → Providers first."
 
@@ -4174,7 +4174,7 @@ msgid "Allow commands and edits without prompts."
 msgstr "Allow commands and edits without prompts."
 
 #: src/features/inbox/components/inbox-detail.tsx:351
-#: src/features/inbox/components/inbox-row.tsx:204
+#: src/features/inbox/components/inbox-row.tsx:206
 #: src/features/threads/components/request-panel.tsx:337
 msgid "Allow for this thread"
 msgstr "Allow for this thread"
@@ -4189,7 +4189,7 @@ msgid "Allow mobile connections"
 msgstr "Allow mobile connections"
 
 #: src/features/inbox/components/inbox-detail.tsx:347
-#: src/features/inbox/components/inbox-row.tsx:200
+#: src/features/inbox/components/inbox-row.tsx:202
 #: src/features/threads/components/request-panel.tsx:336
 msgid "Allow once"
 msgstr "Allow once"
@@ -4373,7 +4373,7 @@ msgstr "Another provider, when there is one"
 msgid "Answer"
 msgstr "Answer"
 
-#: src/features/inbox/components/inbox-row.tsx:266
+#: src/features/inbox/components/inbox-row.tsx:268
 msgid "Answer in thread"
 msgstr "Answer in thread"
 
@@ -4443,7 +4443,7 @@ msgstr "Applied when you leave the field. The default is {DEFAULT_PORT}."
 msgid "Apply"
 msgstr "Apply"
 
-#: src/features/inbox/components/inbox-row.tsx:189
+#: src/features/inbox/components/inbox-row.tsx:191
 msgid "Approval"
 msgstr "Approval"
 
@@ -4461,7 +4461,7 @@ msgstr "Approvals and questions are in your Inbox and on your phone too."
 msgid "Approve"
 msgstr "Approve"
 
-#: src/features/orchestration/components/sub-thread-dock.tsx:230
+#: src/features/orchestration/components/sub-thread-dock.tsx:226
 msgid "Approve once"
 msgstr "Approve once"
 
@@ -4513,7 +4513,7 @@ msgstr "Archived threads. Restore one to bring it back, or delete it for good."
 msgid "Arguments"
 msgstr "Arguments"
 
-#: src/features/memory/components/memory-graph.tsx:177
+#: src/features/memory/components/memory-graph.tsx:190
 msgid "Arranging the notes…"
 msgstr "Arranging the notes…"
 
@@ -4866,7 +4866,7 @@ msgstr "Automation actions"
 msgid "Automation it runs after"
 msgstr "Automation it runs after"
 
-#: src/features/inbox/components/inbox-row.tsx:112
+#: src/features/inbox/components/inbox-row.tsx:114
 msgid "Automation run"
 msgstr "Automation run"
 
@@ -5107,15 +5107,15 @@ msgstr "Bot triggers"
 msgid "Both"
 msgstr "Both"
 
-#: src/features/memory/utils.ts:411
+#: src/features/memory/utils.ts:410
 msgid "Both about {words}"
 msgstr "Both about {words}"
 
-#: src/features/memory/utils.ts:405
+#: src/features/memory/utils.ts:404
 msgid "Both tagged {tags}"
 msgstr "Both tagged {tags}"
 
-#: src/features/orchestration/utils.ts:1670
+#: src/features/orchestration/utils.ts:1672
 msgid "Both the sub-thread and its parent must be idle to merge."
 msgstr "Both the sub-thread and its parent must be idle to merge."
 
@@ -6134,7 +6134,7 @@ msgstr "Clear terminal history"
 msgid "Clear terminal history?"
 msgstr "Clear terminal history?"
 
-#: src/features/memory/components/memory-graph.tsx:216
+#: src/features/memory/components/memory-graph.tsx:229
 msgid "Clear the filters"
 msgstr "Clear the filters"
 
@@ -6342,7 +6342,7 @@ msgstr "Closed: {text}"
 msgid "Closes by itself when the time is up"
 msgstr "Closes by itself when the time is up"
 
-#: src/features/orchestration/components/sub-thread-dock.tsx:172
+#: src/features/orchestration/components/sub-thread-dock.tsx:168
 msgid "Closes in <0/>"
 msgstr "Closes in <0/>"
 
@@ -7058,7 +7058,7 @@ msgstr "Could not add {name}"
 msgid "Could not add the agent"
 msgstr "Could not add the agent"
 
-#: src/features/memory/utils.ts:548
+#: src/features/memory/utils.ts:547
 msgid "Could not add the link: {reason}"
 msgstr "Could not add the link: {reason}"
 
@@ -7218,7 +7218,7 @@ msgstr "Could not delete {name}: {reason}"
 msgid "Could not delete the bot"
 msgstr "Could not delete the bot"
 
-#: src/features/memory/utils.ts:608
+#: src/features/memory/utils.ts:607
 msgid "Could not delete the note: {reason}"
 msgstr "Could not delete the note: {reason}"
 
@@ -7286,7 +7286,7 @@ msgid "Could not format {file}"
 msgstr "Could not format {file}"
 
 #: src/features/threads/utils.ts:2185
-#: src/features/threads/utils.ts:2262
+#: src/features/threads/utils.ts:2269
 msgid "Could not hand the thread over: {reason}"
 msgstr "Could not hand the thread over: {reason}"
 
@@ -7326,7 +7326,7 @@ msgstr "Could not load the model list."
 msgid "Could not make a new folder"
 msgstr "Could not make a new folder"
 
-#: src/features/orchestration/utils.ts:1686
+#: src/features/orchestration/utils.ts:1688
 msgid "Could not merge into the parent"
 msgstr "Could not merge into the parent"
 
@@ -7338,7 +7338,7 @@ msgstr "Could not merge the worktree"
 msgid "Could not move the folder back"
 msgstr "Could not move the folder back"
 
-#: src/features/memory/utils.ts:592
+#: src/features/memory/utils.ts:591
 msgid "Could not move the note: {reason}"
 msgstr "Could not move the note: {reason}"
 
@@ -7401,7 +7401,7 @@ msgstr "Could not open the page"
 msgid "Could not open the picker: {reason}"
 msgstr "Could not open the picker: {reason}"
 
-#: src/features/memory/utils.ts:629
+#: src/features/memory/utils.ts:628
 msgid "Could not open the project's notes: {reason}"
 msgstr "Could not open the project's notes: {reason}"
 
@@ -7576,8 +7576,8 @@ msgstr "Could not save the environment"
 msgid "Could not save the models"
 msgstr "Could not save the models"
 
-#: src/features/memory/utils.ts:565
-#: src/features/memory/utils.ts:582
+#: src/features/memory/utils.ts:564
+#: src/features/memory/utils.ts:581
 msgid "Could not save the note: {reason}"
 msgstr "Could not save the note: {reason}"
 
@@ -7631,7 +7631,7 @@ msgstr "Could not start pairing"
 msgid "Could not start the job"
 msgstr "Could not start the job"
 
-#: src/features/orchestration/utils.ts:1121
+#: src/features/orchestration/utils.ts:1123
 msgid "Could not start the new thread"
 msgstr "Could not start the new thread"
 
@@ -7657,7 +7657,7 @@ msgstr "Could not stop it: {reason}"
 msgid "Could not stop: {reason}"
 msgstr "Could not stop: {reason}"
 
-#: src/features/threads/utils.ts:2314
+#: src/features/threads/utils.ts:2321
 msgid "Could not switch back"
 msgstr "Could not switch back"
 
@@ -7697,9 +7697,9 @@ msgstr "Could not turn the trigger on"
 msgid "Could not undo the save of {name}: {reason}"
 msgstr "Could not undo the save of {name}: {reason}"
 
-#: src/features/memory/utils.ts:303
-#: src/features/memory/utils.ts:461
-#: src/features/memory/utils.ts:617
+#: src/features/memory/utils.ts:302
+#: src/features/memory/utils.ts:460
+#: src/features/memory/utils.ts:616
 #: src/features/skills/utils.ts:70
 msgid "Could not undo: {reason}"
 msgstr "Could not undo: {reason}"
@@ -7721,7 +7721,7 @@ msgstr "Could not update Mood Code"
 msgid "Could not update Mood Code."
 msgstr "Could not update Mood Code."
 
-#: src/features/memory/utils.ts:473
+#: src/features/memory/utils.ts:472
 msgid "Could not update the links in the open note: {reason}"
 msgstr "Could not update the links in the open note: {reason}"
 
@@ -7729,11 +7729,11 @@ msgstr "Could not update the links in the open note: {reason}"
 msgid "Could not update to Mood Code {version}"
 msgstr "Could not update to Mood Code {version}"
 
-#: src/features/memory/utils.ts:230
+#: src/features/memory/utils.ts:229
 msgid "Could not use that vault folder: {reason}"
 msgstr "Could not use that vault folder: {reason}"
 
-#: src/features/memory/utils.ts:189
+#: src/features/memory/utils.ts:188
 msgid "Could not write the soul: {reason}"
 msgstr "Could not write the soul: {reason}"
 
@@ -8101,7 +8101,7 @@ msgstr "Debug"
 msgid "Decline"
 msgstr "Decline"
 
-#: src/features/orchestration/utils.ts:1105
+#: src/features/orchestration/utils.ts:1107
 msgid "Decline this hand-off, or ask the agent to pick another."
 msgstr "Decline this hand-off, or ask the agent to pick another."
 
@@ -8346,11 +8346,11 @@ msgid "Deleted {name}"
 msgstr "Deleted {name}"
 
 #: src/features/inbox/components/inbox-detail.tsx:63
-#: src/features/inbox/components/inbox-row.tsx:73
+#: src/features/inbox/components/inbox-row.tsx:75
 msgid "Deleted automation"
 msgstr "Deleted automation"
 
-#: src/features/inbox/components/inbox-row.tsx:75
+#: src/features/inbox/components/inbox-row.tsx:77
 msgid "Deleted bot"
 msgstr "Deleted bot"
 
@@ -8368,8 +8368,8 @@ msgstr "Deleted recipe"
 
 #: src/features/bots/components/thread-requests.tsx:95
 #: src/features/inbox/components/inbox-detail.tsx:355
-#: src/features/inbox/components/inbox-row.tsx:208
-#: src/features/orchestration/components/sub-thread-dock.tsx:233
+#: src/features/inbox/components/inbox-row.tsx:210
+#: src/features/orchestration/components/sub-thread-dock.tsx:229
 #: src/features/remote/components/pair-dialog.tsx:165
 #: src/features/threads/components/request-panel.tsx:338
 msgid "Deny"
@@ -9016,7 +9016,7 @@ msgstr "Edited"
 msgid "Editing"
 msgstr "Editing"
 
-#: src/features/inbox/components/inbox-row.tsx:290
+#: src/features/inbox/components/inbox-row.tsx:292
 msgid "Editing <0>{target}</0>"
 msgstr "Editing <0>{target}</0>"
 
@@ -9230,7 +9230,7 @@ msgstr "Every id a command, shortcut or status item points to exists."
 msgid "Every item is in the sidebar."
 msgstr "Every item is in the sidebar."
 
-#: src/features/memory/components/memory-graph.tsx:141
+#: src/features/memory/components/memory-graph.tsx:153
 msgid "Every note becomes a dot here, with a line to each note it links to or is related to. Notes appear as agents save them, or when you write one."
 msgstr "Every note becomes a dot here, with a line to each note it links to or is related to. Notes appear as agents save them, or when you write one."
 
@@ -9418,7 +9418,7 @@ msgstr "failed"
 
 #: src/components/status-ring.tsx:13
 #: src/features/bots/utils.ts:223
-#: src/features/inbox/components/inbox-row.tsx:366
+#: src/features/inbox/components/inbox-row.tsx:368
 #: src/features/inbox/utils.ts:51
 #: src/features/orchestration/labels.ts:28
 #: src/features/orchestration/labels.ts:64
@@ -9850,8 +9850,8 @@ msgstr "Finishing on the phone…"
 msgid "Firewall"
 msgstr "Firewall"
 
-#: src/features/memory/components/memory-graph.tsx:183
-#: src/features/memory/components/memory-graph.tsx:186
+#: src/features/memory/components/memory-graph.tsx:196
+#: src/features/memory/components/memory-graph.tsx:199
 msgid "Fit the whole graph"
 msgstr "Fit the whole graph"
 
@@ -10154,7 +10154,7 @@ msgstr "From {min} to {max} only"
 msgid "From {min} to {max} only, so it stays at {value}"
 msgstr "From {min} to {max} only, so it stays at {value}"
 
-#: src/features/inbox/components/inbox-row.tsx:330
+#: src/features/inbox/components/inbox-row.tsx:332
 msgid "from {parentTitle}"
 msgstr "from {parentTitle}"
 
@@ -10627,8 +10627,8 @@ msgid "Graph"
 msgstr "Graph"
 
 #: src/features/memory/components/graph-settings.tsx:44
-#: src/features/memory/components/memory-graph.tsx:193
-#: src/features/memory/components/memory-graph.tsx:197
+#: src/features/memory/components/memory-graph.tsx:206
+#: src/features/memory/components/memory-graph.tsx:210
 msgid "Graph settings"
 msgstr "Graph settings"
 
@@ -12004,7 +12004,7 @@ msgstr "It has no worktree of its own, so what it changed stays in the folder."
 msgid "It has not written anything down yet."
 msgstr "It has not written anything down yet."
 
-#: src/features/orchestration/components/sub-thread-dock.tsx:249
+#: src/features/orchestration/components/sub-thread-dock.tsx:245
 msgid "It has several questions. Open it to answer them."
 msgstr "It has several questions. Open it to answer them."
 
@@ -12417,7 +12417,7 @@ msgstr "Its worktree is on no branch"
 msgid "Its worktree is still on disk."
 msgstr "Its worktree is still on disk."
 
-#: src/features/inbox/components/inbox-row.tsx:350
+#: src/features/inbox/components/inbox-row.tsx:352
 msgid "Job"
 msgstr "Job"
 
@@ -12567,7 +12567,7 @@ msgid "Keep model loaded"
 msgstr "Keep model loaded"
 
 #: src/features/orchestration/components/auto-close.tsx:63
-#: src/features/orchestration/components/sub-thread-dock.tsx:180
+#: src/features/orchestration/components/sub-thread-dock.tsx:176
 #: src/features/sidebar/components/rail-thread-row.tsx:128
 msgid "Keep open"
 msgstr "Keep open"
@@ -12965,7 +12965,7 @@ msgstr "Lines that hold the text, without ignored files. Up to 1,000."
 
 #: src/features/bots/components/board-row.tsx:384
 #: src/features/bots/components/import-bot-dialog.tsx:52
-#: src/features/memory/components/note-links.tsx:128
+#: src/features/memory/components/note-links.tsx:130
 #: src/features/pull-requests/components/pr-detail.tsx:289
 #: src/features/skills/components/install-dialog.tsx:183
 msgid "Link"
@@ -12975,7 +12975,7 @@ msgstr "Link"
 msgid "Link {path} to {target}"
 msgstr "Link {path} to {target}"
 
-#: src/features/memory/utils.ts:546
+#: src/features/memory/utils.ts:545
 msgid "Link added"
 msgstr "Link added"
 
@@ -12991,11 +12991,11 @@ msgstr "Link pull"
 msgid "Link skills…"
 msgstr "Link skills…"
 
-#: src/features/memory/components/note-links.tsx:123
+#: src/features/memory/components/note-links.tsx:125
 msgid "Link to {title}"
 msgstr "Link to {title}"
 
-#: src/features/memory/components/note-links.tsx:46
+#: src/features/memory/components/note-links.tsx:48
 msgid "Linked from"
 msgstr "Linked from"
 
@@ -13342,8 +13342,8 @@ msgstr "Mark as done"
 
 #: src/features/bots/components/chat-line.tsx:127
 #: src/features/inbox/components/inbox-detail.tsx:126
-#: src/features/inbox/components/inbox-row.tsx:397
-#: src/features/inbox/components/inbox-row.tsx:400
+#: src/features/inbox/components/inbox-row.tsx:399
+#: src/features/inbox/components/inbox-row.tsx:402
 #: src/features/shortcuts/commands.ts:414
 #: src/features/sidebar/components/rail-bots.tsx:462
 #: src/features/sidebar/components/thread-context-menu.tsx:155
@@ -13355,8 +13355,8 @@ msgid "Mark as Read"
 msgstr "Mark as Read"
 
 #: src/features/bots/components/chat-line.tsx:127
-#: src/features/inbox/components/inbox-row.tsx:397
-#: src/features/inbox/components/inbox-row.tsx:400
+#: src/features/inbox/components/inbox-row.tsx:399
+#: src/features/inbox/components/inbox-row.tsx:402
 #: src/features/shortcuts/commands.ts:403
 #: src/features/sidebar/components/rail-bots.tsx:462
 #: src/features/sidebar/components/thread-context-menu.tsx:155
@@ -13472,7 +13472,7 @@ msgstr "Memory"
 msgid "Memory folders"
 msgstr "Memory folders"
 
-#: src/features/memory/components/memory-graph.tsx:159
+#: src/features/memory/components/memory-graph.tsx:172
 msgid "Memory graph, {noteCount} notes and {lineCount} lines. Arrow keys move between notes, Enter opens one, Escape clears."
 msgstr "Memory graph, {noteCount} notes and {lineCount} lines. Arrow keys move between notes, Enter opens one, Escape clears."
 
@@ -13488,7 +13488,7 @@ msgstr "Memory is off for every project in Settings → Memory."
 msgid "Memory used by Mood Code, agents and terminals"
 msgstr "Memory used by Mood Code, agents and terminals"
 
-#: src/features/memory/utils.ts:319
+#: src/features/memory/utils.ts:318
 msgid "Memory vault folder"
 msgstr "Memory vault folder"
 
@@ -13605,7 +13605,7 @@ msgstr "Merged"
 msgid "Merged changes that people can see: commands, settings, names, defaults"
 msgstr "Merged changes that people can see: commands, settings, names, defaults"
 
-#: src/features/orchestration/utils.ts:1679
+#: src/features/orchestration/utils.ts:1681
 msgid "Merged into “{title}”"
 msgstr "Merged into “{title}”"
 
@@ -14170,7 +14170,7 @@ msgstr "Move to Trash"
 msgid "Move up"
 msgstr "Move up"
 
-#: src/features/memory/utils.ts:601
+#: src/features/memory/utils.ts:600
 msgid "Moved “{title}” to the Trash"
 msgstr "Moved “{title}” to the Trash"
 
@@ -14259,11 +14259,11 @@ msgstr "Name, for example context7"
 msgid "Named after the thread: “{title}”"
 msgstr "Named after the thread: “{title}”"
 
-#: src/features/memory/utils.ts:408
+#: src/features/memory/utils.ts:407
 msgid "Named in this note"
 msgstr "Named in this note"
 
-#: src/features/memory/utils.ts:408
+#: src/features/memory/utils.ts:407
 msgid "Names this note"
 msgstr "Names this note"
 
@@ -14942,7 +14942,7 @@ msgstr "No language found."
 msgid "No language matches."
 msgstr "No language matches."
 
-#: src/features/memory/components/memory-graph.tsx:221
+#: src/features/memory/components/memory-graph.tsx:234
 msgid "No lines yet. A note gets one when it links to another with [[ ]], or shares a tag or a subject with it."
 msgstr "No lines yet. A note gets one when it links to another with [[ ]], or shares a tag or a subject with it."
 
@@ -15011,7 +15011,7 @@ msgstr "No models pulled"
 msgid "No models to show. Hidden models come back in Settings → Providers."
 msgstr "No models to show. Hidden models come back in Settings → Providers."
 
-#: src/features/memory/components/memory-graph.tsx:269
+#: src/features/memory/components/memory-graph.tsx:282
 msgid "No note has this name yet"
 msgstr "No note has this name yet"
 
@@ -15019,15 +15019,15 @@ msgstr "No note has this name yet"
 msgid "No note open"
 msgstr "No note open"
 
-#: src/features/memory/components/memory-graph.tsx:210
+#: src/features/memory/components/memory-graph.tsx:223
 msgid "No note passes the filters."
 msgstr "No note passes the filters."
 
-#: src/features/memory/components/note-links.tsx:77
+#: src/features/memory/components/note-links.tsx:79
 msgid "No note shares a tag or a subject with this one."
 msgstr "No note shares a tag or a subject with this one."
 
-#: src/features/memory/utils.ts:627
+#: src/features/memory/utils.ts:626
 msgid "No notes for {name} yet"
 msgstr "No notes for {name} yet"
 
@@ -15051,7 +15051,7 @@ msgstr "No other job to wait for"
 msgid "No other listening ports"
 msgstr "No other listening ports"
 
-#: src/features/memory/components/note-links.tsx:49
+#: src/features/memory/components/note-links.tsx:51
 msgid "No other note links here yet."
 msgstr "No other note links here yet."
 
@@ -15083,7 +15083,7 @@ msgstr "no project"
 #: src/features/find-sessions/components/find-sessions-dialog.tsx:316
 #: src/features/find-sessions/components/project-picker.tsx:43
 #: src/features/inbox/components/inbox-detail.tsx:62
-#: src/features/inbox/components/inbox-row.tsx:76
+#: src/features/inbox/components/inbox-row.tsx:78
 #: src/features/new-thread/components/project-list.tsx:108
 #: src/features/right-sidebar/components/location-picker.tsx:230
 #: src/features/right-sidebar/components/location-picker.tsx:238
@@ -15616,7 +15616,7 @@ msgstr "Not while another thread uses it. A worktree with uncommitted changes or
 msgid "Note"
 msgstr "Note"
 
-#: src/features/memory/components/note-links.tsx:171
+#: src/features/memory/components/note-links.tsx:173
 msgid "Note graph"
 msgstr "Note graph"
 
@@ -15763,7 +15763,7 @@ msgstr "Nothing to commit"
 msgid "Nothing to download"
 msgstr "Nothing to download"
 
-#: src/features/memory/components/memory-graph.tsx:138
+#: src/features/memory/components/memory-graph.tsx:150
 msgid "Nothing to draw yet"
 msgstr "Nothing to draw yet"
 
@@ -16187,7 +16187,7 @@ msgstr "Only you can merge “{title}”, so wave {wave} waits for you."
 #: src/features/jobs/utils.ts:365
 #: src/features/jobs/utils.ts:786
 #: src/features/memory/components/project-memory-group.tsx:157
-#: src/features/orchestration/components/sub-thread-dock.tsx:189
+#: src/features/orchestration/components/sub-thread-dock.tsx:185
 #: src/features/orchestration/components/thread-handoff-card.tsx:49
 #: src/features/orchestration/components/thread-question-card.tsx:24
 #: src/features/orchestration/components/thread-result-card.tsx:41
@@ -16230,7 +16230,7 @@ msgstr "Open {name}"
 msgid "Open {pageName}"
 msgstr "Open {pageName}"
 
-#: src/features/orchestration/components/sub-thread-dock.tsx:188
+#: src/features/orchestration/components/sub-thread-dock.tsx:184
 msgid "Open {title}"
 msgstr "Open {title}"
 
@@ -16459,7 +16459,7 @@ msgstr "Open the worker"
 
 #: src/features/find-sessions/components/session-preview.tsx:92
 #: src/features/inbox/components/inbox-detail.tsx:71
-#: src/features/inbox/components/inbox-row.tsx:211
+#: src/features/inbox/components/inbox-row.tsx:213
 msgid "Open thread"
 msgstr "Open thread"
 
@@ -16653,7 +16653,7 @@ msgstr "Other computer"
 msgid "Other computers this Mac runs threads and terminals on."
 msgstr "Other computers this Mac runs threads and terminals on."
 
-#: src/features/memory/utils.ts:393
+#: src/features/memory/utils.ts:392
 msgid "Other files"
 msgstr "Other files"
 
@@ -16806,11 +16806,11 @@ msgstr "Parakeet TDT v2"
 msgid "Parakeet TDT v3"
 msgstr "Parakeet TDT v3"
 
-#: src/features/orchestration/utils.ts:1006
+#: src/features/orchestration/utils.ts:1008
 msgid "Parent thread “{title}” allowed {tool} once"
 msgstr "Parent thread “{title}” allowed {tool} once"
 
-#: src/features/orchestration/utils.ts:1006
+#: src/features/orchestration/utils.ts:1008
 msgid "Parent thread “{title}” denied {tool}"
 msgstr "Parent thread “{title}” denied {tool}"
 
@@ -17465,7 +17465,7 @@ msgid "Projects on this Mac"
 msgstr "Projects on this Mac"
 
 #: src/features/orchestration/components/orchestration-section.tsx:84
-#: src/features/threads/utils.ts:2445
+#: src/features/threads/utils.ts:2452
 #: src/features/user-plugins/components/plugin-agent-box.tsx:49
 #: src/lib/persist.ts:792
 msgid "Prompt"
@@ -17722,7 +17722,7 @@ msgstr "Puts text in the open message box. The user sends it."
 msgid "px"
 msgstr "px"
 
-#: src/features/inbox/components/inbox-row.tsx:241
+#: src/features/inbox/components/inbox-row.tsx:243
 #: src/features/threads/components/find-parts.tsx:61
 msgid "Question"
 msgstr "Question"
@@ -18004,7 +18004,7 @@ msgstr "Ready for you to look at"
 msgid "Ready to look at"
 msgstr "Ready to look at"
 
-#: src/features/orchestration/utils.ts:1013
+#: src/features/orchestration/utils.ts:1015
 msgid "Reason: {reason}"
 msgstr "Reason: {reason}"
 
@@ -18141,7 +18141,7 @@ msgstr "Refresh pull requests"
 msgid "Refuse after 10 minutes"
 msgstr "Refuse after 10 minutes"
 
-#: src/features/memory/components/note-links.tsx:74
+#: src/features/memory/components/note-links.tsx:76
 msgid "Related"
 msgstr "Related"
 
@@ -18414,11 +18414,11 @@ msgstr "Removed {name}"
 msgid "Removed {name}, but it still trusts this computer"
 msgstr "Removed {name}, but it still trusts this computer"
 
-#: src/features/memory/utils.ts:449
+#: src/features/memory/utils.ts:448
 msgid "Removed {when}"
 msgstr "Removed {when}"
 
-#: src/features/memory/utils.ts:128
+#: src/features/memory/utils.ts:127
 msgid "Removed from memory: {label}"
 msgstr "Removed from memory: {label}"
 
@@ -19232,7 +19232,7 @@ msgstr "Running · {name}"
 msgid "Running · v{ollamaVersion}"
 msgstr "Running · v{ollamaVersion}"
 
-#: src/features/inbox/components/inbox-row.tsx:282
+#: src/features/inbox/components/inbox-row.tsx:284
 msgid "Running <0>{target}</0>"
 msgstr "Running <0>{target}</0>"
 
@@ -19449,7 +19449,7 @@ msgstr "Saved"
 msgid "Saved {name}"
 msgstr "Saved {name}"
 
-#: src/features/memory/utils.ts:445
+#: src/features/memory/utils.ts:444
 msgid "Saved {when}"
 msgstr "Saved {when}"
 
@@ -19469,7 +19469,7 @@ msgstr "Saved prompts"
 msgid "Saved prompts were removed"
 msgstr "Saved prompts were removed"
 
-#: src/features/memory/utils.ts:124
+#: src/features/memory/utils.ts:123
 msgid "Saved to memory: {label}"
 msgstr "Saved to memory: {label}"
 
@@ -20124,8 +20124,8 @@ msgstr "Settings…"
 
 #: src/features/bots/components/bot-chat.tsx:91
 #: src/features/bots/components/chat-line.tsx:131
-#: src/features/inbox/components/inbox-row.tsx:425
-#: src/features/inbox/components/inbox-row.tsx:428
+#: src/features/inbox/components/inbox-row.tsx:427
+#: src/features/inbox/components/inbox-row.tsx:430
 #: src/features/sidebar/components/rail-thread-row.tsx:149
 #: src/features/sidebar/components/thread-context-menu.tsx:190
 msgid "Settle"
@@ -20783,9 +20783,9 @@ msgstr "Sly"
 msgid "Small, passed jobs go into your branch by themselves, on this Mac only. Fixed rules hold back anything that touches sign-in, payments, secrets, databases, dependencies, CI, build files or rules for agents."
 msgstr "Small, passed jobs go into your branch by themselves, on this Mac only. Fixed rules hold back anything that touches sign-in, payments, secrets, databases, dependencies, CI, build files or rules for agents."
 
-#: src/features/inbox/components/inbox-row.tsx:408
 #: src/features/inbox/components/inbox-row.tsx:410
-#: src/features/inbox/components/inbox-row.tsx:418
+#: src/features/inbox/components/inbox-row.tsx:412
+#: src/features/inbox/components/inbox-row.tsx:420
 #: src/features/settings/constants.ts:500
 #: src/features/sidebar/components/rail-thread-row.tsx:133
 #: src/features/sidebar/components/rail-thread-row.tsx:135
@@ -21335,7 +21335,7 @@ msgstr "stays awake"
 msgid "stays awake on battery"
 msgstr "stays awake on battery"
 
-#: src/features/memory/components/note-links.tsx:181
+#: src/features/memory/components/note-links.tsx:183
 msgid "Steps away from this note"
 msgstr "Steps away from this note"
 
@@ -21347,7 +21347,7 @@ msgstr "Steps that build on each other, where each one starts only after the las
 msgid "Steps the bot reads when it does this kind of work. Only this bot has it."
 msgstr "Steps the bot reads when it does this kind of work. Only this bot has it."
 
-#: src/features/memory/components/note-links.tsx:187
+#: src/features/memory/components/note-links.tsx:189
 msgid "Steps: {option}"
 msgstr "Steps: {option}"
 
@@ -21393,7 +21393,7 @@ msgstr "Still running…"
 #: src/features/jobs/components/breakdown-dialog.tsx:194
 #: src/features/jobs/components/check-dialog.tsx:214
 #: src/features/menu-bar/constants.ts:159
-#: src/features/orchestration/components/sub-thread-dock.tsx:185
+#: src/features/orchestration/components/sub-thread-dock.tsx:181
 #: src/features/schedules/components/run-card.tsx:65
 #: src/features/scripts/components/script-list.tsx:63
 #: src/features/scripts/components/script-list.tsx:99
@@ -21415,7 +21415,7 @@ msgstr "Stop {name}"
 msgid "Stop {name}?"
 msgstr "Stop {name}?"
 
-#: src/features/orchestration/components/sub-thread-dock.tsx:184
+#: src/features/orchestration/components/sub-thread-dock.tsx:180
 msgid "Stop {title}"
 msgstr "Stop {title}"
 
@@ -21460,7 +21460,7 @@ msgstr "Stop starting jobs at"
 msgid "Stop the agent first"
 msgstr "Stop the agent first"
 
-#: src/features/orchestration/utils.ts:1670
+#: src/features/orchestration/utils.ts:1672
 msgid "Stop the agents first"
 msgstr "Stop the agents first"
 
@@ -21607,7 +21607,7 @@ msgstr "StyLua, and lua-language-server for errors, hovers and completions."
 msgid "Sub-agents"
 msgstr "Sub-agents"
 
-#: src/features/inbox/components/inbox-row.tsx:120
+#: src/features/inbox/components/inbox-row.tsx:122
 msgid "sub-thread"
 msgstr "sub-thread"
 
@@ -21806,7 +21806,7 @@ msgstr "Tabs, 8 wide"
 msgid "Tabs: {size}"
 msgstr "Tabs: {size}"
 
-#: src/features/memory/components/memory-graph.tsx:267
+#: src/features/memory/components/memory-graph.tsx:280
 msgid "Tag"
 msgstr "Tag"
 
@@ -22077,7 +22077,7 @@ msgstr "That prompt was already sent, so your edit was queued as a new prompt"
 msgid "That run’s thread no longer exists"
 msgstr "That run’s thread no longer exists"
 
-#: src/features/orchestration/utils.ts:1104
+#: src/features/orchestration/utils.ts:1106
 msgid "That thread was deleted"
 msgstr "That thread was deleted"
 
@@ -22097,7 +22097,7 @@ msgstr "That would make the job wait for itself, so nothing changed."
 msgid "The access of “{title}” lets its agent stop and ask you before a command."
 msgstr "The access of “{title}” lets its agent stop and ask you before a command."
 
-#: src/features/threads/utils.ts:2303
+#: src/features/threads/utils.ts:2310
 msgid "The account this thread started on is turned off or was removed"
 msgstr "The account this thread started on is turned off or was removed"
 
@@ -22969,7 +22969,7 @@ msgstr "The Slack channels you choose, and open issues if you want"
 msgid "The soul and all that is switched on goes into the file. Your settings do not: who can ask, access levels, projects, the home folder and chats."
 msgstr "The soul and all that is switched on goes into the file. Your settings do not: who can ask, access levels, projects, the home folder and chats."
 
-#: src/features/orchestration/utils.ts:916
+#: src/features/orchestration/utils.ts:918
 msgid "The sub-thread stopped, so it no longer waits for this answer"
 msgstr "The sub-thread stopped, so it no longer waits for this answer"
 
@@ -23158,7 +23158,7 @@ msgstr "Then working threads, then the rest"
 msgid "There are {MAX_SCHEDULES} automations, which is the limit. Delete one to make another."
 msgstr "There are {MAX_SCHEDULES} automations, which is the limit. Delete one to make another."
 
-#: src/features/memory/utils.ts:530
+#: src/features/memory/utils.ts:529
 msgid "There is no note at {path}"
 msgstr "There is no note at {path}"
 
@@ -23446,7 +23446,7 @@ msgid "This thread’s project was removed."
 msgstr "This thread’s project was removed."
 
 #. placeholder {0}: settled.answer.text
-#: src/features/orchestration/utils.ts:915
+#: src/features/orchestration/utils.ts:917
 msgid "This was already answered: {0}"
 msgstr "This was already answered: {0}"
 
@@ -23914,7 +23914,7 @@ msgstr "Try it now"
 msgid "Turn {number}"
 msgstr "Turn {number}"
 
-#: src/features/inbox/components/inbox-row.tsx:334
+#: src/features/inbox/components/inbox-row.tsx:336
 msgid "turn {turn}"
 msgstr "turn {turn}"
 
@@ -24102,10 +24102,10 @@ msgstr "Underline"
 #: src/features/jobs/utils.ts:59
 #: src/features/memory/components/memory-chat-line.tsx:47
 #: src/features/memory/components/recent-changes.tsx:152
-#: src/features/memory/utils.ts:186
-#: src/features/memory/utils.ts:503
-#: src/features/memory/utils.ts:546
-#: src/features/memory/utils.ts:603
+#: src/features/memory/utils.ts:185
+#: src/features/memory/utils.ts:502
+#: src/features/memory/utils.ts:545
+#: src/features/memory/utils.ts:602
 #: src/features/menu-bar/constants.ts:20
 #: src/features/review-notes/utils.ts:87
 #: src/features/scripts/utils.ts:55
@@ -24293,12 +24293,12 @@ msgstr "updated {age}"
 msgid "updated {age} · every minute"
 msgstr "updated {age} · every minute"
 
-#: src/features/memory/utils.ts:120
+#: src/features/memory/utils.ts:119
 msgid "Updated {name}’s soul: {label}"
 msgstr "Updated {name}’s soul: {label}"
 
 #: src/features/memory/components/project-memory-group.tsx:136
-#: src/features/memory/utils.ts:447
+#: src/features/memory/utils.ts:446
 msgid "Updated {when}"
 msgstr "Updated {when}"
 
@@ -24306,7 +24306,7 @@ msgstr "Updated {when}"
 msgid "Updated {when} by <0>{title}</0>"
 msgstr "Updated {when} by <0>{title}</0>"
 
-#: src/features/memory/utils.ts:126
+#: src/features/memory/utils.ts:125
 msgid "Updated memory: {label}"
 msgstr "Updated memory: {label}"
 
@@ -24707,11 +24707,11 @@ msgstr "Wake on sub-thread results"
 msgid "Wants a trigger: {name}"
 msgstr "Wants a trigger: {name}"
 
-#: src/features/orchestration/utils.ts:1056
+#: src/features/orchestration/utils.ts:1058
 msgid "Wants to hand off work to “{title}”"
 msgstr "Wants to hand off work to “{title}”"
 
-#: src/features/orchestration/utils.ts:1056
+#: src/features/orchestration/utils.ts:1058
 msgid "Wants to hand off work to a new thread"
 msgstr "Wants to hand off work to a new thread"
 
@@ -25460,7 +25460,7 @@ msgstr "Work on this in phases, one sub-thread each: [describe the goal]\n"
 msgid "Work per job"
 msgstr "Work per job"
 
-#: src/features/inbox/components/inbox-row.tsx:375
+#: src/features/inbox/components/inbox-row.tsx:377
 #: src/features/threads/tool-runs.ts:301
 msgid "Worked {duration}"
 msgstr "Worked {duration}"
@@ -25477,7 +25477,7 @@ msgstr "Worker “{title}” asks"
 msgid "Worker nesting limit"
 msgstr "Worker nesting limit"
 
-#: src/features/inbox/components/inbox-row.tsx:118
+#: src/features/inbox/components/inbox-row.tsx:120
 msgid "worker of {botName}"
 msgstr "worker of {botName}"
 
@@ -25730,11 +25730,11 @@ msgstr "Written from your changes. Edit it before committing."
 msgid "Written to each chosen agent’s config in its own format, after you review it."
 msgstr "Written to each chosen agent’s config in its own format, after you review it."
 
-#: src/features/memory/utils.ts:185
+#: src/features/memory/utils.ts:184
 msgid "Wrote {name}’s soul again"
 msgstr "Wrote {name}’s soul again"
 
-#: src/features/memory/utils.ts:120
+#: src/features/memory/utils.ts:119
 msgid "Wrote {name}’s soul: {label}"
 msgstr "Wrote {name}’s soul: {label}"
 

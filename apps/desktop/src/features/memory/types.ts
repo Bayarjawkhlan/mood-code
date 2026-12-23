@@ -81,9 +81,11 @@ export type GraphNode = {
   folder: FolderId
   updatedAt: number
   weight: number
+  isSoul?: true
 }
 
-export type GraphEdge = { from: string; to: string; kind: 'link' | 'related' }
+// `part` is no line in any file: the note only belongs to the project of that soul.
+export type GraphEdge = { from: string; to: string; kind: 'link' | 'related' | 'part' }
 
 export type VisibleGraph = { nodes: Array<GraphNode>; edges: Array<GraphEdge> }
 
@@ -99,4 +101,4 @@ export type GraphView = Point & { zoom: number }
 export type Box = { left: number; top: number; width: number; height: number }
 
 // A title goes under its dot, or at `topAbove` when something is in the way.
-export type LabelBox = Box & { id: string; topAbove: number; priority: number; always: boolean }
+export type LabelBox = Box & { id: string; topAbove: number; priority: number; always: boolean; isOverNotes?: boolean }

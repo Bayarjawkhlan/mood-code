@@ -1,6 +1,7 @@
 import { PROJECT_COLORS } from '@/features/workspace/constants'
 import type { MemoryGraph, MemoryNote } from '@/lib/ipc'
 import { GRAPH_DEFAULTS, GRAPH_RANGES } from './constants'
+import { soulFolder } from './tree'
 import type {
   Box,
   FolderId,
@@ -89,10 +90,29 @@ const RELATED_WEIGHT = 0.35
 
 const tagId = (tag: string) => `#${tag}`
 
+export type SoulLink = { from: string; to: string }
+
+// A bot's soul names no project; which ones it works in is in the bot's settings.
+export const botSoulLinks = (
+  bots: ReadonlyArray<{ handle: string; projects: ReadonlyArray<{ id: string }> }>,
+  projects: Readonly<Record<FolderId, { id: string }>>
+): Array<SoulLink> => {
+  const folders = new Map(Object.entries(projects).map(([folder, { id }]) => [id, folder]))
+  return bots.flatMap((bot) =>
+    bot.projects.flatMap(({ id }) => {
+      const folder = folders.get(id)
+      return folder === undefined ? [] : [{ from: `bots/${bot.handle}/SOUL`, to: `${folder}/SOUL` }]
+    })
+  )
+}
+
+const pairKey = (from: string, to: string) => (from < to ? `${from}\n${to}` : `${to}\n${from}`)
+
 export const visibleGraph = (
   graph: MemoryGraph,
   settings: GraphSettings,
-  matches: ReadonlySet<string> | null
+  matches: ReadonlySet<string> | null,
+  soulLinks: ReadonlyArray<SoulLink> = []
 ): VisibleGraph => {
   const hidden = new Set(settings.hiddenFolders)
   const nodes = new Map<string, GraphNode>()
@@ -105,7 +125,8 @@ export const visibleGraph = (
       label: note.label,
       folder: note.folder,
       updatedAt: note.updatedAt,
-      weight: 0
+      weight: 0,
+      ...(soulFolder(note.path) !== null && { isSoul: true })
     })
   }
   const edges: Array<GraphEdge> = []
@@ -120,6 +141,10 @@ export const visibleGraph = (
   for (const line of graph.lines) {
     if ((line.kind === 'related' && !settings.related) || !nodes.has(line.from) || !nodes.has(line.to)) continue
     edges.push({ from: line.from, to: line.to, kind: line.kind })
+  }
+  const linked = new Set(edges.flatMap((edge) => (edge.kind === 'link' ? [pairKey(edge.from, edge.to)] : [])))
+  for (const { from, to } of soulLinks) {
+    if (nodes.has(from) && nodes.has(to) && !linked.has(pairKey(from, to))) edges.push({ from, to, kind: 'link' })
   }
   if (settings.tags) {
     for (const note of graph.notes) {
@@ -140,7 +165,15 @@ export const visibleGraph = (
       if (node) node.weight += weight
     }
   }
-  return { nodes: [...nodes.values()].filter((node) => settings.orphans || node.weight > 0), edges }
+  const shown = [...nodes.values()].filter((node) => settings.orphans || node.weight > 0 || node.isSoul)
+  const indexes = new Set(graph.notes.flatMap((note) => (note.isIndex ? [note.path] : [])))
+  const joined = new Set(edges.map((edge) => pairKey(edge.from, edge.to)))
+  for (const node of shown) {
+    const soul = `${node.folder}/SOUL`
+    if (node.kind !== 'note' || node.isSoul || indexes.has(node.id) || !nodes.get(soul)?.isSoul) continue
+    if (!joined.has(pairKey(node.id, soul))) edges.push({ from: node.id, to: soul, kind: 'part' })
+  }
+  return { nodes: shown, edges }
 }
 
 export const neighboursOf = (edges: ReadonlyArray<GraphEdge>) => {
@@ -158,7 +191,10 @@ export const neighboursOf = (edges: ReadonlyArray<GraphEdge>) => {
 }
 
 export const around = (graph: VisibleGraph, id: string, steps: number): VisibleGraph => {
-  const neighbours = neighboursOf(graph.edges)
+  // Past a soul lie all notes of its project, so only the note in the middle leads there and back.
+  const neighbours = neighboursOf(
+    graph.edges.filter((line) => line.kind !== 'part' || line.from === id || line.to === id)
+  )
   const reached = new Set([id])
   let edge = [id]
   for (let step = 0; step < steps; step += 1) {
@@ -294,6 +330,9 @@ export const fitView = (
 export const dotRadius = (weight: number, dotSize: number, zoom: number) =>
   dotSize * Math.min(14, 3.6 + 1.7 * Math.sqrt(weight)) * Math.min(2.4, Math.max(0.34, zoom ** 0.55))
 
+// Larger than the busiest note's dot, and never so small that its picture is a speck.
+export const soulRadius = (dotSize: number, zoom: number) => dotSize * 17 * Math.min(2.4, Math.max(0.42, zoom ** 0.55))
+
 export const hitTest = <T extends Point & { radius: number }>(
   dots: ReadonlyArray<T>,
   view: GraphView,
@@ -323,10 +362,10 @@ const LABEL_CELL = 80
 // Boxes are in zoomed but not panned coordinates, so panning never changes which titles show.
 export const chooseLabels = (
   boxes: ReadonlyArray<LabelBox>,
-  dots: ReadonlyArray<Box> = []
+  dots: ReadonlyArray<Box & { isNote?: boolean }> = []
 ): Map<string, 'below' | 'above'> => {
   const chosen = new Map<string, 'below' | 'above'>()
-  const cells = new Map<string, Array<Box>>()
+  const cells = new Map<string, Array<Box & { isNote?: boolean }>>()
   const cellsOf = (box: Box) => {
     const keys: Array<string> = []
     for (let x = Math.floor(box.left / LABEL_CELL); x <= Math.floor((box.left + box.width) / LABEL_CELL); x += 1) {
@@ -338,7 +377,7 @@ export const chooseLabels = (
   }
   const overlaps = (a: Box, b: Box) =>
     a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height
-  const occupy = (box: Box, keys: ReadonlyArray<string>) => {
+  const occupy = (box: Box & { isNote?: boolean }, keys: ReadonlyArray<string>) => {
     for (const key of keys) {
       const cell = cells.get(key)
       if (cell) cell.push(box)
@@ -349,7 +388,10 @@ export const chooseLabels = (
   const ordered = [...boxes].sort(
     (a, b) => Number(b.always) - Number(a.always) || b.priority - a.priority || (a.id < b.id ? -1 : 1)
   )
-  const isFree = (box: Box) => !cellsOf(box).some((key) => cells.get(key)?.some((other) => overlaps(box, other)))
+  const isFree = (box: LabelBox) =>
+    !cellsOf(box).some((key) =>
+      cells.get(key)?.some((other) => !(box.isOverNotes && other.isNote) && overlaps(box, other))
+    )
   for (const box of ordered) {
     const above = { ...box, top: box.topAbove }
     const place = isFree(box) ? 'below' : isFree(above) ? 'above' : box.always ? 'below' : null

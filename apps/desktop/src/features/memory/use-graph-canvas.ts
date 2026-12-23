@@ -6,7 +6,18 @@ import type { GraphCanvas } from './graph-canvas'
 import { useMemory } from './store'
 import type { FolderId, GraphColor, GraphSettings, GraphView, VisibleGraph } from './types'
 
+const PICTURES_DELAY_MS = 60
+
+const avatarsIn = (host: HTMLElement) =>
+  new Map(
+    [...host.children].flatMap((child) => {
+      const folder = child.getAttribute('data-folder')
+      return folder !== null && child.firstElementChild ? [[folder, child.firstElementChild] as const] : []
+    })
+  )
+
 type GraphCanvasInput = {
+  avatarsRef: RefObject<HTMLElement | null>
   isSmall: boolean
   graph: VisibleGraph
   settings: GraphSettings
@@ -19,7 +30,7 @@ type GraphCanvasInput = {
 }
 
 export const useGraphCanvas = (canvasRef: RefObject<HTMLCanvasElement | null>, input: GraphCanvasInput) => {
-  const { isSmall, graph, settings, colors, selected, matches } = input
+  const { isSmall, avatarsRef, graph, settings, colors, selected, matches } = input
   const theme = useSettings((state) => state.theme)
   const userThemes = useSettings((state) => state.userThemes)
   const fontFamily = useSettings((state) => state.interfaceFontFamily)
@@ -67,6 +78,24 @@ export const useGraphCanvas = (canvasRef: RefObject<HTMLCanvasElement | null>, i
   useEffect(() => {
     viewRef.current?.readColors()
   }, [theme, userThemes, fontFamily])
+
+  // Many images can arrive one after the other, and one pass takes them all.
+  useEffect(() => {
+    const host = avatarsRef.current
+    if (!host) return
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const read = () => viewRef.current?.setAvatars(avatarsIn(host))
+    const observer = new MutationObserver(() => {
+      clearTimeout(timer)
+      timer = setTimeout(read, PICTURES_DELAY_MS)
+    })
+    observer.observe(host, { childList: true, subtree: true, characterData: true, attributes: true })
+    read()
+    return () => {
+      observer.disconnect()
+      clearTimeout(timer)
+    }
+  }, [avatarsRef, isSmall])
 
   // A changed filter lets everything move a little; a changed vault must not.
   useEffect(() => {

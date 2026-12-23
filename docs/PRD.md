@@ -483,7 +483,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   curator never updates, merges or prunes it and its prompt says which notes are the user's. The header switches
   between Notes and **Graph** (spec `desktop/0089`): every note is a dot in its folder's colour, sized by its lines;
   links are solid lines, related notes (a rare shared tag, one naming the other's title, or shared uncommon words) are
-  fainter and dashed, at most four per note. Pan, zoom at the pointer, drag a dot, hover to light its neighbours, click
+  fainter and dashed, at most four per note. A project's soul is a larger dot with the project's picture and its
+  name, its notes hang on it, and a bot's soul links to the souls of the projects it works in. Pan, zoom at the pointer, drag a dot, hover to light its neighbours, click
   to open the note beside the graph, right-click for its menu, or use Tab, the arrows and Enter. Its settings filter by
   words, `#tag` and folder, show tags, missing notes and index files, and set sizes and forces. Dots keep their places
   between visits and a new note grows in without moving the rest. Under an open note: a note graph (1 to 3 steps),

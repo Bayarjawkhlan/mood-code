@@ -409,7 +409,15 @@ pub async fn memory_link(
     related: String,
 ) -> AppResult<Applied> {
     let vault = Vault::new(vault_dir(&app, &memory)?);
-    blocking(move || vault.link_note(&path, &[related])).await
+    blocking(move || {
+        let applied = vault.link_note(&path, &[related])?;
+        // Without an entry in the log a soul has no Undo.
+        if vault::is_soul(&applied.path) {
+            record_changes(vault.root(), std::slice::from_ref(&applied), None);
+        }
+        Ok(applied)
+    })
+    .await
 }
 
 #[tauri::command]
@@ -549,9 +557,6 @@ pub fn saved_by_tool(vault: &std::path::Path, output: &str) -> Option<Applied> {
         let start = output.find(marker)? + marker.len();
         output[start..].split("]]").next()
     };
-    if let Some(path) = named(mcp::SAVED) {
-        return vault.fresh_addition(path, FRESH);
-    }
     let since = now_ms() - FRESH.as_millis() as i64;
     if let Some(start) = output.find(mcp::SOUL_UPDATED) {
         let id = output[start + mcp::SOUL_UPDATED.len()..]
@@ -559,7 +564,7 @@ pub fn saved_by_tool(vault: &std::path::Path, output: &str) -> Option<Applied> {
             .next()?;
         return vault.unclaimed_change(id, since);
     }
-    vault.latest_change(named(mcp::LINKED)?, since)
+    vault.latest_change(named(mcp::SAVED).or_else(|| named(mcp::LINKED))?, since)
 }
 
 fn in_session_scope(path: &str, project: Option<&ProjectRef>) -> bool {
@@ -1030,6 +1035,8 @@ mod tests {
             mcp::SAVED,
             added.path
         );
+        assert_eq!(saved_by_tool(dir.path(), &output), None);
+        record_changes(dir.path(), std::slice::from_ref(&added), None);
         assert_eq!(saved_by_tool(dir.path(), &output), Some(added));
         assert_eq!(
             saved_by_tool(dir.path(), "Saved to memory as [[me/missing]]."),
@@ -1049,7 +1056,7 @@ mod tests {
         assert_eq!(saved_by_tool(dir.path(), &output), Some(linked.clone()));
         record_changes(dir.path(), &[linked], Some("thread-1"));
         let changes = vault.recent_changes();
-        assert_eq!(changes.len(), 1);
+        assert_eq!(changes.len(), 2);
         assert_eq!(changes[0].thread_id.as_deref(), Some("thread-1"));
     }
 }

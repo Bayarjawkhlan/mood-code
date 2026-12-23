@@ -5,7 +5,10 @@ use chrono::{DateTime, Utc};
 use ignore::WalkBuilder;
 
 use super::soul::{self, Parts};
-use super::vault::{Applied, ProjectRef, Vault, contains_secret, note_body, one_line};
+use super::vault::{
+    AGENT_SAVED, Applied, ProjectRef, Vault, contains_secret, front_value, note_body, one_line,
+    without_logins,
+};
 use super::{curator, mcp};
 use crate::agents::provider::Runtime;
 use crate::error::{AppError, AppResult, blocking};
@@ -65,18 +68,28 @@ Reply with JSON only, no prose and no code fence. The values are Markdown withou
 }
 
 fn shown_line(line: &str) -> Option<String> {
-    let line = one_line(line, LINE_CHARS);
-    (!line.is_empty() && !contains_secret(&line)).then_some(line)
+    let line = without_logins(line);
+    if contains_secret(&line) {
+        return None;
+    }
+    let line = one_line(&line, LINE_CHARS);
+    (!line.is_empty()).then_some(line)
 }
 
 fn start_of(path: &Path, chars: usize) -> Option<String> {
+    let limit = chars * 4;
     let mut bytes = Vec::new();
     std::fs::File::open(path)
         .ok()?
-        .take(chars as u64 * 4)
+        .take(limit as u64)
         .read_to_end(&mut bytes)
         .ok()?;
-    let text: String = String::from_utf8_lossy(&bytes)
+    // The word at the cut may be half a key or half an address, which no check would know.
+    if bytes.len() == limit {
+        let end = bytes.iter().rposition(u8::is_ascii_whitespace);
+        bytes.truncate(end.unwrap_or_default());
+    }
+    let text: String = without_logins(&String::from_utf8_lossy(&bytes))
         .lines()
         .filter(|line| !contains_secret(line))
         .collect::<Vec<_>>()
@@ -192,6 +205,7 @@ fn input(
         project.name
     );
     let mut add = |title: &str, text: &str| {
+        let text = without_logins(text);
         input.push_str(&format!("\n{fence} {title}\n{text}\n{fence}\n"));
     };
     for Found { title, text } in found {
@@ -288,7 +302,7 @@ impl Evidence {
         };
         format!(
             "\nThe project's soul:\n\n{}\n\nCommits since it was last updated:\n{}\nFiles changed since then:\n{}",
-            note_body(&self.text).trim(),
+            without_logins(note_body(&self.text).trim()),
             list(&self.commits),
             list(&self.files)
         )
@@ -309,10 +323,13 @@ pub async fn evidence(
         Ok(vault.soul_text(&project).zip(vault.soul_saved_at(&project)))
     })
     .await?;
-    let Some((text, saved_at)) = read else {
+    let Some((text, file_saved_at)) = read else {
         return Ok(None);
     };
-    let saved_at = DateTime::<Utc>::from(saved_at).to_rfc3339();
+    let saved_at = front_value(&text, AGENT_SAVED)
+        .and_then(|at| DateTime::parse_from_rfc3339(&at).ok())
+        .map_or_else(|| file_saved_at.into(), |at| at.with_timezone(&Utc))
+        .to_rfc3339();
     let since = format!("--since={saved_at}");
     let commits = commits(folder, &["-n", SINCE_COMMITS, &since]).await;
     Ok(Some(Evidence {
@@ -567,5 +584,79 @@ mod tests {
         assert!(!section.contains("CLAUDE.md") && !section.contains("dist"));
         std::fs::remove_file(vault.root().join("teka/SOUL.md")).unwrap();
         assert!(ask("t2").is_none());
+    }
+
+    #[test]
+    fn an_owners_save_does_not_hide_what_happened_since_the_last_agent() {
+        let fixture = Fixture::new();
+        fixture.git(&["init", "-q"]);
+        let vault = fixture.vault();
+        let parts = [("what_it_is".to_string(), "A shop.".to_string())].into();
+        vault
+            .draft_soul(&fixture.project, &parts, None, "2026-12-23")
+            .unwrap();
+        fixture.git(&["add", "README.md"]);
+        fixture.git(&["commit", "-qm", "feat: replace the database"]);
+        vault
+            .save_soul("teka/SOUL", "", "## From you\n\nMine.", "2026-12-23")
+            .unwrap();
+        let later = std::time::SystemTime::now() + std::time::Duration::from_secs(3_600);
+        std::fs::File::options()
+            .write(true)
+            .open(vault.root().join("teka/SOUL.md"))
+            .unwrap()
+            .set_modified(later)
+            .unwrap();
+        let evidence = tauri::async_runtime::block_on(evidence(
+            vault.root().to_path_buf(),
+            fixture.project.clone(),
+            None,
+            &fixture.root().to_string_lossy(),
+        ));
+        let section = evidence.unwrap().unwrap().section();
+        assert!(section.contains("feat: replace the database"), "{section}");
+        assert!(section.contains("Mine."));
+        let notes = vault.notes();
+        let soul = notes.iter().find(|note| note.path == "teka/SOUL").unwrap();
+        let keys: Vec<&str> = soul.properties.iter().map(|p| p.key.as_str()).collect();
+        assert_eq!(keys, ["type", "scope", "date", "project"]);
+    }
+
+    #[test]
+    fn a_password_in_an_address_never_reaches_the_model() {
+        let fixture = Fixture::new();
+        let long = "x".repeat(README_CHARS - 40);
+        let lines = [
+            "Run postgres://app:hunter2@db.example.com/shop first.",
+            "https://ghp:hunter2@github.com/teka/shop.git and redis://:hunter2@cache:6379",
+            "mongodb+srv://app:p@ss/hunter2@cluster.example.com",
+            &format!("{long} amqps://app:hunter2@queue.example.com/shop"),
+        ];
+        std::fs::write(fixture.root().join("README.md"), lines.join("\n")).unwrap();
+        fixture.git(&["init", "-q"]);
+        fixture.git(&["add", "README.md"]);
+        let subject = "fix: use mysql://app:hunter2@db.example.com/shop";
+        fixture.git(&["commit", "-qm", subject]);
+        let project = &fixture.project;
+        let vault = fixture.vault();
+        let note = "Server: ssh://app:hunter2@box.example.com";
+        let scope = super::super::vault::Scope::Project(project.clone());
+        vault
+            .add(&scope, None, "Box", "", note, "2026-12-23")
+            .unwrap();
+        let root = fixture.root().to_string_lossy().into_owned();
+        let last = tauri::async_runtime::block_on(commits(&root, &[]));
+        let mut found = files_of(&fixture.root());
+        found.extend(notes_of(&vault, project));
+        let read = input(project, &found, &last, None);
+        assert!(!read.contains("hunter2"), "{read}");
+        for kept in [
+            "postgres://db.example.com/shop first.",
+            "https://github.com/teka/shop.git",
+            "mysql://db.example.com/shop",
+            "ssh://box.example.com",
+        ] {
+            assert!(read.contains(kept), "{kept}");
+        }
     }
 }

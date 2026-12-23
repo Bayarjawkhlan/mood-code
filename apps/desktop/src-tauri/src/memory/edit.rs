@@ -4,9 +4,9 @@ use super::changes::CHANGED_SINCE;
 use super::graph::FILE_CAP;
 use super::links::{Names, Rename, turn_back};
 use super::vault::{
-    INDEX_CAP, LinkEdit, Renamed, Scope, USER_NOTE_CHAR_CAP, Undo, Vault, check_safe, entry_count,
-    front_value, index_line, is_soul, is_users, line_label, line_target, note_kind, note_text,
-    note_title, one_line, scope_of, set_line, shown_body, split_front, stem_for,
+    AGENT_SAVED, INDEX_CAP, LinkEdit, Renamed, Scope, USER_NOTE_CHAR_CAP, Undo, Vault, check_safe,
+    entry_count, front_value, index_line, is_soul, is_users, line_label, line_target, note_kind,
+    note_text, note_title, one_line, scope_of, set_line, shown_body, split_front, stem_for,
 };
 use crate::error::{AppError, AppResult};
 
@@ -46,7 +46,7 @@ struct Relinked {
     names: (Names, Names),
 }
 
-const STANDARD_KEYS: [&str; 5] = ["type", "scope", "date", "project", "by"];
+const STANDARD_KEYS: [&str; 6] = ["type", "scope", "date", "project", "by", AGENT_SAVED];
 
 fn dated_prefix(stem: &str) -> &str {
     let bytes = stem.as_bytes();

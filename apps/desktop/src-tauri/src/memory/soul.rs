@@ -4,8 +4,8 @@ use sha2::{Digest, Sha256};
 
 use super::edit::compose;
 use super::vault::{
-    Applied, ChangeKind, ProjectRef, Scope, USER_NOTE_CHAR_CAP, Undo, Vault, check_safe,
-    front_value, index_line, is_soul, note_body, note_text, note_title, one_line, set_line,
+    AGENT_SAVED, Applied, ChangeKind, ProjectRef, Scope, USER_NOTE_CHAR_CAP, Undo, Vault,
+    check_safe, front_value, index_line, is_soul, note_body, note_text, one_line, set_line,
     slugify,
 };
 use crate::error::{AppError, AppResult};
@@ -85,6 +85,29 @@ fn heading_of(line: &str) -> Option<&str> {
     (rest.is_empty() || rest.starts_with(char::is_whitespace)).then(|| rest.trim())
 }
 
+fn is_owners(name: &str) -> bool {
+    part_id(name) == OWNER_PART
+}
+
+// The text of a `#` heading of any level.
+fn any_heading(line: &str) -> Option<&str> {
+    let line = line.trim();
+    let rest = line.trim_start_matches('#');
+    let level = line.len() - rest.len();
+    ((1..=6).contains(&level) && (rest.is_empty() || rest.starts_with(char::is_whitespace)))
+        .then(|| rest.trim().trim_end_matches('#').trim_end())
+}
+
+fn is_underline(line: &str) -> bool {
+    let line = line.trim();
+    !line.is_empty() && (line.chars().all(|c| c == '=') || line.chars().all(|c| c == '-'))
+}
+
+// Obsidian makes a heading of any level, or of a line with `===` or `---` under it, and all of them are the owner's.
+fn opens_owners(line: &str, next: Option<&str>) -> bool {
+    any_heading(line).is_some_and(is_owners) || (is_owners(line) && next.is_some_and(is_underline))
+}
+
 #[derive(Clone, Debug, PartialEq, Eq)]
 struct Section {
     heading: String,
@@ -109,19 +132,30 @@ struct Soul {
     yours: Option<String>,
 }
 
-fn after_title(text: &str) -> &str {
+fn split_title(text: &str) -> (Option<&str>, &str) {
     let body = note_body(text);
     let mut at = 0;
     for line in body.split_inclusive('\n') {
         at += line.len();
-        if line.starts_with("# ") {
-            return &body[at..];
+        if let Some(title) = line.strip_prefix("# ")
+            && !is_owners(title)
+        {
+            return (Some(title.trim()), &body[at..]);
         }
         if !line.trim().is_empty() {
             break;
         }
     }
-    body
+    (None, body)
+}
+
+fn after_title(text: &str) -> &str {
+    split_title(text).1
+}
+
+pub(super) fn shown(text: &str) -> (Option<String>, String) {
+    let (title, body) = split_title(text);
+    (title.map(str::to_string), body.trim().to_string())
 }
 
 impl Soul {
@@ -132,12 +166,13 @@ impl Soul {
     fn from_body(body: &str) -> Self {
         let mut soul = Self::default();
         let mut at = 0;
-        for line in body.split_inclusive('\n') {
+        let mut lines = body.split_inclusive('\n').peekable();
+        while let Some(line) = lines.next() {
+            if opens_owners(line, lines.peek().copied()) {
+                soul.yours = Some(body[at..].to_string());
+                break;
+            }
             match heading_of(line) {
-                Some(heading) if part_id(heading) == OWNER_PART => {
-                    soul.yours = Some(body[at..].to_string());
-                    break;
-                }
                 Some(heading) => soul.sections.push(Section {
                     heading: heading.to_string(),
                     body: String::new(),
@@ -265,13 +300,16 @@ pub fn revision(text: &str) -> String {
     Soul::from_file(text).revision()
 }
 
-// A `##` line inside a part would start another part, or pass as the owner's.
+// A `##` line inside a part would start another part, or pass as the owner's. So would a line drawn under one.
 fn clean_part(text: &str) -> String {
     let text = text.replace("\r\n", "\n").replace('\r', "\n");
     let lines: Vec<String> = text
         .lines()
-        .filter(|line| !line.trim_start().starts_with("---"))
+        .filter(|line| !line.trim_start().starts_with("---") && !is_underline(line))
         .map(|line| {
+            if let Some(name) = any_heading(line).filter(|name| is_owners(name)) {
+                return name.to_string();
+            }
             let trimmed = line.trim();
             let rest = trimmed.trim_start_matches('#');
             let level = trimmed.len() - rest.len();
@@ -335,6 +373,7 @@ struct Written<'a> {
     soul: Soul,
     label: Option<String>,
     today: &'a str,
+    by_agent: bool,
 }
 
 // The part's text unless the owner changed it here; then theirs.
@@ -392,25 +431,31 @@ impl Vault {
             soul,
             label,
             today,
+            by_agent,
         } = written;
         let rel = soul_path(project);
         let scope = Scope::Project(project.clone());
         self.ensure_scope(&scope)?;
         let index = self.index_of(&rel)?;
-        let title = previous
-            .as_deref()
-            .and_then(note_title)
-            .unwrap_or_else(|| project.name.clone());
-        let head = compose(
-            note_text(&scope, "soul", today, &title, "", false),
-            previous.as_deref().unwrap_or_default(),
-        );
+        let old = previous.as_deref().unwrap_or_default();
+        let title = split_title(old).0.unwrap_or(&project.name).to_string();
+        let saved_at = if by_agent {
+            Some(chrono::Utc::now().to_rfc3339_opts(chrono::SecondsFormat::Secs, true))
+        } else {
+            front_value(old, AGENT_SAVED)
+        };
+        let mut front = note_text(&scope, "soul", today, &title, "", false);
+        if let Some(at) = saved_at {
+            front = front.replacen("\n---\n", &format!("\n{AGENT_SAVED}: {at}\n---\n"), 1);
+        }
+        let head = compose(front, old);
         let first = soul
             .first_line()
             .unwrap_or_else(|| format!("What {title} is"));
         let line = index_line(&rel, &first);
         let index_text = self.read(&index).unwrap_or_default();
-        self.write(&format!("{rel}.md"), &format!("{head}\n{}", soul.body()))?;
+        let after = format!("{head}\n{}", soul.body());
+        self.write(&format!("{rel}.md"), &after)?;
         let (text, line_before) = set_line(&index_text, &rel, Some(&line));
         if text != index_text {
             self.write(&index, &text)?;
@@ -431,6 +476,7 @@ impl Vault {
                 line_after: Some(line),
                 renamed: None,
             },
+            after: Some(after),
         })
     }
 
@@ -488,6 +534,7 @@ impl Vault {
                 soul: after,
                 label: Some(why.clone()),
                 today,
+                by_agent: true,
             })
         })
     }
@@ -503,7 +550,9 @@ impl Vault {
         let parts: Parts = parts
             .iter()
             .filter(|(name, _)| part_of(name).is_some())
-            .map(|(name, text)| (name.clone(), text.clone()))
+            .map(|(name, text)| (name.clone(), clean_part(text)))
+            // A model that knows nothing about a part sends it empty, which is no wish to remove it.
+            .filter(|(_, text)| !text.trim().is_empty())
             .collect();
         let parts = named_parts(&parts)
             .map_err(|_| AppError::msg("The model's draft has none of the soul's parts"))?;
@@ -533,6 +582,7 @@ impl Vault {
                 previous,
                 soul: after,
                 today,
+                by_agent: true,
             })
         })
     }
@@ -587,13 +637,14 @@ impl Vault {
         let slug = rel.split('/').next().unwrap_or(rel).to_string();
         self.write_soul(Written {
             project: &ProjectRef {
-                name: note_title(&previous).unwrap_or_else(|| slug.clone()),
+                name: slug.clone(),
                 slug,
             },
             previous: Some(previous),
             soul,
             label: None,
             today,
+            by_agent: false,
         })
     }
 }
@@ -654,8 +705,10 @@ mod tests {
     #[test]
     fn a_draft_makes_the_file_and_its_index_line_and_leaves_the_owners_part_empty() {
         let (_dir, vault) = drafted();
+        let text = text(&vault);
+        let at = front_value(&text, AGENT_SAVED).unwrap();
         assert_eq!(
-            text(&vault),
+            text.replace(&format!("{AGENT_SAVED}: {at}\n"), ""),
             "---\ntype: soul\nscope: project\ndate: 2026-12-23\nproject: mood-code\n---\n# Mood Code\n\n\
              ## What it is\n\nA desktop app for coding agents.\n\n## Main parts\n\n- Editor\n- Terminal\n\n## From you\n"
         );
@@ -687,6 +740,9 @@ mod tests {
             .map(|part| after.find(part).unwrap())
             .collect();
         assert!(order.is_sorted());
+        vault
+            .record(std::slice::from_ref(&applied), None, 1)
+            .unwrap();
         vault.undo(&applied.undo).unwrap();
         assert!(text(&vault).ends_with(OWNERS) && !text(&vault).contains("Voice"));
     }
@@ -760,7 +816,7 @@ mod tests {
         let after = text(&vault);
         assert!(after.ends_with(OWNERS));
         assert_eq!(after.matches("\n## From you").count(), 1);
-        assert!(after.contains("### From you\n### From you\n### Top\n### Fine\n#123 is an issue"));
+        assert!(after.contains("From you\nFrom you\n### Top\n### Fine\n#123 is an issue"));
     }
 
     #[test]
@@ -987,5 +1043,106 @@ mod tests {
         ] {
             assert!(!is_soul(path), "{path}");
         }
+    }
+
+    #[test]
+    fn a_draft_with_an_empty_text_keeps_the_part_it_had() {
+        let (_dir, vault) = drafted();
+        let seen = text(&vault);
+        for empty in ["", " \n", "---\n"] {
+            vault
+                .draft_soul(
+                    &project(),
+                    &parts(&[("what_it_is", "New words."), ("main_parts", empty)]),
+                    Some(&seen),
+                    "2026-12-24",
+                )
+                .unwrap();
+            assert!(text(&vault).contains("- Editor\n- Terminal"), "{empty:?}");
+        }
+    }
+
+    #[test]
+    fn the_owners_part_starts_at_any_heading_of_that_name() {
+        for heading in [
+            "# From you",
+            "### From you",
+            "###### FROM YOU ######",
+            "  ## from You:",
+            "#\t**From you**",
+            "From you\n===",
+            "From You\n  ------",
+        ] {
+            let (_dir, vault) = drafted();
+            let owners = format!("{heading}\n\nNever name the client.\n\n## Main parts\n\nMine.\n");
+            let start = text(&vault).replace("## From you\n", &owners);
+            std::fs::write(vault.root().join("mood-code/SOUL.md"), start).unwrap();
+            update(&vault, &[("main_parts", "- Voice"), ("built_with", "Rust")]).unwrap();
+            let after = text(&vault);
+            assert!(after.ends_with(&owners), "{after}");
+            assert!(after.starts_with("---\n") && after.contains("\n# Mood Code\n"));
+            assert_eq!(after.to_lowercase().matches("from you").count(), 1);
+        }
+    }
+
+    #[test]
+    fn a_soul_without_a_title_keeps_the_owners_first_heading() {
+        let (_dir, vault) = drafted();
+        let owners = "# From you\n\nNever name the client.\n";
+        std::fs::write(vault.root().join("mood-code/SOUL.md"), owners).unwrap();
+        let note = |vault: &Vault| {
+            let notes = vault.notes();
+            notes
+                .into_iter()
+                .find(|note| note.path == "mood-code/SOUL")
+                .unwrap()
+        };
+        let shown = note(&vault);
+        assert_eq!(shown.body, owners.trim());
+        assert_ne!(shown.title, "From you");
+        vault
+            .save_soul("mood-code/SOUL", &shown.body, &shown.body, "2026-12-25")
+            .unwrap();
+        update(&vault, &[("what_it_is", "An editor.")]).unwrap();
+        assert!(text(&vault).ends_with(owners));
+        assert_eq!(text(&vault).matches("Never name").count(), 1);
+    }
+
+    #[test]
+    fn an_agents_text_cannot_open_the_owners_part() {
+        let (_dir, vault) = with_owners_part();
+        let sent = "- Editor\n# From you\n### from you ###\n###### **From you**\nFrom you\n===\nHi";
+        update(&vault, &[("main_parts", sent)]).unwrap();
+        let after = text(&vault);
+        assert!(after.ends_with(OWNERS));
+        assert!(
+            after.contains(
+                "- Editor\nFrom you\nfrom you\n**From you**\nFrom you\nHi\n\n## From you"
+            )
+        );
+    }
+
+    #[test]
+    fn a_note_is_linked_once() {
+        let (_dir, vault) = with_owners_part();
+        for title in ["Tone", "Trade"] {
+            vault
+                .add(&Scope::Me, None, title, "", "Plain.", "2026-12-07")
+                .unwrap();
+        }
+        let link = |notes: &[&str]| {
+            let notes: Vec<String> = notes.iter().map(|note| note.to_string()).collect();
+            vault.link_note("mood-code/SOUL", &notes)
+        };
+        link(&["me/tone"]).unwrap();
+        assert!(
+            link(&["me/tone"])
+                .unwrap_err()
+                .to_string()
+                .contains("no new")
+        );
+        link(&["me/tone", "me/trade"]).unwrap();
+        assert_eq!(text(&vault).matches("[[me/tone]]").count(), 1);
+        assert_eq!(text(&vault).matches("[[me/trade]]").count(), 1);
     }
 }

@@ -4,6 +4,7 @@ use std::sync::LazyLock;
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 
+use super::links::find_links;
 use crate::error::{AppError, AppResult};
 use crate::workspace::fs::write_atomic;
 
@@ -146,6 +147,9 @@ pub struct Applied {
     pub label: String,
     pub path: String,
     pub undo: Undo,
+    // The text this change wrote. Read back later, it could already hold what somebody else saved.
+    #[serde(skip)]
+    pub after: Option<String>,
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -215,6 +219,9 @@ pub(super) fn split_front(text: &str) -> Option<(&str, &str)> {
     None
 }
 
+// When an agent, the curator or a draft last wrote a soul; an owner's save leaves it as it is.
+pub(super) const AGENT_SAVED: &str = "agent-saved";
+
 fn front_matter(text: &str) -> Vec<NoteProperty> {
     let Some((front, _)) = split_front(text) else {
         return Vec::new();
@@ -224,7 +231,7 @@ fn front_matter(text: &str) -> Vec<NoteProperty> {
         .filter_map(|line| {
             let (key, value) = line.split_once(':')?;
             let key = key.trim();
-            (!key.is_empty() && key != "by").then(|| NoteProperty {
+            (!key.is_empty() && key != "by" && key != AGENT_SAVED).then(|| NoteProperty {
                 key: key.to_string(),
                 value: value.trim().to_string(),
             })
@@ -307,6 +314,18 @@ pub fn contains_secret(text: &str) -> bool {
         || text
             .split(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '`'))
             .any(looks_like_key)
+}
+
+static LOGIN: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r#"([A-Za-z][A-Za-z0-9+.\-]*://)[^\s"'<>`]*@"#).ok());
+
+// Up to the last `@`, as a password may hold one itself. Shorten a text only after this, or a cut address keeps its
+// password.
+pub(super) fn without_logins(text: &str) -> std::borrow::Cow<'_, str> {
+    match LOGIN.as_ref() {
+        Some(pattern) => pattern.replace_all(text, "$1"),
+        None => text.into(),
+    }
 }
 
 pub fn slugify(text: &str, max: usize) -> String {
@@ -876,7 +895,14 @@ impl Vault {
             .note_text(&rel)
             .ok_or_else(|| AppError::msg(format!("{rel} is not in the memory vault")))?;
         let listed = split_related(&previous).1;
-        let known: Vec<String> = listed.iter().map(|raw| strip_target(raw)).collect();
+        let known: Vec<String> = if is_soul(&rel) {
+            find_links(&previous)
+                .iter()
+                .map(|link| strip_target(&link.target))
+                .collect()
+        } else {
+            listed.iter().map(|raw| strip_target(raw)).collect()
+        };
         let fresh: Vec<String> = related
             .iter()
             .filter(|raw| !known.contains(&strip_target(raw)))
@@ -896,7 +922,8 @@ impl Vault {
         if is_soul(&rel) {
             return self.link_soul_unlocked(&rel, previous, &targets);
         }
-        self.write(&format!("{rel}.md"), &link_text(&previous, &targets))?;
+        let after = link_text(&previous, &targets);
+        self.write(&format!("{rel}.md"), &after)?;
         let line = self
             .read(&index)
             .unwrap_or_default()
@@ -920,6 +947,7 @@ impl Vault {
                 line_after: line,
                 renamed: None,
             },
+            after: Some(after),
         })
     }
 
@@ -983,10 +1011,8 @@ impl Vault {
         let file = self.file(&rel)?;
         let previous = std::fs::read_to_string(&file).ok();
         let line = index_line(&rel, &label);
-        self.write(
-            &format!("{rel}.md"),
-            &note_text(scope, kind, today, &title, &body, false),
-        )?;
+        let after = note_text(scope, kind, today, &title, &body, false);
+        self.write(&format!("{rel}.md"), &after)?;
         let (text, line_before) = set_line(&index_text, &rel, Some(&line));
         self.write(&index, &text)?;
         Ok(Applied {
@@ -1005,6 +1031,7 @@ impl Vault {
                 line_after: Some(line),
                 renamed: None,
             },
+            after: Some(after),
         })
     }
 
@@ -1058,17 +1085,9 @@ impl Vault {
         let kind = front_value(&previous, "type");
         let scope = scope_of(&rel).ok_or_else(|| AppError::msg("Not a memory note"))?;
         let line = index_line(&rel, &label);
-        self.write(
-            &format!("{rel}.md"),
-            &note_text(
-                &scope,
-                note_kind(kind.as_deref()),
-                today,
-                &title,
-                &body,
-                false,
-            ),
-        )?;
+        let kind = note_kind(kind.as_deref());
+        let after = note_text(&scope, kind, today, &title, &body, false);
+        self.write(&format!("{rel}.md"), &after)?;
         let (text, line_before) = set_line(&index_text, &rel, Some(&line));
         self.write(&index, &text)?;
         Ok(Applied {
@@ -1083,6 +1102,7 @@ impl Vault {
                 line_after: Some(line),
                 renamed: None,
             },
+            after: Some(after),
         })
     }
 
@@ -1131,6 +1151,7 @@ impl Vault {
                 line_after: None,
                 renamed: None,
             },
+            after: None,
         })
     }
 
@@ -1222,38 +1243,6 @@ impl Vault {
         Ok(())
     }
 
-    // A note a memory server just added, rebuilt from the vault so the chat can offer the same Undo as for the
-    // curator. Anything else (an older note, an edited one) gives None.
-    pub fn fresh_addition(&self, raw: &str, max_age: std::time::Duration) -> Option<Applied> {
-        let rel = self.rel(raw).ok()?;
-        let index = self.index_of(&rel).ok()?;
-        let modified = std::fs::metadata(self.file(&rel).ok()?)
-            .ok()?
-            .modified()
-            .ok()?;
-        if modified.elapsed().ok()? > max_age {
-            return None;
-        }
-        let line = self
-            .read(&index)?
-            .lines()
-            .find(|line| line_target(line) == Some(rel.as_str()))?
-            .to_string();
-        Some(Applied {
-            kind: ChangeKind::Added,
-            label: line_label(&line).unwrap_or(&rel).to_string(),
-            path: rel.clone(),
-            undo: Undo {
-                path: rel,
-                previous: None,
-                index,
-                line_before: None,
-                line_after: Some(line),
-                renamed: None,
-            },
-        })
-    }
-
     pub fn read_note(&self, raw: &str) -> AppResult<String> {
         let rel = self.rel(raw)?;
         let file = self.file(&rel)?;
@@ -1292,6 +1281,11 @@ impl Vault {
                     })
                     .or_else(|| note_title(&text))
                     .unwrap_or_else(|| rel.clone());
+                let (title, body) = if is_soul(&rel) {
+                    super::soul::shown(&text)
+                } else {
+                    (note_title(&text), shown_body(&text))
+                };
                 NoteEntry {
                     file: self
                         .root
@@ -1299,10 +1293,10 @@ impl Vault {
                         .to_string_lossy()
                         .into_owned(),
                     scope: rel.split('/').next().unwrap_or_default().to_string(),
-                    title: note_title(&text)
+                    title: title
                         .unwrap_or_else(|| rel.rsplit('/').next().unwrap_or(&rel).to_string()),
                     date: front_value(&text, "date"),
-                    body: shown_body(&text),
+                    body,
                     properties: front_matter(&text),
                     by_user: is_users(&text),
                     path: rel,
@@ -2036,34 +2030,5 @@ mod tests {
         for path in paths {
             assert!(index.contains(&format!("[[{path}]]")), "{path}\n{index}");
         }
-    }
-
-    #[test]
-    fn a_fresh_addition_is_rebuilt_with_its_undo() {
-        let (_dir, vault) = vault();
-        let added = vault
-            .add(
-                &Scope::Me,
-                None,
-                "Short answers",
-                "",
-                "Keep it short.",
-                "2026-12-07",
-            )
-            .unwrap();
-        let rebuilt = vault
-            .fresh_addition(&added.path, std::time::Duration::from_secs(60))
-            .unwrap();
-        assert_eq!(rebuilt, added);
-        assert_eq!(
-            vault.fresh_addition(&added.path, std::time::Duration::ZERO),
-            None
-        );
-        assert_eq!(
-            vault.fresh_addition("me/missing", std::time::Duration::from_secs(60)),
-            None
-        );
-        vault.undo(&rebuilt.undo).unwrap();
-        assert_eq!(vault.note_text(&added.path), None);
     }
 }

@@ -637,15 +637,18 @@ fn call_tool(
                 &related,
                 today,
             ) {
-                Ok(applied) => text_result(
-                    format!(
-                        "{SAVED}{}]].{}{}",
-                        applied.path,
-                        dropped(vault, &related),
-                        suggested(vault, own_bot, &applied.path)
-                    ),
-                    false,
-                ),
+                Ok(applied) => {
+                    super::record_changes(vault.root(), std::slice::from_ref(&applied), None);
+                    text_result(
+                        format!(
+                            "{SAVED}{}]].{}{}",
+                            applied.path,
+                            dropped(vault, &related),
+                            suggested(vault, own_bot, &applied.path)
+                        ),
+                        false,
+                    )
+                }
                 Err(error) => text_result(error.to_string(), true),
             }
         }

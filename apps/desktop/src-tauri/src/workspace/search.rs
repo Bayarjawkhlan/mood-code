@@ -585,13 +585,15 @@ pub fn search_tree(
 pub async fn search_start(
     window: tauri::Window,
     state: State<'_, Searches>,
+    // Searches of one lane stop each other; without one, the window is the lane.
+    lane: Option<String>,
     id: u32,
     root: String,
     query: SearchQuery,
     texts: Vec<OpenText>,
     on_result: Channel<SearchFile>,
 ) -> AppResult<SearchOutcome> {
-    let key = (window.label().to_owned(), id);
+    let key = (lane.unwrap_or_else(|| window.label().to_owned()), id);
     let token = state.start(key.clone())?;
     let result = blocking(move || {
         search_tree(
@@ -613,9 +615,10 @@ pub async fn search_start(
 pub async fn search_cancel(
     window: tauri::Window,
     state: State<'_, Searches>,
+    lane: Option<String>,
     id: u32,
 ) -> AppResult<()> {
-    state.cancel(&(window.label().to_owned(), id))
+    state.cancel(&(lane.unwrap_or_else(|| window.label().to_owned()), id))
 }
 
 #[cfg(test)]

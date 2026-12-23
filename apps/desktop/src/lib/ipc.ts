@@ -1464,7 +1464,7 @@ export type RecentEdit = { id: string; at: number; label: EditLabel; files: numb
 // Matches by their place in the file; without `only`, all but `skip`.
 export type ReplacePick = { path: string; version: string; only?: Array<number>; skip?: Array<number> }
 type ReplaceOutcome = { type: 'done'; report: EditReport } | { type: 'problem'; problem: SearchProblem }
-type ReplacePreview =
+export type ReplacePreview =
   | { type: 'done'; before: string; after: string }
   | { type: 'refused'; reason: Refusal }
   | { type: 'problem'; problem: SearchProblem }
@@ -2275,13 +2275,14 @@ export const ipc = {
     root: string,
     query: SearchQuery,
     texts: Array<OpenText>,
-    onResult: (file: SearchFile) => void
+    onResult: (file: SearchFile) => void,
+    lane?: string
   ) => {
     const channel = new Channel<SearchFile>()
     channel.onmessage = onResult
-    return invoke<SearchOutcome>('search_start', { id, root, query, texts, onResult: channel })
+    return invoke<SearchOutcome>('search_start', { lane, id, root, query, texts, onResult: channel })
   },
-  searchCancel: (id: number) => invoke<void>('search_cancel', { id }),
+  searchCancel: (id: number, lane?: string) => invoke<void>('search_cancel', { lane, id }),
   // Shares its ids with `searchStart`, so `searchCancel` stops it between two files.
   replaceStart: (
     id: number,
@@ -2289,15 +2290,15 @@ export const ipc = {
     query: FindQuery,
     picks: Array<ReplacePick>,
     texts: Array<OpenText>,
-    onProgress: (written: number) => void
+    onProgress: (written: number) => void,
+    lane?: string
   ) => {
     const channel = new Channel<number>()
     channel.onmessage = onProgress
-    return invoke<ReplaceOutcome>('replace_start', { id, root, query, picks, texts, onProgress: channel })
+    return invoke<ReplaceOutcome>('replace_start', { lane, id, root, query, picks, texts, onProgress: channel })
   },
   replacePreview: (query: FindQuery, pick: ReplacePick, texts: Array<OpenText>) =>
     invoke<ReplacePreview>('replace_preview', { query, pick, texts }),
-  // A new call cancels the one before it in this window.
   // `within` limits it to matches inside those ranges; empty takes the whole text. A new `id` stops the last of `bar`.
   findInText: (bar: number, id: number, query: FindQuery, text: string, within: Array<[number, number]>) =>
     invoke<FindInText>('find_in_text', { bar, id, query, text, within }),

@@ -418,10 +418,15 @@ async fn request_update(
 
 pub async fn request(handle_tx: mpsc::Sender<Request>, command: Command, name: &str) -> Outcome {
     let (reply, answer) = oneshot::channel();
+    // A replacement in thousands of files, or a search through all of them, takes its time.
+    let wait = match command {
+        Command::ProjectSearch { .. } => Duration::from_secs(600),
+        _ => Duration::from_secs(30),
+    };
     if handle_tx.send(Request { command, reply }).await.is_err() {
         return offline(format!("{name} is offline."));
     }
-    let deadline = Instant::now() + Duration::from_secs(30);
+    let deadline = Instant::now() + wait;
     match timeout_at(deadline, answer).await {
         Ok(Ok(outcome)) => outcome,
         Ok(Err(_)) => offline(format!("{name} went offline.")),

@@ -301,8 +301,8 @@ msgstr "{0} is not installed."
 
 #. placeholder {0}: location.name
 #: src/features/right-sidebar/components/right-sidebar.tsx:280
-msgid "{0} is on another environment. Its files and terminals work from here."
-msgstr "{0} is on another environment. Its files and terminals work from here."
+msgid "{0} is on another environment. Its files, search and terminals work from here."
+msgstr "{0} is on another environment. Its files, search and terminals work from here."
 
 #. placeholder {0}: location.name
 #: src/features/right-sidebar/components/right-sidebar.tsx:278
@@ -1131,7 +1131,7 @@ msgstr "{name} {version} is installed"
 msgid "{name} already exists"
 msgstr "{name} already exists"
 
-#: src/features/remote/utils.ts:1335
+#: src/features/remote/utils.ts:1341
 msgid "{name} can no longer connect"
 msgstr "{name} can no longer connect"
 
@@ -1143,7 +1143,7 @@ msgstr "{name} can’t hear {language}. Pick another model or language in Settin
 msgid "{name} changed on disk"
 msgstr "{name} changed on disk"
 
-#: src/features/remote/utils.ts:1282
+#: src/features/remote/utils.ts:1288
 msgid "{name} connected"
 msgstr "{name} connected"
 
@@ -5088,7 +5088,7 @@ msgstr "Click to edit"
 #: src/features/composer/components/dictation-notice.tsx:57
 #: src/features/composer/components/image-viewer.tsx:94
 #: src/features/editor/components/disk-change-bar.tsx:108
-#: src/features/editor/components/find-bar.tsx:183
+#: src/features/editor/components/find-bar.tsx:187
 #: src/features/editor/components/tab-context-menu.tsx:24
 #: src/features/memory/components/note-view.tsx:125
 #: src/features/memory/components/note-view.tsx:126
@@ -5886,7 +5886,7 @@ msgstr "Could not add the provider"
 msgid "Could not add the skill"
 msgstr "Could not add the skill"
 
-#: src/features/remote/utils.ts:1328
+#: src/features/remote/utils.ts:1334
 msgid "Could not answer the phone"
 msgstr "Could not answer the phone"
 
@@ -5945,7 +5945,7 @@ msgstr "Could not bring the changes back from {name}; nothing was applied. {reas
 msgid "Could not cancel the download"
 msgstr "Could not cancel the download"
 
-#: src/features/remote/utils.ts:1305
+#: src/features/remote/utils.ts:1311
 msgid "Could not change mobile connections"
 msgstr "Could not change mobile connections"
 
@@ -5979,7 +5979,7 @@ msgstr "Could not check the speech models"
 msgid "Could not clear the terminal history"
 msgstr "Could not clear the terminal history"
 
-#: src/features/remote/utils.ts:1359
+#: src/features/remote/utils.ts:1365
 #: src/features/response-links/components/code-block-frame.tsx:26
 msgid "Could not copy the code"
 msgstr "Could not copy the code"
@@ -5989,7 +5989,7 @@ msgstr "Could not copy the code"
 msgid "Could not copy the command"
 msgstr "Could not copy the command"
 
-#: src/features/remote/utils.ts:1353
+#: src/features/remote/utils.ts:1359
 msgid "Could not copy the link"
 msgstr "Could not copy the link"
 
@@ -6197,7 +6197,7 @@ msgstr "Could not open the microphone"
 
 #: src/features/language-server/extensions.tsx:395
 #: src/features/plugins/components/need-notice.tsx:23
-#: src/features/remote/utils.ts:1366
+#: src/features/remote/utils.ts:1372
 #: src/features/simulators/utils.ts:203
 #: src/features/source-control/utils.ts:169
 msgid "Could not open the page"
@@ -6314,7 +6314,7 @@ msgstr "Could not rename the environment"
 msgid "Could not reply on {where}: {detail}"
 msgstr "Could not reply on {where}: {detail}"
 
-#: src/features/remote/utils.ts:1346
+#: src/features/remote/utils.ts:1352
 msgid "Could not reset the pairing key"
 msgstr "Could not reset the pairing key"
 
@@ -6330,7 +6330,7 @@ msgstr "Could not resume the bot"
 msgid "Could not reveal {name}: {reason}"
 msgstr "Could not reveal {name}: {reason}"
 
-#: src/features/remote/utils.ts:1337
+#: src/features/remote/utils.ts:1343
 msgid "Could not revoke the device"
 msgstr "Could not revoke the device"
 
@@ -6418,7 +6418,7 @@ msgstr "Could not snapshot the files before this prompt"
 msgid "Could not stage"
 msgstr "Could not stage"
 
-#: src/features/remote/utils.ts:1314
+#: src/features/remote/utils.ts:1320
 msgid "Could not start pairing"
 msgstr "Could not start pairing"
 
@@ -7853,7 +7853,7 @@ msgstr "Every paired phone disconnects and has to scan a new QR code. This canno
 msgid "Every path in it names a file that exists."
 msgstr "Every path in it names a file that exists."
 
-#: src/features/remote/utils.ts:1344
+#: src/features/remote/utils.ts:1350
 msgid "Every phone has to pair again."
 msgstr "Every phone has to pair again."
 
@@ -8201,7 +8201,7 @@ msgstr "Final answers only"
 msgid "Final answers only keeps your prompts and the agent’s last reply of each turn, hiding tool calls and working notes."
 msgstr "Final answers only keeps your prompts and the agent’s last reply of each turn, hiding tool calls and working notes."
 
-#: src/features/editor/components/find-bar.tsx:140
+#: src/features/editor/components/find-bar.tsx:144
 #: src/features/menu-bar/constants.ts:79
 msgid "Find"
 msgstr "Find"
@@ -8211,7 +8211,7 @@ msgid "Find and import sessions from your agent CLIs"
 msgstr "Find and import sessions from your agent CLIs"
 
 #: src/features/editor/components/find-bar.tsx:118
-#: src/features/editor/components/find-bar.tsx:139
+#: src/features/editor/components/find-bar.tsx:143
 #: src/features/editor/utils.ts:306
 msgid "Find in file"
 msgstr "Find in file"
@@ -8232,7 +8232,7 @@ msgstr "Find in Folder…"
 msgid "Find it…"
 msgstr "Find it…"
 
-#: src/features/editor/components/find-bar.tsx:169
+#: src/features/editor/components/find-bar.tsx:173
 #: src/features/editor/utils.ts:320
 msgid "Find next"
 msgstr "Find next"
@@ -8245,7 +8245,7 @@ msgstr "Find Next"
 msgid "Find open-source VS Code themes on Open VSX."
 msgstr "Find open-source VS Code themes on Open VSX."
 
-#: src/features/editor/components/find-bar.tsx:160
+#: src/features/editor/components/find-bar.tsx:164
 #: src/features/editor/utils.ts:321
 msgid "Find previous"
 msgstr "Find previous"
@@ -10580,11 +10580,11 @@ msgstr "Last looked {ago}"
 msgid "Last result"
 msgstr "Last result"
 
-#: src/features/remote/utils.ts:1395
+#: src/features/remote/utils.ts:1401
 msgid "last seen {age} ago"
 msgstr "last seen {age} ago"
 
-#: src/features/remote/utils.ts:1395
+#: src/features/remote/utils.ts:1401
 msgid "last seen just now"
 msgstr "last seen just now"
 
@@ -10814,7 +10814,7 @@ msgid "Listen on GitHub"
 msgstr "Listen on GitHub"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:1376
+#: src/features/remote/utils.ts:1382
 msgid "Listening on port {0}."
 msgstr "Listening on port {0}."
 
@@ -11524,6 +11524,10 @@ msgstr "Mood Code on {0} has this key:"
 msgid "Mood Code on {name} is already up to date. Update this Mac instead."
 msgstr "Mood Code on {name} is already up to date. Update this Mac instead."
 
+#: src/features/search/backend.ts:89
+msgid "Mood Code on {name} is too old to search and replace from here. Update it there first."
+msgstr "Mood Code on {name} is too old to search and replace from here. Update it there first."
+
 #: src/features/bots/components/connector-help.tsx:30
 msgid "Mood Code reads GitHub through the gh command. <0>Install it or sign in</0>."
 msgstr "Mood Code reads GitHub through the gh command. <0>Install it or sign in</0>."
@@ -11900,7 +11904,7 @@ msgstr "Neutral"
 msgid "Never"
 msgstr "Never"
 
-#: src/features/remote/utils.ts:1393
+#: src/features/remote/utils.ts:1399
 msgid "never connected"
 msgstr "never connected"
 
@@ -13365,7 +13369,7 @@ msgstr "Only if it succeeded"
 msgid "Only images can be attached: {names}"
 msgstr "Only images can be attached: {names}"
 
-#: src/features/editor/components/find-bar.tsx:177
+#: src/features/editor/components/find-bar.tsx:181
 msgid "Only in the selection"
 msgstr "Only in the selection"
 
@@ -13966,15 +13970,15 @@ msgstr "Paired with {0}"
 msgid "Pairing code"
 msgstr "Pairing code"
 
-#: src/features/remote/utils.ts:1358
+#: src/features/remote/utils.ts:1364
 msgid "Pairing code copied"
 msgstr "Pairing code copied"
 
-#: src/features/remote/utils.ts:1344
+#: src/features/remote/utils.ts:1350
 msgid "Pairing key reset"
 msgstr "Pairing key reset"
 
-#: src/features/remote/utils.ts:1352
+#: src/features/remote/utils.ts:1358
 msgid "Pairing link copied"
 msgstr "Pairing link copied"
 
@@ -14353,7 +14357,7 @@ msgid "Port {port}"
 msgstr "Port {port}"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:1378
+#: src/features/remote/utils.ts:1384
 msgid "Port in use: another app already listens on {0}. Pick another port."
 msgstr "Port in use: another app already listens on {0}. Pick another port."
 
@@ -14382,7 +14386,7 @@ msgstr "Prepare a requested review"
 msgid "Prepares you for today’s meetings with a few lines each."
 msgstr "Prepares you for today’s meetings with a few lines each."
 
-#: src/features/editor/components/find-bar.tsx:201
+#: src/features/editor/components/find-bar.tsx:205
 #: src/features/search/components/search-tab.tsx:162
 msgid "Preserve case"
 msgstr "Preserve case"
@@ -15471,8 +15475,8 @@ msgstr "Reopening…"
 msgid "Repeat"
 msgstr "Repeat"
 
-#: src/features/editor/components/find-bar.tsx:194
-#: src/features/editor/components/find-bar.tsx:210
+#: src/features/editor/components/find-bar.tsx:198
+#: src/features/editor/components/find-bar.tsx:214
 #: src/features/menu-bar/constants.ts:80
 #: src/features/search/components/replace-dialog.tsx:81
 #: src/features/search/components/result-row.tsx:44
@@ -15488,7 +15492,7 @@ msgstr "Replace"
 msgid "Replace {matches} in {files}?"
 msgstr "Replace {matches} in {files}?"
 
-#: src/features/editor/components/find-bar.tsx:214
+#: src/features/editor/components/find-bar.tsx:218
 msgid "Replace all"
 msgstr "Replace all"
 
@@ -15523,7 +15527,7 @@ msgstr "Replace in this folder"
 msgid "Replace the token"
 msgstr "Replace the token"
 
-#: src/features/editor/components/find-bar.tsx:193
+#: src/features/editor/components/find-bar.tsx:197
 #: src/features/search/components/search-tab.tsx:154
 msgid "Replace with"
 msgstr "Replace with"
@@ -16355,7 +16359,7 @@ msgstr "scalafmt, and Metals installed with Coursier."
 msgid "Scales text and spacing across the app."
 msgstr "Scales text and spacing across the app."
 
-#: src/features/remote/utils.ts:1325
+#: src/features/remote/utils.ts:1331
 msgid "Scan the code again on the phone."
 msgstr "Scan the code again on the phone."
 
@@ -18471,6 +18475,7 @@ msgid "That Mood Code theme has no scheme or background."
 msgstr "That Mood Code theme has no scheme or background."
 
 #: src/features/environments/utils.ts:562
+#: src/features/search/backend.ts:113
 msgid "That path is not in a project on the other computer."
 msgstr "That path is not in a project on the other computer."
 
@@ -18930,6 +18935,10 @@ msgstr "The other computer"
 msgid "The other computer did not add the project."
 msgstr "The other computer did not add the project."
 
+#: src/features/search/backend.ts:91
+msgid "The other computer did not answer the search."
+msgstr "The other computer did not answer the search."
+
 #: src/features/environments/utils.ts:691
 msgid "The other computer did not copy them."
 msgstr "The other computer did not copy them."
@@ -19003,7 +19012,7 @@ msgstr "The phone button at the right end of the panel toggles. The command pale
 msgid "The phone remote. It talks to this Mac directly over your network or Tailscale."
 msgstr "The phone remote. It talks to this Mac directly over your network or Tailscale."
 
-#: src/features/remote/utils.ts:1325
+#: src/features/remote/utils.ts:1331
 msgid "The phone stopped waiting"
 msgstr "The phone stopped waiting"
 

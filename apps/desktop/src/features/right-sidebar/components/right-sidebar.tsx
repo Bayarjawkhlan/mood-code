@@ -196,8 +196,8 @@ export const RightSidebar = () => {
   }
 
   const isRemote = location?.environmentId !== undefined
-  // Only the file tree reaches another environment; the other tabs stay visible, dimmed, and say why.
-  const isUnavailable = (id: RightSidebarTabId) => isRemote && id !== 'files'
+  // Only files and search reach another environment; the other tabs stay visible, dimmed, and say why.
+  const isUnavailable = (id: RightSidebarTabId) => isRemote && id !== 'files' && id !== 'search'
   const tabLabel = (item: SidebarTabItem) => {
     const label = item.source === null ? item.label : `${item.label} · ${item.source}`
     return isUnavailable(item.id) ? `${label} · ${translate(NOT_ON_REMOTE)}` : label
@@ -277,7 +277,9 @@ export const RightSidebar = () => {
                 {isToolTabId(activeId) ? (
                   <Trans>{location.name} is on another environment. Plugins work with projects on this Mac.</Trans>
                 ) : (
-                  <Trans>{location.name} is on another environment. Its files and terminals work from here.</Trans>
+                  <Trans>
+                    {location.name} is on another environment. Its files, search and terminals work from here.
+                  </Trans>
                 )}
               </EmptyDescription>
             </EmptyHeader>

@@ -236,6 +236,7 @@ pub async fn replace_start(
     app: AppHandle,
     window: tauri::Window,
     state: State<'_, Searches>,
+    lane: Option<String>,
     id: u32,
     root: String,
     query: FindQuery,
@@ -243,7 +244,7 @@ pub async fn replace_start(
     texts: Vec<OpenText>,
     on_progress: Channel<usize>,
 ) -> AppResult<ReplaceOutcome> {
-    let key = (window.label().to_owned(), id);
+    let key = (lane.unwrap_or_else(|| window.label().to_owned()), id);
     let token = state.start(key.clone())?;
     let result = blocking(move || {
         replace_in_files(

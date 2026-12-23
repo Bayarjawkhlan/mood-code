@@ -99,6 +99,7 @@
   { "type": "fileCreate", "projectId": "p1", "path": "src/lib", "directory": true },
   { "type": "fileRename", "projectId": "p1", "path": "src/main.rs", "name": "app.rs" },
   { "type": "fileTrash", "projectId": "p1", "paths": ["notes.txt", "build"] },
+  { "type": "projectSearch", "projectId": "p1", "call": "{\"type\":\"recent\"}" },
   { "type": "fileTransfer", "projectId": "p1", "paths": ["README.md"], "folder": "docs", "mode": "copy" },
   { "type": "fileTransfer", "projectId": "p1", "paths": ["src/old.rs"], "folder": "", "mode": "move" },
   { "type": "fileWatch", "projectId": "p1" },

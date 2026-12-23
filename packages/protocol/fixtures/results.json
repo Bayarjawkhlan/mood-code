@@ -459,6 +459,7 @@
   { "type": "fileCreate", "path": "src/lib" },
   { "type": "fileRename", "path": "src/app.rs" },
   { "type": "fileTrash" },
+  { "type": "projectSearch", "reply": "[]" },
   { "type": "fileTransfer", "moves": [{ "from": "README.md", "to": "docs/README copy.md" }] },
   { "type": "fileWatch" },
   { "type": "fileUnwatch" },

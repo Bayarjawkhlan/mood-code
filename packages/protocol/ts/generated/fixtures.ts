@@ -482,6 +482,11 @@ export const commands = [
     ]
   },
   {
+    "type": "projectSearch",
+    "projectId": "p1",
+    "call": "{\"type\":\"recent\"}"
+  },
+  {
     "type": "fileTransfer",
     "projectId": "p1",
     "paths": [
@@ -1679,6 +1684,10 @@ export const results = [
   },
   {
     "type": "fileTrash"
+  },
+  {
+    "type": "projectSearch",
+    "reply": "[]"
   },
   {
     "type": "fileTransfer",

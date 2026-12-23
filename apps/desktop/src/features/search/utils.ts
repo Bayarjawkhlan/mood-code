@@ -187,7 +187,9 @@ const refreshFiles = async (root: string) => {
 
 export const watchResults = (root: string) => {
   let timer: ReturnType<typeof setTimeout> | undefined
+  let isOver = false
   const note = (paths: ReadonlyArray<string>) => {
+    if (isOver) return
     const inside = paths.filter((path) => isInside(root, path) && !path.startsWith(`${root}/.git/`))
     if (inside.length === 0) return
     for (const path of inside) pendingPaths.add(path)
@@ -197,6 +199,7 @@ export const watchResults = (root: string) => {
   const stopFiles = onFilesChanged(note)
   const stopTexts = onTextChanged((path) => note([path]))
   return () => {
+    isOver = true
     clearTimeout(timer)
     pendingPaths.clear()
     stopTexts()

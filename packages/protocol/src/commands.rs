@@ -373,6 +373,11 @@ pub enum Command {
         project_id: String,
         paths: Vec<String>,
     },
+    // Find and replace in the project: `call` is JSON between two desktops, with paths relative to the project.
+    ProjectSearch {
+        project_id: String,
+        call: String,
+    },
     FileTransfer {
         project_id: String,
         paths: Vec<String>,
@@ -633,6 +638,9 @@ pub enum CommandResult {
         path: String,
     },
     FileTrash,
+    ProjectSearch {
+        reply: String,
+    },
     FileTransfer {
         moves: Vec<FileMove>,
     },
@@ -694,6 +702,7 @@ impl Command {
             | Self::FileCreate { .. }
             | Self::FileRename { .. }
             | Self::FileTrash { .. }
+            | Self::ProjectSearch { .. }
             | Self::FileTransfer { .. }
             | Self::FileWatch { .. }
             | Self::FileUnwatch { .. }

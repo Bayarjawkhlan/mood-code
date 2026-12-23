@@ -141,6 +141,7 @@ fn exactly_the_desktop_commands_are_desktop_only() {
             "fileCreate",
             "fileRename",
             "fileTrash",
+            "projectSearch",
             "fileTransfer",
             "fileWatch",
             "fileUnwatch",

@@ -36,6 +36,7 @@ import { pickerModels, providerLabel } from '@/features/models/utils'
 import { childrenOf } from '@/features/orchestration/views'
 import { latestPullRequest } from '@/features/pull-requests/utils'
 import { useSchedules } from '@/features/schedules/store'
+import { answerSearchCall } from '@/features/search/remote-calls'
 import { useSettings } from '@/features/settings/store'
 import { commitInstanceOf, defaultChoiceOf } from '@/features/settings/utils'
 import { closePtyTerminal, isPtyOpen, openPhoneTerminal, phoneTerminals } from '@/features/terminal/utils'
@@ -1069,6 +1070,11 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       const project = projectOf(command.projectId)
       if (!project) return noProject(command.projectId)
       return ipc.remoteFileTrash(project.path, command.paths)
+    }
+    case 'projectSearch': {
+      const project = projectOf(command.projectId)
+      if (!project) return noProject(command.projectId)
+      return ok({ type: 'projectSearch', reply: await answerSearchCall(deviceId, project.path, command.call) })
     }
     case 'fileTransfer': {
       const project = projectOf(command.projectId)

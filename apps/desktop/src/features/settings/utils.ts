@@ -29,6 +29,7 @@ import {
   DIFF_COLOR_OPTIONS,
   DIFF_CONTEXT_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
+  ENTER_WHILE_WORKING_OPTIONS,
   FAST_SCROLL_SPEED_OPTIONS,
   FONT_FALLBACKS,
   HTML_PAGE_OPTIONS,
@@ -38,6 +39,7 @@ import {
   LEGACY_ACCESS,
   LEGACY_DEFAULT_FONTS,
   MOTION_OPTIONS,
+  OPEN_THREAD_OPTIONS,
   OPTION_AS_ALT_OPTIONS,
   PAGE_LINKS,
   PROJECT_ORDER_OPTIONS,
@@ -314,6 +316,12 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
       TERMINAL_LINE_HEIGHT_OPTIONS,
       DEFAULT_SETTINGS.terminalLineHeight
     ),
+    enterWhileWorking: optionOr(
+      stored.enterWhileWorking,
+      ENTER_WHILE_WORKING_OPTIONS,
+      DEFAULT_SETTINGS.enterWhileWorking
+    ),
+    openThreadAt: optionOr(stored.openThreadAt, OPEN_THREAD_OPTIONS, DEFAULT_SETTINGS.openThreadAt),
     projectOrder: optionOr(stored.projectOrder, PROJECT_ORDER_OPTIONS, DEFAULT_SETTINGS.projectOrder),
     threadOrder: optionOr(stored.threadOrder, THREAD_ORDER_OPTIONS, DEFAULT_SETTINGS.threadOrder)
   } satisfies Partial<Settings>

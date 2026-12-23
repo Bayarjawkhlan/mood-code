@@ -3,7 +3,14 @@ import '@/lib/test-page'
 import { useSettings } from '@/features/settings/store'
 import { useSplits } from '@/features/splits/store'
 import { useApprovals } from '@/features/threads/store'
-import { answerApproval, closeSession, removeQueued, sendPrompt, sendQueuedNow } from '@/features/threads/utils'
+import {
+  answerApproval,
+  closeSession,
+  removeQueued,
+  sendPrompt,
+  sendQueuedNow,
+  submitPrompt
+} from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, Thread, ThreadHandoffItem, ThreadQuestionItem } from '@/features/workspace/types'
 import { settleThread } from '@/features/workspace/utils'
@@ -295,6 +302,17 @@ describe('thread_create', () => {
     expect(must(three.id).parent).toMatchObject({ blockedBy: { title: 'Two', reason: 'failed' } })
     const told = must('p').items.filter((item) => item.kind === 'threadResult' && item.threadId === two.id)
     expect(told).toHaveLength(1)
+  })
+
+  it('queues a message for a working thread, or stops the turn and sends it right away', async () => {
+    await start([aThread('p')])
+    await runTurn('p', 'one')
+    submitPrompt('p', { text: 'two', images: [], attachments: [] })
+    submitPrompt('p', { text: 'three', images: [], attachments: [] }, true)
+    await settle()
+    expect(app.sent.map((sent) => sent.text)).toEqual(['one', 'three'])
+    expect(must('p').queue.map((item) => item.text)).toEqual(['two'])
+    expect(must('p').turnStartedAt).not.toBeNull()
   })
 
   it('starts a waiting one when the user sends its prompt now', async () => {

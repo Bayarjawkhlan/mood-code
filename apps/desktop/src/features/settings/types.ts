@@ -13,12 +13,14 @@ import type {
   DIFF_COLOR_OPTIONS,
   DIFF_CONTEXT_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
+  ENTER_WHILE_WORKING_OPTIONS,
   FAST_SCROLL_SPEED_OPTIONS,
   HTML_PAGE_OPTIONS,
   IDE_SIDEBAR_SIDE_OPTIONS,
   KEEP_LOADED_OPTIONS,
   LANGUAGE_OPTIONS,
   MOTION_OPTIONS,
+  OPEN_THREAD_OPTIONS,
   OPTION_AS_ALT_OPTIONS,
   PROJECT_ORDER_OPTIONS,
   QUIT_OPTIONS,
@@ -59,6 +61,10 @@ export type ThreadTimes = (typeof THREAD_TIME_OPTIONS)[number]['id']
 type Language = (typeof LANGUAGE_OPTIONS)[number]['id']
 
 type ChatWidth = (typeof CHAT_WIDTH_OPTIONS)[number]['id']
+
+type EnterWhileWorking = (typeof ENTER_WHILE_WORKING_OPTIONS)[number]['id']
+
+export type OpenThreadAt = (typeof OPEN_THREAD_OPTIONS)[number]['id']
 
 type SendWith = (typeof SEND_WITH_OPTIONS)[number]['id']
 
@@ -140,6 +146,8 @@ export type Settings = {
   interfaceFontSize: number
   chatWidth: ChatWidth
   sendWith: SendWith
+  enterWhileWorking: EnterWhileWorking
+  openThreadAt: OpenThreadAt
   toolCalls: ToolCallsMode
   htmlPages: HtmlPagesMode
   cacheCountdown: boolean

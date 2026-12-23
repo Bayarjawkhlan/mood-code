@@ -13,11 +13,13 @@ import { HeldReports } from '@/features/orchestration/components/held-reports'
 import { SubThreadDock } from '@/features/orchestration/components/sub-thread-dock'
 import { KeepPlaceContext, keepPlace } from '@/features/previews/keep-place'
 import type { KeepPlace } from '@/features/previews/keep-place'
+import { useSettings } from '@/features/settings/store'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { UserItem } from '@/features/workspace/types'
 import { cn } from '@/lib/utils'
 import { LEDGER_COLUMN, STICK_TO_BOTTOM_PX } from '../constants'
+import { openingTop, rememberPlace } from '../open-at'
 import { useHasPendingRequest, useRewind } from '../store'
 import {
   changeChoice,
@@ -56,6 +58,9 @@ type ThreadChatProps = {
   turnFilter?: (prompt: UserItem | null) => boolean
   promptHeader?: (prompt: UserItem) => ReactNode
 }
+
+const isAtEnd = ({ scrollHeight, scrollTop, clientHeight }: HTMLElement) =>
+  scrollHeight - scrollTop - clientHeight < STICK_TO_BOTTOM_PX
 
 export const ThreadChat = ({
   threadId,
@@ -99,6 +104,19 @@ export const ThreadChat = ({
   const foldAnchor = useRef<number | null>(null)
   const hadRequest = useRef(hasRequest)
 
+  // Before the effect below, which follows the end unless this leaves it.
+  useLayoutEffect(() => {
+    const element = scrollRef.current
+    if (!element) return
+    const top = openingTop(threadId, element, useSettings.getState().openThreadAt)
+    if (top !== null) {
+      element.scrollTop = top
+      // Only at the very end, or the effect below would pull a place near it down.
+      stickToBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 1
+    }
+    return () => rememberPlace(threadId, element, stickToBottom.current)
+  }, [threadId])
+
   const lastItem = items?.at(-1)
   const scrollSignal = `${items?.length}:${lastItem?.kind === 'assistant' ? lastItem.text.length : 0}`
   useEffect(() => {
@@ -135,7 +153,7 @@ export const ThreadChat = ({
   const handleScroll = () => {
     const element = scrollRef.current
     if (!element) return
-    stickToBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < STICK_TO_BOTTOM_PX
+    stickToBottom.current = isAtEnd(element)
   }
 
   const handleKeepPlace = useCallback<KeepPlace>(
@@ -147,9 +165,10 @@ export const ThreadChat = ({
     stickToBottom.current = false
   }
 
-  const handleSubmit = (submission: ComposerSubmission) => {
+  const handleSubmit = (submission: ComposerSubmission, isOtherWay: boolean) => {
     stickToBottom.current = true
-    return submitPrompt(threadId, submission)
+    const sendsNow = useSettings.getState().enterWhileWorking === 'now'
+    return submitPrompt(threadId, submission, sendsNow !== isOtherWay)
   }
 
   const handleRewindConfirm = async (restoreFiles: boolean) => {

@@ -22,6 +22,7 @@ import {
   DIFF_COLOR_OPTIONS,
   DIFF_CONTEXT_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
+  ENTER_WHILE_WORKING_OPTIONS,
   FAST_SCROLL_SPEED_OPTIONS,
   FONT_SIZES,
   HTML_PAGE_OPTIONS,
@@ -30,6 +31,7 @@ import {
   KEEP_LOADED_OPTIONS,
   LANGUAGE_OPTIONS,
   MOTION_OPTIONS,
+  OPEN_THREAD_OPTIONS,
   OPTION_AS_ALT_OPTIONS,
   PROJECT_ORDER_OPTIONS,
   QUIT_OPTIONS,
@@ -126,6 +128,10 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <OptionSelect field={field} options={IDE_SIDEBAR_SIDE_OPTIONS} id={id} describedBy={describedBy} />
     case 'sendWith':
       return <OptionSelect field={field} options={SEND_WITH_OPTIONS} id={id} describedBy={describedBy} />
+    case 'enterWhileWorking':
+      return <OptionSelect field={field} options={ENTER_WHILE_WORKING_OPTIONS} id={id} describedBy={describedBy} />
+    case 'openThreadAt':
+      return <OptionSelect field={field} options={OPEN_THREAD_OPTIONS} id={id} describedBy={describedBy} />
     case 'toolCalls':
       return <OptionSelect field={field} options={TOOL_CALL_OPTIONS} id={id} describedBy={describedBy} />
     case 'htmlPages':
@@ -426,6 +432,8 @@ type OptionFieldName =
   | 'chatWidth'
   | 'ideSidebarSide'
   | 'sendWith'
+  | 'enterWhileWorking'
+  | 'openThreadAt'
   | 'toolCalls'
   | 'htmlPages'
   | 'diffLayout'

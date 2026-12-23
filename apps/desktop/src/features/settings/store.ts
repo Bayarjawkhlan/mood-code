@@ -54,6 +54,8 @@ export const DEFAULT_SETTINGS: Settings = {
   interfaceFontSize: 13,
   chatWidth: 'comfortable',
   sendWith: 'enter',
+  enterWhileWorking: 'queue',
+  openThreadAt: 'end',
   toolCalls: 'all',
   htmlPages: 'page',
   cacheCountdown: true,

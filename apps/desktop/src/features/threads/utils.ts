@@ -1127,7 +1127,7 @@ const addExtraDirs = (thread: Thread, dirs: Array<string>) => {
   liveState(thread.id).dirsChanged = true
 }
 
-export const submitPrompt = (threadId: string, submission: ComposerSubmission) => {
+export const submitPrompt = (threadId: string, submission: ComposerSubmission, sendsNow = false) => {
   const thread = findThread(threadId)
   if (!thread) return false
   if (isRemote(thread)) {
@@ -1154,10 +1154,10 @@ export const submitPrompt = (threadId: string, submission: ComposerSubmission) =
   const known = thread.extraDirs ?? []
   const dirs = [...new Set(outsideDirs(submission.attachments, root))].filter((dir) => !known.includes(dir))
   if (dirs.length === 0) {
-    sendOrQueue(threadId, prompt)
+    sendOrQueue(threadId, prompt, sendsNow)
     return true
   }
-  void grantThenSend(threadId, dirs, prompt)
+  void grantThenSend(threadId, dirs, prompt, sendsNow)
   return true
 }
 
@@ -1197,11 +1197,13 @@ export const startQueued = (threadId: string) => {
   }
 }
 
-const sendOrQueue = (threadId: string, prompt: Prompt) => {
+const sendOrQueue = (threadId: string, prompt: Prompt, sendsNow = false) => {
   const thread = findThread(threadId)
   if (!thread) return
   if (isRunning(thread)) {
-    change(threadId, (current) => ({ ...current, queue: [...current.queue, { id: newId(), ...prompt }] }))
+    const id = newId()
+    change(threadId, (current) => ({ ...current, queue: [...current.queue, { id, ...prompt }] }))
+    if (sendsNow) sendQueuedNow(threadId, id)
     return
   }
   void runTurn(threadId, prompt)
@@ -1217,7 +1219,7 @@ const homeFolder = () => {
   return homePromise
 }
 
-const grantThenSend = async (threadId: string, dirs: Array<string>, prompt: Prompt) => {
+const grantThenSend = async (threadId: string, dirs: Array<string>, prompt: Prompt, sendsNow: boolean) => {
   const home = await homeFolder()
   const grantable = dirs.filter((dir) => isGrantableDir(dir, home))
   const withheld = dirs.filter((dir) => !grantable.includes(dir))
@@ -1231,7 +1233,7 @@ const grantThenSend = async (threadId: string, dirs: Array<string>, prompt: Prom
   const thread = findThread(threadId)
   if (!thread) return
   if (granted) addExtraDirs(thread, grantable)
-  sendOrQueue(threadId, prompt)
+  sendOrQueue(threadId, prompt, sendsNow)
 }
 
 export const answerApproval = async (

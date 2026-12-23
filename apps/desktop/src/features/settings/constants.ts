@@ -182,6 +182,17 @@ export const SEND_WITH_OPTIONS = [
   { id: 'modEnter', label: msg`⌘Enter`, hint: msg`Enter for a new line` }
 ] as const
 
+export const ENTER_WHILE_WORKING_OPTIONS = [
+  { id: 'queue', label: msg`Queues it` },
+  { id: 'now', label: msg`Sends right away` }
+] as const
+
+export const OPEN_THREAD_OPTIONS = [
+  { id: 'end', label: msg`The end` },
+  { id: 'lastPrompt', label: msg`My last message` },
+  { id: 'left', label: msg`Where I left it` }
+] as const
+
 export const HTML_PAGE_OPTIONS = [
   { id: 'page', label: msg`Show the page` },
   { id: 'line', label: msg`Show one line` }
@@ -1147,6 +1158,18 @@ export const SETTINGS_SECTIONS = [
     icon: MessageSquareTextIcon,
     rows: [
       { field: 'sendWith', title: msg`Send with`, description: msg`The key that sends a message from the composer.` },
+      {
+        field: 'enterWhileWorking',
+        title: msg`While the agent works, Enter`,
+        description: msg`⌥Enter does the other. Sending right away stops the turn that is running. A thread on another computer always queues.`,
+        keywords: msg`queue interrupt steer follow-up`
+      },
+      {
+        field: 'openThreadAt',
+        title: msg`Open a thread at`,
+        description: msg`Where I left it lasts until you quit Mood Code.`,
+        keywords: msg`scroll position bottom`
+      },
       {
         field: 'toolCalls',
         title: msg`Tool calls`,

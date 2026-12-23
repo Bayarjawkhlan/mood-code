@@ -21,7 +21,6 @@ export const asUnpinned = (tab: EditorTab): EditorTab => {
   return rest
 }
 
-// Pinned tabs stay left of the others.
 const insert = (tabs: ReadonlyArray<EditorTab>, tab: EditorTab, index: number) => {
   const pinned = pinnedCount(tabs)
   const at = isPinned(tab) ? clamp(index, 0, pinned) : clamp(index, pinned, tabs.length)
@@ -30,7 +29,6 @@ const insert = (tabs: ReadonlyArray<EditorTab>, tab: EditorTab, index: number) =
 
 type Placing = { index?: number; canReplace: (tab: EditorTab) => boolean }
 
-// Opens a tab in a group, or brings it to the front. A preview takes the place of the one before it.
 export const placed = (group: EditorGroup, tab: EditorTab, { index, canReplace }: Placing): EditorGroup => {
   const there = group.tabs.find((item) => item.id === tab.id)
   if (there) {

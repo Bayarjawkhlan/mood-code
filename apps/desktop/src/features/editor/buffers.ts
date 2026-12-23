@@ -95,7 +95,6 @@ const drafts = new Map<string, Draft>()
 // Cursors, folds and scroll from before a restart, taken when the file opens in that group.
 const positions = new Map<string, Position>()
 
-// Where a closed file was left, for when it opens again.
 const left = new Map<string, Position>()
 
 const MAX_LEFT = 200
@@ -110,7 +109,7 @@ const rememberLeft = (docId: string, groupId: string) => {
 }
 
 // The editors Peek opens under a line are groups of their own, with the file each shows. The store never lists them.
-const peeks = new Map<string, string>()
+const peeks = new Map<string, { docId: string; onGone: () => void }>()
 
 const PEEK = 'peek-'
 
@@ -411,16 +410,18 @@ const rereadRules = async () => {
 }
 
 export const formatTab = async (tabId: string) => {
+  const file = fileOf(tabId)
+  if (!file) return
+  const { path } = file
   const tab = useEditor
     .getState()
     .groups.flatMap((group) => group.tabs)
     .find((item) => item.id === tabId)
-  if (!tab) return
-  const root = tab.kind === 'diff' ? tab.root : projectRootOf(tab.path)
+  const root = tab?.kind === 'diff' ? tab.root : projectRootOf(path)
   const before = currentDoc(tabId)
-  if (isRemotePath(tab.path) || buffers.get(tabId)?.isReadOnly) return
+  if (isRemotePath(path) || buffers.get(tabId)?.isReadOnly) return
   if (!root || before === null) return
-  const formatted = await formatDocument(root, tab.path, before.toString())
+  const formatted = await formatDocument(root, path, before.toString())
   // Typing during a slow formatter wins over its output.
   if (formatted === null || currentDoc(tabId)?.eq(before) !== true) return
   changeDoc(tabId, lineChanges(before, docText(formatted.replace(/\r\n?/g, '\n'))), true)
@@ -644,15 +645,16 @@ export const saveDoc = async (docId: string, mode: SaveMode = 'asked') => {
   if (file.saving === run) file.saving = null
 }
 
+// A Peek's editor lies inside another one, so the closest is the one with the focus.
 export const focusedDoc = () => {
-  for (const [docId, views] of liveViews)
-    for (const view of views) if (view.dom.contains(document.activeElement)) return docId
-  return null
+  const host = document.activeElement?.closest<HTMLElement>('.cm-editor')
+  const view = host ? EditorView.findFromDOM(host) : null
+  return view ? docIdOf(view) : null
 }
 
 export const isComposing = (docId: string) => [...(liveViews.get(docId) ?? [])].some((view) => view.composing)
 
-export const saveTab = (tab: EditorTab) => saveDoc(tab.id)
+export const saveTab = (tab: Pick<EditorTab, 'id'>) => saveDoc(tab.id)
 
 export const focusDoc = (docId: string) => {
   const group = useEditor.getState().focusedGroupId
@@ -834,8 +836,8 @@ const baseExtensions = (path: string, isReadOnly: boolean, fontSize: number, wra
       for (const slot of slots) if (slot !== source) applyToSlot(slot, update.changes)
       docChanged(path, update.changes, update.state.doc, update.startState.doc)
     }
-    // From the first key on it is a file with unsaved text, which needs its tab to be saved, kept and asked about.
-    if (!isOpen(path)) useEditor.getState().openBehind(path)
+    // Unsaved text needs a tab to be saved, kept and asked about. A reload from disk leaves none.
+    if (!isOpen(path) && isUnsaved(update.state.doc, buffer)) useEditor.getState().openBehind(path)
     settleIfDecided(path, buffer, update.state.doc)
     refreshDirty(path)
     textChanged(path)
@@ -851,7 +853,7 @@ const isOpen = (docId: string) =>
   useEditor.getState().groups.some((group) => group.tabs.some((tab) => tab.id === docId))
 
 const isOpenIn = (groupId: string, docId: string) =>
-  peeks.get(groupId) === docId ||
+  peeks.get(groupId)?.docId === docId ||
   useEditor.getState().groups.some((group) => group.id === groupId && group.tabs.some((tab) => tab.id === docId))
 
 // A draft of a big file comes without the text it started from; the disk still has it when nobody wrote since.
@@ -955,6 +957,7 @@ export const restorePosition = (groupId: string, docId: string, position: Positi
   positions.set(positionKey(groupId, docId), position)
 
 export const restoreDraft = (docId: string, draft: Draft) => {
+  closePeeksOf(docId)
   drafts.set(docId, draft)
   useEditor.getState().setDirty(docId, true)
 }
@@ -1045,6 +1048,7 @@ export const reopenAs = (path: string, encoding: string | null) => {
     const position = positionOf(id, path)
     if (position) restorePosition(id, path, position)
   }
+  closePeeksOf(path)
   buffers.delete(path)
   closeDocument(path)
   useEditor.getState().setEncoding(path, encoding)
@@ -1195,9 +1199,16 @@ export const reloadDiffIfClean = async (id: string, root: string, relativePath: 
 // A buffer lives while some group has its tab; a slot while its own group does.
 const dropUnowned = () => {
   const owners = new Map<string, Set<string>>()
+  const discarded = new Set<string>()
   const own = (docId: string, groupId: string) => owners.set(docId, (owners.get(docId) ?? new Set()).add(groupId))
   for (const group of useEditor.getState().groups) for (const tab of group.tabs) own(tab.id, group.id)
-  for (const [groupId, docId] of peeks) own(docId, groupId)
+  for (const [groupId, { docId }] of peeks) {
+    const buffer = buffers.get(docId)
+    // Without a tab, unsaved text is what the user chose not to save.
+    if (buffer && !owners.has(docId) && isUnsaved(docOf(buffer), buffer)) discarded.add(docId)
+    else own(docId, groupId)
+  }
+  for (const docId of discarded) closePeeksOf(docId)
   for (const [path, buffer] of buffers) {
     const groupIds = owners.get(path)
     if (!groupIds) {
@@ -1205,6 +1216,12 @@ const dropUnowned = () => {
       buffers.delete(path)
       closeDocument(path)
     } else {
+      const slotIds = [...buffer.slots.keys()]
+      const [first] = slotIds
+      const [heir] = groupIds
+      // The tab of a file edited in a Peek may never have been in front, and then the text is only in the Peek's slot.
+      if (first !== undefined && heir !== undefined && !slotIds.some((id) => groupIds.has(id)))
+        moveSlot(path, first, heir)
       for (const groupId of buffer.slots.keys()) if (!groupIds.has(groupId)) buffer.slots.delete(groupId)
     }
   }
@@ -1217,8 +1234,23 @@ useEditor.subscribe((state, previous) => {
   if (state.groups !== previous.groups) dropUnowned()
 })
 
-export const openPeekGroup = (id: number, docId: string) => {
-  peeks.set(peekGroup(id), docId)
+// For a Peek whose buffer goes away or whose file has another path: its editor would take keys that reach no file.
+const closePeeksOf = (docId: string) => {
+  const gone = [...peeks].filter(([, peek]) => peek.docId === docId)
+  const buffer = buffers.get(docId)
+  for (const [groupId] of gone) {
+    peeks.delete(groupId)
+    buffer?.slots.delete(groupId)
+  }
+  if (gone.length > 0 && buffer?.slots.size === 0) {
+    buffers.delete(docId)
+    closeDocument(docId)
+  }
+  for (const [, { onGone }] of gone) onGone()
+}
+
+export const openPeekGroup = (id: number, docId: string, onGone: () => void) => {
+  peeks.set(peekGroup(id), { docId, onGone })
   dropUnowned()
   return peekGroup(id)
 }
@@ -1245,6 +1277,8 @@ export const followMovedFiles = (moves: ReadonlyArray<MovedPath>) => {
     diffBuffers.delete(id)
     diffBuffers.set(`diff:${target}`, { ...buffer, path: target })
   }
+  for (const docId of new Set([...peeks.values()].map((peek) => peek.docId)))
+    if (movedPath(docId, moves) !== docId) closePeeksOf(docId)
   retargetTabs(moves)
   for (const listener of moveFilesListeners) listener(moves)
   for (const [from, { to, draft }] of moving) {

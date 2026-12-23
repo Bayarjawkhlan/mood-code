@@ -25,7 +25,6 @@ const isTree = (item: LspDocumentSymbol | LspSymbolInformation): item is LspDocu
 
 type Open = Omit<CodeSymbol, 'children'> & { children: Array<Open> }
 
-// Puts symbols in document order under the one that holds them.
 const nested = (symbols: ReadonlyArray<Omit<CodeSymbol, 'children'>>): Array<CodeSymbol> => {
   const top: Array<Open> = []
   const open: Array<Open> = []
@@ -89,7 +88,6 @@ export const mapSymbols = (symbols: ReadonlyArray<CodeSymbol>, changes: ChangeDe
     children: mapSymbols(symbol.children, changes)
   }))
 
-// The symbols around a place, outermost first.
 export const symbolsAround = (symbols: ReadonlyArray<CodeSymbol>, pos: number): Array<CodeSymbol> => {
   const chain: Array<CodeSymbol> = []
   let level = symbols
@@ -129,7 +127,6 @@ export const offsetAt = (doc: Text, line: number, column: number) => {
   return Math.min(from + column, to)
 }
 
-// With a filter, what matches and what it is inside of, unfolded.
 export const outlineRows = (
   flat: ReadonlyArray<FlatSymbol>,
   isFolded: (id: string) => boolean,

@@ -54,7 +54,10 @@ class PeekWidget extends WidgetType {
     const observer = new ResizeObserver(fit)
     observer.observe(view.scrollDOM)
     fit()
-    const unmount = renderInto(dom, <PeekPanel id={id} targets={targets} onClose={() => closePeek(view)} />)
+    const unmount = renderInto(
+      dom,
+      <PeekPanel id={id} targets={targets} onClose={() => closePeek(view)} onGone={() => hidePeek(view)} />
+    )
     cleanups.set(dom, () => {
       observer.disconnect()
       unmount()
@@ -104,8 +107,10 @@ const theme = EditorView.theme({
 
 const peekIn = (view: EditorView) => view.state.field(peekField, false)?.peek ?? null
 
+const hidePeek = (view: EditorView) => view.dispatch({ effects: setPeek.of(null) })
+
 const closePeek = (view: EditorView) => {
-  view.dispatch({ effects: setPeek.of(null) })
+  hidePeek(view)
   view.focus()
 }
 
@@ -114,7 +119,6 @@ const outerView = (target: Element | null) => {
   return host ? EditorView.findFromDOM(host) : null
 }
 
-// True when the focus was in one, which is then closed.
 export const closePeekAround = (target: Element | null) => {
   const view = outerView(target)
   if (view) closePeek(view)

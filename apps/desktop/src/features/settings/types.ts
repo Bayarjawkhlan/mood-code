@@ -287,6 +287,8 @@ export type Settings = {
   autoCheckUpdates: boolean
   // The update version the automatic check already announced, so its toast shows once.
   skippedUpdateVersion: string
+  // By project folder: whether the user lets its own compilers and build scripts run.
+  projectChecks: Record<string, boolean>
 }
 
 export type SettingsField = keyof Settings

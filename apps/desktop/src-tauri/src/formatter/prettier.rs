@@ -122,6 +122,19 @@ fn installed_bin(dir: &Path, bin: &str, package: &str) -> Option<PathBuf> {
     (!tracked).then(|| dir.join(entry))
 }
 
+// For a package started by its own file, not through `.bin`: TypeScript's `tsc` runs in Node.js.
+pub fn is_committed(dir: &Path, package: &str) -> bool {
+    let link = Path::new("node_modules").join(package);
+    let Ok(real) = dir.join(&link).canonicalize() else {
+        return true;
+    };
+    git_tracks(dir, &link)
+        || real
+            .parent()
+            .zip(real.file_name())
+            .is_none_or(|(folder, name)| git_tracks(folder, Path::new(name)))
+}
+
 fn biome_config(dir: &Path) -> Option<PathBuf> {
     ["biome.json", "biome.jsonc"]
         .iter()

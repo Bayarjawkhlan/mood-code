@@ -164,7 +164,8 @@ export const DEFAULT_SETTINGS: Settings = {
   simulatorColdBoot: false,
   agentsUseSimulators: true,
   autoCheckUpdates: true,
-  skippedUpdateVersion: ''
+  skippedUpdateVersion: '',
+  projectChecks: {}
 }
 
 type SettingsStore = Settings & {

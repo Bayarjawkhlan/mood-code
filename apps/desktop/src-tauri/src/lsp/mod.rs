@@ -223,6 +223,7 @@ pub fn on_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
         window
             .state::<LanguageServers>()
             .stop_window(window.label());
+        window.state::<check::Checks>().stop_window(window.label());
     }
 }
 

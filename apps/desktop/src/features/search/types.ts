@@ -75,7 +75,6 @@ export type ReplacePlan = {
 
 export type PlacesKind = 'references' | 'implementations' | 'typeDefinitions'
 
-// What a language server found, shown in the place of the search until it is closed.
 export type PlacesList = {
   kind: PlacesKind
   name: string

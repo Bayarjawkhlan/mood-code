@@ -19,7 +19,7 @@ import { projectRootOf } from '@/features/workspace/utils'
 import type { DropSide } from '@/lib/drop-zones'
 import { ipc } from '@/lib/ipc'
 import { isIdeWindow } from '@/lib/window'
-import { formatTab, saveDoc, saveTab } from './buffers'
+import { docIdOf, formatTab, saveTab } from './buffers'
 import { closeTarget } from './close-target'
 import { MAX_EDITOR_GROUPS } from './constants'
 import { findNext, findPrevious, openFind } from './find'
@@ -91,6 +91,8 @@ export const pasteClipboard = (view: EditorView) => {
     }
   )
 }
+
+type FileRef = Pick<EditorTab, 'id' | 'path'>
 
 const refsOf = (groupId: string, tabs: ReadonlyArray<EditorTab>): Array<TabRef> =>
   tabs.map((tab) => ({ groupId, tabId: tab.id }))
@@ -164,11 +166,11 @@ export const closeAll = (groupId: string) =>
 
 export const togglePinned = (tab: EditorTab, ref: TabRef) => useEditor.getState().setPinned(ref, !isPinned(tab))
 
-export const copyPath = (tab: EditorTab) => void copyToClipboard(tab.path, t`Path`)
+export const copyPath = (tab: FileRef) => void copyToClipboard(tab.path, t`Path`)
 
-export const copyRelativePath = (tab: EditorTab) => void copyToClipboard(displayPath(tab.path), t`Relative path`)
+export const copyRelativePath = (tab: FileRef) => void copyToClipboard(displayPath(tab.path), t`Relative path`)
 
-export const revealTab = (tab: EditorTab) => revealInFinder(tab.path)
+export const revealTab = (tab: FileRef) => revealInFinder(tab.path)
 
 // With two groups the copy goes into the other one, whichever side was asked for.
 export const splitTab = (ref: TabRef, side: DropSide) => {
@@ -216,7 +218,15 @@ const withActiveTab = (action: (tab: EditorTab, ref: TabRef) => unknown) => () =
   if (group && tab) void action(tab, { groupId: group.id, tabId: tab.id })
 }
 
-export const formatActiveTab = withActiveTab((tab) => (isRemotePath(tab.path) ? refuseOnRemote() : formatTab(tab.id)))
+const peekedPath = (target: Element | null) =>
+  target?.closest<HTMLElement>('[data-peek-path]')?.dataset.peekPath ?? null
+
+const formatFile = ({ id, path }: FileRef) => (isRemotePath(path) ? refuseOnRemote() : formatTab(id))
+
+export const formatIn = (view: EditorView) => {
+  const path = docIdOf(view)
+  if (path !== null) void formatFile({ id: path, path })
+}
 
 const closeWindow = () =>
   ipc.windowClose().catch((error: unknown) => console.error('Could not close the window', error))
@@ -254,15 +264,37 @@ const tabCommand = (
   run: withActiveTab(action)
 })
 
+const fileCommand = (
+  id: string,
+  title: MessageDescriptor,
+  combo: string,
+  action: (file: FileRef) => unknown
+): Command => ({
+  id,
+  title,
+  category: 'Editor',
+  defaultKeys: keys(combo),
+  when: 'editor',
+  run: ({ target }) => {
+    const path = peekedPath(target)
+    if (path === null) withActiveTab(action)()
+    else void action({ id: path, path })
+  }
+})
+
 const statusCommand = (menu: StatusMenu, title: MessageDescriptor): Command => ({
   id: `editor.status.${menu}`,
   title,
   category: 'Editor',
   defaultKeys: null,
   when: 'editor',
-  run: withActiveTab((tab, { groupId }) => {
-    if (tab.kind === 'file') useStatus.getState().setOpen({ groupId, menu })
-  })
+  run: ({ target }) => {
+    // The bottom line shows the file around a Peek, never the one in it.
+    if (peekedPath(target) !== null) return
+    withActiveTab((tab, { groupId }) => {
+      if (tab.kind === 'file') useStatus.getState().setOpen({ groupId, menu })
+    })()
+  }
 })
 
 const goToCommand = (id: string, title: MessageDescriptor, combo: string, query: string): Command => ({
@@ -291,26 +323,8 @@ registerCommands([
   },
   goToCommand('editor.goToSymbol', msg`Go to symbol in file`, 'Shift+Meta+KeyO', '@'),
   goToCommand('editor.goToProjectSymbol', msg`Go to symbol in project`, 'Meta+KeyT', '#'),
-  {
-    id: 'editor.save',
-    title: msg`Save`,
-    category: 'Editor',
-    defaultKeys: keys('Meta+KeyS'),
-    when: 'editor',
-    run: ({ target }) => {
-      const peeked = target?.closest<HTMLElement>('[data-peek-path]')?.dataset.peekPath
-      if (peeked === undefined) withActiveTab(saveTab)()
-      else void saveDoc(peeked)
-    }
-  },
-  {
-    id: 'editor.format',
-    title: msg`Format document`,
-    category: 'Editor',
-    defaultKeys: keys('Alt+Shift+KeyF'),
-    when: 'editor',
-    run: formatActiveTab
-  },
+  fileCommand('editor.save', msg`Save`, 'Meta+KeyS', saveTab),
+  fileCommand('editor.format', msg`Format document`, 'Alt+Shift+KeyF', formatFile),
   {
     id: 'editor.closeTab',
     title: msg`Close tab`,
@@ -329,9 +343,9 @@ registerCommands([
   tabCommand('editor.keepTab', msg`Keep the preview tab open`, 'Meta+KeyR Enter', (_tab, ref) =>
     useEditor.getState().keepTab(ref)
   ),
-  tabCommand('editor.copyPath', msg`Copy path`, 'Alt+Meta+KeyC', copyPath),
-  tabCommand('editor.copyRelativePath', msg`Copy relative path`, 'Alt+Shift+Meta+KeyC', copyRelativePath),
-  tabCommand('editor.revealInFinder', msg`Reveal in Finder`, 'Alt+Meta+KeyR', revealTab),
+  fileCommand('editor.copyPath', msg`Copy path`, 'Alt+Meta+KeyC', copyPath),
+  fileCommand('editor.copyRelativePath', msg`Copy relative path`, 'Alt+Shift+Meta+KeyC', copyRelativePath),
+  fileCommand('editor.revealInFinder', msg`Reveal in Finder`, 'Alt+Meta+KeyR', revealTab),
   tabCommand('editor.splitLeft', msg`Split editor left`, null, (_tab, ref) => splitTab(ref, 'left')),
   tabCommand('editor.splitRight', msg`Split editor right`, 'Meta+Backslash', (_tab, ref) => splitTab(ref, 'right')),
   {

@@ -15,6 +15,7 @@ type ProblemsStore = {
 const NEVER_CHECKED: ProjectCheckState = {
   isRunning: false,
   runs: [],
+  skipped: [],
   checkedAt: null,
   isCut: false,
   isOld: false,

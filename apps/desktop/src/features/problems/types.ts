@@ -1,4 +1,4 @@
-import type { CheckProblem, CheckRun } from '@/lib/ipc'
+import type { CheckProblem, CheckRun, CheckSkipped } from '@/lib/ipc'
 
 export type Problem = Omit<CheckProblem, 'path'>
 
@@ -16,9 +16,9 @@ export type ProjectProblems = { files: ReadonlyArray<ProblemFile>; errors: numbe
 export type ProjectCheckState = {
   isRunning: boolean
   runs: ReadonlyArray<CheckRun>
+  skipped: ReadonlyArray<CheckSkipped>
   checkedAt: number | null
   isCut: boolean
-  // Files changed since then.
   isOld: boolean
   error: string | null
 }

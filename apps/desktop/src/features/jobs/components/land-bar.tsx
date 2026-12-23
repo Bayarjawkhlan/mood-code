@@ -38,7 +38,7 @@ export const LandBar = ({ now }: { now: number }) => {
   )
   if (shown.length === 0) return null
   return (
-    <ul className='max-h-40 shrink-0 overflow-y-auto border-b border-line'>
+    <ul className='max-h-[30vh] shrink-0 overflow-y-auto border-b border-line'>
       {shown.map((project) => (
         <LandRow key={project.id} project={project} now={now} />
       ))}

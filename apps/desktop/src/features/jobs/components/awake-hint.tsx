@@ -68,9 +68,11 @@ export const AwakeHint = ({ at, now, className }: AwakeHintProps) => {
         </>
       ) : null}
       {isOnBattery ? (
-        <Trans>
-          This Mac runs on battery: it sleeps when its lid is closed, and an empty battery stops everything.
-        </Trans>
+        <span className='mt-1 block first:mt-0'>
+          <Trans>
+            This Mac runs on battery: it sleeps when its lid is closed, and an empty battery stops everything.
+          </Trans>
+        </span>
       ) : null}
     </p>
   )

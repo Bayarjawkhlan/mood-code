@@ -251,12 +251,12 @@ export const landProblemLabel = (problem: LandProblem, target: string): string =
     case 'cutOff': {
       if (problem.obstacle !== null) {
         const why = obstacleLabel(problem.obstacle, target)
-        return t`Mood Code was closed in the middle of this merge. Nothing was merged into ${target}, but some of its files may still be in your checkout: ${why}`
+        return t`Nothing was merged into ${target}: Mood Code was closed halfway. Some of the files may still be in your checkout: ${why}`
       }
       if (problem.left.length === 0)
-        return t`Mood Code was closed before this merge was done. Nothing was merged into ${target}.`
+        return t`Nothing was merged into ${target}: Mood Code was closed before it was done`
       const paths = problem.left.slice(0, 5).join(', ')
-      return t`Mood Code was closed in the middle of this merge. Nothing was merged into ${target}. These files in your checkout were changed since or could not be put back, so they were left as they are: ${paths}`
+      return t`Nothing was merged into ${target}: Mood Code was closed halfway. These files in your checkout were changed since or could not be put back, so they stay as they are: ${paths}`
     }
     case 'failed': {
       const { text } = problem

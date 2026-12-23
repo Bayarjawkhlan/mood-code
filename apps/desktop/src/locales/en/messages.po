@@ -742,11 +742,11 @@ msgstr "{count, plural, one {# job added to the queue} other {# jobs added to th
 msgid "{count, plural, one {# job is back in Pending} other {# jobs are back in Pending}}"
 msgstr "{count, plural, one {# job is back in Pending} other {# jobs are back in Pending}}"
 
-#: src/features/jobs/landing.ts:565
+#: src/features/jobs/landing.ts:572
 msgid "{count, plural, one {# job merged into {base}} other {# jobs merged into {base}}}"
 msgstr "{count, plural, one {# job merged into {base}} other {# jobs merged into {base}}}"
 
-#: src/features/jobs/landing.ts:364
+#: src/features/jobs/landing.ts:369
 msgid "{count, plural, one {# job merged into {target}} other {# jobs merged into {target}}}"
 msgstr "{count, plural, one {# job merged into {target}} other {# jobs merged into {target}}}"
 
@@ -1932,11 +1932,11 @@ msgstr "{summary} is not signed in."
 msgid "{takenCount, plural, one {Replace # skill?} other {Replace # skills?}}"
 msgstr "{takenCount, plural, one {Replace # skill?} other {Replace # skills?}}"
 
-#: src/features/jobs/landing.ts:725
+#: src/features/jobs/landing.ts:732
 msgid "{target} has moved on since, so taking the merge out would lose newer work."
 msgstr "{target} has moved on since, so taking the merge out would lose newer work."
 
-#: src/features/jobs/landing.ts:715
+#: src/features/jobs/landing.ts:722
 msgid "{target} is back where it was. The jobs wait in To review."
 msgstr "{target} is back where it was. The jobs wait in To review."
 
@@ -11372,7 +11372,7 @@ msgstr "It holds the Mac from 12 hours before a job on. Until then it may fall a
 msgid "It is created in ~/.agents/skills and linked into every agent that keeps its own skills folder."
 msgstr "It is created in ~/.agents/skills and linked into every agent that keeps its own skills folder."
 
-#: src/features/jobs/landing.ts:720
+#: src/features/jobs/landing.ts:727
 msgid "It is on {remote} already. Taking it back there is up to you."
 msgstr "It is on {remote} already. Taking it back there is up to you."
 
@@ -11502,7 +11502,7 @@ msgid "Its agents report no price"
 msgstr "Its agents report no price"
 
 #: src/features/jobs/landing.ts:148
-#: src/features/jobs/landing.ts:399
+#: src/features/jobs/landing.ts:404
 msgid "Its branch is gone."
 msgstr "Its branch is gone."
 
@@ -11543,7 +11543,7 @@ msgstr "Its environment was removed"
 msgid "Its environment was removed, so it runs on This Mac. Edit it to pick another."
 msgstr "Its environment was removed, so it runs on This Mac. Edit it to pick another."
 
-#: src/features/jobs/landing.ts:431
+#: src/features/jobs/landing.ts:436
 msgid "Its files changed since you looked. Look again, then merge."
 msgstr "Its files changed since you looked. Look again, then merge."
 
@@ -11741,7 +11741,7 @@ msgstr "Its worktree has no uncommitted files."
 msgid "Its worktree holds more than you were shown, so its work was kept."
 msgstr "Its worktree holds more than you were shown, so its work was kept."
 
-#: src/features/jobs/landing.ts:413
+#: src/features/jobs/landing.ts:418
 msgid "Its worktree is gone, and {target} has moved on."
 msgstr "Its worktree is gone, and {target} has moved on."
 
@@ -12852,7 +12852,7 @@ msgstr "Merged into {0}"
 msgid "Merged into {base}"
 msgstr "Merged into {base}"
 
-#: src/features/jobs/landing.ts:365
+#: src/features/jobs/landing.ts:370
 msgid "Merged into {target}"
 msgstr "Merged into {target}"
 
@@ -13160,18 +13160,6 @@ msgstr "Mood Code was closed"
 #: src/features/jobs/components/breakdown-dialog.tsx:180
 msgid "Mood Code was closed before the list was there."
 msgstr "Mood Code was closed before the list was there."
-
-#: src/features/jobs/labels.ts:257
-msgid "Mood Code was closed before this merge was done. Nothing was merged into {target}."
-msgstr "Mood Code was closed before this merge was done. Nothing was merged into {target}."
-
-#: src/features/jobs/labels.ts:254
-msgid "Mood Code was closed in the middle of this merge. Nothing was merged into {target}, but some of its files may still be in your checkout: {why}"
-msgstr "Mood Code was closed in the middle of this merge. Nothing was merged into {target}, but some of its files may still be in your checkout: {why}"
-
-#: src/features/jobs/labels.ts:259
-msgid "Mood Code was closed in the middle of this merge. Nothing was merged into {target}. These files in your checkout were changed since or could not be put back, so they were left as they are: {paths}"
-msgstr "Mood Code was closed in the middle of this merge. Nothing was merged into {target}. These files in your checkout were changed since or could not be put back, so they were left as they are: {paths}"
 
 #: src/features/plugins/components/plugin-detail-dialog.tsx:90
 msgid "Mood Code’s copy"
@@ -14902,6 +14890,18 @@ msgstr "Nothing to fix."
 #: src/features/schedules/components/automation-proposal-card.tsx:106
 msgid "Nothing was changed. Ask the agent again if you still want it."
 msgstr "Nothing was changed. Ask the agent again if you still want it."
+
+#: src/features/jobs/labels.ts:257
+msgid "Nothing was merged into {target}: Mood Code was closed before it was done"
+msgstr "Nothing was merged into {target}: Mood Code was closed before it was done"
+
+#: src/features/jobs/labels.ts:254
+msgid "Nothing was merged into {target}: Mood Code was closed halfway. Some of the files may still be in your checkout: {why}"
+msgstr "Nothing was merged into {target}: Mood Code was closed halfway. Some of the files may still be in your checkout: {why}"
+
+#: src/features/jobs/labels.ts:259
+msgid "Nothing was merged into {target}: Mood Code was closed halfway. These files in your checkout were changed since or could not be put back, so they stay as they are: {paths}"
+msgstr "Nothing was merged into {target}: Mood Code was closed halfway. These files in your checkout were changed since or could not be put back, so they stay as they are: {paths}"
 
 #: src/features/user-plugins/components/plugin-access.tsx:103
 msgid "Nothing yet."
@@ -20926,7 +20926,7 @@ msgstr "The bot gets its own copy, so later changes to one do not reach the othe
 msgid "The bot’s chat could not be opened"
 msgstr "The bot’s chat could not be opened"
 
-#: src/features/jobs/landing.ts:603
+#: src/features/jobs/landing.ts:610
 msgid "The branch {base} is gone."
 msgstr "The branch {base} is gone."
 
@@ -20938,7 +20938,7 @@ msgstr "The branch {branch} changed since you looked, so it was kept."
 msgid "The branch {branch} is deleted too, once its work is in the base branch."
 msgstr "The branch {branch} is deleted too, once its work is in the base branch."
 
-#: src/features/jobs/landing.ts:602
+#: src/features/jobs/landing.ts:609
 msgid "The branch {branch} is gone."
 msgstr "The branch {branch} is gone."
 
@@ -20956,7 +20956,7 @@ msgstr "The branch {branch} was kept"
 
 #: src/features/jobs/landing.ts:149
 #: src/features/jobs/landing.ts:291
-#: src/features/jobs/landing.ts:400
+#: src/features/jobs/landing.ts:405
 msgid "The branch {target} is gone."
 msgstr "The branch {target} is gone."
 
@@ -21267,7 +21267,7 @@ msgstr "The manifest, mood-plugin.json"
 msgid "The Markdown file."
 msgstr "The Markdown file."
 
-#: src/features/jobs/landing.ts:688
+#: src/features/jobs/landing.ts:695
 msgid "The merge stays"
 msgstr "The merge stays"
 
@@ -22620,8 +22620,8 @@ msgstr "Under More"
 #: src/features/bots/components/board-row.tsx:263
 #: src/features/jobs/components/land-bar.tsx:166
 #: src/features/jobs/components/recipes-dialog.tsx:76
-#: src/features/jobs/landing.ts:367
-#: src/features/jobs/landing.ts:566
+#: src/features/jobs/landing.ts:372
+#: src/features/jobs/landing.ts:573
 #: src/features/jobs/utils.ts:57
 #: src/features/memory/components/memory-chat-line.tsx:40
 #: src/features/memory/components/recent-changes.tsx:143

@@ -373,9 +373,9 @@ const readInstructions = async (scheduleId: string, draft: ScheduleDraft | undef
 }
 
 const checkReason = (outcome: 'failed' | 'timedOut', code: number | null) => {
-  if (outcome === 'timedOut') return t`Skipped by its check: it took too long`
+  if (outcome === 'timedOut') return t`by its check, it took too long`
   const exit = code ?? '?'
-  return t`Skipped by its check: exit code ${exit}`
+  return t`by its check, exit code ${exit}`
 }
 
 const continuedThread = (schedule: Schedule, runId: string) => {

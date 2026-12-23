@@ -44,7 +44,7 @@ describe('scheduleSentence', () => {
   })
 
   it('keeps the capitals of weekday names after another trigger', () => {
-    const weekly = { type: 'weekly', weekdays: [5, 1, 3], hour: 3, minute: 30 } as const
+    const weekly = { type: 'weekly' as const, weekdays: [5, 1, 3], hour: 3, minute: 30 }
     expect(sentence([{ type: 'webCall' }, { type: 'schedule', repeat: weekly }])).toMatch(
       /^On a web call or Mon, Wed, Fri at /
     )

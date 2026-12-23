@@ -11,7 +11,7 @@ msgstr ""
 msgid " and "
 msgstr " and "
 
-#: src/features/schedules/summary.ts:59
+#: src/features/schedules/summary.ts:61
 msgid " or "
 msgstr " or "
 
@@ -1445,15 +1445,15 @@ msgstr "{when} · paused with the bot"
 msgid "{when} · watching"
 msgstr "{when} · watching"
 
-#: src/features/schedules/summary.ts:62
+#: src/features/schedules/summary.ts:64
 msgid "{when}, {agent} runs “{name}” in {folder}, in its own worktree."
 msgstr "{when}, {agent} runs “{name}” in {folder}, in its own worktree."
 
-#: src/features/schedules/summary.ts:63
+#: src/features/schedules/summary.ts:65
 msgid "{when}, {agent} runs “{name}” in {folder}, in the project’s own folder."
 msgstr "{when}, {agent} runs “{name}” in {folder}, in the project’s own folder."
 
-#: src/features/schedules/summary.ts:60
+#: src/features/schedules/summary.ts:62
 msgid "{when}, {agent} runs “{name}” without a project."
 msgstr "{when}, {agent} runs “{name}” without a project."
 
@@ -3439,6 +3439,14 @@ msgstr "Busiest day"
 #: src/features/pull-requests/components/pr-row.tsx:67
 msgid "by {author} · updated {age}"
 msgstr "by {author} · updated {age}"
+
+#: src/features/schedules/runs.ts:378
+msgid "by its check, exit code {exit}"
+msgstr "by its check, exit code {exit}"
+
+#: src/features/schedules/runs.ts:376
+msgid "by its check, it took too long"
+msgstr "by its check, it took too long"
 
 #: src/features/threads/components/cache-countdown.tsx:47
 msgid "cache {countdown}"
@@ -14393,14 +14401,6 @@ msgstr "Skipped"
 msgid "Skipped ({reason})"
 msgstr "Skipped ({reason})"
 
-#: src/features/schedules/runs.ts:378
-msgid "Skipped by its check: exit code {exit}"
-msgstr "Skipped by its check: exit code {exit}"
-
-#: src/features/schedules/runs.ts:376
-msgid "Skipped by its check: it took too long"
-msgstr "Skipped by its check: it took too long"
-
 #: src/features/agent-hub/components/review-dialog.tsx:121
 msgid "Skipped: {reason}"
 msgstr "Skipped: {reason}"
@@ -16562,7 +16562,7 @@ msgstr "Unstage {name}"
 msgid "Unstage all"
 msgstr "Unstage all"
 
-#: src/features/schedules/summary.ts:56
+#: src/features/schedules/summary.ts:58
 msgid "Untitled"
 msgstr "Untitled"
 
@@ -17203,7 +17203,7 @@ msgstr "When the thread has had no activity for the days below. Checked at launc
 msgid "When you ask in chat."
 msgstr "When you ask in chat."
 
-#: src/features/schedules/summary.ts:59
+#: src/features/schedules/summary.ts:61
 msgid "when you start it"
 msgstr "when you start it"
 

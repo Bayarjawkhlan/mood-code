@@ -484,7 +484,7 @@ const connectClient = (connection: Connection, info: LspServerInfo, transport: T
               failureHandling: 'abort',
               normalizesLineEndings: true
             },
-            fileOperations: { willRename: true, didRename: true },
+            fileOperations: { willRename: true },
             inlayHint: { refreshSupport: true },
             semanticTokens: { refreshSupport: true }
           },
@@ -797,6 +797,19 @@ export const offers = (path: string, capability: Capability) => {
     isEnabled() &&
     connectionsOf(tracked).some(({ client }) => client?.connected && client.serverCapabilities?.[capability])
   )
+}
+
+export const mayServe = (path: string, server: string) =>
+  serversOf(path, languageIdOf(path) ?? 'plaintext', usePlugins.getState().installed).includes(server)
+
+export const isStarting = (path: string) => {
+  const tracked = documents.get(path)
+  if (!tracked) return false
+  const { servers } = useLanguageServers.getState()
+  return connectionsOf(tracked).some(({ server, root, client }) => {
+    const kind = servers[connectionKey(server, root)]?.kind
+    return isMain(server) && (kind === 'starting' || (kind === 'running' && !client?.serverCapabilities))
+  })
 }
 
 export const rootClients = (root: string) =>

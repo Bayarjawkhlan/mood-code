@@ -166,3 +166,10 @@ export const SEMANTIC_MODIFIERS = [
   'documentation',
   'defaultLibrary'
 ] as const
+
+// Moving a file waits this long for what the servers want to change, a start of the server included.
+export const MOVE_ASK_MS = 10_000
+export const MOVE_POLL_MS = 100
+
+// Started for a move when none runs. The others know the whole project only after minutes, or have no answer at all.
+export const STARTED_FOR_MOVES = ['typescript/typescript-language-server']

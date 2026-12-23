@@ -49,6 +49,7 @@ import {
 } from '../utils'
 import { FileIcon } from './file-icon'
 import { TrashDialog } from './trash-dialog'
+import { UpdateImportsDialog } from './update-imports-dialog'
 
 type TreeRowButtonProps = {
   row: TreeRow
@@ -448,15 +449,17 @@ export const FileTree = ({ root, name }: FileTreeProps) => {
     }
   }, [])
 
-  // Keyboard moves can target a row that is not rendered yet; focus it once the scroll brings it in.
-  useEffect(() => {
+  const focusPending = () => {
     const path = pendingFocusRef.current
     if (!path) return
     const element = treeRef.current?.querySelector<HTMLElement>(`[data-path="${CSS.escape(path)}"]`)
     if (!element) return
     pendingFocusRef.current = null
     element.focus({ preventScroll: true })
-  })
+  }
+
+  // Keyboard moves can target a row that is not rendered yet; focus it once the scroll brings it in.
+  useEffect(focusPending)
 
   const rows = useMemo(() => buildTreeRows(root, children, expanded), [root, children, expanded])
   const decorations = useMemo(() => gitDecorations(root, gitFiles ?? []), [root, gitFiles])
@@ -564,6 +567,8 @@ export const FileTree = ({ root, name }: FileTreeProps) => {
 
   const handleRenameDone = (path: string) => {
     pendingFocusRef.current = path
+    // Nothing may render after this, and a later render would take the focus out of another field.
+    focusPending()
   }
 
   const handleStickyClick = (index: number, slot: number) => {
@@ -685,6 +690,7 @@ export const FileTree = ({ root, name }: FileTreeProps) => {
         </ContextMenuContent>
       </ContextMenu>
       <TrashDialog />
+      <UpdateImportsDialog />
     </>
   )
 }

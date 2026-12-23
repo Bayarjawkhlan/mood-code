@@ -1,0 +1,137 @@
+import { plural, t } from '@lingui/core/macro'
+import { toast } from 'sonner'
+import { create } from 'zustand'
+import { unsavedTexts } from '@/features/editor/buffers'
+import { isRemotePath } from '@/features/environments/mirror'
+import { MOVE_ASK_MS } from '@/features/language-server/constants'
+import { importEdits } from '@/features/language-server/move-files'
+import type { FileMove } from '@/features/language-server/move-files'
+import { serverErrorText } from '@/features/language-server/utils'
+import { writeChanges } from '@/features/search/changes'
+import { undoReplacements } from '@/features/search/utils'
+import { useSettings } from '@/features/settings/store'
+import { useLayout } from '@/features/shell/store'
+import { projectRootOf } from '@/features/workspace/utils'
+import { ipc } from '@/lib/ipc'
+import type { EditLabel, PreparedEdits } from '@/lib/ipc'
+import { baseName, isInside, relativeTo } from './paths'
+
+export type ImportAnswer = 'update' | 'leave' | 'cancel'
+
+type ImportQuestion = { moved: string; files: Array<string>; answer: (answer: ImportAnswer) => void }
+
+// The question stays while its dialog fades out.
+export const useImportQuestion = create<{ question: ImportQuestion | null; isOpen: boolean }>(() => ({
+  question: null,
+  isOpen: false
+}))
+
+const ask = (moved: string, files: Array<string>) =>
+  new Promise<ImportAnswer>((resolve) => {
+    const answer = (value: ImportAnswer) => {
+      useImportQuestion.setState({ isOpen: false })
+      resolve(value)
+    }
+    useImportQuestion.setState({ question: { moved, files, answer }, isOpen: true })
+  })
+
+// Long enough that a quick answer shows nothing.
+const BUSY_DELAY_MS = 500
+
+const editsFor = async (root: string, moves: ReadonlyArray<FileMove>, moved: string) => {
+  const over = new AbortController()
+  let busy: string | number | undefined
+  const shown = setTimeout(() => {
+    const action = { label: t`Skip`, onClick: () => over.abort() }
+    busy = toast.loading(t`Looking for imports of ${moved}`, { action })
+  }, BUSY_DELAY_MS)
+  const late = setTimeout(() => {
+    over.abort()
+    toast.info(t`The imports of ${moved} were not looked at: the language server did not answer in time.`)
+  }, MOVE_ASK_MS)
+  try {
+    return await importEdits(root, moves, over.signal)
+  } catch (error) {
+    const reason = serverErrorText(error)
+    toast.error(t`The imports of ${moved} were not looked at: ${reason}`)
+    return null
+  } finally {
+    clearTimeout(shown)
+    clearTimeout(late)
+    if (busy !== undefined) toast.dismiss(busy)
+  }
+}
+
+const prepare = async (root: string, moves: ReadonlyArray<FileMove>, moved: string): Promise<PreparedEdits | null> => {
+  const edit = await editsFor(root, moves, moved)
+  if (!edit || edit.steps.length === 0) return null
+  const renames = moves.map(({ from, to }) => ({ type: 'rename', from, to, ignoreIfExists: false }) as const)
+  const texts = unsavedTexts().filter(({ path }) => isInside(root, path))
+  const prepared = await ipc.editsPrepare(
+    root,
+    [...edit.steps, ...renames],
+    null,
+    texts.map(({ path, text }) => ({ path, text }))
+  )
+  // Only the move itself counts here, and the plain one says best why it cannot be made.
+  return prepared.refused.length > 0 || prepared.files.every((file) => file.locked) ? null : prepared
+}
+
+const labelOf = (root: string, moves: ReadonlyArray<FileMove>): EditLabel => {
+  const [first] = moves
+  if (!first || moves.length > 1) {
+    const count = plural(moves.length, { one: '# item', other: '# items' })
+    return { kind: 'fix', from: t`Move ${count}`, to: '' }
+  }
+  const { from, to } = first
+  const isRenamed = baseName(from) !== baseName(to)
+  return {
+    kind: 'rename',
+    from: isRenamed ? baseName(from) : relativeTo(root, from),
+    to: isRenamed ? baseName(to) : relativeTo(root, to)
+  }
+}
+
+const tell = (root: string, { left, files, undoIds }: Awaited<ReturnType<typeof writeChanges>>) => {
+  if (left.length > 0) {
+    const count = plural(left.length, { one: '# file was left alone.', other: '# files were left alone.' })
+    const action = { label: t`Show`, onClick: () => useLayout.getState().showRightSidebar('search') }
+    toast.warning(t`Not every import was updated. ${count}`, { action })
+    return
+  }
+  const count = plural(files, { one: '# file', other: '# files' })
+  const action = { label: t`Undo`, onClick: () => void undoReplacements(root, undoIds) }
+  toast.success(t`Imports updated in ${count}`, { action })
+}
+
+let isMoving = false
+
+// 'moved' when the items are at their new place with their imports, 'plain' when they still have to be moved.
+export const moveWithImports = async (moves: ReadonlyArray<FileMove>): Promise<'moved' | 'plain' | 'cancelled'> => {
+  const [first] = moves
+  const { updateImportsOnMove } = useSettings.getState()
+  if (!first || updateImportsOnMove === 'never' || isRemotePath(first.from)) return 'plain'
+  const root = projectRootOf(first.from)
+  if (!root || !moves.every(({ from, to }) => isInside(root, from) && isInside(root, to))) return 'plain'
+  if (isMoving) return 'cancelled'
+  isMoving = true
+  try {
+    const others = moves.length - 1
+    const name = baseName(first.from)
+    const moved = others > 0 ? plural(others, { one: `${name} and # more`, other: `${name} and # more` }) : name
+    const prepared = await prepare(root, moves, moved)
+    if (!prepared) return 'plain'
+    if (updateImportsOnMove === 'ask') {
+      const answer = await ask(
+        moved,
+        prepared.files.flatMap(({ path, locked }) => (locked ? [] : [relativeTo(root, path)]))
+      )
+      if (answer !== 'update') return answer === 'leave' ? 'plain' : 'cancelled'
+    }
+    const done = await writeChanges(root, labelOf(root, moves), prepared, {})
+    tell(root, done)
+    return done.moved.length > 0 ? 'moved' : 'plain'
+  } finally {
+    isMoving = false
+  }
+}

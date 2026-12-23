@@ -1,0 +1,86 @@
+import { Text } from '@codemirror/state'
+import { stateOfDoc } from '@/features/editor/buffers'
+import { isInside } from '@/features/files/paths'
+import { ipc } from '@/lib/ipc'
+import { MOVE_POLL_MS, STARTED_FOR_MOVES } from './constants'
+import { matchesFilters } from './file-filters'
+import { uriFromPath } from './protocol'
+import type { FileOperationFilter, LspWorkspaceEdit } from './types'
+import { cancellable, closeDocument, isEnabled, isStarting, mayServe, openDocument, rootClients } from './utils'
+import { isEmptyEdit, joinedEdits, serverEditOf } from './workspace-edit'
+import type { ServerEdit } from './workspace-edit'
+
+export type FileMove = { from: string; to: string; isDir: boolean }
+
+const aborted = (signal: AbortSignal) =>
+  new Promise<null>((resolve) => {
+    if (signal.aborted) resolve(null)
+    else signal.addEventListener('abort', () => resolve(null), { once: true })
+  })
+
+const pause = () => new Promise((resolve) => setTimeout(resolve, MOVE_POLL_MS))
+
+// The TypeScript server knows only the projects of open files, so one file of each move is open while it is asked.
+const openForMove = async (root: string, moves: ReadonlyArray<FileMove>) => {
+  const served = (path: string) => STARTED_FOR_MOVES.some((server) => mayServe(path, server))
+  let all: ReadonlyArray<string> | null = null
+  const paths: Array<string> = []
+  for (const { from, isDir } of moves) {
+    if (isDir) all ??= await ipc.listFiles(root)
+    const path = isDir
+      ? all?.map((file) => `${root}/${file}`).find((file) => isInside(from, file) && served(file))
+      : from
+    if (path !== undefined && served(path) && !paths.includes(path)) paths.push(path)
+  }
+  const opened: Array<string> = []
+  for (const path of paths) {
+    if (stateOfDoc(path)) continue
+    const read = await ipc.readFile(path)
+    if (read.type !== 'text' || stateOfDoc(path)) continue
+    openDocument(path, Text.of(read.text.split('\n')))
+    opened.push(path)
+  }
+  return {
+    paths,
+    close: () => {
+      for (const path of opened) if (!stateOfDoc(path)) closeDocument(path)
+    }
+  }
+}
+
+const willRenameFilters = (client: ReturnType<typeof rootClients>[number]['client']) => {
+  const operations = client.serverCapabilities?.workspace?.fileOperations
+  return (operations?.willRename?.filters ?? []) as ReadonlyArray<FileOperationFilter>
+}
+
+const askServers = async (root: string, moves: ReadonlyArray<FileMove>, signal: AbortSignal) => {
+  const asked = rootClients(root).flatMap(({ client }) => {
+    const filters = willRenameFilters(client)
+    const own = moves.filter(({ from, isDir }) => matchesFilters(filters, from, isDir))
+    if (own.length === 0) return []
+    client.sync()
+    const files = own.map(({ from, to }) => ({ oldUri: uriFromPath(from), newUri: uriFromPath(to) }))
+    const { promise, cancel } = cancellable<LspWorkspaceEdit | null>(client, 'workspace/willRenameFiles', { files })
+    signal.addEventListener('abort', cancel, { once: true })
+    return [promise]
+  })
+  const answers = await Promise.allSettled(asked)
+  const failed = answers.find((answer) => answer.status === 'rejected')
+  if (failed && answers.every(({ status }) => status === 'rejected')) throw failed.reason
+  const edits = answers.map((answer) => serverEditOf(answer.status === 'fulfilled' ? answer.value : null))
+  return joinedEdits(edits.filter((edit) => !isEmptyEdit(edit)))
+}
+
+const work = async (root: string, moves: ReadonlyArray<FileMove>, signal: AbortSignal): Promise<ServerEdit | null> => {
+  const { paths, close } = await openForMove(root, moves)
+  try {
+    while (!signal.aborted && paths.some((path) => isStarting(path))) await pause()
+    return signal.aborted ? null : await askServers(root, moves, signal)
+  } finally {
+    close()
+  }
+}
+
+// What has to change in other files for the move, or null when nobody waited for the answer.
+export const importEdits = (root: string, moves: ReadonlyArray<FileMove>, signal: AbortSignal) =>
+  isEnabled() ? Promise.race([work(root, moves, signal), aborted(signal)]) : Promise.resolve(null)

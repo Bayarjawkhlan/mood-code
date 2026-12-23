@@ -169,3 +169,8 @@ export type LspInlayHint = {
 export type LspSemanticTokens = { data: Array<number> }
 
 export type LspSemanticLegend = { tokenTypes: Array<string>; tokenModifiers: Array<string> }
+
+export type FileOperationFilter = {
+  scheme?: string
+  pattern: { glob: string; matches?: 'file' | 'folder'; options?: { ignoreCase?: boolean } }
+}

@@ -24,6 +24,7 @@ import { copyToClipboard } from '@/features/sidebar/utils'
 import { commandTabKey, newTerminal } from '@/features/terminal/utils'
 import type { DirEntry, GitFile, MovedPath } from '@/lib/ipc'
 import { FOLDER_CHANGE_PRIORITY, MAX_STICKY_ROWS, ROW_HEIGHT, STICKY_MAX_SHARE } from './constants'
+import { moveWithImports } from './import-moves'
 import { followMoves } from './moves'
 import { baseName, isInside, joinPath, parentFolder, relativeTo } from './paths'
 import { useFiles } from './store'
@@ -295,8 +296,15 @@ export const pasteInto = async (item: TreeItem) => {
   }
   try {
     if (clipboard.mode === 'cut') {
-      const moves = await transferAt(clipboard.paths, folder, 'move')
-      followMoves(moves)
+      const planned = clipboard.paths.map((from) => ({
+        from,
+        to: joinPath(folder, baseName(from)),
+        isDir: entryAt(from)?.isDir === true
+      }))
+      const outcome = await moveWithImports(planned)
+      if (outcome === 'cancelled') return
+      const moves = outcome === 'moved' ? planned : await transferAt(clipboard.paths, folder, 'move')
+      if (outcome === 'plain') followMoves(moves)
       files.setClipboard(null)
       selectPaste(item.root, folder, moves)
     } else {
@@ -317,14 +325,21 @@ export const startRename = (item: TreeItem) => {
 
 // Resolves to an error message for the name field, or null once the item has its new name.
 export const renameItem = async (path: string, name: string): Promise<string | null> => {
-  let renamed: string
+  const files = useFiles.getState()
+  let renamed = joinPath(parentFolder(path), name)
   try {
-    renamed = await renameAt(path, name)
+    const outcome = await moveWithImports([{ from: path, to: renamed, isDir: entryAt(path)?.isDir === true }])
+    if (outcome === 'cancelled') {
+      files.setRenaming(null)
+      return null
+    }
+    if (outcome === 'plain') {
+      renamed = await renameAt(path, name)
+      followMoves([{ from: path, to: renamed }])
+    }
   } catch (error) {
     return errorText(error)
   }
-  followMoves([{ from: path, to: renamed }])
-  const files = useFiles.getState()
   files.setRenaming(null)
   selectPath(renamed)
   await files.refreshLoaded()

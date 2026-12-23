@@ -44,17 +44,14 @@ export const tickedEdits = ({ files, edits }: PreparedEdits, ticks: Ticks) =>
   })
 
 // Everything goes through the engine that replaces in files, which writes, keeps the undo and says what it left out.
-export const writeChanges = async (
-  root: string,
-  label: EditLabel,
-  { files, ops }: { files: PreparedEdits['edits']; ops: PreparedEdits['ops'] }
-) => {
+export const writeChanges = async (root: string, label: EditLabel, prepared: PreparedEdits, ticks: Ticks) => {
+  const locked = prepared.files.flatMap(({ path, locked: reason }) => (reason ? [{ path, reason }] : []))
   const unsaved = unsavedIn(root)
   const report = await ipc.editsApply(
     root,
     label,
-    files,
-    ops,
+    tickedEdits(prepared, ticks),
+    prepared.ops,
     unsaved.map(({ path, text }) => ({ path, text }))
   )
   const missed = applyOpenEdits(report.open, unsaved)
@@ -66,7 +63,7 @@ export const writeChanges = async (
   const matches =
     report.written.reduce((total, file) => total + file.changes, 0) +
     open.reduce((total, file) => total + file.edits.length, 0)
-  const left = [...report.left, ...missed]
+  const left = [...report.left, ...missed, ...locked]
   const count = (report.moved?.length ?? 0) + (report.created?.length ?? 0) + (report.deleted?.length ?? 0)
   useSearch.setState({
     report: {
@@ -81,23 +78,22 @@ export const writeChanges = async (
   })
   const paths = [...report.written, ...open, ...left].map((file) => file.path)
   await refreshAfter(root, [...paths, ...(report.created ?? []), ...(report.deleted ?? [])])
-  return { left, matches }
+  return {
+    left,
+    files: report.written.length + open.length,
+    moved: report.moved ?? [],
+    undoIds: report.id === null ? [] : [report.id]
+  }
 }
 
 export const applyChanges = async () => {
   const { changes } = useSearch.getState()
   if (!changes || !canApply(changes)) return
   const { root, label, prepared, ticks } = changes
-  const locked = prepared.files.flatMap(({ path, locked: reason }) => (reason ? [{ path, reason }] : []))
   useSearch.setState({ changes: { ...changes, isWriting: true } })
   try {
-    await writeChanges(root, label, { files: tickedEdits(prepared, ticks), ops: prepared.ops })
-    useSearch.setState(({ report }) => ({
-      changes: null,
-      ...(report?.kind === 'changed' && {
-        report: { ...report, report: { ...report.report, left: [...report.report.left, ...locked] } }
-      })
-    }))
+    await writeChanges(root, label, prepared, ticks)
+    useSearch.setState({ changes: null })
     const { activePath } = useEditor.getState()
     if (activePath) focusDoc(activePath)
   } catch (error) {

@@ -122,10 +122,12 @@ export const HomeTriggers = ({ bot, now }: { bot: Bot; now: number }) => {
                       ) : next === null ? (
                         bot.paused ? (
                           <Trans>{when} · paused with the bot</Trans>
-                        ) : trigger.enabled && trigger.when.type === 'github' ? (
+                        ) : !trigger.enabled ? (
+                          <Trans>{when} · off</Trans>
+                        ) : trigger.when.type === 'github' ? (
                           <Trans>{when} · watching</Trans>
                         ) : (
-                          <Trans>{when} · off</Trans>
+                          when
                         )
                       ) : (
                         <Trans>

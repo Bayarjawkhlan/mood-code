@@ -15,7 +15,7 @@ msgstr " and "
 msgid " or "
 msgstr " or "
 
-#: src/features/bots/components/trigger-editor.tsx:497
+#: src/features/bots/components/trigger-editor.tsx:499
 msgid ", ran late"
 msgstr ", ran late"
 
@@ -1576,11 +1576,11 @@ msgstr "{using} of {of} agents"
 msgid "{verb}: the agent asks first"
 msgstr "{verb}: the agent asks first"
 
-#: src/features/bots/components/home-side.tsx:131
+#: src/features/bots/components/home-side.tsx:133
 msgid "{when} · next {next}"
 msgstr "{when} · next {next}"
 
-#: src/features/bots/components/home-side.tsx:128
+#: src/features/bots/components/home-side.tsx:126
 msgid "{when} · off"
 msgstr "{when} · off"
 
@@ -1588,7 +1588,7 @@ msgstr "{when} · off"
 msgid "{when} · paused with the bot"
 msgstr "{when} · paused with the bot"
 
-#: src/features/bots/components/home-side.tsx:126
+#: src/features/bots/components/home-side.tsx:128
 msgid "{when} · watching"
 msgstr "{when} · watching"
 
@@ -3164,7 +3164,7 @@ msgstr "All templates"
 msgid "All threads in {branch} are settled"
 msgstr "All threads in {branch} are settled"
 
-#: src/features/bots/components/home-side.tsx:160
+#: src/features/bots/components/home-side.tsx:162
 msgid "All triggers"
 msgstr "All triggers"
 
@@ -4126,7 +4126,7 @@ msgstr "Calls the listener with the new context, or with `{THEME_VALUE}` of the 
 msgid "Calm"
 msgstr "Calm"
 
-#: src/features/bots/components/home-side.tsx:146
+#: src/features/bots/components/home-side.tsx:148
 msgid "Came with the bot and still off. Nothing runs before you save it."
 msgstr "Came with the bot and still off. Nothing runs before you save it."
 
@@ -14617,7 +14617,7 @@ msgstr "Remote link"
 
 #: src/features/bots/components/bot-access.tsx:246
 #: src/features/bots/components/bot-soul.tsx:359
-#: src/features/bots/components/home-side.tsx:182
+#: src/features/bots/components/home-side.tsx:184
 #: src/features/environments/components/environments-section.tsx:142
 #: src/features/environments/components/environments-section.tsx:186
 #: src/features/plugins/components/plugin-detail-dialog.tsx:126
@@ -14664,7 +14664,7 @@ msgstr "Remove {login}"
 msgid "Remove {modelName} from favorites"
 msgstr "Remove {modelName} from favorites"
 
-#: src/features/bots/components/home-side.tsx:185
+#: src/features/bots/components/home-side.tsx:187
 #: src/features/composer/components/image-thumbnails.tsx:41
 #: src/features/settings/components/fallback-chain-editor.tsx:155
 msgid "Remove {name}"
@@ -17664,7 +17664,7 @@ msgstr "terraform fmt, terraform-ls for errors and hovers, and TFLint on save."
 
 #: src/features/agent-hub/components/hook-form.tsx:154
 #: src/features/bots/components/trigger-editor.tsx:379
-#: src/features/bots/components/trigger-editor.tsx:493
+#: src/features/bots/components/trigger-editor.tsx:495
 #: src/features/scripts/constants.ts:6
 #: src/features/settings/components/microphone-select.tsx:119
 msgid "Test"
@@ -19125,7 +19125,7 @@ msgid "Turn off this hook"
 msgstr "Turn off this hook"
 
 #: src/features/bots/components/bot-triggers.tsx:168
-#: src/features/bots/components/home-side.tsx:179
+#: src/features/bots/components/home-side.tsx:181
 msgid "Turn on {name}"
 msgstr "Turn on {name}"
 
@@ -19153,7 +19153,7 @@ msgstr "Turn on Mood Code memory to keep notes about you and your projects that 
 msgid "Turn on this hook"
 msgstr "Turn on this hook"
 
-#: src/features/bots/components/home-side.tsx:180
+#: src/features/bots/components/home-side.tsx:182
 msgid "Turn on…"
 msgstr "Turn on…"
 

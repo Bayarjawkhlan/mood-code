@@ -471,7 +471,9 @@ type RunRowProps = { run: TriggerRun; now: number; onOpen: (threadId: string) =>
 const RunRow = ({ run, now, onOpen }: RunRowProps) => {
   const { threadId } = run
   const cost = run.costUsd === null ? null : formatCost(run.costUsd)
-  const facts = [run.detail, run.reason, cost].filter((fact) => fact !== null).join(' · ')
+  // The label of a skipped run gives its reason already.
+  const reason = run.status === 'skipped' ? null : run.reason
+  const facts = [run.detail, reason, cost].filter((fact) => fact !== null).join(' · ')
   return (
     <li className='flex flex-col justify-center gap-0.5 border-b border-line py-1.5 text-[12.5px]'>
       <div className='flex items-center gap-2.5'>

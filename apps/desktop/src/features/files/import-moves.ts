@@ -1,11 +1,11 @@
 import { plural, t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { create } from 'zustand'
-import { unsavedTexts } from '@/features/editor/buffers'
 import { isRemotePath } from '@/features/environments/mirror'
 import { MOVE_ASK_MS } from '@/features/language-server/constants'
 import { importEdits } from '@/features/language-server/move-files'
 import type { FileMove } from '@/features/language-server/move-files'
+import { prepareEdits } from '@/features/language-server/prepare'
 import { serverErrorText } from '@/features/language-server/utils'
 import { writeChanges } from '@/features/search/changes'
 import { tickedIn } from '@/features/search/results'
@@ -13,7 +13,6 @@ import { undoReplacements } from '@/features/search/utils'
 import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { projectRootOf } from '@/features/workspace/utils'
-import { ipc } from '@/lib/ipc'
 import type { EditLabel, PreparedEdits, SearchFile } from '@/lib/ipc'
 import { baseName, isInside, relativeTo } from './paths'
 
@@ -76,13 +75,7 @@ const prepare = async (root: string, moves: ReadonlyArray<FileMove>, moved: stri
   const steps = answer.edit.steps.filter((step) => step.type !== 'edit' || !skipped.includes(step.path))
   if (steps.length === 0) return { prepared: null, skipped }
   const renames = moves.map(({ from, to }) => ({ type: 'rename', from, to, ignoreIfExists: false }) as const)
-  const texts = unsavedTexts().filter(({ path }) => isInside(root, path))
-  const prepared = await ipc.editsPrepare(
-    root,
-    [...steps, ...renames],
-    null,
-    texts.map(({ path, text }) => ({ path, text }))
-  )
+  const prepared = await prepareEdits(root, [...steps, ...renames], null)
   // Only the move itself counts here, and the plain one says best why it cannot be made.
   const left = prepared.files.filter((file) => !isUpdated(file))
   const canUpdate = prepared.refused.length === 0 && left.length < prepared.files.length

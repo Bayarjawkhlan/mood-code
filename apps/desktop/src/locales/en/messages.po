@@ -251,7 +251,7 @@ msgid "{0, plural, one {# hour} other {# hours}}"
 msgstr "{0, plural, one {# hour} other {# hours}}"
 
 #. placeholder {0}: moves.length
-#: src/features/files/import-moves.ts:97
+#: src/features/files/import-moves.ts:90
 msgid "{0, plural, one {# item} other {# items}}"
 msgstr "{0, plural, one {# item} other {# items}}"
 
@@ -1356,7 +1356,7 @@ msgstr "{files, plural, one {# changed file} other {# changed files}} not merged
 msgid "{files, plural, one {# file changed} other {# files changed}}"
 msgstr "{files, plural, one {# file changed} other {# files changed}}"
 
-#: src/features/files/import-moves.ts:126
+#: src/features/files/import-moves.ts:119
 #: src/features/search/utils.ts:540
 msgid "{files, plural, one {# file} other {# files}}"
 msgstr "{files, plural, one {# file} other {# files}}"
@@ -1677,7 +1677,7 @@ msgstr "{models, plural, one {Ready · # model} other {Ready · # models}}"
 msgid "{months}mo ago"
 msgstr "{months}mo ago"
 
-#: src/features/files/import-moves.ts:114
+#: src/features/files/import-moves.ts:107
 msgid "{more, plural, one {{names} and # more} other {{names} and # more}}"
 msgstr "{more, plural, one {{names} and # more} other {{names} and # more}}"
 
@@ -2036,7 +2036,7 @@ msgstr "{other}, read-only"
 msgid "{others, plural, one {“{name}” and # other project have no check command yet, so their jobs come back without one having run.} other {“{name}” and # other projects have no check command yet, so their jobs come back without one having run.}}"
 msgstr "{others, plural, one {“{name}” and # other project have no check command yet, so their jobs come back without one having run.} other {“{name}” and # other projects have no check command yet, so their jobs come back without one having run.}}"
 
-#: src/features/files/import-moves.ts:148
+#: src/features/files/import-moves.ts:141
 msgid "{others, plural, one {{name} and # more} other {{name} and # more}}"
 msgstr "{others, plural, one {{name} and # more} other {{name} and # more}}"
 
@@ -4666,7 +4666,7 @@ msgstr "Another app may be using it. Close that app or pick another microphone i
 msgid "another command"
 msgstr "another command"
 
-#: src/features/files/import-moves.ts:141
+#: src/features/files/import-moves.ts:134
 msgid "Another file is still being moved. Try again in a moment."
 msgstr "Another file is still being moved. Try again in a moment."
 
@@ -12272,7 +12272,7 @@ msgstr "Imported from {label}. The next prompt starts a new session with this hi
 msgid "Imported from T3 Code"
 msgstr "Imported from T3 Code"
 
-#: src/features/files/import-moves.ts:128
+#: src/features/files/import-moves.ts:121
 msgid "Imports updated in {count}"
 msgstr "Imports updated in {count}"
 
@@ -14284,7 +14284,7 @@ msgstr "Looking around now"
 msgid "Looking for devices…"
 msgstr "Looking for devices…"
 
-#: src/features/files/import-moves.ts:47
+#: src/features/files/import-moves.ts:46
 msgid "Looking for imports of {moved}"
 msgstr "Looking for imports of {moved}"
 
@@ -15199,7 +15199,7 @@ msgstr "MOVE"
 msgid "Move “{name}” to the Trash?"
 msgstr "Move “{name}” to the Trash?"
 
-#: src/features/files/import-moves.ts:98
+#: src/features/files/import-moves.ts:91
 msgid "Move {count}"
 msgstr "Move {count}"
 
@@ -21912,7 +21912,7 @@ msgstr "Shortcuts"
 #: src/features/agent-hub/components/mcp-table.tsx:59
 #: src/features/bots/components/bot-chat.tsx:94
 #: src/features/bots/components/part-choice.tsx:54
-#: src/features/files/import-moves.ts:120
+#: src/features/files/import-moves.ts:113
 #: src/features/memory/components/graph-settings.tsx:47
 #: src/features/plugins/components/plugins-toolbar.tsx:52
 #: src/features/previews/components/thread-page.tsx:97
@@ -22412,7 +22412,7 @@ msgstr "Skills from GitHub, skills.sh, or a link to a SKILL.md or .zip file."
 msgid "Skills, instructions, hooks and MCPs"
 msgstr "Skills, instructions, hooks and MCPs"
 
-#: src/features/files/import-moves.ts:46
+#: src/features/files/import-moves.ts:45
 msgid "Skip"
 msgstr "Skip"
 
@@ -24380,15 +24380,15 @@ msgstr "The icon theme’s JSON file."
 msgid "The imports are in order already."
 msgstr "The imports are in order already."
 
-#: src/features/files/import-moves.ts:121
+#: src/features/files/import-moves.ts:114
 msgid "The imports in {names} were left alone."
 msgstr "The imports in {names} were left alone."
 
-#: src/features/files/import-moves.ts:57
+#: src/features/files/import-moves.ts:56
 msgid "The imports of {moved} were not looked at: {reason}"
 msgstr "The imports of {moved} were not looked at: {reason}"
 
-#: src/features/files/import-moves.ts:51
+#: src/features/files/import-moves.ts:50
 msgid "The imports of {moved} were not looked at: the language server did not answer in time."
 msgstr "The imports of {moved} were not looked at: the language server did not answer in time."
 
@@ -24477,7 +24477,7 @@ msgstr "The language server stopped with exit code {code}."
 msgid "The language server stopped."
 msgstr "The language server stopped."
 
-#: src/features/language-server/apply.ts:48
+#: src/features/language-server/apply.ts:43
 msgid "The language server’s change does not fit the text."
 msgstr "The language server’s change does not fit the text."
 
@@ -24558,7 +24558,7 @@ msgstr "The most anyone else gets once others can ask. Supervised asks you befor
 msgid "The most it runs with. Your own pushes, pull requests and releases get all of it, your comments only Supervised, and events from others at most {othersAccess}. Approvals go to Home and your Inbox."
 msgstr "The most it runs with. Your own pushes, pull requests and releases get all of it, your comments only Supervised, and events from others at most {othersAccess}. Approvals go to Home and your Inbox."
 
-#: src/features/files/import-moves.ts:167
+#: src/features/files/import-moves.ts:160
 msgid "The move did not work, so its imports were changed back."
 msgstr "The move did not work, so its imports were changed back."
 
@@ -25309,7 +25309,7 @@ msgstr "This file is not UTF-8 text. Stage it as a whole in the Git tab."
 #: src/features/editor/buffers.ts:671
 #: src/features/git-editor/actions.ts:162
 #: src/features/git-editor/conflict-marks.ts:25
-#: src/features/language-server/apply.ts:63
+#: src/features/language-server/apply.ts:58
 #: src/features/language-server/quick-fix.tsx:42
 #: src/features/language-server/quick-fix.tsx:72
 #: src/features/language-server/rename.tsx:106
@@ -26216,7 +26216,7 @@ msgstr "Underline"
 
 #: src/features/agent-hub/utils.ts:120
 #: src/features/bots/components/board-row.tsx:263
-#: src/features/files/import-moves.ts:127
+#: src/features/files/import-moves.ts:120
 #: src/features/git/undo.ts:36
 #: src/features/jobs/components/land-bar.tsx:179
 #: src/features/jobs/components/recipes-dialog.tsx:76

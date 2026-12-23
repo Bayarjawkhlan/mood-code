@@ -12,6 +12,7 @@ const GEN = '/shop/gen.ts'
 const MOVE = { from: '/shop/utils.ts', to: '/shop/tools.ts', isDir: false }
 
 let open = new Map<string, Text>()
+let unsaved: Array<{ path: string; text: string }> = []
 let answers: Array<Promise<unknown>> = []
 let asked = 0
 let marked: Record<string, Partial<SearchFile>> = {}
@@ -63,7 +64,7 @@ vi.mock('./moves', () => ({ followMoves: () => {} }))
 vi.mock('@/features/editor/buffers', () => ({
   focusDoc: () => {},
   stateOfDoc: () => null,
-  unsavedTexts: () => [...open].map(([path, text]) => ({ path, text: text.toString() }))
+  unsavedTexts: () => unsaved
 }))
 vi.mock('@/features/search/utils', () => ({
   undoReplacements: undo,
@@ -121,6 +122,7 @@ describe('moving a file with its imports', () => {
     answers = []
     asked = 0
     marked = {}
+    unsaved = []
     report = {}
     updateImportsOnMove = 'always'
   })
@@ -241,5 +243,20 @@ describe('moving a file with its imports', () => {
     expect(toast.info).toHaveBeenCalledTimes(1)
     first.answer(null)
     expect(await moving).toBe('plain')
+  })
+
+  it('leaves unsaved text alone that no server has, as in a diff, and names it', async () => {
+    unsaved = [{ path: APP, text: 'a line more\nimport' }]
+    answers = [Promise.resolve(editsOf(APP, GEN))]
+    expect(await moveWithImports([MOVE])).toBe('moved')
+    expect(editsApply.mock.lastCall?.[2].map(({ path }) => path)).toEqual([GEN])
+    expect(textsOf(toast.warning)).toEqual(['The imports in app.ts were left alone.'])
+  })
+
+  it('updates the unsaved text of a tab, which the server has', async () => {
+    unsaved = [{ path: APP, text: 'import' }]
+    answers = [Promise.resolve(editsOf(APP))]
+    expect(await moveWithImports([MOVE])).toBe('moved')
+    expect(editsApply.mock.lastCall?.[2].map(({ path }) => path)).toEqual([APP])
   })
 })

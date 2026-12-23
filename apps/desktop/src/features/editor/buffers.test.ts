@@ -293,7 +293,7 @@ describe('a diff whose file moves while it is saved', () => {
     useSettings.setState({ formatOnSave: true })
     const [id, to] = [`diff:${PATH}`, '/p/moved.ts']
     const versions = { original: '', modified: { text: BASE, format: LF, version: versionOf(PATH) ?? '' } }
-    vi.spyOn(ipc, 'gitFileVersions').mockResolvedValue(versions as never)
+    vi.spyOn(ipc, 'gitFileVersions').mockResolvedValue(versions)
     useEditor.getState().openDiff('/p', 'a.ts')
     const doc = Text.of(['mine'])
     const saved = Text.of(BASE.split('\n'))

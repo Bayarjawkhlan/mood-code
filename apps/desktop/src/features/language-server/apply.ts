@@ -1,12 +1,12 @@
 import { ChangeSet } from '@codemirror/state'
 import type { Text } from '@codemirror/state'
 import { t } from '@lingui/core/macro'
-import { editUnchangedDoc, stateOfDoc, unsavedTexts } from '@/features/editor/buffers'
-import { isInside } from '@/features/files/paths'
+import { editUnchangedDoc, stateOfDoc } from '@/features/editor/buffers'
 import { showChanges } from '@/features/search/changes'
 import { ipc } from '@/lib/ipc'
-import type { EditLabel, OpenText, PreparedEdits } from '@/lib/ipc'
+import type { EditLabel, PreparedEdits } from '@/lib/ipc'
 import { withImportEdits } from './move-files'
+import { prepareEdits } from './prepare'
 import { stalePaths } from './stale'
 import { isEmptyEdit, onlyPath } from './workspace-edit'
 import type { ServerEdit } from './workspace-edit'
@@ -28,11 +28,6 @@ export type EditRequest = {
 export type EditOutcome = 'applied' | 'shown' | 'nothing' | 'elsewhere'
 
 const staleText = () => t`The text changed while the language server was working. Try again.`
-
-const unsavedUnder = (root: string): Array<OpenText> =>
-  unsavedTexts()
-    .filter(({ path }) => isInside(root, path))
-    .map(({ path, text }) => ({ path, text }))
 
 const isHere = ({ files, edits, ops, refused }: PreparedEdits, path: string) =>
   ops.length === 0 && refused.length === 0 && files.length === 1 && edits.length === 1 && edits[0]?.path === path
@@ -63,7 +58,7 @@ export const applyServerEdit = async (answer: ServerEdit, request: EditRequest):
   if (stateOfDoc(path)?.readOnly && onlyPath(edit) === path) throw new Error(t`This file is open for reading only.`)
   if (doc && onlyPath(edit) === path) return applyHere(edit, request, doc)
   if (request.isQuiet) return 'elsewhere'
-  const prepared = await ipc.editsPrepare(root, edit.steps, nameOf(label), unsavedUnder(root))
+  const prepared = await prepareEdits(root, edit.steps, nameOf(label))
   // The server may know the project by another path, so only now it is sure that this file is all there is.
   if (doc && isHere(prepared, path)) return applyHere(edit, request, doc)
   if (request.signal?.aborted) return 'nothing'

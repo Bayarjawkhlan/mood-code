@@ -110,6 +110,7 @@ type Entry = { id: string; index: number; rank: number } & (
 )
 
 const PAGE_ROWS = 8
+const LIST_PADDING_PX = 4
 
 const FindPanel = ({
   chatId,
@@ -227,7 +228,7 @@ const FindPanel = ({
     const list = listRef.current
     if (!list || !pickedEntry) return
     const top = rows.topOf(picked)
-    const bottom = top + (scope === 'messages' ? pickedHeight : rowHeight)
+    const bottom = top + (scope === 'messages' ? pickedHeight : rowHeight) + 2 * LIST_PADDING_PX
     const isFirst = lastPicked.current === null
     lastPicked.current = pickedEntry.id
     if (isFirst) list.scrollTop = (top + bottom - list.clientHeight) / 2
@@ -421,7 +422,7 @@ const FindPanel = ({
             <EmptyText scope={scope} hasQuery={words.length > 0} hasMessages={messages.length > 0} />
           </p>
         ) : (
-          <div className='relative' style={{ height: rows.height }}>
+          <div className='relative' style={{ height: rows.height, marginBlock: LIST_PADDING_PX }}>
             {entries.slice(rows.from, rows.to).map((entry, offset) => {
               const index = rows.from + offset
               const isPicked = index === picked

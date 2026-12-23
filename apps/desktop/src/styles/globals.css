@@ -6,6 +6,16 @@
 
 @custom-variant dark (&:is(.dark *));
 
+/* Replaces the built-in variant, so the Motion setting counts like the system's. */
+@custom-variant motion-reduce {
+  @media (prefers-reduced-motion: reduce) {
+    @slot;
+  }
+  [data-motion='reduced'] & {
+    @slot;
+  }
+}
+
 @theme inline {
   --font-mono: var(--code-font-family);
   --font-heading: var(--font-sans);
@@ -76,6 +86,9 @@
   /* Mirrors DEFAULT_INTERFACE_FONT in features/settings/constants.ts; the Interface font setting overrides it. */
   --ui-font-family: 'IBM Plex Sans', sans-serif;
   --chat-width: 760px;
+  --chat-code-white-space: pre;
+  /* The Terminal font setting overrides it. */
+  --terminal-font-family: var(--code-font-family);
   /* The Diff colors setting; Blue & orange uses GitHub's colorblind pair, light-dark() follows each theme's scheme. */
   --diff-blue: light-dark(#0969da, #4493f8);
   --diff-orange: light-dark(#bc4c00, #db6d28);
@@ -101,6 +114,13 @@
 :root[data-diff-colors='blueOrange'] {
   --diff-added: var(--diff-blue);
   --diff-deleted: var(--diff-orange);
+}
+
+/* Unlayered on purpose: it must beat the utilities that animate. */
+:root[data-motion='reduced'] :is(*, *::before, *::after) {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
 }
 
 @layer base {
@@ -307,6 +327,8 @@
   }
   & pre {
     @apply rounded border border-line bg-panel;
+    white-space: var(--chat-code-white-space);
+    overflow-wrap: anywhere;
     padding: 0.75em 0.9em;
     font-size: 0.8125em;
     line-height: 1.55;

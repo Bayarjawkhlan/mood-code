@@ -13,13 +13,15 @@ import { HeldReports } from '@/features/orchestration/components/held-reports'
 import { SubThreadDock } from '@/features/orchestration/components/sub-thread-dock'
 import { KeepPlaceContext, keepPlace } from '@/features/previews/keep-place'
 import type { KeepPlace } from '@/features/previews/keep-place'
+import { useSettings } from '@/features/settings/store'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { UserItem } from '@/features/workspace/types'
 import { cn } from '@/lib/utils'
 import { LEDGER_COLUMN } from '../constants'
+import { openingTop, rememberPlace } from '../open-at'
 import { FindChatContext } from '../reveal'
-import { endScrollJump, isInJump, isStuckAfterScroll } from '../stick'
+import { endScrollJump, isInJump, isStuckAfterScroll, scrollToTop } from '../stick'
 import { useHasPendingRequest, useRewind } from '../store'
 import {
   changeChoice,
@@ -103,6 +105,20 @@ export const ThreadChat = ({
   const foldAnchor = useRef<number | null>(null)
   const hadRequest = useRef(hasRequest)
 
+  // Before the effect below, which follows the end unless this leaves it.
+  useLayoutEffect(() => {
+    const element = scrollRef.current
+    if (!element) return
+    const top = openingTop(threadId, element, useSettings.getState().openThreadAt)
+    const isAbove = top !== null && top < element.scrollHeight - element.clientHeight - 1
+    if (isAbove) scrollToTop(element, top, 'instant')
+    stickToBottom.current = !isAbove
+    return () => {
+      rememberPlace(threadId, element, stickToBottom.current)
+      endScrollJump(element)
+    }
+  }, [threadId])
+
   const shownItems = useMemo(() => (items ? itemsOfTurns(items, turnFilter) : []), [items, turnFilter])
   const lastItem = items?.at(-1)
   const scrollSignal = `${items?.length}:${lastItem?.kind === 'assistant' ? lastItem.text.length : 0}`
@@ -152,10 +168,11 @@ export const ThreadChat = ({
     stickToBottom.current = false
   }
 
-  const handleSubmit = (submission: ComposerSubmission) => {
+  const handleSubmit = (submission: ComposerSubmission, isOtherWay: boolean) => {
     stickToBottom.current = true
     if (scrollRef.current) endScrollJump(scrollRef.current)
-    return submitPrompt(threadId, submission)
+    const sendsNow = useSettings.getState().enterWhileWorking === 'now'
+    return submitPrompt(threadId, submission, sendsNow !== isOtherWay)
   }
 
   const handleRewindConfirm = async (restoreFiles: boolean) => {

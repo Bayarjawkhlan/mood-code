@@ -49,7 +49,7 @@ type ThreadComposerProps = {
   className?: string
   onChoiceChange: (choice: ModelChoice) => void
   onStartNewThread?: (choice: ModelChoice) => void
-  onSubmit: (submission: ComposerSubmission) => boolean
+  onSubmit: (submission: ComposerSubmission, isOtherWay: boolean) => boolean
   onStop?: () => void
 }
 
@@ -84,6 +84,9 @@ export const ThreadComposer = ({
 
   const sendKey = useSettings((state) => (state.sendWith === 'enter' ? 'Enter' : '⌘Enter'))
 
+  // Another computer keeps its own queue, so a message there always waits.
+  const sendsNow = useSettings((state) => state.enterWhileWorking === 'now') && environmentId === undefined
+
   const cliCommands = useCatalogCommands(choice.instanceId, environmentId === undefined)
   const pluginPrompts = usePluginPrompts()
   const dictation = useDictation()
@@ -108,12 +111,15 @@ export const ThreadComposer = ({
     ...cliCommands,
     ...pluginPrompts
   ]
-  const handleSubmit = (submission: ComposerSubmission) => {
+  const handleSubmit = (submission: ComposerSubmission, isOtherWay: boolean) => {
     if (isLocal && takeJobCommand(submission, projectOfThread(threadId))) return true
     const hasTools = (threadProvider ?? choiceProvider(choice)) !== 'opencode' && !runsOn
-    return (isLocal && takeAutomate(submission.text, hasTools, projectPath)) || onSubmit(submission)
+    return (isLocal && takeAutomate(submission.text, hasTools, projectPath)) || onSubmit(submission, isOtherWay)
   }
 
+  const runningPlaceholder = sendsNow
+    ? t`${sendKey} stops the turn and sends right away`
+    : t`Queue a follow-up. ${sendKey} adds it to the list`
   const listFiles = projectPath ? () => ipc.listFiles(projectPath) : undefined
   const remoteName = remoteEnvironment?.name ?? t`Other computer`
   return (
@@ -127,7 +133,8 @@ export const ThreadComposer = ({
           draftKey={threadId}
           commands={commands}
           listFiles={listFiles}
-          placeholder={isRunning ? t`Queue a follow-up. ${sendKey} adds it to the list` : placeholder}
+          placeholder={isRunning ? runningPlaceholder : placeholder}
+          sendsNow={sendsNow}
           isHidden={isHidden}
           dictationState={dictation.state}
           dictationProgress={dictation.progress}

@@ -33,7 +33,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   Settle, drag to a split, right-click for the thread menu, hover card for details) and collapsible **Snoozed** and
   **Settled** groups; threads without a project close the list. Threads that share a checkout sit under a foldable
   **branch row** (branch, thread count, one ring for the most urgent thread, + for a new thread there; right-click for
-  Open in terminal, Copy branch name, Settle all threads and Remove worktree…); Settings → Threads → Group threads by
+  Open in terminal, Copy branch name, Settle all threads and Remove worktree…); Settings → Sidebar → Group threads by
   worktree makes that Always or Never, and a worktree thread without a branch row names its branch on a second line.
   Open projects and folded branches are kept across launches. **Hidden projects** fold at the bottom, with the waiting
   ring when one needs an answer; then the computers with their thread counts once an
@@ -754,10 +754,31 @@ Chromium runtimes. One Tauri app cuts that memory.
   rail footer's Activity monitor menu, which shows a dot while it holds, spec `desktop/0054`); Threads holds new thread defaults (agent,
   model, effort, access, project), snooze options, the fallback chain (an ordered list of accounts a thread moves
   along at a usage limit, each at its default or a picked model; a new thread whose account is out of usage starts on
-  the first one with room), usage limit resume and auto-settle (days, keep unread threads); Orchestration holds the
+  the first one with room), usage limit resume and auto-settle (days, keep unread threads, keep threads with an open
+  pull request, on by default) and Settle threads whose pull request was merged (off; only a merge seen happening
+  counts, and the thread on screen waits); Orchestration holds the
   sub-thread options; Usage shows each account's limits as remaining or used; a Projects
   page per project (short name, colour, icon, pin, archive, defaults, scripts, terminal history, memory, remove).
   Searching "formatters" offers a link to the Plugins page, where formatters now live.
+- **Thread rows** (spec `desktop/0092`): Settings → Sidebar, the sidebar's menu and a thread's right-click menu open one
+  dialog with a live preview. Title, time, pin, pull request, sub-agents, branch, project, agent, computer, changed
+  lines and a space go on up to three lines or into a tray, by dragging, by keyboard or from each item's menu. Presets
+  (One line, Two lines, Card), Undo, and a second tab for the lines of the hover card. The same section holds row
+  spacing, thread times, project order (as added, by hand, recently used, name), thread order (last activity, created,
+  needs you first), grouping by worktree and the pages. The defaults look as the sidebar did before.
+- **Changed settings** (spec `desktop/0092`): a dot marks a setting that differs from its default and resets it, with
+  Undo. **Changed** at the top of the settings list shows only those, and Reset all… lists them first. General →
+  Export settings… and Import settings… write and read a JSON file without accounts, paths, devices, custom themes, the
+  commit message style and the branch prefix;
+  the import shows what will change and skips values it does not know.
+- **More choices** (spec `desktop/0092`): Appearance has Contrast (System follows macOS Increase contrast), Motion, a
+  terminal font and wrapping of long code lines in chat. Chat has what Enter does while the agent works (⌥Enter does
+  the other) and where a thread opens. Diffs has which files start closed. Terminal has the cursor's shape, its blink
+  and the line height. Source control has the merge method the dialog starts on.
+- **Agent credits** (spec `desktop/0092`): Settings → Source control → Agent credits can leave out lines such as
+  `Co-Authored-By: Claude` from commits and pull requests made in the app and from
+  the message GitHub writes for a squash or merge commit, and tells Claude Code to add none from its
+  next start. Lines that credit a person stay, amended commits are not changed, and other CLIs have no such setting.
 - **Notifications** (spec `desktop/0049`): Settings → Notifications switches system notifications per event (thread
   finished, needs input, failed, usage limit reached or resumed, terminal bell of a terminal out of sight; the bell is
   off by default), only while Mood Code is in the background (default) and optionally not for the thread on screen.

@@ -32,16 +32,16 @@ import { parseAutomationProposal } from '@/features/schedules/proposals'
 import { PERSISTED_SCHEDULE_KEYS, hydrateSchedules, schedulesSnapshot, useSchedules } from '@/features/schedules/store'
 import { migrateScheduleThreads } from '@/features/schedules/utils'
 import { parseScript } from '@/features/scripts/utils'
-import { AGENT_OPTIONS, COMMIT_AGENT_OPTIONS, FONT_SIZES } from '@/features/settings/constants'
+import { AGENT_OPTIONS } from '@/features/settings/constants'
 import { migrateFallbackChain } from '@/features/settings/fallback-chain'
+import { parseSettings } from '@/features/settings/parse'
 import {
   parseLegacySavedPrompts,
   savedPromptsMarkdown,
   unreadableSavedPrompts
 } from '@/features/settings/saved-prompts'
-import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/store'
+import { useSettings } from '@/features/settings/store'
 import type { Settings } from '@/features/settings/types'
-import { parseAccess, parseSettingsAdditions } from '@/features/settings/utils'
 import { ZOOM_MAX, ZOOM_MIN } from '@/features/shell/constants'
 import { parseRailWidth } from '@/features/shell/rail-width'
 import { useLayout } from '@/features/shell/store'
@@ -49,7 +49,6 @@ import { hydrateShortcuts, shortcutsSnapshot, useShortcuts } from '@/features/sh
 import { PERSISTED_RAIL_KEYS, hydrateRail, railSnapshot, useRail } from '@/features/sidebar/store'
 import { hydrateSplits, splitsSnapshot, useSplits } from '@/features/splits/store'
 import { hydrateTabs, tabsSnapshot, useTabs } from '@/features/tabs/store'
-import { customThemes, isKnownTheme } from '@/features/themes/utils'
 import { isToolTabId } from '@/features/user-plugins/contributions'
 import { NO_PROJECT, PROJECT_COLORS, PROJECT_ICONS } from '@/features/workspace/constants'
 import { parseHiddenAt } from '@/features/workspace/hidden'
@@ -158,11 +157,6 @@ type LoadedState = Omit<
 }
 
 type Parsed = { kind: 'empty' } | { kind: 'loaded'; state: LoadedState } | { kind: 'unreadable'; reason: string }
-
-const nearest = (value: unknown, options: ReadonlyArray<number>, fallback: number) =>
-  typeof value === 'number' && Number.isFinite(value)
-    ? options.reduce((best, option) => (Math.abs(option - value) < Math.abs(best - value) ? option : best), fallback)
-    : fallback
 
 const RIGHT_SIDEBAR_TAB_IDS = RIGHT_SIDEBAR_TABS.map((tab) => tab.id)
 const TURN_STATUSES: ReadonlyArray<TurnStatus> = ['done', 'failed', 'stopped']
@@ -544,29 +538,6 @@ const parsePendingStart = (raw: unknown): PendingStart | null => {
         : null
     default:
       return null
-  }
-}
-
-const parseSettings = (raw: unknown): Settings => {
-  const stored = isRecord(raw) ? raw : {}
-  const settings: Json = { ...DEFAULT_SETTINGS }
-  for (const [key, fallback] of Object.entries(DEFAULT_SETTINGS)) {
-    if (typeof stored[key] === typeof fallback) settings[key] = stored[key]
-  }
-  const additions = parseSettingsAdditions(stored)
-  return {
-    ...(settings as Settings),
-    ...additions,
-    defaultAgent: oneOf(stored.defaultAgent, AGENT_KINDS, DEFAULT_SETTINGS.defaultAgent),
-    commitAgent: oneOf(
-      stored.commitAgent,
-      COMMIT_AGENT_OPTIONS.map((option) => option.id),
-      DEFAULT_SETTINGS.commitAgent
-    ),
-    access: parseAccess(stored.access) ?? DEFAULT_SETTINGS.access,
-    theme: isKnownTheme(stored.theme, customThemes(additions)) ? stored.theme : DEFAULT_SETTINGS.theme,
-    editorFontSize: nearest(stored.editorFontSize, FONT_SIZES, DEFAULT_SETTINGS.editorFontSize),
-    terminalFontSize: nearest(stored.terminalFontSize, FONT_SIZES, DEFAULT_SETTINGS.terminalFontSize)
   }
 }
 

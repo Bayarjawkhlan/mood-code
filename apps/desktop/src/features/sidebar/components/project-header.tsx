@@ -16,7 +16,6 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
 import { changeProjectImage, detectProjectIcon } from '@/features/workspace/utils'
 import {
-  ArrowUpIcon,
   ChevronDownIcon,
   ChevronRightIcon,
   EllipsisIcon,
@@ -24,6 +23,9 @@ import {
   EyeOffIcon,
   FolderOpenIcon,
   ImageIcon,
+  MoveDownIcon,
+  MoveUpIcon,
+  PinIcon,
   PinOffIcon,
   PlusIcon,
   ScanSearchIcon,
@@ -31,6 +33,7 @@ import {
   XIcon
 } from 'lucide-react'
 import type { RailGroup } from '../groups'
+import { isAfterProjectDrag, projectNeighbour, startProjectDrag, stepProject } from '../project-place'
 import { useRail } from '../store'
 import { hideProject, setProjectHidden } from '../utils'
 import { CONTEXT_PARTS, DROPDOWN_PARTS } from './menu-parts'
@@ -50,12 +53,17 @@ export const ProjectHeader = ({ group, isCollapsed }: ProjectHeaderProps) => {
   const name = project ? withEnvironment(project.name, project.environmentId, environments) : t`No project`
   const newThreadLabel = project ? t`New thread in ${name}` : t`New thread without a project`
   const header = (
-    <div className='group/project relative flex h-8 shrink-0 items-center gap-2.5 rounded-[3px] pr-1.5 pl-2 hover:bg-raise/60 has-data-[state=open]:bg-raise/60 data-[state=open]:bg-raise/60'>
+    <div
+      onPointerDown={project ? (event) => startProjectDrag(event, project) : undefined}
+      className='group/project relative flex h-8 shrink-0 items-center gap-2.5 rounded-[3px] pr-1.5 pl-2 hover:bg-raise/60 has-data-[state=open]:bg-raise/60 data-[state=open]:bg-raise/60'
+    >
       <button
         type='button'
         aria-expanded={!isCollapsed}
         aria-label={name}
-        onClick={() => toggleProject(group.key)}
+        onClick={() => {
+          if (!isAfterProjectDrag()) toggleProject(group.key)
+        }}
         className='absolute inset-0 rounded-[3px] outline-none focus-visible:ring-1 focus-visible:ring-ring'
       />
       <ProjectAvatar project={project} size='sm' className='pointer-events-none' />
@@ -161,10 +169,18 @@ const ProjectMenuItems = ({
       <Group>
         {isLocal ? (
           <Item onSelect={() => updateProject(project.id, { pinned: !project.pinned })}>
-            {project.pinned ? <PinOffIcon /> : <ArrowUpIcon />}
+            {project.pinned ? <PinOffIcon /> : <PinIcon />}
             {project.pinned ? <Trans>Unpin from top</Trans> : <Trans>Pin to top</Trans>}
           </Item>
         ) : null}
+        <Item disabled={!projectNeighbour(project.id, -1)} onSelect={() => stepProject(project.id, -1)}>
+          <MoveUpIcon />
+          <Trans>Move up</Trans>
+        </Item>
+        <Item disabled={!projectNeighbour(project.id, 1)} onSelect={() => stepProject(project.id, 1)}>
+          <MoveDownIcon />
+          <Trans>Move down</Trans>
+        </Item>
         <Item onSelect={() => toggleProject(groupKey)}>
           {isCollapsed ? <ChevronRightIcon /> : <ChevronDownIcon />}
           {isCollapsed ? <Trans>Expand</Trans> : <Trans>Collapse</Trans>}

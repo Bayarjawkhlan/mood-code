@@ -1,30 +1,43 @@
 import type { MessageDescriptor } from '@lingui/core'
 import type { NotificationSound } from '@/features/notifications/types'
+import type { CardLinePref, RowLayout } from '@/features/sidebar/row-layout'
 import type { SidebarItemPref } from '@/features/sidebar/types'
 import type { UserTheme } from '@/features/themes/types'
 import type { SnoozePreset } from '@/features/workspace/types'
 import type { Access, AgentKind, CustomFormatter, FormatterTool, ScmProvider } from '@/lib/ipc'
 import type { LucideIcon } from 'lucide-react'
 import type {
+  AGENT_CREDITS_OPTIONS,
   CHAT_WIDTH_OPTIONS,
   COMMIT_AGENT_OPTIONS,
+  CONTRAST_OPTIONS,
   DIFF_COLOR_OPTIONS,
   DIFF_CONTEXT_OPTIONS,
+  DIFF_FILES_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
+  ENTER_WHILE_WORKING_OPTIONS,
   FAST_SCROLL_SPEED_OPTIONS,
   HTML_PAGE_OPTIONS,
   IDE_SIDEBAR_SIDE_OPTIONS,
   KEEP_LOADED_OPTIONS,
   LANGUAGE_OPTIONS,
+  MERGE_WITH_OPTIONS,
+  MOTION_OPTIONS,
+  OPEN_THREAD_OPTIONS,
   OPTION_AS_ALT_OPTIONS,
+  PROJECT_ORDER_OPTIONS,
   QUIT_OPTIONS,
+  ROW_SPACING_OPTIONS,
   SCROLLBACK_OPTIONS,
   SCROLL_SPEED_OPTIONS,
   SEND_WITH_OPTIONS,
   SETTINGS_SECTIONS,
   SILENCE_STOP_OPTIONS,
+  TERMINAL_CURSOR_OPTIONS,
   TERMINAL_GPU_OPTIONS,
+  TERMINAL_LINE_HEIGHT_OPTIONS,
   THREAD_GROUPING_OPTIONS,
+  THREAD_ORDER_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
@@ -38,7 +51,13 @@ export type TimeFormat = (typeof TIME_FORMAT_OPTIONS)[number]['id']
 
 export type ThreadGrouping = (typeof THREAD_GROUPING_OPTIONS)[number]['id']
 
+export type ProjectOrder = (typeof PROJECT_ORDER_OPTIONS)[number]['id']
+
+export type ThreadOrder = (typeof THREAD_ORDER_OPTIONS)[number]['id']
+
 type WorktreeWhenSettled = (typeof WORKTREE_SETTLED_OPTIONS)[number]['id']
+
+export type RowSpacing = (typeof ROW_SPACING_OPTIONS)[number]['id']
 
 export type ThreadTimes = (typeof THREAD_TIME_OPTIONS)[number]['id']
 
@@ -46,12 +65,22 @@ type Language = (typeof LANGUAGE_OPTIONS)[number]['id']
 
 type ChatWidth = (typeof CHAT_WIDTH_OPTIONS)[number]['id']
 
+type EnterWhileWorking = (typeof ENTER_WHILE_WORKING_OPTIONS)[number]['id']
+
+export type OpenThreadAt = (typeof OPEN_THREAD_OPTIONS)[number]['id']
+
 type SendWith = (typeof SEND_WITH_OPTIONS)[number]['id']
 
 export type IdeSidebarSide = (typeof IDE_SIDEBAR_SIDE_OPTIONS)[number]['id']
 
 type HtmlPagesMode = (typeof HTML_PAGE_OPTIONS)[number]['id']
 export type ToolCallsMode = (typeof TOOL_CALL_OPTIONS)[number]['id']
+
+export type DiffFilesStart = (typeof DIFF_FILES_OPTIONS)[number]['id']
+
+export type MergeWith = (typeof MERGE_WITH_OPTIONS)[number]['id']
+
+type AgentCredits = (typeof AGENT_CREDITS_OPTIONS)[number]['id']
 
 type DiffLayout = (typeof DIFF_LAYOUT_OPTIONS)[number]['id']
 
@@ -72,6 +101,14 @@ type ScrollSpeed = (typeof SCROLL_SPEED_OPTIONS)[number]['id']
 type FastScrollSpeed = (typeof FAST_SCROLL_SPEED_OPTIONS)[number]['id']
 
 type Scrollback = (typeof SCROLLBACK_OPTIONS)[number]['id']
+
+export type Contrast = (typeof CONTRAST_OPTIONS)[number]['id']
+
+type Motion = (typeof MOTION_OPTIONS)[number]['id']
+
+type TerminalCursor = (typeof TERMINAL_CURSOR_OPTIONS)[number]['id']
+
+type TerminalLineHeight = (typeof TERMINAL_LINE_HEIGHT_OPTIONS)[number]['id']
 
 type TerminalGpu = (typeof TERMINAL_GPU_OPTIONS)[number]['id']
 
@@ -97,8 +134,14 @@ export type Settings = {
   keepAwake: boolean
   // Rail items in order; unpinned ones are listed under More.
   sidebarItems: Array<SidebarItemPref>
+  rowLayout: RowLayout
+  rowSpacing: RowSpacing
+  hoverCard: boolean
+  hoverCardLines: ReadonlyArray<CardLinePref>
   threadTimes: ThreadTimes
   threadGrouping: ThreadGrouping
+  projectOrder: ProjectOrder
+  threadOrder: ThreadOrder
   timeFormat: TimeFormat
   language: Language
   // A built-in ThemeId or the id of one of `userThemes` or `pluginThemes`.
@@ -112,11 +155,18 @@ export type Settings = {
   interfaceFontSize: number
   chatWidth: ChatWidth
   sendWith: SendWith
+  enterWhileWorking: EnterWhileWorking
+  openThreadAt: OpenThreadAt
   toolCalls: ToolCallsMode
   htmlPages: HtmlPagesMode
   cacheCountdown: boolean
   ideSidebarSide: IdeSidebarSide
   codeFontFamily: string
+  // Empty is the code font.
+  terminalFontFamily: string
+  contrast: Contrast
+  motion: Motion
+  chatCodeWrap: boolean
   editorFontSize: number
   editorWordWrap: boolean
   formatOnSave: boolean
@@ -128,6 +178,7 @@ export type Settings = {
   disabledFormatters: Array<FormatterTool>
   useProjectFormatter: boolean
   diffLayout: DiffLayout
+  diffFilesStart: DiffFilesStart
   diffHideWhitespace: boolean
   diffWordWrap: boolean
   diffLineNumbers: boolean
@@ -149,6 +200,8 @@ export type Settings = {
   autoSettle: boolean
   autoSettleDays: number
   autoSettleKeepUnread: boolean
+  autoSettleKeepOpenPr: boolean
+  settleMerged: boolean
   settleScheduleRuns: boolean
   // Sub-threads one thread runs at once; more wait for a slot.
   subThreadsMax: number
@@ -177,6 +230,10 @@ export type Settings = {
   prUseTemplate: boolean
   prFillWithAgent: boolean
   prOpenInBrowser: boolean
+  mergeWith: MergeWith
+  // The method of the last merge, for `mergeWith` 'last'; empty before the first.
+  lastMergeMethod: string
+  agentCredits: AgentCredits
   keepMainUpToDate: boolean
   // An absolute folder; empty is `<data dir>/worktrees`.
   worktreeLocation: string
@@ -202,6 +259,9 @@ export type Settings = {
   terminalFastScrollSpeed: FastScrollSpeed
   terminalScrollback: Scrollback
   terminalGpu: TerminalGpu
+  terminalCursor: TerminalCursor
+  terminalCursorBlink: boolean
+  terminalLineHeight: TerminalLineHeight
   terminalBoldBright: boolean
   usageDisplay: UsageDisplay
   usageModelWindows: boolean
@@ -229,6 +289,8 @@ export type SettingsRowDef = {
   // Hidden while this switch is off.
   dependsOn?: BooleanField
   macOnly?: boolean
+  // More words search finds the row by, such as the section it was in before.
+  keywords?: MessageDescriptor
 }
 
 export type SettingsSectionDef = {
@@ -263,6 +325,7 @@ type SettingsSectionComponent =
   | 'about'
   | 'orchestration'
   | 'worktrees'
+  | 'general'
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['id']
 

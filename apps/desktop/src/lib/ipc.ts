@@ -85,6 +85,7 @@ export type PrOptions = {
   useTemplate: boolean
   // The commit message agent writes the title and description; null takes them from the template or the commits.
   describeWith: { account: InstanceRef; model: string | null } | null
+  leaveOutCredits: boolean
   // A line at the end of the description, and the title when nothing else gives one.
   mention: { title: string; line: string } | null
 }
@@ -578,7 +579,7 @@ export type MergeMethod = 'squash' | 'merge' | 'rebase'
 // `side` is GitHub's: LEFT is the base version, RIGHT the head. Lines are 1-based and inclusive.
 export type PrReviewComment = { path: string; side: 'LEFT' | 'RIGHT'; startLine: number; line: number; body: string }
 export type PrAction =
-  | { type: 'merge'; method: MergeMethod; deleteBranch: boolean }
+  | { type: 'merge'; method: MergeMethod; deleteBranch: boolean; leaveOutCredits: boolean }
   | { type: 'close' }
   | { type: 'reopen' }
   | { type: 'ready' }
@@ -852,6 +853,8 @@ export type SessionOptions = {
   access: Access
   // Absolute folders outside the working folder the agent may read; applied from the next turn.
   extraDirs: Array<string>
+  // Applied when the agent starts.
+  leaveOutCredits: boolean
 }
 
 // Mirrors `claude::Start`: how a Claude session must start again until a prompt makes the CLI save it.
@@ -2091,8 +2094,11 @@ export const ipc = {
   gitDiscard: (root: string, paths: Array<string>) => invoke<void>('git_discard', { root, paths }),
   gitFileVersions: (root: string, path: string) => invoke<GitFileVersions>('git_file_versions', { root, path }),
   // `amend` with an empty message keeps the last commit's message.
-  gitCommit: (root: string, message: string, stageAll: boolean, amend: boolean) =>
-    invoke<GitCommitResult>('git_commit', { root, message, stageAll, amend }),
+  gitCommit: (root: string, message: string, stageAll: boolean, amend: boolean, leaveOutCredits: boolean) =>
+    invoke<GitCommitResult>('git_commit', { root, message, stageAll, amend, leaveOutCredits }),
+  // Of `paths`, the ones .gitattributes marks linguist-generated.
+  gitGeneratedFiles: (root: string, paths: Array<string>) =>
+    invoke<Array<string>>('git_generated_files', { root, paths }),
   gitInit: (root: string) => invoke<void>('git_init', { root }),
   gitPush: (root: string) => invoke<GitPushResult>('git_push', { root }),
   // Describes the staged changes, or every change when nothing is staged; `model` null is the provider's cheapest.
@@ -2157,7 +2163,7 @@ export const ipc = {
   prReviewerCandidates: (repo: string) => invoke<Array<string>>('pr_reviewer_candidates', { repo }),
   // `root` is the project folder a checkout runs in.
   prAction: (repo: string, number: number, action: PrAction, root: string | null) =>
-    invoke<void>('pr_action', { repo, number, action, root }),
+    invoke<{ creditsUnread: boolean }>('pr_action', { repo, number, action, root }),
   projectIcon: (root: string) => invoke<FoundIcon | null>('project_icon', { root }),
   imageDataUrl: (path: string) => invoke<string>('image_data_url', { path }),
   // `root` is the thread's folder: only files inside it are read, served to previews or opened.

@@ -39,6 +39,8 @@ export const scrollToTop = (scroller: HTMLElement, top: number, behavior: Scroll
     if (jump) jumps.set(scroller, { ...jump, restTop: jump.restTop ?? scroller.scrollTop })
   }
   scroller.addEventListener('wheel', takeOver, { passive: true, once: true })
+  // A chat that just opened still grows above the target, so its first scroll ends off `top` and never counts as rest.
+  if (behavior === 'instant') scroller.addEventListener('scroll', takeOver, { once: true })
 }
 
 export const isStuckAfterScroll = (scroller: HTMLElement) => {

@@ -1,4 +1,5 @@
 import { EditorView } from '@codemirror/view'
+import { prefersReducedMotion } from '@/lib/motion'
 import { FIND_SETTLE_MS, FIND_TARGET_GAP_PX, PROMPT_RAIL_TARGET_OFFSET_PX } from './constants'
 import { foldWithPlaces, queryWords, shownSpan, wordSpans } from './find-text'
 import type { Span } from './find-text'
@@ -227,7 +228,7 @@ export const jumpToTarget = ({ scroller, target, coveredTop }: JumpOptions) => {
     const wanted = Math.max(0, above)
     if (lastTop === null || Math.abs(wanted - lastTop) > 2) {
       const isFar = Math.abs(wanted - scroller.scrollTop) > scroller.clientHeight * 2
-      const isCalm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
+      const isCalm = prefersReducedMotion()
       scrollToTop(scroller, wanted, isFar || isCalm || lastTop !== null ? 'instant' : 'smooth')
       lastTop = wanted
     }

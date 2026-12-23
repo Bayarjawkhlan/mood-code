@@ -156,6 +156,8 @@ const messageAgent = (): { account: InstanceRef; model: string | null } => {
   }
 }
 
+export const leavesOutCredits = () => useSettings.getState().agentCredits === 'leaveOut'
+
 let mentionIn: (root: string) => PrOptions['mention'] = () => null
 
 export const setPrMention = (mention: typeof mentionIn) => {
@@ -168,6 +170,7 @@ export const prOptions = (root: string): PrOptions => {
     draft: prDraft,
     useTemplate: prUseTemplate,
     describeWith: prFillWithAgent ? messageAgent() : null,
+    leaveOutCredits: leavesOutCredits(),
     mention: mentionIn(root)
   }
 }
@@ -248,7 +251,7 @@ const ship = async (root: string, plan: CommitPlan, step: Step, commit: GitCommi
 
 const commitAndShip = async (root: string, message: string, plan: CommitPlan, stageAll: boolean, step: Step) => {
   step(t`Committing…`)
-  const commit = await ipc.gitCommit(root, message, stageAll, false)
+  const commit = await ipc.gitCommit(root, message, stageAll, false, leavesOutCredits())
   if (plan === 'commit') {
     const { hash } = commit
     toast.success(t`Committed ${hash}`, { description: commit.summary })
@@ -327,7 +330,7 @@ export const amendLastCommit = (root: string) =>
       return
     }
     step(t`Amending…`)
-    const commit = await ipc.gitCommit(root, typed, false, true)
+    const commit = await ipc.gitCommit(root, typed, false, true, false)
     const { hash } = commit
     toast.success(t`Amended ${hash}`, { description: commit.summary })
     if (typed !== '') useGit.getState().setMessage(root, '')

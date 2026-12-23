@@ -1,11 +1,11 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { t } from '@lingui/core/macro'
-import { toast } from 'sonner'
 import { parseCustomFormatters, parseFormatterTools } from '@/features/formatter/utils'
 import type { ModelChoice } from '@/features/models/types'
 import { MAX_SOUND_VOLUME, NOTIFICATION_SOUNDS } from '@/features/notifications/constants'
 import { migrateNotificationMode } from '@/features/notifications/rules'
 import { parseSidebarItems } from '@/features/sidebar/nav'
+import { parseCardLines, parseRowLayout } from '@/features/sidebar/row-layout'
 import { parseScmProviders } from '@/features/source-control/store'
 import { parsePluginThemes, parseUserThemes } from '@/features/themes/utils'
 import {
@@ -15,19 +15,23 @@ import {
   SNOOZE_DAYS
 } from '@/features/workspace/constants'
 import type { SnoozePreset } from '@/features/workspace/types'
-import { i18n, searchText, translate } from '@/lib/i18n'
+import { i18n, searchText } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type { Access, AgentKind, FontFamily, ProviderInstance } from '@/lib/ipc'
 import { parseList } from '@/lib/parse'
 import {
   ACCESS_OPTIONS,
+  AGENT_CREDITS_OPTIONS,
   AUTO_SETTLE_DAYS,
   CHAT_WIDTH_OPTIONS,
+  CONTRAST_OPTIONS,
   DEFAULT_CODE_FONT,
   DEFAULT_INTERFACE_FONT,
   DIFF_COLOR_OPTIONS,
   DIFF_CONTEXT_OPTIONS,
+  DIFF_FILES_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
+  ENTER_WHILE_WORKING_OPTIONS,
   FAST_SCROLL_SPEED_OPTIONS,
   FONT_FALLBACKS,
   HTML_PAGE_OPTIONS,
@@ -36,9 +40,14 @@ import {
   LANGUAGE_OPTIONS,
   LEGACY_ACCESS,
   LEGACY_DEFAULT_FONTS,
+  MERGE_WITH_OPTIONS,
+  MOTION_OPTIONS,
+  OPEN_THREAD_OPTIONS,
   OPTION_AS_ALT_OPTIONS,
   PAGE_LINKS,
+  PROJECT_ORDER_OPTIONS,
   QUIT_OPTIONS,
+  ROW_SPACING_OPTIONS,
   SCROLLBACK_OPTIONS,
   SCROLL_SPEED_OPTIONS,
   SEND_WITH_OPTIONS,
@@ -46,7 +55,10 @@ import {
   SILENCE_STOP_OPTIONS,
   SUB_THREADS_MAX,
   SUB_THREAD_DEPTH,
+  TERMINAL_CURSOR_OPTIONS,
   TERMINAL_GPU_OPTIONS,
+  TERMINAL_LINE_HEIGHT_OPTIONS,
+  THREAD_ORDER_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
@@ -57,12 +69,12 @@ import {
 } from './constants'
 import { parseFallbackChain } from './fallback-chain'
 import { optionOr, parseThreadTree } from './options'
-import { DEFAULT_SETTINGS, useSettings } from './store'
-import type { CommitAgent, Settings, SettingsField, SettingsRowDef, SettingsSection, SettingsSectionDef } from './types'
+import { DEFAULT_SETTINGS } from './store'
+import type { CommitAgent, Settings, SettingsRowDef, SettingsSection, SettingsSectionDef } from './types'
 
 type SectionEntry = (typeof SETTINGS_SECTIONS)[number]
 
-const rowsOf = (section: SectionEntry): ReadonlyArray<SettingsRowDef> => section.rows
+export const rowsOf = (section: SectionEntry): ReadonlyArray<SettingsRowDef> => section.rows
 
 export const componentOf = (section: SettingsSectionDef) => section.component ?? null
 
@@ -85,6 +97,13 @@ export const searchPageLinks = (query: string) => {
   return PAGE_LINKS.filter((link) => [link.label, link.keywords].some((text) => searchText(text).includes(needle)))
 }
 
+export const matchesQuery = (row: SettingsRowDef, query: string) => {
+  const needle = query.trim().toLowerCase()
+  return [row.title, row.description, row.group ?? '', row.keywords ?? ''].some((text) =>
+    searchText(text).includes(needle)
+  )
+}
+
 export const searchRows = (query: string) => {
   const needle = query.trim().toLowerCase()
   return SETTINGS_SECTIONS.map((entry) => {
@@ -93,9 +112,7 @@ export const searchRows = (query: string) => {
       searchText(section.label).includes(needle) ||
       (section.keywords ? searchText(section.keywords) : '').includes(needle)
     const rows = rowsOf(entry)
-    const matchedRows = rows.filter((row) =>
-      [row.title, row.description, row.group ?? ''].some((text) => searchText(text).includes(needle))
-    )
+    const matchedRows = rows.filter((row) => matchesQuery(row, query))
     return {
       section: entry,
       // A matching section that is more than rows shows whole, so its custom part is reachable from search.
@@ -116,28 +133,6 @@ export const rowGroups = (rows: ReadonlyArray<SettingsRowDef>) =>
     },
     []
   )
-
-const pick = (source: Settings, fields: Array<SettingsField>) =>
-  Object.fromEntries(fields.map((field) => [field, source[field]])) as Partial<Settings>
-
-const sectionFields = (id: SettingsSection) => rowsOf(getSection(id)).map((row) => row.field)
-
-// Lists load from state.json as new arrays, so they compare by value.
-const sameValue = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
-
-export const isSectionDefault = (settings: Settings, id: SettingsSection) =>
-  sectionFields(id).every((field) => sameValue(settings[field], DEFAULT_SETTINGS[field]))
-
-export const restoreSectionDefaults = (id: SettingsSection) => {
-  const fields = sectionFields(id)
-  const { update, ...current } = useSettings.getState()
-  const previous = pick(current, fields)
-  update(pick(DEFAULT_SETTINGS, fields))
-  const section = translate(getSection(id).label)
-  toast(t`${section} settings restored to defaults`, {
-    action: { label: t`Undo`, onClick: () => useSettings.getState().update(previous) }
-  })
-}
 
 export const voiceLanguageOptions = () => {
   const names = new Intl.DisplayNames([i18n.locale], { type: 'language' })
@@ -311,7 +306,30 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     customFormatters: parseCustomFormatters(stored.customFormatters),
     disabledFormatters: parseFormatterTools(stored.disabledFormatters),
     scmProviders: parseScmProviders(stored.scmProviders),
-    sidebarItems: parseSidebarItems(stored.sidebarItems)
+    sidebarItems: parseSidebarItems(stored.sidebarItems),
+    rowLayout: parseRowLayout(stored.rowLayout),
+    rowSpacing: optionOr(stored.rowSpacing, ROW_SPACING_OPTIONS, DEFAULT_SETTINGS.rowSpacing),
+    hoverCardLines: parseCardLines(stored.hoverCardLines),
+    terminalFontFamily: typeof stored.terminalFontFamily === 'string' ? stored.terminalFontFamily.trim() : '',
+    contrast: optionOr(stored.contrast, CONTRAST_OPTIONS, DEFAULT_SETTINGS.contrast),
+    motion: optionOr(stored.motion, MOTION_OPTIONS, DEFAULT_SETTINGS.motion),
+    terminalCursor: optionOr(stored.terminalCursor, TERMINAL_CURSOR_OPTIONS, DEFAULT_SETTINGS.terminalCursor),
+    terminalLineHeight: optionOr(
+      stored.terminalLineHeight,
+      TERMINAL_LINE_HEIGHT_OPTIONS,
+      DEFAULT_SETTINGS.terminalLineHeight
+    ),
+    enterWhileWorking: optionOr(
+      stored.enterWhileWorking,
+      ENTER_WHILE_WORKING_OPTIONS,
+      DEFAULT_SETTINGS.enterWhileWorking
+    ),
+    openThreadAt: optionOr(stored.openThreadAt, OPEN_THREAD_OPTIONS, DEFAULT_SETTINGS.openThreadAt),
+    diffFilesStart: optionOr(stored.diffFilesStart, DIFF_FILES_OPTIONS, DEFAULT_SETTINGS.diffFilesStart),
+    mergeWith: optionOr(stored.mergeWith, MERGE_WITH_OPTIONS, DEFAULT_SETTINGS.mergeWith),
+    agentCredits: optionOr(stored.agentCredits, AGENT_CREDITS_OPTIONS, DEFAULT_SETTINGS.agentCredits),
+    projectOrder: optionOr(stored.projectOrder, PROJECT_ORDER_OPTIONS, DEFAULT_SETTINGS.projectOrder),
+    threadOrder: optionOr(stored.threadOrder, THREAD_ORDER_OPTIONS, DEFAULT_SETTINGS.threadOrder)
   } satisfies Partial<Settings>
 }
 

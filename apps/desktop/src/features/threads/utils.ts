@@ -64,7 +64,7 @@ import { turnEndEvent } from '@/features/notifications/rules'
 import { notify } from '@/features/notifications/utils'
 import { coordinatorAnswer, recordAnswer } from '@/features/orchestration/answers'
 import { didNotComplete } from '@/features/orchestration/views'
-import { linkPullRequests } from '@/features/pull-requests/utils'
+import { linkPullRequests, onPullRequestsMerged } from '@/features/pull-requests/utils'
 import { activeAutomationOf, rulesAutomationOf } from '@/features/schedules/active'
 import { useSettings } from '@/features/settings/store'
 import type { FallbackEntry, ToolCallsMode } from '@/features/settings/types'
@@ -93,7 +93,7 @@ import type {
   UserItem,
   WorksFor
 } from '@/features/workspace/types'
-import { lastActivityAt, snoozeThread, threadBucket, titleFromPrompt } from '@/features/workspace/utils'
+import { snoozeThread, titleFromPrompt } from '@/features/workspace/utils'
 import { removalOf } from '@/features/worktrees/removal'
 import { runningSharer } from '@/features/worktrees/targets'
 import type { WorkspaceChoice } from '@/features/worktrees/types'
@@ -113,6 +113,7 @@ import type {
   TakenSnapshot,
   ToolEdit
 } from '@/lib/ipc'
+import { prefersReducedMotion } from '@/lib/motion'
 import { automatePrompt } from './automate'
 import {
   AUTOMATE_COMMAND,
@@ -136,6 +137,7 @@ import {
   recordLimit
 } from './fallback'
 import { answeredQuestions } from './questions'
+import { isIdle, mergedVerdict } from './settle'
 import { firstPromptOf, snapshotRefOf, snapshotTurnOf } from './snapshots'
 import { scrollToTop } from './stick'
 import { useApprovals, useDirGrants, useKeepAwake, useQuestionDrafts, useQuestions, useRewind } from './store'
@@ -238,7 +240,15 @@ const instanceRefOf = (choice: ModelChoice, agent: AgentKind): InstanceRef => {
 const optionsOf = (
   { model, effort, fast, ultracode, access }: ModelChoice,
   extraDirs: Array<string>
-): SessionOptions => ({ model, effort, fast, ultracode, access, extraDirs })
+): SessionOptions => ({
+  model,
+  effort,
+  fast,
+  ultracode,
+  access,
+  extraDirs,
+  leaveOutCredits: useSettings.getState().agentCredits === 'leaveOut'
+})
 
 export const isRunning = (thread: Thread) => thread.turnStartedAt !== null
 
@@ -399,6 +409,8 @@ type LiveState = {
   lastError: string | null
   stopRequested: boolean
   sendNowId: string | null
+  // Typed to go right away while another one was still waiting for the turn to stop.
+  rightAwayIds: Set<string>
   // Set when the running turn reported a usage limit; `resetsAt` null when the CLI gave no time.
   limit: { resetsAt: number | null } | null
   // The reset an automatic resume already waited for; another limit with no later reset waits for the user instead.
@@ -428,6 +440,7 @@ const liveState = (threadId: string) => {
       lastError: null,
       stopRequested: false,
       sendNowId: null,
+      rightAwayIds: new Set(),
       limit: null,
       autoResumedFor: null,
       dirsChanged: false,
@@ -889,6 +902,7 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
   const before = findThread(threadId)
   const typed = before && promptGate(before, asked)
   if (!before || !typed) return
+  mergedAt.delete(threadId)
   let switchedBack = false
   if (isLosslessSwitchBackDue(before)) {
     useWorkspace.getState().updateThread(threadId, { turnStartedAt: Date.now() })
@@ -1144,13 +1158,14 @@ const addExtraDirs = (thread: Thread, dirs: Array<string>) => {
   liveState(thread.id).dirsChanged = true
 }
 
-export const submitPrompt = (threadId: string, submission: ComposerSubmission) => {
+export const submitPrompt = (threadId: string, submission: ComposerSubmission, sendsNow = false) => {
   const thread = findThread(threadId)
   if (!thread) return false
   if (isRemote(thread)) {
     void remoteSend(threadId, toPrompt(submission, null))
     return true
   }
+  mergedAt.delete(threadId)
   const root = threadRoot(thread)
   const prompt = toPrompt(submission, root)
   // A schedule run has no sub-threads, so `/btw` goes to the agent as typed.
@@ -1171,10 +1186,10 @@ export const submitPrompt = (threadId: string, submission: ComposerSubmission) =
   const known = thread.extraDirs ?? []
   const dirs = [...new Set(outsideDirs(submission.attachments, root))].filter((dir) => !known.includes(dir))
   if (dirs.length === 0) {
-    sendOrQueue(threadId, prompt)
+    sendOrQueue(threadId, prompt, sendsNow)
     return true
   }
-  void grantThenSend(threadId, dirs, prompt)
+  void grantThenSend(threadId, dirs, prompt, sendsNow)
   return true
 }
 
@@ -1214,11 +1229,22 @@ export const startQueued = (threadId: string) => {
   }
 }
 
-const sendOrQueue = (threadId: string, prompt: Prompt) => {
+const sendRightAway = (threadId: string, itemId: string) => {
+  const queue = findThread(threadId)?.queue ?? []
+  const { sendNowId, rightAwayIds } = liveState(threadId)
+  rightAwayIds.add(itemId)
+  if (queue.some((item) => item.id === sendNowId)) return
+  const first = queue.find((item) => rightAwayIds.has(item.id))
+  if (first) sendQueuedNow(threadId, first.id)
+}
+
+const sendOrQueue = (threadId: string, prompt: Prompt, sendsNow = false) => {
   const thread = findThread(threadId)
   if (!thread) return
   if (isRunning(thread)) {
-    change(threadId, (current) => ({ ...current, queue: [...current.queue, { id: newId(), ...prompt }] }))
+    const id = newId()
+    change(threadId, (current) => ({ ...current, queue: [...current.queue, { id, ...prompt }] }))
+    if (sendsNow) sendRightAway(threadId, id)
     return
   }
   void runTurn(threadId, prompt)
@@ -1234,7 +1260,7 @@ const homeFolder = () => {
   return homePromise
 }
 
-const grantThenSend = async (threadId: string, dirs: Array<string>, prompt: Prompt) => {
+const grantThenSend = async (threadId: string, dirs: Array<string>, prompt: Prompt, sendsNow: boolean) => {
   const home = await homeFolder()
   const grantable = dirs.filter((dir) => isGrantableDir(dir, home))
   const withheld = dirs.filter((dir) => !grantable.includes(dir))
@@ -1248,7 +1274,7 @@ const grantThenSend = async (threadId: string, dirs: Array<string>, prompt: Prom
   const thread = findThread(threadId)
   if (!thread) return
   if (granted) addExtraDirs(thread, grantable)
-  sendOrQueue(threadId, prompt)
+  sendOrQueue(threadId, prompt, sendsNow)
 }
 
 export const answerApproval = async (
@@ -1333,6 +1359,7 @@ export const updateQueued = (threadId: string, original: QueuedPrompt, text: str
 
 export const removeQueued = (threadId: string, itemId: string) => {
   if (isRemoteThread(threadId)) return refuseOnRemote()
+  liveState(threadId).rightAwayIds.delete(itemId)
   change(threadId, (thread) => ({ ...thread, queue: thread.queue.filter((item) => item.id !== itemId) }))
 }
 
@@ -1860,37 +1887,65 @@ export const watchKeepAwake = () => {
 const DAY_MS = 24 * 60 * 60 * 1000
 const AUTO_SETTLE_INTERVAL_MS = 60 * 60 * 1000
 
-// Snoozed threads and the one on screen are left alone: the user already chose when to come back to them.
 const autoSettleThreads = (now: number) => {
-  const { autoSettle, autoSettleDays, autoSettleKeepUnread } = useSettings.getState()
+  const { autoSettle, autoSettleDays, autoSettleKeepUnread, autoSettleKeepOpenPr } = useSettings.getState()
   if (!autoSettle) return
   const { threads, viewingThreadId, settleThreads } = useWorkspace.getState()
-  const cutoff = now - autoSettleDays * DAY_MS
-  const idle = threads.filter(
-    (thread) =>
-      threadBucket(thread, now) === 'active' &&
-      !isRemote(thread) &&
-      thread.pinnedAt === null &&
-      !(autoSettleKeepUnread && thread.unread) &&
-      !isHeldByJob(thread.id) &&
-      !isRunning(thread) &&
-      thread.id !== viewingThreadId &&
-      lastActivityAt(thread) < cutoff
-  )
+  const rule = {
+    cutoff: now - autoSettleDays * DAY_MS,
+    now,
+    viewingThreadId,
+    keepsUnread: autoSettleKeepUnread,
+    keepsOpenPullRequest: autoSettleKeepOpenPr
+  }
+  const idle = threads.filter((thread) => !isHeldByJob(thread.id) && isIdle(thread, rule))
   if (idle.length > 0) settleThreads(new Set(idle.map((thread) => thread.id)), now)
+}
+
+// Threads whose pull request was merged while the app ran, by when that was seen. Sending or starting anything forgets
+// it: once that turn is over, nothing on the thread tells that somebody went on with it.
+const mergedAt = new Map<string, number>()
+
+const settleMergedThreads = (now: number) => {
+  if (mergedAt.size === 0) return
+  const { viewingThreadId, settleThreads } = useWorkspace.getState()
+  const done = new Set<string>()
+  for (const [threadId, at] of mergedAt) {
+    if (isHeldByJob(threadId)) continue
+    const verdict = mergedVerdict(findThread(threadId), at, now, viewingThreadId)
+    if (verdict !== 'wait') mergedAt.delete(threadId)
+    if (verdict === 'settle') done.add(threadId)
+  }
+  if (done.size > 0) settleThreads(done, now)
+}
+
+const handleMerged = (threadIds: ReadonlyArray<string>) => {
+  if (!useSettings.getState().settleMerged) return
+  for (const id of threadIds) mergedAt.set(id, Date.now())
+  settleMergedThreads(Date.now())
 }
 
 // At launch, hourly, and when the setting is turned on; changing the days waits for the next hour, so typing 14
 // never settles at 1 on the way.
 export const watchAutoSettle = () => {
   autoSettleThreads(Date.now())
-  const timer = setInterval(() => autoSettleThreads(Date.now()), AUTO_SETTLE_INTERVAL_MS)
+  const timer = setInterval(() => {
+    autoSettleThreads(Date.now())
+    settleMergedThreads(Date.now())
+  }, AUTO_SETTLE_INTERVAL_MS)
   const stopSettings = useSettings.subscribe((state, previous) => {
     if (state.autoSettle && !previous.autoSettle) autoSettleThreads(Date.now())
+    if (!state.settleMerged) mergedAt.clear()
   })
+  const stopViewing = useWorkspace.subscribe((state, previous) => {
+    if (state.viewingThreadId !== previous.viewingThreadId) settleMergedThreads(Date.now())
+  })
+  const stopMerged = onPullRequestsMerged(handleMerged)
   return () => {
     clearInterval(timer)
     stopSettings()
+    stopViewing()
+    stopMerged()
   }
 }
 
@@ -2433,8 +2488,7 @@ export const scrollToPrompt = (scroller: HTMLElement, element: HTMLElement) => {
     scroller.getBoundingClientRect().top +
     scroller.scrollTop -
     PROMPT_RAIL_TARGET_OFFSET_PX
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  scrollToTop(scroller, top, reduced ? 'auto' : 'smooth')
+  scrollToTop(scroller, top, prefersReducedMotion() ? 'auto' : 'smooth')
   flashElement(element)
 }
 

@@ -1,6 +1,6 @@
 import type { CommandOf, CommandResult, ErrorCode, GitPushView, Outcome } from '@mood-code/protocol'
 import { useGit } from '@/features/git/store'
-import { generateMessage, localName, prOptions, refreshAll } from '@/features/git/utils'
+import { generateMessage, leavesOutCredits, localName, prOptions, refreshAll } from '@/features/git/utils'
 import { isRunning, threadRootIn } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
@@ -104,7 +104,7 @@ const commit = async (root: string, command: CommandOf<'gitCommit'>) => {
   if (paths !== null && paths.length === 0) return refuse('badRequest', 'Choose at least one file to commit.')
   const message = command.message.trim() === '' ? await generateMessage(root) : command.message.trim()
   if (paths !== null) await stageOnly(root, paths)
-  const made = await ipc.gitCommit(root, message, paths === null, false)
+  const made = await ipc.gitCommit(root, message, paths === null, false, leavesOutCredits())
   if (command.plan === 'commit') return ok({ type: 'gitCommit', hash: made.hash, summary: made.summary, push: null })
   try {
     const pushed = await push(root, command.plan === 'createPr')

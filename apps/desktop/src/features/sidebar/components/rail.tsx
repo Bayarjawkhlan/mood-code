@@ -16,6 +16,7 @@ import type { Project } from '@/features/workspace/types'
 import { useNow } from '@/hooks/use-now'
 import { PlusIcon, SearchIcon, XIcon } from 'lucide-react'
 import { railGroups } from '../groups'
+import { useRailOrder } from '../use-rail-order'
 import { focusRailSearch } from '../utils'
 import { CustomizeSidebarDialog } from './customize-sidebar-dialog'
 import { HiddenProjects } from './hidden-projects'
@@ -24,6 +25,7 @@ import { Computers, FooterButtons, UsageMeter } from './rail-footer'
 import { RailFrame } from './rail-frame'
 import { RailNav } from './rail-nav'
 import { RailProjects } from './rail-projects'
+import { ThreadRowsDialog } from './thread-rows-dialog'
 
 const NOW_TICK_MS = 30_000
 
@@ -41,6 +43,7 @@ export const Rail = ({ pageMin }: { pageMin: number }) => {
         <CollapsedRail now={now} />
       )}
       <CustomizeSidebarDialog />
+      <ThreadRowsDialog now={now} />
     </>
   )
 }
@@ -130,8 +133,9 @@ const CollapsedRail = ({ now }: { now: number }) => {
   const openNewThread = useNewThread((state) => state.open)
   const threads = useWorkspace((state) => state.threads)
   const projects = useWorkspace((state) => state.projects)
+  const order = useRailOrder()
 
-  const groups = railGroups(threads, projects, null, '', now).filter((group) => group.project !== null)
+  const groups = railGroups(threads, projects, null, '', now, order).filter((group) => group.project !== null)
   return (
     <aside
       aria-label={t`Sidebar`}

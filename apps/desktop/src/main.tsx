@@ -9,6 +9,7 @@ import { TooltipProvider } from '@/components/ui/tooltip'
 import { startIdeWindow } from '@/features/ide-window/utils'
 import { adoptDownloads } from '@/features/plugins/utils'
 import { applyInterfaceFontSize, isDarkTheme, useSettings } from '@/features/settings/store'
+import { watchSystemContrast } from '@/features/themes/contrast'
 import { activateLanguage, i18n } from '@/lib/i18n'
 import { hydrate } from '@/lib/persist'
 import { isIdeWindow } from '@/lib/window'
@@ -49,6 +50,7 @@ void hydrate({ readOnly: isIdeWindow }).then((notice) => {
   if (!isIdeWindow) void adoptDownloads()
   activateLanguage(useSettings.getState().language)
   applyInterfaceFontSize(useSettings.getState().interfaceFontSize)
+  watchSystemContrast(() => useSettings.getState().contrast)
   createRoot(root).render(
     <StrictMode>
       <I18nProvider i18n={i18n}>

@@ -16,6 +16,7 @@ import { createGroupReuse, railGroups } from '../groups'
 import type { RailGroup } from '../groups'
 import { useRail } from '../store'
 import { railNodes } from '../tree'
+import { useRailOrder } from '../use-rail-order'
 import { parkedKey } from '../utils'
 import { BranchGroup } from './branch-row'
 import { ProjectFilter } from './project-filter'
@@ -34,10 +35,12 @@ export const RailProjects = ({ now }: { now: number }) => {
 
   const openNewThread = useNewThread((state) => state.open)
 
+  const order = useRailOrder()
+
   const [reuse] = useState(createGroupReuse)
   const groups = useMemo(
-    () => reuse(railGroups(threads, projects, filter, search, now)),
-    [reuse, threads, projects, filter, search, now]
+    () => reuse(railGroups(threads, projects, filter, search, now, order)),
+    [reuse, threads, projects, filter, search, now, order]
   )
 
   const handleAddProject = async () => {
@@ -87,6 +90,7 @@ export const RailProjects = ({ now }: { now: number }) => {
 
 const ProjectGroup = memo(({ group, now }: { group: RailGroup; now: number }) => {
   const isCollapsed = useRail((state) => !state.expandedProjects.includes(group.key))
+  const mark = useRail((state) => (state.projectMark?.id === group.key ? state.projectMark.side : null))
   const grouping = useSettings((state) => state.threadGrouping)
 
   const { key, project, active } = group
@@ -95,7 +99,14 @@ const ProjectGroup = memo(({ group, now }: { group: RailGroup; now: number }) =>
     [isCollapsed, active, project, key, grouping]
   )
   return (
-    <div className='flex flex-col gap-px'>
+    <div
+      data-project-key={key}
+      className={cn(
+        'relative flex flex-col gap-px',
+        mark === 'before' && 'before:absolute before:inset-x-1 before:-top-px before:h-0.5 before:bg-signal',
+        mark === 'after' && 'after:absolute after:inset-x-1 after:-bottom-px after:h-0.5 after:bg-signal'
+      )}
+    >
       <ProjectHeader group={group} isCollapsed={isCollapsed} />
       {isCollapsed ? null : (
         <>

@@ -138,6 +138,7 @@ const NavRow = ({
   const navigate = useNavigate()
 
   const setCustomizing = useRail((state) => state.setCustomizing)
+  const setRowsDialog = useRail((state) => state.setRowsDialog)
 
   const item = navItemOf(id)
   const label = translate(item.label)
@@ -234,6 +235,9 @@ const NavRow = ({
         <ContextMenuSeparator />
         <ContextMenuItem onSelect={() => setCustomizing(true)}>
           <Trans>Customize sidebar…</Trans>
+        </ContextMenuItem>
+        <ContextMenuItem onSelect={() => setRowsDialog('rows')}>
+          <Trans>Customize rows…</Trans>
         </ContextMenuItem>
       </ContextMenuContent>
     </ContextMenu>

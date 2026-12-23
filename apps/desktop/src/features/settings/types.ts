@@ -43,6 +43,7 @@ import type {
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
+  UPDATE_IMPORTS_OPTIONS,
   USAGE_DISPLAY_OPTIONS,
   WORKTREE_SETTLED_OPTIONS
 } from './constants'
@@ -181,6 +182,10 @@ export type Settings = {
   autoSave: (typeof AUTO_SAVE_OPTIONS)[number]['id']
   askBeforeClosing: boolean
   languageFeatures: boolean
+  organizeImportsOnSave: boolean
+  updateImportsOnMove: (typeof UPDATE_IMPORTS_OPTIONS)[number]['id']
+  editorInlayHints: boolean
+  editorSemanticColors: boolean
   // `material` (built in) or an installed icon theme plugin's id.
   iconTheme: string
   // Order is priority: the first enabled one matching a file wins over the built-in formatter.

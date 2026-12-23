@@ -1566,7 +1566,7 @@ export type SearchMatch = {
   after: string
   replacement?: string
 }
-export type SearchCaution = 'lockFile' | 'generated' | 'minified'
+export type SearchCaution = 'lockFile' | 'generated' | 'minified' | 'notTheName'
 export type Refusal =
   | {
       type:
@@ -1582,6 +1582,8 @@ export type Refusal =
         | 'slow'
         | 'stopped'
         | 'invalid'
+        | 'exists'
+        | 'unsaved'
     }
   | { type: 'failed'; message: string }
 // `count` is every match in the file; `matches` ends early when the list is full.
@@ -1659,15 +1661,43 @@ export type OpenText = { path: string; text: string }
 export type TextEdit = { from: number; to: number; insert: string }
 export type OpenEdits = { path: string; edits: Array<TextEdit> }
 export type LeftFile = { path: string; reason: Refusal }
-type EditLabel = { kind: 'replace' | 'rename' | 'fix'; from: string; to: string }
+export type EditLabel = { kind: 'replace' | 'rename' | 'fix'; from: string; to: string }
 // `open` still has to be done in the editor; `id` undoes everything.
 export type EditReport = {
   id: string | null
   written: Array<{ path: string; version: string; changes: number }>
   open: Array<OpenEdits>
   left: Array<LeftFile>
+  // Another computer with an older Mood Code leaves these out.
+  moved?: Array<MovedPath>
+  created?: Array<string>
+  deleted?: Array<string>
 }
-export type UndoReport = { restored: Array<string>; open: Array<OpenEdits>; left: Array<LeftFile> }
+export type UndoReport = {
+  restored: Array<string>
+  open: Array<OpenEdits>
+  left: Array<LeftFile>
+  moved?: Array<MovedPath>
+  deleted?: Array<string>
+}
+// A step of a language server's `WorkspaceEdit`. After a rename the file goes by its new path.
+export type EditStep =
+  | { type: 'edit'; path: string; edits: Array<{ range: PlaceRange; newText: string }> }
+  | { type: 'create'; path: string; overwrite: boolean; ignoreIfExists: boolean }
+  | { type: 'rename'; from: string; to: string; ignoreIfExists: boolean }
+  | { type: 'delete'; path: string; ignoreIfMissing: boolean }
+export type FileOp =
+  | { type: 'create'; path: string; text: string }
+  | { type: 'move'; from: string; to: string }
+  | { type: 'delete'; path: string; version: string }
+type FileEdits = { path: string; version: string; edits: Array<TextEdit> }
+// Each match of `files` is the edit at the same place in `edits`; `refused` are the steps that stop the whole change.
+export type PreparedEdits = {
+  files: Array<SearchFile>
+  edits: Array<FileEdits>
+  ops: Array<FileOp>
+  refused: Array<LeftFile>
+}
 export type RecentEdit = { id: string; at: number; label: EditLabel; files: number; changes: number }
 // Matches by their place in the file; without `only`, all but `skip`.
 export type ReplacePick = { path: string; version: string; only?: Array<number>; skip?: Array<number> }
@@ -2536,12 +2566,10 @@ export const ipc = {
   replaceInText: (query: FindQuery, text: string, within: Array<[number, number]>) =>
     invoke<ReplaceInText>('replace_in_text', { query, text, within }),
   // Edits for many files from anywhere: a rename, a quick fix. A file that no longer has its `version` is left alone.
-  editsApply: (
-    root: string,
-    label: EditLabel,
-    files: Array<{ path: string; version: string; edits: Array<TextEdit> }>,
-    texts: Array<OpenText>
-  ) => invoke<EditReport>('edits_apply', { root, label, files, texts }),
+  editsPrepare: (root: string, steps: Array<EditStep>, name: string | null, texts: Array<OpenText>) =>
+    invoke<PreparedEdits>('edits_prepare', { root, steps, name, texts }),
+  editsApply: (root: string, label: EditLabel, files: Array<FileEdits>, ops: Array<FileOp>, texts: Array<OpenText>) =>
+    invoke<EditReport>('edits_apply', { root, label, files, ops, texts }),
   editsUndo: (id: string, texts: Array<OpenText>) => invoke<UndoReport>('edits_undo', { id, texts }),
   // The open files whose text was changed back in the editor, or that the editor did not change after all.
   editsForget: (id: string, paths: Array<string>) => invoke<void>('edits_forget', { id, paths }),

@@ -41,6 +41,7 @@ import { convertIndent, detectIndent, isSameIndent, parseIndent, resolveIndent }
 import type { Indent } from './indentation'
 import { lineChanges, mergeChanges } from './merge'
 import { isRulesFile, readRules, rulesOf, tidyRulesOf } from './rules'
+import { runSaveSteps } from './save-steps'
 import { useStatus } from './status'
 import { useEditor } from './store'
 import { tidyChanges } from './tidy'
@@ -342,6 +343,13 @@ export const editUnsavedText = ({ tabId, text }: UnsavedText, changes: ChangeSpe
   return true
 }
 
+// For an answer that was made for `before`: false when the text is another by now, or may not be changed. One undo step.
+export const editDoc = (docId: string, before: Text, changes: ChangeSpec) => {
+  if (currentDoc(docId)?.eq(before) !== true || stateOfDoc(docId)?.readOnly) return false
+  changeDoc(docId, changes, true)
+  return true
+}
+
 const textListeners = new Set<(path: string) => void>()
 
 export const onTextChanged = (listener: (path: string) => void) => {
@@ -576,6 +584,7 @@ type SaveMode = 'asked' | 'left' | 'typing'
 const untidy = new Set<string>()
 
 const cleanUp = async (docId: string, file: OnDisk) => {
+  if (!isLarge(docId)) await runSaveSteps(docId)
   if (useSettings.getState().formatOnSave && !isLarge(docId)) await formatTab(docId)
   const doc = currentDoc(docId)
   const changes = doc ? tidyChanges(doc, tidyRulesOf(file.path)) : []

@@ -29,9 +29,11 @@ type Shown = Preview & { of: SearchFile | undefined; ticks: Ticks }
 export const ReviewDialog = ({ root, path }: { root: string; path: string }) => {
   const { t } = useLingui()
   const translate = useTranslate()
-  const files = useSearch((state) => state.files)
-  const ticks = useSearch((state) => state.ticks)
-  const setTicks = useSearch((state) => state.setTicks)
+  const changes = useSearch((state) => state.changes)
+  const files = useSearch((state) => state.changes?.prepared.files ?? state.files)
+  const ticks = useSearch((state) => state.changes?.ticks ?? state.ticks)
+  const setSearchTicks = useSearch((state) => state.setTicks)
+  const setChanges = useSearch((state) => state.setChanges)
   const setReviewing = useSearch((state) => state.setReviewing)
   const canReplace = useSearch((state) => replaceable(root, state) !== null)
 
@@ -76,6 +78,8 @@ export const ReviewDialog = ({ root, path }: { root: string; path: string }) => 
     goTo(index + 1 < sorted.length ? index + 1 : index - 1)
     void replaceFiles(root, [file])
   }
+
+  const setTicks = (next: Ticks) => (changes ? setChanges({ ...changes, ticks: next }) : setSearchTicks(next))
 
   const name = baseName(path)
   const position = index + 1
@@ -140,9 +144,11 @@ export const ReviewDialog = ({ root, path }: { root: string; path: string }) => 
               <Button variant='outline' size='sm' onClick={() => setTicks(withFilesTicked([file], ticks, !isOn))}>
                 {isOn ? <Trans>Leave this file out</Trans> : <Trans>Tick this file</Trans>}
               </Button>
-              <Button size='sm' disabled={!isOn || !isShown || !canReplace} onClick={handleReplace}>
-                <Trans>Replace in this file</Trans>
-              </Button>
+              {changes ? null : (
+                <Button size='sm' disabled={!isOn || !isShown || !canReplace} onClick={handleReplace}>
+                  <Trans>Replace in this file</Trans>
+                </Button>
+              )}
             </>
           )}
         </DialogFooter>

@@ -64,6 +64,7 @@ import {
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
+  UPDATE_IMPORTS_OPTIONS,
   USAGE_DISPLAY_OPTIONS,
   VOICE_LANGUAGE_CODES,
   VOICE_MODELS,
@@ -243,7 +244,7 @@ export const clampInactiveDays = (value: number) =>
 export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
   const { notifySound, quitMode, threadTimes, timeFormat, language, chatWidth, sendWith, toolCalls, htmlPages } =
     DEFAULT_SETTINGS
-  const { diffLayout, editorIndent, autoSave } = DEFAULT_SETTINGS
+  const { diffLayout, editorIndent, autoSave, updateImportsOnMove } = DEFAULT_SETTINGS
   const { diffContext, diffColors, usageDisplay } = DEFAULT_SETTINGS
   const { terminalOptionAsAlt, terminalScrollSpeed, terminalFastScrollSpeed, terminalScrollback, terminalGpu } =
     DEFAULT_SETTINGS
@@ -273,6 +274,7 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     htmlPages: optionOr(stored.htmlPages, HTML_PAGE_OPTIONS, htmlPages),
     editorIndent: optionOr(stored.editorIndent, EDITOR_INDENT_OPTIONS, editorIndent),
     autoSave: optionOr(stored.autoSave, AUTO_SAVE_OPTIONS, autoSave),
+    updateImportsOnMove: optionOr(stored.updateImportsOnMove, UPDATE_IMPORTS_OPTIONS, updateImportsOnMove),
     diffLayout: optionOr(stored.diffLayout, DIFF_LAYOUT_OPTIONS, diffLayout),
     diffContext: optionOr(stored.diffContext, DIFF_CONTEXT_OPTIONS, diffContext),
     diffColors: optionOr(stored.diffColors, DIFF_COLOR_OPTIONS, diffColors),

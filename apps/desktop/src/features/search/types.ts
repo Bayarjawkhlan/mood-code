@@ -1,7 +1,9 @@
 import type {
+  EditLabel,
   EditReport,
   FindQuery,
   LeftOutFiles,
+  PreparedEdits,
   ReplacePick,
   SearchFile,
   SearchMatch,
@@ -51,7 +53,12 @@ export type ReplacedReport = {
   undoIds: ReadonlyArray<string>
 }
 
-export type ShownReport = ReplacedReport | { kind: 'undone'; root: string; report: UndoReport; files: number }
+export type ChangedReport = Omit<ReplacedReport, 'kind' | 'find'> & { kind: 'changed'; label: EditLabel }
+
+export type ShownReport =
+  | ReplacedReport
+  | ChangedReport
+  | { kind: 'undone'; root: string; report: UndoReport; files: number }
 
 // A replacement of everything, waiting for the person to say yes.
 export type ReplacePlan = {
@@ -74,4 +81,14 @@ export type PlacesList = {
   name: string
   files: ReadonlyArray<SearchFile>
   collapsed: ReadonlySet<string>
+}
+
+// What a language server wants to change, shown in the place of the search until it is applied or closed.
+export type ChangesPlan = {
+  root: string
+  label: EditLabel
+  prepared: PreparedEdits
+  ticks: Ticks
+  collapsed: ReadonlySet<string>
+  isWriting: boolean
 }

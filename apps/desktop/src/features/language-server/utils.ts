@@ -15,11 +15,14 @@ import { ipc } from '@/lib/ipc'
 import type { LintDiagnostic, LspEvent, LspServerInfo } from '@/lib/ipc'
 import {
   CLOSING_MS,
+  CODE_ACTION_KINDS,
   LANGUAGE_PLUGINS,
   RELEASE_MS,
   REQUEST_CANCELLED,
   REQUEST_TIMEOUT_MS,
   SAVE_LINTERS,
+  SEMANTIC_MODIFIERS,
+  SEMANTIC_TYPES,
   SERVERS,
   SERVER_TOOLS,
   SYNC_DELAY_MS
@@ -49,7 +52,8 @@ import type {
   LspLocation,
   LspLocationLink,
   LspSignatureHelp,
-  LspSymbolInformation
+  LspSymbolInformation,
+  LspWorkspaceEdit
 } from './types'
 
 type FileUpdate = ReturnType<Workspace['syncFiles']>[number]
@@ -83,7 +87,12 @@ const closedAt = new Map<string, number>()
 
 const readyListeners = new Set<(root: string) => void>()
 
-export const onServerReady = (listener: (root: string) => void) => void readyListeners.add(listener)
+export const onServerReady = (listener: (root: string) => void) => {
+  readyListeners.add(listener)
+  return () => {
+    readyListeners.delete(listener)
+  }
+}
 
 class SyncedFile implements WorkspaceFile {
   version = 0
@@ -287,6 +296,33 @@ const serverSettings = (server: string, root: string) => {
   }
 }
 
+export type EditAnswer = { applied: boolean; failureReason?: string }
+
+type EditHandler = (server: string, root: string, edit: LspWorkspaceEdit) => Promise<EditAnswer>
+
+let handleServerEdit: EditHandler | null = null
+
+// A command of a quick fix makes its change by asking the editor for it.
+export const answerServerEdits = (handler: EditHandler) => {
+  handleServerEdit = handler
+}
+
+type RefreshKind = 'inlayHint' | 'semanticTokens'
+
+const refreshListeners = new Set<(kind: RefreshKind, root: string) => void>()
+
+export const onRefresh = (listener: (kind: RefreshKind, root: string) => void) => {
+  refreshListeners.add(listener)
+  return () => {
+    refreshListeners.delete(listener)
+  }
+}
+
+const refreshed = (kind: RefreshKind, root: string) => {
+  for (const listener of refreshListeners) listener(kind, root)
+  return null
+}
+
 type ServerRequest = { id: number | string; method: string; params?: { items?: Array<unknown> } }
 
 // The CodeMirror client answers every server request with "method not found"; these servers need a real answer.
@@ -299,6 +335,10 @@ const answerRequest = (connection: Connection, request: ServerRequest): unknown 
       )
     case 'workspace/workspaceFolders':
       return [workspaceFolder(root)]
+    case 'workspace/inlayHint/refresh':
+      return refreshed('inlayHint', root)
+    case 'workspace/semanticTokens/refresh':
+      return refreshed('semanticTokens', root)
     case 'client/registerCapability':
     case 'client/unregisterCapability':
     case 'window/workDoneProgress/create':
@@ -306,6 +346,16 @@ const answerRequest = (connection: Connection, request: ServerRequest): unknown 
       return null
     default:
       return undefined
+  }
+}
+
+const answerEdit = async ({ server, root }: Connection, request: ServerRequest): Promise<EditAnswer> => {
+  const { edit } = (request.params ?? {}) as { edit?: LspWorkspaceEdit }
+  if (!handleServerEdit || !edit) return { applied: false }
+  try {
+    return await handleServerEdit(server, root, edit)
+  } catch (error) {
+    return { applied: false, failureReason: serverErrorText(error) }
   }
 }
 
@@ -354,7 +404,14 @@ const createTransport = (connection: Connection) => {
     }
   }
   const receive = (body: string) => {
-    const request = server === 'typescript/typescript-language-server' ? null : serverRequest(body)
+    const isEditOnly = server === 'typescript/typescript-language-server'
+    const request = isEditOnly && !body.includes('"workspace/applyEdit"') ? null : serverRequest(body)
+    if (request?.method === 'workspace/applyEdit') {
+      void answerEdit(connection, request).then((result) =>
+        transport.send(JSON.stringify({ jsonrpc: '2.0', id: request.id, result }))
+      )
+      return
+    }
     // The JSON and YAML servers ask here for every schema not on disk; Mood Code never downloads one.
     if (request?.method === 'vscode/content') {
       const message = t`Mood Code uses only its bundled schemas and does not download others.`
@@ -418,13 +475,44 @@ const connectClient = (connection: Connection, info: LspServerInfo, transport: T
     extensions: [
       {
         clientCapabilities: {
-          workspace: { symbol: {} },
+          workspace: {
+            symbol: {},
+            applyEdit: true,
+            workspaceEdit: {
+              documentChanges: true,
+              resourceOperations: ['create', 'rename', 'delete'],
+              failureHandling: 'abort',
+              normalizesLineEndings: true
+            },
+            fileOperations: { willRename: true, didRename: true },
+            inlayHint: { refreshSupport: true },
+            semanticTokens: { refreshSupport: true }
+          },
           textDocument: {
             documentSymbol: { hierarchicalDocumentSymbolSupport: true },
             references: {},
             implementation: { linkSupport: true },
             typeDefinition: { linkSupport: true },
-            publishDiagnostics: { versionSupport: true, tagSupport: { valueSet: [1, 2] } },
+            publishDiagnostics: { versionSupport: true, dataSupport: true, tagSupport: { valueSet: [1, 2] } },
+            rename: { prepareSupport: true, prepareSupportDefaultBehavior: 1 },
+            codeAction: {
+              isPreferredSupport: true,
+              disabledSupport: true,
+              dataSupport: true,
+              resolveSupport: { properties: ['edit', 'command'] },
+              codeActionLiteralSupport: { codeActionKind: { valueSet: [...CODE_ACTION_KINDS] } }
+            },
+            documentHighlight: {},
+            inlayHint: {},
+            semanticTokens: {
+              requests: { range: true, full: true },
+              tokenTypes: [...SEMANTIC_TYPES],
+              tokenModifiers: [...SEMANTIC_MODIFIERS],
+              formats: ['relative'],
+              overlappingTokenSupport: false,
+              multilineTokenSupport: false,
+              augmentsSyntaxTokens: true
+            },
             completion: {
               completionItem: {
                 labelDetailsSupport: true,
@@ -645,6 +733,9 @@ export const serverKeysFor = (path: string) => {
 export const diagnosticsFor = (path: string): ReadonlyArray<EditorDiagnostic> =>
   [...(diagnostics.get(path)?.values() ?? [])].flat()
 
+export const diagnosticsOf = (path: string, server: string): ReadonlyArray<EditorDiagnostic> =>
+  diagnostics.get(path)?.get(server) ?? []
+
 export const onDiagnostics = (listener: (path: string) => void) => {
   diagnosticListeners.add(listener)
   return () => {
@@ -654,12 +745,21 @@ export const onDiagnostics = (listener: (path: string) => void) => {
 
 export const serverRootOf = (path: string) => documents.get(path)?.root ?? null
 
-type Capability = 'completionProvider' | 'signatureHelpProvider' | 'documentSymbolProvider' | LocationCapability
+type Capability =
+  | 'completionProvider'
+  | 'signatureHelpProvider'
+  | 'documentSymbolProvider'
+  | 'renameProvider'
+  | 'codeActionProvider'
+  | 'documentHighlightProvider'
+  | 'inlayHintProvider'
+  | 'semanticTokensProvider'
+  | LocationCapability
 
 type LocationCapability = 'referencesProvider' | 'implementationProvider' | 'typeDefinitionProvider'
 
 // A completion or signature request needs the server to have every edit, so it sends the pending ones now.
-const readyClient = (path: string, capability?: Capability) => {
+export const readyClient = (path: string, capability?: Capability) => {
   const tracked = documents.get(path)
   if (!tracked) return null
   for (const connection of connectionsOf(tracked)) {
@@ -669,15 +769,72 @@ const readyClient = (path: string, capability?: Capability) => {
     if (capability && !client.serverCapabilities?.[capability]) continue
     clearTimeout(connection.syncTimer)
     client.sync()
-    return { client, file }
+    return { client, file, server: connection.server, root: connection.root }
   }
   return null
+}
+
+// Every running server of the file, linters too, since those bring fixes of their own.
+export const readyClients = (path: string, capability: Capability) => {
+  const tracked = documents.get(path)
+  if (!tracked || !isEnabled()) return []
+  return connectionsOf(tracked).flatMap((connection) => {
+    const file = connection.workspace?.fileAt(path)
+    const { client } = connection
+    if (!client?.connected || !file || !client.serverCapabilities?.[capability]) return []
+    clearTimeout(connection.syncTimer)
+    client.sync()
+    return [{ client, file, server: connection.server, root: connection.root }]
+  })
+}
+
+export type ReadyClient = ReturnType<typeof readyClients>[number]
+
+export const offers = (path: string, capability: Capability) => {
+  const tracked = documents.get(path)
+  return (
+    tracked !== undefined &&
+    isEnabled() &&
+    connectionsOf(tracked).some(({ client }) => client?.connected && client.serverCapabilities?.[capability])
+  )
+}
+
+export const rootClients = (root: string) =>
+  [...connections.values()].flatMap(({ root: own, server, client }) =>
+    own === root && client?.connected ? [{ server, client }] : []
+  )
+
+// The text of every open file as the servers were last told, to find out whether it changed while one was working.
+export const openTexts = (): ReadonlyMap<string, Text> =>
+  new Map([...documents].map(([path, tracked]) => [path, tracked.doc]))
+
+// Why a server cannot do something for a file: none runs, it still starts, or it does not know how.
+export const missingHelp = (path: string) => {
+  const tracked = documents.get(path)
+  const running = tracked && isEnabled() ? connectionsOf(tracked).filter(({ server }) => isMain(server)) : []
+  if (running.length === 0) return t`This needs a language server for the file. None is running.`
+  if (running.some(({ client }) => client?.connected && client.serverCapabilities))
+    return t`The language server of this file cannot do that.`
+  return running.some(({ client }) => client?.connected !== false)
+    ? t`The language server is still starting. Try again in a moment.`
+    : t`This needs a language server for the file. None is running.`
+}
+
+export const versionsAt = (server: string, root: string): ReadonlyMap<string, number> =>
+  new Map(connections.get(connectionKey(server, root))?.workspace?.files.map((file) => [file.path, file.version]))
+
+const isServerError = (error: unknown): error is { message: string } =>
+  typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string'
+
+export const serverErrorText = (error: unknown) => {
+  const text = isServerError(error) ? error.message : String(error)
+  return text === 'Request timed out' ? t`The language server did not answer in time.` : text
 }
 
 const isCancelled = (error: unknown) =>
   typeof error === 'object' && error !== null && 'code' in error && error.code === REQUEST_CANCELLED
 
-const cancellable = <Result>(client: LSPClient, method: string, params: object) => {
+export const cancellable = <Result>(client: LSPClient, method: string, params: object) => {
   let isDone = false
   const promise = client.request<object, Result>(method, params).then(
     (result) => {
@@ -694,6 +851,17 @@ const cancellable = <Result>(client: LSPClient, method: string, params: object) 
     if (!isDone) client.cancelRequest(params)
   }
   return { promise, cancel }
+}
+
+// For what follows the cursor or the view: an answer nobody waits for any more is given up at the server too.
+export const askWhile = async <Result>(client: LSPClient, method: string, params: object, signal: AbortSignal) => {
+  const { promise, cancel } = cancellable<Result>(client, method, params)
+  signal.addEventListener('abort', cancel, { once: true })
+  try {
+    return await promise
+  } finally {
+    signal.removeEventListener('abort', cancel)
+  }
 }
 
 const firstConnected = (path: string, capability: Capability) => {

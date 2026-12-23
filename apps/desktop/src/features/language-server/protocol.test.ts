@@ -37,6 +37,7 @@ const diagnostic = (from: number, to: number, overrides: Partial<EditorDiagnosti
   code: null,
   unnecessary: false,
   deprecated: false,
+  sent: { range: range(0, 0, 0, 0), message: 'm' },
   ...overrides
 })
 

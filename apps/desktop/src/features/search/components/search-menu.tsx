@@ -61,7 +61,7 @@ export const SearchMenu = ({ location }: { location: ActiveLocation }) => {
           <>
             <DropdownMenuSeparator />
             <DropdownMenuLabel>
-              <Trans>Undo a replacement</Trans>
+              <Trans>Undo a change</Trans>
             </DropdownMenuLabel>
             <div className='max-h-60 overflow-y-auto'>
               {recent.map((edit) => (

@@ -1,3 +1,4 @@
+import { isInside } from '@/features/files/paths'
 import type { EditorGroup, EditorTab } from './types'
 
 export const isPreview = (tab: EditorTab) => tab.isPreview === true
@@ -62,3 +63,10 @@ export const tidied = (tabs: ReadonlyArray<EditorTab>): Array<EditorTab> => {
   const valid = tabs.map((tab) => (tab === first ? tab : asKept(tab)))
   return [...valid.filter(isPinned), ...valid.filter((tab) => !isPinned(tab))]
 }
+
+export const tabsUnder = (groups: ReadonlyArray<EditorGroup>, paths: ReadonlyArray<string>) =>
+  groups.flatMap((group) =>
+    group.tabs
+      .filter((tab) => paths.some((path) => isInside(path, tab.path)))
+      .map((tab) => ({ groupId: group.id, tabId: tab.id }))
+  )

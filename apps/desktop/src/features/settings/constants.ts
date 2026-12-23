@@ -192,6 +192,12 @@ export const AUTO_SAVE_OPTIONS = [
   { id: 'focus', label: msg`On leaving` }
 ] as const
 
+export const UPDATE_IMPORTS_OPTIONS = [
+  { id: 'ask', label: msg`Ask` },
+  { id: 'always', label: msg`Always` },
+  { id: 'never', label: msg`Never` }
+] as const
+
 export const SEND_WITH_OPTIONS = [
   { id: 'enter', label: msg`Enter`, hint: msg`Shift+Enter for a new line` },
   { id: 'modEnter', label: msg`⌘Enter`, hint: msg`Enter for a new line` }
@@ -896,6 +902,29 @@ export const SETTINGS_SECTIONS = [
         field: 'ideSidebarSide',
         title: msg`IDE window sidebar`,
         description: msg`The side of the editor the sidebar with Files, Search and the other tabs is on when an IDE window opens. Move IDE sidebar to the other side switches it in an open window.`
+      },
+      {
+        field: 'organizeImportsOnSave',
+        title: msg`Organize imports on save`,
+        description: msg`Sort the imports and remove unused ones each time you save, when the language server can. A save never waits longer than three seconds for it.`
+      },
+      {
+        field: 'updateImportsOnMove',
+        title: msg`Update imports when a file moves`,
+        description: msg`When you rename or move a file in Files, change the imports that name it. Undo brings back both.`,
+        keywords: msg`rename move file path import refactor`
+      },
+      {
+        field: 'editorInlayHints',
+        title: msg`Inlay hints`,
+        description: msg`Types and parameter names from the language server, shown between the code.`,
+        keywords: msg`types parameter names annotations`
+      },
+      {
+        field: 'editorSemanticColors',
+        title: msg`Colors from the language server`,
+        description: msg`Color names by what they are, such as a function kept in a variable, where the language server says so.`,
+        keywords: msg`semantic highlighting tokens syntax colours`
       }
     ],
     component: 'editor',

@@ -112,3 +112,57 @@ export const LANGUAGE_PLUGINS: Record<string, string> = {
   'terraform-vars': 'terraform',
   dockerfile: 'dockerfile'
 }
+
+export const CODE_ACTION_KINDS = [
+  '',
+  'quickfix',
+  'refactor',
+  'refactor.extract',
+  'refactor.inline',
+  'refactor.rewrite',
+  'source',
+  'source.organizeImports',
+  'source.fixAll'
+] as const
+
+// A save goes on without the server when it takes longer than this.
+export const SAVE_ACTION_MS = 3000
+
+export const SEMANTIC_TYPES = [
+  'namespace',
+  'type',
+  'class',
+  'enum',
+  'interface',
+  'struct',
+  'typeParameter',
+  'parameter',
+  'variable',
+  'property',
+  'enumMember',
+  'event',
+  'function',
+  'method',
+  'macro',
+  'keyword',
+  'modifier',
+  'comment',
+  'string',
+  'number',
+  'regexp',
+  'operator',
+  'decorator'
+] as const
+
+export const SEMANTIC_MODIFIERS = [
+  'declaration',
+  'definition',
+  'readonly',
+  'static',
+  'deprecated',
+  'abstract',
+  'async',
+  'modification',
+  'documentation',
+  'defaultLibrary'
+] as const

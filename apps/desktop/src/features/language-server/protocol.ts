@@ -164,7 +164,8 @@ export const toEditorDiagnostics = (doc: Text, items: ReadonlyArray<LspDiagnosti
         message: item.message,
         code: codeLabel(item),
         unnecessary: item.tags?.includes(UNNECESSARY_TAG) ?? false,
-        deprecated: item.tags?.includes(DEPRECATED_TAG) ?? false
+        deprecated: item.tags?.includes(DEPRECATED_TAG) ?? false,
+        sent: item
       }
     })
     .sort((a, b) => a.from - b.from || SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity])

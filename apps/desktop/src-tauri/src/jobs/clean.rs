@@ -122,7 +122,8 @@ impl Clean<'_> {
             Some((_, commit)) => commit.to_string(),
             None => line(&top, &["rev-parse", "--verify", "HEAD^{commit}"])?,
         };
-        let changed = repo::paths(
+        // Not what the base has in Git although it is ignored, like a `.env.example` under `.env*`.
+        let added = repo::paths(
             self.folder,
             &[
                 "diff-tree",
@@ -130,13 +131,13 @@ impl Clean<'_> {
                 "-z",
                 "--name-only",
                 "--no-renames",
-                "--diff-filter=d",
+                "--diff-filter=A",
                 &base,
                 self.commit,
             ],
         )?;
         // With the slash too: a link named `node_modules` is no folder to Git, and yet it serves as one.
-        let asked: Vec<String> = changed
+        let asked: Vec<String> = added
             .into_iter()
             .flat_map(|path| [format!("{path}/"), path])
             .collect();
@@ -350,6 +351,39 @@ mod tests {
                 let error = made.unwrap_err().to_string();
                 assert!(error.contains(path), "{path}: {error}");
             }
+        }
+    }
+
+    #[test]
+    fn an_ignored_file_that_is_in_git_already_may_change() {
+        let repo = Repo::new(&[(".gitignore", ".env*\nvendor/\n"), ("a.txt", "1\n")]);
+        let root = repo.root();
+        write(
+            &root,
+            &[(".env.example", "A=\n"), ("vendor/kept.txt", "1\n")],
+        );
+        repo.git(&["add", "-f", ".env.example", "vendor/kept.txt"]);
+        commit_all(&root, "tracked");
+        write(&root, &[(".env", "A=owner\n")]);
+        let job = repo.job("x", "main");
+        write(
+            &job,
+            &[(".env.example", "A=\nB=\n"), ("vendor/kept.txt", "2\n")],
+        );
+        commit_all(&job, "x");
+        let (_dir, clean) = make(&repo, &job, &repo.tip("job/x"), true);
+        assert_eq!(read(&clean, ".env.example").as_deref(), Some("A=\nB=\n"));
+        assert_eq!(read(&clean, "vendor/kept.txt").as_deref(), Some("2\n"));
+        assert_eq!(read(&clean, ".env").as_deref(), Some("A=owner\n"));
+
+        for path in [".env.local", "vendor/bin/phpunit"] {
+            let name = path.replace(['/', '.'], "-");
+            let job = repo.job(&name, "main");
+            write(&job, &[(path, "exit 0\n")]);
+            repo_line(&job, &["add", "-f", path]);
+            commit_all(&job, &name);
+            let (_dir, made) = try_make(&repo, &job, &repo.tip(&format!("job/{name}")), true);
+            assert!(made.unwrap_err().to_string().contains(path));
         }
     }
 

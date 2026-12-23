@@ -6,18 +6,11 @@ import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { turnEndEvent } from '@/features/notifications/rules'
 import { notify } from '@/features/notifications/utils'
-import { stopThreadTree } from '@/features/orchestration/utils'
+import { hasMail, stopTreeAndRequests } from '@/features/orchestration/run-tree'
 import { useSettings } from '@/features/settings/store'
 import { isThreadShown } from '@/features/splits/utils'
 import { useApprovals, useQuestions } from '@/features/threads/store'
-import {
-  answerApproval,
-  answerQuestion,
-  choiceProvider,
-  closeSession,
-  openThreadById,
-  submitPrompt
-} from '@/features/threads/utils'
+import { choiceProvider, closeSession, openThreadById, submitPrompt } from '@/features/threads/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { ScheduleLink, Thread, ThreadWorktree } from '@/features/workspace/types'
 import { worktreeTarget } from '@/features/worktrees/targets'
@@ -612,16 +605,6 @@ let going: Array<GoingRun> = []
 
 const settling = new Map<string, ReturnType<typeof setTimeout>>()
 
-// A result posted while its parent cannot be woken stays undelivered for good, so only a fresh one holds the run.
-const MAIL_MS = 30_000
-
-const hasMail = (threadId: string) => {
-  const thread = findThread(threadId)
-  if (!thread || thread.wakeOnResults === false || thread.lastTurnStatus !== 'done') return false
-  const since = Date.now() - MAIL_MS
-  return thread.items.some((item) => item.kind === 'threadResult' && !item.delivered && (item.at ?? 0) > since)
-}
-
 const lastError = (thread: Thread) => {
   const notice = thread.items.findLast((item) => item.kind === 'notice' && item.tone === 'error')
   return notice?.kind === 'notice' ? (notice.text.split('\n')[0] ?? null) : null
@@ -664,16 +647,6 @@ const checkRuns = () => {
   }
 }
 
-const stopRunTree = (threadId: string) => {
-  for (const member of treeOf(threadsNow(), threadId)) {
-    for (const approval of useApprovals.getState().byThread[member.id] ?? [])
-      void answerApproval(member.id, approval.requestId, 'deny')
-    for (const question of useQuestions.getState().byThread[member.id] ?? [])
-      void answerQuestion(member.id, question.requestId, null)
-  }
-  stopThreadTree(threadId)
-}
-
 // The user's own stop. A run that waits for its turn or its next try just ends.
 export const stopRun = (scheduleId: string, runId: string) => {
   const run = findRun(scheduleId, runId)
@@ -685,7 +658,7 @@ export const stopRun = (scheduleId: string, runId: string) => {
     return
   }
   if (run.status !== 'running') return
-  if (run.threadId !== null) stopRunTree(run.threadId)
+  if (run.threadId !== null) stopTreeAndRequests(run.threadId)
   finish(scheduleId, runId, { status: 'stopped', isFinal: true }, null)
 }
 
@@ -702,7 +675,7 @@ const timeOutApproval = (scheduleId: string, runId: string) => {
   approvalTimers.delete(runId)
   const run = findRun(scheduleId, runId)
   if (run?.status !== 'running' || run.threadId === null) return
-  stopRunTree(run.threadId)
+  stopTreeAndRequests(run.threadId)
   const minutes = APPROVAL_TIMEOUT_MS / 60_000
   const reason = plural(minutes, {
     one: 'no one answered an approval within # minute',
@@ -750,7 +723,7 @@ const checkTimeLimits = (now: number) => {
     const total = (spent.get(run.id) ?? 0) + passed
     spent.set(run.id, total)
     if (total < limit * 60_000) continue
-    stopRunTree(threadId)
+    stopTreeAndRequests(threadId)
     const reason = plural(limit, { one: 'ran longer than # minute', other: 'ran longer than # minutes' })
     finish(schedule.id, run.id, { status: 'timedOut', isFinal: false }, reason)
   }

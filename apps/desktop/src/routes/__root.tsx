@@ -19,6 +19,10 @@ import { useGit } from '@/features/git/store'
 import { IdeWorkbench } from '@/features/ide-window/components/ide-workbench'
 import { syncAcrossWindows, watchSettingsRequests } from '@/features/ide-window/utils'
 import { watchTray } from '@/features/inbox/utils'
+import { JobDialogs } from '@/features/jobs/components/job-dialogs'
+import { openJobOnBoard } from '@/features/jobs/open'
+import { watchJobs } from '@/features/jobs/runner'
+import { startJobTools } from '@/features/jobs/tools'
 import { watchMemory } from '@/features/memory/utils'
 import { watchCliUpdates } from '@/features/models/cli-updates'
 import { NewThreadDialog } from '@/features/new-thread/components/new-thread-dialog'
@@ -116,7 +120,10 @@ function Page() {
   useEffect(() => watchHandoffs(), [])
   useEffect(() => watchOrchestration(), [])
 
-  useEffect(() => watchNotificationClicks({ thread: openThreadById, terminal: revealTerminalTab }), [])
+  useEffect(
+    () => watchNotificationClicks({ thread: openThreadById, terminal: revealTerminalTab, job: openJobOnBoard }),
+    []
+  )
 
   useEffect(() => watchDockBadge(), [])
 
@@ -140,6 +147,9 @@ function Page() {
 
   useEffect(() => startAutomationTools(), [])
   useEffect(() => startScheduler(saveStateNow), [])
+
+  useEffect(() => startJobTools(), [])
+  useEffect(() => watchJobs(saveStateNow), [])
 
   useEffect(() => syncAcrossWindows(), [])
 
@@ -306,6 +316,7 @@ function Page() {
       <PluginDialogs />
       <UserPluginDialogs />
       <BotDialogs />
+      <JobDialogs />
       <FindSessionsDialog />
       <SplitThreadPicker />
       <ThreadDragLayer />

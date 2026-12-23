@@ -34,6 +34,7 @@ import {
   remoteStop
 } from '@/features/environments/utils'
 import { baseName } from '@/features/files/paths'
+import { isHeldByJob, jobOfThread } from '@/features/jobs/store'
 import { useMemory } from '@/features/memory/store'
 import { memoryRequestFor } from '@/features/memory/utils'
 import { capabilitiesOf, useProviders } from '@/features/models/store'
@@ -894,10 +895,13 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
     limit: undefined,
     report: undefined,
     cutOff: undefined,
-    // A sub-thread's first prompt starts with Mood Code's preamble, and its creator already named it; a bot's chat has
-    // the bot's name.
+    // A sub-thread's or a job's first prompt starts with Mood Code's preamble, and its creator already named it; a
+    // bot's chat has the bot's name.
     title:
-      current.parent !== undefined || current.bot?.role === 'chat' || current.items.some((item) => item.kind === 'user')
+      current.parent !== undefined ||
+      current.bot?.role === 'chat' ||
+      jobOfThread(threadId) !== null ||
+      current.items.some((item) => item.kind === 'user')
         ? current.title
         : titleFromPrompt(prompt.text),
     turnStartedAt: Date.now(),
@@ -1610,8 +1614,8 @@ const notifyTurnEnd = async (
   isLimit: boolean
 ) => {
   const thread = findThread(threadId)
-  // A run tells the owner once, when all of it has ended.
-  if (!thread || thread.schedule?.role === 'improve' || activeAutomationOf(thread)) return
+  // A run or a job tells the owner once, when all of it has ended.
+  if (!thread || thread.schedule?.role === 'improve' || activeAutomationOf(thread) || jobOfThread(threadId)) return
   const notice = noticeOf(thread, false)
   if (!notice) return
   const body = status === 'done' ? t`Finished` : (error?.split('\n')[0]?.trim() ?? '') || t`Failed`
@@ -1803,6 +1807,7 @@ const autoSettleThreads = (now: number) => {
       !isRemote(thread) &&
       thread.pinnedAt === null &&
       !(autoSettleKeepUnread && thread.unread) &&
+      !isHeldByJob(thread.id) &&
       !isRunning(thread) &&
       thread.id !== viewingThreadId &&
       lastActivityAt(thread) < cutoff
@@ -1860,6 +1865,8 @@ export const dismissLimit = (threadId: string) => {
   useWorkspace.getState().updateThread(threadId, { limit: undefined })
 }
 
+const runsUnwatched = (thread: Thread) => activeAutomationOf(thread) !== null || isHeldByJob(thread.id)
+
 const stopOnLimit = async (threadId: string, reported: number | null) => {
   const thread = findThread(threadId)
   if (!thread) return
@@ -1867,8 +1874,8 @@ const stopOnLimit = async (threadId: string, reported: number | null) => {
   const resetsAt = reported ?? exhaustedReset(thread, now)
   useWorkspace.getState().updateThread(threadId, { limit: { hitAt: now, resetsAt, resumeAt: null } })
   const { resumeAfterLimit: isOn, snoozeUntilLimitReset } = useSettings.getState()
-  // Nobody watches a run, so it waits for the reset whatever the setting says.
-  const resumeAfterLimit = isOn || activeAutomationOf(thread) !== null
+  // Nobody watches a run or a job, so it waits for the reset whatever the setting says.
+  const resumeAfterLimit = isOn || runsUnwatched(thread)
   if (snoozeUntilLimitReset && resetsAt !== null && resetsAt > now) snoozeThread(threadId, resetsAt)
   const resumedFor = liveState(threadId).autoResumedFor
   const isRepeat = resumedFor !== null && resetsAt !== null && resetsAt <= resumedFor
@@ -1890,7 +1897,7 @@ const handleLimitResumeDue = (threadId: string) => {
   if (
     thread.archivedAt !== null ||
     thread.settledAt !== null ||
-    !(useSettings.getState().resumeAfterLimit || activeAutomationOf(thread))
+    !(useSettings.getState().resumeAfterLimit || runsUnwatched(thread))
   ) {
     cancelLimitResume(threadId)
     return

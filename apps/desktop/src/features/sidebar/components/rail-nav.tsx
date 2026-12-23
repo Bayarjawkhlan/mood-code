@@ -13,6 +13,7 @@ import { useHub } from '@/features/agent-hub/store'
 import { loadSync } from '@/features/agent-hub/utils'
 import { inboxCount } from '@/features/inbox/sections'
 import { useInbox } from '@/features/inbox/utils'
+import { useJobs } from '@/features/jobs/store'
 import { useSchedules } from '@/features/schedules/store'
 import { useSettings } from '@/features/settings/store'
 import { PAGES } from '@/features/shell/constants'
@@ -258,6 +259,8 @@ const NavCount = ({ id, now, isCollapsed }: { id: NavItemId; now: number; isColl
   switch (id) {
     case 'inbox':
       return <InboxCount now={now} isCollapsed={isCollapsed} />
+    case 'jobs':
+      return <JobsCount isCollapsed={isCollapsed} />
     case 'threads':
       return isCollapsed ? null : <ThreadsCount now={now} />
     case 'schedules':
@@ -277,6 +280,16 @@ const COUNT = 'pointer-events-none font-mono text-[11px] text-muted-foreground t
 const InboxCount = ({ now, isCollapsed }: { now: number; isCollapsed: boolean }) => {
   const count = inboxCount(useInbox(now))
 
+  return <WarnCount count={count} isCollapsed={isCollapsed} />
+}
+
+const JobsCount = ({ isCollapsed }: { isCollapsed: boolean }) => {
+  const count = useJobs((state) => [...state.views.values()].filter((view) => view.group === 'needsYou').length)
+
+  return <WarnCount count={count} isCollapsed={isCollapsed} />
+}
+
+const WarnCount = ({ count, isCollapsed }: { count: number; isCollapsed: boolean }) => {
   if (count === 0) return null
 
   const shown = count > 99 ? '99+' : count

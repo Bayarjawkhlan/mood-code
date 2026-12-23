@@ -2,6 +2,7 @@ import { plural, t } from '@lingui/core/macro'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { startCommit } from '@/features/git/utils'
+import { isHeldByJob } from '@/features/jobs/store'
 import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { commandInput, openCommandTab } from '@/features/terminal/utils'
@@ -50,16 +51,17 @@ const leaveWorktree = async (threadId: string, projectPath: string) => {
   await ipc.snapshotsPrune(projectPath, threadId).catch(() => undefined)
 }
 
-const runSetup = (project: Project, path: string) => {
+const runSetup = (project: Project, path: string, isShown: boolean) => {
   const command = project.worktreeSetup?.trim()
   if (!command) return
   openCommandTab(t`Worktree setup`, path, path, commandInput(command))
-  useLayout.getState().setTerminalOpen(true)
+  if (isShown) useLayout.getState().setTerminalOpen(true)
 }
 
 const creating = new Map<string, Promise<string>>()
 
-export const createThreadWorktree = (thread: Thread, project: Project) => {
+// `isShown` false keeps the terminal closed for a thread nobody is looking at.
+export const createThreadWorktree = (thread: Thread, project: Project, { isShown = true } = {}) => {
   const running = creating.get(thread.id)
   if (running) return running
   const worktree = thread.worktree
@@ -75,7 +77,7 @@ export const createThreadWorktree = (thread: Thread, project: Project) => {
       useWorkspace.getState().updateThread(thread.id, {
         worktree: { ...worktree, branch: made.branch, path: made.path, root: made.root }
       })
-      runSetup(project, made.path)
+      runSetup(project, made.path, isShown)
       return made.path
     })
     .catch((error: unknown) => {
@@ -342,7 +344,7 @@ const cleanupTargets = (threads: ReadonlyArray<Thread>) => {
   const targets = new Map<string, Project>()
   for (const thread of threads) {
     const target = thread.worktree ? worktreeTarget(thread.worktree) : null
-    const project = target === null ? null : localProjectOf(thread)
+    const project = target === null || isHeldByJob(thread.id) ? null : localProjectOf(thread)
     if (target !== null && project && !targets.has(target)) targets.set(target, project)
   }
   return targets

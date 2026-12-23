@@ -10,7 +10,8 @@ import {
   InboxIcon,
   MessageSquareIcon,
   PuzzleIcon,
-  SparklesIcon
+  SparklesIcon,
+  SquareKanbanIcon
 } from 'lucide-react'
 
 type NavItem = {
@@ -49,6 +50,15 @@ export const NAV_ITEMS = [
     label: msg`Threads`,
     description: msg`The open threads and their splits`,
     icon: MessageSquareIcon,
+    pinned: true,
+    available: true
+  },
+  {
+    id: 'jobs',
+    page: 'jobs',
+    label: msg`Jobs`,
+    description: msg`Work for your agents on a board: what waits, runs and is done`,
+    icon: SquareKanbanIcon,
     pinned: true,
     available: true
   },

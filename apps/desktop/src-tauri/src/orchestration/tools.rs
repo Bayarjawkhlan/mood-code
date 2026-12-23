@@ -5,7 +5,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-pub const TOOLS: [&str; 17] = [
+pub const TOOLS: [&str; 18] = [
     "thread_create",
     "thread_send",
     "thread_read",
@@ -23,11 +23,12 @@ pub const TOOLS: [&str; 17] = [
     "automation_run",
     "automation_delete",
     "automation_history",
+    "job_hand_in",
 ];
 // The agent's CLI never asks about these. The first three only look or wait; the rest reach only the thread's own
 // sub-threads and parent. The app checks thread_approve against the user's settings and asks about thread_handoff and
 // every automation change itself, on its own card, whatever the thread's access is.
-pub const NEVER_ASK: [&str; 15] = [
+pub const NEVER_ASK: [&str; 16] = [
     "thread_read",
     "thread_wait",
     "thread_list",
@@ -43,6 +44,7 @@ pub const NEVER_ASK: [&str; 15] = [
     "automation_run",
     "automation_delete",
     "automation_history",
+    "job_hand_in",
 ];
 // Offered only to a bot's chat; the page answers them for the calling chat's own bot.
 pub const BOT_TOOLS: [&str; 2] = ["bot_trigger_create", "bot_trigger_list"];
@@ -362,6 +364,32 @@ pub fn definitions() -> Vec<Value> {
                 "required": ["automationId"]
             },
             "annotations": { "readOnlyHint": true, "openWorldHint": false }
+        }),
+        json!({
+            "name": "job_hand_in",
+            "description": "Only for the thread of a Mood Code job, when its prompt says so: hand the finished work in, once, before your last message. It reports; it does not decide that the job passed. Call it again only after changes were asked for.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "summary": { "type": "string", "description": "What you built and how it works now, in a few sentences. If nothing changed, say why" },
+                    "doneWhen": {
+                        "type": "array",
+                        "description": "One entry for every \"Done when\" point of the job",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "number": { "type": "integer", "description": "The point's number in the job, from 1" },
+                                "met": { "type": "boolean" },
+                                "proof": { "type": "string", "description": "What shows it: a command and what it printed, or a file and line. When it is not met: what is missing" }
+                            },
+                            "required": ["number", "met", "proof"]
+                        }
+                    },
+                    "followUps": { "type": "array", "items": { "type": "string" }, "description": "Work you found that is not part of this job, one line each" }
+                },
+                "required": ["summary"]
+            },
+            "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false }
         }),
     ]
 }

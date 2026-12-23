@@ -1,0 +1,271 @@
+import { plural, t } from '@lingui/core/macro'
+import { formatDuration } from '@/features/workspace/utils'
+import { CLOCK, WEEKDAY_DAY, formatClock, formatDate, isSameDay } from '@/lib/dates'
+import type { FactoryState, StartWarning } from './engine'
+import type { Job, JobEvent, JobGroup, JobReason, JobView } from './types'
+
+const DAY_MS = 24 * 60 * 60 * 1000
+
+export const whenLabel = (at: number, now: number) => {
+  const time = formatClock(at)
+  if (isSameDay(at, now)) return t`Today ${time}`
+  if (isSameDay(at, now + DAY_MS)) return t`Tomorrow ${time}`
+  if (isSameDay(at, now - DAY_MS)) return t`Yesterday ${time}`
+  return formatDate(at, { ...WEEKDAY_DAY, ...CLOCK })
+}
+
+const blockedLabel = ({ count, wave, title }: Extract<JobReason, { kind: 'blocked' }>) => {
+  if (wave !== null)
+    return plural(count, {
+      one: `Starts after # job in wave ${wave}`,
+      other: `Starts after # jobs in wave ${wave}`
+    })
+  return count === 1 ? t`Starts after “${title}”` : plural(count, { other: 'Starts after # jobs' })
+}
+
+const reviewLabel = ({ count, title }: Extract<JobReason, { kind: 'review' }>) =>
+  count === 1
+    ? t`Starts once you have reviewed “${title}”`
+    : plural(count, { other: 'Starts once you have reviewed # jobs' })
+
+const heldLabel = ({ title, why, count }: Extract<JobReason, { kind: 'heldBack' }>) => {
+  if (count > 1) return plural(count, { other: 'Held back: # jobs before it need you' })
+  switch (why) {
+    case 'needsYou':
+      return t`Held back: “${title}” needs you`
+    case 'paused':
+      return t`Held back: “${title}” is paused`
+    case 'stopped':
+      return t`Held back: “${title}” was stopped`
+    case 'pending':
+      return t`Held back: “${title}” is still in Pending`
+  }
+}
+
+const finishedLabel = (how: Extract<JobReason, { kind: 'finished' }>['how']) => {
+  switch (how) {
+    case 'accepted':
+      return t`Finished`
+    case 'anotherWay':
+      return t`Done another way`
+    case 'notNeeded':
+      return t`Not needed`
+    case 'settled':
+      return t`Finished: its thread is settled`
+    case 'threadDeleted':
+      return t`Finished: its thread was deleted`
+  }
+}
+
+export const reasonLabel = (reason: JobReason, now: number): string => {
+  switch (reason.kind) {
+    case 'startFailed': {
+      const { text } = reason
+      return t`Could not start: ${text}`
+    }
+    case 'keepsWork':
+      return t`Keeps its work from before`
+    case 'noProject':
+      return t`Its project was removed`
+    case 'blocked':
+      return blockedLabel(reason)
+    case 'review':
+      return reviewLabel(reason)
+    case 'heldBack':
+      return heldLabel(reason)
+    case 'planned':
+      return whenLabel(reason.at, now)
+    case 'factoryPaused':
+      return t`Starts when the factory runs again`
+    case 'full':
+      return reason.scope === 'all'
+        ? plural(reason.limit, {
+            one: 'Waits for the running job to end',
+            other: 'Waits for one of # running jobs to end'
+          })
+        : plural(reason.limit, {
+            one: 'Waits for the job running in this project',
+            other: 'Waits for one of # jobs in this project'
+          })
+    case 'folderBusy': {
+      const { title } = reason
+      return t`Waits for “${title}”, which works in the same folder`
+    }
+    case 'next':
+      return t`Starts in a moment`
+    case 'question': {
+      const { text } = reason
+      return text === '' ? t`Asks a question` : t`Asks: ${text}`
+    }
+    case 'approval': {
+      const { tool } = reason
+      return t`Needs approval: ${tool}`
+    }
+    case 'confirm':
+      return t`Wants you to confirm something`
+    case 'failed': {
+      const { text } = reason
+      return text === null ? t`The agent failed` : t`Failed: ${text}`
+    }
+    case 'usageLimit': {
+      if (reason.resetsAt === null) return t`Stopped at the usage limit`
+      const when = whenLabel(reason.resetsAt, now)
+      return t`Stopped at the usage limit, which resets ${when}`
+    }
+    case 'noHandIn':
+      return t`Ended without handing in`
+    case 'missed': {
+      const when = whenLabel(reason.at, now)
+      return t`Missed its time: ${when}`
+    }
+    case 'interruptedAgain':
+      return t`Cut off twice when Mood Code closed`
+    case 'threadDeleted':
+      return t`Its thread was deleted`
+    case 'paused':
+      return t`Paused by you`
+    case 'stoppedInThread':
+      return t`Stopped in its thread`
+    case 'interrupted':
+      return t`Cut off when Mood Code closed, goes on by itself`
+    case 'stopping':
+      return t`Stopping…`
+    case 'limit': {
+      const when = whenLabel(reason.at, now)
+      return t`Usage limit, goes on ${when}`
+    }
+    case 'starting':
+      return t`Starting…`
+    case 'handingIn':
+      return t`Handing in…`
+    case 'handedIn':
+      return t`Ready for you to look at`
+    case 'stopped':
+      return t`Stopped before it was finished`
+    case 'finished':
+      return finishedLabel(reason.how)
+  }
+}
+
+export const warningLabel = (warning: StartWarning) => {
+  switch (warning.kind) {
+    case 'noProject':
+      return t`Its project was removed. Give the job another one first.`
+    case 'folderBusy': {
+      const { title } = warning
+      return t`“${title}” works in the same folder. Without Git, two jobs there would overwrite each other.`
+    }
+    case 'full':
+      return warning.scope === 'all'
+        ? plural(warning.limit, {
+            one: '# job is running, which is the limit.',
+            other: '# jobs are running, which is the limit.'
+          })
+        : plural(warning.limit, {
+            one: '# job is running in this project, which is the limit.',
+            other: '# jobs are running in this project, which is the limit.'
+          })
+    case 'blocked': {
+      const { title, count } = warning
+      return count === 1
+        ? t`“${title}” comes first and is not finished.`
+        : plural(count, { other: '# jobs come first and are not finished.' })
+    }
+    case 'review': {
+      const { title, count } = warning
+      return count === 1
+        ? t`“${title}” comes first and still waits for your review.`
+        : plural(count, { other: '# jobs come first and still wait for your review.' })
+    }
+    case 'heldBack': {
+      const { title } = warning
+      return t`“${title}” comes first and did not finish.`
+    }
+  }
+}
+
+export const factoryLabel = (state: FactoryState, now: number) => {
+  switch (state.kind) {
+    case 'paused':
+      return t`Nothing new starts until you turn it on.`
+    case 'empty':
+      return t`Nothing is waiting to start.`
+    case 'full':
+      return plural(state.limit, {
+        one: 'The next job starts when the running one ends.',
+        other: 'The next job starts when one of # ends.'
+      })
+    case 'starting': {
+      const { title } = state
+      return t`Starting now: ${title}`
+    }
+    case 'planned': {
+      const { title } = state
+      const when = whenLabel(state.at, now)
+      return t`Next: ${title}, ${when}`
+    }
+    case 'held': {
+      const { title } = state
+      const reason = reasonLabel(state.reason, now)
+      return t`Next: ${title}. ${reason}.`
+    }
+  }
+}
+
+export const groupLabel = (group: JobGroup, wave: number) => {
+  switch (group) {
+    case 'needsYou':
+      return t`Needs you`
+    case 'wave':
+      return t`Wave ${wave}`
+    case 'planned':
+      return t`Planned`
+    case 'paused':
+      return t`Paused`
+    case 'toReview':
+      return t`To review`
+    case 'finished':
+      return t`Finished`
+  }
+}
+
+export const eventLabel = ({ kind, text }: JobEvent) => {
+  switch (kind) {
+    case 'created':
+      return t`Created`
+    case 'queued':
+      return t`Queued`
+    case 'unqueued':
+      return t`Moved back to Pending`
+    case 'started':
+      return t`Started`
+    case 'startFailed':
+      return text === null ? t`Could not start` : t`Could not start: ${text}`
+    case 'paused':
+      return t`Paused`
+    case 'wentOn':
+      return t`Went on`
+    case 'interrupted':
+      return t`Cut off when Mood Code closed`
+    case 'askedHandIn':
+      return t`Asked to hand in`
+    case 'handedIn':
+      return t`Handed in`
+    case 'stopped':
+      return t`Stopped`
+    case 'reopened':
+      return text === null ? t`Changes requested` : t`Changes requested: ${text}`
+    case 'finished':
+      return t`Finished`
+    case 'closed':
+      return text === null ? t`Closed` : t`Closed: ${text}`
+    case 'threadDeleted':
+      return t`Its thread was deleted`
+  }
+}
+
+export const workedLabel = (ms: number) => formatDuration(ms)
+
+// Read out with the card, so its place is known without seeing the column.
+export const cardLabel = (job: Job, view: JobView, column: string, now: number) =>
+  [job.title, column, view.reason ? reasonLabel(view.reason, now) : null].filter((part) => part !== null).join(', ')

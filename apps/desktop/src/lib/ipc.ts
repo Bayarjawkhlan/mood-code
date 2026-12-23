@@ -183,6 +183,8 @@ export type AutomationToolName =
   | 'automation_delete'
   | 'automation_history'
 
+export type JobToolName = 'job_hand_in'
+
 type ThreadToolName =
   | 'thread_create'
   | 'thread_send'
@@ -198,6 +200,7 @@ type ThreadToolName =
   | 'bot_trigger_create'
   | 'bot_trigger_list'
   | AutomationToolName
+  | JobToolName
 
 export type ThreadToolCall = { callId: number; threadId: string; tool: ThreadToolName; args: unknown }
 

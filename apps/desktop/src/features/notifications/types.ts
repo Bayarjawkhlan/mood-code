@@ -12,7 +12,10 @@ export type NotifyRules = Pick<
 >
 
 // What a click on the notification opens.
-export type NotifyTarget = { kind: 'thread'; threadId: string } | { kind: 'terminal'; tabId: string }
+export type NotifyTarget =
+  | { kind: 'thread'; threadId: string }
+  | { kind: 'terminal'; tabId: string }
+  | { kind: 'job'; jobId: string }
 
 export type NotifyContext = {
   isWindowFocused: boolean

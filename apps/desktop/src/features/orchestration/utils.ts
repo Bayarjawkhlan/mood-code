@@ -60,6 +60,7 @@ import type {
   AutomationToolName,
   Bot,
   CoordinatorApprovalQuery,
+  JobToolName,
   ReportStatus,
   SubThreadPlanRequest,
   ThreadToolCall,
@@ -1064,6 +1065,15 @@ export const answerHandoff = async (threadId: string, itemId: string, isAgreed: 
   }
 }
 
+type JobToolHandler = (caller: Thread, tool: JobToolName, args: Json) => ThreadToolReply
+
+let jobTools: JobToolHandler | null = null
+
+// Jobs use this file to stop their threads, so they hand their tools in too.
+export const onJobTool = (handler: JobToolHandler) => {
+  jobTools = handler
+}
+
 type AutomationToolHandler = (caller: Thread, tool: AutomationToolName, args: Json) => Promise<ThreadToolReply>
 
 let automationTools: AutomationToolHandler | null = null
@@ -1120,6 +1130,8 @@ const handleCall = async ({ callId, threadId, tool, args }: ThreadToolCall) => {
       case 'automation_delete':
       case 'automation_history':
         return callAutomationTool(caller, tool, parsed)
+      case 'job_hand_in':
+        return jobTools?.(caller, tool, parsed) ?? refuse('Jobs are not ready yet. Try again in a moment.')
     }
   }
   const answer = await reply().catch(failure)

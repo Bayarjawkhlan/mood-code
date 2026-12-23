@@ -62,19 +62,26 @@ const editsFor = async (root: string, moves: ReadonlyArray<FileMove>, moved: str
   }
 }
 
-const prepare = async (root: string, moves: ReadonlyArray<FileMove>, moved: string): Promise<PreparedEdits | null> => {
-  const edit = await editsFor(root, moves, moved)
-  if (!edit || edit.steps.length === 0) return null
+type Planned = { prepared: PreparedEdits | null; skipped: ReadonlyArray<string> }
+
+const prepare = async (root: string, moves: ReadonlyArray<FileMove>, moved: string): Promise<Planned> => {
+  const answer = await editsFor(root, moves, moved)
+  if (!answer) return { prepared: null, skipped: [] }
+  // No await until the texts are read below: the places fit only the text as it is now.
+  const skipped = answer.stale
+  const steps = answer.edit.steps.filter((step) => step.type !== 'edit' || !skipped.includes(step.path))
+  if (steps.length === 0) return { prepared: null, skipped }
   const renames = moves.map(({ from, to }) => ({ type: 'rename', from, to, ignoreIfExists: false }) as const)
   const texts = unsavedTexts().filter(({ path }) => isInside(root, path))
   const prepared = await ipc.editsPrepare(
     root,
-    [...edit.steps, ...renames],
+    [...steps, ...renames],
     null,
     texts.map(({ path, text }) => ({ path, text }))
   )
   // Only the move itself counts here, and the plain one says best why it cannot be made.
-  return prepared.refused.length > 0 || prepared.files.every((file) => file.locked) ? null : prepared
+  const canUpdate = prepared.refused.length === 0 && prepared.files.some((file) => !file.locked)
+  return { prepared: canUpdate ? prepared : null, skipped }
 }
 
 const labelOf = (root: string, moves: ReadonlyArray<FileMove>): EditLabel => {
@@ -92,13 +99,23 @@ const labelOf = (root: string, moves: ReadonlyArray<FileMove>): EditLabel => {
   }
 }
 
-const tell = (root: string, { left, files, undoIds }: Awaited<ReturnType<typeof writeChanges>>) => {
-  if (left.length > 0) {
-    const count = plural(left.length, { one: '# file was left alone.', other: '# files were left alone.' })
-    const action = { label: t`Show`, onClick: () => useLayout.getState().showRightSidebar('search') }
-    toast.warning(t`Not every import was updated. ${count}`, { action })
-    return
-  }
+const MAX_NAMED = 3
+
+const namesOf = (paths: ReadonlyArray<string>) => {
+  const names = paths.slice(0, MAX_NAMED).map(baseName).join(', ')
+  const more = paths.length - MAX_NAMED
+  return more > 0 ? plural(more, { one: `${names} and # more`, other: `${names} and # more` }) : names
+}
+
+const tellLeft = (paths: ReadonlyArray<string>, hasReport: boolean) => {
+  if (paths.length === 0) return
+  const names = namesOf([...new Set(paths)])
+  const action = { label: t`Show`, onClick: () => useLayout.getState().showRightSidebar('search') }
+  toast.warning(t`The imports in ${names} were left alone.`, hasReport ? { action } : undefined)
+}
+
+const tellDone = (root: string, files: number, undoIds: ReadonlyArray<string>) => {
+  if (files === 0) return
   const count = plural(files, { one: '# file', other: '# files' })
   const action = { label: t`Undo`, onClick: () => void undoReplacements(root, undoIds) }
   toast.success(t`Imports updated in ${count}`, { action })
@@ -119,8 +136,11 @@ export const moveWithImports = async (moves: ReadonlyArray<FileMove>): Promise<'
     const others = moves.length - 1
     const name = baseName(first.from)
     const moved = others > 0 ? plural(others, { one: `${name} and # more`, other: `${name} and # more` }) : name
-    const prepared = await prepare(root, moves, moved)
-    if (!prepared) return 'plain'
+    const { prepared, skipped } = await prepare(root, moves, moved)
+    if (!prepared) {
+      tellLeft(skipped, false)
+      return 'plain'
+    }
     if (updateImportsOnMove === 'ask') {
       const answer = await ask(
         moved,
@@ -129,7 +149,8 @@ export const moveWithImports = async (moves: ReadonlyArray<FileMove>): Promise<'
       if (answer !== 'update') return answer === 'leave' ? 'plain' : 'cancelled'
     }
     const done = await writeChanges(root, labelOf(root, moves), prepared, {})
-    tell(root, done)
+    tellDone(root, done.files, done.undoIds)
+    tellLeft([...skipped, ...done.left.map((file) => file.path)], done.left.length > 0)
     return done.moved.length > 0 ? 'moved' : 'plain'
   } finally {
     isMoving = false

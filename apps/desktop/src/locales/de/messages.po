@@ -223,11 +223,6 @@ msgid "{0, plural, one {# file may not be changed:} other {# files may not be ch
 msgstr "{0, plural, one {# Datei darf nicht geändert werden:} other {# Dateien dürfen nicht geändert werden:}}"
 
 #. placeholder {0}: left.length
-#: src/features/files/import-moves.ts:97
-msgid "{0, plural, one {# file was left alone.} other {# files were left alone.}}"
-msgstr "{0, plural, one {# Datei blieb, wie sie war.} other {# Dateien blieben, wie sie waren.}}"
-
-#. placeholder {0}: left.length
 #: src/features/search/components/report-card.tsx:55
 msgid "{0, plural, one {# file was left as it is} other {# files were left as they are}}"
 msgstr "{0, plural, one {# Datei blieb, wie sie ist} other {# Dateien blieben, wie sie sind}}"
@@ -256,7 +251,7 @@ msgid "{0, plural, one {# hour} other {# hours}}"
 msgstr "{0, plural, one {# Stunde} other {# Stunden}}"
 
 #. placeholder {0}: moves.length
-#: src/features/files/import-moves.ts:83
+#: src/features/files/import-moves.ts:90
 msgid "{0, plural, one {# item} other {# items}}"
 msgstr "{0, plural, one {# Element} other {# Elemente}}"
 
@@ -1341,7 +1336,7 @@ msgstr "{files, plural, one {# geänderte Datei} other {# geänderte Dateien}} n
 msgid "{files, plural, one {# file changed} other {# files changed}}"
 msgstr "{files, plural, one {# Datei geändert} other {# Dateien geändert}}"
 
-#: src/features/files/import-moves.ts:102
+#: src/features/files/import-moves.ts:119
 #: src/features/search/utils.ts:540
 msgid "{files, plural, one {# file} other {# files}}"
 msgstr "{files, plural, one {# Datei} other {# Dateien}}"
@@ -1653,6 +1648,10 @@ msgstr "{models, plural, one {Bereit · # Modell} other {Bereit · # Modelle}}"
 #: src/features/issues/utils.ts:34
 msgid "{months}mo ago"
 msgstr "vor {months} Mon."
+
+#: src/features/files/import-moves.ts:107
+msgid "{more, plural, one {{names} and # more} other {{names} and # more}}"
+msgstr "{more, plural, one {{names} und # weitere} other {{names} und # weitere}}"
 
 #: src/features/jobs/labels.ts:836
 msgid "{more, plural, one {Also changes {name}: {title} and # more} other {Also changes {name}: {title} and # more}}"
@@ -1980,7 +1979,7 @@ msgstr "{other}, schreibgeschützt"
 msgid "{others, plural, one {“{name}” and # other project have no check command yet, so their jobs come back without one having run.} other {“{name}” and # other projects have no check command yet, so their jobs come back without one having run.}}"
 msgstr "{others, plural, one {„{name}“ und # weiteres Projekt haben noch keinen Prüfbefehl, also kommen ihre Jobs ohne Prüfung zurück.} other {„{name}“ und # weitere Projekte haben noch keinen Prüfbefehl, also kommen ihre Jobs ohne Prüfung zurück.}}"
 
-#: src/features/files/import-moves.ts:121
+#: src/features/files/import-moves.ts:138
 msgid "{others, plural, one {{name} and # more} other {{name} and # more}}"
 msgstr "{others, plural, one {{name} und # weiteres} other {{name} und # weitere}}"
 
@@ -11813,7 +11812,7 @@ msgstr "Aus {label} importiert. Der nächste Prompt startet eine neue Sitzung mi
 msgid "Imported from T3 Code"
 msgstr "Aus T3 Code importiert"
 
-#: src/features/files/import-moves.ts:104
+#: src/features/files/import-moves.ts:121
 msgid "Imports updated in {count}"
 msgstr "Importe in {count} angepasst"
 
@@ -14642,7 +14641,7 @@ msgstr "VERSCH."
 msgid "Move “{name}” to the Trash?"
 msgstr "„{name}“ in den Papierkorb legen?"
 
-#: src/features/files/import-moves.ts:84
+#: src/features/files/import-moves.ts:91
 msgid "Move {count}"
 msgstr "{count} verschieben"
 
@@ -16106,10 +16105,6 @@ msgstr "Nicht genug Platz"
 #: src/features/worktrees/utils.ts:227
 msgid "Not every ignored file could be checked"
 msgstr "Nicht jede ignorierte Datei konnte geprüft werden"
-
-#: src/features/files/import-moves.ts:99
-msgid "Not every import was updated. {count}"
-msgstr "Nicht alle Importe wurden angepasst. {count}"
 
 #: src/features/bots/components/export-bot-dialog.tsx:113
 msgid "Not every private name is found, so read the texts, also for channels and people."
@@ -21140,7 +21135,7 @@ msgstr "Tastenkürzel"
 #: src/features/agent-hub/components/mcp-table.tsx:59
 #: src/features/bots/components/bot-chat.tsx:94
 #: src/features/bots/components/part-choice.tsx:54
-#: src/features/files/import-moves.ts:98
+#: src/features/files/import-moves.ts:113
 #: src/features/memory/components/graph-settings.tsx:47
 #: src/features/plugins/components/plugins-toolbar.tsx:52
 #: src/features/previews/components/thread-page.tsx:97
@@ -23503,6 +23498,10 @@ msgstr "Die JSON-Datei des Symboldesigns."
 msgid "The imports are in order already."
 msgstr "Die Importe sind schon geordnet."
 
+#: src/features/files/import-moves.ts:114
+msgid "The imports in {names} were left alone."
+msgstr "Die Importe in {names} blieben, wie sie waren."
+
 #: src/features/files/import-moves.ts:56
 msgid "The imports of {moved} were not looked at: {reason}"
 msgstr "Die Importe von {moved} wurden nicht geprüft: {reason}"
@@ -23596,7 +23595,7 @@ msgstr "Der Sprachserver wurde mit Exit-Code {code} beendet."
 msgid "The language server stopped."
 msgstr "Der Sprachserver wurde beendet."
 
-#: src/features/language-server/apply.ts:59
+#: src/features/language-server/apply.ts:48
 msgid "The language server’s change does not fit the text."
 msgstr "Die Änderung des Sprachservers passt nicht zum Text."
 
@@ -24366,7 +24365,7 @@ msgid "This file is not UTF-8 or UTF-16 text"
 msgstr "Diese Datei ist kein UTF-8- oder UTF-16-Text"
 
 #: src/features/editor/buffers.ts:634
-#: src/features/language-server/apply.ts:74
+#: src/features/language-server/apply.ts:63
 #: src/features/language-server/quick-fix.tsx:42
 #: src/features/language-server/quick-fix.tsx:72
 #: src/features/language-server/rename.tsx:106
@@ -25238,7 +25237,7 @@ msgstr "Unterstrich"
 
 #: src/features/agent-hub/utils.ts:120
 #: src/features/bots/components/board-row.tsx:263
-#: src/features/files/import-moves.ts:103
+#: src/features/files/import-moves.ts:120
 #: src/features/jobs/components/land-bar.tsx:179
 #: src/features/jobs/components/recipes-dialog.tsx:76
 #: src/features/jobs/landing.ts:411

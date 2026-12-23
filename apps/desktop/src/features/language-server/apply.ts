@@ -7,7 +7,7 @@ import { showChanges } from '@/features/search/changes'
 import { ipc } from '@/lib/ipc'
 import type { EditLabel, OpenText, PreparedEdits } from '@/lib/ipc'
 import { withImportEdits } from './move-files'
-import { openTexts, versionsAt } from './utils'
+import { stalePaths } from './stale'
 import { isEmptyEdit, onlyPath } from './workspace-edit'
 import type { ServerEdit } from './workspace-edit'
 
@@ -28,17 +28,6 @@ export type EditRequest = {
 export type EditOutcome = 'applied' | 'shown' | 'nothing' | 'elsewhere'
 
 const staleText = () => t`The text changed while the language server was working. Try again.`
-
-const pathsIn = ({ steps }: ServerEdit) => steps.map((step) => (step.type === 'rename' ? step.from : step.path))
-
-const isStale = (edit: ServerEdit, { server, root, before }: EditRequest) => {
-  const now = openTexts()
-  const versions = versionsAt(server, root)
-  return (
-    pathsIn(edit).some((path) => now.get(path) !== before.get(path)) ||
-    [...edit.versions].some(([path, version]) => versions.has(path) && versions.get(path) !== version)
-  )
-}
 
 const unsavedUnder = (root: string): Array<OpenText> =>
   unsavedTexts()
@@ -69,7 +58,7 @@ export const applyServerEdit = async (answer: ServerEdit, request: EditRequest):
   const { path, root, label } = request
   const edit = await withImportEdits(root, answer, request.signal ?? new AbortController().signal)
   if (isEmptyEdit(edit) || request.signal?.aborted) return 'nothing'
-  if (isStale(edit, request)) throw new Error(staleText())
+  if (stalePaths(edit, request).length > 0) throw new Error(staleText())
   const doc = request.before.get(path)
   if (stateOfDoc(path)?.readOnly && onlyPath(edit) === path) throw new Error(t`This file is open for reading only.`)
   if (doc && onlyPath(edit) === path) return applyHere(edit, request, doc)

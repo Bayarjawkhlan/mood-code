@@ -21914,7 +21914,7 @@ msgstr "Damit kann das Plugin beliebigen Code auf diesem Mac ausführen."
 msgid "This Mac"
 msgstr "Dieser Mac"
 
-#: src/features/jobs/components/awake-hint.tsx:71
+#: src/features/jobs/components/awake-hint.tsx:72
 msgid "This Mac runs on battery: it sleeps when its lid is closed, and an empty battery stops everything."
 msgstr "Dieser Mac läuft mit Akku: Zugeklappt schläft er, und ein leerer Akku hält alles an."
 

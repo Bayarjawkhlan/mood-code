@@ -27,14 +27,16 @@ export const SettledList = ({ now }: { now: number }) => {
 
   if (settled.length === 0) return null
 
-  const isOpen = settledOpen || search.trim() !== ''
+  const isSearching = search.trim() !== ''
+  const isOpen = settledOpen || isSearching
   return (
     <section aria-label={t`Settled`} className='flex min-h-10 flex-col border-t border-line px-2 py-1'>
       <button
         type='button'
         aria-expanded={isOpen}
+        disabled={isSearching}
         onClick={toggleSettled}
-        className='flex h-8 shrink-0 items-center gap-2 rounded-[3px] pr-1.5 pl-2 text-[13px] text-muted-foreground focus-ring hover:bg-raise/60 hover:text-foreground'
+        className='flex h-8 shrink-0 items-center gap-2 rounded-[3px] pr-1.5 pl-2 text-[13px] text-muted-foreground focus-ring enabled:hover:bg-raise/60 enabled:hover:text-foreground'
       >
         <ChevronRightIcon
           aria-hidden

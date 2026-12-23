@@ -26,7 +26,6 @@ import { ThreadContextMenu } from './thread-context-menu'
 import { ThreadHoverCard } from './thread-hover-card'
 import { THREAD_ROW_CLASS } from './thread-row-content'
 
-// With a `spot` it is a pinned thread, without one a settled thread.
 type CompactCardProps = { thread: Thread; now: number; spot?: PinSpot }
 
 type Place = { kind: 'worktree' | 'removed' | 'project' | 'scratch'; name: string }

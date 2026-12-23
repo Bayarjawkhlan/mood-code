@@ -3,81 +3,27 @@ import type { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import type { RingState } from '@/components/status-ring'
 import { useFindSessions } from '@/features/find-sessions/store'
+import { askAboutSubThreads } from '@/features/orchestration/utils'
+import { didNotComplete } from '@/features/orchestration/views'
 import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
-import { openPage } from '@/features/shell/utils'
+import { leaveFullPage, openPage } from '@/features/shell/utils'
+import { newTerminal } from '@/features/terminal/utils'
 import { deleteThread } from '@/features/threads/utils'
 import { NO_PROJECT } from '@/features/workspace/constants'
-import type { ParkedBucket, Project, ProjectChoice, Thread, ThreadBucket } from '@/features/workspace/types'
+import { useWorkspace } from '@/features/workspace/store'
+import type { ParkedBucket, Project, ProjectChoice, Thread } from '@/features/workspace/types'
 import {
   helpersRunningLabel,
   lastActivityAt,
-  listOrderAt,
   runningSubagents,
+  setThreadArchived,
   threadBucket
 } from '@/features/workspace/utils'
 import { formatDateTime, timeAgo } from '@/lib/dates'
 import { ALL_PROJECTS_VALUE, NAV_ITEMS, NO_PROJECT_VALUE } from './constants'
+import { useRail } from './store'
 import type { NavItemId, SidebarItemPref } from './types'
-
-const threadsByBucket = (
-  threads: Array<Thread>,
-  filter: ProjectChoice | null,
-  search: string,
-  now: number
-): Record<ThreadBucket, Array<Thread>> => {
-  const query = search.trim().toLowerCase()
-  const matches = (thread: Thread) =>
-    thread.schedule === undefined &&
-    thread.bot === undefined &&
-    (filter === null || (filter === NO_PROJECT ? thread.projectId === null : thread.projectId === filter)) &&
-    (!query || thread.title.toLowerCase().includes(query))
-  const visible = threads.filter(matches).sort((a, b) => listOrderAt(b) - listOrderAt(a))
-  const byBucket: Record<ThreadBucket, Array<Thread>> = { active: [], snoozed: [], settled: [], archived: [] }
-  for (const thread of visible) byBucket[threadBucket(thread, now)].push(thread)
-  const pinned = byBucket.active.filter((thread) => thread.pinnedAt !== null)
-  pinned.sort((a, b) => (b.pinnedAt ?? 0) - (a.pinnedAt ?? 0))
-  byBucket.active = [...pinned, ...byBucket.active.filter((thread) => thread.pinnedAt === null)]
-  return byBucket
-}
-
-export type RailGroup = {
-  key: string
-  project: Project | null
-  active: Array<Thread>
-  snoozed: Array<Thread>
-  settled: Array<Thread>
-}
-
-// Pinned projects first, then in the order they were added, so the rail does not reshuffle as projects are used.
-export const railGroups = (
-  threads: Array<Thread>,
-  projects: Array<Project>,
-  filter: ProjectChoice | null,
-  search: string,
-  now: number
-): Array<RailGroup> => {
-  const byBucket = threadsByBucket(threads, filter, search, now)
-  const inProject = (projectId: string | null, bucket: Exclude<ThreadBucket, 'archived'>) =>
-    byBucket[bucket].filter((thread) => thread.projectId === projectId)
-  const groupOf = (project: Project | null): RailGroup => ({
-    key: project?.id ?? NO_PROJECT,
-    project,
-    active: inProject(project?.id ?? null, 'active'),
-    snoozed: inProject(project?.id ?? null, 'snoozed'),
-    settled: inProject(project?.id ?? null, 'settled')
-  })
-  const listed = projects.filter((project) => project.archived !== true && (filter === null || filter === project.id))
-  const ordered = [
-    ...listed.filter((project) => project.environmentId === undefined && project.pinned),
-    ...listed.filter((project) => project.environmentId === undefined && !project.pinned),
-    ...listed.filter((project) => project.environmentId !== undefined)
-  ]
-  const groups = ordered.map(groupOf)
-  if (filter === null || filter === NO_PROJECT) groups.push(groupOf(null))
-  const hasRows = (group: RailGroup) => group.active.length + group.snoozed.length + group.settled.length > 0
-  return groups.filter((group) => (group.project !== null && !search.trim() ? true : hasRows(group)))
-}
 
 export const parkedKey = (groupKey: string, bucket: ParkedBucket) => `${groupKey}/${bucket}`
 
@@ -130,14 +76,19 @@ export const copyToClipboard = (text: string, label: string) =>
   )
 
 export const requestDeleteThread = (threadId: string, openConfirm: () => void) => {
+  if (askAboutSubThreads(threadId, 'delete')) return
   if (useSettings.getState().confirmDeleteThread) openConfirm()
   else deleteThread(threadId)
+}
+
+export const requestArchiveThread = (threadId: string) => {
+  if (!askAboutSubThreads(threadId, 'archive')) setThreadArchived(threadId, true)
 }
 
 export const threadRingState = (thread: Thread, needsYou: boolean): RingState => {
   if (needsYou) return 'needsYou'
   if (thread.turnStartedAt !== null) return 'working'
-  if (thread.lastTurnStatus === 'failed') return 'failed'
+  if (thread.lastTurnStatus === 'failed' || didNotComplete(thread)) return 'failed'
   if (thread.unread) return 'doneUnread'
   if (thread.parent) return 'subThread'
   return thread.lastTurnStatus === 'done' ? 'read' : 'idle'
@@ -164,4 +115,28 @@ export const focusRailSearch = () => {
   const layout = useLayout.getState()
   if (!layout.sidebarOpen) layout.toggleSidebar()
   requestAnimationFrame(() => document.querySelector<HTMLInputElement>('[data-rail-search]')?.select())
+}
+
+export const setProjectHidden = (project: Project, hidden: boolean) => {
+  const hiddenAt = hidden ? Date.now() : undefined
+  const workspace = useWorkspace.getState()
+  workspace.updateProject(project.id, { hiddenAt })
+  if (project.environmentId !== undefined) useRail.getState().setRemoteHidden(project.id, hiddenAt)
+  if (hidden && workspace.projectFilter === project.id) workspace.setProjectFilter(null)
+}
+
+export const hideProject = (project: Project) => {
+  const { name } = project
+  setProjectHidden(project, true)
+  toast(t`${name} is hidden. Its agents keep running.`, {
+    action: { label: t`Undo`, onClick: () => setProjectHidden(project, false) }
+  })
+}
+
+// The terminal panel shows the tabs of the location in front, so the folder comes to the front first.
+export const openTerminalAt = (folder: string, key: string) => {
+  leaveFullPage()
+  useWorkspace.getState().setActiveProjectKey(key)
+  newTerminal(folder, key)
+  useLayout.getState().setTerminalOpen(true)
 }

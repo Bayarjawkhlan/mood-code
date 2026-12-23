@@ -656,24 +656,30 @@ fn on_update(shared: &Shared, sink: &SinkSlot, update: &Value) {
 }
 
 fn ask_permission(conn: &Conn, ledger: &SharedLedger, sink: &SinkSlot, id: &Value, params: &Value) {
-    let request_id = match id {
-        Value::String(text) => format!("acp-{text}"),
-        other => format!("acp-{other}"),
-    };
+    let request_id = approval::unique_request_id(id);
     // A request outside a turn has nobody to answer it.
     if !ledger.lock().is_running() {
         let _ = conn.stdin.send(events::cancelled_permission(id));
         return;
     }
     let (ask, replies) = events::permission(&request_id, id, params);
-    ledger.lock().approvals.insert(
+    let mut state = ledger.lock();
+    let facts = approval::acp_facts(
+        &ask,
+        &params["toolCall"],
+        events::allows_once(params),
+        &state.roots,
+    );
+    state.approvals.insert(
         request_id,
         PendingApproval {
+            facts,
             replies,
             remember: None,
             stdin: conn.stdin.clone(),
         },
     );
+    drop(state);
     sink.emit(ask.event());
 }
 

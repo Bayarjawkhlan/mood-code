@@ -163,8 +163,7 @@ impl ToolServer {
         )
     }
 
-    // The vault tools and the simulator and thread tools that only look never stop for approval; the rest ask like
-    // other tools.
+    // These never stop for approval in the agent's CLI; the rest ask like other tools.
     fn approved(&self) -> Vec<&'static str> {
         let mut tools = Vec::new();
         if self.memory.is_some() {
@@ -174,7 +173,7 @@ impl ToolServer {
             tools.extend(crate::simulators::agent::READ_ONLY);
         }
         if self.threads.is_some() {
-            tools.extend(thread_tools::READ_ONLY);
+            tools.extend(thread_tools::NEVER_ASK);
         }
         if self.bot {
             tools.extend(thread_tools::BOT_READ_ONLY);
@@ -639,9 +638,12 @@ mod tests {
             config["mcpServers"]["mood-code"]["args"],
             json!(["--memory-mcp", "--threads", "4100", "--thread-token", "tok"])
         );
-        assert_eq!(
-            claude[3],
-            "mcp__mood-code__thread_read,mcp__mood-code__thread_wait,mcp__mood-code__thread_list"
+        let approved: Vec<&str> = claude[3].split(',').collect();
+        assert!(approved.contains(&"mcp__mood-code__thread_wait"));
+        assert!(
+            !approved
+                .iter()
+                .any(|tool| { tool.ends_with("thread_create") || tool.ends_with("thread_send") })
         );
         let codex = server.codex_config();
         assert_eq!(

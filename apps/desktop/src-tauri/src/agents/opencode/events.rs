@@ -20,6 +20,7 @@ pub struct Permission {
     pub rule_tool: String,
     pub rule_input: Value,
     pub remember: Option<AllowRule>,
+    pub asked: Value,
 }
 
 #[derive(Debug, PartialEq)]
@@ -325,6 +326,7 @@ fn permission(properties: &Value) -> Permission {
         rule_tool,
         rule_input: json!({ "command": command, "paths": paths }),
         remember,
+        asked: properties.clone(),
     }
 }
 

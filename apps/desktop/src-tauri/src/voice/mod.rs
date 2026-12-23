@@ -1,14 +1,15 @@
+mod download;
+mod models;
+
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
-use tauri::ipc::Channel;
-use tauri::{AppHandle, State};
-use tokio::io::AsyncWriteExt;
+use tauri::{AppHandle, Emitter, State};
+use tokio::sync::watch;
 use transcribe_rs::SpeechModel;
 #[cfg(onnx)]
 use transcribe_rs::onnx::Quantization;
@@ -18,153 +19,23 @@ use transcribe_rs::whisper_cpp::{WhisperEngine, WhisperInferenceParams, WhisperL
 
 use crate::app::store;
 use crate::error::{AppError, AppResult, blocking};
+use download::{DownloadFailure, Downloader, Downloads, Stop, VoiceDownload};
+use models::{Engine, MODELS, ModelSpec, is_available, is_installed, model_dir, spec, total_size};
 
+const DOWNLOAD_EVENT: &str = "voice-download";
 const WHISPER_SAMPLE_RATE: u32 = 16_000;
-const PROGRESS_STEP: u64 = 1024 * 1024;
 const SAMPLE_RATES: std::ops::RangeInclusive<u32> = 8_000..=192_000;
 const MAX_RECORDING_SECONDS: usize = 10 * 60;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Engine {
-    Whisper,
-    Parakeet,
-}
-
-struct ModelFile {
-    name: &'static str,
-    url: &'static str,
-    // Hugging Face's LFS oid and size; vocab files are plain git blobs, hashed once by hand.
-    sha256: &'static str,
-    size: u64,
-}
-
-struct ModelSpec {
-    id: &'static str,
-    engine: Engine,
-    // Parakeet's files load from one folder; Whisper's single file sits directly in `models/`.
-    folder: Option<&'static str>,
-    files: &'static [ModelFile],
-    // None hears Whisper's ~100 languages.
-    languages: Option<&'static [&'static str]>,
-}
-
-const PARAKEET_V3_LANGUAGES: &[&str] = &[
-    "bg", "hr", "cs", "da", "nl", "en", "et", "fi", "fr", "de", "el", "hu", "it", "lv", "lt", "mt",
-    "pl", "pt", "ro", "sk", "sl", "es", "sv", "ru", "uk",
-];
-
-const MODELS: &[ModelSpec] = &[
-    ModelSpec {
-        id: "whisper-base",
-        engine: Engine::Whisper,
-        folder: None,
-        files: &[ModelFile {
-            name: "ggml-base.bin",
-            url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-base.bin",
-            sha256: "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe",
-            size: 147_951_465,
-        }],
-        languages: None,
-    },
-    ModelSpec {
-        id: "whisper-small",
-        engine: Engine::Whisper,
-        folder: None,
-        files: &[ModelFile {
-            name: "ggml-small.bin",
-            url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.bin",
-            sha256: "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b",
-            size: 487_601_967,
-        }],
-        languages: None,
-    },
-    ModelSpec {
-        id: "whisper-large-v3-turbo",
-        engine: Engine::Whisper,
-        folder: None,
-        files: &[ModelFile {
-            name: "ggml-large-v3-turbo.bin",
-            url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-large-v3-turbo.bin",
-            sha256: "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69",
-            size: 1_624_555_275,
-        }],
-        languages: None,
-    },
-    ModelSpec {
-        id: "parakeet-tdt-v2",
-        engine: Engine::Parakeet,
-        folder: Some("parakeet-tdt-0.6b-v2"),
-        files: &[
-            ModelFile {
-                name: "encoder-model.int8.onnx",
-                url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx/resolve/0bbb45a3365852604aef28b538a8f066f4ccaa85/encoder-model.int8.onnx",
-                sha256: "3e0581fda6ab843888b51e56d7ee78b6d5bc3237ec113af1f732d1d5286aa155",
-                size: 652_184_014,
-            },
-            ModelFile {
-                name: "decoder_joint-model.int8.onnx",
-                url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx/resolve/0bbb45a3365852604aef28b538a8f066f4ccaa85/decoder_joint-model.int8.onnx",
-                sha256: "a449f49acd68979d418651dd2dcb737cc0f1bf0225e009e29ee326354edbf7d3",
-                size: 8_998_286,
-            },
-            ModelFile {
-                name: "nemo128.onnx",
-                url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx/resolve/0bbb45a3365852604aef28b538a8f066f4ccaa85/nemo128.onnx",
-                sha256: "a9fde1486ebfcc08f328d75ad4610c67835fea58c73ba57e3209a6f6cf019e9f",
-                size: 139_764,
-            },
-            ModelFile {
-                name: "vocab.txt",
-                url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v2-onnx/resolve/0bbb45a3365852604aef28b538a8f066f4ccaa85/vocab.txt",
-                sha256: "ec182b70dd42113aff6c5372c75cac58c952443eb22322f57bbd7f53977d497d",
-                size: 9_384,
-            },
-        ],
-        languages: Some(&["en"]),
-    },
-    ModelSpec {
-        id: "parakeet-tdt-v3",
-        engine: Engine::Parakeet,
-        folder: Some("parakeet-tdt-0.6b-v3"),
-        files: &[
-            ModelFile {
-                name: "encoder-model.int8.onnx",
-                url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce/encoder-model.int8.onnx",
-                sha256: "6139d2fa7e1b086097b277c7149725edbab89cc7c7ae64b23c741be4055aff09",
-                size: 652_183_999,
-            },
-            ModelFile {
-                name: "decoder_joint-model.int8.onnx",
-                url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce/decoder_joint-model.int8.onnx",
-                sha256: "eea7483ee3d1a30375daedc8ed83e3960c91b098812127a0d99d1c8977667a70",
-                size: 18_202_004,
-            },
-            ModelFile {
-                name: "nemo128.onnx",
-                url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce/nemo128.onnx",
-                sha256: "a9fde1486ebfcc08f328d75ad4610c67835fea58c73ba57e3209a6f6cf019e9f",
-                size: 139_764,
-            },
-            ModelFile {
-                name: "vocab.txt",
-                url: "https://huggingface.co/istupakov/parakeet-tdt-0.6b-v3-onnx/resolve/8f23f0c03c8761650bdb5b40aaf3e40d2c15f1ce/vocab.txt",
-                sha256: "d58544679ea4bc6ac563d1f545eb7d474bd6cfa467f0a6e2c1dc1c7d37e3c35d",
-                size: 93_939,
-            },
-        ],
-        languages: Some(PARAKEET_V3_LANGUAGES),
-    },
-];
+const SOUND_FRAME: usize = WHISPER_SAMPLE_RATE as usize / 50;
+// A key click is loud in one or two frames, the shortest word in ten or more.
+const MIN_SOUND_FRAMES: usize = 5;
+// Speech sits above 0.01 even when quiet, a silent room below 0.002.
+const MIN_SOUND_RMS: f32 = 0.003;
 
 enum LoadedEngine {
     Whisper(WhisperEngine),
     #[cfg(onnx)]
     Parakeet(Box<ParakeetModel>),
-}
-
-// Without the `onnx` cfg (Intel Macs, see build.rs) Parakeet can't load, so it is hidden there.
-fn is_available(spec: &ModelSpec) -> bool {
-    cfg!(onnx) || spec.engine == Engine::Whisper
 }
 
 struct Loaded {
@@ -178,7 +49,7 @@ pub struct VoiceState {
     engine: Arc<Mutex<Option<Loaded>>>,
     // Bumped on every transcription, so an unload timer from an earlier one does nothing.
     generation: Arc<AtomicU64>,
-    downloading: AtomicBool,
+    downloads: Arc<Downloads>,
 }
 
 #[derive(Debug, Clone, Serialize, PartialEq, Eq)]
@@ -187,14 +58,9 @@ pub struct VoiceModelInfo {
     id: &'static str,
     installed: bool,
     size_bytes: u64,
+    // What a cancelled or dropped download left on disk; 0 once the model is installed.
+    partial_bytes: u64,
     languages: Option<&'static [&'static str]>,
-}
-
-#[derive(Debug, Clone, Serialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DownloadProgress {
-    downloaded: u64,
-    total: u64,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -207,37 +73,20 @@ pub struct TranscribeOptions {
     keep_loaded_minutes: Option<u32>,
 }
 
-fn spec(id: &str) -> AppResult<&'static ModelSpec> {
-    MODELS
-        .iter()
-        .find(|model| model.id == id && is_available(model))
-        .ok_or_else(|| AppError::msg(format!("There is no speech model called {id}.")))
-}
-
 fn models_dir(app: &AppHandle) -> AppResult<PathBuf> {
     Ok(store::data_dir(app)?.join("models"))
 }
 
-fn model_dir(models: &Path, spec: &ModelSpec) -> PathBuf {
-    spec.folder
-        .map_or_else(|| models.to_path_buf(), |folder| models.join(folder))
-}
-
-fn is_installed(models: &Path, spec: &ModelSpec) -> bool {
-    let dir = model_dir(models, spec);
-    spec.files.iter().all(|file| {
-        std::fs::metadata(dir.join(file.name)).is_ok_and(|metadata| metadata.len() == file.size)
-    })
-}
-
-fn total_size(spec: &ModelSpec) -> u64 {
-    spec.files.iter().map(|file| file.size).sum()
-}
-
 fn info(models: &Path, spec: &'static ModelSpec) -> VoiceModelInfo {
+    let installed = is_installed(models, spec);
     VoiceModelInfo {
         id: spec.id,
-        installed: is_installed(models, spec),
+        installed,
+        partial_bytes: if installed {
+            0
+        } else {
+            download::partial_size(models, spec)
+        },
         size_bytes: total_size(spec),
         languages: spec.languages,
     }
@@ -256,12 +105,9 @@ pub async fn voice_models(app: AppHandle) -> AppResult<Vec<VoiceModelInfo>> {
     .await
 }
 
-struct DownloadGuard<'a>(&'a AtomicBool);
-
-impl Drop for DownloadGuard<'_> {
-    fn drop(&mut self) {
-        self.0.store(false, Ordering::SeqCst);
-    }
+#[tauri::command]
+pub async fn voice_download_status(state: State<'_, VoiceState>) -> AppResult<VoiceDownload> {
+    Ok(state.downloads.status())
 }
 
 #[tauri::command]
@@ -269,46 +115,64 @@ pub async fn voice_model_download(
     app: AppHandle,
     state: State<'_, VoiceState>,
     id: String,
-    on_progress: Channel<DownloadProgress>,
-) -> AppResult<VoiceModelInfo> {
+) -> AppResult<()> {
     let spec = spec(&id)?;
     let models = models_dir(&app)?;
-    if is_installed(&models, spec) {
-        return Ok(info(&models, spec));
+    let Some(cancel) = state.downloads.begin(spec)? else {
+        return Ok(());
+    };
+    let downloads = Arc::clone(&state.downloads);
+    let _ = app.emit(DOWNLOAD_EVENT, downloads.status());
+    tauri::async_runtime::spawn(async move {
+        let publish = |status: VoiceDownload| {
+            downloads.set(status.clone());
+            let _ = app.emit(DOWNLOAD_EVENT, status);
+        };
+        let status = run_download(&models, spec, cancel, &publish).await;
+        publish(status);
+    });
+    Ok(())
+}
+
+async fn run_download(
+    models: &Path,
+    spec: &'static ModelSpec,
+    mut cancel: watch::Receiver<bool>,
+    publish: &(dyn Fn(VoiceDownload) + Send + Sync),
+) -> VoiceDownload {
+    let failed = |failure| VoiceDownload::Failed {
+        model: spec.id,
+        failure,
+    };
+    let Ok(client) = download::client() else {
+        return failed(DownloadFailure::Connection);
+    };
+    let downloader = Downloader {
+        client,
+        models,
+        spec,
+        waits: &download::RETRY_WAITS,
+        free_space: download::free_space,
+        report: &|downloaded, phase| {
+            publish(VoiceDownload::Running {
+                model: spec.id,
+                downloaded,
+                total: total_size(spec),
+                phase,
+            });
+        },
+    };
+    match downloader.run(&mut cancel).await {
+        Ok(()) | Err(Stop::Cancelled) => VoiceDownload::Idle,
+        Err(Stop::Failed(failure)) => failed(failure),
     }
-    if state.downloading.swap(true, Ordering::SeqCst) {
-        return Err(AppError::msg(
-            "Another speech model is downloading. Wait for it to finish.",
-        ));
-    }
-    let _guard = DownloadGuard(&state.downloading);
-    let dir = model_dir(&models, spec);
-    tokio::fs::create_dir_all(&dir).await?;
-    let total = total_size(spec);
-    let mut done = 0u64;
-    for file in spec.files {
-        let path = dir.join(file.name);
-        let complete = tokio::fs::metadata(&path)
-            .await
-            .is_ok_and(|metadata| metadata.len() == file.size);
-        if !complete {
-            download_file(&path, file, |downloaded| {
-                on_progress
-                    .send(DownloadProgress {
-                        downloaded: done + downloaded,
-                        total,
-                    })
-                    .map_err(AppError::from)
-            })
-            .await?;
-        }
-        done += file.size;
-    }
-    on_progress.send(DownloadProgress {
-        downloaded: total,
-        total,
-    })?;
-    Ok(info(&models, spec))
+}
+
+#[tauri::command]
+pub async fn voice_download_cancel(app: AppHandle, state: State<'_, VoiceState>) -> AppResult<()> {
+    state.downloads.cancel();
+    let _ = app.emit(DOWNLOAD_EVENT, state.downloads.status());
+    Ok(())
 }
 
 #[tauri::command]
@@ -319,6 +183,11 @@ pub async fn voice_model_remove(
 ) -> AppResult<VoiceModelInfo> {
     let spec = spec(&id)?;
     let models = models_dir(&app)?;
+    if state.downloads.is_running(spec.id) {
+        return Err(AppError::msg(
+            "This speech model is downloading. Cancel the download first.",
+        ));
+    }
     let engine = Arc::clone(&state.engine);
     blocking(move || {
         let mut slot = engine
@@ -328,93 +197,48 @@ pub async fn voice_model_remove(
             *slot = None;
         }
         drop(slot);
-        let dir = model_dir(&models, spec);
-        for file in spec.files {
-            match std::fs::remove_file(dir.join(file.name)) {
+        remove_files(&models, spec)?;
+        Ok(info(&models, spec))
+    })
+    .await
+}
+
+fn remove_files(models: &Path, spec: &ModelSpec) -> AppResult<()> {
+    let dir = model_dir(models, spec);
+    for file in spec.files {
+        let path = dir.join(file.name);
+        for target in [
+            download::checked_path(&path),
+            download::part_path(&path),
+            path,
+        ] {
+            match std::fs::remove_file(target) {
                 Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
                     return Err(error.into());
                 }
                 _ => {}
             }
         }
-        if spec.folder.is_some() {
-            let _ = std::fs::remove_dir(&dir);
-        }
-        Ok(info(&models, spec))
-    })
-    .await
-}
-
-async fn download_file(
-    path: &Path,
-    file: &ModelFile,
-    mut on_progress: impl FnMut(u64) -> AppResult<()>,
-) -> AppResult<()> {
-    let dir = path
-        .parent()
-        .ok_or_else(|| AppError::msg("Model path has no parent folder"))?;
-    let temp = dir.join(format!(".{}.part", file.name));
-    let result = stream_to(&temp, file, &mut on_progress).await;
-    match result {
-        Ok(()) => Ok(tokio::fs::rename(&temp, path).await?),
-        Err(error) => {
-            let _ = tokio::fs::remove_file(&temp).await;
-            Err(error)
-        }
     }
-}
-
-async fn stream_to(
-    temp: &Path,
-    file: &ModelFile,
-    on_progress: &mut impl FnMut(u64) -> AppResult<()>,
-) -> AppResult<()> {
-    let network = |error: reqwest::Error| {
-        AppError::msg(format!("Could not download the speech model: {error}"))
-    };
-    let mut response = reqwest::get(file.url)
-        .await
-        .and_then(reqwest::Response::error_for_status)
-        .map_err(network)?;
-    let mismatch = || {
-        AppError::msg(
-            "The downloaded speech model did not match its published checksum. Try again.",
-        )
-    };
-    if response
-        .content_length()
-        .is_some_and(|length| length != file.size)
-    {
-        return Err(mismatch());
-    }
-    let mut out = tokio::fs::File::create(temp).await?;
-    let mut hasher = Sha256::new();
-    let mut downloaded = 0u64;
-    let mut reported = 0u64;
-    on_progress(downloaded)?;
-    while let Some(chunk) = response.chunk().await.map_err(network)? {
-        downloaded += chunk.len() as u64;
-        if downloaded > file.size {
-            return Err(mismatch());
-        }
-        hasher.update(&chunk);
-        out.write_all(&chunk).await?;
-        if downloaded - reported >= PROGRESS_STEP {
-            reported = downloaded;
-            on_progress(downloaded)?;
-        }
-    }
-    out.sync_all().await?;
-    on_progress(downloaded)?;
-    let digest = to_hex(&hasher.finalize());
-    if downloaded != file.size || digest != file.sha256 {
-        return Err(mismatch());
+    if spec.folder.is_some() {
+        let _ = std::fs::remove_dir(&dir);
     }
     Ok(())
 }
 
-fn to_hex(bytes: &[u8]) -> String {
-    bytes.iter().map(|byte| format!("{byte:02x}")).collect()
+// Files put there by hand or by an older version were never hashed, so the first load does it.
+fn check_files(models: &Path, spec: &ModelSpec) -> AppResult<()> {
+    let dir = model_dir(models, spec);
+    for file in spec.files {
+        let path = dir.join(file.name);
+        if !download::is_checked(&path, file)? {
+            std::fs::remove_file(&path)?;
+            return Err(AppError::msg(
+                "The speech model's file was damaged and has been deleted. Download the model again.",
+            ));
+        }
+    }
+    Ok(())
 }
 
 #[tauri::command]
@@ -428,19 +252,11 @@ pub async fn voice_transcribe(
     let spec = spec(&options.model)?;
     let models = models_dir(&app)?;
     let engine = Arc::clone(&state.engine);
-    let max_samples = max_samples(sample_rate)?;
     let generation = state.generation.fetch_add(1, Ordering::SeqCst) + 1;
     let keep = options.keep_loaded_minutes;
     let text = blocking({
         let engine = Arc::clone(&engine);
-        move || {
-            let samples = resample(
-                &decode_pcm(&pcm, max_samples)?,
-                sample_rate,
-                WHISPER_SAMPLE_RATE,
-            );
-            transcribe(&engine, &models, spec, &samples, &options)
-        }
+        move || transcribe_recording(&engine, &models, spec, &pcm, sample_rate, &options)
     })
     .await;
     if let Some(minutes) = keep {
@@ -457,10 +273,42 @@ pub async fn voice_transcribe(
     text
 }
 
+fn transcribe_recording(
+    engine: &Mutex<Option<Loaded>>,
+    models: &Path,
+    spec: &'static ModelSpec,
+    pcm: &str,
+    sample_rate: u32,
+    options: &TranscribeOptions,
+) -> AppResult<String> {
+    let samples = resample(
+        &decode_pcm(pcm, max_samples(sample_rate)?)?,
+        sample_rate,
+        WHISPER_SAMPLE_RATE,
+    );
+    // The models invent words for silence and clicks: Whisper writes "Thank you.", Parakeet a random name.
+    if !has_sound(&samples) {
+        return Ok(String::new());
+    }
+    transcribe(engine, models, spec, &samples, options)
+}
+
+fn has_sound(samples: &[f32]) -> bool {
+    samples
+        .chunks(SOUND_FRAME)
+        .filter(|frame| {
+            let power = frame.iter().map(|sample| sample * sample).sum::<f32>();
+            (power / frame.len() as f32).sqrt() >= MIN_SOUND_RMS
+        })
+        .nth(MIN_SOUND_FRAMES - 1)
+        .is_some()
+}
+
 fn load(models: &Path, spec: &'static ModelSpec, use_gpu: bool) -> AppResult<Loaded> {
     if !is_installed(models, spec) {
         return Err(AppError::msg("The speech model is not downloaded yet."));
     }
+    check_files(models, spec)?;
     let failed = |error: transcribe_rs::TranscribeError| {
         AppError::msg(format!("Could not load the speech model: {error}"))
     };
@@ -515,9 +363,6 @@ fn transcribe(
     samples: &[f32],
     options: &TranscribeOptions,
 ) -> AppResult<String> {
-    if samples.is_empty() {
-        return Ok(String::new());
-    }
     let language = options.language.as_deref().and_then(whisper_language);
     check_language(spec, language.as_deref())?;
     let mut slot = engine
@@ -695,21 +540,35 @@ mod tests {
     }
 
     #[test]
+    fn silence_and_clicks_are_not_sent_to_a_model() {
+        let tone = |level: f32, len: usize| -> Vec<f32> {
+            (0..len)
+                .map(|index| if index % 40 < 20 { level } else { -level })
+                .collect()
+        };
+        assert!(!has_sound(&[]));
+        assert!(!has_sound(&tone(0.5, 800)));
+        assert!(!has_sound(&tone(0.002, 48_000)));
+        assert!(has_sound(&tone(0.01, 48_000)));
+        let mut click = vec![0.0; 16_000];
+        click[8_000..8_016].copy_from_slice(&tone(0.5, 16));
+        assert!(!has_sound(&click));
+        // The same click across a frame border.
+        click[8_000..8_016].fill(0.0);
+        click[7_992..8_008].copy_from_slice(&tone(0.5, 16));
+        assert!(!has_sound(&click));
+        let mut word_after_quiet = vec![0.0; 160_000];
+        word_after_quiet.extend(tone(0.05, 3_200));
+        assert!(has_sound(&word_after_quiet));
+    }
+
+    #[test]
     fn maps_locale_tags_to_whisper_codes() {
         assert_eq!(whisper_language("en-US").as_deref(), Some("en"));
         assert_eq!(whisper_language("mn_MN").as_deref(), Some("mn"));
         assert_eq!(whisper_language("DE").as_deref(), Some("de"));
         assert_eq!(whisper_language("auto"), None);
         assert_eq!(whisper_language(""), None);
-    }
-
-    #[test]
-    fn hex_matches_known_digest() {
-        let digest = Sha256::digest(b"abc");
-        assert_eq!(
-            to_hex(&digest),
-            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
-        );
     }
 
     #[test]
@@ -728,6 +587,10 @@ mod tests {
     #[test]
     fn every_model_has_pinned_files_and_existing_users_keep_whisper_base() {
         assert_eq!(MODELS.len(), 5);
+        let revisions = [
+            "adf8a747f5575a5305f17542fba5c695b2adea18",
+            "96a516af41686ac16739edcdf3f3292d8cab5789",
+        ];
         assert_eq!(spec("whisper-base").unwrap().files[0].name, "ggml-base.bin");
         assert!(spec("whisper-base").unwrap().folder.is_none());
         for model in MODELS {
@@ -736,6 +599,8 @@ mod tests {
                 assert!(file.url.ends_with(file.name), "{}", file.url);
                 if model.engine == Engine::Whisper {
                     assert!(file.url.contains(WHISPER_REVISION), "{}", file.url);
+                } else {
+                    assert!(revisions.iter().any(|revision| file.url.contains(revision)));
                 }
             }
         }
@@ -752,5 +617,141 @@ mod tests {
         assert!(check_language(v3, Some("mn")).is_err());
         assert!(check_language(v3, None).is_ok());
         assert!(check_language(spec("whisper-small").unwrap(), Some("mn")).is_ok());
+    }
+
+    // Kept between runs because the models are 3.6 GB; delete the folder when you are done.
+    fn hand_run_models() -> PathBuf {
+        std::env::var_os("MOOD_CODE_VOICE_TEST_DIR").map_or_else(
+            || std::env::temp_dir().join("mood-code-voice-test"),
+            PathBuf::from,
+        )
+    }
+
+    #[tokio::test]
+    #[ignore = "downloads 3.6 GB from Hugging Face"]
+    async fn downloads_every_model() {
+        let models = hand_run_models();
+        for spec in MODELS {
+            let started = std::time::Instant::now();
+            let (_sender, cancel) = watch::channel(false);
+            let status = run_download(&models, spec, cancel, &|_| {}).await;
+            println!("{}: {status:?} in {:?}", spec.id, started.elapsed());
+            assert_eq!(status, VoiceDownload::Idle, "{}", spec.id);
+            assert!(is_installed(&models, spec), "{}", spec.id);
+        }
+    }
+
+    #[cfg(target_os = "macos")]
+    fn speech(voice: &str, text: &str) -> Vec<i16> {
+        let dir = tempfile::tempdir().unwrap();
+        let spoken = dir.path().join("speech.aiff");
+        let wav = dir.path().join("speech.wav");
+        let run = |command: &mut std::process::Command| {
+            assert!(command.status().unwrap().success(), "{command:?}");
+        };
+        run(std::process::Command::new("say")
+            .args(["-v", voice, "-o"])
+            .arg(&spoken)
+            .arg(text));
+        run(std::process::Command::new("afconvert")
+            .args(["-f", "WAVE", "-d", "LEI16@16000", "-c", "1"])
+            .arg(&spoken)
+            .arg(&wav));
+        let bytes = std::fs::read(&wav).unwrap();
+        let data = bytes.windows(4).position(|name| name == b"data").unwrap() + 8;
+        bytes[data..]
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|pair| i16::from_le_bytes(*pair))
+            .collect()
+    }
+
+    #[cfg(target_os = "macos")]
+    fn normalised(text: &str) -> String {
+        text.to_lowercase()
+            .split(|letter: char| !letter.is_alphanumeric())
+            .filter(|word| !word.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ")
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    #[ignore = "speaks with the macOS voices"]
+    fn short_words_count_as_sound_even_when_quiet() {
+        for word in ["yes", "stop"] {
+            let spoken: Vec<f32> = speech("Samantha", word)
+                .iter()
+                .map(|sample| f32::from(*sample) / 32768.0)
+                .collect();
+            for volume in [1.0, 0.3, 0.1, 0.05] {
+                let quiet: Vec<f32> = spoken.iter().map(|sample| sample * volume).collect();
+                assert!(has_sound(&quiet), "{word} at {volume}");
+            }
+        }
+    }
+
+    // One wrong word in ten is the model's own accuracy, not a broken install.
+    #[cfg(target_os = "macos")]
+    fn says(heard: &str, expected: &str) -> bool {
+        let (heard, expected) = (normalised(heard), normalised(expected));
+        let (heard, expected): (Vec<_>, Vec<_>) =
+            (heard.split(' ').collect(), expected.split(' ').collect());
+        let wrong = heard.iter().zip(&expected).filter(|(a, b)| a != b).count();
+        heard.len() == expected.len() && wrong <= expected.len() / 10
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    #[ignore = "needs the models from downloads_every_model"]
+    fn transcribes_speech_with_every_installed_model() {
+        const ENGLISH: &str = "Please add a button to the settings page and write a test for it.";
+        const GERMAN: &str = "Bitte öffne die Einstellungen und ändere die Farbe der Schaltfläche.";
+        let models = hand_run_models();
+        let english = encode(&speech("Samantha", ENGLISH));
+        let german = encode(&speech("Anna", GERMAN));
+        let word = encode(&speech("Samantha", "Yes."));
+        let click = encode(&vec![0i16; 800]);
+        let silence: Vec<i16> = (0..48_000i32)
+            .map(|index| ((index * 7919) % 61 - 30) as i16)
+            .collect();
+        let silence = encode(&silence);
+        let mut wrong = Vec::new();
+        let installed = MODELS.iter().filter(|spec| is_installed(&models, spec));
+        for spec in installed {
+            for use_gpu in [true, false] {
+                let engine = Mutex::new(None);
+                let mut hear = |case: &str, pcm: &str, language: Option<&str>, expected: &str| {
+                    let options = TranscribeOptions {
+                        model: spec.id.to_owned(),
+                        language: language.map(str::to_owned),
+                        use_gpu,
+                        keep_loaded_minutes: None,
+                    };
+                    let started = std::time::Instant::now();
+                    let heard = transcribe_recording(&engine, &models, spec, pcm, 16_000, &options);
+                    let seconds = started.elapsed().as_secs_f32();
+                    println!(
+                        "{} | gpu {use_gpu} | {case} | {seconds:.2} | {heard:?}",
+                        spec.id
+                    );
+                    if !heard.is_ok_and(|text| says(&text, expected)) {
+                        wrong.push(format!("{} gpu {use_gpu} {case}", spec.id));
+                    }
+                };
+                hear("English, first", &english, Some("en"), ENGLISH);
+                hear("English, loaded", &english, Some("en"), ENGLISH);
+                hear("English, detected", &english, None, ENGLISH);
+                hear("one word", &word, Some("en"), "Yes");
+                hear("50 ms click", &click, Some("en"), "");
+                hear("3 s silence", &silence, Some("en"), "");
+                if check_language(spec, Some("de")).is_ok() {
+                    hear("German", &german, Some("de"), GERMAN);
+                    hear("German, detected", &german, None, GERMAN);
+                }
+            }
+        }
+        assert!(wrong.is_empty(), "{wrong:#?}");
     }
 }

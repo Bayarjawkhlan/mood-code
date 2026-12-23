@@ -316,6 +316,11 @@ pub fn permission(request_id: &str, id: &Value, params: &Value) -> (Ask, Replies
     (ask, replies)
 }
 
+pub fn allows_once(params: &Value) -> bool {
+    let options: Vec<Value> = params["options"].as_array().cloned().unwrap_or_default();
+    option_with(&options, &["allow_once"]).is_some()
+}
+
 pub fn cancelled_permission(id: &Value) -> String {
     selected(id, None)
 }

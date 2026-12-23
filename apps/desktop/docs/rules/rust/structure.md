@@ -15,7 +15,7 @@ src/
   providers/    providers (mod.rs), accounts, usage
   automation/   scheduler, limit_resume
   agents/  bots/  cli_history/  environments/  formatter/  hub/  lsp/  memory/  orchestration/  plugins/  remote/
-  simulators/  skills/  voice.rs
+  simulators/  skills/  voice/
 ```
 
 ## Rules
@@ -27,8 +27,8 @@ src/
   domain's main code in `mod.rs` and its parts beside it.
 - Folder modules use `mod.rs`, never `foo.rs` next to `foo/`; clippy's `self_named_module_files` enforces it.
 - At most three levels below `src/` (`agents/claude/parse.rs`).
-- The root holds only `main.rs`, `lib.rs`, `error.rs` and single-file domains with no group
-  (`voice.rs`). A new domain goes into a group when one fits; a root file that gains a second file becomes a folder.
+- The root holds only `main.rs`, `lib.rs`, `error.rs` and single-file domains with no group.
+  A new domain goes into a group when one fits; a root file that gains a second file becomes a folder.
 - No crates under `src-tauri/crates/` for now. Revisit when build times or a module's own tests and features call
   for one.
 
@@ -180,8 +180,9 @@ src/
   (Agent Sync: the check, the plan with diffs, applying an approved plan), `hooks.rs` (Test runs and the hooks turned
   off, in `<data dir>/agent-hub/hooks-off.json`), `mod.rs` (`Hub` state: stored plans, the one-second stat poll that emits
   `hub-changed`; the `hub_*` commands).
-- `voice.rs`: the speech model catalog (Whisper on whisper.cpp, Parakeet on ONNX Runtime), download and removal,
-  and on-device transcription with an unload timer.
+- `voice/`: `models.rs` (the speech model catalog: Whisper on whisper.cpp, Parakeet on ONNX Runtime), `download.rs`
+  (one resumable download at a time, its state broadcast as `voice-download`, the hash check), `mod.rs` (the `voice_*`
+  commands and on-device transcription with an unload timer).
 
 ## State and commands
 

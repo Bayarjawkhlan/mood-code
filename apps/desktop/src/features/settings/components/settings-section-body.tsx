@@ -4,6 +4,7 @@ import { EnvironmentsSection } from '@/features/environments/components/environm
 import { LanguageServerStatus } from '@/features/language-server/components/language-server-status'
 import { MemorySection } from '@/features/memory/components/memory-section'
 import { TestNotificationRow } from '@/features/notifications/components/test-notification-row'
+import { OrchestrationSection } from '@/features/orchestration/components/orchestration-section'
 import { DevicesSection } from '@/features/remote/components/devices-section'
 import { KeybindingsSection } from '@/features/shortcuts/components/keybindings-section'
 import { SimulatorsSection } from '@/features/simulators/components/simulators-section'
@@ -12,6 +13,7 @@ import { ClearHistoryButton } from '@/features/terminal/components/clear-history
 import { ThemePicker } from '@/features/themes/components/theme-picker'
 import { AboutSection } from '@/features/updates/components/about-section'
 import { openUsageDashboard } from '@/features/usage/utils'
+import { WorktreeList } from '@/features/worktrees/components/worktree-list'
 import { ChartAreaIcon } from 'lucide-react'
 import { NOTIFICATION_RINGS } from '../constants'
 import type { SettingsRowDef, SettingsSectionDef } from '../types'
@@ -74,6 +76,13 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       return <DevicesSection />
     case 'environments':
       return <EnvironmentsSection />
+    case 'worktrees':
+      return (
+        <div className='flex flex-col gap-8'>
+          <SettingsCard rows={section.rows} />
+          <WorktreeList />
+        </div>
+      )
     case 'about':
       return <AboutSection rows={section.rows} />
     case 'notifications':
@@ -85,6 +94,8 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
           </SettingsCard>
         </div>
       )
+    case 'orchestration':
+      return <OrchestrationSection rows={section.rows} />
     case 'appearance':
       return (
         <div className='flex flex-col gap-8'>

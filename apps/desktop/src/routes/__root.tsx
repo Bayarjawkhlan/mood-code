@@ -23,6 +23,7 @@ import { watchMemory } from '@/features/memory/utils'
 import { watchCliUpdates } from '@/features/models/cli-updates'
 import { NewThreadDialog } from '@/features/new-thread/components/new-thread-dialog'
 import { watchDockBadge, watchNotificationClicks } from '@/features/notifications/utils'
+import { ParentRemovalDialog } from '@/features/orchestration/components/parent-removal-dialog'
 import { watchOrchestration } from '@/features/orchestration/utils'
 import { PluginDialogs } from '@/features/plugins/components/plugin-dialogs'
 import { watchPullRequests } from '@/features/pull-requests/utils'
@@ -33,6 +34,7 @@ import { QuitHandler } from '@/features/shell/components/quit-handler'
 import { RememberedPanel } from '@/features/shell/components/remembered-panel'
 import { TitleRow } from '@/features/shell/components/title-row'
 import { fullPageOfPath } from '@/features/shell/pages'
+import { PAGE_MIN, fullPageMinWidth, workbenchMinWidth } from '@/features/shell/rail-width'
 import { useLayout } from '@/features/shell/store'
 import { applyZoom, rememberWorkspaceHref, watchFullscreen, watchPageRequests } from '@/features/shell/utils'
 import { CommandPalette } from '@/features/shortcuts/components/command-palette'
@@ -53,8 +55,10 @@ import {
   watchLimitResumes
 } from '@/features/threads/utils'
 import { watchUpdates } from '@/features/updates/utils'
+import { watchVoiceDownload } from '@/features/voice/utils'
 import { lookUpMissingProjectIcons, useActiveLocation } from '@/features/workspace/utils'
 import { WorktreeDialogs } from '@/features/worktrees/components/worktree-dialogs'
+import { watchSettledWorktrees } from '@/features/worktrees/settled'
 import { watchWorktreeCleanup } from '@/features/worktrees/utils'
 import { watchSavedPromptsExport } from '@/lib/persist'
 import { isIdeWindow } from '@/lib/window'
@@ -100,8 +104,10 @@ function Page() {
   useEffect(() => watchAutoSettle(), [])
 
   useEffect(() => watchWorktreeCleanup(), [])
+  useEffect(() => watchSettledWorktrees(), [])
   useEffect(() => watchUpdates(), [])
   useEffect(() => watchCliUpdates(), [])
+  useEffect(() => watchVoiceDownload(), [])
 
   useEffect(() => watchLimitResumes(), [])
   useEffect(() => watchHandoffs(), [])
@@ -187,12 +193,16 @@ function Page() {
 
   const hasEditorArea = hasEditor || terminalOpen
   const hasThreadArea = threadId !== undefined || !hasEditorArea
+  const pageMin =
+    fullPage === null
+      ? workbenchMinWidth({ hasThreads: hasThreadArea, hasEditor: hasEditorArea, hasRightSidebar: rightSidebarOpen })
+      : fullPageMinWidth(fullPage)
   return (
     <>
       <div className='flex h-full flex-col'>
         <TitleRow />
         <div className='flex min-h-0 flex-1'>
-          <Rail />
+          <Rail pageMin={pageMin} />
           {fullPage !== null ? (
             <main className='h-full min-w-0 flex-1'>
               <Outlet />
@@ -203,7 +213,7 @@ function Page() {
               className='h-full min-w-0 flex-1'
               onLayoutChanged={handleOuterLayoutChanged}
             >
-              <ResizablePanel id='workbench' minSize={360}>
+              <ResizablePanel id='workbench' minSize={PAGE_MIN.workbench}>
                 <div className='flex h-full min-w-0 flex-col'>
                   <ResizablePanelGroup
                     orientation='horizontal'
@@ -211,7 +221,7 @@ function Page() {
                     onLayoutChanged={handleInnerLayoutChanged}
                   >
                     {hasThreadArea ? (
-                      <ResizablePanel id='threads' minSize={320}>
+                      <ResizablePanel id='threads' minSize={PAGE_MIN.threads}>
                         <main data-thread-area className='h-full min-w-0 overflow-hidden bg-background'>
                           <Outlet />
                         </main>
@@ -219,7 +229,12 @@ function Page() {
                     ) : null}
                     {hasThreadArea && hasEditorArea ? <ResizableHandle /> : null}
                     {hasEditorArea ? (
-                      <RememberedPanel id='editor-area' sizeKey='editorWidth' panelRef={editorAreaRef} minSize={280}>
+                      <RememberedPanel
+                        id='editor-area'
+                        sizeKey='editorWidth'
+                        panelRef={editorAreaRef}
+                        minSize={PAGE_MIN.editor}
+                      >
                         {/* The bottom panel lives only in here, so it never spans the thread area or the right sidebar. */}
                         <ResizablePanelGroup
                           orientation='vertical'
@@ -255,7 +270,7 @@ function Page() {
                     id='right-sidebar'
                     sizeKey='rightSidebarWidth'
                     panelRef={rightSidebarRef}
-                    minSize={260}
+                    minSize={PAGE_MIN.rightSidebar}
                     maxSize={560}
                   >
                     <RightSidebar />
@@ -271,6 +286,7 @@ function Page() {
       <SaveChangesDialog />
       <AddProjectDialog />
       <GrantDirsDialog />
+      <ParentRemovalDialog />
       {rootPath === null ? null : (
         <>
           <CommitDialog root={rootPath} />

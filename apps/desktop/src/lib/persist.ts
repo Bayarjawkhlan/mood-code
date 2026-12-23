@@ -13,7 +13,14 @@ import {
 } from '@/features/memory/store'
 import { hydrateProviders, initProviders, providersSnapshot, useProviders } from '@/features/models/store'
 import { parseChoice } from '@/features/models/utils'
-import { parseThreadParent } from '@/features/orchestration/views'
+import {
+  parsePromptSender,
+  parseReport,
+  parseResultFields,
+  parseThreadHandoff,
+  parseThreadParent,
+  parseThreadQuestion
+} from '@/features/orchestration/views'
 import { hydratePlugins, pluginsSnapshot, usePlugins } from '@/features/plugins/store'
 import { hydrateReviewNotes, reviewNotesSnapshot, useReviewNotes } from '@/features/review-notes/store'
 import { RIGHT_SIDEBAR_TABS } from '@/features/right-sidebar/constants'
@@ -32,12 +39,15 @@ import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/store'
 import type { Settings } from '@/features/settings/types'
 import { parseAccess, parseSettingsAdditions } from '@/features/settings/utils'
 import { ZOOM_MAX, ZOOM_MIN } from '@/features/shell/constants'
+import { parseRailWidth } from '@/features/shell/rail-width'
 import { useLayout } from '@/features/shell/store'
 import { hydrateShortcuts, shortcutsSnapshot, useShortcuts } from '@/features/shortcuts/store'
+import { PERSISTED_RAIL_KEYS, hydrateRail, railSnapshot, useRail } from '@/features/sidebar/store'
 import { hydrateSplits, splitsSnapshot, useSplits } from '@/features/splits/store'
 import { hydrateTabs, tabsSnapshot, useTabs } from '@/features/tabs/store'
 import { isKnownTheme } from '@/features/themes/utils'
 import { NO_PROJECT, PROJECT_COLORS, PROJECT_ICONS } from '@/features/workspace/constants'
+import { parseHiddenAt } from '@/features/workspace/hidden'
 import { locationKeyOf, useProjectIcons, useWorkspace } from '@/features/workspace/store'
 import type {
   ChatItem,
@@ -84,6 +94,7 @@ type PersistedState = {
     | 'terminalOpen'
     | 'terminalHeight'
     | 'sidebarWidth'
+    | 'railWidth'
     | 'editorWidth'
     | 'rightSidebarWidth'
     | 'zoom'
@@ -99,10 +110,11 @@ type PersistedState = {
   bots: ReturnType<typeof botsSnapshot>
   memory: ReturnType<typeof memorySnapshot>
   reviewNotes: ReturnType<typeof reviewNotesSnapshot>
+  rail: ReturnType<typeof railSnapshot>
 }
 
-// The providers, plugins, shortcuts, splits, tabs, schedules, bots, memory and review notes slices are validated by
-// their own stores when hydrated.
+// The providers, plugins, shortcuts, splits, tabs, schedules, bots, memory, review notes and rail slices are
+// validated by their own stores when hydrated.
 type LoadedState = Omit<
   PersistedState,
   | 'settings'
@@ -116,6 +128,7 @@ type LoadedState = Omit<
   | 'bots'
   | 'memory'
   | 'reviewNotes'
+  | 'rail'
 > & {
   settings: Settings
   savedPrompts: unknown
@@ -129,6 +142,7 @@ type LoadedState = Omit<
   bots: unknown
   memory: unknown
   reviewNotes: unknown
+  rail: unknown
 }
 
 type Parsed = { kind: 'empty' } | { kind: 'loaded'; state: LoadedState } | { kind: 'unreadable'; reason: string }
@@ -168,6 +182,7 @@ const parseProject = (raw: unknown): Project | null => {
       null
     ),
     archived: raw.archived === true,
+    ...parseHiddenAt(raw.hiddenAt),
     threadDefaults: parseChoice(raw.threadDefaults),
     ...(typeof raw.lastRunsOn === 'string' && { lastRunsOn: raw.lastRunsOn }),
     ...(raw.syncEnvFiles === true && { syncEnvFiles: true }),
@@ -240,6 +255,7 @@ const parseItem = (raw: unknown): ChatItem | null => {
         ...(raw.imported === true && { imported: true }),
         ...(raw.wake === true && { wake: true }),
         ...parsePromptRequest(raw.request),
+        ...parsePromptSender(raw.from),
         ...(typeof raw.sentAt === 'number' && { sentAt: raw.sentAt }),
         ...(turn && { turn })
       }
@@ -288,9 +304,14 @@ const parseItem = (raw: unknown): ChatItem | null => {
             threadId: raw.threadId,
             title: stringOr(raw.title, ''),
             text: raw.text,
-            delivered: raw.delivered !== false
+            delivered: raw.delivered !== false,
+            ...parseResultFields(raw)
           }
         : null
+    case 'threadQuestion':
+      return parseThreadQuestion(id, raw)
+    case 'threadHandoff':
+      return parseThreadHandoff(id, raw)
     case 'memory': {
       const change = parseMemoryChange(raw.change)
       return change ? { id, kind: 'memory', change, undone: raw.undone === true } : null
@@ -345,7 +366,13 @@ const parsePromptRequest = (raw: unknown): { request?: PromptRequest } => {
 
 const parseQueued = (raw: unknown): QueuedPrompt | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.text !== 'string') return null
-  return { id: raw.id, text: raw.text, images: parseList(raw.images, parseImage), ...parsePromptRequest(raw.request) }
+  return {
+    id: raw.id,
+    text: raw.text,
+    images: parseList(raw.images, parseImage),
+    ...parsePromptRequest(raw.request),
+    ...parsePromptSender(raw.from)
+  }
 }
 
 // A turn cannot outlive the app, so a thread saved mid-run is restored as stopped.
@@ -386,6 +413,8 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     ...parsePullRequests(raw.pullRequests),
     ...parseThreadParent(raw.parent),
     ...(raw.wakeOnResults === false && { wakeOnResults: false }),
+    ...parseReport(raw.report),
+    ...((interruptedAt !== null || raw.cutOff === true) && isRecord(raw.parent) && { cutOff: true }),
     ...parseImport(raw.imported),
     queue: parseList(raw.queue, parseQueued),
     unread: raw.unread === true,
@@ -531,6 +560,7 @@ const parseLayout = (raw: unknown): PersistedState['layout'] => {
     terminalOpen,
     terminalHeight: numberOr(stored.terminalHeight, defaults.terminalHeight),
     sidebarWidth: numberOr(stored.sidebarWidth, defaults.sidebarWidth),
+    railWidth: parseRailWidth(stored.railWidth),
     editorWidth: numberOr(stored.editorWidth, defaults.editorWidth),
     rightSidebarWidth: numberOr(stored.rightSidebarWidth, defaults.rightSidebarWidth),
     zoom: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(zoom * 10) / 10))
@@ -667,7 +697,8 @@ const parseState = (stored: unknown, home: string | null): Parsed => {
       schedules: raw.schedules,
       bots: raw.bots,
       memory: raw.memory,
-      reviewNotes: raw.reviewNotes
+      reviewNotes: raw.reviewNotes,
+      rail: raw.rail
     }
   }
 }
@@ -704,6 +735,7 @@ const snapshot = (): PersistedState => {
       terminalOpen: layout.terminalOpen,
       terminalHeight: layout.terminalHeight,
       sidebarWidth: layout.sidebarWidth,
+      railWidth: layout.railWidth,
       editorWidth: layout.editorWidth,
       rightSidebarWidth: layout.rightSidebarWidth,
       zoom: layout.zoom
@@ -717,7 +749,8 @@ const snapshot = (): PersistedState => {
     schedules: schedulesSnapshot(),
     bots: botsSnapshot(),
     memory: memorySnapshot(),
-    reviewNotes: reviewNotesSnapshot()
+    reviewNotes: reviewNotesSnapshot(),
+    rail: railSnapshot()
   }
 }
 
@@ -842,6 +875,7 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
     )
     hydrateMemory(parsed.state.memory, workspace.threads)
     hydrateReviewNotes(parsed.state.reviewNotes)
+    hydrateRail(parsed.state.rail, workspace.projects)
   }
   void initProviders()
   if (readOnly) return null
@@ -873,6 +907,9 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
   })
   useMemory.subscribe((state, previous) => {
     if (PERSISTED_MEMORY_KEYS.some((key) => state[key] !== previous[key])) save()
+  })
+  useRail.subscribe((state, previous) => {
+    if (PERSISTED_RAIL_KEYS.some((key) => state[key] !== previous[key])) save()
   })
   useReviewNotes.subscribe((state, previous) => {
     if (state.reviews !== previous.reviews) save()

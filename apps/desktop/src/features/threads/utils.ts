@@ -47,11 +47,16 @@ import {
 } from '@/features/models/utils'
 import { turnEndEvent } from '@/features/notifications/rules'
 import { notify } from '@/features/notifications/utils'
+import { coordinatorAnswer, recordAnswer } from '@/features/orchestration/answers'
+import { didNotComplete } from '@/features/orchestration/views'
 import { linkPullRequests } from '@/features/pull-requests/utils'
 import { useSettings } from '@/features/settings/store'
 import type { FallbackEntry, ToolCallsMode } from '@/features/settings/types'
 import { commitInstanceOf, voiceLanguageTag } from '@/features/settings/utils'
 import { isThreadShown } from '@/features/splits/utils'
+import { canHear, downloadFraction, isMicWaiting, languageCode } from '@/features/voice/download'
+import { useVoice } from '@/features/voice/store'
+import { loadVoiceModels, startVoiceDownload, voiceModelName } from '@/features/voice/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type {
   ChatItem,
@@ -71,8 +76,12 @@ import type {
   UserItem
 } from '@/features/workspace/types'
 import { lastActivityAt, snoozeThread, threadBucket, titleFromPrompt } from '@/features/workspace/utils'
+import { removalOf } from '@/features/worktrees/removal'
+import { runningSharer } from '@/features/worktrees/targets'
+import type { WorkspaceChoice } from '@/features/worktrees/types'
 import { createThreadWorktree, deleteWorktreeOfDeletedThread, newThreadWorktree } from '@/features/worktrees/utils'
 import { useNow as useTickingNow } from '@/hooks/use-now'
+import { i18n } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type {
   AgentKind,
@@ -604,6 +613,7 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
       appendNotice(threadId, event.message, 'error')
       return
     case 'approvalRequested':
+      recordAnswer(threadId, event.requestId, null)
       useApprovals.getState().add(threadId, {
         requestId: event.requestId,
         kind: event.kind,
@@ -613,6 +623,9 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
       void notifyApproval(threadId, event.tool)
       return
     case 'approvalResolved':
+      // A parent thread that answered has already written its own name here.
+      if (event.decision !== null && !coordinatorAnswer(threadId, event.requestId))
+        recordAnswer(threadId, event.requestId, { by: 'user', decision: event.decision })
       useApprovals.getState().remove(threadId, event.requestId)
       return
     case 'questionRequested':
@@ -634,7 +647,9 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
   }
 }
 
-const resolveCwd = async (thread: Thread) => {
+const resolveCwd = async (asked: Thread) => {
+  await removalOf(asked)
+  const thread = findThread(asked.id) ?? asked
   if (thread.cwd) return thread.cwd
   if (thread.worktree?.path) return thread.worktree.path
   if (thread.projectId !== null) {
@@ -677,15 +692,23 @@ export const deleteThread = (threadId: string) => {
     .catch((error: unknown) => console.error('Could not remove the scratch folder', error))
 }
 
+// Ends the agent's process; the next prompt opens the same conversation again.
+export const closeSession = (threadId: string) => {
+  if (!opened.delete(threadId)) return
+  ipc.sessionClose(threadId).catch((error: unknown) => console.error('Could not close the session', error))
+}
+
 const openThread = async (threadId: string) => {
   const thread = findThread(threadId)
   if (!thread) throw new Error(t`The thread no longer exists.`)
   const choice = threadChoice(thread)
+  const cwd = await resolveCwd(thread)
+  openedIn.set(threadId, cwd)
   const info = await ipc.sessionOpen(
     {
       sessionId: threadId,
       account: instanceRefOf(choice, thread.agent),
-      cwd: await resolveCwd(thread),
+      cwd,
       resumeId: thread.externalId,
       pendingStart: thread.pendingStart,
       options: optionsOf(choice, thread.extraDirs ?? []),
@@ -699,9 +722,25 @@ const openThread = async (threadId: string) => {
   applyInfo(threadId, info)
 }
 
-const ensureOpen = (threadId: string) => {
+const openedIn = new Map<string, string>()
+
+// Its worktree was removed while the session was open; opening it again moves the agent to the project folder.
+const isOpenElsewhere = (threadId: string) => {
+  const thread = findThread(threadId)
+  const folder = openedIn.get(threadId)
+  if (!thread || folder === undefined || thread.projectId === null) return false
+  const project = useWorkspace.getState().projects.find((candidate) => candidate.id === thread.projectId)
+  const current = thread.cwd ?? (thread.worktree ? thread.worktree.path : project?.path)
+  return current != null && current !== folder
+}
+
+const ensureOpen = (threadId: string): Promise<void> => {
+  const thread = findThread(threadId)
+  const removal = thread ? removalOf(thread) : null
+  if (removal) return removal.then(() => ensureOpen(threadId))
   const existing = opened.get(threadId)
-  if (existing) return existing
+  if (existing && !isOpenElsewhere(threadId)) return existing
+  openedIn.delete(threadId)
   const opening = openThread(threadId).catch((error: unknown) => {
     opened.delete(threadId)
     throw error
@@ -710,13 +749,22 @@ const ensureOpen = (threadId: string) => {
   return opening
 }
 
-type TurnEndListener = (threadId: string, status: TurnStatus) => void
+type TurnEndListener = (thread: Thread, status: TurnStatus) => void
 
 let turnEndListener: TurnEndListener | null = null
 
 // Sub-thread orchestration hears every turn end here; threads/utils cannot import it without a cycle.
 export const onTurnEnd = (listener: TurnEndListener) => {
   turnEndListener = listener
+}
+
+type TurnStartListener = (threadId: string, prompt: string) => string | null
+
+let turnStartListener: TurnStartListener | null = null
+
+// Gives the text the agent gets instead of the prompt the chat shows; null leaves the prompt as it is.
+export const onTurnStart = (listener: TurnStartListener) => {
+  turnStartListener = listener
 }
 
 const failTurn = (threadId: string, message: string, action?: NoticeAction) => {
@@ -736,7 +784,8 @@ const failTurn = (threadId: string, message: string, action?: NoticeAction) => {
   const continuation = live.continuation
   live.continuation = null
   if (continuation) void handOffAfterFailedResume(threadId, continuation.interruptedId)
-  turnEndListener?.(threadId, 'failed')
+  const ended = findThread(threadId)
+  if (ended) turnEndListener?.(ended, 'failed')
 }
 
 const SKIPPED_NAMES_SHOWN = 3
@@ -774,7 +823,7 @@ const notifyStopFailed = (error: unknown) => {
 type TurnOrigin = 'user' | 'handoff' | 'wake'
 
 // A turn that continues another (a resume after a usage limit, sub-thread results) keeps that turn's access cap.
-const continuedRequest = (thread: Thread): PromptRequest | undefined => {
+export const continuedRequest = (thread: Thread): PromptRequest | undefined => {
   const last = thread.items.findLast((item): item is UserItem => item.kind === 'user' && item.wake !== true)
   return last?.request?.access ? { ...last.request, requestId: null, reply: false, text: null } : undefined
 }
@@ -812,7 +861,8 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
     sentAt: Date.now(),
     ...((origin === 'handoff' || draft) && { handoff: true }),
     ...(origin === 'wake' && { wake: true }),
-    ...(prompt.request && { request: prompt.request })
+    ...(prompt.request && { request: prompt.request }),
+    ...(prompt.from && { from: prompt.from })
   }
   const live = liveState(threadId)
   live.stopRequested = false
@@ -824,6 +874,8 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
   change(threadId, (current) => ({
     ...current,
     limit: undefined,
+    report: undefined,
+    cutOff: undefined,
     // A sub-thread's first prompt starts with Mood Code's preamble, and its creator already named it.
     title:
       current.parent !== undefined || current.items.some((item) => item.kind === 'user')
@@ -832,8 +884,9 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
     turnStartedAt: Date.now(),
     items: [...current.items, userItem]
   }))
+  const sentText = turnStartListener?.(threadId, prompt.text) ?? prompt.text
   if (thread.runsOn !== undefined && thread.environmentId === undefined) {
-    await runTurnOnEnvironment(threadId, thread, userItem, prompt)
+    await runTurnOnEnvironment(threadId, thread, userItem, { ...prompt, text: sentText })
     return
   }
   try {
@@ -858,7 +911,7 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
     await ipc.sessionSend(
       threadId,
       messageId,
-      prompt.text,
+      sentText,
       prompt.images.map(({ mediaType, dataBase64 }) => ({ mediaType, dataBase64 }))
     )
     // Rust drops the pending start once the prompt is sent; keeping it would replay the start after a restart.
@@ -967,26 +1020,37 @@ const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null, q
   const sendNowId = live.sendNowId
   live.sendNowId = null
   live.stopRequested = false
-  const queue = findThread(threadId)?.queue ?? []
+  const ended = findThread(threadId)
+  const queue = ended?.queue ?? []
   const next = sendNowId ? queue.find((item) => item.id === sendNowId) : status === 'done' ? queue[0] : undefined
   if (next) {
     removeQueued(threadId, next.id)
     void runTurn(threadId, next)
   }
-  turnEndListener?.(threadId, status)
+  if (ended) turnEndListener?.(ended, status)
 }
 
-// `worktreeBase` starts the thread in a new worktree of the project from that branch, made on the first send.
+const worktreeFor = (workspace: WorkspaceChoice, text: string) => {
+  switch (workspace.kind) {
+    case 'checkout':
+      return undefined
+    // The worktree itself is made on the first send.
+    case 'worktree':
+      return newThreadWorktree(text, workspace.base)
+    case 'existing':
+      return { ...workspace.worktree }
+  }
+}
+
 export const startThread = (
   projectId: ProjectId | null,
   picked: ModelChoice,
   submission: ComposerSubmission,
-  worktreeBase: string | null = null
+  workspace: WorkspaceChoice = { kind: 'checkout' }
 ) => {
   const choice = usableChoice(picked)
   useProviders.getState().setLastChoice(choice)
-  const worktree =
-    projectId !== null && worktreeBase !== null ? newThreadWorktree(submission.text, worktreeBase) : undefined
+  const worktree = projectId === null ? undefined : worktreeFor(workspace, submission.text)
   const thread = useWorkspace.getState().createThread(projectId, choiceProvider(choice), choice, worktree)
   submitPrompt(thread.id, submission)
   return thread
@@ -1119,6 +1183,14 @@ export const answerApproval = async (
     await ipc.agentAnswerApproval(threadId, requestId, decision, denyReason)
   } catch (error) {
     useApprovals.getState().remove(threadId, requestId)
+    const coordinator = coordinatorAnswer(threadId, requestId)
+    if (coordinator) {
+      const { title } = coordinator
+      toast.info(
+        coordinator.decision === 'deny' ? t`“${title}” already denied this` : t`“${title}” already allowed this`
+      )
+      return
+    }
     const reason = String(error)
     toast.error(t`Could not answer: ${reason}`)
   }
@@ -1239,10 +1311,31 @@ const askSideQuestion = (threadId: string, question: string) => {
   return true
 }
 
+const sharedRewindBlock = (thread: Thread) => {
+  const root = threadRoot(thread)
+  const other = runningSharer(useWorkspace.getState().threads, thread, root)
+  if (!other) return null
+  const { title } = other
+  return t`“${title}” is running in the same worktree. Rewinding would undo its changes too, so stop it first.`
+}
+
+export const refusesSharedRewind = (threadId: string) => {
+  const thread = findThread(threadId)
+  const reason = thread ? sharedRewindBlock(thread) : null
+  if (reason === null) return false
+  toast.error(t`Could not rewind`, { description: reason })
+  return true
+}
+
 const restoreSnapshot = async (thread: Thread, item: UserItem) => {
+  // Checked again: another thread may have started while the chat was rewound.
+  const blocked = sharedRewindBlock(thread)
+  if (blocked !== null) throw new Error(blocked)
   const snapshot = snapshotRefOf(item.fileSnapshot)
   if (!snapshot) throw new Error(revertBlockedReason(item.fileSnapshot) ?? t`No file snapshot for this prompt`)
-  await ipc.snapshotRestore(await resolveCwd(thread), thread.id, snapshot)
+  const cwd = await resolveCwd(thread)
+  if (thread.worktree && !findThread(thread.id)?.worktree) throw new Error(t`The thread’s worktree was removed.`)
+  await ipc.snapshotRestore(cwd, thread.id, snapshot)
 }
 
 const promptToChange = (threadId: string, itemId: string) => {
@@ -1258,6 +1351,7 @@ const promptToChange = (threadId: string, itemId: string) => {
     toast.error(t`Stop the current turn first`)
     return null
   }
+  if (refusesSharedRewind(threadId)) return null
   return { thread, item, index }
 }
 
@@ -1316,7 +1410,7 @@ export const useRollBack = (threadId: string) => {
     return firstPromptOf(thread.items)?.id ?? null
   })
   const rollBack = useCallback(() => {
-    if (firstPromptId === null) return
+    if (firstPromptId === null || refusesSharedRewind(threadId)) return
     void navigate({ to: '/threads/$threadId', params: { threadId } })
     useRewind.getState().open({ threadId, itemId: firstPromptId, isStart: true })
   }, [firstPromptId, navigate, threadId])
@@ -1363,8 +1457,12 @@ export const forkThread = async (threadId: string, fromItemId: string | null) =>
     const info = await ipc.sessionFork(threadId, forkId, upToMessageId)
     const now = Date.now()
     const sourceTitle = source.title
+    // The source's worktree may have been removed during the calls above.
+    const { worktree, cwd: folder } = findThread(threadId) ?? source
     useWorkspace.getState().addThread({
       ...source,
+      worktree,
+      cwd: folder,
       id: forkId,
       scratchPath: source.projectId === null ? cwd : null,
       title: t`${sourceTitle} (fork)`,
@@ -1381,6 +1479,9 @@ export const forkThread = async (threadId: string, fromItemId: string | null) =>
       archivedAt: null,
       turnStartedAt: null,
       queue: [],
+      report: undefined,
+      // Only the source is the sub-thread that call made, so a retry never finds the fork.
+      ...(source.parent && { parent: { ...source.parent, requestId: undefined } }),
       unread: false,
       // Checkpoints are stored under the source thread's id, so the fork cannot restore them.
       items: items.map((item) => (item.kind === 'user' ? { ...item, fileSnapshot: { kind: 'none' } } : item)),
@@ -1444,6 +1545,7 @@ useWorkspace.subscribe((state, previous) => {
     interruptsBeforeClose.delete(thread.id)
     if (opened.has(thread.id)) void interrupt.then(() => ipc.sessionClose(thread.id)).catch(() => undefined)
     opened.delete(thread.id)
+    openedIn.delete(thread.id)
     liveStates.delete(thread.id)
     useApprovals.getState().clear(thread.id)
     clearQuestions(thread.id)
@@ -1488,7 +1590,7 @@ const notifyTurnEnd = async (
   show(thread.title, { description: body, action: toastOpen(threadId) })
 }
 
-const notifyNeedsInput = async (threadId: string, body: string) => {
+export const notifyNeedsInput = async (threadId: string, body: string) => {
   const thread = findThread(threadId)
   if (!thread || thread.schedule?.role === 'improve') return
   const isFocused = await notify({
@@ -1546,55 +1648,74 @@ export const useCatalogCommands = (instanceId: string, isLocal: boolean) => {
   )
 }
 
+const isSilent = (samples: Float32Array) => samples.every((sample) => Math.abs(sample) < 0.0005)
+
 export const useDictation = () => {
   const microphone = useMicrophoneCapture()
 
-  const [state, setState] = useState<DictationState>('idle')
-  const [progress, setProgress] = useState(0)
+  const selected = useSettings((state) => state.voiceModel)
+  const isWaiting = useVoice((state) => isMicWaiting(state.download, state.models, selected))
+  const progress = useVoice((state) => downloadFraction(state.download))
+  const [activity, setActivity] = useState<Exclude<DictationState, 'downloading'>>('idle')
 
-  const start = async (onSilence: () => void) => {
-    const settings = useSettings.getState()
-    const model = (await ipc.voiceModels()).find((entry) => entry.id === settings.voiceModel)
-    if (!model?.installed) {
-      setState('downloading')
-      setProgress(0)
-      try {
-        await ipc.voiceModelDownload(settings.voiceModel, ({ downloaded, total }) =>
-          setProgress(total > 0 ? downloaded / total : 0)
-        )
-      } finally {
-        setState('idle')
-      }
-      toast.success(t`Speech model ready. Click the microphone to dictate.`)
+  const start = async (onEnd: () => void) => {
+    if (isWaiting) {
+      useVoice.setState((state) => ({ isNoticeOpen: !state.isNoticeOpen }))
       return
     }
+    const settings = useSettings.getState()
+    const model = (await loadVoiceModels()).find((entry) => entry.id === settings.voiceModel)
+    if (!model?.installed) {
+      useVoice.setState({ isNoticeOpen: true })
+      await startVoiceDownload(settings.voiceModel)
+      return
+    }
+    const code = languageCode(voiceLanguageTag(settings.voiceLanguage))
+    if (code !== null && !canHear(model, code)) {
+      const name = voiceModelName(model.id)
+      const language = new Intl.DisplayNames([i18n.locale], { type: 'language' }).of(code) ?? code
+      throw new Error(t`${name} can’t hear ${language}. Pick another model or language in Settings → Voice.`)
+    }
     const silence = settings.voiceSilenceStop
-    const { fellBack } = await microphone.start({
+    const { isStarted, fellBack } = await microphone.start({
       deviceId: settings.voiceMicrophone,
       silenceMs: silence === 'never' ? null : Number(silence) * 1000,
-      onSilence
+      onEnd
     })
+    if (!isStarted) return
     if (fellBack) toast(t`Your chosen microphone is not connected. Recording from the system default.`)
-    setState('recording')
+    setActivity('recording')
   }
 
   const stop = async () => {
-    setState('transcribing')
+    setActivity('transcribing')
     try {
       const samples = await microphone.stop()
-      if (samples.length === 0) return ''
+      if (samples.length === 0) {
+        toast(t`The recording was too short. Click the microphone, speak, then click it again.`)
+        return ''
+      }
+      if (isSilent(samples)) {
+        toast.error(t`The microphone recorded no sound`, {
+          description: t`Check that it is not muted, or pick another one in Settings → Voice.`
+        })
+        return ''
+      }
       const settings = useSettings.getState()
-      return await ipc.voiceTranscribe(pcmToBase64(samples), WHISPER_SAMPLE_RATE, {
+      const text = await ipc.voiceTranscribe(pcmToBase64(samples), WHISPER_SAMPLE_RATE, {
         model: settings.voiceModel,
         language: voiceLanguageTag(settings.voiceLanguage),
         useGpu: settings.voiceUseGpu,
         keepLoadedMinutes: settings.voiceKeepLoaded === 'always' ? null : Number(settings.voiceKeepLoaded)
       })
+      if (text === '') toast(t`No speech was heard.`)
+      return text
     } finally {
-      setState('idle')
+      setActivity('idle')
     }
   }
 
+  const state: DictationState = activity === 'idle' && isWaiting ? 'downloading' : activity
   return { state, progress, start, stop }
 }
 
@@ -2248,7 +2369,7 @@ export const childThreadAsSubThread = (thread: Thread): SubThread => {
     kind: 'subagent',
     title: thread.title,
     description: thread.title,
-    status: isWorking ? 'running' : (thread.lastTurnStatus ?? 'done'),
+    status: isWorking ? 'running' : didNotComplete(thread) ? 'failed' : (thread.lastTurnStatus ?? 'done'),
     createdAt: thread.turnStartedAt ?? lastStart,
     ...(!isWorking && thread.lastTurnEndedAt !== null && { endedAt: thread.lastTurnEndedAt }),
     items: thread.items

@@ -5,6 +5,8 @@ import type { ReactNode } from 'react'
 import { StatusRing } from '@/components/status-ring'
 import { ComputeNotice } from '@/features/environments/components/compute-notice'
 import { MemoryChatLine } from '@/features/memory/components/memory-chat-line'
+import { ThreadHandoffCard } from '@/features/orchestration/components/thread-handoff-card'
+import { ThreadQuestionCard } from '@/features/orchestration/components/thread-question-card'
 import { ThreadResultCard } from '@/features/orchestration/components/thread-result-card'
 import { PreviewCards } from '@/features/previews/components/preview-cards'
 import { turnPreviews } from '@/features/previews/detect'
@@ -338,6 +340,10 @@ const ChatRowItem = ({ threadId, item, subThread }: ChatRowProps) => {
       return <HandoffDraft threadId={threadId} item={item} />
     case 'threadResult':
       return <ThreadResultCard item={item} />
+    case 'threadQuestion':
+      return <ThreadQuestionCard threadId={threadId} item={item} />
+    case 'threadHandoff':
+      return <ThreadHandoffCard threadId={threadId} item={item} />
   }
 }
 

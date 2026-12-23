@@ -28,7 +28,8 @@ import {
   ShieldOffIcon,
   SlidersHorizontalIcon,
   SmartphoneIcon,
-  SquareTerminalIcon
+  SquareTerminalIcon,
+  WorkflowIcon
 } from 'lucide-react'
 import type { SettingsField, SettingsSectionDef } from './types'
 
@@ -117,6 +118,18 @@ export const QUIT_OPTIONS = [
 export const THREAD_TIME_OPTIONS = [
   { id: 'relative', label: msg`Relative` },
   { id: 'clock', label: msg`System clock` }
+] as const
+
+export const THREAD_GROUPING_OPTIONS = [
+  { id: 'shared', label: msg`When shared` },
+  { id: 'always', label: msg`Always` },
+  { id: 'never', label: msg`Never` }
+] as const
+
+export const WORKTREE_SETTLED_OPTIONS = [
+  { id: 'keep', label: msg`Keep it` },
+  { id: 'ask', label: msg`Ask me` },
+  { id: 'remove', label: msg`Remove it` }
 ] as const
 
 export const TIME_FORMAT_OPTIONS = [
@@ -268,8 +281,7 @@ export const WORKTREE_INACTIVE_DAYS = { min: 1, max: 365 } as const
 
 export const SUB_THREADS_MAX = { min: 1, max: 20 } as const
 
-// Orca allows 4 levels of nested workers; deeper fan-out spends usage faster than anyone can follow.
-export const SUB_THREAD_DEPTH = { min: 1, max: 4 } as const
+export const SUB_THREAD_DEPTH = { min: 1, max: 8 } as const
 
 // Ids match the `[data-theme]` blocks that scripts/themes/generate.ts writes to src/styles/themes.css, and THEMES in
 // src-tauri/src/app/window.rs. The first is the default.
@@ -382,6 +394,12 @@ export const SETTINGS_SECTIONS = [
         group: msg`New threads`
       },
       {
+        field: 'threadGrouping',
+        title: msg`Group threads by worktree`,
+        description: msg`Threads in the same checkout sit under one branch row in the sidebar.`,
+        group: msg`Sidebar`
+      },
+      {
         field: 'snoozePresets',
         title: msg`Snooze options`,
         description: msg`Choices in every snooze menu, listed soonest first. Weekdays mean the next one after today.`,
@@ -432,7 +450,17 @@ export const SETTINGS_SECTIONS = [
         title: msg`Settle automation runs automatically when they finish`,
         description: msg`A finished automation run is marked settled. Runs live only in their automation’s History either way.`,
         group: msg`Settling`
-      },
+      }
+    ],
+    keywords: msg`threads sidebar group worktree branch new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive automation schedule`
+  },
+  {
+    id: 'orchestration',
+    label: msg`Orchestration`,
+    description: msg`How an agent starts and leads sub-threads, and what they may do on their own.`,
+    group: msg`Agents`,
+    icon: WorkflowIcon,
+    rows: [
       {
         field: 'subThreadsMax',
         title: msg`Sub-threads running at once`,
@@ -441,8 +469,8 @@ export const SETTINGS_SECTIONS = [
       },
       {
         field: 'subThreadDepth',
-        title: msg`Sub-thread depth`,
-        description: msg`How deep sub-threads nest. At 2, a sub-thread can start its own sub-threads, and theirs cannot start more.`,
+        title: msg`Worker nesting limit`,
+        description: msg`How deep sub-threads nest. At 1, only the thread you started can start others.`,
         group: msg`Sub-threads`
       },
       {
@@ -450,9 +478,22 @@ export const SETTINGS_SECTIONS = [
         title: msg`Allow other providers for sub-threads`,
         description: msg`A sub-thread may run on another provider whenever the agent asks. Off, only when your latest prompt names that provider.`,
         group: msg`Sub-threads`
+      },
+      {
+        field: 'subThreadsAutoClose',
+        title: msg`Close finished sub-threads`,
+        description: msg`Two minutes after its result reached the parent, a sub-thread settles and its agent process ends. Its worktree stays, and a new prompt brings it back.`,
+        group: msg`Sub-threads`
+      },
+      {
+        field: 'coordinatorsApprove',
+        title: msg`Let coordinators approve permissions`,
+        description: msg`When a sub-thread asks for permission, its parent thread’s agent may allow it once or deny it, up to the parent’s own access level. You can still answer first. Protected files, elevated commands, anything but a plain command or file change, and work that someone else asked a bot for always wait for you.`,
+        group: msg`Permissions`
       }
     ],
-    keywords: msg`threads new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive automation schedule sub-thread subthread orchestration parallel workers depth nested cap`
+    component: 'orchestration',
+    keywords: msg`orchestration coordinator parent sub-thread subthread parallel workers depth nesting nested cap limit close finished settle approve permissions phases tools mcp check hand off prompts`
   },
   {
     // Keeps the `accounts` id that the usage popover opens; the Providers section replaces its body.
@@ -544,7 +585,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'worktreeDeleteWithThread',
         title: msg`Delete a worktree when its thread is deleted`,
-        description: msg`Not while another thread uses it. A worktree with uncommitted changes is never deleted, and its branch is always kept.`,
+        description: msg`Not while another thread uses it. A worktree with uncommitted changes or ignored files that would be lost is never deleted, and its branch is always kept.`,
         group: msg`Cleanup`
       },
       {
@@ -565,9 +606,16 @@ export const SETTINGS_SECTIONS = [
         description: msg`Any new prompt counts as activity. A running thread keeps its worktree.`,
         group: msg`Cleanup`,
         dependsOn: 'worktreeDeleteInactive'
+      },
+      {
+        field: 'worktreeWhenSettled',
+        title: msg`When every thread in a worktree is settled`,
+        description: msg`Removing keeps the branch. A worktree with uncommitted changes, commits that are not pushed, ignored files that would be lost or a running thread always stays.`,
+        group: msg`Cleanup`
       }
     ],
-    keywords: msg`worktree worktrees git branch prefix mood location folder remote fetch origin cleanup delete merged inactive stale`
+    component: 'worktrees',
+    keywords: msg`worktree worktrees git branch prefix mood location folder remote fetch origin cleanup delete remove merged settled inactive stale`
   },
   {
     id: 'sourceControl',
@@ -1116,7 +1164,7 @@ export const SETTINGS_SECTIONS = [
   }
 ] as const satisfies ReadonlyArray<SettingsSectionDef>
 
-// Mirrors MODEL_SIZE in src-tauri/src/voice.rs; the backend only reports a size once the file is on disk.
+// The ids mirror MODELS in src-tauri/src/voice/models.rs.
 export const VOICE_MODELS = [
   {
     id: 'whisper-base',

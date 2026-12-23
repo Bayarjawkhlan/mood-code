@@ -236,8 +236,10 @@ pub(super) async fn discard(root: &str, paths: Vec<String>) -> AppResult<Vec<Dis
     Ok(items)
 }
 
-fn put_back(path: &Path, item: &Discarded, bytes: Option<Vec<u8>>) -> AppResult<bool> {
-    if version_at(path)? != item.after {
+fn put_back(root: &str, item: &Discarded, bytes: Option<Vec<u8>>) -> AppResult<bool> {
+    let path = &Path::new(root).join(&item.path);
+    let is_free = check_place(root, &item.path).is_ok();
+    if !is_free || !version_at(path).is_ok_and(|version| version == item.after) {
         return Ok(false);
     }
     match &item.before {
@@ -317,12 +319,12 @@ async fn undo(root: &str, items: Vec<Discarded>) -> AppResult<Vec<LeftAlone>> {
     }
     let mut left = Vec::new();
     for (item, bytes) in ready {
-        let full = Path::new(root).join(&item.path);
+        let folder = root.to_owned();
         let path = item.path.clone();
         let text = bytes
             .as_deref()
             .and_then(|bytes| Some(TextFile::from_bytes(bytes).ok()?.text));
-        if !blocking(move || put_back(&full, &item, bytes)).await? {
+        if !blocking(move || put_back(&folder, &item, bytes)).await? {
             left.push(LeftAlone { path, text });
         }
     }
@@ -402,6 +404,30 @@ mod tests {
         assert_eq!(fs::read(repo.path("a.txt")).unwrap(), b"an agent\n");
         assert_eq!(fs::read(repo.path("new.txt")).unwrap(), b"an agent\n");
         assert_eq!(fs::read(repo.path("b.txt")).unwrap(), b"mine\n");
+    }
+
+    #[tokio::test]
+    async fn gives_the_text_back_when_the_place_is_taken() {
+        let repo = Repo::new("sha1");
+        repo.write("a.txt", "mine\n");
+        repo.write("dir/b.txt", "mine\n");
+        repo.write("c.txt", "mine\n");
+        let done = discard(&repo.root(), names(&["a.txt", "dir/b.txt", "c.txt"]))
+            .await
+            .unwrap();
+        repo.write("a.txt/inside", "new\n");
+        fs::remove_dir_all(repo.path("dir")).unwrap();
+        repo.write("dir", "new\n");
+        assert_eq!(
+            undo(&repo.root(), done).await.unwrap(),
+            ["a.txt", "dir/b.txt"].map(|path| LeftAlone {
+                path: path.into(),
+                text: Some("mine\n".into())
+            })
+        );
+        assert_eq!(fs::read(repo.path("a.txt/inside")).unwrap(), b"new\n");
+        assert_eq!(fs::read(repo.path("dir")).unwrap(), b"new\n");
+        assert_eq!(fs::read(repo.path("c.txt")).unwrap(), b"mine\n");
     }
 
     #[cfg(unix)]

@@ -89,13 +89,16 @@ import type {
   ApprovalDecision,
   InstanceRef,
   ProviderInstance,
+  RuleKind,
   SessionEvent,
   SessionInfo,
   SessionOptions,
   TakenSnapshot,
   ToolEdit
 } from '@/lib/ipc'
+import { automatePrompt } from './automate'
 import {
+  AUTOMATE_COMMAND,
   DELTA_FLUSH_MS,
   HANDOFF_COUNTDOWN_MS,
   LIMIT_RESUME_PROMPT,
@@ -248,7 +251,12 @@ export const useSkillNames = (threadId: string) => {
     (state) => state.kinds.find((info) => info.kind === agent)?.capabilities.sideQuestion === true
   )
   return useMemo(
-    () => new Set([...(hasSideQuestion ? [SIDE_QUESTION_COMMAND] : []), ...(commands ?? []).map(commandName)]),
+    () =>
+      new Set([
+        AUTOMATE_COMMAND,
+        ...(hasSideQuestion ? [SIDE_QUESTION_COMMAND] : []),
+        ...(commands ?? []).map(commandName)
+      ]),
     [hasSideQuestion, commands]
   )
 }
@@ -893,7 +901,8 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
     turnStartedAt: Date.now(),
     items: [...current.items, userItem]
   }))
-  const sentText = turnStartListener?.(threadId, prompt.text) ?? prompt.text
+  const agentText = automatePrompt(prompt.text) ?? prompt.text
+  const sentText = turnStartListener?.(threadId, agentText) ?? agentText
   if (thread.runsOn !== undefined && thread.environmentId === undefined) {
     await runTurnOnEnvironment(threadId, thread, userItem, { ...prompt, text: sentText })
     return
@@ -1204,6 +1213,18 @@ export const answerApproval = async (
     }
     const reason = String(error)
     toast.error(t`Could not answer: ${reason}`)
+  }
+}
+
+// Allows this request and every later one the rule covers, in this automation only. False when it was not answered.
+export const allowAlways = async (threadId: string, requestId: string, rule: RuleKind) => {
+  try {
+    await ipc.automationAllowAlways(threadId, requestId, rule)
+    return true
+  } catch (error) {
+    const reason = String(error)
+    toast.error(t`Could not answer: ${reason}`)
+    return false
   }
 }
 

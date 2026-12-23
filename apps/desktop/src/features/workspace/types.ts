@@ -164,6 +164,7 @@ export type ChatItem =
   | ThreadResultItem
   | ThreadQuestionItem
   | ThreadHandoffItem
+  | AutomationProposalItem
 
 // A sub-thread's final reply posted into its parent; `delivered` once the parent's agent got it. The times are missing
 // on results saved before sub-threads closed on their own.
@@ -203,6 +204,19 @@ export type ThreadHandoffItem = {
   text: string
   status: 'asking' | 'sent' | 'declined'
   sentTo: string | null
+}
+
+// What an agent wants to do with an automation. The texts are what the card showed when it asked; `expired` when the
+// app was closed before anyone answered.
+export type AutomationProposalItem = {
+  id: string
+  kind: 'automationProposal'
+  action: 'create' | 'update' | 'delete' | 'run'
+  name: string
+  sentence: string
+  details: Array<{ label: string; text: string; isRisky?: true }>
+  status: 'asking' | 'allowed' | 'declined' | 'expired'
+  scheduleId: string | null
 }
 
 export type ThreadReport = { status: ReportStatus; summary: string }

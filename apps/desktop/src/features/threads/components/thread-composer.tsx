@@ -12,12 +12,13 @@ import { baseName } from '@/features/files/paths'
 import { ModelPicker } from '@/features/models/components/model-picker'
 import { useCapabilities } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
+import { takeAutomate } from '@/features/schedules/utils'
 import { useSettings } from '@/features/settings/store'
 import { ipc } from '@/lib/ipc'
 import type { AgentKind } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { FolderIcon, LaptopIcon, ServerIcon } from 'lucide-react'
-import { COMPACT_COMPOSER_PX, SIDE_QUESTION_ENTRY } from '../constants'
+import { AUTOMATE_ENTRY, COMPACT_COMPOSER_PX, SIDE_QUESTION_ENTRY } from '../constants'
 import { choiceProvider, useCatalogCommands, useDictation, useIsFolderBusy } from '../utils'
 import { CacheCountdown } from './cache-countdown'
 import { StatuslineCell, TurnStats } from './statusline'
@@ -95,10 +96,18 @@ export const ThreadComposer = ({
     return () => observer.disconnect()
   }, [])
 
-  const commands =
-    hasSideQuestion && capabilities?.sideQuestion && environmentId === undefined
-      ? [SIDE_QUESTION_ENTRY, ...cliCommands]
-      : cliCommands
+  // The other computer handles its own `/` commands.
+  const isLocal = environmentId === undefined
+  const commands = [
+    ...(isLocal && hasSideQuestion && capabilities?.sideQuestion ? [SIDE_QUESTION_ENTRY] : []),
+    ...(isLocal ? [AUTOMATE_ENTRY] : []),
+    ...cliCommands
+  ]
+  const handleSubmit = (submission: ComposerSubmission) => {
+    const hasTools = (threadProvider ?? choiceProvider(choice)) !== 'opencode' && !runsOn
+    return (isLocal && takeAutomate(submission.text, hasTools, projectPath)) || onSubmit(submission)
+  }
+
   const listFiles = projectPath ? () => ipc.listFiles(projectPath) : undefined
   const remoteName = remoteEnvironment?.name ?? t`Other computer`
   return (
@@ -118,7 +127,7 @@ export const ThreadComposer = ({
           dictationProgress={dictation.progress}
           onDictateStart={dictation.start}
           onDictateStop={dictation.stop}
-          onSubmit={onSubmit}
+          onSubmit={handleSubmit}
           onStop={onStop}
         />
       </div>

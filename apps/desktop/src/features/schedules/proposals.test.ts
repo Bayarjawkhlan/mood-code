@@ -1,0 +1,102 @@
+import { i18n } from '@lingui/core'
+import { describe, expect, it, vi } from 'vitest'
+import type { AutomationFields } from '@/lib/ipc'
+import { draftDetails, parseAutomationProposal, withFields } from './proposals'
+import type { ScheduleDraft } from './types'
+
+vi.mock('@/lib/i18n', async () => {
+  const lingui = await import('@lingui/core')
+  return {
+    activateLanguage: () => {},
+    formattingLocale: () => 'en',
+    translate: (text: string | { id: string }) => (typeof text === 'string' ? text : lingui.i18n._(text))
+  }
+})
+
+i18n.loadAndActivate({ locale: 'en', messages: {} })
+
+const DAILY = { type: 'schedule', repeat: { type: 'daily', hour: 9, minute: 0 } } as const
+
+const base: ScheduleDraft = {
+  name: 'Audit',
+  description: '',
+  folder: '/work/cors',
+  workspace: 'checkout',
+  runsOn: null,
+  choice: { instanceId: 'claude', model: null, effort: null, fast: false, ultracode: false, access: 'supervised' },
+  triggers: [{ id: 't1', when: DAILY }],
+  missed: { type: 'run' },
+  overlap: 'wait',
+  check: { command: 'true', timeoutSecs: 300 },
+  retries: 1,
+  timeLimitMinutes: 30,
+  session: 'fresh',
+  ifAsked: 'wait',
+  tell: 'never',
+  instructions: 'Check it.'
+}
+
+const change = (fields: AutomationFields) => withFields(base, fields, 'worktree', () => 'new')
+
+describe('withFields', () => {
+  it('changes only what the agent sent', () => {
+    expect(change({ name: 'Other' })).toEqual({ ...base, name: 'Other' })
+    expect(change({ access: 'full' }).choice).toEqual({ ...base.choice, access: 'full' })
+    expect(change({ timeLimitMinutes: 0, retries: 0 })).toMatchObject({ timeLimitMinutes: null, retries: 0 })
+    expect(change({ checkCommand: ' ' }).check).toBeNull()
+    expect(change({ checkCommand: 'make' }).check).toEqual({ command: 'make', timeoutSecs: 300 })
+  })
+
+  it('keeps the place in time of a trigger that stays', () => {
+    const { triggers } = change({ triggers: [{ type: 'webCall' }, DAILY, DAILY] })
+    expect(triggers.map((trigger) => trigger.id)).toEqual(['new', 't1', 'new'])
+  })
+
+  it('picks the usual workspace for another folder and none without one', () => {
+    expect(change({ folder: '/work/zerolog' })).toMatchObject({ folder: '/work/zerolog', workspace: 'worktree' })
+    expect(change({ folder: '/work/zerolog', workspace: 'checkout' }).workspace).toBe('checkout')
+    expect(change({ workspace: 'none' })).toMatchObject({ folder: null, workspace: 'none' })
+    expect(change({ folder: '/work/cors' }).workspace).toBe('checkout')
+  })
+})
+
+describe('draftDetails', () => {
+  it('shows every part of a new automation and marks what runs unwatched', () => {
+    const risky = { ...base, choice: { ...base.choice, access: 'full' as const } }
+    const details = draftDetails(risky, () => true, [])
+    expect(details.map((detail) => detail.label)).toEqual([
+      'Starts',
+      'Where',
+      'Access',
+      'Runs first, without asking',
+      'Tries after a failure',
+      'Time limit',
+      'Name',
+      'Instructions'
+    ])
+    expect(details.filter((detail) => detail.isRisky).map((detail) => detail.text)).toEqual(['Full access', 'true'])
+    expect(details.at(-1)?.text).toBe('Check it.')
+  })
+
+  it('shows only what an update changes', () => {
+    expect(draftDetails(base, (field) => field === 'access', [])).toEqual([{ label: 'Access', text: 'Supervised' }])
+  })
+})
+
+describe('parseAutomationProposal', () => {
+  it('cannot be answered after a restart, when what it asked for is gone', () => {
+    const saved = { action: 'create', name: 'Audit', sentence: 'S.', details: [{ label: 'a', text: 'b' }, 4] }
+    expect(parseAutomationProposal('p', { ...saved, status: 'asking' })).toEqual({
+      id: 'p',
+      kind: 'automationProposal',
+      action: 'create',
+      name: 'Audit',
+      sentence: 'S.',
+      details: [{ label: 'a', text: 'b' }],
+      status: 'expired',
+      scheduleId: null
+    })
+    expect(parseAutomationProposal('p', { ...saved, status: 'allowed', scheduleId: 's' })?.status).toBe('allowed')
+    expect(parseAutomationProposal('p', { ...saved, action: 'explode' })).toBeNull()
+  })
+})

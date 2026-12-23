@@ -12,10 +12,13 @@ import { useEnvironment, useEnvironments } from '@/features/environments/store'
 import { isConnected, remoteStart } from '@/features/environments/utils'
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
+import { takeAutomate } from '@/features/schedules/utils'
 import { useSettings } from '@/features/settings/store'
 import { useCommandKeys } from '@/features/shortcuts/store'
 import { formatCombo } from '@/features/shortcuts/utils'
+import { AUTOMATE_ENTRY } from '@/features/threads/constants'
 import {
+  choiceProvider,
   defaultChoice,
   pickNewThreadChoice,
   startThread,
@@ -190,6 +193,10 @@ const NewThreadForm = ({ onStarted }: { onStarted: (shown: boolean) => void }) =
       void handleRemoteStart(project, submission, stay)
       return false
     }
+    if (takeAutomate(submission.text, choiceProvider(choice) !== 'opencode', project?.path ?? null)) {
+      onStarted(true)
+      return true
+    }
     const thread = startThread(projectId, choice, submission, workspace)
     handleStarted(thread.id, stay)
     return true
@@ -262,7 +269,7 @@ const NewThreadForm = ({ onStarted }: { onStarted: (shown: boolean) => void }) =
           ref={composerRef}
           autoFocus
           hasActions={false}
-          commands={cliCommands}
+          commands={environmentId === undefined ? [AUTOMATE_ENTRY, ...cliCommands] : cliCommands}
           listFiles={listFiles}
           className='min-h-28'
           dictationState={dictation.state}

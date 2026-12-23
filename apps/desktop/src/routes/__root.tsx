@@ -29,6 +29,7 @@ import { PluginDialogs } from '@/features/plugins/components/plugin-dialogs'
 import { watchPullRequests } from '@/features/pull-requests/utils'
 import { watchRemote } from '@/features/remote/utils'
 import { RightSidebar } from '@/features/right-sidebar/components/right-sidebar'
+import { startAutomationTools } from '@/features/schedules/tools'
 import { startScheduler } from '@/features/schedules/utils'
 import { QuitHandler } from '@/features/shell/components/quit-handler'
 import { RememberedPanel } from '@/features/shell/components/remembered-panel'
@@ -133,6 +134,7 @@ function Page() {
   useEffect(() => watchTriggers(), [])
   useEffect(() => watchChannels(), [])
 
+  useEffect(() => startAutomationTools(), [])
   useEffect(() => startScheduler(saveStateNow), [])
 
   useEffect(() => syncAcrossWindows(), [])

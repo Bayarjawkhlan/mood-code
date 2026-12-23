@@ -25,6 +25,7 @@ import { hydratePlugins, pluginsSnapshot, usePlugins } from '@/features/plugins/
 import { hydrateReviewNotes, reviewNotesSnapshot, useReviewNotes } from '@/features/review-notes/store'
 import { RIGHT_SIDEBAR_TABS } from '@/features/right-sidebar/constants'
 import type { RightSidebarTabId } from '@/features/right-sidebar/types'
+import { parseAutomationProposal } from '@/features/schedules/proposals'
 import { PERSISTED_SCHEDULE_KEYS, hydrateSchedules, schedulesSnapshot, useSchedules } from '@/features/schedules/store'
 import { migrateScheduleThreads } from '@/features/schedules/utils'
 import { parseScript } from '@/features/scripts/utils'
@@ -312,6 +313,8 @@ const parseItem = (raw: unknown): ChatItem | null => {
       return parseThreadQuestion(id, raw)
     case 'threadHandoff':
       return parseThreadHandoff(id, raw)
+    case 'automationProposal':
+      return parseAutomationProposal(id, raw)
     case 'memory': {
       const change = parseMemoryChange(raw.change)
       return change ? { id, kind: 'memory', change, undone: raw.undone === true } : null

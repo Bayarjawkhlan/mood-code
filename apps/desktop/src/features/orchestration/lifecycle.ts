@@ -120,7 +120,11 @@ export const autoCloseAt = (
   if (withDescendants(threads, thread.id).some(isActive)) return null
   // Settling hides a card or draft that waits for the user, and ending the process kills its own subagents.
   if (
-    thread.items.some((item) => item.kind === 'handoff' || (item.kind === 'threadHandoff' && item.status === 'asking'))
+    thread.items.some(
+      (item) =>
+        item.kind === 'handoff' ||
+        ((item.kind === 'threadHandoff' || item.kind === 'automationProposal') && item.status === 'asking')
+    )
   )
     return null
   if (thread.subThreads.some((sub) => sub.kind === 'subagent' && sub.status === 'running')) return null

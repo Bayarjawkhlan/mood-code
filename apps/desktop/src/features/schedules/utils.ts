@@ -4,6 +4,9 @@ import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
+import { showPage } from '@/features/shell/utils'
+import { automateSentence } from '@/features/threads/automate'
+import { AUTOMATE_COMMAND } from '@/features/threads/constants'
 import { questionsSummary } from '@/features/threads/questions'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import { answerApproval, answerQuestion, deleteThread, newThreadChoice, submitPrompt } from '@/features/threads/utils'
@@ -284,6 +287,23 @@ export const openNewSchedule = (patch: Partial<ScheduleDraft> = {}) => {
   })
 }
 
+// `/automate` in a thread whose agent has no Mood Code tools opens the editor instead of asking the agent.
+export const takeAutomate = (prompt: string, hasTools: boolean, folder: string | null) => {
+  const sentence = automateSentence(prompt)
+  if (sentence === null) return false
+  if (sentence === '') {
+    const slashCommand = `/${AUTOMATE_COMMAND}`
+    toast.error(t`Describe what to do and when after ${slashCommand}`)
+    return true
+  }
+  if (hasTools) return false
+  void usualWorkspace(folder).then((workspace) => {
+    openNewSchedule({ instructions: sentence, folder, workspace })
+    showPage('schedules')
+  })
+  return true
+}
+
 export const openScheduleEditor = async (id: string) => {
   const schedule = findSchedule(id)
   if (!schedule) return
@@ -537,6 +557,7 @@ const itemText = (item: ChatItem) => {
     case 'memory':
     case 'handoff':
     case 'threadHandoff':
+    case 'automationProposal':
       return ''
   }
 }

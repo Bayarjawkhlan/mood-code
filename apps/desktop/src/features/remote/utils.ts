@@ -338,6 +338,16 @@ const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>, fo
       }[status]
       return { kind: 'notice', id: item.id, text, tone: 'info' }
     }
+    case 'automationProposal': {
+      const { sentence, status } = item
+      const text = {
+        asking: `Waits for your answer on the desktop: ${sentence}`,
+        allowed: `Allowed: ${sentence}`,
+        declined: `Declined: ${sentence}`,
+        expired: `Not answered in time: ${sentence}`
+      }[status]
+      return { kind: 'notice', id: item.id, text: clipBytes(text, MESSAGE_TEXT_MAX_BYTES).text, tone: 'info' }
+    }
     case 'threadResult': {
       const { text, truncated } = clipBytes(item.text, MESSAGE_TEXT_MAX_BYTES)
       return { kind: 'assistant', id: item.id, text, ...(truncated && { textTruncated: true }) }

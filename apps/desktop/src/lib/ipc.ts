@@ -175,6 +175,14 @@ export type CoordinatorApprovalVerdict =
 
 export type ThreadToolsCheck = { version: string; tools: Array<string> }
 
+export type AutomationToolName =
+  | 'automation_list'
+  | 'automation_create'
+  | 'automation_update'
+  | 'automation_run'
+  | 'automation_delete'
+  | 'automation_history'
+
 type ThreadToolName =
   | 'thread_create'
   | 'thread_send'
@@ -189,6 +197,7 @@ type ThreadToolName =
   | 'thread_handoff'
   | 'bot_trigger_create'
   | 'bot_trigger_list'
+  | AutomationToolName
 
 export type ThreadToolCall = { callId: number; threadId: string; tool: ThreadToolName; args: unknown }
 

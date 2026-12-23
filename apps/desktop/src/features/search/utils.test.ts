@@ -216,6 +216,17 @@ describe('ticks', () => {
     await search([file('a', 2)])
     expect(tickedIn(first(), state().ticks)).toBe(2)
   })
+
+  it('takes no tick on the old rows while a new search runs', async () => {
+    await search([file('a', 4)])
+    useSearch.setState({ options: { ...state().options, matchCase: true } })
+    void startSearch(ROOT)
+    state().setTicks(withMatchTicked(first(), 1, state().ticks, false))
+    await last('list').give([file('a', 2)])
+    expect(tickedIn(first(), state().ticks)).toBe(2)
+    state().setTicks(withMatchTicked(first(), 1, state().ticks, false))
+    expect(tickedIn(first(), state().ticks)).toBe(1)
+  })
 })
 
 describe('what goes to the search', () => {

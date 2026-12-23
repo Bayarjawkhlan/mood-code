@@ -112,7 +112,8 @@ export const useSearch = create<SearchStore>()((set) => ({
   setOpenOnly: (openOnly) => set({ openOnly }),
   setIgnoredFiles: (ignoredFiles) => set({ ignoredFiles }),
   setView: (view) => set({ view }),
-  setTicks: (ticks) => set({ ticks }),
+  // The rows on the screen are still those of the last search until the new one is through.
+  setTicks: (ticks) => set((state) => (state.listed === null ? state : { ticks })),
   setCollapsed: (collapsed) => set({ collapsed }),
   setPlan: (plan) => set({ plan }),
   setReport: (report) => set({ report }),

@@ -35,35 +35,39 @@ const targetsOf = (note: MemoryNote, folders: ReadonlyArray<FolderOption>) =>
 export const NoteContextMenu = ({ note, folders, children }: NoteMenuProps & { children: ReactNode }) => (
   <ContextMenu>
     <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
-    <ContextMenuContent className='w-52'>
-      <ContextMenuItem onSelect={() => editMemoryNote(note.path)}>
-        <PencilIcon />
-        <Trans>Edit</Trans>
-      </ContextMenuItem>
-      <ContextMenuSub>
-        <ContextMenuSubTrigger>
-          <FolderInputIcon />
-          <Trans>Move to</Trans>
-        </ContextMenuSubTrigger>
-        <ContextMenuSubContent className='max-h-80 overflow-y-auto'>
-          {targetsOf(note, folders).map((folder) => (
-            <ContextMenuItem key={folder.id} onSelect={() => void moveMemoryNote(note, folder)}>
-              {folder.name}
-            </ContextMenuItem>
-          ))}
-        </ContextMenuSubContent>
-      </ContextMenuSub>
-      <ContextMenuItem onSelect={() => revealInFinder(note.file)}>
-        <FolderOpenIcon />
-        <Trans>Reveal in Finder</Trans>
-      </ContextMenuItem>
-      <ContextMenuSeparator />
-      <ContextMenuItem variant='destructive' onSelect={() => void deleteMemoryNote(note)}>
-        <Trash2Icon />
-        <Trans>Delete</Trans>
-      </ContextMenuItem>
-    </ContextMenuContent>
+    <NoteContextMenuContent note={note} folders={folders} />
   </ContextMenu>
+)
+
+export const NoteContextMenuContent = ({ note, folders }: NoteMenuProps) => (
+  <ContextMenuContent className='w-52'>
+    <ContextMenuItem onSelect={() => editMemoryNote(note.path)}>
+      <PencilIcon />
+      <Trans>Edit</Trans>
+    </ContextMenuItem>
+    <ContextMenuSub>
+      <ContextMenuSubTrigger>
+        <FolderInputIcon />
+        <Trans>Move to</Trans>
+      </ContextMenuSubTrigger>
+      <ContextMenuSubContent className='max-h-80 overflow-y-auto'>
+        {targetsOf(note, folders).map((folder) => (
+          <ContextMenuItem key={folder.id} onSelect={() => void moveMemoryNote(note, folder)}>
+            {folder.name}
+          </ContextMenuItem>
+        ))}
+      </ContextMenuSubContent>
+    </ContextMenuSub>
+    <ContextMenuItem onSelect={() => revealInFinder(note.file)}>
+      <FolderOpenIcon />
+      <Trans>Reveal in Finder</Trans>
+    </ContextMenuItem>
+    <ContextMenuSeparator />
+    <ContextMenuItem variant='destructive' onSelect={() => void deleteMemoryNote(note)}>
+      <Trash2Icon />
+      <Trans>Delete</Trans>
+    </ContextMenuItem>
+  </ContextMenuContent>
 )
 
 export const NoteMenuButton = ({ note, folders }: NoteMenuProps) => {

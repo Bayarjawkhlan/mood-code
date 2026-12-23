@@ -862,7 +862,19 @@ export type MemoryUndo = {
   index: string
   lineBefore: string | null
   lineAfter: string | null
+  // A rename or move: the note's new path and the notes whose links followed it.
+  renamed?: {
+    to: string
+    after: string
+    links: Array<MemoryLinkEdit>
+    indexes: Array<MemoryLinkEdit>
+    indexLinks: Array<MemoryLinkEdit>
+    logged: Array<{ id: string; before: string; after: string }>
+  }
 }
+type MemoryLinkEdit = { path: string; before: string; after: string }
+// `undo` is null when the note kept its path.
+export type MemorySaved = { path: string; undo: MemoryUndo | null }
 export type MemoryChangeKind = 'added' | 'updated' | 'removed'
 export type MemoryChange = { kind: MemoryChangeKind; label: string; path: string; undo: MemoryUndo }
 // `scope` is `me`, `notes` or a project's slug; `file` is the absolute path. `body` leaves out the front matter and
@@ -893,6 +905,31 @@ export type MemoryRecentChange = {
   path: string
   threadId: string | null
   canUndo: boolean
+}
+// `folder` is the first part of the path, empty for a file at the vault's top; `label` is its index line.
+export type MemoryGraphNote = {
+  path: string
+  title: string
+  label: string
+  folder: string
+  tags: Array<string>
+  updatedAt: number
+  isIndex: boolean
+  isYours: boolean
+}
+export type MemoryReason =
+  | { type: 'tags'; tags: Array<string> }
+  | { type: 'mention'; by: string }
+  | { type: 'words'; words: Array<string> }
+type MemoryGraphLine =
+  | { from: string; to: string; kind: 'link' }
+  | { from: string; to: string; kind: 'related'; reason: MemoryReason }
+// `missing` holds the paths that links name and no note has; lines may lead to them.
+export type MemoryGraph = { notes: Array<MemoryGraphNote>; lines: Array<MemoryGraphLine>; missing: Array<string> }
+export type MemoryBacklink = {
+  path: string
+  title: string
+  lines: Array<{ before: string; text: string; after: string }>
 }
 export type CurateRequest = {
   threadId: string
@@ -1933,8 +1970,19 @@ export const ipc = {
   memoryUndo: (undo: MemoryUndo) => invoke<void>('memory_undo', { undo }),
   // These three resolve to the note's path, which changes with a new title or folder.
   memoryCreate: (folder: MemoryFolder, note: MemoryNoteInput) => invoke<string>('memory_create', { folder, note }),
-  memorySave: (path: string, note: MemoryNoteInput) => invoke<string>('memory_save', { path, note }),
-  memoryMove: (path: string, folder: MemoryFolder) => invoke<string>('memory_move', { path, folder }),
+  memorySave: (path: string, note: MemoryNoteInput) => invoke<MemorySaved>('memory_save', { path, note }),
+  memoryMove: (path: string, folder: MemoryFolder) => invoke<MemorySaved>('memory_move', { path, folder }),
+  // The texts of the note at `path`, not saved yet, with the links another note's rename changes.
+  memoryFollowRename: (path: string, from: string, to: string, texts: Array<string>) =>
+    invoke<Array<string>>('memory_follow_rename', { path, from, to, texts }),
+  memoryTurnBack: (before: string, after: string, texts: Array<string>) =>
+    invoke<Array<string>>('memory_turn_back', { before, after, texts }),
+  memoryGraph: () => invoke<MemoryGraph>('memory_graph'),
+  memoryBacklinks: (path: string) => invoke<Array<MemoryBacklink>>('memory_backlinks', { path }),
+  // `wiki` is a `[[…]]` link, looked up by path or name; otherwise `target` is a path relative to `from`'s folder.
+  memoryResolve: (from: string, target: string, wiki: boolean) =>
+    invoke<string | null>('memory_resolve', { from, target, wiki }),
+  memoryLink: (path: string, related: string) => invoke<MemoryChange>('memory_link', { path, related }),
   memoryChanges: () => invoke<Array<MemoryRecentChange>>('memory_changes'),
   // Resolves to the undone change's undo record, so the thread's line can show it as undone too.
   memoryUndoChange: (id: string) => invoke<MemoryUndo>('memory_undo_change', { id }),

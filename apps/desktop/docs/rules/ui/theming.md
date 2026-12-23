@@ -65,8 +65,9 @@
   (`lib/highlighter.tsx`) use `var(--code-*)`, so they follow the theme on their own. CodeMirror's light and dark base
   styles follow through `colorScheme()` in `features/editor/utils.ts`; every editor view includes it. xterm cannot
   take CSS variables: `features/terminal/utils.ts` reads the computed values when a terminal opens and again for every
-  open terminal when the theme changes. The toaster takes the scheme in `main.tsx`. Nothing else reads colours from
-  JS.
+  open terminal when the theme changes. The memory graph's canvas (`features/memory/graph-canvas.ts`) reads them
+  the same way, and lifts folder colours to 4.5:1 on the background. The toaster takes the scheme in `main.tsx`. Nothing
+  else reads colours from JS.
 - A preview of another theme (the theme cards) sets `data-theme` on its own element; the variables cascade from there.
 - Changing a colour: change the mapping or a `DEFAULTS` entry in `theme-map.ts`, or a variant override in
   `generate.ts`, then `pnpm themes`. Adding a token: add it to `TOKENS` in `theme-map.ts` (every theme gets it; stored

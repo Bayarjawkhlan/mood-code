@@ -1,5 +1,5 @@
 import type { Project, ProjectId } from '@/features/workspace/types'
-import type { MemoryNote, MemoryRecentChange } from '@/lib/ipc'
+import type { MemoryGraph, MemoryNote, MemoryRecentChange } from '@/lib/ipc'
 import type { CURATOR_KINDS } from './constants'
 
 export type CuratorKind = (typeof CURATOR_KINDS)[number]
@@ -17,6 +17,11 @@ export type MemorySettings = {
   checkedAt: Record<string, number>
   // When the Memory page was last opened; agents' changes after it get a dot.
   pageSeenAt: number
+  view: MemoryView
+  graph: GraphSettings
+  positions: GraphPositions
+  noteGraphSteps: number
+  folded: Array<NoteSection>
 }
 
 export type MemorySnapshot = MemorySettings
@@ -28,6 +33,7 @@ export type VaultView = {
   notes: Array<MemoryNote>
   changes: Array<MemoryRecentChange>
   projects: Record<FolderId, Project>
+  graph: MemoryGraph
 }
 
 // A project folder whose project was removed from the app has no `project` and shows its slug.
@@ -37,3 +43,56 @@ export type NoteDraft = { kind: 'new'; folder: FolderId } | { kind: 'edit'; path
 
 // `id` is `project:<project id>` for a project that has no vault folder yet.
 export type FolderOption = { id: FolderId; name: string; project: Project | null }
+
+export type MemoryView = 'notes' | 'graph'
+
+export type NoteSection = 'graph' | 'linkedFrom' | 'related'
+
+export type GraphSettings = {
+  search: string
+  hiddenFolders: Array<FolderId>
+  tags: boolean
+  related: boolean
+  indexes: boolean
+  orphans: boolean
+  missing: boolean
+  textSize: number
+  dotSize: number
+  lineSize: number
+  centre: number
+  push: number
+  pull: number
+  length: number
+}
+
+// Note path → where its dot was left.
+export type GraphPositions = Record<string, readonly [number, number]>
+
+// `id` is a note's path, a missing note's path, or `#tag`. `weight` is what its lines add up to.
+export type GraphNode = {
+  id: string
+  kind: 'note' | 'missing' | 'tag'
+  title: string
+  label: string
+  folder: FolderId
+  updatedAt: number
+  weight: number
+}
+
+export type GraphEdge = { from: string; to: string; kind: 'link' | 'related' }
+
+export type VisibleGraph = { nodes: Array<GraphNode>; edges: Array<GraphEdge> }
+
+export type GraphColor = { token: string } | { light: string; dark: string }
+
+export type Rgb = readonly [number, number, number]
+
+export type Point = { x: number; y: number }
+
+// Screen = graph × zoom + (x, y).
+export type GraphView = Point & { zoom: number }
+
+export type Box = { left: number; top: number; width: number; height: number }
+
+// A title goes under its dot, or at `topAbove` when something is in the way.
+export type LabelBox = Box & { id: string; topAbove: number; priority: number; always: boolean }

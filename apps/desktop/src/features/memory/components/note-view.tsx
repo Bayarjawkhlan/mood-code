@@ -1,4 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useMemo } from 'react'
 import type { ComponentProps } from 'react'
 import Markdown, { defaultUrlTransform } from 'react-markdown'
 import type { Components, ExtraProps } from 'react-markdown'
@@ -7,29 +8,34 @@ import remarkGfm from 'remark-gfm'
 import { MarkdownLink } from '@/components/markdown-link'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { MarkdownPre } from '@/features/threads/components/chat-items'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useTranslate } from '@/lib/i18n'
 import type { MemoryNote } from '@/lib/ipc'
-import { PencilIcon, UserPenIcon } from 'lucide-react'
+import { Maximize2Icon, PencilIcon, UserPenIcon, XIcon } from 'lucide-react'
 import { PROPERTY_LABELS } from '../constants'
-import { MEMORY_LINK, linkWikiLinks } from '../tree'
+import { useMemory } from '../store'
+import { MEMORY_LINK, isNotePath, remarkWikiLinks } from '../tree'
 import type { FolderOption, VaultView } from '../types'
-import { editMemoryNote, folderName, openMemoryLink } from '../utils'
+import { editMemoryNote, folderName, followLink } from '../utils'
+import { NoteLinks } from './note-links'
 import { NoteMenuButton } from './note-menu'
 
 const REMARK_PLUGINS = [remarkGfm, remarkBreaks]
 
 const NoteLink = ({ href, children, node, ...props }: ComponentProps<'a'> & ExtraProps) => {
-  if (href?.startsWith(MEMORY_LINK)) {
-    const target = href.slice(MEMORY_LINK.length)
+  const isWiki = href?.startsWith(MEMORY_LINK) ?? false
+  if (href && (isWiki || isNotePath(href))) {
+    const target = decodeURIComponent(isWiki ? href.slice(MEMORY_LINK.length) : href)
     return (
       <a
         {...props}
         href={href}
         onClick={(event) => {
           event.preventDefault()
-          openMemoryLink(target)
+          const from = useMemory.getState().selectedPath
+          if (from !== null) void followLink(from, target, isWiki)
         }}
         className='text-primary underline-offset-2 hover:underline'
       >
@@ -54,11 +60,21 @@ const COMPONENTS: Components = {
 // react-markdown drops links with schemes it does not know, which would strip `memory:` links.
 const urlTransform = (url: string) => (url.startsWith(MEMORY_LINK) ? url : defaultUrlTransform(url))
 
-type NoteViewProps = { note: MemoryNote; vault: VaultView; folders: ReadonlyArray<FolderOption> }
+type NoteViewProps = {
+  note: MemoryNote
+  vault: VaultView
+  folders: ReadonlyArray<FolderOption>
+  isBesideGraph?: boolean
+}
 
-export const NoteView = ({ note, vault, folders }: NoteViewProps) => {
+export const NoteView = ({ note, vault, folders, isBesideGraph = false }: NoteViewProps) => {
   const translate = useTranslate()
   const { t } = useLingui()
+
+  const plugins = useMemo(() => {
+    const titles = new Map(vault.graph.notes.map((other) => [other.path, other.title]))
+    return [...REMARK_PLUGINS, () => remarkWikiLinks((path) => titles.get(path))]
+  }, [vault.graph])
 
   const project = vault.projects[note.scope] ?? null
   return (
@@ -73,6 +89,30 @@ export const NoteView = ({ note, vault, folders }: NoteViewProps) => {
           <Trans>Edit</Trans>
         </Button>
         <NoteMenuButton note={note} folders={folders} />
+        {isBesideGraph ? (
+          <>
+            <IconTooltip label={t`Open full page`}>
+              <button
+                type='button'
+                aria-label={t`Open full page`}
+                onClick={() => useMemory.getState().setView('notes')}
+                className='icon-action'
+              >
+                <Maximize2Icon />
+              </button>
+            </IconTooltip>
+            <IconTooltip label={t`Close`}>
+              <button
+                type='button'
+                aria-label={t`Close`}
+                onClick={() => useMemory.getState().closeNote()}
+                className='icon-action'
+              >
+                <XIcon />
+              </button>
+            </IconTooltip>
+          </>
+        ) : null}
       </header>
       <div className='min-h-0 flex-1 overflow-y-auto'>
         <article className='mx-auto flex max-w-3xl flex-col gap-4 px-8 py-6'>
@@ -112,11 +152,12 @@ export const NoteView = ({ note, vault, folders }: NoteViewProps) => {
           ) : null}
           {note.body ? (
             <div className='markdown border-t border-line pt-4 text-sm leading-relaxed break-words select-text'>
-              <Markdown remarkPlugins={REMARK_PLUGINS} components={COMPONENTS} urlTransform={urlTransform}>
-                {linkWikiLinks(note.body)}
+              <Markdown remarkPlugins={plugins} components={COMPONENTS} urlTransform={urlTransform}>
+                {note.body}
               </Markdown>
             </div>
           ) : null}
+          <NoteLinks path={note.path} vault={vault} showsGraph={!isBesideGraph} />
         </article>
       </div>
     </div>

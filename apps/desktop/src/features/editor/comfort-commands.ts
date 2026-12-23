@@ -7,7 +7,7 @@ import { registerCommands, useShortcuts } from '@/features/shortcuts/store'
 import type { Command } from '@/features/shortcuts/types'
 import { keys } from '@/features/shortcuts/utils'
 import { followed } from './bookmark-places'
-import { bookmarksOf, goToBookmark, toggleBookmark } from './bookmarks'
+import { bookmarksOf, canHaveBookmarks, goToBookmark, toggleBookmark } from './bookmarks'
 import { onDocChange } from './buffers'
 import { changeCase } from './change-case'
 import { foldToLevel } from './fold-levels'
@@ -35,6 +35,7 @@ const textCommand = (
   category: 'Editor',
   defaultKeys: combo === null ? null : keys(combo),
   when: 'editor',
+  unless: 'field',
   run: ({ target }) => {
     const view = viewOf(target)
     if (!view || view.composing) return
@@ -43,7 +44,15 @@ const textCommand = (
   }
 })
 
+const noBookmarksHere = (view: EditorView) => {
+  sayAt(view, view.state.selection.main.head, t`Bookmarks are set in the file, not in its changes`)
+  return false
+}
+
+const setBookmark = (view: EditorView) => toggleBookmark(view) || noBookmarksHere(view)
+
 const bookmarkStep = (step: 1 | -1) => (view: EditorView) => {
+  if (!canHaveBookmarks(view)) return noBookmarksHere(view)
   const isFound = goToBookmark(step)(view)
   if (!isFound) sayAt(view, view.state.selection.main.head, t`No bookmarks in this file`)
   return isFound
@@ -72,7 +81,7 @@ registerCommands([
       foldToLevel(level)
     )
   ),
-  textCommand('editor.toggleBookmark', msg`Set or remove a bookmark`, 'Alt+Meta+KeyK', toggleBookmark),
+  textCommand('editor.toggleBookmark', msg`Set or remove a bookmark`, 'Alt+Meta+KeyK', setBookmark),
   textCommand('editor.nextBookmark', msg`Go to next bookmark`, 'Alt+Meta+KeyL', bookmarkStep(1)),
   textCommand('editor.previousBookmark', msg`Go to previous bookmark`, 'Alt+Meta+KeyJ', bookmarkStep(-1)),
   {

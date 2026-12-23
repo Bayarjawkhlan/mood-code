@@ -14,7 +14,7 @@ export type CommandCategory = (typeof COMMAND_CATEGORIES)[number]
 export type CommandWhen = (typeof COMMAND_WHENS)[number]
 
 // Where focus is, most specific first: the composer sits inside a thread.
-export type FocusContext = Exclude<CommandWhen, 'always'> | 'palette'
+export type FocusContext = Exclude<CommandWhen, 'always'> | 'palette' | 'field'
 
 export type CommandRun = {
   // The element focused when the keys were pressed, or before the palette opened.

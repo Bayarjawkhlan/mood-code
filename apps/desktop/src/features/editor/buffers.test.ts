@@ -1,10 +1,12 @@
 import '@/lib/page-stub'
 import { Text } from '@codemirror/state'
-import type { TransactionSpec } from '@codemirror/state'
+import type { StateCommand, TransactionSpec } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EditorConfig, ExpectedFile, FileRead, FileWrite, TextFormat } from '@/lib/ipc'
 import type { Draft } from './buffers'
+import { joinLines, sortLinesUp } from './line-commands'
+import { transpose } from './transpose'
 
 const disk = new Map<string, { text: string; format: TextFormat }>()
 const LF: TextFormat = { encoding: 'utf8', lineEnding: 'lf' }
@@ -75,6 +77,11 @@ const BASE = 'one\ntwo\nthree\nfour\nfive\n'
 
 const write = (text: string, format = LF) => disk.set(PATH, { text, format })
 const onDisk = () => disk.get(PATH)?.text
+const press = async (command: StateCommand, at: number) => {
+  const slot = await open()
+  const state = slot.state.update({ selection: { anchor: at } }).state
+  command({ state, dispatch: (transaction) => (slot.state = transaction.state) })
+}
 const change = () => useEditor.getState().diskChanges[PATH]
 const isDirty = () => useEditor.getState().dirty[PATH] === true
 
@@ -332,6 +339,17 @@ describe('what a save changes besides the edit', () => {
     await saveDoc(PATH)
     await saveDoc(PATH)
     expect(disk.get(PATH)?.format.lineEnding).toBe('crlf')
+  })
+
+  it('has the same line endings after lines were joined, sorted and swapped', async () => {
+    const format: TextFormat = { ...LF, lineEnding: 'crlf' }
+    write('pear\nfig\napple\n', format)
+    await press(sortLinesUp, 0)
+    await press(joinLines, 6)
+    await press(transpose, 1)
+    useEditor.getState().setDirty(PATH, true)
+    await saveDoc(PATH)
+    expect(disk.get(PATH)).toEqual({ text: 'paple\nfig pear\n', format })
   })
 
   it('waits while the user types, until the file is left', async () => {

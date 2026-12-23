@@ -22,7 +22,7 @@ const clearMarks = () => {
 
 const isShown = (element: Element) => getComputedStyle(element).display !== 'contents'
 
-export const findRow = (scroller: HTMLElement, rowId: string) => {
+const findRow = (scroller: HTMLElement, rowId: string) => {
   const id = CSS.escape(rowId)
   const row = scroller.querySelector<HTMLElement>(`[data-find-id="${id}"], [data-prompt-id="${id}"]`)
   if (!row || isShown(row)) return row

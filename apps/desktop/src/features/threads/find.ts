@@ -338,7 +338,7 @@ export const matchedLine = (text: string, word: string) =>
 const requestSender = (source: BotSource, name: string | null): MessageSender => ({ kind: 'request', source, name })
 
 // Who sent a prompt the person did not write; null for their own.
-export const senderOf = (
+const senderOf = (
   item: UserItem,
   isFirst: boolean,
   thread: Pick<Thread, 'schedule' | 'bot'> | undefined

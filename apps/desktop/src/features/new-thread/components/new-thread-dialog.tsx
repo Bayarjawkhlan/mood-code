@@ -99,7 +99,7 @@ export const NewThreadDialog = () => {
         data-drop-zone='modal'
         onCloseAutoFocus={handleCloseAutoFocus}
         onEscapeKeyDown={handleEscapeKeyDown}
-        className='top-[12vh] max-h-[80vh] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-3xl'
+        className='top-[12vh] flex max-h-[80vh] translate-y-0 flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl'
       >
         <DialogTitle className='sr-only'>
           <Trans>New thread</Trans>
@@ -250,7 +250,7 @@ const NewThreadForm = ({ onStarted }: { onStarted: (shown: boolean) => void }) =
   const listFiles = isLocalProject && filesRoot !== undefined ? () => ipc.listFiles(filesRoot) : undefined
   return (
     <div data-shortcut-context='thread' className='flex min-h-0 flex-col'>
-      <div className='flex items-center gap-2 border-b border-line px-4 py-2.5'>
+      <div className='flex shrink-0 items-center gap-2 border-b border-line px-4 py-2.5'>
         <span className='label text-fg2'>
           <Trans>New thread</Trans>
         </span>
@@ -263,7 +263,7 @@ const NewThreadForm = ({ onStarted }: { onStarted: (shown: boolean) => void }) =
       </div>
       <div
         onKeyDownCapture={(event) => handleArrowKey(event, true)}
-        className='flex flex-col gap-2 border-b border-line px-2 pt-1 pb-2'
+        className='flex shrink-0 flex-col gap-2 border-b border-line px-2 pt-1 pb-2'
       >
         <Composer
           ref={composerRef}
@@ -306,7 +306,7 @@ const NewThreadForm = ({ onStarted }: { onStarted: (shown: boolean) => void }) =
           onChoiceChange={handleChoiceChange}
         />
       </div>
-      <div className='flex items-center gap-2 border-t border-line px-3 py-2.5'>
+      <div className='flex shrink-0 items-center gap-2 border-t border-line px-3 py-2.5'>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button variant='ghost' size='sm' className='text-fg2'>

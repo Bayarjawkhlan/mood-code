@@ -451,10 +451,12 @@ Chromium runtimes. One Tauri app cuts that memory.
   starts installed; formatters downloaded before plugins are moved into their plugin, which becomes installed.
 - **Your plugins** (spec `desktop/0085`, ADR 0025): **Add plugin** takes a plugin from a folder or a Git link
   (`owner/repo`, a GitHub or https link, `#tag` or `#commit`; without one the newest version tag). A dialog shows what
-  it adds, what it may do, the hosts it reaches and every command line in full; nothing runs before **Add and allow**.
+  it adds, what it may do, the hosts it reaches and every command line in full, after a count of the commands that can
+  run any code; nothing runs before **Add and allow**. A download from Git can be cancelled.
   - A plugin can add tools (its own page as a right sidebar tab), themes, icon themes, formatters, language servers,
     palette commands with shortcuts, status items (two at most) and prompts for the composer's / menu. Everything it
-    adds goes away when it is turned off; a chosen theme then falls back to the default.
+    adds goes away when it is turned off; a chosen theme then falls back to the default. Status items that do not fit
+    in the statusline move into a menu at its end.
   - A tool's page has no network and no access of its own. It asks Mood Code through `window.mood`: project files, Git,
     thread titles, the message box, notifications, `mood.fetch` to its listed hosts and its listed programs, each only
     with the permission in its manifest. Links are asked about every time, and files that agents, editors, Git hooks and

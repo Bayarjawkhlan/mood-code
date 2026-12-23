@@ -81,6 +81,11 @@ msgstr "{0, plural, one {# Agent} other {# Agenten}}"
 msgid "{0, plural, one {# change failed} other {# changes failed}}"
 msgstr "{0, plural, one {# Änderung fehlgeschlagen} other {# Änderungen fehlgeschlagen}}"
 
+#. placeholder {0}: anyCode.length
+#: src/features/user-plugins/components/plugin-access.tsx:81
+msgid "{0, plural, one {# command lets the plugin run any code on this Mac} other {# commands let the plugin run any code on this Mac}}"
+msgstr "{0, plural, one {Mit # Befehl kann das Plugin beliebigen Code auf diesem Mac ausführen} other {Mit # Befehlen kann das Plugin beliebigen Code auf diesem Mac ausführen}}"
+
 #. placeholder {0}: issue.comments.length
 #: src/features/issues/components/issue-detail.tsx:129
 msgid "{0, plural, one {# comment} other {# comments}}"
@@ -226,17 +231,17 @@ msgid "{0} is not installed."
 msgstr "{0} ist nicht installiert."
 
 #. placeholder {0}: location.name
-#: src/features/right-sidebar/components/right-sidebar.tsx:269
+#: src/features/right-sidebar/components/right-sidebar.tsx:280
 msgid "{0} is on another environment. Its files and terminals work from here."
 msgstr "{0} liegt auf einer anderen Umgebung. Seine Dateien und Terminals funktionieren von hier aus."
 
 #. placeholder {0}: location.name
-#: src/features/right-sidebar/components/right-sidebar.tsx:267
+#: src/features/right-sidebar/components/right-sidebar.tsx:278
 msgid "{0} is on another environment. Plugins work with projects on this Mac."
 msgstr "{0} liegt in einer anderen Umgebung. Plugins arbeiten mit Projekten auf diesem Mac."
 
 #. placeholder {0}: created.name
-#: src/features/user-plugins/components/plugin-template-form.tsx:73
+#: src/features/user-plugins/components/plugin-template-form.tsx:77
 msgid "{0} is ready and turned on. Save a file in its folder and the plugin reloads."
 msgstr "{0} ist fertig und eingeschaltet. Speichere eine Datei im Ordner, und das Plugin lädt neu."
 
@@ -381,7 +386,7 @@ msgstr "Chat von {botName}"
 msgid "{changed, plural, one {Brought back # changed file from {name}} other {Brought back # changed files from {name}}}"
 msgstr "{changed, plural, one {# geänderte Datei von {name} zurückgeholt} other {# geänderte Dateien von {name} zurückgeholt}}"
 
-#: src/features/user-plugins/components/plugin-access.tsx:164
+#: src/features/user-plugins/components/plugin-access.tsx:196
 msgid "{changedFiles, plural, =0 {No file has changed.} one {# file has changed.} other {# files have changed.}}"
 msgstr "{changedFiles, plural, =0 {Keine Datei hat sich geändert.} one {# Datei hat sich geändert.} other {# Dateien haben sich geändert.}}"
 
@@ -962,6 +967,10 @@ msgstr "{models, plural, one {Bereit · # Modell} other {Bereit · # Modelle}}"
 msgid "{months}mo ago"
 msgstr "vor {months} Mon."
 
+#: src/features/user-plugins/components/user-plugin-card.tsx:64
+msgid "{moreProblems, plural, one {# more problem} other {# more problems}}"
+msgstr "{moreProblems, plural, one {# weiteres Problem} other {# weitere Probleme}}"
+
 #: src/features/ide-window/utils.ts:23
 msgid "{name} — IDE"
 msgstr "{name} — IDE"
@@ -1011,7 +1020,7 @@ msgid "{name} could not format {file}"
 msgstr "{name} konnte {file} nicht formatieren"
 
 #: src/features/plugins/components/plugin-card.tsx:56
-#: src/features/user-plugins/components/user-plugin-card.tsx:38
+#: src/features/user-plugins/components/user-plugin-card.tsx:37
 msgid "{name} details"
 msgstr "Details zu {name}"
 
@@ -1027,11 +1036,11 @@ msgstr "Downloadseite von {name}"
 msgid "{name} files"
 msgstr "Dateien von {name}"
 
-#: src/features/user-plugins/utils.ts:287
+#: src/features/user-plugins/utils.ts:299
 msgid "{name} has a new version"
 msgstr "Für {name} gibt es eine neue Version"
 
-#: src/features/user-plugins/components/plugin-review-dialog.tsx:48
+#: src/features/user-plugins/components/plugin-review-dialog.tsx:46
 msgid "{name} has changed"
 msgstr "{name} hat sich geändert"
 
@@ -1039,11 +1048,11 @@ msgstr "{name} hat sich geändert"
 msgid "{name} has no fast mode."
 msgstr "{name} hat keinen schnellen Modus."
 
-#: src/features/user-plugins/utils.ts:220
+#: src/features/user-plugins/utils.ts:226
 msgid "{name} is added"
 msgstr "{name} ist hinzugefügt"
 
-#: src/features/user-plugins/utils.ts:220
+#: src/features/user-plugins/utils.ts:226
 msgid "{name} is allowed"
 msgstr "{name} ist erlaubt"
 
@@ -1087,8 +1096,8 @@ msgstr "{name} ist nicht installiert."
 msgid "{name} is offline."
 msgstr "{name} ist offline."
 
-#: src/features/user-plugins/components/user-plugin-card.tsx:87
-#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:91
+#: src/features/user-plugins/components/user-plugin-card.tsx:86
+#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:89
 msgid "{name} is on"
 msgstr "{name} ist eingeschaltet"
 
@@ -1100,16 +1109,16 @@ msgstr "{name} ist geöffnet"
 msgid "{name} is paused, so its triggers do not fire. Resume it in the sidebar."
 msgstr "{name} ist pausiert, deshalb lösen seine Auslöser nicht aus. Setze ihn in der Seitenleiste fort."
 
-#: src/features/user-plugins/utils.ts:251
+#: src/features/user-plugins/utils.ts:263
 msgid "{name} is reloaded"
 msgstr "{name} ist neu geladen"
 
-#: src/features/user-plugins/utils.ts:285
+#: src/features/user-plugins/utils.ts:297
 msgid "{name} is up to date"
 msgstr "{name} ist aktuell"
 
-#: src/features/user-plugins/utils.ts:220
-#: src/features/user-plugins/utils.ts:271
+#: src/features/user-plugins/utils.ts:226
+#: src/features/user-plugins/utils.ts:283
 msgid "{name} is updated"
 msgstr "{name} ist aktualisiert"
 
@@ -1210,7 +1219,7 @@ msgstr "{path} (Diff öffnen)"
 msgid "{path} is missing from the extension"
 msgstr "{path} fehlt in der Erweiterung"
 
-#: src/features/user-plugins/components/plugin-notices.tsx:114
+#: src/features/user-plugins/components/plugin-notices.tsx:115
 msgid "{pluginName} wants to open this link in your browser. The site gets everything that stands in it."
 msgstr "{pluginName} möchte diesen Link in deinem Browser öffnen. Die Seite bekommt alles, was darin steht."
 
@@ -2246,7 +2255,7 @@ msgstr "Ein Gärtner mit kleiner Schere und viel Geduld."
 msgid "A gentle cleaner that checks every pocket before the wash."
 msgstr "Eine sanfte Reinigungskraft, die vor dem Waschen jede Tasche prüft."
 
-#: src/features/user-plugins/components/plugin-link-dialog.tsx:60
+#: src/features/user-plugins/components/plugin-link-dialog.tsx:69
 msgid "A GitHub name or an https link. Add #tag or #commit for one version; without it you get the newest."
 msgstr "Ein GitHub-Name oder ein https-Link. Mit #tag oder #commit nimmst du eine bestimmte Version, sonst die neueste."
 
@@ -2310,7 +2319,7 @@ msgstr "Ein neuer Worktree pro Durchlauf"
 msgid "A newly opened diff tab leaves out changes that only touch spaces, tabs or line breaks."
 msgstr "Ein neu geöffneter Diff-Tab lässt Änderungen aus, die nur Leerzeichen, Tabs oder Zeilenumbrüche betreffen."
 
-#: src/features/user-plugins/components/plugin-template-form.tsx:18
+#: src/features/user-plugins/components/plugin-template-form.tsx:21
 msgid "A page in the right sidebar. This one lists the TODOs of the project."
 msgstr "Eine Seite in der rechten Seitenleiste. Diese hier listet die TODOs des Projekts auf."
 
@@ -2343,7 +2352,7 @@ msgstr "Ein höfliches Räuspern, wenn jemand zu lange wartet."
 msgid "A program that gets the file’s text on stdin and prints the formatted text. Any exit code but 0 leaves the file alone and shows stderr. It runs on save and with Format document."
 msgstr "Ein Programm, das den Text der Datei über stdin bekommt und den formatierten Text ausgibt. Bei jedem Exit-Code außer 0 bleibt die Datei, wie sie ist, und stderr wird angezeigt. Es läuft beim Speichern und mit „Dokument formatieren“."
 
-#: src/features/user-plugins/components/plugin-template-form.tsx:21
+#: src/features/user-plugins/components/plugin-template-form.tsx:25
 msgid "A program that tidies a file when you save it."
 msgstr "Ein Programm, das eine Datei beim Speichern aufräumt."
 
@@ -2607,7 +2616,7 @@ msgstr "{0} zu den Favoriten hinzufügen"
 msgid "Add {modelName} to favorites"
 msgstr "{modelName} zu Favoriten hinzufügen"
 
-#: src/features/user-plugins/components/plugin-review-dialog.tsx:50
+#: src/features/user-plugins/components/plugin-review-dialog.tsx:48
 msgid "Add {name}?"
 msgstr "{name} hinzufügen?"
 
@@ -2619,7 +2628,7 @@ msgstr "{typed} hinzufügen"
 msgid "Add a folder to start threads in it."
 msgstr "Füge einen Ordner hinzu, um darin Threads zu starten."
 
-#: src/features/user-plugins/components/plugin-link-dialog.tsx:39
+#: src/features/user-plugins/components/plugin-link-dialog.tsx:48
 msgid "Add a plugin from a Git link"
 msgstr "Plugin über einen Git-Link hinzufügen"
 
@@ -2693,7 +2702,7 @@ msgstr "Formatierer hinzufügen"
 msgid "Add hook"
 msgstr "Hook hinzufügen"
 
-#: src/features/user-plugins/components/plugin-review-dialog.tsx:59
+#: src/features/user-plugins/components/plugin-review-dialog.tsx:57
 msgid "Add it only if you trust where it comes from."
 msgstr "Füge es nur hinzu, wenn du der Quelle vertraust."
 
@@ -2829,7 +2838,7 @@ msgstr "Adresse oder Link"
 msgid "Addresses"
 msgstr "Adressen"
 
-#: src/features/user-plugins/components/plugin-access.tsx:75
+#: src/features/user-plugins/components/plugin-access.tsx:100
 msgid "Adds"
 msgstr "Fügt hinzu"
 
@@ -3173,7 +3182,7 @@ msgstr "Zeigt auch Wochenlimits, die für ein einzelnes Modell gelten, z. B. Opu
 
 #: src/features/settings/constants.ts:125
 #: src/features/settings/constants.ts:1215
-#: src/features/shortcuts/components/keybinding-row.tsx:135
+#: src/features/shortcuts/components/keybinding-row.tsx:139
 msgid "Always"
 msgstr "Immer"
 
@@ -3242,13 +3251,10 @@ msgstr "Ein Eintrag hier erscheint in der Seitenleiste, solange seine Seite offe
 msgid "and"
 msgstr "und"
 
-#: src/features/user-plugins/components/plugin-access.tsx:89
+#: src/features/user-plugins/components/plugin-access.tsx:87
+#: src/features/user-plugins/components/plugin-access.tsx:114
 msgid "and {more} more"
 msgstr "und {more} weitere"
-
-#: src/features/user-plugins/components/user-plugin-card.tsx:65
-msgid "and {moreProblems} more"
-msgstr "und {moreProblems} weitere"
 
 #: src/features/settings/constants.ts:272
 msgid "Android emulator"
@@ -3998,7 +4004,7 @@ msgstr "Stärkster Tag"
 msgid "by {author} · updated {age}"
 msgstr "von {author} · aktualisiert {age}"
 
-#: src/features/user-plugins/components/plugin-review-dialog.tsx:73
+#: src/features/user-plugins/components/plugin-review-dialog.tsx:72
 msgid "by {authorName}"
 msgstr "von {authorName}"
 
@@ -4109,8 +4115,8 @@ msgstr "Versteht {languageName}, die Diktiersprache, nicht."
 #: src/features/settings/components/provider-detail.tsx:502
 #: src/features/settings/components/voice-models-card.tsx:134
 #: src/features/shell/components/quit-handler.tsx:68
-#: src/features/shortcuts/components/keybinding-row.tsx:166
-#: src/features/shortcuts/components/keybinding-row.tsx:189
+#: src/features/shortcuts/components/keybinding-row.tsx:170
+#: src/features/shortcuts/components/keybinding-row.tsx:193
 #: src/features/sidebar/components/delete-thread-dialog.tsx:59
 #: src/features/simulators/components/device-row.tsx:58
 #: src/features/skills/components/delete-skill-dialog.tsx:50
@@ -4124,9 +4130,9 @@ msgstr "Versteht {languageName}, die Diktiersprache, nicht."
 #: src/features/threads/components/rewind-dialog.tsx:65
 #: src/features/threads/components/rewind-dialog.tsx:109
 #: src/features/updates/components/restart-dialog.tsx:37
-#: src/features/user-plugins/components/plugin-link-dialog.tsx:72
-#: src/features/user-plugins/components/plugin-notices.tsx:122
-#: src/features/user-plugins/components/plugin-notices.tsx:157
+#: src/features/user-plugins/components/plugin-link-dialog.tsx:81
+#: src/features/user-plugins/components/plugin-notices.tsx:126
+#: src/features/user-plugins/components/plugin-notices.tsx:161
 #: src/features/user-plugins/components/plugin-review-dialog.tsx:95
 #: src/features/workspace/components/remove-project-dialog.tsx:50
 #: src/features/worktrees/components/worktree-dialogs.tsx:187
@@ -4170,7 +4176,7 @@ msgstr "Ursache: files.ts:88, seit letztem Dienstag. Ein kleiner Fix. Soll ein W
 msgid "Center"
 msgstr "Mitte"
 
-#: src/features/shortcuts/components/keybinding-row.tsx:166
+#: src/features/shortcuts/components/keybinding-row.tsx:170
 #: src/features/shortcuts/components/keybindings-section.tsx:207
 msgid "Change"
 msgstr "Ändern"
@@ -4204,11 +4210,11 @@ msgstr "Ändere die übrigen Einstellungen in Mood Code auf jenem Computer."
 msgid "Change the automation “{name}”"
 msgstr "Die Automatisierung „{name}“ ändern"
 
-#: src/features/shortcuts/components/keybinding-row.tsx:159
+#: src/features/shortcuts/components/keybinding-row.tsx:163
 msgid "Change the shortcut for {title}, now {spokenKeys}"
 msgstr "Tastenkürzel für {title} ändern, aktuell {spokenKeys}"
 
-#: src/features/shortcuts/components/keybinding-row.tsx:160
+#: src/features/shortcuts/components/keybinding-row.tsx:164
 msgid "Change the shortcut for {title}, now none"
 msgstr "Tastenkürzel für {title} ändern, aktuell keines"
 
@@ -4352,8 +4358,8 @@ msgstr "Nach einer neueren Version von Mood Code suchen."
 
 #: src/features/shortcuts/commands.ts:150
 #: src/features/updates/components/about-section.tsx:200
-#: src/features/user-plugins/components/user-plugin-card.tsx:113
-#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:149
+#: src/features/user-plugins/components/user-plugin-card.tsx:112
+#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:147
 msgid "Check for updates"
 msgstr "Nach Updates suchen"
 
@@ -4389,9 +4395,9 @@ msgstr "Feature-Branch auschecken & fortfahren"
 msgid "Check out with uncommitted changes?"
 msgstr "Mit nicht committeten Änderungen auschecken?"
 
-#: src/features/user-plugins/components/plugin-template-form.tsx:84
-#: src/features/user-plugins/components/user-plugin-card.tsx:107
-#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:143
+#: src/features/user-plugins/components/plugin-template-form.tsx:88
+#: src/features/user-plugins/components/user-plugin-card.tsx:106
+#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:141
 msgid "Check plugin"
 msgstr "Plugin prüfen"
 
@@ -4449,7 +4455,7 @@ msgstr "Ausgecheckt"
 msgid "Checking {0}…"
 msgstr "{0} wird geprüft…"
 
-#: src/features/user-plugins/utils.ts:281
+#: src/features/user-plugins/utils.ts:293
 msgid "Checking {name} for updates"
 msgstr "Suche nach Updates für {name}"
 
@@ -4592,7 +4598,7 @@ msgid "Choose file…"
 msgstr "Datei wählen…"
 
 #: src/features/schedules/components/where-fields.tsx:84
-#: src/features/user-plugins/components/plugin-template-form.tsx:131
+#: src/features/user-plugins/components/plugin-template-form.tsx:135
 msgid "Choose folder…"
 msgstr "Ordner wählen …"
 
@@ -4954,7 +4960,7 @@ msgstr "Farbe"
 msgid "Colour comes from your theme. Layout, rings and the statusline stay the same in every one."
 msgstr "Die Farben kommen aus deinem Theme. Layout, Ringe und Statuszeile bleiben in jedem gleich."
 
-#: src/features/user-plugins/components/plugin-template-form.tsx:19
+#: src/features/user-plugins/components/plugin-template-form.tsx:23
 msgid "Colours for the app, the editor and the terminal."
 msgstr "Farben für die App, den Editor und das Terminal."
 
@@ -5002,7 +5008,7 @@ msgctxt "key"
 msgid "Command"
 msgstr "Befehlstaste"
 
-#: src/features/user-plugins/components/plugin-template-form.tsx:25
+#: src/features/user-plugins/components/plugin-template-form.tsx:29
 msgid "Command and prompts"
 msgstr "Befehl und Prompts"
 
@@ -5495,7 +5501,7 @@ msgstr "Kosten nach Art"
 msgid "Cost of this thread so far"
 msgstr "Bisherige Kosten dieses Threads"
 
-#: src/features/user-plugins/utils.ts:223
+#: src/features/user-plugins/utils.ts:229
 msgid "Could not add {name}"
 msgstr "{name} konnte nicht hinzugefügt werden"
 
@@ -5574,8 +5580,8 @@ msgstr "Mobile Verbindungen konnten nicht geändert werden"
 msgid "Could not check {0}"
 msgstr "{0} konnte nicht geprüft werden"
 
-#: src/features/user-plugins/utils.ts:213
-#: src/features/user-plugins/utils.ts:292
+#: src/features/user-plugins/utils.ts:219
+#: src/features/user-plugins/utils.ts:304
 msgid "Could not check {name}"
 msgstr "{name} konnte nicht geprüft werden"
 
@@ -5846,7 +5852,7 @@ msgstr "Die Korrektur konnte nicht vorbereitet werden: {reason}"
 msgid "Could not quit: {reason}"
 msgstr "Beenden fehlgeschlagen: {reason}"
 
-#: src/features/user-plugins/utils.ts:236
+#: src/features/user-plugins/utils.ts:248
 msgid "Could not read {name}"
 msgstr "{name} konnte nicht gelesen werden"
 
@@ -5879,13 +5885,13 @@ msgstr "Deine Skills konnten nicht gelesen werden: {reason}"
 msgid "Could not refresh."
 msgstr "Aktualisieren fehlgeschlagen."
 
-#: src/features/user-plugins/utils.ts:253
+#: src/features/user-plugins/utils.ts:265
 msgid "Could not reload {name}"
 msgstr "{name} konnte nicht neu geladen werden"
 
 #: src/features/plugins/utils.ts:136
 #: src/features/plugins/utils.ts:150
-#: src/features/user-plugins/utils.ts:262
+#: src/features/user-plugins/utils.ts:274
 msgid "Could not remove {name}"
 msgstr "{name} konnte nicht entfernt werden"
 
@@ -6053,11 +6059,11 @@ msgstr "{name} konnte nicht ausgeschaltet werden"
 msgid "Could not turn {name} on"
 msgstr "{name} konnte nicht eingeschaltet werden"
 
-#: src/features/user-plugins/utils.ts:244
+#: src/features/user-plugins/utils.ts:256
 msgid "Could not turn off {name}"
 msgstr "{name} konnte nicht ausgeschaltet werden"
 
-#: src/features/user-plugins/utils.ts:244
+#: src/features/user-plugins/utils.ts:256
 msgid "Could not turn on {name}"
 msgstr "{name} konnte nicht eingeschaltet werden"
 
@@ -6085,7 +6091,7 @@ msgid "Could not unstage"
 msgstr "Unstagen fehlgeschlagen"
 
 #: src/features/environments/utils.ts:753
-#: src/features/user-plugins/utils.ts:273
+#: src/features/user-plugins/utils.ts:285
 msgid "Could not update {name}"
 msgstr "{name} konnte nicht aktualisiert werden"
 
@@ -6157,7 +6163,7 @@ msgstr "Erstelle links eine Automatisierung oder starte mit einer Vorlage."
 msgid "Create and switch"
 msgstr "Erstellen und wechseln"
 
-#: src/features/user-plugins/components/plugin-template-form.tsx:87
+#: src/features/user-plugins/components/plugin-template-form.tsx:91
 msgid "Create another"
 msgstr "Noch eins erstellen"
 
@@ -6189,7 +6195,7 @@ msgstr "Aus {sourceName} erstellen…"
 msgid "Create it"
 msgstr "Erstellen"
 
-#: src/features/user-plugins/components/plugin-template-form.tsx:145
+#: src/features/user-plugins/components/plugin-template-form.tsx:149
 msgid "Create plugin"
 msgstr "Plugin erstellen"
 
@@ -6722,7 +6728,7 @@ msgid "Detail"
 msgstr "Details"
 
 #: src/features/plugins/components/plugin-card.tsx:134
-#: src/features/user-plugins/components/user-plugin-card.tsx:99
+#: src/features/user-plugins/components/user-plugin-card.tsx:98
 msgid "Details"
 msgstr "Details"
 
@@ -6993,7 +6999,7 @@ msgstr "Update laden"
 msgid "Download: {totalSize}"
 msgstr "Download: {totalSize}"
 
-#: src/features/user-plugins/components/plugin-link-dialog.tsx:76
+#: src/features/user-plugins/components/plugin-link-dialog.tsx:85
 msgid "Downloading"
 msgstr "Lädt herunter"
 
@@ -7262,7 +7268,7 @@ msgstr "Enter"
 msgid "Enter for a new line"
 msgstr "Enter für neue Zeile"
 
-#: src/features/user-plugins/components/plugin-template-form.tsx:26
+#: src/features/user-plugins/components/plugin-template-form.tsx:30
 msgid "Entries for the command palette, and texts for the message box."
 msgstr "Einträge für die Befehlspalette und Texte für das Nachrichtenfeld."
 
@@ -7334,7 +7340,7 @@ msgstr "Wird zurückgesetzt…"
 msgid "error"
 msgstr "Fehler"
 
-#: src/features/user-plugins/components/plugin-template-form.tsx:22
+#: src/features/user-plugins/components/plugin-template-form.tsx:26
 msgid "Errors, hover and completion for a language."
 msgstr "Fehler, Hover und Vervollständigung für eine Sprache."
 
@@ -7895,7 +7901,7 @@ msgstr "Fokussierte Eingabe"
 #: src/features/schedules/components/schedule-detail.tsx:151
 #: src/features/schedules/components/where-fields.tsx:54
 #: src/features/settings/components/project-page.tsx:270
-#: src/features/user-plugins/components/user-plugin-card.tsx:56
+#: src/features/user-plugins/components/user-plugin-card.tsx:55
 #: src/features/workspace/constants.ts:88
 msgid "Folder"
 msgstr "Ordner"
@@ -7995,7 +8001,7 @@ msgid "Format with {name}"
 msgstr "Mit {name} formatieren"
 
 #: src/features/plugins/constants.ts:18
-#: src/features/user-plugins/components/plugin-template-form.tsx:21
+#: src/features/user-plugins/components/plugin-template-form.tsx:25
 #: src/features/user-plugins/labels.ts:27
 msgid "Formatter"
 msgstr "Formatierer"
@@ -8248,7 +8254,7 @@ msgstr "Git ist installiert, konnte aber nicht starten, daher sind die Git-Funkt
 msgid "Git is not installed"
 msgstr "Git ist nicht installiert"
 
-#: src/features/user-plugins/components/plugin-link-dialog.tsx:51
+#: src/features/user-plugins/components/plugin-link-dialog.tsx:60
 msgid "Git link"
 msgstr "Git-Link"
 
@@ -8601,7 +8607,7 @@ msgstr "Schwer"
 msgid "Help"
 msgstr "Hilfe"
 
-#: src/features/right-sidebar/components/right-sidebar.tsx:88
+#: src/features/right-sidebar/components/right-sidebar.tsx:91
 msgid "Hidden"
 msgstr "Ausgeblendet"
 
@@ -8628,7 +8634,7 @@ msgid "Hide"
 msgstr "Ausblenden"
 
 #. placeholder {0}: item.label
-#: src/features/right-sidebar/components/right-sidebar.tsx:247
+#: src/features/right-sidebar/components/right-sidebar.tsx:258
 msgid "Hide {0}"
 msgstr "{0} ausblenden"
 
@@ -8895,7 +8901,7 @@ msgstr "Symbolnamen für Tools:"
 
 #: src/features/plugins/components/plugin-card.tsx:73
 #: src/features/settings/constants.ts:937
-#: src/features/user-plugins/components/plugin-template-form.tsx:20
+#: src/features/user-plugins/components/plugin-template-form.tsx:24
 msgid "Icon theme"
 msgstr "Symboldesign"
 
@@ -8911,7 +8917,7 @@ msgstr "Symboldesigns"
 msgid "Icons"
 msgstr "Symbole"
 
-#: src/features/user-plugins/components/plugin-template-form.tsx:20
+#: src/features/user-plugins/components/plugin-template-form.tsx:24
 msgid "Icons for files and folders."
 msgstr "Symbole für Dateien und Ordner."
 
@@ -9556,16 +9562,16 @@ msgstr "Issues: Dieses Projekt hat kein GitHub-Remote"
 msgid "It already has {SKILLS_MAX} skills, the most a bot can have. Remove one first."
 msgstr "Er hat schon {SKILLS_MAX} Skills, mehr kann ein Bot nicht haben. Entferne erst einen."
 
-#: src/features/user-plugins/components/plugin-review-dialog.tsx:61
+#: src/features/user-plugins/components/plugin-review-dialog.tsx:59
 msgid "It asks for no access and runs no commands."
 msgstr "Es verlangt keinen Zugriff und führt keine Befehle aus."
 
-#: src/features/user-plugins/components/user-plugin-card.tsx:71
-#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:122
+#: src/features/user-plugins/components/user-plugin-card.tsx:70
+#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:120
 msgid "It asks for something new, so it is held back."
 msgstr "Es verlangt etwas Neues und wird deshalb zurückgehalten."
 
-#: src/features/user-plugins/components/plugin-review-dialog.tsx:57
+#: src/features/user-plugins/components/plugin-review-dialog.tsx:55
 msgid "It asks for something you have not allowed yet. It stays off until you do."
 msgstr "Es verlangt etwas, das du noch nicht erlaubt hast. Bis dahin bleibt es aus."
 
@@ -9955,7 +9961,7 @@ msgid "Language features"
 msgstr "Sprachfunktionen"
 
 #: src/features/plugins/constants.ts:19
-#: src/features/user-plugins/components/plugin-template-form.tsx:22
+#: src/features/user-plugins/components/plugin-template-form.tsx:26
 #: src/features/user-plugins/labels.ts:28
 msgid "Language server"
 msgstr "Sprachserver"
@@ -10465,7 +10471,7 @@ msgstr "Material (eingebaut)"
 msgid "Max"
 msgstr "Max"
 
-#: src/features/user-plugins/components/plugin-access.tsx:128
+#: src/features/user-plugins/components/plugin-access.tsx:160
 msgid "May"
 msgstr "Darf"
 
@@ -10473,7 +10479,7 @@ msgstr "Darf"
 msgid "May be private"
 msgstr "Vielleicht privat"
 
-#: src/features/user-plugins/components/plugin-access.tsx:140
+#: src/features/user-plugins/components/plugin-access.tsx:172
 msgid "May send and receive data from"
 msgstr "Darf Daten austauschen mit"
 
@@ -10824,7 +10830,7 @@ msgstr "Mood Code installiert keine CLIs. Führe das in einem Terminal aus; dies
 msgid "Mood Code does not install it. Run this in a terminal; this step notices when it is there."
 msgstr "Mood Code installiert es nicht. Führe das in einem Terminal aus; dieser Schritt bemerkt, sobald es da ist."
 
-#: src/features/user-plugins/components/plugin-link-dialog.tsx:42
+#: src/features/user-plugins/components/plugin-link-dialog.tsx:51
 msgid "Mood Code downloads it and shows what it asks for. Nothing runs until you allow it."
 msgstr "Mood Code lädt es herunter und zeigt, was es verlangt. Nichts läuft, bevor du es erlaubst."
 
@@ -10873,7 +10879,7 @@ msgstr "Mood Code nutzt dein ssh, seine Schlüssel und ~/.ssh/config und startet
 msgid "Mood Code’s copy"
 msgstr "Kopie von Mood Code"
 
-#: src/features/user-plugins/components/plugin-notices.tsx:151
+#: src/features/user-plugins/components/plugin-notices.tsx:155
 msgid "Mood Code’s copy and what the plugin stored are deleted."
 msgstr "Die Kopie von Mood Code und alles, was das Plugin gespeichert hat, werden gelöscht."
 
@@ -10914,9 +10920,14 @@ msgstr "Weitere Commit-Aktionen"
 
 #: src/features/plugins/components/plugin-card.tsx:128
 #: src/features/simulators/components/device-row.tsx:109
-#: src/features/user-plugins/components/user-plugin-card.tsx:93
+#: src/features/user-plugins/components/user-plugin-card.tsx:92
 msgid "More for {name}"
 msgstr "Mehr für {name}"
+
+#: src/features/user-plugins/components/plugin-status-items.tsx:91
+#: src/features/user-plugins/components/plugin-status-items.tsx:92
+msgid "More from plugins"
+msgstr "Mehr von Plugins"
 
 #: src/features/git/components/git-actions.tsx:110
 #: src/features/git/components/git-actions.tsx:114
@@ -11082,7 +11093,7 @@ msgstr "Legt eine Datei in den Papierkorb."
 msgid "Muted description text"
 msgstr "Gedämpfter Beschreibungstext"
 
-#: src/features/user-plugins/components/plugin-template-form.tsx:124
+#: src/features/user-plugins/components/plugin-template-form.tsx:128
 msgid "My plugin"
 msgstr "Mein Plugin"
 
@@ -11103,7 +11114,7 @@ msgstr "Meine Woche im Rückblick"
 #: src/features/settings/components/project-page.tsx:132
 #: src/features/settings/components/provider-env.tsx:120
 #: src/features/themes/components/theme-editor-dialog.tsx:141
-#: src/features/user-plugins/components/plugin-template-form.tsx:117
+#: src/features/user-plugins/components/plugin-template-form.tsx:121
 msgid "Name"
 msgstr "Name"
 
@@ -11437,7 +11448,7 @@ msgstr "Neueste"
 
 #: src/features/settings/components/add-provider-dialog.tsx:253
 #: src/features/threads/components/request-panel.tsx:259
-#: src/features/user-plugins/components/plugin-link-dialog.tsx:76
+#: src/features/user-plugins/components/plugin-link-dialog.tsx:85
 msgid "Next"
 msgstr "Weiter"
 
@@ -12200,7 +12211,7 @@ msgstr "Nicht geheim: in der Einstellungsdatei gespeichert"
 msgid "not sent to the agent yet"
 msgstr "noch nicht an den Agenten gesendet"
 
-#: src/features/shortcuts/components/keybinding-row.tsx:130
+#: src/features/shortcuts/components/keybinding-row.tsx:134
 msgid "Not set"
 msgstr "Nicht gesetzt"
 
@@ -12329,7 +12340,7 @@ msgstr "Nichts wartet auf dich. Freigaben und Fragen von {name} und seinen Worke
 msgid "Nothing was changed. Ask the agent again if you still want it."
 msgstr "Nichts wurde geändert. Bitte den Agenten noch einmal, wenn du es weiterhin willst."
 
-#: src/features/user-plugins/components/plugin-access.tsx:78
+#: src/features/user-plugins/components/plugin-access.tsx:103
 msgid "Nothing yet."
 msgstr "Noch nichts."
 
@@ -12621,7 +12632,7 @@ msgstr "Entfernt werden nur Worktrees ohne nicht committete Änderungen, nicht g
 #: src/features/sidebar/components/rail-nav.tsx:200
 #: src/features/simulators/components/device-row.tsx:101
 #: src/features/threads/utils.ts:1604
-#: src/features/user-plugins/components/plugin-notices.tsx:130
+#: src/features/user-plugins/components/plugin-notices.tsx:134
 msgid "Open"
 msgstr "Öffnen"
 
@@ -12637,7 +12648,7 @@ msgctxt "pull request state"
 msgid "Open"
 msgstr "Offen"
 
-#: src/features/user-plugins/components/plugin-notices.tsx:111
+#: src/features/user-plugins/components/plugin-notices.tsx:112
 msgid "Open {host}?"
 msgstr "{host} öffnen?"
 
@@ -12687,7 +12698,7 @@ msgstr "Öffne einen Thread oder wähle oben ein Projekt, um hier seine Dateien 
 msgid "Open an IDE window to move its sidebar"
 msgstr "Öffne ein IDE-Fenster, um seine Seitenleiste zu verschieben"
 
-#: src/features/user-plugins/components/plugin-template-form.tsx:81
+#: src/features/user-plugins/components/plugin-template-form.tsx:85
 msgid "Open as a project"
 msgstr "Als Projekt öffnen"
 
@@ -13390,7 +13401,7 @@ msgstr "Wähle die Seiten der Seitenleiste und ihre Reihenfolge. Die übrigen st
 msgid "Pick the plugin’s folder"
 msgstr "Ordner des Plugins wählen"
 
-#: src/features/user-plugins/components/plugin-template-form.tsx:45
+#: src/features/user-plugins/components/plugin-template-form.tsx:49
 msgid "Pick where the plugin’s folder goes"
 msgstr "Wählen, wohin der Ordner des Plugins kommt"
 
@@ -13614,7 +13625,7 @@ msgstr "Programme wie tmux, Neovim und solche über SSH können die Zwischenabla
 #: src/features/memory/constants.ts:23
 #: src/features/new-thread/components/project-list.tsx:65
 #: src/features/new-thread/components/project-list.tsx:85
-#: src/features/right-sidebar/components/right-sidebar.tsx:198
+#: src/features/right-sidebar/components/right-sidebar.tsx:209
 #: src/features/settings/components/project-page.tsx:87
 #: src/features/settings/components/project-page.tsx:130
 #: src/features/settings/constants.ts:392
@@ -13665,7 +13676,7 @@ msgstr "projekt project umbenennen rename symbol icon bild image anheften pin ar
 msgid "Project settings…"
 msgstr "Projekteinstellungen…"
 
-#: src/features/right-sidebar/components/right-sidebar.tsx:209
+#: src/features/right-sidebar/components/right-sidebar.tsx:220
 msgid "Project views"
 msgstr "Projektansichten"
 
@@ -14179,11 +14190,11 @@ msgstr "Letzte Änderungen"
 msgid "Recently updated"
 msgstr "Zuletzt aktualisiert"
 
-#: src/features/shortcuts/components/keybinding-row.tsx:166
+#: src/features/shortcuts/components/keybinding-row.tsx:170
 msgid "Record"
 msgstr "Aufnehmen"
 
-#: src/features/shortcuts/components/keybinding-row.tsx:157
+#: src/features/shortcuts/components/keybinding-row.tsx:161
 msgid "Recording a shortcut for {title}"
 msgstr "Tastenkürzel für {title} wird aufgenommen"
 
@@ -14301,8 +14312,8 @@ msgstr "Relevanz"
 
 #: src/features/agent-hub/components/hub-editor.tsx:156
 #: src/features/user-plugins/components/tool-frame.tsx:153
-#: src/features/user-plugins/components/user-plugin-card.tsx:104
-#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:140
+#: src/features/user-plugins/components/user-plugin-card.tsx:103
+#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:138
 msgid "Reload"
 msgstr "Neu laden"
 
@@ -14349,7 +14360,7 @@ msgstr "Remote-Link"
 #: src/features/settings/components/voice-models-card.tsx:140
 #: src/features/sidebar/components/project-filter.tsx:251
 #: src/features/threads/components/prompt-queue.tsx:180
-#: src/features/user-plugins/components/plugin-notices.tsx:166
+#: src/features/user-plugins/components/plugin-notices.tsx:170
 #: src/features/workspace/components/remove-project-dialog.tsx:53
 #: src/features/worktrees/components/worktree-list.tsx:123
 msgid "Remove"
@@ -14391,7 +14402,7 @@ msgstr "{modelName} aus Favoriten entfernen"
 msgid "Remove {name}"
 msgstr "{name} entfernen"
 
-#: src/features/user-plugins/components/plugin-notices.tsx:145
+#: src/features/user-plugins/components/plugin-notices.tsx:149
 msgid "Remove {name}?"
 msgstr "{name} entfernen?"
 
@@ -14487,8 +14498,8 @@ msgstr "Worktree entfernen…"
 #: src/features/plugins/components/plugin-detail-dialog.tsx:323
 #: src/features/settings/components/project-page.tsx:314
 #: src/features/sidebar/components/project-header.tsx:202
-#: src/features/user-plugins/components/user-plugin-card.tsx:125
-#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:159
+#: src/features/user-plugins/components/user-plugin-card.tsx:124
+#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:157
 #: src/features/worktrees/components/worktree-list.tsx:181
 #: src/features/worktrees/settled.ts:63
 msgid "Remove…"
@@ -14499,7 +14510,7 @@ msgid "Removed"
 msgstr "Entfernt"
 
 #: src/features/environments/utils.ts:712
-#: src/features/user-plugins/utils.ts:260
+#: src/features/user-plugins/utils.ts:272
 msgid "Removed {name}"
 msgstr "{name} entfernt"
 
@@ -14591,7 +14602,7 @@ msgstr "Wird wieder geöffnet…"
 msgid "Repeat"
 msgstr "Wiederholen"
 
-#: src/features/shortcuts/components/keybinding-row.tsx:186
+#: src/features/shortcuts/components/keybinding-row.tsx:190
 #: src/features/skills/components/install-dialog.tsx:258
 msgid "Replace"
 msgstr "Ersetzen"
@@ -14694,11 +14705,11 @@ msgstr "Zurücksetzen"
 msgid "Reset {resetTime}"
 msgstr "Zurückgesetzt: {resetTime}"
 
-#: src/features/shortcuts/components/keybinding-row.tsx:143
+#: src/features/shortcuts/components/keybinding-row.tsx:147
 msgid "Reset {title} to {spokenDefault}"
 msgstr "{title} auf {spokenDefault} zurücksetzen"
 
-#: src/features/shortcuts/components/keybinding-row.tsx:143
+#: src/features/shortcuts/components/keybinding-row.tsx:147
 msgid "Reset {title} to no shortcut"
 msgstr "{title} auf kein Tastenkürzel zurücksetzen"
 
@@ -14718,7 +14729,7 @@ msgstr "Kopplungsschlüssel zurücksetzen?"
 msgid "Reset time unknown. Resume by hand when the limit resets."
 msgstr "Zeitpunkt des Resets unbekannt. Setze manuell fort, wenn das Limit zurückgesetzt wird."
 
-#: src/features/shortcuts/components/keybinding-row.tsx:139
+#: src/features/shortcuts/components/keybinding-row.tsx:143
 msgid "Reset to {defaultLabel}"
 msgstr "Auf {defaultLabel} zurücksetzen"
 
@@ -14726,7 +14737,7 @@ msgstr "Auf {defaultLabel} zurücksetzen"
 msgid "Reset to default"
 msgstr "Auf Standard zurücksetzen"
 
-#: src/features/shortcuts/components/keybinding-row.tsx:139
+#: src/features/shortcuts/components/keybinding-row.tsx:143
 msgid "Reset to no shortcut"
 msgstr "Auf kein Tastenkürzel zurücksetzen"
 
@@ -14898,8 +14909,8 @@ msgstr "Alles prüfen und beheben…"
 msgid "Review bot"
 msgstr "Bot prüfen"
 
-#: src/features/user-plugins/components/user-plugin-card.tsx:83
-#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:125
+#: src/features/user-plugins/components/user-plugin-card.tsx:82
+#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:123
 msgid "Review changes"
 msgstr "Änderungen prüfen"
 
@@ -16105,8 +16116,8 @@ msgstr "Hover anzeigen"
 #: src/features/agent-hub/components/hub-editor.tsx:91
 #: src/features/bots/components/bot-soul.tsx:284
 #: src/features/bots/components/bot-soul.tsx:288
-#: src/features/user-plugins/components/user-plugin-card.tsx:121
-#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:135
+#: src/features/user-plugins/components/user-plugin-card.tsx:120
+#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:133
 msgid "Show in Finder"
 msgstr "Im Finder zeigen"
 
@@ -16769,7 +16780,7 @@ msgstr "Ausgangspunkt"
 msgid "Start from a fresh boot instead of the saved quick-boot snapshot. Slower, but fixes an emulator stuck at start."
 msgstr "Mit einem frischen Start statt des gespeicherten Quick-Boot-Snapshots starten. Langsamer, behebt aber einen Emulator, der beim Start hängt."
 
-#: src/features/user-plugins/components/plugin-template-form.tsx:67
+#: src/features/user-plugins/components/plugin-template-form.tsx:71
 msgid "Start from a template"
 msgstr "Mit einer Vorlage beginnen"
 
@@ -17244,7 +17255,7 @@ msgstr "Sagt dir, was jeder Deploy geändert hat, und meldet sich, wenn einer sc
 msgid "Tells you who is still waiting for an answer from you."
 msgstr "Sagt dir, wer noch auf eine Antwort von dir wartet."
 
-#: src/features/user-plugins/components/plugin-template-form.tsx:99
+#: src/features/user-plugins/components/plugin-template-form.tsx:103
 msgid "Template"
 msgstr "Vorlage"
 
@@ -17784,7 +17795,7 @@ msgstr "Der neue Agent beginnt mit dieser Nachricht. Ergänze eine Zeile oder ä
 msgid "The new export command is documented nowhere. I would put it after import. Shall a worker do both?"
 msgstr "Der neue Export-Befehl steht in keiner Doku. Ich würde ihn hinter den Import setzen. Soll ein Worker beides machen?"
 
-#: src/features/user-plugins/components/plugin-review-dialog.tsx:55
+#: src/features/user-plugins/components/plugin-review-dialog.tsx:53
 msgid "The new version is {label}. The one you have keeps running until you allow this one."
 msgstr "Die neue Version ist {label}. Deine jetzige läuft weiter, bis du diese erlaubst."
 
@@ -17892,23 +17903,23 @@ msgstr "Das Telefon wartet nicht mehr"
 msgid "The picky one at the door who has seen releases go wrong."
 msgstr "Einer, der an der Tür genau hinsieht, weil er Releases hat schiefgehen sehen."
 
-#: src/features/user-plugins/access.ts:33
+#: src/features/user-plugins/access.ts:47
 msgid "The plugin can add any arguments."
 msgstr "Das Plugin kann beliebige Argumente anhängen."
 
-#: src/features/user-plugins/access.ts:31
+#: src/features/user-plugins/access.ts:45
 msgid "The plugin can send it any input and add any arguments."
 msgstr "Das Plugin kann ihm beliebige Eingaben senden und beliebige Argumente anhängen."
 
-#: src/features/user-plugins/access.ts:32
+#: src/features/user-plugins/access.ts:46
 msgid "The plugin can send it any input."
 msgstr "Das Plugin kann ihm beliebige Eingaben senden."
 
-#: src/features/user-plugins/components/plugin-template-form.tsx:134
+#: src/features/user-plugins/components/plugin-template-form.tsx:138
 msgid "The plugin gets a new folder inside it."
 msgstr "Das Plugin bekommt darin einen neuen Ordner."
 
-#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:114
+#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:112
 msgid "The plugin has problems, so nothing from it is used."
 msgstr "Das Plugin hat Probleme, deshalb wird nichts davon genutzt."
 
@@ -18000,11 +18011,11 @@ msgstr "Der Server unter {baseUrl} hat noch keine Modelle. Lade eins herunter, d
 msgid "The shell, the mouse and clipboard, scrolling and drawing in the terminal."
 msgstr "Shell, Maus und Zwischenablage, Scrollen und Darstellung im Terminal."
 
-#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:47
+#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:48
 msgid "The shortcut {shown} for {title} cannot be used. Pick one in Settings → Shortcuts."
 msgstr "Das Tastenkürzel {shown} für {title} geht nicht. Wähle eins unter Einstellungen → Tastenkürzel."
 
-#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:51
+#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:52
 msgid "The shortcut {shown} for {title} is taken by {owner}. Pick another one in Settings → Shortcuts."
 msgstr "Das Tastenkürzel {shown} für {title} gehört schon zu {owner}. Wähle ein anderes unter Einstellungen → Tastenkürzel."
 
@@ -18156,7 +18167,7 @@ msgstr "Ihre Chats und Dateien bleiben, wie sie sind."
 #: src/features/settings/constants.ts:931
 #: src/features/themes/components/add-theme-dialog.tsx:148
 #: src/features/themes/components/theme-picker.tsx:90
-#: src/features/user-plugins/components/plugin-template-form.tsx:19
+#: src/features/user-plugins/components/plugin-template-form.tsx:23
 msgid "Theme"
 msgstr "Theme"
 
@@ -18287,7 +18298,7 @@ msgstr "Dieser Hook ist ein Manifest mit Handler; bearbeite ihn als Text."
 msgid "This is everything in the file."
 msgstr "Das ist alles, was in der Datei steht."
 
-#: src/features/user-plugins/components/plugin-access.tsx:57
+#: src/features/user-plugins/components/plugin-access.tsx:62
 msgid "This lets the plugin run any code on this Mac."
 msgstr "Damit kann das Plugin beliebigen Code auf diesem Mac ausführen."
 
@@ -18341,6 +18352,10 @@ msgstr "Dieser Anbieter unterstützt keine Zwischenfragen"
 #: src/features/schedules/components/run-card.tsx:78
 msgid "This run did not start a thread."
 msgstr "Dieser Durchlauf hat keinen Thread gestartet."
+
+#: src/features/user-plugins/components/plugin-access.tsx:56
+msgid "This runs a file from the plugin."
+msgstr "Das führt eine Datei aus dem Plugin aus."
 
 #: src/features/schedules/components/night-hint.tsx:18
 msgid "This runs at night. A run starts only while this Mac is awake, and with Keep awake off the Mac may fall asleep in the middle of one."
@@ -18634,10 +18649,14 @@ msgstr "morgen um {clock}"
 msgid "Took"
 msgstr "Dauer"
 
-#: src/features/user-plugins/components/plugin-template-form.tsx:18
 #: src/features/workspace/constants.ts:103
 msgid "Tool"
 msgstr "Werkzeug"
+
+#: src/features/user-plugins/components/plugin-template-form.tsx:20
+msgctxt "plugin"
+msgid "Tool"
+msgstr "Tool"
 
 #: src/features/threads/constants.ts:71
 msgid "TOOL"
@@ -19001,9 +19020,9 @@ msgstr "Anstehende Automatisierungsläufe"
 
 #: src/features/environments/components/environments-section.tsx:130
 #: src/features/settings/components/provider-detail.tsx:250
-#: src/features/user-plugins/components/user-plugin-card.tsx:116
-#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:152
-#: src/features/user-plugins/utils.ts:289
+#: src/features/user-plugins/components/user-plugin-card.tsx:115
+#: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:150
+#: src/features/user-plugins/utils.ts:301
 msgid "Update"
 msgstr "Aktualisieren"
 
@@ -19020,7 +19039,7 @@ msgstr "Aktualisieren ({updateSize})"
 msgid "Update {displayName} to {latest}?"
 msgstr "{displayName} auf {latest} aktualisieren?"
 
-#: src/features/user-plugins/components/plugin-review-dialog.tsx:46
+#: src/features/user-plugins/components/plugin-review-dialog.tsx:44
 msgid "Update {name}?"
 msgstr "{name} aktualisieren?"
 
@@ -19098,7 +19117,7 @@ msgstr "Updates sind für Entwicklungs-Builds aus."
 msgid "Updates aren’t set up for this build."
 msgstr "Updates sind für diesen Build nicht eingerichtet."
 
-#: src/features/user-plugins/utils.ts:267
+#: src/features/user-plugins/utils.ts:279
 msgid "Updating {name}"
 msgstr "{name} wird aktualisiert"
 
@@ -19566,7 +19585,7 @@ msgstr "Was er gelernt hat · {lines}"
 msgid "What it learned from you and your projects. Off unless you turn it on."
 msgstr "Was er von dir und deinen Projekten gelernt hat. Aus, solange du es nicht einschaltest."
 
-#: src/features/user-plugins/components/plugin-notices.tsx:149
+#: src/features/user-plugins/components/plugin-notices.tsx:153
 msgid "What it stored in Mood Code is deleted. Your folder stays as it is."
 msgstr "Was es in Mood Code gespeichert hat, wird gelöscht. Dein Ordner bleibt, wie er ist."
 

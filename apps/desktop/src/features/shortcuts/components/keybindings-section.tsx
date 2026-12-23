@@ -12,12 +12,12 @@ import { useShortcuts } from '../store'
 import type { CommandCategory, KeyBinding } from '../types'
 import {
   comboFromEvent,
-  groupByCategory,
   heldModifiers,
   hintText,
   isOverridden,
   keysButtonFor,
   matchesQuery,
+  paletteGroups,
   speakCombo,
   thenStep
 } from '../utils'
@@ -139,7 +139,7 @@ export const KeybindingsSection = () => {
       (category === 'all' || command.category === category) &&
       (!isChangedOnly || isOverridden(command, overrides))
   )
-  const rows = groupByCategory(visible).flatMap((group) => group.commands)
+  const rows = paletteGroups(visible).flatMap((group) => group.commands)
   const filters = [
     { id: 'all' as const, label: t`All` },
     ...COMMAND_CATEGORIES.map((item) => ({ id: item, label: translate(CATEGORY_LABELS[item]) }))

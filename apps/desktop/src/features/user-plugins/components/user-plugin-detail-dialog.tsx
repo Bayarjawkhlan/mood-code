@@ -20,6 +20,7 @@ import { useUserPlugins } from '../store'
 import {
   checkForUpdate,
   checkPlugin,
+  focusDialog,
   reloadPlugin,
   reviewChanges,
   setPluginEnabled,
@@ -73,10 +74,7 @@ export const UserPluginDetailDialog = ({ plugin, onClose }: { plugin: UserPlugin
 
   return (
     <Dialog open onOpenChange={(isOpen) => (isOpen ? null : onClose())}>
-      <DialogContent
-        className='flex max-h-[85vh] flex-col gap-4 sm:max-w-xl'
-        onOpenAutoFocus={(event) => event.preventDefault()}
-      >
+      <DialogContent className='flex max-h-[85vh] flex-col gap-4 sm:max-w-xl' onOpenAutoFocus={focusDialog}>
         <DialogHeader>
           <DialogTitle className='flex items-center gap-3 pr-8'>
             <span className='min-w-0 flex-1 truncate'>

@@ -2113,7 +2113,9 @@ export const ipc = {
     invoke<IconThemeMap>('icon_theme_load', { theme, scheme }),
   userPluginsList: () => invoke<Array<UserPlugin>>('user_plugins_list'),
   userPluginInspectFolder: (path: string) => invoke<PluginReview>('user_plugin_inspect_folder', { path }),
-  userPluginInspectGit: (link: string) => invoke<PluginReview>('user_plugin_inspect_git', { link }),
+  userPluginInspectGit: (link: string, request: string) =>
+    invoke<PluginReview>('user_plugin_inspect_git', { link, request }),
+  userPluginInspectCancel: (request: string) => invoke<void>('user_plugin_inspect_cancel', { request }),
   userPluginReview: (id: string) => invoke<PluginReview>('user_plugin_review', { id }),
   userPluginApprove: (token: string) => invoke<string>('user_plugin_approve', { token }),
   userPluginDiscard: (token: string) => invoke<void>('user_plugin_discard', { token }),

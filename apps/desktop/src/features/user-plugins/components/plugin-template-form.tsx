@@ -15,7 +15,11 @@ import type { CreatedPlugin } from '../types'
 import { checkPlugin, createPlugin } from '../utils'
 
 const TEMPLATES: ReadonlyArray<{ kind: PluginTemplate; label: MessageDescriptor; about: MessageDescriptor }> = [
-  { kind: 'tool', label: msg`Tool`, about: msg`A page in the right sidebar. This one lists the TODOs of the project.` },
+  {
+    kind: 'tool',
+    label: msg({ message: 'Tool', context: 'plugin' }),
+    about: msg`A page in the right sidebar. This one lists the TODOs of the project.`
+  },
   { kind: 'theme', label: msg`Theme`, about: msg`Colours for the app, the editor and the terminal.` },
   { kind: 'iconTheme', label: msg`Icon theme`, about: msg`Icons for files and folders.` },
   { kind: 'formatter', label: msg`Formatter`, about: msg`A program that tidies a file when you save it.` },

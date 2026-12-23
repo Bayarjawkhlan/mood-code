@@ -1,7 +1,6 @@
 import { msg, t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { registerCommands } from '@/features/shortcuts/store'
-import { copyToClipboard } from '@/features/sidebar/utils'
 
 const MAX_UNDOS = 20
 const TOAST_MS = 15_000
@@ -45,6 +44,15 @@ export const undoLast = async () => {
   else toast.info(t`There is no discarded change to undo in this window.`)
 }
 
+const copy = async (text: string) => {
+  try {
+    await navigator.clipboard.writeText(text)
+    toast.success(t`Old text copied`)
+  } catch (error) {
+    toast.error(t`Could not copy: ${String(error)}`)
+  }
+}
+
 // Says that nothing was put back. The person still gets the text, to put it back by hand.
 export const sayRefused = (message: string, text: string | null) => {
   toast.info(message, {
@@ -52,7 +60,7 @@ export const sayRefused = (message: string, text: string | null) => {
     ...(text !== null && {
       action: {
         label: t`Copy the old text`,
-        onClick: () => void copyToClipboard(text, t`Old text`)
+        onClick: () => void copy(text)
       }
     })
   })

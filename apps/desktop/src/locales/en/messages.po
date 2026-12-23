@@ -7348,7 +7348,7 @@ msgstr "Copy the commit"
 msgid "Copy the hash of commit {short}"
 msgstr "Copy the hash of commit {short}"
 
-#: src/features/git/undo.ts:54
+#: src/features/git/undo.ts:62
 msgid "Copy the old text"
 msgstr "Copy the old text"
 
@@ -7531,6 +7531,7 @@ msgid "Could not copy the link"
 msgstr "Could not copy the link"
 
 #. placeholder {0}: String(error)
+#: src/features/git/undo.ts:52
 #: src/features/sidebar/utils.ts:101
 msgid "Could not copy: {0}"
 msgstr "Could not copy: {0}"
@@ -8054,7 +8055,7 @@ msgstr "Could not turn the trigger off"
 msgid "Could not turn the trigger on"
 msgstr "Could not turn the trigger on"
 
-#: src/features/git/undo.ts:24
+#: src/features/git/undo.ts:23
 msgid "Could not undo"
 msgstr "Could not undo"
 
@@ -16824,9 +16825,9 @@ msgstr "Offline"
 msgid "ok"
 msgstr "ok"
 
-#: src/features/git/undo.ts:55
-msgid "Old text"
-msgstr "Old text"
+#: src/features/git/undo.ts:50
+msgid "Old text copied"
+msgstr "Old text copied"
 
 #: src/features/issues/constants.ts:10
 msgid "Oldest"
@@ -24460,7 +24461,7 @@ msgstr "There are {MAX_SCHEDULES} automations, which is the limit. Delete one to
 msgid "There are no conflicts left."
 msgstr "There are no conflicts left."
 
-#: src/features/git/undo.ts:45
+#: src/features/git/undo.ts:44
 msgid "There is no discarded change to undo in this window."
 msgstr "There is no discarded change to undo in this window."
 
@@ -25502,7 +25503,7 @@ msgstr "Underline"
 
 #: src/features/agent-hub/utils.ts:120
 #: src/features/bots/components/board-row.tsx:263
-#: src/features/git/undo.ts:37
+#: src/features/git/undo.ts:36
 #: src/features/jobs/components/land-bar.tsx:179
 #: src/features/jobs/components/recipes-dialog.tsx:76
 #: src/features/jobs/landing.ts:411
@@ -25537,11 +25538,11 @@ msgstr "Undo again"
 msgid "Undo all"
 msgstr "Undo all"
 
-#: src/features/git/undo.ts:64
+#: src/features/git/undo.ts:72
 msgid "Undo the last discarded change"
 msgstr "Undo the last discarded change"
 
-#: src/features/git/undo.ts:35
+#: src/features/git/undo.ts:34
 msgid "Undo works until this window closes."
 msgstr "Undo works until this window closes."
 

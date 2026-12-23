@@ -7348,7 +7348,7 @@ msgstr "Commit kopieren"
 msgid "Copy the hash of commit {short}"
 msgstr "Hash von Commit {short} kopieren"
 
-#: src/features/git/undo.ts:54
+#: src/features/git/undo.ts:62
 msgid "Copy the old text"
 msgstr "Alten Text kopieren"
 
@@ -7531,6 +7531,7 @@ msgid "Could not copy the link"
 msgstr "Link konnte nicht kopiert werden"
 
 #. placeholder {0}: String(error)
+#: src/features/git/undo.ts:52
 #: src/features/sidebar/utils.ts:101
 msgid "Could not copy: {0}"
 msgstr "Kopieren fehlgeschlagen: {0}"
@@ -8054,7 +8055,7 @@ msgstr "Der Auslöser konnte nicht ausgeschaltet werden"
 msgid "Could not turn the trigger on"
 msgstr "Der Auslöser konnte nicht eingeschaltet werden"
 
-#: src/features/git/undo.ts:24
+#: src/features/git/undo.ts:23
 msgid "Could not undo"
 msgstr "Rückgängig machen fehlgeschlagen"
 
@@ -16824,9 +16825,9 @@ msgstr "Offline"
 msgid "ok"
 msgstr "ok"
 
-#: src/features/git/undo.ts:55
-msgid "Old text"
-msgstr "Alter Text"
+#: src/features/git/undo.ts:50
+msgid "Old text copied"
+msgstr "Alter Text kopiert"
 
 #: src/features/issues/constants.ts:10
 msgid "Oldest"
@@ -24460,7 +24461,7 @@ msgstr "Es gibt {MAX_SCHEDULES} Automatisierungen, das ist die Grenze. Lösche e
 msgid "There are no conflicts left."
 msgstr "Es gibt keine Konflikte mehr."
 
-#: src/features/git/undo.ts:45
+#: src/features/git/undo.ts:44
 msgid "There is no discarded change to undo in this window."
 msgstr "In diesem Fenster gibt es keine verworfene Änderung zum Zurückholen."
 
@@ -25502,7 +25503,7 @@ msgstr "Unterstrich"
 
 #: src/features/agent-hub/utils.ts:120
 #: src/features/bots/components/board-row.tsx:263
-#: src/features/git/undo.ts:37
+#: src/features/git/undo.ts:36
 #: src/features/jobs/components/land-bar.tsx:179
 #: src/features/jobs/components/recipes-dialog.tsx:76
 #: src/features/jobs/landing.ts:411
@@ -25537,11 +25538,11 @@ msgstr "Erneut zurücknehmen"
 msgid "Undo all"
 msgstr "Alles rückgängig machen"
 
-#: src/features/git/undo.ts:64
+#: src/features/git/undo.ts:72
 msgid "Undo the last discarded change"
 msgstr "Letzte verworfene Änderung zurückholen"
 
-#: src/features/git/undo.ts:35
+#: src/features/git/undo.ts:34
 msgid "Undo works until this window closes."
 msgstr "Rückgängig geht, bis dieses Fenster geschlossen wird."
 

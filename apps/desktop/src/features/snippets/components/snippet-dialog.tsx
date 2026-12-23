@@ -44,6 +44,14 @@ export const SnippetDialog = ({ editing, open, onOpenChange }: SnippetDialogProp
 // A tab in a snippet becomes one step of the file it goes into.
 const tabs = [indentUnit.of('\t'), EditorState.tabSize.of(2)]
 
+const EXAMPLES = {
+  stop: '$1',
+  placeholder: '${1:name}',
+  choices: '${1|a,b|}',
+  end: '$0',
+  variable: '$TM_FILENAME'
+}
+
 const prefixesIn = (text: string) =>
   text
     .split(',')
@@ -75,7 +83,7 @@ const SnippetForm = ({ editing, onClose }: { editing: UserSnippet | null; onClos
   }
 
   const [first] = languages
-  const examples = { stop: '$1', placeholder: '${1:name}', choices: '${1|a,b|}', end: '$0', variable: '$TM_FILENAME' }
+  const { stop, placeholder, choices, end, variable } = EXAMPLES
   return (
     <form onSubmit={handleSubmit} className='flex min-w-0 flex-col gap-5'>
       <DialogHeader>
@@ -138,9 +146,9 @@ const SnippetForm = ({ editing, onClose }: { editing: UserSnippet | null; onClos
           </div>
           <FieldDescription className='text-xs'>
             <Trans>
-              As in VS Code: <code>{examples.stop}</code> is a place Tab goes to, <code>{examples.placeholder}</code>{' '}
-              one with a text, <code>{examples.choices}</code> one with a choice, <code>{examples.end}</code> the last.{' '}
-              <code>{examples.variable}</code> is the name of the file. Escape, then Tab leaves this field.
+              As in VS Code: <code>{stop}</code> is a place Tab goes to, <code>{placeholder}</code> one with a text,{' '}
+              <code>{choices}</code> one with a choice, <code>{end}</code> the last. <code>{variable}</code> is the name
+              of the file. Escape, then Tab leaves this field.
             </Trans>
           </FieldDescription>
         </Field>

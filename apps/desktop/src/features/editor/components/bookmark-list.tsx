@@ -6,6 +6,8 @@ import { Command, CommandGroup, CommandInput, CommandItem, CommandList, CommandS
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { FileIcon } from '@/features/files/components/file-icon'
 import { baseName } from '@/features/files/paths'
+import { useCommandKeys } from '@/features/shortcuts/store'
+import { formatCombo } from '@/features/shortcuts/utils'
 import { XIcon } from 'lucide-react'
 import { revealInFile } from '../buffers'
 // Registers the commands and moves bookmarks with their text; nothing else imports it.
@@ -22,11 +24,14 @@ export const BookmarkList = () => {
   const setOpen = useEditor((state) => state.setBookmarksOpen)
   const setBookmarks = useEditor((state) => state.setBookmarks)
 
+  const toggleKeys = useCommandKeys('editor.toggleBookmark')
+
   // Runs once the dialog is gone, which would otherwise hand the focus back to where it was.
   const chosenRef = useRef<(() => void) | null>(null)
   const [query, setQuery] = useState('')
   const [selected, setSelected] = useState('')
 
+  const shortcut = toggleKeys && formatCombo(toggleKeys)
   const files = Object.entries(bookmarks)
     .map(([path, marks]) => ({ path, name: baseName(path), folder: displayPath(path), marks }))
     .toSorted((a, b) => a.name.localeCompare(b.name) || a.path.localeCompare(b.path))
@@ -95,7 +100,11 @@ export const BookmarkList = () => {
             {shown.length === 0 ? (
               <p role='status' className='px-4 py-6 text-center text-sm text-muted-foreground'>
                 {files.length === 0 ? (
-                  <Trans>No bookmarks yet. Set one on a line with ⌥⌘K.</Trans>
+                  shortcut ? (
+                    <Trans>No bookmarks yet. Set one on a line with {shortcut}.</Trans>
+                  ) : (
+                    <Trans>No bookmarks yet.</Trans>
+                  )
                 ) : (
                   <Trans>No bookmarks found.</Trans>
                 )}

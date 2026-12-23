@@ -137,7 +137,10 @@ export const moveWithImports = async (moves: ReadonlyArray<FileMove>): Promise<'
   if (!first || updateImportsOnMove === 'never' || isRemotePath(first.from)) return 'plain'
   const root = projectRootOf(first.from)
   if (!root || !moves.every(({ from, to }) => isInside(root, from) && isInside(root, to))) return 'plain'
-  if (isMoving) return 'cancelled'
+  if (isMoving) {
+    toast.info(t`Another file is still being moved. Try again in a moment.`)
+    return 'cancelled'
+  }
   isMoving = true
   try {
     const others = moves.length - 1

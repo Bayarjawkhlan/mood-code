@@ -1979,7 +1979,7 @@ msgstr "{other}, read-only"
 msgid "{others, plural, one {“{name}” and # other project have no check command yet, so their jobs come back without one having run.} other {“{name}” and # other projects have no check command yet, so their jobs come back without one having run.}}"
 msgstr "{others, plural, one {“{name}” and # other project have no check command yet, so their jobs come back without one having run.} other {“{name}” and # other projects have no check command yet, so their jobs come back without one having run.}}"
 
-#: src/features/files/import-moves.ts:145
+#: src/features/files/import-moves.ts:148
 msgid "{others, plural, one {{name} and # more} other {{name} and # more}}"
 msgstr "{others, plural, one {{name} and # more} other {{name} and # more}}"
 
@@ -4551,6 +4551,10 @@ msgstr "Another app may be using it. Close that app or pick another microphone i
 #: src/features/shortcuts/components/keybinding-row.tsx:28
 msgid "another command"
 msgstr "another command"
+
+#: src/features/files/import-moves.ts:141
+msgid "Another file is still being moved. Try again in a moment."
+msgstr "Another file is still being moved. Try again in a moment."
 
 #: src/features/jobs/labels.ts:212
 msgid "Another Git command works in {folder}, or left its index.lock behind"
@@ -23672,7 +23676,7 @@ msgstr "The most anyone else gets once others can ask. Supervised asks you befor
 msgid "The most it runs with. Your own pushes, pull requests and releases get all of it, your comments only Supervised, and events from others at most {othersAccess}. Approvals go to Home and your Inbox."
 msgstr "The most it runs with. Your own pushes, pull requests and releases get all of it, your comments only Supervised, and events from others at most {othersAccess}. Approvals go to Home and your Inbox."
 
-#: src/features/files/import-moves.ts:164
+#: src/features/files/import-moves.ts:167
 msgid "The move did not work, so its imports were changed back."
 msgstr "The move did not work, so its imports were changed back."
 

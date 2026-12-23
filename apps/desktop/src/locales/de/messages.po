@@ -1979,7 +1979,7 @@ msgstr "{other}, schreibgeschützt"
 msgid "{others, plural, one {“{name}” and # other project have no check command yet, so their jobs come back without one having run.} other {“{name}” and # other projects have no check command yet, so their jobs come back without one having run.}}"
 msgstr "{others, plural, one {„{name}“ und # weiteres Projekt haben noch keinen Prüfbefehl, also kommen ihre Jobs ohne Prüfung zurück.} other {„{name}“ und # weitere Projekte haben noch keinen Prüfbefehl, also kommen ihre Jobs ohne Prüfung zurück.}}"
 
-#: src/features/files/import-moves.ts:145
+#: src/features/files/import-moves.ts:148
 msgid "{others, plural, one {{name} and # more} other {{name} and # more}}"
 msgstr "{others, plural, one {{name} und # weiteres} other {{name} und # weitere}}"
 
@@ -4551,6 +4551,10 @@ msgstr "Vielleicht nutzt es gerade eine andere App. Schließe sie oder wähle un
 #: src/features/shortcuts/components/keybinding-row.tsx:28
 msgid "another command"
 msgstr "ein anderer Befehl"
+
+#: src/features/files/import-moves.ts:141
+msgid "Another file is still being moved. Try again in a moment."
+msgstr "Eine andere Datei wird noch verschoben. Versuch es gleich noch einmal."
 
 #: src/features/jobs/labels.ts:212
 msgid "Another Git command works in {folder}, or left its index.lock behind"
@@ -23672,7 +23676,7 @@ msgstr "Das Höchste, was andere bekommen, sobald sie fragen können. Beaufsicht
 msgid "The most it runs with. Your own pushes, pull requests and releases get all of it, your comments only Supervised, and events from others at most {othersAccess}. Approvals go to Home and your Inbox."
 msgstr "Mehr Zugriff bekommt kein Lauf. Deine eigenen Pushes, Pull Requests und Releases bekommen ihn ganz, deine Kommentare nur Beaufsichtigt und Ereignisse von anderen höchstens {othersAccess}. Genehmigungen erscheinen in Home und in deinem Eingang."
 
-#: src/features/files/import-moves.ts:164
+#: src/features/files/import-moves.ts:167
 msgid "The move did not work, so its imports were changed back."
 msgstr "Das Verschieben hat nicht geklappt, deshalb wurden die Importe wieder zurückgesetzt."
 

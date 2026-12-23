@@ -232,4 +232,14 @@ describe('moving a file with its imports', () => {
     expect(await moveWithImports([MOVE])).toBe('plain')
     expect(undo).not.toHaveBeenCalled()
   })
+
+  it('says that a second move has to wait', async () => {
+    const first = later()
+    answers = [first.promise]
+    const moving = moveWithImports([MOVE])
+    expect(await moveWithImports([{ ...MOVE, from: '/shop/b.ts' }])).toBe('cancelled')
+    expect(toast.info).toHaveBeenCalledTimes(1)
+    first.answer(null)
+    expect(await moving).toBe('plain')
+  })
 })

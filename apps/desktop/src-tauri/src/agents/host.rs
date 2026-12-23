@@ -758,6 +758,10 @@ impl SessionHost {
                     if let Some(home) = std::env::home_dir() {
                         read_dirs.extend(limits::tool_dirs(&home));
                     }
+                    // Git stops at a file it is told to read and may not.
+                    if state.no_push {
+                        read_dirs.extend(no_push::rules_dir().map(Path::to_path_buf));
+                    }
                     Some(codex::Limits {
                         read_dirs,
                         // A locked session has switched them off in the same table as its own tool.
@@ -1854,6 +1858,9 @@ pub async fn session_open(
         return Err(AppError::msg("The session to resume has an invalid id"));
     }
     check_options(&request.options)?;
+    if request.no_push {
+        no_push::keep_rules_in(crate::app::store::data_dir(&app)?.join("no-push"));
+    }
     let bot_role = request.bot.as_ref().map(|bot| bot.role);
     if let Some(bot) = &request.bot {
         // Never from the page: a worker or a look around has no rules of its own.

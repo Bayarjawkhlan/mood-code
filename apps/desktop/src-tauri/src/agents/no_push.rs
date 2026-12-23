@@ -1,7 +1,11 @@
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
+use std::sync::OnceLock;
 
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
+
+use crate::workspace::fs::write_atomic;
 
 // Keeps `git push` of a job's agent on this machine. It stops an agent that pushes out of habit, not one that wants to:
 // the agent can clear these variables, and other programs do not read them.
@@ -11,15 +15,28 @@ const NETWORK: [&str; 5] = ["https://", "http://", "ssh://", "git://", "git@"];
 const NOWHERE: &str = "mood-code-jobs-do-not-push://";
 
 // Runs beside the repository's own hooks, from Git 2.54 on. The one that sees the address in its final form.
-const HOOK: &str = "case \"$2\" in /*|./*|../*|file://*) exit 0;; esac; echo \"Mood Code keeps the agents of a job from pushing. The owner pushes from the job.\" >&2; exit 1; :";
+const HOOK: &str = "case \"$2\" in /*|./*|../*|file://*) exit 0;; *:*) ;; *) exit 0;; esac; echo \"Mood Code keeps the agents of a job from pushing. The owner pushes from the job.\" >&2; exit 1; :";
 
 // Characters an address goes on with after a prefix.
 const NEXT: &str = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789~/_.-";
 
 const MAX_OWN_RULES: usize = 10;
 
+static RULES_DIR: OnceLock<PathBuf> = OnceLock::new();
+
+// Where the rules for single repositories are kept. Outside of them, so the owner's own Git never reads them.
+pub fn keep_rules_in(dir: PathBuf) {
+    let _ = RULES_DIR.set(dir);
+}
+
+pub fn rules_dir() -> Option<&'static Path> {
+    RULES_DIR.get().map(PathBuf::as_path)
+}
+
 #[derive(Default, Debug)]
 pub struct Addresses {
+    // The repository's own folder, which its worktrees share.
+    git_dir: Option<PathBuf>,
     remotes: Vec<String>,
     fetch: Vec<String>,
     push: Vec<String>,
@@ -30,7 +47,19 @@ pub struct Addresses {
 
 // What the repository and the owner have set up, read anew for each start of an agent.
 pub fn addresses(dir: &Path) -> Addresses {
-    let mut found = Addresses::default();
+    let shared = Command::new("git")
+        .current_dir(dir)
+        .args(["rev-parse", "--path-format=absolute", "--git-common-dir"])
+        .stdin(Stdio::null())
+        .output();
+    let mut found = Addresses {
+        git_dir: shared
+            .ok()
+            .filter(|shared| shared.status.success())
+            .and_then(|shared| String::from_utf8(shared.stdout).ok())
+            .and_then(|path| Path::new(path.trim_end_matches('\n')).canonicalize().ok()),
+        ..Addresses::default()
+    };
     let asked = Command::new("git")
         .current_dir(dir)
         .args([
@@ -79,19 +108,26 @@ fn host_of(address: &str) -> Option<&str> {
     is_host.then(|| &address[..=host.len()])
 }
 
-fn settings(addresses: &Addresses) -> Vec<(String, String)> {
-    let mut settings = vec![
-        (
-            "hook.mood-code-jobs.event".to_string(),
-            "pre-push".to_string(),
-        ),
-        ("hook.mood-code-jobs.command".to_string(), HOOK.to_string()),
-    ];
+struct Rule {
+    section: &'static str,
+    name: String,
+    key: &'static str,
+    value: String,
+}
+
+// Only for the repository itself: another one has remotes of the same names, and a test may push to its own.
+fn repository_rules(addresses: &Addresses) -> Vec<Rule> {
+    let mut rules = Vec::new();
     for remote in &addresses.remotes {
-        let key = format!("remote.{remote}.pushurl");
         // The empty one drops what the repository has set.
-        settings.push((key.clone(), String::new()));
-        settings.push((key, NOWHERE.to_string()));
+        for value in ["", NOWHERE] {
+            rules.push(Rule {
+                section: "remote",
+                name: remote.clone(),
+                key: "pushurl",
+                value: value.to_string(),
+            });
+        }
     }
     // A Git before 2.46 does not know the empty one. An address it also fetches from has to stay.
     for address in &addresses.push {
@@ -100,8 +136,90 @@ fn settings(addresses: &Addresses) -> Vec<(String, String)> {
             .iter()
             .any(|fetch| fetch.starts_with(address))
         {
-            settings.push((format!("url.{NOWHERE}.insteadOf"), address.clone()));
+            rules.push(Rule {
+                section: "url",
+                name: NOWHERE.to_string(),
+                key: "insteadOf",
+                value: address.clone(),
+            });
         }
+    }
+    rules
+}
+
+fn quoted(text: &str) -> String {
+    let text = text
+        .replace('\\', "\\\\")
+        .replace('"', "\\\"")
+        .replace('\n', "\\n");
+    format!("\"{text}\"")
+}
+
+// Git reads the file only where the repository's folder, or that of one of its worktrees, is the one in use.
+fn as_include(rules: &[Rule], git_dir: &Path, dir: &Path) -> Option<Vec<(String, String)>> {
+    let git_dir = git_dir.to_str()?;
+    let text: String = rules
+        .iter()
+        .map(|rule| {
+            let (section, name) = (rule.section, quoted(&rule.name));
+            format!(
+                "[{section} {name}]\n\t{} = {}\n",
+                rule.key,
+                quoted(&rule.value)
+            )
+        })
+        .collect();
+    let hash: String = Sha256::digest(git_dir.as_bytes())
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let file = dir.join(format!("{hash}.gitconfig"));
+    std::fs::create_dir_all(dir).ok()?;
+    write_atomic(&file, text.as_bytes()).ok()?;
+    let file = file.to_str()?.to_string();
+    let mut pattern = String::new();
+    for letter in git_dir.chars() {
+        if matches!(letter, '\\' | '*' | '?' | '[') {
+            pattern.push('\\');
+        }
+        pattern.push(letter);
+    }
+    let include = |end: &str| {
+        (
+            format!("includeIf.gitdir/i:{pattern}{end}.path"),
+            file.clone(),
+        )
+    };
+    Some(vec![include(""), include("/**")])
+}
+
+fn settings(addresses: &Addresses, dir: Option<&Path>) -> Vec<(String, String)> {
+    let mut settings = vec![
+        (
+            "hook.mood-code-jobs.event".to_string(),
+            "pre-push".to_string(),
+        ),
+        ("hook.mood-code-jobs.command".to_string(), HOOK.to_string()),
+    ];
+    let rules = repository_rules(addresses);
+    if !rules.is_empty() {
+        let include = addresses
+            .git_dir
+            .as_deref()
+            .zip(dir)
+            .and_then(|(git_dir, dir)| as_include(&rules, git_dir, dir));
+        // Without the file they hold in every repository, which stops too much rather than too little.
+        settings.extend(include.unwrap_or_else(|| {
+            rules
+                .into_iter()
+                .map(|rule| {
+                    (
+                        format!("{}.{}.{}", rule.section, rule.name, rule.key),
+                        rule.value,
+                    )
+                })
+                .collect()
+        }));
     }
     let mut prefixes: Vec<String> = NETWORK.iter().map(ToString::to_string).collect();
     let all = addresses.fetch.iter().chain(&addresses.push);
@@ -123,6 +241,14 @@ fn settings(addresses: &Addresses) -> Vec<(String, String)> {
 
 // Git reads settings from numbered variables, so ours go after the ones that are there.
 pub fn env(present: &[(String, String)], addresses: &Addresses) -> Vec<(String, String)> {
+    env_with(present, addresses, rules_dir())
+}
+
+fn env_with(
+    present: &[(String, String)],
+    addresses: &Addresses,
+    dir: Option<&Path>,
+) -> Vec<(String, String)> {
     let first = present
         .iter()
         .rfind(|(name, _)| name == "GIT_CONFIG_COUNT")
@@ -130,7 +256,7 @@ pub fn env(present: &[(String, String)], addresses: &Addresses) -> Vec<(String, 
         .or_else(|| std::env::var("GIT_CONFIG_COUNT").ok())
         .and_then(|count| count.parse::<usize>().ok())
         .unwrap_or(0);
-    let settings = settings(addresses);
+    let settings = settings(addresses, dir);
     let count = first + settings.len();
     let mut env = Vec::new();
     for (index, (key, value)) in settings.into_iter().enumerate() {
@@ -218,13 +344,14 @@ mod tests {
         ] {
             assert!(git(&work, &none, &args).status.success(), "{args:?}");
         }
-        let env = env(
+        let env = env_with(
             &[
                 ("GIT_CONFIG_COUNT".into(), "1".into()),
                 ("GIT_CONFIG_KEY_0".into(), "own.setting".into()),
                 ("GIT_CONFIG_VALUE_0".into(), "kept".into()),
             ],
             &addresses(&work),
+            None,
         );
         let env = [
             vec![
@@ -270,6 +397,87 @@ mod tests {
         assert_eq!(String::from_utf8_lossy(&own.stdout).trim(), "kept");
     }
 
+    #[test]
+    fn only_the_jobs_own_repository_is_kept_from_pushing() {
+        let dir = tempfile::tempdir().unwrap();
+        // Characters that mean something in a pattern.
+        let top = dir.path().join("My [code] *");
+        std::fs::create_dir(&top).unwrap();
+        let at = |name: &str| top.join(name);
+        let path = |name: &str| at(name).to_str().unwrap().to_string();
+        let none: [(String, String); 0] = [];
+        let ok = |dir: &Path, args: &[&str]| {
+            let ran = git(dir, &none, args);
+            let said = String::from_utf8_lossy(&ran.stderr).into_owned();
+            assert!(ran.status.success(), "{args:?}: {said}");
+        };
+        let start = |name: &str| {
+            ok(&top, &["init", "-q", name]);
+            ok(&at(name), &["config", "user.name", "a"]);
+            ok(&at(name), &["config", "user.email", "a@b.c"]);
+            ok(&at(name), &["commit", "-q", "--allow-empty", "-m", "a"]);
+        };
+        start("owner");
+        for bare in ["owner.git", "test.git"] {
+            ok(&top, &["init", "-q", "--bare", bare]);
+        }
+        let owner = at("owner");
+        ok(&owner, &["remote", "add", "origin", &path("owner.git")]);
+        ok(&owner, &["remote", "add", "alias", "work-gh:o/r"]);
+        ok(&owner, &["remote", "add", "own", &path("owner.git")]);
+        ok(
+            &owner,
+            &["config", "remote.own.pushurl", "ssh://x.invalid/b.git"],
+        );
+        ok(
+            &owner,
+            &["worktree", "add", "-q", &path("job"), "-b", "job"],
+        );
+        let config = std::fs::read(owner.join(".git/config")).unwrap();
+
+        let rules = at("app data/no-push");
+        let env = env_with(&none, &addresses(&at("job")), Some(&rules));
+        let push = |dir: &Path, more: &[&str]| {
+            let args = [&["push", "-q"][..], more].concat();
+            git(dir, &env, &args)
+        };
+        let expect_refused = |dir: &Path| {
+            for remote in ["origin", "alias", "own"] {
+                for args in [
+                    &[remote, "HEAD:refs/heads/x"][..],
+                    &["--no-verify", remote, "HEAD:refs/heads/x"],
+                ] {
+                    let ran = push(dir, args);
+                    let said = String::from_utf8_lossy(&ran.stderr).into_owned();
+                    assert!(!ran.status.success(), "{args:?}");
+                    assert!(said.contains("mood-code-jobs-do-not-push"), "{said}");
+                }
+            }
+        };
+        expect_refused(&at("job"));
+        expect_refused(&owner);
+        assert!(
+            git(&at("job"), &env, &["fetch", "-q", "origin"])
+                .status
+                .success()
+        );
+
+        start("fresh");
+        let fresh = at("fresh");
+        ok(&fresh, &["remote", "add", "origin", &path("test.git")]);
+        let ran = push(&fresh, &["origin", "HEAD:refs/heads/x"]);
+        let said = String::from_utf8_lossy(&ran.stderr).into_owned();
+        assert!(ran.status.success(), "{said}");
+        let away = push(
+            &fresh,
+            &["--no-verify", "https://mood-code.invalid/a.git", "HEAD"],
+        );
+        assert!(!away.status.success());
+
+        assert_eq!(std::fs::read(owner.join(".git/config")).unwrap(), config);
+        ok(&owner, &["push", "-q", "origin", "HEAD:refs/heads/x"]);
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_remote_that_came_later_is_refused_beside_the_repositorys_own_hook() {
@@ -293,6 +501,7 @@ mod tests {
         };
         assert!(!run("someone@new.invalid:o/r"));
         assert!(run("/some/folder.git"));
+        assert!(run("folder.git"));
         let hook = at.join(".git/hooks/pre-push");
         std::fs::create_dir_all(hook.parent().unwrap()).unwrap();
         std::fs::write(&hook, "#!/bin/sh\ntouch ran\n").unwrap();

@@ -79,7 +79,7 @@ export default function NewThreadsScreen() {
           <SectionHeader title={t`Default workspace`} />
           <GroupCard>
             <ChoiceRow
-              label={t`Current checkout`}
+              label={t`Main folder`}
               description={t`Start new threads in the project’s own folder.`}
               selected
               onSelect={() => undefined}

@@ -26220,3 +26220,73 @@ msgstr "Zoom out"
 #: src/features/menu-bar/constants.ts:128
 msgid "Zoom Out"
 msgstr "Zoom Out"
+
+#. placeholder {0}: block.count
+#: src/features/worktrees/components/checkout-field.tsx:209
+msgid "{0, plural, one {{folder} can’t switch to {to}: # file in it has uncommitted changes.} other {{folder} can’t switch to {to}: # files in it have uncommitted changes.}}"
+msgstr "{0, plural, one {{folder} can’t switch to {to}: # file in it has uncommitted changes.} other {{folder} can’t switch to {to}: # files in it have uncommitted changes.}}"
+
+#. placeholder {0}: location.name
+#: src/features/right-sidebar/components/right-sidebar.tsx:280
+msgid "{0} is on another environment. Its files and terminals work from here."
+msgstr "{0} is on another environment. Its files and terminals work from here."
+
+#: src/features/worktrees/components/checkout-field.tsx:204
+msgid "{folder} can’t switch to {to} because it is on no branch now. Switch it in the Git tab first."
+msgstr "{folder} can’t switch to {to} because it is on no branch now. Switch it in the Git tab first."
+
+#: src/features/worktrees/components/checkout-field.tsx:200
+msgid "{folder} can’t switch to {to} while a thread is running in it."
+msgstr "{folder} can’t switch to {to} while a thread is running in it."
+
+#: src/features/search/components/search-tab.tsx:178
+msgid "{matches, plural, one {# result} other {# results}}"
+msgstr "{matches, plural, one {# result} other {# results}}"
+
+#: src/features/bots/components/trigger-editor.tsx:291
+msgid "{projectName}’s main folder"
+msgstr "{projectName}’s main folder"
+
+#: src/features/search/components/search-tab.tsx:183
+msgid "{summary} (results limited to the first 2,000)"
+msgstr "{summary} (results limited to the first 2,000)"
+
+#: src/features/worktrees/components/checkout-field.tsx:121
+msgid "Branch of this folder"
+msgstr "Branch of this folder"
+
+#: src/features/worktrees/components/checkout-field.tsx:118
+msgid "Branch: {folderBranch}"
+msgstr "Branch: {folderBranch}"
+
+#: src/features/git/utils.ts:373
+msgid "Commit or stash the changes in this folder before it switches to {branch}"
+msgstr "Commit or stash the changes in this folder before it switches to {branch}"
+
+#: src/features/worktrees/components/checkout-field.tsx:125
+msgid "in a worktree"
+msgstr "in a worktree"
+
+#: src/features/worktrees/components/checkout-field.tsx:86
+msgid "Main folder"
+msgstr "Main folder"
+
+#: src/features/worktrees/components/checkout-field.tsx:216
+msgid "New worktree from {to}"
+msgstr "New worktree from {to}"
+
+#: src/features/git/utils.ts:371
+msgid "This folder is on no branch. Switch it in the Git tab first."
+msgstr "This folder is on no branch. Switch it in the Git tab first."
+
+#: src/features/worktrees/components/checkout-field.tsx:176
+msgid "Use {branch}"
+msgstr "Use {branch}"
+
+#: src/features/git/utils.ts:363
+msgid "Wait for the running Git action to finish"
+msgstr "Wait for the running Git action to finish"
+
+#: src/features/worktrees/components/checkout-field.tsx:192
+msgid "When it starts, {folder} switches from {from} to {to}, for every thread in that folder."
+msgstr "When it starts, {folder} switches from {from} to {to}, for every thread in that folder."

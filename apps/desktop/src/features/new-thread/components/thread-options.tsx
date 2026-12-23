@@ -11,7 +11,7 @@ import { choiceProvider } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
 import { CheckoutField } from '@/features/worktrees/components/checkout-field'
-import type { WorkspaceChoice } from '@/features/worktrees/types'
+import type { SwitchBlock, WorkspaceChoice } from '@/features/worktrees/types'
 import type { GitBranches } from '@/lib/ipc'
 import { ChevronDownIcon, LaptopIcon, ServerIcon } from 'lucide-react'
 
@@ -21,6 +21,8 @@ type ThreadOptionsProps = {
   hasFallback: boolean
   branches: GitBranches | null
   workspace: WorkspaceChoice
+  switchTo: string | null
+  switchBlock: SwitchBlock | null
   prompt: string
   onWorkspaceChange: (value: WorkspaceChoice) => void
   onChoiceChange: (choice: ModelChoice) => void
@@ -32,6 +34,8 @@ export const ThreadOptions = ({
   hasFallback,
   branches,
   workspace,
+  switchTo,
+  switchBlock,
   prompt,
   onWorkspaceChange,
   onChoiceChange
@@ -52,6 +56,8 @@ export const ThreadOptions = ({
             root={project.path}
             branches={branches}
             value={workspace}
+            switchTo={switchTo}
+            switchBlock={switchBlock}
             prompt={prompt}
             onChange={onWorkspaceChange}
           />

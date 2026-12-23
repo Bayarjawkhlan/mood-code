@@ -157,6 +157,21 @@ export const IDE_SIDEBAR_SIDE_OPTIONS = [
   { id: 'left', label: msg`Left` }
 ] as const
 
+export const EDITOR_INDENT_OPTIONS = [
+  { id: 'space-2', label: msg`2 spaces` },
+  { id: 'space-4', label: msg`4 spaces` },
+  { id: 'space-8', label: msg`8 spaces` },
+  { id: 'tab-2', label: msg`Tabs, 2 wide` },
+  { id: 'tab-4', label: msg`Tabs, 4 wide` },
+  { id: 'tab-8', label: msg`Tabs, 8 wide` }
+] as const
+
+export const AUTO_SAVE_OPTIONS = [
+  { id: 'off', label: msg`Off` },
+  { id: 'delay', label: msg`After a moment` },
+  { id: 'focus', label: msg`When you leave the file` }
+] as const
+
 export const SEND_WITH_OPTIONS = [
   { id: 'enter', label: msg`Enter`, hint: msg`Shift+Enter for a new line` },
   { id: 'modEnter', label: msg`⌘Enter`, hint: msg`Enter for a new line` }
@@ -712,7 +727,7 @@ export const SETTINGS_SECTIONS = [
   {
     id: 'editor',
     label: msg`Editor`,
-    description: msg`Text, wrapping, formatting and language servers in the code editor.`,
+    description: msg`Text, wrapping, indentation, saving and language servers in the code editor.`,
     group: msg`Editing`,
     icon: CodeXmlIcon,
     rows: [
@@ -726,6 +741,26 @@ export const SETTINGS_SECTIONS = [
         field: 'formatOnSave',
         title: msg`Format on save`,
         description: msg`Format a file each time you save it. Each language plugin on the Plugins page picks its formatter.`
+      },
+      {
+        field: 'editorIndent',
+        title: msg`Indentation`,
+        description: msg`For new files, and for files that do not show their own. An .editorconfig comes first.`
+      },
+      {
+        field: 'trimTrailingSpaces',
+        title: msg`Remove trailing spaces on save`,
+        description: msg`Take spaces and tabs off the end of each line when you save. Markdown files keep them, and an .editorconfig comes first.`
+      },
+      {
+        field: 'finalNewline',
+        title: msg`End files with a new line`,
+        description: msg`Add a line break to the end of a file when you save. An .editorconfig comes first.`
+      },
+      {
+        field: 'autoSave',
+        title: msg`Auto save`,
+        description: msg`Save changed files by themselves. Nothing is formatted while you type, only once you leave the file.`
       },
       {
         field: 'askBeforeClosing',
@@ -744,7 +779,7 @@ export const SETTINGS_SECTIONS = [
       }
     ],
     component: 'editor',
-    keywords: msg`font size wrap language server lsp typescript javascript hover errors diagnostics definition tsserver node ide sidebar left right side`
+    keywords: msg`font size wrap indent tabs spaces editorconfig trailing whitespace final newline auto save autosave format language server lsp typescript javascript hover errors diagnostics definition tsserver node ide sidebar left right side`
   },
   {
     id: 'diffs',

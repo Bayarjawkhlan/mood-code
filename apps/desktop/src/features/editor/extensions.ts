@@ -9,6 +9,7 @@ import {
   foldGutter,
   foldKeymap,
   indentOnInput,
+  indentUnit,
   syntaxHighlighting
 } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
@@ -34,10 +35,14 @@ import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { styleTags, tags } from '@lezer/highlight'
 import { isDarkTheme, useSettings } from '@/features/settings/store'
 import { codeTokenStyles } from './constants'
+import { indentText } from './indentation'
+import type { FileIndent } from './indentation'
+import { pasteIndentation } from './paste'
 
 export const languageCompartment = new Compartment()
 export const fontCompartment = new Compartment()
 export const wrapCompartment = new Compartment()
+export const indentCompartment = new Compartment()
 const schemeCompartment = new Compartment()
 
 const schemedViews = new Set<EditorView>()
@@ -87,6 +92,7 @@ const highlightStyle = HighlightStyle.define([
 
 const editorTheme = EditorView.theme({
   '&': { height: '100%', backgroundColor: 'var(--background)', color: 'var(--foreground)' },
+  '&.cm-focused': { outline: 'none' },
   '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.6' },
   '.cm-content': { caretColor: 'var(--code-cursor)' },
   '.cm-gutters': { backgroundColor: 'var(--background)', color: 'var(--code-line-number)', border: 'none' },
@@ -152,6 +158,23 @@ export const fontTheme = (size: number) => EditorView.theme({ '&': { fontSize: `
 
 export const wrapExtension = (wrap: boolean): Extension => (wrap ? EditorView.lineWrapping : [])
 
+// 6px is the space CodeMirror leaves before the text of a line.
+const rulerTheme = (column: number) =>
+  EditorView.theme({
+    '.cm-content': {
+      backgroundImage: 'linear-gradient(var(--border), var(--border))',
+      backgroundPosition: `calc(${column}ch + 6px) 0`,
+      backgroundRepeat: 'no-repeat',
+      backgroundSize: '1px 100%'
+    }
+  })
+
+export const indentExtension = ({ indent, tabWidth, ruler }: FileIndent): Extension => [
+  indentUnit.of(indentText(indent.size, indent)),
+  EditorState.tabSize.of(tabWidth),
+  ruler === null ? [] : rulerTheme(ruler)
+]
+
 export const viewExtensions = (fontSize: number, wrap: boolean, showLineNumbers = true): Extension => [
   showLineNumbers ? lineNumbers() : [],
   highlightActiveLineGutter(),
@@ -177,6 +200,7 @@ export const editingKeys = (onChange: (update: ViewUpdate) => void): Extension =
   autocompletion(),
   rectangularSelection(),
   crosshairCursor(),
+  pasteIndentation,
   highlightCursorLine,
   keymap.of([
     ...closeBracketsKeymap,

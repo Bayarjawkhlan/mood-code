@@ -19,10 +19,12 @@ import {
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { isRemotePath } from '@/features/environments/mirror'
+import { EDITOR_INDENT_OPTIONS } from '@/features/settings/constants'
+import { useTranslate } from '@/lib/i18n'
 import type { TextFormat } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { CheckIcon } from 'lucide-react'
-import { focusDoc, goToLine, reopenAs, savedFormatOf, setFormat } from '../buffers'
+import { chooseIndent, convertToIndent, focusDoc, goToLine, reopenAs, savedFormatOf, setFormat } from '../buffers'
 import { ENCODINGS, PLAIN_TEXT, READ_ONLY_ENCODINGS } from '../constants'
 import { LANGUAGE_NAMES, languageNameOf } from '../extensions'
 import { useStatus } from '../status'
@@ -101,6 +103,61 @@ const CursorPart = ({ groupId, path }: PartProps) => {
         />
       </PopoverContent>
     </Popover>
+  )
+}
+
+const AUTOMATIC = 'automatic'
+
+const IndentPart = ({ groupId, path }: PartProps) => {
+  const { t } = useLingui()
+  const translate = useTranslate()
+  const file = useStatus((state) => state.indents[path])
+  const isReadOnly = useEditor((state) => state.encodings[path] !== undefined)
+  const chosen = useEditor((state) => state.indents[path])
+  const menu = useMenu(groupId, 'indent')
+
+  if (!file) return null
+
+  const { indent, source } = file
+  const { size } = indent
+  const current = indent.style === 'tab' ? t`Tabs: ${size}` : t`Spaces: ${size}`
+  const origin = {
+    chosen: null,
+    editorConfig: t`From .editorconfig: ${current}`,
+    file: t`From the file: ${current}`,
+    settings: t`From your settings: ${current}`
+  }[source]
+  const choose = (value: string) => chooseIndent(path, value === AUTOMATIC ? null : value)
+  return (
+    <DropdownMenu {...menu}>
+      <DropdownMenuTrigger asChild>
+        <StatusButton disabled={isReadOnly} aria-label={t`Indentation: ${current}`}>
+          {current}
+        </StatusButton>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side='top' align='end' className='w-64' onCloseAutoFocus={backToText(path)}>
+        <DropdownMenuLabel>
+          <Trans>Indent with</Trans>
+        </DropdownMenuLabel>
+        <DropdownMenuRadioGroup value={chosen ?? AUTOMATIC} onValueChange={choose}>
+          <DropdownMenuRadioItem value={AUTOMATIC}>
+            <div className='flex flex-col'>
+              <Trans>Automatic</Trans>
+              {origin === null ? null : <span className='text-xs text-muted-foreground'>{origin}</span>}
+            </div>
+          </DropdownMenuRadioItem>
+          {EDITOR_INDENT_OPTIONS.map(({ id, label }) => (
+            <DropdownMenuRadioItem key={id} value={id}>
+              {translate(label)}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem onSelect={() => convertToIndent(path)}>
+          <Trans>Convert the lines of this file</Trans>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   )
 }
 
@@ -261,6 +318,7 @@ export const EditorStatusBar = ({ groupId, path }: PartProps) => {
     >
       <div className='min-w-0 flex-1' />
       <CursorPart groupId={groupId} path={path} />
+      <IndentPart groupId={groupId} path={path} />
       <LineEndingPart groupId={groupId} path={path} format={format} />
       <EncodingPart groupId={groupId} path={path} format={format} />
       <LanguagePart groupId={groupId} path={path} />

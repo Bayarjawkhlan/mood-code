@@ -1,6 +1,6 @@
 import '@/lib/page-stub'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { ExpectedFile, FileRead, FileWrite, TextFormat } from '@/lib/ipc'
+import type { EditorConfig, ExpectedFile, FileRead, FileWrite, TextFormat } from '@/lib/ipc'
 
 const disk = new Map<string, { text: string; format: TextFormat }>()
 const LF: TextFormat = { encoding: 'utf8', lineEnding: 'lf' }
@@ -37,9 +37,21 @@ const formatDocument = vi.fn(() => Promise.resolve<string | null>(null))
 vi.mock('@/features/formatter/utils', () => ({ formatDocument }))
 vi.mock('@/features/workspace/utils', () => ({ projectRootOf: () => '/p' }))
 
+const { ipc } = await import('@/lib/ipc')
+const { useSettings } = await import('@/features/settings/store')
 const { useEditor } = await import('./store')
-const { draftOf, keepMine, loadBuffer, mergeBoth, openDrafts, restoreDraft, saveDoc, syncWithDisk, takeTheirs } =
-  await import('./buffers')
+const {
+  draftOf,
+  keepMine,
+  loadBuffer,
+  mergeBoth,
+  openDrafts,
+  restoreDraft,
+  saveDoc,
+  setFormat,
+  syncWithDisk,
+  takeTheirs
+} = await import('./buffers')
 
 const PATH = '/p/a.ts'
 const BASE = 'one\ntwo\nthree\nfour\nfive\n'
@@ -67,7 +79,7 @@ const edit = async (from: string, to: string) => {
 
 beforeEach(() => {
   vi.useRealTimers()
-  formatDocument.mockResolvedValue(null)
+  formatDocument.mockReset().mockResolvedValue(null)
   const { groups, removeTabs } = useEditor.getState()
   removeTabs(groups.flatMap((group) => group.tabs.map((tab) => ({ groupId: group.id, tabId: tab.id }))))
   write(BASE)
@@ -218,5 +230,80 @@ describe('unsaved text from before a restart', () => {
     expect(await text()).toBe(BASE.replace('one', 'ONE'))
     expect(change()?.kind).toBe('gone')
     expect(isDirty()).toBe(true)
+  })
+})
+
+describe('what a save changes besides the edit', () => {
+  const NOTHING: EditorConfig = {
+    indentStyle: null,
+    indentSize: null,
+    tabWidth: null,
+    lineEnding: null,
+    finalNewline: null,
+    trimTrailingSpaces: null,
+    maxLineLength: null
+  }
+
+  beforeEach(() => {
+    vi.spyOn(ipc, 'editorConfig').mockResolvedValue(NOTHING)
+    useSettings.setState({ trimTrailingSpaces: false, finalNewline: false })
+  })
+
+  it('is nothing by default', async () => {
+    write('one  \ntwo')
+    await edit('two', '2 ')
+    await saveDoc(PATH)
+    expect(onDisk()).toBe('one  \n2 ')
+  })
+
+  it('is what .editorconfig asks for, before the settings', async () => {
+    vi.spyOn(ipc, 'editorConfig').mockResolvedValue({
+      ...NOTHING,
+      lineEnding: 'crlf',
+      trimTrailingSpaces: true,
+      finalNewline: false
+    })
+    useSettings.setState({ finalNewline: true })
+    write('one  \ntwo')
+    await edit('two', '2 ')
+    await saveDoc(PATH)
+    expect(disk.get(PATH)).toEqual({ text: 'one\n2', format: { ...LF, lineEnding: 'crlf' } })
+    expect(isDirty()).toBe(false)
+  })
+
+  it('keeps line endings the user chose by hand', async () => {
+    vi.spyOn(ipc, 'editorConfig').mockResolvedValue({ ...NOTHING, lineEnding: 'lf' })
+    await open()
+    setFormat(PATH, { lineEnding: 'crlf' })
+    await saveDoc(PATH)
+    await saveDoc(PATH)
+    expect(disk.get(PATH)?.format.lineEnding).toBe('crlf')
+  })
+
+  it('waits while the user types, until the file is left', async () => {
+    useSettings.setState({ trimTrailingSpaces: true })
+    formatDocument.mockResolvedValue('formatted\n')
+    await edit('one', 'one ')
+    await saveDoc(PATH, 'typing')
+    expect(onDisk()).toBe(BASE.replace('one', 'one '))
+    expect(formatDocument).not.toHaveBeenCalled()
+    await saveDoc(PATH, 'left')
+    expect(onDisk()).toBe('formatted\n')
+  })
+
+  it('never asks or writes by itself over a change on disk', async () => {
+    await edit('one', 'ONE')
+    write('theirs')
+    await saveDoc(PATH, 'typing')
+    await saveDoc(PATH, 'left')
+    expect(onDisk()).toBe('theirs')
+    expect(change()).toMatchObject({ kind: 'changed', saves: 0 })
+  })
+
+  it('does not bring back a deleted file by itself', async () => {
+    await edit('one', 'ONE')
+    disk.delete(PATH)
+    await saveDoc(PATH, 'left')
+    expect(onDisk()).toBeUndefined()
   })
 })

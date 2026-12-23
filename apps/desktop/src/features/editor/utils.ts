@@ -10,6 +10,7 @@ import { isRemotePath } from '@/features/environments/mirror'
 import { refuseOnRemote } from '@/features/environments/utils'
 import { isInside } from '@/features/files/paths'
 import { revealInFinder } from '@/features/files/utils'
+import { useSettings } from '@/features/settings/store'
 import { registerCommands, useShortcuts } from '@/features/shortcuts/store'
 import type { Command, CommandRun } from '@/features/shortcuts/types'
 import { keys } from '@/features/shortcuts/utils'
@@ -105,6 +106,7 @@ const requestClose = (targets: ReadonlyArray<TabRef>) => {
       (tab, index, all) => dirty[tab.id] && !kept.has(tab.id) && all.findIndex((other) => other.id === tab.id) === index
     )
   if (unsaved.length === 0) removeTabs(targets)
+  else if (useSettings.getState().autoSave !== 'off') void saveAndClose({ targets: [...targets], unsaved })
   else setClosing({ targets: [...targets], unsaved })
 }
 
@@ -338,6 +340,7 @@ registerCommands([
     run: () => cycleTab(1)
   },
   statusCommand('cursor', msg`Go to line`),
+  statusCommand('indent', msg`Change indentation`),
   statusCommand('lineEnding', msg`Change line endings`),
   statusCommand('encoding', msg`Change encoding`),
   statusCommand('language', msg`Change language`),

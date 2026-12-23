@@ -128,6 +128,7 @@ pub fn run() {
             workspace::fs::read_file,
             workspace::fs::read_file_as,
             workspace::fs::write_file,
+            workspace::editor_config::editor_config,
             workspace::editor_state::editor_state_load,
             workspace::editor_state::editor_session_save,
             workspace::editor_state::editor_draft_save,

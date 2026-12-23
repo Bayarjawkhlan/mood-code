@@ -56,6 +56,17 @@ export type FileRead =
   | { type: 'notAFile' }
   | { type: 'missing' }
 // Unsaved text kept over a restart. `savedText` is what the edits started from, null when it is not known.
+// Null where no `.editorconfig` says anything about the file.
+export type EditorConfig = {
+  indentStyle: 'space' | 'tab' | null
+  indentSize: number | null
+  tabWidth: number | null
+  lineEnding: 'lf' | 'crlf' | null
+  finalNewline: boolean | null
+  trimTrailingSpaces: boolean | null
+  maxLineLength: number | null
+}
+
 export type EditorDraft = {
   id: string
   text: string
@@ -1947,6 +1958,7 @@ export const ipc = {
   readFileAs: (path: string, encoding: string) => invoke<FileRead>('read_file_as', { path, encoding }),
   writeFile: (path: string, text: string, format: TextFormat, expected: ExpectedFile) =>
     invoke<FileWrite>('write_file', { path, text, format, expected }),
+  editorConfig: (path: string) => invoke<EditorConfig>('editor_config', { path }),
   editorStateLoad: () => invoke<{ session: unknown; drafts: Array<EditorDraft> }>('editor_state_load'),
   editorSessionSave: (session: unknown) => invoke<void>('editor_session_save', { session }),
   // False when the text is too much to keep.

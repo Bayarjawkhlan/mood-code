@@ -6,11 +6,13 @@ import type { SnoozePreset } from '@/features/workspace/types'
 import type { Access, AgentKind, CustomFormatter, FormatterTool, ScmProvider } from '@/lib/ipc'
 import type { LucideIcon } from 'lucide-react'
 import type {
+  AUTO_SAVE_OPTIONS,
   CHAT_WIDTH_OPTIONS,
   COMMIT_AGENT_OPTIONS,
   DIFF_COLOR_OPTIONS,
   DIFF_CONTEXT_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
+  EDITOR_INDENT_OPTIONS,
   FAST_SCROLL_SPEED_OPTIONS,
   HTML_PAGE_OPTIONS,
   IDE_SIDEBAR_SIDE_OPTIONS,
@@ -120,6 +122,10 @@ export type Settings = {
   editorFontSize: number
   editorWordWrap: boolean
   formatOnSave: boolean
+  editorIndent: (typeof EDITOR_INDENT_OPTIONS)[number]['id']
+  trimTrailingSpaces: boolean
+  finalNewline: boolean
+  autoSave: (typeof AUTO_SAVE_OPTIONS)[number]['id']
   askBeforeClosing: boolean
   languageFeatures: boolean
   // `material` (built in) or an installed icon theme plugin's id.

@@ -20,6 +20,7 @@ type EditorStore = {
   // What the user chose instead of what the file says: an encoding opens it for reading only.
   encodings: Record<string, string>
   languages: Record<string, string>
+  indents: Record<string, string>
   closing: CloseRequest | null
   // Most recently closed last, for reopening.
   closed: Array<EditorTab>
@@ -41,6 +42,7 @@ type EditorStore = {
   setDiskChange: (id: string, change: DiskChange | null) => void
   setEncoding: (id: string, encoding: string | null) => void
   setLanguage: (id: string, language: string | null) => void
+  setIndent: (id: string, indent: string | null) => void
   setClosing: (closing: CloseRequest | null) => void
   setQuickOpen: (open: boolean) => void
   setDiffView: (ref: TabRef, view: Partial<Pick<DiffTab, 'mode' | 'hideWhitespace'>>) => void
@@ -106,6 +108,7 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   diskChanges: {},
   encodings: {},
   languages: {},
+  indents: {},
   closing: null,
   closed: [],
   quickOpen: false,
@@ -181,7 +184,8 @@ export const useEditor = create<EditorStore>()((set, get) => ({
       const diskChanges = openOnly(state.diskChanges)
       const encodings = openOnly(state.encodings)
       const languages = openOnly(state.languages)
-      return { ...settle(groups, state.focusedGroupId), dirty, diskChanges, encodings, languages, closed }
+      const indents = openOnly(state.indents)
+      return { ...settle(groups, state.focusedGroupId), dirty, diskChanges, encodings, languages, indents, closed }
     }),
   retargetTabs: (moves) =>
     set((state) => {
@@ -202,8 +206,9 @@ export const useEditor = create<EditorStore>()((set, get) => ({
       const diskChanges = withNewIds(state.diskChanges)
       const encodings = withNewIds(state.encodings)
       const languages = withNewIds(state.languages)
+      const indents = withNewIds(state.indents)
       const closed = state.closed.map((tab) => retargeted(tab, moves))
-      return { ...settle(groups, state.focusedGroupId), dirty, diskChanges, encodings, languages, closed }
+      return { ...settle(groups, state.focusedGroupId), dirty, diskChanges, encodings, languages, indents, closed }
     }),
   transferTab: (from, to, mode) =>
     set((state) => {
@@ -256,6 +261,7 @@ export const useEditor = create<EditorStore>()((set, get) => ({
     }),
   setEncoding: (id, encoding) => set((state) => ({ encodings: withChoice(state.encodings, id, encoding) })),
   setLanguage: (id, language) => set((state) => ({ languages: withChoice(state.languages, id, language) })),
+  setIndent: (id, indent) => set((state) => ({ indents: withChoice(state.indents, id, indent) })),
   setClosing: (closing) => set({ closing }),
   setQuickOpen: (quickOpen) => set({ quickOpen }),
   setDiffView: (ref, view) =>

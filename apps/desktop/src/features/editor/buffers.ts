@@ -27,10 +27,21 @@ import { projectRootOf } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import type { ExpectedFile, FileRead, GitFileVersions, MovedPath, TextFormat } from '@/lib/ipc'
 import { authorOf } from './authors'
-import { diffTheme, editingKeys, readOnlyExtensions, viewExtensions } from './extensions'
+import {
+  diffTheme,
+  editingKeys,
+  indentCompartment,
+  indentExtension,
+  readOnlyExtensions,
+  viewExtensions
+} from './extensions'
+import { convertIndent, detectIndent, isSameIndent, parseIndent, resolveIndent } from './indentation'
+import type { Indent } from './indentation'
 import { lineChanges, mergeChanges } from './merge'
+import { isRulesFile, readRules, rulesOf, tidyRulesOf } from './rules'
 import { useStatus } from './status'
 import { useEditor } from './store'
+import { tidyChanges } from './tidy'
 import type { DiskChange, EditorReveal, EditorTab } from './types'
 
 // What a document knows about its file. `saved` is the text the edits started from, null when that is not known;
@@ -42,6 +53,7 @@ type OnDisk = {
   format: TextFormat
   version: string | null
   theirs: { doc: Text; format: TextFormat; version: string } | null
+  hasChosenLineEnding?: boolean
   saving: Promise<void> | null
 }
 
@@ -229,6 +241,53 @@ const changeDoc = (docId: string, changes: ChangeSpec, isUndoable: boolean) => {
   refreshDirty(docId)
 }
 
+const DEFAULT_INDENT: Indent = { style: 'space', size: 2 }
+
+const indentOf = (docId: string, path: string, doc: Text) =>
+  resolveIndent(
+    parseIndent(useEditor.getState().indents[docId]),
+    rulesOf(path),
+    detectIndent(doc.iterLines()),
+    parseIndent(useSettings.getState().editorIndent) ?? DEFAULT_INDENT
+  )
+
+const refreshIndent = (docId: string) => {
+  const file = fileOf(docId)
+  const doc = currentDoc(docId)
+  if (!file || !doc) return
+  const next = indentOf(docId, file.path, doc)
+  const before = useStatus.getState().indents[docId]
+  if (before && isSameIndent(before, next)) return
+  useStatus.getState().setIndent(docId, next)
+  const effects = indentCompartment.reconfigure(indentExtension(next))
+  for (const slot of buffers.get(docId)?.slots.values() ?? [])
+    if (!slot.view) slot.state = slot.state.update({ effects }).state
+  for (const view of liveViews.get(docId) ?? []) view.dispatch({ effects })
+}
+
+export const chooseIndent = (docId: string, id: string | null) => {
+  useEditor.getState().setIndent(docId, id)
+  refreshIndent(docId)
+}
+
+export const convertToIndent = (docId: string) => {
+  const doc = currentDoc(docId)
+  const indent = useStatus.getState().indents[docId]
+  if (doc && indent) changeDoc(docId, convertIndent(doc, indent), true)
+}
+
+useSettings.subscribe((state, previous) => {
+  if (state.editorIndent === previous.editorIndent) return
+  for (const docId of [...buffers.keys(), ...diffBuffers.keys()]) refreshIndent(docId)
+})
+
+const rereadRules = async () => {
+  for (const [docId, { path }] of [...buffers, ...diffBuffers]) {
+    await readRules(path)
+    refreshIndent(docId)
+  }
+}
+
 export const formatTab = async (tabId: string) => {
   const tab = useEditor
     .getState()
@@ -300,7 +359,10 @@ const compareWithDisk = (docId: string, read: FileRead) => {
   if (!isUnsaved(mine, file)) {
     adopt(file, theirs)
     // Only the lines that differ are replaced, so selections and scroll stay; a reload is not an edit to undo.
-    if (isNewText) changeDoc(docId, lineChanges(mine, theirs.doc), false)
+    if (isNewText) {
+      changeDoc(docId, lineChanges(mine, theirs.doc), false)
+      refreshIndent(docId)
+    }
     settleDiskChange(docId)
   } else if (!isNewText || mine.eq(theirs.doc)) {
     adopt(file, theirs)
@@ -353,6 +415,7 @@ export const syncWithDisk = async (docId: string) => {
 }
 
 export const syncPaths = (paths: ReadonlyArray<string>) => {
+  if (paths.some(isRulesFile)) void rereadRules()
   const changed = new Set(paths)
   for (const path of buffers.keys()) if (changed.has(path)) void syncWithDisk(path)
   // A clean diff follows git's status instead, which also reloads its old side.
@@ -377,21 +440,42 @@ const isWaitingForAnswer = (docId: string) => {
   return kind === 'changed' || kind === 'unreadable'
 }
 
-const saveNow = async (docId: string, file: OnDisk) => {
+// Asked for with the keyboard or a menu, written because the file was left, or while the user types on.
+type SaveMode = 'asked' | 'left' | 'typing'
+
+// Saved while the user typed, so without what else a save does. It follows once the user leaves the file.
+const untidy = new Set<string>()
+
+const cleanUp = async (docId: string, file: OnDisk) => {
+  if (useSettings.getState().formatOnSave) await formatTab(docId)
+  const doc = currentDoc(docId)
+  const changes = doc ? tidyChanges(doc, tidyRulesOf(file.path)) : []
+  if (changes.length > 0) changeDoc(docId, changes, true)
+  const lineEnding = rulesOf(file.path)?.lineEnding
+  if (lineEnding && !file.hasChosenLineEnding) file.format = { ...file.format, lineEnding }
+}
+
+const saveNow = async (docId: string, file: OnDisk, mode: SaveMode) => {
   // Before formatting, so a save that has to ask first leaves the text as it was typed.
   if (!isRemotePath(file.path)) compareWithDisk(docId, await readFileAt(file.path))
   for (let tries = 0; tries < 2; tries++) {
-    if (isWaitingForAnswer(docId)) {
-      askBeforeSaving(docId)
+    if (mode === 'asked' ? isWaitingForAnswer(docId) : diskChangeOf(docId)) {
+      if (mode === 'asked') askBeforeSaving(docId)
       return
     }
-    if (useSettings.getState().formatOnSave && tries === 0) await formatTab(docId)
+    if (mode !== 'typing' && tries === 0) await cleanUp(docId, file)
+    if (mode === 'left' && !isUnsaved(currentDoc(docId), file)) {
+      untidy.delete(docId)
+      return
+    }
     const written = currentDoc(docId)
     if (written === null) return
     const { format } = file
     const outcome = await writeFileAt(file.path, written.toString(), format, expectedOf(file))
     if (outcome.type === 'written') {
       Object.assign(file, { saved: written, savedFormat: format, version: outcome.version })
+      if (mode === 'typing') untidy.add(docId)
+      else untidy.delete(docId)
       settleDiskChange(docId)
       if (buffers.has(docId)) saveDocument(docId)
       // Typing during the write is not on disk, so it stays unsaved.
@@ -400,25 +484,35 @@ const saveNow = async (docId: string, file: OnDisk) => {
     }
     compareWithDisk(docId, await readFileAt(file.path))
   }
-  askBeforeSaving(docId)
+  if (mode === 'asked') askBeforeSaving(docId)
 }
 
-export const saveDoc = async (docId: string) => {
+export const saveDoc = async (docId: string, mode: SaveMode = 'asked') => {
   const file = fileOf(docId)
   if (!file) return
+  if (mode !== 'asked' && !useEditor.getState().dirty[docId] && !untidy.has(docId)) return
   if (buffers.get(docId)?.isReadOnly) {
     toast.info(t`This file is open for reading only.`)
     return
   }
   while (file.saving) await file.saving
-  const run = saveNow(docId, file).catch((error: unknown) => {
+  const run = saveNow(docId, file, mode).catch((error: unknown) => {
     const reason = error instanceof Error ? error.message : String(error)
-    toast.error(t`Could not save: ${reason}`)
+    // One notice, however often auto save tries again.
+    toast.error(t`Could not save: ${reason}`, { id: `save ${docId}` })
   })
   file.saving = run
   await run
   if (file.saving === run) file.saving = null
 }
+
+export const focusedDoc = () => {
+  for (const [docId, views] of liveViews)
+    for (const view of views) if (view.dom.contains(document.activeElement)) return docId
+  return null
+}
+
+export const isComposing = (docId: string) => [...(liveViews.get(docId) ?? [])].some((view) => view.composing)
 
 export const saveTab = (tab: EditorTab) => saveDoc(tab.id)
 
@@ -583,6 +677,7 @@ const settleIfDecided = (docId: string, file: OnDisk, doc: Text) => {
 
 const baseExtensions = (path: string, isReadOnly: boolean, fontSize: number, wrap: boolean): Extension => [
   viewExtensions(fontSize, wrap),
+  indentCompartment.of(indentExtension(useStatus.getState().indents[path] ?? indentOf(path, path, Text.empty))),
   trackView(path),
   trackMoves(path),
   editingKeys((update) => {
@@ -630,8 +725,10 @@ export const loadBuffer = async (path: string, groupId: string, fontSize: number
   if (ready) return ready
   let read: FileRead | null = null
   if (!buffers.has(path)) {
+    const rules = readRules(path)
     try {
       read = await readDisk(path, path)
+      await rules
     } catch (error) {
       // Another computer that is offline must not keep unsaved text from showing.
       if (!drafts.has(path)) throw error
@@ -648,6 +745,7 @@ export const loadBuffer = async (path: string, groupId: string, fontSize: number
   const first = buffer.slots.values().next().value
   const source = first ? stateOf(first) : null
   const doc = source?.doc ?? draft?.doc ?? buffer.saved ?? Text.empty
+  if (isNew) useStatus.getState().setIndent(path, indentOf(path, path, doc))
   const state = EditorState.create({
     doc,
     selection: source?.selection,
@@ -739,6 +837,7 @@ export const attachView = (path: string, groupId: string, view: EditorView) => {
     view.dispatch({ effects: EditorView.scrollIntoView(target, { y: 'start', yMargin: -offset }) })
   }
   noteCursor(path, view)
+  for (const listener of moveListeners) listener()
   return true
 }
 
@@ -780,6 +879,7 @@ export const setFormat = (docId: string, format: Partial<TextFormat>) => {
   const file = fileOf(docId)
   if (!file) return
   file.format = { ...file.format, ...format }
+  if (format.lineEnding) file.hasChosenLineEnding = true
   refreshDirty(docId)
 }
 
@@ -845,12 +945,13 @@ export const loadDiffBuffer = async (
 ) => {
   const existing = diffBuffers.get(id)
   if (existing) return existing
-  const versions = await fileVersions(root, relativePath, originalPath)
+  const [versions] = await Promise.all([fileVersions(root, relativePath, originalPath), readRules(path)])
   const raced = diffBuffers.get(id)
   if (raced) return raced
   const sides = diffSides(versions)
   const draft = drafts.get(id)
   const common = { path, theirs: null, saving: null, revision: 0 }
+  useStatus.getState().setIndent(id, indentOf(id, path, draft?.doc ?? sides.modified ?? Text.empty))
   if (!draft) {
     const buffer: DiffBuffer = { ...common, ...sides }
     diffBuffers.set(id, buffer)
@@ -871,6 +972,7 @@ export const diffExtensions = (id: string, fontSize: number, wrap: boolean, show
   if (!buffer || buffer.modified === null) return { original, modified: original }
   const modified: Extension = [
     viewExtensions(fontSize, wrap, showLineNumbers),
+    indentCompartment.of(indentExtension(indentOf(id, buffer.path, buffer.modified))),
     trackView(id),
     editingKeys((update) => {
       buffer.modified = update.state.doc
@@ -931,6 +1033,7 @@ useEditor.subscribe((state, previous) => {
   }
   for (const id of diffBuffers.keys()) if (!owners.has(id)) diffBuffers.delete(id)
   for (const id of drafts.keys()) if (!owners.has(id)) drafts.delete(id)
+  for (const id of untidy) if (!owners.has(id)) untidy.delete(id)
 })
 
 // Tabs move to the new paths; a moved file's unsaved text goes with it, though its undo history does not.

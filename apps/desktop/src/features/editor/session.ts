@@ -26,6 +26,7 @@ type Session = {
   closed: Array<EditorTab>
   encodings: Record<string, string>
   languages: Record<string, string>
+  indents: Record<string, string>
 }
 
 const parseTab = (raw: unknown): EditorTab | null => {
@@ -92,12 +93,13 @@ export const parseSession = (raw: unknown): Session => {
     groups: parseList(saved.groups, parseGroup).slice(0, MAX_EDITOR_GROUPS),
     closed: parseList(saved.closed, parseTab).slice(-MAX_CLOSED_TABS),
     encodings: parseChoices(saved.encodings),
-    languages: parseChoices(saved.languages)
+    languages: parseChoices(saved.languages),
+    indents: parseChoices(saved.indents)
   }
 }
 
 const currentSession = (isOpen: boolean): Session => {
-  const { groups, focusedGroupId, closed, encodings, languages } = useEditor.getState()
+  const { groups, focusedGroupId, closed, encodings, languages, indents } = useEditor.getState()
   return {
     key: ideWindowKey,
     isOpen,
@@ -117,7 +119,8 @@ const currentSession = (isOpen: boolean): Session => {
     })),
     closed,
     encodings,
-    languages
+    languages,
+    indents
   }
 }
 
@@ -256,7 +259,8 @@ export const restoreEditor = async () => {
     return { session: null, drafts: [] }
   })
   const saved = parseSession(session)
-  useEditor.setState({ closed: saved.closed, encodings: saved.encodings, languages: saved.languages })
+  const { closed, encodings, languages, indents } = saved
+  useEditor.setState({ closed, encodings, languages, indents })
   const ids = saved.groups.map(() => newGroupId())
   const open = new Set(saved.groups.flatMap((group) => group.tabs.map((tab) => tab.id)))
   const focusedGroupId = ids[saved.focused] ?? ids[0]

@@ -118,6 +118,43 @@ pub fn git_dir(dir: &Path) -> AppResult<PathBuf> {
     line(dir, &["rev-parse", "--absolute-git-dir"]).map(PathBuf::from)
 }
 
+pub fn count(root: &Path, range: &str) -> AppResult<u32> {
+    line(root, &["rev-list", "--count", range])?
+        .parse()
+        .map_err(|_| AppError::msg("git rev-list gave no number"))
+}
+
+pub struct Checkout {
+    pub path: PathBuf,
+    pub branch: Option<String>,
+    pub is_gone: bool,
+}
+
+// The first one is the project's own checkout.
+pub fn checkouts(root: &Path) -> AppResult<Vec<Checkout>> {
+    let text = run(root, &["worktree", "list", "--porcelain", "-z"])?;
+    Ok(text
+        .split("\0\0")
+        .filter_map(|block| {
+            let mut found = Checkout {
+                path: PathBuf::new(),
+                branch: None,
+                is_gone: false,
+            };
+            for field in block.split('\0') {
+                if let Some(path) = field.strip_prefix("worktree ") {
+                    found.path = PathBuf::from(path);
+                } else if let Some(name) = field.strip_prefix("branch refs/heads/") {
+                    found.branch = Some(name.to_string());
+                } else if field.starts_with("prunable") || field == "bare" {
+                    found.is_gone = true;
+                }
+            }
+            (!found.path.as_os_str().is_empty()).then_some(found)
+        })
+        .collect())
+}
+
 pub enum Hooked {
     Done,
     Failed(String),
@@ -301,5 +338,19 @@ mod tests {
         assert!(started.elapsed() < Duration::from_secs(10));
         let seen = read(&repo.root(), "../env.txt").unwrap();
         assert!(seen.contains("PATH=") && !seen.contains("CARGO_MANIFEST_DIR"));
+    }
+
+    #[test]
+    fn checkouts_are_told_apart() {
+        let repo = Repo::new(&[("a.txt", "1")]);
+        repo.job("x", "main");
+        let found: Vec<_> = checkouts(&repo.root())
+            .unwrap()
+            .into_iter()
+            .map(|checkout| checkout.branch)
+            .collect();
+        assert_eq!(found, [Some("main".into()), Some("job/x".into())]);
+        assert_eq!(branch_commit(&repo.root(), "gone").unwrap(), None);
+        assert!(check_commit("HEAD").is_err() && check_branch(&repo.root(), "-x").is_err());
     }
 }

@@ -6,6 +6,7 @@ use tokio::process::{Child, Command};
 use crate::error::{AppError, AppResult};
 
 const CAFFEINATE: &str = "/usr/bin/caffeinate";
+const PMSET: &str = "/usr/bin/pmset";
 
 #[derive(Default)]
 pub struct KeepAwake {
@@ -51,6 +52,26 @@ impl KeepAwake {
     }
 }
 
+fn is_on_battery(report: &str) -> bool {
+    report
+        .lines()
+        .next()
+        .is_some_and(|line| line.contains("'Battery Power'"))
+}
+
+#[tauri::command]
+pub async fn power_on_battery() -> AppResult<bool> {
+    if !cfg!(target_os = "macos") {
+        return Ok(false);
+    }
+    let output = Command::new(PMSET)
+        .args(["-g", "batt"])
+        .kill_on_drop(true)
+        .output()
+        .await?;
+    Ok(is_on_battery(&String::from_utf8_lossy(&output.stdout)))
+}
+
 #[tauri::command]
 pub async fn power_keep_awake(state: State<'_, KeepAwake>, on: bool) -> AppResult<()> {
     if on && cfg!(target_os = "macos") {
@@ -70,6 +91,18 @@ mod tests {
             .output()
             .map(|output| String::from_utf8_lossy(&output.stdout).contains("caffeinate"))
             .unwrap_or(false)
+    }
+
+    #[test]
+    fn the_first_line_says_where_the_power_comes_from() {
+        let battery = " -InternalBattery-0 (id=1)\t94%; discharging; 18:24 remaining present: true";
+        assert!(is_on_battery(&format!(
+            "Now drawing from 'Battery Power'\n{battery}"
+        )));
+        assert!(!is_on_battery(&format!(
+            "Now drawing from 'AC Power'\n{battery}"
+        )));
+        assert!(!is_on_battery(""));
     }
 
     #[tokio::test]

@@ -2337,6 +2337,7 @@ export const ipc = {
   onFsChanged: (handler: (paths: Array<string>) => void) =>
     listenHere<Array<string>>('fs-changed', (event) => handler(event.payload)),
   powerKeepAwake: (on: boolean) => invoke<void>('power_keep_awake', { on }),
+  powerOnBattery: () => invoke<boolean>('power_on_battery'),
   activityRead: () => invoke<ActivitySnapshot>('activity_read'),
   activityPorts: () => invoke<Array<PortRow>>('activity_ports'),
   // Rust refuses any pid that is not under one of Mood Code's own agents, agent servers or terminals.

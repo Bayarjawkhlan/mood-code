@@ -9,15 +9,18 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
+import { useSettings } from '@/features/settings/store'
 import { PageHeader } from '@/features/shell/components/page-header'
 import { IconButton, IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import {
   ChevronDownIcon,
+  CoffeeIcon,
   EllipsisIcon,
   LayersIcon,
   ListIcon,
+  MoonIcon,
   PlusIcon,
   SearchIcon,
   SquareKanbanIcon,
@@ -25,6 +28,7 @@ import {
 } from 'lucide-react'
 import { useJobDialogs } from '../dialogs'
 import { useJobs } from '../store'
+import { useOnBattery } from '../use-battery'
 import { defaultProjectId, openNewJob } from '../utils'
 import { FactorySwitch } from './factory-switch'
 import { ProjectSelect } from './project-select'
@@ -51,6 +55,10 @@ export const JobsHeader = ({ running, needsYou }: JobsHeaderProps) => {
   const setLandAsk = useJobDialogs((state) => state.setLandAsk)
   const project = useWorkspace((state) => state.projects.find((candidate) => candidate.id === projectFilter) ?? null)
 
+  const keepAwake = useSettings((state) => state.keepAwake)
+  const update = useSettings((state) => state.update)
+  const isOnBattery = useOnBattery(keepAwake)
+
   const checkProjectId = defaultProjectId()
   return (
     <PageHeader className='flex-wrap gap-x-3 gap-y-2 px-5'>
@@ -70,6 +78,21 @@ export const JobsHeader = ({ running, needsYou }: JobsHeaderProps) => {
           )}
           {' · '}
           <Plural value={running} one='# running' other='# running' />
+          {keepAwake ? (
+            <>
+              {' · '}
+              {isOnBattery ? (
+                <span
+                  className='text-warn'
+                  title={t`It still sleeps when its lid is closed, and an empty battery stops everything.`}
+                >
+                  <Trans>stays awake on battery</Trans>
+                </span>
+              ) : (
+                <Trans>stays awake</Trans>
+              )}
+            </>
+          ) : null}
         </p>
       </div>
       <div className='flex min-w-0 items-center gap-1.5'>
@@ -138,6 +161,14 @@ export const JobsHeader = ({ running, needsYou }: JobsHeaderProps) => {
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
+        <IconButton
+          label={t`Keep this Mac awake while agents work or a job is planned within 12 hours`}
+          aria-pressed={keepAwake}
+          onClick={() => update({ keepAwake: !keepAwake })}
+          isActive={keepAwake}
+        >
+          {keepAwake ? <CoffeeIcon /> : <MoonIcon />}
+        </IconButton>
         <FactorySwitch />
         <Button size='sm' variant='outline' onClick={() => setBreakingDown(true)}>
           {breakdownState === 'waiting' ? (

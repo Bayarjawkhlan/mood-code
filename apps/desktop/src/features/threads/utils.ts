@@ -45,7 +45,8 @@ import {
   remoteStop
 } from '@/features/environments/utils'
 import { baseName } from '@/features/files/paths'
-import { isHeldByJob, jobOfThread } from '@/features/jobs/store'
+import { areJobsGoing } from '@/features/jobs/rest'
+import { isHeldByJob, jobOfThread, useJobs } from '@/features/jobs/store'
 import { useMemory } from '@/features/memory/store'
 import { memoryRequestFor } from '@/features/memory/utils'
 import { capabilitiesOf, useProviders } from '@/features/models/store'
@@ -1805,13 +1806,17 @@ export const useDictation = () => {
   return { state, progress, start, stop }
 }
 
+// How often a job planned for later is looked at again; no store changes when its time comes near.
+const AWAKE_CHECK_MS = 60_000
+
 // caffeinate runs in Rust while any turn does; the setting is read on every change, so turning it off releases at once.
 export const watchKeepAwake = () => {
   let isOn = false
   const sync = () => {
     const wanted =
       useSettings.getState().keepAwake &&
-      useWorkspace.getState().threads.some((thread) => isRunning(thread) && !isRemote(thread))
+      (useWorkspace.getState().threads.some((thread) => isRunning(thread) && !isRemote(thread)) ||
+        areJobsGoing(useJobs.getState(), Date.now()))
     if (wanted === isOn) return
     isOn = wanted
     if (!wanted) useKeepAwake.setState({ isHeld: false })
@@ -1825,9 +1830,15 @@ export const watchKeepAwake = () => {
   sync()
   const stopWorkspace = useWorkspace.subscribe(sync)
   const stopSettings = useSettings.subscribe(sync)
+  const stopJobs = useJobs.subscribe((state, previous) => {
+    if (state.views !== previous.views || state.isPaused !== previous.isPaused) sync()
+  })
+  const timer = setInterval(sync, AWAKE_CHECK_MS)
   return () => {
     stopWorkspace()
     stopSettings()
+    stopJobs()
+    clearInterval(timer)
     if (isOn) ipc.powerKeepAwake(false).catch(() => undefined)
     isOn = false
     useKeepAwake.setState({ isHeld: false })

@@ -364,6 +364,7 @@ pub fn run() {
             automation::agent::automation_propose,
             automation::agent::automation_proposal_answer,
             system::power::power_keep_awake,
+            system::power::power_on_battery,
             system::activity::activity_read,
             system::activity::activity_ports,
             system::activity::activity_stop,

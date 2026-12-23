@@ -100,15 +100,38 @@ pattern!(
     | (?:^|/)(?:capabilities|k8s|helm|terraform|deploy|infra|scripts|bin|tools)/
     | \.(?:tf|tfvars|entitlements|gradle|xcconfig|pbxproj|sh|bash|zsh|fish|bat|ps1|cmake|mk|ya?ml|toml|ini|cfg|conf|plist)$"
 );
-// Files whose kind says what a change in them can do. Everything else is looked at by a person.
+// Runs when something is installed, built or tested, or is loaded before every test.
 pattern!(
-    KNOWN_KIND,
-    r"(?ix)\.(?:[cm]?[jt]sx? | css | scss | less | html? | vue | svelte | astro | mdx? | txt | rst | rs | go | py | rb | java | kt | swift | m
-    | c | h | cc | cpp | hpp | cs | php | ex | exs | dart | lua | po | pot | strings | ftl | snap | svg | png | jpe?g | gif | webp | avif | ico
-    | woff2?)$
-    | (?:^|/)(?:locales?|i18n|messages|translations|fixtures|__fixtures__|mocks|__mocks__)/.*\.json$
-    | (?:^|/)(?:LICENSE|CHANGELOG|README)$"
+    RUNS_BY_ITSELF,
+    r"(?x)(?:^|/)(?i:(?:setup | conftest | build | noxfile | fabfile | tasks | manage | sitecustomize | usercustomize | conanfile
+    | extconf | gulpfile | gruntfile | jakefile | webpack | rollup | esbuild | instrumentation | prepare
+    | install | (?:pre|post)(?:install|build|pack|publish|test))(?:[._-][^/]*)?\.[a-z0-9]+)$
+    | (?:^|/)[^/]*(?i:[._-](?:setup|teardown|config|preload|bootstrap|register|loader|plugin|rc)(?:[._-][^/]*)?\.[a-z0-9]+)$
+    | (?:^|/)(?:[^/]*[a-z])?(?:[Ss]etup|[Tt]eardown)(?:Tests?|Files?|Env|AfterEnv)?\.[a-z0-9]+$ | (?:^|/)[^/]*rc\.[a-z0-9]+$
+    | (?:^|/)(?i:macros?|[a-z0-9_-]*-macros?|plugins?|loaders?|tooling|build|configs?|ci)/"
 );
+// The only files that can be low risk. A new kind, a hidden file and source outside a source folder are left to a person,
+// because a list of dangerous names is never complete.
+pattern!(
+    PROSE,
+    r"(?ix)\.(?:md|rst)$ | (?:^|/)docs?/.*\.txt$ | (?:^|/)(?:LICENSE|CHANGELOG|README)(?:\.txt)?$"
+);
+pattern!(STYLE, r"(?i)\.(?:css|scss|less)$");
+pattern!(
+    TRANSLATION,
+    r"(?i)\.pot?$|(?:^|/)(?:locales?|i18n|messages|translations)/.*\.(?:json|ftl|strings)$"
+);
+pattern!(
+    SOURCE,
+    r"(?ix)(?:^|/)(?:src | sources? | app | lib | components | features | pages | routes | views | internal | pkg | cmd | tests? | __tests__
+    | spec | specs | __mocks__ | mocks | __fixtures__ | fixtures | __snapshots__)/.*\.(?:[cm]?[jt]sx? | html? | vue | svelte | astro | mdx
+    | rs | go | py | rb | java | kt | swift | m | c | h | cc | cpp | hpp | cs | php | ex | exs | dart | lua | snap)$"
+);
+pattern!(
+    TEST,
+    r"(?i)(?:^|/)[^/]+(?:\.(?:test|spec)\.[cm]?[jt]sx?|_test\.(?:go|py|rb)|_spec\.rb)$|(?:^|/)test_[^/]+\.py$"
+);
+pattern!(HIDDEN, r"(?:^|/)\.");
 pattern!(
     PICTURE,
     r"(?i)\.(?:png|jpe?g|gif|webp|avif|ico|woff2?|svg)$"
@@ -132,6 +155,13 @@ impl Found {
     }
 }
 
+fn is_plain(path: &str) -> bool {
+    !HIDDEN.is_match(path)
+        && [&PROSE, &STYLE, &TRANSLATION, &SOURCE, &TEST, &PICTURE]
+            .iter()
+            .any(|kind| kind.is_match(path))
+}
+
 fn rules_by_path(path: &str, found: &mut Found) {
     let name = name_of(path);
     let is_code_path = !path.to_lowercase().ends_with(".md");
@@ -148,9 +178,11 @@ fn rules_by_path(path: &str, found: &mut Found) {
         (RiskRule::Dependencies, DEPENDENCIES.is_match(path)),
         (
             RiskRule::BuildConfig,
-            CONFIG_NAME.is_match(name) || BUILD_CONFIG.is_match(path),
+            CONFIG_NAME.is_match(name)
+                || BUILD_CONFIG.is_match(path)
+                || (!PROSE.is_match(path) && RUNS_BY_ITSELF.is_match(path)),
         ),
-        (RiskRule::UnknownKind, !KNOWN_KIND.is_match(path)),
+        (RiskRule::UnknownKind, !is_plain(path)),
     ];
     let is_named = checks[..8].iter().any(|(_, holds)| *holds);
     for (rule, holds) in checks {
@@ -305,6 +337,61 @@ mod tests {
             ]),
             []
         );
+        for path in [
+            "packages/ui/src/button.tsx",
+            "src/features/setup-guide/steps.ts",
+            "src/builder.rs",
+            "app/models/post.rb",
+            "internal/list/list.go",
+            "src/list_test.go",
+            "tests/test_list.py",
+            "math.test.ts",
+            "src/theme.css",
+            "docs/notes.txt",
+            "docs/build.md",
+            "src/__snapshots__/a.test.ts.snap",
+            "src/locales/de.json",
+        ] {
+            assert_eq!(rules(&[(path, "x\n")]), [], "{path}");
+        }
+    }
+
+    #[test]
+    fn what_runs_by_itself_or_has_no_known_place_is_never_low_risk() {
+        for path in [
+            ".pnpmfile.cjs",
+            ".babelrc.js",
+            ".eslintrc.cjs",
+            ".yarn/releases/yarn.cjs",
+            "src/.hidden.ts",
+            "setup.py",
+            "build.rs",
+            "crates/x/build.rs",
+            "crates/x-macros/src/lib.rs",
+            "tests/conftest.py",
+            "src/setupTests.ts",
+            "src/test/setup.ts",
+            "test/globalSetup.ts",
+            "src/test-setup.ts",
+            "jest.setup.js",
+            "src/instrumentation.ts",
+            "noxfile.py",
+            "gulpfile.mjs",
+            "postinstall.js",
+            "src/sitecustomize.py",
+            "ext/x/extconf.rb",
+            "babelrc.js",
+            "index.js",
+            "Rakefile",
+            "Makefile",
+            "justfile",
+            "lib/tasks/a.rake",
+            "constraints.txt",
+            "src/a.json",
+            "src/a.wasm",
+        ] {
+            assert_ne!(rules(&[(path, "x\n")]), [], "{path}");
+        }
     }
 
     #[test]

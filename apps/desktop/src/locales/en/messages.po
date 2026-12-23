@@ -35,7 +35,7 @@ msgstr "“{name}”, its instructions and its history are removed. The threads 
 msgid "“{running}” is running here."
 msgstr "“{running}” is running here."
 
-#: src/features/jobs/components/move-dialogs.tsx:255
+#: src/features/jobs/components/move-dialogs.tsx:285
 msgid "“{sharer}” works in the same worktree, so its files stay."
 msgstr "“{sharer}” works in the same worktree, so its files stay."
 
@@ -71,7 +71,7 @@ msgstr "“{title}” failed"
 msgid "“{title}” is running in the same worktree. Rewinding would undo its changes too, so stop it first."
 msgstr "“{title}” is running in the same worktree. Rewinding would undo its changes too, so stop it first."
 
-#: src/features/jobs/components/move-dialogs.tsx:419
+#: src/features/jobs/components/move-dialogs.tsx:446
 msgid "“{title}” is still being worked on"
 msgstr "“{title}” is still being worked on"
 
@@ -211,7 +211,7 @@ msgid "{0, plural, one {# minute} other {# minutes}}"
 msgstr "{0, plural, one {# minute} other {# minutes}}"
 
 #. placeholder {0}: notes.length
-#: src/features/jobs/components/move-dialogs.tsx:591
+#: src/features/jobs/components/move-dialogs.tsx:618
 msgid "{0, plural, one {# note on its lines goes along:} other {# notes on its lines go along:}}"
 msgstr "{0, plural, one {# note on its lines goes along:} other {# notes on its lines go along:}}"
 
@@ -281,7 +281,7 @@ msgid "{0, plural, one {Add # job} other {Add # jobs}}"
 msgstr "{0, plural, one {Add # job} other {Add # jobs}}"
 
 #. placeholder {0}: only.length
-#: src/features/jobs/components/move-dialogs.tsx:307
+#: src/features/jobs/components/move-dialogs.tsx:329
 msgid "{0, plural, one {Also delete the branch {branch} and its commit, which is nowhere else} other {Also delete the branch {branch} and its # commits, which are nowhere else}}"
 msgstr "{0, plural, one {Also delete the branch {branch} and its commit, which is nowhere else} other {Also delete the branch {branch} and its # commits, which are nowhere else}}"
 
@@ -633,7 +633,7 @@ msgstr "{count, plural, one {“{title}” has # sub-thread that is working or w
 msgid "{count, plural, one {# blocked} other {# blocked}}"
 msgstr "{count, plural, one {# blocked} other {# blocked}}"
 
-#: src/features/jobs/components/move-dialogs.tsx:357
+#: src/features/jobs/components/move-dialogs.tsx:384
 msgid "{count, plural, one {# commit is only on the branch {branch}, and stays there.} other {# commits are only on the branch {branch}, and stay there.}}"
 msgstr "{count, plural, one {# commit is only on the branch {branch}, and stays there.} other {# commits are only on the branch {branch}, and stay there.}}"
 
@@ -1167,7 +1167,7 @@ msgstr "{id} is already in the list"
 msgid "{ideas, plural, one {# new suggestion} other {# new suggestions}}"
 msgstr "{ideas, plural, one {# new suggestion} other {# new suggestions}}"
 
-#: src/features/jobs/components/move-dialogs.tsx:250
+#: src/features/jobs/components/move-dialogs.tsx:238
 #: src/features/worktrees/components/worktree-dialogs.tsx:317
 msgid "{ignored}. Files git ignores are on no branch."
 msgstr "{ignored}. Files git ignores are on no branch."
@@ -1994,7 +1994,7 @@ msgstr "{trigger} · trigger"
 msgid "{TTL_MINUTES, plural, one {Prompt cache stays warm for # minute after the last turn} other {Prompt cache stays warm for # minutes after the last turn}}"
 msgstr "{TTL_MINUTES, plural, one {Prompt cache stays warm for # minute after the last turn} other {Prompt cache stays warm for # minutes after the last turn}}"
 
-#: src/features/jobs/components/move-dialogs.tsx:370
+#: src/features/jobs/components/move-dialogs.tsx:397
 msgid "{uncommitted, plural, one {# file in its worktree is not committed.} other {# files in its worktree are not committed.}}"
 msgstr "{uncommitted, plural, one {# file in its worktree is not committed.} other {# files in its worktree are not committed.}}"
 
@@ -2002,9 +2002,13 @@ msgstr "{uncommitted, plural, one {# file in its worktree is not committed.} oth
 msgid "{uncommitted, plural, one {Its worktree has # uncommitted file.} other {Its worktree has # uncommitted files.}}"
 msgstr "{uncommitted, plural, one {Its worktree has # uncommitted file.} other {Its worktree has # uncommitted files.}}"
 
-#: src/features/jobs/components/move-dialogs.tsx:260
+#: src/features/jobs/components/move-dialogs.tsx:228
 msgid "{uncommitted, plural, one {Throwing the work away deletes the worktree and that file for good. Commits stay on their branch.} other {Throwing the work away deletes the worktree and those # files for good. Commits stay on their branch.}}"
 msgstr "{uncommitted, plural, one {Throwing the work away deletes the worktree and that file for good. Commits stay on their branch.} other {Throwing the work away deletes the worktree and those # files for good. Commits stay on their branch.}}"
+
+#: src/features/jobs/components/move-dialogs.tsx:222
+msgid "{uncommitted, plural, one {Throwing the work away deletes the worktree, that file and the branch with its commits for good.} other {Throwing the work away deletes the worktree, those # files and the branch with its commits for good.}}"
+msgstr "{uncommitted, plural, one {Throwing the work away deletes the worktree, that file and the branch with its commits for good.} other {Throwing the work away deletes the worktree, those # files and the branch with its commits for good.}}"
 
 #: src/features/usage/components/spend-view.tsx:140
 msgid "{unpriced} tokens are from models with no price and are left out of the cost."
@@ -3962,7 +3966,7 @@ msgstr "An item here shows in the sidebar while its page is open. Right-click a 
 msgid "and"
 msgstr "and"
 
-#: src/features/jobs/components/move-dialogs.tsx:322
+#: src/features/jobs/components/move-dialogs.tsx:344
 #: src/features/jobs/components/work-parts.tsx:92
 #: src/features/user-plugins/components/plugin-access.tsx:87
 #: src/features/user-plugins/components/plugin-access.tsx:114
@@ -4222,7 +4226,7 @@ msgstr "Ask for changes"
 msgid "Ask for changes…"
 msgstr "Ask for changes…"
 
-#: src/features/jobs/components/move-dialogs.tsx:570
+#: src/features/jobs/components/move-dialogs.tsx:597
 msgid "Ask for this"
 msgstr "Ask for this"
 
@@ -5712,11 +5716,11 @@ msgstr "Click to edit"
 msgid "Close"
 msgstr "Close"
 
-#: src/features/jobs/components/move-dialogs.tsx:466
+#: src/features/jobs/components/move-dialogs.tsx:493
 msgid "Close “{title}” without running it?"
 msgstr "Close “{title}” without running it?"
 
-#: src/features/jobs/components/move-dialogs.tsx:466
+#: src/features/jobs/components/move-dialogs.tsx:493
 msgid "Close “{title}”?"
 msgstr "Close “{title}”?"
 
@@ -6128,7 +6132,7 @@ msgstr "Commit to default branch?"
 msgid "Commit, push & create PR"
 msgstr "Commit, push & create PR"
 
-#: src/features/jobs/components/move-dialogs.tsx:313
+#: src/features/jobs/components/move-dialogs.tsx:335
 #: src/features/jobs/components/work-parts.tsx:74
 #: src/features/settings/constants.ts:631
 #: src/features/settings/constants.ts:637
@@ -8122,7 +8126,7 @@ msgstr "Don’t Save"
 msgid "Done"
 msgstr "Done"
 
-#: src/features/jobs/components/move-dialogs.tsx:483
+#: src/features/jobs/components/move-dialogs.tsx:510
 #: src/features/jobs/labels.ts:63
 #: src/features/jobs/utils.ts:597
 msgid "Done another way"
@@ -9110,15 +9114,15 @@ msgid "Finds worktrees you no longer need and removes them once you agree."
 msgstr "Finds worktrees you no longer need and removes them once you agree."
 
 #: src/features/jobs/actions.ts:14
-#: src/features/jobs/components/move-dialogs.tsx:391
+#: src/features/jobs/components/move-dialogs.tsx:418
 msgid "Finish"
 msgstr "Finish"
 
-#: src/features/jobs/components/move-dialogs.tsx:346
+#: src/features/jobs/components/move-dialogs.tsx:368
 msgid "Finish “{title}” without merging it?"
 msgstr "Finish “{title}” without merging it?"
 
-#: src/features/jobs/components/move-dialogs.tsx:391
+#: src/features/jobs/components/move-dialogs.tsx:418
 msgid "Finish and delete its work"
 msgstr "Finish and delete its work"
 
@@ -9126,7 +9130,7 @@ msgstr "Finish and delete its work"
 msgid "Finish later"
 msgstr "Finish later"
 
-#: src/features/jobs/components/move-dialogs.tsx:446
+#: src/features/jobs/components/move-dialogs.tsx:473
 msgid "Finish the turn and hand in"
 msgstr "Finish the turn and hand in"
 
@@ -10047,8 +10051,8 @@ msgid "has a database migration ({file})"
 msgstr "has a database migration ({file})"
 
 #: src/features/jobs/labels.ts:283
-msgid "has a kind of file the rules do not know ({file})"
-msgstr "has a kind of file the rules do not know ({file})"
+msgid "has a file the rules do not know ({file})"
+msgstr "has a file the rules do not know ({file})"
 
 #: src/features/threads/utils.ts:665
 msgid "Has a question for you"
@@ -11179,7 +11183,7 @@ msgstr "It has no branch of its own."
 msgid "It has no commit that {target} does not have"
 msgstr "It has no commit that {target} does not have"
 
-#: src/features/jobs/components/move-dialogs.tsx:243
+#: src/features/jobs/components/move-dialogs.tsx:276
 msgid "It has no worktree of its own, so what it changed stays in the folder."
 msgstr "It has no worktree of its own, so what it changed stays in the folder."
 
@@ -11296,11 +11300,11 @@ msgstr "Its {threads} threads stay and work in the project folder from now on. T
 msgid "Its account is at the usage limit, so the agent may stop again right away."
 msgstr "Its account is at the usage limit, so the agent may stop again right away."
 
-#: src/features/jobs/components/move-dialogs.tsx:235
+#: src/features/jobs/components/move-dialogs.tsx:268
 msgid "Its agent and its sub-threads stop, and the job goes back to Pending."
 msgstr "Its agent and its sub-threads stop, and the job goes back to Pending."
 
-#: src/features/jobs/components/move-dialogs.tsx:426
+#: src/features/jobs/components/move-dialogs.tsx:453
 msgid "Its agent can finish this turn and hand in, which takes a while. Until then the job stays where it is."
 msgstr "Its agent can finish this turn and hand in, which takes a while. Until then the job stays where it is."
 
@@ -11320,7 +11324,7 @@ msgstr "Its agent left a merge or a rebase half done"
 msgid "Its agent left work that is not committed"
 msgstr "Its agent left work that is not committed"
 
-#: src/features/jobs/components/move-dialogs.tsx:424
+#: src/features/jobs/components/move-dialogs.tsx:451
 msgid "Its agent waits for an answer from you, so it can only hand in once you have given one."
 msgstr "Its agent waits for an answer from you, so it can only hand in once you have given one."
 
@@ -11513,11 +11517,11 @@ msgstr "Its thread and its files stay where they are."
 msgid "Its thread is gone."
 msgstr "Its thread is gone."
 
-#: src/features/jobs/components/move-dialogs.tsx:470
+#: src/features/jobs/components/move-dialogs.tsx:497
 msgid "Its thread is settled, and the work it did stays where it is."
 msgstr "Its thread is settled, and the work it did stays where it is."
 
-#: src/features/jobs/components/move-dialogs.tsx:377
+#: src/features/jobs/components/move-dialogs.tsx:404
 msgid "Its thread is settled. A worktree with nothing to lose goes as your settings say."
 msgstr "Its thread is settled. A worktree with nothing to lose goes as your settings say."
 
@@ -11713,7 +11717,7 @@ msgstr "Keep model loaded"
 msgid "Keep open"
 msgstr "Keep open"
 
-#: src/features/jobs/components/move-dialogs.tsx:524
+#: src/features/jobs/components/move-dialogs.tsx:551
 msgid "Keep the old settings file, and do the tests first."
 msgstr "Keep the old settings file, and do the tests first."
 
@@ -13698,7 +13702,7 @@ msgstr "No agent is turned on. Turn one on in Providers."
 msgid "No agent reads it yet"
 msgstr "No agent reads it yet"
 
-#: src/features/jobs/components/move-dialogs.tsx:472
+#: src/features/jobs/components/move-dialogs.tsx:499
 msgid "No agent starts. Jobs that wait for it can go on."
 msgstr "No agent starts. Jobs that wait for it can go on."
 
@@ -14451,7 +14455,7 @@ msgstr "Not merged: Git failed halfway in {folder}. Mood Code changed these file
 msgid "Not merged: the check failed"
 msgstr "Not merged: the check failed"
 
-#: src/features/jobs/components/move-dialogs.tsx:480
+#: src/features/jobs/components/move-dialogs.tsx:507
 #: src/features/jobs/labels.ts:65
 #: src/features/jobs/utils.ts:597
 msgid "Not needed"
@@ -14632,7 +14636,7 @@ msgstr "Nothing needs you"
 msgid "Nothing new starts until you turn it on."
 msgstr "Nothing new starts until you turn it on."
 
-#: src/features/jobs/components/move-dialogs.tsx:364
+#: src/features/jobs/components/move-dialogs.tsx:391
 msgid "Nothing of it is missing elsewhere: it has no commit of its own."
 msgstr "Nothing of it is missing elsewhere: it has no commit of its own."
 
@@ -16709,8 +16713,8 @@ msgstr "Reading the sessions on this Mac…"
 msgid "Reading usage…"
 msgstr "Reading usage…"
 
-#: src/features/jobs/components/move-dialogs.tsx:239
-#: src/features/jobs/components/move-dialogs.tsx:350
+#: src/features/jobs/components/move-dialogs.tsx:272
+#: src/features/jobs/components/move-dialogs.tsx:372
 msgid "Reading what is in its worktree…"
 msgstr "Reading what is in its worktree…"
 
@@ -19878,7 +19882,7 @@ msgstr "Still running…"
 msgid "Stop"
 msgstr "Stop"
 
-#: src/features/jobs/components/move-dialogs.tsx:231
+#: src/features/jobs/components/move-dialogs.tsx:264
 msgid "Stop “{title}”?"
 msgstr "Stop “{title}”?"
 
@@ -19898,7 +19902,7 @@ msgstr "Stop {title}"
 msgid "Stop after silence"
 msgstr "Stop after silence"
 
-#: src/features/jobs/components/move-dialogs.tsx:275
+#: src/features/jobs/components/move-dialogs.tsx:297
 msgid "Stop and throw away"
 msgstr "Stop and throw away"
 
@@ -19918,7 +19922,7 @@ msgstr "Stop listening on {repo}"
 msgid "Stop listening on GitHub"
 msgstr "Stop listening on GitHub"
 
-#: src/features/jobs/components/move-dialogs.tsx:442
+#: src/features/jobs/components/move-dialogs.tsx:469
 msgid "Stop now and review"
 msgstr "Stop now and review"
 
@@ -19956,7 +19960,7 @@ msgstr "Stop the run"
 msgid "Stop them"
 msgstr "Stop them"
 
-#: src/features/jobs/components/move-dialogs.tsx:279
+#: src/features/jobs/components/move-dialogs.tsx:301
 msgid "Stop, keep the work"
 msgstr "Stop, keep the work"
 
@@ -20046,7 +20050,7 @@ msgstr "Stopping"
 msgid "Stopping {name}"
 msgstr "Stopping {name}"
 
-#: src/features/jobs/components/move-dialogs.tsx:432
+#: src/features/jobs/components/move-dialogs.tsx:459
 msgid "Stopping now keeps everything in the worktree, and the job goes to Done as stopped, not as finished."
 msgstr "Stopping now keeps everything in the worktree, and the job goes to Done as stopped, not as finished."
 
@@ -20597,7 +20601,7 @@ msgstr "The agent will run commands and edit files anywhere your account can rea
 msgid "The agent works in an empty scratch folder made for this thread."
 msgstr "The agent works in an empty scratch folder made for this thread."
 
-#: src/features/jobs/components/move-dialogs.tsx:523
+#: src/features/jobs/components/move-dialogs.tsx:550
 msgid "The agent writes a new plan and waits for your yes again. It builds nothing yet."
 msgstr "The agent writes a new plan and waits for your yes again. It builds nothing yet."
 
@@ -20697,7 +20701,7 @@ msgstr "The branch <0>{branch}</0> is kept."
 msgid "The branch is kept."
 msgstr "The branch is kept."
 
-#: src/features/jobs/components/move-dialogs.tsx:502
+#: src/features/jobs/components/move-dialogs.tsx:529
 msgid "The button should be on the left, and the tests are missing."
 msgstr "The button should be on the left, and the tests are missing."
 
@@ -21272,7 +21276,7 @@ msgstr "The review failed: {text}"
 msgid "The run sees and changes the same files you work on."
 msgstr "The run sees and changes the same files you work on."
 
-#: src/features/jobs/components/move-dialogs.tsx:501
+#: src/features/jobs/components/move-dialogs.tsx:528
 msgid "The same agent goes on in the same thread and worktree, and hands in again."
 msgstr "The same agent goes on in the same thread and worktree, and hands in again."
 
@@ -21821,7 +21825,11 @@ msgstr "Threads that wait for you, threads an agent is working on and finished t
 msgid "Three pieces wait for you. The oldest was never committed: 4 files in cors, 2 days old."
 msgstr "Three pieces wait for you. The oldest was never committed: 4 files in cors, 2 days old."
 
-#: src/features/jobs/components/move-dialogs.tsx:257
+#: src/features/jobs/components/move-dialogs.tsx:216
+msgid "Throwing the work away deletes the worktree and the branch with its commits."
+msgstr "Throwing the work away deletes the worktree and the branch with its commits."
+
+#: src/features/jobs/components/move-dialogs.tsx:218
 msgid "Throwing the work away deletes the worktree. Commits stay on their branch."
 msgstr "Throwing the work away deletes the worktree. Commits stay on their branch."
 
@@ -23086,15 +23094,15 @@ msgstr "What its tools may ask Mood Code to do. Ask only for what you use."
 msgid "What other people ask a bot runs on this Mac only"
 msgstr "What other people ask a bot runs on this Mac only"
 
-#: src/features/jobs/components/move-dialogs.tsx:578
+#: src/features/jobs/components/move-dialogs.tsx:605
 msgid "What should change"
 msgstr "What should change"
 
-#: src/features/jobs/components/move-dialogs.tsx:500
+#: src/features/jobs/components/move-dialogs.tsx:527
 msgid "What should change in “{title}”?"
 msgstr "What should change in “{title}”?"
 
-#: src/features/jobs/components/move-dialogs.tsx:522
+#: src/features/jobs/components/move-dialogs.tsx:549
 msgid "What should the plan for “{title}” do differently?"
 msgstr "What should the plan for “{title}” do differently?"
 

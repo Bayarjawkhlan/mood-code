@@ -35,7 +35,7 @@ msgstr "„{name}“, die Anweisungen und der Verlauf werden entfernt. Die Threa
 msgid "“{running}” is running here."
 msgstr "„{running}“ läuft hier."
 
-#: src/features/jobs/components/move-dialogs.tsx:255
+#: src/features/jobs/components/move-dialogs.tsx:285
 msgid "“{sharer}” works in the same worktree, so its files stay."
 msgstr "„{sharer}“ arbeitet im selben Worktree, deshalb bleiben die Dateien."
 
@@ -71,7 +71,7 @@ msgstr "„{title}“ ist fehlgeschlagen"
 msgid "“{title}” is running in the same worktree. Rewinding would undo its changes too, so stop it first."
 msgstr "„{title}“ läuft im selben Worktree. Zurückspulen würde auch seine Änderungen rückgängig machen, also stoppe ihn zuerst."
 
-#: src/features/jobs/components/move-dialogs.tsx:419
+#: src/features/jobs/components/move-dialogs.tsx:446
 msgid "“{title}” is still being worked on"
 msgstr "An „{title}“ wird noch gearbeitet"
 
@@ -211,7 +211,7 @@ msgid "{0, plural, one {# minute} other {# minutes}}"
 msgstr "{0, plural, one {# Minute} other {# Minuten}}"
 
 #. placeholder {0}: notes.length
-#: src/features/jobs/components/move-dialogs.tsx:591
+#: src/features/jobs/components/move-dialogs.tsx:618
 msgid "{0, plural, one {# note on its lines goes along:} other {# notes on its lines go along:}}"
 msgstr "{0, plural, one {# Notiz zu seinen Zeilen geht mit:} other {# Notizen zu seinen Zeilen gehen mit:}}"
 
@@ -281,7 +281,7 @@ msgid "{0, plural, one {Add # job} other {Add # jobs}}"
 msgstr "{0, plural, one {# Job hinzufügen} other {# Jobs hinzufügen}}"
 
 #. placeholder {0}: only.length
-#: src/features/jobs/components/move-dialogs.tsx:307
+#: src/features/jobs/components/move-dialogs.tsx:329
 msgid "{0, plural, one {Also delete the branch {branch} and its commit, which is nowhere else} other {Also delete the branch {branch} and its # commits, which are nowhere else}}"
 msgstr "{0, plural, one {Auch den Branch {branch} und seinen Commit löschen, den es sonst nirgends gibt} other {Auch den Branch {branch} und seine # Commits löschen, die es sonst nirgends gibt}}"
 
@@ -633,7 +633,7 @@ msgstr "{count, plural, one {„{title}“ hat # Sub-Thread, der arbeitet oder w
 msgid "{count, plural, one {# blocked} other {# blocked}}"
 msgstr "{count, plural, one {# blockiert} other {# blockiert}}"
 
-#: src/features/jobs/components/move-dialogs.tsx:357
+#: src/features/jobs/components/move-dialogs.tsx:384
 msgid "{count, plural, one {# commit is only on the branch {branch}, and stays there.} other {# commits are only on the branch {branch}, and stay there.}}"
 msgstr "{count, plural, one {# Commit ist nur auf dem Branch {branch} und bleibt dort.} other {# Commits sind nur auf dem Branch {branch} und bleiben dort.}}"
 
@@ -1167,7 +1167,7 @@ msgstr "{id} ist bereits in der Liste"
 msgid "{ideas, plural, one {# new suggestion} other {# new suggestions}}"
 msgstr "{ideas, plural, one {# neuer Vorschlag} other {# neue Vorschläge}}"
 
-#: src/features/jobs/components/move-dialogs.tsx:250
+#: src/features/jobs/components/move-dialogs.tsx:238
 #: src/features/worktrees/components/worktree-dialogs.tsx:317
 msgid "{ignored}. Files git ignores are on no branch."
 msgstr "{ignored}. Von git ignorierte Dateien liegen auf keinem Branch."
@@ -1994,7 +1994,7 @@ msgstr "{trigger} · Trigger"
 msgid "{TTL_MINUTES, plural, one {Prompt cache stays warm for # minute after the last turn} other {Prompt cache stays warm for # minutes after the last turn}}"
 msgstr "{TTL_MINUTES, plural, one {Der Prompt-Cache bleibt nach dem letzten Durchlauf # Minute warm} other {Der Prompt-Cache bleibt nach dem letzten Durchlauf # Minuten warm}}"
 
-#: src/features/jobs/components/move-dialogs.tsx:370
+#: src/features/jobs/components/move-dialogs.tsx:397
 msgid "{uncommitted, plural, one {# file in its worktree is not committed.} other {# files in its worktree are not committed.}}"
 msgstr "{uncommitted, plural, one {# Datei in seinem Worktree ist nicht committet.} other {# Dateien in seinem Worktree sind nicht committet.}}"
 
@@ -2002,9 +2002,13 @@ msgstr "{uncommitted, plural, one {# Datei in seinem Worktree ist nicht committe
 msgid "{uncommitted, plural, one {Its worktree has # uncommitted file.} other {Its worktree has # uncommitted files.}}"
 msgstr "{uncommitted, plural, one {In seinem Worktree liegt # Datei ohne Commit.} other {In seinem Worktree liegen # Dateien ohne Commit.}}"
 
-#: src/features/jobs/components/move-dialogs.tsx:260
+#: src/features/jobs/components/move-dialogs.tsx:228
 msgid "{uncommitted, plural, one {Throwing the work away deletes the worktree and that file for good. Commits stay on their branch.} other {Throwing the work away deletes the worktree and those # files for good. Commits stay on their branch.}}"
 msgstr "{uncommitted, plural, one {Verwerfen löscht den Worktree und diese Datei endgültig. Commits bleiben auf ihrem Branch.} other {Verwerfen löscht den Worktree und diese # Dateien endgültig. Commits bleiben auf ihrem Branch.}}"
+
+#: src/features/jobs/components/move-dialogs.tsx:222
+msgid "{uncommitted, plural, one {Throwing the work away deletes the worktree, that file and the branch with its commits for good.} other {Throwing the work away deletes the worktree, those # files and the branch with its commits for good.}}"
+msgstr "{uncommitted, plural, one {Verwerfen löscht den Worktree, diese Datei und den Branch mit seinen Commits endgültig.} other {Verwerfen löscht den Worktree, diese # Dateien und den Branch mit seinen Commits endgültig.}}"
 
 #: src/features/usage/components/spend-view.tsx:140
 msgid "{unpriced} tokens are from models with no price and are left out of the cost."
@@ -3962,7 +3966,7 @@ msgstr "Ein Eintrag hier erscheint in der Seitenleiste, solange seine Seite offe
 msgid "and"
 msgstr "und"
 
-#: src/features/jobs/components/move-dialogs.tsx:322
+#: src/features/jobs/components/move-dialogs.tsx:344
 #: src/features/jobs/components/work-parts.tsx:92
 #: src/features/user-plugins/components/plugin-access.tsx:87
 #: src/features/user-plugins/components/plugin-access.tsx:114
@@ -4222,7 +4226,7 @@ msgstr "Änderungen verlangen"
 msgid "Ask for changes…"
 msgstr "Änderungen verlangen …"
 
-#: src/features/jobs/components/move-dialogs.tsx:570
+#: src/features/jobs/components/move-dialogs.tsx:597
 msgid "Ask for this"
 msgstr "Das verlangen"
 
@@ -5712,11 +5716,11 @@ msgstr "Zum Bearbeiten klicken"
 msgid "Close"
 msgstr "Schließen"
 
-#: src/features/jobs/components/move-dialogs.tsx:466
+#: src/features/jobs/components/move-dialogs.tsx:493
 msgid "Close “{title}” without running it?"
 msgstr "„{title}“ schließen, ohne ihn auszuführen?"
 
-#: src/features/jobs/components/move-dialogs.tsx:466
+#: src/features/jobs/components/move-dialogs.tsx:493
 msgid "Close “{title}”?"
 msgstr "„{title}“ schließen?"
 
@@ -6128,7 +6132,7 @@ msgstr "Auf Standard-Branch committen?"
 msgid "Commit, push & create PR"
 msgstr "Committen, pushen & PR erstellen"
 
-#: src/features/jobs/components/move-dialogs.tsx:313
+#: src/features/jobs/components/move-dialogs.tsx:335
 #: src/features/jobs/components/work-parts.tsx:74
 #: src/features/settings/constants.ts:631
 #: src/features/settings/constants.ts:637
@@ -8122,7 +8126,7 @@ msgstr "Nicht speichern"
 msgid "Done"
 msgstr "Fertig"
 
-#: src/features/jobs/components/move-dialogs.tsx:483
+#: src/features/jobs/components/move-dialogs.tsx:510
 #: src/features/jobs/labels.ts:63
 #: src/features/jobs/utils.ts:597
 msgid "Done another way"
@@ -9110,15 +9114,15 @@ msgid "Finds worktrees you no longer need and removes them once you agree."
 msgstr "Findet Worktrees, die du nicht mehr brauchst, und entfernt sie, wenn du zustimmst."
 
 #: src/features/jobs/actions.ts:14
-#: src/features/jobs/components/move-dialogs.tsx:391
+#: src/features/jobs/components/move-dialogs.tsx:418
 msgid "Finish"
 msgstr "Abschließen"
 
-#: src/features/jobs/components/move-dialogs.tsx:346
+#: src/features/jobs/components/move-dialogs.tsx:368
 msgid "Finish “{title}” without merging it?"
 msgstr "„{title}“ abschließen, ohne zu mergen?"
 
-#: src/features/jobs/components/move-dialogs.tsx:391
+#: src/features/jobs/components/move-dialogs.tsx:418
 msgid "Finish and delete its work"
 msgstr "Abschließen und Arbeit löschen"
 
@@ -9126,7 +9130,7 @@ msgstr "Abschließen und Arbeit löschen"
 msgid "Finish later"
 msgstr "Später beenden"
 
-#: src/features/jobs/components/move-dialogs.tsx:446
+#: src/features/jobs/components/move-dialogs.tsx:473
 msgid "Finish the turn and hand in"
 msgstr "Turn beenden und abgeben"
 
@@ -10047,8 +10051,8 @@ msgid "has a database migration ({file})"
 msgstr "enthält eine Datenbankmigration ({file})"
 
 #: src/features/jobs/labels.ts:283
-msgid "has a kind of file the rules do not know ({file})"
-msgstr "enthält eine Dateiart, die die Regeln nicht kennen ({file})"
+msgid "has a file the rules do not know ({file})"
+msgstr "hat eine Datei, die die Regeln nicht kennen ({file})"
 
 #: src/features/threads/utils.ts:665
 msgid "Has a question for you"
@@ -11179,7 +11183,7 @@ msgstr "Er hat keinen eigenen Branch."
 msgid "It has no commit that {target} does not have"
 msgstr "Er hat keinen Commit, der {target} fehlt"
 
-#: src/features/jobs/components/move-dialogs.tsx:243
+#: src/features/jobs/components/move-dialogs.tsx:276
 msgid "It has no worktree of its own, so what it changed stays in the folder."
 msgstr "Er hat keinen eigenen Worktree, also bleiben seine Änderungen im Ordner."
 
@@ -11296,11 +11300,11 @@ msgstr "Seine {threads} Threads bleiben und arbeiten ab jetzt im Projektordner. 
 msgid "Its account is at the usage limit, so the agent may stop again right away."
 msgstr "Das Konto ist am Nutzungslimit, der Agent kann also gleich wieder stoppen."
 
-#: src/features/jobs/components/move-dialogs.tsx:235
+#: src/features/jobs/components/move-dialogs.tsx:268
 msgid "Its agent and its sub-threads stop, and the job goes back to Pending."
 msgstr "Sein Agent und seine Sub-Threads stoppen, und der Job geht zurück nach Offen."
 
-#: src/features/jobs/components/move-dialogs.tsx:426
+#: src/features/jobs/components/move-dialogs.tsx:453
 msgid "Its agent can finish this turn and hand in, which takes a while. Until then the job stays where it is."
 msgstr "Sein Agent kann diesen Turn beenden und abgeben, das dauert etwas. Bis dahin bleibt der Job, wo er ist."
 
@@ -11320,7 +11324,7 @@ msgstr "Sein Agent hat einen Merge oder Rebase halb fertig hinterlassen"
 msgid "Its agent left work that is not committed"
 msgstr "Sein Agent hat Arbeit hinterlassen, die nicht committet ist"
 
-#: src/features/jobs/components/move-dialogs.tsx:424
+#: src/features/jobs/components/move-dialogs.tsx:451
 msgid "Its agent waits for an answer from you, so it can only hand in once you have given one."
 msgstr "Sein Agent wartet auf eine Antwort von dir und kann erst danach abgeben."
 
@@ -11513,11 +11517,11 @@ msgstr "Sein Thread und seine Dateien bleiben, wo sie sind."
 msgid "Its thread is gone."
 msgstr "Sein Thread ist weg."
 
-#: src/features/jobs/components/move-dialogs.tsx:470
+#: src/features/jobs/components/move-dialogs.tsx:497
 msgid "Its thread is settled, and the work it did stays where it is."
 msgstr "Der Thread wird erledigt, und seine Arbeit bleibt, wo sie ist."
 
-#: src/features/jobs/components/move-dialogs.tsx:377
+#: src/features/jobs/components/move-dialogs.tsx:404
 msgid "Its thread is settled. A worktree with nothing to lose goes as your settings say."
 msgstr "Sein Thread wird erledigt. Ein Worktree ohne eigene Arbeit wird nach deinen Einstellungen entfernt."
 
@@ -11713,7 +11717,7 @@ msgstr "Modell geladen lassen"
 msgid "Keep open"
 msgstr "Offen lassen"
 
-#: src/features/jobs/components/move-dialogs.tsx:524
+#: src/features/jobs/components/move-dialogs.tsx:551
 msgid "Keep the old settings file, and do the tests first."
 msgstr "Behalte die alte Einstellungsdatei und mach zuerst die Tests."
 
@@ -13698,7 +13702,7 @@ msgstr "Kein Agent ist eingeschaltet. Schalte einen unter Anbieter ein."
 msgid "No agent reads it yet"
 msgstr "Noch liest sie kein Agent"
 
-#: src/features/jobs/components/move-dialogs.tsx:472
+#: src/features/jobs/components/move-dialogs.tsx:499
 msgid "No agent starts. Jobs that wait for it can go on."
 msgstr "Kein Agent startet. Jobs, die auf ihn warten, können weitermachen."
 
@@ -14451,7 +14455,7 @@ msgstr "Nicht gemergt: Git ist in {folder} mittendrin gescheitert. Mood Code hat
 msgid "Not merged: the check failed"
 msgstr "Nicht gemergt: Die Prüfung ist fehlgeschlagen"
 
-#: src/features/jobs/components/move-dialogs.tsx:480
+#: src/features/jobs/components/move-dialogs.tsx:507
 #: src/features/jobs/labels.ts:65
 #: src/features/jobs/utils.ts:597
 msgid "Not needed"
@@ -14632,7 +14636,7 @@ msgstr "Nichts braucht dich"
 msgid "Nothing new starts until you turn it on."
 msgstr "Nichts Neues startet, bis du sie einschaltest."
 
-#: src/features/jobs/components/move-dialogs.tsx:364
+#: src/features/jobs/components/move-dialogs.tsx:391
 msgid "Nothing of it is missing elsewhere: it has no commit of its own."
 msgstr "Es geht nichts verloren: Er hat keinen eigenen Commit."
 
@@ -16709,8 +16713,8 @@ msgstr "Die Sitzungen auf diesem Mac werden gelesen …"
 msgid "Reading usage…"
 msgstr "Nutzung wird gelesen…"
 
-#: src/features/jobs/components/move-dialogs.tsx:239
-#: src/features/jobs/components/move-dialogs.tsx:350
+#: src/features/jobs/components/move-dialogs.tsx:272
+#: src/features/jobs/components/move-dialogs.tsx:372
 msgid "Reading what is in its worktree…"
 msgstr "Worktree wird gelesen …"
 
@@ -19878,7 +19882,7 @@ msgstr "Läuft noch…"
 msgid "Stop"
 msgstr "Stoppen"
 
-#: src/features/jobs/components/move-dialogs.tsx:231
+#: src/features/jobs/components/move-dialogs.tsx:264
 msgid "Stop “{title}”?"
 msgstr "„{title}“ stoppen?"
 
@@ -19898,7 +19902,7 @@ msgstr "{title} stoppen"
 msgid "Stop after silence"
 msgstr "Nach Stille stoppen"
 
-#: src/features/jobs/components/move-dialogs.tsx:275
+#: src/features/jobs/components/move-dialogs.tsx:297
 msgid "Stop and throw away"
 msgstr "Stoppen und verwerfen"
 
@@ -19918,7 +19922,7 @@ msgstr "Auf {repo} nicht mehr zuhören"
 msgid "Stop listening on GitHub"
 msgstr "Auf GitHub nicht mehr zuhören"
 
-#: src/features/jobs/components/move-dialogs.tsx:442
+#: src/features/jobs/components/move-dialogs.tsx:469
 msgid "Stop now and review"
 msgstr "Jetzt stoppen und prüfen"
 
@@ -19956,7 +19960,7 @@ msgstr "Durchlauf stoppen"
 msgid "Stop them"
 msgstr "Stoppen"
 
-#: src/features/jobs/components/move-dialogs.tsx:279
+#: src/features/jobs/components/move-dialogs.tsx:301
 msgid "Stop, keep the work"
 msgstr "Stoppen, Arbeit behalten"
 
@@ -20046,7 +20050,7 @@ msgstr "Wird gestoppt"
 msgid "Stopping {name}"
 msgstr "{name} wird gestoppt"
 
-#: src/features/jobs/components/move-dialogs.tsx:432
+#: src/features/jobs/components/move-dialogs.tsx:459
 msgid "Stopping now keeps everything in the worktree, and the job goes to Done as stopped, not as finished."
 msgstr "Beim Stoppen bleibt alles im Worktree, und der Job kommt als gestoppt nach Fertig, nicht als abgeschlossen."
 
@@ -20597,7 +20601,7 @@ msgstr "Der Agent führt Befehle aus und bearbeitet Dateien überall dort, wo de
 msgid "The agent works in an empty scratch folder made for this thread."
 msgstr "Der Agent arbeitet in einem leeren Scratch-Ordner, der für diesen Thread angelegt wurde."
 
-#: src/features/jobs/components/move-dialogs.tsx:523
+#: src/features/jobs/components/move-dialogs.tsx:550
 msgid "The agent writes a new plan and waits for your yes again. It builds nothing yet."
 msgstr "Der Agent schreibt einen neuen Plan und wartet wieder auf dein Ja. Gebaut wird noch nichts."
 
@@ -20697,7 +20701,7 @@ msgstr "Der Branch <0>{branch}</0> bleibt erhalten."
 msgid "The branch is kept."
 msgstr "Der Branch bleibt erhalten."
 
-#: src/features/jobs/components/move-dialogs.tsx:502
+#: src/features/jobs/components/move-dialogs.tsx:529
 msgid "The button should be on the left, and the tests are missing."
 msgstr "Der Button soll links stehen, und die Tests fehlen."
 
@@ -21272,7 +21276,7 @@ msgstr "Das Review ist fehlgeschlagen: {text}"
 msgid "The run sees and changes the same files you work on."
 msgstr "Der Durchlauf sieht und ändert dieselben Dateien, an denen du arbeitest."
 
-#: src/features/jobs/components/move-dialogs.tsx:501
+#: src/features/jobs/components/move-dialogs.tsx:528
 msgid "The same agent goes on in the same thread and worktree, and hands in again."
 msgstr "Derselbe Agent macht im selben Thread und Worktree weiter und gibt noch einmal ab."
 
@@ -21821,7 +21825,11 @@ msgstr "Hier erscheinen Threads, die auf dich warten, Threads, an denen ein Agen
 msgid "Three pieces wait for you. The oldest was never committed: 4 files in cors, 2 days old."
 msgstr "Drei Stücke warten auf dich. Das älteste wurde nie committet: 4 Dateien in cors, 2 Tage alt."
 
-#: src/features/jobs/components/move-dialogs.tsx:257
+#: src/features/jobs/components/move-dialogs.tsx:216
+msgid "Throwing the work away deletes the worktree and the branch with its commits."
+msgstr "Verwerfen löscht den Worktree und den Branch mit seinen Commits."
+
+#: src/features/jobs/components/move-dialogs.tsx:218
 msgid "Throwing the work away deletes the worktree. Commits stay on their branch."
 msgstr "Verwerfen löscht den Worktree. Commits bleiben auf ihrem Branch."
 
@@ -23086,15 +23094,15 @@ msgstr "Was seine Tools von Mood Code verlangen dürfen. Verlange nur, was du nu
 msgid "What other people ask a bot runs on this Mac only"
 msgstr "Was andere einen Bot fragen, läuft nur auf diesem Mac"
 
-#: src/features/jobs/components/move-dialogs.tsx:578
+#: src/features/jobs/components/move-dialogs.tsx:605
 msgid "What should change"
 msgstr "Was sich ändern soll"
 
-#: src/features/jobs/components/move-dialogs.tsx:500
+#: src/features/jobs/components/move-dialogs.tsx:527
 msgid "What should change in “{title}”?"
 msgstr "Was soll sich an „{title}“ ändern?"
 
-#: src/features/jobs/components/move-dialogs.tsx:522
+#: src/features/jobs/components/move-dialogs.tsx:549
 msgid "What should the plan for “{title}” do differently?"
 msgstr "Was soll der Plan für „{title}“ anders machen?"
 

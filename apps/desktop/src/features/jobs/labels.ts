@@ -280,7 +280,7 @@ const riskLabel = ({ rule, path, count }: JobRisk) => {
     case 'fileMode':
       return t`changes file rights (${file})`
     case 'unknownKind':
-      return t`has a kind of file the rules do not know (${file})`
+      return t`has a file the rules do not know (${file})`
     case 'size':
       return plural(count, { one: 'is large, with # changed line', other: 'is large, with # changed lines' })
   }

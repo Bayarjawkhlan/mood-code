@@ -208,11 +208,44 @@ const RemainsLine = ({ remains }: { remains: JobRemains }) => {
   )
 }
 
+// What goes for good with the worktree, in the same words wherever it can be deleted.
+const LossLines = ({ remains, alsoBranch }: { remains: JobRemains; alsoBranch: boolean }) => {
+  const { uncommitted } = remains
+  const ignored = ignoredLabel(remains.ignored)
+  const withoutFiles = alsoBranch ? (
+    <Trans>Throwing the work away deletes the worktree and the branch with its commits.</Trans>
+  ) : (
+    <Trans>Throwing the work away deletes the worktree. Commits stay on their branch.</Trans>
+  )
+  const withFiles = alsoBranch ? (
+    <Plural
+      value={uncommitted}
+      one='Throwing the work away deletes the worktree, that file and the branch with its commits for good.'
+      other='Throwing the work away deletes the worktree, those # files and the branch with its commits for good.'
+    />
+  ) : (
+    <Plural
+      value={uncommitted}
+      one='Throwing the work away deletes the worktree and that file for good. Commits stay on their branch.'
+      other='Throwing the work away deletes the worktree and those # files for good. Commits stay on their branch.'
+    />
+  )
+
+  return (
+    <>
+      {ignored === null ? null : (
+        <p className='text-warn'>
+          <Trans>{ignored}. Files git ignores are on no branch.</Trans>
+        </p>
+      )}
+      <p>{uncommitted === 0 ? withoutFiles : withFiles}</p>
+    </>
+  )
+}
+
 const GiveUpQuestion = ({ job, onClose }: QuestionProps) => {
   const remains = useRemains(job)
   const { title } = job
-  const uncommitted = remains?.uncommitted ?? 0
-  const ignored = remains ? ignoredLabel(remains.ignored) : null
   const sharer = remains?.sharers[0]
   const [alsoBranch, setAlsoBranch] = useState(false)
 
@@ -245,24 +278,13 @@ const GiveUpQuestion = ({ job, onClose }: QuestionProps) => {
           ) : (
             <>
               <RemainsLine remains={remains} />
-              {ignored === null ? null : (
-                <p className='text-warn'>
-                  <Trans>{ignored}. Files git ignores are on no branch.</Trans>
+              {sharer === undefined ? (
+                <LossLines remains={remains} alsoBranch={alsoBranch} />
+              ) : (
+                <p>
+                  <Trans>“{sharer}” works in the same worktree, so its files stay.</Trans>
                 </p>
               )}
-              <p>
-                {sharer !== undefined ? (
-                  <Trans>“{sharer}” works in the same worktree, so its files stay.</Trans>
-                ) : uncommitted === 0 ? (
-                  <Trans>Throwing the work away deletes the worktree. Commits stay on their branch.</Trans>
-                ) : (
-                  <Plural
-                    value={uncommitted}
-                    one='Throwing the work away deletes the worktree and that file for good. Commits stay on their branch.'
-                    other='Throwing the work away deletes the worktree and those # files for good. Commits stay on their branch.'
-                  />
-                )}
-              </p>
             </>
           )}
         </>
@@ -349,6 +371,11 @@ const SettleQuestion = ({ job, onClose }: QuestionProps) => {
           <p>
             <Trans>Reading what is in its worktree…</Trans>
           </p>
+        ) : remains && alsoBranch ? (
+          <>
+            <RemainsLine remains={remains} />
+            <LossLines remains={remains} alsoBranch />
+          </>
         ) : (
           <>
             {count > 0 ? (

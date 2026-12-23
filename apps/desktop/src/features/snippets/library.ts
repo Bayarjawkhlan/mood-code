@@ -2,8 +2,8 @@ import { isRecord, parseList, stringOr } from '@/lib/parse'
 import { parseJsonc } from '@/lib/theme-map'
 import type { UserSnippet } from './types'
 
-const MAX_BODY = 50_000
-const MAX_SNIPPETS = 2000
+export const MAX_BODY = 50_000
+export const MAX_SNIPPETS = 2000
 
 // CodeMirror's names of languages whose id in VS Code is not the name in small letters.
 const LANGUAGE_IDS: Record<string, string> = {
@@ -56,7 +56,7 @@ const parseUserSnippet = (raw: unknown): UserSnippet | null => {
 
 export const parseUserSnippets = (raw: unknown) => parseList(raw, parseUserSnippet).slice(0, MAX_SNIPPETS)
 
-export type SnippetFile = { snippets: Array<UserSnippet>; skipped: Array<string> }
+export type SnippetFile = { snippets: Array<UserSnippet>; skipped: Array<string>; tooLong: Array<string> }
 
 // Null when it is no snippet file. `css.json` names its language; a `.code-snippets` file has a scope for each.
 export const readSnippetFile = (text: string, fileName: string, known: ReadonlySet<string>): SnippetFile | null => {
@@ -70,17 +70,23 @@ export const readSnippetFile = (text: string, fileName: string, known: ReadonlyS
   const stem = fileName.replace(/\.[^.]*$/, '')
   const own = fileName.endsWith('.json') && known.has(stem) ? [stem] : []
   const skipped: Array<string> = []
+  const tooLong: Array<string> = []
   const snippets = Object.entries(file).flatMap(([name, raw]) => {
     if (!isRecord(raw)) {
       skipped.push(name)
       return []
     }
     const scope = typeof raw.scope === 'string' ? listIn(raw.scope) : []
+    const body = Array.isArray(raw.body) || typeof raw.body === 'string' ? textsIn(raw.body).join('\n') : null
+    if (body !== null && body.length > MAX_BODY) {
+      tooLong.push(name)
+      return []
+    }
     const snippet = parseUserSnippet({
       id: crypto.randomUUID(),
       name,
       prefixes: textsIn(raw.prefix),
-      body: Array.isArray(raw.body) || typeof raw.body === 'string' ? textsIn(raw.body).join('\n') : null,
+      body,
       description: textsIn(raw.description).join('\n'),
       languages: scope.length > 0 ? scope : own
     })
@@ -88,7 +94,7 @@ export const readSnippetFile = (text: string, fileName: string, known: ReadonlyS
     skipped.push(name)
     return []
   })
-  return { snippets: snippets.slice(0, MAX_SNIPPETS), skipped }
+  return { snippets, skipped, tooLong }
 }
 
 const single = (texts: ReadonlyArray<string>) => (texts.length === 1 ? texts[0] : texts)
@@ -117,12 +123,12 @@ export const withImported = (own: ReadonlyArray<UserSnippet>, imported: Readonly
     const id = ids.get(keyOf(snippet)) ?? snippet.id
     updated.set(id, { ...snippet, id })
   }
-  return [...updated.values()].slice(0, MAX_SNIPPETS)
+  const all = [...updated.values()]
+  return { snippets: all.slice(0, MAX_SNIPPETS), left: all.slice(MAX_SNIPPETS) }
 }
 
 const WORD = /[\p{L}\p{N}_$]/u
 
-// How much of the prefix stands right before the cursor.
 const typedPart = (prefix: string, before: string) => {
   for (let length = Math.min(prefix.length, before.length); length > 0; length--) {
     const start = before.length - length

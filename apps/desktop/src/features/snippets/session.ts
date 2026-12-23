@@ -2,14 +2,23 @@ import { startCompletion } from '@codemirror/autocomplete'
 import type { CompletionContext, CompletionResult } from '@codemirror/autocomplete'
 import { indentUnit } from '@codemirror/language'
 import { EditorSelection, Prec, RangeSet, StateEffect, StateField } from '@codemirror/state'
-import type { ChangeDesc, EditorState, Extension, Range, SelectionRange, TransactionSpec } from '@codemirror/state'
+import type {
+  ChangeDesc,
+  EditorState,
+  Extension,
+  Range,
+  SelectionRange,
+  Transaction,
+  TransactionSpec
+} from '@codemirror/state'
 import { Decoration, EditorView, WidgetType, keymap } from '@codemirror/view'
 import type { DecorationSet } from '@codemirror/view'
+import { t } from '@lingui/core/macro'
+import { toast } from 'sonner'
 import { parseSnippet } from './parse'
-import { resolveSnippet, transformed } from './resolve'
+import { newBudget, resolveSnippet, transformed } from './resolve'
 import type { ResolvedStop, SnippetPart } from './types'
 
-// One of the places a stop stands in the text; a snippet put in at several cursors has copies of each.
 type Place = ResolvedStop & { copy: number }
 
 // The numbers in the order Tab goes through them, 0 last.
@@ -43,11 +52,16 @@ const mapSession = (session: Session, changes: ChangeDesc): Session => {
 const holds = (places: ReadonlyArray<Place>, ranges: ReadonlyArray<SelectionRange>) =>
   ranges.every((range) => places.some(({ from, to }) => from <= range.from && range.to <= to))
 
-// A text replaced around a stop, such as a file read again from disk, would leave the stop holding all of it.
-const isOverwritten = (session: Session, changes: ChangeDesc) => {
+const OWN_EVENTS = ['input', 'delete', 'undo', 'redo']
+
+// A stop holds what replaces it, so text from elsewhere (the disk, a formatter, another view) would be the next to go.
+const isInterrupted = (session: Session, transaction: Transaction) => {
+  const isOwn = OWN_EVENTS.some((event) => transaction.isUserEvent(event))
   let found = false
-  changes.iterChangedRanges((from, to) => {
-    found ||= activePlaces(session).some((place) => from < place.from && place.to < to)
+  transaction.changes.iterChanges((from, to, _fromB, _toB, inserted) => {
+    found ||= isOwn
+      ? inserted.length > 0 && activePlaces(session).some((place) => from <= place.from && place.to < to)
+      : session.places.some((place) => from <= place.to && place.from <= to)
   }, true)
   return found
 }
@@ -108,7 +122,7 @@ const sessions = StateField.define<ReadonlyArray<Session>>({
     let next = before
     if (transaction.docChanged)
       next = next.flatMap((session) => {
-        if (isOverwritten(session, transaction.changes)) return []
+        if (isInterrupted(session, transaction)) return []
         const mapped = mapSession(session, transaction.changes)
         return isCollapsed(mapped) && !isCollapsed(session) ? [] : [mapped]
       })
@@ -141,12 +155,14 @@ const showChoices = (view: EditorView) => {
 }
 
 // What a stop's transform makes of the text typed into it is written once the stop is left.
-const transformsOf = (state: EditorState, session: Session) =>
-  activePlaces(session).flatMap(({ from, to, transform }) => {
+const transformsOf = (state: EditorState, session: Session) => {
+  const budget = newBudget()
+  return activePlaces(session).flatMap(({ from, to, transform }) => {
     const text = state.sliceDoc(from, to)
-    const insert = transform ? transformed(text, transform) : text
+    const insert = transform ? transformed(text, transform, budget) : text
     return insert === text ? [] : [{ from, to, insert }]
   })
+}
 
 export const moveInSnippet = (step: 1 | -1) => (view: EditorView) => {
   const { state } = view
@@ -179,7 +195,6 @@ export const leaveSnippet = (view: EditorView) => {
 type Target = { from: number; to: number }
 
 type Insertion = {
-  // One for every target, or one for each.
   snippet: string | ReadonlyArray<ReadonlyArray<SnippetPart>>
   targets: ReadonlyArray<Target>
   variable: (name: string, target: Target, index: number) => string | undefined
@@ -193,16 +208,22 @@ const leading = (text: string) => /^[\t ]*/.exec(text)?.[0] ?? ''
 export const insertSnippet = (view: EditorView, { snippet, targets, variable, extra = [], annotations }: Insertion) => {
   const { state } = view
   if (state.readOnly) return false
-  const parts = typeof snippet === 'string' ? targets.map(() => parseSnippet(snippet)) : snippet
+  const all = typeof snippet === 'string' ? [parseSnippet(snippet)] : snippet
+  const budget = newBudget()
   const resolved = targets.map((target, index) => {
     const line = state.doc.lineAt(target.from)
     const base = leading(line.text.slice(0, target.from - line.from))
-    return resolveSnippet(parts[index] ?? [], {
+    return resolveSnippet(all[index % all.length] ?? [], {
       base,
       unit: state.facet(indentUnit),
-      variable: (name) => variable(name, target, index)
+      variable: (name) => variable(name, target, index),
+      budget
     })
   })
+  if (resolved.includes(null)) {
+    toast.info(t`This snippet makes too much text`)
+    return true
+  }
   const changes = state.changes([
     ...extra,
     ...targets.map(({ from, to }, index) => ({ from, to, insert: state.toText(resolved[index]?.text ?? '') }))
@@ -253,7 +274,7 @@ export const choiceCompletions = ({ state, pos }: CompletionContext): Completion
       type: 'enum',
       apply: (view) => {
         const now = current(view.state)
-        if (!now) return
+        if (!now || !isChoosing(view.state)) return
         const changes = view.state.changes(activePlaces(now).map(({ from, to }) => ({ from, to, insert: label })))
         view.dispatch({
           changes,

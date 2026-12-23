@@ -1,13 +1,14 @@
+import { matchesOf } from './pattern'
+import type { Steps } from './pattern'
 import type { CaseChange, FormatPart, ResolvedSnippet, ResolvedStop, SnippetPart, Transform } from './types'
 
-const MAX_TRANSFORMED = 500
-const MAX_TEXT = 200_000
-
-// Placeholders that repeat each other double with every level.
+// The text goes in without the stops past this many, as with `li*500>a+img`.
 const MAX_STOPS = 2000
 
-// A repeated group can take a pattern in somebody else's snippet years to give up on.
-const REPEATED_GROUP = /\)(?:[*+]|\{\d*,?\d*\})/
+// Shared by everything one key puts in. Placeholders that repeat each other double with every level, so writes count too.
+export type Budget = Steps & { text: number; writes: number }
+
+export const newBudget = (): Budget => ({ steps: 300_000, text: 1_000_000, writes: 100_000 })
 
 const words = (text: string) =>
   text
@@ -51,22 +52,22 @@ const formatted = (format: ReadonlyArray<FormatPart>, groups: ReadonlyArray<stri
     })
     .join('')
 
-export const transformed = (text: string, { pattern, flags, format }: Transform) => {
-  if (text.length > MAX_TRANSFORMED || REPEATED_GROUP.test(pattern)) return text
-  let regex: RegExp
-  try {
-    regex = new RegExp(pattern, flags.replace(/[^gimsu]/g, ''))
-  } catch {
-    return text
-  }
-  let hasMatch = false
-  const result = text.replace(regex, (...args: Array<unknown>) => {
-    hasMatch = true
-    const end = args.findIndex((arg) => typeof arg === 'number')
-    return formatted(format, args.slice(0, end) as Array<string | undefined>)
-  })
+// The text as it was when the pattern is too much work.
+export const transformed = (text: string, { pattern, flags, format }: Transform, budget: Budget) => {
+  const matches = matchesOf(text, pattern, flags.replace(/[^gimsu]/g, ''), budget)
+  if (!matches) return text
   // Without a match VS Code still writes what the format gives for empty groups.
-  return hasMatch ? result : formatted(format, [])
+  if (matches.length === 0) return formatted(format, [])
+  let result = ''
+  let end = 0
+  for (const { from, to, groups } of matches) {
+    const part = formatted(format, groups)
+    budget.steps -= format.length + part.length
+    if (budget.steps < 0) return text
+    result += text.slice(end, from) + part
+    end = to
+  }
+  return result + text.slice(end)
 }
 
 type Resolving = {
@@ -75,14 +76,16 @@ type Resolving = {
   unit: string
   // Undefined for a name that is no variable, which becomes a stop with the name in it.
   variable: (name: string) => string | undefined
+  budget: Budget
 }
 
 const leading = (line: string) => /^[\t ]*/.exec(line)?.[0] ?? ''
 
+// Null when it would be more text than `budget` has left.
 export const resolveSnippet = (
   parts: ReadonlyArray<SnippetPart>,
-  { base, unit, variable }: Resolving
-): ResolvedSnippet => {
+  { base, unit, variable, budget }: Resolving
+): ResolvedSnippet | null => {
   const stops: Array<ResolvedStop> = []
   const placeholders = new Map<number, SnippetPart & { kind: 'stop' }>()
   let highest = 0
@@ -100,8 +103,16 @@ export const resolveSnippet = (
     }
   }
 
+  const isSpent = () => budget.text < 0 || budget.writes < 0
+  const spend = (written: string, indent: number) => {
+    budget.writes--
+    budget.text -= written.length
+    if (indent > 0) for (const char of written) if (char === '\n') budget.text -= indent
+    return !isSpent()
+  }
+
   const writeText = (written: string) => {
-    if (text.length > MAX_TEXT) return
+    if (!spend(written, base.length)) return
     text += written
       .replace(/\r\n?/g, '\n')
       .replace(/\n(\t*)/g, (_, tabs: string) => `\n${base}${unit.repeat(tabs.length)}`)
@@ -112,8 +123,9 @@ export const resolveSnippet = (
     const [first = '', ...rest] = value.replace(/\r\n?/g, '\n').split('\n')
     const written = text.slice(text.lastIndexOf('\n') + 1)
     const indent = (text.includes('\n') ? '' : base) + leading(written)
-    const own = rest.filter((line) => line.trim() !== '').map((line) => leading(line).length)
-    const common = own.length > 0 ? Math.min(...own) : 0
+    if (!spend(value, indent.length)) return
+    let common = Infinity
+    for (const line of rest) if (line.trim() !== '') common = Math.min(common, leading(line).length)
     text += [first, ...rest.map((line) => (line.trim() === '' ? '' : indent + line.slice(common)))].join('\n')
   }
 
@@ -124,6 +136,11 @@ export const resolveSnippet = (
     choices: Array<string> | null,
     transform: Transform | null
   ) => {
+    if (stops.length >= MAX_STOPS && number !== 0) {
+      order++
+      write()
+      return
+    }
     const stop = { number, from: text.length, to: 0, order: order++, within, choices, transform }
     stops.push(stop)
     write()
@@ -132,7 +149,8 @@ export const resolveSnippet = (
 
   const write = (list: ReadonlyArray<SnippetPart>, within: Array<number>, open: ReadonlyArray<number>) => {
     for (const part of list) {
-      if (order > MAX_STOPS) return
+      budget.writes--
+      if (isSpent()) return
       switch (part.kind) {
         case 'text':
           writeText(part.text)
@@ -162,7 +180,7 @@ export const resolveSnippet = (
           } else if (!value && part.parts) {
             write(part.parts, within, open)
           } else {
-            writeValue(part.transform ? transformed(value ?? '', part.transform) : (value ?? ''))
+            writeValue(part.transform ? transformed(value ?? '', part.transform, budget) : (value ?? ''))
           }
         }
       }
@@ -172,5 +190,5 @@ export const resolveSnippet = (
   survey(parts)
   write(parts, [], [])
   if (!stops.some(({ number }) => number === 0)) writeStop(0, () => {}, [], null, null)
-  return { text, stops }
+  return isSpent() ? null : { text, stops }
 }

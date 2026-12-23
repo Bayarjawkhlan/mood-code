@@ -14,15 +14,14 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
-import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field'
+import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field'
 import { Input } from '@/components/ui/input'
 import { KNOWN_LANGUAGES, languageName } from '../languages'
 import type { UserSnippet } from '../types'
-import { saveSnippet } from '../utils'
+import { saveSnippet, whyNotSaved } from '../utils'
 import { LanguagePicker } from './language-picker'
 
 type SnippetDialogProps = {
-  // null adds a new snippet.
   editing: UserSnippet | null
   open: boolean
   onOpenChange: (open: boolean) => void
@@ -70,7 +69,8 @@ const SnippetForm = ({ editing, onClose }: { editing: UserSnippet | null; onClos
   const [body, setBody] = useState(editing?.body ?? '')
 
   const prefixes = prefixesIn(prefix)
-  const canSave = prefixes.length > 0 && body.trim() !== ''
+  const problem = whyNotSaved({ id: editing?.id ?? null, body })
+  const canSave = prefixes.length > 0 && body.trim() !== '' && problem === null
 
   const handleSubmit = (event: FormEvent) => {
     event.preventDefault()
@@ -148,6 +148,7 @@ const SnippetForm = ({ editing, onClose }: { editing: UserSnippet | null; onClos
               extension={tabs}
             />
           </div>
+          {problem === null ? null : <FieldError className='text-xs'>{problem}</FieldError>}
           <FieldDescription className='text-xs'>
             <Trans>
               As in VS Code: <code>{stop}</code> is a place Tab goes to, <code>{placeholder}</code> one with a text,{' '}

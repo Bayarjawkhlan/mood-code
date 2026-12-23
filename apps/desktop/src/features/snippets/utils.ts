@@ -5,9 +5,10 @@ import { baseName } from '@/features/files/paths'
 import { PLAIN_FORMAT, textOf } from '@/features/files/text'
 import { applyWithUndo } from '@/features/settings/reset'
 import { useSettings } from '@/features/settings/store'
+import { formattingLocale } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import { KNOWN_LANGUAGES } from './languages'
-import { readSnippetFile, snippetFileText, withImported } from './library'
+import { MAX_BODY, MAX_SNIPPETS, readSnippetFile, snippetFileText, withImported } from './library'
 import type { SnippetFile } from './library'
 import type { UserSnippet } from './types'
 
@@ -15,7 +16,19 @@ const FILE_NAME = 'mood-code.code-snippets'
 
 const reasonOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
+const formatNumber = (value: number) => value.toLocaleString(formattingLocale())
+
 const ownSnippets = () => useSettings.getState().snippets
+
+// Settings read these limits again at the next start and would drop what is over them.
+export const whyNotSaved = ({ id, body }: Pick<UserSnippet, 'body'> & { id: string | null }) => {
+  const max = formatNumber(MAX_BODY)
+  const most = formatNumber(MAX_SNIPPETS)
+  if (body.length > MAX_BODY) return t`The text is too long: a snippet can have ${max} characters.`
+  const snippets = ownSnippets()
+  const isNew = !snippets.some((snippet) => snippet.id === id)
+  return isNew && snippets.length >= MAX_SNIPPETS ? t`You have ${most} snippets, which is the most there can be.` : null
+}
 
 export const saveSnippet = (snippet: UserSnippet) => {
   const snippets = ownSnippets()
@@ -40,6 +53,14 @@ const readFile = async (path: string): Promise<SnippetFile | null> => {
   }
 }
 
+const NAMES_SHOWN = 8
+
+const namesIn = (names: ReadonlyArray<string>) => {
+  const shown = names.slice(0, NAMES_SHOWN).join(', ')
+  const more = names.length - NAMES_SHOWN
+  return more > 0 ? t`${shown} and ${more} more` : shown
+}
+
 export const importSnippets = async () => {
   try {
     const paths = await open({
@@ -50,15 +71,27 @@ export const importSnippets = async () => {
     if (paths === null) return
     const files = (await Promise.all(paths.map(readFile))).filter((file) => file !== null)
     const imported = files.flatMap((file) => file.snippets)
-    const skipped = files.flatMap((file) => file.skipped).join(', ')
-    const description = skipped ? t`Left out, because they have no prefix or no text: ${skipped}` : undefined
+    const previous = ownSnippets()
+    const { snippets, left } = withImported(previous, imported)
+    const skipped = namesIn(files.flatMap((file) => file.skipped))
+    const tooLong = namesIn(files.flatMap((file) => file.tooLong))
+    const over = namesIn(left.map(({ name }) => name))
+    const max = formatNumber(MAX_BODY)
+    const most = formatNumber(MAX_SNIPPETS)
+    const description =
+      [
+        skipped && t`Left out, because they have no prefix or no text: ${skipped}`,
+        tooLong && t`Left out, because they are longer than ${max} characters: ${tooLong}`,
+        over && t`Left out, because there can be only ${most} snippets: ${over}`
+      ]
+        .filter(Boolean)
+        .join('. ') || undefined
     if (imported.length === 0) {
       if (files.length > 0) toast.info(t`No snippets found in it`, { description })
       return
     }
-    const count = imported.length
-    const previous = ownSnippets()
-    useSettings.getState().update({ snippets: withImported(previous, imported) })
+    const count = imported.length - left.length
+    useSettings.getState().update({ snippets })
     toast(plural(count, { one: '# snippet imported', other: '# snippets imported' }), {
       description,
       action: { label: t`Undo`, onClick: () => useSettings.getState().update({ snippets: previous }) }

@@ -614,6 +614,9 @@ Chromium runtimes. One Tauri app cuts that memory.
     from. A job without a change and without a reason for it does not pass.
   - **Tools for agents**: `job_update`, `job_hand_in`, `job_list` and `job_create`. A created job lands in Pending with
     its maker's name, at most 10 a turn. No tool starts, merges or deletes a job.
+  - **Jobs other people ask for**: a job added or changed in a bot's turn for someone else shows who asked and keeps their
+    access through every fix and review. Its check waits for the user's yes for each state of the files. Starting it by
+    hand offers to run it for them or as the user's own job.
   - **Break down…**: an agent that can only read turns a goal or a list into jobs with waves, done-when points and the
     files each will touch. They are a draft to edit; nothing is on the board before the user adds it.
   - **Overlaps**: a card names the other queued or running jobs that will change, or have changed, the same files.

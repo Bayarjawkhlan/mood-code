@@ -196,7 +196,7 @@ export const JobNotes = ({ job, view, isInRow }: JobItemProps & { isInRow?: bool
 
   const { source, change, phase } = job
   const isHandedIn = view.group === 'toReview' && phase.kind === 'handedIn'
-  const asker = view.group === 'finished' ? null : outsiderName(job)
+  const asker = view.group === 'finished' || view.reason?.kind === 'checkAsks' ? null : outsiderName(job)
   const maker = source?.kind === 'agent' && view.column === 'pending' && !isInRow ? source.title : null
   const hasChangedCheck = view.group !== 'finished' && (change?.inputs.length ?? 0) > 0
   const overlap = isInRow ? undefined : overlaps?.[0]
@@ -204,12 +204,12 @@ export const JobNotes = ({ job, view, isInRow }: JobItemProps & { isInRow?: bool
   return (
     <div
       className={cn(
-        'pointer-events-none flex min-w-0 text-[12px] leading-4 text-muted-foreground',
-        isInRow ? 'gap-2.5 whitespace-nowrap' : 'flex-col gap-0.5'
+        'pointer-events-none min-w-0 text-[12px] leading-4 text-muted-foreground',
+        isInRow ? 'truncate [&_span+span]:ml-2.5' : 'flex flex-col gap-0.5'
       )}
     >
       {isHandedIn ? (
-        <span className={cn('flex gap-x-2.5', !isInRow && 'flex-wrap')}>
+        <span className={isInRow ? 'contents' : 'flex flex-wrap gap-x-2.5'}>
           {resultLines(job).map(({ id, text, isProblem }) => (
             <span key={id} className={cn(isProblem ? 'text-warn' : isInRow && 'hidden @4xl:inline')}>
               {text}
@@ -227,7 +227,9 @@ export const JobNotes = ({ job, view, isInRow }: JobItemProps & { isInRow?: bool
           {overlapText(overlap)}
         </span>
       ) : null}
-      {asker === null ? null : <span className='wrap-anywhere text-fg2'>{t`Asked for by ${asker}`}</span>}
+      {asker === null ? null : (
+        <span className={cn('text-fg2', !isInRow && 'wrap-anywhere')}>{t`Asked for by ${asker}`}</span>
+      )}
       {maker === null ? null : (
         <span className='line-clamp-2 wrap-anywhere'>{t`Added by the agent of “${maker}”`}</span>
       )}

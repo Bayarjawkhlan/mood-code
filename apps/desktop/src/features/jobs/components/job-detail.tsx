@@ -98,7 +98,7 @@ export const JobDetail = ({ job, view, now }: JobDetailProps) => {
             </span>
           )}
         </p>
-        <AskerLine job={job} />
+        <AskerLine job={job} isAsking={view.reason?.kind === 'checkAsks'} />
         <DetailActions job={job} view={view} />
       </header>
       <div className='flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 py-4 text-[13px] select-text'>
@@ -280,7 +280,7 @@ const TouchesPart = ({ job: { touches } }: { job: Job }) => {
   )
 }
 
-const AskerLine = ({ job }: { job: Job }) => {
+const AskerLine = ({ job, isAsking }: { job: Job; isAsking: boolean }) => {
   const request = outsiderOf(job)
   if (!request) return null
   const name = askerName(request)
@@ -290,7 +290,7 @@ const AskerLine = ({ job }: { job: Job }) => {
       <Trans>
         {name} asked for this job. Its agent works for them with “{level}” at most.
       </Trans>{' '}
-      {needsYesToCheck(job) ? <Trans>The check waits for your yes.</Trans> : null}{' '}
+      {needsYesToCheck(job) && !isAsking ? <Trans>The check waits for your yes.</Trans> : null}{' '}
       {request.url === null ? null : <MarkdownLink href={request.url}>{request.reference ?? request.url}</MarkdownLink>}
     </p>
   )

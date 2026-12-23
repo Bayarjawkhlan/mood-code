@@ -3248,7 +3248,7 @@ msgstr "Kopie zu Offen hinzugefügt"
 msgid "Added after the program on every run. Quote an argument that has spaces."
 msgstr "Wird bei jedem Start hinter dem Programm angehängt. Argumente mit Leerzeichen in Anführungszeichen setzen."
 
-#: src/features/jobs/components/job-card.tsx:232
+#: src/features/jobs/components/job-card.tsx:234
 msgid "Added by the agent of “{maker}”"
 msgstr "Vom Agenten von „{maker}“ hinzugefügt"
 
@@ -3979,7 +3979,7 @@ msgstr "Nachfragen"
 msgid "Ask this: what happens to files that only the old parser accepts?"
 msgstr "Frag das: Was passiert mit Dateien, die nur der alte Parser annimmt?"
 
-#: src/features/jobs/components/job-card.tsx:230
+#: src/features/jobs/components/job-card.tsx:231
 msgid "Asked for by {asker}"
 msgstr "Von {asker} gewünscht"
 

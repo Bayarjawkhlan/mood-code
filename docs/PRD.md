@@ -593,9 +593,11 @@ Chromium runtimes. One Tauri app cuts that memory.
     certain jobs, or at a time; to Implementing starts it or
     goes on; back to Waiting pauses it and keeps its work. Stopping a running job always asks, and throwing its work
     away names the files that would be lost. A move never commits, merges, pushes or answers a question. Moves that
-    stopped nothing have Undo.
+    stopped nothing have Undo. Closing the question without an answer leaves the job where it was. A job starts from the
+    local branch when that has commits the remote lacks.
   - **Start jobs…**: a sheet that queues several cards at once, side by side or in waves of a chosen size, now or at a
-    time. It says how many run at once and names what would hold them up. Cards are picked with ⌘-click, Shift-click or
+    time. It says how many run at once and names what would hold them up. What it offers to change on the way (collect on
+    a landing branch, let jobs start, Auto) happens only with Start. Cards are picked with ⌘-click, Shift-click or
     X, or all of Pending is taken.
   - **Waves** count per project. A new job joins the wave that is open; the next one starts when every job of the earlier one is finished by the user. A job
     that failed or was stopped holds back the ones that need it, with **Go on without it**.
@@ -616,14 +618,16 @@ Chromium runtimes. One Tauri app cuts that memory.
     environment and its whole process group is stopped with it. The card says when a job changed scripts, settings or
     tests the check depends on; without a review such a job needs the user. With no command it says Not checked.
   - **Review**: a new thread, on another provider when there is one, reads the job, the diff and the done-when list. It
-    has no way to write, so only Claude Code, Codex and Ollama can review. It never sees the builder's chat. When the
+    has no way to write, so only Claude Code, Codex and Ollama can review. The account that built the job can always
+    review it; when nobody can, the card names the accounts to sign in to and offers Take it unreviewed. It never sees the builder's chat. When the
     files keep changing, three reviews in a row are the most; then the job needs the user.
   - **Fix**: a failed check and serious findings go back to the agent, at most two times each, then the job needs the
     user, who can check again, ask for changes or take it as it is. Results count only for the commit they were made
     from; work left without a commit is committed at hand-in or goes back. A job without a change and without a reason
     for it does not pass.
   - **Tools for agents**: `job_update`, `job_hand_in`, `job_list` and `job_create`. A created job lands in Pending with
-    its maker's name, at most 10 a turn. No tool starts, merges or deletes a job.
+    its maker's name, at most 10 a turn. No tool starts, merges or deletes a job. Claude Code has the tools a job needs
+    to hand in, report, review and plan from the start and does not have to search for them.
   - **Jobs other people ask for**: a job added or changed in a bot's turn for someone else shows who asked and keeps their
     access through every fix and review. Its check waits for the user's yes for each state of the files. Starting it by
     hand offers to run it for them or as the user's own job.
@@ -647,7 +651,8 @@ Chromium runtimes. One Tauri app cuts that memory.
     is set up to refuse a push from the job's own repository until the job is finished; a repository its tests make may
     push to a folder on this Mac. That is a guard against habit and no lock: `gh` and OpenCode
     are not covered.
-  - **Limits**: time (3 hours by default), tokens and cost per job. At one of them the agent stops, its work is kept and
+  - **Limits**: time (3 hours by default), tokens and cost per job. Time is the time its agent worked: waiting for an
+    answer or an approval counts nowhere. At one of them the agent stops, its work is kept and
     the job needs the user. The factory starts nothing new on an account that has used 85 % of its usage window
     (adjustable) and goes on after the reset.
   - **While you were away**: after an hour without a hand on the jobs page it opens with what is ready, what needs the
@@ -656,8 +661,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   - **Keep awake**: a switch in the header, the same setting as in the activity monitor. It also holds the Mac awake for
     jobs planned within 12 hours, and the header says when the Mac runs on battery. Wherever a later start is picked while
     it is off, a line says so with a button to turn it on. Nothing turns it on by itself. In the same places a line says when the
-    agent may stop to ask before a command, and offers Auto for that job.
-  - **How the jobs went**: finished per week, the share that passed first time, time and cost, by recipe and agent.
+    agent may stop to ask before a command, and offers Auto for that job. The answer is kept for the next jobs of that
+    project until the app quits, and a planned card says when its agent may stop to ask.
+  - **How the jobs went**: finished per week, the share that passed first time, working time and cost, by recipe and agent.
   - **From issues**: pick issues in the Issues dialog, or from the board's menu, to add them as jobs. The automation
     template **Fill the board from new issues** has an agent write them.
   - Without Git a job works in the project folder, one at a time. **Show every thread** also lists threads that are not

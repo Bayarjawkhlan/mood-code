@@ -95,8 +95,6 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
   Settings a server needs come from Rust with its start and answer `workspace/configuration`. Hover, diagnostics,
   definition, completions and signature help (spec `desktop/0065`) are our own extensions; buffers report open, edit,
   save and close there.
-- A change a language server wants goes through `applyServerEdit` (`language-server/apply.ts`), never to a file directly:
-  Rust checks and plans it (`edits_prepare`), the Search tab shows it, and `edits_apply` writes it with one undo. Only
-  an edit of the current file alone goes straight into its editor. A `workspace/applyEdit` nobody asked for is refused.
-- What follows the cursor or the view (marks, hints, colors, the light bulb) asks through `createAsker`: a key press only
-  sets a timer.
+- The way of a language server's change: `language-server/apply.ts`, `edits_prepare` in Rust, the Search tab's preview
+  (`search/changes.ts`), `edits_apply` with its undo. The timer behind marks, hints, colors and the light bulb is in
+  `language-server/asker.ts`; the question about imports is in `files/import-moves.ts`.

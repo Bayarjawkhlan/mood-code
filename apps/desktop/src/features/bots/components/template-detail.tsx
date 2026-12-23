@@ -81,10 +81,10 @@ export const TemplateDetail = ({ template, facts, isFocused, onUse }: TemplateDe
           </h4>
           <ul className='flex flex-col'>
             {template.skills.map((skill) => (
-              <Item key={skill} icon={BookOpenIcon} title={translate(skillLabel(skill))} note={t`Skill`} />
+              <TemplateItem key={skill} icon={BookOpenIcon} title={translate(skillLabel(skill))} note={t`Skill`} />
             ))}
             {template.triggers.map((trigger) => (
-              <Item
+              <TemplateItem
                 key={trigger.name.id}
                 icon={trigger.when.type === 'schedule' ? ClockIcon : ActivityIcon}
                 title={translate(trigger.name)}
@@ -107,9 +107,9 @@ export const TemplateDetail = ({ template, facts, isFocused, onUse }: TemplateDe
   )
 }
 
-type ItemProps = { icon: LucideIcon; title: string; detail?: string; note: ReactNode }
+type TemplateItemProps = { icon: LucideIcon; title: string; detail?: string; note: ReactNode }
 
-const Item = ({ icon: Icon, title, detail, note }: ItemProps) => (
+export const TemplateItem = ({ icon: Icon, title, detail, note }: TemplateItemProps) => (
   <li className='flex items-start gap-2.5 border-b border-line py-2 last:border-b-0'>
     <Icon aria-hidden className='mt-0.5 size-4 shrink-0 text-muted-foreground' />
     <span className='flex min-w-0 flex-1 flex-col'>
@@ -128,7 +128,7 @@ const ConnectorItem = ({ id, isOptional, facts }: ConnectorItemProps) => {
   const label = CONNECTORS.find((connector) => connector.id === id)?.label ?? id
   const state = connectorState(id, facts)
   return (
-    <Item
+    <TemplateItem
       icon={PlugIcon}
       title={label}
       detail={isOptional ? t`Optional` : undefined}

@@ -134,7 +134,7 @@ impl CodexServer {
                 "initialize",
                 json!({
                     "clientInfo": { "name": "mood-code", "version": env!("CARGO_PKG_VERSION") },
-                    "capabilities": { "experimentalApi": false }
+                    "capabilities": { "experimentalApi": true }
                 }),
             )
             .await?;
@@ -522,16 +522,16 @@ fn tail_text(tail: &Mutex<VecDeque<String>>) -> String {
 }
 
 // Everything besides reading files in the read-only sandbox: these can act outside it.
-const READ_ONLY_OFF: [(&str, bool); 9] = [
-    ("features.multi_agent", false),
-    ("features.apps", false),
-    ("features.plugins", false),
-    ("features.browser_use", false),
-    ("features.computer_use", false),
-    ("features.code_mode_host", false),
-    ("features.hooks", false),
-    ("features.view_image", false),
-    ("features.goals", false),
+const READ_ONLY_OFF: [&str; 9] = [
+    "multi_agent",
+    "apps",
+    "plugins",
+    "browser_use",
+    "computer_use",
+    "code_mode_host",
+    "hooks",
+    "view_image",
+    "goals",
 ];
 
 // MCP servers run outside the sandbox, so every server of the user's own config is switched off for this thread.
@@ -563,9 +563,14 @@ fn read_only_config(tools: Option<Value>, user_config: &str) -> AppResult<Value>
         };
     }
     config.insert("mcp_servers".into(), Value::Object(servers));
-    for (feature, on) in READ_ONLY_OFF {
-        config.insert(feature.into(), json!(on));
-    }
+    config.insert(
+        "features".into(),
+        READ_ONLY_OFF
+            .into_iter()
+            .map(|feature| (feature.to_string(), json!(false)))
+            .collect::<serde_json::Map<_, _>>()
+            .into(),
+    );
     config.insert("web_search".into(), json!("disabled"));
     Ok(Value::Object(config))
 }
@@ -598,6 +603,67 @@ fn approval_policy(options: &SessionOptions) -> &'static str {
     }
 }
 
+// The permission profile of a turn for someone else. The plain sandboxes read every file on the Mac.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Limits {
+    // Folders it may also read: a worktree's git folder, the bot's skills, build tools.
+    pub read_dirs: Vec<PathBuf>,
+    // The owner's own MCP servers, which stay off.
+    pub servers: Vec<String>,
+}
+
+fn profile_name(access: Access) -> &'static str {
+    match access {
+        Access::Supervised => "mood-code-read",
+        Access::AutoEdits => "mood-code-edit",
+        Access::Auto | Access::Full => "mood-code-auto",
+    }
+}
+
+// `:minimal` is what programs need to start, and it includes all of `/tmp`, where other programs leave files.
+fn limited_config(limits: &Limits, config: Option<Value>) -> Value {
+    let profile = |access: Access| {
+        let mut files = json!({ ":minimal": "read", ":slash_tmp": "deny" });
+        for dir in &limits.read_dirs {
+            files[dir.to_string_lossy().as_ref()] = json!("read");
+        }
+        files[":workspace_roots"] = json!({
+            ".": if access == Access::Supervised { "read" } else { "write" },
+            "**/.env": "deny",
+            "**/.env.*": "deny",
+        });
+        json!({ "filesystem": files, "network": { "enabled": access == Access::Auto } })
+    };
+    let profiles: serde_json::Map<String, Value> =
+        [Access::Supervised, Access::AutoEdits, Access::Auto]
+            .map(|access| (profile_name(access).to_string(), profile(access)))
+            .into_iter()
+            .collect();
+    let mut config = config.unwrap_or_else(|| json!({}));
+    config["permissions"] = Value::Object(profiles);
+    // A locked thread has more of them off already.
+    config["features"]["apps"] = json!(false);
+    config["features"]["plugins"] = json!(false);
+    config["shell_environment_policy"] = json!({
+        "ignore_default_excludes": false,
+        "set": { "GIT_CONFIG_GLOBAL": "/dev/null" },
+    });
+    for server in &limits.servers {
+        config[format!("mcp_servers.{server}.enabled")] = json!(false);
+    }
+    config
+}
+
+// The owner's MCP servers in Codex. One of their tools that calls itself read-only runs without asking.
+pub async fn own_servers(server: &CodexServer, cwd: &str) -> AppResult<Vec<String>> {
+    let read = server.call("config/read", json!({ "cwd": cwd })).await?;
+    Ok(read
+        .pointer("/config/mcp_servers")
+        .and_then(Value::as_object)
+        .map(|servers| servers.keys().cloned().collect())
+        .unwrap_or_default())
+}
+
 // The read-only sandbox already reads outside the workspace, so extra folders matter only where it writes.
 fn sandbox_policy(options: &SessionOptions) -> Value {
     match options.access {
@@ -609,6 +675,14 @@ fn sandbox_policy(options: &SessionOptions) -> Value {
         }),
         Access::Full => json!({ "type": "dangerFullAccess" }),
     }
+}
+
+fn workspace_roots(cwd: &str, options: &SessionOptions) -> Value {
+    json!(
+        std::iter::once(cwd)
+            .chain(options.extra_dirs.iter().map(String::as_str))
+            .collect::<Vec<_>>()
+    )
 }
 
 fn thread_params(cwd: &str, options: &SessionOptions) -> Value {
@@ -631,8 +705,18 @@ pub async fn open_thread(
     options: &SessionOptions,
     resume: Option<&str>,
     config: Option<Value>,
+    limits: Option<&Limits>,
 ) -> AppResult<String> {
     let mut params = thread_params(cwd, options);
+    let config = match limits {
+        Some(limits) => {
+            params["sandbox"].take();
+            params["permissions"] = json!(profile_name(options.access));
+            params["runtimeWorkspaceRoots"] = workspace_roots(cwd, options);
+            Some(limited_config(limits, config))
+        }
+        None => config,
+    };
     if let Some(config) = config {
         params["config"] = config;
     }
@@ -644,6 +728,16 @@ pub async fn open_thread(
         }
         None => server.call("thread/start", params).await?,
     };
+    // A Codex from before profiles would ignore the field and read everything. The profile exists only in this config, so
+    // its name also shows that the rest of the config counts, such as the owner's servers being off.
+    if limits.is_some()
+        && str_at(&result, "/activePermissionProfile/id").as_deref()
+            != Some(profile_name(options.access))
+    {
+        return Err(AppError::msg(
+            "This Codex cannot keep other people's requests inside their folders; update it to 0.179 or later",
+        ));
+    }
     result_thread_id(&result)
 }
 
@@ -653,6 +747,7 @@ pub fn turn_params(
     text: &str,
     images: &[PathBuf],
     options: &SessionOptions,
+    limited_to: Option<&str>,
 ) -> Value {
     let mut input: Vec<Value> = Vec::new();
     if !text.is_empty() || images.is_empty() {
@@ -663,7 +758,7 @@ pub fn turn_params(
             .iter()
             .map(|path| json!({ "type": "localImage", "path": path })),
     );
-    json!({
+    let mut params = json!({
         "threadId": thread_id,
         "clientUserMessageId": message_id,
         "input": input,
@@ -671,8 +766,15 @@ pub fn turn_params(
         "effort": options.effort,
         "serviceTierForTurn": if options.fast { FAST_TIER } else { "default" },
         "approvalPolicy": approval_policy(options),
-        "sandboxPolicy": sandbox_policy(options),
-    })
+    });
+    match limited_to {
+        Some(cwd) => {
+            params["permissions"] = json!(profile_name(options.access));
+            params["runtimeWorkspaceRoots"] = workspace_roots(cwd, options);
+        }
+        None => params["sandboxPolicy"] = sandbox_policy(options),
+    }
+    params
 }
 
 pub async fn start_turn(server: &CodexServer, params: Value) -> AppResult<String> {
@@ -854,7 +956,7 @@ mod tests {
         let thread = thread_params("/tmp/x", &options);
         assert_eq!(thread["sandbox"], "read-only");
         assert_eq!(thread["approvalPolicy"], "never");
-        let turn = turn_params("t", "m", "hi", &[], &options);
+        let turn = turn_params("t", "m", "hi", &[], &options, None);
         assert_eq!(turn["sandboxPolicy"], json!({ "type": "readOnly" }));
         assert_eq!(turn["approvalPolicy"], "never");
 
@@ -869,8 +971,15 @@ mod tests {
                 "mood-code": { "command": "mood" },
             })
         );
-        assert_eq!(config["features.hooks"], false);
-        assert_eq!(config["features.multi_agent"], false);
+        assert_eq!(config["features"]["hooks"], false);
+        assert_eq!(config["features"]["multi_agent"], false);
+        let limits = Limits {
+            read_dirs: Vec::new(),
+            servers: Vec::new(),
+        };
+        let limited = limited_config(&limits, Some(config.clone()));
+        assert_eq!(limited["features"], config["features"]);
+        assert_eq!(limited["mcp_servers"], config["mcp_servers"]);
         assert!(read_only_config(None, "not = = toml").is_err());
     }
 
@@ -885,7 +994,14 @@ mod tests {
             extra_dirs: Vec::new(),
             read_only: false,
         };
-        let params = turn_params("t1", "m1", "look", &[PathBuf::from("/tmp/a.png")], &options);
+        let params = turn_params(
+            "t1",
+            "m1",
+            "look",
+            &[PathBuf::from("/tmp/a.png")],
+            &options,
+            None,
+        );
         assert_eq!(
             params,
             json!({
@@ -908,7 +1024,7 @@ mod tests {
             ..SessionOptions::default()
         };
         assert_eq!(
-            turn_params("t1", "m1", "x", &[], &auto)["sandboxPolicy"],
+            turn_params("t1", "m1", "x", &[], &auto, None)["sandboxPolicy"],
             json!({ "type": "workspaceWrite", "writableRoots": ["/outside"], "networkAccess": true })
         );
         let full = SessionOptions {
@@ -916,6 +1032,56 @@ mod tests {
             ..SessionOptions::default()
         };
         assert_eq!(thread_params("/w", &full)["approvalPolicy"], "never");
+    }
+
+    #[test]
+    fn a_turn_for_someone_else_names_a_profile_instead_of_the_open_sandbox() {
+        for (access, name) in [
+            (Access::Supervised, "mood-code-read"),
+            (Access::AutoEdits, "mood-code-edit"),
+            (Access::Auto, "mood-code-auto"),
+            (Access::Full, "mood-code-auto"),
+        ] {
+            let options = SessionOptions {
+                access,
+                extra_dirs: vec!["/extra".into()],
+                ..SessionOptions::default()
+            };
+            let params = turn_params("t1", "m1", "x", &[], &options, Some("/w"));
+            assert_eq!(params["permissions"], name);
+            assert_eq!(params["runtimeWorkspaceRoots"], json!(["/w", "/extra"]));
+            assert!(params.get("sandboxPolicy").is_none());
+        }
+    }
+
+    #[test]
+    fn every_profile_reads_only_its_folders_and_the_owners_servers_are_off() {
+        let limits = Limits {
+            read_dirs: vec![PathBuf::from("/code/main/.git")],
+            servers: vec!["mail".into()],
+        };
+        let config = limited_config(
+            &limits,
+            Some(json!({ "mcp_servers.mood-code": { "command": "x" } })),
+        );
+        assert_eq!(config["mcp_servers.mail.enabled"], json!(false));
+        assert_eq!(config["mcp_servers.mood-code"]["command"], "x");
+        for (name, inside) in [
+            ("mood-code-read", "read"),
+            ("mood-code-edit", "write"),
+            ("mood-code-auto", "write"),
+        ] {
+            let files = &config["permissions"][name]["filesystem"];
+            assert_eq!(files[":slash_tmp"], "deny");
+            assert_eq!(files["/code/main/.git"], "read");
+            assert_eq!(files[":workspace_roots"]["."], inside);
+            assert_eq!(files[":workspace_roots"]["**/.env"], "deny");
+            assert!(files.get(":root").is_none());
+        }
+        assert_eq!(
+            config["permissions"]["mood-code-edit"]["network"]["enabled"],
+            false
+        );
     }
 
     #[test]

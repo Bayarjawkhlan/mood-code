@@ -1,7 +1,9 @@
+import { isFromOutside, worksFor } from '@/features/bots/caps'
 import { onJobTool } from '@/features/orchestration/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
 import type { JobToolName, ThreadToolReply } from '@/lib/ipc'
+import { isAskedBy, touchedBy } from './asker'
 import { takePlan } from './breakdown'
 import { AGENT_JOBS_PENDING, AGENT_JOBS_PER_TURN, DEFAULT_RECIPE } from './constants'
 import { waitsForPlan } from './engine'
@@ -43,7 +45,9 @@ const handIn = (caller: Thread, args: Args): ThreadToolReply => {
   const now = Date.now()
   const read = readHandInArgs(args, job.doneWhen, now)
   if ('refusal' in read) return refusal(read.refusal)
-  change(job.id, (current) => withEvent({ ...current, handIn: read.handIn }, 'handedIn', now))
+  change(job.id, (current) =>
+    touchedBy(withEvent({ ...current, handIn: read.handIn }, 'handedIn', now), worksFor(caller))
+  )
   refreshNow()
   return said(
     'Handed in. End your turn now with a short last message. Mood Code looks at the change next and comes back to you if something is wrong. Do not merge or push.'
@@ -68,6 +72,7 @@ const update = (caller: Thread, args: Args): ThreadToolReply => {
   if (stage === null && text === '' && plan === '')
     return refusal('job_update needs a stage ("plan" or "build"), a note or a plan.')
   const isHeld = waitsForPlan(job, recipeOf(job, store().recipes))
+  change(job.id, (current) => touchedBy(current, worksFor(caller)))
   if (stage === 'build' && plan === '' && isHeld)
     return refusal('The owner has not said yes to your plan yet. Change no file and end your turn.')
   if (stage !== null || text !== '')
@@ -103,7 +108,13 @@ const list = (caller: Thread): ThreadToolReply => {
   const projectId = projectIdOf(caller)
   if (projectId === null) return refusal(NO_PROJECT)
   const { jobs, views } = store()
-  const open = jobs.filter((job) => job.projectId === projectId && views.get(job.id)?.group !== 'finished')
+  const turn = worksFor(caller)
+  const open = jobs.filter(
+    (job) =>
+      job.projectId === projectId &&
+      views.get(job.id)?.group !== 'finished' &&
+      (!isFromOutside(turn) || isAskedBy(job, turn))
+  )
   const rows = open.slice(0, MAX_LISTED).map((job) => {
     const view = views.get(job.id)
     return JSON.stringify({
@@ -153,7 +164,8 @@ const create = (caller: Thread, args: Args): ThreadToolReply => {
   const pending = jobs.filter(
     (job) => job.projectId === projectId && job.source?.kind === 'agent' && views.get(job.id)?.column === 'pending'
   )
-  if (pending.some((job) => job.title === told.title))
+  const asked = worksFor(caller)
+  if (pending.some((job) => job.title === told.title && isAskedBy(job, asked)))
     return refusal(`A job “${told.title}” is in Pending already, so it was not added again.`)
   if (pending.length >= AGENT_JOBS_PENDING)
     return refusal('Pending already holds many jobs made by agents. The user has to look at those first.')
@@ -172,6 +184,7 @@ const create = (caller: Thread, args: Args): ThreadToolReply => {
       recipe: DEFAULT_RECIPE,
       choice: null,
       source: { kind: 'agent', threadId: caller.id, title: caller.title },
+      request: asked.request ?? null,
       touches: told.files
     }
   ])

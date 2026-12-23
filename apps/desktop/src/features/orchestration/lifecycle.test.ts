@@ -123,7 +123,7 @@ describe('autoCloseAt', () => {
 
   it('never closes while something keeps it open', () => {
     expect(closeAt({ turnStartedAt: T0 })).toBeNull()
-    expect(closeAt({ queue: [{ id: 'q', text: 'x', images: [] }] })).toBeNull()
+    expect(closeAt({ queue: [{ id: 'q', text: 'x', images: [], by: 'owner' }] })).toBeNull()
     expect(closeAt({}, { hasOpenRequest: true, heldAt: 0 })).toBeNull()
     expect(closeAt({ parent: link({ keepOpen: true }) })).toBeNull()
     expect(closeAt({ pinnedAt: T0 })).toBeNull()

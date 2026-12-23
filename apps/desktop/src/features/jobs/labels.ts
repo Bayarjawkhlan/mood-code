@@ -1,9 +1,15 @@
 import { plural, t } from '@lingui/core/macro'
+import { ACCESS_OPTIONS } from '@/features/settings/constants'
 import { formatDuration } from '@/features/workspace/utils'
 import { CLOCK, WEEKDAY_DAY, formatClock, formatDate, isSameDay } from '@/lib/dates'
+import { translate } from '@/lib/i18n'
+import type { Access } from '@/lib/ipc'
 import type { FactoryState, StartWarning } from './engine'
 import type { Overlap } from './overlaps'
 import type { Job, JobEvent, JobGroup, JobReason, JobView } from './types'
+
+export const accessLabel = (access: Access) =>
+  translate((ACCESS_OPTIONS.find(({ id }) => id === access) ?? ACCESS_OPTIONS[0]).label)
 
 const DAY_MS = 24 * 60 * 60 * 1000
 
@@ -65,6 +71,7 @@ type GateReason = Extract<
       | 'lookingAtChanges'
       | 'checking'
       | 'checkWaits'
+      | 'checkAsks'
       | 'reviewing'
       | 'reviewWaits'
       | 'planReady'
@@ -110,6 +117,10 @@ const gateLabel = (reason: GateReason, now: number): string => {
         one: 'Waits for the check that runs now',
         other: 'Waits for one of # checks to end'
       })
+    case 'checkAsks': {
+      const { by } = reason
+      return t`${by} asked for this, so the check waits for your yes`
+    }
     case 'reviewing': {
       const { by } = reason
       return by === '' ? t`Starting a review…` : t`${by} reviews it`
@@ -245,6 +256,13 @@ export const reasonLabel = (reason: JobReason, now: number): string => {
 
 export const warningLabel = (warning: StartWarning) => {
   switch (warning.kind) {
+    case 'asker': {
+      const { name, access, isLimited } = warning
+      const level = accessLabel(access)
+      if (!isLimited)
+        return t`${name} asked for this job. Started for them, its agent may use at most “${level}”. As your own job it gets your access.`
+      return t`${name} asked for this job. Started for them, its agent may use at most “${level}” and reads only this project. As your own job it gets your access.`
+    }
     case 'noProject':
       return t`Its project was removed. Give the job another one first.`
     case 'folderBusy': {

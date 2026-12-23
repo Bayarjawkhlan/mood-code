@@ -22,12 +22,15 @@ describe('pendingDelivery', () => {
       aQuestion('q2', 'c', { answer: { text: 'x', by: 'user' } }),
       aQuestion('q3', 'c', { closed: true })
     ]
-    const { ids, texts } = pendingDelivery(items)
-    expect(ids).toEqual(['r-a', 'q1'])
-    expect(texts[0]).toBe('Result of a')
-    expect(texts[1]).toContain('- 3000')
-    expect(texts[1]).toContain('questionId q1')
-    expect(pendingDelivery(markSent(items, new Set(ids), T0)).ids).toEqual([])
+    const pending = pendingDelivery(items)
+    expect(pending.map(({ id, senderId }) => [id, senderId])).toEqual([
+      ['r-a', 'a'],
+      ['q1', 'c']
+    ])
+    expect(pending[0]?.text).toBe('Result of a')
+    expect(pending[1]?.text).toContain('- 3000')
+    expect(pending[1]?.text).toContain('questionId q1')
+    expect(pendingDelivery(markSent(items, new Set(['r-a', 'q1']), T0))).toEqual([])
   })
 
   it('goes with the next prompt after a failed or stopped turn, but not with a slash command', () => {
@@ -85,17 +88,20 @@ describe('requesterOf', () => {
 
   it('is the person behind a bot request, on the chat and on its workers', () => {
     expect(requesterOf(aThread('c', { items: [aPrompt('x', { request })] }))).toBe('octocat')
-    expect(requesterOf(aThread('c', { items: [aPrompt('x', { request }), aPrompt('w', { wake: true })] }))).toBe(
-      'octocat'
-    )
+    expect(
+      requesterOf(aThread('c', { items: [aPrompt('x', { request }), aPrompt('w', { wake: true, request })] }))
+    ).toBe('octocat')
     const bot = { botId: 'b', role: 'worker' as const, source: 'trigger' as const, requester: 'Weekday triage' }
     expect(requesterOf(aThread('w', { bot }))).toBe('Weekday triage')
   })
 
   it('is nobody when the owner asked', () => {
     expect(requesterOf(aThread('c', { items: [aPrompt('x')] }))).toBeNull()
+  })
+
+  it('is the account when a comment came from the owner’s, which an agent can write from too', () => {
     const own = { ...request, asker: 'owner' as const }
-    expect(requesterOf(aThread('c', { items: [aPrompt('x', { request: own })] }))).toBeNull()
+    expect(requesterOf(aThread('c', { items: [aPrompt('x', { request: own })] }))).toBe('octocat')
   })
 })
 

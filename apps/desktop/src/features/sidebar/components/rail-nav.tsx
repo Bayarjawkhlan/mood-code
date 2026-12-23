@@ -11,6 +11,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useHub } from '@/features/agent-hub/store'
 import { loadSync } from '@/features/agent-hub/utils'
+import { isOnBotPage } from '@/features/bots/chats'
 import { inboxCount } from '@/features/inbox/sections'
 import { useInbox } from '@/features/inbox/utils'
 import { useJobs } from '@/features/jobs/store'
@@ -313,7 +314,7 @@ const ThreadsCount = ({ now }: { now: number }) => {
         (thread) =>
           thread.schedule === undefined &&
           thread.helper === undefined &&
-          thread.bot?.role !== 'chat' &&
+          !isOnBotPage(thread) &&
           threadBucket(thread, now) === 'active'
       ).length
   )

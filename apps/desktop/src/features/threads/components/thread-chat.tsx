@@ -9,6 +9,7 @@ import { useCapabilities, useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { useNewThread } from '@/features/new-thread/store'
 import { AutoCloseNotice } from '@/features/orchestration/components/auto-close'
+import { HeldReports } from '@/features/orchestration/components/held-reports'
 import { SubThreadDock } from '@/features/orchestration/components/sub-thread-dock'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
@@ -217,6 +218,7 @@ export const ThreadChat = ({
           <ParkedNotice threadId={threadId} />
           {isRemote ? null : <AutoCloseNotice threadId={threadId} />}
           {isRemote ? null : <SubThreadDock threadId={threadId} />}
+          {isRemote ? null : <HeldReports threadId={threadId} />}
           <PromptQueue
             queue={queue}
             isRunning={isRunning}

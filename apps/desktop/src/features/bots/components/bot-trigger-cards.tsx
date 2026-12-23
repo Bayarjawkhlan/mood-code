@@ -51,6 +51,8 @@ export const BotTriggerCards = () => {
                       <Trans>
                         {botName} · {when}
                       </Trans>
+                    ) : trigger.proposal ? (
+                      <Trans>{botName} · Waits for your approval</Trans>
                     ) : (
                       <Trans>{botName} · Paused</Trans>
                     )}

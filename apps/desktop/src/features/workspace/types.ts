@@ -77,19 +77,28 @@ export type PromptRequest = {
   source: BotSource
   requestId: string | null
   requester: string | null
-  asker: 'owner' | 'asker' | null
-  access: Access | null
+  // `ownEvent`: something the owner did on GitHub, such as a push, set off a trigger.
+  asker: 'owner' | 'ownEvent' | 'asker' | null
+  access: Access
   reference: string | null
   url: string | null
   text: string | null
   trigger: string | null
   reply: boolean
+  // The trigger run that sent it, which ends with this prompt's turn.
+  runId?: string
 }
 
 // Another thread's agent wrote the prompt: a sub-thread's task, a message between threads, or a hand-off.
 export type PromptSender = { kind: 'task' | 'message' | 'handoff'; threadId: string; title: string }
 
-export type Prompt = { text: string; images: Array<PromptImage>; request?: PromptRequest; from?: PromptSender }
+type PromptBody = { text: string; images: Array<PromptImage>; from?: PromptSender }
+
+// Who a turn works for: the owner, or a request with the most access it gives. Every turn that starts says it, so one
+// that cannot tell gets the lowest access instead of the owner's.
+export type WorksFor = { by: 'owner'; request?: undefined } | { by?: undefined; request: PromptRequest }
+
+export type Prompt = PromptBody & WorksFor
 
 // `taken` is a file checkpoint from before turn snapshots, kept so older prompts can still be restored.
 export type FileSnapshot =
@@ -100,7 +109,10 @@ export type FileSnapshot =
 
 // `messageId` is what the CLI knows the prompt by (rewind and fork point at it); null for prompts sent before
 // long-lived CLI sessions.
-export type UserItem = Prompt & {
+// `by` and `request` are both missing on prompts saved before turns said who they work for.
+export type UserItem = PromptBody & {
+  by?: 'owner'
+  request?: PromptRequest
   id: string
   kind: 'user'
   messageId: string | null
@@ -162,7 +174,10 @@ export type ChatItem =
   // `answers` is null when the questions went unanswered.
   | { id: string; kind: 'questions'; questions: Array<AnsweredQuestion>; answers: Array<string> | null }
   // A hand-off waiting to be sent; `sendAt` is set when nobody was watching and it sends on its own.
-  | { id: string; kind: 'handoff'; text: string; target: string; sendAt: number | null }
+  | ({ id: string; kind: 'handoff'; text: string; target: string; sendAt: number | null } & Pick<
+      UserItem,
+      'by' | 'request'
+    >)
   | ThreadResultItem
   | ThreadQuestionItem
   | ThreadHandoffItem
@@ -217,7 +232,7 @@ export type AutomationProposalItem = {
   name: string
   sentence: string
   // `isExact` shows the text as it is, with hidden characters marked.
-  details: Array<{ label: string; text: string; isRisky?: true; isExact?: true }>
+  details: Array<{ label: string; text: string; isRisky?: true; isExact?: true; isLong?: true }>
   status: 'asking' | 'allowed' | 'declined' | 'expired'
   scheduleId: string | null
 }
@@ -264,10 +279,12 @@ export type ScheduleLink = { scheduleId: string; role: 'run' | 'improve' }
 
 export type ThreadHelper = { role: 'review' | 'plan'; jobId: string | null }
 
-// A bot's chat is hidden from the rail and tabs like a schedule run; a worker is a sub-thread of that chat and keeps
-// the channel and person its request came from (`requester` null is the owner).
+// A bot's chats are hidden from the rail and tabs like a schedule run; a worker is a sub-thread of one and keeps the
+// channel and person its request came from (`requester` null is the owner). `side` is any chat but the Home chat, and
+// `about` the issue, pull request or repository it is for. A `look` is the read-only turn of a look around.
 export type ThreadBot =
-  | { botId: string; role: 'chat' }
+  | { botId: string; role: 'chat'; side?: true; about?: string }
+  | { botId: string; role: 'look' }
   | { botId: string; role: 'worker'; source: BotSource; requester: string | null }
 
 export type TurnStatus = 'done' | 'failed' | 'stopped'

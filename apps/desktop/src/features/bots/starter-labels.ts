@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro'
 import { formatClock, formatDate } from '@/lib/dates'
 import { translate } from '@/lib/i18n'
 import type { StarterTrigger } from '@/lib/ipc'
-import { STARTER_EVENTS } from './constants'
+import { GITHUB_EVENTS } from './constants'
 import { cronTimes } from './starters'
 import type { StarterRepeat } from './starters'
 
@@ -65,7 +65,7 @@ const repeatText = (repeat: StarterRepeat) => {
 
 export const starterWhenLabel = (when: StarterTrigger['when']) => {
   if (when.type === 'schedule') return repeatText(when.repeat)
-  const found = STARTER_EVENTS.find((item) => item.id === when.event)
+  const found = GITHUB_EVENTS.find((item) => item.id === when.event)
   const event = found ? translate(found.label) : when.event
   return t`GitHub · ${event}`
 }

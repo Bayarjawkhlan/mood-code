@@ -1,0 +1,39 @@
+{
+  "$schema": "../mood-plugin.schema.json",
+  "manifestVersion": 1,
+  "id": "release-helper",
+  "name": "Release helper",
+  "version": "1.0.0",
+  "description": "A bot that keeps release notes ready, and a weekly dependency report.",
+  "engines": {
+    "moodCode": ">=0.2.3"
+  },
+  "contributes": {
+    "botTemplates": [
+      {
+        "id": "release-notes",
+        "title": "Release notes writer",
+        "description": "Drafts notes for the next release from what was merged.",
+        "path": "bots/release-notes.json"
+      }
+    ],
+    "automationTemplates": [
+      {
+        "id": "dependency-report",
+        "title": "Dependency report",
+        "description": "Every Monday, list the packages that need an update.",
+        "when": {
+          "type": "schedule",
+          "repeat": {
+            "type": "weekly",
+            "weekdays": [1],
+            "hour": 9,
+            "minute": 0
+          }
+        },
+        "workspace": "checkout",
+        "path": "automations/dependency-report.md"
+      }
+    ]
+  }
+}

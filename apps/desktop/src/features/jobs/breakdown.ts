@@ -48,7 +48,8 @@ export const startBreakdown = async ({ goal, projectId, choice }: Input) => {
     }))
     sendPrompt(thread.id, {
       text: plannerPrompt(goal, project.path),
-      images: []
+      images: [],
+      by: 'owner'
     })
   } catch (error) {
     if (isStillWanted())

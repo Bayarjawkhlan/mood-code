@@ -1,5 +1,5 @@
 import type { ModelChoice } from '@/features/models/types'
-import type { ProjectId, PromptImage } from '@/features/workspace/types'
+import type { ProjectId, PromptImage, PromptRequest } from '@/features/workspace/types'
 import type { CheckInput } from '@/lib/ipc'
 import type { BOARD_LAYOUTS, BUILT_IN_RECIPES, JOB_COLUMNS, JOB_EVENT_KINDS, STAGES } from './constants'
 
@@ -201,6 +201,10 @@ export type Job = {
   interruptions: number
   facts: JobFacts | null
   source: JobSource | null
+  // Who else asked for it, and how much their request may use. Null is the owner.
+  request: PromptRequest | null
+  // The files the owner let the check run on, for a job someone else asked for.
+  checkYes: { tree: string | null; at: number } | null
   timeline: Array<JobEvent>
   createdAt: number
   startedAt: number | null
@@ -245,6 +249,7 @@ export type JobReason =
   | { kind: 'lookingAtChanges' }
   | { kind: 'checking' }
   | { kind: 'checkWaits'; limit: number }
+  | { kind: 'checkAsks'; by: string }
   | { kind: 'reviewing'; by: string }
   | { kind: 'reviewWaits'; at: number | null }
   | { kind: 'planReady' }
@@ -298,6 +303,7 @@ export type JobDraft = Pick<
   | 'recipe'
   | 'choice'
   | 'source'
+  | 'request'
   | 'touches'
 >
 

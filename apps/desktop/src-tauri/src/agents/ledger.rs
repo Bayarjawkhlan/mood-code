@@ -6,7 +6,10 @@ use std::time::Instant;
 use super::ApprovalDecision;
 use super::approval::{AllowRule, PendingApproval};
 use super::question::PendingQuestion;
-use crate::automation::rules::StandingRule;
+use crate::automation::rules::{Reach, StandingRule};
+
+const READ_ONLY_REFUSAL: &str = "This is a read-only look around. Read files, or use git -C <project> with log, status, diff or show, and gh issue, \
+     pr and run with list or view and --repo, one command at a time without pipes.";
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TurnPhase {
@@ -44,25 +47,45 @@ pub struct Ledger {
     // The automation this session is a run of, and what its owner always allows in it.
     pub automation: Option<String>,
     pub standing: Vec<StandingRule>,
+    // A bot's chat works for other people too, and what the owner always allows is not theirs.
+    pub is_own_turn: bool,
+    // A bot looking around: nobody is asked, and only a few reading commands run, inside this reach.
+    pub read_only: Option<Reach>,
+    // People other than the owner read what this thread answers, so the owner's notes stay out of it.
+    pub is_shared: bool,
+    // The turn works for someone other than the owner, so it reads only in its own folders unless the owner approves.
+    pub is_limited: bool,
     // The working folder and the extra folders: where a remembered file-tool rule applies.
     pub roots: Vec<PathBuf>,
-    pub read_only: bool,
+    pub is_locked: bool,
 }
 
-const READ_ONLY_REASON: &str = "This thread is read only. Work with the files you can read.";
+const LOCKED_REFUSAL: &str = "This thread is read only. Work with the files you can read.";
 
 impl Ledger {
     // Every adapter hands its requests in here. False when a standing rule or a read-only thread answered, so nobody is
     // asked.
     pub fn ask(&mut self, request_id: String, pending: PendingApproval) -> bool {
-        if self.read_only {
-            let _ = pending.answer(ApprovalDecision::Deny, Some(READ_ONLY_REASON));
+        if self.is_locked {
+            let _ = pending.answer(ApprovalDecision::Deny, Some(LOCKED_REFUSAL));
             return false;
         }
-        if self
-            .standing
-            .iter()
-            .any(|standing| standing.rule.allows(&pending.facts))
+        if let Some(reach) = &self.read_only {
+            let answer = if crate::bots::may_run(&pending.facts, reach) {
+                pending.answer(ApprovalDecision::Once, None)
+            } else {
+                pending.answer(ApprovalDecision::Deny, Some(READ_ONLY_REFUSAL))
+            };
+            if let Err(error) = answer {
+                eprintln!("A look around could not be answered: {error}");
+            }
+            return false;
+        }
+        if self.is_own_turn
+            && self
+                .standing
+                .iter()
+                .any(|standing| standing.rule.allows(&pending.facts))
         {
             let _ = pending.answer(ApprovalDecision::Once, None);
             return false;
@@ -150,8 +173,12 @@ impl SharedLedger {
             allowed: Vec::new(),
             automation: None,
             standing: Vec::new(),
+            is_own_turn: true,
+            read_only: None,
+            is_shared: false,
+            is_limited: false,
             roots: Vec::new(),
-            read_only: false,
+            is_locked: false,
         })))
     }
 
@@ -200,71 +227,79 @@ mod tests {
     }
 
     #[test]
-    fn a_read_only_session_refuses_everything_and_asks_nobody() {
+    fn a_locked_session_refuses_everything_and_asks_nobody() {
         let ledger = SharedLedger::new(None);
         let mut state = ledger.lock();
-        state.read_only = true;
-        state.standing = vec![StandingRule {
-            id: "r1".into(),
-            created_at: 1,
-            rule: RuleKind::CommandPrefix {
-                tool: "Bash".into(),
-                prefix: "touch".into(),
-            },
-        }];
+        state.is_locked = true;
+        state.standing = vec![push_rule()];
         let (stdin, mut sent) = mpsc::unbounded_channel();
-        let asked = state.ask(
-            "a".into(),
-            PendingApproval {
-                facts: claude_facts("Bash", &json!({ "command": "touch x" }), &[]),
-                replies: Replies {
-                    once: "once".into(),
-                    session: "session".into(),
-                    deny: "deny".into(),
-                    reason_at: None,
-                },
-                remember: None,
-                stdin,
-            },
-        );
-        assert!(!asked && state.approvals.is_empty());
+        assert!(!state.ask("a".into(), pending("git push", &stdin)));
+        assert!(state.approvals.is_empty());
         assert_eq!(sent.try_recv().unwrap(), "deny");
         assert!(sent.try_recv().is_err());
     }
 
-    #[test]
-    fn a_standing_rule_answers_once_and_anything_else_waits() {
-        let ledger = SharedLedger::new(None);
-        let mut state = ledger.lock();
-        state.standing = vec![StandingRule {
+    fn pending(command: &str, stdin: &mpsc::UnboundedSender<String>) -> PendingApproval {
+        PendingApproval {
+            facts: claude_facts("Bash", &json!({ "command": command }), &[]),
+            replies: Replies {
+                once: "once".into(),
+                session: "session".into(),
+                deny: "deny".into(),
+                reason_at: None,
+            },
+            remember: None,
+            stdin: stdin.clone(),
+        }
+    }
+
+    fn push_rule() -> StandingRule {
+        StandingRule {
             id: "r1".into(),
             created_at: 1,
             rule: RuleKind::CommandPrefix {
                 tool: "Bash".into(),
                 prefix: "git push".into(),
             },
-        }];
+        }
+    }
+
+    #[test]
+    fn a_standing_rule_answers_once_and_anything_else_waits() {
+        let ledger = SharedLedger::new(None);
+        let mut state = ledger.lock();
+        state.standing = vec![push_rule()];
         let (stdin, mut sent) = mpsc::unbounded_channel();
-        let mut ask = |command: &str| {
-            state.ask(
-                command.into(),
-                PendingApproval {
-                    facts: claude_facts("Bash", &json!({ "command": command }), &[]),
-                    replies: Replies {
-                        once: "once".into(),
-                        session: "session".into(),
-                        deny: "deny".into(),
-                        reason_at: None,
-                    },
-                    remember: None,
-                    stdin: stdin.clone(),
-                },
-            )
-        };
+        let mut ask = |command: &str| state.ask(command.into(), pending(command, &stdin));
         assert!(!ask("git push origin main"));
         assert!(ask("git push origin main && rm -rf ~"));
         assert_eq!(sent.try_recv().unwrap(), "once");
         assert!(sent.try_recv().is_err());
         assert_eq!(state.approvals.len(), 1);
+    }
+
+    #[test]
+    fn what_the_owner_always_allows_does_not_count_for_someone_elses_request() {
+        let ledger = SharedLedger::new(None);
+        let mut state = ledger.lock();
+        state.standing = vec![push_rule()];
+        state.is_own_turn = false;
+        let (stdin, mut sent) = mpsc::unbounded_channel();
+        assert!(state.ask("1".into(), pending("git push origin main", &stdin)));
+        assert!(sent.try_recv().is_err());
+    }
+
+    #[test]
+    fn a_look_around_asks_nobody_and_changes_nothing() {
+        let ledger = SharedLedger::new(None);
+        let mut state = ledger.lock();
+        state.standing = vec![push_rule()];
+        state.read_only = Some(Reach::default());
+        let (stdin, mut sent) = mpsc::unbounded_channel();
+        assert!(!state.ask("1".into(), pending("git push origin main", &stdin)));
+        assert!(!state.ask("2".into(), pending("git log --oneline", &stdin)));
+        assert_eq!(sent.try_recv().unwrap(), "deny");
+        assert_eq!(sent.try_recv().unwrap(), "once");
+        assert!(state.approvals.is_empty());
     }
 }

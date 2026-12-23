@@ -4,7 +4,10 @@ import { usePanelRef } from 'react-resizable-panels'
 import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { BotDialogs } from '@/features/bots/components/bot-dialogs'
-import { botPath, watchBots, watchChannels, watchTriggers } from '@/features/bots/utils'
+import { startLooking } from '@/features/bots/look-runner'
+import { startBotTools } from '@/features/bots/tools'
+import { startTriggerRuns } from '@/features/bots/trigger-runs'
+import { botPath, watchBots, watchChannels } from '@/features/bots/utils'
 import { EditorPanel } from '@/features/editor/components/editor-panel'
 import { QuickOpen } from '@/features/editor/components/quick-open'
 import { SaveChangesDialog } from '@/features/editor/components/save-changes-dialog'
@@ -38,6 +41,7 @@ import { startScheduler } from '@/features/schedules/utils'
 import { QuitHandler } from '@/features/shell/components/quit-handler'
 import { RememberedPanel } from '@/features/shell/components/remembered-panel'
 import { TitleRow } from '@/features/shell/components/title-row'
+import { watchLostFocus } from '@/features/shell/focus-keeper'
 import { fullPageOfPath } from '@/features/shell/pages'
 import { PAGE_MIN, fullPageMinWidth, workbenchMinWidth } from '@/features/shell/rail-width'
 import { useLayout } from '@/features/shell/store'
@@ -102,6 +106,8 @@ function Page() {
     lookUpMissingProjectIcons()
   }, [])
 
+  useEffect(() => watchLostFocus(), [])
+
   useEffect(() => watchTerminalFocus(), [])
 
   useEffect(() => watchFullscreen(), [])
@@ -142,8 +148,10 @@ function Page() {
   useEffect(() => watchUserPlugins(), [])
 
   useEffect(() => watchBots(), [])
-  useEffect(() => watchTriggers(), [])
   useEffect(() => watchChannels(), [])
+  useEffect(() => startBotTools(), [])
+  useEffect(() => startTriggerRuns(saveStateNow), [])
+  useEffect(() => startLooking(), [])
 
   useEffect(() => startAutomationTools(), [])
   useEffect(() => startScheduler(saveStateNow), [])

@@ -12,9 +12,8 @@ import { MemorySidebar } from '@/features/memory/components/memory-sidebar'
 import { NoteEditor } from '@/features/memory/components/note-editor'
 import { NoteView } from '@/features/memory/components/note-view'
 import { RecentChanges } from '@/features/memory/components/recent-changes'
-import { GRAPH_CANVAS_ID } from '@/features/memory/constants'
 import { useMemory } from '@/features/memory/store'
-import { folderOptions, loadVault } from '@/features/memory/utils'
+import { focusGraph, folderOptions, loadVault } from '@/features/memory/utils'
 import { useSettingsPage } from '@/features/settings/store'
 import { RememberedPanel } from '@/features/shell/components/remembered-panel'
 import { useLayout } from '@/features/shell/store'
@@ -41,6 +40,7 @@ function Page() {
   const draftKey = useMemory((state) => state.draftKey)
   const selectedFolder = useMemory((state) => state.selectedFolder)
   const view = useMemory((state) => state.view)
+  const isFullPage = useMemory((state) => state.isFullPage)
   const projects = useWorkspace((state) => state.projects)
   const setSidebarWidth = useLayout((state) => state.setSidebarWidth)
 
@@ -93,24 +93,26 @@ function Page() {
   const folders = folderOptions(vault, localProjects(projects))
   const editedPath = draft?.kind === 'edit' ? draft.path : null
   const note = vault?.notes.find((candidate) => candidate.path === (editedPath ?? selectedPath)) ?? null
-  const isGraph = view === 'graph' && vault !== null
+  const fillsPage = isFullPage && (note !== null || draft?.kind === 'new')
+  const shownView = view === 'graph' && fillsPage ? 'notes' : view
+  const isGraph = shownView === 'graph' && vault !== null
   const open =
     draft?.kind === 'new' ? (
       <NoteEditor key={draftKey} note={null} folder={draft.folder} folders={folders} />
     ) : draft?.kind === 'edit' && note ? (
       <NoteEditor key={draftKey} note={note} folder={note.scope} folders={folders} />
     ) : note && vault ? (
-      <NoteView note={note} vault={vault} folders={folders} isBesideGraph={isGraph} />
+      <NoteView note={note} vault={vault} folders={folders} isBesideGraph={isGraph} isFromGraph={view === 'graph'} />
     ) : null
   return (
     <div className='flex h-full min-w-0 flex-col bg-background'>
-      <MemoryHeader count={vault?.notes.length ?? null} />
+      <MemoryHeader count={vault?.notes.length ?? null} view={shownView} />
       <div className='relative flex min-h-0 flex-1'>
         {isGraph && vault.notes.length > 0 ? (
           <Button
             variant='outline'
             size='sm'
-            onClick={() => document.getElementById(GRAPH_CANVAS_ID)?.focus()}
+            onClick={focusGraph}
             className='sr-only transition-none focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:left-2 focus-visible:z-10 focus-visible:bg-background focus-visible:px-2.5'
           >
             <Trans>Skip to the graph</Trans>

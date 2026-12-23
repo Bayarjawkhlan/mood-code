@@ -623,19 +623,17 @@ pub async fn automation_test_event(
     schedule_id: String,
     trigger: GithubTrigger,
 ) -> AppResult<AutomationEvent> {
-    let found = newest_match(&trigger).await.unwrap_or_else(|error| {
-        eprintln!("No event to test with: {error}");
-        None
-    });
+    let (happening, is_sample) =
+        test_happening(trigger.event, &trigger.repos, &trigger.filters, "").await;
     let event = StoredEvent {
         id: uuid::Uuid::new_v4().to_string(),
         schedule_id,
         trigger_id: trigger.id.clone(),
         received_at: now_ms(),
         handled: true,
-        sample: found.is_none(),
+        sample: is_sample,
         source: EventSource::Github {
-            happening: Box::new(found.unwrap_or_else(|| sample(&trigger))),
+            happening: Box::new(happening),
         },
     };
     let view = shown(&event);
@@ -643,30 +641,48 @@ pub async fn automation_test_event(
     Ok(view)
 }
 
-async fn newest_match(trigger: &GithubTrigger) -> AppResult<Option<Happening>> {
+// The newest event a trigger fits, or made-up values with `true` when GitHub has none.
+pub async fn test_happening(
+    event: GithubEvent,
+    repos: &[String],
+    filters: &[Filter],
+    handle: &str,
+) -> (Happening, bool) {
+    let found = newest_match(event, repos, filters, handle)
+        .await
+        .unwrap_or_else(|error| {
+            eprintln!("No event to test with: {error}");
+            None
+        });
+    match found {
+        Some(happening) => (happening, false),
+        None => (sample(event, repos), true),
+    }
+}
+
+async fn newest_match(
+    event: GithubEvent,
+    repos: &[String],
+    filters: &[Filter],
+    handle: &str,
+) -> AppResult<Option<Happening>> {
     let login = api::signed_in_login().await?;
     let mut newest: Option<Happening> = None;
-    for repo in trigger.repos.iter().filter_map(|repo| repo_of(repo).ok()) {
-        for endpoint in trigger.event.endpoints() {
+    for repo in repos.iter().filter_map(|repo| repo_of(repo).ok()) {
+        for endpoint in event.endpoints() {
             let response = api::get(&endpoint.newest_path(&repo), None).await?;
             if !response.is_ok() {
                 continue;
             }
-            for mut happening in happenings(*endpoint, &repo, "", &response.json()?) {
+            for mut happening in happenings(*endpoint, &repo, handle, &response.json()?) {
                 if let Some(number) = happening.number
-                    && happening.event == trigger.event
-                    && filters::needs_pull(&trigger.filters, &happening)
+                    && happening.event == event
+                    && filters::needs_pull(filters, &happening)
                 {
                     let pull = api::get(&format!("repos/{repo}/pulls/{number}"), None).await?;
                     happening.read_pull(&pull.json()?);
                 }
-                let fits = filters::matches(
-                    trigger.event,
-                    &trigger.repos,
-                    &trigger.filters,
-                    &happening,
-                    Some(&login),
-                );
+                let fits = filters::matches(event, repos, filters, &happening, Some(&login));
                 if fits && newest.as_ref().is_none_or(|known| happening.at > known.at) {
                     newest = Some(happening);
                 }
@@ -676,13 +692,12 @@ async fn newest_match(trigger: &GithubTrigger) -> AppResult<Option<Happening>> {
     Ok(newest)
 }
 
-fn sample(trigger: &GithubTrigger) -> Happening {
-    let repo = trigger
-        .repos
+fn sample(event: GithubEvent, repos: &[String]) -> Happening {
+    let repo = repos
         .iter()
         .find_map(|repo| repo_of(repo).ok())
         .unwrap_or_else(|| "owner/name".to_string());
-    Happening::sample(trigger.event, &repo, now_ms())
+    Happening::sample(event, &repo, now_ms())
 }
 
 #[cfg(test)]
@@ -772,8 +787,9 @@ mod tests {
             GithubEvent::IssueOpened,
             GithubEvent::IssueLabeled,
             GithubEvent::ReleasePublished,
+            GithubEvent::Mentioned,
         ] {
-            let made = sample(&trigger("t1", event, vec![]));
+            let made = sample(event, &["rs/cors".to_string()]);
             assert_eq!(made.event, event);
             assert_eq!(made.repo, "rs/cors");
             assert!(made.title.is_some());

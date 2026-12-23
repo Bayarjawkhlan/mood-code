@@ -1,3 +1,4 @@
+import { isUnlisted } from '@/features/bots/chats'
 import { isHiddenThread } from '@/features/workspace/order'
 import type { ChatItem, Thread, ToolItem } from '@/features/workspace/types'
 import { sliceWhole } from '@/lib/utils'
@@ -19,7 +20,7 @@ const runReason = (thread: Thread, approvals: number, questions: number): InboxR
 
 // A request or a running turn shows whatever list the thread sits in; a finished turn waits out a snooze or a settle.
 export const inboxReason = (thread: Thread, approvals: number, questions: number, now: number): InboxReason | null => {
-  if (thread.archivedAt !== null || isHiddenThread(thread)) return null
+  if (thread.archivedAt !== null || isHiddenThread(thread) || isUnlisted(thread)) return null
   if (thread.schedule?.role === 'run') return runReason(thread, approvals, questions)
   if (approvals > 0) return 'approval'
   if (questions > 0) return 'question'

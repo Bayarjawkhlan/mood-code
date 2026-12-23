@@ -1,6 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useMemo } from 'react'
-import type { ComponentProps } from 'react'
+import type { ComponentProps, KeyboardEvent } from 'react'
 import Markdown, { defaultUrlTransform } from 'react-markdown'
 import type { Components, ExtraProps } from 'react-markdown'
 import remarkBreaks from 'remark-breaks'
@@ -13,12 +13,12 @@ import { MarkdownPre } from '@/features/threads/components/chat-items'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useTranslate } from '@/lib/i18n'
 import type { MemoryNote } from '@/lib/ipc'
-import { Maximize2Icon, PencilIcon, UserPenIcon, XIcon } from 'lucide-react'
+import { Maximize2Icon, Minimize2Icon, PencilIcon, UserPenIcon, XIcon } from 'lucide-react'
 import { PROPERTY_LABELS } from '../constants'
 import { useMemory } from '../store'
 import { MEMORY_LINK, isNotePath, remarkWikiLinks } from '../tree'
 import type { FolderOption, VaultView } from '../types'
-import { editMemoryNote, folderName, followLink } from '../utils'
+import { editMemoryNote, focusGraph, folderName, followLink } from '../utils'
 import { NoteLinks } from './note-links'
 import { NoteMenuButton } from './note-menu'
 
@@ -64,10 +64,11 @@ type NoteViewProps = {
   note: MemoryNote
   vault: VaultView
   folders: ReadonlyArray<FolderOption>
-  isBesideGraph?: boolean
+  isBesideGraph: boolean
+  isFromGraph: boolean
 }
 
-export const NoteView = ({ note, vault, folders, isBesideGraph = false }: NoteViewProps) => {
+export const NoteView = ({ note, vault, folders, isBesideGraph, isFromGraph }: NoteViewProps) => {
   const translate = useTranslate()
   const { t } = useLingui()
 
@@ -76,9 +77,29 @@ export const NoteView = ({ note, vault, folders, isBesideGraph = false }: NoteVi
     return [...REMARK_PLUGINS, () => remarkWikiLinks((path) => titles.get(path))]
   }, [vault.graph])
 
+  const { closeNote, setFullPage } = useMemory.getState()
+
+  // An open menu or picker sits outside this element, and its own Escape must not reach the note.
+  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Escape' || !isFromGraph || !event.currentTarget.contains(event.target as Node)) return
+    event.preventDefault()
+    if (isBesideGraph) {
+      focusGraph()
+      closeNote()
+      return
+    }
+    setFullPage(false)
+    requestAnimationFrame(focusGraph)
+  }
+
   const project = vault.projects[note.scope] ?? null
   return (
-    <div className='flex h-full min-h-0 flex-col'>
+    <section
+      aria-label={note.title}
+      tabIndex={isFromGraph ? -1 : undefined}
+      onKeyDown={handleKeyDown}
+      className='flex h-full min-h-0 flex-col outline-none'
+    >
       <header className='flex min-h-14 shrink-0 items-center gap-2 border-b border-line px-6'>
         <span className='flex min-w-0 flex-1 items-center gap-1.5 font-mono text-xs text-muted-foreground'>
           {project ? <ProjectAvatar project={project} size='xs' /> : null}
@@ -89,25 +110,20 @@ export const NoteView = ({ note, vault, folders, isBesideGraph = false }: NoteVi
           <Trans>Edit</Trans>
         </Button>
         <NoteMenuButton note={note} folders={folders} />
-        {isBesideGraph ? (
+        {isFromGraph ? (
           <>
-            <IconTooltip label={t`Open full page`}>
+            <IconTooltip label={isBesideGraph ? t`Open full page` : t`Show beside the graph`}>
               <button
                 type='button'
-                aria-label={t`Open full page`}
-                onClick={() => useMemory.getState().setView('notes')}
+                aria-label={isBesideGraph ? t`Open full page` : t`Show beside the graph`}
+                onClick={() => setFullPage(isBesideGraph)}
                 className='icon-action'
               >
-                <Maximize2Icon />
+                {isBesideGraph ? <Maximize2Icon /> : <Minimize2Icon />}
               </button>
             </IconTooltip>
             <IconTooltip label={t`Close`}>
-              <button
-                type='button'
-                aria-label={t`Close`}
-                onClick={() => useMemory.getState().closeNote()}
-                className='icon-action'
-              >
+              <button type='button' aria-label={t`Close`} onClick={closeNote} className='icon-action'>
                 <XIcon />
               </button>
             </IconTooltip>
@@ -160,6 +176,6 @@ export const NoteView = ({ note, vault, folders, isBesideGraph = false }: NoteVi
           <NoteLinks path={note.path} vault={vault} showsGraph={!isBesideGraph} />
         </article>
       </div>
-    </div>
+    </section>
   )
 }

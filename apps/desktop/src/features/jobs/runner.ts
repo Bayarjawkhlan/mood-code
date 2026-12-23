@@ -20,6 +20,7 @@ import { settleThread } from '@/features/workspace/utils'
 import { worktreeSlug } from '@/features/worktrees/names'
 import { createThreadWorktree, defaultBase, deleteThreadWorktree, hasHadWorktree } from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
+import { worksForJob } from './asker'
 import { watchBreakdown } from './breakdown'
 import { LIVE_CHANGES_MS, PULSE_MS, REFRESH_MS } from './constants'
 import { useJobDialogs } from './dialogs'
@@ -456,7 +457,8 @@ const begin = async (jobId: string, { text, event, clearsHandIn, isByHand }: Beg
     const knowsJob = before.startedAt !== null && thread.items.some((item) => item.kind === 'user')
     sendPrompt(thread.id, {
       text: knowsJob && text !== null ? text : withFiles(jobPrompt(job, placeOf(thread), rulesOf(job)), job),
-      images: knowsJob ? [] : job.images
+      images: knowsJob ? [] : job.images,
+      ...worksForJob(job)
     })
     return true
   } catch (error) {
@@ -538,6 +540,20 @@ export const checkAgain = (jobId: string) => {
     endedAt: null
   }))
   refreshNow()
+}
+
+export const allowCheck = (jobId: string) => {
+  change(jobId, (job) => ({
+    ...job,
+    checkYes: job.change && { tree: job.change.tree, at: job.change.at }
+  }))
+  refreshNow()
+}
+
+// By the owner's hand only, who has just read who asked. From here on it is their own job with their own access.
+export const startAsMine = (jobId: string) => {
+  change(jobId, (job) => (job.threadId === null ? { ...job, request: null } : job))
+  return startJob(jobId)
 }
 
 // The user's word stands above the check and the review. What they said stays on the job.
@@ -680,7 +696,7 @@ export const askForHandIn = (jobId: string) => {
   const job = findJob(jobId)
   if (!job || job.threadId === null) return
   change(jobId, (current) => withEvent({ ...current, handInAskedAt: Date.now() }, 'askedHandIn', Date.now()))
-  sendPrompt(job.threadId, { text: wrapUpPrompt(job), images: [] })
+  sendPrompt(job.threadId, { text: wrapUpPrompt(job), images: [], ...worksForJob(job) })
   refreshNow()
 }
 
@@ -799,7 +815,8 @@ const askOnce = (jobId: string) => {
   const isPlanDue = waitsForPlan(job, recipeOf(job, store().recipes))
   sendPrompt(thread.id, {
     text: isPlanDue ? askPlanPrompt() : askHandInPrompt(job),
-    images: []
+    images: [],
+    ...worksForJob(job)
   })
 }
 

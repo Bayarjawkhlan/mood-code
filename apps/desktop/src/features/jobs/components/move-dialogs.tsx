@@ -21,7 +21,16 @@ import { canStartAnyway } from '../engine'
 import { warningLabel } from '../labels'
 import { readRemains } from '../remains'
 import type { JobRemains } from '../remains'
-import { askForHandIn, goOnJob, reopenJob, returnPlan, stopForReview, takeOffQueue, throwAwayWork } from '../runner'
+import {
+  askForHandIn,
+  goOnJob,
+  reopenJob,
+  returnPlan,
+  startAsMine,
+  stopForReview,
+  takeOffQueue,
+  throwAwayWork
+} from '../runner'
 import { useJobs } from '../store'
 import type { Job } from '../types'
 import { closeJob } from '../utils'
@@ -99,24 +108,46 @@ type StartProps = QuestionProps & { warnings: Extract<MoveAsk, { kind: 'start' }
 const StartQuestion = ({ job, warnings, onClose }: StartProps) => {
   const { title } = job
   const canStart = canStartAnyway(warnings)
+  const asker = warnings.find((warning) => warning.kind === 'asker')
+  const name = asker?.name ?? ''
 
   const handleStart = () => {
     onClose()
     void goOnJob(job.id)
   }
 
+  const handleStartAsMine = () => {
+    onClose()
+    void startAsMine(job.id)
+  }
+
   return (
     <Frame
-      title={canStart ? <Trans>Start “{title}” anyway?</Trans> : <Trans>“{title}” cannot start now</Trans>}
+      title={
+        canStart ? (
+          asker && warnings.length === 1 ? (
+            <Trans>Start “{title}”?</Trans>
+          ) : (
+            <Trans>Start “{title}” anyway?</Trans>
+          )
+        ) : (
+          <Trans>“{title}” cannot start now</Trans>
+        )
+      }
       description={warnings.map((warning) => (
         <p key={warning.kind}>{warningLabel(warning)}</p>
       ))}
       actions={
         <>
           <Cancel />
+          {canStart && asker ? (
+            <Button variant='outline' onClick={handleStartAsMine}>
+              <Trans>Start as my own</Trans>
+            </Button>
+          ) : null}
           {canStart ? (
             <Button autoFocus onClick={handleStart}>
-              <Trans>Start anyway</Trans>
+              {asker ? <Trans>Start for {name}</Trans> : <Trans>Start anyway</Trans>}
             </Button>
           ) : null}
         </>

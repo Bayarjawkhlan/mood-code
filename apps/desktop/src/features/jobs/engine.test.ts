@@ -63,7 +63,7 @@ describe('where a job stands', () => {
     expect(placeOf(running('a'), [ended('a'), waiting])).toEqual(['implementing', null, null])
     expect(placeOf(running('a'), [ended('a')], { hasMail: (id) => id === 't-a' })).toEqual(['implementing', null, null])
     const next = ended('a', 'done', {
-      queue: [{ id: 'q', text: 'more', images: [] }]
+      queue: [{ id: 'q', text: 'more', images: [], by: 'owner' }]
     })
     expect(placeOf(running('a'), [next])).toEqual(['implementing', null, null])
   })

@@ -1,14 +1,21 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
 import { toast } from 'sonner'
 import { ipc } from '@/lib/ipc'
 import type { StandingRule } from '@/lib/ipc'
 import { XIcon } from 'lucide-react'
 import { ruleLabel } from '../labels'
 
-type RulesListProps = { scheduleId: string | null; isCleared: boolean }
+type RulesListProps = {
+  // An automation's id, or the name a bot's rules are kept under.
+  scheduleId: string | null
+  isCleared: boolean
+  title?: ReactNode
+  empty?: ReactNode
+}
 
-export const RulesList = ({ scheduleId, isCleared }: RulesListProps) => {
+export const RulesList = ({ scheduleId, isCleared, title, empty }: RulesListProps) => {
   const { t } = useLingui()
 
   const [rules, setRules] = useState<Array<StandingRule>>([])
@@ -38,15 +45,19 @@ export const RulesList = ({ scheduleId, isCleared }: RulesListProps) => {
 
   return (
     <div className='flex flex-col gap-1.5 pt-3'>
-      <h3 className='text-[13px] text-foreground'>
-        <Trans>Always allowed</Trans>
-      </h3>
+      {title ?? (
+        <h3 className='text-[13px] text-foreground'>
+          <Trans>Always allowed</Trans>
+        </h3>
+      )}
       {rules.length === 0 ? (
         <p className='text-[12px] text-muted-foreground'>
-          <Trans>
-            Nothing yet. When a run asks for permission, you can choose Always allow in this automation, and it is
-            listed here.
-          </Trans>
+          {empty ?? (
+            <Trans>
+              Nothing yet. When a run asks for permission, you can choose Always allow in this automation, and it is
+              listed here.
+            </Trans>
+          )}
         </p>
       ) : (
         <ul className='flex flex-col'>

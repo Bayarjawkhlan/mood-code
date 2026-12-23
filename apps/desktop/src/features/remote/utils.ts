@@ -18,6 +18,7 @@ import type {
   ThreadSummary
 } from '@mood-code/protocol'
 import { DEFAULT_TRANSCRIPT_LIMIT, MAX_TRANSCRIPT_LIMIT } from '@mood-code/protocol'
+import { isUnlisted } from '@/features/bots/chats'
 import { computeBlocker } from '@/features/environments/compute'
 import { parseRemoteKey, remoteKey } from '@/features/environments/mirror'
 import { useEnvironments } from '@/features/environments/store'
@@ -514,7 +515,7 @@ const diffPublished = (
     )
   )
   for (const thread of threads) {
-    if (thread.archivedAt !== null || isHiddenThread(thread)) continue
+    if (thread.archivedAt !== null || isHiddenThread(thread) || isUnlisted(thread)) continue
     const pending = approvals[thread.id] ?? NO_APPROVALS
     const asked = questions[thread.id] ?? NO_QUESTIONS
     const before = previous.threads.get(thread.id)
@@ -631,7 +632,10 @@ const listThreads = (projectId: string | null, statuses: ReadonlyArray<ThreadSta
     .getState()
     .threads.filter(
       (thread) =>
-        thread.archivedAt === null && !isHiddenThread(thread) && (projectId === null || thread.projectId === projectId)
+        thread.archivedAt === null &&
+        !isHiddenThread(thread) &&
+        !isUnlisted(thread) &&
+        (projectId === null || thread.projectId === projectId)
     )
     .sort((a, b) => Number(b.pinnedAt !== null) - Number(a.pinnedAt !== null) || listOrderAt(b) - listOrderAt(a))
     .map((thread) =>
@@ -842,7 +846,7 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       const disposition = isRunning(thread) ? 'queued' : 'sent'
       const submission = {
         text: command.text,
-        images: toComposerImages({ text: command.text, images }),
+        images: toComposerImages({ images }),
         attachments: []
       }
       if (!submitPrompt(thread.id, submission)) {
@@ -877,7 +881,7 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       if (!choice) return failure('badRequest', 'That model is not available on this computer.')
       const submission = {
         text: command.text,
-        images: toComposerImages({ text: command.text, images }),
+        images: toComposerImages({ images }),
         attachments: []
       }
       const worktreeBase = command.worktreeBase ?? null

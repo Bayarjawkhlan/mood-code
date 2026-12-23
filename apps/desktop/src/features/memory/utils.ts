@@ -2,6 +2,7 @@ import { plural, t } from '@lingui/core/macro'
 import { open } from '@tauri-apps/plugin-dialog'
 import type { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
+import { isFromOutside, mayBecomeNotes, worksFor } from '@/features/bots/caps'
 import { useProviders } from '@/features/models/store'
 import { refOf } from '@/features/models/utils'
 import { openPage } from '@/features/shell/utils'
@@ -30,6 +31,7 @@ import {
   CURATOR_MAX_AGE_MS,
   CURATOR_POLL_MS,
   FOLDER_LABELS,
+  GRAPH_CANVAS_ID,
   TRANSCRIPT_LIMIT
 } from './constants'
 import { folderColors } from './graph'
@@ -55,8 +57,11 @@ const projectOf = (thread: Thread) => {
   return project ? { name: project.name, path: project.path } : null
 }
 
+// A bot's thread asks before each use of the notes. Any other thread that works for someone else gets none.
 export const memoryRequestFor = (thread: Thread): MemoryRequest | null =>
-  isMemoryOn(thread) ? { project: projectOf(thread) } : null
+  isMemoryOn(thread) && (thread.bot !== undefined || !isFromOutside(worksFor(thread)))
+    ? { project: projectOf(thread) }
+    : null
 
 const curatorInstance = () => {
   const { instances, defaultInstance } = useProviders.getState()
@@ -131,7 +136,7 @@ const curateThread = async (thread: Thread, now: number) => {
 const isDue = (thread: Thread, now: number) => {
   const endedAt = thread.lastTurnEndedAt
   if (endedAt === null || thread.turnStartedAt !== null || !isMemoryOn(thread)) return false
-  if (!thread.items.some((item) => item.kind === 'user')) return false
+  if (!thread.items.some((item) => item.kind === 'user') || !mayBecomeNotes(thread)) return false
   const checkedAt = useMemory.getState().checkedAt[thread.id]
   if (checkedAt === undefined ? now - endedAt > CURATOR_MAX_AGE_MS : checkedAt >= endedAt) return false
   return thread.settledAt !== null || now - endedAt >= CURATOR_IDLE_MS
@@ -403,6 +408,8 @@ const showUpdatedLinks = ({ path, undo }: MemorySaved, followed: Rewritten | nul
     }
   })
 }
+
+export const focusGraph = () => document.getElementById(GRAPH_CANVAS_ID)?.focus()
 
 export const openNote = (path: string) => useMemory.getState().selectNote(path, folderOf(path))
 

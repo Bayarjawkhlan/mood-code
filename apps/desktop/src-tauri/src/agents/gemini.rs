@@ -37,6 +37,7 @@ impl Provider for Kind {
             move_session: false,
             usage: false,
             allow_for_session: true,
+            limits_reads: false,
         }
     }
 

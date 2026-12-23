@@ -1,5 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -18,7 +18,7 @@ import {
 } from '../constants'
 import { formatWhen, timeZoneName, weekdayName } from '../labels'
 import type { RepeatKind } from '../types'
-import { repeatOfKind, timeValue, withTime } from '../utils'
+import { cronShapeText, isCronShaped, repeatOfKind, timeValue, withTime } from '../utils'
 import type { RepeatPreview } from '../utils'
 
 const MONDAY_FIRST = [...WEEKDAYS.slice(1), 0]
@@ -35,6 +35,7 @@ export const RepeatField = ({ value, preview, onChange, kinds }: RepeatFieldProp
   const translate = useTranslate()
   useDateFormat()
   const now = useNow(PREVIEW_REFRESH_MS)
+  const errorId = useId()
 
   const handleKindChange = (next: string) => {
     const kind = REPEAT_KINDS.find((option) => option.id === next)?.id
@@ -47,13 +48,7 @@ export const RepeatField = ({ value, preview, onChange, kinds }: RepeatFieldProp
       onChange({ ...value, weekdays: WEEKDAYS.filter((weekday) => next.includes(String(weekday))) })
   }
 
-  const handleMinuteChange = (text: string) => {
-    const minute = Number(text)
-    if (value.type === 'hourly' && Number.isInteger(minute) && minute >= 0 && minute < 60)
-      onChange({ ...value, minute })
-  }
-
-  const isValid = preview.error === null
+  const error = value.type === 'custom' && !isCronShaped(value.cron) ? cronShapeText() : preview.error
   const next =
     preview.times
       .slice(0, PREVIEW_COUNT)
@@ -80,13 +75,12 @@ export const RepeatField = ({ value, preview, onChange, kinds }: RepeatFieldProp
         {value.type === 'hourly' ? (
           <Label className='gap-1.5 font-normal text-muted-foreground'>
             <Trans>at minute</Trans>
-            <Input
-              type='number'
+            <NumberInput
+              label={t`Minute of the hour`}
+              value={value.minute}
               min={0}
               max={59}
-              value={value.minute}
-              onChange={(event) => handleMinuteChange(event.target.value)}
-              className='w-16'
+              onChange={(minute) => onChange({ ...value, minute })}
             />
           </Label>
         ) : null}
@@ -144,7 +138,8 @@ export const RepeatField = ({ value, preview, onChange, kinds }: RepeatFieldProp
         {value.type === 'custom' ? (
           <Input
             aria-label={t`Cron pattern`}
-            aria-invalid={!isValid}
+            aria-invalid={error !== null}
+            aria-describedby={error === null ? undefined : errorId}
             value={value.cron}
             placeholder='0 9 * * 1-5'
             spellCheck={false}
@@ -170,8 +165,10 @@ export const RepeatField = ({ value, preview, onChange, kinds }: RepeatFieldProp
               <Trans>In a shorter month it runs on the last day.</Trans>
             </span>
           ) : null}
-          {preview.error ? (
-            <span className='text-destructive'>{preview.error}</span>
+          {error ? (
+            <span id={errorId} role='alert' className='text-bad'>
+              {error}
+            </span>
           ) : (
             <span>
               <Trans>Next: {next}</Trans>
@@ -196,24 +193,47 @@ type NumberInputProps = {
 
 // The text is its own state, so a number can be cleared and typed again; leaving the field shows what counts.
 const NumberInput = ({ label, value, min, max, onChange }: NumberInputProps) => {
+  const { t } = useLingui()
+  const noteId = useId()
+
   const [text, setText] = useState(String(value))
+  const [note, setNote] = useState<string | null>(null)
+
+  const isAllowed = (candidate: string) => {
+    const number = Number(candidate)
+    return candidate !== '' && Number.isInteger(number) && number >= min && number <= max
+  }
 
   const handleChange = (next: string) => {
     setText(next)
-    const number = Number(next)
-    if (next !== '' && Number.isInteger(number) && number >= min && number <= max) onChange(number)
+    if (isAllowed(next)) onChange(Number(next))
+    setNote(next === '' || isAllowed(next) ? null : t`From ${min} to ${max} only`)
+  }
+
+  const handleBlur = () => {
+    if (!isAllowed(text)) setNote(t`From ${min} to ${max} only, so it stays at ${value}`)
+    setText(String(value))
   }
 
   return (
-    <Input
-      type='number'
-      aria-label={label}
-      min={min}
-      max={max}
-      value={text}
-      onChange={(event) => handleChange(event.target.value)}
-      onBlur={() => setText(String(value))}
-      className='w-20'
-    />
+    <>
+      <Input
+        type='number'
+        aria-label={label}
+        aria-invalid={!isAllowed(text)}
+        aria-describedby={note === null ? undefined : noteId}
+        min={min}
+        max={max}
+        value={text}
+        onChange={(event) => handleChange(event.target.value)}
+        onBlur={handleBlur}
+        className='w-20'
+      />
+      {note === null ? null : (
+        <span id={noteId} role='alert' className='text-xs text-bad'>
+          {note}
+        </span>
+      )}
+    </>
   )
 }

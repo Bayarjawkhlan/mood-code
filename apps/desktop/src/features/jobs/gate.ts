@@ -10,6 +10,8 @@ export type GateFacts = {
   recipe: Recipe
   // The command the user confirmed for the project; null when there is none.
   command: string | null
+  // Named when the check may not run on these files without the owner's yes.
+  checkAsks: string | null
   // The job's last turn, or a sub-thread's, ended then. A result from before it says nothing about the files now.
   since: number
   // The reviewer's thread is gone or its turn is over.
@@ -89,6 +91,14 @@ const afterReview = (review: ReviewRun, { now, isReviewerOver }: GateFacts, trie
   }
 }
 
+// Said for one state of the files: the next change may be another one.
+export const isCheckAllowed = ({ checkYes, change }: Pick<Job, 'checkYes' | 'change'>) =>
+  checkYes !== null &&
+  change !== null &&
+  checkYes.tree === change.tree &&
+  // Without Git there is no tree to compare, so the yes holds for this one look at the files.
+  (change.tree !== null || checkYes.at === change.at)
+
 export const gateOf = (job: Pick<Job, 'handIn' | 'change' | 'check' | 'review' | 'tries'>, facts: GateFacts): Gate => {
   const { recipe, command, since } = facts
   const { change, tries } = job
@@ -99,6 +109,7 @@ export const gateOf = (job: Pick<Job, 'handIn' | 'change' | 'check' | 'review' |
   const canFix = hasStage(recipe, 'fix')
   if (hasStage(recipe, 'check') && command !== null) {
     const check = currentCheck(job, command, since)
+    if (!check && facts.checkAsks !== null) return stuck({ kind: 'checkAsks', by: facts.checkAsks })
     if (!check) return tries.checks < MAX_CHECK_RUNS ? { kind: 'check' } : stuck({ kind: 'filesKeepChanging' })
     const next = afterCheck(check, tries, canFix)
     if (next) return next

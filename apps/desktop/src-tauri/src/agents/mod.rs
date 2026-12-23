@@ -8,6 +8,7 @@ mod gemini;
 pub mod handoff;
 pub mod host;
 mod ledger;
+mod limits;
 mod muse;
 pub mod ollama;
 pub mod oneshot;

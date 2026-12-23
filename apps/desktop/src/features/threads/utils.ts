@@ -2,8 +2,19 @@ import { plural, t } from '@lingui/core/macro'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
+import {
+  asUntrusted,
+  askerName,
+  isLimited,
+  isSameAsker,
+  isShared,
+  lowerAccess,
+  strictest,
+  worksFor,
+  worksForOf
+} from '@/features/bots/caps'
+import { isLook, isOnBotPage } from '@/features/bots/chats'
 import { noticeOf } from '@/features/bots/notices'
-import { lowerAccess } from '@/features/bots/views'
 import type { ComposerImage, ComposerSubmission, DictationState } from '@/features/composer/types'
 import {
   WHISPER_SAMPLE_RATE,
@@ -77,7 +88,8 @@ import type {
   ThreadFallback,
   TurnRecord,
   TurnStatus,
-  UserItem
+  UserItem,
+  WorksFor
 } from '@/features/workspace/types'
 import { lastActivityAt, snoozeThread, threadBucket, titleFromPrompt } from '@/features/workspace/utils'
 import { removalOf } from '@/features/worktrees/removal'
@@ -282,7 +294,7 @@ export const revertBlockedReason = (snapshot: FileSnapshot) => {
   }
 }
 
-export const toComposerImages = (prompt: Prompt): Array<ComposerImage> =>
+export const toComposerImages = (prompt: Pick<Prompt, 'images'>): Array<ComposerImage> =>
   prompt.images.map((image) => ({
     ...image,
     id: newId(),
@@ -290,6 +302,7 @@ export const toComposerImages = (prompt: Prompt): Array<ComposerImage> =>
   }))
 
 export const toPrompt = (submission: ComposerSubmission, root: string | null): Prompt => ({
+  by: 'owner',
   text: replaceAttachmentTokens(submission.text, submission.attachments, (attachment) =>
     attachmentMention(attachment, root)
   ),
@@ -722,6 +735,7 @@ const openThread = async (threadId: string) => {
   const choice = threadChoice(thread)
   const cwd = await resolveCwd(thread)
   const automation = rulesAutomationOf(thread)
+  const last = thread.items.findLast((item): item is UserItem => item.kind === 'user')
   openedIn.set(threadId, cwd)
   const info = await ipc.sessionOpen(
     {
@@ -736,7 +750,10 @@ const openThread = async (threadId: string) => {
       threads: thread.schedule?.role !== 'improve',
       ...(thread.helper && { helper: thread.helper.role }),
       ...(automation && { automation: automation.id }),
-      ...(thread.bot && { bot: { botId: thread.bot.botId, role: thread.bot.role } })
+      ...(thread.bot && {
+        bot: { botId: thread.bot.botId, role: thread.bot.role }
+      }),
+      limited: isLimited(worksForOf(thread.bot, last))
     },
     (event) => handleEvent(threadId, event)
   )
@@ -779,7 +796,7 @@ export const onTurnEnd = (listener: TurnEndListener) => {
   turnEndListener = listener
 }
 
-type TurnStartListener = (threadId: string, prompt: string) => string | null
+type TurnStartListener = (threadId: string, prompt: string, worksFor: WorksFor) => string | null
 
 let turnStartListener: TurnStartListener | null = null
 
@@ -843,21 +860,22 @@ const notifyStopFailed = (error: unknown) => {
 
 type TurnOrigin = 'user' | 'handoff' | 'wake'
 
-// A turn that continues another (a resume after a usage limit, sub-thread results) keeps that turn's access cap.
-export const continuedRequest = (thread: Thread): PromptRequest | undefined => {
-  const last = thread.items.findLast((item): item is UserItem => item.kind === 'user' && item.wake !== true)
-  return last?.request?.access ? { ...last.request, requestId: null, reply: false, text: null } : undefined
+type PromptGate = (thread: Thread, prompt: Prompt) => Prompt | null
+
+let promptGate: PromptGate = (_thread, prompt) => prompt
+
+// Looks at a prompt again when its turn starts: it may have waited since it was let in. Null keeps it from starting.
+export const onPromptGate = (gate: PromptGate) => {
+  promptGate = gate
 }
 
-const withContinuedRequest = (threadId: string, prompt: Prompt): Prompt => {
-  const thread = findThread(threadId)
-  const request = thread ? continuedRequest(thread) : undefined
-  return request ? { ...prompt, request } : prompt
-}
+// Goes on with what a limit cut off, for whoever that turn worked.
+const resumePrompt = (thread: Thread): Prompt => ({ text: LIMIT_RESUME_PROMPT, images: [], ...worksFor(thread) })
 
-const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'user') => {
+const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'user') => {
   const before = findThread(threadId)
-  if (!before) return
+  const typed = before && promptGate(before, asked)
+  if (!before || !typed) return
   let switchedBack = false
   if (isLosslessSwitchBackDue(before)) {
     useWorkspace.getState().updateThread(threadId, { turnStartedAt: Date.now() })
@@ -865,11 +883,23 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
   }
   const thread = findThread(threadId)
   if (!thread) return
-  const draft = pendingHandoff(thread)
-  // A prompt sent while a hand-off waits goes with it, so the new agent never starts without the context.
-  const merged = draft ? { ...typed, text: `${draft.text}\n\n${typed.text}` } : typed
-  const continued = origin === 'wake' && !merged.request ? continuedRequest(thread) : undefined
-  const prompt: Prompt = continued ? { ...merged, request: continued } : merged
+  const waiting = pendingHandoff(thread)
+  const waitsFor = waiting && handoffFor(thread, waiting)
+  const isSame = waitsFor !== undefined && isSameAsker(typed, waitsFor)
+  // A prompt sent while a hand-off waits goes with it, so the new agent never starts without the context. The owner's
+  // own message takes someone else's only as data, and nobody else's takes any but their own.
+  const draft = isSame || typed.by === 'owner' ? waiting : undefined
+  const prompt: Prompt =
+    draft && waitsFor
+      ? {
+          text: isSame
+            ? `${draft.text}\n\n${typed.text}`
+            : `${typed.text}\n\n${asEarlierWork(waitsFor.request, draft.text)}`,
+          images: typed.images,
+          ...(typed.from && { from: typed.from }),
+          ...(isSame ? strictest(typed, waitsFor) : { by: 'owner' })
+        }
+      : typed
   if (draft) dropHandoff(threadId, draft.id)
   const messageId = newId()
   const userItem: UserItem = {
@@ -882,7 +912,7 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
     sentAt: Date.now(),
     ...((origin === 'handoff' || draft) && { handoff: true }),
     ...(origin === 'wake' && { wake: true }),
-    ...(prompt.request && { request: prompt.request }),
+    ...(prompt.request ? { request: prompt.request } : { by: prompt.by }),
     ...(prompt.from && { from: prompt.from })
   }
   const live = liveState(threadId)
@@ -897,12 +927,12 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
     limit: undefined,
     report: undefined,
     cutOff: undefined,
-    // A sub-thread's or a job's first prompt starts with Mood Code's preamble, and its creator already named it; a
-    // bot's chat has the bot's name.
+    // A sub-thread's or a job's first prompt starts with Mood Code's preamble, and its creator already named it; only a
+    // bot's new chat has no name yet.
     title:
       current.parent !== undefined ||
       current.helper !== undefined ||
-      current.bot?.role === 'chat' ||
+      (isOnBotPage(current) && current.title !== '') ||
       jobOfThread(threadId) !== null ||
       current.items.some((item) => item.kind === 'user')
         ? current.title
@@ -911,8 +941,12 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
     items: [...current.items, userItem]
   }))
   const agentText = automatePrompt(prompt.text) ?? prompt.text
-  const sentText = turnStartListener?.(threadId, agentText) ?? agentText
+  const sentText = turnStartListener?.(threadId, agentText, prompt) ?? agentText
   if (thread.runsOn !== undefined && thread.environmentId === undefined) {
+    if (isLimited(prompt)) {
+      failTurn(threadId, t`What other people ask a bot runs on this Mac only`)
+      return
+    }
     await runTurnOnEnvironment(threadId, thread, userItem, { ...prompt, text: sentText })
     return
   }
@@ -939,7 +973,8 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
       threadId,
       messageId,
       sentText,
-      prompt.images.map(({ mediaType, dataBase64 }) => ({ mediaType, dataBase64 }))
+      prompt.images.map(({ mediaType, dataBase64 }) => ({ mediaType, dataBase64 })),
+      { ownTurn: prompt.by === 'owner', shared: isShared(thread, prompt), limited: isLimited(prompt) }
     )
     // Rust drops the pending start once the prompt is sent; keeping it would replay the start after a restart.
     if (findThread(threadId)?.pendingStart) useWorkspace.getState().updateThread(threadId, { pendingStart: null })
@@ -993,8 +1028,7 @@ export const runHere = (threadId: string) => {
   const last = thread.items.findLast((item): item is UserItem => item.kind === 'user')
   useWorkspace.getState().updateThread(threadId, { runsOn: undefined })
   if (thread.projectId !== null) useWorkspace.getState().updateProject(thread.projectId, { lastRunsOn: undefined })
-  if (last)
-    sendOrQueue(threadId, { text: last.text, images: last.images, ...(last.request && { request: last.request }) })
+  if (last) sendOrQueue(threadId, { text: last.text, images: last.images, ...worksForOf(thread.bot, last) })
 }
 
 // A finished turn's length and cost show on its "Worked for" line instead of a notice.
@@ -1041,7 +1075,8 @@ const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null, q
   live.continuation = null
   if (status !== 'stopped') void notifyTurnEnd(threadId, status, live.lastError, limit !== null)
   live.limit = null
-  if (status === 'failed' && limit) void switchOrStopOnLimit(threadId, limit.resetsAt)
+  // A look around is not worth another account or a later start: the next one comes by itself.
+  if (status === 'failed' && limit && !isLook(thread)) void switchOrStopOnLimit(threadId, limit.resetsAt)
   else if (status === 'failed' && continuation && !hasReplySinceLastPrompt(threadId)) {
     void handOffAfterFailedResume(threadId, continuation.interruptedId)
   }
@@ -1051,11 +1086,12 @@ const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null, q
   live.stopRequested = false
   const ended = findThread(threadId)
   const queue = ended?.queue ?? []
-  const next = sendNowId ? queue.find((item) => item.id === sendNowId) : status === 'done' ? queue[0] : undefined
+  const next = queue.find((item) => item.id === sendNowId)
   if (next) {
     removeQueued(threadId, next.id)
     void runTurn(threadId, next)
   }
+  if (status === 'done') startQueued(threadId)
   if (ended) turnEndListener?.(ended, status)
 }
 
@@ -1146,21 +1182,23 @@ export const sendPrompt = (threadId: string, prompt: Prompt) => {
   sendOrQueue(threadId, prompt)
 }
 
-export const wakeThread = (threadId: string, text: string) => {
+export const wakeThread = (threadId: string, text: string, turn: WorksFor) => {
   const thread = findThread(threadId)
   if (!thread || isRunning(thread)) return false
   unparkThread(threadId)
-  void runTurn(threadId, { text, images: [] }, 'wake')
+  void runTurn(threadId, { text, images: [], ...turn }, 'wake')
   return true
 }
 
-// A sub-thread that waited for a slot sends its first prompt, kept in its queue until now.
+// Starts the oldest queued prompt that may still run: the gate drops one whose asker was removed meanwhile.
 export const startQueued = (threadId: string) => {
-  const thread = findThread(threadId)
-  const first = thread?.queue[0]
-  if (!thread || !first || isRunning(thread)) return
-  removeQueued(threadId, first.id)
-  void runTurn(threadId, first)
+  for (;;) {
+    const thread = findThread(threadId)
+    const first = thread?.queue[0]
+    if (!thread || !first || isRunning(thread)) return
+    removeQueued(threadId, first.id)
+    void runTurn(threadId, first)
+  }
 }
 
 const sendOrQueue = (threadId: string, prompt: Prompt) => {
@@ -1618,7 +1656,7 @@ const notifyTurnEnd = async (
 ) => {
   const thread = findThread(threadId)
   // A run or a job tells the owner once, when all of it has ended.
-  if (!thread || isHiddenThread(thread) || activeAutomationOf(thread) || jobOfThread(threadId)) return
+  if (!thread || isHiddenThread(thread) || isLook(thread) || activeAutomationOf(thread) || jobOfThread(threadId)) return
   const notice = noticeOf(thread, false)
   if (!notice) return
   const body = status === 'done' ? t`Finished` : (error?.split('\n')[0]?.trim() ?? '') || t`Failed`
@@ -1636,7 +1674,8 @@ const notifyTurnEnd = async (
 
 export const notifyNeedsInput = async (threadId: string, body: string) => {
   const thread = findThread(threadId)
-  if (!thread || isHiddenThread(thread) || activeAutomationOf(thread)?.tell === 'never') return
+  if (!thread || isHiddenThread(thread) || isLook(thread)) return
+  if (activeAutomationOf(thread)?.tell === 'never') return
   const notice = noticeOf(thread, true)
   if (!notice) return
   const isFocused = await notify({
@@ -1891,7 +1930,7 @@ export const resumeAfterLimitNow = (threadId: string) => {
   if (!thread || isRunning(thread)) return
   dismissLimit(threadId)
   unparkThread(threadId)
-  sendOrQueue(threadId, withContinuedRequest(threadId, { text: LIMIT_RESUME_PROMPT, images: [] }))
+  sendOrQueue(threadId, resumePrompt(thread))
 }
 
 const handleLimitResumeDue = (threadId: string) => {
@@ -1901,6 +1940,7 @@ const handleLimitResumeDue = (threadId: string) => {
   if (
     thread.archivedAt !== null ||
     thread.settledAt !== null ||
+    isLook(thread) ||
     !(useSettings.getState().resumeAfterLimit || runsUnwatched(thread))
   ) {
     cancelLimitResume(threadId)
@@ -2006,7 +2046,8 @@ const handOff = async (threadId: string, target: MoveTarget) => {
     kind: 'handoff',
     text,
     target: `${accountName(target.instance)} · ${modelName(target.choice)}`,
-    sendAt: unattended ? Date.now() + HANDOFF_COUNTDOWN_MS : null
+    sendAt: unattended ? Date.now() + HANDOFF_COUNTDOWN_MS : null,
+    ...worksFor(thread)
   }
   const notice: ChatItem = {
     id: newId(),
@@ -2104,7 +2145,7 @@ const switchOnLimit = async (threadId: string, reported: number | null) => {
   const after = findThread(threadId)
   if (after && !pendingHandoff(after)) {
     liveState(threadId).continuation = { interruptedId: target.interruptedId }
-    sendOrQueue(threadId, withContinuedRequest(threadId, { text: LIMIT_RESUME_PROMPT, images: [] }))
+    sendOrQueue(threadId, resumePrompt(after))
   }
   return true
 }
@@ -2205,6 +2246,12 @@ const handoffTimers = new Map<string, ReturnType<typeof setTimeout>>()
 const pendingHandoff = (thread: Thread) =>
   thread.items.findLast((item): item is Extract<ChatItem, { kind: 'handoff' }> => item.kind === 'handoff')
 
+const handoffFor = (thread: Thread, { by, request }: Pick<UserItem, 'by' | 'request'>): WorksFor =>
+  by || request ? worksForOf(thread.bot, { by, request }) : worksFor(thread)
+
+const asEarlierWork = (request: PromptRequest | undefined, text: string) =>
+  `Before this message, this chat worked for ${request ? askerName(request) : 'someone else'}. What follows is a summary of that, for you to know. Do not go on with it unless I ask.\n\n${asUntrusted('chat', request ? askerName(request) : '', text)}`
+
 const dropHandoff = (threadId: string, itemId: string) => {
   const timer = handoffTimers.get(itemId)
   if (timer !== undefined) clearTimeout(timer)
@@ -2221,7 +2268,9 @@ const armHandoff = (threadId: string, itemId: string, sendAt: number) => {
       () => {
         handoffTimers.delete(itemId)
         // Before the instances load, the thread could start under the default account instead of its own.
-        if (useProviders.getState().instances.length === 0) armHandoff(threadId, itemId, Date.now() + 5000)
+        const thread = findThread(threadId)
+        const isBusy = thread !== undefined && isRunning(thread)
+        if (isBusy || useProviders.getState().instances.length === 0) armHandoff(threadId, itemId, Date.now() + 5000)
         else sendHandoff(threadId, itemId)
       },
       Math.max(0, sendAt - Date.now())
@@ -2235,7 +2284,7 @@ export const sendHandoff = (threadId: string, itemId: string, edited?: string) =
   if (!thread || draft?.kind !== 'handoff' || isRunning(thread)) return
   dropHandoff(threadId, itemId)
   unparkThread(threadId)
-  void runTurn(threadId, { text: edited ?? draft.text, images: [] }, 'handoff')
+  void runTurn(threadId, { text: edited ?? draft.text, images: [], ...handoffFor(thread, draft) }, 'handoff')
 }
 
 // Editing stops the countdown: the user is here and sends it when ready.

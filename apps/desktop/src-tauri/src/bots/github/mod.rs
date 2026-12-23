@@ -11,6 +11,9 @@ use tauri::{AppHandle, Emitter, Manager, State};
 
 use super::access::Admission;
 use super::store::Bot;
+use super::triggers::{Trigger, TriggerWhen};
+use crate::agents::Access;
+use crate::automation::events::test_happening;
 use crate::automation::github::cursor::RepoCursor;
 use crate::automation::github::events::{GithubEvent, Happening};
 use crate::automation::github::{Found, GithubPoller, PollState, PollStatus, Source, Watch, api};
@@ -18,8 +21,9 @@ use crate::automation::outside::clip;
 use crate::error::{AppError, AppResult, blocking};
 use crate::memory::Memory;
 pub use cursor::{Activity, ChannelRequest};
-use cursor::{ActivityKind, AskerRole, ChannelFile, RequestState};
+use cursor::{ActivityKind, AskerRole, ChannelFile, RequestState, TestEvent};
 use routes::Route;
+pub use routes::known_repos;
 
 const REQUESTS_EVENT: &str = "bot-requests";
 const STATUS_EVENT: &str = "bots-github-changed";
@@ -116,8 +120,12 @@ impl Source for BotSource {
                         .collect(),
                 })
                 .collect();
+            let known = bots
+                .iter()
+                .map(|bot| (bot.id.clone(), routes::known_repos(bot)))
+                .collect();
             app.state::<GithubChannels>().with(app, |inner, file| {
-                file.keep(&watched);
+                file.keep(&known);
                 inner.bots = bots;
             })?;
             Ok(watches)
@@ -127,6 +135,17 @@ impl Source for BotSource {
     fn cursor(&self, app: &AppHandle, watch: &str, repo: &str, now: i64) -> AppResult<RepoCursor> {
         app.state::<GithubChannels>()
             .with(app, |_, file| file.bot(watch).repo(repo, now).clone())
+    }
+
+    fn needs_pull(&self, app: &AppHandle, happening: &Happening) -> bool {
+        app.state::<GithubChannels>()
+            .with(app, |inner, _| {
+                inner
+                    .bots
+                    .iter()
+                    .any(|bot| routes::needs_pull(bot, happening))
+            })
+            .unwrap_or(false)
     }
 
     fn found(
@@ -172,9 +191,44 @@ impl Source for BotSource {
 
 fn role_of(admission: Option<&Admission>) -> Option<AskerRole> {
     admission.map(|admission| match admission {
-        Admission::Owner { .. } => AskerRole::Owner,
+        Admission::OwnerAccount => AskerRole::Owner,
+        Admission::OwnEvent => AskerRole::OwnEvent,
         Admission::Asker { .. } => AskerRole::Asker,
     })
+}
+
+fn request_of(
+    bot: &Bot,
+    happening: &Happening,
+    trigger_id: Option<String>,
+    admission: Option<&Admission>,
+    access: Access,
+    prompt: String,
+    now: i64,
+) -> ChannelRequest {
+    let shown = |text: &Option<String>| {
+        text.as_deref()
+            .map(|text| clip(text.trim(), prompt::SHOWN_MAX_CHARS))
+    };
+    ChannelRequest {
+        id: uuid::Uuid::new_v4().to_string(),
+        bot_id: bot.id.clone(),
+        trigger_id,
+        event: happening.event,
+        requester: happening.author.clone(),
+        asker: role_of(admission),
+        access,
+        repo: happening.repo.clone(),
+        number: happening.number,
+        url: happening.url.clone(),
+        text: shown(&happening.text),
+        title: shown(&happening.title),
+        prompt,
+        reply: happening.event == GithubEvent::Mentioned && happening.number.is_some(),
+        received_at: now,
+        state: RequestState::Queued,
+        test: None,
+    }
 }
 
 // Returns whether a request was queued for the web view.
@@ -193,28 +247,6 @@ fn admit_route(
         url: happening.url.clone(),
         detail,
     };
-    let shown = happening
-        .text
-        .as_deref()
-        .map(|text| clip(text.trim(), prompt::SHOWN_MAX_CHARS));
-    let request =
-        |trigger_id, admission: Option<&Admission>, access, prompt, reply| ChannelRequest {
-            id: uuid::Uuid::new_v4().to_string(),
-            bot_id: bot.id.clone(),
-            trigger_id,
-            event: happening.event,
-            requester: happening.author.clone(),
-            asker: role_of(admission),
-            access,
-            repo: happening.repo.clone(),
-            number: happening.number,
-            url: happening.url.clone(),
-            text: shown.clone(),
-            prompt,
-            reply,
-            received_at: now,
-            state: RequestState::Queued,
-        };
     match route {
         Route::Dropped => {
             file.bot(&bot.id).log(activity(ActivityKind::Dropped, None));
@@ -222,12 +254,15 @@ fn admit_route(
         }
         Route::Request { admission } => {
             let text = prompt::request_prompt(happening, &admission, &bot.name);
-            file.push_request(request(
+            let access = admission.access();
+            file.push_request(request_of(
+                bot,
+                happening,
                 None,
                 Some(&admission),
-                admission.access(),
+                access,
                 text,
-                happening.number.is_some(),
+                now,
             ));
             file.bot(&bot.id)
                 .log(activity(ActivityKind::Received, None));
@@ -249,13 +284,16 @@ fn admit_route(
                 access,
                 reply,
                 &bot.name,
+                None,
             );
-            file.push_request(request(
+            file.push_request(request_of(
+                bot,
+                happening,
                 Some(trigger_id),
                 admission.as_ref(),
                 access,
                 text,
-                reply,
+                now,
             ));
             file.bot(&bot.id).log(activity(
                 ActivityKind::TriggerFired,
@@ -294,17 +332,123 @@ pub async fn bots_activity(
     })
 }
 
-// Each queued request is handed out once; the web view posts it into the bot's chat or starts its trigger.
 #[tauri::command]
 pub async fn bots_requests_take(
     app: AppHandle,
     channels: State<'_, GithubChannels>,
 ) -> AppResult<Vec<ChannelRequest>> {
-    let taken = channels.with(&app, |_, file| file.take_queued())?;
-    if !taken.is_empty() {
-        channels.save(&app)?;
+    channels.with(&app, |_, file| file.queued())
+}
+
+#[tauri::command]
+pub async fn bots_requests_done(
+    app: AppHandle,
+    channels: State<'_, GithubChannels>,
+    ids: Vec<String>,
+) -> AppResult<()> {
+    channels.with(&app, |_, file| file.delivered(&ids))?;
+    channels.save(&app)
+}
+
+// What a trigger's event would post now: the newest one on GitHub that fits, or made-up values. Nothing is replied to.
+#[tauri::command]
+pub async fn bots_trigger_test(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    bot_id: String,
+    trigger_id: String,
+) -> AppResult<ChannelRequest> {
+    let store = super::open_store(&app, &memory)?;
+    let bot = blocking(move || store.get(&bot_id)).await?;
+    let trigger = bot
+        .triggers
+        .iter()
+        .find(|trigger| trigger.id == trigger_id)
+        .ok_or_else(|| AppError::msg("That trigger no longer exists"))?;
+    let TriggerWhen::Github {
+        event,
+        repos,
+        filters,
+    } = &trigger.when
+    else {
+        return Err(AppError::msg("Only a GitHub trigger has an event"));
+    };
+    let (happening, is_sample) = test_happening(*event, repos, filters, &bot.handle).await;
+    let owner = api::signed_in_login().await.ok();
+    Ok(test_request(
+        &bot,
+        trigger,
+        &happening,
+        is_sample,
+        owner.as_deref(),
+        now_ms(),
+    ))
+}
+
+fn test_request(
+    bot: &Bot,
+    trigger: &Trigger,
+    happening: &Happening,
+    is_sample: bool,
+    owner: Option<&str>,
+    now: i64,
+) -> ChannelRequest {
+    let test = if is_sample {
+        TestEvent::Sample
+    } else {
+        TestEvent::Real
+    };
+    let (admission, access) = routes::standing(bot, trigger, owner, happening);
+    let text = prompt::trigger_prompt(
+        trigger,
+        happening,
+        admission.as_ref(),
+        access,
+        false,
+        &bot.name,
+        Some(test),
+    );
+    ChannelRequest {
+        reply: false,
+        state: RequestState::Delivered,
+        test: Some(test),
+        ..request_of(
+            bot,
+            happening,
+            Some(trigger.id.clone()),
+            admission.as_ref(),
+            access,
+            text,
+            now,
+        )
     }
-    Ok(taken)
+}
+
+// The request stays open: its answer comes when its turn has run.
+#[tauri::command]
+pub async fn bots_github_queued(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    channels: State<'_, GithubChannels>,
+    request_id: String,
+) -> AppResult<()> {
+    let Some(request) = channels.with(&app, |_, file| file.unanswered(&request_id).cloned())?
+    else {
+        return Ok(());
+    };
+    let Some(number) = request.number.filter(|_| request.reply) else {
+        return Ok(());
+    };
+    let store = super::open_store(&app, &memory)?;
+    let bot = blocking(move || store.get(&request.bot_id)).await?;
+    let body = prompt::reply_body(
+        prompt::QUEUED,
+        &bot.name,
+        &bot.handle,
+        request.requester.as_deref(),
+    );
+    api::post_comment(&request.repo, number, &body).await?;
+    Ok(())
 }
 
 // `text` is the bot's answer, or None when its turn failed or was stopped. Resolves to the posted comment's URL.
@@ -373,7 +517,6 @@ pub async fn bots_github_reply(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::agents::Access;
     use crate::automation::github::events::{Endpoint, happenings};
     use crate::bots::access::{Asker, Channel, GithubChannel};
 
@@ -400,11 +543,13 @@ mod tests {
             github: GithubChannel {
                 enabled: true,
                 repos: vec!["rs/cors".into()],
+                ..GithubChannel::default()
             },
             face: None,
             look_around: Default::default(),
             notify: Default::default(),
             starter_triggers: vec![],
+            open_reads: false,
         }
     }
 
@@ -422,7 +567,7 @@ mod tests {
                 admit_route(&mut file, &bot, &happening, route, 10);
             }
         }
-        let queued = file.take_queued();
+        let queued = file.queued();
         assert_eq!(queued.len(), 2);
         assert!(
             queued
@@ -446,5 +591,42 @@ mod tests {
             .map(|entry| entry.login.as_deref())
             .collect();
         assert_eq!(dropped, vec![Some("vercel[bot]"), Some("tomasz")]);
+    }
+
+    #[test]
+    fn a_test_is_filled_like_the_real_thing_and_is_never_answered() {
+        let trigger = Trigger {
+            id: "m".into(),
+            name: "Mentions".into(),
+            when: TriggerWhen::Github {
+                event: GithubEvent::Mentioned,
+                repos: vec!["rs/cors".into()],
+                filters: vec![],
+            },
+            prompt: "Answer {url}.".into(),
+            work_in: crate::bots::triggers::WorkIn::Chat,
+            access: Access::Auto,
+            enabled: true,
+            overlap: crate::bots::triggers::Overlap::Wait,
+            retries: 0,
+            proposal: None,
+            anchor_at: 0,
+            created_at: 0,
+        };
+        let sample = Happening::sample(GithubEvent::Mentioned, "rs/cors", 5);
+        let made = test_request(&bot(), &trigger, &sample, true, Some("narangerelt"), 9);
+        assert_eq!(
+            (made.test, made.reply, made.access),
+            (Some(TestEvent::Sample), false, Access::Supervised)
+        );
+        assert!(
+            made.prompt
+                .contains("Answer https://github.com/rs/cors/pulls.")
+        );
+        let real = test_request(&bot(), &trigger, &sample, false, Some("narangerelt"), 9);
+        assert_eq!(
+            (real.test, real.access),
+            (Some(TestEvent::Real), Access::Supervised)
+        );
     }
 }

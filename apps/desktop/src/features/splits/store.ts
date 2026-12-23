@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { isOnBotPage } from '@/features/bots/chats'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
 import { splitsFit } from './fit'
@@ -112,8 +113,7 @@ const parseSplit = (raw: unknown, threads: ReadonlyMap<string, Thread>): Split |
   if (typeof id !== 'string' || typeof threadId !== 'string') return null
   const thread = threads.get(threadId)
   // Schedule runs open only in the Schedules page's run card.
-  if (!thread || thread.schedule !== undefined || thread.helper !== undefined || thread.bot?.role === 'chat')
-    return null
+  if (!thread || thread.schedule !== undefined || thread.helper !== undefined || isOnBotPage(thread)) return null
   const knownSub = typeof subId === 'string' && thread.subThreads.some((sub) => sub.id === subId)
   return {
     id,

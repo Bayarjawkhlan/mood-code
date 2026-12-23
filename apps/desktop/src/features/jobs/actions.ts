@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro'
 import { openThreadById } from '@/features/threads/utils'
 import type { Move } from './moves'
 import { openJobOnBoard } from './open'
-import { checkAgain } from './runner'
+import { allowCheck, checkAgain } from './runner'
 import type { Job, JobView } from './types'
 import { acceptJob, goOnWithout, openJobEditor, startByHand } from './utils'
 
@@ -45,6 +45,8 @@ export const mainAction = (job: Job, view: JobView): JobAction | null => {
     case 'nothingChanged':
     case 'reviewChanges':
       return { label: t`Look at it`, run: () => openJobOnBoard(job.id) }
+    case 'checkAsks':
+      return { label: t`Run the check`, run: () => allowCheck(job.id) }
     case 'gitFailed':
     case 'checkFailed':
     case 'checkBroken':

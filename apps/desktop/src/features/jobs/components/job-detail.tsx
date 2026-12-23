@@ -3,16 +3,18 @@ import { useEffect, useRef } from 'react'
 import { MarkdownLink } from '@/components/markdown-link'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { askerName } from '@/features/bots/caps'
 import { IssueMarkdown } from '@/features/issues/components/issue-markdown'
 import { IconButton, IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { copyToClipboard } from '@/features/sidebar/utils'
 import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { CheckIcon, EllipsisIcon, GitBranchIcon, MinusIcon, XIcon } from 'lucide-react'
+import { needsYesToCheck, outsiderOf } from '../asker'
 import { focusCard } from '../board-dom'
 import { COLUMN_LABELS } from '../constants'
 import { lookAgain } from '../gatekeeper'
-import { eventLabel, reasonLabel, whenLabel } from '../labels'
+import { accessLabel, eventLabel, reasonLabel, whenLabel } from '../labels'
 import { builtInLabel, recipeOf } from '../recipes'
 import { useJobs } from '../store'
 import type { HandInCheck, Job, JobView } from '../types'
@@ -96,6 +98,7 @@ export const JobDetail = ({ job, view, now }: JobDetailProps) => {
             </span>
           )}
         </p>
+        <AskerLine job={job} />
         <DetailActions job={job} view={view} />
       </header>
       <div className='flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 py-4 text-[13px] select-text'>
@@ -189,7 +192,11 @@ const HandInPart = ({ job }: { job: Job }) => {
               <span className='min-w-0 flex-1 wrap-anywhere text-fg2'>{title}</span>
               <TextButton
                 label={t`Make a job of ${title}`}
-                onClick={() => addJobs([{ ...emptyDraft(job.projectId ?? undefined), title, quote: followUpOf }])}
+                onClick={() =>
+                  addJobs([
+                    { ...emptyDraft(job.projectId ?? undefined), title, quote: followUpOf, request: job.request }
+                  ])
+                }
               >
                 <Trans>Make a job</Trans>
               </TextButton>
@@ -270,6 +277,22 @@ const TouchesPart = ({ job: { touches } }: { job: Job }) => {
         ))}
       </ul>
     </DetailPart>
+  )
+}
+
+const AskerLine = ({ job }: { job: Job }) => {
+  const request = outsiderOf(job)
+  if (!request) return null
+  const name = askerName(request)
+  const level = accessLabel(request.access)
+  return (
+    <p className='text-[12.5px] wrap-anywhere text-fg2 select-text'>
+      <Trans>
+        {name} asked for this job. Its agent works for them with “{level}” at most.
+      </Trans>{' '}
+      {needsYesToCheck(job) ? <Trans>The check waits for your yes.</Trans> : null}{' '}
+      {request.url === null ? null : <MarkdownLink href={request.url}>{request.reference ?? request.url}</MarkdownLink>}
+    </p>
   )
 }
 

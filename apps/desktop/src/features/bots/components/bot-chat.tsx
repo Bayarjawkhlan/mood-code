@@ -1,7 +1,9 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
+import { useShallow } from 'zustand/react/shallow'
 import { useCallback, useEffect, useState } from 'react'
 import { Segmented } from '@/components/segmented'
+import { Button } from '@/components/ui/button'
 import { ACCESS_OPTIONS } from '@/features/settings/constants'
 import { ThreadChat } from '@/features/threads/components/thread-chat'
 import { useWorkspace } from '@/features/workspace/store'
@@ -9,18 +11,40 @@ import type { UserItem } from '@/features/workspace/types'
 import { setThreadUnread } from '@/features/workspace/utils'
 import { useTranslate } from '@/lib/i18n'
 import type { Bot } from '@/lib/ipc'
-import { MessageSquareIcon, ShieldIcon } from 'lucide-react'
+import { cn } from '@/lib/utils'
+import { ArrowUpRightIcon, MessageSquareIcon, ShieldIcon } from 'lucide-react'
+import { ensureBotChat, setChatSettled } from '../chat-threads'
+import { githubLink, homeChatOf, liveChatsOf } from '../chats'
 import { CHAT_FILTERS } from '../constants'
+import { useBots } from '../store'
 import type { ChatFilter } from '../types'
-import { ensureBotChat, sourceTag } from '../utils'
-import { chatFilterOf, chatOf } from '../views'
+import { sourceTag } from '../utils'
+import { chatFilterOf } from '../views'
 import { SourceTag } from './source-tag'
 
 export const BotChat = ({ bot }: { bot: Bot }) => {
   const { t } = useLingui()
 
-  const chatId = useWorkspace((state) => chatOf(state.threads, bot.id)?.id ?? null)
-  const isUnread = useWorkspace((state) => chatOf(state.threads, bot.id)?.unread === true)
+  const openId = useBots((state) => state.openChats[bot.id] ?? null)
+  const chat = useWorkspace(
+    useShallow((state) => {
+      const live = liveChatsOf(state.threads, bot.id)
+      const found = live.find((thread) => thread.id === openId) ?? homeChatOf(state.threads, bot.id)
+      if (!found) return null
+      const { id, title, unread, settledAt } = found
+      const link = found.bot?.role === 'chat' ? found.bot : undefined
+      return {
+        id,
+        title,
+        unread,
+        isSettled: settledAt !== null,
+        isSide: link?.side === true,
+        about: link?.about ?? null
+      }
+    })
+  )
+  const chatId = chat?.id ?? null
+  const isUnread = chat?.unread === true
 
   const [filter, setFilter] = useState<ChatFilter>('all')
 
@@ -40,17 +64,35 @@ export const BotChat = ({ bot }: { bot: Bot }) => {
   const promptHeader = useCallback((prompt: UserItem) => <RequestLine prompt={prompt} />, [])
 
   const name = bot.name
+  const isSide = chat?.isSide === true
+  const link = githubLink(chat?.about ?? null)
   return (
     <div className='flex h-full flex-col'>
       <header className='flex h-12 shrink-0 items-center gap-2.5 border-b border-line px-6'>
         <MessageSquareIcon aria-hidden className='size-4 text-muted-foreground' />
-        <h1 className='shrink-0 text-[13.5px] font-medium'>
-          <Trans>Chat with {name}</Trans>
+        <h1 className={cn('truncate text-[13.5px] font-medium', !isSide && 'shrink-0')}>
+          {!isSide ? <Trans>Chat with {name}</Trans> : chat.title === '' ? <Trans>New chat</Trans> : chat.title}
         </h1>
-        <p className='min-w-0 flex-1 truncate text-[12.5px] text-muted-foreground'>
-          <Trans>Every request, from any channel, lands here.</Trans>
-        </p>
-        <Segmented<ChatFilter> value={filter} options={CHAT_FILTERS} onChange={setFilter} label={t`Show`} />
+        {isSide ? (
+          <span className='flex-1' />
+        ) : (
+          <p className='min-w-0 flex-1 truncate text-[12.5px] text-muted-foreground'>
+            <Trans>What you ask here and what scheduled triggers bring. GitHub requests get a chat each.</Trans>
+          </p>
+        )}
+        {link === null ? null : (
+          <Button size='sm' variant='ghost' onClick={() => void openUrl(link)}>
+            <ArrowUpRightIcon data-icon='inline-start' />
+            <Trans>Open on GitHub</Trans>
+          </Button>
+        )}
+        {isSide && chatId !== null ? (
+          <Button size='sm' variant='secondary' onClick={() => setChatSettled(chatId, !chat.isSettled)}>
+            {chat.isSettled ? <Trans>Reopen</Trans> : <Trans>Settle</Trans>}
+          </Button>
+        ) : (
+          <Segmented<ChatFilter> value={filter} options={CHAT_FILTERS} onChange={setFilter} label={t`Show`} />
+        )}
       </header>
       <div data-shortcut-context='thread' className='min-h-0 flex-1'>
         {chatId === null ? null : (
@@ -60,7 +102,7 @@ export const BotChat = ({ bot }: { bot: Bot }) => {
             autoFocus
             layout='card'
             placeholder={t`Message ${name}`}
-            turnFilter={filter === 'all' ? undefined : turnFilter}
+            turnFilter={isSide || filter === 'all' ? undefined : turnFilter}
             promptHeader={promptHeader}
           />
         )}
@@ -112,7 +154,11 @@ const RequestLine = ({ prompt }: { prompt: UserItem }) => {
       {request.asker === null || access === null ? null : (
         <span className='flex items-center gap-1 text-ok'>
           <ShieldIcon aria-hidden className='size-3' />
-          {request.asker === 'owner' ? <Trans>you · {access}</Trans> : <Trans>on Who can ask · {access}</Trans>}
+          {request.asker === 'owner' || request.asker === 'ownEvent' ? (
+            <Trans>you · {access}</Trans>
+          ) : (
+            <Trans>on Who can ask · {access}</Trans>
+          )}
         </span>
       )}
       {request.asker === null && request.requester !== null && access !== null ? (

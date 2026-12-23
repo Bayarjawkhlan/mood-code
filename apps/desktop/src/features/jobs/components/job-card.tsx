@@ -10,6 +10,7 @@ import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { EllipsisIcon } from 'lucide-react'
 import { mainAction } from '../actions'
+import { outsiderName } from '../asker'
 import { COLUMN_LABELS } from '../constants'
 import { cardLabel, overlapText, reasonLabel } from '../labels'
 import { resultLines } from '../results'
@@ -195,10 +196,11 @@ export const JobNotes = ({ job, view, isInRow }: JobItemProps & { isInRow?: bool
 
   const { source, change, phase } = job
   const isHandedIn = view.group === 'toReview' && phase.kind === 'handedIn'
+  const asker = view.group === 'finished' ? null : outsiderName(job)
   const maker = source?.kind === 'agent' && view.column === 'pending' && !isInRow ? source.title : null
   const hasChangedCheck = view.group !== 'finished' && (change?.inputs.length ?? 0) > 0
   const overlap = isInRow ? undefined : overlaps?.[0]
-  if (!isHandedIn && maker === null && !hasChangedCheck && !overlap) return null
+  if (!isHandedIn && asker === null && maker === null && !hasChangedCheck && !overlap) return null
   return (
     <div
       className={cn(
@@ -225,6 +227,7 @@ export const JobNotes = ({ job, view, isInRow }: JobItemProps & { isInRow?: bool
           {overlapText(overlap)}
         </span>
       ) : null}
+      {asker === null ? null : <span className='wrap-anywhere text-fg2'>{t`Asked for by ${asker}`}</span>}
       {maker === null ? null : (
         <span className='line-clamp-2 wrap-anywhere'>{t`Added by the agent of “${maker}”`}</span>
       )}

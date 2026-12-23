@@ -1,7 +1,10 @@
+import { askerName } from '@/features/bots/caps'
 import type { ModelChoice } from '@/features/models/types'
 import { continuesLater } from '@/features/orchestration/views'
 import { SETTLE_DELAY_MS } from '@/features/schedules/constants'
 import type { Thread } from '@/features/workspace/types'
+import type { Access } from '@/lib/ipc'
+import { needsYesToCheck, outsiderName, outsiderOf } from './asker'
 import {
   APPROVAL_WAIT_MS,
   LIMIT_PROBE_MS,
@@ -10,7 +13,7 @@ import {
   REVIEW_LIMIT_MS,
   STOP_GRACE_MS
 } from './constants'
-import { gateOf } from './gate'
+import { gateOf, isCheckAllowed } from './gate'
 import type { Gate } from './gate'
 import { hasStage } from './recipes'
 import type { FactoryLimits, Job, JobGroup, JobReason, JobRequest, JobStage, JobView, Recipe, StuckWhy } from './types'
@@ -233,6 +236,7 @@ const placeInGate = (job: Job, state: TreeState, world: JobsWorld): Placed => {
     now: world.now,
     recipe: world.recipeOf(job),
     command: world.commandOf(job),
+    checkAsks: needsYesToCheck(job) && !isCheckAllowed(job) ? (outsiderName(job) ?? '') : null,
     since: Math.max(job.handIn?.at ?? 0, state.endedAt),
     isReviewerOver: isReviewerOver(job, world.threads)
   })
@@ -376,6 +380,7 @@ const stageOf = (job: Job, placed: Placed, recipe: Recipe): JobStage | null => {
       return 'plan'
     case 'checking':
     case 'checkWaits':
+    case 'checkAsks':
     case 'checkFailed':
     case 'checkBroken':
     case 'filesKeepChanging':
@@ -795,17 +800,22 @@ export const nextSteps = (world: JobsWorld, board: Board = boardOf(world)): Next
   return { steps, wakeAt: times.length === 0 ? null : Math.min(...times) }
 }
 
-export type StartWarning = Extract<
-  JobReason,
-  {
-    kind: 'blocked' | 'review' | 'heldBack' | 'full' | 'folderBusy' | 'noProject' | 'accountLimit'
-  }
->
+export type StartWarning =
+  | { kind: 'asker'; name: string; access: Access; isLimited: boolean }
+  | Extract<
+      JobReason,
+      {
+        kind: 'blocked' | 'review' | 'heldBack' | 'full' | 'folderBusy' | 'noProject' | 'accountLimit'
+      }
+    >
 
 // What speaks against starting it by hand right now. A paused factory does not: it only starts nothing by itself.
 export const startWarnings = (job: Job, world: JobsWorld, board: Board = boardOf(world)): Array<StartWarning> => {
   if (job.projectId === null) return [{ kind: 'noProject' }]
-  const warnings: Array<JobReason> = []
+  const warnings: Array<StartWarning | JobReason> = []
+  const request = job.threadId === null ? outsiderOf(job) : null
+  if (request)
+    warnings.push({ kind: 'asker', name: askerName(request), access: request.access, isLimited: needsYesToCheck(job) })
   if (job.phase.kind === 'queued' || job.phase.kind === 'pending') {
     const blockers = blockersOf(job, world.jobs, board.views)
     if (blockers.length > 0) warnings.push(blockedReason(job, blockers))

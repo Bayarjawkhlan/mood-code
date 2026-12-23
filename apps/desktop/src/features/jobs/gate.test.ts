@@ -15,6 +15,7 @@ const gate = (job: Job, facts: Partial<GateFacts> = {}) =>
     now: T0 + 100,
     recipe: recipeOf({ recipe: 'standard' }, []),
     command: 'pnpm test',
+    checkAsks: null,
     since: SINCE,
     isReviewerOver: false,
     ...facts

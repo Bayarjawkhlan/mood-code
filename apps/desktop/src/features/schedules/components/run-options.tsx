@@ -78,7 +78,7 @@ export const RunOptions = ({ draft, onChange }: RunOptionsProps) => {
               count === 0 ? t`Do not try again` : plural(count, { one: 'Try # more time', other: 'Try # more times' })
           }))}
           onChange={(value) => onChange({ retries: Number(value) })}
-          className='w-56'
+          className='w-fit min-w-56'
         />
       </EditorRow>
       <EditorRow
@@ -93,7 +93,7 @@ export const RunOptions = ({ draft, onChange }: RunOptionsProps) => {
             ...limits.map((minutes) => ({ value: String(minutes), label: durationLabel(minutes * 60) }))
           ]}
           onChange={(value) => onChange({ timeLimitMinutes: value === NO_LIMIT ? null : Number(value) })}
-          className='w-56'
+          className='w-fit min-w-56'
         />
       </EditorRow>
       <EditorRow
@@ -117,7 +117,7 @@ export const RunOptions = ({ draft, onChange }: RunOptionsProps) => {
             { value: 'parallel', label: t`Run side by side` }
           ]}
           onChange={(next) => onChange({ overlap: next })}
-          className='w-56'
+          className='w-fit min-w-56'
         />
       </EditorRow>
       {hasTimes ? (
@@ -131,7 +131,7 @@ export const RunOptions = ({ draft, onChange }: RunOptionsProps) => {
               { value: 'skip', label: t`Skip it` }
             ]}
             onChange={(type) => onChange({ missed: type === 'within' ? { type, hours } : { type } })}
-            className='w-56'
+            className='w-fit min-w-56'
           />
           {missed.type === 'within' ? (
             <OptionSelect
@@ -163,7 +163,7 @@ export const RunOptions = ({ draft, onChange }: RunOptionsProps) => {
             { value: 'continue', label: t`Continue the same one` }
           ]}
           onChange={(next) => onChange({ session: next })}
-          className='w-56'
+          className='w-fit min-w-56'
         />
       </EditorRow>
       <EditorRow label={t`Tell me`}>
@@ -176,7 +176,7 @@ export const RunOptions = ({ draft, onChange }: RunOptionsProps) => {
             { value: 'never', label: t`Never` }
           ]}
           onChange={(next) => onChange({ tell: next })}
-          className='w-56'
+          className='w-fit min-w-56'
         />
       </EditorRow>
     </div>

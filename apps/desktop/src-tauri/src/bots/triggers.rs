@@ -1,8 +1,10 @@
 use serde::{Deserialize, Serialize};
 
+use super::access;
 use super::store::BotProject;
 use crate::agents::Access;
 use crate::automation::github::events::{GithubEvent, repo_of, same_repo};
+use crate::automation::github::filters::{Filter, FilterField, FilterOp};
 use crate::automation::repeat::Repeat;
 use crate::error::{AppError, AppResult};
 
@@ -13,6 +15,7 @@ pub const TRIGGERS_MAX: usize = 50;
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(
     tag = "type",
+    from = "SavedWhen",
     rename_all = "camelCase",
     rename_all_fields = "camelCase"
 )]
@@ -23,9 +26,84 @@ pub enum TriggerWhen {
     Github {
         event: GithubEvent,
         repos: Vec<String>,
+        filters: Vec<Filter>,
+    },
+}
+
+// Before filters a trigger had one branch or label; files saved then still open.
+#[derive(Deserialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+enum SavedWhen {
+    Schedule {
+        repeat: Repeat,
+    },
+    Github {
+        event: GithubEvent,
+        repos: Vec<String>,
+        #[serde(default)]
+        filters: Vec<Filter>,
+        #[serde(default)]
         branch: Option<String>,
+        #[serde(default)]
         label: Option<String>,
     },
+}
+
+impl From<SavedWhen> for TriggerWhen {
+    fn from(saved: SavedWhen) -> Self {
+        match saved {
+            SavedWhen::Schedule { repeat } => Self::Schedule { repeat },
+            SavedWhen::Github {
+                event,
+                repos,
+                mut filters,
+                branch,
+                label,
+            } => {
+                let branch_field = match event {
+                    GithubEvent::CiFailed | GithubEvent::CiPassed => FilterField::HeadBranch,
+                    _ => FilterField::BaseBranch,
+                };
+                filters.extend(branch.map(|branch| Filter::is(branch_field, &branch)));
+                filters.extend(label.map(|label| Filter::is(FilterField::Label, &label)));
+                Self::Github {
+                    event,
+                    repos,
+                    filters,
+                }
+            }
+        }
+    }
+}
+
+// What happens to a run that is due while the last one still goes. The page applies it with the automations' rules.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Overlap {
+    Skip,
+    Wait,
+    Parallel,
+}
+
+impl Overlap {
+    fn of(when: &TriggerWhen) -> Self {
+        match when {
+            TriggerWhen::Schedule { .. } => Self::Skip,
+            TriggerWhen::Github { .. } => Self::Wait,
+        }
+    }
+}
+
+// A trigger made while the bot worked for someone else. It never fires before the owner agrees.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Proposal {
+    pub by: String,
+    pub cap: Access,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -50,7 +128,7 @@ impl WorkIn {
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
-#[serde(rename_all = "camelCase")]
+#[serde(rename_all = "camelCase", from = "SavedTrigger")]
 pub struct Trigger {
     pub id: String,
     pub name: String,
@@ -59,9 +137,59 @@ pub struct Trigger {
     pub work_in: WorkIn,
     pub access: Access,
     pub enabled: bool,
-    // Due times at or before this are handled: set on create, on a new `when`, and on every resume.
+    pub overlap: Overlap,
+    pub retries: u8,
+    pub proposal: Option<Proposal>,
+    // What happened at or before this is handled: set on create, on a new `when`, and on every resume.
     pub anchor_at: i64,
     pub created_at: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SavedTrigger {
+    id: String,
+    name: String,
+    when: TriggerWhen,
+    prompt: String,
+    work_in: WorkIn,
+    access: Access,
+    enabled: bool,
+    overlap: Option<Overlap>,
+    #[serde(default)]
+    retries: u8,
+    proposal: Option<Proposal>,
+    anchor_at: i64,
+    created_at: i64,
+}
+
+impl From<SavedTrigger> for Trigger {
+    fn from(saved: SavedTrigger) -> Self {
+        Self {
+            overlap: saved.overlap.unwrap_or(Overlap::of(&saved.when)),
+            id: saved.id,
+            name: saved.name,
+            when: saved.when,
+            prompt: saved.prompt,
+            work_in: saved.work_in,
+            access: saved.access,
+            enabled: saved.enabled,
+            retries: saved.retries,
+            proposal: saved.proposal,
+            anchor_at: saved.anchor_at,
+            created_at: saved.created_at,
+        }
+    }
+}
+
+impl Trigger {
+    pub fn is_live(&self) -> bool {
+        self.enabled && self.proposal.is_none()
+    }
+
+    pub fn is_schedule(&self) -> bool {
+        matches!(self.when, TriggerWhen::Schedule { .. })
+    }
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq)]
@@ -73,6 +201,8 @@ pub struct TriggerDraft {
     pub work_in: WorkIn,
     pub access: Access,
     pub enabled: bool,
+    pub overlap: Overlap,
+    pub retries: u8,
 }
 
 fn check_name(raw: &str) -> AppResult<String> {
@@ -89,15 +219,34 @@ fn check_name(raw: &str) -> AppResult<String> {
 }
 
 const REPOS_MAX: usize = 20;
-const LABEL_MAX_CHARS: usize = 50;
-const BRANCH_MAX_CHARS: usize = 255;
+const FILTERS_MAX: usize = 10;
+const FILTER_MAX_CHARS: usize = 255;
+const RETRIES_MAX: u8 = 3;
 
-fn tidy(raw: Option<String>, max: usize) -> Option<String> {
-    raw.map(|text| text.trim().chars().take(max).collect::<String>())
-        .filter(|text| !text.is_empty())
+fn checked_filters(event: GithubEvent, filters: Vec<Filter>) -> AppResult<Vec<Filter>> {
+    let filters: Vec<Filter> = filters
+        .into_iter()
+        .map(|filter| Filter {
+            value: filter.value.trim().chars().take(FILTER_MAX_CHARS).collect(),
+            ..filter
+        })
+        .filter(|filter| !filter.value.is_empty())
+        .collect();
+    if filters.len() > FILTERS_MAX {
+        return Err(AppError::msg(format!(
+            "A trigger can have at most {FILTERS_MAX} filters"
+        )));
+    }
+    let names_label = |filter: &Filter| {
+        filter.field == FilterField::Label
+            && matches!(filter.op, FilterOp::Is | FilterOp::StartsWith)
+    };
+    if event == GithubEvent::IssueLabeled && !filters.iter().any(names_label) {
+        return Err(AppError::msg("Say which label starts the trigger"));
+    }
+    Ok(filters)
 }
 
-// A GitHub `when` keeps only what its event reads: a branch for CI and pull requests, a label for Issue labeled.
 fn checked_when(when: TriggerWhen) -> AppResult<TriggerWhen> {
     match when {
         TriggerWhen::Schedule {
@@ -112,8 +261,7 @@ fn checked_when(when: TriggerWhen) -> AppResult<TriggerWhen> {
         TriggerWhen::Github {
             event,
             repos,
-            branch,
-            label,
+            filters,
         } => {
             let mut tidy_repos: Vec<String> = Vec::new();
             for raw in &repos {
@@ -132,24 +280,10 @@ fn checked_when(when: TriggerWhen) -> AppResult<TriggerWhen> {
                     "A trigger can watch at most {REPOS_MAX} repositories"
                 )));
             }
-            let branch = match event {
-                GithubEvent::CiFailed | GithubEvent::PullRequestOpened => {
-                    tidy(branch, BRANCH_MAX_CHARS)
-                }
-                _ => None,
-            };
-            let label = match event {
-                GithubEvent::IssueLabeled => Some(
-                    tidy(label, LABEL_MAX_CHARS)
-                        .ok_or_else(|| AppError::msg("Say which label starts the trigger"))?,
-                ),
-                _ => None,
-            };
             Ok(TriggerWhen::Github {
                 event,
                 repos: tidy_repos,
-                branch,
-                label,
+                filters: checked_filters(event, filters)?,
             })
         }
     }
@@ -175,23 +309,41 @@ pub fn checked(draft: TriggerDraft, projects: &[BotProject]) -> AppResult<Trigge
             "A trigger can only work in one of the bot's projects",
         ));
     }
+    if draft.retries > RETRIES_MAX {
+        return Err(AppError::msg(format!(
+            "A trigger can try again at most {RETRIES_MAX} times"
+        )));
+    }
+    // Runs side by side must not share files, so only a worker with its own worktree may.
+    let overlap = match draft.overlap {
+        Overlap::Parallel if !matches!(draft.work_in, WorkIn::Worktree { .. }) => Overlap::Wait,
+        overlap => overlap,
+    };
     Ok(TriggerDraft {
         name,
         prompt,
         when,
+        overlap,
         ..draft
     })
 }
 
-pub fn created(draft: TriggerDraft, id: String, now: i64) -> Trigger {
+fn capped(access: Access, proposal: Option<&Proposal>) -> Access {
+    proposal.map_or(access, |proposal| access::lower(access, proposal.cap))
+}
+
+pub fn created(draft: TriggerDraft, proposal: Option<Proposal>, id: String, now: i64) -> Trigger {
     Trigger {
         id,
         name: draft.name,
         when: draft.when,
         prompt: draft.prompt,
         work_in: draft.work_in,
-        access: draft.access,
+        access: capped(draft.access, proposal.as_ref()),
         enabled: draft.enabled,
+        overlap: draft.overlap,
+        retries: draft.retries,
+        proposal,
         anchor_at: now,
         created_at: now,
     }
@@ -206,8 +358,11 @@ pub fn updated(before: &Trigger, draft: TriggerDraft, now: i64) -> Trigger {
         when: draft.when,
         prompt: draft.prompt,
         work_in: draft.work_in,
-        access: draft.access,
+        access: capped(draft.access, before.proposal.as_ref()),
         enabled: draft.enabled,
+        overlap: draft.overlap,
+        retries: draft.retries,
+        proposal: before.proposal.clone(),
         anchor_at: if restart { now } else { before.anchor_at },
         created_at: before.created_at,
     }
@@ -221,6 +376,15 @@ pub fn with_enabled(before: &Trigger, enabled: bool, now: i64) -> Trigger {
         } else {
             before.anchor_at
         },
+        ..before.clone()
+    }
+}
+
+// The owner's yes. The access stays at what the person who asked may use; the owner can raise it afterwards.
+pub fn approved(before: &Trigger, now: i64) -> Trigger {
+    Trigger {
+        proposal: None,
+        anchor_at: now,
         ..before.clone()
     }
 }
@@ -247,6 +411,8 @@ mod tests {
             work_in: WorkIn::Chat,
             access: Access::Supervised,
             enabled: true,
+            overlap: Overlap::Skip,
+            retries: 0,
         }
     }
 
@@ -293,8 +459,7 @@ mod tests {
                 when: TriggerWhen::Github {
                     event: GithubEvent::CiFailed,
                     repos: vec![],
-                    branch: Some("main".into()),
-                    label: None,
+                    filters: vec![],
                 },
                 ..draft()
             },
@@ -302,8 +467,7 @@ mod tests {
                 when: TriggerWhen::Github {
                     event: GithubEvent::IssueLabeled,
                     repos: vec!["rs/cors".into()],
-                    branch: None,
-                    label: Some("  ".into()),
+                    filters: vec![Filter::is(FilterField::Label, "  ")],
                 },
                 ..draft()
             },
@@ -311,8 +475,7 @@ mod tests {
                 when: TriggerWhen::Github {
                     event: GithubEvent::IssueOpened,
                     repos: vec!["not a repo".into()],
-                    branch: None,
-                    label: None,
+                    filters: vec![],
                 },
                 ..draft()
             },
@@ -320,6 +483,10 @@ mod tests {
                 work_in: WorkIn::Checkout {
                     project_id: "elsewhere".into(),
                 },
+                ..draft()
+            },
+            TriggerDraft {
+                retries: 4,
                 ..draft()
             },
             TriggerDraft {
@@ -333,48 +500,96 @@ mod tests {
     }
 
     #[test]
-    fn github_whens_keep_only_what_their_event_reads() {
+    fn repositories_and_filters_are_tidied() {
         let ci = TriggerDraft {
             when: TriggerWhen::Github {
                 event: GithubEvent::CiFailed,
                 repos: vec!["rs/cors".into(), "https://github.com/rs/cors".into()],
-                branch: Some(" main ".into()),
-                label: Some("ignored".into()),
+                filters: vec![
+                    Filter::is(FilterField::HeadBranch, " main "),
+                    Filter::is(FilterField::Author, "  "),
+                ],
             },
+            overlap: Overlap::Parallel,
             ..draft()
         };
+        let tidy = checked(ci, &projects()).unwrap();
         assert_eq!(
-            checked(ci, &projects()).unwrap().when,
+            tidy.when,
             TriggerWhen::Github {
                 event: GithubEvent::CiFailed,
                 repos: vec!["rs/cors".into()],
-                branch: Some("main".into()),
-                label: None,
+                filters: vec![Filter::is(FilterField::HeadBranch, "main")],
             }
         );
-        let labeled = TriggerDraft {
-            when: TriggerWhen::Github {
-                event: GithubEvent::IssueLabeled,
-                repos: vec!["rs/cors".into()],
-                branch: Some("main".into()),
-                label: Some(" bot:moss ".into()),
-            },
-            ..draft()
+        assert_eq!(tidy.overlap, Overlap::Wait);
+    }
+
+    #[test]
+    fn a_trigger_asked_for_by_someone_else_waits_at_their_access() {
+        let by_ana = Proposal {
+            by: "ana-k".into(),
+            cap: Access::Supervised,
         };
+        let wide = TriggerDraft {
+            access: Access::Full,
+            ..checked(draft(), &projects()).unwrap()
+        };
+        let made = created(wide.clone(), Some(by_ana), "t1".into(), 100);
+        assert_eq!(made.access, Access::Supervised);
+        assert!(made.enabled && !made.is_live());
+        let edited = updated(&made, wide.clone(), 200);
+        assert_eq!(edited.access, Access::Supervised);
+        assert!(!edited.is_live() && !with_enabled(&made, true, 300).is_live());
+        let agreed = approved(&edited, 400);
+        assert!(agreed.is_live());
+        assert_eq!((agreed.access, agreed.anchor_at), (Access::Supervised, 400));
+        assert_eq!(updated(&agreed, wide, 500).access, Access::Full);
+    }
+
+    #[test]
+    fn triggers_saved_before_filters_still_open() {
+        let read = |when: &str| -> Trigger {
+            serde_json::from_str(&format!(
+                r#"{{"id":"t1","name":"CI","when":{when},"prompt":"Fix.","workIn":{{"type":"chat"}},"access":"auto",
+                    "enabled":true,"anchorAt":1,"createdAt":1}}"#
+            ))
+            .unwrap()
+        };
+        let ci = read(
+            r#"{"type":"github","event":"ciFailed","repos":["rs/cors"],"branch":"main","label":null}"#,
+        );
         assert_eq!(
-            checked(labeled, &projects()).unwrap().when,
+            ci.when,
             TriggerWhen::Github {
-                event: GithubEvent::IssueLabeled,
+                event: GithubEvent::CiFailed,
                 repos: vec!["rs/cors".into()],
-                branch: None,
-                label: Some("bot:moss".into()),
+                filters: vec![Filter::is(FilterField::HeadBranch, "main")],
             }
         );
+        assert_eq!((ci.overlap, ci.retries), (Overlap::Wait, 0));
+        assert!(ci.is_live());
+        let labeled = read(
+            r#"{"type":"github","event":"issueLabeled","repos":["rs/cors"],"branch":null,"label":"bot:moss"}"#,
+        );
+        assert!(matches!(
+            labeled.when,
+            TriggerWhen::Github { filters, .. } if filters == [Filter::is(FilterField::Label, "bot:moss")]
+        ));
+        let timed = read(r#"{"type":"schedule","repeat":{"type":"daily","hour":9,"minute":0}}"#);
+        assert_eq!(timed.overlap, Overlap::Skip);
+        let again: Trigger = serde_json::from_value(serde_json::to_value(&timed).unwrap()).unwrap();
+        assert_eq!(again, timed);
     }
 
     #[test]
     fn a_new_when_or_a_resume_restarts_the_count() {
-        let first = created(checked(draft(), &projects()).unwrap(), "t1".into(), 100);
+        let first = created(
+            checked(draft(), &projects()).unwrap(),
+            None,
+            "t1".into(),
+            100,
+        );
         assert_eq!((first.anchor_at, first.created_at), (100, 100));
         let renamed = updated(
             &first,
@@ -420,8 +635,7 @@ mod tests {
         let github = serde_json::to_value(TriggerWhen::Github {
             event: GithubEvent::CiFailed,
             repos: vec![],
-            branch: None,
-            label: None,
+            filters: vec![],
         })
         .unwrap();
         assert_eq!(github["type"], "github");

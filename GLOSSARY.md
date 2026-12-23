@@ -107,13 +107,23 @@ the agents.
 
 **Bot file**: `<handle>.moodbot.json`, one bot to share: face, soul, skills, triggers and, if its owner wants, memory.
 
+**Home chat**: the bot's first chat, where Message and scheduled triggers go. A bot can have other **chats** beside it:
+new ones the owner opens and one for each GitHub issue or pull request someone asks it about.
+
+**Board**: the list on a bot's Home of the longer work it keeps track of, made of **items** under Needs you, Working,
+Waiting, Planned and Done. Avoid: tasks, tickets, kanban.
+
+**Look around**: a bot's read-only turn in which it checks its projects on its own and leaves **suggestions**: work it
+proposes, with the request that would start it. Avoid: heartbeat, scan, ideas.
+
 **Worker**: a sub-thread a bot started for one piece of work, in one of the bot's projects and in its own worktree
 when it changes code. It keeps its source (Chat, GitHub, Slack, Linear or a trigger) and requester. Only a bot has
 workers; another thread's helpers are sub-threads. Avoid: job, task.
 
 **Trigger**: what starts an **automation**, or gives a bot work, without anyone asking: a schedule or a GitHub event (CI
 failing, a pull request opened, a label, and for bots a mention). An automation can also start once, from a **web call** or after
-another automation. A bot's trigger posts into its chat or starts a worker. Avoid: cron job, hook.
+another automation. A bot's trigger posts into its chat or starts a worker. A **starter trigger** came with a bot and
+is off until the owner turns it on. Avoid: cron job, hook.
 
 **Web call**: a request to an address on this Mac, with a token, that starts an **automation**. Avoid: webhook, which
 suggests an address on the internet.
@@ -122,10 +132,11 @@ suggests an address on the internet.
 and later Slack and Linear. Avoid: integration, connector.
 
 **Who can ask**: a bot's list of people whose requests it accepts, each with the most access they get and what they
-may ask for. The owner is always on it; anyone else is ignored, checked by Mood Code before the agent sees a request.
+may ask for. The owner in Mood Code is always on it, their GitHub account at Supervised; anyone else is ignored, checked by Mood Code before the agent sees a request.
 Avoid: allowlist (in copy), whitelist.
 
-**Requester**: the person a bot's request came from, kept on the turn and on every worker it starts.
+**Requester**: the person a bot's request came from, kept on the turn, on every worker it starts and on the board items
+it adds.
 
 **Subagent run** and **side chat**: conversations inside a thread with their own page: a subagent the agent
 delegated work to, or a question asked with `/btw` without interrupting the main conversation. The thread header

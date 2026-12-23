@@ -1,5 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
+import { worksFor } from '@/features/bots/caps'
 import type { ComposerSubmission } from '@/features/composer/types'
 import { replaceAttachmentTokens } from '@/features/composer/utils'
 import { showPage } from '@/features/shell/utils'
@@ -81,6 +82,7 @@ export const emptyDraft = (projectId: ProjectId | null = defaultProjectId()): Jo
   recipe: DEFAULT_RECIPE,
   choice: null,
   source: null,
+  request: null,
   touches: []
 })
 
@@ -122,6 +124,7 @@ const jobOf = (draft: JobDraft, order: number, now: number): Job => ({
   tries: NO_TRIES,
   plan: null,
   note: null,
+  checkYes: null,
   interruptions: 0,
   facts: null,
   timeline: [{ at: now, kind: 'created', text: null }],
@@ -180,6 +183,7 @@ const draftOfJob = (job: Job): JobDraft => ({
   recipe: job.recipe,
   choice: job.choice,
   source: job.source,
+  request: job.request,
   touches: job.touches
 })
 
@@ -224,6 +228,8 @@ export const saveJobEditor = (): Job | null => {
   change(jobId, (current) => ({
     ...current,
     ...draft,
+    // It may have changed while the editor was open, and nobody edits it there.
+    request: current.request,
     wave,
     startError: isMoved ? null : current.startError
   }))
@@ -271,7 +277,8 @@ export const makeJobOfThread = (threadId: string) => {
       {
         ...emptyDraft(thread.projectId),
         title: thread.title,
-        choice: thread.choice ?? null
+        choice: thread.choice ?? null,
+        request: worksFor(thread).request ?? null
       },
       lastOrder(),
       now

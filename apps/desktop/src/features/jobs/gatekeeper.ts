@@ -7,6 +7,7 @@ import { newId } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
 import type { JobCheckResult } from '@/lib/ipc'
+import { worksForJob } from './asker'
 import { MAX_FIXES } from './constants'
 import type { Board, JobStep } from './engine'
 import { jobTree } from './engine'
@@ -259,7 +260,8 @@ export const startReview = async (jobId: string, choice: ModelChoice) => {
     const check = currentCheck(job, commandOf(job), 0)
     sendPrompt(thread.id, {
       text: reviewerPrompt(job, { folder: place.folder, diff }, check),
-      images: job.images
+      images: job.images,
+      ...worksForJob(job)
     })
   } catch (error) {
     dropHelperThreads(({ id }) => id === threadId)
@@ -358,7 +360,7 @@ export const sendBack = (jobId: string, why: Why) => {
       why
     )
   })
-  sendPrompt(job.threadId, { text, images: [] })
+  sendPrompt(job.threadId, { text, images: [], ...worksForJob(job) })
 }
 
 export const takeGateStep = (

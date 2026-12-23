@@ -1,3 +1,4 @@
+import { parseRequest } from '@/features/bots/caps'
 import { parseChoice } from '@/features/models/utils'
 import type { ProjectId, PromptImage, Thread } from '@/features/workspace/types'
 import type { CheckInput } from '@/lib/ipc'
@@ -88,6 +89,9 @@ const parseQuote = (raw: unknown): JobQuote | null =>
         text: raw.text
       }
     : null
+
+// Something saved that cannot be read is still somebody's, never the owner's.
+const parseAsker = (raw: unknown) => (raw == null ? null : parseRequest(isRecord(raw) ? raw : {}))
 
 const parseSource = (raw: unknown): JobSource | null => {
   if (!isRecord(raw)) return null
@@ -331,6 +335,10 @@ const parseJob = (raw: unknown, known: Known, now: number): Job | null => {
     interruptions: countOr(raw.interruptions, 0),
     facts: parseFacts(raw.facts),
     source: parseSource(raw.source),
+    request: parseAsker(raw.request),
+    checkYes: isRecord(raw.checkYes)
+      ? { tree: stringOr(raw.checkYes.tree, null), at: numberOr(raw.checkYes.at, 0) }
+      : null,
     timeline: parseList(raw.timeline, parseEvent).slice(-MAX_EVENTS),
     createdAt,
     startedAt: numberOr(raw.startedAt, null),

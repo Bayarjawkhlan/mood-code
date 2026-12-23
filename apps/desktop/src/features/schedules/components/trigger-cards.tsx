@@ -7,7 +7,14 @@ import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useTranslate } from '@/lib/i18n'
 import type { AutomationWhen, Repeat } from '@/lib/ipc'
 import { CalendarClockIcon, ClockIcon, GitBranchIcon, PlusIcon, WebhookIcon, WorkflowIcon, XIcon } from 'lucide-react'
-import { AFTER_OUTCOMES, DEFAULT_TIME, MAX_TRIGGERS, REPEAT_KINDS, TRIGGER_KINDS } from '../constants'
+import {
+  AFTER_OUTCOMES,
+  AUTOMATION_EVENTS,
+  DEFAULT_TIME,
+  MAX_TRIGGERS,
+  REPEAT_KINDS,
+  TRIGGER_KINDS
+} from '../constants'
 import { useSchedules } from '../store'
 import type { DraftTrigger, RepeatKind } from '../types'
 import { fromLocalInput, newTrigger, toLocalInput, useRepeatPreview } from '../utils'
@@ -170,7 +177,14 @@ const TriggerFields = ({ scheduleId, when, repos, others, onChange }: TriggerFie
         </div>
       )
     case 'github':
-      return <GithubFields when={when} suggested={repos} onChange={onChange} />
+      return (
+        <GithubFields
+          when={when}
+          events={AUTOMATION_EVENTS.map((event) => ({ value: event.id, label: translate(event.label) }))}
+          suggested={repos}
+          onChange={onChange}
+        />
+      )
     case 'webCall':
       return <WebCallFields scheduleId={scheduleId} />
     case 'after':

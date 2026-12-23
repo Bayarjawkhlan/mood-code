@@ -19,7 +19,9 @@ export const CONTRIBUTION_LABELS: ReadonlyArray<{ key: keyof PluginContributes; 
   { key: 'languageServers', label: msg`Language servers` },
   { key: 'commands', label: msg`Commands` },
   { key: 'statusItems', label: msg`Status items` },
-  { key: 'prompts', label: msg`Prompts` }
+  { key: 'prompts', label: msg`Prompts` },
+  { key: 'botTemplates', label: msg`Bot templates` },
+  { key: 'automationTemplates', label: msg`Automation templates` }
 ]
 
 export const COMMAND_KIND_LABELS = {

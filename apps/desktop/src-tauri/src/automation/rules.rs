@@ -1,5 +1,8 @@
+use std::path::{Path, PathBuf};
+
 use serde::{Deserialize, Serialize};
 
+use super::github::events::same_repo;
 use crate::agents::ApprovalKind;
 use crate::agents::approval::{ApprovalFacts, is_single_command};
 
@@ -13,6 +16,7 @@ enum Rest {
     Number,
 }
 
+#[derive(Clone, Copy)]
 struct Allowed {
     prefix: &'static [&'static str],
     flags: &'static [&'static str],
@@ -408,6 +412,74 @@ fn prefix_of(command: &str) -> Option<String> {
         .map(|allowed| allowed.prefix.join(" "))
 }
 
+// Where a session that only reads may look.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Reach {
+    pub projects: Vec<PathBuf>,
+    pub repos: Vec<String>,
+}
+
+impl Reach {
+    fn has_repo(&self, repo: &str) -> bool {
+        self.repos.iter().any(|known| same_repo(known, repo))
+    }
+
+    // `gh` also takes an address in place of a number, and a search can name another repository.
+    fn covers_gh(&self, words: &[String]) -> bool {
+        let mut words = words.iter();
+        while let Some(word) = words.next() {
+            let repo = match word.as_str() {
+                "--repo" | "-R" => words.next().map(String::as_str),
+                word => word.strip_prefix("--repo="),
+            };
+            if repo.map_or(word.contains(':'), |repo| !self.has_repo(repo)) {
+                return false;
+            }
+        }
+        true
+    }
+}
+
+// Whether the command only reads, inside the reach. `git -C` names a project there; nothing else may leave the folder.
+pub fn only_reads(command: &str, reach: &Reach) -> bool {
+    let Some(mut words) = words_of(command) else {
+        return false;
+    };
+    if words.first().is_some_and(|word| word == "git")
+        && words.get(1).is_some_and(|word| word == "-C")
+    {
+        let is_project = words.get(2).is_some_and(|path| {
+            reach
+                .projects
+                .iter()
+                .any(|project| project == Path::new(path))
+        });
+        if !is_project {
+            return false;
+        }
+        words.drain(1..3);
+    }
+    let is_gh = words.first().is_some_and(|word| word == "gh");
+    let reads = ALLOWED.iter().filter(|allowed| {
+        matches!(
+            allowed.prefix,
+            ["git", "status" | "diff" | "log" | "show"]
+                | [
+                    "gh",
+                    "pr" | "issue" | "run",
+                    "view" | "list" | "diff" | "checks"
+                ]
+        )
+    });
+    let covered = reads
+        .map(|allowed| Allowed {
+            rest: if is_gh { Rest::Number } else { allowed.rest },
+            ..*allowed
+        })
+        .any(|allowed| allowed.covers(&words));
+    covered && (!is_gh || reach.covers_gh(&words))
+}
+
 // The rules a request could become, narrowest first. Nothing is offered for a request the app did not fully check.
 pub fn offered(facts: &ApprovalFacts) -> Vec<RuleKind> {
     let Some(exact) = facts.exact.as_deref().filter(|_| facts.user_only.is_none()) else {
@@ -505,6 +577,61 @@ mod tests {
             "echo git push",
         ] {
             assert!(!push().allows(&bash(no)), "{no}");
+        }
+    }
+
+    #[test]
+    fn reading_stays_inside_the_reach() {
+        let reach = Reach {
+            projects: vec!["/code/my cors".into()],
+            repos: vec!["rs/cors".into()],
+        };
+        for yes in [
+            "git log --oneline -n 20",
+            "git status",
+            "git diff main",
+            "git -C '/code/my cors' log --since '2026-12-20 10:00'",
+            "gh issue list --repo rs/cors --state open --limit 30",
+            "gh pr view 12 --comments -R RS/cors",
+            "gh pr checks 12 --repo=rs/cors",
+            "gh run list",
+        ] {
+            assert!(only_reads(yes, &reach), "{yes}");
+        }
+        for no in [
+            "git push",
+            "git add .",
+            "git fetch",
+            "git log --output=/tmp/x",
+            "git log --outp=/tmp/x",
+            "git diff --out\"put\"=/tmp/x",
+            "git diff --no-index /etc/hosts /dev/null",
+            "git diff --no-ind a /etc/hosts",
+            "git diff --ext-diff",
+            "git -C /code/other log",
+            "git -C '/code/my cors/../other' log",
+            "git -C '/code/my cors' -C /code/other log",
+            "git --git-dir=/code/other/.git log",
+            "git show ../other/file",
+            "git log | sh",
+            "git log > ~/.zshrc",
+            "GIT_PAGER=sh git log",
+            "gh issue close 3",
+            "gh issue comment 3 --body x",
+            "gh pr view 1 -w",
+            "gh pr view 1 -cw",
+            "gh pr view 1 --web",
+            "gh pr view 1 --repo other/private",
+            "gh pr view 1 --repo=other/private",
+            "gh pr view 1 -Rother/private",
+            "gh pr view 1 --repo rs/cors --repo other/private",
+            "gh pr view https://github.com/other/private/pull/1",
+            "gh issue list --search 'repo:other/private'",
+            "gh api repos/a/b -X DELETE",
+            "rm -rf ~",
+            "cat ~/.ssh/id_ed25519",
+        ] {
+            assert!(!only_reads(no, &reach), "{no}");
         }
     }
 

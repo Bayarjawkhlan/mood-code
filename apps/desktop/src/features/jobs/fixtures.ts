@@ -50,6 +50,8 @@ export const aJob = (id: string, patch: Partial<Job> = {}): Job => ({
   interruptions: 0,
   facts: null,
   source: null,
+  request: null,
+  checkYes: null,
   timeline: [],
   createdAt: T0,
   startedAt: null,

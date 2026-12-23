@@ -9,6 +9,7 @@ import { notify } from '@/features/notifications/utils'
 import { hasMail, stopTreeAndRequests } from '@/features/orchestration/run-tree'
 import { useSettings } from '@/features/settings/store'
 import { isThreadShown } from '@/features/splits/utils'
+import { isRunAsking } from '@/features/threads/asking'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import { choiceProvider, closeSession, openThreadById, submitPrompt } from '@/features/threads/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
@@ -617,7 +618,7 @@ let going: Array<GoingRun> = []
 
 const settling = new Map<string, ReturnType<typeof setTimeout>>()
 
-const lastError = (thread: Thread) => {
+export const lastError = (thread: Thread) => {
   const notice = thread.items.findLast((item) => item.kind === 'notice' && item.tone === 'error')
   return notice?.kind === 'notice' ? (notice.text.split('\n')[0] ?? null) : null
 }
@@ -673,13 +674,6 @@ export const stopRun = (scheduleId: string, runId: string) => {
   if (run.threadId !== null) stopTreeAndRequests(run.threadId)
   finish(scheduleId, runId, { status: 'stopped', isFinal: true }, null)
 }
-
-const isAsking = (threadId: string) =>
-  (useApprovals.getState().byThread[threadId]?.length ?? 0) > 0 ||
-  (useQuestions.getState().byThread[threadId]?.length ?? 0) > 0
-
-const isRunAsking = (threads: ReadonlyArray<Thread>, threadId: string) =>
-  treeOf(threads, threadId).some((member) => isAsking(member.id))
 
 const approvalTimers = new Map<string, ReturnType<typeof setTimeout>>()
 

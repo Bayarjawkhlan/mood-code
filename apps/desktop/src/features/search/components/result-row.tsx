@@ -58,9 +58,9 @@ const MatchText = ({ match, isOff }: { match: SearchMatch; isOff: boolean }) => 
   // In a narrow sidebar the rest of the line gives way first, then the start of it, and the change itself last.
   return (
     <span className='flex min-w-0 font-mono text-[12px] whitespace-pre text-muted-foreground'>
-      {/* Right to left, so the start gives way and the ellipsis stands there. */}
-      <span dir='rtl' className='min-w-0 truncate'>
-        <bdi dir='ltr'>{before}</bdi>
+      {/* Right to left, so the start gives way and the ellipsis stands there. The mark keeps a last space in its place. */}
+      <span dir='rtl' className='min-w-0 overflow-hidden text-ellipsis whitespace-pre'>
+        <bdi dir='ltr'>{`${before}\u200e`}</bdi>
       </span>
       <span className='flex max-w-full min-w-0 shrink-0'>
         {text === '' && !isReplaced ? <span className='border-l-2 border-(--code-cursor)' /> : null}

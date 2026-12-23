@@ -14,18 +14,10 @@ import { DIFF_CONTEXT_OPTIONS } from '@/features/settings/constants'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { Columns2Icon, PilcrowIcon, RowsIcon } from 'lucide-react'
+import { diffExtensions, diffRevision, loadDiffBuffer, reloadDiffIfClean, subscribeDiffs } from '../buffers'
+import { ignoringWhitespace, languageCompartment, loadLanguage } from '../extensions'
 import { useEditor } from '../store'
 import type { DiffMode, DiffTab } from '../types'
-import {
-  diffExtensions,
-  diffRevision,
-  ignoringWhitespace,
-  languageCompartment,
-  loadDiffBuffer,
-  loadLanguage,
-  reloadDiffIfClean,
-  subscribeDiffs
-} from '../utils'
 
 type DiffEditorProps = { groupId: string; tab: DiffTab }
 

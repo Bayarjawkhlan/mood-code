@@ -47,6 +47,6 @@ exported for that use (the file tree is used by the sidebar, for example).
   `lib/persist.ts`. A new persisted field must be added to `snapshot()` there, and a breaking shape change bumps
   `STATE_VERSION` with a migration.
 - Transient state (running runs, search text, open tabs, tree expansion) stays in stores but is not persisted.
-- Editor buffers (CodeMirror `EditorState`) are not React state; they live in `features/editor/utils.ts`.
+- Editor buffers (CodeMirror `EditorState`) are not React state; they live in `features/editor/buffers.ts`.
 - Terminal instances (xterm and its PTY) are not React state either; they live in `features/terminal/utils.ts`, so a
   hidden panel keeps its shells running.

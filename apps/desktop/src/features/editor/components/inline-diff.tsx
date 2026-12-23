@@ -3,7 +3,7 @@ import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { useEffect, useRef } from 'react'
 import { useSettings } from '@/features/settings/store'
-import { languageCompartment, loadLanguage, readOnlyExtensions } from '../utils'
+import { languageCompartment, loadLanguage, readOnlyExtensions } from '../extensions'
 
 type InlineDiffProps = { path: string; original: string; modified: string }
 

@@ -15,7 +15,7 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
   its stored state) with the `synced` annotation and `addToHistory: false`, so it is never forwarded back and undo
   stays per group. Diff copies forward between their live views the same way. Moving a tab re-keys its slot, so undo
   travels with it; a store subscription drops slots and buffers whose tab is gone. Never give two views one state.
-- Buffers live in a module-level map in `features/editor/utils.ts`, not in React or Zustand. The editor store holds
+- Buffers live in a module-level map in `features/editor/buffers.ts`, not in React or Zustand. The editor store holds
   only groups, tabs, focus, dirty flags, the close request and the drag in progress.
 - Closing goes through `requestClose(targets)`: only the last open copy of a dirty document asks, and one dialog lists
   every unsaved file of a Close Others or Close All.

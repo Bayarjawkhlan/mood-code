@@ -238,4 +238,6 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   setDrag: (drag) => set({ drag })
 }))
 
+export const groupOf = (groupId: string) => useEditor.getState().groups.find((group) => group.id === groupId)
+
 export const useHasTabs = () => useEditor((state) => state.groups.some((group) => group.tabs.length > 0))

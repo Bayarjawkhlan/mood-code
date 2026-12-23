@@ -5,8 +5,9 @@ import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { cn } from '@/lib/utils'
 import { XIcon } from 'lucide-react'
 import { useEditor } from '../store'
+import { startTabDrag } from '../tab-drag'
 import type { EditorTab as EditorTabData } from '../types'
-import { closeTab, startTabDrag, tabLabel, tabTooltip } from '../utils'
+import { closeTab, tabLabel, tabTooltip } from '../utils'
 import { TabContextMenu } from './tab-context-menu'
 
 type EditorTabProps = { groupId: string; tab: EditorTabData; isActive: boolean; isGroupFocused: boolean }

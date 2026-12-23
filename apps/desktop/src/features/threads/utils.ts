@@ -134,6 +134,7 @@ import {
 } from './fallback'
 import { answeredQuestions } from './questions'
 import { firstPromptOf, snapshotRefOf, snapshotTurnOf } from './snapshots'
+import { scrollToTop } from './stick'
 import { useApprovals, useDirGrants, useKeepAwake, useQuestionDrafts, useQuestions, useRewind } from './store'
 import { editCounts } from './tool-runs'
 import type { PromptRailItem, RailView } from './types'
@@ -2403,7 +2404,7 @@ export const scrollToPrompt = (scroller: HTMLElement, element: HTMLElement) => {
     scroller.scrollTop -
     PROMPT_RAIL_TARGET_OFFSET_PX
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  scroller.scrollTo({ top, behavior: reduced ? 'auto' : 'smooth' })
+  scrollToTop(scroller, top, reduced ? 'auto' : 'smooth')
   flashElement(element)
 }
 

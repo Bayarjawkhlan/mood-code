@@ -17,7 +17,8 @@ import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { UserItem } from '@/features/workspace/types'
 import { cn } from '@/lib/utils'
-import { LEDGER_COLUMN, STICK_TO_BOTTOM_PX } from '../constants'
+import { LEDGER_COLUMN } from '../constants'
+import { endScrollJump, isInJump, isStuckAfterScroll } from '../stick'
 import { useHasPendingRequest, useRewind } from '../store'
 import {
   changeChoice,
@@ -106,7 +107,7 @@ export const ThreadChat = ({
   const scrollSignal = `${items?.length}:${lastItem?.kind === 'assistant' ? lastItem.text.length : 0}`
   useEffect(() => {
     const element = scrollRef.current
-    if (element && stickToBottom.current) element.scrollTop = element.scrollHeight
+    if (element && stickToBottom.current && !isInJump(element)) element.scrollTop = element.scrollHeight
   }, [scrollSignal])
 
   // A finished turn folds the work above its reply; unless the view follows the bottom, keep the reply in place.
@@ -138,7 +139,7 @@ export const ThreadChat = ({
   const handleScroll = () => {
     const element = scrollRef.current
     if (!element) return
-    stickToBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < STICK_TO_BOTTOM_PX
+    stickToBottom.current = isStuckAfterScroll(element)
   }
 
   const handleKeepPlace = useCallback<KeepPlace>(
@@ -152,6 +153,7 @@ export const ThreadChat = ({
 
   const handleSubmit = (submission: ComposerSubmission) => {
     stickToBottom.current = true
+    if (scrollRef.current) endScrollJump(scrollRef.current)
     return submitPrompt(threadId, submission)
   }
 

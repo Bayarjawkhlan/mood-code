@@ -1,6 +1,7 @@
 import { EditorView } from '@codemirror/view'
 import { FIND_SETTLE_MS, FIND_TARGET_GAP_PX, PROMPT_RAIL_TARGET_OFFSET_PX } from './constants'
 import { foldText, foldWithStarts, queryWords, wordSpans } from './find'
+import { scrollToTop } from './stick'
 import type { FindTarget } from './types'
 import { flashElement } from './utils'
 
@@ -204,7 +205,7 @@ export const jumpToTarget = ({ scroller, target, coveredTop }: JumpOptions) => {
     if (lastTop === null || Math.abs(wanted - lastTop) > 2) {
       const isFar = Math.abs(wanted - scroller.scrollTop) > scroller.clientHeight * 2
       const isCalm = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-      scroller.scrollTo({ top: wanted, behavior: isFar || isCalm || lastTop !== null ? 'instant' : 'smooth' })
+      scrollToTop(scroller, wanted, isFar || isCalm || lastTop !== null ? 'instant' : 'smooth')
       lastTop = wanted
     }
     if (!flashed) flashElement(row)

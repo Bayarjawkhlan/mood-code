@@ -204,8 +204,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   count), **Chat**, **Triggers** (count), **Access** (people count), **Soul, memory and skills**, **Settings**, its **Workers**, the home folder, "Works while this Mac is awake" and
   **Pause**. **Settings** has the face, name, agent and model, projects, both access levels, Look around (what to look
   for, how often, between which hours, weekdays only), notifications (everything, only when it needs you, nothing),
-  home folder, **Export bot…** (a bot file with the soul and the skills and triggers you pick; memory only when you
-  turn it on, after seeing it) and Delete: the chat is deleted, the soul, memory and skills go to the Trash, the
+  home folder, **Export bot…** (a bot file with the soul and the skills and triggers you pick, each shown in full
+  with repository names, paths and likely keys marked; memory only when you turn it on, after seeing it) and Delete: the chat is deleted, the soul, memory and skills go to the Trash, the
   workers stay as threads in their projects, the home folder stays. **Home** shows the header (purpose from
   `SOUL.md`'s first line, agent, access, projects, **Message <name>**), **Needs you** (approval cards with the exact
   command and Approve / Deny, question cards with Answer, from the chat and every worker; the same items are in the

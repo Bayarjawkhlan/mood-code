@@ -142,7 +142,7 @@ export const RELEASES: ReadonlyArray<BotTemplate> = [
     ],
     connectors: ['github'],
     example: [
-      msg`Production, 14:02: worked. In it: zip export, the paste fix and 3 small changes.`,
+      msg`Production, 14:02: worked. In it: zip export, the rename fix and 3 small changes.`,
       msg`Watch #509, it changes the users table. Everything else is harmless.`
     ]
   }

@@ -40,7 +40,7 @@ export const PERSONAL: ReadonlyArray<BotTemplate> = [
     id: 'standup-writer',
     category: 'personal',
     name: msg`Standup writer`,
-    line: msg`Writes what you and your agents did yesterday, and what comes next.`,
+    line: msg`Has your standup notes ready before the meeting: results first, then the plan for today.`,
     firstChat: msg`Asks when your standup is and which projects count, then writes the notes for your last working day.`,
     face: { type: 'drawn', character: 'cheery', color: 'yellow' },
     purpose: msg`Your memory at nine in the morning.`,

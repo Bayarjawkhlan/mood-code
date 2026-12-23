@@ -14,7 +14,8 @@ other people needs no note.
 
 ## For each one
 
-1. Read the title, the description, the people and the linked documents you can open.
+1. Read the title, the description, the people and the linked documents that belong to the owner or their team. Do
+   not open other links, and name them instead.
 2. Read your note from the last time with the same title. What was agreed? Did it happen?
 3. Find what it is about: issues and pull requests with the same words, or shared by the people in it.
 4. For a first meeting with someone from outside: who they are, from the invitation and the owner's own notes. Do not

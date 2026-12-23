@@ -33,7 +33,7 @@ import type { Bot, BotFile } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { FolderOpenIcon, PlusIcon, RotateCwIcon, Trash2Icon } from 'lucide-react'
 import { removeSkill } from '../setup'
-import { skillFileName, skillOfFile } from '../skills'
+import { SKILLS_MAX, skillFileName, skillOfFile } from '../skills'
 import { openBotInMemory } from '../utils'
 import { CopySkillDialog } from './copy-skill-dialog'
 import { NewBotSkillDialog } from './new-bot-skill-dialog'
@@ -362,7 +362,12 @@ export const BotSoul = ({ bot }: { bot: Bot }) => {
         </AlertDialogContent>
       </AlertDialog>
       {adding === 'new' ? (
-        <NewBotSkillDialog botId={bot.id} onAdded={handleAdded} onClose={() => setAdding(null)} />
+        <NewBotSkillDialog
+          botId={bot.id}
+          isFull={skills.length >= SKILLS_MAX}
+          onAdded={handleAdded}
+          onClose={() => setAdding(null)}
+        />
       ) : null}
       {adding === 'copy' ? (
         <CopySkillDialog

@@ -861,6 +861,10 @@ msgstr "{label}: {summaryText}"
 msgid "{lineCount, plural, one {# line} other {# lines}}"
 msgstr "{lineCount, plural, one {# line} other {# lines}}"
 
+#: src/features/bots/components/export-bot-dialog.tsx:109
+msgid "{marked, plural, one {# place is marked that looks like a repository, a path on this Mac or a key.} other {# places are marked that look like a repository, a path on this Mac or a key.}}"
+msgstr "{marked, plural, one {# place is marked that looks like a repository, a path on this Mac or a key.} other {# places are marked that look like a repository, a path on this Mac or a key.}}"
+
 #: src/features/search/components/search-tab.tsx:178
 msgid "{matches, plural, one {# result} other {# results}}"
 msgstr "{matches, plural, one {# result} other {# results}}"
@@ -983,7 +987,7 @@ msgstr "{name} is added"
 msgid "{name} is allowed"
 msgstr "{name} is allowed"
 
-#: src/features/bots/components/copy-skill-dialog.tsx:97
+#: src/features/bots/components/copy-skill-dialog.tsx:103
 msgid "{name} is already one of its skills"
 msgstr "{name} is already one of its skills"
 
@@ -1878,6 +1882,10 @@ msgstr "7 days"
 msgid "90 days"
 msgstr "90 days"
 
+#: src/features/bots/components/export-bot-dialog.tsx:188
+msgid "A bot file takes at most {STARTERS_MAX} triggers."
+msgstr "A bot file takes at most {STARTERS_MAX} triggers."
+
 #: src/features/bots/components/copy-skill-dialog.tsx:43
 msgid "A bot’s skill is one SKILL.md. Check that its steps do not need the scripts or notes beside it."
 msgstr "A bot’s skill is one SKILL.md. Check that its steps do not need the scripts or notes beside it."
@@ -2465,7 +2473,7 @@ msgstr "Add server"
 msgid "Add servers…"
 msgstr "Add servers…"
 
-#: src/features/bots/components/new-bot-skill-dialog.tsx:92
+#: src/features/bots/components/new-bot-skill-dialog.tsx:97
 msgid "Add skill"
 msgstr "Add skill"
 
@@ -3654,8 +3662,8 @@ msgstr "Can’t hear {languageName}, the dictation language."
 #: src/features/bots/components/bot-soul.tsx:333
 #: src/features/bots/components/bot-soul.tsx:356
 #: src/features/bots/components/create-bot-dialog.tsx:337
-#: src/features/bots/components/export-bot-dialog.tsx:173
-#: src/features/bots/components/new-bot-skill-dialog.tsx:89
+#: src/features/bots/components/export-bot-dialog.tsx:225
+#: src/features/bots/components/new-bot-skill-dialog.tsx:94
 #: src/features/bots/components/review-bot-dialog.tsx:87
 #: src/features/bots/components/trigger-editor.tsx:479
 #: src/features/composer/components/access-picker.tsx:125
@@ -3742,8 +3750,8 @@ msgid "Category"
 msgstr "Category"
 
 #: src/features/bots/templates/coding.ts:75
-msgid "Cause: paste.ts:88, since last Tuesday. A small fix. Should a worker make it?"
-msgstr "Cause: paste.ts:88, since last Tuesday. A small fix. Should a worker make it?"
+msgid "Cause: files.ts:88, since last Tuesday. A small fix. Should a worker make it?"
+msgstr "Cause: files.ts:88, since last Tuesday. A small fix. Should a worker make it?"
 
 #: src/features/memory/components/graph-settings.tsx:94
 msgid "Center"
@@ -4848,7 +4856,7 @@ msgid "copy"
 msgstr "copy"
 
 #: src/components/ui/code-block.tsx:113
-#: src/features/bots/components/copy-skill-dialog.tsx:101
+#: src/features/bots/components/copy-skill-dialog.tsx:107
 #: src/features/composer/components/composer.tsx:276
 #: src/features/editor/components/editor-context-menu.tsx:65
 #: src/features/files/components/file-tree.tsx:326
@@ -4861,7 +4869,7 @@ msgstr "copy"
 msgid "Copy"
 msgstr "Copy"
 
-#: src/features/bots/components/copy-skill-dialog.tsx:97
+#: src/features/bots/components/copy-skill-dialog.tsx:103
 msgid "Copy {name}"
 msgstr "Copy {name}"
 
@@ -4894,7 +4902,7 @@ msgstr "Copy error"
 msgid "Copy file"
 msgstr "Copy file"
 
-#: src/features/bots/components/copy-skill-dialog.tsx:62
+#: src/features/bots/components/copy-skill-dialog.tsx:63
 msgid "Copy from Agent Hub"
 msgstr "Copy from Agent Hub"
 
@@ -4975,8 +4983,8 @@ msgid "cors: retries are done. The new parser is a week late and waits for a rev
 msgstr "cors: retries are done. The new parser is a week late and waits for a review."
 
 #: src/features/bots/templates/coding.ts:40
-msgid "cors#214, must fix: the retry counter in retry.ts:42 is never reset, so the second outage gives up at once."
-msgstr "cors#214, must fix: the retry counter in retry.ts:42 is never reset, so the second outage gives up at once."
+msgid "cors#214, must fix: origins.ts:42 treats Example.com and example.com as two hosts and refuses one of them."
+msgstr "cors#214, must fix: origins.ts:42 treats Example.com and example.com as two hosts and refuses one of them."
 
 #: src/features/usage/components/breakdown-table.tsx:26
 #: src/features/usage/constants.ts:13
@@ -6909,7 +6917,7 @@ msgstr "Explain a failed check"
 msgid "Export"
 msgstr "Export"
 
-#: src/features/bots/components/export-bot-dialog.tsx:74
+#: src/features/bots/components/export-bot-dialog.tsx:93
 #: src/features/bots/setup.ts:110
 #: src/features/previews/utils.ts:52
 msgid "Export {name}"
@@ -7193,9 +7201,9 @@ msgstr "Finds outdated and unsafe packages and upgrades them in small groups."
 msgid "Finds passages in your docs that stopped being true."
 msgstr "Finds passages in your docs that stopped being true."
 
-#: src/features/bots/templates/support.ts:14
-msgid "Finds questions without an answer and drafts a reply when the docs have one"
-msgstr "Finds questions without an answer and drafts a reply when the docs have one"
+#: src/features/bots/templates/support.ts:9
+msgid "Finds people in Slack who still wait for help, and drafts a reply when the docs have one."
+msgstr "Finds people in Slack who still wait for help, and drafts a reply when the docs have one."
 
 #: src/features/bots/templates/releases.ts:80
 msgid "Finds the first error, explains it, and keeps a list of flaky tests"
@@ -7934,9 +7942,13 @@ msgstr "Handover before the shift changes"
 msgid "Has a question for you"
 msgstr "Has a question for you"
 
-#: src/features/bots/components/copy-skill-dialog.tsx:101
+#: src/features/bots/components/copy-skill-dialog.tsx:107
 msgid "Has it"
 msgstr "Has it"
+
+#: src/features/bots/templates/personal.ts:43
+msgid "Has your standup notes ready before the meeting: results first, then the plan for today."
+msgstr "Has your standup notes ready before the meeting: results first, then the plan for today."
 
 #: src/features/editor/components/diff-editor.tsx:148
 msgid "HEAD → deleted"
@@ -7984,7 +7996,7 @@ msgid "Hidden projects ({count})"
 msgstr "Hidden projects ({count})"
 
 #: src/features/agent-hub/components/mcp-table.tsx:59
-#: src/features/bots/components/part-choice.tsx:33
+#: src/features/bots/components/part-choice.tsx:54
 #: src/features/shortcuts/constants.ts:110
 msgid "Hide"
 msgstr "Hide"
@@ -7998,7 +8010,7 @@ msgstr "Hide {0}"
 msgid "Hide {name} from the sidebar"
 msgstr "Hide {name} from the sidebar"
 
-#: src/features/bots/components/part-choice.tsx:29
+#: src/features/bots/components/part-choice.tsx:50
 msgid "Hide {title}"
 msgstr "Hide {title}"
 
@@ -8832,6 +8844,11 @@ msgstr "Issues: {githubOff}"
 msgid "Issues: this project has no GitHub remote"
 msgstr "Issues: this project has no GitHub remote"
 
+#: src/features/bots/components/copy-skill-dialog.tsx:71
+#: src/features/bots/components/new-bot-skill-dialog.tsx:56
+msgid "It already has {SKILLS_MAX} skills, the most a bot can have. Remove one first."
+msgstr "It already has {SKILLS_MAX} skills, the most a bot can have. Remove one first."
+
 #: src/features/user-plugins/components/plugin-review-dialog.tsx:61
 msgid "It asks for no access and runs no commands."
 msgstr "It asks for no access and runs no commands."
@@ -8877,7 +8894,7 @@ msgstr "It disconnects now and can no longer use this computer as an environment
 msgid "It has commits that are not pushed."
 msgstr "It has commits that are not pushed."
 
-#: src/features/bots/components/export-bot-dialog.tsx:145
+#: src/features/bots/components/export-bot-dialog.tsx:197
 msgid "It has not written anything down yet."
 msgstr "It has not written anything down yet."
 
@@ -8981,6 +8998,10 @@ msgstr "Its folder is deleted with {changes}, which are lost."
 #: src/features/worktrees/components/worktree-dialogs.tsx:312
 msgid "Its folder is deleted. It has no uncommitted changes."
 msgstr "Its folder is deleted. It has no uncommitted changes."
+
+#: src/features/bots/components/export-bot-dialog.tsx:172
+msgid "Its instructions are over 8,000 characters, the most a bot file takes."
+msgstr "Its instructions are over 8,000 characters, the most a bot file takes."
 
 #. placeholder {0}: splitFingerprint(step.probe.fingerprint)
 #: src/features/environments/components/add-environment-dialog.tsx:173
@@ -9118,10 +9139,6 @@ msgstr "Keep this Mac awake while agents work"
 #: src/features/settings/constants.ts:443
 msgid "Keep threads with unread replies"
 msgstr "Keep threads with unread replies"
-
-#: src/features/bots/templates/support.ts:9
-msgid "Keeps a list of questions nobody has answered, with drafts for the easy ones."
-msgstr "Keeps a list of questions nobody has answered, with drafts for the easy ones."
 
 #: src/features/bots/templates/ops.ts:14
 msgid "Keeps a timeline with times and links, and drafts the write-up with follow-ups"
@@ -9709,6 +9726,10 @@ msgstr "Max"
 msgid "May"
 msgstr "May"
 
+#: src/features/bots/components/marked-text.tsx:20
+msgid "May be private"
+msgstr "May be private"
+
 #: src/features/user-plugins/components/plugin-access.tsx:140
 msgid "May send and receive data from"
 msgstr "May send and receive data from"
@@ -9739,8 +9760,8 @@ msgstr "Meeting briefer"
 
 #: src/features/bots/components/create-bot-dialog.tsx:281
 #: src/features/bots/components/create-bot-dialog.tsx:283
-#: src/features/bots/components/export-bot-dialog.tsx:142
-#: src/features/bots/components/export-bot-dialog.tsx:156
+#: src/features/bots/components/export-bot-dialog.tsx:194
+#: src/features/bots/components/export-bot-dialog.tsx:208
 #: src/features/bots/components/review-bot-dialog.tsx:80
 #: src/features/memory/components/memory-header.tsx:27
 #: src/features/memory/components/project-memory-group.tsx:26
@@ -10305,7 +10326,7 @@ msgstr "My plugin"
 
 #: src/features/bots/components/bot-settings.tsx:74
 #: src/features/bots/components/create-bot-dialog.tsx:173
-#: src/features/bots/components/new-bot-skill-dialog.tsx:56
+#: src/features/bots/components/new-bot-skill-dialog.tsx:61
 #: src/features/bots/components/trigger-editor.tsx:188
 #: src/features/formatter/components/custom-formatter-dialog.tsx:76
 #: src/features/schedules/components/schedule-dialog.tsx:196
@@ -10419,10 +10440,6 @@ msgstr "never connected"
 #: src/features/threads/components/grant-dirs-dialog.tsx:51
 msgid "Never granted, attached as paths only: <0>{withheld}</0>"
 msgstr "Never granted, attached as paths only: <0>{withheld}</0>"
-
-#: src/features/bots/components/export-bot-dialog.tsx:82
-msgid "Never in the file: who can ask, access levels, projects, repositories, the home folder and chats. Read the texts for names and paths you would not give away."
-msgstr "Never in the file: who can ask, access levels, projects, repositories, the home folder and chats. Read the texts for names and paths you would not give away."
 
 #: src/features/orchestration/labels.ts:55
 msgid "Never started: “{title}” did not complete"
@@ -11087,7 +11104,7 @@ msgstr "No simulators or emulators found."
 msgid "No simulators yet. Add an iOS runtime in Xcode → Settings → Components, or get the latest one here."
 msgstr "No simulators yet. Add an iOS runtime in Xcode → Settings → Components, or get the latest one here."
 
-#: src/features/bots/components/copy-skill-dialog.tsx:111
+#: src/features/bots/components/copy-skill-dialog.tsx:117
 msgid "No skill matches your search."
 msgstr "No skill matches your search."
 
@@ -11122,6 +11139,10 @@ msgstr "No template matches “{wanted}”."
 #: src/features/terminal/components/terminal-panel.tsx:173
 msgid "No terminal in {folderName} yet."
 msgstr "No terminal in {folderName} yet."
+
+#: src/features/bots/templates/coding.ts:41
+msgid "No test covers capital letters. The rest looks good. Shall I post this as a review?"
+msgstr "No test covers capital letters. The rest looks good. Shall I post this as a review?"
 
 #: src/features/splits/components/split-thread-picker.tsx:81
 msgid "No thread matches."
@@ -11309,6 +11330,10 @@ msgstr "Not enough room"
 msgid "Not every ignored file could be checked"
 msgstr "Not every ignored file could be checked"
 
+#: src/features/bots/components/export-bot-dialog.tsx:116
+msgid "Not every private name is found, so read the texts, also for channels and people."
+msgstr "Not every private name is found, so read the texts, also for channels and people."
+
 #: src/features/settings/constants.ts:1049
 msgid "Not for the thread I’m looking at"
 msgstr "Not for the thread I’m looking at"
@@ -11457,10 +11482,6 @@ msgstr "Nothing is written until you approve. Every file is backed up first."
 #: src/features/pull-requests/components/pr-list.tsx:216
 msgid "Nothing matches this view and these filters."
 msgstr "Nothing matches this view and these filters."
-
-#: src/features/bots/templates/coding.ts:41
-msgid "Nothing tests the new timeout. The rest looks good. Shall I post this as a review?"
-msgstr "Nothing tests the new timeout. The rest looks good. Shall I post this as a review?"
 
 #: src/features/git/utils.ts:315
 msgid "Nothing to amend"
@@ -11617,7 +11638,7 @@ msgstr "On-call handover"
 msgid "one at a time, or all with the button above"
 msgstr "one at a time, or all with the button above"
 
-#: src/features/bots/components/export-bot-dialog.tsx:75
+#: src/features/bots/components/export-bot-dialog.tsx:94
 msgid "One file anyone with Mood Code can make a bot from."
 msgstr "One file anyone with Mood Code can make a bot from."
 
@@ -12651,8 +12672,8 @@ msgid "Processed tokens"
 msgstr "Processed tokens"
 
 #: src/features/bots/templates/releases.ts:145
-msgid "Production, 14:02: worked. In it: zip export, the paste fix and 3 small changes."
-msgstr "Production, 14:02: worked. In it: zip export, the paste fix and 3 small changes."
+msgid "Production, 14:02: worked. In it: zip export, the rename fix and 3 small changes."
+msgstr "Production, 14:02: worked. In it: zip export, the rename fix and 3 small changes."
 
 #: src/features/user-plugins/labels.ts:26
 msgid "Program"
@@ -13663,8 +13684,8 @@ msgid "Reproduce a bug"
 msgstr "Reproduce a bug"
 
 #: src/features/bots/templates/coding.ts:74
-msgid "Reproduced, 5 out of 5: pasting drops the last line when it has no line break at the end."
-msgstr "Reproduced, 5 out of 5: pasting drops the last line when it has no line break at the end."
+msgid "Reproduced, 5 out of 5: rename readme.md to README.md and the file is gone from the list."
+msgstr "Reproduced, 5 out of 5: rename readme.md to README.md and the file is gone from the list."
 
 #: src/features/bots/templates/coding.ts:53
 msgid "Reproduces the bug in a worker, cuts the steps down, and finds where it starts"
@@ -14253,7 +14274,7 @@ msgstr "Save All"
 msgid "Save changes to {singleName}?"
 msgstr "Save changes to {singleName}?"
 
-#: src/features/bots/components/export-bot-dialog.tsx:176
+#: src/features/bots/components/export-bot-dialog.tsx:228
 msgid "Save file…"
 msgstr "Save file…"
 
@@ -14569,8 +14590,8 @@ msgstr "Search sessions"
 msgid "Search settings"
 msgstr "Search settings"
 
-#: src/features/bots/components/copy-skill-dialog.tsx:72
-#: src/features/bots/components/copy-skill-dialog.tsx:73
+#: src/features/bots/components/copy-skill-dialog.tsx:78
+#: src/features/bots/components/copy-skill-dialog.tsx:79
 msgid "Search skills"
 msgstr "Search skills"
 
@@ -14946,7 +14967,7 @@ msgstr "Shortcuts"
 
 #: src/features/agent-hub/components/mcp-table.tsx:59
 #: src/features/bots/components/bot-chat.tsx:53
-#: src/features/bots/components/part-choice.tsx:33
+#: src/features/bots/components/part-choice.tsx:54
 #: src/features/memory/components/graph-settings.tsx:42
 #: src/features/plugins/components/plugins-toolbar.tsx:52
 #: src/features/simulators/components/device-row.tsx:101
@@ -14967,7 +14988,7 @@ msgstr "Show {name}"
 msgid "Show {name} in the sidebar"
 msgstr "Show {name} in the sidebar"
 
-#: src/features/bots/components/part-choice.tsx:29
+#: src/features/bots/components/part-choice.tsx:50
 msgid "Show {title}"
 msgstr "Show {title}"
 
@@ -15294,7 +15315,7 @@ msgstr "Skill name"
 #: src/features/agent-hub/constants.ts:8
 #: src/features/bots/components/bot-soul.tsx:199
 #: src/features/bots/components/create-bot-dialog.tsx:240
-#: src/features/bots/components/export-bot-dialog.tsx:100
+#: src/features/bots/components/export-bot-dialog.tsx:132
 msgid "Skills"
 msgstr "Skills"
 
@@ -15442,12 +15463,16 @@ msgstr "Sort new issues"
 msgid "Sort the inbox"
 msgstr "Sort the inbox"
 
+#: src/features/bots/templates/support.ts:14
+msgid "Sorts open questions by who is blocked, and looks for the answer in the docs"
+msgstr "Sorts open questions by who is blocked, and looks for the answer in the docs"
+
 #: src/features/bots/templates/coding.ts:87
 msgid "Sorts upgrades by risk and has a worker do one group at a time"
 msgstr "Sorts upgrades by risk and has a worker do one group at a time"
 
 #: src/features/bots/components/create-bot-dialog.tsx:191
-#: src/features/bots/components/export-bot-dialog.tsx:96
+#: src/features/bots/components/export-bot-dialog.tsx:128
 #: src/features/bots/components/review-bot-dialog.tsx:66
 msgid "Soul"
 msgstr "Soul"
@@ -16302,7 +16327,7 @@ msgstr "The Android SDK was not found."
 msgid "The attachments are outside this thread’s folder. Granting lets the agent read and edit these folders for the rest of the thread. Without it, the agent gets only the paths."
 msgstr "The attachments are outside this thread’s folder. Granting lets the agent read and edit these folders for the rest of the thread. Without it, the agent gets only the paths."
 
-#: src/features/bots/components/copy-skill-dialog.tsx:65
+#: src/features/bots/components/copy-skill-dialog.tsx:66
 msgid "The bot gets its own copy, so later changes to one do not reach the other."
 msgstr "The bot gets its own copy, so later changes to one do not reach the other."
 
@@ -16785,6 +16810,10 @@ msgstr "The reasoning effort a new thread starts with. Pick a default model that
 msgid "The recording was too short. Click the microphone, speak, then click it again."
 msgstr "The recording was too short. Click the microphone, speak, then click it again."
 
+#: src/features/bots/components/export-bot-dialog.tsx:155
+msgid "The repositories, project and access you set for a trigger stay here. Names written in its instructions go along. Whoever gets the bot finds them off."
+msgstr "The repositories, project and access you set for a trigger stay here. Names written in its instructions go along. Whoever gets the bot finds them off."
+
 #: src/features/schedules/components/schedule-dialog.tsx:274
 msgid "The run works with the folder’s files; it does not join that project’s threads."
 msgstr "The run works with the folder’s files; it does not join that project’s threads."
@@ -16828,6 +16857,10 @@ msgstr "The Slack channel where people report bugs"
 #: src/features/bots/templates/support.ts:13
 msgid "The Slack channels you choose, and open issues if you want"
 msgstr "The Slack channels you choose, and open issues if you want"
+
+#: src/features/bots/components/export-bot-dialog.tsx:102
+msgid "The soul and all that is switched on goes into the file. Your settings do not: who can ask, access levels, projects, the home folder and chats."
+msgstr "The soul and all that is switched on goes into the file. Your settings do not: who can ask, access levels, projects, the home folder and chats."
 
 #: src/features/orchestration/utils.ts:858
 msgid "The sub-thread stopped, so it no longer waits for this answer"
@@ -17451,7 +17484,7 @@ msgstr "Trigger {name} failed"
 #: src/features/bots/components/bot-triggers.tsx:33
 #: src/features/bots/components/bot-triggers.tsx:72
 #: src/features/bots/components/create-bot-dialog.tsx:260
-#: src/features/bots/components/export-bot-dialog.tsx:119
+#: src/features/bots/components/export-bot-dialog.tsx:153
 #: src/features/bots/constants.ts:19
 #: src/features/bots/constants.ts:75
 msgid "Triggers"
@@ -17941,7 +17974,7 @@ msgid "Use GPU"
 msgstr "Use GPU"
 
 #: src/features/agent-hub/components/new-skill-dialog.tsx:66
-#: src/features/bots/components/new-bot-skill-dialog.tsx:70
+#: src/features/bots/components/new-bot-skill-dialog.tsx:75
 msgid "Use lowercase letters, digits and hyphens."
 msgstr "Use lowercase letters, digits and hyphens."
 
@@ -17973,7 +18006,7 @@ msgstr "Use the project’s own Prettier or Biome"
 msgid "Use the repository’s template"
 msgstr "Use the repository’s template"
 
-#: src/features/bots/components/new-bot-skill-dialog.tsx:83
+#: src/features/bots/components/new-bot-skill-dialog.tsx:88
 msgid "Use when you write the notes for a new release."
 msgstr "Use when you write the notes for a new release."
 
@@ -18258,7 +18291,7 @@ msgstr "What it does. `insertPrompt` never sends."
 msgid "What it has learned · {lines}"
 msgstr "What it has learned · {lines}"
 
-#: src/features/bots/components/export-bot-dialog.tsx:147
+#: src/features/bots/components/export-bot-dialog.tsx:199
 msgid "What it learned from you and your projects. Off unless you turn it on."
 msgstr "What it learned from you and your projects. Off unless you turn it on."
 
@@ -18405,7 +18438,7 @@ msgstr "When the repository has a pull request template, the description starts 
 msgid "When the thread has had no activity for the days below. Checked at launch and every hour."
 msgstr "When the thread has had no activity for the days below. Checked at launch and every hour."
 
-#: src/features/bots/components/new-bot-skill-dialog.tsx:76
+#: src/features/bots/components/new-bot-skill-dialog.tsx:81
 msgid "When to use it"
 msgstr "When to use it"
 
@@ -18517,10 +18550,6 @@ msgstr "Winking"
 #: src/features/pull-requests/components/pr-toolbar.tsx:261
 msgid "with a GitHub remote"
 msgstr "with a GitHub remote"
-
-#: src/features/bots/components/export-bot-dialog.tsx:121
-msgid "Without their repositories, project and access. They start off for whoever gets them."
-msgstr "Without their repositories, project and access. They start off for whoever gets them."
 
 #: src/features/settings/constants.ts:711
 #: src/features/settings/constants.ts:752
@@ -18741,10 +18770,6 @@ msgstr "Writes commit messages for ✨ and for Commit & push when the message bo
 msgid "Writes the weekly handover: what happened, what is open, what was only noise."
 msgstr "Writes the weekly handover: what happened, what is open, what was only noise."
 
-#: src/features/bots/templates/personal.ts:43
-msgid "Writes what you and your agents did yesterday, and what comes next."
-msgstr "Writes what you and your agents did yesterday, and what comes next."
-
 #: src/features/git/utils.ts:264
 msgid "Writing message…"
 msgstr "Writing message…"
@@ -18851,7 +18876,7 @@ msgstr "You, in chat · worker “{title}”"
 msgid "Your access"
 msgstr "Your access"
 
-#: src/features/bots/components/copy-skill-dialog.tsx:109
+#: src/features/bots/components/copy-skill-dialog.tsx:115
 msgid "Your agents have no skills yet."
 msgstr "Your agents have no skills yet."
 

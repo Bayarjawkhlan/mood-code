@@ -27,7 +27,7 @@ deploy you reported.
 
 ```
 Production · deployed 14:02 by @ana · worked, 6 min
-In it: #502 zip export, #518 paste fix, 3 small ones
+In it: #502 zip export, #518 rename fix, 3 small ones
 Watch: #509 changes the users table. Reads are fine; the old column goes next week.
 ```
 

@@ -38,8 +38,10 @@ export const skillLabel = (name: string) => TEMPLATE_SKILLS.find((skill) => skil
 
 export const templateSkill = (name: SkillName): NamedText => ({ name, text: FILES[`./skills/${name}.md`] ?? '' })
 
+const DESCRIPTION = /^description:[ \t]*(?:[>|][+-]?[ \t]*$)?(.*(?:\r?\n[ \t]+.*)*)/m
+
 export const skillDescription = (text: string) => {
   const front = /^\uFEFF?---\r?\n([\s\S]*?)\r?\n---/.exec(text)?.[1] ?? ''
-  const value = /^description:\s*(.*)$/m.exec(front)?.[1] ?? ''
-  return value.trim().replace(/^(["'])(.*)\1$/, '$2')
+  const value = (DESCRIPTION.exec(front)?.[1] ?? '').split(/\s+/).join(' ').trim()
+  return value.replace(/^(["'])(.*)\1$/, '$2')
 }

@@ -29,7 +29,8 @@ owner/name#123 Title
 Does: what the change does, in one sentence
 
 Must fix
-1. src/retry.ts:42: the counter is never reset, so the second outage gives up at once. Reset it on success.
+1. src/origins.ts:42: Example.com and example.com count as two hosts, so a valid origin is refused. Compare in lower
+   case.
 
 Worth a look
 2. src/config.ts:10: …
@@ -44,5 +45,6 @@ you checked.
 ## Do not
 
 - Do not comment on style that a formatter owns, and do not restate what the diff does line by line.
+- Do not check out, build or run the change. Until someone reviewed it, it is a stranger's code. Read it.
 - Do not invent a problem to have something to say.
 - Do not post, approve or request changes on GitHub until the owner says yes. Then post exactly the text they saw.

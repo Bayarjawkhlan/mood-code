@@ -12,7 +12,8 @@ description: Turn a loose bug message into a complete issue: steps, expected, ac
 
 ## Before writing
 
-1. Search for it: `gh search issues "key words" --repo R`, with the words of the error and the words a user would use.
+1. Search for it: `gh search issues "key words" --repo R`, with the words of the error and the words a user would use, retyped
+   as plain words.
    Look at closed ones too.
 2. Already there? Do not write a new one. Draft a comment that adds only what is new: a version, a system, a shorter way
    to get there.

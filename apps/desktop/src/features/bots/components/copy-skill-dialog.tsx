@@ -10,7 +10,7 @@ import { loadSkills, sourceName } from '@/features/skills/utils'
 import { ipc } from '@/lib/ipc'
 import type { Skill } from '@/lib/ipc'
 import { addSkill } from '../setup'
-import { botSkillName } from '../skills'
+import { SKILLS_MAX, botSkillName } from '../skills'
 
 type CopySkillDialogProps = {
   botId: string
@@ -52,6 +52,7 @@ export const CopySkillDialog = ({ botId, taken, onAdded, onClose }: CopySkillDia
     }
   }
 
+  const isFull = taken.length >= SKILLS_MAX
   const wanted = query.trim().toLowerCase()
   const shown = (skills ?? []).filter((skill) => `${skill.name} ${skill.description}`.toLowerCase().includes(wanted))
   return (
@@ -65,6 +66,11 @@ export const CopySkillDialog = ({ botId, taken, onAdded, onClose }: CopySkillDia
             <Trans>The bot gets its own copy, so later changes to one do not reach the other.</Trans>
           </DialogDescription>
         </DialogHeader>
+        {isFull ? (
+          <p role='alert' className='text-[12.5px] text-warn'>
+            <Trans>It already has {SKILLS_MAX} skills, the most a bot can have. Remove one first.</Trans>
+          </p>
+        ) : null}
         <Input
           autoFocus
           value={query}
@@ -95,7 +101,7 @@ export const CopySkillDialog = ({ botId, taken, onAdded, onClose }: CopySkillDia
                     size='sm'
                     variant='secondary'
                     aria-label={isTaken ? t`${name} is already one of its skills` : t`Copy ${name}`}
-                    disabled={isTaken || copyingId !== null}
+                    disabled={isFull || isTaken || copyingId !== null}
                     onClick={() => void handleCopy(skill)}
                   >
                     {isTaken ? <Trans>Has it</Trans> : <Trans>Copy</Trans>}

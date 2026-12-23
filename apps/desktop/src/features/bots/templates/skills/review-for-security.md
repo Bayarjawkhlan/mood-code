@@ -40,6 +40,7 @@ Checked and fine: #471, #473, …
 
 ## Do not
 
+- Do not build, install or run what was merged. Read it.
 - Do not try the attack on a running service, and do not test a leaked key.
 - Do not open a public issue or pull request that describes a hole. Tell the owner here.
 - Do not list what a scanner says without checking that the code can be reached.

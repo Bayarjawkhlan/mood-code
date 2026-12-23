@@ -1,11 +1,12 @@
 import { cn } from '@/lib/utils'
-import { hiddenRuns } from '../hidden'
+import type { Span } from '../private'
+import { MarkedText } from './marked-text'
 
-type ReviewTextProps = { text: string; className?: string }
+type ReviewTextProps = { text: string; spans?: ReadonlyArray<Span>; className?: string }
 
 // The whole text, wrapped and never cut, with hidden characters shown as their code points. `dir` stays ltr so a
 // text cannot turn itself around.
-export const ReviewText = ({ text, className }: ReviewTextProps) => (
+export const ReviewText = ({ text, spans, className }: ReviewTextProps) => (
   <pre
     dir='ltr'
     className={cn(
@@ -13,15 +14,6 @@ export const ReviewText = ({ text, className }: ReviewTextProps) => (
       className
     )}
   >
-    {hiddenRuns(text).map((run, index) =>
-      run.isHidden ? (
-        // The runs of one text never move, so the index is a stable key.
-        <mark key={index} className='mx-0.5 rounded-[2px] bg-bad px-1 text-[10.5px] text-background'>
-          {run.text}
-        </mark>
-      ) : (
-        run.text
-      )
-    )}
+    <MarkedText text={text} spans={spans} />
   </pre>
 )

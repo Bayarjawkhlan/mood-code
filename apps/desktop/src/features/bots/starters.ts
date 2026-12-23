@@ -2,6 +2,12 @@ import type { Repeat, StarterTrigger, Trigger } from '@/lib/ipc'
 
 export type StarterRepeat = Extract<StarterTrigger['when'], { type: 'schedule' }>['repeat']
 
+// The limits of Rust's `starter.rs`. A trigger the owner wrote here can be larger than a shared one.
+export const STARTERS_MAX = 20
+const STARTER_PROMPT_MAX_CHARS = 8000
+
+export const isTooLongToShare = (prompt: string) => [...prompt.trim()].length > STARTER_PROMPT_MAX_CHARS
+
 const repeatOf = (repeat: Repeat): StarterRepeat | null => {
   switch (repeat.type) {
     case 'manual':

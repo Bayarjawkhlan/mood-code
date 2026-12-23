@@ -8,9 +8,11 @@ export const skillFileName = (skill: string) => `skills/${skill}/SKILL.md`
 
 export const skillOfFile = (file: string) => FILE.exec(file)?.[1] ?? null
 
-// A JSON string is also a YAML one, so a colon or a quote in the description cannot break the lines at the top.
+export const SKILLS_MAX = 30
+
+// A folded YAML block takes colons, quotes and backslashes as they are; Rust refuses a description in escapes.
 export const newSkillText = (name: string, description: string) =>
-  `---\nname: ${name}\ndescription: ${JSON.stringify(description.split(/\s+/).join(' ').trim())}\n---\n\n# ${name}\n\n1. \n`
+  `---\nname: ${name}\ndescription: >-\n  ${description.split(/\s+/).join(' ').trim()}\n---\n\n# ${name}\n\n1. \n`
 
 // An agent's skill can have a name with capitals or spaces; a bot's skill is named by its folder.
 export const botSkillName = (name: string) => botHandle(name)

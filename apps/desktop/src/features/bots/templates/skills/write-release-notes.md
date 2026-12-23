@@ -20,7 +20,7 @@ description: Turn merged pull requests into release notes that the people using 
 ## Write
 
 - Start with what the user can do now: "Export a project as a zip file", not "Add zip export service".
-- Say for a fix what went wrong: "Pasting text no longer drops the last line."
+- Say for a fix what went wrong: "Renaming a file to capitals no longer hides it."
 - One sentence each, in the present tense, without names of files, classes or branches.
 - Breaking changes go first, each with what to do about it.
 - End lines with the pull request number, and thank outside contributors by their GitHub name.
@@ -35,7 +35,7 @@ description: Turn merged pull requests into release notes that the people using 
 ### New
 - Export a project as a zip file from its menu. (#502)
 ### Fixed
-- Pasting text no longer drops the last line. (#518, thanks @ana-k)
+- Renaming a file to capitals no longer hides it. (#518, thanks @ana-k)
 
 Not included: 9 internal changes
 ```

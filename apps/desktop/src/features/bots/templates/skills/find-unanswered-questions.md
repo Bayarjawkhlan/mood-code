@@ -1,9 +1,9 @@
 ---
 name: find-unanswered-questions
-description: Find questions that nobody has answered, oldest first, and draft a reply for the easy ones.
+description: Find people who asked for help and still wait, and draft a reply when the docs have the answer.
 ---
 
-# Finding unanswered questions
+# Finding people who wait for an answer
 
 ## Look
 

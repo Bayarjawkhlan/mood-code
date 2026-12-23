@@ -14,11 +14,11 @@ import { Input } from '@/components/ui/input'
 import { Textarea } from '@/components/ui/textarea'
 import { SKILL_DESCRIPTION_MAX_CHARS } from '../constants'
 import { addSkill } from '../setup'
-import { SKILL_NAME, newSkillText } from '../skills'
+import { SKILLS_MAX, SKILL_NAME, newSkillText } from '../skills'
 
-type NewBotSkillDialogProps = { botId: string; onAdded: (skill: string) => void; onClose: () => void }
+type NewBotSkillDialogProps = { botId: string; isFull: boolean; onAdded: (skill: string) => void; onClose: () => void }
 
-export const NewBotSkillDialog = ({ botId, onAdded, onClose }: NewBotSkillDialogProps) => {
+export const NewBotSkillDialog = ({ botId, isFull, onAdded, onClose }: NewBotSkillDialogProps) => {
   const { t } = useLingui()
 
   const [name, setName] = useState('')
@@ -26,7 +26,7 @@ export const NewBotSkillDialog = ({ botId, onAdded, onClose }: NewBotSkillDialog
   const [isAdding, setIsAdding] = useState(false)
 
   const isValid = SKILL_NAME.test(name)
-  const canAdd = isValid && description.trim() !== '' && !isAdding
+  const canAdd = !isFull && isValid && description.trim() !== '' && !isAdding
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
@@ -51,6 +51,11 @@ export const NewBotSkillDialog = ({ botId, onAdded, onClose }: NewBotSkillDialog
               <Trans>Steps the bot reads when it does this kind of work. Only this bot has it.</Trans>
             </DialogDescription>
           </DialogHeader>
+          {isFull ? (
+            <p role='alert' className='text-[12.5px] text-warn'>
+              <Trans>It already has {SKILLS_MAX} skills, the most a bot can have. Remove one first.</Trans>
+            </p>
+          ) : null}
           <div className='flex flex-col gap-1.5'>
             <label htmlFor='skill-name' className='text-[13px] text-fg2'>
               <Trans>Name</Trans>

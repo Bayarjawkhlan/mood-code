@@ -13,7 +13,7 @@ and what they mean here. Use only labels that exist.
 ## For each new issue
 
 1. **Kind**: bug, wish, question, or not for this project.
-2. **Duplicate**: search with the error text, then with other words for the same thing. It is a duplicate only when the
+2. **Duplicate**: search with plain words from the error, then with other words for the same thing. It is a duplicate only when the
    same fix would close both.
 3. **Complete**: for a bug, are there steps, a version and what they expected?
 4. **Weight**: how many people does it hit, how badly, is there a way around it?

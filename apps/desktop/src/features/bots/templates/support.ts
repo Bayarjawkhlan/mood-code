@@ -6,12 +6,12 @@ export const SUPPORT: ReadonlyArray<BotTemplate> = [
     id: 'question-keeper',
     category: 'support',
     name: msg`Question keeper`,
-    line: msg`Keeps a list of questions nobody has answered, with drafts for the easy ones.`,
+    line: msg`Finds people in Slack who still wait for help, and drafts a reply when the docs have one.`,
     firstChat: msg`Asks which Slack channels to read, goes back seven days, and lists every open question, oldest first.`,
     face: { type: 'drawn', character: 'shy', color: 'green' },
     purpose: msg`The colleague who remembers that Maria never got an answer.`,
     watches: msg`The Slack channels you choose, and open issues if you want`,
-    does: msg`Finds questions without an answer and drafts a reply when the docs have one`,
+    does: msg`Sorts open questions by who is blocked, and looks for the answer in the docs`,
     reports: msg`In this chat, weekday mornings and afternoons`,
     rules: [
       'Oldest and most blocked first.',
@@ -26,7 +26,7 @@ export const SUPPORT: ReadonlyArray<BotTemplate> = [
         name: msg`Open questions, twice a day`,
         when: { type: 'schedule', repeat: { type: 'custom', cron: '30 9,15 * * 1-5' } },
         prompt:
-          'List the questions nobody has answered in the channels we agreed on, with the find-unanswered-questions skill. Mark the ones that were on the last list.'
+          'List who still waits for an answer in the channels we agreed on, with the find-unanswered-questions skill. Mark the ones that were on the last list.'
       }
     ],
     connectors: ['slack'],

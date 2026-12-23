@@ -3,10 +3,11 @@ import type { McpRow, Repeat, ScmProviderStatus, Trigger } from '@/lib/ipc'
 import { connectorState, needsSetup } from './connectors'
 import { FACE_CHARACTERS, FACE_COLORS, faceFromName, faceOf } from './faces'
 import { countHidden, hiddenRuns } from './hidden'
+import { privateNamesOf, privateSpans } from './private'
 import { botSkillName, newSkillText, skillFileName, skillOfFile } from './skills'
 import { kickoffText, soulText } from './soul'
-import { cronTimes, starterOf } from './starters'
-import { skillDescription } from './templates/skills'
+import { cronTimes, isTooLongToShare, starterOf } from './starters'
+import { TEMPLATE_SKILLS, skillDescription, templateSkill } from './templates/skills'
 import { freeHandle, openStarters, wantsNotice } from './views'
 
 describe('faces', () => {
@@ -203,5 +204,52 @@ describe('handles, starters and notices', () => {
       true
     ])
     expect(wantsNotice('none', true)).toBe(false)
+  })
+})
+
+describe('what a share marks as private', () => {
+  const names = privateNamesOf({
+    github: { enabled: true, repos: ['acme/secret-shop'] },
+    triggers: [],
+    projects: [{ id: 'p', name: 'shop', path: '/Volumes/work/shop' }],
+    homeFolder: '/Users/me/.mood-code/bots/moss'
+  })
+  const marks = (text: string) => privateSpans(text, names).map(({ start, end }) => text.slice(start, end))
+
+  it('finds the configured repositories, with and without their owner', () => {
+    expect(marks('Watch acme/secret-shop and Secret-Shop, not secret-shopping.')).toEqual([
+      'acme/secret-shop',
+      'Secret-Shop'
+    ])
+  })
+
+  it('finds paths under a home folder and in the projects', () => {
+    expect(marks('See ~/notes/a.md, /Users/tom/x and `/Volumes/work/shop/src`.')).toEqual([
+      '~/notes/a.md',
+      '/Users/tom/x',
+      '/Volumes/work/shop/src'
+    ])
+  })
+
+  it('finds text that looks like a key', () => {
+    const keys = [
+      `ghp_${'a1B2'.repeat(9)}`,
+      'xoxb-1234567890-abcdef',
+      'AKIAIOSFODNN7EXAMPLE',
+      'password: hunter22',
+      '3f2a9c'.repeat(7),
+      'https://hooks.slack.com/services/T0/B0/xyz'
+    ]
+    for (const key of keys) expect(marks(`Use ${key} here`), key).toEqual([key])
+  })
+
+  it('leaves the text of our own templates alone', () => {
+    for (const { id } of TEMPLATE_SKILLS) expect(marks(templateSkill(id).text), id).toEqual([])
+    expect(marks('Notes for the 2026-06-release-of-the-desktop-app-and-phone, step 1/2.')).toEqual([])
+  })
+
+  it('knows a trigger that is too long for a bot file', () => {
+    expect(isTooLongToShare('x'.repeat(8000))).toBe(false)
+    expect(isTooLongToShare('x'.repeat(8001))).toBe(true)
   })
 })

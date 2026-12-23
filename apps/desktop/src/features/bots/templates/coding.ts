@@ -37,8 +37,8 @@ export const CODING: ReadonlyArray<BotTemplate> = [
     ],
     connectors: ['github'],
     example: [
-      msg`cors#214, must fix: the retry counter in retry.ts:42 is never reset, so the second outage gives up at once.`,
-      msg`Nothing tests the new timeout. The rest looks good. Shall I post this as a review?`
+      msg`cors#214, must fix: origins.ts:42 treats Example.com and example.com as two hosts and refuses one of them.`,
+      msg`No test covers capital letters. The rest looks good. Shall I post this as a review?`
     ]
   },
   {
@@ -71,8 +71,8 @@ export const CODING: ReadonlyArray<BotTemplate> = [
     connectors: ['github'],
     alsoUses: ['linear'],
     example: [
-      msg`Reproduced, 5 out of 5: pasting drops the last line when it has no line break at the end.`,
-      msg`Cause: paste.ts:88, since last Tuesday. A small fix. Should a worker make it?`
+      msg`Reproduced, 5 out of 5: rename readme.md to README.md and the file is gone from the list.`,
+      msg`Cause: files.ts:88, since last Tuesday. A small fix. Should a worker make it?`
     ]
   },
   {

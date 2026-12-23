@@ -13,6 +13,9 @@ description: Find outdated and vulnerable packages, sort them by risk, and upgra
    instead of installing it.
 3. List what is behind: `pnpm outdated -r`, `npm outdated`, `cargo update --dry-run`, `uv lock --upgrade --dry-run`.
 
+These commands only read. Never run an install, an update without `--dry-run`, or `audit fix` here: an install runs
+scripts of the packages.
+
 ## Sort
 
 1. **Now**: a known hole in code that ships, with a fixed version out.

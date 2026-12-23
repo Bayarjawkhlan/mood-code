@@ -72,7 +72,13 @@ export type GitFileVersions = { original: string | null; modified: string | null
 export type GitCommitResult = { hash: string; summary: string }
 
 // `path` is the project's folder inside the worktree; `root` the worktree itself (they differ for a subfolder project).
-export type WorktreeOptions = { location: string; fromRemote: boolean; keepMainUpToDate: boolean }
+export type WorktreeOptions = {
+  location: string
+  fromRemote: boolean
+  keepMainUpToDate: boolean
+  // The remote's version is used only while it has every commit of the local branch.
+  keepsLocal?: boolean
+}
 
 export type PrOptions = {
   draft: boolean

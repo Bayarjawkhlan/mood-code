@@ -407,7 +407,8 @@ const usesFolderOf = (projectId: string, job: Job) => {
 }
 
 const makeWorktree = async (jobId: string, thread: Thread, project: Project) => {
-  const path = await createThreadWorktree(thread, project, { isShown: false })
+  // Jobs merged here but not pushed yet are what the next wave builds on.
+  const path = await createThreadWorktree(thread, project, { isShown: false, keepsLocal: true })
   const made = findThread(thread.id)?.worktree
   change(jobId, (current) => ({
     ...current,

@@ -99,7 +99,7 @@ export const withComment = (
   updatedAt: now
 })
 
-export const openItems = (items: ReadonlyArray<BoardItem>, botId: string) =>
+const openItems = (items: ReadonlyArray<BoardItem>, botId: string) =>
   items.filter((item) => item.botId === botId && item.state !== 'done')
 
 export const isBoardFull = (items: ReadonlyArray<BoardItem>, botId: string) =>

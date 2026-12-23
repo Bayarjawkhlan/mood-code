@@ -7,7 +7,7 @@ import type { Face, FoundPackage } from '@/lib/ipc'
 import { faceFromName } from './faces'
 import { errorText } from './setup'
 
-export type LoadedBot = { found: FoundPackage } | { error: string }
+type LoadedBot = { found: FoundPackage } | { error: string }
 
 export type PluginBotTemplate = PluginBot & { loaded: LoadedBot | null }
 

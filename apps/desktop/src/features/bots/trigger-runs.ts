@@ -88,7 +88,7 @@ const recentStarts = () =>
     .filter((run) => run.status !== 'skipped' && run.status !== 'queued')
     .map((run) => run.startedAt)
 
-export const isTriggerGoing = (trigger: Pick<Trigger, 'id' | 'overlap'>) =>
+const isTriggerGoing = (trigger: Pick<Trigger, 'id' | 'overlap'>) =>
   runsOf(trigger.id).some((run) => isBlocking(run, trigger.overlap))
 
 const requestRun = (bot: Bot, trigger: Trigger, asked: RunRequest) => {

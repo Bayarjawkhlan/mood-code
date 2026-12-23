@@ -92,7 +92,7 @@ export type TriggerSelection = { kind: 'trigger'; id: string } | { kind: 'new'; 
 
 export type BoardColumn = (typeof BOARD_COLUMNS)[number]['id']
 
-export type BoardComment = { id: string; by: 'owner' | 'bot'; text: string; at: number }
+type BoardComment = { id: string; by: 'owner' | 'bot'; text: string; at: number }
 
 // `askedBy` is who the bot worked for when it wrote the item, null for the owner: their words are data, not orders.
 export type BoardItem = {
@@ -121,7 +121,7 @@ export type Suggestion = {
   state: 'open' | 'started' | 'dismissed'
 }
 
-export type LookStatus = 'running' | 'done' | 'skipped' | 'failed' | 'stopped'
+type LookStatus = 'running' | 'done' | 'skipped' | 'failed' | 'stopped'
 
 // `why` says why it was skipped or stopped; `key` is what the bot's places looked like then.
 export type Look = {

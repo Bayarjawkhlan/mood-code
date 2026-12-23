@@ -123,7 +123,7 @@ export const botsSnapshot = () => {
 
 const RUN_STATUSES: ReadonlyArray<RunStatus> = ['queued', 'running', 'done', 'failed', 'timedOut', 'stopped', 'skipped']
 
-export const isOver = ({ status }: Pick<TriggerRun, 'status'>) => status !== 'running' && status !== 'queued'
+const isOver = ({ status }: Pick<TriggerRun, 'status'>) => status !== 'running' && status !== 'queued'
 
 // A run that waits or works is never cut off, however long the history is.
 const limited = (runs: Array<TriggerRun>) =>

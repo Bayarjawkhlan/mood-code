@@ -3,9 +3,11 @@ import { ACCESS_OPTIONS } from '@/features/settings/constants'
 import { formatCost } from '@/features/threads/tool-runs'
 import { formatDuration } from '@/features/workspace/utils'
 import { CLOCK, WEEKDAY_DAY, formatClock, formatDate, isSameDay } from '@/lib/dates'
-import { i18n, translate } from '@/lib/i18n'
+import { formattingLocale, translate } from '@/lib/i18n'
 import type { Access, JobRisk } from '@/lib/ipc'
+import type { AwayReport } from './away'
 import type { FactoryState, StartWarning } from './engine'
+import type { SpentTotal } from './facts'
 import type { NotAlone } from './land'
 import type { Overlap } from './overlaps'
 import type { Job, JobEvent, JobGroup, JobReason, JobView, LandMode, LandProblem, NotCommitted } from './types'
@@ -312,7 +314,7 @@ const overLimitText = ({ what, limit }: Extract<JobReason, { kind: 'overLimit' }
       return t`Stopped after ${time}, its time limit. Its work is kept.`
     }
     case 'tokens': {
-      const count = limit.toLocaleString(i18n.locale)
+      const count = limit.toLocaleString(formattingLocale())
       return t`Stopped after ${count} tokens, its limit. Its work is kept.`
     }
     case 'cost': {
@@ -633,6 +635,29 @@ export const eventLabel = ({ kind, text }: JobEvent) => {
     case 'threadDeleted':
       return t`Its thread was deleted`
   }
+}
+
+// What is ready, what needs the user and what it cost, one line each.
+export const awayLines = ({ ready, needsYou, spent }: Pick<AwayReport, 'ready' | 'needsYou' | 'spent'>) =>
+  [
+    ready.length === 0
+      ? t`Nothing is ready to look at`
+      : plural(ready.length, { one: '# job is ready to look at', other: '# jobs are ready to look at' }),
+    needsYou.length === 0
+      ? t`Nothing needs you`
+      : plural(needsYou.length, { one: '# job needs you', other: '# jobs need you' }),
+    spentLabel(spent)
+  ] as const
+
+const spentLabel = ({ workedMs, tokens, costUsd }: SpentTotal) => {
+  const time = formatDuration(workedMs)
+  const count = tokens === null ? '' : tokens.toLocaleString(formattingLocale(), { notation: 'compact' })
+  const parts = [
+    costUsd === null ? null : formatCost(costUsd),
+    workedMs < 1000 ? null : t`${time} of agent work`,
+    tokens === null ? null : t`${count} tokens`
+  ].filter((part) => part !== null)
+  return parts.length === 0 ? t`No agent worked` : parts.join(', ')
 }
 
 export const workedLabel = (ms: number) => formatDuration(ms)

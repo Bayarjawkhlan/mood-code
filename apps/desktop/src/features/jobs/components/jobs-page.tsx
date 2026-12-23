@@ -3,6 +3,8 @@ import { useNow } from '@/hooks/use-now'
 import { useDateFormat } from '@/lib/dates'
 import { boardColumns } from '../board'
 import { useJobs } from '../store'
+import { useAway } from '../use-away'
+import { AwaySummary } from './away-summary'
 import { Board } from './board'
 import { CheckNotice } from './check-notice'
 import { JobDetail } from './job-detail'
@@ -20,6 +22,7 @@ export const JobsPage = () => {
   const openJob = useJobs((state) => state.jobs.find((job) => job.id === state.openJobId) ?? null)
   const now = useNow(60_000)
   useDateFormat()
+  useAway()
 
   const columns = useMemo(() => boardColumns(jobs, views, { projectId, search }), [jobs, views, projectId, search])
   const all = useMemo(() => [...views.values()], [views])
@@ -31,6 +34,7 @@ export const JobsPage = () => {
         running={all.filter((view) => view.column === 'implementing').length}
         needsYou={all.filter((view) => view.group === 'needsYou').length}
       />
+      <AwaySummary now={now} />
       <CheckNotice />
       <LandBar now={now} />
       <div className='relative flex min-h-0 flex-1'>

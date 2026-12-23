@@ -469,7 +469,7 @@ describe('merging by a rule', () => {
     expect(must('a').phase).toMatchObject({ how: 'merged' })
     expect(placeOf('b')).toEqual(['toReview', 'handedIn'])
     expect(must('b').risk?.found[0]?.rule).toBe('auth')
-    expect(app.told).toEqual(['b'])
+    expect(app.told).toEqual(['b', 'No job is running any more'])
     // The next wave waits for the owner's word about it.
     expect(must('c').startedAt).toBeNull()
     expectOnlyPassed()
@@ -532,7 +532,7 @@ describe('the landing branch', () => {
     expect(app.git.filesOn('main')).toEqual({ 'a.txt': '1' })
     expect(threadOf('c').worktree?.base).toBe(branch)
     expect(placeOf('c')).toEqual(['toReview', 'landed'])
-    expect(app.told).toEqual([])
+    expect(app.told).toEqual(['No job is running any more'])
     expectOnlyPassed()
   })
 

@@ -45,7 +45,7 @@ import { watchLostFocus } from '@/features/shell/focus-keeper'
 import { fullPageOfPath } from '@/features/shell/pages'
 import { PAGE_MIN, fullPageMinWidth, workbenchMinWidth } from '@/features/shell/rail-width'
 import { useLayout } from '@/features/shell/store'
-import { applyZoom, rememberWorkspaceHref, watchFullscreen, watchPageRequests } from '@/features/shell/utils'
+import { applyZoom, rememberWorkspaceHref, showPage, watchFullscreen, watchPageRequests } from '@/features/shell/utils'
 import { CommandPalette } from '@/features/shortcuts/components/command-palette'
 import { ShortcutHandler } from '@/features/shortcuts/components/shortcut-handler'
 import { Rail } from '@/features/sidebar/components/rail'
@@ -127,7 +127,13 @@ function Page() {
   useEffect(() => watchOrchestration(), [])
 
   useEffect(
-    () => watchNotificationClicks({ thread: openThreadById, terminal: revealTerminalTab, job: openJobOnBoard }),
+    () =>
+      watchNotificationClicks({
+        thread: openThreadById,
+        terminal: revealTerminalTab,
+        job: openJobOnBoard,
+        jobs: () => showPage('jobs')
+      }),
     []
   )
 

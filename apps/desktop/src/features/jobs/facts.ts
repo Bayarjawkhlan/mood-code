@@ -98,3 +98,24 @@ export const jobFacts = (tree: ReadonlyArray<Thread>, since: number, now: number
   }
   return { ...facts, files: paths.size, workedMs: coveredMs(spans) }
 }
+
+export type SpentTotal = Pick<JobFacts, 'workedMs' | 'tokens' | 'costUsd'>
+
+// A turn that began before counts with its time from there on, and with all its tokens: nothing says when it used them.
+export const spentIn = (trees: ReadonlyArray<ReadonlyArray<Thread>>, { from, to }: Span): SpentTotal => {
+  const spent: SpentTotal = { workedMs: 0, tokens: null, costUsd: null }
+  for (const tree of trees) {
+    const spans: Array<Span> = []
+    for (const thread of tree) {
+      for (const { sentAt, durationMs, tokens, costUsd } of turnsOf(thread.items)) {
+        if (sentAt === null || durationMs === null || sentAt + durationMs <= from) continue
+        spans.push({ from: Math.max(from, sentAt), to: Math.min(to, sentAt + durationMs) })
+        spent.tokens = addKnown(spent.tokens, tokens)
+        spent.costUsd = addKnown(spent.costUsd, costUsd)
+      }
+      if (thread.turnStartedAt !== null) spans.push({ from: Math.max(from, thread.turnStartedAt), to })
+    }
+    spent.workedMs += coveredMs(spans.filter((span) => span.to > span.from))
+  }
+  return spent
+}

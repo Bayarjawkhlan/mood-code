@@ -21,6 +21,7 @@ import { worktreeSlug } from '@/features/worktrees/names'
 import { createThreadWorktree, defaultBase, deleteThreadWorktree, hasHadWorktree } from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
 import { worksForJob } from './asker'
+import { forgetRest, watchRest } from './at-rest'
 import { watchBreakdown } from './breakdown'
 import { LIVE_CHANGES_MS, PULSE_MS, REFRESH_MS, USAGE_READ_MS } from './constants'
 import { useJobDialogs } from './dialogs'
@@ -1062,6 +1063,7 @@ const refreshOnce = () => {
   for (const { projectId, phase } of world.jobs)
     if (projectId !== null && phase.kind !== 'finished' && !isSharedByProject.has(projectId)) learnAboutGit(projectId)
   publish(world, board)
+  watchRest()
   // The steps below were worked out with the hours still counted.
   if (forgiveWaiting(board.views)) return null
   readUsage(board.views)
@@ -1177,6 +1179,7 @@ export const watchJobs = (saveState: () => Promise<void>) => {
     askedSince.clear()
     usageRead.clear()
     forgetLanes()
+    forgetRest()
     stopMentions()
   }
 }

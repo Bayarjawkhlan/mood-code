@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ProjectId, Thread } from '@/features/workspace/types'
 import { isRecord, numberOr, oneOf, stringOr } from '@/lib/parse'
+import { AWAY_AFTER_MS, hasNews } from './away'
 import { BOARD_LAYOUTS, CHECKS_AT_ONCE, DEFAULT_LIMITS, MAX_EVENTS, USAGE_STOP } from './constants'
 import type { FactoryState } from './engine'
 import type { Overlap } from './overlaps'
@@ -58,6 +59,9 @@ type JobsStore = {
   nights: ReadonlyArray<Night>
   // By project id.
   merges: Readonly<Record<string, MergeRecord>>
+  // When the user last did something on the jobs page, and since when the summary for them counts.
+  seenAt: number
+  awayFrom: number | null
   editor: JobEditor | null
   // Text typed but not sent, by where it was typed.
   drafts: Readonly<Record<string, string>>
@@ -93,6 +97,9 @@ type JobsStore = {
   openEditor: (editor: JobEditor | null) => void
   changeDraft: (patch: Partial<JobDraft>) => void
   setDraft: (key: string, text: string) => void
+  noteAway: (now: number) => void
+  markSeen: (now: number) => void
+  endAway: (now: number) => void
 }
 
 export const useJobs = create<JobsStore>()((set) => ({
@@ -110,6 +117,8 @@ export const useJobs = create<JobsStore>()((set) => ({
   landModes: {},
   nights: [],
   merges: {},
+  seenAt: Date.now(),
+  awayFrom: null,
   editor: null,
   drafts: {},
   views: new Map(),
@@ -177,8 +186,14 @@ export const useJobs = create<JobsStore>()((set) => ({
     set((state) => {
       const { [key]: _before, ...rest } = state.drafts
       return { drafts: text === '' ? rest : { ...rest, [key]: text } }
-    })
+    }),
+  noteAway: (now) => set((state) => ({ awayFrom: awayFromAt(state, now) })),
+  markSeen: (now) => set((state) => ({ awayFrom: awayFromAt(state, now), seenAt: now })),
+  endAway: (now) => set({ awayFrom: null, seenAt: now })
 }))
+
+const awayFromAt = ({ jobs, seenAt, awayFrom }: Pick<JobsStore, 'jobs' | 'seenAt' | 'awayFrom'>, now: number) =>
+  now - seenAt >= AWAY_AFTER_MS && hasNews(jobs, seenAt) ? seenAt : awayFrom
 
 export const withEvent = (job: Job, kind: JobEventKind, at: number, text: string | null = null): Job => ({
   ...job,
@@ -220,6 +235,8 @@ export const PERSISTED_JOB_KEYS = [
   'landModes',
   'nights',
   'merges',
+  'seenAt',
+  'awayFrom',
   'editor',
   'drafts'
 ] as const
@@ -228,6 +245,7 @@ export const jobsSnapshot = () => {
   const { views, ...state } = useJobs.getState()
   const { jobs, isPaused, limits, usageStopAt, layout, showsThreads, lastProjectId } = state
   const { recipes, checks, checksAtOnce, breakdown, editor, drafts, landModes, nights, merges } = state
+  const { seenAt, awayFrom } = state
   const working = jobs.flatMap((job) => (views.get(job.id)?.isOpen && job.phase.kind === 'running' ? [job.id] : []))
   return {
     jobs,
@@ -244,6 +262,8 @@ export const jobsSnapshot = () => {
     landModes,
     nights,
     merges,
+    seenAt,
+    awayFrom,
     editor,
     drafts,
     working
@@ -274,6 +294,8 @@ export const hydrateJobs = (data: unknown, projectIds: ReadonlyArray<string>, th
     landModes: parseLandModes(data.landModes, known),
     nights: parseNights(data.nights, known),
     merges: parseMerges(data.merges, known),
+    seenAt: Math.min(numberOr(data.seenAt, now), now),
+    awayFrom: numberOr(data.awayFrom, null),
     editor: parseEditor(data.editor, known, jobIds),
     drafts: parseDrafts(data.drafts, jobIds),
     lastProjectId: lastProjectId !== null && known.projectIds.has(lastProjectId) ? (lastProjectId as ProjectId) : null

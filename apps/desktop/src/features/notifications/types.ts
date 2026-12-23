@@ -16,6 +16,7 @@ export type NotifyTarget =
   | { kind: 'thread'; threadId: string }
   | { kind: 'terminal'; tabId: string }
   | { kind: 'job'; jobId: string }
+  | { kind: 'jobs' }
 
 export type NotifyContext = {
   isWindowFocused: boolean

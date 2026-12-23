@@ -84,7 +84,7 @@ pub struct DiffFile {
 
 // Reads the two states through a repository of its own that only borrows the objects: attributes and config next to the
 // job's worktree, where its agent can write, must not hide a change.
-struct Compared {
+pub struct Compared {
     reader: tempfile::TempDir,
     base: String,
     tree: String,
@@ -107,6 +107,17 @@ impl Compared {
             let commit = (whole.id == head_tree).then_some(commit);
             (whole.id, commit, whole.skipped)
         };
+        let mut compared = Self::between(folder, base, &tree)?;
+        compared.prefix = line(folder, &["rev-parse", "--show-prefix"])?;
+        compared.commit = commit;
+        compared.skipped = skipped;
+        Ok(compared)
+    }
+
+    // From one commit to another, named from the top of the repository.
+    pub fn between(folder: &Path, base: &str, tree: &str) -> AppResult<Self> {
+        repo::check_commit(base)?;
+        repo::check_commit(tree)?;
         let common = line(
             folder,
             &["rev-parse", "--path-format=absolute", "--git-common-dir"],
@@ -131,14 +142,14 @@ impl Compared {
         Ok(Self {
             reader,
             base: base.to_string(),
-            tree,
-            commit,
-            prefix: line(folder, &["rev-parse", "--show-prefix"])?,
-            skipped,
+            tree: tree.to_string(),
+            commit: None,
+            prefix: String::new(),
+            skipped: Vec::new(),
         })
     }
 
-    fn diff(&self, args: &[&str], paths: &[&str]) -> AppResult<Vec<u8>> {
+    pub fn diff(&self, args: &[&str], paths: &[&str]) -> AppResult<Vec<u8>> {
         let mut all = vec!["diff", "--no-color", "--no-ext-diff", "--no-textconv", "-M"];
         all.extend(args);
         all.extend([self.base.as_str(), self.tree.as_str(), "--"]);
@@ -168,11 +179,11 @@ impl Compared {
     }
 }
 
-fn name_of(path: &str) -> &str {
+pub fn name_of(path: &str) -> &str {
     path.rsplit('/').next().unwrap_or(path)
 }
 
-static CONFIG_NAME: LazyLock<Regex> = LazyLock::new(|| {
+pub static CONFIG_NAME: LazyLock<Regex> = LazyLock::new(|| {
     #[allow(clippy::expect_used)]
     Regex::new(
         r"(?x)^(?:
@@ -186,6 +197,20 @@ static CONFIG_NAME: LazyLock<Regex> = LazyLock::new(|| {
     )
     .expect("a fixed pattern")
 });
+
+static CI_PATH: LazyLock<Regex> = LazyLock::new(|| {
+    #[allow(clippy::expect_used)]
+    Regex::new(
+        r"(?ix)(?:^|/)(?:\.github/(?:workflows|actions)|\.circleci|\.buildkite|\.gitlab|\.woodpecker|\.husky|\.githooks)/
+        | (?:^|/)(?:\.gitlab-ci|\.travis|appveyor|azure-pipelines|bitbucket-pipelines|\.drone|cloudbuild|codemagic)\.ya?ml$
+        | (?:^|/)Jenkinsfile",
+    )
+    .expect("a fixed pattern")
+});
+
+pub fn is_ci(path: &str) -> bool {
+    CI_PATH.is_match(path)
+}
 
 static TEST_PATH: LazyLock<Regex> = LazyLock::new(|| {
     #[allow(clippy::expect_used)]
@@ -357,7 +382,7 @@ fn inputs(compared: &Compared, command: &str) -> AppResult<Vec<CheckInput>> {
                 let (before, after) = sides();
                 toml_change(&before, &after, name == "Cargo.toml")
             }
-            _ if CONFIG_NAME.is_match(name) || path.contains(".cargo/config") => {
+            _ if CONFIG_NAME.is_match(name) || path.contains(".cargo/config") || is_ci(path) => {
                 Some((InputWhy::Config, String::new()))
             }
             _ if names_file(&runs, path) => Some((InputWhy::Named, String::new())),

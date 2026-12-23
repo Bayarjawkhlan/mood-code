@@ -3,5 +3,6 @@ pub mod check;
 mod clean;
 pub mod land;
 mod repo;
+pub mod risk;
 pub mod suggest;
 pub mod work;

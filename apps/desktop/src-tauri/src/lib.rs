@@ -345,6 +345,7 @@ pub fn run() {
             jobs::changes::job_review_close,
             jobs::work::job_commit,
             jobs::work::job_start,
+            jobs::risk::job_risk,
             jobs::land::job_land_look,
             jobs::land::job_land_update,
             jobs::land::job_land_move,

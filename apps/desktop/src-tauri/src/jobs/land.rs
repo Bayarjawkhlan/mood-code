@@ -87,6 +87,8 @@ pub struct LandLook {
     ahead: u32,
     conflicts: Vec<String>,
     is_landed: bool,
+    // The change is counted from what the target has now, or from something newer.
+    is_start_current: bool,
     // The folder the target is checked out in, and what stands in the way there.
     checkout: Option<String>,
     obstacle: Option<Obstacle>,
@@ -422,7 +424,13 @@ fn conflicts(root: &Path, target: &str, commit: &str) -> AppResult<Vec<String>> 
     }
 }
 
-fn look(root: &Path, worktree: Option<&Path>, branch: &str, target: &str) -> AppResult<LandLook> {
+fn look(
+    root: &Path,
+    worktree: Option<&Path>,
+    branch: &str,
+    target: &str,
+    start: Option<&str>,
+) -> AppResult<LandLook> {
     repo::check_branch(root, branch)?;
     repo::check_branch(root, target)?;
     let commit = branch_commit(root, branch)?;
@@ -441,6 +449,7 @@ fn look(root: &Path, worktree: Option<&Path>, branch: &str, target: &str) -> App
         ahead: 0,
         conflicts: Vec::new(),
         is_landed: false,
+        is_start_current: false,
         checkout: place.checkout.map(|checkout| text(&checkout.path)),
         obstacle: place.obstacle,
         commit,
@@ -450,6 +459,11 @@ fn look(root: &Path, worktree: Option<&Path>, branch: &str, target: &str) -> App
         found.behind = repo::count(root, &format!("{commit}..{onto}"))?;
         found.ahead = repo::count(root, &format!("{onto}..{commit}"))?;
         found.is_landed = found.ahead == 0;
+        if let Some(start) = start {
+            repo::check_commit(start)?;
+            found.is_start_current =
+                is_ancestor(root, onto, start)? && is_ancestor(root, start, commit)?;
+        }
         if found.behind > 0 && found.ahead > 0 {
             found.conflicts = conflicts(root, onto, commit)?;
         }
@@ -535,7 +549,12 @@ fn start_branch(root: &Path, wanted: &str, base: &str) -> AppResult<StartedBranc
         } else {
             format!("{wanted}-{number}")
         };
-        if branch_commit(root, &branch)?.is_none() {
+        let known = branch_commit(root, &branch)?;
+        // Made right before a crash, with nothing on it yet.
+        if known.as_deref() == Some(commit.as_str()) {
+            return Ok(StartedBranch { branch, commit });
+        }
+        if known.is_none() {
             set_branch(root, &branch, &commit, &zero, "job: start a landing branch")?;
             return Ok(StartedBranch { branch, commit });
         }
@@ -660,7 +679,12 @@ fn undo(
     repo::check_branch(root, target)?;
     repo::check_commit(from)?;
     repo::check_commit(to)?;
-    if branch_commit(root, target)?.as_deref() != Some(to) || !is_ancestor(root, from, to)? {
+    let now = branch_commit(root, target)?;
+    // Undone already, for example right before a crash.
+    if now.as_deref() == Some(from) {
+        return Ok(Undone::Done);
+    }
+    if now.as_deref() != Some(to) || !is_ancestor(root, from, to)? {
         return Ok(Undone::Elsewhere);
     }
     if let Some(remote) = pushed_to(root, target, from, to)? {
@@ -757,6 +781,7 @@ pub async fn job_land_look(
     worktree: Option<String>,
     branch: String,
     target: String,
+    start: Option<String>,
     probe: State<'_, GitProbe>,
 ) -> AppResult<LandLook> {
     probe.require().await?;
@@ -766,6 +791,7 @@ pub async fn job_land_look(
             worktree.as_deref().map(Path::new),
             &branch,
             &target,
+            start.as_deref(),
         )
     })
     .await

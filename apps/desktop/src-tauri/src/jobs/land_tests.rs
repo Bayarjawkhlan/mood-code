@@ -280,7 +280,7 @@ fn an_old_base_is_merged_into_the_job_and_nowhere_else() {
     write(&root, &[("a.txt", "3\n")]);
     commit_all(&root, "owner");
     let onto = repo.tip(MAIN);
-    let seen = look(&root, Some(&dir), "job/x", MAIN).unwrap();
+    let seen = look(&root, Some(&dir), "job/x", MAIN, None).unwrap();
     assert_eq!((seen.behind, seen.ahead, seen.conflicts.len()), (1, 1, 0));
     assert!(!seen.is_landed && seen.obstacle.is_none() && seen.uncommitted == Some(0));
     let Updated::Done { commit, tree } = update(&dir, "job/x", MAIN, &onto).unwrap() else {
@@ -291,7 +291,11 @@ fn an_old_base_is_merged_into_the_job_and_nowhere_else() {
     assert_eq!(said, "Owner|Merge branch 'main' into job/x");
     let moved = land(&root, MAIN, &onto, &commit, Some(&tree), "test").unwrap();
     assert_eq!(moved, Moved::Done { commit });
-    assert!(look(&root, Some(&dir), "job/x", MAIN).unwrap().is_landed);
+    assert!(
+        look(&root, Some(&dir), "job/x", MAIN, None)
+            .unwrap()
+            .is_landed
+    );
 }
 
 #[test]
@@ -304,7 +308,9 @@ fn a_conflict_or_a_failing_hook_leaves_the_job_as_it_was() {
     commit_all(&root, "owner");
     let onto = repo.tip(MAIN);
     assert_eq!(
-        look(&root, Some(&dir), "job/x", MAIN).unwrap().conflicts,
+        look(&root, Some(&dir), "job/x", MAIN, None)
+            .unwrap()
+            .conflicts,
         ["a.txt"]
     );
     let updated = update(&dir, "job/x", MAIN, &onto).unwrap();
@@ -348,10 +354,6 @@ fn a_landing_branch_starts_at_the_base_and_follows_it() {
         (first.branch.as_str(), first.commit.clone()),
         ("job/landing", repo.tip(MAIN))
     );
-    assert_eq!(
-        start_branch(&root, "job/landing", MAIN).unwrap().branch,
-        "job/landing-2"
-    );
     let (_, tip) = job_with(&repo, "x", "job/landing", &[("b.txt", "2\n")]);
     assert!(matches!(
         land_tip(&repo, "job/landing", &tip),
@@ -359,6 +361,10 @@ fn a_landing_branch_starts_at_the_base_and_follows_it() {
     ));
     write(&root, &[("a.txt", "3\n")]);
     commit_all(&root, "owner");
+    assert_eq!(
+        start_branch(&root, "job/landing", MAIN).unwrap().branch,
+        "job/landing-2"
+    );
     write(&root, &[("dirty.txt", "mine\n")]);
     let onto = repo.tip(MAIN);
     let place = root.parent().unwrap().join("merges/p");
@@ -410,10 +416,7 @@ fn a_merge_is_undone_only_where_it_was_left_and_only_before_a_push() {
         (from.clone(), tip.clone())
     );
     assert_eq!((status(&root).as_str(), read(&root, "b.txt")), ("", None));
-    assert_eq!(
-        undo(&root, MAIN, &from, &tip, &keep).unwrap(),
-        Undone::Elsewhere
-    );
+    assert_eq!(undo(&root, MAIN, &from, &tip, &keep).unwrap(), Undone::Done);
 
     land_tip(&repo, MAIN, &tip);
     repo.git(&["update-ref", "refs/remotes/origin/main", &from]);

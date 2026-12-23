@@ -505,8 +505,7 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
 
   const drawLines = () => {
     if (!context) return
-    // Zoomed far out the dashes would blur into noise, and thousands of them are slow to stroke.
-    const dash = view.zoom > 0.45 ? [3, 3.5] : []
+    const dash = [3, 3.5]
     const width = settings.lineSize * clamp(view.zoom ** 0.4, 0.5, 1.4)
     context.lineWidth = width
     for (const [key, group] of grouped(lines, (line) => `${line.kind}/${level(line.lit)}`)) {

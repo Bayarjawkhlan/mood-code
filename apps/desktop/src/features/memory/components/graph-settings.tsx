@@ -14,6 +14,9 @@ import { graphFolderName } from '../utils'
 
 type GraphSettingsPanelProps = { vault: VaultView; swatches: ReadonlyMap<FolderId, string> }
 
+// Safari does not focus a clicked button, so without this Escape would not reach the panel.
+const focusPanel = (panel: HTMLElement | null) => panel?.focus()
+
 export const GraphSettingsPanel = ({ vault, swatches }: GraphSettingsPanelProps) => {
   const { t } = useLingui()
   const settings = useMemory((state) => state.graph)
@@ -36,8 +39,10 @@ export const GraphSettingsPanel = ({ vault, swatches }: GraphSettingsPanelProps)
 
   return (
     <section
+      ref={focusPanel}
+      tabIndex={-1}
       aria-label={t`Graph settings`}
-      className='flex max-h-[min(36rem,calc(100vh-11rem))] w-64 flex-col gap-4 overflow-y-auto rounded-md border border-line bg-popover p-3 text-popover-foreground shadow-md'
+      className='flex max-h-144 min-h-0 w-64 flex-col gap-4 overflow-y-auto rounded-md border border-line bg-popover p-3 text-popover-foreground shadow-md outline-none'
     >
       <Group title={<Trans>Show</Trans>}>
         <Input

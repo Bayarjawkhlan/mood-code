@@ -163,7 +163,19 @@ export const useJobs = create<JobsStore>()((set) => ({
       }
     }),
   setRecipes: (recipes) => set({ recipes }),
-  setLandMode: (projectId, mode) => set((state) => ({ landModes: { ...state.landModes, [projectId]: mode } })),
+  // What a rule had begun was begun by the old one. A branch that moves this very moment is past stopping.
+  setLandMode: (projectId, mode) =>
+    set(({ jobs, landModes }) => ({
+      landModes: { ...landModes, [projectId]: mode },
+      jobs:
+        mode === (landModes[projectId] ?? 'ask')
+          ? jobs
+          : jobs.map((job) =>
+              job.projectId === projectId && job.landing?.by !== 'owner' && !job.landing?.move
+                ? { ...job, landing: null, risk: null }
+                : job
+            )
+    })),
   setNights: (change) => set((state) => ({ nights: change(state.nights) })),
   setTidies: (change) => set((state) => ({ tidies: change(state.tidies) })),
   setMerge: (projectId, record) =>

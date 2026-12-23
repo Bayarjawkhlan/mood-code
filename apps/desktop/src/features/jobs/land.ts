@@ -78,8 +78,15 @@ export type LaneWorld = {
   rulesOf: (job: Job) => LandRules
 }
 
-const isWaitingAgain = ({ by, problem, at }: JobLanding, now: number) =>
-  problem === null || (by === 'rule' && problem.kind === 'blocked' && now - at >= LAND_RETRY_MS)
+// Whether a rule tries its merge now. It has nothing to go by but the rules as they are at that moment.
+export const isRuleDue = ({ landing, phase }: Pick<Job, 'landing' | 'phase'>, now: number) => {
+  if (phase.kind !== 'handedIn') return false
+  if (landing === null) return true
+  const { by, problem, at } = landing
+  return by === 'rule' && (problem === null || (problem.kind === 'blocked' && now - at >= LAND_RETRY_MS))
+}
+
+export const mayRuleLand = (job: Judged, rules: LandRules) => rules.mode !== 'ask' && whyNotAlone(job, rules) === null
 
 const byTurn = (a: Job, b: Job) => (a.wave ?? 0) - (b.wave ?? 0) || a.order - b.order || a.createdAt - b.createdAt
 
@@ -90,18 +97,17 @@ export const nextToLand = (projectId: string, world: LaneWorld): Job | null => {
   const isCheckedAgain = jobs.some((job) => job.landing?.problem === null && job.phase.kind === 'running')
   if (isCheckedAgain) return null
   const ready = jobs.filter((job) => canLand(job, world.views.get(job.id)))
-  const asked = ready
-    .filter((job) => job.landing !== null && isWaitingAgain(job.landing, world.now))
-    .filter((job) => job.landing?.by === 'owner' || !world.isPaused)
+  const [asked] = ready
+    .filter(({ landing }) => landing?.by === 'owner' && landing.problem === null)
     .toSorted((a, b) => (a.landing?.at ?? 0) - (b.landing?.at ?? 0) || byTurn(a, b))
-  const [first] = asked
-  if (first) return first
+  if (asked) return asked
   if (world.isPaused) return null
+  // One that was sent through the check again goes on before another starts.
+  const begun = ({ landing }: Job) => Number(landing?.problem === null)
   return (
     ready
-      .filter((job) => job.landing === null && job.phase.kind === 'handedIn')
-      .filter((job) => world.rulesOf(job).mode !== 'ask' && whyNotAlone(job, world.rulesOf(job)) === null)
-      .toSorted(byTurn)[0] ?? null
+      .filter((job) => isRuleDue(job, world.now) && mayRuleLand(job, world.rulesOf(job)))
+      .toSorted((a, b) => begun(b) - begun(a) || byTurn(a, b))[0] ?? null
   )
 }
 

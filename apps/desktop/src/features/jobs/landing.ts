@@ -11,7 +11,7 @@ import { worksForJob } from './asker'
 import { LAND_RETRY_MS, MAX_LAND_ROUNDS, MAX_MERGE_FIXES } from './constants'
 import { readChange } from './gatekeeper'
 import { landProblemLabel, undoCutOffLabel } from './labels'
-import { canLand, isVouched, nextToLand, nightDate, nightNow, whyNotAlone } from './land'
+import { canLand, isRuleDue, isVouched, mayRuleLand, nextToLand, nightDate, nightNow } from './land'
 import type { LandRules, LaneWorld } from './land'
 import { tellOf } from './notices'
 import { changeJob, errorText, findJob, findThread, outdated, projectOf, refresh, saveFirst, stopBatch } from './now'
@@ -157,7 +157,11 @@ export const landsAsIs = (job: Job) =>
   !isVouched(job, landRulesOf(job)) || job.handIn === null || job.phase.kind === 'stopped'
 
 export const tryLandingAgain = (jobId: string) => {
-  setLanding(jobId, { problem: null, rounds: 0, at: Date.now() })
+  // Without one the rule picks the job again, if it still may.
+  changeJob(jobId, (job) => ({
+    ...job,
+    landing: job.landing?.by === 'owner' ? { ...job.landing, problem: null, rounds: 0, at: Date.now() } : null
+  }))
   refresh()
 }
 
@@ -199,18 +203,19 @@ const stopLanding = (jobId: string, problem: LandProblem) => {
   const job = findJob(jobId)
   if (!job?.landing) return
   const { batch, by, target } = job.landing
-  const isNews = job.landing.problem?.kind !== problem.kind
+  const text = landProblemLabel(problem, target)
+  const last = job.timeline.at(-1)
+  const isNews = problem.kind !== 'blocked' || last?.kind !== 'landStopped' || last.text !== text
   changeJob(jobId, (current) => {
     const next = {
       ...current,
       landing: current.landing && { ...current.landing, at: Date.now(), move: null, rounds: 0, problem }
     }
-    return problem.kind === 'blocked' && !isNews
-      ? next
-      : withEvent(next, 'landStopped', Date.now(), landProblemLabel(problem, target))
+    // A rule tries again every minute, and the same answer all night would push out the rest.
+    return isNews ? withEvent(next, 'landStopped', Date.now(), text) : next
   })
   if (batch !== null) stopBatch(batch)
-  if (by === 'owner') toast.error(landProblemLabel(problem, target), { description: job.title })
+  if (by === 'owner') toast.error(text, { description: job.title })
 }
 
 const sameFolder = (a: string, b: string) => a.replace(/^\/private\//, '/') === b.replace(/^\/private\//, '/')
@@ -378,6 +383,12 @@ const tellMerged = ({ projectId, title }: Job, target: string, { canUndo }: { ca
 
 type Turn = 'again' | 'over'
 
+// The ask this lane works on, and not one that came after a no, a click or another rule for the project.
+const isStill = (jobId: string, { at, by, target }: JobLanding) => {
+  const now = findJob(jobId)?.landing
+  return now?.at === at && now.by === by && now.target === target
+}
+
 // One round: look, take the target in when it is behind, have the result checked, and move the branch.
 const landOnce = async (jobId: string, root: string): Promise<Turn> => {
   const job = findJob(jobId)
@@ -386,7 +397,7 @@ const landOnce = async (jobId: string, root: string): Promise<Turn> => {
   const { target } = landing
   const worktree = findThread(job.threadId)?.worktree?.path ?? null
   const stop = (problem: LandProblem): Turn => {
-    stopLanding(jobId, problem)
+    if (isStill(jobId, landing)) stopLanding(jobId, problem)
     return 'over'
   }
   if (landing.rounds >= MAX_LAND_ROUNDS) return stop({ kind: 'keepsMoving' })
@@ -404,6 +415,7 @@ const landOnce = async (jobId: string, root: string): Promise<Turn> => {
   }
 
   const look = await ipc.jobLandLook(root, worktree, work.branch, target, job.baseCommit)
+  if (!isStill(jobId, landing)) return 'over'
   if (look.commit === null) return stop({ kind: 'failed', text: t`Its branch is gone.` })
   if (look.target === null) return stop({ kind: 'failed', text: t`The branch ${target} is gone.` })
   if (look.isLanded) {
@@ -413,6 +425,7 @@ const landOnce = async (jobId: string, root: string): Promise<Turn> => {
   }
   const blocked = blockedBy(look)
   if (blocked) return stop(blocked)
+  setLanding(jobId, { problem: null })
   if (look.conflicts.length > 0) {
     onConflict(job, target, look.target, look.conflicts)
     return 'over'
@@ -421,6 +434,7 @@ const landOnce = async (jobId: string, root: string): Promise<Turn> => {
     if (worktree === null) return stop({ kind: 'failed', text: t`Its worktree is gone, and ${target} has moved on.` })
     await saveFirst()
     const updated = await ipc.jobLandUpdate(worktree, work.branch, target, look.target)
+    if (!isStill(jobId, landing)) return 'over'
     if (updated.kind === 'hookFailed') return stop({ kind: 'hookFailed', text: updated.output })
     if (updated.kind === 'conflict') onConflict(job, target, look.target, updated.files)
     return updated.kind === 'done' ? 'again' : 'over'
@@ -442,16 +456,17 @@ const landOnce = async (jobId: string, root: string): Promise<Turn> => {
     checkAgainThere(jobId, look.target, look.foreign > 0)
     return 'over'
   }
-  if (landing.by === 'rule' && !(await mayLandAlone(job, root, look.target, look.commit))) {
+  const isAllowed = landing.by === 'owner' || (await mayLandAlone(job, root, look.target, look.commit))
+  if (!isStill(jobId, landing)) return 'over'
+  if (!isAllowed) {
     const now = findJob(jobId)
     // The lane would pick it again right away.
-    if (now && whyNotAlone(now, landRulesOf(now)) === null) return stop({ kind: 'keepsMoving' })
+    if (now && mayRuleLand(now, landRulesOf(now))) return stop({ kind: 'keepsMoving' })
     changeJob(jobId, (current) => ({ ...current, landing: null }))
     tellOf(jobId)
     return 'over'
   }
 
-  if (!findJob(jobId)?.landing) return 'over'
   const move = { from: look.target, commit: look.commit }
   setLanding(jobId, { move })
   await saveFirst()
@@ -476,9 +491,7 @@ const mayLandAlone = async (job: Job, root: string, from: string, commit: string
     changeJob(job.id, (current) => ({ ...current, risk: { commit, found } }))
   }
   const now = findJob(job.id)
-  return (
-    now !== undefined && rules.mode !== 'ask' && now.change?.snapshot === commit && whyNotAlone(now, rules) === null
-  )
+  return now?.change?.snapshot === commit && mayRuleLand(now, landRulesOf(now))
 }
 
 const land = async (jobId: string) => {
@@ -486,10 +499,17 @@ const land = async (jobId: string) => {
   const root = job && projectOf(job)?.path
   if (!job || !root) return
   try {
-    if (job.landing === null) {
-      beginLanding(jobId, { by: 'rule', target: landTargetOf(job) ?? '' })
-      setLanding(jobId, { target: await targetOf(job, root) })
-    } else if (job.landing.problem !== null) setLanding(jobId, { problem: null, rounds: 0 })
+    if (job.landing?.by !== 'owner') {
+      const { landing } = job
+      const usual = landTargetOf(job) ?? ''
+      const rounds = landing?.problem === null && landing.target === usual ? landing.rounds : 0
+      // What stood in the way stays on the card until it is gone, or the owner would hear of it anew each minute.
+      beginLanding(jobId, { by: 'rule', target: usual, rounds, problem: landing?.problem ?? null })
+      const begun = findJob(jobId)?.landing
+      const target = await targetOf(job, root)
+      if (!begun || !isStill(jobId, begun)) return
+      setLanding(jobId, { target })
+    }
     refresh()
     while ((await landOnce(jobId, root)) === 'again');
   } catch (error) {
@@ -859,8 +879,13 @@ const run = (projectId: string, jobId: string | null, work: () => Promise<void>)
 }
 
 // Its agent works again, or the check that had to run again needs the user: the merge that was asked for is off.
-const dropLost = (jobs: ReadonlyArray<Job>, views: ReadonlyMap<string, JobView>) => {
+// So is one a rule had begun and may not go on with.
+const dropLost = ({ jobs, views, now, isPaused }: Pick<LaneWorld, 'now' | 'isPaused' | 'jobs' | 'views'>) => {
   const active = landingNow()
+  for (const job of jobs) {
+    if (job.landing?.by !== 'rule' || active.has(job.id) || isPaused || !isRuleDue(job, now)) continue
+    if (!mayRuleLand(job, landRulesOf(job))) changeJob(job.id, (current) => ({ ...current, landing: null }))
+  }
   for (const { id, landing, phase } of jobs) {
     if (!landing || landing.problem !== null || landing.move !== null || active.has(id)) continue
     const isWaiting = phase.kind === 'handedIn' || phase.kind === 'stopped'
@@ -872,7 +897,7 @@ const dropLost = (jobs: ReadonlyArray<Job>, views: ReadonlyMap<string, JobView>)
 }
 
 export const runLanes = (world: Pick<LaneWorld, 'now' | 'isPaused' | 'jobs' | 'views'>) => {
-  dropLost(world.jobs, world.views)
+  dropLost(world)
   const { nights, tidies } = store()
   const { projects } = useWorkspace.getState()
   for (const { id: projectId, path: root } of projects) {

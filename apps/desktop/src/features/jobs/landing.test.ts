@@ -602,6 +602,63 @@ describe('merging by a rule', () => {
     expect(app.git.moves).toHaveLength(1)
   })
 
+  it('says once that something is in the way, however long it stays there', async () => {
+    app.git.checkout.isDirty = true
+    await start('lowRisk', [job('a')])
+    const told = app.told.length
+    await settle(60 * MINUTE)
+    expect(app.told).toHaveLength(told)
+    expect(must('a').timeline.filter(({ kind }) => kind === 'landStopped')).toHaveLength(1)
+  })
+
+  const MODES = ['ask', 'collect', 'lowRisk'] as const
+  const changes = (['collect', 'lowRisk'] as const).flatMap((from) =>
+    MODES.filter((to) => to !== from).flatMap((to) => [false, true].map((isAgain) => [from, to, isAgain] as const))
+  )
+
+  it.each(changes)(
+    'goes by the rule of now after waiting under another: %s to %s, restart: %s',
+    async (from, to, isAgain) => {
+      app.git.risks = (files) => (files.includes('auth.ts') ? [{ rule: 'auth', path: 'auth.ts', count: 1 }] : [])
+      if (from === 'collect') {
+        await start('collect', [job('first')])
+        app.git.checkout = { branch: night().branch, isDirty: true }
+        useJobs.setState(({ jobs }) => ({ jobs: [...jobs, { ...job('auth'), order: 5 }] }))
+        await settle(34 * MINUTE)
+      } else {
+        app.git.checkout.isDirty = true
+        await start('lowRisk', [job('auth')])
+      }
+      expect(placeOf('auth')).toEqual(['toReview', 'landStopped'])
+      const main = app.git.tip('main')
+      useJobs.getState().setLandMode(P1, to)
+      expect(must('auth').landing).toBeNull()
+      if (isAgain) {
+        await settle(5_000)
+        await restart()
+      }
+      app.git.checkout.isDirty = false
+      await settle(180 * MINUTE)
+      expect(app.git.tip('main')).toBe(main)
+      if (to === 'collect') expect(must('auth').landed?.target).toBe(night().branch)
+      else {
+        expect(must('auth')).toMatchObject({ landing: null, landed: null })
+        expect(placeOf('auth')).toEqual(['toReview', 'handedIn'])
+      }
+      expect(must('auth').risk?.found.length ?? 0).toBe(to === 'lowRisk' ? 1 : 0)
+    }
+  )
+
+  it('leaves a merge the owner asked for alone when the rule changes', async () => {
+    app.git.checkout.isDirty = true
+    await start('ask', [job('a')])
+    askToLand('a', { isAsIs: false })
+    await settle(MINUTE)
+    const { landing } = must('a')
+    useJobs.getState().setLandMode(P1, 'collect')
+    expect(must('a').landing).toEqual(landing)
+  })
+
   it('lands nothing by itself while the factory is paused', async () => {
     await start('collect', [job('a')], 1)
     useJobs.getState().setPaused(true)

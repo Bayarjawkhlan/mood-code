@@ -1596,7 +1596,7 @@ msgstr "{name} is connected by a pairing link. Running here needs SSH for now."
 msgid "{name} is erased"
 msgstr "{name} is erased"
 
-#: src/features/editor/components/diff-fold.tsx:53
+#: src/features/editor/components/diff-fold.tsx:68
 msgid "{name} is generated or long, so it starts closed."
 msgstr "{name} is generated or long, so it starts closed."
 
@@ -5460,7 +5460,7 @@ msgstr "changes file rights ({file})"
 msgid "changes how it is built ({file})"
 msgstr "changes how it is built ({file})"
 
-#: src/features/editor/components/diff-fold.tsx:51
+#: src/features/editor/components/diff-fold.tsx:66
 msgid "Changes in {name} are closed."
 msgstr "Changes in {name} are closed."
 
@@ -19866,7 +19866,7 @@ msgstr "Show bold text in the bright variant of its colour, as most terminals do
 msgid "Show changed only"
 msgstr "Show changed only"
 
-#: src/features/editor/components/diff-fold.tsx:57
+#: src/features/editor/components/diff-fold.tsx:72
 msgid "Show changes"
 msgstr "Show changes"
 

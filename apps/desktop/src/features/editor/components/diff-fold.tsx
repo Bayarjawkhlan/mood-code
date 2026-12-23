@@ -1,5 +1,5 @@
 import { Trans } from '@lingui/react/macro'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { useSettings } from '@/features/settings/store'
@@ -17,6 +17,7 @@ type DiffFoldProps = {
 // Give it a `key` per file: what the user opened stays open for that file only.
 export const DiffFold = ({ root, path, lines, children }: DiffFoldProps) => {
   const mode = useSettings((state) => state.diffFilesStart)
+  const openedRef = useRef<HTMLSpanElement>(null)
   const [isOpened, setIsOpened] = useState(false)
   const [isMarked, setIsMarked] = useState<boolean | null>(null)
 
@@ -39,11 +40,25 @@ export const DiffFold = ({ root, path, lines, children }: DiffFoldProps) => {
     }
   }, [asks, root, path])
 
-  if (isOpened) return children
+  // The button that opened it is gone, and the keyboard would start again at the top of the window.
+  useEffect(() => {
+    if (isOpened) openedRef.current?.focus({ preventScroll: true })
+  }, [isOpened])
+
+  const name = path.split('/').at(-1) ?? path
+  if (isOpened) {
+    return (
+      <>
+        <span ref={openedRef} tabIndex={-1} className='sr-only'>
+          {name}
+        </span>
+        {children}
+      </>
+    )
+  }
   if (asks && isMarked === null) return null
   if (!(closed === true || (asks && isMarked === true))) return children
 
-  const name = path.split('/').at(-1) ?? path
   return (
     <div className='flex items-center gap-3 p-3 text-[12.5px] text-muted-foreground'>
       <span className='min-w-0 flex-1 truncate'>

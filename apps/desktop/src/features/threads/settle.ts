@@ -3,7 +3,7 @@ import type { LinkedPullRequest, Thread } from '@/features/workspace/types'
 
 const isOpen = (link: LinkedPullRequest) => link.state === 'open' || link.state === 'draft'
 
-export const hasOpenPullRequest = (thread: Thread) => (thread.pullRequests ?? []).some(isOpen)
+const hasOpenPullRequest = (thread: Thread) => (thread.pullRequests ?? []).some(isOpen)
 
 // Only a merge seen happening counts: a thread may name a pull request that was merged long ago.
 export const wasJustMerged = (

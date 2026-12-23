@@ -1596,7 +1596,7 @@ msgstr "{name} ist über einen Kopplungslink verbunden. Zum Ausführen dort brau
 msgid "{name} is erased"
 msgstr "{name} wurde zurückgesetzt"
 
-#: src/features/editor/components/diff-fold.tsx:53
+#: src/features/editor/components/diff-fold.tsx:68
 msgid "{name} is generated or long, so it starts closed."
 msgstr "{name} ist generiert oder lang und startet daher zugeklappt."
 
@@ -5460,7 +5460,7 @@ msgstr "ändert Dateirechte ({file})"
 msgid "changes how it is built ({file})"
 msgstr "ändert, wie gebaut wird ({file})"
 
-#: src/features/editor/components/diff-fold.tsx:51
+#: src/features/editor/components/diff-fold.tsx:66
 msgid "Changes in {name} are closed."
 msgstr "Änderungen in {name} sind zugeklappt."
 
@@ -19866,7 +19866,7 @@ msgstr "Fetten Text in der hellen Variante seiner Farbe zeigen, wie die meisten 
 msgid "Show changed only"
 msgstr "Nur geänderte zeigen"
 
-#: src/features/editor/components/diff-fold.tsx:57
+#: src/features/editor/components/diff-fold.tsx:72
 msgid "Show changes"
 msgstr "Änderungen zeigen"
 

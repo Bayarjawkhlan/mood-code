@@ -15,7 +15,7 @@ const TOKENS = [
   { name: '--muted-foreground', kind: 'text' }
 ] as const
 
-export const contrastLevel = (contrast: Contrast, systemWantsMore: boolean): Level => {
+const contrastLevel = (contrast: Contrast, systemWantsMore: boolean): Level => {
   if (contrast !== 'system') return contrast
   return systemWantsMore ? 'higher' : 'standard'
 }

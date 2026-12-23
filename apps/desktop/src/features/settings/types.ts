@@ -237,6 +237,8 @@ export type SettingsRowDef = {
   // Hidden while this switch is off.
   dependsOn?: BooleanField
   macOnly?: boolean
+  // More words search finds the row by, such as the section it was in before.
+  keywords?: MessageDescriptor
 }
 
 export type SettingsSectionDef = {
@@ -271,6 +273,7 @@ type SettingsSectionComponent =
   | 'about'
   | 'orchestration'
   | 'worktrees'
+  | 'general'
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['id']
 

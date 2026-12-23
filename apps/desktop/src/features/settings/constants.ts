@@ -22,6 +22,7 @@ import {
   MicIcon,
   MonitorSmartphoneIcon,
   PaletteIcon,
+  PanelLeftIcon,
   PencilIcon,
   ServerIcon,
   ShieldCheckIcon,
@@ -31,7 +32,7 @@ import {
   SquareTerminalIcon,
   WorkflowIcon
 } from 'lucide-react'
-import type { SettingsField, SettingsSectionDef } from './types'
+import type { SettingsField, SettingsRowDef, SettingsSectionDef } from './types'
 
 export const ACCESS_OPTIONS = [
   { id: 'supervised', label: msg`Supervised`, description: msg`Ask before commands and file changes.`, icon: LockIcon },
@@ -409,12 +410,6 @@ export const SETTINGS_SECTIONS = [
         title: msg`HTML pages`,
         description: msg`A page an agent makes shows in the thread itself, or as one line you can open.`,
         group: msg`In a thread`
-      },
-      {
-        field: 'threadGrouping',
-        title: msg`Group threads by worktree`,
-        description: msg`Threads in the same checkout sit under one branch row in the sidebar.`,
-        group: msg`Sidebar`
       },
       {
         field: 'snoozePresets',
@@ -899,7 +894,7 @@ export const SETTINGS_SECTIONS = [
   {
     id: 'general',
     label: msg`General`,
-    description: msg`Confirmations, quitting, sleep and how the rail shows times.`,
+    description: msg`Confirmations, quitting and sleep.`,
     group: msg`App`,
     icon: SlidersHorizontalIcon,
     rows: [
@@ -927,14 +922,10 @@ export const SETTINGS_SECTIONS = [
         field: 'keepAwake',
         title: msg`Keep this Mac awake while agents are working`,
         description: msg`The Mac does not go to sleep while a thread or automation is running. The display may still sleep. A dot on the ⋯ button at the bottom of the activity bar shows when it is held.`
-      },
-      {
-        field: 'threadTimes',
-        title: msg`Thread times`,
-        description: msg`How the thread list shows when a thread was last active.`
       }
     ],
-    keywords: msg`confirm quit sleep awake caffeinate coffee time clock trash delete`
+    component: 'general',
+    keywords: msg`confirm quit sleep awake caffeinate coffee trash delete export import file backup copy settings sync json`
   },
   {
     id: 'appearance',
@@ -994,6 +985,62 @@ export const SETTINGS_SECTIONS = [
     ],
     component: 'appearance',
     keywords: msg`theme colours colors dark light darker github high contrast modern monokai ocean grove iris ember t3 create add import custom open vsx vs code font typeface typography monospace size width language english german deutsch time format clock 12-hour 24-hour am pm`
+  },
+  {
+    id: 'sidebar',
+    label: msg`Sidebar`,
+    description: msg`What thread rows show, how the list is grouped and which pages are in it.`,
+    group: msg`App`,
+    icon: PanelLeftIcon,
+    rows: [
+      {
+        field: 'rowLayout',
+        title: msg`Thread rows`,
+        description: msg`What each row shows, on up to three lines, with a live preview.`,
+        group: msg`Rows`
+      },
+      {
+        field: 'rowSpacing',
+        title: msg`Row spacing`,
+        description: msg`The room above and below each thread.`,
+        group: msg`Rows`
+      },
+      {
+        field: 'threadTimes',
+        title: msg`Thread times`,
+        description: msg`How the thread list shows when a thread was last active.`,
+        group: msg`Rows`,
+        keywords: msg`general time clock`
+      },
+      {
+        field: 'threadGrouping',
+        title: msg`Group threads by worktree`,
+        description: msg`Threads in the same checkout sit under one branch row in the sidebar.`,
+        group: msg`Threads and projects`,
+        keywords: msg`branch`
+      },
+      {
+        field: 'hoverCard',
+        title: msg`Show a card when hovering a thread`,
+        description: msg`A small card beside the row with the thread’s details.`,
+        group: msg`Hover card`
+      },
+      {
+        field: 'hoverCardLines',
+        title: msg`Lines on the card`,
+        description: msg`Which details the card shows, and in which order.`,
+        group: msg`Hover card`,
+        dependsOn: 'hoverCard'
+      },
+      {
+        field: 'sidebarItems',
+        title: msg`Pages`,
+        description: msg`Which pages sit at the top of the sidebar, and which are under More.`,
+        group: msg`Pages`,
+        keywords: msg`customize sidebar pin unpin more order`
+      }
+    ],
+    keywords: msg`sidebar rail threads list rows layout`
   },
   {
     id: 'chat',
@@ -1180,6 +1227,35 @@ export const SETTINGS_SECTIONS = [
     keywords: msg`about version update updates upgrade release releases release notes changelog build commit tauri webview licence licences license licenses github website report issue`
   }
 ] as const satisfies ReadonlyArray<SettingsSectionDef>
+
+// Settings changed on another page, so no section lists them; the Changed view still does.
+export const OTHER_ROWS: ReadonlyArray<SettingsRowDef> = [
+  {
+    field: 'hiddenTabs',
+    title: msg`Hidden panel tabs`,
+    description: msg`Tabs you took off the right sidebar’s strip.`
+  },
+  {
+    field: 'scmProviders',
+    title: msg`Source control providers`,
+    description: msg`The hosts switched on in Source control.`
+  },
+  {
+    field: 'voiceModel',
+    title: msg`Speech model`,
+    description: msg`The model dictation uses, picked in Voice.`
+  },
+  {
+    field: 'useProjectFormatter',
+    title: msg`Use the project’s formatter`,
+    description: msg`Whether a formatter the project installed goes first.`
+  },
+  {
+    field: 'disabledFormatters',
+    title: msg`Formatters switched off`,
+    description: msg`Formatters you turned off on the Plugins page.`
+  }
+]
 
 // The ids mirror MODELS in src-tauri/src/voice/models.rs.
 export const VOICE_MODELS = [

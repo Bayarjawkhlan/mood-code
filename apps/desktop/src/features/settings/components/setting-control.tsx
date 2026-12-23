@@ -30,6 +30,7 @@ import {
   LANGUAGE_OPTIONS,
   OPTION_AS_ALT_OPTIONS,
   QUIT_OPTIONS,
+  ROW_SPACING_OPTIONS,
   SCROLLBACK_OPTIONS,
   SCROLL_SPEED_OPTIONS,
   SEND_WITH_OPTIONS,
@@ -61,6 +62,7 @@ import { FallbackChainEditor } from './fallback-chain-editor'
 import { FontPicker } from './font-picker'
 import { MicrophoneSelect } from './microphone-select'
 import { NewThreadProjectSelect } from './new-thread-project-select'
+import { SidebarDialogButton } from './sidebar-dialog-button'
 import { SnoozePresetsEditor } from './snooze-presets-editor'
 
 type SettingControlProps = { field: SettingsField; id: string; describedBy: string }
@@ -96,6 +98,12 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <OptionSelect field={field} options={THREAD_TIME_OPTIONS} id={id} describedBy={describedBy} />
     case 'threadGrouping':
       return <OptionSelect field={field} options={THREAD_GROUPING_OPTIONS} id={id} describedBy={describedBy} />
+    case 'rowSpacing':
+      return <OptionSelect field={field} options={ROW_SPACING_OPTIONS} id={id} describedBy={describedBy} />
+    case 'rowLayout':
+    case 'hoverCardLines':
+    case 'sidebarItems':
+      return <SidebarDialogButton field={field} id={id} describedBy={describedBy} />
     case 'worktreeWhenSettled':
       return <OptionSelect field={field} options={WORKTREE_SETTLED_OPTIONS} id={id} describedBy={describedBy} />
     case 'timeFormat':
@@ -268,6 +276,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'confirmCloseTerminal':
     case 'confirmTrash':
     case 'keepAwake':
+    case 'hoverCard':
     case 'cacheCountdown':
     case 'diffHideWhitespace':
     case 'diffWordWrap':
@@ -386,6 +395,7 @@ type OptionFieldName =
   | 'quitMode'
   | 'threadTimes'
   | 'threadGrouping'
+  | 'rowSpacing'
   | 'worktreeWhenSettled'
   | 'timeFormat'
   | 'language'

@@ -3,19 +3,16 @@ import { useEffect, useRef, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
+import { isSectionDefault } from '@/features/settings/changed'
+import { ChangedSettings } from '@/features/settings/components/changed-settings'
 import { PageLinkCard } from '@/features/settings/components/page-link-card'
 import { SettingsHeader } from '@/features/settings/components/settings-header'
 import { SettingsNav } from '@/features/settings/components/settings-nav'
 import { SettingsSectionBody } from '@/features/settings/components/settings-section-body'
+import { restoreSectionDefaults } from '@/features/settings/reset'
 import { useSettings, useSettingsPage } from '@/features/settings/store'
 import type { SettingsSection } from '@/features/settings/types'
-import {
-  getSection,
-  isSectionDefault,
-  restoreSectionDefaults,
-  searchPageLinks,
-  searchRows
-} from '@/features/settings/utils'
+import { getSection, searchPageLinks, searchRows } from '@/features/settings/utils'
 import { useTranslate } from '@/lib/i18n'
 import { RotateCcwIcon } from 'lucide-react'
 
@@ -31,6 +28,7 @@ function Page() {
 
   const searchRef = useRef<HTMLInputElement>(null)
   const [query, setQuery] = useState('')
+  const [isChangedOnly, setIsChangedOnly] = useState(false)
 
   useEffect(() => {
     if (searchRequest > 0) searchRef.current?.focus()
@@ -38,10 +36,11 @@ function Page() {
 
   const handleSelect = (next: SettingsSection) => {
     setQuery('')
+    setIsChangedOnly(false)
     open(next)
   }
 
-  const isSearching = query.trim().length > 0
+  const isSearching = !isChangedOnly && query.trim().length > 0
   const matches = isSearching ? searchRows(query) : []
   const links = isSearching ? searchPageLinks(query) : []
   const matchedSections = isSearching ? new Set(matches.map((match) => match.section.id)) : null
@@ -53,13 +52,20 @@ function Page() {
         section={section}
         query={query}
         matchedSections={matchedSections}
+        isChangedOnly={isChangedOnly}
         searchRef={searchRef}
         onQueryChange={setQuery}
         onSelect={handleSelect}
+        onChangedOnly={setIsChangedOnly}
       />
-      <div key={isSearching ? 'search' : section} className='min-h-0 min-w-0 flex-1 overflow-y-auto'>
+      <div
+        key={isChangedOnly ? 'changed' : isSearching ? 'search' : section}
+        className='min-h-0 min-w-0 flex-1 overflow-y-auto'
+      >
         <div className='flex max-w-[1000px] flex-col gap-8 px-10 pt-7 pb-16'>
-          {isSearching ? (
+          {isChangedOnly ? (
+            <ChangedSettings query={query} onSelect={handleSelect} />
+          ) : isSearching ? (
             <>
               <SettingsHeader title={t`Search`} description={<Trans>Settings that match “{trimmed}”.</Trans>} />
               {links.map((link) => (

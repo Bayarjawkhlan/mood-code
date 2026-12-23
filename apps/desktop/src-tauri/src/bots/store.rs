@@ -1287,6 +1287,7 @@ mod tests {
                     github: GithubChannel {
                         enabled: true,
                         repos: vec!["rs/cors".into()],
+                        ..GithubChannel::default()
                     },
                 },
             )
@@ -1303,6 +1304,7 @@ mod tests {
                 github: GithubChannel {
                     enabled: true,
                     repos: vec!["not a repo".into()],
+                    ..GithubChannel::default()
                 },
             },
         );

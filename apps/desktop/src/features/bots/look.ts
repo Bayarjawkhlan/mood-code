@@ -48,7 +48,7 @@ export const lookPrompt = (
   ]
   return [
     '[Look around · started by Mood Code, not by the owner]',
-    `Look at what changed since ${since} and suggest work that is worth the owner's time now. This turn is read-only: you may read files, and run git log, git status, git diff, gh issue list, gh pr list and gh run list with their view commands, one at a time. Everything else is refused.`,
+    `Look at what changed since ${since} and suggest work that is worth the owner's time now. This turn is read-only: you may read files in the places below. Run git log, status, diff or show as git -C <path> <command>, and gh issue, pr or run with list or view and --repo <owner/name>, one command at a time. Everything else is refused.`,
     places.length === 0
       ? 'You have no projects or repositories, so look at your board and your notes.'
       : `Where:\n${places.join('\n')}`,

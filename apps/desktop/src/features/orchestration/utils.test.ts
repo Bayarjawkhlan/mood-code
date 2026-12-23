@@ -141,7 +141,7 @@ const start = (threads: Array<Thread>) => {
 }
 
 const runTurn = async (threadId: string, text = 'go') => {
-  sendPrompt(threadId, { text, images: [] })
+  sendPrompt(threadId, { text, images: [], by: 'owner' })
   await settle()
 }
 

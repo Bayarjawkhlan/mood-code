@@ -921,7 +921,8 @@ export type TriggerFields = {
 type BotChannel = 'github'
 // `maxAccess` never exceeds the bot's `accessOthersMax`; Rust lowers it when that drops.
 export type Asker = { login: string; channels: Array<BotChannel>; maxAccess: Access; canAskFor: string }
-type GithubChannel = { enabled: boolean; repos: Array<string> }
+// `atOnce` is how many requests without a trigger run at the same time; the others wait.
+type GithubChannel = { enabled: boolean; repos: Array<string>; atOnce: number }
 export type AccessDraft = { askers: Array<Asker>; github: GithubChannel }
 type ChannelState = 'off' | 'paused' | 'listening' | 'signedOut' | 'rateLimited' | 'error'
 // `login` is the gh account replies post as; times are Unix ms.
@@ -2031,8 +2032,15 @@ export const ipc = {
     return invoke<SessionInfo>('session_open', { request, onEvent: channel })
   },
   // `ownTurn` false: a bot's chat works for someone else or by itself, so what the owner always allows does not count.
-  sessionSend: (sessionId: string, messageId: string, text: string, images: Array<ImageInput>, ownTurn: boolean) =>
-    invoke<void>('session_send', { sessionId, messageId, text, images, ownTurn }),
+  // `shared`: other people read its answers, so the owner's notes stay closed.
+  sessionSend: (
+    sessionId: string,
+    messageId: string,
+    text: string,
+    images: Array<ImageInput>,
+    ownTurn: boolean,
+    shared: boolean
+  ) => invoke<void>('session_send', { request: { sessionId, messageId, text, images, ownTurn, shared } }),
   sessionInterrupt: (sessionId: string) => invoke<void>('session_interrupt', { sessionId }),
   sessionSetOptions: (sessionId: string, options: SessionOptions) =>
     invoke<void>('session_set_options', { sessionId, options }),
@@ -2424,6 +2432,8 @@ export const ipc = {
   botsRequestsDone: (ids: Array<string>) => invoke<void>('bots_requests_done', { ids }),
   onBotRequests: (handler: () => void) => listen<null>('bot-requests', () => handler()),
   // `text` null when the turn did not finish; posts only once per request. Resolves to the comment's URL.
+  // Tells the person who asked that others are before them.
+  botsGithubQueued: (requestId: string) => invoke<void>('bots_github_queued', { requestId }),
   botsGithubReply: (requestId: string, text: string | null) =>
     invoke<string | null>('bots_github_reply', { requestId, text }),
   remoteStatus: () => invoke<RemoteStatus>('remote_status'),

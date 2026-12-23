@@ -2,11 +2,12 @@ import { isActive } from '@/features/orchestration/views'
 import { isRunAsking } from '@/features/threads/asking'
 import { sendPrompt } from '@/features/threads/utils'
 import { newId } from '@/features/workspace/store'
-import type { Thread } from '@/features/workspace/types'
+import type { Thread, WorksFor } from '@/features/workspace/types'
 import type { Bot } from '@/lib/ipc'
 import { columnOf, handOverPrompt, isBoardFull, newItem, placeBefore, withComment } from './board'
 import type { ItemPatch, Worker } from './board'
-import { ensureBotChat } from './chat-threads'
+import { isFromOutside } from './caps'
+import { chatAbout, ensureBotChat } from './chat-threads'
 import { useBots } from './store'
 import type { BoardItem } from './types'
 
@@ -54,20 +55,22 @@ export const deleteItem = (botId: string, itemId: string) =>
 export const moveItem = (botId: string, itemId: string, beforeId: string | null) =>
   setItems(botId, (items) => placeBefore(items, itemId, beforeId))
 
-// The item goes into the home chat as the owner's own request.
+// Work goes on for whoever the item came from. What came from outside gets a chat of its own, away from what the owner
+// said in the home chat.
 export const handToBot = (bot: Bot, item: BoardItem) => {
-  const threadId = ensureBotChat(bot)
-  sendPrompt(threadId, { text: handOverPrompt(item), images: [] })
+  const turn: WorksFor = item.request ? { request: item.request } : { by: 'owner' }
+  const threadId = isFromOutside(turn) ? chatAbout(bot, `item:${item.id}`, item.title) : ensureBotChat(bot)
+  sendPrompt(threadId, { text: handOverPrompt(item), images: [], ...turn })
   patchItem(bot.id, item.id, { state: 'working' })
   return threadId
 }
 
-type WorkerLink = { itemId: string | null; title: string; askedBy: string | null }
+type WorkerLink = { itemId: string | null; title: string; asker: WorksFor }
 
 // Work a bot starts shows on its board by itself. A full board leaves the worker without an item, which still shows
 // among the workers.
-export const linkWorker = (botId: string, threadId: string, { itemId, title, askedBy }: WorkerLink) => {
+export const linkWorker = (botId: string, threadId: string, { itemId, title, asker }: WorkerLink) => {
   const at = Date.now()
   if (itemId !== null) patchItem(botId, itemId, { threadId, state: 'working' })
-  else addItem({ botId, title, by: 'bot', state: 'working', threadId, askedBy, updatedAt: at })
+  else addItem({ botId, title, by: 'bot', state: 'working', threadId, request: asker.request ?? null, updatedAt: at })
 }

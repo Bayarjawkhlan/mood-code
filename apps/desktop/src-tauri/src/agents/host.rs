@@ -23,6 +23,7 @@ use super::{
     scratch_cwd,
 };
 use crate::automation::events::Automations;
+use crate::automation::rules::Reach;
 use crate::automation::rules::StandingRule;
 use crate::bots::{BotRequest, BotRole, SessionBot, block_hash, is_rule_owner, rule_owner};
 use crate::error::{AppError, AppResult, blocking};
@@ -43,7 +44,7 @@ enum Live {
         server: Arc<OpenCodeServer>,
         session_id: String,
         // The access level and extra folders the session's permission rules were last set from.
-        applied: (Access, Vec<String>),
+        applied: (Access, Vec<String>, bool),
     },
     Acp(AcpProcess),
 }
@@ -499,10 +500,9 @@ impl SessionHost {
             ledger.automation = request.automation;
             ledger.standing = request.standing;
             ledger.is_own_turn = request.bot.is_none();
-            ledger.read_only = request
-                .bot
-                .as_ref()
-                .is_some_and(|bot| bot.role == BotRole::Look);
+            // Until the first prompt says for whom it is.
+            ledger.is_shared = request.bot.is_some();
+            ledger.read_only = state.bot.as_ref().and_then(look_reach);
         }
         self.ensure_live(&session, &mut state).await?;
         Ok(session.info(&state))
@@ -662,6 +662,7 @@ impl SessionHost {
                         start: &start,
                         options: &options,
                         extra_args: &extra_args,
+                        read_only: state.bot.as_ref().is_some_and(is_look),
                     },
                     session.ledger.clone(),
                     session.sink.clone(),
@@ -698,15 +699,20 @@ impl SessionHost {
             AgentKind::OpenCode => {
                 let server = self.opencode_server(runtime, state.tools.as_ref()).await?;
                 let resume = session.ledger.lock().provider_id.clone();
+                let hides_memory = session.ledger.lock().is_shared;
                 let session_id = match resume {
                     Some(id) => {
                         server.check_session(&id, &state.cwd).await?;
                         server
-                            .set_permissions(&id, &state.cwd, &state.options)
+                            .set_permissions(&id, &state.cwd, &state.options, hides_memory)
                             .await?;
                         id
                     }
-                    None => server.create_session(&state.cwd, &state.options).await?,
+                    None => {
+                        server
+                            .create_session(&state.cwd, &state.options, hides_memory)
+                            .await?
+                    }
                 };
                 server.attach(
                     &session_id,
@@ -718,7 +724,11 @@ impl SessionHost {
                 state.live = Some(Live::OpenCode {
                     server,
                     session_id,
-                    applied: (state.options.access, state.options.extra_dirs.clone()),
+                    applied: (
+                        state.options.access,
+                        state.options.extra_dirs.clone(),
+                        hides_memory,
+                    ),
                 });
             }
             acp_kinds!() => {
@@ -811,7 +821,8 @@ impl SessionHost {
         }
         self.ensure_live(&session, &mut state).await?;
         let is_command = text.trim_start().starts_with('/');
-        let with_memory = match (&state.memory, state.memory_due) {
+        let is_shared = session.ledger.lock().is_shared;
+        let with_memory = match (&state.memory, state.memory_due && !is_shared) {
             (Some(memory), true) => {
                 let memory = memory.clone();
                 let block = blocking(move || Ok(memory.block())).await?;
@@ -820,14 +831,15 @@ impl SessionHost {
             _ => None,
         };
         let bot_block = match state.bot.clone() {
-            Some(bot) => Some(blocking(move || Ok(bot.block())).await?),
+            Some(bot) => Some(blocking(move || Ok(bot.block(is_shared))).await?),
             None => None,
         };
         let bot_hash = bot_block.as_deref().map(block_hash);
         let with_bot = match bot_block {
-            Some(block) if !is_command && (state.memory_due || state.bot_sent != bot_hash) => Some(
-                format!("{block}\n\n{}", with_memory.as_deref().unwrap_or(text)),
-            ),
+            Some(block) if !is_command && state.bot_sent != bot_hash => Some(format!(
+                "{block}\n\n{}",
+                with_memory.as_deref().unwrap_or(text)
+            )),
             _ => None,
         };
         let text = with_bot
@@ -842,9 +854,11 @@ impl SessionHost {
                 session_id,
                 applied,
             }) => {
-                let wanted = (options.access, options.extra_dirs.clone());
+                let wanted = (options.access, options.extra_dirs.clone(), is_shared);
                 if *applied != wanted {
-                    server.set_permissions(session_id, &cwd, &options).await?;
+                    server
+                        .set_permissions(session_id, &cwd, &options, is_shared)
+                        .await?;
                     *applied = wanted;
                 }
             }
@@ -918,7 +932,7 @@ impl SessionHost {
             None => return Err(AppError::msg("The agent is not running")),
         }
         if !is_command {
-            state.memory_due = false;
+            state.memory_due &= is_shared;
             state.bot_sent = bot_hash;
         }
         Ok(())
@@ -1016,8 +1030,11 @@ impl SessionHost {
         Ok(self.session(session_id)?.ledger.lock().automation.clone())
     }
 
-    pub fn set_own_turn(&self, session_id: &str, own_turn: bool) -> AppResult<()> {
-        self.session(session_id)?.ledger.lock().is_own_turn = own_turn;
+    pub fn set_turn(&self, session_id: &str, own_turn: bool, shared: bool) -> AppResult<()> {
+        let session = self.session(session_id)?;
+        let mut ledger = session.ledger.lock();
+        ledger.is_own_turn = own_turn;
+        ledger.is_shared = shared;
         Ok(())
     }
 
@@ -1195,6 +1212,7 @@ impl SessionHost {
             }
         }
         state.memory_due = true;
+        state.bot_sent = None;
         Ok(session.info(&state))
     }
 
@@ -1415,6 +1433,7 @@ async fn claude_catalog(runtime: &Runtime, fast: bool) -> AppResult<Catalog> {
                 ..SessionOptions::default()
             },
             extra_args: &[],
+            read_only: false,
         },
         SharedLedger::new(None),
         SinkSlot::new(no_sink()),
@@ -1453,23 +1472,39 @@ enum LiveRef {
     Acp(acp::Interrupter),
 }
 
+fn is_look(bot: &SessionBot) -> bool {
+    bot.role == BotRole::Look
+}
+
+fn look_reach(bot: &SessionBot) -> Option<Reach> {
+    is_look(bot).then(|| Reach {
+        projects: bot
+            .projects
+            .iter()
+            .map(|project| PathBuf::from(&project.path))
+            .collect(),
+        repos: bot.repos.clone(),
+    })
+}
+
 // During a turn the options are only stored; `send` applies them, so they take effect from the next turn.
 async fn apply_options(
     state: &mut SessionState,
     options: SessionOptions,
     running: bool,
 ) -> AppResult<()> {
-    let looks = state
-        .bot
-        .as_ref()
-        .is_some_and(|bot| bot.role == BotRole::Look);
-    let options = SessionOptions {
-        access: if looks {
-            Access::Supervised
-        } else {
-            options.access
+    let options = match state.bot.as_ref().and_then(look_reach) {
+        Some(reach) => SessionOptions {
+            access: Access::Supervised,
+            extra_dirs: reach
+                .projects
+                .iter()
+                .filter(|dir| dir.is_absolute() && dir.is_dir())
+                .map(|dir| dir.to_string_lossy().into_owned())
+                .collect(),
+            ..options
         },
-        ..options
+        None => options,
     };
     if let Some(Live::Claude(process)) = &mut state.live
         && process.is_alive()
@@ -1686,6 +1721,12 @@ pub async fn session_open(
         // Never from the page: a worker or a look around has no rules of its own.
         request.automation = (bot.role == BotRole::Chat).then(|| rule_owner(&bot.bot_id));
     }
+    // Only Claude Code can leave the person's own rules and MCP servers out and ask before every command.
+    if bot_role == Some(BotRole::Look) && !matches!(request.account.provider, claude_kinds!()) {
+        return Err(AppError::msg(
+            "Looking around needs Claude Code: no other agent can promise to only read",
+        ));
+    }
     if let Some(automation) = &request.automation {
         request.standing = app.state::<Automations>().rules(&app, automation)?;
     }
@@ -1711,26 +1752,47 @@ pub async fn session_open(
         Some(BotRole::Look) => BotTools::Look,
         Some(BotRole::Worker) | None => BotTools::None,
     };
-    let tools = ToolServer::new(memory.clone(), simulators, threads, bot_tools)?;
+    let mut tools = ToolServer::new(memory.clone(), simulators, threads, bot_tools)?;
+    if bot_role.is_some() {
+        let gate = orchestration.link(&request.session_id);
+        tools = tools.map(|tools| tools.with_gate(gate));
+    }
     host.open_with_memory(request, channel_sink(on_event), memory, tools, bot)
         .await
 }
 
-#[tauri::command]
-pub async fn session_send(
-    app: AppHandle,
-    host: State<'_, SessionHost>,
+#[derive(Debug, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SendRequest {
     session_id: String,
     message_id: String,
     text: String,
     images: Vec<ImageInput>,
     // False when a bot's chat works for someone other than the owner, or by itself.
     own_turn: bool,
+    // Whether people other than the owner read what the thread answers.
+    shared: bool,
+}
+
+#[tauri::command]
+pub async fn session_send(
+    app: AppHandle,
+    host: State<'_, SessionHost>,
+    orchestration: State<'_, crate::orchestration::Orchestration>,
+    request: SendRequest,
 ) -> AppResult<()> {
-    host.set_own_turn(&session_id, own_turn)?;
-    let image_dir = session_image_dir(&images_root(&app)?, &session_id)?;
-    host.send(&session_id, &message_id, &text, images, image_dir)
-        .await
+    let id = &request.session_id;
+    host.set_turn(id, request.own_turn, request.shared)?;
+    orchestration.set_memory_open(id, !request.shared);
+    let image_dir = session_image_dir(&images_root(&app)?, id)?;
+    host.send(
+        id,
+        &request.message_id,
+        &request.text,
+        request.images,
+        image_dir,
+    )
+    .await
 }
 
 #[tauri::command]

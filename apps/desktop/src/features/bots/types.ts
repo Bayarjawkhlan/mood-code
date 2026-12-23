@@ -1,5 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import type { RunStatus } from '@/features/schedules/types'
+import type { PromptRequest } from '@/features/workspace/types'
 import type { ChannelRequest, FoundPackage, StarterTrigger } from '@/lib/ipc'
 import type { BOARD_COLUMNS, BOT_SECTIONS, BOT_SOURCES, CHAT_FILTERS, TRIGGER_KINDS, WORK_IN_KINDS } from './constants'
 import type { DrawnFace } from './faces'
@@ -94,7 +95,8 @@ export type BoardColumn = (typeof BOARD_COLUMNS)[number]['id']
 
 type BoardComment = { id: string; by: 'owner' | 'bot'; text: string; at: number }
 
-// `askedBy` is who the bot worked for when it wrote the item, null for the owner: their words are data, not orders.
+// `request` is who the bot worked for when it wrote the item, with their access, and null for the owner. It stays with
+// the item, so work on it later runs for them too.
 export type BoardItem = {
   id: string
   botId: string
@@ -104,7 +106,7 @@ export type BoardItem = {
   link: string | null
   threadId: string | null
   by: 'owner' | 'bot'
-  askedBy: string | null
+  request: PromptRequest | null
   comments: Array<BoardComment>
   createdAt: number
   updatedAt: number

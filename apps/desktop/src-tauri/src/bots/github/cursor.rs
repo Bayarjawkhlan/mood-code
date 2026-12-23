@@ -178,6 +178,16 @@ impl ChannelFile {
         }
     }
 
+    pub fn unanswered(&self, id: &str) -> Option<&ChannelRequest> {
+        self.requests.iter().find(|request| {
+            request.id == id
+                && matches!(
+                    request.state,
+                    RequestState::Queued | RequestState::Delivered
+                )
+        })
+    }
+
     // A request gets one reply. It can end before the page has said it was delivered.
     pub fn claim_reply(&mut self, id: &str, answered: bool) -> AppResult<Option<ChannelRequest>> {
         let request = self
@@ -282,7 +292,9 @@ mod tests {
     fn requests_are_replied_to_once() {
         let mut file = ChannelFile::default();
         file.push_request(request("r1", RequestState::Queued));
+        assert!(file.unanswered("r1").is_some());
         assert!(file.claim_reply("r1", true).unwrap().is_some());
+        assert!(file.unanswered("r1").is_none());
         assert_eq!(file.requests[0].state, RequestState::Answered);
         assert!(file.claim_reply("r1", true).unwrap().is_none());
         assert!(file.claim_reply("nope", true).is_err());

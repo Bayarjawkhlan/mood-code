@@ -24,7 +24,7 @@ const outcomeText = (look: Look, found: number) => {
       return look.why === 'time' ? t`stopped after 20 minutes` : t`stopped`
     case 'skipped':
       if (look.why === 'usage') return t`skipped, over 85% of the usage window is used`
-      if (look.why === 'agent') return t`skipped, OpenCode gives this bot no way to suggest`
+      if (look.why === 'agent') return t`skipped, only Claude Code can look around without changing anything`
       return t`skipped, nothing changed`
   }
 }

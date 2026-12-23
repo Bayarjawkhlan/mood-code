@@ -1,3 +1,4 @@
+import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import type { FormEvent, ReactNode } from 'react'
@@ -15,7 +16,7 @@ import { ipc } from '@/lib/ipc'
 import type { Access, AccessDraft, Asker, Bot, BotActivity, ChannelStatus } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { RefreshCwIcon, ShieldIcon, XIcon } from 'lucide-react'
-import { ACTIVITY_SHOWN, GITHUB_POLL_SECONDS } from '../constants'
+import { ACTIVITY_SHOWN, AT_ONCE_OPTIONS, DIRECT_PER_HOUR, GITHUB_POLL_SECONDS } from '../constants'
 import { useBots } from '../store'
 import { checkGithubNow, saveAccess } from '../utils'
 import { isGithubLogin, mentionText, repoFromInput, ruleOwner } from '../views'
@@ -32,6 +33,7 @@ export const BotAccess = ({ bot, now }: { bot: Bot; now: number }) => {
   useDateFormat()
 
   const status = useBots((state) => state.github[bot.id] ?? null)
+  const waiting = useBots((state) => state.waiting.filter((request) => request.botId === bot.id).length)
 
   const [activity, setActivity] = useState<Array<BotActivity>>([])
   const [repoInput, setRepoInput] = useState('')
@@ -178,6 +180,36 @@ export const BotAccess = ({ bot, now }: { bot: Bot; now: number }) => {
                 </Button>
               </form>
             </div>
+            <div className='flex flex-wrap items-center gap-x-2 gap-y-1 pt-1'>
+              <span id='at-once-label'>
+                <Trans>Requests at the same time</Trans>
+              </span>
+              <Select
+                value={String(bot.github.atOnce)}
+                onValueChange={(value) => void save({ github: { ...bot.github, atOnce: Number(value) } })}
+              >
+                <SelectTrigger aria-labelledby='at-once-label' size='sm' className='w-16 text-[12.5px]'>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent position='popper' align='start'>
+                  <SelectGroup>
+                    {AT_ONCE_OPTIONS.map((option) => (
+                      <SelectItem key={option} value={String(option)} className='text-[12.5px]'>
+                        {option}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+              <span>
+                <Trans>
+                  The others wait, and {name} tells the person. At most {DIRECT_PER_HOUR} start in an hour.
+                </Trans>
+              </span>
+              {waiting > 0 ? (
+                <span className='text-foreground'>{plural(waiting, { one: '# waits now', other: '# wait now' })}</span>
+              ) : null}
+            </div>
             <p className='pt-1'>
               <Trans>
                 How to ask: write <span className='font-mono text-foreground'>{mention}</span> in an issue, a pull
@@ -222,7 +254,8 @@ export const BotAccess = ({ bot, now }: { bot: Bot; now: number }) => {
               <Trans>
                 Anyone on this list can make {name} run commands on this Mac with your access. Mood Code checks the list
                 before a request reaches the agent; it is not left to the prompt. People other than you start at{' '}
-                <strong className='font-medium text-foreground'>Supervised</strong>.
+                <strong className='font-medium text-foreground'>Supervised</strong>. Your own GitHub account always
+                stays there: agents on this Mac can write comments from it, and GitHub does not say who did.
               </Trans>
             </span>
           </p>
@@ -259,16 +292,26 @@ export const BotAccess = ({ bot, now }: { bot: Bot; now: number }) => {
                   )}
                 </td>
                 <td>
-                  <span className='flex gap-1'>
-                    <SourceTag tag='CH' />
-                    <SourceTag tag='GH' />
-                  </span>
+                  <SourceTag tag='CH' />
                 </td>
                 <td>
                   <AccessLabel access={bot.accessOwner} />
                 </td>
                 <td className='text-muted-foreground'>
                   <Trans>Everything</Trans>
+                </td>
+                <td />
+              </tr>
+              <tr className='h-11 border-b border-line'>
+                <td>{owner === null ? <Trans>Your GitHub account</Trans> : <Trans>{owner} on GitHub</Trans>}</td>
+                <td>
+                  <SourceTag tag='GH' />
+                </td>
+                <td>
+                  <AccessLabel access='supervised' />
+                </td>
+                <td className='text-muted-foreground'>
+                  <Trans>Everything, once you approve it</Trans>
                 </td>
                 <td />
               </tr>

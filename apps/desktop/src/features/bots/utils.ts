@@ -32,6 +32,7 @@ import { ensureBotChat, newBotChat, syncChats } from './chat-threads'
 import { isLook, isOnBotPage } from './chats'
 import { BOTS_FOLDER, BOT_SOURCES, GITHUB_EVENTS } from './constants'
 import { lastWords } from './rail'
+import { dropTriggerRuns } from './requests'
 import { useBots } from './store'
 import type { BotSection, BotSource, Suggestion } from './types'
 import { botThreadIds, isTriggerLive, mentionText, needsYouCount } from './views'
@@ -134,7 +135,7 @@ export const deleteBot = async (bot: Bot) => {
     toast.error(t`Could not delete the bot`, { description: errorText(error) })
     return false
   }
-  for (const trigger of bot.triggers) useBots.getState().dropRuns(trigger.id)
+  for (const trigger of bot.triggers) dropTriggerRuns(trigger.id)
   const { threads, changeThread } = useWorkspace.getState()
   const mine = threads.filter((thread) => thread.bot?.botId === bot.id)
   const chats = new Set(mine.flatMap((thread) => (isOnBotPage(thread) ? [thread.id] : [])))
@@ -316,7 +317,7 @@ export const deleteTrigger = async (botId: string, triggerId: string) => {
           bot.id === botId ? { ...bot, triggers: bot.triggers.filter((trigger) => trigger.id !== triggerId) } : bot
         )
     )
-  useBots.getState().dropRuns(triggerId)
+  dropTriggerRuns(triggerId)
   return true
 }
 

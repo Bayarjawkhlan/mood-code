@@ -62,7 +62,20 @@ pub fn permission_mode(access: Access) -> &'static str {
     }
 }
 
-pub fn launch_args(start: &Start, options: &SessionOptions) -> Vec<String> {
+// The person's settings, hooks, plugins, skills and MCP servers can each let something run without asking. The empty list
+// of setting sources loads none of the settings files, not even one an agent left in the session's folder.
+const READ_ONLY_ARGS: [&str; 8] = [
+    "--strict-mcp-config",
+    "--setting-sources",
+    "",
+    "--disable-slash-commands",
+    "--tools",
+    "Read,Glob,Grep,Bash",
+    "--disallowedTools",
+    "Edit,Write,MultiEdit,NotebookEdit",
+];
+
+pub fn launch_args(start: &Start, options: &SessionOptions, read_only: bool) -> Vec<String> {
     let mut args: Vec<String> = [
         "-p",
         "--input-format",
@@ -92,12 +105,18 @@ pub fn launch_args(start: &Start, options: &SessionOptions) -> Vec<String> {
     }
     // Fast mode only counts as opted in from flag settings; without it `initialize` says `sdk_opt_in_required`.
     // Without `showThinkingSummaries` the CLI sends thinking blocks with empty text.
-    let settings = if options.fast {
-        json!({ "fastMode": true, "showThinkingSummaries": true })
-    } else {
-        json!({ "showThinkingSummaries": true })
-    };
+    let mut settings = json!({ "showThinkingSummaries": true });
+    if options.fast {
+        settings["fastMode"] = json!(true);
+    }
+    // Claude Code runs commands it knows to be read-only without asking, unless a rule says to ask.
+    if read_only {
+        settings["permissions"] = json!({ "ask": ["Bash"] });
+    }
     args.extend(["--settings".into(), settings.to_string()]);
+    if read_only {
+        args.extend(READ_ONLY_ARGS.map(String::from));
+    }
     match start {
         Start::New { session_id } => args.extend(["--session-id".into(), session_id.clone()]),
         // The `=` form keeps an id that starts with `-` from being read as another flag.
@@ -312,12 +331,32 @@ mod tests {
     }
 
     #[test]
+    fn a_read_only_session_loads_nobodys_rules_and_asks_before_every_command() {
+        let start = Start::New {
+            session_id: "s1".into(),
+        };
+        let args = launch_args(&start, &SessionOptions::default(), true);
+        let after = |name: &str| {
+            let at = args.iter().position(|arg| arg == name).unwrap();
+            args[at + 1].as_str()
+        };
+        assert_eq!(after("--setting-sources"), "");
+        assert_eq!(after("--tools"), "Read,Glob,Grep,Bash");
+        assert!(args.contains(&"--strict-mcp-config".into()));
+        assert!(args.contains(&"--disable-slash-commands".into()));
+        let settings: Value = serde_json::from_str(after("--settings")).unwrap();
+        assert_eq!(settings["permissions"]["ask"], json!(["Bash"]));
+        assert_eq!(args.iter().filter(|arg| *arg == "--settings").count(), 1);
+    }
+
+    #[test]
     fn launch_args_cover_each_start() {
         let args = launch_args(
             &Start::New {
                 session_id: "s1".into(),
             },
             &options(),
+            false,
         );
         assert_eq!(
             args.join(" "),
@@ -333,6 +372,7 @@ mod tests {
                 session_id: "b".into(),
             },
             &SessionOptions::default(),
+            false,
         );
         assert!(
             fork.join(" ")
@@ -344,6 +384,7 @@ mod tests {
                 at: "u3".into(),
             },
             &SessionOptions::default(),
+            false,
         );
         assert!(
             rewind
@@ -358,10 +399,11 @@ mod tests {
                 fast: true,
                 ..SessionOptions::default()
             },
+            false,
         );
         assert!(
             fast.join(" ").ends_with(
-                r#"--settings {"fastMode":true,"showThinkingSummaries":true} --resume=a"#
+                r#"--settings {"showThinkingSummaries":true,"fastMode":true} --resume=a"#
             )
         );
     }

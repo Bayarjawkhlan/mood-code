@@ -8,6 +8,7 @@ const ASKERS_MAX: usize = 100;
 const REPOS_MAX: usize = 20;
 const LOGIN_MAX: usize = 39;
 const CAN_ASK_FOR_MAX_CHARS: usize = 200;
+const AT_ONCE_MAX: u8 = 10;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -25,11 +26,28 @@ pub struct Asker {
     pub can_ask_for: String,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct GithubChannel {
     pub enabled: bool,
     pub repos: Vec<String>,
+    // How many requests without a trigger run at the same time. The page queues the others.
+    #[serde(default = "default_at_once")]
+    pub at_once: u8,
+}
+
+fn default_at_once() -> u8 {
+    2
+}
+
+impl Default for GithubChannel {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            repos: vec![],
+            at_once: default_at_once(),
+        }
+    }
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq)]
@@ -123,20 +141,23 @@ pub fn checked(draft: AccessDraft, others_max: Access) -> AppResult<AccessDraft>
         github: GithubChannel {
             enabled: draft.github.enabled,
             repos,
+            at_once: draft.github.at_once.clamp(1, AT_ONCE_MAX),
         },
     })
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Admission {
-    Owner { access: Access },
+    // The owner's GitHub account. Agents on this Mac post from it too, and GitHub does not say which of the two wrote.
+    OwnerAccount,
     Asker { access: Access, can_ask_for: String },
 }
 
 impl Admission {
     pub fn access(&self) -> Access {
         match self {
-            Self::Owner { access } | Self::Asker { access, .. } => *access,
+            Self::OwnerAccount => Access::Supervised,
+            Self::Asker { access, .. } => *access,
         }
     }
 }
@@ -145,7 +166,6 @@ impl Admission {
 // nobody, not even the owner, can be recognised, so nothing is admitted.
 pub fn admit(
     askers: &[Asker],
-    access_owner: Access,
     access_others_max: Access,
     owner: Option<&str>,
     channel: Channel,
@@ -156,9 +176,7 @@ pub fn admit(
         return None;
     }
     if author.eq_ignore_ascii_case(owner) {
-        return Some(Admission::Owner {
-            access: access_owner,
-        });
+        return Some(Admission::OwnerAccount);
     }
     askers
         .iter()
@@ -183,14 +201,7 @@ mod tests {
     }
 
     fn gate(askers: &[Asker], owner: Option<&str>, author: &str) -> Option<Admission> {
-        admit(
-            askers,
-            Access::Auto,
-            Access::Supervised,
-            owner,
-            Channel::Github,
-            author,
-        )
+        admit(askers, Access::Supervised, owner, Channel::Github, author)
     }
 
     #[test]
@@ -211,13 +222,23 @@ mod tests {
     }
 
     #[test]
-    fn the_owner_is_always_admitted_with_the_owners_access() {
-        assert_eq!(
-            gate(&[], Some("Narangerelt"), "narangerelt"),
-            Some(Admission::Owner {
-                access: Access::Auto
-            })
-        );
+    fn the_owners_account_is_admitted_but_never_above_supervised() {
+        let listed = Asker {
+            login: "narangerelt".into(),
+            ..ana(Access::Full)
+        };
+        for askers in [vec![], vec![listed]] {
+            let admitted = admit(
+                &askers,
+                Access::Full,
+                Some("Narangerelt"),
+                Channel::Github,
+                "narangerelt",
+            )
+            .unwrap();
+            assert_eq!(admitted, Admission::OwnerAccount);
+            assert_eq!(admitted.access(), Access::Supervised);
+        }
     }
 
     #[test]
@@ -240,7 +261,6 @@ mod tests {
         );
         let raised = admit(
             &[ana(Access::AutoEdits)],
-            Access::Auto,
             Access::Full,
             Some("narangerelt"),
             Channel::Github,
@@ -283,6 +303,7 @@ mod tests {
                     "https://github.com/pallets/itsdangerous.git".into(),
                     "RS/cors".into(),
                 ],
+                at_once: 200,
             },
         };
         let tidy = checked(draft, Access::Supervised).unwrap();
@@ -291,6 +312,9 @@ mod tests {
         assert_eq!(tidy.askers[0].max_access, Access::Supervised);
         assert_eq!(tidy.askers[0].can_ask_for, "Code changes");
         assert_eq!(tidy.github.repos, vec!["rs/cors", "pallets/itsdangerous"]);
+        assert_eq!(tidy.github.at_once, AT_ONCE_MAX);
+        let saved: GithubChannel = serde_json::from_str(r#"{"enabled":true,"repos":[]}"#).unwrap();
+        assert_eq!(saved.at_once, 2);
     }
 
     #[test]
@@ -323,6 +347,7 @@ mod tests {
                 github: GithubChannel {
                     enabled: true,
                     repos: vec![repo.into()],
+                    ..GithubChannel::default()
                 },
             };
             assert!(checked(draft, Access::Supervised).is_err(), "{repo}");

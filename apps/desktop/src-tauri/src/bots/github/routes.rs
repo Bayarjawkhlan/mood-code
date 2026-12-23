@@ -109,7 +109,6 @@ pub enum Route {
 fn admit(bot: &Bot, owner: Option<&str>, author: &str) -> Option<Admission> {
     access::admit(
         &bot.askers,
-        bot.access_owner,
         bot.access_others_max,
         owner,
         Channel::Github,
@@ -172,9 +171,11 @@ pub fn standing(
         .author
         .as_deref()
         .and_then(|author| admit(bot, owner, author));
-    let cap = admission
-        .as_ref()
-        .map_or(bot.access_others_max, Admission::access);
+    // The owner started the trigger, not the event, so an event from the owner's account runs like anyone's.
+    let cap = match &admission {
+        Some(Admission::Asker { access, .. }) => *access,
+        Some(Admission::OwnerAccount) | None => bot.access_others_max,
+    };
     (admission, access::lower(trigger.access, cap))
 }
 
@@ -231,6 +232,7 @@ mod tests {
             github: GithubChannel {
                 enabled: true,
                 repos: vec!["rs/cors".into()],
+                ..GithubChannel::default()
             },
             face: None,
             look_around: Default::default(),
@@ -312,6 +314,7 @@ mod tests {
             github: GithubChannel {
                 enabled: false,
                 repos: vec!["rs/cors".into()],
+                ..GithubChannel::default()
             },
             ..bot.clone()
         };
@@ -356,8 +359,8 @@ mod tests {
         assert!(matches!(
             route(&bot, Some("narangerelt"), &by_owner).as_slice(),
             [Route::Fire {
-                access: Access::Auto,
-                admission: Some(Admission::Owner { .. }),
+                access: Access::Supervised,
+                admission: Some(Admission::OwnerAccount),
                 ..
             }]
         ));
@@ -412,6 +415,7 @@ mod tests {
             github: GithubChannel {
                 enabled: false,
                 repos: vec!["rs/quiet".into()],
+                ..GithubChannel::default()
             },
             triggers: vec![],
             ..bot.clone()

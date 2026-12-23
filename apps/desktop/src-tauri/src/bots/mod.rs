@@ -117,6 +117,7 @@ pub async fn session_bot(
         };
         Ok(Some(SessionBot {
             folder: store.folder(&bot),
+            repos: github::known_repos(&bot),
             projects: bot.projects,
             name: bot.name,
             handle: bot.handle,

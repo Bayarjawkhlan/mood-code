@@ -114,7 +114,7 @@ describe('settledState', () => {
   it('waits for a usage limit to reset and for queued prompts of a good turn', () => {
     const limited = thread('a', { lastTurnStatus: 'failed', limit: { hitAt: 1, resetsAt: 9, resumeAt: 9 } })
     expect(settledState([limited], 'a', noMail)).toEqual({ state: 'going' })
-    const queue = [{ id: 'q', text: 'more', images: [] }]
+    const queue = [{ id: 'q', text: 'more', images: [], by: 'owner' as const }]
     expect(settledState([thread('a', { queue })], 'a', noMail)).toEqual({ state: 'going' })
     expect(settledState([thread('a', { queue, lastTurnStatus: 'stopped' })], 'a', noMail)).toEqual({
       state: 'settled',

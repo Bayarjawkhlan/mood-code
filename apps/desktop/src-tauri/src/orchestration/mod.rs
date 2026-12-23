@@ -39,6 +39,8 @@ struct Inner {
     tokens: Mutex<HashMap<String, String>>,
     channel: Mutex<Option<Channel<ThreadCall>>>,
     pending: Mutex<HashMap<u64, oneshot::Sender<ToolReply>>>,
+    // Bots' threads by whether the turn they run may use the owner's notes. One that is missing may not.
+    memory_open: Mutex<HashMap<String, bool>>,
     next: AtomicU64,
 }
 
@@ -98,6 +100,9 @@ impl Orchestration {
                 "This thread can no longer use the thread tools. Mood Code restarted; send a new prompt to reconnect.",
             );
         };
+        if request.tool == tools::MEMORY_GATE {
+            return self.memory_gate(&thread_id);
+        }
         if !tools::is_tool(&request.tool) {
             return ToolReply::error(format!("Unknown tool {}", request.tool));
         }
@@ -129,6 +134,31 @@ impl Orchestration {
                     "Mood Code did not answer in time. Try again."
                 })
             }
+        }
+    }
+
+    pub fn set_memory_open(&self, thread_id: &str, is_open: bool) {
+        if let Ok(mut open) = self.0.memory_open.lock() {
+            open.insert(thread_id.to_string(), is_open);
+        }
+    }
+
+    fn memory_gate(&self, thread_id: &str) -> ToolReply {
+        let is_open = self
+            .0
+            .memory_open
+            .lock()
+            .is_ok_and(|open| open.get(thread_id) == Some(&true));
+        if is_open {
+            ToolReply {
+                text: String::new(),
+                is_error: false,
+            }
+        } else {
+            ToolReply::error(
+                "People other than the owner read this thread, so the owner's notes are not available in it. Do not try \
+                 again; the owner can ask you in your own chat.",
+            )
         }
     }
 
@@ -346,6 +376,25 @@ mod tests {
             Some("t-1")
         );
         assert_eq!(orchestration.thread_of("guess"), None);
+    }
+
+    #[tokio::test]
+    async fn notes_are_open_only_while_nobody_else_reads_the_thread() {
+        let orchestration = Orchestration::default();
+        orchestration.0.port.set(1).unwrap();
+        let link = orchestration.link("t-1").unwrap();
+        let ask = || {
+            orchestration.answer(tools::Request {
+                token: link.token.clone(),
+                tool: tools::MEMORY_GATE.into(),
+                args: Value::Null,
+            })
+        };
+        assert!(ask().await.is_error);
+        orchestration.set_memory_open("t-1", true);
+        assert!(!ask().await.is_error);
+        orchestration.set_memory_open("t-1", false);
+        assert!(ask().await.is_error);
     }
 
     #[test]

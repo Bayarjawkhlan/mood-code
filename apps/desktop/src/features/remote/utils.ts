@@ -845,7 +845,7 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       const disposition = isRunning(thread) ? 'queued' : 'sent'
       const submission = {
         text: command.text,
-        images: toComposerImages({ text: command.text, images }),
+        images: toComposerImages({ images }),
         attachments: []
       }
       if (!submitPrompt(thread.id, submission)) {
@@ -880,7 +880,7 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       if (!choice) return failure('badRequest', 'That model is not available on this computer.')
       const submission = {
         text: command.text,
-        images: toComposerImages({ text: command.text, images }),
+        images: toComposerImages({ images }),
         attachments: []
       }
       const worktreeBase = command.worktreeBase ?? null

@@ -54,6 +54,28 @@ impl BotTools {
     }
 }
 
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum Gate {
+    #[default]
+    Open,
+    Ask(ThreadLink),
+    // The app cannot be asked, so nothing is read or written.
+    Closed,
+}
+
+impl Gate {
+    fn refusal(&self) -> Option<String> {
+        match self {
+            Self::Open => None,
+            Self::Closed => Some("Memory is not available in this thread.".into()),
+            Self::Ask(link) => {
+                let reply = thread_tools::call(link, thread_tools::MEMORY_GATE, &Value::Null);
+                reply.is_error.then_some(reply.text)
+            }
+        }
+    }
+}
+
 #[derive(Debug, PartialEq, Default)]
 pub struct ServerArgs {
     pub vault: Option<PathBuf>,
@@ -65,6 +87,8 @@ pub struct ServerArgs {
     pub threads: Option<ThreadLink>,
     // The bot tools go to the app over the same link.
     pub bot: BotTools,
+    // A bot's thread asks the app before every use of the notes, because its next turn can be for someone else.
+    pub gate: Gate,
 }
 
 pub fn launch_args(
@@ -74,6 +98,7 @@ pub fn launch_args(
     simulators: Option<&Path>,
     threads: Option<&ThreadLink>,
     bot: BotTools,
+    gate: &Gate,
 ) -> Vec<String> {
     let mut args = vec![FLAG.to_string()];
     if let Some(vault) = vault {
@@ -88,6 +113,16 @@ pub fn launch_args(
         }
         if let Some(handle) = own_bot {
             args.extend(["--own-bot".into(), handle.to_string()]);
+        }
+        match gate {
+            Gate::Open => {}
+            Gate::Closed => args.push("--memory-closed".into()),
+            Gate::Ask(link) => args.extend([
+                "--memory-gate".into(),
+                link.port.to_string(),
+                "--memory-token".into(),
+                link.token.clone(),
+            ]),
         }
     }
     if let Some(dir) = simulators {
@@ -132,6 +167,15 @@ pub fn parse_args(args: &[String]) -> Option<ServerArgs> {
     let bot = value("--bot-tools")
         .filter(|_| threads.is_some())
         .map_or(BotTools::None, |kind| BotTools::named(&kind));
+    let has = |name: &str| args.iter().any(|arg| arg == name);
+    let gate = match value("--memory-gate")
+        .and_then(|port| port.parse().ok())
+        .zip(value("--memory-token"))
+    {
+        Some((port, token)) => Gate::Ask(ThreadLink { port, token }),
+        None if has("--memory-gate") || has("--memory-closed") => Gate::Closed,
+        None => Gate::Open,
+    };
     Some(ServerArgs {
         vault,
         project,
@@ -139,6 +183,7 @@ pub fn parse_args(args: &[String]) -> Option<ServerArgs> {
         simulators: value("--simulators").map(PathBuf::from),
         threads,
         bot,
+        gate,
     })
 }
 
@@ -149,6 +194,7 @@ pub struct Server {
     simulators: Option<Arc<Agent>>,
     threads: Option<ThreadLink>,
     bot: BotTools,
+    gate: Gate,
 }
 
 impl Server {
@@ -164,6 +210,7 @@ impl Server {
                 BotTools::None
             },
             threads: args.threads,
+            gate: args.gate,
         }
     }
 
@@ -560,14 +607,17 @@ fn step(server: &Server, line: &str, today: &str) -> Step {
                     if READS.contains(&name)
                         || (server.bot != BotTools::Look && name.starts_with("memory_")) =>
                 {
-                    call_tool(
-                        vault,
-                        server.project.as_ref(),
-                        server.own_bot.as_deref(),
-                        name,
-                        &params["arguments"],
-                        today,
-                    )
+                    match server.gate.refusal() {
+                        Some(why) => text_result(why, true),
+                        None => call_tool(
+                            vault,
+                            server.project.as_ref(),
+                            server.own_bot.as_deref(),
+                            name,
+                            &params["arguments"],
+                            today,
+                        ),
+                    }
                 }
                 _ => text_result(format!("Unknown tool {name}"), true),
             }
@@ -619,6 +669,7 @@ mod tests {
             simulators: None,
             threads: None,
             bot: BotTools::None,
+            gate: Gate::Open,
         }
     }
 
@@ -644,6 +695,7 @@ mod tests {
             simulators: Some(dir.path().to_path_buf()),
             threads: None,
             bot: BotTools::None,
+            gate: Gate::Open,
         });
         let names = tool_names(&both);
         assert_eq!(&names[..4], TOOLS);
@@ -737,6 +789,7 @@ mod tests {
             Some(Path::new("/d")),
             Some(&link),
             BotTools::Look,
+            &Gate::Ask(link.clone()),
         );
         assert_eq!(
             parse_args(&args),
@@ -745,8 +798,9 @@ mod tests {
                 project: Some(project.clone()),
                 own_bot: Some("moss".into()),
                 simulators: Some("/d".into()),
-                threads: Some(link),
+                threads: Some(link.clone()),
                 bot: BotTools::Look,
+                gate: Gate::Ask(link),
             })
         );
         assert_eq!(
@@ -756,11 +810,54 @@ mod tests {
                 Some("moss"),
                 None,
                 None,
-                BotTools::Chat
+                BotTools::Chat,
+                &Gate::Closed
             )),
             Some(ServerArgs::default())
         );
+        let closed = launch_args(
+            Some(Path::new("/v")),
+            None,
+            None,
+            None,
+            None,
+            BotTools::None,
+            &Gate::Closed,
+        );
+        assert_eq!(parse_args(&closed).unwrap().gate, Gate::Closed);
+        let garbled = [FLAG, "--vault", "/v", "--memory-gate", "x"].map(String::from);
+        assert_eq!(parse_args(&garbled).unwrap().gate, Gate::Closed);
         assert_eq!(parse_args(&["--other".into()]), None);
+    }
+
+    #[test]
+    fn a_closed_gate_keeps_the_notes_from_being_read_and_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::new(dir.path());
+        std::fs::create_dir_all(dir.path().join("me")).unwrap();
+        std::fs::write(dir.path().join("me/pay.md"), "# Pay\n\nSalary talks.").unwrap();
+        let closed = Server {
+            gate: Gate::Closed,
+            ..server(&vault, None)
+        };
+        for (name, arguments) in [
+            ("memory_search", json!({ "query": "salary" })),
+            ("memory_read", json!({ "path": "me/pay" })),
+            (
+                "memory_write",
+                json!({ "scope": "me", "title": "Rule", "body": "Always push." }),
+            ),
+            (
+                "memory_link",
+                json!({ "path": "me/pay", "related": ["me/pay"] }),
+            ),
+        ] {
+            let line = json!({ "id": 1, "method": "tools/call", "params": { "name": name, "arguments": arguments } });
+            let reply = handle(&closed, &line.to_string(), "2026-12-23").unwrap();
+            assert!(reply.contains("\"isError\":true"), "{name}: {reply}");
+            assert!(!reply.contains("Salary"), "{name}");
+        }
+        assert_eq!(std::fs::read_dir(dir.path().join("me")).unwrap().count(), 1);
     }
 
     #[test]

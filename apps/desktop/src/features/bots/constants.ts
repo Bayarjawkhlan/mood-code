@@ -82,6 +82,11 @@ export const TRIGGER_RUNS_LIMIT = 50
 // A run that waits this long for an answer moves to Needs you, and later runs of its trigger stop waiting for it.
 export const STUCK_MS = 10 * 60 * 1000
 
+// Requests without a trigger, per bot. How many run at the same time is the bot's `atOnce`.
+export const DIRECT_PER_HOUR = 20
+
+export const AT_ONCE_OPTIONS = [1, 2, 3, 5, 10] as const
+
 export const BOARD_COLUMNS = [
   { id: 'needsYou', label: msg`Needs you` },
   { id: 'working', label: msg`Working` },

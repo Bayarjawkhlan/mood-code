@@ -76,7 +76,7 @@ export type PromptRequest = {
   requestId: string | null
   requester: string | null
   asker: 'owner' | 'asker' | null
-  access: Access | null
+  access: Access
   reference: string | null
   url: string | null
   text: string | null
@@ -89,7 +89,13 @@ export type PromptRequest = {
 // Another thread's agent wrote the prompt: a sub-thread's task, a message between threads, or a hand-off.
 export type PromptSender = { kind: 'task' | 'message' | 'handoff'; threadId: string; title: string }
 
-export type Prompt = { text: string; images: Array<PromptImage>; request?: PromptRequest; from?: PromptSender }
+type PromptBody = { text: string; images: Array<PromptImage>; from?: PromptSender }
+
+// Who a turn works for: the owner, or a request with the most access it gives. Every turn that starts says it, so one
+// that cannot tell gets the lowest access instead of the owner's.
+export type WorksFor = { by: 'owner'; request?: undefined } | { by?: undefined; request: PromptRequest }
+
+export type Prompt = PromptBody & WorksFor
 
 // `taken` is a file checkpoint from before turn snapshots, kept so older prompts can still be restored.
 export type FileSnapshot =
@@ -100,7 +106,10 @@ export type FileSnapshot =
 
 // `messageId` is what the CLI knows the prompt by (rewind and fork point at it); null for prompts sent before
 // long-lived CLI sessions.
-export type UserItem = Prompt & {
+// `by` and `request` are both missing on prompts saved before turns said who they work for.
+export type UserItem = PromptBody & {
+  by?: 'owner'
+  request?: PromptRequest
   id: string
   kind: 'user'
   messageId: string | null

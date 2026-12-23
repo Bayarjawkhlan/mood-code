@@ -17,6 +17,8 @@ type BotsStore = {
   templateId: string | null
   // Newest first, by trigger id. Persisted in state.json beside the threads the runs point at, like the four below.
   runs: Record<string, Array<TriggerRun>>
+  // Requests without a trigger that wait for their turn, the oldest first.
+  waiting: Array<ChannelRequest>
   // Every bot's items in one list, in the owner's order.
   items: Array<BoardItem>
   // Newest first, by bot id.
@@ -37,6 +39,8 @@ type BotsStore = {
   addRun: (run: TriggerRun) => void
   updateRun: (triggerId: string, runId: string, patch: Partial<Omit<TriggerRun, 'id'>>) => void
   dropRuns: (triggerId: string) => void
+  addWaiting: (request: ChannelRequest) => void
+  dropWaiting: (requestId: string) => void
   openTrigger: (botId: string, selection: TriggerSelection) => void
   openChat: (botId: string, threadId: string) => void
   setGithub: (github: Record<string, ChannelStatus>) => void
@@ -60,6 +64,7 @@ export const useBots = create<BotsStore>()((set) => ({
   dialog: null,
   templateId: null,
   runs: {},
+  waiting: [],
   items: [],
   suggestions: {},
   looks: {},
@@ -83,6 +88,9 @@ export const useBots = create<BotsStore>()((set) => ({
       }
     })),
   dropRuns: (triggerId) => set((state) => ({ runs: without(state.runs, triggerId) })),
+  addWaiting: (request) => set((state) => ({ waiting: [...state.waiting, request] })),
+  dropWaiting: (requestId) =>
+    set((state) => ({ waiting: state.waiting.filter((request) => request.id !== requestId) })),
   openTrigger: (botId, selection) => set((state) => ({ openTriggers: { ...state.openTriggers, [botId]: selection } })),
   openChat: (botId, threadId) => set((state) => ({ openChats: { ...state.openChats, [botId]: threadId } })),
   setGithub: (github) => set({ github }),
@@ -117,8 +125,8 @@ export const useBots = create<BotsStore>()((set) => ({
 }))
 
 export const botsSnapshot = () => {
-  const { runs, items, suggestions, looks, suggestionsSeenAt } = useBots.getState()
-  return { runs, items, suggestions, looks, suggestionsSeenAt }
+  const { runs, waiting, items, suggestions, looks, suggestionsSeenAt } = useBots.getState()
+  return { runs, waiting, items, suggestions, looks, suggestionsSeenAt }
 }
 
 const RUN_STATUSES: ReadonlyArray<RunStatus> = ['queued', 'running', 'done', 'failed', 'timedOut', 'stopped', 'skipped']
@@ -182,6 +190,7 @@ export const hydrateBots = (data: unknown) => {
   const seen = isRecord(data.suggestionsSeenAt) ? data.suggestionsSeenAt : {}
   useBots.setState({
     runs: parseByKey(data.runs, parseRun),
+    waiting: parseList(data.waiting, (raw) => (isRequest(raw) ? raw : null)),
     items: parseList(data.items, parseItem),
     suggestions: parseByKey(data.suggestions, parseSuggestion),
     looks: parseByKey(data.looks, parseLook),

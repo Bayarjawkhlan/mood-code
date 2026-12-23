@@ -1,5 +1,5 @@
 import { t } from '@lingui/core/macro'
-import { capOf, requesterOf } from '@/features/orchestration/delivery'
+import { requesterOf } from '@/features/orchestration/delivery'
 import { onBotTool } from '@/features/orchestration/utils'
 import { notifyNeedsInput } from '@/features/threads/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
@@ -7,10 +7,11 @@ import type { Thread } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
 import type { Bot, BotToolName, ThreadToolReply, Trigger, TriggerDraft, TriggerFields, WorkIn } from '@/lib/ipc'
 import type { Json } from '@/lib/parse'
-import { boardText, itemPatchOf } from './board'
-import { lowerAccess } from './caps'
+import { boardText, itemPatchOf, mayUseItem, requestAfter } from './board'
+import { isFromOutside, lowerAccess, worksFor } from './caps'
 import { COMMENT_MAX_CHARS, DONE_ITEMS_SHOWN, ITEMS_OPEN_MAX } from './constants'
 import { addItem, commentOn, findItem, itemsOf, patchItem, workerOf } from './items'
+import { dropTriggerRuns } from './requests'
 import { useBots } from './store'
 import { refusalOf, suggestionDraftOf } from './suggestions'
 import { isTriggerLive, pickBotProject, repeatText } from './views'
@@ -93,7 +94,7 @@ const createTrigger = async (caller: Thread, args: Json) => {
   const fields = await readFields(args)
   const draft = draftOf(bot, fields, null)
   const by = requesterOf(caller)
-  const cap = by === null ? null : lowerAccess(bot.accessOthersMax, capOf(caller)?.access ?? 'supervised')
+  const cap = by === null ? null : lowerAccess(bot.accessOthersMax, worksFor(caller).request?.access ?? 'supervised')
   const starter = bot.starterTriggers.find((item) => item.name === fields.starter) ?? null
   const trigger = await ipc
     .botsTriggerCreate(
@@ -144,7 +145,7 @@ const deleteTrigger = async (caller: Thread, args: Json) => {
   const { bot, trigger } = ownTrigger(caller, triggerId, 'bot_trigger_delete')
   await ipc.botsTriggerDelete(bot.id, trigger.id).catch((error: unknown) => refuse(errorText(error)))
   setTriggers(bot.id, (triggers) => triggers.filter((item) => item.id !== trigger.id))
-  useBots.getState().dropRuns(trigger.id)
+  dropTriggerRuns(trigger.id)
   return ok(`Deleted trigger "${trigger.name}".`)
 }
 
@@ -156,6 +157,8 @@ const triggerState = async (bot: Bot, trigger: Trigger) => {
 
 const listTriggers = async (caller: Thread) => {
   const bot = botOfChat(caller)
+  if (isFromOutside(worksFor(caller)))
+    return refuse(`${requesterOf(caller)} asked for this, not the owner, so your triggers stay private.`)
   if (bot.triggers.length === 0) return ok('You have no triggers yet.')
   const { runs } = useBots.getState()
   const lines = await Promise.all(
@@ -168,8 +171,9 @@ const listTriggers = async (caller: Thread) => {
   return ok(lines.join('\n'))
 }
 
-const boardOf = (botId: string) => {
-  const items = itemsOf(botId)
+const boardOf = (caller: Thread, botId: string) => {
+  const turn = worksFor(caller)
+  const items = itemsOf(botId).filter((item) => mayUseItem(turn, item))
   const done = items.filter((item) => item.state === 'done').sort((a, b) => b.updatedAt - a.updatedAt)
   const shown = [...items.filter((item) => item.state !== 'done'), ...done.slice(0, DONE_ITEMS_SHOWN)]
   const { threads } = useWorkspace.getState()
@@ -181,7 +185,7 @@ const addToBoard = (caller: Thread, args: Json) => {
   const patch = itemPatchOf(args)
   if ('refusal' in patch) return refuse(patch.refusal)
   const title = patch.title ?? refuse('bot_item_add needs a title.')
-  const item = addItem({ ...patch, title, botId: bot.id, by: 'bot', askedBy: requesterOf(caller) })
+  const item = addItem({ ...patch, title, botId: bot.id, by: 'bot', request: worksFor(caller).request ?? null })
   if (!item) return refuse(`Your board has ${ITEMS_OPEN_MAX} open items, which is the most. Close some first.`)
   return ok(`Added ${item.id} "${item.title}" as ${item.state}.`)
 }
@@ -189,14 +193,16 @@ const addToBoard = (caller: Thread, args: Json) => {
 const updateOnBoard = (caller: Thread, args: Json) => {
   const bot = botOfChat(caller)
   const itemId = typeof args.itemId === 'string' ? args.itemId : ''
-  const item = findItem(bot.id, itemId) ?? refuse(`Your board has no item ${itemId}. bot_item_list shows them.`)
+  const turn = worksFor(caller)
+  const item = findItem(bot.id, itemId)
+  if (!item || !mayUseItem(turn, item)) return refuse(`Your board has no item ${itemId}. bot_item_list shows them.`)
   const patch = itemPatchOf(args)
   if ('refusal' in patch) return refuse(patch.refusal)
   const comment = typeof args.comment === 'string' ? args.comment.trim() : ''
   if (comment.length > COMMENT_MAX_CHARS) return refuse(`comment can have at most ${COMMENT_MAX_CHARS} characters.`)
-  const by = requesterOf(caller)
-  // Once someone else's words are in an item, it is theirs: handing it to the bot sends them as data.
-  patchItem(bot.id, item.id, { ...patch, ...(by !== null && { askedBy: by }) })
+  const { state: _state, ...words } = patch
+  const isReworded = comment !== '' || Object.keys(words).length > 0
+  patchItem(bot.id, item.id, { ...patch, ...(isReworded && { request: requestAfter(item, turn) }) })
   if (comment !== '') commentOn(bot.id, item.id, 'bot', comment)
   return ok(`Changed ${item.id} "${patch.title ?? item.title}", now ${patch.state ?? item.state}.`)
 }
@@ -234,7 +240,7 @@ const handleBotTool = async (caller: Thread, tool: BotToolName, args: Json): Pro
       case 'bot_item_update':
         return updateOnBoard(caller, args)
       case 'bot_item_list':
-        return ok(boardOf(caller.bot?.role === 'look' ? botOf(caller).id : botOfChat(caller).id))
+        return ok(boardOf(caller, caller.bot?.role === 'look' ? botOf(caller).id : botOfChat(caller).id))
       case 'bot_suggest':
         return suggest(caller, args)
     }

@@ -6,10 +6,10 @@ use std::time::Instant;
 use super::ApprovalDecision;
 use super::approval::{AllowRule, PendingApproval};
 use super::question::PendingQuestion;
-use crate::automation::rules::StandingRule;
+use crate::automation::rules::{Reach, StandingRule};
 
-const READ_ONLY_REFUSAL: &str = "This is a read-only look around. Read files, or use git log, git status, gh issue list and the like, one command \
-     at a time without pipes.";
+const READ_ONLY_REFUSAL: &str = "This is a read-only look around. Read files, or use git -C <project> with log, status, diff or show, and gh issue, \
+     pr and run with list or view and --repo, one command at a time without pipes.";
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum TurnPhase {
@@ -49,8 +49,10 @@ pub struct Ledger {
     pub standing: Vec<StandingRule>,
     // A bot's chat works for other people too, and what the owner always allows is not theirs.
     pub is_own_turn: bool,
-    // A bot looking around: nobody is asked, and only a few reading commands run.
-    pub read_only: bool,
+    // A bot looking around: nobody is asked, and only a few reading commands run, inside this reach.
+    pub read_only: Option<Reach>,
+    // People other than the owner read what this thread answers, so the owner's notes stay out of it.
+    pub is_shared: bool,
     // The working folder and the extra folders: where a remembered file-tool rule applies.
     pub roots: Vec<PathBuf>,
 }
@@ -58,8 +60,8 @@ pub struct Ledger {
 impl Ledger {
     // Every adapter hands its requests in here. False when a standing rule answered, so nobody is asked.
     pub fn ask(&mut self, request_id: String, pending: PendingApproval) -> bool {
-        if self.read_only {
-            let answer = if crate::bots::may_run(&pending.facts) {
+        if let Some(reach) = &self.read_only {
+            let answer = if crate::bots::may_run(&pending.facts, reach) {
                 pending.answer(ApprovalDecision::Once, None)
             } else {
                 pending.answer(ApprovalDecision::Deny, Some(READ_ONLY_REFUSAL))
@@ -162,7 +164,8 @@ impl SharedLedger {
             automation: None,
             standing: Vec::new(),
             is_own_turn: true,
-            read_only: false,
+            read_only: None,
+            is_shared: false,
             roots: Vec::new(),
         })))
     }
@@ -266,7 +269,7 @@ mod tests {
         let ledger = SharedLedger::new(None);
         let mut state = ledger.lock();
         state.standing = vec![push_rule()];
-        state.read_only = true;
+        state.read_only = Some(Reach::default());
         let (stdin, mut sent) = mpsc::unbounded_channel();
         assert!(!state.ask("1".into(), pending("git push origin main", &stdin)));
         assert!(!state.ask("2".into(), pending("git log --oneline", &stdin)));

@@ -3,47 +3,20 @@ use tauri::{AppHandle, State};
 
 use super::store::Bot;
 use crate::agents::ApprovalKind;
-use crate::agents::approval::{ApprovalFacts, is_single_command};
+use crate::agents::approval::ApprovalFacts;
 use crate::automation::github::api;
+use crate::automation::rules::{Reach, only_reads};
 use crate::error::{AppResult, blocking};
 use crate::memory::Memory;
 
-const GIT_READS: [&str; 7] = [
-    "log", "status", "diff", "show", "shortlog", "blame", "ls-files",
-];
-const GH_TOPICS: [&str; 5] = ["issue", "pr", "run", "release", "repo"];
-const GH_READS: [&str; 5] = ["list", "view", "checks", "status", "diff"];
-// Write a file, open the browser or start another program.
-const ACTING_OPTIONS: [&str; 5] = ["--output", "--web", "--ext-diff", "--textconv", "--exec"];
-
 // The few commands a look around may run. Everything else it would have to ask for is refused.
-pub fn may_run(facts: &ApprovalFacts) -> bool {
-    let Some(command) = facts
-        .exact
-        .as_deref()
-        .filter(|_| facts.kind == ApprovalKind::Command && facts.user_only.is_none())
-        .filter(|command| is_single_command(command))
-    else {
-        return false;
-    };
-    let bare = command.replace(['"', '\'', '\\'], "");
-    let words: Vec<&str> = bare.split_whitespace().collect();
-    let reads = match words.as_slice() {
-        ["git", verb, ..] => GIT_READS.contains(verb),
-        ["gh", topic, verb, ..] => GH_TOPICS.contains(topic) && GH_READS.contains(verb),
-        _ => false,
-    };
-    reads && !words.iter().any(|word| acts(word))
-}
-
-// git takes the start of a long option too, so `--outp=…` counts as `--output=…`.
-fn acts(word: &str) -> bool {
-    let name = word.split('=').next().unwrap_or(word);
-    word == "-w"
-        || (name.len() > 2
-            && ACTING_OPTIONS
-                .iter()
-                .any(|option| name.starts_with(option) || option.starts_with(name)))
+pub fn may_run(facts: &ApprovalFacts, reach: &Reach) -> bool {
+    facts.kind == ApprovalKind::Command
+        && facts.user_only.is_none()
+        && facts
+            .exact
+            .as_deref()
+            .is_some_and(|command| only_reads(command, reach))
 }
 
 async fn project_facts(path: &str) -> String {
@@ -118,44 +91,26 @@ mod tests {
     use super::*;
     use crate::agents::approval::claude_facts;
 
-    fn may(command: &str) -> bool {
-        may_run(&claude_facts("Bash", &json!({ "command": command }), &[]))
-    }
-
     #[test]
-    fn a_look_reads_git_and_github_and_nothing_else() {
-        for read in [
-            "git log --oneline -20",
-            "git status",
-            "git diff main",
-            "gh issue list --state open --limit 30",
-            "gh pr view 12 --comments",
-            "gh run list",
-        ] {
-            assert!(may(read), "{read}");
-        }
-        for write in [
-            "git push",
-            "git log --output=/tmp/x",
-            "git log --outp=/tmp/x",
-            "git diff --out\"put\"=/tmp/x",
-            "git -C /other log",
-            "git log | sh",
-            "git log > ~/.zshrc",
-            "GIT_PAGER=sh git log",
-            "gh issue close 3",
-            "gh pr view 12 --web",
-            "gh api repos/a/b -X DELETE",
-            "rm -rf ~",
-            "cat ~/.ssh/id_ed25519",
-        ] {
-            assert!(!may(write), "{write}");
-        }
+    fn a_look_runs_what_reads_and_never_edits() {
+        let reach = Reach {
+            repos: vec!["rs/cors".into()],
+            ..Reach::default()
+        };
+        let may = |command: &str| {
+            may_run(
+                &claude_facts("Bash", &json!({ "command": command }), &[]),
+                &reach,
+            )
+        };
+        assert!(may("git log --oneline"));
+        assert!(may("gh pr view 1 --repo rs/cors"));
+        assert!(!may("gh pr view 1 -cw"));
         let edit = claude_facts(
             "Write",
             &json!({ "file_path": "/w/a", "content": "x" }),
             &[],
         );
-        assert!(!may_run(&edit));
+        assert!(!may_run(&edit, &reach));
     }
 }

@@ -411,6 +411,7 @@ pub fn run() {
             bots::github::bots_requests_take,
             bots::github::bots_requests_done,
             bots::github::bots_trigger_test,
+            bots::github::bots_github_queued,
             bots::github::bots_github_reply,
             remote::remote_status,
             remote::remote_configure,

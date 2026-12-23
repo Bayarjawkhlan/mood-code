@@ -33,6 +33,7 @@ import {
   Trash2Icon
 } from 'lucide-react'
 import { isStale, safeLink } from '../board'
+import { askerName } from '../caps'
 import {
   BOARD_COLUMNS,
   COMMENT_MAX_CHARS,
@@ -139,9 +140,9 @@ export const BoardRow = ({
                 <Trans>stale</Trans>
               </span>
             ) : null}
-            {item.askedBy === null ? null : (
+            {item.request === null ? null : (
               <span className='pointer-events-none max-w-32 shrink-0 truncate text-[12px] text-muted-foreground'>
-                {item.askedBy}
+                {askerName(item.request)}
               </span>
             )}
             {pullRequest ? (

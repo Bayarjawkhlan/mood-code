@@ -191,7 +191,7 @@ impl Source for BotSource {
 
 fn role_of(admission: Option<&Admission>) -> Option<AskerRole> {
     admission.map(|admission| match admission {
-        Admission::Owner { .. } => AskerRole::Owner,
+        Admission::OwnerAccount => AskerRole::Owner,
         Admission::Asker { .. } => AskerRole::Asker,
     })
 }
@@ -397,12 +397,7 @@ fn test_request(
     } else {
         TestEvent::Real
     };
-    // Made-up text is the app's own, so only a real event's author lowers the access.
-    let (admission, access) = if is_sample {
-        (None, trigger.access)
-    } else {
-        routes::standing(bot, trigger, owner, happening)
-    };
+    let (admission, access) = routes::standing(bot, trigger, owner, happening);
     let text = prompt::trigger_prompt(
         trigger,
         happening,
@@ -426,6 +421,33 @@ fn test_request(
             now,
         )
     }
+}
+
+// The request stays open: its answer comes when its turn has run.
+#[tauri::command]
+pub async fn bots_github_queued(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    channels: State<'_, GithubChannels>,
+    request_id: String,
+) -> AppResult<()> {
+    let Some(request) = channels.with(&app, |_, file| file.unanswered(&request_id).cloned())?
+    else {
+        return Ok(());
+    };
+    let Some(number) = request.number.filter(|_| request.reply) else {
+        return Ok(());
+    };
+    let store = super::open_store(&app, &memory)?;
+    let bot = blocking(move || store.get(&request.bot_id)).await?;
+    let body = prompt::reply_body(
+        prompt::QUEUED,
+        &bot.name,
+        &bot.handle,
+        request.requester.as_deref(),
+    );
+    api::post_comment(&request.repo, number, &body).await?;
+    Ok(())
 }
 
 // `text` is the bot's answer, or None when its turn failed or was stopped. Resolves to the posted comment's URL.
@@ -520,6 +542,7 @@ mod tests {
             github: GithubChannel {
                 enabled: true,
                 repos: vec!["rs/cors".into()],
+                ..GithubChannel::default()
             },
             face: None,
             look_around: Default::default(),
@@ -592,7 +615,7 @@ mod tests {
         let made = test_request(&bot(), &trigger, &sample, true, Some("narangerelt"), 9);
         assert_eq!(
             (made.test, made.reply, made.access),
-            (Some(TestEvent::Sample), false, Access::Auto)
+            (Some(TestEvent::Sample), false, Access::Supervised)
         );
         assert!(
             made.prompt

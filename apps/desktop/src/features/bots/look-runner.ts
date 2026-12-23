@@ -46,9 +46,12 @@ const addLook = (bot: Bot, patch: Partial<Look>) => {
 const skip = (bot: Bot, why: Look['why'], key = '') =>
   addLook(bot, { status: 'skipped', why, key, endedAt: Date.now() })
 
-// Its shared server gives no session the bot's tools.
-const hasNoTools = (bot: Bot) =>
-  useProviders.getState().instances.find((instance) => instance.id === bot.instanceId)?.kind === 'opencode'
+// Ollama runs in Claude Code too. No other agent can leave the owner's own allow rules and MCP servers out, so a look
+// there could change something without anyone being asked. Rust refuses it as well.
+const mayOnlyRead = (bot: Bot) => {
+  const kind = useProviders.getState().instances.find((instance) => instance.id === bot.instanceId)?.kind
+  return kind === 'claude' || kind === 'ollama'
+}
 
 const languageName = () => new Intl.DisplayNames(['en'], { type: 'language' }).of(i18n.locale) ?? 'English'
 
@@ -66,7 +69,7 @@ const look = async (bot: Bot, isByHand: boolean) => {
   if (starting.has(bot.id) || looksOf(bot.id)[0]?.status === 'running') return
   starting.add(bot.id)
   try {
-    if (hasNoTools(bot)) {
+    if (!mayOnlyRead(bot)) {
       skip(bot, 'agent')
       return
     }
@@ -112,6 +115,12 @@ const look = async (bot: Bot, isByHand: boolean) => {
 export const lookNow = (botId: string) => {
   const bot = findBot(botId)
   if (!bot) return
+  const other = findBot(running[0]?.botId ?? [...starting][0] ?? '')
+  if (other) {
+    const name = other.name
+    toast.info(t`${name} is looking around now. One bot looks at a time.`)
+    return
+  }
   if (isUsageHighFor(bot)) {
     toast.info(t`Not now: over 85% of the usage window is used`)
     return

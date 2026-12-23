@@ -205,7 +205,12 @@ describe('runs', () => {
 
   it('end with their own turn, not with the next one in the chat', () => {
     expect(chatRunState({ ...idle, turnStartedAt: 5, items: [prompt('r1')] }, 'r1')).toEqual({ state: 'going' })
-    const queued = { id: 'q', text: 'x', images: [], request: prompt('r1').request }
+    const queued = {
+      id: 'q',
+      text: 'x',
+      images: [],
+      request: runRequestOf({ name: 'Weekday triage', access: 'auto' }, { id: 'r1', request: null })
+    }
     expect(chatRunState({ ...idle, items: [], queue: [queued] }, 'r1')).toEqual({ state: 'going' })
     const next = { ...idle, turnStartedAt: 9, items: [prompt('r1', { turn }), prompt('r2')] }
     expect(chatRunState(next, 'r1')).toMatchObject({ state: 'ended', status: 'done', costUsd: 0.2, tokens: 90 })

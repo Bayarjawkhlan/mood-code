@@ -63,6 +63,8 @@ pub const BOT_NEVER_ASK: [&str; 4] = [
 ];
 // All a look around gets.
 pub const LOOK_TOOLS: [&str; 2] = ["bot_item_list", "bot_suggest"];
+// Not a tool an agent sees: the memory tools of a bot's thread ask it before each call.
+pub const MEMORY_GATE: &str = "memory_gate";
 pub const DEFAULT_WAIT_SECS: u64 = 600;
 pub const MAX_WAIT_SECS: u64 = 1800;
 const CALL_SECS: u64 = 60;

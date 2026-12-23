@@ -22,7 +22,11 @@ const answerLanguage = () => (i18n.locale === 'de' ? 'German' : 'English')
 export const createAndGreet = async (settings: BotSettings, contents: BotContents, kickoff: string | null) => {
   const bot = await createBot(settings, contents)
   if (bot && kickoff !== null) {
-    sendPrompt(ensureBotChat(bot), { text: kickoffText(kickoff, contents.triggers, answerLanguage()), images: [] })
+    sendPrompt(ensureBotChat(bot), {
+      text: kickoffText(kickoff, contents.triggers, answerLanguage()),
+      images: [],
+      by: 'owner'
+    })
   }
   return bot
 }

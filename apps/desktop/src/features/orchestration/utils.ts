@@ -1,10 +1,18 @@
 import { plural, t } from '@lingui/core/macro'
 import { toast } from 'sonner'
-import { lowerAccess } from '@/features/bots/caps'
+import { mayUseItem } from '@/features/bots/board'
+import {
+  askerName,
+  isFromOutside,
+  isSameAsker,
+  lowerAccess,
+  strictest,
+  worksFor,
+  worksForOf
+} from '@/features/bots/caps'
 import { isLook } from '@/features/bots/chats'
 import { findItem, linkWorker } from '@/features/bots/items'
 import { useBots } from '@/features/bots/store'
-import type { BotSource } from '@/features/bots/types'
 import { pickBotProject } from '@/features/bots/views'
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
@@ -17,7 +25,6 @@ import type { PendingApproval } from '@/features/threads/types'
 import {
   cancelLimitResume,
   closeSession,
-  continuedRequest,
   deleteThread,
   editHandoff,
   isRunning,
@@ -43,7 +50,8 @@ import type {
   ThreadParent,
   ThreadQuestionItem,
   ThreadReport,
-  TurnStatus
+  TurnStatus,
+  WorksFor
 } from '@/features/workspace/types'
 import { setThreadArchived, titleFromPrompt } from '@/features/workspace/utils'
 import { worktreeSlug } from '@/features/worktrees/names'
@@ -52,7 +60,6 @@ import { settleKeepingWorktree } from '@/features/worktrees/settled'
 import { defaultBase, effectiveWorkspace, newThreadWorktree } from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
 import type {
-  Access,
   AutomationToolName,
   BotToolName,
   CoordinatorApprovalQuery,
@@ -74,17 +81,16 @@ import {
   MAX_WAIT_SECONDS
 } from './constants'
 import {
-  capOf,
   closeQuestions,
   handoffPrompt,
   markSent,
   markUnsent,
+  mayCarry,
   pendingDelivery,
   phaseContext,
   requesterOf,
   resultIdsOf,
   settleQuestion,
-  strictest,
   wasRead,
   withPending
 } from './delivery'
@@ -175,14 +181,29 @@ const stateOf = (thread: Thread): WorkerState => workerState(thread, threadsNow(
 const lineOf = (thread: Thread, role: 'parent' | 'sub-thread') =>
   threadLine({ thread, account: accountOf(thread), role, state: stateOf(thread) })
 
+// A bot's chat holds what other people asked too, so a turn for one of them sees only what was started for them.
+const isHidden = (caller: Thread, target: Thread) => {
+  const turn = worksFor(caller)
+  return isFromOutside(turn) && !isSameAsker(turn, worksFor(target))
+}
+
 // A thread may reach its own sub-threads, and its parent when it is one; never the user's other threads.
 const reachable = (caller: Thread, targetId: string) => {
   const target = findThread(targetId)
-  if (!target) return refuse(`No thread ${targetId}. thread_list shows the threads you can reach.`)
+  if (!target || (target.parent?.threadId === caller.id && isHidden(caller, target)))
+    return refuse(`No thread ${targetId}. thread_list shows the threads you can reach.`)
   if (target.parent?.threadId === caller.id || caller.parent?.threadId === target.id) return target
   return refuse(
     `Thread ${targetId} is not one of your sub-threads or your parent. thread_list shows the ones you can reach.`
   )
+}
+
+const readable = (caller: Thread, targetId: string) => {
+  const target = reachable(caller, targetId)
+  // The chat above holds the owner's own messages.
+  if (caller.parent?.threadId === target.id && isFromOutside(worksFor(caller)))
+    return refuse('That chat is private. You can send it a message, but not read it.')
+  return target
 }
 
 const ownSubThread = (caller: Thread, args: Json, tool: string) => {
@@ -197,26 +218,6 @@ const parentOf = (caller: Thread, tool: string) =>
 const parentFolder = (parent: Thread) => {
   const root = threadRootIn(useWorkspace.getState().projects, parent)
   return root ?? refuse('This thread has no folder on this computer, so it cannot start sub-threads.')
-}
-
-// Where a bot's worker came from when the owner did not ask in the chat, with the most access it gives. `request`
-// rides on the worker's first prompt when its reply is posted back.
-type WorkerOrigin = { source: BotSource; requester: string | null; access: Access; request?: PromptRequest }
-
-// What one thread starts while working for someone else keeps that person and their cap, however deep it goes.
-const originOf = (caller: Thread): WorkerOrigin | null => {
-  if (!caller.bot) return null
-  const request = capOf(caller)
-  if (request?.access) {
-    return {
-      source: request.source,
-      requester: request.requester ?? request.trigger,
-      access: request.access,
-      ...(caller.bot.role === 'worker' && { request })
-    }
-  }
-  if (caller.bot.role !== 'worker') return null
-  return { source: caller.bot.source, requester: caller.bot.requester, access: threadChoice(caller).access }
 }
 
 const dependenciesOf = (parent: Thread, ids: ReadonlyArray<string>): SubThreadPlanRequest['dependsOn'] =>
@@ -234,7 +235,7 @@ const planRequest = (
   parent: Thread,
   args: Json,
   workspace: ThreadParent['workspace'],
-  origin: WorkerOrigin | null
+  turn: WorksFor
 ): SubThreadPlanRequest => {
   const { instances, statuses, usage } = useProviders.getState()
   const { subThreadsMax, subThreadDepth, subThreadsOtherProviders } = useSettings.getState()
@@ -243,7 +244,7 @@ const planRequest = (
   return {
     parentInstanceId: choice.instanceId,
     parentKind: kind,
-    parentAccess: origin ? lowerAccess(choice.access, origin.access) : choice.access,
+    parentAccess: turn.request ? lowerAccess(choice.access, turn.request.access) : choice.access,
     parentDepth: parent.parent?.depth ?? 0,
     running: slotsTaken(childrenOf(threadsNow(), parent.id)),
     limits: { maxRunning: subThreadsMax, maxDepth: subThreadDepth, otherProviders: subThreadsOtherProviders },
@@ -287,7 +288,7 @@ const botWorkerPlacement = async (
   args: Json,
   workspace: ThreadParent['workspace'],
   title: string,
-  origin: WorkerOrigin | null
+  turn: WorksFor
 ): Promise<{ placement: Placement; where: string }> => {
   const botId = caller.bot?.botId ?? ''
   const bot = useBots.getState().bots.find((candidate) => candidate.id === botId) ?? refuse('This bot was deleted.')
@@ -297,8 +298,8 @@ const botWorkerPlacement = async (
   const link: Placement['bot'] = {
     botId,
     role: 'worker',
-    source: origin?.source ?? 'chat',
-    requester: origin?.requester ?? null
+    source: turn.request?.source ?? 'chat',
+    requester: turn.request ? askerName(turn.request) : null
   }
   if (workspace === 'shared') {
     return {
@@ -348,21 +349,22 @@ const newThread = (fields: NewThread): Thread => {
   }
 }
 
-const spawnSubThread = async (caller: Thread, args: Json, given: WorkerOrigin | null): Promise<Thread> => {
+// What one thread starts while working for someone else keeps that person and their cap, however deep it goes.
+const spawnSubThread = async (caller: Thread, args: Json, turn: WorksFor): Promise<Thread> => {
   const prompt = textArg(args, 'thread_create', 'prompt')
   const rawWorkspace = args.workspace ?? 'own'
   if (rawWorkspace !== 'own' && rawWorkspace !== 'shared') refuse('workspace must be "own" or "shared".')
   const workspace = rawWorkspace === 'shared' ? 'shared' : 'own'
   const isBotChat = caller.bot?.role === 'chat'
   const itemId = isBotChat ? stringArg(args, 'itemId') : null
-  if (itemId !== null && !findItem(caller.bot?.botId ?? '', itemId))
+  const item = itemId === null ? undefined : findItem(caller.bot?.botId ?? '', itemId)
+  if (itemId !== null && (!item || !mayUseItem(turn, item)))
     return refuse(`Your board has no item ${itemId}. bot_item_list shows them.`)
-  const origin = given ?? originOf(caller)
   const folder = isBotChat ? null : parentFolder(caller)
   const id = newId()
   const title = titleOf(stringArg(args, 'title') ?? titleFromPrompt(prompt))
-  const botWorker = isBotChat ? await botWorkerPlacement(caller, args, workspace, title, origin) : null
-  const plan = await ipc.threadsPlan(planRequest(caller, args, workspace, origin))
+  const botWorker = isBotChat ? await botWorkerPlacement(caller, args, workspace, title, turn) : null
+  const plan = await ipc.threadsPlan(planRequest(caller, args, workspace, turn))
   if (plan.type === 'refused') return refuse(plan.reason)
 
   const choice: ModelChoice = {
@@ -390,7 +392,9 @@ const spawnSubThread = async (caller: Thread, args: Json, given: WorkerOrigin | 
   }
   if (!findThread(caller.id)) return refuse('This thread was deleted.')
   if (caller.bot?.role === 'worker') {
-    const { source, requester } = origin ?? caller.bot
+    const { source, requester } = turn.request
+      ? { source: turn.request.source, requester: askerName(turn.request) }
+      : caller.bot
     placement = { ...placement, bot: { botId: caller.bot.botId, role: 'worker', source, requester } }
   }
   const readOnly = plan.access === 'supervised' && workspace === 'shared'
@@ -411,7 +415,7 @@ const spawnSubThread = async (caller: Thread, args: Json, given: WorkerOrigin | 
         text,
         images: [],
         from: { kind: 'task', threadId: caller.id, title: caller.title },
-        ...(origin?.request && { request: origin.request })
+        ...turn
       }
     ],
     parent: {
@@ -426,8 +430,7 @@ const spawnSubThread = async (caller: Thread, args: Json, given: WorkerOrigin | 
     ...placement
   })
   useWorkspace.getState().addThread(thread)
-  if (caller.bot?.role === 'chat')
-    linkWorker(caller.bot.botId, id, { itemId, title, askedBy: origin?.requester ?? null })
+  if (caller.bot?.role === 'chat') linkWorker(caller.bot.botId, id, { itemId, title, asker: turn })
   // The slots are counted again here: another sub-thread may have started while the worktree was made.
   takeNextSteps()
   return findThread(id) ?? thread
@@ -460,7 +463,7 @@ const createSubThread = (caller: Thread, args: Json) => {
         : childrenOf(threadsNow(), caller.id).find((child) => child.parent?.requestId === requestId)
     if (made) return ok(`That request was already done: sub-thread ${createdText(made)}`)
     try {
-      return ok(`Created sub-thread ${createdText(await spawnSubThread(caller, args, null))}`)
+      return ok(`Created sub-thread ${createdText(await spawnSubThread(caller, args, worksFor(caller)))}`)
     } catch (error) {
       return failure(error)
     }
@@ -476,21 +479,19 @@ const failure = (error: unknown): ThreadToolReply => ({
 export const startBotWorker = async (
   chat: Thread,
   task: { prompt: string; title: string; project: string; workspace: ThreadParent['workspace'] },
-  origin: WorkerOrigin
-) => (await spawnSubThread(chat, task, origin)).id
+  request: PromptRequest
+) => (await spawnSubThread(chat, task, { request })).id
 
 const neverStarted = (thread: Thread) => thread.turnStartedAt === null && thread.items.length === 0
 
 const sendToThread = (caller: Thread, args: Json) => {
   const target = reachable(caller, textArg(args, 'thread_send', 'threadId'))
   const message = textArg(args, 'thread_send', 'message')
-  // What the caller does for someone else stays under that person's cap in the other thread too.
-  const request = capOf(caller)
   const prompt: Prompt = {
     text: `[Message from thread "${caller.title}" (${caller.id})]\n\n${message}`,
     images: [],
     from: { kind: 'message', threadId: caller.id, title: caller.title },
-    ...(request && { request })
+    ...worksFor(caller)
   }
   if (target.parent && neverStarted(target) && target.queue.length > 0) {
     change(target.id, (thread) => {
@@ -563,7 +564,7 @@ const markResultsSent = (parentId: string, threadIds: ReadonlySet<string>) =>
   changeItems(parentId, (items) => markSent(items, new Set(resultIdsOf(items, threadIds)), Date.now()))
 
 const readThread = async (caller: Thread, args: Json) => {
-  const target = reachable(caller, textArg(args, 'thread_read', 'threadId'))
+  const target = readable(caller, textArg(args, 'thread_read', 'threadId'))
   const isSub = target.parent?.threadId === caller.id
   if (isSub) markResultsSent(caller.id, new Set([target.id]))
   const messages = lastMessages(target.items, readCount(args.messages))
@@ -591,9 +592,11 @@ const listProjectThreads = async (caller: Thread) => {
 
 const listThreads = (caller: Thread, args: Json) => {
   if (args.scope === 'project') return listProjectThreads(caller)
-  const lines = childrenOf(threadsNow(), caller.id).map((thread) => lineOf(thread, 'sub-thread'))
+  const lines = childrenOf(threadsNow(), caller.id)
+    .filter((thread) => !isHidden(caller, thread))
+    .map((thread) => lineOf(thread, 'sub-thread'))
   const parent = caller.parent ? findThread(caller.parent.threadId) : undefined
-  if (parent) lines.unshift(lineOf(parent, 'parent'))
+  if (parent && !isFromOutside(worksFor(caller))) lines.unshift(lineOf(parent, 'parent'))
   return ok(lines.length === 0 ? 'You have no sub-threads yet. thread_create starts one.' : lines.join('\n'))
 }
 
@@ -630,12 +633,12 @@ const isBusyById = (id: string) => {
 
 const waitForThreads = async (caller: Thread, args: Json) => {
   const asked = stringsArg(args, 'threadIds')
-  for (const id of asked) reachable(caller, id)
+  for (const id of asked) readable(caller, id)
   const ids =
     asked.length > 0
       ? asked
       : childrenOf(threadsNow(), caller.id)
-          .filter(isBusy)
+          .filter((child) => isBusy(child) && !isHidden(caller, child))
           .map((child) => child.id)
   if (ids.length === 0) return ok('None of your sub-threads is working.')
   const seconds =
@@ -753,13 +756,13 @@ const giveAnswer = (parentId: string, questionId: string, answer: ThreadAnswer) 
     return settled
   }
   const { threadId, question } = settled.question
-  const request = answer.by === 'agent' ? capOf(parent) : undefined
+  const turn: WorksFor = answer.by === 'agent' ? worksFor(parent) : { by: 'owner' }
   if (findThread(threadId)) {
     sendPrompt(threadId, {
       text: `[Answer to your question “${clip(question, 200)}”]\n\n${answerText(answer)}`,
       images: [],
       from: { kind: 'message', threadId: parent.id, title: parent.title },
-      ...(request && { request })
+      ...turn
     })
   }
   return settled
@@ -987,7 +990,8 @@ export const answerHandoff = async (threadId: string, itemId: string, isAgreed: 
     sendPrompt(sentTo, {
       text: item.text,
       images: [],
-      from: { kind: 'handoff', threadId: source.id, title: source.title }
+      from: { kind: 'handoff', threadId: source.id, title: source.title },
+      by: 'owner'
     })
     settle({ status: 'sent', sentTo })
     handoffAnswerers.get(itemId)?.({ threadId: sentTo })
@@ -1089,44 +1093,64 @@ const approvalNotes = new Map<string, ApprovalNote>()
 
 const announced = new Set<string>()
 
-const takePending = (parentId: string) => {
-  const parent = findThread(parentId)
-  if (!parent) return []
-  const { ids, texts } = pendingDelivery(parent.items)
-  if (ids.length > 0) changeItems(parentId, (items) => markSent(items, new Set(ids), Date.now()))
-  const notes = [...approvalNotes].filter(([key, note]) => note.parentId === parentId && !announced.has(key))
-  for (const [key] of notes) announced.add(key)
-  if (ids.length > 0 || notes.length > 0) {
-    const before = carried.get(parentId)
-    carried.set(parentId, {
-      ids: [...(before?.ids ?? []), ...ids],
-      approvals: [...(before?.approvals ?? []), ...notes.map(([key]) => key)]
-    })
-  }
-  return [...texts, ...notes.map(([, note]) => note.text)]
-}
+type Waiting = { kind: 'item' | 'approval'; id: string; text: string; sender: WorksFor }
 
-const pendingSenders = (parent: Thread) => {
-  const { ids } = pendingDelivery(parent.items)
-  const senders = parent.items.flatMap((item) =>
-    (item.kind === 'threadResult' || item.kind === 'threadQuestion') && ids.includes(item.id)
-      ? (findThread(item.threadId) ?? [])
+// What waits for this parent, with who each sender works for.
+const waitingFor = (parent: Thread): Array<Waiting> => {
+  const senderOf = (threadId: string) => {
+    const sender = findThread(threadId)
+    return sender ? worksFor(sender) : worksForOf(parent.bot, undefined)
+  }
+  const items = pendingDelivery(parent.items).map(({ id, senderId, text }) => ({
+    kind: 'item' as const,
+    id,
+    text,
+    sender: senderOf(senderId)
+  }))
+  const approvals = [...approvalNotes].flatMap(([key, note]) =>
+    note.parentId === parent.id && !announced.has(key)
+      ? [{ kind: 'approval' as const, id: key, text: note.text, sender: senderOf(key.split('/')[0] ?? '') }]
       : []
   )
-  const asking = [...approvalNotes].flatMap(([key, note]) =>
-    note.parentId === parent.id && !announced.has(key) ? (findThread(key.split('/')[0] ?? '') ?? []) : []
-  )
-  return [...senders, ...asking]
+  return [...items, ...approvals]
 }
 
-// Starts a turn with everything that waits for this parent, when it is idle and may be woken.
+const take = (parentId: string, waiting: ReadonlyArray<Waiting>) => {
+  if (waiting.length === 0) return []
+  const idsOf = (kind: Waiting['kind']) => waiting.flatMap((entry) => (entry.kind === kind ? [entry.id] : []))
+  const ids = idsOf('item')
+  const approvals = idsOf('approval')
+  if (ids.length > 0) changeItems(parentId, (items) => markSent(items, new Set(ids), Date.now()))
+  for (const key of approvals) announced.add(key)
+  const before = carried.get(parentId)
+  carried.set(parentId, {
+    ids: [...(before?.ids ?? []), ...ids],
+    approvals: [...(before?.approvals ?? []), ...approvals]
+  })
+  return waiting.map((entry) => entry.text)
+}
+
+const takePending = (parentId: string, turn: WorksFor) => {
+  const parent = findThread(parentId)
+  return parent
+    ? take(
+        parentId,
+        waitingFor(parent).filter((entry) => mayCarry(turn, entry.sender))
+      )
+    : []
+}
+
+// Starts a turn with what waits for this parent, when it is idle and may be woken. The turn works for the first
+// sender, and what comes from anyone else gets the turn after it.
 const deliverPending = (parentId: string) => {
   const parent = findThread(parentId)
   if (!parent || isRunning(parent) || parent.wakeOnResults === false || parent.archivedAt !== null) return
-  // A sub-thread that worked for someone else must not reach the owner's access by waking its parent.
-  const request = strictest([continuedRequest(parent), ...pendingSenders(parent).map(capOf)])
-  const texts = takePending(parentId)
-  if (texts.length > 0) wakeThread(parentId, wakePrompt(texts), request)
+  const waiting = waitingFor(parent)
+  const [first] = waiting
+  if (!first) return
+  const group = waiting.filter((entry) => isSameAsker(entry.sender, first.sender))
+  const turn = group.reduce((lowest, entry) => strictest(lowest, entry.sender), first.sender)
+  wakeThread(parentId, wakePrompt(take(parentId, group)), turn)
 }
 
 const addResult = (sub: Thread, parentId: string, text: string, status: ReportStatus, isDelivered: boolean) => {
@@ -1406,9 +1430,9 @@ const postCutOff = () => {
 
 export const watchOrchestration = () => {
   onTurnEnd(handleTurnEnd)
-  onTurnStart((threadId, prompt) => {
+  onTurnStart((threadId, prompt, turn) => {
     if (withPending([''], prompt) === null) return null
-    return withPending(takePending(threadId), prompt)
+    return withPending(takePending(threadId, turn), prompt)
   })
   ipc
     .threadsAttach((call) => void handleCall(call))

@@ -196,7 +196,7 @@ describe('handles, starters and notices', () => {
 
 describe('what a share marks as private', () => {
   const names = privateNamesOf({
-    github: { enabled: true, repos: ['acme/secret-shop'] },
+    github: { enabled: true, repos: ['acme/secret-shop'], atOnce: 2 },
     triggers: [],
     projects: [{ id: 'p', name: 'shop', path: '/Volumes/work/shop' }],
     homeFolder: '/Users/me/.mood-code/bots/moss'

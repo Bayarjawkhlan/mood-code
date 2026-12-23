@@ -7,22 +7,23 @@ import { decideStart, nextTryAt, settledState, startedLastHour } from '@/feature
 import { runFacts } from '@/features/schedules/run-facts'
 import { hasMail, lastError } from '@/features/schedules/runs'
 import { isRunAsking } from '@/features/threads/asking'
-import { isRunning, sendPrompt, sendQueuedNow } from '@/features/threads/utils'
+import { isRunning, onPromptGate, sendPrompt, sendQueuedNow } from '@/features/threads/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
-import type { Thread } from '@/features/workspace/types'
+import type { PromptRequest, Thread } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
 import type { Bot, ChannelRequest, ScheduleFire, Trigger } from '@/lib/ipc'
+import { lowerAccess } from './caps'
 import { chatForRequest, chatForTrigger } from './chat-threads'
 import { aboutOf } from './chats'
 import { STUCK_MS, TRIGGER_SYNC_DELAY_MS } from './constants'
 import { addItem, itemsOf, patchItem } from './items'
+import { addWaiting, closeRequest, promptNow, requestAccessNow, startWaiting } from './requests'
 import { useBots } from './store'
 import type { TriggerRun } from './types'
 import {
   chatRunState,
   isBlocking,
   isTriggerLive,
-  promptRequestOf,
   repliesDue,
   runRequestOf,
   triggerEntries,
@@ -151,14 +152,36 @@ export const testTrigger = async (bot: Bot, trigger: Trigger) => {
   }
 }
 
+// What the owner started by hand runs on a trigger that is off too.
+const isTurnedOff = (trigger: Trigger | undefined, run: TriggerRun) =>
+  run.kind !== 'test' && (!trigger?.enabled || trigger.proposal !== null)
+
+// Runs and later tries that wait for a trigger the owner turned off or removed end here, also of a paused bot.
+const closeTurnedOff = () => {
+  for (const run of allRuns()) {
+    const trigger = findBot(run.botId)?.triggers.find((item) => item.id === run.triggerId)
+    if (run.status !== 'queued' || !isTurnedOff(trigger, run)) continue
+    const reason = trigger ? t`the trigger was turned off` : t`the trigger was deleted`
+    store().updateRun(run.triggerId, run.id, {
+      status: 'skipped',
+      endedAt: Date.now(),
+      retryAt: null,
+      reason,
+      request: null
+    })
+    closeRequest(run.request, null)
+  }
+}
+
 // The oldest waiting run of each trigger starts once nothing holds it. A paused bot starts none.
 const pump = () => {
+  closeTurnedOff()
   const now = Date.now()
   for (const bot of store().bots) {
     if (bot.paused) continue
     for (const trigger of bot.triggers) {
       for (const run of [...runsOf(trigger.id)].reverse()) {
-        if (run.status !== 'queued') continue
+        if (run.status !== 'queued' || isTurnedOff(trigger, run)) continue
         if (startedLastHour(recentStarts(), now) >= RUNS_PER_HOUR) return
         const isParallel = trigger.overlap === 'parallel' && trigger.workIn.type === 'worktree'
         const isRetry = run.retryAt !== null
@@ -191,10 +214,20 @@ const textOf = (trigger: Trigger, run: TriggerRun) => {
 // Something the owner has to fix first; trying again would only repeat it.
 class SetupError extends Error {}
 
+// The access is looked up again here: the run may have waited since its event was let in.
+const requestOf = (bot: Bot, trigger: Trigger, run: TriggerRun): PromptRequest => {
+  const request = runRequestOf(trigger, run)
+  if (!run.request) return request
+  const access = requestAccessNow(bot, run.request)
+  const login = run.request.requester ?? ''
+  if (access === null) throw new SetupError(t`${login} is no longer on Who can ask`)
+  return { ...request, access: lowerAccess(access, trigger.access) }
+}
+
 const deliver = async (bot: Bot, trigger: Trigger, run: TriggerRun) => {
+  const request = requestOf(bot, trigger, run)
   const chatId = run.request ? chatForRequest(bot, run.request) : chatForTrigger(bot, trigger)
   const text = textOf(trigger, run)
-  const request = runRequestOf(trigger, run)
   const { workIn } = trigger
   if (workIn.type === 'chat') {
     store().updateRun(trigger.id, run.id, { threadId: chatId })
@@ -213,7 +246,7 @@ const deliver = async (bot: Bot, trigger: Trigger, run: TriggerRun) => {
       project: project.name,
       workspace: workIn.type === 'worktree' ? 'own' : 'shared'
     },
-    { source: 'trigger', requester: trigger.name, access: request.access ?? trigger.access, request }
+    request
   )
   store().updateRun(trigger.id, run.id, { threadId })
 }
@@ -227,18 +260,6 @@ const launch = async (run: TriggerRun) => {
   } catch (error) {
     finish(run.triggerId, run.id, { status: 'failed', isFinal: error instanceof SetupError }, errorText(error), null)
   }
-}
-
-const closeRequest = (request: ChannelRequest | null, text: string | null) => {
-  if (!request?.reply) return
-  ipc.botsGithubReply(request.id, text).catch((error: unknown) => {
-    if (text === null) {
-      console.error('Could not close the GitHub request', error)
-      return
-    }
-    const name = findBot(request.botId)?.name ?? ''
-    toast.error(t`Could not post ${name}’s reply on GitHub`, { description: errorText(error) })
-  })
 }
 
 const stuckItemId = (runId: string) => `stuck-${runId}`
@@ -283,7 +304,7 @@ const finish = (triggerId: string, runId: string, end: End, reason: string | nul
   closeRequest(run.request, end.status === 'done' ? (facts?.reply ?? null) : null)
   if (end.status === 'done')
     for (const item of itemsOf(run.botId))
-      if (item.threadId === run.threadId && item.state === 'working' && item.askedBy === trigger?.name)
+      if (item.threadId === run.threadId && item.state === 'working' && item.request?.trigger === trigger?.name)
         patchItem(run.botId, item.id, { state: 'done' })
   if (end.status === 'failed' && run.threadId === null) {
     const name = trigger?.name ?? ''
@@ -358,7 +379,9 @@ const askingSince = new Map<string, number>()
 const markStuck = (run: TriggerRun, threadId: string) => {
   store().updateRun(run.triggerId, run.id, { isStuck: true })
   if (itemsOf(run.botId).some((item) => item.threadId === threadId && item.state !== 'done')) return
-  const name = findBot(run.botId)?.triggers.find((item) => item.id === run.triggerId)?.name ?? ''
+  const trigger = findBot(run.botId)?.triggers.find((item) => item.id === run.triggerId)
+  if (!trigger) return
+  const { name } = trigger
   addItem({
     id: stuckItemId(run.id),
     botId: run.botId,
@@ -366,7 +389,7 @@ const markStuck = (run: TriggerRun, threadId: string) => {
     by: 'bot',
     state: 'needsYou',
     threadId,
-    askedBy: name
+    request: runRequestOf(trigger, run)
   })
 }
 
@@ -409,6 +432,7 @@ const pulse = () => {
   checkStuck(now)
   resumeQueues(now)
   pump()
+  startWaiting(now)
 }
 
 const threadOfRun = (run: TriggerRun) =>
@@ -439,6 +463,7 @@ const handleFire = (fire: ScheduleFire) => {
 
 const isKnownRequest = (request: ChannelRequest) =>
   allRuns().some((run) => run.requestId === request.id) ||
+  store().waiting.some((waiting) => waiting.id === request.id) ||
   threadsNow().some(
     (thread) =>
       thread.bot?.botId === request.botId &&
@@ -456,11 +481,7 @@ const handleRequest = (request: ChannelRequest) => {
   }
   if (isKnownRequest(request)) return true
   if (request.triggerId === null) {
-    sendPrompt(chatForRequest(bot, request), {
-      text: request.prompt,
-      images: [],
-      request: promptRequestOf(request, null)
-    })
+    addWaiting(request)
     return true
   }
   const trigger = bot.triggers.find((item) => item.id === request.triggerId)
@@ -527,6 +548,7 @@ const pausedIds = (bots: ReadonlyArray<Bot>) => bots.flatMap((bot) => (bot.pause
 // `save` writes the app state; the module that does it imports this feature, so it is passed in.
 export const startTriggerRuns = (save: () => Promise<void>) => {
   saveNow = save
+  onPromptGate(promptNow)
   let cancelled = false
   let timer: ReturnType<typeof setInterval> | undefined
   const begin = () => {
@@ -548,11 +570,16 @@ export const startTriggerRuns = (save: () => Promise<void>) => {
     }),
     useWorkspace.subscribe((state, previous) => {
       if (state.threads === previous.threads) return
+      let hasTurnEnded = false
       for (const thread of state.threads) {
         if (!thread.bot) continue
         const before = previous.threads.find((candidate) => candidate.id === thread.id)
-        if (before && before.lastTurnEndedAt !== thread.lastTurnEndedAt) postReplies(thread)
+        if (before && before.lastTurnEndedAt !== thread.lastTurnEndedAt) {
+          postReplies(thread)
+          hasTurnEnded = true
+        }
       }
+      if (hasTurnEnded) queueMicrotask(startWaiting)
       // Ending a run changes the bots store, so the check runs outside this notification.
       if (going.length > 0) queueMicrotask(checkRuns)
     })

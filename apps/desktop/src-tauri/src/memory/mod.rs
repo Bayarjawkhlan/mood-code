@@ -23,7 +23,7 @@ pub use block::with_block;
 pub use changes::RecentChange;
 pub use edit::{FolderInput, NoteInput, SavedNote};
 pub use graph::{Backlink, VaultGraph};
-use mcp::BotTools;
+use mcp::{BotTools, Gate};
 use vault::Vault;
 pub use vault::{Applied, NoteEntry, ProjectRef, Undo, contains_secret, one_line, slugify};
 
@@ -121,6 +121,7 @@ pub struct ToolServer {
     threads: Option<ThreadLink>,
     // The bot tools ride on the thread link.
     bot: BotTools,
+    gate: Gate,
 }
 
 impl ToolServer {
@@ -143,7 +144,16 @@ impl ToolServer {
                 BotTools::None
             },
             threads,
+            gate: Gate::Open,
         }))
+    }
+
+    // For a bot's thread. Without a link the notes stay closed.
+    pub fn with_gate(self, link: Option<ThreadLink>) -> Self {
+        Self {
+            gate: link.map_or(Gate::Closed, Gate::Ask),
+            ..self
+        }
     }
 
     #[cfg(test)]
@@ -158,6 +168,7 @@ impl ToolServer {
             simulators: simulators.map(PathBuf::from),
             threads: None,
             bot: BotTools::None,
+            gate: Gate::Open,
         }
     }
 
@@ -175,6 +186,7 @@ impl ToolServer {
             self.simulators.as_deref(),
             self.threads.as_ref().filter(|_| per_session),
             self.bot,
+            if per_session { &self.gate } else { &Gate::Open },
         )
     }
 
@@ -213,20 +225,12 @@ impl ToolServer {
             .iter()
             .map(|tool| format!("mcp__{}__{tool}", mcp::SERVER_NAME))
             .collect();
-        let mut args = vec![
+        vec![
             "--mcp-config".into(),
             config.to_string(),
             "--allowedTools".into(),
             allowed.join(","),
-        ];
-        // The user's own Claude settings may allow edits without asking; this wins over them.
-        if self.bot == BotTools::Look {
-            args.extend([
-                "--disallowedTools".into(),
-                "Edit,Write,MultiEdit,NotebookEdit".into(),
-            ]);
-        }
-        args
+        ]
     }
 
     // Thread config overrides use `-c` style dotted keys.
@@ -720,10 +724,6 @@ mod tests {
         };
         let claude = look.claude_args();
         assert!(!claude[3].contains("memory_write") && !claude[3].contains("thread_"));
-        assert_eq!(
-            claude[4..],
-            ["--disallowedTools", "Edit,Write,MultiEdit,NotebookEdit"]
-        );
     }
 
     // LIVE_VAULT=<scratch vault>; runs the curator twice with Claude haiku on the default account.

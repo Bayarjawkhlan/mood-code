@@ -78,7 +78,15 @@ fn missing(check: &ToolsCheck) -> Option<String> {
 // Starts the server as an agent's CLI does, then sends one call through it to the running app.
 pub async fn run(link: ThreadLink) -> AppResult<ToolsCheck> {
     let program = std::env::current_exe()?.to_string_lossy().into_owned();
-    let args = mcp::launch_args(None, None, None, None, Some(&link), mcp::BotTools::None);
+    let args = mcp::launch_args(
+        None,
+        None,
+        None,
+        None,
+        Some(&link),
+        mcp::BotTools::None,
+        &mcp::Gate::Open,
+    );
     let check = tokio::time::timeout(START_TIMEOUT, list(&program, &args))
         .await
         .map_err(|_| AppError::msg("The tool server did not answer in time"))??;

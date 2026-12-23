@@ -64,6 +64,7 @@ pub struct Launch<'a> {
     pub options: &'a SessionOptions,
     // Flags from outside the provider, such as the memory server's `--mcp-config`.
     pub extra_args: &'a [String],
+    pub read_only: bool,
 }
 
 impl ClaudeProcess {
@@ -74,7 +75,11 @@ impl ClaudeProcess {
     ) -> AppResult<Spawned> {
         let mut command = launch.runtime.command();
         command
-            .args(protocol::launch_args(launch.start, launch.options))
+            .args(protocol::launch_args(
+                launch.start,
+                launch.options,
+                launch.read_only,
+            ))
             .args(launch.extra_args)
             .current_dir(launch.cwd)
             .stdin(Stdio::piped())

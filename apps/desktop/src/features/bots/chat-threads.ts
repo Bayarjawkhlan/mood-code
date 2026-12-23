@@ -67,14 +67,17 @@ const isHeldUp = (chatId: string) =>
     runs.some((run) => run.threadId === chatId && run.status === 'running' && run.isStuck)
   )
 
-const chatAbout = (bot: Bot, about: string, title: string) => {
+export const chatAbout = (bot: Bot, about: string, title: string) => {
   const known = newestChatAbout(threadsNow(), bot.id, about)
   if (known && !isHeldUp(known.id)) return known.id
   return addBotThread(bot, title, { botId: bot.id, role: 'chat', side: true, about })
 }
 
 export const chatForRequest = (bot: Bot, request: ChannelRequest) =>
-  request.test === 'sample' ? ensureBotChat(bot) : chatAbout(bot, aboutOf(request), aboutTitle(request))
+  // Made-up values name no real issue, so a test with them gets a chat of its own.
+  request.test === 'sample'
+    ? chatAbout(bot, `test:${request.triggerId ?? ''}`, aboutTitle(request))
+    : chatAbout(bot, aboutOf(request), aboutTitle(request))
 
 // The home chat, or one of the trigger's own while the home chat waits for an answer nobody gave.
 export const chatForTrigger = (bot: Bot, trigger: { id: string; name: string }) => {

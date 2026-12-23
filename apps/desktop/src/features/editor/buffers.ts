@@ -304,7 +304,7 @@ export const formatTab = async (tabId: string) => {
   const formatted = await formatDocument(root, tab.path, before.toString())
   // Typing during a slow formatter wins over its output.
   if (formatted === null || currentDoc(tabId)?.eq(before) !== true) return
-  changeDoc(tabId, lineChanges(before, docText(formatted)), true)
+  changeDoc(tabId, lineChanges(before, docText(formatted.replace(/\r\n?/g, '\n'))), true)
 }
 
 const REAPPEARS_MS = 400

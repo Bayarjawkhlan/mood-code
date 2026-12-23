@@ -42,6 +42,7 @@ const { useSettings } = await import('@/features/settings/store')
 const { useEditor } = await import('./store')
 const {
   draftOf,
+  formatTab,
   keepMine,
   loadBuffer,
   mergeBoth,
@@ -305,5 +306,22 @@ describe('what a save changes besides the edit', () => {
     disk.delete(PATH)
     await saveDoc(PATH, 'left')
     expect(onDisk()).toBeUndefined()
+  })
+})
+
+describe('a formatter that writes Windows line breaks', () => {
+  it('changes only what it formatted, and the file keeps its own endings', async () => {
+    write('a\nb\n', { ...LF, lineEnding: 'crlf' })
+    formatDocument.mockResolvedValue('a\r\nb\r\n')
+    await edit('b', 'b')
+    await saveDoc(PATH)
+    expect(disk.get(PATH)).toEqual({ text: 'a\nb\n', format: { ...LF, lineEnding: 'crlf' } })
+    formatDocument.mockResolvedValue('a;\r\nb;\r\n')
+    write('a\nb\n')
+    await syncWithDisk(PATH)
+    await formatTab(PATH)
+    expect(await text()).toBe('a;\nb;\n')
+    await saveDoc(PATH)
+    expect(disk.get(PATH)).toEqual({ text: 'a;\nb;\n', format: LF })
   })
 })

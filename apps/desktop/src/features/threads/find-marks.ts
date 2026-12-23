@@ -1,8 +1,9 @@
 import { EditorView } from '@codemirror/view'
 import { FIND_SETTLE_MS, FIND_TARGET_GAP_PX, PROMPT_RAIL_TARGET_OFFSET_PX } from './constants'
-import { foldText, foldWithStarts, queryWords, wordSpans } from './find'
+import { foldWithPlaces, queryWords, shownSpan, wordSpans } from './find-text'
+import type { Span } from './find-text'
 import { scrollToTop } from './stick'
-import type { FindTarget } from './types'
+import type { FindPart, FindTarget } from './types'
 import { flashElement } from './utils'
 
 const MARKS = 'thread-find'
@@ -12,14 +13,41 @@ const MARK_LIMIT = 500
 const ROW_HEAD_PX = 96
 const BLOCKS = 'p, li, td, th, dt, dd, pre, div, section, h1, h2, h3, h4, h5, h6, .block'
 
-// WebKit before Safari 17.2 has no highlights: the row still flashes there.
-const highlights = () => (typeof CSS !== 'undefined' && 'highlights' in CSS ? CSS.highlights : null)
+type Marks<T> = { all: ReadonlyArray<T>; current: T | null }
 
-const clearMarks = () => {
-  highlights()?.delete(MARKS)
-  highlights()?.delete(CURRENT_MARK)
-  for (const row of document.querySelectorAll<HTMLElement>('[data-find-marked]')) delete row.dataset.findMarked
+// The page has one set of highlights for all its chats, so each jump may only take away its own.
+export const createMarks = <T>(paint: (name: string, ranges: ReadonlyArray<T>) => void) => {
+  const owned = new Map<object, Marks<T>>()
+  const repaint = () => {
+    const marks = [...owned.values()]
+    paint(
+      MARKS,
+      marks.flatMap(({ all }) => all)
+    )
+    paint(
+      CURRENT_MARK,
+      marks.flatMap(({ current }) => (current ? [current] : []))
+    )
+  }
+  return {
+    set: (owner: object, marks: Marks<T>) => {
+      owned.set(owner, marks)
+      repaint()
+    },
+    clear: (owner: object) => {
+      if (owned.delete(owner)) repaint()
+    }
+  }
 }
+
+// WebKit before Safari 17.2 has no highlights: the row still flashes there.
+const pageMarks = createMarks<Range>((name, ranges) => {
+  if (typeof CSS === 'undefined' || !('highlights' in CSS)) return
+  if (ranges.length > 0) CSS.highlights.set(name, new Highlight(...ranges))
+  else CSS.highlights.delete(name)
+})
+
+type DomPoint = { node: Node; offset: number }
 
 const isShown = (element: Element) => getComputedStyle(element).display !== 'contents'
 
@@ -30,13 +58,21 @@ const findRow = (scroller: HTMLElement, rowId: string) => {
   return row.firstElementChild instanceof HTMLElement ? row.firstElementChild : null
 }
 
-const readText = (root: HTMLElement) => {
+// The part of a row a match is in: a tool call's output and the prompt an agent got have a place of their own.
+const isInPart = (node: Node, row: HTMLElement, part: FindPart) => {
+  const holder = node.parentElement?.closest<HTMLElement>('[data-find-part]')
+  return (holder && row.contains(holder) ? holder.dataset.findPart : 'text') === part
+}
+
+const readText = (root: HTMLElement, part: FindPart) => {
   const pieces: Array<{ node: Text; start: number }> = []
   let text = ''
   let block: Element | null = null
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT)
   for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node instanceof HTMLBRElement) text += '\n'
     if (!(node instanceof Text) || node.parentElement?.closest('.cm-gutters, [aria-hidden=true]')) continue
+    if (!isInPart(node, root, part)) continue
     const own = node.parentElement?.closest(BLOCKS) ?? null
     if (block && own !== block) text += '\n'
     block = own
@@ -58,62 +94,57 @@ const readText = (root: HTMLElement) => {
   return { text, pointAt }
 }
 
-const NEEDLE_LEAD = 24
-const NEEDLE_CHARS = 72
-
-// The start of the matched line's first word in the row's text. Compared without spaces, which markdown and wrapped
-// code change.
-const placeInText = (folded: string, line: string, words: ReadonlyArray<string>) => {
-  const wanted = foldText(line)
-  const hit = wordSpans(wanted, words, 1)[0]
-  if (!hit) return -1
-  const lead = wanted.slice(Math.max(0, hit.start - NEEDLE_LEAD), hit.start).replace(/\s+/g, '')
-  const needle = lead + wanted.slice(hit.start, hit.start + NEEDLE_CHARS).replace(/\s+/g, '')
-  const at: Array<number> = []
-  let squeezed = ''
-  for (let index = 0; index < folded.length; index += 1) {
-    const char = folded.charAt(index)
-    if (/\s/.test(char)) continue
-    squeezed += char
-    at.push(index)
-  }
-  const found = squeezed.indexOf(needle)
-  return found === -1 ? -1 : (at[found + lead.length] ?? -1)
+const rangeBetween = (from: DomPoint | null, to: DomPoint | null) => {
+  if (!from || !to) return null
+  const range = document.createRange()
+  range.setStart(from.node, from.offset)
+  range.setEnd(to.node, to.offset)
+  return range
 }
 
-const rangesIn = (root: HTMLElement, target: FindTarget) => {
+const rangesIn = (row: HTMLElement, target: FindTarget): Marks<Range> => {
   const words = queryWords(target.query)
   if (words.length === 0) return { all: [], current: null }
-  const { text, pointAt } = readText(root)
-  const { folded, startOf } = foldWithStarts(text)
-  const place = placeInText(folded, target.line, words)
-  let current: Range | null = null
-  const all = wordSpans(folded, words, MARK_LIMIT).flatMap(({ start, end }) => {
-    const from = pointAt(startOf(start), false)
-    const to = pointAt(startOf(end), true)
-    if (!from || !to) return []
-    const range = document.createRange()
-    range.setStart(from.node, from.offset)
-    range.setEnd(to.node, to.offset)
-    if (current === null && start <= place && place < end) current = range
-    return [range]
-  })
-  return { all, current: current ?? all[0] ?? null }
+  const { text, pointAt } = readText(row, target.part)
+  const { folded, startOf, endOf } = foldWithPlaces(text)
+  const rangeOf = ({ start, end }: Span) => rangeBetween(pointAt(startOf(start), false), pointAt(endOf(end), true))
+  const place = lineInEditors(row, target)
+  // CodeMirror builds only the lines near the view, so its own document says where the line is.
+  const span = place ? null : shownSpan(folded, target, words)
+  return {
+    all: wordSpans(folded, words, MARK_LIMIT).flatMap((it) => rangeOf(it) ?? []),
+    current: place ? rangeInEditor(place, words) : span && rangeOf(span)
+  }
 }
 
-// CodeMirror builds only the lines near the view, so a line further down is found in its document.
-const lineInEditors = (row: HTMLElement, target: FindTarget) => {
-  const line = foldText(target.line).trim()
-  if (!line) return null
+type EditorPlace = { view: EditorView; from: number; to: number; text: string }
+
+const lineInEditors = (row: HTMLElement, { text, line, part }: FindTarget): EditorPlace | null => {
+  const lines = text.split('\n')
+  const wanted = lines[line]?.trim()
+  if (!wanted) return null
+  let before = lines.slice(0, line).filter((it) => it.trim() === wanted).length
+  let last: EditorPlace | null = null
   for (const dom of row.querySelectorAll<HTMLElement>('.cm-editor')) {
-    const view = EditorView.findFromDOM(dom)
+    const view = isInPart(dom, row, part) ? EditorView.findFromDOM(dom) : null
     if (!view) continue
     for (let number = 1; number <= view.state.doc.lines; number += 1) {
-      const { from, text } = view.state.doc.line(number)
-      if (foldText(text).trim() === line) return { view, from }
+      const found = view.state.doc.line(number)
+      if (found.text.trim() !== wanted) continue
+      last = { view, from: found.from, to: found.to, text: found.text }
+      if (before === 0) return last
+      before -= 1
     }
   }
-  return null
+  return last
+}
+
+const rangeInEditor = ({ view, from, to, text }: EditorPlace, words: ReadonlyArray<string>) => {
+  if (from < view.viewport.from || to > view.viewport.to) return null
+  const { folded, startOf, endOf } = foldWithPlaces(text)
+  const [hit] = wordSpans(folded, words)
+  if (!hit) return null
+  return rangeBetween(view.domAtPos(from + startOf(hit.start), 1), view.domAtPos(from + endOf(hit.end), -1))
 }
 
 const openDetails = (row: HTMLElement, current: Range | null) => {
@@ -160,22 +191,19 @@ export const jumpToTarget = ({ scroller, target, coveredTop }: JumpOptions) => {
   let frame = 0
   let flashed = false
 
+  const owner = {}
+  let markedRow: HTMLElement | null = null
   const mark = (row: HTMLElement) => {
     // WebKit paints a highlight in text that cannot be selected on the next text that can.
     row.dataset.findMarked = ''
-    const { all, current } = rangesIn(row, target)
-    const registry = highlights()
-    if (registry) {
-      if (all.length > 0) registry.set(MARKS, new Highlight(...all))
-      else registry.delete(MARKS)
-      if (current) registry.set(CURRENT_MARK, new Highlight(current))
-      else registry.delete(CURRENT_MARK)
-    }
-    return current
+    markedRow = row
+    const marks = rangesIn(row, target)
+    pageMarks.set(owner, marks)
+    return marks.current
   }
 
   const topOf = (row: HTMLElement, current: Range | null) => {
-    const hidden = current ? null : lineInEditors(row, target)
+    const hidden = current || target.query === '' ? null : lineInEditors(row, target)
     if (hidden) {
       const { view, from } = hidden
       return view.documentTop + view.lineBlockAt(from).top
@@ -243,6 +271,7 @@ export const jumpToTarget = ({ scroller, target, coveredTop }: JumpOptions) => {
     sizes.disconnect()
     scroller.removeEventListener('wheel', settle)
     scroller.removeEventListener('pointerdown', settle)
-    clearMarks()
+    pageMarks.clear(owner)
+    if (markedRow) delete markedRow.dataset.findMarked
   }
 }

@@ -18,6 +18,7 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { UserItem } from '@/features/workspace/types'
 import { cn } from '@/lib/utils'
 import { LEDGER_COLUMN } from '../constants'
+import { FindChatContext } from '../reveal'
 import { endScrollJump, isInJump, isStuckAfterScroll } from '../stick'
 import { useHasPendingRequest, useRewind } from '../store'
 import {
@@ -208,17 +209,21 @@ export const ThreadChat = ({
         >
           <div className={cn(LEDGER_COLUMN, 'flex flex-col pt-5 pb-6')}>
             <KeepPlaceContext value={handleKeepPlace}>
-              <ChatTranscript
-                threadId={threadId}
-                items={items}
-                subThreads={subThreads}
-                isRunning={isRunning}
-                canRewindChat={canRewindChat}
-                onRewind={!isRemote && runsOn === null ? handleRewind : undefined}
-                onForkFrom={capabilities?.fork && !isRemote && !isCard && runsOn === null ? handleForkFrom : undefined}
-                turnFilter={turnFilter}
-                promptHeader={promptHeader}
-              />
+              <FindChatContext value={threadId}>
+                <ChatTranscript
+                  threadId={threadId}
+                  items={items}
+                  subThreads={subThreads}
+                  isRunning={isRunning}
+                  canRewindChat={canRewindChat}
+                  onRewind={!isRemote && runsOn === null ? handleRewind : undefined}
+                  onForkFrom={
+                    capabilities?.fork && !isRemote && !isCard && runsOn === null ? handleForkFrom : undefined
+                  }
+                  turnFilter={turnFilter}
+                  promptHeader={promptHeader}
+                />
+              </FindChatContext>
             </KeepPlaceContext>
             {turnStartedAt !== null ? <WorkingIndicator startedAt={turnStartedAt} className='mt-4 ml-[52px]' /> : null}
           </div>

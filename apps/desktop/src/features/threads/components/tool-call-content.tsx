@@ -36,7 +36,6 @@ const CommandStatus = ({ item }: { item: ToolItem }) => {
   )
 }
 
-// `isWhole` lifts the line limit, for a line find went to.
 type ToolCallContentProps = { item: ToolItem; call: ToolCallInfo; isWhole: boolean }
 
 export const ToolCallContent = ({ item, call, isWhole }: ToolCallContentProps) => {
@@ -87,5 +86,9 @@ export const ToolCallContent = ({ item, call, isWhole }: ToolCallContentProps) =
         return <Output isError={item.isError}>{output ? prettyJson(output) : empty}</Output>
     }
   })()
-  return <div className='mt-1 mb-1.5 ml-16 flex flex-col gap-1.5'>{body}</div>
+  return (
+    <div data-find-part='output' className='mt-1 mb-1.5 ml-16 flex flex-col gap-1.5'>
+      {body}
+    </div>
+  )
 }

@@ -9,11 +9,8 @@ import {
   focusAfterClose,
   matchLine,
   pickedIndex,
-  queryWords,
-  replyText,
   rowWindow,
   shownItemIds,
-  snippetParts,
   threadMessages
 } from './find'
 import { rowItemIds } from './reveal'
@@ -36,11 +33,6 @@ const tool = (id: string, name: string, detail: string, output: string | null, e
 
 const find = (items: Array<ChatItem>, query: string, subThreads: Array<SubThread> = []) =>
   findInThread({ items, subThreads, shown: new Set(items.map((item) => item.id)), query }).matches
-
-const hits = (text: string, query: string) =>
-  snippetParts(text, queryWords(query))
-    .filter((part) => part.isHit)
-    .map((part) => part.text)
 
 describe('filtering messages', () => {
   const items = [
@@ -183,32 +175,12 @@ describe('finding in a thread', () => {
     const found = findInThread({ items, subThreads: [], shown: new Set(), query: 'hit' })
     expect([found.matches.length, found.isCut]).toEqual([FIND_MATCH_LIMIT, true])
   })
-
-  it('reads a reply as it shows, and code as it is', () => {
-    expect(
-      replyText('# A **bold** [link](https://x.y) and `__init__`\n- _it_ snake_case\n```py\n__name__ * 2\n```')
-    ).toBe('A bold link and __init__\nit snake_case\n\n__name__ * 2\n')
-  })
 })
 
 it('leaves out the turns a chat does not show', () => {
   const items = [say('lead', 'x'), user('1', 'mine'), say('a', 'x'), user('2', 'theirs'), say('b', 'x')]
   const shown = itemsOfTurns(items, (prompt) => prompt?.text === 'mine')
   expect(shown.map((item) => item.id)).toEqual(['1', 'a'])
-})
-
-describe('snippets', () => {
-  it('marks the original letters under a folded search', () => {
-    expect(hits('Le Café, CAFE\u0301 et ΣΟΦΟΣ', 'cafe σοφος')).toEqual(['Café', 'CAFE\u0301', 'ΣΟΦΟΣ'])
-    expect(hits('Дүрэм Йод', 'иод')).toEqual(['Йод'])
-  })
-
-  it('cuts a long text before a hit far into it', () => {
-    const parts = snippetParts(`${'word '.repeat(60)}needle and more`, ['needle'])
-    expect(parts[0]?.text.startsWith('…')).toBe(true)
-    expect(parts.map((part) => part.text).join('')).toContain('needle and more')
-    expect(parts[0]?.text.length).toBeLessThan(44)
-  })
 })
 
 describe('opening what a jump goes to', () => {
@@ -231,16 +203,20 @@ describe('opening what a jump goes to', () => {
     expect(filterTranscript(items, 'finalOnly', 'b1').map((item) => item.id)).toEqual(['u', 'b1', 'a'])
   })
 
-  it('tells two jumps to one place apart, and forgets them with the chat', () => {
+  it('keeps a target per chat, tells two jumps to one place apart and forgets them with the chat', () => {
     const { jump, open, leave } = useThreadFind.getState()
-    const target = { chatId: 't', itemId: 'b1', rowId: 'b1', part: 'output', query: 'ok', line: 'ok' } as const
-    open('t', 'everything')
-    jump(target)
-    const first = useThreadFind.getState().target?.at
-    jump(target)
-    expect(useThreadFind.getState().target?.at).not.toBe(first)
-    leave('t')
-    expect(useThreadFind.getState()).toMatchObject({ panels: {}, target: null })
+    const target = { itemId: 'b1', rowId: 'b1', part: 'output', query: 'ok', text: 'ok', line: 0 } as const
+    const at = (chatId: string) => useThreadFind.getState().targets[chatId]?.at
+    open('left', 'everything')
+    jump({ ...target, chatId: 'left' })
+    jump({ ...target, chatId: 'right' })
+    const first = at('left')
+    expect(first).toBeDefined()
+    jump({ ...target, chatId: 'left' })
+    expect(at('left')).not.toBe(first)
+    leave('left')
+    expect(useThreadFind.getState().panels).toEqual({})
+    expect([at('left'), at('right')]).toEqual([undefined, 2])
   })
 })
 

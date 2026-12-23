@@ -114,7 +114,8 @@ export const useRewind = create<RewindStore>()((set) => ({
 // goes back to its field.
 type FindStore = {
   panels: Record<string, { scope: FindScope; asked: number }>
-  target: FindTarget | null
+  targets: Record<string, FindTarget>
+  jumps: number
   isOnlyMine: boolean
   open: (chatId: string, scope: FindScope) => void
   close: (chatId: string) => void
@@ -125,7 +126,8 @@ type FindStore = {
 
 export const useThreadFind = create<FindStore>()((set) => ({
   panels: {},
-  target: null,
+  targets: {},
+  jumps: 0,
   isOnlyMine: false,
   open: (chatId, scope) =>
     set((state) => ({
@@ -136,11 +138,16 @@ export const useThreadFind = create<FindStore>()((set) => ({
       const { [chatId]: _closed, ...panels } = state.panels
       return { panels }
     }),
-  jump: (target) => set((state) => ({ target: { ...target, at: (state.target?.at ?? 0) + 1 } })),
+  jump: (target) =>
+    set((state) => {
+      const at = state.jumps + 1
+      return { jumps: at, targets: { ...state.targets, [target.chatId]: { ...target, at } } }
+    }),
   leave: (chatId) =>
     set((state) => {
       const { [chatId]: _closed, ...panels } = state.panels
-      return { panels, target: state.target?.chatId === chatId ? null : state.target }
+      const { [chatId]: _left, ...targets } = state.targets
+      return { panels, targets }
     }),
   setOnlyMine: (isOnlyMine) => set({ isOnlyMine })
 }))

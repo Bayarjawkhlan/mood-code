@@ -3,120 +3,13 @@ import type { BotSource } from '@/features/bots/types'
 import { TRIGGER_PREFIX } from '@/features/bots/views'
 import type { ChatItem, SubThread, Thread, ToolItem, UserItem } from '@/features/workspace/types'
 import { FIND_MATCH_LIMIT } from './constants'
+import { foldText, queryWords, replyText } from './find-text'
 import { callInfo, childThreadId } from './tool-runs'
 import type { FindField, FindMatch, FindPlace, FindResult, MessageSender, ThreadMessage } from './types'
 import { filterTranscript, markdownPlainText } from './utils'
 
-const NOT_ASCII = /\P{ASCII}/u
-
-// Keeps every line break, so line n of the folded text is line n of the original.
-export const foldText = (text: string) =>
-  NOT_ASCII.test(text)
-    ? text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replaceAll('ς', 'σ')
-    : text.toLowerCase()
-
-export const queryWords = (query: string) => [...new Set(foldText(query).split(/\s+/).filter(Boolean))]
-
-// `starts[i]` is where the folded character i begins in the original text; one more entry marks the end.
-export const foldWithStarts = (text: string) => {
-  if (!NOT_ASCII.test(text)) return { folded: text.toLowerCase(), startOf: (index: number) => index }
-  const starts: Array<number> = []
-  let folded = ''
-  let at = 0
-  for (const char of text) {
-    const part = foldText(char)
-    for (const _unit of part.split('')) starts.push(at)
-    folded += part
-    at += char.length
-  }
-  starts.push(at)
-  return { folded, startOf: (index: number) => starts[index] ?? at }
-}
-
-type Span = { start: number; end: number }
-
-export const wordSpans = (folded: string, words: ReadonlyArray<string>, limit = Infinity): Array<Span> => {
-  const spans: Array<Span> = []
-  for (const word of words) {
-    for (let at = folded.indexOf(word); at !== -1 && spans.length < limit; at = folded.indexOf(word, at + word.length))
-      spans.push({ start: at, end: at + word.length })
-  }
-  spans.sort((a, b) => a.start - b.start)
-  const merged: Array<Span> = []
-  for (const span of spans) {
-    const last = merged.at(-1)
-    if (last && span.start <= last.end) last.end = Math.max(last.end, span.end)
-    else merged.push({ ...span })
-  }
-  return merged
-}
-
-const SNIPPET_CHARS = 220
-const SNIPPET_LEAD = 32
-// A one-line row shows about this much of a text, so a hit further in needs the text cut before it.
-const VISIBLE_LEAD = 44
-
-export type SnippetPart = { text: string; isHit: boolean }
-
-export const snippetParts = (text: string, words: ReadonlyArray<string>): Array<SnippetPart> => {
-  const line = text.replace(/\s+/g, ' ').trim()
-  const { folded, startOf } = foldWithStarts(line)
-  const spans = wordSpans(folded, words, 200).map(({ start, end }) => ({ start: startOf(start), end: startOf(end) }))
-  const first = spans[0]?.start ?? 0
-  let from = 0
-  if (first > VISIBLE_LEAD) {
-    const space = line.indexOf(' ', first - SNIPPET_LEAD)
-    from = space !== -1 && space < first ? space + 1 : first - SNIPPET_LEAD
-  }
-  const to = Math.min(line.length, from + SNIPPET_CHARS)
-  const parts: Array<SnippetPart> = []
-  let at = from
-  const push = (end: number, isHit: boolean) => {
-    if (end > at) parts.push({ text: line.slice(at, end), isHit })
-    at = Math.max(at, end)
-  }
-  for (const span of spans) {
-    if (span.start >= to) break
-    push(span.start, false)
-    push(Math.min(to, span.end), true)
-  }
-  push(to, false)
-  const [head] = parts
-  if (from > 0 && head) parts[0] = head.isHit ? head : { ...head, text: `…${head.text}` }
-  if (to < line.length) parts.push({ text: '…', isHit: false })
-  return parts
-}
-
-const withoutEmphasis = (text: string) =>
-  text
-    .replace(/\*\*|~~/g, '')
-    .replace(/(^|[\s(])[*_]+(?=\S)/g, '$1')
-    .replace(/(\S)[*_]+(?=[\s).,:;!?]|$)/g, '$1')
-
-// What a reply shows as text, line by line. Code keeps its characters: `__init__` is what the person looks for.
-export const replyText = (markdown: string) => {
-  let inFence = false
-  return markdown
-    .split('\n')
-    .map((line) => {
-      if (/^\s*(```|~~~)/.test(line)) {
-        inFence = !inFence
-        return ''
-      }
-      if (inFence) return line
-      return line
-        .replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
-        .replace(/^\s{0,8}(#{1,6}|>+|[-*+]|\d+[.)])\s+/, '')
-        .split('`')
-        .map((part, index) => (index % 2 === 0 ? withoutEmphasis(part) : part))
-        .join('')
-    })
-    .join('\n')
-}
-
 const joined = (parts: ReadonlyArray<string | null | undefined>) => parts.filter(Boolean).join('\n')
 
-// Only the lines an edit changed: the diff folds the others away.
 const editedLines = (item: ToolItem) =>
   joined(
     (item.edits ?? []).flatMap(({ oldText, newText }) => {
@@ -238,7 +131,6 @@ const placeOf = (item: ChatItem): FindPlace => {
 
 type LineHit = { line: number; at: number; end: number }
 
-// The lines with `word`, once each.
 const linesWith = function* (folded: string, word: string): Generator<LineHit> {
   let line = 0
   let counted = 0
@@ -261,8 +153,6 @@ const NEAR = 0
 const SAME_LINE = 1
 const APART = 2
 
-// A text has to hold every word. Its lines with the words side by side come first, then lines with all of them; a
-// text with the words on different lines counts once.
 const fieldHits = (folded: string, words: ReadonlyArray<string>, phrase: string) => {
   const [first] = words
   if (first === undefined || !words.every((word) => folded.includes(word))) return []
@@ -324,20 +214,14 @@ export const findInThread = ({ items, subThreads, shown, query }: FindInput): Fi
   return { matches: matches.slice(0, FIND_MATCH_LIMIT), isCut: isCut || matches.length > FIND_MATCH_LIMIT }
 }
 
-export const matchLine = ({ text, line, place }: FindMatch) => {
-  const found = text.split('\n')[line] ?? ''
-  return place.kind === 'tool' && line === 0 && found.startsWith(`${place.name} `)
-    ? found.slice(place.name.length + 1)
-    : found
-}
+// Without the tool's name, which the thread shows as a tag instead.
+export const matchText = ({ text, place, part }: FindMatch) =>
+  place.kind === 'tool' && part === 'text' ? text.slice(place.name.length + 1) : text
 
-// The line of a prompt that has the word.
-export const matchedLine = (text: string, word: string) =>
-  text.split('\n').find((line) => foldText(line).includes(word))
+export const matchLine = (match: FindMatch) => matchText(match).split('\n')[match.line] ?? ''
 
 const requestSender = (source: BotSource, name: string | null): MessageSender => ({ kind: 'request', source, name })
 
-// Who sent a prompt the person did not write; null for their own.
 const senderOf = (
   item: UserItem,
   isFirst: boolean,
@@ -364,7 +248,6 @@ export const threadMessages = (
     if (item.kind === 'assistant' && last) last.reply = item.text
     if (item.kind !== 'user') continue
     const sender = senderOf(item, messages.length === 0, thread)
-    // What the owner asked on GitHub or in a chat app is still theirs, with the mark of where it came from.
     messages.push({ item, reply: null, sender, isMine: sender === null || item.request?.asker === 'owner' })
   }
   return messages
@@ -384,8 +267,6 @@ export const replyPreview = (reply: string | null) => (reply === null ? '' : mar
 export const shownItemIds = (items: Array<ChatItem>, mode: Parameters<typeof filterTranscript>[1]) =>
   new Set(filterTranscript(items, mode).map((item) => item.id))
 
-// Keeps what was picked while the list changes under it; without one, starts at the first of the best entries at or
-// after the place being read.
 export const pickedIndex = (
   entries: ReadonlyArray<{ id: string; index: number; rank: number }>,
   pickedId: string | null,

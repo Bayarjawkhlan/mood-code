@@ -97,7 +97,7 @@ export const PromptLine = memo(({ item, skillNames }: PromptLineProps) => {
         <div className='min-w-0 flex-1'>
           {body}
           {shown === null ? null : (
-            <details className='group mt-1 text-[12.5px] font-normal'>
+            <details data-find-part='sent' className='group mt-1 text-[12.5px] font-normal'>
               <summary className='flex w-fit cursor-default list-none items-center gap-1 text-muted-foreground'>
                 <Trans>What the agent got</Trans>
                 <ChevronRightIcon className='size-3 shrink-0 transition-transform group-open:rotate-90' />

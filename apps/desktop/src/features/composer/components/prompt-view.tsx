@@ -17,7 +17,6 @@ type PromptViewProps = {
   text: string
   images: ReadonlyArray<PromptImage>
   names: ReadonlySet<string>
-  // Changes when find goes to this prompt, which shows all of it.
   revealAt?: number | null
 }
 

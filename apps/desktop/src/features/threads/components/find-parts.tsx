@@ -1,7 +1,7 @@
 import { useLingui } from '@lingui/react/macro'
 import { SourceTag } from '@/features/bots/components/source-tag'
 import { sourceTag } from '@/features/bots/utils'
-import { snippetParts } from '../find'
+import { snippetParts } from '../find-text'
 import type { FindMatch, MessageSender } from '../types'
 
 export const MarkedText = ({ text, words }: { text: string; words: ReadonlyArray<string> }) =>

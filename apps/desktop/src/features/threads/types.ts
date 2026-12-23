@@ -62,7 +62,7 @@ export type FindPlace =
     }
   | { kind: 'tool'; name: string }
 
-// `rowId` is the row to scroll to, `index` the item's place in the thread and `line` the line of `text` that matched.
+// `rowId` differs from `itemId` for a subagent, whose line in the group is the row.
 export type FindMatch = {
   id: string
   index: number
@@ -87,13 +87,14 @@ export type MessageSender =
 
 export type ThreadMessage = { item: UserItem; reply: string | null; sender: MessageSender | null; isMine: boolean }
 
-// Where a jump goes. `at` tells two jumps to one place apart.
+// `text` is what was searched and `line` its line that matched; `at` tells two jumps to one place apart.
 export type FindTarget = {
   chatId: string
   itemId: string
   rowId: string
   part: FindPart
   query: string
-  line: string
+  text: string
+  line: number
   at: number
 }

@@ -2306,7 +2306,6 @@ export const watchHandoffs = () => {
 }
 
 // Final answers only keeps each turn's last reply, plus error notices so a failed turn does not look empty.
-// `keptId` is an item find went to, which shows whatever the setting says.
 export const filterTranscript = (
   items: Array<ChatItem>,
   mode: ToolCallsMode,
@@ -2341,7 +2340,6 @@ export const filterTranscript = (
   }
 }
 
-// A request from outside shows the person's own words, as the thread does.
 export const promptLabel = (item: UserItem) => {
   const text = (item.request?.text ?? item.text).replace(/\s+/g, ' ').trim()
   if (text) return text

@@ -24,9 +24,8 @@ import {
   findInThread,
   focusAfterClose,
   matchLine,
-  matchedLine,
+  matchText,
   pickedIndex,
-  queryWords,
   replyPreview,
   rowWindow,
   shownItemIds,
@@ -34,6 +33,7 @@ import {
   threadMessages
 } from '../find'
 import { jumpToTarget, removeRoomAbove } from '../find-marks'
+import { firstLineWith, queryWords } from '../find-text'
 import { useThreadFind } from '../store'
 import type { FindMatch, FindScope, FindTarget, ThreadMessage } from '../types'
 import { laneGutter, promptLabel, readPromptId, useClaimPointer, useThreadField } from '../utils'
@@ -46,14 +46,13 @@ type ThreadFindProps = {
   subThreads: ReadonlyArray<SubThread>
   scrollRef: RefObject<HTMLDivElement | null>
   hasRail: boolean
-  // Runs before the thread scrolls to a match.
   onJump?: () => void
 }
 
 export const ThreadFind = (props: ThreadFindProps) => {
   const { chatId, scrollRef } = props
   const panel = useThreadFind((state) => state.panels[chatId])
-  const target = useThreadFind((state) => (state.target?.chatId === chatId ? state.target : null))
+  const target = useThreadFind((state) => state.targets[chatId])
   const leave = useThreadFind((state) => state.leave)
 
   const panelRef = useRef<HTMLDivElement>(null)
@@ -254,12 +253,11 @@ const FindPanel = ({
   const targetOf = (entry: Entry): Omit<FindTarget, 'at'> => {
     if (entry.kind === 'message') {
       const text = shownPrompt(entry.message.item)
-      const [first] = queryWords(query)
-      const line = first === undefined ? '' : (matchedLine(text, first) ?? '')
-      return { chatId, itemId: entry.id, rowId: entry.id, part: 'text', query, line }
+      const line = firstLineWith(text, query)
+      return { chatId, itemId: entry.id, rowId: entry.id, part: 'text', query, text, line }
     }
-    const { itemId, rowId, part } = entry.match
-    return { chatId, itemId, rowId, part, query, line: matchLine(entry.match) }
+    const { itemId, rowId, part, line } = entry.match
+    return { chatId, itemId, rowId, part, query, text: matchText(entry.match), line }
   }
 
   const handleJump = (entry: Entry | undefined, isClosing: boolean) => {

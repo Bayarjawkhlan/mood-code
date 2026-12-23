@@ -2,6 +2,7 @@ import { Trans } from '@lingui/react/macro'
 import { useRef } from 'react'
 import { Link } from '@tanstack/react-router'
 import { useWorkspace } from '@/features/workspace/store'
+import { FindChatContext } from '../reveal'
 import { stopTurn } from '../utils'
 import { ChatTranscript } from './chat-transcript'
 import { RequestPanel } from './request-panel'
@@ -46,13 +47,15 @@ export const SubThreadView = ({ threadId, subThreadId }: SubThreadViewProps) => 
                 <p className='text-xs whitespace-pre-wrap text-muted-foreground select-text'>{subThread.description}</p>
               ) : null}
             </div>
-            <ChatTranscript
-              threadId={thread.id}
-              items={subThread.items}
-              subThreads={thread.subThreads}
-              isRunning={subThread.status === 'running'}
-              canRewindChat={false}
-            />
+            <FindChatContext value={chatId}>
+              <ChatTranscript
+                threadId={thread.id}
+                items={subThread.items}
+                subThreads={thread.subThreads}
+                isRunning={subThread.status === 'running'}
+                canRewindChat={false}
+              />
+            </FindChatContext>
             {subThread.items.length === 0 ? (
               <p className='text-xs text-muted-foreground'>
                 {subThread.status === 'running' ? (

@@ -409,6 +409,8 @@ type LiveState = {
   lastError: string | null
   stopRequested: boolean
   sendNowId: string | null
+  // Typed to go right away while another one was still waiting for the turn to stop.
+  rightAwayIds: Set<string>
   // Set when the running turn reported a usage limit; `resetsAt` null when the CLI gave no time.
   limit: { resetsAt: number | null } | null
   // The reset an automatic resume already waited for; another limit with no later reset waits for the user instead.
@@ -438,6 +440,7 @@ const liveState = (threadId: string) => {
       lastError: null,
       stopRequested: false,
       sendNowId: null,
+      rightAwayIds: new Set(),
       limit: null,
       autoResumedFor: null,
       dirsChanged: false,
@@ -1226,13 +1229,22 @@ export const startQueued = (threadId: string) => {
   }
 }
 
+const sendRightAway = (threadId: string, itemId: string) => {
+  const queue = findThread(threadId)?.queue ?? []
+  const { sendNowId, rightAwayIds } = liveState(threadId)
+  rightAwayIds.add(itemId)
+  if (queue.some((item) => item.id === sendNowId)) return
+  const first = queue.find((item) => rightAwayIds.has(item.id))
+  if (first) sendQueuedNow(threadId, first.id)
+}
+
 const sendOrQueue = (threadId: string, prompt: Prompt, sendsNow = false) => {
   const thread = findThread(threadId)
   if (!thread) return
   if (isRunning(thread)) {
     const id = newId()
     change(threadId, (current) => ({ ...current, queue: [...current.queue, { id, ...prompt }] }))
-    if (sendsNow) sendQueuedNow(threadId, id)
+    if (sendsNow) sendRightAway(threadId, id)
     return
   }
   void runTurn(threadId, prompt)
@@ -1347,6 +1359,7 @@ export const updateQueued = (threadId: string, original: QueuedPrompt, text: str
 
 export const removeQueued = (threadId: string, itemId: string) => {
   if (isRemoteThread(threadId)) return refuseOnRemote()
+  liveState(threadId).rightAwayIds.delete(itemId)
   change(threadId, (thread) => ({ ...thread, queue: thread.queue.filter((item) => item.id !== itemId) }))
 }
 

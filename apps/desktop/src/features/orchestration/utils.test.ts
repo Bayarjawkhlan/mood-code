@@ -329,6 +329,46 @@ describe('thread_create', () => {
     expect(must('p').turnStartedAt).not.toBeNull()
   })
 
+  describe('two messages sent right away before the turn has stopped', () => {
+    const sendNow = (text: string) => submitPrompt('p', { text, images: [], attachments: [] }, true)
+    const sentTexts = () => app.sent.map((sent) => sent.text)
+    const queued = () => must('p').queue.map((item) => item.text)
+
+    beforeEach(async () => {
+      await start([aThread('p')])
+      await runTurn('p', 'one')
+      app.holdsStop = true
+      sendNow('two')
+      sendNow('three')
+    })
+
+    it('go out in the order they were typed', async () => {
+      await endTurn('p', 'stopped')
+      expect(sentTexts()).toEqual(['one', 'two'])
+      await endTurn('p')
+      expect(sentTexts()).toEqual(['one', 'two', 'three'])
+      expect(queued()).toEqual([])
+    })
+
+    it('keep the second in the queue when the first fails, and send it before a later one', async () => {
+      await endTurn('p', 'stopped')
+      sendNow('four')
+      await endTurn('p', 'failed')
+      expect(sentTexts()).toEqual(['one', 'two', 'three'])
+      await endTurn('p')
+      expect(sentTexts()).toEqual(['one', 'two', 'three', 'four'])
+      expect(queued()).toEqual([])
+    })
+
+    it('send the second when the first is taken out of the queue', async () => {
+      removeQueued('p', must('p').queue[0]?.id ?? '')
+      sendNow('four')
+      await endTurn('p', 'stopped')
+      await endTurn('p')
+      expect(sentTexts()).toEqual(['one', 'three', 'four'])
+    })
+  })
+
   it('starts a waiting one when the user sends its prompt now', async () => {
     await start([aThread('p')])
     const one = await createSub('p', { title: 'One' })

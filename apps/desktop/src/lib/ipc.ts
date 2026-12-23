@@ -1617,7 +1617,7 @@ export type ScannedSymbol = {
   depth: number
   container: string | null
 }
-export type SymbolHit = ScannedSymbol & { path: string }
+type SymbolHit = ScannedSymbol & { path: string }
 export type SymbolHits = { hits: Array<SymbolHit>; total: number }
 export type CheckProblem = {
   path: string
@@ -1629,9 +1629,19 @@ export type CheckProblem = {
   code: string | null
 }
 
-export type CheckRun = { tool: string; folder: string; failure: string | null }
+type CheckGap = 'noNode' | 'needsBuild' | 'tooMuchOutput' | 'tookTooLong' | 'failed'
 
-export type ProjectCheck = { problems: Array<CheckProblem>; runs: Array<CheckRun>; isCut: boolean }
+// `gap` is why it may not have seen everything, `said` what the tool wrote then.
+export type CheckRun = { tool: string; folder: string; gap: CheckGap | null; said: string | null }
+
+export type CheckSkipped = { reason: 'tooMany' | 'outsideWorkspace' | 'committedCompiler'; path: string }
+
+export type ProjectCheck = {
+  problems: Array<CheckProblem>
+  runs: Array<CheckRun>
+  skipped: Array<CheckSkipped>
+  isCut: boolean
+}
 
 // Zero-based, as a language server gives them.
 export type PlaceRange = { start: { line: number; character: number }; end: { line: number; character: number } }

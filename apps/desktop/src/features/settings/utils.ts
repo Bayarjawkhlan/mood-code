@@ -18,7 +18,7 @@ import type { SnoozePreset } from '@/features/workspace/types'
 import { i18n, searchText } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type { Access, AgentKind, FontFamily, ProviderInstance } from '@/lib/ipc'
-import { parseList } from '@/lib/parse'
+import { isRecord, parseList } from '@/lib/parse'
 import {
   ACCESS_OPTIONS,
   AGENT_CREDITS_OPTIONS,
@@ -240,6 +240,13 @@ export const clampSubThreadDepth = (value: unknown) => clampTo(value, SUB_THREAD
 export const clampInactiveDays = (value: number) =>
   Math.min(WORKTREE_INACTIVE_DAYS.max, Math.max(WORKTREE_INACTIVE_DAYS.min, Math.round(value)))
 
+const parseProjectChecks = (raw: unknown): Record<string, boolean> =>
+  isRecord(raw)
+    ? Object.fromEntries(
+        Object.entries(raw).filter((entry): entry is [string, boolean] => typeof entry[1] === 'boolean')
+      )
+    : {}
+
 export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
   const { notifySound, quitMode, threadTimes, timeFormat, language, chatWidth, sendWith, toolCalls, htmlPages } =
     DEFAULT_SETTINGS
@@ -309,6 +316,7 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     hiddenTabs: parseList(stored.hiddenTabs, (id) => (typeof id === 'string' ? id : null)),
     customFormatters: parseCustomFormatters(stored.customFormatters),
     disabledFormatters: parseFormatterTools(stored.disabledFormatters),
+    projectChecks: parseProjectChecks(stored.projectChecks),
     scmProviders: parseScmProviders(stored.scmProviders),
     sidebarItems: parseSidebarItems(stored.sidebarItems),
     rowLayout: parseRowLayout(stored.rowLayout),

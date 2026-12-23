@@ -217,6 +217,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'pluginThemes':
     case 'hiddenTabs':
     case 'skippedUpdateVersion':
+    case 'projectChecks':
     case 'lastMergeMethod':
       return null
     case 'autoSettleDays':

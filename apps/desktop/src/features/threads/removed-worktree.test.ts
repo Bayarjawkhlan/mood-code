@@ -9,12 +9,13 @@ import { removeSettledWorktrees } from '@/features/worktrees/settled'
 import { deleteThreadWorktree, watchWorktreeCleanup } from '@/features/worktrees/utils'
 import type * as Ipc from '@/lib/ipc'
 import type { SessionEvent } from '@/lib/ipc'
-import { closeSession, sendPrompt } from './utils'
+import { closeSession, continueInProjectFolder, sendPrompt } from './utils'
 
 type Opened = { sessionId: string; cwd: string; resumeId: string | null }
 
 const app = vi.hoisted(() => ({
   steps: [] as Array<string>,
+  failure: null as string | null,
   sessions: new Map<string, { cwd: string; onEvent: (event: SessionEvent) => void }>()
 }))
 
@@ -44,6 +45,7 @@ vi.mock('@/lib/ipc', async (original) => {
       return { branchDeleted: false }
     },
     worktreeCreate: (_root: string, _projectId: string, branch: string) => {
+      if (app.failure !== null) throw new Error(app.failure)
       const folder = `/w/${branch.split('/').at(-1)}`
       app.steps.push(`create ${folder}`)
       return { branch, path: folder, root: folder, copied: [] }
@@ -108,6 +110,7 @@ const cleanUp = async () => {
 beforeEach(async () => {
   await closeSession('t')
   app.steps.length = 0
+  app.failure = null
   app.sessions.clear()
   useSettings.setState({ worktreeWhenSettled: 'remove', worktreeSettledDays: 14, worktreeDeleteMerged: true })
 })
@@ -158,5 +161,37 @@ describe('a prompt after the worktree was removed while its session was open', (
     await deleteThreadWorktree('t', false)
     await send('two')
     expect(app.steps.slice(2)).toEqual(['remove by hand', 'close', 'open /repo agent-session', 'send two in /repo'])
+  })
+})
+
+describe('a prompt whose removed worktree cannot be made again', () => {
+  const removed = { worktree: undefined, removedWorktree: { base: 'main', branch: 'mood/x' } }
+  const prompts = () => thread().items.flatMap((item) => (item.kind === 'user' ? [item.text] : []))
+
+  it('shows the error with a way to go on in the project folder, which sends what was typed', async () => {
+    load(removed)
+    app.failure = 'The disk is full'
+    await send('a long task')
+    await send('try again')
+    expect(thread().items.at(-1)).toMatchObject({ kind: 'notice', tone: 'error', action: { kind: 'projectFolder' } })
+    expect(app.steps).toEqual([])
+    continueInProjectFolder('t')
+    await vi.waitFor(() => expect(thread().turnStartedAt).toBeNull())
+    expect(thread().removedWorktree).toBeUndefined()
+    expect(app.steps).toEqual(['open /repo agent-session', 'send a long task\n\ntry again in /repo'])
+    expect(prompts()).toEqual(['before', 'a long task', 'try again'])
+  })
+
+  it('brings the failed prompt along when a later one gets the worktree back', async () => {
+    load(removed)
+    app.failure = 'The disk is full'
+    await send('a long task')
+    app.failure = null
+    await send('try again')
+    await send('and more')
+    expect(app.steps.filter((step) => step.startsWith('send'))).toEqual([
+      'send a long task\n\ntry again in /w/x',
+      'send and more in /w/x'
+    ])
   })
 })

@@ -375,7 +375,7 @@ export type Thread = {
 // `resumed` threads continue the CLI session itself (`externalId` is its id); the others start a new one.
 export type ThreadImport = { source: CliSource; sessionId: string; resumed: boolean; importedAt: number }
 
-export type NoticeAction = { kind: 'runHere' } | { kind: 'switchBack' }
+export type NoticeAction = { kind: 'runHere' } | { kind: 'switchBack' } | { kind: 'projectFolder' }
 
 export type SyncConflict = SyncBackReport['conflicts'][number]
 

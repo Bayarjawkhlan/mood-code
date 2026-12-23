@@ -264,6 +264,53 @@ describe('restoreWorktree', () => {
     expect(ipc.worktreeCreate.mock.calls[1]?.slice(2, 4)).toEqual(['mood/x-k3', 'main'])
   })
 
+  it('starts from the default branch when the base is gone too, and only then', async () => {
+    const missing = new Error('The branch old does not exist')
+    const gone = { base: 'old', branch: 'mood/x-k3' }
+    const start = (from: string) => {
+      ipc.worktreeCreate.mockClear()
+      ipc.worktreeCreate.mockImplementation((_root, _project, name: string, base: string) =>
+        base === from ? Promise.resolve({ branch: name, path: '/w/x-k3', root: '/w/x-k3' }) : Promise.reject(missing)
+      )
+    }
+    start('main')
+    load(without('a'))
+    ipc.gitBranches.mockResolvedValue({ defaultBranch: 'main', branches: [branch('main')] })
+    const { notice } = await restoreWorktree('a', project, gone)
+    expect(notice).toContain('default branch main')
+    expect(find('a')?.worktree).toMatchObject({ base: 'main', branch: 'mood/x-k3' })
+
+    start('origin/main')
+    const remote = { ...branch('origin/main'), isRemote: true }
+    ipc.gitBranches.mockResolvedValue({ defaultBranch: 'main', branches: [remote] })
+    await restoreWorktree('a', project, gone)
+    expect(find('a')?.worktree?.base).toBe('main')
+
+    start('nothing')
+    ipc.gitBranches.mockResolvedValue({ defaultBranch: 'main', branches: [branch('main'), branch('old')] })
+    await expect(restoreWorktree('a', project, gone)).rejects.toThrow('old does not exist')
+    expect(ipc.worktreeCreate).toHaveBeenCalledTimes(1)
+  })
+
+  it('takes a free folder when something is left at the old one', async () => {
+    const taken = (name: string) => name.split('/').at(-1) === 'x-k3'
+    ipc.worktreeCreate.mockImplementation((_root, _project, name: string) => {
+      if (taken(name)) return Promise.reject(new Error('A folder already exists at /w/x-k3'))
+      const folder = `/w/${name.split('/').at(-1)}`
+      return Promise.resolve({ branch: name, path: folder, root: folder })
+    })
+    load(without('a'))
+    const { path, notice } = await restoreWorktree('a', project, removed)
+    expect(path).toMatch(/^\/w\/x-k3-.+/)
+    expect(notice).toContain('old folder is still there')
+    expect(ipc.gitCheckout).toHaveBeenCalledWith(path, 'mood/x-k3')
+    expect(ipc.worktreeRemove.mock.calls.map(([, target]) => target)).toEqual([''])
+
+    ipc.gitBranches.mockResolvedValue({ defaultBranch: 'main', branches: [branch('main')] })
+    await restoreWorktree('a', project, removed)
+    expect(find('a')?.worktree?.branch).toMatch(/^mood\/x-k3-.+/)
+  })
+
   it('leaves nothing behind when the branch cannot be checked out', async () => {
     load(without('a'))
     ipc.gitCheckout.mockRejectedValue(new Error('locked'))

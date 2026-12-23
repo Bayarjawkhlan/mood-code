@@ -977,7 +977,9 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
     turnStartedAt: Date.now(),
     items: [...current.items, userItem]
   }))
-  const agentText = automatePrompt(prompt.text) ?? prompt.text
+  const unsent = unsentPrompts(thread.items).filter((item) => isSameAsker(worksForOf(thread.bot, item), prompt))
+  const agentText = [...unsent.map((item) => item.text), automatePrompt(prompt.text) ?? prompt.text].join('\n\n')
+  const images = [...unsent.flatMap((item) => item.images), ...prompt.images]
   const sentText = turnStartListener?.(threadId, agentText, prompt) ?? agentText
   if (thread.runsOn !== undefined && thread.environmentId === undefined) {
     if (isLimited(prompt)) {
@@ -1010,13 +1012,16 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
       threadId,
       messageId,
       sentText,
-      prompt.images.map(({ mediaType, dataBase64 }) => ({ mediaType, dataBase64 })),
+      images.map(({ mediaType, dataBase64 }) => ({ mediaType, dataBase64 })),
       { ownTurn: prompt.by === 'owner', shared: isShared(thread, prompt), limited: isLimited(prompt) }
     )
     // Rust drops the pending start once the prompt is sent; keeping it would replay the start after a restart.
     if (findThread(threadId)?.pendingStart) useWorkspace.getState().updateThread(threadId, { pendingStart: null })
   } catch (error) {
-    failTurn(threadId, error instanceof Error ? error.message : String(error))
+    // Making the worktree again clears it, so it is only still there when that is what failed.
+    const isWorktreeGone = findThread(threadId)?.removedWorktree !== undefined
+    const message = error instanceof Error ? error.message : String(error)
+    failTurn(threadId, message, isWorktreeGone ? { kind: 'projectFolder' } : undefined)
     return
   }
   if (live.stopRequested) {
@@ -1066,6 +1071,31 @@ export const runHere = (threadId: string) => {
   useWorkspace.getState().updateThread(threadId, { runsOn: undefined })
   if (thread.projectId !== null) useWorkspace.getState().updateProject(thread.projectId, { lastRunsOn: undefined })
   if (last) sendOrQueue(threadId, { text: last.text, images: last.images, ...worksForOf(thread.bot, last) })
+}
+
+const isWorktreeFailure = (item: ChatItem) => item.kind === 'notice' && item.action?.kind === 'projectFolder'
+
+// Prompts at the end of the chat that no agent got, because the removed worktree could not be made again.
+const unsentPrompts = (items: ReadonlyArray<ChatItem>) => {
+  const last = items.findLastIndex((item) => item.kind !== 'user' && !isWorktreeFailure(item))
+  return items.filter((item, index): item is UserItem => {
+    const next = items[index + 1]
+    return index > last && item.kind === 'user' && next !== undefined && isWorktreeFailure(next)
+  })
+}
+
+// The prompt that failed moves to the project folder instead of showing twice.
+export const continueInProjectFolder = (threadId: string) => {
+  const thread = findThread(threadId)
+  if (!thread?.removedWorktree || isRunning(thread)) return
+  const index = thread.items.findLastIndex((item) => item.kind === 'user')
+  const last = thread.items[index]
+  if (last?.kind !== 'user') return
+  change(threadId, ({ removedWorktree: _gone, ...rest }) => ({
+    ...rest,
+    items: rest.items.filter((item, at) => at < index || (at > index && !isWorktreeFailure(item)))
+  }))
+  sendOrQueue(threadId, { text: last.text, images: last.images, ...worksForOf(thread.bot, last) })
 }
 
 // A finished turn's length and cost show on its "Worked for" line instead of a notice.

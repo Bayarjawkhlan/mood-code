@@ -103,6 +103,17 @@ export const createThreadWorktree = (
 
 const lastPart = (branch: string) => branch.split('/').at(-1) ?? branch
 
+// How `git/worktrees.rs` begins the error for a worktree whose folder is taken.
+const FOLDER_IS_TAKEN = 'A folder already exists at'
+
+const defaultStart = ({ branches, defaultBranch }: GitBranches) => {
+  if (defaultBranch === null) return null
+  const found =
+    branches.find(({ name, isRemote }) => !isRemote && name === defaultBranch) ??
+    branches.find(({ name, isRemote }) => isRemote && name.endsWith(`/${defaultBranch}`))
+  return found ? { base: defaultBranch, from: found.name } : null
+}
+
 // `worktreeCreate` only makes new branches, so the worktree starts on a stand-in and then switches to its own branch.
 // The stand-in has the same last part, so the folder is the one the agent's session knows.
 const checkOutAgain = async (project: Project, { base, branch }: RemovedWorktree) => {
@@ -112,31 +123,50 @@ const checkOutAgain = async (project: Project, { base, branch }: RemovedWorktree
     worktreeBranchPrefix,
     keepMainUpToDate
   } = useSettings.getState()
-  const create = (name: string, from: string, isNew = false) =>
+  const create = (name: string, from: string, isNew: boolean) =>
     ipc.worktreeCreate(project.path, project.id, name, from, {
       location,
       fromRemote: isNew && worktreeFromRemote,
       keepMainUpToDate: isNew && keepMainUpToDate,
       keepsLocal: true
     })
-  const { branches } = await ipc.gitBranches(project.path)
-  const kept = branches.find((candidate) => !candidate.isRemote && candidate.name === branch)
-  if (!kept) {
-    const notice = t`The worktree was removed and its branch ${branch} is gone. It is made again from ${base}.`
-    return { made: await create(branch, base, true), remadeAt: undefined, notice }
-  }
-  const madeFromCopy = async (name: string) => {
-    const made = await create(name, branch)
-    return {
-      made,
-      remadeAt: undefined,
-      notice: t`The worktree was removed. It is made again on the new branch ${name}, because ${branch} is checked out elsewhere.`
+  const otherName = () => worktreeSlug(lastPart(branch), newId())
+  // A folder left at the old path may hold somebody's files, so the worktree goes beside it.
+  const createBeside = async (group: string, from: string, isNew = false) => {
+    try {
+      return { made: await create(`${group}${lastPart(branch)}`, from, isNew), beside: '' }
+    } catch (error) {
+      if (!errorText(error).startsWith(FOLDER_IS_TAKEN)) throw error
+      const made = await create(`${group}${otherName()}`, from, isNew)
+      return { made, beside: ` ${t`Its old folder is still there, so it has a new one.`}` }
     }
   }
-  if (kept.worktreePath !== null)
-    return madeFromCopy(`${worktreeBranchPrefix.trim()}${worktreeSlug(lastPart(branch), newId())}`)
-  const standIn = `again-${newId().slice(0, 8)}/${lastPart(branch)}`
-  const made = await create(standIn, branch)
+  const listed = await ipc.gitBranches(project.path)
+  const kept = listed.branches.find((candidate) => !candidate.isRemote && candidate.name === branch)
+  if (!kept) {
+    const group = branch.slice(0, branch.length - lastPart(branch).length)
+    try {
+      const { made, beside } = await createBeside(group, base, true)
+      const notice = t`The worktree was removed and its branch ${branch} is gone. It is made again from ${base}.`
+      return { made, base, notice: notice + beside }
+    } catch (error) {
+      // The base can also be a commit, which no list of branches has, so it is tried first.
+      const start = listed.branches.some((candidate) => candidate.name === base) ? null : defaultStart(listed)
+      if (start === null || start.base === base) throw error
+      const { made, beside } = await createBeside(group, start.from, true)
+      const { from } = start
+      const notice = t`The worktree was removed, and its branch ${branch} and ${base} are gone. It is made again from the default branch ${from}.`
+      return { made, base: start.base, notice: notice + beside }
+    }
+  }
+  if (kept.worktreePath !== null) {
+    const made = await create(`${worktreeBranchPrefix.trim()}${otherName()}`, branch, false)
+    const { branch: name } = made
+    const notice = t`The worktree was removed. It is made again on the new branch ${name}, because ${branch} is checked out elsewhere.`
+    return { made, base, notice }
+  }
+  const { made, beside } = await createBeside(`again-${newId().slice(0, 8)}/`, branch)
+  const { branch: standIn } = made
   await ipc.gitCheckout(made.root, branch).catch(async (error: unknown) => {
     await ipc.worktreeRemove(project.path, made.root, standIn, branch, true).catch(() => undefined)
     throw error
@@ -145,11 +175,8 @@ const checkOutAgain = async (project: Project, { base, branch }: RemovedWorktree
   await ipc
     .worktreeRemove(project.path, '', standIn, branch, false)
     .catch((error: unknown) => console.error(`Could not delete the branch ${standIn}`, error))
-  return {
-    made: { ...made, branch },
-    remadeAt: kept.committedAt,
-    notice: t`The worktree was removed. It is made again from its branch ${branch}.`
-  }
+  const notice = t`The worktree was removed. It is made again from its branch ${branch}.`
+  return { made: { ...made, branch }, base, remadeAt: kept.committedAt, notice: notice + beside }
 }
 
 const restoring = new Map<string, Promise<{ path: string; notice: string }>>()
@@ -160,8 +187,8 @@ export const restoreWorktree = (threadId: string, project: Project, removed: Rem
   const running = restoring.get(key)
   if (running) return running
   const promise = checkOutAgain(project, removed)
-    .then(({ made, remadeAt, notice }) => {
-      const worktree = { base: removed.base, branch: made.branch, path: made.path, root: made.root, remadeAt }
+    .then(({ made, base, remadeAt, notice }) => {
+      const worktree = { base, branch: made.branch, path: made.path, root: made.root, remadeAt }
       const patch = { worktree, removedWorktree: undefined }
       useWorkspace.setState((state) => ({
         threads: state.threads.map((thread) =>

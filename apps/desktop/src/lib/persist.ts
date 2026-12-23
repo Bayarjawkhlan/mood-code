@@ -302,6 +302,7 @@ const parseItem = (raw: unknown): ChatItem | null => {
         tone: oneOf(raw.tone, ['info', 'error'], 'info'),
         ...(isRecord(raw.action) && raw.action.kind === 'runHere' && { action: { kind: 'runHere' } }),
         ...(isRecord(raw.action) && raw.action.kind === 'switchBack' && { action: { kind: 'switchBack' } }),
+        ...(isRecord(raw.action) && raw.action.kind === 'projectFolder' && { action: { kind: 'projectFolder' } }),
         ...(conflicts.length > 0 && { conflicts }),
         ...(typeof raw.root === 'string' && { root: raw.root })
       }

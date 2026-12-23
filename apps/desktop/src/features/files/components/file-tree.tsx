@@ -61,7 +61,7 @@ type TreeRowButtonProps = {
   isSticky?: boolean
   hasShadow?: boolean
   zIndex?: number
-  onClick: () => void
+  onClick: (event: MouseEvent) => void
 }
 
 const TreeRowButton = ({
@@ -498,12 +498,12 @@ export const FileTree = ({ root, name }: FileTreeProps) => {
   const select = (row: TreeRow, nextActivePath: string | null) =>
     setSelection({ path: row.entry.path, activePath: nextActivePath })
 
-  const handleRowClick = (row: TreeRow) => {
+  const handleRowClick = (row: TreeRow, isPreview: boolean) => {
     if (row.entry.isDir) {
       toggle(row.entry.path)
       select(row, activePath)
     } else {
-      openFile(row.entry.path)
+      openFile(row.entry.path, { isPreview })
       select(row, row.entry.path)
     }
   }
@@ -674,7 +674,7 @@ export const FileTree = ({ root, name }: FileTreeProps) => {
                   key={row.entry.path}
                   {...rowProps(row)}
                   top={topOf(index)}
-                  onClick={() => handleRowClick(row)}
+                  onClick={(event) => handleRowClick(row, event.detail < 2)}
                 />
               )
             })}

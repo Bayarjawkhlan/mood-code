@@ -350,6 +350,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'editorWordWrap':
     case 'editorBreadcrumbs':
     case 'editorStickyScroll':
+    case 'editorPreviewTabs':
     case 'formatOnSave':
     case 'trimTrailingSpaces':
     case 'finalNewline':

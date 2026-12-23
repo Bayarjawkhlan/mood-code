@@ -69,7 +69,7 @@ const FolderList = ({ start, root, path, onChosen }: FolderListProps) => {
     onChoose: () => {
       if (entry.isDir) setFolder(entry.path)
       else if (entry.path === path) focusDoc(path)
-      else openFile(entry.path)
+      else openFile(entry.path, { isPreview: true })
     }
   }))
   const folders = new Set(current?.entries.filter((entry) => entry.isDir).map((entry) => entry.path))

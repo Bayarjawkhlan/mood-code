@@ -10,7 +10,8 @@ import { draftOf, onEdit, onMove, onRename, openDrafts, positionOf, restoreDraft
 import type { Draft, Position } from './buffers'
 import { LARGE_TEXT, MAX_CLOSED_TABS, MAX_EDITOR_GROUPS, MAX_RECENT_FILES } from './constants'
 import { newGroupId, useEditor } from './store'
-import type { EditorTab } from './types'
+import { tidied } from './tabs'
+import type { ClosedTab, EditorTab } from './types'
 
 const WRITE_DELAY_MS = 1000
 
@@ -22,7 +23,7 @@ type Session = {
   isOpen: boolean
   focused: number
   groups: Array<SavedGroup>
-  closed: Array<EditorTab>
+  closed: Array<ClosedTab>
   recent: Array<string>
   encodings: Record<string, string>
   languages: Record<string, string>
@@ -33,7 +34,8 @@ const parseTab = (raw: unknown): EditorTab | null => {
   if (!isRecord(raw) || typeof raw.path !== 'string' || typeof raw.id !== 'string') return null
   const { id, path } = raw
   const name = baseName(path)
-  if (raw.kind === 'file') return { kind: 'file', id: path, path, name }
+  const marks = { ...(raw.isPreview === true && { isPreview: true }), ...(raw.isPinned === true && { isPinned: true }) }
+  if (raw.kind === 'file') return { kind: 'file', id: path, path, name, ...marks }
   if (raw.kind !== 'diff' || typeof raw.root !== 'string' || typeof raw.relativePath !== 'string') return null
   return {
     kind: 'diff',
@@ -44,8 +46,15 @@ const parseTab = (raw: unknown): EditorTab | null => {
     relativePath: raw.relativePath,
     mode: oneOf(raw.mode, ['split', 'inline'], 'split'),
     hideWhitespace: raw.hideWhitespace === true,
-    ...(typeof raw.originalPath === 'string' && { originalPath: raw.originalPath })
+    ...(typeof raw.originalPath === 'string' && { originalPath: raw.originalPath }),
+    ...marks
   }
+}
+
+// A plain tab is how it was written before the place was kept too.
+const parseClosed = (raw: unknown): ClosedTab | null => {
+  const tab = parseTab(isRecord(raw) && isRecord(raw.tab) ? raw.tab : raw)
+  return tab && { tab, index: numberOr(isRecord(raw) ? raw.index : null, Number.MAX_SAFE_INTEGER) }
 }
 
 const parsePair = (raw: unknown): [number, number] | null => {
@@ -64,8 +73,8 @@ const parsePosition = (raw: unknown): Position | null => {
 
 const parseGroup = (raw: unknown): SavedGroup | null => {
   if (!isRecord(raw)) return null
-  const tabs = parseList(raw.tabs, parseTab).filter(
-    (tab, index, all) => all.findIndex((other) => other.id === tab.id) === index
+  const tabs = tidied(
+    parseList(raw.tabs, parseTab).filter((tab, index, all) => all.findIndex((other) => other.id === tab.id) === index)
   )
   if (tabs.length === 0) return null
   const saved = isRecord(raw.positions) ? raw.positions : {}
@@ -91,7 +100,7 @@ export const parseSession = (raw: unknown): Session => {
     isOpen: saved.isOpen === true,
     focused: numberOr(saved.focused, 0),
     groups: parseList(saved.groups, parseGroup).slice(0, MAX_EDITOR_GROUPS),
-    closed: parseList(saved.closed, parseTab).slice(-MAX_CLOSED_TABS),
+    closed: parseList(saved.closed, parseClosed).slice(-MAX_CLOSED_TABS),
     recent: parseList(saved.recent, (path) => stringOr(path, null)).slice(0, MAX_RECENT_FILES),
     encodings: parseChoices(saved.encodings),
     languages: parseChoices(saved.languages),

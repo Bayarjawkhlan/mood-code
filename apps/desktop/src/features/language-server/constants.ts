@@ -5,6 +5,9 @@ export const SYNC_DELAY_MS = 250
 
 export const CLOSING_MS = 3000
 
+// Looking through files closes one and opens the next, and starting a server again takes seconds.
+export const RELEASE_MS = 30_000
+
 // tsserver, JDT LS and rust-analyzer load the whole project on the first request, which takes seconds on a large one.
 export const REQUEST_TIMEOUT_MS = 20_000
 

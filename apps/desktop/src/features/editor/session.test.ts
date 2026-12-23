@@ -44,6 +44,29 @@ describe('parseSession', () => {
     ])
   })
 
+  it('brings back preview and pinned tabs, and closed ones from before their place was kept', () => {
+    const { groups, closed } = parseSession({
+      groups: [
+        {
+          tabs: [
+            { ...file('/a'), isPreview: true },
+            { ...file('/b'), isPinned: true }
+          ],
+          activeId: '/a'
+        }
+      ],
+      closed: [file('/c'), { tab: { ...file('/d'), isPinned: true }, index: 2 }, { index: 1 }]
+    })
+    expect(groups[0]?.tabs).toEqual([
+      { kind: 'file', id: '/b', path: '/b', name: 'b', isPinned: true },
+      { kind: 'file', id: '/a', path: '/a', name: 'a', isPreview: true }
+    ])
+    expect(closed).toEqual([
+      { tab: { kind: 'file', id: '/c', path: '/c', name: 'c' }, index: Number.MAX_SAFE_INTEGER },
+      { tab: { kind: 'file', id: '/d', path: '/d', name: 'd', isPinned: true }, index: 2 }
+    ])
+  })
+
   it('opens no more groups than the editor has', () => {
     const groups = ['/a', '/b', '/c'].map((path) => ({ tabs: [file(path)], activeId: path }))
     expect(parseSession({ groups }).groups).toHaveLength(2)

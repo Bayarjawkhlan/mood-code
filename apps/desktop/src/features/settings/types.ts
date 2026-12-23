@@ -173,6 +173,7 @@ export type Settings = {
   editorWordWrap: boolean
   editorBreadcrumbs: boolean
   editorStickyScroll: boolean
+  editorPreviewTabs: boolean
   formatOnSave: boolean
   editorIndent: (typeof EDITOR_INDENT_OPTIONS)[number]['id']
   trimTrailingSpaces: boolean

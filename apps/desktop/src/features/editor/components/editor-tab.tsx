@@ -3,11 +3,12 @@ import type { MouseEvent, PointerEvent } from 'react'
 import { FileIcon } from '@/features/files/components/file-icon'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { cn } from '@/lib/utils'
-import { XIcon } from 'lucide-react'
+import { PinIcon, XIcon } from 'lucide-react'
 import { useEditor } from '../store'
 import { startTabDrag } from '../tab-drag'
+import { isPinned, isPreview } from '../tabs'
 import type { EditorTab as EditorTabData } from '../types'
-import { closeTab, tabLabel, tabTooltip } from '../utils'
+import { closeTab, tabLabel, tabTooltip, togglePinned } from '../utils'
 import { TabContextMenu } from './tab-context-menu'
 
 type EditorTabProps = { groupId: string; tab: EditorTabData; isActive: boolean; isGroupFocused: boolean }
@@ -18,8 +19,10 @@ export const EditorTab = ({ groupId, tab, isActive, isGroupFocused }: EditorTabP
   const isWaiting = useEditor((state) => state.diskChanges[tab.id] !== undefined)
   const isDragged = useEditor((state) => state.drag?.from.groupId === groupId && state.drag.from.tabId === tab.id)
   const setActive = useEditor((state) => state.setActive)
+  const keepTab = useEditor((state) => state.keepTab)
 
   const ref = { groupId, tabId: tab.id }
+  const hasPin = isPinned(tab)
 
   // Control-click is the context menu on macOS, so it neither activates nor drags.
   const handlePointerDown = (event: PointerEvent) => {
@@ -31,11 +34,12 @@ export const EditorTab = ({ groupId, tab, isActive, isGroupFocused }: EditorTabP
   const handleMouseDown = (event: MouseEvent) => {
     if (event.button !== 1) return
     event.preventDefault()
-    closeTab(ref)
+    if (!hasPin) closeTab(ref)
   }
 
   const isMarked = isDirty || isWaiting
   const label = tabLabel(tab)
+  const Icon = hasPin ? PinIcon : XIcon
   return (
     <TabContextMenu groupId={groupId} tab={tab}>
       <div
@@ -54,19 +58,23 @@ export const EditorTab = ({ groupId, tab, isActive, isGroupFocused }: EditorTabP
           type='button'
           className='flex items-center gap-1.5 whitespace-nowrap'
           onClick={() => setActive(groupId, tab.id)}
+          onDoubleClick={() => keepTab(ref)}
         >
           <FileIcon name={tab.name} className='size-3.5' />
-          {label}
+          <span className={cn(isPreview(tab) && 'italic')}>{label}</span>
         </button>
-        <IconTooltip label={t`Close tab`} command='editor.closeTab'>
+        <IconTooltip
+          label={hasPin ? t`Unpin tab` : t`Close tab`}
+          command={hasPin ? 'editor.togglePinned' : 'editor.closeTab'}
+        >
           <button
             type='button'
-            aria-label={t`Close ${label}`}
+            aria-label={hasPin ? t`Unpin ${label}` : t`Close ${label}`}
             onPointerDown={(event) => event.stopPropagation()}
-            onClick={() => closeTab(ref)}
+            onClick={() => (hasPin ? togglePinned(tab, ref) : closeTab(ref))}
             className={cn(
               'flex size-5 items-center justify-center rounded hover:bg-accent',
-              !isActive && !isMarked && 'invisible group-hover/tab:visible'
+              !isActive && !isMarked && !hasPin && 'invisible group-hover/tab:visible'
             )}
           >
             {isMarked ? (
@@ -77,7 +85,7 @@ export const EditorTab = ({ groupId, tab, isActive, isGroupFocused }: EditorTabP
                 )}
               />
             ) : null}
-            <XIcon className={cn('size-3', isMarked && 'hidden group-hover/tab:block')} />
+            <Icon className={cn('size-3', isMarked && 'hidden group-hover/tab:block')} />
           </button>
         </IconTooltip>
       </div>

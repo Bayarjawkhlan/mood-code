@@ -195,8 +195,8 @@ export const stopCheck = (root: string) => {
 
 export const relativeName = (root: string, path: string) => (isInside(root, path) ? relativeTo(root, path) : path)
 
-export const openProblem = (path: string, { line, column, length }: Problem) =>
-  revealInFile(path, { line, column, length })
+export const openProblem = (path: string, { line, column, length }: Problem, isPreview: boolean) =>
+  revealInFile(path, { line, column, length }, { isPreview })
 
 export const fixWithAgent = ({ root, project }: ActiveLocation, files: ReadonlyArray<ProblemFile>) => {
   const worktree = useWorkspace.getState().threads.find((thread) => thread.worktree?.path === root)?.worktree

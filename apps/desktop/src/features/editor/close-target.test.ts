@@ -17,6 +17,13 @@ describe('closeTarget', () => {
     expect(closeTarget(groups, 'right', false)).toEqual({ kind: 'tab', ref: { groupId: 'right', tabId: '/c' } })
   })
 
+  it('leaves a pinned tab for one that is not pinned', () => {
+    const pinned = { ...tab('/a'), isPinned: true }
+    const mixed = { ...group('left', ['/b', '/c']), tabs: [pinned, tab('/b'), tab('/c')], activeId: '/a' }
+    expect(closeTarget([mixed], 'left', true)).toEqual({ kind: 'leave', to: { groupId: 'left', tabId: '/b' } })
+    expect(closeTarget([{ ...mixed, tabs: [pinned] }], 'left', true)).toBeNull()
+  })
+
   it('closes an empty focused group while another group has tabs', () => {
     expect(closeTarget([group('left', []), group('right', ['/c'])], 'left', true)).toEqual({
       kind: 'group',

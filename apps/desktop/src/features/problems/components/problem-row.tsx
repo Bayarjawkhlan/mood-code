@@ -13,7 +13,7 @@ type ProblemRowProps = {
   row: Row
   folder: string
   isActive: boolean
-  onOpen: () => void
+  onOpen: (isPreview: boolean) => void
   // Null where no thread can be started.
   onFix: (() => void) | null
   style: CSSProperties
@@ -47,7 +47,7 @@ export const ProblemRow = ({ id, row, folder, isActive, onOpen, onFix, style }: 
       aria-selected={isActive}
       aria-expanded={isFile ? !row.isCollapsed : undefined}
       title={title}
-      onClick={onOpen}
+      onClick={(event) => onOpen(event.detail < 2)}
       style={{ ...style, height: ROW_HEIGHT }}
       className={cn(
         'group absolute inset-x-0 flex cursor-default items-center gap-1.5 pr-2 text-[13px] hover:bg-sidebar-accent',

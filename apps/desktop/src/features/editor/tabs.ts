@@ -1,0 +1,64 @@
+import type { EditorGroup, EditorTab } from './types'
+
+export const isPreview = (tab: EditorTab) => tab.isPreview === true
+
+export const isPinned = (tab: EditorTab) => tab.isPinned === true
+
+const pinnedCount = (tabs: ReadonlyArray<EditorTab>) => tabs.filter(isPinned).length
+
+const clamp = (value: number, low: number, high: number) => Math.min(Math.max(value, low), high)
+
+export const asKept = (tab: EditorTab): EditorTab => {
+  if (!isPreview(tab)) return tab
+  const { isPreview: _was, ...rest } = tab
+  return rest
+}
+
+export const asUnpinned = (tab: EditorTab): EditorTab => {
+  if (!isPinned(tab)) return tab
+  const { isPinned: _was, ...rest } = tab
+  return rest
+}
+
+// Pinned tabs stay left of the others.
+const insert = (tabs: ReadonlyArray<EditorTab>, tab: EditorTab, index: number) => {
+  const pinned = pinnedCount(tabs)
+  const at = isPinned(tab) ? clamp(index, 0, pinned) : clamp(index, pinned, tabs.length)
+  return [...tabs.slice(0, at), tab, ...tabs.slice(at)]
+}
+
+type Placing = { index?: number; canReplace: (tab: EditorTab) => boolean }
+
+// Opens a tab in a group, or brings it to the front. A preview takes the place of the one before it.
+export const placed = (group: EditorGroup, tab: EditorTab, { index, canReplace }: Placing): EditorGroup => {
+  const there = group.tabs.find((item) => item.id === tab.id)
+  if (there) {
+    const tabs = isPreview(tab) ? group.tabs : group.tabs.map((item) => (item === there ? asKept(item) : item))
+    return { ...group, tabs, activeId: tab.id }
+  }
+  if (!isPreview(tab)) {
+    return { ...group, tabs: insert(group.tabs, tab, index ?? group.tabs.length), activeId: tab.id }
+  }
+  const before = group.tabs.findIndex(isPreview)
+  const shown = group.tabs[before]
+  if (shown && canReplace(shown)) return { ...group, tabs: group.tabs.with(before, tab), activeId: tab.id }
+  const tabs = group.tabs.map(asKept)
+  return { ...group, tabs: insert(tabs, tab, index ?? tabs.length), activeId: tab.id }
+}
+
+export const withPin = (group: EditorGroup, tabId: string, isOn: boolean): EditorGroup => {
+  const tab = group.tabs.find((item) => item.id === tabId)
+  if (!tab || isPinned(tab) === isOn) return group
+  const others = group.tabs.filter((item) => item !== tab)
+  const next = isOn ? { ...asKept(tab), isPinned: true } : asUnpinned(tab)
+  return { ...group, tabs: insert(others, next, pinnedCount(others)) }
+}
+
+export const firstUnpinned = (tabs: ReadonlyArray<EditorTab>) => tabs.find((tab) => !isPinned(tab)) ?? null
+
+// What was read from a file may break the rules the store keeps.
+export const tidied = (tabs: ReadonlyArray<EditorTab>): Array<EditorTab> => {
+  const first = tabs.find((tab) => isPreview(tab) && !isPinned(tab))
+  const valid = tabs.map((tab) => (tab === first ? tab : asKept(tab)))
+  return [...valid.filter(isPinned), ...valid.filter((tab) => !isPinned(tab))]
+}

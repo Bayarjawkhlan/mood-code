@@ -16,6 +16,7 @@ import type { LintDiagnostic, LspEvent, LspServerInfo } from '@/lib/ipc'
 import {
   CLOSING_MS,
   LANGUAGE_PLUGINS,
+  RELEASE_MS,
   REQUEST_CANCELLED,
   REQUEST_TIMEOUT_MS,
   SAVE_LINTERS,
@@ -518,6 +519,18 @@ const isServerInUse = (connection: Connection) =>
     (tracked) => tracked.root === connection.root && tracked.servers.includes(connection.server)
   )
 
+const releases = new Map<string, ReturnType<typeof setTimeout>>()
+
+const releaseSoon = (connection: Connection) => {
+  const key = connectionKey(connection.server, connection.root)
+  clearTimeout(releases.get(key))
+  const release = () => {
+    releases.delete(key)
+    if (connections.get(key) === connection && !isServerInUse(connection)) stopServer(key, true)
+  }
+  releases.set(key, setTimeout(release, RELEASE_MS))
+}
+
 const scheduleSync = (connection: Connection) => {
   clearTimeout(connection.syncTimer)
   connection.syncTimer = setTimeout(() => connection.client?.sync(), SYNC_DELAY_MS)
@@ -611,7 +624,7 @@ export const closeDocument = (path: string) => {
   if (diagnostics.delete(path)) notifyDiagnostics(path)
   for (const connection of connectionsOf(tracked)) {
     connection.workspace?.remove(path)
-    if (!isServerInUse(connection)) stopServer(connectionKey(connection.server, connection.root), true)
+    if (!isServerInUse(connection)) releaseSoon(connection)
   }
 }
 

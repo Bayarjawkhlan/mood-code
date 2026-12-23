@@ -63,10 +63,10 @@ export const SearchResults = ({ root }: { root: string }) => {
     else setCollapsed(next)
   }
 
-  const handleOpen = (row: Row) => {
+  const handleOpen = (row: Row, isPreview = true) => {
     setActiveId(row.id)
-    if (row.kind === 'match' && places) revealMatch(row.file.path, row.match)
-    else if (row.kind === 'match') openMatch(root, row.file.path, row.match)
+    if (row.kind === 'match' && places) revealMatch(row.file.path, row.match, isPreview)
+    else if (row.kind === 'match') openMatch(root, row.file.path, row.match, isPreview)
     else if (row.kind === 'file' && showReplace) setReviewing(row.file.path)
     else handleToggle(row)
   }
@@ -186,7 +186,7 @@ export const SearchResults = ({ root }: { root: string }) => {
                     ? tickedIn(row.file, ticks)
                     : matchesIn(filesOf(row), ticks)
               }
-              onOpen={() => handleOpen(row)}
+              onOpen={(isPreview) => handleOpen(row, isPreview)}
               onToggle={() => handleToggle(row)}
               onTick={(isOn) => handleTick(row, isOn)}
               canReplace={canReplace}

@@ -11,7 +11,7 @@ import type { ChangeGroup, ChangedFile } from '../types'
 type ChangeRowProps = {
   file: ChangedFile
   group: ChangeGroup
-  onOpen: () => void
+  onOpen: (isPreview: boolean) => void
   onStage: () => void
   onUnstage: () => void
   onDiscard: () => void
@@ -28,7 +28,7 @@ export const ChangeRow = ({ file, group, onOpen, onStage, onUnstage, onDiscard }
       <button
         type='button'
         title={t`${path} (open diff)`}
-        onClick={onOpen}
+        onClick={(event) => onOpen(event.detail < 2)}
         className='flex h-full min-w-0 flex-1 items-center gap-1.5 rounded pl-1 text-left text-xs focus-ring'
       >
         <FileIcon name={name} className='size-3.5' />

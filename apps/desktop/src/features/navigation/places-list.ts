@@ -45,11 +45,15 @@ const readPlaces = (targets: ReadonlyArray<DefinitionTarget>) => {
 }
 
 const openTarget = ({ path, range: { start, end } }: DefinitionTarget) =>
-  revealInFile(path, {
-    line: start.line + 1,
-    column: start.character,
-    length: start.line === end.line ? end.character - start.character : 0
-  })
+  revealInFile(
+    path,
+    {
+      line: start.line + 1,
+      column: start.character,
+      length: start.line === end.line ? end.character - start.character : 0
+    },
+    { isPreview: true }
+  )
 
 const nothingFound = (kind: PlacesKind) => {
   switch (kind) {

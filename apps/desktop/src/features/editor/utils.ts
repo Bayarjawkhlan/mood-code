@@ -27,6 +27,7 @@ import { findNext, findPrevious, openFind } from './find'
 import { useStatus } from './status'
 import type { StatusMenu } from './status'
 import { groupOf, newGroupId, useEditor } from './store'
+import { isPinned } from './tabs'
 import type { CloseRequest, EditorTab, TabRef } from './types'
 import { viewOf } from './view'
 
@@ -150,14 +151,19 @@ export const saveTabs = async (tabs: ReadonlyArray<EditorTab>) => {
 }
 
 export const closeOthers = (ref: TabRef) =>
-  requestClose(refsOf(ref.groupId, groupOf(ref.groupId)?.tabs.filter((tab) => tab.id !== ref.tabId) ?? []))
+  requestClose(
+    refsOf(ref.groupId, groupOf(ref.groupId)?.tabs.filter((tab) => tab.id !== ref.tabId && !isPinned(tab)) ?? [])
+  )
 
 export const closeSaved = (groupId: string) => {
   const { dirty } = useEditor.getState()
-  requestClose(refsOf(groupId, groupOf(groupId)?.tabs.filter((tab) => !dirty[tab.id]) ?? []))
+  requestClose(refsOf(groupId, groupOf(groupId)?.tabs.filter((tab) => !dirty[tab.id] && !isPinned(tab)) ?? []))
 }
 
-export const closeAll = (groupId: string) => requestClose(refsOf(groupId, groupOf(groupId)?.tabs ?? []))
+export const closeAll = (groupId: string) =>
+  requestClose(refsOf(groupId, groupOf(groupId)?.tabs.filter((tab) => !isPinned(tab)) ?? []))
+
+export const togglePinned = (tab: EditorTab, ref: TabRef) => useEditor.getState().setPinned(ref, !isPinned(tab))
 
 export const copyPath = (tab: EditorTab) => void copyToClipboard(tab.path, t`Path`)
 
@@ -232,6 +238,9 @@ const closeInEditor = () => {
   switch (target.kind) {
     case 'tab':
       closeTab(target.ref)
+      return
+    case 'leave':
+      useEditor.getState().setActive(target.to.groupId, target.to.tabId)
       return
     case 'group':
       closeGroup(target.groupId)
@@ -326,6 +335,10 @@ registerCommands([
   // ⌘R U and ⌘R W join these once two-step keys exist.
   tabCommand('editor.closeSaved', msg`Close saved tabs`, 'Meta+KeyR KeyU', (_tab, ref) => closeSaved(ref.groupId)),
   tabCommand('editor.closeAll', msg`Close all tabs`, 'Meta+KeyR KeyW', (_tab, ref) => closeAll(ref.groupId)),
+  tabCommand('editor.togglePinned', msg`Pin or unpin tab`, 'Meta+KeyR KeyP', togglePinned),
+  tabCommand('editor.keepTab', msg`Keep the preview tab open`, 'Meta+KeyR Enter', (_tab, ref) =>
+    useEditor.getState().keepTab(ref)
+  ),
   tabCommand('editor.copyPath', msg`Copy path`, 'Alt+Meta+KeyC', copyPath),
   tabCommand('editor.copyRelativePath', msg`Copy relative path`, 'Alt+Shift+Meta+KeyC', copyRelativePath),
   tabCommand('editor.revealInFinder', msg`Reveal in Finder`, 'Alt+Meta+KeyR', revealTab),

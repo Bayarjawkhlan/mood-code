@@ -94,10 +94,26 @@ const drafts = new Map<string, Draft>()
 // Cursors, folds and scroll from before a restart, taken when the file opens in that group.
 const positions = new Map<string, Position>()
 
+// Where a closed file was left, for when it opens again.
+const left = new Map<string, Position>()
+
+const MAX_LEFT = 200
+
+const rememberLeft = (docId: string, groupId: string) => {
+  const position = positionOf(groupId, docId)
+  if (!position) return
+  left.delete(docId)
+  left.set(docId, position)
+  const oldest = left.keys().next().value
+  if (left.size > MAX_LEFT && oldest !== undefined) left.delete(oldest)
+}
+
 // The editors Peek opens under a line are groups of their own, with the file each shows. The store never lists them.
 const peeks = new Map<string, string>()
 
-const peekGroup = (id: number) => `peek-${id}`
+const PEEK = 'peek-'
+
+const peekGroup = (id: number) => `${PEEK}${id}`
 
 const positionKey = (groupId: string, docId: string) => `${groupId} ${docId}`
 
@@ -749,11 +765,15 @@ export const toggleComparing = (docId: string) => {
 }
 
 const revealRange = (path: string, { start, end }: LspRange) =>
-  revealInFile(path, {
-    line: start.line + 1,
-    column: start.character,
-    length: end.line === start.line ? Math.max(end.character - start.character, 0) : 0
-  })
+  revealInFile(
+    path,
+    {
+      line: start.line + 1,
+      column: start.character,
+      length: end.line === start.line ? Math.max(end.character - start.character, 0) : 0
+    },
+    { isPreview: true }
+  )
 
 // A library's own files (node_modules, TypeScript's lib.*.d.ts) open from Go to Definition for reading only.
 const isReadOnlyPath = (path: string) =>
@@ -878,7 +898,7 @@ export const loadBuffer = async (path: string, groupId: string, fontSize: number
     selection: source?.selection,
     extensions: baseExtensions(path, buffer.isReadOnly, fontSize, wrap && !isLarge(path))
   })
-  const position = positions.get(positionKey(groupId, path))
+  const position = positions.get(positionKey(groupId, path)) ?? (source ? undefined : left.get(path))
   positions.delete(positionKey(groupId, path))
   const slot: Slot = {
     state: position ? movedTo(state, position) : state,
@@ -1036,8 +1056,8 @@ export const goToLine = (path: string, groupId: string, line: number, column: nu
   if (view) applyReveal(view, { line, column: column - 1, length: 0 })
 }
 
-export const revealInFile = (path: string, reveal: EditorReveal) => {
-  useEditor.getState().openFile(path)
+export const revealInFile = (path: string, reveal: EditorReveal, options?: { isPreview?: boolean }) => {
+  useEditor.getState().openFile(path, options)
   const view = buffers.get(path)?.slots.get(useEditor.getState().focusedGroupId)?.view
   if (view) applyReveal(view, reveal)
   else pendingReveal = { ...reveal, path }
@@ -1172,6 +1192,7 @@ const dropUnowned = () => {
   for (const [path, buffer] of buffers) {
     const groupIds = owners.get(path)
     if (!groupIds) {
+      for (const groupId of buffer.slots.keys()) if (!groupId.startsWith(PEEK)) rememberLeft(path, groupId)
       buffers.delete(path)
       closeDocument(path)
     } else {

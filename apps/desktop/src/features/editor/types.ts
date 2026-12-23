@@ -1,9 +1,15 @@
 import type { Box, DropSide } from '@/lib/drop-zones'
 
-type FileTab = { kind: 'file'; id: string; path: string; name: string }
+type TabMarks = {
+  // Opened by one click; the next file opened that way takes its place. At most one in a group, and never unsaved.
+  isPreview?: boolean
+  isPinned?: boolean
+}
+
+type FileTab = TabMarks & { kind: 'file'; id: string; path: string; name: string }
 
 // `mode` and `hideWhitespace` start from Settings → Editor when the tab opens, then belong to the tab.
-export type DiffTab = {
+export type DiffTab = TabMarks & {
   kind: 'diff'
   id: string
   path: string
@@ -17,6 +23,8 @@ export type DiffTab = {
 }
 
 export type EditorTab = FileTab | DiffTab
+
+export type ClosedTab = { tab: EditorTab; index: number }
 
 export type DiffMode = 'split' | 'inline'
 

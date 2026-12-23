@@ -69,6 +69,7 @@ export const DEFAULT_SETTINGS: Settings = {
   editorWordWrap: false,
   editorBreadcrumbs: true,
   editorStickyScroll: true,
+  editorPreviewTabs: true,
   formatOnSave: true,
   editorIndent: 'space-2',
   trimTrailingSpaces: false,

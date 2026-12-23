@@ -844,6 +844,11 @@ export const SETTINGS_SECTIONS = [
         description: msg`The first lines of the class and function you are in stay at the top while you scroll, at most five.`
       },
       {
+        field: 'editorPreviewTabs',
+        title: msg`Preview tabs`,
+        description: msg`A file you open with one click shows in a tab the next one takes over. It stays when you edit it, or double-click the file or its tab.`
+      },
+      {
         field: 'formatOnSave',
         title: msg`Format on save`,
         description: msg`Format a file each time you save it. Each language plugin on the Plugins page picks its formatter.`
@@ -885,7 +890,7 @@ export const SETTINGS_SECTIONS = [
       }
     ],
     component: 'editor',
-    keywords: msg`font size wrap breadcrumbs sticky scroll outline indent tabs spaces editorconfig trailing whitespace final newline auto save autosave format language server lsp typescript javascript hover errors diagnostics definition tsserver node ide sidebar left right side`
+    keywords: msg`font size wrap breadcrumbs sticky scroll outline preview tabs indent tabs spaces editorconfig trailing whitespace final newline auto save autosave format language server lsp typescript javascript hover errors diagnostics definition tsserver node ide sidebar left right side`
   },
   {
     id: 'diffs',

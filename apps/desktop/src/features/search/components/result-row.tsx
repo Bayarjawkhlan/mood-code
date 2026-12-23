@@ -21,7 +21,7 @@ type ResultRowProps = {
   // Null while only finding: no ticks and no replace buttons then.
   tick: TickState | null
   ticked: number
-  onOpen: () => void
+  onOpen: (isPreview: boolean) => void
   onToggle: () => void
   onTick: (isOn: boolean) => void
   canReplace: boolean
@@ -188,7 +188,7 @@ export const ResultRow = ({
       aria-expanded={isGroup ? !row.isCollapsed : undefined}
       aria-checked={tick === null ? undefined : tick === 'some' ? 'mixed' : tick === 'on'}
       title={title}
-      onClick={onOpen}
+      onClick={(event) => onOpen(event.detail < 2)}
       style={{ ...style, height: ROW_HEIGHT, paddingLeft: 4 + row.depth * INDENT + (isGroup ? 0 : 6) }}
       className={cn(
         'group absolute inset-x-0 flex cursor-default items-center gap-1 pr-2 text-[13px] hover:bg-sidebar-accent',

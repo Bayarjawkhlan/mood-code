@@ -77,7 +77,7 @@ export const ChangesList = ({ root }: { root: string }) => {
                   key={`${group}:${file.path}`}
                   file={file}
                   group={group}
-                  onOpen={() => openDiff(root, file.path)}
+                  onOpen={(isPreview) => openDiff(root, file.path, { isPreview })}
                   onStage={() => void stagePaths(root, [file.path])}
                   onUnstage={() => void unstagePaths(root, [file.path])}
                   onDiscard={() => setDiscarding(file)}

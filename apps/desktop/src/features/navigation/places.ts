@@ -33,7 +33,7 @@ const go = (step: 1 | -1) => {
   if (!next || !place) return
   history = next
   setHeading(place)
-  revealInFile(place.path, { line: place.line, column: place.column, length: 0 })
+  revealInFile(place.path, { line: place.line, column: place.column, length: 0 }, { isPreview: true })
 }
 
 onCursor((place) => {

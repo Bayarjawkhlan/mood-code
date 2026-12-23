@@ -33,10 +33,10 @@ export const ProblemList = ({ root, files, onFix }: ProblemListProps) => {
     setCollapsed(next)
   }
 
-  const handleOpen = (row: Row) => {
+  const handleOpen = (row: Row, isPreview = true) => {
     setActiveId(row.id)
     if (row.kind === 'file') handleToggle(row.file.path)
-    else openProblem(row.file.path, row.problem)
+    else openProblem(row.file.path, row.problem, isPreview)
   }
 
   const moveTo = (index: number) => {
@@ -116,7 +116,7 @@ export const ProblemList = ({ root, files, onFix }: ProblemListProps) => {
               row={row}
               folder={row.kind === 'file' ? relativeFolder(root, row.file.path) : ''}
               isActive={index === activeIndex}
-              onOpen={() => handleOpen(row)}
+              onOpen={(isPreview) => handleOpen(row, isPreview)}
               onFix={onFix ? () => onFix([row.file]) : null}
               style={{ top: index * ROW_HEIGHT }}
             />

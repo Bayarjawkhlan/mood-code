@@ -4,7 +4,7 @@ import type { ThreadGrouping } from '@/features/settings/types'
 import type { MadeWorktree, Project, Thread } from '@/features/workspace/types'
 import { isMade } from '@/features/worktrees/targets'
 
-type ThreadRow = { thread: Thread; depth: number }
+export type ThreadRow = { thread: Thread; depth: number }
 
 // `worktree` null is the project's own folder.
 export type BranchNode = {
@@ -16,22 +16,23 @@ export type BranchNode = {
 
 export type RailNode = ({ kind: 'thread' } & ThreadRow) | BranchNode
 
-const HOME = ''
+export const HOME = ''
 
 // `<project key>/<worktree folder>`; nothing after the slash is the project's own folder.
-const branchKey = (groupKey: string, path: string | null) => `${groupKey}/${path ?? HOME}`
+export const branchKey = (groupKey: string, path: string | null) => `${groupKey}/${path ?? HOME}`
 
-// Null when the thread shares its folder with no row: no checkout yet, another machine, or a folder of its own.
-const checkoutOf = (thread: Thread, project: Project, worktrees: ReadonlyMap<string, MadeWorktree>) => {
+// Null when the thread shares its folder with no row: no checkout yet or anymore, another machine, or its own folder.
+export const checkoutOf = (thread: Thread, project: Project, worktrees: ReadonlyMap<string, MadeWorktree>) => {
   if (thread.runsOn !== undefined) return null
   if (thread.cwd !== undefined) {
     if (thread.cwd === project.path) return HOME
     return worktrees.has(thread.cwd) ? thread.cwd : null
   }
-  return thread.worktree ? thread.worktree.path : HOME
+  if (thread.worktree) return thread.worktree.path
+  return thread.removedWorktree ? null : HOME
 }
 
-const madeWorktrees = (threads: ReadonlyArray<Thread>) => {
+export const madeWorktrees = (threads: ReadonlyArray<Thread>) => {
   const byPath = new Map<string, MadeWorktree>()
   for (const { worktree } of threads) {
     if (isMade(worktree) && !byPath.has(worktree.path)) byPath.set(worktree.path, worktree)

@@ -16,11 +16,12 @@ import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, Thread } from '@/features/workspace/types'
-import type { WorktreeEntry, WorktreeState } from '@/lib/ipc'
+import type { WorktreeState } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { GitMergeIcon } from 'lucide-react'
 import { useWorktreeDialog } from '../store'
 import { threadsOn, worktreeTarget } from '../targets'
+import type { UnusedWorktree } from '../types'
 import {
   deleteListedWorktree,
   deleteThreadWorktree,
@@ -226,7 +227,7 @@ const DeleteThreadWorktreeDialog = ({ thread, onClose }: DialogProps) => {
   )
 }
 
-type DeleteUnusedDialogProps = { project: Project; entry: WorktreeEntry; onClose: () => void }
+type DeleteUnusedDialogProps = { project: Project; entry: UnusedWorktree; onClose: () => void }
 
 const DeleteUnusedDialog = ({ project, entry, onClose }: DeleteUnusedDialogProps) => (
   <DeleteDialog

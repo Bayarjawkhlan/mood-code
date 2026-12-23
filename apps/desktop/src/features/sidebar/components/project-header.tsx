@@ -33,7 +33,8 @@ import {
   XIcon
 } from 'lucide-react'
 import type { RailGroup } from '../groups'
-import { isAfterProjectDrag, projectNeighbour, startProjectDrag, stepProject } from '../project-place'
+import { isAfterPlaceDrag } from '../place-drag'
+import { projectNeighbour, startProjectDrag, stepProject } from '../project-place'
 import { useRail } from '../store'
 import { hideProject, setProjectHidden } from '../utils'
 import { CONTEXT_PARTS, DROPDOWN_PARTS } from './menu-parts'
@@ -62,7 +63,7 @@ export const ProjectHeader = ({ group, isCollapsed }: ProjectHeaderProps) => {
         aria-expanded={!isCollapsed}
         aria-label={name}
         onClick={() => {
-          if (!isAfterProjectDrag()) toggleProject(group.key)
+          if (!isAfterPlaceDrag()) toggleProject(group.key)
         }}
         className='absolute inset-0 rounded-[3px] outline-none focus-visible:ring-1 focus-visible:ring-ring'
       />

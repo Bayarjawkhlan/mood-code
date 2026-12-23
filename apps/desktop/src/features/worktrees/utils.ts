@@ -5,6 +5,7 @@ import { startCommit } from '@/features/git/utils'
 import { isHeldByJob } from '@/features/jobs/store'
 import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
+import { useRail } from '@/features/sidebar/store'
 import { commandInput, openCommandTab } from '@/features/terminal/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { Project, Thread, ThreadWorktree } from '@/features/workspace/types'
@@ -17,7 +18,7 @@ import { worktreeSlug } from './names'
 import { holdTurnsWhile, isBeingRemoved, removalOf } from './removal'
 import { useWorktreeDialog } from './store'
 import { threadsOn, worksIn, worktreeTarget } from './targets'
-import type { WorkspaceChoice } from './types'
+import type { UnusedWorktree, WorkspaceChoice } from './types'
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -289,11 +290,12 @@ const threadOfWorktree = (threads: Array<Thread>, path: string) =>
 export const isStaleWorktree = (entry: WorktreeEntry, threads: Array<Thread>) =>
   entry.missing || threadOfWorktree(threads, entry.path) === null
 
-export const deleteListedWorktree = async (project: Project, entry: WorktreeEntry, force: boolean) => {
+export const deleteListedWorktree = async (project: Project, entry: UnusedWorktree, force: boolean) => {
   const thread = threadOfWorktree(useWorkspace.getState().threads, entry.path)
   if (thread) return deleteThreadWorktree(thread.id, force)
   try {
     await ipc.worktreeRemove(project.path, entry.path, entry.branch, null, force)
+    useRail.getState().dropWorktreePin(entry.path)
     toast.success(t`Worktree deleted`)
     return true
   } catch (error) {
@@ -309,6 +311,7 @@ export const localProjectOf = (thread: Thread) => {
 
 // Every thread that worked in a worktree that is gone moves to the project folder, and so does a view on it.
 const forgetWorktree = async (target: string) => {
+  useRail.getState().dropWorktreePin(target)
   const pruned: Array<Promise<void>> = []
   for (const thread of useWorkspace.getState().threads) {
     const project = localProjectOf(thread)

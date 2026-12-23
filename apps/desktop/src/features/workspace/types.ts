@@ -67,6 +67,8 @@ export type Project = {
 // `path` and `root` stay null until the thread's first send creates the worktree.
 export type ThreadWorktree = { base: string; branch: string; path: string | null; root: string | null }
 
+export type RemovedWorktree = Pick<ThreadWorktree, 'base' | 'branch'>
+
 export type MadeWorktree = ThreadWorktree & { path: string }
 
 export type PromptImage = { name: string; mediaType: string; dataBase64: string }
@@ -347,6 +349,8 @@ export type Thread = {
   computeThreads?: Record<string, string>
   // Set on a thread that works in its own git worktree of the project instead of the project folder.
   worktree?: ThreadWorktree
+  // Where it worked until a cleanup removed the worktree; its next turn makes it again. Never beside `worktree`.
+  removedWorktree?: RemovedWorktree
   parent?: ThreadParent
   // False when a sub-thread's result must not start a turn here; missing is on.
   wakeOnResults?: false
@@ -381,8 +385,6 @@ export type ActiveLocation = {
 }
 
 export type ThreadBucket = 'active' | 'snoozed' | 'settled' | 'archived'
-
-export type ParkedBucket = Extract<ThreadBucket, 'snoozed' | 'settled'>
 
 export type ProjectChoice = ProjectId | typeof NO_PROJECT
 

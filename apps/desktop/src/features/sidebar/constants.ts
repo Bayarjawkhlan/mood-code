@@ -40,7 +40,9 @@ type NavItem = {
 export const ALL_PROJECTS_VALUE = 'all projects'
 export const NO_PROJECT_VALUE = 'no project'
 
-export const PARKED_PAGE_SIZE = 10
+export const SNOOZED_PAGE_SIZE = 10
+
+export const SETTLED_ROWS = { shown: 5, spare: 5 } as const
 
 export const ROW_ITEM_LABELS: Record<RowSlot, { label: MessageDescriptor; icon: LucideIcon }> = {
   title: { label: msg`Title`, icon: TypeIcon },

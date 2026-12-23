@@ -22,6 +22,7 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
 import { setThreadPinned, setThreadUnread, settleThread } from '@/features/workspace/utils'
 import { WorktreeContextItems } from '@/features/worktrees/components/worktree-menu-items'
+import { isMade } from '@/features/worktrees/targets'
 import { ipc } from '@/lib/ipc'
 import {
   AlarmClockIcon,
@@ -43,14 +44,22 @@ import {
   SquareKanbanIcon,
   Trash2Icon
 } from 'lucide-react'
+import type { PinSpot } from '../pin-place'
 import { useRail } from '../store'
 import { copyToClipboard, requestArchiveThread, requestDeleteThread } from '../utils'
 import { DeleteThreadDialog } from './delete-thread-dialog'
+import { PinMoveItems, PinWorktreeItem } from './pin-menu-items'
 import { SnoozeContextItems } from './snooze-menu-items'
 
-type ThreadContextMenuProps = { thread: Thread; children: React.ReactNode }
+type ThreadContextMenuProps = {
+  thread: Thread
+  // For a thread whose worktree has no row of its own to pin it on.
+  offersWorktreePin?: boolean
+  spot?: PinSpot
+  children: React.ReactNode
+}
 
-export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) => {
+export const ThreadContextMenu = ({ thread, offersWorktreePin = false, spot, children }: ThreadContextMenuProps) => {
   const params = useParams({ strict: false })
   const navigate = useNavigate()
   const { t } = useLingui()
@@ -158,6 +167,10 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
             {isPinned ? <PinOffIcon /> : <PinIcon />}
             {isPinned ? t`Unpin thread` : t`Pin thread`}
           </ContextMenuItem>
+          {offersWorktreePin && !isRemote && thread.projectId !== null && isMade(thread.worktree) ? (
+            <PinWorktreeItem Item={ContextMenuItem} projectId={thread.projectId} worktree={thread.worktree} />
+          ) : null}
+          {spot ? <PinMoveItems Item={ContextMenuItem} spot={spot} /> : null}
           {canFork ? (
             <ContextMenuItem disabled={thread.externalId === null || isRemote} onSelect={() => void handleFork()}>
               <GitForkIcon />

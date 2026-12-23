@@ -915,7 +915,7 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
     )
     hydrateMemory(parsed.state.memory, workspace.threads)
     hydrateReviewNotes(parsed.state.reviewNotes)
-    hydrateRail(parsed.state.rail, workspace.projects)
+    hydrateRail(parsed.state.rail, workspace.projects, workspace.threads)
     hydratePages(parsed.state.pages)
   }
   void initProviders()

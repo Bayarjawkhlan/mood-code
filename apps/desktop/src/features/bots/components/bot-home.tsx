@@ -24,9 +24,11 @@ import type { ApprovalDecision, Bot } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { ActivityIcon, ArrowRightIcon, CircleHelpIcon, ClockIcon, MessageSquareIcon, ShieldIcon } from 'lucide-react'
 import { HOME_TRIGGERS_SHOWN } from '../constants'
+import { faceOf } from '../faces'
+import { starterWhenLabel } from '../starter-labels'
 import { useBots } from '../store'
 import { sourceTag, triggerWhenLabel, useBotNeedsYou, useNextRuns } from '../utils'
-import { chatOf, workersOf } from '../views'
+import { chatOf, openStarters, workersOf } from '../views'
 import { BotAvatar } from './bot-avatar'
 import { SourceTag } from './source-tag'
 
@@ -58,7 +60,7 @@ export const BotHome = ({ bot, now }: { bot: Bot; now: number }) => {
     <div className='h-full overflow-y-auto'>
       <div className='mx-auto flex max-w-6xl flex-col gap-8 px-8 py-7'>
         <header className='flex items-start gap-4'>
-          <BotAvatar size='lg' />
+          <BotAvatar face={faceOf(bot)} size='xl' />
           <div className='flex min-w-0 flex-1 flex-col gap-1'>
             <h1 className='text-lg font-medium'>{name}</h1>
             <p className='text-[13.5px] text-fg2'>
@@ -375,16 +377,17 @@ const HomeTriggers = ({ bot, now }: { bot: Bot; now: number }) => {
   const shown = [...bot.triggers]
     .sort((a, b) => (nextRuns[a.id] ?? Number.POSITIVE_INFINITY) - (nextRuns[b.id] ?? Number.POSITIVE_INFINITY))
     .slice(0, HOME_TRIGGERS_SHOWN)
+  const starters = openStarters(bot)
   return (
     <aside className='flex flex-col gap-2'>
       <h2 className='label'>
         <Trans>Triggers</Trans>
       </h2>
-      {shown.length === 0 ? (
+      {shown.length === 0 && starters.length === 0 ? (
         <p className='text-[13px] text-muted-foreground'>
           <Trans>None yet. A trigger starts work on a schedule or a GitHub event.</Trans>
         </p>
-      ) : (
+      ) : shown.length === 0 ? null : (
         <ul className='flex flex-col border-t border-line'>
           {shown.map((trigger) => {
             const Icon = trigger.when.type === 'schedule' ? ClockIcon : ActivityIcon
@@ -423,6 +426,21 @@ const HomeTriggers = ({ bot, now }: { bot: Bot; now: number }) => {
           })}
         </ul>
       )}
+      {starters.length > 0 ? (
+        <div className='flex flex-col gap-1.5 pb-1'>
+          <p className='text-[12px] text-muted-foreground'>
+            <Trans>Came with the bot and still off. Ask in its chat to turn one on.</Trans>
+          </p>
+          <ul className='flex flex-col border-t border-line'>
+            {starters.map((starter, index) => (
+              <li key={index} className='flex flex-col gap-0.5 border-b border-line py-2'>
+                <span className='text-[13px] text-fg2'>{starter.name}</span>
+                <span className='text-[12px] text-muted-foreground'>{starterWhenLabel(starter.when)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <button
         type='button'
         onClick={() => handleOpen(null)}

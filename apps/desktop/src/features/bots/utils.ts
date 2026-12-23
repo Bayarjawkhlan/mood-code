@@ -20,8 +20,8 @@ import { ipc } from '@/lib/ipc'
 import type {
   AccessDraft,
   Bot,
+  BotContents,
   BotSettings,
-  BotTemplate,
   ChannelRequest,
   Repeat,
   Trigger,
@@ -148,9 +148,9 @@ const syncChat = (bot: Bot) => {
   useWorkspace.getState().updateThread(chat.id, { choice, agent, cwd: bot.homeFolder, title: bot.name })
 }
 
-export const createBot = async (settings: BotSettings, template: BotTemplate) => {
+export const createBot = async (settings: BotSettings, contents: BotContents) => {
   try {
-    const bot = await ipc.botsCreate(settings, template)
+    const bot = await ipc.botsCreate(settings, contents)
     useBots.getState().setBots([...useBots.getState().bots.filter((item) => item.id !== bot.id), bot])
     return bot
   } catch (error) {

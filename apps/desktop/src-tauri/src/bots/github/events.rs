@@ -559,6 +559,10 @@ mod tests {
                 enabled: true,
                 repos: vec!["rs/cors".into()],
             },
+            face: None,
+            look_around: Default::default(),
+            notify: Default::default(),
+            starter_triggers: vec![],
         }
     }
 

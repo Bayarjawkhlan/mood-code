@@ -76,6 +76,16 @@ a home folder. Its chat is a thread that lives on the bot's page, not in the rai
 **Soul**: a bot's `SOUL.md`, who it is and how it works, sent to its agent at the start of every chat and worker.
 **Bot memory** is its `MEMORY.md` and `memory/*.md`; both live in the Memory vault under `bots/<handle>/`.
 
+**Bot template**: a ready-made bot in the gallery: a face, a soul, skills, triggers that start off and a first step for
+its chat. Avoid: preset, persona.
+
+**Face**: the drawn character or the picture that stands for a bot. Avoid: avatar, mascot.
+
+**Bot skill**: a `SKILL.md` that belongs to one bot, in its folder under `skills/`. The skills in Agent Hub belong to
+the agents.
+
+**Bot file**: `<handle>.moodbot.json`, one bot to share: face, soul, skills, triggers and, if its owner wants, memory.
+
 **Worker**: a sub-thread a bot started for one piece of work, in one of the bot's projects and in its own worktree
 when it changes code. It keeps its source (Chat, GitHub, Slack, Linear or a trigger) and requester. Only a bot has
 workers; another thread's helpers are sub-threads. Avoid: job, task.

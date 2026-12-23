@@ -127,7 +127,8 @@ fn is_public_v6(ip: Ipv6Addr) -> bool {
         || ip.is_unspecified()
         || ip.is_unique_local()
         || ip.is_unicast_link_local()
-        || ip.is_multicast())
+        || ip.is_multicast()
+        || segments[0] & 0xffc0 == 0xfec0)
 }
 
 fn is_public(ip: IpAddr) -> bool {
@@ -780,6 +781,7 @@ mod tests {
             "[::1]:443",
             "[::]:443",
             "[::7f00:1]:443",
+            "[fec0::1]:443",
             "[::ffff:127.0.0.1]:443",
             "[::ffff:10.0.0.1]:443",
             "[64:ff9b::7f00:1]:443",

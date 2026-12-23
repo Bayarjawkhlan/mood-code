@@ -618,15 +618,25 @@ const cleanUp = async (docId: string, file: OnDisk) => {
   if (lineEnding && !file.hasChosenLineEnding) file.format = { ...file.format, lineEnding }
 }
 
-const saveNow = async (docId: string, file: OnDisk, mode: SaveMode) => {
+// An open diff keeps its buffer under another name when its file moves.
+const idNow = (docId: string, file: OnDisk) =>
+  fileOf(docId) === file ? docId : ([...diffBuffers].find(([, buffer]) => buffer === file)?.[0] ?? docId)
+
+const saveNow = async (openedAs: string, file: OnDisk, mode: SaveMode) => {
+  let docId = openedAs
   // Before formatting, so a save that has to ask first leaves the text as it was typed.
-  if (!isRemotePath(file.path)) compareWithDisk(docId, await readFileAt(file.path))
+  if (!isRemotePath(file.path)) {
+    const read = await readFileAt(file.path)
+    docId = idNow(docId, file)
+    compareWithDisk(docId, read)
+  }
   for (let tries = 0; tries < 2; tries++) {
     if (mode === 'asked' ? isWaitingForAnswer(docId) : diskChangeOf(docId)) {
       if (mode === 'asked') askBeforeSaving(docId)
       return
     }
     if (mode !== 'typing' && tries === 0) await cleanUp(docId, file)
+    docId = idNow(docId, file)
     if (mode === 'left' && !isUnsaved(currentDoc(docId), file)) {
       untidy.delete(docId)
       return
@@ -635,6 +645,7 @@ const saveNow = async (docId: string, file: OnDisk, mode: SaveMode) => {
     if (written === null) return
     const { format } = file
     const outcome = await writeFileAt(file.path, written.toString(), format, expectedOf(file))
+    docId = idNow(docId, file)
     if (outcome.type === 'written') {
       Object.assign(file, { saved: written, savedFormat: format, version: outcome.version })
       if (mode === 'typing') untidy.add(docId)
@@ -645,7 +656,9 @@ const saveNow = async (docId: string, file: OnDisk, mode: SaveMode) => {
       refreshDirty(docId)
       return
     }
-    compareWithDisk(docId, await readFileAt(file.path))
+    const read = await readFileAt(file.path)
+    docId = idNow(docId, file)
+    compareWithDisk(docId, read)
   }
   if (mode === 'asked') askBeforeSaving(docId)
 }
@@ -1325,7 +1338,9 @@ export const followMovedFiles = (moves: ReadonlyArray<MovedPath>) => {
     const target = movedPath(buffer.path, moves)
     if (target === buffer.path || buffer.isReadOnly) continue
     diffBuffers.delete(id)
-    diffBuffers.set(movedId({ kind: 'diff', id, path: buffer.path }, target), { ...buffer, path: target })
+    diffBuffers.set(movedId({ kind: 'diff', id, path: buffer.path }, target), buffer)
+    // The same object, so a save that is still running ends there and writes to the new place.
+    buffer.path = target
   }
   for (const docId of new Set([...peeks.values()].map((peek) => peek.docId)))
     if (movedPath(docId, moves) !== docId) closePeeksOf(docId)

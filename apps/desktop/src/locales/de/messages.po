@@ -8154,8 +8154,8 @@ msgstr "Der Auslöser konnte nicht gespeichert werden"
 msgid "Could not save who can ask"
 msgstr "Wer fragen darf, konnte nicht gespeichert werden"
 
-#: src/features/editor/buffers.ts:665
-#: src/features/editor/buffers.ts:752
+#: src/features/editor/buffers.ts:678
+#: src/features/editor/buffers.ts:765
 msgid "Could not save: {reason}"
 msgstr "Speichern fehlgeschlagen: {reason}"
 
@@ -13547,7 +13547,7 @@ msgid "Keep local main up to date"
 msgstr "Lokalen main aktuell halten"
 
 #: src/features/agent-hub/components/hub-editor.tsx:153
-#: src/features/editor/buffers.ts:761
+#: src/features/editor/buffers.ts:774
 #: src/features/editor/components/disk-change-bar.tsx:97
 msgid "Keep mine"
 msgstr "Meine behalten"
@@ -23666,7 +23666,7 @@ msgstr "Aus der Auswahl nehmen"
 msgid "Take spaces and tabs off the end of each line when you save. Markdown files keep them, and an .editorconfig comes first."
 msgstr "Beim Speichern Leerzeichen und Tabs am Ende jeder Zeile entfernen. Markdown-Dateien behalten sie, und eine .editorconfig geht vor."
 
-#: src/features/editor/buffers.ts:761
+#: src/features/editor/buffers.ts:774
 #: src/features/editor/components/disk-change-bar.tsx:94
 msgid "Take theirs"
 msgstr "Andere übernehmen"
@@ -25306,7 +25306,7 @@ msgstr "Diese Datei ist kein UTF-8- oder UTF-16-Text"
 msgid "This file is not UTF-8 text. Stage it as a whole in the Git tab."
 msgstr "Diese Datei ist kein UTF-8-Text. Stage sie im Git-Tab als Ganzes."
 
-#: src/features/editor/buffers.ts:658
+#: src/features/editor/buffers.ts:671
 #: src/features/git-editor/actions.ts:162
 #: src/features/git-editor/conflict-marks.ts:25
 #: src/features/language-server/apply.ts:63

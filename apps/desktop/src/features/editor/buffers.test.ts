@@ -54,6 +54,7 @@ const {
   draftOf,
   editUnsavedText,
   followMovedFiles,
+  loadDiffBuffer,
   formatTab,
   keepMine,
   loadBuffer,
@@ -284,6 +285,38 @@ describe('a file that moves while it is open', () => {
     const moved = await loadBuffer(to, useEditor.getState().focusedGroupId, 13, false)
     expect(moved?.state.selection.main.head).toBe(9)
     expect(positionOf(useEditor.getState().focusedGroupId, to)?.ranges).toEqual([[9, 9]])
+  })
+})
+
+describe('a diff whose file moves while it is saved', () => {
+  it('is saved at the new place, and can be saved again', async () => {
+    useSettings.setState({ formatOnSave: true })
+    const [id, to] = [`diff:${PATH}`, '/p/moved.ts']
+    const versions = { original: '', modified: { text: BASE, format: LF, version: versionOf(PATH) ?? '' } }
+    vi.spyOn(ipc, 'gitFileVersions').mockResolvedValue(versions as never)
+    useEditor.getState().openDiff('/p', 'a.ts')
+    const doc = Text.of(['mine'])
+    const saved = Text.of(BASE.split('\n'))
+    restoreDraft(id, { doc, saved, savedFormat: LF, format: LF, version: versions.modified.version })
+    await loadDiffBuffer(id, '/p', 'a.ts', PATH)
+
+    let formatted: (text: string | null) => void = () => {}
+    formatDocument.mockImplementationOnce(() => new Promise((resolve) => (formatted = resolve)))
+    const saving = saveDoc(id)
+    await vi.waitFor(() => expect(formatDocument).toHaveBeenCalled())
+    const file = disk.get(PATH)
+    if (file) disk.set(to, file)
+    disk.delete(PATH)
+    followMovedFiles([{ from: PATH, to }])
+    formatted(null)
+    await saving
+    expect(disk.get(to)?.text).toBe('mine')
+    expect(disk.has(PATH)).toBe(false)
+    expect(useEditor.getState().dirty[`diff:${to}`] ?? false).toBe(false)
+
+    const again = saveDoc(`diff:${to}`).then(() => 'saved')
+    expect(await Promise.race([again, new Promise((resolve) => setTimeout(resolve, 200))])).toBe('saved')
+    disk.delete(to)
   })
 })
 

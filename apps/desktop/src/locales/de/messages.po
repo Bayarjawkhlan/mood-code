@@ -828,7 +828,7 @@ msgstr "{count, plural, one {# Commit nicht gepusht} other {# Commits nicht gepu
 msgid "{count, plural, one {# completed} other {# completed}}"
 msgstr "{count, plural, one {# abgeschlossen} other {# abgeschlossen}}"
 
-#: src/features/git-editor/components/conflicts-list.tsx:21
+#: src/features/git-editor/components/conflicts-list.tsx:25
 msgid "{count, plural, one {# conflict} other {# conflicts}}"
 msgstr "{count, plural, one {# Konflikt} other {# Konflikte}}"
 
@@ -1385,7 +1385,7 @@ msgstr "{groups} Editoren"
 msgid "{handleOwner} has it already."
 msgstr "{handleOwner} hat ihn schon."
 
-#: src/features/git-editor/components/conflict-bar.tsx:42
+#: src/features/git-editor/components/conflict-bar.tsx:43
 msgid "{here, plural, one {# conflict in this file.} other {# conflicts in this file.}}"
 msgstr "{here, plural, one {# Konflikt in dieser Datei.} other {# Konflikte in dieser Datei.}}"
 
@@ -1730,7 +1730,7 @@ msgstr "{name} hat sich geändert"
 msgid "{name} has no fast mode."
 msgstr "{name} hat keinen schnellen Modus."
 
-#: src/features/git-editor/solving.ts:114
+#: src/features/git-editor/solving.ts:117
 msgid "{name} has unsaved text. Save it first."
 msgstr "{name} hat ungespeicherten Text. Speichere ihn zuerst."
 
@@ -1829,9 +1829,9 @@ msgstr "Optionen für {name}"
 msgid "{name} plugin is installed"
 msgstr "Das {name}-Plugin ist installiert"
 
-#: src/features/git-editor/solving.ts:101
-msgid "{name} still has conflicts."
-msgstr "{name} hat noch Konflikte."
+#: src/features/git-editor/solving.ts:104
+msgid "{name} still has conflict lines, such as <<<<<<< or >>>>>>>."
+msgstr "{name} hat noch Konfliktzeilen, zum Beispiel <<<<<<< oder >>>>>>>."
 
 #: src/features/language-server/components/language-server-notice.tsx:35
 msgid "{name} stopped: {message}"
@@ -2394,8 +2394,8 @@ msgstr "{total, plural, one {# Thread} other {# Threads}}, {settled} erledigt"
 msgid "{total} found"
 msgstr "{total} gefunden"
 
-#. placeholder {0}: left.files
-#: src/features/git-editor/components/conflict-bar.tsx:45
+#. placeholder {0}: all.files
+#: src/features/git-editor/components/conflict-bar.tsx:54
 msgid "{total} left in {0, plural, one {# file} other {# files}}."
 msgstr "{total} übrig in {0, plural, one {# Datei} other {# Dateien}}."
 
@@ -3313,6 +3313,10 @@ msgstr "Ein Job, der auf deine Antwort wartet, macht Platz für den nächsten."
 #: src/features/jobs/utils.ts:256
 msgid "A job there waits for this one and is in an earlier wave. Change what it waits for first."
 msgstr "Dort wartet ein Job aus einer früheren Welle auf diesen. Ändere zuerst, worauf er wartet."
+
+#: src/features/git-editor/components/conflict-bar.tsx:47
+msgid "A line such as <<<<<<< or >>>>>>> is left. Take it out by hand."
+msgstr "Eine Zeile wie <<<<<<< oder >>>>>>> ist noch da. Entferne sie von Hand."
 
 #: src/features/agent-hub/components/overview-section.tsx:130
 msgid "A line that points at {main} is added to each."
@@ -7032,8 +7036,8 @@ msgstr "bestätigen beenden Ruhezustand wach Kaffee Papierkorb löschen exportie
 msgid "Confirmations, quitting and sleep."
 msgstr "Rückfragen, Beenden und Ruhezustand."
 
-#: src/features/git-editor/conflict-marks.ts:81
-#: src/features/git-editor/conflict-marks.ts:83
+#: src/features/git-editor/conflict-marks.ts:88
+#: src/features/git-editor/conflict-marks.ts:90
 msgid "Conflict {number} of {count}"
 msgstr "Konflikt {number} von {count}"
 
@@ -7049,9 +7053,9 @@ msgstr "Konflikt: unsere behalten"
 msgid "Conflict: keep theirs"
 msgstr "Konflikt: ihre behalten"
 
-#: src/features/git-editor/components/conflict-bar.tsx:34
-#: src/features/git-editor/components/conflicts-list.tsx:35
-#: src/features/git-editor/components/conflicts-list.tsx:38
+#: src/features/git-editor/components/conflict-bar.tsx:37
+#: src/features/git-editor/components/conflicts-list.tsx:39
+#: src/features/git-editor/components/conflicts-list.tsx:42
 msgid "Conflicts"
 msgstr "Konflikte"
 
@@ -7971,7 +7975,7 @@ msgid "Could not snapshot the files before this prompt"
 msgstr "Dateien vor diesem Prompt konnten nicht gesichert werden"
 
 #: src/features/git-editor/actions.ts:105
-#: src/features/git-editor/solving.ts:105
+#: src/features/git-editor/solving.ts:108
 #: src/features/git/utils.ts:141
 msgid "Could not stage"
 msgstr "Stagen fehlgeschlagen"
@@ -8577,7 +8581,7 @@ msgid "Delete {deletingLabel}?"
 msgstr "{deletingLabel} löschen?"
 
 #: src/features/formatter/components/custom-formatter-list.tsx:129
-#: src/features/git-editor/components/conflicts-list.tsx:93
+#: src/features/git-editor/components/conflicts-list.tsx:85
 msgid "Delete {name}"
 msgstr "{name} löschen"
 
@@ -8647,7 +8651,7 @@ msgstr "Branch löschen"
 msgid "Delete the branch after merging"
 msgstr "Branch nach dem Mergen löschen"
 
-#: src/features/git-editor/components/conflicts-list.tsx:90
+#: src/features/git-editor/components/conflicts-list.tsx:82
 msgid "Delete the file"
 msgstr "Datei löschen"
 
@@ -8733,17 +8737,25 @@ msgstr "Gelöschter Bot"
 msgid "deleted by the agent, kept here"
 msgstr "vom Agenten gelöscht, hier behalten"
 
-#: src/features/git-editor/components/conflicts-list.tsx:16
+#: src/features/git-editor/components/conflicts-list.tsx:19
 msgid "deleted by them"
 msgstr "von ihnen gelöscht"
 
-#: src/features/git-editor/components/conflicts-list.tsx:14
+#: src/features/git-editor/components/conflicts-list.tsx:17
 msgid "deleted by us"
 msgstr "von uns gelöscht"
 
 #: src/features/bots/components/board-row.tsx:263
 msgid "Deleted from the board"
 msgstr "Vom Board gelöscht"
+
+#: src/features/git-editor/components/conflicts-list.tsx:17
+msgid "deleted in {ours}"
+msgstr "gelöscht in {ours}"
+
+#: src/features/git-editor/components/conflicts-list.tsx:19
+msgid "deleted in {theirs}"
+msgstr "gelöscht in {theirs}"
 
 #: src/features/jobs/components/insight-dialog.tsx:86
 msgid "Deleted recipe"
@@ -10830,6 +10842,10 @@ msgstr "Git {version} ist bereit"
 msgid "git blame author annotate"
 msgstr "git blame autor wer annotieren"
 
+#: src/features/git-editor/components/conflict-bar.tsx:45
+msgid "Git cannot join the two versions of this file. Put the one you want in place."
+msgstr "Git kann die beiden Versionen dieser Datei nicht verbinden. Lege die gewünschte an diese Stelle."
+
 #: src/features/git-editor/actions.ts:49
 msgid "Git changed meanwhile, so nothing was done. Look at the change and try again."
 msgstr "Git hat sich inzwischen geändert, deshalb ist nichts passiert. Sieh dir die Änderung an und versuch es noch einmal."
@@ -10846,7 +10862,7 @@ msgstr "Git konnte den Projektordner nicht lesen: {problem}"
 msgid "Git could not read this file."
 msgstr "Git konnte diese Datei nicht lesen."
 
-#: src/features/git-editor/solving.ts:125
+#: src/features/git-editor/solving.ts:128
 #: src/features/git/components/git-tab.tsx:70
 msgid "Git could not read this folder"
 msgstr "Git konnte diesen Ordner nicht lesen"
@@ -13157,7 +13173,15 @@ msgstr "Beim Tippen nach unten springen"
 msgid "just now"
 msgstr "gerade eben"
 
-#: src/features/git-editor/components/conflicts-list.tsx:103
+#: src/features/git-editor/conflict-marks.ts:102
+msgid "Keep “{ours}”"
+msgstr "„{ours}“ behalten"
+
+#: src/features/git-editor/conflict-marks.ts:107
+msgid "Keep “{theirs}”"
+msgstr "„{theirs}“ behalten"
+
+#: src/features/git-editor/components/conflicts-list.tsx:97
 msgid "Keep {name}"
 msgstr "{name} behalten"
 
@@ -13185,7 +13209,7 @@ msgstr "Wachhalten ist an."
 msgid "Keep awake starts 12 hours before a planned job. Until then this Mac may fall asleep."
 msgstr "Wachhalten beginnt 12 Stunden vor einem geplanten Job. Bis dahin kann dieser Mac einschlafen."
 
-#: src/features/git-editor/conflict-marks.ts:88
+#: src/features/git-editor/conflict-marks.ts:110
 msgid "Keep both"
 msgstr "Beide behalten"
 
@@ -13227,27 +13251,27 @@ msgstr "Offen lassen"
 msgid "Keep Open"
 msgstr "Offen lassen"
 
-#: src/features/git-editor/conflict-marks.ts:86
+#: src/features/git-editor/conflict-marks.ts:102
 msgid "Keep ours"
 msgstr "Unsere behalten"
 
-#: src/features/git-editor/components/conflicts-list.tsx:100
+#: src/features/git-editor/components/conflicts-list.tsx:94
 msgid "Keep the file"
 msgstr "Datei behalten"
 
-#: src/features/git-editor/conflict-marks.ts:86
+#: src/features/git-editor/conflict-marks.ts:103
 msgid "Keep the first lines"
 msgstr "Die ersten Zeilen behalten"
 
-#: src/features/git-editor/conflict-marks.ts:88
+#: src/features/git-editor/conflict-marks.ts:110
 msgid "Keep the first lines, then the second"
 msgstr "Erst die ersten, dann die zweiten Zeilen behalten"
 
-#: src/features/git-editor/conflict-marks.ts:86
+#: src/features/git-editor/conflict-marks.ts:103
 msgid "Keep the lines from {ours}"
 msgstr "Die Zeilen aus {ours} behalten"
 
-#: src/features/git-editor/conflict-marks.ts:87
+#: src/features/git-editor/conflict-marks.ts:108
 msgid "Keep the lines from {theirs}"
 msgstr "Die Zeilen aus {theirs} behalten"
 
@@ -13259,11 +13283,11 @@ msgstr "Behalte die alte Einstellungsdatei und mach zuerst die Tests."
 msgid "Keep the preview tab open"
 msgstr "Vorschau-Tab offen lassen"
 
-#: src/features/git-editor/conflict-marks.ts:87
+#: src/features/git-editor/conflict-marks.ts:108
 msgid "Keep the second lines"
 msgstr "Die zweiten Zeilen behalten"
 
-#: src/features/git-editor/conflict-marks.ts:87
+#: src/features/git-editor/conflict-marks.ts:107
 msgid "Keep theirs"
 msgstr "Ihre behalten"
 
@@ -13581,9 +13605,9 @@ msgstr "Anmelden mit Passkey ermöglichen, im Web und in der Handy-App."
 msgid "Let programs copy to the clipboard"
 msgstr "Programme in die Zwischenablage kopieren lassen"
 
-#: src/features/git-editor/components/conflict-bar.tsx:82
-#: src/features/git-editor/components/conflicts-list.tsx:43
-#: src/features/git-editor/components/conflicts-list.tsx:46
+#: src/features/git-editor/components/conflict-bar.tsx:91
+#: src/features/git-editor/components/conflicts-list.tsx:47
+#: src/features/git-editor/components/conflicts-list.tsx:50
 #: src/features/jobs/actions.ts:80
 #: src/features/jobs/components/land-dialogs.tsx:216
 msgid "Let the agent fix it"
@@ -14069,7 +14093,7 @@ msgstr "Manuell; läuft nur, wenn du auf Jetzt ausführen drückst."
 msgid "Marimba"
 msgstr "Marimba"
 
-#: src/features/git-editor/components/conflicts-list.tsx:80
+#: src/features/git-editor/components/conflicts-list.tsx:97
 msgid "Mark {name} as solved"
 msgstr "{name} als gelöst markieren"
 
@@ -14095,8 +14119,8 @@ msgstr "Als gelesen markieren"
 msgid "Mark as Read"
 msgstr "Als gelesen markieren"
 
-#: src/features/git-editor/components/conflict-bar.tsx:76
-#: src/features/git-editor/components/conflicts-list.tsx:77
+#: src/features/git-editor/components/conflict-bar.tsx:85
+#: src/features/git-editor/components/conflicts-list.tsx:94
 msgid "Mark as solved"
 msgstr "Als gelöst markieren"
 
@@ -14944,7 +14968,12 @@ msgstr "{name} in den Papierkorb gelegt"
 msgid "Moved back to Pending"
 msgstr "Zurück nach Offen verschoben"
 
-#: src/features/git-editor/components/conflicts-list.tsx:18
+#: src/features/git-editor/components/conflicts-list.tsx:21
+msgid "moved on one side"
+msgstr "auf einer Seite verschoben"
+
+#: src/features/git-editor/components/conflicts-list.tsx:21
+#: src/features/git-editor/components/conflicts-list.tsx:23
 msgid "moved or deleted"
 msgstr "verschoben oder gelöscht"
 
@@ -15417,8 +15446,8 @@ msgstr "Nächsten {weekday}"
 msgid "Next change"
 msgstr "Nächste Änderung"
 
-#: src/features/git-editor/components/conflict-bar.tsx:64
-#: src/features/git-editor/components/conflict-bar.tsx:65
+#: src/features/git-editor/components/conflict-bar.tsx:73
+#: src/features/git-editor/components/conflict-bar.tsx:74
 msgid "Next conflict"
 msgstr "Nächster Konflikt"
 
@@ -15616,7 +15645,7 @@ msgstr "Kein Befehl passt."
 msgid "No commits found."
 msgstr "Keine Commits gefunden."
 
-#: src/features/git-editor/components/conflict-bar.tsx:40
+#: src/features/git-editor/components/conflict-bar.tsx:51
 msgid "No conflicts left in this file."
 msgstr "Keine Konflikte mehr in dieser Datei."
 
@@ -16206,7 +16235,7 @@ msgstr "Keiner (jedes Mal ein neuer temporärer Ordner)"
 msgid "None (install for all projects)"
 msgstr "Keins (für alle Projekte installieren)"
 
-#: src/features/git-editor/components/conflicts-list.tsx:21
+#: src/features/git-editor/components/conflicts-list.tsx:25
 msgid "none left"
 msgstr "keine mehr"
 
@@ -16473,7 +16502,7 @@ msgstr "Nicht angemeldet. Öffne die Einstellungen, um dich anzumelden."
 msgid "Not started"
 msgstr "Nicht gestartet"
 
-#: src/features/git-editor/components/conflicts-list.tsx:20
+#: src/features/git-editor/components/conflicts-list.tsx:24
 msgid "not text"
 msgstr "kein Text"
 
@@ -18304,8 +18333,8 @@ msgstr "Zurück"
 msgid "Previous change"
 msgstr "Vorherige Änderung"
 
-#: src/features/git-editor/components/conflict-bar.tsx:55
-#: src/features/git-editor/components/conflict-bar.tsx:56
+#: src/features/git-editor/components/conflict-bar.tsx:64
+#: src/features/git-editor/components/conflict-bar.tsx:65
 msgid "Previous conflict"
 msgstr "Vorheriger Konflikt"
 
@@ -18706,7 +18735,7 @@ msgstr "Steht vor jedem neuen Worktree-Branch, wie in mood/fix-login. Leer lasse
 msgid "Put text in the message box, but never send it"
 msgstr "Text ins Nachrichtenfeld setzen, aber nie senden"
 
-#: src/features/git-editor/conflict-marks.ts:41
+#: src/features/git-editor/conflict-marks.ts:47
 msgid "Put the cursor in a conflict first."
 msgstr "Setz den Cursor zuerst in einen Konflikt."
 
@@ -24426,8 +24455,8 @@ msgstr "Dann laufende Threads, dann der Rest"
 msgid "There are {MAX_SCHEDULES} automations, which is the limit. Delete one to make another."
 msgstr "Es gibt {MAX_SCHEDULES} Automatisierungen, das ist die Grenze. Lösche eine, um eine neue anzulegen."
 
-#: src/features/git-editor/solving.ts:86
-#: src/features/git-editor/solving.ts:121
+#: src/features/git-editor/solving.ts:88
+#: src/features/git-editor/solving.ts:124
 msgid "There are no conflicts left."
 msgstr "Es gibt keine Konflikte mehr."
 
@@ -24525,6 +24554,11 @@ msgstr "Nur dieser Computer (SSH)"
 msgid "This computer’s key: <0>{0}</0>"
 msgstr "Schlüssel dieses Computers: <0>{0}</0>"
 
+#: src/features/git-editor/conflict-marks.ts:29
+#: src/features/git-editor/conflict-marks.ts:95
+msgid "This conflict has more than one ======= line, so solve it by hand."
+msgstr "Dieser Konflikt hat mehr als eine ======= Zeile. Löse ihn von Hand."
+
 #: src/features/workspace/utils.ts:114
 msgid "This evening"
 msgstr "Heute Abend"
@@ -24585,7 +24619,7 @@ msgstr "Diese Datei ist kein UTF-8-Text. Stage sie im Git-Tab als Ganzes."
 
 #: src/features/editor/buffers.ts:638
 #: src/features/git-editor/actions.ts:163
-#: src/features/git-editor/conflict-marks.ts:23
+#: src/features/git-editor/conflict-marks.ts:25
 msgid "This file is open for reading only."
 msgstr "Diese Datei ist nur zum Lesen geöffnet."
 

@@ -10,9 +10,13 @@ const NOTES: Record<GitConflictKind, string | null> = {
   other: 'added, renamed or deleted on both sides'
 }
 
+// A file name may hold line breaks, which must not start a line of their own here.
+const onOneLine = (path: string) =>
+  path.replace(/[\p{Cc}\u2028\u2029]/gu, (sign) => `\\u${sign.charCodeAt(0).toString(16).padStart(4, '0')}`)
+
 const lineOf = ({ path, kind, count }: GitConflictFile) => {
   const note = NOTES[kind] ?? (count === null ? 'not a text file' : count === 1 ? '1 conflict' : `${count} conflicts`)
-  return `- ${quoted(path)}: ${note}`
+  return `- ${quoted(onOneLine(path))}: ${note}`
 }
 
 // Sent to an agent, so it stays English.

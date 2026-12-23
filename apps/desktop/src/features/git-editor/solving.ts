@@ -12,18 +12,20 @@ import { isConflict, stagePaths } from '@/features/git/utils'
 import { writeToAgent } from '@/features/problems/utils'
 import type { ActiveLocation } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
-import type { GitConflictFile } from '@/lib/ipc'
+import type { GitConflictFile, GitConflicts } from '@/lib/ipc'
 import { goToConflict } from './conflict-marks'
 import { buildConflictPrompt } from './conflict-prompt'
+import { isOpenOnDisk, leftIn } from './conflicts'
+import type { Seen } from './conflicts'
 import { useGitEditor } from './store'
 
 let asked = 0
 
 const load = async (root: string) => {
   const id = ++asked
-  const files = await ipc.gitConflicts(root)
-  if (id === asked) useGitEditor.setState({ conflicts: { root, files } })
-  return files
+  const found = await ipc.gitConflicts(root)
+  if (id === asked) useGitEditor.setState({ conflicts: { root, ...found } })
+  return found.files
 }
 
 // Only a repository with conflicts is looked through, whenever Git's status changes.
@@ -39,19 +41,17 @@ export const useConflicts = (root: string | null) => {
     asked++
     useGitEditor.setState({ conflicts: null })
   }, [root, status])
-  return known !== null && known.root === root ? known.files : NONE
+  return known !== null && known.root === root ? known : NONE
 }
 
-const NONE: ReadonlyArray<GitConflictFile> = []
+const NONE: GitConflicts = { sides: { ours: null, theirs: null }, files: [] }
 
-type OnScreen = Record<string, number | undefined>
-
-// What is on screen counts, saved or not.
-export const leftIn = (root: string, file: GitConflictFile, onScreen: OnScreen) =>
-  onScreen[joinPath(root, file.path)] ?? file.count
+type OnScreen = Record<string, Seen | undefined>
 
 export const countLeft = (root: string, files: ReadonlyArray<GitConflictFile>, onScreen: OnScreen) => {
-  const counts = files.map((file) => (file.kind === 'bothChanged' ? (leftIn(root, file, onScreen) ?? 1) : 1))
+  const counts = files.map((file) =>
+    file.kind === 'bothChanged' ? (leftIn(file, onScreen[joinPath(root, file.path)]) ?? 1) : 1
+  )
   return {
     conflicts: counts.reduce((total, count) => total + count, 0),
     files: counts.filter((count) => count > 0).length
@@ -69,8 +69,9 @@ const waitForView = async (path: string) => {
 
 export const openConflict = async (root: string, file: GitConflictFile, step: 1 | -1 = 1) => {
   const path = joinPath(root, file.path)
+  if (!file.isOnDisk) return
   useEditor.getState().openFile(path)
-  if (file.count === null || file.count === 0) return
+  if (file.isBinary) return
   const view = await waitForView(path)
   if (view) goToConflict(view, step, step === 1 ? -1 : view.state.doc.lines)
 }
@@ -79,7 +80,8 @@ export const openConflict = async (root: string, file: GitConflictFile, step: 1 
 export const stepConflict = (view: EditorView, path: string, step: 1 | -1) => {
   if (goToConflict(view, step)) return
   const { conflicts, onScreen } = useGitEditor.getState()
-  const files = conflicts?.files.filter((file) => (leftIn(conflicts.root, file, onScreen) ?? 0) > 0) ?? []
+  const files =
+    conflicts?.files.filter((file) => (leftIn(file, onScreen[joinPath(conflicts.root, file.path)]) ?? 0) > 0) ?? []
   const here = files.findIndex((file) => conflicts && joinPath(conflicts.root, file.path) === path)
   const next = files.at((here + step + files.length) % Math.max(files.length, 1))
   if (!conflicts || !next || files.length === 1) {
@@ -97,8 +99,9 @@ export const markSolved = async (root: string, path: string) => {
   const relative = isInside(root, path) ? relativeTo(root, path) : path
   try {
     const file = (await load(root)).find((item) => item.path === relative)
-    if ((file?.count ?? 0) > 0) {
-      toast.info(t`${name} still has conflicts.`)
+    if (!file) return
+    if (isOpenOnDisk(file)) {
+      toast.info(t`${name} still has conflict lines, such as <<<<<<< or >>>>>>>.`)
       return
     }
   } catch (error) {
@@ -108,11 +111,11 @@ export const markSolved = async (root: string, path: string) => {
   await stagePaths(root, [relative])
 }
 
-export const deleteConflicted = async (root: string, path: string) => {
+export const deleteConflicted = async (root: string, { path, isOnDisk }: GitConflictFile) => {
   const file = joinPath(root, path)
   const name = baseName(path)
   if (unsavedUnder([file]).length > 0) toast.info(t`${name} has unsaved text. Save it first.`)
-  else if (await trashItems([file])) await stagePaths(root, [path])
+  else if (!isOnDisk || (await trashItems([file]))) await stagePaths(root, [path])
 }
 
 export const solveWithAgent = async (location: ActiveLocation) => {

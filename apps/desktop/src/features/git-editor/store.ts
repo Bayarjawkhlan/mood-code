@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import type { GitConflictFile } from '@/lib/ipc'
+import type { GitConflicts } from '@/lib/ipc'
+import type { Seen } from './conflicts'
 import type { FileBase, HistoryList } from './types'
 
 type GitEditorStore = {
@@ -12,9 +13,9 @@ type GitEditorStore = {
   // The file Compare with… is open for.
   comparing: string | null
   // The files Git has conflicts in, relative to `root`.
-  conflicts: { root: string; files: ReadonlyArray<GitConflictFile> } | null
+  conflicts: (GitConflicts & { root: string }) | null
   // Conflicts left in the text on screen, by file, which may not be saved yet.
-  onScreen: Record<string, number | undefined>
+  onScreen: Record<string, Seen | undefined>
   setBase: (path: string, base: FileBase | undefined) => void
   setBlamed: (path: string, isOn: boolean) => void
   setHistory: (history: HistoryList | null) => void

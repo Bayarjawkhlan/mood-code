@@ -5,6 +5,7 @@ import { viewOf } from '@/features/editor/view'
 import { isInside, relativeTo } from '@/features/files/paths'
 import { useActiveLocation } from '@/features/workspace/utils'
 import { BotIcon, CheckIcon, ChevronDownIcon, ChevronUpIcon, GitMergeIcon } from 'lucide-react'
+import { canKeep, leftIn } from '../conflicts'
 import { countLeft, markSolved, solveWithAgent, stepConflict, useConflicts } from '../solving'
 import { useGitEditor } from '../store'
 
@@ -13,17 +14,19 @@ export const ConflictBar = ({ path }: { path: string }) => {
   const location = useActiveLocation()
   const isRemote = location?.environmentId !== undefined
   const root = location && !isRemote && isInside(location.root, path) ? location.root : null
-  const files = useConflicts(root)
+  const { files } = useConflicts(root)
   const onScreen = useGitEditor((state) => state.onScreen)
   const isFocused = useEditor((state) => state.activePath === path)
 
-  const here = onScreen[path] ?? 0
   const file = root === null ? undefined : files.find((item) => item.path === relativeTo(root, path))
+  const seen = onScreen[path]
+  const here = seen?.count ?? (file?.kind === 'bothChanged' ? (file.count ?? 0) : 0)
   if (here === 0 && file?.kind !== 'bothChanged') return null
 
-  const left = root === null ? { conflicts: here, files: 1 } : countLeft(root, files, onScreen)
-  const elsewhere = left.conflicts - (file ? here : 0)
-  const total = left.conflicts
+  const left = file ? leftIn(file, seen) : here
+  const all = root === null || !file ? { conflicts: here, files: 1 } : countLeft(root, files, onScreen)
+  const total = all.conflicts
+  const elsewhere = file ? total - (left ?? 1) : 0
   const step = (by: 1 | -1) => () => {
     const view = isFocused ? viewOf(null) : null
     if (view) stepConflict(view, path, by)
@@ -36,14 +39,20 @@ export const ConflictBar = ({ path }: { path: string }) => {
     >
       <GitMergeIcon className='size-3.5 shrink-0 text-(--code-warning)' />
       <p role='status' className='min-w-40 flex-1'>
-        {here === 0 ? (
-          <Trans>No conflicts left in this file.</Trans>
-        ) : (
+        {here > 0 ? (
           <Plural value={here} one='# conflict in this file.' other='# conflicts in this file.' />
+        ) : left === null ? (
+          <Trans>Git cannot join the two versions of this file. Put the one you want in place.</Trans>
+        ) : left > 0 ? (
+          <Trans>
+            A line such as {'<<<<<<<'} or {'>>>>>>>'} is left. Take it out by hand.
+          </Trans>
+        ) : (
+          <Trans>No conflicts left in this file.</Trans>
         )}{' '}
         {elsewhere > 0 ? (
           <Trans>
-            {total} left in <Plural value={left.files} one='# file' other='# files' />.
+            {total} left in <Plural value={all.files} one='# file' other='# files' />.
           </Trans>
         ) : null}
       </p>
@@ -70,7 +79,7 @@ export const ConflictBar = ({ path }: { path: string }) => {
             </button>
           </>
         ) : null}
-        {here === 0 && root !== null ? (
+        {root !== null && file && canKeep(file, left) ? (
           <Button size='xs' variant='outline' onClick={() => void markSolved(root, path)}>
             <CheckIcon />
             <Trans>Mark as solved</Trans>

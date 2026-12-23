@@ -155,8 +155,19 @@ export type GitHistoryEntry = Omit<GitBlamedCommit, 'name'> & { name: string | n
 type GitHistory = { entries: Array<GitHistoryEntry>; hasMore: boolean }
 type GitFileThen = { commit: string; text: string | null }
 export type GitConflictKind = 'bothChanged' | 'deletedByUs' | 'deletedByThem' | 'other'
-// `count` is null when the file is no text.
-export type GitConflictFile = { path: string; kind: GitConflictKind; count: number | null }
+// `count` is null when there is no text to read. `hasMarkers` also sees what is left of a conflict edited by hand.
+export type GitConflictFile = {
+  path: string
+  kind: GitConflictKind
+  count: number | null
+  hasMarkers: boolean
+  isBinary: boolean
+  isOnDisk: boolean
+}
+export type GitConflicts = {
+  sides: { ours: string | null; theirs: string | null }
+  files: Array<GitConflictFile>
+}
 // What `gitDiscardUndo` needs to put a file back.
 export type GitDiscarded = { path: string; before: unknown; after: string | null }
 // A file an undo did not touch, with the discarded text when it is one.
@@ -2377,7 +2388,7 @@ export const ipc = {
   gitReadCancel: (lane: string) => invoke<void>('git_read_cancel', { lane }),
   gitCommitMessage: (root: string, commit: string) => invoke<string>('git_commit_message', { root, commit }),
   gitFileThen: (root: string, rev: string, name: string) => invoke<GitFileThen>('git_file_then', { root, rev, name }),
-  gitConflicts: (root: string) => invoke<Array<GitConflictFile>>('git_conflicts', { root }),
+  gitConflicts: (root: string) => invoke<GitConflicts>('git_conflicts', { root }),
   gitInit: (root: string) => invoke<void>('git_init', { root }),
   gitPush: (root: string) => invoke<GitPushResult>('git_push', { root }),
   // Describes the staged changes, or every change when nothing is staged; `model` null is the provider's cheapest.

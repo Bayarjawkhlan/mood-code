@@ -4,9 +4,11 @@ import { Decoration, EditorView, ViewPlugin, WidgetType } from '@codemirror/view
 import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
-import { keptLines, nextConflict, parseConflicts } from './conflicts'
+import { isInside } from '@/features/files/paths'
+import { keptLines, nextConflict, parseConflicts, scanConflicts, sideName } from './conflicts'
 import type { Conflict, Keep } from './conflicts'
 import { fitToView } from './fit'
+import { noteOnScreen, showOnScreen } from './on-screen'
 import { useGitEditor } from './store'
 
 const PARSE_MS = 150
@@ -21,6 +23,10 @@ const conflictAt = (view: EditorView, pos: number) => {
 const solve = (view: EditorView, conflict: Conflict, keep: Keep) => {
   if (view.state.readOnly) {
     toast.info(t`This file is open for reading only.`)
+    return
+  }
+  if (conflict.isUnclear) {
+    toast.info(t`This conflict has more than one ======= line, so solve it by hand.`)
     return
   }
   const { doc } = view.state
@@ -59,13 +65,14 @@ class ConflictButtons extends WidgetType {
     readonly number: number,
     readonly count: number,
     readonly ours: string,
-    readonly theirs: string
+    readonly theirs: string,
+    readonly isUnclear: boolean
   ) {
     super()
   }
 
   eq(other: ConflictButtons) {
-    const isSame = other.number === this.number && other.count === this.count
+    const isSame = other.number === this.number && other.count === this.count && other.isUnclear === this.isUnclear
     return isSame && other.ours === this.ours && other.theirs === this.theirs
   }
 
@@ -82,9 +89,24 @@ class ConflictButtons extends WidgetType {
     const text = document.createElement('span')
     text.textContent = t`Conflict ${number} of ${count}`
     dom.append(text)
+    releases.set(dom, fitToView(view, dom))
+    if (this.isUnclear) {
+      const reason = document.createElement('span')
+      reason.textContent = t`This conflict has more than one ======= line, so solve it by hand.`
+      dom.append(reason)
+      return dom
+    }
     const choices: Array<[Keep, string, string]> = [
-      ['ours', t`Keep ours`, ours === '' ? t`Keep the first lines` : t`Keep the lines from ${ours}`],
-      ['theirs', t`Keep theirs`, theirs === '' ? t`Keep the second lines` : t`Keep the lines from ${theirs}`],
+      [
+        'ours',
+        ours === '' ? t`Keep ours` : t`Keep “${ours}”`,
+        ours === '' ? t`Keep the first lines` : t`Keep the lines from ${ours}`
+      ],
+      [
+        'theirs',
+        theirs === '' ? t`Keep theirs` : t`Keep “${theirs}”`,
+        theirs === '' ? t`Keep the second lines` : t`Keep the lines from ${theirs}`
+      ],
       ['both', t`Keep both`, t`Keep the first lines, then the second`]
     ]
     for (const [keep, label, title] of choices) {
@@ -101,7 +123,6 @@ class ConflictButtons extends WidgetType {
       })
       dom.append(button)
     }
-    releases.set(dom, fitToView(view, dom))
     return dom
   }
 
@@ -115,15 +136,27 @@ const lineOf = (part: string) => Decoration.line({ class: `cm-conflict-${part}` 
 
 const LINES = { ours: lineOf('ours'), base: lineOf('base'), theirs: lineOf('theirs'), middle: lineOf('middle') }
 
-const decorationsOf = (view: EditorView, conflicts: ReadonlyArray<Conflict>): DecorationSet => {
+const decorationsOf = (view: EditorView, path: string, conflicts: ReadonlyArray<Conflict>): DecorationSet => {
   const { doc } = view.state
+  const known = useGitEditor.getState().conflicts
+  const sides = known && isInside(known.root, path) ? known.sides : null
   const builder = new RangeSetBuilder<Decoration>()
-  conflicts.forEach(({ start, base, middle, end, ours, theirs }, index) => {
+  conflicts.forEach(({ start, base, middle, end, ours, theirs, isUnclear }, index) => {
     const first = doc.line(start + 1).from
-    const widget = new ConflictButtons(index + 1, conflicts.length, ours, theirs)
+    const widget = new ConflictButtons(
+      index + 1,
+      conflicts.length,
+      sideName(ours, sides?.ours),
+      sideName(theirs, sides?.theirs),
+      isUnclear
+    )
     builder.add(first, first, Decoration.widget({ widget, block: true, side: -1 }))
     for (let line = start; line <= end; line++) {
       const { from } = doc.line(line + 1)
+      if (isUnclear) {
+        builder.add(from, from, LINES.middle)
+        continue
+      }
       const part = line < (base ?? middle) ? 'ours' : line < middle ? 'base' : line === middle ? 'middle' : 'theirs'
       builder.add(from, from, LINES[part])
     }
@@ -142,21 +175,17 @@ const marksField = StateField.define<DecorationSet>({
   provide: (field) => EditorView.decorations.from(field)
 })
 
-const note = (path: string, count: number) => {
-  if (useGitEditor.getState().onScreen[path] === count) return
-  useGitEditor.setState(({ onScreen }) => ({ onScreen: { ...onScreen, [path]: count } }))
-}
-
 const createPlugin = (view: EditorView, path: string) => {
   let timer: ReturnType<typeof setTimeout> | undefined
   let count = 0
+  const hide = showOnScreen(path)
 
   const parse = () => {
-    const conflicts = conflictsIn(view)
-    note(path, conflicts.length)
+    const { conflicts, hasLoose } = scanConflicts(view.state.doc.iterLines())
+    noteOnScreen(path, { count: conflicts.length, hasLoose })
     if (conflicts.length === 0 && count === 0) return
     count = conflicts.length
-    view.dispatch({ effects: setMarks.of(decorationsOf(view, conflicts)) })
+    view.dispatch({ effects: setMarks.of(decorationsOf(view, path, conflicts)) })
   }
 
   const parseSoon = (delay: number) => {
@@ -164,13 +193,20 @@ const createPlugin = (view: EditorView, path: string) => {
     timer = setTimeout(parse, delay)
   }
 
+  const stop = useGitEditor.subscribe((state, before) => {
+    if (count > 0 && state.conflicts?.sides !== before.conflicts?.sides) parseSoon(0)
+  })
   parseSoon(0)
 
   return {
     update(update: ViewUpdate) {
       if (update.docChanged) parseSoon(PARSE_MS)
     },
-    destroy: () => clearTimeout(timer)
+    destroy: () => {
+      clearTimeout(timer)
+      stop()
+      hide()
+    }
   }
 }
 
@@ -195,6 +231,10 @@ const theme = EditorView.theme({
   },
   '.cm-conflictButtons > span': { marginRight: '4px' },
   '.cm-conflictButtons button': {
+    maxWidth: '24ch',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
     padding: '0 6px',
     borderRadius: '3px',
     border: '1px solid var(--border)',

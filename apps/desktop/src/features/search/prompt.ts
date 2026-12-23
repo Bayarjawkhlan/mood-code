@@ -15,7 +15,7 @@ type Ask = {
   ticks: Ticks
 }
 
-const quoted = (text: string) => {
+export const quoted = (text: string) => {
   const longest = Math.max(0, ...Array.from(text.matchAll(/`+/g), ([run]) => run.length))
   const fence = '`'.repeat(longest + 1)
   return longest > 0 ? `${fence} ${text} ${fence}` : `${fence}${text}${fence}`

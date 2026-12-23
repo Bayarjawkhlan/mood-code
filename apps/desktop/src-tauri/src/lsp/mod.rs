@@ -1,3 +1,4 @@
+pub mod check;
 mod framing;
 pub mod lint;
 pub mod resolve;

@@ -632,7 +632,7 @@ pub struct ResolvedPath {
 }
 
 // Lexical, not `canonicalize`: a symlinked folder must keep the path the file tree shows.
-fn normalize(path: &Path) -> PathBuf {
+pub fn normalize(path: &Path) -> PathBuf {
     let mut normal = PathBuf::new();
     for part in path.components() {
         match part {

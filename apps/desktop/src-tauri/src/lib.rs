@@ -54,6 +54,7 @@ pub fn run() {
         .manage(voice::VoiceState::default())
         .manage(plugins::Plugins::default())
         .manage(lsp::LanguageServers::default())
+        .manage(lsp::check::Checks::default())
         .manage(terminal::Terminals::default())
         .manage(terminal::history::History::default())
         .manage(workspace::search::Searches::default())
@@ -188,6 +189,8 @@ pub fn run() {
             lsp::lsp_stop,
             lsp::lsp_memory,
             lsp::lint::lint_file,
+            lsp::check::project_check,
+            lsp::check::project_check_stop,
             git::git_status,
             git::git_init,
             git::git_diff_summary,

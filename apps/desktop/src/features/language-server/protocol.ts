@@ -134,7 +134,7 @@ export const toPosition = (doc: Text, offset: number): LspPosition => {
   return { line: line.number - 1, character: Math.min(offset, doc.length) - line.from }
 }
 
-const SEVERITIES: Record<number, Severity> = { 1: 'error', 2: 'warning', 3: 'info', 4: 'hint' }
+export const SEVERITIES: Record<number, Severity> = { 1: 'error', 2: 'warning', 3: 'info', 4: 'hint' }
 
 const SEVERITY_RANK: Record<Severity, number> = { error: 0, warning: 1, info: 2, hint: 3 }
 
@@ -147,7 +147,7 @@ export const worstSeverity = (severities: ReadonlyArray<Severity>) =>
 const UNNECESSARY_TAG = 1
 const DEPRECATED_TAG = 2
 
-const codeLabel = (diagnostic: LspDiagnostic) => {
+export const codeLabel = (diagnostic: LspDiagnostic) => {
   const source = diagnostic.source === 'typescript' ? 'ts' : diagnostic.source
   if (diagnostic.code === undefined) return source ?? null
   return source ? `${source} ${diagnostic.code}` : String(diagnostic.code)

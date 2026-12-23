@@ -1617,6 +1617,20 @@ export type ScannedSymbol = {
 }
 export type SymbolHit = ScannedSymbol & { path: string }
 export type SymbolHits = { hits: Array<SymbolHit>; total: number }
+export type CheckProblem = {
+  path: string
+  line: number
+  column: number
+  length: number
+  severity: 'error' | 'warning'
+  message: string
+  code: string | null
+}
+
+export type CheckRun = { tool: string; folder: string; failure: string | null }
+
+export type ProjectCheck = { problems: Array<CheckProblem>; runs: Array<CheckRun>; isCut: boolean }
+
 // Zero-based, as a language server gives them.
 export type PlaceRange = { start: { line: number; character: number }; end: { line: number; character: number } }
 export type LeftOutFiles = {
@@ -2591,6 +2605,8 @@ export const ipc = {
   lspMemory: (plugin: string) => invoke<Array<ServerMemory>>('lsp_memory', { plugin }),
   lintFile: (root: string, file: string, server: string) =>
     invoke<Array<LintDiagnostic>>('lint_file', { root, file, server }),
+  projectCheck: (root: string) => invoke<ProjectCheck>('project_check', { root }),
+  projectCheckStop: (root: string) => invoke<void>('project_check_stop', { root }),
   onFsChanged: (handler: (paths: Array<string>) => void) =>
     listenHere<Array<string>>('fs-changed', (event) => handler(event.payload)),
   powerKeepAwake: (on: boolean) => invoke<void>('power_keep_awake', { on }),

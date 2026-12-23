@@ -1,3 +1,4 @@
+import { plural, t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
@@ -6,6 +7,8 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { NOT_ON_REMOTE } from '@/features/environments/constants'
 import { PluginNudge } from '@/features/plugins/components/plugin-nudge'
+import { ProblemCount } from '@/features/problems/components/problem-count'
+import { useProblems } from '@/features/problems/store'
 import { useSettings } from '@/features/settings/store'
 import { PanelToggles } from '@/features/shell/components/panel-toggles'
 import { useLayout } from '@/features/shell/store'
@@ -37,6 +40,8 @@ type SidebarTabItem = {
 
 const tabId = (id: RightSidebarTabId) => `right-sidebar-tab-${id}`
 const PANEL_ID = 'right-sidebar-panel'
+// More tabs than this have no room for all their names in a sidebar of the usual width.
+const MAX_NAMED_TABS = 4
 
 const TabContent = ({ tab, location }: { tab: SidebarTabItem; location: ActiveLocation | null }) => {
   if (tab.tool) {
@@ -57,6 +62,13 @@ const TabContent = ({ tab, location }: { tab: SidebarTabItem; location: ActiveLo
       </EmptyHeader>
     </Empty>
   )
+}
+
+const problemsLabel = (label: string, errors: number, warnings: number) => {
+  if (errors + warnings === 0) return label
+  const errorText = plural(errors, { one: '# error', other: '# errors' })
+  const warningText = plural(warnings, { one: '# warning', other: '# warnings' })
+  return t`${label}: ${errorText}, ${warningText}`
 }
 
 type TabsMenuProps = {
@@ -114,6 +126,8 @@ export const RightSidebar = () => {
   const hidden = useSettings((state) => state.hiddenTabs)
   const update = useSettings((state) => state.update)
   const location = useActiveLocation()
+  const errors = useProblems((state) => (location ? (state.byRoot[location.root]?.errors ?? 0) : 0))
+  const warnings = useProblems((state) => (location ? (state.byRoot[location.root]?.warnings ?? 0) : 0))
   const stripRef = useRef<HTMLDivElement>(null)
   const [hasOverflow, setHasOverflow] = useState(false)
 
@@ -203,7 +217,7 @@ export const RightSidebar = () => {
     return isUnavailable(item.id) ? `${label} · ${translate(NOT_ON_REMOTE)}` : label
   }
   const hasHidden = tabs.some((item) => hidden.includes(item.id))
-  const isCrowded = shown.length > RIGHT_SIDEBAR_TABS.length
+  const isCrowded = shown.length > MAX_NAMED_TABS
   return (
     <aside
       aria-label={t`Project`}
@@ -234,7 +248,7 @@ export const RightSidebar = () => {
                     tabIndex={item.id === activeId ? 0 : -1}
                     onClick={() => setTab(item.id)}
                     onKeyDown={handleTabKeyDown}
-                    aria-label={item.label}
+                    aria-label={item.id === 'problems' ? problemsLabel(item.label, errors, warnings) : item.label}
                     className={cn(
                       'flex h-7 shrink-0 items-center gap-1 rounded-md px-1.5 text-[12px] text-muted-foreground focus-ring hover:bg-sidebar-accent hover:text-foreground',
                       item.id === activeId && 'bg-sidebar-accent text-foreground',
@@ -250,6 +264,7 @@ export const RightSidebar = () => {
                     >
                       {item.label}
                     </span>
+                    {item.id === 'problems' ? <ProblemCount errors={errors} warnings={warnings} /> : null}
                   </button>
                 </ContextMenuTrigger>
               </IconTooltip>
@@ -261,7 +276,9 @@ export const RightSidebar = () => {
             </ContextMenu>
           ))}
         </div>
-        {hasOverflow || hasHidden || isCrowded ? <TabsMenu tabs={tabs} hidden={hidden} onOpen={handleOpen} /> : null}
+        {hasOverflow || hasHidden || shown.length > RIGHT_SIDEBAR_TABS.length ? (
+          <TabsMenu tabs={tabs} hidden={hidden} onOpen={handleOpen} />
+        ) : null}
         <PanelToggles />
       </div>
       <div className='shrink-0 p-2'>

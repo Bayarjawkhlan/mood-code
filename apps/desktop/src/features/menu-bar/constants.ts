@@ -115,6 +115,7 @@ export const MENUS: ReadonlyArray<MenuDef> = [
       command(msg`Right Sidebar`, 'view.toggleRightSidebar'),
       command(msg`Files`, 'view.files'),
       command(msg`Search`, 'view.search'),
+      command(msg`Problems`, 'view.problems'),
       command(msg`Git`, 'view.sourceControl'),
       command(msg`Scripts`, 'view.scripts'),
       command(msg`Move IDE Sidebar to Other Side`, 'view.moveSidebar'),

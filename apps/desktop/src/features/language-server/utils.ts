@@ -14,6 +14,7 @@ import { projectRootOf } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import type { LintDiagnostic, LspEvent, LspServerInfo } from '@/lib/ipc'
 import {
+  CLOSING_MS,
   LANGUAGE_PLUGINS,
   REQUEST_CANCELLED,
   REQUEST_TIMEOUT_MS,
@@ -65,6 +66,19 @@ const externalRoots = new Map<string, string>()
 const diagnostics = new Map<string, Map<string, Array<EditorDiagnostic>>>()
 
 const diagnosticListeners = new Set<(path: string) => void>()
+
+// Every diagnostic of a server as it sent it, also of files that are not open. No path: all it said is void.
+type ServerReport = { root: string; server: string; isMain: boolean; path: string | null; items: Array<LspDiagnostic> }
+
+const reportListeners = new Set<(report: ServerReport) => void>()
+
+export const onServerReport = (listener: (report: ServerReport) => void) => void reportListeners.add(listener)
+
+const tellReport = (root: string, server: string, path: string | null, items: Array<LspDiagnostic>) => {
+  for (const listener of reportListeners) listener({ root, server, isMain: isMain(server), path, items })
+}
+
+const closedAt = new Map<string, number>()
 
 const readyListeners = new Set<(root: string) => void>()
 
@@ -234,6 +248,7 @@ const setDiagnostics = (path: string, server: string, items: Array<EditorDiagnos
 }
 
 const clearConnectionDiagnostics = (connection: Connection) => {
+  tellReport(connection.root, connection.server, null, [])
   for (const [path, tracked] of documents)
     if (tracked.root === connection.root) setDiagnostics(path, connection.server, null)
 }
@@ -359,9 +374,16 @@ type PublishDiagnostics = { uri: string; version?: number | null; diagnostics: A
 
 const receiveDiagnostics = (workspace: DocumentWorkspace, server: string, params: PublishDiagnostics) => {
   const path = pathFromUri(params.uri)
-  const file = path ? workspace.fileAt(path) : null
-  if (!path || !file) return
+  if (!path) return
+  const file = workspace.fileAt(path)
+  if (!file) {
+    // Servers that only look at open files empty a file's list when it closes, but its problems are still there.
+    const isClosing = Date.now() - (closedAt.get(path) ?? 0) < CLOSING_MS
+    if (params.diagnostics.length > 0 || !isClosing) tellReport(workspace.root, server, path, params.diagnostics)
+    return
+  }
   if (typeof params.version === 'number' && params.version !== file.version) return
+  tellReport(workspace.root, server, path, params.diagnostics)
   // Positions are in the text the server has; edits made since then move them.
   const items = toEditorDiagnostics(file.doc, params.diagnostics)
   setDiagnostics(path, server, file.pending ? mapDiagnostics(items, file.pending) : items)
@@ -473,13 +495,13 @@ const startServer = async (root: string, server: string, path: string) => {
   }
 }
 
-const stopServer = (key: string) => {
+const stopServer = (key: string, isUnused = false) => {
   const connection = connections.get(key)
   if (!connection) return
   clearTimeout(connection.syncTimer)
   connection.client?.disconnect()
   connections.delete(key)
-  clearConnectionDiagnostics(connection)
+  if (!isUnused) clearConnectionDiagnostics(connection)
   setServer(key, null)
   ipc
     .lspStop(connection.root, connection.server)
@@ -562,6 +584,7 @@ const lintOnSave = async (path: string, tracked: TrackedDocument) => {
       if (current !== tracked) return
       const found = items.map((item) => lintDiagnostic(linter.name, item))
       setDiagnostics(path, linter.id, toEditorDiagnostics(tracked.doc, found))
+      tellReport(tracked.root, linter.id, path, found)
     } catch (error) {
       console.error(`Could not run ${linter.name}`, error)
     }
@@ -584,10 +607,11 @@ export const closeDocument = (path: string) => {
   if (!tracked) return
   documents.delete(path)
   externalRoots.delete(path)
+  closedAt.set(path, Date.now())
   if (diagnostics.delete(path)) notifyDiagnostics(path)
   for (const connection of connectionsOf(tracked)) {
     connection.workspace?.remove(path)
-    if (!isServerInUse(connection)) stopServer(connectionKey(connection.server, connection.root))
+    if (!isServerInUse(connection)) stopServer(connectionKey(connection.server, connection.root), true)
   }
 }
 

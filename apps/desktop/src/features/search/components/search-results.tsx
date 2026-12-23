@@ -1,6 +1,7 @@
 import { useLingui } from '@lingui/react/macro'
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { useDeferredValue, useMemo, useState } from 'react'
 import type { KeyboardEvent } from 'react'
+import { useVirtualRows } from '@/hooks/use-virtual-rows'
 import { ROW_HEIGHT } from '../constants'
 import {
   buildRows,
@@ -16,8 +17,6 @@ import { useSearch } from '../store'
 import type { ResultRow as Row, TickState } from '../types'
 import { matchesIn, openMatch, relativeFolder, replaceFiles, replaceMatch, replaceable, revealMatch } from '../utils'
 import { ResultRow } from './result-row'
-
-const OVERSCAN = 12
 
 const rowDomId = (index: number) => `search-result-${index}`
 
@@ -35,8 +34,7 @@ export const SearchResults = ({ root }: { root: string }) => {
   const setPlaces = useSearch((state) => state.setPlaces)
   const setReviewing = useSearch((state) => state.setReviewing)
 
-  const scrollRef = useRef<HTMLDivElement>(null)
-  const [visible, setVisible] = useState({ first: 0, count: 60 })
+  const { scrollRef, visible, scrollTo, isInView, page } = useVirtualRows(ROW_HEIGHT)
   const [activeId, setActiveId] = useState<string | null>(null)
 
   // Batches arrive every frame while a search runs; sorting may lag behind the scrolling, never block it.
@@ -44,23 +42,6 @@ export const SearchResults = ({ root }: { root: string }) => {
   const sorted = useMemo(() => sortedFiles(files), [files])
   const rows = useMemo(() => buildRows(root, sorted, view, collapsed), [root, sorted, view, collapsed])
   const activeIndex = useMemo(() => rows.findIndex((row) => row.id === activeId), [rows, activeId])
-
-  useEffect(() => {
-    const scroller = scrollRef.current
-    if (!scroller) return
-    const measure = () => {
-      const first = Math.max(Math.floor(scroller.scrollTop / ROW_HEIGHT) - OVERSCAN, 0)
-      const count = Math.ceil(scroller.clientHeight / ROW_HEIGHT) + 2 * OVERSCAN
-      setVisible((now) => (now.first === first && now.count === count ? now : { first, count }))
-    }
-    const observer = new ResizeObserver(measure)
-    observer.observe(scroller)
-    scroller.addEventListener('scroll', measure, { passive: true })
-    return () => {
-      observer.disconnect()
-      scroller.removeEventListener('scroll', measure)
-    }
-  }, [])
 
   const filesOf = (row: Row) => (row.kind === 'folder' ? filesUnder(row.path, sorted) : [row.file])
 
@@ -104,22 +85,9 @@ export const SearchResults = ({ root }: { root: string }) => {
   const moveTo = (index: number) => {
     const at = Math.min(Math.max(index, 0), rows.length - 1)
     const row = rows[at]
-    const scroller = scrollRef.current
-    if (!row || !scroller) return
+    if (!row) return
     setActiveId(row.id)
-    const top = at * ROW_HEIGHT
-    if (top < scroller.scrollTop) scroller.scrollTop = top
-    else if (top + ROW_HEIGHT > scroller.scrollTop + scroller.clientHeight) {
-      scroller.scrollTop = top + ROW_HEIGHT - scroller.clientHeight
-    }
-  }
-
-  const isInView = (index: number) => {
-    const scroller = scrollRef.current
-    const top = index * ROW_HEIGHT
-    return (
-      scroller !== null && top >= scroller.scrollTop && top + ROW_HEIGHT <= scroller.scrollTop + scroller.clientHeight
-    )
+    scrollTo(at)
   }
 
   const handleKeyDown = (event: KeyboardEvent) => {
@@ -132,7 +100,6 @@ export const SearchResults = ({ root }: { root: string }) => {
       moveTo(activeIndex)
       return
     }
-    const page = Math.max(Math.floor((scrollRef.current?.clientHeight ?? 0) / ROW_HEIGHT) - 1, 1)
     if (event.metaKey) {
       if (event.key !== 'Enter' || !row || !showReplace || tickOf(row) === 'off') return
       event.preventDefault()
@@ -147,10 +114,10 @@ export const SearchResults = ({ root }: { root: string }) => {
         moveTo(activeIndex - 1)
         break
       case 'PageDown':
-        moveTo(activeIndex + page)
+        moveTo(activeIndex + page())
         break
       case 'PageUp':
-        moveTo(activeIndex - page)
+        moveTo(activeIndex - page())
         break
       case 'Home':
         moveTo(0)

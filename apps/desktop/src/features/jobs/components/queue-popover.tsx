@@ -1,5 +1,5 @@
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
-import { useMemo, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -15,7 +15,7 @@ import type { JobAsk } from '../dialogs'
 import { whenLabel } from '../labels'
 import { useJobs } from '../store'
 import { EVENING_HOUR, MORNING_HOUR, nextAt, nextHour } from '../times'
-import { answerHow, keepQueued, planAfter, usualPlan } from '../utils'
+import { answerHow, planAfter, putBack, usualPlan } from '../utils'
 import { AccessHint } from './access-hint'
 import { AwakeHint } from './awake-hint'
 
@@ -72,10 +72,23 @@ const QueueChoices = ({ ask }: { ask: QueueAsk }) => {
     answerHow(plan, { runsOnAuto })
   }
 
-  // A click outside takes what the job has now, Escape puts it back where it came from.
   const handleOpenChange = (open: boolean) => {
-    if (!open && !hasAnswered.current) keepQueued({ runsOnAuto })
+    if (!open && !hasAnswered.current) answer(null)
   }
+
+  // Also when the page was left with the question open. React mounts it twice in development, so it waits for that.
+  const isMounted = useRef(false)
+  useEffect(() => {
+    isMounted.current = true
+    return () => {
+      isMounted.current = false
+      queueMicrotask(() => {
+        if (isMounted.current || hasAnswered.current) return
+        if (useJobDialogs.getState().ask === ask) answerHow(null)
+        else putBack(ask)
+      })
+    }
+  }, [ask])
 
   const handleEscape = (event: KeyboardEvent) => {
     event.preventDefault()
@@ -126,6 +139,8 @@ const QueueChoices = ({ ask }: { ask: QueueAsk }) => {
         collisionPadding={12}
         aria-label={t`When should it start?`}
         onEscapeKeyDown={handleEscape}
+        // The menu it was opened from gives the focus back while it closes.
+        onFocusOutside={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
           focusOpener(lastPlace(), jobId)

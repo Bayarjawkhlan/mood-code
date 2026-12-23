@@ -4,6 +4,7 @@ import type { ProjectId, Thread } from '@/features/workspace/types'
 import { isRecord, numberOr, oneOf, stringOr } from '@/lib/parse'
 import { AWAY_AFTER_MS, hasNews } from './away'
 import { BOARD_LAYOUTS, CHECKS_AT_ONCE, DEFAULT_LIMITS, MAX_EVENTS, USAGE_STOP } from './constants'
+import { useJobDialogs } from './dialogs'
 import type { FactoryState } from './engine'
 import { afterQuit } from './land'
 import type { Overlap } from './overlaps'
@@ -268,9 +269,41 @@ export const PERSISTED_JOB_KEYS = [
   'drafts'
 ] as const
 
+export const movedParts = ({
+  phase,
+  wave,
+  after,
+  without,
+  startAt,
+  isDue,
+  startError,
+  order,
+  endedAt,
+  timeline
+}: Job) => ({
+  phase,
+  wave,
+  after,
+  without,
+  startAt,
+  isDue,
+  startError,
+  order,
+  endedAt,
+  timeline
+})
+
+// A job is in the queue while its question is open. A quit is no answer to it.
+const withoutOpenQuestion = (jobs: ReadonlyArray<Job>) => {
+  const { ask } = useJobDialogs.getState()
+  if (ask?.kind !== 'queue' || ask.before.phase.kind === 'queued') return jobs
+  return jobs.map((job) => (job.id === ask.jobId ? { ...job, ...movedParts(ask.before) } : job))
+}
+
 export const jobsSnapshot = () => {
   const { views, ...state } = useJobs.getState()
-  const { jobs, isPaused, limits, usageStopAt, layout, showsThreads, lastProjectId } = state
+  const jobs = withoutOpenQuestion(state.jobs)
+  const { isPaused, limits, usageStopAt, layout, showsThreads, lastProjectId } = state
   const { recipes, checks, checksAtOnce, breakdown, editor, drafts, landModes, nights, tidies, merges } = state
   const { seenAt, awayFrom } = state
   const working = jobs.flatMap((job) => (views.get(job.id)?.isOpen && job.phase.kind === 'running' ? [job.id] : []))

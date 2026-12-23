@@ -101,7 +101,7 @@ msgstr "“{title}” works in {folder}, where {target} is checked out"
 msgid "“{title}” works in the same folder. Without Git, two jobs there would overwrite each other."
 msgstr "“{title}” works in the same folder. Without Git, two jobs there would overwrite each other."
 
-#: src/features/jobs/utils.ts:558
+#: src/features/jobs/utils.ts:545
 msgid "“{title}” would wait for itself, so nothing was queued."
 msgstr "“{title}” would wait for itself, so nothing was queued."
 
@@ -356,7 +356,7 @@ msgid "{0, plural, one {Merged # job into {target}, {when}} other {Merged # jobs
 msgstr "{0, plural, one {Merged # job into {target}, {when}} other {Merged # jobs into {target}, {when}}}"
 
 #. placeholder {0}: planned.length
-#: src/features/jobs/utils.ts:575
+#: src/features/jobs/utils.ts:562
 msgid "{0, plural, one {Queued # job} other {Queued # jobs}}"
 msgstr "{0, plural, one {Queued # job} other {Queued # jobs}}"
 
@@ -396,7 +396,7 @@ msgid "{0, plural, other {# jobs show you their plan first and wait for your yes
 msgstr "{0, plural, other {# jobs show you their plan first and wait for your yes.}}"
 
 #. placeholder {0}: added.length
-#: src/features/jobs/utils.ts:376
+#: src/features/jobs/utils.ts:363
 msgid "{0, plural, other {Added # jobs to Pending}}"
 msgstr "{0, plural, other {Added # jobs to Pending}}"
 
@@ -594,7 +594,7 @@ msgstr "{behind, plural, one {{target} has # newer commit. Mood Code takes it in
 msgid "{behind, plural, one {{target} has # newer commit. Mood Code takes it in first.} other {{target} has # newer commits. Mood Code takes them in first.}}"
 msgstr "{behind, plural, one {{target} has # newer commit. Mood Code takes it in first.} other {{target} has # newer commits. Mood Code takes them in first.}}"
 
-#: src/features/jobs/components/queue-popover.tsx:147
+#: src/features/jobs/components/queue-popover.tsx:162
 msgid "{beside, plural, one {In wave {wave}, beside # other job} other {In wave {wave}, beside # other jobs}}"
 msgstr "{beside, plural, one {In wave {wave}, beside # other job} other {In wave {wave}, beside # other jobs}}"
 
@@ -691,7 +691,7 @@ msgstr "{commits, plural, one {# commit from {headRef} into {baseRef}.} other {#
 msgid "{commits, plural, one {# commit is only on the branch {branch}.} other {# commits are only on the branch {branch}.}}"
 msgstr "{commits, plural, one {# commit is only on the branch {branch}.} other {# commits are only on the branch {branch}.}}"
 
-#: src/features/jobs/components/queue-popover.tsx:315
+#: src/features/jobs/components/queue-popover.tsx:330
 msgid "{count, plural, =0 {Pick a job to wait for} one {Start after # job} other {Start after # jobs}}"
 msgstr "{count, plural, =0 {Pick a job to wait for} one {Start after # job} other {Start after # jobs}}"
 
@@ -747,7 +747,7 @@ msgstr "{count, plural, one {# job added to Pending} other {# jobs added to Pend
 msgid "{count, plural, one {# job added to the queue} other {# jobs added to the queue}}"
 msgstr "{count, plural, one {# job added to the queue} other {# jobs added to the queue}}"
 
-#: src/features/jobs/utils.ts:606
+#: src/features/jobs/utils.ts:599
 msgid "{count, plural, one {# job is back in Pending} other {# jobs are back in Pending}}"
 msgstr "{count, plural, one {# job is back in Pending} other {# jobs are back in Pending}}"
 
@@ -851,7 +851,7 @@ msgstr "{count, plural, one {Add # job} other {Add # jobs}}"
 msgid "{count, plural, one {Added {first}} other {Added # themes: {list}}}"
 msgstr "{count, plural, one {Added {first}} other {Added # themes: {list}}}"
 
-#: src/features/jobs/components/queue-popover.tsx:252
+#: src/features/jobs/components/queue-popover.tsx:267
 msgid "{count, plural, one {After # job before it} other {After # jobs before it}}"
 msgstr "{count, plural, one {After # job before it} other {After # jobs before it}}"
 
@@ -927,7 +927,7 @@ msgstr "{count, plural, one {Merge # job} other {Merge # jobs}}"
 msgid "{count, plural, one {Move # item to the Trash?} other {Move # items to the Trash?}}"
 msgstr "{count, plural, one {Move # item to the Trash?} other {Move # items to the Trash?}}"
 
-#: src/features/jobs/components/queue-popover.tsx:247
+#: src/features/jobs/components/queue-popover.tsx:262
 msgid "{count, plural, one {Once you have merged or closed the # job before it} other {Once you have merged or closed the # jobs before it}}"
 msgstr "{count, plural, one {Once you have merged or closed the # job before it} other {Once you have merged or closed the # jobs before it}}"
 
@@ -1199,7 +1199,7 @@ msgstr "{free} GB free · {cores}"
 msgid "{fromName} hit its usage limit. Switched to {toName} · {model}"
 msgstr "{fromName} hit its usage limit. Switched to {toName} · {model}"
 
-#: src/features/jobs/utils.ts:609
+#: src/features/jobs/utils.ts:594
 msgid "{gone, plural, one {# had started and goes on.} other {# had started and go on.}}"
 msgstr "{gone, plural, one {# had started and goes on.} other {# had started and go on.}}"
 
@@ -1283,7 +1283,7 @@ msgstr "{instanceName} cannot take over a running thread; start a new thread to 
 msgid "{instructionFiles, plural, one {# instruction file} other {# instruction files}}"
 msgstr "{instructionFiles, plural, one {# instruction file} other {# instruction files}}"
 
-#: src/features/jobs/components/job-detail.tsx:443
+#: src/features/jobs/components/job-detail.tsx:444
 msgid "{interruptions, plural, one {Cut off once by a quit} other {Cut off # times by a quit}}"
 msgstr "{interruptions, plural, one {Cut off once by a quit} other {Cut off # times by a quit}}"
 
@@ -1463,7 +1463,7 @@ msgstr "{name} {version} is installed"
 msgid "{name} already exists"
 msgstr "{name} already exists"
 
-#: src/features/jobs/components/job-detail.tsx:372
+#: src/features/jobs/components/job-detail.tsx:373
 msgid "{name} asked for this job. Its agent works for them with “{level}” at most."
 msgstr "{name} asked for this job. Its agent works for them with “{level}” at most."
 
@@ -2179,15 +2179,15 @@ msgstr "{when}, {agent} runs “{name}” without a project."
 msgid "{who} on {where}"
 msgstr "{who} on {where}"
 
-#: src/features/jobs/components/job-detail.tsx:328
+#: src/features/jobs/components/job-detail.tsx:329
 msgid "{who}: done"
 msgstr "{who}: done"
 
-#: src/features/jobs/components/job-detail.tsx:326
+#: src/features/jobs/components/job-detail.tsx:327
 msgid "{who}: no answer yet"
 msgstr "{who}: no answer yet"
 
-#: src/features/jobs/components/job-detail.tsx:330
+#: src/features/jobs/components/job-detail.tsx:331
 msgid "{who}: not done"
 msgstr "{who}: not done"
 
@@ -2947,7 +2947,7 @@ msgstr "A job that needs you comes back here and says why."
 msgid "A job that waits for your answer makes room for the next one."
 msgstr "A job that waits for your answer makes room for the next one."
 
-#: src/features/jobs/utils.ts:268
+#: src/features/jobs/utils.ts:255
 msgid "A job there waits for this one and is in an earlier wave. Change what it waits for first."
 msgstr "A job there waits for this one and is in an earlier wave. Change what it waits for first."
 
@@ -3285,7 +3285,7 @@ msgid "Across your projects with a GitHub remote, read through the GitHub CLI"
 msgstr "Across your projects with a GitHub remote, read through the GitHub CLI"
 
 #: src/features/activity/components/activity-list.tsx:140
-#: src/features/jobs/components/job-card.tsx:116
+#: src/features/jobs/components/job-card.tsx:117
 msgid "Actions for {title}"
 msgstr "Actions for {title}"
 
@@ -3595,7 +3595,7 @@ msgstr "added {added}"
 msgid "Added {name}"
 msgstr "Added {name}"
 
-#: src/features/jobs/utils.ts:821
+#: src/features/jobs/utils.ts:816
 msgid "Added a copy to Pending"
 msgstr "Added a copy to Pending"
 
@@ -3603,11 +3603,11 @@ msgstr "Added a copy to Pending"
 msgid "Added after the program on every run. Quote an argument that has spaces."
 msgstr "Added after the program on every run. Quote an argument that has spaces."
 
-#: src/features/jobs/components/job-card.tsx:276
+#: src/features/jobs/components/job-card.tsx:277
 msgid "Added by the agent of “{maker}”"
 msgstr "Added by the agent of “{maker}”"
 
-#: src/features/jobs/utils.ts:211
+#: src/features/jobs/utils.ts:198
 msgid "Added to Pending"
 msgstr "Added to Pending"
 
@@ -3674,11 +3674,11 @@ msgstr "After a tool call fails"
 msgid "After another automation"
 msgstr "After another automation"
 
-#: src/features/jobs/components/queue-popover.tsx:202
+#: src/features/jobs/components/queue-popover.tsx:217
 msgid "After certain jobs"
 msgstr "After certain jobs"
 
-#: src/features/jobs/components/queue-popover.tsx:180
+#: src/features/jobs/components/queue-popover.tsx:195
 msgid "After certain jobs…"
 msgstr "After certain jobs…"
 
@@ -4121,7 +4121,7 @@ msgstr "another command"
 msgid "Another Git command works in {folder}, or left its index.lock behind"
 msgstr "Another Git command works in {folder}, or left its index.lock behind"
 
-#: src/features/jobs/utils.ts:560
+#: src/features/jobs/utils.ts:547
 msgid "Another job waits for it and is in an earlier wave."
 msgstr "Another job waits for it and is in an earlier wave."
 
@@ -4290,7 +4290,7 @@ msgstr "Arguments"
 msgid "Arranging the notes…"
 msgstr "Arranging the notes…"
 
-#: src/features/jobs/components/queue-popover.tsx:155
+#: src/features/jobs/components/queue-popover.tsx:170
 msgid "As soon as there is room"
 msgstr "As soon as there is room"
 
@@ -4363,7 +4363,7 @@ msgstr "Ask me before merging"
 msgid "Ask this: what happens to files that only the old parser accepts?"
 msgstr "Ask this: what happens to files that only the old parser accepts?"
 
-#: src/features/jobs/components/job-card.tsx:270
+#: src/features/jobs/components/job-card.tsx:271
 msgid "Asked for by {asker}"
 msgstr "Asked for by {asker}"
 
@@ -4504,12 +4504,12 @@ msgstr "at"
 msgid "At a limit, a thread moves to the next account in the fallback chain and continues, or waits and resumes when it resets."
 msgstr "At a limit, a thread moves to the next account in the fallback chain and continues, or waits and resumes when it resets."
 
-#: src/features/jobs/components/queue-popover.tsx:202
+#: src/features/jobs/components/queue-popover.tsx:217
 #: src/features/jobs/components/start-several-dialog.tsx:220
 msgid "At another time"
 msgstr "At another time"
 
-#: src/features/jobs/components/queue-popover.tsx:189
+#: src/features/jobs/components/queue-popover.tsx:204
 msgid "At another time…"
 msgstr "At another time…"
 
@@ -4651,8 +4651,8 @@ msgstr "Available · {path}"
 msgid "Back"
 msgstr "Back"
 
-#: src/features/jobs/utils.ts:769
-#: src/features/jobs/utils.ts:770
+#: src/features/jobs/utils.ts:764
+#: src/features/jobs/utils.ts:765
 msgid "Back in Pending"
 msgstr "Back in Pending"
 
@@ -4874,7 +4874,7 @@ msgid "Branch from"
 msgstr "Branch from"
 
 #: src/features/git/components/branch-picker.tsx:61
-#: src/features/jobs/components/job-detail.tsx:401
+#: src/features/jobs/components/job-detail.tsx:402
 #: src/features/sidebar/components/branch-row.tsx:214
 #: src/features/sidebar/components/thread-context-menu.tsx:123
 msgid "Branch name"
@@ -5251,7 +5251,7 @@ msgstr "Changed since the check"
 msgid "Changed since the review"
 msgstr "Changed since the review"
 
-#: src/features/jobs/components/job-card.tsx:254
+#: src/features/jobs/components/job-card.tsx:255
 msgid "Changed what the check depends on"
 msgstr "Changed what the check depends on"
 
@@ -5831,7 +5831,7 @@ msgstr "Click to edit"
 #: src/features/composer/components/dictation-notice.tsx:57
 #: src/features/composer/components/image-viewer.tsx:94
 #: src/features/editor/components/tab-context-menu.tsx:24
-#: src/features/jobs/components/job-detail.tsx:101
+#: src/features/jobs/components/job-detail.tsx:102
 #: src/features/jobs/components/job-diff.tsx:91
 #: src/features/memory/components/note-view.tsx:125
 #: src/features/memory/components/note-view.tsx:126
@@ -6614,7 +6614,7 @@ msgstr "Copy Relative Path"
 msgid "Copy the address"
 msgstr "Copy the address"
 
-#: src/features/jobs/components/job-detail.tsx:400
+#: src/features/jobs/components/job-detail.tsx:401
 msgid "Copy the branch name"
 msgstr "Copy the branch name"
 
@@ -7637,7 +7637,7 @@ msgstr "Database"
 msgid "Date"
 msgstr "Date"
 
-#: src/features/jobs/components/queue-popover.tsx:217
+#: src/features/jobs/components/queue-popover.tsx:232
 #: src/features/jobs/components/start-several-dialog.tsx:227
 #: src/features/schedules/components/trigger-cards.tsx:165
 #: src/features/schedules/components/trigger-cards.tsx:170
@@ -7969,7 +7969,7 @@ msgid "Describe what to do and when after {slashCommand}"
 msgstr "Describe what to do and when after {slashCommand}"
 
 #: src/features/jobs/components/breakdown-dialog.tsx:357
-#: src/features/jobs/components/job-detail.tsx:139
+#: src/features/jobs/components/job-detail.tsx:140
 #: src/features/jobs/components/job-editor.tsx:182
 #: src/features/pull-requests/components/pr-summary-tab.tsx:123
 #: src/features/schedules/components/editor-page.tsx:164
@@ -8264,11 +8264,11 @@ msgstr "Done"
 
 #: src/features/jobs/components/move-dialogs.tsx:579
 #: src/features/jobs/labels.ts:64
-#: src/features/jobs/utils.ts:743
+#: src/features/jobs/utils.ts:738
 msgid "Done another way"
 msgstr "Done another way"
 
-#: src/features/jobs/components/job-detail.tsx:295
+#: src/features/jobs/components/job-detail.tsx:296
 #: src/features/jobs/components/job-editor.tsx:369
 msgid "Done when"
 msgstr "Done when"
@@ -8486,7 +8486,7 @@ msgstr "Each works in its own worktree, so nothing is overwritten now. Merging t
 #: src/features/bots/components/board-row.tsx:292
 #: src/features/formatter/components/custom-formatter-list.tsx:114
 #: src/features/inbox/utils.ts:66
-#: src/features/jobs/components/job-detail.tsx:142
+#: src/features/jobs/components/job-detail.tsx:143
 #: src/features/memory/components/note-menu.tsx:46
 #: src/features/memory/components/note-view.tsx:110
 #: src/features/menu-bar/constants.ts:69
@@ -9098,7 +9098,7 @@ msgstr "Files open in the editor from {root}. Check out the branch first to run 
 msgid "Files restored"
 msgstr "Files restored"
 
-#: src/features/jobs/components/job-detail.tsx:259
+#: src/features/jobs/components/job-detail.tsx:260
 msgid "Files that conflict"
 msgstr "Files that conflict"
 
@@ -9176,7 +9176,7 @@ msgstr "Final answers only keeps your prompts and the agent’s last reply of ea
 msgid "Find"
 msgstr "Find"
 
-#: src/features/jobs/components/queue-popover.tsx:301
+#: src/features/jobs/components/queue-popover.tsx:316
 msgid "Find a job"
 msgstr "Find a job"
 
@@ -9298,7 +9298,7 @@ msgstr "Finish…"
 #: src/features/jobs/components/insight-dialog.tsx:164
 #: src/features/jobs/labels.ts:60
 #: src/features/jobs/labels.ts:745
-#: src/features/jobs/utils.ts:725
+#: src/features/jobs/utils.ts:720
 #: src/features/schedules/runs.ts:515
 #: src/features/threads/utils.ts:1673
 msgid "Finished"
@@ -9421,12 +9421,12 @@ msgstr "Folders"
 msgid "Folders of a package manager, such as node_modules, come from your project folder. When jobs change dependencies, let the command start with the install."
 msgstr "Folders of a package manager, such as node_modules, come from your project folder. When jobs change dependencies, let the command start with the install."
 
-#: src/features/jobs/components/job-detail.tsx:210
+#: src/features/jobs/components/job-detail.tsx:211
 msgid "Follow-up of “{jobTitle}”"
 msgstr "Follow-up of “{jobTitle}”"
 
-#: src/features/jobs/components/job-detail.tsx:220
-#: src/features/jobs/components/job-detail.tsx:222
+#: src/features/jobs/components/job-detail.tsx:221
+#: src/features/jobs/components/job-detail.tsx:223
 msgid "Follow-ups"
 msgstr "Follow-ups"
 
@@ -10154,7 +10154,7 @@ msgstr "Hand this work to the thread “{title}”?"
 msgid "Hand to {name}"
 msgstr "Hand to {name}"
 
-#: src/features/jobs/components/job-detail.tsx:212
+#: src/features/jobs/components/job-detail.tsx:213
 msgid "Hand-in"
 msgstr "Hand-in"
 
@@ -10174,7 +10174,7 @@ msgstr "Hand-off to <0>{target}</0>"
 msgid "Handed in"
 msgstr "Handed in"
 
-#: src/features/jobs/components/job-detail.tsx:212
+#: src/features/jobs/components/job-detail.tsx:213
 msgid "Handed in before the last change"
 msgstr "Handed in before the last change"
 
@@ -10788,7 +10788,7 @@ msgstr "in every project and folder"
 msgid "In its emulator window. Booting can take a moment."
 msgstr "In its emulator window. Booting can take a moment."
 
-#: src/features/jobs/components/queue-popover.tsx:155
+#: src/features/jobs/components/queue-popover.tsx:170
 msgid "In its turn, wave {wave}"
 msgstr "In its turn, wave {wave}"
 
@@ -10808,7 +10808,7 @@ msgstr "In Simulator. Booting can take a moment."
 msgid "In sync"
 msgstr "In sync"
 
-#: src/features/jobs/utils.ts:267
+#: src/features/jobs/utils.ts:254
 msgid "In that project it would wait for itself, so nothing was saved."
 msgstr "In that project it would wait for itself, so nothing was saved."
 
@@ -10829,7 +10829,7 @@ msgstr "In the Files tree"
 msgid "In the message box"
 msgstr "In the message box"
 
-#: src/features/jobs/components/queue-popover.tsx:162
+#: src/features/jobs/components/queue-popover.tsx:177
 msgid "In the next wave, {nextWave}"
 msgstr "In the next wave, {nextWave}"
 
@@ -11384,7 +11384,7 @@ msgstr "It is created in ~/.agents/skills and linked into every agent that keeps
 msgid "It is on {remote} already. Taking it back there is up to you."
 msgstr "It is on {remote} already. Taking it back there is up to you."
 
-#: src/features/jobs/utils.ts:768
+#: src/features/jobs/utils.ts:763
 msgid "It keeps its thread and its work."
 msgstr "It keeps its thread and its work."
 
@@ -11440,7 +11440,7 @@ msgstr "It stops firing and its run history goes. Threads it started stay."
 msgid "It took too long."
 msgstr "It took too long."
 
-#: src/features/jobs/utils.ts:783
+#: src/features/jobs/utils.ts:778
 msgid "It waits for your answer first"
 msgstr "It waits for your answer first"
 
@@ -11452,7 +11452,7 @@ msgstr "It was here"
 msgid "It was not loaded, so it cannot stop Mood Code again."
 msgstr "It was not loaded, so it cannot stop Mood Code again."
 
-#: src/features/jobs/components/job-detail.tsx:409
+#: src/features/jobs/components/job-detail.tsx:410
 #: src/features/jobs/components/job-facts.tsx:52
 msgid "It works in the project folder itself, without a worktree of its own."
 msgstr "It works in the project folder itself, without a worktree of its own."
@@ -11485,7 +11485,7 @@ msgstr "Its agent can finish this turn and hand in, which takes a while. Until t
 msgid "Its agent has read the old text. Write in the thread what it should do differently."
 msgstr "Its agent has read the old text. Write in the thread what it should do differently."
 
-#: src/features/jobs/utils.ts:778
+#: src/features/jobs/utils.ts:773
 msgid "Its agent is still stopping. Try again in a moment."
 msgstr "Its agent is still stopping. Try again in a moment."
 
@@ -11534,11 +11534,11 @@ msgstr "Its chats and its board are deleted, and its soul, memory and skills go 
 msgid "Its chats, board and triggers go too. Its workers stay as threads."
 msgstr "Its chats, board and triggers go too. Its workers stay as threads."
 
-#: src/features/jobs/components/job-card.tsx:263
+#: src/features/jobs/components/job-card.tsx:264
 msgid "Its commits are on {base} already"
 msgstr "Its commits are on {base} already"
 
-#: src/features/jobs/components/job-detail.tsx:419
+#: src/features/jobs/components/job-detail.tsx:420
 msgid "Its commits are on {base} already, and Mood Code did not put them there. Its agent may have merged them."
 msgstr "Its commits are on {base} already, and Mood Code did not put them there. Its agent may have merged them."
 
@@ -11694,7 +11694,7 @@ msgstr "Its text is by {name}"
 msgid "Its text, or the text of a web call"
 msgstr "Its text, or the text of a web call"
 
-#: src/features/jobs/utils.ts:430
+#: src/features/jobs/utils.ts:417
 msgid "Its thread and its files stay where they are."
 msgstr "Its thread and its files stay where they are."
 
@@ -11781,7 +11781,7 @@ msgstr "Job"
 msgid "Job board"
 msgstr "Job board"
 
-#: src/features/jobs/utils.ts:429
+#: src/features/jobs/utils.ts:416
 msgid "Job deleted"
 msgstr "Job deleted"
 
@@ -11790,7 +11790,7 @@ msgid "Job needs you"
 msgstr "Job needs you"
 
 #. placeholder {0}: job.title
-#: src/features/jobs/components/job-detail.tsx:65
+#: src/features/jobs/components/job-detail.tsx:66
 msgid "Job: {0}"
 msgstr "Job: {0}"
 
@@ -12532,14 +12532,14 @@ msgid "Make a folder with a `mood-plugin.json` file in it. That file, the manife
 msgstr "Make a folder with a `mood-plugin.json` file in it. That file, the manifest, says what the plugin adds."
 
 #: src/features/issues/components/issue-detail.tsx:64
-#: src/features/jobs/components/job-detail.tsx:241
+#: src/features/jobs/components/job-detail.tsx:242
 #: src/features/jobs/components/thread-cards.tsx:83
 #: src/features/sidebar/components/thread-context-menu.tsx:146
 #: src/features/threads/components/thread-actions-menu.tsx:165
 msgid "Make a job"
 msgstr "Make a job"
 
-#: src/features/jobs/components/job-detail.tsx:228
+#: src/features/jobs/components/job-detail.tsx:229
 #: src/features/jobs/components/thread-cards.tsx:79
 msgid "Make a job of {title}"
 msgstr "Make a job of {title}"
@@ -13207,8 +13207,8 @@ msgstr "Mood Code’s git features are off until it works."
 msgid "mood/faster-parse looks complete: 6 commits, all in src/parse. Want to review that one first?"
 msgstr "mood/faster-parse looks complete: 6 commits, all in src/parse. Want to review that one first?"
 
-#: src/features/jobs/components/job-detail.tsx:83
-#: src/features/jobs/components/job-detail.tsx:85
+#: src/features/jobs/components/job-detail.tsx:84
+#: src/features/jobs/components/job-detail.tsx:86
 #: src/features/jobs/components/jobs-header.tsx:144
 #: src/features/jobs/components/jobs-header.tsx:146
 #: src/features/jobs/components/stepper.tsx:38
@@ -13409,7 +13409,7 @@ msgstr "Moved {name} to the Trash"
 msgid "Moved back to Pending"
 msgstr "Moved back to Pending"
 
-#: src/features/jobs/utils.ts:876
+#: src/features/jobs/utils.ts:869
 msgid "Moved to wave {wave}"
 msgstr "Moved to wave {wave}"
 
@@ -13802,7 +13802,7 @@ msgstr "New threads in this project start here."
 msgid "New trigger"
 msgstr "New trigger"
 
-#: src/features/jobs/components/queue-popover.tsx:174
+#: src/features/jobs/components/queue-popover.tsx:189
 msgid "New wave {number}"
 msgstr "New wave {number}"
 
@@ -14034,7 +14034,7 @@ msgid "No description"
 msgstr "No description"
 
 #: src/features/issues/components/issue-markdown.tsx:24
-#: src/features/jobs/components/job-detail.tsx:149
+#: src/features/jobs/components/job-detail.tsx:150
 msgid "No description."
 msgstr "No description."
 
@@ -14063,7 +14063,7 @@ msgstr "No favorites yet. Star a model to keep it here."
 msgid "No file changed."
 msgstr "No file changed."
 
-#: src/features/jobs/components/job-detail.tsx:216
+#: src/features/jobs/components/job-detail.tsx:217
 msgid "No file changed. The agent says why: {noChange}"
 msgstr "No file changed. The agent says why: {noChange}"
 
@@ -14231,7 +14231,7 @@ msgstr "No notes yet"
 msgid "No Ollama server answers at {baseUrl}. Start it in a terminal, or open the Ollama app."
 msgstr "No Ollama server answers at {baseUrl}. Start it in a terminal, or open the Ollama app."
 
-#: src/features/jobs/components/queue-popover.tsx:304
+#: src/features/jobs/components/queue-popover.tsx:319
 msgid "No other job to wait for"
 msgstr "No other job to wait for"
 
@@ -14660,7 +14660,7 @@ msgstr "Not installed. Install runs <0/>"
 msgid "Not merged"
 msgstr "Not merged"
 
-#: src/features/jobs/components/job-card.tsx:261
+#: src/features/jobs/components/job-card.tsx:262
 msgid "Not merged by itself: {alone}"
 msgstr "Not merged by itself: {alone}"
 
@@ -14690,7 +14690,7 @@ msgstr "Not merged: the check failed"
 
 #: src/features/jobs/components/move-dialogs.tsx:576
 #: src/features/jobs/labels.ts:66
-#: src/features/jobs/utils.ts:743
+#: src/features/jobs/utils.ts:738
 msgid "Not needed"
 msgstr "Not needed"
 
@@ -14816,6 +14816,10 @@ msgstr "Nothing by itself. You bring it a discussion or an idea"
 #: src/features/agent-hub/components/overview-section.tsx:252
 msgid "nothing changes until you approve"
 msgstr "nothing changes until you approve"
+
+#: src/features/jobs/utils.ts:596
+msgid "Nothing could be taken back"
+msgstr "Nothing could be taken back"
 
 #: src/features/jobs/components/column-guide.tsx:12
 msgid "Nothing here matches."
@@ -15250,7 +15254,7 @@ msgstr "Only programs on this Mac can reach it, at most {CALLS_PER_HOUR} times a
 msgid "Only the title here changes."
 msgstr "Only the title here changes."
 
-#: src/features/jobs/components/job-detail.tsx:151
+#: src/features/jobs/components/job-detail.tsx:152
 msgid "Only the title so far. The agent gets just that."
 msgstr "Only the title so far. The agent gets just that."
 
@@ -15282,10 +15286,10 @@ msgstr "Only you can merge “{title}”, so wave {wave} waits for you."
 #: src/features/jobs/breakdown.ts:83
 #: src/features/jobs/components/job-menu.tsx:53
 #: src/features/jobs/notices.ts:41
-#: src/features/jobs/utils.ts:213
-#: src/features/jobs/utils.ts:343
-#: src/features/jobs/utils.ts:377
-#: src/features/jobs/utils.ts:786
+#: src/features/jobs/utils.ts:200
+#: src/features/jobs/utils.ts:330
+#: src/features/jobs/utils.ts:364
+#: src/features/jobs/utils.ts:781
 #: src/features/orchestration/components/sub-thread-dock.tsx:182
 #: src/features/orchestration/components/thread-handoff-card.tsx:49
 #: src/features/orchestration/components/thread-question-card.tsx:24
@@ -15778,7 +15782,7 @@ msgstr "Outdated"
 msgid "Output"
 msgstr "Output"
 
-#: src/features/jobs/components/job-detail.tsx:281
+#: src/features/jobs/components/job-detail.tsx:282
 msgid "Output of the hook"
 msgstr "Output of the hook"
 
@@ -16251,7 +16255,7 @@ msgstr "Plan"
 msgid "Plan first"
 msgstr "Plan first"
 
-#: src/features/jobs/components/queue-popover.tsx:232
+#: src/features/jobs/components/queue-popover.tsx:247
 msgid "Plan it"
 msgstr "Plan it"
 
@@ -16260,7 +16264,7 @@ msgstr "Plan it"
 msgid "Planned"
 msgstr "Planned"
 
-#: src/features/jobs/utils.ts:576
+#: src/features/jobs/utils.ts:563
 #: src/features/jobs/utils.ts:641
 msgid "Planned: {when}"
 msgstr "Planned: {when}"
@@ -19150,7 +19154,7 @@ msgstr "Show as"
 msgid "Show as a board"
 msgstr "Show as a board"
 
-#: src/features/jobs/components/job-detail.tsx:95
+#: src/features/jobs/components/job-detail.tsx:96
 msgid "Show as a full page"
 msgstr "Show as a full page"
 
@@ -19158,7 +19162,7 @@ msgstr "Show as a full page"
 msgid "Show as a list"
 msgstr "Show as a list"
 
-#: src/features/jobs/components/job-detail.tsx:95
+#: src/features/jobs/components/job-detail.tsx:96
 msgid "Show beside the board"
 msgstr "Show beside the board"
 
@@ -19650,7 +19654,7 @@ msgstr "Soft"
 msgid "Soft pastel file and folder icons, Mocha on dark themes and Latte on light ones."
 msgstr "Soft pastel file and folder icons, Mocha on dark themes and Latte on light ones."
 
-#: src/features/jobs/utils.ts:379
+#: src/features/jobs/utils.ts:366
 msgid "Some issues could not be read"
 msgstr "Some issues could not be read"
 
@@ -19658,7 +19662,7 @@ msgstr "Some issues could not be read"
 msgid "Some keys run more than one command"
 msgstr "Some keys run more than one command"
 
-#: src/features/jobs/utils.ts:352
+#: src/features/jobs/utils.ts:339
 msgid "someone else"
 msgstr "someone else"
 
@@ -20589,7 +20593,7 @@ msgstr "Take off the queue"
 msgid "Take out of the selection"
 msgstr "Take out of the selection"
 
-#: src/features/jobs/utils.ts:805
+#: src/features/jobs/utils.ts:800
 msgid "Taken as it is"
 msgstr "Taken as it is"
 
@@ -20726,7 +20730,7 @@ msgstr "Test run"
 msgid "Text and layout"
 msgstr "Text and layout"
 
-#: src/features/jobs/components/job-card.tsx:273
+#: src/features/jobs/components/job-card.tsx:274
 msgid "Text by {writer}"
 msgstr "Text by {writer}"
 
@@ -20802,7 +20806,7 @@ msgstr "That run’s thread no longer exists"
 msgid "That thread was deleted"
 msgstr "That thread was deleted"
 
-#: src/features/jobs/components/queue-popover.tsx:223
+#: src/features/jobs/components/queue-popover.tsx:238
 msgid "That time has passed, so it starts right away."
 msgstr "That time has passed, so it starts right away."
 
@@ -20810,7 +20814,7 @@ msgstr "That time has passed, so it starts right away."
 msgid "That time has passed, so they start right away."
 msgstr "That time has passed, so they start right away."
 
-#: src/features/jobs/utils.ts:478
+#: src/features/jobs/utils.ts:465
 msgid "That would make the job wait for itself, so nothing changed."
 msgstr "That would make the job wait for itself, so nothing changed."
 
@@ -20831,7 +20835,7 @@ msgstr "The address shows here once the automation is on."
 msgid "the agent"
 msgstr "the agent"
 
-#: src/features/jobs/components/job-detail.tsx:300
+#: src/features/jobs/components/job-detail.tsx:301
 msgid "The agent"
 msgstr "The agent"
 
@@ -20948,7 +20952,7 @@ msgstr "the automation was paused"
 msgid "The board has {ITEMS_OPEN_MAX} open items. Close some first."
 msgstr "The board has {ITEMS_OPEN_MAX} open items. Close some first."
 
-#: src/features/jobs/utils.ts:196
+#: src/features/jobs/utils.ts:183
 msgid "The board holds {MAX_JOBS} jobs. Delete finished ones to add more."
 msgstr "The board holds {MAX_JOBS} jobs. Delete finished ones to add more."
 
@@ -21035,7 +21039,7 @@ msgstr "The chat goes back to before your first prompt, which returns to the com
 msgid "The chat was rewound, but the files could not be restored"
 msgstr "The chat was rewound, but the files could not be restored"
 
-#: src/features/jobs/utils.ts:806
+#: src/features/jobs/utils.ts:801
 msgid "The check and the review do not hold it back any more."
 msgstr "The check and the review do not hold it back any more."
 
@@ -21072,7 +21076,7 @@ msgstr "The check starts the tool server and lists its tools."
 msgid "The check took too long"
 msgstr "The check took too long"
 
-#: src/features/jobs/components/job-detail.tsx:375
+#: src/features/jobs/components/job-detail.tsx:376
 msgid "The check waits for your yes."
 msgstr "The check waits for your yes."
 
@@ -21164,7 +21168,7 @@ msgstr "The end of the failed log"
 msgid "The file is JSON with these keys only: `format` (`\"mood-bot\"`), `version` (1), `name`, `face` (null, or `{FACE_EXAMPLE}`), `soul` (Markdown that says who the bot is), `skills` (`{SKILL_EXAMPLE}`), `triggers` (`{STARTER_EXAMPLE}`) and `memory` (`{NOTE_EXAMPLE}`)."
 msgstr "The file is JSON with these keys only: `format` (`\"mood-bot\"`), `version` (1), `name`, `face` (null, or `{FACE_EXAMPLE}`), `soul` (Markdown that says who the bot is), `skills` (`{SKILL_EXAMPLE}`), `triggers` (`{STARTER_EXAMPLE}`) and `memory` (`{NOTE_EXAMPLE}`)."
 
-#: src/features/jobs/utils.ts:822
+#: src/features/jobs/utils.ts:817
 msgid "The finished job stays in Done."
 msgstr "The finished job stays in Done."
 
@@ -21236,8 +21240,8 @@ msgstr "The instructions arrive as a message; the bot starts workers when it nee
 msgid "The job goes to Finished as not needed. Its thread stays."
 msgstr "The job goes to Finished as not needed. Its thread stays."
 
-#: src/features/jobs/utils.ts:76
-#: src/features/jobs/utils.ts:825
+#: src/features/jobs/utils.ts:78
+#: src/features/jobs/utils.ts:820
 msgid "The job has moved on since, so it stays where it is."
 msgstr "The job has moved on since, so it stays where it is."
 
@@ -21662,7 +21666,7 @@ msgstr "The text of a file, up to 4 MB."
 msgid "The text of this job is by {name}. Started as it is, only you can merge it. As your own job it follows your merge rules."
 msgstr "The text of this job is by {name}. Started as it is, only you can merge it. As your own job it follows your merge rules."
 
-#: src/features/jobs/components/job-detail.tsx:365
+#: src/features/jobs/components/job-detail.tsx:366
 msgid "The text of this job is by {textBy}, so only you can merge it."
 msgstr "The text of this job is by {textBy}, so only you can merge it."
 
@@ -21925,7 +21929,7 @@ msgstr "This hook is a manifest with a handler; edit it as text."
 msgid "This is everything in the file."
 msgstr "This is everything in the file."
 
-#: src/features/jobs/components/job-detail.tsx:307
+#: src/features/jobs/components/job-detail.tsx:308
 msgid "This is what the agent says. Look for yourself before you finish the job."
 msgstr "This is what the agent says. Look for yourself before you finish the job."
 
@@ -22041,7 +22045,7 @@ msgstr "This theme keeps part of itself in another file. Install its extension f
 msgid "this thread"
 msgstr "this thread"
 
-#: src/features/jobs/utils.ts:341
+#: src/features/jobs/utils.ts:328
 msgid "This thread is a job now"
 msgstr "This thread is a job now"
 
@@ -22209,7 +22213,7 @@ msgstr "Time limit in minutes"
 msgid "Timed out"
 msgstr "Timed out"
 
-#: src/features/jobs/components/job-detail.tsx:430
+#: src/features/jobs/components/job-detail.tsx:431
 #: src/features/pull-requests/components/pr-detail.tsx:158
 #: src/features/pull-requests/components/pr-timeline-tab.tsx:47
 msgid "Timeline"
@@ -22660,7 +22664,7 @@ msgstr "Under More"
 #: src/features/jobs/components/recipes-dialog.tsx:76
 #: src/features/jobs/landing.ts:380
 #: src/features/jobs/landing.ts:597
-#: src/features/jobs/utils.ts:57
+#: src/features/jobs/utils.ts:59
 #: src/features/memory/components/memory-chat-line.tsx:40
 #: src/features/memory/components/recent-changes.tsx:143
 #: src/features/memory/utils.ts:400
@@ -23253,7 +23257,7 @@ msgstr "Watches"
 msgid "Watching GitHub"
 msgstr "Watching GitHub"
 
-#: src/features/jobs/components/queue-popover.tsx:174
+#: src/features/jobs/components/queue-popover.tsx:189
 msgid "Wave {number}"
 msgstr "Wave {number}"
 
@@ -23661,8 +23665,8 @@ msgstr "When permissions, hosts or a command line change, the user is asked agai
 msgid "When shared"
 msgstr "When shared"
 
-#: src/features/jobs/components/queue-popover.tsx:127
-#: src/features/jobs/components/queue-popover.tsx:138
+#: src/features/jobs/components/queue-popover.tsx:140
+#: src/features/jobs/components/queue-popover.tsx:153
 msgid "When should it start?"
 msgstr "When should it start?"
 
@@ -23828,7 +23832,7 @@ msgstr "Whole file"
 msgid "Whole word"
 msgstr "Whole word"
 
-#: src/features/jobs/components/job-detail.tsx:259
+#: src/features/jobs/components/job-detail.tsx:260
 msgid "Why it was not merged"
 msgstr "Why it was not merged"
 
@@ -23836,7 +23840,7 @@ msgstr "Why it was not merged"
 msgid "Wide"
 msgstr "Wide"
 
-#: src/features/jobs/components/job-detail.tsx:347
+#: src/features/jobs/components/job-detail.tsx:348
 msgid "Will likely change"
 msgstr "Will likely change"
 
@@ -23884,7 +23888,7 @@ msgstr "Word wrap"
 msgid "Words, or #tag"
 msgstr "Words, or #tag"
 
-#: src/features/jobs/components/job-detail.tsx:395
+#: src/features/jobs/components/job-detail.tsx:396
 msgid "Work"
 msgstr "Work"
 

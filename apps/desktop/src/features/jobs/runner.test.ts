@@ -34,27 +34,29 @@ import {
 } from './runner'
 import { planSeveral } from './several'
 import type { HowSeveral } from './several'
-import { isHeldByJob, useJobs } from './store'
+import { isHeldByJob, jobsSnapshot, useJobs } from './store'
 import { startJobTools } from './tools'
 import type { Job } from './types'
 import {
   acceptJob,
   addPlannedJobs,
   answerHow,
+  changeWhen,
   closeJob,
   deleteJob,
   dropJob,
   goOnWithout,
-  keepQueued,
   makeJobOfThread,
   makeJobsOfIssues,
   moveJob,
   openJobEditor,
+  putBack,
   queueSeveral,
   saveJobEditor,
   severalWorld,
   startByHand,
-  takeJobCommand
+  takeJobCommand,
+  usualPlan
 } from './utils'
 
 const changedTree: Ipc.JobChanges = vi.hoisted(() => ({
@@ -69,11 +71,13 @@ const changedTree: Ipc.JobChanges = vi.hoisted(() => ({
   inputs: []
 }))
 
-const toasts = vi.hoisted(() => [] as Array<{ text: string; undo: (() => void) | null }>)
+type Told = { id: string | undefined; text: string; description: string | undefined; undo: (() => void) | null }
+
+const toasts = vi.hoisted(() => [] as Array<Told>)
 
 vi.mock('sonner', () => {
-  const toast = (text: string, options?: { action?: { onClick: () => void } }) =>
-    toasts.push({ text, undo: options?.action?.onClick ?? null })
+  const toast = (text: string, options?: { id?: string; description?: string; action?: { onClick: () => void } }) =>
+    toasts.push({ id: options?.id, text, description: options?.description, undo: options?.action?.onClick ?? null })
   return {
     toast: Object.assign(toast, {
       error: toast,
@@ -982,9 +986,6 @@ describe('moves on the board', () => {
     expect(must('a').choice?.access).toBe('auto')
     undo()
     expect(must('a').choice).toEqual(before)
-    moveJob('a', 'waiting')
-    keepQueued({ runsOnAuto: true })
-    expect(must('a').choice?.access).toBe('auto')
   })
 
   it('never puts the job of someone else on Auto', async () => {
@@ -993,6 +994,33 @@ describe('moves on the board', () => {
     moveJob('a', 'waiting')
     answerHow({ wave: null, after: [], startAt: Date.now() + HOUR }, { runsOnAuto: true })
     expect(must('a').choice).toEqual(before)
+  })
+
+  it('queues nothing without a choice, however the question goes away', async () => {
+    await begin([aJob('a'), aJob('b'), queued('c', 2, { startAt: Date.now() + HOUR })])
+    const { setAsk } = useJobDialogs.getState()
+    const isBack = () => expect(placeOf('a')).toEqual(['pending', null, null])
+    moveJob('a', 'waiting')
+    expect(placeOf('a')[0]).toBe('waiting')
+    // A quit in between.
+    expect(jobsSnapshot().jobs.find(({ id }) => id === 'a')).toEqual(aJob('a'))
+    // Another question in its place.
+    moveJob('b', 'waiting')
+    isBack()
+    changeWhen('c')
+    expect(placeOf('b')).toEqual(['pending', null, null])
+    const planned = must('c')
+    answerHow(null)
+    expect(must('c')).toEqual(planned)
+    // The page is left.
+    moveJob('a', 'waiting')
+    const { ask } = useJobDialogs.getState()
+    setAsk(null)
+    if (ask?.kind === 'queue') putBack(ask)
+    isBack()
+    await settle(HOUR / 2)
+    expect(app.sent).toEqual([])
+    expect(toasts).toEqual([])
   })
 
   it('leaves the job in Pending when the pick is cancelled', async () => {
@@ -1811,8 +1839,7 @@ describe('an evening with untouched settings', () => {
     worksFor(20)
     for (const id of TEN) {
       moveJob(id, 'waiting')
-      // A click beside the question takes what it offers.
-      keepQueued()
+      answerHow(usualPlan(must(id)))
       await settle(MINUTE)
     }
     expect(jobsNow().map(({ wave }) => wave)).toEqual(TEN.map(() => 1))
@@ -1877,6 +1904,36 @@ describe('an evening with untouched settings', () => {
     undoLast()
     expect(stateOf()).toEqual([false, 'collect'])
     useJobs.setState({ landModes: {} })
+  })
+
+  // Pressing the button of a toast also closes what stands under its id by then.
+  const pressUndo = () => {
+    const pressed = toasts.findLast(({ undo }) => undo !== null)
+    const from = toasts.length
+    pressed?.undo?.()
+    return toasts
+      .slice(from)
+      .filter(({ id }) => id === undefined || id !== pressed?.id)
+      .map(({ text }) => text)
+  }
+
+  it('always answers an undo', async () => {
+    await begin(TEN.map((id) => aJob(id)))
+    queueSeveral(fromSheet({ startAt: Date.now() + HOUR }))
+    expect(pressUndo()).toEqual(['10 jobs are back in Pending'])
+    queueSeveral(fromSheet())
+    await settle(MINUTE)
+    expect(pressUndo()).toEqual(['8 jobs are back in Pending'])
+    expect(toasts.at(-1)?.description).toBe('2 had started and go on.')
+    await begin([aJob('a')])
+    queueSeveral(fromSheet())
+    await settle(MINUTE)
+    expect(pressUndo()).toEqual(['Nothing could be taken back'])
+    await begin([aJob('a')])
+    moveJob('a', 'waiting')
+    answerHow({ wave: 1, after: [], startAt: null })
+    await settle(MINUTE)
+    expect(pressUndo()).toEqual(['The job has moved on since, so it stays where it is.'])
   })
 
   it('queues none when one of them would wait for itself', async () => {

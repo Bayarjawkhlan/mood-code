@@ -39,7 +39,7 @@ import {
 } from './runner'
 import { canRunOnAuto } from './several'
 import type { HowSeveral, PlannedStart, SeveralWorld } from './several'
-import { jobOfThread, useJobs, withEvent } from './store'
+import { jobOfThread, movedParts, useJobs, withEvent } from './store'
 import type { Job, JobColumn, JobDraft, JobPhase, LandMode, QueuePlan } from './types'
 
 const store = () => useJobs.getState()
@@ -47,6 +47,8 @@ const store = () => useJobs.getState()
 const change = (jobId: string, patch: (job: Job) => Job) => store().change(jobId, patch)
 
 const MOVE_TOAST = 'job-move'
+// Pressing Undo takes its toast away, and with it whatever has the same id by then.
+const UNDONE_TOAST = 'job-undone'
 
 type UndoOptions = { description?: string; undo: () => void }
 
@@ -73,9 +75,7 @@ const neighboursOf = (jobId: string) => {
 // Puts a job back as it was, as long as nothing else has happened to it since.
 const undoTo = (before: Job, after: JobPhase, alsoUndo?: () => void) => () => {
   if (findJob(before.id)?.phase !== after) {
-    toast(t`The job has moved on since, so it stays where it is.`, {
-      id: MOVE_TOAST
-    })
+    toast(t`The job has moved on since, so it stays where it is.`, { id: UNDONE_TOAST })
     return
   }
   // Only what the move changed goes back; the job may have been edited since.
@@ -84,19 +84,6 @@ const undoTo = (before: Job, after: JobPhase, alsoUndo?: () => void) => () => {
   refreshNow()
   wantCard(before.id)
 }
-
-const movedParts = ({ phase, wave, after, without, startAt, isDue, startError, order, endedAt, timeline }: Job) => ({
-  phase,
-  wave,
-  after,
-  without,
-  startAt,
-  isDue,
-  startError,
-  order,
-  endedAt,
-  timeline
-})
 
 const phaseOf = (jobId: string) => findJob(jobId)?.phase ?? { kind: 'pending' as const, at: 0 }
 
@@ -604,10 +591,14 @@ const undoSeveral = (after: ReadonlyArray<Job>, before: ReadonlyMap<string, Job>
   const [first] = after
   if (first) wantCard(first.id)
   const gone = after.length - count
+  const goesOn = plural(gone, { one: '# had started and goes on.', other: '# had started and go on.' })
+  if (count === 0) {
+    toast(t`Nothing could be taken back`, { id: UNDONE_TOAST, description: goesOn })
+    return
+  }
   toast(plural(count, { one: '# job is back in Pending', other: '# jobs are back in Pending' }), {
-    id: MOVE_TOAST,
-    description:
-      gone === 0 ? undefined : plural(gone, { one: '# had started and goes on.', other: '# had started and go on.' })
+    id: UNDONE_TOAST,
+    description: gone === 0 ? undefined : goesOn
   })
 }
 
@@ -627,7 +618,15 @@ export const planAfter = (job: Job, afterId: string): QueuePlan => {
   return { wave: wave ?? usualPlan(job).wave, after: [afterId], startAt: null }
 }
 
+// Every way out of the question but a choice: the job is where it came from, as if nobody had asked.
+export const putBack = ({ jobId, before }: { jobId: string; before: Job }) => {
+  if (before.phase.kind === 'queued' || findJob(jobId)?.phase.kind !== 'queued') return
+  change(jobId, (current) => ({ ...current, ...movedParts(before) }))
+  refreshNow()
+}
+
 export const askHow = (jobId: string, wave?: number) => {
+  answerHow(null)
   const before = findJob(jobId)
   if (!before) return
   const plan = usualPlan(before)
@@ -649,7 +648,7 @@ export const answerHow = (plan: QueuePlan | null, { runsOnAuto = false } = {}) =
   const { jobId, before } = ask
   const job = findJob(jobId)
   if (plan === null || !job) {
-    if (job?.phase.kind === 'queued') change(jobId, (current) => ({ ...current, ...movedParts(before) }))
+    putBack(ask)
     setAsk(null)
     refreshNow()
     return
@@ -667,13 +666,8 @@ export const answerHow = (plan: QueuePlan | null, { runsOnAuto = false } = {}) =
   refreshNow()
 }
 
-export const keepQueued = ({ runsOnAuto = false } = {}) => {
-  const { ask } = useJobDialogs.getState()
-  const job = ask?.kind === 'queue' ? findJob(ask.jobId) : null
-  if (job) answerHow({ wave: job.wave, after: job.after, startAt: job.startAt }, { runsOnAuto })
-}
-
 export const changeWhen = (jobId: string) => {
+  answerHow(null)
   const before = findJob(jobId)
   if (before) useJobDialogs.getState().setAsk({ kind: 'queue', jobId, before })
 }
@@ -823,9 +817,7 @@ const run = (job: Job, move: Move, wave?: number) => {
           description: t`The finished job stays in Done.`,
           undo: () => {
             if (findJob(copy.id)?.phase !== copy.phase) {
-              toast(t`The job has moved on since, so it stays where it is.`, {
-                id: MOVE_TOAST
-              })
+              toast(t`The job has moved on since, so it stays where it is.`, { id: UNDONE_TOAST })
               return
             }
             store().remove(new Set([copy.id]))

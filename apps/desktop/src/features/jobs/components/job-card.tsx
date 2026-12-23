@@ -21,6 +21,7 @@ import type { Job, JobView } from '../types'
 import { usePick } from '../use-pick'
 import { JobFactsLine } from './job-facts'
 import { JobMenuItems } from './job-menu'
+import { leaveFocusToAsk } from './menu-parts'
 import { StageSteps } from './stage-steps'
 
 type JobCardProps = {
@@ -94,7 +95,7 @@ type JobItemProps = { job: Job; view: JobView }
 export const JobContextMenu = ({ job, view, children }: JobItemProps & { children: ReactNode }) => (
   <ContextMenu>
     <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
-    <ContextMenuContent className='min-w-48'>
+    <ContextMenuContent className='min-w-48' onCloseAutoFocus={leaveFocusToAsk}>
       <JobMenuItems job={job} view={view} menu='context' />
     </ContextMenuContent>
   </ContextMenu>
@@ -122,7 +123,7 @@ export const JobMenuButton = ({ job, view, isTabStop, className }: JobMenuButton
           <EllipsisIcon />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align='end' className='min-w-48'>
+      <DropdownMenuContent align='end' className='min-w-48' onCloseAutoFocus={leaveFocusToAsk}>
         <JobMenuItems job={job} view={view} menu='dropdown' />
       </DropdownMenuContent>
     </DropdownMenu>

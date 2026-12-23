@@ -26,6 +26,7 @@ import { CheckPart, OverlapPart, PlanPart, ReviewPart } from './gate-parts'
 import { JobProject } from './job-card'
 import { JobFactsLine } from './job-facts'
 import { JobMenuItems } from './job-menu'
+import { leaveFocusToAsk } from './menu-parts'
 import { OutputText } from './run-output'
 import { StageSteps } from './stage-steps'
 import { ChangesPart, CommitsPart, PreviewsPart, SubThreadsPart } from './work-parts'
@@ -87,7 +88,7 @@ export const JobDetail = ({ job, view, now }: JobDetailProps) => {
                 </Button>
               </DropdownMenuTrigger>
             </IconTooltip>
-            <DropdownMenuContent align='end' className='min-w-48'>
+            <DropdownMenuContent align='end' className='min-w-48' onCloseAutoFocus={leaveFocusToAsk}>
               <JobMenuItems job={job} view={view} menu='dropdown' />
             </DropdownMenuContent>
           </DropdownMenu>

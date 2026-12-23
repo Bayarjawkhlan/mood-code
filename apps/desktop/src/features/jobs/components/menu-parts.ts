@@ -13,6 +13,7 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger
 } from '@/components/ui/dropdown-menu'
+import { useJobDialogs } from '../dialogs'
 
 type ItemProps = {
   variant?: 'default' | 'destructive'
@@ -47,4 +48,9 @@ export const MENU_PARTS: Record<MenuKind, MenuParts> = {
     SubTrigger: ContextMenuSubTrigger,
     SubContent: ContextMenuSubContent
   }
+}
+
+// A question that a menu item opened has the focus already.
+export const leaveFocusToAsk = (event: Event) => {
+  if (useJobDialogs.getState().ask !== null) event.preventDefault()
 }

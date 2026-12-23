@@ -246,6 +246,11 @@ msgstr "{0, plural, one {# MCP server} other {# MCP servers}}"
 msgid "{0, plural, one {# minute} other {# minutes}}"
 msgstr "{0, plural, one {# minute} other {# minutes}}"
 
+#. placeholder {0}: folded.length
+#: src/features/right-sidebar/components/location-picker.tsx:197
+msgid "{0, plural, one {# more worktree} other {# more worktrees}}"
+msgstr "{0, plural, one {# more worktree} other {# more worktrees}}"
+
 #. placeholder {0}: notes.length
 #: src/features/jobs/components/move-dialogs.tsx:687
 msgid "{0, plural, one {# note on its lines goes along:} other {# notes on its lines go along:}}"
@@ -315,6 +320,11 @@ msgstr "{0, plural, one {# thread} other {# threads}}"
 #: src/features/find-sessions/components/session-row.tsx:89
 msgid "{0, plural, one {# turn} other {# turns}}"
 msgstr "{0, plural, one {# turn} other {# turns}}"
+
+#. placeholder {0}: folded.length
+#: src/features/right-sidebar/components/location-picker.tsx:195
+msgid "{0, plural, one {# worktree} other {# worktrees}}"
+msgstr "{0, plural, one {# worktree} other {# worktrees}}"
 
 #. placeholder {0}: picked.length
 #: src/features/issues/components/issues-dialog.tsx:260
@@ -3687,8 +3697,8 @@ msgstr "Add project script"
 
 #: src/features/find-sessions/components/project-picker.tsx:50
 #: src/features/jobs/components/project-select.tsx:76
-#: src/features/right-sidebar/components/location-picker.tsx:229
-#: src/features/right-sidebar/components/location-picker.tsx:234
+#: src/features/right-sidebar/components/location-picker.tsx:243
+#: src/features/right-sidebar/components/location-picker.tsx:248
 #: src/features/sidebar/components/project-filter.tsx:103
 #: src/features/sidebar/components/project-filter.tsx:105
 #: src/features/sidebar/components/rail-projects.tsx:60
@@ -5930,7 +5940,7 @@ msgstr "Choose a formatter program"
 msgid "Choose a model"
 msgstr "Choose a model"
 
-#: src/features/right-sidebar/components/location-picker.tsx:57
+#: src/features/right-sidebar/components/location-picker.tsx:58
 msgid "Choose a project"
 msgstr "Choose a project"
 
@@ -13032,7 +13042,7 @@ msgstr "Local network"
 msgid "Location"
 msgstr "Location"
 
-#: src/features/right-sidebar/components/location-picker.tsx:49
+#: src/features/right-sidebar/components/location-picker.tsx:50
 msgid "Location: {projectName}. Change project or worktree"
 msgstr "Location: {projectName}. Change project or worktree"
 
@@ -14997,8 +15007,8 @@ msgstr "no project"
 #: src/features/inbox/components/inbox-detail.tsx:62
 #: src/features/inbox/components/inbox-row.tsx:76
 #: src/features/new-thread/components/project-list.tsx:108
-#: src/features/right-sidebar/components/location-picker.tsx:215
-#: src/features/right-sidebar/components/location-picker.tsx:223
+#: src/features/right-sidebar/components/location-picker.tsx:230
+#: src/features/right-sidebar/components/location-picker.tsx:238
 #: src/features/right-sidebar/components/right-sidebar.tsx:52
 #: src/features/settings/components/archive-section.tsx:35
 #: src/features/settings/components/archive-section.tsx:107
@@ -15026,7 +15036,7 @@ msgstr "No project has a GitHub remote"
 msgid "No project matches."
 msgstr "No project matches."
 
-#: src/features/right-sidebar/components/location-picker.tsx:175
+#: src/features/right-sidebar/components/location-picker.tsx:179
 msgid "No project or worktree matches."
 msgstr "No project or worktree matches."
 
@@ -15245,7 +15255,7 @@ msgid "Node.js was not found on the PATH or in Homebrew, nvm, fnm or Volta. Inst
 msgstr "Node.js was not found on the PATH or in Homebrew, nvm, fnm or Volta. Install it, then restart."
 
 #: src/features/issues/components/issue-detail.tsx:99
-#: src/features/right-sidebar/components/location-picker.tsx:43
+#: src/features/right-sidebar/components/location-picker.tsx:44
 msgid "none"
 msgstr "none"
 
@@ -16568,7 +16578,7 @@ msgstr "Other files"
 msgid "Other fonts"
 msgstr "Other fonts"
 
-#: src/features/right-sidebar/components/location-picker.tsx:179
+#: src/features/right-sidebar/components/location-picker.tsx:205
 msgid "Other projects"
 msgstr "Other projects"
 
@@ -16945,7 +16955,7 @@ msgstr "Pick a note on the left to read it, or write one yourself. Agents read t
 msgid "Pick a project"
 msgstr "Pick a project"
 
-#: src/features/right-sidebar/components/location-picker.tsx:42
+#: src/features/right-sidebar/components/location-picker.tsx:43
 msgid "Pick a project or worktree"
 msgstr "Pick a project or worktree"
 
@@ -16973,7 +16983,7 @@ msgstr "Pick a time that has not passed yet"
 msgid "Pick an agent"
 msgstr "Pick an agent"
 
-#: src/features/right-sidebar/components/location-picker.tsx:239
+#: src/features/right-sidebar/components/location-picker.tsx:253
 msgid "Pick another and the sidebar stays there. Git on a thread brings it back to that thread."
 msgstr "Pick another and the sidebar stays there. Git on a thread brings it back to that thread."
 
@@ -17061,7 +17071,7 @@ msgstr "pinned"
 msgid "Pinned"
 msgstr "Pinned"
 
-#: src/features/right-sidebar/components/location-picker.tsx:37
+#: src/features/right-sidebar/components/location-picker.tsx:38
 msgid "Pinned here"
 msgstr "Pinned here"
 
@@ -17294,13 +17304,12 @@ msgstr "Project filter"
 msgid "project folder"
 msgstr "project folder"
 
-#: src/features/right-sidebar/components/location-picker.tsx:117
-#: src/features/right-sidebar/components/location-picker.tsx:125
+#: src/features/right-sidebar/components/location-picker.tsx:121
 #: src/features/sidebar/components/branch-row.tsx:96
 msgid "Project folder"
 msgstr "Project folder"
 
-#: src/features/right-sidebar/components/location-picker.tsx:41
+#: src/features/right-sidebar/components/location-picker.tsx:42
 msgid "Project folder · follows the active thread"
 msgstr "Project folder · follows the active thread"
 
@@ -17355,7 +17364,7 @@ msgstr "Project: {0}"
 #: src/features/bots/components/create-bot-dialog.tsx:334
 #: src/features/new-thread/components/project-list.tsx:48
 #: src/features/pull-requests/components/pr-toolbar.tsx:258
-#: src/features/right-sidebar/components/location-picker.tsx:179
+#: src/features/right-sidebar/components/location-picker.tsx:205
 #: src/features/settings/components/new-thread-project-select.tsx:49
 #: src/features/settings/constants.ts:660
 #: src/features/sidebar/components/project-filter.tsx:123
@@ -21044,7 +21053,7 @@ msgstr "Start a new thread with this model"
 msgid "Start a thread"
 msgstr "Start a thread"
 
-#: src/features/right-sidebar/components/location-picker.tsx:217
+#: src/features/right-sidebar/components/location-picker.tsx:232
 msgid "Start a thread without a project first"
 msgstr "Start a thread without a project first"
 
@@ -21637,7 +21646,7 @@ msgstr "Switch back"
 msgid "Switch branches when the threads running in this folder finish"
 msgstr "Switch branches when the threads running in this folder finish"
 
-#: src/features/right-sidebar/components/location-picker.tsx:172
+#: src/features/right-sidebar/components/location-picker.tsx:176
 msgid "Switch project or worktree…"
 msgstr "Switch project or worktree…"
 
@@ -23319,7 +23328,7 @@ msgstr "This sub-thread is gone."
 msgid "This theme keeps part of itself in another file. Install its extension from Open VSX, or paste a theme that is one file."
 msgstr "This theme keeps part of itself in another file. Install its extension from Open VSX, or paste a theme that is one file."
 
-#: src/features/right-sidebar/components/location-picker.tsx:141
+#: src/features/right-sidebar/components/location-picker.tsx:145
 msgid "this thread"
 msgstr "this thread"
 
@@ -25426,7 +25435,7 @@ msgstr "Worktree deleted"
 msgid "Worktree location"
 msgstr "Worktree location"
 
-#: src/features/right-sidebar/components/location-picker.tsx:39
+#: src/features/right-sidebar/components/location-picker.tsx:40
 msgid "Worktree of this thread · follows the active thread"
 msgstr "Worktree of this thread · follows the active thread"
 

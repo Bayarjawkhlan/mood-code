@@ -5,9 +5,13 @@ import type { ActiveLocation, LocationKey, Project, Thread } from '@/features/wo
 import { ipc } from '@/lib/ipc'
 import type { RightSidebarTabId } from './types'
 
-export type Checkout =
-  | { kind: 'worktree'; key: LocationKey; path: string; branch: string; thread: Thread; botId: string | null }
-  | { kind: 'projectFolder'; key: LocationKey; path: string }
+export type ProjectWorktree = {
+  key: LocationKey
+  path: string
+  branch: string
+  thread: Thread
+  botId: string | null
+}
 
 export type LocationMode = 'worktree' | 'projectFolder' | 'pinned'
 
@@ -20,26 +24,25 @@ type SidebarView = {
 
 const workerBot = (thread: Thread) => (thread.bot?.role === 'worker' ? thread.bot.botId : null)
 
-export const projectCheckouts = (
+export const projectWorktrees = (
   project: Project,
   threads: ReadonlyArray<Thread>,
   activeThreadId: string | null
-): Array<Checkout> => {
-  const worktrees = threads
+): Array<ProjectWorktree> => {
+  const ranked = threads
     .filter((thread) => thread.projectId === project.id && thread.archivedAt === null && thread.worktree?.path)
     .map((thread) => ({ thread, rank: thread.id === activeThreadId ? 0 : workerBot(thread) === null ? 1 : 2 }))
     .sort((a, b) => a.rank - b.rank || b.thread.updatedAt - a.thread.updatedAt)
   const seen = new Set<string>()
-  const checkouts: Array<Checkout> = []
-  for (const { thread } of worktrees) {
+  const worktrees: Array<ProjectWorktree> = []
+  for (const { thread } of ranked) {
     const path = thread.worktree?.path
     const branch = thread.worktree?.branch
     if (!path || branch === undefined || seen.has(path)) continue
     seen.add(path)
-    checkouts.push({ kind: 'worktree', key: path, path, branch, thread, botId: workerBot(thread) })
+    worktrees.push({ key: path, path, branch, thread, botId: workerBot(thread) })
   }
-  checkouts.push({ kind: 'projectFolder', key: project.id, path: project.path })
-  return checkouts
+  return worktrees
 }
 
 export const locationMode = (location: ActiveLocation, isPinned: boolean): LocationMode =>

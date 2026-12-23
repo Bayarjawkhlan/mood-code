@@ -79,6 +79,8 @@ export const mainAction = (job: Job, view: JobView): JobAction | null => {
           return { label: t`Let the agent fix it`, run: () => void letAgentMerge(job.id) }
         case 'nothing':
           return finish(job)
+        case 'cutOff':
+          return { label: t`Merge again…`, run: () => askToMerge(job.id) }
         default:
           return { label: t`Try again`, run: () => tryLandingAgain(job.id) }
       }

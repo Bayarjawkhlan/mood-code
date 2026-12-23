@@ -248,6 +248,16 @@ export const landProblemLabel = (problem: LandProblem, target: string): string =
       return t`It has no commit that ${target} does not have`
     case 'keepsMoving':
       return t`Not merged: ${target} or its own files kept changing meanwhile`
+    case 'cutOff': {
+      if (problem.obstacle !== null) {
+        const why = obstacleLabel(problem.obstacle, target)
+        return t`Mood Code was closed in the middle of this merge. Nothing was merged into ${target}, but some of its files may still be in your checkout: ${why}`
+      }
+      if (problem.left.length === 0)
+        return t`Mood Code was closed before this merge was done. Nothing was merged into ${target}.`
+      const paths = problem.left.slice(0, 5).join(', ')
+      return t`Mood Code was closed in the middle of this merge. Nothing was merged into ${target}. These files in your checkout were changed since or could not be put back, so they were left as they are: ${paths}`
+    }
     case 'failed': {
       const { text } = problem
       return t`Not merged: ${text}`
@@ -297,7 +307,7 @@ export const notAloneLabel = (why: NotAlone) => {
       return t`Its text is by ${name}`
     }
     case 'heldBack':
-      return t`You took its merge back`
+      return t`You decided against merging it`
     case 'bringsOthers':
       return t`It began on commits its target does not have, and would bring them along`
     case 'folder':
@@ -710,6 +720,8 @@ export const eventLabel = ({ kind, text }: JobEvent) => {
       return hitLimitLabel(text)
     case 'landUndone':
       return t`Its merge into ${text ?? ''} was undone`
+    case 'filesPutBack':
+      return t`A merge was cut off. Put back in your checkout: ${text ?? ''}`
     case 'stopped':
       return t`Stopped`
     case 'reopened':

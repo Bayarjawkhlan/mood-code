@@ -135,7 +135,13 @@ const NightLine = ({ night, count }: { night: Night; count: number }) => {
         )}
       </span>
       <Button size='xs' onClick={() => setLandAsk({ kind: 'night', night })}>
-        {problem ? <Trans>Look again…</Trans> : <Trans>Merge into {base}…</Trans>}
+        {problem === null ? (
+          <Trans>Merge into {base}…</Trans>
+        ) : problem.kind === 'cutOff' ? (
+          <Trans>Merge again…</Trans>
+        ) : (
+          <Trans>Look again…</Trans>
+        )}
       </Button>
       {problem ? (
         <Button size='xs' variant='ghost' onClick={() => cancelLandNight(night)}>

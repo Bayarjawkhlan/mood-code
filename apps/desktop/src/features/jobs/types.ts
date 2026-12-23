@@ -152,20 +152,34 @@ export type JobTries = {
 
 export type LandMode = (typeof LAND_MODES)[number]
 
+export type LandBlock = LandObstacle | { kind: 'agent'; folder: string; title: string }
+
 export type LandProblem =
   | { kind: 'conflict'; files: Array<string> }
   | { kind: 'hookFailed'; text: string }
   | { kind: 'notCommitted'; what: NotCommitted }
-  | { kind: 'blocked'; obstacle: LandObstacle | { kind: 'agent'; folder: string; title: string } }
+  | { kind: 'blocked'; obstacle: LandBlock }
   | { kind: 'checkFailed'; output: string }
   // Git could not bring these files of the checkout along, nor back.
   | { kind: 'left'; folder: string; paths: Array<string> }
   | { kind: 'nothing' }
   | { kind: 'keepsMoving' }
+  // Mood Code went away while it was at it. The obstacle keeps its files from being put back; those in `left` stay.
+  | { kind: 'cutOff'; obstacle: LandBlock | null; left: Array<string> }
   | { kind: 'failed'; text: string }
 
 // A branch is about to move, or was when the app went away. Written down before it does.
 export type LandMove = { from: string; commit: string }
+
+// A move that was cut off. It is only ever put right, never carried on, whatever became of the merge it belonged to.
+export type LandTidy = Pick<JobLanding, 'by' | 'target' | 'batch'> & {
+  projectId: string
+  move: LandMove
+  // The job it was for, or null when it was the landing branch `night`.
+  jobId: string | null
+  night: string | null
+  triedAt: number | null
+}
 
 // Asked for, and not there yet. Only the lane in landing.ts takes it further.
 export type JobLanding = {

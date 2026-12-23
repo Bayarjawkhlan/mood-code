@@ -54,6 +54,7 @@ import type {
   LandMode,
   LandMove,
   LandProblem,
+  LandTidy,
   MergeRecord,
   Night,
   NotCommitted,
@@ -286,6 +287,8 @@ const parseLandProblem = (raw: unknown): LandProblem | null => {
     case 'nothing':
     case 'keepsMoving':
       return { kind: raw.kind }
+    case 'cutOff':
+      return { kind: 'cutOff', obstacle: null, left: textsOf(raw.left) }
     default:
       return { kind: 'failed', text: stringOr(raw.text, '') }
   }
@@ -293,8 +296,7 @@ const parseLandProblem = (raw: unknown): LandProblem | null => {
 
 const isBlocked = (raw: Record<string, unknown>) => isRecord(raw.problem) && raw.problem.kind === 'blocked'
 
-// What stood in the way is looked up again. A merge the owner asked for and saw stop must not start by itself days later,
-// but one that was cut off halfway is still put right.
+// What stood in the way is looked up again. A merge the owner asked for and saw stop must not start by itself days later.
 const parseLanding = (raw: unknown): JobLanding | null =>
   isRecord(raw) &&
   typeof raw.target === 'string' &&
@@ -334,6 +336,24 @@ const parseRisk = (raw: unknown): Job['risk'] =>
         )
       }
     : null
+
+const parseTidy = (raw: unknown): LandTidy | null => {
+  const move = isRecord(raw) ? parseMove(raw.move) : null
+  if (!isRecord(raw) || !move || typeof raw.projectId !== 'string' || typeof raw.target !== 'string') return null
+  return {
+    projectId: raw.projectId,
+    by: oneOf(raw.by, ['owner', 'rule'], 'owner'),
+    target: raw.target,
+    batch: stringOr(raw.batch, null),
+    move,
+    jobId: stringOr(raw.jobId, null),
+    night: stringOr(raw.night, null),
+    triedAt: null
+  }
+}
+
+export const parseTidies = (raw: unknown, known: Known) =>
+  parseList(raw, parseTidy).filter(({ projectId }) => known.projectIds.has(projectId))
 
 const parseNight = (raw: unknown): Night | null =>
   isRecord(raw) && typeof raw.projectId === 'string' && typeof raw.branch === 'string' && typeof raw.base === 'string'

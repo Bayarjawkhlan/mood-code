@@ -82,6 +82,7 @@ export const JOB_EVENT_KINDS = [
   'landed',
   'landStopped',
   'landUndone',
+  'filesPutBack',
   'hitLimit',
   'stopped',
   'reopened',

@@ -19,6 +19,8 @@ export class FakeGit {
   checkout: { branch: string | null; isDirty: boolean } = { branch: 'main', isDirty: false }
   // The commit whose files are in that folder when a move was cut off before its branch followed.
   halfMoved: string | null = null
+  // A rebase or a lock in that folder.
+  isBusy = false
   remote = new Map<string, string>()
   risks: (files: ReadonlyArray<string>) => Array<Ipc.JobRisk> = () => []
   inputs: (files: ReadonlyArray<string>) => Array<Ipc.CheckInput> = () => []
@@ -139,6 +141,8 @@ export class FakeGit {
   }
 
   private obstacle(target: string): Ipc.LandObstacle | null {
+    if (this.checkout.branch === target && this.isBusy)
+      return { kind: 'operation', folder: '/code/p1', operation: 'rebase' }
     return this.checkout.branch === target && (this.checkout.isDirty || this.halfMoved !== null)
       ? { kind: 'changes', folder: '/code/p1', paths: ['mine.txt'], count: 1 }
       : null
@@ -224,15 +228,12 @@ export class FakeGit {
     jobLandRecover: (_root: string, target: string, from: string, to: string): Ipc.LandRecovered => {
       const now = this.tip(target)
       const isHere = this.checkout.branch === target && this.halfMoved === to
-      if (now === from && isHere) {
-        this.halfMoved = null
-        this.branches.set(target, to)
-        this.moves.push({ branch: target, from, to })
-        return { kind: 'done', commit: to }
-      }
-      return now === to || (this.holds(to, from) && this.holds(now, to))
-        ? { kind: 'done', commit: now }
-        : { kind: 'nothing' }
+      if (now === to || (this.holds(to, from) && this.holds(now, to))) return { kind: 'done', commit: now }
+      const obstacle = this.obstacle(target)
+      if (obstacle && this.isBusy) return { kind: 'blocked', obstacle }
+      if (now !== from || !isHere) return { kind: 'nothing', restored: [] }
+      this.halfMoved = null
+      return { kind: 'nothing', restored: this.changed(from, this.get(to).files) }
     },
     jobLandUndo: (
       _root: string,

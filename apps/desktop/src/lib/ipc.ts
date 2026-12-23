@@ -264,9 +264,10 @@ export type LandMoved =
 
 export type LandRecovered =
   | { kind: 'done'; commit: string }
-  | { kind: 'nothing' }
+  // `restored` names files that were put back to what they were before the move.
+  | { kind: 'nothing'; restored: Array<string> }
   | { kind: 'blocked'; obstacle: LandObstacle }
-  | { kind: 'left'; folder: string; paths: Array<string> }
+  | { kind: 'left'; folder: string; paths: Array<string>; restored: Array<string> }
 
 export type LandUndone =
   | { kind: 'done' | 'elsewhere' }

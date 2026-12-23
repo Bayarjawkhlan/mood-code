@@ -186,18 +186,20 @@ pub fn apart(dir: &Path, changes: &[Change]) -> Vec<String> {
         .collect()
 }
 
-// Only for a checkout whose index still has the old versions. Gives the files that could not be brought back; a file
-// with other contents than either version is the owner's and stays.
-pub fn take_back(dir: &Path, changes: &[Change]) -> Vec<String> {
+pub struct TakenBack {
+    pub restored: Vec<String>,
+    // What could not be brought back, and files with other contents than either version: those are the owner's.
+    pub left: Vec<String>,
+}
+
+// Only for a checkout whose index has the old versions.
+pub fn take_back(dir: &Path, changes: &[Change]) -> TakenBack {
     let written: Vec<&Change> = changes
         .iter()
         .zip(holds(dir, changes))
         .filter(|(_, holds)| *holds == Holds::New)
         .map(|(change, _)| change)
         .collect();
-    if written.is_empty() {
-        return Vec::new();
-    }
     for change in written.iter().filter(|change| change.old.is_none()) {
         remove(dir, &change.path);
     }
@@ -220,7 +222,13 @@ pub fn take_back(dir: &Path, changes: &[Change]) -> Vec<String> {
             let _ = restore(&[path]);
         }
     }
-    apart(dir, changes)
+    let left = apart(dir, changes);
+    let restored = written
+        .into_iter()
+        .map(|change| change.path.clone())
+        .filter(|path| !left.contains(path))
+        .collect();
+    TakenBack { restored, left }
 }
 
 fn remove(dir: &Path, path: &str) {

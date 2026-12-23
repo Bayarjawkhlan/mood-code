@@ -14,6 +14,8 @@ import { whyNotAlone } from './land'
 import {
   askToLand,
   askToLandNight,
+  cancelLandNight,
+  cancelLanding,
   landAll,
   landRulesOf,
   landingBase,
@@ -32,6 +34,8 @@ import { queueSeveral, severalWorld } from './utils'
 const ROOT = '/code/p1'
 
 const MINUTE = 60_000
+
+const DAY = 24 * 60 * MINUTE
 
 const toasts = vi.hoisted(() => [] as Array<string>)
 
@@ -269,7 +273,7 @@ const restart = async () => {
   app.dieAt = null
   close()
   useWorkspace.setState({ threads: [], projects: [] })
-  useJobs.setState({ jobs: [], nights: [], merges: {}, landModes: {}, views: new Map() })
+  useJobs.setState({ jobs: [], nights: [], tidies: [], merges: {}, landModes: {}, views: new Map() })
   await hydrate()
   open()
 }
@@ -309,7 +313,7 @@ beforeEach(async () => {
   app.told.length = 0
   app.checked.length = 0
   toasts.length = 0
-  useJobs.setState({ nights: [], merges: {}, landModes: {} })
+  useJobs.setState({ nights: [], tidies: [], merges: {}, landModes: {} })
 })
 
 afterEach(async () => {
@@ -734,35 +738,149 @@ describe('after the app went away', () => {
 
   const landedOn = (mode: LandMode, id: string) => (mode === 'collect' ? must(id).landed?.target : 'main')
 
-  it.each(['lowRisk', 'ask', 'collect'] as const)(
-    'ends a move that was cut off between the files and the branch, and never blames the owner: %s',
-    async (mode) => {
-      if (mode !== 'ask') app.dieAt = { call: 'jobLandMove', when: 'during', isDead: false }
-      if (mode === 'collect') app.dieAt = null
-      await start(mode, [job('a')])
-      if (mode === 'ask') {
-        app.dieAt = { call: 'jobLandMove', when: 'during', isDead: false }
-        askToLand('a', { isAsIs: false })
-      }
-      if (mode === 'collect') {
-        app.dieAt = { call: 'jobLandMove', when: 'during', isDead: false }
-        askToLandNight(night(), { isAsIs: false })
-      }
-      await settle(MINUTE)
-      expect(app.git.halfMoved).not.toBeNull()
-      expect(app.git.filesOn('main')).toEqual({ 'a.txt': '1' })
-      await restart()
-      useJobs.getState().setPaused(true)
-      await settle(MINUTE)
+  // The app dies while Git writes the files of a merge, and is back with something in the way of putting them right.
+  const dieInMerge = async (mode: LandMode, { isBusy = false } = {}) => {
+    const isByRule = mode === 'lowRisk'
+    if (isByRule) app.dieAt = { call: 'jobLandMove', when: 'during', isDead: false }
+    await start(mode, [job('a')])
+    if (!isByRule) app.dieAt = { call: 'jobLandMove', when: 'during', isDead: false }
+    if (mode === 'ask') askToLand('a', { isAsIs: false })
+    if (mode === 'collect') askToLandNight(night(), { isAsIs: false })
+    await settle(MINUTE)
+    expect(app.git.halfMoved).not.toBeNull()
+    app.git.isBusy = isBusy
+    await restart()
+    await settle(MINUTE)
+    expectNotMerged()
+  }
+
+  const expectNotMerged = () => {
+    expect(app.git.filesOn('main')).toEqual({ 'a.txt': '1' })
+    expect(app.git.moves.filter(({ branch }) => branch === 'main')).toEqual([])
+  }
+
+  const problemOf = (mode: LandMode) => (mode === 'collect' ? night().finish : must('a').landing)?.problem
+
+  const sayNo = (mode: LandMode) => (mode === 'collect' ? cancelLandNight(night()) : cancelLanding('a'))
+
+  const maybeRestart = async (isAgain: boolean) => {
+    if (!isAgain) return
+    await settle(0)
+    await restart()
+  }
+
+  const both = (['ask', 'collect'] as const).flatMap((mode) => [false, true].map((isAgain) => [mode, isAgain] as const))
+
+  it.each(both)(
+    'puts a merge right that was cut off, and merges only when asked again: %s, %s',
+    async (mode, isAgain) => {
+      await dieInMerge(mode)
       expect(app.git.halfMoved).toBeNull()
+      expect(problemOf(mode)).toEqual({ kind: 'cutOff', obstacle: null, left: [] })
+      expect(must('a').timeline).toContainEqual(expect.objectContaining({ kind: 'filesPutBack', text: 'a.ts' }))
+      await maybeRestart(isAgain)
+      await settle(2 * DAY)
+      expectNotMerged()
+      expect(problemOf(mode)).toMatchObject({ kind: 'cutOff' })
+      expect(toasts.filter((text) => text.includes('Not merged'))).toEqual([])
+      if (mode === 'ask') askToLand('a', { isAsIs: false })
+      else askToLandNight(night(), { isAsIs: false })
+      await settle(MINUTE)
       expect(app.git.filesOn('main')).toEqual({ 'a.txt': '1', 'a.ts': 'a' })
       expect(must('a').phase).toMatchObject({ kind: 'finished', how: 'merged' })
-      expect(toasts.filter((text) => text.includes('Not merged'))).toEqual([])
-      await undoMerge(P1)
-      expect(app.git.filesOn('main')).toEqual({ 'a.txt': '1' })
       expectOnlyPassed()
     }
   )
+
+  it.each(both)('takes a no while something is in the way of putting it right: %s, %s', async (mode, isAgain) => {
+    await dieInMerge(mode, { isBusy: true })
+    expect(problemOf(mode)).toMatchObject({ kind: 'cutOff', obstacle: { kind: 'operation' } })
+    sayNo(mode)
+    await maybeRestart(isAgain)
+    await settle(5 * MINUTE)
+    expect(app.git.halfMoved).not.toBeNull()
+    app.git.isBusy = false
+    await settle(2 * DAY)
+    expect(app.git.halfMoved).toBeNull()
+    expectNotMerged()
+    expect(mode === 'collect' ? night().finish : must('a').landing).toBeNull()
+  })
+
+  it.each(both)('takes a no right after the way is free again: %s, %s', async (mode, isAgain) => {
+    await dieInMerge(mode, { isBusy: true })
+    app.git.isBusy = false
+    sayNo(mode)
+    await maybeRestart(isAgain)
+    await settle(2 * DAY)
+    expect(app.git.halfMoved).toBeNull()
+    expectNotMerged()
+    expect(mode === 'collect' ? night().finish : must('a').landing).toBeNull()
+  })
+
+  it.each(both)('merges nothing without a click once the way is free: %s, %s', async (mode, isAgain) => {
+    await dieInMerge(mode, { isBusy: true })
+    await maybeRestart(isAgain)
+    app.git.isBusy = false
+    await settle(2 * DAY)
+    expect(app.git.halfMoved).toBeNull()
+    expectNotMerged()
+    expect(problemOf(mode)).toEqual({ kind: 'cutOff', obstacle: null, left: [] })
+  })
+
+  it.each([false, true])('keeps to a no when a rule could merge it as well, restart: %s', async (isAgain) => {
+    await start('ask', [job('a')])
+    app.dieAt = { call: 'jobLandMove', when: 'during', isDead: false }
+    askToLand('a', { isAsIs: false })
+    await settle(MINUTE)
+    await restart()
+    useJobs.setState({ landModes: { [P1]: 'lowRisk' } })
+    cancelLanding('a')
+    await maybeRestart(isAgain)
+    await settle(2 * DAY)
+    expectNotMerged()
+    expect(whyNotAlone(must('a'), landRulesOf(must('a')))).toEqual({ kind: 'heldBack' })
+  })
+
+  it('takes a job up again by a rule only while the rule is on', async () => {
+    await dieInMerge('lowRisk', { isBusy: true })
+    app.git.isBusy = false
+    await settle(3 * MINUTE)
+    expect(app.git.filesOn('main')).toEqual({ 'a.txt': '1', 'a.ts': 'a' })
+    expectOnlyPassed()
+    close()
+    app.git = new FakeGit({ 'a.txt': '1' })
+    await dieInMerge('lowRisk', { isBusy: true })
+    useJobs.setState({ landModes: { [P1]: 'ask' } })
+    app.git.isBusy = false
+    await settle(2 * DAY)
+    expect(app.git.halfMoved).toBeNull()
+    expectNotMerged()
+  })
+
+  it.each(['jobLandLook', 'jobLandMove'])('does not go on with a merge it had not begun yet: %s', async (call) => {
+    await start('ask', [job('a')])
+    app.dieAt = { call, when: 'before', isDead: false }
+    askToLand('a', { isAsIs: false })
+    await settle(MINUTE)
+    await restart()
+    await settle(2 * DAY)
+    expectNotMerged()
+    if (call === 'jobLandMove') expect(problemOf('ask')).toMatchObject({ kind: 'cutOff' })
+  })
+
+  it.each(['ask', 'collect'] as const)('says it is merged when its branch had moved already: %s', async (mode) => {
+    await start(mode, [job('a')])
+    app.dieAt = { call: 'jobLandMove', when: 'after', isDead: false }
+    if (mode === 'ask') askToLand('a', { isAsIs: false })
+    else askToLandNight(night(), { isAsIs: false })
+    await settle(MINUTE)
+    await restart()
+    await settle(MINUTE)
+    expect(must('a').phase).toMatchObject({ kind: 'finished', how: 'merged' })
+    expect(useJobs.getState().tidies).toEqual([])
+    await undoMerge(P1)
+    expect(app.git.filesOn('main')).toEqual({ 'a.txt': '1' })
+  })
 
   it('ends an undo that was cut off', async () => {
     for (const when of ['before', 'during', 'after'] as const) {

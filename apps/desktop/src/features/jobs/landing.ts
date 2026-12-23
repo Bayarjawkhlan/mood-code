@@ -6,7 +6,7 @@ import { useWorkspace } from '@/features/workspace/store'
 import { settleThread } from '@/features/workspace/utils'
 import { defaultBase } from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
-import type { LandLook } from '@/lib/ipc'
+import type { LandLook, LandRecovered } from '@/lib/ipc'
 import { worksForJob } from './asker'
 import { LAND_RETRY_MS, MAX_LAND_ROUNDS, MAX_MERGE_FIXES } from './constants'
 import { readChange } from './gatekeeper'
@@ -18,10 +18,23 @@ import { changeJob, errorText, findJob, findThread, outdated, projectOf, refresh
 import { conflictPrompt } from './prompts'
 import { recipeOf } from './recipes'
 import { useJobs, withEvent } from './store'
-import type { Job, JobChange, JobLanding, JobView, LandMode, LandMove, LandProblem, MergeRecord, Night } from './types'
+import type {
+  Job,
+  JobChange,
+  JobLanding,
+  JobView,
+  LandBlock,
+  LandMode,
+  LandMove,
+  LandProblem,
+  LandTidy,
+  MergeRecord,
+  Night
+} from './types'
 
 // Merges finished jobs, one per project at a time. Every step is on the disk before it is taken, and every step begins
-// by asking Git where things stand, so after a crash the same path simply runs again. Nothing here pushes.
+// by asking Git where things stand. After a crash the files are put right, and only a rule starts over by itself.
+// Nothing here pushes.
 
 const store = () => useJobs.getState()
 
@@ -39,26 +52,6 @@ const lanes = new Map<string, string | null>()
 export const forgetLanes = () => lanes.clear()
 
 export const landingNow = () => new Set([...lanes.values()].filter((id) => id !== null))
-
-// Whether a move that was written down got there. A crash can come between Git's files and its branch, and then they are
-// brought together before anyone looks at the checkout, or its owner would be told that the changes are theirs.
-const endMove = async (
-  root: string,
-  target: string,
-  { from, commit }: LandMove
-): Promise<{ isDone: boolean; problem: LandProblem | null }> => {
-  const found = await ipc.jobLandRecover(root, target, from, commit)
-  switch (found.kind) {
-    case 'done':
-      return { isDone: true, problem: null }
-    case 'nothing':
-      return { isDone: false, problem: null }
-    case 'blocked':
-      return { isDone: false, problem: { kind: 'blocked', obstacle: found.obstacle } }
-    case 'left':
-      return { isDone: false, problem: { kind: 'left', folder: found.folder, paths: found.paths } }
-  }
-}
 
 const NO_LANDING = { isAsIs: false, move: null, rounds: 0, batch: null, problem: null }
 
@@ -178,23 +171,30 @@ export const landAll = (jobIds: ReadonlyArray<string>) => {
   refresh()
 }
 
-export const cancelLanding = (jobId: string) => {
-  const landing = findJob(jobId)?.landing ?? null
-  if (landingNow().has(jobId)) return
-  // Half of it is in the checkout already, and only this record knows.
-  if (landing?.move) {
-    tryLandingAgain(jobId)
-    return
+// A no is on the disk before anything else runs.
+const saveNo = async () => {
+  try {
+    await saveFirst()
+  } catch (error) {
+    console.error('Could not save that a merge is off', error)
   }
-  const batch = landing?.batch ?? null
-  changeJob(jobId, (job) => ({ ...job, landing: null }))
-  if (batch !== null) stopBatch(batch)
   refresh()
+}
+
+export const cancelLanding = (jobId: string) => {
+  const landing = findJob(jobId)?.landing
+  // Its branch moves this very moment.
+  if (!landing || landing.move) return
+  const { batch } = landing
+  // Held back, or a rule that is on would merge it right after.
+  changeJob(jobId, (job) => ({ ...job, landing: null, isHeldBack: true }))
+  if (batch !== null) stopBatch(batch)
+  void saveNo()
 }
 
 // Merging one
 
-const stopLanding = (jobId: string, problem: LandProblem, move: LandMove | null = null) => {
+const stopLanding = (jobId: string, problem: LandProblem) => {
   const job = findJob(jobId)
   if (!job?.landing) return
   const { batch, by, target } = job.landing
@@ -202,7 +202,7 @@ const stopLanding = (jobId: string, problem: LandProblem, move: LandMove | null 
   changeJob(jobId, (current) => {
     const next = {
       ...current,
-      landing: current.landing && { ...current.landing, at: Date.now(), move, rounds: 0, problem }
+      landing: current.landing && { ...current.landing, at: Date.now(), move: null, rounds: 0, problem }
     }
     return problem.kind === 'blocked' && !isNews
       ? next
@@ -303,7 +303,12 @@ const onConflict = (job: Job, target: string, onto: string, files: Array<string>
   stopLanding(job.id, { kind: 'conflict', files })
 }
 
-const recordMerge = (job: Job, move: LandMove, { target, batch, by }: JobLanding, commit: string) => {
+const recordMerge = (
+  job: Job,
+  move: LandMove,
+  { target, batch, by }: Pick<JobLanding, 'target' | 'by' | 'batch'>,
+  commit: string
+) => {
   const { projectId, work } = job
   if (projectId === null || work === null) return
   const known = store().merges[projectId]
@@ -334,11 +339,14 @@ const finishAsMerged = (job: Job, at: number): Job => ({
 })
 
 // `isFound` when the owner merged the branch elsewhere, so there is nothing here to take back.
-const finishLanding = async (jobId: string, move: LandMove, { isFound = false } = {}) => {
+const finishLanding = async (
+  jobId: string,
+  move: LandMove,
+  { target, by, batch }: Pick<JobLanding, 'target' | 'by' | 'batch'>,
+  { isFound = false } = {}
+) => {
   const job = findJob(jobId)
-  if (!job?.landing) return
-  const { landing } = job
-  const { target, by, batch } = landing
+  if (!job) return
   const now = Date.now()
   const isOnNight = store().nights.some((night) => night.projectId === job.projectId && night.branch === target)
   changeJob(jobId, (current) => {
@@ -348,7 +356,7 @@ const finishLanding = async (jobId: string, move: LandMove, { isFound = false } 
   if (isOnNight && job.projectId !== null)
     changeNight(target, job.projectId, (night) => ({ ...night, lastAt: Math.max(night.lastAt, now) }))
   if (!isOnNight) {
-    if (!isFound) recordMerge(job, move, landing, move.commit)
+    if (!isFound) recordMerge(job, move, { target, by, batch }, move.commit)
     if (job.threadId !== null) settleThread(job.threadId, true)
   }
   await saveFirst()
@@ -397,7 +405,7 @@ const landOnce = async (jobId: string, root: string): Promise<Turn> => {
   if (look.target === null) return stop({ kind: 'failed', text: t`The branch ${target} is gone.` })
   if (look.isLanded) {
     if (!hasOwnWork(job, look.commit)) return stop({ kind: 'nothing' })
-    await finishLanding(jobId, { from: look.commit, commit: look.commit }, { isFound: true })
+    await finishLanding(jobId, { from: look.commit, commit: look.commit }, landing, { isFound: true })
     return 'over'
   }
   const blocked = blockedBy(look)
@@ -440,6 +448,7 @@ const landOnce = async (jobId: string, root: string): Promise<Turn> => {
     return 'over'
   }
 
+  if (!findJob(jobId)?.landing) return 'over'
   const move = { from: look.target, commit: look.commit }
   setLanding(jobId, { move })
   await saveFirst()
@@ -450,7 +459,7 @@ const landOnce = async (jobId: string, root: string): Promise<Turn> => {
   }
   if (moved.kind === 'blocked') return stop({ kind: 'blocked', obstacle: moved.obstacle })
   if (moved.kind === 'left') return stop({ kind: 'left', folder: moved.folder, paths: moved.paths })
-  await finishLanding(jobId, move)
+  await finishLanding(jobId, move, landing)
   return 'over'
 }
 
@@ -486,24 +495,6 @@ const land = async (jobId: string) => {
   }
 }
 
-const isCutOff = ({ landing }: Job, now: number) =>
-  landing !== null && landing.move !== null && (landing.problem === null || now - landing.at >= LAND_RETRY_MS)
-
-// Runs whatever the job does by now, and also while the factory is paused.
-const endCutOff = async (jobId: string, root: string) => {
-  const landing = findJob(jobId)?.landing
-  if (!landing?.move) return
-  const { move, target } = landing
-  try {
-    const { isDone, problem } = await endMove(root, target, move)
-    if (isDone) await finishLanding(jobId, move)
-    else if (problem) stopLanding(jobId, problem, problem.kind === 'blocked' ? move : null)
-    else setLanding(jobId, { move: null, problem: null })
-  } catch (error) {
-    stopLanding(jobId, { kind: 'failed', text: errorText(error) }, move)
-  }
-}
-
 // Merging the landing branch
 
 const setFinish = (night: Night, finish: Night['finish']) =>
@@ -513,19 +504,20 @@ const findNight = ({ branch, projectId }: Pick<Night, 'branch' | 'projectId'>) =
   store().nights.find((night) => night.branch === branch && night.projectId === projectId)
 
 export const askToLandNight = (night: Night, { isAsIs }: { isAsIs: boolean }) => {
-  const move = findNight(night)?.finish?.move ?? null
-  setFinish(night, { at: Date.now(), isAsIs, move, rounds: 0, problem: null })
+  setFinish(night, { at: Date.now(), isAsIs, move: null, rounds: 0, problem: null })
   refresh()
 }
 
 export const cancelLandNight = (night: Night) => {
-  const finish = findNight(night)?.finish ?? null
-  setFinish(night, finish?.move ? { ...finish, problem: null } : null)
-  refresh()
+  if (findNight(night)?.finish?.move) return
+  setFinish(night, null)
+  void saveNo()
 }
 
-const nightJobs = ({ branch, projectId }: Night, jobs: ReadonlyArray<Job> = store().jobs) =>
-  jobs.filter((job) => job.projectId === projectId && job.landed?.target === branch)
+const nightJobs = (
+  { branch, projectId }: Pick<Night, 'branch' | 'projectId'>,
+  jobs: ReadonlyArray<Job> = store().jobs
+) => jobs.filter((job) => job.projectId === projectId && job.landed?.target === branch)
 
 export const jobsOnNight = (night: Night, jobs: ReadonlyArray<Job>) =>
   nightJobs(night, jobs).filter((job) => job.phase.kind !== 'finished')
@@ -605,20 +597,11 @@ const landNightOnce = async (known: Night, root: string): Promise<Turn> => {
   const night = findNight(known)
   if (!night?.finish) return 'over'
   const { branch, base, projectId } = night
-  let { finish } = night
-  const stop = (problem: LandProblem, kept: LandMove | null = null): Turn => {
-    setFinish(night, { ...finish, move: kept, rounds: 0, problem })
+  const { finish } = night
+  const stop = (problem: LandProblem): Turn => {
+    setFinish(night, { ...finish, move: null, rounds: 0, problem })
     toast.error(landProblemLabel(problem, base))
     return 'over'
-  }
-  if (finish.move) {
-    const { isDone, problem } = await endMove(root, base, finish.move)
-    if (problem) return stop(problem, problem.kind === 'blocked' ? finish.move : null)
-    if (isDone) {
-      await finishNight(night, finish.move)
-      return 'over'
-    }
-    finish = { ...finish, move: null }
   }
   if (finish.rounds >= MAX_LAND_ROUNDS) return stop({ kind: 'keepsMoving' })
   setFinish(night, { ...finish, rounds: finish.rounds + 1 })
@@ -642,6 +625,7 @@ const landNightOnce = async (known: Night, root: string): Promise<Turn> => {
     return 'again'
   }
   const failed = await checkNight(night, root, { commit: look.commit, tree: look.tree })
+  if (!findNight(night)?.finish) return 'over'
   if (failed) return stop(failed)
   const move = { from: look.target, commit: look.commit }
   setFinish(night, { ...finish, rounds: finish.rounds + 1, move })
@@ -662,7 +646,7 @@ const landNight = async (night: Night, root: string) => {
     while ((await landNightOnce(night, root)) === 'again');
   } catch (error) {
     const now = findNight(night)
-    if (now?.finish) setFinish(now, { ...now.finish, problem: { kind: 'failed', text: errorText(error) } })
+    if (now?.finish) setFinish(now, { ...now.finish, move: null, problem: { kind: 'failed', text: errorText(error) } })
   }
 }
 
@@ -720,10 +704,13 @@ export const undoMerge = async (projectId: string): Promise<void> => {
       failed(landProblemLabel({ kind: 'blocked', obstacle }, target))
       return
     }
-    const { problem } = await endMove(root, target, { from: commit, commit: from })
-    if (problem) {
+    // An undo that was cut off is put right first, then done from the start.
+    const found = await ipc.jobLandRecover(root, target, commit, from)
+    const ids = jobs.map((job) => job.id)
+    tellPutBack(ids, found)
+    if (found.kind === 'blocked' || found.kind === 'left') {
       store().setMerge(projectId, { ...record, isUndoing: false })
-      failed(landProblemLabel(problem, target))
+      failed(landProblemLabel(found, target))
       return
     }
     const keep = jobs.map((job): [string, string] => [job.branch, job.commit])
@@ -763,6 +750,68 @@ export const undoMerge = async (projectId: string): Promise<void> => {
   }
 }
 
+// Putting right what was cut off
+
+const tellPutBack = (jobIds: ReadonlyArray<string>, found: LandRecovered) => {
+  if ((found.kind !== 'nothing' && found.kind !== 'left') || found.restored.length === 0) return
+  const names = found.restored.join(', ')
+  for (const id of jobIds) changeJob(id, (job) => withEvent(job, 'filesPutBack', Date.now(), names))
+}
+
+type CutOff = Extract<LandProblem, { kind: 'cutOff' }>
+
+// Only a merge that still waits for an answer says so; one that is off by now says nothing.
+const noteCutOff = ({ projectId, jobId, night }: LandTidy, patch: Omit<CutOff, 'kind'>) => {
+  const problem: CutOff = { kind: 'cutOff', ...patch }
+  if (jobId !== null && findJob(jobId)?.landing?.problem?.kind === 'cutOff') setLanding(jobId, { problem })
+  if (night !== null)
+    changeNight(night, projectId, (current) =>
+      current.finish?.problem?.kind === 'cutOff' ? { ...current, finish: { ...current.finish, problem } } : current
+    )
+}
+
+const settleTidy = async (tidy: LandTidy) => {
+  const { jobId, night: branch, move, projectId } = tidy
+  const night = branch === null ? undefined : findNight({ branch, projectId })
+  const job = jobId === null ? undefined : findJob(jobId)
+  if (night) await finishNight(night, move)
+  else if (job && job.landed === null && job.phase.kind !== 'finished') await finishLanding(job.id, move, tidy)
+}
+
+const tidyUp = async (tidy: LandTidy, root: string) => {
+  const { jobId, night: branch, move, target, projectId } = tidy
+  const wait = (obstacle: LandBlock | null) => {
+    store().setTidies((tidies) => tidies.map((other) => (other === tidy ? { ...tidy, triedAt: Date.now() } : other)))
+    noteCutOff(tidy, { obstacle, left: [] })
+  }
+  const jobIds = jobId === null ? nightJobs({ branch: branch ?? '', projectId }).map((job) => job.id) : [jobId]
+  try {
+    const { checkout } = await ipc.jobLandLook(root, null, target, target, null)
+    const agent = checkout === null ? undefined : agentIn(checkout)
+    if (agent && checkout !== null) {
+      wait({ kind: 'agent', folder: checkout, title: agent.title })
+      return
+    }
+    const found = await ipc.jobLandRecover(root, target, move.from, move.commit)
+    if (found.kind === 'blocked') {
+      wait(found.obstacle)
+      return
+    }
+    tellPutBack(jobIds, found)
+    if (found.kind === 'done') await settleTidy(tidy)
+    else {
+      const left = found.kind === 'left' ? found.paths : []
+      noteCutOff(tidy, { obstacle: null, left })
+      if (left.length > 0) toast.error(landProblemLabel({ kind: 'cutOff', obstacle: null, left }, target))
+    }
+    store().setTidies((tidies) => tidies.filter((other) => other !== tidy))
+    await saveFirst()
+  } catch (error) {
+    console.error('Could not put a cut-off merge right', error)
+    wait(null)
+  }
+}
+
 // The lanes
 
 const run = (projectId: string, jobId: string | null, work: () => Promise<void>) => {
@@ -788,7 +837,7 @@ const dropLost = (jobs: ReadonlyArray<Job>, views: ReadonlyMap<string, JobView>)
 
 export const runLanes = (world: Pick<LaneWorld, 'now' | 'isPaused' | 'jobs' | 'views'>) => {
   dropLost(world.jobs, world.views)
-  const { merges, nights } = store()
+  const { merges, nights, tidies } = store()
   const { projects } = useWorkspace.getState()
   for (const { id: projectId, path: root } of projects) {
     if (lanes.has(projectId)) continue
@@ -796,13 +845,18 @@ export const runLanes = (world: Pick<LaneWorld, 'now' | 'isPaused' | 'jobs' | 'v
       void undoMerge(projectId)
       continue
     }
-    const cutOff = world.jobs.find((job) => job.projectId === projectId && isCutOff(job, world.now))
-    if (cutOff) {
-      run(projectId, cutOff.id, () => endCutOff(cutOff.id, root))
-      continue
-    }
     const night = nights.find((other) => other.projectId === projectId && other.finish?.problem === null)
     const job = nextToLand(projectId, { ...world, rulesOf: landRulesOf })
+    const tidy = tidies.find((other) => other.projectId === projectId)
+    // What was asked for since is looked at only once the files are right, or they would be taken for the owner's.
+    const asked = night?.finish ?? (job?.landing?.by === 'owner' ? job.landing : null)
+    const isDue = ({ triedAt }: LandTidy) =>
+      triedAt === null || world.now - triedAt >= LAND_RETRY_MS || (asked !== null && asked.at > triedAt)
+    if (tidy) {
+      if (isDue(tidy)) run(projectId, null, () => tidyUp(tidy, root))
+      else if (asked === null) continue
+    }
+    if (lanes.has(projectId)) continue
     if (night) run(projectId, null, () => landNight(night, root))
     else if (job) run(projectId, job.id, () => land(job.id))
   }

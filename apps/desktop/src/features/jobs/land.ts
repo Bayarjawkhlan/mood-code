@@ -3,7 +3,7 @@ import { outsiderOf } from './asker'
 import { LAND_RETRY_MS, NIGHT_MS } from './constants'
 import { currentCheck, currentReview, hasObjections } from './gate'
 import { hasStage } from './recipes'
-import type { Job, JobLanding, JobView, LandMode, Night, Recipe } from './types'
+import type { Job, JobLanding, JobView, LandMode, LandTidy, Night, Recipe } from './types'
 
 // What may land, and when. A rule never lands anything that a check and a review did not both let through on the very
 // files that would land; the owner's click may, after a dialog that says so.
@@ -119,3 +119,38 @@ export const nightNow = (nights: ReadonlyArray<Night>, projectId: string, now: n
       night.finish === null &&
       (nightDate(night.at) === nightDate(now) || now - night.lastAt < NIGHT_MS)
   ) ?? null
+
+type Landings = { jobs: ReadonlyArray<Job>; nights: ReadonlyArray<Night>; tidies: ReadonlyArray<LandTidy> }
+
+const CUT_OFF = {
+  move: null,
+  rounds: 0,
+  problem: { kind: 'cutOff', obstacle: null, left: [] as Array<string> }
+} as const
+
+const isUnderWay = ({ move, problem }: Pick<JobLanding, 'move' | 'problem'>) => move !== null || problem === null
+
+// For what was read from the disk: nothing the owner had asked to merge goes on by itself, however short the app was
+// away. A rule may take its job up again, with every condition checked anew.
+export const afterQuit = ({ jobs, nights, tidies }: Landings) => {
+  const cut: Array<LandTidy> = []
+  return {
+    jobs: jobs.map((job): Job => {
+      const { landing, projectId } = job
+      if (!landing || !isUnderWay(landing)) return job
+      const { by, target, batch, move } = landing
+      if (move && projectId !== null)
+        cut.push({ projectId, by, target, batch, move, jobId: job.id, night: null, triedAt: null })
+      return { ...job, landing: by === 'owner' ? { ...landing, ...CUT_OFF } : null }
+    }),
+    nights: nights.map((night): Night => {
+      const { finish, projectId, base, branch } = night
+      if (!finish || !isUnderWay(finish)) return night
+      const { move } = finish
+      if (move)
+        cut.push({ projectId, by: 'owner', target: base, batch: null, move, jobId: null, night: branch, triedAt: null })
+      return { ...night, finish: { ...finish, ...CUT_OFF } }
+    }),
+    tidies: [...tidies, ...cut]
+  }
+}

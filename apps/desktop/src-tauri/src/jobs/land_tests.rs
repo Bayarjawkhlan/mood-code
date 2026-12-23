@@ -343,25 +343,31 @@ fn job_of_all_kinds(repo: &Repo) -> (String, String) {
 const THREE: &[(&str, &str)] = &[("a.txt", "1\n"), ("gone.txt", "1\n"), ("z.txt", "1\n")];
 
 #[test]
-fn a_cut_off_move_with_all_its_files_is_ended() {
+fn a_cut_off_move_is_never_carried_on() {
     let repo = Repo::new(THREE);
     let root = repo.root();
     let (from, tip) = job_of_all_kinds(&repo);
-    assert_eq!(
-        recover(&root, MAIN, &from, &tip).unwrap(),
-        Recovered::Nothing
-    );
+    assert_eq!(recover(&root, MAIN, &from, &tip).unwrap(), nothing(&[]));
     repo.git(&["read-tree", "-m", "-u", &from, &tip]);
     // The owner went on meanwhile, not knowing.
     write(&root, &[("z.txt", "mine\n"), ("mine.txt", "mine\n")]);
     repo.git(&["add", "mine.txt"]);
-    let done = Recovered::Done {
-        commit: tip.clone(),
-    };
-    assert_eq!(recover(&root, MAIN, &from, &tip).unwrap(), done);
-    assert_eq!(repo.tip(MAIN), tip);
+    assert_eq!(
+        recover(&root, MAIN, &from, &tip).unwrap(),
+        nothing(&["a.txt", "gone.txt", "new/b.txt"])
+    );
+    assert_eq!(repo.tip(MAIN), from);
     assert_eq!(status(&root), "A  mine.txt\n M z.txt");
-    assert_eq!(recover(&root, MAIN, &from, &tip).unwrap(), done);
+    assert_eq!(recover(&root, MAIN, &from, &tip).unwrap(), nothing(&[]));
+
+    repo.git(&["update-ref", "refs/heads/main", &tip]);
+    let done = Recovered::Done { commit: tip };
+    assert_eq!(recover(&root, MAIN, &from, &repo.tip(MAIN)).unwrap(), done);
+}
+
+fn nothing(restored: &[&str]) -> Recovered {
+    let restored = restored.iter().map(ToString::to_string).collect();
+    Recovered::Nothing { restored }
 }
 
 #[test]
@@ -381,7 +387,7 @@ fn a_cut_off_move_with_some_of_its_files_is_taken_back() {
     std::fs::remove_file(root.join(".git/index.lock")).unwrap();
     assert_eq!(
         recover(&root, MAIN, &from, &tip).unwrap(),
-        Recovered::Nothing
+        nothing(&["a.txt", "gone.txt", "new/b.txt"])
     );
     assert_eq!(
         (repo.tip(MAIN), status(&root)),

@@ -5,6 +5,7 @@ import { isRecord, numberOr, oneOf, stringOr } from '@/lib/parse'
 import { AWAY_AFTER_MS, hasNews } from './away'
 import { BOARD_LAYOUTS, CHECKS_AT_ONCE, DEFAULT_LIMITS, MAX_EVENTS, USAGE_STOP } from './constants'
 import type { FactoryState } from './engine'
+import { afterQuit } from './land'
 import type { Overlap } from './overlaps'
 import {
   clampTo,
@@ -19,7 +20,8 @@ import {
   parseMerges,
   parseNights,
   parseProjectChecks,
-  parseRecipes
+  parseRecipes,
+  parseTidies
 } from './parse'
 import type {
   BoardLayout,
@@ -32,6 +34,7 @@ import type {
   JobFacts,
   JobView,
   LandMode,
+  LandTidy,
   MergeRecord,
   Night,
   ProjectCheck,
@@ -57,6 +60,8 @@ type JobsStore = {
   // How finished jobs land, by project id. A project that is not in it asks.
   landModes: Readonly<Record<string, LandMode>>
   nights: ReadonlyArray<Night>
+  // Cut-off moves whose files are still to be put right.
+  tidies: ReadonlyArray<LandTidy>
   // By project id.
   merges: Readonly<Record<string, MergeRecord>>
   // When the user last did something on the jobs page, and since when the summary for them counts.
@@ -86,6 +91,7 @@ type JobsStore = {
   setRecipes: (recipes: Array<Recipe>) => void
   setLandMode: (projectId: ProjectId, mode: LandMode) => void
   setNights: (change: (nights: ReadonlyArray<Night>) => ReadonlyArray<Night>) => void
+  setTidies: (change: (tidies: ReadonlyArray<LandTidy>) => ReadonlyArray<LandTidy>) => void
   setMerge: (projectId: string, record: MergeRecord | null) => void
   setBreakdown: (breakdown: Breakdown | null) => void
   changeBreakdown: (change: (breakdown: Breakdown) => Breakdown) => void
@@ -116,6 +122,7 @@ export const useJobs = create<JobsStore>()((set) => ({
   breakdown: null,
   landModes: {},
   nights: [],
+  tidies: [],
   merges: {},
   seenAt: Date.now(),
   awayFrom: null,
@@ -158,6 +165,7 @@ export const useJobs = create<JobsStore>()((set) => ({
   setRecipes: (recipes) => set({ recipes }),
   setLandMode: (projectId, mode) => set((state) => ({ landModes: { ...state.landModes, [projectId]: mode } })),
   setNights: (change) => set((state) => ({ nights: change(state.nights) })),
+  setTidies: (change) => set((state) => ({ tidies: change(state.tidies) })),
   setMerge: (projectId, record) =>
     set((state) => {
       const { [projectId]: _before, ...rest } = state.merges
@@ -240,6 +248,7 @@ export const PERSISTED_JOB_KEYS = [
   'breakdown',
   'landModes',
   'nights',
+  'tidies',
   'merges',
   'seenAt',
   'awayFrom',
@@ -250,7 +259,7 @@ export const PERSISTED_JOB_KEYS = [
 export const jobsSnapshot = () => {
   const { views, ...state } = useJobs.getState()
   const { jobs, isPaused, limits, usageStopAt, layout, showsThreads, lastProjectId } = state
-  const { recipes, checks, checksAtOnce, breakdown, editor, drafts, landModes, nights, merges } = state
+  const { recipes, checks, checksAtOnce, breakdown, editor, drafts, landModes, nights, tidies, merges } = state
   const { seenAt, awayFrom } = state
   const working = jobs.flatMap((job) => (views.get(job.id)?.isOpen && job.phase.kind === 'running' ? [job.id] : []))
   return {
@@ -267,6 +276,7 @@ export const jobsSnapshot = () => {
     breakdown,
     landModes,
     nights,
+    tidies,
     merges,
     seenAt,
     awayFrom,
@@ -287,7 +297,11 @@ export const hydrateJobs = (data: unknown, projectIds: ReadonlyArray<string>, th
   )
   const lastProjectId = stringOr(data.lastProjectId, null)
   useJobs.setState({
-    jobs: markInterrupted(jobs, working, threads, now),
+    ...afterQuit({
+      jobs: markInterrupted(jobs, working, threads, now),
+      nights: parseNights(data.nights, known),
+      tidies: parseTidies(data.tidies, known)
+    }),
     isPaused: data.isPaused === true,
     limits: parseFactoryLimits(isRecord(data.limits) ? data.limits : {}),
     usageStopAt: clampTo(USAGE_STOP, numberOr(data.usageStopAt, USAGE_STOP.usual)),
@@ -298,7 +312,6 @@ export const hydrateJobs = (data: unknown, projectIds: ReadonlyArray<string>, th
     checksAtOnce: parseChecksAtOnce(data.checksAtOnce),
     breakdown: parseBreakdown(data.breakdown, known),
     landModes: parseLandModes(data.landModes, known),
-    nights: parseNights(data.nights, known),
     merges: parseMerges(data.merges, known),
     seenAt: Math.min(numberOr(data.seenAt, now), now),
     awayFrom: numberOr(data.awayFrom, null),

@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
-use super::mend::{self, Change, changes_between};
+use super::mend::{self, Change, TakenBack, changes_between};
 use super::repo::{self, Checkout, Hooked, branch_commit, is_ancestor, line, run, tree_of};
 use super::work::{Operation, changed_paths, current_branch, cut, head_of, operation_in};
 use crate::app::store::data_dir;
@@ -73,11 +73,21 @@ pub enum Moved {
 #[derive(Serialize, Debug, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "camelCase")]
 pub enum Recovered {
-    Done { commit: String },
+    Done {
+        commit: String,
+    },
     // Nothing of it is left: the branch and the checkout are as they were before.
-    Nothing,
-    Blocked { obstacle: Obstacle },
-    Left { folder: String, paths: Vec<String> },
+    Nothing {
+        restored: Vec<String>,
+    },
+    Blocked {
+        obstacle: Obstacle,
+    },
+    Left {
+        folder: String,
+        paths: Vec<String>,
+        restored: Vec<String>,
+    },
 }
 
 #[derive(Serialize, Debug, PartialEq, Eq)]
@@ -303,9 +313,9 @@ fn move_branch(root: &Path, branch: &str, from: &str, to: &str, why: &str) -> Ap
     // Moves only what differs between the two, and refuses as a whole when a file was edited since the look above. It
     // can still fail halfway, at a filter or a full disk.
     if let Err(error) = run(&dir, &["read-tree", "-m", "-u", from, to]) {
-        let paths = mend::take_back(&dir, &changes);
-        if !paths.is_empty() {
-            return Ok(left(paths));
+        let back = mend::take_back(&dir, &changes);
+        if !back.left.is_empty() {
+            return Ok(left(back.left));
         }
         return match place_of(root, branch)?.obstacle {
             Some(obstacle) => Ok(Moved::Blocked { obstacle }),
@@ -323,21 +333,26 @@ fn move_branch(root: &Path, branch: &str, from: &str, to: &str, why: &str) -> Ap
     })
 }
 
-// Before anything else is done with the branch: a move that was cut off is ended when all its files are there, and taken
-// back when only some are. What the owner changed since stays either way.
+// Takes a move back that was cut off, and never carries it on: whoever asked for it may not want it any more. What the
+// owner changed since stays.
 fn recover(root: &Path, target: &str, from: &str, to: &str) -> AppResult<Recovered> {
     repo::check_branch(root, target)?;
     repo::check_commit(from)?;
     repo::check_commit(to)?;
+    let nothing = || {
+        Ok(Recovered::Nothing {
+            restored: Vec::new(),
+        })
+    };
     let Some(now) = branch_commit(root, target)? else {
-        return Ok(Recovered::Nothing);
+        return nothing();
     };
     if now == to || (is_ancestor(root, from, to)? && is_ancestor(root, to, &now)?) {
         return Ok(Recovered::Done { commit: now });
     }
     let place = place_of(root, target)?;
     let (true, Some(checkout)) = (now == from, place.checkout) else {
-        return Ok(Recovered::Nothing);
+        return nothing();
     };
     match place.obstacle {
         Some(Obstacle::Changes { .. }) => {}
@@ -346,30 +361,28 @@ fn recover(root: &Path, target: &str, from: &str, to: &str) -> AppResult<Recover
             | Obstacle::Locked { .. }
             | Obstacle::SeveralCheckouts { .. }),
         ) => return Ok(Recovered::Blocked { obstacle }),
-        _ => return Ok(Recovered::Nothing),
+        _ => return nothing(),
     }
     let dir = checkout.path;
     let changes = changes_between(&dir, from, to)?;
     if changes.is_empty() {
-        return Ok(Recovered::Nothing);
+        return nothing();
     }
     // Git writes the files first and the index last, in one piece.
     if mend::is_staged_as(&dir, to, &changes)? {
-        set_branch(&dir, target, to, from, "job: end a merge that was cut off")?;
-        return Ok(Recovered::Done {
-            commit: to.to_string(),
-        });
+        run(&dir, &["read-tree", "-i", "-m", to, from])?;
+    } else if !mend::is_staged_as(&dir, from, &changes)? {
+        return nothing();
     }
-    if !mend::is_staged_as(&dir, from, &changes)? {
-        return Ok(Recovered::Nothing);
-    }
-    let paths = mend::take_back(&dir, &changes);
-    Ok(if paths.is_empty() {
-        Recovered::Nothing
+    let TakenBack { restored, left } = mend::take_back(&dir, &changes);
+    let restored = cut(restored);
+    Ok(if left.is_empty() {
+        Recovered::Nothing { restored }
     } else {
         Recovered::Left {
             folder: text(&dir),
-            paths: cut(paths),
+            paths: cut(left),
+            restored,
         }
     })
 }

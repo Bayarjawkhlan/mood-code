@@ -1,0 +1,280 @@
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
+import { useMemo, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
+import { Button } from '@/components/ui/button'
+import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
+import { Input } from '@/components/ui/input'
+import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
+import { NightHint } from '@/features/schedules/components/night-hint'
+import { fromLocalInput, toLocalInput } from '@/features/schedules/utils'
+import { useDateFormat } from '@/lib/dates'
+import { cn } from '@/lib/utils'
+import { ArrowLeftIcon, CheckIcon, ChevronRightIcon } from 'lucide-react'
+import { cardOf, focusCard } from '../board-dom'
+import { useJobDialogs } from '../dialogs'
+import type { JobAsk } from '../dialogs'
+import { whenLabel } from '../labels'
+import { useJobs } from '../store'
+import { EVENING_HOUR, MORNING_HOUR, nextAt, nextHour } from '../times'
+import { answerHow, keepQueued, planAfter, usualPlan } from '../utils'
+
+type QueueAsk = Extract<JobAsk, { kind: 'queue' }>
+
+const CARD_FALLBACK = { x: 0.5, y: 0.35 }
+
+const boxOfCard = (jobId: string) => {
+  const card = cardOf(jobId)
+  if (card) return card.getBoundingClientRect()
+  return new DOMRect(window.innerWidth * CARD_FALLBACK.x, window.innerHeight * CARD_FALLBACK.y, 0, 0)
+}
+
+export const QueuePopover = () => {
+  const ask = useJobDialogs((state) => (state.ask?.kind === 'queue' ? state.ask : null))
+
+  return ask ? <QueueChoices key={ask.jobId} ask={ask} /> : null
+}
+
+type Page = 'main' | 'after' | 'time'
+
+const QueueChoices = ({ ask }: { ask: QueueAsk }) => {
+  const { t } = useLingui()
+  const jobs = useJobs((state) => state.jobs)
+  const views = useJobs((state) => state.views)
+  useDateFormat()
+
+  const { jobId, before } = ask
+  const anchorRef = useRef({ getBoundingClientRect: () => boxOfCard(jobId) })
+  const hasAnswered = useRef(false)
+  const [now] = useState(() => Date.now())
+  const [page, setPage] = useState<Page>('main')
+  const [at, setAt] = useState(() => before.startAt ?? nextHour(now))
+  const [picked, setPicked] = useState<ReadonlyArray<string>>(before.after)
+
+  const job = jobs.find((candidate) => candidate.id === jobId)
+  const usual = useMemo(() => usualPlan(before), [before])
+  const waves = useMemo(() => {
+    const counts = new Map<number, number>()
+    for (const other of jobs) {
+      const view = views.get(other.id)
+      if (other.id === jobId || other.projectId !== before.projectId || other.wave === null) continue
+      if (!view || view.column === 'pending' || view.group === 'finished') continue
+      counts.set(other.wave, (counts.get(other.wave) ?? 0) + 1)
+    }
+    return [...counts].sort(([a], [b]) => a - b)
+  }, [jobs, views, jobId, before.projectId])
+
+  const answer = (plan: Parameters<typeof answerHow>[0]) => {
+    hasAnswered.current = true
+    answerHow(plan)
+  }
+
+  // A click outside takes what the job has now, Escape puts it back where it came from.
+  const handleOpenChange = (open: boolean) => {
+    if (!open && !hasAnswered.current) keepQueued()
+  }
+
+  const handleEscape = (event: KeyboardEvent) => {
+    event.preventDefault()
+    if (page === 'main') answer(null)
+    else setPage('main')
+  }
+
+  const handleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== 'ArrowDown' && event.key !== 'ArrowUp') return
+    const choices = [...event.currentTarget.querySelectorAll<HTMLElement>('[data-choice]')]
+    const index = choices.findIndex((choice) => choice === document.activeElement)
+    const next = choices[index + (event.key === 'ArrowDown' ? 1 : -1)]
+    if (!next) return
+    event.preventDefault()
+    next.focus()
+  }
+
+  const handleAfter = () => {
+    const [first, ...rest] = picked
+    if (first === undefined) return
+    const plan = planAfter(before, first)
+    const others = rest.map((id) => planAfter(before, id).wave ?? 0)
+    answer({ ...plan, wave: Math.max(plan.wave ?? 1, ...others), after: [...picked] })
+  }
+
+  if (!job) return null
+  const wave = job.wave ?? usual.wave ?? 1
+  const newWave = Math.max(0, ...waves.map(([number]) => number)) + 1
+  const ahead = waves.filter(([number]) => number < wave).reduce((sum, [, count]) => sum + count, 0)
+  const evening = nextAt(EVENING_HOUR, now)
+  const morning = nextAt(MORNING_HOUR, now)
+  const otherWaves = [...waves.map(([number]) => number).filter((number) => number !== wave), newWave].filter(
+    (number, index, all) => number !== wave && all.indexOf(number) === index
+  )
+  return (
+    <Popover open onOpenChange={handleOpenChange}>
+      <PopoverAnchor virtualRef={anchorRef} />
+      <PopoverContent
+        side='right'
+        align='start'
+        sideOffset={8}
+        collisionPadding={12}
+        aria-label={t`When should it start?`}
+        onEscapeKeyDown={handleEscape}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          focusCard(jobId)
+        }}
+        className='w-72 gap-0 p-1'
+      >
+        {page === 'main' ? (
+          <div onKeyDown={handleKeyDown} className='flex flex-col'>
+            <p className='px-2 pt-1.5 pb-1 label'>
+              <Trans>When should it start?</Trans>
+            </p>
+            <Choice
+              autoFocus
+              hint={
+                ahead === 0 ? (
+                  <Trans>As soon as there is room</Trans>
+                ) : (
+                  <Plural value={ahead} one='After # job before it' other='After # jobs before it' />
+                )
+              }
+              onSelect={() => answer({ wave, after: job.after, startAt: null })}
+            >
+              <Trans>In its turn, wave {wave}</Trans>
+            </Choice>
+            {otherWaves.length === 0 ? null : (
+              <div className='flex flex-wrap items-center gap-1 px-2 pt-0.5 pb-1.5'>
+                {otherWaves.map((number) => (
+                  <button
+                    key={number}
+                    type='button'
+                    onClick={() => answer({ wave: number, after: job.after, startAt: null })}
+                    className='rounded-[3px] border border-line px-1.5 py-0.5 font-mono text-[11px] text-fg2 focus-ring hover:bg-raise hover:text-foreground'
+                  >
+                    {number === newWave ? <Trans>New wave {number}</Trans> : <Trans>Wave {number}</Trans>}
+                  </button>
+                ))}
+              </div>
+            )}
+            <Choice hasMore onSelect={() => setPage('after')}>
+              <Trans>After certain jobs…</Trans>
+            </Choice>
+            <Choice onSelect={() => answer({ wave: null, after: [], startAt: evening })}>
+              {whenLabel(evening, now)}
+            </Choice>
+            <Choice onSelect={() => answer({ wave: null, after: [], startAt: morning })}>
+              {whenLabel(morning, now)}
+            </Choice>
+            <Choice hasMore onSelect={() => setPage('time')}>
+              <Trans>At another time…</Trans>
+            </Choice>
+          </div>
+        ) : (
+          <>
+            <button
+              type='button'
+              onClick={() => setPage('main')}
+              className='flex items-center gap-1 rounded-[3px] px-1.5 py-1.5 label focus-ring hover:text-foreground'
+            >
+              <ArrowLeftIcon className='size-3' />
+              {page === 'after' ? <Trans>After certain jobs</Trans> : <Trans>At another time</Trans>}
+            </button>
+            {page === 'after' ? (
+              <AfterPage jobId={jobId} picked={picked} onChange={setPicked} onDone={handleAfter} />
+            ) : (
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  answer({ wave: null, after: [], startAt: at })
+                }}
+                className='flex flex-col gap-2 p-1.5'
+              >
+                <Input
+                  autoFocus
+                  type='datetime-local'
+                  aria-label={t`Date and time`}
+                  value={toLocalInput(at)}
+                  onChange={(event) => setAt(fromLocalInput(event.target.value) ?? at)}
+                />
+                {at <= now ? (
+                  <p className='text-[12px] text-muted-foreground'>
+                    <Trans>That time has passed, so it starts right away.</Trans>
+                  </p>
+                ) : (
+                  <NightHint times={[at]} />
+                )}
+                <Button type='submit' size='sm'>
+                  <Trans>Plan it</Trans>
+                </Button>
+              </form>
+            )}
+          </>
+        )}
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+type ChoiceProps = {
+  autoFocus?: boolean
+  hasMore?: boolean
+  hint?: ReactNode
+  onSelect: () => void
+  children: ReactNode
+}
+
+const Choice = ({ autoFocus, hasMore, hint, onSelect, children }: ChoiceProps) => (
+  <button
+    type='button'
+    data-choice
+    autoFocus={autoFocus}
+    onClick={onSelect}
+    className='flex items-center gap-2 rounded-[3px] px-2 py-1.5 text-left text-[13px] text-foreground outline-none hover:bg-raise focus:bg-raise'
+  >
+    <span className='flex min-w-0 flex-1 flex-col'>
+      {children}
+      {hint ? <span className='text-[12px] text-muted-foreground'>{hint}</span> : null}
+    </span>
+    {hasMore ? <ChevronRightIcon className='size-3.5 text-muted-foreground' /> : null}
+  </button>
+)
+
+type AfterPageProps = {
+  jobId: string
+  picked: ReadonlyArray<string>
+  onChange: (picked: ReadonlyArray<string>) => void
+  onDone: () => void
+}
+
+const AfterPage = ({ jobId, picked, onChange, onDone }: AfterPageProps) => {
+  const { t } = useLingui()
+  const jobs = useJobs((state) => state.jobs)
+  const views = useJobs((state) => state.views)
+
+  const projectId = jobs.find((job) => job.id === jobId)?.projectId
+  const others = jobs
+    .filter((job) => job.id !== jobId && views.get(job.id)?.group !== 'finished')
+    .sort((a, b) => Number(b.projectId === projectId) - Number(a.projectId === projectId) || a.order - b.order)
+  const toggle = (id: string) =>
+    onChange(picked.includes(id) ? picked.filter((other) => other !== id) : [...picked, id])
+  const count = picked.length
+  return (
+    <>
+      <Command className='h-auto bg-transparent p-0'>
+        <CommandInput autoFocus placeholder={t`Find a job`} />
+        <CommandList className='max-h-56'>
+          <CommandEmpty>
+            <Trans>No other job to wait for</Trans>
+          </CommandEmpty>
+          {others.map((job) => (
+            <CommandItem key={job.id} value={`${job.title} ${job.id}`} onSelect={() => toggle(job.id)}>
+              <CheckIcon className={cn('size-3.5', !picked.includes(job.id) && 'opacity-0')} />
+              <span className='truncate text-[13px]'>{job.title}</span>
+            </CommandItem>
+          ))}
+        </CommandList>
+      </Command>
+      <Button size='sm' disabled={count === 0} onClick={onDone} className='m-1.5'>
+        <Plural value={count} _0='Pick a job to wait for' one='Start after # job' other='Start after # jobs' />
+      </Button>
+    </>
+  )
+}

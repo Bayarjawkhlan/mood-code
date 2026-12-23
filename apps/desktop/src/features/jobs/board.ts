@@ -1,3 +1,4 @@
+import type { Thread } from '@/features/workspace/types'
 import { JOB_COLUMNS } from './constants'
 import type { Job, JobColumn, JobGroup, JobView } from './types'
 
@@ -123,3 +124,11 @@ export const placeOf = (columns: ReadonlyArray<BoardColumn>, id: string): DropTa
 
 export const isSamePlace = (a: DropTarget | null, b: DropTarget | null) =>
   a?.column === b?.column && a?.groupKey === b?.groupKey && a?.beforeId === b?.beforeId
+
+// Threads that are not jobs stand beside them, by what they are doing. One that is put away is left out.
+export const threadColumn = (thread: Thread, isAsking: boolean): JobColumn | null => {
+  if (thread.settledAt !== null || thread.archivedAt !== null || thread.schedule !== undefined) return null
+  if (isAsking) return 'waiting'
+  if (thread.turnStartedAt !== null) return 'implementing'
+  return thread.lastTurnStatus === 'failed' ? 'waiting' : thread.lastTurnEndedAt === null ? null : 'done'
+}

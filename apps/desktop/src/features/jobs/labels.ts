@@ -225,7 +225,7 @@ export const groupLabel = (group: JobGroup, wave: number) => {
     case 'toReview':
       return t`To review`
     case 'finished':
-      return t`Finished`
+      return t({ message: 'Finished', context: 'Jobs' })
   }
 }
 

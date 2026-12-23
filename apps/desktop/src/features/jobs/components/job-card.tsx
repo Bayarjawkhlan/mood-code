@@ -1,0 +1,161 @@
+import { useLingui } from '@lingui/react/macro'
+import { memo } from 'react'
+import type { ReactNode } from 'react'
+import { StatusRing } from '@/components/status-ring'
+import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
+import { useWorkspace } from '@/features/workspace/store'
+import { useTranslate } from '@/lib/i18n'
+import { cn } from '@/lib/utils'
+import { EllipsisIcon } from 'lucide-react'
+import { mainAction } from '../actions'
+import { COLUMN_LABELS } from '../constants'
+import { cardLabel, reasonLabel } from '../labels'
+import { useJobs } from '../store'
+import type { Job, JobView } from '../types'
+import { JobFactsLine } from './job-facts'
+import { JobMenuItems } from './job-menu'
+import { StageSteps } from './stage-steps'
+
+type JobCardProps = {
+  job: Job
+  view: JobView
+  now: number
+  isTabStop: boolean
+  isCarried: boolean
+  isOpen: boolean
+}
+
+export const JobCard = memo(({ job, view, now, isTabStop, isCarried, isOpen }: JobCardProps) => {
+  const translate = useTranslate()
+  const openJob = useJobs((state) => state.openJob)
+
+  const isFinished = view.group === 'finished'
+  return (
+    <JobContextMenu job={job} view={view}>
+      <li
+        data-job-card={job.id}
+        className={cn(
+          'group/card relative flex cursor-default flex-col gap-1.5 rounded-[3px] border border-line bg-background px-2.5 py-2 [contain-intrinsic-size:auto_76px] [content-visibility:auto] hover:border-line2 has-data-[state=open]:border-line2 [&_img]:pointer-events-none',
+          view.group === 'needsYou' && 'border-l-warn',
+          isOpen && 'border-line2 bg-raise',
+          isCarried && 'opacity-40'
+        )}
+      >
+        <button
+          type='button'
+          data-job-button
+          tabIndex={isTabStop ? 0 : -1}
+          aria-label={cardLabel(job, view, translate(COLUMN_LABELS[view.column]), now)}
+          onClick={() => openJob(job.id)}
+          className='absolute inset-0 rounded-[3px] focus-ring'
+        />
+        <div className='pointer-events-none flex items-start gap-1.5'>
+          <JobProject job={job} />
+          <span
+            className={cn(
+              'line-clamp-3 min-w-0 flex-1 text-[13px] leading-[18px] wrap-anywhere',
+              isFinished ? 'text-fg2' : 'text-foreground'
+            )}
+          >
+            {job.title}
+          </span>
+          <JobMenuButton job={job} view={view} isTabStop={isTabStop} />
+        </div>
+        <JobState job={job} view={view} now={now} />
+        <JobFactsLine job={job} view={view} className='pointer-events-none' />
+      </li>
+    </JobContextMenu>
+  )
+})
+JobCard.displayName = 'JobCard'
+
+export const JobProject = ({ job }: { job: Job }) => {
+  const project = useWorkspace((state) => state.projects.find((candidate) => candidate.id === job.projectId) ?? null)
+
+  return (
+    <span title={project?.name} className='flex h-[18px] shrink-0 items-center'>
+      <ProjectAvatar project={project} size='sm' />
+    </span>
+  )
+}
+
+type JobItemProps = { job: Job; view: JobView }
+
+export const JobContextMenu = ({ job, view, children }: JobItemProps & { children: ReactNode }) => (
+  <ContextMenu>
+    <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+    <ContextMenuContent className='min-w-48'>
+      <JobMenuItems job={job} view={view} menu='context' />
+    </ContextMenuContent>
+  </ContextMenu>
+)
+
+export const JobMenuButton = ({ job, view, isTabStop }: JobItemProps & { isTabStop: boolean }) => {
+  const { t } = useLingui()
+
+  const { title } = job
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          type='button'
+          data-no-carry
+          tabIndex={isTabStop ? 0 : -1}
+          aria-label={t`Actions for ${title}`}
+          className='pointer-events-auto relative -my-px -mr-1 icon-action shrink-0 opacity-0 focus-ring group-hover/card:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100'
+        >
+          <EllipsisIcon />
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end' className='min-w-48'>
+        <JobMenuItems job={job} view={view} menu='dropdown' />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+// The line in plain words that says why the job stands where it does, and the one thing that moves it on.
+export const JobState = ({ job, view, now }: JobItemProps & { now: number }) => {
+  // Said by the group's header already.
+  const isPlain = view.reason?.kind === 'finished' && view.reason.how === 'accepted'
+  const reason = view.reason && !isPlain ? reasonLabel(view.reason, now) : null
+  const action = view.reason?.kind === 'heldBack' ? null : mainAction(job, view)
+  if (view.column === 'implementing')
+    return (
+      <div className='pointer-events-none flex min-w-0 items-center gap-1.5 text-[12px] text-fg2'>
+        <StatusRing state='working' className='size-3' />
+        {reason === null && view.stage ? (
+          <StageSteps stages={[view.stage]} current={view.stage} />
+        ) : (
+          <span className='truncate'>{reason}</span>
+        )}
+      </div>
+    )
+  if (reason === null && action === null) return null
+  const isProblem = view.group === 'needsYou' || view.reason?.kind === 'startFailed'
+  return (
+    <div className='pointer-events-none flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-[12px] leading-4'>
+      {reason === null ? null : (
+        <span
+          title={reason}
+          className={cn('line-clamp-2 min-w-0 wrap-anywhere', isProblem ? 'text-warn' : 'text-muted-foreground')}
+        >
+          {reason}
+        </span>
+      )}
+      {action ? (
+        <button
+          type='button'
+          data-no-carry
+          tabIndex={-1}
+          onClick={action.run}
+          className='pointer-events-auto relative shrink-0 rounded-[2px] text-foreground underline decoration-line2 underline-offset-3 focus-ring hover:decoration-foreground'
+        >
+          {action.label}
+        </button>
+      ) : null}
+    </div>
+  )
+}

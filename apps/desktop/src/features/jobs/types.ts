@@ -160,17 +160,5 @@ export type QueuePlan = { wave: number | null; after: Array<string>; startAt: nu
 
 export type JobDraft = Pick<
   Job,
-  | 'title'
-  | 'description'
-  | 'images'
-  | 'files'
-  | 'quote'
-  | 'doneWhen'
-  | 'projectId'
-  | 'recipe'
-  | 'choice'
-  | 'wave'
-  | 'after'
-  | 'startAt'
-  | 'source'
+  'title' | 'description' | 'images' | 'files' | 'quote' | 'doneWhen' | 'projectId' | 'recipe' | 'choice' | 'source'
 >

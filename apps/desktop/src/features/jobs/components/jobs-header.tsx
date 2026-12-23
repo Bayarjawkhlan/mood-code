@@ -1,0 +1,124 @@
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
+import { Button } from '@/components/ui/button'
+import {
+  DropdownMenu,
+  DropdownMenuCheckboxItem,
+  DropdownMenuContent,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
+import { PageHeader } from '@/features/shell/components/page-header'
+import { IconButton, IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
+import { useWorkspace } from '@/features/workspace/store'
+import {
+  ChevronDownIcon,
+  EllipsisIcon,
+  LayersIcon,
+  ListIcon,
+  PlusIcon,
+  SearchIcon,
+  SquareKanbanIcon,
+  XIcon
+} from 'lucide-react'
+import { useJobs } from '../store'
+import { openNewJob } from '../utils'
+import { FactorySwitch } from './factory-switch'
+import { ProjectSelect } from './project-select'
+
+type JobsHeaderProps = { running: number; needsYou: number }
+
+export const JobsHeader = ({ running, needsYou }: JobsHeaderProps) => {
+  const { t } = useLingui()
+  const total = useJobs((state) => state.jobs.length)
+  const layout = useJobs((state) => state.layout)
+  const setLayout = useJobs((state) => state.setLayout)
+  const search = useJobs((state) => state.search)
+  const setSearch = useJobs((state) => state.setSearch)
+  const projectFilter = useJobs((state) => state.projectFilter)
+  const setProjectFilter = useJobs((state) => state.setProjectFilter)
+  const showsThreads = useJobs((state) => state.showsThreads)
+  const setShowsThreads = useJobs((state) => state.setShowsThreads)
+  const project = useWorkspace((state) => state.projects.find((candidate) => candidate.id === projectFilter) ?? null)
+
+  return (
+    <PageHeader className='flex-wrap gap-x-3 gap-y-2 px-5'>
+      <div className='flex min-w-36 flex-1 flex-col'>
+        <h1 className='text-lg leading-6 font-semibold text-foreground'>
+          <Trans>Jobs</Trans>
+        </h1>
+        <p className='truncate font-mono text-[11.5px] text-muted-foreground'>
+          <Plural value={total} one='# job' other='# jobs' />
+          {' · '}
+          <Plural value={running} one='# running' other='# running' />
+          {needsYou === 0 ? null : (
+            <>
+              {' · '}
+              <span className='text-warn'>
+                <Plural value={needsYou} one='# needs you' other='# need you' />
+              </span>
+            </>
+          )}
+        </p>
+      </div>
+      <div className='flex min-w-0 items-center gap-1.5'>
+        <label className='flex h-7 w-36 min-w-0 items-center gap-1.5 input-field px-2 focus-within:w-48 motion-safe:transition-[width]'>
+          <SearchIcon aria-hidden className='size-3.5 shrink-0 text-muted-foreground' />
+          <input
+            value={search}
+            aria-label={t`Search jobs`}
+            placeholder={t`Search`}
+            onChange={(event) => setSearch(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key !== 'Escape' || search === '') return
+              event.preventDefault()
+              setSearch('')
+            }}
+            className='min-w-0 flex-1 bg-transparent text-[13px] outline-none placeholder:text-muted-foreground'
+          />
+          {search === '' ? null : (
+            <button type='button' aria-label={t`Clear search`} onClick={() => setSearch('')} className='focus-ring'>
+              <XIcon className='size-3 text-muted-foreground' />
+            </button>
+          )}
+        </label>
+        <ProjectSelect
+          value={projectFilter}
+          onChange={setProjectFilter}
+          all={{ label: t`All projects`, onSelect: () => setProjectFilter(null) }}
+          trigger={
+            <Button variant='outline' size='sm' aria-label={t`Project filter`} className='max-w-40'>
+              {project ? <ProjectAvatar project={project} size='sm' /> : <LayersIcon />}
+              <span className='truncate'>{project?.name ?? t`All projects`}</span>
+              <ChevronDownIcon data-icon='inline-end' />
+            </Button>
+          }
+        />
+        <IconButton
+          label={layout === 'board' ? t`Show as a list` : t`Show as a board`}
+          onClick={() => setLayout(layout === 'board' ? 'list' : 'board')}
+        >
+          {layout === 'board' ? <ListIcon /> : <SquareKanbanIcon />}
+        </IconButton>
+        <DropdownMenu>
+          <IconTooltip label={t`More`}>
+            <DropdownMenuTrigger asChild>
+              <Button variant='ghost' size='icon-sm' aria-label={t`More`} className='text-muted-foreground'>
+                <EllipsisIcon />
+              </Button>
+            </DropdownMenuTrigger>
+          </IconTooltip>
+          <DropdownMenuContent align='end' className='min-w-60'>
+            <DropdownMenuCheckboxItem checked={showsThreads} onCheckedChange={setShowsThreads}>
+              <Trans>Show every thread</Trans>
+            </DropdownMenuCheckboxItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <FactorySwitch />
+        <Button size='sm' onClick={() => openNewJob()}>
+          <PlusIcon data-icon='inline-start' />
+          <Trans>New job</Trans>
+        </Button>
+      </div>
+    </PageHeader>
+  )
+}

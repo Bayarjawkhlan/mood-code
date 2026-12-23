@@ -57,9 +57,6 @@ export const emptyDraft = (projectId: ProjectId | null = defaultProjectId()): Jo
   projectId,
   recipe: DEFAULT_RECIPE,
   choice: null,
-  wave: null,
-  after: [],
-  startAt: null,
   source: null
 })
 
@@ -81,6 +78,9 @@ const jobOf = (draft: JobDraft, order: number, now: number): Job => ({
   ...draft,
   id: newId(),
   title: cutTitle(draft.title),
+  wave: null,
+  after: [],
+  startAt: null,
   without: [],
   isDue: false,
   limits: { minutes: null, tokens: null, costUsd: null },
@@ -127,7 +127,7 @@ const tellAdded = (job: Job | undefined) => {
     })
 }
 
-export const draftOfJob = (job: Job): JobDraft => ({
+const draftOfJob = (job: Job): JobDraft => ({
   title: job.title,
   description: job.description,
   images: job.images,
@@ -137,9 +137,6 @@ export const draftOfJob = (job: Job): JobDraft => ({
   projectId: job.projectId,
   recipe: job.recipe,
   choice: job.choice,
-  wave: job.wave,
-  after: job.after,
-  startAt: job.startAt,
   source: job.source
 })
 
@@ -155,51 +152,49 @@ export const openJobEditor = (jobId: string) => {
   store().openEditor({ jobId, draft, saved: draft })
 }
 
-const plansStart = ({ wave, after, startAt }: QueuePlan) => wave !== null || after.length > 0 || startAt !== null
-
-export const saveJobEditor = (): boolean => {
+// Saves what the job says. When it starts is changed on the board, so an edit never moves it.
+export const saveJobEditor = (): Job | null => {
   const { editor, openEditor } = store()
-  if (!editor || editor.draft.title.trim() === '') return false
+  if (!editor || editor.draft.title.trim() === '') return null
   const { jobId } = editor
   const draft = {
     ...editor.draft,
     title: cutTitle(editor.draft.title),
     doneWhen: editor.draft.doneWhen.filter((check) => check.text.trim() !== '')
   }
-  const job = jobId === null ? addJobs([{ ...draft, wave: null, after: [], startAt: null }])[0] : findJob(jobId)
-  if (!job) return false
-  if (jobId !== null)
-    change(jobId, (current) => ({
-      ...current,
-      ...draft,
-      wave: current.wave,
-      after: current.after,
-      startAt: current.startAt
-    }))
-  const { wave, after, startAt } = draft
-  const isSamePlan = wave === job.wave && startAt === job.startAt && after.join() === job.after.join()
-  if (!isSamePlan && !setPlan(job.id, { wave, after, startAt })) return false
+  if (jobId === null) {
+    const [job] = addJobs([draft])
+    if (job) openEditor(null)
+    return job ?? null
+  }
+  const before = findJob(jobId)
+  if (!before) return null
+  const isMoved = before.projectId !== draft.projectId
+  // Waves count inside a project, so the number means nothing in another one.
+  const wave = isMoved && before.wave !== null ? nextWave(draft.projectId, store().jobs, store().views) : before.wave
+  change(jobId, (current) => ({ ...current, ...draft, wave, startError: isMoved ? null : current.startError }))
   openEditor(null)
   refreshNow()
-  return true
+  return findJob(jobId) ?? null
 }
 
-// Queues the job with this plan, or takes it off the queue when the plan has nothing left to wait for.
-const setPlan = (jobId: string, plan: QueuePlan) => {
-  if (plansStart(plan)) return queueJob(jobId, plan)
-  if (findJob(jobId)?.phase.kind === 'queued') takeOffQueue(jobId)
-  return true
+export const isEditorDirty = () => {
+  const { editor } = store()
+  return editor !== null && JSON.stringify(editor.draft) !== JSON.stringify(editor.saved)
 }
 
-const canBecomeJob = (thread: Thread) =>
+export const canBecomeJob = (thread: Thread) =>
   thread.projectId !== null &&
   thread.environmentId === undefined &&
   thread.parent === undefined &&
   thread.bot === undefined &&
   thread.schedule?.role !== 'improve'
 
-export const threadJobState = (thread: Thread): 'none' | 'can' | 'is' =>
-  jobOfThread(thread.id) ? 'is' : canBecomeJob(thread) ? 'can' : 'none'
+export const useThreadJobState = (thread: Thread | undefined) => {
+  const isJob = useJobs((state) => state.jobs.some((job) => job.threadId === thread?.id))
+  if (isJob) return 'is'
+  return thread && canBecomeJob(thread) ? 'can' : 'none'
+}
 
 const phaseForThread = (thread: Thread, now: number): JobPhase => {
   if (thread.turnStartedAt !== null) return { kind: 'running', at: thread.turnStartedAt }
@@ -246,6 +241,9 @@ export const makeJobOfIssue = (issue: IssueDetail, projectId: ProjectId) => {
   tellAdded(job)
 }
 
+export const projectOfThread = (threadId: string | undefined) =>
+  useWorkspace.getState().threads.find((thread) => thread.id === threadId)?.projectId ?? null
+
 const JOB_COMMAND = /^\/job(?:\s+([\s\S]*))?$/
 
 // `/job Fix the login` in a composer makes a job there and then; alone it opens the full editor.
@@ -272,7 +270,7 @@ export const copyJob = (jobId: string): Job | null => {
   const job = findJob(jobId)
   if (!job) return null
   const source = { kind: 'job' as const, jobId, title: job.title }
-  return addJobs([{ ...draftOfJob(job), wave: null, after: [], startAt: null, source }])[0] ?? null
+  return addJobs([{ ...draftOfJob(job), source }])[0] ?? null
 }
 
 export const deleteJob = (jobId: string) => {
@@ -335,7 +333,7 @@ export const planAfter = (job: Job, afterId: string): QueuePlan => {
   return { wave: wave ?? usualPlan(job).wave, after: [afterId], startAt: null }
 }
 
-const askHow = (jobId: string, wave?: number) => {
+export const askHow = (jobId: string, wave?: number) => {
   const before = findJob(jobId)
   if (!before) return
   const plan = usualPlan(before)

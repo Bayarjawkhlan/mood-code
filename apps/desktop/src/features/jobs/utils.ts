@@ -527,6 +527,12 @@ type SeveralStart = {
   runsOnAuto: boolean
 }
 
+const onAuto = (job: Job, now: number): Pick<Job, 'choice'> | null => {
+  if (!canRunOnAuto(job)) return null
+  const project = useWorkspace.getState().projects.find((candidate) => candidate.id === job.projectId) ?? null
+  return { choice: { ...(job.choice ?? projectThreadChoice(project, now)), access: 'auto' } }
+}
+
 // Queues them all or none. The undo takes back every one that has not started since.
 export const queueSeveral = ({ planned, passes, runsOnAuto }: SeveralStart): boolean => {
   const now = Date.now()
@@ -534,12 +540,10 @@ export const queueSeveral = ({ planned, passes, runsOnAuto }: SeveralStart): boo
   const known = store().jobs
   const changed = new Map<string, Job>()
   planned.forEach(({ job, plan }, index) => {
-    const project = useWorkspace.getState().projects.find((candidate) => candidate.id === job.projectId) ?? null
-    const choice = job.choice ?? projectThreadChoice(project, now)
     const next: Job = {
       ...job,
       ...plan,
-      ...(runsOnAuto && canRunOnAuto(job) && { choice: { ...choice, access: 'auto' } }),
+      ...(runsOnAuto && onAuto(job, now)),
       phase: { kind: 'queued', at: now },
       isDue: false,
       without: [...passes],
@@ -621,7 +625,7 @@ const planLabel = ({ wave, startAt }: QueuePlan, now: number) => {
 }
 
 // Closes the question with what was picked. Null puts the job back where it came from.
-export const answerHow = (plan: QueuePlan | null) => {
+export const answerHow = (plan: QueuePlan | null, { runsOnAuto = false } = {}) => {
   const { ask, setAsk } = useJobDialogs.getState()
   if (ask?.kind !== 'queue') return
   const { jobId, before } = ask
@@ -633,19 +637,22 @@ export const answerHow = (plan: QueuePlan | null) => {
     return
   }
   if (!queueJob(jobId, plan)) return
+  if (runsOnAuto) change(jobId, (current) => ({ ...current, ...onAuto(current, Date.now()) }))
   const after = phaseOf(jobId)
   setAsk(null)
   tellWithUndo(planLabel(plan, Date.now()), {
     description: job.title,
-    undo: undoTo(before, after)
+    undo: undoTo(before, after, () => {
+      if (runsOnAuto) change(jobId, (current) => ({ ...current, choice: before.choice }))
+    })
   })
   refreshNow()
 }
 
-export const keepQueued = () => {
+export const keepQueued = ({ runsOnAuto = false } = {}) => {
   const { ask } = useJobDialogs.getState()
   const job = ask?.kind === 'queue' ? findJob(ask.jobId) : null
-  if (job) answerHow({ wave: job.wave, after: job.after, startAt: job.startAt })
+  if (job) answerHow({ wave: job.wave, after: job.after, startAt: job.startAt }, { runsOnAuto })
 }
 
 export const changeWhen = (jobId: string) => {

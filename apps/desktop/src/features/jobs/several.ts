@@ -116,6 +116,8 @@ const waitsForOwner = (job: Job, view: JobView, world: SeveralWorld) => {
 // Someone else's job keeps the access they have, and one that ran before goes on with the access of its thread.
 export const canRunOnAuto = (job: Job) => outsiderOf(job) === null && job.threadId === null
 
+export const mayStopToAsk = (access: Access) => access === 'supervised' || access === 'autoEdits'
+
 // What would keep the jobs from running or the later waves from starting while nobody is there.
 export const stoppersOf = (
   planned: ReadonlyArray<PlannedStart>,
@@ -125,9 +127,7 @@ export const stoppersOf = (
   const stoppers: Array<Stopper> = world.isPaused ? [{ kind: 'paused' }] : []
   const picked = new Set(planned.map(({ job }) => job.id))
   const asking = planned.flatMap(({ job }) => {
-    const access = world.accessOf(job)
-    const isAsking = access === 'supervised' || access === 'autoEdits'
-    return isAsking && !(how.runsOnAuto && canRunOnAuto(job)) ? [job] : []
+    return mayStopToAsk(world.accessOf(job)) && !(how.runsOnAuto && canRunOnAuto(job)) ? [job] : []
   })
   if (asking.length > 0) stoppers.push({ kind: 'asksBefore', jobs: asking })
   const planning = planned.flatMap(({ job }) => (world.rulesOf(job).recipe.planAsks && job.plan === null ? [job] : []))

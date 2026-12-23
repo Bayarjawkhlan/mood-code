@@ -639,7 +639,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   - **Merging**: the dialog says how far the branch is behind and whether it conflicts. Mood Code merges the target into
     the job's branch, checks that result again and then moves the target. It leaves a checkout with changes alone and
     says what is in the way. Merge all ready goes one by one and stops at the first problem. A merge cut off by a quit is
-    put right at the next start and named on the card, which offers Merge again; Do not merge always holds. Undo works until something is
+    put right at the next start and named on the card, which offers Merge again; Do not merge always holds. A cut-off undo is treated the same way, with Undo again. Undo works until something is
     pushed or newer work stands on it. A conflict goes to the agent with one click, by a rule once by itself.
   - **In Done**: the job's change file by file with notes on its lines, commits, sub-threads, previews and follow-ups that
     become jobs. Merge, Finish, Ask for changes, Throw away, and a Git menu to commit, push and open the pull request,
@@ -655,7 +655,8 @@ Chromium runtimes. One Tauri app cuts that memory.
     to run, a notification says the same.
   - **Keep awake**: a switch in the header, the same setting as in the activity monitor. It also holds the Mac awake for
     jobs planned within 12 hours, and the header says when the Mac runs on battery. Wherever a later start is picked while
-    it is off, a line says so with a button to turn it on. Nothing turns it on by itself.
+    it is off, a line says so with a button to turn it on. Nothing turns it on by itself. In the same places a line says when the
+    agent may stop to ask before a command, and offers Auto for that job.
   - **How the jobs went**: finished per week, the share that passed first time, time and cost, by recipe and agent.
   - **From issues**: pick issues in the Issues dialog, or from the board's menu, to add them as jobs. The automation
     template **Fill the board from new issues** has an agent write them.

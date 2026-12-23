@@ -969,6 +969,32 @@ describe('moves on the board', () => {
     expect(placeOf('a')).toEqual(['pending', null, null])
   })
 
+  it('runs a planned job on Auto when the pick says so, and undoes that too', async () => {
+    await begin([aJob('a')])
+    const before = must('a').choice
+    const plan = { wave: null, after: [], startAt: Date.now() + HOUR }
+    moveJob('a', 'waiting')
+    answerHow(plan)
+    expect(must('a').choice).toEqual(before)
+    undo()
+    moveJob('a', 'waiting')
+    answerHow(plan, { runsOnAuto: true })
+    expect(must('a').choice?.access).toBe('auto')
+    undo()
+    expect(must('a').choice).toEqual(before)
+    moveJob('a', 'waiting')
+    keepQueued({ runsOnAuto: true })
+    expect(must('a').choice?.access).toBe('auto')
+  })
+
+  it('never puts the job of someone else on Auto', async () => {
+    await begin([aJob('a', { request: aRequest() })])
+    const before = must('a').choice
+    moveJob('a', 'waiting')
+    answerHow({ wave: null, after: [], startAt: Date.now() + HOUR }, { runsOnAuto: true })
+    expect(must('a').choice).toEqual(before)
+  })
+
   it('leaves the job in Pending when the pick is cancelled', async () => {
     await begin([aJob('a')])
     moveJob('a', 'waiting')

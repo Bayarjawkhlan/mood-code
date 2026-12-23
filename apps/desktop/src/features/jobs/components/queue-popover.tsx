@@ -16,6 +16,7 @@ import { whenLabel } from '../labels'
 import { useJobs } from '../store'
 import { EVENING_HOUR, MORNING_HOUR, nextAt, nextHour } from '../times'
 import { answerHow, keepQueued, planAfter, usualPlan } from '../utils'
+import { AccessHint } from './access-hint'
 import { AwakeHint } from './awake-hint'
 
 type QueueAsk = Extract<JobAsk, { kind: 'queue' }>
@@ -50,6 +51,7 @@ const QueueChoices = ({ ask }: { ask: QueueAsk }) => {
   const [page, setPage] = useState<Page>('main')
   const [at, setAt] = useState(() => before.startAt ?? nextHour(now))
   const [picked, setPicked] = useState<ReadonlyArray<string>>(before.after)
+  const [runsOnAuto, setRunsOnAuto] = useState(false)
 
   const job = jobs.find((candidate) => candidate.id === jobId)
   const usual = useMemo(() => usualPlan(before), [before])
@@ -67,12 +69,12 @@ const QueueChoices = ({ ask }: { ask: QueueAsk }) => {
 
   const answer = (plan: Parameters<typeof answerHow>[0]) => {
     hasAnswered.current = true
-    answerHow(plan)
+    answerHow(plan, { runsOnAuto })
   }
 
   // A click outside takes what the job has now, Escape puts it back where it came from.
   const handleOpenChange = (open: boolean) => {
-    if (!open && !hasAnswered.current) keepQueued()
+    if (!open && !hasAnswered.current) keepQueued({ runsOnAuto })
   }
 
   const handleEscape = (event: KeyboardEvent) => {
@@ -111,6 +113,9 @@ const QueueChoices = ({ ask }: { ask: QueueAsk }) => {
   const allWaves = [...new Set([...waves.map(([number]) => number), newWave])].filter((number) => number !== wave)
   const nextWave = allWaves.find((number) => number > wave)
   const otherWaves = allWaves.filter((number) => number !== nextWave)
+  const accessHint = (className?: string) => (
+    <AccessHint job={job} runsOnAuto={runsOnAuto} onAuto={() => setRunsOnAuto(true)} className={className} />
+  )
   return (
     <Popover open onOpenChange={handleOpenChange}>
       <PopoverAnchor virtualRef={anchorRef} />
@@ -183,6 +188,7 @@ const QueueChoices = ({ ask }: { ask: QueueAsk }) => {
             <Choice hasMore onSelect={() => setPage('time')}>
               <Trans>At another time…</Trans>
             </Choice>
+            {accessHint('mx-2 my-1')}
             <AwakeHint at={morning} now={now} className='mx-2 mt-1 mb-1.5' />
           </div>
         ) : (
@@ -217,7 +223,10 @@ const QueueChoices = ({ ask }: { ask: QueueAsk }) => {
                     <Trans>That time has passed, so it starts right away.</Trans>
                   </p>
                 ) : (
-                  <AwakeHint at={at} now={now} />
+                  <>
+                    {accessHint()}
+                    <AwakeHint at={at} now={now} />
+                  </>
                 )}
                 <Button type='submit' size='sm'>
                   <Trans>Plan it</Trans>

@@ -36,7 +36,7 @@ const pathsWith = (change: (path: string) => string) => (key: string, value: unk
   return value.map((item: unknown) => (typeof item === 'string' ? change(item) : item))
 }
 
-export const relativeIn = (root: string) => (path: string) =>
+const relativeIn = (root: string) => (path: string) =>
   path.startsWith(`${root}/`) ? path.slice(root.length + 1) : path
 
 // For what goes to another computer: a path of any other project stops it instead of going along.
@@ -46,7 +46,7 @@ export const onlyIn = (root: string) => (path: string) => {
 }
 
 // The other side may be anyone with a pairing, so a path may not leave the project.
-export const absoluteIn = (root: string) => (path: string) => {
+const absoluteIn = (root: string) => (path: string) => {
   if (path === '' || path.startsWith('/') || path.split('/').includes('..')) {
     throw new Error(`${path} is not in the project`)
   }

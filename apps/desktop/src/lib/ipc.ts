@@ -1597,7 +1597,7 @@ export type LeftOutFiles = {
   count: number
   paths: Array<string>
 }
-export type SearchSummary = {
+type SearchSummary = {
   files: number
   matches: number
   limited: boolean

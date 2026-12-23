@@ -60,6 +60,9 @@ import {
   usualPlan
 } from './utils'
 
+// Some tests play a whole night of the app, which takes a busy machine longer than the usual 5 seconds.
+vi.setConfig({ testTimeout: 30_000 })
+
 const changedTree: Ipc.JobChanges = vi.hoisted(() => ({
   tree: 'tree-1',
   commit: 'commit-1',

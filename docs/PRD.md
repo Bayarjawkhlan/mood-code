@@ -806,8 +806,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   keywords. F2 renames a symbol through the project, files open or not: the Search tab shows every place before
   anything is written, unsaved text is changed in its editor and stays unsaved, and Undo takes the whole rename back;
   a rename inside one file is made at once. ⌘. or the light bulb beside the line numbers lists the fixes of the problem
-  at the cursor, with one entry for all problems like it, and the server's rewrites. **Organize imports** is ⌥⇧O and, as
-  a setting, part of every save; **Fix all problems in this file** is in the command palette. A fix may
+  at the cursor, with one entry for all problems like it, and the server's rewrites. **Organize imports** (⌥⇧O)
+  sorts them and removes unused ones; as a setting, every save sorts them; **Fix all problems in this file** is in the command palette. A fix may
   run a command of its language server, never a program. Other uses of the symbol at the cursor are marked. Types and
   parameter names can show between the code (⌃⌥I, off at first), and names are colored by what they are where the server
   tells.

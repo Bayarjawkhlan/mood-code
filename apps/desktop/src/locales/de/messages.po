@@ -22641,8 +22641,8 @@ msgid "Sort new issues"
 msgstr "Neue Issues sortieren"
 
 #: src/features/settings/constants.ts:933
-msgid "Sort the imports and remove unused ones each time you save, when the language server can. A save never waits longer than three seconds for it."
-msgstr "Bei jedem Speichern die Importe sortieren und ungenutzte entfernen, sofern der Sprachserver das kann. Das Speichern wartet höchstens drei Sekunden darauf."
+msgid "Sort the imports each time you save, when the language server can. Organize imports (⌥⇧O) removes unused ones too. A save never waits longer than three seconds for it."
+msgstr "Bei jedem Speichern die Importe sortieren, sofern der Sprachserver das kann. Importe ordnen (⌥⇧O) entfernt auch ungenutzte. Das Speichern wartet höchstens drei Sekunden darauf."
 
 #: src/features/bots/templates/skills.ts:31
 msgid "Sort the inbox"

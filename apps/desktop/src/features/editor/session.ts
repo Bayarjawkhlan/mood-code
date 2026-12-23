@@ -1,4 +1,6 @@
 import { Text } from '@codemirror/state'
+import { t } from '@lingui/core/macro'
+import { toast } from 'sonner'
 import { baseName } from '@/features/files/paths'
 import { ipc } from '@/lib/ipc'
 import type { EditorDraft } from '@/lib/ipc'
@@ -138,9 +140,10 @@ const fromDraft = (id: string, { doc, saved, format, savedFormat, version }: Dra
   version
 })
 
-// Drafts on disk, and those that are too much to keep.
+// Drafts on disk, those that are too much to keep, and those that could not be written.
 const kept = new Set<string>()
 const refused = new Set<string>()
+const failed = new Set<string>()
 
 const waiting = new Map<string, ReturnType<typeof setTimeout>>()
 
@@ -157,6 +160,11 @@ const queue = (docId: string, write: () => Promise<void>) => {
   })
 }
 
+const tellNotKept = (error: unknown) => {
+  const reason = error instanceof Error ? error.message : String(error)
+  toast.error(t`Unsaved text is not kept for a restart: ${reason}`, { id: 'drafts' })
+}
+
 const writeDraft = (docId: string) => {
   clearTimeout(waiting.get(docId))
   waiting.delete(docId)
@@ -164,9 +172,15 @@ const writeDraft = (docId: string) => {
     const draft = useEditor.getState().dirty[docId] ? draftOf(docId) : null
     if (!draft) return
     kept.add(docId)
-    const isKept = await ipc.editorDraftSave(fromDraft(docId, draft))
-    if (isKept) refused.delete(docId)
-    else refused.add(docId)
+    try {
+      const isKept = await ipc.editorDraftSave(fromDraft(docId, draft))
+      failed.delete(docId)
+      if (isKept) refused.delete(docId)
+      else refused.add(docId)
+    } catch (error) {
+      if (failed.size === 0) tellNotKept(error)
+      failed.add(docId)
+    }
   })
 }
 
@@ -174,6 +188,7 @@ const dropDraft = (docId: string) => {
   clearTimeout(waiting.get(docId))
   waiting.delete(docId)
   refused.delete(docId)
+  failed.delete(docId)
   if (kept.delete(docId) || writes.has(docId)) queue(docId, () => ipc.editorDraftDrop(docId))
 }
 
@@ -215,7 +230,7 @@ const noteSession = () => {
 }
 
 export const flushEditor = async () => {
-  for (const docId of [...waiting.keys()]) writeDraft(docId)
+  for (const docId of new Set([...waiting.keys(), ...failed])) writeDraft(docId)
   await Promise.all([writeSession().catch(logSession), ...writes.values()])
 }
 
@@ -226,7 +241,8 @@ export const flushBeforeClosing = () => {
 
 export const unkeptTabs = () => {
   const tabs = useEditor.getState().groups.flatMap((group) => group.tabs)
-  return tabs.filter((tab, index) => refused.has(tab.id) && tabs.findIndex((other) => other.id === tab.id) === index)
+  const isUnkept = (docId: string) => refused.has(docId) || failed.has(docId)
+  return tabs.filter((tab, index) => isUnkept(tab.id) && tabs.findIndex((other) => other.id === tab.id) === index)
 }
 
 export const dropDrafts = async (docIds: ReadonlyArray<string>) => {

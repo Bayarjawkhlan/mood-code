@@ -148,6 +148,20 @@ export const lookAtMerge = async (jobId: string, target: string): Promise<MergeV
   return { look, problem: problemIn(look, target) }
 }
 
+export const othersBeforeAll = async (jobIds: ReadonlyArray<string>) => {
+  const most = new Map<string, LandOthers>()
+  await Promise.all(
+    jobIds.map(async (id) => {
+      const job = findJob(id)
+      const target = job && landTargetOf(job)
+      if (!target) return
+      const { others } = (await lookAtMerge(id, target)).look
+      if (others && others.count > (most.get(target)?.count ?? 0)) most.set(target, others)
+    })
+  )
+  return [...most].map(([target, others]) => ({ target, others }))
+}
+
 export const lookAtNight = async ({ projectId, branch, base }: Night): Promise<MergeView> => {
   const root = useWorkspace.getState().projects.find((project) => project.id === projectId)?.path
   if (root === undefined) throw new Error(t`Its project was removed`)
@@ -449,6 +463,12 @@ const landOnce = async (jobId: string, root: string): Promise<Turn> => {
   }
   const blocked = blockedBy(look)
   if (blocked) return stop(blocked)
+  // Before any step that ends in another round, because only the first round can still tell.
+  if (landing.isAsIs && landing.rounds === 0 && change && job.change?.tree != null && job.change.tree !== change.tree) {
+    const seen = change
+    changeJob(jobId, (current) => ({ ...current, change: seen }))
+    return stop({ kind: 'failed', text: t`Its files changed since you looked. Look again, then merge.` })
+  }
   const { others } = look
   if (others) {
     const base = baseOfNight(target, job.projectId)
@@ -490,11 +510,6 @@ const landOnce = async (jobId: string, root: string): Promise<Turn> => {
   if (isSame && change !== null) {
     const now = change
     changeJob(jobId, (current) => ({ ...current, change: now }))
-  }
-  if (landing.isAsIs && landing.rounds === 0 && change && job.change?.tree != null && job.change.tree !== change.tree) {
-    const seen = change
-    changeJob(jobId, (current) => ({ ...current, change: seen }))
-    return stop({ kind: 'failed', text: t`Its files changed since you looked. Look again, then merge.` })
   }
   if (!isSame && !landing.isAsIs) {
     checkAgainThere(jobId, look.target, look.foreign > 0)

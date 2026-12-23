@@ -31,9 +31,9 @@ import {
   letAgentMerge,
   lookAtMerge,
   lookAtNight,
+  othersBeforeAll,
   readyToLand
 } from '../landing'
-import type { MergeView } from '../landing'
 import { errorText } from '../now'
 import { useJobs } from '../store'
 import type { Job, Night } from '../types'
@@ -90,10 +90,8 @@ const LandFrame = ({ title, description, children, actions }: LandFrameProps) =>
   </>
 )
 
-type Loaded = MergeView | { error: string } | null
-
-const useMergeView = (read: () => Promise<MergeView>, key: string) => {
-  const [loaded, setLoaded] = useState<{ key: string; view: Loaded }>({ key: '', view: null })
+const useLook = <View,>(read: () => Promise<View>, key: string) => {
+  const [loaded, setLoaded] = useState<{ key: string; view: View | { error: string } | null }>({ key: '', view: null })
 
   useEffect(() => {
     let isCurrent = true
@@ -182,7 +180,7 @@ const Unproven = ({ job }: { job: Job }) => {
 const MergeJob = ({ jobId, onClose }: { jobId: string; onClose: () => void }) => {
   const job = useJobs((state) => state.jobs.find((candidate) => candidate.id === jobId))
   const target = job ? (landTargetOf(job) ?? '') : ''
-  const view = useMergeView(() => lookAtMerge(jobId, target), jobId)
+  const view = useLook(() => lookAtMerge(jobId, target), jobId)
 
   if (!job) return null
   const { title, change, textBy } = job
@@ -310,6 +308,8 @@ const MergeAll = ({ projectId, onClose }: { projectId: ProjectId; onClose: () =>
   const left = ready.filter((job) => !isGoing(job))
   const targets = [...new Set(going.map((job) => landTargetOf(job) ?? ''))].join(', ')
   const count = going.length
+  const view = useLook(() => othersBeforeAll(going.map((job) => job.id)), projectId)
+  const firsts = Array.isArray(view) ? view : null
 
   const handleMerge = () => {
     onClose()
@@ -331,7 +331,7 @@ const MergeAll = ({ projectId, onClose }: { projectId: ProjectId; onClose: () =>
           <Button variant='outline' onClick={onClose}>
             <Trans>Cancel</Trans>
           </Button>
-          <Button autoFocus disabled={count === 0} onClick={handleMerge}>
+          <Button autoFocus disabled={count === 0 || firsts === null} onClick={handleMerge}>
             <Plural value={count} one='Merge # job' other='Merge # jobs' />
           </Button>
         </>
@@ -365,6 +365,11 @@ const MergeAll = ({ projectId, onClose }: { projectId: ProjectId; onClose: () =>
           </ul>
         </div>
       )}
+      {view === null ? <Looking /> : null}
+      {view && 'error' in view ? <p className='text-warn'>{view.error}</p> : null}
+      {firsts?.map(({ target, others }) => (
+        <OthersFirst key={target} others={others} target={target} />
+      ))}
       <p>
         <Trans>
           Each one is checked again when the one before it changed something. It stops at the first problem, and you can
@@ -379,7 +384,7 @@ const MergeNight = ({ night, onClose }: { night: Night; onClose: () => void }) =
   const { t } = useLingui()
   const jobs = useJobs((state) => state.jobs)
   const command = useJobs((state) => state.checks[night.projectId]?.command ?? null)
-  const view = useMergeView(() => lookAtNight(night), night.branch)
+  const view = useLook(() => lookAtNight(night), night.branch)
 
   const { branch, base } = night
   const landed = jobsOnNight(night, jobs)

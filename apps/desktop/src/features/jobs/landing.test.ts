@@ -21,6 +21,7 @@ import {
   landingBase,
   leaveMerged,
   letAgentMerge,
+  othersBeforeAll,
   readyToLand,
   undoMerge
 } from './landing'
@@ -496,6 +497,37 @@ describe('when the remote has commits the local branch lacks', () => {
     await settle(20 * MINUTE)
     expect(must('a').phase.kind).toBe('finished')
     expect(must('a').change?.files).toEqual(['a.ts'])
+  })
+
+  it.each(['the remote', 'the owner'])(
+    'lands no file changed after the look when main gets commits of %s',
+    async (who) => {
+      if (who === 'the remote') aheadOf('main')
+      app.check = () => false
+      await start('ask', [job('a')], 60)
+      if (who === 'the owner') app.git.commitOn('main', { 'owner.txt': 'mine' })
+      const before = app.git.tip('main')
+      takeAsIs('a')
+      app.git.write(threadOf('a').worktree?.path ?? '', { 'late.ts': '1' })
+      askToLand('a', { isAsIs: true })
+      await settle(10 * MINUTE)
+      expect(app.git.tip('main')).toBe(before)
+      expect(must('a').landing?.problem).toEqual({
+        kind: 'failed',
+        text: 'Its files changed since you looked. Look again, then merge.'
+      })
+      askToLand('a', { isAsIs: true })
+      await settle(10 * MINUTE)
+      expect(app.git.filesOn('main')).toHaveProperty(['late.ts'])
+    }
+  )
+
+  it('says before merging them all what comes with them', async () => {
+    aheadOf('main')
+    await start('ask', [job('a'), job('b')])
+    expect(await othersBeforeAll(['a', 'b'])).toMatchObject([
+      { target: 'main', others: { name: 'origin/main', count: 1, canForward: true } }
+    ])
   })
 
   it('does not go on by itself when it was cut off right after that step', async () => {

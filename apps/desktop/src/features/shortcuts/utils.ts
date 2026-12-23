@@ -226,7 +226,7 @@ export const contextLabel = (when: CommandWhen) => {
   }
 }
 
-export const groupByCategory = (commands: ReadonlyArray<Command>) =>
+const groupByCategory = (commands: ReadonlyArray<Command>) =>
   COMMAND_CATEGORIES.map((category: CommandCategory) => ({
     category,
     commands: commands.filter((command) => command.category === category)

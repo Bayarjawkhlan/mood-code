@@ -114,8 +114,12 @@ export const KeybindingRow = ({ command, held, onAnnounce }: KeybindingRowProps)
   return (
     <div role='row' className='flex flex-col border-b border-line'>
       <div className='grid min-h-10 grid-cols-[96px_minmax(0,1fr)_200px_128px_112px] items-center py-1.5'>
-        <span role='cell' className='font-mono text-[11.5px] text-muted-foreground'>
-          {translate(CATEGORY_LABELS[command.category])}
+        <span
+          role='cell'
+          title={command.source}
+          className='truncate pr-2 font-mono text-[11.5px] text-muted-foreground'
+        >
+          {command.source ?? translate(CATEGORY_LABELS[command.category])}
         </span>
         <span role='cell' className='truncate pr-4 text-[13px] text-foreground'>
           {title}

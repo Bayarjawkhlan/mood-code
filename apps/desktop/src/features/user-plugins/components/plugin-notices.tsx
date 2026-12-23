@@ -103,11 +103,12 @@ export const RunResultDialog = ({ result, onClose }: { result: RunResult; onClos
 
 export const PluginOpenLinkDialog = ({ request, onClose }: { request: LinkRequest; onClose: () => void }) => {
   const { pluginName, host, url } = request
+  const start = `https://${host}`
   return (
     <AlertDialog open onOpenChange={(isOpen) => (isOpen ? null : onClose())}>
-      <AlertDialogContent>
+      <AlertDialogContent className='flex max-h-[90vh] flex-col data-[size=default]:sm:max-w-xl'>
         <AlertDialogHeader>
-          <AlertDialogTitle>
+          <AlertDialogTitle className='break-all'>
             <Trans>Open {host}?</Trans>
           </AlertDialogTitle>
           <AlertDialogDescription>
@@ -116,7 +117,10 @@ export const PluginOpenLinkDialog = ({ request, onClose }: { request: LinkReques
             </Trans>
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <p className='max-h-40 overflow-y-auto font-mono text-[12px] break-all select-text'>{url}</p>
+        <p className='min-h-0 overflow-y-auto rounded border px-2.5 py-2 font-mono text-[12px] break-all select-text'>
+          <span className='font-medium text-foreground'>{start}</span>
+          <span className='text-muted-foreground'>{url.slice(start.length)}</span>
+        </p>
         <AlertDialogFooter>
           <AlertDialogCancel>
             <Trans>Cancel</Trans>

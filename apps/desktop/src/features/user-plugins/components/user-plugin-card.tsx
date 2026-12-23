@@ -1,4 +1,4 @@
-import { Trans, useLingui } from '@lingui/react/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import {
@@ -14,6 +14,7 @@ import { useTranslate } from '@/lib/i18n'
 import type { UserPlugin } from '@/lib/ipc'
 import { EllipsisIcon } from 'lucide-react'
 import { CONTRIBUTION_LABELS } from '../labels'
+import { problemLine } from '../problem-line'
 import { useUserPlugins } from '../store'
 import { checkForUpdate, checkPlugin, reloadPlugin, reviewChanges, setPluginEnabled, updateUserPlugin } from '../utils'
 import { ToolIcon } from './tool-icon'
@@ -28,8 +29,6 @@ export const UserPluginCard = ({ plugin }: { plugin: UserPlugin }) => {
   const isActive = plugin.enabled && health === 'ready'
   const kinds = CONTRIBUTION_LABELS.filter(({ key }) => (manifest?.contributes[key].length ?? 0) > 0)
   const description = manifest?.description ?? ''
-  const firstProblem = problems[0]
-  const problem = firstProblem ? [firstProblem.path, firstProblem.message].filter(Boolean).join(': ') : ''
   const moreProblems = problems.length - 1
   return (
     <li className='relative flex items-center gap-4 border-b border-line px-7 py-3 hover:bg-raise'>
@@ -57,13 +56,13 @@ export const UserPluginCard = ({ plugin }: { plugin: UserPlugin }) => {
             </Badge>
           </span>
           {health === 'broken' ? (
-            <span className='truncate text-[12.5px] text-destructive'>
-              {problem}
+            <span className='flex min-w-0 text-[12.5px] text-destructive'>
+              <span className='truncate'>{problemLine(problems)}</span>
               {moreProblems > 0 ? (
-                <>
-                  {' '}
-                  <Trans>and {moreProblems} more</Trans>
-                </>
+                <span className='shrink-0 whitespace-pre'>
+                  {' · '}
+                  <Plural value={moreProblems} one='# more problem' other='# more problems' />
+                </span>
               ) : null}
             </span>
           ) : health === 'review' ? (

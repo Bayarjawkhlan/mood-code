@@ -60,7 +60,7 @@ export const AccessPicker = ({ value, onChange, isCompact }: AccessPickerProps) 
         <AccessNotches level={level} />
         {isCompact ? null : (
           <>
-            {currentLabel}
+            <span className='truncate'>{currentLabel}</span>
             <ChevronDownIcon className='opacity-60' />
           </>
         )}

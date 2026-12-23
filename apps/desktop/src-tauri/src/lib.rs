@@ -138,6 +138,7 @@ pub fn run() {
             user_plugins::user_plugins_list,
             user_plugins::user_plugin_inspect_folder,
             user_plugins::user_plugin_inspect_git,
+            user_plugins::user_plugin_inspect_cancel,
             user_plugins::user_plugin_review,
             user_plugins::user_plugin_approve,
             user_plugins::user_plugin_discard,

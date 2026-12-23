@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vitest'
 import type { PluginCommandLine } from '@/lib/ipc'
-import { accessSections, capNames, commandNote, newFirst } from './access'
+import { accessSections, byCare, capNames, commandNote, isPast, newFirst, runsPluginFile } from './access'
 
 // `lib/i18n` sets the page's language when it loads.
 vi.hoisted(() => vi.stubGlobal('document', { documentElement: {} }))
@@ -40,4 +40,26 @@ it('says in words what the plugin can add to a command', () => {
   expect(commandNote(command({ allowStdin: true }))?.message).toBe('The plugin can send it any input.')
   const both = commandNote(command({ allowArgs: true, allowStdin: true }))?.message
   expect(both).toBe('The plugin can send it any input and add any arguments.')
+})
+
+it('puts commands that can run any code first, then the new ones', () => {
+  const commands = [
+    command({ id: 'old' }),
+    command({ id: 'new', isNew: true }),
+    command({ id: 'any', runsAnyCode: true }),
+    command({ id: 'any-new', runsAnyCode: true, isNew: true })
+  ]
+  expect(byCare(commands).map(({ id }) => id)).toEqual(['any-new', 'any', 'new', 'old'])
+})
+
+it('knows a command that runs a file of the plugin', () => {
+  expect(runsPluginFile(command({ line: 'node {plugin}/run.mjs' }))).toBe(true)
+  expect(runsPluginFile(command({ line: "'{plugin}/my run.sh'" }))).toBe(true)
+  expect(runsPluginFile(command({ line: 'node run.mjs' }))).toBe(false)
+})
+
+it('counts the end as seen when a jump to the bottom went past it', () => {
+  expect(isPast(900, 600)).toBe(false)
+  expect(isPast(600.4, 600)).toBe(true)
+  expect(isPast(-200, 600)).toBe(true)
 })

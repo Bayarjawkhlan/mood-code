@@ -281,6 +281,8 @@ const parseLandProblem = (raw: unknown): LandProblem | null => {
       const what = parseNotCommitted(raw.what)
       return what ? { kind: 'notCommitted', what } : { kind: 'failed', text: '' }
     }
+    case 'left':
+      return { kind: 'left', folder: stringOr(raw.folder, ''), paths: textsOf(raw.paths) }
     case 'nothing':
     case 'keepsMoving':
       return { kind: raw.kind }
@@ -291,9 +293,12 @@ const parseLandProblem = (raw: unknown): LandProblem | null => {
 
 const isBlocked = (raw: Record<string, unknown>) => isRecord(raw.problem) && raw.problem.kind === 'blocked'
 
-// What stood in the way is looked up again. A merge the owner asked for and saw stop must not start by itself days later.
+// What stood in the way is looked up again. A merge the owner asked for and saw stop must not start by itself days later,
+// but one that was cut off halfway is still put right.
 const parseLanding = (raw: unknown): JobLanding | null =>
-  isRecord(raw) && typeof raw.target === 'string' && !(isBlocked(raw) && raw.by !== 'rule')
+  isRecord(raw) &&
+  typeof raw.target === 'string' &&
+  !(isBlocked(raw) && raw.by !== 'rule' && parseMove(raw.move) === null)
     ? {
         at: numberOr(raw.at, 0),
         by: oneOf(raw.by, ['owner', 'rule'], 'rule'),
@@ -514,6 +519,7 @@ const parseJob = (raw: unknown, known: Known, now: number): Job | null => {
     landed: parseLanded(raw.landed),
     risk: parseRisk(raw.risk),
     isHeldBack: raw.isHeldBack === true,
+    bringsOthers: raw.bringsOthers === true,
     nextBase: stringOr(raw.nextBase, null),
     plan: parsePlan(raw.plan),
     note: parseNote(raw.note),

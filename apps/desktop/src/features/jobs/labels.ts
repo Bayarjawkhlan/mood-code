@@ -238,6 +238,11 @@ export const landProblemLabel = (problem: LandProblem, target: string): string =
       const why = obstacleLabel(problem.obstacle, target)
       return t`Not merged: ${why}`
     }
+    case 'left': {
+      const folder = folderName(problem.folder)
+      const paths = problem.paths.slice(0, 5).join(', ')
+      return t`Not merged: Git failed halfway in ${folder}. Mood Code changed these files there and could not put them back: ${paths}`
+    }
     case 'nothing':
       return t`It has no commit that ${target} does not have`
     case 'keepsMoving':
@@ -288,6 +293,8 @@ export const notAloneLabel = (why: NotAlone) => {
       return t`Someone else asked for it`
     case 'heldBack':
       return t`You took its merge back`
+    case 'bringsOthers':
+      return t`It began on commits its target does not have, and would bring them along`
     case 'folder':
       return t`Its work is not all on a branch of its own`
     case 'notChecked':

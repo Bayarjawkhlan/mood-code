@@ -158,6 +158,8 @@ export type LandProblem =
   | { kind: 'notCommitted'; what: NotCommitted }
   | { kind: 'blocked'; obstacle: LandObstacle | { kind: 'agent'; folder: string; title: string } }
   | { kind: 'checkFailed'; output: string }
+  // Git could not bring these files of the checkout along, nor back.
+  | { kind: 'left'; folder: string; paths: Array<string> }
   | { kind: 'nothing' }
   | { kind: 'keepsMoving' }
   | { kind: 'failed'; text: string }
@@ -277,6 +279,8 @@ export type Job = {
   risk: { commit: string; found: Array<JobRisk> } | null
   // The owner took its merge back, so it never lands by itself again.
   isHeldBack: boolean
+  // It began on commits its target does not have, so they would land with it.
+  bringsOthers: boolean
   // What its agent was asked to merge in. Its change is counted from there once it has.
   nextBase: string | null
   plan: JobPlan | null

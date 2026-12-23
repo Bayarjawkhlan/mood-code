@@ -331,18 +331,156 @@ fn a_conflict_or_a_failing_hook_leaves_the_job_as_it_was() {
     assert_eq!(repo.tip(MAIN), onto);
 }
 
-#[test]
-fn a_cut_off_move_is_finished_by_the_next_try() {
-    let repo = Repo::new(&[("a.txt", "1\n"), ("gone.txt", "1\n")]);
+// A job that changes, adds and removes a file.
+fn job_of_all_kinds(repo: &Repo) -> (String, String) {
     let dir = repo.job("x", MAIN);
-    write(&dir, &[("a.txt", "2\n"), ("b.txt", "2\n")]);
+    write(&dir, &[("a.txt", "2\n"), ("new/b.txt", "2\n")]);
+    std::fs::remove_file(dir.join("gone.txt")).unwrap();
+    commit_all(&dir, "x");
+    (repo.tip(MAIN), repo.tip("job/x"))
+}
+
+const THREE: &[(&str, &str)] = &[("a.txt", "1\n"), ("gone.txt", "1\n"), ("z.txt", "1\n")];
+
+#[test]
+fn a_cut_off_move_with_all_its_files_is_ended() {
+    let repo = Repo::new(THREE);
+    let root = repo.root();
+    let (from, tip) = job_of_all_kinds(&repo);
+    assert_eq!(
+        recover(&root, MAIN, &from, &tip).unwrap(),
+        Recovered::Nothing
+    );
+    repo.git(&["read-tree", "-m", "-u", &from, &tip]);
+    // The owner went on meanwhile, not knowing.
+    write(&root, &[("z.txt", "mine\n"), ("mine.txt", "mine\n")]);
+    repo.git(&["add", "mine.txt"]);
+    let done = Recovered::Done {
+        commit: tip.clone(),
+    };
+    assert_eq!(recover(&root, MAIN, &from, &tip).unwrap(), done);
+    assert_eq!(repo.tip(MAIN), tip);
+    assert_eq!(status(&root), "A  mine.txt\n M z.txt");
+    assert_eq!(recover(&root, MAIN, &from, &tip).unwrap(), done);
+}
+
+#[test]
+fn a_cut_off_move_with_some_of_its_files_is_taken_back() {
+    let repo = Repo::new(THREE);
+    let root = repo.root();
+    let (from, tip) = job_of_all_kinds(&repo);
+    write(&root, &[("a.txt", "2\n"), ("new/b.txt", "2\n")]);
+    std::fs::remove_file(root.join("gone.txt")).unwrap();
+    std::fs::write(root.join(".git/index.lock"), "").unwrap();
+    assert!(matches!(
+        recover(&root, MAIN, &from, &tip).unwrap(),
+        Recovered::Blocked {
+            obstacle: Obstacle::Locked { .. }
+        }
+    ));
+    std::fs::remove_file(root.join(".git/index.lock")).unwrap();
+    assert_eq!(
+        recover(&root, MAIN, &from, &tip).unwrap(),
+        Recovered::Nothing
+    );
+    assert_eq!(
+        (repo.tip(MAIN), status(&root)),
+        (from.clone(), String::new())
+    );
+    assert!(!root.join("new").exists());
+
+    write(&root, &[("a.txt", "mine\n"), ("new/b.txt", "2\n")]);
+    let Recovered::Left { paths, .. } = recover(&root, MAIN, &from, &tip).unwrap() else {
+        panic!("the owner's file was not named");
+    };
+    assert_eq!(paths, ["a.txt"]);
+    assert_eq!(read(&root, "a.txt").as_deref(), Some("mine\n"));
+}
+
+fn break_filter(repo: &Repo) {
+    repo.git(&["config", "filter.big.clean", "cat"]);
+    repo.git(&["config", "filter.big.smudge", "false"]);
+    repo.git(&["config", "filter.big.required", "true"]);
+}
+
+#[test]
+fn a_checkout_that_fails_halfway_is_put_back() {
+    let mut files = THREE.to_vec();
+    files.push((".gitattributes", "*.big filter=big\n"));
+    let repo = Repo::new(&files);
+    let root = repo.root();
+    let dir = repo.job("x", MAIN);
+    write(
+        &dir,
+        &[("a.txt", "2\n"), ("b.txt", "2\n"), ("m.big", "2\n")],
+    );
     std::fs::remove_file(dir.join("gone.txt")).unwrap();
     commit_all(&dir, "x");
     let (from, tip) = (repo.tip(MAIN), repo.tip("job/x"));
-    repo.git(&["read-tree", "-m", "-u", &from, &tip]);
-    assert_ne!(status(&repo.root()), "");
-    assert!(matches!(land_tip(&repo, MAIN, &tip), Moved::Done { .. }));
-    assert_eq!((repo.tip(MAIN), status(&repo.root())), (tip, String::new()));
+    break_filter(&repo);
+    assert!(land(&root, MAIN, &from, &tip, None, "test").is_err());
+    assert_eq!((repo.tip(MAIN), status(&root)), (from, String::new()));
+    assert_eq!(read(&root, "a.txt").as_deref(), Some("1\n"));
+}
+
+#[test]
+fn a_file_that_cannot_be_put_back_is_named() {
+    let mut files = THREE.to_vec();
+    files.extend([(".gitattributes", "*.big filter=big\n"), ("m.big", "1\n")]);
+    let repo = Repo::new(&files);
+    let root = repo.root();
+    let (_, tip) = job_with(&repo, "x", MAIN, &[("a.txt", "2\n"), ("m.big", "2\n")]);
+    let from = repo.tip(MAIN);
+    break_filter(&repo);
+    let moved = land(&root, MAIN, &from, &tip, None, "test").unwrap();
+    assert!(matches!(moved, Moved::Left { paths, .. } if paths == ["m.big"]));
+    assert_eq!(repo.tip(MAIN), from);
+    assert_eq!(read(&root, "a.txt").as_deref(), Some("1\n"));
+}
+
+#[test]
+fn a_job_that_began_on_work_the_target_does_not_have_is_not_current() {
+    let repo = Repo::new(&[("a.txt", "1\n")]);
+    let root = repo.root();
+    let before = repo.tip(MAIN);
+    let (_, first) = job_with(&repo, "x", MAIN, &[("x.txt", "x\n")]);
+    land_tip(&repo, MAIN, &first);
+    let (_, second) = job_with(&repo, "y", MAIN, &[("y.txt", "y\n")]);
+    let seen = |start: &str| {
+        let look = look(&root, None, "job/y", MAIN, Some(start)).unwrap();
+        (look.is_start_current, look.foreign)
+    };
+    assert_eq!(seen(&first), (true, 0));
+    undo(&root, MAIN, &before, &first, &[]).unwrap();
+    assert_eq!(seen(&first), (false, 1));
+    assert_eq!(seen(&before), (true, 0));
+    land_tip(&repo, MAIN, &second);
+}
+
+#[test]
+fn the_owners_worktrees_on_another_disk_stay_known() {
+    let repo = Repo::new(&[("a.txt", "1\n")]);
+    let root = repo.root();
+    let away = repo.job("away", MAIN);
+    std::fs::rename(&away, away.with_extension("unmounted")).unwrap();
+    let (_, tip) = job_with(&repo, "x", MAIN, &[("x.txt", "x\n")]);
+    start_branch(&root, "landing", MAIN).unwrap();
+    land_tip(&repo, "landing", &tip);
+    write(&root, &[("a.txt", "2\n")]);
+    commit_all(&root, "owner");
+    let place = root.parent().unwrap().join("merges/p");
+    for _ in 0..2 {
+        refresh_branch(&root, &place, "landing", MAIN).unwrap();
+        write(&root, &[("a.txt", &format!("{}\n", repo.tip(MAIN)))]);
+        commit_all(&root, "owner again");
+        // Its folder was removed by hand, and Git still lists it.
+        let folder = place.to_str().unwrap();
+        repo.git(&["worktree", "add", "-q", "--detach", folder, &tip]);
+        std::fs::remove_dir_all(&place).unwrap();
+    }
+    refresh_branch(&root, &place, "landing", MAIN).unwrap();
+    let listed = repo.git(&["worktree", "list"]);
+    assert!(listed.contains("/away") && !listed.contains("merges"));
 }
 
 #[test]
@@ -421,6 +559,9 @@ fn a_merge_is_undone_only_where_it_was_left_and_only_before_a_push() {
     land_tip(&repo, MAIN, &tip);
     repo.git(&["update-ref", "refs/remotes/origin/main", &from]);
     assert_eq!(pushed_to(&root, MAIN, &from, &tip).unwrap(), None);
+    repo.git(&["update-ref", "refs/remotes/fork/release", &tip]);
+    let elsewhere = Some("fork/release".to_string());
+    assert_eq!(pushed_to(&root, MAIN, &from, &tip).unwrap(), elsewhere);
     repo.git(&["update-ref", "refs/remotes/origin/main", &tip]);
     let undone = undo(&root, MAIN, &from, &tip, &keep).unwrap();
     assert_eq!(
@@ -431,6 +572,7 @@ fn a_merge_is_undone_only_where_it_was_left_and_only_before_a_push() {
     );
     assert_eq!(repo.tip(MAIN), tip);
     repo.git(&["update-ref", "-d", "refs/remotes/origin/main"]);
+    repo.git(&["update-ref", "-d", "refs/remotes/fork/release"]);
     write(&root, &[("a.txt", "3\n")]);
     commit_all(&root, "owner");
     assert_eq!(
@@ -542,12 +684,14 @@ fn no_order_of_landings_loses_a_commit_or_an_edit() {
                             && is_free.obstacle.is_none()
                         {
                             run(&root, &["read-tree", "-m", "-u", &onto, &commit]).unwrap();
+                            if dice.roll(2) == 0 {
+                                run(&root, &["read-tree", &onto]).unwrap();
+                            }
+                            recover(&root, MAIN, &onto, &commit).unwrap();
                         }
                         let moved = land(&root, MAIN, &onto, &commit, Some(&tree), "test").unwrap();
-                        if moved
-                            == (Moved::Done {
-                                commit: commit.clone(),
-                            })
+                        if matches!(moved, Moved::Done { .. } | Moved::Already { .. })
+                            && commit != onto
                         {
                             last = Some((onto, commit));
                         }

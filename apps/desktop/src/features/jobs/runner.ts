@@ -367,6 +367,7 @@ const openThread = async (job: Job): Promise<string | null> => {
     ...NO_RESULTS,
     threadId: thread.id,
     baseCommit: null,
+    bringsOthers: false,
     work: worktree && {
       base: worktree.base,
       branch: worktree.branch,
@@ -823,6 +824,7 @@ export const throwAwayWork = async (jobId: string, shown: JobRemains, { alsoBran
     threadId: null,
     work: null,
     baseCommit: null,
+    bringsOthers: false,
     handIn: null,
     lastHandIn: null,
     ...NO_RESULTS,

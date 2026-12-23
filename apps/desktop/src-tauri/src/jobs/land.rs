@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
+use super::mend::{self, Change, changes_between};
 use super::repo::{self, Checkout, Hooked, branch_commit, is_ancestor, line, run, tree_of};
 use super::work::{Operation, changed_paths, current_branch, cut, head_of, operation_in};
 use crate::app::store::data_dir;
@@ -64,6 +65,19 @@ pub enum Moved {
     // It is not where the caller saw it.
     Elsewhere { commit: Option<String> },
     Blocked { obstacle: Obstacle },
+    // The branch stays, and these files of the checkout could not be brought back to it.
+    Left { folder: String, paths: Vec<String> },
+}
+
+// What became of a move that was written down and may have been cut off.
+#[derive(Serialize, Debug, PartialEq, Eq)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Recovered {
+    Done { commit: String },
+    // Nothing of it is left: the branch and the checkout are as they were before.
+    Nothing,
+    Blocked { obstacle: Obstacle },
+    Left { folder: String, paths: Vec<String> },
 }
 
 #[derive(Serialize, Debug, PartialEq, Eq)]
@@ -87,8 +101,10 @@ pub struct LandLook {
     ahead: u32,
     conflicts: Vec<String>,
     is_landed: bool,
-    // The change is counted from what the target has now, or from something newer.
+    // The change is counted from exactly what the target has now, so it shows all that would land and nothing else.
     is_start_current: bool,
+    // Commits that would land and were there before the job began, so its own change does not show them.
+    foreign: u32,
     // The folder the target is checked out in, and what stands in the way there.
     checkout: Option<String>,
     obstacle: Option<Obstacle>,
@@ -167,39 +183,6 @@ fn state_obstacle(dir: &Path, git_dir: &Path) -> AppResult<Option<Obstacle>> {
     Ok(None)
 }
 
-struct Change {
-    path: String,
-    status: char,
-    is_submodule: bool,
-}
-
-fn changes_between(root: &Path, from: &str, to: &str) -> AppResult<Vec<Change>> {
-    let raw = run(
-        root,
-        &[
-            "diff-tree",
-            "-r",
-            "-z",
-            "--raw",
-            "--no-renames",
-            "--no-commit-id",
-            from,
-            to,
-        ],
-    )?;
-    let mut fields = raw.split('\0');
-    let mut found = Vec::new();
-    while let (Some(head), Some(path)) = (fields.next(), fields.next()) {
-        let head = head.trim_start_matches(':');
-        found.push(Change {
-            path: path.to_string(),
-            status: head.chars().last().unwrap_or('M'),
-            is_submodule: head.split(' ').take(2).any(|mode| mode == "160000"),
-        });
-    }
-    Ok(found)
-}
-
 // Whatever Git would write over without a word: ignored files, and files under or above a path that is new.
 fn in_the_way(dir: &Path, changes: &[Change]) -> AppResult<Vec<String>> {
     let gone: HashSet<String> = changes
@@ -262,12 +245,11 @@ fn same_names(dir: &Path, commit: &str) -> AppResult<Vec<String>> {
     .collect())
 }
 
-fn files_obstacle(dir: &Path, from: &str, to: &str) -> AppResult<Option<Obstacle>> {
+fn files_obstacle(dir: &Path, to: &str, changes: &[Change]) -> AppResult<Option<Obstacle>> {
     let folder = text(dir);
-    let changes = changes_between(dir, from, to)?;
     let submodules: Vec<String> = changes
         .iter()
-        .filter(|change| change.is_submodule || change.path == ".gitmodules")
+        .filter(|change| change.is_submodule() || change.path == ".gitmodules")
         .map(|change| change.path.clone())
         .collect();
     if !submodules.is_empty() {
@@ -283,26 +265,12 @@ fn files_obstacle(dir: &Path, from: &str, to: &str) -> AppResult<Option<Obstacle
             paths: cut(names),
         }));
     }
-    let mut paths = unwatched(dir, &changes)?;
-    paths.extend(in_the_way(dir, &changes)?);
+    let mut paths = unwatched(dir, changes)?;
+    paths.extend(in_the_way(dir, changes)?);
     Ok((!paths.is_empty()).then(|| Obstacle::InTheWay {
         folder,
         paths: cut(paths),
     }))
-}
-
-// The files and the index were brought along and only the branch is missing: the app or the Mac went down in between.
-fn is_half_moved(dir: &Path, to: &str) -> AppResult<bool> {
-    let git_dir = repo::git_dir(dir)?;
-    if operation_in(&git_dir).is_some() || git_dir.join("index.lock").exists() {
-        return Ok(false);
-    }
-    // Nothing is staged that `to` does not have, and no file differs from what is staged.
-    Ok(
-        repo::is_true(dir, &["diff-index", "--cached", "--quiet", to, "--"])?
-            && repo::is_true(dir, &["diff-files", "--quiet"])?
-            && repo::paths(dir, &["ls-files", "--others", "--exclude-standard", "-z"])?.is_empty(),
-    )
 }
 
 fn set_branch(root: &Path, branch: &str, to: &str, from: &str, why: &str) -> AppResult<()> {
@@ -322,29 +290,87 @@ fn move_branch(root: &Path, branch: &str, from: &str, to: &str, why: &str) -> Ap
     };
     let dir = checkout.path;
     if let Some(obstacle) = place.obstacle {
-        let is_only_the_branch_missing =
-            matches!(obstacle, Obstacle::Changes { .. }) && is_half_moved(&dir, to)?;
-        if !is_only_the_branch_missing {
-            return Ok(Moved::Blocked { obstacle });
+        return Ok(Moved::Blocked { obstacle });
+    }
+    let changes = changes_between(&dir, from, to)?;
+    if let Some(obstacle) = files_obstacle(&dir, to, &changes)? {
+        return Ok(Moved::Blocked { obstacle });
+    }
+    let left = |paths: Vec<String>| Moved::Left {
+        folder: text(&dir),
+        paths: cut(paths),
+    };
+    // Moves only what differs between the two, and refuses as a whole when a file was edited since the look above. It
+    // can still fail halfway, at a filter or a full disk.
+    if let Err(error) = run(&dir, &["read-tree", "-m", "-u", from, to]) {
+        let paths = mend::take_back(&dir, &changes);
+        if !paths.is_empty() {
+            return Ok(left(paths));
         }
-    } else {
-        if let Some(obstacle) = files_obstacle(&dir, from, to)? {
-            return Ok(Moved::Blocked { obstacle });
-        }
-        // Moves only what differs between the two, and refuses as a whole when a file was edited since the look above.
-        if let Err(error) = run(&dir, &["read-tree", "-m", "-u", from, to]) {
-            return match place_of(root, branch)?.obstacle {
-                Some(obstacle) => Ok(Moved::Blocked { obstacle }),
-                None => Err(error),
-            };
-        }
+        return match place_of(root, branch)?.obstacle {
+            Some(obstacle) => Ok(Moved::Blocked { obstacle }),
+            None => Err(error),
+        };
     }
     if let Err(error) = set_branch(&dir, branch, to, from, why) {
-        run(&dir, &["read-tree", "-m", "-u", to, from])?;
+        if run(&dir, &["read-tree", "-m", "-u", to, from]).is_err() {
+            return Ok(left(mend::apart(&dir, &changes)));
+        }
         return moved_elsewhere(root, branch, from, error);
     }
     Ok(Moved::Done {
         commit: to.to_string(),
+    })
+}
+
+// Before anything else is done with the branch: a move that was cut off is ended when all its files are there, and taken
+// back when only some are. What the owner changed since stays either way.
+fn recover(root: &Path, target: &str, from: &str, to: &str) -> AppResult<Recovered> {
+    repo::check_branch(root, target)?;
+    repo::check_commit(from)?;
+    repo::check_commit(to)?;
+    let Some(now) = branch_commit(root, target)? else {
+        return Ok(Recovered::Nothing);
+    };
+    if now == to || (is_ancestor(root, from, to)? && is_ancestor(root, to, &now)?) {
+        return Ok(Recovered::Done { commit: now });
+    }
+    let place = place_of(root, target)?;
+    let (true, Some(checkout)) = (now == from, place.checkout) else {
+        return Ok(Recovered::Nothing);
+    };
+    match place.obstacle {
+        Some(Obstacle::Changes { .. }) => {}
+        Some(
+            obstacle @ (Obstacle::Operation { .. }
+            | Obstacle::Locked { .. }
+            | Obstacle::SeveralCheckouts { .. }),
+        ) => return Ok(Recovered::Blocked { obstacle }),
+        _ => return Ok(Recovered::Nothing),
+    }
+    let dir = checkout.path;
+    let changes = changes_between(&dir, from, to)?;
+    if changes.is_empty() {
+        return Ok(Recovered::Nothing);
+    }
+    // Git writes the files first and the index last, in one piece.
+    if mend::is_staged_as(&dir, to, &changes)? {
+        set_branch(&dir, target, to, from, "job: end a merge that was cut off")?;
+        return Ok(Recovered::Done {
+            commit: to.to_string(),
+        });
+    }
+    if !mend::is_staged_as(&dir, from, &changes)? {
+        return Ok(Recovered::Nothing);
+    }
+    let paths = mend::take_back(&dir, &changes);
+    Ok(if paths.is_empty() {
+        Recovered::Nothing
+    } else {
+        Recovered::Left {
+            folder: text(&dir),
+            paths: cut(paths),
+        }
     })
 }
 
@@ -450,19 +476,22 @@ fn look(
         conflicts: Vec::new(),
         is_landed: false,
         is_start_current: false,
+        foreign: 0,
         checkout: place.checkout.map(|checkout| text(&checkout.path)),
         obstacle: place.obstacle,
         commit,
         target: onto,
     };
     if let (Some(commit), Some(onto)) = (&found.commit, &found.target) {
-        found.behind = repo::count(root, &format!("{commit}..{onto}"))?;
-        found.ahead = repo::count(root, &format!("{onto}..{commit}"))?;
+        found.behind = repo::count(root, &[&format!("{commit}..{onto}")])?;
+        found.ahead = repo::count(root, &[&format!("{onto}..{commit}")])?;
         found.is_landed = found.ahead == 0;
         if let Some(start) = start {
             repo::check_commit(start)?;
-            found.is_start_current =
-                is_ancestor(root, onto, start)? && is_ancestor(root, start, commit)?;
+            found.is_start_current = start == onto && is_ancestor(root, start, commit)?;
+            let (onto, start) = (format!("^{onto}"), format!("^{start}"));
+            let own = [commit.as_str(), &onto, &start];
+            found.foreign = found.ahead - repo::count(root, &own)?;
         }
         if found.behind > 0 && found.ahead > 0 {
             found.conflicts = conflicts(root, onto, commit)?;
@@ -472,7 +501,8 @@ fn look(
             && found.behind == 0
             && let Some(dir) = &found.checkout
         {
-            found.obstacle = files_obstacle(Path::new(dir), onto, commit)?;
+            let dir = Path::new(dir);
+            found.obstacle = files_obstacle(dir, commit, &changes_between(dir, onto, commit)?)?;
         }
     }
     Ok(found)
@@ -592,6 +622,12 @@ fn refresh_branch(root: &Path, dir: &Path, branch: &str, target: &str) -> AppRes
     if let Updated::Done { commit, .. } = &updated {
         match move_branch(root, branch, &tip, commit, "job: merge the base")? {
             Moved::Done { .. } | Moved::Already { .. } => {}
+            Moved::Left { folder, paths } => {
+                return Err(AppError::msg(format!(
+                    "Git could not update {folder} and left these files changed: {}",
+                    paths.join(", ")
+                )));
+            }
             _ => {
                 return Err(AppError::msg(format!(
                     "{branch} is in use somewhere else, so it was left as it is"
@@ -604,18 +640,31 @@ fn refresh_branch(root: &Path, dir: &Path, branch: &str, target: &str) -> AppRes
 
 // Only for the folder the app makes for a merge. It never holds anything that is not in a commit.
 fn drop_worktree(root: &Path, dir: &Path) -> AppResult<()> {
-    if dir.exists() {
-        let folder = text(dir);
-        if run(
+    let is_same = |path: &Path| {
+        let parents = [path, dir].map(|path| path.parent().and_then(|dir| dir.canonicalize().ok()));
+        path.file_name() == dir.file_name() && parents[0].is_some() && parents[0] == parents[1]
+    };
+    let known = repo::checkouts(root)?
+        .into_iter()
+        .find(|checkout| checkout.path == dir || is_same(&checkout.path));
+    // Not `worktree prune`, which would also forget the owner's worktrees on a disk that is not connected.
+    let forget = |path: &Path| {
+        let folder = text(path);
+        run(
             root,
             &["worktree", "remove", "--force", "--force", "--", &folder],
         )
-        .is_err()
-        {
-            std::fs::remove_dir_all(dir)?;
-        }
+    };
+    let is_gone = known
+        .as_ref()
+        .is_none_or(|checkout| forget(&checkout.path).is_ok());
+    if dir.exists() {
+        std::fs::remove_dir_all(dir)?;
     }
-    run(root, &["worktree", "prune"]).map(drop)
+    match known {
+        Some(checkout) if !is_gone => forget(&checkout.path).map(drop),
+        _ => Ok(()),
+    }
 }
 
 #[derive(Serialize, Debug, PartialEq, Eq)]
@@ -625,6 +674,7 @@ pub enum Undone {
     Pushed { remote: String },
     Elsewhere,
     Blocked { obstacle: Obstacle },
+    Left { folder: String, paths: Vec<String> },
 }
 
 fn pushed_to(root: &Path, target: &str, from: &str, to: &str) -> AppResult<Option<String>> {
@@ -633,13 +683,11 @@ fn pushed_to(root: &Path, target: &str, from: &str, to: &str) -> AppResult<Optio
         &["for-each-ref", "--format=%(refname)", "refs/remotes"],
     )?
     .lines()
-    .filter(|name| {
-        name.strip_prefix("refs/remotes/")
-            .and_then(|rest| rest.split_once('/'))
-            .is_some_and(|(_, branch)| branch == target)
-    })
+    .filter(|name| !name.ends_with("/HEAD"))
     .map(str::to_string)
     .collect();
+    // The one of the same name is the one to name.
+    refs.sort_by_key(|name| !name.ends_with(&format!("/{target}")));
     for suffix in ["upstream", "push"] {
         let spec = format!("{target}@{{{suffix}}}");
         if let Ok(name) = line(root, &["rev-parse", "--symbolic-full-name", &spec])
@@ -648,18 +696,16 @@ fn pushed_to(root: &Path, target: &str, from: &str, to: &str) -> AppResult<Optio
             refs.push(name);
         }
     }
-    let all = repo::count(root, &format!("{from}..{to}"))?;
+    let range = format!("{from}..{to}");
+    let all = repo::count(root, &[&range])?;
+    let known: Vec<String> = refs.iter().map(|name| format!("^{name}")).collect();
+    let mut wanted = vec![range.as_str()];
+    wanted.extend(known.iter().map(String::as_str));
+    if repo::count(root, &wanted)? == all {
+        return Ok(None);
+    }
     for name in refs {
-        let missing = line(
-            root,
-            &[
-                "rev-list",
-                "--count",
-                &format!("{from}..{to}"),
-                &format!("^{name}"),
-            ],
-        )?;
-        if missing != all.to_string() {
+        if repo::count(root, &[&range, &format!("^{name}")])? != all {
             let short = name.trim_start_matches("refs/remotes/");
             return Ok(Some(short.to_string()));
         }
@@ -709,6 +755,7 @@ fn undo(
             Moved::Done { .. } | Moved::Already { .. } => Undone::Done,
             Moved::Elsewhere { .. } => Undone::Elsewhere,
             Moved::Blocked { obstacle } => Undone::Blocked { obstacle },
+            Moved::Left { folder, paths } => Undone::Left { folder, paths },
         },
     )
 }
@@ -830,6 +877,18 @@ pub async fn job_land_move(
         )
     })
     .await
+}
+
+#[tauri::command]
+pub async fn job_land_recover(
+    root: String,
+    target: String,
+    from: String,
+    to: String,
+    probe: State<'_, GitProbe>,
+) -> AppResult<Recovered> {
+    probe.require().await?;
+    blocking(move || recover(Path::new(&root), &target, &from, &to)).await
 }
 
 #[tauri::command]

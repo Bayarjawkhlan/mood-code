@@ -1,5 +1,5 @@
 use std::fs::File;
-use std::io::{Read, Seek, SeekFrom};
+use std::io::{Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output, Stdio};
 use std::time::{Duration, Instant};
@@ -35,6 +35,24 @@ pub fn output(dir: &Path, args: &[&str]) -> AppResult<Output> {
 
 pub fn run(dir: &Path, args: &[&str]) -> AppResult<String> {
     let result = output(dir, args)?;
+    if !result.status.success() {
+        return Err(crate::git::failure(
+            &result,
+            &format!("git {} failed", args[0]),
+        ));
+    }
+    Ok(String::from_utf8_lossy(&result.stdout).into_owned())
+}
+
+pub fn run_with(dir: &Path, args: &[&str], input: &[u8]) -> AppResult<String> {
+    let mut file = tempfile::tempfile()?;
+    file.write_all(input)?;
+    file.seek(SeekFrom::Start(0))?;
+    let result = command(dir)
+        .args(args)
+        .stdin(file)
+        .output()
+        .map_err(|error| AppError::msg(format!("Could not run git: {error}")))?;
     if !result.status.success() {
         return Err(crate::git::failure(
             &result,
@@ -118,8 +136,10 @@ pub fn git_dir(dir: &Path) -> AppResult<PathBuf> {
     line(dir, &["rev-parse", "--absolute-git-dir"]).map(PathBuf::from)
 }
 
-pub fn count(root: &Path, range: &str) -> AppResult<u32> {
-    line(root, &["rev-list", "--count", range])?
+pub fn count(root: &Path, revisions: &[&str]) -> AppResult<u32> {
+    let mut args = vec!["rev-list", "--count"];
+    args.extend(revisions);
+    line(root, &args)?
         .parse()
         .map_err(|_| AppError::msg("git rev-list gave no number"))
 }

@@ -18,13 +18,14 @@ export type LandRules = {
 export type NotAlone =
   | { kind: 'asker' }
   | { kind: 'heldBack' }
+  | { kind: 'bringsOthers' }
   | { kind: 'folder' }
   | { kind: 'notChecked' }
   | { kind: 'notReviewed' }
   | { kind: 'inputsChanged' }
   | { kind: 'risk'; found: ReadonlyArray<JobRisk> }
 
-type Judged = Pick<Job, 'request' | 'isHeldBack' | 'work' | 'change' | 'check' | 'review' | 'risk'>
+type Judged = Pick<Job, 'request' | 'isHeldBack' | 'bringsOthers' | 'work' | 'change' | 'check' | 'review' | 'risk'>
 
 const hasPassedCheck = (job: Judged, { recipe, command }: LandRules) =>
   hasStage(recipe, 'check') && command !== null && currentCheck(job, command, 0)?.outcome === 'passed'
@@ -38,6 +39,7 @@ const hasPassedReview = (job: Judged, { recipe }: LandRules) => {
 export const whyNotAlone = (job: Judged, rules: LandRules): NotAlone | null => {
   if (outsiderOf(job) !== null) return { kind: 'asker' }
   if (job.isHeldBack) return { kind: 'heldBack' }
+  if (job.bringsOthers) return { kind: 'bringsOthers' }
   const { change } = job
   if (job.work === null || change?.snapshot == null || change.notCommitted !== null) return { kind: 'folder' }
   if (!hasPassedCheck(job, rules)) return { kind: 'notChecked' }

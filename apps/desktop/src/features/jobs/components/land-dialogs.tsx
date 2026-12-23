@@ -139,14 +139,27 @@ const Behind = ({ behind, target, hasCheck }: { behind: number; target: string; 
   )
 }
 
+const Foreign = ({ count, job }: { count: number; job: Job }) =>
+  count > 0 ? (
+    <p className='text-warn'>
+      <Plural
+        value={count}
+        one='# of these commits is not its own: it was on the branch the job began on.'
+        other='# of these commits are not its own: they were on the branch the job began on.'
+      />
+    </p>
+  ) : job.bringsOthers ? (
+    <p className='text-warn'>{notAloneLabel({ kind: 'bringsOthers' })}</p>
+  ) : null
+
 const whyAsIs = (job: Job): NotAlone => {
-  const why = whyNotAlone({ ...job, request: null, isHeldBack: false }, landRulesOf(job))
+  const why = whyNotAlone({ ...job, request: null, isHeldBack: false, bringsOthers: false }, landRulesOf(job))
   return why === null || why.kind === 'risk' || why.kind === 'inputsChanged' ? { kind: 'notChecked' } : why
 }
 
 // A recipe without a check or a review asks for none, and the list still says that there was none.
 const unproven = (job: Job) => {
-  const why = whyNotAlone({ ...job, request: null, isHeldBack: false }, landRulesOf(job))
+  const why = whyNotAlone({ ...job, request: null, isHeldBack: false, bringsOthers: false }, landRulesOf(job))
   return why === null || why.kind === 'risk' || why.kind === 'inputsChanged' ? null : notAloneLabel(why)
 }
 
@@ -233,6 +246,7 @@ const MergeJob = ({ jobId, onClose }: { jobId: string; onClose: () => void }) =>
       ) : look ? (
         <Behind behind={look.behind} target={target} hasCheck={!isAsIs} />
       ) : null}
+      <Foreign count={look?.foreign ?? 0} job={job} />
       {isAsIs ? (
         <p className='text-warn'>
           {job.phase.kind === 'stopped' ? (

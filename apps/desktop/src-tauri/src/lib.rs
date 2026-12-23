@@ -350,6 +350,7 @@ pub fn run() {
             jobs::land::job_land_look,
             jobs::land::job_land_update,
             jobs::land::job_land_move,
+            jobs::land::job_land_recover,
             jobs::land::job_land_undo,
             jobs::land::job_landing_start,
             jobs::land::job_landing_refresh,

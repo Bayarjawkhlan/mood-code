@@ -17,6 +17,8 @@ export class FakeGit {
   worktrees = new Map<string, Worktree>()
   // The branch in the project's own folder, and whether something there is not committed.
   checkout: { branch: string | null; isDirty: boolean } = { branch: 'main', isDirty: false }
+  // The commit whose files are in that folder when a move was cut off before its branch followed.
+  halfMoved: string | null = null
   remote = new Map<string, string>()
   risks: (files: ReadonlyArray<string>) => Array<Ipc.JobRisk> = () => []
   inputs: (files: ReadonlyArray<string>) => Array<Ipc.CheckInput> = () => []
@@ -117,6 +119,7 @@ export class FakeGit {
       conflicts: [],
       isLanded: false,
       isStartCurrent: false,
+      foreign: 0,
       checkout: this.checkout.branch === target ? '/code/p1' : null,
       obstacle: this.obstacle(target)
     }
@@ -129,15 +132,21 @@ export class FakeGit {
       behind,
       ahead,
       isLanded: ahead === 0,
-      isStartCurrent: start !== null && this.holds(start, onto) && this.holds(commit, start),
+      isStartCurrent: start === onto && this.holds(commit, onto),
+      foreign: start === null ? 0 : [...ours].filter((id) => !theirs.has(id) && this.holds(start, id)).length,
       conflicts: behind > 0 && ahead > 0 ? this.merged(commit, onto).conflicts : []
     }
   }
 
   private obstacle(target: string): Ipc.LandObstacle | null {
-    return this.checkout.branch === target && this.checkout.isDirty
+    return this.checkout.branch === target && (this.checkout.isDirty || this.halfMoved !== null)
       ? { kind: 'changes', folder: '/code/p1', paths: ['mine.txt'], count: 1 }
       : null
+  }
+
+  // What a quit between the files and the branch leaves behind.
+  moveFilesOnly(branch: string, commit: string) {
+    if (this.checkout.branch === branch && !this.obstacle(branch)) this.halfMoved = commit
   }
 
   private move(branch: string, from: string, to: string): Ipc.LandMoved {
@@ -211,6 +220,19 @@ export class FakeGit {
     jobLandMove: (_root: string, target: string, from: string, commit: string, tree: string | null) => {
       if (tree !== null && tree !== treeOf(this.get(commit).files)) throw new Error('Other files than the checked ones')
       return this.move(target, from, commit)
+    },
+    jobLandRecover: (_root: string, target: string, from: string, to: string): Ipc.LandRecovered => {
+      const now = this.tip(target)
+      const isHere = this.checkout.branch === target && this.halfMoved === to
+      if (now === from && isHere) {
+        this.halfMoved = null
+        this.branches.set(target, to)
+        this.moves.push({ branch: target, from, to })
+        return { kind: 'done', commit: to }
+      }
+      return now === to || (this.holds(to, from) && this.holds(now, to))
+        ? { kind: 'done', commit: now }
+        : { kind: 'nothing' }
     },
     jobLandUndo: (
       _root: string,

@@ -130,6 +130,7 @@ const jobOf = (draft: JobDraft, order: number, now: number): Job => ({
   landed: null,
   risk: null,
   isHeldBack: false,
+  bringsOthers: false,
   nextBase: null,
   plan: null,
   note: null,

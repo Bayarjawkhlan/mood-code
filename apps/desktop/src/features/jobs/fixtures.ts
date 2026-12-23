@@ -64,6 +64,7 @@ export const aJob = (id: string, patch: Partial<Job> = {}): Job => ({
   landed: null,
   risk: null,
   isHeldBack: false,
+  bringsOthers: false,
   nextBase: null,
   plan: null,
   note: null,

@@ -4,13 +4,24 @@ import { useProviders } from '@/features/models/store'
 import { watchOrchestration } from '@/features/orchestration/utils'
 import { closeSession, watchLimitResumes } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
-import type { Project, Thread } from '@/features/workspace/types'
+import type { Project, ProjectId, Thread } from '@/features/workspace/types'
 import type * as Ipc from '@/lib/ipc'
 import type { ProviderInstance, SessionEvent, ThreadToolCall, ThreadToolReply } from '@/lib/ipc'
 import { hydrate, saveStateNow } from '@/lib/persist'
 import { FakeGit } from './fake-git'
 import { P1, aRequest, queued } from './fixtures'
-import { askToLand, askToLandNight, landAll, landingBase, letAgentMerge, readyToLand, undoMerge } from './landing'
+import { whyNotAlone } from './land'
+import {
+  askToLand,
+  askToLandNight,
+  landAll,
+  landRulesOf,
+  landingBase,
+  letAgentMerge,
+  readyToLand,
+  undoMerge
+} from './landing'
+import { changeJob } from './now'
 import { pauseJob, refreshNow, reopenJob, takeAsIs, watchJobs } from './runner'
 import { useJobs } from './store'
 import { startJobTools } from './tools'
@@ -48,7 +59,7 @@ const app = vi.hoisted(() => ({
   // What the pretend agent writes for a prompt; null stays at work.
   write: null as ((threadId: string, text: string, path: string) => boolean) | null,
   // The app goes away at this call: before it is carried out, or after.
-  dieAt: null as { call: string; when: 'before' | 'after'; isDead: boolean } | null
+  dieAt: null as { call: string; when: 'before' | 'during' | 'after'; isDead: boolean } | null
 }))
 
 const FOREVER = new Promise<never>(() => undefined)
@@ -103,7 +114,7 @@ vi.mock('@/lib/ipc', async (original) => {
     },
     sessionInterrupt: (threadId: string) => endTurn(threadId, 'stopped')
   }
-  const dies = (call: string, when: 'before' | 'after') => {
+  const dies = (call: string, when: 'before' | 'during' | 'after') => {
     if (app.dieAt?.call !== call || app.dieAt.when !== when) return app.dieAt?.isDead === true
     app.dieAt.isDead = true
     return true
@@ -115,6 +126,12 @@ vi.mock('@/lib/ipc', async (original) => {
         (_target, name: string) =>
         async (...args: Array<never>) => {
           if (dies(name, 'before')) return FOREVER
+          if (dies(name, 'during')) {
+            // Git had written the files and not yet moved the branch.
+            const [, target = '', from = '', commit = ''] = args as Array<string>
+            app.git.moveFilesOnly(target, name === 'jobLandUndo' ? from : commit)
+            return FOREVER
+          }
           const command = known[name] ?? (app.git.commands as Record<string, (...args: Array<never>) => unknown>)[name]
           const result = await command?.(...args)
           return dies(name, 'after') ? FOREVER : (result ?? null)
@@ -497,6 +514,72 @@ describe('merging by a rule', () => {
     }
   })
 
+  it('does not bring back what the owner took out, with a job that began on it', async () => {
+    await start('lowRisk', [job('a'), { ...job('b'), startAt: Date.now() + 30 * MINUTE }], 32)
+    const merged = app.git.tip('main')
+    expect(must('a').phase.kind).toBe('finished')
+    await undoMerge(P1)
+    const before = app.git.tip('main')
+    await settle(60 * MINUTE)
+    expect(must('b').baseCommit).toBe(before)
+    expect(app.git.holds(app.git.tip(must('b').work?.branch ?? ''), merged)).toBe(true)
+    expect(app.git.tip('main')).toBe(before)
+    expect(placeOf('b')).toEqual(['toReview', 'handedIn'])
+    expect(whyNotAlone(must('b'), landRulesOf(must('b')))).toEqual({ kind: 'bringsOthers' })
+    // Its review now shows all of it, so the owner may.
+    expect(must('b').change?.files).toEqual(['a.ts', 'b.ts'])
+    askToLand('b', { isAsIs: false })
+    await settle()
+    expect(app.git.filesOn('main')).toEqual({ 'a.txt': '1', 'a.ts': 'a', 'b.ts': 'b' })
+    expectOnlyPassed()
+  })
+
+  it('does not bring the branch along that the owner was on when the job started', async () => {
+    app.git.branches.set('feature', app.git.tip('main'))
+    app.git.commitOn('feature', { 'half.ts': 'not done' })
+    app.write = (threadId, text, path) => {
+      const { branch, files } = app.git.worktree(path)
+      app.git.branches.set(branch, app.git.tip('feature'))
+      app.git.worktrees.set(path, { branch, files: { ...files, ...app.git.filesOn('feature') } })
+      return writes(threadId, text, path)
+    }
+    useJobs.setState({ nights: [] })
+    await start('collect', [job('a')], 1)
+    changeJob('a', (current) => ({ ...current, baseCommit: app.git.tip('feature') }))
+    await settle(60 * MINUTE)
+    expect(app.git.filesOn(night().branch)).toEqual({ 'a.txt': '1' })
+    expect(must('a')).toMatchObject({ bringsOthers: true, landed: null, landing: null })
+  })
+
+  it('takes an amended commit with the same files, and never goes round in circles', async () => {
+    app.git.checkout.isDirty = true
+    await start('lowRisk', [job('a')])
+    expect(placeOf('a')).toEqual(['toReview', 'landStopped'])
+    const branch = must('a').work?.branch ?? ''
+    app.git.branches.set(branch, app.git.add([app.git.tip('main')], app.git.filesOn(branch)))
+    app.git.checkout.isDirty = false
+    const checksBefore = app.checked.length
+    app.passedCheck.add(app.git.tip(branch))
+    app.passedReview.add(app.git.tip(branch))
+    await settle(5 * MINUTE)
+    expect(must('a').phase.kind).toBe('finished')
+    expect(app.checked).toHaveLength(checksBefore)
+  })
+
+  it('gives a job to the owner when its commit never is the one that was looked at', async () => {
+    app.git.checkout.isDirty = true
+    await start('lowRisk', [job('a')])
+    const branch = must('a').work?.branch ?? ''
+    app.git.branches.set(branch, app.git.add([app.git.tip('main')], app.git.filesOn(branch)))
+    const thread = threadOf('a')
+    if (thread.worktree)
+      useWorkspace.getState().updateThread(thread.id, { worktree: { ...thread.worktree, path: null } })
+    app.git.checkout.isDirty = false
+    await settle(10 * MINUTE)
+    expect(placeOf('a')).toEqual(['needsYou', 'landStopped'])
+    expect(app.git.moves).toEqual([])
+  })
+
   it('waits for a dirty checkout and goes on by itself once it is clean', async () => {
     app.git.checkout.isDirty = true
     await start('lowRisk', [job('a')])
@@ -577,6 +660,26 @@ describe('the landing branch', () => {
     ])
   })
 
+  it('is not mixed up with the one of another project that has the same name', async () => {
+    await start('collect', [job('a')], 60)
+    const landing = night()
+    askToLandNight(landing, { isAsIs: false })
+    await settle(5 * MINUTE)
+    const other = { ...landing, projectId: 'p2' as ProjectId }
+    useJobs.setState({ nights: [other] })
+    await undoMerge(P1)
+    expect(useJobs.getState().nights).toEqual([other, { ...landing, lastAt: expect.any(Number) as number }])
+  })
+
+  it('is checked again when the last pass was for other files', async () => {
+    await start('collect', [job('a')], 60)
+    changeJob('a', (current) => ({ ...current, check: current.check && { ...current.check, tree: 'an older one' } }))
+    const checksBefore = app.checked.length
+    askToLandNight(night(), { isAsIs: false })
+    await settle(5 * MINUTE)
+    expect(app.checked).toHaveLength(checksBefore + 1)
+  })
+
   it('stays where it is when its check fails, unless the owner takes it as it is', async () => {
     await start('collect', [job('a')], 60)
     app.git.commitOn('main', { 'owner.txt': 'mine' })
@@ -604,12 +707,11 @@ describe('after the app went away', () => {
         if (threads().find(({ id }) => id === threadId)?.title === 'b') isArmed = true
         return writes(threadId, text, path)
       }
-      await start(mode, [job('a'), { ...job('b'), startAt: Date.now() + 30 * MINUTE }], 34)
+      // Only the first one that lands makes the branch.
+      const isFirst = call === 'jobLandingStart'
+      if (isFirst) app.dieAt = { call, when, isDead: false }
+      await start(mode, [job('a'), { ...job('b'), startAt: Date.now() + (isFirst ? 100 : 30) * MINUTE }], 34)
       expect(isArmed).toBe(false)
-      if (call === 'jobLandingStart') {
-        useJobs.setState({ nights: [] })
-        app.git.branches.delete(`mood/landing/2026-12-23`)
-      }
       app.dieAt = { call, when, isDead: false }
       await settle(60 * MINUTE)
       await restart()
@@ -629,8 +731,38 @@ describe('after the app went away', () => {
 
   const landedOn = (mode: LandMode, id: string) => (mode === 'collect' ? must(id).landed?.target : 'main')
 
+  it.each(['lowRisk', 'ask', 'collect'] as const)(
+    'ends a move that was cut off between the files and the branch, and never blames the owner: %s',
+    async (mode) => {
+      if (mode !== 'ask') app.dieAt = { call: 'jobLandMove', when: 'during', isDead: false }
+      if (mode === 'collect') app.dieAt = null
+      await start(mode, [job('a')])
+      if (mode === 'ask') {
+        app.dieAt = { call: 'jobLandMove', when: 'during', isDead: false }
+        askToLand('a', { isAsIs: false })
+      }
+      if (mode === 'collect') {
+        app.dieAt = { call: 'jobLandMove', when: 'during', isDead: false }
+        askToLandNight(night(), { isAsIs: false })
+      }
+      await settle(MINUTE)
+      expect(app.git.halfMoved).not.toBeNull()
+      expect(app.git.filesOn('main')).toEqual({ 'a.txt': '1' })
+      await restart()
+      useJobs.getState().setPaused(true)
+      await settle(MINUTE)
+      expect(app.git.halfMoved).toBeNull()
+      expect(app.git.filesOn('main')).toEqual({ 'a.txt': '1', 'a.ts': 'a' })
+      expect(must('a').phase).toMatchObject({ kind: 'finished', how: 'merged' })
+      expect(toasts.filter((text) => text.includes('Not merged'))).toEqual([])
+      await undoMerge(P1)
+      expect(app.git.filesOn('main')).toEqual({ 'a.txt': '1' })
+      expectOnlyPassed()
+    }
+  )
+
   it('ends an undo that was cut off', async () => {
-    for (const when of ['before', 'after'] as const) {
+    for (const when of ['before', 'during', 'after'] as const) {
       app.git = new FakeGit({ 'a.txt': '1' })
       await start('ask', [job('a')])
       const before = app.git.tip('main')

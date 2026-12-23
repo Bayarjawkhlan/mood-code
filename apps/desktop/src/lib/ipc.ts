@@ -246,6 +246,7 @@ export type LandLook = {
   conflicts: Array<string>
   isLanded: boolean
   isStartCurrent: boolean
+  foreign: number
   checkout: string | null
   obstacle: LandObstacle | null
 }
@@ -259,11 +260,19 @@ export type LandMoved =
   | { kind: 'done' | 'already'; commit: string }
   | { kind: 'elsewhere'; commit: string | null }
   | { kind: 'blocked'; obstacle: LandObstacle }
+  | { kind: 'left'; folder: string; paths: Array<string> }
+
+export type LandRecovered =
+  | { kind: 'done'; commit: string }
+  | { kind: 'nothing' }
+  | { kind: 'blocked'; obstacle: LandObstacle }
+  | { kind: 'left'; folder: string; paths: Array<string> }
 
 export type LandUndone =
   | { kind: 'done' | 'elsewhere' }
   | { kind: 'pushed'; remote: string }
   | { kind: 'blocked'; obstacle: LandObstacle }
+  | { kind: 'left'; folder: string; paths: Array<string> }
 
 export const RISK_RULES = [
   'secret',
@@ -2442,6 +2451,8 @@ export const ipc = {
     invoke<LandUpdated>('job_land_update', { worktree, branch, target, onto }),
   jobLandMove: (root: string, target: string, from: string, commit: string, tree: string | null) =>
     invoke<LandMoved>('job_land_move', { root, target, from, commit, tree }),
+  jobLandRecover: (root: string, target: string, from: string, to: string) =>
+    invoke<LandRecovered>('job_land_recover', { root, target, from, to }),
   jobLandUndo: (root: string, target: string, from: string, to: string, keep: Array<[string, string]>) =>
     invoke<LandUndone>('job_land_undo', { root, target, from, to, keep }),
   jobLandingStart: (root: string, branch: string, base: string) =>

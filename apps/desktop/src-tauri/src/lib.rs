@@ -102,6 +102,7 @@ pub fn run() {
             environments.init(app.handle(), app::store::data_dir(app.handle())?);
             orchestration::init(app.handle());
             cli_history::start(app.handle());
+            workspace::edits::init(app.handle());
             automation::events::start_web_calls(app.handle());
             automation::github::start(
                 app.handle(),

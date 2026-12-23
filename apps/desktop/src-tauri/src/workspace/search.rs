@@ -1,4 +1,6 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::ffi::OsStr;
+use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
@@ -324,6 +326,22 @@ fn relative<'a>(root: &Path, path: &'a Path) -> &'a Path {
     path.strip_prefix(root).unwrap_or(path)
 }
 
+// The half-written copy of an app that was stopped while it saved.
+fn is_leftover(name: &OsStr) -> bool {
+    let name = name.to_string_lossy();
+    name.starts_with('.') && name.ends_with(".mood-tmp")
+}
+
+fn path_of(error: &ignore::Error) -> Option<&Path> {
+    match error {
+        ignore::Error::WithPath { path, .. } => Some(path),
+        ignore::Error::WithDepth { err, .. } | ignore::Error::WithLineNumber { err, .. } => {
+            path_of(err)
+        }
+        _ => None,
+    }
+}
+
 fn left_out_reason(refusal: &Refusal) -> Option<LeftOut> {
     match refusal {
         Refusal::TooLarge => Some(LeftOut::TooLarge),
@@ -453,6 +471,18 @@ impl Search<'_> {
         }
     }
 
+    // An open file may lie behind a linked folder, or be gone from disk while its text is still in the editor.
+    fn read_open(&self, path: &Path) {
+        let real = path
+            .canonicalize()
+            .or_else(|_| path.parent().unwrap_or(path).canonicalize());
+        if real.is_ok_and(|real| !real.starts_with(&self.real_root)) {
+            self.leave_out(LeftOut::Link, path);
+        } else {
+            self.read(path);
+        }
+    }
+
     fn visit(&self, entry: &DirEntry) {
         match entry.file_type() {
             Some(kind) if kind.is_file() => self.read(entry.path()),
@@ -489,6 +519,7 @@ impl Search<'_> {
                 });
                 is_wanted
                     && !is_hidden(entry.file_name())
+                    && !is_leftover(entry.file_name())
                     && exclude
                         .as_ref()
                         .is_none_or(|set| !set.is_match(relative(&root, path)))
@@ -499,8 +530,16 @@ impl Search<'_> {
                     if self.is_over() {
                         return WalkState::Quit;
                     }
-                    if let Ok(entry) = entry {
-                        self.visit(&entry);
+                    match entry {
+                        Ok(entry) => self.visit(&entry),
+                        // Deleted between the listing and the read.
+                        Err(error)
+                            if error.io_error().map(std::io::Error::kind)
+                                == Some(ErrorKind::NotFound) => {}
+                        Err(error) => {
+                            let path = path_of(&error).unwrap_or(self.root);
+                            self.leave_out(LeftOut::Unreadable, path);
+                        }
                     }
                     WalkState::Continue
                 })
@@ -576,7 +615,7 @@ pub fn search_tree(
                     .as_ref()
                     .is_none_or(|set| !set.is_match(relative(root, path)))
                 {
-                    search.read(path);
+                    search.read_open(path);
                 }
             }
         }
@@ -899,6 +938,44 @@ mod tests {
             ]
         );
         assert_eq!(summary.left_out[0].reason, LeftOut::Link);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn an_open_file_behind_a_linked_folder_is_left_out() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = dir.path().join("project");
+        let away = dir.path().join("away");
+        fs::create_dir_all(&root).unwrap();
+        fs::create_dir_all(&away).unwrap();
+        fs::write(away.join("secret.txt"), "word").unwrap();
+        fs::write(root.join("own.txt"), "word").unwrap();
+        std::os::unix::fs::symlink(&away, root.join("link")).unwrap();
+        let open = ["link/secret.txt", "own.txt"]
+            .map(|name| root.join(name).to_string_lossy().into_owned());
+        let query = SearchQuery {
+            open_files: Some(open.to_vec()),
+            ..query("word")
+        };
+        let (summary, found) = run(&root, &query);
+        assert_eq!(paths(&found), ["own.txt"]);
+        assert_eq!(summary.left_out[0].paths, open[..1]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_it_may_not_read_is_counted_and_a_leftover_copy_is_not_searched() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        fs::write(dir.path().join(".a.txt.12-0.mood-tmp"), "word").unwrap();
+        let shut = dir.path().join("shut");
+        fs::create_dir(&shut).unwrap();
+        fs::set_permissions(&shut, fs::Permissions::from_mode(0o000)).unwrap();
+        let (summary, found) = run(dir.path(), &query("word"));
+        fs::set_permissions(&shut, fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(paths(&found), Vec::<&str>::new());
+        assert_eq!(summary.left_out[0].reason, LeftOut::Unreadable);
+        assert_eq!(summary.left_out[0].paths, [shut.to_string_lossy()]);
     }
 
     #[test]

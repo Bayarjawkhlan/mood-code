@@ -32,6 +32,7 @@ export const REFUSAL_LABELS: Record<Refusal['type'], MessageDescriptor> = {
   missing: msg`No longer there`,
   readOnly: msg`Read-only`,
   outside: msg`Outside the project`,
+  hardLink: msg`Also known by another name (hard link)`,
   git: msg`Git’s own file`,
   tooLarge: msg`Larger than 20 MB`,
   binary: msg`Not a text file`,

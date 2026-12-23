@@ -1,4 +1,6 @@
 use std::collections::HashMap;
+use std::fs::{File, OpenOptions};
+use std::io::Write;
 use std::path::{Component, Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -9,11 +11,11 @@ use tauri::AppHandle;
 
 use crate::app::store::data_dir;
 use crate::error::{AppError, AppResult, blocking};
-use crate::workspace::fs::write_atomic;
+use crate::workspace::fs::temp_beside;
 use crate::workspace::pattern::Position;
 use crate::workspace::text::{
-    Expected, Format, LineEnding, TextFile, Unreadable, WriteOutcome, decode_characters, encode,
-    read_text, version_of, write_text,
+    Expected, Format, LineEnding, LocalPlace, Place, TextFile, Unreadable, WriteOutcome,
+    decode_characters, encode, read_text, version_of, write_with,
 };
 
 pub const MAX_EDIT_BYTES: u64 = 20 * 1024 * 1024;
@@ -54,6 +56,7 @@ pub enum Refusal {
     Missing,
     ReadOnly,
     Outside,
+    HardLink,
     Git,
     TooLarge,
     Binary,
@@ -125,6 +128,7 @@ pub struct RecentEdit {
 
 struct Ready {
     path: String,
+    real: PathBuf,
     before: TextFile,
     after: String,
     splices: Vec<Splice>,
@@ -223,8 +227,19 @@ fn is_in_git(path: &Path) -> bool {
         .any(|part| matches!(part, Component::Normal(name) if name.eq_ignore_ascii_case(".git")))
 }
 
-// `root` must be canonical. A link counts as the file it leads to.
-pub fn check_place(root: &Path, path: &Path) -> Result<(), Refusal> {
+#[cfg(unix)]
+fn has_other_names(path: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    std::fs::metadata(path).is_ok_and(|meta| meta.nlink() > 1)
+}
+
+#[cfg(not(unix))]
+fn has_other_names(_path: &Path) -> bool {
+    false
+}
+
+// `root` must be canonical. A link counts as the file it leads to, whose real place is the answer.
+pub fn check_place(root: &Path, path: &Path) -> Result<PathBuf, Refusal> {
     let real = path.canonicalize().map_err(|_| Refusal::Missing)?;
     let inside = real.strip_prefix(root).map_err(|_| Refusal::Outside)?;
     if is_in_git(inside) {
@@ -233,7 +248,11 @@ pub fn check_place(root: &Path, path: &Path) -> Result<(), Refusal> {
     if !is_writable(&real) {
         return Err(Refusal::ReadOnly);
     }
-    Ok(())
+    // Its other name may be outside the project, as in a package store.
+    if has_other_names(&real) {
+        return Err(Refusal::HardLink);
+    }
+    Ok(real)
 }
 
 // Changing text in an editor writes nothing, so a file that is read-only or gone from disk may still be changed there.
@@ -338,13 +357,14 @@ pub fn text_map(texts: Vec<OpenText>) -> HashMap<String, String> {
         .collect()
 }
 
-fn prepare(before: TextFile, file: &FileEdits) -> Result<Ready, Refusal> {
+fn prepare(before: TextFile, file: &FileEdits, real: PathBuf) -> Result<Ready, Refusal> {
     if before.version != file.version {
         return Err(Refusal::Changed);
     }
     let after = spliced(&before.text, &file.splices).ok_or(Refusal::Invalid)?;
     Ok(Ready {
         path: file.path.clone(),
+        real,
         before,
         after,
         splices: file.splices.clone(),
@@ -368,11 +388,11 @@ pub fn plan(root: &Path, files: &[FileEdits], texts: &HashMap<String, String>) -
     let ready = in_parallel(files, |file| {
         if let Some(text) = texts.get(&file.path) {
             check_open_place(&root, Path::new(&file.path))?;
-            return prepare(open_file(text), file).map(|ready| (true, ready));
+            return prepare(open_file(text), file, PathBuf::new()).map(|ready| (true, ready));
         }
         let path = Path::new(&file.path);
-        check_place(&root, path)?;
-        prepare(read_text(path, MAX_EDIT_BYTES)?, file).map(|ready| (false, ready))
+        let real = check_place(&root, path)?;
+        prepare(read_text(&real, MAX_EDIT_BYTES)?, file, real).map(|ready| (false, ready))
     });
     let mut plan = Plan::default();
     for (file, result) in files.iter().zip(ready) {
@@ -406,7 +426,7 @@ fn record_of(ready: &Ready, is_open: bool) -> Result<Record, Refusal> {
             Way::Open { splices: back },
         )
     } else if format.line_ending == LineEnding::Mixed {
-        let bytes = std::fs::read(&ready.path).map_err(Unreadable::from)?;
+        let bytes = std::fs::read(&ready.real).map_err(Unreadable::from)?;
         let (text, _) = decode_characters(&bytes)?;
         let after = version_of(&encode(&ready.after, format, Some(&bytes)));
         (after, Way::Whole { text })
@@ -428,8 +448,33 @@ fn entry_path(journal: &Path, id: &str) -> PathBuf {
     journal.join(format!("{id}.json"))
 }
 
+// The records hold text of the changed files, a password in an `.env` among them, so no other user may read them.
 fn save_entry(journal: &Path, entry: &Entry) -> AppResult<()> {
-    write_atomic(&entry_path(journal, &entry.id), &serde_json::to_vec(entry)?)
+    std::fs::create_dir_all(journal)?;
+    let path = entry_path(journal, &entry.id);
+    let temp = temp_beside(&path)?;
+    let mut options = OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
+        std::fs::set_permissions(journal, std::fs::Permissions::from_mode(0o700))?;
+        options.mode(0o600);
+    }
+    let bytes = serde_json::to_vec(entry)?;
+    let saved = options.open(&temp).and_then(|mut file| {
+        file.write_all(&bytes)?;
+        file.sync_all()?;
+        std::fs::rename(&temp, &path)?;
+        // The new name has to be there too before the first file changes.
+        #[cfg(unix)]
+        File::open(journal)?.sync_all()?;
+        Ok(())
+    });
+    if saved.is_err() {
+        let _ = std::fs::remove_file(&temp);
+    }
+    Ok(saved?)
 }
 
 fn read_entries(journal: &Path) -> Vec<Entry> {
@@ -460,16 +505,85 @@ fn prune(journal: &Path) -> Vec<Entry> {
     keep
 }
 
-fn write_ready(ready: &Ready) -> Result<String, Refusal> {
-    let expected = Expected::Version {
-        version: ready.before.version.clone(),
-    };
-    written(write_text(
-        Path::new(&ready.path),
-        &ready.after,
-        ready.before.format,
-        &expected,
-    ))
+// A file of a batch, at its real place. A link that took the place meanwhile is not followed.
+struct BatchPlace {
+    target: PathBuf,
+    place: LocalPlace,
+}
+
+impl BatchPlace {
+    fn new(target: PathBuf) -> std::io::Result<Self> {
+        Ok(Self {
+            place: LocalPlace::new(target.clone())?,
+            target,
+        })
+    }
+}
+
+impl Place for BatchPlace {
+    fn open(&self) -> std::io::Result<File> {
+        let mut options = OpenOptions::new();
+        options.read(true).write(true);
+        #[cfg(unix)]
+        std::os::unix::fs::OpenOptionsExt::custom_flags(&mut options, libc::O_NOFOLLOW);
+        options.open(&self.target)
+    }
+
+    fn create_temp(&self) -> std::io::Result<File> {
+        self.place.create_temp()
+    }
+
+    fn rename_temp(&self) -> std::io::Result<()> {
+        self.place.rename_temp()
+    }
+
+    fn remove_temp(&self) {
+        self.place.remove_temp();
+    }
+
+    // Waiting for the disk after each file takes most of the time, so here only the order is kept: the text is there
+    // before the rename. `settle` waits once, after the last file.
+    fn sync(&self, temp: &File) -> std::io::Result<()> {
+        #[cfg(target_os = "macos")]
+        {
+            use std::os::fd::AsRawFd;
+            // SAFETY: the descriptor is open, and this call takes no further argument.
+            if unsafe { libc::fcntl(temp.as_raw_fd(), libc::F_BARRIERFSYNC) } == 0 {
+                return Ok(());
+            }
+        }
+        temp.sync_all()
+    }
+}
+
+fn settle(last: Option<&Path>) {
+    if let Some(Ok(file)) = last.map(File::open) {
+        let _ = file.sync_all();
+    }
+}
+
+fn write_batched(
+    real: PathBuf,
+    text: &str,
+    format: Format,
+    version: String,
+) -> Result<String, Refusal> {
+    let expected = Expected::Version { version };
+    written(
+        BatchPlace::new(real).and_then(|place| {
+            write_with(&place, &expected, |on_disk| encode(text, format, on_disk))
+        }),
+    )
+}
+
+// The place is looked at once more: the file may have become a link since the plan, with the same text behind it.
+fn write_ready(root: &Path, ready: &Ready) -> Result<String, Refusal> {
+    let real = check_place(root, Path::new(&ready.path))?;
+    if real != ready.real {
+        return Err(Refusal::Changed);
+    }
+    let version = ready.before.version.clone();
+    write_batched(real, &ready.after, ready.before.format, version)
 }
 
 fn written(outcome: std::io::Result<WriteOutcome>) -> Result<String, Refusal> {
@@ -520,7 +634,7 @@ pub fn apply(
         });
     }
 
-    std::fs::create_dir_all(journal)?;
+    let real_root = canonical_root(root)?;
     let mut entry = Entry {
         id: uuid::Uuid::new_v4().to_string(),
         at: now_ms(),
@@ -535,10 +649,16 @@ pub fn apply(
         if cancel.load(Ordering::Relaxed) {
             return Err(Refusal::Stopped);
         }
-        let result = write_ready(file);
+        let result = write_ready(&real_root, file);
         on_written(count.fetch_add(1, Ordering::Relaxed) + 1);
         result
     });
+
+    let last = ready
+        .iter()
+        .zip(&results)
+        .rfind(|(_, result)| result.is_ok());
+    settle(last.map(|(file, _)| file.real.as_path()));
 
     let mut done = Vec::new();
     let mut kept = Vec::new();
@@ -557,10 +677,16 @@ pub fn apply(
                 });
                 kept.push(record);
             }
-            Err(reason) => left.push(LeftFile {
-                path: file.path.clone(),
-                reason,
-            }),
+            Err(reason) => {
+                // It may have been cut off halfway through the file.
+                if matches!(reason, Refusal::Failed { .. }) {
+                    kept.push(record);
+                }
+                left.push(LeftFile {
+                    path: file.path.clone(),
+                    reason,
+                });
+            }
         }
     }
     kept.extend(files);
@@ -596,8 +722,8 @@ enum Undone {
 
 fn undo_on_disk(record: &Record, root: &Path) -> Result<Undone, Refusal> {
     let path = Path::new(&record.path);
-    check_place(root, path)?;
-    let now = read_text(path, u64::MAX)?;
+    let real = check_place(root, path)?;
+    let now = read_text(&real, u64::MAX)?;
     let is_open = matches!(record.back, Way::Open { .. });
     let version = if is_open {
         version_of(now.text.as_bytes())
@@ -629,10 +755,7 @@ fn undo_on_disk(record: &Record, root: &Path) -> Result<Undone, Refusal> {
             },
         ),
     };
-    let expected = Expected::Version {
-        version: now.version,
-    };
-    written(write_text(path, &text, format, &expected)).map(|_| Undone::Restored)
+    write_batched(real, &text, format, now.version).map(|_| Undone::Restored)
 }
 
 fn undo_in_editor(record: &Record, text: &str) -> Result<Undone, Refusal> {
@@ -666,6 +789,12 @@ pub fn undo(journal: &Path, id: &str, texts: &HashMap<String, String>) -> AppRes
         Some(text) => undo_in_editor(record, text),
         None => undo_on_disk(record, &root),
     });
+    let last = entry
+        .files
+        .iter()
+        .zip(&results)
+        .rfind(|(_, result)| matches!(result, Ok(Undone::Restored)));
+    settle(last.map(|(record, _)| Path::new(&record.path)));
     let mut report = UndoReport::default();
     let mut again = Vec::new();
     for (record, result) in std::mem::take(&mut entry.files).into_iter().zip(results) {
@@ -705,6 +834,13 @@ pub fn forget(journal: &Path, id: &str, paths: &[String]) -> AppResult<()> {
         .files
         .retain(|record| !matches!(record.back, Way::Open { .. }) || !paths.contains(&record.path));
     keep_rest(journal, &entry)
+}
+
+pub fn init(app: &AppHandle) {
+    let Ok(journal) = journal_dir(app) else {
+        return;
+    };
+    std::thread::spawn(move || prune(&journal));
 }
 
 pub fn recent(journal: &Path, root: &Path) -> Vec<RecentEdit> {
@@ -978,9 +1114,8 @@ mod tests {
                 .map(|file| record_of(file, false).unwrap())
                 .collect(),
         };
-        fs::create_dir_all(&folder.journal).unwrap();
         save_entry(&folder.journal, &entry).unwrap();
-        write_ready(&plan.files[0]).unwrap();
+        write_ready(&canonical_root(&folder.root()).unwrap(), &plan.files[0]).unwrap();
         assert_eq!(fs::read_to_string(&one).unwrap(), "baa");
 
         assert_eq!(folder.undo(&entry.id, &HashMap::new()).restored.len(), 2);
@@ -1094,6 +1229,52 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn a_file_with_a_second_name_is_left_alone() {
+        let folder = Folder::new();
+        let path = folder.write("package/index.js", "aaa");
+        let store = folder.root().join("../store");
+        fs::hard_link(&path, &store).unwrap();
+        let report = folder.apply(&[edit(&path, 0, 1, "b")], &HashMap::new());
+        assert_eq!(report.left, [left(&path, Refusal::HardLink)]);
+        assert_eq!(fs::read_to_string(&store).unwrap(), "aaa");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_that_took_the_place_of_a_file_is_not_followed() {
+        let folder = Folder::new();
+        let path = folder.write("one", "aaa");
+        let inside = folder.write("two", "aaa");
+        let outside = folder.root().join("../outside.txt");
+        fs::write(&outside, "aaa").unwrap();
+        for target in [Path::new(&inside), &outside] {
+            let _ = fs::remove_file(&path);
+            fs::write(&path, "aaa").unwrap();
+            let plan = plan(&folder.root(), &[edit(&path, 0, 1, "b")], &HashMap::new()).unwrap();
+            fs::remove_file(&path).unwrap();
+            std::os::unix::fs::symlink(target, &path).unwrap();
+            assert_eq!(folder.apply_plan(plan).left.len(), 1);
+            assert_eq!(fs::read_to_string(target).unwrap(), "aaa");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn only_the_user_can_read_the_journal() {
+        use std::os::unix::fs::PermissionsExt;
+        let folder = Folder::new();
+        let path = folder.write(".env", "KEY=secret");
+        fs::create_dir_all(&folder.journal).unwrap();
+        fs::set_permissions(&folder.journal, fs::Permissions::from_mode(0o755)).unwrap();
+        let report = folder.apply(&[edit(&path, 0, 3, "NAME")], &HashMap::new());
+        let mode = |path: &Path| fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode(&folder.journal), 0o700);
+        let entry = entry_path(&folder.journal, &report.id.unwrap());
+        assert_eq!(mode(&entry), 0o600);
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn a_write_that_fails_leaves_the_rest_undoable() {
         use std::os::unix::fs::PermissionsExt;
         let folder = Folder::new();
@@ -1102,7 +1283,7 @@ mod tests {
         let plan = plan(&folder.root(), &files, &HashMap::new()).unwrap();
         fs::set_permissions(&two, fs::Permissions::from_mode(0o444)).unwrap();
         let report = folder.apply_plan(plan);
-        assert!(matches!(report.left[0].reason, Refusal::Failed { .. }));
+        assert_eq!(report.left, [left(&two, Refusal::ReadOnly)]);
         assert_eq!(report.written.len(), 1);
         folder.undo(&report.id.unwrap(), &HashMap::new());
         assert_eq!(fs::read_to_string(&one).unwrap(), "aaa");

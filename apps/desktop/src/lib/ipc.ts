@@ -1421,6 +1421,7 @@ export type Refusal =
         | 'missing'
         | 'readOnly'
         | 'outside'
+        | 'hardLink'
         | 'git'
         | 'tooLarge'
         | 'binary'

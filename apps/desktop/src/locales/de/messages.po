@@ -3496,6 +3496,10 @@ msgstr "Wenn du erlaubst, bekommt {0} vollen Zugriff auf diesen Computer: Er kan
 msgid "Already in {targetName}: {takenNames}. Replace moves the old folders to the Trash first; nothing is merged."
 msgstr "Schon in {targetName}: {takenNames}. Ersetzen legt die alten Ordner zuerst in den Papierkorb; nichts wird zusammengeführt."
 
+#: src/features/search/constants.ts:35
+msgid "Also known by another name (hard link)"
+msgstr "Auch unter einem anderen Namen vorhanden (Hardlink)"
+
 #: src/features/settings/constants.ts:550
 msgid "Also list weekly limits that apply to one model, such as Opus or Spark."
 msgstr "Zeigt auch Wochenlimits, die für ein einzelnes Modell gelten, z. B. Opus oder Spark."
@@ -5993,12 +5997,12 @@ msgstr "Bild konnte nicht angehängt werden: {reason}"
 msgid "Could not attach: {reason}"
 msgstr "Anhängen fehlgeschlagen: {reason}"
 
-#: src/features/search/constants.ts:51
+#: src/features/search/constants.ts:52
 #: src/features/worktrees/components/worktree-list.tsx:194
 msgid "Could not be read"
 msgstr "Nicht lesbar"
 
-#: src/features/search/constants.ts:42
+#: src/features/search/constants.ts:43
 msgid "Could not be written"
 msgstr "Konnte nicht geschrieben werden"
 
@@ -8887,7 +8891,7 @@ msgstr "Git-Worktrees deiner Projekte, ihr Alter und ihre Größe"
 msgid "Git, the hosting CLIs, commit messages and pull requests."
 msgstr "Git, die Hosting-CLIs, Commit-Nachrichten und Pull Requests."
 
-#: src/features/search/constants.ts:35
+#: src/features/search/constants.ts:36
 msgid "Git’s own file"
 msgstr "Datei von Git selbst"
 
@@ -10685,8 +10689,8 @@ msgstr "Sprache: {current}"
 msgid "Languages"
 msgstr "Sprachen"
 
-#: src/features/search/constants.ts:36
-#: src/features/search/constants.ts:46
+#: src/features/search/constants.ts:37
+#: src/features/search/constants.ts:47
 msgid "Larger than 20 MB"
 msgstr "Größer als 20 MB"
 
@@ -10914,7 +10918,7 @@ msgstr "Verlinkt von"
 msgid "Linked into"
 msgstr "Verlinkt in"
 
-#: src/features/search/constants.ts:50
+#: src/features/search/constants.ts:51
 msgid "Links to folders outside the project"
 msgstr "Links auf Ordner außerhalb des Projekts"
 
@@ -12992,7 +12996,7 @@ msgstr "Keine normale Datei: wird im Editor nicht angezeigt"
 msgid "Not a remote terminal"
 msgstr "Kein entferntes Terminal"
 
-#: src/features/search/constants.ts:37
+#: src/features/search/constants.ts:38
 msgid "Not a text file"
 msgstr "Keine Textdatei"
 
@@ -13139,7 +13143,7 @@ msgstr "Nicht angemeldet. Öffne die Einstellungen, um dich anzumelden."
 msgid "Not started"
 msgstr "Nicht gestartet"
 
-#: src/features/search/constants.ts:47
+#: src/features/search/constants.ts:48
 msgid "Not text"
 msgstr "Kein Text"
 
@@ -18240,7 +18244,7 @@ msgstr "Gestoppt"
 msgid "stopped after 20 minutes"
 msgstr "nach 20 Minuten abgebrochen"
 
-#: src/features/search/constants.ts:40
+#: src/features/search/constants.ts:41
 msgid "Stopped before its turn"
 msgstr "Vorher angehalten"
 
@@ -18829,7 +18833,7 @@ msgstr "Der Branch <0>{branch}</0> bleibt erhalten."
 msgid "The branch is kept."
 msgstr "Der Branch bleibt erhalten."
 
-#: src/features/search/constants.ts:41
+#: src/features/search/constants.ts:42
 msgid "The change no longer fits"
 msgstr "Die Änderung passt nicht mehr"
 
@@ -19210,8 +19214,8 @@ msgstr "Die Seite bekommt das Theme als CSS-Variablen: `--background`, `--foregr
 msgid "The page works in a dark and a light theme, and 260 pixels wide."
 msgstr "Die Seite funktioniert in einem dunklen und einem hellen Theme und bei 260 Pixeln Breite."
 
-#: src/features/search/constants.ts:39
-#: src/features/search/constants.ts:49
+#: src/features/search/constants.ts:40
+#: src/features/search/constants.ts:50
 msgid "The pattern takes too long here"
 msgstr "Das Muster braucht hier zu lange"
 
@@ -20358,8 +20362,8 @@ msgstr "Unbekanntes Modell"
 msgid "Unknown process"
 msgstr "Unbekannter Prozess"
 
-#: src/features/search/constants.ts:38
-#: src/features/search/constants.ts:48
+#: src/features/search/constants.ts:39
+#: src/features/search/constants.ts:49
 msgid "Unknown text encoding"
 msgstr "Unbekannte Textkodierung"
 

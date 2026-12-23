@@ -217,6 +217,9 @@ pub trait Place {
     fn create_temp(&self) -> io::Result<File>;
     fn rename_temp(&self) -> io::Result<()>;
     fn remove_temp(&self);
+    fn sync(&self, temp: &File) -> io::Result<()> {
+        temp.sync_all()
+    }
 }
 
 pub struct LocalPlace {
@@ -507,7 +510,7 @@ fn finish(
 ) -> io::Result<bool> {
     let written = (|| {
         temp.write_all(bytes)?;
-        temp.sync_all()?;
+        place.sync(&temp)?;
         if *expected != Expected::Any {
             let on_disk = open_existing(place)?.as_mut().map(read_all).transpose()?;
             if !expected.allows(on_disk.as_deref()) {

@@ -3496,6 +3496,10 @@ msgstr "Allowing it gives {0} full access to this computer: it can open terminal
 msgid "Already in {targetName}: {takenNames}. Replace moves the old folders to the Trash first; nothing is merged."
 msgstr "Already in {targetName}: {takenNames}. Replace moves the old folders to the Trash first; nothing is merged."
 
+#: src/features/search/constants.ts:35
+msgid "Also known by another name (hard link)"
+msgstr "Also known by another name (hard link)"
+
 #: src/features/settings/constants.ts:550
 msgid "Also list weekly limits that apply to one model, such as Opus or Spark."
 msgstr "Also list weekly limits that apply to one model, such as Opus or Spark."
@@ -5993,12 +5997,12 @@ msgstr "Could not attach the image: {reason}"
 msgid "Could not attach: {reason}"
 msgstr "Could not attach: {reason}"
 
-#: src/features/search/constants.ts:51
+#: src/features/search/constants.ts:52
 #: src/features/worktrees/components/worktree-list.tsx:194
 msgid "Could not be read"
 msgstr "Could not be read"
 
-#: src/features/search/constants.ts:42
+#: src/features/search/constants.ts:43
 msgid "Could not be written"
 msgstr "Could not be written"
 
@@ -8887,7 +8891,7 @@ msgstr "Git worktrees of your projects, their age and their size"
 msgid "Git, the hosting CLIs, commit messages and pull requests."
 msgstr "Git, the hosting CLIs, commit messages and pull requests."
 
-#: src/features/search/constants.ts:35
+#: src/features/search/constants.ts:36
 msgid "Git’s own file"
 msgstr "Git’s own file"
 
@@ -10685,8 +10689,8 @@ msgstr "Language: {current}"
 msgid "Languages"
 msgstr "Languages"
 
-#: src/features/search/constants.ts:36
-#: src/features/search/constants.ts:46
+#: src/features/search/constants.ts:37
+#: src/features/search/constants.ts:47
 msgid "Larger than 20 MB"
 msgstr "Larger than 20 MB"
 
@@ -10914,7 +10918,7 @@ msgstr "Linked from"
 msgid "Linked into"
 msgstr "Linked into"
 
-#: src/features/search/constants.ts:50
+#: src/features/search/constants.ts:51
 msgid "Links to folders outside the project"
 msgstr "Links to folders outside the project"
 
@@ -12992,7 +12996,7 @@ msgstr "Not a regular file: not shown in the editor"
 msgid "Not a remote terminal"
 msgstr "Not a remote terminal"
 
-#: src/features/search/constants.ts:37
+#: src/features/search/constants.ts:38
 msgid "Not a text file"
 msgstr "Not a text file"
 
@@ -13139,7 +13143,7 @@ msgstr "Not signed in. Open Settings to sign in."
 msgid "Not started"
 msgstr "Not started"
 
-#: src/features/search/constants.ts:47
+#: src/features/search/constants.ts:48
 msgid "Not text"
 msgstr "Not text"
 
@@ -18240,7 +18244,7 @@ msgstr "Stopped"
 msgid "stopped after 20 minutes"
 msgstr "stopped after 20 minutes"
 
-#: src/features/search/constants.ts:40
+#: src/features/search/constants.ts:41
 msgid "Stopped before its turn"
 msgstr "Stopped before its turn"
 
@@ -18829,7 +18833,7 @@ msgstr "The branch <0>{branch}</0> is kept."
 msgid "The branch is kept."
 msgstr "The branch is kept."
 
-#: src/features/search/constants.ts:41
+#: src/features/search/constants.ts:42
 msgid "The change no longer fits"
 msgstr "The change no longer fits"
 
@@ -19210,8 +19214,8 @@ msgstr "The page gets the theme as CSS variables: `--background`, `--foreground`
 msgid "The page works in a dark and a light theme, and 260 pixels wide."
 msgstr "The page works in a dark and a light theme, and 260 pixels wide."
 
-#: src/features/search/constants.ts:39
-#: src/features/search/constants.ts:49
+#: src/features/search/constants.ts:40
+#: src/features/search/constants.ts:50
 msgid "The pattern takes too long here"
 msgstr "The pattern takes too long here"
 
@@ -20358,8 +20362,8 @@ msgstr "Unknown model"
 msgid "Unknown process"
 msgstr "Unknown process"
 
-#: src/features/search/constants.ts:38
-#: src/features/search/constants.ts:48
+#: src/features/search/constants.ts:39
+#: src/features/search/constants.ts:49
 msgid "Unknown text encoding"
 msgstr "Unknown text encoding"
 

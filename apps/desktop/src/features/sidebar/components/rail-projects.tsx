@@ -1,47 +1,31 @@
-import type { MessageDescriptor } from '@lingui/core'
-import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { memo, useMemo, useState } from 'react'
+import { memo, useMemo } from 'react'
 import { useNewThread } from '@/features/new-thread/store'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useWorkspace } from '@/features/workspace/store'
-import type { ParkedBucket, Thread } from '@/features/workspace/types'
+import type { Thread } from '@/features/workspace/types'
 import { pickProjectFolder } from '@/features/workspace/utils'
-import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { ChevronRightIcon, PlusIcon } from 'lucide-react'
-import { PARKED_PAGE_SIZE } from '../constants'
-import { createGroupReuse, railGroups } from '../groups'
+import { SNOOZED_PAGE_SIZE } from '../constants'
 import type { RailGroup } from '../groups'
 import { useRail } from '../store'
 import { railNodes } from '../tree'
-import { useRailOrder } from '../use-rail-order'
-import { parkedKey } from '../utils'
 import { BranchGroup } from './branch-row'
 import { ProjectFilter } from './project-filter'
 import { ProjectHeader } from './project-header'
 import { RailThreadRow } from './rail-thread-row'
 
-const PARKED_LABEL: Record<ParkedBucket, MessageDescriptor> = { snoozed: msg`Snoozed`, settled: msg`Settled` }
+type RailProjectsProps = { groups: ReadonlyArray<RailGroup>; now: number; hasOtherMatches: boolean }
 
-export const RailProjects = ({ now }: { now: number }) => {
+export const RailProjects = ({ groups, now, hasOtherMatches }: RailProjectsProps) => {
   const { t } = useLingui()
-  const threads = useWorkspace((state) => state.threads)
-  const projects = useWorkspace((state) => state.projects)
   const filter = useWorkspace((state) => state.projectFilter)
   const search = useWorkspace((state) => state.search)
   const setFilter = useWorkspace((state) => state.setProjectFilter)
 
   const openNewThread = useNewThread((state) => state.open)
-
-  const order = useRailOrder()
-
-  const [reuse] = useState(createGroupReuse)
-  const groups = useMemo(
-    () => reuse(railGroups(threads, projects, filter, search, now, order)),
-    [reuse, threads, projects, filter, search, now, order]
-  )
 
   const handleAddProject = async () => {
     const project = await pickProjectFolder()
@@ -71,7 +55,7 @@ export const RailProjects = ({ now }: { now: number }) => {
       {groups.map((group) => (
         <ProjectGroup key={group.key} group={group} now={now} />
       ))}
-      {groups.length === 0 ? (
+      {groups.length === 0 && !(query && hasOtherMatches) ? (
         <p className='px-2 py-2 text-[12px] text-muted-foreground'>
           {query ? (
             <Trans>No threads match “{query}”.</Trans>
@@ -124,8 +108,7 @@ const ProjectGroup = memo(({ group, now }: { group: RailGroup; now: number }) =>
               <BranchGroup key={node.key} node={node} project={project} now={now} />
             ) : null
           )}
-          <ParkedGroup groupKey={key} bucket='snoozed' threads={group.snoozed} now={now} />
-          <ParkedGroup groupKey={key} bucket='settled' threads={group.settled} now={now} />
+          <SnoozedGroup groupKey={key} threads={group.snoozed} now={now} />
         </>
       )}
     </div>
@@ -134,40 +117,42 @@ const ProjectGroup = memo(({ group, now }: { group: RailGroup; now: number }) =>
 
 ProjectGroup.displayName = 'ProjectGroup'
 
-type ParkedGroupProps = { groupKey: string; bucket: ParkedBucket; threads: Array<Thread>; now: number }
+type SnoozedGroupProps = { groupKey: string; threads: Array<Thread>; now: number }
 
-const ParkedGroup = ({ groupKey, bucket, threads, now }: ParkedGroupProps) => {
-  const translate = useTranslate()
-  const key = parkedKey(groupKey, bucket)
-  const isOpen = useRail((state) => state.openParked.includes(key))
-  const showsAll = useRail((state) => state.allParked.includes(key))
-  const toggleParked = useRail((state) => state.toggleParked)
-  const showAllParked = useRail((state) => state.showAllParked)
+const SnoozedGroup = ({ groupKey, threads, now }: SnoozedGroupProps) => {
+  const { t } = useLingui()
+  const isOpen = useRail((state) => state.openSnoozed.includes(groupKey))
+  const showsAll = useRail((state) => state.allSnoozed.includes(groupKey))
+  const toggleSnoozed = useRail((state) => state.toggleSnoozed)
+  const showAllSnoozed = useRail((state) => state.showAllSnoozed)
 
   if (threads.length === 0) return null
 
-  const shown = showsAll ? threads : threads.slice(0, PARKED_PAGE_SIZE)
+  const shown = showsAll ? threads : threads.slice(0, SNOOZED_PAGE_SIZE)
   const hidden = threads.length - shown.length
-  const label = translate(PARKED_LABEL[bucket])
   return (
-    <section aria-label={label} className='flex flex-col gap-px'>
+    <section aria-label={t`Snoozed`} className='flex flex-col gap-px'>
       <button
         type='button'
         aria-expanded={isOpen}
-        onClick={() => toggleParked(key)}
+        onClick={() => toggleSnoozed(groupKey)}
         className='flex h-8 shrink-0 items-center gap-2 rounded-[3px] pr-1.5 pl-2 text-[13px] text-muted-foreground focus-ring hover:bg-raise/60 hover:text-foreground'
       >
         <ChevronRightIcon className={cn('size-4 shrink-0 p-0.5 transition-transform', isOpen && 'rotate-90')} />
-        <span className='min-w-0 flex-1 truncate text-left'>{label}</span>
+        <span className='min-w-0 flex-1 truncate text-left'>
+          <Trans>Snoozed</Trans>
+        </span>
         <span className='font-mono text-[11px] tabular-nums'>{threads.length}</span>
       </button>
       {isOpen
-        ? shown.map((thread) => <RailThreadRow key={thread.id} thread={thread} now={now} bucket={bucket} showsBranch />)
+        ? shown.map((thread) => (
+            <RailThreadRow key={thread.id} thread={thread} now={now} bucket='snoozed' showsBranch />
+          ))
         : null}
       {isOpen && hidden > 0 ? (
         <button
           type='button'
-          onClick={() => showAllParked(key)}
+          onClick={() => showAllSnoozed(groupKey)}
           className='h-8 shrink-0 rounded-[3px] pl-8 text-left text-[12px] text-muted-foreground focus-ring hover:bg-raise/60 hover:text-foreground'
         >
           <Trans>Show {hidden} more</Trans>

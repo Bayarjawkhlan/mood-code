@@ -57,7 +57,10 @@ export const SettingsGroupHeading = ({ children }: { children: ReactNode }) => (
 
 const SettingsRow = ({ row, isAlwaysShown }: { row: SettingsRowDef; isAlwaysShown: boolean }) => {
   const translate = useTranslate()
-  const isShown = useSettings((state) => (row.dependsOn && !isAlwaysShown ? state[row.dependsOn] : true))
+  const isShown = useSettings((state) => {
+    if (!row.dependsOn || isAlwaysShown) return true
+    return typeof row.dependsOn === 'function' ? row.dependsOn(state) : state[row.dependsOn]
+  })
 
   if (!isShown || (row.macOnly && !isMacOS())) return null
 

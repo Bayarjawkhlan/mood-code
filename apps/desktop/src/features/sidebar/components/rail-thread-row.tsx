@@ -1,5 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { memo, useMemo, useState } from 'react'
+import { memo, useMemo } from 'react'
 import { Link, useParams } from '@tanstack/react-router'
 import {
   DropdownMenu,
@@ -31,10 +31,10 @@ import {
 } from '@/features/workspace/utils'
 import { useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { AlarmClockIcon, CheckIcon, RotateCcwIcon, SunIcon, TimerIcon, TimerOffIcon, Trash2Icon } from 'lucide-react'
+import { AlarmClockIcon, CheckIcon, SunIcon, TimerIcon, TimerOffIcon } from 'lucide-react'
 import { changedLines, placeOf, planRow } from '../row-layout'
-import { requestDeleteThread, rowHeight, showDateTitle, threadRingState, threadRowLabel } from '../utils'
-import { DeleteThreadDialog } from './delete-thread-dialog'
+import { rowHeight, showDateTitle, threadRingState, threadRowLabel } from '../utils'
+import { RowAction } from './row-action'
 import { SnoozeDropdownItems } from './snooze-menu-items'
 import { ThreadContextMenu } from './thread-context-menu'
 import { ThreadHoverCard } from './thread-hover-card'
@@ -47,7 +47,7 @@ type RailThreadRowProps = {
   depth?: number
   // A row that is not under a branch row names its worktree's branch on a second line.
   showsBranch?: boolean
-  bucket: Exclude<ThreadBucket, 'archived'>
+  bucket: Extract<ThreadBucket, 'active' | 'snoozed'>
 }
 
 export const RailThreadRow = memo(({ thread, now, depth = 0, bucket, showsBranch = false }: RailThreadRowProps) => {
@@ -66,8 +66,6 @@ export const RailThreadRow = memo(({ thread, now, depth = 0, bucket, showsBranch
   const needsApproval = useNeedsApproval(thread.id)
   const needsInput = useNeedsInput(thread.id)
   useDateFormat()
-
-  const [deleting, setDeleting] = useState(false)
 
   const handleDragStart = useThreadDragStart(thread)
 
@@ -89,12 +87,7 @@ export const RailThreadRow = memo(({ thread, now, depth = 0, bucket, showsBranch
   const branch = showsBranch || layout.forms.branch === 'always' ? (thread.worktree?.branch ?? null) : null
   const runsOn = environments.find((environment) => environment.id === (thread.environmentId ?? thread.runsOn))
   const view: ThreadRowView = {
-    ring:
-      bucket === 'snoozed'
-        ? 'snoozed'
-        : bucket === 'settled'
-          ? 'read'
-          : threadRingState(thread, needsApproval || needsInput),
+    ring: bucket === 'snoozed' ? 'snoozed' : threadRingState(thread, needsApproval || needsInput),
     title: thread.title,
     isUnread: thread.unread,
     time: isRunning ? t`now` : activityTime(activityAt, now, threadTimes),
@@ -150,15 +143,6 @@ export const RailThreadRow = memo(({ thread, now, depth = 0, bucket, showsBranch
             <CheckIcon />
           </RowAction>
         </>
-      ) : bucket === 'settled' ? (
-        <>
-          <RowAction label={t`Restore`} onClick={() => settleThread(thread.id, false)}>
-            <RotateCcwIcon />
-          </RowAction>
-          <RowAction label={t`Delete`} onClick={() => requestDeleteThread(thread.id, () => setDeleting(true))}>
-            <Trash2Icon />
-          </RowAction>
-        </>
       ) : (
         <RowAction label={t`Wake`} onClick={() => snoozeThread(thread.id, null)}>
           <SunIcon />
@@ -167,7 +151,7 @@ export const RailThreadRow = memo(({ thread, now, depth = 0, bucket, showsBranch
     </div>
   )
   return (
-    <ThreadContextMenu thread={thread}>
+    <ThreadContextMenu thread={thread} offersWorktreePin={showsBranch}>
       <div
         className={cn(
           THREAD_ROW_CLASS,
@@ -195,22 +179,9 @@ export const RailThreadRow = memo(({ thread, now, depth = 0, bucket, showsBranch
           view={view}
           actions={actions}
         />
-        {bucket === 'settled' ? (
-          <DeleteThreadDialog thread={thread} open={deleting} onOpenChange={setDeleting} />
-        ) : null}
       </div>
     </ThreadContextMenu>
   )
 })
 
 RailThreadRow.displayName = 'RailThreadRow'
-
-type RowActionProps = { label: string; onClick: () => void; children: React.ReactNode }
-
-const RowAction = ({ label, onClick, children }: RowActionProps) => (
-  <IconTooltip label={label}>
-    <button type='button' aria-label={label} onClick={onClick} className='icon-action'>
-      {children}
-    </button>
-  </IconTooltip>
-)

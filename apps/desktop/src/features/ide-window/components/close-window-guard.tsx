@@ -4,10 +4,16 @@ import { dropDrafts, flushBeforeClosing, flushEditor, unkeptTabs } from '@/featu
 import type { EditorTab } from '@/features/editor/types'
 import { saveTabs, unsavedTabs } from '@/features/editor/utils'
 import { useSettings } from '@/features/settings/store'
+import { releaseInUse } from '@/features/worktrees/in-use'
 import { ipc } from '@/lib/ipc'
 
 const closeWindow = () =>
   ipc.windowDestroy().catch((error: unknown) => console.error('Could not close the IDE window', error))
+
+const leave = async () => {
+  await flushBeforeClosing()
+  await releaseInUse()
+}
 
 export const CloseWindowGuard = () => {
   const [unsaved, setUnsaved] = useState<Array<EditorTab>>([])
@@ -21,7 +27,7 @@ export const CloseWindowGuard = () => {
         setUnsaved(tabs)
         return
       }
-      await flushBeforeClosing()
+      await leave()
     })
     return () => void stop.then((unlisten) => unlisten())
   }, [])
@@ -29,14 +35,14 @@ export const CloseWindowGuard = () => {
   const handleDiscard = async () => {
     setUnsaved([])
     await dropDrafts(unsaved.map((tab) => tab.id))
-    await flushBeforeClosing()
+    await leave()
     await closeWindow()
   }
 
   const handleSave = async () => {
     setUnsaved([])
     if (!(await saveTabs(unsavedTabs()))) return
-    await flushBeforeClosing()
+    await leave()
     await closeWindow()
   }
 

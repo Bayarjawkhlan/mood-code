@@ -41,7 +41,7 @@ const HiddenSection = ({ projects, now }: { projects: Array<Project>; now: numbe
   return (
     <section
       aria-label={t`Hidden projects`}
-      className='flex max-h-[40%] shrink-0 flex-col border-t border-line px-2 py-1'
+      className='flex max-h-[40cqh] min-h-10 flex-col border-t border-line px-2 py-1'
     >
       <button
         type='button'

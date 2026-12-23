@@ -94,10 +94,15 @@ import type {
   WorksFor
 } from '@/features/workspace/types'
 import { snoozeThread, titleFromPrompt } from '@/features/workspace/utils'
-import { removalOf } from '@/features/worktrees/removal'
+import { onWorktreeLeft, removalOf } from '@/features/worktrees/removal'
 import { runningSharer } from '@/features/worktrees/targets'
 import type { WorkspaceChoice } from '@/features/worktrees/types'
-import { createThreadWorktree, deleteWorktreeOfDeletedThread, newThreadWorktree } from '@/features/worktrees/utils'
+import {
+  createThreadWorktree,
+  deleteWorktreeOfDeletedThread,
+  newThreadWorktree,
+  restoreWorktree
+} from '@/features/worktrees/utils'
 import { useNow as useTickingNow } from '@/hooks/use-now'
 import { i18n } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
@@ -702,7 +707,11 @@ const resolveCwd = async (asked: Thread) => {
   if (thread.projectId !== null) {
     const project = useWorkspace.getState().projects.find((candidate) => candidate.id === thread.projectId)
     if (!project) throw new Error(t`This thread’s project was removed.`)
-    return thread.worktree ? createThreadWorktree(thread, project) : project.path
+    if (thread.worktree) return createThreadWorktree(thread, project)
+    if (!thread.removedWorktree) return project.path
+    const { path, notice } = await restoreWorktree(thread.id, project, thread.removedWorktree)
+    appendNotice(thread.id, notice, 'info')
+    return path
   }
   // Always asked for, so a scratch folder deleted on disk comes back.
   const scratchPath = await ipc.scratchDir(scratchOwnerId(thread))
@@ -744,6 +753,8 @@ export const closeSession = async (threadId: string) => {
   if (!opened.delete(threadId)) return
   await ipc.sessionClose(threadId).catch((error: unknown) => console.error('Could not close the session', error))
 }
+
+onWorktreeLeft(closeSession)
 
 const askedProject = (projectId: ProjectId) => {
   const project = useWorkspace.getState().projects.find((candidate) => candidate.id === projectId)
@@ -793,7 +804,6 @@ const isPushOff = ({ id, bot, items }: Thread) => {
   return isKeptFromPushing(id, worksForOf(bot, last).by === 'owner')
 }
 
-// Its worktree was removed while the session was open; opening it again moves the agent to the project folder.
 const isOpenOtherwise = (threadId: string) => {
   const thread = findThread(threadId)
   const open = openedIn.get(threadId)
@@ -975,7 +985,9 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
     turnStartedAt: Date.now(),
     items: [...current.items, userItem]
   }))
-  const agentText = automatePrompt(prompt.text) ?? prompt.text
+  const unsent = unsentPrompts(thread.items).filter((item) => isSameAsker(worksForOf(thread.bot, item), prompt))
+  const agentText = [...unsent.map((item) => item.text), automatePrompt(prompt.text) ?? prompt.text].join('\n\n')
+  const images = [...unsent.flatMap((item) => item.images), ...prompt.images]
   const sentText = turnStartListener?.(threadId, agentText, prompt) ?? agentText
   if (thread.runsOn !== undefined && thread.environmentId === undefined) {
     if (isLimited(prompt)) {
@@ -1008,13 +1020,16 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
       threadId,
       messageId,
       sentText,
-      prompt.images.map(({ mediaType, dataBase64 }) => ({ mediaType, dataBase64 })),
+      images.map(({ mediaType, dataBase64 }) => ({ mediaType, dataBase64 })),
       { ownTurn: prompt.by === 'owner', shared: isShared(thread, prompt), limited: isLimited(prompt) }
     )
     // Rust drops the pending start once the prompt is sent; keeping it would replay the start after a restart.
     if (findThread(threadId)?.pendingStart) useWorkspace.getState().updateThread(threadId, { pendingStart: null })
   } catch (error) {
-    failTurn(threadId, error instanceof Error ? error.message : String(error))
+    // Making the worktree again clears it, so it is only still there when that is what failed.
+    const isWorktreeGone = findThread(threadId)?.removedWorktree !== undefined
+    const message = error instanceof Error ? error.message : String(error)
+    failTurn(threadId, message, isWorktreeGone ? { kind: 'projectFolder' } : undefined)
     return
   }
   if (live.stopRequested) {
@@ -1064,6 +1079,31 @@ export const runHere = (threadId: string) => {
   useWorkspace.getState().updateThread(threadId, { runsOn: undefined })
   if (thread.projectId !== null) useWorkspace.getState().updateProject(thread.projectId, { lastRunsOn: undefined })
   if (last) sendOrQueue(threadId, { text: last.text, images: last.images, ...worksForOf(thread.bot, last) })
+}
+
+const isWorktreeFailure = (item: ChatItem) => item.kind === 'notice' && item.action?.kind === 'projectFolder'
+
+// Prompts at the end of the chat that no agent got, because the removed worktree could not be made again.
+const unsentPrompts = (items: ReadonlyArray<ChatItem>) => {
+  const last = items.findLastIndex((item) => item.kind !== 'user' && !isWorktreeFailure(item))
+  return items.filter((item, index): item is UserItem => {
+    const next = items[index + 1]
+    return index > last && item.kind === 'user' && next !== undefined && isWorktreeFailure(next)
+  })
+}
+
+// The prompt that failed moves to the project folder instead of showing twice.
+export const continueInProjectFolder = (threadId: string) => {
+  const thread = findThread(threadId)
+  if (!thread?.removedWorktree || isRunning(thread)) return
+  const index = thread.items.findLastIndex((item) => item.kind === 'user')
+  const last = thread.items[index]
+  if (last?.kind !== 'user') return
+  change(threadId, ({ removedWorktree: _gone, ...rest }) => ({
+    ...rest,
+    items: rest.items.filter((item, at) => at < index || (at > index && !isWorktreeFailure(item)))
+  }))
+  sendOrQueue(threadId, { text: last.text, images: last.images, ...worksForOf(thread.bot, last) })
 }
 
 // A finished turn's length and cost show on its "Worked for" line instead of a notice.
@@ -1592,6 +1632,7 @@ export const forkThread = async (threadId: string, fromItemId: string | null) =>
     useWorkspace.getState().addThread({
       ...source,
       worktree,
+      removedWorktree: undefined,
       cwd: folder,
       id: forkId,
       scratchPath: source.projectId === null ? cwd : null,

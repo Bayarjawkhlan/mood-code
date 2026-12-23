@@ -13,7 +13,7 @@ import { newTerminal } from '@/features/terminal/utils'
 import { deleteThread } from '@/features/threads/utils'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
-import type { ParkedBucket, Project, ProjectChoice, Thread } from '@/features/workspace/types'
+import type { Project, ProjectChoice, Thread } from '@/features/workspace/types'
 import {
   helpersRunningLabel,
   lastActivityAt,
@@ -26,8 +26,6 @@ import { ALL_PROJECTS_VALUE, NAV_ITEMS, NO_PROJECT_VALUE } from './constants'
 import type { RowForms, RowPlan } from './row-layout'
 import { useRail } from './store'
 import type { NavItemId, SidebarItemPref } from './types'
-
-export const parkedKey = (groupKey: string, bucket: ParkedBucket) => `${groupKey}/${bucket}`
 
 export const projectItemValue = (project: Project) => `${project.name} ${project.path} ${project.id}`
 

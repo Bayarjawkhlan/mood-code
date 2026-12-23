@@ -1,7 +1,7 @@
 import { plural } from '@lingui/core/macro'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { useShallow } from 'zustand/react/shallow'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -26,11 +26,17 @@ import { isClean, isUnreadable, listWorktrees } from '../listing'
 import { removeSettledWorktrees, toastRemoved } from '../settled'
 import { useWorktreeDialog } from '../store'
 import { isDone, isSettledTarget, threadsOn } from '../targets'
-import { ignoredLabel, uncommittedLabel } from '../utils'
+import { ignoredLabel, isProtected, onProtectionChange, uncommittedLabel } from '../utils'
+
+const removableTargets = (listed: ReadonlyArray<ListedWorktree>) => {
+  const { threads } = useWorkspace.getState()
+  return listed
+    .filter(({ entry }) => isClean(entry) && isSettledTarget(threads, entry.path) && !isProtected(entry.path))
+    .map(({ entry }) => entry.path)
+}
 
 export const WorktreeList = () => {
   const { t } = useLingui()
-  const threads = useWorkspace((state) => state.threads)
   const location = useSettings((state) => state.worktreeLocation)
   const isDialogOpen = useWorktreeDialog((state) => state.request !== null)
 
@@ -48,13 +54,11 @@ export const WorktreeList = () => {
     if (!isDialogOpen) void load()
   }, [load, isDialogOpen])
 
-  const removable = useMemo(
-    () =>
-      (listed ?? [])
-        .filter(({ entry }) => isClean(entry) && isSettledTarget(threads, entry.path))
-        .map(({ entry }) => entry.path),
-    [listed, threads]
+  // A string, because a snapshot has to be the same value while nothing changed.
+  const removablePaths = useSyncExternalStore(onProtectionChange, () =>
+    JSON.stringify(listed ? removableTargets(listed) : [])
   )
+  const removable: Array<string> = JSON.parse(removablePaths)
 
   const handleRemoveAll = async () => {
     setIsBusy(true)
@@ -103,7 +107,7 @@ export const WorktreeList = () => {
             <AlertDialogDescription>
               <Trans>
                 Only worktrees without uncommitted changes, commits that are not pushed or ignored files that would be
-                lost are removed. Branches are kept. The threads stay and work in the project folder from now on, and
+                lost are removed. Branches are kept. The threads stay, and one you continue gets its worktree again, but
                 their files can no longer be rolled back.
               </Trans>
             </AlertDialogDescription>

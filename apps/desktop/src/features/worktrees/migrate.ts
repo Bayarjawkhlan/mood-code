@@ -1,4 +1,5 @@
 import type { Project } from '@/features/workspace/types'
+import { isRecord } from '@/lib/parse'
 
 // State version 6 turned on worktrees per thread and two cleanup switches by default (spec 0067).
 const WORKTREE_DEFAULTS_VERSION = 6
@@ -14,6 +15,14 @@ export const migrateWorktreeSettings = (settings: unknown, version: number): unk
     if (migrated[key] === false) delete migrated[key]
   }
   return migrated
+}
+
+// `ask` was only the standard of builds before `worktreeSettledDays`, which every state saved since then has.
+export const migrateSettledRule = (settings: unknown): unknown => {
+  if (!isRecord(settings) || settings.worktreeWhenSettled !== 'ask' || 'worktreeSettledDays' in settings)
+    return settings
+  const { worktreeWhenSettled: _standard, ...rest } = settings
+  return rest
 }
 
 // Missing means the default, a worktree; only an explicit opt-out in project settings is false.

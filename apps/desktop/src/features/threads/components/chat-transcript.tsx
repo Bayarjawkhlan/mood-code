@@ -36,6 +36,7 @@ import { SubThreadCard } from './sub-thread-card'
 import { SubagentGroup } from './subagent-group'
 import { SwitchNotice } from './switch-notice'
 import { ToolRun } from './tool-run'
+import { WorktreeNotice } from './worktree-notice'
 
 type ChatTranscriptProps = {
   threadId: string
@@ -331,6 +332,7 @@ const ChatRowItem = ({ threadId, item, subThread }: ChatRowProps) => {
       return null
     case 'notice':
       if (item.action?.kind === 'switchBack') return <SwitchNotice threadId={threadId} item={item} />
+      if (item.action?.kind === 'projectFolder') return <WorktreeNotice threadId={threadId} item={item} />
       return item.action || item.conflicts ? (
         <ComputeNotice threadId={threadId} item={item} />
       ) : (

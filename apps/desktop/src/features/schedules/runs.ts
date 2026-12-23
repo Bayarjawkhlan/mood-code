@@ -324,7 +324,7 @@ const cleanRunWorktree = async (threadId: string, folder: string | null) => {
   if (!worktree || !target || folder === null) return
   const isIdle = () => treeOf(threadsNow(), threadId).every((member) => member.turnStartedAt === null)
   try {
-    const result = await cleanUpWorktree(folder, target, 'merged', isIdle)
+    const result = await cleanUpWorktree(folder, target, 'merged', isIdle, { remembers: false })
     if (result?.kind !== 'removed') return
     useWorkspace.getState().changeThread(threadId, ({ worktree: _gone, ...rest }) => ({ ...rest, cwd: folder }))
     await ipc.worktreeRemove(folder, target, worktree.branch, worktree.base, false).catch(() => undefined)

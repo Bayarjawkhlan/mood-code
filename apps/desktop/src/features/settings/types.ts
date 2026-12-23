@@ -251,6 +251,7 @@ export type Settings = {
   worktreeDeleteInactive: boolean
   worktreeInactiveDays: number
   worktreeWhenSettled: WorktreeWhenSettled
+  worktreeSettledDays: number
   // Source control providers switched on in Settings → Source control.
   scmProviders: Array<ScmProvider>
   terminalFontSize: number
@@ -294,7 +295,7 @@ export type SettingsRowDef = {
   // Shown under the group's title; set on the group's first row.
   groupNote?: MessageDescriptor
   // Hidden while this switch is off.
-  dependsOn?: BooleanField
+  dependsOn?: BooleanField | ((settings: Settings) => boolean)
   macOnly?: boolean
   // More words search finds the row by, such as the section it was in before.
   keywords?: MessageDescriptor

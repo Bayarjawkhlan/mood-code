@@ -88,6 +88,12 @@ describe('inboxView', () => {
       count: 3
     })
   })
+
+  it('sends a job that needs the user as a question, not as a failure', () => {
+    const entry = { thread: thread('j'), reason: 'job' as const }
+    const sent = inboxView({ needsYou: [entry], working: [], unread: [] })
+    expect(sent.needsYou).toEqual([{ threadId: 'j', reason: 'question' }])
+  })
 })
 
 describe('toScheduleRunView', () => {

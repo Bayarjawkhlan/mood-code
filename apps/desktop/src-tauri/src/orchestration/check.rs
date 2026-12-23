@@ -86,6 +86,7 @@ pub async fn run(link: ThreadLink) -> AppResult<ToolsCheck> {
         Some(&link),
         mcp::BotTools::None,
         &mcp::Gate::Open,
+        None,
     );
     let check = tokio::time::timeout(START_TIMEOUT, list(&program, &args))
         .await

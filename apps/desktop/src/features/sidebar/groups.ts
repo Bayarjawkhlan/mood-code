@@ -8,7 +8,7 @@ type Buckets = Record<Exclude<ThreadBucket, 'archived'>, Array<Thread>>
 export type RailGroup = Buckets & { key: string; project: Project | null }
 
 const isListed = (thread: Thread) =>
-  thread.schedule === undefined && thread.bot === undefined && thread.archivedAt === null
+  thread.schedule === undefined && thread.helper === undefined && thread.bot === undefined && thread.archivedAt === null
 
 const pinnedFirst = (threads: Array<Thread>) => {
   const pinned = threads.filter((thread) => thread.pinnedAt !== null)

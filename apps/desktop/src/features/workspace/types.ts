@@ -58,6 +58,8 @@ export type Project = {
   mirror?: boolean
   // False when the project opted out of a worktree per new thread; missing is the default, a worktree.
   worktreeByDefault?: boolean
+  // It had a worktree once, so an answer that it has no Git repository is not believed.
+  hadWorktree?: true
   // Run in a terminal tab after a new worktree is made, e.g. `pnpm install`.
   worktreeSetup?: string
 }
@@ -275,6 +277,8 @@ export type ThreadParent = {
 // A run is a thread a schedule started; an improve thread is the hidden one-off turn that proposes new instructions.
 export type ScheduleLink = { scheduleId: string; role: 'run' | 'improve' }
 
+export type ThreadHelper = { role: 'review' | 'plan'; jobId: string | null }
+
 // A bot's chats are hidden from the rail and tabs like a schedule run; a worker is a sub-thread of one and keeps the
 // channel and person its request came from (`requester` null is the owner). `side` is any chat but the Home chat, and
 // `about` the issue, pull request or repository it is for. A `look` is the read-only turn of a look around.
@@ -327,6 +331,8 @@ export type Thread = {
   // A fixed working folder that is neither a project nor a scratch folder (a schedule's folder).
   cwd?: string
   schedule?: ScheduleLink
+  // Reads for a job and can write nothing. It is in no list; the job opens it.
+  helper?: ThreadHelper
   // Missing on threads that never linked one.
   pullRequests?: Array<LinkedPullRequest>
   queue: Array<QueuedPrompt>

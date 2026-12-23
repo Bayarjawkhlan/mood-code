@@ -10,6 +10,7 @@ pub mod host;
 mod ledger;
 mod limits;
 mod muse;
+mod no_push;
 pub mod ollama;
 pub mod oneshot;
 mod opencode;
@@ -78,6 +79,11 @@ macro_rules! claude_kinds {
 pub(crate) use claude_kinds;
 
 impl AgentKind {
+    // The kinds whose CLI can be started with no way to write at all. The others only promise to ask first.
+    pub fn can_be_read_only(self) -> bool {
+        matches!(self, claude_kinds!() | Self::Codex)
+    }
+
     pub const ALL: [AgentKind; 15] = [
         AgentKind::Claude,
         AgentKind::Codex,
@@ -186,6 +192,20 @@ pub struct SessionOptions {
     // Folders outside the working folder the agent may read: Claude `--add-dir`, Codex writable roots.
     #[serde(default)]
     pub extra_dirs: Vec<String>,
+    // Set by the app when it opens a job's reviewer or planner. Never read from the page, which could switch it off.
+    #[serde(skip)]
+    pub read_only: bool,
+}
+
+impl SessionOptions {
+    pub fn locked(self) -> Self {
+        Self {
+            access: Access::Supervised,
+            ultracode: false,
+            read_only: true,
+            ..self
+        }
+    }
 }
 
 #[derive(Deserialize, Clone, Debug)]

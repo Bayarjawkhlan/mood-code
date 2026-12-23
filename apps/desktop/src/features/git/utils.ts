@@ -156,9 +156,20 @@ const messageAgent = (): { account: InstanceRef; model: string | null } => {
   }
 }
 
-export const prOptions = (): PrOptions => {
+let mentionIn: (root: string) => PrOptions['mention'] = () => null
+
+export const setPrMention = (mention: typeof mentionIn) => {
+  mentionIn = mention
+}
+
+export const prOptions = (root: string): PrOptions => {
   const { prDraft, prUseTemplate, prFillWithAgent } = useSettings.getState()
-  return { draft: prDraft, useTemplate: prUseTemplate, describeWith: prFillWithAgent ? messageAgent() : null }
+  return {
+    draft: prDraft,
+    useTemplate: prUseTemplate,
+    describeWith: prFillWithAgent ? messageAgent() : null,
+    mention: mentionIn(root)
+  }
 }
 
 export const generateMessage = (root: string) => {
@@ -219,7 +230,7 @@ const ship = async (root: string, plan: CommitPlan, step: Step, commit: GitCommi
   step(t`Opening pull request…`)
   let url: string
   try {
-    url = await ipc.ghPrCreate(root, prOptions())
+    url = await ipc.ghPrCreate(root, prOptions(root))
   } catch (error) {
     const reason = errorText(error)
     throw new Error(t`Pushed to ${target}, but gh could not open the pull request: ${reason}`, { cause: error })

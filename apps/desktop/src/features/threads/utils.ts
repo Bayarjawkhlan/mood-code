@@ -45,6 +45,8 @@ import {
   remoteStop
 } from '@/features/environments/utils'
 import { baseName } from '@/features/files/paths'
+import { areJobsGoing } from '@/features/jobs/rest'
+import { isHeldByJob, isKeptFromPushing, jobOfThread, useJobs } from '@/features/jobs/store'
 import { useMemory } from '@/features/memory/store'
 import { memoryRequestFor } from '@/features/memory/utils'
 import { capabilitiesOf, useProviders } from '@/features/models/store'
@@ -70,6 +72,7 @@ import { isThreadShown } from '@/features/splits/utils'
 import { canHear, downloadFraction, isMicWaiting, languageCode } from '@/features/voice/download'
 import { useVoice } from '@/features/voice/store'
 import { loadVoiceModels, startVoiceDownload, voiceModelName } from '@/features/voice/utils'
+import { isHiddenThread } from '@/features/workspace/order'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type {
   ChatItem,
@@ -734,7 +737,8 @@ const openThread = async (threadId: string) => {
   const cwd = await resolveCwd(thread)
   const automation = rulesAutomationOf(thread)
   const last = thread.items.findLast((item): item is UserItem => item.kind === 'user')
-  openedIn.set(threadId, cwd)
+  const noPush = isPushOff(thread)
+  openedIn.set(threadId, { folder: cwd, noPush })
   const info = await ipc.sessionOpen(
     {
       sessionId: threadId,
@@ -746,24 +750,34 @@ const openThread = async (threadId: string) => {
       memory: memoryRequestFor(thread),
       simulators: useSettings.getState().agentsUseSimulators,
       threads: thread.schedule?.role !== 'improve',
+      ...(thread.helper && { helper: thread.helper.role }),
+      noPush,
       ...(automation && { automation: automation.id }),
       ...(thread.bot && {
-        bot: { botId: thread.bot.botId, role: thread.bot.role },
-        limited: isLimited(worksForOf(thread.bot, last))
-      })
+        bot: { botId: thread.bot.botId, role: thread.bot.role }
+      }),
+      limited: isLimited(worksForOf(thread.bot, last))
     },
     (event) => handleEvent(threadId, event)
   )
   applyInfo(threadId, info)
 }
 
-const openedIn = new Map<string, string>()
+const openedIn = new Map<string, { folder: string; noPush: boolean }>()
+
+const isPushOff = ({ id, bot, items }: Thread) => {
+  const last = items.findLast((item): item is UserItem => item.kind === 'user')
+  return isKeptFromPushing(id, worksForOf(bot, last).by === 'owner')
+}
 
 // Its worktree was removed while the session was open; opening it again moves the agent to the project folder.
-const isOpenElsewhere = (threadId: string) => {
+const isOpenOtherwise = (threadId: string) => {
   const thread = findThread(threadId)
-  const folder = openedIn.get(threadId)
-  if (!thread || folder === undefined || thread.projectId === null) return false
+  const open = openedIn.get(threadId)
+  if (!thread || open === undefined) return false
+  if (open.noPush !== isPushOff(thread)) return true
+  if (thread.projectId === null) return false
+  const { folder } = open
   const project = useWorkspace.getState().projects.find((candidate) => candidate.id === thread.projectId)
   const current = thread.cwd ?? (thread.worktree ? thread.worktree.path : project?.path)
   return current != null && current !== folder
@@ -774,7 +788,7 @@ const ensureOpen = (threadId: string): Promise<void> => {
   const removal = thread ? removalOf(thread) : null
   if (removal) return removal.then(() => ensureOpen(threadId))
   const existing = opened.get(threadId)
-  if (existing && !isOpenElsewhere(threadId)) return existing
+  if (existing && !isOpenOtherwise(threadId)) return existing
   openedIn.delete(threadId)
   const opening = openThread(threadId).catch((error: unknown) => {
     opened.delete(threadId)
@@ -924,11 +938,13 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
     limit: undefined,
     report: undefined,
     cutOff: undefined,
-    // A sub-thread's first prompt starts with Mood Code's preamble, and its creator already named it; only a bot's
-    // new chat has no name yet.
+    // A sub-thread's or a job's first prompt starts with Mood Code's preamble, and its creator already named it; only a
+    // bot's new chat has no name yet.
     title:
       current.parent !== undefined ||
+      current.helper !== undefined ||
       (isOnBotPage(current) && current.title !== '') ||
+      jobOfThread(threadId) !== null ||
       current.items.some((item) => item.kind === 'user')
         ? current.title
         : titleFromPrompt(prompt.text),
@@ -1137,7 +1153,7 @@ export const submitPrompt = (threadId: string, submission: ComposerSubmission) =
   const prompt = toPrompt(submission, root)
   // A schedule run has no sub-threads, so `/btw` goes to the agent as typed.
   const command =
-    thread.schedule === undefined && capabilitiesOf(thread.agent)?.sideQuestion === true
+    thread.schedule === undefined && thread.helper === undefined && capabilitiesOf(thread.agent)?.sideQuestion === true
       ? new RegExp(`^/${SIDE_QUESTION_COMMAND}(?:\\s+([\\s\\S]*))?$`).exec(prompt.text)
       : null
   if (command) {
@@ -1650,8 +1666,8 @@ const notifyTurnEnd = async (
   isLimit: boolean
 ) => {
   const thread = findThread(threadId)
-  // A run tells the owner once, when all of it has ended.
-  if (!thread || thread.schedule?.role === 'improve' || isLook(thread) || activeAutomationOf(thread)) return
+  // A run or a job tells the owner once, when all of it has ended.
+  if (!thread || isHiddenThread(thread) || isLook(thread) || activeAutomationOf(thread) || jobOfThread(threadId)) return
   const notice = noticeOf(thread, false)
   if (!notice) return
   const body = status === 'done' ? t`Finished` : (error?.split('\n')[0]?.trim() ?? '') || t`Failed`
@@ -1669,7 +1685,7 @@ const notifyTurnEnd = async (
 
 export const notifyNeedsInput = async (threadId: string, body: string) => {
   const thread = findThread(threadId)
-  if (!thread || thread.schedule?.role === 'improve' || isLook(thread)) return
+  if (!thread || isHiddenThread(thread) || isLook(thread)) return
   if (activeAutomationOf(thread)?.tell === 'never') return
   const notice = noticeOf(thread, true)
   if (!notice) return
@@ -1800,13 +1816,17 @@ export const useDictation = () => {
   return { state, progress, start, stop }
 }
 
+// How often a job planned for later is looked at again; no store changes when its time comes near.
+const AWAKE_CHECK_MS = 60_000
+
 // caffeinate runs in Rust while any turn does; the setting is read on every change, so turning it off releases at once.
 export const watchKeepAwake = () => {
   let isOn = false
   const sync = () => {
     const wanted =
       useSettings.getState().keepAwake &&
-      useWorkspace.getState().threads.some((thread) => isRunning(thread) && !isRemote(thread))
+      (useWorkspace.getState().threads.some((thread) => isRunning(thread) && !isRemote(thread)) ||
+        areJobsGoing(useJobs.getState(), Date.now()))
     if (wanted === isOn) return
     isOn = wanted
     if (!wanted) useKeepAwake.setState({ isHeld: false })
@@ -1820,9 +1840,15 @@ export const watchKeepAwake = () => {
   sync()
   const stopWorkspace = useWorkspace.subscribe(sync)
   const stopSettings = useSettings.subscribe(sync)
+  const stopJobs = useJobs.subscribe((state, previous) => {
+    if (state.views !== previous.views || state.isPaused !== previous.isPaused) sync()
+  })
+  const timer = setInterval(sync, AWAKE_CHECK_MS)
   return () => {
     stopWorkspace()
     stopSettings()
+    stopJobs()
+    clearInterval(timer)
     if (isOn) ipc.powerKeepAwake(false).catch(() => undefined)
     isOn = false
     useKeepAwake.setState({ isHeld: false })
@@ -1844,6 +1870,7 @@ const autoSettleThreads = (now: number) => {
       !isRemote(thread) &&
       thread.pinnedAt === null &&
       !(autoSettleKeepUnread && thread.unread) &&
+      !isHeldByJob(thread.id) &&
       !isRunning(thread) &&
       thread.id !== viewingThreadId &&
       lastActivityAt(thread) < cutoff
@@ -1901,15 +1928,18 @@ export const dismissLimit = (threadId: string) => {
   useWorkspace.getState().updateThread(threadId, { limit: undefined })
 }
 
+const runsUnwatched = (thread: Thread) => activeAutomationOf(thread) !== null || isHeldByJob(thread.id)
+
 const stopOnLimit = async (threadId: string, reported: number | null) => {
   const thread = findThread(threadId)
   if (!thread) return
   const now = Date.now()
   const resetsAt = reported ?? exhaustedReset(thread, now)
   useWorkspace.getState().updateThread(threadId, { limit: { hitAt: now, resetsAt, resumeAt: null } })
+  if (thread.helper) return
   const { resumeAfterLimit: isOn, snoozeUntilLimitReset } = useSettings.getState()
-  // Nobody watches a run, so it waits for the reset whatever the setting says.
-  const resumeAfterLimit = isOn || activeAutomationOf(thread) !== null
+  // Nobody watches a run or a job, so it waits for the reset whatever the setting says.
+  const resumeAfterLimit = isOn || runsUnwatched(thread)
   if (snoozeUntilLimitReset && resetsAt !== null && resetsAt > now) snoozeThread(threadId, resetsAt)
   const resumedFor = liveState(threadId).autoResumedFor
   const isRepeat = resumedFor !== null && resetsAt !== null && resetsAt <= resumedFor
@@ -1932,7 +1962,7 @@ const handleLimitResumeDue = (threadId: string) => {
     thread.archivedAt !== null ||
     thread.settledAt !== null ||
     isLook(thread) ||
-    !(useSettings.getState().resumeAfterLimit || activeAutomationOf(thread))
+    !(useSettings.getState().resumeAfterLimit || runsUnwatched(thread))
   ) {
     cancelLimitResume(threadId)
     return
@@ -2097,7 +2127,9 @@ const switchOrStopOnLimit = async (threadId: string, reported: number | null) =>
 const switchOnLimit = async (threadId: string, reported: number | null) => {
   const thread = findThread(threadId)
   const { fallbackChain } = useSettings.getState()
-  if (!thread || isRemote(thread) || thread.runsOn !== undefined || fallbackChain.length === 0) return false
+  // A job's reviewer must stay on an agent that cannot write; the job picks the next one itself.
+  if (!thread || thread.helper || isRemote(thread) || thread.runsOn !== undefined || fallbackChain.length === 0)
+    return false
   const now = Date.now()
   const current = threadChoice(thread)
   const resetsAt = reported ?? exhaustedReset(thread, now)

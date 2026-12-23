@@ -10,13 +10,14 @@ import type { ComposerHandle, ComposerSubmission } from '@/features/composer/typ
 import { EnvironmentNotice } from '@/features/environments/components/environment-notice'
 import { useEnvironment, useEnvironments } from '@/features/environments/store'
 import { isConnected, remoteStart } from '@/features/environments/utils'
+import { takeJobCommand } from '@/features/jobs/utils'
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { takeAutomate } from '@/features/schedules/utils'
 import { useSettings } from '@/features/settings/store'
 import { useCommandKeys } from '@/features/shortcuts/store'
 import { formatCombo } from '@/features/shortcuts/utils'
-import { AUTOMATE_ENTRY } from '@/features/threads/constants'
+import { AUTOMATE_ENTRY, JOB_ENTRY } from '@/features/threads/constants'
 import {
   choiceProvider,
   defaultChoice,
@@ -193,6 +194,10 @@ const NewThreadForm = ({ onStarted }: { onStarted: (shown: boolean) => void }) =
       void handleRemoteStart(project, submission, stay)
       return false
     }
+    if (takeJobCommand(submission, projectId)) {
+      onStarted(true)
+      return true
+    }
     if (takeAutomate(submission.text, choiceProvider(choice) !== 'opencode', project?.path ?? null)) {
       onStarted(true)
       return true
@@ -269,7 +274,7 @@ const NewThreadForm = ({ onStarted }: { onStarted: (shown: boolean) => void }) =
           ref={composerRef}
           autoFocus
           hasActions={false}
-          commands={environmentId === undefined ? [AUTOMATE_ENTRY, ...cliCommands] : cliCommands}
+          commands={environmentId === undefined ? [AUTOMATE_ENTRY, JOB_ENTRY, ...cliCommands] : cliCommands}
           listFiles={listFiles}
           className='min-h-28'
           dictationState={dictation.state}

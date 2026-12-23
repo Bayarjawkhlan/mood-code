@@ -189,7 +189,7 @@ fn copy_link(from: &Path, to: &Path) -> std::io::Result<()> {
     fs::copy(from, to).map(|_| ())
 }
 
-fn copy_entry(from: &Path, to: &Path) -> AppResult<()> {
+pub(crate) fn copy_entry(from: &Path, to: &Path) -> AppResult<()> {
     let meta = fs::symlink_metadata(from)?;
     if let Some(parent) = to.parent() {
         fs::create_dir_all(parent)?;
@@ -213,6 +213,14 @@ fn copy_entry(from: &Path, to: &Path) -> AppResult<()> {
 // Only files git ignores are copied: tracked files are already in the checkout. An ignored folder git lists as a
 // whole is copied only when a pattern matches the folder itself.
 fn copy_included(root: &Path, dest: &Path) -> AppResult<Vec<String>> {
+    let found = included(root)?;
+    for relative in &found {
+        copy_entry(&root.join(relative), &dest.join(relative))?;
+    }
+    Ok(found)
+}
+
+pub(crate) fn included(root: &Path) -> AppResult<Vec<String>> {
     let matcher = include_matcher(root);
     let listed = run(
         root,
@@ -227,7 +235,7 @@ fn copy_included(root: &Path, dest: &Path) -> AppResult<Vec<String>> {
             ".",
         ],
     )?;
-    let mut copied = Vec::new();
+    let mut found = Vec::new();
     for entry in listed.split('\0').filter(|entry| !entry.is_empty()) {
         let is_dir = entry.ends_with('/');
         let relative = entry.trim_end_matches('/');
@@ -243,10 +251,9 @@ fn copy_included(root: &Path, dest: &Path) -> AppResult<Vec<String>> {
         {
             continue;
         }
-        copy_entry(&root.join(relative), &dest.join(relative))?;
-        copied.push(relative.to_string());
+        found.push(relative.to_string());
     }
-    Ok(copied)
+    Ok(found)
 }
 
 fn create(root: &Path, top: &Path, branch: &str, base: &str) -> AppResult<CreatedWorktree> {
@@ -835,7 +842,14 @@ fn fast_forward(root: &Path, remote: &str, branch: &str) -> AppResult<FastForwar
 }
 
 // What a new worktree branches from. Any failure (no remote, offline) falls back to the local base without a word.
-fn start_point(root: &Path, base: &str, from_remote: bool, keep_main: bool) -> String {
+// With `keeps_local`, the remote's version counts only while it has every commit of the local branch.
+fn start_point(
+    root: &Path,
+    base: &str,
+    from_remote: bool,
+    keep_main: bool,
+    keeps_local: bool,
+) -> String {
     if !from_remote && !keep_main {
         return base.to_string();
     }
@@ -858,7 +872,8 @@ fn start_point(root: &Path, base: &str, from_remote: bool, keep_main: bool) -> S
         let _ = fast_forward(root, &remote, &default);
     }
     let tip = format!("refs/remotes/{remote}/{branch}");
-    if from_remote && commit_of(root, &tip).is_ok() {
+    let has_local = || succeeds(root, &["merge-base", "--is-ancestor", base, &tip]);
+    if from_remote && commit_of(root, &tip).is_ok() && (!keeps_local || has_local()) {
         tip
     } else {
         base.to_string()
@@ -960,6 +975,8 @@ pub struct WorktreeOptions {
     location: Option<String>,
     from_remote: bool,
     keep_main_up_to_date: bool,
+    #[serde(default)]
+    keeps_local: bool,
 }
 
 #[tauri::command]
@@ -993,6 +1010,7 @@ pub async fn worktree_create(
             &base,
             options.from_remote,
             options.keep_main_up_to_date,
+            options.keeps_local,
         );
         create(root, &top, &branch, &start)
     })
@@ -1537,14 +1555,14 @@ mod tests {
     fn start_point_uses_the_fetched_remote_tip_and_keeps_local_main_up_to_date() {
         let (_dir, upstream, root) = cloned();
         let tip = sh(&upstream, &["rev-parse", "HEAD"]);
-        let start = start_point(&root, "main", true, false);
+        let start = start_point(&root, "main", true, false, false);
         assert_eq!(start, "refs/remotes/origin/main");
         assert_eq!(sh(&root, &["rev-parse", &start]), tip);
         assert_ne!(sh(&root, &["rev-parse", "main"]), tip);
 
         fs::write(upstream.join("a.txt"), "three\n").unwrap();
         sh(&upstream, &["commit", "-q", "-am", "three"]);
-        start_point(&root, "main", false, true);
+        start_point(&root, "main", false, true, false);
         assert_eq!(
             sh(&root, &["rev-parse", "main"]),
             sh(&upstream, &["rev-parse", "HEAD"])
@@ -1553,12 +1571,23 @@ mod tests {
     }
 
     #[test]
+    fn start_point_can_keep_what_only_the_local_branch_has() {
+        let (_dir, _upstream, root) = cloned();
+        let start = || start_point(&root, "main", true, false, true);
+        assert_eq!(start(), "refs/remotes/origin/main");
+        fs::write(root.join("b.txt"), "merged here\n").unwrap();
+        sh(&root, &["add", "b.txt"]);
+        sh(&root, &["commit", "-q", "-m", "not pushed"]);
+        assert_eq!(start(), "main");
+    }
+
+    #[test]
     fn start_point_falls_back_to_the_local_branch_without_a_reachable_remote() {
         let (dir, root) = repo();
-        assert_eq!(start_point(&root, "main", true, true), "main");
+        assert_eq!(start_point(&root, "main", true, true, false), "main");
         let gone = dir.path().join("gone");
         sh(&root, &["remote", "add", "origin", gone.to_str().unwrap()]);
-        assert_eq!(start_point(&root, "main", true, true), "main");
+        assert_eq!(start_point(&root, "main", true, true, false), "main");
     }
 
     #[test]

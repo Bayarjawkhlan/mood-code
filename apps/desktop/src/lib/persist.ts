@@ -6,6 +6,7 @@ import { hydrateBots } from '@/features/bots/hydrate'
 import { PERSISTED_BOTS_KEYS, botsSnapshot, useBots } from '@/features/bots/store'
 import { isGrantableDir } from '@/features/composer/utils'
 import { revealInFinder } from '@/features/files/utils'
+import { PERSISTED_JOB_KEYS, hydrateJobs, jobsSnapshot, useJobs } from '@/features/jobs/store'
 import {
   PERSISTED_MEMORY_KEYS,
   hydrateMemory,
@@ -67,6 +68,7 @@ import type {
   Thread,
   ThreadBot,
   ThreadFallback,
+  ThreadHelper,
   ThreadImport,
   ThreadLimit,
   ThreadWorktree,
@@ -112,14 +114,15 @@ type PersistedState = {
   tabs: ReturnType<typeof tabsSnapshot>
   schedules: ReturnType<typeof schedulesSnapshot>
   bots: ReturnType<typeof botsSnapshot>
+  jobs: ReturnType<typeof jobsSnapshot>
   memory: ReturnType<typeof memorySnapshot>
   reviewNotes: ReturnType<typeof reviewNotesSnapshot>
   rail: ReturnType<typeof railSnapshot>
   pages: ReturnType<typeof pagesSnapshot>
 }
 
-// The providers, plugins, shortcuts, splits, tabs, schedules, bots, memory, review notes, rail and pages slices are
-// validated by their own stores when hydrated.
+// The providers, plugins, shortcuts, splits, tabs, schedules, bots, jobs, memory, review notes, rail and pages slices
+// are validated by their own stores when hydrated.
 type LoadedState = Omit<
   PersistedState,
   | 'settings'
@@ -131,6 +134,7 @@ type LoadedState = Omit<
   | 'tabs'
   | 'schedules'
   | 'bots'
+  | 'jobs'
   | 'memory'
   | 'reviewNotes'
   | 'rail'
@@ -146,6 +150,7 @@ type LoadedState = Omit<
   tabs: unknown
   schedules: unknown
   bots: unknown
+  jobs: unknown
   memory: unknown
   reviewNotes: unknown
   rail: unknown
@@ -195,6 +200,7 @@ const parseProject = (raw: unknown): Project | null => {
     ...(raw.syncEnvFiles === true && { syncEnvFiles: true }),
     ...(raw.mirror === true && { mirror: true }),
     ...(typeof raw.worktreeByDefault === 'boolean' && { worktreeByDefault: raw.worktreeByDefault }),
+    ...(raw.hadWorktree === true && { hadWorktree: true as const }),
     ...(typeof raw.worktreeSetup === 'string' &&
       raw.worktreeSetup.trim() !== '' && { worktreeSetup: raw.worktreeSetup })
   }
@@ -410,6 +416,7 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     ...(typeof raw.runsOn === 'string' && { runsOn: raw.runsOn }),
     ...parseComputeThreads(raw.computeThreads),
     ...parseScheduleLink(raw.schedule),
+    ...parseHelper(raw.helper),
     ...link,
     ...parseLimit(raw.limit),
     ...parseFallback(raw.fallback),
@@ -495,6 +502,12 @@ const parseScheduleLink = (raw: unknown): { schedule?: ScheduleLink } => {
   if (!isRecord(raw) || typeof raw.scheduleId !== 'string') return {}
   const role = oneOf(raw.role, ['run', 'improve'], null)
   return role ? { schedule: { scheduleId: raw.scheduleId, role } } : {}
+}
+
+const parseHelper = (raw: unknown): { helper?: ThreadHelper } => {
+  if (!isRecord(raw)) return {}
+  const role = oneOf(raw.role, ['review', 'plan'], null)
+  return role ? { helper: { role, jobId: stringOr(raw.jobId, null) } } : {}
 }
 
 const parseBotLink = (raw: unknown): { bot?: ThreadBot } => {
@@ -712,6 +725,7 @@ const parseState = (stored: unknown, home: string | null): Parsed => {
       tabs: raw.tabs,
       schedules: raw.schedules,
       bots: raw.bots,
+      jobs: raw.jobs,
       memory: raw.memory,
       reviewNotes: raw.reviewNotes,
       rail: raw.rail,
@@ -765,6 +779,7 @@ const snapshot = (): PersistedState => {
     tabs: tabsSnapshot(),
     schedules: schedulesSnapshot(),
     bots: botsSnapshot(),
+    jobs: jobsSnapshot(),
     memory: memorySnapshot(),
     reviewNotes: reviewNotesSnapshot(),
     rail: railSnapshot(),
@@ -916,6 +931,11 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
     hydrateShortcuts(parsed.state.shortcuts)
     if (hydrateSchedules(parsed.state.schedules, workspace.threads)) migrateScheduleThreads()
     hydrateBots(parsed.state.bots)
+    hydrateJobs(
+      parsed.state.jobs,
+      workspace.projects.map((project) => project.id),
+      workspace.threads
+    )
     hydrateSplits(parsed.state.splits, workspace.threads)
     hydrateTabs(
       parsed.state.tabs,
@@ -954,6 +974,9 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
   })
   useBots.subscribe((state, previous) => {
     if (PERSISTED_BOTS_KEYS.some((key) => state[key] !== previous[key])) save()
+  })
+  useJobs.subscribe((state, previous) => {
+    if (PERSISTED_JOB_KEYS.some((key) => state[key] !== previous[key])) save()
   })
   useMemory.subscribe((state, previous) => {
     if (PERSISTED_MEMORY_KEYS.some((key) => state[key] !== previous[key])) save()

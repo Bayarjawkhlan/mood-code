@@ -26,7 +26,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   closes the focused split, or the thread's tab when it is the only one. Tabs and their order are remembered.
   The **rail** (260px, dragged or set with the arrow keys from 200 to 480px; double-click resets) at the left: search
   (⌘K, filters the rail's projects by name and threads by title, hidden projects included) and New thread; the sidebar items
-  (Inbox with its count, Threads, Automations, then More); **Projects** with the project filter and Add project, each
+  (Inbox with its count, Threads, Jobs with the number that need you, Automations, then More); **Projects** with the project filter and Add project, each
   project with its tile and name (click to collapse; hovering shows New thread and its menu, also on right-click: New
   thread, Pin to top, Collapse, Hide project, Change image…, Detect icon again, Project settings…, Reveal in Finder, Remove…), its threads (ring,
   title, pull request number when linked, age; pinned first, sub-threads under their parent; hover for Snooze and
@@ -45,8 +45,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   Customize sidebar…. An unpinned item shows in the rail, with a pin button, while its page is open. Right-click an
   item for Open, Open in a new tab, Move up, Move down, Unpin from sidebar ("Moves it to More") and Customize
   sidebar…; items drag to reorder, and the Customize sidebar dialog pins, orders and resets them. Order and pins are
-  saved with the settings. Inbox, Automations, Skills, Memory, Plugins, Pull requests, Usage and Settings are full pages right of
-  the rail (⌥⌘1–⌥⌘8 and the Go menu also open Threads), and leaving one returns to the same thread. The splits sit right of the rail,
+  saved with the settings. Inbox, Jobs, Automations, Skills, Memory, Plugins, Pull requests, Usage and Settings are full pages right of
+  the rail (⌥⌘1–⌥⌘9 and the Go menu also open Threads), and leaving one returns to the same thread. The splits sit right of the rail,
   each with a header (spec `desktop/0075`: project avatar, project / thread title, the branch chip, the linked pull
   request's `#n` chip that opens it, then Sub-threads with a ring and count, **Git** with the changes against the base,
   Fork, Rewind and the ⋯ menu, a close × on hover, right-click for the thread menu). There are as many splits as fit at 320px; an add that would
@@ -303,6 +303,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   once an environment is added a scope switch shows Everywhere, This Mac or one computer. Sections, across every
   project: **Needs you** (approvals, the agent's questions, failed turns not yet opened, with Mark all read on its
   line), **Working**, **Done, unread** and **Up next** (the next three automation runs, each opening its automation).
+  A job that needs you shows once, as its thread's row with the job's reason; a job without a thread is listed above.
   A row shows the status ring, project tile, project, agent (or "sub-thread") and branch, age, the title, then the
   pending item: "APPROVAL Run `npm test`" with Allow once, Allow for this thread (agents that support it), Deny and
   Open thread; "QUESTION …" with one button per choice when it is a single one-choice question of up to four
@@ -588,6 +589,93 @@ Chromium runtimes. One Tauri app cuts that memory.
     shows what will happen, always with the access level and the check command, at any access level.
   - **Limits**: 100 automations, 60 runs started per hour together (later ones wait), 30 web calls per hour each.
     Claude desktop scheduled tasks and imported files arrive paused.
+- **Jobs** (spec `_root/0090`): a board of coding work that agents do, with one thread and one worktree per job.
+  - **Page** (⌥⌘9): the columns **Pending**, **Waiting** (Needs you, the waves, Planned, Paused), **Implementing** and
+    **Done** (To review, Finished), or the same as a list; search, a project filter and the counts. A card moves by
+    mouse, from its menu, or with the keyboard (Space picks it up, the arrows move it, Space drops it, Escape puts it
+    back).
+  - **Making jobs**: the line at the top of Pending, the editor (description, done when, project, agent, files), a
+    pasted list (asks before it makes several), **Make a job** on a thread or a GitHub issue, and `/job` in a composer.
+    Make a job on a thread puts that thread itself on the board.
+  - **Moves**: to Waiting asks when it should start: as soon as there is room (the default), in the next wave, after
+    certain jobs, or at a time; to Implementing starts it or
+    goes on; back to Waiting pauses it and keeps its work. Stopping a running job always asks, and throwing its work
+    away names the files that would be lost. A move never commits, merges, pushes or answers a question. Moves that
+    stopped nothing have Undo. Closing the question without an answer leaves the job where it was. A job starts from the
+    local branch when that has commits the remote lacks, and never from a landing branch of the remote.
+  - **Start jobs…**: a sheet that queues several cards at once, side by side or in waves of a chosen size, now or at a
+    time. It says how many run at once and names what would hold them up. What it offers to change on the way (collect on
+    a landing branch, let jobs start, Auto) happens only with Start. Cards are picked with ⌘-click, Shift-click or
+    X, or all of Pending is taken.
+  - **Waves** count per project. A new job joins the wave that is open; the next one starts when every job of the earlier one is finished by the user. A job
+    that failed or was stopped holds back the ones that need it, with **Go on without it**.
+  - **Factory switch**: Running or Paused, how many jobs at once (3 by default, 2 per project), how many checks at once
+    (2 by default) and why nothing starts.
+    A planned time missed by more than 12 hours needs the user. After a restart an interrupted job goes on by itself
+    once, then needs the user.
+  - **Hand-in**: the agent hands in with the `job_hand_in` tool, saying for each done-when point whether it is met and
+    how it knows. A turn that ends without a hand-in is asked for one once. The job then goes through the stages of its
+    recipe, waits under To review, and only the user finishes it.
+  - **Recipes**: Quick (build), Standard (build, check, review, fix; the default), Factory (plan first, may split the
+    work over sub-threads, then the same) and the user's own: stages on or off, a plan that waits for a yes, extra
+    instructions and the reviewer's account. The card shows the stages and where the job stands.
+  - **Check**: Mood Code runs the project's check command in a clean copy of the job's commit, so nothing that is only in
+    the agent's folder helps it pass. Dependency folders and the files in `.worktreeinclude` come from the user's own
+    checkout. It suggests commands from `package.json`, `Cargo.toml`, a Makefile and the like, and the user confirms one
+    per project. The text is kept in the app's state and never read from the repo. It has a time limit, a clean
+    environment and its whole process group is stopped with it. The card says when a job changed scripts, settings or
+    tests the check depends on; without a review such a job needs the user. With no command it says Not checked.
+  - **Review**: a new thread, on another provider when there is one, reads the job, the diff and the done-when list. It
+    has no way to write, so only Claude Code, Codex and Ollama can review. The account that built the job can always
+    review it; when nobody can, the card names the accounts to sign in to and offers Take it unreviewed. It never sees the builder's chat. When the
+    files keep changing, three reviews in a row are the most; then the job needs the user.
+  - **Fix**: a failed check and serious findings go back to the agent, at most two times each, then the job needs the
+    user, who can check again, ask for changes or take it as it is. Results count only for the commit they were made
+    from; work left without a commit is committed at hand-in or goes back. A job without a change and without a reason
+    for it does not pass.
+  - **Tools for agents**: `job_update`, `job_hand_in`, `job_list` and `job_create`. A created job lands in Pending with
+    its maker's name, at most 10 a turn. No tool starts, merges or deletes a job. Claude Code has the tools a job needs
+    to hand in, report, review and plan from the start and does not have to search for them.
+  - **Jobs other people ask for**: a job added or changed in a bot's turn for someone else shows who asked and keeps their
+    access through every fix and review. Its check waits for the user's yes for each state of the files. Starting it by
+    hand offers to run it for them or as the user's own job.
+  - **Break down…**: an agent that can only read turns a goal or a list into jobs with waves, done-when points and the
+    files each will touch. They are a draft to edit; nothing is on the board before the user adds it.
+  - **Overlaps**: a card names the other queued or running jobs that will change, or have changed, the same files.
+  - **Landing**, per project, on a bar above the board: ask before merging (default), collect finished jobs on a landing
+    branch (`<prefix>landing/<date>`) that the user merges as one, or merge by itself what is low risk. A rule lands only
+    a commit that passed the check and the review, never a job someone else asked for or one that changed what its check
+    depends on. A job whose text someone else wrote (an issue by another person, or one a bot or an automation added)
+    also waits, and the card says whose text it is. "Start as my own" ends that; an edit does not. Low risk is decided by fixed rules (size, deletions, dependencies, CI, sign-in, secrets, agent rules and
+    more), and the card names the one that held a job back. Landing branches and merges stay on this Mac.
+  - **Merging**: the dialog says how far the branch is behind and whether it conflicts. Mood Code merges the target into
+    the job's branch, checks that result again and then moves the target. It leaves a checkout with changes alone and
+    says what is in the way. Merge all ready goes one by one and stops at the first problem. A merge cut off by a quit is
+    put right at the next start and named on the card, which offers Merge again; Do not merge always holds. A cut-off undo is treated the same way, with Undo again. Undo works until something is
+    pushed or newer work stands on it. A conflict goes to the agent with one click, by a rule once by itself.
+  - **In Done**: the job's change file by file with notes on its lines, commits, sub-threads, previews and follow-ups that
+    become jobs. Merge, Finish, Ask for changes, Throw away, and a Git menu to commit, push and open the pull request,
+    which names the issue the job came from; the card's menu has the same. A branch goes only when the user ticks it. Git in the shell of a job's agent
+    is set up to refuse a push from the job's own repository until the job is finished; a repository its tests make may
+    push to a folder on this Mac. That is a guard against habit and no lock: `gh` and OpenCode
+    are not covered.
+  - **Limits**: time (3 hours by default), tokens and cost per job. Time is the time its agent worked: waiting for an
+    answer or an approval counts nowhere. At one of them the agent stops, its work is kept and
+    the job needs the user. The factory starts nothing new on an account that has used 85 % of its usage window
+    (adjustable) and goes on after the reset.
+  - **While you were away**: after an hour without a hand on the jobs page it opens with what is ready, what needs the
+    user, what it cost, why jobs stopped, what was merged and what to do next. When two or more jobs ran and none is left
+    to run, a notification says the same.
+  - **Keep awake**: a switch in the header, the same setting as in the activity monitor. It also holds the Mac awake for
+    jobs planned within 12 hours, and the header says when the Mac runs on battery. Wherever a later start is picked while
+    it is off, a line says so with a button to turn it on. Nothing turns it on by itself. In the same places a line says when the
+    agent may stop to ask before a command, and offers Auto for that job. The answer is kept for the next jobs of that
+    project until the app quits, and a planned card says when its agent may stop to ask.
+  - **How the jobs went**: finished per week, the share that passed first time, working time and cost, by recipe and agent.
+  - **From issues**: pick issues in the Issues dialog, or from the board's menu, to add them as jobs. The automation
+    template **Fill the board from new issues** has an agent write them.
+  - Without Git a job works in the project folder, one at a time. **Show every thread** also lists threads that are not
+    jobs.
 - **Terminal**: PTY tabs per project, numbered Terminal 1, 2, 3 within the project and renumbered as tabs close;
   rename by double-click or the tab's right-click menu (an empty name brings the number back); a tab opened to run
   one command (a project script) is named after it (spec `desktop/ui/0007`). Warp-style ghost suggestions from a per-project

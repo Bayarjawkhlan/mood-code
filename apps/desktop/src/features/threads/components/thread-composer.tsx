@@ -9,6 +9,7 @@ import { EnvironmentPicker } from '@/features/environments/components/environmen
 import { RemoteModelPicker } from '@/features/environments/components/remote-model-picker'
 import { useEnvironment, useEnvironments } from '@/features/environments/store'
 import { baseName } from '@/features/files/paths'
+import { projectOfThread, takeJobCommand } from '@/features/jobs/utils'
 import { ModelPicker } from '@/features/models/components/model-picker'
 import { useCapabilities } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
@@ -20,7 +21,7 @@ import { ipc } from '@/lib/ipc'
 import type { AgentKind } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { FolderIcon, LaptopIcon, ServerIcon } from 'lucide-react'
-import { AUTOMATE_ENTRY, COMPACT_COMPOSER_PX, SIDE_QUESTION_ENTRY } from '../constants'
+import { AUTOMATE_ENTRY, COMPACT_COMPOSER_PX, JOB_ENTRY, SIDE_QUESTION_ENTRY } from '../constants'
 import { choiceProvider, useCatalogCommands, useDictation, useIsFolderBusy } from '../utils'
 import { CacheCountdown } from './cache-countdown'
 import { StatuslineCell, TurnStats } from './statusline'
@@ -103,11 +104,12 @@ export const ThreadComposer = ({
   const isLocal = environmentId === undefined
   const commands = [
     ...(isLocal && hasSideQuestion && capabilities?.sideQuestion ? [SIDE_QUESTION_ENTRY] : []),
-    ...(isLocal ? [AUTOMATE_ENTRY] : []),
+    ...(isLocal ? [AUTOMATE_ENTRY, JOB_ENTRY] : []),
     ...cliCommands,
     ...pluginPrompts
   ]
   const handleSubmit = (submission: ComposerSubmission) => {
+    if (isLocal && takeJobCommand(submission, projectOfThread(threadId))) return true
     const hasTools = (threadProvider ?? choiceProvider(choice)) !== 'opencode' && !runsOn
     return (isLocal && takeAutomate(submission.text, hasTools, projectPath)) || onSubmit(submission)
   }

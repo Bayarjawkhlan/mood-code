@@ -64,6 +64,17 @@ pub fn permission_mode(access: Access) -> &'static str {
     }
 }
 
+// With these three tools there is nothing left that can write or run a command, whatever is allowed elsewhere.
+const LOCKED_TOOLS: [&str; 2] = ["--tools", "Read,Grep,Glob"];
+
+// A file the builder wrote (project settings, hooks, MCP servers) must not reach the session that judges the builder.
+const LOCKED_ARGS: [&str; 4] = [
+    "--strict-mcp-config",
+    "--setting-sources",
+    "user",
+    "--disable-slash-commands",
+];
+
 // What a session may do without asking the owner.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Guard {
@@ -110,6 +121,9 @@ pub fn launch_args(start: &Start, options: &SessionOptions, guard: &Guard) -> Ve
     ]
     .map(String::from)
     .to_vec();
+    if options.read_only {
+        args.extend(LOCKED_TOOLS.map(String::from));
+    }
     // Only absolute paths reach here (host checks), so none can be read as a flag.
     if !options.extra_dirs.is_empty() {
         args.push("--add-dir".into());
@@ -150,6 +164,8 @@ pub fn launch_args(start: &Start, options: &SessionOptions, guard: &Guard) -> Ve
     args.extend(["--settings".into(), settings.to_string()]);
     if *guard != Guard::Open {
         args.extend(GUARDED_ARGS.map(String::from));
+    } else if options.read_only {
+        args.extend(LOCKED_ARGS.map(String::from));
     }
     if *guard == Guard::ReadOnly {
         args.extend(READ_ONLY_ARGS.map(String::from));
@@ -356,6 +372,44 @@ fn fast_unavailable(reason: &str) -> Option<String> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_read_only_launch_has_no_tool_that_writes_and_no_settings_from_the_project() {
+        let start = Start::New {
+            session_id: "s".into(),
+        };
+        let locked = SessionOptions {
+            access: Access::Full,
+            ultracode: true,
+            extra_dirs: vec!["/work/tree".into()],
+            ..SessionOptions::default()
+        }
+        .locked();
+        let args = launch_args(&start, &locked, &Guard::Open);
+        let after = |flag: &str| {
+            let at = args.iter().position(|arg| arg == flag).unwrap();
+            args[at + 1].clone()
+        };
+        assert_eq!(after("--tools"), "Read,Grep,Glob");
+        assert_eq!(after("--setting-sources"), "user");
+        assert_eq!(after("--permission-mode"), "default");
+        assert_eq!(after("--add-dir"), "/work/tree");
+        assert!(args.iter().any(|arg| arg == "--strict-mcp-config"));
+        assert!(!locked.ultracode);
+        let normal = launch_args(&start, &options(), &Guard::Open);
+        assert!(!normal.iter().any(|arg| arg == "--tools"));
+
+        // For someone else's job it reads without the person's settings too.
+        let limited = Guard::Limited {
+            read_dirs: Vec::new(),
+            holds_secrets: false,
+        };
+        let args = launch_args(&start, &locked, &limited);
+        let count = |flag: &str| args.iter().filter(|arg| *arg == flag).count();
+        assert_eq!((count("--tools"), count("--setting-sources")), (1, 1));
+        let sources = args.iter().position(|arg| arg == "--setting-sources");
+        assert_eq!(args[sources.unwrap() + 1], "");
+    }
+
     fn options() -> SessionOptions {
         SessionOptions {
             model: Some("haiku".into()),
@@ -364,6 +418,7 @@ mod tests {
             ultracode: true,
             access: Access::Supervised,
             extra_dirs: vec!["/tmp/a b".into()],
+            read_only: false,
         }
     }
 

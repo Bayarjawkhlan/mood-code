@@ -42,17 +42,22 @@ const setDrag = StateEffect.define<Drag | null>()
 
 type ReviewState = { notes: Array<ReviewNote>; draft: Draft | null; hover: number | null; drag: Drag | null }
 
-const renderInto = (dom: HTMLElement, node: ReactNode) => {
+const renderInto = (dom: HTMLElement, node: ReactNode, onDrawn: () => void) => {
   const root = createRoot(dom)
-  flushSync(() =>
-    root.render(
-      <I18nProvider i18n={i18n}>
-        <TooltipProvider>
-          <LucideProvider strokeWidth={1.5}>{node}</LucideProvider>
-        </TooltipProvider>
-      </I18nProvider>
+  // An editor made in a React effect draws its notes there too, where React cannot be flushed. A microtask later it
+  // can, and that is still before the next paint.
+  queueMicrotask(() => {
+    flushSync(() =>
+      root.render(
+        <I18nProvider i18n={i18n}>
+          <TooltipProvider>
+            <LucideProvider strokeWidth={1.5}>{node}</LucideProvider>
+          </TooltipProvider>
+        </I18nProvider>
+      )
     )
-  )
+    onDrawn()
+  })
   // React may not unmount a root during CodeMirror's update, which is where widgets are destroyed.
   return () => queueMicrotask(() => root.unmount())
 }
@@ -66,7 +71,10 @@ abstract class ReactBlock extends WidgetType {
     const dom = document.createElement('div')
     dom.className = 'cm-review-note'
     dom.contentEditable = 'false'
-    unmounts.set(dom, renderInto(dom, this.render(view)))
+    unmounts.set(
+      dom,
+      renderInto(dom, this.render(view), () => view.requestMeasure())
+    )
     return dom
   }
 

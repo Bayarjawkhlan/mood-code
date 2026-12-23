@@ -31,6 +31,7 @@ use crate::plugins::icons::{self, IconTheme};
 #[cfg(test)]
 pub use library::tests as testing;
 pub use library::{Library, Plugin};
+pub use paths::is_secret_name;
 pub use serve::{SCHEME, handle};
 
 const CHANGED: &str = "user-plugins-changed";

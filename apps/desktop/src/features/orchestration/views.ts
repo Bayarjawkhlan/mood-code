@@ -1,3 +1,4 @@
+import { isHiddenThread } from '@/features/workspace/order'
 import type {
   ChatItem,
   PromptSender,
@@ -174,7 +175,7 @@ export const projectPeers = (threads: ReadonlyArray<Thread>, caller: Thread) =>
       thread.id !== caller.id &&
       thread.parent === undefined &&
       thread.bot === undefined &&
-      thread.schedule?.role !== 'improve' &&
+      !isHiddenThread(thread) &&
       thread.environmentId === undefined &&
       thread.archivedAt === null
   )

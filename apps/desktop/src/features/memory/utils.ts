@@ -2,7 +2,7 @@ import { plural, t } from '@lingui/core/macro'
 import { open } from '@tauri-apps/plugin-dialog'
 import type { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
-import { mayBecomeNotes } from '@/features/bots/caps'
+import { isFromOutside, mayBecomeNotes, worksFor } from '@/features/bots/caps'
 import { useProviders } from '@/features/models/store'
 import { refOf } from '@/features/models/utils'
 import { openPage } from '@/features/shell/utils'
@@ -45,7 +45,8 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 
 export const isCuratorKind = (kind: string): kind is CuratorKind => CURATOR_KINDS.some((option) => option === kind)
 
-const isMemoryOn = (thread: Pick<Thread, 'projectId'>) => {
+const isMemoryOn = (thread: Pick<Thread, 'projectId' | 'helper'>) => {
+  if (thread.helper) return false
   const { enabled, disabledProjects } = useMemory.getState()
   return enabled && (thread.projectId === null || !disabledProjects.includes(thread.projectId))
 }
@@ -56,8 +57,11 @@ const projectOf = (thread: Thread) => {
   return project ? { name: project.name, path: project.path } : null
 }
 
+// A bot's thread asks before each use of the notes. Any other thread that works for someone else gets none.
 export const memoryRequestFor = (thread: Thread): MemoryRequest | null =>
-  isMemoryOn(thread) ? { project: projectOf(thread) } : null
+  isMemoryOn(thread) && (thread.bot !== undefined || !isFromOutside(worksFor(thread)))
+    ? { project: projectOf(thread) }
+    : null
 
 const curatorInstance = () => {
   const { instances, defaultInstance } = useProviders.getState()

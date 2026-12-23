@@ -1,4 +1,4 @@
-import { Trans, useLingui } from '@lingui/react/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -6,6 +6,8 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { useGit } from '@/features/git/store'
+import { useIssuesOnBoard } from '@/features/jobs/issues'
+import { makeJobOfIssue, makeJobsOfIssues } from '@/features/jobs/utils'
 import { useNewThread } from '@/features/new-thread/store'
 import { useSettingsPage } from '@/features/settings/store'
 import type { Project } from '@/features/workspace/types'
@@ -31,6 +33,7 @@ type IssuesDialogProps = { root: string; repo: string; project: Project | null; 
 export const IssuesDialog = ({ root, repo, project, onClose }: IssuesDialogProps) => {
   const { t } = useLingui()
   const loadGh = useGit((state) => state.loadGh)
+  const onBoard = useIssuesOnBoard()
 
   const [gh, setGh] = useState<GhStatus | null>(null)
   const [search, setSearch] = useState('')
@@ -38,6 +41,8 @@ export const IssuesDialog = ({ root, repo, project, onClose }: IssuesDialogProps
   const [reloads, setReloads] = useState(0)
   const [list, setList] = useState<ListState | null>(null)
   const [labels, setLabels] = useState<Array<IssueLabel> | null>(null)
+  const [picked, setPicked] = useState<ReadonlyArray<number>>([])
+  const [isAdding, setAdding] = useState(false)
   const [selected, setSelected] = useState<number | null>(null)
   const [now, setNow] = useState(() => Date.now())
 
@@ -132,6 +137,18 @@ export const IssuesDialog = ({ root, repo, project, onClose }: IssuesDialogProps
     useNewThread.getState().open(project.id, issuePrompt(issue))
   }
 
+  const handlePick = (number: number, isPicked: boolean) =>
+    setPicked((before) => (isPicked ? [...before, number] : before.filter((other) => other !== number)))
+
+  const handleAdd = async () => {
+    if (!project) return
+    setAdding(true)
+    const failed = await makeJobsOfIssues(root, picked, project.id)
+    setAdding(false)
+    setPicked(failed)
+    if (failed.length === 0) onClose()
+  }
+
   const problem = gh === null ? null : ghProblem(gh)
   const current = list?.key === queryKey ? list : null
   const shown = current?.status === 'ready' ? current.issues.length : 0
@@ -194,6 +211,15 @@ export const IssuesDialog = ({ root, repo, project, onClose }: IssuesDialogProps
                           issue={issue}
                           now={now}
                           isSelected={issue.number === selected}
+                          pick={
+                            project
+                              ? {
+                                  isPicked: picked.includes(issue.number),
+                                  isOnBoard: onBoard.has(issue.url),
+                                  onPick: (isPicked) => handlePick(issue.number, isPicked)
+                                }
+                              : undefined
+                          }
                           onSelect={() => setSelected(issue.number)}
                         />
                       ))}
@@ -216,10 +242,25 @@ export const IssuesDialog = ({ root, repo, project, onClose }: IssuesDialogProps
                   number={selected}
                   canStart={project !== null}
                   onStart={handleStart}
+                  onMakeJob={(issue) => project && makeJobOfIssue(issue, project.id)}
                   onClose={() => setSelected(null)}
                 />
               ) : null}
             </div>
+            {picked.length > 0 ? (
+              <div className='flex shrink-0 items-center justify-end gap-2 border-t px-4 py-3'>
+                <span className='mr-auto text-[13px] text-muted-foreground'>
+                  <Trans>They wait in Pending until you queue them.</Trans>
+                </span>
+                <Button size='sm' variant='ghost' disabled={isAdding} onClick={() => setPicked([])}>
+                  <Trans>Pick none</Trans>
+                </Button>
+                <Button size='sm' disabled={isAdding} onClick={() => void handleAdd()}>
+                  {isAdding ? <Spinner /> : null}
+                  <Plural value={picked.length} one='Add # job' other='Add # jobs' />
+                </Button>
+              </div>
+            ) : null}
           </>
         )}
       </DialogContent>

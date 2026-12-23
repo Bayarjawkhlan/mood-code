@@ -1,5 +1,9 @@
 import type { Thread, ThreadBucket } from './types'
 
+// Threads the app runs for itself: no list, no notice and no phone shows them.
+export const isHiddenThread = (thread: Pick<Thread, 'helper' | 'schedule'>) =>
+  thread.helper !== undefined || thread.schedule?.role === 'improve'
+
 export const threadBucket = (thread: Thread, now: number): ThreadBucket => {
   if (thread.archivedAt !== null) return 'archived'
   if (thread.settledAt !== null) return 'settled'

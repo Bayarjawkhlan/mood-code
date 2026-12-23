@@ -19,6 +19,9 @@ const LOCAL_FIELDS: ReadonlyArray<SettingsField> = [
   'voiceModel'
 ]
 
+// Free text that often holds somebody's name: a file that names it is read, but none is written.
+const PRIVATE_FIELDS: ReadonlyArray<SettingsField> = ['commitStyleHint', 'worktreeBranchPrefix']
+
 const canTravel = (field: SettingsField, value: unknown) => {
   if (LOCAL_FIELDS.includes(field)) return false
   if (field === 'newThreadProject') return Object.values(NEW_THREAD_PROJECT).some((choice) => choice === value)
@@ -27,13 +30,16 @@ const canTravel = (field: SettingsField, value: unknown) => {
 }
 
 export const settingsFileText = (settings: Settings) => {
-  const fields = withTravelMates(changedFields(settings)).filter((field) => canTravel(field, settings[field]))
+  const fields = withTravelMates(changedFields(settings)).filter(
+    (field) => canTravel(field, settings[field]) && !PRIVATE_FIELDS.includes(field)
+  )
   const values = Object.fromEntries(fields.map((field) => [field, settings[field]]))
   return `${JSON.stringify({ kind: FILE_KIND, version: FILE_VERSION, settings: values }, null, 2)}\n`
 }
 
 export type SettingsFile =
   | { kind: 'unreadable' }
+  | { kind: 'newer' }
   | { kind: 'read'; changes: Partial<Settings>; fields: Array<SettingsField>; skipped: Array<string> }
 
 const parseJson = (text: string): unknown => {
@@ -49,6 +55,7 @@ const isField = (key: string): key is SettingsField => Object.hasOwn(DEFAULT_SET
 export const readSettingsFile = (text: string, current: Settings): SettingsFile => {
   const file = parseJson(text)
   if (!isRecord(file) || file.kind !== FILE_KIND || !isRecord(file.settings)) return { kind: 'unreadable' }
+  if (typeof file.version === 'number' && file.version > FILE_VERSION) return { kind: 'newer' }
 
   const given = Object.entries(file.settings)
   const known = given.filter((entry): entry is [SettingsField, unknown] => {

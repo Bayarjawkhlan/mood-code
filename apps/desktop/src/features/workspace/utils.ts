@@ -79,7 +79,7 @@ export const snoozeUnitLabel = (unit: SnoozeUnit, amount: number) => {
   }
 }
 
-const durationLabel = (minutes: number) => {
+export const durationLabel = (minutes: number) => {
   const { amount, unit } = splitSnoozeMinutes(minutes)
   switch (unit.id) {
     case 'minutes':

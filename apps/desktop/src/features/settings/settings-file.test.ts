@@ -58,6 +58,18 @@ describe('settings file', () => {
     }
   )
 
+  it('refuses a file from a newer version', () => {
+    const text = JSON.stringify({ kind: 'mood-code-settings', version: 2, settings: { keepAwake: true } })
+    expect(readSettingsFile(text, DEFAULT_SETTINGS)).toEqual({ kind: 'newer' })
+  })
+
+  it('keeps the message style and branch prefix out of the file, but reads them from one', () => {
+    const own = { commitStyleHint: 'Sign as Ada', worktreeBranchPrefix: 'ada/' }
+    expect(JSON.parse(settingsFileText(settings(own)))).toMatchObject({ settings: {} })
+    expect(settingsFileText(settings(own))).not.toMatch(/ada/i)
+    expect(read(file(own)).changes).toEqual(own)
+  })
+
   it('skips unknown, wrong and local values and keeps the rest', () => {
     const result = read(
       file({

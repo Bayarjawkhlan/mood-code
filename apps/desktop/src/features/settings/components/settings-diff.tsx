@@ -28,10 +28,20 @@ export const SettingsDiff = ({ groups, from, to }: SettingsDiffProps) => {
                 className='grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)] items-baseline gap-4 border-b border-line py-1.5 text-[13px] last:border-b-0'
               >
                 <span className='text-foreground'>{translate(row.title)}</span>
-                <span className='flex min-w-0 items-baseline gap-1.5 text-muted-foreground'>
-                  <span className='min-w-0 truncate'>{settingValueText(from, row.field)}</span>
-                  <ArrowRightIcon role='img' aria-label={t`becomes`} className='size-3 shrink-0 self-center' />
-                  <span className='min-w-0 truncate text-foreground'>{settingValueText(to, row.field)}</span>
+                <span className='flex min-w-0 flex-wrap items-baseline gap-x-1.5 text-muted-foreground'>
+                  <span className='max-w-full wrap-break-word whitespace-pre-wrap'>
+                    {settingValueText(from, row.field)}
+                  </span>
+                  <span className='flex max-w-full items-baseline gap-1.5 text-foreground'>
+                    <ArrowRightIcon
+                      role='img'
+                      aria-label={t`becomes`}
+                      className='size-3 shrink-0 translate-y-px text-muted-foreground'
+                    />
+                    <span className='min-w-0 wrap-break-word whitespace-pre-wrap'>
+                      {settingValueText(to, row.field)}
+                    </span>
+                  </span>
                 </span>
               </li>
             ))}

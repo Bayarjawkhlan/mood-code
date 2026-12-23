@@ -1,8 +1,19 @@
-import { t } from '@lingui/core/macro'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg, t } from '@lingui/core/macro'
+import { FORMATTER_CATALOG } from '@/features/formatter/constants'
 import { NOTIFICATION_SOUNDS } from '@/features/notifications/constants'
-import { ROW_PRESET_OPTIONS } from '@/features/sidebar/constants'
-import { presetOf } from '@/features/sidebar/row-layout'
+import {
+  CARD_LINE_LABELS,
+  NAV_ITEMS,
+  ROW_FORM_LABELS,
+  ROW_ITEM_LABELS,
+  ROW_PRESET_OPTIONS
+} from '@/features/sidebar/constants'
+import { ROW_LINES, presetOf } from '@/features/sidebar/row-layout'
+import type { RowSlot } from '@/features/sidebar/row-layout'
+import { PROVIDER_INFO } from '@/features/source-control/constants'
 import { customThemes, themeLabel } from '@/features/themes/utils'
+import { durationLabel, snoozeDayLabel } from '@/features/workspace/utils'
 import { translate } from '@/lib/i18n'
 import type { Label } from '@/lib/i18n'
 import { sameValue } from './changed'
@@ -98,15 +109,83 @@ const projectText = (value: string) => {
   return value === NEW_THREAD_PROJECT.none ? t`No project` : t`One project`
 }
 
+const TAB_LABELS: Record<string, MessageDescriptor> = {
+  files: msg`Files`,
+  search: msg`Search`,
+  git: msg`Git`,
+  scripts: msg`Scripts`
+}
+
+const rowSlotText = (slot: RowSlot, { forms }: Settings['rowLayout']) => {
+  const name = translate(ROW_ITEM_LABELS[slot].label)
+  switch (slot) {
+    case 'title':
+      return `${name} (${translate(ROW_FORM_LABELS.title[forms.title])})`
+    case 'branch':
+      return `${name} (${translate(ROW_FORM_LABELS.branch[forms.branch])})`
+    case 'project':
+      return `${name} (${translate(ROW_FORM_LABELS.project[forms.project])})`
+    case 'agent':
+      return `${name} (${translate(ROW_FORM_LABELS.agent[forms.agent])})`
+    default:
+      return name
+  }
+}
+
+const rowLayoutText = (layout: Settings['rowLayout']) => {
+  const preset = ROW_PRESET_OPTIONS.find((option) => option.id === presetOf(layout))
+  const lines = ROW_LINES.map((line) => layout[line].map((slot) => rowSlotText(slot, layout)).join(', '))
+  const parts = preset ? [translate(preset.label)] : lines.filter((line) => line !== '')
+  return [...parts, ...(layout.sameHeight ? [t`Same height for every row`] : [])].join('; ')
+}
+
+const shownFirst = (shown: ReadonlyArray<string>, restName: string, rest: ReadonlyArray<string>) =>
+  [shown.join(', ') || t`None`, ...(rest.length > 0 ? [`${restName}: ${rest.join(', ')}`] : [])].join('; ')
+
+// Null for a setting that is no list.
+const listText = (settings: Settings, field: SettingsField): string | null => {
+  switch (field) {
+    case 'rowLayout':
+      return rowLayoutText(settings.rowLayout)
+    case 'hoverCardLines': {
+      const names = (isShown: boolean) =>
+        settings.hoverCardLines
+          .filter((line) => line.shown === isShown)
+          .map((line) => translate(CARD_LINE_LABELS[line.id].label))
+      return shownFirst(names(true), t`Hidden`, names(false))
+    }
+    case 'sidebarItems': {
+      const names = (isPinned: boolean) =>
+        settings.sidebarItems
+          .filter((item) => item.pinned === isPinned)
+          .map((item) => translate(NAV_ITEMS.find((page) => page.id === item.id)?.label ?? item.id))
+      return shownFirst(names(true), t`More`, names(false))
+    }
+    case 'snoozePresets':
+      return (
+        settings.snoozePresets
+          .map((preset) =>
+            preset.kind === 'after' ? durationLabel(preset.minutes) : `${snoozeDayLabel(preset.day)} ${preset.time}`
+          )
+          .join(', ') || t`None`
+      )
+    case 'hiddenTabs':
+      return settings.hiddenTabs.map((id) => translate(TAB_LABELS[id] ?? id)).join(', ') || t`None`
+    case 'scmProviders':
+      return settings.scmProviders.map((id) => PROVIDER_INFO[id].name).join(', ') || t`None`
+    case 'disabledFormatters':
+      return settings.disabledFormatters.map((id) => FORMATTER_CATALOG[id].name).join(', ') || t`None`
+    default:
+      return null
+  }
+}
+
 export const settingValueText = (settings: Settings, field: SettingsField): string => {
   const value = settings[field]
   if (typeof value === 'boolean') return value ? t`On` : t`Off`
   if (typeof value === 'number') return String(value)
-  if (field === 'rowLayout') {
-    const preset = presetOf(settings.rowLayout)
-    const option = ROW_PRESET_OPTIONS.find((candidate) => candidate.id === preset)
-    return option ? translate(option.label) : t`Your own`
-  }
+  const list = listText(settings, field)
+  if (list !== null) return list
   if (typeof value !== 'string') return sameValue(value, DEFAULT_SETTINGS[field]) ? t`Default` : t`Your own`
 
   const option = FIELD_OPTIONS[field]?.find((candidate) => candidate.id === value)

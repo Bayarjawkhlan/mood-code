@@ -269,7 +269,7 @@ msgid "{0, plural, one {# session} other {# sessions}}"
 msgstr "{0, plural, one {# Sitzung} other {# Sitzungen}}"
 
 #. placeholder {0}: file.fields.length
-#: src/features/settings/components/settings-file-row.tsx:120
+#: src/features/settings/components/settings-file-row.tsx:124
 msgid "{0, plural, one {# setting changes. The ones this file does not name stay as they are.} other {# settings change. The ones this file does not name stay as they are.}}"
 msgstr "{0, plural, one {# Einstellung ändert sich. Was die Datei nicht nennt, bleibt, wie es ist.} other {# Einstellungen ändern sich. Was die Datei nicht nennt, bleibt, wie es ist.}}"
 
@@ -1386,7 +1386,7 @@ msgstr "Optionen für {label}"
 msgid "{label} threads"
 msgstr "{label}: Threads"
 
-#: src/features/settings/value-text.ts:117
+#: src/features/settings/value-text.ts:196
 msgid "{label}, with a chosen account"
 msgstr "{label}, mit einem gewählten Konto"
 
@@ -1524,7 +1524,7 @@ msgstr "{name} kann sich nicht mehr verbinden"
 msgid "{name} can’t hear {language}. Pick another model or language in Settings → Voice."
 msgstr "{name} versteht {language} nicht. Wähle ein anderes Modell oder eine andere Sprache unter Einstellungen → Spracheingabe."
 
-#: src/features/sidebar/components/row-board-editor.tsx:120
+#: src/features/sidebar/components/row-board-editor.tsx:131
 msgid "{name} cannot be hidden"
 msgstr "{name} lässt sich nicht ausblenden"
 
@@ -1733,15 +1733,15 @@ msgid "{name}: dropped"
 msgstr "{name}: abgelegt"
 
 #: src/features/sidebar/components/row-board-editor.tsx:70
-#: src/features/sidebar/components/row-board-editor.tsx:129
+#: src/features/sidebar/components/row-board-editor.tsx:140
 msgid "{name}: hidden"
 msgstr "{name}: ausgeblendet"
 
-#: src/features/sidebar/components/row-board-editor.tsx:156
+#: src/features/sidebar/components/row-board-editor.tsx:167
 msgid "{name}: picked up"
 msgstr "{name}: aufgenommen"
 
-#: src/features/sidebar/components/row-board-editor.tsx:129
+#: src/features/sidebar/components/row-board-editor.tsx:140
 msgid "{name}: removed"
 msgstr "{name}: entfernt"
 
@@ -3162,9 +3162,9 @@ msgstr "Prettier oder Biome eines Projekts in node_modules hat Vorrang vor dem F
 msgid "A quote is not closed."
 msgstr "Ein Anführungszeichen ist nicht geschlossen."
 
-#: src/features/settings/components/settings-file-row.tsx:71
-msgid "A readable file with the settings you changed, for another computer. Accounts, folders and device names are left out."
-msgstr "Eine lesbare Datei mit den Einstellungen, die du geändert hast, für einen anderen Computer. Konten, Ordner und Gerätenamen bleiben draußen."
+#: src/features/settings/components/settings-file-row.tsx:75
+msgid "A readable file with the settings you changed, for another computer. Accounts, folders, device names, your commit message style and your branch prefix are left out."
+msgstr "Eine lesbare Datei mit deinen geänderten Einstellungen, für einen anderen Computer. Konten, Ordner, Gerätenamen, dein Stil für Commit-Nachrichten und dein Branch-Präfix bleiben draußen."
 
 #: src/features/bots/templates/planning.ts:46
 msgid "A reader who follows the instructions word by word and notices."
@@ -3414,7 +3414,7 @@ msgid "Active"
 msgstr "Aktiv"
 
 #: src/features/settings/components/new-thread-project-select.tsx:38
-#: src/features/settings/value-text.ts:97
+#: src/features/settings/value-text.ts:108
 msgid "Active project"
 msgstr "Aktives Projekt"
 
@@ -3673,7 +3673,7 @@ msgstr "Server hinzufügen…"
 msgid "Add skill"
 msgstr "Skill hinzufügen"
 
-#: src/features/sidebar/components/row-board-editor.tsx:266
+#: src/features/sidebar/components/row-board-editor.tsx:282
 msgid "Add space to {rowLabel}"
 msgstr "Abstand einfügen: {rowLabel}"
 
@@ -4848,7 +4848,7 @@ msgstr "Basis-Branch: {base}"
 msgid "Based on {basis}"
 msgstr "Basiert auf {basis}"
 
-#: src/features/settings/components/settings-diff.tsx:33
+#: src/features/settings/components/settings-diff.tsx:38
 msgid "becomes"
 msgstr "wird zu"
 
@@ -5275,7 +5275,7 @@ msgstr "Versteht {languageName}, die Diktiersprache, nicht."
 #: src/features/settings/components/add-provider-dialog.tsx:250
 #: src/features/settings/components/provider-detail.tsx:502
 #: src/features/settings/components/reset-all-dialog.tsx:50
-#: src/features/settings/components/settings-file-row.tsx:137
+#: src/features/settings/components/settings-file-row.tsx:141
 #: src/features/settings/components/voice-models-card.tsx:134
 #: src/features/shell/components/quit-handler.tsx:68
 #: src/features/shortcuts/components/keybinding-row.tsx:170
@@ -6037,7 +6037,7 @@ msgstr "Zum Bearbeiten klicken"
 #: src/features/memory/components/note-view.tsx:126
 #: src/features/menu-bar/constants.ts:57
 #: src/features/settings/components/cli-update-dialog.tsx:88
-#: src/features/settings/components/settings-file-row.tsx:137
+#: src/features/settings/components/settings-file-row.tsx:141
 #: src/features/terminal/components/terminal-panel.tsx:196
 #: src/features/threads/components/thread-find.tsx:375
 #: src/features/user-plugins/components/plugin-notices.tsx:57
@@ -7292,7 +7292,7 @@ msgstr "{name} konnte nicht gelesen werden"
 msgid "Could not read that image"
 msgstr "Dieses Bild konnte nicht gelesen werden"
 
-#: src/features/settings/components/settings-file-row.tsx:54
+#: src/features/settings/components/settings-file-row.tsx:58
 msgid "Could not read the file"
 msgstr "Die Datei konnte nicht gelesen werden"
 
@@ -7962,7 +7962,7 @@ msgstr "Standard"
 #: src/features/review-notes/components/review-bar.tsx:61
 #: src/features/settings/components/add-provider-dialog.tsx:312
 #: src/features/settings/components/provider-detail.tsx:411
-#: src/features/settings/value-text.ts:110
+#: src/features/settings/value-text.ts:189
 msgid "Default"
 msgstr "Standard"
 
@@ -8663,7 +8663,7 @@ msgstr "Zieh einen Job nach Wartet, um ihn einzureihen."
 msgid "Drag a project’s name, or use its menu"
 msgstr "Zieh den Namen eines Projekts oder nutze sein Menü"
 
-#: src/features/sidebar/components/row-board-editor.tsx:281
+#: src/features/sidebar/components/row-board-editor.tsx:297
 msgid "Drag an item, or press Space to pick it up, the arrow keys to move it and Space to drop it. Enter opens its menu."
 msgstr "Ziehe ein Element, oder nimm es mit der Leertaste auf, verschiebe es mit den Pfeiltasten und lege es mit der Leertaste ab. Enter öffnet sein Menü."
 
@@ -8890,7 +8890,7 @@ msgstr "Leer nutzt den Standardordner der CLI."
 msgid "Empty uses the CLI’s default."
 msgstr "Leer nutzt den Standard der CLI."
 
-#: src/features/sidebar/components/row-board-editor.tsx:259
+#: src/features/sidebar/components/row-board-editor.tsx:275
 msgid "Empty, so rows leave it out"
 msgstr "Leer, daher fällt die Linie weg"
 
@@ -9197,7 +9197,7 @@ msgstr "Bot exportieren…"
 msgid "Export settings"
 msgstr "Einstellungen exportieren"
 
-#: src/features/settings/components/settings-file-row.tsx:80
+#: src/features/settings/components/settings-file-row.tsx:84
 msgid "Export settings…"
 msgstr "Exportieren…"
 
@@ -9368,6 +9368,7 @@ msgstr "Dateitypen"
 #: src/features/agent-hub/components/configs-section.tsx:91
 #: src/features/menu-bar/constants.ts:111
 #: src/features/right-sidebar/constants.ts:9
+#: src/features/settings/value-text.ts:113
 #: src/features/shortcuts/constants.ts:20
 #: src/features/skills/components/install-review.tsx:89
 msgid "Files"
@@ -10120,6 +10121,7 @@ msgstr "gh ist nicht angemeldet. Melde dich unter Einstellungen → Versionsverw
 #: src/features/jobs/components/ship-menu.tsx:21
 #: src/features/menu-bar/constants.ts:113
 #: src/features/right-sidebar/constants.ts:11
+#: src/features/settings/value-text.ts:115
 #: src/features/threads/components/thread-git-button.tsx:51
 msgid "Git"
 msgstr "Git"
@@ -10643,6 +10645,7 @@ msgid "Help"
 msgstr "Hilfe"
 
 #: src/features/right-sidebar/components/right-sidebar.tsx:91
+#: src/features/settings/value-text.ts:155
 #: src/features/sidebar/constants.ts:70
 msgid "Hidden"
 msgstr "Ausgeblendet"
@@ -10674,7 +10677,7 @@ msgstr "Ausgeblendete Projekte ({count})"
 #: src/features/agent-hub/components/mcp-table.tsx:59
 #: src/features/bots/components/part-choice.tsx:54
 #: src/features/shortcuts/constants.ts:112
-#: src/features/sidebar/components/row-board-editor.tsx:417
+#: src/features/sidebar/components/row-board-editor.tsx:433
 msgid "Hide"
 msgstr "Ausblenden"
 
@@ -11091,7 +11094,7 @@ msgid "Implementing"
 msgstr "In Arbeit"
 
 #: src/features/schedules/components/import-dialog.tsx:115
-#: src/features/settings/components/settings-file-row.tsx:141
+#: src/features/settings/components/settings-file-row.tsx:145
 msgid "Import"
 msgstr "Importieren"
 
@@ -11116,11 +11119,11 @@ msgid "Import from Claude desktop…"
 msgstr "Aus Claude Desktop importieren…"
 
 #: src/features/settings/components/settings-file-row.tsx:46
-#: src/features/settings/components/settings-file-row.tsx:113
+#: src/features/settings/components/settings-file-row.tsx:117
 msgid "Import settings"
 msgstr "Einstellungen importieren"
 
-#: src/features/settings/components/settings-file-row.tsx:88
+#: src/features/settings/components/settings-file-row.tsx:92
 msgid "Import settings…"
 msgstr "Importieren…"
 
@@ -12601,7 +12604,7 @@ msgstr "Weggelassen"
 msgid "Left out because you have not approved it yet: {proposed}"
 msgstr "Nicht dabei, weil du es noch nicht genehmigt hast: {proposed}"
 
-#: src/features/settings/components/settings-file-row.tsx:132
+#: src/features/settings/components/settings-file-row.tsx:136
 msgid "Left out, because this version cannot read them or they belong to one computer: {skipped}"
 msgstr "Ausgelassen, weil diese Version sie nicht lesen kann oder sie zu einem Computer gehören: {skipped}"
 
@@ -13711,6 +13714,7 @@ msgstr "mood/faster-parse sieht vollständig aus: 6 Commits, alle in src/parse. 
 #: src/features/memory/components/note-menu.tsx:80
 #: src/features/schedules/components/schedules-header.tsx:68
 #: src/features/schedules/components/schedules-header.tsx:70
+#: src/features/settings/value-text.ts:162
 #: src/features/sidebar/components/rail-nav.tsx:370
 #: src/features/sidebar/components/rail-nav.tsx:374
 #: src/features/sidebar/components/rail-nav.tsx:384
@@ -13880,7 +13884,7 @@ msgstr "Verlege diese Arbeit in einen eigenen Worktree: [Arbeit beschreiben]\n"
 #: src/features/jobs/components/job-menu.tsx:128
 #: src/features/memory/components/note-menu.tsx:51
 #: src/features/memory/components/note-menu.tsx:89
-#: src/features/sidebar/components/row-board-editor.tsx:397
+#: src/features/sidebar/components/row-board-editor.tsx:413
 msgid "Move to"
 msgstr "Verschieben nach"
 
@@ -14813,7 +14817,7 @@ msgstr "kein Projekt"
 #: src/features/settings/components/archive-section.tsx:35
 #: src/features/settings/components/archive-section.tsx:107
 #: src/features/settings/components/new-thread-project-select.tsx:41
-#: src/features/settings/value-text.ts:98
+#: src/features/settings/value-text.ts:109
 #: src/features/sidebar/components/project-filter.tsx:72
 #: src/features/sidebar/components/project-filter.tsx:119
 #: src/features/sidebar/components/project-header.tsx:53
@@ -15063,6 +15067,11 @@ msgstr "keine"
 #: src/features/notifications/constants.ts:5
 #: src/features/schedules/components/run-options.tsx:92
 #: src/features/schedules/proposals.ts:103
+#: src/features/settings/value-text.ts:143
+#: src/features/settings/value-text.ts:170
+#: src/features/settings/value-text.ts:173
+#: src/features/settings/value-text.ts:175
+#: src/features/settings/value-text.ts:177
 msgid "None"
 msgstr "Keine"
 
@@ -15286,7 +15295,7 @@ msgstr "Nicht geheim: in der Einstellungsdatei gespeichert"
 msgid "not sent to the agent yet"
 msgstr "noch nicht an den Agenten gesendet"
 
-#: src/features/settings/value-text.ts:124
+#: src/features/settings/value-text.ts:203
 #: src/features/shortcuts/components/keybinding-row.tsx:134
 msgid "Not set"
 msgstr "Nicht gesetzt"
@@ -15376,7 +15385,7 @@ msgstr "Nichts in diesem Thread enthält diese Wörter."
 msgid "Nothing is ever pushed by itself, whatever you pick."
 msgstr "Gepusht wird nie von selbst, egal was du wählst."
 
-#: src/features/sidebar/components/row-board-editor.tsx:259
+#: src/features/sidebar/components/row-board-editor.tsx:275
 msgid "Nothing is hidden"
 msgstr "Nichts ist ausgeblendet"
 
@@ -15484,7 +15493,7 @@ msgstr "In {target} wurde nichts gemergt: Mood Code wurde mittendrin beendet. Ei
 msgid "Nothing was merged into {target}: Mood Code was closed halfway. These files in your checkout were changed since or could not be put back, so they stay as they are: {paths}"
 msgstr "In {target} wurde nichts gemergt: Mood Code wurde mittendrin beendet. Diese Dateien in deinem Checkout wurden seitdem geändert oder ließen sich nicht zurücksetzen und bleiben, wie sie sind: {paths}"
 
-#: src/features/settings/components/settings-file-row.tsx:117
+#: src/features/settings/components/settings-file-row.tsx:121
 msgid "Nothing would change: you already use the settings in this file."
 msgstr "Nichts würde sich ändern: Du verwendest die Einstellungen dieser Datei bereits."
 
@@ -15557,7 +15566,7 @@ msgstr "Des Nutzungsfensters eines Accounts. Laufende Turns gehen zu Ende, der R
 #: src/features/bots/components/home-side.tsx:43
 #: src/features/settings/constants.ts:261
 #: src/features/settings/constants.ts:314
-#: src/features/settings/value-text.ts:103
+#: src/features/settings/value-text.ts:185
 msgid "Off"
 msgstr "Aus"
 
@@ -15606,7 +15615,7 @@ msgid "Ollama was not found and no server answers at {baseUrl}. Install it, or d
 msgstr "Ollama wurde nicht gefunden, und unter {baseUrl} antwortet kein Server. Installiere es oder lade die App von ollama.com."
 
 #: src/features/settings/constants.ts:313
-#: src/features/settings/value-text.ts:103
+#: src/features/settings/value-text.ts:185
 msgid "On"
 msgstr "An"
 
@@ -15741,7 +15750,7 @@ msgstr "Eine Mail bittet in Toms Namen um ein neues Bankkonto. Sie kam nicht von
 msgid "One NAME=value per line. To keep a value in the keychain instead, add it as a secret on the agent’s page afterwards."
 msgstr "Ein NAME=Wert pro Zeile. Um einen Wert stattdessen im Schlüsselbund zu speichern, füge ihn danach auf der Seite des Agenten als Geheimnis hinzu."
 
-#: src/features/settings/value-text.ts:98
+#: src/features/settings/value-text.ts:109
 msgid "One project"
 msgstr "Ein Projekt"
 
@@ -16261,7 +16270,7 @@ msgstr "Optional"
 msgid "Options"
 msgstr "Optionen"
 
-#: src/features/sidebar/components/row-board-editor.tsx:380
+#: src/features/sidebar/components/row-board-editor.tsx:396
 msgid "Options of {name}"
 msgstr "Optionen für {name}"
 
@@ -17927,7 +17936,7 @@ msgstr "Remote-Link"
 #: src/features/settings/components/provider-env.tsx:150
 #: src/features/settings/components/voice-models-card.tsx:140
 #: src/features/sidebar/components/project-filter.tsx:251
-#: src/features/sidebar/components/row-board-editor.tsx:417
+#: src/features/sidebar/components/row-board-editor.tsx:433
 #: src/features/threads/components/prompt-queue.tsx:180
 #: src/features/user-plugins/components/plugin-notices.tsx:170
 #: src/features/workspace/components/remove-project-dialog.tsx:53
@@ -19011,7 +19020,7 @@ msgid "RV"
 msgstr "RV"
 
 #: src/features/settings/components/font-picker.tsx:54
-#: src/features/settings/value-text.ts:122
+#: src/features/settings/value-text.ts:201
 msgid "Same as code"
 msgstr "Wie Code"
 
@@ -19023,6 +19032,7 @@ msgstr "Wie die Code-Schrift, bis du eine andere wählst."
 msgid "Same files as other jobs"
 msgstr "Gleiche Dateien wie andere Jobs"
 
+#: src/features/settings/value-text.ts:139
 #: src/features/sidebar/components/thread-rows-dialog.tsx:103
 msgid "Same height for every row"
 msgstr "Gleiche Höhe für alle Zeilen"
@@ -19208,6 +19218,7 @@ msgstr "Skript"
 #: src/features/menu-bar/constants.ts:114
 #: src/features/right-sidebar/constants.ts:12
 #: src/features/settings/components/project-page.tsx:265
+#: src/features/settings/value-text.ts:116
 #: src/features/shortcuts/constants.ts:22
 msgid "Scripts"
 msgstr "Skripte"
@@ -19253,6 +19264,7 @@ msgstr "Verlauf"
 #: src/features/right-sidebar/constants.ts:10
 #: src/features/schedules/components/schedules-sidebar.tsx:93
 #: src/features/search/components/search-tab.tsx:73
+#: src/features/settings/value-text.ts:114
 #: src/features/sidebar/components/rail.tsx:107
 #: src/routes/settings.tsx:70
 msgid "Search"
@@ -19739,11 +19751,11 @@ msgstr "Die Einstellungen erlauben andere Anbieter"
 msgid "Settings exported"
 msgstr "Einstellungen exportiert"
 
-#: src/features/settings/components/settings-file-row.tsx:69
+#: src/features/settings/components/settings-file-row.tsx:73
 msgid "Settings file"
 msgstr "Einstellungsdatei"
 
-#: src/features/settings/components/settings-file-row.tsx:104
+#: src/features/settings/components/settings-file-row.tsx:108
 msgid "Settings imported"
 msgstr "Einstellungen importiert"
 
@@ -20578,7 +20590,7 @@ msgstr "Source-Control-Anbieter"
 msgid "Source control settings"
 msgstr "Einstellungen für Versionsverwaltung"
 
-#: src/features/sidebar/components/row-board-editor.tsx:272
+#: src/features/sidebar/components/row-board-editor.tsx:288
 msgid "Space"
 msgstr "Abstand"
 
@@ -22839,6 +22851,10 @@ msgstr "Heute Abend"
 msgid "This file changed on disk while you were editing it."
 msgstr "Diese Datei wurde auf der Festplatte geändert, während du sie bearbeitet hast."
 
+#: src/features/settings/components/settings-file-row.tsx:54
+msgid "This file is from a newer version of Mood Code. Update Mood Code, then import it."
+msgstr "Diese Datei stammt aus einer neueren Version von Mood Code. Aktualisiere Mood Code und importiere sie dann."
+
 #: src/features/git/components/changes-list.tsx:96
 msgid "This file is new, so discarding deletes it. This cannot be undone."
 msgstr "Diese Datei ist neu, daher wird sie beim Verwerfen gelöscht. Das lässt sich nicht rückgängig machen."
@@ -22864,7 +22880,7 @@ msgstr "Dieser Hook ist ein Manifest mit Handler; bearbeite ihn als Text."
 msgid "This is everything in the file."
 msgstr "Das ist alles, was in der Datei steht."
 
-#: src/features/settings/components/settings-file-row.tsx:52
+#: src/features/settings/components/settings-file-row.tsx:55
 msgid "This is not a Mood Code settings file"
 msgstr "Das ist keine Einstellungsdatei von Mood Code"
 
@@ -25424,8 +25440,7 @@ msgstr "Deine Nachrichten"
 msgid "Your old state could not be copied before this update, so changes are not saved yet. Mood Code tries again with every change. {reason}"
 msgstr "Dein alter Stand konnte vor diesem Update nicht kopiert werden, deshalb werden Änderungen noch nicht gespeichert. Mood Code versucht es bei jeder Änderung erneut. {reason}"
 
-#: src/features/settings/value-text.ts:108
-#: src/features/settings/value-text.ts:110
+#: src/features/settings/value-text.ts:189
 msgid "Your own"
 msgstr "Eigene"
 

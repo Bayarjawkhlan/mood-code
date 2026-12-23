@@ -49,7 +49,11 @@ const pickSettings = async (): Promise<ReadFile | null> => {
     if (typeof path !== 'string') return null
     const file = readSettingsFile(await ipc.readFile(path), useSettings.getState())
     if (file.kind === 'read') return file
-    toast.error(t`This is not a Mood Code settings file`)
+    toast.error(
+      file.kind === 'newer'
+        ? t`This file is from a newer version of Mood Code. Update Mood Code, then import it.`
+        : t`This is not a Mood Code settings file`
+    )
   } catch (error) {
     toast.error(t`Could not read the file`, { description: reasonOf(error) })
   }
@@ -68,7 +72,7 @@ export const SettingsFileRow = () => {
         id='settings-file'
         title={t`Settings file`}
         stacked
-        description={t`A readable file with the settings you changed, for another computer. Accounts, folders and device names are left out.`}
+        description={t`A readable file with the settings you changed, for another computer. Accounts, folders, device names, your commit message style and your branch prefix are left out.`}
       >
         <div id='settings-file' role='group' aria-labelledby='settings-file-label' className='flex gap-2'>
           <Button

@@ -55,6 +55,8 @@ change it.
 **Reviewer**: the agent that reads a handed-in change and cannot write. It is another provider than the builder's when
 there is one.
 
+**Landing branch**: a local branch that collects the finished jobs of one project and night, until the user merges it.
+
 **Break down**: turning a goal into a draft list of jobs, written by an agent that can only read.
 
 **Thread**: one conversation with one provider, shown as a row under its project in the **rail**. It belongs to a project or is a

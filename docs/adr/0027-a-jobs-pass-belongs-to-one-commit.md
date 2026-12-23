@@ -41,8 +41,9 @@ machines that have seen it, so it stays with the owner.
   goes to Needs you. A job that changes dependencies needs an install step in the check command.
 - Merges wait while the owner's checkout has changes, a rebase in progress or an agent at work.
 - Merging needs Git 2.38 or later.
-- The push rule covers Mood Code's own code. An agent with full access can still run `git push` in its shell. Its prompt
-  forbids that, and a prompt is not a boundary.
+- The push rule covers Mood Code's own code. In the shell of a job's agent, Git is set up so that a push over a network
+  goes nowhere, but an agent with full access can undo that or use another program such as `gh`, and OpenCode shares one
+  process between threads and does not get it. Only a lower access level is a boundary.
 
 ## Alternatives
 

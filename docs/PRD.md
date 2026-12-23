@@ -581,7 +581,7 @@ Chromium runtimes. One Tauri app cuts that memory.
     shows what will happen, always with the access level and the check command, at any access level.
   - **Limits**: 100 automations, 60 runs started per hour together (later ones wait), 30 web calls per hour each.
     Claude desktop scheduled tasks and imported files arrive paused.
-- **Jobs** (spec `_root/0090`, parts A and B): a board of coding work that agents do, with one thread and one worktree per job.
+- **Jobs** (spec `_root/0090`): a board of coding work that agents do, with one thread and one worktree per job.
   - **Page** (⌥⌘9): the columns **Pending**, **Waiting** (Needs you, the waves, Planned, Paused), **Implementing** and
     **Done** (To review, Finished), or the same as a list; search, a project filter and the counts. A card moves by
     mouse, from its menu, or with the keyboard (Space picks it up, the arrows move it, Space drops it, Escape puts it
@@ -626,6 +626,30 @@ Chromium runtimes. One Tauri app cuts that memory.
   - **Break down…**: an agent that can only read turns a goal or a list into jobs with waves, done-when points and the
     files each will touch. They are a draft to edit; nothing is on the board before the user adds it.
   - **Overlaps**: a card names the other queued or running jobs that will change, or have changed, the same files.
+  - **Landing**, per project, on a bar above the board: ask before merging (default), collect finished jobs on a landing
+    branch (`<prefix>landing/<date>`) that the user merges as one, or merge by itself what is low risk. A rule lands only
+    a commit that passed the check and the review, never a job someone else asked for or one that changed what its check
+    depends on. Low risk is decided by fixed rules (size, deletions, dependencies, CI, sign-in, secrets, agent rules and
+    more), and the card names the one that held a job back. Landing branches and merges stay on this Mac.
+  - **Merging**: the dialog says how far the branch is behind and whether it conflicts. Mood Code merges the target into
+    the job's branch, checks that result again and then moves the target. It leaves a checkout with changes alone and
+    says what is in the way. Merge all ready goes one by one and stops at the first problem. Undo works until something is
+    pushed or newer work stands on it. A conflict goes to the agent with one click, by a rule once by itself.
+  - **In Done**: the job's change file by file with notes on its lines, commits, sub-threads, previews and follow-ups that
+    become jobs. Merge, Finish, Ask for changes, Throw away, and a Git menu to commit, push and open the pull request,
+    which names the issue the job came from. A branch goes only when the user ticks it. Git in the shell of a job's agent
+    cannot push over a network (not with OpenCode).
+  - **Limits**: time (3 hours by default), tokens and cost per job. At one of them the agent stops, its work is kept and
+    the job needs the user. The factory starts nothing new on an account that has used 85 % of its usage window
+    (adjustable) and goes on after the reset.
+  - **While you were away**: after an hour without a hand on the jobs page it opens with what is ready, what needs the
+    user, what it cost, why jobs stopped, what was merged and what to do next. When two or more jobs ran and none is left
+    to run, a notification says the same.
+  - **Keep awake**: a switch in the header, the same setting as in the activity monitor. It also holds the Mac awake for
+    jobs planned within 12 hours, and the header says when the Mac runs on battery.
+  - **How the jobs went**: finished per week, the share that passed first time, time and cost, by recipe and agent.
+  - **From issues**: pick issues in the Issues dialog, or from the board's menu, to add them as jobs. The automation
+    template **Fill the board from new issues** has an agent write them.
   - Without Git a job works in the project folder, one at a time. **Show every thread** also lists threads that are not
     jobs.
 - **Terminal**: PTY tabs per project, numbered Terminal 1, 2, 3 within the project and renumbered as tabs close;

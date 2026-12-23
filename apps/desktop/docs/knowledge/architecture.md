@@ -86,4 +86,6 @@ with the window's own `listen`), `open-settings`, `state-sync`, `quit-requested`
   attributes and index an agent left can't hide anything, and `jobs/clean.rs` makes the copy the check and the reviewer
   get. Never run a check that counts in the agent's folder. Reviewers and planners are hidden threads with `helper` set: they open read only in
   Rust (`SessionOptions::locked`), work in a scratch folder and get one tool. Check commands run in `src-tauri/src/jobs/`.
+  Finished jobs are merged one at a time per project by `landing.ts`, which writes each step down before taking it;
+  `jobs/land.rs` does the Git side and moves branches only by compare-and-swap (`docs/adr/0027`).
 - **Phone server**: off until turned on in Settings → Devices ([phone remote](../rules/rust/remote.md)).

@@ -1,31 +1,61 @@
 import { msg, t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { registerCommands } from '@/features/shortcuts/store'
+import { copyToClipboard } from '@/features/sidebar/utils'
 
 const MAX_UNDOS = 20
 const TOAST_MS = 15_000
 
-type Undo = () => Promise<void>
+// Answers whether everything is back. If not, it stays and can be tried again.
+type Undo = () => Promise<boolean>
 
-const undos: Array<Undo> = []
+type Entry = { undo: Undo; isRefused: boolean; isRunning: boolean }
 
-const run = async (undo: Undo) => {
-  const at = undos.indexOf(undo)
-  if (at === -1) return
-  undos.splice(at, 1)
+const entries: Array<Entry> = []
+
+const run = async (entry: Entry) => {
+  if (entry.isRunning || !entries.includes(entry)) return
+  entry.isRunning = true
   try {
-    await undo()
+    entry.isRefused = !(await entry.undo())
+    if (!entry.isRefused) entries.splice(entries.indexOf(entry), 1)
   } catch (error) {
-    // Nothing was put back, so it can be tried again.
-    undos.push(undo)
+    entry.isRefused = true
     toast.error(t`Could not undo`, { description: error instanceof Error ? error.message : String(error) })
+  } finally {
+    entry.isRunning = false
   }
 }
 
 export const offerUndo = (message: string, undo: Undo) => {
-  undos.push(undo)
-  if (undos.length > MAX_UNDOS) undos.shift()
-  toast.success(message, { duration: TOAST_MS, action: { label: t`Undo`, onClick: () => void run(undo) } })
+  const entry = { undo, isRefused: false, isRunning: false }
+  entries.push(entry)
+  if (entries.length > MAX_UNDOS) entries.shift()
+  toast.success(message, {
+    description: t`Undo works until this window closes.`,
+    duration: TOAST_MS,
+    action: { label: t`Undo`, onClick: () => void run(entry) }
+  })
+}
+
+// One that was refused lets the ones before it through first.
+export const undoLast = async () => {
+  const last = entries.findLast(({ isRefused }) => !isRefused) ?? entries.at(-1)
+  if (last) await run(last)
+  else toast.info(t`There is no discarded change to undo in this window.`)
+}
+
+// Says that nothing was put back. The person still gets the text, to put it back by hand.
+export const sayRefused = (message: string, text: string | null) => {
+  toast.info(message, {
+    duration: TOAST_MS,
+    ...(text !== null && {
+      action: {
+        label: t`Copy the old text`,
+        onClick: () => void copyToClipboard(text, t`Old text`)
+      }
+    })
+  })
 }
 
 registerCommands([
@@ -35,10 +65,6 @@ registerCommands([
     category: 'Editor',
     defaultKeys: null,
     when: 'always',
-    run: () => {
-      const last = undos.at(-1)
-      if (last) void run(last)
-      else toast.info(t`Nothing was discarded since the app started.`)
-    }
+    run: () => void undoLast()
   }
 ])

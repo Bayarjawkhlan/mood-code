@@ -21,7 +21,7 @@ import type {
 } from '@/lib/ipc'
 import { useGit } from './store'
 import type { ChangeGroup, ChangedFile, CommitPlan, GitAction, GitChange } from './types'
-import { offerUndo } from './undo'
+import { offerUndo, sayRefused } from './undo'
 
 export const gitChange = (code: string): GitChange => {
   if (code === '??') return 'untracked'
@@ -143,20 +143,26 @@ export const stagePaths = (root: string, paths: Array<string>) =>
 export const unstagePaths = (root: string, paths: Array<string>) =>
   runFileAction(root, t`Could not unstage`, () => ipc.gitUnstage(root, paths))
 
-const undoDiscard = async (root: string, items: Array<GitDiscarded>) => {
-  const left = await ipc.gitDiscardUndo(root, items)
-  if (left.length > 0) {
-    const names = left.join(', ')
-    toast.info(t`Not undone, because the file changed since: ${names}`)
+// Only the files that were left alone are tried again.
+const undoOf = (root: string, items: Array<GitDiscarded>) => {
+  let waiting = items
+  return async () => {
+    const left = await ipc.gitDiscardUndo(root, waiting)
+    waiting = waiting.filter(({ path }) => left.some((file) => file.path === path))
+    refreshAll(root)
+    if (left.length === 0) return true
+    const names = left.map(({ path }) => path).join(', ')
+    const texts = left.flatMap(({ text }) => (text === null ? [] : [text]))
+    sayRefused(t`Not undone, because the file changed since: ${names}`, texts.length > 0 ? texts.join('\n') : null)
+    return false
   }
-  refreshAll(root)
 }
 
 export const discardPaths = (root: string, paths: Array<string>) =>
   runFileAction(root, t`Could not discard changes`, async () => {
     const items = await ipc.gitDiscard(root, paths)
     const name = paths[0]?.split('/').pop() ?? ''
-    if (items.length > 0) offerUndo(t`Discarded the changes to ${name}`, () => undoDiscard(root, items))
+    if (items.length > 0) offerUndo(t`Discarded the changes to ${name}`, undoOf(root, items))
   })
 
 type Step = (text: string) => void

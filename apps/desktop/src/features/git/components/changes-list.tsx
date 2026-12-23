@@ -93,8 +93,8 @@ export const ChangesList = ({ root }: { root: string }) => {
             <AlertDialogTitle>{t`Discard changes to ${discardName}?`}</AlertDialogTitle>
             <AlertDialogDescription>
               {discarding?.change === 'untracked'
-                ? t`This file is new, so discarding deletes it. You can undo that right after.`
-                : t`Its unstaged changes are taken out. You can undo that right after.`}
+                ? t`This file is new, so discarding deletes it. Undo brings it back until this window closes, not later.`
+                : t`Its unstaged changes are taken out. Undo brings them back until this window closes, not later.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

@@ -3286,7 +3286,7 @@ msgstr "A gardener with small scissors and a lot of patience."
 msgid "A gentle cleaner that checks every pocket before the wash."
 msgstr "A gentle cleaner that checks every pocket before the wash."
 
-#: src/features/git-editor/actions.ts:38
+#: src/features/git-editor/actions.ts:39
 msgid "A Git filter such as Git LFS stores this file in another form. Stage it as a whole in the Git tab."
 msgstr "A Git filter such as Git LFS stores this file in another form. Stage it as a whole in the Git tab."
 
@@ -4453,11 +4453,11 @@ msgstr "Always let me edit the commit message first"
 msgid "Amend last commit"
 msgstr "Amend last commit"
 
-#: src/features/git/utils.ts:365
+#: src/features/git/utils.ts:371
 msgid "Amended {hash}"
 msgstr "Amended {hash}"
 
-#: src/features/git/utils.ts:362
+#: src/features/git/utils.ts:368
 msgid "Amending…"
 msgstr "Amending…"
 
@@ -6888,7 +6888,7 @@ msgstr "Commit of the current line"
 msgid "Commit of This Line"
 msgstr "Commit of This Line"
 
-#: src/features/git/utils.ts:402
+#: src/features/git/utils.ts:408
 msgid "Commit or stash the changes in this folder before it switches to {branch}"
 msgstr "Commit or stash the changes in this folder before it switches to {branch}"
 
@@ -6926,20 +6926,20 @@ msgstr "Commits of this file"
 msgid "Commits, branches, diffs and “Restore files” are off until git is installed."
 msgstr "Commits, branches, diffs and “Restore files” are off until git is installed."
 
-#: src/features/git/utils.ts:287
+#: src/features/git/utils.ts:293
 msgid "Committed {hash}"
 msgstr "Committed {hash}"
 
-#: src/features/git/utils.ts:258
+#: src/features/git/utils.ts:264
 msgid "Committed {hash} and pushed to {target}"
 msgstr "Committed {hash} and pushed to {target}"
 
-#: src/features/git/utils.ts:254
+#: src/features/git/utils.ts:260
 msgid "Committed {hash}, but the push failed: {reason}"
 msgstr "Committed {hash}, but the push failed: {reason}"
 
 #: src/features/git/components/commit-box.tsx:55
-#: src/features/git/utils.ts:283
+#: src/features/git/utils.ts:289
 msgid "Committing…"
 msgstr "Committing…"
 
@@ -6960,7 +6960,7 @@ msgstr "Compare {name} with a branch, commit or file"
 msgid "Compare {name} with…"
 msgstr "Compare {name} with…"
 
-#: src/features/git-editor/commands.ts:179
+#: src/features/git-editor/commands.ts:194
 msgid "Compare the file with a branch, a commit or another file"
 msgstr "Compare the file with a branch, a commit or another file"
 
@@ -7037,15 +7037,15 @@ msgstr "Confirmations, quitting and sleep."
 msgid "Conflict {number} of {count}"
 msgstr "Conflict {number} of {count}"
 
-#: src/features/git-editor/commands.ts:199
+#: src/features/git-editor/commands.ts:214
 msgid "Conflict: keep both"
 msgstr "Conflict: keep both"
 
-#: src/features/git-editor/commands.ts:187
+#: src/features/git-editor/commands.ts:202
 msgid "Conflict: keep ours"
 msgstr "Conflict: keep ours"
 
-#: src/features/git-editor/commands.ts:193
+#: src/features/git-editor/commands.ts:208
 msgid "Conflict: keep theirs"
 msgstr "Conflict: keep theirs"
 
@@ -7344,6 +7344,10 @@ msgstr "Copy the commit"
 msgid "Copy the hash of commit {short}"
 msgstr "Copy the hash of commit {short}"
 
+#: src/features/git/undo.ts:54
+msgid "Copy the old text"
+msgstr "Copy the old text"
+
 #: src/features/schedules/components/web-call-fields.tsx:85
 msgid "Copy the token"
 msgstr "Copy the token"
@@ -7577,7 +7581,7 @@ msgstr "Could not delete the trigger"
 msgid "Could not delete the worktree"
 msgstr "Could not delete the worktree"
 
-#: src/features/git/utils.ts:156
+#: src/features/git/utils.ts:162
 msgid "Could not discard changes"
 msgstr "Could not discard changes"
 
@@ -7812,7 +7816,7 @@ msgid "Could not read the usage logs"
 msgstr "Could not read the usage logs"
 
 #: src/features/git-editor/blame-gutter.ts:122
-#: src/features/git-editor/commands.ts:116
+#: src/features/git-editor/commands.ts:127
 msgid "Could not read who changed this file: {reason}"
 msgstr "Could not read who changed this file: {reason}"
 
@@ -7966,7 +7970,7 @@ msgstr "Could not shut down {name}"
 msgid "Could not snapshot the files before this prompt"
 msgstr "Could not snapshot the files before this prompt"
 
-#: src/features/git-editor/actions.ts:104
+#: src/features/git-editor/actions.ts:105
 #: src/features/git-editor/solving.ts:105
 #: src/features/git/utils.ts:141
 msgid "Could not stage"
@@ -8046,7 +8050,7 @@ msgstr "Could not turn the trigger off"
 msgid "Could not turn the trigger on"
 msgstr "Could not turn the trigger on"
 
-#: src/features/git/undo.ts:21
+#: src/features/git/undo.ts:24
 msgid "Could not undo"
 msgstr "Could not undo"
 
@@ -8061,7 +8065,7 @@ msgstr "Could not undo the save of {name}: {reason}"
 msgid "Could not undo: {reason}"
 msgstr "Could not undo: {reason}"
 
-#: src/features/git-editor/actions.ts:104
+#: src/features/git-editor/actions.ts:105
 #: src/features/git/utils.ts:144
 msgid "Could not unstage"
 msgstr "Could not unstage"
@@ -8217,7 +8221,7 @@ msgstr "Create…"
 msgid "Created"
 msgstr "Created"
 
-#: src/features/git/utils.ts:413
+#: src/features/git/utils.ts:419
 msgid "Created and switched to {name}"
 msgstr "Created and switched to {name}"
 
@@ -8230,7 +8234,7 @@ msgstr "Created by me"
 msgid "Creating a code…"
 msgstr "Creating a code…"
 
-#: src/features/git/utils.ts:312
+#: src/features/git/utils.ts:318
 msgid "Creating branch…"
 msgstr "Creating branch…"
 
@@ -8921,7 +8925,7 @@ msgstr "Disabled"
 #: src/features/agent-hub/components/leave-dialog.tsx:50
 #: src/features/bots/components/discard-dialog.tsx:31
 #: src/features/bots/components/trigger-editor.tsx:365
-#: src/features/git-editor/diff-actions.ts:117
+#: src/features/git-editor/diff-actions.ts:124
 #: src/features/git/components/changes-list.tsx:106
 #: src/features/review-notes/components/review-bar.tsx:179
 #: src/features/schedules/components/proposal-card.tsx:31
@@ -8947,7 +8951,7 @@ msgstr "Discard changes to {discardName}?"
 msgid "Discard changes to {name}"
 msgstr "Discard changes to {name}"
 
-#: src/features/git-editor/diff-actions.ts:117
+#: src/features/git-editor/diff-actions.ts:124
 msgid "Discard lines"
 msgstr "Discard lines"
 
@@ -8960,7 +8964,7 @@ msgstr "Discard the change or the selected lines"
 msgid "Discard your changes to {name}?"
 msgstr "Discard your changes to {name}?"
 
-#: src/features/git/utils.ts:159
+#: src/features/git/utils.ts:165
 msgid "Discarded the changes to {name}"
 msgstr "Discarded the changes to {name}"
 
@@ -10826,7 +10830,7 @@ msgstr "Git {version} is ready"
 msgid "git blame author annotate"
 msgstr "git blame author annotate"
 
-#: src/features/git-editor/actions.ts:48
+#: src/features/git-editor/actions.ts:49
 msgid "Git changed meanwhile, so nothing was done. Look at the change and try again."
 msgstr "Git changed meanwhile, so nothing was done. Look at the change and try again."
 
@@ -10838,7 +10842,7 @@ msgstr "Git could not read its change: {text}"
 msgid "Git could not read the project folder: {problem}"
 msgstr "Git could not read the project folder: {problem}"
 
-#: src/features/git-editor/actions.ts:50
+#: src/features/git-editor/actions.ts:51
 msgid "Git could not read this file."
 msgstr "Git could not read this file."
 
@@ -11125,19 +11129,19 @@ msgstr "Go to Symbol in Project…"
 msgid "Go to the breadcrumbs"
 msgstr "Go to the breadcrumbs"
 
-#: src/features/git-editor/commands.ts:165
+#: src/features/git-editor/commands.ts:180
 msgid "Go to the next change"
 msgstr "Go to the next change"
 
-#: src/features/git-editor/commands.ts:183
+#: src/features/git-editor/commands.ts:198
 msgid "Go to the next conflict"
 msgstr "Go to the next conflict"
 
-#: src/features/git-editor/commands.ts:166
+#: src/features/git-editor/commands.ts:181
 msgid "Go to the previous change"
 msgstr "Go to the previous change"
 
-#: src/features/git-editor/commands.ts:184
+#: src/features/git-editor/commands.ts:199
 msgid "Go to the previous conflict"
 msgstr "Go to the previous conflict"
 
@@ -12243,7 +12247,7 @@ msgstr "Initialize one to track changes, commit and push from here."
 msgid "Initialize repository"
 msgstr "Initialize repository"
 
-#: src/features/git/utils.ts:374
+#: src/features/git/utils.ts:380
 msgid "Initialized a git repository"
 msgstr "Initialized a git repository"
 
@@ -13015,8 +13019,8 @@ msgid "Its time has passed. Edit it to pick another."
 msgstr "Its time has passed. Edit it to pick another."
 
 #: src/features/git/components/changes-list.tsx:97
-msgid "Its unstaged changes are taken out. You can undo that right after."
-msgstr "Its unstaged changes are taken out. You can undo that right after."
+msgid "Its unstaged changes are taken out. Undo brings them back until this window closes, not later."
+msgstr "Its unstaged changes are taken out. Undo brings them back until this window closes, not later."
 
 #: src/features/jobs/labels.ts:122
 msgid "Its work could not be committed: a hook of the repository failed"
@@ -16477,11 +16481,11 @@ msgstr "not text"
 msgid "Not text"
 msgstr "Not text"
 
-#: src/features/git/utils.ts:150
+#: src/features/git/utils.ts:156
 msgid "Not undone, because the file changed since: {names}"
 msgstr "Not undone, because the file changed since: {names}"
 
-#: src/features/git-editor/actions.ts:117
+#: src/features/git-editor/actions.ts:119
 msgid "Not undone: those lines in {name} changed since. Nothing was touched."
 msgstr "Not undone: those lines in {name} changed since. Nothing was touched."
 
@@ -16536,11 +16540,11 @@ msgstr "Nothing"
 msgid "Nothing by itself. You bring it a discussion or an idea"
 msgstr "Nothing by itself. You bring it a discussion or an idea"
 
-#: src/features/git-editor/commands.ts:82
+#: src/features/git-editor/commands.ts:93
 msgid "Nothing changed here since the last commit"
 msgstr "Nothing changed here since the last commit"
 
-#: src/features/git-editor/commands.ts:57
+#: src/features/git-editor/commands.ts:69
 msgid "Nothing changed since the last commit"
 msgstr "Nothing changed since the last commit"
 
@@ -16640,7 +16644,7 @@ msgstr "Nothing runs from here."
 msgid "Nothing starts it on its own yet, so it runs only when you press Run now."
 msgstr "Nothing starts it on its own yet, so it runs only when you press Run now."
 
-#: src/features/git/utils.ts:359
+#: src/features/git/utils.ts:365
 msgid "Nothing to amend"
 msgstr "Nothing to amend"
 
@@ -16652,7 +16656,7 @@ msgstr "Nothing to change."
 msgid "Nothing to change. Everything is already in place."
 msgstr "Nothing to change. Everything is already in place."
 
-#: src/features/git/utils.ts:299
+#: src/features/git/utils.ts:305
 msgid "Nothing to commit"
 msgstr "Nothing to commit"
 
@@ -16671,10 +16675,6 @@ msgstr "Nothing to fix."
 #: src/features/schedules/components/automation-proposal-card.tsx:106
 msgid "Nothing was changed. Ask the agent again if you still want it."
 msgstr "Nothing was changed. Ask the agent again if you still want it."
-
-#: src/features/git/undo.ts:41
-msgid "Nothing was discarded since the app started."
-msgstr "Nothing was discarded since the app started."
 
 #: src/features/jobs/labels.ts:277
 msgid "Nothing was merged into {target}: Mood Code was closed before it was done"
@@ -16794,6 +16794,10 @@ msgstr "Offline"
 #: src/features/agent-hub/components/mcp-table.tsx:24
 msgid "ok"
 msgstr "ok"
+
+#: src/features/git/undo.ts:55
+msgid "Old text"
+msgstr "Old text"
 
 #: src/features/issues/constants.ts:10
 msgid "Oldest"
@@ -17095,7 +17099,7 @@ msgstr "Only you can merge “{title}”, so wave {wave} waits for you."
 #: src/features/activity/components/activity-list.tsx:149
 #: src/features/agent-hub/components/hub-sidebar.tsx:144
 #: src/features/bots/components/bot-chat.tsx:151
-#: src/features/git/utils.ts:278
+#: src/features/git/utils.ts:284
 #: src/features/jobs/at-rest.ts:39
 #: src/features/jobs/breakdown.ts:83
 #: src/features/jobs/components/job-menu.tsx:53
@@ -17433,7 +17437,7 @@ msgstr "Open worktree in Finder"
 msgid "Opening {name}…"
 msgstr "Opening {name}…"
 
-#: src/features/git/utils.ts:263
+#: src/features/git/utils.ts:269
 msgid "Opening pull request…"
 msgstr "Opening pull request…"
 
@@ -18572,7 +18576,7 @@ msgstr "Pull request closed"
 msgid "Pull request closed without merging"
 msgstr "Pull request closed without merging"
 
-#: src/features/git/utils.ts:276
+#: src/features/git/utils.ts:282
 msgid "Pull request created"
 msgstr "Pull request created"
 
@@ -18582,7 +18586,7 @@ msgid "Pull request merged"
 msgstr "Pull request merged"
 
 #: src/features/bots/constants.ts:165
-#: src/features/git/utils.ts:273
+#: src/features/git/utils.ts:279
 #: src/features/schedules/constants.ts:44
 msgid "Pull request opened"
 msgstr "Pull request opened"
@@ -18678,15 +18682,15 @@ msgstr "Push apart"
 msgid "Push the branch"
 msgstr "Push the branch"
 
-#: src/features/git/utils.ts:258
+#: src/features/git/utils.ts:264
 msgid "Pushed to {target}"
 msgstr "Pushed to {target}"
 
-#: src/features/git/utils.ts:269
+#: src/features/git/utils.ts:275
 msgid "Pushed to {target}, but gh could not open the pull request: {reason}"
 msgstr "Pushed to {target}, but gh could not open the pull request: {reason}"
 
-#: src/features/git/utils.ts:248
+#: src/features/git/utils.ts:254
 msgid "Pushing…"
 msgstr "Pushing…"
 
@@ -19955,11 +19959,11 @@ msgstr "Revert Change"
 msgid "Revert Selected Lines"
 msgstr "Revert Selected Lines"
 
-#: src/features/git-editor/commands.ts:168
+#: src/features/git-editor/commands.ts:183
 msgid "Revert the change or the selected lines"
 msgstr "Revert the change or the selected lines"
 
-#: src/features/git-editor/actions.ts:180
+#: src/features/git-editor/actions.ts:175
 msgid "Reverted lines in {name}"
 msgstr "Reverted lines in {name}"
 
@@ -21156,7 +21160,7 @@ msgstr "Set a command…"
 msgid "Set a time on each, then turn the task off in Claude desktop so it does not run twice."
 msgstr "Set a time on each, then turn the task off in Claude desktop so it does not run twice."
 
-#: src/features/git/utils.ts:259
+#: src/features/git/utils.ts:265
 msgid "Set as the upstream branch."
 msgstr "Set as the upstream branch."
 
@@ -21546,7 +21550,7 @@ msgstr "Show one line"
 msgid "Show only notes matching"
 msgstr "Show only notes matching"
 
-#: src/features/git-editor/commands.ts:175
+#: src/features/git-editor/commands.ts:190
 msgid "Show or hide blame for the file"
 msgstr "Show or hide blame for the file"
 
@@ -21589,11 +21593,11 @@ msgstr "Show terminal"
 msgid "Show the chats of {name}"
 msgstr "Show the chats of {name}"
 
-#: src/features/git-editor/commands.ts:171
+#: src/features/git-editor/commands.ts:186
 msgid "Show the commit of this line"
 msgstr "Show the commit of this line"
 
-#: src/features/git-editor/commands.ts:176
+#: src/features/git-editor/commands.ts:191
 msgid "Show the history of the file or the selected lines"
 msgstr "Show the history of the file or the selected lines"
 
@@ -22225,7 +22229,7 @@ msgid "SSH already proved it is your account, so nothing needs Allow over there.
 msgstr "SSH already proved it is your account, so nothing needs Allow over there. This Mac remembers the key and refuses to connect if it ever changes."
 
 #: src/features/git-editor/components/change-panel.tsx:122
-#: src/features/git-editor/diff-actions.ts:115
+#: src/features/git-editor/diff-actions.ts:122
 #: src/features/git/components/change-row.tsx:53
 msgid "Stage"
 msgstr "Stage"
@@ -22243,17 +22247,17 @@ msgstr "Stage all"
 msgid "Stage Change"
 msgstr "Stage Change"
 
-#: src/features/git/utils.ts:359
+#: src/features/git/utils.ts:365
 msgid "Stage changes or type a new message first."
 msgstr "Stage changes or type a new message first."
 
-#: src/features/git-editor/diff-actions.ts:114
+#: src/features/git-editor/diff-actions.ts:121
 msgid "Stage lines"
 msgstr "Stage lines"
 
 #: src/features/editor/components/diff-editor.tsx:209
 #: src/features/editor/components/diff-editor.tsx:212
-#: src/features/git-editor/commands.ts:167
+#: src/features/git-editor/commands.ts:182
 msgid "Stage or unstage the change or the selected lines"
 msgstr "Stage or unstage the change or the selected lines"
 
@@ -22927,11 +22931,11 @@ msgstr "Switch to Full access?"
 msgid "Switched back to {toName} · {model}"
 msgstr "Switched back to {toName} · {model}"
 
-#: src/features/git/utils.ts:385
+#: src/features/git/utils.ts:391
 msgid "Switched to {name}"
 msgstr "Switched to {name}"
 
-#: src/features/git/utils.ts:316
+#: src/features/git/utils.ts:322
 msgid "Switched to a new branch {name}"
 msgstr "Switched to a new branch {name}"
 
@@ -24342,7 +24346,7 @@ msgstr "The way a job takes from start to your review. Each job picks one."
 msgid "The Windows failure is flaky. It passed on the same commit an hour ago, and it is the third time this month."
 msgstr "The Windows failure is flaky. It passed on the same commit an hour ago, and it is the third time this month."
 
-#: src/features/git/utils.ts:299
+#: src/features/git/utils.ts:305
 msgid "The working tree is clean."
 msgstr "The working tree is clean."
 
@@ -24426,6 +24430,10 @@ msgstr "There are {MAX_SCHEDULES} automations, which is the limit. Delete one to
 #: src/features/git-editor/solving.ts:121
 msgid "There are no conflicts left."
 msgstr "There are no conflicts left."
+
+#: src/features/git/undo.ts:45
+msgid "There is no discarded change to undo in this window."
+msgstr "There is no discarded change to undo in this window."
 
 #: src/features/memory/utils.ts:427
 msgid "There is no note at {path}"
@@ -24530,15 +24538,15 @@ msgstr "This file changed on disk while you were editing it."
 msgid "This file has {size} MB. Only its first part is here, for reading."
 msgstr "This file has {size} MB. Only its first part is here, for reading."
 
-#: src/features/git-editor/actions.ts:46
+#: src/features/git-editor/actions.ts:47
 msgid "This file has conflicts. Solve them first."
 msgstr "This file has conflicts. Solve them first."
 
-#: src/features/git-editor/actions.ts:34
+#: src/features/git-editor/actions.ts:35
 msgid "This file is a link. Git keeps where it points, not these lines."
 msgstr "This file is a link. Git keeps where it points, not these lines."
 
-#: src/features/git-editor/actions.ts:164
+#: src/features/git-editor/actions.ts:159
 msgid "This file is deleted, so it can only come back as a whole."
 msgstr "This file is deleted, so it can only come back as a whole."
 
@@ -24546,7 +24554,7 @@ msgstr "This file is deleted, so it can only come back as a whole."
 msgid "This file is from a newer version of Mood Code. Update Mood Code, then import it."
 msgstr "This file is from a newer version of Mood Code. Update Mood Code, then import it."
 
-#: src/features/git-editor/actions.ts:32
+#: src/features/git-editor/actions.ts:33
 msgid "This file is in no Git repository."
 msgstr "This file is in no Git repository."
 
@@ -24555,15 +24563,15 @@ msgid "This file is large, so it opens without colours, language help and wrappi
 msgstr "This file is large, so it opens without colours, language help and wrapping."
 
 #: src/features/git/components/changes-list.tsx:96
-msgid "This file is new, so discarding deletes it. You can undo that right after."
-msgstr "This file is new, so discarding deletes it. You can undo that right after."
+msgid "This file is new, so discarding deletes it. Undo brings it back until this window closes, not later."
+msgstr "This file is new, so discarding deletes it. Undo brings it back until this window closes, not later."
 
-#: src/features/git-editor/commands.ts:127
+#: src/features/git-editor/commands.ts:138
 #: src/features/git-editor/history.ts:63
 msgid "This file is not committed yet, so it has no history."
 msgstr "This file is not committed yet, so it has no history."
 
-#: src/features/git-editor/commands.ts:49
+#: src/features/git-editor/commands.ts:53
 msgid "This file is not in the last commit yet, so all of it is new."
 msgstr "This file is not in the last commit yet, so all of it is new."
 
@@ -24571,17 +24579,17 @@ msgstr "This file is not in the last commit yet, so all of it is new."
 msgid "This file is not UTF-8 or UTF-16 text"
 msgstr "This file is not UTF-8 or UTF-16 text"
 
-#: src/features/git-editor/actions.ts:42
+#: src/features/git-editor/actions.ts:43
 msgid "This file is not UTF-8 text. Stage it as a whole in the Git tab."
 msgstr "This file is not UTF-8 text. Stage it as a whole in the Git tab."
 
 #: src/features/editor/buffers.ts:638
-#: src/features/git-editor/actions.ts:168
+#: src/features/git-editor/actions.ts:163
 #: src/features/git-editor/conflict-marks.ts:23
 msgid "This file is open for reading only."
 msgstr "This file is open for reading only."
 
-#: src/features/git-editor/actions.ts:44
+#: src/features/git-editor/actions.ts:45
 msgid "This file is too large to compare with the last commit."
 msgstr "This file is too large to compare with the last commit."
 
@@ -24606,7 +24614,7 @@ msgstr "This folder is empty."
 msgid "This folder is not a git repository"
 msgstr "This folder is not a git repository"
 
-#: src/features/git/utils.ts:400
+#: src/features/git/utils.ts:406
 msgid "This folder is on no branch. Switch it in the Git tab first."
 msgstr "This folder is on no branch. Switch it in the Git tab first."
 
@@ -24614,7 +24622,7 @@ msgstr "This folder is on no branch. Switch it in the Git tab first."
 msgid "This hook is a manifest with a handler; edit it as text."
 msgstr "This hook is a manifest with a handler; edit it as text."
 
-#: src/features/git-editor/actions.ts:36
+#: src/features/git-editor/actions.ts:37
 msgid "This is a repository of its own, so its lines cannot be staged here."
 msgstr "This is a repository of its own, so its lines cannot be staged here."
 
@@ -24626,7 +24634,7 @@ msgstr "This is everything in the file."
 msgid "This is not a Mood Code settings file"
 msgstr "This is not a Mood Code settings file"
 
-#: src/features/git-editor/actions.ts:40
+#: src/features/git-editor/actions.ts:41
 msgid "This is not a text file, so it has no lines to compare."
 msgstr "This is not a text file, so it has no lines to compare."
 
@@ -24642,7 +24650,7 @@ msgstr "This job changed what the check depends on, so a pass says less."
 msgid "This lets the plugin run any code on this Mac."
 msgstr "This lets the plugin run any code on this Mac."
 
-#: src/features/git-editor/commands.ts:113
+#: src/features/git-editor/commands.ts:124
 msgid "This line is not committed yet"
 msgstr "This line is not committed yet"
 
@@ -24786,7 +24794,7 @@ msgstr "This thread’s project was removed."
 msgid "This was already answered: {0}"
 msgstr "This was already answered: {0}"
 
-#: src/features/git-editor/actions.ts:172
+#: src/features/git-editor/actions.ts:167
 msgid "This whole file is new. Discard it in the Git tab to delete it."
 msgstr "This whole file is new. Discard it in the Git tab to delete it."
 
@@ -25460,7 +25468,7 @@ msgstr "Underline"
 
 #: src/features/agent-hub/utils.ts:120
 #: src/features/bots/components/board-row.tsx:263
-#: src/features/git/undo.ts:28
+#: src/features/git/undo.ts:37
 #: src/features/jobs/components/land-bar.tsx:179
 #: src/features/jobs/components/recipes-dialog.tsx:76
 #: src/features/jobs/landing.ts:411
@@ -25495,9 +25503,13 @@ msgstr "Undo again"
 msgid "Undo all"
 msgstr "Undo all"
 
-#: src/features/git/undo.ts:34
+#: src/features/git/undo.ts:64
 msgid "Undo the last discarded change"
 msgstr "Undo the last discarded change"
+
+#: src/features/git/undo.ts:35
+msgid "Undo works until this window closes."
+msgstr "Undo works until this window closes."
 
 #: src/features/memory/components/memory-chat-line.tsx:30
 msgid "Undone"
@@ -25586,7 +25598,7 @@ msgid "Unsaved text is not kept for a restart: {reason}"
 msgstr "Unsaved text is not kept for a restart: {reason}"
 
 #: src/features/git-editor/components/change-panel.tsx:122
-#: src/features/git-editor/diff-actions.ts:112
+#: src/features/git-editor/diff-actions.ts:119
 #: src/features/git/components/change-row.tsx:60
 msgid "Unstage"
 msgstr "Unstage"
@@ -25600,7 +25612,7 @@ msgstr "Unstage {name}"
 msgid "Unstage all"
 msgstr "Unstage all"
 
-#: src/features/git-editor/diff-actions.ts:111
+#: src/features/git-editor/diff-actions.ts:118
 msgid "Unstage lines"
 msgstr "Unstage lines"
 
@@ -26014,7 +26026,7 @@ msgstr "Wait for me"
 msgid "Wait for my yes"
 msgstr "Wait for my yes"
 
-#: src/features/git/utils.ts:392
+#: src/features/git/utils.ts:398
 msgid "Wait for the running Git action to finish"
 msgstr "Wait for the running Git action to finish"
 
@@ -27107,7 +27119,7 @@ msgstr "Writes commit messages for ✨ and for Commit & push when the message bo
 msgid "Writes the weekly handover: what happened, what is open, what was only noise."
 msgstr "Writes the weekly handover: what happened, what is open, what was only noise."
 
-#: src/features/git/utils.ts:308
+#: src/features/git/utils.ts:314
 msgid "Writing message…"
 msgstr "Writing message…"
 

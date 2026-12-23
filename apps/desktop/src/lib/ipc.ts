@@ -159,6 +159,8 @@ export type GitConflictKind = 'bothChanged' | 'deletedByUs' | 'deletedByThem' | 
 export type GitConflictFile = { path: string; kind: GitConflictKind; count: number | null }
 // What `gitDiscardUndo` needs to put a file back.
 export type GitDiscarded = { path: string; before: unknown; after: string | null }
+// A file an undo did not touch, with the discarded text when it is one.
+export type GitLeftAlone = { path: string; text: string | null }
 export type GitCommitResult = { hash: string; summary: string }
 
 // `path` is the project's folder inside the worktree; `root` the worktree itself (they differ for a subfolder project).
@@ -2349,7 +2351,7 @@ export const ipc = {
   gitDiscard: (root: string, paths: Array<string>) => invoke<Array<GitDiscarded>>('git_discard', { root, paths }),
   // The paths left alone, because they changed after they were discarded.
   gitDiscardUndo: (root: string, items: Array<GitDiscarded>) =>
-    invoke<Array<string>>('git_discard_undo', { root, items }),
+    invoke<Array<GitLeftAlone>>('git_discard_undo', { root, items }),
   gitFileVersions: (root: string, path: string) => invoke<GitFileVersions>('git_file_versions', { root, path }),
   // `amend` with an empty message keeps the last commit's message.
   gitCommit: (root: string, message: string, stageAll: boolean, amend: boolean, leaveOutCredits: boolean) =>

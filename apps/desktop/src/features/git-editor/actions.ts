@@ -11,7 +11,7 @@ import { readFileAt, writeFileAt } from '@/features/environments/utils'
 import { baseName } from '@/features/files/paths'
 import { PLAIN_FORMAT } from '@/features/files/text'
 import { useGit } from '@/features/git/store'
-import { offerUndo } from '@/features/git/undo'
+import { offerUndo, sayRefused } from '@/features/git/undo'
 import { discardPaths, refreshAll } from '@/features/git/utils'
 import { translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
@@ -113,26 +113,22 @@ const textOf = (text: string) => Text.of(linesOf(text))
 const undoing = (reverted: Text, before: Text, now: Text): ChangeSpec | null =>
   now.eq(reverted) ? lineChanges(reverted, before) : mergeChanges(reverted, now, before)
 
-const sayMoved = (path: string) => {
+// Answers false after saying so, with the text from before to copy.
+const refuse = (path: string, before: Text) => {
   const name = baseName(path)
-  toast.info(t`Not undone: those lines in ${name} changed since. Nothing was touched.`)
+  sayRefused(t`Not undone: those lines in ${name} changed since. Nothing was touched.`, before.toString())
+  return false
 }
 
 const undoOnDisk = async (path: string, reverted: Text, before: Text) => {
   const read = await readFileAt(path)
-  if (read.type !== 'text') {
-    sayMoved(path)
-    return
-  }
+  if (read.type !== 'text') return refuse(path, before)
   const now = textOf(read.text)
   const changes = undoing(reverted, before, now)
-  if (!changes) {
-    sayMoved(path)
-    return
-  }
+  if (!changes) return refuse(path, before)
   const next = ChangeSet.of(changes, now.length).apply(now)
   const outcome = await writeFileAt(path, next.toString(), read.format, { type: 'version', version: read.version })
-  if (outcome.type !== 'written') sayMoved(path)
+  return outcome.type === 'written' || refuse(path, before)
 }
 
 const undoRevert = async ({ path, docId }: Shown, reverted: Text, before: Text) => {
@@ -142,19 +138,17 @@ const undoRevert = async ({ path, docId }: Shown, reverted: Text, before: Text) 
   const target = open.find((id) => dirty[id]) ?? open[0]
   const now = target === undefined ? null : docOfId(target)
   if (target === undefined || now === null) {
-    await undoOnDisk(path, reverted, before)
+    const isBack = await undoOnDisk(path, reverted, before)
     refresh(path)
-    return
+    return isBack
   }
   const changes = undoing(reverted, before, now)
-  if (!changes) {
-    sayMoved(path)
-    return
-  }
+  if (!changes) return refuse(path, before)
   const wasSaved = !dirty[target]
   editDoc(target, changes)
   if (wasSaved) await saveDoc(target, 'typing')
   refresh(path)
+  return true
 }
 
 export const revert = async (shown: Shown, changes: Changes, picked: Picked) => {

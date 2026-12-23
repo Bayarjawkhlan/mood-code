@@ -1091,8 +1091,14 @@ mod tests {
             folder.undo(&second, &typed).left,
             [left(&path, Refusal::Changed)]
         );
-        assert_eq!(folder.undo(&second, &none).restored, [path.clone()]);
-        assert_eq!(folder.undo(&first, &none).restored, [path.clone()]);
+        assert_eq!(
+            folder.undo(&second, &none).restored,
+            std::slice::from_ref(&path)
+        );
+        assert_eq!(
+            folder.undo(&first, &none).restored,
+            std::slice::from_ref(&path)
+        );
         assert_eq!(fs::read_to_string(&path).unwrap(), "aaa");
         assert!(recent(&folder.journal, &folder.root()).is_empty());
     }

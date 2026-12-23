@@ -8355,7 +8355,7 @@ msgstr "Memory folders"
 msgid "Memory graph, {noteCount} notes and {lineCount} lines. Arrow keys move between notes, Enter opens one, Escape clears."
 msgstr "Memory graph, {noteCount} notes and {lineCount} lines. Arrow keys move between notes, Enter opens one, Escape clears."
 
-#: src/routes/memory.tsx:77
+#: src/routes/memory.tsx:78
 msgid "Memory is off"
 msgstr "Memory is off"
 
@@ -9021,7 +9021,7 @@ msgstr "New Folder…"
 
 #: src/features/memory/components/memory-header.tsx:71
 #: src/features/memory/components/note-editor.tsx:136
-#: src/routes/memory.tsx:165
+#: src/routes/memory.tsx:157
 msgid "New note"
 msgstr "New note"
 
@@ -9421,7 +9421,7 @@ msgstr "No models to show. Hidden models come back in Settings → Providers."
 msgid "No note has this name yet"
 msgstr "No note has this name yet"
 
-#: src/routes/memory.tsx:151
+#: src/routes/memory.tsx:143
 msgid "No note open"
 msgstr "No note open"
 
@@ -10254,7 +10254,7 @@ msgstr "Open settings"
 msgid "Open Settings"
 msgstr "Open Settings"
 
-#: src/routes/memory.tsx:85
+#: src/routes/memory.tsx:86
 msgid "Open Settings → Memory"
 msgstr "Open Settings → Memory"
 
@@ -10744,7 +10744,7 @@ msgstr "Pick a file to see and edit it here."
 msgid "Pick a model to use fast mode."
 msgstr "Pick a model to use fast mode."
 
-#: src/routes/memory.tsx:154
+#: src/routes/memory.tsx:146
 msgid "Pick a note on the left to read it, or write one yourself. Agents read these notes by their labels; the ones you write are never changed by the curator."
 msgstr "Pick a note on the left to read it, or write one yourself. Agents read these notes by their labels; the ones you write are never changed by the curator."
 
@@ -13305,7 +13305,7 @@ msgstr "Skip the thread or terminal shown in the window, even while you are in a
 msgid "Skip this version"
 msgstr "Skip this version"
 
-#: src/routes/memory.tsx:115
+#: src/routes/memory.tsx:116
 msgid "Skip to the graph"
 msgstr "Skip to the graph"
 
@@ -15151,7 +15151,7 @@ msgstr "Turn on Allow mobile connections to pair a device."
 msgid "Turn on GitHub in Settings → Source control to see the pull requests of your projects."
 msgstr "Turn on GitHub in Settings → Source control to see the pull requests of your projects."
 
-#: src/routes/memory.tsx:80
+#: src/routes/memory.tsx:81
 msgid "Turn on Mood Code memory to keep notes about you and your projects that agents can read."
 msgstr "Turn on Mood Code memory to keep notes about you and your projects that agents can read."
 

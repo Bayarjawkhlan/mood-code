@@ -20,6 +20,7 @@ import { RememberedPanel } from '@/features/shell/components/remembered-panel'
 import { useLayout } from '@/features/shell/store'
 import { useWorkspace } from '@/features/workspace/store'
 import { localProjects } from '@/features/workspace/utils'
+import { cn } from '@/lib/utils'
 import { BrainIcon } from 'lucide-react'
 
 // onEnter runs once per visit; a mount effect would run twice in development and lose the previous visit's time.
@@ -110,7 +111,7 @@ function Page() {
             variant='outline'
             size='sm'
             onClick={() => document.getElementById(GRAPH_CANVAS_ID)?.focus()}
-            className='sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:left-2 focus-visible:z-10 focus-visible:px-2.5'
+            className='sr-only transition-none focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:left-2 focus-visible:z-10 focus-visible:bg-background focus-visible:px-2.5'
           >
             <Trans>Skip to the graph</Trans>
           </Button>
@@ -123,55 +124,44 @@ function Page() {
           </RememberedPanel>
           <ResizableHandle />
           {isGraph ? (
-            <>
-              <ResizablePanel id='graph' minSize={300}>
-                <MemoryGraph vault={vault} folders={folders} />
-              </ResizablePanel>
-              {open ? (
-                <>
-                  <ResizableHandle />
-                  <ResizablePanel id='graph-note' defaultSize='38%' minSize={320}>
-                    <div className='h-full min-w-0 overflow-hidden border-l border-line'>{open}</div>
-                  </ResizablePanel>
-                </>
-              ) : null}
-            </>
-          ) : (
-            <ResizablePanel id='memory' minSize={360}>
-              <div className='flex h-full min-w-0 flex-col bg-background'>
-                <div className='min-h-0 flex-1'>
-                  <div className='h-full min-w-0 overflow-hidden'>
-                    {open ?? (
-                      <Empty className='h-full'>
-                        <EmptyHeader>
-                          <EmptyMedia variant='icon'>
-                            <BrainIcon />
-                          </EmptyMedia>
-                          <EmptyTitle>
-                            <Trans>No note open</Trans>
-                          </EmptyTitle>
-                          <EmptyDescription>
-                            <Trans>
-                              Pick a note on the left to read it, or write one yourself. Agents read these notes by
-                              their labels; the ones you write are never changed by the curator.
-                            </Trans>
-                          </EmptyDescription>
-                        </EmptyHeader>
-                        <EmptyContent>
-                          <Button
-                            size='sm'
-                            onClick={() => useMemory.getState().setDraft({ kind: 'new', folder: selectedFolder })}
-                          >
-                            <Trans>New note</Trans>
-                          </Button>
-                        </EmptyContent>
-                      </Empty>
-                    )}
-                  </div>
-                </div>
+            <ResizablePanel id='graph' minSize={300}>
+              <MemoryGraph vault={vault} folders={folders} />
+            </ResizablePanel>
+          ) : null}
+          {isGraph && open ? <ResizableHandle /> : null}
+          {/* The same panel in both views: a new one would start the open editor over and lose what it holds. */}
+          {open || !isGraph ? (
+            <ResizablePanel key='note' id='note' defaultSize={isGraph ? '38%' : undefined} minSize={320}>
+              <div className={cn('h-full min-w-0 overflow-hidden', isGraph && 'border-l border-line')}>
+                {open ?? (
+                  <Empty className='h-full'>
+                    <EmptyHeader>
+                      <EmptyMedia variant='icon'>
+                        <BrainIcon />
+                      </EmptyMedia>
+                      <EmptyTitle>
+                        <Trans>No note open</Trans>
+                      </EmptyTitle>
+                      <EmptyDescription>
+                        <Trans>
+                          Pick a note on the left to read it, or write one yourself. Agents read these notes by their
+                          labels; the ones you write are never changed by the curator.
+                        </Trans>
+                      </EmptyDescription>
+                    </EmptyHeader>
+                    <EmptyContent>
+                      <Button
+                        size='sm'
+                        onClick={() => useMemory.getState().setDraft({ kind: 'new', folder: selectedFolder })}
+                      >
+                        <Trans>New note</Trans>
+                      </Button>
+                    </EmptyContent>
+                  </Empty>
+                )}
               </div>
             </ResizablePanel>
-          )}
+          ) : null}
         </ResizablePanelGroup>
         {!isGraph && vault && vault.changes.length > 0 ? (
           <aside className='hidden w-[clamp(16rem,24%,22rem)] shrink-0 flex-col border-l border-line xl:flex'>

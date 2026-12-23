@@ -8355,7 +8355,7 @@ msgstr "Gedächtnisordner"
 msgid "Memory graph, {noteCount} notes and {lineCount} lines. Arrow keys move between notes, Enter opens one, Escape clears."
 msgstr "Gedächtnisgraph, {noteCount} Notizen und {lineCount} Linien. Pfeiltasten wechseln zwischen Notizen, Eingabe öffnet eine, Escape hebt die Auswahl auf."
 
-#: src/routes/memory.tsx:77
+#: src/routes/memory.tsx:78
 msgid "Memory is off"
 msgstr "Gedächtnis ist aus"
 
@@ -9021,7 +9021,7 @@ msgstr "Neuer Ordner…"
 
 #: src/features/memory/components/memory-header.tsx:71
 #: src/features/memory/components/note-editor.tsx:136
-#: src/routes/memory.tsx:165
+#: src/routes/memory.tsx:157
 msgid "New note"
 msgstr "Neue Notiz"
 
@@ -9421,7 +9421,7 @@ msgstr "Keine Modelle zum Anzeigen. Ausgeblendete Modelle findest du unter Einst
 msgid "No note has this name yet"
 msgstr "Noch keine Notiz heißt so"
 
-#: src/routes/memory.tsx:151
+#: src/routes/memory.tsx:143
 msgid "No note open"
 msgstr "Keine Notiz geöffnet"
 
@@ -10254,7 +10254,7 @@ msgstr "Einstellungen öffnen"
 msgid "Open Settings"
 msgstr "Einstellungen öffnen"
 
-#: src/routes/memory.tsx:85
+#: src/routes/memory.tsx:86
 msgid "Open Settings → Memory"
 msgstr "Einstellungen → Gedächtnis öffnen"
 
@@ -10744,7 +10744,7 @@ msgstr "Wähle eine Datei, um sie hier zu sehen und zu bearbeiten."
 msgid "Pick a model to use fast mode."
 msgstr "Wähle ein Modell, um den schnellen Modus zu nutzen."
 
-#: src/routes/memory.tsx:154
+#: src/routes/memory.tsx:146
 msgid "Pick a note on the left to read it, or write one yourself. Agents read these notes by their labels; the ones you write are never changed by the curator."
 msgstr "Wähle links eine Notiz zum Lesen oder schreib selbst eine. Agenten lesen diese Notizen anhand ihrer Labels; deine eigenen ändert der Kurator nie."
 
@@ -13305,7 +13305,7 @@ msgstr "Lässt den Thread oder das Terminal aus, das im Fenster zu sehen ist, au
 msgid "Skip this version"
 msgstr "Diese Version überspringen"
 
-#: src/routes/memory.tsx:115
+#: src/routes/memory.tsx:116
 msgid "Skip to the graph"
 msgstr "Zum Graphen springen"
 
@@ -15151,7 +15151,7 @@ msgstr "Schalte „Mobile Verbindungen erlauben“ ein, um ein Gerät zu koppeln
 msgid "Turn on GitHub in Settings → Source control to see the pull requests of your projects."
 msgstr "Schalte GitHub in Einstellungen → Versionsverwaltung ein, um die Pull Requests deiner Projekte zu sehen."
 
-#: src/routes/memory.tsx:80
+#: src/routes/memory.tsx:81
 msgid "Turn on Mood Code memory to keep notes about you and your projects that agents can read."
 msgstr "Schalte das Mood Code Gedächtnis ein, um Notizen über dich und deine Projekte zu behalten, die Agenten lesen können."
 

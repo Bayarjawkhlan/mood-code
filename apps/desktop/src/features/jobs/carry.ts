@@ -2,9 +2,9 @@ import { create } from 'zustand'
 import type { DropTarget } from './board'
 
 // Where the pointer holds the card, so the copy under it starts exactly over the card.
-export type Grip = { x: number; y: number; width: number; dx: number; dy: number }
+type Grip = { x: number; y: number; width: number; dx: number; dy: number }
 
-export type Carry = { jobId: string; by: 'pointer' | 'keys'; from: DropTarget; target: DropTarget | null; grip: Grip }
+type Carry = { jobId: string; by: 'pointer' | 'keys'; from: DropTarget; target: DropTarget | null; grip: Grip }
 
 type CarryStore = {
   carry: Carry | null

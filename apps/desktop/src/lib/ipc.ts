@@ -194,15 +194,42 @@ export type CheckInput = {
 
 export type JobChanges = {
   tree: string
+  // Null while something is not committed.
+  commit: string | null
+  // A commit with these files, for the check and the reviewer; it may be on no branch. Null for a live look.
+  snapshot: string | null
   added: number
   removed: number
   fileCount: number
   files: Array<{ path: string; added: number | null; removed: number | null }>
   inputs: Array<CheckInput>
+  // New files too large to be looked at.
+  skipped: Array<string>
+}
+
+export type JobReading = 'committed' | 'folder' | 'live'
+
+export type GitOperation = 'merge' | 'rebase' | 'cherryPick' | 'revert' | 'bisect' | 'other'
+
+export type JobCommitted =
+  | { kind: 'done'; commit: string; tree: string }
+  | { kind: 'hookFailed'; output: string }
+  | { kind: 'unfinished'; operation: GitOperation }
+  | { kind: 'otherBranch'; branch: string | null }
+  | { kind: 'tooLarge'; paths: Array<string> }
+
+// The check runs in a clean copy of the commit; `base` is a branch and its commit, `owner` the user's own checkout.
+export type CheckedCommit = { commit: string; base: [string, string] | null; owner: string }
+
+export type JobReviewPlace = {
+  diff: { path: string; isCut: boolean } | null
+  folder: string | null
+  attached: Array<string>
 }
 
 export type JobCheckResult = {
-  outcome: 'passed' | 'failed' | 'timedOut' | 'stopped'
+  // `onlyThere`: it fails in the clean copy and passes in the agent's folder.
+  outcome: 'passed' | 'failed' | 'timedOut' | 'stopped' | 'onlyThere'
   code: number | null
   output: string
   isCut: boolean
@@ -1401,7 +1428,7 @@ export type Repeat =
   | { type: 'custom'; cron: string }
 export type Missed = { type: 'run' } | { type: 'within'; hours: number } | { type: 'skip' }
 // `after` (Unix ms): due times at or before it are already handled.
-export type TimeTrigger = {
+type TimeTrigger = {
   id: string
   when: { type: 'schedule'; repeat: Repeat } | { type: 'once'; at: number }
   after: number
@@ -1416,10 +1443,10 @@ export type ScheduleFire = {
   kind: 'run' | 'runLate' | 'missed'
 }
 export type ScheduleProblem = { ownerId: string; triggerId: string; message: string }
-export type FilterField = 'author' | 'title' | 'baseBranch' | 'headBranch' | 'label' | 'draft'
-export type FilterOp = 'is' | 'isNot' | 'contains' | 'startsWith'
+type FilterField = 'author' | 'title' | 'baseBranch' | 'headBranch' | 'label' | 'draft'
+type FilterOp = 'is' | 'isNot' | 'contains' | 'startsWith'
 export type EventFilter = { field: FilterField; op: FilterOp; value: string }
-export type AutomationGithubEvent = Exclude<GithubEvent, 'mentioned'>
+type AutomationGithubEvent = Exclude<GithubEvent, 'mentioned'>
 export type GithubWatch = {
   id: string
   event: AutomationGithubEvent
@@ -2325,14 +2352,21 @@ export const ipc = {
     invoke<AutomationEvent>('automation_test_event', { scheduleId, trigger }),
   automationCheck: (folder: string, command: string, timeoutSecs: number) =>
     invoke<CheckResult>('automation_check', { folder, command, timeoutSecs }),
-  jobCheckRun: (runId: string, folder: string, command: string, limitSecs: number) =>
-    invoke<JobCheckResult>('job_check_run', { runId, folder, command, limitSecs }),
+  jobCheckRun: (runId: string, folder: string, command: string, limitSecs: number, commit: CheckedCommit | null) =>
+    invoke<JobCheckResult>('job_check_run', { runId, folder, command, limitSecs, commit }),
   jobCheckStop: (runId: string) => invoke<void>('job_check_stop', { runId }),
   jobCheckSuggest: (folder: string) => invoke<Array<CheckSuggestion>>('job_check_suggest', { folder }),
-  jobChanges: (folder: string, base: string, command: string | null) =>
-    invoke<JobChanges>('job_changes', { folder, base, command }),
-  jobWriteDiff: (threadId: string, folder: string, base: string) =>
-    invoke<{ path: string; isCut: boolean }>('job_write_diff', { threadId, folder, base }),
+  jobChanges: (folder: string, base: string, reading: JobReading, command: string | null) =>
+    invoke<JobChanges>('job_changes', { folder, base, reading, command }),
+  jobIsOnBase: (folder: string, branch: string, start: string) =>
+    invoke<boolean>('job_is_on_base', { folder, branch, start }),
+  jobStart: (folder: string, base: string | null, threadId: string | null) =>
+    invoke<string | null>('job_start', { folder, base, threadId }),
+  jobCommit: (worktree: string, branch: string, message: string) =>
+    invoke<JobCommitted>('job_commit', { worktree, branch, message }),
+  jobReviewOpen: (threadId: string, folder: string, commits: [string, string] | null, files: Array<string>) =>
+    invoke<JobReviewPlace>('job_review_open', { threadId, folder, commits, files }),
+  jobReviewClose: (threadId: string) => invoke<void>('job_review_close', { threadId }),
   automationRules: (scheduleId: string) => invoke<Array<StandingRule>>('automation_rules', { scheduleId }),
   automationRulesClear: (scheduleId: string) => invoke<null>('automation_rules_clear', { scheduleId }),
   automationRuleRemove: (scheduleId: string, ruleId: string) =>

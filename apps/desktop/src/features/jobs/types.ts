@@ -1,6 +1,6 @@
 import type { ModelChoice } from '@/features/models/types'
 import type { ProjectId, PromptImage, PromptRequest } from '@/features/workspace/types'
-import type { CheckInput } from '@/lib/ipc'
+import type { CheckInput, GitOperation } from '@/lib/ipc'
 import type { BOARD_LAYOUTS, BUILT_IN_RECIPES, JOB_COLUMNS, JOB_EVENT_KINDS, STAGES } from './constants'
 
 export type JobColumn = (typeof JOB_COLUMNS)[number]
@@ -51,9 +51,9 @@ export type JobSource =
   | { kind: 'job'; jobId: string; title: string }
   | { kind: 'agent'; threadId: string; title: string }
 
-export type CloseReason = 'accepted' | 'anotherWay' | 'notNeeded'
+type CloseReason = 'accepted' | 'anotherWay' | 'notNeeded'
 
-export type PauseReason = 'user' | 'interrupted'
+type PauseReason = 'user' | 'interrupted'
 
 // What was last asked for, and when. Where the job stands also depends on its thread, so only the engine reads this.
 export type JobPhase =
@@ -88,9 +88,23 @@ export type JobChange = {
   // What the check depends on and this job changed.
   inputs: Array<CheckInput>
   problem: string | null
+  // A commit with exactly these files, for the check and the reviewer. It is null without Git.
+  snapshot: string | null
+  // Why what is left in the job's worktree is not on its branch.
+  notCommitted: NotCommitted | null
+  // Its commits are on the base branch already, and Mood Code did not put them there.
+  isOnBase: boolean
 }
 
-export type CheckOutcome = 'passed' | 'failed' | 'timedOut' | 'broken'
+export type NotCommitted =
+  | { kind: 'hookFailed'; text: string }
+  | { kind: 'unfinished'; text: GitOperation }
+  | { kind: 'otherBranch'; text: string }
+  | { kind: 'tooLarge'; text: string }
+  // Someone else asked for the job, and a commit would run what its agent may have written into the hooks.
+  | { kind: 'asker'; text: string }
+
+type CheckOutcome = 'passed' | 'failed' | 'timedOut' | 'broken' | 'onlyThere'
 
 export type CheckRun = {
   at: number
@@ -127,7 +141,10 @@ export type JobTries = {
   checkFixes: number
   reviewFixes: number
   empty: number
+  commits: number
   checks: number
+  // Reviews started since the work last came back, whatever became of them.
+  reads: number
   reviews: number
 }
 
@@ -184,6 +201,8 @@ export type Job = {
   startError: string | null
   threadId: string | null
   work: JobWork | null
+  // The commit its change is counted from. A branch name would move, by a merge or by an agent.
+  baseCommit: string | null
   handIn: HandIn | null
   // The one before the last change; it is only shown.
   lastHandIn: HandIn | null
@@ -211,7 +230,7 @@ export type Job = {
   endedAt: number | null
 }
 
-export type BlockedBy = { count: number; wave: number | null; title: string }
+type BlockedBy = { count: number; wave: number | null; title: string }
 
 export type StuckWhy = 'needsYou' | 'paused' | 'stopped' | 'pending'
 
@@ -257,6 +276,9 @@ export type JobReason =
   | { kind: 'gitFailed'; text: string }
   | { kind: 'checkFailed'; isTimeout: boolean; rounds: number }
   | { kind: 'checkBroken'; text: string }
+  | { kind: 'checkOnlyThere' }
+  | { kind: 'inputsChanged'; count: number }
+  | { kind: 'notCommitted'; what: NotCommitted }
   | { kind: 'filesKeepChanging' }
   | { kind: 'reviewChanges'; count: number; rounds: number }
   | { kind: 'reviewFailed'; text: string }

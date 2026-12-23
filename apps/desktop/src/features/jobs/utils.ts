@@ -16,6 +16,7 @@ import { DEFAULT_RECIPE, MAX_JOBS, MAX_TITLE_CHARS } from './constants'
 import { useJobDialogs } from './dialogs'
 import { blockersOf, nextWave, startWarnings, stuckWhy, wouldLoop } from './engine'
 import { NO_TRIES } from './gate'
+import { pinStart } from './gatekeeper'
 import { whenLabel } from './labels'
 import { planMove, reorder } from './moves'
 import type { Move } from './moves'
@@ -115,6 +116,7 @@ const jobOf = (draft: JobDraft, order: number, now: number): Job => ({
   startError: null,
   threadId: null,
   work: null,
+  baseCommit: null,
   handIn: null,
   lastHandIn: null,
   handInAskedAt: null,
@@ -290,6 +292,8 @@ export const makeJobOfThread = (threadId: string) => {
     endedAt: hasRun ? thread.lastTurnEndedAt : null
   }
   store().add([job])
+  // Its agent goes on, so the start is noted now and not when it hands in.
+  pinStart(job.id).catch((error: unknown) => console.error('Could not read where a job starts', error))
   refreshNow()
   toast(t`This thread is a job now`, {
     description: job.title,
@@ -400,12 +404,12 @@ export const addPlannedJobs = ({ isQueued }: { isQueued: boolean }): number => {
 
 // The queue
 
-export const loopRefused = () =>
+const loopRefused = () =>
   toast.error(t`That would make the job wait for itself, so nothing changed.`, {
     id: MOVE_TOAST
   })
 
-export const queueJob = (jobId: string, plan: QueuePlan): boolean => {
+const queueJob = (jobId: string, plan: QueuePlan): boolean => {
   const { jobs } = store()
   const job = findJob(jobId)
   if (!job) return false
@@ -456,7 +460,7 @@ export const askHow = (jobId: string, wave?: number) => {
   if (!queueJob(jobId, { ...plan, wave: wave ?? plan.wave })) useJobDialogs.getState().setAsk(null)
 }
 
-export const planLabel = ({ wave, startAt }: QueuePlan, now: number) => {
+const planLabel = ({ wave, startAt }: QueuePlan, now: number) => {
   if (startAt === null) return t`Queued in wave ${wave ?? 1}`
   const when = whenLabel(startAt, now)
   return t`Planned: ${when}`

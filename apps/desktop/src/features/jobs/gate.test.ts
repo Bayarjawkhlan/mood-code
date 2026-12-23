@@ -34,6 +34,25 @@ describe('the gate', () => {
     expect(isCheckAllowed({ change: noGit, checkYes: { tree: null, at: change.at - 1 } })).toBe(false)
   })
 
+  it('lets no pass through that says less than it seems to', () => {
+    const inputs = [{ path: 'package.json', why: 'script' as const, detail: null }]
+    const recipe = { ...recipeOf({ recipe: 'standard' }, []), stages: ['build', 'check'] as const }
+    const changed = handedIn({ change: aChange({ inputs }), check: aCheck() })
+    expect(gate(changed, { recipe })).toEqual({ kind: 'stuck', reason: { kind: 'inputsChanged', count: 1 } })
+    expect(gate(changed)).toEqual({ kind: 'review' })
+    expect(gate(handedIn({ check: aCheck('onlyThere') }))).toEqual({
+      kind: 'stuck',
+      reason: { kind: 'checkOnlyThere' }
+    })
+    const what = { kind: 'otherBranch' as const, text: 'x' }
+    const loose = { change: aChange({ notCommitted: what }), ...passed }
+    expect(gate(handedIn(loose))).toEqual({ kind: 'sendBack', why: 'commit' })
+    expect(gate(handedIn({ ...loose, tries: { ...NO_TRIES, commits: 2 } }))).toEqual({
+      kind: 'stuck',
+      reason: { kind: 'notCommitted', what }
+    })
+  })
+
   it('goes from the change over the check to the review, and lets only a full set through', () => {
     expect(gate(handedIn({ change: null }))).toEqual({ kind: 'look' })
     expect(gate(handedIn())).toEqual({ kind: 'check' })

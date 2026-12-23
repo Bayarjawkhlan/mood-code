@@ -21,7 +21,7 @@ export type Move =
 
 export type MoveContext = { world: JobsWorld; board: Board }
 
-export const hasWork = (job: Job, world: Pick<JobsWorld, 'threads'>) =>
+const hasWork = (job: Job, world: Pick<JobsWorld, 'threads'>) =>
   job.threadId !== null &&
   world.threads.some((thread) => thread.id === job.threadId && thread.items.some((item) => item.kind === 'user'))
 

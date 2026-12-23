@@ -82,6 +82,8 @@ with the window's own `listen`), `open-settings`, `state-sync`, `quit-requested`
   the thread tree. A job stores what was last intended; its column and reason are always derived, so never store them.
   `begin` in `runner.ts` is the only place that gives a job an agent. Only the main window runs it. Between a hand-in and
   To review, `gate.ts` decides (check, review, send back, needs the user) and `gatekeeper.ts` acts. A result counts only
-  for the Git tree it was made from. Reviewers and planners are hidden threads with `helper` set: they open read only in
+  for the commit it was made from. `jobs/changes.rs` reads a job's change through a repository of its own, so the config,
+  attributes and index an agent left can't hide anything, and `jobs/clean.rs` makes the copy the check and the reviewer
+  get. Never run a check that counts in the agent's folder. Reviewers and planners are hidden threads with `helper` set: they open read only in
   Rust (`SessionOptions::locked`), work in a scratch folder and get one tool. Check commands run in `src-tauri/src/jobs/`.
 - **Phone server**: off until turned on in Settings → Devices ([phone remote](../rules/rust/remote.md)).

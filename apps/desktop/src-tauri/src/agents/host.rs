@@ -731,7 +731,7 @@ impl SessionHost {
                 if state.options.read_only {
                     config = Some(codex::lock_down(&state.account, config)?);
                 }
-                let limits = if limited {
+                let limits = if codex::is_held(limited, &state.options) {
                     let mut read_dirs = limits::skill_dirs(state.bot.as_ref());
                     read_dirs.extend(limits::git_dirs(&state.roots()).await);
                     if let Some(home) = std::env::home_dir() {
@@ -979,7 +979,7 @@ impl SessionHost {
                     text,
                     &paths,
                     &options,
-                    limited.then_some(cwd.as_str()),
+                    codex::is_held(limited, &options).then_some(cwd.as_str()),
                 );
                 match codex::start_turn(server, params).await {
                     Ok(turn_id) => {

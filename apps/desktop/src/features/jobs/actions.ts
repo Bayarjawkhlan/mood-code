@@ -44,6 +44,9 @@ export const mainAction = (job: Job, view: JobView): JobAction | null => {
       return { label: t`Read the plan`, run: () => openJobOnBoard(job.id) }
     case 'nothingChanged':
     case 'reviewChanges':
+    case 'inputsChanged':
+    case 'notCommitted':
+    case 'checkOnlyThere':
       return { label: t`Look at it`, run: () => openJobOnBoard(job.id) }
     case 'checkAsks':
       return { label: t`Run the check`, run: () => allowCheck(job.id) }

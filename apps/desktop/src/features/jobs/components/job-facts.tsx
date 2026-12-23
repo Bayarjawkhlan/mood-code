@@ -10,7 +10,7 @@ import { workedLabel } from '../labels'
 import { useJobs } from '../store'
 import type { Job, JobView } from '../types'
 
-export const useJobFacts = (job: Job) => useJobs((state) => state.liveFacts.get(job.id)) ?? job.facts
+const useJobFacts = (job: Job) => useJobs((state) => state.liveFacts.get(job.id)) ?? job.facts
 
 type JobFactsLineProps = { job: Job; view: JobView; className?: string }
 

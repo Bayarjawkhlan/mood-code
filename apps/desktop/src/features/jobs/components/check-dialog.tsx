@@ -99,8 +99,8 @@ const CheckForm = ({ project, onPick, onDone }: CheckFormProps) => {
         </DialogTitle>
         <DialogDescription className='text-[12.5px]'>
           <Trans>
-            Mood Code runs it in the job’s worktree each time an agent hands in, without asking again. A failure goes
-            back to the agent.
+            Mood Code runs it each time an agent hands in, on a clean copy of the job’s commit and without asking again.
+            A failure goes back to the agent.
           </Trans>
         </DialogDescription>
       </DialogHeader>
@@ -191,15 +191,21 @@ const CheckForm = ({ project, onPick, onDone }: CheckFormProps) => {
               {isRunning ? (
                 <Plural
                   value={limit}
-                  one='Runs in the project folder, for # minute at most…'
-                  other='Runs in the project folder, for # minutes at most…'
+                  one='Runs in a clean copy of the last commit, for # minute at most…'
+                  other='Runs in a clean copy of the last commit, for # minutes at most…'
                 />
               ) : (
-                <Trans>Runs it once in the project folder, as it is now.</Trans>
+                <Trans>Runs it once in a clean copy of the last commit, as it will for each job.</Trans>
               )}
             </span>
           </div>
           {run ? <RunOutput run={run} /> : null}
+          <p className='text-[12px] text-muted-foreground'>
+            <Trans>
+              Folders of a package manager, such as node_modules, come from your project folder. When jobs change
+              dependencies, let the command start with the install.
+            </Trans>
+          </p>
         </div>
       </div>
       <DialogFooter className='mx-0 mb-0 shrink-0 flex-wrap border-t border-line px-5 py-3'>
@@ -246,7 +252,15 @@ const useTryRun = () => {
       setRun({ at, tree: null, command, ...result })
     }
     try {
-      const { outcome, code, output, durationMs } = await ipc.jobCheckRun(id, folder, command, minutes * 60)
+      const head = await ipc.jobStart(folder, null, null)
+      if (runId.current !== id) return
+      const { outcome, code, output, durationMs } = await ipc.jobCheckRun(
+        id,
+        folder,
+        command,
+        minutes * 60,
+        head === null ? null : { commit: head, base: null, owner: folder }
+      )
       if (outcome !== 'stopped') finish({ outcome, code, output, durationMs })
     } catch (error) {
       finish({ outcome: 'broken', code: null, output: errorText(error), durationMs: 0 })

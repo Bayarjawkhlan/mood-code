@@ -44,6 +44,7 @@ import type {
   JobSource,
   JobTries,
   JobWork,
+  NotCommitted,
   PlannedJob,
   ProjectCheck,
   Recipe,
@@ -164,6 +165,14 @@ const parseInput = (raw: unknown): CheckInput | null => {
   return why ? { path: raw.path, why, detail: stringOr(raw.detail, null) } : null
 }
 
+const parseNotCommitted = (raw: unknown): NotCommitted | null => {
+  if (!isRecord(raw)) return null
+  const text = stringOr(raw.text, '')
+  if (raw.kind === 'unfinished')
+    return { kind: 'unfinished', text: oneOf(text, ['merge', 'rebase', 'cherryPick', 'revert', 'bisect'], 'other') }
+  return { kind: oneOf(raw.kind, ['hookFailed', 'otherBranch', 'tooLarge', 'asker'], 'hookFailed'), text }
+}
+
 const parseChange = (raw: unknown): JobChange | null =>
   isRecord(raw)
     ? {
@@ -174,14 +183,17 @@ const parseChange = (raw: unknown): JobChange | null =>
         fileCount: countOr(raw.fileCount, 0),
         files: textsOf(raw.files),
         inputs: parseList(raw.inputs, parseInput),
-        problem: stringOr(raw.problem, null)
+        problem: stringOr(raw.problem, null),
+        snapshot: stringOr(raw.snapshot, null),
+        notCommitted: parseNotCommitted(raw.notCommitted),
+        isOnBase: raw.isOnBase === true
       }
     : null
 
 // A result that cannot be read is no result: the check and the review run again.
 const parseCheckRun = (raw: unknown): CheckRun | null => {
   if (!isRecord(raw) || typeof raw.command !== 'string') return null
-  const outcome = oneOf(raw.outcome, ['passed', 'failed', 'timedOut', 'broken'], null)
+  const outcome = oneOf(raw.outcome, ['passed', 'failed', 'timedOut', 'broken', 'onlyThere'], null)
   return outcome === null
     ? null
     : {
@@ -230,7 +242,9 @@ const parseTries = (raw: unknown): JobTries =>
         checkFixes: countOr(raw.checkFixes, 0),
         reviewFixes: countOr(raw.reviewFixes, 0),
         empty: countOr(raw.empty, 0),
+        commits: countOr(raw.commits, 0),
         checks: countOr(raw.checks, 0),
+        reads: countOr(raw.reads, 0),
         reviews: countOr(raw.reviews, 0)
       }
     : NO_TRIES
@@ -325,6 +339,7 @@ const parseJob = (raw: unknown, known: Known, now: number): Job | null => {
     handIn: parseHandIn(raw.handIn),
     lastHandIn: parseHandIn(raw.lastHandIn),
     handInAskedAt: numberOr(raw.handInAskedAt, null),
+    baseCommit: stringOr(raw.baseCommit, null),
     change: parseChange(raw.change),
     check: parseCheckRun(raw.check),
     review: parseReview(raw.review),

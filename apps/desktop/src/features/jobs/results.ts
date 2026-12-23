@@ -1,6 +1,7 @@
 import { t } from '@lingui/core/macro'
 import type { CheckInput } from '@/lib/ipc'
-import type { Job } from './types'
+import { hasStage } from './recipes'
+import type { Job, Recipe } from './types'
 
 export type ResultState = 'passed' | 'failed' | 'missing' | 'old'
 
@@ -25,20 +26,20 @@ export const reviewState = (job: Judged): ResultState => {
 
 export type ResultLine = { id: string; text: string; isProblem: boolean }
 
-const checkLine = (job: Judged): ResultLine => {
+const checkLine = (job: Judged, recipe: Recipe): ResultLine => {
   switch (checkState(job)) {
     case 'passed':
       return { id: 'check', text: t`Check passed`, isProblem: false }
     case 'failed':
       return { id: 'check', text: t`Check failed`, isProblem: true }
     case 'missing':
-      return { id: 'check', text: t`Not checked`, isProblem: false }
+      return { id: 'check', text: t`Not checked`, isProblem: hasStage(recipe, 'check') }
     case 'old':
       return { id: 'check', text: t`Changed since the check`, isProblem: true }
   }
 }
 
-const reviewLine = (job: Judged): ResultLine => {
+const reviewLine = (job: Judged, recipe: Recipe): ResultLine => {
   const by = job.review?.by ?? ''
   switch (reviewState(job)) {
     case 'passed':
@@ -46,14 +47,14 @@ const reviewLine = (job: Judged): ResultLine => {
     case 'failed':
       return { id: 'review', text: t`The review asks for changes`, isProblem: true }
     case 'missing':
-      return { id: 'review', text: t`Not reviewed`, isProblem: false }
+      return { id: 'review', text: t`Not reviewed`, isProblem: hasStage(recipe, 'review') }
     case 'old':
       return { id: 'review', text: t`Changed since the review`, isProblem: true }
   }
 }
 
 // What stands behind work that waits for the user, in a few words each.
-export const resultLines = (job: Judged) => [checkLine(job), reviewLine(job)]
+export const resultLines = (job: Judged, recipe: Recipe) => [checkLine(job, recipe), reviewLine(job, recipe)]
 
 export const inputLabel = ({ why }: CheckInput) => {
   switch (why) {

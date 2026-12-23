@@ -301,7 +301,8 @@ impl Repo {
 }
 
 pub(crate) struct WholeTree {
-    pub toplevel: PathBuf,
+    // New files too large to be in it.
+    pub skipped: Vec<String>,
     pub id: String,
 }
 
@@ -317,9 +318,10 @@ pub(crate) fn whole_tree(folder: &Path) -> AppResult<WholeTree> {
         scope: ".".into(),
         ..repo
     };
+    let tree = repo.snapshot_tree()?;
     Ok(WholeTree {
-        id: repo.snapshot_tree()?.id,
-        toplevel: repo.toplevel,
+        id: tree.id,
+        skipped: tree.skipped.into_iter().map(|file| file.path).collect(),
     })
 }
 
@@ -688,6 +690,17 @@ pub enum FileChange {
 pub struct ChangedFile {
     pub path: String,
     pub change: FileChange,
+}
+
+// The commit that holds the files as they were before the thread's first turn.
+pub(crate) fn start_commit(root: &Path, thread_id: &str) -> AppResult<Option<String>> {
+    let reference = snapshot_ref(thread_id, &SnapshotRef::Turn { turn: 0 })?;
+    let Some(repo) = Repo::open(root)? else {
+        return Ok(None);
+    };
+    let spec = format!("{reference}^{{commit}}");
+    let found = repo.run(None, &["rev-parse", "-q", "--verify", &spec]);
+    Ok(found.ok().map(|commit| commit.trim().to_string()))
 }
 
 // None when the folder is not a git repository or the thread has no start point (`turn-0`). Paths are relative

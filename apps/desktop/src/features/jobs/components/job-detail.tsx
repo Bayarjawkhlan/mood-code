@@ -25,6 +25,7 @@ import { CheckPart, OverlapPart, PlanPart, ReviewPart } from './gate-parts'
 import { JobProject } from './job-card'
 import { JobFactsLine } from './job-facts'
 import { JobMenuItems } from './job-menu'
+import { OutputText } from './run-output'
 import { StageSteps } from './stage-steps'
 
 type JobDetailProps = { job: Job; view: JobView; now: number }
@@ -104,6 +105,7 @@ export const JobDetail = ({ job, view, now }: JobDetailProps) => {
       <div className='flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 py-4 text-[13px] select-text'>
         {isPlanWaiting ? <PlanPart job={job} /> : null}
         <HandInPart job={job} />
+        <HookPart job={job} />
         <CheckPart job={job} />
         <ReviewPart job={job} />
         <OverlapPart job={job} />
@@ -204,6 +206,18 @@ const HandInPart = ({ job }: { job: Job }) => {
           ))}
         </ul>
       )}
+    </DetailPart>
+  )
+}
+
+const HookPart = ({ job }: { job: Job }) => {
+  const { t } = useLingui()
+
+  const left = job.change?.notCommitted
+  if (left?.kind !== 'hookFailed' || left.text.trim() === '') return null
+  return (
+    <DetailPart title={t`Output of the hook`}>
+      <OutputText text={left.text} />
     </DetailPart>
   )
 }
@@ -327,9 +341,18 @@ const WorkPart = ({ job, view }: { job: Job; view: JobView }) => {
           <Trans>It works in the project folder itself, without a worktree of its own.</Trans>
         </p>
       )}
+      {work && job.change?.isOnBase ? <OnBaseLine base={work.base} /> : null}
     </DetailPart>
   )
 }
+
+const OnBaseLine = ({ base }: { base: string }) => (
+  <p className='text-[12px] text-warn'>
+    <Trans>
+      Its commits are on {base} already, and Mood Code did not put them there. Its agent may have merged them.
+    </Trans>
+  </p>
+)
 
 const TimelinePart = ({ job, now }: { job: Job; now: number }) => {
   const { t } = useLingui()

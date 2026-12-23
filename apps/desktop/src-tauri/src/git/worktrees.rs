@@ -189,7 +189,7 @@ fn copy_link(from: &Path, to: &Path) -> std::io::Result<()> {
     fs::copy(from, to).map(|_| ())
 }
 
-fn copy_entry(from: &Path, to: &Path) -> AppResult<()> {
+pub(crate) fn copy_entry(from: &Path, to: &Path) -> AppResult<()> {
     let meta = fs::symlink_metadata(from)?;
     if let Some(parent) = to.parent() {
         fs::create_dir_all(parent)?;
@@ -213,6 +213,14 @@ fn copy_entry(from: &Path, to: &Path) -> AppResult<()> {
 // Only files git ignores are copied: tracked files are already in the checkout. An ignored folder git lists as a
 // whole is copied only when a pattern matches the folder itself.
 fn copy_included(root: &Path, dest: &Path) -> AppResult<Vec<String>> {
+    let found = included(root)?;
+    for relative in &found {
+        copy_entry(&root.join(relative), &dest.join(relative))?;
+    }
+    Ok(found)
+}
+
+pub(crate) fn included(root: &Path) -> AppResult<Vec<String>> {
     let matcher = include_matcher(root);
     let listed = run(
         root,
@@ -227,7 +235,7 @@ fn copy_included(root: &Path, dest: &Path) -> AppResult<Vec<String>> {
             ".",
         ],
     )?;
-    let mut copied = Vec::new();
+    let mut found = Vec::new();
     for entry in listed.split('\0').filter(|entry| !entry.is_empty()) {
         let is_dir = entry.ends_with('/');
         let relative = entry.trim_end_matches('/');
@@ -243,10 +251,9 @@ fn copy_included(root: &Path, dest: &Path) -> AppResult<Vec<String>> {
         {
             continue;
         }
-        copy_entry(&root.join(relative), &dest.join(relative))?;
-        copied.push(relative.to_string());
+        found.push(relative.to_string());
     }
-    Ok(copied)
+    Ok(found)
 }
 
 fn create(root: &Path, top: &Path, branch: &str, base: &str) -> AppResult<CreatedWorktree> {

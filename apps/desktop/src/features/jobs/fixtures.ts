@@ -51,6 +51,7 @@ export const aJob = (id: string, patch: Partial<Job> = {}): Job => ({
   startError: null,
   threadId: null,
   work: null,
+  baseCommit: null,
   handIn: null,
   lastHandIn: null,
   handInAskedAt: null,
@@ -86,7 +87,7 @@ export const running = (id: string, patch: Partial<Job> = {}): Job =>
     ...patch
   })
 
-export const worktree = (name: string) => ({
+const worktree = (name: string) => ({
   base: 'main',
   branch: name,
   path: `/wt/${name}`,
@@ -132,6 +133,9 @@ export const aChange = (patch: Partial<JobChange> = {}): JobChange => ({
   files: ['src/a.ts'],
   inputs: [],
   problem: null,
+  snapshot: 'commit-1',
+  notCommitted: null,
+  isOnBase: false,
   ...patch
 })
 

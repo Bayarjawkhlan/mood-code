@@ -2,12 +2,12 @@ import { t } from '@lingui/core/macro'
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { stopTreeAndRequests } from '@/features/orchestration/run-tree'
-import { sendPrompt } from '@/features/threads/utils'
-import { newId } from '@/features/workspace/store'
+import { closeSession, sendPrompt } from '@/features/threads/utils'
+import { newId, useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
-import type { JobCheckResult } from '@/lib/ipc'
-import { worksForJob } from './asker'
+import type { JobCheckResult, JobCommitted } from '@/lib/ipc'
+import { needsYesToCheck, worksForJob } from './asker'
 import { MAX_FIXES } from './constants'
 import type { Board, JobStep } from './engine'
 import { jobTree } from './engine'
@@ -27,9 +27,9 @@ import {
   save,
   threadsNow
 } from './now'
-import { checkFailedPrompt, emptyPrompt, reviewPrompt, reviewerPrompt } from './prompts'
+import { checkFailedPrompt, emptyPrompt, notCommittedPrompt, reviewPrompt, reviewerPrompt } from './prompts'
 import { useJobs, withEvent } from './store'
-import type { CheckRun, Job, JobChange, ReviewRun } from './types'
+import type { CheckRun, Job, JobChange, NotCommitted, ReviewRun } from './types'
 
 // Does what the gate in gate.ts asks for: reads the change, runs the check, starts the reviewer, sends work back. Every
 // result is dropped when the job was handed in anew or stopped while it was being made.
@@ -45,13 +45,15 @@ export const gateWork = () => ({
   checking: new Set(checking.keys())
 })
 
-type Place = { folder: string; base: string | null }
+type Place = { folder: string; branch: string | null; base: string | null }
 
-export const placeOfWork = (thread: Thread | undefined, job: Pick<Job, 'projectId'>): Place | null => {
-  if (thread?.worktree)
-    return thread.worktree.path === null ? null : { folder: thread.worktree.path, base: thread.worktree.base }
+const placeOfWork = (thread: Thread | undefined, job: Pick<Job, 'projectId'>): Place | null => {
+  if (thread?.worktree) {
+    const { path, branch, base } = thread.worktree
+    return path === null ? null : { folder: path, branch, base }
+  }
   const folder = thread?.cwd ?? projectOf(job)?.path
-  return folder === undefined ? null : { folder, base: null }
+  return folder === undefined ? null : { folder, branch: null, base: null }
 }
 
 const isStillAbout = (job: Job) => {
@@ -68,17 +70,20 @@ const NOTHING = {
   removed: 0,
   fileCount: 0,
   files: [],
-  inputs: []
+  inputs: [],
+  snapshot: null,
+  notCommitted: null,
+  isOnBase: false
 }
 
 const READ_TRIES = 3
 
 const RETRY_MS = 1500
 
-const readFromGit = async (folder: string, base: string, command: string | null) => {
+const again = async <T>(read: () => Promise<T>) => {
   for (let attempt = 1; ; attempt += 1) {
     try {
-      return await ipc.jobChanges(folder, base, command)
+      return await read()
     } catch (error) {
       // Another Git command may hold the index for a moment.
       if (attempt === READ_TRIES) throw error
@@ -87,32 +92,76 @@ const readFromGit = async (folder: string, base: string, command: string | null)
   }
 }
 
-export const readChange = async (job: Job): Promise<JobChange> => {
+// Null only in a folder without Git. It is read once, before the agent starts where that is possible.
+export const pinStart = async (jobId: string) => {
+  const job = findJob(jobId)
+  const place = job && placeOfWork(findThread(job.threadId), job)
+  if (!job || !place) return null
+  if (job.baseCommit !== null) return job.baseCommit
+  const start = await again(() => ipc.jobStart(place.folder, place.base, job.threadId))
+  if (start === null && job.work !== null) throw new Error(t`Its folder has no Git repository any more.`)
+  if (start !== null) changeJob(jobId, (current) => ({ ...current, baseCommit: start }))
+  return start
+}
+
+const MAX_WHY_CHARS = 6000
+
+const whyNotCommitted = (made: JobCommitted): NotCommitted | null => {
+  switch (made.kind) {
+    case 'done':
+      return null
+    case 'hookFailed':
+      return { kind: 'hookFailed', text: made.output.slice(-MAX_WHY_CHARS) }
+    case 'unfinished':
+      return { kind: 'unfinished', text: made.operation }
+    case 'otherBranch':
+      return { kind: 'otherBranch', text: made.branch ?? '' }
+    case 'tooLarge':
+      return { kind: 'tooLarge', text: made.paths.join(', ') }
+  }
+}
+
+// A pass belongs to a commit, so what the agent left is committed before anyone judges it. In the user's own checkout
+// nothing is ever committed.
+const commitRest = async (job: Job, { folder, branch }: Place, start: string): Promise<NotCommitted | null> => {
+  if (branch === null) return null
+  if (!needsYesToCheck(job)) return whyNotCommitted(await ipc.jobCommit(folder, branch, job.title))
+  const { commit } = await ipc.jobChanges(folder, start, 'live', null)
+  return commit === null ? { kind: 'asker', text: '' } : null
+}
+
+const isOnBase = async (job: Job, { folder, base }: Place, start: string) =>
+  base === null || job.work === null ? false : ipc.jobIsOnBase(folder, base, start).catch(() => false)
+
+// `settles` commits what is left first. Without it the folder is only looked at.
+export const readChange = async (job: Job, { settles = false } = {}): Promise<JobChange> => {
   const at = Date.now()
-  const thread = findThread(job.threadId)
-  const place = placeOfWork(thread, job)
+  const place = placeOfWork(findThread(job.threadId), job)
   if (!place) return { at, ...NOTHING, problem: t`Its folder is gone.` }
-  if (place.base === null) {
-    // Without Git the only witness is what the agents' edit tools reported.
-    const { added, removed, files } = editedFiles(jobTree(threadsNow(), job.threadId), job.startedAt ?? 0)
-    const inFolder = files.map((path) => path.replace(`${place.folder}/`, ''))
+  try {
+    const start = await pinStart(job.id)
+    if (start === null) {
+      // Without Git the only witness is what the agents' edit tools reported.
+      const { added, removed, files } = editedFiles(jobTree(threadsNow(), job.threadId), job.startedAt ?? 0)
+      const inFolder = files.map((path) => path.replace(`${place.folder}/`, ''))
+      return { at, ...NOTHING, added, removed, fileCount: files.length, files: inFolder, problem: null }
+    }
+    const notCommitted = settles ? await again(() => commitRest(job, place, start)) : null
+    const reading = !settles ? 'live' : place.branch !== null && notCommitted === null ? 'committed' : 'folder'
+    const read = await again(() => ipc.jobChanges(place.folder, start, reading, commandOf(job)))
+    const { tree, added, removed, fileCount, files, inputs, snapshot, skipped } = read
+    const large = skipped.length > 0 ? { kind: 'tooLarge' as const, text: skipped.slice(0, 20).join(', ') } : null
     return {
       at,
-      tree: null,
+      tree,
       added,
       removed,
-      fileCount: files.length,
-      files: inFolder,
-      inputs: [],
-      problem: null
-    }
-  }
-  try {
-    const { files, ...change } = await readFromGit(place.folder, place.base, commandOf(job))
-    return {
-      at,
-      ...change,
+      fileCount,
       files: files.map((file) => file.path),
+      inputs,
+      snapshot,
+      notCommitted: notCommitted ?? large,
+      isOnBase: await isOnBase(job, place, start),
       problem: null
     }
   } catch (error) {
@@ -130,12 +179,12 @@ const withChange = (job: Job, change: JobChange): Job => {
   }
 }
 
-export const look = async (jobId: string) => {
+const look = async (jobId: string) => {
   const job = findJob(jobId)
   if (!job || looking.has(jobId)) return
   looking.add(jobId)
   try {
-    const change = await readChange(job)
+    const change = await readChange(job, { settles: true })
     if (isStillAbout(job)) changeJob(jobId, (current) => withChange(current, change))
   } finally {
     looking.delete(jobId)
@@ -149,7 +198,8 @@ export const lookAgain = async (jobId: string) => {
   if (!job || job.phase.kind !== 'handedIn' || looking.has(jobId)) return
   const change = await readChange(job)
   if (change.problem !== null || findJob(jobId)?.phase !== job.phase) return
-  if (change.tree !== job.change?.tree) changeJob(jobId, (current) => withChange(current, change))
+  if (change.tree !== job.change?.tree || change.isOnBase !== job.change?.isOnBase)
+    changeJob(jobId, (current) => withChange(current, change))
 }
 
 type Ran = Pick<CheckRun, 'outcome' | 'code' | 'output' | 'durationMs'>
@@ -164,7 +214,13 @@ const broken = (error: unknown): Ran => ({
 const ranOf = ({ outcome, code, output, durationMs }: JobCheckResult): Ran | null =>
   outcome === 'stopped' ? null : { outcome, code, output, durationMs }
 
-export const runCheck = async (jobId: string) => {
+const baseOf = ({ base }: Place, start: string | null): [string, string] | null =>
+  base === null || start === null ? null : [base, start]
+
+// The files are read again after each result, so a pass never covers what changed while somebody judged them.
+const lookOnceMore = (change: JobChange | null) => change && { ...change, at: 0 }
+
+const runCheck = async (jobId: string) => {
   const job = findJob(jobId)
   const place = job && placeOfWork(findThread(job.threadId), job)
   const check = job?.projectId == null ? undefined : useJobs.getState().checks[job.projectId]
@@ -173,31 +229,30 @@ export const runCheck = async (jobId: string) => {
   checking.set(jobId, runId)
   const { command, minutes } = check
   const at = Date.now()
-  const tries = job.tries.checks + 1
+  const { change } = job
   changeJob(jobId, (current) => ({
     ...current,
-    tries: { ...current.tries, checks: tries }
+    tries: { ...current.tries, checks: current.tries.checks + 1 }
   }))
   try {
     // Counted before it runs, so a check that takes the app down is not started for ever.
     await save()
-    const ran = await ipc.jobCheckRun(runId, place.folder, command, minutes * 60).then(ranOf, broken)
+    const owner = projectOf(job)?.path
+    const commit =
+      change?.snapshot != null && owner !== undefined
+        ? { commit: change.snapshot, base: baseOf(place, job.baseCommit), owner }
+        : null
+    const ran = await ipc.jobCheckRun(runId, place.folder, command, minutes * 60, commit).then(ranOf, broken)
     if (stopped.delete(runId) || ran === null || !isStillAbout(job)) return
-    const change = await readChange(job)
-    if (!isStillAbout(job)) return
-    // A pass counts only for the files it ran on. When the check itself writes some, its second run settles it.
-    const isSettled = ran.outcome !== 'passed' || tries > 1 || change.tree === job.change?.tree
-    const run: CheckRun = {
-      at,
-      tree: isSettled ? change.tree : (job.change?.tree ?? null),
-      command,
-      ...ran
-    }
-    changeJob(jobId, (current) => {
-      const next = withChange({ ...current, check: run }, change)
-      if (!isSettled) return next
-      return withEvent(next, run.outcome === 'passed' ? 'checkPassed' : 'checkFailed', Date.now(), command)
-    })
+    const run: CheckRun = { at, tree: change?.tree ?? null, command, ...ran }
+    changeJob(jobId, (current) =>
+      withEvent(
+        { ...current, check: run, change: lookOnceMore(current.change) },
+        run.outcome === 'passed' ? 'checkPassed' : 'checkFailed',
+        Date.now(),
+        command
+      )
+    )
   } finally {
     checking.delete(jobId)
     refresh()
@@ -225,7 +280,16 @@ const failedReview = (job: Job, base: Omit<ReviewRun, 'verdict' | 'summary'>, wh
     why
   )
 
-export const startReview = async (jobId: string, choice: ModelChoice) => {
+const closeReview = (threadId: string) => {
+  ipc.jobReviewClose(threadId).catch((error: unknown) => console.error('Could not remove a review folder', error))
+}
+
+const endReview = (threadId: string) => {
+  dropHelperThreads(({ id }) => id === threadId)
+  closeReview(threadId)
+}
+
+const startReview = async (jobId: string, choice: ModelChoice) => {
   const job = findJob(jobId)
   const place = job && placeOfWork(findThread(job.threadId), job)
   if (!job || !place || reviewing.has(jobId)) return
@@ -251,20 +315,28 @@ export const startReview = async (jobId: string, choice: ModelChoice) => {
       folder: place.folder
     })
     threadId = thread.id
-    const diff = place.base === null ? null : await ipc.jobWriteDiff(thread.id, place.folder, place.base)
-    if (!isStillAbout(job)) return dropHelperThreads(({ id }) => id === threadId)
+    // Whatever its agent left running must not see this review start, or write while it goes on.
+    await Promise.all(jobTree(threadsNow(), job.threadId).map(({ id }) => closeSession(id)))
+    const { baseCommit, change } = job
+    const commits: [string, string] | null =
+      baseCommit !== null && change?.snapshot != null ? [baseCommit, change.snapshot] : null
+    const paths = job.files.filter((file) => !file.isDir).map((file) => file.path)
+    const { diff, folder, attached } = await ipc.jobReviewOpen(thread.id, place.folder, commits, paths)
+    if (folder !== null) useWorkspace.getState().updateThread(thread.id, { extraDirs: [folder] })
+    if (!isStillAbout(job)) return endReview(thread.id)
     changeJob(jobId, (current) => ({
       ...current,
+      tries: { ...current.tries, reads: current.tries.reads + 1 },
       review: { ...review, threadId: thread.id, verdict: null, summary: '' }
     }))
     const check = currentCheck(job, commandOf(job), 0)
     sendPrompt(thread.id, {
-      text: reviewerPrompt(job, { folder: place.folder, diff }, check),
+      text: reviewerPrompt(job, { folder: folder ?? place.folder, diff, attached }, check),
       images: job.images,
       ...worksForJob(job)
     })
   } catch (error) {
-    dropHelperThreads(({ id }) => id === threadId)
+    if (threadId !== null) endReview(threadId)
     if (isStillAbout(job)) changeJob(jobId, (current) => failedReview(current, review, errorText(error)))
   } finally {
     reviewing.delete(jobId)
@@ -276,12 +348,13 @@ export const jobOfReviewer = (threadId: string) =>
   useJobs.getState().jobs.find((job) => job.review?.threadId === threadId && job.review.verdict === null) ?? null
 
 export const takeVerdict = (jobId: string, verdict: Verdict) => {
+  const read = findJob(jobId)?.review
+  if (read) closeReview(read.threadId)
   changeJob(jobId, (job) =>
     job.review === null
       ? job
       : withEvent(
-          // The files are read once more, so a pass never covers what changed while the reviewer read.
-          { ...job, review: { ...job.review, ...verdict }, change: null },
+          { ...job, review: { ...job.review, ...verdict }, change: lookOnceMore(job.change) },
           verdict.verdict === 'pass' ? 'reviewPassed' : 'reviewChanges',
           Date.now(),
           verdict.verdict === 'pass' ? job.review.by : String(objections(verdict))
@@ -303,8 +376,14 @@ const dropReviewer = (jobId: string) => {
   const thread = findThread(review.threadId)
   const why = whyNoVerdict(thread)
   if (thread && thread.turnStartedAt !== null) stopTreeAndRequests(thread.id)
+  closeReview(review.threadId)
   // At a usage limit the account is held back, so the next try is another one or waits. It costs no try.
-  if (thread?.limit) changeJob(jobId, (current) => ({ ...current, review: null }))
+  if (thread?.limit)
+    changeJob(jobId, (current) => ({
+      ...current,
+      review: null,
+      tries: { ...current.tries, reads: Math.max(0, current.tries.reads - 1) }
+    }))
   else changeJob(jobId, (current) => failedReview(current, review, why))
 }
 
@@ -312,6 +391,7 @@ const cancelReview = (job: Job) => {
   if (job.review === null) return
   const reader = findThread(job.review.threadId)
   if (reader && reader.turnStartedAt !== null) stopTreeAndRequests(reader.id)
+  closeReview(job.review.threadId)
   changeJob(job.id, (current) => ({ ...current, review: null }))
 }
 
@@ -328,12 +408,13 @@ export const cancelStale = (jobs: ReadonlyArray<Job>, { gates }: Pick<Board, 'ga
 type Why = Extract<JobStep, { type: 'sendBack' }>['why']
 
 const backPrompt = (job: Job, why: Why) => {
+  if (why === 'commit' && job.change?.notCommitted) return notCommittedPrompt(job, job.change.notCommitted)
   if (why === 'check' && job.check) return checkFailedPrompt(job, job.check, job.tries.checkFixes + 1)
   if (why === 'review' && job.review) return reviewPrompt(job, job.review, job.tries.reviewFixes + 1)
   return emptyPrompt(job)
 }
 
-export const sendBack = (jobId: string, why: Why) => {
+const sendBack = (jobId: string, why: Why) => {
   const job = findJob(jobId)
   if (!job || !findThread(job.threadId) || job.threadId === null) return
   const now = Date.now()
@@ -351,6 +432,7 @@ export const sendBack = (jobId: string, why: Why) => {
         tries: {
           ...tries,
           empty: tries.empty + (why === 'empty' ? 1 : 0),
+          commits: tries.commits + (why === 'commit' ? 1 : 0),
           checkFixes: Math.min(MAX_FIXES, tries.checkFixes + (why === 'check' ? 1 : 0)),
           reviewFixes: Math.min(MAX_FIXES, tries.reviewFixes + (why === 'review' ? 1 : 0))
         }

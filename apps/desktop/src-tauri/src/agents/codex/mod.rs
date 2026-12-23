@@ -612,6 +612,12 @@ pub struct Limits {
     pub servers: Vec<String>,
 }
 
+// The plain read-only sandbox does not hold: a command that a rule of the owner's allows runs outside of it, whatever the
+// approval policy says. A profile holds for those too.
+pub fn is_held(limited: bool, options: &SessionOptions) -> bool {
+    limited || options.read_only
+}
+
 fn profile_name(access: Access) -> &'static str {
     match access {
         Access::Supervised => "mood-code-read",
@@ -735,7 +741,8 @@ pub async fn open_thread(
             != Some(profile_name(options.access))
     {
         return Err(AppError::msg(
-            "This Codex cannot keep other people's requests inside their folders; update it to 0.179 or later",
+            "This Codex cannot be held to its folders, which reviews, plans and other people's requests need; update it to \
+             0.179 or later",
         ));
     }
     result_thread_id(&result)
@@ -956,8 +963,10 @@ mod tests {
         let thread = thread_params("/tmp/x", &options);
         assert_eq!(thread["sandbox"], "read-only");
         assert_eq!(thread["approvalPolicy"], "never");
-        let turn = turn_params("t", "m", "hi", &[], &options, None);
-        assert_eq!(turn["sandboxPolicy"], json!({ "type": "readOnly" }));
+        assert!(is_held(false, &options) && !is_held(false, &SessionOptions::default()));
+        let turn = turn_params("t", "m", "hi", &[], &options, Some("/tmp/x"));
+        assert_eq!(turn["permissions"], "mood-code-read");
+        assert!(turn.get("sandboxPolicy").is_none());
         assert_eq!(turn["approvalPolicy"], "never");
 
         let user = "[mcp_servers.files]\ncommand = \"files\"\n[mcp_servers.\"a.b\"]\nurl = \"https://x\"\n";

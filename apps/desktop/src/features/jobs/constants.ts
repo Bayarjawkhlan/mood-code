@@ -113,6 +113,9 @@ export const MAX_CHECK_RUNS = 4
 
 export const MAX_REVIEW_TRIES = 2
 
+// A review of files that have changed since counts for nothing, so the next one starts, but not for ever.
+export const MAX_REVIEW_READS = 3
+
 export const REVIEW_LIMIT_MS = 30 * 60 * 1000
 
 export const CHECK_MINUTES = { min: 1, max: 120, usual: 20 } as const

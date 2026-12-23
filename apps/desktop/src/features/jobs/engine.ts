@@ -54,7 +54,7 @@ type ThreadIndex = {
 
 const indexes = new WeakMap<ReadonlyArray<Thread>, ThreadIndex>()
 
-export const indexOf = (threads: ReadonlyArray<Thread>): ThreadIndex => {
+const indexOf = (threads: ReadonlyArray<Thread>): ThreadIndex => {
   const known = indexes.get(threads)
   if (known) return known
   const index: ThreadIndex = { byId: new Map(), children: new Map() }
@@ -131,7 +131,7 @@ const requestOf = (tree: ReadonlyArray<Thread>, world: JobsWorld): Pick<TreeStat
   return { request: approval ?? confirm, asksAt }
 }
 
-export const treeState = (job: Pick<Job, 'threadId'>, world: JobsWorld): TreeState => {
+const treeState = (job: Pick<Job, 'threadId'>, world: JobsWorld): TreeState => {
   const tree = jobTree(world.threads, job.threadId)
   const [thread] = tree
   const none = { request: null, asksAt: null }
@@ -383,8 +383,11 @@ const stageOf = (job: Job, placed: Placed, recipe: Recipe): JobStage | null => {
     case 'checkAsks':
     case 'checkFailed':
     case 'checkBroken':
-    case 'filesKeepChanging':
+    case 'checkOnlyThere':
+    case 'inputsChanged':
       return 'check'
+    case 'filesKeepChanging':
+      return recipe.stages.find((stage) => stage === 'check' || stage === 'review') ?? 'build'
     case 'reviewing':
     case 'reviewWaits':
     case 'reviewChanges':
@@ -400,7 +403,7 @@ const stageOf = (job: Job, placed: Placed, recipe: Recipe): JobStage | null => {
   }
 }
 
-export const isMissed = (job: Pick<Job, 'startAt' | 'isDue'>, now: number) =>
+const isMissed = (job: Pick<Job, 'startAt' | 'isDue'>, now: number) =>
   job.startAt !== null && !job.isDue && now - job.startAt > MISSED_AFTER_MS
 
 export type Blocker = { job: Job; view: JobView }
@@ -444,7 +447,7 @@ const blockedReason = (job: Job, blockers: ReadonlyArray<Blocker>): JobReason =>
 }
 
 // Two jobs with the same key would change the same files at the same time.
-export const folderKey = (job: Job, world: Pick<JobsWorld, 'threads' | 'sharedProjects'>) => {
+const folderKey = (job: Job, world: Pick<JobsWorld, 'threads' | 'sharedProjects'>) => {
   const thread = job.threadId === null ? undefined : indexOf(world.threads).byId.get(job.threadId)
   if (thread) return thread.worktree ? thread.worktree.path : (thread.cwd ?? thread.projectId)
   return job.projectId !== null && world.sharedProjects.has(job.projectId) ? job.projectId : null

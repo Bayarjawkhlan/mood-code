@@ -105,7 +105,7 @@ pub fn launch_args(
     threads: Option<&ThreadLink>,
     bot: BotTools,
     gate: &Gate,
-    helper: Option<HelperRole>,
+    helper: Option<(HelperRole, &Path)>,
 ) -> Vec<String> {
     let mut args = vec![FLAG.to_string()];
     if let Some(vault) = vault {
@@ -136,20 +136,38 @@ pub fn launch_args(
         args.extend(["--simulators".into(), dir.to_string_lossy().into_owned()]);
     }
     if let Some(link) = threads {
-        args.extend([
-            "--threads".into(),
-            link.port.to_string(),
-            "--thread-token".into(),
-            link.token.clone(),
-        ]);
+        args.extend(["--threads".into(), link.port.to_string()]);
+        args.extend(match helper {
+            Some((_, file)) => [
+                "--thread-token-file".into(),
+                file.to_string_lossy().into_owned(),
+            ],
+            None => ["--thread-token".into(), link.token.clone()],
+        });
         if let Some(kind) = bot.name() {
             args.extend(["--bot-tools".into(), kind.into()]);
         }
-        if let Some(role) = helper {
+        if let Some((role, _)) = helper {
             args.extend(["--helper".into(), role.id().into()]);
         }
     }
     args
+}
+
+// Written anew for each start of the agent, and gone once its server has read it.
+pub fn leave_token(file: &Path, token: &str) -> std::io::Result<()> {
+    let _ = std::fs::remove_file(file);
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    std::io::Write::write_all(&mut options.open(file)?, token.as_bytes())
+}
+
+fn take_token(file: &Path) -> Option<String> {
+    let token = std::fs::read_to_string(file).ok();
+    let _ = std::fs::remove_file(file);
+    token.filter(|token| !token.is_empty())
 }
 
 pub fn parse_args(args: &[String]) -> Option<ServerArgs> {
@@ -170,10 +188,13 @@ pub fn parse_args(args: &[String]) -> Option<ServerArgs> {
             slug,
         });
     let own_bot = value("--own-bot").filter(|_| vault.is_some());
-    let threads = value("--threads")
-        .and_then(|port| port.parse().ok())
-        .zip(value("--thread-token"))
-        .map(|(port, token)| ThreadLink { port, token });
+    let threads =
+        value("--threads")
+            .and_then(|port| port.parse().ok())
+            .zip(value("--thread-token").or_else(|| {
+                value("--thread-token-file").and_then(|file| take_token(Path::new(&file)))
+            }))
+            .map(|(port, token)| ThreadLink { port, token });
     let bot = value("--bot-tools")
         .filter(|_| threads.is_some())
         .map_or(BotTools::None, |kind| BotTools::named(&kind));
@@ -772,6 +793,7 @@ mod tests {
                 port: 1,
                 token: "t".into(),
             };
+            let file = dir.path().join(role.id());
             let args = launch_args(
                 None,
                 None,
@@ -780,8 +802,9 @@ mod tests {
                 Some(&link),
                 BotTools::None,
                 &Gate::Open,
-                Some(role),
+                Some((role, &file)),
             );
+            leave_token(&file, &link.token).unwrap();
             let helper = Server::new(parse_args(&args).unwrap());
             assert_eq!(tool_names(&helper), [role.tool()]);
             for other in ["thread_create", "job_create", "job_hand_in"] {
@@ -818,6 +841,40 @@ mod tests {
         )
         .unwrap();
         assert!(refused.contains("Unknown tool bot_trigger_list"));
+    }
+
+    #[test]
+    fn a_helpers_token_is_in_no_argument_and_is_read_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("token");
+        let link = ThreadLink {
+            port: 5123,
+            token: "abc".into(),
+        };
+        let args = launch_args(
+            None,
+            None,
+            None,
+            None,
+            Some(&link),
+            BotTools::None,
+            &Gate::Open,
+            Some((HelperRole::Review, &file)),
+        );
+        assert!(!args.iter().any(|arg| arg.contains("abc")));
+        std::fs::write(&file, "left from a start before").unwrap();
+        leave_token(&file, &link.token).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&file).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+        let read = parse_args(&args).unwrap();
+        assert_eq!(read.threads, Some(link));
+        assert_eq!(read.helper, Some(HelperRole::Review));
+        assert!(!file.exists());
+        assert_eq!(parse_args(&args).unwrap().threads, None);
     }
 
     #[test]
@@ -859,7 +916,7 @@ mod tests {
                 None,
                 BotTools::Chat,
                 &Gate::Closed,
-                Some(HelperRole::Review)
+                Some((HelperRole::Review, Path::new("/none")))
             )),
             Some(ServerArgs::default())
         );

@@ -147,7 +147,7 @@ impl Drop for GroupGuard {
     }
 }
 
-fn clean_env() -> Vec<(String, String)> {
+pub fn clean_env() -> Vec<(String, String)> {
     let locale = |name: &str| name.starts_with("LC_");
     std::env::vars_os()
         .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)))

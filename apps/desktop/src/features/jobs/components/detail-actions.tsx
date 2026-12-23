@@ -21,7 +21,9 @@ export const DetailActions = ({ job, view }: DetailActionsProps) => {
   const main = mainAction(job, view)
   const isPlanReady = kind === 'planReady'
   // On a card these open this panel, so here the answers themselves are offered.
-  const isJudged = kind === 'reviewChanges' || kind === 'nothingChanged'
+  const isJudged = ['reviewChanges', 'nothingChanged', 'inputsChanged', 'notCommitted', 'checkOnlyThere'].some(
+    (one) => one === kind
+  )
   const isHeld =
     hasThread && view.group === 'needsYou' && !view.isOpen && job.handIn !== null && job.phase.kind === 'running'
   const isOutdated = view.group === 'toReview' && (checkState(job) === 'old' || reviewState(job) === 'old')

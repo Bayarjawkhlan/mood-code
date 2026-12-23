@@ -40,6 +40,7 @@ import {
   addPlannedJobs,
   answerHow,
   closeJob,
+  deleteJob,
   dropJob,
   goOnWithout,
   makeJobOfThread,
@@ -52,6 +53,9 @@ import {
 
 const changedTree: Ipc.JobChanges = vi.hoisted(() => ({
   tree: 'tree-1',
+  commit: 'commit-1',
+  snapshot: 'commit-1',
+  skipped: [],
   added: 12,
   removed: 3,
   fileCount: 2,
@@ -104,7 +108,12 @@ const app = vi.hoisted(() => ({
       end: (result: Ipc.JobCheckResult) => void
     }
   >(),
-  checked: [] as Array<{ folder: string; command: string }>,
+  checked: [] as Array<{ folder: string; command: string; commit: Ipc.CheckedCommit | null }>,
+  commits: [] as Array<{ worktree: string; branch: string; message: string }>,
+  commit: { kind: 'done', commit: 'commit-1', tree: 'tree-1' } as Ipc.JobCommitted,
+  isOnBase: false,
+  reviews: [] as Array<{ threadId: string; folder: string; commits: [string, string] | null; files: Array<string> }>,
+  closed: [] as Array<string>,
   // How a check ends by itself; null leaves it running.
   check: null as ((folder: string, command: string) => Partial<Ipc.JobCheckResult>) | null,
   checkMs: 5_000,
@@ -195,12 +204,28 @@ vi.mock('@/lib/ipc', async (original) => {
       ...changedTree,
       ...app.trees.get(folder)
     }),
-    jobWriteDiff: (threadId: string) => ({
-      path: `/scratch/${threadId}/changes.diff`,
-      isCut: false
-    }),
-    jobCheckRun: (runId: string, folder: string, command: string) => {
-      app.checked.push({ folder, command })
+    jobStart: (folder: string) => {
+      if (app.gitProblem !== null) throw new Error(app.gitProblem)
+      return folder === '/code/plain' || app.noGit.has(folder) ? null : 'start-1'
+    },
+    jobIsOnBase: () => app.isOnBase,
+    jobCommit: (worktree: string, branch: string, message: string) => {
+      app.commits.push({ worktree, branch, message })
+      return app.commit
+    },
+    jobReviewOpen: (threadId: string, folder: string, commits: [string, string] | null, files: Array<string>) => {
+      app.reviews.push({ threadId, folder, commits, files })
+      return {
+        diff: commits && { path: `/scratch/${threadId}/changes.diff`, isCut: false },
+        folder: commits && `/clean/${threadId}`,
+        attached: files.map((file) => `/scratch/${threadId}/attached/${file.split('/').at(-1)}`)
+      }
+    },
+    jobReviewClose: (threadId: string) => {
+      app.closed.push(threadId)
+    },
+    jobCheckRun: (runId: string, folder: string, command: string, _secs: number, commit: Ipc.CheckedCommit | null) => {
+      app.checked.push({ folder, command, commit })
       const passed = {
         outcome: 'passed' as const,
         code: 0,
@@ -419,6 +444,11 @@ beforeEach(async () => {
   app.doesStop = true
   app.act = null
   app.trees.clear()
+  app.commits = []
+  app.commit = { kind: 'done', commit: 'commit-1', tree: 'tree-1' }
+  app.isOnBase = false
+  app.reviews = []
+  app.closed = []
   app.checks.clear()
   app.checked.length = 0
   app.opened.length = 0
@@ -863,6 +893,25 @@ describe('moves on the board', () => {
     expect(jobsNow()).toHaveLength(2)
   })
 
+  it('brings a deleted job back without closing a circle', async () => {
+    await begin([])
+    useJobs.getState().setPaused(true)
+    useJobs.getState().add([queued('j', 1), queued('x', 1, { after: ['j'] })])
+    refreshNow()
+    deleteJob('j')
+    expect(must('x').after).toEqual([])
+    const back = toasts.at(-1)?.undo
+    back?.()
+    expect(must('x').after).toEqual(['j'])
+    deleteJob('j')
+    useJobs.getState().add([queued('k', 1, { after: ['x'] })])
+    useJobs.getState().change('x', (job) => ({ ...job, after: ['k'] }))
+    refreshNow()
+    undo()
+    expect(must('j').title).toBeTruthy()
+    expect(must('x').after).toEqual(['k'])
+  })
+
   it('keeps an edit made between a move and its undo', async () => {
     await begin([aJob('a')])
     useJobs.getState().setPaused(true)
@@ -1012,7 +1061,13 @@ describe('between a hand-in and the user', () => {
     await handInAndEnd('a', { summary: 'All done, every test passes' })
     expect(placeOf('a')).toEqual(['implementing', null, 'checking'])
     await settle(CHECK_MS)
-    expect(app.checked).toEqual([{ folder: threadOfJob('a').worktree?.path, command: COMMAND }])
+    expect(app.checked).toEqual([
+      {
+        folder: threadOfJob('a').worktree?.path,
+        command: COMMAND,
+        commit: { commit: 'commit-1', base: ['main', 'start-1'], owner: `/code/${P1}` }
+      }
+    ])
     expect(placeOf('a')).toEqual(['implementing', null, null])
     expect(useJobs.getState().views.get('a')?.stage).toBe('fix')
     expect(sentTo('a').at(-1)).toContain('a.test.ts: expected 1, got 2')
@@ -1026,14 +1081,17 @@ describe('between a hand-in and the user', () => {
       helper: { role: 'review', jobId: 'a' },
       agent: 'codex',
       projectId: null,
-      extraDirs: [threadOfJob('a').worktree?.path]
+      extraDirs: [`/clean/${reviewerOf('a')}`]
     })
+    expect(app.reviews).toHaveLength(1)
+    expect(app.reviews[0]?.commits).toEqual(['start-1', 'commit-1'])
     expect(app.opened.at(-1)).toMatchObject({ sessionId: reviewerOf('a'), helper: 'review' })
     const asked = app.sent.at(-1)?.text ?? ''
     expect(asked).toContain('changes.diff')
     // The builder's own words stay out of it.
     expect(asked).not.toContain('Built it')
     await judge('a', 'pass')
+    expect(app.closed).toContain(app.reviews[0]?.threadId)
     expect(placeOf('a')).toEqual(['done', 'toReview', 'handedIn'])
   })
 
@@ -1153,18 +1211,85 @@ describe('between a hand-in and the user', () => {
     expect(placeOf('a')).toEqual(['implementing', null, 'checking'])
   })
 
-  it('runs a check again that wrote files itself, once', async () => {
+  it('counts no pass while something keeps writing, and needs the user in the end', async () => {
     let runs = 0
     app.check = (folder) => {
       runs += 1
-      app.trees.set(folder, { tree: `formatted-${runs}` })
+      app.trees.set(folder, { tree: `written-${runs}` })
       return {}
     }
     await beginWith([standard('a')])
     await handInAndEnd('a')
-    await settle(CHECK_MS * 3)
-    expect(app.checked).toHaveLength(2)
-    expect(placeOf('a')).toEqual(['implementing', null, 'reviewing'])
+    await settle(CHECK_MS * 6)
+    expect(app.checked).toHaveLength(4)
+    expect(app.reviews).toHaveLength(0)
+    expect(placeOf('a')).toEqual(['waiting', 'needsYou', 'filesKeepChanging'])
+  })
+
+  it('starts no more than three reviews of files that keep changing', async () => {
+    useJobs.setState({
+      recipes: [
+        {
+          id: 'r',
+          name: 'R',
+          stages: ['build', 'review'],
+          planAsks: false,
+          splits: false,
+          instructions: '',
+          reviewer: null
+        }
+      ]
+    })
+    await beginWith([queued('a', 1, { recipe: 'r' })])
+    await handInAndEnd('a')
+    for (const round of [1, 2, 3]) {
+      app.trees.set(threadOfJob('a').worktree?.path ?? '', { tree: `written-${round}` })
+      await judge('a', 'pass')
+    }
+    expect(app.reviews).toHaveLength(3)
+    expect(placeOf('a')).toEqual(['waiting', 'needsYou', 'filesKeepChanging'])
+  })
+
+  it('commits what is left before anyone judges it, and sends back what a hook refuses', async () => {
+    app.check = () => ({})
+    app.commit = { kind: 'hookFailed', output: 'lint: a.ts is wrong' }
+    await beginWith([standard('a')])
+    for (const round of [1, 2, 3]) {
+      await handInAndEnd('a')
+      if (round < 3) expect(sentTo('a').at(-1)).toContain('lint: a.ts is wrong')
+    }
+    expect(app.commits[0]).toMatchObject({ worktree: threadOfJob('a').worktree?.path, message: must('a').title })
+    expect(app.checked).toHaveLength(0)
+    expect(placeOf('a')).toEqual(['waiting', 'needsYou', 'notCommitted'])
+    // The words of the hook are data for the agent.
+    expect(sentTo('a').at(-1)).toContain('was not written by the owner')
+  })
+
+  it('needs the user when the check passes only in the folder of the agent', async () => {
+    app.check = () => ({ outcome: 'onlyThere', code: 1, output: 'vitest: not found' })
+    await beginWith([standard('a')])
+    await handInAndEnd('a')
+    await settle(CHECK_MS)
+    expect(placeOf('a')).toEqual(['waiting', 'needsYou', 'checkOnlyThere'])
+    expect(sentTo('a')).toHaveLength(1)
+  })
+
+  it('reads the change of a thread in the checkout of the user from Git too, and commits nothing there', async () => {
+    app.check = () => ({})
+    await beginWith([queued('x')])
+    const { id } = threadOfJob('x')
+    useWorkspace.getState().updateThread(id, { worktree: undefined })
+    useJobs.setState({ jobs: [], views: new Map() })
+    makeJobOfThread(id)
+    await settle()
+    const jobId = jobsNow()[0]?.id ?? ''
+    expect(must(jobId)).toMatchObject({ work: null, baseCommit: 'start-1' })
+    await handInAndEnd(jobId)
+    await settle(CHECK_MS)
+    expect(app.commits).toEqual([])
+    expect(app.checked[0]?.commit).toMatchObject({ commit: 'commit-1' })
+    expect(app.reviews[0]?.commits).toEqual(['start-1', 'commit-1'])
+    expect(app.sent.at(-1)?.text).not.toContain('There is no Git there')
   })
 
   it('stops the check and the reviewer of a job that is paused, and goes on where it was', async () => {
@@ -1310,6 +1435,17 @@ describe('a job someone else asked for', () => {
     await handIn(id)
     expect(must('a').request).toMatchObject({ requester: 'mallory', access: 'supervised' })
     changedTree.tree = 'tree-1'
+  })
+
+  it('is never committed by the app, whose hooks could run what its agent wrote', async () => {
+    await beginWith([theirs('a')])
+    app.trees.set(threadOfJob('a').worktree?.path ?? '', { commit: null })
+    await handInAndEnd('a')
+    expect(app.commits).toEqual([])
+    expect(sentTo('a').at(-1)).toContain('changes that you did not commit')
+    app.trees.clear()
+    await handInAndEnd('a')
+    expect(placeOf('a')).toEqual(['waiting', 'needsYou', 'checkAsks'])
   })
 
   it('becomes the own job of the user only when they start it as such', async () => {

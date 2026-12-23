@@ -24,17 +24,23 @@ export const RunOutput = ({ run }: { run: CheckRun }) => {
           <summary className='w-fit cursor-default rounded-[2px] text-[12px] text-muted-foreground focus-ring hover:text-foreground'>
             <Trans>Output</Trans>
           </summary>
-          <pre
-            tabIndex={0}
-            className='mt-1.5 max-h-72 overflow-auto rounded-[3px] border border-line px-2.5 py-2 font-mono text-[11.5px] leading-[17px] wrap-anywhere whitespace-pre-wrap text-fg2 focus-ring'
-          >
-            {output.trim()}
-          </pre>
+          <div className='mt-1.5'>
+            <OutputText text={output} />
+          </div>
         </details>
       )}
     </>
   )
 }
+
+export const OutputText = ({ text }: { text: string }) => (
+  <pre
+    tabIndex={0}
+    className='max-h-72 overflow-auto rounded-[3px] border border-line px-2.5 py-2 font-mono text-[11.5px] leading-[17px] wrap-anywhere whitespace-pre-wrap text-fg2 focus-ring'
+  >
+    {text.trim()}
+  </pre>
+)
 
 const OutcomeText = ({ run: { outcome, code, durationMs, output } }: { run: CheckRun }) => {
   const time = formatDuration(Math.max(1000, durationMs))
@@ -47,6 +53,13 @@ const OutcomeText = ({ run: { outcome, code, durationMs, output } }: { run: Chec
       ) : (
         <Trans>
           Failed after {time} with exit code {code}
+        </Trans>
+      )
+    case 'onlyThere':
+      return (
+        <Trans>
+          It passes in the folder itself, but not in a clean copy of the commit. Something it needs is not committed, or
+          the command has to install it first.
         </Trans>
       )
     case 'timedOut':

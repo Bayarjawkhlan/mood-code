@@ -603,15 +603,19 @@ Chromium runtimes. One Tauri app cuts that memory.
   - **Recipes**: Quick (build), Standard (build, check, review, fix; the default), Factory (plan first, may split the
     work over sub-threads, then the same) and the user's own: stages on or off, a plan that waits for a yes, extra
     instructions and the reviewer's account. The card shows the stages and where the job stands.
-  - **Check**: Mood Code runs the project's check command in the job's worktree. It suggests commands from
-    `package.json`, `Cargo.toml`, a Makefile and the like, and the user confirms one per project. The text is kept in
-    the app's state and never read from the repo. It has a time limit, a clean environment and its whole process group
-    is stopped with it. The card says when a job changed scripts, settings or tests the check depends on.
+  - **Check**: Mood Code runs the project's check command in a clean copy of the job's commit, so nothing that is only in
+    the agent's folder helps it pass. Dependency folders and the files in `.worktreeinclude` come from the user's own
+    checkout. It suggests commands from `package.json`, `Cargo.toml`, a Makefile and the like, and the user confirms one
+    per project. The text is kept in the app's state and never read from the repo. It has a time limit, a clean
+    environment and its whole process group is stopped with it. The card says when a job changed scripts, settings or
+    tests the check depends on; without a review such a job needs the user. With no command it says Not checked.
   - **Review**: a new thread, on another provider when there is one, reads the job, the diff and the done-when list. It
-    has no way to write, so only Claude Code, Codex and Ollama can review. It never sees the builder's chat.
+    has no way to write, so only Claude Code, Codex and Ollama can review. It never sees the builder's chat. When the
+    files keep changing, three reviews in a row are the most; then the job needs the user.
   - **Fix**: a failed check and serious findings go back to the agent, at most two times each, then the job needs the
-    user, who can check again, ask for changes or take it as it is. Results count only for the files they were made
-    from. A job without a change and without a reason for it does not pass.
+    user, who can check again, ask for changes or take it as it is. Results count only for the commit they were made
+    from; work left without a commit is committed at hand-in or goes back. A job without a change and without a reason
+    for it does not pass.
   - **Tools for agents**: `job_update`, `job_hand_in`, `job_list` and `job_create`. A created job lands in Pending with
     its maker's name, at most 10 a turn. No tool starts, merges or deletes a job.
   - **Jobs other people ask for**: a job added or changed in a bot's turn for someone else shows who asked and keeps their

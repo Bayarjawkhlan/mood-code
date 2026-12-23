@@ -1,5 +1,7 @@
+import { i18n } from '@lingui/core'
 import { describe, expect, it } from 'vitest'
-import { checkState, reviewState } from './results'
+import { recipeOf } from './recipes'
+import { checkState, resultLines, reviewState } from './results'
 import type { CheckRun, JobChange, ReviewRun } from './types'
 
 const change = (tree: string | null): JobChange => ({
@@ -10,7 +12,10 @@ const change = (tree: string | null): JobChange => ({
   fileCount: 1,
   files: ['a.ts'],
   inputs: [],
-  problem: null
+  problem: null,
+  snapshot: null,
+  notCommitted: null,
+  isOnBase: false
 })
 
 const handIn = { at: 10, summary: '', checks: [], followUps: [], noChange: null }
@@ -68,5 +73,14 @@ describe('what a result still says', () => {
   it('tells a failed check and asked changes from a pass', () => {
     expect(checkState({ ...job, check: check({ outcome: 'timedOut' }) })).toBe('failed')
     expect(reviewState({ ...job, review: review({ verdict: 'changes' }) })).toBe('failed')
+  })
+
+  it('says that nothing ran, and never that it passed', () => {
+    i18n.loadAndActivate({ locale: 'en', messages: {} })
+    const bare = { change: change('x'), check: null, review: null, handIn }
+    const lines = (recipe: string) => resultLines(bare, recipeOf({ recipe }, [])).map(({ isProblem }) => isProblem)
+    expect(checkState(bare)).toBe('missing')
+    expect(lines('standard')).toEqual([true, true])
+    expect(lines('quick')).toEqual([false, false])
   })
 })

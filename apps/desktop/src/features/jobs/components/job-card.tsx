@@ -13,6 +13,7 @@ import { mainAction } from '../actions'
 import { outsiderName } from '../asker'
 import { COLUMN_LABELS } from '../constants'
 import { cardLabel, overlapText, reasonLabel } from '../labels'
+import { recipeOf } from '../recipes'
 import { resultLines } from '../results'
 import { useJobs } from '../store'
 import type { Job, JobView } from '../types'
@@ -193,14 +194,16 @@ export const JobState = ({ job, view, now, isInRow }: JobStateProps) => {
 export const JobNotes = ({ job, view, isInRow }: JobItemProps & { isInRow?: boolean }) => {
   const { t } = useLingui()
   const overlaps = useJobs((state) => state.overlaps.get(job.id))
+  const recipe = useJobs((state) => recipeOf(job, state.recipes))
 
   const { source, change, phase } = job
+  const base = change?.isOnBase && view.group !== 'finished' ? (job.work?.base ?? null) : null
   const isHandedIn = view.group === 'toReview' && phase.kind === 'handedIn'
   const asker = view.group === 'finished' || view.reason?.kind === 'checkAsks' ? null : outsiderName(job)
   const maker = source?.kind === 'agent' && view.column === 'pending' && !isInRow ? source.title : null
   const hasChangedCheck = view.group !== 'finished' && (change?.inputs.length ?? 0) > 0
   const overlap = isInRow ? undefined : overlaps?.[0]
-  if (!isHandedIn && asker === null && maker === null && !hasChangedCheck && !overlap) return null
+  if (!isHandedIn && asker === null && maker === null && !hasChangedCheck && !overlap && base === null) return null
   return (
     <div
       className={cn(
@@ -210,7 +213,7 @@ export const JobNotes = ({ job, view, isInRow }: JobItemProps & { isInRow?: bool
     >
       {isHandedIn ? (
         <span className={isInRow ? 'contents' : 'flex flex-wrap gap-x-2.5'}>
-          {resultLines(job).map(({ id, text, isProblem }) => (
+          {resultLines(job, recipe).map(({ id, text, isProblem }) => (
             <span key={id} className={cn(isProblem ? 'text-warn' : isInRow && 'hidden @4xl:inline')}>
               {text}
             </span>
@@ -222,6 +225,7 @@ export const JobNotes = ({ job, view, isInRow }: JobItemProps & { isInRow?: bool
           <Trans>Changed what the check depends on</Trans>
         </span>
       ) : null}
+      {base === null ? null : <span className='text-warn'>{t`Its commits are on ${base} already`}</span>}
       {overlap && overlaps ? (
         <span title={overlaps.map(overlapText).join('\n')} className='line-clamp-2 wrap-anywhere text-fg2'>
           {overlapText(overlap)}

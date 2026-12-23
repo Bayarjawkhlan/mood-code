@@ -2,7 +2,7 @@ import type { Thread } from '@/features/workspace/types'
 import { JOB_COLUMNS } from './constants'
 import type { Job, JobColumn, JobGroup, JobView } from './types'
 
-export type PlacedJob = { job: Job; view: JobView }
+type PlacedJob = { job: Job; view: JobView }
 
 export type BoardGroup = {
   key: string
@@ -36,7 +36,7 @@ export const matchesSearch = (texts: ReadonlyArray<string>, search: string) => {
   return words.every((word) => all.includes(word))
 }
 
-export const groupKeyOf = (job: Pick<Job, 'wave'>, view: Pick<JobView, 'group'>) =>
+const groupKeyOf = (job: Pick<Job, 'wave'>, view: Pick<JobView, 'group'>) =>
   view.group === null ? 'all' : view.group === 'wave' ? `wave-${job.wave ?? 0}` : view.group
 
 const byOrder = (a: PlacedJob, b: PlacedJob) =>

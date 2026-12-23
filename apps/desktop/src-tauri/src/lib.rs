@@ -93,6 +93,7 @@ pub fn run() {
             providers.init(&app::store::data_dir(app.handle())?);
             cli_updates.init(&app::store::data_dir(app.handle())?);
             agents::host::prune_stale_images(app.handle());
+            jobs::check::clear_clean_copies(app.handle());
             app::tray::setup(app.handle())?;
             #[cfg(target_os = "macos")]
             app::menu::watch_key_repeat(app.handle());
@@ -339,7 +340,11 @@ pub fn run() {
             jobs::check::job_check_stop,
             jobs::suggest::job_check_suggest,
             jobs::changes::job_changes,
-            jobs::changes::job_write_diff,
+            jobs::changes::job_is_on_base,
+            jobs::changes::job_review_open,
+            jobs::changes::job_review_close,
+            jobs::work::job_commit,
+            jobs::work::job_start,
             automation::allow::automation_rule_offers,
             automation::allow::automation_allow_always,
             automation::allow::automation_rule_remove,

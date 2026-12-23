@@ -27,7 +27,7 @@ import { useJobDialogs } from './dialogs'
 import { accountOfThread, boardOf, factoryState, hasHandedIn, jobTree, nextSteps, waitsForPlan } from './engine'
 import type { Board, JobStep, JobsWorld } from './engine'
 import { jobFacts } from './facts'
-import { cancelStale, gateWork, readChange, takeGateStep } from './gatekeeper'
+import { cancelStale, gateWork, pinStart, readChange, takeGateStep } from './gatekeeper'
 import { dropHelperThreads, reviewersFor } from './helpers'
 import { tellAbout } from './notices'
 import {
@@ -124,7 +124,7 @@ const reviewersOf = (job: Job, recipes: ReadonlyArray<Recipe>) => {
   )
 }
 
-export const worldNow = (): JobsWorld => {
+const worldNow = (): JobsWorld => {
   const now = Date.now()
   const { jobs, isPaused, limits, recipes, checks, checksAtOnce } = store()
   return {
@@ -273,8 +273,7 @@ const newThread = (job: Job, project: Project, choice: ModelChoice, worktree: Th
   }
 }
 
-export const jobBranch = (prefix: string, title: string, tail: string) =>
-  `${prefix.trim()}job/${worktreeSlug(title, tail)}`
+const jobBranch = (prefix: string, title: string, tail: string) => `${prefix.trim()}job/${worktreeSlug(title, tail)}`
 
 const baseOf = async (project: Project) => {
   const branches = await ipc.gitBranches(project.path)
@@ -320,6 +319,7 @@ const openThread = async (job: Job): Promise<string | null> => {
     ...current,
     ...NO_RESULTS,
     threadId: thread.id,
+    baseCommit: null,
     work: worktree && {
       base: worktree.base,
       branch: worktree.branch,
@@ -360,6 +360,7 @@ const makeWorktree = async (jobId: string, thread: Thread, project: Project) => 
       path
     }
   }))
+  await pinStart(jobId)
 }
 
 // A job whose worktree was removed would go on in the project folder; it gets a new one from its own branch instead.
@@ -756,6 +757,7 @@ export const throwAwayWork = async (jobId: string, shown: JobRemains) => {
     ...job,
     threadId: null,
     work: null,
+    baseCommit: null,
     handIn: null,
     lastHandIn: null,
     ...NO_RESULTS,
@@ -983,7 +985,7 @@ const wakeIn = (ms: number) => {
 
 let isSoon = false
 
-export const refreshSoon = () => {
+const refreshSoon = () => {
   if (isRefreshing) {
     isAskedAgain = true
     return

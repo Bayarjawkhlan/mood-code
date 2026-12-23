@@ -40,7 +40,7 @@ export const save = () => saveState().catch((error: unknown) => console.error('C
 export const outdated = (job: Job): Pick<Job, 'handIn' | 'lastHandIn' | 'tries'> => ({
   handIn: null,
   lastHandIn: job.handIn ?? job.lastHandIn,
-  tries: { ...job.tries, checks: 0, reviews: 0 }
+  tries: { ...job.tries, checks: 0, reads: 0, reviews: 0 }
 })
 
 // The user asked for something new, so its agent gets all its rounds again.

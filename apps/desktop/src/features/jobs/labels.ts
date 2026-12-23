@@ -6,7 +6,7 @@ import { translate } from '@/lib/i18n'
 import type { Access } from '@/lib/ipc'
 import type { FactoryState, StartWarning } from './engine'
 import type { Overlap } from './overlaps'
-import type { Job, JobEvent, JobGroup, JobReason, JobView } from './types'
+import type { Job, JobEvent, JobGroup, JobReason, JobView, NotCommitted } from './types'
 
 export const accessLabel = (access: Access) =>
   translate((ACCESS_OPTIONS.find(({ id }) => id === access) ?? ACCESS_OPTIONS[0]).label)
@@ -80,6 +80,9 @@ type GateReason = Extract<
       | 'checkFailed'
       | 'checkBroken'
       | 'filesKeepChanging'
+      | 'checkOnlyThere'
+      | 'inputsChanged'
+      | 'notCommitted'
       | 'reviewChanges'
       | 'reviewFailed'
       | 'noReviewer'
@@ -105,6 +108,21 @@ const reviewChangesLabel = ({ count, rounds }: Extract<JobReason, { kind: 'revie
         one: 'The reviewer objects to # point',
         other: 'The reviewer objects to # points'
       })
+
+const notCommittedLabel = ({ kind, text }: NotCommitted) => {
+  switch (kind) {
+    case 'hookFailed':
+      return t`Its work could not be committed: a hook of the repository failed`
+    case 'unfinished':
+      return t`Its agent left a merge or a rebase half done`
+    case 'otherBranch':
+      return text === '' ? t`Its worktree is on no branch` : t`Its worktree is on another branch: ${text}`
+    case 'tooLarge':
+      return t`It left files too large to commit: ${text}`
+    case 'asker':
+      return t`Its agent left work that is not committed`
+  }
+}
 
 const gateLabel = (reason: GateReason, now: number): string => {
   switch (reason.kind) {
@@ -145,7 +163,13 @@ const gateLabel = (reason: GateReason, now: number): string => {
       return t`The check could not run: ${text}`
     }
     case 'filesKeepChanging':
-      return t`Its files kept changing while the check ran`
+      return t`Its files kept changing after it handed in`
+    case 'checkOnlyThere':
+      return t`The check passes in the agent’s folder, but not in a clean copy of its commit`
+    case 'inputsChanged':
+      return t`The check passed, but the job changed what it depends on`
+    case 'notCommitted':
+      return notCommittedLabel(reason.what)
     case 'reviewChanges':
       return reviewChangesLabel(reason)
     case 'reviewFailed': {

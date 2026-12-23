@@ -122,7 +122,9 @@ pub struct ToolServer {
     // The bot tools ride on the thread link.
     bot: BotTools,
     gate: Gate,
-    helper: Option<HelperRole>,
+    // Its token goes through a file: every process of the user can read another one's arguments, and this one is worth a
+    // verdict.
+    helper: Option<(HelperRole, PathBuf)>,
 }
 
 impl ToolServer {
@@ -158,7 +160,10 @@ impl ToolServer {
             threads: Some(link),
             bot: BotTools::None,
             gate: Gate::Open,
-            helper: Some(role),
+            helper: Some((
+                role,
+                std::env::temp_dir().join(format!("mood-code-{}", uuid::Uuid::new_v4())),
+            )),
         })
     }
 
@@ -190,6 +195,11 @@ impl ToolServer {
     // One OpenCode server serves every thread of its instance, so it never gets a thread's link.
     fn args(&self, per_session: bool) -> Vec<String> {
         let memory = self.memory.as_ref();
+        if let (Some(link), Some((_, file))) = (&self.threads, &self.helper)
+            && let Err(error) = mcp::leave_token(file, &link.token)
+        {
+            eprintln!("Could not write the token of a helper thread: {error}");
+        }
         mcp::launch_args(
             memory.map(|memory| memory.vault.as_path()),
             memory
@@ -202,13 +212,15 @@ impl ToolServer {
             self.threads.as_ref().filter(|_| per_session),
             self.bot,
             if per_session { &self.gate } else { &Gate::Open },
-            self.helper,
+            self.helper
+                .as_ref()
+                .map(|(role, file)| (*role, file.as_path())),
         )
     }
 
     // These never stop for approval in the agent's CLI; the rest ask like other tools.
     fn approved(&self) -> Vec<&'static str> {
-        if let Some(role) = self.helper {
+        if let Some((role, _)) = &self.helper {
             return vec![role.tool()];
         }
         let mut tools = Vec::new();

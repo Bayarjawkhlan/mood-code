@@ -20,6 +20,7 @@ use crate::error::{AppError, AppResult};
 use crate::git::source_control::GitProbe;
 use crate::system::process;
 use crate::workspace::fs::MAX_FILE_BYTES;
+use crate::workspace::text::{TextFile, Unreadable};
 
 const GIT_TIMEOUT: Duration = Duration::from_secs(30);
 const COMMIT_TIMEOUT: Duration = Duration::from_secs(120);
@@ -160,7 +161,7 @@ pub struct Branches {
 #[serde(rename_all = "camelCase")]
 pub struct FileVersions {
     original: Option<String>,
-    modified: Option<String>,
+    modified: Option<TextFile>,
 }
 
 #[derive(Serialize)]
@@ -827,11 +828,11 @@ pub async fn git_discard(
     run_on_paths(&root, &["restore", "--worktree"], &tracked).await
 }
 
-fn text_version(bytes: Vec<u8>) -> AppResult<String> {
-    if bytes[..bytes.len().min(8000)].contains(&0) {
-        return Err(AppError::msg("Binary files have no text diff"));
-    }
-    String::from_utf8(bytes).map_err(|_| AppError::msg("This file is not UTF-8 text"))
+fn text_version(bytes: &[u8]) -> AppResult<TextFile> {
+    TextFile::from_bytes(bytes).map_err(|error| match error {
+        Unreadable::Binary => AppError::msg("Binary files have no text diff"),
+        _ => AppError::msg("This file is not UTF-8 or UTF-16 text"),
+    })
 }
 
 #[tauri::command]
@@ -861,14 +862,14 @@ pub async fn git_file_versions(
             if !head.status.success() {
                 return Err(failure(&head, "git cat-file failed"));
             }
-            Some(text_version(head.stdout)?)
+            Some(text_version(&head.stdout)?.text)
         }
         Err(_) => None,
     };
     let file = Path::new(&root).join(&path);
     let modified = match tokio::fs::metadata(&file).await {
         Ok(meta) if meta.len() > MAX_FILE_BYTES => return Err(too_large()),
-        Ok(_) => Some(text_version(tokio::fs::read(&file).await?)?),
+        Ok(_) => Some(text_version(&tokio::fs::read(&file).await?)?),
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => None,
         Err(error) => return Err(error.into()),
     };

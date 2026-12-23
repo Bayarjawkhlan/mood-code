@@ -64,6 +64,7 @@ percent-encoding = "2.3.2"
 httparse = "1.10.1"
 subtle = "2.6.1"
 semver = "1"
+similar = { version = "3.3.0", default-features = false, features = ["std"] }
 
 [profile.dev]
 debug = "line-tables-only"
@@ -102,6 +103,9 @@ objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std"
 [target."cfg(unix)".dependencies]
 libc = "0.2.191"
 rustix = { version = "1", features = ["fs"] }
+
+[target.'cfg(all(unix, not(target_os = "macos")))'.dependencies]
+xattr = "1"
 
 [dev-dependencies]
 chrono-tz = "0.10.4"

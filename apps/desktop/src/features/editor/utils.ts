@@ -60,6 +60,7 @@ import { toast } from 'sonner'
 import { isRemotePath } from '@/features/environments/mirror'
 import { readFileAt, refuseOnRemote, writeFileAt } from '@/features/environments/utils'
 import { isInside, joinPath, movedPath } from '@/features/files/paths'
+import { PLAIN_FORMAT } from '@/features/files/text'
 import { revealInFinder } from '@/features/files/utils'
 import { formatDocument } from '@/features/formatter/utils'
 import { completionFeatures } from '@/features/language-server/completion-extension'
@@ -81,13 +82,11 @@ import { projectRootOf } from '@/features/workspace/utils'
 import { boxOf, dropZoneAt, halfOf, trackPointerDrag } from '@/lib/drop-zones'
 import type { Box, DropSide, PointerStart } from '@/lib/drop-zones'
 import { ipc } from '@/lib/ipc'
-import type { MovedPath } from '@/lib/ipc'
+import type { GitFileVersions, MovedPath, TextFile, TextFormat } from '@/lib/ipc'
 import { isIdeWindow } from '@/lib/window'
 import { changeBetween } from './changes'
 import { closeTarget } from './close-target'
 import { MAX_EDITOR_GROUPS, codeTokenStyles } from './constants'
-import { lineEndingOf } from './line-endings'
-import type { LineEnding } from './line-endings'
 import { newGroupId, useEditor } from './store'
 import type { TabDestination } from './store'
 import type { CloseRequest, DragTarget, EditorReveal, EditorTab, TabDrag, TabRef } from './types'
@@ -96,8 +95,8 @@ import type { CloseRequest, DragTarget, EditorReveal, EditorTab, TabDrag, TabRef
 // set while the group's view shows the slot; `state` is stale until the view lets go of it.
 type Slot = { state: EditorState; view: EditorView | null }
 
-// `eol` is what the file on disk uses: CodeMirror holds every document with \n, so a save puts it back.
-type Buffer = { saved: Text; eol: LineEnding; slots: Map<string, Slot> }
+// CodeMirror holds every document with \n; `format` is what a save puts back.
+type Buffer = { saved: Text; format: TextFormat; slots: Map<string, Slot> }
 
 const buffers = new Map<string, Buffer>()
 
@@ -119,8 +118,7 @@ const forwarded = (changes: ChangeSet) => ({
 
 const isForwarded = (update: ViewUpdate) => update.transactions.some((transaction) => transaction.annotation(synced))
 
-// CodeMirror splits lines on \r\n, \r and \n and joins them with \n, so text from disk is compared in that form.
-const docText = (text: string) => Text.of(text.split(/\r\n?|\n/))
+const docText = (text: string) => Text.of(text.split('\n'))
 
 // `Text.eq` skips the subtrees an edit left shared, so this stays cheap on every keystroke.
 const isUnsaved = (doc: Text | undefined | null, saved: Text) => !doc?.eq(saved)
@@ -374,7 +372,7 @@ const saveFile = async (path: string) => {
   const written = docOf(buffer)
   if (!written) return
   try {
-    await writeFileAt(path, written.sliceString(0, undefined, buffer.eol))
+    await writeFileAt(path, written.toString(), buffer.format, { type: 'any' })
     buffer.saved = written
     saveDocument(path)
     // Typing during the write is not on disk, so it stays unsaved.
@@ -478,9 +476,9 @@ export const loadBuffer = async (path: string, groupId: string, fontSize: number
   if (ready) return ready
   let buffer = buffers.get(path)
   if (!buffer) {
-    const text = await readFileAt(path)
+    const { text, format } = await readFileAt(path)
     if (!isOpenIn(groupId, path)) return null
-    buffer = buffers.get(path) ?? { saved: docText(text), eol: lineEndingOf(text), slots: new Map() }
+    buffer = buffers.get(path) ?? { saved: docText(text), format, slots: new Map() }
     buffers.set(path, buffer)
   }
   const existing = buffer.slots.get(groupId)
@@ -567,15 +565,15 @@ export const loadLanguage = async (path: string) => {
 export const reloadIfClean = async (path: string) => {
   const buffer = buffers.get(path)
   if (!buffer || useEditor.getState().dirty[path]) return
-  let text: string
+  let file: TextFile
   try {
-    text = await readFileAt(path)
+    file = await readFileAt(path)
   } catch {
     return
   }
-  const disk = docText(text)
+  const disk = docText(file.text)
   const doc = docOf(buffer)
-  buffer.eol = lineEndingOf(text)
+  buffer.format = file.format
   if (disk.eq(buffer.saved) || !doc || useEditor.getState().dirty[path]) return
   buffer.saved = disk
   // Only the changed range is replaced, so selections and scroll stay; a reload is not an edit to undo.
@@ -631,7 +629,7 @@ type DiffBuffer = {
   original: string | null
   modified: Text | null
   saved: Text | null
-  eol: LineEnding
+  format: TextFormat
   revision: number
 }
 
@@ -682,12 +680,19 @@ export const readOnlyExtensions = (fontSize: number, wrap: boolean, showLineNumb
   diffTheme
 ]
 
-const readOrNull = (path: string) => ipc.readFile(path).catch(() => null)
+const readOrNull = async (path: string) => {
+  const read = await ipc.readFile(path).catch(() => null)
+  return read?.type === 'text' ? read : null
+}
 
-const fileVersions = async (root: string, relativePath: string, originalPath: string | undefined) => {
+const fileVersions = async (
+  root: string,
+  relativePath: string,
+  originalPath: string | undefined
+): Promise<GitFileVersions> => {
   if (originalPath === undefined) return ipc.gitFileVersions(root, relativePath)
   const [original, modified] = await Promise.all([readOrNull(originalPath), readOrNull(joinPath(root, relativePath))])
-  return { original, modified }
+  return { original: original?.text ?? null, modified }
 }
 
 export const loadDiffBuffer = async (
@@ -702,9 +707,9 @@ export const loadDiffBuffer = async (
   const versions = await fileVersions(root, relativePath, originalPath)
   const raced = diffBuffers.get(id)
   if (raced) return raced
-  const modified = versions.modified === null ? null : docText(versions.modified)
-  const eol = lineEndingOf(versions.modified ?? '')
-  const buffer: DiffBuffer = { path, original: versions.original, modified, saved: modified, eol, revision: 0 }
+  const modified = versions.modified === null ? null : docText(versions.modified.text)
+  const format = versions.modified?.format ?? PLAIN_FORMAT
+  const buffer: DiffBuffer = { path, original: versions.original, modified, saved: modified, format, revision: 0 }
   diffBuffers.set(id, buffer)
   return buffer
 }
@@ -716,7 +721,7 @@ const saveDiff = async (id: string) => {
   const written = buffer.modified
   if (written === null) return
   try {
-    await ipc.writeFile(buffer.path, written.sliceString(0, undefined, buffer.eol))
+    await ipc.writeFile(buffer.path, written.toString(), buffer.format, { type: 'any' })
     buffer.saved = written
     useEditor.getState().setDirty(id, isDiffUnsaved(buffer))
   } catch (error) {
@@ -755,17 +760,23 @@ export const diffExtensions = (id: string, fontSize: number, wrap: boolean, show
 export const reloadDiffIfClean = async (id: string, root: string, relativePath: string, originalPath?: string) => {
   const buffer = diffBuffers.get(id)
   if (!buffer || useEditor.getState().dirty[id]) return
-  let versions: { original: string | null; modified: string | null }
+  let versions: GitFileVersions
   try {
     versions = await fileVersions(root, relativePath, originalPath)
   } catch {
     return
   }
-  const modified = versions.modified === null ? null : docText(versions.modified)
+  const modified = versions.modified === null ? null : docText(versions.modified.text)
   const isSameSaved = modified === null ? buffer.saved === null : buffer.saved?.eq(modified) === true
   if ((versions.original === buffer.original && isSameSaved) || useEditor.getState().dirty[id]) return
-  const eol = lineEndingOf(versions.modified ?? '')
-  Object.assign(buffer, { original: versions.original, modified, saved: modified, eol, revision: buffer.revision + 1 })
+  const format = versions.modified?.format ?? PLAIN_FORMAT
+  Object.assign(buffer, {
+    original: versions.original,
+    modified,
+    saved: modified,
+    format,
+    revision: buffer.revision + 1
+  })
   for (const listener of diffListeners) listener()
 }
 

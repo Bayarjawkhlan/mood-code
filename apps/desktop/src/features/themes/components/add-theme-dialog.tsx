@@ -17,6 +17,7 @@ import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Spinner } from '@/components/ui/spinner'
 import { Textarea } from '@/components/ui/textarea'
+import { textOf } from '@/features/files/text'
 import { i18n, useTranslate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type { ThemeExtension } from '@/lib/ipc'
@@ -148,7 +149,7 @@ const AddTheme = ({ onClose }: { onClose: () => void }) => {
     const path = await openFileDialog({ multiple: false, filters: [{ name: t`Theme`, extensions: ['json', 'jsonc'] }] })
     if (typeof path !== 'string') return
     try {
-      await handleImport(await ipc.readFile(path))
+      await handleImport(textOf(await ipc.readFile(path)).text)
     } catch (reason) {
       setError(errorText(reason))
     }

@@ -1,0 +1,794 @@
+use std::fs::{File, OpenOptions};
+use std::io::{self, ErrorKind, Read, Seek, Write};
+use std::path::Path;
+use std::time::{Duration, Instant};
+
+use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
+use similar::{Algorithm, DiffOp};
+
+use super::fs::{save_target, temp_beside};
+
+// Git and most editors call a file binary when its start holds a NUL byte.
+const BINARY_SNIFF_BYTES: usize = 8 * 1024;
+// Past this the diff of a mixed file answers with a rougher match instead of holding up a save.
+const DIFF_TIME: Duration = Duration::from_millis(500);
+
+const UTF8_BOM: &[u8] = b"\xEF\xBB\xBF";
+const UTF16_LE_BOM: &[u8] = b"\xFF\xFE";
+const UTF16_BE_BOM: &[u8] = b"\xFE\xFF";
+const UTF32_LE_BOM: &[u8] = b"\xFF\xFE\0\0";
+
+// UTF-16 always has its byte order mark here: without one a file is `UnknownEncoding`.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum Encoding {
+    Utf8,
+    Utf8Bom,
+    Utf16Le,
+    Utf16Be,
+}
+
+// `Mixed` is anything but all \n or all \r\n, so also a file with old Mac \r endings.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum LineEnding {
+    Lf,
+    Crlf,
+    Mixed,
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct Format {
+    pub encoding: Encoding,
+    pub line_ending: LineEnding,
+}
+
+// `text` always has \n endings and no byte order mark; `format` says what to put back.
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct TextFile {
+    pub text: String,
+    pub format: Format,
+    pub version: String,
+}
+
+impl TextFile {
+    pub fn from_bytes(bytes: &[u8]) -> Result<Self, Unreadable> {
+        let (text, format) = decode(bytes)?;
+        Ok(Self {
+            text,
+            format,
+            version: version_of(bytes),
+        })
+    }
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum Unreadable {
+    #[error("not a regular file")]
+    NotAFile,
+    #[error("too large ({size} bytes)")]
+    TooLarge { size: u64 },
+    #[error("binary file")]
+    Binary,
+    #[error("unknown encoding")]
+    UnknownEncoding,
+    #[error(transparent)]
+    Io(#[from] io::Error),
+}
+
+#[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum Expected {
+    Any,
+    Missing,
+    Version { version: String },
+}
+
+impl Expected {
+    fn allows(&self, on_disk: Option<&[u8]>) -> bool {
+        match self {
+            Self::Any => true,
+            Self::Missing => on_disk.is_none(),
+            Self::Version { version } => on_disk.is_some_and(|bytes| version_of(bytes) == *version),
+        }
+    }
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq, Eq)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum WriteOutcome {
+    Written { version: String },
+    Changed,
+}
+
+pub fn version_of(bytes: &[u8]) -> String {
+    let hash: [u8; 32] = Sha256::digest(bytes).into();
+    hash[..16]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
+}
+
+pub fn read_text(path: &Path, limit: u64) -> Result<TextFile, Unreadable> {
+    let metadata = std::fs::metadata(path)?;
+    // A pipe or a device reports no size and then never stops giving bytes.
+    if !metadata.is_file() {
+        return Err(Unreadable::NotAFile);
+    }
+    let size = metadata.len();
+    if size > limit {
+        return Err(Unreadable::TooLarge { size });
+    }
+    TextFile::from_bytes(&std::fs::read(path)?)
+}
+
+// In a mixed file the lines that did not change keep the ending they have on disk, found with a line diff against the
+// bytes the write replaces; a new line takes the ending of the line above it.
+pub fn write_text(
+    path: &Path,
+    text: &str,
+    format: Format,
+    expected: &Expected,
+) -> io::Result<WriteOutcome> {
+    let target = save_target(path)?;
+    let on_disk = read_existing(&target)?;
+    if !expected.allows(on_disk.as_deref()) {
+        return Ok(WriteOutcome::Changed);
+    }
+    let bytes = encode(text, format, on_disk.as_deref());
+    let is_written = if on_disk.is_some() {
+        replace(&target, &bytes, expected)?
+    } else {
+        create(&target, &bytes, expected)?
+    };
+    Ok(if is_written {
+        WriteOutcome::Written {
+            version: version_of(&bytes),
+        }
+    } else {
+        WriteOutcome::Changed
+    })
+}
+
+pub fn decode(bytes: &[u8]) -> Result<(String, Format), Unreadable> {
+    let (text, encoding) = decode_characters(bytes)?;
+    let (text, line_ending) = normalized(text);
+    Ok((
+        text,
+        Format {
+            encoding,
+            line_ending,
+        },
+    ))
+}
+
+pub fn encode(text: &str, format: Format, on_disk: Option<&[u8]>) -> Vec<u8> {
+    let text = match format.line_ending {
+        LineEnding::Lf => text.to_owned(),
+        LineEnding::Crlf => text.replace('\n', "\r\n"),
+        LineEnding::Mixed => {
+            let before = on_disk.and_then(|bytes| decode_characters(bytes).ok());
+            with_kept_endings(text, before.as_ref().map_or("", |(before, _)| before))
+        }
+    };
+    let utf16 = |bom: &[u8], unit_bytes: fn(u16) -> [u8; 2]| {
+        let mut bytes = bom.to_vec();
+        bytes.extend(text.encode_utf16().flat_map(unit_bytes));
+        bytes
+    };
+    match format.encoding {
+        Encoding::Utf8 => text.into_bytes(),
+        Encoding::Utf8Bom => [UTF8_BOM, text.as_bytes()].concat(),
+        Encoding::Utf16Le => utf16(UTF16_LE_BOM, u16::to_le_bytes),
+        Encoding::Utf16Be => utf16(UTF16_BE_BOM, u16::to_be_bytes),
+    }
+}
+
+fn decode_characters(bytes: &[u8]) -> Result<(String, Encoding), Unreadable> {
+    if bytes.starts_with(UTF32_LE_BOM) {
+        return Err(Unreadable::UnknownEncoding);
+    }
+    if let Some(rest) = bytes.strip_prefix(UTF16_LE_BOM) {
+        return Ok((decode_utf16(rest, u16::from_le_bytes)?, Encoding::Utf16Le));
+    }
+    if let Some(rest) = bytes.strip_prefix(UTF16_BE_BOM) {
+        return Ok((decode_utf16(rest, u16::from_be_bytes)?, Encoding::Utf16Be));
+    }
+    let (rest, encoding) = match bytes.strip_prefix(UTF8_BOM) {
+        Some(rest) => (rest, Encoding::Utf8Bom),
+        None => (bytes, Encoding::Utf8),
+    };
+    let start = &rest[..rest.len().min(BINARY_SNIFF_BYTES)];
+    if start.contains(&0) {
+        return Err(if is_utf16_like(start) {
+            Unreadable::UnknownEncoding
+        } else {
+            Unreadable::Binary
+        });
+    }
+    match std::str::from_utf8(rest) {
+        Ok(text) => Ok((text.to_owned(), encoding)),
+        Err(_) if has_many_controls(start) => Err(Unreadable::Binary),
+        Err(_) => Err(Unreadable::UnknownEncoding),
+    }
+}
+
+// A half pair or an odd last byte would not survive a save, so such a file does not open for editing.
+fn decode_utf16(bytes: &[u8], unit: fn([u8; 2]) -> u16) -> Result<String, Unreadable> {
+    let (pairs, rest) = bytes.as_chunks::<2>();
+    if !rest.is_empty() {
+        return Err(Unreadable::UnknownEncoding);
+    }
+    char::decode_utf16(pairs.iter().copied().map(unit))
+        .collect::<Result<String, _>>()
+        .map_err(|_| Unreadable::UnknownEncoding)
+}
+
+// Latin letters in UTF-16 put a NUL in every second byte and none in between.
+fn is_utf16_like(bytes: &[u8]) -> bool {
+    let (pairs, _) = bytes.as_chunks::<2>();
+    let zeros = |at: usize| pairs.iter().filter(|pair| pair[at] == 0).count();
+    let (first, second) = (zeros(0), zeros(1));
+    first.min(second) == 0 && first.max(second) * 2 > pairs.len()
+}
+
+fn has_many_controls(bytes: &[u8]) -> bool {
+    let controls = bytes
+        .iter()
+        .filter(|byte| {
+            byte.is_ascii_control() && !matches!(byte, b'\t' | b'\n' | b'\r' | 0x0C | 0x1B)
+        })
+        .count();
+    controls * 20 > bytes.len()
+}
+
+fn normalized(text: String) -> (String, LineEnding) {
+    if !text.contains('\r') {
+        return (text, LineEnding::Lf);
+    }
+    let lines = split_lines(&text);
+    let is_windows = lines
+        .iter()
+        .all(|(_, ending)| matches!(*ending, "\r\n" | ""));
+    let mut plain = String::with_capacity(text.len());
+    for (line, ending) in &lines {
+        plain.push_str(line);
+        if !ending.is_empty() {
+            plain.push('\n');
+        }
+    }
+    let ending = if is_windows {
+        LineEnding::Crlf
+    } else {
+        LineEnding::Mixed
+    };
+    (plain, ending)
+}
+
+// Each line with its own ending; the last one has none.
+fn split_lines(text: &str) -> Vec<(&str, &str)> {
+    let mut lines = Vec::new();
+    let mut rest = text;
+    while let Some(at) = rest.find(['\r', '\n']) {
+        let width = if rest[at..].starts_with("\r\n") { 2 } else { 1 };
+        lines.push((&rest[..at], &rest[at..at + width]));
+        rest = &rest[at + width..];
+    }
+    lines.push((rest, ""));
+    lines
+}
+
+fn with_kept_endings(text: &str, before: &str) -> String {
+    let before = split_lines(before);
+    let old: Vec<&str> = before.iter().map(|(line, _)| *line).collect();
+    let new: Vec<&str> = text.split('\n').collect();
+    let mut kept: Vec<Option<&str>> = vec![None; new.len()];
+    let ops = similar::capture_diff_slices_deadline(
+        Algorithm::Patience,
+        &old,
+        &new,
+        Some(Instant::now() + DIFF_TIME),
+    );
+    for op in ops {
+        let (old_index, new_index, len) = match op {
+            DiffOp::Equal {
+                old_index,
+                new_index,
+                len,
+            } => (old_index, new_index, len),
+            DiffOp::Replace {
+                old_index,
+                old_len,
+                new_index,
+                new_len,
+            } => (old_index, new_index, old_len.min(new_len)),
+            DiffOp::Delete { .. } | DiffOp::Insert { .. } => continue,
+        };
+        for offset in 0..len {
+            kept[new_index + offset] =
+                Some(before[old_index + offset].1).filter(|ending| !ending.is_empty());
+        }
+    }
+    let mut ending = before
+        .first()
+        .map(|(_, ending)| *ending)
+        .filter(|ending| !ending.is_empty())
+        .unwrap_or("\n");
+    let mut result = String::with_capacity(text.len() + new.len());
+    for (index, line) in new.iter().enumerate() {
+        result.push_str(line);
+        if index + 1 < new.len() {
+            ending = kept[index].unwrap_or(ending);
+            result.push_str(ending);
+        }
+    }
+    result
+}
+
+fn read_existing(target: &Path) -> io::Result<Option<Vec<u8>>> {
+    match std::fs::read(target) {
+        Ok(bytes) => Ok(Some(bytes)),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
+        Err(error) => Err(error),
+    }
+}
+
+fn create(target: &Path, bytes: &[u8], expected: &Expected) -> io::Result<bool> {
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent)?;
+    }
+    let temp = temp_beside(target)?;
+    let file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&temp)?;
+    finish(file, &temp, target, bytes, expected)
+}
+
+// Renaming a new file over the old one gives it a new identity, so a file with a second name, or one whose owner and
+// attributes cannot be copied, is written in place instead.
+fn replace(target: &Path, bytes: &[u8], expected: &Expected) -> io::Result<bool> {
+    // Fails for a read-only file, which a rename would replace without a word.
+    let mut original = OpenOptions::new().read(true).write(true).open(target)?;
+    let temp = temp_beside(target)?;
+    let copy = if has_other_names(&original)? {
+        None
+    } else {
+        OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(&temp)
+            .ok()
+    };
+    if let Some(copy) = copy {
+        if copy_attributes(&original, &copy).is_ok() {
+            return finish(copy, &temp, target, bytes, expected);
+        }
+        let _ = std::fs::remove_file(&temp);
+    }
+    let mut now = Vec::new();
+    original.read_to_end(&mut now)?;
+    if !expected.allows(Some(&now)) {
+        return Ok(false);
+    }
+    original.rewind()?;
+    original.write_all(bytes)?;
+    original.set_len(bytes.len() as u64)?;
+    original.sync_all()?;
+    Ok(true)
+}
+
+// The version is compared once more after the slow part, so only the rename is between the check and the write.
+fn finish(
+    mut file: File,
+    temp: &Path,
+    target: &Path,
+    bytes: &[u8],
+    expected: &Expected,
+) -> io::Result<bool> {
+    let written = (|| {
+        file.write_all(bytes)?;
+        file.sync_all()?;
+        if *expected != Expected::Any && !expected.allows(read_existing(target)?.as_deref()) {
+            return Ok(false);
+        }
+        std::fs::rename(temp, target)?;
+        Ok(true)
+    })();
+    if !matches!(written, Ok(true)) {
+        let _ = std::fs::remove_file(temp);
+    }
+    written
+}
+
+#[cfg(unix)]
+fn has_other_names(file: &File) -> io::Result<bool> {
+    use std::os::unix::fs::MetadataExt;
+    Ok(file.metadata()?.nlink() > 1)
+}
+
+#[cfg(not(unix))]
+fn has_other_names(_file: &File) -> io::Result<bool> {
+    Ok(false)
+}
+
+#[cfg(unix)]
+fn copy_attributes(from: &File, to: &File) -> io::Result<()> {
+    use std::os::unix::fs::MetadataExt;
+    copy_extended(from, to)?;
+    let (old, new) = (from.metadata()?, to.metadata()?);
+    if (old.uid(), old.gid()) != (new.uid(), new.gid()) {
+        std::os::unix::fs::fchown(to, Some(old.uid()), Some(old.gid()))?;
+    }
+    // After the owner, whose change clears the set-user-id bit.
+    to.set_permissions(old.permissions())
+}
+
+#[cfg(not(unix))]
+fn copy_attributes(from: &File, to: &File) -> io::Result<()> {
+    to.set_permissions(from.metadata()?.permissions())
+}
+
+#[cfg(target_os = "macos")]
+fn copy_extended(from: &File, to: &File) -> io::Result<()> {
+    use std::os::fd::AsRawFd;
+    // SAFETY: both descriptors are open, and a null state is allowed for a copy without callbacks.
+    let result = unsafe {
+        libc::fcopyfile(
+            from.as_raw_fd(),
+            to.as_raw_fd(),
+            std::ptr::null_mut(),
+            libc::COPYFILE_XATTR | libc::COPYFILE_ACL,
+        )
+    };
+    if result == 0 {
+        Ok(())
+    } else {
+        Err(io::Error::last_os_error())
+    }
+}
+
+// The system sets its own attributes (SELinux labels) on the new file, and most users may not copy them.
+#[cfg(all(unix, not(target_os = "macos")))]
+fn copy_extended(from: &File, to: &File) -> io::Result<()> {
+    use xattr::FileExt;
+    let names = match from.list_xattr() {
+        Ok(names) => names,
+        Err(error) if error.kind() == ErrorKind::Unsupported => return Ok(()),
+        Err(error) => return Err(error),
+    };
+    for name in names {
+        let Some(value) = from.get_xattr(&name)? else {
+            continue;
+        };
+        let copied = to.set_xattr(&name, &value);
+        if name.to_string_lossy().starts_with("user.") {
+            copied?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+
+    use super::*;
+
+    const LIMIT: u64 = 1024 * 1024;
+
+    struct TempDir(PathBuf);
+
+    impl TempDir {
+        fn new(name: &str) -> Self {
+            let path =
+                std::env::temp_dir().join(format!("mood-code-text-{name}-{}", std::process::id()));
+            let _ = std::fs::remove_dir_all(&path);
+            std::fs::create_dir_all(&path).unwrap();
+            Self(path)
+        }
+
+        fn file(&self, name: &str, bytes: &[u8]) -> PathBuf {
+            let path = self.0.join(name);
+            std::fs::write(&path, bytes).unwrap();
+            path
+        }
+
+        fn leftovers(&self) -> Vec<String> {
+            std::fs::read_dir(&self.0)
+                .unwrap()
+                .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+                .filter(|name| name.ends_with(".mood-tmp"))
+                .collect()
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn utf16(text: &str, bom: &[u8], unit: fn(u16) -> [u8; 2]) -> Vec<u8> {
+        let mut bytes = bom.to_vec();
+        bytes.extend(text.encode_utf16().flat_map(unit));
+        bytes
+    }
+
+    fn version(file: &TextFile) -> Expected {
+        Expected::Version {
+            version: file.version.clone(),
+        }
+    }
+
+    fn save(path: &Path, text: &str) -> Vec<u8> {
+        let file = read_text(path, LIMIT).unwrap();
+        let outcome = write_text(path, text, file.format, &version(&file)).unwrap();
+        let bytes = std::fs::read(path).unwrap();
+        assert_eq!(
+            outcome,
+            WriteOutcome::Written {
+                version: version_of(&bytes)
+            }
+        );
+        bytes
+    }
+
+    #[test]
+    fn every_format_survives_a_save_byte_for_byte() {
+        let dir = TempDir::new("formats");
+        let texts = [
+            "",
+            "\n",
+            "\r\n",
+            "one line",
+            "a\nb\n",
+            "a\r\nb\r\n",
+            "a\r\nb",
+            "a\nb\r\nc\n\r\n\n",
+            "old\rmac\r",
+            "odd\r\r\nmix\n\r",
+            "日本語 🦀\nüß\r\nend",
+        ];
+        for text in texts {
+            let files = [
+                (Encoding::Utf8, text.as_bytes().to_vec()),
+                (Encoding::Utf8Bom, [UTF8_BOM, text.as_bytes()].concat()),
+                (
+                    Encoding::Utf16Le,
+                    utf16(text, UTF16_LE_BOM, u16::to_le_bytes),
+                ),
+                (
+                    Encoding::Utf16Be,
+                    utf16(text, UTF16_BE_BOM, u16::to_be_bytes),
+                ),
+            ];
+            for (encoding, bytes) in files {
+                let path = dir.file("file.txt", &bytes);
+                let file = read_text(&path, LIMIT).unwrap();
+                assert_eq!(file.format.encoding, encoding, "{text:?}");
+                assert!(!file.text.contains(['\r', '\u{feff}']), "{text:?}");
+                assert_eq!(save(&path, &file.text), bytes, "{text:?} as {encoding:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn line_endings_are_named() {
+        let ending = |text: &str| decode(text.as_bytes()).unwrap().1.line_ending;
+        assert_eq!(ending("a\nb"), LineEnding::Lf);
+        assert_eq!(ending("no line break"), LineEnding::Lf);
+        assert_eq!(ending("a\r\nb\r\n"), LineEnding::Crlf);
+        assert_eq!(ending("a\r\nb\n"), LineEnding::Mixed);
+        assert_eq!(ending("a\rb\r"), LineEnding::Mixed);
+    }
+
+    #[test]
+    fn a_mixed_file_keeps_the_endings_of_untouched_lines() {
+        let cases = [
+            // Text before, the edit, and what lands on disk.
+            ("a\r\nb\nc\r\nd\n", "a\nB\nc\nd\n", "a\r\nB\nc\r\nd\n"),
+            (
+                "a\r\nb\nc\r\nd\n",
+                "a\nnew\nb\nc\nd\n",
+                "a\r\nnew\r\nb\nc\r\nd\n",
+            ),
+            ("a\r\nb\nc\r\nd\n", "b\nc\nd\n", "b\nc\r\nd\n"),
+            ("a\r\nb\nc\r\nd", "a\nb\nc\nd\ne", "a\r\nb\nc\r\nd\r\ne"),
+            ("a\nb\r\nc\n", "first\na\nb\nc\n", "first\na\nb\r\nc\n"),
+            ("old\rmac\r", "old\nnew\nmac\n", "old\rnew\rmac\r"),
+            ("a\r\nb\n", "", ""),
+        ];
+        let dir = TempDir::new("mixed");
+        for (before, edit, after) in cases {
+            let path = dir.file("mixed.txt", before.as_bytes());
+            let bytes = save(&path, edit);
+            assert_eq!(
+                String::from_utf8(bytes).unwrap(),
+                after,
+                "{before:?} -> {edit:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_chosen_ending_applies_to_every_line() {
+        let dir = TempDir::new("chosen");
+        let path = dir.file("mixed.txt", b"a\r\nb\nc");
+        let file = read_text(&path, LIMIT).unwrap();
+        let format = Format {
+            encoding: Encoding::Utf8Bom,
+            line_ending: LineEnding::Crlf,
+        };
+        write_text(&path, &file.text, format, &version(&file)).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"\xEF\xBB\xBFa\r\nb\r\nc");
+    }
+
+    #[test]
+    fn unreadable_files_say_why() {
+        let dir = TempDir::new("unreadable");
+        let read = |bytes: &[u8]| read_text(&dir.file("file", bytes), LIMIT);
+        assert!(matches!(
+            read(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"),
+            Err(Unreadable::Binary)
+        ));
+        assert!(matches!(
+            read(b"\x01\x02\xff\x03\x04"),
+            Err(Unreadable::Binary)
+        ));
+        // Shift JIS, Latin-1, UTF-16 without a mark, UTF-32, half a surrogate pair, an odd byte.
+        for bytes in [
+            &b"\x93\xfa\x96\x7b\x8c\xea\n"[..],
+            b"caf\xe9\n",
+            b"h\0e\0l\0l\0o\0",
+            b"\xff\xfe\0\0h\0\0\0",
+            b"\xff\xfe\x00\xd8",
+            b"\xff\xfeh\0i",
+            b"\xef\xbb\xbfcaf\xe9",
+        ] {
+            assert!(
+                matches!(read(bytes), Err(Unreadable::UnknownEncoding)),
+                "{bytes:?}"
+            );
+        }
+        let path = dir.file("big", &[b'a'; 11]);
+        assert!(matches!(
+            read_text(&path, 10),
+            Err(Unreadable::TooLarge { size: 11 })
+        ));
+        assert!(read_text(&path, 11).is_ok());
+        assert!(matches!(read_text(&dir.0, 10), Err(Unreadable::NotAFile)));
+        assert!(matches!(
+            read_text(&dir.0.join("gone"), 10),
+            Err(Unreadable::Io(error)) if error.kind() == ErrorKind::NotFound
+        ));
+    }
+
+    #[test]
+    fn a_file_that_changed_is_not_overwritten() {
+        let dir = TempDir::new("changed");
+        let path = dir.file("file.txt", b"mine\n");
+        let file = read_text(&path, LIMIT).unwrap();
+        std::fs::write(&path, "theirs\n").unwrap();
+        let write =
+            |expected: &Expected| write_text(&path, "edited\n", file.format, expected).unwrap();
+        assert_eq!(write(&version(&file)), WriteOutcome::Changed);
+        assert_eq!(write(&Expected::Missing), WriteOutcome::Changed);
+        assert_eq!(std::fs::read(&path).unwrap(), b"theirs\n");
+        std::fs::remove_file(&path).unwrap();
+        assert_eq!(write(&version(&file)), WriteOutcome::Changed);
+        assert!(!path.exists());
+        assert!(matches!(
+            write(&Expected::Missing),
+            WriteOutcome::Written { .. }
+        ));
+        assert_eq!(std::fs::read(&path).unwrap(), b"edited\n");
+        std::fs::write(&path, "theirs again\n").unwrap();
+        assert!(matches!(
+            write(&Expected::Any),
+            WriteOutcome::Written { .. }
+        ));
+        assert!(dir.leftovers().is_empty());
+    }
+
+    // The change lands after the first check, while the new text is being written beside the file.
+    #[test]
+    fn a_change_during_the_write_is_seen_before_the_rename() {
+        let dir = TempDir::new("race");
+        let path = dir.file("file.txt", b"theirs\n");
+        let temp = temp_beside(&path).unwrap();
+        let file = File::create_new(&temp).unwrap();
+        let expected = Expected::Version {
+            version: version_of(b"mine\n"),
+        };
+        assert!(!finish(file, &temp, &path, b"edited\n", &expected).unwrap());
+        assert_eq!(std::fs::read(&path).unwrap(), b"theirs\n");
+        assert!(dir.leftovers().is_empty());
+    }
+
+    #[test]
+    fn a_deleted_file_comes_back_with_its_folder() {
+        let dir = TempDir::new("folder");
+        let path = dir.0.join("gone/deep/file.txt");
+        let format = Format {
+            encoding: Encoding::Utf8,
+            line_ending: LineEnding::Mixed,
+        };
+        write_text(&path, "a\nb\n", format, &Expected::Missing).unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"a\nb\n");
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn permissions_links_and_names_are_kept() {
+        use std::os::unix::fs::{MetadataExt, PermissionsExt};
+        let dir = TempDir::new("links");
+        let path = dir.file("run.sh", b"old\n");
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o750)).unwrap();
+        save(&path, "new\n");
+        assert_eq!(path.metadata().unwrap().mode() & 0o7777, 0o750);
+
+        let link = dir.0.join("link.sh");
+        std::os::unix::fs::symlink(&path, &link).unwrap();
+        save(&link, "through the link\n");
+        assert!(link.is_symlink());
+        assert_eq!(std::fs::read(&path).unwrap(), b"through the link\n");
+
+        let other = dir.0.join("other.sh");
+        std::fs::hard_link(&path, &other).unwrap();
+        let inode = path.metadata().unwrap().ino();
+        save(&path, "both\n");
+        assert_eq!(path.metadata().unwrap().ino(), inode);
+        assert_eq!(std::fs::read(&other).unwrap(), b"both\n");
+        assert_eq!(path.metadata().unwrap().mode() & 0o7777, 0o750);
+
+        std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o444)).unwrap();
+        let file = read_text(&path, LIMIT).unwrap();
+        let refused = write_text(&path, "no\n", file.format, &version(&file)).unwrap_err();
+        assert_eq!(refused.kind(), ErrorKind::PermissionDenied);
+        assert_eq!(std::fs::read(&path).unwrap(), b"both\n");
+        assert!(dir.leftovers().is_empty());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_folder_that_takes_no_new_file_gets_the_text_in_place() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = TempDir::new("closed");
+        let path = dir.file("file.txt", b"a long first text\n");
+        std::fs::set_permissions(&dir.0, std::fs::Permissions::from_mode(0o555)).unwrap();
+        let bytes = save(&path, "short\n");
+        std::fs::set_permissions(&dir.0, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert_eq!(bytes, b"short\n");
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn extended_attributes_are_kept() {
+        let dir = TempDir::new("attributes");
+        let path = dir.file("file.txt", b"old\n");
+        let run = |args: &[&str]| {
+            let output = std::process::Command::new("/usr/bin/xattr")
+                .args(args)
+                .arg(&path)
+                .output()
+                .unwrap();
+            assert!(output.status.success(), "{args:?}");
+            String::from_utf8(output.stdout).unwrap()
+        };
+        run(&["-w", "com.example.note", "kept"]);
+        save(&path, "new\n");
+        assert_eq!(run(&["-p", "com.example.note"]).trim(), "kept");
+    }
+}

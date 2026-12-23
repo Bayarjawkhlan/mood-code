@@ -2,6 +2,7 @@ import { t } from '@lingui/core/macro'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 import type { Command, CommandResult, DesktopPending, Event, FileTransferMode, Outcome } from '@mood-code/protocol'
+import { fromRawText, textOf, toRawText } from '@/features/files/text'
 import type { ModelChoice } from '@/features/models/types'
 import { leaveFullPage } from '@/features/shell/utils'
 import { useRail } from '@/features/sidebar/store'
@@ -25,8 +26,12 @@ import type {
   EnvironmentMessage,
   EnvironmentProbe,
   EnvironmentStatus,
+  ExpectedFile,
+  FileWrite,
   MovedPath,
-  SshProbe
+  SshProbe,
+  TextFile,
+  TextFormat
 } from '@/lib/ipc'
 import {
   isMirrorProject,
@@ -574,18 +579,20 @@ const listRemoteDir = async (path: string): Promise<Array<DirEntry>> => {
 }
 
 // Only whole text files open: saving a cut-off read would drop the rest of the file over there.
-const readRemoteFile = async (path: string) => {
+const readRemoteFile = async (path: string): Promise<TextFile> => {
   const at = projectPath(path)
   const result = await fileResult(at.environmentId, { type: 'fileRead', projectId: at.projectId, path: at.relative })
   if (result.type !== 'fileRead') throw new Error(t`The other computer did not send the file.`)
   if (result.binary || result.text === null) throw new Error(t`Binary file: not shown in the editor`)
   if (result.truncated) throw new Error(t`That file is too large to open from another computer.`)
-  return result.text
+  return { ...fromRawText(result.text), version: '' }
 }
 
-const writeRemoteFile = async (path: string, text: string) => {
+const writeRemoteFile = async (path: string, text: string, format: TextFormat): Promise<FileWrite> => {
   const at = projectPath(path)
-  await fileResult(at.environmentId, { type: 'fileWrite', projectId: at.projectId, path: at.relative, text })
+  const raw = toRawText(text, format)
+  await fileResult(at.environmentId, { type: 'fileWrite', projectId: at.projectId, path: at.relative, text: raw })
+  return { type: 'written', version: '' }
 }
 
 const inProject = (at: { environmentId: string; projectId: string }, relative: string) => {
@@ -738,10 +745,11 @@ export const providersOf = (providers: RemoteProviders | undefined) =>
 
 export const listDirAt = (path: string) => (isRemotePath(path) ? listRemoteDir(path) : ipc.listDir(path))
 
-export const readFileAt = (path: string) => (isRemotePath(path) ? readRemoteFile(path) : ipc.readFile(path))
+export const readFileAt = async (path: string) =>
+  isRemotePath(path) ? readRemoteFile(path) : textOf(await ipc.readFile(path))
 
-export const writeFileAt = (path: string, text: string) =>
-  isRemotePath(path) ? writeRemoteFile(path, text) : ipc.writeFile(path, text)
+export const writeFileAt = (path: string, text: string, format: TextFormat, expected: ExpectedFile) =>
+  isRemotePath(path) ? writeRemoteFile(path, text, format) : ipc.writeFile(path, text, format, expected)
 
 export const updateEnvironment = async (environment: Environment) => {
   const name = environment.name

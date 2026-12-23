@@ -40,6 +40,23 @@ export type OsPermission = {
 }
 
 export type DirEntry = { name: string; path: string; isDir: boolean; isIgnored: boolean }
+export type TextFormat = {
+  // UTF-16 always has its byte order mark.
+  encoding: 'utf8' | 'utf8Bom' | 'utf16Le' | 'utf16Be'
+  // `mixed` is anything but all \n or all \r\n; a save then keeps the ending of every line that did not change.
+  lineEnding: 'lf' | 'crlf' | 'mixed'
+}
+// `text` always has \n endings and no byte order mark. `version` changes with any byte of the file.
+export type TextFile = { text: string; format: TextFormat; version: string }
+export type FileRead =
+  | ({ type: 'text' } & TextFile)
+  | { type: 'tooLarge'; size: number }
+  | { type: 'binary' }
+  | { type: 'unknownEncoding' }
+  | { type: 'notAFile' }
+  | { type: 'missing' }
+export type ExpectedFile = { type: 'any' } | { type: 'missing' } | { type: 'version'; version: string }
+export type FileWrite = { type: 'written'; version: string } | { type: 'changed' }
 export type ResolvedPath = { path: string; isDir: boolean }
 
 // `title` is an HTML page's `<title>`; `text` is sent for Markdown files only.
@@ -67,7 +84,7 @@ export type GitBranch = {
 }
 // `defaultBranch`: what the remote's HEAD points at, else a local main or master.
 export type GitBranches = { current: string | null; defaultBranch: string | null; branches: Array<GitBranch> }
-export type GitFileVersions = { original: string | null; modified: string | null }
+export type GitFileVersions = { original: string | null; modified: TextFile | null }
 export type GitCommitResult = { hash: string; summary: string }
 
 // `path` is the project's folder inside the worktree; `root` the worktree itself (they differ for a subfolder project).
@@ -1916,8 +1933,9 @@ export const ipc = {
   themesFetchUrl: (url: string) => invoke<string>('themes_fetch_url', { url }),
   listDir: (path: string) => invoke<Array<DirEntry>>('list_dir', { path }),
   listFiles: (root: string) => invoke<Array<string>>('list_files', { root }),
-  readFile: (path: string) => invoke<string>('read_file', { path }),
-  writeFile: (path: string, contents: string) => invoke<void>('write_file', { path, contents }),
+  readFile: (path: string) => invoke<FileRead>('read_file', { path }),
+  writeFile: (path: string, text: string, format: TextFormat, expected: ExpectedFile) =>
+    invoke<FileWrite>('write_file', { path, text, format, expected }),
   // Returns the file written in the data folder; an existing file is never replaced.
   savedPromptsExport: (markdown: string) => invoke<string>('saved_prompts_export', { markdown }),
   watchDir: (path: string) => invoke<void>('watch_dir', { path }),

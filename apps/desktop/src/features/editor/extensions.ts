@@ -79,7 +79,7 @@ useSettings.subscribe((state, previous) => {
   }
 })
 
-const highlightStyle = HighlightStyle.define([
+export const highlightStyle = HighlightStyle.define([
   ...codeTokenStyles,
   { tag: [tags.heading], color: 'var(--code-variable)', fontWeight: 'bold' },
   { tag: [tags.strong], color: 'var(--code-number)', fontWeight: 'bold' },
@@ -200,8 +200,10 @@ export const viewExtensions = (fontSize: number, wrap: boolean, showLineNumbers 
   wrapCompartment.of(wrapExtension(wrap))
 ]
 
-export const editingKeys = (onChange: (update: ViewUpdate) => void): Extension => [
-  history(),
+const ownHistory: Extension = [history(), keymap.of(historyKeymap)]
+
+export const editingKeys = (onChange: (update: ViewUpdate) => void, undo = ownHistory): Extension => [
+  undo,
   dropCursor(),
   EditorState.allowMultipleSelections.of(true),
   indentOnInput(),
@@ -216,7 +218,6 @@ export const editingKeys = (onChange: (update: ViewUpdate) => void): Extension =
     ...defaultKeymap,
     // The find bar and Go to line are ours; of CodeMirror's own search only the selection commands stay.
     ...searchKeymap.filter(({ key }) => !LIBRARY_FIND_KEYS.has(key)),
-    ...historyKeymap,
     ...foldKeymap,
     // ⌃Space is the registry's `editor.showCompletions`.
     ...completionKeymap.filter((binding) => binding.key !== 'Ctrl-Space'),

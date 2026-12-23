@@ -5,13 +5,14 @@ import type { DropSide } from '@/lib/drop-zones'
 import type { MovedPath } from '@/lib/ipc'
 import type { Bookmark } from './bookmark-places'
 import { MAX_CLOSED_TABS, MAX_EDITOR_GROUPS, MAX_RECENT_FILES } from './constants'
-import { asKept, asUnpinned, isPreview, movedId, placed, withPin } from './tabs'
+import { asKept, asUnpinned, fileTab, isPreview, movedId, openDocuments, placed, withPin } from './tabs'
 import type {
   CloseRequest,
   ClosedTab,
   DiffTab,
   DiffVersus,
   DiskChange,
+  DocumentTab,
   EditorGroup,
   EditorTab,
   TabDrag,
@@ -53,6 +54,7 @@ type EditorStore = {
   openCompare: (root: string, relativePath: string, originalPath: string) => void
   openVersus: (root: string, relativePath: string, versus: DiffVersus, options?: OpenOptions) => void
   openTab: (tab: EditorTab, index?: number) => void
+  setExcerptFiles: (tabId: string, files: ReadonlyArray<string>) => void
   keepTab: (ref: TabRef) => void
   setPinned: (ref: TabRef, isPinned: boolean) => void
   removeTabs: (targets: ReadonlyArray<TabRef>) => void
@@ -98,8 +100,7 @@ const withoutTab = (group: EditorGroup, tabId: string): EditorGroup => {
   return { ...group, tabs, activeId: group.activeId === tabId ? (neighbour?.id ?? null) : group.activeId }
 }
 
-const openIds = (groups: ReadonlyArray<EditorGroup>) =>
-  new Set(groups.flatMap((group) => group.tabs.map((tab) => tab.id)))
+const openIds = (groups: ReadonlyArray<EditorGroup>) => new Set(openDocuments(groups).map((tab) => tab.id))
 
 // An emptied group goes unless it is the last one; focus falls to a group that is left.
 const settle = (groups: Array<EditorGroup>, focusedGroupId: string) => {
@@ -107,10 +108,10 @@ const settle = (groups: Array<EditorGroup>, focusedGroupId: string) => {
   const fallback = groups.find((group) => group.id === focusedGroupId) ?? groups[0] ?? emptyGroup(newGroupId())
   const next = kept.length === groups.length ? groups : kept.length > 0 ? kept : [fallback]
   const focused = next.find((group) => group.id === focusedGroupId) ?? next[0] ?? fallback
-  return { groups: next, focusedGroupId: focused.id, activePath: tabIn(focused, focused.activeId)?.path ?? null }
+  const active = tabIn(focused, focused.activeId)
+  const activePath = active && active.kind !== 'excerpts' ? active.path : null
+  return { groups: next, focusedGroupId: focused.id, activePath }
 }
-
-const fileTab = (path: string): EditorTab => ({ kind: 'file', id: path, path, name: baseName(path) })
 
 const asOpened = (tab: EditorTab, options?: OpenOptions): EditorTab =>
   options?.isPreview && useSettings.getState().editorPreviewTabs ? { ...tab, isPreview: true } : tab
@@ -132,7 +133,7 @@ const withoutClosed = (state: ByDocument, groups: ReadonlyArray<EditorGroup>) =>
   }
 }
 
-const retargeted = (tab: EditorTab, moves: ReadonlyArray<MovedPath>): EditorTab => {
+const retargetedDocument = (tab: DocumentTab, moves: ReadonlyArray<MovedPath>): DocumentTab => {
   const path = movedPath(tab.path, moves)
   if (path === tab.path) return tab
   if (tab.kind === 'file') return { ...tab, id: path, path, name: baseName(path) }
@@ -141,6 +142,11 @@ const retargeted = (tab: EditorTab, moves: ReadonlyArray<MovedPath>): EditorTab 
   const relative = isInside(tab.root, path) ? relativeTo(tab.root, path) : tab.relativePath
   return { ...tab, id: movedId(tab, path), path, name: baseName(path), relativePath: relative }
 }
+
+const retargeted = (tab: EditorTab, moves: ReadonlyArray<MovedPath>): EditorTab =>
+  tab.kind === 'excerpts'
+    ? { ...tab, files: tab.files.map((path) => movedPath(path, moves)) }
+    : retargetedDocument(tab, moves)
 
 const withChoice = (choices: Record<string, string>, id: string, choice: string | null) => {
   const { [id]: _before, ...others } = choices
@@ -246,6 +252,14 @@ export const useEditor = create<EditorStore>()((set, get) => ({
       )
       return { ...settle(groups, state.focusedGroupId), ...withoutClosed(state, groups) }
     }),
+  setExcerptFiles: (tabId, files) =>
+    set((state) => {
+      const groups = state.groups.map((group) => ({
+        ...group,
+        tabs: group.tabs.map((tab) => (tab.id === tabId && tab.kind === 'excerpts' ? { ...tab, files } : tab))
+      }))
+      return { groups, ...withoutClosed(state, groups) }
+    }),
   keepTab: ({ groupId, tabId }) =>
     set((state) => ({
       groups: state.groups.map((group) =>
@@ -271,7 +285,9 @@ export const useEditor = create<EditorStore>()((set, get) => ({
       )
       if (removed.length === 0) return state
       const open = openIds(groups)
-      const gone = new Map(removed.filter(({ tab }) => !open.has(tab.id)).map((item) => [item.tab.id, item]))
+      const gone = new Map(
+        removed.filter(({ tab }) => tab.kind !== 'excerpts' && !open.has(tab.id)).map((item) => [item.tab.id, item])
+      )
       const closed = [...state.closed.filter(({ tab }) => !gone.has(tab.id)), ...gone.values()].slice(-MAX_CLOSED_TABS)
       return { ...settle(groups, state.focusedGroupId), ...withoutClosed(state, groups), closed }
     }),
@@ -282,12 +298,12 @@ export const useEditor = create<EditorStore>()((set, get) => ({
         const active = group.tabs.findIndex((tab) => tab.id === group.activeId)
         return { ...group, tabs, activeId: tabs[active]?.id ?? group.activeId }
       })
-      const open = new Map(state.groups.flatMap((group) => group.tabs.map((tab) => [tab.id, tab])))
+      const open = new Map(openDocuments(state.groups).map((tab) => [tab.id, tab]))
       const withNewIds = <T>(byId: Record<string, T>) =>
         Object.fromEntries(
           Object.entries(byId).map(([id, value]) => {
             const tab = open.get(id)
-            return [tab ? retargeted(tab, moves).id : id, value]
+            return [tab ? retargetedDocument(tab, moves).id : id, value]
           })
         )
       const dirty = withNewIds(state.dirty)
@@ -322,11 +338,13 @@ export const useEditor = create<EditorStore>()((set, get) => ({
       const { [id]: _before, ...dirty } = state.dirty
       return { ...settle(groups, state.focusedGroupId), dirty }
     }),
-  transferTab: (from, to, mode) =>
+  transferTab: (from, to, wanted) =>
     set((state) => {
       const source = state.groups.find((group) => group.id === from.groupId)
       const tab = source ? tabIn(source, from.tabId) : undefined
       if (!tab) return state
+      // One editor keeps its undo steps and its place, so there is never a second one of it.
+      const mode = tab.kind === 'excerpts' ? 'move' : wanted
       const moved = mode === 'move' ? asKept(tab) : asUnpinned(asKept(tab))
       let groups = state.groups
       if (!groups.some((group) => group.id === to.groupId)) {

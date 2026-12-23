@@ -453,7 +453,7 @@ describe('a file shown in a Peek', () => {
     const { groups, removeTabs } = useEditor.getState()
     removeTabs(groups.map((group) => ({ groupId: group.id, tabId: path })))
   }
-  const tabPaths = () => useEditor.getState().groups.flatMap((group) => group.tabs.map((tab) => tab.path))
+  const tabPaths = () => useEditor.getState().groups.flatMap((group) => group.tabs.map((tab) => tab.id))
 
   const peek = async (path = PATH) => {
     const slot = await loadBuffer(path, openPeekGroup(++peekId, path, gone), 13, false)

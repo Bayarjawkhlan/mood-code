@@ -11,6 +11,7 @@ vi.mock('./buffers', () => ({
   onMove: () => undefined,
   saveDoc
 }))
+vi.mock('@/features/excerpts/views', () => ({ isComposingIn: () => false }))
 
 const events = new Map<string, () => void>()
 const addEventListener = (type: string, handler: () => void) => void events.set(type, handler)

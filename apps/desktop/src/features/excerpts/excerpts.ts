@@ -190,6 +190,34 @@ export const widened = (excerpts: Excerpts, index: number, above: number, below:
   )
 }
 
+export const renamed = ({ docs, list }: Excerpts, from: string, to: string): Excerpts => ({
+  docs: new Map([...docs].map(([path, doc]) => [path === from ? to : path, doc])),
+  list: list.map((excerpt) => (excerpt.path === from ? { ...excerpt, path: to } : excerpt))
+})
+
+export type Piece = { from: number; to: number; insert: Text | string }
+
+// The parts of a change that lie in excerpts and may be made. What it inserts goes into the first of them.
+export const piecesOf = (
+  list: ReadonlyArray<Excerpt>,
+  { from, to, insert }: Piece,
+  canEdit: (path: string) => boolean
+): Array<Piece> => {
+  const pieces: Array<Piece> = []
+  for (let index = indexAt(list, from); index < list.length; index++) {
+    const excerpt = list[index]
+    if (!excerpt || excerpt.at > to) break
+    if (!canEdit(excerpt.path) || excerpt.end < from) continue
+    const isFirst = pieces.length === 0
+    pieces.push({
+      from: Math.max(from, excerpt.at),
+      to: Math.min(to, excerpt.end),
+      insert: isFirst ? insert : ''
+    })
+  }
+  return pieces
+}
+
 export const linesOf = ({ docs }: Excerpts, { path, from, to }: Excerpt) => {
   const doc = docs.get(path)
   return { first: doc?.lineAt(from).number ?? 1, last: doc?.lineAt(to).number ?? 1, total: doc?.lines ?? 1 }

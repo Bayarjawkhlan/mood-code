@@ -1,5 +1,7 @@
 import { plural } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
+import { OpenInOneEditor } from '@/features/excerpts/components/open-in-one-editor'
+import { openPlaces, placesTitle } from '@/features/excerpts/sources'
 import { listAgain } from '@/features/navigation/places-list'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { ArrowLeftIcon, RefreshCwIcon } from 'lucide-react'
@@ -10,14 +12,8 @@ export const PlacesHeader = ({ places }: { places: PlacesList }) => {
   const { t } = useLingui()
   const setPlaces = useSearch((state) => state.setPlaces)
 
-  const { name, kind } = places
   const count = places.files.reduce((total, file) => total + file.count, 0)
-  const title =
-    kind === 'references'
-      ? t`References to ${name}`
-      : kind === 'implementations'
-        ? t`Implementations of ${name}`
-        : t`Types of ${name}`
+  const title = placesTitle(places)
   const results = plural(count, { one: '# place', other: '# places' })
   const files = plural(places.files.length, { one: '# file', other: '# files' })
   return (
@@ -38,6 +34,7 @@ export const PlacesHeader = ({ places }: { places: PlacesList }) => {
       <span aria-live='polite' className='min-w-0 flex-1 truncate text-[12px] text-muted-foreground'>
         {t`${results} in ${files}`}
       </span>
+      {count > 0 ? <OpenInOneEditor command='excerpts.search' onOpen={() => openPlaces(places)} /> : null}
       <IconTooltip label={t`Look again`}>
         <button
           type='button'

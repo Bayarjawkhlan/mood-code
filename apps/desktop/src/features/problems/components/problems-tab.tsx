@@ -6,6 +6,8 @@ import { Button } from '@/components/ui/button'
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { Input } from '@/components/ui/input'
 import { Spinner } from '@/components/ui/spinner'
+import { OpenInOneEditor } from '@/features/excerpts/components/open-in-one-editor'
+import { openProblems } from '@/features/excerpts/sources'
 import type { RightSidebarTabProps } from '@/features/right-sidebar/types'
 import { OptionToggle } from '@/features/search/components/option-toggle'
 import { isIdeWindow } from '@/lib/window'
@@ -79,6 +81,7 @@ export const ProblemsTab = ({ location }: RightSidebarTabProps) => {
               <Trans>Fix with an agent…</Trans>
             </Button>
           ) : null}
+          {count > 0 ? <OpenInOneEditor command='excerpts.problems' onOpen={() => openProblems(shown)} /> : null}
         </div>
         <div className='flex flex-col gap-0.5 px-0.5 text-[12px] text-muted-foreground'>
           {total > 0 ? (

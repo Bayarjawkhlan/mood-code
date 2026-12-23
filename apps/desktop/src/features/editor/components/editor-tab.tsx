@@ -3,10 +3,10 @@ import type { MouseEvent, PointerEvent } from 'react'
 import { FileIcon } from '@/features/files/components/file-icon'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { cn } from '@/lib/utils'
-import { PinIcon, XIcon } from 'lucide-react'
+import { LayoutListIcon, PinIcon, XIcon } from 'lucide-react'
 import { useEditor } from '../store'
 import { startTabDrag } from '../tab-drag'
-import { isPinned, isPreview } from '../tabs'
+import { hasAny, isPinned, isPreview } from '../tabs'
 import type { EditorTab as EditorTabData } from '../types'
 import { closeTab, tabLabel, tabTooltip, togglePinned } from '../utils'
 import { TabContextMenu } from './tab-context-menu'
@@ -15,8 +15,8 @@ type EditorTabProps = { groupId: string; tab: EditorTabData; isActive: boolean; 
 
 export const EditorTab = ({ groupId, tab, isActive, isGroupFocused }: EditorTabProps) => {
   const { t } = useLingui()
-  const isDirty = useEditor((state) => state.dirty[tab.id] === true)
-  const isWaiting = useEditor((state) => state.diskChanges[tab.id] !== undefined)
+  const isDirty = useEditor((state) => hasAny(tab, state.dirty))
+  const isWaiting = useEditor((state) => hasAny(tab, state.diskChanges))
   const isDragged = useEditor((state) => state.drag?.from.groupId === groupId && state.drag.from.tabId === tab.id)
   const setActive = useEditor((state) => state.setActive)
   const keepTab = useEditor((state) => state.keepTab)
@@ -60,7 +60,11 @@ export const EditorTab = ({ groupId, tab, isActive, isGroupFocused }: EditorTabP
           onClick={() => setActive(groupId, tab.id)}
           onDoubleClick={() => keepTab(ref)}
         >
-          <FileIcon name={tab.name} className='size-3.5' />
+          {tab.kind === 'excerpts' ? (
+            <LayoutListIcon aria-hidden className='size-3.5 shrink-0' />
+          ) : (
+            <FileIcon name={tab.name} className='size-3.5' />
+          )}
           <span className={cn(isPreview(tab) && 'italic')}>{label}</span>
         </button>
         <IconTooltip

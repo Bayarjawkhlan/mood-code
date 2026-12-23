@@ -8,6 +8,8 @@ import { msg, t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { isRemotePath } from '@/features/environments/mirror'
 import { refuseOnRemote } from '@/features/environments/utils'
+import { saveFiles } from '@/features/excerpts/save'
+import { fileAtCursor } from '@/features/excerpts/views'
 import { baseName } from '@/features/files/paths'
 import { revealInFinder } from '@/features/files/utils'
 import { closePeekAround } from '@/features/navigation/peek'
@@ -28,8 +30,8 @@ import { expandSelection } from './selection-steps'
 import { useStatus } from './status'
 import type { StatusMenu } from './status'
 import { groupOf, newGroupId, useEditor } from './store'
-import { isPinned } from './tabs'
-import type { CloseRequest, EditorTab, TabRef } from './types'
+import { documentsIn, hasAny, isPinned, openDocuments } from './tabs'
+import type { CloseRequest, DocumentTab, EditorTab, TabRef } from './types'
 import { viewOf } from './view'
 
 let homeFolder: string | null = null
@@ -51,13 +53,14 @@ export const displayPath = (path: string) => {
 
 export const tabLabel = (tab: EditorTab) => {
   const { name } = tab
-  if (tab.kind === 'file') return name
+  if (tab.kind !== 'diff') return name
   const { versus, originalPath } = tab
   const other = versus ? (versus.modified ?? versus.original).label : originalPath && baseName(originalPath)
   return other ? t`${name} (${other})` : t`${name} (diff)`
 }
 
 export const tabTooltip = (tab: EditorTab) => {
+  if (tab.kind === 'excerpts') return tab.name
   const path = displayPath(tab.path)
   if (tab.kind === 'file') return path
   if (tab.versus?.modified) {
@@ -103,28 +106,32 @@ export const pasteClipboard = (view: EditorView) => {
   )
 }
 
-type FileRef = Pick<EditorTab, 'id' | 'path'>
+type FileRef = Pick<DocumentTab, 'id' | 'path'>
 
 const refsOf = (groupId: string, tabs: ReadonlyArray<EditorTab>): Array<TabRef> =>
   tabs.map((tab) => ({ groupId, tabId: tab.id }))
+
+const documentsAt = ({ groupId, tabId }: TabRef) => {
+  const tab = groupOf(groupId)?.tabs.find((item) => item.id === tabId)
+  return tab ? documentsIn(tab) : []
+}
 
 // Only the last open copy of a dirty document asks; a copy closing while another stays open never does.
 const requestClose = (targets: ReadonlyArray<TabRef>) => {
   const { groups, dirty, diskChanges, removeTabs, setClosing } = useEditor.getState()
   const isTarget = (groupId: string, tabId: string) =>
     targets.some((target) => target.groupId === groupId && target.tabId === tabId)
-  const kept = new Set(
-    groups.flatMap((group) => group.tabs.filter((tab) => !isTarget(group.id, tab.id)).map((tab) => tab.id))
-  )
-  const unsaved = groups
-    .flatMap((group) => group.tabs.filter((tab) => isTarget(group.id, tab.id)))
-    .filter(
-      (tab, index, all) => dirty[tab.id] && !kept.has(tab.id) && all.findIndex((other) => other.id === tab.id) === index
+  const documentsOf = (isClosing: boolean) =>
+    openDocuments(
+      groups.map((group) => ({ ...group, tabs: group.tabs.filter((tab) => isTarget(group.id, tab.id) === isClosing) }))
     )
+  const kept = new Set(documentsOf(false).map((tab) => tab.id))
+  const unsaved = documentsOf(true).filter((tab) => dirty[tab.id] && !kept.has(tab.id))
   const isAutoSaved = useSettings.getState().autoSave !== 'off'
   // Auto save never decides about a file that is different on disk, or gone.
   const asked = unsaved.filter((tab) => !isAutoSaved || diskChanges[tab.id])
-  const isAsked = ({ tabId }: TabRef) => asked.some((tab) => tab.id === tabId)
+  const askedIds = new Set(asked.map((tab) => tab.id))
+  const isAsked = (ref: TabRef) => documentsAt(ref).some((tab) => askedIds.has(tab.id))
   const quiet = targets.filter((target) => !isAsked(target))
   const saving = unsaved.filter((tab) => !asked.includes(tab))
   if (saving.length > 0) void saveAndClose({ targets: quiet, unsaved: saving })
@@ -144,20 +151,19 @@ export const saveAndClose = async (request: CloseRequest) => {
   await Promise.all(request.unsaved.map(saveTab))
   const { dirty, removeTabs } = useEditor.getState()
   const asked = new Set(request.unsaved.map((tab) => tab.id))
-  removeTabs(request.targets.filter((target) => !(asked.has(target.tabId) && dirty[target.tabId])))
+  const isLeft = (tab: DocumentTab) => asked.has(tab.id) && dirty[tab.id]
+  removeTabs(request.targets.filter((target) => !documentsAt(target).some(isLeft)))
 }
 
 export const closeTab = (ref: TabRef) => requestClose([ref])
 
 export const unsavedTabs = () => {
   const { groups, dirty } = useEditor.getState()
-  return groups
-    .flatMap((group) => group.tabs)
-    .filter((tab, index, all) => dirty[tab.id] && all.findIndex((other) => other.id === tab.id) === index)
+  return openDocuments(groups).filter((tab) => dirty[tab.id])
 }
 
 // True when none of them is left unsaved; a save that fails keeps its tab dirty.
-export const saveTabs = async (tabs: ReadonlyArray<EditorTab>) => {
+export const saveTabs = async (tabs: ReadonlyArray<DocumentTab>) => {
   await Promise.all(tabs.map(saveTab))
   return !tabs.some((tab) => useEditor.getState().dirty[tab.id])
 }
@@ -169,7 +175,7 @@ export const closeOthers = (ref: TabRef) =>
 
 export const closeSaved = (groupId: string) => {
   const { dirty } = useEditor.getState()
-  requestClose(refsOf(groupId, groupOf(groupId)?.tabs.filter((tab) => !dirty[tab.id] && !isPinned(tab)) ?? []))
+  requestClose(refsOf(groupId, groupOf(groupId)?.tabs.filter((tab) => !hasAny(tab, dirty) && !isPinned(tab)) ?? []))
 }
 
 export const closeAll = (groupId: string) =>
@@ -288,8 +294,12 @@ const fileCommand = (
   when: 'editor',
   run: ({ target }) => {
     const path = peekedPath(target)
-    if (path === null) withActiveTab(action)()
-    else void action({ id: path, path })
+    if (path !== null) void action({ id: path, path })
+    else
+      withActiveTab((tab) => {
+        const file = tab.kind === 'excerpts' ? fileAtCursor(tab.id) : tab
+        if (file) void action(file)
+      })()
   }
 })
 
@@ -334,7 +344,18 @@ registerCommands([
   },
   goToCommand('editor.goToSymbol', msg`Go to symbol in file`, 'Shift+Meta+KeyO', '@'),
   goToCommand('editor.goToProjectSymbol', msg`Go to symbol in project`, 'Meta+KeyT', '#'),
-  fileCommand('editor.save', msg`Save`, 'Meta+KeyS', saveTab),
+  {
+    id: 'editor.save',
+    title: msg`Save`,
+    category: 'Editor',
+    defaultKeys: keys('Meta+KeyS'),
+    when: 'editor',
+    run: ({ target }) => {
+      const path = peekedPath(target)
+      if (path !== null) void saveTab({ id: path })
+      else withActiveTab((tab) => (tab.kind === 'excerpts' ? saveFiles(tab.files) : saveTab(tab)))()
+    }
+  },
   fileCommand('editor.format', msg`Format document`, 'Alt+Shift+KeyF', formatFile),
   {
     id: 'editor.closeTab',

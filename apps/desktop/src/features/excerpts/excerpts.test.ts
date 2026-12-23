@@ -10,6 +10,8 @@ const text = (value: string) => Text.of(value.split('\n'))
 const numbered = (name: string, count: number) =>
   text(Array.from({ length: count }, (_, index) => `${name}${index + 1}`).join('\n'))
 
+const free = () => false
+
 const line = (number: number) => ({ first: number, last: number })
 
 const cut = (docs: Record<string, Text>, files: ReadonlyArray<FileLines>, limit = 300) =>
@@ -201,7 +203,7 @@ describe.each([1, 7, 42, 2026, 90_210, 31_337])('random edits, seed %i', (seed) 
     }
 
     const takeBack = (isRedo: boolean) => {
-      const taken = isRedo ? undo.redo() : undo.undo()
+      const taken = isRedo ? undo.redo(free) : undo.undo(free)
       if (!taken) return
       for (const [path, own] of taken.byFile) files.set(path, own.apply(files.get(path) ?? Text.empty))
       apply(receivedAll(excerpts, taken.byFile))
@@ -253,9 +255,11 @@ describe.each([1, 7, 42, 2026, 90_210, 31_337])('random edits, seed %i', (seed) 
       if (steps.length > 0) undo.record(steps, random(3) === 0)
     }
     const after = [...excerpts.docs.values()].map(String)
-    for (let taken = undo.undo(); taken; taken = undo.undo()) excerpts = receivedAll(excerpts, taken.byFile).excerpts
+    for (let taken = undo.undo(free); taken; taken = undo.undo(free))
+      excerpts = receivedAll(excerpts, taken.byFile).excerpts
     expect([...excerpts.docs.values()].map(String)).toEqual(before)
-    for (let taken = undo.redo(); taken; taken = undo.redo()) excerpts = receivedAll(excerpts, taken.byFile).excerpts
+    for (let taken = undo.redo(free); taken; taken = undo.redo(free))
+      excerpts = receivedAll(excerpts, taken.byFile).excerpts
     expect([...excerpts.docs.values()].map(String)).toEqual(after)
   })
 })
@@ -273,7 +277,7 @@ describe('undo after somebody else wrote', () => {
     undo.record([own], false)
     const outside = ChangeSet.of({ from: 0, insert: 'zero\n' }, own.after.length)
     undo.changedOutside('a', outside)
-    const taken = undo.undo()
+    const taken = undo.undo(free)
     expect(taken?.byFile.get('a')?.apply(outside.apply(own.after)).toString()).toBe('zero\none\ntwo\nthree')
     expect(taken?.changed).toEqual([])
   })
@@ -284,10 +288,10 @@ describe('undo after somebody else wrote', () => {
     const other = step('b', doc(), { from: 0, to: 3, insert: 'ONE' })
     undo.record([own, other], false)
     undo.changedOutside('a', ChangeSet.of({ from: 5, to: 6, insert: 'o' }, own.after.length))
-    const taken = undo.undo()
+    const taken = undo.undo(free)
     expect(taken?.changed).toEqual(['a'])
     expect([...(taken?.byFile.keys() ?? [])]).toEqual(['b'])
     expect(taken?.byFile.get('b')?.apply(other.after).toString()).toBe('one\ntwo\nthree')
-    expect(undo.redo()?.byFile.size).toBe(1)
+    expect(undo.redo(free)?.byFile.size).toBe(1)
   })
 })

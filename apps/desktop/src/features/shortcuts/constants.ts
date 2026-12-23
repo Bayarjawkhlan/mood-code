@@ -47,7 +47,7 @@ export const ISSUES_URL = 'https://github.com/Bayarjawkhlan/mood-code/issues/new
 // How long the recorder waits after a first step for a second key before recording a single combination.
 export const SECOND_STEP_MS = 1000
 
-export const COMMAND_WHENS = ['always', 'terminal', 'editor', 'files', 'composer', 'thread'] as const
+export const COMMAND_WHENS = ['always', 'terminal', 'excerpts', 'editor', 'files', 'composer', 'thread'] as const
 
 // Bump with a new entry in OLD_DEFAULTS whenever a default changes.
 export const DEFAULTS_VERSION = 2

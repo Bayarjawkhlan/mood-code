@@ -45,11 +45,17 @@ export const createUndo = () => {
   let undone: Array<Group> = []
   let isOpen = false
 
-  const take = (from: Array<Group>, to: Array<Group>): Taken | null => {
+  const take = (from: Array<Group>, to: Array<Group>, isLocked: (path: string) => boolean): Taken | null => {
     const group = from.pop()
     if (!group) return null
     isOpen = false
     const { steps, changed } = group
+    for (const [path, { revert }] of steps) {
+      if (!isLocked(path)) continue
+      steps.delete(path)
+      changed.add(path)
+      carry(from, path, revert)
+    }
     if (steps.size > 0) {
       const back = [...steps].map(([path, { apply, revert }]) => [path, { apply: revert, revert: apply }] as const)
       to.push({ steps: new Map(back), changed: new Set() })
@@ -82,8 +88,8 @@ export const createUndo = () => {
       carry(undone, path, changes)
       isOpen = false
     },
-    undo: () => take(done, undone),
-    redo: () => take(undone, done),
+    undo: (isLocked: (path: string) => boolean) => take(done, undone, isLocked),
+    redo: (isLocked: (path: string) => boolean) => take(undone, done, isLocked),
     rename: (from: string, to: string) => {
       for (const { steps, changed } of [...done, ...undone]) {
         const step = steps.get(from)

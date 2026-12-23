@@ -47,9 +47,9 @@ import { isRulesFile, readRules, rulesOf, tidyRulesOf } from './rules'
 import { runSaveSteps } from './save-steps'
 import { useStatus } from './status'
 import { useEditor } from './store'
-import { movedId } from './tabs'
+import { documentsIn, openDocuments as documentsOf, movedId } from './tabs'
 import { tidyChanges } from './tidy'
-import type { DiffSide, DiffVersus, DiskChange, EditorReveal, EditorTab } from './types'
+import type { DiffSide, DiffVersus, DiskChange, DocumentTab, EditorReveal } from './types'
 
 // What a document knows about its file. `saved` is the text the edits started from, null when that is not known;
 // `version` is null while there is no file on disk; `theirs` is the text on disk while a disk change waits for an answer.
@@ -120,6 +120,21 @@ const peeks = new Map<string, { docId: string; onGone: () => void }>()
 const PEEK = 'peek-'
 
 const peekGroup = (id: number) => `${PEEK}${id}`
+
+const EXCERPTS = 'excerpts-'
+
+// A tab with excerpts holds each of its files open in a group of its own, which no view shows.
+export const excerptsGroup = (tabId: string) => `${EXCERPTS}${tabId}`
+
+const isHidden = (groupId: string) => groupId.startsWith(PEEK) || groupId.startsWith(EXCERPTS)
+
+const holders = () =>
+  useEditor.getState().groups.flatMap(({ id, tabs }) =>
+    tabs.flatMap((tab) => {
+      const groupId = tab.kind === 'excerpts' ? excerptsGroup(tab.id) : id
+      return documentsIn(tab).map((document) => ({ groupId, tab: document }))
+    })
+  )
 
 const positionKey = (groupId: string, docId: string) => `${groupId} ${docId}`
 
@@ -336,7 +351,7 @@ export type UnsavedText = { tabId: string; path: string; text: string }
 // A file edited both in its tab and in its diff counts by its tab.
 export const unsavedTexts = (): Array<UnsavedText> => {
   const { dirty, groups } = useEditor.getState()
-  const tabs = groups.flatMap((group) => group.tabs).filter((tab) => dirty[tab.id])
+  const tabs = documentsOf(groups).filter((tab) => dirty[tab.id])
   const texts = new Map<string, UnsavedText>()
   for (const { id, path } of [
     ...tabs.filter(({ kind }) => kind === 'diff'),
@@ -361,6 +376,20 @@ export const editUnsavedText = ({ tabId, text }: UnsavedText, changes: ChangeSpe
 export const editUnchangedDoc = (docId: string, before: Text, changes: ChangeSpec) => {
   if (currentDoc(docId)?.eq(before) !== true || stateOfDoc(docId)?.readOnly) return false
   changeDoc(docId, changes, true)
+  return true
+}
+
+// A change made in an excerpt. False when the file is not open, or its text is another than the excerpt was cut from.
+export const editFromExcerpt = (docId: string, before: Text, changes: ChangeSet) => {
+  const buffer = buffers.get(docId)
+  if (!buffer || docOf(buffer)?.eq(before) !== true || stateOfDoc(docId)?.readOnly) return false
+  const hasView = [...buffer.slots.values()].some((slot) => slot.view)
+  if (!isLarge(docId)) openDocument(docId, before)
+  changeDoc(docId, changes, false)
+  const doc = docOf(buffer)
+  if (hasView || !doc) return true
+  settleIfDecided(docId, buffer, doc)
+  textChanged(docId)
   return true
 }
 
@@ -437,10 +466,7 @@ export const formatTab = async (tabId: string) => {
   const file = fileOf(tabId)
   if (!file) return
   const { path } = file
-  const tab = useEditor
-    .getState()
-    .groups.flatMap((group) => group.tabs)
-    .find((item) => item.id === tabId)
+  const tab = documentsOf(useEditor.getState().groups).find((item) => item.id === tabId)
   const root = tab?.kind === 'diff' ? tab.root : projectRootOf(path)
   const before = currentDoc(tabId)
   if (isRemotePath(path) || file.isReadOnly) return
@@ -678,7 +704,7 @@ export const focusedDoc = () => {
 
 export const isComposing = (docId: string) => [...(liveViews.get(docId) ?? [])].some((view) => view.composing)
 
-export const saveTab = (tab: Pick<EditorTab, 'id'>) => saveDoc(tab.id)
+export const saveTab = (tab: Pick<DocumentTab, 'id'>) => saveDoc(tab.id)
 
 export const focusDoc = (docId: string) => {
   const group = useEditor.getState().focusedGroupId
@@ -876,12 +902,10 @@ const baseExtensions = (path: string, isReadOnly: boolean, fontSize: number, wra
   comparison.of(comparisonWith(path))
 ]
 
-const isOpen = (docId: string) =>
-  useEditor.getState().groups.some((group) => group.tabs.some((tab) => tab.id === docId))
+const isOpen = (docId: string) => holders().some(({ tab }) => tab.id === docId)
 
 const isOpenIn = (groupId: string, docId: string) =>
-  peeks.get(groupId)?.docId === docId ||
-  useEditor.getState().groups.some((group) => group.id === groupId && group.tabs.some((tab) => tab.id === docId))
+  peeks.get(groupId)?.docId === docId || holders().some((held) => held.groupId === groupId && held.tab.id === docId)
 
 // A draft of a big file comes without the text it started from; the disk still has it when nobody wrote since.
 const baseOf = ({ saved, savedFormat, format, version }: Draft, read: FileRead | null) => ({
@@ -945,7 +969,8 @@ export const loadBuffer = async (path: string, groupId: string, fontSize: number
     scroll: position?.scroll ?? null
   }
   buffer.slots.set(groupId, slot)
-  if (!isLarge(path)) openDocument(path, doc)
+  // Language servers read an unchanged file from the disk, so files in excerpts wait for their first edit.
+  if (!isLarge(path) && !groupId.startsWith(EXCERPTS)) openDocument(path, doc)
   useStatus.getState().setFormat(path, buffer.format)
   if (isNew && draft) {
     drafts.delete(path)
@@ -999,7 +1024,7 @@ export const draftOf = (docId: string): Draft | null => {
 }
 
 // Git cannot show every file as a diff (binary now, too large, no repository), and unsaved text must not depend on it.
-const openAsFile = async (groupId: string, { id, path }: EditorTab) => {
+const openAsFile = async (groupId: string, { id, path }: DocumentTab) => {
   const draft = drafts.get(id)
   if (!draft || useEditor.getState().dirty[path]) return
   restoreDraft(path, draft)
@@ -1014,14 +1039,13 @@ export const textOfDoc = (docId: string) => currentDoc(docId)?.toString() ?? ''
 // Tabs nobody looks at open too, so their text can be saved and compared with the disk like that of any other.
 export const openDrafts = async () => {
   const { editorFontSize, editorWordWrap } = useSettings.getState()
-  const open = async (groupId: string, tab: EditorTab) => {
+  const open = async (groupId: string, tab: DocumentTab) => {
     if (tab.kind === 'file') await loadBuffer(tab.path, groupId, editorFontSize, editorWordWrap)
     else await loadDiffBuffer(tab.id, tab.root, tab.relativePath, tab.path, tab.originalPath, tab.versus)
   }
   for (const docId of [...drafts.keys()]) {
-    for (const { id: groupId, tabs } of useEditor.getState().groups) {
-      const tab = tabs.find((item) => item.id === docId)
-      if (!tab) continue
+    for (const { groupId, tab } of holders()) {
+      if (tab.id !== docId) continue
       try {
         await open(groupId, tab)
       } catch (error) {
@@ -1069,6 +1093,11 @@ export const moveSlot = (docId: string, fromGroupId: string, toGroupId: string) 
   buffer.slots.set(toGroupId, slot)
 }
 
+const reopenListeners = new Set<(path: string) => void>()
+
+// The file is read again, and its text may be another one.
+export const onReopened = (listener: (path: string) => void) => void reopenListeners.add(listener)
+
 // Only a file without unsaved text: its text is read again from the bytes on disk.
 export const reopenAs = (path: string, encoding: string | null) => {
   if (useEditor.getState().dirty[path]) return
@@ -1080,6 +1109,7 @@ export const reopenAs = (path: string, encoding: string | null) => {
   buffers.delete(path)
   closeDocument(path)
   useEditor.getState().setEncoding(path, encoding)
+  for (const listener of reopenListeners) listener(path)
 }
 
 export const setFormat = (docId: string, format: Partial<TextFormat>) => {
@@ -1248,7 +1278,7 @@ const dropUnowned = () => {
   const owners = new Map<string, Set<string>>()
   const discarded = new Set<string>()
   const own = (docId: string, groupId: string) => owners.set(docId, (owners.get(docId) ?? new Set()).add(groupId))
-  for (const group of useEditor.getState().groups) for (const tab of group.tabs) own(tab.id, group.id)
+  for (const { groupId, tab } of holders()) own(tab.id, groupId)
   for (const [groupId, { docId }] of peeks) {
     const buffer = buffers.get(docId)
     // Without a tab, unsaved text is what the user chose not to save.
@@ -1259,7 +1289,7 @@ const dropUnowned = () => {
   for (const [path, buffer] of buffers) {
     const groupIds = owners.get(path)
     if (!groupIds) {
-      for (const groupId of buffer.slots.keys()) if (!groupId.startsWith(PEEK)) rememberLeft(path, groupId)
+      for (const groupId of buffer.slots.keys()) if (!isHidden(groupId)) rememberLeft(path, groupId)
       buffers.delete(path)
       closeDocument(path)
     } else {
@@ -1309,13 +1339,13 @@ export const closePeekGroup = (id: number) => {
 
 // Tabs move to the new paths; a moved file's unsaved text goes with it, though its undo history does not.
 export const followMovedFiles = (moves: ReadonlyArray<MovedPath>) => {
-  const { dirty, groups, retargetTabs } = useEditor.getState()
+  const { dirty, retargetTabs } = useEditor.getState()
   const moving = new Map<string, { to: string; draft: Draft | null }>()
-  for (const { groupId, tab } of groups.flatMap(({ id, tabs }) => tabs.map((item) => ({ groupId: id, tab: item })))) {
+  for (const { groupId, tab } of holders()) {
     const target = movedPath(tab.path, moves)
     if (target === tab.path) continue
     const to = movedId(tab, target)
-    const position = diffBuffers.has(tab.id) ? null : positionOf(groupId, tab.id)
+    const position = diffBuffers.has(tab.id) || isHidden(groupId) ? null : positionOf(groupId, tab.id)
     if (position) restorePosition(groupId, to, position)
     if (!dirty[tab.id]) continue
     // An open diff keeps its buffer; anything else opens again from its text.

@@ -34,11 +34,42 @@ export const buildTree = (vault: VaultView, query: string): Array<FolderNode> =>
 
 export const MEMORY_LINK = 'memory:'
 
-export const linkWikiLinks = (body: string) =>
-  body.replace(/\[\[([^\]|\n]+)(?:\|([^\]\n]+))?\]\]/g, (_match, target: string, text: string | undefined) => {
-    const path = target.trim().replace(/\.md$/, '')
-    return `[${(text ?? target).trim()}](${MEMORY_LINK}${encodeURI(path)})`
-  })
+type MarkdownNode = { type: string; value?: string; url?: string; children?: Array<MarkdownNode> }
+
+const splitWikiLinks = (text: string, titleOf: (path: string) => string | undefined): Array<MarkdownNode> => {
+  const parts: Array<MarkdownNode> = []
+  let copied = 0
+  for (const match of text.matchAll(/\[\[([^[\]|\n]+)(?:\|([^[\]\n]+))?\]\]/g)) {
+    const target = match[1]?.trim() ?? ''
+    const path = target.replace(/#.*$/, '').replace(/\.md$/, '')
+    if (path === '') continue
+    const shown = match[2]?.trim() ?? (target.includes('#') ? target : (titleOf(path) ?? target))
+    if (match.index > copied) parts.push({ type: 'text', value: text.slice(copied, match.index) })
+    parts.push({
+      type: 'link',
+      url: `${MEMORY_LINK}${encodeURIComponent(path)}`,
+      children: [{ type: 'text', value: shown }]
+    })
+    copied = match.index + match[0].length
+  }
+  if (copied < text.length) parts.push({ type: 'text', value: text.slice(copied) })
+  return parts
+}
+
+// Working on parsed Markdown leaves links in code as they are written.
+export const remarkWikiLinks = (titleOf: (path: string) => string | undefined) => {
+  const visit = (node: MarkdownNode) => {
+    if (!node.children || node.type === 'link') return
+    node.children = node.children.flatMap((child) => {
+      if (child.type === 'text' && child.value?.includes('[[')) return splitWikiLinks(child.value, titleOf)
+      visit(child)
+      return [child]
+    })
+  }
+  return visit
+}
+
+export const isNotePath = (href: string) => /^(?![a-z][a-z\d+.-]*:|[/#])[^#?]*\.md(?:[#?].*)?$/i.test(href)
 
 export const changedPaths = (changes: ReadonlyArray<MemoryRecentChange>, since: number) =>
   new Set(changes.filter((change) => change.at > since).map((change) => change.path))

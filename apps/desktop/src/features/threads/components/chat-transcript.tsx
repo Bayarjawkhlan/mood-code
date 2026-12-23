@@ -204,7 +204,7 @@ const LedgerTurnView = ({
         {header}
         {prompt ? <PromptLine item={prompt} skillNames={skillNames} /> : null}
         {children}
-        {previews ? <PreviewCards previews={previews} /> : null}
+        {previews ? <PreviewCards previews={previews} isInThread /> : null}
         {prompt && !turn.isRunning ? (
           <TurnFooter
             prompt={prompt}

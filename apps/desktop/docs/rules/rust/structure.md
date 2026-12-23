@@ -75,7 +75,8 @@ src/
   - `projects.rs`: project icon detection (a bounded, scored walk of the folder, spec `desktop/0017`), stored project
     images, image data URLs, per-thread scratch folders.
   - `preview.rs`: preview cards (spec `desktop/0079`): the `mood-preview` URI scheme with its CSP, serving files only
-    inside folders `preview_read` registered, and `preview_open` / `preview_export`.
+    inside folders `preview_read` registered, and `preview_open` / `preview_export`. A page asked for with `thread=1`
+    gets `preview_page.js`, which reports its height, colours and links to the thread; the file on disk never does.
 - `git/`
   - `mod.rs`: the `git_*` and `gh_*` commands.
   - `source_control.rs`: the git check (`GitProbe`, cached; every git command calls `require` first so the macOS

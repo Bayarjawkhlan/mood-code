@@ -162,6 +162,11 @@ export const SEND_WITH_OPTIONS = [
   { id: 'modEnter', label: msg`⌘Enter`, hint: msg`Enter for a new line` }
 ] as const
 
+export const HTML_PAGE_OPTIONS = [
+  { id: 'page', label: msg`Show the page` },
+  { id: 'line', label: msg`Show one line` }
+] as const
+
 export const TOOL_CALL_OPTIONS = [
   { id: 'all', label: msg`Show all` },
   { id: 'hideSuccessful', label: msg`Hide successful` },
@@ -392,6 +397,12 @@ export const SETTINGS_SECTIONS = [
         title: msg`Project`,
         description: msg`Where a new thread starts when you have not picked a project. Each project can set its own model.`,
         group: msg`New threads`
+      },
+      {
+        field: 'htmlPages',
+        title: msg`HTML pages`,
+        description: msg`A page an agent makes shows in the thread itself, or as one line you can open.`,
+        group: msg`In a thread`
       },
       {
         field: 'threadGrouping',

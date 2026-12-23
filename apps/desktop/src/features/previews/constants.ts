@@ -29,3 +29,6 @@ export const PREVIEW_HEIGHT = 260
 
 // HTML previews lay out at this width, then scale down to the card.
 export const PAGE_WIDTH = 1200
+
+// Matches `is_in_thread` in `src-tauri/src/workspace/preview.rs`, which adds the script that reports the height.
+export const THREAD_PAGE_QUERY = 'thread=1'

@@ -325,12 +325,20 @@ Chromium runtimes. One Tauri app cuts that memory.
   tables with hairlines and mono numbers, code on the raised surface, quotes as a left rule, links in the signal
   colour.
 - **Preview cards** (spec `desktop/0079`): every HTML page, SVG, image, PDF or Markdown file a turn writes or edits, or
-  its reply links or names in inline code, gets a card at the end of the turn (at most six, inside the thread's
-  folder only, once the write has finished): a window strip with the file name, a live 260px preview (the page scaled
-  down, the image, the PDF's first page, the rendered Markdown), the title (`<title>`, first heading or file name),
-  the kind and path, and Export (save a copy) and Open ↗ (HTML and PDF in the default app, images in the image viewer,
-  Markdown in the editor). Pages run their scripts in a sandboxed frame with no access to the app or the network;
-  files beside the page load, CDN assets only after Open.
+  its reply links or names in inline code, shows at the end of the turn (at most six, inside the thread's folder only,
+  once the write has finished).
+  - An HTML page shows as the page itself, at its real size and the width of the reply: hover, click, type and select
+    text work, and the wheel scrolls the thread. Above it one line says "Page by the agent" with the title, the path,
+    Fold, Export and Open ↗. Up to 70 % of the thread's height it shows whole; a taller one is cut there with Show all.
+    A page that always grows with its window scrolls inside once it is opened. A page without colours of its own takes
+    the thread's; one written for white paper keeps white paper. A page that draws nothing shows only the line and why.
+  - Fold is remembered per page; Settings → Threads → HTML pages makes the one line the default.
+  - A page runs its scripts in a sandboxed frame with no access to the app or the network. It gets the keyboard only
+    after a click or Tab into it, and Escape gives it back to the thread. An https link in it is asked about first.
+    Files beside the page load, CDN assets only after Open. Pages load near the visible part and unload far from it.
+  - SVGs, images, PDFs and Markdown get a card: a window strip with the file name, a live 260px preview (the image, the
+    PDF's first page, the rendered Markdown), the title (first heading or file name), the kind and path, and Export
+    (save a copy) and Open ↗ (PDF in the default app, images in the image viewer, Markdown in the editor).
 - **Pull requests** (spec `desktop/0031`, page in `desktop/0077`): a page tab (⌥⌘7), opened from the rail (under
   More), Go → Pull requests, the palette, the Git tab, the thread ⋯ menu and a thread's `#n` badge or pull request
   card (those open that pull request). The list shows whether `gh` is signed in and the GitHub pull requests of every

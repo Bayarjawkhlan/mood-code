@@ -16,6 +16,9 @@ export const previewKind = (path: string): PreviewKind | null => {
   return PREVIEW_EXTENSIONS[name.slice(dot + 1).toLowerCase()] ?? null
 }
 
+// The other kinds are pictures of a file, and keep their card.
+export const isThreadPage = (kind: PreviewKind) => kind === 'html'
+
 const normalized = (path: string) => {
   const parts: Array<string> = []
   for (const part of path.split('/')) {

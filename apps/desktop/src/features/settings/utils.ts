@@ -30,6 +30,7 @@ import {
   DIFF_LAYOUT_OPTIONS,
   FAST_SCROLL_SPEED_OPTIONS,
   FONT_FALLBACKS,
+  HTML_PAGE_OPTIONS,
   INTERFACE_FONT_SIZES,
   KEEP_LOADED_OPTIONS,
   LANGUAGE_OPTIONS,
@@ -243,7 +244,8 @@ export const clampInactiveDays = (value: number) =>
   Math.min(WORKTREE_INACTIVE_DAYS.max, Math.max(WORKTREE_INACTIVE_DAYS.min, Math.round(value)))
 
 export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
-  const { notifySound, quitMode, threadTimes, timeFormat, language, chatWidth, sendWith, toolCalls } = DEFAULT_SETTINGS
+  const { notifySound, quitMode, threadTimes, timeFormat, language, chatWidth, sendWith, toolCalls, htmlPages } =
+    DEFAULT_SETTINGS
   const { diffLayout } = DEFAULT_SETTINGS
   const { diffContext, diffColors, usageDisplay } = DEFAULT_SETTINGS
   const { terminalOptionAsAlt, terminalScrollSpeed, terminalFastScrollSpeed, terminalScrollback, terminalGpu } =
@@ -271,6 +273,7 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     chatWidth: optionOr(stored.chatWidth, CHAT_WIDTH_OPTIONS, chatWidth),
     sendWith: optionOr(stored.sendWith, SEND_WITH_OPTIONS, sendWith),
     toolCalls: optionOr(stored.toolCalls, TOOL_CALL_OPTIONS, toolCalls),
+    htmlPages: optionOr(stored.htmlPages, HTML_PAGE_OPTIONS, htmlPages),
     diffLayout: optionOr(stored.diffLayout, DIFF_LAYOUT_OPTIONS, diffLayout),
     diffContext: optionOr(stored.diffContext, DIFF_CONTEXT_OPTIONS, diffContext),
     diffColors: optionOr(stored.diffColors, DIFF_COLOR_OPTIONS, diffColors),

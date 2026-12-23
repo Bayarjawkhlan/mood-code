@@ -47,6 +47,7 @@ export const DEFAULT_SETTINGS: Settings = {
   chatWidth: 'comfortable',
   sendWith: 'enter',
   toolCalls: 'all',
+  htmlPages: 'page',
   cacheCountdown: true,
   ideSidebarSide: 'left',
   codeFontFamily: DEFAULT_CODE_FONT,

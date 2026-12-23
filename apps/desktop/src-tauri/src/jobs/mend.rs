@@ -1,5 +1,9 @@
 use std::collections::{HashMap, HashSet};
-use std::path::Path;
+use std::fs::Metadata;
+use std::io::Write;
+use std::path::{Path, PathBuf};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
+use std::time::{Duration, SystemTime};
 
 use super::repo::{self, run};
 use crate::error::AppResult;
@@ -104,7 +108,74 @@ fn ids_of(dir: &Path, paths: &[&str]) -> HashMap<String, String> {
     found
 }
 
-fn mode_of(meta: &std::fs::Metadata) -> &'static str {
+const MARK: &str = "mood-code-move";
+const BEAT: Duration = Duration::from_millis(500);
+// What Git writes between the last beat and the end of the app is still the move's.
+const SLACK: Duration = Duration::from_secs(2);
+
+fn mark_text(from: &str, to: &str) -> String {
+    format!("{from}\n{to}\n")
+}
+
+pub fn write_mark(git_dir: &Path, from: &str, to: &str) -> std::io::Result<PathBuf> {
+    let path = git_dir.join(MARK);
+    let mut file = std::fs::File::create(&path)?;
+    file.write_all(mark_text(from, to).as_bytes())?;
+    file.sync_all()?;
+    Ok(path)
+}
+
+// Until when the move from one commit to the other may have written files. None when it never began.
+pub fn wrote_until(git_dir: &Path, from: &str, to: &str) -> Option<SystemTime> {
+    let path = git_dir.join(MARK);
+    let text = std::fs::read_to_string(&path).ok()?;
+    if text != mark_text(from, to) {
+        return None;
+    }
+    Some(std::fs::metadata(&path).ok()?.modified().ok()? + SLACK)
+}
+
+pub fn drop_mark(git_dir: &Path) {
+    let _ = std::fs::remove_file(git_dir.join(MARK));
+}
+
+// Stands in the checkout's Git folder from before the first file is written until the move is over.
+pub struct Mark {
+    git_dir: PathBuf,
+    beat: Option<(Sender<()>, std::thread::JoinHandle<()>)>,
+}
+
+impl Mark {
+    pub fn new(git_dir: PathBuf, from: &str, to: &str) -> AppResult<Self> {
+        let path = write_mark(&git_dir, from, to)?;
+        let (stop, stopped) = channel();
+        let beat = std::thread::spawn(move || beat(&path, &stopped));
+        Ok(Self {
+            git_dir,
+            beat: Some((stop, beat)),
+        })
+    }
+}
+
+impl Drop for Mark {
+    fn drop(&mut self) {
+        if let Some((stop, beat)) = self.beat.take() {
+            drop(stop);
+            let _ = beat.join();
+        }
+        drop_mark(&self.git_dir);
+    }
+}
+
+fn beat(path: &Path, stopped: &Receiver<()>) {
+    while stopped.recv_timeout(BEAT) == Err(RecvTimeoutError::Timeout) {
+        if let Ok(file) = std::fs::File::options().write(true).open(path) {
+            let _ = file.set_modified(SystemTime::now());
+        }
+    }
+}
+
+fn mode_of(meta: &Metadata) -> &'static str {
     #[cfg(unix)]
     let is_program = std::os::unix::fs::PermissionsExt::mode(&meta.permissions()) & 0o100 != 0;
     #[cfg(not(unix))]
@@ -124,44 +195,103 @@ enum Holds {
     Neither,
 }
 
-fn holds(dir: &Path, changes: &[Change]) -> Vec<Holds> {
-    let metas: Vec<_> = changes
+struct Seen {
+    holds: Holds,
+    meta: Option<Metadata>,
+    // The new name of a file that only changed its case: on a disk that ignores case both names are the same file.
+    twin: Option<usize>,
+}
+
+#[cfg(unix)]
+fn identity(_path: &str, meta: &Metadata) -> (u64, u64) {
+    use std::os::unix::fs::MetadataExt;
+    (meta.dev(), meta.ino())
+}
+
+#[cfg(not(unix))]
+fn identity(path: &str, _meta: &Metadata) -> String {
+    path.to_lowercase()
+}
+
+fn twins(changes: &[Change], metas: &[Option<Metadata>]) -> HashMap<usize, usize> {
+    let of = |is_wanted: fn(&Change) -> bool| {
+        changes
+            .iter()
+            .zip(metas)
+            .enumerate()
+            .filter(move |(_, (change, _))| is_wanted(change))
+            .filter_map(|(index, (change, meta))| {
+                let meta = meta.as_ref().filter(|meta| !meta.is_dir())?;
+                Some((identity(&change.path, meta), index))
+            })
+    };
+    let new: HashMap<_, usize> = of(|change| change.old.is_none()).collect();
+    of(|change| change.new.is_none())
+        .filter_map(|(file, old)| Some((old, *new.get(&file)?)))
+        .collect()
+}
+
+fn is_named(dir: &Path, path: &str) -> bool {
+    let full = dir.join(path);
+    let Some(entries) = full
+        .parent()
+        .and_then(|parent| std::fs::read_dir(parent).ok())
+    else {
+        return false;
+    };
+    entries
+        .filter_map(Result::ok)
+        .any(|entry| Some(entry.file_name().as_os_str()) == full.file_name())
+}
+
+fn look(dir: &Path, changes: &[Change]) -> Vec<Seen> {
+    let metas: Vec<Option<Metadata>> = changes
         .iter()
         .map(|change| std::fs::symlink_metadata(dir.join(&change.path)).ok())
         .collect();
     let files: Vec<&str> = changes
         .iter()
         .zip(&metas)
-        .filter(|(_, meta)| meta.as_ref().is_some_and(std::fs::Metadata::is_file))
+        .filter(|(_, meta)| meta.as_ref().is_some_and(Metadata::is_file))
         .map(|(change, _)| change.path.as_str())
         .collect();
     let ids = ids_of(dir, &files);
+    let twins = twins(changes, &metas);
+    let new_names: HashSet<usize> = twins.values().copied().collect();
     changes
         .iter()
         .zip(metas)
-        .map(|(change, meta)| {
+        .enumerate()
+        .map(|(index, (change, meta))| {
+            let twin = twins.get(&index).copied();
             // A folder in the place of a file is judged by the files in it.
-            let Some(meta) = meta.filter(|meta| !meta.is_dir()) else {
-                return if change.old.is_none() {
-                    Holds::Old
-                } else {
-                    Holds::New
-                };
+            let there = meta.as_ref().filter(|meta| !meta.is_dir());
+            let holds = match there {
+                _ if new_names.contains(&index) => Holds::Old,
+                None if change.old.is_none() => Holds::Old,
+                None => Holds::New,
+                Some(meta) => {
+                    let id = if meta.is_symlink() {
+                        link_id(dir, &change.path)
+                    } else {
+                        ids.get(&change.path).cloned()
+                    };
+                    let now = id.map(|id| Version {
+                        mode: mode_of(meta).to_string(),
+                        id,
+                    });
+                    let new = twin.map_or(&change.new, |twin| &changes[twin].new);
+                    let is_old = now.is_some() && now == change.old;
+                    let is_new = now.is_some() && now == *new;
+                    match (is_old, is_new) {
+                        (true, true) if !is_named(dir, &change.path) => Holds::New,
+                        (true, _) => Holds::Old,
+                        (false, true) => Holds::New,
+                        (false, false) => Holds::Neither,
+                    }
+                }
             };
-            let id = if meta.is_symlink() {
-                link_id(dir, &change.path)
-            } else {
-                ids.get(&change.path).cloned()
-            };
-            let now = id.map(|id| Version {
-                mode: mode_of(&meta).to_string(),
-                id,
-            });
-            match now {
-                Some(now) if change.old.as_ref() == Some(&now) => Holds::Old,
-                Some(now) if change.new.as_ref() == Some(&now) => Holds::New,
-                _ => Holds::Neither,
-            }
+            Seen { holds, meta, twin }
         })
         .collect()
 }
@@ -180,8 +310,8 @@ fn link_id(dir: &Path, path: &str) -> Option<String> {
 pub fn apart(dir: &Path, changes: &[Change]) -> Vec<String> {
     changes
         .iter()
-        .zip(holds(dir, changes))
-        .filter(|(_, holds)| *holds != Holds::Old)
+        .zip(look(dir, changes))
+        .filter(|(_, seen)| seen.holds != Holds::Old)
         .map(|(change, _)| change.path.clone())
         .collect()
 }
@@ -192,21 +322,41 @@ pub struct TakenBack {
     pub left: Vec<String>,
 }
 
-// Only for a checkout whose index has the old versions.
-pub fn take_back(dir: &Path, changes: &[Change]) -> TakenBack {
-    let written: Vec<&Change> = changes
+// Only for a checkout whose index has the old versions. What was written after `until` is not the move's: it stays and
+// is named, whatever is in it.
+pub fn take_back(dir: &Path, changes: &[Change], until: Option<SystemTime>) -> TakenBack {
+    let written: Vec<(&Change, Seen)> = changes
         .iter()
-        .zip(holds(dir, changes))
-        .filter(|(_, holds)| *holds == Holds::New)
-        .map(|(change, _)| change)
+        .zip(look(dir, changes))
+        .filter(|(_, seen)| seen.holds == Holds::New)
         .collect();
-    for change in written.iter().filter(|change| change.old.is_none()) {
-        remove(dir, &change.path);
+    let is_late = |seen: &Seen| {
+        let written_at = seen.meta.as_ref().and_then(|meta| meta.modified().ok());
+        written_at
+            .zip(until)
+            .is_some_and(|(written, until)| written > until)
+    };
+    // A file that is gone has no time. It goes the way of the others.
+    let is_by_hand = written.iter().any(|(_, seen)| is_late(seen));
+    let written: Vec<(&Change, Seen)> = written
+        .into_iter()
+        .filter(|(_, seen)| !is_late(seen) && !(is_by_hand && seen.meta.is_none()))
+        .collect();
+    for (change, seen) in &written {
+        match seen.twin.map(|twin| &changes[twin]) {
+            Some(new) if new.new == change.old => {
+                let _ = std::fs::rename(dir.join(&new.path), dir.join(&change.path));
+            }
+            None if change.old.is_none() => remove(dir, &change.path),
+            _ => {}
+        }
     }
     let old: Vec<&str> = written
         .iter()
-        .filter(|change| change.old.is_some())
-        .map(|change| change.path.as_str())
+        .filter(|(change, seen)| {
+            change.old.is_some() && seen.twin.is_none_or(|twin| changes[twin].new != change.old)
+        })
+        .map(|(change, _)| change.path.as_str())
         .collect();
     let restore = |paths: &[&str]| {
         let list: String = paths.iter().map(|path| format!("{path}\0")).collect();
@@ -225,7 +375,7 @@ pub fn take_back(dir: &Path, changes: &[Change]) -> TakenBack {
     let left = apart(dir, changes);
     let restored = written
         .into_iter()
-        .map(|change| change.path.clone())
+        .map(|(change, _)| change.path.clone())
         .filter(|path| !left.contains(path))
         .collect();
     TakenBack { restored, left }

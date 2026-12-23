@@ -4,7 +4,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use tauri::{AppHandle, State};
 
-use super::mend::{self, Change, TakenBack, changes_between};
+use super::mend::{self, Change, Mark, TakenBack, changes_between};
 use super::repo::{self, Checkout, Hooked, branch_commit, is_ancestor, line, run, tree_of};
 use super::work::{Operation, changed_paths, current_branch, cut, head_of, operation_in};
 use crate::app::store::data_dir;
@@ -310,10 +310,11 @@ fn move_branch(root: &Path, branch: &str, from: &str, to: &str, why: &str) -> Ap
         folder: text(&dir),
         paths: cut(paths),
     };
+    let _mark = Mark::new(repo::git_dir(&dir)?, from, to)?;
     // Moves only what differs between the two, and refuses as a whole when a file was edited since the look above. It
     // can still fail halfway, at a filter or a full disk.
     if let Err(error) = run(&dir, &["read-tree", "-m", "-u", from, to]) {
-        let back = mend::take_back(&dir, &changes);
+        let back = mend::take_back(&dir, &changes, None);
         if !back.left.is_empty() {
             return Ok(left(back.left));
         }
@@ -348,6 +349,9 @@ fn recover(root: &Path, target: &str, from: &str, to: &str) -> AppResult<Recover
         return nothing();
     };
     if now == to || (is_ancestor(root, from, to)? && is_ancestor(root, to, &now)?) {
+        if let Some(checkout) = place_of(root, target)?.checkout {
+            mend::drop_mark(&repo::git_dir(&checkout.path)?);
+        }
         return Ok(Recovered::Done { commit: now });
     }
     let place = place_of(root, target)?;
@@ -364,17 +368,20 @@ fn recover(root: &Path, target: &str, from: &str, to: &str) -> AppResult<Recover
         _ => return nothing(),
     }
     let dir = checkout.path;
-    let changes = changes_between(&dir, from, to)?;
-    if changes.is_empty() {
+    let git_dir = repo::git_dir(&dir)?;
+    let Some(until) = mend::wrote_until(&git_dir, from, to) else {
         return nothing();
-    }
+    };
+    let changes = changes_between(&dir, from, to)?;
     // Git writes the files first and the index last, in one piece.
     if mend::is_staged_as(&dir, to, &changes)? {
         run(&dir, &["read-tree", "-i", "-m", to, from])?;
     } else if !mend::is_staged_as(&dir, from, &changes)? {
+        mend::drop_mark(&git_dir);
         return nothing();
     }
-    let TakenBack { restored, left } = mend::take_back(&dir, &changes);
+    let TakenBack { restored, left } = mend::take_back(&dir, &changes, Some(until));
+    mend::drop_mark(&git_dir);
     let restored = cut(restored);
     Ok(if left.is_empty() {
         Recovered::Nothing { restored }

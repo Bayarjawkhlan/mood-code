@@ -348,6 +348,7 @@ fn a_cut_off_move_is_never_carried_on() {
     let root = repo.root();
     let (from, tip) = job_of_all_kinds(&repo);
     assert_eq!(recover(&root, MAIN, &from, &tip).unwrap(), nothing(&[]));
+    begin(&root, &from, &tip);
     repo.git(&["read-tree", "-m", "-u", &from, &tip]);
     // The owner went on meanwhile, not knowing.
     write(&root, &[("z.txt", "mine\n"), ("mine.txt", "mine\n")]);
@@ -365,6 +366,14 @@ fn a_cut_off_move_is_never_carried_on() {
     assert_eq!(recover(&root, MAIN, &from, &repo.tip(MAIN)).unwrap(), done);
 }
 
+fn begin(dir: &Path, from: &str, to: &str) {
+    mend::write_mark(&repo::git_dir(dir).unwrap(), from, to).unwrap();
+}
+
+fn has_mark(dir: &Path) -> bool {
+    repo::git_dir(dir).unwrap().join("mood-code-move").exists()
+}
+
 fn nothing(restored: &[&str]) -> Recovered {
     let restored = restored.iter().map(ToString::to_string).collect();
     Recovered::Nothing { restored }
@@ -375,6 +384,7 @@ fn a_cut_off_move_with_some_of_its_files_is_taken_back() {
     let repo = Repo::new(THREE);
     let root = repo.root();
     let (from, tip) = job_of_all_kinds(&repo);
+    begin(&root, &from, &tip);
     write(&root, &[("a.txt", "2\n"), ("new/b.txt", "2\n")]);
     std::fs::remove_file(root.join("gone.txt")).unwrap();
     std::fs::write(root.join(".git/index.lock"), "").unwrap();
@@ -393,14 +403,144 @@ fn a_cut_off_move_with_some_of_its_files_is_taken_back() {
         (repo.tip(MAIN), status(&root)),
         (from.clone(), String::new())
     );
-    assert!(!root.join("new").exists());
+    assert!(!root.join("new").exists() && !has_mark(&root));
 
+    begin(&root, &from, &tip);
     write(&root, &[("a.txt", "mine\n"), ("new/b.txt", "2\n")]);
     let Recovered::Left { paths, .. } = recover(&root, MAIN, &from, &tip).unwrap() else {
         panic!("the owner's file was not named");
     };
     assert_eq!(paths, ["a.txt"]);
     assert_eq!(read(&root, "a.txt").as_deref(), Some("mine\n"));
+}
+
+fn is_case_ignored(repo: &Repo) -> bool {
+    repo.root().join("A.TXT").exists()
+}
+
+fn names(dir: &Path) -> Vec<String> {
+    let mut found: Vec<String> = std::fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+        .filter(|name| name.to_lowercase().starts_with("readme"))
+        .collect();
+    found.sort();
+    found
+}
+
+fn write_later(dir: &Path, path: &str, text: &str) {
+    write(dir, &[(path, text)]);
+    let file = std::fs::File::options()
+        .write(true)
+        .open(dir.join(path))
+        .unwrap();
+    file.set_modified(std::time::SystemTime::now() + std::time::Duration::from_secs(60))
+        .unwrap();
+}
+
+#[test]
+fn nothing_is_taken_back_that_the_move_did_not_write() {
+    let repo = Repo::new(THREE);
+    let root = repo.root();
+    let (from, tip) = job_of_all_kinds(&repo);
+    let by_hand = |dir: &Path| {
+        write_later(dir, "a.txt", "2\n");
+        write_later(dir, "new/b.txt", "2\n");
+        std::fs::remove_file(dir.join("gone.txt")).unwrap();
+        status(dir)
+    };
+    let before = by_hand(&root);
+    assert_eq!(recover(&root, MAIN, &from, &tip).unwrap(), nothing(&[]));
+    begin(&root, &tip, &from);
+    assert_eq!(recover(&root, MAIN, &from, &tip).unwrap(), nothing(&[]));
+    assert_eq!(status(&root), before);
+
+    begin(&root, &from, &tip);
+    let Recovered::Left {
+        paths, restored, ..
+    } = recover(&root, MAIN, &from, &tip).unwrap()
+    else {
+        panic!("the owner's files were not named");
+    };
+    assert_eq!(paths, ["a.txt", "gone.txt", "new/b.txt"]);
+    assert_eq!(restored, Vec::<String>::new());
+    assert_eq!(status(&root), before);
+}
+
+#[test]
+fn a_mark_stands_only_while_a_move_writes() {
+    let repo = Repo::new(THREE);
+    let root = repo.root();
+    let (from, tip) = job_of_all_kinds(&repo);
+    land(&root, MAIN, &from, &tip, None, "test").unwrap();
+    assert!(!has_mark(&root));
+    undo(&root, MAIN, &from, &tip, &[]).unwrap();
+    assert!(!has_mark(&root));
+    let git_dir = repo::git_dir(&root).unwrap();
+    let mark = Mark::new(git_dir.clone(), &from, &tip).unwrap();
+    let first = mend::wrote_until(&git_dir, &from, &tip).unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(1200));
+    assert!(mend::wrote_until(&git_dir, &from, &tip).unwrap() > first);
+    drop(mark);
+    assert!(!has_mark(&root));
+}
+
+#[test]
+fn a_file_that_only_changes_its_case_is_never_lost() {
+    for new_text in ["1\n", "2\n"] {
+        let mut files = THREE.to_vec();
+        files.extend([
+            ("readme.md", "1\n"),
+            (".gitattributes", "*.big filter=big\n"),
+        ]);
+        let repo = Repo::new(&files);
+        if !is_case_ignored(&repo) {
+            return;
+        }
+        let root = repo.root();
+        let dir = repo.job("x", MAIN);
+        repo_line(&dir, &["mv", "readme.md", "README.md"]);
+        write(&dir, &[("README.md", new_text)]);
+        commit_all(&dir, "x");
+        let (from, tip) = (repo.tip(MAIN), repo.tip("job/x"));
+        let expect_old = || {
+            assert_eq!(names(&root), ["readme.md"]);
+            assert_eq!(read(&root, "readme.md").as_deref(), Some("1\n"));
+            assert_eq!(
+                (repo.tip(MAIN), status(&root)),
+                (from.clone(), String::new())
+            );
+        };
+        // Dead before the first file.
+        write(&root, &[("mine.txt", "mine\n")]);
+        begin(&root, &from, &tip);
+        assert_eq!(recover(&root, MAIN, &from, &tip).unwrap(), nothing(&[]));
+        std::fs::remove_file(root.join("mine.txt")).unwrap();
+        expect_old();
+        // Dead with every file written.
+        begin(&root, &from, &tip);
+        repo.git(&["read-tree", "-m", "-u", &from, &tip]);
+        assert_eq!(names(&root), ["README.md"]);
+        assert_eq!(
+            recover(&root, MAIN, &from, &tip).unwrap(),
+            nothing(&["readme.md"])
+        );
+        expect_old();
+        // Dead between the two names.
+        begin(&root, &from, &tip);
+        std::fs::remove_file(root.join("readme.md")).unwrap();
+        assert_eq!(
+            recover(&root, MAIN, &from, &tip).unwrap(),
+            nothing(&["readme.md"])
+        );
+        expect_old();
+        // Git itself gives up on another file.
+        write(&dir, &[("m.big", "2\n")]);
+        commit_all(&dir, "big");
+        break_filter(&repo);
+        assert!(land(&root, MAIN, &from, &repo.tip("job/x"), None, "test").is_err());
+        expect_old();
+    }
 }
 
 fn break_filter(repo: &Repo) {
@@ -689,6 +829,7 @@ fn no_order_of_landings_loses_a_commit_or_an_edit() {
                             && is_free.checkout.is_some()
                             && is_free.obstacle.is_none()
                         {
+                            begin(&root, &onto, &commit);
                             run(&root, &["read-tree", "-m", "-u", &onto, &commit]).unwrap();
                             if dice.roll(2) == 0 {
                                 run(&root, &["read-tree", &onto]).unwrap();

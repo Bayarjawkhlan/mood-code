@@ -102,7 +102,7 @@ export const JobsHeader = ({ running, needsYou }: JobsHeaderProps) => {
         </p>
       </div>
       <div className='flex min-w-0 items-center gap-1.5'>
-        <label className='flex h-7 w-28 min-w-0 items-center gap-1.5 input-field px-2 focus-within:w-48 motion-safe:transition-[width]'>
+        <label className='flex h-7 w-32 min-w-0 items-center gap-1.5 input-field px-2'>
           <SearchIcon aria-hidden className='size-3.5 shrink-0 text-muted-foreground' />
           <input
             value={search}

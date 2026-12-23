@@ -11,7 +11,7 @@ import { ipc } from '@/lib/ipc'
 import type { PrFile } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { XIcon } from 'lucide-react'
-import { focusCard } from '../board-dom'
+import { focusOpener, lastPlace } from '../board-dom'
 import { useJobDialogs } from '../dialogs'
 import { changeRange, jobReviewKey } from '../review'
 import type { ChangeRange } from '../review'
@@ -40,6 +40,7 @@ const DiffPage = ({ job, range, first }: DiffPageProps) => {
   const isOpen = useJobs((state) => state.views.get(job.id)?.isOpen === true)
 
   const pageRef = useRef<HTMLElement>(null)
+  const [opener] = useState(lastPlace)
   const [selected, setSelected] = useState(first)
   const { value: files, error } = useChangedFiles(range)
 
@@ -47,7 +48,7 @@ const DiffPage = ({ job, range, first }: DiffPageProps) => {
 
   const close = () => {
     setReading(null)
-    focusCard(job.id)
+    focusOpener(opener, job.id)
   }
 
   const file = files?.find((candidate) => candidate.path === selected) ?? files?.[0] ?? null

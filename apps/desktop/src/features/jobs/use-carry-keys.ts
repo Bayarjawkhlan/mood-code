@@ -81,6 +81,16 @@ export const useCarryKeys = ({ columns, hintOf }: CarryKeysOptions) => {
       }
       return
     }
+    // The focus is on a column after its last card was deleted.
+    const column = event.target.matches('[data-board-column]') ? event.target.getAttribute('data-board-column') : null
+    if (column !== null && isArrow(event.key)) {
+      event.preventDefault()
+      const at = columns.findIndex((candidate) => candidate.column === column)
+      const reach = event.key === 'ArrowLeft' ? columns.slice(0, at).reverse() : columns.slice(at)
+      const next = reach.flatMap(({ groups }) => groups.flatMap(({ jobs }) => jobs))[0]
+      if (next) focusCard(next.job.id)
+      return
+    }
     if (!id || !isOnCard) return
     if (event.key === ' ') {
       event.preventDefault()

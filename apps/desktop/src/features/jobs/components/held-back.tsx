@@ -15,7 +15,7 @@ export const HeldBack = ({ group, className }: HeldBackProps) => {
       type='button'
       onClick={() => goOnWithout(held.job.id)}
       className={cn(
-        'min-w-0 truncate rounded-[2px] text-foreground underline decoration-line2 underline-offset-3 focus-ring hover:decoration-foreground',
+        'shrink-0 rounded-[2px] whitespace-nowrap text-foreground underline decoration-line2 underline-offset-3 focus-ring hover:decoration-foreground',
         className
       )}
     >

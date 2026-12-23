@@ -13,7 +13,7 @@ import {
 import { useWorkspace } from '@/features/workspace/store'
 import type { ProjectId } from '@/features/workspace/types'
 import { outsiderName } from '../asker'
-import { focusCard } from '../board-dom'
+import { focusOpener, lastPlace } from '../board-dom'
 import { useJobDialogs } from '../dialogs'
 import type { LandAsk } from '../dialogs'
 import { landProblemLabel, notAloneLabel } from '../labels'
@@ -54,7 +54,7 @@ export const LandDialogs = () => {
         onCloseAutoFocus={(event) => {
           if (shown?.kind !== 'job') return
           event.preventDefault()
-          focusCard(shown.jobId)
+          focusOpener(lastPlace(), shown.jobId)
         }}
       >
         {shown ? <LandQuestion ask={shown} onClose={close} /> : null}
@@ -256,11 +256,10 @@ const MergeJob = ({ jobId, onClose }: { jobId: string; onClose: () => void }) =>
       {isAsIs ? (
         <p className='text-warn'>
           {job.phase.kind === 'stopped' ? (
-            <Trans>Its agent was stopped before it had finished.</Trans>
+            <Trans>Its agent was stopped before it had finished. Merging it now is your decision alone.</Trans>
           ) : (
-            notAloneLabel(whyAsIs(job))
-          )}{' '}
-          <Trans>Merging it now is your decision alone.</Trans>
+            <Trans>{notAloneLabel(whyAsIs(job))}. Merging it now is your decision alone.</Trans>
+          )}
         </p>
       ) : (
         <Weak job={job} />

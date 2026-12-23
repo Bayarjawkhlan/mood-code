@@ -14,6 +14,7 @@ import type { IssueDetail } from '@/lib/ipc'
 import { boardColumns } from './board'
 import type { DropTarget } from './board'
 import { dropBreakdown } from './breakdown'
+import { useCarry } from './carry'
 import { DEFAULT_JOB_LIMITS, DEFAULT_RECIPE, MAX_JOBS, MAX_TITLE_CHARS } from './constants'
 import { useJobDialogs } from './dialogs'
 import { blockersOf, openWave, startWarnings, stuckWhy, wouldLoop } from './engine'
@@ -56,6 +57,19 @@ const tellWithUndo = (message: string, { description, undo }: UndoOptions) =>
     action: { label: t`Undo`, onClick: undo }
   })
 
+const wantCard = (jobId: string) => useCarry.getState().want({ ids: [jobId], column: 'pending' })
+
+// The cards next to a job in its column, the one below it first, as they are on the board now.
+const neighboursOf = (jobId: string) => {
+  const { jobs, views, projectFilter, search } = store()
+  for (const { column, groups } of boardColumns(jobs, views, { projectId: projectFilter, search })) {
+    const ids = groups.flatMap((group) => group.jobs.map(({ job }) => job.id))
+    const at = ids.indexOf(jobId)
+    if (at !== -1) return { ids: [...ids.slice(at + 1, at + 2), ...ids.slice(Math.max(0, at - 1), at)], column }
+  }
+  return null
+}
+
 // Puts a job back as it was, as long as nothing else has happened to it since.
 const undoTo = (before: Job, after: JobPhase, alsoUndo?: () => void) => () => {
   if (findJob(before.id)?.phase !== after) {
@@ -68,6 +82,7 @@ const undoTo = (before: Job, after: JobPhase, alsoUndo?: () => void) => () => {
   change(before.id, (job) => ({ ...job, ...movedParts(before) }))
   alsoUndo?.()
   refreshNow()
+  wantCard(before.id)
 }
 
 const movedParts = ({ phase, wave, after, without, startAt, isDue, startError, order, endedAt, timeline }: Job) => ({
@@ -407,8 +422,10 @@ export const deleteJob = (jobId: string) => {
   const job = findJob(jobId)
   if (!job || store().views.get(jobId)?.isOpen) return
   const linked = before.filter((other) => other.after.includes(jobId)).map((other) => other.id)
+  const beside = neighboursOf(jobId)
   store().remove(new Set([jobId]))
   refreshNow()
+  useCarry.getState().want(beside)
   tellWithUndo(t`Job deleted`, {
     description: job.threadId === null ? job.title : t`Its thread and its files stay where they are.`,
     undo: () => {
@@ -421,6 +438,7 @@ export const deleteJob = (jobId: string) => {
         if (other && !wouldLoop(store().jobs, { ...other, after })) change(id, (current) => ({ ...current, after }))
       }
       refreshNow()
+      wantCard(jobId)
     }
   })
 }
@@ -561,6 +579,8 @@ const undoSeveral = (after: ReadonlyArray<Job>, before: ReadonlyMap<string, Job>
     change(id, (job) => ({ ...job, ...movedParts(known), choice: known.choice }))
   }
   refreshNow()
+  const [first] = after
+  if (first) wantCard(first.id)
   const gone = after.length - count
   toast(plural(count, { one: '# job is back in Pending', other: '# jobs are back in Pending' }), {
     id: MOVE_TOAST,
@@ -692,7 +712,7 @@ export const finishJob = (jobId: string) => {
   else useJobDialogs.getState().setAsk({ kind: 'settle', jobId })
 }
 
-export const closeJob = (jobId: string, how: 'anotherWay' | 'notNeeded') => {
+export const closeJob = (jobId: string, how: 'anotherWay' | 'notNeeded', { canUndo = true } = {}) => {
   const job = findJob(jobId)
   if (!job || store().views.get(jobId)?.isOpen) return
   const now = Date.now()
@@ -712,10 +732,8 @@ export const closeJob = (jobId: string, how: 'anotherWay' | 'notNeeded') => {
   const after = phaseOf(jobId)
   const unsettle = finishThread(job)
   refreshNow()
-  tellWithUndo(label, {
-    description: job.title,
-    undo: undoTo(job, after, unsettle)
-  })
+  if (canUndo) tellWithUndo(label, { description: job.title, undo: undoTo(job, after, unsettle) })
+  else toast(label, { id: MOVE_TOAST, description: job.title })
 }
 
 const unqueue = (job: Job, keepsWork: boolean) => {

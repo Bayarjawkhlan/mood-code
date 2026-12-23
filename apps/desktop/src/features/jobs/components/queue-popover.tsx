@@ -9,7 +9,7 @@ import { fromLocalInput, toLocalInput } from '@/features/schedules/utils'
 import { useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { ArrowLeftIcon, CheckIcon, ChevronRightIcon } from 'lucide-react'
-import { cardOf, focusCard } from '../board-dom'
+import { cardOf, focusOpener, lastPlace } from '../board-dom'
 import { useJobDialogs } from '../dialogs'
 import type { JobAsk } from '../dialogs'
 import { whenLabel } from '../labels'
@@ -123,7 +123,7 @@ const QueueChoices = ({ ask }: { ask: QueueAsk }) => {
         onEscapeKeyDown={handleEscape}
         onCloseAutoFocus={(event) => {
           event.preventDefault()
-          focusCard(jobId)
+          focusOpener(lastPlace(), jobId)
         }}
         className='w-72 gap-0 p-1'
       >

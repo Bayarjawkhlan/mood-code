@@ -18,7 +18,8 @@ import { useReviewNotes } from '@/features/review-notes/store'
 import type { ReviewNote } from '@/features/review-notes/types'
 import { useWorkspace } from '@/features/workspace/store'
 import { ignoredLabel } from '@/features/worktrees/utils'
-import { focusCard } from '../board-dom'
+import { cn } from '@/lib/utils'
+import { focusOpener, lastPlace } from '../board-dom'
 import { useJobDialogs } from '../dialogs'
 import type { JobAsk } from '../dialogs'
 import { useTextDraft } from '../drafts'
@@ -61,7 +62,7 @@ export const MoveDialogs = () => {
         className='data-[size=default]:sm:max-w-lg'
         onCloseAutoFocus={(event) => {
           event.preventDefault()
-          if (shown) focusCard(shown.job.id)
+          if (shown) focusOpener(lastPlace(), shown.job.id)
         }}
       >
         {shown ? <MoveQuestion key={shown.ask.kind + shown.job.id} {...shown} onClose={close} /> : null}
@@ -86,6 +87,8 @@ const MoveQuestion = ({ ask, ...props }: QuestionProps & { ask: MoveAsk }) => {
       return <CloseQuestion {...props} />
     case 'reopen':
       return <ReopenQuestion {...props} />
+    case 'throwAway':
+      return <ThrowAwayQuestion {...props} />
     case 'returnPlan':
       return <ReturnPlanQuestion {...props} />
   }
@@ -323,10 +326,7 @@ const NAMED_COMMITS = 6
 
 // The one way a branch with work on it goes, and it names every commit first.
 const BranchTick = ({ remains: { branch, only }, isTicked, onChange }: BranchTickProps) => {
-  const { t } = useLingui()
-
   if (only.length === 0) return null
-  const more = only.length - NAMED_COMMITS
   return (
     <div className='flex flex-col gap-2 border-t border-line pt-3 text-[13px]'>
       <label className='flex items-start gap-2.5'>
@@ -339,20 +339,31 @@ const BranchTick = ({ remains: { branch, only }, isTicked, onChange }: BranchTic
           />
         </span>
       </label>
-      <ul aria-label={t`Commits`} className='flex flex-col gap-0.5 pl-6.5 text-[12px] text-muted-foreground'>
-        {only.slice(0, NAMED_COMMITS).map(({ commit, summary }) => (
-          <li key={commit} className='flex gap-2'>
-            <span className='shrink-0 font-mono text-[11.5px]'>{commit.slice(0, 7)}</span>
-            <span className='min-w-0 truncate'>{summary}</span>
-          </li>
-        ))}
-        {more > 0 ? (
-          <li>
-            <Trans>and {more} more</Trans>
-          </li>
-        ) : null}
-      </ul>
+      <CommitList only={only} className='pl-6.5' />
     </div>
+  )
+}
+
+type CommitListProps = { only: JobRemains['only']; className?: string }
+
+const CommitList = ({ only, className }: CommitListProps) => {
+  const { t } = useLingui()
+
+  const more = only.length - NAMED_COMMITS
+  return (
+    <ul aria-label={t`Commits`} className={cn('flex flex-col gap-0.5 text-[12px] text-muted-foreground', className)}>
+      {only.slice(0, NAMED_COMMITS).map(({ commit, summary }) => (
+        <li key={commit} className='flex gap-2'>
+          <span className='shrink-0 font-mono text-[11.5px]'>{commit.slice(0, 7)}</span>
+          <span className='min-w-0 truncate'>{summary}</span>
+        </li>
+      ))}
+      {more > 0 ? (
+        <li>
+          <Trans>and {more} more</Trans>
+        </li>
+      ) : null}
+    </ul>
   )
 }
 
@@ -430,6 +441,57 @@ const SettleQuestion = ({ job, onClose }: QuestionProps) => {
       {remains && remains.sharers.length === 0 ? (
         <BranchTick remains={remains} isTicked={alsoBranch} onChange={setAlsoBranch} />
       ) : null}
+    </Frame>
+  )
+}
+
+const ThrowAwayQuestion = ({ job, onClose }: QuestionProps) => {
+  const remains = useRemains(job)
+  const { title } = job
+  const sharer = remains?.sharers[0]
+
+  const handleThrowAway = () => {
+    onClose()
+    if (!remains) return
+    void throwAwayBranch(job.id, remains).then((isGone) => isGone && closeJob(job.id, 'notNeeded', { canUndo: false }))
+  }
+
+  return (
+    <Frame
+      title={<Trans>Throw away the work of “{title}”?</Trans>}
+      description={
+        remains === undefined ? (
+          <p>
+            <Trans>Reading what is in its worktree…</Trans>
+          </p>
+        ) : remains === null ? (
+          <p>
+            <Trans>It has no worktree of its own any more, so there is nothing to throw away.</Trans>
+          </p>
+        ) : sharer === undefined ? (
+          <>
+            <RemainsLine remains={remains} />
+            <LossLines remains={remains} alsoBranch />
+            <p>
+              <Trans>The job goes to Finished as not needed. Its thread stays.</Trans>
+            </p>
+          </>
+        ) : (
+          <p>
+            <Trans>“{sharer}” works in the same worktree, so its files stay.</Trans>
+          </p>
+        )
+      }
+      actions={
+        <>
+          <Cancel />
+          <Button variant='destructive' disabled={!remains || sharer !== undefined} onClick={handleThrowAway}>
+            <Trans>Throw away</Trans>
+          </Button>
+        </>
+      }
+    >
+      {remains && sharer === undefined && remains.only.length > 0 ? <CommitList only={remains.only} /> : null}
     </Frame>
   )
 }

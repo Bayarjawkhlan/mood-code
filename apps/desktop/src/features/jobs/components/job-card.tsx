@@ -174,7 +174,7 @@ export const JobState = ({ job, view, now, isInRow }: JobStateProps) => {
       {reason === null ? null : (
         <span
           title={reason}
-          className={cn('line-clamp-2 min-w-0 wrap-anywhere', isProblem ? 'text-warn' : 'text-muted-foreground')}
+          className={cn('line-clamp-3 min-w-0 wrap-anywhere', isProblem ? 'text-warn' : 'text-muted-foreground')}
         >
           {reason}
         </span>

@@ -28,7 +28,13 @@ export const JobList = ({ columns, now }: JobListProps) => {
         <StartBar pending={columns.find(({ column }) => column === 'pending')} />
       </div>
       {columns.map(({ column, count, groups }) => (
-        <section key={column} aria-label={translate(COLUMN_LABELS[column])} className='pt-5'>
+        <section
+          key={column}
+          data-board-column={column}
+          tabIndex={-1}
+          aria-label={translate(COLUMN_LABELS[column])}
+          className='pt-5 focus-ring'
+        >
           <h2 className='flex items-center gap-2 pb-1'>
             <span className='label text-fg2'>{translate(COLUMN_LABELS[column])}</span>
             <span className='font-mono text-[11px] text-muted-foreground tabular-nums'>{count}</span>

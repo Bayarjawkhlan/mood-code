@@ -2,16 +2,6 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { open as openPicker } from '@tauri-apps/plugin-dialog'
 import { useState } from 'react'
 import { toast } from 'sonner'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -39,6 +29,7 @@ import type { Job, JobCheck, JobEditor, JobLimits } from '../types'
 import { askHow, isEditorDirty, saveJobEditor, startByHand } from '../utils'
 import { ProjectSelect } from './project-select'
 import { RecipeField } from './recipe-field'
+import { UnsavedDialog } from './unsaved-dialog'
 
 export const JobEditorDialog = () => {
   const editor = useJobs((state) => state.editor)
@@ -59,26 +50,7 @@ export const JobEditorDialog = () => {
           {editor ? <JobForm editor={editor} /> : null}
         </DialogContent>
       </Dialog>
-      <AlertDialog open={isLeaving} onOpenChange={setIsLeaving}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              <Trans>Leave without saving?</Trans>
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              <Trans>What you changed here is lost.</Trans>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>
-              <Trans>Keep editing</Trans>
-            </AlertDialogCancel>
-            <AlertDialogAction variant='destructive' onClick={() => openEditor(null)}>
-              <Trans>Leave</Trans>
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <UnsavedDialog isOpen={isLeaving} onStay={() => setIsLeaving(false)} onLeave={() => openEditor(null)} />
     </>
   )
 }
@@ -165,6 +137,11 @@ const JobForm = ({ editor }: { editor: JobEditor }) => {
             maxLength={MAX_TITLE_CHARS}
             placeholder={t`Dark mode for the settings page`}
             onChange={(event) => changeDraft({ title: event.target.value })}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter' || event.metaKey || event.nativeEvent.isComposing) return
+              event.preventDefault()
+              save()
+            }}
           />
         </EditorField>
         <div className='flex flex-wrap gap-x-4 gap-y-3'>

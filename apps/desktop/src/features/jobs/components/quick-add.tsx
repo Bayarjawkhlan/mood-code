@@ -144,7 +144,7 @@ export const QuickAdd = ({ ref, onLeave }: QuickAddProps) => {
           <button type='button' onClick={handleBreakDown} className='text-foreground underline focus-ring'>
             <Trans>Let an agent plan it…</Trans>
           </button>
-          <button type='button' onClick={() => setOffered(null)} className='focus-ring hover:text-foreground'>
+          <button type='button' onClick={() => setOffered(null)} className='text-foreground underline focus-ring'>
             <Trans>Keep as one</Trans>
           </button>
         </div>

@@ -26,26 +26,58 @@ import { useJobs } from '../store'
 import type { CheckRun } from '../types'
 import { ProjectSelect } from './project-select'
 import { RunOutput } from './run-output'
+import { UnsavedDialog } from './unsaved-dialog'
 
 export const CheckDialog = () => {
   const checkFor = useJobDialogs((state) => state.checkFor)
   const setCheckFor = useJobDialogs((state) => state.setCheckFor)
   const project = useWorkspace((state) => state.projects.find((candidate) => candidate.id === checkFor) ?? null)
 
+  const isTyped = useRef(false)
+  // Where it goes once the user has said that the typed command may be lost: another project, or away.
+  const [leaving, setLeaving] = useState<{ to: ProjectId | null } | null>(null)
+
+  const go = (to: ProjectId | null) => {
+    isTyped.current = false
+    setLeaving(null)
+    setCheckFor(to)
+  }
+  const askToGo = (to: ProjectId | null) => (isTyped.current ? setLeaving({ to }) : go(to))
+
   return (
-    <Dialog open={project !== null} onOpenChange={(open) => (open ? null : setCheckFor(null))}>
-      <DialogContent className='flex max-h-[86vh] flex-col gap-0 p-0 sm:max-w-xl'>
-        {project ? (
-          <CheckForm key={project.id} project={project} onPick={setCheckFor} onDone={() => setCheckFor(null)} />
-        ) : null}
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={project !== null} onOpenChange={(open) => (open ? null : askToGo(null))}>
+        <DialogContent className='flex max-h-[86vh] flex-col gap-0 p-0 sm:max-w-xl'>
+          {project ? (
+            <CheckForm
+              key={project.id}
+              project={project}
+              onType={(isChanged) => {
+                isTyped.current = isChanged
+              }}
+              onPick={askToGo}
+              onDone={() => go(null)}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
+      <UnsavedDialog
+        isOpen={leaving !== null}
+        onStay={() => setLeaving(null)}
+        onLeave={() => go(leaving?.to ?? null)}
+      />
+    </>
   )
 }
 
-type CheckFormProps = { project: Project; onPick: (projectId: ProjectId) => void; onDone: () => void }
+type CheckFormProps = {
+  project: Project
+  onType: (isChanged: boolean) => void
+  onPick: (projectId: ProjectId) => void
+  onDone: () => void
+}
 
-const CheckForm = ({ project, onPick, onDone }: CheckFormProps) => {
+const CheckForm = ({ project, onType, onPick, onDone }: CheckFormProps) => {
   const { t } = useLingui()
   const confirmed = useJobs((state) => state.checks[project.id])
   const setCheck = useJobs((state) => state.setCheck)
@@ -134,7 +166,11 @@ const CheckForm = ({ project, onPick, onDone }: CheckFormProps) => {
             spellCheck={false}
             value={command}
             placeholder='pnpm test'
-            onChange={(event) => setCommand(event.target.value)}
+            onChange={(event) => {
+              setCommand(event.target.value)
+              const typed = event.target.value.trim()
+              onType(typed !== '' && typed !== confirmed?.command)
+            }}
             onKeyDown={(event) => {
               if (event.key === 'Enter' && !event.nativeEvent.isComposing) handleConfirm()
             }}

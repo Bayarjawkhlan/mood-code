@@ -53,12 +53,14 @@ export const JobDetail = ({ job, view, now }: JobDetailProps) => {
   }
 
   const { description, quote } = job
+  const hasMore = job.images.length + job.files.length + job.doneWhen.length + job.touches.length > 0
   const doesNow = view.column === 'implementing' ? (job.note?.text ?? null) : null
   const reason = view.reason ? reasonLabel(view.reason, now) : doesNow
   const isPlanWaiting = view.reason?.kind === 'planReady'
   return (
     <aside
       ref={panelRef}
+      data-job-panel
       tabIndex={-1}
       aria-label={t`Job: ${job.title}`}
       onKeyDown={(event) => {
@@ -143,7 +145,11 @@ export const JobDetail = ({ job, view, now }: JobDetailProps) => {
         >
           {description === '' && quote === null ? (
             <p className='text-muted-foreground'>
-              <Trans>Only the title so far. The agent gets just that.</Trans>
+              {hasMore ? (
+                <Trans>No description.</Trans>
+              ) : (
+                <Trans>Only the title so far. The agent gets just that.</Trans>
+              )}
             </p>
           ) : null}
           {description === '' ? null : <IssueMarkdown text={description} />}

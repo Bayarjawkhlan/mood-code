@@ -1,7 +1,9 @@
-import { useMemo } from 'react'
+import { useEffect, useLayoutEffect, useMemo } from 'react'
 import { useNow } from '@/hooks/use-now'
 import { useDateFormat } from '@/lib/dates'
 import { boardColumns } from '../board'
+import { focusFirstOf, followMoved, watchPlace } from '../board-dom'
+import { useCarry } from '../carry'
 import { useJobs } from '../store'
 import { useAway } from '../use-away'
 import { AwaySummary } from './away-summary'
@@ -27,6 +29,15 @@ export const JobsPage = () => {
 
   const columns = useMemo(() => boardColumns(jobs, views, { projectId, search }), [jobs, views, projectId, search])
   const all = useMemo(() => [...views.values()], [views])
+
+  const wanted = useCarry((state) => state.wanted)
+  useEffect(watchPlace, [])
+  useLayoutEffect(followMoved, [columns])
+  useEffect(() => {
+    if (!wanted) return
+    focusFirstOf(wanted)
+    useCarry.getState().want(null)
+  }, [wanted])
 
   const openView = openJob ? views.get(openJob.id) : undefined
   return (

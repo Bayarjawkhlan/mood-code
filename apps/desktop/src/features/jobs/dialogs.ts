@@ -8,7 +8,7 @@ export type JobAsk =
   | { kind: 'queue'; jobId: string; before: Job }
   | { kind: 'start'; jobId: string; warnings: Array<StartWarning> }
   | {
-      kind: 'giveUp' | 'finish' | 'settle' | 'close' | 'reopen' | 'returnPlan'
+      kind: 'giveUp' | 'finish' | 'settle' | 'close' | 'reopen' | 'returnPlan' | 'throwAway'
       jobId: string
     }
 

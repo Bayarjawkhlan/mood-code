@@ -6,6 +6,7 @@ import { useProviders } from '@/features/models/store'
 import { refOf } from '@/features/models/utils'
 import { useSettings } from '@/features/settings/store'
 import { commitInstanceOf, commitProvider } from '@/features/settings/utils'
+import { uncommittedCount } from '@/features/worktrees/folder-branch'
 import { i18n } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type { GitBranch, GitCommitResult, GitDiffSummary, GitStatus, InstanceRef, PrOptions } from '@/lib/ipc'
@@ -354,6 +355,22 @@ export const checkoutBranch = (root: string, branch: GitBranch) => {
     await ipc.gitCheckout(root, name)
     toast.success(t`Switched to ${name}`)
   })
+}
+
+// True once the folder is on the branch. Uncommitted work never moves to another branch with it.
+export const switchForThread = async (root: string, branch: string) => {
+  if (useGit.getState().busy) {
+    toast.error(t`Wait for the running Git action to finish`)
+    return false
+  }
+  let isSwitched = false
+  await runAction(root, 'checkout', async () => {
+    const count = uncommittedCount(await ipc.gitStatus(root))
+    if (count > 0) throw new Error(t`Commit or stash the changes in this folder before it switches to ${branch}`)
+    await ipc.gitCheckout(root, branch)
+    isSwitched = true
+  })
+  return isSwitched
 }
 
 export const createBranch = (root: string, name: string) =>

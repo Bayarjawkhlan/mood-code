@@ -18,7 +18,8 @@ threads working in it.
 
 **Worktree**: a separate checkout of a project on its own branch (`mood/<name>`), made by git so an
 agent's changes stay apart from the project folder and from other threads. Several threads can share one. Chosen as **New worktree** when starting
-a thread, against **Current checkout** (the project folder itself).
+a thread, against **Main folder** (the project folder itself, on the branch it is on or one
+you pick, which the folder then switches to).
 
 **Provider**: an agent CLI the app drives: Claude (Claude Code), Codex (GPT), OpenCode, Gemini (Gemini CLI), Muse
 Code, one of the other ACP agents, Ollama, or a custom agent. A configured copy of one (its own config folder, path, models)

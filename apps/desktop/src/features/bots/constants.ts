@@ -146,6 +146,16 @@ export const BOTS_FOLDER = 'bots'
 
 export const HANDLE_MAX_CHARS = 32
 
+// Below the sum, Soul, memory and skills shows its files or one of them. The list is `w-72`.
+export const FILE_LIST_WIDTH = 288
+
+export const MIN_FILE_EDITOR_WIDTH = 400
+
+export const MIN_TRIGGER_LIST_WIDTH = 280
+
+// The editor is `min-w-88`.
+export const MIN_TRIGGER_EDITOR_WIDTH = 352
+
 export const NAME_MAX_CHARS = 40
 
 // `mentioned` is labelled with the bot's handle where it shows.

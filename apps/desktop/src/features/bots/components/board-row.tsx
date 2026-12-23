@@ -1,8 +1,8 @@
 import { t } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
-import { useState } from 'react'
-import type { FormEvent, PointerEvent } from 'react'
+import { useRef, useState } from 'react'
+import type { FormEvent, KeyboardEvent, PointerEvent, Ref } from 'react'
 import { toast } from 'sonner'
 import { StatusRing } from '@/components/status-ring'
 import { Button } from '@/components/ui/button'
@@ -77,6 +77,22 @@ export const BoardRow = ({
   useDateFormat()
 
   const [isEditing, setIsEditing] = useState(false)
+  const toggleRef = useRef<HTMLButtonElement>(null)
+  const titleRef = useRef<HTMLInputElement>(null)
+  const isEditPicked = useRef(false)
+
+  // An open menu holds the focus and gives it back to its button when it closes, so the title gets it only then.
+  const handleMenuClosed = (event: Event) => {
+    if (!isEditPicked.current) return
+    isEditPicked.current = false
+    event.preventDefault()
+    titleRef.current?.focus()
+  }
+
+  const handleEditDone = () => {
+    setIsEditing(false)
+    toggleRef.current?.focus()
+  }
 
   const name = bot.name
   const menu = {
@@ -86,6 +102,7 @@ export const BoardRow = ({
     above,
     below,
     onEdit: () => {
+      isEditPicked.current = true
       setIsEditing(true)
       if (!isOpen) onToggle()
     }
@@ -107,6 +124,7 @@ export const BoardRow = ({
         <ContextMenuTrigger asChild>
           <div className='group/item relative flex min-h-10 items-center gap-2.5 px-1 text-[13px] hover:bg-raise/50 has-data-[state=open]:bg-raise/50 data-[state=open]:bg-raise/50'>
             <button
+              ref={toggleRef}
               type='button'
               aria-expanded={isOpen}
               aria-label={title}
@@ -166,21 +184,21 @@ export const BoardRow = ({
                     </button>
                   </DropdownMenuTrigger>
                 </IconTooltip>
-                <DropdownMenuContent align='end' className='min-w-48'>
+                <DropdownMenuContent align='end' className='min-w-48' onCloseAutoFocus={handleMenuClosed}>
                   <ItemMenu parts={DROPDOWN_PARTS} {...menu} />
                 </DropdownMenuContent>
               </DropdownMenu>
             </span>
           </div>
         </ContextMenuTrigger>
-        <ContextMenuContent className='min-w-48'>
+        <ContextMenuContent className='min-w-48' onCloseAutoFocus={handleMenuClosed}>
           <ItemMenu parts={CONTEXT_PARTS} {...menu} />
         </ContextMenuContent>
       </ContextMenu>
       {isOpen ? (
         <div className='flex flex-col gap-3 pt-1 pr-1 pb-3.5 pl-7'>
           {isEditing ? (
-            <EditItem item={item} onClose={() => setIsEditing(false)} />
+            <EditItem titleRef={titleRef} item={item} onClose={handleEditDone} />
           ) : (
             <>
               {item.note === '' ? null : (
@@ -211,7 +229,7 @@ export const BoardRow = ({
           )}
           <Comment botId={bot.id} itemId={item.id} />
           <div className='flex flex-wrap items-center gap-1.5'>
-            {item.state === 'done' ? null : (
+            {item.state === 'done' || column === 'working' ? null : (
               <Button size='sm' variant='secondary' onClick={() => handOver(bot, item)}>
                 <CornerDownRightIcon data-icon='inline-start' />
                 <Trans>Hand to {name}</Trans>
@@ -240,6 +258,11 @@ const handOver = (bot: Bot, item: BoardItem) => {
   toast.success(t`Sent to ${name}`, { description: item.title })
 }
 
+const remove = (item: BoardItem) => {
+  const undo = deleteItem(item.botId, item.id)
+  toast(t`Deleted from the board`, { description: item.title, action: { label: t`Undo`, onClick: undo } })
+}
+
 type ItemMenuProps = {
   parts: MenuParts
   bot: Bot
@@ -258,7 +281,7 @@ const ItemMenu = ({ parts: { Group, Item, Separator }, bot, item, column, above,
   return (
     <>
       <Group>
-        {isDone ? null : (
+        {isDone || column === 'working' ? null : (
           <Item onSelect={() => handOver(bot, item)}>
             <CornerDownRightIcon />
             <Trans>Hand to {name}</Trans>
@@ -301,7 +324,7 @@ const ItemMenu = ({ parts: { Group, Item, Separator }, bot, item, column, above,
       )}
       <Separator />
       <Group>
-        <Item variant='destructive' onSelect={() => deleteItem(bot.id, item.id)}>
+        <Item variant='destructive' onSelect={() => remove(item)}>
           <Trash2Icon />
           <Trans>Delete</Trans>
         </Item>
@@ -310,7 +333,9 @@ const ItemMenu = ({ parts: { Group, Item, Separator }, bot, item, column, above,
   )
 }
 
-const EditItem = ({ item, onClose }: { item: BoardItem; onClose: () => void }) => {
+type EditItemProps = { titleRef: Ref<HTMLInputElement>; item: BoardItem; onClose: () => void }
+
+const EditItem = ({ titleRef, item, onClose }: EditItemProps) => {
   const { t } = useLingui()
 
   const [title, setTitle] = useState(item.title)
@@ -327,9 +352,19 @@ const EditItem = ({ item, onClose }: { item: BoardItem; onClose: () => void }) =
     onClose()
   }
 
+  const handleKeyDown = (event: KeyboardEvent) => {
+    // Escape that ends an input method's word belongs to the word.
+    if (event.key !== 'Escape' || event.nativeEvent.isComposing) return
+    event.preventDefault()
+    event.stopPropagation()
+    onClose()
+  }
+
   return (
-    <form onSubmit={handleSave} className='flex flex-col gap-2'>
+    <form onSubmit={handleSave} onKeyDown={handleKeyDown} className='flex flex-col gap-2'>
       <Input
+        ref={titleRef}
+        autoFocus
         aria-label={t`Title`}
         value={title}
         maxLength={ITEM_TITLE_MAX_CHARS}

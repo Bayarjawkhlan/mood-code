@@ -54,3 +54,12 @@ export const cronTimes = (cron: string) => {
   if (!hours) return null
   return { weekdays: weekday === '1-5', minute: Number(minute), hours }
 }
+
+// `open` are the starters nobody turned on. What someone else asked for is not the owner's to pass on before they agree.
+export const sharedTriggers = (triggers: ReadonlyArray<Trigger>, open: ReadonlyArray<StarterTrigger>) => {
+  const own = triggers
+    .filter((trigger) => trigger.proposal === null)
+    .map(starterOf)
+    .filter((trigger) => trigger !== null)
+  return [...own, ...open.filter((trigger) => !own.some((mine) => mine.name === trigger.name))]
+}

@@ -49,8 +49,20 @@ export const patchItem = (botId: string, itemId: string, patch: ItemPatch & Part
 export const commentOn = (botId: string, itemId: string, by: 'owner' | 'bot', text: string) =>
   changeItem(botId, itemId, (item) => withComment(item, by, text, newId(), Date.now()))
 
-export const deleteItem = (botId: string, itemId: string) =>
-  setItems(botId, (items) => items.filter((item) => item.id !== itemId))
+// Gives what puts the item back where it was.
+export const deleteItem = (botId: string, itemId: string) => {
+  const before = useBots.getState().items
+  const at = before.findIndex((item) => item.id === itemId)
+  const item = before[at]
+  const nextId = before.slice(at + 1).find((other) => other.botId === botId)?.id ?? null
+  setItems(botId, (items) => items.filter((other) => other.id !== itemId))
+  return () => {
+    if (!item) return
+    setItems(botId, (items) =>
+      items.some((other) => other.id === itemId) ? items : placeBefore([...items, item], itemId, nextId)
+    )
+  }
+}
 
 export const moveItem = (botId: string, itemId: string, beforeId: string | null) =>
   setItems(botId, (items) => placeBefore(items, itemId, beforeId))

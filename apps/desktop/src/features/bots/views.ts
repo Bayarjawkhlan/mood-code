@@ -1,28 +1,7 @@
 import type { ChatItem, PromptRequest, Thread, TurnStatus, UserItem } from '@/features/workspace/types'
 import type { Bot, BotNotify, ChannelRequest, Repeat, ScheduleEntry, Trigger } from '@/lib/ipc'
 import { aboutOf } from './chats'
-import { HANDLE_MAX_CHARS } from './constants'
 import type { BotProjectPick, ChatFilter, TriggerRun } from './types'
-
-// The same rule as Rust's `slugify`, so the dialog shows the handle the bot will get (before a `-2` for a clash).
-export const botHandle = (name: string) => {
-  let slug = ''
-  for (const char of name.toLowerCase()) {
-    if (/^[a-z0-9]$/.test(char)) slug += char
-    else if (slug !== '' && !slug.endsWith('-')) slug += '-'
-    if (slug.length >= HANDLE_MAX_CHARS) break
-  }
-  const trimmed = slug.replace(/^-+|-+$/g, '')
-  return trimmed === '' ? 'bot' : trimmed
-}
-
-// The same rule as Rust's `free_handle`, so two bots never get one home folder.
-export const freeHandle = (name: string, taken: ReadonlyArray<string>) => {
-  const base = botHandle(name)
-  let handle = base
-  for (let number = 2; taken.includes(handle); number += 1) handle = `${base}-${number}`
-  return handle
-}
 
 export const defaultHomeFolder = (handle: string) => `~/.mood-code/bots/${handle}`
 

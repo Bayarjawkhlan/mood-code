@@ -5,6 +5,7 @@ import { useRef, useState } from 'react'
 import type { PointerEvent } from 'react'
 import { useNavigate, useRouterState } from '@tanstack/react-router'
 import { StatusRing } from '@/components/status-ring'
+import { Button } from '@/components/ui/button'
 import { ContextMenu, ContextMenuContent, ContextMenuTrigger } from '@/components/ui/context-menu'
 import {
   DropdownMenu,
@@ -55,7 +56,6 @@ import {
   ChevronRightIcon,
   DownloadIcon,
   EllipsisIcon,
-  LayoutGridIcon,
   LightbulbIcon,
   LinkIcon,
   MailIcon,
@@ -87,6 +87,9 @@ export const RailBots = ({ now }: { now: number }) => {
   const by = useRail((state) => state.botsBy)
   const byHand = useRail((state) => state.botsByHand)
   const placeBots = useRail((state) => state.placeBots)
+
+  const isLoaded = useBots((state) => state.isLoaded)
+  const setDialog = useBots((state) => state.setDialog)
 
   const [query, setQuery] = useState<string | null>(null)
   const [mark, setMark] = useState<DropMark | null>(null)
@@ -154,6 +157,17 @@ export const RailBots = ({ now }: { now: number }) => {
           onPointerDown={handleDragStart(bot.id)}
         />
       ))}
+      {isLoaded && bots.length === 0 ? (
+        <div className='flex flex-col items-start gap-2 px-2 py-1.5 text-[12.5px] text-muted-foreground'>
+          <p>
+            <Trans>None yet. A bot watches a project and works for you on its own.</Trans>
+          </p>
+          <Button size='sm' variant='secondary' onClick={() => setDialog({ kind: 'gallery' })}>
+            <PlusIcon data-icon='inline-start' />
+            <Trans>New bot…</Trans>
+          </Button>
+        </div>
+      ) : null}
       {shown.length === 0 && bots.length > 0 ? (
         <p className='px-2 py-1.5 text-[12.5px] text-muted-foreground'>
           <Trans>No bot has that name.</Trans>
@@ -226,14 +240,18 @@ const RailBotsHeader = ({ isSearching, onSearch }: { isSearching: boolean; onSea
             </button>
           </DropdownMenuTrigger>
         </IconTooltip>
-        <DropdownMenuContent align='start' side='right' className='min-w-52'>
-          <DropdownMenuItem onSelect={() => setDialog({ kind: 'create', source: { kind: 'blank', name: '' } })}>
+        <DropdownMenuContent
+          align='start'
+          side='right'
+          className='min-w-52'
+          // Focus on the button behind the dialog would open its tooltip on top of it.
+          onCloseAutoFocus={(event) => {
+            if (useBots.getState().dialog !== null) event.preventDefault()
+          }}
+        >
+          <DropdownMenuItem onSelect={() => setDialog({ kind: 'gallery' })}>
             <PlusIcon />
             <Trans>New bot…</Trans>
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={() => setDialog({ kind: 'gallery' })}>
-            <LayoutGridIcon />
-            <Trans>Browse templates…</Trans>
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setDialog({ kind: 'import' })}>
             <LinkIcon />

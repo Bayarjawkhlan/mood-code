@@ -2,13 +2,14 @@ import { describe, expect, it } from 'vitest'
 import type { McpRow, Repeat, ScmProviderStatus, Trigger } from '@/lib/ipc'
 import { connectorState, needsSetup } from './connectors'
 import { FACE_CHARACTERS, FACE_COLORS, faceFromName, faceOf } from './faces'
+import { botHandle, freeHandle, isHandle } from './handles'
 import { countHidden, hiddenRuns } from './hidden'
 import { privateNamesOf, privateSpans } from './private'
 import { botSkillName, newSkillText, skillFileName, skillOfFile } from './skills'
 import { kickoffText, soulText } from './soul'
-import { cronTimes, isTooLongToShare, starterOf } from './starters'
+import { cronTimes, isTooLongToShare, sharedTriggers, starterOf } from './starters'
 import { TEMPLATE_SKILLS, skillDescription, templateSkill } from './templates/skills'
-import { freeHandle, wantsNotice } from './views'
+import { wantsNotice } from './views'
 
 describe('faces', () => {
   it('gives a name the same face every time, and different names different ones', () => {
@@ -182,6 +183,50 @@ describe('handles, starters and notices', () => {
   it('gives two bots two home folders', () => {
     expect(freeHandle('Moss', [])).toBe('moss')
     expect(freeHandle('Moss', ['moss', 'moss-2'])).toBe('moss-3')
+    const long = 'a'.repeat(40)
+    const second = freeHandle(long, [botHandle(long)])
+    expect(second).toHaveLength(32)
+    expect(second).toMatch(/a-2$/)
+  })
+
+  it('writes a name from another script in Latin letters', () => {
+    expect(['Moss', '  Fern  Bot! ', 'a'.repeat(50)].map(botHandle)).toEqual(['moss', 'fern-bot', 'a'.repeat(32)])
+    expect(['Туслах', 'Өглөөний мэдээ', 'Хүргэлт 2', 'Jäger Größe', 'José'].map(botHandle)).toEqual([
+      'tuslakh',
+      'ugluunii-medee',
+      'khurgelt-2',
+      'jaeger-groesse',
+      'jose'
+    ])
+    expect(botHandle('日本')).toBe('bot')
+  })
+
+  it('shares no trigger the owner has not approved', () => {
+    const mine = (name: string, by: string | null): Trigger => ({
+      id: name,
+      name,
+      when: { type: 'schedule', repeat: { type: 'daily', hour: 9, minute: 0 } },
+      prompt: 'Go.',
+      workIn: { type: 'chat' },
+      access: 'auto',
+      enabled: true,
+      overlap: 'skip',
+      retries: 0,
+      proposal: by === null ? null : { by, cap: 'supervised' },
+      anchorAt: 0,
+      createdAt: 0
+    })
+    const open = { name: 'Open', when: { type: 'github' as const, event: 'ciFailed' as const }, prompt: 'Fix.' }
+    const shared = sharedTriggers([mine('Triage', null), mine('Nightly', 'ana-k')], [open, { ...open, name: 'Triage' }])
+    expect(shared.map(({ name, prompt }) => [name, prompt])).toEqual([
+      ['Triage', 'Go.'],
+      ['Open', 'Fix.']
+    ])
+  })
+
+  it('takes only handles Rust takes', () => {
+    expect(['moss', 'moss-2', 'a1'].every(isHandle)).toBe(true)
+    expect(['', '-a', 'a-', 'a--b', 'Moss', 'мосс', '../x', 'a b'].some(isHandle)).toBe(false)
   })
 
   it('stays quiet as the owner asked', () => {

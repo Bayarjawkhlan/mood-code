@@ -1,7 +1,7 @@
 import type { MessageDescriptor } from '@lingui/core'
 import type { RunStatus } from '@/features/schedules/types'
 import type { PromptRequest } from '@/features/workspace/types'
-import type { ChannelRequest, FoundPackage, StarterTrigger } from '@/lib/ipc'
+import type { ChannelRequest, FoundPackage, Repeat, StarterTrigger, TriggerDraft, TriggerWhen } from '@/lib/ipc'
 import type { BOARD_COLUMNS, BOT_SECTIONS, BOT_SOURCES, CHAT_FILTERS, TRIGGER_KINDS, WORK_IN_KINDS } from './constants'
 import type { DrawnFace } from './faces'
 import type { CONNECTORS, TEMPLATE_CATEGORIES } from './templates/constants'
@@ -89,7 +89,20 @@ export type TriggerRun = {
 }
 
 // The trigger open in the Triggers section: an id, a new one being written, maybe from a starter, or none.
-export type TriggerSelection = { kind: 'trigger'; id: string } | { kind: 'new'; starter?: StarterTrigger } | null
+export type TriggerSelection =
+  | { kind: 'trigger'; id: string }
+  | { kind: 'new'; starter?: StarterTrigger; draftKey?: string }
+  | null
+
+// `when` as the form holds it: both kinds, so switching between them loses neither.
+export type TriggerForm = Omit<TriggerDraft, 'when'> & {
+  whenKind: TriggerWhen['type']
+  repeat: Repeat
+  github: Extract<TriggerWhen, { type: 'github' }>
+}
+
+// What was typed into one of a bot's files and not saved. `base` is the file as it was then.
+export type FileDraft = { base: string; text: string }
 
 export type BoardColumn = (typeof BOARD_COLUMNS)[number]['id']
 

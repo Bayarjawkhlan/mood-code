@@ -15,7 +15,7 @@ msgstr " and "
 msgid " or "
 msgstr " or "
 
-#: src/features/bots/components/trigger-editor.tsx:499
+#: src/features/bots/components/trigger-editor.tsx:515
 msgid ", ran late"
 msgstr ", ran late"
 
@@ -35,7 +35,7 @@ msgstr "“{title}” already allowed this"
 msgid "“{title}” already denied this"
 msgstr "“{title}” already denied this"
 
-#: src/features/bots/utils.ts:208
+#: src/features/bots/utils.ts:223
 msgid "“{title}” failed"
 msgstr "“{title}” failed"
 
@@ -119,7 +119,7 @@ msgid "{0, plural, one {# hour} other {# hours}}"
 msgstr "{0, plural, one {# hour} other {# hours}}"
 
 #. placeholder {0}: file.lines
-#: src/features/bots/components/bot-soul.tsx:167
+#: src/features/bots/components/bot-soul.tsx:192
 msgid "{0, plural, one {# line} other {# lines}}"
 msgstr "{0, plural, one {# line} other {# lines}}"
 
@@ -132,6 +132,11 @@ msgstr "{0, plural, one {# MCP server} other {# MCP servers}}"
 #: src/features/schedules/labels.ts:16
 msgid "{0, plural, one {# minute} other {# minutes}}"
 msgstr "{0, plural, one {# minute} other {# minutes}}"
+
+#. placeholder {0}: bot.askers.length
+#: src/features/bots/components/bot-sidebar.tsx:93
+msgid "{0, plural, one {# other person can ask} other {# other people can ask}}"
+msgstr "{0, plural, one {# other person can ask} other {# other people can ask}}"
 
 #. placeholder {0}: summary.projects
 #: src/features/inbox/components/inbox-header.tsx:28
@@ -306,7 +311,7 @@ msgstr "{agent} (turned off)"
 msgid "{agent} asks"
 msgstr "{agent} asks"
 
-#: src/features/bots/components/bot-access.tsx:278
+#: src/features/bots/components/bot-access.tsx:305
 msgid "{agent} can read any file on this Mac, and its answers are public. While this is off, {name} tells them it cannot answer yet. Claude Code and Codex stay inside the folder they work in."
 msgstr "{agent} can read any file on this Mac, and its answers are public. While this is off, {name} tells them it cannot answer yet. Claude Code and Codex stay inside the folder they work in."
 
@@ -322,7 +327,7 @@ msgstr "{agent} has no MCP server for {label} on this Mac. <0>Add one in Agent H
 msgid "{agent} needs approval"
 msgstr "{agent} needs approval"
 
-#: src/features/bots/components/create-bot-dialog.tsx:294
+#: src/features/bots/components/create-bot-dialog.tsx:322
 msgid "{agentName} on this Mac has no connection to {missing} yet. You can create the bot and add it later."
 msgstr "{agentName} on this Mac has no connection to {missing} yet. You can create the bot and add it later."
 
@@ -395,7 +400,7 @@ msgstr "{botName} · Paused"
 msgid "{botName} · Waits for your approval"
 msgstr "{botName} · Waits for your approval"
 
-#: src/features/bots/components/trigger-editor.tsx:283
+#: src/features/bots/components/trigger-editor.tsx:282
 msgid "{botName}’s chat"
 msgstr "{botName}’s chat"
 
@@ -403,7 +408,7 @@ msgstr "{botName}’s chat"
 msgid "{by} asked for the trigger “{name}”"
 msgstr "{by} asked for the trigger “{name}”"
 
-#: src/features/bots/components/trigger-editor.tsx:447
+#: src/features/bots/components/trigger-editor.tsx:463
 msgid "{by} asked for this trigger, not you. It never fires before you approve it, and gets at most {cap}."
 msgstr "{by} asked for this trigger, not you. It never fires before you approve it, and gets at most {cap}."
 
@@ -645,7 +650,7 @@ msgstr "{count, plural, one {searched the web} other {searched the web # times}}
 msgid "{count, plural, one {started # agent} other {started # agents}}"
 msgstr "{count, plural, one {started # agent} other {started # agents}}"
 
-#: src/features/bots/components/trigger-editor.tsx:351
+#: src/features/bots/components/trigger-editor.tsx:350
 #: src/features/schedules/components/run-options.tsx:78
 msgid "{count, plural, one {Try # more time} other {Try # more times}}"
 msgstr "{count, plural, one {Try # more time} other {Try # more times}}"
@@ -812,6 +817,10 @@ msgstr "{fromName} hit its usage limit. Switched to {toName} · {model}"
 msgid "{groups} editors"
 msgstr "{groups} editors"
 
+#: src/features/bots/components/create-bot-dialog.tsx:122
+msgid "{handleOwner} has it already."
+msgstr "{handleOwner} has it already."
+
 #: src/features/bots/components/review-bot-dialog.tsx:61
 msgid "{hidden, plural, one {# invisible or direction-changing character is marked in red. Honest files rarely have one.} other {# invisible or direction-changing characters are marked in red. Honest files rarely have them.}}"
 msgstr "{hidden, plural, one {# invisible or direction-changing character is marked in red. Honest files rarely have one.} other {# invisible or direction-changing characters are marked in red. Honest files rarely have them.}}"
@@ -858,8 +867,8 @@ msgstr "{hours}h {restMinutes}m"
 msgid "{id} is already in the list"
 msgstr "{id} is already in the list"
 
-#: src/features/sidebar/components/rail-bots.tsx:281
-#: src/features/sidebar/components/rail-bots.tsx:350
+#: src/features/sidebar/components/rail-bots.tsx:299
+#: src/features/sidebar/components/rail-bots.tsx:368
 msgid "{ideas, plural, one {# new suggestion} other {# new suggestions}}"
 msgstr "{ideas, plural, one {# new suggestion} other {# new suggestions}}"
 
@@ -961,7 +970,7 @@ msgstr "{lines, plural, one {# line} other {# lines}}"
 msgid "{login} is no longer on Who can ask"
 msgstr "{login} is no longer on Who can ask"
 
-#: src/features/bots/components/export-bot-dialog.tsx:109
+#: src/features/bots/components/export-bot-dialog.tsx:106
 msgid "{marked, plural, one {# place is marked that looks like a repository, a path on this Mac or a key.} other {# places are marked that look like a repository, a path on this Mac or a key.}}"
 msgstr "{marked, plural, one {# place is marked that looks like a repository, a path on this Mac or a key.} other {# places are marked that look like a repository, a path on this Mac or a key.}}"
 
@@ -982,7 +991,7 @@ msgstr "{MAX_SCHEDULES, plural, one {There can be # automation} other {There can
 msgid "{megabytes} MB"
 msgstr "{megabytes} MB"
 
-#: src/features/bots/utils.ts:221
+#: src/features/bots/utils.ts:236
 msgid "{mention} mentioned"
 msgstr "{mention} mentioned"
 
@@ -1084,6 +1093,10 @@ msgstr "{name} download page"
 msgid "{name} files"
 msgstr "{name} files"
 
+#: src/features/bots/file-drafts.ts:41
+msgid "{name} has a new folder"
+msgstr "{name} has a new folder"
+
 #: src/features/user-plugins/utils.ts:299
 msgid "{name} has a new version"
 msgstr "{name} has a new version"
@@ -1157,7 +1170,7 @@ msgstr "{name} is on"
 msgid "{name} is open"
 msgstr "{name} is open"
 
-#: src/features/bots/components/bot-triggers.tsx:46
+#: src/features/bots/components/bot-triggers.tsx:60
 msgid "{name} is paused, so its triggers do not fire. Resume it in the sidebar."
 msgstr "{name} is paused, so its triggers do not fire. Resume it in the sidebar."
 
@@ -1178,7 +1191,7 @@ msgstr "{name} is updated"
 msgid "{name} no longer trusts this computer."
 msgstr "{name} no longer trusts this computer."
 
-#: src/features/sidebar/components/rail-bots.tsx:376
+#: src/features/sidebar/components/rail-bots.tsx:394
 msgid "{name} options"
 msgstr "{name} options"
 
@@ -1219,7 +1232,7 @@ msgstr "{name}, {status}"
 msgid "{name}, {status}, new run"
 msgstr "{name}, {status}, new run"
 
-#: src/features/bots/components/bot-triggers.tsx:134
+#: src/features/bots/components/bot-triggers.tsx:168
 msgid "{name}, {when}"
 msgstr "{name}, {when}"
 
@@ -1231,11 +1244,23 @@ msgstr "{name}: {message}"
 msgid "{name}: {reason}"
 msgstr "{name}: {reason}"
 
+#: src/features/bots/file-drafts.ts:41
+msgid "{name}’s folder is back"
+msgstr "{name}’s folder is back"
+
+#: src/features/bots/components/lost-folder.tsx:30
+msgid "{name}’s folder is gone"
+msgstr "{name}’s folder is gone"
+
+#: src/routes/bots.$botId.tsx:55
+msgid "{name}’s folder is gone, so it works without its soul, memory and skills."
+msgstr "{name}’s folder is gone, so it works without its soul, memory and skills."
+
 #: src/features/themes/components/add-theme-dialog.tsx:320
 msgid "{namespace} · {downloads} downloads · {license}"
 msgstr "{namespace} · {downloads} downloads · {license}"
 
-#: src/features/sidebar/components/rail-bots.tsx:279
+#: src/features/sidebar/components/rail-bots.tsx:297
 msgid "{needsYou, plural, one {# needs you} other {# need you}}"
 msgstr "{needsYou, plural, one {# needs you} other {# need you}}"
 
@@ -1255,7 +1280,7 @@ msgstr "{outOfSync} of {total} agents are out of sync"
 msgid "{outOfSync} to fix"
 msgstr "{outOfSync} to fix"
 
-#: src/features/bots/components/bot-access.tsx:345
+#: src/features/bots/components/bot-access.tsx:372
 msgid "{owner} on GitHub"
 msgstr "{owner} on GitHub"
 
@@ -1303,7 +1328,7 @@ msgstr "{projectName} has its own {foundNames}, used for the files it formats."
 msgid "{projectName} has no Prettier or Biome of its own, so the plugin’s formatter is used."
 msgstr "{projectName} has no Prettier or Biome of its own, so the plugin’s formatter is used."
 
-#: src/features/bots/components/trigger-editor.tsx:292
+#: src/features/bots/components/trigger-editor.tsx:291
 msgid "{projectName}’s current checkout"
 msgstr "{projectName}’s current checkout"
 
@@ -1311,9 +1336,13 @@ msgstr "{projectName}’s current checkout"
 msgid "{provider} 5h"
 msgstr "{provider} 5h"
 
-#: src/features/bots/components/bot-soul.tsx:112
+#: src/features/bots/components/bot-soul.tsx:132
 msgid "{reason} since you opened it"
 msgstr "{reason} since you opened it"
+
+#: src/features/bots/components/bot-access.tsx:104
+msgid "{repoDraft} is on the list already."
+msgstr "{repoDraft} is on the list already."
 
 #: src/features/bots/components/thread-requests.tsx:53
 msgid "{requester} · worker “{title}”"
@@ -1505,7 +1534,7 @@ msgstr "{title} is running"
 msgid "{title} keeps its shortcut"
 msgstr "{title} keeps its shortcut"
 
-#: src/features/bots/components/board-row.tsx:164
+#: src/features/bots/components/board-row.tsx:182
 #: src/features/bots/components/chat-line.tsx:79
 msgid "{title} options"
 msgstr "{title} options"
@@ -1609,7 +1638,7 @@ msgstr "{using} of {of} agents"
 msgid "{verb}: the agent asks first"
 msgstr "{verb}: the agent asks first"
 
-#: src/features/bots/components/bot-access.tsx:219
+#: src/features/bots/components/bot-access.tsx:239
 msgid "{waiting, plural, one {# waits now} other {# wait now}}"
 msgstr "{waiting, plural, one {# waits now} other {# wait now}}"
 
@@ -2251,7 +2280,7 @@ msgstr "7 days"
 msgid "90 days"
 msgstr "90 days"
 
-#: src/features/bots/components/export-bot-dialog.tsx:188
+#: src/features/bots/components/export-bot-dialog.tsx:185
 msgid "A bot file takes at most {STARTERS_MAX} triggers."
 msgstr "A bot file takes at most {STARTERS_MAX} triggers."
 
@@ -2360,6 +2389,10 @@ msgstr "A gentle cleaner that checks every pocket before the wash."
 msgid "A GitHub name or an https link. Add #tag or #commit for one version; without it you get the newest."
 msgstr "A GitHub name or an https link. Add #tag or #commit for one version; without it you get the newest."
 
+#: src/features/bots/components/bot-access.tsx:107
+msgid "A GitHub username has only letters, digits and dashes."
+msgstr "A GitHub username has only letters, digits and dashes."
+
 #: src/features/bots/templates/personal.ts:80
 msgid "A grumpy doorman for your inbox. Newsletters wait outside."
 msgstr "A grumpy doorman for your inbox. Newsletters wait outside."
@@ -2408,7 +2441,7 @@ msgstr "A new scratch folder each run"
 msgid "a new session"
 msgstr "a new session"
 
-#: src/features/bots/components/trigger-editor.tsx:289
+#: src/features/bots/components/trigger-editor.tsx:288
 msgid "A new worktree of {projectName}"
 msgstr "A new worktree of {projectName}"
 
@@ -2482,7 +2515,7 @@ msgstr "A release risk summary from the current state."
 msgid "a removed environment"
 msgstr "a removed environment"
 
-#: src/lib/persist.ts:802
+#: src/lib/persist.ts:803
 msgid "A removed project"
 msgstr "A removed project"
 
@@ -2558,7 +2591,7 @@ msgstr "A token colour file is not a TextMate theme"
 msgid "A tool that shows open GitHub issues of this repository, grouped by label"
 msgstr "A tool that shows open GitHub issues of this repository, grouped by label"
 
-#: src/features/bots/components/bot-triggers.tsx:59
+#: src/features/bots/components/bot-triggers.tsx:73
 msgid "A trigger gives {name} work on a schedule, such as a weekday triage. You can also ask in its chat: “every weekday at 9, triage new issues”."
 msgstr "A trigger gives {name} work on a schedule, such as a weekday triage. You can also ask in its chat: “every weekday at 9, triage new issues”."
 
@@ -2642,8 +2675,8 @@ msgstr "about version update updates upgrade release releases release notes chan
 msgid "Accent"
 msgstr "Accent"
 
-#: src/features/bots/components/bot-access.tsx:106
-#: src/features/bots/components/trigger-editor.tsx:301
+#: src/features/bots/components/bot-access.tsx:121
+#: src/features/bots/components/trigger-editor.tsx:300
 #: src/features/bots/constants.ts:20
 #: src/features/new-thread/components/thread-options.tsx:93
 #: src/features/schedules/components/schedule-detail.tsx:193
@@ -2692,7 +2725,7 @@ msgid "Active project"
 msgstr "Active project"
 
 #: src/features/activity/components/activity-panel.tsx:78
-#: src/features/bots/components/bot-access.tsx:406
+#: src/features/bots/components/bot-access.tsx:433
 msgid "Activity"
 msgstr "Activity"
 
@@ -2716,11 +2749,11 @@ msgstr "Actual Size"
 msgid "adb not found: device states and Shut down are unavailable. Install the SDK’s Platform Tools in Android Studio."
 msgstr "adb not found: device states and Shut down are unavailable. Install the SDK’s Platform Tools in Android Studio."
 
-#: src/features/bots/components/board-row.tsx:395
+#: src/features/bots/components/board-row.tsx:430
 #: src/features/bots/components/board.tsx:183
-#: src/features/bots/components/bot-access.tsx:188
+#: src/features/bots/components/bot-access.tsx:205
 #: src/features/bots/components/bot-fields.tsx:63
-#: src/features/bots/components/bot-soul.tsx:205
+#: src/features/bots/components/bot-soul.tsx:236
 #: src/features/plugins/components/plugin-detail-dialog.tsx:110
 #: src/features/remote/components/devices-section.tsx:126
 #: src/features/schedules/components/github-fields.tsx:129
@@ -2746,12 +2779,12 @@ msgstr "Add {name}?"
 msgid "Add {typed}"
 msgstr "Add {typed}"
 
-#: src/features/sidebar/components/rail-bots.tsx:222
-#: src/features/sidebar/components/rail-bots.tsx:224
+#: src/features/sidebar/components/rail-bots.tsx:236
+#: src/features/sidebar/components/rail-bots.tsx:238
 msgid "Add a bot"
 msgstr "Add a bot"
 
-#: src/features/bots/components/board-row.tsx:390
+#: src/features/bots/components/board-row.tsx:425
 msgid "Add a comment; the bot reads it with its board"
 msgstr "Add a comment; the bot reads it with its board"
 
@@ -2779,7 +2812,7 @@ msgstr "Add a project on {name}"
 msgid "Add a project, or start a thread in a scratch folder."
 msgstr "Add a project, or start a thread in a scratch folder."
 
-#: src/features/bots/components/bot-access.tsx:495
+#: src/features/bots/components/bot-access.tsx:522
 msgid "Add a repository to start listening."
 msgstr "Add a repository to start listening."
 
@@ -2861,7 +2894,7 @@ msgstr "Add note"
 msgid "Add option"
 msgstr "Add option"
 
-#: src/features/bots/components/bot-access.tsx:256
+#: src/features/bots/components/bot-access.tsx:278
 msgid "Add person"
 msgstr "Add person"
 
@@ -3052,13 +3085,13 @@ msgstr "Afternoon release check"
 msgid "Afternoon reminder"
 msgstr "Afternoon reminder"
 
-#: src/features/bots/components/trigger-editor.tsx:344
+#: src/features/bots/components/trigger-editor.tsx:343
 #: src/features/schedules/components/run-options.tsx:71
 msgid "Again after 1, 5 and 15 minutes, in the same run."
 msgstr "Again after 1, 5 and 15 minutes, in the same run."
 
 #: src/features/bots/components/bot-settings.tsx:75
-#: src/features/bots/components/create-bot-dialog.tsx:290
+#: src/features/bots/components/create-bot-dialog.tsx:318
 #: src/features/find-sessions/components/find-sessions-dialog.tsx:222
 #: src/features/new-thread/components/thread-options.tsx:78
 #: src/features/schedules/components/editor-page.tsx:189
@@ -3200,6 +3233,11 @@ msgstr "All caught up"
 msgid "All checks passed"
 msgstr "All checks passed"
 
+#: src/features/bots/components/bot-soul.tsx:286
+#: src/features/bots/components/bot-soul.tsx:290
+msgid "All files"
+msgstr "All files"
+
 #: src/features/remote/constants.ts:39
 msgid "All networks"
 msgstr "All networks"
@@ -3223,7 +3261,7 @@ msgstr "All plugins"
 #: src/features/sidebar/components/project-filter.tsx:70
 #: src/features/sidebar/components/project-filter.tsx:75
 #: src/features/sidebar/components/project-filter.tsx:111
-#: src/lib/persist.ts:801
+#: src/lib/persist.ts:802
 msgid "All projects"
 msgstr "All projects"
 
@@ -3246,6 +3284,8 @@ msgid "All threads in {branch} are settled"
 msgstr "All threads in {branch} are settled"
 
 #: src/features/bots/components/home-side.tsx:162
+#: src/features/bots/components/trigger-editor.tsx:179
+#: src/features/bots/components/trigger-editor.tsx:180
 msgid "All triggers"
 msgstr "All triggers"
 
@@ -3334,7 +3374,7 @@ msgstr "Always allow for this bot"
 msgid "Always allow in this automation"
 msgstr "Always allow in this automation"
 
-#: src/features/bots/components/bot-access.tsx:391
+#: src/features/bots/components/bot-access.tsx:418
 #: src/features/schedules/components/rules-list.tsx:50
 #: src/features/schedules/tools.ts:170
 msgid "Always allowed"
@@ -3442,7 +3482,7 @@ msgstr "Answer"
 msgid "Answer in thread"
 msgstr "Answer in thread"
 
-#: src/features/bots/utils.ts:207
+#: src/features/bots/utils.ts:222
 msgid "Answering"
 msgstr "Answering"
 
@@ -3454,7 +3494,7 @@ msgstr "Any ACP agent CLI"
 msgid "Any agent CLI that speaks the Agent Client Protocol (ACP). It runs like Gemini: streaming, approvals and the modes the agent offers. Custom agents have no usage meter."
 msgstr "Any agent CLI that speaks the Agent Client Protocol (ACP). It runs like Gemini: streaming, approvals and the modes the agent offers. Custom agents have no usage meter."
 
-#: src/features/bots/components/bot-access.tsx:371
+#: src/features/bots/components/bot-access.tsx:398
 msgid "any channel"
 msgstr "any channel"
 
@@ -3474,15 +3514,15 @@ msgstr "Any new prompt counts as activity. A running thread keeps its worktree."
 msgid "Any time"
 msgstr "Any time"
 
-#: src/features/bots/components/bot-access.tsx:368
+#: src/features/bots/components/bot-access.tsx:395
 msgid "Anyone else"
 msgstr "Anyone else"
 
-#: src/features/bots/components/bot-access.tsx:263
-msgid "Anyone on this list can make {name} run commands on this Mac with your access. Mood Code checks the list before a request reaches the agent; it is not left to the prompt. People other than you start at <0>Supervised</0>. Your own GitHub account always stays there: agents on this Mac can write comments from it, and GitHub does not say who did."
-msgstr "Anyone on this list can make {name} run commands on this Mac with your access. Mood Code checks the list before a request reaches the agent; it is not left to the prompt. People other than you start at <0>Supervised</0>. Your own GitHub account always stays there: agents on this Mac can write comments from it, and GitHub does not say who did."
+#: src/features/bots/components/bot-access.tsx:288
+msgid "Anyone on this list can make {name} run commands on this Mac with your access. Mood Code checks the list before a request reaches the agent; it is not left to the prompt. A person you add starts at <0>{othersAccess}</0>, the most you gave others in Settings, and you can lower it here. Your own GitHub account always stays at <1>{supervised}</1>: agents on this Mac can write comments from it, and GitHub does not say who did."
+msgstr "Anyone on this list can make {name} run commands on this Mac with your access. Mood Code checks the list before a request reaches the agent; it is not left to the prompt. A person you add starts at <0>{othersAccess}</0>, the most you gave others in Settings, and you can lower it here. Your own GitHub account always stays at <1>{supervised}</1>: agents on this Mac can write comments from it, and GitHub does not say who did."
 
-#: src/features/bots/components/bot-access.tsx:596
+#: src/features/bots/components/bot-access.tsx:623
 msgid "Anything; the bot reads this"
 msgstr "Anything; the bot reads this"
 
@@ -3520,12 +3560,12 @@ msgid "Approvals and questions are in your Inbox and on your phone too."
 msgstr "Approvals and questions are in your Inbox and on your phone too."
 
 #: src/features/bots/components/thread-requests.tsx:98
-#: src/features/bots/components/trigger-editor.tsx:462
+#: src/features/bots/components/trigger-editor.tsx:478
 #: src/features/pull-requests/components/pr-timeline-tab.tsx:82
 msgid "Approve"
 msgstr "Approve"
 
-#: src/features/orchestration/components/sub-thread-dock.tsx:224
+#: src/features/orchestration/components/sub-thread-dock.tsx:223
 msgid "Approve once"
 msgstr "Approve once"
 
@@ -3581,7 +3621,7 @@ msgstr "Arguments"
 msgid "Arranging the notes…"
 msgstr "Arranging the notes…"
 
-#: src/features/bots/components/create-bot-dialog.tsx:193
+#: src/features/bots/components/create-bot-dialog.tsx:221
 msgid "As you reviewed it. You can edit it after creating the bot."
 msgstr "As you reviewed it. You can edit it after creating the bot."
 
@@ -3995,7 +4035,7 @@ msgstr "Blank bot named “{wanted}”"
 msgid "Blocked"
 msgstr "Blocked"
 
-#: src/features/bots/constants.ts:221
+#: src/features/bots/constants.ts:231
 #: src/features/workspace/constants.ts:35
 msgid "Blue"
 msgstr "Blue"
@@ -4025,7 +4065,7 @@ msgstr "Booted"
 msgid "Booting"
 msgstr "Booting"
 
-#: src/features/bots/components/bot-sidebar.tsx:52
+#: src/features/bots/components/bot-sidebar.tsx:54
 #: src/features/shell/constants.ts:113
 #: src/features/workspace/constants.ts:95
 msgid "Bot"
@@ -4067,8 +4107,8 @@ msgstr "Both tagged {tags}"
 msgid "Both the sub-thread and its parent must be idle to merge."
 msgstr "Both the sub-thread and its parent must be idle to merge."
 
-#: src/features/sidebar/components/rail-bots.tsx:130
-#: src/features/sidebar/components/rail-bots.tsx:179
+#: src/features/sidebar/components/rail-bots.tsx:133
+#: src/features/sidebar/components/rail-bots.tsx:193
 msgid "Bots"
 msgstr "Bots"
 
@@ -4135,10 +4175,6 @@ msgstr "Bring All to Front"
 msgid "Brings the commits of <0>{branch}</0> into <1>{base}</1>. If the two conflict nothing is merged and the worktree stays as it is."
 msgstr "Brings the commits of <0>{branch}</0> into <1>{base}</1>. If the two conflict nothing is merged and the worktree stays as it is."
 
-#: src/features/sidebar/components/rail-bots.tsx:236
-msgid "Browse templates…"
-msgstr "Browse templates…"
-
 #: src/features/bots/templates/support.ts:76
 msgid "Bug desk"
 msgstr "Bug desk"
@@ -4186,7 +4222,7 @@ msgstr "by {author} · updated {age}"
 msgid "by {authorName}"
 msgstr "by {authorName}"
 
-#: src/features/sidebar/components/rail-bots.tsx:214
+#: src/features/sidebar/components/rail-bots.tsx:228
 msgid "By hand (drag them)"
 msgstr "By hand (drag them)"
 
@@ -4226,7 +4262,7 @@ msgstr "Calls are refused until there is a token."
 msgid "Calls the listener with the new context, or with `{THEME_VALUE}` of the new theme. The returned function stops it. The CSS variables change on their own."
 msgstr "Calls the listener with the new context, or with `{THEME_VALUE}` of the new theme. The returned function stops it. The CSS variables change on their own."
 
-#: src/features/bots/constants.ts:197
+#: src/features/bots/constants.ts:207
 msgid "Calm"
 msgstr "Calm"
 
@@ -4243,7 +4279,7 @@ msgstr "Came with the imported session"
 msgid "Camera"
 msgstr "Camera"
 
-#: src/features/bots/components/bot-access.tsx:314
+#: src/features/bots/components/bot-access.tsx:341
 msgid "Can ask for"
 msgstr "Can ask for"
 
@@ -4261,16 +4297,15 @@ msgstr "Can’t hear {languageName}, the dictation language."
 #: src/features/agent-hub/components/leave-dialog.tsx:47
 #: src/features/agent-hub/components/new-skill-dialog.tsx:71
 #: src/features/agent-hub/components/review-dialog.tsx:133
-#: src/features/bots/components/board-row.tsx:364
-#: src/features/bots/components/bot-soul.tsx:333
-#: src/features/bots/components/bot-soul.tsx:356
-#: src/features/bots/components/create-bot-dialog.tsx:339
+#: src/features/bots/components/board-row.tsx:399
+#: src/features/bots/components/bot-soul.tsx:386
+#: src/features/bots/components/create-bot-dialog.tsx:367
 #: src/features/bots/components/delete-bot-dialog.tsx:33
-#: src/features/bots/components/export-bot-dialog.tsx:225
+#: src/features/bots/components/export-bot-dialog.tsx:227
 #: src/features/bots/components/new-bot-skill-dialog.tsx:94
 #: src/features/bots/components/rename-dialog.tsx:57
 #: src/features/bots/components/review-bot-dialog.tsx:90
-#: src/features/bots/components/trigger-editor.tsx:417
+#: src/features/bots/components/trigger-editor.tsx:433
 #: src/features/composer/components/access-picker.tsx:125
 #: src/features/composer/components/dictation-notice.tsx:42
 #: src/features/editor/components/save-changes-dialog.tsx:76
@@ -4455,11 +4490,11 @@ msgstr "Changes the text of a status item. Longer text is cut at 24 characters, 
 msgid "Changes vs {base}"
 msgstr "Changes vs {base}"
 
-#: src/features/bots/components/bot-access.tsx:118
+#: src/features/bots/components/bot-access.tsx:133
 msgid "Channels"
 msgstr "Channels"
 
-#: src/features/bots/components/bot-access.tsx:120
+#: src/features/bots/components/bot-access.tsx:135
 #: src/features/bots/components/home-side.tsx:31
 #: src/features/bots/constants.ts:7
 #: src/features/bots/constants.ts:18
@@ -4479,11 +4514,11 @@ msgstr "Chat width"
 msgid "Chat with {name}"
 msgstr "Chat with {name}"
 
-#: src/features/bots/components/bot-sidebar.tsx:97
+#: src/features/bots/components/bot-sidebar.tsx:112
 msgid "Chats"
 msgstr "Chats"
 
-#: src/features/bots/constants.ts:210
+#: src/features/bots/constants.ts:220
 msgid "Chatty"
 msgstr "Chatty"
 
@@ -4563,7 +4598,7 @@ msgstr "Check for Updates…"
 msgid "Check manually"
 msgstr "Check manually"
 
-#: src/features/bots/components/bot-access.tsx:136
+#: src/features/bots/components/bot-access.tsx:151
 msgid "Check now"
 msgstr "Check now"
 
@@ -4618,7 +4653,7 @@ msgstr "Check the version and sign-in again"
 msgid "Checked {0}"
 msgstr "Checked {0}"
 
-#: src/features/bots/components/bot-access.tsx:506
+#: src/features/bots/components/bot-access.tsx:533
 msgid "Checked {checked}."
 msgstr "Checked {checked}."
 
@@ -4720,7 +4755,7 @@ msgstr "Checks that it can read your mail, sorts the last two days, and shows wh
 msgid "Checks whether you answered already, sorts by who is blocked, and drafts replies"
 msgstr "Checks whether you answered already, sorts by who is blocked, and drafts replies"
 
-#: src/features/bots/constants.ts:198
+#: src/features/bots/constants.ts:208
 msgid "Cheery"
 msgstr "Cheery"
 
@@ -4803,6 +4838,10 @@ msgstr "Choose model"
 msgid "Choose Model…"
 msgstr "Choose Model…"
 
+#: src/features/bots/components/lost-folder.tsx:53
+msgid "Choose the folder where it is now, and it moves back here. If it is in the Trash, use Put Back in Finder."
+msgstr "Choose the folder where it is now, and it moves back here. If it is in the Trash, use Put Back in Finder."
+
 #: src/features/worktrees/components/worktree-location-input.tsx:17
 msgid "Choose the worktree folder"
 msgstr "Choose the worktree folder"
@@ -4821,12 +4860,12 @@ msgstr "CI"
 msgid "CI doctor"
 msgstr "CI doctor"
 
-#: src/features/bots/constants.ts:153
+#: src/features/bots/constants.ts:163
 #: src/features/schedules/constants.ts:42
 msgid "CI failed"
 msgstr "CI failed"
 
-#: src/features/bots/constants.ts:154
+#: src/features/bots/constants.ts:164
 #: src/features/schedules/constants.ts:43
 msgid "CI passed"
 msgstr "CI passed"
@@ -4928,7 +4967,7 @@ msgstr "Click to edit"
 #: src/components/ui/sheet.tsx:80
 #: src/features/bots/components/dialog-frame.tsx:43
 #: src/features/bots/components/template-gallery.tsx:174
-#: src/features/bots/components/trigger-editor.tsx:202
+#: src/features/bots/components/trigger-editor.tsx:195
 #: src/features/composer/components/dictation-notice.tsx:57
 #: src/features/composer/components/image-viewer.tsx:94
 #: src/features/editor/components/tab-context-menu.tsx:24
@@ -5000,8 +5039,8 @@ msgstr "Close Saved"
 msgid "Close saved tabs"
 msgstr "Close saved tabs"
 
-#: src/features/sidebar/components/rail-bots.tsx:184
-#: src/features/sidebar/components/rail-bots.tsx:187
+#: src/features/sidebar/components/rail-bots.tsx:198
+#: src/features/sidebar/components/rail-bots.tsx:201
 msgid "Close search"
 msgstr "Close search"
 
@@ -5070,7 +5109,7 @@ msgstr "Closed as not planned"
 msgid "Closes by itself when the time is up"
 msgstr "Closes by itself when the time is up"
 
-#: src/features/orchestration/components/sub-thread-dock.tsx:166
+#: src/features/orchestration/components/sub-thread-dock.tsx:165
 msgid "Closes in <0/>"
 msgstr "Closes in <0/>"
 
@@ -5246,11 +5285,11 @@ msgstr "Command, for example ~/.agents/hooks/notify.sh"
 msgid "Commands"
 msgstr "Commands"
 
-#: src/features/bots/components/bot-access.tsx:297
+#: src/features/bots/components/bot-access.tsx:324
 msgid "Commands ask you too, although you gave others more access: {agent} cannot limit them."
 msgstr "Commands ask you too, although you gave others more access: {agent} cannot limit them."
 
-#: src/features/bots/components/board-row.tsx:386
+#: src/features/bots/components/board-row.tsx:421
 #: src/features/pull-requests/components/pr-timeline-tab.tsx:60
 #: src/features/pull-requests/components/pr-timeline-tab.tsx:88
 msgid "Comment"
@@ -5499,7 +5538,7 @@ msgstr "Converted to draft"
 msgid "Converting to draft…"
 msgstr "Converting to draft…"
 
-#: src/features/bots/constants.ts:208
+#: src/features/bots/constants.ts:218
 msgid "Cool"
 msgstr "Cool"
 
@@ -5600,7 +5639,7 @@ msgstr "Copy file"
 msgid "Copy from Agent Hub"
 msgstr "Copy from Agent Hub"
 
-#: src/features/bots/components/bot-soul.tsx:214
+#: src/features/bots/components/bot-soul.tsx:245
 msgid "Copy from Agent Hub…"
 msgstr "Copy from Agent Hub…"
 
@@ -5719,7 +5758,7 @@ msgstr "Could not add the link: {reason}"
 msgid "Could not add the provider"
 msgstr "Could not add the provider"
 
-#: src/features/bots/setup.ts:131
+#: src/features/bots/setup.ts:135
 msgid "Could not add the skill"
 msgstr "Could not add the skill"
 
@@ -5745,7 +5784,7 @@ msgstr "Could not apply the model options: {reason}"
 msgid "Could not apply the proposal: {detail}"
 msgstr "Could not apply the proposal: {detail}"
 
-#: src/features/bots/utils.ts:282
+#: src/features/bots/utils.ts:297
 msgid "Could not approve the trigger"
 msgstr "Could not approve the trigger"
 
@@ -5840,7 +5879,7 @@ msgstr "Could not copy: {reason}"
 msgid "Could not create {name}: {reason}"
 msgstr "Could not create {name}: {reason}"
 
-#: src/features/bots/utils.ts:108
+#: src/features/bots/utils.ts:109
 msgid "Could not create the bot"
 msgstr "Could not create the bot"
 
@@ -5861,7 +5900,7 @@ msgstr "Could not delete {0}"
 msgid "Could not delete {name}: {reason}"
 msgstr "Could not delete {name}: {reason}"
 
-#: src/features/bots/utils.ts:135
+#: src/features/bots/utils.ts:136
 msgid "Could not delete the bot"
 msgstr "Could not delete the bot"
 
@@ -5869,7 +5908,7 @@ msgstr "Could not delete the bot"
 msgid "Could not delete the note: {reason}"
 msgstr "Could not delete the note: {reason}"
 
-#: src/features/bots/utils.ts:308
+#: src/features/bots/utils.ts:323
 msgid "Could not delete the trigger"
 msgstr "Could not delete the trigger"
 
@@ -5904,7 +5943,7 @@ msgstr "Could not duplicate the automation: {detail}"
 msgid "Could not erase {name}"
 msgstr "Could not erase {name}"
 
-#: src/features/bots/setup.ts:121
+#: src/features/bots/setup.ts:125
 msgid "Could not export {name}"
 msgstr "Could not export {name}"
 
@@ -5957,9 +5996,17 @@ msgstr "Could not install {name}"
 msgid "Could not keep the proposal: {detail}"
 msgstr "Could not keep the proposal: {detail}"
 
+#: src/features/bots/components/bot-soul.tsx:83
+msgid "Could not list its files"
+msgstr "Could not list its files"
+
 #: src/features/models/components/picker-models.tsx:108
 msgid "Could not load the model list."
 msgstr "Could not load the model list."
+
+#: src/features/bots/file-drafts.ts:33
+msgid "Could not make a new folder"
+msgstr "Could not make a new folder"
 
 #: src/features/orchestration/utils.ts:1567
 msgid "Could not merge into the parent"
@@ -5969,6 +6016,10 @@ msgstr "Could not merge into the parent"
 msgid "Could not merge the worktree"
 msgstr "Could not merge the worktree"
 
+#: src/features/bots/file-drafts.ts:33
+msgid "Could not move the folder back"
+msgstr "Could not move the folder back"
+
 #: src/features/memory/utils.ts:479
 msgid "Could not move the note: {reason}"
 msgstr "Could not move the note: {reason}"
@@ -5977,7 +6028,7 @@ msgstr "Could not move the note: {reason}"
 msgid "Could not move to the Trash: {reason}"
 msgstr "Could not move to the Trash: {reason}"
 
-#: src/features/bots/components/bot-soul.tsx:76
+#: src/features/bots/components/bot-soul.tsx:94
 #: src/features/simulators/utils.ts:130
 msgid "Could not open {name}"
 msgstr "Could not open {name}"
@@ -5989,6 +6040,10 @@ msgstr "Could not open {name}: {message}"
 #: src/features/agent-hub/utils.ts:72
 msgid "Could not open {name}: {reason}"
 msgstr "Could not open {name}: {reason}"
+
+#: src/features/bots/components/bot-soul.tsx:114
+msgid "Could not open its files"
+msgstr "Could not open its files"
 
 #: src/features/settings/components/permissions-section.tsx:53
 msgid "Could not open settings"
@@ -6038,7 +6093,7 @@ msgstr "Could not open the system settings"
 msgid "Could not paste: {reason}"
 msgstr "Could not paste: {reason}"
 
-#: src/features/bots/utils.ts:127
+#: src/features/bots/utils.ts:128
 msgid "Could not pause the bot"
 msgstr "Could not pause the bot"
 
@@ -6110,7 +6165,7 @@ msgstr "Could not remove the automation folder: {detail}"
 msgid "Could not remove the environment"
 msgstr "Could not remove the environment"
 
-#: src/features/bots/setup.ts:141
+#: src/features/bots/setup.ts:145
 msgid "Could not remove the skill"
 msgstr "Could not remove the skill"
 
@@ -6118,7 +6173,7 @@ msgstr "Could not remove the skill"
 msgid "Could not remove the speech model"
 msgstr "Could not remove the speech model"
 
-#: src/features/bots/utils.ts:290
+#: src/features/bots/utils.ts:305
 msgid "Could not remove the starter trigger"
 msgstr "Could not remove the starter trigger"
 
@@ -6126,7 +6181,7 @@ msgstr "Could not remove the starter trigger"
 msgid "Could not rename the environment"
 msgstr "Could not rename the environment"
 
-#: src/features/bots/components/bot-access.tsx:640
+#: src/features/bots/components/bot-access.tsx:667
 msgid "Could not reply on {where}: {detail}"
 msgstr "Could not reply on {where}: {detail}"
 
@@ -6138,7 +6193,7 @@ msgstr "Could not reset the pairing key"
 msgid "Could not restore the files"
 msgstr "Could not restore the files"
 
-#: src/features/bots/utils.ts:127
+#: src/features/bots/utils.ts:128
 msgid "Could not resume the bot"
 msgstr "Could not resume the bot"
 
@@ -6166,7 +6221,7 @@ msgstr "Could not run {title}"
 msgid "Could not run this turn on {name}: {reason}"
 msgstr "Could not run this turn on {name}: {reason}"
 
-#: src/features/bots/components/bot-soul.tsx:116
+#: src/features/bots/components/bot-soul.tsx:136
 #: src/features/settings/components/provider-detail.tsx:109
 msgid "Could not save"
 msgstr "Could not save"
@@ -6179,7 +6234,7 @@ msgstr "Could not save {name}: {reason}"
 msgid "Could not save the automation: {detail}"
 msgstr "Could not save the automation: {detail}"
 
-#: src/features/bots/utils.ts:120
+#: src/features/bots/utils.ts:121
 msgid "Could not save the bot"
 msgstr "Could not save the bot"
 
@@ -6200,12 +6255,12 @@ msgstr "Could not save the note: {reason}"
 msgid "Could not save the skipped version"
 msgstr "Could not save the skipped version"
 
-#: src/features/bots/utils.ts:261
-#: src/features/bots/utils.ts:272
+#: src/features/bots/utils.ts:276
+#: src/features/bots/utils.ts:287
 msgid "Could not save the trigger"
 msgstr "Could not save the trigger"
 
-#: src/features/bots/utils.ts:358
+#: src/features/bots/utils.ts:374
 msgid "Could not save who can ask"
 msgstr "Could not save who can ask"
 
@@ -6283,11 +6338,11 @@ msgstr "Could not turn off {name}"
 msgid "Could not turn on {name}"
 msgstr "Could not turn on {name}"
 
-#: src/features/bots/utils.ts:298
+#: src/features/bots/utils.ts:313
 msgid "Could not turn the trigger off"
 msgstr "Could not turn the trigger off"
 
-#: src/features/bots/utils.ts:298
+#: src/features/bots/utils.ts:313
 msgid "Could not turn the trigger on"
 msgstr "Could not turn the trigger on"
 
@@ -6387,7 +6442,7 @@ msgstr "Create another"
 msgid "Create as draft"
 msgstr "Create as draft"
 
-#: src/features/bots/components/create-bot-dialog.tsx:342
+#: src/features/bots/components/create-bot-dialog.tsx:370
 msgid "Create bot"
 msgstr "Create bot"
 
@@ -6436,7 +6491,7 @@ msgstr "Create skill"
 msgid "Create theme"
 msgstr "Create theme"
 
-#: src/features/bots/components/trigger-editor.tsx:383
+#: src/features/bots/components/trigger-editor.tsx:392
 msgid "Create trigger"
 msgstr "Create trigger"
 
@@ -6481,7 +6536,7 @@ msgstr "Curator"
 msgid "Curator model"
 msgstr "Curator model"
 
-#: src/features/bots/constants.ts:200
+#: src/features/bots/constants.ts:210
 msgid "Curious"
 msgstr "Curious"
 
@@ -6636,7 +6691,7 @@ msgstr "Days of inactivity before auto-settle"
 msgid "Debug"
 msgstr "Debug"
 
-#: src/features/bots/components/trigger-editor.tsx:453
+#: src/features/bots/components/trigger-editor.tsx:469
 #: src/features/orchestration/components/thread-handoff-card.tsx:44
 msgid "Decline"
 msgstr "Decline"
@@ -6698,11 +6753,11 @@ msgstr "Defaults come from your last pick and Settings → Threads."
 msgid "Definitions"
 msgstr "Definitions"
 
-#: src/features/bots/components/board-row.tsx:306
+#: src/features/bots/components/board-row.tsx:329
 #: src/features/bots/components/bot-settings.tsx:229
 #: src/features/bots/components/delete-bot-dialog.tsx:36
-#: src/features/bots/components/trigger-editor.tsx:360
-#: src/features/bots/components/trigger-editor.tsx:420
+#: src/features/bots/components/trigger-editor.tsx:359
+#: src/features/bots/components/trigger-editor.tsx:436
 #: src/features/files/components/file-tree.tsx:340
 #: src/features/files/components/file-tree.tsx:390
 #: src/features/formatter/components/custom-formatter-list.tsx:125
@@ -6754,7 +6809,11 @@ msgstr "Delete {name}"
 msgid "Delete {name}?"
 msgstr "Delete {name}?"
 
-#: src/features/bots/components/trigger-editor.tsx:409
+#: src/features/bots/components/lost-folder.tsx:73
+msgid "Delete {name}…"
+msgstr "Delete {name}…"
+
+#: src/features/bots/components/trigger-editor.tsx:425
 msgid "Delete {shownName}?"
 msgstr "Delete {shownName}?"
 
@@ -6854,7 +6913,7 @@ msgstr "Delete worktrees whose branch is merged"
 #: src/features/agent-hub/components/skills-section.tsx:225
 #: src/features/schedules/components/schedule-card.tsx:131
 #: src/features/schedules/components/schedule-panel.tsx:110
-#: src/features/sidebar/components/rail-bots.tsx:463
+#: src/features/sidebar/components/rail-bots.tsx:481
 msgid "Delete…"
 msgstr "Delete…"
 
@@ -6867,7 +6926,7 @@ msgstr "deleted"
 msgid "Deleted {0}"
 msgstr "Deleted {0}"
 
-#: src/features/bots/utils.ts:155
+#: src/features/bots/utils.ts:156
 #: src/features/scripts/utils.ts:53
 msgid "Deleted {name}"
 msgstr "Deleted {name}"
@@ -6885,10 +6944,14 @@ msgstr "Deleted bot"
 msgid "deleted by the agent, kept here"
 msgstr "deleted by the agent, kept here"
 
+#: src/features/bots/components/board-row.tsx:263
+msgid "Deleted from the board"
+msgstr "Deleted from the board"
+
 #: src/features/bots/components/thread-requests.tsx:95
 #: src/features/inbox/components/inbox-detail.tsx:355
 #: src/features/inbox/components/inbox-row.tsx:204
-#: src/features/orchestration/components/sub-thread-dock.tsx:227
+#: src/features/orchestration/components/sub-thread-dock.tsx:226
 #: src/features/remote/components/pair-dialog.tsx:165
 #: src/features/threads/components/request-panel.tsx:338
 msgid "Deny"
@@ -7022,7 +7085,7 @@ msgstr "Dictation runs on this computer with the selected model. Bigger models h
 msgid "Dictation stops and transcribes on its own after this much quiet."
 msgstr "Dictation stops and transcribes on its own after this much quiet."
 
-#: src/features/bots/components/bot-access.tsx:637
+#: src/features/bots/components/bot-access.tsx:664
 msgid "Did not reply on {where}: the turn did not finish"
 msgstr "Did not reply on {where}: the turn did not finish"
 
@@ -7053,7 +7116,8 @@ msgid "Disabled"
 msgstr "Disabled"
 
 #: src/features/agent-hub/components/leave-dialog.tsx:50
-#: src/features/bots/components/bot-soul.tsx:336
+#: src/features/bots/components/discard-dialog.tsx:31
+#: src/features/bots/components/trigger-editor.tsx:365
 #: src/features/git/components/changes-list.tsx:106
 #: src/features/review-notes/components/review-bar.tsx:179
 #: src/features/schedules/components/proposal-card.tsx:31
@@ -7066,6 +7130,11 @@ msgstr "Discard"
 msgid "Discard changes"
 msgstr "Discard changes"
 
+#: src/features/bots/components/bot-soul.tsx:318
+#: src/features/bots/components/bot-soul.tsx:322
+msgid "Discard changes and reload"
+msgstr "Discard changes and reload"
+
 #: src/features/git/components/changes-list.tsx:93
 msgid "Discard changes to {discardName}?"
 msgstr "Discard changes to {discardName}?"
@@ -7074,8 +7143,11 @@ msgstr "Discard changes to {discardName}?"
 msgid "Discard changes to {name}"
 msgstr "Discard changes to {name}"
 
+#: src/features/bots/components/discard-dialog.tsx:20
+msgid "Discard your changes to {name}?"
+msgstr "Discard your changes to {name}?"
+
 #: src/features/agent-hub/components/leave-dialog.tsx:42
-#: src/features/bots/components/bot-soul.tsx:328
 msgid "Discarding loses the edits you made since the last save."
 msgstr "Discarding loses the edits you made since the last save."
 
@@ -7115,7 +7187,7 @@ msgstr "Display name (optional)"
 msgid "Displays the mobile sidebar."
 msgstr "Displays the mobile sidebar."
 
-#: src/features/bots/components/trigger-editor.tsx:249
+#: src/features/bots/components/trigger-editor.tsx:248
 msgid "Do"
 msgstr "Do"
 
@@ -7123,7 +7195,7 @@ msgstr "Do"
 msgid "Do not close #433: 8 people asked for it this month, and nobody owns it."
 msgstr "Do not close #433: 8 people asked for it this month, and nobody owns it."
 
-#: src/features/bots/components/trigger-editor.tsx:351
+#: src/features/bots/components/trigger-editor.tsx:350
 #: src/features/schedules/components/run-options.tsx:78
 msgid "Do not try again"
 msgstr "Do not try again"
@@ -7164,7 +7236,7 @@ msgstr "Docs checker"
 msgid "Document"
 msgstr "Document"
 
-#: src/features/bots/components/create-bot-dialog.tsx:217
+#: src/features/bots/components/create-bot-dialog.tsx:245
 msgid "Does"
 msgstr "Does"
 
@@ -7301,7 +7373,7 @@ msgstr "Drag to reorder"
 msgid "Draw the terminal with WebGL. Auto falls back to the standard renderer when WebGL is unavailable."
 msgstr "Draw the terminal with WebGL. Auto falls back to the standard renderer when WebGL is unavailable."
 
-#: src/features/bots/constants.ts:209
+#: src/features/bots/constants.ts:219
 msgid "Dreamy"
 msgstr "Dreamy"
 
@@ -7309,7 +7381,7 @@ msgstr "Dreamy"
 msgid "Drop the header there, and replace the tokens of the last 7 days. 11 other merges are fine."
 msgstr "Drop the header there, and replace the tokens of the last 7 days. 11 other merges are fine."
 
-#: src/features/bots/components/bot-access.tsx:618
+#: src/features/bots/components/bot-access.tsx:645
 msgid "Dropped {who} on {where}: not on Who can ask"
 msgstr "Dropped {who} on {where}: not on Who can ask"
 
@@ -7359,12 +7431,12 @@ msgstr "Each project’s name, icon, scripts and the defaults its threads start 
 msgid "Each run"
 msgstr "Each run"
 
-#: src/features/bots/components/trigger-editor.tsx:309
+#: src/features/bots/components/trigger-editor.tsx:308
 msgid "Each run gets the lower of this and the bot’s access. Approvals go to Home and your Inbox."
 msgstr "Each run gets the lower of this and the bot’s access. Approvals go to Home and your Inbox."
 
-#: src/features/bots/components/board-row.tsx:227
-#: src/features/bots/components/board-row.tsx:269
+#: src/features/bots/components/board-row.tsx:245
+#: src/features/bots/components/board-row.tsx:292
 #: src/features/formatter/components/custom-formatter-list.tsx:114
 #: src/features/inbox/utils.ts:56
 #: src/features/memory/components/note-menu.tsx:46
@@ -7429,7 +7501,7 @@ msgid "Edit…"
 msgstr "Edit…"
 
 #: src/features/agent-hub/components/hub-editor.tsx:66
-#: src/features/bots/components/bot-soul.tsx:265
+#: src/features/bots/components/bot-soul.tsx:310
 msgid "Edited"
 msgstr "Edited"
 
@@ -7505,7 +7577,7 @@ msgstr "Enter for a new line"
 msgid "Entries for the command palette, and texts for the message box."
 msgstr "Entries for the command palette, and texts for the message box."
 
-#: src/lib/persist.ts:803
+#: src/lib/persist.ts:804
 msgid "Entries that could not be read"
 msgstr "Entries that could not be read"
 
@@ -7674,8 +7746,8 @@ msgstr "Every token, live"
 msgid "Every try failed"
 msgstr "Every try failed"
 
-#: src/features/bots/components/bot-access.tsx:340
-#: src/features/bots/constants.ts:167
+#: src/features/bots/components/bot-access.tsx:367
+#: src/features/bots/constants.ts:177
 msgid "Everything"
 msgstr "Everything"
 
@@ -7691,7 +7763,7 @@ msgstr "Everything outside code blocks and the terminal."
 msgid "Everything your agents read"
 msgstr "Everything your agents read"
 
-#: src/features/bots/components/bot-access.tsx:353
+#: src/features/bots/components/bot-access.tsx:380
 msgid "Everything, once you approve it"
 msgstr "Everything, once you approve it"
 
@@ -7743,8 +7815,8 @@ msgstr "Explain a failed check"
 msgid "Export"
 msgstr "Export"
 
-#: src/features/bots/components/export-bot-dialog.tsx:93
-#: src/features/bots/setup.ts:115
+#: src/features/bots/components/export-bot-dialog.tsx:90
+#: src/features/bots/setup.ts:119
 #: src/features/previews/utils.ts:52
 msgid "Export {name}"
 msgstr "Export {name}"
@@ -7763,11 +7835,11 @@ msgstr "Export bot…"
 
 #: src/features/schedules/components/schedule-card.tsx:126
 #: src/features/schedules/components/schedule-panel.tsx:105
-#: src/features/sidebar/components/rail-bots.tsx:459
+#: src/features/sidebar/components/rail-bots.tsx:477
 msgid "Export…"
 msgstr "Export…"
 
-#: src/features/bots/setup.ts:118
+#: src/features/bots/setup.ts:122
 #: src/features/previews/utils.ts:60
 msgid "Exported {name}"
 msgstr "Exported {name}"
@@ -7795,7 +7867,7 @@ msgid "failed"
 msgstr "failed"
 
 #: src/components/status-ring.tsx:13
-#: src/features/bots/utils.ts:208
+#: src/features/bots/utils.ts:223
 #: src/features/inbox/components/inbox-row.tsx:348
 #: src/features/inbox/utils.ts:43
 #: src/features/orchestration/labels.ts:28
@@ -8014,6 +8086,10 @@ msgstr "Find in folder"
 msgid "Find in Folder…"
 msgstr "Find in Folder…"
 
+#: src/features/bots/components/lost-folder.tsx:49
+msgid "Find it…"
+msgstr "Find it…"
+
 #: src/features/themes/components/add-theme-dialog.tsx:174
 msgid "Find open-source VS Code themes on Open VSX."
 msgstr "Find open-source VS Code themes on Open VSX."
@@ -8105,6 +8181,10 @@ msgstr "Fit the whole graph"
 msgid "Fix failed CI"
 msgstr "Fix failed CI"
 
+#: src/routes/bots.$botId.tsx:58
+msgid "Fix it"
+msgstr "Fix it"
+
 #: src/features/user-plugins/components/plugin-notices.tsx:48
 msgid "Fix these, then try again."
 msgstr "Fix these, then try again."
@@ -8118,7 +8198,7 @@ msgstr "Flaky test hunt"
 msgid "Fmt"
 msgstr "Fmt"
 
-#: src/features/bots/constants.ts:203
+#: src/features/bots/constants.ts:213
 msgid "Focused"
 msgstr "Focused"
 
@@ -8178,7 +8258,7 @@ msgstr "font size wrap language server lsp typescript javascript hover errors di
 msgid "For Mine and Review requested. All open and Closed set it themselves."
 msgstr "For Mine and Review requested. All open and Closed set it themselves."
 
-#: src/features/bots/components/bot-access.tsx:293
+#: src/features/bots/components/bot-access.tsx:320
 msgid "For them, {agent} reads only the folder it works in. Anything else on this Mac asks you first."
 msgstr "For them, {agent} reads only the folder it works in. Anything else on this Mac asks you first."
 
@@ -8304,7 +8384,7 @@ msgstr "Four others can wait until tomorrow. I drafted a reply for Maria."
 msgid "Four small upgrades fit into one pull request. Shall a worker start with the hole?"
 msgstr "Four small upgrades fit into one pull request. Shall a worker start with the hole?"
 
-#: src/features/bots/constants.ts:207
+#: src/features/bots/constants.ts:217
 msgid "Frazzled"
 msgstr "Frazzled"
 
@@ -8364,7 +8444,7 @@ msgstr "From a Git link…"
 msgid "From a link or file"
 msgstr "From a link or file"
 
-#: src/features/sidebar/components/rail-bots.tsx:240
+#: src/features/sidebar/components/rail-bots.tsx:258
 msgid "From a link or file…"
 msgstr "From a link or file…"
 
@@ -8386,10 +8466,6 @@ msgstr "From plugins"
 #: src/features/environments/components/add-environment-dialog.tsx:316
 msgid "From ssh config"
 msgstr "From ssh config"
-
-#: src/features/orchestration/components/thread-result-card.tsx:25
-msgid "From sub-thread “{title}”"
-msgstr "From sub-thread “{title}”"
 
 #: src/features/bots/components/plugin-bot-detail.tsx:29
 msgid "From the plugin {pluginName}"
@@ -8482,7 +8558,7 @@ msgstr "gh could not finish this on #{number}"
 msgid "gh could not post the review on #{number}"
 msgstr "gh could not post the review on #{number}"
 
-#: src/features/bots/components/bot-access.tsx:522
+#: src/features/bots/components/bot-access.tsx:549
 msgid "gh is not signed in. Sign in under Settings → Source control, then check again."
 msgstr "gh is not signed in. Sign in under Settings → Source control, then check again."
 
@@ -8538,7 +8614,7 @@ msgstr "Git worktrees of your projects, their age and their size"
 msgid "Git, the hosting CLIs, commit messages and pull requests."
 msgstr "Git, the hosting CLIs, commit messages and pull requests."
 
-#: src/features/bots/components/bot-access.tsx:125
+#: src/features/bots/components/bot-access.tsx:140
 #: src/features/bots/components/home-side.tsx:38
 #: src/features/bots/constants.ts:8
 #: src/features/bots/constants.ts:28
@@ -8551,15 +8627,15 @@ msgstr "GitHub"
 msgid "GitHub · {event}"
 msgstr "GitHub · {event}"
 
-#: src/features/bots/utils.ts:234
+#: src/features/bots/utils.ts:249
 msgid "GitHub · {event} · {repos}"
 msgstr "GitHub · {event} · {repos}"
 
-#: src/features/bots/components/bot-access.tsx:515
+#: src/features/bots/components/bot-access.tsx:542
 msgid "GitHub asked Mood Code to slow down; it checks again at {resumes}."
 msgstr "GitHub asked Mood Code to slow down; it checks again at {resumes}."
 
-#: src/features/bots/components/bot-access.tsx:513
+#: src/features/bots/components/bot-access.tsx:540
 msgid "GitHub asked Mood Code to slow down; it waits before checking again."
 msgstr "GitHub asked Mood Code to slow down; it waits before checking again."
 
@@ -8579,11 +8655,11 @@ msgstr "GitHub issues of {repo}"
 msgid "GitHub link, owner/repo, or skill link"
 msgstr "GitHub link, owner/repo, or skill link"
 
-#: src/features/bots/components/bot-access.tsx:249
+#: src/features/bots/components/bot-access.tsx:269
 msgid "GitHub username"
 msgstr "GitHub username"
 
-#: src/features/bots/components/bot-access.tsx:250
+#: src/features/bots/components/bot-access.tsx:270
 msgid "GitHub username to add"
 msgstr "GitHub username to add"
 
@@ -8730,11 +8806,11 @@ msgstr "Graph"
 msgid "Graph settings"
 msgstr "Graph settings"
 
-#: src/features/bots/constants.ts:223
+#: src/features/bots/constants.ts:233
 msgid "Gray"
 msgstr "Gray"
 
-#: src/features/bots/constants.ts:219
+#: src/features/bots/constants.ts:229
 #: src/features/workspace/constants.ts:32
 msgid "Green"
 msgstr "Green"
@@ -8759,7 +8835,7 @@ msgstr "Groups it by the problem behind it, counts people and keeps the best quo
 msgid "Growing: 8 people cannot find the export, up from 3. “I looked for ten minutes.”"
 msgstr "Growing: 8 people cannot find the export, up from 3. “I looked for ten minutes.”"
 
-#: src/features/bots/constants.ts:201
+#: src/features/bots/constants.ts:211
 msgid "Grumpy"
 msgstr "Grumpy"
 
@@ -8805,8 +8881,8 @@ msgstr "Hand this work to a new thread, “{title}”?"
 msgid "Hand this work to the thread “{title}”?"
 msgstr "Hand this work to the thread “{title}”?"
 
-#: src/features/bots/components/board-row.tsx:217
-#: src/features/bots/components/board-row.tsx:264
+#: src/features/bots/components/board-row.tsx:235
+#: src/features/bots/components/board-row.tsx:287
 msgid "Hand to {name}"
 msgstr "Hand to {name}"
 
@@ -8942,7 +9018,7 @@ msgstr "Hide successful"
 msgid "Hide terminal"
 msgstr "Hide terminal"
 
-#: src/features/sidebar/components/rail-bots.tsx:368
+#: src/features/sidebar/components/rail-bots.tsx:386
 msgid "Hide the chats of {name}"
 msgstr "Hide the chats of {name}"
 
@@ -9009,7 +9085,7 @@ msgid "Home chat"
 msgstr "Home chat"
 
 #: src/features/bots/components/bot-settings.tsx:207
-#: src/features/bots/components/bot-sidebar.tsx:150
+#: src/features/bots/components/bot-sidebar.tsx:165
 msgid "Home folder"
 msgstr "Home folder"
 
@@ -9130,7 +9206,7 @@ msgstr "How often"
 msgid "How the thread list shows when a thread was last active."
 msgstr "How the thread list shows when a thread was last active."
 
-#: src/features/bots/components/bot-access.tsx:223
+#: src/features/bots/components/bot-access.tsx:243
 msgid "How to ask: write <0>{mention}</0> in an issue, a pull request or a comment on these repositories. Others need to be on Who can ask."
 msgstr "How to ask: write <0>{mention}</0> in an issue, a pull request or a comment on these repositories. Others need to be on Who can ask."
 
@@ -9215,7 +9291,7 @@ msgstr "Identity"
 msgid "Idle"
 msgstr "Idle"
 
-#: src/features/bots/utils.ts:215
+#: src/features/bots/utils.ts:230
 msgid "Idle · This Mac"
 msgstr "Idle · This Mac"
 
@@ -9225,8 +9301,8 @@ msgstr "Idle · This Mac"
 msgid "If it asks"
 msgstr "If it asks"
 
-#: src/features/bots/components/trigger-editor.tsx:344
-#: src/features/bots/components/trigger-editor.tsx:346
+#: src/features/bots/components/trigger-editor.tsx:343
+#: src/features/bots/components/trigger-editor.tsx:345
 #: src/features/schedules/components/run-options.tsx:71
 #: src/features/schedules/components/run-options.tsx:73
 msgid "If it fails"
@@ -9236,8 +9312,8 @@ msgstr "If it fails"
 msgid "If it fails or needs me"
 msgstr "If it fails or needs me"
 
-#: src/features/bots/components/trigger-editor.tsx:318
-#: src/features/bots/components/trigger-editor.tsx:333
+#: src/features/bots/components/trigger-editor.tsx:317
+#: src/features/bots/components/trigger-editor.tsx:332
 #: src/features/schedules/components/run-options.tsx:100
 #: src/features/schedules/components/run-options.tsx:112
 msgid "If the last run is still going"
@@ -9252,7 +9328,7 @@ msgstr "If this Mac was asleep"
 msgid "ignored"
 msgstr "ignored"
 
-#: src/features/bots/components/bot-access.tsx:374
+#: src/features/bots/components/bot-access.tsx:401
 msgid "Ignored"
 msgstr "Ignored"
 
@@ -9375,7 +9451,7 @@ msgstr "in every project and folder"
 msgid "In its emulator window. Booting can take a moment."
 msgstr "In its emulator window. Booting can take a moment."
 
-#: src/features/bots/components/bot-access.tsx:121
+#: src/features/bots/components/bot-access.tsx:136
 msgid "In Mood Code and in the phone app. Always on."
 msgstr "In Mood Code and in the phone app. Always on."
 
@@ -9799,12 +9875,12 @@ msgstr "is not a draft"
 msgid "Issue #{number}"
 msgstr "Issue #{number}"
 
-#: src/features/bots/constants.ts:161
+#: src/features/bots/constants.ts:171
 #: src/features/schedules/constants.ts:50
 msgid "Issue labeled"
 msgstr "Issue labeled"
 
-#: src/features/bots/constants.ts:160
+#: src/features/bots/constants.ts:170
 #: src/features/schedules/constants.ts:49
 msgid "Issue opened"
 msgstr "Issue opened"
@@ -9894,17 +9970,21 @@ msgstr "it failed"
 msgid "It has commits that are not pushed."
 msgstr "It has commits that are not pushed."
 
-#: src/features/bots/components/export-bot-dialog.tsx:197
+#: src/features/bots/components/export-bot-dialog.tsx:199
 msgid "It has not written anything down yet."
 msgstr "It has not written anything down yet."
 
-#: src/features/orchestration/components/sub-thread-dock.tsx:243
+#: src/features/orchestration/components/sub-thread-dock.tsx:242
 msgid "It has several questions. Open it to answer them."
 msgstr "It has several questions. Open it to answer them."
 
 #: src/features/worktrees/utils.ts:312
 msgid "It has uncommitted changes."
 msgstr "It has uncommitted changes."
+
+#: src/features/bots/components/lost-folder.tsx:33
+msgid "It held who {name} is, what it learned and its skills. Until it is back, {name} works without them. Its triggers, access, board and chats are still here."
+msgstr "It held who {name} is, what it learned and its skills. Until it is back, {name} works without them. Its triggers, access, board and chats are still here."
 
 #: src/features/agent-hub/components/new-skill-dialog.tsx:49
 msgid "It is created in ~/.agents/skills and linked into every agent that keeps its own skills folder."
@@ -9938,13 +10018,17 @@ msgstr "It runs Mood Code {remoteVersion}, this Mac {localVersion}. Update Mood 
 msgid "It runs once and then shows Completed, unless something else starts it too."
 msgstr "It runs once and then shows Completed, unless something else starts it too."
 
-#: src/features/orchestration/components/thread-question-card.tsx:36
+#: src/features/orchestration/components/thread-question-card.tsx:38
 msgid "It stopped before anyone answered."
 msgstr "It stopped before anyone answered."
 
-#: src/features/bots/components/trigger-editor.tsx:412
+#: src/features/bots/components/trigger-editor.tsx:428
 msgid "It stops firing and its run history goes. Threads it started stay."
 msgstr "It stops firing and its run history goes. Threads it started stay."
+
+#: src/features/bots/components/lost-folder.tsx:40
+msgid "It was here"
+msgstr "It was here"
 
 #: src/features/user-plugins/components/tool-frame.tsx:33
 msgid "It was not loaded, so it cannot stop Mood Code again."
@@ -9954,7 +10038,7 @@ msgstr "It was not loaded, so it cannot stop Mood Code again."
 msgid "It works: {count} tools, version {version}."
 msgstr "It works: {count} tools, version {version}."
 
-#: src/features/bots/components/board-row.tsx:162
+#: src/features/bots/components/board-row.tsx:180
 msgid "Item options"
 msgstr "Item options"
 
@@ -9969,6 +10053,10 @@ msgstr "Its branch is not merged yet."
 #: src/features/bots/components/delete-bot-dialog.tsx:25
 msgid "Its chats and its board are deleted, and its soul, memory and skills go to the Trash. Its workers stay as threads in their projects, and its home folder stays."
 msgstr "Its chats and its board are deleted, and its soul, memory and skills go to the Trash. Its workers stay as threads in their projects, and its home folder stays."
+
+#: src/features/bots/components/lost-folder.tsx:77
+msgid "Its chats, board and triggers go too. Its workers stay as threads."
+msgstr "Its chats, board and triggers go too. Its workers stay as threads."
 
 #: src/features/settings/components/provider-detail.tsx:141
 msgid "Its config folder stays on disk."
@@ -9987,7 +10075,7 @@ msgstr "Its environment was removed"
 msgid "Its environment was removed, so it runs on This Mac. Edit it to pick another."
 msgstr "Its environment was removed, so it runs on This Mac. Edit it to pick another."
 
-#: src/features/bots/components/bot-soul.tsx:351
+#: src/features/bots/components/bot-soul.tsx:381
 msgid "Its folder goes to the Trash. New turns no longer see it."
 msgstr "Its folder goes to the Trash. New turns no longer see it."
 
@@ -10007,11 +10095,11 @@ msgstr "Its folder is deleted with {changes}, which are lost."
 msgid "Its folder is deleted. It has no uncommitted changes."
 msgstr "Its folder is deleted. It has no uncommitted changes."
 
-#: src/features/sidebar/components/rail-bots.tsx:395
+#: src/features/sidebar/components/rail-bots.tsx:413
 msgid "Its handle on GitHub and its folders keep their name."
 msgstr "Its handle on GitHub and its folders keep their name."
 
-#: src/features/bots/components/export-bot-dialog.tsx:172
+#: src/features/bots/components/export-bot-dialog.tsx:169
 msgid "Its instructions are over 8,000 characters, the most a bot file takes."
 msgstr "Its instructions are over 8,000 characters, the most a bot file takes."
 
@@ -10052,7 +10140,7 @@ msgstr "Its scratch space. Soul, memory and skills live in your Memory vault."
 msgid "Its settings, models and secret variables are removed from Mood Code. The config folder stays on disk."
 msgstr "Its settings, models and secret variables are removed from Mood Code. The config folder stays on disk."
 
-#: src/features/bots/utils.ts:155
+#: src/features/bots/utils.ts:156
 msgid "Its soul and memory are in the Trash; its home folder stays."
 msgstr "Its soul and memory are in the Trash; its home folder stays."
 
@@ -10122,6 +10210,7 @@ msgstr "just now"
 msgid "Keep an incident log"
 msgstr "Keep an incident log"
 
+#: src/features/bots/components/discard-dialog.tsx:28
 #: src/features/schedules/components/editor-page.tsx:246
 msgid "Keep editing"
 msgstr "Keep editing"
@@ -10147,7 +10236,7 @@ msgid "Keep model loaded"
 msgstr "Keep model loaded"
 
 #: src/features/orchestration/components/auto-close.tsx:63
-#: src/features/orchestration/components/sub-thread-dock.tsx:174
+#: src/features/orchestration/components/sub-thread-dock.tsx:173
 #: src/features/sidebar/components/rail-thread-row.tsx:161
 msgid "Keep open"
 msgstr "Keep open"
@@ -10228,7 +10317,7 @@ msgstr "Kill terminal"
 msgid "Kill Terminal"
 msgstr "Kill Terminal"
 
-#: src/lib/persist.ts:799
+#: src/lib/persist.ts:800
 msgid "Kind"
 msgstr "Kind"
 
@@ -10358,6 +10447,10 @@ msgstr "Left Option"
 msgid "Left out"
 msgstr "Left out"
 
+#: src/features/bots/components/export-bot-dialog.tsx:192
+msgid "Left out because you have not approved it yet: {proposed}"
+msgstr "Left out because you have not approved it yet: {proposed}"
+
 #: src/features/menu-bar/constants.ts:107
 msgid "Left Sidebar"
 msgstr "Left Sidebar"
@@ -10366,7 +10459,7 @@ msgstr "Left Sidebar"
 msgid "Let coordinators approve permissions"
 msgstr "Let coordinators approve permissions"
 
-#: src/features/bots/components/bot-access.tsx:275
+#: src/features/bots/components/bot-access.tsx:302
 msgid "Let other people ask anyway"
 msgstr "Let other people ask anyway"
 
@@ -10408,7 +10501,7 @@ msgstr "Line numbers"
 msgid "Line thickness"
 msgstr "Line thickness"
 
-#: src/features/bots/components/bot-access.tsx:232
+#: src/features/bots/components/bot-access.tsx:252
 #: src/features/bots/constants.ts:10
 #: src/features/bots/constants.ts:30
 msgid "Linear"
@@ -10426,7 +10519,7 @@ msgstr "Lines kept above the screen in each terminal. Applies to new output; mor
 msgid "Lines that hold the text, without ignored files. Up to 1,000."
 msgstr "Lines that hold the text, without ignored files. Up to 1,000."
 
-#: src/features/bots/components/board-row.tsx:349
+#: src/features/bots/components/board-row.tsx:384
 #: src/features/bots/components/import-bot-dialog.tsx:52
 #: src/features/memory/components/note-links.tsx:126
 #: src/features/pull-requests/components/pr-detail.tsx:282
@@ -10495,7 +10588,7 @@ msgstr "List simulators"
 msgid "Listen on"
 msgstr "Listen on"
 
-#: src/features/bots/components/bot-access.tsx:140
+#: src/features/bots/components/bot-access.tsx:155
 msgid "Listen on GitHub"
 msgstr "Listen on GitHub"
 
@@ -10588,8 +10681,8 @@ msgstr "Look"
 
 #: src/features/bots/components/bot-settings.tsx:112
 #: src/features/bots/components/bot-settings.tsx:119
-#: src/features/bots/components/create-bot-dialog.tsx:325
-#: src/features/bots/components/create-bot-dialog.tsx:333
+#: src/features/bots/components/create-bot-dialog.tsx:353
+#: src/features/bots/components/create-bot-dialog.tsx:361
 msgid "Look around"
 msgstr "Look around"
 
@@ -10638,7 +10731,7 @@ msgstr "Looking for tasks…"
 msgid "Looking for worktrees…"
 msgstr "Looking for worktrees…"
 
-#: src/features/bots/components/create-bot-dialog.tsx:204
+#: src/features/bots/components/create-bot-dialog.tsx:232
 msgid "Looks after the release of our desktop app and tells me what is still missing."
 msgstr "Looks after the release of our desktop app and tells me what is still missing."
 
@@ -10696,6 +10789,10 @@ msgstr "Main chat"
 msgid "Make a folder with a `mood-plugin.json` file in it. That file, the manifest, says what the plugin adds."
 msgstr "Make a folder with a `mood-plugin.json` file in it. That file, the manifest, says what the plugin adds."
 
+#: src/features/bots/components/lost-folder.tsx:60
+msgid "Make a new one"
+msgstr "Make a new one"
+
 #: src/features/threads/constants.ts:22
 msgid "Make an automation from a sentence"
 msgstr "Make an automation from a sentence"
@@ -10742,7 +10839,7 @@ msgstr "Marimba"
 msgid "Mark all read"
 msgstr "Mark all read"
 
-#: src/features/bots/components/board-row.tsx:273
+#: src/features/bots/components/board-row.tsx:296
 msgid "Mark as done"
 msgstr "Mark as done"
 
@@ -10751,7 +10848,7 @@ msgstr "Mark as done"
 #: src/features/inbox/components/inbox-row.tsx:379
 #: src/features/inbox/components/inbox-row.tsx:382
 #: src/features/shortcuts/commands.ts:393
-#: src/features/sidebar/components/rail-bots.tsx:444
+#: src/features/sidebar/components/rail-bots.tsx:462
 #: src/features/sidebar/components/thread-context-menu.tsx:143
 msgid "Mark as read"
 msgstr "Mark as read"
@@ -10764,7 +10861,7 @@ msgstr "Mark as Read"
 #: src/features/inbox/components/inbox-row.tsx:379
 #: src/features/inbox/components/inbox-row.tsx:382
 #: src/features/shortcuts/commands.ts:382
-#: src/features/sidebar/components/rail-bots.tsx:444
+#: src/features/sidebar/components/rail-bots.tsx:462
 #: src/features/sidebar/components/thread-context-menu.tsx:143
 msgid "Mark as unread"
 msgstr "Mark as unread"
@@ -10838,10 +10935,10 @@ msgstr "Medium"
 msgid "Meeting briefer"
 msgstr "Meeting briefer"
 
-#: src/features/bots/components/create-bot-dialog.tsx:283
-#: src/features/bots/components/create-bot-dialog.tsx:285
-#: src/features/bots/components/export-bot-dialog.tsx:194
-#: src/features/bots/components/export-bot-dialog.tsx:208
+#: src/features/bots/components/create-bot-dialog.tsx:311
+#: src/features/bots/components/create-bot-dialog.tsx:313
+#: src/features/bots/components/export-bot-dialog.tsx:196
+#: src/features/bots/components/export-bot-dialog.tsx:210
 #: src/features/bots/components/review-bot-dialog.tsx:83
 #: src/features/memory/components/memory-header.tsx:27
 #: src/features/memory/components/project-memory-group.tsx:26
@@ -10885,7 +10982,7 @@ msgstr "Memory vault folder"
 msgid "memory vault notes remember curator labels obsidian"
 msgstr "memory vault notes remember curator labels obsidian"
 
-#: src/features/bots/constants.ts:163
+#: src/features/bots/constants.ts:173
 msgid "Mentioned"
 msgstr "Mentioned"
 
@@ -10963,7 +11060,7 @@ msgid "Merging…"
 msgstr "Merging…"
 
 #: src/features/composer/components/composer.tsx:103
-#: src/features/sidebar/components/rail-bots.tsx:425
+#: src/features/sidebar/components/rail-bots.tsx:443
 msgid "Message"
 msgstr "Message"
 
@@ -11132,7 +11229,7 @@ msgstr "Mood Code {version} is ready"
 msgid "Mood Code {version} is ready."
 msgstr "Mood Code {version} is ready."
 
-#: src/features/bots/setup.ts:107
+#: src/features/bots/setup.ts:111
 msgid "Mood Code bot"
 msgstr "Mood Code bot"
 
@@ -11181,7 +11278,7 @@ msgstr "Mood Code is not allowed to use the microphone"
 msgid "Mood Code is up to date."
 msgstr "Mood Code is up to date."
 
-#: src/lib/persist.ts:796
+#: src/lib/persist.ts:797
 msgid "Mood Code no longer has saved prompts. These are the ones you had, kept here so none are lost."
 msgstr "Mood Code no longer has saved prompts. These are the ones you had, kept here so none are lost."
 
@@ -11289,11 +11386,11 @@ msgstr "Morning list of agent work"
 msgid "Morning review list"
 msgstr "Morning review list"
 
-#: src/features/bots/components/bot-access.tsx:311
+#: src/features/bots/components/bot-access.tsx:338
 msgid "Most access"
 msgstr "Most access"
 
-#: src/features/bots/components/bot-access.tsx:573
+#: src/features/bots/components/bot-access.tsx:600
 msgid "Most access for {login}"
 msgstr "Most access for {login}"
 
@@ -11349,7 +11446,7 @@ msgstr "Move {name} up"
 msgid "Move a piece of work into its own copy of the project, so it does not touch this one."
 msgstr "Move a piece of work into its own copy of the project, so it does not touch this one."
 
-#: src/features/bots/components/board-row.tsx:297
+#: src/features/bots/components/board-row.tsx:320
 #: src/features/settings/components/provider-models.tsx:208
 #: src/features/sidebar/components/rail-nav.tsx:214
 msgid "Move down"
@@ -11402,7 +11499,7 @@ msgstr "Move this work into a separate worktree: [describe the work]\n"
 msgid "Move to"
 msgstr "Move to"
 
-#: src/features/bots/components/board-row.tsx:284
+#: src/features/bots/components/board-row.tsx:307
 msgid "Move to {label}"
 msgstr "Move to {label}"
 
@@ -11412,7 +11509,7 @@ msgstr "Move to {label}"
 msgid "Move to Trash"
 msgstr "Move to Trash"
 
-#: src/features/bots/components/board-row.tsx:293
+#: src/features/bots/components/board-row.tsx:316
 #: src/features/settings/components/provider-models.tsx:201
 #: src/features/sidebar/components/rail-nav.tsx:210
 msgid "Move up"
@@ -11434,11 +11531,11 @@ msgstr "Moves it to More"
 msgid "Moves one file to the Trash."
 msgstr "Moves one file to the Trash."
 
-#: src/features/sidebar/components/rail-bots.tsx:448
+#: src/features/sidebar/components/rail-bots.tsx:466
 msgid "Mute"
 msgstr "Mute"
 
-#: src/features/sidebar/components/rail-bots.tsx:332
+#: src/features/sidebar/components/rail-bots.tsx:350
 msgid "Muted"
 msgstr "Muted"
 
@@ -11455,10 +11552,10 @@ msgid "My week in review"
 msgstr "My week in review"
 
 #: src/features/bots/components/bot-settings.tsx:59
-#: src/features/bots/components/create-bot-dialog.tsx:175
+#: src/features/bots/components/create-bot-dialog.tsx:184
 #: src/features/bots/components/new-bot-skill-dialog.tsx:61
 #: src/features/bots/components/rename-dialog.tsx:48
-#: src/features/bots/components/trigger-editor.tsx:208
+#: src/features/bots/components/trigger-editor.tsx:202
 #: src/features/formatter/components/custom-formatter-dialog.tsx:76
 #: src/features/schedules/components/editor-page.tsx:155
 #: src/features/schedules/constants.ts:129
@@ -11467,7 +11564,7 @@ msgstr "My week in review"
 #: src/features/settings/components/custom-agent-form.tsx:83
 #: src/features/settings/components/project-page.tsx:132
 #: src/features/settings/components/provider-env.tsx:120
-#: src/features/sidebar/components/rail-bots.tsx:211
+#: src/features/sidebar/components/rail-bots.tsx:225
 #: src/features/themes/components/theme-editor-dialog.tsx:141
 #: src/features/user-plugins/components/plugin-template-form.tsx:126
 msgid "Name"
@@ -11497,7 +11594,7 @@ msgstr "Names this note"
 msgid "Narrow"
 msgstr "Narrow"
 
-#: src/features/bots/components/bot-access.tsx:236
+#: src/features/bots/components/bot-access.tsx:256
 msgid "Need a public URL, so a relay or a tunnel. Not in this version."
 msgstr "Need a public URL, so a relay or a tunnel. Not in this version."
 
@@ -11603,17 +11700,18 @@ msgstr "New automation “{name}”"
 msgid "New Automation…"
 msgstr "New Automation…"
 
-#: src/features/bots/components/create-bot-dialog.tsx:164
+#: src/features/bots/components/create-bot-dialog.tsx:173
 msgid "New bot"
 msgstr "New bot"
 
-#: src/features/bots/components/create-bot-dialog.tsx:164
+#: src/features/bots/components/create-bot-dialog.tsx:173
 msgid "New bot from {templateName}"
 msgstr "New bot from {templateName}"
 
 #: src/features/shell/constants.ts:114
 #: src/features/shortcuts/commands.ts:107
-#: src/features/sidebar/components/rail-bots.tsx:232
+#: src/features/sidebar/components/rail-bots.tsx:167
+#: src/features/sidebar/components/rail-bots.tsx:254
 msgid "New bot…"
 msgstr "New bot…"
 
@@ -11626,10 +11724,10 @@ msgid "New bug from Tom: an export over 10 MB loses its last row. Not reported b
 msgstr "New bug from Tom: an export over 10 MB loses its last row. Not reported before. Draft below."
 
 #: src/features/bots/components/bot-chat.tsx:74
-#: src/features/bots/components/bot-sidebar.tsx:100
-#: src/features/bots/components/bot-sidebar.tsx:101
+#: src/features/bots/components/bot-sidebar.tsx:115
+#: src/features/bots/components/bot-sidebar.tsx:116
 #: src/features/bots/components/chat-line.tsx:38
-#: src/features/sidebar/components/rail-bots.tsx:429
+#: src/features/sidebar/components/rail-bots.tsx:447
 msgid "New chat"
 msgstr "New chat"
 
@@ -11706,7 +11804,7 @@ msgstr "New run"
 msgid "New skill"
 msgstr "New skill"
 
-#: src/features/bots/components/bot-soul.tsx:211
+#: src/features/bots/components/bot-soul.tsx:242
 msgid "New skill…"
 msgstr "New skill…"
 
@@ -11785,9 +11883,10 @@ msgstr "New threads get tools to boot a simulator, launch apps, tap, type, read 
 msgid "New threads in this project start here."
 msgstr "New threads in this project start here."
 
-#: src/features/bots/components/bot-triggers.tsx:41
-#: src/features/bots/components/bot-triggers.tsx:68
-#: src/features/bots/components/trigger-editor.tsx:185
+#: src/features/bots/components/bot-triggers.tsx:55
+#: src/features/bots/components/bot-triggers.tsx:82
+#: src/features/bots/components/bot-triggers.tsx:111
+#: src/features/bots/components/trigger-editor.tsx:166
 msgid "New trigger"
 msgstr "New trigger"
 
@@ -11818,7 +11917,7 @@ msgstr "Newest"
 msgid "Next"
 msgstr "Next"
 
-#: src/features/bots/components/bot-triggers.tsx:149
+#: src/features/bots/components/bot-triggers.tsx:186
 msgid "Next {next}"
 msgstr "Next {next}"
 
@@ -11917,7 +12016,7 @@ msgstr "No automations yet"
 msgid "No banner? Check that System Settings → Notifications allows Mood Code, and that Focus is off."
 msgstr "No banner? Check that System Settings → Notifications allows Mood Code, and that Focus is off."
 
-#: src/features/sidebar/components/rail-bots.tsx:159
+#: src/features/sidebar/components/rail-bots.tsx:173
 msgid "No bot has that name."
 msgstr "No bot has that name."
 
@@ -12074,6 +12173,10 @@ msgstr "No language matches."
 msgid "No lines yet. A note gets one when it links to another with [[ ]], or shares a tag or a subject with it."
 msgstr "No lines yet. A note gets one when it links to another with [[ ]], or shares a tag or a subject with it."
 
+#: src/features/bots/components/bot-soul.tsx:225
+msgid "No longer in its folder"
+msgstr "No longer in its folder"
+
 #: src/features/pull-requests/components/pick-popover.tsx:53
 msgid "No match."
 msgstr "No match."
@@ -12094,7 +12197,7 @@ msgstr "No message box is open."
 msgid "No messages were reported."
 msgstr "No messages were reported."
 
-#: src/features/bots/utils.ts:205
+#: src/features/bots/utils.ts:220
 msgid "No messages yet"
 msgstr "No messages yet"
 
@@ -12252,7 +12355,7 @@ msgstr "No reviewers"
 msgid "No runs match."
 msgstr "No runs match."
 
-#: src/features/bots/components/trigger-editor.tsx:393
+#: src/features/bots/components/trigger-editor.tsx:402
 msgid "No runs yet. Each run shows here and in Home."
 msgstr "No runs yet. Each run shows here and in Home."
 
@@ -12380,7 +12483,7 @@ msgstr "No tools: one OpenCode server runs all threads, so it cannot tell which 
 msgid "No tools: the agent is not installed"
 msgstr "No tools: the agent is not installed"
 
-#: src/features/bots/components/bot-triggers.tsx:56
+#: src/features/bots/components/bot-triggers.tsx:70
 msgid "No triggers yet"
 msgstr "No triggers yet"
 
@@ -12414,7 +12517,7 @@ msgstr "No worktree matches"
 msgid "No worktrees made by Mood Code."
 msgstr "No worktrees made by Mood Code."
 
-#: src/features/bots/components/board-row.tsx:137
+#: src/features/bots/components/board-row.tsx:155
 msgid "Nobody touched it for 5 days"
 msgstr "Nobody touched it for 5 days"
 
@@ -12450,7 +12553,11 @@ msgstr "None now. A server starts when you open a file of this language and stop
 msgid "None running. One starts when you open a file of a language whose plugin is installed."
 msgstr "None running. One starts when you open a file of a language whose plugin is installed."
 
-#: src/features/bots/components/bot-soul.tsx:222
+#: src/features/sidebar/components/rail-bots.tsx:163
+msgid "None yet. A bot watches a project and works for you on its own."
+msgstr "None yet. A bot watches a project and works for you on its own."
+
+#: src/features/bots/components/bot-soul.tsx:253
 msgid "None yet. A skill is a page of steps for one kind of work."
 msgstr "None yet. A skill is a page of steps for one kind of work."
 
@@ -12478,7 +12585,7 @@ msgstr "Normal"
 msgid "Not a remote terminal"
 msgstr "Not a remote terminal"
 
-#: src/features/bots/components/bot-access.tsx:377
+#: src/features/bots/components/bot-access.tsx:404
 msgid "Not answered"
 msgstr "Not answered"
 
@@ -12516,7 +12623,7 @@ msgstr "Not enough room"
 msgid "Not every ignored file could be checked"
 msgstr "Not every ignored file could be checked"
 
-#: src/features/bots/components/export-bot-dialog.tsx:116
+#: src/features/bots/components/export-bot-dialog.tsx:113
 msgid "Not every private name is found, so read the texts, also for channels and people."
 msgstr "Not every private name is found, so read the texts, also for channels and people."
 
@@ -12569,6 +12676,12 @@ msgstr "not on Who can ask · {access}"
 msgid "Not read"
 msgstr "Not read"
 
+#: src/features/bots/components/bot-sidebar.tsx:85
+#: src/features/bots/components/bot-sidebar.tsx:87
+#: src/features/bots/components/unsaved.tsx:6
+msgid "Not saved"
+msgstr "Not saved"
+
 #: src/features/agent-hub/components/hub-editor.tsx:170
 msgid "Not saved, line {line}: {reason}"
 msgstr "Not saved, line {line}: {reason}"
@@ -12581,7 +12694,7 @@ msgstr "Not saved: {reason}"
 msgid "Not secret: kept in the settings file"
 msgstr "Not secret: kept in the settings file"
 
-#: src/features/orchestration/components/thread-result-card.tsx:34
+#: src/features/orchestration/components/thread-result-card.tsx:36
 msgid "not sent to the agent yet"
 msgstr "not sent to the agent yet"
 
@@ -12607,7 +12720,7 @@ msgstr "Not started"
 msgid "Not while another thread uses it. A worktree with uncommitted changes or ignored files that would be lost is never deleted, and its branch is always kept."
 msgstr "Not while another thread uses it. A worktree with uncommitted changes or ignored files that would be lost is never deleted, and its branch is always kept."
 
-#: src/features/bots/components/board-row.tsx:341
+#: src/features/bots/components/board-row.tsx:376
 msgid "Note"
 msgstr "Note"
 
@@ -12645,7 +12758,7 @@ msgstr "Notes for today’s meetings"
 msgid "Notes with no lines"
 msgstr "Notes with no lines"
 
-#: src/features/bots/constants.ts:169
+#: src/features/bots/constants.ts:179
 #: src/features/schedules/proposals.ts:115
 msgid "Nothing"
 msgstr "Nothing"
@@ -12662,7 +12775,7 @@ msgstr "nothing changes until you approve"
 msgid "Nothing is installed until you review it."
 msgstr "Nothing is installed until you review it."
 
-#: src/features/bots/components/create-bot-dialog.tsx:165
+#: src/features/bots/components/create-bot-dialog.tsx:174
 msgid "Nothing is saved until you create it."
 msgstr "Nothing is saved until you create it."
 
@@ -12722,11 +12835,11 @@ msgstr "Nothing was changed. Ask the agent again if you still want it."
 msgid "Nothing yet."
 msgstr "Nothing yet."
 
-#: src/features/bots/components/bot-access.tsx:410
+#: src/features/bots/components/bot-access.tsx:437
 msgid "Nothing yet. Requests, dropped requests, trigger runs and replies show here."
 msgstr "Nothing yet. Requests, dropped requests, trigger runs and replies show here."
 
-#: src/features/bots/components/bot-access.tsx:395
+#: src/features/bots/components/bot-access.tsx:422
 msgid "Nothing yet. When {name} asks for permission in its chat during your own request, you can choose Always allow, and it is listed here. Requests from others and triggers still ask. Another agent, folder, project or access level clears the list."
 msgstr "Nothing yet. When {name} asks for permission in its chat during your own request, you can choose Always allow, and it is listed here. Requests from others and triggers still ask. Another agent, folder, project or access level clears the list."
 
@@ -12766,11 +12879,11 @@ msgstr "now"
 msgid "Now and then the bot checks on its own what is worth telling you. It only reads."
 msgstr "Now and then the bot checks on its own what is worth telling you. It only reads."
 
-#: src/features/bots/components/create-bot-dialog.tsx:327
+#: src/features/bots/components/create-bot-dialog.tsx:355
 msgid "Now and then the bot checks on its own what is worth telling you. When and what is in its settings."
 msgstr "Now and then the bot checks on its own what is worth telling you. When and what is in its settings."
 
-#: src/features/bots/components/bot-triggers.tsx:160
+#: src/features/bots/components/bot-triggers.tsx:197
 #: src/features/bots/components/home-side.tsx:43
 #: src/features/settings/constants.ts:207
 #: src/features/settings/constants.ts:236
@@ -12898,7 +13011,7 @@ msgstr "Once, {time}"
 msgid "one at a time, or all with the button above"
 msgstr "one at a time, or all with the button above"
 
-#: src/features/bots/components/export-bot-dialog.tsx:94
+#: src/features/bots/components/export-bot-dialog.tsx:91
 msgid "One file anyone with Mood Code can make a bot from."
 msgstr "One file anyone with Mood Code can make a bot from."
 
@@ -12946,7 +13059,7 @@ msgstr "One to three letters, shown when the project has no image or icon."
 msgid "One waits at most for a schedule, and up to 20 for events."
 msgstr "One waits at most for a schedule, and up to 20 for events."
 
-#: src/features/bots/components/trigger-editor.tsx:325
+#: src/features/bots/components/trigger-editor.tsx:324
 msgid "One waits at most for a schedule, and up to 20 for events. A run that waits for your approval longer than 10 minutes holds nothing up."
 msgstr "One waits at most for a schedule, and up to 20 for events. A run that waits for your approval longer than 10 minutes holds nothing up."
 
@@ -12979,7 +13092,7 @@ msgstr "Only images can be attached: {names}"
 msgid "Only on weekdays"
 msgstr "Only on weekdays"
 
-#: src/features/bots/components/trigger-editor.tsx:237
+#: src/features/bots/components/trigger-editor.tsx:231
 msgid "Only people on Who can ask; other mentions are dropped before the agent sees them."
 msgstr "Only people on Who can ask; other mentions are dropped before the agent sees them."
 
@@ -12995,7 +13108,7 @@ msgstr "Only the title here changes."
 msgid "Only when"
 msgstr "Only when"
 
-#: src/features/bots/constants.ts:168
+#: src/features/bots/constants.ts:178
 msgid "Only when it needs you"
 msgstr "Only when it needs you"
 
@@ -13011,10 +13124,10 @@ msgstr "Only worktrees without uncommitted changes, commits that are not pushed 
 #: src/features/agent-hub/components/hub-sidebar.tsx:144
 #: src/features/bots/components/bot-chat.tsx:151
 #: src/features/git/utils.ts:234
-#: src/features/orchestration/components/sub-thread-dock.tsx:183
+#: src/features/orchestration/components/sub-thread-dock.tsx:182
 #: src/features/orchestration/components/thread-handoff-card.tsx:49
-#: src/features/orchestration/components/thread-question-card.tsx:22
-#: src/features/orchestration/components/thread-result-card.tsx:39
+#: src/features/orchestration/components/thread-question-card.tsx:24
+#: src/features/orchestration/components/thread-result-card.tsx:41
 #: src/features/previews/components/preview-card.tsx:98
 #: src/features/schedules/components/automation-proposal-card.tsx:53
 #: src/features/schedules/components/run-record.tsx:60
@@ -13052,11 +13165,11 @@ msgstr "Open {name}"
 msgid "Open {pageName}"
 msgstr "Open {pageName}"
 
-#: src/features/orchestration/components/sub-thread-dock.tsx:182
+#: src/features/orchestration/components/sub-thread-dock.tsx:181
 msgid "Open {title}"
 msgstr "Open {title}"
 
-#: src/features/bots/setup.ts:106
+#: src/features/bots/setup.ts:110
 msgid "Open a bot file"
 msgstr "Open a bot file"
 
@@ -13084,7 +13197,7 @@ msgstr "Open a thread first. The prompt goes into its message box."
 msgid "Open a thread or pick a project above to see its files here."
 msgstr "Open a thread or pick a project above to see its files here."
 
-#: src/features/bots/components/board-row.tsx:273
+#: src/features/bots/components/board-row.tsx:296
 msgid "Open again"
 msgstr "Open again"
 
@@ -13141,7 +13254,7 @@ msgstr "Open in integrated terminal"
 msgid "Open in Integrated Terminal"
 msgstr "Open in Integrated Terminal"
 
-#: src/features/bots/components/bot-soul.tsx:249
+#: src/features/bots/components/bot-soul.tsx:274
 msgid "Open in Memory"
 msgstr "Open in Memory"
 
@@ -13245,7 +13358,7 @@ msgstr "Open System Settings"
 msgid "Open terminal"
 msgstr "Open terminal"
 
-#: src/features/bots/components/board-row.tsx:222
+#: src/features/bots/components/board-row.tsx:240
 msgid "Open the chat"
 msgstr "Open the chat"
 
@@ -13257,7 +13370,7 @@ msgstr "Open the pull request in the browser"
 msgid "Open the run"
 msgstr "Open the run"
 
-#: src/features/bots/components/board-row.tsx:222
+#: src/features/bots/components/board-row.tsx:240
 msgid "Open the worker"
 msgstr "Open the worker"
 
@@ -13398,7 +13511,7 @@ msgstr "Or tell it why not"
 msgid "Or type your own answer"
 msgstr "Or type your own answer"
 
-#: src/features/bots/constants.ts:217
+#: src/features/bots/constants.ts:227
 #: src/features/workspace/constants.ts:30
 msgid "Orange"
 msgstr "Orange"
@@ -13416,8 +13529,8 @@ msgstr "orchestration coordinator parent sub-thread subthread parallel workers d
 msgid "Orchestration tools"
 msgstr "Orchestration tools"
 
-#: src/features/sidebar/components/rail-bots.tsx:195
-#: src/features/sidebar/components/rail-bots.tsx:204
+#: src/features/sidebar/components/rail-bots.tsx:209
+#: src/features/sidebar/components/rail-bots.tsx:218
 msgid "Order"
 msgstr "Order"
 
@@ -13425,7 +13538,7 @@ msgstr "Order"
 msgid "Order in the rail"
 msgstr "Order in the rail"
 
-#: src/features/sidebar/components/rail-bots.tsx:197
+#: src/features/sidebar/components/rail-bots.tsx:211
 msgid "Order of the bots"
 msgstr "Order of the bots"
 
@@ -13470,7 +13583,7 @@ msgid "Others"
 msgstr "Others"
 
 #: src/features/bots/components/bot-settings.tsx:104
-#: src/features/bots/components/create-bot-dialog.tsx:317
+#: src/features/bots/components/create-bot-dialog.tsx:345
 msgid "Others’ access"
 msgstr "Others’ access"
 
@@ -13488,15 +13601,15 @@ msgstr "Output"
 msgid "Overview"
 msgstr "Overview"
 
-#: src/features/bots/components/bot-soul.tsx:114
+#: src/features/bots/components/bot-soul.tsx:134
 msgid "Overwrite"
 msgstr "Overwrite"
 
-#: src/features/bots/components/bot-soul.tsx:113
+#: src/features/bots/components/bot-soul.tsx:133
 msgid "Overwrite it with your text, or reload to see what changed."
 msgstr "Overwrite it with your text, or reload to see what changed."
 
-#: src/features/bots/components/bot-access.tsx:181
+#: src/features/bots/components/bot-access.tsx:196
 #: src/features/schedules/components/github-fields.tsx:116
 msgid "owner/name"
 msgstr "owner/name"
@@ -13595,7 +13708,7 @@ msgstr "Parent thread “{title}” denied {tool}"
 msgid "Part of it could not be read. Open it, check what starts it and save it."
 msgstr "Part of it could not be read. Open it, check what starts it and save it."
 
-#: src/features/bots/components/bot-soul.tsx:244
+#: src/features/bots/components/bot-soul.tsx:269
 msgid "Part of your Memory vault. The memory curator tidies the soul and memory like any note, never the skills."
 msgstr "Part of your Memory vault. The memory curator tidies the soul and memory like any note, never the skills."
 
@@ -13654,9 +13767,9 @@ msgstr "Paths in the manifest are relative to the plugin’s folder, with / and 
 msgid "Paths only"
 msgstr "Paths only"
 
-#: src/features/bots/components/bot-sidebar.tsx:171
+#: src/features/bots/components/bot-sidebar.tsx:186
 #: src/features/schedules/components/schedule-card.tsx:114
-#: src/features/sidebar/components/rail-bots.tsx:440
+#: src/features/sidebar/components/rail-bots.tsx:458
 msgid "Pause"
 msgstr "Pause"
 
@@ -13664,7 +13777,7 @@ msgstr "Pause"
 msgid "Pause all"
 msgstr "Pause all"
 
-#: src/features/sidebar/components/rail-bots.tsx:282
+#: src/features/sidebar/components/rail-bots.tsx:300
 msgid "paused"
 msgstr "paused"
 
@@ -13675,7 +13788,7 @@ msgstr "paused"
 msgid "Paused"
 msgstr "Paused"
 
-#: src/features/bots/utils.ts:214
+#: src/features/bots/utils.ts:229
 msgid "Paused · This Mac"
 msgstr "Paused · This Mac"
 
@@ -13683,11 +13796,11 @@ msgstr "Paused · This Mac"
 msgid "paused until you send"
 msgstr "paused until you send"
 
-#: src/features/bots/components/bot-triggers.tsx:156
+#: src/features/bots/components/bot-triggers.tsx:193
 msgid "Paused with the bot"
 msgstr "Paused with the bot"
 
-#: src/features/bots/components/bot-access.tsx:488
+#: src/features/bots/components/bot-access.tsx:515
 msgid "Paused with the bot."
 msgstr "Paused with the bot."
 
@@ -13695,7 +13808,7 @@ msgstr "Paused with the bot."
 msgid "Paused; nothing runs until you resume it."
 msgstr "Paused; nothing runs until you resume it."
 
-#: src/features/bots/components/bot-sidebar.tsx:167
+#: src/features/bots/components/bot-sidebar.tsx:182
 msgid "Pausing stops triggers and channels; running workers keep going."
 msgstr "Pausing stops triggers and channels; running workers keep going."
 
@@ -13707,9 +13820,9 @@ msgstr "PDF"
 msgid "Pending review"
 msgstr "Pending review"
 
-#: src/features/bots/components/create-bot-dialog.tsx:188
-msgid "People mention it as @{handle}."
-msgstr "People mention it as @{handle}."
+#: src/features/bots/components/create-bot-dialog.tsx:198
+msgid "People mention it as"
+msgstr "People mention it as"
 
 #: src/features/bots/components/bot-settings.tsx:70
 msgid "People mention it as @{handle}. A new name gives it a new handle."
@@ -13825,7 +13938,7 @@ msgstr "Pick the plugin’s folder"
 msgid "Pick where the plugin’s folder goes"
 msgstr "Pick where the plugin’s folder goes"
 
-#: src/features/bots/constants.ts:211
+#: src/features/bots/constants.ts:221
 msgid "Picky"
 msgstr "Picky"
 
@@ -13883,7 +13996,7 @@ msgstr "Pinned"
 msgid "Pinned here"
 msgstr "Pinned here"
 
-#: src/features/bots/components/bot-soul.tsx:180
+#: src/features/bots/components/bot-soul.tsx:216
 msgid "Plain Markdown. Every new chat and worker starts from these."
 msgstr "Plain Markdown. Every new chat and worker starts from these."
 
@@ -14111,7 +14224,7 @@ msgstr "Project views"
 #: src/features/agent-hub/components/file-list.tsx:26
 #: src/features/agent-hub/constants.ts:17
 #: src/features/bots/components/bot-settings.tsx:93
-#: src/features/bots/components/create-bot-dialog.tsx:306
+#: src/features/bots/components/create-bot-dialog.tsx:334
 #: src/features/new-thread/components/project-list.tsx:48
 #: src/features/pull-requests/components/pr-toolbar.tsx:258
 #: src/features/right-sidebar/components/location-picker.tsx:179
@@ -14130,7 +14243,7 @@ msgstr "Projects on this Mac"
 #: src/features/orchestration/components/orchestration-section.tsx:84
 #: src/features/threads/utils.ts:2340
 #: src/features/user-plugins/components/plugin-agent-box.tsx:49
-#: src/lib/persist.ts:797
+#: src/lib/persist.ts:798
 msgid "Prompt"
 msgstr "Prompt"
 
@@ -14172,7 +14285,7 @@ msgstr "Proposed changes to the instructions"
 msgid "Proposed instructions"
 msgstr "Proposed instructions"
 
-#: src/features/bots/constants.ts:206
+#: src/features/bots/constants.ts:216
 msgid "Proud"
 msgstr "Proud"
 
@@ -14221,7 +14334,7 @@ msgstr "Pull request #{prNumber}"
 msgid "Pull request actions"
 msgstr "Pull request actions"
 
-#: src/features/bots/constants.ts:158
+#: src/features/bots/constants.ts:168
 #: src/features/pull-requests/utils.ts:153
 msgid "Pull request closed"
 msgstr "Pull request closed"
@@ -14234,18 +14347,18 @@ msgstr "Pull request closed without merging"
 msgid "Pull request created"
 msgstr "Pull request created"
 
-#: src/features/bots/constants.ts:157
+#: src/features/bots/constants.ts:167
 #: src/features/schedules/constants.ts:46
 msgid "Pull request merged"
 msgstr "Pull request merged"
 
-#: src/features/bots/constants.ts:155
+#: src/features/bots/constants.ts:165
 #: src/features/git/utils.ts:229
 #: src/features/schedules/constants.ts:44
 msgid "Pull request opened"
 msgstr "Pull request opened"
 
-#: src/features/bots/constants.ts:156
+#: src/features/bots/constants.ts:166
 #: src/features/schedules/constants.ts:45
 msgid "Pull request ready for review"
 msgstr "Pull request ready for review"
@@ -14313,7 +14426,7 @@ msgstr "Pull requests, issues and branches of the projects you choose"
 msgid "Pulse"
 msgstr "Pulse"
 
-#: src/features/bots/constants.ts:222
+#: src/features/bots/constants.ts:232
 msgid "Purple"
 msgstr "Purple"
 
@@ -14428,7 +14541,7 @@ msgctxt "key"
 msgid "Quote"
 msgstr "Quote"
 
-#: src/features/bots/components/bot-triggers.tsx:144
+#: src/features/bots/components/bot-triggers.tsx:181
 msgid "Ran {last} · {status}"
 msgstr "Ran {last} · {status}"
 
@@ -14551,15 +14664,15 @@ msgstr "README.md:48 says port 3000. It has been 4000 since #502."
 msgid "Reads failed checks and says who is to blame: the change, a flaky test or the machine."
 msgstr "Reads failed checks and says who is to blame: the change, a flaky test or the machine."
 
-#: src/features/bots/components/bot-access.tsx:233
+#: src/features/bots/components/bot-access.tsx:253
 msgid "Reads issues that mention or are labeled for {name}. Comes in a later version."
 msgstr "Reads issues that mention or are labeled for {name}. Comes in a later version."
 
-#: src/features/bots/components/bot-access.tsx:148
+#: src/features/bots/components/bot-access.tsx:163
 msgid "Reads mentions, issues, pull requests and CI runs with gh, as the account it is signed in to. Checks every {GITHUB_POLL_SECONDS} s while this Mac is awake. Replies post as you."
 msgstr "Reads mentions, issues, pull requests and CI runs with gh, as the account it is signed in to. Checks every {GITHUB_POLL_SECONDS} s while this Mac is awake. Replies post as you."
 
-#: src/features/bots/components/bot-access.tsx:153
+#: src/features/bots/components/bot-access.tsx:168
 msgid "Reads mentions, issues, pull requests and CI runs with gh, signed in as {owner}. Checks every {GITHUB_POLL_SECONDS} s while this Mac is awake. Replies post as you."
 msgstr "Reads mentions, issues, pull requests and CI runs with gh, signed in as {owner}. Checks every {GITHUB_POLL_SECONDS} s while this Mac is awake. Replies post as you."
 
@@ -14605,7 +14718,7 @@ msgstr "Reasoning level"
 msgid "Rebase and merge"
 msgstr "Rebase and merge"
 
-#: src/features/sidebar/components/rail-bots.tsx:208
+#: src/features/sidebar/components/rail-bots.tsx:222
 msgid "Recent activity"
 msgstr "Recent activity"
 
@@ -14643,7 +14756,7 @@ msgstr "Recording a shortcut. Press the keys, Escape cancels, Backspace removes 
 msgid "Recording cancelled. {title} keeps its shortcut"
 msgstr "Recording cancelled. {title} keeps its shortcut"
 
-#: src/features/bots/constants.ts:216
+#: src/features/bots/constants.ts:226
 #: src/features/workspace/constants.ts:29
 msgid "Red"
 msgstr "Red"
@@ -14720,7 +14833,7 @@ msgstr "Release notes"
 msgid "Release notes writer"
 msgstr "Release notes writer"
 
-#: src/features/bots/constants.ts:162
+#: src/features/bots/constants.ts:172
 #: src/features/schedules/constants.ts:51
 msgid "Release published"
 msgstr "Release published"
@@ -14750,8 +14863,8 @@ msgstr "Reload"
 
 #: src/features/agent-hub/components/hub-editor.tsx:109
 #: src/features/agent-hub/components/hub-editor.tsx:113
-#: src/features/bots/components/bot-soul.tsx:273
-#: src/features/bots/components/bot-soul.tsx:277
+#: src/features/bots/components/bot-soul.tsx:318
+#: src/features/bots/components/bot-soul.tsx:322
 msgid "Reload from disk"
 msgstr "Reload from disk"
 
@@ -14780,8 +14893,8 @@ msgstr "remote link"
 msgid "Remote link"
 msgstr "Remote link"
 
-#: src/features/bots/components/bot-access.tsx:318
-#: src/features/bots/components/bot-soul.tsx:359
+#: src/features/bots/components/bot-access.tsx:345
+#: src/features/bots/components/bot-soul.tsx:389
 #: src/features/bots/components/home-side.tsx:184
 #: src/features/environments/components/environments-section.tsx:142
 #: src/features/environments/components/environments-section.tsx:186
@@ -14821,7 +14934,7 @@ msgstr "Remove {0}?"
 msgid "Remove {address}"
 msgstr "Remove {address}"
 
-#: src/features/bots/components/bot-access.tsx:602
+#: src/features/bots/components/bot-access.tsx:629
 msgid "Remove {login}"
 msgstr "Remove {login}"
 
@@ -14879,8 +14992,8 @@ msgstr "Remove it"
 msgid "Remove project"
 msgstr "Remove project"
 
-#: src/features/bots/components/bot-soul.tsx:296
-#: src/features/bots/components/bot-soul.tsx:300
+#: src/features/bots/components/bot-soul.tsx:341
+#: src/features/bots/components/bot-soul.tsx:345
 msgid "Remove skill"
 msgstr "Remove skill"
 
@@ -14893,7 +15006,7 @@ msgstr "Remove snooze option {0}"
 msgid "Remove the {name} plugin?"
 msgstr "Remove the {name} plugin?"
 
-#: src/features/bots/components/bot-soul.tsx:348
+#: src/features/bots/components/bot-soul.tsx:378
 msgid "Remove the skill {removing}?"
 msgstr "Remove the skill {removing}?"
 
@@ -14997,7 +15110,7 @@ msgstr "Removing keeps the branch. A worktree with uncommitted changes, commits 
 msgid "Rename"
 msgstr "Rename"
 
-#: src/features/sidebar/components/rail-bots.tsx:394
+#: src/features/sidebar/components/rail-bots.tsx:412
 msgid "Rename {name}"
 msgstr "Rename {name}"
 
@@ -15012,7 +15125,7 @@ msgstr "Rename file"
 #: src/features/bots/components/chat-line.tsx:123
 #: src/features/files/components/file-tree.tsx:337
 #: src/features/files/components/file-tree.tsx:387
-#: src/features/sidebar/components/rail-bots.tsx:436
+#: src/features/sidebar/components/rail-bots.tsx:454
 msgid "Rename…"
 msgstr "Rename…"
 
@@ -15046,7 +15159,7 @@ msgstr "Reopen pull request"
 msgid "Reopening…"
 msgstr "Reopening…"
 
-#: src/features/bots/components/trigger-editor.tsx:244
+#: src/features/bots/components/trigger-editor.tsx:238
 msgid "Repeat"
 msgstr "Repeat"
 
@@ -15067,7 +15180,7 @@ msgstr "Replace with links…"
 msgid "Replays the commits on top of {baseRef}"
 msgstr "Replays the commits on top of {baseRef}"
 
-#: src/features/bots/components/bot-access.tsx:635
+#: src/features/bots/components/bot-access.tsx:662
 msgid "Replied on {where}"
 msgstr "Replied on {where}"
 
@@ -15092,7 +15205,7 @@ msgstr "Report an issue"
 msgid "Report an Issue…"
 msgstr "Report an Issue…"
 
-#: src/features/bots/components/create-bot-dialog.tsx:227
+#: src/features/bots/components/create-bot-dialog.tsx:255
 msgid "Reports"
 msgstr "Reports"
 
@@ -15100,7 +15213,7 @@ msgstr "Reports"
 msgid "Repositories"
 msgstr "Repositories"
 
-#: src/features/bots/components/bot-access.tsx:182
+#: src/features/bots/components/bot-access.tsx:197
 msgid "Repository to listen on"
 msgstr "Repository to listen on"
 
@@ -15128,7 +15241,7 @@ msgstr "Request"
 msgid "Request changes"
 msgstr "Request changes"
 
-#: src/features/bots/components/bot-access.tsx:624
+#: src/features/bots/components/bot-access.tsx:651
 msgid "Request from {who} on {where}"
 msgstr "Request from {who} on {where}"
 
@@ -15136,7 +15249,7 @@ msgstr "Request from {who} on {where}"
 msgid "Requesting changes…"
 msgstr "Requesting changes…"
 
-#: src/features/bots/components/bot-access.tsx:194
+#: src/features/bots/components/bot-access.tsx:214
 msgid "Requests at the same time"
 msgstr "Requests at the same time"
 
@@ -15275,9 +15388,13 @@ msgstr "Restoring files to before it will not be available. {reason}"
 msgid "Result"
 msgstr "Result"
 
-#: src/features/bots/components/bot-sidebar.tsx:171
+#: src/features/threads/components/chat-items.tsx:79
+msgid "Results sent to the agent"
+msgstr "Results sent to the agent"
+
+#: src/features/bots/components/bot-sidebar.tsx:186
 #: src/features/schedules/components/schedule-card.tsx:114
-#: src/features/sidebar/components/rail-bots.tsx:440
+#: src/features/sidebar/components/rail-bots.tsx:458
 msgid "Resume"
 msgstr "Resume"
 
@@ -15336,7 +15453,7 @@ msgstr "Reveal"
 #: src/features/threads/components/thread-actions-menu.tsx:132
 #: src/features/worktrees/components/project-worktrees-group.tsx:178
 #: src/features/worktrees/components/project-worktrees-group.tsx:182
-#: src/lib/persist.ts:838
+#: src/lib/persist.ts:839
 msgid "Reveal in Finder"
 msgstr "Reveal in Finder"
 
@@ -15395,7 +15512,7 @@ msgstr "Review notes discarded"
 msgid "Review queued for {title}"
 msgstr "Review queued for {title}"
 
-#: src/features/bots/constants.ts:159
+#: src/features/bots/constants.ts:169
 #: src/features/pull-requests/constants.ts:22
 #: src/features/pull-requests/constants.ts:67
 msgid "Review requested"
@@ -15572,11 +15689,11 @@ msgstr "Run independent work in parallel"
 msgid "Run it"
 msgstr "Run it"
 
-#: src/features/bots/components/trigger-editor.tsx:374
+#: src/features/bots/components/trigger-editor.tsx:378
 msgid "Run it once now"
 msgstr "Run it once now"
 
-#: src/features/bots/components/trigger-editor.tsx:373
+#: src/features/bots/components/trigger-editor.tsx:377
 msgid "Run it once now with the newest matching event, or with marked samples"
 msgstr "Run it once now with the newest matching event, or with marked samples"
 
@@ -15603,7 +15720,7 @@ msgstr "Run once when it wakes"
 msgid "Run plain {prefix} commands, without unusual options"
 msgstr "Run plain {prefix} commands, without unusual options"
 
-#: src/features/bots/components/trigger-editor.tsx:338
+#: src/features/bots/components/trigger-editor.tsx:337
 #: src/features/schedules/components/run-options.tsx:117
 msgid "Run side by side"
 msgstr "Run side by side"
@@ -15688,7 +15805,7 @@ msgstr "running…"
 msgid "Running…"
 msgstr "Running…"
 
-#: src/features/bots/components/trigger-editor.tsx:389
+#: src/features/bots/components/trigger-editor.tsx:398
 msgid "Runs"
 msgstr "Runs"
 
@@ -15759,10 +15876,9 @@ msgstr "Same time as an option above"
 
 #: src/features/agent-hub/components/hub-editor.tsx:135
 #: src/features/agent-hub/components/leave-dialog.tsx:53
-#: src/features/bots/components/board-row.tsx:361
-#: src/features/bots/components/bot-soul.tsx:313
-#: src/features/bots/components/bot-soul.tsx:339
-#: src/features/bots/components/trigger-editor.tsx:383
+#: src/features/bots/components/board-row.tsx:396
+#: src/features/bots/components/bot-soul.tsx:358
+#: src/features/bots/components/trigger-editor.tsx:392
 #: src/features/editor/components/save-changes-dialog.tsx:79
 #: src/features/editor/utils.ts:1097
 #: src/features/environments/components/environments-section.tsx:72
@@ -15786,11 +15902,11 @@ msgstr "Save All"
 msgid "Save changes to {singleName}?"
 msgstr "Save changes to {singleName}?"
 
-#: src/features/bots/components/export-bot-dialog.tsx:228
+#: src/features/bots/components/export-bot-dialog.tsx:230
 msgid "Save file…"
 msgstr "Save file…"
 
-#: src/features/bots/components/trigger-editor.tsx:371
+#: src/features/bots/components/trigger-editor.tsx:375
 msgid "Save first; Test runs the saved trigger."
 msgstr "Save first; Test runs the saved trigger."
 
@@ -15802,7 +15918,7 @@ msgstr "Save the commands you run often in {name}, like <0>pnpm dev</0> or <1>ca
 msgid "Save theme"
 msgstr "Save theme"
 
-#: src/features/bots/components/trigger-editor.tsx:459
+#: src/features/bots/components/trigger-editor.tsx:475
 msgid "Save your changes first"
 msgstr "Save your changes first"
 
@@ -15810,12 +15926,8 @@ msgstr "Save your changes first"
 msgid "Save your changes to {name}?"
 msgstr "Save your changes to {name}?"
 
-#: src/features/bots/components/bot-soul.tsx:325
-msgid "Save your changes to {openName}?"
-msgstr "Save your changes to {openName}?"
-
 #: src/features/agent-hub/components/hub-editor.tsx:71
-#: src/features/bots/components/bot-soul.tsx:270
+#: src/features/bots/components/bot-soul.tsx:315
 msgid "Saved"
 msgstr "Saved"
 
@@ -15835,11 +15947,11 @@ msgstr "Saved in the keychain"
 msgid "Saved it paused, so the test has a place in History"
 msgstr "Saved it paused, so the test has a place in History"
 
-#: src/lib/persist.ts:795
+#: src/lib/persist.ts:796
 msgid "Saved prompts"
 msgstr "Saved prompts"
 
-#: src/lib/persist.ts:833
+#: src/lib/persist.ts:834
 msgid "Saved prompts were removed"
 msgstr "Saved prompts were removed"
 
@@ -15898,7 +16010,7 @@ msgid "Scheme"
 msgstr "Scheme"
 
 #: src/features/memory/constants.ts:21
-#: src/lib/persist.ts:800
+#: src/lib/persist.ts:801
 msgid "Scope"
 msgstr "Scope"
 
@@ -16001,10 +16113,10 @@ msgstr "Search archived threads"
 msgid "Search automations"
 msgstr "Search automations"
 
-#: src/features/sidebar/components/rail-bots.tsx:136
-#: src/features/sidebar/components/rail-bots.tsx:137
-#: src/features/sidebar/components/rail-bots.tsx:184
-#: src/features/sidebar/components/rail-bots.tsx:187
+#: src/features/sidebar/components/rail-bots.tsx:139
+#: src/features/sidebar/components/rail-bots.tsx:140
+#: src/features/sidebar/components/rail-bots.tsx:198
+#: src/features/sidebar/components/rail-bots.tsx:201
 msgid "Search bots"
 msgstr "Search bots"
 
@@ -16280,11 +16392,11 @@ msgstr "Sends a real system notification and plays the sound."
 msgid "Sends in {seconds} s"
 msgstr "Sends in {seconds} s"
 
-#: src/features/bots/components/trigger-editor.tsx:253
+#: src/features/bots/components/trigger-editor.tsx:252
 msgid "Sent after a line naming the event; these are filled in: <0>{variables}</0>. Titles and text from GitHub follow, marked as outside content."
 msgstr "Sent after a line naming the event; these are filled in: <0>{variables}</0>. Titles and text from GitHub follow, marked as outside content."
 
-#: src/features/bots/components/trigger-editor.tsx:258
+#: src/features/bots/components/trigger-editor.tsx:257
 msgid "Sent as written, after a line naming the trigger and the time it was due."
 msgstr "Sent as written, after a line naming the trigger and the time it was due."
 
@@ -16296,7 +16408,7 @@ msgstr "Sent before forking was supported"
 msgid "Sent before rewinding was supported"
 msgstr "Sent before rewinding was supported"
 
-#: src/features/bots/components/board-row.tsx:240
+#: src/features/bots/components/board-row.tsx:258
 msgid "Sent to {name}"
 msgstr "Sent to {name}"
 
@@ -16372,7 +16484,7 @@ msgstr "Sets <0>{0}</0>."
 #: src/features/settings/components/settings-header.tsx:10
 #: src/features/shell/components/panel-toggles.tsx:29
 #: src/features/shell/constants.ts:104
-#: src/features/sidebar/components/rail-bots.tsx:455
+#: src/features/sidebar/components/rail-bots.tsx:473
 #: src/features/sidebar/components/rail-footer.tsx:144
 msgid "Settings"
 msgstr "Settings"
@@ -16426,7 +16538,7 @@ msgstr "Settle automation runs automatically when they finish"
 msgid "Settle threads with no activity and no running turn, at launch and every hour."
 msgstr "Settle threads with no activity and no running turn, at launch and every hour."
 
-#: src/features/bots/components/bot-sidebar.tsx:124
+#: src/features/bots/components/bot-sidebar.tsx:139
 #: src/features/sidebar/components/rail-projects.tsx:25
 msgid "Settled"
 msgstr "Settled"
@@ -16599,8 +16711,8 @@ msgstr "Show hover"
 
 #: src/features/agent-hub/components/hub-editor.tsx:87
 #: src/features/agent-hub/components/hub-editor.tsx:91
-#: src/features/bots/components/bot-soul.tsx:284
-#: src/features/bots/components/bot-soul.tsx:288
+#: src/features/bots/components/bot-soul.tsx:329
+#: src/features/bots/components/bot-soul.tsx:333
 #: src/features/user-plugins/components/user-plugin-card.tsx:120
 #: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:133
 msgid "Show in Finder"
@@ -16670,7 +16782,7 @@ msgstr "Show scripts"
 msgid "Show terminal"
 msgstr "Show terminal"
 
-#: src/features/sidebar/components/rail-bots.tsx:368
+#: src/features/sidebar/components/rail-bots.tsx:386
 msgid "Show the chats of {name}"
 msgstr "Show the chats of {name}"
 
@@ -16734,7 +16846,7 @@ msgstr "Shutting down"
 msgid "Shutting down…"
 msgstr "Shutting down…"
 
-#: src/features/bots/constants.ts:204
+#: src/features/bots/constants.ts:214
 msgid "Shy"
 msgstr "Shy"
 
@@ -16748,7 +16860,7 @@ msgstr "Side by side"
 msgid "Side by side needs a new worktree per run; without one it skips."
 msgstr "Side by side needs a new worktree per run; without one it skips."
 
-#: src/features/bots/components/trigger-editor.tsx:322
+#: src/features/bots/components/trigger-editor.tsx:321
 msgid "Side by side needs a new worktree per run; without one it waits."
 msgstr "Side by side needs a new worktree per run; without one it waits."
 
@@ -16879,9 +16991,9 @@ msgstr "Skill name"
 
 #: src/features/agent-hub/components/overview-section.tsx:291
 #: src/features/agent-hub/constants.ts:8
-#: src/features/bots/components/bot-soul.tsx:199
-#: src/features/bots/components/create-bot-dialog.tsx:242
-#: src/features/bots/components/export-bot-dialog.tsx:132
+#: src/features/bots/components/bot-soul.tsx:230
+#: src/features/bots/components/create-bot-dialog.tsx:270
+#: src/features/bots/components/export-bot-dialog.tsx:129
 msgid "Skills"
 msgstr "Skills"
 
@@ -16897,7 +17009,7 @@ msgstr "Skills, instructions, hooks and MCPs"
 msgid "Skip it"
 msgstr "Skip it"
 
-#: src/features/bots/components/trigger-editor.tsx:336
+#: src/features/bots/components/trigger-editor.tsx:335
 #: src/features/schedules/components/run-options.tsx:115
 msgid "Skip the new one"
 msgstr "Skip the new one"
@@ -16944,13 +17056,13 @@ msgstr "Skipped: {reason}"
 msgid "Sky"
 msgstr "Sky"
 
-#: src/features/bots/components/bot-access.tsx:229
+#: src/features/bots/components/bot-access.tsx:249
 #: src/features/bots/constants.ts:9
 #: src/features/bots/constants.ts:29
 msgid "Slack"
 msgstr "Slack"
 
-#: src/features/bots/components/trigger-editor.tsx:221
+#: src/features/bots/components/trigger-editor.tsx:215
 msgid "Slack and Linear triggers arrive with those channels. Webhooks need a public URL, so they wait for a relay."
 msgstr "Slack and Linear triggers arrive with those channels. Webhooks need a public URL, so they wait for a relay."
 
@@ -16967,7 +17079,7 @@ msgstr "Slash"
 msgid "Slate"
 msgstr "Slate"
 
-#: src/features/bots/constants.ts:199
+#: src/features/bots/constants.ts:209
 msgid "Sleepy"
 msgstr "Sleepy"
 
@@ -16975,7 +17087,7 @@ msgstr "Sleepy"
 msgid "Slow"
 msgstr "Slow"
 
-#: src/features/bots/constants.ts:205
+#: src/features/bots/constants.ts:215
 msgid "Sly"
 msgstr "Sly"
 
@@ -17016,7 +17128,7 @@ msgstr "Snoozed"
 msgid "Snoozed until {snoozedAt}. Sending a prompt brings it back."
 msgstr "Snoozed until {snoozedAt}. Sending a prompt brings it back."
 
-#: src/features/bots/components/bot-access.tsx:230
+#: src/features/bots/components/bot-access.tsx:250
 msgid "Socket Mode, with no public URL. Comes in a later version."
 msgstr "Socket Mode, with no public URL. Comes in a later version."
 
@@ -17068,13 +17180,13 @@ msgstr "Sorts open questions by who is blocked, and looks for the answer in the 
 msgid "Sorts upgrades by risk and has a worker do one group at a time"
 msgstr "Sorts upgrades by risk and has a worker do one group at a time"
 
-#: src/features/bots/components/create-bot-dialog.tsx:193
-#: src/features/bots/components/export-bot-dialog.tsx:128
+#: src/features/bots/components/create-bot-dialog.tsx:221
+#: src/features/bots/components/export-bot-dialog.tsx:125
 #: src/features/bots/components/review-bot-dialog.tsx:69
 msgid "Soul"
 msgstr "Soul"
 
-#: src/features/bots/components/bot-soul.tsx:177
+#: src/features/bots/components/bot-soul.tsx:213
 #: src/features/bots/constants.ts:21
 msgid "Soul, memory and skills"
 msgstr "Soul, memory and skills"
@@ -17241,7 +17353,7 @@ msgstr "Stage changes or type a new message first."
 msgid "Staged"
 msgstr "Staged"
 
-#: src/features/bots/components/board-row.tsx:140
+#: src/features/bots/components/board-row.tsx:158
 #: src/features/worktrees/components/project-worktrees-group.tsx:169
 msgid "stale"
 msgstr "stale"
@@ -17334,7 +17446,7 @@ msgstr "Starting the tool server…"
 msgid "Starting…"
 msgstr "Starting…"
 
-#: src/features/bots/constants.ts:202
+#: src/features/bots/constants.ts:212
 msgid "Startled"
 msgstr "Startled"
 
@@ -17359,6 +17471,14 @@ msgstr "Starts the agent in ACP mode. Quote a path or argument that has spaces."
 #: src/features/schedules/constants.ts:67
 msgid "starts with"
 msgstr "starts with"
+
+#: src/features/bots/components/lost-folder.tsx:67
+msgid "Starts with an empty soul and memory and no skills."
+msgstr "Starts with an empty soul and memory and no skills."
+
+#: src/features/bots/components/lost-folder.tsx:65
+msgid "Starts with an empty soul and memory and no skills. Your unsaved edits are still here."
+msgstr "Starts with an empty soul and memory and no skills. Your unsaved edits are still here."
 
 #: src/features/agent-hub/components/mcp-table.tsx:150
 #: src/features/issues/components/issues-toolbar.tsx:114
@@ -17421,7 +17541,7 @@ msgstr "Still running…"
 #: src/features/composer/components/composer.tsx:602
 #: src/features/composer/components/composer.tsx:603
 #: src/features/menu-bar/constants.ts:159
-#: src/features/orchestration/components/sub-thread-dock.tsx:179
+#: src/features/orchestration/components/sub-thread-dock.tsx:178
 #: src/features/schedules/components/run-card.tsx:65
 #: src/features/scripts/components/script-list.tsx:63
 #: src/features/scripts/components/script-list.tsx:99
@@ -17439,7 +17559,7 @@ msgstr "Stop {name}"
 msgid "Stop {name}?"
 msgstr "Stop {name}?"
 
-#: src/features/orchestration/components/sub-thread-dock.tsx:178
+#: src/features/orchestration/components/sub-thread-dock.tsx:177
 msgid "Stop {title}"
 msgstr "Stop {title}"
 
@@ -17451,11 +17571,11 @@ msgstr "Stop after silence"
 msgid "Stop dictation"
 msgstr "Stop dictation"
 
-#: src/features/bots/components/bot-access.tsx:169
+#: src/features/bots/components/bot-access.tsx:184
 msgid "Stop listening on {repo}"
 msgstr "Stop listening on {repo}"
 
-#: src/features/bots/components/bot-access.tsx:140
+#: src/features/bots/components/bot-access.tsx:155
 msgid "Stop listening on GitHub"
 msgstr "Stop listening on GitHub"
 
@@ -17534,7 +17654,7 @@ msgstr "Stopping {name}"
 msgid "stops after {limit}"
 msgstr "stops after {limit}"
 
-#: src/features/bots/components/bot-soul.tsx:240
+#: src/features/bots/components/bot-soul.tsx:265
 msgid "Stored in"
 msgstr "Stored in"
 
@@ -17559,13 +17679,13 @@ msgstr "sub-thread"
 msgid "Sub-thread"
 msgstr "Sub-thread"
 
-#: src/features/orchestration/components/thread-question-card.tsx:19
+#: src/features/orchestration/components/thread-result-card.tsx:27
+msgid "Sub-thread “{title}”"
+msgstr "Sub-thread “{title}”"
+
+#: src/features/orchestration/components/thread-question-card.tsx:21
 msgid "Sub-thread “{title}” asks"
 msgstr "Sub-thread “{title}” asks"
-
-#: src/features/threads/components/chat-items.tsx:79
-msgid "Sub-thread results sent to the agent"
-msgstr "Sub-thread results sent to the agent"
 
 #: src/features/orchestration/components/sub-thread-dock.tsx:84
 #: src/features/settings/constants.ts:468
@@ -17591,7 +17711,7 @@ msgstr "Sub-threads · {count} · {running} running"
 msgid "Sub-threads running at once"
 msgstr "Sub-threads running at once"
 
-#: src/features/orchestration/components/sub-thread-dock.tsx:76
+#: src/features/orchestration/components/sub-thread-dock.tsx:77
 msgid "Sub-threads: {summary}"
 msgstr "Sub-threads: {summary}"
 
@@ -17821,7 +17941,7 @@ msgstr "Terminal {number}"
 msgid "Terminal bell"
 msgstr "Terminal bell"
 
-#: src/lib/persist.ts:798
+#: src/lib/persist.ts:799
 msgid "Terminal command"
 msgstr "Terminal command"
 
@@ -17851,8 +17971,8 @@ msgid "terraform fmt, terraform-ls for errors and hovers, and TFLint on save."
 msgstr "terraform fmt, terraform-ls for errors and hovers, and TFLint on save."
 
 #: src/features/agent-hub/components/hook-form.tsx:154
-#: src/features/bots/components/trigger-editor.tsx:379
-#: src/features/bots/components/trigger-editor.tsx:495
+#: src/features/bots/components/trigger-editor.tsx:383
+#: src/features/bots/components/trigger-editor.tsx:511
 #: src/features/scripts/constants.ts:6
 #: src/features/settings/components/microphone-select.tsx:119
 msgid "Test"
@@ -17963,7 +18083,7 @@ msgstr "The address shows here once the automation is on."
 msgid "the agent"
 msgstr "the agent"
 
-#: src/features/orchestration/components/thread-question-card.tsx:30
+#: src/features/orchestration/components/thread-question-card.tsx:32
 msgid "The agent answered:"
 msgstr "The agent answered:"
 
@@ -18306,11 +18426,11 @@ msgid "The Mood Code versions it works with, like `{ENGINES_EXAMPLE}`."
 msgstr "The Mood Code versions it works with, like `{ENGINES_EXAMPLE}`."
 
 #: src/features/bots/components/bot-settings.tsx:105
-#: src/features/bots/components/create-bot-dialog.tsx:318
+#: src/features/bots/components/create-bot-dialog.tsx:346
 msgid "The most anyone else gets once others can ask. Supervised asks you before commands."
 msgstr "The most anyone else gets once others can ask. Supervised asks you before commands."
 
-#: src/features/bots/components/trigger-editor.tsx:304
+#: src/features/bots/components/trigger-editor.tsx:303
 msgid "The most it runs with. Your own pushes, pull requests and releases get all of it, your comments only Supervised, and events from others at most {othersAccess}. Approvals go to Home and your Inbox."
 msgstr "The most it runs with. Your own pushes, pull requests and releases get all of it, your comments only Supervised, and events from others at most {othersAccess}. Approvals go to Home and your Inbox."
 
@@ -18406,7 +18526,7 @@ msgstr "The other computer did not start the thread."
 msgid "The other computer revoked this Mac in Settings → Devices. Remove it and pair again."
 msgstr "The other computer revoked this Mac in Settings → Devices. Remove it and pair again."
 
-#: src/features/bots/components/bot-access.tsx:214
+#: src/features/bots/components/bot-access.tsx:234
 msgid "The others wait, and {name} tells the person. At most {DIRECT_PER_HOUR} start in an hour."
 msgstr "The others wait, and {name} tells the person. At most {DIRECT_PER_HOUR} start in an hour."
 
@@ -18542,7 +18662,7 @@ msgstr "The reasoning effort a new thread starts with. Pick a default model that
 msgid "The recording was too short. Click the microphone, speak, then click it again."
 msgstr "The recording was too short. Click the microphone, speak, then click it again."
 
-#: src/features/bots/components/export-bot-dialog.tsx:155
+#: src/features/bots/components/export-bot-dialog.tsx:152
 msgid "The repositories, project and access you set for a trigger stay here. Names written in its instructions go along. Whoever gets the bot finds them off."
 msgstr "The repositories, project and access you set for a trigger stay here. Names written in its instructions go along. Whoever gets the bot finds them off."
 
@@ -18590,7 +18710,7 @@ msgstr "The Slack channel where people report bugs"
 msgid "The Slack channels you choose, and open issues if you want"
 msgstr "The Slack channels you choose, and open issues if you want"
 
-#: src/features/bots/components/export-bot-dialog.tsx:102
+#: src/features/bots/components/export-bot-dialog.tsx:99
 msgid "The soul and all that is switched on goes into the file. Your settings do not: who can ask, access levels, projects, the home folder and chats."
 msgstr "The soul and all that is switched on goes into the file. Your settings do not: who can ask, access levels, projects, the home folder and chats."
 
@@ -18779,7 +18899,7 @@ msgstr "These texts tell an agent on your Mac what to do. Create the bot only if
 msgid "These tools install with your own toolchain. Mood Code runs these commands in a new terminal tab in your home folder, then checks which tools arrived."
 msgstr "These tools install with your own toolchain. Mood Code runs these commands in a new terminal tab in your home folder, then checks which tools arrived."
 
-#: src/features/bots/components/create-bot-dialog.tsx:263
+#: src/features/bots/components/create-bot-dialog.tsx:291
 msgid "They start off. You turn one on from the bot’s home, or agree to it in its chat."
 msgstr "They start off. You turn one on from the bot’s home, or agree to it in its chat."
 
@@ -18795,11 +18915,11 @@ msgstr "This afternoon"
 msgid "This agent cannot rewind its chat, so the chat stays as it is."
 msgstr "This agent cannot rewind its chat, so the chat stays as it is."
 
-#: src/features/bots/components/create-bot-dialog.tsx:229
+#: src/features/bots/components/create-bot-dialog.tsx:257
 msgid "This becomes its SOUL.md, which you can edit any time."
 msgstr "This becomes its SOUL.md, which you can edit any time."
 
-#: src/routes/bots.$botId.tsx:29
+#: src/routes/bots.$botId.tsx:42
 msgid "This bot no longer exists."
 msgstr "This bot no longer exists."
 
@@ -19092,7 +19212,7 @@ msgstr "Timeout in seconds"
 msgid "Times are in {zone}."
 msgstr "Times are in {zone}."
 
-#: src/features/bots/components/board-row.tsx:333
+#: src/features/bots/components/board-row.tsx:368
 #: src/features/memory/components/note-editor.tsx:173
 #: src/features/schedules/constants.ts:56
 msgid "Title"
@@ -19248,7 +19368,7 @@ msgstr "Triage an issue"
 msgid "Triage new issues"
 msgstr "Triage new issues"
 
-#: src/features/bots/components/trigger-editor.tsx:265
+#: src/features/bots/components/trigger-editor.tsx:264
 msgid "Triage the issues opened since yesterday and label them."
 msgstr "Triage the issues opened since yesterday and label them."
 
@@ -19269,7 +19389,7 @@ msgstr "trigger"
 msgid "Trigger"
 msgstr "Trigger"
 
-#: src/features/bots/components/bot-access.tsx:630
+#: src/features/bots/components/bot-access.tsx:657
 msgid "Trigger “{detail}” fired on {where}"
 msgstr "Trigger “{detail}” fired on {where}"
 
@@ -19277,10 +19397,10 @@ msgstr "Trigger “{detail}” fired on {where}"
 msgid "Trigger {name} failed"
 msgstr "Trigger {name} failed"
 
-#: src/features/bots/components/bot-triggers.tsx:34
-#: src/features/bots/components/bot-triggers.tsx:73
-#: src/features/bots/components/create-bot-dialog.tsx:262
-#: src/features/bots/components/export-bot-dialog.tsx:153
+#: src/features/bots/components/bot-triggers.tsx:48
+#: src/features/bots/components/bot-triggers.tsx:87
+#: src/features/bots/components/create-bot-dialog.tsx:290
+#: src/features/bots/components/export-bot-dialog.tsx:150
 #: src/features/bots/components/home-side.tsx:94
 #: src/features/bots/constants.ts:19
 #: src/features/bots/constants.ts:69
@@ -19328,11 +19448,11 @@ msgstr "turn {turn} · {age}"
 msgid "turn {turns}"
 msgstr "turn {turns}"
 
-#: src/features/bots/components/bot-triggers.tsx:168
+#: src/features/bots/components/bot-triggers.tsx:205
 msgid "Turn off {name}"
 msgstr "Turn off {name}"
 
-#: src/features/bots/components/trigger-editor.tsx:198
+#: src/features/bots/components/trigger-editor.tsx:190
 msgid "Turn off {shownName}"
 msgstr "Turn off {shownName}"
 
@@ -19340,12 +19460,12 @@ msgstr "Turn off {shownName}"
 msgid "Turn off this hook"
 msgstr "Turn off this hook"
 
-#: src/features/bots/components/bot-triggers.tsx:168
+#: src/features/bots/components/bot-triggers.tsx:205
 #: src/features/bots/components/home-side.tsx:181
 msgid "Turn on {name}"
 msgstr "Turn on {name}"
 
-#: src/features/bots/components/trigger-editor.tsx:198
+#: src/features/bots/components/trigger-editor.tsx:190
 msgid "Turn on {shownName}"
 msgstr "Turn on {shownName}"
 
@@ -19394,7 +19514,7 @@ msgstr "Turns a week of scattered feedback into a few themes with real quotes."
 msgid "Turns bug messages from Slack into complete issues, ready for you to approve."
 msgstr "Turns bug messages from Slack into complete issues, ready for you to approve."
 
-#: src/features/bots/constants.ts:220
+#: src/features/bots/constants.ts:230
 msgid "Turquoise"
 msgstr "Turquoise"
 
@@ -19475,6 +19595,7 @@ msgid "Under More"
 msgstr "Under More"
 
 #: src/features/agent-hub/utils.ts:120
+#: src/features/bots/components/board-row.tsx:263
 #: src/features/memory/components/memory-chat-line.tsx:40
 #: src/features/memory/components/recent-changes.tsx:143
 #: src/features/memory/utils.ts:396
@@ -19507,7 +19628,7 @@ msgstr "Unknown model"
 msgid "Unknown process"
 msgstr "Unknown process"
 
-#: src/features/sidebar/components/rail-bots.tsx:448
+#: src/features/sidebar/components/rail-bots.tsx:466
 msgid "Unmute"
 msgstr "Unmute"
 
@@ -19536,7 +19657,7 @@ msgstr "Unpin from top"
 msgid "Unpin thread"
 msgstr "Unpin thread"
 
-#: src/features/sidebar/components/rail-bots.tsx:280
+#: src/features/sidebar/components/rail-bots.tsx:298
 #: src/features/sidebar/utils.ts:58
 msgid "unread"
 msgstr "unread"
@@ -19814,6 +19935,10 @@ msgstr "Use template"
 msgid "Use template…"
 msgstr "Use template…"
 
+#: src/features/bots/components/create-bot-dialog.tsx:121
+msgid "Use the letters a to z, digits and single dashes between them."
+msgstr "Use the letters a to z, digits and single dashes between them."
+
 #: src/features/plugins/components/plugin-detail-dialog.tsx:178
 msgid "Use the project’s own Prettier or Biome"
 msgstr "Use the project’s own Prettier or Biome"
@@ -19922,7 +20047,7 @@ msgstr "Voice"
 msgid "Volume"
 msgstr "Volume"
 
-#: src/features/bots/components/trigger-editor.tsx:337
+#: src/features/bots/components/trigger-editor.tsx:336
 #: src/features/schedules/components/run-options.tsx:116
 msgid "Wait for it"
 msgstr "Wait for it"
@@ -19975,7 +20100,7 @@ msgstr "Waits for a free slot"
 msgid "waits for the run before it"
 msgstr "waits for the run before it"
 
-#: src/features/bots/components/bot-triggers.tsx:153
+#: src/features/bots/components/bot-triggers.tsx:190
 #: src/features/bots/components/home-side.tsx:120
 msgid "Waits for your approval"
 msgstr "Waits for your approval"
@@ -20010,11 +20135,11 @@ msgstr "Wants to hand off work to a new thread"
 msgid "Watch #509, it changes the users table. Everything else is harmless."
 msgstr "Watch #509, it changes the users table. Everything else is harmless."
 
-#: src/features/bots/components/create-bot-dialog.tsx:208
+#: src/features/bots/components/create-bot-dialog.tsx:236
 msgid "Watches"
 msgstr "Watches"
 
-#: src/features/bots/components/bot-triggers.tsx:158
+#: src/features/bots/components/bot-triggers.tsx:195
 msgid "Watching GitHub"
 msgstr "Watching GitHub"
 
@@ -20033,7 +20158,7 @@ msgstr "Web call"
 msgid "Webhook"
 msgstr "Webhook"
 
-#: src/features/bots/components/bot-access.tsx:235
+#: src/features/bots/components/bot-access.tsx:255
 msgid "Webhooks"
 msgstr "Webhooks"
 
@@ -20046,7 +20171,7 @@ msgstr "Website"
 msgid "Weekday repo audit"
 msgstr "Weekday repo audit"
 
-#: src/features/bots/components/trigger-editor.tsx:212
+#: src/features/bots/components/trigger-editor.tsx:206
 msgid "Weekday triage"
 msgstr "Weekday triage"
 
@@ -20117,7 +20242,7 @@ msgstr "Weekly security list"
 msgid "Weekly to-do roundup"
 msgstr "Weekly to-do roundup"
 
-#: src/features/bots/components/bot-access.tsx:597
+#: src/features/bots/components/bot-access.tsx:624
 msgid "What {login} can ask for"
 msgstr "What {login} can ask for"
 
@@ -20161,15 +20286,15 @@ msgstr "What it does first"
 msgid "What it does. `insertPrompt` never sends."
 msgstr "What it does. `insertPrompt` never sends."
 
-#: src/features/bots/components/bot-soul.tsx:168
+#: src/features/bots/components/bot-soul.tsx:193
 msgid "What it has learned · {lines}"
 msgstr "What it has learned · {lines}"
 
-#: src/features/bots/components/export-bot-dialog.tsx:199
+#: src/features/bots/components/export-bot-dialog.tsx:201
 msgid "What it learned from you and your projects. Off unless you turn it on."
 msgstr "What it learned from you and your projects. Off unless you turn it on."
 
-#: src/features/bots/components/board-row.tsx:344
+#: src/features/bots/components/board-row.tsx:379
 msgid "What it needs to go on"
 msgstr "What it needs to go on"
 
@@ -20185,7 +20310,7 @@ msgstr "What its tools may ask Mood Code to do. Ask only for what you use."
 msgid "What other people ask a bot runs on this Mac only"
 msgstr "What other people ask a bot runs on this Mac only"
 
-#: src/features/bots/components/bot-triggers.tsx:37
+#: src/features/bots/components/bot-triggers.tsx:51
 msgid "What starts work without you asking"
 msgstr "What starts work without you asking"
 
@@ -20197,7 +20322,7 @@ msgstr "What the agent got"
 msgid "What the agent should do on each run, in Markdown."
 msgstr "What the agent should do on each run, in Markdown."
 
-#: src/features/bots/components/create-bot-dialog.tsx:283
+#: src/features/bots/components/create-bot-dialog.tsx:311
 msgid "What the bot you got this from had written down."
 msgstr "What the bot you got this from had written down."
 
@@ -20249,12 +20374,16 @@ msgstr "What you ask here and what scheduled triggers bring. GitHub requests get
 msgid "What you changed here is lost."
 msgstr "What you changed here is lost."
 
+#: src/features/bots/components/discard-dialog.tsx:23
+msgid "What you typed since the last save is lost."
+msgstr "What you typed since the last save is lost."
+
 #: src/features/updates/components/update-item.tsx:172
 msgid "What’s new"
 msgstr "What’s new"
 
-#: src/features/bots/components/trigger-editor.tsx:219
-#: src/features/bots/components/trigger-editor.tsx:227
+#: src/features/bots/components/trigger-editor.tsx:213
+#: src/features/bots/components/trigger-editor.tsx:221
 #: src/features/schedules/components/editor-page.tsx:178
 #: src/features/schedules/components/gallery-page.tsx:183
 #: src/features/schedules/components/plugin-template-preview.tsx:60
@@ -20368,7 +20497,7 @@ msgid "When to use it"
 msgstr "When to use it"
 
 #: src/features/bots/components/bot-settings.tsx:98
-#: src/features/bots/components/create-bot-dialog.tsx:311
+#: src/features/bots/components/create-bot-dialog.tsx:339
 msgid "When you ask in chat."
 msgstr "When you ask in chat."
 
@@ -20376,7 +20505,7 @@ msgstr "When you ask in chat."
 msgid "when you start it"
 msgstr "when you start it"
 
-#: src/features/bots/components/bot-access.tsx:308
+#: src/features/bots/components/bot-access.tsx:335
 #: src/features/schedules/components/editor-page.tsx:186
 #: src/features/schedules/components/gallery-page.tsx:187
 #: src/features/schedules/components/plugin-template-preview.tsx:64
@@ -20384,7 +20513,7 @@ msgstr "when you start it"
 msgid "Where"
 msgstr "Where"
 
-#: src/features/bots/components/bot-access.tsx:109
+#: src/features/bots/components/bot-access.tsx:124
 msgid "Where {name} can be reached, and who it listens to. Everything runs on this Mac; there is no Mood Code server."
 msgstr "Where {name} can be reached, and who it listens to. Everything runs on this Mac; there is no Mood Code server."
 
@@ -20399,6 +20528,10 @@ msgstr "Where both apply, yours runs. Review them in Settings → Keybindings."
 #: src/features/schedules/components/where-fields.tsx:93
 msgid "Where each run works"
 msgstr "Where each run works"
+
+#: src/features/bots/file-drafts.ts:47
+msgid "Where is {name}’s folder now?"
+msgstr "Where is {name}’s folder now?"
 
 #: src/features/settings/constants.ts:563
 msgid "Where new worktrees go, what they start from and when they are cleaned up."
@@ -20448,19 +20581,19 @@ msgstr "Whisper Large v3 Turbo"
 msgid "Whisper Small"
 msgstr "Whisper Small"
 
-#: src/features/bots/components/bot-access.tsx:305
+#: src/features/bots/components/bot-access.tsx:332
 msgid "Who"
 msgstr "Who"
 
-#: src/features/bots/components/bot-soul.tsx:165
+#: src/features/bots/components/bot-soul.tsx:190
 msgid "Who {name} is and how it works"
 msgstr "Who {name} is and how it works"
 
-#: src/features/bots/components/bot-access.tsx:243
+#: src/features/bots/components/bot-access.tsx:263
 msgid "Who can ask"
 msgstr "Who can ask"
 
-#: src/features/bots/components/create-bot-dialog.tsx:198
+#: src/features/bots/components/create-bot-dialog.tsx:226
 msgid "Who it is and what it does"
 msgstr "Who it is and what it does"
 
@@ -20484,7 +20617,7 @@ msgstr "Wide"
 msgid "Window"
 msgstr "Window"
 
-#: src/features/bots/constants.ts:212
+#: src/features/bots/constants.ts:222
 msgid "Winking"
 msgstr "Winking"
 
@@ -20519,8 +20652,8 @@ msgstr "Word wrap"
 msgid "Words, or #tag"
 msgstr "Words, or #tag"
 
-#: src/features/bots/components/trigger-editor.tsx:271
-#: src/features/bots/components/trigger-editor.tsx:277
+#: src/features/bots/components/trigger-editor.tsx:270
+#: src/features/bots/components/trigger-editor.tsx:276
 msgid "Work in"
 msgstr "Work in"
 
@@ -20545,6 +20678,14 @@ msgstr "Work on this in phases, one sub-thread each: [describe the goal]\n"
 msgid "Worked {duration}"
 msgstr "Worked {duration}"
 
+#: src/features/orchestration/components/thread-result-card.tsx:27
+msgid "Worker “{title}”"
+msgstr "Worker “{title}”"
+
+#: src/features/orchestration/components/thread-question-card.tsx:21
+msgid "Worker “{title}” asks"
+msgstr "Worker “{title}” asks"
+
 #: src/features/settings/constants.ts:472
 msgid "Worker nesting limit"
 msgstr "Worker nesting limit"
@@ -20553,14 +20694,19 @@ msgstr "Worker nesting limit"
 msgid "worker of {botName}"
 msgstr "worker of {botName}"
 
-#: src/features/bots/components/bot-sidebar.tsx:140
+#: src/features/bots/components/bot-sidebar.tsx:155
+#: src/features/orchestration/components/sub-thread-dock.tsx:84
 msgid "Workers"
 msgstr "Workers"
 
 #: src/features/bots/components/bot-settings.tsx:94
-#: src/features/bots/components/create-bot-dialog.tsx:307
+#: src/features/bots/components/create-bot-dialog.tsx:335
 msgid "Workers change code only in these, each in its own worktree."
 msgstr "Workers change code only in these, each in its own worktree."
+
+#: src/features/orchestration/components/sub-thread-dock.tsx:77
+msgid "Workers: {summary}"
+msgstr "Workers: {summary}"
 
 #: src/components/status-ring.tsx:10
 #: src/features/bots/constants.ts:92
@@ -20573,11 +20719,11 @@ msgstr "Working"
 msgid "Working · {elapsed}"
 msgstr "Working · {elapsed}"
 
-#: src/features/bots/utils.ts:215
+#: src/features/bots/utils.ts:230
 msgid "Working · This Mac"
 msgstr "Working · This Mac"
 
-#: src/features/bots/utils.ts:207
+#: src/features/bots/utils.ts:222
 msgid "Working on “{title}”"
 msgstr "Working on “{title}”"
 
@@ -20585,7 +20731,7 @@ msgstr "Working on “{title}”"
 msgid "Working…"
 msgstr "Working…"
 
-#: src/features/bots/components/bot-sidebar.tsx:161
+#: src/features/bots/components/bot-sidebar.tsx:176
 msgid "Works while this Mac is awake."
 msgstr "Works while this Mac is awake."
 
@@ -20698,6 +20844,10 @@ msgstr "Write a spec"
 msgid "Write each variable as NAME=value. This line is not: {0}"
 msgstr "Write each variable as NAME=value. This line is not: {0}"
 
+#: src/features/bots/components/bot-access.tsx:102
+msgid "Write it as owner/name, or paste its GitHub link."
+msgstr "Write it as owner/name, or paste its GitHub link."
+
 #: src/features/bots/templates/skills.ts:16
 msgid "Write release notes"
 msgstr "Write release notes"
@@ -20766,7 +20916,7 @@ msgstr "Xcode’s simctl does not run."
 msgid "YAML · checked when you save"
 msgstr "YAML · checked when you save"
 
-#: src/features/bots/constants.ts:218
+#: src/features/bots/constants.ts:228
 #: src/features/workspace/constants.ts:31
 msgid "Yellow"
 msgstr "Yellow"
@@ -20783,12 +20933,12 @@ msgstr "yesterday at {clock}"
 msgid "Yesterday: exports no longer drop the last row (#518). An agent finished the retry limit, not reviewed yet."
 msgstr "Yesterday: exports no longer drop the last row (#518). An agent finished the retry limit, not reviewed yet."
 
-#: src/features/bots/components/bot-access.tsx:329
+#: src/features/bots/components/bot-access.tsx:356
 msgid "you"
 msgstr "you"
 
-#: src/features/bots/components/board-row.tsx:205
-#: src/features/bots/components/bot-access.tsx:326
+#: src/features/bots/components/board-row.tsx:223
+#: src/features/bots/components/bot-access.tsx:353
 #: src/features/bots/components/bot-chat.tsx:123
 #: src/features/bots/constants.ts:68
 msgid "You"
@@ -20798,7 +20948,7 @@ msgstr "You"
 msgid "you · {access}"
 msgstr "you · {access}"
 
-#: src/features/orchestration/components/thread-question-card.tsx:30
+#: src/features/orchestration/components/thread-question-card.tsx:32
 msgid "You answered:"
 msgstr "You answered:"
 
@@ -20848,7 +20998,7 @@ msgid "You, in chat · worker “{title}”"
 msgstr "You, in chat · worker “{title}”"
 
 #: src/features/bots/components/bot-settings.tsx:98
-#: src/features/bots/components/create-bot-dialog.tsx:311
+#: src/features/bots/components/create-bot-dialog.tsx:339
 msgid "Your access"
 msgstr "Your access"
 
@@ -20881,7 +21031,7 @@ msgstr "Your chosen microphone is not connected. Testing the system default."
 msgid "Your commits, pull requests and the branches of your agents"
 msgstr "Your commits, pull requests and the branches of your agents"
 
-#: src/features/bots/components/bot-access.tsx:345
+#: src/features/bots/components/bot-access.tsx:372
 msgid "Your GitHub account"
 msgstr "Your GitHub account"
 
@@ -20889,7 +21039,7 @@ msgstr "Your GitHub account"
 msgid "Your memory at nine in the morning."
 msgstr "Your memory at nine in the morning."
 
-#: src/lib/persist.ts:880
+#: src/lib/persist.ts:881
 msgid "Your old state could not be copied before this update, so changes are not saved yet. Mood Code tries again with every change. {reason}"
 msgstr "Your old state could not be copied before this update, so changes are not saved yet. Mood Code tries again with every change. {reason}"
 
@@ -20901,19 +21051,19 @@ msgstr "Your plugins"
 msgid "your prompt named “{word}”"
 msgstr "your prompt named “{word}”"
 
-#: src/lib/persist.ts:835
+#: src/lib/persist.ts:836
 msgid "Your saved prompts are kept in saved-prompts.md in Mood Code’s data folder."
 msgstr "Your saved prompts are kept in saved-prompts.md in Mood Code’s data folder."
 
-#: src/lib/persist.ts:894
+#: src/lib/persist.ts:895
 msgid "Your saved state could not be read or moved aside, so changes in this run are not saved. {reason}"
 msgstr "Your saved state could not be read or moved aside, so changes in this run are not saved. {reason}"
 
-#: src/lib/persist.ts:889
+#: src/lib/persist.ts:890
 msgid "Your saved state could not be read, so Mood Code started fresh."
 msgstr "Your saved state could not be read, so Mood Code started fresh."
 
-#: src/lib/persist.ts:888
+#: src/lib/persist.ts:889
 msgid "Your saved state could not be read, so Mood Code started fresh. The old file is kept as {backup}."
 msgstr "Your saved state could not be read, so Mood Code started fresh. The old file is kept as {backup}."
 

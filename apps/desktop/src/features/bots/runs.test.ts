@@ -30,9 +30,10 @@ import type {
 import { mayBecomeNotes } from './caps'
 import { ensureBotChat } from './chat-threads'
 import { DIRECT_PER_HOUR, STUCK_MS } from './constants'
+import { hydrateBots } from './hydrate'
 import { addItem, findItem, handToBot, patchItem } from './items'
 import { lookNow, startLooking } from './look-runner'
-import { botsSnapshot, hydrateBots, useBots } from './store'
+import { botsSnapshot, useBots } from './store'
 import { startBotTools } from './tools'
 import { startTriggerRuns, takeRequests, testTrigger } from './trigger-runs'
 import { setBotPaused } from './utils'
@@ -173,6 +174,7 @@ const aBot = (patch: Partial<Bot> = {}): Bot => ({
   instanceId: 'claude:default',
   model: null,
   homeFolder: '/h/moss',
+  folderGone: false,
   projects: [],
   accessOwner: 'full',
   accessOthersMax: 'supervised',

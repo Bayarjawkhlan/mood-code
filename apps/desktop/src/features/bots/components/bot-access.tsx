@@ -31,6 +31,7 @@ const accessLevel = (access: Access) =>
 
 export const BotAccess = ({ bot, now }: { bot: Bot; now: number }) => {
   const { t } = useLingui()
+  const translate = useTranslate()
   useDateFormat()
 
   const status = useBots((state) => state.github[bot.id] ?? null)
@@ -66,7 +67,7 @@ export const BotAccess = ({ bot, now }: { bot: Bot; now: number }) => {
   const handleAddRepo = async (event: FormEvent) => {
     event.preventDefault()
     const repo = repoFromInput(repoInput)
-    if (repo === null) return
+    if (repo === null || isAdded) return
     if (await save({ github: { ...bot.github, repos: [...bot.github.repos, repo] } })) setRepoInput('')
   }
 
@@ -93,6 +94,20 @@ export const BotAccess = ({ bot, now }: { bot: Bot; now: number }) => {
   const mention = mentionText(bot.handle)
   const repoDraft = repoFromInput(repoInput)
   const loginDraft = loginInput.trim().replace(/^@/, '')
+  const isAdded = repoDraft !== null && bot.github.repos.some((repo) => repo.toLowerCase() === repoDraft.toLowerCase())
+  const repoProblem =
+    repoInput.trim() === ''
+      ? null
+      : repoDraft === null
+        ? t`Write it as owner/name, or paste its GitHub link.`
+        : isAdded
+          ? t`${repoDraft} is on the list already.`
+          : null
+  const loginProblem =
+    loginDraft !== '' && !isGithubLogin(loginDraft) ? t`A GitHub username has only letters, digits and dashes.` : null
+  const accessName = (access: Access) => translate((ACCESS_OPTIONS[accessLevel(access)] ?? ACCESS_OPTIONS[0]).label)
+  const othersAccess = accessName(bot.accessOthersMax)
+  const supervised = accessName('supervised')
   const owner = status?.login ?? null
   const agent = kindInfo?.label ?? ''
   const readsAll = kindInfo?.capabilities.limitsReads === false
@@ -180,15 +195,20 @@ export const BotAccess = ({ bot, now }: { bot: Bot; now: number }) => {
                   onChange={(event) => setRepoInput(event.target.value)}
                   placeholder={t`owner/name`}
                   aria-label={t`Repository to listen on`}
+                  aria-invalid={repoProblem !== null}
+                  aria-describedby='repo-problem'
                   autoComplete='off'
                   spellCheck={false}
                   className='h-7 w-44 font-mono md:text-[12px]'
                 />
-                <Button type='submit' size='sm' variant='secondary' disabled={repoDraft === null}>
+                <Button type='submit' size='sm' variant='secondary' disabled={repoDraft === null || isAdded}>
                   <Trans>Add</Trans>
                 </Button>
               </form>
             </div>
+            <p id='repo-problem' role='status' className='text-warn empty:hidden'>
+              {repoProblem}
+            </p>
             <div className='flex flex-wrap items-center gap-x-2 gap-y-1 pt-1'>
               <span id='at-once-label'>
                 <Trans>Requests at the same time</Trans>
@@ -248,6 +268,8 @@ export const BotAccess = ({ bot, now }: { bot: Bot; now: number }) => {
                 onChange={(event) => setLoginInput(event.target.value)}
                 placeholder={t`GitHub username`}
                 aria-label={t`GitHub username to add`}
+                aria-invalid={loginProblem !== null}
+                aria-describedby='login-problem'
                 autoComplete='off'
                 spellCheck={false}
                 className='h-7 w-44 md:text-[12.5px]'
@@ -257,14 +279,19 @@ export const BotAccess = ({ bot, now }: { bot: Bot; now: number }) => {
               </Button>
             </form>
           </div>
+          <p id='login-problem' role='status' className='text-[12.5px] text-warn empty:hidden'>
+            {loginProblem}
+          </p>
           <p className='flex gap-3 rounded-[3px] border border-warn px-4 py-3 text-[13px] text-fg2'>
             <ShieldIcon aria-hidden className='mt-0.5 size-4 shrink-0 text-warn' />
             <span>
               <Trans>
                 Anyone on this list can make {name} run commands on this Mac with your access. Mood Code checks the list
-                before a request reaches the agent; it is not left to the prompt. People other than you start at{' '}
-                <strong className='font-medium text-foreground'>Supervised</strong>. Your own GitHub account always
-                stays there: agents on this Mac can write comments from it, and GitHub does not say who did.
+                before a request reaches the agent; it is not left to the prompt. A person you add starts at{' '}
+                <strong className='font-medium text-foreground'>{othersAccess}</strong>, the most you gave others in
+                Settings, and you can lower it here. Your own GitHub account always stays at{' '}
+                <strong className='font-medium text-foreground'>{supervised}</strong>: agents on this Mac can write
+                comments from it, and GitHub does not say who did.
               </Trans>
             </span>
           </p>

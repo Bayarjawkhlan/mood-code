@@ -1,12 +1,32 @@
 import { create } from 'zustand'
-import type { RunStatus } from '@/features/schedules/types'
 import type { Bot, ChannelRequest, ChannelStatus } from '@/lib/ipc'
-import { isRecord, numberOr, oneOf, parseList, stringOr } from '@/lib/parse'
-import { parseItem, trimmed } from './board'
+import { trimmed } from './board'
 import { LOOKS_KEPT, TRIGGER_RUNS_LIMIT } from './constants'
-import { parseLook } from './look'
-import { parseSuggestion, remembered } from './suggestions'
-import type { BoardItem, BotDialogState, BotSection, Look, Suggestion, TriggerRun, TriggerSelection } from './types'
+import { remembered } from './suggestions'
+import type {
+  BoardItem,
+  BotDialogState,
+  BotSection,
+  FileDraft,
+  Look,
+  Suggestion,
+  TriggerForm,
+  TriggerRun,
+  TriggerSelection
+} from './types'
+
+export const PERSISTED_BOTS_KEYS = [
+  'runs',
+  'waiting',
+  'items',
+  'suggestions',
+  'looks',
+  'suggestionsSeenAt',
+  'fileDrafts',
+  'triggerDrafts'
+] as const
+
+export type ByBot<T> = Record<string, Record<string, T>>
 
 type BotsStore = {
   bots: Array<Bot>
@@ -15,7 +35,7 @@ type BotsStore = {
   dialog: BotDialogState | null
   // The template last shown in the gallery, so coming back from the form lands on it.
   templateId: string | null
-  // Newest first, by trigger id. Persisted in state.json beside the threads the runs point at, like the four below.
+  // Newest first, by trigger id. Persisted in state.json beside the threads the runs point at, like the seven below.
   runs: Record<string, Array<TriggerRun>>
   // Requests without a trigger that wait for their turn, the oldest first.
   waiting: Array<ChannelRequest>
@@ -26,10 +46,15 @@ type BotsStore = {
   looks: Record<string, Array<Look>>
   // When the owner last saw a bot's suggestions.
   suggestionsSeenAt: Record<string, number>
+  // Unsaved edits, by bot id and then by file name or by `triggerKey`.
+  fileDrafts: ByBot<FileDraft>
+  triggerDrafts: ByBot<Partial<TriggerForm>>
   // By bot id; not persisted.
   openTriggers: Record<string, TriggerSelection>
   // The chat open on a bot's page; the home chat when missing.
   openChats: Record<string, string>
+  // The file open in Soul, memory and skills; SOUL.md when missing.
+  openFiles: Record<string, string>
   // The GitHub channel's state by bot id, from Rust's poller.
   github: Record<string, ChannelStatus>
   setBots: (bots: Array<Bot>) => void
@@ -43,6 +68,9 @@ type BotsStore = {
   dropWaiting: (requestId: string) => void
   openTrigger: (botId: string, selection: TriggerSelection) => void
   openChat: (botId: string, threadId: string) => void
+  openFile: (botId: string, name: string) => void
+  setFileDraft: (botId: string, name: string, draft: FileDraft | null) => void
+  setTriggerDraft: (botId: string, key: string, draft: Partial<TriggerForm> | null) => void
   setGithub: (github: Record<string, ChannelStatus>) => void
   setItems: (update: (items: Array<BoardItem>) => Array<BoardItem>, botId: string) => void
   setSuggestions: (botId: string, update: (suggestions: Array<Suggestion>) => Array<Suggestion>) => void
@@ -57,6 +85,12 @@ const without = <T>(record: Record<string, T>, key: string) => {
   return rest
 }
 
+const withDraft = <T>(all: ByBot<T>, botId: string, key: string, draft: T | null): ByBot<T> => {
+  const { [key]: _gone, ...rest } = all[botId] ?? {}
+  const mine = draft === null ? rest : { ...rest, [key]: draft }
+  return Object.keys(mine).length === 0 ? without(all, botId) : { ...all, [botId]: mine }
+}
+
 export const useBots = create<BotsStore>()((set) => ({
   bots: [],
   isLoaded: false,
@@ -69,8 +103,11 @@ export const useBots = create<BotsStore>()((set) => ({
   suggestions: {},
   looks: {},
   suggestionsSeenAt: {},
+  fileDrafts: {},
+  triggerDrafts: {},
   openTriggers: {},
   openChats: {},
+  openFiles: {},
   github: {},
   setBots: (bots) => set({ bots, isLoaded: true }),
   setSection: (botId, section) => set((state) => ({ sections: { ...state.sections, [botId]: section } })),
@@ -93,6 +130,11 @@ export const useBots = create<BotsStore>()((set) => ({
     set((state) => ({ waiting: state.waiting.filter((request) => request.id !== requestId) })),
   openTrigger: (botId, selection) => set((state) => ({ openTriggers: { ...state.openTriggers, [botId]: selection } })),
   openChat: (botId, threadId) => set((state) => ({ openChats: { ...state.openChats, [botId]: threadId } })),
+  openFile: (botId, name) => set((state) => ({ openFiles: { ...state.openFiles, [botId]: name } })),
+  setFileDraft: (botId, name, draft) =>
+    set((state) => ({ fileDrafts: withDraft(state.fileDrafts, botId, name, draft) })),
+  setTriggerDraft: (botId, key, draft) =>
+    set((state) => ({ triggerDrafts: withDraft(state.triggerDrafts, botId, key, draft) })),
   setGithub: (github) => set({ github }),
   setItems: (update, botId) => set((state) => ({ items: trimmed(update(state.items), botId) })),
   setSuggestions: (botId, update) =>
@@ -118,6 +160,9 @@ export const useBots = create<BotsStore>()((set) => ({
       suggestions: without(state.suggestions, botId),
       looks: without(state.looks, botId),
       suggestionsSeenAt: without(state.suggestionsSeenAt, botId),
+      fileDrafts: without(state.fileDrafts, botId),
+      triggerDrafts: without(state.triggerDrafts, botId),
+      openFiles: without(state.openFiles, botId),
       openTriggers: without(state.openTriggers, botId),
       openChats: without(state.openChats, botId),
       sections: without(state.sections, botId)
@@ -125,77 +170,12 @@ export const useBots = create<BotsStore>()((set) => ({
 }))
 
 export const botsSnapshot = () => {
-  const { runs, waiting, items, suggestions, looks, suggestionsSeenAt } = useBots.getState()
-  return { runs, waiting, items, suggestions, looks, suggestionsSeenAt }
+  const { runs, waiting, items, suggestions, looks, suggestionsSeenAt, fileDrafts, triggerDrafts } = useBots.getState()
+  return { runs, waiting, items, suggestions, looks, suggestionsSeenAt, fileDrafts, triggerDrafts }
 }
-
-const RUN_STATUSES: ReadonlyArray<RunStatus> = ['queued', 'running', 'done', 'failed', 'timedOut', 'stopped', 'skipped']
 
 const isOver = ({ status }: Pick<TriggerRun, 'status'>) => status !== 'running' && status !== 'queued'
 
 // A run that waits or works is never cut off, however long the history is.
 const limited = (runs: Array<TriggerRun>) =>
   runs.length <= TRIGGER_RUNS_LIMIT ? runs : runs.filter((run, index) => index < TRIGGER_RUNS_LIMIT || !isOver(run))
-
-const isRequest = (raw: unknown): raw is ChannelRequest =>
-  isRecord(raw) &&
-  typeof raw.id === 'string' &&
-  typeof raw.botId === 'string' &&
-  typeof raw.repo === 'string' &&
-  typeof raw.url === 'string' &&
-  typeof raw.prompt === 'string' &&
-  typeof raw.access === 'string' &&
-  typeof raw.reply === 'boolean'
-
-const parseRun = (raw: unknown, triggerId: string): TriggerRun | null => {
-  if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.botId !== 'string') return null
-  const startedAt = numberOr(raw.startedAt, Date.now())
-  const saved = RUN_STATUSES.find((status) => status === raw.status) ?? 'failed'
-  const request = isRequest(raw.request) ? raw.request : null
-  const kind = oneOf(raw.kind, ['schedule', 'github', 'test'], 'schedule')
-  // The event of a run that never ended is gone, so nothing can send it again.
-  const isLost = kind === 'github' && request === null && (saved === 'queued' || saved === 'running')
-  const status = isLost ? 'stopped' : saved
-  return {
-    id: raw.id,
-    botId: raw.botId,
-    triggerId,
-    threadId: stringOr(raw.threadId, null),
-    kind,
-    dueAt: numberOr(raw.dueAt, startedAt),
-    startedAt,
-    endedAt: numberOr(raw.endedAt, isLost ? startedAt : null),
-    status,
-    late: raw.late === true,
-    reason: stringOr(raw.reason, null),
-    request,
-    requestId: stringOr(raw.requestId, null),
-    detail: stringOr(raw.detail, null),
-    url: stringOr(raw.url, null),
-    failedTries: numberOr(raw.failedTries, 0),
-    retryAt: numberOr(raw.retryAt, null),
-    isStuck: false,
-    costUsd: numberOr(raw.costUsd, null),
-    tokens: numberOr(raw.tokens, null)
-  }
-}
-
-const parseByKey = <T>(raw: unknown, parse: (item: unknown, key: string) => T | null) =>
-  Object.fromEntries(
-    Object.entries(isRecord(raw) ? raw : {}).map(([key, list]) => [key, parseList(list, (item) => parse(item, key))])
-  )
-
-export const hydrateBots = (data: unknown) => {
-  if (!isRecord(data)) return
-  const seen = isRecord(data.suggestionsSeenAt) ? data.suggestionsSeenAt : {}
-  useBots.setState({
-    runs: parseByKey(data.runs, parseRun),
-    waiting: parseList(data.waiting, (raw) => (isRequest(raw) ? raw : null)),
-    items: parseList(data.items, parseItem),
-    suggestions: parseByKey(data.suggestions, parseSuggestion),
-    looks: parseByKey(data.looks, parseLook),
-    suggestionsSeenAt: Object.fromEntries(
-      Object.entries(seen).flatMap(([botId, at]) => (typeof at === 'number' ? [[botId, at]] : []))
-    )
-  })
-}

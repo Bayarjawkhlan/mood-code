@@ -1,5 +1,6 @@
 import './page-stub'
 import { beforeEach, expect, it, vi } from 'vitest'
+import { PERSISTED_BOTS_KEYS, botsSnapshot, useBots } from '@/features/bots/store'
 import { useLayout } from '@/features/shell/store'
 import type * as Ipc from './ipc'
 import { hydrate, saveStateNow } from './persist'
@@ -44,4 +45,16 @@ it('keeps an older state it cannot copy, and saves nothing over it until it coul
   await Promise.all([saveStateNow(), saveStateNow()])
   await saveStateNow()
   expect(disk.calls).toEqual(['keep', 'keep', 'keep', 'save', 'save', 'save'])
+})
+
+it('saves the bots whichever part of them changes', async () => {
+  expect(new Set<string>(PERSISTED_BOTS_KEYS)).toEqual(new Set(Object.keys(botsSnapshot())))
+  vi.useFakeTimers()
+  for (const key of PERSISTED_BOTS_KEYS) {
+    disk.calls = []
+    useBots.setState((state) => ({ [key]: Array.isArray(state[key]) ? [] : {} }))
+    await vi.advanceTimersByTimeAsync(1000)
+    expect([key, disk.calls]).toEqual([key, ['save']])
+  }
+  vi.useRealTimers()
 })

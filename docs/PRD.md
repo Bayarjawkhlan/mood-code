@@ -194,7 +194,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   its chat, what it does first, its skills, its triggers (they start off) and its connectors. **Needs setup** marks a
   template whose connector is missing: GitHub needs a signed-in `gh`, Slack, Linear and Google an MCP server of the
   chosen agent. A template, **Blank bot** or **From a link or file** leads to the form: face, name (its handle,
-  `@moss`, comes from it), who it is, what it watches, does and reports (these write `SOUL.md`), a switch per skill and
+  `@moss`, comes from it, in Latin letters for a Cyrillic name, and can be edited there), who it is, what it watches, does and reports (these write `SOUL.md`), a switch per skill and
   trigger, the agent and model, its projects, Your access (default Auto), Others' access (default Supervised; the most
   anyone else's request runs with) and Look around. Nothing is saved before **Create bot**. A bot from a template
   opens on its chat and starts with the template's first step, which asks for repositories or channels and which
@@ -204,11 +204,11 @@ Chromium runtimes. One Tauri app cuts that memory.
   and a review shows every text in it in full, with hidden characters marked, before the form. Such a bot gets no
   projects and the default access, its triggers start off, and its chat waits for the first message.
   Each bot opens as its own page tab with a sidebar: status ("Working · This Mac"), **Home** (with its Needs you
-  count), **Chat**, **Triggers** (count), **Access** (people count), **Soul, memory and skills**, **Settings**, its **Workers**, the home folder, "Works while this Mac is awake" and
+  count), **Chat**, **Triggers** (count), **Access** (how many other people can ask), **Soul, memory and skills**, **Settings**, its **Workers**, the home folder, "Works while this Mac is awake" and
   **Pause**, and its **Chats**. **Settings** has the face, name, agent and model, projects, both access levels, Look around (what to look
   for, how often, between which hours, weekdays only), notifications (everything, only when it needs you, nothing),
   home folder, **Export bot…** (a bot file with the soul and the skills and triggers you pick, each shown in full
-  with repository names, paths and likely keys marked; memory only when you turn it on, after seeing it) and Delete: the chat is deleted, the soul, memory and skills go to the Trash, the
+  with repository names, paths and likely keys marked; triggers you have not approved are left out; memory only when you turn it on, after seeing it) and Delete: the chat is deleted, the soul, memory and skills go to the Trash, the
   workers stay as threads in their projects, the home folder stays. **Home** shows the header (purpose from
   `SOUL.md`'s first line, agent, access, projects, **Message <name>**), **Waiting for your answer** (approval cards
   with the exact command and Approve / Deny, question cards with Answer, from the chats and every worker, and triggers
@@ -216,7 +216,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   **Board** and, on wide windows, a column with the channels, the next triggers and the ones the bot came with that are
   still off, each with **Turn on…**, which opens it filled in to check and save.
   The **Board** holds longer work under Needs you, Working, Waiting, Planned and Done. The bot adds and updates items
-  with the `bot_item_*` tools, and you can add, edit, reorder, comment, hand one to the bot or close it. A worker's
+  with the `bot_item_*` tools, and you can add, edit, reorder, comment, delete with Undo, hand one to the bot or close it. A worker's
   item follows its state, and an item nobody touched for five days is marked stale. An item keeps who asked for it:
   handing over one that someone else asked for opens a chat of its own with their access, and its text goes in as
   untrusted. **Suggestions** come from **Look
@@ -236,16 +236,18 @@ Chromium runtimes. One Tauri app cuts that memory.
   its checked-out branch (`shared` uses the project folder), at the bot's access for you, and keeps its source (Chat)
   and requester. **Soul, memory and skills** lists `SOUL.md`, `MEMORY.md`, `memory/*.md` and the bot's
   own skills (`skills/<name>/SKILL.md`: new, copied from Agent Hub, removed to the Trash) from
-  `<vault>/bots/<handle>/` with a Markdown editor (Saved / Edited, ⌘S, Reload, Show in Finder, Save; leaving an edited
-  file asks Save, Discard or Cancel; a file the bot changed since it was opened is not overwritten unless asked), and
-  every save keeps the replaced text in `.backups/` (the last 10 per file). **Triggers** lists each trigger (clock
+  `<vault>/bots/<handle>/` with a Markdown editor (Saved / Edited, ⌘S, Reload, Show in Finder, Save; an edit
+  you have not saved is kept, also over a restart, and marked in the list and the sidebar; a narrow window shows the
+  list or one file; a file the bot changed since it was opened is not overwritten unless asked), and
+  every save keeps the replaced text in `.backups/` (the last 10 per file). When the folder is gone, every page of the
+  bot says so, and this one says where it was and offers to find it, make a new empty one or delete the bot. **Triggers** lists each trigger (clock
   icon, name, when, last run and next run, an on/off switch) with **New trigger**; a trigger opens in an editor
   beside the list: name, **When** (Schedule or GitHub; Slack and Linear are shown but wait for their channels, Webhook
   waits for a relay), for a schedule the repeat (the same choices as in Automations, with the next times and the time
   zone), **Do** (the instructions), **Work in** (the bot's chat, a new worktree of one of its
   projects, or a project's current checkout), **Access** (the lower of it and the bot's, also for runs in its chat),
   what to do **if the last run is still going** (skip, wait, or side by side in worktrees), **tries again** after a
-  failure, **Test** (runs the saved trigger once now with the newest matching event or marked samples), Save, Delete
+  failure, **Test** (runs the saved trigger once now with the newest matching event or marked samples), Save, Discard, Delete
   and its last runs (a click opens the chat or the worker). Waiting events queue, up to 20, and survive a restart; turning
   the trigger off closes them. A run
   that waits longer than 10 minutes for your approval shows under Needs you and holds up nothing.

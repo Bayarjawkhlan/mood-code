@@ -917,6 +917,7 @@ type BotProject = { id: string; name: string; path: string }
 // `homeFolder` may start with `~/`; Rust stores it expanded.
 export type BotSettings = {
   name: string
+  handle: string
   instanceId: string
   model: string | null
   homeFolder: string
@@ -1031,11 +1032,11 @@ export type ChannelRequest = {
 // `face` null: a bot from before faces, which gets one from its name (`faceOf`).
 export type Bot = Omit<BotSettings, 'homeFolder' | 'face'> & {
   id: string
-  handle: string
   homeFolder: string
   paused: boolean
   createdAt: number
   folder: string
+  folderGone: boolean
   purpose: string | null
   face: Face | null
   starterTriggers: Array<StarterTrigger>
@@ -2459,7 +2460,9 @@ export const ipc = {
   botsSetPaused: (id: string, paused: boolean) => invoke<void>('bots_set_paused', { id, paused }),
   // Moves the soul and memory to the Trash; the home folder stays.
   botsDelete: (id: string) => invoke<void>('bots_delete', { id }),
-  botsFiles: (id: string) => invoke<Array<BotFile>>('bots_files', { id }),
+  botsFiles: (id: string) => invoke<Array<BotFile> | null>('bots_files', { id }),
+  // `from` null starts a new folder.
+  botsFolderRestore: (id: string, from: string | null) => invoke<void>('bots_folder_restore', { id, from }),
   botsReadFile: (id: string, name: string) => invoke<string>('bots_read_file', { id, name }),
   // With `base`, a file that changed on disk since it was read is refused ("… changed on disk") instead of replaced.
   botsWriteFile: (id: string, name: string, text: string, base: string | null) =>

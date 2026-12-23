@@ -13,7 +13,7 @@ import { privateNamesOf, privateSpans } from '../private'
 import { writePackage } from '../setup'
 import { SKILLS_MAX } from '../skills'
 import { starterWhenLabel } from '../starter-labels'
-import { STARTERS_MAX, isTooLongToShare, starterOf } from '../starters'
+import { STARTERS_MAX, isTooLongToShare, sharedTriggers } from '../starters'
 import { skillDescription, skillLabel } from '../templates/skills'
 import { BotAvatar } from './bot-avatar'
 import { BotField } from './bot-fields'
@@ -39,11 +39,7 @@ export const ExportBotDialog = ({ bot, onClose }: { bot: Bot; onClose: () => voi
       .botsPackage(bot.id)
       .then((found) => {
         if (!isCurrent) return
-        const own = bot.triggers.map(starterOf).filter((trigger) => trigger !== null)
-        const triggers = [
-          ...own,
-          ...found.triggers.filter((trigger) => !own.some((mine) => mine.name === trigger.name))
-        ]
+        const triggers = sharedTriggers(bot.triggers, found.triggers)
         setTriggersOff(
           triggers.flatMap((trigger, index) =>
             isTooLongToShare(trigger.prompt) || index >= STARTERS_MAX ? [index] : []
@@ -80,6 +76,7 @@ export const ExportBotDialog = ({ bot, onClose }: { bot: Bot; onClose: () => voi
   }
 
   const name = bot.name
+  const proposed = bot.triggers.flatMap((trigger) => (trigger.proposal ? [trigger.name] : [])).join(', ')
   const memory = (shared?.memory ?? []).filter((file) => file.text.trim() !== '')
   const names = privateNamesOf(bot)
   const marked = [
@@ -190,6 +187,11 @@ export const ExportBotDialog = ({ bot, onClose }: { bot: Bot; onClose: () => voi
                 ) : null}
               </BotField>
             ) : null}
+            {proposed === '' ? null : (
+              <p className='border-t border-line py-3 text-[12.5px] text-muted-foreground'>
+                <Trans>Left out because you have not approved it yet: {proposed}</Trans>
+              </p>
+            )}
             <BotField
               label={t`Memory`}
               hint={

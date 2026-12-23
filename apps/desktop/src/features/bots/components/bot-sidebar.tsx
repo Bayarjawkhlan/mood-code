@@ -1,3 +1,4 @@
+import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 import { StatusRing } from '@/components/status-ring'
@@ -15,7 +16,7 @@ import { BOT_SECTIONS } from '../constants'
 import { faceOf } from '../faces'
 import { useBots } from '../store'
 import type { BotSection } from '../types'
-import { botRing, botStatusLabel, setBotPaused, useBotNeedsYou, useBotWorking } from '../utils'
+import { botRing, botStatusLabel, setBotPaused, useBotNeedsYou, useBotWorking, useUnsavedSections } from '../utils'
 import { BotAvatar } from './bot-avatar'
 import { ChatLine } from './chat-line'
 import { WorkerLine } from './worker-line'
@@ -30,6 +31,7 @@ export const BotSidebar = ({ bot, section, now }: BotSidebarProps) => {
   const setSection = useBots((state) => state.setSection)
   const openId = useBots((state) => state.openChats[bot.id] ?? null)
   const openChat = useBots((state) => state.openChat)
+  const unsaved = useUnsavedSections(bot)
   const needsYou = useBotNeedsYou(bot.id)
   const working = useBotWorking(bot.id)
 
@@ -79,9 +81,22 @@ export const BotSidebar = ({ bot, section, now }: BotSidebarProps) => {
               {item.id === 'home' && needsYou > 0 ? (
                 <span className='font-mono text-[11px] text-warn tabular-nums'>{needsYou}</span>
               ) : null}
-              {item.id === 'access' ? (
-                <span className='font-mono text-[11px] text-muted-foreground tabular-nums'>
-                  {bot.askers.length + 1}
+              {unsaved.includes(item.id) ? (
+                <span title={t`Not saved`} className='size-1.5 rounded-full bg-warn'>
+                  <span className='sr-only'>
+                    <Trans>Not saved</Trans>
+                  </span>
+                </span>
+              ) : null}
+              {item.id === 'access' && bot.askers.length > 0 ? (
+                <span
+                  title={plural(bot.askers.length, {
+                    one: '# other person can ask',
+                    other: '# other people can ask'
+                  })}
+                  className='font-mono text-[11px] text-muted-foreground tabular-nums'
+                >
+                  {bot.askers.length}
                 </span>
               ) : null}
               {item.id === 'triggers' && bot.triggers.length > 0 ? (

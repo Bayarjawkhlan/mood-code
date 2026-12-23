@@ -408,6 +408,7 @@ pub fn run() {
             bots::bots_set_paused,
             bots::bots_delete,
             bots::bots_files,
+            bots::bots_folder_restore,
             bots::bots_read_file,
             bots::bots_write_file,
             bots::bots_skill_add,

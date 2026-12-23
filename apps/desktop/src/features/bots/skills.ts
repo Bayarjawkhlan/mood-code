@@ -1,4 +1,4 @@
-import { botHandle } from './views'
+import { botHandle } from './handles'
 
 export const SKILL_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/
 

@@ -114,6 +114,9 @@ impl Bot {
 #[serde(rename_all = "camelCase")]
 pub struct BotSettings {
     pub name: String,
+    // The name in Latin letters, which only the web view can make from another script.
+    #[serde(default)]
+    pub handle: Option<String>,
     pub instance_id: String,
     pub model: Option<String>,
     pub home_folder: String,
@@ -171,6 +174,18 @@ fn base_handle(name: &str) -> String {
     match slugify(name, HANDLE_MAX) {
         slug if slug.is_empty() => "bot".into(),
         slug => slug,
+    }
+}
+
+fn wanted_handle(handle: Option<&str>, name: &str) -> AppResult<String> {
+    match handle {
+        None => Ok(base_handle(name)),
+        Some(handle) if !handle.is_empty() && slugify(handle, HANDLE_MAX) == handle => {
+            Ok(handle.into())
+        }
+        Some(_) => Err(AppError::msg(
+            "A handle has only the letters a to z, digits and single dashes",
+        )),
     }
 }
 
@@ -373,7 +388,11 @@ impl BotStore {
         let face = face::checked(settings.face)?;
         let look_around = look_around(settings.look_around)?;
         let mut manifest = self.load()?;
-        let handle = self.free_handle(&manifest.bots, &base_handle(&name), None);
+        let handle = self.free_handle(
+            &manifest.bots,
+            &wanted_handle(settings.handle.as_deref(), &name)?,
+            None,
+        );
         let bot = Bot {
             id,
             handle,
@@ -424,7 +443,11 @@ impl BotStore {
         let handle = if one_line_name(&before.name)? == name {
             before.handle.clone()
         } else {
-            self.free_handle(&manifest.bots, &base_handle(&name), Some(id))
+            self.free_handle(
+                &manifest.bots,
+                &wanted_handle(settings.handle.as_deref(), &name)?,
+                Some(id),
+            )
         };
         let bot = Bot {
             handle,
@@ -595,8 +618,47 @@ impl BotStore {
         Ok(bot)
     }
 
-    pub fn files(&self, id: &str) -> AppResult<Vec<BotFile>> {
+    // Puts a lost folder back: `from` is where the owner found it, and without it a new one starts empty.
+    pub fn restore_folder(&self, id: &str, from: Option<&Path>) -> AppResult<Bot> {
+        let bots = self.list()?;
+        let bot = self.get(id)?;
+        let folder = self.folder(&bot);
+        if folder.exists() {
+            return Err(AppError::msg("Its folder is there again"));
+        }
+        let Some(from) = from else {
+            write_contents(&folder, &bot.name, &BotContents::default())?;
+            return Ok(bot);
+        };
+        if !from.join(SOUL).is_file() {
+            return Err(AppError::msg(format!(
+                "That folder has no {SOUL}, so it is not a bot's"
+            )));
+        }
+        let found = from.canonicalize()?;
+        if let Some(other) = bots.iter().find(|other| {
+            self.folder(other)
+                .canonicalize()
+                .is_ok_and(|path| path == found)
+        }) {
+            return Err(AppError::msg(format!(
+                "That folder belongs to {}",
+                other.name
+            )));
+        }
+        if let Some(parent) = folder.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::rename(&found, &folder)?;
+        Ok(bot)
+    }
+
+    // None when the bot's folder is gone.
+    pub fn files(&self, id: &str) -> AppResult<Option<Vec<BotFile>>> {
         let folder = self.folder(&self.get(id)?);
+        if !folder.is_dir() {
+            return Ok(None);
+        }
         let mut names = vec![SOUL.to_string(), MEMORY.to_string()];
         let mut notes: Vec<String> = std::fs::read_dir(folder.join(MEMORY_DIR))
             .map(|entries| {
@@ -615,7 +677,7 @@ impl BotStore {
                 .iter()
                 .map(|skill| contents::skill_file(skill)),
         );
-        Ok(names
+        let files = names
             .into_iter()
             .map(|name| {
                 let path = folder.join(&name);
@@ -631,7 +693,8 @@ impl BotStore {
                     name,
                 }
             })
-            .collect())
+            .collect();
+        Ok(Some(files))
     }
 
     pub fn read_file(&self, id: &str, name: &str) -> AppResult<String> {
@@ -728,7 +791,13 @@ impl BotStore {
             triggers: bot.starter_triggers.clone(),
             ..BotContents::default()
         };
-        for file in self.files(id)? {
+        let Some(files) = self.files(id)? else {
+            return Err(AppError::msg(format!(
+                "{}'s folder is gone, so there is nothing to export",
+                bot.name
+            )));
+        };
+        for file in files {
             let text = self.read_file(id, &file.name)?;
             if file.name == SOUL {
                 contents.soul = text;
@@ -838,6 +907,7 @@ mod tests {
     fn settings(name: &str) -> BotSettings {
         BotSettings {
             name: name.into(),
+            handle: None,
             instance_id: "claude:default".into(),
             model: Some("opus".into()),
             home_folder: format!("~/.mood-code/bots/{}", base_handle(name)),
@@ -973,6 +1043,69 @@ mod tests {
     }
 
     #[test]
+    fn a_handle_can_differ_from_the_name() {
+        let f = fixture();
+        let named = |name: &str, handle: &str| BotSettings {
+            handle: Some(handle.into()),
+            ..settings(name)
+        };
+        let create = |id: &str, settings| f.store.create(settings, blank(), id.into(), 1);
+        let bot = create("b1", named("Туслах", "tuslakh")).unwrap();
+        assert_eq!(
+            (bot.name.as_str(), bot.handle.as_str()),
+            ("Туслах", "tuslakh")
+        );
+        assert_eq!(
+            create("b2", named("Туслах", "tuslakh")).unwrap().handle,
+            "tuslakh-2"
+        );
+        for bad in ["", "../x", "Moss", "a--b", "-a", "бот"] {
+            assert!(create("b3", named("Moss", bad)).is_err(), "{bad}");
+        }
+        let kept = f.store.update("b1", named("Туслах", "other")).unwrap();
+        assert_eq!(kept.handle, "tuslakh");
+        let renamed = f.store.update("b1", named("Нохой", "nokhoi")).unwrap();
+        assert_eq!(renamed.handle, "nokhoi");
+    }
+
+    #[test]
+    fn a_lost_folder_is_said_and_can_come_back() {
+        let f = fixture();
+        f.store
+            .create(settings("Moss"), contents(), "b1".into(), 1)
+            .unwrap();
+        f.store
+            .create(settings("Fern"), blank(), "b2".into(), 1)
+            .unwrap();
+        let folder = f.root.join("vault/bots/moss");
+        let elsewhere = f.root.join("elsewhere");
+        assert!(f.store.restore_folder("b1", None).is_err());
+        std::fs::rename(&folder, &elsewhere).unwrap();
+
+        assert!(f.store.files("b1").unwrap().is_none());
+        assert!(f.store.contents("b1").is_err());
+        assert!(!folder.exists());
+
+        std::fs::create_dir(f.root.join("photos")).unwrap();
+        for wrong in ["photos", "nowhere", "vault/bots/fern"] {
+            let from = f.root.join(wrong);
+            assert!(
+                f.store.restore_folder("b1", Some(&from)).is_err(),
+                "{wrong}"
+            );
+        }
+        assert!(f.root.join("vault/bots/fern/SOUL.md").is_file());
+
+        f.store.restore_folder("b1", Some(&elsewhere)).unwrap();
+        assert_eq!(f.store.read_file("b1", SOUL).unwrap(), contents().soul);
+        assert!(!elsewhere.exists());
+
+        std::fs::remove_dir_all(&folder).unwrap();
+        f.store.restore_folder("b1", None).unwrap();
+        assert_eq!(f.store.read_file("b1", SOUL).unwrap(), "# Moss\n\n");
+    }
+
+    #[test]
     fn delete_discards_the_folder_then_the_entry() {
         let f = fixture();
         f.store
@@ -1015,7 +1148,7 @@ mod tests {
         f.store
             .write_file("b1", "memory/cors.md", "# Notes on cors\n", None, 101)
             .unwrap();
-        let files = f.store.files("b1").unwrap();
+        let files = f.store.files("b1").unwrap().unwrap();
         let names: Vec<&str> = files.iter().map(|file| file.name.as_str()).collect();
         assert_eq!(
             names,

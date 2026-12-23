@@ -19,11 +19,13 @@ import { connectorState } from '../connectors'
 import {
   DEFAULT_OTHERS_ACCESS,
   DEFAULT_OWNER_ACCESS,
+  HANDLE_MAX_CHARS,
   IDENTITY_MAX_CHARS,
   NAME_MAX_CHARS,
   NEW_LOOK_AROUND
 } from '../constants'
 import { faceFromName } from '../faces'
+import { freeHandle, isHandle } from '../handles'
 import { createAndGreet, useConnectorFacts } from '../setup'
 import { soulText } from '../soul'
 import { starterWhenLabel } from '../starter-labels'
@@ -33,7 +35,7 @@ import { CONNECTORS } from '../templates/constants'
 import { skillDescription, skillLabel, templateSkill } from '../templates/skills'
 import type { BotTemplate, CreateSource } from '../types'
 import { openBot } from '../utils'
-import { defaultHomeFolder, freeHandle } from '../views'
+import { defaultHomeFolder } from '../views'
 import { BotField, BotProjects } from './bot-fields'
 import { DialogActions, DialogBody, DialogFrame } from './dialog-frame'
 import { FacePicker } from './face-picker'
@@ -88,6 +90,7 @@ export const CreateBotDialog = ({ source, onClose }: CreateBotDialogProps) => {
   const [start] = useState(() => startOf(source))
   const { template, contents } = start
   const [name, setName] = useState(start.name)
+  const [ownHandle, setOwnHandle] = useState<string | null>(null)
   const [face, setFace] = useState(start.face)
   const [purpose, setPurpose] = useState(() => (template ? translate(template.purpose) : ''))
   const [watches, setWatches] = useState(() => (template ? translate(template.watches) : ''))
@@ -108,10 +111,15 @@ export const CreateBotDialog = ({ source, onClose }: CreateBotDialogProps) => {
 
   const isPackage = source.kind === 'package'
   const shownFace = face ?? faceFromName(name)
-  const handle = freeHandle(
-    name,
-    bots.map((bot) => bot.handle)
-  )
+  const taken = bots.map((bot) => bot.handle)
+  const handle = ownHandle ?? freeHandle(name, taken)
+  const handleOwner = bots.find((bot) => bot.handle === handle)?.name
+  const handleProblem =
+    handleOwner === undefined
+      ? isHandle(handle)
+        ? null
+        : t`Use the letters a to z, digits and single dashes between them.`
+      : t`${handleOwner} has it already.`
 
   const handleBack = () =>
     setDialog(
@@ -120,11 +128,12 @@ export const CreateBotDialog = ({ source, onClose }: CreateBotDialogProps) => {
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
-    if (name.trim() === '' || isCreating) return
+    if (name.trim() === '' || handleProblem !== null || isCreating) return
     setIsCreating(true)
     const bot = await createAndGreet(
       {
         name: name.trim(),
+        handle,
         instanceId: choice.instanceId,
         model: choice.model,
         homeFolder: defaultHomeFolder(handle),
@@ -184,8 +193,27 @@ export const CreateBotDialog = ({ source, onClose }: CreateBotDialogProps) => {
                 autoComplete='off'
                 className='h-8 max-w-72 md:text-[13px]'
               />
-              <p className='text-[12px] text-muted-foreground'>
-                <Trans>People mention it as @{handle}.</Trans>
+              <div className='flex items-center gap-1.5 text-[12px] text-muted-foreground'>
+                <label htmlFor='bot-handle'>
+                  <Trans>People mention it as</Trans>
+                </label>
+                <span className='flex h-7 items-center input-field pl-2 font-mono'>
+                  @
+                  <input
+                    id='bot-handle'
+                    value={handle}
+                    maxLength={HANDLE_MAX_CHARS}
+                    onChange={(event) => setOwnHandle(event.target.value.toLowerCase())}
+                    aria-invalid={handleProblem !== null}
+                    aria-describedby='bot-handle-problem'
+                    spellCheck={false}
+                    autoComplete='off'
+                    className='h-full w-44 bg-transparent pr-2 text-foreground outline-none'
+                  />
+                </span>
+              </div>
+              <p id='bot-handle-problem' role='status' className='text-[12px] text-warn empty:hidden'>
+                {handleProblem}
               </p>
             </div>
           </div>
@@ -338,7 +366,7 @@ export const CreateBotDialog = ({ source, onClose }: CreateBotDialogProps) => {
           <Button type='button' variant='secondary' onClick={onClose}>
             <Trans>Cancel</Trans>
           </Button>
-          <Button type='submit' disabled={isCreating || name.trim() === ''}>
+          <Button type='submit' disabled={isCreating || name.trim() === '' || handleProblem !== null}>
             <Trans>Create bot</Trans>
           </Button>
         </DialogActions>

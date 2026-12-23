@@ -2,7 +2,8 @@ import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { parseRequest, worksForOf } from '@/features/bots/caps'
 import { BOT_SOURCE_IDS } from '@/features/bots/constants'
-import { botsSnapshot, hydrateBots, useBots } from '@/features/bots/store'
+import { hydrateBots } from '@/features/bots/hydrate'
+import { PERSISTED_BOTS_KEYS, botsSnapshot, useBots } from '@/features/bots/store'
 import { isGrantableDir } from '@/features/composer/utils'
 import { revealInFinder } from '@/features/files/utils'
 import { PERSISTED_JOB_KEYS, hydrateJobs, jobsSnapshot, useJobs } from '@/features/jobs/store'
@@ -965,7 +966,7 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
     if (PERSISTED_SCHEDULE_KEYS.some((key) => state[key] !== previous[key])) save()
   })
   useBots.subscribe((state, previous) => {
-    if (state.runs !== previous.runs) save()
+    if (PERSISTED_BOTS_KEYS.some((key) => state[key] !== previous[key])) save()
   })
   useJobs.subscribe((state, previous) => {
     if (PERSISTED_JOB_KEYS.some((key) => state[key] !== previous[key])) save()

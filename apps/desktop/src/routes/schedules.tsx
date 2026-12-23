@@ -12,9 +12,11 @@ import { ImportDialog } from '@/features/schedules/components/import-dialog'
 import { SchedulePanel } from '@/features/schedules/components/schedule-panel'
 import { SchedulesHeader } from '@/features/schedules/components/schedules-header'
 import { SchedulesSidebar } from '@/features/schedules/components/schedules-sidebar'
+import { MIN_RUN_CARD_WIDTH } from '@/features/schedules/constants'
 import { useSchedules } from '@/features/schedules/store'
 import { RememberedPanel } from '@/features/shell/components/remembered-panel'
 import { useLayout } from '@/features/shell/store'
+import { useNarrow } from '@/hooks/use-narrow'
 import { ClockIcon } from 'lucide-react'
 
 export const Route = createFileRoute('/schedules')({ component: Page })
@@ -30,12 +32,16 @@ function Page() {
   const update = useSchedules((state) => state.update)
   const setSidebarWidth = useLayout((state) => state.setSidebarWidth)
 
+  const sidebarWidth = useLayout((state) => state.sidebarWidth)
+
   const sidebarRef = usePanelRef()
   const [isImporting, setIsImporting] = useState(false)
+  const [pageRef, isNarrow] = useNarrow(sidebarWidth + MIN_RUN_CARD_WIDTH + 1)
 
   const schedule = schedules.find((candidate) => candidate.id === view.scheduleId) ?? schedules[0] ?? null
   const scheduleId = schedule?.id ?? null
   const unread = schedule?.unread ?? false
+  const isRunOpen = schedule !== null && schedule.history.some((run) => run.id === view.runId)
   const isElsewhere = editor !== null || isGalleryOpen || isHistoryOpen
 
   // Opening one closes the other pages, so it waits until they are gone.
@@ -63,15 +69,19 @@ function Page() {
   if (isHistoryOpen) return <HistoryPage />
 
   return (
-    <div className='flex h-full min-w-0 flex-col bg-background'>
+    <div ref={pageRef} className='flex h-full min-w-0 flex-col bg-background'>
       <SchedulesHeader onImportTasks={() => setIsImporting(true)} />
       <ResizablePanelGroup orientation='horizontal' className='min-h-0 flex-1' onLayoutChanged={handleLayoutChanged}>
-        <RememberedPanel id='sidebar' sizeKey='sidebarWidth' panelRef={sidebarRef} minSize={220} maxSize={480}>
-          <div className='flex h-full flex-col border-r border-line bg-background'>
-            <SchedulesSidebar openScheduleId={scheduleId} />
-          </div>
-        </RememberedPanel>
-        <ResizableHandle />
+        {isRunOpen && isNarrow ? null : (
+          <>
+            <RememberedPanel id='sidebar' sizeKey='sidebarWidth' panelRef={sidebarRef} minSize={220} maxSize={480}>
+              <div className='flex h-full flex-col border-r border-line bg-background'>
+                <SchedulesSidebar openScheduleId={scheduleId} />
+              </div>
+            </RememberedPanel>
+            <ResizableHandle />
+          </>
+        )}
         <ResizablePanel id='schedules' minSize={360}>
           <div className='flex h-full min-w-0 flex-col bg-background'>
             <div className='min-h-0 flex-1'>

@@ -56,7 +56,7 @@ export const HistoryPage = () => {
           value={outcome}
           options={OUTCOME_FILTERS.map((filter) => ({ value: filter.id, label: translate(filter.label) }))}
           onChange={setOutcome}
-          className='w-48'
+          className='w-44'
         />
         <OptionSelect
           label={t`Time`}
@@ -69,11 +69,14 @@ export const HistoryPage = () => {
             }))
           ]}
           onChange={(value) => setDays(value === ANY_TIME ? null : Number(value))}
-          className='w-40'
+          className='w-36'
         />
       </PageHeader>
-      <div className='flex min-h-0 flex-1'>
-        <nav aria-label={t`Automations`} className='w-72 shrink-0 overflow-y-auto border-r border-line'>
+      <div className='@container/history flex min-h-0 flex-1'>
+        <nav
+          aria-label={t`Automations`}
+          className='w-52 shrink-0 overflow-y-auto border-r border-line @4xl/history:w-72'
+        >
           <p className='px-5 pt-4 pb-2 label'>
             <Plural value={STATS_DAYS} one='Last # day' other='Last # days' />
           </p>

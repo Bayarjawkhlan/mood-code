@@ -65,6 +65,7 @@ export const ScheduleCard = ({ schedule, isOpen }: ScheduleCardProps) => {
       <button
         type='button'
         aria-current={isOpen ? 'true' : undefined}
+        data-focus-home={isOpen ? '' : undefined}
         aria-label={schedule.unread ? t`${name}, ${status}, new run` : t`${name}, ${status}`}
         onClick={() => openSchedule(schedule.id)}
         className='absolute inset-0 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset'
@@ -133,9 +134,11 @@ export const ScheduleCard = ({ schedule, isOpen }: ScheduleCardProps) => {
         </DropdownMenu>
       </div>
       {schedule.problem ? (
-        <p className='pointer-events-none line-clamp-2 pl-6 text-[12.5px] text-bad'>{schedule.problem}</p>
+        <p className='pointer-events-none line-clamp-2 pl-6 text-[12.5px] wrap-anywhere text-bad'>{schedule.problem}</p>
       ) : schedule.description ? (
-        <p className='pointer-events-none line-clamp-2 pl-6 text-[12.5px] text-fg2'>{schedule.description}</p>
+        <p className='pointer-events-none line-clamp-2 pl-6 text-[12.5px] wrap-anywhere text-fg2'>
+          {schedule.description}
+        </p>
       ) : null}
       <span className='pointer-events-none flex items-center gap-2 pl-6'>
         <span

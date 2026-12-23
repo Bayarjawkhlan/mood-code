@@ -65,17 +65,17 @@ describe('draftDetails', () => {
     const risky = { ...base, choice: { ...base.choice, access: 'full' as const } }
     const details = draftDetails(risky, () => true, [])
     expect(details.map((detail) => detail.label)).toEqual([
+      'Instructions',
       'Starts',
       'Where',
-      'Access',
-      'Runs first, without asking',
       'Tries after a failure',
       'Time limit',
       'Name',
-      'Instructions'
+      'Access',
+      'Runs first, without asking'
     ])
     expect(details.filter((detail) => detail.isRisky).map((detail) => detail.text)).toEqual(['Full access', 'true'])
-    expect(details.at(-1)).toEqual({ label: 'Instructions', text: 'Check it.', isExact: true })
+    expect(details[0]).toEqual({ label: 'Instructions', text: 'Check it.', isExact: true, isLong: true })
   })
 
   it('shows what an update changes, and always the access and the check that will run', () => {

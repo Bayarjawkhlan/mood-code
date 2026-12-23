@@ -9,7 +9,7 @@ import { useWorkspace } from '@/features/workspace/store'
 import { setThreadUnread } from '@/features/workspace/utils'
 import { formatDateTime, useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { RotateCwIcon, SquareIcon, XIcon } from 'lucide-react'
+import { ArrowLeftIcon, RotateCwIcon, SquareIcon, XIcon } from 'lucide-react'
 import { runStatusLabel } from '../labels'
 import { runAgain, stopRun } from '../runs'
 import { useSchedules } from '../store'
@@ -17,9 +17,10 @@ import type { ScheduleRun } from '../types'
 import { RunRecord } from './run-record'
 import { RunStatusIcon } from './run-status-icon'
 
-type RunCardProps = { scheduleId: string; run: ScheduleRun; onClose: () => void }
+// Alone, it stands in place of its automation instead of beside it.
+type RunCardProps = { scheduleId: string; run: ScheduleRun; isAlone: boolean; onClose: () => void }
 
-export const RunCard = ({ scheduleId, run, onClose }: RunCardProps) => {
+export const RunCard = ({ scheduleId, run, isAlone, onClose }: RunCardProps) => {
   const { t } = useLingui()
   const threadId = run.threadId ?? ''
   const setShownRunThread = useSchedules((state) => state.setShownRunThread)
@@ -43,12 +44,20 @@ export const RunCard = ({ scheduleId, run, onClose }: RunCardProps) => {
     <section aria-label={t`Automation run from ${when}`} className='flex h-full min-w-0 flex-col'>
       <header
         className={cn(
-          'flex min-h-14 shrink-0 items-center gap-2.5 border-b border-line pr-3 pl-5',
+          'flex min-h-14 shrink-0 items-center gap-2.5 border-b border-line pr-3',
+          isAlone ? 'pl-3' : 'pl-5',
           needsYou && run.status === 'running' && 'bg-warn/8'
         )}
       >
+        {isAlone ? (
+          <button type='button' aria-label={t`Back to the automation`} onClick={onClose} className='icon-action'>
+            <ArrowLeftIcon />
+          </button>
+        ) : null}
         <RunStatusIcon run={run} needsYou={needsYou} />
-        <h2 className='min-w-0 truncate text-[14px] font-medium text-foreground'>{runStatusLabel(run, needsYou)}</h2>
+        <h2 className='max-w-[70%] shrink-0 truncate text-[14px] font-medium text-foreground'>
+          {runStatusLabel(run, needsYou)}
+        </h2>
         <span className='min-w-0 flex-1 truncate font-mono text-[11.5px] text-muted-foreground'>{when}</span>
         {isGoing ? (
           <Button size='sm' variant='ghost' onClick={() => stopRun(scheduleId, run.id)}>
@@ -61,11 +70,13 @@ export const RunCard = ({ scheduleId, run, onClose }: RunCardProps) => {
             <Trans>Run again</Trans>
           </Button>
         )}
-        <IconTooltip label={t`Close the run`}>
-          <button type='button' aria-label={t`Close the run`} onClick={onClose} className='icon-action'>
-            <XIcon />
-          </button>
-        </IconTooltip>
+        {isAlone ? null : (
+          <IconTooltip label={t`Close the run`}>
+            <button type='button' aria-label={t`Close the run`} onClick={onClose} className='icon-action'>
+              <XIcon />
+            </button>
+          </IconTooltip>
+        )}
       </header>
       <RunRecord run={run} />
       <div className='min-h-0 flex-1'>

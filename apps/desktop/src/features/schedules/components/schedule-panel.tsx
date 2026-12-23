@@ -15,6 +15,7 @@ import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/componen
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { useNarrow } from '@/hooks/use-narrow'
 import { useTranslate } from '@/lib/i18n'
 import { CopyIcon, EllipsisIcon, FileUpIcon, PencilIcon, PlayIcon, Trash2Icon } from 'lucide-react'
 import { MIN_RUN_CARD_WIDTH, MIN_SCHEDULE_CARD_WIDTH, SCHEDULE_TABS } from '../constants'
@@ -37,10 +38,17 @@ export const SchedulePanel = ({ schedule, view }: SchedulePanelProps) => {
   const openSchedule = useSchedules((state) => state.openSchedule)
 
   const [isDeleting, setIsDeleting] = useState(false)
+  const [lastRunId, setLastRunId] = useState<string | null>(null)
+  const [ref, isNarrow] = useNarrow(MIN_SCHEDULE_CARD_WIDTH + MIN_RUN_CARD_WIDTH)
 
   const handleDuplicate = async () => {
     const copy = await duplicateSchedule(schedule.id)
     if (copy) openSchedule(copy.id)
+  }
+
+  const handleCloseRun = () => {
+    setLastRunId(view.runId)
+    openRun(null)
   }
 
   const tab = view.scheduleId === schedule.id ? view.tab : 'detail'
@@ -49,15 +57,20 @@ export const SchedulePanel = ({ schedule, view }: SchedulePanelProps) => {
       ? (schedule.history.find((run) => run.id === view.runId) ?? null)
       : null
   const scheduleCard = (
-    <div className='flex h-full min-w-0 flex-col'>
-      <header className='flex min-h-14 shrink-0 items-center gap-2 pr-3 pl-7'>
-        <h1 className='min-w-0 flex-1 truncate text-[17px] font-semibold text-foreground'>{schedule.name}</h1>
+    <div className='@container flex h-full min-w-0 flex-col'>
+      <header className='flex min-h-14 shrink-0 flex-wrap items-center gap-x-2 gap-y-1.5 py-2.5 pr-3 pl-7'>
+        <h1
+          title={schedule.name}
+          className='min-w-0 flex-1 basis-full truncate text-[17px] font-semibold text-foreground @lg:basis-0'
+        >
+          {schedule.name}
+        </h1>
         <Switch
           checked={schedule.enabled}
           onCheckedChange={(checked) => setScheduleEnabled(schedule.id, checked)}
           aria-label={schedule.enabled ? t`Active` : t`Paused`}
         />
-        <span className='w-12 text-[13px] text-fg2'>
+        <span className='min-w-12 flex-1 text-[13px] text-fg2 @lg:flex-none'>
           {schedule.enabled ? <Trans>Active</Trans> : <Trans>Paused</Trans>}
         </span>
         <Button size='sm' onClick={() => runNow(schedule.id)}>
@@ -122,23 +135,31 @@ export const SchedulePanel = ({ schedule, view }: SchedulePanelProps) => {
           <ScheduleDetail schedule={schedule} onEdit={() => void openScheduleEditor(schedule.id)} />
         </TabsContent>
         <TabsContent value='history' className='min-h-0 flex-1 overflow-y-auto'>
-          <ScheduleHistory schedule={schedule} openRunId={openRunEntry?.id ?? null} onOpen={openRun} />
+          <ScheduleHistory
+            schedule={schedule}
+            openRunId={openRunEntry?.id ?? null}
+            lastRunId={lastRunId}
+            onOpen={openRun}
+          />
         </TabsContent>
       </Tabs>
       <DeleteScheduleDialog schedule={schedule} open={isDeleting} onOpenChange={setIsDeleting} />
     </div>
   )
 
+  const runCard = openRunEntry ? (
+    <RunCard
+      key={openRunEntry.id}
+      scheduleId={schedule.id}
+      run={openRunEntry}
+      isAlone={isNarrow}
+      onClose={handleCloseRun}
+    />
+  ) : null
   return (
-    <RunSplit
-      side={
-        openRunEntry ? (
-          <RunCard key={openRunEntry.id} scheduleId={schedule.id} run={openRunEntry} onClose={() => openRun(null)} />
-        ) : null
-      }
-    >
-      {scheduleCard}
-    </RunSplit>
+    <div ref={ref} className='h-full min-w-0'>
+      {runCard && isNarrow ? runCard : <RunSplit side={runCard}>{scheduleCard}</RunSplit>}
+    </div>
   )
 }
 

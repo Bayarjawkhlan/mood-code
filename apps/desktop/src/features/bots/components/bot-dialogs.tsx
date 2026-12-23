@@ -22,7 +22,7 @@ export const BotDialogs = () => {
     case 'import':
       return <ImportBotDialog onClose={handleClose} />
     case 'review':
-      return <ReviewBotDialog found={dialog.found} onClose={handleClose} />
+      return <ReviewBotDialog found={dialog.found} from={dialog.from} onClose={handleClose} />
     case 'export': {
       const bot = bots.find((item) => item.id === dialog.botId)
       return bot ? <ExportBotDialog bot={bot} onClose={handleClose} /> : null

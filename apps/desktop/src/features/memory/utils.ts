@@ -2,6 +2,7 @@ import { plural, t } from '@lingui/core/macro'
 import { open } from '@tauri-apps/plugin-dialog'
 import type { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
+import { mayBecomeNotes } from '@/features/bots/caps'
 import { useProviders } from '@/features/models/store'
 import { refOf } from '@/features/models/utils'
 import { openPage } from '@/features/shell/utils'
@@ -131,7 +132,7 @@ const curateThread = async (thread: Thread, now: number) => {
 const isDue = (thread: Thread, now: number) => {
   const endedAt = thread.lastTurnEndedAt
   if (endedAt === null || thread.turnStartedAt !== null || !isMemoryOn(thread)) return false
-  if (!thread.items.some((item) => item.kind === 'user')) return false
+  if (!thread.items.some((item) => item.kind === 'user') || !mayBecomeNotes(thread)) return false
   const checkedAt = useMemory.getState().checkedAt[thread.id]
   if (checkedAt === undefined ? now - endedAt > CURATOR_MAX_AGE_MS : checkedAt >= endedAt) return false
   return thread.settledAt !== null || now - endedAt >= CURATOR_IDLE_MS

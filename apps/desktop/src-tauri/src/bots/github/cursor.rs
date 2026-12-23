@@ -39,6 +39,7 @@ pub struct Activity {
 #[serde(rename_all = "camelCase")]
 pub enum AskerRole {
     Owner,
+    OwnEvent,
     Asker,
 }
 
@@ -66,11 +67,23 @@ pub struct ChannelRequest {
     pub url: String,
     // The person's own words, clipped, for the chat; the agent gets `prompt`.
     pub text: Option<String>,
+    #[serde(default)]
+    pub title: Option<String>,
     pub prompt: String,
     // Whether the bot's answer is posted back as a comment.
     pub reply: bool,
     pub received_at: i64,
     pub state: RequestState,
+    #[serde(default)]
+    pub test: Option<TestEvent>,
+}
+
+// What a test run of a trigger was filled with.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum TestEvent {
+    Real,
+    Sample,
 }
 
 #[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
@@ -120,7 +133,7 @@ impl ChannelFile {
         self.bots.entry(bot_id.to_string()).or_default()
     }
 
-    // Repositories no longer watched lose their cursor, so watching one again starts from then, not from the gap.
+    // Repositories no longer known lose their cursor, so adding one again starts from then, not from the gap.
     pub fn keep(&mut self, watched: &BTreeMap<String, Vec<String>>) {
         self.bots.retain(|bot_id, _| watched.contains_key(bot_id));
         for (bot_id, channels) in &mut self.bots {
@@ -149,25 +162,44 @@ impl ChannelFile {
         }
     }
 
-    pub fn take_queued(&mut self) -> Vec<ChannelRequest> {
+    // Requests stay queued until the page says it saved what it made of them, so quitting in between loses none.
+    pub fn queued(&self) -> Vec<ChannelRequest> {
         self.requests
-            .iter_mut()
+            .iter()
             .filter(|request| request.state == RequestState::Queued)
-            .map(|request| {
-                request.state = RequestState::Delivered;
-                request.clone()
-            })
+            .cloned()
             .collect()
     }
 
-    // Only a delivered request that asks for a reply gets one, once.
+    pub fn delivered(&mut self, ids: &[String]) {
+        for request in &mut self.requests {
+            if request.state == RequestState::Queued && ids.contains(&request.id) {
+                request.state = RequestState::Delivered;
+            }
+        }
+    }
+
+    pub fn unanswered(&self, id: &str) -> Option<&ChannelRequest> {
+        self.requests.iter().find(|request| {
+            request.id == id
+                && matches!(
+                    request.state,
+                    RequestState::Queued | RequestState::Delivered
+                )
+        })
+    }
+
+    // A request gets one reply. It can end before the page has said it was delivered.
     pub fn claim_reply(&mut self, id: &str, answered: bool) -> AppResult<Option<ChannelRequest>> {
         let request = self
             .requests
             .iter_mut()
             .find(|request| request.id == id)
             .ok_or_else(|| AppError::msg("That request is no longer known"))?;
-        if request.state != RequestState::Delivered {
+        if !matches!(
+            request.state,
+            RequestState::Queued | RequestState::Delivered
+        ) {
             return Ok(None);
         }
         request.state = if answered && request.reply {
@@ -204,6 +236,8 @@ mod tests {
             reply: true,
             received_at: 1,
             state,
+            title: None,
+            test: None,
         }
     }
 
@@ -239,12 +273,29 @@ mod tests {
     }
 
     #[test]
-    fn requests_are_taken_once_and_replied_to_once() {
+    fn a_request_taken_but_not_sent_before_a_quit_is_there_at_the_next_launch() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = file_path(dir.path());
         let mut file = ChannelFile::default();
         file.push_request(request("r1", RequestState::Queued));
-        assert_eq!(file.take_queued().len(), 1);
-        assert!(file.take_queued().is_empty());
+        file.push_request(request("r2", RequestState::Queued));
+        assert_eq!(file.queued().len(), 2);
+        file.delivered(&["r1".to_string()]);
+        file.save(&path).unwrap();
+        let mut again = ChannelFile::load(&path);
+        let left: Vec<String> = again.queued().into_iter().map(|r| r.id).collect();
+        assert_eq!(left, vec!["r2"]);
+        again.delivered(&left);
+        assert!(again.queued().is_empty());
+    }
+
+    #[test]
+    fn requests_are_replied_to_once() {
+        let mut file = ChannelFile::default();
+        file.push_request(request("r1", RequestState::Queued));
+        assert!(file.unanswered("r1").is_some());
         assert!(file.claim_reply("r1", true).unwrap().is_some());
+        assert!(file.unanswered("r1").is_none());
         assert_eq!(file.requests[0].state, RequestState::Answered);
         assert!(file.claim_reply("r1", true).unwrap().is_none());
         assert!(file.claim_reply("nope", true).is_err());

@@ -11,6 +11,7 @@ starts a new one from the same files.
 | `trim-spaces` | A formatter that runs with Node.js |
 | `todo-server` | A small language server |
 | `review-prompts` | A prompt, commands and a shortcut |
+| `release-helper` | A bot template and an automation template |
 
 A plugin asks for as little as it needs. Its programs get arguments and input from a tool only with `allowArgs` and
 `allowStdin`, links are asked about every time, and `workspace:write` does not cover files that other tools run or follow

@@ -1,5 +1,8 @@
 import type { UserTheme } from '@/features/themes/types'
 import type {
+  AutomationWhen,
+  PluginAutomationItem,
+  PluginBotItem,
   PluginCommand,
   PluginFileItem,
   PluginManifest,
@@ -74,6 +77,41 @@ export type PluginPrompt = { pluginId: string; pluginName: string; prompt: Plugi
 export const prompts = collect(
   (contributes) => contributes.prompts,
   (plugin, prompt): PluginPrompt => ({ pluginId: plugin.id, pluginName: plugin.name, prompt })
+)
+
+export type PluginBot = { key: string; pluginId: string; pluginName: string; template: PluginBotItem }
+
+export const botTemplates = collect(
+  (contributes) => contributes.botTemplates,
+  (plugin, template): PluginBot => ({
+    key: `${plugin.id}/${template.id}`,
+    pluginId: plugin.id,
+    pluginName: plugin.name,
+    template
+  })
+)
+
+export type PluginAutomation = {
+  key: string
+  pluginId: string
+  pluginName: string
+  // Another value means its instructions may have changed.
+  revision: string
+  template: PluginAutomationItem
+  // Without a repository: the one who uses the template picks it.
+  when: AutomationWhen
+}
+
+export const automationTemplates = collect(
+  (contributes) => contributes.automationTemplates,
+  (plugin, template): PluginAutomation => ({
+    key: `${plugin.id}/${template.id}`,
+    pluginId: plugin.id,
+    pluginName: plugin.name,
+    revision: plugin.revision,
+    template,
+    when: template.when.type === 'github' ? { ...template.when, repos: [], filters: [] } : template.when
+  })
 )
 
 export type PluginStatus = { key: string; pluginId: string; pluginName: string; item: PluginStatusItem }

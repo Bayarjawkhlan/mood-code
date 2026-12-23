@@ -161,7 +161,9 @@ export const parsePrompt = (value: unknown): Prompt | null => {
   if (images.length !== value.images.length) return null
   return {
     text: value.text,
-    images: images.map(({ name, mediaType, dataBase64 }) => ({ name, mediaType, dataBase64 }))
+    images: images.map(({ name, mediaType, dataBase64 }) => ({ name, mediaType, dataBase64 })),
+    // Only the owner's own devices are paired.
+    by: 'owner'
   }
 }
 

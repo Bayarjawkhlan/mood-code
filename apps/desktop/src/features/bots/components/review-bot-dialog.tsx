@@ -8,11 +8,14 @@ import { faceFromName } from '../faces'
 import { countHidden } from '../hidden'
 import { starterWhenLabel } from '../starter-labels'
 import { useBots } from '../store'
+import type { PackageFrom } from '../types'
 import { BotAvatar } from './bot-avatar'
 import { DialogActions, DialogBody, DialogFrame } from './dialog-frame'
 import { ReviewText } from './review-text'
 
-export const ReviewBotDialog = ({ found, onClose }: { found: FoundPackage; onClose: () => void }) => {
+type ReviewBotDialogProps = { found: FoundPackage; from: PackageFrom; onClose: () => void }
+
+export const ReviewBotDialog = ({ found, from, onClose }: ReviewBotDialogProps) => {
   const { t } = useLingui()
   useDateFormat()
 
@@ -30,7 +33,7 @@ export const ReviewBotDialog = ({ found, onClose }: { found: FoundPackage; onClo
     <DialogFrame
       title={t`Review ${name}`}
       description={t`This is everything in the file.`}
-      onBack={() => setDialog({ kind: 'import' })}
+      onBack={() => setDialog({ kind: from })}
       onClose={onClose}
     >
       <DialogBody>
@@ -39,7 +42,7 @@ export const ReviewBotDialog = ({ found, onClose }: { found: FoundPackage; onClo
           <div className='flex min-w-0 flex-col gap-0.5'>
             <p className='text-[15px] font-medium wrap-anywhere'>{name}</p>
             <p className='text-[12.5px] wrap-anywhere text-muted-foreground'>
-              <Trans>From {source}</Trans>
+              {from === 'gallery' ? <Trans>From the plugin {source}</Trans> : <Trans>From {source}</Trans>}
             </p>
           </div>
         </div>
@@ -86,7 +89,7 @@ export const ReviewBotDialog = ({ found, onClose }: { found: FoundPackage; onClo
         <Button type='button' variant='secondary' onClick={onClose}>
           <Trans>Cancel</Trans>
         </Button>
-        <Button type='button' onClick={() => setDialog({ kind: 'create', source: { kind: 'package', found } })}>
+        <Button type='button' onClick={() => setDialog({ kind: 'create', source: { kind: 'package', found, from } })}>
           <Trans>Continue</Trans>
         </Button>
       </DialogActions>

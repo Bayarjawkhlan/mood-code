@@ -1,29 +1,39 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
+import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { repoFromInput } from '@/features/bots/views'
 import { useTranslate } from '@/lib/i18n'
-import type { AutomationWhen, EventFilter } from '@/lib/ipc'
+import type { EventFilter, GithubEvent } from '@/lib/ipc'
 import { PlusIcon, XIcon } from 'lucide-react'
-import { AUTOMATION_EVENTS, FILTER_FIELDS, FILTER_OPS, MAX_FILTERS, MAX_REPOS } from '../constants'
+import { FILTER_FIELDS, FILTER_OPS, MAX_FILTERS, MAX_REPOS } from '../constants'
 import { useSchedules } from '../store'
 import { EditorField } from './editor-layout'
 import { OptionSelect } from './option-select'
 
-type GithubWhen = Extract<AutomationWhen, { type: 'github' }>
+type GithubWhen<E> = { type: 'github'; event: E; repos: Array<string>; filters: Array<EventFilter> }
 
 const NEW_FILTER: EventFilter = { field: 'title', op: 'contains', value: '' }
 
 const DRAFT_VALUES = ['true', 'false'] as const
 
-type GithubFieldsProps = {
-  when: GithubWhen
+type GithubFieldsProps<E extends GithubEvent> = {
+  when: GithubWhen<E>
+  events: ReadonlyArray<{ value: E; label: string }>
   suggested: ReadonlyArray<string>
-  onChange: (when: GithubWhen) => void
+  // Replaces the line on how often GitHub is checked.
+  hint?: ReactNode
+  onChange: (when: GithubWhen<E>) => void
 }
 
-export const GithubFields = ({ when, suggested, onChange }: GithubFieldsProps) => {
+export const GithubFields = <E extends GithubEvent>({
+  when,
+  events,
+  suggested,
+  hint,
+  onChange
+}: GithubFieldsProps<E>) => {
   const { t } = useLingui()
   const translate = useTranslate()
   const github = useSchedules((state) => state.status?.github)
@@ -56,7 +66,7 @@ export const GithubFields = ({ when, suggested, onChange }: GithubFieldsProps) =
         <OptionSelect
           label={t`Event`}
           value={when.event}
-          options={AUTOMATION_EVENTS.map((event) => ({ value: event.id, label: translate(event.label) }))}
+          options={events}
           onChange={(event) => onChange({ ...when, event })}
           className='w-72'
         />
@@ -64,11 +74,12 @@ export const GithubFields = ({ when, suggested, onChange }: GithubFieldsProps) =
       <EditorField
         label={t`Repositories`}
         hint={
-          when.event === 'reviewRequested' ? (
+          hint ??
+          (when.event === 'reviewRequested' ? (
             <Trans>Starts it when someone asks you, the account gh is signed in to, for a review.</Trans>
           ) : (
             <Trans>Checked every minute with gh while this Mac is awake, and up to 24 hours back after a break.</Trans>
-          )
+          ))
         }
       >
         <div className='flex flex-wrap items-center gap-1.5'>

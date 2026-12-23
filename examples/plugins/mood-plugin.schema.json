@@ -429,6 +429,236 @@
               }
             }
           }
+        },
+        "botTemplates": {
+          "type": "array",
+          "description": "Bots people can start from. Each is a file like the one Export writes.",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "description", "path"],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "title": {
+                "$ref": "#/$defs/title"
+              },
+              "description": {
+                "type": "string",
+                "description": "One line for the gallery.",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "path": {
+                "$ref": "#/$defs/path"
+              }
+            }
+          }
+        },
+        "automationTemplates": {
+          "type": "array",
+          "description": "Automations people can start from. They pick the project, the agent and its access.",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "description", "when", "workspace", "path"],
+            "properties": {
+              "id": {
+                "$ref": "#/$defs/id"
+              },
+              "title": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 60
+              },
+              "description": {
+                "type": "string",
+                "description": "One line for the gallery.",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "when": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "At set times.",
+                    "required": ["type", "repeat"],
+                    "properties": {
+                      "type": {
+                        "const": "schedule"
+                      },
+                      "repeat": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "description": "Every so many minutes.",
+                            "required": ["type", "every"],
+                            "properties": {
+                              "type": {
+                                "const": "minutes"
+                              },
+                              "every": {
+                                "type": "integer",
+                                "minimum": 5,
+                                "maximum": 1440
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "description": "Every hour.",
+                            "required": ["type", "minute"],
+                            "properties": {
+                              "type": {
+                                "const": "hourly"
+                              },
+                              "minute": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 59
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "description": "Every day, or Monday to Friday.",
+                            "required": ["type", "hour", "minute"],
+                            "properties": {
+                              "type": {
+                                "enum": ["daily", "weekdays"]
+                              },
+                              "hour": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 23
+                              },
+                              "minute": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 59
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "description": "On these days of the week, where 0 is Sunday.",
+                            "required": ["type", "weekdays", "hour", "minute"],
+                            "properties": {
+                              "type": {
+                                "const": "weekly"
+                              },
+                              "weekdays": {
+                                "type": "array",
+                                "minItems": 1,
+                                "maxItems": 7,
+                                "items": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 6
+                                }
+                              },
+                              "hour": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 23
+                              },
+                              "minute": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 59
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "description": "On this day of the month.",
+                            "required": ["type", "day", "hour", "minute"],
+                            "properties": {
+                              "type": {
+                                "const": "monthly"
+                              },
+                              "day": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 31
+                              },
+                              "hour": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 23
+                              },
+                              "minute": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 59
+                              }
+                            }
+                          },
+                          {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "description": "A cron line with five fields.",
+                            "required": ["type", "cron"],
+                            "properties": {
+                              "type": {
+                                "const": "custom"
+                              },
+                              "cron": {
+                                "type": "string",
+                                "minLength": 1,
+                                "maxLength": 100
+                              }
+                            }
+                          }
+                        ]
+                      }
+                    }
+                  },
+                  {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "description": "When something happens on GitHub, in the repositories the person picks.",
+                    "required": ["type", "event"],
+                    "properties": {
+                      "type": {
+                        "const": "github"
+                      },
+                      "event": {
+                        "enum": [
+                          "ciFailed",
+                          "ciPassed",
+                          "pullRequestOpened",
+                          "pullRequestReady",
+                          "pullRequestMerged",
+                          "pullRequestClosed",
+                          "reviewRequested",
+                          "issueOpened",
+                          "issueLabeled",
+                          "releasePublished"
+                        ]
+                      }
+                    }
+                  }
+                ]
+              },
+              "workspace": {
+                "enum": ["none", "checkout", "worktree"],
+                "description": "Without a project, in its own folder, or in a new worktree for each run."
+              },
+              "path": {
+                "$ref": "#/$defs/path"
+              }
+            }
+          }
         }
       }
     }

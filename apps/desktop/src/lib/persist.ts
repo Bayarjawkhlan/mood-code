@@ -1,5 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
+import { parseRequest, worksForOf } from '@/features/bots/caps'
 import { BOT_SOURCE_IDS } from '@/features/bots/constants'
 import { botsSnapshot, hydrateBots, useBots } from '@/features/bots/store'
 import { isGrantableDir } from '@/features/composer/utils'
@@ -57,7 +58,6 @@ import type {
   Project,
   ProjectId,
   PromptImage,
-  PromptRequest,
   QueuedPrompt,
   ScheduleLink,
   SubThread,
@@ -68,7 +68,8 @@ import type {
   ThreadImport,
   ThreadLimit,
   ThreadWorktree,
-  TurnStatus
+  TurnStatus,
+  UserItem
 } from '@/features/workspace/types'
 import { assignMissingColors, cleanInitials } from '@/features/workspace/utils'
 import { migrateWorktreeSettings } from '@/features/worktrees/migrate'
@@ -255,7 +256,7 @@ const parseItem = (raw: unknown): ChatItem | null => {
         ...(raw.beforeHandoff === true && { beforeHandoff: true }),
         ...(raw.imported === true && { imported: true }),
         ...(raw.wake === true && { wake: true }),
-        ...parsePromptRequest(raw.request),
+        ...parseMark(raw),
         ...parsePromptSender(raw.from),
         ...(typeof raw.sentAt === 'number' && { sentAt: raw.sentAt }),
         ...(turn && { turn })
@@ -295,7 +296,14 @@ const parseItem = (raw: unknown): ChatItem | null => {
     }
     case 'handoff':
       return typeof raw.text === 'string'
-        ? { id, kind: 'handoff', text: raw.text, target: stringOr(raw.target, ''), sendAt: numberOr(raw.sendAt, null) }
+        ? {
+            id,
+            kind: 'handoff',
+            text: raw.text,
+            target: stringOr(raw.target, ''),
+            sendAt: numberOr(raw.sendAt, null),
+            ...parseMark(raw)
+          }
         : null
     case 'threadResult':
       return typeof raw.threadId === 'string' && typeof raw.text === 'string'
@@ -347,33 +355,19 @@ const parseSubThread = (raw: unknown): SubThread | null => {
   }
 }
 
-const ASKER_ROLES = ['owner', 'asker'] as const
-
-const parsePromptRequest = (raw: unknown): { request?: PromptRequest } => {
-  if (!isRecord(raw)) return {}
-  return {
-    request: {
-      source: oneOf(raw.source, BOT_SOURCE_IDS, 'chat'),
-      requestId: stringOr(raw.requestId, null),
-      requester: stringOr(raw.requester, null),
-      asker: oneOf(raw.asker, ASKER_ROLES, null),
-      access: parseAccess(raw.access),
-      reference: stringOr(raw.reference, null),
-      url: stringOr(raw.url, null),
-      text: stringOr(raw.text, null),
-      trigger: stringOr(raw.trigger, null),
-      reply: raw.reply === true
-    }
-  }
+const parseMark = (raw: Record<string, unknown>): Pick<UserItem, 'by' | 'request'> => {
+  const request = parseRequest(raw.request)
+  if (request) return { request }
+  return raw.by === 'owner' ? { by: 'owner' } : {}
 }
 
-const parseQueued = (raw: unknown): QueuedPrompt | null => {
+const parseQueued = (raw: unknown, bot: ThreadBot | undefined): QueuedPrompt | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.text !== 'string') return null
   return {
     id: raw.id,
     text: raw.text,
     images: parseList(raw.images, parseImage),
-    ...parsePromptRequest(raw.request),
+    ...worksForOf(bot, parseMark(raw)),
     ...parsePromptSender(raw.from)
   }
 }
@@ -385,6 +379,7 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
   const createdAt = numberOr(raw.createdAt, Date.now())
   const updatedAt = numberOr(raw.updatedAt, createdAt)
   const interruptedAt = numberOr(raw.turnStartedAt, null)
+  const link = parseBotLink(raw.bot)
   return {
     id: raw.id,
     projectId: projectIds.get(stringOr(raw.projectId, '')) ?? null,
@@ -410,7 +405,7 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     ...(typeof raw.runsOn === 'string' && { runsOn: raw.runsOn }),
     ...parseComputeThreads(raw.computeThreads),
     ...parseScheduleLink(raw.schedule),
-    ...parseBotLink(raw.bot),
+    ...link,
     ...parseLimit(raw.limit),
     ...parseFallback(raw.fallback),
     ...parsePullRequests(raw.pullRequests),
@@ -419,7 +414,7 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     ...parseReport(raw.report),
     ...((interruptedAt !== null || raw.cutOff === true) && isRecord(raw.parent) && { cutOff: true }),
     ...parseImport(raw.imported),
-    queue: parseList(raw.queue, parseQueued),
+    queue: parseList(raw.queue, (item) => parseQueued(item, link.bot)),
     unread: raw.unread === true,
     items: parseList(raw.items, parseItem),
     subThreads: parseList(raw.subThreads, parseSubThread)
@@ -499,7 +494,18 @@ const parseScheduleLink = (raw: unknown): { schedule?: ScheduleLink } => {
 
 const parseBotLink = (raw: unknown): { bot?: ThreadBot } => {
   if (!isRecord(raw) || typeof raw.botId !== 'string') return {}
-  if (raw.role === 'chat') return { bot: { botId: raw.botId, role: 'chat' } }
+  if (raw.role === 'look') return { bot: { botId: raw.botId, role: 'look' } }
+  if (raw.role === 'chat') {
+    const about = stringOr(raw.about, null)
+    return {
+      bot: {
+        botId: raw.botId,
+        role: 'chat',
+        ...(raw.side === true && { side: true }),
+        ...(about !== null && { about })
+      }
+    }
+  }
   if (raw.role !== 'worker') return {}
   const source = oneOf(raw.source, BOT_SOURCE_IDS, 'chat')
   return { bot: { botId: raw.botId, role: 'worker', source, requester: stringOr(raw.requester, null) } }

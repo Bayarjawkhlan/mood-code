@@ -23,6 +23,7 @@ export const BotTriggers = ({ bot, now }: BotTriggersProps) => {
   const nextRuns = useNextRuns(bot)
 
   const open = selection?.kind === 'trigger' ? (bot.triggers.find((item) => item.id === selection.id) ?? null) : null
+  const starter = selection?.kind === 'new' ? (selection.starter ?? null) : null
   const isEditing = selection?.kind === 'new' || open !== null
   const name = bot.name
   return (
@@ -87,9 +88,10 @@ export const BotTriggers = ({ bot, now }: BotTriggersProps) => {
       </section>
       {isEditing ? (
         <TriggerEditor
-          key={open?.id ?? 'new'}
+          key={open?.id ?? `new-${starter?.name ?? ''}`}
           bot={bot}
           trigger={open}
+          starter={starter}
           now={now}
           onClose={() => openTrigger(bot.id, null)}
           onCreated={(id) => openTrigger(bot.id, { kind: 'trigger', id })}
@@ -118,7 +120,7 @@ const TriggerRow = ({ bot, trigger, lastRun, nextAt, now, isOpen, onOpen }: Trig
   const when = triggerWhenLabel(trigger, bot.handle)
   const next = nextAt === null ? null : formatWhen(nextAt, now)
   const last = lastRun === null ? null : formatWhen(lastRun.startedAt, now)
-  const status = lastRun === null ? null : runStatusLabel(lastRun, false)
+  const status = lastRun === null ? null : runStatusLabel(lastRun, lastRun.isStuck)
   return (
     <li
       className={cn(
@@ -146,7 +148,11 @@ const TriggerRow = ({ bot, trigger, lastRun, nextAt, now, isOpen, onOpen }: Trig
           {last !== null && next !== null ? ' · ' : null}
           {next !== null ? <Trans>Next {next}</Trans> : null}
           {last === null && next === null ? (
-            bot.paused ? (
+            trigger.proposal ? (
+              <span className='text-warn'>
+                <Trans>Waits for your approval</Trans>
+              </span>
+            ) : bot.paused ? (
               <Trans>Paused with the bot</Trans>
             ) : trigger.enabled && trigger.when.type === 'github' ? (
               <Trans>Watching GitHub</Trans>
@@ -156,12 +162,14 @@ const TriggerRow = ({ bot, trigger, lastRun, nextAt, now, isOpen, onOpen }: Trig
           ) : null}
         </span>
       </div>
-      <Switch
-        checked={trigger.enabled}
-        aria-label={trigger.enabled ? t`Turn off ${name}` : t`Turn on ${name}`}
-        onCheckedChange={(enabled) => void setTriggerEnabled(bot.id, trigger.id, enabled)}
-        className='relative mt-0.5'
-      />
+      {trigger.proposal ? null : (
+        <Switch
+          checked={trigger.enabled}
+          aria-label={trigger.enabled ? t`Turn off ${name}` : t`Turn on ${name}`}
+          onCheckedChange={(enabled) => void setTriggerEnabled(bot.id, trigger.id, enabled)}
+          className='relative mt-0.5'
+        />
+      )}
     </li>
   )
 }

@@ -1,4 +1,5 @@
-import type { ChatItem, Thread, ThreadAnswer, ThreadQuestionItem, UserItem } from '@/features/workspace/types'
+import { askerName, isSameAsker, lowerAccess, worksFor } from '@/features/bots/caps'
+import type { ChatItem, Thread, ThreadAnswer, ThreadQuestionItem, WorksFor } from '@/features/workspace/types'
 import { MAX_READ_CHARS } from './constants'
 import { asData, clip, finalReply, wakePrompt } from './views'
 
@@ -12,18 +13,13 @@ const questionText = ({ id, threadId, title, question, options }: ThreadQuestion
   return `Sub-thread "${title}" (${threadId}) asks you a question:\n\n${asData(`${question}${choices}`)}\n\nAnswer with thread_reply, threadId ${threadId}, questionId ${id}. If only the user can know the answer, ask the user.`
 }
 
-export type Pending = { ids: Array<string>; texts: Array<string> }
+export type Pending = { id: string; senderId: string; text: string }
 
-export const pendingDelivery = (items: ReadonlyArray<ChatItem>): Pending => {
-  const pending = items.filter(isWaitingToBeSent)
-  return {
-    ids: pending.map((item) => item.id),
-    texts: pending.flatMap((item) => {
-      if (item.kind === 'threadResult') return [item.text]
-      return item.kind === 'threadQuestion' ? [questionText(item)] : []
-    })
-  }
-}
+export const pendingDelivery = (items: ReadonlyArray<ChatItem>): Array<Pending> =>
+  items.filter(isWaitingToBeSent).flatMap((item): Array<Pending> => {
+    if (item.kind === 'threadResult') return [{ id: item.id, senderId: item.threadId, text: item.text }]
+    return item.kind === 'threadQuestion' ? [{ id: item.id, senderId: item.threadId, text: questionText(item) }] : []
+  })
 
 export const markSent = (items: Array<ChatItem>, ids: ReadonlySet<string>, now: number): Array<ChatItem> =>
   items.map((item) => {
@@ -88,13 +84,21 @@ export const closeQuestions = (items: Array<ChatItem>, threadId: string): Array<
 export const withPending = (texts: ReadonlyArray<string>, prompt: string) =>
   texts.length === 0 || prompt.trimStart().startsWith('/') ? null : `${wakePrompt(texts)}\n\n---\n\n${prompt}`
 
-// The person or trigger behind a thread's current work; null when it was the owner.
-export const requesterOf = (thread: Pick<Thread, 'bot' | 'items'>): string | null => {
-  if (thread.bot?.role === 'worker' && thread.bot.requester !== null) return thread.bot.requester
-  const request = thread.items.findLast((item): item is UserItem => item.kind === 'user' && item.wake !== true)?.request
-  if (!request || request.asker === 'owner') return null
-  return request.requester ?? request.trigger ?? 'someone else'
+// The person or trigger behind a thread's current work; null when it is the owner's.
+export const requesterOf = (thread: Parameters<typeof worksFor>[0]): string | null => {
+  const { request } = worksFor(thread)
+  return request ? askerName(request) : null
 }
+
+// The first report the owner's own message will not take along, because it belongs to someone else's request.
+export const heldReport = <T extends { sender: WorksFor }>(waiting: ReadonlyArray<T>) =>
+  waiting.find((entry) => entry.sender.request !== undefined) ?? null
+
+// A turn may take along only what comes from the same asker, with no less access than the turn has: a report from
+// someone else's worker is their text, and it waits for a turn of its own.
+export const mayCarry = (turn: WorksFor, sender: WorksFor) =>
+  isSameAsker(turn, sender) &&
+  (!turn.request || !sender.request || lowerAccess(turn.request.access, sender.request.access) === turn.request.access)
 
 export const phaseContext = (phases: ReadonlyArray<Pick<Thread, 'id' | 'title' | 'worktree' | 'report' | 'items'>>) =>
   phases

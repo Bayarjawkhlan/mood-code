@@ -183,6 +183,16 @@ export type AutomationToolName =
   | 'automation_delete'
   | 'automation_history'
 
+export type BotToolName =
+  | 'bot_trigger_create'
+  | 'bot_trigger_update'
+  | 'bot_trigger_delete'
+  | 'bot_trigger_list'
+  | 'bot_item_add'
+  | 'bot_item_update'
+  | 'bot_item_list'
+  | 'bot_suggest'
+
 type ThreadToolName =
   | 'thread_create'
   | 'thread_send'
@@ -195,8 +205,7 @@ type ThreadToolName =
   | 'thread_stop'
   | 'thread_approve'
   | 'thread_handoff'
-  | 'bot_trigger_create'
-  | 'bot_trigger_list'
+  | BotToolName
   | AutomationToolName
 
 export type ThreadToolCall = { callId: number; threadId: string; tool: ThreadToolName; args: unknown }
@@ -500,6 +509,8 @@ export type ProviderCapabilities = {
   moveSession: boolean
   usage: boolean
   allowForSession: boolean
+  // False when nothing keeps the agent from reading any file on this Mac in a turn for someone else.
+  limitsReads: boolean
 }
 
 export type ProviderKindInfo = {
@@ -758,11 +769,14 @@ export type OpenSessionRequest = {
   threads: boolean
   // Set on a bot's chat and its workers; Rust puts the bot's soul and memory in front of the prompts.
   bot?: BotRequest
+  // Whether the next turn works for someone else, so the agent starts with its limits.
+  limited?: boolean
   // Set while the thread is a run of this automation, so the rules its owner always allows apply.
   automation?: string
 }
 
-type BotRole = 'chat' | 'worker'
+// A `look` session is read-only: Rust refuses every approval but a few reading commands.
+type BotRole = 'chat' | 'worker' | 'look'
 type BotRequest = { botId: string; role: BotRole }
 export type FaceCharacter =
   | 'calm'
@@ -867,17 +881,19 @@ export type GithubEvent =
   | 'issueLabeled'
   | 'releasePublished'
   | 'mentioned'
-// A `github` trigger needs at least one `owner/name`; Rust keeps `branch` only for CI and pull requests and requires
-// `label` for Issue labeled.
+// A `github` trigger needs at least one `owner/name`; Rust requires a label filter for Issue labeled.
 export type TriggerWhen =
   | { type: 'schedule'; repeat: Repeat }
-  | { type: 'github'; event: GithubEvent; repos: Array<string>; branch: string | null; label: string | null }
+  | { type: 'github'; event: GithubEvent; repos: Array<string>; filters: Array<EventFilter> }
 // `chat` posts into the bot's chat; the others start a worker in one of the bot's projects.
 export type WorkIn =
   | { type: 'chat' }
   | { type: 'worktree'; projectId: string }
   | { type: 'checkout'; projectId: string }
-// `anchorAt` (Unix ms): due times at or before it are handled; Rust moves it on create, a new `when` and resume.
+type TriggerOverlap = 'skip' | 'wait' | 'parallel'
+// Someone other than the owner asked for it: it never fires before `botsTriggerApprove`, and never above `cap`.
+export type TriggerProposal = { by: string; cap: Access }
+// `anchorAt` (Unix ms): what happened at or before it is handled; Rust moves it on create, a new `when` and resume.
 export type Trigger = {
   id: string
   name: string
@@ -886,15 +902,32 @@ export type Trigger = {
   workIn: WorkIn
   access: Access
   enabled: boolean
+  overlap: TriggerOverlap
+  retries: number
+  proposal: TriggerProposal | null
   anchorAt: number
   createdAt: number
 }
-export type TriggerDraft = Pick<Trigger, 'name' | 'when' | 'prompt' | 'workIn' | 'access' | 'enabled'>
+export type TriggerDraft = Omit<Trigger, 'id' | 'proposal' | 'anchorAt' | 'createdAt'>
+// What bot_trigger_create or bot_trigger_update asked for; null for what it left out.
+export type TriggerFields = {
+  triggerId: string | null
+  starter: string | null
+  name: string | null
+  prompt: string | null
+  when: TriggerWhen | null
+  workIn: 'chat' | 'worktree' | 'checkout' | null
+  project: string | null
+  overlap: TriggerOverlap | null
+  retries: number | null
+  enabled: boolean | null
+}
 type BotChannel = 'github'
 // `maxAccess` never exceeds the bot's `accessOthersMax`; Rust lowers it when that drops.
 export type Asker = { login: string; channels: Array<BotChannel>; maxAccess: Access; canAskFor: string }
-type GithubChannel = { enabled: boolean; repos: Array<string> }
-export type AccessDraft = { askers: Array<Asker>; github: GithubChannel }
+// `atOnce` is how many requests without a trigger run at the same time; the others wait.
+type GithubChannel = { enabled: boolean; repos: Array<string>; atOnce: number }
+export type AccessDraft = { askers: Array<Asker>; github: GithubChannel; openReads: boolean }
 type ChannelState = 'off' | 'paused' | 'listening' | 'signedOut' | 'rateLimited' | 'error'
 // `login` is the gh account replies post as; times are Unix ms.
 export type ChannelStatus = {
@@ -914,7 +947,7 @@ export type BotActivity = {
   url: string
   detail: string | null
 }
-// A GitHub request that passed Who can ask (or an event for a trigger), handed to the web view once. `prompt` is what
+// A GitHub request that passed Who can ask (or an event for a trigger). `prompt` is what
 // the agent gets, with the outside text wrapped as untrusted; `text` is the person's own words for the chat.
 export type ChannelRequest = {
   id: string
@@ -922,16 +955,19 @@ export type ChannelRequest = {
   triggerId: string | null
   event: GithubEvent
   requester: string | null
-  asker: 'owner' | 'asker' | null
+  asker: 'owner' | 'ownEvent' | 'asker' | null
   access: Access
   repo: string
   number: number | null
   url: string
   text: string | null
+  title: string | null
   prompt: string
   reply: boolean
   receivedAt: number
   state: 'queued' | 'delivered' | 'answered' | 'notAnswered'
+  // Set on a test run's event: the newest real one, or made-up values.
+  test: 'real' | 'sample' | null
 }
 // `folder` holds SOUL.md, MEMORY.md and memory/ in the Memory vault; `purpose` is SOUL.md's first line of prose.
 // `face` null: a bot from before faces, which gets one from its name (`faceOf`).
@@ -948,6 +984,8 @@ export type Bot = Omit<BotSettings, 'homeFolder' | 'face'> & {
   triggers: Array<Trigger>
   askers: Array<Asker>
   github: GithubChannel
+  // The owner lets other people ask although its agent can read any file on this Mac.
+  openReads: boolean
 }
 // `name` is relative to the bot's folder: `SOUL.md`, `MEMORY.md`, `memory/<file>.md` or `skills/<name>/SKILL.md`,
 // whose `title` is its description.
@@ -1194,6 +1232,12 @@ type PluginCommandAction =
   | { type: 'openUrl'; url: string }
 export type PluginCommand = { id: string; title: string; action: PluginCommandAction }
 export type PluginStatusItem = { id: string; text: string; tool: string | null }
+export type PluginBotItem = PluginFileItem & { description: string }
+export type PluginAutomationItem = PluginFileItem & {
+  description: string
+  when: { type: 'schedule'; repeat: StarterRepeat } | { type: 'github'; event: AutomationGithubEvent }
+  workspace: AutomationWorkspace
+}
 export type PluginContributes = {
   tools: Array<PluginTool>
   themes: Array<PluginThemeItem>
@@ -1205,6 +1249,8 @@ export type PluginContributes = {
   keybindings: Array<{ command: string; key: string }>
   statusItems: Array<PluginStatusItem>
   prompts: Array<PluginFileItem>
+  botTemplates: Array<PluginBotItem>
+  automationTemplates: Array<PluginAutomationItem>
 }
 export type PluginManifest = {
   id: string
@@ -1260,7 +1306,7 @@ export type PluginReview = {
   // Set for a new version of an installed plugin.
   update: { label: string; changedFiles: number } | null
 }
-export type PluginTemplate = 'tool' | 'theme' | 'iconTheme' | 'formatter' | 'languageServer' | 'commands'
+export type PluginTemplate = 'tool' | 'theme' | 'iconTheme' | 'formatter' | 'languageServer' | 'commands' | 'templates'
 export type PluginRun = { code: number | null; stdout: string; stderr: string }
 // What Rust allowed a tool to do; everything but `value` is carried out by the page.
 export type PluginHostReply =
@@ -1991,8 +2037,16 @@ export const ipc = {
     channel.onmessage = onEvent
     return invoke<SessionInfo>('session_open', { request, onEvent: channel })
   },
-  sessionSend: (sessionId: string, messageId: string, text: string, images: Array<ImageInput>) =>
-    invoke<void>('session_send', { sessionId, messageId, text, images }),
+  // `ownTurn` false: a bot's chat works for someone else or by itself, so what the owner always allows does not count.
+  // `shared`: other people read its answers, so the owner's notes stay closed.
+  // `limited`: it works for someone else, so it reads only in its own folders.
+  sessionSend: (
+    sessionId: string,
+    messageId: string,
+    text: string,
+    images: Array<ImageInput>,
+    turn: { ownTurn: boolean; shared: boolean; limited: boolean }
+  ) => invoke<void>('session_send', { request: { sessionId, messageId, text, images, ...turn } }),
   sessionInterrupt: (sessionId: string) => invoke<void>('session_interrupt', { sessionId }),
   sessionSetOptions: (sessionId: string, options: SessionOptions) =>
     invoke<void>('session_set_options', { sessionId, options }),
@@ -2134,6 +2188,8 @@ export const ipc = {
   userPluginIconTheme: (id: string, theme: string, scheme: 'dark' | 'light') =>
     invoke<IconThemeMap>('user_plugin_icon_theme', { id, theme, scheme }),
   userPluginPrompt: (id: string, prompt: string) => invoke<string>('user_plugin_prompt', { id, prompt }),
+  userPluginBot: (id: string, bot: string) => invoke<FoundPackage>('user_plugin_bot', { id, bot }),
+  userPluginAutomation: (id: string, template: string) => invoke<string>('user_plugin_automation', { id, template }),
   userPluginRun: (id: string, command: string, root: string | null) =>
     invoke<PluginRun>('user_plugin_run', { id, command, root }),
   userPluginCreate: (kind: PluginTemplate, name: string, parent: string) =>
@@ -2346,9 +2402,24 @@ export const ipc = {
   // Public https only, checked again on every redirect; GitHub and Gist pages are turned into their raw file.
   botsPackageFetch: (link: string) => invoke<FoundPackage>('bots_package_fetch', { link }),
   onBotsChanged: (handler: () => void) => listen<null>('bots-changed', () => handler()),
-  // A null trigger id creates one. Rust checks the draft: a real schedule, a prompt, one of the bot's projects.
-  botsTriggerSave: (botId: string, triggerId: string | null, draft: TriggerDraft) =>
-    invoke<Trigger>('bots_trigger_save', { botId, triggerId, draft }),
+  // Rust checks the draft: a real schedule, a prompt, one of the bot's projects. `starter` leaves the bot's list with it.
+  botsTriggerCreate: (
+    botId: string,
+    draft: TriggerDraft,
+    starter: StarterTrigger | null,
+    proposal: TriggerProposal | null
+  ) => invoke<Trigger>('bots_trigger_create', { botId, draft, starter, proposal }),
+  botsTriggerUpdate: (botId: string, triggerId: string, draft: TriggerDraft) =>
+    invoke<Trigger>('bots_trigger_update', { botId, triggerId, draft }),
+  botsTriggerApprove: (botId: string, triggerId: string) =>
+    invoke<Trigger>('bots_trigger_approve', { botId, triggerId }),
+  botsTriggerArgs: (args: unknown) => invoke<TriggerFields>('bots_trigger_args', { args }),
+  // Its event as it would arrive now: the newest one on GitHub that fits, or made-up values.
+  botsTriggerTest: (botId: string, triggerId: string) =>
+    invoke<ChannelRequest>('bots_trigger_test', { botId, triggerId }),
+  botsStarterDrop: (botId: string, starter: StarterTrigger) => invoke<Bot>('bots_starter_drop', { botId, starter }),
+  // One value that changes with the bot's projects and repositories; null when it has neither.
+  botsLookState: (botId: string) => invoke<string | null>('bots_look_state', { botId }),
   botsTriggerSetEnabled: (botId: string, triggerId: string, enabled: boolean) =>
     invoke<Trigger>('bots_trigger_set_enabled', { botId, triggerId, enabled }),
   botsTriggerDelete: (botId: string, triggerId: string) => invoke<void>('bots_trigger_delete', { botId, triggerId }),
@@ -2362,10 +2433,13 @@ export const ipc = {
   onBotsGithubChanged: (handler: () => void) => listen<null>('bots-github-changed', () => handler()),
   // Newest first.
   botsActivity: (botId: string) => invoke<Array<BotActivity>>('bots_activity', { botId }),
-  // Each queued request comes out once.
+  // They stay queued until `botsRequestsDone`, so a quit in between loses none.
   botsRequestsTake: () => invoke<Array<ChannelRequest>>('bots_requests_take'),
+  botsRequestsDone: (ids: Array<string>) => invoke<void>('bots_requests_done', { ids }),
   onBotRequests: (handler: () => void) => listen<null>('bot-requests', () => handler()),
   // `text` null when the turn did not finish; posts only once per request. Resolves to the comment's URL.
+  // Tells the person who asked that others are before them.
+  botsGithubQueued: (requestId: string) => invoke<void>('bots_github_queued', { requestId }),
   botsGithubReply: (requestId: string, text: string | null) =>
     invoke<string | null>('bots_github_reply', { requestId, text }),
   remoteStatus: () => invoke<RemoteStatus>('remote_status'),

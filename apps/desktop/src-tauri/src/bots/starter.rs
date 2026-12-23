@@ -96,6 +96,15 @@ const DAYS: [&str; 7] = [
     "Saturday",
 ];
 
+impl StarterWhen {
+    pub fn is_real(&self) -> bool {
+        match self {
+            Self::Schedule { repeat } => is_repeat(repeat),
+            Self::Github { .. } => true,
+        }
+    }
+}
+
 fn is_repeat(repeat: &StarterRepeat) -> bool {
     let time = |hour: u8, minute: u8| hour < 24 && minute < 60;
     match repeat {
@@ -144,9 +153,7 @@ pub fn checked(starters: Vec<StarterTrigger>) -> AppResult<Vec<StarterTrigger>> 
                     "The instructions of the trigger “{name}” must have 1 to {PROMPT_MAX_CHARS} characters"
                 )));
             }
-            if let StarterWhen::Schedule { repeat } = &starter.when
-                && !is_repeat(repeat)
-            {
+            if !starter.when.is_real() {
                 return Err(AppError::msg(format!(
                     "The trigger “{name}” has a time that does not exist"
                 )));
@@ -164,13 +171,7 @@ pub fn checked(starters: Vec<StarterTrigger>) -> AppResult<Vec<StarterTrigger>> 
 fn when_text(when: &StarterWhen) -> String {
     match when {
         StarterWhen::Schedule { repeat } => match repeat {
-            // The tool has no "every N minutes", so only what cron can say is offered to the agent.
-            StarterRepeat::Minutes { every } if *every < 60 && 60u32.is_multiple_of(*every) => {
-                format!("schedule: cron */{every} * * * *")
-            }
-            StarterRepeat::Minutes { every } => {
-                format!("schedule: every {every} minutes, which only the owner can set in Triggers")
-            }
+            StarterRepeat::Minutes { every } => format!("schedule: every {every} minutes"),
             StarterRepeat::Hourly { minute } => format!("schedule: every hour at :{minute:02}"),
             StarterRepeat::Daily { hour, minute } => {
                 format!("schedule: every day at {hour:02}:{minute:02}")
@@ -198,20 +199,9 @@ fn when_text(when: &StarterWhen) -> String {
             StarterRepeat::Custom { cron } => format!("schedule: cron {cron}"),
         },
         StarterWhen::Github { event } => {
-            let event = match event {
-                StarterEvent::CiFailed => "CI failed",
-                StarterEvent::CiPassed => "CI passed",
-                StarterEvent::PullRequestOpened => "Pull request opened",
-                StarterEvent::PullRequestReady => "Pull request ready for review",
-                StarterEvent::PullRequestMerged => "Pull request merged",
-                StarterEvent::PullRequestClosed => "Pull request closed",
-                StarterEvent::ReviewRequested => "Review requested",
-                StarterEvent::IssueOpened => "Issue opened",
-                StarterEvent::IssueLabeled => "Issue labeled",
-                StarterEvent::ReleasePublished => "Release published",
-                StarterEvent::Mentioned => "Mentioned",
-            };
-            format!("GitHub event: {event}")
+            // Its name on the wire is the one bot_trigger_create takes.
+            let event = serde_json::to_value(event).unwrap_or_default();
+            format!("GitHub event: {}", event.as_str().unwrap_or_default())
         }
     }
 }
@@ -222,9 +212,9 @@ pub fn block(starters: &[StarterTrigger]) -> Option<String> {
     }
     let mut text = String::from(
         "<starter_triggers>\nYou came with these triggers. None of them runs yet. Set one up only after the owner \
-         said yes to it, with the repositories or channels they named written into its instructions. For a schedule, \
-         call bot_trigger_create. For a GitHub event, the owner adds it in your Triggers section: give them the event \
-         and the finished instructions to paste.\n",
+         said yes to it, with the repositories or channels they named written into its instructions: call \
+         bot_trigger_create and pass its name here as \"starter\", so it leaves this list. A GitHub event also needs \
+         \"repos\". The owner can turn one on in your Triggers section too.\n",
     );
     for starter in starters {
         let _ = write!(
@@ -318,8 +308,8 @@ mod tests {
         assert!(text.contains("None of them runs yet"));
         assert!(text.contains("- Weekly list (schedule: every Monday and Thursday at 09:00)"));
         let text = block(&checked(vec![minutes(15), minutes(45)]).unwrap()).unwrap();
-        assert!(text.contains("(schedule: cron */15 * * * *)"));
-        assert!(text.contains("every 45 minutes, which only the owner can set"));
+        assert!(text.contains("(schedule: every 15 minutes)"));
+        assert!(text.contains("(schedule: every 45 minutes)"));
         assert_eq!(block(&[]), None);
     }
 }

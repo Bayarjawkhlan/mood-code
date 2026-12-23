@@ -1,4 +1,5 @@
 import type { MessageDescriptor } from '@lingui/core'
+import type { PluginBot } from '@/features/user-plugins/contributions'
 import type { BotTemplate, TemplateCategory } from '../types'
 import { CODING } from './coding'
 import { BOT_NAMES, TEMPLATE_CATEGORIES } from './constants'
@@ -26,6 +27,11 @@ const fold = (text: string) =>
     .replace(/[\u0300-\u036f]/g, '')
 
 const WORDS = /[\s,]+/
+
+const wordsOf = (query: string) =>
+  fold(query)
+    .split(WORDS)
+    .filter((word) => word !== '')
 
 const NAME_SCORE = 4
 const LINE_SCORE = 2
@@ -60,9 +66,7 @@ export const searchTemplates = (
   category: TemplateCategory | null,
   read: Read
 ) => {
-  const words = fold(query)
-    .split(WORDS)
-    .filter((word) => word !== '')
+  const words = wordsOf(query)
   const inCategory = templates.filter((template) => category === null || template.category === category)
   if (words.length === 0) return inCategory
   const scored = inCategory
@@ -74,6 +78,14 @@ export const searchTemplates = (
       .sort((a, b) => b.score - a.score)
       .map((item) => item.template)
   )
+}
+
+export const searchPluginBots = <Item extends PluginBot>(items: ReadonlyArray<Item>, query: string) => {
+  const words = wordsOf(query)
+  return items.filter(({ pluginName, template }) => {
+    const text = fold(`${template.title} ${template.description} ${pluginName}`)
+    return words.every((word) => text.includes(word))
+  })
 }
 
 // A name no bot has yet. `start` varies it between templates.

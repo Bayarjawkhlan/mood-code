@@ -43,6 +43,15 @@ pub enum GithubEvent {
 }
 
 impl GithubEvent {
+    // Whether the event only says that something happened. Comments and issues are requests in someone's own words, and a
+    // label is put on one.
+    pub fn is_plain(self) -> bool {
+        !matches!(
+            self,
+            Self::Mentioned | Self::IssueOpened | Self::IssueLabeled
+        )
+    }
+
     pub fn endpoints(self) -> &'static [Endpoint] {
         match self {
             Self::CiFailed => &[Endpoint::FailedRuns],

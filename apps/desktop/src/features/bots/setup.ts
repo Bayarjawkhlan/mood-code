@@ -7,13 +7,14 @@ import { sendPrompt } from '@/features/threads/utils'
 import { i18n } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type { AgentKind, Bot, BotContents, BotPackage, BotSettings, FoundPackage, McpRow, NamedText } from '@/lib/ipc'
+import { ensureBotChat } from './chat-threads'
 import { FACE_PICTURE_PX, PACKAGE_EXTENSION } from './constants'
 import { faceOf } from './faces'
 import { kickoffText } from './soul'
 import { useBots } from './store'
-import { createBot, ensureBotChat, saveBot } from './utils'
+import { createBot, saveBot } from './utils'
 
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
+export const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 const answerLanguage = () => (i18n.locale === 'de' ? 'German' : 'English')
 
@@ -21,7 +22,11 @@ const answerLanguage = () => (i18n.locale === 'de' ? 'German' : 'English')
 export const createAndGreet = async (settings: BotSettings, contents: BotContents, kickoff: string | null) => {
   const bot = await createBot(settings, contents)
   if (bot && kickoff !== null) {
-    sendPrompt(ensureBotChat(bot), { text: kickoffText(kickoff, contents.triggers, answerLanguage()), images: [] })
+    sendPrompt(ensureBotChat(bot), {
+      text: kickoffText(kickoff, contents.triggers, answerLanguage()),
+      images: [],
+      by: 'owner'
+    })
   }
   return bot
 }

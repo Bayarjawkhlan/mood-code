@@ -214,6 +214,32 @@ differs from the last one sent, so an edited soul or memory reaches the agent on
 bot's notes (`bots/<handle>/`) only to that bot's own sessions (`--own-bot`), and on OpenCode, where threads share one
 server, to none; the owner's Memory page and its graph list them all.
 
+A bot's look around opens with the role `look`: Supervised, and `bots/look.rs` answers every request itself, so only
+reading `git` and `gh` commands on the bot's own projects and repositories run and nobody is asked. A command the facts
+in `agents/approval.rs` do not explain is refused. That only holds when every command reaches the app, so a look starts
+Claude Code with `--strict-mcp-config`, `--setting-sources ""`, a fixed `--tools` list and an `ask` rule for `Bash`
+(`claude/protocol.rs`), and `session_open` refuses every provider but Claude Code and Ollama: `codex app-server` and
+the ACP agents apply the user's own allow rules and have no option to leave them out.
+
+Every prompt says who it is for (`WorksFor` in `features/workspace/types.ts`): the owner, or a request with its access.
+A bot's prompt without a mark is somebody else's at Supervised (`worksForOf` in `features/bots/caps.ts`), never the
+owner's. Work out what a bot tool may do from that turn (`worksFor`), never from the bot's own access, and pass the
+origin on whenever a turn starts, resumes or wakes another. `session_send` gets it as `own_turn`, `shared` and `limited`: in a
+thread that holds somebody else's prompts, the `<bot>` and Memory blocks leave out the notes, and the memory tools,
+which ask the app before each call in any bot thread (`memory/mcp.rs`, `Gate`), are refused.
+
+`limited` marks a turn for somebody else: its answers are public, so it must not read outside its folders without the
+owner's approval (`agents/limits.rs`). A session whose `limited` changed is started again before the turn.
+
+| Provider | How a limited turn is held                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------ |
+| Codex    | A permission profile per access level in the thread's `config` (`limited_config`), chosen with `permissions`; an allow rule in the owner's Codex config does not lift it. The owner's MCP servers, apps and plugins are off. An older Codex that does not answer with the profile is refused |
+| Claude Code, Ollama | `--strict-mcp-config` and `--setting-sources ""`, and never above `acceptEdits`: `auto` and `bypassPermissions` read everything. Every shell command asks when a `.env` file is in the folder |
+| Others   | Nothing holds them (`Capabilities.limits_reads` is false): refused unless the bot's `open_reads` is on |
+
+A new adapter starts with `limits_reads: false`. Set it only after a run against a scratch file showed that a read, a
+symlink out of the folder and a shell command are all blocked or asked.
+
 The thread tools (`orchestration/tools.rs`, specs `desktop/0071` and `desktop/0086`)
 come from the same server when `OpenRequest.threads` is set: the server gets `--threads <port> --thread-token <token>`
 and forwards each call over loopback to the app (`orchestration/`), which hands it to the web view. OpenCode never

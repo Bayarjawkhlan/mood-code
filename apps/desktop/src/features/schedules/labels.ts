@@ -3,7 +3,7 @@ import { plural, t } from '@lingui/core/macro'
 import type { RingState } from '@/components/status-ring'
 import { WEEKDAY_DAY, formatClock, formatDate, formatDateTime } from '@/lib/dates'
 import { formattingLocale, translate } from '@/lib/i18n'
-import type { AutomationWhen, EventFilter, Repeat, RuleKind } from '@/lib/ipc'
+import type { AutomationWhen, AutomationWorkspace, EventFilter, Repeat, RuleKind } from '@/lib/ipc'
 import { AUTOMATION_EVENTS, FILTER_FIELDS, FILTER_OPS } from './constants'
 import { isCompleted } from './engine'
 import type { RunTrigger, Schedule, ScheduleRun } from './types'
@@ -225,3 +225,18 @@ export const ruleLabel = (rule: RuleKind) => {
 }
 
 export const triesLabel = (count: number) => plural(count, { one: '# try', other: '# tries' })
+
+export const templateWhenLabel = (triggers: ReadonlyArray<AutomationWhen>) =>
+  triggers
+    .map((when) =>
+      when.type === 'schedule' ? repeatLabel(when.repeat) : when.type === 'github' ? eventLabel(when.event) : ''
+    )
+    .filter(Boolean)
+    .join(' · ')
+
+export const templateWhereLabel = (workspace: AutomationWorkspace) =>
+  ({
+    none: t`Without a project`,
+    checkout: t`In the project’s own folder`,
+    worktree: t`In a new worktree per run`
+  })[workspace]

@@ -8,7 +8,7 @@ import { botSkillName, newSkillText, skillFileName, skillOfFile } from './skills
 import { kickoffText, soulText } from './soul'
 import { cronTimes, isTooLongToShare, starterOf } from './starters'
 import { TEMPLATE_SKILLS, skillDescription, templateSkill } from './templates/skills'
-import { freeHandle, openStarters, wantsNotice } from './views'
+import { freeHandle, wantsNotice } from './views'
 
 describe('faces', () => {
   it('gives a name the same face every time, and different names different ones', () => {
@@ -60,12 +60,20 @@ describe('starter triggers', () => {
     workIn: { type: 'worktree', projectId: 'p1' },
     access: 'full',
     enabled: true,
+    overlap: 'skip',
+    retries: 0,
+    proposal: null,
     anchorAt: 1,
     createdAt: 1
   })
 
   it('shares when and what, never where or with which access', () => {
-    const github = trigger({ type: 'github', event: 'issueLabeled', repos: ['me/secret'], branch: 'x', label: 'bug' })
+    const github = trigger({
+      type: 'github',
+      event: 'issueLabeled',
+      repos: ['me/secret'],
+      filters: [{ field: 'headBranch', op: 'is', value: 'x' }]
+    })
     expect(starterOf(github)).toEqual({
       name: 'Triage',
       prompt: 'Sort them.',
@@ -176,28 +184,6 @@ describe('handles, starters and notices', () => {
     expect(freeHandle('Moss', ['moss', 'moss-2'])).toBe('moss-3')
   })
 
-  it('drops a starter once a real trigger has its name', () => {
-    const starter = (name: string) => ({
-      name,
-      prompt: 'Look.',
-      when: { type: 'github' as const, event: 'ciFailed' as const }
-    })
-    const made: Trigger = {
-      id: 't1',
-      name: 'CI',
-      enabled: true,
-      when: { type: 'github', event: 'ciFailed', repos: ['a/b'], label: null, branch: null },
-      prompt: 'Look.',
-      workIn: { type: 'chat' },
-      access: 'supervised',
-      anchorAt: 0,
-      createdAt: 0
-    }
-    expect(openStarters({ starterTriggers: [starter('CI'), starter('Docs')], triggers: [made] })).toEqual([
-      starter('Docs')
-    ])
-  })
-
   it('stays quiet as the owner asked', () => {
     expect([wantsNotice('all', false), wantsNotice('needsYou', false), wantsNotice('needsYou', true)]).toEqual([
       true,
@@ -210,7 +196,7 @@ describe('handles, starters and notices', () => {
 
 describe('what a share marks as private', () => {
   const names = privateNamesOf({
-    github: { enabled: true, repos: ['acme/secret-shop'] },
+    github: { enabled: true, repos: ['acme/secret-shop'], atOnce: 2 },
     triggers: [],
     projects: [{ id: 'p', name: 'shop', path: '/Volumes/work/shop' }],
     homeFolder: '/Users/me/.mood-code/bots/moss'

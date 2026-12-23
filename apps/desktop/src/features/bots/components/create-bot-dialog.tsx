@@ -114,7 +114,9 @@ export const CreateBotDialog = ({ source, onClose }: CreateBotDialogProps) => {
   )
 
   const handleBack = () =>
-    setDialog(source.kind === 'package' ? { kind: 'review', found: source.found } : { kind: 'gallery' })
+    setDialog(
+      source.kind === 'package' ? { kind: 'review', found: source.found, from: source.from } : { kind: 'gallery' }
+    )
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
@@ -258,7 +260,7 @@ export const CreateBotDialog = ({ source, onClose }: CreateBotDialogProps) => {
           {contents.triggers.length > 0 ? (
             <BotField
               label={t`Triggers`}
-              hint={<Trans>They start off. The bot turns one on only after you agree in its chat.</Trans>}
+              hint={<Trans>They start off. You turn one on from the bot’s home, or agree to it in its chat.</Trans>}
             >
               <ul className='-mt-0.5 flex flex-col'>
                 {contents.triggers.map((trigger, index) => (

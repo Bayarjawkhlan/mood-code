@@ -6,7 +6,7 @@ use super::access::{self, AccessDraft, Asker, GithubChannel};
 use super::contents::{self, BotContents, NamedText};
 use super::face::{self, Face};
 use super::starter::StarterTrigger;
-use super::triggers::{self, TRIGGERS_MAX, Trigger, TriggerDraft};
+use super::triggers::{self, Proposal, TRIGGERS_MAX, Trigger, TriggerDraft};
 use crate::agents::Access;
 use crate::error::{AppError, AppResult};
 use crate::memory::slugify;
@@ -87,6 +87,8 @@ pub struct Bot {
     pub askers: Vec<Asker>,
     #[serde(default)]
     pub github: GithubChannel,
+    #[serde(default)]
+    pub open_reads: bool,
     // None on a bot from before faces: the web view picks one from its name.
     #[serde(default)]
     pub face: Option<Face>,
@@ -96,6 +98,16 @@ pub struct Bot {
     pub notify: Notify,
     #[serde(default)]
     pub starter_triggers: Vec<StarterTrigger>,
+}
+
+impl Bot {
+    // What the owner always allowed was said about this agent, in these folders, with this access.
+    pub fn works_like(&self, before: &Bot) -> bool {
+        self.instance_id == before.instance_id
+            && self.home_folder == before.home_folder
+            && self.projects == before.projects
+            && self.access_owner == before.access_owner
+    }
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq)]
@@ -126,6 +138,14 @@ pub struct BotFile {
 struct Manifest {
     version: u32,
     bots: Vec<Bot>,
+}
+
+pub struct NewTrigger {
+    pub id: String,
+    pub draft: TriggerDraft,
+    // The starter it was made from, which is done with then. Two starters may share a name, so it is the whole one.
+    pub starter: Option<StarterTrigger>,
+    pub proposal: Option<Proposal>,
 }
 
 pub struct BotStore {
@@ -369,6 +389,7 @@ impl BotStore {
             triggers: Vec::new(),
             askers: Vec::new(),
             github: GithubChannel::default(),
+            open_reads: false,
             face: Some(face),
             look_around,
             notify: settings.notify,
@@ -408,6 +429,8 @@ impl BotStore {
         let bot = Bot {
             handle,
             name,
+            // The owner said it about the agent the bot had.
+            open_reads: before.open_reads && settings.instance_id == before.instance_id,
             instance_id: settings.instance_id,
             model: settings.model,
             home_folder: home.to_string_lossy().into_owned(),
@@ -451,11 +474,16 @@ impl BotStore {
         Ok(result)
     }
 
-    // Times that passed while the bot was paused never fire, so resuming restarts every trigger's count.
+    // Times that passed while the bot was paused never fire, so resuming restarts a schedule's count. GitHub catches up
+    // from its cursors instead.
     pub fn set_paused(&self, id: &str, paused: bool, now: i64) -> AppResult<Bot> {
         self.change_bot(id, |bot| {
             if bot.paused && !paused {
-                for trigger in &mut bot.triggers {
+                for trigger in bot
+                    .triggers
+                    .iter_mut()
+                    .filter(|trigger| trigger.is_schedule())
+                {
                     trigger.anchor_at = trigger.anchor_at.max(now);
                 }
             }
@@ -469,38 +497,59 @@ impl BotStore {
             let draft = access::checked(draft, bot.access_others_max)?;
             bot.askers = draft.askers;
             bot.github = draft.github;
+            bot.open_reads = draft.open_reads;
             Ok(bot.clone())
         })
     }
 
-    // `trigger_id` None creates one with `new_id`.
-    pub fn save_trigger(
+    pub fn create_trigger(&self, bot_id: &str, new: NewTrigger, now: i64) -> AppResult<Trigger> {
+        self.change_bot(bot_id, |bot| {
+            let draft = triggers::checked(new.draft, &bot.projects)?;
+            if bot.triggers.len() >= TRIGGERS_MAX {
+                return Err(AppError::msg(format!(
+                    "A bot can have at most {TRIGGERS_MAX} triggers"
+                )));
+            }
+            if let Some(starter) = &new.starter
+                && let Some(at) = bot.starter_triggers.iter().position(|open| open == starter)
+            {
+                bot.starter_triggers.remove(at);
+            }
+            let trigger = triggers::created(draft, new.proposal, new.id, now);
+            bot.triggers.push(trigger.clone());
+            Ok(trigger)
+        })
+    }
+
+    pub fn update_trigger(
         &self,
         bot_id: &str,
-        trigger_id: Option<&str>,
+        trigger_id: &str,
         draft: TriggerDraft,
-        new_id: String,
         now: i64,
     ) -> AppResult<Trigger> {
         self.change_bot(bot_id, |bot| {
             let draft = triggers::checked(draft, &bot.projects)?;
-            match trigger_id {
-                None => {
-                    if bot.triggers.len() >= TRIGGERS_MAX {
-                        return Err(AppError::msg(format!(
-                            "A bot can have at most {TRIGGERS_MAX} triggers"
-                        )));
-                    }
-                    let trigger = triggers::created(draft, new_id, now);
-                    bot.triggers.push(trigger.clone());
-                    Ok(trigger)
-                }
-                Some(trigger_id) => {
-                    let slot = trigger_slot(bot, trigger_id)?;
-                    *slot = triggers::updated(slot, draft, now);
-                    Ok(slot.clone())
-                }
+            let slot = trigger_slot(bot, trigger_id)?;
+            *slot = triggers::updated(slot, draft, now);
+            Ok(slot.clone())
+        })
+    }
+
+    pub fn approve_trigger(&self, bot_id: &str, trigger_id: &str, now: i64) -> AppResult<Trigger> {
+        self.change_bot(bot_id, |bot| {
+            let slot = trigger_slot(bot, trigger_id)?;
+            *slot = triggers::approved(slot, now);
+            Ok(slot.clone())
+        })
+    }
+
+    pub fn drop_starter(&self, bot_id: &str, starter: &StarterTrigger) -> AppResult<Bot> {
+        self.change_bot(bot_id, |bot| {
+            if let Some(at) = bot.starter_triggers.iter().position(|open| open == starter) {
+                bot.starter_triggers.remove(at);
             }
+            Ok(bot.clone())
         })
     }
 
@@ -758,10 +807,12 @@ pub fn purpose(soul_text: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::automation::github::events::GithubEvent;
     use crate::automation::repeat::Repeat;
     use crate::bots::contents::skill;
     use crate::bots::face::{FaceCharacter, FaceColor};
-    use crate::bots::triggers::{TriggerWhen, WorkIn};
+    use crate::bots::starter::{StarterEvent, StarterWhen};
+    use crate::bots::triggers::{Overlap, TriggerWhen, WorkIn};
 
     struct Fixture {
         _dir: tempfile::TempDir,
@@ -817,6 +868,25 @@ mod tests {
 
     fn blank() -> BotContents {
         BotContents::default()
+    }
+
+    #[test]
+    fn what_was_always_allowed_ends_when_the_bot_works_differently() {
+        let store = fixture().store;
+        let bot = store
+            .create(settings("Moss"), BotContents::default(), "b1".into(), 1)
+            .unwrap();
+        let after = |change: fn(&mut BotSettings)| {
+            let mut next = settings("Moss");
+            change(&mut next);
+            store.update("b1", next).unwrap()
+        };
+        assert!(after(|next| next.name = "Fern".into()).works_like(&bot));
+        assert!(after(|next| next.notify = Notify::None).works_like(&bot));
+        assert!(!after(|next| next.access_owner = Access::Supervised).works_like(&bot));
+        assert!(!after(|next| next.instance_id = "codex:default".into()).works_like(&bot));
+        assert!(!after(|next| next.projects.clear()).works_like(&bot));
+        assert!(!after(|next| next.home_folder = "~/elsewhere".into()).works_like(&bot));
     }
 
     #[test]
@@ -1042,6 +1112,17 @@ mod tests {
             work_in: WorkIn::Chat,
             access: Access::Supervised,
             enabled: true,
+            overlap: Overlap::Skip,
+            retries: 0,
+        }
+    }
+
+    fn new_trigger(name: &str, id: String) -> NewTrigger {
+        NewTrigger {
+            id,
+            draft: trigger_draft(name),
+            starter: None,
+            proposal: None,
         }
     }
 
@@ -1203,6 +1284,7 @@ mod tests {
             .save_access(
                 "b1",
                 AccessDraft {
+                    open_reads: true,
                     askers: vec![Asker {
                         login: "ana-k".into(),
                         channels: vec![Channel::Github],
@@ -1212,6 +1294,7 @@ mod tests {
                     github: GithubChannel {
                         enabled: true,
                         repos: vec!["rs/cors".into()],
+                        ..GithubChannel::default()
                     },
                 },
             )
@@ -1220,14 +1303,21 @@ mod tests {
         assert_eq!(f.store.get("b1").unwrap().github.repos, vec!["rs/cors"]);
         let lowered = f.store.update("b1", settings("Moss")).unwrap();
         assert_eq!(lowered.askers[0].max_access, Access::Supervised);
-        assert!(lowered.github.enabled);
+        assert!(lowered.github.enabled && lowered.open_reads);
+        let other_agent = BotSettings {
+            instance_id: "gemini:default".into(),
+            ..settings("Moss")
+        };
+        assert!(!f.store.update("b1", other_agent).unwrap().open_reads);
         let refused = f.store.save_access(
             "b1",
             AccessDraft {
+                open_reads: true,
                 askers: vec![],
                 github: GithubChannel {
                     enabled: true,
                     repos: vec!["not a repo".into()],
+                    ..GithubChannel::default()
                 },
             },
         );
@@ -1243,23 +1333,17 @@ mod tests {
             .unwrap();
         let made = f
             .store
-            .save_trigger("b1", None, trigger_draft("Triage"), "t1".into(), 10)
+            .create_trigger("b1", new_trigger("Triage", "t1".into()), 10)
             .unwrap();
         assert_eq!((made.id.as_str(), made.anchor_at), ("t1", 10));
         let renamed = f
             .store
-            .save_trigger(
-                "b1",
-                Some("t1"),
-                trigger_draft("Morning triage"),
-                "unused".into(),
-                20,
-            )
+            .update_trigger("b1", "t1", trigger_draft("Morning triage"), 20)
             .unwrap();
         assert_eq!((renamed.id.as_str(), renamed.anchor_at), ("t1", 10));
         assert!(
             f.store
-                .save_trigger("b1", Some("nope"), trigger_draft("x"), "x".into(), 20)
+                .update_trigger("b1", "nope", trigger_draft("x"), 20)
                 .is_err()
         );
         f.store.set_trigger_enabled("b1", "t1", false, 30).unwrap();
@@ -1279,7 +1363,7 @@ mod tests {
             .create(settings("Moss"), contents(), "b1".into(), 1)
             .unwrap();
         f.store
-            .save_trigger("b1", None, trigger_draft("Triage"), "t1".into(), 10)
+            .create_trigger("b1", new_trigger("Triage", "t1".into()), 10)
             .unwrap();
         f.store.set_paused("b1", true, 20).unwrap();
         assert_eq!(f.store.get("b1").unwrap().triggers[0].anchor_at, 10);
@@ -1290,6 +1374,60 @@ mod tests {
     }
 
     #[test]
+    fn resuming_a_bot_leaves_its_github_triggers_where_they_were() {
+        let f = fixture();
+        f.store
+            .create(settings("Moss"), contents(), "b1".into(), 1)
+            .unwrap();
+        let mut new = new_trigger("CI", "t1".into());
+        new.draft.when = TriggerWhen::Github {
+            event: GithubEvent::CiFailed,
+            repos: vec!["rs/cors".into()],
+            filters: vec![],
+        };
+        f.store.create_trigger("b1", new, 10).unwrap();
+        f.store.set_paused("b1", true, 20).unwrap();
+        f.store.set_paused("b1", false, 30).unwrap();
+        assert_eq!(f.store.get("b1").unwrap().triggers[0].anchor_at, 10);
+    }
+
+    #[test]
+    fn a_starter_is_done_with_once_its_own_trigger_is_made() {
+        let f = fixture();
+        let starter = |event| StarterTrigger {
+            name: "Watch".into(),
+            when: StarterWhen::Github { event },
+            prompt: "Look.".into(),
+        };
+        let (issues, pulls) = (
+            starter(StarterEvent::IssueOpened),
+            starter(StarterEvent::PullRequestOpened),
+        );
+        let contents = BotContents {
+            triggers: vec![issues.clone(), pulls.clone()],
+            ..contents()
+        };
+        f.store
+            .create(settings("Moss"), contents, "b1".into(), 1)
+            .unwrap();
+        f.store
+            .create_trigger("b1", new_trigger("Watch", "t1".into()), 10)
+            .unwrap();
+        assert_eq!(f.store.get("b1").unwrap().starter_triggers.len(), 2);
+        let made = NewTrigger {
+            starter: Some(pulls),
+            ..new_trigger("Pull requests", "t2".into())
+        };
+        f.store.create_trigger("b1", made, 20).unwrap();
+        assert_eq!(
+            f.store.get("b1").unwrap().starter_triggers,
+            vec![issues.clone()]
+        );
+        f.store.drop_starter("b1", &issues).unwrap();
+        assert!(f.store.get("b1").unwrap().starter_triggers.is_empty());
+    }
+
+    #[test]
     fn a_bot_has_a_trigger_cap() {
         let f = fixture();
         f.store
@@ -1297,12 +1435,12 @@ mod tests {
             .unwrap();
         for n in 0..TRIGGERS_MAX {
             f.store
-                .save_trigger("b1", None, trigger_draft("T"), format!("t{n}"), 1)
+                .create_trigger("b1", new_trigger("T", format!("t{n}")), 1)
                 .unwrap();
         }
         assert!(
             f.store
-                .save_trigger("b1", None, trigger_draft("T"), "over".into(), 1)
+                .create_trigger("b1", new_trigger("T", "over".into()), 1)
                 .is_err()
         );
     }

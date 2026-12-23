@@ -117,7 +117,7 @@ src/
   - `events.rs` (`Automations`: the watch list, stored events, status), `store.rs` (its file), `check.rs` (the check
     command), `prompt.rs` and `outside.rs` (filling the prompt, wrapping outside text).
   - `rules.rs` and `allow.rs`: always-allow rules, matched on `ApprovalFacts`. `ALLOWED` names every command and option
-    a prefix rule may cover; anything else gets an exact rule.
+    a prefix rule may cover; anything else gets an exact rule. `only_reads` uses the same list for a bot's look around.
   - `agent.rs`: parsing and holding the changes an agent proposes with the `automation_*` tools.
   - `limit_resume.rs`: resumes after a usage limit (spec `desktop/0018`): `thread id → resume time`, a loop that
     re-reads the wall clock at least every 30 s and emits `limit-resume-due`.
@@ -148,19 +148,20 @@ src/
   and depth, the result text), `tools.rs` (the thread tools' and a bot chat's trigger tools' schemas, and the MCP side of the loopback call), `mod.rs`
   (the token bridge to the web view and the `threads_*` commands). Sub-thread worktrees and merges are in
   `git/worktrees.rs` and `git/snapshots.rs`.
-- `bots/`: bots (spec `_root/0076`, ADRs 0023 and 0024). `store.rs` (`bots.json` in the data folder, the bot folders under
+- `bots/`: bots (specs `_root/0076` and `_root/0088`, ADRs 0023 and 0024). `store.rs` (`bots.json` in the data folder, the bot folders under
   `<vault>/bots/<handle>/`, handles, file names a bot may have, saves that refuse a file changed on disk and keep
   `.backups/`, the triggers' saves), `triggers.rs` (the trigger model and the checks a saved trigger passes), `access.rs` (Who can ask and the
   GitHub channel's settings, their checks, and `admit`, the gate every outside request passes),
   `face.rs` (the drawn characters and colours, the picture check), `contents.rs` (what a new or shared bot holds: soul,
   skills, starter triggers, memory, with their limits), `starter.rs` (the triggers a bot came with, still off),
-  `package.rs` (the `.moodbot.json` format: strict, unknown keys refused), `fetch.rs` (a bot file from a public https
+  `look.rs` (what a look around may run), `tool_args.rs` (parsing the `bot_*` tools' arguments),
+  `package.rs` (the `.moodbot.json` format: strict, unknown keys refused; a plugin's bot templates pass it too), `fetch.rs` (a bot file from a public https
   link, checked again at every redirect), `text.rs` (hidden characters), `context.rs` (the `<bot>` block with the soul,
   memory, skills and starter triggers a bot's chat and workers get), `mod.rs` (`Bots` state, the `bots_*` commands,
   `bots-changed`, `session_bot` for `session_open`). `github/`: the GitHub channel on the
   shared poller in `automation/github/`: `routes.rs` (mentions, matching triggers, routing through the gate),
   `cursor.rs` (`bot-channels.json`: activity, the request queue), `prompt.rs` (the agent's prompt with outside text
-  wrapped, the reply body), `mod.rs` (`GithubChannels` state, the `bots_github_*`, `bots_activity` and
+  wrapped, the reply body), `mod.rs` (`GithubChannels` state, the `bots_github_*` (`bots_github_queued` tells an asker they wait), `bots_activity` and
   `bots_requests_take` commands). Fixtures are in
   `tests/fixtures/bots/`.
 - `cli_history/`: Find sessions (spec `desktop/0078`), read-only. `reader.rs` (the `Reader` trait, `Session` and

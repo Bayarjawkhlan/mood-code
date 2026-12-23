@@ -64,3 +64,8 @@ export const hiddenRuns = (text: string): Array<Run> => {
 
 export const countHidden = (texts: ReadonlyArray<string>) =>
   texts.reduce((sum, text) => sum + hiddenRuns(text).filter((run) => run.isHidden).length, 0)
+
+export const withoutHidden = (text: string) => {
+  const chars = [...text]
+  return chars.filter((_char, index) => !isHidden(chars, index)).join('')
+}

@@ -42,7 +42,7 @@ export const waitingSub = (id: string, patch: Partial<ThreadParent> = {}, create
   aSub(id, {
     createdAt,
     parent: link({ waiting: true, ...patch }),
-    queue: [{ id: `q-${id}`, text: 'go', images: [] }]
+    queue: [{ id: `q-${id}`, text: 'go', images: [], by: 'owner' }]
   })
 
 export const aPrompt = (text: string, patch: Partial<UserItem> = {}): UserItem => ({

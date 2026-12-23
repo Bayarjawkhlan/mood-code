@@ -17,6 +17,7 @@ pub enum Kind {
     Formatter,
     LanguageServer,
     Commands,
+    Templates,
 }
 
 // The example plugins of the repository are the templates, so what a new plugin starts from is tested as they are.
@@ -65,6 +66,14 @@ impl Kind {
             Self::Formatter => example!("trim-spaces", "Trim spaces", ["format.mjs"]),
             Self::LanguageServer => example!("todo-server", "Todo server", ["server.mjs"]),
             Self::Commands => example!("review-prompts", "Review prompts", ["prompts/review.md"]),
+            Self::Templates => example!(
+                "release-helper",
+                "Release helper",
+                [
+                    "bots/release-notes.json",
+                    "automations/dependency-report.md"
+                ]
+            ),
         }
     }
 }
@@ -176,13 +185,14 @@ mod tests {
     use super::super::library::tests::Fixture;
     use super::*;
 
-    const KINDS: [Kind; 6] = [
+    const KINDS: [Kind; 7] = [
         Kind::Tool,
         Kind::Theme,
         Kind::IconTheme,
         Kind::Formatter,
         Kind::LanguageServer,
         Kind::Commands,
+        Kind::Templates,
     ];
 
     #[test]

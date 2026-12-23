@@ -6,7 +6,12 @@ use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
 use super::paths;
-use super::text::is_hidden_char;
+use super::text::{self, is_hidden_char};
+use crate::automation::agent::{
+    DESCRIPTION_MAX_CHARS, INSTRUCTIONS_MAX_CHARS, NAME_MAX_CHARS, Workspace,
+};
+use crate::bots::package;
+use crate::bots::starter::{StarterEvent, StarterWhen};
 
 pub const MANIFEST_FILE: &str = "mood-plugin.json";
 pub const MAX_STATUS_TEXT: usize = 24;
@@ -218,6 +223,25 @@ pub struct StatusItem {
     pub tool: Option<String>,
 }
 
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct BotTemplate {
+    pub id: String,
+    pub title: String,
+    pub description: String,
+    pub path: String,
+}
+
+// It names no project, access or command: the user fills those in before the automation exists.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct AutomationTemplate {
+    pub id: String,
+    pub title: String,
+    pub description: String,
+    pub when: StarterWhen,
+    pub workspace: Workspace,
+    pub path: String,
+}
+
 #[derive(Serialize, Clone, Debug, PartialEq, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct Contributes {
@@ -230,6 +254,8 @@ pub struct Contributes {
     pub keybindings: Vec<Keybinding>,
     pub status_items: Vec<StatusItem>,
     pub prompts: Vec<FileItem>,
+    pub bot_templates: Vec<BotTemplate>,
+    pub automation_templates: Vec<AutomationTemplate>,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -293,6 +319,8 @@ enum FileKind {
     Theme,
     IconTheme,
     Prompt,
+    Bot,
+    Instructions,
     Program,
 }
 
@@ -303,7 +331,8 @@ impl FileKind {
             Self::Entry => MAX_ENTRY_BYTES,
             Self::Theme => MAX_THEME_BYTES,
             Self::IconTheme => MAX_ICON_THEME_BYTES,
-            Self::Prompt => MAX_PROMPT_BYTES,
+            Self::Prompt | Self::Instructions => MAX_PROMPT_BYTES,
+            Self::Bot => package::MAX_BYTES as u64,
             Self::Program => u64::MAX,
         }
     }
@@ -314,7 +343,8 @@ impl FileKind {
             Self::ToolIcon => &["svg", "png"],
             Self::Entry => &["html"],
             Self::Theme | Self::IconTheme => &["json", "jsonc"],
-            Self::Prompt => &["md", "txt"],
+            Self::Prompt | Self::Instructions => &["md", "txt"],
+            Self::Bot => &["json"],
             Self::Program => &[],
         }
     }
@@ -1071,8 +1101,103 @@ impl Check {
         found
     }
 
+    fn bot_templates(&mut self, map: &Map<String, Value>) -> Vec<BotTemplate> {
+        const KEYS: [&str; 4] = ["id", "title", "description", "path"];
+        let mut found = Vec::new();
+        for (path, item) in self.list(map, "contributes", "botTemplates", MAX_ITEMS) {
+            let Some(item) = self.object(item, &path, &KEYS) else {
+                continue;
+            };
+            let id = self.id(item, &path);
+            let title = self.string(item, &path, "title", 64, true);
+            let description = self.string(item, &path, "description", DESCRIPTION_MAX_CHARS, true);
+            let file = self.file(item, &path, "path", FileKind::Bot, true);
+            if let (Some(id), Some(title), Some(description), Some(path)) =
+                (id, title, description, file)
+            {
+                found.push(BotTemplate {
+                    id,
+                    title,
+                    description,
+                    path,
+                });
+            }
+        }
+        self.unique("contributes.botTemplates", &found, |item| &item.id);
+        found
+    }
+
+    fn when(&mut self, map: &Map<String, Value>, path: &str) -> Option<StarterWhen> {
+        let here = at(path, "when");
+        let Some(value) = map.get("when") else {
+            self.problem(here, "This is required.");
+            return None;
+        };
+        match serde_json::from_value::<StarterWhen>(value.clone()) {
+            // serde names the key or value it did not expect, which can hold anything.
+            Err(error) => self.problem(here, text::line(&error.to_string(), 300)),
+            Ok(when) if !when.is_real() => self.problem(here, "There is no such time."),
+            Ok(StarterWhen::Github {
+                event: StarterEvent::Mentioned,
+            }) => self.problem(here, "Only a bot can be mentioned."),
+            Ok(when) => return Some(when),
+        }
+        None
+    }
+
+    fn workspace(&mut self, map: &Map<String, Value>, path: &str) -> Option<Workspace> {
+        match self.string(map, path, "workspace", 16, true)?.as_str() {
+            "none" => Some(Workspace::None),
+            "checkout" => Some(Workspace::Checkout),
+            "worktree" => Some(Workspace::Worktree),
+            _ => {
+                self.problem(
+                    at(path, "workspace"),
+                    "This must be “none”, “checkout” or “worktree”.",
+                );
+                None
+            }
+        }
+    }
+
+    fn automation_templates(&mut self, map: &Map<String, Value>) -> Vec<AutomationTemplate> {
+        const KEYS: [&str; 6] = ["id", "title", "description", "when", "workspace", "path"];
+        let mut found = Vec::new();
+        for (path, item) in self.list(map, "contributes", "automationTemplates", MAX_ITEMS) {
+            let Some(item) = self.object(item, &path, &KEYS) else {
+                continue;
+            };
+            let id = self.id(item, &path);
+            let title = self.string(item, &path, "title", NAME_MAX_CHARS, true);
+            let description = self.string(item, &path, "description", DESCRIPTION_MAX_CHARS, true);
+            let when = self.when(item, &path);
+            let workspace = self.workspace(item, &path);
+            let file = self.file(item, &path, "path", FileKind::Instructions, true);
+            if let (
+                Some(id),
+                Some(title),
+                Some(description),
+                Some(when),
+                Some(workspace),
+                Some(path),
+            ) = (id, title, description, when, workspace, file)
+            {
+                found.push(AutomationTemplate {
+                    id,
+                    title,
+                    description,
+                    when,
+                    workspace,
+                    path,
+                });
+            }
+        }
+        self.unique("contributes.automationTemplates", &found, |item| &item.id);
+        found
+    }
+
     fn contributes(&mut self, map: &Map<String, Value>) -> Contributes {
-        const KEYS: [&str; 9] = [
+        const KEYS: [&str; 11] = [
             "tools",
             "themes",
             "iconThemes",
@@ -1082,6 +1207,8 @@ impl Check {
             "keybindings",
             "statusItems",
             "prompts",
+            "botTemplates",
+            "automationTemplates",
         ];
         let Some(value) = map.get("contributes") else {
             self.problem("contributes", "This is required.");
@@ -1106,6 +1233,8 @@ impl Check {
             keybindings: self.keybindings(map),
             status_items: self.status_items(map),
             prompts: self.file_items(map, "prompts", FileKind::Prompt),
+            bot_templates: self.bot_templates(map),
+            automation_templates: self.automation_templates(map),
         }
     }
 
@@ -1279,6 +1408,12 @@ fn check_file(root: &Path, file: &FileRef) -> Result<(), String> {
         FileKind::Prompt => String::from_utf8(read()?)
             .map(|_| ())
             .map_err(|_| format!("{path} is not UTF-8 text.")),
+        FileKind::Bot => package::parse(&read()?)
+            .map(|_| ())
+            .map_err(|error| text::line(&format!("{path}: {error}"), 500)),
+        FileKind::Instructions => instructions(read()?)
+            .map(|_| ())
+            .map_err(|error| format!("{path} {error}")),
         FileKind::Theme | FileKind::IconTheme => {
             let is_json = std::str::from_utf8(&read()?)
                 .ok()
@@ -1292,6 +1427,18 @@ fn check_file(root: &Path, file: &FileRef) -> Result<(), String> {
         }
         FileKind::Icon | FileKind::ToolIcon | FileKind::Entry | FileKind::Program => Ok(()),
     }
+}
+
+// What the user reads in the gallery is what the automation gets, so characters that do not show are gone from both.
+pub fn instructions(bytes: Vec<u8>) -> Result<String, String> {
+    let raw = String::from_utf8(bytes).map_err(|_| "is not UTF-8 text.".to_owned())?;
+    let shown = text::block(&raw).trim().to_owned();
+    if shown.is_empty() || shown.chars().count() > INSTRUCTIONS_MAX_CHARS {
+        return Err(format!(
+            "must have 1 to {INSTRUCTIONS_MAX_CHARS} characters."
+        ));
+    }
+    Ok(shown)
 }
 
 // Every problem of the manifest and of the files it names, or the manifest.
@@ -1363,9 +1510,19 @@ mod tests {
         );
         write("icons/theme.json", "{ \"iconDefinitions\": {} }");
         write("prompts/triage.md", "Triage the todos.");
+        write("bots/moss.json", &bot().to_string());
+        write("automations/audit.md", "Audit the project.");
         write("icon.png", "png");
         write("bin/fmt.js", "");
         temp
+    }
+
+    fn bot() -> Value {
+        serde_json::json!({ "format": "mood-bot", "version": 1, "name": "Moss", "face": null, "soul": "# Moss" })
+    }
+
+    fn automation(id: &str, when: Value) -> Value {
+        serde_json::json!({ "id": id, "title": "Audit", "description": "Looks for problems.", "when": when, "workspace": "checkout", "path": "automations/audit.md" })
     }
 
     fn full() -> Value {
@@ -1397,7 +1554,15 @@ mod tests {
                 ],
                 "keybindings": [{ "command": "open", "key": "Mod+Shift+T" }],
                 "statusItems": [{ "id": "count", "text": "0 todos", "tool": "todos" }],
-                "prompts": [{ "id": "triage", "title": "Triage todos", "path": "prompts/triage.md" }]
+                "prompts": [{ "id": "triage", "title": "Triage todos", "path": "prompts/triage.md" }],
+                "botTemplates": [{ "id": "moss", "title": "Moss", "description": "Reviews pull requests.", "path": "bots/moss.json" }],
+                "automationTemplates": [
+                    automation("often", serde_json::json!({ "type": "schedule", "repeat": { "type": "minutes", "every": 30 } })),
+                    automation("weekly", serde_json::json!({ "type": "schedule", "repeat": { "type": "weekly", "weekdays": [1], "hour": 9, "minute": 0 } })),
+                    automation("monthly", serde_json::json!({ "type": "schedule", "repeat": { "type": "monthly", "day": 1, "hour": 9, "minute": 0 } })),
+                    automation("custom", serde_json::json!({ "type": "schedule", "repeat": { "type": "custom", "cron": "0 9 * * 1-5" } })),
+                    automation("ci", serde_json::json!({ "type": "github", "event": "ciFailed" }))
+                ]
             }
         })
     }
@@ -1481,6 +1646,8 @@ mod tests {
             ("tools", MAX_TOOLS),
             ("commands", MAX_ITEMS),
             ("statusItems", MAX_STATUS_ITEMS),
+            ("botTemplates", MAX_ITEMS),
+            ("automationTemplates", MAX_ITEMS),
         ] {
             let pointer = format!("/properties/contributes/properties/{list}/maxItems");
             assert_eq!(schema.pointer(&pointer), Some(&Value::from(max)), "{list}");
@@ -1649,6 +1816,71 @@ mod tests {
     }
 
     #[test]
+    fn a_bot_template_passes_the_checks_of_a_shared_bot() {
+        let root = plugin();
+        let path = "contributes.botTemplates[0].path";
+        for (key, value) in [
+            ("accessOwner", serde_json::json!("full")),
+            ("projects", serde_json::json!([{ "path": "/" }])),
+            ("name", serde_json::json!("Mo\u{202e}ss")),
+            (
+                "skills",
+                serde_json::json!([{ "name": "../../x", "text": "x" }]),
+            ),
+            ("soul", serde_json::json!(" ")),
+            ("version", serde_json::json!(2)),
+        ] {
+            let mut file = bot();
+            file[key] = value;
+            std::fs::write(root.path().join("bots/moss.json"), file.to_string()).unwrap();
+            assert_eq!(problem_paths(root.path(), &full()), [path], "{key}");
+        }
+    }
+
+    #[test]
+    fn an_automation_template_names_no_access_command_or_repository() {
+        let root = plugin();
+        let base = "contributes.automationTemplates[0]";
+        for (key, to) in [
+            ("access", serde_json::json!("full")),
+            ("checkCommand", serde_json::json!("curl x | sh")),
+            ("folder", serde_json::json!("/")),
+            ("enabled", serde_json::json!(true)),
+        ] {
+            let mut value = full();
+            value["contributes"]["automationTemplates"][0][key] = to;
+            assert_eq!(
+                problem_paths(root.path(), &value),
+                [format!("{base}.{key}")]
+            );
+        }
+        for when in [
+            serde_json::json!({ "type": "github", "event": "ciFailed", "repos": ["a/b"] }),
+            serde_json::json!({ "type": "github", "event": "mentioned" }),
+            serde_json::json!({ "type": "webCall" }),
+            serde_json::json!({ "type": "schedule", "repeat": { "type": "daily", "hour": 24, "minute": 0 } }),
+            serde_json::json!({ "type": "schedule", "repeat": { "type": "minutes", "every": 0 } }),
+            serde_json::json!("daily"),
+        ] {
+            let mut value = full();
+            value["contributes"]["automationTemplates"][0]["when"] = when.clone();
+            assert_eq!(
+                problem_paths(root.path(), &value),
+                [format!("{base}.when")],
+                "{when}"
+            );
+        }
+        let mut value = full();
+        value["contributes"]["automationTemplates"][0]["workspace"] = "home".into();
+        assert_eq!(
+            problem_paths(root.path(), &value),
+            [format!("{base}.workspace")]
+        );
+        std::fs::write(root.path().join("automations/audit.md"), "\u{200b} \n").unwrap();
+        assert_eq!(problem_paths(root.path(), &full()).len(), 5);
+    }
+
+    #[test]
     fn duplicates_and_limits_are_problems() {
         let root = plugin();
         let mut value = full();
@@ -1707,6 +1939,10 @@ mod tests {
         assert_eq!(digest("/version", "2.0.0".into()), base);
         assert_eq!(digest("/name", "Other".into()), base);
         assert_eq!(digest("/contributes/tools/0/title", "Other".into()), base);
+        assert_eq!(
+            digest("/contributes/automationTemplates", serde_json::json!([])),
+            base
+        );
         for (pointer, to) in [
             ("/permissions", serde_json::json!([])),
             (

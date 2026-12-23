@@ -278,7 +278,7 @@ describe('always-allow rules', () => {
     await wait()
     await endTurn()
     const threadId = newest().threadId ?? ''
-    sendPrompt(threadId, { text: 'And?', images: [] })
+    sendPrompt(threadId, { text: 'And?', images: [], by: 'owner' })
     await wait()
     await endTurn()
     app.log = []

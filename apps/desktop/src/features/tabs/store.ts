@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { isOnBotPage } from '@/features/bots/chats'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
 import { PAGE_TAB_IDS } from './constants'
@@ -40,7 +41,7 @@ export const useTabs = create<TabsStore>()((set, get) => ({
 }))
 
 const isTabbable = (thread: Thread | undefined) =>
-  thread !== undefined && thread.archivedAt === null && thread.schedule === undefined && thread.bot?.role !== 'chat'
+  thread !== undefined && thread.archivedAt === null && thread.schedule === undefined && !isOnBotPage(thread)
 
 useWorkspace.subscribe((state, previous) => {
   if (state.threads === previous.threads) return

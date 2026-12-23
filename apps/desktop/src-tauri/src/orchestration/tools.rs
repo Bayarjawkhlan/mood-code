@@ -45,8 +45,26 @@ pub const NEVER_ASK: [&str; 15] = [
     "automation_history",
 ];
 // Offered only to a bot's chat; the page answers them for the calling chat's own bot.
-pub const BOT_TOOLS: [&str; 2] = ["bot_trigger_create", "bot_trigger_list"];
-pub const BOT_READ_ONLY: [&str; 1] = ["bot_trigger_list"];
+pub const BOT_TOOLS: [&str; 7] = [
+    "bot_trigger_create",
+    "bot_trigger_update",
+    "bot_trigger_delete",
+    "bot_trigger_list",
+    "bot_item_add",
+    "bot_item_update",
+    "bot_item_list",
+];
+// The board is the bot's own list in the app, so nothing on it needs a yes.
+pub const BOT_NEVER_ASK: [&str; 4] = [
+    "bot_trigger_list",
+    "bot_item_add",
+    "bot_item_update",
+    "bot_item_list",
+];
+// All a look around gets.
+pub const LOOK_TOOLS: [&str; 2] = ["bot_item_list", "bot_suggest"];
+// Not a tool an agent sees: the memory tools of a bot's thread ask it before each call.
+pub const MEMORY_GATE: &str = "memory_gate";
 pub const DEFAULT_WAIT_SECS: u64 = 600;
 pub const MAX_WAIT_SECS: u64 = 1800;
 const CALL_SECS: u64 = 60;
@@ -172,6 +190,7 @@ pub fn definitions() -> Vec<Value> {
                     "workspace": { "type": "string", "enum": ["own", "shared"], "description": "own (default): a new git worktree from this thread's current files, uncommitted work included. shared: this thread's folder, read-only unless this thread has Full access" },
                     "dependsOn": { "type": "array", "items": { "type": "string" }, "description": "Optional ids of your own sub-threads that must complete before this one starts" },
                     "requestId": { "type": "string", "description": "Optional id you make up for this request. Send the same one when you retry, and you get the first result instead of a second sub-thread" },
+                    "itemId": { "type": "string", "description": "Only for a bot's chat: the item on your board this worker is for, from bot_item_list. Left out, it gets a new item" },
                     "project": { "type": "string", "description": "Only for a bot's chat: which of the bot's projects the worker changes, by name. The worker's worktree starts from that project's checked-out branch" }
                 },
                 "required": ["prompt"]
@@ -423,39 +442,155 @@ fn automation_fields() -> Value {
     })
 }
 
+fn trigger_fields() -> Value {
+    json!({
+        "name": { "type": "string", "description": "Short name, such as Weekday triage" },
+        "prompt": { "type": "string", "description": "The instructions to run each time, complete on their own" },
+        "every": { "type": "string", "enum": ["minutes", "hour", "day", "weekday", "week", "month", "cron"], "description": "For a schedule. weekday is Monday to Friday" },
+        "interval": { "type": "integer", "description": "every minutes: how many, 5 to 1440" },
+        "hour": { "type": "integer", "description": "0-23" },
+        "minute": { "type": "integer", "description": "0-59 (default 0)" },
+        "weekdays": { "type": "array", "items": { "type": "integer" }, "description": "every week: 0 Sunday, 1 Monday … 6 Saturday" },
+        "day": { "type": "integer", "description": "every month: 1-31; shorter months use their last day" },
+        "cron": { "type": "string", "description": "every cron: a 5-field pattern, such as 0 9 * * 1-5" },
+        "event": { "type": "string", "enum": ["ciFailed", "ciPassed", "pullRequestOpened", "pullRequestReady", "pullRequestMerged", "pullRequestClosed", "reviewRequested", "issueOpened", "issueLabeled", "releasePublished", "mentioned"], "description": "For a GitHub trigger, instead of every" },
+        "repos": { "type": "array", "items": { "type": "string" }, "description": "For a GitHub trigger: owner/name" },
+        "filters": {
+            "type": "array",
+            "description": "For a GitHub trigger: all must match. issueLabeled needs one on label",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "field": { "type": "string", "enum": ["author", "title", "baseBranch", "headBranch", "label", "draft"] },
+                    "op": { "type": "string", "enum": ["is", "isNot", "contains", "startsWith"] },
+                    "value": { "type": "string", "description": "For draft: true or false" }
+                },
+                "required": ["field", "op", "value"]
+            }
+        },
+        "workIn": { "type": "string", "enum": ["chat", "worktree", "checkout"], "description": "chat (default): the instructions arrive in a chat of yours. worktree: a new worker in its own git worktree of project. checkout: a new worker in project's folder" },
+        "project": { "type": "string", "description": "For worktree and checkout: one of your projects, by name" },
+        "overlap": { "type": "string", "enum": ["skip", "wait", "parallel"], "description": "When it fires while its last run still goes. Default: wait for GitHub, skip for a schedule. parallel needs workIn worktree" },
+        "retries": { "type": "integer", "description": "0 to 3 more tries after a failure (default 0)" }
+    })
+}
+
+fn item_fields() -> Value {
+    json!({
+        "title": { "type": "string", "description": "One short line, in the owner's language" },
+        "note": { "type": "string", "description": "What is needed to go on: the goal, what is known, what blocks it" },
+        "state": { "type": "string", "enum": ["needsYou", "working", "waiting", "planned", "done"], "description": "needsYou: only the owner can move it on. working: you or a worker are on it. waiting: something else has to happen first, such as a review. planned: agreed but not started" },
+        "link": { "type": "string", "description": "Optional https address of its issue, pull request or page" }
+    })
+}
+
 pub fn bot_definitions() -> Vec<Value> {
+    let with = |mut fields: Value, name: &str, field: Value| {
+        fields[name] = field;
+        fields
+    };
+    let trigger_id =
+        json!({ "type": "string", "description": "A trigger's id from bot_trigger_list" });
+    let item_id = json!({ "type": "string", "description": "An item's id from bot_item_list" });
     vec![
         json!({
             "name": "bot_trigger_create",
-            "description": "Create a schedule trigger for you, this bot: at the times given, Mood Code posts the instructions into this chat (or starts a worker in one of your projects) without the owner asking. Use it when the owner asks for recurring work, such as \"every weekday at 9, triage new issues\". Times are this Mac's local time. Returns the trigger and when it runs next.",
+            "description": "Create a trigger for you, this bot: at the times given, or when the GitHub event happens, Mood Code gives you the instructions without the owner asking. Use it when the owner asks for recurring work, such as \"every weekday at 9, triage new issues\". Times are this Mac's local time. Returns the trigger and when it runs next. One asked for by someone other than the owner waits for the owner's approval.",
             "inputSchema": {
                 "type": "object",
-                "properties": {
-                    "name": { "type": "string", "description": "Short name, such as Weekday triage" },
-                    "prompt": { "type": "string", "description": "The instructions to run each time, complete on their own" },
-                    "every": { "type": "string", "enum": ["hour", "day", "weekday", "week", "cron"], "description": "hour: every hour at minute; day: every day; weekday: Monday to Friday; week: once a week on weekday; cron: the cron field" },
-                    "hour": { "type": "integer", "description": "0-23, for day, weekday and week" },
-                    "minute": { "type": "integer", "description": "0-59 (default 0)" },
-                    "weekday": { "type": "integer", "description": "For week: 0 Sunday, 1 Monday … 6 Saturday" },
-                    "cron": { "type": "string", "description": "For cron: a 5-field pattern (minute hour day-of-month month day-of-week), such as 0 9 * * 1-5" },
-                    "workIn": { "type": "string", "enum": ["chat", "worktree", "checkout"], "description": "chat (default): the instructions arrive in this chat. worktree: a new worker in its own git worktree of project. checkout: a new worker in project's folder" },
-                    "project": { "type": "string", "description": "For worktree and checkout: one of your projects, by name" }
-                },
-                "required": ["name", "prompt", "every"]
+                "properties": with(trigger_fields(), "starter", json!({ "type": "string", "description": "The name of the starter trigger this is, when it is one you came with" })),
+                "required": ["name", "prompt"]
             },
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false }
         }),
         json!({
+            "name": "bot_trigger_update",
+            "description": "Change one of your triggers. Send only the fields to change; a new time or event replaces the old one whole. enabled false turns it off.",
+            "inputSchema": {
+                "type": "object",
+                "properties": with(
+                    with(trigger_fields(), "triggerId", trigger_id.clone()),
+                    "enabled",
+                    json!({ "type": "boolean" }),
+                ),
+                "required": ["triggerId"]
+            },
+            "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false }
+        }),
+        json!({
+            "name": "bot_trigger_delete",
+            "description": "Delete one of your triggers and its history. The chats and workers it started stay.",
+            "inputSchema": {
+                "type": "object",
+                "properties": { "triggerId": trigger_id },
+                "required": ["triggerId"]
+            },
+            "annotations": { "readOnlyHint": false, "destructiveHint": true, "openWorldHint": false }
+        }),
+        json!({
             "name": "bot_trigger_list",
-            "description": "List your triggers: name, when each runs, next and last run, and whether it is on.",
+            "description": "List your triggers: name, id, when each runs, next and last run, and whether it is on.",
+            "inputSchema": { "type": "object", "properties": {} },
+            "annotations": { "readOnlyHint": true, "openWorldHint": false }
+        }),
+        json!({
+            "name": "bot_item_add",
+            "description": "Put a piece of work on your board, which the owner sees on your Home. Use it for work that lasts longer than this turn. A worker you start gets an item by itself.",
+            "inputSchema": {
+                "type": "object",
+                "properties": item_fields(),
+                "required": ["title"]
+            },
+            "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false }
+        }),
+        json!({
+            "name": "bot_item_update",
+            "description": "Move or change an item on your board. Send only what changes. Close it with state done once the owner has what they asked for.",
+            "inputSchema": {
+                "type": "object",
+                "properties": with(
+                    with(item_fields(), "itemId", item_id),
+                    "comment",
+                    json!({ "type": "string", "description": "One line on what happened, added below the item" }),
+                ),
+                "required": ["itemId"]
+            },
+            "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false }
+        }),
+        json!({
+            "name": "bot_item_list",
+            "description": "Your board: every open item with its id, state, note, comments and worker, and what was closed lately.",
             "inputSchema": { "type": "object", "properties": {} },
             "annotations": { "readOnlyHint": true, "openWorldHint": false }
         }),
     ]
 }
 
+pub fn look_definitions() -> Vec<Value> {
+    let mut tools: Vec<Value> = bot_definitions()
+        .into_iter()
+        .filter(|tool| tool["name"] == LOOK_TOOLS[0])
+        .collect();
+    tools.push(json!({
+        "name": "bot_suggest",
+        "description": "Suggest one piece of work to the owner. It shows on your Home and never starts by itself. At most 5 in one look; what the owner dismissed before is refused.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "title": { "type": "string", "description": "What you would do, in one short line" },
+                "why": { "type": "string", "description": "What you saw that makes it worth doing now, in one or two sentences" },
+                "ask": { "type": "string", "description": "The full request the owner would send you to start it" },
+                "link": { "type": "string", "description": "Optional https address of what it is about" }
+            },
+            "required": ["title", "why", "ask"]
+        },
+        "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false }
+    }));
+    tools
+}
+
 pub fn is_tool(name: &str) -> bool {
-    TOOLS.contains(&name) || BOT_TOOLS.contains(&name)
+    TOOLS.contains(&name) || BOT_TOOLS.contains(&name) || LOOK_TOOLS.contains(&name)
 }
 
 #[cfg(test)]
@@ -557,7 +692,12 @@ mod tests {
         assert_eq!(names, TOOLS);
         assert!(NEVER_ASK.iter().all(|tool| TOOLS.contains(tool)));
         assert!(!NEVER_ASK.contains(&"thread_create") && !NEVER_ASK.contains(&"thread_send"));
-        assert_eq!(bot_definitions().len(), BOT_TOOLS.len());
+        let named = |tools: Vec<Value>| -> Vec<Value> {
+            tools.iter().map(|tool| tool["name"].clone()).collect()
+        };
+        assert_eq!(named(bot_definitions()), BOT_TOOLS);
+        assert_eq!(named(look_definitions()), LOOK_TOOLS);
+        assert!(BOT_NEVER_ASK.iter().all(|tool| BOT_TOOLS.contains(tool)));
         assert!(is_tool("bot_trigger_create") && is_tool("thread_list") && !is_tool("memory_read"));
     }
 }

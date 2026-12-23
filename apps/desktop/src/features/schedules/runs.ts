@@ -9,6 +9,7 @@ import { notify } from '@/features/notifications/utils'
 import { stopThreadTree } from '@/features/orchestration/utils'
 import { useSettings } from '@/features/settings/store'
 import { isThreadShown } from '@/features/splits/utils'
+import { isRunAsking } from '@/features/threads/asking'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import {
   answerApproval,
@@ -627,14 +628,14 @@ const settling = new Map<string, ReturnType<typeof setTimeout>>()
 // A result posted while its parent cannot be woken stays undelivered for good, so only a fresh one holds the run.
 const MAIL_MS = 30_000
 
-const hasMail = (threadId: string) => {
+export const hasMail = (threadId: string) => {
   const thread = findThread(threadId)
   if (!thread || thread.wakeOnResults === false || thread.lastTurnStatus !== 'done') return false
   const since = Date.now() - MAIL_MS
   return thread.items.some((item) => item.kind === 'threadResult' && !item.delivered && (item.at ?? 0) > since)
 }
 
-const lastError = (thread: Thread) => {
+export const lastError = (thread: Thread) => {
   const notice = thread.items.findLast((item) => item.kind === 'notice' && item.tone === 'error')
   return notice?.kind === 'notice' ? (notice.text.split('\n')[0] ?? null) : null
 }
@@ -700,13 +701,6 @@ export const stopRun = (scheduleId: string, runId: string) => {
   if (run.threadId !== null) stopRunTree(run.threadId)
   finish(scheduleId, runId, { status: 'stopped', isFinal: true }, null)
 }
-
-const isAsking = (threadId: string) =>
-  (useApprovals.getState().byThread[threadId]?.length ?? 0) > 0 ||
-  (useQuestions.getState().byThread[threadId]?.length ?? 0) > 0
-
-const isRunAsking = (threads: ReadonlyArray<Thread>, threadId: string) =>
-  treeOf(threads, threadId).some((member) => isAsking(member.id))
 
 const approvalTimers = new Map<string, ReturnType<typeof setTimeout>>()
 

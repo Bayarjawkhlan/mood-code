@@ -129,6 +129,16 @@ export type ScheduleTemplate = {
   settings?: Partial<Pick<Schedule, 'check' | 'retries' | 'timeLimitMinutes' | 'overlap' | 'tell'>>
 }
 
+// A template with its texts in the shown language, or one of a plugin, which has only its own.
+export type FilledTemplate = {
+  name: string
+  description: string
+  instructions: string
+  triggers: ReadonlyArray<AutomationWhen>
+  workspace: AutomationWorkspace
+  settings?: ScheduleTemplate['settings']
+}
+
 export type ScheduleSort = (typeof SCHEDULE_SORTS)[number]['id']
 
 export type OutcomeFilter = (typeof OUTCOME_FILTERS)[number]['id']

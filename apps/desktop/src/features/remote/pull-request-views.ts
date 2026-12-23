@@ -124,10 +124,10 @@ export const toDetail = (pr: PrDetail, files: ReadonlyArray<PrFile> | null): Pul
   }
 }
 
-export const toPrAction = (action: PullRequestAction): PrAction => {
+export const toPrAction = (action: PullRequestAction, leaveOutCredits: boolean): PrAction => {
   switch (action.type) {
     case 'merge':
-      return { type: 'merge', method: action.method, deleteBranch: action.deleteBranch }
+      return { type: 'merge', method: action.method, deleteBranch: action.deleteBranch, leaveOutCredits }
     case 'approve':
       return { type: 'approve', body: action.body }
     case 'requestChanges':

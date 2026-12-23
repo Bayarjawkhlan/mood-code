@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as IdeRouteImport } from './routes/ide'
 import { Route as InboxRouteImport } from './routes/inbox'
+import { Route as JobsRouteImport } from './routes/jobs'
 import { Route as MemoryRouteImport } from './routes/memory'
 import { Route as PluginsRouteImport } from './routes/plugins'
 import { Route as PullRequestsRouteImport } from './routes/pull-requests'
@@ -37,6 +38,11 @@ const IdeRoute = IdeRouteImport.update({
 const InboxRoute = InboxRouteImport.update({
   id: '/inbox',
   path: '/inbox',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JobsRoute = JobsRouteImport.update({
+  id: '/jobs',
+  path: '/jobs',
   getParentRoute: () => rootRouteImport,
 } as any)
 const MemoryRoute = MemoryRouteImport.update({
@@ -101,6 +107,7 @@ export interface FileRoutesByFullPath {
   '/threads': typeof ThreadsRouteRouteWithChildren
   '/ide': typeof IdeRoute
   '/inbox': typeof InboxRoute
+  '/jobs': typeof JobsRoute
   '/memory': typeof MemoryRoute
   '/plugins': typeof PluginsRoute
   '/pull-requests': typeof PullRequestsRoute
@@ -117,6 +124,7 @@ export interface FileRoutesByTo {
   '/threads': typeof ThreadsRouteRouteWithChildren
   '/ide': typeof IdeRoute
   '/inbox': typeof InboxRoute
+  '/jobs': typeof JobsRoute
   '/memory': typeof MemoryRoute
   '/plugins': typeof PluginsRoute
   '/pull-requests': typeof PullRequestsRoute
@@ -134,6 +142,7 @@ export interface FileRoutesById {
   '/threads': typeof ThreadsRouteRouteWithChildren
   '/ide': typeof IdeRoute
   '/inbox': typeof InboxRoute
+  '/jobs': typeof JobsRoute
   '/memory': typeof MemoryRoute
   '/plugins': typeof PluginsRoute
   '/pull-requests': typeof PullRequestsRoute
@@ -152,6 +161,7 @@ export interface FileRouteTypes {
     | '/threads'
     | '/ide'
     | '/inbox'
+    | '/jobs'
     | '/memory'
     | '/plugins'
     | '/pull-requests'
@@ -168,6 +178,7 @@ export interface FileRouteTypes {
     | '/threads'
     | '/ide'
     | '/inbox'
+    | '/jobs'
     | '/memory'
     | '/plugins'
     | '/pull-requests'
@@ -184,6 +195,7 @@ export interface FileRouteTypes {
     | '/threads'
     | '/ide'
     | '/inbox'
+    | '/jobs'
     | '/memory'
     | '/plugins'
     | '/pull-requests'
@@ -201,6 +213,7 @@ export interface RootRouteChildren {
   ThreadsRouteRoute: typeof ThreadsRouteRouteWithChildren
   IdeRoute: typeof IdeRoute
   InboxRoute: typeof InboxRoute
+  JobsRoute: typeof JobsRoute
   MemoryRoute: typeof MemoryRoute
   PluginsRoute: typeof PluginsRoute
   PullRequestsRoute: typeof PullRequestsRoute
@@ -232,6 +245,13 @@ declare module '@tanstack/react-router' {
       path: '/inbox'
       fullPath: '/inbox'
       preLoaderRoute: typeof InboxRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/jobs': {
+      id: '/jobs'
+      path: '/jobs'
+      fullPath: '/jobs'
+      preLoaderRoute: typeof JobsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/memory': {
@@ -333,6 +353,7 @@ const rootRouteChildren: RootRouteChildren = {
   ThreadsRouteRoute: ThreadsRouteRouteWithChildren,
   IdeRoute: IdeRoute,
   InboxRoute: InboxRoute,
+  JobsRoute: JobsRoute,
   MemoryRoute: MemoryRoute,
   PluginsRoute: PluginsRoute,
   PullRequestsRoute: PullRequestsRoute,

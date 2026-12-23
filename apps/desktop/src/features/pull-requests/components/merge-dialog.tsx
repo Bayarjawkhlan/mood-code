@@ -14,10 +14,13 @@ import {
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Spinner } from '@/components/ui/spinner'
+import { leavesOutCredits } from '@/features/git/utils'
+import { useSettings } from '@/features/settings/store'
 import { useTranslate } from '@/lib/i18n'
 import type { MergeMethod, PrAction, PrDetail } from '@/lib/ipc'
 import { GitMergeIcon } from 'lucide-react'
 import { MERGE_METHODS } from '../constants'
+import { startMethod } from '../merge-method'
 
 type MergeDialogProps = {
   pr: PrDetail
@@ -31,7 +34,14 @@ export const MergeDialog = ({ pr, isBusy, onMerge, onClose }: MergeDialogProps) 
   const translate = useTranslate()
 
   const allowed = MERGE_METHODS.filter((method) => pr.merge[method.id])
-  const [method, setMethod] = useState<MergeMethod>(allowed[0]?.id ?? 'squash')
+  const [method, setMethod] = useState<MergeMethod>(() => {
+    const { mergeWith, lastMergeMethod } = useSettings.getState()
+    return startMethod(
+      allowed.map((option) => option.id),
+      mergeWith,
+      lastMergeMethod
+    )
+  })
   const [deleteBranch, setDeleteBranch] = useState(pr.merge.deleteBranch)
 
   const { number, baseRef, headRef } = pr
@@ -90,7 +100,7 @@ export const MergeDialog = ({ pr, isBusy, onMerge, onClose }: MergeDialogProps) 
           </Button>
           <Button
             disabled={isBusy || allowed.length === 0}
-            onClick={() => onMerge({ type: 'merge', method, deleteBranch })}
+            onClick={() => onMerge({ type: 'merge', method, deleteBranch, leaveOutCredits: leavesOutCredits() })}
           >
             {isBusy ? <Spinner /> : <GitMergeIcon />}
             <Trans>Merge</Trans>

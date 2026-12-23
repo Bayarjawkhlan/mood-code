@@ -61,7 +61,10 @@ export type ComposerProps = {
   dictationState?: DictationState
   dictationProgress?: number
   className?: string
-  onSubmit: (submission: ComposerSubmission) => boolean | void
+  // `isOtherWay` while the agent works: ⌥Enter, which queues or sends right away, whichever Enter does not.
+  onSubmit: (submission: ComposerSubmission, isOtherWay: boolean) => boolean | void
+  // While the agent works, sending stops the turn instead of queueing.
+  sendsNow?: boolean
   onStop?: () => void
   onChange?: (text: string) => void
   listFiles?: () => Promise<Array<string>>

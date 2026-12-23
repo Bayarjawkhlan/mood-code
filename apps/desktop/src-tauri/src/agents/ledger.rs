@@ -57,11 +57,19 @@ pub struct Ledger {
     pub is_limited: bool,
     // The working folder and the extra folders: where a remembered file-tool rule applies.
     pub roots: Vec<PathBuf>,
+    pub is_locked: bool,
 }
 
+const LOCKED_REFUSAL: &str = "This thread is read only. Work with the files you can read.";
+
 impl Ledger {
-    // Every adapter hands its requests in here. False when a standing rule answered, so nobody is asked.
+    // Every adapter hands its requests in here. False when a standing rule or a read-only thread answered, so nobody is
+    // asked.
     pub fn ask(&mut self, request_id: String, pending: PendingApproval) -> bool {
+        if self.is_locked {
+            let _ = pending.answer(ApprovalDecision::Deny, Some(LOCKED_REFUSAL));
+            return false;
+        }
         if let Some(reach) = &self.read_only {
             let answer = if crate::bots::may_run(&pending.facts, reach) {
                 pending.answer(ApprovalDecision::Once, None)
@@ -170,6 +178,7 @@ impl SharedLedger {
             is_shared: false,
             is_limited: false,
             roots: Vec::new(),
+            is_locked: false,
         })))
     }
 
@@ -215,6 +224,19 @@ mod tests {
         );
         assert!(!state.is_running());
         assert_eq!(state.request_interrupt(), None);
+    }
+
+    #[test]
+    fn a_locked_session_refuses_everything_and_asks_nobody() {
+        let ledger = SharedLedger::new(None);
+        let mut state = ledger.lock();
+        state.is_locked = true;
+        state.standing = vec![push_rule()];
+        let (stdin, mut sent) = mpsc::unbounded_channel();
+        assert!(!state.ask("a".into(), pending("git push", &stdin)));
+        assert!(state.approvals.is_empty());
+        assert_eq!(sent.try_recv().unwrap(), "deny");
+        assert!(sent.try_recv().is_err());
     }
 
     fn pending(command: &str, stdin: &mpsc::UnboundedSender<String>) -> PendingApproval {

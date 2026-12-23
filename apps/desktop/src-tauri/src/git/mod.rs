@@ -1,3 +1,4 @@
+mod credits;
 pub mod ignored_files;
 pub mod issues;
 pub mod pull_requests;
@@ -94,6 +95,8 @@ pub struct GitFile {
 #[serde(rename_all = "camelCase")]
 pub struct GitStatus {
     is_repo: bool,
+    // Set when Git could not tell; `is_repo` false then does not mean there is no repository.
+    problem: Option<String>,
     branch: Option<String>,
     files: Vec<GitFile>,
 }
@@ -101,10 +104,10 @@ pub struct GitStatus {
 #[derive(Serialize, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct FileStat {
-    path: String,
+    pub(crate) path: String,
     // None for binary files.
-    added: Option<u64>,
-    removed: Option<u64>,
+    pub(crate) added: Option<u64>,
+    pub(crate) removed: Option<u64>,
 }
 
 #[derive(Serialize)]
@@ -291,9 +294,45 @@ async fn optional(root: &str, args: &[&str]) -> Option<String> {
     (!text.is_empty()).then(|| text.to_string())
 }
 
-async fn prefix(root: &str) -> Option<String> {
-    let text = run(root, &["rev-parse", "--show-prefix"]).await.ok()?;
-    Some(text.trim_end_matches('\n').to_string())
+// None only when there is certainly no repository. Callers put an agent into the project folder itself on that answer,
+// so a repository Git could not read has to be an error.
+async fn prefix(root: &str) -> AppResult<Option<String>> {
+    if !tokio::fs::metadata(root)
+        .await
+        .is_ok_and(|folder| folder.is_dir())
+    {
+        return Err(AppError::msg(format!("The folder {root} is not there")));
+    }
+    let mut command = git(root);
+    command
+        .args(["rev-parse", "--show-prefix"])
+        .env("LC_ALL", "C");
+    let result = output(command, None, GIT_TIMEOUT).await?;
+    if result.status.success() {
+        let text = String::from_utf8_lossy(&result.stdout);
+        return Ok(Some(text.trim_end_matches('\n').to_string()));
+    }
+    let says_none = result.status.code() == Some(128)
+        && String::from_utf8_lossy(&result.stderr).contains("not a git repository");
+    if says_none && !has_dot_git(Path::new(root)) {
+        return Ok(None);
+    }
+    Err(failure(&result, "Git could not read this folder"))
+}
+
+// Git calls a damaged repository "not a git repository" too. What cannot be looked at counts as found.
+fn has_dot_git(folder: &Path) -> bool {
+    let real = folder.canonicalize().ok();
+    folder
+        .ancestors()
+        .chain(real.iter().flat_map(|real| real.ancestors()))
+        .any(|dir| match dir.join(".git").symlink_metadata() {
+            Ok(_) => true,
+            Err(error) => !matches!(
+                error.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+            ),
+        })
 }
 
 async fn has_head(root: &str) -> bool {
@@ -362,7 +401,7 @@ fn parse_count(text: &str) -> Option<u64> {
     text.parse().ok()
 }
 
-fn parse_numstat(text: &str) -> Vec<FileStat> {
+pub(crate) fn parse_numstat(text: &str) -> Vec<FileStat> {
     let mut stats = Vec::new();
     let mut tokens = text.split('\0');
     while let Some(token) = tokens.next() {
@@ -487,12 +526,16 @@ async fn untracked_stats(root: &str) -> AppResult<Vec<FileStat>> {
 #[tauri::command]
 pub async fn git_status(root: String, probe: State<'_, GitProbe>) -> AppResult<GitStatus> {
     probe.require().await?;
-    let Some(prefix) = prefix(&root).await else {
-        return Ok(GitStatus {
-            is_repo: false,
-            branch: None,
-            files: Vec::new(),
-        });
+    let prefix = match prefix(&root).await {
+        Ok(Some(prefix)) => prefix,
+        none => {
+            return Ok(GitStatus {
+                is_repo: false,
+                problem: none.err().map(|error| error.to_string()),
+                branch: None,
+                files: Vec::new(),
+            });
+        }
     };
     let text = run(
         &root,
@@ -510,6 +553,7 @@ pub async fn git_status(root: String, probe: State<'_, GitProbe>) -> AppResult<G
     let (branch, files) = parse_status(&text, &prefix);
     Ok(GitStatus {
         is_repo: true,
+        problem: None,
         branch,
         files,
     })
@@ -828,7 +872,7 @@ pub async fn git_discard(
     run_on_paths(&root, &["restore", "--worktree"], &tracked).await
 }
 
-fn text_version(bytes: &[u8]) -> AppResult<TextFile> {
+pub fn text_version(bytes: &[u8]) -> AppResult<TextFile> {
     TextFile::from_bytes(bytes).map_err(|error| match error {
         Unreadable::Binary => AppError::msg("Binary files have no text diff"),
         _ => AppError::msg("This file is not UTF-8 or UTF-16 text"),
@@ -876,32 +920,89 @@ pub async fn git_file_versions(
     Ok(FileVersions { original, modified })
 }
 
+// Of `paths`, the ones `.gitattributes` marks `linguist-generated`.
+#[tauri::command]
+pub async fn git_generated_files(
+    root: String,
+    paths: Vec<String>,
+    probe: State<'_, GitProbe>,
+) -> AppResult<Vec<String>> {
+    probe.require().await?;
+    generated_files(&root, &paths).await
+}
+
+async fn generated_files(root: &str, paths: &[String]) -> AppResult<Vec<String>> {
+    if paths.is_empty() {
+        return Ok(Vec::new());
+    }
+    let input: String = paths.iter().map(|path| format!("{path}\0")).collect();
+    let text = run_with(
+        root,
+        &["check-attr", "-z", "--stdin", "linguist-generated"],
+        Some(&input),
+        GIT_TIMEOUT,
+    )
+    .await?;
+    let fields: Vec<&str> = text.split('\0').collect();
+    Ok(fields
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .filter(|[_, _, value]| matches!(*value, "set" | "true"))
+        .map(|[path, ..]| (*path).to_string())
+        .collect())
+}
+
 #[tauri::command]
 pub async fn git_commit(
     root: String,
     message: String,
     stage_all: bool,
     amend: bool,
+    leave_out_credits: Option<bool>,
     probe: State<'_, GitProbe>,
 ) -> AppResult<CommitResult> {
     probe.require().await?;
+    commit(
+        &root,
+        &message,
+        stage_all,
+        amend,
+        leave_out_credits.unwrap_or(false),
+    )
+    .await
+}
+
+async fn commit(
+    root: &str,
+    message: &str,
+    stage_all: bool,
+    amend: bool,
+    leave_out_credits: bool,
+) -> AppResult<CommitResult> {
+    // Amending rewrites a commit that exists already, so its credits stay.
+    let message = if leave_out_credits && !amend {
+        credits::without_agent_credits(message)
+    } else {
+        message.to_string()
+    };
     let message = message.trim();
     if message.is_empty() && !amend {
         return Err(AppError::msg("The commit message is empty"));
     }
-    if amend && !has_head(&root).await {
+    if amend && !has_head(root).await {
         return Err(AppError::msg("There is no commit to amend yet"));
     }
     if stage_all {
-        run(&root, &["add", "-A", "--", "."]).await?;
+        run(root, &["add", "-A", "--", "."]).await?;
     }
-    if !amend && succeeds(&root, &["diff", "--cached", "--quiet"]).await {
+    if !amend && succeeds(root, &["diff", "--cached", "--quiet"]).await {
         return Err(AppError::msg("Nothing to commit: no changes are staged"));
     }
     match (amend, message.is_empty()) {
         (true, true) => {
             run_with(
-                &root,
+                root,
                 &["commit", "--amend", "--no-edit"],
                 None,
                 COMMIT_TIMEOUT,
@@ -910,18 +1011,16 @@ pub async fn git_commit(
         }
         (true, false) => {
             run_with(
-                &root,
+                root,
                 &["commit", "--amend", "-F", "-"],
                 Some(message),
                 COMMIT_TIMEOUT,
             )
             .await?
         }
-        (false, _) => {
-            run_with(&root, &["commit", "-F", "-"], Some(message), COMMIT_TIMEOUT).await?
-        }
+        (false, _) => run_with(root, &["commit", "-F", "-"], Some(message), COMMIT_TIMEOUT).await?,
     };
-    let head = run(&root, &["log", "-1", "--format=%h%x00%s"]).await?;
+    let head = run(root, &["log", "-1", "--format=%h%x00%s"]).await?;
     let (hash, summary) = head
         .trim_end()
         .split_once('\0')
@@ -1394,6 +1493,31 @@ pub struct PrOptions {
     use_template: bool,
     // Set when the commit message agent writes the title and description.
     describe_with: Option<PrAgent>,
+    #[serde(default)]
+    leave_out_credits: bool,
+    #[serde(default)]
+    mention: Option<PrMention>,
+}
+
+#[derive(serde::Deserialize, Debug)]
+struct PrMention {
+    title: String,
+    line: String,
+}
+
+fn with_mention(text: Option<PrText>, mention: Option<PrMention>) -> Option<PrText> {
+    let Some(PrMention { title, line }) = mention else {
+        return text;
+    };
+    Some(match text {
+        Some(PrText { title, body }) => PrText {
+            title,
+            body: format!("{}\n\n{line}", body.trim_end())
+                .trim_start()
+                .to_string(),
+        },
+        None => PrText { title, body: line },
+    })
 }
 
 #[derive(Debug, PartialEq)]
@@ -1544,9 +1668,37 @@ async fn pr_text(root: &str, options: &PrOptions) -> Option<PrText> {
             Err(error) => eprintln!("Could not write the pull request text: {error}"),
         }
     }
-    let body = template?;
-    let title = optional(root, &["log", "-1", "--format=%s"]).await?;
-    Some(PrText { title, body })
+    if let Some(body) = template {
+        let title = optional(root, &["log", "-1", "--format=%s"]).await?;
+        return Some(PrText { title, body });
+    }
+    if options.leave_out_credits {
+        return only_commit_text(root).await;
+    }
+    None
+}
+
+// `gh --fill` copies the message of a branch's only commit, credits included; with more commits it lists their titles.
+async fn only_commit_text(root: &str) -> Option<PrText> {
+    let base = pr_base(root).await;
+    if base.starts_with('-') {
+        return None;
+    }
+    let range = format!("{base}..HEAD");
+    let log = run(root, &["log", "-2", "--format=%s%x00%b%x01", &range])
+        .await
+        .ok()?;
+    let mut commits = log
+        .split('\u{1}')
+        .filter(|commit| !commit.trim().is_empty());
+    let (title, body) = commits.next()?.split_once('\0')?;
+    if commits.next().is_some() {
+        return None;
+    }
+    Some(PrText {
+        title: title.trim().to_string(),
+        body: body.trim().to_string(),
+    })
 }
 
 #[tauri::command]
@@ -1557,7 +1709,13 @@ pub async fn gh_pr_create(
 ) -> AppResult<String> {
     probe.require().await?;
     let options = options.unwrap_or_default();
-    let text = pr_text(&root, &options).await;
+    let mut text = pr_text(&root, &options).await;
+    if options.leave_out_credits
+        && let Some(text) = &mut text
+    {
+        text.body = credits::without_agent_credits(&text.body);
+    }
+    let text = with_mention(text, options.mention);
     let mut command = gh();
     command.args(["pr", "create"]).current_dir(&root);
     if options.draft {
@@ -1595,6 +1753,73 @@ pub async fn gh_pr_create(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn init(dir: &Path) {
+        let made = std::process::Command::new("git")
+            .args(["init", "--quiet"])
+            .current_dir(dir)
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
+            .status()
+            .unwrap();
+        assert!(made.success());
+    }
+
+    async fn prefix_in(dir: &Path) -> AppResult<Option<String>> {
+        prefix(&dir.to_string_lossy()).await
+    }
+
+    #[test]
+    fn a_pull_request_ends_with_what_it_is_for() {
+        let mention = || {
+            Some(PrMention {
+                title: "Fix it".into(),
+                line: "For x".into(),
+            })
+        };
+        let text = |title: &str, body: &str| {
+            Some(PrText {
+                title: title.into(),
+                body: body.into(),
+            })
+        };
+        assert_eq!(with_mention(None, None), None);
+        assert_eq!(with_mention(None, mention()), text("Fix it", "For x"));
+        assert_eq!(
+            with_mention(text("Mine", "Why\n"), mention()),
+            text("Mine", "Why\n\nFor x")
+        );
+        assert_eq!(
+            with_mention(text("Mine", ""), mention()),
+            text("Mine", "For x")
+        );
+    }
+
+    #[tokio::test]
+    async fn only_a_folder_without_any_repository_counts_as_none() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(prefix_in(dir.path()).await.unwrap(), None);
+        assert!(prefix_in(&dir.path().join("not-mounted")).await.is_err());
+        init(dir.path());
+        let inside = dir.path().join("app");
+        std::fs::create_dir(&inside).unwrap();
+        assert_eq!(prefix_in(dir.path()).await.unwrap().as_deref(), Some(""));
+        assert_eq!(prefix_in(&inside).await.unwrap().as_deref(), Some("app/"));
+    }
+
+    #[tokio::test]
+    async fn a_damaged_repository_is_an_error_also_from_a_folder_inside() {
+        let dir = tempfile::tempdir().unwrap();
+        init(dir.path());
+        let inside = dir.path().join("app");
+        std::fs::create_dir(&inside).unwrap();
+        std::fs::remove_file(dir.path().join(".git/HEAD")).unwrap();
+        assert!(prefix_in(dir.path()).await.is_err());
+        assert!(prefix_in(&inside).await.is_err());
+        std::fs::remove_dir_all(dir.path().join(".git")).unwrap();
+        std::fs::write(dir.path().join(".git"), "gitdir: /not/there").unwrap();
+        assert!(prefix_in(dir.path()).await.is_err());
+    }
 
     #[test]
     fn pr_text_takes_the_first_line_as_title_and_the_rest_as_body() {
@@ -1887,5 +2112,83 @@ mod tests {
         let status = gh_status_of("mood-code-no-such-gh").await;
         assert!(!status.installed);
         assert!(!status.authenticated);
+    }
+
+    async fn scratch_repo(dir: &Path) -> String {
+        let root = dir.to_string_lossy().into_owned();
+        run(&root, &["init", "-b", "main"]).await.unwrap();
+        for (key, value) in [("user.name", "T"), ("user.email", "t@t.dev")] {
+            run(&root, &["config", key, value]).await.unwrap();
+        }
+        root
+    }
+
+    #[tokio::test]
+    async fn a_commit_leaves_out_agents_but_never_people_and_never_an_older_commit() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = scratch_repo(dir.path()).await;
+        let body =
+            |root: String| async move { run(&root, &["log", "-1", "--format=%B"]).await.unwrap() };
+        let ada = "Co-authored-by: Ada <ada@example.com>";
+        let claude = "Co-Authored-By: Claude <noreply@anthropic.com>";
+        let message = format!("feat: one\n\n{claude}\n{ada}");
+
+        std::fs::write(dir.path().join("a.txt"), "one\n").unwrap();
+        commit(&root, &message, true, false, false).await.unwrap();
+        assert_eq!(body(root.clone()).await.trim(), message);
+        commit(&root, "", false, true, true).await.unwrap();
+        assert_eq!(body(root.clone()).await.trim(), message);
+
+        std::fs::write(dir.path().join("a.txt"), "two\n").unwrap();
+        commit(&root, &message, true, false, true).await.unwrap();
+        assert_eq!(
+            body(root.clone()).await.trim(),
+            format!("feat: one\n\n{ada}")
+        );
+        let refused = commit(&root, claude, true, false, true).await;
+        assert!(refused.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_pull_request_takes_its_text_from_the_only_commit() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = scratch_repo(dir.path()).await;
+        let add = |name: &str, message: &str| {
+            std::fs::write(dir.path().join(name), "x\n").unwrap();
+            let (root, message) = (root.clone(), message.to_string());
+            async move { commit(&root, &message, true, false, false).await.unwrap() }
+        };
+        add("a", "init").await;
+        run(&root, &["checkout", "-b", "work"]).await.unwrap();
+        assert_eq!(only_commit_text(&root).await, None);
+        add("b", "feat: b\n\nWhy.\n\nGenerated with Codex.").await;
+        let text = only_commit_text(&root).await.unwrap();
+        assert_eq!(text.title, "feat: b");
+        assert_eq!(credits::without_agent_credits(&text.body), "Why.");
+        add("c", "fix: c").await;
+        assert_eq!(only_commit_text(&root).await, None);
+    }
+
+    #[tokio::test]
+    async fn gitattributes_name_the_generated_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = scratch_repo(dir.path()).await;
+        std::fs::write(
+            dir.path().join(".gitattributes"),
+            "src/gen/** linguist-generated\n*.pb.ts linguist-generated=true\nsrc/gen/keep.ts -linguist-generated\n",
+        )
+        .unwrap();
+        let paths = [
+            "src/gen/a.ts",
+            "src/gen/keep.ts",
+            "api.pb.ts",
+            "\u{fc}n\u{ef}.ts",
+        ]
+        .map(String::from);
+        assert_eq!(
+            generated_files(&root, &paths).await.unwrap(),
+            ["src/gen/a.ts", "api.pb.ts"]
+        );
+        assert!(generated_files(&root, &[]).await.unwrap().is_empty());
     }
 }

@@ -4,6 +4,7 @@ import { cn, isMacOS } from '@/lib/utils'
 import { useSettings } from '../store'
 import type { SettingsRowDef } from '../types'
 import { rowGroups } from '../utils'
+import { ChangedMark } from './changed-mark'
 import { SettingControl } from './setting-control'
 
 type SettingsRowFrameProps = {
@@ -11,20 +12,39 @@ type SettingsRowFrameProps = {
   title: string
   description: ReactNode
   stacked?: boolean
+  mark?: ReactNode
   children: ReactNode
 }
 
-export const SettingsRowFrame = ({ id, title, description, stacked = false, children }: SettingsRowFrameProps) => (
-  <div className={cn('flex min-h-16 border-b border-line py-3.5', stacked ? 'flex-col gap-3' : 'items-center gap-8')}>
-    <div className='flex min-w-0 flex-1 flex-col gap-1'>
-      <label id={`${id}-label`} htmlFor={id} className='text-[13.5px] leading-5 font-medium text-foreground'>
-        {title}
-      </label>
+export const SettingsRowFrame = ({
+  id,
+  title,
+  description,
+  stacked = false,
+  mark,
+  children
+}: SettingsRowFrameProps) => (
+  <div
+    data-setting
+    className={cn(
+      'group/setting flex min-h-16 border-b border-line py-3.5',
+      stacked ? 'flex-col gap-3' : 'flex-wrap items-center gap-x-8 gap-y-3'
+    )}
+  >
+    <div className={cn('flex min-w-0 flex-col gap-1', !stacked && 'flex-[1_1_6rem]')}>
+      <div className='leading-5'>
+        <label id={`${id}-label`} htmlFor={id} className='text-[13.5px] leading-5 font-medium text-foreground'>
+          {title}
+        </label>
+        {mark}
+      </div>
       <div id={`${id}-description`} className='text-[12.5px] leading-4.5 text-pretty text-muted-foreground'>
         {description}
       </div>
     </div>
-    <div className={cn('flex', stacked ? 'w-full' : 'shrink-0 justify-end')}>{children}</div>
+    <div data-setting-control className={cn('flex', stacked ? 'w-full' : 'max-w-full shrink-0 justify-end')}>
+      {children}
+    </div>
   </div>
 )
 
@@ -35,9 +55,9 @@ export const SettingsGroupHeading = ({ children }: { children: ReactNode }) => (
   </h3>
 )
 
-const SettingsRow = ({ row }: { row: SettingsRowDef }) => {
+const SettingsRow = ({ row, isAlwaysShown }: { row: SettingsRowDef; isAlwaysShown: boolean }) => {
   const translate = useTranslate()
-  const isShown = useSettings((state) => (row.dependsOn ? state[row.dependsOn] : true))
+  const isShown = useSettings((state) => (row.dependsOn && !isAlwaysShown ? state[row.dependsOn] : true))
 
   if (!isShown || (row.macOnly && !isMacOS())) return null
 
@@ -48,15 +68,21 @@ const SettingsRow = ({ row }: { row: SettingsRowDef }) => {
       title={translate(row.title)}
       description={translate(row.description)}
       stacked={row.stacked}
+      mark={<ChangedMark row={row} />}
     >
       <SettingControl field={row.field} id={id} describedBy={`${id}-description`} />
     </SettingsRowFrame>
   )
 }
 
-type SettingsCardProps = { rows: ReadonlyArray<SettingsRowDef>; children?: ReactNode }
+type SettingsCardProps = {
+  rows: ReadonlyArray<SettingsRowDef>
+  // Also rows whose switch is off.
+  showAll?: boolean
+  children?: ReactNode
+}
 
-export const SettingsCard = ({ rows, children }: SettingsCardProps) => {
+export const SettingsCard = ({ rows, showAll = false, children }: SettingsCardProps) => {
   const translate = useTranslate()
   const groups = rowGroups(rows)
   return (
@@ -70,7 +96,7 @@ export const SettingsCard = ({ rows, children }: SettingsCardProps) => {
           {group.label ? <SettingsGroupHeading>{translate(group.label)}</SettingsGroupHeading> : null}
           {group.note ? <p className='pt-1 text-[12.5px] text-muted-foreground'>{translate(group.note)}</p> : null}
           {group.rows.map((row) => (
-            <SettingsRow key={row.field} row={row} />
+            <SettingsRow key={row.field} row={row} isAlwaysShown={showAll} />
           ))}
           {index === groups.length - 1 ? children : null}
         </section>

@@ -8,6 +8,7 @@ import type {
 import { remoteKey } from '@/features/environments/mirror'
 import { useEnvironments } from '@/features/environments/store'
 import { relayToEnvironment } from '@/features/environments/utils'
+import { leavesOutCredits } from '@/features/git/utils'
 import { errorText, projectRepos } from '@/features/pull-requests/utils'
 import { useSettings } from '@/features/settings/store'
 import { useWorkspace } from '@/features/workspace/store'
@@ -129,7 +130,7 @@ export const actOnPullRequest = async (repo: string, number: number, action: Pul
   if (!isGithubOn()) return githubOff()
   if (!(await knownRepo(repo))) return refuse('notFound', `No project pushes to ${repo}.`)
   try {
-    await ipc.prAction(repo, number, toPrAction(action), null)
+    await ipc.prAction(repo, number, toPrAction(action, leavesOutCredits()), null)
     return ok({ type: 'actOnPullRequest' })
   } catch (error) {
     return refuse('invalidState', errorText(error))

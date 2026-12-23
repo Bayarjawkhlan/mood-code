@@ -58,6 +58,15 @@ export const GitTab = ({ location }: { location: ActiveLocation }) => {
         <GitMissingAlert git={git} />
       ) : !isLoaded ? (
         <p className='p-3 text-xs text-muted-foreground'>{git === null ? t`Checking git…` : t`Loading git status…`}</p>
+      ) : status.problem !== null ? (
+        <Empty className='flex-1 justify-start gap-2 p-4 pt-8'>
+          <EmptyHeader>
+            <EmptyTitle className='text-[13px]'>
+              <Trans>Git could not read this folder</Trans>
+            </EmptyTitle>
+            <EmptyDescription className='text-[12px] break-words'>{status.problem}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : !status.isRepo ? (
         <Empty className='flex-1 justify-start gap-2 p-4 pt-8'>
           <EmptyHeader>

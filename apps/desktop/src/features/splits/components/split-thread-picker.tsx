@@ -41,6 +41,7 @@ export const SplitThreadPicker = () => {
   const candidates = threads.filter(
     (thread) =>
       thread.schedule === undefined &&
+      thread.helper === undefined &&
       !isOnBotPage(thread) &&
       thread.settledAt === null &&
       thread.archivedAt === null &&

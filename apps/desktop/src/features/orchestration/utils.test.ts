@@ -1,9 +1,18 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/lib/test-page'
+import type * as PullRequests from '@/features/pull-requests/utils'
 import { useSettings } from '@/features/settings/store'
 import { useSplits } from '@/features/splits/store'
 import { useApprovals } from '@/features/threads/store'
-import { answerApproval, closeSession, removeQueued, sendPrompt, sendQueuedNow } from '@/features/threads/utils'
+import {
+  answerApproval,
+  closeSession,
+  removeQueued,
+  sendPrompt,
+  sendQueuedNow,
+  submitPrompt,
+  watchAutoSettle
+} from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, Thread, ThreadHandoffItem, ThreadQuestionItem } from '@/features/workspace/types'
 import { settleThread } from '@/features/workspace/utils'
@@ -30,6 +39,8 @@ const app = vi.hoisted(() => ({
   replies: new Map<number, (reply: ThreadToolReply) => void>(),
   worktrees: 0,
   isCallSeen: true,
+  holdsStop: false,
+  onMerged: null as ((threadIds: ReadonlyArray<string>) => void) | null,
   approve: vi.fn()
 }))
 
@@ -78,6 +89,7 @@ vi.mock('@/lib/ipc', async (original) => {
       app.sent.push({ threadId, text })
     },
     sessionInterrupt: (threadId: string) => {
+      if (app.holdsStop) return
       app.sessions.get(threadId)?.({ type: 'turnDone', ok: false, stopped: true, costUsd: null, durationMs: null })
     },
     sessionClose: (threadId: string) => {
@@ -95,6 +107,14 @@ vi.mock('@/lib/ipc', async (original) => {
   )
   return { ...actual, ipc }
 })
+
+vi.mock('@/features/pull-requests/utils', async (original) => ({
+  ...(await original<typeof PullRequests>()),
+  onPullRequestsMerged: (listener: (threadIds: ReadonlyArray<string>) => void) => {
+    app.onMerged = listener
+    return () => undefined
+  }
+}))
 
 vi.mock('@/features/notifications/utils', () => ({ notify: () => Promise.resolve(false) }))
 
@@ -164,6 +184,7 @@ beforeEach(() => {
   app.cleaned.length = 0
   app.worktrees = 0
   app.isCallSeen = true
+  app.holdsStop = false
   app.approve.mockReset()
   useSettings.getState().update({ subThreadsMax: 6, subThreadsAutoClose: true, coordinatorsApprove: false })
 })
@@ -297,6 +318,57 @@ describe('thread_create', () => {
     expect(told).toHaveLength(1)
   })
 
+  it('queues a message for a working thread, or stops the turn and sends it right away', async () => {
+    await start([aThread('p')])
+    await runTurn('p', 'one')
+    submitPrompt('p', { text: 'two', images: [], attachments: [] })
+    submitPrompt('p', { text: 'three', images: [], attachments: [] }, true)
+    await settle()
+    expect(app.sent.map((sent) => sent.text)).toEqual(['one', 'three'])
+    expect(must('p').queue.map((item) => item.text)).toEqual(['two'])
+    expect(must('p').turnStartedAt).not.toBeNull()
+  })
+
+  describe('two messages sent right away before the turn has stopped', () => {
+    const sendNow = (text: string) => submitPrompt('p', { text, images: [], attachments: [] }, true)
+    const sentTexts = () => app.sent.map((sent) => sent.text)
+    const queued = () => must('p').queue.map((item) => item.text)
+
+    beforeEach(async () => {
+      await start([aThread('p')])
+      await runTurn('p', 'one')
+      app.holdsStop = true
+      sendNow('two')
+      sendNow('three')
+    })
+
+    it('go out in the order they were typed', async () => {
+      await endTurn('p', 'stopped')
+      expect(sentTexts()).toEqual(['one', 'two'])
+      await endTurn('p')
+      expect(sentTexts()).toEqual(['one', 'two', 'three'])
+      expect(queued()).toEqual([])
+    })
+
+    it('keep the second in the queue when the first fails, and send it before a later one', async () => {
+      await endTurn('p', 'stopped')
+      sendNow('four')
+      await endTurn('p', 'failed')
+      expect(sentTexts()).toEqual(['one', 'two', 'three'])
+      await endTurn('p')
+      expect(sentTexts()).toEqual(['one', 'two', 'three', 'four'])
+      expect(queued()).toEqual([])
+    })
+
+    it('send the second when the first is taken out of the queue', async () => {
+      removeQueued('p', must('p').queue[0]?.id ?? '')
+      sendNow('four')
+      await endTurn('p', 'stopped')
+      await endTurn('p')
+      expect(sentTexts()).toEqual(['one', 'three', 'four'])
+    })
+  })
+
   it('starts a waiting one when the user sends its prompt now', async () => {
     await start([aThread('p')])
     const one = await createSub('p', { title: 'One' })
@@ -324,6 +396,61 @@ describe('thread_create', () => {
     expect((await callTool('w', 'thread_handoff', { goal: 'g', context: 'c', nextSteps: 'n' })).text).toContain(
       'octocat'
     )
+  })
+})
+
+describe('a thread whose pull request was merged', () => {
+  const view = (id: string | null) => useWorkspace.setState({ viewingThreadId: id })
+  let stop = () => undefined as void
+
+  beforeEach(async () => {
+    useSettings.getState().update({ settleMerged: true })
+    await start([aThread('p'), aThread('other')])
+    view('p')
+    stop = watchAutoSettle()
+  })
+
+  afterEach(() => {
+    stop()
+    useSettings.getState().update({ settleMerged: false })
+    view(null)
+  })
+
+  it('settles once the owner looks elsewhere, also when the agent merged it in a turn', async () => {
+    await runTurn('p', 'merge it')
+    await vi.advanceTimersByTimeAsync(1000)
+    app.onMerged?.(['p'])
+    await endTurn('p')
+    view('other')
+    expect(must('p').settledAt).not.toBeNull()
+  })
+
+  it('stays when the owner went on with it, although that turn has ended', async () => {
+    app.onMerged?.(['p'])
+    await vi.advanceTimersByTimeAsync(1000)
+    submitPrompt('p', { text: 'and now the docs', images: [], attachments: [] })
+    await settle()
+    await endTurn('p')
+    view('other')
+    await vi.advanceTimersByTimeAsync(2 * 60 * 60 * 1000)
+    expect(must('p').settledAt).toBeNull()
+  })
+
+  it('stays when a message for it waits behind the turn that merged it', async () => {
+    await runTurn('p', 'merge it')
+    app.onMerged?.(['p'])
+    submitPrompt('p', { text: 'and now the docs', images: [], attachments: [] })
+    await endTurn('p', 'failed')
+    view('other')
+    expect(must('p').settledAt).toBeNull()
+  })
+
+  it('stays when another turn started after the merge', async () => {
+    app.onMerged?.(['p'])
+    await runTurn('p', 'from another thread')
+    await endTurn('p')
+    view('other')
+    expect(must('p').settledAt).toBeNull()
   })
 })
 

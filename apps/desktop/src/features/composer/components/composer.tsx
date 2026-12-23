@@ -92,6 +92,7 @@ export const Composer = ({
   dictationProgress,
   className,
   onSubmit,
+  sendsNow = false,
   onStop,
   onChange,
   listFiles,
@@ -121,6 +122,7 @@ export const Composer = ({
   const attachmentsRef = useRef<Array<ComposerAttachment>>([])
   const latest = useRef({
     onSubmit,
+    isRunning,
     onChange,
     listFiles,
     commands,
@@ -173,16 +175,19 @@ export const Composer = ({
     recallIndex.current = -1
   }, [setAttached])
 
-  const submit = useCallback(() => {
-    const view = viewRef.current
-    if (!view) return true
-    const { text, images: attached } = serializeImages(view.state.doc.toString().trim(), imageRegistry.current)
-    const mentioned = tokenPaths(text)
-    const paths = attachmentsRef.current.filter((attachment) => mentioned.has(attachment.path))
-    if (!text && attached.length === 0 && paths.length === 0) return true
-    if (latest.current.onSubmit({ text, images: attached, attachments: paths }) !== false) clear()
-    return true
-  }, [clear])
+  const submit = useCallback(
+    (isOtherWay = false) => {
+      const view = viewRef.current
+      if (!view) return true
+      const { text, images: attached } = serializeImages(view.state.doc.toString().trim(), imageRegistry.current)
+      const mentioned = tokenPaths(text)
+      const paths = attachmentsRef.current.filter((attachment) => mentioned.has(attachment.path))
+      if (!text && attached.length === 0 && paths.length === 0) return true
+      if (latest.current.onSubmit({ text, images: attached, attachments: paths }, isOtherWay) !== false) clear()
+      return true
+    },
+    [clear]
+  )
 
   const addImages = (added: Array<ComposerImage>, atCursor: boolean) => {
     const view = viewRef.current
@@ -285,6 +290,7 @@ export const Composer = ({
   useLayoutEffect(() => {
     latest.current = {
       onSubmit,
+      isRunning,
       onChange,
       listFiles,
       commands,
@@ -337,7 +343,14 @@ export const Composer = ({
             { key: 'Tab', run: acceptCompletion },
             { key: 'Tab', run: indentInBlock, shift: dedentInBlock },
             // With ⌘Enter to send, the thread.send shortcut sends and Enter is a plain new line.
-            { key: 'Enter', run: enterKey(() => useSettings.getState().sendWith === 'enter', submit) },
+            {
+              key: 'Enter',
+              run: enterKey(
+                () => useSettings.getState().sendWith === 'enter',
+                () => submit()
+              )
+            },
+            { key: 'Alt-Enter', run: () => latest.current.isRunning && submit(true) },
             { key: 'Shift-Enter', run: markdownNewline },
             {
               key: 'Backspace',
@@ -606,7 +619,7 @@ export const Composer = ({
             </IconTooltip>
           ) : (
             <IconTooltip
-              label={isRunning ? t`Queue` : t`Send`}
+              label={isRunning && !sendsNow ? t`Queue` : t`Send`}
               command={sendWith === 'modEnter' ? 'thread.send' : undefined}
               combo={sendWith === 'enter' ? ENTER : undefined}
               side='top'
@@ -616,7 +629,7 @@ export const Composer = ({
                 <Button
                   type='button'
                   size='icon-sm'
-                  aria-label={isRunning ? t`Queue message` : t`Send`}
+                  aria-label={isRunning && !sendsNow ? t`Queue message` : t`Send`}
                   disabled={!canSend}
                   onClick={() => submit()}
                 >

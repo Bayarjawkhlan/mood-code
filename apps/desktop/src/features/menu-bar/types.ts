@@ -12,4 +12,6 @@ export type MenuItemDef =
 
 export type MenuDef = { title: MessageDescriptor; role: TopMenu['role']; items: ReadonlyArray<MenuItemDef> }
 
-export type MenuAction = { kind: 'keys'; combo: KeyCombo } | { kind: 'run'; commandIds: ReadonlyArray<string> }
+export type MenuAction =
+  | { kind: 'keys'; combo: KeyCombo; commandIds: ReadonlyArray<string> }
+  | { kind: 'run'; commandIds: ReadonlyArray<string> }

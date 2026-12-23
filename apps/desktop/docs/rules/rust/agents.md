@@ -142,6 +142,9 @@ would ask arrives as a `can_use_tool` control request; Codex asks with `item/com
 | `auto`       | `edit` allow, the rest OpenCode's defaults     | `autoEdit`        | `onRequest`                            |
 | `full`       | `*` allow                                      | `yolo`            | `allowAll` + `--disable-sandbox`       |
 
+A Codex thread that may only read (reviewers, planners, capped bot turns) gets the `mood-code-read` permission profile
+instead of a sandbox: with `read-only`, an allow rule in `~/.codex/rules` still runs its command outside the sandbox.
+
 Extra folders become OpenCode `external_directory` allow rules and ACP `additionalDirectories` (when the agent offers
 them). OpenCode asks with `permission.asked` and is answered with `POST /permission/{id}/reply` (`once` / `reject`);
 "for this session" is kept as a ledger rule like Claude's (never OpenCode's `always`, which it may save beyond the

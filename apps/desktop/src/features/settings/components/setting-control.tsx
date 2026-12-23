@@ -16,13 +16,17 @@ import { useTranslate } from '@/lib/i18n'
 import type { Label } from '@/lib/i18n'
 import {
   ACCESS_OPTIONS,
+  AGENT_CREDITS_OPTIONS,
   AUTO_SAVE_OPTIONS,
   AUTO_SETTLE_DAYS,
   CHAT_WIDTH_OPTIONS,
+  CONTRAST_OPTIONS,
   DIFF_COLOR_OPTIONS,
   DIFF_CONTEXT_OPTIONS,
+  DIFF_FILES_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
   EDITOR_INDENT_OPTIONS,
+  ENTER_WHILE_WORKING_OPTIONS,
   FAST_SCROLL_SPEED_OPTIONS,
   FONT_SIZES,
   HTML_PAGE_OPTIONS,
@@ -30,16 +34,24 @@ import {
   INTERFACE_FONT_SIZES,
   KEEP_LOADED_OPTIONS,
   LANGUAGE_OPTIONS,
+  MERGE_WITH_OPTIONS,
+  MOTION_OPTIONS,
+  OPEN_THREAD_OPTIONS,
   OPTION_AS_ALT_OPTIONS,
+  PROJECT_ORDER_OPTIONS,
   QUIT_OPTIONS,
+  ROW_SPACING_OPTIONS,
   SCROLLBACK_OPTIONS,
   SCROLL_SPEED_OPTIONS,
   SEND_WITH_OPTIONS,
   SILENCE_STOP_OPTIONS,
   SUB_THREADS_MAX,
   SUB_THREAD_DEPTH,
+  TERMINAL_CURSOR_OPTIONS,
   TERMINAL_GPU_OPTIONS,
+  TERMINAL_LINE_HEIGHT_OPTIONS,
   THREAD_GROUPING_OPTIONS,
+  THREAD_ORDER_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
@@ -63,6 +75,7 @@ import { FallbackChainEditor } from './fallback-chain-editor'
 import { FontPicker } from './font-picker'
 import { MicrophoneSelect } from './microphone-select'
 import { NewThreadProjectSelect } from './new-thread-project-select'
+import { SidebarDialogButton } from './sidebar-dialog-button'
 import { SnoozePresetsEditor } from './snooze-presets-editor'
 
 type SettingControlProps = { field: SettingsField; id: string; describedBy: string }
@@ -96,8 +109,18 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <OptionSelect field={field} options={QUIT_OPTIONS} id={id} describedBy={describedBy} />
     case 'threadTimes':
       return <OptionSelect field={field} options={THREAD_TIME_OPTIONS} id={id} describedBy={describedBy} />
+    case 'projectOrder':
+      return <OptionSelect field={field} options={PROJECT_ORDER_OPTIONS} id={id} describedBy={describedBy} />
+    case 'threadOrder':
+      return <OptionSelect field={field} options={THREAD_ORDER_OPTIONS} id={id} describedBy={describedBy} />
     case 'threadGrouping':
       return <OptionSelect field={field} options={THREAD_GROUPING_OPTIONS} id={id} describedBy={describedBy} />
+    case 'rowSpacing':
+      return <OptionSelect field={field} options={ROW_SPACING_OPTIONS} id={id} describedBy={describedBy} />
+    case 'rowLayout':
+    case 'hoverCardLines':
+    case 'sidebarItems':
+      return <SidebarDialogButton field={field} id={id} describedBy={describedBy} />
     case 'worktreeWhenSettled':
       return <OptionSelect field={field} options={WORKTREE_SETTLED_OPTIONS} id={id} describedBy={describedBy} />
     case 'timeFormat':
@@ -114,12 +137,22 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <OptionSelect field={field} options={AUTO_SAVE_OPTIONS} id={id} describedBy={describedBy} />
     case 'sendWith':
       return <OptionSelect field={field} options={SEND_WITH_OPTIONS} id={id} describedBy={describedBy} />
+    case 'enterWhileWorking':
+      return <OptionSelect field={field} options={ENTER_WHILE_WORKING_OPTIONS} id={id} describedBy={describedBy} />
+    case 'openThreadAt':
+      return <OptionSelect field={field} options={OPEN_THREAD_OPTIONS} id={id} describedBy={describedBy} />
     case 'toolCalls':
       return <OptionSelect field={field} options={TOOL_CALL_OPTIONS} id={id} describedBy={describedBy} />
     case 'htmlPages':
       return <OptionSelect field={field} options={HTML_PAGE_OPTIONS} id={id} describedBy={describedBy} />
     case 'diffLayout':
       return <OptionSelect field={field} options={DIFF_LAYOUT_OPTIONS} id={id} describedBy={describedBy} />
+    case 'diffFilesStart':
+      return <OptionSelect field={field} options={DIFF_FILES_OPTIONS} id={id} describedBy={describedBy} />
+    case 'mergeWith':
+      return <OptionSelect field={field} options={MERGE_WITH_OPTIONS} id={id} describedBy={describedBy} />
+    case 'agentCredits':
+      return <OptionSelect field={field} options={AGENT_CREDITS_OPTIONS} id={id} describedBy={describedBy} />
     case 'diffContext':
       return <OptionSelect field={field} options={DIFF_CONTEXT_OPTIONS} id={id} describedBy={describedBy} />
     case 'usageDisplay':
@@ -132,6 +165,14 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <OptionSelect field={field} options={FAST_SCROLL_SPEED_OPTIONS} id={id} describedBy={describedBy} />
     case 'terminalScrollback':
       return <OptionSelect field={field} options={SCROLLBACK_OPTIONS} id={id} describedBy={describedBy} />
+    case 'terminalCursor':
+      return <OptionSelect field={field} options={TERMINAL_CURSOR_OPTIONS} id={id} describedBy={describedBy} />
+    case 'terminalLineHeight':
+      return <OptionSelect field={field} options={TERMINAL_LINE_HEIGHT_OPTIONS} id={id} describedBy={describedBy} />
+    case 'contrast':
+      return <OptionSelect field={field} options={CONTRAST_OPTIONS} id={id} describedBy={describedBy} />
+    case 'motion':
+      return <OptionSelect field={field} options={MOTION_OPTIONS} id={id} describedBy={describedBy} />
     case 'terminalGpu':
       return <OptionSelect field={field} options={TERMINAL_GPU_OPTIONS} id={id} describedBy={describedBy} />
     case 'voiceSilenceStop':
@@ -166,12 +207,15 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       )
     case 'codeFontFamily':
       return <FontPicker kind='code' id={id} describedBy={describedBy} />
+    case 'terminalFontFamily':
+      return <FontPicker kind='terminal' id={id} describedBy={describedBy} />
     case 'interfaceFontFamily':
       return <FontPicker kind='interface' id={id} describedBy={describedBy} />
     case 'userThemes':
     case 'pluginThemes':
     case 'hiddenTabs':
     case 'skippedUpdateVersion':
+    case 'lastMergeMethod':
       return null
     case 'autoSettleDays':
       return (
@@ -274,6 +318,9 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'confirmCloseTerminal':
     case 'confirmTrash':
     case 'keepAwake':
+    case 'hoverCard':
+    case 'chatCodeWrap':
+    case 'terminalCursorBlink':
     case 'cacheCountdown':
     case 'diffHideWhitespace':
     case 'diffWordWrap':
@@ -281,6 +328,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'resumeAfterLimit':
     case 'snoozeUntilLimitReset':
     case 'autoSettleKeepUnread':
+    case 'autoSettleKeepOpenPr':
+    case 'settleMerged':
     case 'usageModelWindows':
     case 'simulatorsInTopBar':
     case 'simulatorColdBoot':
@@ -395,6 +444,9 @@ type OptionFieldName =
   | 'quitMode'
   | 'threadTimes'
   | 'threadGrouping'
+  | 'projectOrder'
+  | 'threadOrder'
+  | 'rowSpacing'
   | 'worktreeWhenSettled'
   | 'timeFormat'
   | 'language'
@@ -403,9 +455,14 @@ type OptionFieldName =
   | 'editorIndent'
   | 'autoSave'
   | 'sendWith'
+  | 'enterWhileWorking'
+  | 'openThreadAt'
   | 'toolCalls'
   | 'htmlPages'
   | 'diffLayout'
+  | 'diffFilesStart'
+  | 'mergeWith'
+  | 'agentCredits'
   | 'diffContext'
   | 'usageDisplay'
   | 'terminalOptionAsAlt'
@@ -413,6 +470,10 @@ type OptionFieldName =
   | 'terminalFastScrollSpeed'
   | 'terminalScrollback'
   | 'terminalGpu'
+  | 'terminalCursor'
+  | 'terminalLineHeight'
+  | 'contrast'
+  | 'motion'
   | 'voiceSilenceStop'
   | 'voiceKeepLoaded'
 
@@ -441,6 +502,7 @@ const OptionSelect = <F extends OptionFieldName>({ field, options, id, described
         onChange={(next) => update({ [field]: next })}
         labelledBy={`${id}-label`}
         describedBy={describedBy}
+        className='max-w-full shrink [&>button]:min-w-0 [&>button]:truncate max-[960px]:[&>button]:px-1.5'
       />
     )
   }

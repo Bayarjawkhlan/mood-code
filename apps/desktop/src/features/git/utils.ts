@@ -156,9 +156,23 @@ const messageAgent = (): { account: InstanceRef; model: string | null } => {
   }
 }
 
-export const prOptions = (): PrOptions => {
+export const leavesOutCredits = () => useSettings.getState().agentCredits === 'leaveOut'
+
+let mentionIn: (root: string) => PrOptions['mention'] = () => null
+
+export const setPrMention = (mention: typeof mentionIn) => {
+  mentionIn = mention
+}
+
+export const prOptions = (root: string): PrOptions => {
   const { prDraft, prUseTemplate, prFillWithAgent } = useSettings.getState()
-  return { draft: prDraft, useTemplate: prUseTemplate, describeWith: prFillWithAgent ? messageAgent() : null }
+  return {
+    draft: prDraft,
+    useTemplate: prUseTemplate,
+    describeWith: prFillWithAgent ? messageAgent() : null,
+    leaveOutCredits: leavesOutCredits(),
+    mention: mentionIn(root)
+  }
 }
 
 export const generateMessage = (root: string) => {
@@ -219,7 +233,7 @@ const ship = async (root: string, plan: CommitPlan, step: Step, commit: GitCommi
   step(t`Opening pull request…`)
   let url: string
   try {
-    url = await ipc.ghPrCreate(root, prOptions())
+    url = await ipc.ghPrCreate(root, prOptions(root))
   } catch (error) {
     const reason = errorText(error)
     throw new Error(t`Pushed to ${target}, but gh could not open the pull request: ${reason}`, { cause: error })
@@ -237,7 +251,7 @@ const ship = async (root: string, plan: CommitPlan, step: Step, commit: GitCommi
 
 const commitAndShip = async (root: string, message: string, plan: CommitPlan, stageAll: boolean, step: Step) => {
   step(t`Committing…`)
-  const commit = await ipc.gitCommit(root, message, stageAll, false)
+  const commit = await ipc.gitCommit(root, message, stageAll, false, leavesOutCredits())
   if (plan === 'commit') {
     const { hash } = commit
     toast.success(t`Committed ${hash}`, { description: commit.summary })
@@ -316,7 +330,7 @@ export const amendLastCommit = (root: string) =>
       return
     }
     step(t`Amending…`)
-    const commit = await ipc.gitCommit(root, typed, false, true)
+    const commit = await ipc.gitCommit(root, typed, false, true, false)
     const { hash } = commit
     toast.success(t`Amended ${hash}`, { description: commit.summary })
     if (typed !== '') useGit.getState().setMessage(root, '')

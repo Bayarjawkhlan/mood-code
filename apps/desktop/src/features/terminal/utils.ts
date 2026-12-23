@@ -97,6 +97,8 @@ const behaviour = (): ITerminalOptions => {
     scrollSensitivity: Number(settings.terminalScrollSpeed),
     fastScrollSensitivity: Number(settings.terminalFastScrollSpeed),
     scrollOnUserInput: settings.terminalScrollOnInput,
+    cursorStyle: settings.terminalCursor,
+    cursorBlink: settings.terminalCursorBlink,
     drawBoldTextInBrightColors: settings.terminalBoldBright,
     macOptionIsMeta: settings.terminalOptionAsAlt === 'both',
     // xterm selects the word under a right click on macOS, which would leave a selection behind every paste.
@@ -104,12 +106,16 @@ const behaviour = (): ITerminalOptions => {
   }
 }
 
+const lineHeight = () => Number(useSettings.getState().terminalLineHeight)
+
 const BEHAVIOUR_FIELDS = [
   'terminalScrollback',
   'terminalScrollSpeed',
   'terminalFastScrollSpeed',
   'terminalScrollOnInput',
   'terminalBoldBright',
+  'terminalCursor',
+  'terminalCursorBlink',
   'terminalOptionAsAlt',
   'terminalRightClickPaste'
 ] as const
@@ -152,10 +158,15 @@ useSettings.subscribe((state, previous) => {
       applyRenderer(pane)
     })
   }
-  if (state.codeFontFamily !== previous.codeFontFamily) {
-    const fontFamily = cssVariable('--code-font-family')
+  if (
+    state.codeFontFamily !== previous.codeFontFamily ||
+    state.terminalFontFamily !== previous.terminalFontFamily ||
+    state.terminalLineHeight !== previous.terminalLineHeight
+  ) {
+    const fontFamily = cssVariable('--terminal-font-family')
     panes.forEach((pane, paneId) => {
       pane.term.options.fontFamily = fontFamily
+      pane.term.options.lineHeight = lineHeight()
       fitPane(paneId, pane)
     })
   }
@@ -257,10 +268,9 @@ const handleKey = (pane: Pane, event: KeyboardEvent) => {
 
 const createPane = (paneId: string, cwd: string | null) => {
   const term = new Terminal({
-    fontFamily: cssVariable('--code-font-family'),
+    fontFamily: cssVariable('--terminal-font-family'),
     fontSize: fontSize(),
-    lineHeight: 1.2,
-    cursorBlink: true,
+    lineHeight: lineHeight(),
     ...behaviour(),
     // The ghost suggestion is a decoration, which xterm still gates behind its proposed API.
     allowProposedApi: true,

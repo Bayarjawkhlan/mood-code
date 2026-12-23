@@ -72,10 +72,11 @@ export const worksFor = ({
 }: Pick<Thread, 'bot' | 'items' | 'queue' | 'choice'>): WorksFor => {
   const prompts = items.filter((item): item is UserItem => item.kind === 'user')
   const last = prompts.at(-1) ?? queue[0]
-  if (bot?.role === 'worker' && bot.requester !== null && !last?.request) {
-    const request = prompts.findLast((prompt) => prompt.request)?.request
+  const request = prompts.findLast((prompt) => prompt.request)?.request
+  if (bot?.role === 'worker' && bot.requester !== null && !last?.request)
     return carried({ request: request ?? requestFrom(bot.source, bot.requester, choice?.access ?? 'supervised') })
-  }
+  // A job's thread is no bot's, and stays with whoever asked for the job in the same way.
+  if (bot === undefined && request && !last?.request) return carried({ request })
   return carried(worksForOf(bot, last))
 }
 

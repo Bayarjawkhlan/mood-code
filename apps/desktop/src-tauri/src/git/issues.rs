@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::State;
 
+use crate::automation::github::api::signed_in_login;
 use crate::error::{AppError, AppResult};
 use crate::git::source_control::GitProbe;
 use crate::git::{failure, gh, output, run};
@@ -104,6 +105,8 @@ pub struct IssueComment {
 #[derive(Serialize, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct IssueDetail {
+    // Written by the account that is signed in. False when that is not known.
+    is_own: bool,
     number: u64,
     title: String,
     state: IssueState,
@@ -355,6 +358,7 @@ fn parse_search(text: &str, repo: &str) -> AppResult<IssuePage> {
 fn parse_issue(text: &str) -> AppResult<IssueDetail> {
     let raw: RawIssue = serde_json::from_str(text)?;
     Ok(IssueDetail {
+        is_own: false,
         number: raw.number,
         state: issue_state(&raw.state, raw.state_reason.as_deref()),
         title: raw.title,
@@ -429,20 +433,23 @@ pub async fn issues_list(root: String, query: IssueQuery) -> AppResult<IssuePage
 pub async fn issues_view(root: String, number: u64) -> AppResult<IssueDetail> {
     let repo = require_repo(&root).await?;
     let number = number.to_string();
-    let text = run_gh(
-        &root,
-        &[
-            "issue",
-            "view",
-            &number,
-            "--repo",
-            &repo,
-            "--json",
-            "number,title,state,stateReason,url,createdAt,updatedAt,author,labels,assignees,body,comments",
-        ],
-    )
-    .await?;
-    parse_issue(&text)
+    let args = [
+        "issue",
+        "view",
+        &number,
+        "--repo",
+        &repo,
+        "--json",
+        "number,title,state,stateReason,url,createdAt,updatedAt,author,labels,assignees,body,comments",
+    ];
+    let (text, login) = tokio::join!(run_gh(&root, &args), signed_in_login());
+    let mut issue = parse_issue(&text?)?;
+    issue.is_own = issue
+        .author
+        .as_deref()
+        .zip(login.ok().as_deref())
+        .is_some_and(|(author, login)| author.eq_ignore_ascii_case(login));
+    Ok(issue)
 }
 
 #[tauri::command]

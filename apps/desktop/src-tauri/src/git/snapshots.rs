@@ -300,6 +300,31 @@ impl Repo {
     }
 }
 
+pub(crate) struct WholeTree {
+    // New files too large to be in it.
+    pub skipped: Vec<String>,
+    pub id: String,
+}
+
+// The folder's repository as it is now, commits or not, as one tree. The user's index is not touched.
+pub(crate) fn whole_tree(folder: &Path) -> AppResult<WholeTree> {
+    let Some(repo) = Repo::open(folder)? else {
+        return Err(AppError::msg(format!(
+            "Git could not read {}",
+            folder.display()
+        )));
+    };
+    let repo = Repo {
+        scope: ".".into(),
+        ..repo
+    };
+    let tree = repo.snapshot_tree()?;
+    Ok(WholeTree {
+        id: tree.id,
+        skipped: tree.skipped.into_iter().map(|file| file.path).collect(),
+    })
+}
+
 // Git re-reads only entries not older than the index file, so a copy with a fresh mtime would hide a same-size
 // edit made in the index's last second.
 fn copy_index(from: &Path, to: &Path) -> std::io::Result<()> {
@@ -665,6 +690,17 @@ pub enum FileChange {
 pub struct ChangedFile {
     pub path: String,
     pub change: FileChange,
+}
+
+// The commit that holds the files as they were before the thread's first turn.
+pub(crate) fn start_commit(root: &Path, thread_id: &str) -> AppResult<Option<String>> {
+    let reference = snapshot_ref(thread_id, &SnapshotRef::Turn { turn: 0 })?;
+    let Some(repo) = Repo::open(root)? else {
+        return Ok(None);
+    };
+    let spec = format!("{reference}^{{commit}}");
+    let found = repo.run(None, &["rev-parse", "-q", "--verify", &spec]);
+    Ok(found.ok().map(|commit| commit.trim().to_string()))
 }
 
 // None when the folder is not a git repository or the thread has no start point (`turn-0`). Paths are relative

@@ -1,5 +1,6 @@
 import { forceLink, forceManyBody, forceSimulation, forceX, forceY } from 'd3-force'
 import type { SimulationLinkDatum } from 'd3-force'
+import { prefersReducedMotion } from '@/lib/motion'
 import { GRAPH_DEFAULTS } from './constants'
 import {
   chooseLabels,
@@ -201,7 +202,6 @@ export type GraphCanvas = ReturnType<typeof createGraphCanvas>
 
 export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanvasOptions) => {
   const context = canvas.getContext('2d')
-  const calm = window.matchMedia('(prefers-reduced-motion: reduce)')
 
   let dots: Array<Dot> = []
   let lines: Array<Line> = []
@@ -329,7 +329,7 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
     isMoved = true
     isLaying = true
     simulation.alpha(alpha)
-    if (options.isSmall || calm.matches) layOutQuietly()
+    if (options.isSmall || prefersReducedMotion()) layOutQuietly()
     else request()
   }
 
@@ -398,7 +398,7 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
   }
 
   const animate = (elapsed: number): boolean => {
-    const share = calm.matches ? 1 : 1 - Math.exp(-elapsed / 55)
+    const share = prefersReducedMotion() ? 1 : 1 - Math.exp(-elapsed / 55)
     const centre = active()
     const near = centre === null ? null : neighbours.get(centre)
     let isActive = false
@@ -425,7 +425,7 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
         isActive ||= dot.shown !== dot.shownTarget
       }
       if (dot.grown < 1) {
-        dot.grown = calm.matches ? 1 : Math.min(1, dot.grown + elapsed / 360)
+        dot.grown = prefersReducedMotion() ? 1 : Math.min(1, dot.grown + elapsed / 360)
         isActive ||= dot.grown < 1
       }
     }
@@ -454,7 +454,7 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
       case undefined:
         return false
       case 'zoom': {
-        const share = calm.matches ? 1 : 1 - Math.exp(-elapsed / 45)
+        const share = prefersReducedMotion() ? 1 : 1 - Math.exp(-elapsed / 45)
         const zoom = view.zoom * (motion.zoom / view.zoom) ** share
         const isDone = Math.abs(Math.log(motion.zoom / zoom)) < 0.002
         setView(zoomAt(view, motion.at, isDone ? motion.zoom : zoom))
@@ -470,7 +470,7 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
       }
       case 'travel': {
         const { from, to, started } = motion
-        const share = calm.matches ? 1 : clamp((now - started) / TRAVEL_MS, 0, 1)
+        const share = prefersReducedMotion() ? 1 : clamp((now - started) / TRAVEL_MS, 0, 1)
         const eased = 1 - (1 - share) ** 3
         const middle = { x: size.width / 2, y: size.height / 2 }
         const [start, end] = [toWorld(from, middle), toWorld(to, middle)]
@@ -780,7 +780,7 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
       return
     }
     if (moved) {
-      if (!calm.matches && event.timeStamp - at < 40 && Math.hypot(vx, vy) > 0.15) {
+      if (!prefersReducedMotion() && event.timeStamp - at < 40 && Math.hypot(vx, vy) > 0.15) {
         motion = { kind: 'glide', vx, vy }
         request()
       }

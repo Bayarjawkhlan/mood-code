@@ -17,18 +17,18 @@ import { useSkills } from '@/features/skills/store'
 import { useSplits } from '@/features/splits/store'
 import { openSplitPicker } from '@/features/splits/utils'
 import { closeThreadTab, showThreadTab } from '@/features/tabs/utils'
+import { useThreadFind } from '@/features/threads/store'
+import type { FindScope } from '@/features/threads/types'
 import { jumpToAdjacentPrompt, stopTurn } from '@/features/threads/utils'
 import { openAboutAndCheck } from '@/features/updates/utils'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import { pickProjectFolder, setThreadUnread } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
-import { ISSUES_URL, THREAD_JUMP_COUNT } from './constants'
+import { ISSUES_URL, THREAD_JUMP_COUNT, THREAD_SELECTOR } from './constants'
 import { registerCommands, useShortcuts } from './store'
 import type { Command } from './types'
 import { keys } from './utils'
-
-const THREAD_SELECTOR = '[data-shortcut-context="thread"]'
 
 const threadRoot = (target: Element | null) =>
   target?.closest(THREAD_SELECTOR) ??
@@ -38,6 +38,11 @@ const threadRoot = (target: Element | null) =>
 const jumpToPrompt = (target: Element | null, direction: 'previous' | 'next') => {
   const scroller = threadRoot(target)?.querySelector<HTMLElement>('[data-chat-scroller]')
   if (scroller) jumpToAdjacentPrompt(scroller, direction)
+}
+
+const openFind = (target: Element | null, scope: FindScope) => {
+  const chatId = threadRoot(target)?.querySelector<HTMLElement>('[data-find-chat]')?.dataset.findChat
+  if (chatId) useThreadFind.getState().open(chatId, scope)
 }
 
 const pageCommands = GO_PAGES.map((page, index): Command => ({
@@ -324,6 +329,22 @@ registerCommands([
       const threadId = useWorkspace.getState().viewingThreadId
       if (threadId) stopTurn(threadId)
     }
+  },
+  {
+    id: 'thread.find',
+    title: msg`Find in thread`,
+    category: 'Thread',
+    defaultKeys: keys('Meta+KeyF'),
+    when: 'thread',
+    run: ({ target }) => openFind(target, 'everything')
+  },
+  {
+    id: 'thread.myMessages',
+    title: msg`Go to my messages`,
+    category: 'Thread',
+    defaultKeys: keys('Alt+Meta+KeyF'),
+    when: 'thread',
+    run: ({ target }) => openFind(target, 'messages')
   },
   {
     id: 'thread.previousPrompt',

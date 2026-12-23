@@ -9,6 +9,7 @@ import { EnvironmentPicker } from '@/features/environments/components/environmen
 import { RemoteModelPicker } from '@/features/environments/components/remote-model-picker'
 import { useEnvironment, useEnvironments } from '@/features/environments/store'
 import { baseName } from '@/features/files/paths'
+import { projectOfThread, takeJobCommand } from '@/features/jobs/utils'
 import { ModelPicker } from '@/features/models/components/model-picker'
 import { useCapabilities } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
@@ -20,7 +21,7 @@ import { ipc } from '@/lib/ipc'
 import type { AgentKind } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { FolderIcon, LaptopIcon, ServerIcon } from 'lucide-react'
-import { AUTOMATE_ENTRY, COMPACT_COMPOSER_PX, SIDE_QUESTION_ENTRY } from '../constants'
+import { AUTOMATE_ENTRY, COMPACT_COMPOSER_PX, JOB_ENTRY, SIDE_QUESTION_ENTRY } from '../constants'
 import { choiceProvider, useCatalogCommands, useDictation, useIsFolderBusy } from '../utils'
 import { CacheCountdown } from './cache-countdown'
 import { StatuslineCell, TurnStats } from './statusline'
@@ -48,7 +49,7 @@ type ThreadComposerProps = {
   className?: string
   onChoiceChange: (choice: ModelChoice) => void
   onStartNewThread?: (choice: ModelChoice) => void
-  onSubmit: (submission: ComposerSubmission) => boolean
+  onSubmit: (submission: ComposerSubmission, isOtherWay: boolean) => boolean
   onStop?: () => void
 }
 
@@ -83,6 +84,9 @@ export const ThreadComposer = ({
 
   const sendKey = useSettings((state) => (state.sendWith === 'enter' ? 'Enter' : '⌘Enter'))
 
+  // Another computer keeps its own queue, so a message there always waits.
+  const sendsNow = useSettings((state) => state.enterWhileWorking === 'now') && environmentId === undefined
+
   const cliCommands = useCatalogCommands(choice.instanceId, environmentId === undefined)
   const pluginPrompts = usePluginPrompts()
   const dictation = useDictation()
@@ -103,15 +107,19 @@ export const ThreadComposer = ({
   const isLocal = environmentId === undefined
   const commands = [
     ...(isLocal && hasSideQuestion && capabilities?.sideQuestion ? [SIDE_QUESTION_ENTRY] : []),
-    ...(isLocal ? [AUTOMATE_ENTRY] : []),
+    ...(isLocal ? [AUTOMATE_ENTRY, JOB_ENTRY] : []),
     ...cliCommands,
     ...pluginPrompts
   ]
-  const handleSubmit = (submission: ComposerSubmission) => {
+  const handleSubmit = (submission: ComposerSubmission, isOtherWay: boolean) => {
+    if (isLocal && takeJobCommand(submission, projectOfThread(threadId))) return true
     const hasTools = (threadProvider ?? choiceProvider(choice)) !== 'opencode' && !runsOn
-    return (isLocal && takeAutomate(submission.text, hasTools, projectPath)) || onSubmit(submission)
+    return (isLocal && takeAutomate(submission.text, hasTools, projectPath)) || onSubmit(submission, isOtherWay)
   }
 
+  const runningPlaceholder = sendsNow
+    ? t`${sendKey} stops the turn and sends right away`
+    : t`Queue a follow-up. ${sendKey} adds it to the list`
   const listFiles = projectPath ? () => ipc.listFiles(projectPath) : undefined
   const remoteName = remoteEnvironment?.name ?? t`Other computer`
   return (
@@ -125,7 +133,8 @@ export const ThreadComposer = ({
           draftKey={threadId}
           commands={commands}
           listFiles={listFiles}
-          placeholder={isRunning ? t`Queue a follow-up. ${sendKey} adds it to the list` : placeholder}
+          placeholder={isRunning ? runningPlaceholder : placeholder}
+          sendsNow={sendsNow}
           isHidden={isHidden}
           dictationState={dictation.state}
           dictationProgress={dictation.progress}

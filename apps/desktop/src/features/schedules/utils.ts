@@ -310,7 +310,9 @@ export const usualWorkspace = async (folder: string | null): Promise<AutomationW
     const { current, defaultBranch } = await ipc.gitBranches(folder)
     return (current ?? defaultBranch) ? 'worktree' : 'checkout'
   } catch {
-    return 'checkout'
+    // A run in a worktree that cannot be made fails with the reason; one in the folder itself would just go ahead.
+    const status = await ipc.gitStatus(folder).catch(() => null)
+    return status?.isRepo === false && status.problem === null ? 'checkout' : 'worktree'
   }
 }
 

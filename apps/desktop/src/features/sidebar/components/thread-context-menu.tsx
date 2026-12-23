@@ -11,6 +11,7 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
+import { makeJobOfThread, useThreadJobState } from '@/features/jobs/utils'
 import { useCapabilities } from '@/features/models/store'
 import { SubThreadContextItems } from '@/features/orchestration/components/sub-thread-menu-items'
 import { useSettings, useSettingsPage } from '@/features/settings/store'
@@ -37,9 +38,12 @@ import {
   PinIcon,
   PinOffIcon,
   RotateCcwIcon,
+  Rows3Icon,
   Settings2Icon,
+  SquareKanbanIcon,
   Trash2Icon
 } from 'lucide-react'
+import { useRail } from '../store'
 import { copyToClipboard, requestArchiveThread, requestDeleteThread } from '../utils'
 import { DeleteThreadDialog } from './delete-thread-dialog'
 import { SnoozeContextItems } from './snooze-menu-items'
@@ -63,6 +67,8 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
   const canFork = capabilities?.fork === true
   const canRewindChat = capabilities?.rewind === true
   const rollBack = useRollBack(thread.id)
+  const setRowsDialog = useRail((state) => state.setRowsDialog)
+  const jobState = useThreadJobState(thread)
 
   const [branch, setBranch] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -137,6 +143,12 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
             />
           ) : null}
           {isRemote ? null : <SubThreadContextItems thread={thread} />}
+          {jobState === 'none' ? null : (
+            <ContextMenuItem onSelect={() => makeJobOfThread(thread.id)}>
+              <SquareKanbanIcon />
+              {jobState === 'is' ? <Trans>Show its job</Trans> : <Trans>Make a job</Trans>}
+            </ContextMenuItem>
+          )}
           <ContextMenuSeparator />
           <ContextMenuItem onSelect={() => setThreadUnread(thread.id, !thread.unread)}>
             {thread.unread ? <MailOpenIcon /> : <MailIcon />}
@@ -176,6 +188,11 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
           <ContextMenuItem onSelect={() => settleThread(thread.id, !isSettled)}>
             {isSettled ? <RotateCcwIcon /> : <CheckIcon />}
             {isSettled ? t`Restore` : t`Settle`}
+          </ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem onSelect={() => setRowsDialog('rows')}>
+            <Rows3Icon />
+            <Trans>Customize rows…</Trans>
           </ContextMenuItem>
           <ContextMenuSeparator />
           <ContextMenuItem disabled={thread.turnStartedAt !== null} onSelect={() => requestArchiveThread(thread.id)}>

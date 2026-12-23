@@ -472,6 +472,23 @@ fn read_all(file: &mut File) -> io::Result<Vec<u8>> {
     Ok(bytes)
 }
 
+// Such a failure stays however often the save is tried, unlike a full disk.
+fn cannot_replace(error: &io::Error) -> bool {
+    matches!(
+        error.kind(),
+        ErrorKind::PermissionDenied
+            | ErrorKind::Unsupported
+            | ErrorKind::InvalidInput
+            | ErrorKind::InvalidFilename
+    )
+}
+
+fn create_copy(place: &impl Place, original: &File) -> io::Result<File> {
+    let copy = place.create_temp()?;
+    copy_attributes(original, &copy).inspect_err(|_| place.remove_temp())?;
+    Ok(copy)
+}
+
 // Renaming a new file over the old one gives it a new identity, so a file with a second name, or one whose owner and
 // attributes cannot be copied, is written in place instead.
 fn replace(
@@ -480,25 +497,47 @@ fn replace(
     bytes: &[u8],
     expected: &Expected,
 ) -> io::Result<bool> {
-    let copy = if has_other_names(&original)? {
-        None
-    } else {
-        place.create_temp().ok()
-    };
-    if let Some(copy) = copy {
-        if copy_attributes(&original, &copy).is_ok() {
-            return finish(place, copy, bytes, expected);
+    if !has_other_names(&original)? {
+        match create_copy(place, &original) {
+            Ok(copy) => return finish(place, copy, bytes, expected),
+            Err(error) if !cannot_replace(&error) => return Err(error),
+            Err(_) => {}
         }
-        place.remove_temp();
     }
-    if !expected.allows(Some(&read_all(&mut original)?)) {
+    let on_disk = read_all(&mut original)?;
+    if !expected.allows(Some(&on_disk)) {
         return Ok(false);
     }
-    original.rewind()?;
-    original.write_all(bytes)?;
-    original.set_len(bytes.len() as u64)?;
-    original.sync_all()?;
+    overwrite(&mut original, &on_disk, bytes)?;
     Ok(true)
+}
+
+trait InPlace: Write + Seek {
+    fn cut(&mut self, length: u64) -> io::Result<()>;
+    fn sync(&mut self) -> io::Result<()>;
+}
+
+impl InPlace for File {
+    fn cut(&mut self, length: u64) -> io::Result<()> {
+        self.set_len(length)
+    }
+
+    fn sync(&mut self) -> io::Result<()> {
+        self.sync_all()
+    }
+}
+
+fn overwrite(file: &mut impl InPlace, old: &[u8], new: &[u8]) -> io::Result<()> {
+    let mut write = |bytes: &[u8]| {
+        file.rewind()?;
+        file.write_all(bytes)?;
+        file.cut(bytes.len() as u64)?;
+        file.sync()
+    };
+    write(new).inspect_err(|_| {
+        // The old bytes need no space the file does not have already.
+        let _ = write(old);
+    })
 }
 
 // The version is compared once more after the slow part, so only the rename is between the check and the write.
@@ -851,6 +890,91 @@ mod tests {
             WriteOutcome::Written { .. }
         ));
         assert!(dir.leftovers().is_empty());
+    }
+
+    struct NoTemp(LocalPlace, ErrorKind);
+
+    impl Place for NoTemp {
+        fn open(&self) -> io::Result<File> {
+            self.0.open()
+        }
+
+        fn create_temp(&self) -> io::Result<File> {
+            Err(self.1.into())
+        }
+
+        fn rename_temp(&self) -> io::Result<()> {
+            self.0.rename_temp()
+        }
+
+        fn remove_temp(&self) {
+            self.0.remove_temp();
+        }
+    }
+
+    #[test]
+    fn only_a_folder_that_takes_no_new_file_is_written_in_place() {
+        let dir = TempDir::new("in-place");
+        let path = dir.file("file.txt", b"old\n");
+        let write = |kind| {
+            let place = NoTemp(LocalPlace::new(path.clone()).unwrap(), kind);
+            write_with(&place, &Expected::Any, |_| b"new\n".to_vec())
+        };
+        let error = write(ErrorKind::StorageFull).unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::StorageFull);
+        assert_eq!(std::fs::read(&path).unwrap(), b"old\n");
+        assert!(write(ErrorKind::PermissionDenied).is_ok());
+        assert_eq!(std::fs::read(&path).unwrap(), b"new\n");
+    }
+
+    // A disk with room for `limit` bytes.
+    struct SmallDisk {
+        file: io::Cursor<Vec<u8>>,
+        limit: usize,
+    }
+
+    impl Write for SmallDisk {
+        fn write(&mut self, bytes: &[u8]) -> io::Result<usize> {
+            let room = self.limit - self.file.position() as usize;
+            if room == 0 && !bytes.is_empty() {
+                return Err(ErrorKind::StorageFull.into());
+            }
+            self.file.write(&bytes[..bytes.len().min(room)])
+        }
+
+        fn flush(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    impl Seek for SmallDisk {
+        fn seek(&mut self, to: io::SeekFrom) -> io::Result<u64> {
+            self.file.seek(to)
+        }
+    }
+
+    impl InPlace for SmallDisk {
+        fn cut(&mut self, length: u64) -> io::Result<()> {
+            self.file.get_mut().truncate(length as usize);
+            Ok(())
+        }
+
+        fn sync(&mut self) -> io::Result<()> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_write_in_place_that_fails_puts_the_old_text_back() {
+        let mut disk = SmallDisk {
+            file: io::Cursor::new(b"old text".to_vec()),
+            limit: 10,
+        };
+        let error = overwrite(&mut disk, b"old text", b"a longer new text").unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::StorageFull);
+        assert_eq!(disk.file.get_ref(), b"old text");
+        overwrite(&mut disk, b"old text", b"new").unwrap();
+        assert_eq!(disk.file.get_ref(), b"new");
     }
 
     // The change lands after the first check, while the new text is being written beside the file.

@@ -90,7 +90,8 @@ export type FoundIcon = { path: string; dataUrl: string }
 
 // `code` is git's two-column status, index then work tree: 'M ', ' M', 'MM', '??'.
 export type GitFile = { path: string; code: string }
-export type GitStatus = { isRepo: boolean; branch: string | null; files: Array<GitFile> }
+// `problem` is set when Git could not tell; `isRepo` false then does not mean there is no repository.
+export type GitStatus = { isRepo: boolean; problem: string | null; branch: string | null; files: Array<GitFile> }
 // `base` null: the repo has no remote, so the numbers are the uncommitted changes.
 export type GitDiffSummary = { base: string | null; added: number; removed: number; files: number }
 export type GitBranch = {
@@ -110,13 +111,22 @@ export type GitFileVersions = { original: string | null; modified: TextFile | nu
 export type GitCommitResult = { hash: string; summary: string }
 
 // `path` is the project's folder inside the worktree; `root` the worktree itself (they differ for a subfolder project).
-export type WorktreeOptions = { location: string; fromRemote: boolean; keepMainUpToDate: boolean }
+export type WorktreeOptions = {
+  location: string
+  fromRemote: boolean
+  keepMainUpToDate: boolean
+  // The remote's version is used only while it has every commit of the local branch.
+  keepsLocal?: boolean
+}
 
 export type PrOptions = {
   draft: boolean
   useTemplate: boolean
   // The commit message agent writes the title and description; null takes them from the template or the commits.
   describeWith: { account: InstanceRef; model: string | null } | null
+  leaveOutCredits: boolean
+  // A line at the end of the description, and the title when nothing else gives one.
+  mention: { title: string; line: string } | null
 }
 
 export type CreatedWorktree = { path: string; root: string; branch: string; copied: Array<string> }
@@ -222,6 +232,138 @@ export type AutomationToolName =
   | 'automation_delete'
   | 'automation_history'
 
+export type JobToolName = 'job_hand_in' | 'job_update' | 'job_list' | 'job_create' | 'job_review' | 'job_plan'
+
+export type CheckInput = {
+  path: string
+  why: 'script' | 'config' | 'named' | 'testDeleted' | 'testSkipped'
+  detail: string | null
+}
+
+export type JobChanges = {
+  tree: string
+  // Null while something is not committed.
+  commit: string | null
+  // A commit with these files, for the check and the reviewer; it may be on no branch. Null for a live look.
+  snapshot: string | null
+  added: number
+  removed: number
+  fileCount: number
+  files: Array<{ path: string; added: number | null; removed: number | null }>
+  inputs: Array<CheckInput>
+  // New files too large to be looked at.
+  skipped: Array<string>
+}
+
+export type JobReading = 'committed' | 'folder' | 'live'
+
+export type GitOperation = 'merge' | 'rebase' | 'cherryPick' | 'revert' | 'bisect' | 'other'
+
+export type JobCommitted =
+  | { kind: 'done'; commit: string; tree: string }
+  | { kind: 'hookFailed'; output: string }
+  | { kind: 'unfinished'; operation: GitOperation }
+  | { kind: 'otherBranch'; branch: string | null }
+  | { kind: 'tooLarge'; paths: Array<string> }
+
+// The check runs in a clean copy of the commit; `base` is a branch and its commit, `owner` the user's own checkout.
+export type CheckedCommit = {
+  commit: string
+  base: [string, string] | null
+  owner: string
+  // A failure is not tried again in the folder itself.
+  isAlone: boolean
+}
+
+// What keeps a branch from moving while it is checked out.
+export type LandObstacle =
+  | { kind: 'changes'; folder: string; paths: Array<string>; count: number }
+  | { kind: 'operation'; folder: string; operation: GitOperation }
+  | { kind: 'locked' | 'sparse' | 'severalCheckouts'; folder: string }
+  | { kind: 'inTheWay' | 'submodule' | 'sameName'; folder: string; paths: Array<string> }
+
+// Commits the work holds that are not the job's: the remote has them, or the branch a landing branch began on.
+export type LandOthers = { name: string; count: number; tip: string; canForward: boolean; isOnBase: boolean }
+
+export type LandLook = {
+  target: string | null
+  commit: string | null
+  tree: string | null
+  uncommitted: number | null
+  behind: number
+  ahead: number
+  conflicts: Array<string>
+  isLanded: boolean
+  isStartCurrent: boolean
+  foreign: number
+  others: LandOthers | null
+  checkout: string | null
+  obstacle: LandObstacle | null
+}
+
+export type LandUpdated =
+  | { kind: 'done'; commit: string; tree: string }
+  | { kind: 'conflict'; files: Array<string> }
+  | { kind: 'hookFailed'; output: string }
+
+export type LandMoved =
+  | { kind: 'done' | 'already'; commit: string }
+  | { kind: 'elsewhere'; commit: string | null }
+  | { kind: 'blocked'; obstacle: LandObstacle }
+  | { kind: 'left'; folder: string; paths: Array<string> }
+
+export type LandRecovered =
+  | { kind: 'done'; commit: string }
+  // `restored` names files that were put back to what they were before the move.
+  | { kind: 'nothing'; restored: Array<string> }
+  | { kind: 'blocked'; obstacle: LandObstacle }
+  | { kind: 'left'; folder: string; paths: Array<string>; restored: Array<string> }
+
+export type LandUndone =
+  | { kind: 'done' | 'elsewhere' }
+  | { kind: 'pushed'; remote: string }
+  | { kind: 'blocked'; obstacle: LandObstacle }
+  | { kind: 'left'; folder: string; paths: Array<string> }
+
+export const RISK_RULES = [
+  'secret',
+  'agentRules',
+  'ci',
+  'auth',
+  'payment',
+  'migration',
+  'dependencies',
+  'buildConfig',
+  'deletion',
+  'submodule',
+  'fileMode',
+  'unknownKind',
+  'size'
+] as const
+
+type RiskRule = (typeof RISK_RULES)[number]
+
+export type JobRisk = { rule: RiskRule; path: string | null; count: number }
+
+export type JobCommitLine = { commit: string; summary: string; author: string; at: number }
+
+export type JobReviewPlace = {
+  diff: { path: string; isCut: boolean } | null
+  folder: string | null
+  attached: Array<string>
+}
+
+export type JobCheckResult = {
+  // `onlyThere`: it fails in the clean copy and passes in the agent's folder.
+  outcome: 'passed' | 'failed' | 'timedOut' | 'stopped' | 'onlyThere'
+  code: number | null
+  output: string
+  isCut: boolean
+  durationMs: number
+}
+
+export type CheckSuggestion = { command: string; from: string }
+
 export type BotToolName =
   | 'bot_trigger_create'
   | 'bot_trigger_update'
@@ -246,6 +388,7 @@ type ThreadToolName =
   | 'thread_handoff'
   | BotToolName
   | AutomationToolName
+  | JobToolName
 
 export type ThreadToolCall = { callId: number; threadId: string; tool: ThreadToolName; args: unknown }
 
@@ -355,6 +498,7 @@ export type IssueQuery = {
 }
 type IssueComment = { author: string | null; body: string; createdAt: string; url: string }
 export type IssueDetail = {
+  isOwn: boolean
   number: number
   title: string
   state: IssueState
@@ -474,7 +618,7 @@ export type MergeMethod = 'squash' | 'merge' | 'rebase'
 // `side` is GitHub's: LEFT is the base version, RIGHT the head. Lines are 1-based and inclusive.
 export type PrReviewComment = { path: string; side: 'LEFT' | 'RIGHT'; startLine: number; line: number; body: string }
 export type PrAction =
-  | { type: 'merge'; method: MergeMethod; deleteBranch: boolean }
+  | { type: 'merge'; method: MergeMethod; deleteBranch: boolean; leaveOutCredits: boolean }
   | { type: 'close' }
   | { type: 'reopen' }
   | { type: 'ready' }
@@ -748,6 +892,8 @@ export type SessionOptions = {
   access: Access
   // Absolute folders outside the working folder the agent may read; applied from the next turn.
   extraDirs: Array<string>
+  // Applied when the agent starts.
+  leaveOutCredits: boolean
 }
 
 // Mirrors `claude::Start`: how a Claude session must start again until a prompt makes the CLI save it.
@@ -806,10 +952,15 @@ export type OpenSessionRequest = {
   simulators: boolean
   // Whether the thread's agent gets the thread tools (thread_create, thread_send, thread_read, thread_wait, thread_list).
   threads: boolean
+  // Set on a job's reviewer or planner: Rust opens it with no way to write and one tool to answer with.
+  helper?: 'review' | 'plan'
   // Set on a bot's chat and its workers; Rust puts the bot's soul and memory in front of the prompts.
   bot?: BotRequest
   // Whether the next turn works for someone else, so the agent starts with its limits.
   limited?: boolean
+  // The thread works on a job, so Git in its agent's shell is set up to refuse a push. A guard against habit: the agent
+  // can take it off, OpenCode does not get it, and `gh` does not know it.
+  noPush?: boolean
   // Set while the thread is a run of this automation, so the rules its owner always allows apply.
   automation?: string
 }
@@ -1504,7 +1655,7 @@ export type Repeat =
   | { type: 'custom'; cron: string }
 export type Missed = { type: 'run' } | { type: 'within'; hours: number } | { type: 'skip' }
 // `after` (Unix ms): due times at or before it are already handled.
-export type TimeTrigger = {
+type TimeTrigger = {
   id: string
   when: { type: 'schedule'; repeat: Repeat } | { type: 'once'; at: number }
   after: number
@@ -1519,10 +1670,10 @@ export type ScheduleFire = {
   kind: 'run' | 'runLate' | 'missed'
 }
 export type ScheduleProblem = { ownerId: string; triggerId: string; message: string }
-export type FilterField = 'author' | 'title' | 'baseBranch' | 'headBranch' | 'label' | 'draft'
-export type FilterOp = 'is' | 'isNot' | 'contains' | 'startsWith'
+type FilterField = 'author' | 'title' | 'baseBranch' | 'headBranch' | 'label' | 'draft'
+type FilterOp = 'is' | 'isNot' | 'contains' | 'startsWith'
 export type EventFilter = { field: FilterField; op: FilterOp; value: string }
-export type AutomationGithubEvent = Exclude<GithubEvent, 'mentioned'>
+type AutomationGithubEvent = Exclude<GithubEvent, 'mentioned'>
 export type GithubWatch = {
   id: string
   event: AutomationGithubEvent
@@ -2061,9 +2212,12 @@ export const ipc = {
   editorDraftSave: (draft: EditorDraft) => invoke<boolean>('editor_draft_save', { draft }),
   editorDraftDrop: (id: string) => invoke<void>('editor_draft_drop', { id }),
   editorOtherSessions: () => invoke<Array<unknown>>('editor_other_sessions'),
-  // The app is about to quit and waits half a second for `editorFlushed`.
+  // The app is about to quit or restart. It waits half a second for the first `editorFlushed`, longer while one writes.
   onEditorFlush: (handler: () => void) => listen('editor-flush', handler),
-  editorFlushed: () => invoke<void>('editor_flushed'),
+  editorFlushed: (isWriting: boolean, unkept: number) => invoke<void>('editor_flushed', { isWriting, unkept }),
+  // The quit or restart stopped, since this window has text that would be lost; `editorLeave` goes on with it.
+  onEditorUnkept: (handler: () => void) => listenHere('editor-unkept', handler),
+  editorLeave: () => invoke<void>('editor_leave'),
   // Returns the file written in the data folder; an existing file is never replaced.
   savedPromptsExport: (markdown: string) => invoke<string>('saved_prompts_export', { markdown }),
   watchDir: (path: string) => invoke<void>('watch_dir', { path }),
@@ -2089,8 +2243,11 @@ export const ipc = {
   gitDiscard: (root: string, paths: Array<string>) => invoke<void>('git_discard', { root, paths }),
   gitFileVersions: (root: string, path: string) => invoke<GitFileVersions>('git_file_versions', { root, path }),
   // `amend` with an empty message keeps the last commit's message.
-  gitCommit: (root: string, message: string, stageAll: boolean, amend: boolean) =>
-    invoke<GitCommitResult>('git_commit', { root, message, stageAll, amend }),
+  gitCommit: (root: string, message: string, stageAll: boolean, amend: boolean, leaveOutCredits: boolean) =>
+    invoke<GitCommitResult>('git_commit', { root, message, stageAll, amend, leaveOutCredits }),
+  // Of `paths`, the ones .gitattributes marks linguist-generated.
+  gitGeneratedFiles: (root: string, paths: Array<string>) =>
+    invoke<Array<string>>('git_generated_files', { root, paths }),
   gitInit: (root: string) => invoke<void>('git_init', { root }),
   gitPush: (root: string) => invoke<GitPushResult>('git_push', { root }),
   // Describes the staged changes, or every change when nothing is staged; `model` null is the provider's cheapest.
@@ -2155,7 +2312,7 @@ export const ipc = {
   prReviewerCandidates: (repo: string) => invoke<Array<string>>('pr_reviewer_candidates', { repo }),
   // `root` is the project folder a checkout runs in.
   prAction: (repo: string, number: number, action: PrAction, root: string | null) =>
-    invoke<void>('pr_action', { repo, number, action, root }),
+    invoke<{ creditsUnread: boolean }>('pr_action', { repo, number, action, root }),
   projectIcon: (root: string) => invoke<FoundIcon | null>('project_icon', { root }),
   imageDataUrl: (path: string) => invoke<string>('image_data_url', { path }),
   // `root` is the thread's folder: only files inside it are read, served to previews or opened.
@@ -2400,6 +2557,7 @@ export const ipc = {
   onFsChanged: (handler: (paths: Array<string>) => void) =>
     listenHere<Array<string>>('fs-changed', (event) => handler(event.payload)),
   powerKeepAwake: (on: boolean) => invoke<void>('power_keep_awake', { on }),
+  powerOnBattery: () => invoke<boolean>('power_on_battery'),
   activityRead: () => invoke<ActivitySnapshot>('activity_read'),
   activityPorts: () => invoke<Array<PortRow>>('activity_ports'),
   // Rust refuses any pid that is not under one of Mood Code's own agents, agent servers or terminals.
@@ -2482,6 +2640,51 @@ export const ipc = {
     invoke<AutomationEvent>('automation_test_event', { scheduleId, trigger }),
   automationCheck: (folder: string, command: string, timeoutSecs: number) =>
     invoke<CheckResult>('automation_check', { folder, command, timeoutSecs }),
+  jobCheckRun: (runId: string, folder: string, command: string, limitSecs: number, commit: CheckedCommit | null) =>
+    invoke<JobCheckResult>('job_check_run', { runId, folder, command, limitSecs, commit }),
+  jobCheckStop: (runId: string) => invoke<void>('job_check_stop', { runId }),
+  jobCheckSuggest: (folder: string) => invoke<Array<CheckSuggestion>>('job_check_suggest', { folder }),
+  jobChanges: (folder: string, base: string, reading: JobReading, command: string | null) =>
+    invoke<JobChanges>('job_changes', { folder, base, reading, command }),
+  jobIsOnBase: (folder: string, branch: string, start: string) =>
+    invoke<boolean>('job_is_on_base', { folder, branch, start }),
+  jobStart: (folder: string, base: string | null, threadId: string | null) =>
+    invoke<string | null>('job_start', { folder, base, threadId }),
+  jobCommit: (worktree: string, branch: string, message: string) =>
+    invoke<JobCommitted>('job_commit', { worktree, branch, message }),
+  jobHolds: (folder: string, commit: string) => invoke<boolean>('job_holds', { folder, commit }),
+  jobRisk: (root: string, from: string, commit: string) => invoke<Array<JobRisk>>('job_risk', { root, from, commit }),
+  // `base` is the branch a landing branch goes into; null when the target is no landing branch.
+  jobLandLook: (
+    root: string,
+    worktree: string | null,
+    branch: string,
+    target: string,
+    start: string | null,
+    base: string | null
+  ) => invoke<LandLook>('job_land_look', { root, worktree, branch, target, start, base }),
+  jobLandUpdate: (worktree: string, branch: string, target: string, onto: string) =>
+    invoke<LandUpdated>('job_land_update', { worktree, branch, target, onto }),
+  jobLandMove: (root: string, target: string, from: string, commit: string, tree: string | null) =>
+    invoke<LandMoved>('job_land_move', { root, target, from, commit, tree }),
+  jobLandRecover: (root: string, target: string, from: string, to: string) =>
+    invoke<LandRecovered>('job_land_recover', { root, target, from, to }),
+  jobLandUndo: (root: string, target: string, from: string, to: string, keep: Array<[string, string]>) =>
+    invoke<LandUndone>('job_land_undo', { root, target, from, to, keep }),
+  jobLandingStart: (root: string, branch: string, base: string) =>
+    invoke<{ branch: string; commit: string }>('job_landing_start', { root, branch, base }),
+  jobLandingRefresh: (root: string, projectId: string, branch: string, target: string) =>
+    invoke<LandUpdated>('job_landing_refresh', { root, projectId, branch, target }),
+  jobBranchDelete: (root: string, branch: string, commit: string) =>
+    invoke<boolean>('job_branch_delete', { root, branch, commit }),
+  jobCommits: (root: string, base: string, tip: string) =>
+    invoke<Array<JobCommitLine>>('job_commits', { root, base, tip }),
+  jobDiffFiles: (root: string, from: string, to: string) => invoke<Array<PrFile>>('job_diff_files', { root, from, to }),
+  jobFileAt: (root: string, commit: string, path: string) =>
+    invoke<string | null>('job_file_at', { root, commit, path }),
+  jobReviewOpen: (threadId: string, folder: string, commits: [string, string] | null, files: Array<string>) =>
+    invoke<JobReviewPlace>('job_review_open', { threadId, folder, commits, files }),
+  jobReviewClose: (threadId: string) => invoke<void>('job_review_close', { threadId }),
   automationRules: (scheduleId: string) => invoke<Array<StandingRule>>('automation_rules', { scheduleId }),
   automationRulesClear: (scheduleId: string) => invoke<null>('automation_rules_clear', { scheduleId }),
   automationRuleRemove: (scheduleId: string, ruleId: string) =>

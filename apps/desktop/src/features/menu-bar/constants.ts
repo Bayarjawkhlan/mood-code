@@ -76,7 +76,7 @@ export const MENUS: ReadonlyArray<MenuDef> = [
       native('copy'),
       native('paste'),
       SEPARATOR,
-      command(msg`Find`, 'editor.find'),
+      { kind: 'byFocus', title: msg`Find`, commands: ['editor.find', 'thread.find'] },
       command(msg`Replace`, 'editor.replace'),
       command(msg`Find Next`, 'editor.findNext'),
       command(msg`Find Previous`, 'editor.findPrevious'),

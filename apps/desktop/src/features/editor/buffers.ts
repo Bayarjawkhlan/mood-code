@@ -105,6 +105,12 @@ export const onEdit = (listener: EditListener) => void editListeners.add(listene
 
 export const onMove = (listener: () => void) => void moveListeners.add(listener)
 
+type RenameListener = (from: string, to: string) => void
+
+const renameListeners = new Set<RenameListener>()
+
+export const onRename = (listener: RenameListener) => void renameListeners.add(listener)
+
 // Every editable view showing a document, so format, save and the document's other copies reach it.
 const liveViews = new Map<string, Set<EditorView>>()
 
@@ -343,7 +349,7 @@ export const formatTab = async (tabId: string) => {
   const formatted = await formatDocument(root, tab.path, before.toString())
   // Typing during a slow formatter wins over its output.
   if (formatted === null || currentDoc(tabId)?.eq(before) !== true) return
-  changeDoc(tabId, lineChanges(before, docText(formatted)), true)
+  changeDoc(tabId, lineChanges(before, docText(formatted.replace(/\r\n?/g, '\n'))), true)
 }
 
 const REAPPEARS_MS = 400
@@ -390,7 +396,8 @@ const compareWithDisk = (docId: string, read: FileRead) => {
   }
   const isSameKind = read.type === 'text' || (read.type === 'start' && buffers.get(docId)?.isReadOnly)
   if (!isSameKind) {
-    if (isUnsaved(mine, file)) setDiskChange(docId, 'unreadable', false)
+    const isTooLarge = read.type === 'start' || read.type === 'tooLarge'
+    if (isUnsaved(mine, file)) setDiskChange(docId, isTooLarge ? 'tooLarge' : 'unreadable', false)
     return
   }
   if (read.version === file.version) {
@@ -403,6 +410,7 @@ const compareWithDisk = (docId: string, read: FileRead) => {
     adopt(file, theirs)
     // Only the lines that differ are replaced, so selections and scroll stay; a reload is not an edit to undo.
     if (isNewText) {
+      untidy.delete(docId)
       changeDoc(docId, lineChanges(mine, theirs.doc), false)
       refreshIndent(docId)
     }
@@ -450,13 +458,16 @@ export const syncWithDisk = async (docId: string) => {
       const file = fileOf(docId)
       if (!file) return
       await file.saving
+      const { version } = file
       let read = await readDisk(docId, file.path)
       // Many tools replace a file by deleting it first.
       if (read.type === 'missing' && diskChangeOf(docId)?.kind !== 'gone') {
         await new Promise((resolve) => setTimeout(resolve, REAPPEARS_MS))
         read = await readDisk(docId, file.path)
       }
-      if (fileOf(docId) === file && file.saving === null) compareWithDisk(docId, read)
+      // A save that ended meanwhile makes this an old text.
+      const isCurrent = file.saving === null && file.version === version
+      if (fileOf(docId) === file && isCurrent) compareWithDisk(docId, read)
       else run.isStale = fileOf(docId) !== undefined
     } while (run.isStale)
   } catch (error) {
@@ -489,7 +500,7 @@ const askBeforeSaving = (docId: string) => {
 
 const isWaitingForAnswer = (docId: string) => {
   const kind = diskChangeOf(docId)?.kind
-  return kind === 'changed' || kind === 'unreadable'
+  return kind !== undefined && kind !== 'gone'
 }
 
 // Asked for with the keyboard or a menu, written because the file was left, or while the user types on.
@@ -598,6 +609,7 @@ export const takeTheirs = (docId: string) =>
     const { theirs } = file
     const mine = currentDoc(docId)
     if (!theirs || mine === null) return
+    untidy.delete(docId)
     adopt(file, theirs)
     file.format = theirs.format
     changeDoc(docId, lineChanges(mine, theirs.doc), true)
@@ -765,7 +777,7 @@ const baseOf = ({ saved, savedFormat, format, version }: Draft, read: FileRead |
 })
 
 const newBuffer = (path: string, read: FileRead | null, draft: Draft | undefined): Buffer | null => {
-  const isReadOnly = useEditor.getState().encodings[path] !== undefined || read?.type === 'start'
+  const isReadOnly = useEditor.getState().encodings[path] !== undefined || (read?.type === 'start' && !draft)
   const common = { path, theirs: null, saving: null, slots: new Map<string, Slot>(), isReadOnly }
   if (draft) return { ...common, ...baseOf(draft, read) }
   if (!read) return null
@@ -800,7 +812,7 @@ export const loadBuffer = async (path: string, groupId: string, fontSize: number
   const source = first ? stateOf(first) : null
   const doc = source?.doc ?? draft?.doc ?? buffer.saved ?? Text.empty
   if (isNew) {
-    const cutFrom = cutFromOf(read)
+    const cutFrom = draft ? null : cutFromOf(read)
     useStatus.getState().setLarge(path, cutFrom !== null || isLargeText(doc) ? { cutFrom } : undefined)
     useStatus.getState().setIndent(path, indentOf(path, path, doc))
   }
@@ -869,6 +881,19 @@ export const draftOf = (docId: string): Draft | null => {
   return { doc, saved, savedFormat, format, version }
 }
 
+// Git cannot show every file as a diff (binary now, too large, no repository), and unsaved text must not depend on it.
+const openAsFile = async (groupId: string, { id, path }: EditorTab) => {
+  const draft = drafts.get(id)
+  if (!draft || useEditor.getState().dirty[path]) return
+  restoreDraft(path, draft)
+  useEditor.getState().showAsFile(id, path)
+  for (const listener of renameListeners) listener(id, path)
+  const { editorFontSize, editorWordWrap } = useSettings.getState()
+  await loadBuffer(path, groupId, editorFontSize, editorWordWrap)
+}
+
+export const textOfDoc = (docId: string) => currentDoc(docId)?.toString() ?? ''
+
 // Tabs nobody looks at open too, so their text can be saved and compared with the disk like that of any other.
 export const openDrafts = async () => {
   const { editorFontSize, editorWordWrap } = useSettings.getState()
@@ -879,7 +904,13 @@ export const openDrafts = async () => {
   for (const docId of [...drafts.keys()]) {
     for (const { id: groupId, tabs } of useEditor.getState().groups) {
       const tab = tabs.find((item) => item.id === docId)
-      if (tab) await open(groupId, tab).catch((error: unknown) => console.error('Could not open', docId, error))
+      if (!tab) continue
+      try {
+        await open(groupId, tab)
+      } catch (error) {
+        console.error('Could not open', docId, error)
+        if (tab.kind === 'diff') await openAsFile(groupId, tab)
+      }
     }
   }
 }
@@ -1059,6 +1090,7 @@ export const reloadDiffIfClean = async (id: string, root: string, relativePath: 
     void syncWithDisk(id)
     return
   }
+  const { version } = buffer
   let versions: GitFileVersions
   try {
     versions = await fileVersions(root, relativePath, originalPath)
@@ -1067,7 +1099,7 @@ export const reloadDiffIfClean = async (id: string, root: string, relativePath: 
   }
   const sides = diffSides(versions)
   const isSameText = sides.modified === null ? buffer.saved === null : buffer.saved?.eq(sides.modified) === true
-  if (useEditor.getState().dirty[id] || diffBuffers.get(id) !== buffer) return
+  if (useEditor.getState().dirty[id] || diffBuffers.get(id) !== buffer || buffer.version !== version) return
   const isSame = versions.original === buffer.original && isSameText
   Object.assign(buffer, isSame ? { version: sides.version, format: sides.format, savedFormat: sides.format } : sides)
   settleDiskChange(id)
@@ -1097,13 +1129,14 @@ useEditor.subscribe((state, previous) => {
 
 // Tabs move to the new paths; a moved file's unsaved text goes with it, though its undo history does not.
 export const followMovedFiles = (moves: ReadonlyArray<MovedPath>) => {
-  const { dirty, retargetTabs } = useEditor.getState()
-  const moving: Array<[string, Draft]> = []
-  for (const [path, buffer] of buffers) {
-    const target = movedPath(path, moves)
-    const doc = docOf(buffer)
-    const { saved, savedFormat, format, version } = buffer
-    if (target !== path && doc && dirty[path]) moving.push([target, { doc, saved, savedFormat, format, version }])
+  const { dirty, groups, retargetTabs } = useEditor.getState()
+  const moving = new Map<string, { to: string; draft: Draft | null }>()
+  for (const tab of groups.flatMap((group) => group.tabs)) {
+    const target = movedPath(tab.path, moves)
+    if (target === tab.path || !dirty[tab.id]) continue
+    const to = tab.kind === 'file' ? target : `diff:${target}`
+    // An open diff keeps its buffer; anything else opens again from its text.
+    moving.set(tab.id, { to, draft: diffBuffers.has(tab.id) ? null : draftOf(tab.id) })
   }
   for (const [id, buffer] of [...diffBuffers]) {
     const target = movedPath(buffer.path, moves)
@@ -1112,6 +1145,9 @@ export const followMovedFiles = (moves: ReadonlyArray<MovedPath>) => {
     diffBuffers.set(`diff:${target}`, { ...buffer, path: target })
   }
   retargetTabs(moves)
-  for (const [target, draft] of moving) restoreDraft(target, draft)
+  for (const [from, { to, draft }] of moving) {
+    if (draft) restoreDraft(to, draft)
+    for (const listener of renameListeners) listener(from, to)
+  }
   void openDrafts()
 }

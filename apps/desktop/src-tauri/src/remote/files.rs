@@ -229,7 +229,13 @@ pub fn read(root: &Path, path: &str, max_bytes: Option<u32>) -> FileResult {
     let text = if sniff.contains(&0) {
         None
     } else {
-        utf8_prefix(&bytes).map(|text| {
+        // Half a character at the end of a whole file is in the file itself, and a save would drop it.
+        let text = if truncated {
+            utf8_prefix(&bytes)
+        } else {
+            std::str::from_utf8(&bytes).ok()
+        };
+        text.map(|text| {
             let fitted = fit_json(text, MAX_TEXT_JSON_BYTES);
             truncated |= fitted.len() < text.len();
             fitted.to_owned()
@@ -641,6 +647,23 @@ mod tests {
 
     fn code<T: std::fmt::Debug>(result: Result<T, ProtocolError>) -> ErrorCode {
         result.unwrap_err().code
+    }
+
+    #[test]
+    fn a_file_that_ends_in_half_a_character_is_not_text() {
+        let (root, _outside) = project();
+        std::fs::write(root.path().join("half.txt"), b"caf\xc3").unwrap();
+        let read_half = |max_bytes| match read(root.path(), "half.txt", max_bytes).unwrap() {
+            CommandResult::FileRead {
+                text,
+                binary,
+                version,
+                ..
+            } => (text, binary, version),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(read_half(None), (None, true, None));
+        assert_eq!(read_half(Some(3)), (Some("caf".into()), false, None));
     }
 
     #[test]

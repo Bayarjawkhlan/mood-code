@@ -6,6 +6,7 @@ import { useFindSessions } from '@/features/find-sessions/store'
 import { askAboutSubThreads } from '@/features/orchestration/utils'
 import { didNotComplete } from '@/features/orchestration/views'
 import { useSettings } from '@/features/settings/store'
+import type { RowSpacing } from '@/features/settings/types'
 import { useLayout } from '@/features/shell/store'
 import { leaveFullPage, openPage } from '@/features/shell/utils'
 import { newTerminal } from '@/features/terminal/utils'
@@ -22,6 +23,7 @@ import {
 } from '@/features/workspace/utils'
 import { formatDateTime, timeAgo } from '@/lib/dates'
 import { ALL_PROJECTS_VALUE, NAV_ITEMS, NO_PROJECT_VALUE } from './constants'
+import type { RowForms, RowPlan } from './row-layout'
 import { useRail } from './store'
 import type { NavItemId, SidebarItemPref } from './types'
 
@@ -48,13 +50,29 @@ const turnLabel = (thread: Thread) => {
   }
 }
 
-export const threadRowLabel = (thread: Thread, projectName: string, now: number, subThreads = 0) => {
+type RowLabelExtras = { subThreads?: number; needsApproval?: boolean; needsInput?: boolean }
+
+const parkedLabel = (thread: Thread, now: number) => {
+  const bucket = threadBucket(thread, now)
+  if (bucket === 'snoozed') return t`snoozed`
+  return bucket === 'settled' ? t`settled` : null
+}
+
+export const threadRowLabel = (
+  thread: Thread,
+  projectName: string,
+  now: number,
+  { subThreads = 0, needsApproval = false, needsInput = false }: RowLabelExtras = {}
+) => {
   const activity = thread.turnStartedAt !== null ? null : timeAgo(lastActivityAt(thread), now)
   const subagents = runningSubagents(thread)
   return [
     thread.title,
     projectName,
     thread.pinnedAt !== null && threadBucket(thread, now) === 'active' ? t`pinned` : null,
+    parkedLabel(thread, now),
+    needsApproval ? t`needs your approval` : null,
+    needsInput ? t`waits for your answer` : null,
     thread.unread ? t`unread` : null,
     turnLabel(thread),
     subagents + subThreads > 0 ? helpersRunningLabel(subagents, subThreads) : null,
@@ -62,6 +80,16 @@ export const threadRowLabel = (thread: Thread, projectName: string, now: number,
   ]
     .filter((part) => part !== null)
     .join(', ')
+}
+
+// In rem, so rows follow the interface font size. A title on two lines grows past the least height.
+const ROW_HEIGHTS = [2.25, 3, 4] as const
+const SPACING_HEIGHTS = { compact: -0.375, normal: 0, roomy: 0.5 } as const
+
+export const rowHeight = (plan: RowPlan, forms: RowForms, spacing: RowSpacing) => {
+  const base = ROW_HEIGHTS[Math.min(plan.lines.length, ROW_HEIGHTS.length) - 1] ?? ROW_HEIGHTS[0]
+  const height = `${base + SPACING_HEIGHTS[spacing]}rem`
+  return forms.title === 'two' ? { minHeight: height } : { height }
 }
 
 // Formatting a date for every row on every render is wasted work; the tooltip is filled in on hover instead.

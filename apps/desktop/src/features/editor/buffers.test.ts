@@ -2,9 +2,13 @@ import '@/lib/page-stub'
 import { Text } from '@codemirror/state'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EditorConfig, ExpectedFile, FileRead, FileWrite, TextFormat } from '@/lib/ipc'
+import type { Draft } from './buffers'
 
 const disk = new Map<string, { text: string; format: TextFormat }>()
 const LF: TextFormat = { encoding: 'utf8', lineEnding: 'lf' }
+
+let slowRead: Promise<void> | null = null
+let special: FileRead | null = null
 
 const versionOf = (path: string) => {
   const file = disk.get(path)
@@ -12,9 +16,11 @@ const versionOf = (path: string) => {
 }
 
 vi.mock('@/features/environments/utils', () => ({
-  readFileAt: (path: string): Promise<FileRead> => {
+  readFileAt: async (path: string): Promise<FileRead> => {
     const file = disk.get(path)
-    return Promise.resolve(file ? { type: 'text', ...file, version: versionOf(path) ?? '' } : { type: 'missing' })
+    const read: FileRead = file ? { type: 'text', ...file, version: versionOf(path) ?? '' } : { type: 'missing' }
+    await slowRead
+    return special ?? read
   },
   writeFileAt: (path: string, text: string, format: TextFormat, expected: ExpectedFile): Promise<FileWrite> => {
     const version = versionOf(path)
@@ -44,6 +50,7 @@ const { useEditor } = await import('./store')
 const {
   draftOf,
   editUnsavedText,
+  formatTab,
   keepMine,
   loadBuffer,
   mergeBoth,
@@ -82,6 +89,8 @@ const edit = async (from: string, to: string) => {
 
 beforeEach(() => {
   vi.useRealTimers()
+  slowRead = null
+  special = null
   formatDocument.mockReset().mockResolvedValue(null)
   const { groups, removeTabs } = useEditor.getState()
   removeTabs(groups.flatMap((group) => group.tabs.map((tab) => ({ groupId: group.id, tabId: tab.id }))))
@@ -330,5 +339,87 @@ describe('what a save changes besides the edit', () => {
     disk.delete(PATH)
     await saveDoc(PATH, 'left')
     expect(onDisk()).toBeUndefined()
+  })
+})
+
+describe('a formatter that writes Windows line breaks', () => {
+  it('changes only what it formatted, and the file keeps its own endings', async () => {
+    write('a\nb\n', { ...LF, lineEnding: 'crlf' })
+    formatDocument.mockResolvedValue('a\r\nb\r\n')
+    await edit('b', 'b')
+    await saveDoc(PATH)
+    expect(disk.get(PATH)).toEqual({ text: 'a\nb\n', format: { ...LF, lineEnding: 'crlf' } })
+    formatDocument.mockResolvedValue('a;\r\nb;\r\n')
+    write('a\nb\n')
+    await syncWithDisk(PATH)
+    await formatTab(PATH)
+    expect(await text()).toBe('a;\nb;\n')
+    await saveDoc(PATH)
+    expect(disk.get(PATH)).toEqual({ text: 'a;\nb;\n', format: LF })
+  })
+})
+
+describe('what reaches the disk late', () => {
+  it('does not put the old text back when a read ends after a save', async () => {
+    await edit('one', 'ONE')
+    let finish = () => undefined as void
+    slowRead = new Promise((resolve) => {
+      finish = resolve
+    })
+    const reading = syncWithDisk(PATH)
+    // The read begins once no save is running.
+    await new Promise((resolve) => setTimeout(resolve))
+    slowRead = null
+    await saveDoc(PATH)
+    finish()
+    await reading
+    expect(await text()).toBe(BASE.replace('one', 'ONE'))
+    expect(isDirty()).toBe(false)
+  })
+
+  it('leaves the text of an agent as it is when the file is left', async () => {
+    formatDocument.mockResolvedValue('formatted\n')
+    await edit('one', 'ONE')
+    await saveDoc(PATH, 'typing')
+    write('by an agent\n')
+    await syncWithDisk(PATH)
+    await saveDoc(PATH, 'left')
+    expect(onDisk()).toBe('by an agent\n')
+  })
+})
+
+describe('unsaved text whose file cannot be shown any more', () => {
+  const draft: Draft = {
+    doc: Text.of(['mine']),
+    saved: Text.of(['base']),
+    savedFormat: LF,
+    format: LF,
+    version: 'old'
+  }
+
+  it('of a diff opens as a plain file', async () => {
+    vi.spyOn(ipc, 'gitFileVersions').mockRejectedValue(new Error('Binary files have no text diff'))
+    vi.spyOn(console, 'error').mockImplementation(() => undefined)
+    useEditor.getState().openDiff('/p', 'a.ts')
+    restoreDraft(`diff:${PATH}`, draft)
+    await openDrafts()
+    const tabs = useEditor.getState().groups.flatMap((group) => group.tabs)
+    expect(tabs.map(({ kind, id }) => [kind, id])).toEqual([['file', PATH]])
+    expect(await text()).toBe('mine')
+    expect(isDirty()).toBe(true)
+  })
+
+  it('stays editable and says so when the file grew too large', async () => {
+    special = { type: 'start', size: 60_000_000, text: BASE, format: LF, version: 'start' }
+    useEditor.getState().openFile(PATH)
+    restoreDraft(PATH, draft)
+    await openDrafts()
+    const slot = await open()
+    expect(slot.state.doc.toString()).toBe('mine')
+    expect(slot.state.readOnly).toBe(false)
+    expect(change()?.kind).toBe('tooLarge')
+    await saveDoc(PATH)
+    expect(onDisk()).toBe(BASE)
+    expect(change()?.saves).toBe(1)
   })
 })

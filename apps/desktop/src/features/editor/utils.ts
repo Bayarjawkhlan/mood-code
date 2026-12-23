@@ -95,7 +95,7 @@ const refsOf = (groupId: string, tabs: ReadonlyArray<EditorTab>): Array<TabRef> 
 
 // Only the last open copy of a dirty document asks; a copy closing while another stays open never does.
 const requestClose = (targets: ReadonlyArray<TabRef>) => {
-  const { groups, dirty, removeTabs, setClosing } = useEditor.getState()
+  const { groups, dirty, diskChanges, removeTabs, setClosing } = useEditor.getState()
   const isTarget = (groupId: string, tabId: string) =>
     targets.some((target) => target.groupId === groupId && target.tabId === tabId)
   const kept = new Set(
@@ -106,9 +106,16 @@ const requestClose = (targets: ReadonlyArray<TabRef>) => {
     .filter(
       (tab, index, all) => dirty[tab.id] && !kept.has(tab.id) && all.findIndex((other) => other.id === tab.id) === index
     )
-  if (unsaved.length === 0) removeTabs(targets)
-  else if (useSettings.getState().autoSave !== 'off') void saveAndClose({ targets: [...targets], unsaved })
-  else setClosing({ targets: [...targets], unsaved })
+  const isAutoSaved = useSettings.getState().autoSave !== 'off'
+  // Auto save never decides about a file that is different on disk, or gone.
+  const asked = unsaved.filter((tab) => !isAutoSaved || diskChanges[tab.id])
+  const isAsked = ({ tabId }: TabRef) => asked.some((tab) => tab.id === tabId)
+  const quiet = targets.filter((target) => !isAsked(target))
+  const saving = unsaved.filter((tab) => !asked.includes(tab))
+  if (saving.length > 0) void saveAndClose({ targets: quiet, unsaved: saving })
+  else if (asked.length === 0) removeTabs(targets)
+  if (asked.length > 0)
+    setClosing({ targets: saving.length > 0 ? targets.filter(isAsked) : [...targets], unsaved: asked })
 }
 
 export const discardAndClose = (request: CloseRequest) => {
@@ -127,8 +134,6 @@ export const saveAndClose = async (request: CloseRequest) => {
 
 export const closeTab = (ref: TabRef) => requestClose([ref])
 
-const hasUnsavedTabs = () => Object.values(useEditor.getState().dirty).some(Boolean)
-
 export const unsavedTabs = () => {
   const { groups, dirty } = useEditor.getState()
   return groups
@@ -136,10 +141,10 @@ export const unsavedTabs = () => {
     .filter((tab, index, all) => dirty[tab.id] && all.findIndex((other) => other.id === tab.id) === index)
 }
 
-// True when nothing is left unsaved; a save that fails keeps its tab dirty.
-export const saveUnsavedTabs = async () => {
-  await Promise.all(unsavedTabs().map(saveTab))
-  return !hasUnsavedTabs()
+// True when none of them is left unsaved; a save that fails keeps its tab dirty.
+export const saveTabs = async (tabs: ReadonlyArray<EditorTab>) => {
+  await Promise.all(tabs.map(saveTab))
+  return !tabs.some((tab) => useEditor.getState().dirty[tab.id])
 }
 
 export const closeOthers = (ref: TabRef) =>

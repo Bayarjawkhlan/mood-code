@@ -4,6 +4,7 @@ import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { EditorPanel } from '@/features/editor/components/editor-panel'
 import { QuickOpen } from '@/features/editor/components/quick-open'
+import { QuitGuard } from '@/features/editor/components/quit-guard'
 import { SaveChangesDialog } from '@/features/editor/components/save-changes-dialog'
 import { onFilesChanged, watchFolder } from '@/features/environments/utils'
 import { useFiles } from '@/features/files/store'
@@ -144,6 +145,7 @@ export const IdeWorkbench = () => {
       <ShortcutHandler />
       <QuickOpen />
       <SaveChangesDialog />
+      <QuitGuard />
       {rootPath === null ? null : (
         <>
           <CommitDialog root={rootPath} />

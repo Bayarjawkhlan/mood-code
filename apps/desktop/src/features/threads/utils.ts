@@ -1,5 +1,6 @@
 import { plural, t } from '@lingui/core/macro'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { RefObject } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import {
@@ -45,6 +46,8 @@ import {
   remoteStop
 } from '@/features/environments/utils'
 import { baseName } from '@/features/files/paths'
+import { areJobsGoing } from '@/features/jobs/rest'
+import { isHeldByJob, isKeptFromPushing, jobOfThread, useJobs } from '@/features/jobs/store'
 import { useMemory } from '@/features/memory/store'
 import { memoryRequestFor } from '@/features/memory/utils'
 import { capabilitiesOf, useProviders } from '@/features/models/store'
@@ -61,7 +64,7 @@ import { turnEndEvent } from '@/features/notifications/rules'
 import { notify } from '@/features/notifications/utils'
 import { coordinatorAnswer, recordAnswer } from '@/features/orchestration/answers'
 import { didNotComplete } from '@/features/orchestration/views'
-import { linkPullRequests } from '@/features/pull-requests/utils'
+import { linkPullRequests, onPullRequestsMerged } from '@/features/pull-requests/utils'
 import { activeAutomationOf, rulesAutomationOf } from '@/features/schedules/active'
 import { useSettings } from '@/features/settings/store'
 import type { FallbackEntry, ToolCallsMode } from '@/features/settings/types'
@@ -70,6 +73,7 @@ import { isThreadShown } from '@/features/splits/utils'
 import { canHear, downloadFraction, isMicWaiting, languageCode } from '@/features/voice/download'
 import { useVoice } from '@/features/voice/store'
 import { loadVoiceModels, startVoiceDownload, voiceModelName } from '@/features/voice/utils'
+import { isHiddenThread } from '@/features/workspace/order'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type {
   ChatItem,
@@ -89,7 +93,7 @@ import type {
   UserItem,
   WorksFor
 } from '@/features/workspace/types'
-import { lastActivityAt, snoozeThread, threadBucket, titleFromPrompt } from '@/features/workspace/utils'
+import { snoozeThread, titleFromPrompt } from '@/features/workspace/utils'
 import { removalOf } from '@/features/worktrees/removal'
 import { runningSharer } from '@/features/worktrees/targets'
 import type { WorkspaceChoice } from '@/features/worktrees/types'
@@ -109,6 +113,7 @@ import type {
   TakenSnapshot,
   ToolEdit
 } from '@/lib/ipc'
+import { prefersReducedMotion } from '@/lib/motion'
 import { automatePrompt } from './automate'
 import {
   AUTOMATE_COMMAND,
@@ -132,7 +137,9 @@ import {
   recordLimit
 } from './fallback'
 import { answeredQuestions } from './questions'
+import { isIdle, mergedVerdict } from './settle'
 import { firstPromptOf, snapshotRefOf, snapshotTurnOf } from './snapshots'
+import { scrollToTop } from './stick'
 import { useApprovals, useDirGrants, useKeepAwake, useQuestionDrafts, useQuestions, useRewind } from './store'
 import { editCounts } from './tool-runs'
 import type { PromptRailItem, RailView } from './types'
@@ -233,7 +240,15 @@ const instanceRefOf = (choice: ModelChoice, agent: AgentKind): InstanceRef => {
 const optionsOf = (
   { model, effort, fast, ultracode, access }: ModelChoice,
   extraDirs: Array<string>
-): SessionOptions => ({ model, effort, fast, ultracode, access, extraDirs })
+): SessionOptions => ({
+  model,
+  effort,
+  fast,
+  ultracode,
+  access,
+  extraDirs,
+  leaveOutCredits: useSettings.getState().agentCredits === 'leaveOut'
+})
 
 export const isRunning = (thread: Thread) => thread.turnStartedAt !== null
 
@@ -394,6 +409,8 @@ type LiveState = {
   lastError: string | null
   stopRequested: boolean
   sendNowId: string | null
+  // Typed to go right away while another one was still waiting for the turn to stop.
+  rightAwayIds: Set<string>
   // Set when the running turn reported a usage limit; `resetsAt` null when the CLI gave no time.
   limit: { resetsAt: number | null } | null
   // The reset an automatic resume already waited for; another limit with no later reset waits for the user instead.
@@ -423,6 +440,7 @@ const liveState = (threadId: string) => {
       lastError: null,
       stopRequested: false,
       sendNowId: null,
+      rightAwayIds: new Set(),
       limit: null,
       autoResumedFor: null,
       dirsChanged: false,
@@ -734,7 +752,8 @@ const openThread = async (threadId: string) => {
   const cwd = await resolveCwd(thread)
   const automation = rulesAutomationOf(thread)
   const last = thread.items.findLast((item): item is UserItem => item.kind === 'user')
-  openedIn.set(threadId, cwd)
+  const noPush = isPushOff(thread)
+  openedIn.set(threadId, { folder: cwd, noPush })
   const info = await ipc.sessionOpen(
     {
       sessionId: threadId,
@@ -746,24 +765,34 @@ const openThread = async (threadId: string) => {
       memory: memoryRequestFor(thread),
       simulators: useSettings.getState().agentsUseSimulators,
       threads: thread.schedule?.role !== 'improve',
+      ...(thread.helper && { helper: thread.helper.role }),
+      noPush,
       ...(automation && { automation: automation.id }),
       ...(thread.bot && {
-        bot: { botId: thread.bot.botId, role: thread.bot.role },
-        limited: isLimited(worksForOf(thread.bot, last))
-      })
+        bot: { botId: thread.bot.botId, role: thread.bot.role }
+      }),
+      limited: isLimited(worksForOf(thread.bot, last))
     },
     (event) => handleEvent(threadId, event)
   )
   applyInfo(threadId, info)
 }
 
-const openedIn = new Map<string, string>()
+const openedIn = new Map<string, { folder: string; noPush: boolean }>()
+
+const isPushOff = ({ id, bot, items }: Thread) => {
+  const last = items.findLast((item): item is UserItem => item.kind === 'user')
+  return isKeptFromPushing(id, worksForOf(bot, last).by === 'owner')
+}
 
 // Its worktree was removed while the session was open; opening it again moves the agent to the project folder.
-const isOpenElsewhere = (threadId: string) => {
+const isOpenOtherwise = (threadId: string) => {
   const thread = findThread(threadId)
-  const folder = openedIn.get(threadId)
-  if (!thread || folder === undefined || thread.projectId === null) return false
+  const open = openedIn.get(threadId)
+  if (!thread || open === undefined) return false
+  if (open.noPush !== isPushOff(thread)) return true
+  if (thread.projectId === null) return false
+  const { folder } = open
   const project = useWorkspace.getState().projects.find((candidate) => candidate.id === thread.projectId)
   const current = thread.cwd ?? (thread.worktree ? thread.worktree.path : project?.path)
   return current != null && current !== folder
@@ -774,7 +803,7 @@ const ensureOpen = (threadId: string): Promise<void> => {
   const removal = thread ? removalOf(thread) : null
   if (removal) return removal.then(() => ensureOpen(threadId))
   const existing = opened.get(threadId)
-  if (existing && !isOpenElsewhere(threadId)) return existing
+  if (existing && !isOpenOtherwise(threadId)) return existing
   openedIn.delete(threadId)
   const opening = openThread(threadId).catch((error: unknown) => {
     opened.delete(threadId)
@@ -873,6 +902,7 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
   const before = findThread(threadId)
   const typed = before && promptGate(before, asked)
   if (!before || !typed) return
+  mergedAt.delete(threadId)
   let switchedBack = false
   if (isLosslessSwitchBackDue(before)) {
     useWorkspace.getState().updateThread(threadId, { turnStartedAt: Date.now() })
@@ -924,11 +954,13 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
     limit: undefined,
     report: undefined,
     cutOff: undefined,
-    // A sub-thread's first prompt starts with Mood Code's preamble, and its creator already named it; only a bot's
-    // new chat has no name yet.
+    // A sub-thread's or a job's first prompt starts with Mood Code's preamble, and its creator already named it; only a
+    // bot's new chat has no name yet.
     title:
       current.parent !== undefined ||
+      current.helper !== undefined ||
       (isOnBotPage(current) && current.title !== '') ||
+      jobOfThread(threadId) !== null ||
       current.items.some((item) => item.kind === 'user')
         ? current.title
         : titleFromPrompt(prompt.text),
@@ -1126,18 +1158,19 @@ const addExtraDirs = (thread: Thread, dirs: Array<string>) => {
   liveState(thread.id).dirsChanged = true
 }
 
-export const submitPrompt = (threadId: string, submission: ComposerSubmission) => {
+export const submitPrompt = (threadId: string, submission: ComposerSubmission, sendsNow = false) => {
   const thread = findThread(threadId)
   if (!thread) return false
   if (isRemote(thread)) {
     void remoteSend(threadId, toPrompt(submission, null))
     return true
   }
+  mergedAt.delete(threadId)
   const root = threadRoot(thread)
   const prompt = toPrompt(submission, root)
   // A schedule run has no sub-threads, so `/btw` goes to the agent as typed.
   const command =
-    thread.schedule === undefined && capabilitiesOf(thread.agent)?.sideQuestion === true
+    thread.schedule === undefined && thread.helper === undefined && capabilitiesOf(thread.agent)?.sideQuestion === true
       ? new RegExp(`^/${SIDE_QUESTION_COMMAND}(?:\\s+([\\s\\S]*))?$`).exec(prompt.text)
       : null
   if (command) {
@@ -1153,10 +1186,10 @@ export const submitPrompt = (threadId: string, submission: ComposerSubmission) =
   const known = thread.extraDirs ?? []
   const dirs = [...new Set(outsideDirs(submission.attachments, root))].filter((dir) => !known.includes(dir))
   if (dirs.length === 0) {
-    sendOrQueue(threadId, prompt)
+    sendOrQueue(threadId, prompt, sendsNow)
     return true
   }
-  void grantThenSend(threadId, dirs, prompt)
+  void grantThenSend(threadId, dirs, prompt, sendsNow)
   return true
 }
 
@@ -1196,11 +1229,22 @@ export const startQueued = (threadId: string) => {
   }
 }
 
-const sendOrQueue = (threadId: string, prompt: Prompt) => {
+const sendRightAway = (threadId: string, itemId: string) => {
+  const queue = findThread(threadId)?.queue ?? []
+  const { sendNowId, rightAwayIds } = liveState(threadId)
+  rightAwayIds.add(itemId)
+  if (queue.some((item) => item.id === sendNowId)) return
+  const first = queue.find((item) => rightAwayIds.has(item.id))
+  if (first) sendQueuedNow(threadId, first.id)
+}
+
+const sendOrQueue = (threadId: string, prompt: Prompt, sendsNow = false) => {
   const thread = findThread(threadId)
   if (!thread) return
   if (isRunning(thread)) {
-    change(threadId, (current) => ({ ...current, queue: [...current.queue, { id: newId(), ...prompt }] }))
+    const id = newId()
+    change(threadId, (current) => ({ ...current, queue: [...current.queue, { id, ...prompt }] }))
+    if (sendsNow) sendRightAway(threadId, id)
     return
   }
   void runTurn(threadId, prompt)
@@ -1216,7 +1260,7 @@ const homeFolder = () => {
   return homePromise
 }
 
-const grantThenSend = async (threadId: string, dirs: Array<string>, prompt: Prompt) => {
+const grantThenSend = async (threadId: string, dirs: Array<string>, prompt: Prompt, sendsNow: boolean) => {
   const home = await homeFolder()
   const grantable = dirs.filter((dir) => isGrantableDir(dir, home))
   const withheld = dirs.filter((dir) => !grantable.includes(dir))
@@ -1230,7 +1274,7 @@ const grantThenSend = async (threadId: string, dirs: Array<string>, prompt: Prom
   const thread = findThread(threadId)
   if (!thread) return
   if (granted) addExtraDirs(thread, grantable)
-  sendOrQueue(threadId, prompt)
+  sendOrQueue(threadId, prompt, sendsNow)
 }
 
 export const answerApproval = async (
@@ -1315,6 +1359,7 @@ export const updateQueued = (threadId: string, original: QueuedPrompt, text: str
 
 export const removeQueued = (threadId: string, itemId: string) => {
   if (isRemoteThread(threadId)) return refuseOnRemote()
+  liveState(threadId).rightAwayIds.delete(itemId)
   change(threadId, (thread) => ({ ...thread, queue: thread.queue.filter((item) => item.id !== itemId) }))
 }
 
@@ -1650,8 +1695,8 @@ const notifyTurnEnd = async (
   isLimit: boolean
 ) => {
   const thread = findThread(threadId)
-  // A run tells the owner once, when all of it has ended.
-  if (!thread || thread.schedule?.role === 'improve' || isLook(thread) || activeAutomationOf(thread)) return
+  // A run or a job tells the owner once, when all of it has ended.
+  if (!thread || isHiddenThread(thread) || isLook(thread) || activeAutomationOf(thread) || jobOfThread(threadId)) return
   const notice = noticeOf(thread, false)
   if (!notice) return
   const body = status === 'done' ? t`Finished` : (error?.split('\n')[0]?.trim() ?? '') || t`Failed`
@@ -1669,7 +1714,7 @@ const notifyTurnEnd = async (
 
 export const notifyNeedsInput = async (threadId: string, body: string) => {
   const thread = findThread(threadId)
-  if (!thread || thread.schedule?.role === 'improve' || isLook(thread)) return
+  if (!thread || isHiddenThread(thread) || isLook(thread)) return
   if (activeAutomationOf(thread)?.tell === 'never') return
   const notice = noticeOf(thread, true)
   if (!notice) return
@@ -1800,13 +1845,17 @@ export const useDictation = () => {
   return { state, progress, start, stop }
 }
 
+// How often a job planned for later is looked at again; no store changes when its time comes near.
+const AWAKE_CHECK_MS = 60_000
+
 // caffeinate runs in Rust while any turn does; the setting is read on every change, so turning it off releases at once.
 export const watchKeepAwake = () => {
   let isOn = false
   const sync = () => {
     const wanted =
       useSettings.getState().keepAwake &&
-      useWorkspace.getState().threads.some((thread) => isRunning(thread) && !isRemote(thread))
+      (useWorkspace.getState().threads.some((thread) => isRunning(thread) && !isRemote(thread)) ||
+        areJobsGoing(useJobs.getState(), Date.now()))
     if (wanted === isOn) return
     isOn = wanted
     if (!wanted) useKeepAwake.setState({ isHeld: false })
@@ -1820,9 +1869,15 @@ export const watchKeepAwake = () => {
   sync()
   const stopWorkspace = useWorkspace.subscribe(sync)
   const stopSettings = useSettings.subscribe(sync)
+  const stopJobs = useJobs.subscribe((state, previous) => {
+    if (state.views !== previous.views || state.isPaused !== previous.isPaused) sync()
+  })
+  const timer = setInterval(sync, AWAKE_CHECK_MS)
   return () => {
     stopWorkspace()
     stopSettings()
+    stopJobs()
+    clearInterval(timer)
     if (isOn) ipc.powerKeepAwake(false).catch(() => undefined)
     isOn = false
     useKeepAwake.setState({ isHeld: false })
@@ -1832,36 +1887,65 @@ export const watchKeepAwake = () => {
 const DAY_MS = 24 * 60 * 60 * 1000
 const AUTO_SETTLE_INTERVAL_MS = 60 * 60 * 1000
 
-// Snoozed threads and the one on screen are left alone: the user already chose when to come back to them.
 const autoSettleThreads = (now: number) => {
-  const { autoSettle, autoSettleDays, autoSettleKeepUnread } = useSettings.getState()
+  const { autoSettle, autoSettleDays, autoSettleKeepUnread, autoSettleKeepOpenPr } = useSettings.getState()
   if (!autoSettle) return
   const { threads, viewingThreadId, settleThreads } = useWorkspace.getState()
-  const cutoff = now - autoSettleDays * DAY_MS
-  const idle = threads.filter(
-    (thread) =>
-      threadBucket(thread, now) === 'active' &&
-      !isRemote(thread) &&
-      thread.pinnedAt === null &&
-      !(autoSettleKeepUnread && thread.unread) &&
-      !isRunning(thread) &&
-      thread.id !== viewingThreadId &&
-      lastActivityAt(thread) < cutoff
-  )
+  const rule = {
+    cutoff: now - autoSettleDays * DAY_MS,
+    now,
+    viewingThreadId,
+    keepsUnread: autoSettleKeepUnread,
+    keepsOpenPullRequest: autoSettleKeepOpenPr
+  }
+  const idle = threads.filter((thread) => !isHeldByJob(thread.id) && isIdle(thread, rule))
   if (idle.length > 0) settleThreads(new Set(idle.map((thread) => thread.id)), now)
+}
+
+// Threads whose pull request was merged while the app ran, by when that was seen. Sending or starting anything forgets
+// it: once that turn is over, nothing on the thread tells that somebody went on with it.
+const mergedAt = new Map<string, number>()
+
+const settleMergedThreads = (now: number) => {
+  if (mergedAt.size === 0) return
+  const { viewingThreadId, settleThreads } = useWorkspace.getState()
+  const done = new Set<string>()
+  for (const [threadId, at] of mergedAt) {
+    if (isHeldByJob(threadId)) continue
+    const verdict = mergedVerdict(findThread(threadId), at, now, viewingThreadId)
+    if (verdict !== 'wait') mergedAt.delete(threadId)
+    if (verdict === 'settle') done.add(threadId)
+  }
+  if (done.size > 0) settleThreads(done, now)
+}
+
+const handleMerged = (threadIds: ReadonlyArray<string>) => {
+  if (!useSettings.getState().settleMerged) return
+  for (const id of threadIds) mergedAt.set(id, Date.now())
+  settleMergedThreads(Date.now())
 }
 
 // At launch, hourly, and when the setting is turned on; changing the days waits for the next hour, so typing 14
 // never settles at 1 on the way.
 export const watchAutoSettle = () => {
   autoSettleThreads(Date.now())
-  const timer = setInterval(() => autoSettleThreads(Date.now()), AUTO_SETTLE_INTERVAL_MS)
+  const timer = setInterval(() => {
+    autoSettleThreads(Date.now())
+    settleMergedThreads(Date.now())
+  }, AUTO_SETTLE_INTERVAL_MS)
   const stopSettings = useSettings.subscribe((state, previous) => {
     if (state.autoSettle && !previous.autoSettle) autoSettleThreads(Date.now())
+    if (!state.settleMerged) mergedAt.clear()
   })
+  const stopViewing = useWorkspace.subscribe((state, previous) => {
+    if (state.viewingThreadId !== previous.viewingThreadId) settleMergedThreads(Date.now())
+  })
+  const stopMerged = onPullRequestsMerged(handleMerged)
   return () => {
     clearInterval(timer)
     stopSettings()
+    stopViewing()
+    stopMerged()
   }
 }
 
@@ -1901,15 +1985,18 @@ export const dismissLimit = (threadId: string) => {
   useWorkspace.getState().updateThread(threadId, { limit: undefined })
 }
 
+const runsUnwatched = (thread: Thread) => activeAutomationOf(thread) !== null || isHeldByJob(thread.id)
+
 const stopOnLimit = async (threadId: string, reported: number | null) => {
   const thread = findThread(threadId)
   if (!thread) return
   const now = Date.now()
   const resetsAt = reported ?? exhaustedReset(thread, now)
   useWorkspace.getState().updateThread(threadId, { limit: { hitAt: now, resetsAt, resumeAt: null } })
+  if (thread.helper) return
   const { resumeAfterLimit: isOn, snoozeUntilLimitReset } = useSettings.getState()
-  // Nobody watches a run, so it waits for the reset whatever the setting says.
-  const resumeAfterLimit = isOn || activeAutomationOf(thread) !== null
+  // Nobody watches a run or a job, so it waits for the reset whatever the setting says.
+  const resumeAfterLimit = isOn || runsUnwatched(thread)
   if (snoozeUntilLimitReset && resetsAt !== null && resetsAt > now) snoozeThread(threadId, resetsAt)
   const resumedFor = liveState(threadId).autoResumedFor
   const isRepeat = resumedFor !== null && resetsAt !== null && resetsAt <= resumedFor
@@ -1932,7 +2019,7 @@ const handleLimitResumeDue = (threadId: string) => {
     thread.archivedAt !== null ||
     thread.settledAt !== null ||
     isLook(thread) ||
-    !(useSettings.getState().resumeAfterLimit || activeAutomationOf(thread))
+    !(useSettings.getState().resumeAfterLimit || runsUnwatched(thread))
   ) {
     cancelLimitResume(threadId)
     return
@@ -2097,7 +2184,9 @@ const switchOrStopOnLimit = async (threadId: string, reported: number | null) =>
 const switchOnLimit = async (threadId: string, reported: number | null) => {
   const thread = findThread(threadId)
   const { fallbackChain } = useSettings.getState()
-  if (!thread || isRemote(thread) || thread.runsOn !== undefined || fallbackChain.length === 0) return false
+  // A job's reviewer must stay on an agent that cannot write; the job picks the next one itself.
+  if (!thread || thread.helper || isRemote(thread) || thread.runsOn !== undefined || fallbackChain.length === 0)
+    return false
   const now = Date.now()
   const current = threadChoice(thread)
   const resetsAt = reported ?? exhaustedReset(thread, now)
@@ -2304,12 +2393,16 @@ export const watchHandoffs = () => {
 }
 
 // Final answers only keeps each turn's last reply, plus error notices so a failed turn does not look empty.
-export const filterTranscript = (items: Array<ChatItem>, mode: ToolCallsMode): Array<ChatItem> => {
+export const filterTranscript = (
+  items: Array<ChatItem>,
+  mode: ToolCallsMode,
+  keptId: string | null = null
+): Array<ChatItem> => {
   switch (mode) {
     case 'all':
       return items
     case 'hideSuccessful':
-      return items.filter((item) => item.kind !== 'tool' || item.isError || item.output === null)
+      return items.filter((item) => item.kind !== 'tool' || item.isError || item.output === null || item.id === keptId)
     case 'finalOnly': {
       const finalReplies = new Set<string>()
       let lastReply: string | null = null
@@ -2327,14 +2420,15 @@ export const filterTranscript = (items: Array<ChatItem>, mode: ToolCallsMode): A
           item.kind === 'questions' ||
           item.kind === 'threadResult' ||
           finalReplies.has(item.id) ||
+          item.id === keptId ||
           (item.kind === 'notice' && item.tone === 'error')
       )
     }
   }
 }
 
-const promptLabel = (item: UserItem) => {
-  const text = item.text.replace(/\s+/g, ' ').trim()
+export const promptLabel = (item: UserItem) => {
+  const text = (item.request?.text ?? item.text).replace(/\s+/g, ' ').trim()
   if (text) return text
   const count = item.images.length
   if (count === 0) return t`Prompt`
@@ -2356,6 +2450,18 @@ export const promptRailItems = (items: Array<ChatItem>): Array<PromptRailItem> =
   return rail
 }
 
+export const itemsOfTurns = (
+  items: Array<ChatItem>,
+  turnFilter: ((prompt: UserItem | null) => boolean) | undefined
+) => {
+  if (!turnFilter) return items
+  let isShown = turnFilter(null)
+  return items.filter((item) => {
+    if (item.kind === 'user') isShown = turnFilter(item)
+    return isShown
+  })
+}
+
 export const promptElements = (scroller: HTMLElement) => {
   const elements = new Map<string, HTMLElement>()
   for (const element of scroller.querySelectorAll<HTMLElement>('[data-prompt-id]')) {
@@ -2366,14 +2472,7 @@ export const promptElements = (scroller: HTMLElement) => {
 
 let promptFlash: { element: HTMLElement; timer: number } | null = null
 
-export const scrollToPrompt = (scroller: HTMLElement, element: HTMLElement) => {
-  const top =
-    element.getBoundingClientRect().top -
-    scroller.getBoundingClientRect().top +
-    scroller.scrollTop -
-    PROMPT_RAIL_TARGET_OFFSET_PX
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  scroller.scrollTo({ top, behavior: reduced ? 'auto' : 'smooth' })
+export const flashElement = (element: HTMLElement) => {
   if (promptFlash) {
     clearTimeout(promptFlash.timer)
     delete promptFlash.element.dataset.flash
@@ -2381,6 +2480,16 @@ export const scrollToPrompt = (scroller: HTMLElement, element: HTMLElement) => {
   element.dataset.flash = 'true'
   const timer = window.setTimeout(() => delete element.dataset.flash, PROMPT_FLASH_MS)
   promptFlash = { element, timer }
+}
+
+export const scrollToPrompt = (scroller: HTMLElement, element: HTMLElement) => {
+  const top =
+    element.getBoundingClientRect().top -
+    scroller.getBoundingClientRect().top +
+    scroller.scrollTop -
+    PROMPT_RAIL_TARGET_OFFSET_PX
+  scrollToTop(scroller, top, prefersReducedMotion() ? 'auto' : 'smooth')
+  flashElement(element)
 }
 
 // A prompt already scrolled to sits on the target line give or take subpixels; it counts as the current one.
@@ -2432,6 +2541,35 @@ export const railView = (tops: Array<number>, contentBottom: number, viewportHei
   if (firstBelow === -1) return { lit, current: tops.length > 0 ? tops.length - 1 : null }
   if ((tops[firstBelow] ?? viewportHeight) < viewportHeight) return { lit, current: firstBelow }
   return { lit, current: firstBelow > 0 ? firstBelow - 1 : null }
+}
+
+export const readPromptId = (scroller: HTMLElement) => {
+  const prompts = [...promptElements(scroller)]
+  const top = scroller.getBoundingClientRect().top
+  const tops = prompts.map(([, element]) => element.getBoundingClientRect().top - top)
+  const { current } = railView(tops, scroller.scrollHeight - scroller.scrollTop, scroller.clientHeight)
+  return current === null ? null : (prompts[current]?.[0] ?? null)
+}
+
+// The panels library resizes on any unprevented pointerdown near a separator, which covers a split's left edge.
+export const useClaimPointer = (ref: RefObject<HTMLElement | null>) => {
+  useEffect(() => {
+    const claim = (event: PointerEvent) => {
+      const { target } = event
+      // Without the default a text field takes neither the focus nor a caret.
+      if (!(target instanceof Element) || target.closest('input, textarea, [contenteditable]')) return
+      if (ref.current?.contains(target)) event.preventDefault()
+    }
+    window.addEventListener('pointerdown', claim, true)
+    return () => window.removeEventListener('pointerdown', claim, true)
+  }, [ref])
+}
+
+export const laneGutter = (scroller: HTMLElement) => {
+  const lane = scroller.firstElementChild
+  if (!lane) return 0
+  const padding = Number.parseFloat(getComputedStyle(lane).paddingLeft) || 0
+  return Math.round(lane.getBoundingClientRect().left - scroller.getBoundingClientRect().left + padding)
 }
 
 const SUMMARY_ORDER: Array<SubThreadStatus> = ['running', 'done', 'failed', 'stopped']

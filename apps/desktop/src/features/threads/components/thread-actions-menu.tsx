@@ -15,6 +15,7 @@ import { revealInFinder } from '@/features/files/utils'
 import { BranchPicker } from '@/features/git/components/branch-picker'
 import { useGit } from '@/features/git/store'
 import { formatCount, pushOnly, startCommit, useGitOverview } from '@/features/git/utils'
+import { makeJobOfThread, useThreadJobState } from '@/features/jobs/utils'
 import { BranchPrSummary } from '@/features/pull-requests/components/checks-status'
 import { latestPullRequest, openPullRequests, useBranchPullRequest } from '@/features/pull-requests/utils'
 import { compactPath, useHomeFolder } from '@/features/right-sidebar/utils'
@@ -38,6 +39,7 @@ import {
   GitPullRequestIcon,
   MoreHorizontalIcon,
   Settings2Icon,
+  SquareKanbanIcon,
   UploadIcon,
   XIcon
 } from 'lucide-react'
@@ -70,6 +72,9 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
     const thread = state.threads.find((candidate) => candidate.id === threadId)
     return thread ? latestPullRequest(thread) : null
   })
+  const jobState = useThreadJobState(
+    useWorkspace((state) => state.threads.find((candidate) => candidate.id === threadId))
+  )
   const branchPullRequest = useBranchPullRequest(root, status?.branch ?? null)
   const home = useHomeFolder()
 
@@ -95,6 +100,7 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
     hasLocation: location !== null,
     hasProject: location?.project != null,
     canFork: onFork !== undefined,
+    hasJobEntry: jobState !== 'none',
     isRepo,
     isGithubOn,
     hasSummary: summary !== null,
@@ -150,6 +156,13 @@ export const ThreadActionsMenu = ({ threadId, location, onFork }: ThreadActionsM
           <DropdownMenuItem key={entry} onSelect={onFork}>
             <GitForkIcon />
             <Trans>Fork thread</Trans>
+          </DropdownMenuItem>
+        )
+      case 'job':
+        return (
+          <DropdownMenuItem key={entry} onSelect={() => makeJobOfThread(threadId)}>
+            <SquareKanbanIcon />
+            {jobState === 'is' ? <Trans>Show its job</Trans> : <Trans>Make a job</Trans>}
           </DropdownMenuItem>
         )
       case 'branch':

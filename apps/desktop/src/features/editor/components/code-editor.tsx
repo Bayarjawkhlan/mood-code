@@ -75,6 +75,8 @@ export const CodeEditor = ({ groupId, path }: CodeEditorProps) => {
               : [])
           ]
         })
+        // React lifts it only after this, and a text that is inert takes no focus.
+        hostRef.current?.removeAttribute('inert')
         if (useEditor.getState().focusedGroupId === groupId) view.focus()
       } catch (loadError) {
         if (cancelled) return
@@ -110,7 +112,7 @@ export const CodeEditor = ({ groupId, path }: CodeEditorProps) => {
       {large ? <LargeFileNotice cutFrom={large.cutFrom} /> : <LanguageServerNotice path={path} />}
       <div className='relative min-h-0 flex-1 select-text'>
         <EditorContextMenu viewRef={viewRef}>
-          <div ref={hostRef} className='absolute inset-0' />
+          <div ref={hostRef} inert={error !== null} className='absolute inset-0' />
         </EditorContextMenu>
         {error ? (
           <div className='absolute inset-0 flex flex-col items-center justify-center gap-3 bg-background p-6 text-center text-sm text-muted-foreground'>

@@ -54,7 +54,7 @@ export type ChangeAuthor = { threadId: string; title: string }
 // The file on disk is no longer the one these unsaved edits started from. `gone` is a deleted file, `unreadable` one
 // that is no longer text; neither has a text to compare with or take.
 export type DiskChange = {
-  kind: 'changed' | 'gone' | 'unreadable'
+  kind: 'changed' | 'gone' | 'unreadable' | 'tooLarge'
   author: ChangeAuthor | null
   canMerge: boolean
   isComparing: boolean

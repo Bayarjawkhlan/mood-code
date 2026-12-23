@@ -61,8 +61,9 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
   most a second after a key the text is in the window's own folder in the data folder, never in the project. A draft goes
   when its text is saved or thrown away. Anything that changes a document must end in `refreshDirty`, which is what
   writes the draft. A text over
-  2 MB is written less often, by its size. Closing a window asks only when `askBeforeClosing` is on or a text was too
-  big to keep.
+  2 MB is written less often, by its size. Closing a window asks only when `askBeforeClosing` is on or a text could not be
+  kept (too big, or the write failed). A quit and an update's restart wait for that write and ask in the same case
+  (`QuitGuard`); a quit from the Dock, a logout and a shutdown give no notice, so only the regular write covers them.
 - Closing the last copy of a dirty tab asks Save, Don't save or Cancel in an in-app dialog. `window.confirm`, `alert`
   and `prompt` return at once in WKWebView, so the app never uses them.
 - When a file changes on disk (`fs-changed` event, window focus) `syncWithDisk` in `buffers.ts` reads it. A clean buffer

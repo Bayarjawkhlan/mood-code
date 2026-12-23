@@ -60,13 +60,14 @@ import { setThreadArchived, titleFromPrompt } from '@/features/workspace/utils'
 import { worktreeSlug } from '@/features/worktrees/names'
 import { removalOf } from '@/features/worktrees/removal'
 import { settleKeepingWorktree } from '@/features/worktrees/settled'
-import { defaultBase, effectiveWorkspace, newThreadWorktree } from '@/features/worktrees/utils'
+import { defaultBase, effectiveWorkspace, newThreadWorktree, projectBranches } from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
 import type {
   AgentKind,
   AutomationToolName,
   BotToolName,
   CoordinatorApprovalQuery,
+  JobToolName,
   ReportStatus,
   SubThreadPlanRequest,
   ThreadToolCall,
@@ -972,7 +973,7 @@ const handOff = async (caller: Thread, args: Json) => {
 
 const startHandedOff = async (source: Thread, item: ThreadHandoffItem) => {
   const project = useWorkspace.getState().projects.find((candidate) => candidate.id === source.projectId) ?? null
-  const branches = project ? await ipc.gitBranches(project.path).catch(() => null) : null
+  const branches = project ? await projectBranches(project) : null
   const workspace = effectiveWorkspace(null, project, branches)
   const choice = threadChoice(source)
   const thread = newThread({
@@ -1023,9 +1024,20 @@ export const answerHandoff = async (threadId: string, itemId: string, isAgreed: 
     })
     settle({ status: 'sent', sentTo })
     handoffAnswerers.get(itemId)?.({ threadId: sentTo })
+  } catch (error) {
+    toast.error(t`Could not start the new thread`, { description: errorText(error) })
   } finally {
     handingOff.delete(itemId)
   }
+}
+
+type JobToolHandler = (caller: Thread, tool: JobToolName, args: Json) => ThreadToolReply
+
+let jobTools: JobToolHandler | null = null
+
+// Jobs use this file to stop their threads, so they hand their tools in too.
+export const onJobTool = (handler: JobToolHandler) => {
+  jobTools = handler
 }
 
 type BotToolHandler = (caller: Thread, tool: BotToolName, args: Json) => Promise<ThreadToolReply>
@@ -1053,11 +1065,15 @@ const callAutomationTool = (caller: Thread, tool: AutomationToolName, args: Json
 // The caller of the check in Settings → Orchestration; mirrors CHECK_THREAD in src-tauri/src/orchestration/mod.rs.
 const CHECK_THREAD = 'settings-check'
 
+const HELPER_TOOLS = { review: 'job_review', plan: 'job_plan' } as const
+
 const handleCall = async ({ callId, threadId, tool, args }: ThreadToolCall) => {
   const parsed = argsOf(args)
   const reply = async (): Promise<ThreadToolReply> => {
     if (threadId === CHECK_THREAD) return ok('Mood Code is ready.')
     const caller = findThread(threadId) ?? refuse('This thread was deleted.')
+    // Its CLI is offered only its own tool; this holds even when it finds another way to call one.
+    if (caller.helper && tool !== HELPER_TOOLS[caller.helper.role]) return refuse('This thread only reads.')
     if (isLook(caller) && tool !== 'bot_item_list' && tool !== 'bot_suggest')
       return refuse(`Looking around is read-only, so ${tool} is not available.`)
     switch (tool) {
@@ -1099,6 +1115,13 @@ const handleCall = async ({ callId, threadId, tool, args }: ThreadToolCall) => {
       case 'automation_delete':
       case 'automation_history':
         return callAutomationTool(caller, tool, parsed)
+      case 'job_hand_in':
+      case 'job_update':
+      case 'job_list':
+      case 'job_create':
+      case 'job_review':
+      case 'job_plan':
+        return jobTools?.(caller, tool, parsed) ?? refuse('Jobs are not ready yet. Try again in a moment.')
     }
   }
   const answer = await reply().catch(failure)

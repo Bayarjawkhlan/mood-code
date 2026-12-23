@@ -25,6 +25,7 @@ import { Spinner } from '@/components/ui/spinner'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { formatCount } from '@/features/git/utils'
 import { timeAgo } from '@/features/issues/utils'
+import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { copyToClipboard } from '@/features/sidebar/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
@@ -98,6 +99,12 @@ export const PrDetailView = ({ pr, root }: PrDetailViewProps) => {
     setBusy(null)
     setReloads((count) => count + 1)
     return isDone
+  }
+
+  const handleMerge = async (action: Extract<PrAction, { type: 'merge' }>) => {
+    if (!(await handleAction(action))) return
+    useSettings.getState().update({ lastMergeMethod: action.method })
+    setMergeOpen(false)
   }
 
   const handleCheckout = async () => {
@@ -178,7 +185,7 @@ export const PrDetailView = ({ pr, root }: PrDetailViewProps) => {
         <MergeDialog
           pr={detail}
           isBusy={busy === 'merge'}
-          onMerge={(action) => void handleAction(action).then((isDone) => isDone && setMergeOpen(false))}
+          onMerge={(action) => void handleMerge(action)}
           onClose={() => setMergeOpen(false)}
         />
       ) : null}

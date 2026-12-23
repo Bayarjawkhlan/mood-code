@@ -6,6 +6,7 @@ export const SECTION_OF: Record<InboxReason, InboxSection> = {
   approval: 'needsYou',
   question: 'needsYou',
   failed: 'needsYou',
+  job: 'needsYou',
   running: 'working',
   done: 'unread'
 }

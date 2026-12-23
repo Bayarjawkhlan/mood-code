@@ -24,6 +24,7 @@ import { PermissionsSection } from './permissions-section'
 import { ProjectsSection } from './projects-section'
 import { ProvidersSection } from './providers-section'
 import { SettingsCard, SettingsRowFrame } from './settings-card'
+import { SettingsFileRow } from './settings-file-row'
 import { UsageList } from './usage-list'
 import { VoiceModelsCard } from './voice-models-card'
 
@@ -82,6 +83,12 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
           <SettingsCard rows={section.rows} />
           <WorktreeList />
         </div>
+      )
+    case 'general':
+      return (
+        <SettingsCard rows={section.rows}>
+          <SettingsFileRow />
+        </SettingsCard>
       )
     case 'about':
       return <AboutSection rows={section.rows} />

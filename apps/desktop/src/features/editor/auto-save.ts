@@ -27,10 +27,24 @@ const stopWaiting = (docId: string) => {
 
 let lastDoc: string | null = null
 
+const isShownWithFocus = (docId: string) => document.hasFocus() && focusedDoc() === docId
+
+const saveLeft = (docId: string) => {
+  stopWaiting(docId)
+  if (!isComposing(docId)) {
+    void saveDoc(docId, 'left')
+    return
+  }
+  // Formatting would break the word, so the save comes after it, unless the user is back by then.
+  const saveAfterWord = () => {
+    timers.delete(docId)
+    if (mode() !== 'off' && !isShownWithFocus(docId)) saveLeft(docId)
+  }
+  timers.set(docId, setTimeout(saveAfterWord, DELAY_MS))
+}
+
 const leave = () => {
-  if (lastDoc === null || mode() === 'off') return
-  stopWaiting(lastDoc)
-  void saveDoc(lastDoc, 'left')
+  if (lastDoc !== null && mode() !== 'off') saveLeft(lastDoc)
 }
 
 const noteFocus = () => {

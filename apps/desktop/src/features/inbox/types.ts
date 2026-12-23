@@ -3,7 +3,10 @@ import type { INBOX_SECTIONS } from './constants'
 
 export type InboxSection = (typeof INBOX_SECTIONS)[number]
 
-export type InboxReason = 'approval' | 'question' | 'failed' | 'running' | 'done'
+export type InboxReason = 'approval' | 'question' | 'failed' | 'job' | 'running' | 'done'
+
+// The main threads of jobs that are not in Done. A quiet one is between two turns, which is no news.
+export type JobThreads = ReadonlyMap<string, 'needsYou' | 'quiet'>
 
 export type InboxEntry = { thread: Thread; reason: InboxReason }
 

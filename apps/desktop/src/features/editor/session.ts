@@ -1,10 +1,12 @@
 import { Text } from '@codemirror/state'
+import { t } from '@lingui/core/macro'
+import { toast } from 'sonner'
 import { baseName } from '@/features/files/paths'
 import { ipc } from '@/lib/ipc'
 import type { EditorDraft } from '@/lib/ipc'
 import { isRecord, numberOr, oneOf, parseList, stringOr } from '@/lib/parse'
 import { ideWindowKey } from '@/lib/window'
-import { draftOf, onEdit, onMove, openDrafts, positionOf, restoreDraft, restorePosition } from './buffers'
+import { draftOf, onEdit, onMove, onRename, openDrafts, positionOf, restoreDraft, restorePosition } from './buffers'
 import type { Draft, Position } from './buffers'
 import { LARGE_TEXT, MAX_CLOSED_TABS, MAX_EDITOR_GROUPS } from './constants'
 import { newGroupId, useEditor } from './store'
@@ -138,9 +140,13 @@ const fromDraft = (id: string, { doc, saved, format, savedFormat, version }: Dra
   version
 })
 
-// Drafts on disk, and those that are too much to keep.
+// Drafts on disk, those that are too much to keep, and those that could not be written.
 const kept = new Set<string>()
 const refused = new Set<string>()
+const failed = new Set<string>()
+
+// Drafts under the names their files had before, which go once the text is written under the new one.
+const replaced = new Map<string, Array<string>>()
 
 const waiting = new Map<string, ReturnType<typeof setTimeout>>()
 
@@ -157,6 +163,16 @@ const queue = (docId: string, write: () => Promise<void>) => {
   })
 }
 
+const dropReplaced = (docId: string) => {
+  for (const before of replaced.get(docId) ?? []) queue(before, () => ipc.editorDraftDrop(before))
+  replaced.delete(docId)
+}
+
+const tellNotKept = (error: unknown) => {
+  const reason = error instanceof Error ? error.message : String(error)
+  toast.error(t`Unsaved text is not kept for a restart: ${reason}`, { id: 'drafts' })
+}
+
 const writeDraft = (docId: string) => {
   clearTimeout(waiting.get(docId))
   waiting.delete(docId)
@@ -164,9 +180,19 @@ const writeDraft = (docId: string) => {
     const draft = useEditor.getState().dirty[docId] ? draftOf(docId) : null
     if (!draft) return
     kept.add(docId)
-    const isKept = await ipc.editorDraftSave(fromDraft(docId, draft))
-    if (isKept) refused.delete(docId)
-    else refused.add(docId)
+    try {
+      const isKept = await ipc.editorDraftSave(fromDraft(docId, draft))
+      failed.delete(docId)
+      if (!isKept) {
+        refused.add(docId)
+        return
+      }
+      refused.delete(docId)
+      dropReplaced(docId)
+    } catch (error) {
+      if (failed.size === 0) tellNotKept(error)
+      failed.add(docId)
+    }
   })
 }
 
@@ -174,7 +200,19 @@ const dropDraft = (docId: string) => {
   clearTimeout(waiting.get(docId))
   waiting.delete(docId)
   refused.delete(docId)
+  failed.delete(docId)
+  dropReplaced(docId)
   if (kept.delete(docId) || writes.has(docId)) queue(docId, () => ipc.editorDraftDrop(docId))
+}
+
+const renameDraft = (from: string, to: string) => {
+  clearTimeout(waiting.get(from))
+  waiting.delete(from)
+  refused.delete(from)
+  failed.delete(from)
+  if (kept.delete(from)) replaced.set(to, [...(replaced.get(from) ?? []), from])
+  replaced.delete(from)
+  writeDraft(to)
 }
 
 const noteEdit = (docId: string, isUnsaved: boolean) => {
@@ -215,7 +253,7 @@ const noteSession = () => {
 }
 
 export const flushEditor = async () => {
-  for (const docId of [...waiting.keys()]) writeDraft(docId)
+  for (const docId of new Set([...waiting.keys(), ...failed])) writeDraft(docId)
   await Promise.all([writeSession().catch(logSession), ...writes.values()])
 }
 
@@ -226,7 +264,8 @@ export const flushBeforeClosing = () => {
 
 export const unkeptTabs = () => {
   const tabs = useEditor.getState().groups.flatMap((group) => group.tabs)
-  return tabs.filter((tab, index) => refused.has(tab.id) && tabs.findIndex((other) => other.id === tab.id) === index)
+  const isUnkept = (docId: string) => refused.has(docId) || failed.has(docId)
+  return tabs.filter((tab, index) => isUnkept(tab.id) && tabs.findIndex((other) => other.id === tab.id) === index)
 }
 
 export const dropDrafts = async (docIds: ReadonlyArray<string>) => {
@@ -234,19 +273,32 @@ export const dropDrafts = async (docIds: ReadonlyArray<string>) => {
   await Promise.all(writes.values())
 }
 
+const flushBeforeLeaving = async () => {
+  // Said before the work: turning a big text into a message keeps the window from answering.
+  await ipc.editorFlushed(true, 0)
+  await flushEditor()
+  await ipc.editorFlushed(false, unkeptTabs().length)
+}
+
+const dropClosed = () => {
+  const open = new Set(useEditor.getState().groups.flatMap((group) => group.tabs.map((tab) => tab.id)))
+  for (const docId of [...kept, ...waiting.keys(), ...failed]) if (!open.has(docId)) dropDraft(docId)
+}
+
 const watch = () => {
   onEdit(noteEdit)
   onMove(noteSession)
+  onRename(renameDraft)
   useEditor.subscribe((state, previous) => {
     noteSession()
     if (state.groups === previous.groups) return
-    const open = new Set(state.groups.flatMap((group) => group.tabs.map((tab) => tab.id)))
-    for (const docId of [...kept, ...waiting.keys()]) if (!open.has(docId)) dropDraft(docId)
+    // A renamed file closes under its old name first, and its draft must outlive that.
+    queueMicrotask(dropClosed)
   })
   window.addEventListener('blur', () => void flushEditor())
   ipc
     .onEditorFlush(() => {
-      void flushEditor().finally(() => void ipc.editorFlushed())
+      flushBeforeLeaving().catch((error: unknown) => console.error('Could not keep the open files', error))
     })
     .catch((error: unknown) => console.error('Could not listen for the end of the app', error))
 }

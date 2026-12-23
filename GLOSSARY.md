@@ -36,6 +36,29 @@ own name and icon. Avoid: user agent, external agent.
 **Account**: one signed-in identity of a provider, tied to that provider's config folder. A provider can have several
 accounts; usage limits are per account.
 
+**Job**: a piece of coding work on the **Jobs** page. It has one main thread and, with Git, one worktree. Its column
+follows what that thread is doing.
+
+**Wave**: the jobs of one project that may run at the same time. The next wave starts when all of them are finished.
+
+**Factory**: the part that starts waiting jobs by itself. Its switch reads Running or Paused; paused, it starts nothing
+and lets running jobs finish.
+
+**Hand-in**: what an agent reports when it thinks its job is done, point by point. The user, never the agent, finishes
+a job.
+
+**Recipe**: the stages a job goes through between its start and the user's review: Plan, Build, Check, Review, Fix.
+
+**Check command**: the one command per project that Mood Code runs after a hand-in. The user confirms it; agents cannot
+change it.
+
+**Reviewer**: the agent that reads a handed-in change and cannot write. It is another provider than the builder's when
+there is one.
+
+**Landing branch**: a local branch that collects the finished jobs of one project and night, until the user merges it.
+
+**Break down**: turning a goal into a draft list of jobs, written by an agent that can only read.
+
 **Thread**: one conversation with one provider, shown as a row under its project in the **rail**. It belongs to a project or is a
 no-project thread. Called a session before [ADR 0014](docs/adr/0014-session-renamed-thread.md); "session" now means
 only the provider CLI's own session, which a thread keeps open and resumes by its id.
@@ -139,8 +162,8 @@ new session starts with the history as a hand-off. Importing the same session ag
 
 **Snoozed**: a thread hidden from the list until a chosen time.
 
-**Settled**: a thread the user marked as done, or that auto-settle found idle for the set number of days; kept, but
-listed apart from active threads.
+**Settled**: a thread the user marked as done, that auto-settle found idle for the set number of days, or, when the
+setting is on, whose pull request was merged; kept, but listed apart from active threads.
 
 **Pinned thread**: a thread the user keeps first under its project in the rail, above the other active threads. Settling,
 snoozing or archiving it takes the pin away; auto-settle leaves it alone.
@@ -151,20 +174,34 @@ settled thread it is not listed at all, only in Settings → Archive, where it i
 **Unread thread**: a thread whose finished turn the user has not opened yet, or one marked unread by hand; it shows
 a blue dot until opened.
 
+**Row layout**: what a thread's row in the **rail** shows and on which of its three lines, arranged under **Customize
+rows**. **Card** is one of its presets, not the **hover card**.
+
+**Hover card**: the small card beside a thread's row while the pointer is on it, with lines the user picks.
+
+**Marks**: the short lines on the left edge of a thread's chat, one per prompt. The magnifier above them opens the list
+of the user's own messages (in the UI: **My messages**) with a filter. In code: prompt rail.
+
+**Find in thread**: searching one thread's messages, replies, tool calls and questions (in the UI: **Everything**). Not
+**Find sessions**, which searches other CLIs, and not the editor's find.
+
+**Agent credit**: a line an agent CLI adds to a commit or pull request to name itself, such as `Co-Authored-By: Claude`.
+A line that names a person is never one.
+
 **Rail**: the column at the far left of the main window with the search field, the **sidebar items**, the projects
 and their threads, the computers, the usage meter and the footer buttons. Collapsed, it shows icons only. Not the
 prompt rail, which belongs to a thread.
 
-**Sidebar item**: one **page** link in the **rail**: Inbox, Threads, Find sessions (a dialog, not a page), Automations, Memory, Agent Hub or Plugins. A
-**pinned** item shows in the rail; the others are under **More**.
+**Sidebar item**: one **page** link in the **rail**: Inbox, Threads, Jobs, Find sessions (a dialog, not a page),
+Automations, Memory, Agent Hub, Pull requests or Plugins. A **pinned** item shows in the rail; the others are under **More**.
 
 **More**: the rail item whose popover lists the sidebar items that are not pinned, each with Pin.
 
 **Tab**: one entry in the title row: the Inbox tab, a **page** tab or a **thread** tab. A thread tab stays until
 closed; the **splits** show the focused tab's thread beside others.
 
-**Page**: Threads, Inbox, Automations, Agent Hub, Memory or Plugins. Threads shows the splits; the other pages fill the
-window right of the rail on their own.
+**Page**: Threads, Inbox, Jobs, Automations, Agent Hub, Memory, Pull requests or Plugins. Threads shows the splits; the
+other pages fill the window right of the rail on their own.
 
 **Activity monitor**: the panel showing how much memory and CPU Mood Code, its agents and its terminals use on this
 computer, per project and thread.

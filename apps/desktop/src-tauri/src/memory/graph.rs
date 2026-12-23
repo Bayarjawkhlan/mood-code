@@ -7,7 +7,9 @@ use std::time::SystemTime;
 use serde::Serialize;
 
 use super::links::{LinkKind, Names, Target, find_links, stem};
-use super::vault::{Vault, is_index, is_users, line_label, line_target, note_body, note_title};
+use super::vault::{
+    Vault, is_index, is_users, line_label, line_target, note_body, note_title, split_front,
+};
 use crate::error::{AppError, AppResult};
 
 pub(super) const FILE_CAP: u64 = 1024 * 1024;
@@ -172,10 +174,7 @@ fn clean_tag(raw: &str) -> Option<String> {
 }
 
 fn front_tags(text: &str) -> Vec<String> {
-    let Some(front) = text
-        .strip_prefix("---\n")
-        .and_then(|rest| rest.find("\n---").map(|end| &rest[..end]))
-    else {
+    let Some((front, _)) = split_front(text) else {
         return Vec::new();
     };
     let mut raw = Vec::new();

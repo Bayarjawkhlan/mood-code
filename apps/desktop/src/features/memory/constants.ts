@@ -55,3 +55,5 @@ export const GRAPH_DEFAULTS: GraphSettings = {
 export const NOTE_GRAPH_STEPS = [1, 2, 3] as const
 
 export const NOTE_SECTIONS = ['graph', 'linkedFrom', 'related'] as const
+
+export const GRAPH_CANVAS_ID = 'memory-graph'

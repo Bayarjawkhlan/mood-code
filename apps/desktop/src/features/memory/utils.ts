@@ -33,6 +33,8 @@ import {
   TRANSCRIPT_LIMIT
 } from './constants'
 import { folderColors } from './graph'
+import { rewriteOpenEditor } from './open-editor'
+import type { Rewritten } from './open-editor'
 import { useMemory } from './store'
 import { folderOf } from './tree'
 import type { CuratorKind, FolderId, FolderOption, VaultView } from './types'
@@ -344,12 +346,42 @@ const undoFrom = (undo: MemoryUndo, renamed?: Renamed) => async () => {
     await ipc.memoryUndo(undo)
   } catch (error) {
     errorMessage((reason) => t`Could not undo: ${reason}`)(error)
-    return
+    return false
   }
   await loadVault(renamed)
+  return true
 }
 
-const showUpdatedLinks = ({ path, undo }: MemorySaved) => {
+// The open editor holds its own copy of a note, and saving it would write the old links back.
+const relinkOpenEditor = async (rewrite: Parameters<typeof rewriteOpenEditor>[0]) => {
+  try {
+    return await rewriteOpenEditor(rewrite)
+  } catch (error) {
+    errorMessage((reason) => t`Could not update the links in the open note: ${reason}`)(error)
+    return null
+  }
+}
+
+const turnOpenEditorBack = (undo: MemoryUndo, followed: Rewritten | null) =>
+  relinkOpenEditor(async (path, texts) => {
+    const edits = [undo.renamed?.links.find((edit) => edit.path === path), followed?.path === path ? followed : null]
+    const known = edits.filter((edit) => !!edit)
+    if (known.length === 0) return texts
+    const joined = (side: 'before' | 'after') => known.map((edit) => edit[side]).join('\n')
+    return ipc.memoryTurnBack(joined('before'), joined('after'), texts)
+  })
+
+const finishRename = async (from: string, saved: MemorySaved) => {
+  const to = saved.path
+  await loadVault({ from, to })
+  if (from === to) return
+  const followed = await relinkOpenEditor((path, texts) =>
+    ipc.memoryFollowRename(path === to ? from : path, from, to, texts)
+  )
+  showUpdatedLinks(saved, followed)
+}
+
+const showUpdatedLinks = ({ path, undo }: MemorySaved, followed: Rewritten | null) => {
   const count = undo?.renamed?.links.filter((edit) => !/(^|\/)index$/.test(edit.path)).length ?? 0
   if (!undo || count === 0) return
   const restore = undoFrom(undo, { from: path, to: undo.path })
@@ -357,9 +389,11 @@ const showUpdatedLinks = ({ path, undo }: MemorySaved) => {
     action: {
       label: t`Undo`,
       onClick: () =>
-        void restore().then(() => {
+        void restore().then((isUndone) => {
+          if (!isUndone) return
           const { draft, setDraft } = useMemory.getState()
           if (draft?.kind === 'edit' && draft.path === undo.path) setDraft(null)
+          else return turnOpenEditorBack(undo, followed)
         })
     }
   })
@@ -421,8 +455,7 @@ export const createMemoryNote = async (folder: FolderOption, note: MemoryNoteInp
 export const saveMemoryNote = async (path: string, note: MemoryNoteInput) => {
   try {
     const saved = await ipc.memorySave(path, note)
-    await loadVault({ from: path, to: saved.path })
-    showUpdatedLinks(saved)
+    await finishRename(path, saved)
     return saved.path
   } catch (error) {
     errorMessage((reason) => t`Could not save the note: ${reason}`)(error)
@@ -433,8 +466,7 @@ export const saveMemoryNote = async (path: string, note: MemoryNoteInput) => {
 export const moveMemoryNote = async (note: MemoryNote, folder: FolderOption) => {
   try {
     const moved = await ipc.memoryMove(note.path, folderInput(folder))
-    await loadVault({ from: note.path, to: moved.path })
-    showUpdatedLinks(moved)
+    await finishRename(note.path, moved)
   } catch (error) {
     errorMessage((reason) => t`Could not move the note: ${reason}`)(error)
   }

@@ -98,7 +98,7 @@ pub struct Undo {
     pub line_before: Option<String>,
     pub line_after: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub renamed: Option<Renamed>,
+    pub renamed: Option<Box<Renamed>>,
 }
 
 // A rename or move: where the note went, how it reads there, and the notes whose links followed it.
@@ -109,12 +109,24 @@ pub struct Renamed {
     pub after: String,
     pub links: Vec<LinkEdit>,
     pub indexes: Vec<LinkEdit>,
+    // The links an index file holds outside the note's own line, which the rename rewrites anyway.
+    pub index_links: Vec<LinkEdit>,
+    pub logged: Vec<LoggedEdit>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct LinkEdit {
     pub path: String,
+    pub before: String,
+    pub after: String,
+}
+
+// The text an earlier change's Undo puts back, whose links followed the rename too.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct LoggedEdit {
+    pub id: String,
     pub before: String,
     pub after: String,
 }
@@ -187,14 +199,27 @@ pub struct NoteProperty {
     pub value: String,
 }
 
+// The front matter's lines and the text after it, with either kind of line ending.
+pub(super) fn split_front(text: &str) -> Option<(&str, &str)> {
+    let start = text.find('\n')? + 1;
+    if text[..start].trim_end_matches(['\r', '\n']) != "---" {
+        return None;
+    }
+    let mut at = start;
+    for line in text[start..].split_inclusive('\n') {
+        if line.trim_end() == "---" {
+            return Some((&text[start..at], &text[at + line.len()..]));
+        }
+        at += line.len();
+    }
+    None
+}
+
 fn front_matter(text: &str) -> Vec<NoteProperty> {
-    let Some(rest) = text.strip_prefix("---\n") else {
+    let Some((front, _)) = split_front(text) else {
         return Vec::new();
     };
-    let Some(end) = rest.find("\n---") else {
-        return Vec::new();
-    };
-    rest[..end]
+    front
         .lines()
         .filter_map(|line| {
             let (key, value) = line.split_once(':')?;
@@ -388,13 +413,7 @@ fn strip_target(raw: &str) -> String {
 }
 
 pub(super) fn note_body(text: &str) -> &str {
-    let Some(rest) = text.strip_prefix("---\n") else {
-        return text;
-    };
-    match rest.find("\n---\n") {
-        Some(end) => &rest[end + 5..],
-        None => text,
-    }
+    split_front(text).map_or(text, |(_, body)| body)
 }
 
 pub(super) fn is_index(rel: &str) -> bool {
@@ -402,9 +421,7 @@ pub(super) fn is_index(rel: &str) -> bool {
 }
 
 pub(super) fn front_value(text: &str, key: &str) -> Option<String> {
-    let rest = text.strip_prefix("---\n")?;
-    let end = rest.find("\n---")?;
-    rest[..end].lines().find_map(|line| {
+    split_front(text)?.0.lines().find_map(|line| {
         let (name, value) = line.split_once(':')?;
         (name.trim() == key).then(|| value.trim().to_string())
     })
@@ -442,17 +459,18 @@ const RELATED: &str = "Related:";
 const RELATED_LINE_CAP: usize = 8;
 
 fn related_targets(line: &str) -> Option<Vec<String>> {
-    let rest = line.trim().strip_prefix(RELATED)?;
-    let targets: Vec<String> = rest
-        .split(',')
-        .map(|part| {
-            part.trim()
-                .strip_prefix("[[")?
-                .strip_suffix("]]")
-                .map(str::to_string)
-        })
-        .collect::<Option<_>>()?;
-    (!targets.is_empty()).then_some(targets)
+    let mut rest = line.trim().strip_prefix(RELATED)?.trim_start();
+    let mut targets = Vec::new();
+    loop {
+        // A name may hold a comma, so the brackets mark where a link ends.
+        let (target, after) = rest.strip_prefix("[[")?.split_once("]]")?;
+        targets.push(target.to_string());
+        rest = after.trim_start();
+        if rest.is_empty() {
+            return Some(targets);
+        }
+        rest = rest.strip_prefix(',')?.trim_start();
+    }
 }
 
 fn related_line(targets: &[String]) -> String {
@@ -822,6 +840,8 @@ impl Vault {
             if known.len() < RELATED_LINE_CAP
                 && Some(rel.as_str()) != own
                 && !is_index(&rel)
+                // These end or split a link, so the name cannot be written between brackets.
+                && !rel.contains(['[', ']', '|', '#', '\n', '\r'])
                 && !known.contains(&rel)
                 && self.file(&rel).is_ok_and(|file| file.is_file())
             {
@@ -849,13 +869,22 @@ impl Vault {
             .note_text(&rel)
             .ok_or_else(|| AppError::msg(format!("{rel} is not in the memory vault")))?;
         let listed = split_related(&previous).1;
-        let targets: Vec<String> = self
-            .known_notes(related, Some(&rel))
-            .into_iter()
-            .filter(|target| !listed.contains(target))
+        let known: Vec<String> = listed.iter().map(|raw| strip_target(raw)).collect();
+        let fresh: Vec<String> = related
+            .iter()
+            .filter(|raw| !known.contains(&strip_target(raw)))
+            .cloned()
             .collect();
+        let mut targets = self.known_notes(&fresh, Some(&rel));
         if targets.is_empty() {
             return Err(AppError::msg("There is no new note to link to"));
+        }
+        targets.truncate(RELATED_LINE_CAP.saturating_sub(listed.len()));
+        if targets.is_empty() {
+            return Err(AppError::msg(format!(
+                "{rel} already lists {} related notes, and {RELATED_LINE_CAP} is the most",
+                listed.len()
+            )));
         }
         self.write(&format!("{rel}.md"), &link_text(&previous, &targets))?;
         let line = self
@@ -1146,8 +1175,7 @@ impl Vault {
 
     pub fn undo(&self, undo: &Undo) -> AppResult<()> {
         self.locked(|| {
-            self.check_undo_unlocked(undo)?;
-            self.undo_unlocked(undo)?;
+            self.undo_unlocked(&self.undoable_unlocked(undo)?)?;
             self.mark_undone_unlocked(undo)
         })
     }
@@ -1719,6 +1747,42 @@ mod tests {
         assert_eq!(
             link_text("Related: see the docs\n", &targets),
             "Related: see the docs\n\nRelated: [[me/b]]\n"
+        );
+    }
+
+    #[test]
+    fn linking_again_and_again_keeps_one_line_of_eight() {
+        let (_dir, vault) = vault();
+        let own = vault
+            .add(&Scope::Me, None, "Own", "", "Body.", "2026-12-07")
+            .unwrap()
+            .path;
+        let mut names = vec!["notes/Paris, France".to_string(), "notes/a]]b".to_string()];
+        names.extend((0..12).map(|n| format!("notes/n{n}")));
+        std::fs::create_dir_all(vault.root().join("notes")).unwrap();
+        for name in &names {
+            std::fs::write(vault.root().join(format!("{name}.md")), "# N\n").unwrap();
+        }
+        let link = |name: &str| vault.link_agents_note(&own, &[name.to_string()]);
+        let linked = names.iter().filter(|name| link(name).is_ok()).count();
+        assert_eq!(linked, RELATED_LINE_CAP);
+        assert!(link(&names[0]).is_err());
+        assert!(
+            link("notes/n11")
+                .unwrap_err()
+                .to_string()
+                .contains("8 is the most")
+        );
+        let body = shown_body(&vault.note_text(&own).unwrap());
+        assert_eq!(
+            body,
+            "Body.\n\nRelated: [[notes/Paris, France]], [[notes/n0]], [[notes/n1]], [[notes/n2]], [[notes/n3]], \
+             [[notes/n4]], [[notes/n5]], [[notes/n6]]"
+        );
+        let some = &names[..1];
+        assert_eq!(
+            link_text("X\n\nRelated: [[me/a|shown]], [[b]]", some),
+            "X\n\nRelated: [[me/a|shown]], [[b]], [[notes/Paris, France]]"
         );
     }
 

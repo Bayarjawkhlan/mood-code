@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::vault::{Applied, ChangeKind, LinkEdit, Undo, Vault};
+use super::vault::{Applied, ChangeKind, LinkEdit, LoggedEdit, Undo, Vault};
 use crate::error::{AppError, AppResult};
 
 const LOG_FILE: &str = ".changes.json";
@@ -18,9 +18,25 @@ struct Logged {
     path: String,
     thread_id: Option<String>,
     undo: Undo,
+    // What Undo puts back once links in it followed a rename. `undo` stays as saved: the chat line is matched by it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    restore: Option<String>,
     // Undo is offered only while the note still reads exactly like this.
     after: Option<String>,
     undone: bool,
+}
+
+impl Logged {
+    fn previous(&self) -> Option<&String> {
+        self.restore.as_ref().or(self.undo.previous.as_ref())
+    }
+
+    fn undoable(&self) -> Undo {
+        Undo {
+            previous: self.previous().cloned(),
+            ..self.undo.clone()
+        }
+    }
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq, Eq)]
@@ -82,6 +98,7 @@ impl Vault {
                         path: change.path.clone(),
                         thread_id: thread_id.map(str::to_string),
                         undo: change.undo.clone(),
+                        restore: None,
                         after,
                         undone: false,
                     },
@@ -109,10 +126,11 @@ impl Vault {
 
     // A thread's memory line keeps its Undo for as long as the thread lives, so the log says whether the note still
     // reads as that change left it. A change the log never held (a note the user just trashed) passes.
-    pub(super) fn check_undo_unlocked(&self, undo: &Undo) -> AppResult<()> {
+    pub(super) fn undoable_unlocked(&self, undo: &Undo) -> AppResult<Undo> {
         match self.log().iter().find(|entry| &entry.undo == undo) {
             Some(entry) if !self.can_undo(entry) => Err(AppError::msg(CHANGED_SINCE)),
-            _ => Ok(()),
+            Some(entry) => Ok(entry.undoable()),
+            None => Ok(undo.clone()),
         }
     }
 
@@ -126,17 +144,23 @@ impl Vault {
             if !self.can_undo(&entry) {
                 return Err(AppError::msg(CHANGED_SINCE));
             }
-            self.undo_unlocked(&entry.undo)?;
+            self.undo_unlocked(&entry.undoable())?;
             self.mark_undone_unlocked(&entry.undo)?;
             Ok(entry.undo)
         })
     }
 
-    // Links that followed a rename are not an edit, so the change before them can still be undone.
-    pub(super) fn follow_edits(&self, edits: &[LinkEdit]) {
+    // Links that followed a rename are not an edit, so the change before them can still be undone. `relink` takes an
+    // entry's id, its note's path and the text its Undo puts back.
+    pub(super) fn follow_edits(
+        &self,
+        edits: &[LinkEdit],
+        relink: impl Fn(&str, &str, &str) -> Option<String>,
+    ) -> Vec<LoggedEdit> {
         let mut log = self.log();
+        let mut logged = Vec::new();
         let mut changed = false;
-        for entry in &mut log {
+        for entry in log.iter_mut().filter(|entry| !entry.undone) {
             let edit = edits
                 .iter()
                 .find(|edit| edit.path == entry.path && entry.after.as_ref() == Some(&edit.before));
@@ -144,10 +168,23 @@ impl Vault {
                 entry.after = Some(edit.after.clone());
                 changed = true;
             }
+            if let Some(before) = entry.previous().cloned()
+                && let Some(after) = relink(&entry.id, &entry.path, &before)
+            {
+                entry.restore = Some(after.clone());
+                logged.push(LoggedEdit {
+                    id: entry.id.clone(),
+                    before,
+                    after,
+                });
+                changed = true;
+            }
         }
         if changed && let Err(error) = self.save_log(&log) {
             eprintln!("Could not record memory changes: {error}");
+            return Vec::new();
         }
+        logged
     }
 
     pub(super) fn latest_change(&self, raw: &str, since: i64) -> Option<Applied> {

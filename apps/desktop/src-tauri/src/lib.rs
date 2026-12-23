@@ -317,6 +317,8 @@ pub fn run() {
             memory::memory_create,
             memory::memory_save,
             memory::memory_move,
+            memory::memory_follow_rename,
+            memory::memory_turn_back,
             memory::memory_graph,
             memory::memory_backlinks,
             memory::memory_resolve,

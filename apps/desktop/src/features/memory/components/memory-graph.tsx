@@ -8,6 +8,7 @@ import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { formatDate, useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { MaximizeIcon, SlidersHorizontalIcon, WaypointsIcon } from 'lucide-react'
+import { GRAPH_CANVAS_ID } from '../constants'
 import { matchingPaths, neighboursOf, visibleGraph } from '../graph'
 import { useMemory } from '../store'
 import type { FolderOption, GraphNode, VaultView } from '../types'
@@ -144,6 +145,7 @@ export const MemoryGraph = ({ vault, folders }: MemoryGraphProps) => {
         <ContextMenuTrigger asChild>
           <canvas
             ref={canvasRef}
+            id={GRAPH_CANVAS_ID}
             role='application'
             tabIndex={0}
             aria-label={t`Memory graph, ${noteCount} notes and ${lineCount} lines. Arrow keys move between notes, Enter opens one, Escape clears.`}

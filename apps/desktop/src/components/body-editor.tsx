@@ -1,11 +1,16 @@
-import { EditorState } from '@codemirror/state'
+import { EditorState, Transaction } from '@codemirror/state'
 import type { Extension } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
-import { useEffect, useLayoutEffect, useRef } from 'react'
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react'
+import type { Ref } from 'react'
+import { changesBetween } from '@/features/editor/changes'
 import { languageCompartment, loadLanguage, plainEditorExtensions } from '@/features/editor/utils'
 import { useSettings } from '@/features/settings/store'
 
+export type BodyEditorHandle = { replace: (text: string) => void }
+
 type BodyEditorProps = {
+  ref?: Ref<BodyEditorHandle>
   initial: string
   label: string
   onChange: (text: string) => void
@@ -13,10 +18,11 @@ type BodyEditorProps = {
   extension?: Extension
 }
 
-export const BodyEditor = ({ initial, label, onChange, extension }: BodyEditorProps) => {
+export const BodyEditor = ({ ref, initial, label, onChange, extension }: BodyEditorProps) => {
   const fontSize = useSettings((state) => state.editorFontSize)
 
   const hostRef = useRef<HTMLDivElement>(null)
+  const viewRef = useRef<EditorView>(null)
   const onChangeRef = useRef(onChange)
   const initialRef = useRef(initial)
   const fontSizeRef = useRef(fontSize)
@@ -25,6 +31,20 @@ export const BodyEditor = ({ initial, label, onChange, extension }: BodyEditorPr
   useLayoutEffect(() => {
     onChangeRef.current = onChange
   })
+
+  useImperativeHandle(
+    ref,
+    () => ({
+      replace: (text) => {
+        const view = viewRef.current
+        view?.dispatch({
+          changes: changesBetween(view.state.doc.toString(), text),
+          annotations: Transaction.addToHistory.of(false)
+        })
+      }
+    }),
+    []
+  )
 
   useEffect(() => {
     const host = hostRef.current
@@ -43,11 +63,13 @@ export const BodyEditor = ({ initial, label, onChange, extension }: BodyEditorPr
         ]
       })
     })
+    viewRef.current = view
     void loadLanguage('note.md').then((language) => {
       if (isCurrent && language) view.dispatch({ effects: languageCompartment.reconfigure(language) })
     })
     return () => {
       isCurrent = false
+      viewRef.current = null
       view.destroy()
     }
   }, [label])

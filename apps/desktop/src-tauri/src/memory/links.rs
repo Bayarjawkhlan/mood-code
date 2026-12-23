@@ -1,9 +1,13 @@
 use std::collections::HashMap;
+use std::collections::hash_map::Entry;
 use std::ops::Range;
 
 use unicode_normalization::UnicodeNormalization;
 
+use super::vault::split_front;
+
 const TARGET_CAP: usize = 512;
+const TITLE_CAP: usize = 512;
 const FILE_EXTENSIONS: [&str; 20] = [
     "png",
     "jpg",
@@ -55,8 +59,10 @@ fn quoted(line: &str) -> &str {
 fn indent(line: &str) -> usize {
     line.chars()
         .take_while(|c| matches!(c, ' ' | '\t'))
-        .map(|c| if c == '\t' { 4 } else { 1 })
-        .sum()
+        .fold(0, |column, c| match c {
+            '\t' => column + 4 - column % 4,
+            _ => column + 1,
+        })
 }
 
 fn fence(rest: &str) -> Option<(char, usize)> {
@@ -65,16 +71,17 @@ fn fence(rest: &str) -> Option<(char, usize)> {
     (len >= 3 && !(mark == '`' && rest[len..].contains('`'))).then_some((mark, len))
 }
 
-fn is_list_item(rest: &str) -> bool {
-    if rest.starts_with("- ") || rest.starts_with("* ") || rest.starts_with("+ ") {
-        return true;
-    }
+// How far a list item's text is indented from its marker.
+fn item_width(rest: &str) -> Option<usize> {
     let digits = rest.bytes().take_while(u8::is_ascii_digit).count();
-    (1..=9).contains(&digits)
-        && matches!(
-            rest.as_bytes().get(digits..digits + 2),
-            Some(b". ") | Some(b") ")
-        )
+    let marker = match (digits, rest.as_bytes().get(digits)?) {
+        (0, b'-' | b'*' | b'+') => 1,
+        (1..=9, b'.' | b')') => digits + 1,
+        _ => return None,
+    };
+    let space = indent(&rest[marker..]);
+    // Text five or more columns away is an indented code block that starts one column after the marker.
+    (space > 0).then_some(marker + if space > 4 { 1 } else { space })
 }
 
 // Each backtick run looks up its closing run instead of searching for it, so a hostile note stays linear to parse.
@@ -115,9 +122,7 @@ fn inline_code(text: &str, range: Range<usize>, out: &mut Vec<Range<usize>>) {
 }
 
 fn front_matter_end(text: &str) -> usize {
-    text.strip_prefix("---\n")
-        .and_then(|rest| rest.find("\n---").map(|end| end + 8))
-        .unwrap_or(0)
+    split_front(text).map_or(0, |(_, body)| text.len() - body.len())
 }
 
 pub(super) fn code_ranges(text: &str) -> Vec<Range<usize>> {
@@ -125,7 +130,7 @@ pub(super) fn code_ranges(text: &str) -> Vec<Range<usize>> {
     let mut at = front_matter_end(text);
     let mut open: Option<(char, usize, usize)> = None;
     let mut paragraph: Option<usize> = None;
-    let mut in_list = false;
+    let mut items: Vec<usize> = Vec::new();
     for line in text[at..].split_inclusive('\n') {
         let (start, end) = (at, at + line.len());
         at = end;
@@ -144,6 +149,17 @@ pub(super) fn code_ranges(text: &str) -> Vec<Range<usize>> {
             }
             continue;
         }
+        let depth = indent(line);
+        let item = item_width(rest);
+        if paragraph.is_none() || item.is_some() {
+            while items.last().is_some_and(|column| depth < *column) {
+                items.pop();
+            }
+        }
+        if paragraph.is_none() && depth >= items.last().unwrap_or(&0) + 4 {
+            out.push(start..end);
+            continue;
+        }
         if let Some((mark, len)) = fence(rest) {
             if let Some(from) = paragraph.take() {
                 inline_code(text, from..start, &mut out);
@@ -151,18 +167,10 @@ pub(super) fn code_ranges(text: &str) -> Vec<Range<usize>> {
             open = Some((mark, len, start));
             continue;
         }
-        let depth = indent(line);
-        if depth >= 4 && paragraph.is_none() && !in_list {
-            out.push(start..end);
-            continue;
+        if let Some(width) = item {
+            items.push(depth + width);
         }
-        let item = is_list_item(rest);
-        if item {
-            in_list = true;
-        } else if paragraph.is_none() && depth < 2 {
-            in_list = false;
-        }
-        if (item || rest.starts_with('#'))
+        if (item.is_some() || rest.starts_with('#'))
             && let Some(from) = paragraph.take()
         {
             inline_code(text, from..start, &mut out);
@@ -282,8 +290,13 @@ fn markdown_link(text: &str, at: usize, open: usize) -> Option<FoundLink> {
     if !is_note || target.starts_with('/') || has_scheme(&target) {
         return None;
     }
-    // The closing parenthesis is on the same line, or this is not a link.
-    let close = text[end..].find([')', '\n']).map(|index| end + index)?;
+    // The closing parenthesis is on the same line and not far away; without that limit a hostile line of open links
+    // would be read to its end once per link.
+    let close = bytes[end..]
+        .iter()
+        .take(TITLE_CAP)
+        .position(|byte| matches!(byte, b')' | b'\n'))
+        .map(|index| end + index)?;
     (bytes[close] == b')').then(|| FoundLink {
         kind: LinkKind::Markdown,
         target,
@@ -337,7 +350,9 @@ pub(super) fn find_links(text: &str) -> Vec<FoundLink> {
                     .pop()
                     .and_then(|open| markdown_link(text, at, open))
                 {
+                    // A link cannot hold another one, so the brackets still open around it are plain text.
                     Some(link) => {
+                        brackets.clear();
                         at = link.span.end;
                         found.push(link);
                     }
@@ -565,6 +580,69 @@ impl Rename<'_> {
     }
 }
 
+// Turns back the links a rename changed from `before` to `after`, in a `text` that may have been edited since. A
+// link that cannot be told apart from one the rename left alone stays.
+pub(super) fn turn_back(before: &str, after: &str, text: &str) -> Option<String> {
+    if text == after {
+        return (before != after).then(|| before.to_string());
+    }
+    fn add<K: std::hash::Hash + Eq, V: PartialEq>(map: &mut HashMap<K, Option<V>>, key: K, old: V) {
+        match map.entry(key) {
+            Entry::Vacant(entry) => {
+                entry.insert(Some(old));
+            }
+            Entry::Occupied(mut entry) if entry.get().as_ref() != Some(&old) => {
+                entry.insert(None);
+            }
+            Entry::Occupied(_) => {}
+        }
+    }
+    let mut lines = HashMap::new();
+    for (old, new) in before.lines().zip(after.lines()) {
+        add(&mut lines, new, old);
+    }
+    let mut targets = HashMap::new();
+    for (old, new) in find_links(before).iter().zip(&find_links(after)) {
+        add(
+            &mut targets,
+            (new.kind, &after[new.target_span.clone()]),
+            &before[old.target_span.clone()],
+        );
+    }
+    let links = find_links(text);
+    let mut links = links.iter().peekable();
+    let mut out = String::with_capacity(text.len());
+    let mut at = 0;
+    for line in text.split_inclusive('\n') {
+        let start = at;
+        at += line.len();
+        let content = line.lines().next().unwrap_or_default();
+        let known = lines.get(content).copied().flatten();
+        let mut copied = start;
+        while let Some(link) = links.next_if(|link| link.span.start < at) {
+            let old = targets
+                .get(&(link.kind, &text[link.target_span.clone()]))
+                .copied()
+                .flatten();
+            if known.is_none()
+                && let Some(old) = old
+            {
+                out.push_str(&text[copied..link.target_span.start]);
+                out.push_str(old);
+                copied = link.target_span.end;
+            }
+        }
+        match known {
+            Some(old) => {
+                out.push_str(old);
+                out.push_str(&line[content.len()..]);
+            }
+            None => out.push_str(&text[copied..at]),
+        }
+    }
+    (out != text).then_some(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -618,6 +696,56 @@ mod tests {
         let text = "[[a]]\n\n```md\n[[no]]\n```\n\n`[[no]]` ``a ` [[no]]`` [[b]]\n\n    [[no]]\n\n- item\n\n    \
                     [[c]]\n\n~~~\n[[no]]\n```\n~~~\n[[d]]\n\n> ```\n> [[no]]\n> ```\n\nA ` alone [[e]]\n\n- `x\n- [[f]] `\n\n```\n[[no]]";
         assert_eq!(targets(text), ["a", "b", "c", "d", "e", "f"]);
+    }
+
+    #[test]
+    fn code_inside_a_list_item_does_not_count() {
+        for (text, wanted) in [
+            ("- item\n\n      [[no]]\n\n  [[a]]", vec!["a"]),
+            ("1. item\n\n       [[no]]\n\n    [[a]]", vec!["a"]),
+            (
+                "- one\n    - two\n\n          [[no]]\n\n        [[a]]",
+                vec!["a"],
+            ),
+            ("- item\n\n\t\t[[no]]\n\n\t[[a]]", vec!["a"]),
+            ("- item\n      [[a]]\n\n[[b]]\n\n    [[no]]", vec!["a", "b"]),
+            ("- item\n\n      ```\n\n[[a]]", vec!["a"]),
+        ] {
+            assert_eq!(targets(text), wanted, "{text}");
+        }
+    }
+
+    #[test]
+    fn front_matter_ends_the_same_with_either_line_ending() {
+        let text = "---\na: `x\n---\n[[a]] `\n\n    [[no]]\n";
+        assert_eq!(targets(text), ["a"]);
+        assert_eq!(targets(&text.replace('\n', "\r\n")), ["a"]);
+    }
+
+    // Without the limit on a title, or with links inside links, a text this long takes minutes or gigabytes.
+    #[test]
+    fn a_long_line_of_open_links_is_not_read_again_for_each() {
+        let title = |len: usize| format!("[x](a.md \"{}\")", "t".repeat(len));
+        assert_eq!(targets(&title(100)), ["a.md"]);
+        assert!(targets(&title(TITLE_CAP)).is_empty());
+        assert!(find_links(&"[](a.md ".repeat(1 << 17)).is_empty());
+        let nested = format!("{}x{}", "[ ".repeat(1 << 17), "](a.md)".repeat(1 << 17));
+        assert_eq!(find_links(&nested).len(), 1);
+    }
+
+    #[test]
+    fn only_the_links_a_rename_changed_are_turned_back() {
+        let before = "a [[plan]]\nb [[Plan|x]]\n[m](me/plan.md)\n";
+        let after = "a [[roadmap]]\nb [[roadmap|x]]\n[m](me/roadmap.md)\n";
+        let back = |text: &str| turn_back(before, after, text);
+        assert_eq!(back(after).as_deref(), Some(before));
+        assert_eq!(
+            back("new\na [[roadmap]]\r\nb [[roadmap|x]]\nc [m](me/roadmap.md)").as_deref(),
+            Some("new\na [[plan]]\r\nb [[Plan|x]]\nc [m](me/plan.md)")
+        );
+        // Written two ways before, so an edited line no longer says which.
+        assert_eq!(back("edited [[roadmap]]"), None);
+        assert_eq!(back("[[other]]"), None);
     }
 
     #[test]

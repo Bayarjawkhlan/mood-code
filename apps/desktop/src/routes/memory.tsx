@@ -12,6 +12,7 @@ import { MemorySidebar } from '@/features/memory/components/memory-sidebar'
 import { NoteEditor } from '@/features/memory/components/note-editor'
 import { NoteView } from '@/features/memory/components/note-view'
 import { RecentChanges } from '@/features/memory/components/recent-changes'
+import { GRAPH_CANVAS_ID } from '@/features/memory/constants'
 import { useMemory } from '@/features/memory/store'
 import { folderOptions, loadVault } from '@/features/memory/utils'
 import { useSettingsPage } from '@/features/settings/store'
@@ -103,7 +104,17 @@ function Page() {
   return (
     <div className='flex h-full min-w-0 flex-col bg-background'>
       <MemoryHeader count={vault?.notes.length ?? null} />
-      <div className='flex min-h-0 flex-1'>
+      <div className='relative flex min-h-0 flex-1'>
+        {isGraph && vault.notes.length > 0 ? (
+          <Button
+            variant='outline'
+            size='sm'
+            onClick={() => document.getElementById(GRAPH_CANVAS_ID)?.focus()}
+            className='sr-only focus-visible:not-sr-only focus-visible:absolute focus-visible:top-2 focus-visible:left-2 focus-visible:z-10 focus-visible:px-2.5'
+          >
+            <Trans>Skip to the graph</Trans>
+          </Button>
+        ) : null}
         <ResizablePanelGroup orientation='horizontal' className='min-w-0 flex-1' onLayoutChanged={handleLayoutChanged}>
           <RememberedPanel id='sidebar' sizeKey='sidebarWidth' panelRef={sidebarRef} minSize={220} maxSize={480}>
             <div className='flex h-full flex-col border-r border-line bg-background'>

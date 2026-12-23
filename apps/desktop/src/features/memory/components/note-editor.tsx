@@ -2,6 +2,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { BodyEditor } from '@/components/body-editor'
+import type { BodyEditorHandle } from '@/components/body-editor'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -9,6 +10,7 @@ import { useCommandKeys } from '@/features/shortcuts/store'
 import { comboFromEvent } from '@/features/shortcuts/utils'
 import type { MemoryNote, MemoryNoteInput } from '@/lib/ipc'
 import { noteLinkCompletion } from '../completion'
+import { registerEditor } from '../open-editor'
 import { useMemory } from '../store'
 import type { FolderId, FolderOption } from '../types'
 import { createMemoryNote, saveMemoryNote } from '../utils'
@@ -32,14 +34,22 @@ export const NoteEditor = ({ note, folder, folders }: NoteEditorProps) => {
   const [folderId, setFolderId] = useState(folder)
   const [isSaving, setIsSaving] = useState(false)
   // The last values, so leaving the editor any other way (picking another note, another page) still saves.
-  const pendingRef = useRef<{ note: MemoryNote | null; input: MemoryNoteInput; isDirty: boolean }>(null)
+  const pendingRef = useRef<{
+    note: MemoryNote | null
+    input: MemoryNoteInput
+    saved: MemoryNoteInput
+    isDirty: boolean
+  }>(null)
   const isClosingRef = useRef(false)
+  const bodyRef = useRef<BodyEditorHandle>(null)
+  // The body on its way to the disk, which a rename can still change before it counts as saved.
+  const savingRef = useRef<string>(null)
 
   const isDirty = !sameInput(input, saved)
   const isEmpty = input.title.trim() === '' && input.body.trim() === ''
 
   useLayoutEffect(() => {
-    pendingRef.current = { note, input, isDirty: isDirty && !(note === null && isEmpty) }
+    pendingRef.current = { note, input, saved, isDirty: isDirty && !(note === null && isEmpty) }
   })
 
   useEffect(
@@ -51,14 +61,36 @@ export const NoteEditor = ({ note, folder, folders }: NoteEditorProps) => {
     []
   )
 
+  const editorPath = note?.path ?? `${folderId}/`
+  useEffect(
+    () =>
+      registerEditor({
+        path: editorPath,
+        texts: () => [
+          pendingRef.current?.input.body ?? '',
+          pendingRef.current?.saved.body ?? '',
+          savingRef.current ?? ''
+        ],
+        replace: ([body = '', savedBody = '', savingBody = '']) => {
+          if (savingRef.current !== null) savingRef.current = savingBody
+          setSaved((current) => ({ ...current, body: savedBody }))
+          bodyRef.current?.replace(body)
+        }
+      }),
+    [editorPath]
+  )
+
   const save = async () => {
     if (note !== null && !isDirty) return note.path
     const option = folders.find((candidate) => candidate.id === folderId)
     if (note === null && !option) return null
     setIsSaving(true)
+    savingRef.current = input.body
     const path = note ? await saveMemoryNote(note.path, input) : option ? await createMemoryNote(option, input) : null
     setIsSaving(false)
-    if (path !== null) setSaved(input)
+    const body = savingRef.current ?? input.body
+    savingRef.current = null
+    if (path !== null) setSaved({ ...input, body })
     return path
   }
 
@@ -165,6 +197,7 @@ export const NoteEditor = ({ note, folder, folders }: NoteEditorProps) => {
         </label>
       </div>
       <BodyEditor
+        ref={bodyRef}
         initial={saved.body}
         label={t`Note text`}
         onChange={(body) => change({ body })}

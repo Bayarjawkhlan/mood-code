@@ -387,6 +387,35 @@ pub async fn memory_move(
     .await
 }
 
+// Text open in the editor while another note is renamed; its links follow as those in the files did.
+#[tauri::command]
+pub async fn memory_follow_rename(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    path: String,
+    from: String,
+    to: String,
+    texts: Vec<String>,
+) -> AppResult<Vec<String>> {
+    let vault = Vault::new(vault_dir(&app, &memory)?);
+    blocking(move || vault.follow_rename(&path, &from, &to, texts)).await
+}
+
+#[tauri::command]
+pub async fn memory_turn_back(
+    before: String,
+    after: String,
+    texts: Vec<String>,
+) -> AppResult<Vec<String>> {
+    blocking(move || {
+        Ok(texts
+            .into_iter()
+            .map(|text| links::turn_back(&before, &after, &text).unwrap_or(text))
+            .collect())
+    })
+    .await
+}
+
 #[tauri::command]
 pub async fn memory_changes(
     app: AppHandle,

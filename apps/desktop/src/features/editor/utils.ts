@@ -83,6 +83,7 @@ import type { Box, DropSide, PointerStart } from '@/lib/drop-zones'
 import { ipc } from '@/lib/ipc'
 import type { MovedPath } from '@/lib/ipc'
 import { isIdeWindow } from '@/lib/window'
+import { changeBetween } from './changes'
 import { closeTarget } from './close-target'
 import { MAX_EDITOR_GROUPS, codeTokenStyles } from './constants'
 import { lineEndingOf } from './line-endings'
@@ -304,15 +305,6 @@ const applyToFile = (path: string, buffer: Buffer, changes: ChangeSpec, isUndoab
   const doc = docOf(buffer)
   if (applied && doc) changeDocument(path, applied, doc)
   useEditor.getState().setDirty(path, isUnsaved(doc, buffer.saved))
-}
-
-const changeBetween = (before: string, after: string) => {
-  const shorter = Math.min(before.length, after.length)
-  let start = 0
-  while (start < shorter && before[start] === after[start]) start++
-  let end = 0
-  while (end < shorter - start && before[before.length - 1 - end] === after[after.length - 1 - end]) end++
-  return { from: start, to: before.length - end, insert: after.slice(start, after.length - end) }
 }
 
 const replaceText = (tabId: string, text: string) => {

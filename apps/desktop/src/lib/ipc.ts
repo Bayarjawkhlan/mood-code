@@ -795,7 +795,14 @@ export type MemoryUndo = {
   lineBefore: string | null
   lineAfter: string | null
   // A rename or move: the note's new path and the notes whose links followed it.
-  renamed?: { to: string; after: string; links: Array<MemoryLinkEdit>; indexes: Array<MemoryLinkEdit> }
+  renamed?: {
+    to: string
+    after: string
+    links: Array<MemoryLinkEdit>
+    indexes: Array<MemoryLinkEdit>
+    indexLinks: Array<MemoryLinkEdit>
+    logged: Array<{ id: string; before: string; after: string }>
+  }
 }
 type MemoryLinkEdit = { path: string; before: string; after: string }
 // `undo` is null when the note kept its path.
@@ -1891,6 +1898,11 @@ export const ipc = {
   memoryCreate: (folder: MemoryFolder, note: MemoryNoteInput) => invoke<string>('memory_create', { folder, note }),
   memorySave: (path: string, note: MemoryNoteInput) => invoke<MemorySaved>('memory_save', { path, note }),
   memoryMove: (path: string, folder: MemoryFolder) => invoke<MemorySaved>('memory_move', { path, folder }),
+  // The texts of the note at `path`, not saved yet, with the links another note's rename changes.
+  memoryFollowRename: (path: string, from: string, to: string, texts: Array<string>) =>
+    invoke<Array<string>>('memory_follow_rename', { path, from, to, texts }),
+  memoryTurnBack: (before: string, after: string, texts: Array<string>) =>
+    invoke<Array<string>>('memory_turn_back', { before, after, texts }),
   memoryGraph: () => invoke<MemoryGraph>('memory_graph'),
   memoryBacklinks: (path: string) => invoke<Array<MemoryBacklink>>('memory_backlinks', { path }),
   // `wiki` is a `[[…]]` link, looked up by path or name; otherwise `target` is a path relative to `from`'s folder.

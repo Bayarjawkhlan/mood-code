@@ -3,7 +3,7 @@ use std::time::Duration;
 use crate::agents::acp_kinds;
 use serde_json::Value;
 
-use super::vault::{Change, ProjectRef, Vault};
+use super::vault::{Change, ProjectRef, Vault, note_body};
 use crate::agents::AgentKind;
 use crate::agents::provider::Runtime;
 use crate::error::{AppError, AppResult};
@@ -53,13 +53,6 @@ fn tail(text: &str, max_chars: usize) -> &str {
     &text[start..]
 }
 
-fn body_of(text: &str) -> &str {
-    text.strip_prefix("---\n")
-        .and_then(|rest| rest.find("\n---\n").map(|end| &rest[end + 5..]))
-        .unwrap_or(text)
-        .trim()
-}
-
 pub fn curator_input(vault: &Vault, project: Option<&ProjectRef>, transcript: &str) -> String {
     let mut input = match project {
         Some(project) => format!(
@@ -102,7 +95,7 @@ pub fn curator_input(vault: &Vault, project: Option<&ProjectRef>, transcript: &s
             "\n### {} ({}){mark}\n{}\n",
             note.path,
             note.label,
-            body_of(&text)
+            note_body(&text).trim()
         );
         used += entry.len();
         if used > NOTES_CHARS {

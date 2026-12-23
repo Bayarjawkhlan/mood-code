@@ -1,3 +1,4 @@
+pub mod edits;
 pub mod fs;
 pub mod pattern;
 pub mod preview;

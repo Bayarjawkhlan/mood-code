@@ -195,7 +195,7 @@ pub fn encode(text: &str, format: Format, on_disk: Option<&[u8]>) -> Vec<u8> {
     }
 }
 
-fn decode_characters(bytes: &[u8]) -> Result<(String, Encoding), Unreadable> {
+pub fn decode_characters(bytes: &[u8]) -> Result<(String, Encoding), Unreadable> {
     if bytes.starts_with(UTF32_LE_BOM) {
         return Err(Unreadable::UnknownEncoding);
     }

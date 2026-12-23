@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -8,7 +9,9 @@ use serde::Serialize;
 use super::super::paths::{self, Folder, Private};
 use super::super::text::fold_name;
 use crate::error::{AppError, AppResult};
-use crate::workspace::search::{SearchQuery, search_tree};
+use crate::workspace::edits::Refusal;
+use crate::workspace::pattern::FindQuery;
+use crate::workspace::search::{SearchOutcome, SearchQuery, search_tree};
 
 const MAX_READ_BYTES: u64 = 4 * 1024 * 1024;
 const MAX_ENTRIES: usize = 5_000;
@@ -266,7 +269,7 @@ pub fn list(project: &Project, path: &str) -> AppResult<Vec<Entry>> {
 #[derive(Serialize, Debug, PartialEq)]
 pub struct Found {
     path: String,
-    line: u32,
+    line: usize,
     text: String,
 }
 
@@ -281,13 +284,19 @@ pub struct Search {
 pub fn search(project: &Project, search: &Search, stop: &AtomicBool) -> AppResult<Vec<Found>> {
     let (_, folder) = project.folder(&search.path, false, false)?;
     let query = SearchQuery {
-        pattern: search.query.clone(),
-        match_case: search.match_case,
-        is_regex: search.is_regex,
+        find: FindQuery {
+            pattern: search.query.clone(),
+            match_case: search.match_case,
+            is_regex: search.is_regex,
+            ..FindQuery::default()
+        },
         ..SearchQuery::default()
     };
     let found = Mutex::new(Vec::new());
-    search_tree(&folder.path, &query, stop, &|file| {
+    let outcome = search_tree(&folder.path, &query, &HashMap::new(), stop, &|file| {
+        if file.locked == Some(Refusal::Outside) {
+            return;
+        }
         let path = Path::new(&file.path);
         let shown = project.inside(path);
         let holds_key = || std::fs::read(path).is_ok_and(|bytes| paths::holds_private_key(&bytes));
@@ -299,10 +308,13 @@ pub fn search(project: &Project, search: &Search, stop: &AtomicBool) -> AppResul
             found.extend(file.matches.into_iter().map(|line| Found {
                 path: shown.to_string(),
                 line: line.line,
-                text: line.preview,
+                text: line.preview(),
             }));
         }
     })?;
+    if let SearchOutcome::Problem { problem } = outcome {
+        return Err(AppError::msg(problem.to_string()));
+    }
     if stop.load(Ordering::Relaxed) {
         return Err(AppError::msg("The search was stopped."));
     }
@@ -449,7 +461,7 @@ mod tests {
             is_regex: false,
             limit: None,
         };
-        let shown = |search_: &Search| -> Vec<(String, u32)> {
+        let shown = |search_: &Search| -> Vec<(String, usize)> {
             search(&open(&root), search_, &AtomicBool::new(false))
                 .unwrap()
                 .into_iter()

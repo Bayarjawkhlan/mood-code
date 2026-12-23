@@ -214,7 +214,8 @@ export type AutomationProposalItem = {
   action: 'create' | 'update' | 'delete' | 'run'
   name: string
   sentence: string
-  details: Array<{ label: string; text: string; isRisky?: true }>
+  // `isExact` shows the text as it is, with hidden characters marked.
+  details: Array<{ label: string; text: string; isRisky?: true; isExact?: true }>
   status: 'asking' | 'allowed' | 'declined' | 'expired'
   scheduleId: string | null
 }

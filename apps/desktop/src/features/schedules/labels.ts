@@ -78,8 +78,6 @@ export const eventLabel = (event: string) => {
   return found ? translate(found.label) : event
 }
 
-export const repoNames = (repos: ReadonlyArray<string>) => repos.map((repo) => repo.split('/')[1] ?? repo).join(', ')
-
 export const filterLabel = (filter: EventFilter) => {
   if (filter.field === 'draft')
     return (filter.value === 'true') === (filter.op === 'is') ? t`is a draft` : t`is not a draft`
@@ -101,7 +99,7 @@ export const whenLabel = (when: AutomationWhen, schedules: Named) => {
     }
     case 'github': {
       const event = eventLabel(when.event)
-      const repos = repoNames(when.repos)
+      const repos = when.repos.join(', ')
       return repos === '' ? event : t`${event} · ${repos}`
     }
     case 'webCall':
@@ -221,7 +219,7 @@ export const ruleLabel = (rule: RuleKind) => {
       return t`Run exactly this command`
     case 'commandPrefix': {
       const { prefix } = rule
-      return t`Run commands that start with ${prefix}`
+      return t`Run plain ${prefix} commands, without unusual options`
     }
     case 'files':
       return t`Change files in the run’s folder`

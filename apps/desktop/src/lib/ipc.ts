@@ -2237,6 +2237,7 @@ export const ipc = {
   automationCheck: (folder: string, command: string, timeoutSecs: number) =>
     invoke<CheckResult>('automation_check', { folder, command, timeoutSecs }),
   automationRules: (scheduleId: string) => invoke<Array<StandingRule>>('automation_rules', { scheduleId }),
+  automationRulesClear: (scheduleId: string) => invoke<null>('automation_rules_clear', { scheduleId }),
   automationRuleRemove: (scheduleId: string, ruleId: string) =>
     invoke<Array<StandingRule>>('automation_rule_remove', { scheduleId, ruleId }),
   automationRuleOffers: (sessionId: string, requestId: string) =>

@@ -51,7 +51,7 @@ import { notify } from '@/features/notifications/utils'
 import { coordinatorAnswer, recordAnswer } from '@/features/orchestration/answers'
 import { didNotComplete } from '@/features/orchestration/views'
 import { linkPullRequests } from '@/features/pull-requests/utils'
-import { activeAutomationOf } from '@/features/schedules/active'
+import { activeAutomationOf, rulesAutomationOf } from '@/features/schedules/active'
 import { useSettings } from '@/features/settings/store'
 import type { FallbackEntry, ToolCallsMode } from '@/features/settings/types'
 import { commitInstanceOf, voiceLanguageTag } from '@/features/settings/utils'
@@ -709,9 +709,9 @@ export const deleteThread = (threadId: string) => {
 }
 
 // Ends the agent's process; the next prompt opens the same conversation again.
-export const closeSession = (threadId: string) => {
+export const closeSession = async (threadId: string) => {
   if (!opened.delete(threadId)) return
-  ipc.sessionClose(threadId).catch((error: unknown) => console.error('Could not close the session', error))
+  await ipc.sessionClose(threadId).catch((error: unknown) => console.error('Could not close the session', error))
 }
 
 const openThread = async (threadId: string) => {
@@ -719,7 +719,7 @@ const openThread = async (threadId: string) => {
   if (!thread) throw new Error(t`The thread no longer exists.`)
   const choice = threadChoice(thread)
   const cwd = await resolveCwd(thread)
-  const automation = activeAutomationOf(thread)
+  const automation = rulesAutomationOf(thread)
   openedIn.set(threadId, cwd)
   const info = await ipc.sessionOpen(
     {

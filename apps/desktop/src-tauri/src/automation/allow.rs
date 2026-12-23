@@ -49,6 +49,22 @@ pub async fn automation_allow_always(
     host.set_standing(&automation, &rules)
 }
 
+// For an automation that moves to another place, agent or access. Its open runs still work the old way, so they get no
+// rules and offer none from here on.
+#[tauri::command]
+pub async fn automation_rules_clear(
+    app: AppHandle,
+    host: State<'_, SessionHost>,
+    automations: State<'_, Automations>,
+    schedule_id: String,
+) -> AppResult<()> {
+    host.leave_automation(&schedule_id)?;
+    automations.change_rules(&app, &schedule_id, |file| {
+        file.rules.remove(&schedule_id);
+    })?;
+    Ok(())
+}
+
 #[tauri::command]
 pub async fn automation_rule_remove(
     app: AppHandle,

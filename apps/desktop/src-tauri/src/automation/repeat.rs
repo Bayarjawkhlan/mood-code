@@ -404,6 +404,82 @@ pub mod tests {
     }
 
     #[test]
+    fn hourly_runs_in_both_passes_of_the_repeated_hour_and_skips_the_gap() {
+        assert_eq!(
+            walls(Repeat::Hourly { minute: 15 }, local(2026, 11, 1, 0, 30), 4),
+            [
+                "Sun 2026-11-01 01:15 EDT",
+                "Sun 2026-11-01 01:15 EST",
+                "Sun 2026-11-01 02:15 EST",
+                "Sun 2026-11-01 03:15 EST"
+            ]
+        );
+        assert_eq!(
+            walls(Repeat::Hourly { minute: 15 }, local(2026, 3, 8, 0, 30), 3),
+            [
+                "Sun 2026-03-08 01:15 EST",
+                "Sun 2026-03-08 03:15 EDT",
+                "Sun 2026-03-08 04:15 EDT"
+            ]
+        );
+    }
+
+    // The scheduler shows the next time but fires on the latest one, so a difference would lose or repeat a run.
+    #[test]
+    fn the_latest_time_is_the_last_of_the_next_ones_on_both_change_days() {
+        let repeats = [
+            Repeat::Hourly { minute: 15 },
+            Repeat::Minutes { every: 45 },
+            Repeat::Daily {
+                hour: 1,
+                minute: 30,
+            },
+            Repeat::Daily {
+                hour: 2,
+                minute: 30,
+            },
+            Repeat::Weekly {
+                weekdays: vec![0],
+                hour: 2,
+                minute: 30,
+            },
+            Repeat::Monthly {
+                day: 8,
+                hour: 2,
+                minute: 30,
+            },
+            Repeat::Monthly {
+                day: 1,
+                hour: 1,
+                minute: 30,
+            },
+            Repeat::Custom {
+                cron: "*/20 1-3 * * *".into(),
+            },
+        ];
+        for start in [local(2026, 3, 7, 0, 7), local(2026, 10, 31, 0, 7)] {
+            for repeat in &repeats {
+                let timing = repeat.timing().unwrap().unwrap();
+                let times = timing.upcoming(&start, 200);
+                for step in 0..(3 * 24 * 12) {
+                    let now = at(start.timestamp_millis() + step * 5 * MINUTE_MS);
+                    let Some(due) = times.iter().rfind(|time| **time <= now.timestamp_millis())
+                    else {
+                        continue;
+                    };
+                    let latest = timing.latest_until(&now).unwrap();
+                    assert_eq!(
+                        wall(&at(latest)),
+                        wall(&at(*due)),
+                        "{repeat:?} at {}",
+                        wall(&now)
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
     fn once_is_due_until_it_has_passed() {
         let once = Timing::Once { at: 1_000 };
         let when = |ms| Utc.timestamp_millis_opt(ms).unwrap();

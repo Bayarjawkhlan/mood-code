@@ -27,6 +27,7 @@ import {
   TRANSCRIPT_LIMIT
 } from './constants'
 import { isCompleted, isInLoop } from './engine'
+import { isSameScope } from './rule-scope'
 import {
   findSchedule,
   instructionsError,
@@ -252,6 +253,7 @@ export const createSchedule = async (draft: ScheduleDraft, enabled = true, id: s
 export const saveSchedule = async (id: string, draft: ScheduleDraft, enabled?: boolean) => {
   const schedule = findSchedule(id)
   if (!schedule) return
+  if (!isSameScope(schedule, draft)) await ipc.automationRulesClear(id)
   await ipc.scheduleWriteInstructions(id, draft.instructions)
   useSchedules.getState().update(id, {
     ...settingsIn(draft),

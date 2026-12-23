@@ -19,6 +19,7 @@ import { PageHeader } from '@/features/shell/components/page-header'
 import { ipc } from '@/lib/ipc'
 import { ArrowLeftIcon, ChevronDownIcon, LayoutTemplateIcon, PlayIcon } from 'lucide-react'
 import { whenLabel } from '../labels'
+import { isSameScope } from '../rule-scope'
 import { useSchedules } from '../store'
 import type { ScheduleEditor } from '../store'
 import { draftProblem, fillRepos, isEditorDirty, saveEditor, testEditor } from '../utils'
@@ -213,7 +214,7 @@ export const EditorPage = ({ editor }: EditorPageProps) => {
                     className='w-56'
                   />
                 </EditorRow>
-                <RulesList scheduleId={scheduleId} />
+                <RulesList scheduleId={scheduleId} isCleared={!isSameScope(draft, editor.saved)} />
               </div>
             </EditorSection>
             <EditorSection title={t`Before and after`}>

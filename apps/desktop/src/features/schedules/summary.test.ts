@@ -57,7 +57,7 @@ describe('scheduleSentence', () => {
         { type: 'after', scheduleId: 's2', outcome: 'failed' }
       ])
     ).toBe(
-      'On GitHub (Pull request opened in cors, zerolog) or after Nightly tests failed, Claude runs “Review pull requests” in cors, in its own worktree.'
+      'On GitHub (Pull request opened in rs/cors, rs/zerolog) or after Nightly tests failed, Claude runs “Review pull requests” in cors, in its own worktree.'
     )
     expect(sentence([{ type: 'after', scheduleId: 'gone', outcome: 'finished' }])).toContain(
       'After a deleted automation'

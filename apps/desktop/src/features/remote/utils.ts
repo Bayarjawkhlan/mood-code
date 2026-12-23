@@ -259,7 +259,7 @@ const MEMORY_VERBS = { added: 'Saved', updated: 'Updated', removed: 'Removed' } 
 
 const memorySummary = ({ kind, path, label }: MemoryChange) => {
   const project = soulFolder(path)
-  return `${MEMORY_VERBS[kind]} ${project === null ? '' : `the soul of ${project}: `}${label}`
+  return `${MEMORY_VERBS[kind]} ${project === null ? '' : `${project}’s soul: `}${label}`
 }
 
 type WorkFolds = ReturnType<typeof workFolds>

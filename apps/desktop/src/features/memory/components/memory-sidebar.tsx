@@ -187,11 +187,6 @@ const NoteRow = ({ note, folders, hasDot }: NoteRowProps) => {
         >
           <span className='flex w-full min-w-0 items-center gap-1.5'>
             <span className='truncate text-[13px]'>{note.title}</span>
-            {isSoul ? (
-              <span className='shrink-0 font-mono text-[11px] text-muted-foreground'>
-                <Trans>Soul</Trans>
-              </span>
-            ) : null}
             {hasDot ? (
               <span
                 role='img'

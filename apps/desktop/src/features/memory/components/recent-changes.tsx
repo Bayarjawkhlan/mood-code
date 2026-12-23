@@ -97,7 +97,7 @@ const RecentChangeRow = ({ change, now, layout }: RecentChangeRowProps) => {
 
   const Icon = KIND_ICONS[change.kind]
   const { label: text } = change
-  const label = projectName === null ? text : t`Soul of ${projectName}: ${text}`
+  const label = projectName === null ? text : t`${projectName}’s soul: ${text}`
   const summary = changeSummary(change.kind, timeAgo(change.at, now))
   return (
     <li

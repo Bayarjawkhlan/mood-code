@@ -92,11 +92,12 @@ const SoulRow = ({ id, project }: { id: string; project: Project }) => {
   if (!isOn || vault === null) return null
 
   const title = thread?.title
+  const { name } = project
   const when = savedAt === undefined ? null : timeAgo(savedAt, Math.max(now, savedAt))
   return (
     <SettingsRowFrame
       id={id}
-      title={t`Soul`}
+      title={t`${name}’s soul`}
       description={
         soul ? (
           <div className='flex flex-col gap-1'>

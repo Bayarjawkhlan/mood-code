@@ -1792,9 +1792,14 @@ msgstr "{name}’s folder is gone"
 msgid "{name}’s folder is gone, so it works without its soul, memory and skills."
 msgstr "{name}’s folder is gone, so it works without its soul, memory and skills."
 
-#: src/features/memory/use-note-name.ts:19
+#: src/features/memory/use-note-name.ts:23
 msgid "{name}’s memory"
 msgstr "{name}’s memory"
+
+#: src/features/memory/components/project-memory-group.tsx:100
+#: src/features/memory/use-note-name.ts:24
+msgid "{name}’s soul"
+msgstr "{name}’s soul"
 
 #: src/features/themes/components/add-theme-dialog.tsx:321
 msgid "{namespace} · {downloads} downloads · {license}"
@@ -1896,6 +1901,10 @@ msgstr "{projectName} has no Prettier or Biome of its own, so the plugin’s for
 #: src/features/bots/components/trigger-editor.tsx:291
 msgid "{projectName}’s main folder"
 msgstr "{projectName}’s main folder"
+
+#: src/features/memory/components/recent-changes.tsx:100
+msgid "{projectName}’s soul: {text}"
+msgstr "{projectName}’s soul: {text}"
 
 #: src/features/sidebar/components/rail-footer.tsx:108
 msgid "{provider} 5h"
@@ -5528,7 +5537,7 @@ msgstr "Change…"
 msgid "Changed"
 msgstr "Changed"
 
-#: src/features/memory/components/memory-sidebar.tsx:198
+#: src/features/memory/components/memory-sidebar.tsx:193
 msgid "Changed by an agent"
 msgstr "Changed by an agent"
 
@@ -16169,7 +16178,7 @@ msgstr "Only you can merge “{title}”, so wave {wave} waits for you."
 #: src/features/jobs/utils.ts:331
 #: src/features/jobs/utils.ts:365
 #: src/features/jobs/utils.ts:786
-#: src/features/memory/components/project-memory-group.tsx:140
+#: src/features/memory/components/project-memory-group.tsx:141
 #: src/features/orchestration/components/sub-thread-dock.tsx:182
 #: src/features/orchestration/components/thread-handoff-card.tsx:49
 #: src/features/orchestration/components/thread-question-card.tsx:24
@@ -20878,14 +20887,8 @@ msgstr "Sorts upgrades by risk and has a worker do one group at a time"
 #: src/features/bots/components/create-bot-dialog.tsx:221
 #: src/features/bots/components/export-bot-dialog.tsx:125
 #: src/features/bots/components/review-bot-dialog.tsx:69
-#: src/features/memory/components/memory-sidebar.tsx:192
-#: src/features/memory/components/project-memory-group.tsx:99
 msgid "Soul"
 msgstr "Soul"
-
-#: src/features/memory/components/recent-changes.tsx:100
-msgid "Soul of {projectName}: {text}"
-msgstr "Soul of {projectName}: {text}"
 
 #: src/features/bots/components/bot-soul.tsx:213
 #: src/features/bots/constants.ts:21
@@ -24277,22 +24280,22 @@ msgstr "updated {age}"
 msgid "updated {age} · every minute"
 msgstr "updated {age} · every minute"
 
-#: src/features/memory/components/project-memory-group.tsx:119
+#: src/features/memory/utils.ts:119
+msgid "Updated {name}’s soul: {label}"
+msgstr "Updated {name}’s soul: {label}"
+
+#: src/features/memory/components/project-memory-group.tsx:120
 #: src/features/memory/utils.ts:405
 msgid "Updated {when}"
 msgstr "Updated {when}"
 
-#: src/features/memory/components/project-memory-group.tsx:106
+#: src/features/memory/components/project-memory-group.tsx:107
 msgid "Updated {when} by <0>{title}</0>"
 msgstr "Updated {when} by <0>{title}</0>"
 
 #: src/features/memory/utils.ts:125
 msgid "Updated memory: {label}"
 msgstr "Updated memory: {label}"
-
-#: src/features/memory/utils.ts:119
-msgid "Updated the soul of {name}: {label}"
-msgstr "Updated the soul of {name}: {label}"
 
 #: src/features/threads/tool-runs.ts:247
 msgid "updated the to-do list"
@@ -25001,7 +25004,7 @@ msgstr "What this computer lets Mood Code and the tools it runs use."
 msgid "What this computer lets Mood Code use, and where to grant the rest."
 msgstr "What this computer lets Mood Code use, and where to grant the rest."
 
-#: src/features/memory/components/project-memory-group.tsx:124
+#: src/features/memory/components/project-memory-group.tsx:125
 msgid "What this project is, for somebody who does not have it open. It is written on its own after the first finished thread, and agents keep it up to date."
 msgstr "What this project is, for somebody who does not have it open. It is written on its own after the first finished thread, and agents keep it up to date."
 
@@ -25629,11 +25632,11 @@ msgid "Write each variable as NAME=value. This line is not: {0}"
 msgstr "Write each variable as NAME=value. This line is not: {0}"
 
 #: src/features/memory/components/memory-sidebar.tsx:160
-#: src/features/memory/components/project-memory-group.tsx:136
+#: src/features/memory/components/project-memory-group.tsx:137
 msgid "Write it"
 msgstr "Write it"
 
-#: src/features/memory/components/project-memory-group.tsx:136
+#: src/features/memory/components/project-memory-group.tsx:137
 msgid "Write it again"
 msgstr "Write it again"
 
@@ -25698,7 +25701,7 @@ msgstr "Writing message…"
 msgid "Writing the soul…"
 msgstr "Writing the soul…"
 
-#: src/features/memory/components/project-memory-group.tsx:136
+#: src/features/memory/components/project-memory-group.tsx:137
 msgid "Writing…"
 msgstr "Writing…"
 
@@ -25715,12 +25718,12 @@ msgid "Written to each chosen agent’s config in its own format, after you revi
 msgstr "Written to each chosen agent’s config in its own format, after you review it."
 
 #: src/features/memory/utils.ts:184
-msgid "Wrote the soul of {name} again"
-msgstr "Wrote the soul of {name} again"
+msgid "Wrote {name}’s soul again"
+msgstr "Wrote {name}’s soul again"
 
 #: src/features/memory/utils.ts:119
-msgid "Wrote the soul of {name}: {label}"
-msgstr "Wrote the soul of {name}: {label}"
+msgid "Wrote {name}’s soul: {label}"
+msgstr "Wrote {name}’s soul: {label}"
 
 #: src/features/simulators/constants.ts:35
 msgid "Xcode is not installed."

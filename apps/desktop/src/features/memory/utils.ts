@@ -116,7 +116,7 @@ export const memoryLine = (change: MemoryChange, projectName: string | undefined
   const folder = soulFolder(change.path)
   if (folder !== null) {
     const name = projectName ?? folder
-    return change.kind === 'added' ? t`Wrote the soul of ${name}: ${label}` : t`Updated the soul of ${name}: ${label}`
+    return change.kind === 'added' ? t`Wrote ${name}’s soul: ${label}` : t`Updated ${name}’s soul: ${label}`
   }
   switch (change.kind) {
     case 'added':
@@ -156,11 +156,11 @@ const draftSoul = async ({ id, name, path }: Project, threadId: string | null, i
   const choice = curatorChoice()
   if (!choice) throw new Error(t`Add a Claude or Codex account in Settings → Providers first.`)
   const { setSoulDrafting, markSoulDrafted } = useMemory.getState()
+  // A model that fails would otherwise run again after every thread; Write it stays for another try.
+  markSoulDrafted(id)
   setSoulDrafting(id, true)
   try {
-    const change = await ipc.memoryDraftSoul({ threadId, ...choice, project: { name, path }, isFirst })
-    markSoulDrafted(id)
-    return change
+    return await ipc.memoryDraftSoul({ threadId, ...choice, project: { name, path }, isFirst })
   } finally {
     setSoulDrafting(id, false)
   }
@@ -181,7 +181,7 @@ export const writeSoul = async (project: Project, isFirst: boolean) => {
     await loadVault()
     if (!change || isFirst) return
     const { name } = project
-    toast(t`Wrote the soul of ${name} again`, {
+    toast(t`Wrote ${name}’s soul again`, {
       action: { label: t`Undo`, onClick: () => void undoFrom(change.undo)() }
     })
   } catch (error) {

@@ -16,7 +16,14 @@ export const useNoteName = () => {
 
   return useCallback(
     <T extends { path: string; title: string; label?: string }>(note: T) =>
-      withOwnerName(note, { bots: botNames, projects: projectNames }, (name) => t`${name}’s memory`),
+      withOwnerName(
+        note,
+        { bots: botNames, projects: projectNames },
+        {
+          memoryOf: (name) => t`${name}’s memory`,
+          soulOf: (name) => t`${name}’s soul`
+        }
+      ),
     [botNames, projectNames, t]
   )
 }

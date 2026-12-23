@@ -69,7 +69,10 @@ describe('souls', () => {
 describe('withOwnerName', () => {
   const owners = { bots: { zuzu: 'Zuzuula' }, projects: { 'mood-code': 'Mood Code' } }
   const named = (path: string, title: string, label = title) => {
-    const shown = withOwnerName({ path, title, label }, owners, (name) => `${name}’s memory`)
+    const shown = withOwnerName({ path, title, label }, owners, {
+      memoryOf: (name) => `${name}’s memory`,
+      soulOf: (name) => `${name}’s soul`
+    })
     return [shown.title, shown.label]
   }
 
@@ -85,9 +88,9 @@ describe('withOwnerName', () => {
     expect(named('bots/zuzu/MEMORY', 'Memory', 'Refund rules')).toEqual(['Zuzuula’s memory', 'Refund rules'])
   })
 
-  it('names a soul after its project, with the file under it', () => {
-    expect(named('mood-code/SOUL', 'Old name', 'An editor')).toEqual(['Mood Code', 'mood-code/SOUL.md'])
-    expect(named('gone/SOUL', 'Gone app')).toEqual(['Gone app', 'gone/SOUL.md'])
+  it('says whose soul a project file is, with the file under it', () => {
+    expect(named('mood-code/SOUL', 'Old name', 'An editor')).toEqual(['Mood Code’s soul', 'mood-code/SOUL.md'])
+    expect(named('gone/SOUL', 'Gone app')).toEqual(['Gone app’s soul', 'gone/SOUL.md'])
   })
 
   it('leaves other notes alone', () => {

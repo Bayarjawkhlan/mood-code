@@ -84,11 +84,21 @@ describe('the first soul of a project', () => {
     expect(calls.draft).not.toHaveBeenCalled()
   })
 
-  it('is tried again with the next thread when it failed', async () => {
-    calls.draft.mockRejectedValueOnce(new Error('no'))
+  it('is not asked for again after it failed, except by hand', async () => {
+    calls.draft.mockRejectedValue(new Error('no'))
     await run([thread(), thread({ id: 't2', lastTurnEndedAt: NOW + 1 })])
-    expect(calls.draft).toHaveBeenCalledTimes(2)
+    expect(calls.draft).toHaveBeenCalledTimes(1)
+    expect(memorySnapshot().soulsDrafted).toEqual(['p1'])
     expect(useMemory.getState().draftingSouls).toEqual([])
+    await writeSoul(project(), true)
+    expect(calls.draft).toHaveBeenCalledTimes(2)
+  })
+
+  it('waits for an account that can write it', async () => {
+    useProviders.setState({ defaultInstance: () => null as never })
+    await run([thread()])
+    expect(calls.draft).not.toHaveBeenCalled()
+    expect(memorySnapshot().soulsDrafted).toEqual([])
   })
 
   it('waits while a thread still works', async () => {

@@ -18,14 +18,16 @@ export const soulLines = (body: string) =>
 
 type OwnerNames = { bots: Readonly<Record<string, string>>; projects: Readonly<Record<FolderId, string>> }
 
+type OwnedTitles = { memoryOf: (name: string) => string; soulOf: (name: string) => string }
+
 // Every bot's MEMORY.md has the heading "Memory", so the owner's name has to come from the app.
 export const withOwnerName = <T extends Named>(
   note: T,
   { bots, projects }: OwnerNames,
-  memoryOf: (name: string) => string
+  { memoryOf, soulOf }: OwnedTitles
 ): T => {
   const folder = soulFolder(note.path)
-  if (folder !== null) return { ...note, title: projects[folder] ?? note.title, label: `${folder}/SOUL.md` }
+  if (folder !== null) return { ...note, title: soulOf(projects[folder] ?? note.title), label: `${folder}/SOUL.md` }
   const [, handle, rest] = /^bots\/([^/]+)\/(.+)$/.exec(note.path) ?? []
   if (!handle || !rest) return note
   const name = bots[handle]

@@ -921,8 +921,8 @@ export const wouldLoop = (jobs: ReadonlyArray<Linked>, changed: Linked) => {
 export const openWave = (projectId: string | null, jobs: ReadonlyArray<Job>, views: ReadonlyMap<string, JobView>) => {
   const open = jobs.flatMap((job) => {
     const view = views.get(job.id)
-    const isIn = job.projectId === projectId && job.wave !== null && view !== undefined
-    return isIn && isGoing(view) && !isOutOfTheWay(job, false) ? [job.wave] : []
+    if (job.projectId !== projectId || job.wave === null || view === undefined) return []
+    return isGoing(view) && !isOutOfTheWay(job, false) ? [job.wave] : []
   })
   return open.length > 0 ? Math.min(...open) : 1
 }

@@ -5,7 +5,6 @@ import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Input } from '@/components/ui/input'
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover'
-import { NightHint } from '@/features/schedules/components/night-hint'
 import { fromLocalInput, toLocalInput } from '@/features/schedules/utils'
 import { useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
@@ -17,6 +16,7 @@ import { whenLabel } from '../labels'
 import { useJobs } from '../store'
 import { EVENING_HOUR, MORNING_HOUR, nextAt, nextHour } from '../times'
 import { answerHow, keepQueued, planAfter, usualPlan } from '../utils'
+import { AwakeHint } from './awake-hint'
 
 type QueueAsk = Extract<JobAsk, { kind: 'queue' }>
 
@@ -40,9 +40,10 @@ const QueueChoices = ({ ask }: { ask: QueueAsk }) => {
   const { t } = useLingui()
   const jobs = useJobs((state) => state.jobs)
   const views = useJobs((state) => state.views)
+  const { jobId, before } = ask
+  const isAskMode = useJobs((state) => (state.landModes[before.projectId ?? ''] ?? 'ask') === 'ask')
   useDateFormat()
 
-  const { jobId, before } = ask
   const anchorRef = useRef({ getBoundingClientRect: () => boxOfCard(jobId) })
   const hasAnswered = useRef(false)
   const [now] = useState(() => Date.now())
@@ -53,12 +54,13 @@ const QueueChoices = ({ ask }: { ask: QueueAsk }) => {
   const job = jobs.find((candidate) => candidate.id === jobId)
   const usual = useMemo(() => usualPlan(before), [before])
   const waves = useMemo(() => {
-    const counts = new Map<number, number>()
+    const counts = new Map<number, { count: number; blocking: number }>()
     for (const other of jobs) {
       const view = views.get(other.id)
       if (other.id === jobId || other.projectId !== before.projectId || other.wave === null) continue
       if (!view || view.column === 'pending' || view.group === 'finished') continue
-      counts.set(other.wave, (counts.get(other.wave) ?? 0) + 1)
+      const { count, blocking } = counts.get(other.wave) ?? { count: 0, blocking: 0 }
+      counts.set(other.wave, { count: count + 1, blocking: blocking + (other.landed === null ? 1 : 0) })
     }
     return [...counts].sort(([a], [b]) => a - b)
   }, [jobs, views, jobId, before.projectId])
@@ -100,12 +102,15 @@ const QueueChoices = ({ ask }: { ask: QueueAsk }) => {
   if (!job) return null
   const wave = job.wave ?? usual.wave ?? 1
   const newWave = Math.max(0, ...waves.map(([number]) => number)) + 1
-  const ahead = waves.filter(([number]) => number < wave).reduce((sum, [, count]) => sum + count, 0)
+  const aheadOf = (wanted: number) =>
+    waves.reduce((sum, [number, { blocking }]) => (number < wanted ? sum + blocking : sum), 0)
+  const ahead = aheadOf(wave)
+  const beside = waves.find(([number]) => number === wave)?.[1].count ?? 0
   const evening = nextAt(EVENING_HOUR, now)
   const morning = nextAt(MORNING_HOUR, now)
-  const otherWaves = [...waves.map(([number]) => number).filter((number) => number !== wave), newWave].filter(
-    (number, index, all) => number !== wave && all.indexOf(number) === index
-  )
+  const allWaves = [...new Set([...waves.map(([number]) => number), newWave])].filter((number) => number !== wave)
+  const nextWave = allWaves.find((number) => number > wave)
+  const otherWaves = allWaves.filter((number) => number !== nextWave)
   return (
     <Popover open onOpenChange={handleOpenChange}>
       <PopoverAnchor virtualRef={anchorRef} />
@@ -130,16 +135,28 @@ const QueueChoices = ({ ask }: { ask: QueueAsk }) => {
             <Choice
               autoFocus
               hint={
-                ahead === 0 ? (
-                  <Trans>As soon as there is room</Trans>
-                ) : (
-                  <Plural value={ahead} one='After # job before it' other='After # jobs before it' />
-                )
+                ahead > 0 ? (
+                  <Ahead count={ahead} isAskMode={isAskMode} />
+                ) : beside > 0 ? (
+                  <Plural
+                    value={beside}
+                    one={`In wave ${wave}, beside # other job`}
+                    other={`In wave ${wave}, beside # other jobs`}
+                  />
+                ) : undefined
               }
               onSelect={() => answer({ wave, after: job.after, startAt: null })}
             >
-              <Trans>In its turn, wave {wave}</Trans>
+              {ahead > 0 ? <Trans>In its turn, wave {wave}</Trans> : <Trans>As soon as there is room</Trans>}
             </Choice>
+            {nextWave === undefined ? null : (
+              <Choice
+                hint={aheadOf(nextWave) === 0 ? undefined : <Ahead count={aheadOf(nextWave)} isAskMode={isAskMode} />}
+                onSelect={() => answer({ wave: nextWave, after: job.after, startAt: null })}
+              >
+                <Trans>In the next wave, {nextWave}</Trans>
+              </Choice>
+            )}
             {otherWaves.length === 0 ? null : (
               <div className='flex flex-wrap items-center gap-1 px-2 pt-0.5 pb-1.5'>
                 {otherWaves.map((number) => (
@@ -166,6 +183,7 @@ const QueueChoices = ({ ask }: { ask: QueueAsk }) => {
             <Choice hasMore onSelect={() => setPage('time')}>
               <Trans>At another time…</Trans>
             </Choice>
+            <AwakeHint at={morning} now={now} className='mx-2 mt-1 mb-1.5' />
           </div>
         ) : (
           <>
@@ -199,7 +217,7 @@ const QueueChoices = ({ ask }: { ask: QueueAsk }) => {
                     <Trans>That time has passed, so it starts right away.</Trans>
                   </p>
                 ) : (
-                  <NightHint times={[at]} />
+                  <AwakeHint at={at} now={now} />
                 )}
                 <Button type='submit' size='sm'>
                   <Trans>Plan it</Trans>
@@ -212,6 +230,18 @@ const QueueChoices = ({ ask }: { ask: QueueAsk }) => {
     </Popover>
   )
 }
+
+// In Ask me a wave ends with the owner's merge, which nobody makes while they sleep.
+const Ahead = ({ count, isAskMode }: { count: number; isAskMode: boolean }) =>
+  isAskMode ? (
+    <Plural
+      value={count}
+      one='Once you have merged or closed the # job before it'
+      other='Once you have merged or closed the # jobs before it'
+    />
+  ) : (
+    <Plural value={count} one='After # job before it' other='After # jobs before it' />
+  )
 
 type ChoiceProps = {
   autoFocus?: boolean

@@ -169,6 +169,8 @@ export const APPROVAL_WAIT_MS = 10_000
 
 export const MISSED_AFTER_MS = 12 * 60 * 60 * 1000
 
+export const KEEP_AWAKE_AHEAD_MS = 12 * 60 * 60 * 1000
+
 export const LIMIT_RETRY_MS = 30 * 60 * 1000
 
 // A turn that runs this long is past the first request, which is where a limit shows.

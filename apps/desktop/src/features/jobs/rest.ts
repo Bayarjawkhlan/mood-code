@@ -1,6 +1,5 @@
+import { KEEP_AWAKE_AHEAD_MS } from './constants'
 import type { JobView } from './types'
-
-const AHEAD_MS = 12 * 60 * 60 * 1000
 
 // When the job goes on without the user, or null when it will not by itself. One that waits for other jobs says null:
 // those decide.
@@ -30,5 +29,5 @@ export const areJobsGoing = (
 ) =>
   [...views.values()].some((view) => {
     const at = goesOnAt(view, isPaused)
-    return at !== null && at <= now + AHEAD_MS
+    return at !== null && at <= now + KEEP_AWAKE_AHEAD_MS
   })

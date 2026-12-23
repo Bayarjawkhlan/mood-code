@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Project } from '@/features/workspace/types'
 import type { MemoryNote } from '@/lib/ipc'
-import { buildTree, changedPaths, linkWikiLinks } from './tree'
+import { buildTree, changedPaths, isNotePath, remarkWikiLinks } from './tree'
 import type { VaultView } from './types'
 
 const note = (path: string, title: string, body = ''): MemoryNote => ({
@@ -26,7 +26,8 @@ const vault: VaultView = {
     note('alpha/notes/2026-12-02-tabs', 'Tabs', 'Two spaces.')
   ],
   changes: [],
-  projects: { zeta: project('Apple'), alpha: project('Zebra'), empty: project('Middle') }
+  projects: { zeta: project('Apple'), alpha: project('Zebra'), empty: project('Middle') },
+  graph: { notes: [], lines: [], missing: [] }
 }
 
 describe('buildTree', () => {
@@ -45,12 +46,40 @@ describe('buildTree', () => {
   })
 })
 
-describe('linkWikiLinks', () => {
-  it('turns vault links into memory links and leaves other text alone', () => {
-    expect(linkWikiLinks('See [[me/coffee]] and [[notes/x.md|the lesson]].')).toBe(
-      'See [me/coffee](memory:me/coffee) and [the lesson](memory:notes/x).'
-    )
-    expect(linkWikiLinks('No [link] here.')).toBe('No [link] here.')
+describe('remarkWikiLinks', () => {
+  const link = (url: string, value: string) => ({ type: 'link', url, children: [{ type: 'text', value }] })
+  const render = (value: string) => {
+    const tree = { type: 'root', children: [{ type: 'paragraph', children: [{ type: 'text', value }] }] }
+    remarkWikiLinks((path) => (path === 'me/coffee' ? 'Coffee' : undefined))(tree)
+    return tree.children[0]?.children
+  }
+
+  it('turns vault links into memory links, named by title unless the note says otherwise', () => {
+    expect(render('See [[me/coffee]], [[notes/x.md|the lesson]] and [[y#Part]].')).toEqual([
+      { type: 'text', value: 'See ' },
+      link('memory:me%2Fcoffee', 'Coffee'),
+      { type: 'text', value: ', ' },
+      link('memory:notes%2Fx', 'the lesson'),
+      { type: 'text', value: ' and ' },
+      link('memory:y', 'y#Part'),
+      { type: 'text', value: '.' }
+    ])
+    expect(render('No [link] here, [[]] [[#here]].')).toEqual([
+      { type: 'text', value: 'No [link] here, [[]] [[#here]].' }
+    ])
+  })
+
+  it('leaves code alone', () => {
+    const tree = { type: 'root', children: [{ type: 'inlineCode', value: '[[me/coffee]]' }] }
+    remarkWikiLinks(() => undefined)(tree)
+    expect(tree.children).toEqual([{ type: 'inlineCode', value: '[[me/coffee]]' }])
+  })
+})
+
+describe('isNotePath', () => {
+  it('accepts only relative Markdown files', () => {
+    expect(['x.md', '../a/b.md#part', 'a%20b.MD'].every(isNotePath)).toBe(true)
+    expect(['https://x.dev/a.md', '/a.md', '#a.md', 'a.txt', 'mailto:a.md'].some(isNotePath)).toBe(false)
   })
 })
 

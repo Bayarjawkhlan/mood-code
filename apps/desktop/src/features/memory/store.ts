@@ -1,7 +1,20 @@
 import { create } from 'zustand'
 import type { ProjectId, Thread } from '@/features/workspace/types'
 import type { MemoryChange, MemoryChangeKind } from '@/lib/ipc'
-import type { FolderId, MemorySettings, MemorySnapshot, NoteDraft, VaultView } from './types'
+import { GRAPH_DEFAULTS, NOTE_GRAPH_STEPS, NOTE_SECTIONS } from './constants'
+import { parseGraphPositions, parseGraphSettings } from './graph'
+import type {
+  FolderId,
+  GraphPositions,
+  GraphSettings,
+  GraphView,
+  MemorySettings,
+  MemorySnapshot,
+  MemoryView,
+  NoteDraft,
+  NoteSection,
+  VaultView
+} from './types'
 
 const DEFAULTS: MemorySettings = {
   enabled: true,
@@ -10,7 +23,12 @@ const DEFAULTS: MemorySettings = {
   curatorModel: '',
   disabledProjects: [],
   checkedAt: {},
-  pageSeenAt: 0
+  pageSeenAt: 0,
+  view: 'notes',
+  graph: GRAPH_DEFAULTS,
+  positions: {},
+  noteGraphSteps: 1,
+  folded: []
 }
 
 type MemoryStore = MemorySettings & {
@@ -27,12 +45,19 @@ type MemoryStore = MemorySettings & {
   // `pageSeenAt` as it was when the page opened, so this visit still shows the dots.
   dotsSince: number
   seenPaths: Array<string>
+  // Where the memory graph was scrolled to, kept until the app quits.
+  camera: GraphView | null
   update: (patch: Partial<MemorySettings>) => void
   setProjectEnabled: (projectId: ProjectId, enabled: boolean) => void
   markChecked: (threadId: string, at: number) => void
   bumpRevision: () => void
   markPageOpened: (now: number) => void
   selectNote: (path: string, folder: FolderId) => void
+  closeNote: () => void
+  setView: (view: MemoryView) => void
+  updateGraph: (patch: Partial<GraphSettings>) => void
+  savePositions: (positions: GraphPositions) => void
+  toggleSection: (section: NoteSection) => void
   selectFolder: (folder: FolderId) => void
   setDraft: (draft: NoteDraft | null) => void
   setQuery: (query: string) => void
@@ -51,6 +76,7 @@ export const useMemory = create<MemoryStore>()((set) => ({
   collapsed: [],
   dotsSince: 0,
   seenPaths: [],
+  camera: null,
   update: (patch) => set(patch),
   setProjectEnabled: (projectId, enabled) =>
     set((state) => ({
@@ -68,6 +94,22 @@ export const useMemory = create<MemoryStore>()((set) => ({
       draft: null,
       collapsed: state.collapsed.filter((id) => id !== folder),
       seenPaths: state.seenPaths.includes(path) ? state.seenPaths : [...state.seenPaths, path]
+    })),
+  closeNote: () => set({ selectedPath: null, draft: null }),
+  setView: (view) => set({ view }),
+  updateGraph: (patch) => set((state) => ({ graph: { ...state.graph, ...patch } })),
+  // Dots hidden by a filter keep their place; those of deleted notes go.
+  savePositions: (positions) =>
+    set((state) => {
+      const known = new Set(state.vault?.graph.notes.map((note) => note.path))
+      const all = { ...state.positions, ...positions }
+      return { positions: Object.fromEntries(Object.entries(all).filter(([path]) => known.has(path))) }
+    }),
+  toggleSection: (section) =>
+    set((state) => ({
+      folded: state.folded.includes(section)
+        ? state.folded.filter((other) => other !== section)
+        : [...state.folded, section]
     })),
   selectFolder: (folder) =>
     set((state) => ({ selectedFolder: folder, collapsed: state.collapsed.filter((id) => id !== folder) })),
@@ -88,7 +130,12 @@ export const PERSISTED_MEMORY_KEYS = [
   'curatorModel',
   'disabledProjects',
   'checkedAt',
-  'pageSeenAt'
+  'pageSeenAt',
+  'view',
+  'graph',
+  'positions',
+  'noteGraphSteps',
+  'folded'
 ] as const satisfies ReadonlyArray<keyof MemorySettings>
 
 export const memorySnapshot = (): MemorySnapshot => {
@@ -100,7 +147,12 @@ export const memorySnapshot = (): MemorySnapshot => {
     curatorModel: state.curatorModel,
     disabledProjects: state.disabledProjects,
     checkedAt: state.checkedAt,
-    pageSeenAt: state.pageSeenAt
+    pageSeenAt: state.pageSeenAt,
+    view: state.view,
+    graph: state.graph,
+    positions: state.positions,
+    noteGraphSteps: state.noteGraphSteps,
+    folded: state.folded
   }
 }
 
@@ -129,7 +181,12 @@ export const hydrateMemory = (raw: unknown, threads: ReadonlyArray<Thread>) => {
       )
     ),
     pageSeenAt:
-      typeof raw.pageSeenAt === 'number' && Number.isFinite(raw.pageSeenAt) ? raw.pageSeenAt : DEFAULTS.pageSeenAt
+      typeof raw.pageSeenAt === 'number' && Number.isFinite(raw.pageSeenAt) ? raw.pageSeenAt : DEFAULTS.pageSeenAt,
+    view: raw.view === 'graph' ? 'graph' : DEFAULTS.view,
+    graph: parseGraphSettings(raw.graph),
+    positions: parseGraphPositions(raw.positions),
+    noteGraphSteps: NOTE_GRAPH_STEPS.find((steps) => steps === raw.noteGraphSteps) ?? DEFAULTS.noteGraphSteps,
+    folded: NOTE_SECTIONS.filter((section) => Array.isArray(raw.folded) && raw.folded.includes(section))
   })
 }
 

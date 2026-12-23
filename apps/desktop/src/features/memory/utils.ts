@@ -1,4 +1,4 @@
-import { t } from '@lingui/core/macro'
+import { plural, t } from '@lingui/core/macro'
 import { open } from '@tauri-apps/plugin-dialog'
 import type { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
@@ -8,7 +8,7 @@ import { openPage } from '@/features/shell/utils'
 import { questionsSummary } from '@/features/threads/questions'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { ChatItem, Project, Thread } from '@/features/workspace/types'
-import { localProjects } from '@/features/workspace/utils'
+import { localProjects, projectColor } from '@/features/workspace/utils'
 import { translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type {
@@ -18,8 +18,10 @@ import type {
   MemoryFolder,
   MemoryNote,
   MemoryNoteInput,
+  MemoryReason,
   MemoryRecentChange,
   MemoryRequest,
+  MemorySaved,
   MemoryUndo
 } from '@/lib/ipc'
 import {
@@ -30,6 +32,9 @@ import {
   FOLDER_LABELS,
   TRANSCRIPT_LIMIT
 } from './constants'
+import { folderColors } from './graph'
+import { rewriteOpenEditor } from './open-editor'
+import type { Rewritten } from './open-editor'
 import { useMemory } from './store'
 import { folderOf } from './tree'
 import type { CuratorKind, FolderId, FolderOption, VaultView } from './types'
@@ -247,13 +252,20 @@ type Renamed = { from: string; to: string }
 // A renamed or moved note swaps its path in the same update as the vault, so its editor never sees it missing.
 export const loadVault = async (renamed?: Renamed) => {
   try {
-    const [notes, changes, projects] = await Promise.all([ipc.memoryNotes(), ipc.memoryChanges(), loadFolderProjects()])
+    const [notes, changes, projects, graph] = await Promise.all([
+      ipc.memoryNotes(),
+      ipc.memoryChanges(),
+      loadFolderProjects(),
+      ipc.memoryGraph()
+    ])
     useMemory.setState((state) => {
-      const vault = { notes, changes, projects }
+      const vault = { notes, changes, projects, graph }
       if (!renamed || renamed.from === renamed.to) return { vault }
       const { from, to } = renamed
+      const place = state.positions[from]
       return {
         vault,
+        positions: place ? { ...state.positions, [to]: place } : state.positions,
         selectedPath: state.selectedPath === from ? to : state.selectedPath,
         selectedFolder: state.selectedPath === from ? folderOf(to) : state.selectedFolder,
         draft: state.draft?.kind === 'edit' && state.draft.path === from ? { kind: 'edit', path: to } : state.draft
@@ -266,6 +278,30 @@ export const loadVault = async (renamed?: Renamed) => {
 
 export const folderName = (id: FolderId, vault: VaultView | null) =>
   id === 'me' || id === 'notes' ? translate(FOLDER_LABELS[id]) : (vault?.projects[id]?.name ?? id)
+
+// The graph also shows files at the vault's top, which are in no folder.
+export const graphFolderName = (id: FolderId, vault: VaultView) => (id === '' ? t`Other files` : folderName(id, vault))
+
+export const vaultColors = (vault: VaultView) =>
+  folderColors(
+    vault.graph.notes.map((note) => note.folder),
+    Object.fromEntries(Object.entries(vault.projects).map(([folder, project]) => [folder, projectColor(project).id]))
+  )
+
+export const reasonText = (reason: MemoryReason, path: string) => {
+  switch (reason.type) {
+    case 'tags': {
+      const tags = reason.tags.join(', ')
+      return t`Both tagged ${tags}`
+    }
+    case 'mention':
+      return reason.by === path ? t`Named in this note` : t`Names this note`
+    case 'words': {
+      const words = reason.words.join(', ')
+      return t`Both about ${words}`
+    }
+  }
+}
 
 const PROJECT_PREFIX = 'project:'
 
@@ -308,11 +344,70 @@ const errorMessage = (prefix: (reason: string) => string) => (error: unknown) =>
   toast.error(prefix(errorText(error)))
 }
 
-export const openMemoryLink = (target: string) => {
-  const path = decodeURI(target)
-  const { vault, selectNote, selectFolder } = useMemory.getState()
+const undoFrom = (undo: MemoryUndo, renamed?: Renamed) => async () => {
+  try {
+    await ipc.memoryUndo(undo)
+  } catch (error) {
+    errorMessage((reason) => t`Could not undo: ${reason}`)(error)
+    return false
+  }
+  await loadVault(renamed)
+  return true
+}
+
+// The open editor holds its own copy of a note, and saving it would write the old links back.
+const relinkOpenEditor = async (rewrite: Parameters<typeof rewriteOpenEditor>[0]) => {
+  try {
+    return await rewriteOpenEditor(rewrite)
+  } catch (error) {
+    errorMessage((reason) => t`Could not update the links in the open note: ${reason}`)(error)
+    return null
+  }
+}
+
+const turnOpenEditorBack = (undo: MemoryUndo, followed: Rewritten | null) =>
+  relinkOpenEditor(async (path, texts) => {
+    const edits = [undo.renamed?.links.find((edit) => edit.path === path), followed?.path === path ? followed : null]
+    const known = edits.filter((edit) => !!edit)
+    if (known.length === 0) return texts
+    const joined = (side: 'before' | 'after') => known.map((edit) => edit[side]).join('\n')
+    return ipc.memoryTurnBack(joined('before'), joined('after'), texts)
+  })
+
+const finishRename = async (from: string, saved: MemorySaved) => {
+  const to = saved.path
+  await loadVault({ from, to })
+  if (from === to) return
+  const followed = await relinkOpenEditor((path, texts) =>
+    ipc.memoryFollowRename(path === to ? from : path, from, to, texts)
+  )
+  showUpdatedLinks(saved, followed)
+}
+
+const showUpdatedLinks = ({ path, undo }: MemorySaved, followed: Rewritten | null) => {
+  const count = undo?.renamed?.links.filter((edit) => !/(^|\/)index$/.test(edit.path)).length ?? 0
+  if (!undo || count === 0) return
+  const restore = undoFrom(undo, { from: path, to: undo.path })
+  toast(plural(count, { one: 'Updated the links in # note', other: 'Updated the links in # notes' }), {
+    action: {
+      label: t`Undo`,
+      onClick: () =>
+        void restore().then((isUndone) => {
+          if (!isUndone) return
+          const { draft, setDraft } = useMemory.getState()
+          if (draft?.kind === 'edit' && draft.path === undo.path) setDraft(null)
+          else return turnOpenEditorBack(undo, followed)
+        })
+    }
+  })
+}
+
+export const openNote = (path: string) => useMemory.getState().selectNote(path, folderOf(path))
+
+export const openMemoryLink = (path: string) => {
+  const { vault, selectFolder } = useMemory.getState()
   if (vault?.notes.some((note) => note.path === path)) {
-    selectNote(path, folderOf(path))
+    openNote(path)
     return
   }
   // An index link (`me/index`, `slug/notes/index`) stands for its folder.
@@ -321,6 +416,25 @@ export const openMemoryLink = (target: string) => {
     return
   }
   toast.info(t`There is no note at ${path}`)
+}
+
+// Rust owns how a link finds its note, so the page and the graph always agree.
+export const followLink = async (from: string, target: string, wiki: boolean) => {
+  try {
+    openMemoryLink((await ipc.memoryResolve(from, target, wiki)) ?? target)
+  } catch (error) {
+    console.error('Could not look up a memory link', error)
+  }
+}
+
+export const linkMemoryNote = async (path: string, related: string) => {
+  try {
+    const change = await ipc.memoryLink(path, related)
+    await loadVault()
+    toast(t`Link added`, { action: { label: t`Undo`, onClick: () => void undoFrom(change.undo)() } })
+  } catch (error) {
+    errorMessage((reason) => t`Could not add the link: ${reason}`)(error)
+  }
 }
 
 export const editMemoryNote = (path: string) => {
@@ -344,8 +458,8 @@ export const createMemoryNote = async (folder: FolderOption, note: MemoryNoteInp
 export const saveMemoryNote = async (path: string, note: MemoryNoteInput) => {
   try {
     const saved = await ipc.memorySave(path, note)
-    await loadVault({ from: path, to: saved })
-    return saved
+    await finishRename(path, saved)
+    return saved.path
   } catch (error) {
     errorMessage((reason) => t`Could not save the note: ${reason}`)(error)
     return null
@@ -354,8 +468,8 @@ export const saveMemoryNote = async (path: string, note: MemoryNoteInput) => {
 
 export const moveMemoryNote = async (note: MemoryNote, folder: FolderOption) => {
   try {
-    const path = await ipc.memoryMove(note.path, folderInput(folder))
-    await loadVault({ from: note.path, to: path })
+    const moved = await ipc.memoryMove(note.path, folderInput(folder))
+    await finishRename(note.path, moved)
   } catch (error) {
     errorMessage((reason) => t`Could not move the note: ${reason}`)(error)
   }
@@ -369,11 +483,7 @@ export const deleteMemoryNote = async (note: MemoryNote) => {
     toast(t`Moved “${title}” to the Trash`, {
       action: {
         label: t`Undo`,
-        onClick: () =>
-          void ipc
-            .memoryUndo(change.undo)
-            .then(() => loadVault())
-            .catch(errorMessage((reason) => t`Could not undo: ${reason}`))
+        onClick: () => void undoFrom(change.undo)()
       }
     })
   } catch (error) {

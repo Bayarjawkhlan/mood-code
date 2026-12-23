@@ -3,15 +3,28 @@ import { msg } from '@lingui/core/macro'
 import type { PageId } from '@/features/shell/types'
 import type { LucideIcon } from 'lucide-react'
 import {
+  BotIcon,
   BrainIcon,
   ClockIcon,
+  CornerDownRightIcon,
+  FileDiffIcon,
+  FolderIcon,
+  GitBranchIcon,
   GitPullRequestIcon,
   HistoryIcon,
   InboxIcon,
   MessageSquareIcon,
+  MonitorIcon,
+  MoveHorizontalIcon,
+  PinIcon,
   PuzzleIcon,
-  SparklesIcon
+  ServerIcon,
+  SparklesIcon,
+  SquareTerminalIcon,
+  TypeIcon
 } from 'lucide-react'
+import type { BoardRow } from './row-board'
+import type { CardLineId, FormItem, RowForms, RowPreset, RowSlot } from './row-layout'
 
 type NavItem = {
   id: string
@@ -27,6 +40,50 @@ export const ALL_PROJECTS_VALUE = 'all projects'
 export const NO_PROJECT_VALUE = 'no project'
 
 export const PARKED_PAGE_SIZE = 10
+
+export const ROW_ITEM_LABELS: Record<RowSlot, { label: MessageDescriptor; icon: LucideIcon }> = {
+  title: { label: msg`Title`, icon: TypeIcon },
+  time: { label: msg`Time`, icon: ClockIcon },
+  pin: { label: msg({ message: 'Pin', context: 'thread row item' }), icon: PinIcon },
+  pullRequest: { label: msg`Pull request`, icon: GitPullRequestIcon },
+  subAgents: { label: msg`Sub-agents`, icon: BotIcon },
+  branch: { label: msg`Branch`, icon: GitBranchIcon },
+  project: { label: msg`Project`, icon: FolderIcon },
+  agent: { label: msg`Agent`, icon: SquareTerminalIcon },
+  computer: { label: msg`Computer`, icon: MonitorIcon },
+  changes: { label: msg`Changed lines`, icon: FileDiffIcon },
+  space: { label: msg({ message: 'Space', context: 'thread row item' }), icon: MoveHorizontalIcon }
+}
+
+export const ROW_FORM_LABELS: { [K in FormItem]: Record<RowForms[K], MessageDescriptor> } = {
+  title: { one: msg`One line`, two: msg`Up to two lines` },
+  branch: { auto: msg`When no branch row shows it`, always: msg`Always` },
+  project: { tile: msg`Tile`, name: msg`Tile and name` },
+  agent: { logo: msg`Logo`, model: msg`Logo and model` }
+}
+
+export const BOARD_ROW_LABELS: Record<BoardRow, MessageDescriptor> = {
+  top: msg({ message: 'Top', context: 'line of a thread row' }),
+  middle: msg({ message: 'Middle', context: 'line of a thread row' }),
+  bottom: msg({ message: 'Bottom', context: 'line of a thread row' }),
+  hidden: msg`Hidden`
+}
+
+export const ROW_PRESET_OPTIONS = [
+  { id: 'one', label: msg`One line` },
+  { id: 'two', label: msg`Two lines` },
+  { id: 'card', label: msg`Card` }
+] as const satisfies ReadonlyArray<{ id: RowPreset; label: MessageDescriptor }>
+
+export const CARD_LINE_LABELS: Record<CardLineId, { label: MessageDescriptor; icon: LucideIcon }> = {
+  origin: { label: msg`Where a sub-thread came from`, icon: CornerDownRightIcon },
+  project: { label: msg`Project`, icon: FolderIcon },
+  branch: { label: msg`Branch`, icon: GitBranchIcon },
+  computer: { label: msg`Computer it runs on`, icon: ServerIcon },
+  agent: { label: msg`Agent and model`, icon: SquareTerminalIcon },
+  subAgents: { label: msg`Running sub-agents`, icon: BotIcon },
+  pullRequests: { label: msg`Pull requests`, icon: GitPullRequestIcon }
+}
 
 // Long enough that moving the pointer down the list does not flash a card on every row.
 export const HOVER_CARD_DELAY_MS = 500

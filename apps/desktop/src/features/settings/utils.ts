@@ -6,6 +6,7 @@ import type { ModelChoice } from '@/features/models/types'
 import { MAX_SOUND_VOLUME, NOTIFICATION_SOUNDS } from '@/features/notifications/constants'
 import { migrateNotificationMode } from '@/features/notifications/rules'
 import { parseSidebarItems } from '@/features/sidebar/nav'
+import { parseCardLines, parseRowLayout } from '@/features/sidebar/row-layout'
 import { parseScmProviders } from '@/features/source-control/store'
 import { parsePluginThemes, parseUserThemes } from '@/features/themes/utils'
 import {
@@ -39,6 +40,7 @@ import {
   OPTION_AS_ALT_OPTIONS,
   PAGE_LINKS,
   QUIT_OPTIONS,
+  ROW_SPACING_OPTIONS,
   SCROLLBACK_OPTIONS,
   SCROLL_SPEED_OPTIONS,
   SEND_WITH_OPTIONS,
@@ -311,7 +313,10 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     customFormatters: parseCustomFormatters(stored.customFormatters),
     disabledFormatters: parseFormatterTools(stored.disabledFormatters),
     scmProviders: parseScmProviders(stored.scmProviders),
-    sidebarItems: parseSidebarItems(stored.sidebarItems)
+    sidebarItems: parseSidebarItems(stored.sidebarItems),
+    rowLayout: parseRowLayout(stored.rowLayout),
+    rowSpacing: optionOr(stored.rowSpacing, ROW_SPACING_OPTIONS, DEFAULT_SETTINGS.rowSpacing),
+    hoverCardLines: parseCardLines(stored.hoverCardLines)
   } satisfies Partial<Settings>
 }
 

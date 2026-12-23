@@ -120,6 +120,12 @@ export const THREAD_TIME_OPTIONS = [
   { id: 'clock', label: msg`System clock` }
 ] as const
 
+export const ROW_SPACING_OPTIONS = [
+  { id: 'compact', label: msg`Compact` },
+  { id: 'normal', label: msg`Normal` },
+  { id: 'roomy', label: msg`Roomy` }
+] as const
+
 export const THREAD_GROUPING_OPTIONS = [
   { id: 'shared', label: msg`When shared` },
   { id: 'always', label: msg`Always` },

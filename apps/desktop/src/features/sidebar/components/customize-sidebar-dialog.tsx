@@ -9,13 +9,13 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import { useSettings } from '@/features/settings/store'
-import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useTranslate } from '@/lib/i18n'
 import { ArrowDownIcon, ArrowUpIcon, PinIcon, PinOffIcon } from 'lucide-react'
 import { DEFAULT_SIDEBAR_ITEMS, moveItem, pinnedItems, setItemPinned, unpinnedItems } from '../nav'
 import { useRail } from '../store'
 import type { NavItemId } from '../types'
 import { navItemOf, updateSidebarItems } from '../utils'
+import { RowButton } from './row-button'
 
 export const CustomizeSidebarDialog = () => {
   const items = useSettings((state) => state.sidebarItems)
@@ -108,21 +108,3 @@ const ItemRow = ({ id, isPinned, canMoveUp, canMoveDown }: ItemRowProps) => {
 }
 
 const moveBy = (id: NavItemId, by: -1 | 1) => updateSidebarItems((list) => moveItem(list, id, by))
-
-type RowButtonProps = { label: string; disabled?: boolean; onClick: () => void; children: React.ReactNode }
-
-const RowButton = ({ label, disabled, onClick, children }: RowButtonProps) => (
-  <IconTooltip label={label}>
-    <span className='inline-flex'>
-      <button
-        type='button'
-        aria-label={label}
-        disabled={disabled}
-        onClick={onClick}
-        className='icon-action size-7 disabled:pointer-events-none disabled:opacity-40 [&>svg]:size-4'
-      >
-        {children}
-      </button>
-    </span>
-  </IconTooltip>
-)

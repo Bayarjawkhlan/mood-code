@@ -21,11 +21,15 @@ const BOT_ORDERS = ['recent', 'name', 'hand'] as const
 
 export type BotOrder = (typeof BOT_ORDERS)[number]
 
+export type RowsDialogTab = 'rows' | 'card'
+
 type RailStore = SavedRail & {
   // `<project key>/<bucket>` of the Settled and Snoozed groups that are open, and of those showing every row.
   openParked: ReadonlyArray<string>
   allParked: ReadonlyArray<string>
   isCustomizing: boolean
+  // The tab the Customize rows dialog is on; null while it is closed.
+  rowsDialog: RowsDialogTab | null
   toggleProject: (key: string) => void
   toggleBranch: (key: string) => void
   toggleHidden: () => void
@@ -33,6 +37,7 @@ type RailStore = SavedRail & {
   toggleParked: (key: string) => void
   showAllParked: (key: string) => void
   setCustomizing: (isCustomizing: boolean) => void
+  setRowsDialog: (tab: RowsDialogTab | null) => void
   toggleBot: (botId: string) => void
   orderBots: (by: BotOrder) => void
   placeBots: (botIds: ReadonlyArray<string>) => void
@@ -52,6 +57,7 @@ export const useRail = create<RailStore>()((set) => ({
   openParked: [],
   allParked: [],
   isCustomizing: false,
+  rowsDialog: null,
   toggleProject: (key) => set((state) => ({ expandedProjects: toggled(state.expandedProjects, key) })),
   toggleBranch: (key) => set((state) => ({ foldedBranches: toggled(state.foldedBranches, key) })),
   toggleHidden: () => set((state) => ({ hiddenOpen: !state.hiddenOpen })),
@@ -67,6 +73,7 @@ export const useRail = create<RailStore>()((set) => ({
     })),
   showAllParked: (key) => set((state) => ({ allParked: [...state.allParked, key] })),
   setCustomizing: (isCustomizing) => set({ isCustomizing }),
+  setRowsDialog: (rowsDialog) => set({ rowsDialog }),
   toggleBot: (botId) => set((state) => ({ openBots: toggled(state.openBots, botId) })),
   orderBots: (by) => set({ botsBy: by }),
   placeBots: (botIds) => set({ botsBy: 'hand', botsByHand: botIds })

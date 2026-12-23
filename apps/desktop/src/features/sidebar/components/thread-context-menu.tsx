@@ -37,9 +37,11 @@ import {
   PinIcon,
   PinOffIcon,
   RotateCcwIcon,
+  Rows3Icon,
   Settings2Icon,
   Trash2Icon
 } from 'lucide-react'
+import { useRail } from '../store'
 import { copyToClipboard, requestArchiveThread, requestDeleteThread } from '../utils'
 import { DeleteThreadDialog } from './delete-thread-dialog'
 import { SnoozeContextItems } from './snooze-menu-items'
@@ -63,6 +65,7 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
   const canFork = capabilities?.fork === true
   const canRewindChat = capabilities?.rewind === true
   const rollBack = useRollBack(thread.id)
+  const setRowsDialog = useRail((state) => state.setRowsDialog)
 
   const [branch, setBranch] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -176,6 +179,11 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
           <ContextMenuItem onSelect={() => settleThread(thread.id, !isSettled)}>
             {isSettled ? <RotateCcwIcon /> : <CheckIcon />}
             {isSettled ? t`Restore` : t`Settle`}
+          </ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem onSelect={() => setRowsDialog('rows')}>
+            <Rows3Icon />
+            <Trans>Customize rows…</Trans>
           </ContextMenuItem>
           <ContextMenuSeparator />
           <ContextMenuItem disabled={thread.turnStartedAt !== null} onSelect={() => requestArchiveThread(thread.id)}>

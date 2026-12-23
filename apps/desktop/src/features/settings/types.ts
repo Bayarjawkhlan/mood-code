@@ -1,5 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
 import type { NotificationSound } from '@/features/notifications/types'
+import type { CardLinePref, RowLayout } from '@/features/sidebar/row-layout'
 import type { SidebarItemPref } from '@/features/sidebar/types'
 import type { UserTheme } from '@/features/themes/types'
 import type { SnoozePreset } from '@/features/workspace/types'
@@ -18,6 +19,7 @@ import type {
   LANGUAGE_OPTIONS,
   OPTION_AS_ALT_OPTIONS,
   QUIT_OPTIONS,
+  ROW_SPACING_OPTIONS,
   SCROLLBACK_OPTIONS,
   SCROLL_SPEED_OPTIONS,
   SEND_WITH_OPTIONS,
@@ -39,6 +41,8 @@ export type TimeFormat = (typeof TIME_FORMAT_OPTIONS)[number]['id']
 export type ThreadGrouping = (typeof THREAD_GROUPING_OPTIONS)[number]['id']
 
 type WorktreeWhenSettled = (typeof WORKTREE_SETTLED_OPTIONS)[number]['id']
+
+export type RowSpacing = (typeof ROW_SPACING_OPTIONS)[number]['id']
 
 export type ThreadTimes = (typeof THREAD_TIME_OPTIONS)[number]['id']
 
@@ -97,6 +101,10 @@ export type Settings = {
   keepAwake: boolean
   // Rail items in order; unpinned ones are listed under More.
   sidebarItems: Array<SidebarItemPref>
+  rowLayout: RowLayout
+  rowSpacing: RowSpacing
+  hoverCard: boolean
+  hoverCardLines: ReadonlyArray<CardLinePref>
   threadTimes: ThreadTimes
   threadGrouping: ThreadGrouping
   timeFormat: TimeFormat

@@ -24,6 +24,7 @@ import { Computers, FooterButtons, UsageMeter } from './rail-footer'
 import { RailFrame } from './rail-frame'
 import { RailNav } from './rail-nav'
 import { RailProjects } from './rail-projects'
+import { ThreadRowsDialog } from './thread-rows-dialog'
 
 const NOW_TICK_MS = 30_000
 
@@ -41,6 +42,7 @@ export const Rail = ({ pageMin }: { pageMin: number }) => {
         <CollapsedRail now={now} />
       )}
       <CustomizeSidebarDialog />
+      <ThreadRowsDialog now={now} />
     </>
   )
 }

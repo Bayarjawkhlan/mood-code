@@ -1,6 +1,7 @@
 import { create } from 'zustand'
 import { showPage } from '@/features/shell/utils'
 import { DEFAULT_SIDEBAR_ITEMS } from '@/features/sidebar/nav'
+import { DEFAULT_CARD_LINES, DEFAULT_ROW_LAYOUT } from '@/features/sidebar/row-layout'
 import { customThemes, themeScheme, writeUserThemes } from '@/features/themes/utils'
 import { DEFAULT_SNOOZE_PRESETS } from '@/features/workspace/constants'
 import { activateLanguage } from '@/lib/i18n'
@@ -34,6 +35,10 @@ export const DEFAULT_SETTINGS: Settings = {
   quitMode: 'hold',
   keepAwake: false,
   sidebarItems: [...DEFAULT_SIDEBAR_ITEMS],
+  rowLayout: DEFAULT_ROW_LAYOUT,
+  rowSpacing: 'normal',
+  hoverCard: true,
+  hoverCardLines: DEFAULT_CARD_LINES,
   threadTimes: 'relative',
   ...DEFAULT_THREAD_TREE,
   timeFormat: 'system',

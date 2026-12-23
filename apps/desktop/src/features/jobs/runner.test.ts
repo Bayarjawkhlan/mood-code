@@ -43,6 +43,7 @@ import {
   deleteJob,
   dropJob,
   goOnWithout,
+  keepQueued,
   makeJobOfThread,
   makeJobsOfIssues,
   moveJob,
@@ -1071,7 +1072,7 @@ describe('moves on the board', () => {
       projectId: P2,
       phase: { kind: 'paused', at: 1, why: 'user' }
     })
-    useJobs.getState().add([started, queued('x', 1, { projectId: P2, after: ['j'] }), queued('j', 1)])
+    useJobs.getState().add([started, queued('x', 2, { projectId: P2 }), queued('j', 1, { after: ['x'] })])
     refreshNow()
     openJobEditor('j')
     useJobs.getState().changeDraft({ projectId: P2 })
@@ -1754,6 +1755,40 @@ describe('the tools agents get', () => {
     ])
     expect(useJobs.getState().breakdown).toBeNull()
     expect(useWorkspace.getState().threads.some((thread) => thread.helper)).toBe(false)
+  })
+})
+
+describe('an evening with untouched settings', () => {
+  const MINUTE = 60_000
+
+  const TEN = Array.from({ length: 10 }, (_, index) => `j${index}`)
+
+  const worksFor = (minutes: number) => {
+    app.act = (threadId) => {
+      const isReader = useWorkspace.getState().threads.find(({ id }) => id === threadId)?.helper !== undefined
+      const answer = { verdict: 'pass', summary: 'Read it', findings: [] }
+      setTimeout(() => {
+        const told = isReader ? callTool(threadId, 'job_review', answer) : handIn(threadId)
+        void told.then(() => endTurn(threadId))
+      }, minutes * MINUTE)
+    }
+  }
+
+  it('has run all ten jobs by morning, queued one after another while the first ones already run', async () => {
+    const { isPaused, limits, landModes } = useJobs.getInitialState()
+    await begin(TEN.map((id) => aJob(id, { recipe: 'standard' })))
+    useJobs.setState({ isPaused, limits, landModes })
+    worksFor(20)
+    for (const id of TEN) {
+      moveJob(id, 'waiting')
+      // A click beside the question takes what it offers.
+      keepQueued()
+      await settle(MINUTE)
+    }
+    expect(jobsNow().map(({ wave }) => wave)).toEqual(TEN.map(() => 1))
+    await settle(10 * HOUR)
+    expect(jobsNow().map(({ id }) => placeOf(id).slice(0, 2))).toEqual(TEN.map(() => ['done', 'toReview']))
+    expect(new Set(jobsNow().map(({ threadId }) => threadId)).size).toBe(10)
   })
 })
 

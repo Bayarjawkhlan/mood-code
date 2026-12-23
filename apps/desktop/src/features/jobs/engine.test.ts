@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { aPrompt, aThread, link } from '@/features/orchestration/fixtures'
 import type { Thread } from '@/features/workspace/types'
 import { APPROVAL_WAIT_MS, MISSED_AFTER_MS, STOP_GRACE_MS } from './constants'
-import { boardOf, canStartAnyway, factoryState, jobTree, nextSteps, nextWave, startWarnings, wouldLoop } from './engine'
+import { boardOf, canStartAnyway, factoryState, jobTree, nextSteps, openWave, startWarnings, wouldLoop } from './engine'
 import type { JobsWorld } from './engine'
 import {
   HOUR,
@@ -327,13 +327,18 @@ describe('waves and order', () => {
     expect(wouldLoop([queued('a', 2, { projectId: P2 })], queued('b', 1, { after: ['a'] }))).toBe(false)
   })
 
-  it('offers the wave after what has started, or the one that is still waiting together', () => {
+  it('puts a job into the first wave that has not ended', () => {
     const waveIn = (jobs: Array<Job>, threads: Array<Thread> = []) =>
-      nextWave(P1, jobs, boardOf(aWorld({ jobs, threads })).views)
+      openWave(P1, jobs, boardOf(aWorld({ jobs, threads })).views)
     expect(waveIn([])).toBe(1)
     expect(waveIn([queued('a', 3)])).toBe(3)
-    expect(waveIn([running('a'), queued('b', 2)], [atWork('a')])).toBe(2)
-    expect(waveIn([running('a', { wave: 4 })], [atWork('a')])).toBe(5)
+    expect(waveIn([running('a'), queued('b', 2)], [atWork('a')])).toBe(1)
+    expect(waveIn([running('a', { wave: 4 })], [atWork('a')])).toBe(4)
+    expect(waveIn([queued('a', 1, { projectId: P2 }), queued('b', 2)])).toBe(2)
+    const landed = { at: T0, target: 'landing/2026-12-23', commit: 'c' } as unknown as Job['landed']
+    const handedIn = { wave: 1, phase: { kind: 'handedIn' as const, at: T0 } }
+    expect(waveIn([aJob('a', handedIn), queued('b', 2)])).toBe(1)
+    expect(waveIn([aJob('a', { ...handedIn, landed }), queued('b', 2)])).toBe(2)
     expect(
       waveIn([
         aJob('a', {

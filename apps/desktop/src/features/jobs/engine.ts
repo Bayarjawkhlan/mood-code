@@ -917,16 +917,14 @@ export const wouldLoop = (jobs: ReadonlyArray<Linked>, changed: Linked) => {
   return false
 }
 
-// A new wave comes after what has started; what is still waiting together takes the newcomer in.
-export const nextWave = (projectId: string | null, jobs: ReadonlyArray<Job>, views: ReadonlyMap<string, JobView>) => {
-  const inProject = jobs.flatMap((job) => {
+// The first wave that still holds the next one back. A job that joins it waits for nobody's merge.
+export const openWave = (projectId: string | null, jobs: ReadonlyArray<Job>, views: ReadonlyMap<string, JobView>) => {
+  const open = jobs.flatMap((job) => {
     const view = views.get(job.id)
-    return job.projectId === projectId && job.wave !== null && view && isGoing(view) ? [{ wave: job.wave, job }] : []
+    const isIn = job.projectId === projectId && job.wave !== null && view !== undefined
+    return isIn && isGoing(view) && !isOutOfTheWay(job, false) ? [job.wave] : []
   })
-  const started = inProject.filter(({ job }) => job.phase.kind !== 'queued').map(({ wave }) => wave)
-  if (started.length > 0) return Math.max(...started) + 1
-  const queued = inProject.map(({ wave }) => wave)
-  return queued.length > 0 ? Math.min(...queued) : 1
+  return open.length > 0 ? Math.min(...open) : 1
 }
 
 export type FactoryState =

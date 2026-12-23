@@ -15,7 +15,7 @@ import type { DropTarget } from './board'
 import { dropBreakdown } from './breakdown'
 import { DEFAULT_JOB_LIMITS, DEFAULT_RECIPE, MAX_JOBS, MAX_TITLE_CHARS } from './constants'
 import { useJobDialogs } from './dialogs'
-import { blockersOf, nextWave, startWarnings, stuckWhy, wouldLoop } from './engine'
+import { blockersOf, openWave, startWarnings, stuckWhy, wouldLoop } from './engine'
 import { NO_TRIES } from './gate'
 import { pinStart } from './gatekeeper'
 import { whenLabel } from './labels'
@@ -233,7 +233,7 @@ export const saveJobEditor = (): Job | null => {
   if (!before) return null
   const isMoved = before.projectId !== draft.projectId
   // Waves count inside a project, so the number means nothing in another one.
-  const wave = isMoved && before.wave !== null ? nextWave(draft.projectId, store().jobs, store().views) : before.wave
+  const wave = isMoved && before.wave !== null ? openWave(draft.projectId, store().jobs, store().views) : before.wave
   if (isMoved && wouldLoop(store().jobs, { ...before, projectId: draft.projectId, wave })) {
     toast.error(t`In that project it would wait for itself, so nothing was saved.`, {
       description: t`A job there waits for this one and is in an earlier wave. Change what it waits for first.`
@@ -411,7 +411,7 @@ export const deleteJob = (jobId: string) => {
   })
 }
 
-// Turns the ticked part of a plan into jobs. Its waves come after what already runs in the project.
+// Turns the ticked part of a plan into jobs. Its first wave joins the one that is open in the project.
 export const addPlannedJobs = ({ isQueued }: { isQueued: boolean }): number => {
   const { breakdown, jobs: known, views } = store()
   const planned = (breakdown?.jobs ?? [])
@@ -419,7 +419,7 @@ export const addPlannedJobs = ({ isQueued }: { isQueued: boolean }): number => {
     .toSorted((a, b) => a.wave - b.wave)
   if (!breakdown || planned.length === 0) return 0
   const { projectId } = breakdown
-  const first = nextWave(projectId, known, views)
+  const first = openWave(projectId, known, views)
   const waves = [...new Set(planned.map((job) => job.wave))].toSorted((a, b) => a - b)
   const added = addJobs(
     planned.map((job) => ({
@@ -476,7 +476,7 @@ const queueJob = (jobId: string, plan: QueuePlan): boolean => {
 export const usualPlan = (job: Job): QueuePlan => {
   const { jobs, views } = store()
   return {
-    wave: nextWave(job.projectId, jobs, views),
+    wave: openWave(job.projectId, jobs, views),
     after: [],
     startAt: null
   }

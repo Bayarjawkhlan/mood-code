@@ -1,9 +1,12 @@
+import { i18n } from '@lingui/core'
 import { describe, expect, it } from 'vitest'
 import type { Inbox } from '@/features/inbox/types'
 import type { Schedule, ScheduleRun } from '@/features/schedules/types'
 import type { Thread } from '@/features/workspace/types'
-import { inboxView, isStale, repeatKey, toScheduleRunView, toScheduleView } from './schedule-views'
+import { inboxView, toScheduleRunView, toScheduleView } from './schedule-views'
 import type { RunContext } from './schedule-views'
+
+i18n.loadAndActivate({ locale: 'en', messages: {} })
 
 const NOW = 1_800_000_000_000
 
@@ -19,6 +22,17 @@ const run = (patch: Partial<ScheduleRun> = {}): ScheduleRun => ({
   late: false,
   reason: null,
   environmentId: null,
+  trigger: { kind: 'schedule', triggerId: null, detail: null, url: null },
+  eventId: null,
+  after: null,
+  failedTries: [],
+  retryAt: null,
+  result: null,
+  tokens: null,
+  costUsd: null,
+  files: null,
+  branch: null,
+  pullRequest: null,
   ...patch
 })
 
@@ -29,10 +43,19 @@ const schedule = (patch: Partial<Schedule> = {}): Schedule => ({
   folder: null,
   runsOn: null,
   choice: { instanceId: 'claude', model: null, effort: null, fast: false, ultracode: false, access: 'auto' },
-  repeat: { type: 'weekdays', hour: 9, minute: 0 },
+  workspace: 'none',
+  triggers: [],
+  problem: null,
+  missed: { type: 'run' },
+  overlap: 'skip',
+  check: null,
+  retries: 0,
+  timeLimitMinutes: null,
+  session: 'fresh',
+  ifAsked: 'refuse',
+  tell: 'every',
   enabled: true,
   suggestImprovements: false,
-  anchorAt: NOW,
   improveThreadId: null,
   unread: false,
   createdAt: NOW - 86_400_000,
@@ -91,6 +114,20 @@ describe('toScheduleRunView', () => {
   })
 })
 
+describe('outcomes the phone does not know', () => {
+  it('go out as the nearest one it does, with the reason in words', () => {
+    expect(toScheduleRunView(run({ status: 'timedOut' }), context())).toMatchObject({
+      status: 'failed',
+      reason: 'ran out of time'
+    })
+    expect(toScheduleRunView(run({ status: 'queued', threadId: null }), context())).toMatchObject({
+      status: 'running',
+      needsYou: false,
+      reason: 'waiting to start'
+    })
+  })
+})
+
 describe('toScheduleView', () => {
   it('shows the newest run as the last one and counts every run', () => {
     const view = toScheduleView(
@@ -105,19 +142,5 @@ describe('toScheduleView', () => {
   it('has no next run while paused', () => {
     const view = toScheduleView(schedule({ enabled: false }), NOW + 3_600_000, context())
     expect(view).toMatchObject({ enabled: false, nextRunAt: null, lastRun: null, runCount: 0 })
-  })
-})
-
-describe('next run cache', () => {
-  it('keys on the repeat alone', () => {
-    expect(repeatKey(schedule())).toBe(repeatKey(schedule({ id: 's2', anchorAt: 0 })))
-    expect(repeatKey(schedule())).not.toBe(repeatKey(schedule({ repeat: { type: 'manual' } })))
-  })
-
-  it('goes stale once the cached time has passed, never for a repeat without one', () => {
-    expect(isStale(undefined, NOW)).toBe(true)
-    expect(isStale({ at: NOW + 1 }, NOW)).toBe(false)
-    expect(isStale({ at: NOW }, NOW)).toBe(true)
-    expect(isStale({ at: null }, NOW)).toBe(false)
   })
 })

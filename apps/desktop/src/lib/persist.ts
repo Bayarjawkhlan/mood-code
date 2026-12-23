@@ -25,7 +25,7 @@ import { hydratePlugins, pluginsSnapshot, usePlugins } from '@/features/plugins/
 import { hydrateReviewNotes, reviewNotesSnapshot, useReviewNotes } from '@/features/review-notes/store'
 import { RIGHT_SIDEBAR_TABS } from '@/features/right-sidebar/constants'
 import type { RightSidebarTabId } from '@/features/right-sidebar/types'
-import { hydrateSchedules, schedulesSnapshot, useSchedules } from '@/features/schedules/store'
+import { PERSISTED_SCHEDULE_KEYS, hydrateSchedules, schedulesSnapshot, useSchedules } from '@/features/schedules/store'
 import { migrateScheduleThreads } from '@/features/schedules/utils'
 import { parseScript } from '@/features/scripts/utils'
 import { AGENT_OPTIONS, COMMIT_AGENT_OPTIONS, FONT_SIZES } from '@/features/settings/constants'
@@ -76,7 +76,7 @@ import type { AgentKind, PendingStart, PrState, SubagentStatus } from './ipc'
 import { isRecord, numberOr, oneOf, parseEditFields, parseList, parseTurn, stringOr } from './parse'
 import type { Json } from './parse'
 
-const STATE_VERSION = 7
+const STATE_VERSION = 8
 
 type WorkspaceState = ReturnType<typeof useWorkspace.getState>
 type LayoutState = ReturnType<typeof useLayout.getState>
@@ -833,6 +833,9 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
   try {
     const [raw, home] = await Promise.all([ipc.loadState(), ipc.homeDir().catch(() => null)])
     parsed = parseState(raw, home)
+    // An older version of the app cannot read a newer file, so the last one it wrote stays beside the new one.
+    if (!readOnly && parsed.kind === 'loaded' && isRecord(raw) && raw.version !== STATE_VERSION)
+      await ipc.keepOldState()
   } catch (error) {
     parsed = { kind: 'unreadable', reason: String(error) }
   }
@@ -900,7 +903,7 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
     if (state.overrides !== previous.overrides) save()
   })
   useSchedules.subscribe((state, previous) => {
-    if (state.schedules !== previous.schedules) save()
+    if (PERSISTED_SCHEDULE_KEYS.some((key) => state[key] !== previous[key])) save()
   })
   useBots.subscribe((state, previous) => {
     if (state.runs !== previous.runs) save()

@@ -91,6 +91,28 @@ pub async fn backup_state(app: AppHandle) -> AppResult<Option<String>> {
     Ok(backup.map(|path| path.to_string_lossy().into_owned()))
 }
 
+// Copies state.json to state.v<version>.json, so going back to an older app only takes renaming it. The first copy of a
+// version stays.
+fn keep_version(path: &Path) -> AppResult<()> {
+    let Some(state) = read_state(path)? else {
+        return Ok(());
+    };
+    let Some(version) = state["version"].as_u64() else {
+        return Ok(());
+    };
+    let kept = path.with_file_name(format!("state.v{version}.json"));
+    if !kept.exists() {
+        std::fs::copy(path, kept)?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub async fn keep_old_state(app: AppHandle) -> AppResult<()> {
+    let path = state_file(&app)?;
+    blocking(move || keep_version(&path)).await
+}
+
 // Never overwrites: a file the user already has (an earlier export, or their own) keeps its name.
 fn write_new(dir: &Path, stem: &str, contents: &str) -> AppResult<PathBuf> {
     use std::io::Write;
@@ -131,6 +153,20 @@ pub async fn saved_prompts_export(app: AppHandle, markdown: String) -> AppResult
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_state_of_an_older_version_is_kept_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("state.json");
+        keep_version(&path).unwrap();
+        std::fs::write(&path, r#"{"version":7,"a":1}"#).unwrap();
+        keep_version(&path).unwrap();
+        std::fs::write(&path, r#"{"version":7,"a":2}"#).unwrap();
+        keep_version(&path).unwrap();
+        let kept = std::fs::read_to_string(dir.path().join("state.v7.json")).unwrap();
+        assert_eq!(kept, r#"{"version":7,"a":1}"#);
+        assert!(path.exists());
+    }
 
     #[test]
     fn write_new_keeps_an_existing_file() {

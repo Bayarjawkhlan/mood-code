@@ -60,7 +60,7 @@ import { lookUpMissingProjectIcons, useActiveLocation } from '@/features/workspa
 import { WorktreeDialogs } from '@/features/worktrees/components/worktree-dialogs'
 import { watchSettledWorktrees } from '@/features/worktrees/settled'
 import { watchWorktreeCleanup } from '@/features/worktrees/utils'
-import { watchSavedPromptsExport } from '@/lib/persist'
+import { saveStateNow, watchSavedPromptsExport } from '@/lib/persist'
 import { isIdeWindow } from '@/lib/window'
 
 // An IDE window shows only the editor, the bottom panel and the right sidebar, whatever its URL.
@@ -133,7 +133,7 @@ function Page() {
   useEffect(() => watchTriggers(), [])
   useEffect(() => watchChannels(), [])
 
-  useEffect(() => startScheduler(), [])
+  useEffect(() => startScheduler(saveStateNow), [])
 
   useEffect(() => syncAcrossWindows(), [])
 

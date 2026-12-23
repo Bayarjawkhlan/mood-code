@@ -117,7 +117,7 @@ export type UserItem = Prompt & {
   turn?: TurnRecord
 }
 
-export type TurnRecord = { durationMs: number; status: TurnStatus; costUsd: number | null }
+export type TurnRecord = { durationMs: number; status: TurnStatus; costUsd: number | null; tokens?: number }
 
 export type ToolItem = {
   id: string

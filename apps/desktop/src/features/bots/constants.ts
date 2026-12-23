@@ -86,7 +86,7 @@ export const GITHUB_POLL_SECONDS = 60
 export const ACTIVITY_SHOWN = 20
 
 // A trigger never fires by hand alone, so Manual is not offered.
-export const TRIGGER_REPEAT_KINDS = ['hourly', 'daily', 'weekdays', 'weekly', 'custom'] as const
+export const TRIGGER_REPEAT_KINDS = ['minutes', 'hourly', 'daily', 'weekdays', 'weekly', 'monthly', 'custom'] as const
 
 export const TRIGGER_RUNS_LIMIT = 50
 

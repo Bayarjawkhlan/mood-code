@@ -1,13 +1,13 @@
 import type { CommandOf, CommandResult, ErrorCode, InboxView, Outcome, ScheduleView } from '@mood-code/protocol'
 import { useEnvironments } from '@/features/environments/store'
 import { inboxOf } from '@/features/inbox/sections'
+import { nextTimeOf } from '@/features/schedules/next-times'
+import { isRunGoing, runNow, threadOfRun } from '@/features/schedules/runs'
 import { useSchedules } from '@/features/schedules/store'
-import type { Schedule } from '@/features/schedules/types'
-import { isRunGoing, runNow, setScheduleEnabled } from '@/features/schedules/utils'
+import { setScheduleEnabled } from '@/features/schedules/utils'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import { useWorkspace } from '@/features/workspace/store'
-import { ipc } from '@/lib/ipc'
-import { inboxView, isStale, repeatKey, toScheduleRunView, toScheduleView } from './schedule-views'
+import { inboxView, toScheduleRunView, toScheduleView } from './schedule-views'
 import type { RunContext } from './schedule-views'
 
 type ScheduleCommand = CommandOf<
@@ -37,33 +37,10 @@ const runContext = (): RunContext => {
   }
 }
 
-const nextRuns = new Map<string, { at: number | null }>()
-// The publisher asks on every busy tick, so one lookup per repeat is shared until it answers.
-const asking = new Map<string, Promise<number | null>>()
-
-const nextRunAt = async (schedule: Schedule, now: number) => {
-  const key = repeatKey(schedule)
-  const cached = nextRuns.get(key)
-  if (!isStale(cached, now)) return cached?.at ?? null
-  const pending =
-    asking.get(key) ??
-    ipc
-      .schedulePreview(schedule.repeat, 1)
-      .then((times) => times[0] ?? null)
-      .catch(() => null)
-      .then((at) => {
-        nextRuns.set(key, { at })
-        asking.delete(key)
-        return at
-      })
-  asking.set(key, pending)
-  return pending
-}
-
 export const scheduleViews = async (): Promise<Array<ScheduleView>> => {
   const now = Date.now()
   const { schedules } = useSchedules.getState()
-  const times = await Promise.all(schedules.map((schedule) => nextRunAt(schedule, now)))
+  const times = await Promise.all(schedules.map((schedule) => nextTimeOf(schedule, now)))
   const context = runContext()
   return schedules.map((schedule, index) => toScheduleView(schedule, times[index] ?? null, context))
 }
@@ -83,7 +60,7 @@ export const handleScheduleCommand = async (command: ScheduleCommand): Promise<O
       const context = runContext()
       return ok({
         type: 'getScheduleHistory',
-        schedule: toScheduleView(schedule, await nextRunAt(schedule, Date.now()), context),
+        schedule: toScheduleView(schedule, await nextTimeOf(schedule, Date.now()), context),
         runs: schedule.history.map((run) => toScheduleRunView(run, context))
       })
     }
@@ -93,7 +70,7 @@ export const handleScheduleCommand = async (command: ScheduleCommand): Promise<O
       if (isRunGoing(schedule)) {
         return failure('invalidState', 'The previous run is still going.')
       }
-      return ok({ type: 'runSchedule', threadId: await runNow(schedule.id) })
+      return ok({ type: 'runSchedule', threadId: await threadOfRun(schedule.id, runNow(schedule.id)) })
     }
     case 'setScheduleEnabled':
       if (!findSchedule(command.scheduleId)) return noSchedule(command.scheduleId)

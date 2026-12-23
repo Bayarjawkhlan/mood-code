@@ -897,6 +897,9 @@ const stopWithDescendants = (threadId: string, isQuiet: boolean) => {
   return stopped.length
 }
 
+// Stops a thread with every sub-thread under it and posts no result about it.
+export const stopThreadTree = (threadId: string) => void stopWithDescendants(threadId, true)
+
 export const stopSubThread = (threadId: string) => void stopWithDescendants(threadId, false)
 
 const stopFromTool = (caller: Thread, args: Json) => {

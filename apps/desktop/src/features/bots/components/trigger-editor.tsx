@@ -22,7 +22,8 @@ import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { AccessPicker } from '@/features/composer/components/access-picker'
 import { RepeatField } from '@/features/schedules/components/repeat-field'
-import { formatWhen, runRing, runStatusLabel, useRepeatPreview } from '@/features/schedules/utils'
+import { formatWhen, runRing, runStatusLabel } from '@/features/schedules/labels'
+import { useRepeatPreview } from '@/features/schedules/utils'
 import { ACCESS_OPTIONS } from '@/features/settings/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import { useDateFormat } from '@/lib/dates'
@@ -47,6 +48,8 @@ const RUNS_SHOWN = 10
 const DEFAULT_REPEAT: Repeat = { type: 'weekdays', hour: 9, minute: 0 }
 
 const KIND_OPTIONS = TRIGGER_KINDS.map((kind) => ({ ...kind, disabled: !ENABLED_TRIGGER_KINDS.includes(kind.id) }))
+
+type BotEvent = (typeof GITHUB_EVENTS)[number]['id']
 
 const BRANCH_EVENTS: ReadonlyArray<GithubEvent> = ['ciFailed', 'pullRequestOpened']
 
@@ -81,7 +84,9 @@ export const TriggerEditor = ({ bot, trigger, now, onClose, onCreated }: Trigger
   const [name, setName] = useState(trigger?.name ?? '')
   const [whenKind, setWhenKind] = useState<TriggerKind>(trigger?.when.type ?? 'schedule')
   const [repeat, setRepeat] = useState<Repeat>(trigger?.when.type === 'schedule' ? trigger.when.repeat : DEFAULT_REPEAT)
-  const [githubEvent, setGithubEvent] = useState<GithubEvent>(github?.event ?? 'ciFailed')
+  const [githubEvent, setGithubEvent] = useState<BotEvent>(
+    GITHUB_EVENTS.find((item) => item.id === github?.event)?.id ?? 'ciFailed'
+  )
   const [repos, setRepos] = useState<Array<string>>(github?.repos ?? bot.github.repos)
   const [repoInput, setRepoInput] = useState('')
   const [branch, setBranch] = useState(github?.branch ?? '')
@@ -211,7 +216,7 @@ export const TriggerEditor = ({ bot, trigger, now, onClose, onCreated }: Trigger
             <Row label={t`Event`}>
               <RadioGroup
                 value={githubEvent}
-                onValueChange={(value) => setGithubEvent(value as GithubEvent)}
+                onValueChange={(value) => setGithubEvent(value as BotEvent)}
                 aria-label={t`Event`}
                 className='grid grid-cols-2 gap-x-4 gap-y-2'
               >

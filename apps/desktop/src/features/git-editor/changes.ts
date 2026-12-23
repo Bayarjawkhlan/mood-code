@@ -2,8 +2,9 @@ import type { EditorSelection, Text } from '@codemirror/state'
 import { lineHunks } from '@/features/editor/merge'
 import type { Hunk } from '@/features/editor/merge'
 import { headLines, indexLines } from './base'
-import { areStaged, isPickEmpty, pickHunks, pickLines } from './lines'
+import { isPickEmpty, pickHunks, pickLines } from './lines'
 import type { LineRange, Lines, Picked } from './lines'
+import { areStaged } from './staging'
 import type { KnownBase } from './types'
 
 export type Changes = {
@@ -43,6 +44,24 @@ export const hunkAt = (hunks: ReadonlyArray<Hunk>, line: number) => {
   return hunks.findIndex(({ fromB, toB }) => fromB === toB && (fromB === line || fromB === line + 1))
 }
 
+// Removed lines after the last line on screen can only be meant at the very end of the text, because the change before
+// that line is the one at its start.
+export const hunkAtPos = (hunks: ReadonlyArray<Hunk>, doc: Text, pos: number) => {
+  const last = hunks.length - 1
+  if (pos === doc.length && pos > doc.lineAt(pos).from && hunks[last]?.fromB === doc.lines) return last
+  return hunkAt(hunks, doc.lineAt(pos).number - 1)
+}
+
+// Where the cursor stands for a change; `hunkAtPos` finds the same one from there.
+export const posOfHunk = (doc: Text, { fromB }: Hunk) => (fromB < doc.lines ? doc.line(fromB + 1).from : doc.length)
+
+// The same change after the text or the commit moved on, found by its first line on screen.
+export const hunkFrom = (hunks: ReadonlyArray<Hunk>, doc: Text, pos: number) => {
+  const line = pos === doc.length && pos > doc.lineAt(pos).from ? doc.lines : doc.lineAt(pos).number - 1
+  const same = hunks.findIndex(({ fromB }) => fromB === line)
+  return same === -1 ? hunkAtPos(hunks, doc, pos) : same
+}
+
 export const rangesOf = (doc: Text, selection: EditorSelection): Array<LineRange> =>
   selection.ranges
     .filter((range) => !range.empty)
@@ -64,15 +83,16 @@ export const pickedAt = (
     const picked = pickLines(hunks, side, ranges, doc.lines)
     return isPickEmpty(picked) ? null : { picked, isLines: true }
   }
-  const line = doc.lineAt(selection.main.head).number - 1
+  const { head } = selection.main
+  const line = doc.lineAt(head).number - 1
   const hunk =
-    side === 'shown' ? hunks[hunkAt(hunks, line)] : hunks.find(({ fromA, toA }) => fromA <= line && line < toA)
+    side === 'shown' ? hunks[hunkAtPos(hunks, doc, head)] : hunks.find(({ fromA, toA }) => fromA <= line && line < toA)
   return hunk ? { picked: pickHunks([hunk]), isLines: false } : null
 }
 
-export const nextHunk = (hunks: ReadonlyArray<Hunk>, line: number, step: 1 | -1) => {
+// `here` is the change the cursor is at, or -1.
+export const nextHunk = (hunks: ReadonlyArray<Hunk>, here: number, line: number, step: 1 | -1) => {
   if (hunks.length === 0) return null
-  const here = hunkAt(hunks, line)
   if (here !== -1) return (here + step + hunks.length) % hunks.length
   const after = hunks.findIndex(({ fromB }) => fromB > line)
   if (step === 1) return after === -1 ? 0 : after

@@ -17,8 +17,9 @@ import { translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import { headLines, indexLines, loadBase } from './base'
 import type { Changes } from './changes'
-import { discardedText, linesOf, stagedText, unstagedText } from './lines'
+import { linesOf } from './lines'
 import type { Picked } from './lines'
+import { discardedText, stagedText, unstagedText } from './staging'
 import type { NoBaseReason } from './types'
 
 // `path` is the file; `docId` is the text on screen, which for a diff is another document than the file's own tab.

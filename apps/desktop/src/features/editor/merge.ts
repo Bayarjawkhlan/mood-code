@@ -39,12 +39,15 @@ export const lineHunks = (before: ReadonlyArray<string>, after: ReadonlyArray<st
   if (whole.fromA === whole.toA || whole.fromB === whole.toB) return [whole]
   const [a, b] = asCharacters([before.slice(start, whole.toA), after.slice(start, whole.toB)]) ?? []
   if (a === undefined || b === undefined) return [whole]
-  return diff(a, b, { scanLimit: 10_000, timeout: DIFF_TIMEOUT_MS }).map((change) => ({
-    fromA: change.fromA + start,
-    toA: change.toA + start,
-    fromB: change.fromB + start,
-    toB: change.toB + start
-  }))
+  // The package answers with changes of nothing now and then.
+  return diff(a, b, { scanLimit: 10_000, timeout: DIFF_TIMEOUT_MS })
+    .filter(({ fromA, toA, fromB, toB }) => fromA < toA || fromB < toB)
+    .map((change) => ({
+      fromA: change.fromA + start,
+      toA: change.toA + start,
+      fromB: change.fromB + start,
+      toB: change.toB + start
+    }))
 }
 
 const lineStart = (doc: Text, index: number) => (index < doc.lines ? doc.line(index + 1).from : doc.length)

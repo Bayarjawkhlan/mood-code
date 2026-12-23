@@ -4,7 +4,7 @@ import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { t } from '@lingui/core/macro'
 import { revert, stage } from './actions'
 import { changesField, currentChanges, gitView, setChanges, trackChanges } from './change-marks'
-import { hunkAt, rangesOf } from './changes'
+import { hunkAt, hunkAtPos, rangesOf } from './changes'
 import type { Changes } from './changes'
 import { isPickEmpty, pickHunks, pickLines } from './lines'
 
@@ -23,13 +23,16 @@ const buttonOf = (action: 'stage' | 'revert') => {
 class HunkButtons extends WidgetType {
   constructor(
     readonly target: Target,
-    readonly isStaged: boolean
+    readonly isStaged: boolean,
+    // For lines removed after the last one, which share its line with the change before it.
+    readonly isPastEnd: boolean
   ) {
     super()
   }
 
   eq(other: HunkButtons) {
-    return other.isStaged === this.isStaged && other.target.docId === this.target.docId
+    const isSame = other.isStaged === this.isStaged && other.isPastEnd === this.isPastEnd
+    return isSame && other.target.docId === this.target.docId
   }
 
   ignoreEvent() {
@@ -40,6 +43,7 @@ class HunkButtons extends WidgetType {
     const place = document.createElement('span')
     place.className = 'cm-hunkButtons'
     place.dataset.staged = String(this.isStaged)
+    if (this.isPastEnd) place.dataset.pastEnd = ''
     place.contentEditable = 'false'
     const box = document.createElement('span')
     box.className = 'cm-hunkButtonsBox'
@@ -69,10 +73,13 @@ const pickIn = (view: EditorView, changes: Changes, index: number) => {
 const indexAt = (view: EditorView, changes: Changes, pos: number) =>
   hunkAt(changes.hunks, view.state.doc.lineAt(pos).number - 1)
 
+const indexOf = (view: EditorView, changes: Changes, place: HTMLElement) =>
+  'pastEnd' in place.dataset ? changes.hunks.length - 1 : indexAt(view, changes, view.posAtDOM(place))
+
 const act = (view: EditorView, target: Target, place: HTMLElement, isStage: boolean) => {
   const changes = currentChanges(view.state, target.path)
   if (!changes) return
-  const pick = pickIn(view, changes, indexAt(view, changes, view.posAtDOM(place)))
+  const pick = pickIn(view, changes, indexOf(view, changes, place))
   if (!pick) return
   if (isStage) void stage(target, changes, pick.picked, !pick.isStaged)
   else void revert(target, changes, pick.picked)
@@ -84,7 +91,7 @@ const decorationsOf = (target: Target, changes: Changes | null | undefined): Dec
   return Decoration.set(
     changes.hunks.map(({ fromB }, index) => {
       const line = doc.line(Math.min(fromB + 1, doc.lines))
-      const widget = new HunkButtons(target, changes.staged[index] === true)
+      const widget = new HunkButtons(target, changes.staged[index] === true, fromB === doc.lines)
       return Decoration.widget({ widget, side: 1 }).range(line.to)
     }),
     true
@@ -100,9 +107,9 @@ const createPlugin = (view: EditorView, target: Target, oldSide: OldSide) => {
   const label = () => {
     const changes = view.state.field(changesField, false)?.changes
     if (!changes || changes.doc !== view.state.doc) return
-    const current = indexAt(view, changes, view.state.selection.main.head)
+    const current = hunkAtPos(changes.hunks, view.state.doc, view.state.selection.main.head)
     for (const place of view.contentDOM.querySelectorAll<HTMLElement>('.cm-hunkButtons')) {
-      const index = indexAt(view, changes, view.posAtDOM(place))
+      const index = indexOf(view, changes, place)
       const pick = pickIn(view, changes, index)
       if (!pick) continue
       const [stageButton, revertButton] = place.querySelectorAll('button')

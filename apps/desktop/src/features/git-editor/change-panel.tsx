@@ -7,12 +7,14 @@ import type { Hunk } from '@/features/editor/merge'
 import { renderInto } from '@/features/language-server/render'
 import { headLines } from './base'
 import { changeMarks, currentChanges } from './change-marks'
-import { hunkAt } from './changes'
+import { hunkAt, hunkFrom, posOfHunk } from './changes'
 import type { Changes } from './changes'
 import { ChangePanel } from './components/change-panel'
 import { fitToView } from './fit'
 
-type Place = { id: number; pos: number; side: 1 | -1; path: string }
+// The panel stands at `pos`; `start` is where its change starts. Two changes can have one line between them, so `pos`
+// does not say which one is meant.
+type Place = { id: number; pos: number; side: 1 | -1; start: number; path: string }
 
 export type PanelInfo = {
   number: number
@@ -82,7 +84,9 @@ const panelField = StateField.define<{ place: Place | null; decorations: Decorat
       if (effect.is(setPlace)) return { place: effect.value, decorations: decorationsOf(effect.value) }
     }
     if (!value.place || !transaction.docChanged) return value
-    const place = { ...value.place, pos: transaction.changes.mapPos(value.place.pos, 1) }
+    const { pos, start } = value.place
+    const { changes } = transaction
+    const place = { ...value.place, pos: changes.mapPos(pos, 1), start: changes.mapPos(start, -1) }
     return { place, decorations: value.decorations.map(transaction.changes) }
   },
   provide: (field) => EditorView.decorations.from(field, ({ decorations }) => decorations)
@@ -103,9 +107,6 @@ const theme = EditorView.theme({
 
 const placeOf = (view: EditorView) => view.state.field(panelField, false)?.place ?? null
 
-const lineOf = (view: EditorView, { pos }: Place) =>
-  view.state.doc.lineAt(Math.min(pos, view.state.doc.length)).number - 1
-
 const infoOf = (changes: Changes, index: number, { fromA, toA, fromB, toB }: Hunk): PanelInfo => ({
   number: index + 1,
   count: changes.hunks.length,
@@ -116,8 +117,10 @@ const infoOf = (changes: Changes, index: number, { fromA, toA, fromB, toB }: Hun
 })
 
 // Under the last line of the change; removed lines stand where they were.
-const spotOf = (view: EditorView, { toB }: Hunk): Pick<Place, 'pos' | 'side'> =>
-  toB === 0 ? { pos: 0, side: -1 } : { pos: view.state.doc.line(toB).to, side: 1 }
+const spotOf = ({ state: { doc } }: EditorView, hunk: Hunk): Pick<Place, 'pos' | 'side' | 'start'> => {
+  const start = posOfHunk(doc, hunk)
+  return hunk.toB === 0 ? { pos: 0, side: -1, start } : { pos: doc.line(hunk.toB).to, side: 1, start }
+}
 
 const forget = (id: number) => useChangePanel.setState(({ byId: { [id]: _gone, ...byId } }) => ({ byId }))
 
@@ -135,7 +138,7 @@ export const changeInPanel = (view: EditorView, path: string) => {
   const place = placeOf(view)
   const changes = currentChanges(view.state, path)
   if (!place || !changes) return null
-  const index = hunkAt(changes.hunks, lineOf(view, place))
+  const index = hunkFrom(changes.hunks, view.state.doc, place.start)
   const hunk = changes.hunks[index]
   return hunk ? { changes, index, hunk } : null
 }
@@ -148,10 +151,9 @@ export const openChange = (view: EditorView, path: string, index: number) => {
   const id = ++panelCount
   useChangePanel.setState(({ byId }) => ({ byId: { ...byId, [id]: infoOf(changes, index, hunk) } }))
   const place = { id, path, ...spotOf(view, hunk) }
-  const at = view.state.doc.line(Math.min(hunk.fromB + 1, view.state.doc.lines)).from
   view.dispatch({
-    selection: { anchor: at },
-    effects: [setPlace.of(place), EditorView.scrollIntoView(at, { y: 'nearest', yMargin: 120 })]
+    selection: { anchor: place.start },
+    effects: [setPlace.of(place), EditorView.scrollIntoView(place.start, { y: 'nearest', yMargin: 120 })]
   })
   if (before) forget(before.id)
   // The panel is only there once the view has drawn it.
@@ -166,7 +168,7 @@ export const openChange = (view: EditorView, path: string, index: number) => {
 const followPanel = (view: EditorView, changes: Changes | null) => {
   const place = placeOf(view)
   if (!place) return
-  const index = changes ? hunkAt(changes.hunks, lineOf(view, place)) : -1
+  const index = changes ? hunkFrom(changes.hunks, view.state.doc, place.start) : -1
   const hunk = changes?.hunks[index]
   if (!changes || !hunk) {
     closeChangePanel(view)
@@ -174,15 +176,15 @@ const followPanel = (view: EditorView, changes: Changes | null) => {
   }
   useChangePanel.setState(({ byId }) => ({ byId: { ...byId, [place.id]: infoOf(changes, index, hunk) } }))
   const spot = spotOf(view, hunk)
-  if (spot.pos !== place.pos || spot.side !== place.side) view.dispatch({ effects: setPlace.of({ ...place, ...spot }) })
+  if (spot.pos !== place.pos || spot.side !== place.side || spot.start !== place.start)
+    view.dispatch({ effects: setPlace.of({ ...place, ...spot }) })
 }
 
 const toggleAt = (view: EditorView, path: string, line: number) => {
   const changes = currentChanges(view.state, path)
   if (!changes) return
   const index = hunkAt(changes.hunks, line)
-  const place = placeOf(view)
-  if (place && hunkAt(changes.hunks, lineOf(view, place)) === index) closeChangePanel(view)
+  if (changeInPanel(view, path)?.index === index) closeChangePanel(view)
   else openChange(view, path, index)
 }
 

@@ -1,7 +1,9 @@
+import type { Text } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import { msg, t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { docOfId } from '@/features/editor/buffers'
+import type { Hunk } from '@/features/editor/merge'
 import { useEditor } from '@/features/editor/store'
 import { viewOf } from '@/features/editor/view'
 import { sayAt } from '@/features/language-server/extensions'
@@ -12,8 +14,8 @@ import { reasonText, revert, stage } from './actions'
 import { baseOf } from './base'
 import { commitAtCursor } from './blame-line'
 import { currentChanges, gitView } from './change-marks'
-import { openChange } from './change-panel'
-import { changesOf, nextHunk, pickedAt, rangesOf } from './changes'
+import { changeInPanel, openChange } from './change-panel'
+import { changesOf, hunkAtPos, nextHunk, pickedAt, posOfHunk, rangesOf } from './changes'
 import type { Changes } from './changes'
 import { openCard } from './commit-tooltip'
 import { solveAtCursor } from './conflict-marks'
@@ -41,6 +43,8 @@ const changesFor = ({ view, path, docId, side }: Seen): Changes | null => {
   return base?.type === 'known' && doc ? changesOf(base, doc) : null
 }
 
+const isAt = (doc: Text, pos: number, hunk: Hunk) => posOfHunk(doc, hunk) === pos
+
 export const goToChange = (view: EditorView | null, step: 1 | -1) => {
   const seen = seenBy(view)
   if (!seen) return
@@ -51,8 +55,16 @@ export const goToChange = (view: EditorView | null, step: 1 | -1) => {
     return
   }
   const { state } = seen.view
-  const line = state.doc.lineAt(state.selection.main.head).number - 1
-  const index = nextHunk(changes.hunks, line, step)
+  const { head } = state.selection.main
+  const line = state.doc.lineAt(head).number - 1
+  // On the old side a change is where its committed lines are.
+  const hunks =
+    seen.side === 'shown'
+      ? changes.hunks
+      : changes.hunks.map(({ fromA, toA, fromB, toB }) => ({ fromA: fromB, toA: toB, fromB: fromA, toB: toA }))
+  const inPanel = changeInPanel(seen.view, seen.path)
+  const here = inPanel && isAt(state.doc, head, inPanel.hunk) ? inPanel.index : hunkAtPos(hunks, state.doc, head)
+  const index = nextHunk(hunks, here, line, step)
   if (index === null) {
     sayAt(seen.view, state.selection.main.head, t`Nothing changed since the last commit`)
     return
@@ -61,10 +73,9 @@ export const goToChange = (view: EditorView | null, step: 1 | -1) => {
     openChange(seen.view, seen.path, index)
     return
   }
-  const hunk = changes.hunks[index]
+  const hunk = hunks[index]
   if (!hunk) return
-  const [first, count] = [seen.side === 'old' ? hunk.fromA : hunk.fromB, state.doc.lines]
-  seen.view.dispatch({ selection: { anchor: state.doc.line(Math.min(first + 1, count)).from }, scrollIntoView: true })
+  seen.view.dispatch({ selection: { anchor: posOfHunk(state.doc, hunk) }, scrollIntoView: true })
   seen.view.focus()
 }
 
@@ -151,14 +162,18 @@ const command = (id: string, title: Command['title'], combo: string | null, run:
     run: ({ target }) => run(viewOf(target))
   }) satisfies Command
 
-const withPath = (action: (path: string) => void) => () => {
-  const { activePath } = useEditor.getState()
-  if (activePath !== null) action(activePath)
+// A Peek shows another file than the tab it is in, so the active file only counts without a view.
+export const pathOf = (view: EditorView | null) =>
+  view ? (view.state.facet(gitView)?.path ?? null) : useEditor.getState().activePath
+
+const withPath = (action: (path: string) => void) => (view: EditorView | null) => {
+  const path = pathOf(view)
+  if (path !== null) action(path)
 }
 
 const conflictStep = (step: 1 | -1) => (view: EditorView | null) => {
-  const { activePath } = useEditor.getState()
-  if (view && activePath !== null) stepConflict(view, activePath, step)
+  const path = pathOf(view)
+  if (view && path !== null) stepConflict(view, path, step)
 }
 
 registerCommands([

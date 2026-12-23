@@ -1,6 +1,9 @@
 import '@/lib/page-stub'
+import { EditorSelection, Text } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
-import { hunkAt, nextHunk } from './changes'
+import { lineHunks } from '@/features/editor/merge'
+import { hunkAt, hunkAtPos, hunkFrom, nextHunk, pickedAt, posOfHunk } from './changes'
+import type { Changes } from './changes'
 
 const hunk = (fromA: number, toA: number, fromB: number, toB: number) => ({ fromA, toA, fromB, toB })
 // Line 3 changed, lines 8 and 9 are new, and something after line 14 was removed.
@@ -13,20 +16,46 @@ describe('finding the change at a line', () => {
   })
 })
 
+describe('removed lines with one line kept between them', () => {
+  const cases = [
+    ['in the middle', 'a\nX\nb\nY\nc\n', 'a\nb\nc\n'],
+    ['at the start', 'X\na\nY\nb\n', 'a\nb\n'],
+    ['at the end', 'a\nX\nb\nY', 'a\nb'],
+    ['at the end after a line break', 'a\nX\nb\nY\n', 'a\nb\n'],
+    ['around the only line', 'X\na\nY', 'a']
+  ] as const
+
+  it.each(cases)('are two changes with a place of their own %s', (_name, before, after) => {
+    const [head, doc] = [before.split('\n'), Text.of(after.split('\n'))]
+    const hunks = lineHunks(head, after.split('\n'))
+    expect(hunks).toHaveLength(2)
+    hunks.forEach((one, index) => {
+      const pos = posOfHunk(doc, one)
+      expect(hunkFrom(hunks, doc, pos)).toBe(index)
+      expect(hunkAtPos(hunks, doc, pos)).toBe(index)
+      const picked = pickedAt({ hunks } as unknown as Changes, doc, EditorSelection.single(pos))
+      expect([...(picked?.picked.old ?? [])].map((line) => head[line])).toEqual(index === 0 ? ['X'] : ['Y'])
+      expect(nextHunk(hunks, hunkAtPos(hunks, doc, pos), doc.lineAt(pos).number - 1, 1)).toBe(1 - index)
+    })
+  })
+})
+
 describe('going to the next change', () => {
+  const next = (line: number, step: 1 | -1) => nextHunk(HUNKS, hunkAt(HUNKS, line), line, step)
+
   it('goes both ways from between two changes', () => {
-    expect(nextHunk(HUNKS, 5, 1)).toBe(1)
-    expect(nextHunk(HUNKS, 5, -1)).toBe(0)
+    expect(next(5, 1)).toBe(1)
+    expect(next(5, -1)).toBe(0)
   })
 
   it('goes around at both ends', () => {
-    expect(nextHunk(HUNKS, 15, 1)).toBe(0)
-    expect(nextHunk(HUNKS, 3, -1)).toBe(2)
-    expect(nextHunk(HUNKS, 0, -1)).toBe(2)
-    expect(nextHunk(HUNKS, 30, 1)).toBe(0)
+    expect(next(15, 1)).toBe(0)
+    expect(next(3, -1)).toBe(2)
+    expect(next(0, -1)).toBe(2)
+    expect(next(30, 1)).toBe(0)
   })
 
   it('has nowhere to go without changes', () => {
-    expect(nextHunk([], 0, 1)).toBeNull()
+    expect(nextHunk([], -1, 0, 1)).toBeNull()
   })
 })

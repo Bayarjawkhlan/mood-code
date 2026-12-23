@@ -9,7 +9,7 @@ import { useDateFormat } from '@/lib/dates'
 import { useTranslate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type { IssueDetail as Issue } from '@/lib/ipc'
-import { ExternalLinkIcon, PlayIcon, XIcon } from 'lucide-react'
+import { ExternalLinkIcon, PlayIcon, SquareKanbanIcon, XIcon } from 'lucide-react'
 import { ISSUE_STATE_LABELS } from '../constants'
 import { formatDate } from '../utils'
 import { IssueMarkdown } from './issue-markdown'
@@ -27,10 +27,11 @@ type IssueDetailProps = {
   number: number
   canStart: boolean
   onStart: (issue: Issue) => void
+  onMakeJob: (issue: Issue) => void
   onClose: () => void
 }
 
-export const IssueDetail = ({ root, number, canStart, onStart, onClose }: IssueDetailProps) => {
+export const IssueDetail = ({ root, number, canStart, onStart, onMakeJob, onClose }: IssueDetailProps) => {
   const { t } = useLingui()
   const [load, setLoad] = useState<Load>({ number, status: 'loading' })
 
@@ -57,6 +58,10 @@ export const IssueDetail = ({ root, number, canStart, onStart, onClose }: IssueD
         <Button size='sm' disabled={!issue || !canStart} onClick={() => issue && onStart(issue)}>
           <PlayIcon />
           <Trans>Start thread from issue</Trans>
+        </Button>
+        <Button size='sm' variant='outline' disabled={!issue || !canStart} onClick={() => issue && onMakeJob(issue)}>
+          <SquareKanbanIcon />
+          <Trans>Make a job</Trans>
         </Button>
         <Button size='sm' variant='outline' disabled={!issue} onClick={() => issue && void openUrl(issue.url)}>
           <ExternalLinkIcon />

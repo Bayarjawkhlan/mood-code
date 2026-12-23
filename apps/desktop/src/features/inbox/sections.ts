@@ -1,7 +1,7 @@
 import type { ChatItem, Thread, ToolItem } from '@/features/workspace/types'
 import { sliceWhole } from '@/lib/utils'
 import { INBOX_SECTIONS, REPLY_LINE_MAX_CHARS, SECTION_OF } from './constants'
-import type { Inbox, InboxEntry, InboxReason, InboxScope, InboxSummary, PendingByThread } from './types'
+import type { Inbox, InboxEntry, InboxReason, InboxScope, InboxSummary, JobThreads, PendingByThread } from './types'
 
 // workspace/utils' listOrderAt, which this file cannot import: that module needs the Tauri runtime.
 const listOrderAt = (thread: Thread) => thread.turnStartedAt ?? thread.lastTurnEndedAt ?? thread.updatedAt
@@ -27,16 +27,26 @@ export const inboxReason = (thread: Thread, approvals: number, questions: number
   return thread.lastTurnStatus === 'failed' ? 'failed' : 'done'
 }
 
+const NO_JOBS: JobThreads = new Map()
+
+const withJob = (reason: InboxReason | null, job: ReturnType<JobThreads['get']>): InboxReason | null => {
+  if (job === undefined || reason === 'approval' || reason === 'question' || reason === 'running') return reason
+  if (job === 'quiet') return null
+  return reason === 'failed' ? reason : 'job'
+}
+
 export const inboxOf = (
   threads: ReadonlyArray<Thread>,
   approvals: PendingByThread,
   questions: PendingByThread,
-  now: number
+  now: number,
+  jobs: JobThreads = NO_JOBS
 ): Inbox => {
   const inbox: Inbox = { needsYou: [], working: [], unread: [] }
   const sorted = [...threads].sort((a, b) => listOrderAt(b) - listOrderAt(a))
   for (const thread of sorted) {
-    const reason = inboxReason(thread, approvals[thread.id]?.length ?? 0, questions[thread.id]?.length ?? 0, now)
+    const own = inboxReason(thread, approvals[thread.id]?.length ?? 0, questions[thread.id]?.length ?? 0, now)
+    const reason = withJob(own, jobs.get(thread.id))
     if (reason) inbox[SECTION_OF[reason]].push({ thread, reason })
   }
   return inbox

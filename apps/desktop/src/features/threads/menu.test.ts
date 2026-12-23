@@ -6,6 +6,7 @@ const everything: ThreadMenuContext = {
   hasLocation: true,
   hasProject: true,
   canFork: true,
+  hasJobEntry: false,
   isRepo: true,
   isGithubOn: true,
   hasSummary: true,

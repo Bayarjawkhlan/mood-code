@@ -6,6 +6,7 @@ import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Spinner } from '@/components/ui/spinner'
 import { useGit } from '@/features/git/store'
+import { makeJobOfIssue } from '@/features/jobs/utils'
 import { useNewThread } from '@/features/new-thread/store'
 import { useSettingsPage } from '@/features/settings/store'
 import type { Project } from '@/features/workspace/types'
@@ -216,6 +217,7 @@ export const IssuesDialog = ({ root, repo, project, onClose }: IssuesDialogProps
                   number={selected}
                   canStart={project !== null}
                   onStart={handleStart}
+                  onMakeJob={(issue) => project && makeJobOfIssue(issue, project.id)}
                   onClose={() => setSelected(null)}
                 />
               ) : null}

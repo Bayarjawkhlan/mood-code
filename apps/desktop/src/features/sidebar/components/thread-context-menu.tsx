@@ -11,6 +11,7 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
+import { makeJobOfThread, useThreadJobState } from '@/features/jobs/utils'
 import { useCapabilities } from '@/features/models/store'
 import { SubThreadContextItems } from '@/features/orchestration/components/sub-thread-menu-items'
 import { useSettings, useSettingsPage } from '@/features/settings/store'
@@ -38,6 +39,7 @@ import {
   PinOffIcon,
   RotateCcwIcon,
   Settings2Icon,
+  SquareKanbanIcon,
   Trash2Icon
 } from 'lucide-react'
 import { copyToClipboard, requestArchiveThread, requestDeleteThread } from '../utils'
@@ -63,6 +65,7 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
   const canFork = capabilities?.fork === true
   const canRewindChat = capabilities?.rewind === true
   const rollBack = useRollBack(thread.id)
+  const jobState = useThreadJobState(thread)
 
   const [branch, setBranch] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -137,6 +140,12 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
             />
           ) : null}
           {isRemote ? null : <SubThreadContextItems thread={thread} />}
+          {jobState === 'none' ? null : (
+            <ContextMenuItem onSelect={() => makeJobOfThread(thread.id)}>
+              <SquareKanbanIcon />
+              {jobState === 'is' ? <Trans>Show its job</Trans> : <Trans>Make a job</Trans>}
+            </ContextMenuItem>
+          )}
           <ContextMenuSeparator />
           <ContextMenuItem onSelect={() => setThreadUnread(thread.id, !thread.unread)}>
             {thread.unread ? <MailOpenIcon /> : <MailIcon />}

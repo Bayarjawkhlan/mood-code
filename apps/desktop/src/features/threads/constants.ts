@@ -23,6 +23,12 @@ export const AUTOMATE_ENTRY: ComposerCommand = {
   argumentHint: '<what and when>'
 }
 
+export const JOB_ENTRY: ComposerCommand = {
+  name: 'job',
+  description: msg`Make a job on the board`,
+  argumentHint: '<what to build>'
+}
+
 export const STICK_TO_BOTTOM_PX = 80
 
 // The ledger's text keeps the Chat width setting; the 52px turn gutter sits outside it.

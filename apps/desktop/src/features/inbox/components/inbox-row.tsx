@@ -15,6 +15,8 @@ import { faceOf } from '@/features/bots/faces'
 import { useBots } from '@/features/bots/store'
 import { useEnvironments } from '@/features/environments/store'
 import { withEnvironment } from '@/features/environments/utils'
+import { reasonLabel as jobReasonLabel } from '@/features/jobs/labels'
+import { useJobs } from '@/features/jobs/store'
 import { PROVIDERS } from '@/features/models/constants'
 import { useCapabilities } from '@/features/models/store'
 import { useSchedules } from '@/features/schedules/store'
@@ -137,6 +139,8 @@ export const InboxRow = memo(({ entry, now, isSelected, onSelect, onOpen }: Inbo
               <ApprovalLine key={approval.requestId} thread={thread} approval={approval} onOpen={onOpen} />
             ) : question ? (
               <QuestionLine key={question.requestId} threadId={thread.id} pending={question} onOpen={onOpen} />
+            ) : reason === 'job' ? (
+              <JobLine threadId={thread.id} now={now} />
             ) : reason === 'running' ? (
               <WorkingLine thread={thread} parentTitle={parentTitle} />
             ) : (
@@ -335,6 +339,20 @@ const WorkingLine = ({ thread, parentTitle }: WorkingLineProps) => {
 }
 
 type FinishedLineProps = { thread: Thread; isFailed: boolean }
+
+const JobLine = ({ threadId, now }: { threadId: string; now: number }) => {
+  const job = useJobs((state) => state.jobs.find((candidate) => candidate.threadId === threadId))
+  const reason = useJobs((state) => (job ? state.views.get(job.id)?.reason : null))
+
+  return (
+    <div className='flex min-w-0 items-center gap-2 text-[13px] text-fg2'>
+      <Kind tone='warn'>
+        <Trans>Job</Trans>
+      </Kind>
+      {reason ? <span className='min-w-0 truncate'>{jobReasonLabel(reason, now)}</span> : null}
+    </div>
+  )
+}
 
 const FinishedLine = ({ thread, isFailed }: FinishedLineProps) => {
   const reply = replyLine(thread.items)

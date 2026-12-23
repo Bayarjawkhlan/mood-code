@@ -63,6 +63,8 @@ pub struct MemoryRequest {
 pub struct SessionMemory {
     pub vault: PathBuf,
     pub project: Option<ProjectRef>,
+    // The handle of the bot this session works for; it alone may search and read that bot's notes.
+    pub own_bot: Option<String>,
 }
 
 fn server_program() -> AppResult<String> {
@@ -85,7 +87,11 @@ pub async fn session_memory(
         }
         None => None,
     };
-    Ok(Some(SessionMemory { vault, project }))
+    Ok(Some(SessionMemory {
+        vault,
+        project,
+        own_bot: None,
+    }))
 }
 
 impl SessionMemory {
@@ -94,6 +100,7 @@ impl SessionMemory {
         Self {
             vault: vault.to_path_buf(),
             project,
+            own_bot: None,
         }
     }
 
@@ -156,6 +163,9 @@ impl ToolServer {
             memory.map(|memory| memory.vault.as_path()),
             memory
                 .and_then(|memory| memory.project.as_ref())
+                .filter(|_| per_session),
+            memory
+                .and_then(|memory| memory.own_bot.as_deref())
                 .filter(|_| per_session),
             self.simulators.as_deref(),
             self.threads.as_ref().filter(|_| per_session),

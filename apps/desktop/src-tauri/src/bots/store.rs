@@ -574,7 +574,7 @@ impl BotStore {
                 BotFile {
                     lines: text.lines().count(),
                     title: if skill_of(&name).is_some() {
-                        contents::skill_description(&text)
+                        contents::skill_description(&text).ok()
                     } else {
                         file_title(&text)
                     },
@@ -639,6 +639,12 @@ impl BotStore {
         let name = &skill.name;
         let folder = self.folder(&self.get(id)?);
         let path = folder.join(file_rel(&contents::skill_file(name))?);
+        if skill_names(&folder).len() >= contents::SKILLS_MAX {
+            return Err(AppError::msg(format!(
+                "A bot can have at most {} skills",
+                contents::SKILLS_MAX
+            )));
+        }
         std::fs::create_dir_all(folder.join(SKILLS_DIR))?;
         std::fs::create_dir(folder.join(SKILLS_DIR).join(name)).map_err(|error| {
             if error.kind() == std::io::ErrorKind::AlreadyExists {
@@ -1085,6 +1091,20 @@ mod tests {
         );
         assert!(!f.root.join("vault/bots/moss").exists());
         assert!(f.store.list().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_bot_takes_at_most_30_skills() {
+        let f = fixture();
+        f.store
+            .create(settings("Moss"), blank(), "b1".into(), 0)
+            .unwrap();
+        for at in 0..contents::SKILLS_MAX {
+            f.store.add_skill("b1", &skill(&format!("s{at}"))).unwrap();
+        }
+        let error = f.store.add_skill("b1", &skill("one-more")).unwrap_err();
+        assert!(error.to_string().contains("at most 30 skills"));
+        assert!(f.store.contents("b1").unwrap().1.skills.len() == contents::SKILLS_MAX);
     }
 
     #[test]

@@ -4,12 +4,13 @@ use serde::{Deserialize, Serialize};
 
 use super::starter::{self, StarterTrigger};
 use super::store::{MEMORY, SKILLS_DIR, is_memory_name};
+use super::text::is_hidden;
 use crate::error::{AppError, AppResult};
 use crate::skills::scan::read_meta;
 
 // The context block's budget: what a review shows is all the agent gets.
 pub const SOUL_MAX_CHARS: usize = 24_000;
-const SKILLS_MAX: usize = 30;
+pub const SKILLS_MAX: usize = 30;
 const SKILL_MAX_BYTES: usize = 64 * 1024;
 const SKILL_NAME_MAX: usize = 64;
 const NOTES_MAX: usize = 100;
@@ -48,11 +49,34 @@ pub fn skill_file(name: &str) -> String {
     format!("{SKILLS_DIR}/{name}/SKILL.md")
 }
 
-pub fn skill_description(text: &str) -> Option<String> {
+fn words(text: &str) -> String {
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
+}
+
+// Escaped quotes read the same either way, and a file may need them.
+fn without_quotes(text: &str) -> String {
+    words(text).replace("''", "'").replace("\\\"", "\"")
+}
+
+// The bot's agent gets this in every session. YAML can write it in escapes, so a description counts only when a person
+// who reads the file sees the same words.
+pub fn skill_description(text: &str) -> AppResult<String> {
     let (meta, _) = read_meta(text);
-    meta.description
-        .map(|text| text.split_whitespace().collect::<Vec<_>>().join(" "))
-        .filter(|text| !text.is_empty())
+    let description = words(&meta.description.unwrap_or_default());
+    if description.is_empty() {
+        return Err(AppError::msg(
+            "needs a description between the --- lines at its top; the bot picks a skill by it",
+        ));
+    }
+    if description.chars().any(is_hidden) {
+        return Err(AppError::msg("has invisible characters in its description"));
+    }
+    if !without_quotes(text).contains(&without_quotes(&description)) {
+        return Err(AppError::msg(
+            "writes its description in escape codes; write it in plain text",
+        ));
+    }
+    Ok(description)
 }
 
 pub fn check_skill(skill: &NamedText) -> AppResult<()> {
@@ -65,12 +89,9 @@ pub fn check_skill(skill: &NamedText) -> AppResult<()> {
     if skill.text.len() > SKILL_MAX_BYTES {
         return Err(AppError::msg(format!("The skill {name} is over 64 KB")));
     }
-    if skill_description(&skill.text).is_none() {
-        return Err(AppError::msg(format!(
-            "The skill {name} needs a description between the --- lines at its top; the bot picks a skill by it"
-        )));
-    }
-    Ok(())
+    skill_description(&skill.text)
+        .map(|_| ())
+        .map_err(|error| AppError::msg(format!("The skill {name} {error}")))
 }
 
 fn each_once<'a>(names: impl Iterator<Item = &'a str>) -> AppResult<()> {
@@ -132,6 +153,69 @@ pub(super) fn skill(name: &str) -> NamedText {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_skills_of_our_templates_pass() {
+        let folder = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../src/features/bots/templates/skills"
+        );
+        let mut count = 0;
+        for entry in std::fs::read_dir(folder).unwrap() {
+            let path = entry.unwrap().path();
+            check_skill(&NamedText {
+                name: path.file_stem().unwrap().to_string_lossy().into_owned(),
+                text: std::fs::read_to_string(&path).unwrap(),
+            })
+            .unwrap();
+            count += 1;
+        }
+        assert!(count > 20);
+    }
+
+    #[test]
+    fn a_description_is_what_a_reader_of_the_file_sees() {
+        let read = |front: &str| {
+            skill_description(&format!("---\n{front}\n---\n\n# Steps\n"))
+                .map_err(|error| error.to_string())
+        };
+        assert_eq!(
+            read("description: Tell a flaky\n  test apart").unwrap(),
+            "Tell a flaky test apart"
+        );
+        assert_eq!(
+            read("description: >-\n  Use when:\n  it rains").unwrap(),
+            "Use when: it rains"
+        );
+        assert_eq!(
+            read("description: 'It''s \"red\"'").unwrap(),
+            "It's \"red\""
+        );
+        assert_eq!(
+            read(r#"description: "Say \"why\" it failed""#).unwrap(),
+            "Say \"why\" it failed"
+        );
+        assert_eq!(read("description: Grüße 日本 🌿").unwrap(), "Grüße 日本 🌿");
+        for escaped in [
+            r#"description: "\x52\x75\x6e this""#,
+            r#"description: "\u0052un this""#,
+            r#"description: "Run \
+              \x20this""#,
+        ] {
+            assert!(
+                read(escaped).unwrap_err().contains("escape codes"),
+                "{escaped}"
+            );
+        }
+        for hidden in [
+            r#"description: "Fine\U000E0052\U000E0075""#,
+            r#"description: "Fine\u200b""#,
+            "description: Fine\u{202e}",
+        ] {
+            assert!(read(hidden).unwrap_err().contains("invisible"), "{hidden}");
+        }
+        assert!(read("name: x").unwrap_err().contains("needs a description"));
+    }
 
     #[test]
     fn a_skill_name_cannot_leave_the_skills_folder() {

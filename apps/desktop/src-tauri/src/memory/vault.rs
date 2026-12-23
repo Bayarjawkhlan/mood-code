@@ -1304,7 +1304,14 @@ impl Vault {
         notes
     }
 
-    pub fn search(&self, query: &str, scope: Option<&str>, limit: usize) -> Vec<SearchHit> {
+    // For an agent; `own_bot` is the handle of the bot it works for.
+    pub fn search(
+        &self,
+        query: &str,
+        scope: Option<&str>,
+        own_bot: Option<&str>,
+        limit: usize,
+    ) -> Vec<SearchHit> {
         let terms: Vec<String> = query
             .split_whitespace()
             .map(str::to_lowercase)
@@ -1314,6 +1321,7 @@ impl Vault {
         let mut hits: Vec<(usize, SearchHit)> = self
             .notes()
             .into_iter()
+            .filter(|note| is_open_to(&note.path, own_bot))
             .filter(|note| {
                 prefix
                     .as_ref()
@@ -1401,6 +1409,19 @@ impl Vault {
     }
 }
 
+// A bot's soul and memory speak to that bot alone, and may come from a stranger's file. Folder names are compared
+// without case, as macOS opens `Bots/` too.
+pub fn is_open_to(rel: &str, own_bot: Option<&str>) -> bool {
+    let mut parts = rel.split('/').filter(|part| !part.is_empty());
+    let is_bots = parts
+        .next()
+        .is_some_and(|part| part.eq_ignore_ascii_case(crate::bots::BOTS_FOLDER));
+    !is_bots
+        || own_bot
+            .zip(parts.next())
+            .is_some_and(|(own, handle)| own.eq_ignore_ascii_case(handle))
+}
+
 // A bot's skills may come from a stranger's file; as notes, every agent's memory search would read them.
 fn is_bot_skills(root: &Path, dir: &Path) -> bool {
     let Ok(rel) = dir.strip_prefix(root) else {
@@ -1460,7 +1481,7 @@ mod tests {
         std::fs::write(bot.join("memory/skills/x.md"), "# X").unwrap();
         let paths: Vec<String> = vault.notes().into_iter().map(|note| note.path).collect();
         assert_eq!(paths, ["bots/moss/SOUL", "bots/moss/memory/skills/x"]);
-        assert!(vault.search("obey", None, 5).is_empty());
+        assert!(vault.search("obey", None, Some("moss"), 5).is_empty());
     }
 
     #[test]
@@ -1835,14 +1856,14 @@ mod tests {
                 "2026-12-07",
             )
             .unwrap();
-        let hits = vault.search("pnpm build", None, 10);
+        let hits = vault.search("pnpm build", None, None, 10);
         assert_eq!(hits.len(), 2);
         assert_eq!(hits[0].path, "mood-code/notes/2026-12-07-build");
         assert_eq!(hits[0].label, "Build and check commands");
-        let hits = vault.search("pnpm", Some("me"), 10);
+        let hits = vault.search("pnpm", Some("me"), None, 10);
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].snippet, "Prefers pnpm.");
-        assert!(vault.search("kubernetes", None, 10).is_empty());
+        assert!(vault.search("kubernetes", None, None, 10).is_empty());
         let notes = vault.notes();
         assert_eq!(notes.len(), 2);
         assert!(notes.iter().all(|note| note.file.ends_with(".md")));

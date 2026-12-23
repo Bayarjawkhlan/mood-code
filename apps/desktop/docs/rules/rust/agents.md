@@ -210,7 +210,9 @@ A bot's chat and workers open with `OpenRequest.bot` (`{ botId, role }`). The ho
 (`bots/context.rs`: who the bot is, its `SOUL.md` and `MEMORY.md`, its skills by name and description, and for the chat
 its projects with their folders, the worker rule and the triggers it came with)
 in front of the Memory block on the first prompt, after a rewind or fork, and on any prompt where the block's hash
-differs from the last one sent, so an edited soul or memory reaches the agent on its next turn.
+differs from the last one sent, so an edited soul or memory reaches the agent on its next turn. The memory tools show a
+bot's notes (`bots/<handle>/`) only to that bot's own sessions (`--own-bot`), and on OpenCode, where threads share one
+server, to none; the owner's Memory page and its graph list them all.
 
 The thread tools (`orchestration/tools.rs`, specs `desktop/0071` and `desktop/0086`)
 come from the same server when `OpenRequest.threads` is set: the server gets `--threads <port> --thread-token <token>`

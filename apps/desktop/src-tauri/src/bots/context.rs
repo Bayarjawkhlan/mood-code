@@ -56,7 +56,7 @@ impl SessionBot {
         let skills: Vec<SkillLine> = skill_names(&self.folder)
             .into_iter()
             .filter_map(|name| {
-                let description = skill_description(&read(&skill_file(&name)))?;
+                let description = skill_description(&read(&skill_file(&name))).ok()?;
                 Some(SkillLine { name, description })
             })
             .collect();

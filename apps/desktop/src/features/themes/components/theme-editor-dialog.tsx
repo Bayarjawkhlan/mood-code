@@ -29,7 +29,7 @@ import { sliceWhole } from '@/lib/utils'
 import { MoonIcon, SunIcon } from 'lucide-react'
 import { DRAFT_STYLE_ID, DRAFT_THEME_ID, MAX_THEME_LABEL, TOKEN_GROUP_LABELS } from '../constants'
 import type { ThemeEditorTarget } from '../types'
-import { saveTheme, themeCss, themeLabel, themeScheme, tokensOf, writeStyle } from '../utils'
+import { customThemes, saveTheme, themeCss, themeLabel, themeScheme, tokensOf, writeStyle } from '../utils'
 import { ThemePreview } from './theme-preview'
 
 type ThemeEditorDialogProps = { target: ThemeEditorTarget | null; onClose: () => void }
@@ -53,9 +53,9 @@ const tokenLabel = (name: string) => {
 type Draft = { label: string; scheme: Scheme; tokens: Record<string, string> }
 
 const draftFrom = (target: ThemeEditorTarget): Draft => {
-  const { userThemes } = useSettings.getState()
+  const themes = customThemes(useSettings.getState())
   if (target.mode === 'edit') {
-    const theme = userThemes.find((item) => item.id === target.id)
+    const theme = themes.find((item) => item.id === target.id)
     return {
       label: theme?.label ?? 'Untitled theme',
       scheme: theme?.scheme ?? 'dark',
@@ -63,8 +63,8 @@ const draftFrom = (target: ThemeEditorTarget): Draft => {
     }
   }
   return {
-    label: sliceWhole(`${themeLabel(target.base, userThemes)} custom`, MAX_THEME_LABEL),
-    scheme: themeScheme(target.base, userThemes),
+    label: sliceWhole(`${themeLabel(target.base, themes)} custom`, MAX_THEME_LABEL),
+    scheme: themeScheme(target.base, themes),
     tokens: tokensOf(target.base)
   }
 }
@@ -73,6 +73,8 @@ const ThemeEditor = ({ target, onClose }: { target: ThemeEditorTarget; onClose: 
   const { t } = useLingui()
   const translate = useTranslate()
   const userThemes = useSettings((state) => state.userThemes)
+  const pluginThemes = useSettings((state) => state.pluginThemes)
+  const themes = customThemes({ userThemes, pluginThemes })
 
   const [base, setBase] = useState(target.mode === 'create' ? target.base : null)
   const [draft, setDraft] = useState(() => draftFrom(target))
@@ -105,8 +107,8 @@ const ThemeEditor = ({ target, onClose }: { target: ThemeEditorTarget; onClose: 
   }
 
   const handleSave = () => {
-    const existing = target.mode === 'edit' ? userThemes.find((theme) => theme.id === target.id) : undefined
-    const basis = base ? themeLabel(base, userThemes) : ''
+    const existing = target.mode === 'edit' ? themes.find((theme) => theme.id === target.id) : undefined
+    const basis = base ? themeLabel(base, themes) : ''
     const origin = base ? t`Based on ${basis}` : (existing?.origin ?? null)
     // An edited import keeps its origin but leaves its collection, so reinstalling the extension cannot undo the edit.
     saveTheme(
@@ -170,7 +172,7 @@ const ThemeEditor = ({ target, onClose }: { target: ThemeEditorTarget; onClose: 
               <Trans>Start from</Trans>
               <Select value={base} onValueChange={handleBase}>
                 <SelectTrigger className='w-full text-[13px]' aria-label={t`Start from`}>
-                  <SelectValue>{themeLabel(base, userThemes)}</SelectValue>
+                  <SelectValue>{themeLabel(base, themes)}</SelectValue>
                 </SelectTrigger>
                 <SelectContent position='popper' className='max-h-80'>
                   <SelectGroup>
@@ -183,12 +185,12 @@ const ThemeEditor = ({ target, onClose }: { target: ThemeEditorTarget; onClose: 
                       </SelectItem>
                     ))}
                   </SelectGroup>
-                  {userThemes.length > 0 ? (
+                  {themes.length > 0 ? (
                     <SelectGroup>
                       <SelectLabel>
                         <Trans>Custom</Trans>
                       </SelectLabel>
-                      {userThemes.map((theme) => (
+                      {themes.map((theme) => (
                         <SelectItem key={theme.id} value={theme.id} className='text-[13px]'>
                           {theme.label}
                         </SelectItem>

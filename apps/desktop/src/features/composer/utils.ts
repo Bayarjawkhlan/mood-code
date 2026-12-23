@@ -747,6 +747,14 @@ export const renderCompletionDescription = (completion: CommandCompletion) => {
   return span
 }
 
+const insertCommand =
+  (load: () => Promise<string>) => (view: EditorView, _completion: Completion, from: number, to: number) => {
+    view.dispatch({ changes: { from, to, insert: '' }, userEvent: 'delete' })
+    load()
+      .then((text) => insertAtCursor(view, text))
+      .catch((error: unknown) => toast.error(t`Could not read the prompt`, { description: String(error) }))
+  }
+
 export const commandSource =
   (getCommands: () => Array<ComposerCommand>): CompletionSource =>
   (context: CompletionContext): CompletionResult | null => {
@@ -758,7 +766,7 @@ export const commandSource =
         label: `/${name}`,
         detail: command.argumentHint,
         description: command.description === undefined ? undefined : translate(command.description),
-        apply: `/${name} `
+        apply: command.insert ? insertCommand(command.insert) : `/${name} `
       }
     })
     const from = match.from + match.text.indexOf('/')
@@ -1089,7 +1097,7 @@ export const useMicrophoneCapture = () => {
 }
 
 // Each mounted composer's actions, by its input element, so the shortcut registry can act on whichever is focused.
-type ComposerActions = { submit: () => void; dictate: () => void }
+type ComposerActions = { submit: () => void; dictate: () => void; insert: (text: string) => void }
 
 const composers = new WeakMap<Element, ComposerActions>()
 
@@ -1108,3 +1116,10 @@ const composerAt = (target: Element | null) => {
 export const submitComposerAt = (target: Element | null) => composerAt(target)?.submit()
 
 export const dictateAt = (target: Element | null) => composerAt(target)?.dictate()
+
+// A plugin or a command puts text in the focused split's message box, else in the first one.
+export const insertIntoComposer = (text: string) => {
+  const composer = composerAt(document.querySelector('[data-focused] [data-composer-input]'))
+  composer?.insert(text)
+  return composer !== undefined
+}

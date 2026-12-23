@@ -63,6 +63,7 @@ md-5 = "0.11.0"
 percent-encoding = "2.3.2"
 httparse = "1.10.1"
 subtle = "2.6.1"
+semver = "1"
 
 [profile.dev]
 debug = "line-tables-only"
@@ -96,9 +97,11 @@ objc2 = "0.6.5"
 objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSData", "NSDictionary", "NSError", "NSFileManager", "NSString", "NSURL", "NSValue"] }
 objc2-user-notifications = { version = "0.3.2", default-features = false, features = ["std", "block2", "UNUserNotificationCenter", "UNNotificationSettings"] }
 objc2-av-foundation = { version = "0.3.2", default-features = false, features = ["std", "block2", "AVCaptureDevice", "AVMediaFormat"] }
+objc2-web-kit = { version = "0.3.2", default-features = false, features = ["std", "block2", "objc2-app-kit", "WKContentRuleList", "WKContentRuleListStore", "WKUserContentController", "WKWebView", "WKWebViewConfiguration"] }
 
 [target."cfg(unix)".dependencies]
 libc = "0.2.191"
+rustix = { version = "1", features = ["fs"] }
 
 [dev-dependencies]
 chrono-tz = "0.10.4"

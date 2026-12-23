@@ -10,6 +10,7 @@ use tauri::{
 
 use crate::app::store;
 use crate::error::{AppError, AppResult, blocking};
+use crate::user_plugins::lockdown;
 use crate::workspace::fs::write_atomic;
 
 pub const MAIN_WINDOW: &str = "main";
@@ -70,8 +71,11 @@ fn is_hex(value: &str) -> bool {
     })
 }
 
+// A plugin's theme is `plugin-<plugin>--<theme>`, two ids of up to 64 characters each.
+const MAX_THEME_ID: usize = 160;
+
 fn is_name(value: &str, prefix: &str) -> bool {
-    value.len() <= 64
+    value.len() <= MAX_THEME_ID
         && value.strip_prefix(prefix).is_some_and(|rest| {
             !rest.is_empty()
                 && rest
@@ -93,12 +97,16 @@ fn rgb(hex: &str) -> Option<Color> {
 
 // Mirrors userThemeCss in src/features/themes/utils.ts; every name and value is checked before it reaches CSS.
 fn user_theme(state: &serde_json::Value, id: &str) -> Option<Saved> {
-    if !is_name(id, "user-") {
+    let list = if is_name(id, "user-") {
+        "userThemes"
+    } else if is_name(id, "plugin-") {
+        "pluginThemes"
+    } else {
         return None;
-    }
+    };
     let theme = state
         .get("settings")?
-        .get("userThemes")?
+        .get(list)?
         .as_array()?
         .iter()
         .find(|theme| theme.get("id").and_then(serde_json::Value::as_str) == Some(id))?;
@@ -124,8 +132,9 @@ fn user_theme(state: &serde_json::Value, id: &str) -> Option<Saved> {
         id: id.to_owned(),
         background: rgb(background)?,
         dark,
+        // `:root` makes it win over the app's own CSS, which comes later in the page.
         css: Some(format!(
-            "[data-theme=\"{id}\"]{{color-scheme:{scheme};{declarations}}}"
+            ":root[data-theme=\"{id}\"]{{color-scheme:{scheme};{declarations}}}"
         )),
     })
 }
@@ -193,7 +202,10 @@ pub fn create_main(app: &AppHandle) -> tauri::Result<()> {
     if std::env::args().any(|arg| arg == HIDDEN_FLAG) {
         builder = builder.visible(false);
     }
-    builder.build()?;
+    let window = builder
+        .initialization_script_for_all_frames(lockdown::FRAME_SCRIPT)
+        .build()?;
+    lockdown::install(&window);
     Ok(())
 }
 
@@ -314,7 +326,10 @@ pub async fn ide_window_open(app: AppHandle, key: String, title: String) -> AppR
         .background_throttling(tauri::utils::config::BackgroundThrottlingPolicy::Disabled)
         .initialization_script(format!("window.__MOOD_IDE_KEY__ = {key};"));
     builder = in_saved_theme(&app, builder);
-    let window = builder.build()?;
+    let window = builder
+        .initialization_script_for_all_frames(lockdown::FRAME_SCRIPT)
+        .build()?;
+    lockdown::install(&window);
     if let Some(bounds) = bounds {
         window.set_size(LogicalSize::new(bounds.width, bounds.height))?;
         window.set_position(LogicalPosition::new(bounds.x, bounds.y))?;
@@ -464,7 +479,7 @@ mod tests {
         assert_eq!(
             saved.css.as_deref(),
             Some(
-                "[data-theme=\"user-1a2b\"]{color-scheme:light;--background:#f5f7f8;--foreground:#241523;}"
+                ":root[data-theme=\"user-1a2b\"]{color-scheme:light;--background:#f5f7f8;--foreground:#241523;}"
             )
         );
         assert!(init_script(&saved).contains("style.id = 'user-themes'"));
@@ -474,5 +489,20 @@ mod tests {
             "id": "user-\"x", "scheme": "dark", "tokens": { "--background": "#000000" }
         }] } });
         assert!(saved_theme(&unsafe_id).is_none());
+    }
+
+    #[test]
+    fn a_plugin_theme_comes_only_from_the_plugin_list() {
+        let id = "plugin-quiet-dark--quiet-dark";
+        let theme = serde_json::json!([{
+            "id": id, "scheme": "dark", "tokens": { "--background": "#101010" }
+        }]);
+        let state = serde_json::json!({ "settings": { "theme": id, "pluginThemes": theme } });
+        assert_eq!(
+            saved_theme(&state).unwrap().background,
+            Color(0x10, 0x10, 0x10, 0xff)
+        );
+        let wrong = serde_json::json!({ "settings": { "theme": id, "userThemes": theme } });
+        assert!(saved_theme(&wrong).is_none());
     }
 }

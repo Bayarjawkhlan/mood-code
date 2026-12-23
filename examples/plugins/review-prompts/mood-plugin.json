@@ -1,0 +1,50 @@
+{
+  "$schema": "../mood-plugin.schema.json",
+  "manifestVersion": 1,
+  "id": "review-prompts",
+  "name": "Review prompts",
+  "version": "1.0.0",
+  "description": "A review prompt, with commands and a shortcut.",
+  "engines": {
+    "moodCode": ">=0.2.3"
+  },
+  "programs": [
+    {
+      "id": "changes",
+      "command": ["git", "diff", "--stat"]
+    }
+  ],
+  "contributes": {
+    "commands": [
+      {
+        "id": "review",
+        "title": "Insert the review prompt",
+        "action": {
+          "type": "insertPrompt",
+          "prompt": "review"
+        }
+      },
+      {
+        "id": "changes",
+        "title": "Show how much changed",
+        "action": {
+          "type": "runProgram",
+          "program": "changes"
+        }
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "review",
+        "key": "Mod+Alt+Shift+R"
+      }
+    ],
+    "prompts": [
+      {
+        "id": "review",
+        "title": "Review my changes",
+        "path": "prompts/review.md"
+      }
+    ]
+  }
+}

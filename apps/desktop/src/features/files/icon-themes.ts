@@ -1,7 +1,9 @@
 import { convertFileSrc } from '@tauri-apps/api/core'
 import { useEffect, useSyncExternalStore } from 'react'
 import { useSettings } from '@/features/settings/store'
-import { themeScheme } from '@/features/themes/utils'
+import { customThemes, themeScheme } from '@/features/themes/utils'
+import { parseItemId } from '@/features/user-plugins/contributions'
+import { isPluginUrl, pluginFileUrl } from '@/features/user-plugins/url'
 import { ipc } from '@/lib/ipc'
 import type { IconThemeMap } from '@/lib/ipc'
 import { EXTENSION_LANGUAGES } from './constants'
@@ -25,12 +27,21 @@ const subscribe = (listener: () => void) => {
   }
 }
 
+// A plugin's icons go through its own address, not the asset protocol.
+const withPluginUrls = (pluginId: string, map: IconThemeMap): IconThemeMap => ({
+  ...map,
+  icons: Object.fromEntries(Object.entries(map.icons).map(([id, path]) => [id, pluginFileUrl(pluginId, path)]))
+})
+
 const load = (themeId: string, scheme: Scheme) => {
   const key = keyOf(themeId, scheme)
   if (maps.has(key)) return
   maps.set(key, null)
-  ipc
-    .iconThemeLoad(themeId, scheme)
+  const item = parseItemId(themeId)
+  const loading = item
+    ? ipc.userPluginIconTheme(item.pluginId, item.id, scheme).then((map) => withPluginUrls(item.pluginId, map))
+    : ipc.iconThemeLoad(themeId, scheme)
+  loading
     .then((map) => {
       maps.set(key, map)
       notify()
@@ -45,9 +56,8 @@ export const forgetIconTheme = (themeId: string) => {
 }
 
 const useScheme = (): Scheme => {
-  const theme = useSettings((state) => state.theme)
-  const userThemes = useSettings((state) => state.userThemes)
-  return themeScheme(theme, userThemes) === 'light' ? 'light' : 'dark'
+  const isLight = useSettings((state) => themeScheme(state.theme, customThemes(state)) === 'light')
+  return isLight ? 'light' : 'dark'
 }
 
 export const useIconThemeMap = (themeId: string | null) => {
@@ -90,7 +100,8 @@ const themeDefaultId = (map: IconThemeMap, isDir: boolean, isOpen: boolean) =>
 
 const urlOf = (map: IconThemeMap, id: string | null) => {
   const path = id === null ? undefined : map.icons[id]
-  return path === undefined ? null : convertFileSrc(path)
+  if (path === undefined) return null
+  return isPluginUrl(path) ? path : convertFileSrc(path)
 }
 
 // `materialHasIcon` lets a name the theme lacks fall back to Material's own icon before the theme's default.

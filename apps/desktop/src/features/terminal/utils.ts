@@ -159,7 +159,8 @@ useSettings.subscribe((state, previous) => {
       fitPane(paneId, pane)
     })
   }
-  if (state.theme === previous.theme && state.userThemes === previous.userThemes) return
+  const hasSameThemes = state.userThemes === previous.userThemes && state.pluginThemes === previous.pluginThemes
+  if (state.theme === previous.theme && hasSameThemes) return
   const theme = terminalTheme()
   panes.forEach((pane) => {
     pane.term.options.theme = theme

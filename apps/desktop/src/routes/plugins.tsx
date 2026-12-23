@@ -14,6 +14,10 @@ import { SUGGESTION_LIMIT } from '@/features/plugins/constants'
 import { suggestedPlugins, updateCount, visiblePlugins } from '@/features/plugins/filter'
 import { usePlugins } from '@/features/plugins/store'
 import { loadCatalog, refreshStatuses, scanLanguages, watchFindKey } from '@/features/plugins/utils'
+import { CreatePluginPage } from '@/features/user-plugins/components/create-plugin-page'
+import { UserPluginCard } from '@/features/user-plugins/components/user-plugin-card'
+import { matchesPluginQuery } from '@/features/user-plugins/contributions'
+import { useUserPlugins } from '@/features/user-plugins/store'
 import { useWorkspace } from '@/features/workspace/store'
 import { PuzzleIcon } from 'lucide-react'
 
@@ -34,6 +38,8 @@ function Page() {
   const setTab = usePlugins((state) => state.setTab)
   const setCategory = usePlugins((state) => state.setCategory)
   const setQuery = usePlugins((state) => state.setQuery)
+  const userPlugins = useUserPlugins((state) => state.plugins)
+  const isCreating = useUserPlugins((state) => state.isCreating)
   const projects = useWorkspace((state) => state.projects)
 
   const searchRef = useRef<HTMLInputElement>(null)
@@ -66,6 +72,15 @@ function Page() {
   const removing = catalog?.find((plugin) => plugin.id === removeId) ?? null
   const installedCount = catalog?.filter((plugin) => plugin.id in installed).length ?? 0
   const updates = catalog ? updateCount(catalog, installed, statuses) : 0
+  const yours =
+    tab === 'notInstalled' || (category !== null && category !== 'iconThemes')
+      ? []
+      : (userPlugins ?? []).filter(
+          (plugin) =>
+            matchesPluginQuery(plugin, query) &&
+            (category === null || (plugin.manifest?.contributes.iconThemes.length ?? 0) > 0)
+        )
+  if (isCreating) return <CreatePluginPage />
   return (
     <div className='flex h-full min-w-0 flex-col'>
       <PluginsHeader
@@ -76,8 +91,8 @@ function Page() {
       />
       <PluginsToolbar
         filters={filters}
-        installedCount={installedCount}
-        resultCount={shown.length}
+        installedCount={installedCount + (userPlugins?.length ?? 0)}
+        resultCount={shown.length + yours.length}
         searchRef={searchRef}
       />
       {catalog === null ? (
@@ -88,8 +103,20 @@ function Page() {
         <div className='min-h-0 flex-1 overflow-y-auto px-7 py-5'>
           <CustomFormatterList />
         </div>
-      ) : shown.length > 0 ? (
+      ) : shown.length > 0 || yours.length > 0 ? (
         <div className='flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto pt-5 pb-8'>
+          {yours.length > 0 ? (
+            <section className='flex flex-col gap-2'>
+              <h2 className='px-7 label'>
+                <Trans>Your plugins</Trans>
+              </h2>
+              <ul className='flex flex-col border-t border-line'>
+                {yours.map((plugin) => (
+                  <UserPluginCard key={plugin.id} plugin={plugin} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
           {suggested.length > 0 ? (
             <section className='flex flex-col gap-2'>
               <h2 className='px-7 label'>
@@ -103,7 +130,7 @@ function Page() {
             </section>
           ) : null}
           <section className='flex flex-col gap-2'>
-            {suggested.length > 0 ? (
+            {(suggested.length > 0 || yours.length > 0) && others.length > 0 ? (
               <h2 className='px-7 label'>
                 <Trans>All plugins</Trans>
               </h2>

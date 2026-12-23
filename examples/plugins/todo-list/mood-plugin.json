@@ -1,0 +1,39 @@
+{
+  "$schema": "../mood-plugin.schema.json",
+  "manifestVersion": 1,
+  "id": "todo-list",
+  "name": "Todo list",
+  "version": "1.0.0",
+  "description": "Lists the TODO comments of the open project.",
+  "engines": {
+    "moodCode": ">=0.2.3"
+  },
+  "permissions": ["workspace:read"],
+  "contributes": {
+    "tools": [
+      {
+        "id": "todos",
+        "title": "Todo list",
+        "icon": "list-todo",
+        "entry": "index.html"
+      }
+    ],
+    "commands": [
+      {
+        "id": "open",
+        "title": "Open the todo list",
+        "action": {
+          "type": "openTool",
+          "tool": "todos"
+        }
+      }
+    ],
+    "statusItems": [
+      {
+        "id": "count",
+        "text": "todos",
+        "tool": "todos"
+      }
+    ]
+  }
+}

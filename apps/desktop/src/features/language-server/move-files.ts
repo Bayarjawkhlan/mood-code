@@ -6,18 +6,9 @@ import { MOVE_POLL_MS, STARTED_FOR_MOVES } from './constants'
 import { matchesFilters } from './file-filters'
 import { prepareEdits } from './prepare'
 import { uriFromPath } from './protocol'
-import { outdatedPaths } from './stale'
+import { nowAsking, outdatedPaths } from './stale'
 import type { FileOperationFilter, LspWorkspaceEdit } from './types'
-import {
-  cancellable,
-  closeDocument,
-  isEnabled,
-  isStarting,
-  mayServe,
-  openDocument,
-  openTexts,
-  rootClients
-} from './utils'
+import { cancellable, closeDocument, isEnabled, isStarting, mayServe, openDocument, rootClients } from './utils'
 import { isEmptyEdit, joinedEdits, serverEditOf } from './workspace-edit'
 import type { ServerEdit } from './workspace-edit'
 
@@ -68,6 +59,7 @@ const willRenameFilters = (client: ReturnType<typeof rootClients>[number]['clien
 }
 
 const askServers = async (root: string, moves: ReadonlyArray<AskedMove>, signal: AbortSignal) => {
+  const before = nowAsking()
   const asked = rootClients(root).flatMap(({ server, client }) => {
     const filters = willRenameFilters(client)
     const own = moves.filter(({ from, isDir }) => matchesFilters(filters, from, isDir))
@@ -78,7 +70,6 @@ const askServers = async (root: string, moves: ReadonlyArray<AskedMove>, signal:
     signal.addEventListener('abort', cancel, { once: true })
     return [promise.then((answer) => ({ server, edit: serverEditOf(answer) }))]
   })
-  const before = openTexts()
   const answers = await Promise.allSettled(asked)
   const failed = answers.find((answer) => answer.status === 'rejected')
   if (failed && answers.every(({ status }) => status === 'rejected')) throw failed.reason

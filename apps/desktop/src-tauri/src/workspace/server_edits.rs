@@ -323,10 +323,26 @@ fn locked(path: &str, reason: Refusal) -> SearchFile {
     }
 }
 
+#[cfg(unix)]
+fn changed_ms(path: &Path) -> Option<u64> {
+    use std::os::unix::fs::MetadataExt;
+    // Unlike the time of the last write, no tool can set this one back.
+    let meta = path.metadata().ok()?;
+    u64::try_from(meta.ctime() * 1000 + meta.ctime_nsec() / 1_000_000).ok()
+}
+
+#[cfg(not(unix))]
+fn changed_ms(path: &Path) -> Option<u64> {
+    let since = path.metadata().ok()?.modified().ok()?;
+    let since = since.duration_since(std::time::UNIX_EPOCH).ok()?;
+    u64::try_from(since.as_millis()).ok()
+}
+
 fn read(
     root: &Path,
     path: &str,
     texts: &HashMap<String, String>,
+    asked_at: Option<u64>,
 ) -> Result<(TextFile, Option<Refusal>), Refusal> {
     if let Some(text) = texts.get(path) {
         check_open_place(root, Path::new(path))?;
@@ -340,7 +356,12 @@ fn read(
         }
         Err(reason) => return Err(reason),
     };
-    Ok((read_text(&real.0, MAX_EDIT_BYTES)?, real.1))
+    let now = read_text(&real.0, MAX_EDIT_BYTES)?;
+    // The server may have counted its places in the text of before.
+    if asked_at.is_some_and(|asked| changed_ms(&real.0).is_none_or(|changed| changed >= asked)) {
+        return Err(Refusal::Changed);
+    }
+    Ok((now, real.1))
 }
 
 fn in_package(root: &Path, place: &Path) -> bool {
@@ -352,11 +373,12 @@ fn prepared_file(
     file: &Edited,
     texts: &HashMap<String, String>,
     name: Option<&str>,
+    asked_at: Option<u64>,
 ) -> Result<Option<(SearchFile, PreparedEdits)>, Refusal> {
     if in_package(root, &file.place) {
         return Err(Refusal::Package);
     }
-    let (now, refusal) = read(root, &file.path, texts)?;
+    let (now, refusal) = read(root, &file.path, texts, asked_at)?;
     let text = now.text;
     let splices = all_splices(&text, file)?;
     if splices.is_empty() {
@@ -443,6 +465,7 @@ pub fn prepare(
     steps: Vec<Step>,
     name: Option<&str>,
     texts: &HashMap<String, String>,
+    asked_at: Option<u64>,
 ) -> AppResult<Prepared> {
     let root = canonical_root(opened)?;
     let steps = steps
@@ -464,7 +487,9 @@ pub fn prepare(
         .iter()
         .filter(|file| !deleted.contains(&file.place))
         .collect();
-    let results = in_parallel(&files, |file| prepared_file(&root, file, texts, name));
+    let results = in_parallel(&files, |file| {
+        prepared_file(&root, file, texts, name, asked_at)
+    });
     let mut prepared = Prepared {
         refused: all.refused,
         ..Prepared::default()
@@ -532,8 +557,13 @@ pub async fn edits_prepare(
     steps: Vec<Step>,
     name: Option<String>,
     texts: Vec<OpenText>,
+    asked_at: Option<u64>,
 ) -> AppResult<Prepared> {
-    blocking(move || prepare(Path::new(&root), steps, name.as_deref(), &text_map(texts))).await
+    blocking(move || {
+        let texts = text_map(texts);
+        prepare(Path::new(&root), steps, name.as_deref(), &texts, asked_at)
+    })
+    .await
 }
 
 #[cfg(test)]
@@ -582,7 +612,7 @@ mod tests {
 
         fn prepare(&self, steps: serde_json::Value, name: Option<&str>) -> Prepared {
             let steps = serde_json::from_value(steps).unwrap();
-            prepare(&self.root(), steps, name, &HashMap::new()).unwrap()
+            prepare(&self.root(), steps, name, &HashMap::new(), None).unwrap()
         }
 
         // As the page does it: what the preview gave goes back with the change.
@@ -791,7 +821,7 @@ mod tests {
         let steps = json!([{ "type": "edit", "path": real, "edits": [edit([0, 0, 0, 3], "new")] }]);
         let texts = HashMap::from([(opened.clone(), "old unsaved".to_owned())]);
         let steps = serde_json::from_value(steps).unwrap();
-        let prepared = prepare(&link, steps, Some("old"), &texts).unwrap();
+        let prepared = prepare(&link, steps, Some("old"), &texts, None).unwrap();
         assert_eq!(prepared.files[0].path, opened);
         assert_eq!(prepared.files[0].matches[0].text, "old");
     }
@@ -818,7 +848,7 @@ mod tests {
             { "type": "rename", "from": a, "to": b }
         ]))
         .unwrap();
-        let prepared = prepare(&folder.root(), steps, None, &texts).unwrap();
+        let prepared = prepare(&folder.root(), steps, None, &texts, None).unwrap();
         let report = folder.apply(&prepared, &texts);
         assert_eq!(report.open[0].path, a);
         assert_eq!(folder.read("b.ts"), "on disk");
@@ -858,7 +888,7 @@ mod tests {
             // Unsaved text of a tab counts, whatever name the server uses.
             let texts = HashMap::from([(name.clone(), "ONE two three".to_owned())]);
             let steps: Vec<Step> = serde_json::from_value(steps).unwrap();
-            let prepared = prepare(&folder.root(), steps, None, &texts).unwrap();
+            let prepared = prepare(&folder.root(), steps, None, &texts, None).unwrap();
             assert_eq!(prepared.edits[0].path, name);
             let report = folder.apply(&prepared, &texts);
             assert_eq!((report.written.len(), report.open.len()), (0, 1));
@@ -987,5 +1017,26 @@ mod tests {
         let path = folder.at("node_modules/lib/index.ts");
         let steps = json!([{ "type": "edit", "path": path, "edits": [edit([0, 0, 0, 3], "new")] }]);
         assert_eq!(folder.prepare(steps, None).edits.len(), 1);
+    }
+
+    #[test]
+    fn a_file_written_after_the_server_was_asked_is_left_alone() {
+        let folder = Folder::new();
+        let path = folder.write("a.ts", "old");
+        let changed = changed_ms(Path::new(&path)).unwrap();
+        let steps = json!([{ "type": "edit", "path": path, "edits": [edit([0, 0, 0, 3], "new")] }]);
+        let steps: Vec<Step> = serde_json::from_value(steps).unwrap();
+        let ask = |asked_at, texts: &HashMap<String, String>| {
+            let steps = steps.clone();
+            prepare(&folder.root(), steps, None, texts, Some(asked_at)).unwrap()
+        };
+        let none = HashMap::new();
+        assert_eq!(ask(changed + 1, &none).edits.len(), 1);
+        let late = ask(changed, &none);
+        assert_eq!(late.edits, []);
+        assert_eq!(late.files[0].locked, Some(Refusal::Changed));
+        // Unsaved text is not read from the disk, whatever happened there.
+        let texts = HashMap::from([(path.clone(), "old".to_owned())]);
+        assert_eq!(ask(changed, &texts).edits.len(), 1);
     }
 }

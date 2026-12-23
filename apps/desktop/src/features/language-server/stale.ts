@@ -2,8 +2,12 @@ import type { Text } from '@codemirror/state'
 import { openTexts, versionsAt } from './utils'
 import type { ServerEdit } from './workspace-edit'
 
-// Every open text as it was when the server was asked.
-type Asked = { server: string; root: string; before: ReadonlyMap<string, Text> }
+// Every open text as it was when the server was asked, and when that was, for the files on disk.
+export type Before = { texts: ReadonlyMap<string, Text>; at: number }
+
+export const nowAsking = (): Before => ({ texts: openTexts(), at: Date.now() })
+
+type Asked = { server: string; root: string; before: Before }
 
 const pathsIn = ({ steps }: ServerEdit) => steps.map((step) => (step.type === 'rename' ? step.from : step.path))
 
@@ -13,9 +17,9 @@ export const outdatedPaths = ({ versions }: ServerEdit, server: string, root: st
   return [...versions].filter(([path, version]) => now.has(path) && now.get(path) !== version).map(([path]) => path)
 }
 
-export const changedSince = (before: ReadonlyMap<string, Text>) => {
+export const changedSince = ({ texts }: Before) => {
   const now = openTexts()
-  return [...new Set([...before.keys(), ...now.keys()])].filter((path) => now.get(path) !== before.get(path))
+  return [...new Set([...texts.keys(), ...now.keys()])].filter((path) => now.get(path) !== texts.get(path))
 }
 
 export const isStale = (edit: ServerEdit, { server, root, before }: Asked) => {

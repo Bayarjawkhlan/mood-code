@@ -2,7 +2,7 @@ import '@/lib/page-stub'
 import { Text } from '@codemirror/state'
 import { i18n } from '@lingui/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import type { EditReport, EditStep, PreparedEdits, SearchFile } from '@/lib/ipc'
+import type { EditReport, PreparedEdits, SearchFile, ipc } from '@/lib/ipc'
 
 i18n.loadAndActivate({ locale: 'en', messages: {} })
 
@@ -31,7 +31,7 @@ const toast = {
 
 const fileOf = (path: string): SearchFile => ({ path, version: 'v', count: 1, matches: [], ...marked[path] })
 
-const editsPrepare = vi.fn((_root: string, steps: Array<EditStep>): Promise<PreparedEdits> => {
+const editsPrepare = vi.fn((...[, steps]: Parameters<typeof ipc.editsPrepare>): Promise<PreparedEdits> => {
   const paths = steps.flatMap((step) => (step.type === 'edit' ? [step.path.replace('/real/', '/')] : []))
   return Promise.resolve({
     files: paths.map(fileOf),
@@ -272,5 +272,20 @@ describe('moving a file with its imports', () => {
     second.answer(editsOf('/real/shop/app.ts', '/real/shop/gen.ts'))
     expect(await moving).toBe('moved')
     expect(editedPaths()).toEqual([GEN])
+  })
+
+  it('asks again when a closed file was written after the question', async () => {
+    marked = { [GEN]: { locked: { type: 'changed' } } }
+    const second = later()
+    answers = [Promise.resolve(editsOf(APP, GEN)), second.promise]
+    const moving = moveWithImports([MOVE])
+    await vi.advanceTimersByTimeAsync(10)
+    expect(asked).toBe(2)
+    expect(editsPrepare.mock.lastCall?.[4]).toBe(Date.now() - 10)
+    marked = {}
+    second.answer(editsOf(APP, GEN))
+    expect(await moving).toBe('moved')
+    expect(editedPaths()).toEqual([APP, GEN])
+    expect(toast.warning).not.toHaveBeenCalled()
   })
 })

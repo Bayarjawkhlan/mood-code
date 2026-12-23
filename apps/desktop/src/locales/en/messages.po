@@ -19174,7 +19174,7 @@ msgstr "Put text in the message box, but never send it"
 msgid "Put the cursor in a conflict first."
 msgstr "Put the cursor in a conflict first."
 
-#: src/features/language-server/rename.tsx:108
+#: src/features/language-server/rename.tsx:109
 #: src/features/navigation/places-list.ts:118
 msgid "Put the cursor on a name first."
 msgstr "Put the cursor on a name first."
@@ -20019,7 +20019,7 @@ msgstr "Rename file"
 msgid "rename move file path import refactor"
 msgstr "rename move file path import refactor"
 
-#: src/features/language-server/rename.tsx:116
+#: src/features/language-server/rename.tsx:117
 msgid "Rename symbol"
 msgstr "Rename symbol"
 
@@ -24449,11 +24449,11 @@ msgstr "The language server did not answer in time."
 msgid "The language server did not answer: {reason}"
 msgstr "The language server did not answer: {reason}"
 
-#: src/features/language-server/rename.tsx:71
+#: src/features/language-server/rename.tsx:72
 msgid "The language server found nothing to rename."
 msgstr "The language server found nothing to rename."
 
-#: src/features/language-server/actions.ts:133
+#: src/features/language-server/actions.ts:135
 msgid "The language server is still busy with the last fix."
 msgstr "The language server is still busy with the last fix."
 
@@ -25222,7 +25222,7 @@ msgstr "This bot no longer exists."
 msgid "This cannot be done, so nothing will be changed:"
 msgstr "This cannot be done, so nothing will be changed:"
 
-#: src/features/language-server/rename.tsx:53
+#: src/features/language-server/rename.tsx:54
 msgid "This cannot be renamed."
 msgstr "This cannot be renamed."
 
@@ -25312,7 +25312,7 @@ msgstr "This file is not UTF-8 text. Stage it as a whole in the Git tab."
 #: src/features/language-server/apply.ts:58
 #: src/features/language-server/quick-fix.tsx:42
 #: src/features/language-server/quick-fix.tsx:72
-#: src/features/language-server/rename.tsx:106
+#: src/features/language-server/rename.tsx:107
 msgid "This file is open for reading only."
 msgstr "This file is open for reading only."
 

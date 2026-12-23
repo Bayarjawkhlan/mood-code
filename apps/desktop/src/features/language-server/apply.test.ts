@@ -70,7 +70,7 @@ const range = { start: { line: 0, character: 0 }, end: { line: 0, character: 0 }
 const change = (path: string, at: number | null = null) => ({
   documentChanges: [{ textDocument: { uri: `file://${path}`, version: at }, edits: [{ range, newText: insert }] }]
 })
-const request = () => ({ root: '/shop', server: 'ts', label, path: PATH, before: new Map(open) })
+const request = () => ({ root: '/shop', server: 'ts', label, path: PATH, before: { texts: new Map(open), at: 5 } })
 const textNow = () => open.get(PATH)?.toString()
 
 beforeEach(() => {

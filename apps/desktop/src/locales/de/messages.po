@@ -19174,7 +19174,7 @@ msgstr "Text ins Nachrichtenfeld setzen, aber nie senden"
 msgid "Put the cursor in a conflict first."
 msgstr "Setz den Cursor zuerst in einen Konflikt."
 
-#: src/features/language-server/rename.tsx:108
+#: src/features/language-server/rename.tsx:109
 #: src/features/navigation/places-list.ts:118
 msgid "Put the cursor on a name first."
 msgstr "Setze den Cursor zuerst auf einen Namen."
@@ -20019,7 +20019,7 @@ msgstr "Datei umbenennen"
 msgid "rename move file path import refactor"
 msgstr "umbenennen verschieben datei pfad import refactoring"
 
-#: src/features/language-server/rename.tsx:116
+#: src/features/language-server/rename.tsx:117
 msgid "Rename symbol"
 msgstr "Symbol umbenennen"
 
@@ -24449,11 +24449,11 @@ msgstr "Der Sprachserver hat nicht rechtzeitig geantwortet."
 msgid "The language server did not answer: {reason}"
 msgstr "Der Sprachserver hat nicht geantwortet: {reason}"
 
-#: src/features/language-server/rename.tsx:71
+#: src/features/language-server/rename.tsx:72
 msgid "The language server found nothing to rename."
 msgstr "Der Sprachserver hat nichts zum Umbenennen gefunden."
 
-#: src/features/language-server/actions.ts:133
+#: src/features/language-server/actions.ts:135
 msgid "The language server is still busy with the last fix."
 msgstr "Der Sprachserver arbeitet noch an der letzten Korrektur."
 
@@ -25222,7 +25222,7 @@ msgstr "Diesen Bot gibt es nicht mehr."
 msgid "This cannot be done, so nothing will be changed:"
 msgstr "Das geht nicht, daher wird nichts geändert:"
 
-#: src/features/language-server/rename.tsx:53
+#: src/features/language-server/rename.tsx:54
 msgid "This cannot be renamed."
 msgstr "Das lässt sich nicht umbenennen."
 
@@ -25312,7 +25312,7 @@ msgstr "Diese Datei ist kein UTF-8-Text. Stage sie im Git-Tab als Ganzes."
 #: src/features/language-server/apply.ts:58
 #: src/features/language-server/quick-fix.tsx:42
 #: src/features/language-server/quick-fix.tsx:72
-#: src/features/language-server/rename.tsx:106
+#: src/features/language-server/rename.tsx:107
 msgid "This file is open for reading only."
 msgstr "Diese Datei ist nur zum Lesen geöffnet."
 

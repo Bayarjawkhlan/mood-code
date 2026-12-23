@@ -17,15 +17,17 @@ import {
 } from './code-actions'
 import { SAVE_ACTION_MS } from './constants'
 import { toPosition } from './protocol'
+import { nowAsking } from './stale'
+import type { Before } from './stale'
 import type { EditorDiagnostic, LspCodeAction, LspCommand, LspDiagnostic } from './types'
-import { answerServerEdits, diagnosticsOf, openTexts, readyClients } from './utils'
+import { answerServerEdits, diagnosticsOf, readyClients } from './utils'
 import type { ReadyClient } from './utils'
 import { onlyPath, serverEditOf } from './workspace-edit'
 
 export type OfferedAction = {
   ready: ReadyClient
   action: LspCodeAction
-  before: ReadonlyMap<string, Text>
+  before: Before
   // For a fix of a problem the file has several of: all of them, this one too.
   alike: ReadonlyArray<EditorDiagnostic>
 }
@@ -79,7 +81,7 @@ const isFixOf = (action: LspCodeAction, problem: EditorDiagnostic) =>
   action.diagnostics === undefined || action.diagnostics.some((sent) => isSameProblem(sent, problem.sent))
 
 export const actionsAt = async (path: string, from: number, to: number): Promise<Array<OfferedAction>> => {
-  const before = openTexts()
+  const before = nowAsking()
   const found = await askAll(readyClients(path, 'codeActionProvider'), async (ready) => {
     const own = diagnosticsOf(path, ready.server)
     let problems = diagnosticsIn(own, from, to)
@@ -122,7 +124,7 @@ answerServerEdits(async (server, root, edit) => {
   const outcome = await applyServerEdit(serverEditOf(edit), run.request)
   if (outcome !== 'nothing') run.outcome = outcome
   // The next edit of the same command counts from the text this one left.
-  run.request = { ...run.request, before: openTexts() }
+  run.request = { ...run.request, before: nowAsking() }
   return outcome === 'applied' || outcome === 'nothing'
     ? { applied: true }
     : { applied: false, failureReason: 'The change waits for the user.' }
@@ -162,13 +164,13 @@ export const runAction = async (
   const outcome = edit ? await applyServerEdit(serverEditOf(edit), request) : 'nothing'
   const isKnown = command !== undefined && providerOf(ready).commands.includes(command.command)
   if (!isKnown || outcome === 'shown' || outcome === 'elsewhere') return outcome
-  const after = await runCommand(ready, command, { ...request, before: edit ? openTexts() : before })
+  const after = await runCommand(ready, command, { ...request, before: edit ? nowAsking() : before })
   return after === 'nothing' ? outcome : after
 }
 
 // Asked one problem at a time, since a server has no word for all of a kind; the edits are then made as one step.
 export const fixAlike = async (path: string, { ready, action, alike }: OfferedAction) => {
-  const before = openTexts()
+  const before = nowAsking()
   const { server, root, file } = ready
   const wanted = fixKey(action.title)
   const fixes = await Promise.all(
@@ -188,7 +190,7 @@ export const fixAlike = async (path: string, { ready, action, alike }: OfferedAc
 }
 
 const sourceActions = async (path: string, ready: ReadyClient, kind: string): Promise<Array<OfferedAction>> => {
-  const before = openTexts()
+  const before = nowAsking()
   const { doc } = ready.file
   const actions = await askFor(ready, 0, doc.length, diagnosticsOf(path, ready.server), kind)
   return actions.filter((action) => isOfKind(action.kind, kind)).map((action) => ({ ready, action, before, alike: [] }))

@@ -1,6 +1,6 @@
 use std::fs::{File, OpenOptions};
 use std::io::{self, ErrorKind, Read, Seek, Write};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use serde::{Deserialize, Serialize};
@@ -141,16 +141,70 @@ pub fn write_text(
     format: Format,
     expected: &Expected,
 ) -> io::Result<WriteOutcome> {
-    let target = save_target(path)?;
-    let on_disk = read_existing(&target)?;
+    let place = LocalPlace::new(save_target(path)?)?;
+    write_with(&place, expected, |on_disk| encode(text, format, on_disk))
+}
+
+// The server for other devices writes through an open folder instead of a path (`remote/files.rs`), so a folder swapped
+// for a link meanwhile cannot move the write out of the project.
+pub trait Place {
+    // For reading and writing, so a read-only file is refused; a rename would replace it without a word.
+    fn open(&self) -> io::Result<File>;
+    fn create_temp(&self) -> io::Result<File>;
+    fn rename_temp(&self) -> io::Result<()>;
+    fn remove_temp(&self);
+}
+
+pub struct LocalPlace {
+    target: PathBuf,
+    temp: PathBuf,
+}
+
+impl LocalPlace {
+    pub fn new(target: PathBuf) -> io::Result<Self> {
+        Ok(Self {
+            temp: temp_beside(&target)?,
+            target,
+        })
+    }
+}
+
+impl Place for LocalPlace {
+    fn open(&self) -> io::Result<File> {
+        OpenOptions::new().read(true).write(true).open(&self.target)
+    }
+
+    fn create_temp(&self) -> io::Result<File> {
+        if let Some(parent) = self.target.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        File::create_new(&self.temp)
+    }
+
+    fn rename_temp(&self) -> io::Result<()> {
+        std::fs::rename(&self.temp, &self.target)
+    }
+
+    fn remove_temp(&self) {
+        let _ = std::fs::remove_file(&self.temp);
+    }
+}
+
+pub fn write_with(
+    place: &impl Place,
+    expected: &Expected,
+    bytes: impl FnOnce(Option<&[u8]>) -> Vec<u8>,
+) -> io::Result<WriteOutcome> {
+    let mut original = open_existing(place)?;
+    let on_disk = original.as_mut().map(read_all).transpose()?;
     if !expected.allows(on_disk.as_deref()) {
         return Ok(WriteOutcome::Changed);
     }
-    let bytes = encode(text, format, on_disk.as_deref());
-    let is_written = if on_disk.is_some() {
-        replace(&target, &bytes, expected)?
-    } else {
-        create(&target, &bytes, expected)?
+    let bytes = bytes(on_disk.as_deref());
+    drop(on_disk);
+    let is_written = match original {
+        Some(original) => replace(place, original, &bytes, expected)?,
+        None => finish(place, place.create_temp()?, &bytes, expected)?,
     };
     Ok(if is_written {
         WriteOutcome::Written {
@@ -336,50 +390,41 @@ fn with_kept_endings(text: &str, before: &str) -> String {
     result
 }
 
-fn read_existing(target: &Path) -> io::Result<Option<Vec<u8>>> {
-    match std::fs::read(target) {
-        Ok(bytes) => Ok(Some(bytes)),
+fn open_existing(place: &impl Place) -> io::Result<Option<File>> {
+    match place.open() {
+        Ok(file) => Ok(Some(file)),
         Err(error) if error.kind() == ErrorKind::NotFound => Ok(None),
         Err(error) => Err(error),
     }
 }
 
-fn create(target: &Path, bytes: &[u8], expected: &Expected) -> io::Result<bool> {
-    if let Some(parent) = target.parent() {
-        std::fs::create_dir_all(parent)?;
-    }
-    let temp = temp_beside(target)?;
-    let file = OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(&temp)?;
-    finish(file, &temp, target, bytes, expected)
+fn read_all(file: &mut File) -> io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    file.rewind()?;
+    file.read_to_end(&mut bytes)?;
+    Ok(bytes)
 }
 
 // Renaming a new file over the old one gives it a new identity, so a file with a second name, or one whose owner and
 // attributes cannot be copied, is written in place instead.
-fn replace(target: &Path, bytes: &[u8], expected: &Expected) -> io::Result<bool> {
-    // Fails for a read-only file, which a rename would replace without a word.
-    let mut original = OpenOptions::new().read(true).write(true).open(target)?;
-    let temp = temp_beside(target)?;
+fn replace(
+    place: &impl Place,
+    mut original: File,
+    bytes: &[u8],
+    expected: &Expected,
+) -> io::Result<bool> {
     let copy = if has_other_names(&original)? {
         None
     } else {
-        OpenOptions::new()
-            .write(true)
-            .create_new(true)
-            .open(&temp)
-            .ok()
+        place.create_temp().ok()
     };
     if let Some(copy) = copy {
         if copy_attributes(&original, &copy).is_ok() {
-            return finish(copy, &temp, target, bytes, expected);
+            return finish(place, copy, bytes, expected);
         }
-        let _ = std::fs::remove_file(&temp);
+        place.remove_temp();
     }
-    let mut now = Vec::new();
-    original.read_to_end(&mut now)?;
-    if !expected.allows(Some(&now)) {
+    if !expected.allows(Some(&read_all(&mut original)?)) {
         return Ok(false);
     }
     original.rewind()?;
@@ -391,23 +436,25 @@ fn replace(target: &Path, bytes: &[u8], expected: &Expected) -> io::Result<bool>
 
 // The version is compared once more after the slow part, so only the rename is between the check and the write.
 fn finish(
-    mut file: File,
-    temp: &Path,
-    target: &Path,
+    place: &impl Place,
+    mut temp: File,
     bytes: &[u8],
     expected: &Expected,
 ) -> io::Result<bool> {
     let written = (|| {
-        file.write_all(bytes)?;
-        file.sync_all()?;
-        if *expected != Expected::Any && !expected.allows(read_existing(target)?.as_deref()) {
-            return Ok(false);
+        temp.write_all(bytes)?;
+        temp.sync_all()?;
+        if *expected != Expected::Any {
+            let on_disk = open_existing(place)?.as_mut().map(read_all).transpose()?;
+            if !expected.allows(on_disk.as_deref()) {
+                return Ok(false);
+            }
         }
-        std::fs::rename(temp, target)?;
+        place.rename_temp()?;
         Ok(true)
     })();
     if !matches!(written, Ok(true)) {
-        let _ = std::fs::remove_file(temp);
+        place.remove_temp();
     }
     written
 }
@@ -482,8 +529,6 @@ fn copy_extended(from: &File, to: &File) -> io::Result<()> {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
     use super::*;
 
     const LIMIT: u64 = 1024 * 1024;
@@ -707,12 +752,12 @@ mod tests {
     fn a_change_during_the_write_is_seen_before_the_rename() {
         let dir = TempDir::new("race");
         let path = dir.file("file.txt", b"theirs\n");
-        let temp = temp_beside(&path).unwrap();
-        let file = File::create_new(&temp).unwrap();
+        let place = LocalPlace::new(path.clone()).unwrap();
+        let temp = place.create_temp().unwrap();
         let expected = Expected::Version {
             version: version_of(b"mine\n"),
         };
-        assert!(!finish(file, &temp, &path, b"edited\n", &expected).unwrap());
+        assert!(!finish(&place, temp, b"edited\n", &expected).unwrap());
         assert_eq!(std::fs::read(&path).unwrap(), b"theirs\n");
         assert!(dir.leftovers().is_empty());
     }

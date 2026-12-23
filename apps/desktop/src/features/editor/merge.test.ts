@@ -1,0 +1,82 @@
+import { ChangeSet, Text } from '@codemirror/state'
+import { describe, expect, it } from 'vitest'
+import { lineChanges, mergeChanges } from './merge'
+
+const doc = (text: string) => Text.of(text.split('\n'))
+
+const applied = (before: string, after: string) =>
+  ChangeSet.of(lineChanges(doc(before), doc(after)), before.length)
+    .apply(doc(before))
+    .toString()
+
+const merged = (base: string, mine: string, theirs: string) =>
+  mergeChanges(doc(base), doc(mine), doc(theirs))?.apply(doc(mine)).toString() ?? null
+
+describe('lineChanges', () => {
+  it('turns one text into the other', () => {
+    const texts = [
+      '',
+      'a',
+      'a\n',
+      '\n',
+      'a\nb\nc',
+      'a\nc',
+      'b\nc\n',
+      'x\na\nb\nc\ny',
+      'c\nb\na',
+      'a\nb\nc\n\n',
+      'A\nb\nC'
+    ]
+    for (const before of texts)
+      for (const after of texts) expect(applied(before, after), `${before} -> ${after}`).toBe(after)
+  })
+
+  it('leaves the lines between two changes alone', () => {
+    expect(lineChanges(doc('one\ntwo\nthree\nfour\nfive'), doc('one!\ntwo\nthree\nnew\nfour\nfiv'))).toEqual([
+      { from: 3, to: 3, insert: '!' },
+      { from: 14, to: 14, insert: 'new\n' },
+      { from: 22, to: 23, insert: '' }
+    ])
+  })
+
+  it('works on a random file edited at random', () => {
+    let seed = 7
+    const random = (below: number) => {
+      seed = (seed * 48271) % 2147483647
+      return seed % below
+    }
+    for (let round = 0; round < 300; round++) {
+      const before = Array.from({ length: random(12) + 1 }, () => 'abc'[random(3)] ?? '')
+      const after = [...before]
+      for (let edit = random(4); edit >= 0; edit--)
+        after.splice(random(after.length + 1), random(3), ...'xy'.slice(random(3)))
+      const text = after.join('\n')
+      expect(applied(before.join('\n'), text)).toBe(text)
+    }
+  })
+})
+
+describe('mergeChanges', () => {
+  const base = 'one\ntwo\nthree\nfour\nfive\nsix'
+
+  it('joins edits that do not touch each other', () => {
+    expect(merged(base, 'ONE\ntwo\nthree\nfour\nfive\nsix', 'one\ntwo\nthree\nFOUR\nfive\nsix\nseven')).toBe(
+      'ONE\ntwo\nthree\nFOUR\nfive\nsix\nseven'
+    )
+    expect(merged(base, 'one\nthree\nfour\nfive\nsix', 'one\ntwo\nthree\nfour\nnew\nfive\nsix')).toBe(
+      'one\nthree\nfour\nnew\nfive\nsix'
+    )
+  })
+
+  it('takes a change both sides made once', () => {
+    expect(merged(base, 'ONE\ntwo\nthree\nfour\nfive\nSIX', 'ONE\ntwo\nthree\nFOUR\nfive\nsix')).toBe(
+      'ONE\ntwo\nthree\nFOUR\nfive\nSIX'
+    )
+  })
+
+  it('refuses edits of the same or neighbouring lines', () => {
+    expect(merged(base, 'one\nTWO\nthree\nfour\nfive\nsix', 'one\n2\nthree\nfour\nfive\nsix')).toBeNull()
+    expect(merged(base, 'one\nTWO\nthree\nfour\nfive\nsix', 'one\ntwo\nTHREE\nfour\nfive\nsix')).toBeNull()
+    expect(merged(base, `${base}\nmine`, `${base}\ntheirs`)).toBeNull()
+  })
+})

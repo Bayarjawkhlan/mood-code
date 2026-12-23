@@ -4,7 +4,7 @@ import { EditorView } from '@codemirror/view'
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef } from 'react'
 import type { Ref } from 'react'
 import { changesBetween } from '@/features/editor/changes'
-import { languageCompartment, loadLanguage, plainEditorExtensions } from '@/features/editor/utils'
+import { languageCompartment, loadLanguage, plainEditorExtensions } from '@/features/editor/extensions'
 import { useSettings } from '@/features/settings/store'
 
 export type BodyEditorHandle = { replace: (text: string) => void }

@@ -4,7 +4,7 @@ import { useSettings } from '@/features/settings/store'
 import type { DropSide } from '@/lib/drop-zones'
 import type { MovedPath } from '@/lib/ipc'
 import { MAX_CLOSED_TABS, MAX_EDITOR_GROUPS } from './constants'
-import type { CloseRequest, DiffTab, EditorGroup, EditorTab, TabDrag, TabMode, TabRef } from './types'
+import type { CloseRequest, DiffTab, DiskChange, EditorGroup, EditorTab, TabDrag, TabMode, TabRef } from './types'
 
 // `index` counts positions in the target row without the moved tab; `side` places a group that does not exist yet.
 export type TabDestination = { groupId: string; index?: number; side?: DropSide }
@@ -16,6 +16,7 @@ type EditorStore = {
   activePath: string | null
   // Keyed by document (tab id), so the copies of a file in both groups share it.
   dirty: Record<string, boolean>
+  diskChanges: Record<string, DiskChange>
   closing: CloseRequest | null
   // Most recently closed last, for reopening.
   closed: Array<EditorTab>
@@ -34,6 +35,7 @@ type EditorStore = {
   focusGroup: (groupId: string) => void
   closeGroup: (groupId: string) => void
   setDirty: (id: string, isDirty: boolean) => void
+  setDiskChange: (id: string, change: DiskChange | null) => void
   setClosing: (closing: CloseRequest | null) => void
   setQuickOpen: (open: boolean) => void
   setDiffView: (ref: TabRef, view: Partial<Pick<DiffTab, 'mode' | 'hideWhitespace'>>) => void
@@ -91,6 +93,7 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   focusedGroupId: FIRST_GROUP.id,
   activePath: null,
   dirty: {},
+  diskChanges: {},
   closing: null,
   closed: [],
   quickOpen: false,
@@ -160,8 +163,11 @@ export const useEditor = create<EditorStore>()((set, get) => ({
       const gone = removed.filter((tab, index) => !open.has(tab.id) && removed.indexOf(tab) === index)
       const goneIds = new Set(gone.map((tab) => tab.id))
       const closed = [...state.closed.filter((tab) => !goneIds.has(tab.id)), ...gone].slice(-MAX_CLOSED_TABS)
-      const dirty = Object.fromEntries(Object.entries(state.dirty).filter(([id]) => open.has(id)))
-      return { ...settle(groups, state.focusedGroupId), dirty, closed }
+      const openOnly = <T>(byId: Record<string, T>) =>
+        Object.fromEntries(Object.entries(byId).filter(([id]) => open.has(id)))
+      const dirty = openOnly(state.dirty)
+      const diskChanges = openOnly(state.diskChanges)
+      return { ...settle(groups, state.focusedGroupId), dirty, diskChanges, closed }
     }),
   retargetTabs: (moves) =>
     set((state) => {
@@ -171,14 +177,17 @@ export const useEditor = create<EditorStore>()((set, get) => ({
         return { ...group, tabs, activeId: tabs[active]?.id ?? group.activeId }
       })
       const open = new Map(state.groups.flatMap((group) => group.tabs.map((tab) => [tab.id, tab])))
-      const dirty = Object.fromEntries(
-        Object.entries(state.dirty).map(([id, isDirty]) => {
-          const tab = open.get(id)
-          return [tab ? retargeted(tab, moves).id : id, isDirty]
-        })
-      )
+      const withNewIds = <T>(byId: Record<string, T>) =>
+        Object.fromEntries(
+          Object.entries(byId).map(([id, value]) => {
+            const tab = open.get(id)
+            return [tab ? retargeted(tab, moves).id : id, value]
+          })
+        )
+      const dirty = withNewIds(state.dirty)
+      const diskChanges = withNewIds(state.diskChanges)
       const closed = state.closed.map((tab) => retargeted(tab, moves))
-      return { ...settle(groups, state.focusedGroupId), dirty, closed }
+      return { ...settle(groups, state.focusedGroupId), dirty, diskChanges, closed }
     }),
   transferTab: (from, to, mode) =>
     set((state) => {
@@ -222,6 +231,13 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   focusGroup: (groupId) => set((state) => (state.focusedGroupId === groupId ? state : settle(state.groups, groupId))),
   setDirty: (id, isDirty) =>
     set((state) => (state.dirty[id] === isDirty ? state : { dirty: { ...state.dirty, [id]: isDirty } })),
+  setDiskChange: (id, change) =>
+    set((state) => {
+      const { [id]: before, ...others } = state.diskChanges
+      if (change === null) return before === undefined ? state : { diskChanges: others }
+      const isSame = before !== undefined && JSON.stringify(before) === JSON.stringify(change)
+      return isSame ? state : { diskChanges: { ...others, [id]: change } }
+    }),
   setClosing: (closing) => set({ closing }),
   setQuickOpen: (quickOpen) => set({ quickOpen }),
   setDiffView: (ref, view) =>
@@ -237,5 +253,7 @@ export const useEditor = create<EditorStore>()((set, get) => ({
     })),
   setDrag: (drag) => set({ drag })
 }))
+
+export const groupOf = (groupId: string) => useEditor.getState().groups.find((group) => group.id === groupId)
 
 export const useHasTabs = () => useEditor((state) => state.groups.some((group) => group.tabs.length > 0))

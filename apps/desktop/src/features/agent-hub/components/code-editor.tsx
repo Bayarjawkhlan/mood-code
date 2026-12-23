@@ -1,7 +1,7 @@
 import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { languageCompartment, loadLanguage, plainEditorExtensions } from '@/features/editor/utils'
+import { languageCompartment, loadLanguage, plainEditorExtensions } from '@/features/editor/extensions'
 import { useSettings } from '@/features/settings/store'
 
 type CodeEditorProps = { path: string; initial: string; onChange: (text: string) => void }

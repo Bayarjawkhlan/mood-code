@@ -4,7 +4,7 @@ import { EditorView } from '@codemirror/view'
 import { useEffect, useRef } from 'react'
 import { useSettings } from '@/features/settings/store'
 import { cn } from '@/lib/utils'
-import { languageCompartment, loadLanguage, readOnlyExtensions } from '../utils'
+import { languageCompartment, loadLanguage, readOnlyExtensions } from '../extensions'
 
 type InlineDiffProps = { path: string; original: string; modified: string; className?: string }
 

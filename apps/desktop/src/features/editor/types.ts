@@ -48,3 +48,16 @@ export type TabDrag = {
   x: number
   y: number
 }
+
+export type ChangeAuthor = { threadId: string; title: string }
+
+// The file on disk is no longer the one these unsaved edits started from. `gone` is a deleted file, `unreadable` one
+// that is no longer text; neither has a text to compare with or take.
+export type DiskChange = {
+  kind: 'changed' | 'gone' | 'unreadable'
+  author: ChangeAuthor | null
+  canMerge: boolean
+  isComparing: boolean
+  // Counts the saves that waited for an answer, so the choice comes to the front each time; Keep mine then saves.
+  saves: number
+}

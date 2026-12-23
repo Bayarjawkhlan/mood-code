@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from 'react'
+import { revealInFile } from '@/features/editor/buffers'
 import { useEditor } from '@/features/editor/store'
-import { revealInFile } from '@/features/editor/utils'
 import { isInside } from '@/features/files/paths'
 import { revealInFinder, revealInTree } from '@/features/files/utils'
 import { useLayout } from '@/features/shell/store'

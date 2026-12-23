@@ -2,18 +2,16 @@ import { EditorView } from '@codemirror/view'
 import { useEffect, useRef, useState } from 'react'
 import { LanguageServerNotice } from '@/features/language-server/components/language-server-notice'
 import { useSettings } from '@/features/settings/store'
-import { useEditor } from '../store'
+import { attachView, detachView, loadBuffer } from '../buffers'
 import {
-  attachView,
-  detachView,
   fontCompartment,
   fontTheme,
   languageCompartment,
-  loadBuffer,
   loadLanguage,
   wrapCompartment,
   wrapExtension
-} from '../utils'
+} from '../extensions'
+import { useEditor } from '../store'
 import { EditorContextMenu } from './editor-context-menu'
 
 type CodeEditorProps = { groupId: string; path: string }

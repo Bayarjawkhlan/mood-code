@@ -20,7 +20,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use mood_protocol::envelope::close_code;
 use mood_protocol::handshake::{PublicKey, StaticSecret, encode};
-use mood_protocol::{CommandResult, ErrorCode, Event, FileTransferMode, Outcome, ProtocolError};
+use mood_protocol::{
+    CommandResult, ErrorCode, Event, FileExpected, FileTransferMode, Outcome, ProtocolError,
+};
 use serde::Serialize;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -734,8 +736,19 @@ pub async fn remote_file_list(root: String, path: String) -> AppResult<Outcome> 
 }
 
 #[tauri::command]
-pub async fn remote_file_write(root: String, path: String, text: String) -> AppResult<Outcome> {
-    blocking(move || Ok(outcome(files::write(Path::new(&root), &path, &text)))).await
+pub async fn remote_file_write(
+    root: String,
+    path: String,
+    text: String,
+    expected: Option<FileExpected>,
+    keep_line_endings: Option<bool>,
+) -> AppResult<Outcome> {
+    let keep = keep_line_endings == Some(true);
+    blocking(move || {
+        let root = Path::new(&root);
+        Ok(outcome(files::write(root, &path, &text, expected, keep)))
+    })
+    .await
 }
 
 #[tauri::command]

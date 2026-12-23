@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
+import { revealInFile } from '@/features/editor/buffers'
 import { useEditor } from '@/features/editor/store'
-import { revealInFile } from '@/features/editor/utils'
 import { baseName } from '@/features/files/paths'
 import { revealInTree } from '@/features/files/utils'
 import { SETTINGS_SECTIONS } from '@/features/settings/constants'

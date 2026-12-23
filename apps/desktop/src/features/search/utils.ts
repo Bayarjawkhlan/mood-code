@@ -1,9 +1,9 @@
 import { EditorView } from '@codemirror/view'
 import { msg, plural, t } from '@lingui/core/macro'
 import { toast } from 'sonner'
+import { editUnsavedText, onTextChanged, revealInFile, syncOpenBuffers, unsavedTexts } from '@/features/editor/buffers'
+import type { UnsavedText } from '@/features/editor/buffers'
 import { useEditor } from '@/features/editor/store'
-import { editUnsavedText, onTextChanged, reloadOpenBuffers, revealInFile, unsavedTexts } from '@/features/editor/utils'
-import type { UnsavedText } from '@/features/editor/utils'
 import { onFilesChanged } from '@/features/environments/utils'
 import { isInside, relativeTo } from '@/features/files/paths'
 import { useNewThread } from '@/features/new-thread/store'
@@ -292,7 +292,7 @@ export const replaceIn = async (root: string, picks: Array<ReplacePick>) => {
         )
       }
     }))
-    reloadOpenBuffers()
+    syncOpenBuffers()
     for (const path of [...changed, ...report.left.map((file) => file.path)]) pendingPaths.add(path)
     for (const { path } of open) if (done.has(path)) pendingPaths.delete(path)
     await Promise.all([refreshFiles(root), loadRecent(root)])
@@ -364,7 +364,7 @@ export const undoReplacement = async (root: string, id: string) => {
     const report = { ...result, left: [...result.left, ...missed] }
     const files = report.restored.length + report.open.length - missed.length
     useSearch.setState({ report: { kind: 'undone', report, files }, replaced: {} })
-    reloadOpenBuffers()
+    syncOpenBuffers()
     for (const path of [...report.restored, ...report.open.map((file) => file.path)]) pendingPaths.add(path)
     await Promise.all([refreshFiles(root), loadRecent(root)])
   } catch (error) {

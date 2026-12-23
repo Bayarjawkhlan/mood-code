@@ -1036,7 +1036,7 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
     case 'fileWrite': {
       const project = projectOf(command.projectId)
       if (!project) return noProject(command.projectId)
-      return ipc.remoteFileWrite(project.path, command.path, command.text)
+      return ipc.remoteFileWrite(project.path, command.path, command.text, command.expected, command.keepLineEndings)
     }
     case 'terminalClose': {
       const ptyId = Number(command.terminalId)

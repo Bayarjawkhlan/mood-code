@@ -15,7 +15,7 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
   its stored state) with the `synced` annotation and `addToHistory: false`, so it is never forwarded back and undo
   stays per group. Diff copies forward between their live views the same way. Moving a tab re-keys its slot, so undo
   travels with it; a store subscription drops slots and buffers whose tab is gone. Never give two views one state.
-- Buffers live in a module-level map in `features/editor/utils.ts`, not in React or Zustand. The editor store holds
+- Buffers live in a module-level map in `features/editor/buffers.ts`, not in React or Zustand. The editor store holds
   only groups, tabs, focus, dirty flags, the close request and the drag in progress.
 - Closing goes through `requestClose(targets)`: only the last open copy of a dirty document asks, and one dialog lists
   every unsaved file of a Close Others or Close All.
@@ -31,7 +31,7 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
 - The editor panel is not rendered while no tab is open (`useLayout().editorOpen === 'auto'`). Opening a file or
   closing the last tab resets it to `'auto'`; the top-bar toggle and `⌥⌘B` set `'shown'` or `'hidden'`. Its width in
   pixels lives in `useLayout().editorWidth`.
-- Saving writes through `ipc.writeFile` (atomic in Rust), formatting first when format on save is on.
+- `saveDoc` is the only way to save. It compares with the disk, formats when format on save is on, then writes.
 - Formatting goes through `formatDocument` (`features/formatter/utils.ts`), which sends the formatter settings with
   every call. Rust (`formatter/`) picks the formatter: a project's own Prettier or Biome, then the first enabled
   custom formatter, then the language plugin's formatter (`features/plugins/`, spec `desktop/0057`). Only the bundled Prettier runs in the web view.
@@ -48,9 +48,13 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
   [spec ui/0003](../../../../../docs/specs/desktop/ui/0003-final-keybindings.md).
 - Closing the last copy of a dirty tab asks Save, Don't save or Cancel in an in-app dialog. `window.confirm`, `alert`
   and `prompt` return at once in WKWebView, so the app never uses them.
-- When a file changes on disk (`fs-changed` event) and its buffer is clean, it reloads as one minimal change kept out
-  of undo history, so selections and scroll stay; a dirty buffer is left alone. The panel holds the one listener, so
-  a file shown in both groups reloads once. A diff buffer carries a `revision`; every view of it rebuilds when it moves.
+- When a file changes on disk (`fs-changed` event, window focus) `syncWithDisk` in `buffers.ts` reads it. A clean buffer
+  reloads line by line and out of undo history, so cursors, folds and scroll stay. A dirty one keeps its text and gets a
+  `diskChanges` entry in the store, which `DiskChangeBar` shows with Compare, Merge both, Take theirs and Keep mine. The
+  bar never takes the focus on its own, only after a ⌘S that has to ask first.
+- Every write goes through `writeFileAt` with the version the text started from (`workspace/text.rs`), so nothing on disk
+  is replaced that the editor has not shown. A diff buffer follows the same rules and carries a `revision`; every view of
+  it rebuilds when it moves.
 - Language features (specs `desktop/0034`, `desktop/0057`) live in `features/language-server/`: a generic
   `@codemirror/lsp-client` client with one shared workspace per project and server (not `LSPPlugin`, whose workspace
   is per view while our views swap states). A file gets the servers its installed language plugin includes

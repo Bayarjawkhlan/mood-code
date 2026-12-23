@@ -65,7 +65,14 @@ export type Project = {
 }
 
 // `path` and `root` stay null until the thread's first send creates the worktree.
-export type ThreadWorktree = { base: string; branch: string; path: string | null; root: string | null }
+export type ThreadWorktree = {
+  base: string
+  branch: string
+  path: string | null
+  root: string | null
+  // Set on one made again after a cleanup: the time of the commit its branch was on then.
+  remadeAt?: number
+}
 
 export type RemovedWorktree = Pick<ThreadWorktree, 'base' | 'branch'>
 
@@ -351,6 +358,8 @@ export type Thread = {
   worktree?: ThreadWorktree
   // Where it worked until a cleanup removed the worktree; its next turn makes it again. Never beside `worktree`.
   removedWorktree?: RemovedWorktree
+  // The `settledAt` a finished sub-thread got when it closed by itself; any other `settledAt` came from somebody.
+  autoClosedAt?: number
   parent?: ThreadParent
   // False when a sub-thread's result must not start a turn here; missing is on.
   wakeOnResults?: false

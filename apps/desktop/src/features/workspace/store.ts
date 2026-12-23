@@ -37,7 +37,7 @@ type WorkspaceStore = {
   placeThread: (id: string, patch: Partial<Pick<Thread, PlacementField>>) => void
 }
 
-type PlacementField = 'pinnedAt' | 'archivedAt' | 'settledAt' | 'snoozedUntil' | 'unread'
+type PlacementField = 'pinnedAt' | 'archivedAt' | 'settledAt' | 'autoClosedAt' | 'snoozedUntil' | 'unread'
 
 export const newId = () => crypto.randomUUID()
 

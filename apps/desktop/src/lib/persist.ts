@@ -215,7 +215,8 @@ const parseWorktree = (raw: unknown): { worktree?: ThreadWorktree } => {
       base: raw.base,
       branch: raw.branch,
       path: isAbsolute ? path : null,
-      root: isAbsolute ? (stringOr(raw.root, null) ?? path) : null
+      root: isAbsolute ? (stringOr(raw.root, null) ?? path) : null,
+      ...(typeof raw.remadeAt === 'number' && { remadeAt: raw.remadeAt })
     }
   }
 }
@@ -402,6 +403,7 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     createdAt,
     updatedAt,
     settledAt: numberOr(raw.settledAt, null),
+    ...(typeof raw.autoClosedAt === 'number' && { autoClosedAt: raw.autoClosedAt }),
     snoozedUntil: numberOr(raw.snoozedUntil, null),
     pinnedAt: numberOr(raw.pinnedAt, null),
     archivedAt: numberOr(raw.archivedAt, isScheduleChat(raw.schedule) ? updatedAt : null),

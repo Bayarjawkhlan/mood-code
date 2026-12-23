@@ -658,6 +658,7 @@ describe('closing finished sub-threads', () => {
     stopWatching()
     expect(app.cleaned).toEqual(['/other'])
     expect(must(id)).toMatchObject({ worktree: { path: '/wt' }, parent: { unmerged: 2 } })
+    expect(must(id).autoClosedAt).toBe(must(id).settledAt)
   })
 
   it('counts from the moment the user leaves one that was open in front of them', async () => {

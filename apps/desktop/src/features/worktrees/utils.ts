@@ -17,7 +17,7 @@ import { startsInWorktree } from './migrate'
 import { worktreeSlug } from './names'
 import { holdTurnsWhile, isBeingRemoved, leftWorktree, removalOf } from './removal'
 import { useWorktreeDialog } from './store'
-import { settledSince, threadsOn, worksIn, worktreeTarget } from './targets'
+import { isSettledTarget, settledSince, threadsOn, worksIn, worktreeTarget } from './targets'
 import type { UnusedWorktree, WorkspaceChoice } from './types'
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -123,12 +123,13 @@ const checkOutAgain = async (project: Project, { base, branch }: RemovedWorktree
   const kept = branches.find((candidate) => !candidate.isRemote && candidate.name === branch)
   if (!kept) {
     const notice = t`The worktree was removed and its branch ${branch} is gone. It is made again from ${base}.`
-    return { made: await create(branch, base, true), notice }
+    return { made: await create(branch, base, true), remadeAt: undefined, notice }
   }
   const madeFromCopy = async (name: string) => {
     const made = await create(name, branch)
     return {
       made,
+      remadeAt: undefined,
       notice: t`The worktree was removed. It is made again on the new branch ${name}, because ${branch} is checked out elsewhere.`
     }
   }
@@ -144,7 +145,11 @@ const checkOutAgain = async (project: Project, { base, branch }: RemovedWorktree
   await ipc
     .worktreeRemove(project.path, '', standIn, branch, false)
     .catch((error: unknown) => console.error(`Could not delete the branch ${standIn}`, error))
-  return { made: { ...made, branch }, notice: t`The worktree was removed. It is made again from its branch ${branch}.` }
+  return {
+    made: { ...made, branch },
+    remadeAt: kept.committedAt,
+    notice: t`The worktree was removed. It is made again from its branch ${branch}.`
+  }
 }
 
 const restoring = new Map<string, Promise<{ path: string; notice: string }>>()
@@ -155,8 +160,8 @@ export const restoreWorktree = (threadId: string, project: Project, removed: Rem
   const running = restoring.get(key)
   if (running) return running
   const promise = checkOutAgain(project, removed)
-    .then(({ made, notice }) => {
-      const worktree = { base: removed.base, branch: made.branch, path: made.path, root: made.root }
+    .then(({ made, remadeAt, notice }) => {
+      const worktree = { base: removed.base, branch: made.branch, path: made.path, root: made.root, remadeAt }
       const patch = { worktree, removedWorktree: undefined }
       useWorkspace.setState((state) => ({
         threads: state.threads.map((thread) =>
@@ -478,10 +483,21 @@ const cleanupTargets = (threads: ReadonlyArray<Thread>) => {
   return targets
 }
 
-const cleanUpWorktrees = async (now: number) => {
+// A remade worktree is on a branch that may be merged already, so until the branch moves that says nothing about it.
+const isAsRemade = async (project: Project, target: string) => {
+  const remade = threadsOn(useWorkspace.getState().threads, target).find(
+    (thread) => thread.worktree?.remadeAt
+  )?.worktree
+  if (!remade) return false
+  const { branches } = await ipc.gitBranches(project.path)
+  const branch = branches.find((candidate) => !candidate.isRemote && candidate.name === remade.branch)
+  return branch?.committedAt === remade.remadeAt
+}
+
+const cleanUpWorktrees = async (now: number, { isScheduled }: { isScheduled: boolean }) => {
   const { worktreeDeleteMerged, worktreeDeleteInactive, worktreeInactiveDays } = useSettings.getState()
   const { worktreeWhenSettled, worktreeSettledDays } = useSettings.getState()
-  const removesSettled = worktreeWhenSettled === 'remove'
+  const removesSettled = isScheduled && worktreeWhenSettled === 'remove'
   if (!worktreeDeleteMerged && !worktreeDeleteInactive && !removesSettled) return
   const isDue = (target: string) => {
     const since = removesSettled ? settledSince(useWorkspace.getState().threads, target) : null
@@ -502,6 +518,8 @@ const cleanUpWorktrees = async (now: number) => {
     if (rule === null) continue
     const isReady = () => isIdle(target) && !isProtected(target) && (rule !== 'pushed' || isDue(target))
     try {
+      const isOpen = !isSettledTarget(useWorkspace.getState().threads, target)
+      if (rule === 'merged' && isOpen && (await isAsRemade(project, target))) continue
       const result = await cleanUpWorktree(project.path, target, rule, isReady)
       if (result?.kind === 'removed') count += 1
     } catch (error) {
@@ -514,16 +532,15 @@ const cleanUpWorktrees = async (now: number) => {
   })
 }
 
-// At launch, hourly, and when a cleanup switch is turned on; changing the days waits for the next hour.
+// The settled rule waits for the next hour when it is chosen, so the days can be set first.
 export const watchWorktreeCleanup = () => {
-  void cleanUpWorktrees(Date.now())
-  const timer = setInterval(() => void cleanUpWorktrees(Date.now()), CLEANUP_INTERVAL_MS)
+  void cleanUpWorktrees(Date.now(), { isScheduled: true })
+  const timer = setInterval(() => void cleanUpWorktrees(Date.now(), { isScheduled: true }), CLEANUP_INTERVAL_MS)
   const stopSettings = useSettings.subscribe((state, previous) => {
     const turnedOn =
       (state.worktreeDeleteMerged && !previous.worktreeDeleteMerged) ||
-      (state.worktreeDeleteInactive && !previous.worktreeDeleteInactive) ||
-      (state.worktreeWhenSettled === 'remove' && previous.worktreeWhenSettled !== 'remove')
-    if (turnedOn) void cleanUpWorktrees(Date.now())
+      (state.worktreeDeleteInactive && !previous.worktreeDeleteInactive)
+    if (turnedOn) void cleanUpWorktrees(Date.now(), { isScheduled: false })
   })
   return () => {
     clearInterval(timer)

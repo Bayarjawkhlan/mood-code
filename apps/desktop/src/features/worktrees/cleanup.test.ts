@@ -5,10 +5,10 @@ import { useRail } from '@/features/sidebar/store'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, Thread } from '@/features/workspace/types'
 import type { WorktreeCleanup } from '@/lib/ipc'
-import { DAY_MS } from './constants'
+import { CLEANUP_INTERVAL_MS, DAY_MS } from './constants'
 import { deleteWorktreeOfDeletedThread, restoreWorktree, watchWorktreeCleanup } from './utils'
 
-const { ipc, settings, held } = vi.hoisted(() => ({
+const { ipc, settings, held, onSettings } = vi.hoisted(() => ({
   ipc: {
     worktreeCleanup: vi.fn<(root: string, path: string, rule: string) => Promise<WorktreeCleanup>>(),
     worktreeCreate: vi.fn(),
@@ -29,13 +29,20 @@ const { ipc, settings, held } = vi.hoisted(() => ({
     worktreeBranchPrefix: 'mood/',
     keepMainUpToDate: false
   },
-  held: new Set<string>()
+  held: new Set<string>(),
+  onSettings: { current: (_state: unknown, _previous: unknown): void => undefined }
 }))
 
 vi.mock('sonner', () => ({ toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn() }) }))
 vi.mock('@/lib/ipc', () => ({ ipc }))
 vi.mock('@/features/settings/store', () => ({
-  useSettings: { getState: () => settings, subscribe: () => () => undefined }
+  useSettings: {
+    getState: () => settings,
+    subscribe: (listener: (state: unknown, previous: unknown) => void) => {
+      onSettings.current = listener
+      return () => undefined
+    }
+  }
 }))
 vi.mock('@/features/jobs/store', () => ({ isHeldByJob: (id: string) => held.has(id) }))
 vi.mock('@/features/git/utils', () => ({ startCommit: vi.fn() }))
@@ -116,6 +123,53 @@ describe('cleaning up settled worktrees', () => {
     expect(await cleaned()).toEqual(['/w/x pushed'])
   })
 
+  it('waits for the next hour when the rule is chosen, and leaves it out when another one is turned on', async () => {
+    load(thread('a', 'x'), thread('b', 'y', { settledAt: null }))
+    const before = { ...settings, worktreeWhenSettled: 'ask' }
+    settings.worktreeWhenSettled = 'ask'
+    const stop = watchWorktreeCleanup()
+    settings.worktreeWhenSettled = 'remove'
+    onSettings.current({ ...settings }, before)
+    await vi.advanceTimersByTimeAsync(0)
+    expect(ipc.worktreeCleanup).not.toHaveBeenCalled()
+    settings.worktreeDeleteMerged = true
+    onSettings.current({ ...settings }, { ...settings, worktreeDeleteMerged: false })
+    await vi.advanceTimersByTimeAsync(0)
+    expect(ipc.worktreeCleanup.mock.calls.map(([, path, rule]) => `${path} ${rule}`)).toEqual([
+      '/w/x merged',
+      '/w/y merged'
+    ])
+    ipc.worktreeCleanup.mockClear()
+    settings.worktreeDeleteMerged = false
+    load(thread('a', 'x'))
+    await vi.advanceTimersByTimeAsync(CLEANUP_INTERVAL_MS)
+    expect(ipc.worktreeCleanup.mock.calls.map(([, path, rule]) => `${path} ${rule}`)).toEqual(['/w/x pushed'])
+    stop()
+  })
+
+  it('leaves the worktree of a sub-thread that closed by itself, until somebody settles the last thread', async () => {
+    const closed = { settledAt: ago(20), autoClosedAt: ago(20) }
+    load(thread('sub', 'x', closed), thread('early', 'y', closed), thread('parent', 'y', { settledAt: ago(15) }))
+    expect(await cleaned()).toEqual(['/w/y pushed'])
+    load(thread('sub', 'x', { settledAt: ago(16), autoClosedAt: ago(20) }))
+    expect(await cleaned()).toEqual(['/w/x pushed'])
+  })
+
+  it('keeps a remade worktree from the merged rule until its branch moves or its threads are settled', async () => {
+    settings.worktreeDeleteMerged = true
+    const worktree = { base: 'main', branch: 'mood/x', root: '/w/x', path: '/w/x', remadeAt: 5 }
+    const tip = (committedAt: number) =>
+      ipc.gitBranches.mockResolvedValue({ branches: [{ name: 'mood/x', isRemote: false, committedAt }] })
+    tip(5)
+    load(thread('a', 'x', { settledAt: null, worktree }))
+    expect(await cleaned()).toEqual([])
+    load(thread('a', 'x', { settledAt: ago(1), worktree }))
+    expect(await cleaned()).toEqual(['/w/x merged'])
+    tip(6)
+    load(thread('a', 'x', { settledAt: null, worktree }))
+    expect(await cleaned()).toEqual(['/w/x merged'])
+  })
+
   it('keeps a worktree with a running thread, a job or a guest that is open', async () => {
     held.add('job')
     load(
@@ -154,7 +208,12 @@ describe('cleaning up settled worktrees', () => {
 describe('restoreWorktree', () => {
   const removed = { base: 'main', branch: 'mood/x-k3' }
   const without = (id: string) => thread(id, 'x', { worktree: undefined, removedWorktree: removed })
-  const branch = (name: string, worktreePath: string | null = null) => ({ name, isRemote: false, worktreePath })
+  const branch = (name: string, worktreePath: string | null = null) => ({
+    name,
+    isRemote: false,
+    worktreePath,
+    committedAt: 7
+  })
 
   beforeEach(() => {
     ipc.worktreeCreate.mockImplementation((_root, _project, name: string) => {
@@ -180,7 +239,13 @@ describe('restoreWorktree', () => {
     expect(ipc.gitCheckout).toHaveBeenCalledWith('/w/x-k3', 'mood/x-k3')
     expect(ipc.worktreeRemove).toHaveBeenCalledWith('/repo', '', standIn, 'mood/x-k3', false)
     for (const id of ['a', 'b']) {
-      expect(find(id)?.worktree).toEqual({ base: 'main', branch: 'mood/x-k3', path: '/w/x-k3', root: '/w/x-k3' })
+      expect(find(id)?.worktree).toEqual({
+        base: 'main',
+        branch: 'mood/x-k3',
+        path: '/w/x-k3',
+        root: '/w/x-k3',
+        remadeAt: 7
+      })
       expect(find(id)?.removedWorktree).toBeUndefined()
     }
     expect(find('c')?.worktree?.path).toBe('/w/other')

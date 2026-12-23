@@ -99,11 +99,13 @@ const askAbout = (fresh: Settled) => {
 
 let isSettlingQuietly = false
 
-// A sub-thread that closes by itself leaves its worktree alone, whatever the setting for settled worktrees says.
 export const settleKeepingWorktree = (threadId: string) => {
   isSettlingQuietly = true
   try {
     settleThread(threadId, true)
+    const { threads, placeThread } = useWorkspace.getState()
+    const settledAt = threads.find((thread) => thread.id === threadId)?.settledAt
+    if (settledAt) placeThread(threadId, { autoClosedAt: settledAt })
   } finally {
     isSettlingQuietly = false
   }

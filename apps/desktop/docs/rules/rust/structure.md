@@ -9,7 +9,7 @@ src/
   app/          window, menu, tray, updates, notifications, store
   system/       process, shell_env, power, permissions, load, activity/
   appearance/   themes, fonts
-  workspace/    fs, search, projects, preview
+  workspace/    fs, text, search, replace, edits, projects, preview
   git/          git (mod.rs), source_control, issues, pull_requests, snapshots, worktrees
   terminal/     terminal (mod.rs), history
   providers/    providers (mod.rs), accounts, usage
@@ -71,7 +71,14 @@ src/
   - `fonts.rs`: `fonts_list`, the installed font families (`fontdb`), scanned once per run.
 - `workspace/`: the open project's files.
   - `fs.rs`: list, read, atomic write, watch, resolve and check paths.
+  - `text.rs`: the one reader and writer of text files (encoding, line endings, version).
+  - `pattern.rs`: the one matching and replacement engine. Search, replace and the editor's find bar all use it; never
+    match text for them in JavaScript.
   - `search.rs`: project-wide text search (`search_start`, `search_cancel`).
+  - `replace.rs`: replace in files, its preview, and find and replace in an open text (`find_in_text`,
+    `replace_in_text`).
+  - `edits.rs`: edits in many files at once: checked and prepared before the first write, and a journal in
+    `<data dir>/edits` that undoes them. A rename or a quick fix over several files goes through `edits_apply`.
   - `projects.rs`: project icon detection (a bounded, scored walk of the folder, spec `desktop/0017`), stored project
     images, image data URLs, per-thread scratch folders.
   - `preview.rs`: preview cards (spec `desktop/0079`): the `mood-preview` URI scheme with its CSP, serving files only

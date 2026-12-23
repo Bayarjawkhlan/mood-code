@@ -374,11 +374,6 @@ export const findExtension = (): Extension => [
   EditorView.editorAttributes.compute([findField], (state) => ({
     class: findStateOf(state).isOpen ? 'cm-finding' : ''
   })),
-  Prec.high(
-    keymap.of([
-      { key: 'F3', run: findNext, shift: findPrevious, preventDefault: true },
-      { key: 'Escape', run: closeFind }
-    ])
-  ),
+  Prec.high(keymap.of([{ key: 'Escape', run: closeFind }])),
   findTheme
 ]

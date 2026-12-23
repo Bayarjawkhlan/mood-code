@@ -94,8 +94,13 @@ Chromium runtimes. One Tauri app cuts that memory.
   Paste with Finder's `name copy.ext` names, Copy Path / Relative Path, inline Rename, Delete to the Trash after a confirm
   that Settings → General can switch off, and Open to the Side for files; each with a rebindable key while the tree has
   focus, spec `desktop/0027`), Search
-  (ripgrep's libraries, match case / whole word / regex, include and exclude globs, streamed and cancellable; the
-  tree, Search and ⌘P skip `.git`, `.DS_Store` and `Thumbs.db`, spec `desktop/0026`), Git
+  (find and replace: match case / whole word / regex over several lines / preserve case, groups and case changes in the
+  replacement, include and exclude globs, only open files, ignored files too, unsaved text included, the last 50 entries
+  per project. ⌘⇧H shows the replacement beside every match; matches, files and folders are ticked, a file shows its
+  diff, and a report offers Undo all and Try the rest again. A replacement can be undone for 7 days, also after a
+  restart. Files left out are counted with the reason. Send to a thread… gives the ticked places to an agent. Works in
+  projects on another environment too; the tree, Search and ⌘P skip `.git`, `.DS_Store` and `Thumbs.db`, specs
+  `desktop/0026`, `desktop/0091`), Git
   (branch, marked "worktree" in a worktree, the branch's pull request with its checks (opens it), Commit & push with Commit / Push / Create PR, changes against origin, commit box with a generated message,
   default-branch guard, GitHub issues dialog, Pull requests) and Scripts (named project commands, each run in its own terminal tab,
   with optional shortcuts). When the open file's language has a plugin that isn't installed, an alert here reads "Get
@@ -596,7 +601,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   programs (never reads), Option as Alt (left, right or both, macOS), scroll speed and a faster one while ⌥ is held,
   5k to 50k lines of scrollback, GPU rendering through WebGL (Auto falls back to the DOM renderer) and bold text in
   bright colours, all applied to open terminals at once (spec `desktop/0059`).
-- **Editor**: CodeMirror 6 tabs, atomic save, ⌘P, ⌘F, diff tabs (layout, whitespace, wrap, line numbers, context
+- **Editor**: CodeMirror 6 tabs, atomic save, ⌘P, find and replace in the file (⌘F, ⌥⌘F, ⌘G; the same engine as Search, "3 of 41", only in the selection, marks at the scrollbar), diff tabs (layout, whitespace, wrap, line numbers, context
   lines and red and green or blue and orange colours set in Settings → Diffs). Two editor groups side by side (Split Left / Right
   copies a tab; both copies edit one document), tabs dragged to reorder, to the other group or to an edge to split, and
   a tab menu: close others / saved / all, copy path and relative path, reveal in Finder (spec `desktop/ui/0004`). Format on

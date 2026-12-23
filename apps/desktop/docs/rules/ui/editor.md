@@ -59,6 +59,12 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
 - Every write goes through `writeFileAt` with the version the text started from (`workspace/text.rs`), so nothing on disk
   is replaced that the editor has not shown. A diff buffer follows the same rules and carries a `revision`; every view of
   it rebuilds when it moves.
+- The find bar is ours (`find.tsx`, `find-state.ts`, `components/find-bar.tsx`). Its state is a `StateField`, so it
+  stays with the file and group. Matches and replacements come from the Rust engine the Search tab uses, so both
+  always agree; until an answer is there, the last marks move with the text. A selection the bar makes carries
+  `byFind`, so it does not count as the user's own.
+- Text changed from outside the views (replace in files, a rename) goes through `unsavedTexts` and `editUnsavedText`
+  in `buffers.ts`: an unsaved file changes in the editor and stays unsaved.
 - Language features (specs `desktop/0034`, `desktop/0057`) live in `features/language-server/`: a generic
   `@codemirror/lsp-client` client with one shared workspace per project and server (not `LSPPlugin`, whose workspace
   is per view while our views swap states). A file gets the servers its installed language plugin includes

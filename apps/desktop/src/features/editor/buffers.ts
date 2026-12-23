@@ -44,6 +44,7 @@ import { convertIndent, detectIndent, isSameIndent, parseIndent, resolveIndent }
 import type { FileIndent, Indent } from './indentation'
 import { lineChanges, mergeChanges } from './merge'
 import { isRulesFile, readRules, rulesOf, tidyRulesOf } from './rules'
+import { runSaveSteps } from './save-steps'
 import { useStatus } from './status'
 import { useEditor } from './store'
 import { movedId } from './tabs'
@@ -356,6 +357,13 @@ export const editUnsavedText = ({ tabId, text }: UnsavedText, changes: ChangeSpe
   return true
 }
 
+// For an answer that was made for `before`: false when the text is another by now, or may not be changed. One undo step.
+export const editUnchangedDoc = (docId: string, before: Text, changes: ChangeSpec) => {
+  if (currentDoc(docId)?.eq(before) !== true || stateOfDoc(docId)?.readOnly) return false
+  changeDoc(docId, changes, true)
+  return true
+}
+
 const textListeners = new Set<(path: string) => void>()
 
 export const onTextChanged = (listener: (path: string) => void) => {
@@ -601,6 +609,7 @@ type SaveMode = 'asked' | 'left' | 'typing'
 const untidy = new Set<string>()
 
 const cleanUp = async (docId: string, file: OnDisk) => {
+  if (!isLarge(docId)) await runSaveSteps(docId)
   if (useSettings.getState().formatOnSave && !isLarge(docId)) await formatTab(docId)
   const doc = currentDoc(docId)
   const changes = doc ? tidyChanges(doc, tidyRulesOf(file.path)) : []
@@ -1302,10 +1311,13 @@ export const closePeekGroup = (id: number) => {
 export const followMovedFiles = (moves: ReadonlyArray<MovedPath>) => {
   const { dirty, groups, retargetTabs } = useEditor.getState()
   const moving = new Map<string, { to: string; draft: Draft | null }>()
-  for (const tab of groups.flatMap((group) => group.tabs)) {
+  for (const { groupId, tab } of groups.flatMap(({ id, tabs }) => tabs.map((item) => ({ groupId: id, tab: item })))) {
     const target = movedPath(tab.path, moves)
-    if (target === tab.path || !dirty[tab.id]) continue
+    if (target === tab.path) continue
     const to = movedId(tab, target)
+    const position = diffBuffers.has(tab.id) ? null : positionOf(groupId, tab.id)
+    if (position) restorePosition(groupId, to, position)
+    if (!dirty[tab.id]) continue
     // An open diff keeps its buffer; anything else opens again from its text.
     moving.set(tab.id, { to, draft: diffBuffers.has(tab.id) ? null : draftOf(tab.id) })
   }

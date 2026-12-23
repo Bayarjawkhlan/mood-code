@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use ignore::WalkBuilder;
 use notify::{RecursiveMode, Watcher};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, Runtime, State, Window, WindowEvent};
 
 use crate::app::store::data_dir;
@@ -481,7 +481,7 @@ pub(crate) enum Transfer {
     Move,
 }
 
-#[derive(Serialize, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct MovedPath {
     pub(crate) from: String,
@@ -552,7 +552,7 @@ pub async fn fs_move(
 }
 
 #[cfg(unix)]
-fn is_same_file(a: &Path, b: &Path) -> bool {
+pub(crate) fn is_same_file(a: &Path, b: &Path) -> bool {
     use std::os::unix::fs::MetadataExt;
     match (a.symlink_metadata(), b.symlink_metadata()) {
         (Ok(a), Ok(b)) => a.dev() == b.dev() && a.ino() == b.ino(),
@@ -561,7 +561,7 @@ fn is_same_file(a: &Path, b: &Path) -> bool {
 }
 
 #[cfg(not(unix))]
-fn is_same_file(_a: &Path, _b: &Path) -> bool {
+pub(crate) fn is_same_file(_a: &Path, _b: &Path) -> bool {
     false
 }
 

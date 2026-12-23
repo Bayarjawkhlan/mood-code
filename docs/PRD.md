@@ -144,7 +144,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   active thread's worktree, other threads' worktrees with their ring and title, bot workers' worktrees, the project
   folder with its branch), the other projects and Add project…. Files (tree with New File, New Folder, Refresh, Collapse; right-click
   a folder or file for new file or folder, Reveal in Finder, Open in Integrated Terminal, Find in Folder, Cut, Copy and
-  Paste with Finder's `name copy.ext` names, Copy Path / Relative Path, inline Rename, Delete to the Trash after a confirm
+  Paste with Finder's `name copy.ext` names, Copy Path / Relative Path, inline Rename (a rename or a
+  cut and paste offers to update the imports that name the file: ask, always or never), Delete to the Trash after a confirm
   that Settings → General can switch off, and Open to the Side for files; each with a rebindable key while the tree has
   focus, spec `desktop/0027`), Search
   (find and replace: match case / whole word / regex over several lines / preserve case, groups and case changes in the
@@ -802,7 +803,14 @@ Chromium runtimes. One Tauri app cuts that memory.
   server's order and items accepted recently in the project nudged up. Enter or Tab inserts the server's edit,
   snippets with tab stops and auto-imports. Typing `(` or `,` shows the call's signature with the current parameter
   in bold until `)` or Escape. A file with no server completes from words in the open files and its language's
-  keywords.
+  keywords. F2 renames a symbol through the project, files open or not: the Search tab shows every place before
+  anything is written, unsaved text is changed in its editor and stays unsaved, and Undo takes the whole rename back;
+  a rename inside one file is made at once. ⌘. or the light bulb beside the line numbers lists the fixes of the problem
+  at the cursor, with one entry for all problems like it, and the server's rewrites. **Organize imports** is ⌥⇧O and, as
+  a setting, part of every save; **Fix all problems in this file** is in the command palette. A fix may
+  run a command of its language server, never a program. Other uses of the symbol at the cursor are marked. Types and
+  parameter names can show between the code (⌃⌥I, off at first), and names are colored by what they are where the server
+  tells.
 - **Look**: nineteen dark and light themes for the whole app, editor and terminal: Mood (the default, graphite and
   paper), Mood Darker and Mood Light, five GitHub themes, VS Code's Dark Modern, Light Modern and Monokai, and T3
   Code's Ocean, Grove, Iris and Ember (each Dark and Light). Create theme edits every colour from any starting theme

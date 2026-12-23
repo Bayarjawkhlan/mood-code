@@ -23,15 +23,18 @@ const rowDomId = (index: number) => `search-result-${index}`
 export const SearchResults = ({ root }: { root: string }) => {
   const { t } = useLingui()
   const places = useSearch((state) => state.places)
-  const allFiles = useSearch((state) => state.places?.files ?? state.files)
+  const changes = useSearch((state) => state.changes)
+  const allFiles = useSearch((state) => state.places?.files ?? state.changes?.prepared.files ?? state.files)
   const view = useSearch((state) => state.view)
-  const ticks = useSearch((state) => state.ticks)
-  const collapsed = useSearch((state) => state.places?.collapsed ?? state.collapsed)
-  const showReplace = useSearch((state) => state.showReplace && state.places === null)
-  const canReplace = useSearch((state) => replaceable(root, state) !== null)
-  const setTicks = useSearch((state) => state.setTicks)
+  const ticks = useSearch((state) => state.changes?.ticks ?? state.ticks)
+  const collapsed = useSearch((state) => state.places?.collapsed ?? state.changes?.collapsed ?? state.collapsed)
+  const showReplace = useSearch((state) => state.changes !== null || (state.showReplace && state.places === null))
+  // A server's change is made as a whole, so its rows have ticks and no buttons of their own.
+  const canReplace = useSearch((state) => state.changes === null && replaceable(root, state) !== null)
+  const setSearchTicks = useSearch((state) => state.setTicks)
   const setCollapsed = useSearch((state) => state.setCollapsed)
   const setPlaces = useSearch((state) => state.setPlaces)
+  const setChanges = useSearch((state) => state.setChanges)
   const setReviewing = useSearch((state) => state.setReviewing)
 
   const { scrollRef, visible, scrollTo, isInView, page } = useVirtualRows(ROW_HEIGHT)
@@ -48,6 +51,11 @@ export const SearchResults = ({ root }: { root: string }) => {
   const tickOf = (row: Row): TickState =>
     row.kind === 'match' ? (isTicked(row.file, row.index, ticks) ? 'on' : 'off') : tickState(filesOf(row), ticks)
 
+  const setTicks = (next: typeof ticks) => {
+    if (!changes) setSearchTicks(next)
+    else if (!changes.isWriting) setChanges({ ...changes, ticks: next })
+  }
+
   const handleTick = (row: Row, isOn: boolean) =>
     setTicks(
       row.kind === 'match'
@@ -60,12 +68,13 @@ export const SearchResults = ({ root }: { root: string }) => {
     const next = new Set(collapsed)
     if (!next.delete(row.id)) next.add(row.id)
     if (places) setPlaces({ ...places, collapsed: next })
+    else if (changes) setChanges({ ...changes, collapsed: next })
     else setCollapsed(next)
   }
 
   const handleOpen = (row: Row, isPreview = true) => {
     setActiveId(row.id)
-    if (row.kind === 'match' && places) revealMatch(row.file.path, row.match, isPreview)
+    if (row.kind === 'match' && (places ?? changes)) revealMatch(row.file.path, row.match, isPreview)
     else if (row.kind === 'match') openMatch(root, row.file.path, row.match, isPreview)
     else if (row.kind === 'file' && showReplace) setReviewing(row.file.path)
     else handleToggle(row)
@@ -101,7 +110,7 @@ export const SearchResults = ({ root }: { root: string }) => {
       return
     }
     if (event.metaKey) {
-      if (event.key !== 'Enter' || !row || !showReplace || tickOf(row) === 'off') return
+      if (event.key !== 'Enter' || !row || !showReplace || changes || tickOf(row) === 'off') return
       event.preventDefault()
       handleReplace(row)
       return

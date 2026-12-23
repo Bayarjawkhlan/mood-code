@@ -34,8 +34,8 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
 - The editor panel is not rendered while no tab is open (`useLayout().editorOpen === 'auto'`). Opening a file or
   closing the last tab resets it to `'auto'`; the top-bar toggle and `⌥⌘B` set `'shown'` or `'hidden'`. Its width in
   pixels lives in `useLayout().editorWidth`.
-- `saveDoc` is the only way to save. It compares with the disk, formats when format on save is on, tidies (`tidy.ts`),
-  then writes. Auto save (`auto-save.ts`) goes through it as `'typing'`, which only writes, or `'left'`, which also
+- `saveDoc` is the only way to save. It compares with the disk, runs the steps of `save-steps.ts` (organize imports), formats
+  when format on save is on, tidies (`tidy.ts`), then writes. Auto save (`auto-save.ts`) goes through it as `'typing'`, which only writes, or `'left'`, which also
   formats and tidies; neither writes while `diskChanges` has an entry for the file.
 - Indentation comes from the user's choice in the bottom line, then `.editorconfig`, then the file, then the setting
   (`resolveIndent` in `indentation.ts`). `.editorconfig` is read in Rust (`workspace/editor_config.rs`) when a file opens
@@ -100,3 +100,6 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
   definition, completions and signature help (spec `desktop/0065`) are our own extensions; buffers report open, edit,
   save and close there. Snippets of a server, of Emmet and of the user all go in through `insertSnippet` in
   `features/snippets/session.ts`.
+- The way of a language server's change: `language-server/apply.ts`, `edits_prepare` in Rust, the Search tab's preview
+  (`search/changes.ts`), `edits_apply` with its undo. The timer behind marks, hints, colors and the light bulb is in
+  `language-server/asker.ts`; the question about imports is in `files/import-moves.ts`.

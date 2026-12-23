@@ -13,6 +13,12 @@ export const REQUEST_TIMEOUT_MS = 20_000
 
 export const REQUEST_CANCELLED = -32800
 
+// A server that learned something new while it worked gives up like this and wants the question again.
+export const CONTENT_MODIFIED = -32801
+export const SERVER_CANCELLED = -32802
+export const ASK_AGAIN_MS = 1000
+export const ASK_AGAIN_TIMES = 5
+
 // Every language server or linter that speaks LSP, keyed `plugin/server`. A `main` one answers hover and Go to
 // Definition; the others only add diagnostics. `languages` limits a server to some of its plugin's language ids.
 export const SERVERS = [
@@ -112,3 +118,64 @@ export const LANGUAGE_PLUGINS: Record<string, string> = {
   'terraform-vars': 'terraform',
   dockerfile: 'dockerfile'
 }
+
+export const CODE_ACTION_KINDS = [
+  '',
+  'quickfix',
+  'refactor',
+  'refactor.extract',
+  'refactor.inline',
+  'refactor.rewrite',
+  'source',
+  'source.organizeImports',
+  'source.fixAll'
+] as const
+
+// A save goes on without the server when it takes longer than this.
+export const SAVE_ACTION_MS = 3000
+
+export const SEMANTIC_TYPES = [
+  'namespace',
+  'type',
+  'class',
+  'enum',
+  'interface',
+  'struct',
+  'typeParameter',
+  'parameter',
+  'variable',
+  'property',
+  'enumMember',
+  'event',
+  'function',
+  'method',
+  'macro',
+  'keyword',
+  'modifier',
+  'comment',
+  'string',
+  'number',
+  'regexp',
+  'operator',
+  'decorator'
+] as const
+
+export const SEMANTIC_MODIFIERS = [
+  'declaration',
+  'definition',
+  'readonly',
+  'static',
+  'deprecated',
+  'abstract',
+  'async',
+  'modification',
+  'documentation',
+  'defaultLibrary'
+] as const
+
+// Moving a file waits this long for what the servers want to change, a start of the server included.
+export const MOVE_ASK_MS = 10_000
+export const MOVE_POLL_MS = 100
+
+// Started for a move when none runs. The others know the whole project only after minutes, or have no answer at all.
+export const STARTED_FOR_MOVES = ['typescript/typescript-language-server']

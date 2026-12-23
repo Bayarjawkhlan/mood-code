@@ -12,6 +12,7 @@ export type LspDiagnostic = {
   source?: string
   message: string
   tags?: Array<number>
+  data?: unknown
 }
 
 export type LspLocation = { uri: string; range: LspRange }
@@ -57,6 +58,8 @@ export type EditorDiagnostic = {
   code: string | null
   unnecessary: boolean
   deprecated: boolean
+  // As the server sent it, to be handed back when it is asked for a fix. Its range is that of the text back then.
+  sent: LspDiagnostic
 }
 
 export type HoverContent = { signature: { code: string; language: string } | null; docs: string }
@@ -118,4 +121,53 @@ export type SignatureHint = {
   docs: string
   index: number
   count: number
+}
+
+type LspFileOptions = { overwrite?: boolean; ignoreIfExists?: boolean; ignoreIfNotExists?: boolean }
+
+export type LspFileEdit =
+  | { kind: 'create'; uri: string; options?: LspFileOptions }
+  | { kind: 'rename'; oldUri: string; newUri: string; options?: LspFileOptions }
+  | { kind: 'delete'; uri: string; options?: LspFileOptions }
+
+type LspDocumentEdit = { textDocument: { uri: string; version?: number | null }; edits: Array<LspTextEdit> }
+
+export type LspWorkspaceEdit = {
+  changes?: Record<string, Array<LspTextEdit>>
+  documentChanges?: Array<LspDocumentEdit | LspFileEdit>
+}
+
+export type LspCommand = { title: string; command: string; arguments?: Array<unknown> }
+
+export type LspCodeAction = {
+  title: string
+  kind?: string
+  diagnostics?: Array<LspDiagnostic>
+  isPreferred?: boolean
+  disabled?: { reason: string }
+  edit?: LspWorkspaceEdit
+  command?: LspCommand
+  data?: unknown
+}
+
+// `placeholder` missing means the name is the text at the range.
+export type LspPrepareRename = LspRange | { range: LspRange; placeholder: string } | { defaultBehavior: boolean } | null
+
+export type LspDocumentHighlight = { range: LspRange; kind?: number }
+
+export type LspInlayHint = {
+  position: LspPosition
+  label: string | Array<{ value: string }>
+  kind?: number
+  paddingLeft?: boolean
+  paddingRight?: boolean
+}
+
+export type LspSemanticTokens = { data: Array<number> }
+
+export type LspSemanticLegend = { tokenTypes: Array<string>; tokenModifiers: Array<string> }
+
+export type FileOperationFilter = {
+  scheme?: string
+  pattern: { glob: string; matches?: 'file' | 'folder'; options?: { ignoreCase?: boolean } }
 }

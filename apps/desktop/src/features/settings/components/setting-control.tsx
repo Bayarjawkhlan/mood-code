@@ -56,6 +56,7 @@ import {
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
+  UPDATE_IMPORTS_OPTIONS,
   USAGE_DISPLAY_OPTIONS,
   WORKTREE_INACTIVE_DAYS,
   WORKTREE_SETTLED_DAYS,
@@ -153,6 +154,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       )
     case 'autoSave':
       return <OptionSelect field={field} options={AUTO_SAVE_OPTIONS} id={id} describedBy={describedBy} />
+    case 'updateImportsOnMove':
+      return <OptionSelect field={field} options={UPDATE_IMPORTS_OPTIONS} id={id} describedBy={describedBy} />
     case 'sendWith':
       return <OptionSelect field={field} options={SEND_WITH_OPTIONS} id={id} describedBy={describedBy} />
     case 'enterWhileWorking':
@@ -403,6 +406,9 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'editorBracketColors':
     case 'editorLinkedTags':
     case 'editorEmmet':
+    case 'organizeImportsOnSave':
+    case 'editorInlayHints':
+    case 'editorSemanticColors':
     case 'commitEditFirst':
     case 'commitAskDefaultBranch':
     case 'prDraft':
@@ -505,6 +511,7 @@ type OptionFieldName =
   | 'editorIndent'
   | 'editorWhitespace'
   | 'autoSave'
+  | 'updateImportsOnMove'
   | 'sendWith'
   | 'enterWhileWorking'
   | 'openThreadAt'

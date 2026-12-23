@@ -14,6 +14,8 @@ import { gitView } from '@/features/git-editor/change-marks'
 import { historyAt, revertAt, showLineCommit, stageAt } from '@/features/git-editor/commands'
 import { useGitEditor } from '@/features/git-editor/store'
 import { canGoToDefinition, goToDefinitionAtCursor } from '@/features/language-server/extensions'
+import { openQuickFixes, organizeImportsIn } from '@/features/language-server/quick-fix'
+import { renameAtCursor } from '@/features/language-server/rename'
 import { peekAtCursor } from '@/features/navigation/peek'
 import { findImplementations, findReferences, findTypeDefinition } from '@/features/navigation/places-list'
 import { CommandMenuItem } from '@/features/shortcuts/components/command-menu-item'
@@ -35,6 +37,7 @@ export const EditorContextMenu = ({ children }: EditorContextMenuProps) => {
     isReadOnly: false,
     gitPath: null
   })
+  const afterCloseRef = useRef<((view: EditorView) => void) | null>(null)
 
   // As in VS Code, a right-click outside the selection moves the cursor there first.
   const handleContextMenu = (event: MouseEvent) => {
@@ -60,12 +63,27 @@ export const EditorContextMenu = ({ children }: EditorContextMenuProps) => {
     if (view) action(view)
   }
 
+  // These open a field of their own, which the menu would take the focus from as it closes.
+  const afterClose = (action: (view: EditorView) => void) => () => {
+    afterCloseRef.current = action
+  }
+
+  const handleCloseAutoFocus = (event: Event) => {
+    const view = viewRef.current
+    const action = afterCloseRef.current
+    afterCloseRef.current = null
+    if (!view || !action) return
+    event.preventDefault()
+    view.focus()
+    action(view)
+  }
+
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild onContextMenu={handleContextMenu}>
         {children}
       </ContextMenuTrigger>
-      <ContextMenuContent className='min-w-56'>
+      <ContextMenuContent className='min-w-56' onCloseAutoFocus={handleCloseAutoFocus}>
         <CommandMenuItem
           command='editor.goToDefinition'
           disabled={!menu.hasDefinition}
@@ -122,6 +140,21 @@ export const EditorContextMenu = ({ children }: EditorContextMenuProps) => {
             <ContextMenuSeparator />
           </>
         ) : null}
+        <CommandMenuItem
+          command='editor.renameSymbol'
+          disabled={!menu.hasDefinition || menu.isReadOnly}
+          onSelect={afterClose(renameAtCursor)}
+        >
+          <Trans>Rename Symbol</Trans>
+        </CommandMenuItem>
+        <CommandMenuItem
+          command='editor.quickFix'
+          disabled={!menu.hasDefinition || menu.isReadOnly}
+          onSelect={afterClose(openQuickFixes)}
+        >
+          <Trans>Quick Fix</Trans>
+        </CommandMenuItem>
+        <ContextMenuSeparator />
         <ContextMenuItem
           disabled={!menu.hasSelection || menu.isReadOnly}
           onSelect={withView((view) => copySelection(view, true))}
@@ -140,6 +173,13 @@ export const EditorContextMenu = ({ children }: EditorContextMenuProps) => {
         <ContextMenuSeparator />
         <CommandMenuItem command='editor.format' disabled={menu.isReadOnly} onSelect={withView(formatIn)}>
           <Trans>Format Document</Trans>
+        </CommandMenuItem>
+        <CommandMenuItem
+          command='editor.organizeImports'
+          disabled={!menu.hasDefinition || menu.isReadOnly}
+          onSelect={withView(organizeImportsIn)}
+        >
+          <Trans>Organize Imports</Trans>
         </CommandMenuItem>
       </ContextMenuContent>
     </ContextMenu>

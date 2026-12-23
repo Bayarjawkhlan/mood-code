@@ -25,6 +25,8 @@ import { keys } from '@/features/shortcuts/utils'
 import { DefinitionPicker } from './components/definition-picker'
 import { HoverCard } from './components/hover-card'
 import { HOVER_DELAY_MS } from './constants'
+import { inlayHints } from './inlay-hints'
+import { bulbMarkers, lightBulb, pressBulb } from './light-bulb'
 import {
   diagnosticsAt,
   mapDiagnostics,
@@ -35,7 +37,10 @@ import {
   urlRangeAt,
   worstSeverity
 } from './protocol'
+import { renameSymbol } from './rename'
 import { renderInto } from './render'
+import { semanticColors } from './semantic-colors'
+import { symbolMarks } from './symbol-marks'
 import type { DefinitionTarget, EditorDiagnostic, HoverContent, LspRange, Severity } from './types'
 import { diagnosticsFor, hoverAt, isEnabled, onDiagnostics, serverRootOf } from './utils'
 
@@ -69,7 +74,7 @@ const pinnedTooltip = StateField.define<Tooltip | null>({
   provide: (field) => showTooltip.from(field)
 })
 
-const closeCards = (view: EditorView) => {
+export const closeCards = (view: EditorView) => {
   view.dispatch({ effects: [setPinned.of(null), closeHoverTooltips] })
   view.focus()
 }
@@ -109,6 +114,9 @@ export const sayAt = (view: EditorView, pos: number, text: string) => {
     )
   })
 }
+
+export const showCard = (view: EditorView, pos: number, render: (view: EditorView) => ReactNode) =>
+  view.dispatch({ effects: setPinned.of(reactTooltip(pos, pos, render)) })
 
 const showCardAt = async (view: EditorView, pos: number) => {
   const tooltip = await hoverCardAt(view, pos)
@@ -234,7 +242,8 @@ const diagnosticsPlugin = ViewPlugin.fromClass(
 const diagnosticsGutter = Prec.high(
   gutter({
     class: 'cm-diagnostic-gutter',
-    markers: (view) => view.plugin(diagnosticsPlugin)?.markers ?? RangeSet.empty,
+    markers: (view) => [view.plugin(diagnosticsPlugin)?.markers ?? RangeSet.empty, bulbMarkers(view.state)],
+    domEventHandlers: { mousedown: (view, line, event) => pressBulb(view, line, event) },
     initialSpacer: () => MARKERS.error
   })
 )
@@ -476,6 +485,11 @@ export const languageFeatures = (path: string, reveal: LanguageContext['reveal']
   pinnedTooltip,
   diagnosticsPlugin,
   diagnosticsGutter,
+  lightBulb(path),
+  renameSymbol,
+  symbolMarks(path),
+  inlayHints(path),
+  semanticColors(path),
   linkField,
   linkPlugin,
   definitionClick,

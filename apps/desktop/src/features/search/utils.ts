@@ -4,8 +4,10 @@ import { toast } from 'sonner'
 import { editUnsavedText, onTextChanged, revealInFile, syncOpenBuffers, unsavedTexts } from '@/features/editor/buffers'
 import type { UnsavedText } from '@/features/editor/buffers'
 import { useEditor } from '@/features/editor/store'
+import { tabsUnder } from '@/features/editor/tabs'
 import { onFilesChanged } from '@/features/environments/utils'
-import { isInside, relativeTo } from '@/features/files/paths'
+import { followMoves } from '@/features/files/moves'
+import { isInside, movedPath, relativeTo } from '@/features/files/paths'
 import { useNewThread } from '@/features/new-thread/store'
 import { useLayout } from '@/features/shell/store'
 import { registerCommands } from '@/features/shortcuts/store'
@@ -25,6 +27,7 @@ import type {
   UndoReport
 } from '@/lib/ipc'
 import { backendOf } from './backend'
+import { previewChange } from './changes'
 import { MAX_REFRESHED_FILES, REFRESH_DEBOUNCE_MS } from './constants'
 import { buildAsk } from './prompt'
 import { picksOf, sortedFiles, splitGlobs, tickedIn, withRefreshed } from './results'
@@ -39,7 +42,7 @@ const openPaths = (root: string) => {
 }
 
 // The search may run on another computer, so text of any other project never goes along.
-const unsavedIn = (root: string) => unsavedTexts().filter(({ path }) => isInside(root, path))
+export const unsavedIn = (root: string) => unsavedTexts().filter(({ path }) => isInside(root, path))
 
 const findQueryOf = ({ query, replacement, options, showReplace }: SearchState): FindQuery => ({
   pattern: query,
@@ -275,7 +278,7 @@ export const openMatch = (root: string, path: string, match: SearchMatch, isPrev
   revealMatch(path, match, isPreview)
 }
 
-const applyOpenEdits = (open: ReadonlyArray<OpenEdits>, unsaved: ReadonlyArray<UnsavedText>) =>
+export const applyOpenEdits = (open: ReadonlyArray<OpenEdits>, unsaved: ReadonlyArray<UnsavedText>) =>
   open
     .filter(({ path, edits }) => {
       const target = unsaved.find((text) => text.path === path)
@@ -292,7 +295,7 @@ export const loadRecent = async (root: string) => {
   }
 }
 
-const forget = async (root: string, id: string | null, paths: Array<string>) => {
+export const forget = async (root: string, id: string | null, paths: Array<string>) => {
   if (id === null || paths.length === 0) return
   await backendOf(root)
     .forget(root, id, paths)
@@ -301,7 +304,7 @@ const forget = async (root: string, id: string | null, paths: Array<string>) => 
 
 const isWhole = (pick: ReplacePick) => pick.only === undefined && (pick.skip?.length ?? 0) === 0
 
-const refreshAfter = async (root: string, paths: ReadonlyArray<string>) => {
+export const refreshAfter = async (root: string, paths: ReadonlyArray<string>) => {
   syncOpenBuffers()
   note(root, paths)
   await Promise.all([refreshFiles(root), loadRecent(root)])
@@ -477,9 +480,19 @@ export const askToReplaceAll = async (root: string) => {
   })
 }
 
+// A file that is gone again keeps its tab while there is text in it that is saved nowhere.
+const isClean = ({ tabId }: { tabId: string }) => useEditor.getState().dirty[tabId] !== true
+
 const undoOne = async (root: string, id: string) => {
-  const unsaved = unsavedIn(root)
-  const result = await backendOf(root).undo(root, id, textsOf(unsaved))
+  const sent = unsavedIn(root)
+  const result = await backendOf(root).undo(root, id, textsOf(sent))
+  const moves = result.moved ?? []
+  followMoves(moves)
+  if (result.deleted?.length)
+    useEditor.getState().removeTabs(tabsUnder(useEditor.getState().groups, result.deleted).filter(isClean))
+  // A file that moved back has another tab now; the edits are still for the text that was sent.
+  const texts = new Map(sent.map(({ path, text }) => [movedPath(path, moves), text]))
+  const unsaved = unsavedIn(root).map((now) => ({ ...now, text: texts.get(now.path) ?? now.text }))
   const missed = applyOpenEdits(result.open, unsaved)
   const refused = missed.map((file) => file.path)
   const open = result.open.filter(({ path }) => !refused.includes(path))
@@ -523,13 +536,16 @@ export const undoReplacements = async (root: string, ids: ReadonlyArray<string>)
 }
 
 export const recentLabel = ({ label, files }: RecentEdit) => {
-  const { from, to } = label
+  const { kind, from, to } = label
   const count = plural(files, { one: '# file', other: '# files' })
+  if (kind === 'rename') return t`“${from}” renamed to “${to}” in ${count}`
+  if (kind === 'fix') return t`${from} in ${count}`
   return to === '' ? t`“${from}” removed in ${count}` : t`“${from}” to “${to}” in ${count}`
 }
 
 export const loadPreview = (root: string, path: string) => {
   const state = useSearch.getState()
+  if (state.changes) return previewChange(state.changes, path)
   const file = state.files.find((candidate) => candidate.path === path)
   if (!file || state.listed === null) return null
   const [pick] = picksOf([{ ...file, locked: undefined }], state.ticks)

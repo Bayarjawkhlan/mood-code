@@ -1,3 +1,4 @@
+import { isInside } from '@/features/files/paths'
 import type { EditorGroup, EditorTab } from './types'
 
 export const isPreview = (tab: EditorTab) => tab.isPreview === true
@@ -66,3 +67,10 @@ export const movedId = ({ kind, id, path }: Pick<EditorTab, 'kind' | 'id' | 'pat
   if (kind === 'file') return target
   return /^(?:versus|compare) /.test(id) && id.endsWith(path) ? id.slice(0, -path.length) + target : `diff:${target}`
 }
+
+export const tabsUnder = (groups: ReadonlyArray<EditorGroup>, paths: ReadonlyArray<string>) =>
+  groups.flatMap((group) =>
+    group.tabs
+      .filter((tab) => paths.some((path) => isInside(path, tab.path)))
+      .map((tab) => ({ groupId: group.id, tabId: tab.id }))
+  )

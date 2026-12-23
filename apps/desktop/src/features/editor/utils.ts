@@ -8,7 +8,7 @@ import { msg, t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { isRemotePath } from '@/features/environments/mirror'
 import { refuseOnRemote } from '@/features/environments/utils'
-import { baseName, isInside } from '@/features/files/paths'
+import { baseName } from '@/features/files/paths'
 import { revealInFinder } from '@/features/files/utils'
 import { closePeekAround } from '@/features/navigation/peek'
 import { useSettings } from '@/features/settings/store'
@@ -182,15 +182,6 @@ export const copyPath = (tab: FileRef) => void copyToClipboard(tab.path, t`Path`
 export const copyRelativePath = (tab: FileRef) => void copyToClipboard(displayPath(tab.path), t`Relative path`)
 
 export const revealTab = (tab: FileRef) => revealInFinder(tab.path)
-
-export const tabsUnder = (paths: ReadonlyArray<string>) =>
-  useEditor
-    .getState()
-    .groups.flatMap((group) =>
-      group.tabs
-        .filter((tab) => paths.some((path) => isInside(path, tab.path)))
-        .map((tab) => ({ groupId: group.id, tabId: tab.id }))
-    )
 
 // With two groups the copy goes into the other one, whichever side was asked for.
 export const splitTab = (ref: TabRef, side: DropSide) => {

@@ -13,14 +13,14 @@ use crate::workspace::text::{read_text, version_of};
 // Zero-based lines and UTF-16 columns, as a language server gives them.
 #[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 pub struct Place {
-    line: usize,
-    character: usize,
+    pub line: usize,
+    pub character: usize,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize, PartialEq, Eq, PartialOrd, Ord)]
 pub struct PlaceRange {
-    start: Place,
-    end: Place,
+    pub start: Place,
+    pub end: Place,
 }
 
 #[derive(Debug, Deserialize)]
@@ -29,7 +29,7 @@ pub struct FilePlaces {
     ranges: Vec<PlaceRange>,
 }
 
-fn byte_at(text: &str, line_starts: &[usize], place: Place) -> usize {
+pub fn byte_at(text: &str, line_starts: &[usize], place: Place) -> usize {
     let Some(start) = line_starts.get(place.line).copied() else {
         return text.len();
     };
@@ -46,10 +46,14 @@ fn byte_at(text: &str, line_starts: &[usize], place: Place) -> usize {
     end
 }
 
-fn places_in(text: &str, ranges: &[PlaceRange]) -> Vec<Range<usize>> {
-    let line_starts: Vec<usize> = std::iter::once(0)
+pub fn line_starts(text: &str) -> Vec<usize> {
+    std::iter::once(0)
         .chain(memchr::memchr_iter(b'\n', text.as_bytes()).map(|at| at + 1))
-        .collect();
+        .collect()
+}
+
+fn places_in(text: &str, ranges: &[PlaceRange]) -> Vec<Range<usize>> {
+    let line_starts = line_starts(text);
     let mut sorted = ranges.to_vec();
     sorted.sort_unstable();
     sorted.dedup();

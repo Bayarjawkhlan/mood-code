@@ -27,6 +27,7 @@ import {
   stopReplacing,
   watchResults
 } from '../utils'
+import { ChangesHeader } from './changes-header'
 import { LeftOut } from './left-out'
 import { OptionToggle } from './option-toggle'
 import { PlacesHeader } from './places-header'
@@ -58,6 +59,7 @@ export const SearchTab = ({ location }: RightSidebarTabProps) => {
   const report = useSearch((state) => state.report)
   const reviewing = useSearch((state) => state.reviewing)
   const places = useSearch((state) => state.places)
+  const changes = useSearch((state) => state.changes)
   const pendingFocus = useSearch((state) => state.pendingFocus)
   const setQuery = useSearch((state) => state.setQuery)
   const setReplacement = useSearch((state) => state.setReplacement)
@@ -108,6 +110,16 @@ export const SearchTab = ({ location }: RightSidebarTabProps) => {
       <div className='flex min-h-0 flex-1 flex-col'>
         <PlacesHeader places={places} />
         <SearchResults root={root} />
+      </div>
+    )
+  }
+
+  if (changes) {
+    return (
+      <div className='flex min-h-0 flex-1 flex-col'>
+        <ChangesHeader changes={changes} />
+        <SearchResults root={changes.root} />
+        {reviewing === null ? null : <ReviewDialog root={changes.root} path={reviewing} />}
       </div>
     )
   }

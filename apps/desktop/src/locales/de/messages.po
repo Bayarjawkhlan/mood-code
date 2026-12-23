@@ -15990,7 +15990,7 @@ msgstr "Laufend oder wartend"
 
 #: src/features/sidebar/constants.ts:84
 msgid "Running sub-agents"
-msgstr "Laufende Sub-Agents"
+msgstr "Laufende Subagenten"
 
 #: src/features/simulators/components/simulator-tool-card.tsx:70
 msgid "running…"
@@ -17921,7 +17921,7 @@ msgstr "StyLua und lua-language-server für Fehler, Hover-Infos und Vervollstän
 
 #: src/features/sidebar/constants.ts:49
 msgid "Sub-agents"
-msgstr "Sub-Agents"
+msgstr "Subagenten"
 
 #: src/features/inbox/components/inbox-row.tsx:118
 msgid "sub-thread"

@@ -39,7 +39,7 @@ export type RowLayout = Record<RowLine, ReadonlyArray<RowSlot>> & { forms: RowFo
 
 export type RowPlace = { line: RowLine; index: number }
 
-export const MAX_SPACES = 6
+const MAX_SPACES = 6
 
 const DEFAULT_FORMS: RowForms = { title: 'one', branch: 'auto', project: 'tile', agent: 'logo' }
 
@@ -157,7 +157,7 @@ export const setForm = (layout: RowLayout, item: FormItem, form: string): RowLay
   return options.includes(form) ? { ...layout, forms: { ...layout.forms, [item]: form } } : layout
 }
 
-export const sameLayout = (a: RowLayout, b: RowLayout) =>
+const sameLayout = (a: RowLayout, b: RowLayout) =>
   a.sameHeight === b.sameHeight &&
   ROW_LINES.every(
     (line) => a[line].length === b[line].length && a[line].every((slot, index) => slot === b[line][index])

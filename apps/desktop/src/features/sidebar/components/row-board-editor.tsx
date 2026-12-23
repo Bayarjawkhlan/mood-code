@@ -210,7 +210,7 @@ export const RowBoardEditor = ({ layout, onChange }: RowBoardEditorProps) => {
         let seen = -1
         return (
           <div key={row} className='flex items-stretch gap-2'>
-            <span className='w-16 shrink-0 pt-2.5 label'>{rowLabel}</span>
+            <span className='w-24 shrink-0 pt-2.5 label'>{rowLabel}</span>
             <div
               role='group'
               aria-label={rowLabel}
@@ -277,7 +277,7 @@ export const RowBoardEditor = ({ layout, onChange }: RowBoardEditorProps) => {
           </div>
         )
       })}
-      <p id={HINT_ID} className='pl-[4.5rem] text-[12px] text-muted-foreground'>
+      <p id={HINT_ID} className='pl-26 text-[12px] text-muted-foreground'>
         <Trans>
           Drag an item, or press Space to pick it up, the arrow keys to move it and Space to drop it. Enter opens its
           menu.

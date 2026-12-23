@@ -170,6 +170,9 @@ export class FakeGit {
     return [...new Set([...Object.keys(before), ...Object.keys(files)])].filter((path) => before[path] !== files[path])
   }
 
+  // What the remote has under that name.
+  remoteTip: (branch: string) => string | undefined = () => undefined
+
   // The commands of jobs/*.rs, by the name the page knows them by.
   readonly commands = {
     gitBranches: (): Pick<Ipc.GitBranches, 'current' | 'defaultBranch'> & { branches: Array<{ name: string }> } => ({
@@ -177,10 +180,18 @@ export class FakeGit {
       defaultBranch: 'main',
       branches: [...this.branches.keys()].map((name) => ({ name }))
     }),
-    worktreeCreate: (_root: string, _project: string, branch: string, base: string) => {
+    worktreeCreate: (
+      _root: string,
+      _project: string,
+      branch: string,
+      base: string,
+      { fromRemote, keepsLocal }: Pick<Ipc.WorktreeOptions, 'fromRemote' | 'keepsLocal'>
+    ) => {
       const path = `/wt/${branch}`
-      this.branches.set(branch, this.tip(base))
-      this.worktrees.set(path, { branch, files: this.filesOn(base) })
+      const there = fromRemote ? this.remoteTip(base) : undefined
+      const isUsed = there !== undefined && (!keepsLocal || this.holds(there, this.tip(base)))
+      this.branches.set(branch, isUsed ? there : this.tip(base))
+      this.worktrees.set(path, { branch, files: this.filesOn(branch) })
       return { branch, path, root: path, copied: [] }
     },
     jobStart: (folder: string, base: string | null) => {

@@ -594,7 +594,7 @@ Chromium runtimes. One Tauri app cuts that memory.
     goes on; back to Waiting pauses it and keeps its work. Stopping a running job always asks, and throwing its work
     away names the files that would be lost. A move never commits, merges, pushes or answers a question. Moves that
     stopped nothing have Undo. Closing the question without an answer leaves the job where it was. A job starts from the
-    local branch when that has commits the remote lacks.
+    local branch when that has commits the remote lacks, and never from a landing branch of the remote.
   - **Start jobs…**: a sheet that queues several cards at once, side by side or in waves of a chosen size, now or at a
     time. It says how many run at once and names what would hold them up. What it offers to change on the way (collect on
     a landing branch, let jobs start, Auto) happens only with Start. Cards are picked with ⌘-click, Shift-click or

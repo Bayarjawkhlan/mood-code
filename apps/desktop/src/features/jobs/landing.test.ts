@@ -684,6 +684,17 @@ describe('the landing branch', () => {
     expectOnlyPassed()
   })
 
+  it('is never taken from a remote that has another one of that name', async () => {
+    const { git } = app
+    git.remoteTip = (branch) =>
+      branch.includes('landing/')
+        ? git.add([git.tip(branch)], { ...git.filesOn(branch), 'other-mac.ts': '1' })
+        : undefined
+    await start('collect', [job('a'), job('c', 2)], 100)
+    expect(threadOf('c').worktree?.base).toBe(night().branch)
+    expect(Object.keys(git.filesOn(night().branch)).toSorted()).toEqual(['a.ts', 'a.txt', 'c.ts'])
+  })
+
   it('sends a conflict back once, then leaves it to the owner, and the others go on', async () => {
     let tries = 0
     app.write = (threadId, text, path) => {

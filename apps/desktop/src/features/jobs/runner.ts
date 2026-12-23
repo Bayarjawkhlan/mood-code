@@ -407,8 +407,14 @@ const usesFolderOf = (projectId: string, job: Job) => {
 }
 
 const makeWorktree = async (jobId: string, thread: Thread, project: Project) => {
-  // Jobs merged here but not pushed yet are what the next wave builds on.
-  const path = await createThreadWorktree(thread, project, { isShown: false, keepsLocal: true })
+  const base = thread.worktree?.base
+  // Jobs merged here but not pushed yet are what the next wave builds on. A landing branch is made here, so one of that
+  // name on the remote is another one.
+  const isLanding = store().nights.some((night) => night.projectId === project.id && night.branch === base)
+  const path = await createThreadWorktree(thread, project, {
+    isShown: false,
+    remote: isLanding ? 'never' : 'whenAhead'
+  })
   const made = findThread(thread.id)?.worktree
   change(jobId, (current) => ({
     ...current,

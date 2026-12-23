@@ -61,7 +61,11 @@ const runSetup = (project: Project, path: string, isShown: boolean) => {
 const creating = new Map<string, Promise<string>>()
 
 // `isShown` false keeps the terminal closed for a thread nobody is looking at.
-export const createThreadWorktree = (thread: Thread, project: Project, { isShown = true, keepsLocal = false } = {}) => {
+export const createThreadWorktree = (
+  thread: Thread,
+  project: Project,
+  { isShown = true, remote = 'asSet' }: { isShown?: boolean; remote?: 'asSet' | 'whenAhead' | 'never' } = {}
+) => {
   const running = creating.get(thread.id)
   if (running) return running
   const worktree = thread.worktree
@@ -70,9 +74,9 @@ export const createThreadWorktree = (thread: Thread, project: Project, { isShown
   const promise = ipc
     .worktreeCreate(project.path, project.id, worktree.branch, worktree.base, {
       location: worktreeLocation,
-      fromRemote: worktreeFromRemote,
+      fromRemote: worktreeFromRemote && remote !== 'never',
       keepMainUpToDate,
-      keepsLocal
+      keepsLocal: remote === 'whenAhead'
     })
     .then((made) => {
       useWorkspace.getState().updateThread(thread.id, {

@@ -25,6 +25,7 @@ import { keys } from '@/features/shortcuts/utils'
 import { DefinitionPicker } from './components/definition-picker'
 import { HoverCard } from './components/hover-card'
 import { HOVER_DELAY_MS } from './constants'
+import { bulbMarkers, lightBulb, pressBulb } from './light-bulb'
 import {
   diagnosticsAt,
   mapDiagnostics,
@@ -239,7 +240,8 @@ const diagnosticsPlugin = ViewPlugin.fromClass(
 const diagnosticsGutter = Prec.high(
   gutter({
     class: 'cm-diagnostic-gutter',
-    markers: (view) => view.plugin(diagnosticsPlugin)?.markers ?? RangeSet.empty,
+    markers: (view) => [view.plugin(diagnosticsPlugin)?.markers ?? RangeSet.empty, bulbMarkers(view.state)],
+    domEventHandlers: { mousedown: (view, line, event) => pressBulb(view, line, event) },
     initialSpacer: () => MARKERS.error
   })
 )
@@ -481,6 +483,7 @@ export const languageFeatures = (path: string, reveal: LanguageContext['reveal']
   pinnedTooltip,
   diagnosticsPlugin,
   diagnosticsGutter,
+  lightBulb(path),
   renameSymbol,
   linkField,
   linkPlugin,

@@ -142,6 +142,9 @@ const createPlugin = (view: EditorView, target: Target, oldSide: OldSide) => {
     hover(index === -1 ? null : index)
   }
 
+  const handleScroll = () => view.scrollDOM.style.setProperty('--hunk-buttons-shift', `${view.scrollDOM.scrollLeft}px`)
+
+  view.scrollDOM.addEventListener('scroll', handleScroll, { passive: true })
   view.dom.addEventListener('mousemove', handleMove)
   view.dom.addEventListener('mouseleave', handleLeave)
   refresh()
@@ -157,6 +160,7 @@ const createPlugin = (view: EditorView, target: Target, oldSide: OldSide) => {
       if (isCompared || update.selectionSet || update.viewportChanged) refresh()
     },
     destroy: () => {
+      view.scrollDOM.removeEventListener('scroll', handleScroll)
       view.dom.removeEventListener('mousemove', handleMove)
       view.dom.removeEventListener('mouseleave', handleLeave)
     }
@@ -168,7 +172,7 @@ const theme = EditorView.theme({
   '.cm-hunkButtons': { display: 'inline-block', width: '0', height: '0' },
   '.cm-hunkButtonsBox': {
     position: 'absolute',
-    right: '6px',
+    right: 'calc(6px - var(--hunk-buttons-shift, 0px))',
     zIndex: '1',
     display: 'flex',
     marginTop: '-1.35em',

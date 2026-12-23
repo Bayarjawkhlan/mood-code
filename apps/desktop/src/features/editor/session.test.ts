@@ -71,4 +71,13 @@ describe('parseSession', () => {
     const groups = ['/a', '/b', '/c'].map((path) => ({ tabs: [file(path)], activeId: path }))
     expect(parseSession({ groups }).groups).toHaveLength(2)
   })
+
+  it('drops a compare tab with an unreadable side instead of letting it edit the file', () => {
+    const tab = { kind: 'diff', id: 'versus main:/a.ts', path: '/a.ts', root: '/', relativePath: 'a.ts', name: 'a.ts' }
+    const original = { rev: 'main', label: 'main', name: 'a.ts' }
+    const read = (versus: unknown) => parseSession({ groups: [{ tabs: [{ ...tab, versus }] }] }).groups[0]?.tabs ?? []
+    expect(read({ root: '/', original, modified: null })).toMatchObject([{ versus: { original, modified: null } }])
+    expect(read({ root: '/', original, modified: { rev: 3 } })).toEqual([])
+    expect(read({ root: '/', original })).toEqual([])
+  })
 })

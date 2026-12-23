@@ -2,7 +2,7 @@ import '@/lib/page-stub'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { useSettings } from '@/features/settings/store'
 import { useEditor } from './store'
-import { tidied } from './tabs'
+import { movedId, tidied } from './tabs'
 import type { EditorTab } from './types'
 
 const store = () => useEditor.getState()
@@ -171,4 +171,13 @@ it('reads tabs that break the rules', () => {
     ['a', true, false],
     ['b', false, false]
   ])
+})
+
+describe('the id of a tab whose file moved', () => {
+  it('keeps what a compare tab is compared with', () => {
+    const moved = (id: string) => movedId({ kind: 'diff', id, path: '/p/a.ts' }, '/p/b.ts')
+    expect(moved('versus main:/p/a.ts')).toBe('versus main:/p/b.ts')
+    expect(moved('compare /p/c.ts:/p/a.ts')).toBe('compare /p/c.ts:/p/b.ts')
+    expect(moved('diff:/p/a.ts')).toBe('diff:/p/b.ts')
+  })
 })

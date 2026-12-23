@@ -6,6 +6,7 @@ import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { keptLines, nextConflict, parseConflicts } from './conflicts'
 import type { Conflict, Keep } from './conflicts'
+import { fitToView } from './fit'
 import { useGitEditor } from './store'
 
 const PARSE_MS = 150
@@ -50,6 +51,8 @@ export const goToConflict = (view: EditorView, step: 1 | -1, from?: number) => {
   view.focus()
   return true
 }
+
+const releases = new WeakMap<HTMLElement, () => void>()
 
 class ConflictButtons extends WidgetType {
   constructor(
@@ -98,7 +101,13 @@ class ConflictButtons extends WidgetType {
       })
       dom.append(button)
     }
+    releases.set(dom, fitToView(view, dom))
     return dom
+  }
+
+  destroy(dom: HTMLElement) {
+    releases.get(dom)?.()
+    releases.delete(dom)
   }
 }
 
@@ -172,6 +181,8 @@ const theme = EditorView.theme({
   '.cm-conflict-base, .cm-conflict-middle': { backgroundColor: tint('--muted-foreground', 12) },
   '.cm-conflict-theirs': { backgroundColor: tint('--code-info', 16) },
   '.cm-conflictButtons': {
+    position: 'sticky',
+    boxSizing: 'border-box',
     display: 'flex',
     flexWrap: 'wrap',
     alignItems: 'center',

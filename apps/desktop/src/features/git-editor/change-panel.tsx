@@ -10,6 +10,7 @@ import { changeMarks, currentChanges } from './change-marks'
 import { hunkAt } from './changes'
 import type { Changes } from './changes'
 import { ChangePanel } from './components/change-panel'
+import { fitToView } from './fit'
 
 type Place = { id: number; pos: number; side: 1 | -1; path: string }
 
@@ -52,21 +53,10 @@ class PanelWidget extends WidgetType {
     dom.className = 'cm-changePanel'
     dom.contentEditable = 'false'
     const { id, path } = this.place
-    const fit = () => {
-      const gutters = view.scrollDOM.querySelector<HTMLElement>(':scope > .cm-gutters')?.offsetWidth ?? 0
-      dom.style.left = `${gutters}px`
-      dom.style.width = `${view.scrollDOM.clientWidth - gutters}px`
-    }
-    const observer = new ResizeObserver(() => {
-      fit()
-      view.requestMeasure()
-    })
-    observer.observe(view.scrollDOM)
-    observer.observe(dom)
-    fit()
+    const release = fitToView(view, dom)
     const unmount = renderInto(dom, <ChangePanel id={id} path={path} view={view} />)
     cleanups.set(dom, () => {
-      observer.disconnect()
+      release()
       unmount()
     })
     return dom

@@ -7022,8 +7022,8 @@ msgstr "bestätigen beenden Ruhezustand wach Kaffee Papierkorb löschen exportie
 msgid "Confirmations, quitting and sleep."
 msgstr "Rückfragen, Beenden und Ruhezustand."
 
-#: src/features/git-editor/conflict-marks.ts:78
-#: src/features/git-editor/conflict-marks.ts:80
+#: src/features/git-editor/conflict-marks.ts:81
+#: src/features/git-editor/conflict-marks.ts:83
 msgid "Conflict {number} of {count}"
 msgstr "Konflikt {number} von {count}"
 
@@ -13155,7 +13155,7 @@ msgstr "Wachhalten ist an."
 msgid "Keep awake starts 12 hours before a planned job. Until then this Mac may fall asleep."
 msgstr "Wachhalten beginnt 12 Stunden vor einem geplanten Job. Bis dahin kann dieser Mac einschlafen."
 
-#: src/features/git-editor/conflict-marks.ts:85
+#: src/features/git-editor/conflict-marks.ts:88
 msgid "Keep both"
 msgstr "Beide behalten"
 
@@ -13197,7 +13197,7 @@ msgstr "Offen lassen"
 msgid "Keep Open"
 msgstr "Offen lassen"
 
-#: src/features/git-editor/conflict-marks.ts:83
+#: src/features/git-editor/conflict-marks.ts:86
 msgid "Keep ours"
 msgstr "Unsere behalten"
 
@@ -13205,19 +13205,19 @@ msgstr "Unsere behalten"
 msgid "Keep the file"
 msgstr "Datei behalten"
 
-#: src/features/git-editor/conflict-marks.ts:83
+#: src/features/git-editor/conflict-marks.ts:86
 msgid "Keep the first lines"
 msgstr "Die ersten Zeilen behalten"
 
-#: src/features/git-editor/conflict-marks.ts:85
+#: src/features/git-editor/conflict-marks.ts:88
 msgid "Keep the first lines, then the second"
 msgstr "Erst die ersten, dann die zweiten Zeilen behalten"
 
-#: src/features/git-editor/conflict-marks.ts:83
+#: src/features/git-editor/conflict-marks.ts:86
 msgid "Keep the lines from {ours}"
 msgstr "Die Zeilen aus {ours} behalten"
 
-#: src/features/git-editor/conflict-marks.ts:84
+#: src/features/git-editor/conflict-marks.ts:87
 msgid "Keep the lines from {theirs}"
 msgstr "Die Zeilen aus {theirs} behalten"
 
@@ -13229,11 +13229,11 @@ msgstr "Behalte die alte Einstellungsdatei und mach zuerst die Tests."
 msgid "Keep the preview tab open"
 msgstr "Vorschau-Tab offen lassen"
 
-#: src/features/git-editor/conflict-marks.ts:84
+#: src/features/git-editor/conflict-marks.ts:87
 msgid "Keep the second lines"
 msgstr "Die zweiten Zeilen behalten"
 
-#: src/features/git-editor/conflict-marks.ts:84
+#: src/features/git-editor/conflict-marks.ts:87
 msgid "Keep theirs"
 msgstr "Ihre behalten"
 
@@ -18652,7 +18652,7 @@ msgstr "Steht vor jedem neuen Worktree-Branch, wie in mood/fix-login. Leer lasse
 msgid "Put text in the message box, but never send it"
 msgstr "Text ins Nachrichtenfeld setzen, aber nie senden"
 
-#: src/features/git-editor/conflict-marks.ts:40
+#: src/features/git-editor/conflict-marks.ts:41
 msgid "Put the cursor in a conflict first."
 msgstr "Setz den Cursor zuerst in einen Konflikt."
 
@@ -24527,7 +24527,7 @@ msgstr "Diese Datei ist kein UTF-8-Text. Stage sie im Git-Tab als Ganzes."
 
 #: src/features/editor/buffers.ts:637
 #: src/features/git-editor/actions.ts:168
-#: src/features/git-editor/conflict-marks.ts:22
+#: src/features/git-editor/conflict-marks.ts:23
 msgid "This file is open for reading only."
 msgstr "Diese Datei ist nur zum Lesen geöffnet."
 

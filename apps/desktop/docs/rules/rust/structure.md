@@ -10,7 +10,7 @@ src/
   system/       process, shell_env, power, permissions, load, activity/
   appearance/   themes, fonts
   workspace/    fs, text, search, replace, edits, projects, preview
-  git/          git (mod.rs), source_control, issues, pull_requests, snapshots, worktrees
+  git/          git (mod.rs), lines, history, conflicts, discard, source_control, issues, pull_requests, snapshots, worktrees
   terminal/     terminal (mod.rs), history
   providers/    providers (mod.rs), accounts, usage
   automation/   scheduler, triggers, checks, always-allow rules, limit_resume
@@ -90,6 +90,10 @@ src/
   - `mod.rs`: the `git_*` and `gh_*` commands.
   - `source_control.rs`: the git check (`GitProbe`, cached; every git command calls `require` first so the macOS
     stub git never runs) and the source control providers' CLI status, install and sign-in (spec `desktop/0019`).
+  - `lines.rs`: a file in the last commit and in the index, and staging some of its lines with an exact patch.
+  - `history.rs`: blame, a file's commits and its text in a commit. A newer read in the same lane ends the one before.
+  - `conflicts.rs`: the files a merge left open. `discard.rs`: what a discard throws away, kept as loose Git objects so
+    it can come back.
   - `issues.rs`: GitHub issues through `gh`.
   - `pull_requests.rs`: GitHub pull requests through `gh` (spec `desktop/0031`): list, detail, files, linked states
     and every action.

@@ -7022,8 +7022,8 @@ msgstr "confirm quit sleep awake caffeinate coffee trash delete export import fi
 msgid "Confirmations, quitting and sleep."
 msgstr "Confirmations, quitting and sleep."
 
-#: src/features/git-editor/conflict-marks.ts:78
-#: src/features/git-editor/conflict-marks.ts:80
+#: src/features/git-editor/conflict-marks.ts:81
+#: src/features/git-editor/conflict-marks.ts:83
 msgid "Conflict {number} of {count}"
 msgstr "Conflict {number} of {count}"
 
@@ -13155,7 +13155,7 @@ msgstr "Keep awake is on."
 msgid "Keep awake starts 12 hours before a planned job. Until then this Mac may fall asleep."
 msgstr "Keep awake starts 12 hours before a planned job. Until then this Mac may fall asleep."
 
-#: src/features/git-editor/conflict-marks.ts:85
+#: src/features/git-editor/conflict-marks.ts:88
 msgid "Keep both"
 msgstr "Keep both"
 
@@ -13197,7 +13197,7 @@ msgstr "Keep open"
 msgid "Keep Open"
 msgstr "Keep Open"
 
-#: src/features/git-editor/conflict-marks.ts:83
+#: src/features/git-editor/conflict-marks.ts:86
 msgid "Keep ours"
 msgstr "Keep ours"
 
@@ -13205,19 +13205,19 @@ msgstr "Keep ours"
 msgid "Keep the file"
 msgstr "Keep the file"
 
-#: src/features/git-editor/conflict-marks.ts:83
+#: src/features/git-editor/conflict-marks.ts:86
 msgid "Keep the first lines"
 msgstr "Keep the first lines"
 
-#: src/features/git-editor/conflict-marks.ts:85
+#: src/features/git-editor/conflict-marks.ts:88
 msgid "Keep the first lines, then the second"
 msgstr "Keep the first lines, then the second"
 
-#: src/features/git-editor/conflict-marks.ts:83
+#: src/features/git-editor/conflict-marks.ts:86
 msgid "Keep the lines from {ours}"
 msgstr "Keep the lines from {ours}"
 
-#: src/features/git-editor/conflict-marks.ts:84
+#: src/features/git-editor/conflict-marks.ts:87
 msgid "Keep the lines from {theirs}"
 msgstr "Keep the lines from {theirs}"
 
@@ -13229,11 +13229,11 @@ msgstr "Keep the old settings file, and do the tests first."
 msgid "Keep the preview tab open"
 msgstr "Keep the preview tab open"
 
-#: src/features/git-editor/conflict-marks.ts:84
+#: src/features/git-editor/conflict-marks.ts:87
 msgid "Keep the second lines"
 msgstr "Keep the second lines"
 
-#: src/features/git-editor/conflict-marks.ts:84
+#: src/features/git-editor/conflict-marks.ts:87
 msgid "Keep theirs"
 msgstr "Keep theirs"
 
@@ -18652,7 +18652,7 @@ msgstr "Put before each new worktree branch, as in mood/fix-login. Leave empty f
 msgid "Put text in the message box, but never send it"
 msgstr "Put text in the message box, but never send it"
 
-#: src/features/git-editor/conflict-marks.ts:40
+#: src/features/git-editor/conflict-marks.ts:41
 msgid "Put the cursor in a conflict first."
 msgstr "Put the cursor in a conflict first."
 
@@ -24527,7 +24527,7 @@ msgstr "This file is not UTF-8 text. Stage it as a whole in the Git tab."
 
 #: src/features/editor/buffers.ts:637
 #: src/features/git-editor/actions.ts:168
-#: src/features/git-editor/conflict-marks.ts:22
+#: src/features/git-editor/conflict-marks.ts:23
 msgid "This file is open for reading only."
 msgstr "This file is open for reading only."
 

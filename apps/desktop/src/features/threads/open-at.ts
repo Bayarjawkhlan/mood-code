@@ -1,7 +1,8 @@
 import type { OpenThreadAt } from '@/features/settings/types'
 import { promptElements } from './utils'
 
-type Place = { promptId: string; offset: number }
+// No prompt is a place above the first one, counted from the top.
+type Place = { promptId: string | null; offset: number }
 
 const EDGE_PX = 12
 
@@ -15,7 +16,12 @@ export const rememberPlace = (threadId: string, scroller: HTMLElement, isAtEnd: 
   places.delete(threadId)
   if (isAtEnd) return
   const above = [...promptElements(scroller)].findLast(([, element]) => topOf(scroller, element) <= scroller.scrollTop)
-  if (above) places.set(threadId, { promptId: above[0], offset: scroller.scrollTop - topOf(scroller, above[1]) })
+  places.set(
+    threadId,
+    above
+      ? { promptId: above[0], offset: scroller.scrollTop - topOf(scroller, above[1]) }
+      : { promptId: null, offset: scroller.scrollTop }
+  )
 }
 
 // Null is the end.
@@ -27,6 +33,7 @@ export const openingTop = (threadId: string, scroller: HTMLElement, at: OpenThre
     return last ? Math.max(0, topOf(scroller, last) - EDGE_PX) : null
   }
   const place = places.get(threadId)
+  if (place?.promptId === null) return place.offset
   const element = place && prompts.get(place.promptId)
   return element ? topOf(scroller, element) + place.offset : null
 }

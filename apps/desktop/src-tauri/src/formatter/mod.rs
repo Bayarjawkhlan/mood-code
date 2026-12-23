@@ -20,7 +20,7 @@ use crate::user_plugins::{Plugin, UserPlugins};
 
 pub use builtin::Tool;
 use custom::CustomFormatter;
-use prettier::ProjectFormatter;
+use prettier::{ProjectChoice, ProjectFormatter};
 
 const FORMAT_TIMEOUT: Duration = Duration::from_secs(10);
 const CUSTOM_TIMEOUT: Duration = Duration::from_secs(20);
@@ -51,6 +51,7 @@ enum Route {
     Custom(CustomFormatter),
     Plugin(PluginFormatter),
     Builtin(Tool),
+    NotInstalled(&'static str),
     None,
 }
 
@@ -65,6 +66,8 @@ pub enum RouteInfo {
     Custom { name: String },
     Plugin { name: String, plugin: String },
     Builtin { tool: Tool },
+    // The project's own formatter, which is not in its node_modules.
+    NotInstalled { name: &'static str },
     None,
 }
 
@@ -103,10 +106,13 @@ fn plugin_formatter(plugins: &[Arc<Plugin>], path: &Path) -> Option<PluginFormat
 
 fn route(root: &Path, path: &Path, config: &FormatterConfig, plugins: &[Arc<Plugin>]) -> Route {
     let extension = extension(path);
-    if config.use_project
-        && let Some(project) = prettier::project_formatter(root, path, &extension)
-    {
-        return Route::Project(project);
+    let project = if config.use_project {
+        prettier::project_formatter(root, path, &extension)
+    } else {
+        ProjectChoice::None
+    };
+    if let ProjectChoice::Use(found) = project {
+        return Route::Project(found);
     }
     if let Some(found) = config
         .custom
@@ -117,6 +123,9 @@ fn route(root: &Path, path: &Path, config: &FormatterConfig, plugins: &[Arc<Plug
     }
     if let Some(found) = plugin_formatter(plugins, path) {
         return Route::Plugin(found);
+    }
+    if let ProjectChoice::NotInstalled(name) = project {
+        return Route::NotInstalled(name);
     }
     match Tool::for_extension(&extension) {
         Some(tool)
@@ -145,6 +154,7 @@ fn route_info(route: &Route) -> RouteInfo {
             plugin: formatter.plugin.manifest.name.clone(),
         },
         Route::Builtin(tool) => RouteInfo::Builtin { tool: *tool },
+        Route::NotInstalled(name) => RouteInfo::NotInstalled { name },
         Route::None => RouteInfo::None,
     }
 }
@@ -338,11 +348,13 @@ async fn format_with(
     };
     let cwd = working_dir(&root, &path);
     match route {
-        Route::None | Route::Builtin(Tool::Prettier) => Err(FormatError::Unsupported),
+        Route::None | Route::NotInstalled(_) | Route::Builtin(Tool::Prettier) => {
+            Err(FormatError::Unsupported)
+        }
         Route::Project(project) => {
             let mut command = Command::new(project.program());
             match project {
-                ProjectFormatter::Prettier(_) => {
+                ProjectFormatter::Prettier(_) | ProjectFormatter::Oxfmt(_) => {
                     command.arg("--stdin-filepath").arg(&path);
                 }
                 ProjectFormatter::Biome(_) => {

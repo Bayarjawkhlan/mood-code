@@ -1327,6 +1327,8 @@ export type FormatterRoute =
   | { source: 'custom'; name: string }
   | { source: 'plugin'; name: string; plugin: string }
   | { source: 'builtin'; tool: FormatterTool }
+  // The project's own formatter, which is not in its node_modules.
+  | { source: 'notInstalled'; name: string }
   | { source: 'none' }
 // `format_text` rejects with this object instead of a plain string.
 export type FormatError =

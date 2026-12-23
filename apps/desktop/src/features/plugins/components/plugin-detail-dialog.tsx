@@ -167,15 +167,15 @@ const ProjectFormatterRow = () => {
   const foundNames = (found ?? []).map((item) => item.name).join(t` and `)
   const description =
     project === null || found === null
-      ? t`A project’s Prettier or Biome in node_modules wins over the plugin’s formatter.`
+      ? t`A project’s own Prettier, Biome or Oxfmt in node_modules wins over the plugin’s formatter.`
       : found.length > 0
         ? t`${projectName} has its own ${foundNames}, used for the files it formats.`
-        : t`${projectName} has no Prettier or Biome of its own, so the plugin’s formatter is used.`
+        : t`${projectName} has no formatter of its own installed, so the plugin’s formatter is used.`
   return (
     <div className='flex items-center gap-4 rounded-lg border px-3 py-2.5'>
       <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
         <label htmlFor='use-project-formatter' className='text-[13px] font-medium'>
-          <Trans>Use the project’s own Prettier or Biome</Trans>
+          <Trans>Use the project’s own formatter</Trans>
         </label>
         <p className='text-xs text-muted-foreground'>{description}</p>
       </div>

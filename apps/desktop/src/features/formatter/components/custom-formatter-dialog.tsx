@@ -65,8 +65,8 @@ const FormatterForm = ({ editing, onClose }: FormatterFormProps) => {
         <DialogTitle>{editing ? <Trans>Edit formatter</Trans> : <Trans>Add formatter</Trans>}</DialogTitle>
         <DialogDescription>
           <Trans>
-            Runs in every project, ahead of the built-in formatter for the same files. A project’s own Prettier or Biome
-            still wins.
+            Runs in every project, ahead of the built-in formatter for the same files. A project’s own formatter still
+            wins.
           </Trans>
         </DialogDescription>
       </DialogHeader>

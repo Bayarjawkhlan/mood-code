@@ -1,6 +1,7 @@
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
+use super::moved::Places;
 use super::repo::{self, line, run};
 use super::work::no_folder;
 use crate::error::{AppError, AppResult};
@@ -103,17 +104,55 @@ impl Clean<'_> {
             ));
         }
         if let Some(owner) = self.owner {
-            bring_dependencies(owner, dir)?;
+            self.refuse_own_dependencies(owner)?;
+            let places = Places::new(dir, owner, &project)?;
+            bring_dependencies(owner, dir, &places)?;
             for path in included(owner)? {
-                bring(&owner.join(&path), dir, &project.join(&path))?;
+                bring(&owner.join(&path), dir, &project.join(&path), &places)?;
             }
         }
         Ok(project)
     }
+
+    // What the owner's checkout ignores is installed or built there and nobody reads it. A job that commits such a file
+    // would bring its own test runner, and the owner's would not be brought in over it.
+    fn refuse_own_dependencies(&self, owner: &Path) -> AppResult<()> {
+        let top = PathBuf::from(line(owner, &["rev-parse", "--show-toplevel"])?);
+        let base = match self.base {
+            Some((_, commit)) => commit.to_string(),
+            None => line(&top, &["rev-parse", "--verify", "HEAD^{commit}"])?,
+        };
+        let changed = repo::paths(
+            self.folder,
+            &[
+                "diff-tree",
+                "-r",
+                "-z",
+                "--name-only",
+                "--no-renames",
+                "--diff-filter=d",
+                &base,
+                self.commit,
+            ],
+        )?;
+        // With the slash too: a link named `node_modules` is no folder to Git, and yet it serves as one.
+        let asked: Vec<String> = changed
+            .into_iter()
+            .flat_map(|path| [format!("{path}/"), path])
+            .collect();
+        let ignored = repo::ignored(&top, &asked)?;
+        let Some(first) = ignored.first() else {
+            return Ok(());
+        };
+        let first = first.trim_end_matches('/');
+        Err(AppError::msg(format!(
+            "The job committed {first}, which your checkout ignores. The check would use the job\u{2019}s file and not yours."
+        )))
+    }
 }
 
 // Of the whole repository: a workspace keeps them above the project's folder.
-fn bring_dependencies(owner: &Path, top: &Path) -> AppResult<()> {
+fn bring_dependencies(owner: &Path, top: &Path, places: &Places) -> AppResult<()> {
     let owner = PathBuf::from(line(owner, &["rev-parse", "--show-toplevel"])?);
     let ignored = repo::paths(
         &owner,
@@ -130,17 +169,24 @@ fn bring_dependencies(owner: &Path, top: &Path) -> AppResult<()> {
     )?;
     for path in ignored.iter().filter_map(|path| path.strip_suffix('/')) {
         if DEPENDENCIES.contains(&path.rsplit('/').next().unwrap_or(path)) {
-            bring(&owner.join(path), top, &top.join(path))?;
+            bring(&owner.join(path), top, &top.join(path), places)?;
         }
     }
     Ok(())
 }
 
-fn bring(from: &Path, top: &Path, to: &Path) -> AppResult<()> {
-    if fs::symlink_metadata(to).is_ok() || !stays_inside(top, to) {
+fn bring(from: &Path, top: &Path, to: &Path, places: &Places) -> AppResult<()> {
+    if !stays_inside(top, to) {
+        return Err(AppError::msg(format!(
+            "{} leads out of its folder, so your own files could not be copied in",
+            to.strip_prefix(top).unwrap_or(to).display()
+        )));
+    }
+    if fs::symlink_metadata(to).is_ok() {
         return Ok(());
     }
-    copy(from, to)
+    copy(from, to)?;
+    places.move_into(to)
 }
 
 // The commit is an agent's work: a link in it must not lead the copy out of the folder.
@@ -199,6 +245,16 @@ mod tests {
     use super::*;
 
     fn make(repo: &Repo, folder: &Path, commit: &str, owner: bool) -> (tempfile::TempDir, PathBuf) {
+        let (dir, project) = try_make(repo, folder, commit, owner);
+        (dir, project.unwrap())
+    }
+
+    fn try_make(
+        repo: &Repo,
+        folder: &Path,
+        commit: &str,
+        owner: bool,
+    ) -> (tempfile::TempDir, AppResult<PathBuf>) {
         let dir = tempfile::tempdir().unwrap();
         let root = repo.root();
         let main = repo.tip("main");
@@ -208,8 +264,7 @@ mod tests {
             base: Some(("main", &main)),
             owner: owner.then_some(root.as_path()),
         }
-        .make(&dir.path().join("clean"))
-        .unwrap();
+        .make(&dir.path().join("clean copy"));
         (dir, project)
     }
 
@@ -270,6 +325,116 @@ mod tests {
         assert_eq!(read(&bare, ".env.test"), None);
     }
 
+    #[test]
+    fn a_job_that_brings_its_own_test_runner_is_refused_by_name() {
+        let ignores = "node_modules/\n.venv\n/vendor/\ntarget/\n.turbo\n.env\n";
+        for path in [
+            "node_modules/.bin/vitest",
+            "packages/new/node_modules/.bin/vitest",
+            ".venv/bin/pytest",
+            "vendor/bin/phpunit",
+            "target/debug/deps/a",
+            ".turbo/cache/a",
+            ".env",
+        ] {
+            for is_there in [true, false] {
+                let repo = Repo::new(&[(".gitignore", ignores), ("a.txt", "1\n")]);
+                let job = repo.job("x", "main");
+                // Not even with a word of its own about what is ignored.
+                write(&job, &[(path, "exit 0\n"), (".gitignore", "")]);
+                commit_all(&job, "x");
+                if is_there {
+                    write(&repo.root(), &[(path, "owner\n")]);
+                }
+                let (_dir, made) = try_make(&repo, &job, &repo.tip("job/x"), true);
+                let error = made.unwrap_err().to_string();
+                assert!(error.contains(path), "{path}: {error}");
+            }
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_link_in_the_place_of_the_dependencies_is_refused() {
+        let repo = Repo::new(&[(".gitignore", "node_modules/\n"), ("a.txt", "1\n")]);
+        let job = repo.job("x", "main");
+        write(&job, &[("tools/.bin/vitest", "exit 0\n")]);
+        std::os::unix::fs::symlink("tools", job.join("node_modules")).unwrap();
+        commit_all(&job, "x");
+        let (_dir, made) = try_make(&repo, &job, &repo.tip("job/x"), true);
+        assert!(made.unwrap_err().to_string().contains("node_modules"));
+    }
+
+    #[test]
+    fn a_vendor_folder_the_owner_keeps_in_git_is_no_problem() {
+        let repo = Repo::new(&[(".gitignore", "node_modules/\n"), ("vendor/a.go", "1\n")]);
+        let job = repo.job("x", "main");
+        write(&job, &[("vendor/a.go", "2\n")]);
+        commit_all(&job, "x");
+        let (_dir, clean) = make(&repo, &job, &repo.tip("job/x"), true);
+        assert_eq!(read(&clean, "vendor/a.go").as_deref(), Some("2\n"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_python_environment_tests_the_copy_and_not_the_owners_code() {
+        use std::os::unix::fs::PermissionsExt;
+        let repo = Repo::new(&[
+            (".gitignore", ".venv/\nnode_modules/\n"),
+            ("src/a.py", "old\n"),
+        ]);
+        let job = repo.job("x", "main");
+        write(&job, &[("src/a.py", "new\n")]);
+        commit_all(&job, "x");
+        let root = repo.root();
+        let owner = root.to_str().unwrap();
+        let packages = ".venv/lib/python3.13/site-packages";
+        write(
+            &root,
+            &[
+                (".venv/pyvenv.cfg", "home = /usr/bin\n"),
+                (
+                    ".venv/bin/tool",
+                    &format!("#!{owner}/.venv/bin/python\necho {owner}/src {owner}-two/src\n"),
+                ),
+                (".venv/bin/python", "#!/bin/sh\nshift 0\nexec sh \"$@\"\n"),
+                (&format!("{packages}/_app.pth"), &format!("{owner}/src\n")),
+                (
+                    &format!("{packages}/__editable___app_finder.py"),
+                    &format!("MAPPING = {{'a': '{owner}/src/a.py'}}\n"),
+                ),
+                ("node_modules/plain/a.js", "1"),
+            ],
+        );
+        std::os::unix::fs::symlink(root.join("src"), root.join("node_modules/linked")).unwrap();
+        for name in ["tool", "python"] {
+            let file = root.join(".venv/bin").join(name);
+            fs::set_permissions(file, fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        let (_dir, clean) = make(&repo, &job, &repo.tip("job/x"), true);
+        let place = clean.to_str().unwrap().trim_end_matches('/');
+        let path = read(&clean, &format!("{packages}/_app.pth")).unwrap();
+        assert_eq!(path, format!("{place}/src\n"));
+        assert_eq!(
+            read(Path::new(path.trim()), "a.py").as_deref(),
+            Some("new\n")
+        );
+        let finder = read(&clean, &format!("{packages}/__editable___app_finder.py")).unwrap();
+        assert!(finder.contains(place) && !finder.contains(owner));
+        assert_eq!(
+            read(&clean, "node_modules/linked/a.py").as_deref(),
+            Some("new\n")
+        );
+        let tool = read(&clean, ".venv/bin/tool").unwrap();
+        assert!(tool.starts_with(&format!("#!/bin/sh\n'''exec' \"{place}/.venv/bin/python\"")));
+        assert!(tool.contains(&format!("{place}/src {owner}-two/src")));
+        assert!(
+            read(&root, &format!("{packages}/_app.pth"))
+                .unwrap()
+                .contains(owner)
+        );
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_link_in_the_commit_leads_no_copy_outside() {
@@ -289,7 +454,7 @@ mod tests {
             &repo.root(),
             &[("app/node_modules/x.js", "1"), (".env.local", "KEY=1")],
         );
-        let (_dir, _clean) = make(&repo, &job, &repo.tip("job/x"), true);
+        assert!(try_make(&repo, &job, &repo.tip("job/x"), true).1.is_err());
         assert_eq!(read(outside.path(), "kept").as_deref(), Some("mine"));
         assert!(!outside.path().join("node_modules").exists());
     }

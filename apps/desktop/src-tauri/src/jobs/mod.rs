@@ -4,6 +4,7 @@ mod clean;
 pub mod diff;
 pub mod land;
 mod mend;
+mod moved;
 mod repo;
 pub mod risk;
 pub mod suggest;

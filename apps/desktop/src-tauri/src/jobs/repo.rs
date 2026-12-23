@@ -44,15 +44,43 @@ pub fn run(dir: &Path, args: &[&str]) -> AppResult<String> {
     Ok(String::from_utf8_lossy(&result.stdout).into_owned())
 }
 
-pub fn run_with(dir: &Path, args: &[&str], input: &[u8]) -> AppResult<String> {
+fn output_with(mut command: Command, input: &[u8]) -> AppResult<Output> {
     let mut file = tempfile::tempfile()?;
     file.write_all(input)?;
     file.seek(SeekFrom::Start(0))?;
-    let result = command(dir)
-        .args(args)
+    command
         .stdin(file)
         .output()
-        .map_err(|error| AppError::msg(format!("Could not run git: {error}")))?;
+        .map_err(|error| AppError::msg(format!("Could not run git: {error}")))
+}
+
+// Those of the paths that `dir` ignores, tracked or not.
+pub fn ignored(dir: &Path, paths: &[String]) -> AppResult<Vec<String>> {
+    let mut asking = command(dir);
+    // This command knows no literal paths. With `./` in front none is taken for a pattern.
+    asking.env_remove("GIT_LITERAL_PATHSPECS").args([
+        "check-ignore",
+        "--no-index",
+        "-z",
+        "--stdin",
+    ]);
+    let list: String = paths.iter().map(|path| format!("./{path}\0")).collect();
+    let result = output_with(asking, list.as_bytes())?;
+    // 1 says that there are none.
+    if !matches!(result.status.code(), Some(0 | 1)) {
+        return Err(crate::git::failure(&result, "git check-ignore failed"));
+    }
+    Ok(String::from_utf8_lossy(&result.stdout)
+        .split('\0')
+        .filter_map(|path| path.strip_prefix("./"))
+        .map(str::to_string)
+        .collect())
+}
+
+pub fn run_with(dir: &Path, args: &[&str], input: &[u8]) -> AppResult<String> {
+    let mut running = command(dir);
+    running.args(args);
+    let result = output_with(running, input)?;
     if !result.status.success() {
         return Err(crate::git::failure(
             &result,

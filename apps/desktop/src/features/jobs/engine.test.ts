@@ -9,6 +9,7 @@ import {
   P1,
   P2,
   T0,
+  aChange,
   aHandIn,
   aJob,
   aWorld,
@@ -34,7 +35,11 @@ describe('where a job stands', () => {
     expect(placeOf(running('a'), [atWork('a')])).toEqual(['implementing', null, null])
     expect(placeOf(running('a'), [ended('a', 'failed')])).toEqual(['waiting', 'needsYou', 'failed'])
     expect(placeOf(running('a'), [ended('a', 'stopped')])).toEqual(['waiting', 'paused', 'stoppedInThread'])
-    expect(placeOf(running('a', { handIn: aHandIn() }), [ended('a')])).toEqual(['done', 'toReview', 'handedIn'])
+    expect(placeOf(running('a', { handIn: aHandIn(), change: aChange() }), [ended('a')])).toEqual([
+      'done',
+      'toReview',
+      'handedIn'
+    ])
     expect(placeOf(running('a'), [])).toEqual(['waiting', 'needsYou', 'threadDeleted'])
   })
 
@@ -52,16 +57,24 @@ describe('where a job stands', () => {
     const sub = subOf('s', 't-a', { turnStartedAt: T0 + 2 })
     expect(placeOf(running('a'), [ended('a'), sub])).toEqual(['implementing', null, null])
     expect(viewIn(aWorld({ jobs: [running('a')], threads: [ended('a'), sub] }), 'a').subThreads).toBe(1)
-    const waiting = subOf('s', 't-a', { parent: link({ threadId: 't-a', waiting: true }) })
+    const waiting = subOf('s', 't-a', {
+      parent: link({ threadId: 't-a', waiting: true })
+    })
     expect(placeOf(running('a'), [ended('a'), waiting])).toEqual(['implementing', null, null])
     expect(placeOf(running('a'), [ended('a')], { hasMail: (id) => id === 't-a' })).toEqual(['implementing', null, null])
-    const next = ended('a', 'done', { queue: [{ id: 'q', text: 'more', images: [] }] })
+    const next = ended('a', 'done', {
+      queue: [{ id: 'q', text: 'more', images: [] }]
+    })
     expect(placeOf(running('a'), [next])).toEqual(['implementing', null, null])
   })
 
   it('does not jump between two turns', () => {
     const now = T0 + 11
-    expect(placeOf(running('a', { handIn: aHandIn() }), [ended('a')], { now })).toEqual(['implementing', null, null])
+    expect(placeOf(running('a', { handIn: aHandIn(), change: aChange() }), [ended('a')], { now })).toEqual([
+      'implementing',
+      null,
+      null
+    ])
     expect(placeOf(running('a'), [ended('a', 'failed')], { now })).toEqual(['implementing', null, null])
     expect(placeOf(running('a'), [ended('a', 'stopped')], { now })).toEqual(['waiting', 'paused', 'stoppedInThread'])
     expect(nextSteps(aWorld({ jobs: [running('a')], threads: [ended('a')], now })).wakeAt).toBeGreaterThan(now)
@@ -73,22 +86,26 @@ describe('where a job stands', () => {
         [threadId, [kind === 'question' ? { kind, text: 'Which currency?', since } : { kind, tool: 'Bash', since }]]
       ])
     const now = T0 + HOUR
-    expect(placeOf(running('a'), [atWork('a')], { requests: asked('question', now) })).toEqual([
-      'waiting',
-      'needsYou',
-      'question'
-    ])
-    const young = aWorld({ jobs: [running('a')], threads: [atWork('a')], requests: asked('approval', now - 1) })
+    expect(
+      placeOf(running('a'), [atWork('a')], {
+        requests: asked('question', now)
+      })
+    ).toEqual(['waiting', 'needsYou', 'question'])
+    const young = aWorld({
+      jobs: [running('a')],
+      threads: [atWork('a')],
+      requests: asked('approval', now - 1)
+    })
     expect(viewIn(young, 'a').column).toBe('implementing')
     expect(nextSteps(young).wakeAt).toBe(now - 1 + APPROVAL_WAIT_MS)
     const old = asked('approval', now - APPROVAL_WAIT_MS)
     expect(placeOf(running('a'), [atWork('a')], { requests: old })).toEqual(['waiting', 'needsYou', 'approval'])
     const sub = subOf('s', 't-a', { turnStartedAt: T0 + 2 })
-    expect(placeOf(running('a'), [ended('a'), sub], { requests: asked('question', now, 's') })).toEqual([
-      'waiting',
-      'needsYou',
-      'question'
-    ])
+    expect(
+      placeOf(running('a'), [ended('a'), sub], {
+        requests: asked('question', now, 's')
+      })
+    ).toEqual(['waiting', 'needsYou', 'question'])
     expect(placeOf(running('a'), [atWork('a')])).toEqual(['implementing', null, null])
   })
 
@@ -104,40 +121,66 @@ describe('where a job stands', () => {
       { kind: 'finished', ...at, how: 'accepted' }
     ]
     for (const phase of phases) {
-      const world = aWorld({ jobs: [running('a', { phase })], threads: [atWork('a')] })
+      const world = aWorld({
+        jobs: [running('a', { phase })],
+        threads: [atWork('a')]
+      })
       expect(viewIn(world, 'a').column).toBe('implementing')
       expect(stepsOf(world)).toEqual(['adopt a'])
     }
   })
 
   it('shows a stop at once, and takes it back when the agent does not stop', () => {
-    const job = running('a', { phase: { kind: 'paused', at: T0 + 100, why: 'user' } })
+    const job = running('a', {
+      phase: { kind: 'paused', at: T0 + 100, why: 'user' }
+    })
     const soon = aWorld({ jobs: [job], threads: [atWork('a')], now: T0 + 200 })
-    expect(viewIn(soon, 'a')).toMatchObject({ column: 'waiting', group: 'paused', isOpen: true, holdsSlot: true })
+    expect(viewIn(soon, 'a')).toMatchObject({
+      column: 'waiting',
+      group: 'paused',
+      isOpen: true,
+      holdsSlot: true
+    })
     expect(viewIn(soon, 'a').reason).toEqual({ kind: 'stopping' })
     expect(stepsOf(soon)).toEqual([])
     const late = { ...soon, now: T0 + 100 + STOP_GRACE_MS }
     expect(viewIn(late, 'a').column).toBe('implementing')
     expect(stepsOf(late)).toEqual(['adopt a'])
-    const again = { ...soon, threads: [atWork('a', { turnStartedAt: T0 + 150 })] }
+    const again = {
+      ...soon,
+      threads: [atWork('a', { turnStartedAt: T0 + 150 })]
+    }
     expect(viewIn(again, 'a').column).toBe('implementing')
     expect(placeOf(job, [ended('a', 'stopped')])).toEqual(['waiting', 'paused', 'paused'])
   })
 
   it('counts settling, archiving or deleting the thread as finishing it', () => {
-    const review = running('a', { phase: { kind: 'handedIn', at: T0 + 20 }, handIn: aHandIn() })
+    const review = running('a', {
+      phase: { kind: 'handedIn', at: T0 + 20 },
+      handIn: aHandIn(),
+      change: aChange()
+    })
     expect(placeOf(review, [ended('a')])).toEqual(['done', 'toReview', 'handedIn'])
     expect(placeOf(review, [ended('a', 'done', { settledAt: T0 + 30 })])).toEqual(['done', 'finished', 'finished'])
     expect(placeOf(review, [ended('a', 'done', { archivedAt: T0 + 30 })])).toEqual(['done', 'finished', 'finished'])
     expect(placeOf(review, [])).toEqual(['done', 'finished', 'finished'])
-    const paused = running('a', { phase: { kind: 'paused', at: T0 + 20, why: 'user' } })
+    const paused = running('a', {
+      phase: { kind: 'paused', at: T0 + 20, why: 'user' }
+    })
     expect(placeOf(paused, [ended('a', 'stopped', { settledAt: T0 + 30 })])).toEqual(['done', 'finished', 'finished'])
     expect(placeOf(paused, [])).toEqual(['waiting', 'needsYou', 'threadDeleted'])
   })
 
   it('waits by itself for a usage limit and asks when nothing will go on', () => {
-    const limit = { hitAt: T0, resetsAt: T0 + 9 * HOUR, resumeAt: T0 + 9 * HOUR }
-    const world = aWorld({ jobs: [running('a')], threads: [ended('a', 'failed', { limit })] })
+    const limit = {
+      hitAt: T0,
+      resetsAt: T0 + 9 * HOUR,
+      resumeAt: T0 + 9 * HOUR
+    }
+    const world = aWorld({
+      jobs: [running('a')],
+      threads: [ended('a', 'failed', { limit })]
+    })
     expect(viewIn(world, 'a')).toMatchObject({
       column: 'waiting',
       group: 'planned',
@@ -145,15 +188,21 @@ describe('where a job stands', () => {
       isOpen: false,
       holdsSlot: true
     })
-    const dead = ended('a', 'failed', { limit: { hitAt: T0 + HOUR - 1, resetsAt: null, resumeAt: null } })
+    const dead = ended('a', 'failed', {
+      limit: { hitAt: T0 + HOUR - 1, resetsAt: null, resumeAt: null }
+    })
     expect(placeOf(running('a'), [dead])).toEqual(['waiting', 'planned', 'accountLimit'])
-    const paused = aWorld({ jobs: [running('a')], threads: [dead], isPaused: true })
+    const paused = aWorld({
+      jobs: [running('a')],
+      threads: [dead],
+      isPaused: true
+    })
     expect(viewIn(paused, 'a').reason?.kind).toBe('usageLimit')
   })
 
   it('keeps a hand-in when only talk about it failed, and drops it when the next change did', () => {
     const items = [aPrompt('do it', { sentAt: T0 }), aPrompt('why?', { sentAt: T0 + 8 })]
-    const job = running('a', { handIn: aHandIn(T0 + 9) })
+    const job = running('a', { handIn: aHandIn(T0 + 9), change: aChange() })
     expect(placeOf(job, [ended('a', 'failed', { items })])).toEqual(['done', 'toReview', 'handedIn'])
     const old = running('a', { handIn: aHandIn(T0 + 5) })
     expect(placeOf(old, [ended('a', 'failed', { items })])).toEqual(['waiting', 'needsYou', 'failed'])
@@ -197,24 +246,45 @@ describe('where a job stands', () => {
 })
 
 describe('waves and order', () => {
-  const review = running('a', { phase: { kind: 'handedIn', at: T0 + 20 }, handIn: aHandIn() })
+  const review = running('a', {
+    phase: { kind: 'handedIn', at: T0 + 20 },
+    handIn: aHandIn(),
+    change: aChange()
+  })
 
   it('starts a wave only when every job of the earlier ones is finished', () => {
     const jobs = [running('a'), queued('b', 2), queued('c', 2, { projectId: P2 })]
     const world = aWorld({ jobs, threads: [atWork('a')] })
-    expect(viewIn(world, 'b').reason).toEqual({ kind: 'blocked', count: 1, wave: 1, title: 'Job a' })
+    expect(viewIn(world, 'b').reason).toEqual({
+      kind: 'blocked',
+      count: 1,
+      wave: 1,
+      title: 'Job a'
+    })
     expect(viewIn(world, 'b').group).toBe('wave')
     expect(stepsOf(world)).toEqual(['start c'])
-    const waits = aWorld({ jobs: [review, queued('b', 2)], threads: [ended('a')] })
+    const waits = aWorld({
+      jobs: [review, queued('b', 2)],
+      threads: [ended('a')]
+    })
     expect(viewIn(waits, 'b').reason?.kind).toBe('review')
-    const done = aWorld({ jobs: [{ ...review, phase: { kind: 'finished', at: T0, how: 'accepted' } }, queued('b', 2)] })
+    const done = aWorld({
+      jobs: [{ ...review, phase: { kind: 'finished', at: T0, how: 'accepted' } }, queued('b', 2)]
+    })
     expect(stepsOf(done)).toEqual(['start b'])
   })
 
   it('is not held back by jobs in Pending, unless one was picked by hand', () => {
     expect(stepsOf(aWorld({ jobs: [aJob('a', { wave: 1 }), queued('b', 2)] }))).toEqual(['start b'])
-    const picked = aWorld({ jobs: [aJob('a'), queued('b', 1, { after: ['a'] })] })
-    expect(viewIn(picked, 'b').reason).toEqual({ kind: 'heldBack', title: 'Job a', why: 'pending', count: 1 })
+    const picked = aWorld({
+      jobs: [aJob('a'), queued('b', 1, { after: ['a'] })]
+    })
+    expect(viewIn(picked, 'b').reason).toEqual({
+      kind: 'heldBack',
+      title: 'Job a',
+      why: 'pending',
+      count: 1
+    })
   })
 
   it('holds back what needs a failed, stopped or paused job until the user goes on without it', () => {
@@ -225,9 +295,17 @@ describe('waves and order', () => {
     ]
     for (const [job, thread, why] of cases) {
       const world = aWorld({ jobs: [job, queued('b', 2)], threads: [thread] })
-      expect(viewIn(world, 'b').reason).toEqual({ kind: 'heldBack', title: 'Job a', why, count: 1 })
+      expect(viewIn(world, 'b').reason).toEqual({
+        kind: 'heldBack',
+        title: 'Job a',
+        why,
+        count: 1
+      })
       expect(stepsOf(world)).toEqual([])
-      const released = { ...world, jobs: [job, queued('b', 2, { without: ['a'] })] }
+      const released = {
+        ...world,
+        jobs: [job, queued('b', 2, { without: ['a'] })]
+      }
       expect(stepsOf(released)).toEqual(['start b'])
     }
   })
@@ -255,7 +333,14 @@ describe('waves and order', () => {
     expect(waveIn([queued('a', 3)])).toBe(3)
     expect(waveIn([running('a'), queued('b', 2)], [atWork('a')])).toBe(2)
     expect(waveIn([running('a', { wave: 4 })], [atWork('a')])).toBe(5)
-    expect(waveIn([aJob('a', { wave: 4, phase: { kind: 'finished', at: T0, how: 'accepted' } })])).toBe(1)
+    expect(
+      waveIn([
+        aJob('a', {
+          wave: 4,
+          phase: { kind: 'finished', at: T0, how: 'accepted' }
+        })
+      ])
+    ).toBe(1)
   })
 })
 
@@ -266,12 +351,28 @@ describe('limits', () => {
 
   it('starts no more than fit, in the factory and in a project', () => {
     const jobs = [...going(1), queued('a'), queued('b'), queued('c'), queued('d', 1, { projectId: P2 })]
-    const world = aWorld({ jobs, threads: threadsFor(going(1)), limits: { total: 3, perProject: 2 } })
+    const world = aWorld({
+      jobs,
+      threads: threadsFor(going(1)),
+      limits: { total: 3, perProject: 2 }
+    })
     expect(stepsOf(world)).toEqual(['start a', 'start d'])
-    expect(viewIn(world, 'b').reason).toEqual({ kind: 'full', limit: 2, scope: 'project' })
-    const full = aWorld({ jobs, threads: threadsFor(going(1)), limits: { total: 1, perProject: 2 } })
+    expect(viewIn(world, 'b').reason).toEqual({
+      kind: 'full',
+      limit: 2,
+      scope: 'project'
+    })
+    const full = aWorld({
+      jobs,
+      threads: threadsFor(going(1)),
+      limits: { total: 1, perProject: 2 }
+    })
     expect(stepsOf(full)).toEqual([])
-    expect(viewIn(full, 'a').reason).toEqual({ kind: 'full', limit: 1, scope: 'all' })
+    expect(viewIn(full, 'a').reason).toEqual({
+      kind: 'full',
+      limit: 1,
+      scope: 'all'
+    })
   })
 
   it('gives the place of a job that asks to another one', () => {
@@ -290,8 +391,16 @@ describe('limits', () => {
     expect(stepsOf(aWorld({ jobs: [queued('a'), queued('b')], ...shared }))).toEqual(['start a'])
     const thread = atWork('a', { worktree: undefined })
     const requests = new Map([['t-a', [{ kind: 'question' as const, text: 'Which?', since: T0 }]]])
-    const world = aWorld({ jobs: [running('a'), queued('b')], threads: [thread], requests, ...shared })
-    expect(viewIn(world, 'b').reason).toEqual({ kind: 'folderBusy', title: 'Job a' })
+    const world = aWorld({
+      jobs: [running('a'), queued('b')],
+      threads: [thread],
+      requests,
+      ...shared
+    })
+    expect(viewIn(world, 'b').reason).toEqual({
+      kind: 'folderBusy',
+      title: 'Job a'
+    })
     expect(canStartAnyway(startWarnings(queued('b'), world))).toBe(false)
   })
 
@@ -304,7 +413,11 @@ describe('limits', () => {
 
   it('warns about a full board and about jobs that come first, and does not count the job itself', () => {
     const jobs = [running('a'), queued('b', 2)]
-    const world = aWorld({ jobs, threads: [atWork('a')], limits: { total: 1, perProject: 1 } })
+    const world = aWorld({
+      jobs,
+      threads: [atWork('a')],
+      limits: { total: 1, perProject: 1 }
+    })
     const warnings = startWarnings(queued('b', 2), world)
     expect(warnings.map((warning) => warning.kind)).toEqual(['blocked', 'full'])
     expect(canStartAnyway(warnings)).toBe(true)
@@ -323,17 +436,38 @@ describe('an account at its usage limit', () => {
     access: 'auto' as const
   }
   const hit = (hitAt: number, resetsAt: number | null = null) =>
-    ended('a', 'failed', { choice, limit: { hitAt, resetsAt, resumeAt: null } })
+    ended('a', 'failed', {
+      choice,
+      limit: { hitAt, resetsAt, resumeAt: null }
+    })
   const jobs = [running('a'), queued('b', 1), queued('c', 1), queued('d', 1, { projectId: P2 })]
   const readyAt = (now: number, threads: Array<Thread>, patch: Partial<JobsWorld> = {}) =>
-    boardOf(aWorld({ now, jobs, threads, limits: { total: 5, perProject: 5 }, ...patch })).ready
+    boardOf(
+      aWorld({
+        now,
+        jobs,
+        threads,
+        limits: { total: 5, perProject: 5 },
+        ...patch
+      })
+    ).ready
 
   it('starts nothing more there, then tries with one job', () => {
     const world = aWorld({ now: T0 + MINUTE, jobs, threads: [hit(T0)] })
     expect(boardOf(world).ready).toEqual([])
-    expect(viewIn(world, 'b').reason).toEqual({ kind: 'accountLimit', at: T0 + 30 * MINUTE })
-    expect(viewIn(world, 'a')).toMatchObject({ column: 'waiting', group: 'planned', holdsSlot: false })
-    expect(factoryState(world, boardOf(world))).toMatchObject({ kind: 'held', reason: { kind: 'accountLimit' } })
+    expect(viewIn(world, 'b').reason).toEqual({
+      kind: 'accountLimit',
+      at: T0 + 30 * MINUTE
+    })
+    expect(viewIn(world, 'a')).toMatchObject({
+      column: 'waiting',
+      group: 'planned',
+      holdsSlot: false
+    })
+    expect(factoryState(world, boardOf(world))).toMatchObject({
+      kind: 'held',
+      reason: { kind: 'accountLimit' }
+    })
     expect(readyAt(T0 + 31 * MINUTE, [hit(T0)])).toEqual(['a'])
     // The same reset time again and again is no reset time.
     expect(readyAt(T0 + 5 * MINUTE, [hit(T0, T0 - MINUTE)])).toEqual([])
@@ -343,10 +477,17 @@ describe('an account at its usage limit', () => {
   it('lets the others follow once a turn got through, and leaves other accounts alone', () => {
     const now = T0 + 40 * MINUTE
     const trying = (since: number) => atWork('a', { choice, turnStartedAt: now - since })
-    const old = aThread('x', { choice, limit: { hitAt: T0, resetsAt: null, resumeAt: null } })
+    const old = aThread('x', {
+      choice,
+      limit: { hitAt: T0, resetsAt: null, resumeAt: null }
+    })
     expect(readyAt(now, [trying(MINUTE), old])).toEqual([])
     expect(readyAt(now, [trying(4 * MINUTE), old])).toEqual(['b', 'c', 'd'])
-    const through = aThread('y', { choice, lastTurnStatus: 'done', lastTurnEndedAt: now - 1 })
+    const through = aThread('y', {
+      choice,
+      lastTurnStatus: 'done',
+      lastTurnEndedAt: now - 1
+    })
     expect(readyAt(now, [trying(MINUTE), old, through])).toEqual(['b', 'c', 'd'])
     const accountOf = (job: Job) => (job.projectId === P2 ? 'codex:default' : 'claude:default')
     expect(readyAt(T0 + MINUTE, [hit(T0)], { accountOf })).toEqual(['d'])
@@ -367,7 +508,10 @@ describe('time', () => {
     expect(stepsOf(aWorld({ jobs: [job], now: T0 + MISSED_AFTER_MS }))).toContain('start a')
     const missed = aWorld({ jobs: [job], now: T0 + MISSED_AFTER_MS + 1 })
     expect(stepsOf(missed)).toEqual([])
-    expect(viewIn(missed, 'a')).toMatchObject({ group: 'needsYou', reason: { kind: 'missed', at: T0 } })
+    expect(viewIn(missed, 'a')).toMatchObject({
+      group: 'needsYou',
+      reason: { kind: 'missed', at: T0 }
+    })
   })
 
   it('never misses a time that came while it was held back', () => {
@@ -381,13 +525,20 @@ describe('time', () => {
     const jobs = [running('a'), queued('b', null, { startAt: T0, after: ['a'] })]
     const world = aWorld({ jobs, threads: [atWork('a')] })
     expect(stepsOf(world)).toEqual(['due b'])
-    expect(viewIn(world, 'b').reason).toMatchObject({ kind: 'blocked', wave: null, title: 'Job a' })
+    expect(viewIn(world, 'b').reason).toMatchObject({
+      kind: 'blocked',
+      wave: null,
+      title: 'Job a'
+    })
   })
 })
 
 describe('after a restart', () => {
   const cutOff = (interruptions: number) =>
-    running('a', { phase: { kind: 'paused', at: T0 + 20, why: 'interrupted' }, interruptions })
+    running('a', {
+      phase: { kind: 'paused', at: T0 + 20, why: 'interrupted' },
+      interruptions
+    })
 
   it('goes on by itself once, before anything new', () => {
     const world = aWorld({
@@ -400,9 +551,16 @@ describe('after a restart', () => {
   })
 
   it('waits while the factory is paused, and asks the second time', () => {
-    const world = aWorld({ jobs: [cutOff(1)], threads: [ended('a', 'stopped')], isPaused: true })
+    const world = aWorld({
+      jobs: [cutOff(1)],
+      threads: [ended('a', 'stopped')],
+      isPaused: true
+    })
     expect(stepsOf(world)).toEqual([])
-    expect(viewIn(world, 'a')).toMatchObject({ group: 'paused', reason: { kind: 'interrupted' } })
+    expect(viewIn(world, 'a')).toMatchObject({
+      group: 'paused',
+      reason: { kind: 'interrupted' }
+    })
     expect(placeOf(cutOff(2), [ended('a', 'stopped')])).toEqual(['waiting', 'needsYou', 'interruptedAgain'])
     expect(stepsOf(aWorld({ jobs: [cutOff(2)], threads: [ended('a', 'stopped')] }))).toEqual([])
   })
@@ -413,7 +571,7 @@ describe('what comes next', () => {
     expect(stepsOf(aWorld({ jobs: [running('a')], threads: [ended('a')] }))).toEqual(['askHandIn a'])
     const asked = running('a', { handInAskedAt: T0 + 5 })
     expect(stepsOf(aWorld({ jobs: [asked], threads: [ended('a')] }))).toEqual([])
-    const handed = running('a', { handIn: aHandIn() })
+    const handed = running('a', { handIn: aHandIn(), change: aChange() })
     expect(stepsOf(aWorld({ jobs: [handed], threads: [ended('a')] }))).toEqual(['handedIn a'])
   })
 
@@ -431,15 +589,25 @@ describe('what comes next', () => {
     }
     expect(state({ isPaused: true })).toEqual({ kind: 'paused' })
     expect(state({ jobs: [aJob('a')] })).toEqual({ kind: 'empty' })
-    expect(state({ jobs: [queued('a')] })).toEqual({ kind: 'starting', title: 'Job a' })
+    expect(state({ jobs: [queued('a')] })).toEqual({
+      kind: 'starting',
+      title: 'Job a'
+    })
     expect(state({ jobs: [queued('a', null, { startAt: T0 + 9 * HOUR })] })).toEqual({
       kind: 'planned',
       title: 'Job a',
       at: T0 + 9 * HOUR
     })
     const jobs = [running('a'), queued('b', 2)]
-    expect(state({ jobs, threads: [atWork('a')] })).toMatchObject({ kind: 'held', title: 'Job b' })
-    const full = { jobs: [running('a'), queued('b')], threads: [atWork('a')], limits: { total: 1, perProject: 1 } }
+    expect(state({ jobs, threads: [atWork('a')] })).toMatchObject({
+      kind: 'held',
+      title: 'Job b'
+    })
+    const full = {
+      jobs: [running('a'), queued('b')],
+      threads: [atWork('a')],
+      limits: { total: 1, perProject: 1 }
+    }
     expect(state(full)).toEqual({ kind: 'full', limit: 1 })
   })
 })

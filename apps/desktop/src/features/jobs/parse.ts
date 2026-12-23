@@ -1,8 +1,12 @@
 import { parseChoice } from '@/features/models/utils'
 import type { ProjectId, PromptImage, Thread } from '@/features/workspace/types'
+import type { CheckInput } from '@/lib/ipc'
 import { isRecord, numberOr, oneOf, parseList, stringOr } from '@/lib/parse'
 import type { Json } from '@/lib/parse'
 import {
+  BUILT_IN_RECIPES,
+  CHECKS_AT_ONCE,
+  CHECK_MINUTES,
   DEFAULT_LIMITS,
   DEFAULT_RECIPE,
   DEFAULT_TIME_LIMIT_MINUTES,
@@ -10,24 +14,39 @@ import {
   LIMIT_RANGE,
   MAX_CHECKS,
   MAX_EVENTS,
+  MAX_INSTRUCTIONS_CHARS,
   MAX_JOBS,
-  MAX_WAVE
+  MAX_RECIPES,
+  MAX_TOUCHES,
+  MAX_WAVE,
+  STAGES
 } from './constants'
 import { hasHandedIn, wouldLoop } from './engine'
+import { NO_TRIES } from './gate'
 import type {
+  Breakdown,
+  CheckRun,
   FactoryLimits,
+  Finding,
   HandIn,
   HandInCheck,
   Job,
+  JobChange,
   JobCheck,
   JobEvent,
   JobFacts,
   JobFile,
   JobLimits,
   JobPhase,
+  JobPlan,
   JobQuote,
   JobSource,
-  JobWork
+  JobTries,
+  JobWork,
+  PlannedJob,
+  ProjectCheck,
+  Recipe,
+  ReviewRun
 } from './types'
 
 const textsOf = (raw: unknown) => parseList(raw, (entry) => (typeof entry === 'string' ? entry : null))
@@ -39,12 +58,21 @@ const countOr = <T>(raw: unknown, fallback: T) => {
 
 const parseImage = (raw: unknown): PromptImage | null =>
   isRecord(raw) && typeof raw.mediaType === 'string' && typeof raw.dataBase64 === 'string'
-    ? { name: stringOr(raw.name, 'image'), mediaType: raw.mediaType, dataBase64: raw.dataBase64 }
+    ? {
+        name: stringOr(raw.name, 'image'),
+        mediaType: raw.mediaType,
+        dataBase64: raw.dataBase64
+      }
     : null
 
 const parseFile = (raw: unknown): JobFile | null =>
   isRecord(raw) && typeof raw.path === 'string'
-    ? { path: raw.path, name: stringOr(raw.name, raw.path), isDir: raw.isDir === true, size: countOr(raw.size, 0) }
+    ? {
+        path: raw.path,
+        name: stringOr(raw.name, raw.path),
+        isDir: raw.isDir === true,
+        size: countOr(raw.size, 0)
+      }
     : null
 
 const parseCheck = (raw: unknown): JobCheck | null =>
@@ -54,15 +82,24 @@ const parseCheck = (raw: unknown): JobCheck | null =>
 
 const parseQuote = (raw: unknown): JobQuote | null =>
   isRecord(raw) && typeof raw.text === 'string'
-    ? { label: stringOr(raw.label, ''), url: stringOr(raw.url, null), text: raw.text }
+    ? {
+        label: stringOr(raw.label, ''),
+        url: stringOr(raw.url, null),
+        text: raw.text
+      }
     : null
 
 const parseSource = (raw: unknown): JobSource | null => {
   if (!isRecord(raw)) return null
   switch (raw.kind) {
     case 'thread':
+    case 'agent':
       return typeof raw.threadId === 'string'
-        ? { kind: 'thread', threadId: raw.threadId, title: stringOr(raw.title, '') }
+        ? {
+            kind: raw.kind,
+            threadId: raw.threadId,
+            title: stringOr(raw.title, '')
+          }
         : null
     case 'issue': {
       const number = numberOr(raw.number, null)
@@ -85,9 +122,17 @@ const parsePhase = (raw: unknown, at: number): JobPhase => {
     case 'handedIn':
       return { kind: raw.kind, at: since }
     case 'paused':
-      return { kind: 'paused', at: since, why: oneOf(raw.why, ['user', 'interrupted'], 'user') }
+      return {
+        kind: 'paused',
+        at: since,
+        why: oneOf(raw.why, ['user', 'interrupted'], 'user')
+      }
     case 'finished':
-      return { kind: 'finished', at: since, how: oneOf(raw.how, ['accepted', 'anotherWay', 'notNeeded'], 'accepted') }
+      return {
+        kind: 'finished',
+        at: since,
+        how: oneOf(raw.how, ['accepted', 'anotherWay', 'notNeeded'], 'accepted')
+      }
     default:
       return { kind: 'pending', at: since }
   }
@@ -104,7 +149,103 @@ const parseHandIn = (raw: unknown): HandIn | null =>
         at: numberOr(raw.at, 0),
         summary: raw.summary,
         checks: parseList(raw.checks, parseHandInCheck),
-        followUps: textsOf(raw.followUps)
+        followUps: textsOf(raw.followUps),
+        noChange: stringOr(raw.noChange, null)
+      }
+    : null
+
+const parseInput = (raw: unknown): CheckInput | null => {
+  if (!isRecord(raw) || typeof raw.path !== 'string') return null
+  const why = oneOf(raw.why, ['script', 'config', 'named', 'testDeleted', 'testSkipped'], null)
+  return why ? { path: raw.path, why, detail: stringOr(raw.detail, null) } : null
+}
+
+const parseChange = (raw: unknown): JobChange | null =>
+  isRecord(raw)
+    ? {
+        at: numberOr(raw.at, 0),
+        tree: stringOr(raw.tree, null),
+        added: countOr(raw.added, 0),
+        removed: countOr(raw.removed, 0),
+        fileCount: countOr(raw.fileCount, 0),
+        files: textsOf(raw.files),
+        inputs: parseList(raw.inputs, parseInput),
+        problem: stringOr(raw.problem, null)
+      }
+    : null
+
+// A result that cannot be read is no result: the check and the review run again.
+const parseCheckRun = (raw: unknown): CheckRun | null => {
+  if (!isRecord(raw) || typeof raw.command !== 'string') return null
+  const outcome = oneOf(raw.outcome, ['passed', 'failed', 'timedOut', 'broken'], null)
+  return outcome === null
+    ? null
+    : {
+        at: numberOr(raw.at, 0),
+        tree: stringOr(raw.tree, null),
+        command: raw.command,
+        outcome,
+        code: numberOr(raw.code, null),
+        output: stringOr(raw.output, ''),
+        durationMs: countOr(raw.durationMs, 0)
+      }
+}
+
+const parseFinding = (raw: unknown): Finding | null =>
+  isRecord(raw) && typeof raw.text === 'string'
+    ? {
+        severity: oneOf(raw.severity, ['serious', 'minor'], 'serious'),
+        file: stringOr(raw.file, null),
+        line: numberOr(raw.line, null),
+        text: raw.text
+      }
+    : null
+
+// A reviewer that was still reading went away with the app, so there is nothing to wait for: a new one starts.
+const parseReview = (raw: unknown): ReviewRun | null => {
+  if (!isRecord(raw) || typeof raw.threadId !== 'string') return null
+  const verdict = oneOf(raw.verdict, ['pass', 'changes', 'none'], null)
+  return verdict === null
+    ? null
+    : {
+        at: numberOr(raw.at, 0),
+        tree: stringOr(raw.tree, null),
+        threadId: raw.threadId,
+        instanceId: stringOr(raw.instanceId, ''),
+        by: stringOr(raw.by, ''),
+        verdict,
+        summary: stringOr(raw.summary, ''),
+        findings: parseList(raw.findings, parseFinding),
+        checks: parseList(raw.checks, parseHandInCheck)
+      }
+}
+
+const parseTries = (raw: unknown): JobTries =>
+  isRecord(raw)
+    ? {
+        checkFixes: countOr(raw.checkFixes, 0),
+        reviewFixes: countOr(raw.reviewFixes, 0),
+        empty: countOr(raw.empty, 0),
+        checks: countOr(raw.checks, 0),
+        reviews: countOr(raw.reviews, 0)
+      }
+    : NO_TRIES
+
+const parsePlan = (raw: unknown): JobPlan | null =>
+  isRecord(raw) && typeof raw.text === 'string'
+    ? {
+        at: numberOr(raw.at, 0),
+        text: raw.text,
+        isApproved: raw.isApproved === true
+      }
+    : null
+
+const parseNote = (raw: unknown): Job['note'] =>
+  isRecord(raw) && typeof raw.text === 'string'
+    ? {
+        at: numberOr(raw.at, 0),
+        stage: oneOf(raw.stage, ['plan', 'build'] as const, null),
+        text: raw.text
       }
     : null
 
@@ -180,6 +321,13 @@ const parseJob = (raw: unknown, known: Known, now: number): Job | null => {
     handIn: parseHandIn(raw.handIn),
     lastHandIn: parseHandIn(raw.lastHandIn),
     handInAskedAt: numberOr(raw.handInAskedAt, null),
+    change: parseChange(raw.change),
+    check: parseCheckRun(raw.check),
+    review: parseReview(raw.review),
+    tries: parseTries(raw.tries),
+    plan: parsePlan(raw.plan),
+    note: parseNote(raw.note),
+    touches: textsOf(raw.touches).slice(0, MAX_TOUCHES),
     interruptions: countOr(raw.interruptions, 0),
     facts: parseFacts(raw.facts),
     source: parseSource(raw.source),
@@ -200,7 +348,12 @@ export const parseJobs = (raw: unknown, known: Known, now: number): Array<Job> =
     .slice(0, MAX_JOBS)
     .map((job) => {
       if (job.threadId === null) return job
-      if (threads.has(job.threadId)) return { ...job, threadId: null, phase: { kind: 'pending' as const, at: now } }
+      if (threads.has(job.threadId))
+        return {
+          ...job,
+          threadId: null,
+          phase: { kind: 'pending' as const, at: now }
+        }
       threads.add(job.threadId)
       return job
     })
@@ -212,9 +365,80 @@ export const parseJobs = (raw: unknown, known: Known, now: number): Array<Job> =
   return linked.map((job) => (job.after.length > 0 && wouldLoop(linked, job) ? { ...job, after: [] } : job))
 }
 
-const inRange = (raw: unknown, fallback: number) => {
-  const value = numberOr(raw, fallback)
-  return Math.min(LIMIT_RANGE.max, Math.max(LIMIT_RANGE.min, Math.round(value)))
+type Range = { min: number; max: number }
+
+export const clampTo = ({ min, max }: Range, value: number) => Math.min(max, Math.max(min, Math.round(value)))
+
+const inRange = (raw: unknown, fallback: number, range: Range = LIMIT_RANGE) => clampTo(range, numberOr(raw, fallback))
+
+export const parseChecksAtOnce = (raw: unknown) => inRange(raw, CHECKS_AT_ONCE.usual, CHECKS_AT_ONCE)
+
+const parseRecipe = (raw: unknown): Recipe | null => {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.name !== 'string') return null
+  if (BUILT_IN_RECIPES.some(({ id }) => id === raw.id)) return null
+  const on = new Set(textsOf(raw.stages))
+  return {
+    id: raw.id,
+    name: raw.name,
+    stages: STAGES.filter((stage) => stage === 'build' || on.has(stage)),
+    planAsks: raw.planAsks === true,
+    splits: raw.splits === true,
+    instructions: stringOr(raw.instructions, '').slice(0, MAX_INSTRUCTIONS_CHARS),
+    reviewer: parseChoice(raw.reviewer)
+  }
+}
+
+export const parseRecipes = (raw: unknown): Array<Recipe> => {
+  const ids = new Set<string>()
+  return parseList(raw, parseRecipe)
+    .filter(({ id }) => !ids.has(id) && ids.add(id))
+    .slice(0, MAX_RECIPES)
+}
+
+export const parseProjectChecks = (raw: unknown, known: Known): Record<string, ProjectCheck> =>
+  Object.fromEntries(
+    Object.entries(isRecord(raw) ? raw : {}).flatMap(([projectId, check]) =>
+      known.projectIds.has(projectId) && isRecord(check) && typeof check.command === 'string' && check.command.trim()
+        ? [
+            [
+              projectId,
+              {
+                command: check.command,
+                minutes: inRange(check.minutes, CHECK_MINUTES.usual, CHECK_MINUTES),
+                confirmedAt: numberOr(check.confirmedAt, 0)
+              }
+            ]
+          ]
+        : []
+    )
+  )
+
+const parsePlanned = (raw: unknown): PlannedJob | null =>
+  isRecord(raw) && typeof raw.id === 'string' && typeof raw.title === 'string'
+    ? {
+        id: raw.id,
+        isTicked: raw.isTicked !== false,
+        title: raw.title,
+        description: stringOr(raw.description, ''),
+        doneWhen: textsOf(raw.doneWhen),
+        wave: parseWave(raw.wave) ?? 1,
+        files: textsOf(raw.files)
+      }
+    : null
+
+export const parseBreakdown = (raw: unknown, known: Known): Breakdown | null => {
+  if (!isRecord(raw) || typeof raw.projectId !== 'string' || !known.projectIds.has(raw.projectId)) return null
+  const jobs = Array.isArray(raw.jobs) ? parseList(raw.jobs, parsePlanned) : null
+  return {
+    at: numberOr(raw.at, 0),
+    projectId: raw.projectId as ProjectId,
+    goal: stringOr(raw.goal, ''),
+    threadId: stringOr(raw.threadId, null),
+    // Empty: its agent went away with the app.
+    problem: jobs === null ? stringOr(raw.problem, '') : null,
+    note: stringOr(raw.note, ''),
+    jobs
+  }
 }
 
 export const parseFactoryLimits = (raw: Json): FactoryLimits => ({
@@ -234,9 +458,8 @@ export const markInterrupted = (
     const thread = job.threadId === null ? undefined : byId.get(job.threadId)
     const wasStarting = job.phase.kind === 'running' && job.threadId === null
     if (!wasStarting && !working.has(job.id)) return job
-    // Its hand-in is in; what was cut off was only talk about it.
-    if (job.handIn !== null && thread && hasHandedIn(job, thread))
-      return { ...job, phase: { kind: 'handedIn', at: job.handIn.at } }
+    // Its hand-in is in, so its agent has nothing to go on with. The check and the review start again by themselves.
+    if (job.handIn !== null && thread && hasHandedIn(job, thread)) return job
     return {
       ...job,
       phase: { kind: 'paused', at: now, why: 'interrupted' },

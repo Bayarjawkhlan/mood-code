@@ -3,20 +3,24 @@ import { toast } from 'sonner'
 import type { ComposerSubmission } from '@/features/composer/types'
 import { replaceAttachmentTokens } from '@/features/composer/utils'
 import { showPage } from '@/features/shell/utils'
+import { isHiddenThread } from '@/features/workspace/order'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { Project, ProjectId, Thread } from '@/features/workspace/types'
 import { localProjects, paletteProjects, settleThread } from '@/features/workspace/utils'
 import type { IssueDetail } from '@/lib/ipc'
 import { boardColumns } from './board'
 import type { DropTarget } from './board'
+import { dropBreakdown } from './breakdown'
 import { DEFAULT_RECIPE, MAX_JOBS, MAX_TITLE_CHARS } from './constants'
 import { useJobDialogs } from './dialogs'
 import { blockersOf, nextWave, startWarnings, stuckWhy, wouldLoop } from './engine'
+import { NO_TRIES } from './gate'
 import { whenLabel } from './labels'
 import { planMove, reorder } from './moves'
 import type { Move } from './moves'
+import { findJob } from './now'
 import { openJobOnBoard } from './open'
-import { boardNow, findJob, goOnJob, pauseJob, refreshNow, startJob, takeOffQueue } from './runner'
+import { boardNow, goOnJob, pauseJob, refreshNow, startJob, takeAsIs, takeOffQueue } from './runner'
 import { jobOfThread, useJobs, withEvent } from './store'
 import type { Job, JobColumn, JobDraft, JobPhase, QueuePlan } from './types'
 
@@ -29,12 +33,18 @@ const MOVE_TOAST = 'job-move'
 type UndoOptions = { description?: string; undo: () => void }
 
 const tellWithUndo = (message: string, { description, undo }: UndoOptions) =>
-  toast(message, { id: MOVE_TOAST, description, action: { label: t`Undo`, onClick: undo } })
+  toast(message, {
+    id: MOVE_TOAST,
+    description,
+    action: { label: t`Undo`, onClick: undo }
+  })
 
 // Puts a job back as it was, as long as nothing else has happened to it since.
 const undoTo = (before: Job, after: JobPhase, alsoUndo?: () => void) => () => {
   if (findJob(before.id)?.phase !== after) {
-    toast(t`The job has moved on since, so it stays where it is.`, { id: MOVE_TOAST })
+    toast(t`The job has moved on since, so it stays where it is.`, {
+      id: MOVE_TOAST
+    })
     return
   }
   // Only what the move changed goes back; the job may have been edited since.
@@ -70,7 +80,8 @@ export const emptyDraft = (projectId: ProjectId | null = defaultProjectId()): Jo
   projectId,
   recipe: DEFAULT_RECIPE,
   choice: null,
-  source: null
+  source: null,
+  touches: []
 })
 
 export const jobProjects = (projects: Array<Project>) => paletteProjects(localProjects(projects))
@@ -105,6 +116,12 @@ const jobOf = (draft: JobDraft, order: number, now: number): Job => ({
   handIn: null,
   lastHandIn: null,
   handInAskedAt: null,
+  change: null,
+  check: null,
+  review: null,
+  tries: NO_TRIES,
+  plan: null,
+  note: null,
   interruptions: 0,
   facts: null,
   timeline: [{ at: now, kind: 'created', text: null }],
@@ -116,6 +133,17 @@ const jobOf = (draft: JobDraft, order: number, now: number): Job => ({
 const orders = () => store().jobs.map((job) => job.order)
 
 const lastOrder = () => Math.max(-1, ...orders()) + 1
+
+// Puts jobs an agent wrote under what the user has, so nobody finds their own list pushed down.
+export const addToldJobs = (drafts: ReadonlyArray<JobDraft>): Array<Job> => {
+  if (store().jobs.length + drafts.length > MAX_JOBS) return []
+  const now = Date.now()
+  const first = lastOrder()
+  const jobs = drafts.map((draft, index) => jobOf(draft, first + index, now))
+  store().add(jobs)
+  refreshNow()
+  return jobs
+}
 
 // New jobs come in on top of Pending, right under the line they were typed in, in the order they were given.
 export const addJobs = (drafts: ReadonlyArray<JobDraft>): Array<Job> => {
@@ -151,7 +179,8 @@ const draftOfJob = (job: Job): JobDraft => ({
   projectId: job.projectId,
   recipe: job.recipe,
   choice: job.choice,
-  source: job.source
+  source: job.source,
+  touches: job.touches
 })
 
 export const openNewJob = (patch: Partial<JobDraft> = {}) => {
@@ -192,7 +221,12 @@ export const saveJobEditor = (): Job | null => {
     })
     return null
   }
-  change(jobId, (current) => ({ ...current, ...draft, wave, startError: isMoved ? null : current.startError }))
+  change(jobId, (current) => ({
+    ...current,
+    ...draft,
+    wave,
+    startError: isMoved ? null : current.startError
+  }))
   openEditor(null)
   refreshNow()
   return findJob(jobId) ?? null
@@ -208,7 +242,7 @@ export const canBecomeJob = (thread: Thread) =>
   thread.environmentId === undefined &&
   thread.parent === undefined &&
   thread.bot === undefined &&
-  thread.schedule?.role !== 'improve'
+  !isHiddenThread(thread)
 
 export const useThreadJobState = (thread: Thread | undefined) => {
   const isJob = useJobs((state) => state.jobs.some((job) => job.threadId === thread?.id))
@@ -233,7 +267,15 @@ export const makeJobOfThread = (threadId: string) => {
   const phase = phaseForThread(thread, now)
   const hasRun = phase.kind !== 'pending'
   const job: Job = {
-    ...jobOf({ ...emptyDraft(thread.projectId), title: thread.title, choice: thread.choice ?? null }, lastOrder(), now),
+    ...jobOf(
+      {
+        ...emptyDraft(thread.projectId),
+        title: thread.title,
+        choice: thread.choice ?? null
+      },
+      lastOrder(),
+      now
+    ),
     phase,
     threadId,
     work: worktree ? { base: worktree.base, branch: worktree.branch, path: worktree.path } : null,
@@ -276,7 +318,11 @@ export const takeJobCommand = ({ text, images, attachments }: ComposerSubmission
     ...emptyDraft(projectId ?? undefined),
     title,
     description: rest.join('\n').trim() || (title.length > MAX_TITLE_CHARS ? title : ''),
-    images: images.map(({ name, mediaType, dataBase64 }) => ({ name, mediaType, dataBase64 })),
+    images: images.map(({ name, mediaType, dataBase64 }) => ({
+      name,
+      mediaType,
+      dataBase64
+    })),
     files: attachments
   }
   if (title === '') {
@@ -316,10 +362,39 @@ export const deleteJob = (jobId: string) => {
   })
 }
 
+// Turns the ticked part of a plan into jobs. Its waves come after what already runs in the project.
+export const addPlannedJobs = ({ isQueued }: { isQueued: boolean }): number => {
+  const { breakdown, jobs: known, views } = store()
+  const planned = breakdown?.jobs?.filter((job) => job.isTicked && job.title.trim() !== '') ?? []
+  if (!breakdown || planned.length === 0) return 0
+  const { projectId } = breakdown
+  const first = nextWave(projectId, known, views)
+  const waves = [...new Set(planned.map((job) => job.wave))].toSorted((a, b) => a - b)
+  const added = addJobs(
+    planned.map((job) => ({
+      ...emptyDraft(projectId),
+      title: job.title,
+      description: job.description.trim(),
+      doneWhen: job.doneWhen.filter((text) => text.trim() !== '').map((text) => ({ id: newId(), text })),
+      touches: job.files
+    }))
+  )
+  if (added.length === 0) return 0
+  if (isQueued)
+    added.forEach((job, index) => {
+      const wave = first + Math.max(0, waves.indexOf(planned[index]?.wave ?? 1))
+      queueJob(job.id, { wave, after: [], startAt: null })
+    })
+  dropBreakdown()
+  return added.length
+}
+
 // The queue
 
 export const loopRefused = () =>
-  toast.error(t`That would make the job wait for itself, so nothing changed.`, { id: MOVE_TOAST })
+  toast.error(t`That would make the job wait for itself, so nothing changed.`, {
+    id: MOVE_TOAST
+  })
 
 export const queueJob = (jobId: string, plan: QueuePlan): boolean => {
   const { jobs } = store()
@@ -349,7 +424,11 @@ export const queueJob = (jobId: string, plan: QueuePlan): boolean => {
 
 export const usualPlan = (job: Job): QueuePlan => {
   const { jobs, views } = store()
-  return { wave: nextWave(job.projectId, jobs, views), after: [], startAt: null }
+  return {
+    wave: nextWave(job.projectId, jobs, views),
+    after: [],
+    startAt: null
+  }
 }
 
 // A job picked by hand joins the wave of the one it waits for, so the next wave waits for both.
@@ -389,7 +468,10 @@ export const answerHow = (plan: QueuePlan | null) => {
   if (!queueJob(jobId, plan)) return
   const after = phaseOf(jobId)
   setAsk(null)
-  tellWithUndo(planLabel(plan, Date.now()), { description: job.title, undo: undoTo(before, after) })
+  tellWithUndo(planLabel(plan, Date.now()), {
+    description: job.title,
+    undo: undoTo(before, after)
+  })
   refreshNow()
 }
 
@@ -449,7 +531,10 @@ export const acceptJob = (jobId: string) => {
   const after = phaseOf(jobId)
   const unsettle = finishThread(job)
   refreshNow()
-  tellWithUndo(t`Finished`, { description: job.title, undo: undoTo(job, after, unsettle) })
+  tellWithUndo(t`Finished`, {
+    description: job.title,
+    undo: undoTo(job, after, unsettle)
+  })
 }
 
 export const closeJob = (jobId: string, how: 'anotherWay' | 'notNeeded') => {
@@ -458,12 +543,24 @@ export const closeJob = (jobId: string, how: 'anotherWay' | 'notNeeded') => {
   const now = Date.now()
   const label = how === 'anotherWay' ? t`Done another way` : t`Not needed`
   change(jobId, (current) =>
-    withEvent({ ...current, phase: { kind: 'finished', at: now, how }, startError: null }, 'closed', now, label)
+    withEvent(
+      {
+        ...current,
+        phase: { kind: 'finished', at: now, how },
+        startError: null
+      },
+      'closed',
+      now,
+      label
+    )
   )
   const after = phaseOf(jobId)
   const unsettle = finishThread(job)
   refreshNow()
-  tellWithUndo(label, { description: job.title, undo: undoTo(job, after, unsettle) })
+  tellWithUndo(label, {
+    description: job.title,
+    undo: undoTo(job, after, unsettle)
+  })
 }
 
 const unqueue = (job: Job, keepsWork: boolean) => {
@@ -481,7 +578,9 @@ const run = (job: Job, move: Move, wave?: number) => {
   switch (move.kind) {
     case 'none':
       if (store().views.get(job.id)?.reason?.kind === 'stopping')
-        toast(t`Its agent is still stopping. Try again in a moment.`, { id: MOVE_TOAST })
+        toast(t`Its agent is still stopping. Try again in a moment.`, {
+          id: MOVE_TOAST
+        })
       return
     case 'answerFirst':
       toast(t`It waits for your answer first`, {
@@ -504,6 +603,13 @@ const run = (job: Job, move: Move, wave?: number) => {
     case 'pause':
       pauseJob(job.id)
       return
+    case 'takeAsIs':
+      takeAsIs(job.id)
+      tellWithUndo(t`Taken as it is`, {
+        description: t`The check and the review do not hold it back any more.`,
+        undo: undoTo(job, phaseOf(job.id))
+      })
+      return
     case 'giveUp':
     case 'finish':
     case 'close':
@@ -519,7 +625,9 @@ const run = (job: Job, move: Move, wave?: number) => {
           description: t`The finished job stays in Done.`,
           undo: () => {
             if (findJob(copy.id)?.phase !== copy.phase) {
-              toast(t`The job has moved on since, so it stays where it is.`, { id: MOVE_TOAST })
+              toast(t`The job has moved on since, so it stays where it is.`, {
+                id: MOVE_TOAST
+              })
               return
             }
             store().remove(new Set([copy.id]))

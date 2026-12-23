@@ -184,7 +184,32 @@ export type AutomationToolName =
   | 'automation_delete'
   | 'automation_history'
 
-export type JobToolName = 'job_hand_in'
+export type JobToolName = 'job_hand_in' | 'job_update' | 'job_list' | 'job_create' | 'job_review' | 'job_plan'
+
+export type CheckInput = {
+  path: string
+  why: 'script' | 'config' | 'named' | 'testDeleted' | 'testSkipped'
+  detail: string | null
+}
+
+export type JobChanges = {
+  tree: string
+  added: number
+  removed: number
+  fileCount: number
+  files: Array<{ path: string; added: number | null; removed: number | null }>
+  inputs: Array<CheckInput>
+}
+
+export type JobCheckResult = {
+  outcome: 'passed' | 'failed' | 'timedOut' | 'stopped'
+  code: number | null
+  output: string
+  isCut: boolean
+  durationMs: number
+}
+
+export type CheckSuggestion = { command: string; from: string }
 
 type ThreadToolName =
   | 'thread_create'
@@ -760,6 +785,8 @@ export type OpenSessionRequest = {
   simulators: boolean
   // Whether the thread's agent gets the thread tools (thread_create, thread_send, thread_read, thread_wait, thread_list).
   threads: boolean
+  // Set on a job's reviewer or planner: Rust opens it with no way to write and one tool to answer with.
+  helper?: 'review' | 'plan'
   // Set on a bot's chat and its workers; Rust puts the bot's soul and memory in front of the prompts.
   bot?: BotRequest
   // Set while the thread is a run of this automation, so the rules its owner always allows apply.
@@ -2242,6 +2269,14 @@ export const ipc = {
     invoke<AutomationEvent>('automation_test_event', { scheduleId, trigger }),
   automationCheck: (folder: string, command: string, timeoutSecs: number) =>
     invoke<CheckResult>('automation_check', { folder, command, timeoutSecs }),
+  jobCheckRun: (runId: string, folder: string, command: string, limitSecs: number) =>
+    invoke<JobCheckResult>('job_check_run', { runId, folder, command, limitSecs }),
+  jobCheckStop: (runId: string) => invoke<void>('job_check_stop', { runId }),
+  jobCheckSuggest: (folder: string) => invoke<Array<CheckSuggestion>>('job_check_suggest', { folder }),
+  jobChanges: (folder: string, base: string, command: string | null) =>
+    invoke<JobChanges>('job_changes', { folder, base, command }),
+  jobWriteDiff: (threadId: string, folder: string, base: string) =>
+    invoke<{ path: string; isCut: boolean }>('job_write_diff', { threadId, folder, base }),
   automationRules: (scheduleId: string) => invoke<Array<StandingRule>>('automation_rules', { scheduleId }),
   automationRulesClear: (scheduleId: string) => invoke<null>('automation_rules_clear', { scheduleId }),
   automationRuleRemove: (scheduleId: string, ruleId: string) =>

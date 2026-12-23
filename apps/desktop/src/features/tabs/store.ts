@@ -40,7 +40,11 @@ export const useTabs = create<TabsStore>()((set, get) => ({
 }))
 
 const isTabbable = (thread: Thread | undefined) =>
-  thread !== undefined && thread.archivedAt === null && thread.schedule === undefined && thread.bot?.role !== 'chat'
+  thread !== undefined &&
+  thread.archivedAt === null &&
+  thread.schedule === undefined &&
+  thread.helper === undefined &&
+  thread.bot?.role !== 'chat'
 
 useWorkspace.subscribe((state, previous) => {
   if (state.threads === previous.threads) return

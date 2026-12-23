@@ -19,11 +19,41 @@ export const STAGE_LABELS = {
   fix: msg`Fix`
 } as const
 
+const RECIPE = {
+  planAsks: false,
+  splits: false,
+  instructions: '',
+  reviewer: null
+} as const
+
 export const BUILT_IN_RECIPES = [
-  { id: 'quick', stages: ['build'] },
-  { id: 'standard', stages: ['build', 'check', 'review', 'fix'] },
-  { id: 'factory', stages: ['plan', 'build', 'check', 'review', 'fix'] }
+  { ...RECIPE, id: 'quick', name: 'Quick', stages: ['build'] },
+  {
+    ...RECIPE,
+    id: 'standard',
+    name: 'Standard',
+    stages: ['build', 'check', 'review', 'fix']
+  },
+  {
+    ...RECIPE,
+    id: 'factory',
+    name: 'Factory',
+    stages: ['plan', 'build', 'check', 'review', 'fix'],
+    splits: true
+  }
 ] as const
+
+export const RECIPE_LABELS = {
+  quick: msg`Quick`,
+  standard: msg`Standard`,
+  factory: msg`Factory`
+} as const
+
+export const RECIPE_HINTS = {
+  quick: msg`The agent builds it and hands it in. Nothing else looks at it.`,
+  standard: msg`The agent builds it, Mood Code runs your check, and another agent reviews the change.`,
+  factory: msg`The agent plans first and may split the work over sub-threads. Then check and review.`
+} as const
 
 export const DEFAULT_RECIPE = 'standard'
 
@@ -38,6 +68,16 @@ export const JOB_EVENT_KINDS = [
   'interrupted',
   'askedHandIn',
   'handedIn',
+  'planned',
+  'planApproved',
+  'planReturned',
+  'checkPassed',
+  'checkFailed',
+  'reviewPassed',
+  'reviewChanges',
+  'reviewFailed',
+  'sentBack',
+  'tookAsIs',
   'stopped',
   'reopened',
   'finished',
@@ -62,6 +102,36 @@ export const MAX_PASTED_JOBS = 100
 export const LIMIT_RANGE = { min: 1, max: 10 } as const
 
 export const DEFAULT_LIMITS = { total: 3, perProject: 2 } as const
+
+export const CHECKS_AT_ONCE = { min: 1, max: 6, usual: 2 } as const
+
+// How often a job goes back to its agent by itself before it needs the user.
+export const MAX_FIXES = 2
+
+// The check runs again when files changed while it ran. This also ends a check that takes the app down each time.
+export const MAX_CHECK_RUNS = 4
+
+export const MAX_REVIEW_TRIES = 2
+
+export const REVIEW_LIMIT_MS = 30 * 60 * 1000
+
+export const CHECK_MINUTES = { min: 1, max: 120, usual: 20 } as const
+
+export const MAX_RECIPES = 30
+
+export const MAX_INSTRUCTIONS_CHARS = 8000
+
+export const MAX_TOUCHES = 60
+
+// What agents may add to Pending: in one turn, and before the user has looked at any of it.
+export const AGENT_JOBS_PER_TURN = 10
+
+export const AGENT_JOBS_PENDING = 50
+
+export const LIVE_CHANGES_MS = 30_000
+
+// The only agents whose CLI can be started without any way to write.
+export const READ_ONLY_AGENTS = ['claude', 'codex', 'ollama'] as const
 
 export const DEFAULT_TIME_LIMIT_MINUTES = 180
 

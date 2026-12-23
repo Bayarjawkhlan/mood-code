@@ -2,12 +2,36 @@ import { create } from 'zustand'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ProjectId, Thread } from '@/features/workspace/types'
 import { isRecord, oneOf, stringOr } from '@/lib/parse'
-import { BOARD_LAYOUTS, DEFAULT_LIMITS, MAX_EVENTS } from './constants'
+import { BOARD_LAYOUTS, CHECKS_AT_ONCE, DEFAULT_LIMITS, MAX_EVENTS } from './constants'
 import type { FactoryState } from './engine'
-import { markInterrupted, parseFactoryLimits, parseJobs } from './parse'
-import type { BoardLayout, FactoryLimits, Job, JobDraft, JobEventKind, JobFacts, JobView } from './types'
+import type { Overlap } from './overlaps'
+import {
+  markInterrupted,
+  parseBreakdown,
+  parseChecksAtOnce,
+  parseFactoryLimits,
+  parseJobs,
+  parseProjectChecks,
+  parseRecipes
+} from './parse'
+import type {
+  BoardLayout,
+  Breakdown,
+  FactoryLimits,
+  Job,
+  JobDraft,
+  JobEventKind,
+  JobFacts,
+  JobView,
+  ProjectCheck,
+  Recipe
+} from './types'
 
-export type JobEditor = { jobId: string | null; draft: JobDraft; saved: JobDraft }
+export type JobEditor = {
+  jobId: string | null
+  draft: JobDraft
+  saved: JobDraft
+}
 
 type JobsStore = {
   jobs: Array<Job>
@@ -17,10 +41,19 @@ type JobsStore = {
   // Shows the threads that are not jobs on the board too.
   showsThreads: boolean
   lastProjectId: ProjectId | null
+  // The user's own; the built-in ones are constants.
+  recipes: Array<Recipe>
+  // By project id.
+  checks: Record<string, ProjectCheck>
+  checksAtOnce: number
+  breakdown: Breakdown | null
   // Worked out from the jobs and their threads each time either changes. None of the rest is saved.
   views: ReadonlyMap<string, JobView>
   liveFacts: ReadonlyMap<string, JobFacts>
   factory: FactoryState
+  // What Git says the jobs at work have changed so far, by job id.
+  changedFiles: ReadonlyMap<string, ReadonlyArray<string>>
+  overlaps: ReadonlyMap<string, ReadonlyArray<Overlap>>
   projectFilter: ProjectId | null
   search: string
   openJobId: string | null
@@ -30,6 +63,11 @@ type JobsStore = {
   remove: (ids: ReadonlySet<string>) => void
   setPaused: (isPaused: boolean) => void
   setLimits: (limits: Partial<FactoryLimits>) => void
+  setChecksAtOnce: (checksAtOnce: number) => void
+  setCheck: (projectId: ProjectId, check: ProjectCheck | null) => void
+  setRecipes: (recipes: Array<Recipe>) => void
+  setBreakdown: (breakdown: Breakdown | null) => void
+  changeBreakdown: (change: (breakdown: Breakdown) => Breakdown) => void
   setLayout: (layout: BoardLayout) => void
   setShowsThreads: (showsThreads: boolean) => void
   setProjectFilter: (projectFilter: ProjectId | null) => void
@@ -46,15 +84,24 @@ export const useJobs = create<JobsStore>()((set) => ({
   layout: 'board',
   showsThreads: false,
   lastProjectId: null,
+  recipes: [],
+  checks: {},
+  checksAtOnce: CHECKS_AT_ONCE.usual,
+  breakdown: null,
   views: new Map(),
   liveFacts: new Map(),
   factory: { kind: 'empty' },
+  changedFiles: new Map(),
+  overlaps: new Map(),
   projectFilter: null,
   search: '',
   openJobId: null,
   editor: null,
   add: (jobs) => set((state) => ({ jobs: [...state.jobs, ...jobs] })),
-  change: (id, change) => set((state) => ({ jobs: state.jobs.map((job) => (job.id === id ? change(job) : job)) })),
+  change: (id, change) =>
+    set((state) => ({
+      jobs: state.jobs.map((job) => (job.id === id ? change(job) : job))
+    })),
   // A link to a job that is gone would hold the others back for good.
   remove: (ids) =>
     set((state) => ({
@@ -67,6 +114,17 @@ export const useJobs = create<JobsStore>()((set) => ({
     })),
   setPaused: (isPaused) => set({ isPaused }),
   setLimits: (limits) => set((state) => ({ limits: { ...state.limits, ...limits } })),
+  setChecksAtOnce: (checksAtOnce) => set({ checksAtOnce }),
+  setCheck: (projectId, check) =>
+    set((state) => {
+      const { [projectId]: _before, ...rest } = state.checks
+      return {
+        checks: check === null ? rest : { ...rest, [projectId]: check }
+      }
+    }),
+  setRecipes: (recipes) => set({ recipes }),
+  setBreakdown: (breakdown) => set({ breakdown }),
+  changeBreakdown: (change) => set((state) => (state.breakdown ? { breakdown: change(state.breakdown) } : state)),
   setLayout: (layout) => set({ layout }),
   setShowsThreads: (showsThreads) => set({ showsThreads }),
   setProjectFilter: (projectFilter) => set({ projectFilter }),
@@ -74,7 +132,16 @@ export const useJobs = create<JobsStore>()((set) => ({
   openJob: (openJobId) => set({ openJobId }),
   openEditor: (editor) => set({ editor }),
   changeDraft: (patch) =>
-    set((state) => (state.editor ? { editor: { ...state.editor, draft: { ...state.editor.draft, ...patch } } } : state))
+    set((state) =>
+      state.editor
+        ? {
+            editor: {
+              ...state.editor,
+              draft: { ...state.editor.draft, ...patch }
+            }
+          }
+        : state
+    )
 }))
 
 export const withEvent = (job: Job, kind: JobEventKind, at: number, text: string | null = null): Job => ({
@@ -102,12 +169,37 @@ const rootOf = (threadId: string) => {
   return id
 }
 
-export const PERSISTED_JOB_KEYS = ['jobs', 'isPaused', 'limits', 'layout', 'showsThreads', 'lastProjectId'] as const
+export const PERSISTED_JOB_KEYS = [
+  'jobs',
+  'isPaused',
+  'limits',
+  'layout',
+  'showsThreads',
+  'lastProjectId',
+  'recipes',
+  'checks',
+  'checksAtOnce',
+  'breakdown'
+] as const
 
 export const jobsSnapshot = () => {
-  const { jobs, isPaused, limits, layout, showsThreads, lastProjectId, views } = useJobs.getState()
+  const { views, ...state } = useJobs.getState()
+  const { jobs, isPaused, limits, layout, showsThreads, lastProjectId } = state
+  const { recipes, checks, checksAtOnce, breakdown } = state
   const working = jobs.flatMap((job) => (views.get(job.id)?.isOpen && job.phase.kind === 'running' ? [job.id] : []))
-  return { jobs, isPaused, limits, layout, showsThreads, lastProjectId, working }
+  return {
+    jobs,
+    isPaused,
+    limits,
+    layout,
+    showsThreads,
+    lastProjectId,
+    recipes,
+    checks,
+    checksAtOnce,
+    breakdown,
+    working
+  }
 }
 
 export const hydrateJobs = (data: unknown, projectIds: ReadonlyArray<string>, threads: ReadonlyArray<Thread>) => {
@@ -125,6 +217,10 @@ export const hydrateJobs = (data: unknown, projectIds: ReadonlyArray<string>, th
     limits: parseFactoryLimits(isRecord(data.limits) ? data.limits : {}),
     layout: oneOf(data.layout, BOARD_LAYOUTS, 'board'),
     showsThreads: data.showsThreads === true,
+    recipes: parseRecipes(data.recipes),
+    checks: parseProjectChecks(data.checks, known),
+    checksAtOnce: parseChecksAtOnce(data.checksAtOnce),
+    breakdown: parseBreakdown(data.breakdown, known),
     lastProjectId: lastProjectId !== null && known.projectIds.has(lastProjectId) ? (lastProjectId as ProjectId) : null
   })
 }

@@ -13,6 +13,8 @@ export type Move =
   | { kind: 'pause' }
   | { kind: 'giveUp' }
   | { kind: 'finish' }
+  // Handed in, but the check or the review has not let it through.
+  | { kind: 'takeAsIs' }
   | { kind: 'close'; hasWork: boolean }
   | { kind: 'reopen' }
   | { kind: 'copy'; to: 'pending' | 'waiting' }
@@ -33,7 +35,10 @@ const toImplementing = (job: Job, view: JobView, { world, board }: MoveContext):
   const isKept = hasWork(job, world)
   if (view.column === 'done' && isKept) return { kind: 'reopen' }
   if (view.column === 'done' && job.threadId !== null) return { kind: 'copy', to: 'waiting' }
-  return { kind: isKept ? 'goOn' : 'start', warnings: startWarnings(job, world, board) }
+  return {
+    kind: isKept ? 'goOn' : 'start',
+    warnings: startWarnings(job, world, board)
+  }
 }
 
 // What a drop on a column does. The menu and the keyboard ask the same question, so the three can never differ.
@@ -55,6 +60,7 @@ export const planMove = (job: Job, to: JobColumn, context: MoveContext): Move =>
       return toImplementing(job, view, context)
     case 'done':
       if (from === 'done') return { kind: 'none' }
+      if (context.board.gates.has(job.id)) return { kind: 'takeAsIs' }
       return view.isOpen || from === 'implementing' ? { kind: 'finish' } : { kind: 'close', hasWork: isKept }
   }
 }

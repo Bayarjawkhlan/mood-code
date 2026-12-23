@@ -57,6 +57,94 @@ const finishedLabel = (how: Extract<JobReason, { kind: 'finished' }>['how']) => 
   }
 }
 
+type GateReason = Extract<
+  JobReason,
+  {
+    kind:
+      | 'lookingAtChanges'
+      | 'checking'
+      | 'checkWaits'
+      | 'reviewing'
+      | 'reviewWaits'
+      | 'planReady'
+      | 'nothingChanged'
+      | 'gitFailed'
+      | 'checkFailed'
+      | 'checkBroken'
+      | 'filesKeepChanging'
+      | 'reviewChanges'
+      | 'reviewFailed'
+      | 'noReviewer'
+  }
+>
+
+const checkFailedLabel = ({ isTimeout, rounds }: Extract<JobReason, { kind: 'checkFailed' }>) => {
+  if (rounds > 0)
+    return plural(rounds, {
+      one: 'The check still fails after # fix',
+      other: 'The check still fails after # fixes'
+    })
+  return isTimeout ? t`The check took too long` : t`The check failed`
+}
+
+const reviewChangesLabel = ({ count, rounds }: Extract<JobReason, { kind: 'reviewChanges' }>) =>
+  rounds > 0
+    ? plural(count, {
+        one: 'The reviewer still objects to # point',
+        other: 'The reviewer still objects to # points'
+      })
+    : plural(count, {
+        one: 'The reviewer objects to # point',
+        other: 'The reviewer objects to # points'
+      })
+
+const gateLabel = (reason: GateReason, now: number): string => {
+  switch (reason.kind) {
+    case 'lookingAtChanges':
+      return t`Reading what it changed…`
+    case 'checking':
+      return t`Running the check`
+    case 'checkWaits':
+      return plural(reason.limit, {
+        one: 'Waits for the check that runs now',
+        other: 'Waits for one of # checks to end'
+      })
+    case 'reviewing': {
+      const { by } = reason
+      return by === '' ? t`Starting a review…` : t`${by} reviews it`
+    }
+    case 'reviewWaits': {
+      if (reason.at === null) return t`Its review waits for the usage limit`
+      const when = whenLabel(reason.at, now)
+      return t`Its review waits for the usage limit, tries again ${when}`
+    }
+    case 'planReady':
+      return t`Its plan waits for your yes`
+    case 'nothingChanged':
+      return t`Handed in, but no file changed`
+    case 'gitFailed': {
+      const { text } = reason
+      return t`Git could not read its change: ${text}`
+    }
+    case 'checkFailed':
+      return checkFailedLabel(reason)
+    case 'checkBroken': {
+      const { text } = reason
+      return t`The check could not run: ${text}`
+    }
+    case 'filesKeepChanging':
+      return t`Its files kept changing while the check ran`
+    case 'reviewChanges':
+      return reviewChangesLabel(reason)
+    case 'reviewFailed': {
+      const { text } = reason
+      return t`No review came through: ${text}`
+    }
+    case 'noReviewer':
+      return t`No agent is ready that can review without write access`
+  }
+}
+
 export const reasonLabel = (reason: JobReason, now: number): string => {
   switch (reason.kind) {
     case 'startFailed': {
@@ -149,6 +237,8 @@ export const reasonLabel = (reason: JobReason, now: number): string => {
       return t`Stopped before it was finished`
     case 'finished':
       return finishedLabel(reason.how)
+    default:
+      return gateLabel(reason, now)
   }
 }
 
@@ -182,7 +272,9 @@ export const warningLabel = (warning: StartWarning) => {
       const { title, count } = warning
       return count === 1
         ? t`“${title}” comes first and still waits for your review.`
-        : plural(count, { other: '# jobs come first and still wait for your review.' })
+        : plural(count, {
+            other: '# jobs come first and still wait for your review.'
+          })
     }
     case 'heldBack': {
       const { title } = warning
@@ -236,6 +328,17 @@ export const groupLabel = (group: JobGroup, wave: number) => {
   }
 }
 
+const sentBackLabel = (why: string | null) => {
+  switch (why) {
+    case 'check':
+      return t`Sent back to fix the check`
+    case 'review':
+      return t`Sent back with the review`
+    default:
+      return t`Sent back: no file had changed`
+  }
+}
+
 export const eventLabel = ({ kind, text }: JobEvent) => {
   switch (kind) {
     case 'created':
@@ -258,6 +361,26 @@ export const eventLabel = ({ kind, text }: JobEvent) => {
       return t`Asked to hand in`
     case 'handedIn':
       return t`Handed in`
+    case 'planned':
+      return t`Sent its plan`
+    case 'planApproved':
+      return t`You said yes to the plan`
+    case 'planReturned':
+      return text === null ? t`You asked for another plan` : t`You asked for another plan: ${text}`
+    case 'checkPassed':
+      return t`The check passed`
+    case 'checkFailed':
+      return t`The check failed`
+    case 'reviewPassed':
+      return text ? t`${text} reviewed it: pass` : t`Reviewed: pass`
+    case 'reviewChanges':
+      return t`Reviewed: changes asked for`
+    case 'reviewFailed':
+      return text === null ? t`The review failed` : t`The review failed: ${text}`
+    case 'sentBack':
+      return sentBackLabel(text)
+    case 'tookAsIs':
+      return t`You took it as it is`
     case 'stopped':
       return t`Stopped`
     case 'reopened':

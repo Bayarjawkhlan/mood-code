@@ -4,14 +4,27 @@ import type { Job, JobColumn, JobGroup, JobView } from './types'
 
 export type PlacedJob = { job: Job; view: JobView }
 
-export type BoardGroup = { key: string; group: JobGroup | null; wave: number | null; jobs: Array<PlacedJob> }
+export type BoardGroup = {
+  key: string
+  group: JobGroup | null
+  wave: number | null
+  jobs: Array<PlacedJob>
+}
 
-export type BoardColumn = { column: JobColumn; count: number; groups: Array<BoardGroup> }
+export type BoardColumn = {
+  column: JobColumn
+  count: number
+  groups: Array<BoardGroup>
+}
 
 export type BoardFilter = { projectId: string | null; search: string }
 
 // Where a carried card would land. Without a group it lands in the column, wherever its own kind goes.
-export type DropTarget = { column: JobColumn; groupKey: string | null; beforeId: string | null }
+export type DropTarget = {
+  column: JobColumn
+  groupKey: string | null
+  beforeId: string | null
+}
 
 const GROUP_ORDER: ReadonlyArray<JobGroup> = ['needsYou', 'wave', 'planned', 'paused', 'toReview', 'finished']
 
@@ -73,7 +86,11 @@ export const boardColumns = (
         (a.wave ?? 0) - (b.wave ?? 0)
     )
     for (const group of sorted) group.jobs.sort(sorterOf(column, group.group))
-    return { column, count: sorted.reduce((sum, group) => sum + group.jobs.length, 0), groups: sorted }
+    return {
+      column,
+      count: sorted.reduce((sum, group) => sum + group.jobs.length, 0),
+      groups: sorted
+    }
   })
 }
 
@@ -117,7 +134,11 @@ export const placeOf = (columns: ReadonlyArray<BoardColumn>, id: string): DropTa
     for (const group of column.groups) {
       const index = group.jobs.findIndex(({ job }) => job.id === id)
       if (index !== -1)
-        return { column: column.column, groupKey: group.key, beforeId: group.jobs[index + 1]?.job.id ?? null }
+        return {
+          column: column.column,
+          groupKey: group.key,
+          beforeId: group.jobs[index + 1]?.job.id ?? null
+        }
     }
   return null
 }
@@ -127,7 +148,13 @@ export const isSamePlace = (a: DropTarget | null, b: DropTarget | null) =>
 
 // Threads that are not jobs stand beside them, by what they are doing. One that is put away is left out.
 export const threadColumn = (thread: Thread, isAsking: boolean): JobColumn | null => {
-  if (thread.settledAt !== null || thread.archivedAt !== null || thread.schedule !== undefined) return null
+  if (
+    thread.settledAt !== null ||
+    thread.archivedAt !== null ||
+    thread.schedule !== undefined ||
+    thread.helper !== undefined
+  )
+    return null
   if (isAsking) return 'waiting'
   if (thread.turnStartedAt !== null) return 'implementing'
   return thread.lastTurnStatus === 'failed' ? 'waiting' : thread.lastTurnEndedAt === null ? null : 'done'

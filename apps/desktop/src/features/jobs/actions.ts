@@ -1,6 +1,8 @@
 import { t } from '@lingui/core/macro'
 import { openThreadById } from '@/features/threads/utils'
 import type { Move } from './moves'
+import { openJobOnBoard } from './open'
+import { checkAgain } from './runner'
 import type { Job, JobView } from './types'
 import { acceptJob, goOnWithout, openJobEditor, startByHand } from './utils'
 
@@ -13,7 +15,10 @@ export const mainAction = (job: Job, view: JobView): JobAction | null => {
     case 'question':
     case 'approval':
     case 'confirm':
-      return { label: t`Answer`, run: () => job.threadId !== null && openThreadById(job.threadId) }
+      return {
+        label: t`Answer`,
+        run: () => job.threadId !== null && openThreadById(job.threadId)
+      }
     case 'failed':
     case 'usageLimit':
     case 'startFailed':
@@ -35,6 +40,19 @@ export const mainAction = (job: Job, view: JobView): JobAction | null => {
       return start(t`Resume`)
     case 'heldBack':
       return { label: t`Go on without it`, run: () => goOnWithout(job.id) }
+    case 'planReady':
+      return { label: t`Read the plan`, run: () => openJobOnBoard(job.id) }
+    case 'nothingChanged':
+    case 'reviewChanges':
+      return { label: t`Look at it`, run: () => openJobOnBoard(job.id) }
+    case 'gitFailed':
+    case 'checkFailed':
+    case 'checkBroken':
+    case 'filesKeepChanging':
+    case 'noReviewer':
+      return { label: t`Check again`, run: () => checkAgain(job.id) }
+    case 'reviewFailed':
+      return { label: t`Review again`, run: () => checkAgain(job.id) }
     case 'handedIn':
     case 'stopped':
       return { label: t`Finish`, run: () => acceptJob(job.id) }
@@ -64,6 +82,8 @@ export const moveHint = (move: Move) => {
       return t`Stop it, asks about its work`
     case 'finish':
       return t`Hand in or stop, asks first`
+    case 'takeAsIs':
+      return t`Take it as it is, to look at`
     case 'close':
       return move.hasWork ? t`Close it, keeps its work` : t`Close without running`
     case 'reopen':

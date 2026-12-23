@@ -53,6 +53,7 @@ import {
   submitPrompt,
   toComposerImages
 } from '@/features/threads/utils'
+import { isHiddenThread } from '@/features/workspace/order'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ChatItem, Project, SubThread, Thread } from '@/features/workspace/types'
 import {
@@ -513,7 +514,7 @@ const diffPublished = (
     )
   )
   for (const thread of threads) {
-    if (thread.archivedAt !== null || thread.schedule?.role === 'improve') continue
+    if (thread.archivedAt !== null || isHiddenThread(thread)) continue
     const pending = approvals[thread.id] ?? NO_APPROVALS
     const asked = questions[thread.id] ?? NO_QUESTIONS
     const before = previous.threads.get(thread.id)
@@ -630,9 +631,7 @@ const listThreads = (projectId: string | null, statuses: ReadonlyArray<ThreadSta
     .getState()
     .threads.filter(
       (thread) =>
-        thread.archivedAt === null &&
-        thread.schedule?.role !== 'improve' &&
-        (projectId === null || thread.projectId === projectId)
+        thread.archivedAt === null && !isHiddenThread(thread) && (projectId === null || thread.projectId === projectId)
     )
     .sort((a, b) => Number(b.pinnedAt !== null) - Number(a.pinnedAt !== null) || listOrderAt(b) - listOrderAt(a))
     .map((thread) =>

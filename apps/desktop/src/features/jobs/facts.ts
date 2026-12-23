@@ -57,8 +57,26 @@ export const coveredMs = (spans: ReadonlyArray<Span>) => {
 
 const addKnown = (total: number | null, value: number | null) => (value === null ? total : (total ?? 0) + value)
 
+export const editedFiles = (tree: ReadonlyArray<Thread>, since: number) => {
+  const turns = tree
+    .flatMap((thread) => turnsOf(thread.items))
+    .filter((turn) => turn.sentAt === null || turn.sentAt >= since)
+  return {
+    added: turns.reduce((sum, turn) => sum + turn.added, 0),
+    removed: turns.reduce((sum, turn) => sum + turn.removed, 0),
+    files: [...new Set(turns.flatMap((turn) => [...turn.paths]))]
+  }
+}
+
 export const jobFacts = (tree: ReadonlyArray<Thread>, since: number, now: number): JobFacts => {
-  const facts: JobFacts = { added: 0, removed: 0, files: 0, tokens: null, costUsd: null, workedMs: 0 }
+  const facts: JobFacts = {
+    added: 0,
+    removed: 0,
+    files: 0,
+    tokens: null,
+    costUsd: null,
+    workedMs: 0
+  }
   const paths = new Set<string>()
   const spans: Array<Span> = []
   for (const thread of tree) {
@@ -73,7 +91,10 @@ export const jobFacts = (tree: ReadonlyArray<Thread>, since: number, now: number
         spans.push({ from: turn.sentAt, to: turn.sentAt + turn.durationMs })
     }
     if (thread.turnStartedAt !== null)
-      spans.push({ from: Math.max(since, thread.turnStartedAt), to: Math.max(now, thread.turnStartedAt) })
+      spans.push({
+        from: Math.max(since, thread.turnStartedAt),
+        to: Math.max(now, thread.turnStartedAt)
+      })
   }
   return { ...facts, files: paths.size, workedMs: coveredMs(spans) }
 }

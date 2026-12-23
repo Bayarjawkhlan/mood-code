@@ -60,6 +60,7 @@ import { isThreadShown } from '@/features/splits/utils'
 import { canHear, downloadFraction, isMicWaiting, languageCode } from '@/features/voice/download'
 import { useVoice } from '@/features/voice/store'
 import { loadVoiceModels, startVoiceDownload, voiceModelName } from '@/features/voice/utils'
+import { isHiddenThread } from '@/features/workspace/order'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type {
   ChatItem,
@@ -733,6 +734,7 @@ const openThread = async (threadId: string) => {
       memory: memoryRequestFor(thread),
       simulators: useSettings.getState().agentsUseSimulators,
       threads: thread.schedule?.role !== 'improve',
+      ...(thread.helper && { helper: thread.helper.role }),
       ...(automation && { automation: automation.id }),
       ...(thread.bot && { bot: { botId: thread.bot.botId, role: thread.bot.role } })
     },
@@ -899,6 +901,7 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
     // bot's chat has the bot's name.
     title:
       current.parent !== undefined ||
+      current.helper !== undefined ||
       current.bot?.role === 'chat' ||
       jobOfThread(threadId) !== null ||
       current.items.some((item) => item.kind === 'user')
@@ -1103,7 +1106,7 @@ export const submitPrompt = (threadId: string, submission: ComposerSubmission) =
   const prompt = toPrompt(submission, root)
   // A schedule run has no sub-threads, so `/btw` goes to the agent as typed.
   const command =
-    thread.schedule === undefined && capabilitiesOf(thread.agent)?.sideQuestion === true
+    thread.schedule === undefined && thread.helper === undefined && capabilitiesOf(thread.agent)?.sideQuestion === true
       ? new RegExp(`^/${SIDE_QUESTION_COMMAND}(?:\\s+([\\s\\S]*))?$`).exec(prompt.text)
       : null
   if (command) {
@@ -1615,7 +1618,7 @@ const notifyTurnEnd = async (
 ) => {
   const thread = findThread(threadId)
   // A run or a job tells the owner once, when all of it has ended.
-  if (!thread || thread.schedule?.role === 'improve' || activeAutomationOf(thread) || jobOfThread(threadId)) return
+  if (!thread || isHiddenThread(thread) || activeAutomationOf(thread) || jobOfThread(threadId)) return
   const notice = noticeOf(thread, false)
   if (!notice) return
   const body = status === 'done' ? t`Finished` : (error?.split('\n')[0]?.trim() ?? '') || t`Failed`
@@ -1633,7 +1636,7 @@ const notifyTurnEnd = async (
 
 export const notifyNeedsInput = async (threadId: string, body: string) => {
   const thread = findThread(threadId)
-  if (!thread || thread.schedule?.role === 'improve' || activeAutomationOf(thread)?.tell === 'never') return
+  if (!thread || isHiddenThread(thread) || activeAutomationOf(thread)?.tell === 'never') return
   const notice = noticeOf(thread, true)
   if (!notice) return
   const isFocused = await notify({
@@ -1873,6 +1876,7 @@ const stopOnLimit = async (threadId: string, reported: number | null) => {
   const now = Date.now()
   const resetsAt = reported ?? exhaustedReset(thread, now)
   useWorkspace.getState().updateThread(threadId, { limit: { hitAt: now, resetsAt, resumeAt: null } })
+  if (thread.helper) return
   const { resumeAfterLimit: isOn, snoozeUntilLimitReset } = useSettings.getState()
   // Nobody watches a run or a job, so it waits for the reset whatever the setting says.
   const resumeAfterLimit = isOn || runsUnwatched(thread)
@@ -2061,7 +2065,9 @@ const switchOrStopOnLimit = async (threadId: string, reported: number | null) =>
 const switchOnLimit = async (threadId: string, reported: number | null) => {
   const thread = findThread(threadId)
   const { fallbackChain } = useSettings.getState()
-  if (!thread || isRemote(thread) || thread.runsOn !== undefined || fallbackChain.length === 0) return false
+  // A job's reviewer must stay on an agent that cannot write; the job picks the next one itself.
+  if (!thread || thread.helper || isRemote(thread) || thread.runsOn !== undefined || fallbackChain.length === 0)
+    return false
   const now = Date.now()
   const current = threadChoice(thread)
   const resetsAt = reported ?? exhaustedReset(thread, now)

@@ -20,32 +20,50 @@ import { settleThread } from '@/features/workspace/utils'
 import { worktreeSlug } from '@/features/worktrees/names'
 import { createThreadWorktree, defaultBase, deleteThreadWorktree, hasHadWorktree } from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
-import { PULSE_MS, REFRESH_MS } from './constants'
+import { watchBreakdown } from './breakdown'
+import { LIVE_CHANGES_MS, PULSE_MS, REFRESH_MS } from './constants'
 import { useJobDialogs } from './dialogs'
-import { accountOfThread, boardOf, factoryState, jobTree, nextSteps } from './engine'
+import { accountOfThread, boardOf, factoryState, hasHandedIn, jobTree, nextSteps, waitsForPlan } from './engine'
 import type { Board, JobStep, JobsWorld } from './engine'
 import { jobFacts } from './facts'
+import { cancelStale, gateWork, readChange, takeGateStep } from './gatekeeper'
+import { dropHelperThreads, reviewersFor } from './helpers'
 import { tellAbout } from './notices'
-import { askHandInPrompt, goOnPrompt, handInFromReply, jobPrompt, reopenPrompt, wrapUpPrompt } from './prompts'
+import {
+  changeJob as change,
+  errorText,
+  findJob,
+  findThread,
+  freshTries,
+  onRefresh,
+  onSave,
+  outdated,
+  save,
+  threadsNow
+} from './now'
+import { overlapsOf } from './overlaps'
+import {
+  askHandInPrompt,
+  askPlanPrompt,
+  goOnPrompt,
+  handInFromReply,
+  jobPrompt,
+  planApprovedPrompt,
+  planFromReply,
+  planReturnedPrompt,
+  reopenPrompt,
+  wrapUpPrompt
+} from './prompts'
+import { recipeOf } from './recipes'
 import { isCoveredBy, readRemains } from './remains'
 import type { JobRemains } from './remains'
 import { useJobs, withEvent } from './store'
-import type { Job, JobFacts, JobRequest, JobView } from './types'
+import type { Job, JobFacts, JobRequest, JobView, Recipe } from './types'
 
 // The engine says what is and what comes next; this file does it. Every start goes through `begin`, which is the only
 // place a job gets an agent.
 
 const store = () => useJobs.getState()
-
-export const findJob = (id: string) => store().jobs.find((job) => job.id === id)
-
-const change = (id: string, update: (job: Job) => Job) => store().change(id, update)
-
-const threadsNow = () => useWorkspace.getState().threads
-
-const findThread = (id: string | null) => (id === null ? undefined : threadsNow().find((thread) => thread.id === id))
-
-const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 // The world
 
@@ -72,7 +90,11 @@ const openRequests = (now: number) => {
     for (const { requestId, questions: asked } of questions) {
       const key = `${threadId}/${requestId}`
       open.add(key)
-      add(threadId, { kind: 'question', text: asked[0]?.question ?? '', since: sinceOf(key, now) })
+      add(threadId, {
+        kind: 'question',
+        text: asked[0]?.question ?? '',
+        since: sinceOf(key, now)
+      })
     }
   }
   for (const [threadId, approvals] of Object.entries(useApprovals.getState().byThread)) {
@@ -93,9 +115,17 @@ const accountOf = (job: Job) => {
   return project ? usableChoice(job.choice ?? projectThreadChoice(project, Date.now())).instanceId : null
 }
 
+const reviewersOf = (job: Job, recipes: ReadonlyArray<Recipe>) => {
+  const { instances, statuses } = useProviders.getState()
+  return reviewersFor(
+    { builderId: accountOf(job), preferred: recipeOf(job, recipes).reviewer },
+    { instances, statuses }
+  )
+}
+
 export const worldNow = (): JobsWorld => {
   const now = Date.now()
-  const { jobs, isPaused, limits } = store()
+  const { jobs, isPaused, limits, recipes, checks, checksAtOnce } = store()
   return {
     now,
     jobs,
@@ -106,6 +136,11 @@ export const worldNow = (): JobsWorld => {
     isPaused,
     limits,
     accountOf,
+    recipeOf: (job) => recipeOf(job, recipes),
+    commandOf: (job) => (job.projectId === null ? null : (checks[job.projectId]?.command ?? null)),
+    ...gateWork(),
+    checksAtOnce,
+    reviewersOf: (job) => reviewersOf(job, recipes),
     sharedProjects: new Set([...isSharedByProject].flatMap(([id, isShared]) => (isShared ? [id] : [])))
   }
 }
@@ -164,19 +199,22 @@ const publish = (world: JobsWorld, board: Board) => {
   }
   const views = keepSame(state.views, board.views)
   const liveFacts = keepSame(state.liveFacts, facts)
+  const overlaps = keepSame(state.overlaps, overlapsNow(world, views))
   const next = factoryState(world, board)
   const factory = isSame(state.factory, next) ? state.factory : next
-  if (views === state.views && liveFacts === state.liveFacts && factory === state.factory) return
+  if (
+    views === state.views &&
+    liveFacts === state.liveFacts &&
+    factory === state.factory &&
+    overlaps === state.overlaps
+  )
+    return
   const before = state.views
-  useJobs.setState({ views, liveFacts, factory })
+  useJobs.setState({ views, liveFacts, factory, overlaps })
   if (views !== before) tellAbout(world.jobs, before, views)
 }
 
 // Starting
-
-let saveNow: () => Promise<void> = () => Promise.resolve()
-
-const save = () => saveNow().catch((error: unknown) => console.error('Could not save the jobs', error))
 
 // Nothing may run under the default account because the user's own ones are not read yet.
 const areAccountsReady = () => useProviders.getState().instances.length > 0
@@ -244,6 +282,16 @@ const baseOf = async (project: Project) => {
   return base
 }
 
+// What was found out about work that is not there any more.
+const NO_RESULTS = {
+  change: null,
+  check: null,
+  review: null,
+  plan: null,
+  note: null,
+  ...freshTries
+}
+
 class FolderBusyError extends Error {}
 
 const isWanted = (jobId: string) => findJob(jobId)?.phase.kind === 'running'
@@ -269,8 +317,13 @@ const openThread = async (job: Job): Promise<string | null> => {
   useWorkspace.getState().addThread(thread)
   change(job.id, (current) => ({
     ...current,
+    ...NO_RESULTS,
     threadId: thread.id,
-    work: worktree && { base: worktree.base, branch: worktree.branch, path: null }
+    work: worktree && {
+      base: worktree.base,
+      branch: worktree.branch,
+      path: null
+    }
   }))
   try {
     if (worktree) await makeWorktree(job.id, thread, project)
@@ -300,7 +353,11 @@ const makeWorktree = async (jobId: string, thread: Thread, project: Project) => 
   const made = findThread(thread.id)?.worktree
   change(jobId, (current) => ({
     ...current,
-    work: current.work && { ...current.work, branch: made?.branch ?? current.work.branch, path }
+    work: current.work && {
+      ...current.work,
+      branch: made?.branch ?? current.work.branch,
+      path
+    }
   }))
 }
 
@@ -314,10 +371,21 @@ const ensureWorktree = async (job: Job, thread: Thread) => {
   const branch = jobBranch(useSettings.getState().worktreeBranchPrefix, job.title, newId())
   const worktree = { base: from, branch, path: null, root: null }
   useWorkspace.getState().updateThread(thread.id, { worktree })
-  change(job.id, (current) => ({ ...current, work: { ...work, branch, path: null } }))
+  change(job.id, (current) => ({
+    ...current,
+    work: { ...work, branch, path: null }
+  }))
   await makeWorktree(job.id, { ...thread, worktree }, project)
   const made = findThread(thread.id)?.worktree
   if (made) useWorkspace.getState().updateThread(thread.id, { worktree: { ...made, base: work.base } })
+}
+
+const rulesOf = (job: Job) => {
+  const { recipes, checks } = store()
+  return {
+    recipe: recipeOf(job, recipes),
+    command: job.projectId === null ? null : (checks[job.projectId]?.command ?? null)
+  }
 }
 
 const placeOf = (thread: Thread) => ({
@@ -335,23 +403,22 @@ const withFiles = (text: string, job: Job) => {
   return `${text}\n\n## Attached files\n\n${lines.join('\n')}`
 }
 
-// What was handed in before the work went on stays to read, but nothing counts it any more.
-const outdated = (job: Job): Pick<Job, 'handIn' | 'lastHandIn'> => ({
-  handIn: null,
-  lastHandIn: job.handIn ?? job.lastHandIn
-})
-
 type Begin = {
   // What the agent is told when its thread already knows the job.
   text: string | null
-  event: { kind: 'started' | 'wentOn' | 'reopened'; text: string | null }
+  event: {
+    kind: 'started' | 'wentOn' | 'reopened' | 'planApproved' | 'planReturned'
+    text: string | null
+  }
   clearsHandIn: boolean
+  // By the user's word it gets all its rounds of fixes again.
+  isByHand: boolean
 }
 
 const isBusy = (jobId: string) => launching.has(jobId) || boardNow().board.views.get(jobId)?.isOpen === true
 
 // Resolves to whether an agent works on the job now. A start that fails puts the job back where it was.
-const begin = async (jobId: string, { text, event, clearsHandIn }: Begin): Promise<boolean> => {
+const begin = async (jobId: string, { text, event, clearsHandIn, isByHand }: Begin): Promise<boolean> => {
   const before = findJob(jobId)
   if (!before || isBusy(jobId)) return false
   launching.add(jobId)
@@ -365,6 +432,7 @@ const begin = async (jobId: string, { text, event, clearsHandIn }: Begin): Promi
         startError: null,
         handInAskedAt: null,
         ...(clearsHandIn && outdated(job)),
+        ...(isByHand && freshTries),
         interruptions: event.kind === 'wentOn' ? job.interruptions : 0,
         startedAt: job.startedAt ?? now,
         endedAt: null
@@ -387,7 +455,7 @@ const begin = async (jobId: string, { text, event, clearsHandIn }: Begin): Promi
     if (!job || !thread || !isWanted(jobId)) return false
     const knowsJob = before.startedAt !== null && thread.items.some((item) => item.kind === 'user')
     sendPrompt(thread.id, {
-      text: knowsJob && text !== null ? text : withFiles(jobPrompt(job, placeOf(thread)), job),
+      text: knowsJob && text !== null ? text : withFiles(jobPrompt(job, placeOf(thread), rulesOf(job)), job),
       images: knowsJob ? [] : job.images
     })
     return true
@@ -403,16 +471,28 @@ const begin = async (jobId: string, { text, event, clearsHandIn }: Begin): Promi
         lastHandIn: before.lastHandIn,
         endedAt: before.endedAt
       }
-      if (isRefused) return { ...back, phase: before.phase, wave: before.wave, timeline: before.timeline }
+      if (isRefused)
+        return {
+          ...back,
+          phase: before.phase,
+          wave: before.wave,
+          timeline: before.timeline
+        }
       const failedAt = Date.now()
       return withEvent(
-        { ...back, phase: { ...before.phase, at: failedAt }, startError: reason },
+        {
+          ...back,
+          phase: { ...before.phase, at: failedAt },
+          startError: reason
+        },
         'startFailed',
         failedAt,
         reason
       )
     })
-    toast.error(t`Could not start the job`, { description: `${before.title}: ${reason}` })
+    toast.error(t`Could not start the job`, {
+      description: `${before.title}: ${reason}`
+    })
     return false
   } finally {
     launching.delete(jobId)
@@ -437,7 +517,71 @@ const runningWave = (job: Job) => {
 }
 
 export const startJob = (jobId: string) =>
-  begin(jobId, { text: null, event: { kind: 'started', text: null }, clearsHandIn: true })
+  begin(jobId, {
+    text: null,
+    event: { kind: 'started', text: null },
+    clearsHandIn: true,
+    isByHand: true
+  })
+
+// The work is handed in and only the check or the review is missing, so its agent has nothing to do.
+export const checkAgain = (jobId: string) => {
+  const now = Date.now()
+  change(jobId, (job) => ({
+    ...job,
+    phase: { kind: 'running', at: Math.min(now, job.handIn?.at ?? now) },
+    ...freshTries,
+    change: null,
+    check: null,
+    review: null,
+    interruptions: 0,
+    endedAt: null
+  }))
+  refreshNow()
+}
+
+// The user's word stands above the check and the review. What they said stays on the job.
+export const takeAsIs = (jobId: string) => {
+  const now = Date.now()
+  change(jobId, (job) =>
+    withEvent(
+      {
+        ...freezeFacts(job),
+        phase: { kind: 'handedIn', at: now },
+        endedAt: now
+      },
+      'tookAsIs',
+      now
+    )
+  )
+  refreshNow()
+}
+
+export const approvePlan = (jobId: string) => {
+  const job = findJob(jobId)
+  if (!job?.plan) return Promise.resolve(false)
+  change(jobId, (current) => ({
+    ...current,
+    plan: current.plan && { ...current.plan, isApproved: true }
+  }))
+  return begin(jobId, {
+    text: planApprovedPrompt(job),
+    event: { kind: 'planApproved', text: null },
+    clearsHandIn: true,
+    isByHand: true
+  })
+}
+
+export const returnPlan = (jobId: string, request: string) => {
+  if (!findJob(jobId)?.plan) return Promise.resolve(false)
+  change(jobId, (current) => ({ ...current, plan: null }))
+  return begin(jobId, {
+    text: planReturnedPrompt(request),
+    event: { kind: 'planReturned', text: request.trim() },
+    clearsHandIn: true,
+    isByHand: true
+  })
+}
 
 const whyItStopped = (job: Job, thread: Thread | undefined) =>
   job.phase.kind === 'paused' && job.phase.why === 'interrupted'
@@ -452,11 +596,16 @@ export const goOnJob = (jobId: string, { isByHand = true } = {}) => {
   if (!job) return Promise.resolve(false)
   const thread = findThread(job.threadId)
   if (!thread) return startJob(jobId)
+  if (hasHandedIn(job, thread) && (job.phase.kind === 'running' || job.phase.kind === 'paused')) {
+    checkAgain(jobId)
+    return Promise.resolve(true)
+  }
   if (isByHand) change(jobId, (current) => ({ ...current, interruptions: 0 }))
   return begin(jobId, {
     text: goOnPrompt(whyItStopped(job, thread)),
     event: { kind: job.startedAt === null ? 'started' : 'wentOn', text: null },
-    clearsHandIn: true
+    clearsHandIn: true,
+    isByHand
   })
 }
 
@@ -466,7 +615,8 @@ export const reopenJob = (jobId: string, request: string) => {
   return begin(jobId, {
     text: reopenPrompt(request, job),
     event: { kind: 'reopened', text: request.trim() },
-    clearsHandIn: true
+    clearsHandIn: true,
+    isByHand: true
   })
 }
 
@@ -485,13 +635,20 @@ const stopAgents = (jobId: string) => {
   if (findThread(job.threadId) && job.threadId !== null) stopTreeAndRequests(job.threadId)
 }
 
-const freezeFacts = (job: Job): Job => ({ ...job, facts: factsOf(job, Date.now()) ?? job.facts })
+const freezeFacts = (job: Job): Job => ({
+  ...job,
+  facts: factsOf(job, Date.now()) ?? job.facts
+})
 
 export const pauseJob = (jobId: string) => {
   const now = Date.now()
   change(jobId, (job) =>
     withEvent(
-      { ...freezeFacts(job), phase: { kind: 'paused', at: now, why: 'user' }, handInAskedAt: null },
+      {
+        ...freezeFacts(job),
+        phase: { kind: 'paused', at: now, why: 'user' },
+        handInAskedAt: null
+      },
       'paused',
       now
     )
@@ -504,7 +661,15 @@ export const pauseJob = (jobId: string) => {
 export const stopForReview = (jobId: string) => {
   const now = Date.now()
   change(jobId, (job) =>
-    withEvent({ ...freezeFacts(job), phase: { kind: 'stopped', at: now }, endedAt: now }, 'stopped', now)
+    withEvent(
+      {
+        ...freezeFacts(job),
+        phase: { kind: 'stopped', at: now },
+        endedAt: now
+      },
+      'stopped',
+      now
+    )
   )
   stopAgents(jobId)
   refreshNow()
@@ -562,7 +727,10 @@ export const throwAwayWork = async (jobId: string, shown: JobRemains) => {
     toast.error(t`The agent did not stop in time, so its work was kept.`)
     return
   }
-  const remains = await readRemains({ threadId, projectId: findJob(jobId)?.projectId ?? null })
+  const remains = await readRemains({
+    threadId,
+    projectId: findJob(jobId)?.projectId ?? null
+  })
   if (remains && !isCoveredBy(remains, shown)) {
     toast.error(t`Its worktree holds more than you were shown, so its work was kept.`)
     return
@@ -574,6 +742,7 @@ export const throwAwayWork = async (jobId: string, shown: JobRemains) => {
     work: null,
     handIn: null,
     lastHandIn: null,
+    ...NO_RESULTS,
     facts: null,
     startedAt: null,
     interruptions: 0
@@ -584,24 +753,41 @@ export const throwAwayWork = async (jobId: string, shown: JobRemains) => {
 
 // After an end
 
-// Tool calls miss what a command wrote, so the count of a finished job comes from Git.
+// Stopped work never passes the gate, which reads the change of the rest.
 const countLines = async (jobId: string) => {
-  const thread = findThread(findJob(jobId)?.threadId ?? null)
-  const path = thread?.worktree?.path
-  if (path == null) return
-  const summary = await ipc.gitDiffSummary(path).catch(() => null)
-  if (summary)
-    change(jobId, (job) =>
-      job.facts
-        ? { ...job, facts: { ...job.facts, added: summary.added, removed: summary.removed, files: summary.files } }
-        : job
+  const job = findJob(jobId)
+  if (!job || findThread(job.threadId)?.worktree?.path == null) return
+  const { problem, added, removed, fileCount } = await readChange(job)
+  if (problem === null)
+    change(jobId, (current) =>
+      current.facts
+        ? {
+            ...current,
+            facts: { ...current.facts, added, removed, files: fileCount }
+          }
+        : current
     )
 }
 
 const markHandedIn = (jobId: string) => {
   const endedAt = findThread(findJob(jobId)?.threadId ?? null)?.lastTurnEndedAt ?? Date.now()
-  change(jobId, (job) => ({ ...freezeFacts(job), phase: { kind: 'handedIn', at: Date.now() }, endedAt }))
-  void countLines(jobId)
+  change(jobId, (job) => {
+    const facts = factsOf(job, Date.now()) ?? job.facts
+    const counted =
+      facts && job.change?.tree != null
+        ? {
+            added: job.change.added,
+            removed: job.change.removed,
+            files: job.change.fileCount
+          }
+        : {}
+    return {
+      ...job,
+      facts: facts && { ...facts, ...counted },
+      phase: { kind: 'handedIn', at: Date.now() },
+      endedAt
+    }
+  })
 }
 
 const askOnce = (jobId: string) => {
@@ -610,16 +796,30 @@ const askOnce = (jobId: string) => {
   if (!job || !thread) return
   const now = Date.now()
   change(jobId, (current) => withEvent({ ...current, handInAskedAt: now }, 'askedHandIn', now))
-  sendPrompt(thread.id, { text: askHandInPrompt(job), images: [] })
+  const isPlanDue = waitsForPlan(job, recipeOf(job, store().recipes))
+  sendPrompt(thread.id, {
+    text: isPlanDue ? askPlanPrompt() : askHandInPrompt(job),
+    images: []
+  })
 }
 
-// An agent without Mood Code's tools hands in with its words.
-const readHandIn = (view: JobView | undefined, job: Job) => {
+// An agent without Mood Code's tools hands in, or sends its plan, with its words.
+const readReply = (view: JobView | undefined, job: Job): ((job: Job) => Job) | null => {
   const isIdle = view?.isOpen === false && job.phase.kind === 'running' && job.handIn === null
   const thread = isIdle ? findThread(job.threadId) : undefined
   if (thread?.lastTurnStatus !== 'done') return null
-  return handInFromReply(finalReply(thread.items), thread.lastTurnEndedAt ?? Date.now())
+  const reply = finalReply(thread.items)
+  const at = thread.lastTurnEndedAt ?? Date.now()
+  if (waitsForPlan(job, recipeOf(job, store().recipes))) {
+    const text = job.plan === null ? planFromReply(reply) : null
+    return text === null ? null : (current) => withPlan(current, text, at)
+  }
+  const handIn = handInFromReply(reply, at)
+  return handIn && ((current) => withEvent({ ...current, handIn }, 'handedIn', at))
 }
+
+export const withPlan = (job: Job, text: string, at: number) =>
+  withEvent({ ...job, plan: { at, text, isApproved: false }, handInAskedAt: null }, 'planned', at)
 
 // The loop
 
@@ -640,6 +840,8 @@ const take = (step: JobStep) => {
             ...current,
             phase: { kind: 'running', at: step.at },
             ...(current.handIn && current.handIn.at < step.at && outdated(current)),
+            // Written to by the user after it had ended: a new order.
+            ...(current.phase.kind !== 'running' && freshTries),
             startError: null,
             handInAskedAt: null,
             startedAt: current.startedAt ?? step.at,
@@ -667,7 +869,43 @@ const take = (step: JobStep) => {
     case 'handedIn':
       markHandedIn(job.id)
       return
+    case 'sendBack':
+    case 'review':
+      if (areAccountsReady()) takeGateStep(step)
+      return
+    default:
+      takeGateStep(step)
   }
+}
+
+// What the jobs at work have changed so far, for the warning about two of them on one file.
+
+let lastLive = 0
+
+let isReadingLive = false
+
+const readLive = async (views: ReadonlyMap<string, JobView>) => {
+  if (isReadingLive || Date.now() - lastLive < LIVE_CHANGES_MS) return
+  const jobs = store().jobs.filter((job) => job.work !== null && views.get(job.id)?.isOpen === true)
+  if (jobs.length === 0) return
+  isReadingLive = true
+  lastLive = Date.now()
+  try {
+    const found = new Map([...store().changedFiles].filter(([id]) => (views.get(id)?.column ?? 'done') !== 'done'))
+    for (const job of jobs) {
+      const { files, problem } = await readChange(job)
+      if (problem === null) found.set(job.id, files)
+    }
+    useJobs.setState({ changedFiles: keepSame(store().changedFiles, found) })
+  } finally {
+    isReadingLive = false
+  }
+}
+
+const overlapsNow = ({ jobs }: Pick<JobsWorld, 'jobs'>, views: ReadonlyMap<string, JobView>) => {
+  const changed = new Map(store().changedFiles)
+  for (const { id, change: last } of jobs) if (last && !changed.has(id)) changed.set(id, last.files)
+  return overlapsOf({ jobs, views, changed })
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -679,15 +917,18 @@ const refreshOnce = () => {
   const { world, board } = boardNow()
   let hasRead = false
   for (const job of world.jobs) {
-    const handIn = readHandIn(board.views.get(job.id), job)
-    if (!handIn) continue
+    const read = readReply(board.views.get(job.id), job)
+    if (!read) continue
     hasRead = true
-    change(job.id, (current) => withEvent({ ...current, handIn }, 'handedIn', handIn.at))
+    change(job.id, read)
   }
   if (hasRead) return null
   for (const { projectId, phase } of world.jobs)
     if (projectId !== null && phase.kind !== 'finished' && !isSharedByProject.has(projectId)) learnAboutGit(projectId)
   publish(world, board)
+  cancelStale(world.jobs, board)
+  watchBreakdown()
+  void readLive(board.views)
   const { steps, wakeAt } = nextSteps(world, board)
   for (const step of steps) take(step)
   return wakeAt
@@ -737,13 +978,27 @@ export const refreshSoon = () => {
       isSoon = false
       refreshNow()
     },
-    Math.max(0, REFRESH_MS - (Date.now() - lastRefresh))
+    // A clock that was set back must not put it off for hours.
+    Math.min(REFRESH_MS, Math.max(0, REFRESH_MS - (Date.now() - lastRefresh)))
+  )
+}
+
+const REFRESHING_KEYS = ['jobs', 'isPaused', 'limits', 'recipes', 'checks', 'checksAtOnce', 'breakdown'] as const
+
+// Readers whose job or plan is gone, and planners of a run before this one.
+const dropLostHelpers = () => {
+  const { jobs, breakdown } = store()
+  const ids = new Set(jobs.map((job) => job.id))
+  dropHelperThreads(({ id, helper }) =>
+    helper.role === 'plan' ? id !== breakdown?.threadId : helper.jobId === null || !ids.has(helper.jobId)
   )
 }
 
 // `saveState` writes the app state; the module that does it imports this feature, so it is passed in.
 export const watchJobs = (saveState: () => Promise<void>) => {
-  saveNow = saveState
+  onSave(saveState)
+  onRefresh(refreshNow)
+  dropLostHelpers()
   refreshNow()
   const pulse = setInterval(refreshNow, PULSE_MS)
   const hasJobs = () => store().jobs.length > 0
@@ -757,8 +1012,8 @@ export const watchJobs = (saveState: () => Promise<void>) => {
       if (state.instances !== previous.instances) refreshSoon()
     }),
     useJobs.subscribe((state, previous) => {
-      if (state.jobs !== previous.jobs || state.isPaused !== previous.isPaused || state.limits !== previous.limits)
-        refreshSoon()
+      const isTold = REFRESHING_KEYS.some((key) => state[key] !== previous[key])
+      if (isTold) refreshSoon()
     })
   ]
   return () => {

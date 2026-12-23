@@ -66,6 +66,7 @@ import type {
   Thread,
   ThreadBot,
   ThreadFallback,
+  ThreadHelper,
   ThreadImport,
   ThreadLimit,
   ThreadWorktree,
@@ -415,6 +416,7 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     ...(typeof raw.runsOn === 'string' && { runsOn: raw.runsOn }),
     ...parseComputeThreads(raw.computeThreads),
     ...parseScheduleLink(raw.schedule),
+    ...parseHelper(raw.helper),
     ...parseBotLink(raw.bot),
     ...parseLimit(raw.limit),
     ...parseFallback(raw.fallback),
@@ -500,6 +502,12 @@ const parseScheduleLink = (raw: unknown): { schedule?: ScheduleLink } => {
   if (!isRecord(raw) || typeof raw.scheduleId !== 'string') return {}
   const role = oneOf(raw.role, ['run', 'improve'], null)
   return role ? { schedule: { scheduleId: raw.scheduleId, role } } : {}
+}
+
+const parseHelper = (raw: unknown): { helper?: ThreadHelper } => {
+  if (!isRecord(raw)) return {}
+  const role = oneOf(raw.role, ['review', 'plan'], null)
+  return role ? { helper: { role, jobId: stringOr(raw.jobId, null) } } : {}
 }
 
 const parseBotLink = (raw: unknown): { bot?: ThreadBot } => {

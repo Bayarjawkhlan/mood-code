@@ -1,8 +1,19 @@
+import type { ModelChoice } from '@/features/models/types'
 import { continuesLater } from '@/features/orchestration/views'
 import { SETTLE_DELAY_MS } from '@/features/schedules/constants'
 import type { Thread } from '@/features/workspace/types'
-import { APPROVAL_WAIT_MS, LIMIT_PROBE_MS, LIMIT_RETRY_MS, MISSED_AFTER_MS, STOP_GRACE_MS } from './constants'
-import type { FactoryLimits, Job, JobGroup, JobReason, JobRequest, JobStage, JobView, StuckWhy } from './types'
+import {
+  APPROVAL_WAIT_MS,
+  LIMIT_PROBE_MS,
+  LIMIT_RETRY_MS,
+  MISSED_AFTER_MS,
+  REVIEW_LIMIT_MS,
+  STOP_GRACE_MS
+} from './constants'
+import { gateOf } from './gate'
+import type { Gate } from './gate'
+import { hasStage } from './recipes'
+import type { FactoryLimits, Job, JobGroup, JobReason, JobRequest, JobStage, JobView, Recipe, StuckWhy } from './types'
 
 // Everything the board shows and everything the factory does next is worked out here from what it is given. Nothing
 // reads a store or a clock, and no column is ever saved.
@@ -22,9 +33,21 @@ export type JobsWorld = {
   sharedProjects: ReadonlySet<string>
   // The provider account the job's agent runs on, or would start on.
   accountOf: (job: Job) => string | null
+  recipeOf: (job: Job) => Recipe
+  // The check the user confirmed for the job's project.
+  commandOf: (job: Job) => string | null
+  // Jobs whose change is read from Git, or whose check runs, right now.
+  looking: ReadonlySet<string>
+  checking: ReadonlySet<string>
+  checksAtOnce: number
+  // What could review the job without being able to write, the best first.
+  reviewersOf: (job: Job) => ReadonlyArray<ModelChoice>
 }
 
-type ThreadIndex = { byId: Map<string, Thread>; children: Map<string, Array<Thread>> }
+type ThreadIndex = {
+  byId: Map<string, Thread>
+  children: Map<string, Array<Thread>>
+}
 
 const indexes = new WeakMap<ReadonlyArray<Thread>, ThreadIndex>()
 
@@ -76,6 +99,8 @@ type TreeState = {
   turnAt: number
   isSettling: boolean
   settledAt: number
+  // When the last turn in the tree ended, whatever way it did.
+  endedAt: number
   resumesAt: number | null
   request: JobReason | null
   // When an approval that is still young counts as waiting for the user.
@@ -90,7 +115,11 @@ const requestOf = (tree: ReadonlyArray<Thread>, world: JobsWorld): Pick<TreeStat
   for (const member of tree) {
     if (asksToConfirm(member)) confirm = { kind: 'confirm' }
     for (const request of world.requests.get(member.id) ?? []) {
-      if (request.kind === 'question') return { request: { kind: 'question', text: request.text }, asksAt: null }
+      if (request.kind === 'question')
+        return {
+          request: { kind: 'question', text: request.text },
+          asksAt: null
+        }
       const at = request.since + APPROVAL_WAIT_MS
       if (at <= world.now) approval ??= { kind: 'approval', tool: request.tool }
       else asksAt = Math.min(asksAt ?? Infinity, at)
@@ -110,6 +139,7 @@ export const treeState = (job: Pick<Job, 'threadId'>, world: JobsWorld): TreeSta
       turnAt: 0,
       isSettling: false,
       settledAt: 0,
+      endedAt: 0,
       resumesAt: null,
       ...none,
       subThreads: 0
@@ -133,6 +163,7 @@ export const treeState = (job: Pick<Job, 'threadId'>, world: JobsWorld): TreeSta
     turnAt,
     isSettling: !isOpen && thread.lastTurnStatus !== 'stopped' && settledAt > world.now,
     settledAt,
+    endedAt: Math.max(0, ...tree.map((member) => member.lastTurnEndedAt ?? 0)),
     resumesAt: resumes.length === 0 ? null : Math.min(...resumes),
     ...(turnAt > 0 ? requestOf(tree, world) : none),
     subThreads: tree.filter((member) => member.parent !== undefined && member.turnStartedAt !== null).length
@@ -155,11 +186,20 @@ const lastPromptAt = (thread: Thread) => {
 export const hasHandedIn = ({ handIn, phase }: Pick<Job, 'handIn' | 'phase'>, thread: Thread) =>
   handIn !== null && handIn.at >= Math.max(phase.kind === 'running' ? phase.at : 0, lastPromptAt(thread))
 
-type Placed = Pick<JobView, 'column' | 'group' | 'reason'> & Partial<Pick<JobView, 'isOpen' | 'holdsSlot'>>
+type Placed = Pick<JobView, 'column' | 'group' | 'reason'> &
+  Partial<Pick<JobView, 'isOpen' | 'holdsSlot'>> & { gate?: Gate }
 
-const needsYou = (reason: JobReason): Placed => ({ column: 'waiting', group: 'needsYou', reason })
+const needsYou = (reason: JobReason): Placed => ({
+  column: 'waiting',
+  group: 'needsYou',
+  reason
+})
 
-const paused = (reason: JobReason): Placed => ({ column: 'waiting', group: 'paused', reason })
+const paused = (reason: JobReason): Placed => ({
+  column: 'waiting',
+  group: 'paused',
+  reason
+})
 
 const finished = (how: Extract<JobReason, { kind: 'finished' }>['how']): Placed => ({
   column: 'done',
@@ -167,7 +207,11 @@ const finished = (how: Extract<JobReason, { kind: 'finished' }>['how']): Placed 
   reason: { kind: 'finished', how }
 })
 
-const toReview = (reason: JobReason): Placed => ({ column: 'done', group: 'toReview', reason })
+const toReview = (reason: JobReason): Placed => ({
+  column: 'done',
+  group: 'toReview',
+  reason
+})
 
 const implementing = (reason: JobReason | null): Placed => ({
   column: 'implementing',
@@ -177,19 +221,66 @@ const implementing = (reason: JobReason | null): Placed => ({
   holdsSlot: true
 })
 
-const placeAfterThread = (job: Job, thread: Thread, state: TreeState, isPaused: boolean): Placed => {
+const isReviewerOver = ({ review }: Job, threads: ReadonlyArray<Thread>) => {
+  if (review === null) return false
+  const reviewer = indexOf(threads).byId.get(review.threadId)
+  if (!reviewer) return true
+  return reviewer.turnStartedAt === null && reviewer.queue.length === 0 && (reviewer.lastTurnEndedAt ?? 0) >= review.at
+}
+
+const placeInGate = (job: Job, state: TreeState, world: JobsWorld): Placed => {
+  const gate = gateOf(job, {
+    now: world.now,
+    recipe: world.recipeOf(job),
+    command: world.commandOf(job),
+    since: Math.max(job.handIn?.at ?? 0, state.endedAt),
+    isReviewerOver: isReviewerOver(job, world.threads)
+  })
+  switch (gate.kind) {
+    case 'passed':
+      return { ...toReview({ kind: 'handedIn' }), gate }
+    case 'stuck':
+      return { ...needsYou(gate.reason), gate }
+    case 'check':
+      return { ...implementing({ kind: 'checking' }), gate }
+    case 'review':
+    case 'reviewing':
+      return {
+        ...implementing({
+          kind: 'reviewing',
+          by: gate.kind === 'review' ? '' : (job.review?.by ?? '')
+        }),
+        gate
+      }
+    case 'look':
+    case 'sendBack':
+    case 'dropReviewer':
+      return { ...implementing({ kind: 'lookingAtChanges' }), gate }
+  }
+}
+
+// The recipe wants the user's yes to the plan, and there is none yet.
+export const waitsForPlan = (job: Pick<Job, 'plan'>, recipe: Recipe) =>
+  hasStage(recipe, 'plan') && recipe.planAsks && job.plan?.isApproved !== true
+
+const placeAfterThread = (job: Job, thread: Thread, state: TreeState, world: JobsWorld): Placed => {
   if (isPutAway(thread)) return finished('settled')
-  if (hasHandedIn(job, thread)) return toReview({ kind: 'handedIn' })
+  if (hasHandedIn(job, thread)) return placeInGate(job, state, world)
   switch (thread.lastTurnStatus) {
     case 'failed':
       if (!thread.limit) return needsYou({ kind: 'failed', text: lastError(thread) })
-      return isPaused
+      return world.isPaused
         ? needsYou({ kind: 'usageLimit', resetsAt: thread.limit.resetsAt })
-        : { column: 'waiting', group: 'planned', reason: { kind: 'accountLimit', at: null } }
+        : {
+            column: 'waiting',
+            group: 'planned',
+            reason: { kind: 'accountLimit', at: null }
+          }
     case 'stopped':
       return paused({ kind: 'stoppedInThread' })
     case 'done':
     case null:
+      if (job.plan !== null && waitsForPlan(job, world.recipeOf(job))) return needsYou({ kind: 'planReady' })
       // It is asked once; the request is a turn of its own, so a later end means it answered without handing in.
       return job.handInAskedAt !== null && (thread.lastTurnEndedAt ?? 0) >= job.handInAskedAt
         ? needsYou({ kind: 'noHandIn' })
@@ -219,7 +310,10 @@ const place = (job: Job, world: JobsWorld, state: TreeState): Placed => {
   const stop = isStopping ? { isOpen: true, holdsSlot: true } : {}
   const isGone = job.threadId !== null && !thread
   if (job.startError !== null && (phase.kind === 'running' || phase.kind === 'paused'))
-    return { ...needsYou({ kind: 'startFailed', text: job.startError }), ...stop }
+    return {
+      ...needsYou({ kind: 'startFailed', text: job.startError }),
+      ...stop
+    }
   const reasonOr = (reason: JobReason | null): JobReason | null => (isStopping ? { kind: 'stopping' } : reason)
   switch (phase.kind) {
     case 'pending':
@@ -238,15 +332,24 @@ const place = (job: Job, world: JobsWorld, state: TreeState): Placed => {
         ...stop
       }
     case 'queued':
-      return { column: 'waiting', group: 'wave', reason: reasonOr(null), ...stop }
+      return {
+        column: 'waiting',
+        group: 'wave',
+        reason: reasonOr(null),
+        ...stop
+      }
     case 'running':
-      return thread ? placeAfterThread(job, thread, state, world.isPaused) : needsYou({ kind: 'threadDeleted' })
+      return thread ? placeAfterThread(job, thread, state, world) : needsYou({ kind: 'threadDeleted' })
     case 'paused':
       if (isGone) return needsYou({ kind: 'threadDeleted' })
       if (thread && isPutAway(thread) && !isStopping) return finished('settled')
       if (phase.why === 'interrupted' && job.interruptions > 1) return needsYou({ kind: 'interruptedAgain' })
       return {
-        ...paused(reasonOr({ kind: phase.why === 'interrupted' ? 'interrupted' : 'paused' }) ?? { kind: 'paused' }),
+        ...paused(
+          reasonOr({
+            kind: phase.why === 'interrupted' ? 'interrupted' : 'paused'
+          }) ?? { kind: 'paused' }
+        ),
         ...stop
       }
     case 'stopped':
@@ -254,7 +357,11 @@ const place = (job: Job, world: JobsWorld, state: TreeState): Placed => {
       if (isGone) return finished('threadDeleted')
       if (thread && isPutAway(thread) && !isStopping) return finished('settled')
       return {
-        ...toReview(reasonOr({ kind: phase.kind === 'stopped' ? 'stopped' : 'handedIn' }) ?? { kind: 'stopped' }),
+        ...toReview(
+          reasonOr({
+            kind: phase.kind === 'stopped' ? 'stopped' : 'handedIn'
+          }) ?? { kind: 'stopped' }
+        ),
         ...stop
       }
     case 'finished':
@@ -262,7 +369,31 @@ const place = (job: Job, world: JobsWorld, state: TreeState): Placed => {
   }
 }
 
-const stageOf = (placed: Placed): JobStage | null => (placed.column === 'implementing' ? 'build' : null)
+const stageOf = (job: Job, placed: Placed, recipe: Recipe): JobStage | null => {
+  if (placed.column !== 'implementing' && placed.group !== 'needsYou') return null
+  switch (placed.reason?.kind) {
+    case 'planReady':
+      return 'plan'
+    case 'checking':
+    case 'checkWaits':
+    case 'checkFailed':
+    case 'checkBroken':
+    case 'filesKeepChanging':
+      return 'check'
+    case 'reviewing':
+    case 'reviewWaits':
+    case 'reviewChanges':
+    case 'reviewFailed':
+    case 'noReviewer':
+      return 'review'
+    case 'lookingAtChanges':
+      return recipe.stages.find((stage) => stage === 'check' || stage === 'review') ?? 'build'
+    default:
+      if (job.phase.kind !== 'running') return null
+      if (job.tries.checkFixes + job.tries.reviewFixes > 0) return 'fix'
+      return hasStage(recipe, 'plan') && job.plan === null && job.note?.stage !== 'build' ? 'plan' : 'build'
+  }
+}
 
 export const isMissed = (job: Pick<Job, 'startAt' | 'isDue'>, now: number) =>
   job.startAt !== null && !job.isDue && now - job.startAt > MISSED_AFTER_MS
@@ -357,8 +488,17 @@ type Capacity = {
 }
 
 // A job that asks something gives its slot away, so the others go on through the night, but it keeps its folder.
-const capacityOf = (world: JobsWorld, views: ReadonlyMap<string, JobView>, exceptId?: string): Capacity => {
-  const capacity: Capacity = { total: 0, byProject: new Map(), folders: new Map(), holds: new Map(accountHolds(world)) }
+const capacityOf = (
+  world: JobsWorld,
+  views: ReadonlyMap<string, JobView>,
+  { exceptId, holds = accountHolds(world) }: { exceptId?: string; holds?: ReadonlyMap<string, AccountHold> } = {}
+): Capacity => {
+  const capacity: Capacity = {
+    total: 0,
+    byProject: new Map(),
+    folders: new Map(),
+    holds: new Map(holds)
+  }
   for (const job of world.jobs) {
     const view = views.get(job.id)
     if (job.id !== exceptId && (view?.holdsSlot || view?.isOpen)) takeRoom(capacity, job, world, view.holdsSlot)
@@ -391,7 +531,10 @@ const roomFor = (job: Job, world: JobsWorld, capacity: Capacity): JobReason | nu
   const key = folderKey(job, world)
   const holder = key === null ? undefined : capacity.folders.get(key)
   if (holder !== undefined && holder !== job.id)
-    return { kind: 'folderBusy', title: world.jobs.find((other) => other.id === holder)?.title ?? '' }
+    return {
+      kind: 'folderBusy',
+      title: world.jobs.find((other) => other.id === holder)?.title ?? ''
+    }
   const { total, perProject } = world.limits
   if (capacity.total >= total) return { kind: 'full', limit: total, scope: 'all' }
   const inProject = job.projectId === null ? 0 : (capacity.byProject.get(job.projectId) ?? 0)
@@ -406,26 +549,102 @@ export type Board = {
   views: ReadonlyMap<string, JobView>
   // Jobs that start now, in order; what is held back only by a pause or a full board is not in it.
   ready: ReadonlyArray<string>
+  // Where each handed-in job stands on its way to the user.
+  gates: ReadonlyMap<string, Gate>
+  // Jobs whose check starts now, and the ones that get a reviewer now.
+  checks: ReadonlyArray<string>
+  reviews: ReadonlyMap<string, ModelChoice>
 }
 
 const isInterrupted = (job: Job, view: JobView | undefined) =>
   view?.group === 'paused' && view.reason?.kind === 'interrupted' && job.interruptions <= 1
 
+type Halls = Pick<Board, 'checks' | 'reviews'> & {
+  holds: Map<string, AccountHold>
+}
+
+// Checks are heavy, so only a few run beside each other, and a reviewer needs an account that is not at its limit.
+const admit = (world: JobsWorld, views: Map<string, JobView>, gates: ReadonlyMap<string, Gate>): Halls => {
+  const holds = new Map(accountHolds(world))
+  const checks: Array<string> = []
+  const reviews = new Map<string, ModelChoice>()
+  let running = world.checking.size
+  const say = (job: Job, reason: JobReason, patch: Partial<JobView> = {}) => {
+    const view = views.get(job.id)
+    if (view) views.set(job.id, { ...view, reason, ...patch })
+  }
+  for (const job of world.jobs.toSorted(byTurn)) {
+    const gate = gates.get(job.id)?.kind
+    if (gate === 'check' && !world.checking.has(job.id)) {
+      if (running >= world.checksAtOnce) say(job, { kind: 'checkWaits', limit: world.checksAtOnce })
+      else {
+        running += 1
+        checks.push(job.id)
+      }
+    }
+    if (gate !== 'review') continue
+    const all = world.reviewersOf(job)
+    // One that just failed gets no second try while there is another.
+    const others = all.filter(
+      ({ instanceId }) => job.review?.verdict !== 'none' || instanceId !== job.review.instanceId
+    )
+    const candidates = others.length > 0 ? others : all
+    if (candidates.length === 0) {
+      say(
+        job,
+        { kind: 'noReviewer' },
+        {
+          column: 'waiting',
+          group: 'needsYou',
+          isOpen: false,
+          holdsSlot: false
+        }
+      )
+      continue
+    }
+    const free = candidates.find(({ instanceId }) => {
+      const hold = holds.get(instanceId)
+      return !hold || ('isFree' in hold && hold.isFree)
+    })
+    if (free) {
+      reviews.set(job.id, free)
+      if (holds.has(free.instanceId)) holds.set(free.instanceId, { isFree: false })
+      continue
+    }
+    const times = candidates.flatMap(({ instanceId }) => {
+      const hold = holds.get(instanceId)
+      return hold && 'at' in hold ? [hold.at] : []
+    })
+    say(
+      job,
+      {
+        kind: 'reviewWaits',
+        at: times.length === 0 ? null : Math.min(...times)
+      },
+      { holdsSlot: false }
+    )
+  }
+  return { checks, reviews, holds }
+}
+
 export const boardOf = (world: JobsWorld): Board => {
   const views = new Map<string, JobView>()
+  const gates = new Map<string, Gate>()
   for (const job of world.jobs) {
     const state = treeState(job, world)
-    const placed = place(job, world, state)
+    const { gate, ...placed } = place(job, world, state)
+    if (gate) gates.set(job.id, gate)
     views.set(job.id, {
       id: job.id,
       isOpen: false,
       holdsSlot: false,
       ...placed,
-      stage: stageOf(placed),
+      stage: stageOf(job, placed, world.recipeOf(job)),
       subThreads: state.subThreads
     })
   }
-  const capacity = capacityOf(world, views)
+  const { checks, reviews, holds } = admit(world, views, gates)
+  const capacity = capacityOf(world, views, { holds })
   const ready: Array<string> = []
   const take = (job: Job) => {
     ready.push(job.id)
@@ -452,7 +671,7 @@ export const boardOf = (world: JobsWorld): Board => {
     const view = views.get(job.id)
     if (view) views.set(job.id, { ...view, reason, group: queuedGroup(job, reason) })
   }
-  return { views, ready }
+  return { views, ready, gates, checks, reviews }
 }
 
 const queuedGroup = (job: Job, reason: JobReason): JobGroup => {
@@ -492,6 +711,36 @@ export type JobStep =
   | { type: 'goOn'; jobId: string }
   | { type: 'askHandIn'; jobId: string }
   | { type: 'handedIn'; jobId: string }
+  | { type: 'look'; jobId: string }
+  | { type: 'check'; jobId: string }
+  | { type: 'review'; jobId: string; choice: ModelChoice }
+  | { type: 'dropReviewer'; jobId: string }
+  | {
+      type: 'sendBack'
+      jobId: string
+      why: Extract<Gate, { kind: 'sendBack' }>['why']
+    }
+
+const gateStep = (job: Job, world: JobsWorld, board: Board): JobStep | null => {
+  const gate = board.gates.get(job.id)
+  const choice = board.reviews.get(job.id)
+  switch (gate?.kind) {
+    case 'passed':
+      return { type: 'handedIn', jobId: job.id }
+    case 'look':
+      return world.looking.has(job.id) ? null : { type: 'look', jobId: job.id }
+    case 'check':
+      return board.checks.includes(job.id) ? { type: 'check', jobId: job.id } : null
+    case 'review':
+      return choice ? { type: 'review', jobId: job.id, choice } : null
+    case 'dropReviewer':
+      return { type: 'dropReviewer', jobId: job.id }
+    case 'sendBack':
+      return { type: 'sendBack', jobId: job.id, why: gate.why }
+    default:
+      return null
+  }
+}
 
 export type NextSteps = { steps: Array<JobStep>; wakeAt: number | null }
 
@@ -508,17 +757,28 @@ export const nextSteps = (world: JobsWorld, board: Board = boardOf(world)): Next
     if (state.isSettling) times.push(state.settledAt)
     if (view.reason?.kind === 'stopping') times.push(phase.at + STOP_GRACE_MS)
     if (view.reason?.kind === 'accountLimit' && view.reason.at !== null) times.push(view.reason.at)
+    if (view.reason?.kind === 'reviewWaits' && view.reason.at !== null) times.push(view.reason.at)
+    if (board.gates.get(job.id)?.kind === 'reviewing' && job.review) times.push(job.review.at + REVIEW_LIMIT_MS + 1)
     if (phase.kind !== 'running' && state.isOpen && view.reason?.kind !== 'stopping') {
-      steps.push({ type: 'adopt', jobId: job.id, at: state.turnAt > 0 ? state.turnAt : world.now })
+      steps.push({
+        type: 'adopt',
+        jobId: job.id,
+        at: state.turnAt > 0 ? state.turnAt : world.now
+      })
       continue
     }
     // Written to after its hand-in while it never left the running side.
     if (phase.kind === 'running' && state.thread && job.handIn && !hasHandedIn(job, state.thread)) {
-      steps.push({ type: 'adopt', jobId: job.id, at: Math.max(phase.at, lastPromptAt(state.thread)) })
+      steps.push({
+        type: 'adopt',
+        jobId: job.id,
+        at: Math.max(phase.at, lastPromptAt(state.thread))
+      })
       continue
     }
     if (phase.kind === 'running' && !state.isOpen && !state.isSettling && state.resumesAt === null) {
-      if (view.reason?.kind === 'handedIn') steps.push({ type: 'handedIn', jobId: job.id })
+      const next = gateStep(job, world, board)
+      if (next) steps.push(next)
       else if (view.reason?.kind === 'handingIn' && job.handInAskedAt === null)
         steps.push({ type: 'askHandIn', jobId: job.id })
     }
@@ -526,14 +786,20 @@ export const nextSteps = (world: JobsWorld, board: Board = boardOf(world)): Next
       if (job.startAt > world.now) times.push(job.startAt)
       else if (!isMissed(job, world.now)) steps.push({ type: 'due', jobId: job.id })
     }
-    if (ready.has(job.id)) steps.push({ type: phase.kind === 'queued' ? 'start' : 'goOn', jobId: job.id })
+    if (ready.has(job.id))
+      steps.push({
+        type: phase.kind === 'queued' ? 'start' : 'goOn',
+        jobId: job.id
+      })
   }
   return { steps, wakeAt: times.length === 0 ? null : Math.min(...times) }
 }
 
 export type StartWarning = Extract<
   JobReason,
-  { kind: 'blocked' | 'review' | 'heldBack' | 'full' | 'folderBusy' | 'noProject' | 'accountLimit' }
+  {
+    kind: 'blocked' | 'review' | 'heldBack' | 'full' | 'folderBusy' | 'noProject' | 'accountLimit'
+  }
 >
 
 // What speaks against starting it by hand right now. A paused factory does not: it only starts nothing by itself.
@@ -544,7 +810,7 @@ export const startWarnings = (job: Job, world: JobsWorld, board: Board = boardOf
     const blockers = blockersOf(job, world.jobs, board.views)
     if (blockers.length > 0) warnings.push(blockedReason(job, blockers))
   }
-  const room = roomFor(job, world, capacityOf(world, board.views, job.id))
+  const room = roomFor(job, world, capacityOf(world, board.views, { exceptId: job.id }))
   // Trying again is what the user asks for on the job that hit the limit itself.
   if (room && !(room.kind === 'accountLimit' && job.phase.kind === 'running')) warnings.push(room)
   return warnings as Array<StartWarning>
@@ -609,7 +875,10 @@ export const factoryState = (world: JobsWorld, board: Board): FactoryState => {
     .toSorted(byTurn)
   const [starting] = board.ready
   if (starting !== undefined)
-    return { kind: 'starting', title: world.jobs.find((job) => job.id === starting)?.title ?? '' }
+    return {
+      kind: 'starting',
+      title: world.jobs.find((job) => job.id === starting)?.title ?? ''
+    }
   const reasons = waiting.flatMap((job) => {
     const reason = board.views.get(job.id)?.reason
     return reason ? [{ title: job.title, reason }] : []

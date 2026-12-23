@@ -43,7 +43,8 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 
 export const isCuratorKind = (kind: string): kind is CuratorKind => CURATOR_KINDS.some((option) => option === kind)
 
-const isMemoryOn = (thread: Pick<Thread, 'projectId'>) => {
+const isMemoryOn = (thread: Pick<Thread, 'projectId' | 'helper'>) => {
+  if (thread.helper) return false
   const { enabled, disabledProjects } = useMemory.getState()
   return enabled && (thread.projectId === null || !disabledProjects.includes(thread.projectId))
 }

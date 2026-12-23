@@ -311,7 +311,10 @@ const ThreadsCount = ({ now }: { now: number }) => {
     (state) =>
       state.threads.filter(
         (thread) =>
-          thread.schedule === undefined && thread.bot?.role !== 'chat' && threadBucket(thread, now) === 'active'
+          thread.schedule === undefined &&
+          thread.helper === undefined &&
+          thread.bot?.role !== 'chat' &&
+          threadBucket(thread, now) === 'active'
       ).length
   )
 

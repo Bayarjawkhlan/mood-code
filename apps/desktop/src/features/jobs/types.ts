@@ -1,5 +1,6 @@
 import type { ModelChoice } from '@/features/models/types'
 import type { ProjectId, PromptImage } from '@/features/workspace/types'
+import type { CheckInput } from '@/lib/ipc'
 import type { BOARD_LAYOUTS, BUILT_IN_RECIPES, JOB_COLUMNS, JOB_EVENT_KINDS, STAGES } from './constants'
 
 export type JobColumn = (typeof JOB_COLUMNS)[number]
@@ -9,11 +10,37 @@ export type JobStage = (typeof STAGES)[number]
 // A built-in recipe's id, or the id of one the user made.
 export type RecipeId = (typeof BUILT_IN_RECIPES)[number]['id'] | (string & {})
 
+export type Recipe = {
+  id: RecipeId
+  name: string
+  // Build is always one of them.
+  stages: ReadonlyArray<JobStage>
+  // The plan waits for the user's yes.
+  planAsks: boolean
+  // The agent is asked to spread the work over sub-threads.
+  splits: boolean
+  instructions: string
+  // Null takes another provider than the builder's when there is one.
+  reviewer: ModelChoice | null
+}
+
+// What the user confirmed for a project. It lives in the app's state only, so nothing in a repository can change it.
+export type ProjectCheck = {
+  command: string
+  minutes: number
+  confirmedAt: number
+}
+
 export type JobGroup = 'needsYou' | 'wave' | 'planned' | 'paused' | 'toReview' | 'finished'
 
 export type JobCheck = { id: string; text: string }
 
-export type JobFile = { path: string; name: string; isDir: boolean; size: number }
+export type JobFile = {
+  path: string
+  name: string
+  isDir: boolean
+  size: number
+}
 
 // Text somebody else wrote, kept apart from the owner's own so a prompt can mark it as data.
 export type JobQuote = { label: string; url: string | null; text: string }
@@ -22,6 +49,7 @@ export type JobSource =
   | { kind: 'thread'; threadId: string; title: string }
   | { kind: 'issue'; number: number; url: string }
   | { kind: 'job'; jobId: string; title: string }
+  | { kind: 'agent'; threadId: string; title: string }
 
 export type CloseReason = 'accepted' | 'anotherWay' | 'notNeeded'
 
@@ -39,9 +67,77 @@ export type JobPhase =
 
 export type HandInCheck = { id: string; met: boolean; proof: string }
 
-export type HandIn = { at: number; summary: string; checks: Array<HandInCheck>; followUps: Array<string> }
+export type HandIn = {
+  at: number
+  summary: string
+  checks: Array<HandInCheck>
+  followUps: Array<string>
+  // Why the job is done although no file changed.
+  noChange: string | null
+}
 
-export type JobLimits = { minutes: number | null; tokens: number | null; costUsd: number | null }
+// What Git says the job changed. `tree` names the state of all its files, so two results about the same files can be
+// told from two about different ones. It is null without Git.
+export type JobChange = {
+  at: number
+  tree: string | null
+  added: number
+  removed: number
+  fileCount: number
+  files: Array<string>
+  // What the check depends on and this job changed.
+  inputs: Array<CheckInput>
+  problem: string | null
+}
+
+export type CheckOutcome = 'passed' | 'failed' | 'timedOut' | 'broken'
+
+export type CheckRun = {
+  at: number
+  tree: string | null
+  command: string
+  outcome: CheckOutcome
+  code: number | null
+  output: string
+  durationMs: number
+}
+
+export type Finding = {
+  severity: 'serious' | 'minor'
+  file: string | null
+  line: number | null
+  text: string
+}
+
+export type ReviewRun = {
+  at: number
+  tree: string | null
+  threadId: string
+  // The account it ran on, and what that is called.
+  instanceId: string
+  by: string
+  // Null while the reviewer reads. 'none' when it ended without an answer.
+  verdict: 'pass' | 'changes' | 'none' | null
+  summary: string
+  findings: Array<Finding>
+  checks: Array<HandInCheck>
+}
+
+export type JobTries = {
+  checkFixes: number
+  reviewFixes: number
+  empty: number
+  checks: number
+  reviews: number
+}
+
+export type JobPlan = { at: number; text: string; isApproved: boolean }
+
+export type JobLimits = {
+  minutes: number | null
+  tokens: number | null
+  costUsd: number | null
+}
 
 export type JobFacts = {
   added: number
@@ -92,6 +188,16 @@ export type Job = {
   // The one before the last change; it is only shown.
   lastHandIn: HandIn | null
   handInAskedAt: number | null
+  // The gate between a hand-in and the user's review. Each result counts only for the files it was made from.
+  change: JobChange | null
+  check: CheckRun | null
+  review: ReviewRun | null
+  tries: JobTries
+  plan: JobPlan | null
+  // The agent's own word on what it does now.
+  note: { at: number; stage: 'plan' | 'build' | null; text: string } | null
+  // Files it is expected to change, as written by whoever planned it.
+  touches: Array<string>
   interruptions: number
   facts: JobFacts | null
   source: JobSource | null
@@ -136,6 +242,20 @@ export type JobReason =
   | { kind: 'starting' }
   | { kind: 'handingIn' }
   | { kind: 'handedIn' }
+  | { kind: 'lookingAtChanges' }
+  | { kind: 'checking' }
+  | { kind: 'checkWaits'; limit: number }
+  | { kind: 'reviewing'; by: string }
+  | { kind: 'reviewWaits'; at: number | null }
+  | { kind: 'planReady' }
+  | { kind: 'nothingChanged' }
+  | { kind: 'gitFailed'; text: string }
+  | { kind: 'checkFailed'; isTimeout: boolean; rounds: number }
+  | { kind: 'checkBroken'; text: string }
+  | { kind: 'filesKeepChanging' }
+  | { kind: 'reviewChanges'; count: number; rounds: number }
+  | { kind: 'reviewFailed'; text: string }
+  | { kind: 'noReviewer' }
   | { kind: 'stopped' }
   | { kind: 'finished'; how: CloseReason | 'settled' | 'threadDeleted' }
 
@@ -160,9 +280,45 @@ export type FactoryLimits = { total: number; perProject: number }
 
 export type BoardLayout = (typeof BOARD_LAYOUTS)[number]
 
-export type QueuePlan = { wave: number | null; after: Array<string>; startAt: number | null }
+export type QueuePlan = {
+  wave: number | null
+  after: Array<string>
+  startAt: number | null
+}
 
 export type JobDraft = Pick<
   Job,
-  'title' | 'description' | 'images' | 'files' | 'quote' | 'doneWhen' | 'projectId' | 'recipe' | 'choice' | 'source'
+  | 'title'
+  | 'description'
+  | 'images'
+  | 'files'
+  | 'quote'
+  | 'doneWhen'
+  | 'projectId'
+  | 'recipe'
+  | 'choice'
+  | 'source'
+  | 'touches'
 >
+
+export type PlannedJob = {
+  id: string
+  isTicked: boolean
+  title: string
+  description: string
+  doneWhen: Array<string>
+  wave: number
+  files: Array<string>
+}
+
+// A goal an agent is splitting into jobs, or has split. Nothing of it is on the board until the user adds it.
+export type Breakdown = {
+  at: number
+  projectId: ProjectId
+  goal: string
+  threadId: string | null
+  problem: string | null
+  note: string
+  // Null while the planner works.
+  jobs: Array<PlannedJob> | null
+}

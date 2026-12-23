@@ -2,7 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { P1, T0, aHandIn, aJob, ended, queued, running } from './fixtures'
 import { markInterrupted, parseFactoryLimits, parseJobs } from './parse'
 
-vi.mock('@/lib/i18n', () => ({ activateLanguage: () => {}, translate: (text: unknown) => text }))
+vi.mock('@/lib/i18n', () => ({
+  activateLanguage: () => {},
+  translate: (text: unknown) => text
+}))
 
 const known = { projectIds: new Set<string>([P1]) }
 
@@ -13,8 +16,16 @@ describe('parseJobs', () => {
     const jobs = [
       queued('a', 1, {
         doneWhen: [{ id: 'c', text: 'It works' }],
-        quote: { label: 'issue #4', url: 'https://github.com/a/b/issues/4', text: 'It fails' },
-        source: { kind: 'issue', number: 4, url: 'https://github.com/a/b/issues/4' },
+        quote: {
+          label: 'issue #4',
+          url: 'https://github.com/a/b/issues/4',
+          text: 'It fails'
+        },
+        source: {
+          kind: 'issue',
+          number: 4,
+          url: 'https://github.com/a/b/issues/4'
+        },
         files: [{ path: '/p/a.ts', name: 'a.ts', isDir: false, size: 3 }],
         limits: { minutes: 180, tokens: null, costUsd: null },
         timeline: [{ at: T0, kind: 'created', text: null }]
@@ -25,7 +36,14 @@ describe('parseJobs', () => {
         without: ['a'],
         handIn: aHandIn(),
         work: { base: 'main', branch: 'job/b', path: '/wt/b' },
-        facts: { added: 1, removed: 2, files: 3, tokens: null, costUsd: 0.5, workedMs: 9 }
+        facts: {
+          added: 1,
+          removed: 2,
+          files: 3,
+          tokens: null,
+          costUsd: 0.5,
+          workedMs: 9
+        }
       })
     ]
     expect(parse(JSON.parse(JSON.stringify(jobs)))).toEqual(jobs)
@@ -70,7 +88,11 @@ describe('parseJobs', () => {
     ])
     expect(jobs.map((job) => job.id)).toEqual(['a', 'b', 'c'])
     expect(jobs[0]?.wave).toBe(1)
-    expect(jobs[2]).toMatchObject({ threadId: null, phase: { kind: 'pending' }, after: ['b'] })
+    expect(jobs[2]).toMatchObject({
+      threadId: null,
+      phase: { kind: 'pending' },
+      after: ['b']
+    })
   })
 
   it('opens a circle that was saved', () => {
@@ -79,8 +101,14 @@ describe('parseJobs', () => {
   })
 
   it('keeps the limits in range', () => {
-    expect(parseFactoryLimits({ total: 99, perProject: 0 })).toEqual({ total: 10, perProject: 1 })
-    expect(parseFactoryLimits({ total: 'many' })).toEqual({ total: 3, perProject: 2 })
+    expect(parseFactoryLimits({ total: 99, perProject: 0 })).toEqual({
+      total: 10,
+      perProject: 1
+    })
+    expect(parseFactoryLimits({ total: 'many' })).toEqual({
+      total: 3,
+      perProject: 2
+    })
   })
 })
 
@@ -90,7 +118,10 @@ describe('markInterrupted', () => {
   it('pauses what was working and counts it', () => {
     const jobs = [running('a'), running('b'), queued('c')]
     const marked = markInterrupted(jobs, new Set(['a']), [ended('a', 'stopped'), ended('b', 'stopped')], now)
-    expect(marked[0]).toMatchObject({ phase: { kind: 'paused', at: now, why: 'interrupted' }, interruptions: 1 })
+    expect(marked[0]).toMatchObject({
+      phase: { kind: 'paused', at: now, why: 'interrupted' },
+      interruptions: 1
+    })
     expect(marked[0]?.timeline.at(-1)?.kind).toBe('interrupted')
     expect(marked.slice(1)).toEqual(jobs.slice(1))
   })
@@ -100,7 +131,7 @@ describe('markInterrupted', () => {
     expect(markInterrupted([starting], new Set(), [], now)[0]?.phase).toMatchObject({ why: 'interrupted' })
     const handed = running('b', { handIn: aHandIn() })
     expect(markInterrupted([handed], new Set(['b']), [ended('b', 'stopped')], now)[0]).toMatchObject({
-      phase: { kind: 'handedIn' },
+      phase: { kind: 'running' },
       interruptions: 0
     })
   })

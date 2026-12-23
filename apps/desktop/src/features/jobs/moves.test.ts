@@ -3,7 +3,7 @@ import type { Thread } from '@/features/workspace/types'
 import { JOB_COLUMNS } from './constants'
 import { boardOf } from './engine'
 import type { JobsWorld } from './engine'
-import { T0, aHandIn, aJob, aWorld, atWork, ended, queued, running } from './fixtures'
+import { T0, aChange, aHandIn, aJob, aWorld, atWork, ended, queued, running } from './fixtures'
 import { planMove, reorder } from './moves'
 import type { Job } from './types'
 
@@ -43,7 +43,9 @@ describe('planMove', () => {
   })
 
   it('goes on with a paused or failed job in its own thread', () => {
-    const paused = running('a', { phase: { kind: 'paused', at: T0 + 20, why: 'user' } })
+    const paused = running('a', {
+      phase: { kind: 'paused', at: T0 + 20, why: 'user' }
+    })
     const moves = {
       pending: { kind: 'unqueue', keepsWork: true },
       waiting: none,
@@ -66,7 +68,11 @@ describe('planMove', () => {
   })
 
   it('opens finished work again or copies it', () => {
-    const done = running('a', { phase: { kind: 'handedIn', at: T0 }, handIn: aHandIn() })
+    const done = running('a', {
+      phase: { kind: 'handedIn', at: T0 },
+      handIn: aHandIn(),
+      change: aChange()
+    })
     expect(movesOf(done, [ended('a')])).toEqual({
       pending: { kind: 'copy', to: 'pending' },
       waiting: { kind: 'copy', to: 'waiting' },
@@ -74,19 +80,30 @@ describe('planMove', () => {
       done: none
     })
     expect(movesOf(done).implementing).toEqual({ kind: 'copy', to: 'waiting' })
-    const closed = aJob('a', { phase: { kind: 'finished', at: T0, how: 'notNeeded' } })
+    const closed = aJob('a', {
+      phase: { kind: 'finished', at: T0, how: 'notNeeded' }
+    })
     expect(movesOf(closed).implementing).toEqual(start)
   })
 
   it('starts nothing on an agent that is still stopping', () => {
-    const job = running('a', { phase: { kind: 'paused', at: T0 + 5, why: 'user' } })
+    const job = running('a', {
+      phase: { kind: 'paused', at: T0 + 5, why: 'user' }
+    })
     expect(movesOf(job, [atWork('a')], { now: T0 + 6 }).implementing).toEqual(none)
   })
 
   it('says what speaks against a start', () => {
     const limits = { total: 1, perProject: 1 }
-    const world = aWorld({ jobs: [running('a'), queued('b', 2)], threads: [atWork('a')], limits })
-    const move = planMove(queued('b', 2), 'implementing', { world, board: boardOf(world) })
+    const world = aWorld({
+      jobs: [running('a'), queued('b', 2)],
+      threads: [atWork('a')],
+      limits
+    })
+    const move = planMove(queued('b', 2), 'implementing', {
+      world,
+      board: boardOf(world)
+    })
     expect(move.kind === 'start' && move.warnings.map((warning) => warning.kind)).toEqual(['blocked', 'full'])
   })
 })

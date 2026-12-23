@@ -262,6 +262,8 @@ export type ThreadParent = {
 // A run is a thread a schedule started; an improve thread is the hidden one-off turn that proposes new instructions.
 export type ScheduleLink = { scheduleId: string; role: 'run' | 'improve' }
 
+export type ThreadHelper = { role: 'review' | 'plan'; jobId: string | null }
+
 // A bot's chat is hidden from the rail and tabs like a schedule run; a worker is a sub-thread of that chat and keeps
 // the channel and person its request came from (`requester` null is the owner).
 export type ThreadBot =
@@ -312,6 +314,8 @@ export type Thread = {
   // A fixed working folder that is neither a project nor a scratch folder (a schedule's folder).
   cwd?: string
   schedule?: ScheduleLink
+  // Reads for a job and can write nothing. It is in no list; the job opens it.
+  helper?: ThreadHelper
   // Missing on threads that never linked one.
   pullRequests?: Array<LinkedPullRequest>
   queue: Array<QueuedPrompt>

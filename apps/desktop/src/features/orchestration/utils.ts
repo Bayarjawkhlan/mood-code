@@ -17,6 +17,10 @@ import { isLook } from '@/features/bots/chats'
 import { findItem, linkWorker } from '@/features/bots/items'
 import { useBots } from '@/features/bots/store'
 import { pickBotProject } from '@/features/bots/views'
+import { READ_ONLY_AGENTS } from '@/features/jobs/constants'
+import { canBeReadOnly } from '@/features/jobs/helpers'
+import { useMemory } from '@/features/memory/store'
+import { accessSaved, memoryRequestFor } from '@/features/memory/utils'
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { isSignedIn, providerLabel } from '@/features/models/utils'
@@ -32,6 +36,7 @@ import {
   editHandoff,
   isRunning,
   notifyNeedsInput,
+  onRedeliver,
   onTurnEnd,
   onTurnStart,
   sendPrompt,
@@ -53,6 +58,7 @@ import type {
   ThreadParent,
   ThreadQuestionItem,
   ThreadReport,
+  ThreadResultItem,
   TurnStatus,
   WorksFor
 } from '@/features/workspace/types'
@@ -75,6 +81,16 @@ import type {
 } from '@/lib/ipc'
 import { answerOfApproval, recordAnswer, requestKey } from './answers'
 import {
+  CLOSED_ANSWER,
+  askRefusal,
+  askableIn,
+  pickAsked,
+  questionEndsAt,
+  questionPrompt,
+  questionsAsked,
+  unknownProject
+} from './ask'
+import {
   ANSWER_WAIT_MS,
   BLOCKED_DELAY_MS,
   CREATE_TIMEOUT_MS,
@@ -82,8 +98,10 @@ import {
   MAX_OPTIONS,
   MAX_PROJECT_THREADS,
   MAX_PROMPT_CHARS,
+  MAX_QUESTIONS,
   MAX_TITLE_CHARS,
-  MAX_WAIT_SECONDS
+  MAX_WAIT_SECONDS,
+  QUESTION_MINUTES
 } from './constants'
 import {
   closeQuestions,
@@ -139,6 +157,9 @@ const change = (threadId: string, update: (thread: Thread) => Thread) =>
 
 const changeItems = (threadId: string, update: (items: Array<ChatItem>) => Array<ChatItem>) =>
   change(threadId, (thread) => ({ ...thread, items: update(thread.items) }))
+
+const addNotice = (threadId: string, text: string) =>
+  changeItems(threadId, (items) => [...items, { id: newId(), kind: 'notice', tone: 'info', text }])
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
@@ -504,6 +525,214 @@ const failure = (error: unknown): ThreadToolReply => ({
   isError: true
 })
 
+const askableProjects = (caller: Thread) => {
+  const { disabledProjects, privateProjects } = useMemory.getState()
+  const bot = caller.bot && useBots.getState().bots.find((candidate) => candidate.id === caller.bot?.botId)
+  return askableIn(useWorkspace.getState().projects, {
+    closed: new Set([...disabledProjects, ...privateProjects]),
+    only: caller.bot ? new Set(bot?.projects.map(({ id }) => id)) : null
+  })
+}
+
+// The agent of the asking thread when it can be kept from writing, or else one that can, if the user allows others.
+const planQuestion = async (caller: Thread, turn: WorksFor) => {
+  const request = planRequest(caller, {}, 'shared', turn)
+  if (canBeReadOnly(request.parentKind)) {
+    const plan = await ipc.threadsPlan(request)
+    return plan.type === 'refused' ? refuse(plan.reason) : plan
+  }
+  let reason = ''
+  for (const hint of READ_ONLY_AGENTS) {
+    const plan = await ipc.threadsPlan({ ...request, hint })
+    if (plan.type !== 'refused') return plan
+    reason ||= plan.reason
+  }
+  return refuse(
+    `${providerLabel(request.parentKind)} cannot be kept from writing, so another agent has to answer. ${reason}`
+  )
+}
+
+// Projects that Rust found closed. It compares the folders on the disk, so only it sees a closed project inside one.
+const closedByRust = new Set<ProjectId>()
+
+const isClosedTo = (asker: Thread, projectId: ProjectId) =>
+  closedByRust.has(projectId) ||
+  !useMemory.getState().enabled ||
+  !askableProjects(asker).some(({ id, archived }) => id === projectId && archived !== true)
+
+// Goes up with every change of the switches or the projects.
+let accessChanges = 0
+
+const checkOpenTo = async (asker: Thread, projectId: ProjectId): Promise<boolean> => {
+  if (isClosedTo(asker, projectId) && !closedByRust.has(projectId)) return false
+  const project = useWorkspace.getState().projects.find((candidate) => candidate.id === projectId)
+  if (!project) return false
+  const before = accessChanges
+  const answer = (await accessSaved()) ? await ipc.memoryCheckAsked(project.path).catch(() => null) : null
+  // The answer may be from before a project was closed.
+  if (before !== accessChanges) return checkOpenTo(asker, projectId)
+  if (answer?.type === 'open') closedByRust.delete(projectId)
+  else closedByRust.add(projectId)
+  return !isClosedTo(asker, projectId)
+}
+
+const closedText = (title: string, threadId: string) => `Sub-thread "${title}" (${threadId}): ${CLOSED_ANSWER}`
+
+// Leaves out the answers on their way to a thread whose project closed since.
+const withholdAnswers = (askerId: string) => {
+  const asker = findThread(askerId)
+  const isHeld = (item: ChatItem): item is ThreadResultItem =>
+    item.kind === 'threadResult' &&
+    !item.delivered &&
+    item.asks !== undefined &&
+    asker !== undefined &&
+    isClosedTo(asker, item.asks.projectId)
+  if (!asker?.items.some(isHeld)) return
+  changeItems(askerId, (items) =>
+    items.map((item) => {
+      if (!isHeld(item)) return item
+      const { asks: _closed, ...result } = item
+      return { ...result, status: 'failed', text: closedText(item.title, item.threadId) }
+    })
+  )
+}
+
+const failQuestion = (thread: Thread, summary: string) => {
+  change(thread.id, (current) => ({ ...current, report: { status: 'failed', summary } }))
+  stopWithDescendants(thread.id, false)
+}
+
+const closeIfNeeded = async (sub: Thread, asker: Thread, projectId: ProjectId) => {
+  if (await checkOpenTo(asker, projectId)) return
+  withholdAnswers(asker.id)
+  const now = findThread(sub.id)
+  if (now && isActive(now) && !now.report) failQuestion(now, CLOSED_ANSWER)
+}
+
+// Runs when a switch of the memory or the list of projects changed.
+const recheckQuestions = () => {
+  accessChanges += 1
+  for (const sub of threadsNow()) {
+    const asker = sub.asks && sub.parent && findThread(sub.parent.threadId)
+    if (!sub.asks || !asker) continue
+    const isOnItsWay = asker.items.some(
+      (item) => item.kind === 'threadResult' && item.threadId === sub.id && !item.delivered && item.asks
+    )
+    if (isActive(sub) || isOnItsWay) void closeIfNeeded(sub, asker, sub.asks.projectId)
+  }
+}
+
+let questionTimer: ReturnType<typeof setTimeout> | undefined
+
+const stopSlowQuestions = () => {
+  const now = Date.now()
+  let next = Infinity
+  for (const thread of threadsNow()) {
+    const endsAt = questionEndsAt(thread)
+    if (endsAt === null) continue
+    if (endsAt > now) {
+      next = Math.min(next, endsAt)
+      continue
+    }
+    const { title } = thread
+    const minutes = QUESTION_MINUTES
+    const line = t`Stopped “${title}”, because a question to another project may take ${minutes} minutes at most`
+    addNotice(thread.id, line)
+    if (thread.parent) addNotice(thread.parent.threadId, line)
+    failQuestion(
+      thread,
+      `This question took longer than ${minutes} minutes, so it was stopped. Go on with what you know, or ask for something smaller.`
+    )
+  }
+  clearTimeout(questionTimer)
+  if (Number.isFinite(next)) questionTimer = setTimeout(stopSlowQuestions, next - now + 50)
+}
+
+// Thread → the count its owner was already told about.
+const toldLimits = new Map<string, number>()
+
+const refuseOverLimit = (caller: Thread) => {
+  const { count, since } = questionsAsked(caller, threadsNow())
+  if (count < MAX_QUESTIONS) return
+  if (toldLimits.get(caller.id) !== since) {
+    toldLimits.set(caller.id, since)
+    const most = MAX_QUESTIONS
+    addNotice(caller.id, t`The agents asked other projects ${most} questions for this prompt, which is the limit`)
+  }
+  refuse(
+    `One prompt of the user may lead to ${MAX_QUESTIONS} questions to other projects, and they are used up. Go on with what you know, or tell the user what is missing.`
+  )
+}
+
+const spawnQuestion = async (caller: Thread, args: Json) => {
+  const question = textArg(args, 'project_ask', 'question')
+  const wanted = textArg(args, 'project_ask', 'project')
+  const denied = askRefusal(caller, threadsNow())
+  if (denied !== null) return refuse(denied)
+  if (memoryRequestFor(caller) === null)
+    return refuse('Memory is off in this thread, so it cannot ask other projects. Go on without it.')
+  refuseOverLimit(caller)
+  const projects = askableProjects(caller)
+  const folders = await ipc.memoryProjectFolders(projects.map(({ path }) => path))
+  const picked = pickAsked(projects, folders, wanted)
+  if ('refusal' in picked) return refuse(picked.refusal)
+  const { project } = picked
+  if (project.id === caller.projectId)
+    return refuse(`This thread already works in ${project.name}. Read its files yourself.`)
+  if (!(await accessSaved())) return refuse('Mood Code could not check that project just now. Try again in a moment.')
+  const asked = await ipc.memoryCheckAsked(project.path)
+  if (asked.type === 'unknown') return refuse(unknownProject(wanted))
+  if (asked.type === 'refused') return refuse(`${asked.reason}.`)
+  closedByRust.delete(project.id)
+  const turn = worksFor(caller)
+  const plan = await planQuestion(caller, turn)
+  const id = newId()
+  const scratchPath = await ipc.scratchDir(id)
+  if (!findThread(caller.id)) return refuse('This thread was deleted.')
+  // Others may have been asked, and the project closed, since the checks above.
+  refuseOverLimit(caller)
+  if (isClosedTo(caller, project.id)) return refuse(unknownProject(wanted))
+  const thread = newThread({
+    id,
+    projectId: null,
+    scratchPath,
+    title: titleOf(titleFromPrompt(question)),
+    agent: plan.kind,
+    choice: {
+      instanceId: plan.instanceId,
+      model: null,
+      effort: null,
+      fast: false,
+      ultracode: false,
+      access: 'supervised'
+    },
+    extraDirs: [project.path],
+    asks: { projectId: project.id },
+    queue: [
+      {
+        id: newId(),
+        text: questionPrompt({ caller, project, folder: folders[project.path], question }),
+        images: [],
+        from: { kind: 'task', threadId: caller.id, title: caller.title },
+        ...turn
+      }
+    ],
+    parent: { threadId: caller.id, depth: plan.depth, workspace: 'shared', reason: plan.reason, waiting: true }
+  })
+  useWorkspace.getState().addThread(thread)
+  takeNextSteps()
+  return findThread(id) ?? thread
+}
+
+const askProject = (caller: Thread, args: Json) =>
+  creating.run(createKey(caller.id, args), false, Date.now(), async () => {
+    try {
+      return ok(`Created sub-thread ${createdText(await spawnQuestion(caller, args))}`)
+    } catch (error) {
+      return failure(error)
+    }
+  })
+
 // A trigger's worker: a sub-thread of the bot's chat, as if the chat had called thread_create. Throws the refusal text.
 export const startBotWorker = async (
   chat: Thread,
@@ -513,9 +742,15 @@ export const startBotWorker = async (
 
 const neverStarted = (thread: Thread) => thread.turnStartedAt === null && thread.items.length === 0
 
-const sendToThread = (caller: Thread, args: Json) => {
-  const target = reachable(caller, textArg(args, 'thread_send', 'threadId'))
+const sendToThread = async (caller: Thread, args: Json) => {
+  const { id } = reachable(caller, textArg(args, 'thread_send', 'threadId'))
   const message = textArg(args, 'thread_send', 'message')
+  const { asks } = findThread(id) ?? {}
+  if (asks) {
+    if (!(await checkOpenTo(caller, asks.projectId))) return refuse(CLOSED_ANSWER)
+    refuseOverLimit(caller)
+  }
+  const target = reachable(caller, id)
   const prompt: Prompt = {
     text: `[Message from thread "${caller.title}" (${caller.id})]\n\n${message}`,
     images: [],
@@ -593,7 +828,9 @@ const markResultsSent = (parentId: string, threadIds: ReadonlySet<string>) =>
   changeItems(parentId, (items) => markSent(items, new Set(resultIdsOf(items, threadIds)), Date.now()))
 
 const readThread = async (caller: Thread, args: Json) => {
-  const target = readable(caller, textArg(args, 'thread_read', 'threadId'))
+  const { id, asks } = readable(caller, textArg(args, 'thread_read', 'threadId'))
+  if (asks && !(await checkOpenTo(caller, asks.projectId))) return refuse(CLOSED_ANSWER)
+  const target = readable(caller, id)
   const isSub = target.parent?.threadId === caller.id
   if (isSub) markResultsSent(caller.id, new Set([target.id]))
   const messages = lastMessages(target.items, readCount(args.messages))
@@ -704,6 +941,10 @@ const waitForThreads = async (caller: Thread, args: Json) => {
     const thread = findThread(id)
     if (!thread) {
       parts.push(`Sub-thread ${id} was deleted.`)
+      continue
+    }
+    if (thread.asks && !(await checkOpenTo(caller, thread.asks.projectId))) {
+      parts.push(`${lineOf(thread, 'sub-thread')}\n${CLOSED_ANSWER}`)
       continue
     }
     const reply = finalReply(thread.items)
@@ -1073,6 +1314,7 @@ const handleCall = async ({ callId, threadId, tool, args }: ThreadToolCall) => {
     if (threadId === CHECK_THREAD) return ok('Mood Code is ready.')
     const caller = findThread(threadId) ?? refuse('This thread was deleted.')
     // Its CLI is offered only its own tool; this holds even when it finds another way to call one.
+    if (caller.asks) return refuse('This thread only reads.')
     if (caller.helper && tool !== HELPER_TOOLS[caller.helper.role]) return refuse('This thread only reads.')
     if (isLook(caller) && tool !== 'bot_item_list' && tool !== 'bot_suggest')
       return refuse(`Looking around is read-only, so ${tool} is not available.`)
@@ -1099,6 +1341,8 @@ const handleCall = async ({ callId, threadId, tool, args }: ThreadToolCall) => {
         return approveRequest(caller, parsed)
       case 'thread_handoff':
         return handOff(caller, parsed)
+      case 'project_ask':
+        return askProject(caller, parsed)
       case 'bot_trigger_create':
       case 'bot_trigger_update':
       case 'bot_trigger_delete':
@@ -1129,7 +1373,7 @@ const handleCall = async ({ callId, threadId, tool, args }: ThreadToolCall) => {
     console.error('Thread tool reply failed', error)
     return false
   })
-  if (tool === 'thread_create') creating.settle(createKey(threadId, parsed), wasSeen)
+  if (tool === 'thread_create' || tool === 'project_ask') creating.settle(createKey(threadId, parsed), wasSeen)
 }
 
 // What each running turn carries, to hold it again if its agent never read the prompt.
@@ -1193,6 +1437,7 @@ const take = (parentId: string, waiting: ReadonlyArray<Waiting>) => {
 }
 
 const takePending = (parentId: string, turn: WorksFor) => {
+  withholdAnswers(parentId)
   const parent = findThread(parentId)
   return parent
     ? take(
@@ -1205,6 +1450,7 @@ const takePending = (parentId: string, turn: WorksFor) => {
 // Starts a turn with what waits for this parent, when it is idle and may be woken. The turn works for the first
 // sender, and what comes from anyone else gets the turn after it.
 const deliverPending = (parentId: string) => {
+  withholdAnswers(parentId)
   const parent = findThread(parentId)
   if (!parent || isRunning(parent) || parent.wakeOnResults === false || parent.archivedAt !== null) return
   const [first] = waitingFor(parent)
@@ -1237,6 +1483,7 @@ export const useHeldReports = (threadId: string) =>
   useWorkspace(useShallow((state) => heldReportsOf(state.threads, threadId)))
 
 export const runHeldReports = (threadId: string) => {
+  withholdAnswers(threadId)
   const parent = findThread(threadId)
   const first = parent && !isRunning(parent) ? heldReport(waitingFor(parent)) : null
   if (parent && first) deliverGroup(parent, first)
@@ -1255,6 +1502,7 @@ const addResult = (sub: Thread, parentId: string, text: string, status: ReportSt
       status,
       at: now,
       delivered: isDelivered,
+      ...(sub.asks && { asks: sub.asks }),
       ...(isDelivered && { deliveredAt: now })
     }
   ])
@@ -1277,8 +1525,12 @@ const postResult = async (sub: Thread, status: TurnStatus, awaited: boolean, cut
     // Starting Mood Code must not start agents, so what quitting cut off waits for the parent's next turn.
     wake: parent.wakeOnResults !== false && !awaited && quiet === undefined && !cutOff
   })
-  addResult(sub, parent.id, post.text, post.status, awaited || quiet === 'knows')
-  if (post.wake === 'now') deliverPending(parent.id)
+  const isDelivered = awaited || quiet === 'knows'
+  // Last, so a project that closed while the lines above waited counts too.
+  if (sub.asks && !(await checkOpenTo(parent, sub.asks.projectId)))
+    addResult(sub, parent.id, closedText(sub.title, sub.id), 'failed', isDelivered)
+  else addResult(sub, parent.id, post.text, post.status, isDelivered)
+  if (post.wake === 'now' || (sub.asks && post.wake === 'afterTurn')) deliverPending(parent.id)
 }
 
 const tellParent = (sub: Thread, what: string, status: ReportStatus, mayWake: boolean) => {
@@ -1398,6 +1650,7 @@ const scheduleSteps = () => {
   queueMicrotask(() => {
     isSchedulingSteps = false
     takeNextSteps()
+    stopSlowQuestions()
     refreshAutoClose()
   })
 }
@@ -1519,6 +1772,7 @@ const postCutOff = () => {
 
 export const watchOrchestration = () => {
   onTurnEnd(handleTurnEnd)
+  onRedeliver(deliverPending)
   onTurnStart((threadId, prompt, turn) => {
     if (withPending([''], prompt) === null) return null
     return withPending(takePending(threadId, turn), prompt)
@@ -1537,6 +1791,7 @@ export const watchOrchestration = () => {
         }
         scheduleSteps()
       }
+      if (state.projects !== previous.projects) recheckQuestions()
       if (state.viewingThreadId !== previous.viewingThreadId) refreshAutoClose()
     }),
     useSettings.subscribe((state, previous) => {
@@ -1545,6 +1800,13 @@ export const watchOrchestration = () => {
       if (state.coordinatorsApprove && !previous.coordinatorsApprove) {
         handleApprovals(useApprovals.getState().byThread, {})
       }
+    }),
+    useMemory.subscribe((state, previous) => {
+      const isSame =
+        state.enabled === previous.enabled &&
+        state.disabledProjects === previous.disabledProjects &&
+        state.privateProjects === previous.privateProjects
+      if (!isSame) recheckQuestions()
     }),
     useSplits.subscribe(refreshAutoClose),
     useApprovals.subscribe((state, previous) => handleApprovals(state.byThread, previous.byThread)),
@@ -1557,6 +1819,7 @@ export const watchOrchestration = () => {
     for (const unsubscribe of unsubscribes) unsubscribe()
     clearTimeout(recheckTimer)
     clearTimeout(closeTimer)
+    clearTimeout(questionTimer)
   }
 }
 

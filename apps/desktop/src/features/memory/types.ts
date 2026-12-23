@@ -13,8 +13,14 @@ export type MemorySettings = {
   // Empty is the curator's cheap default.
   curatorModel: string
   disabledProjects: Array<ProjectId>
+  // Projects whose memory no other project may read or ask about.
+  privateProjects: Array<ProjectId>
+  // Where the projects of both lists really are, removed ones too: one added again has a new id.
+  closedPaths: Record<ProjectId, string>
   // When the curator last looked at each thread, so it runs once per idle period.
   checkedAt: Record<string, number>
+  // Projects whose first soul was written, already there or tried, so one the owner deletes does not come back.
+  soulsDrafted: Array<ProjectId>
   // When the Memory page was last opened; agents' changes after it get a dot.
   pageSeenAt: number
   view: MemoryView
@@ -77,9 +83,11 @@ export type GraphNode = {
   folder: FolderId
   updatedAt: number
   weight: number
+  isSoul?: true
 }
 
-export type GraphEdge = { from: string; to: string; kind: 'link' | 'related' }
+// `part` is no line in any file: the note only belongs to the project of that soul.
+export type GraphEdge = { from: string; to: string; kind: 'link' | 'related' | 'part' }
 
 export type VisibleGraph = { nodes: Array<GraphNode>; edges: Array<GraphEdge> }
 
@@ -95,4 +103,4 @@ export type GraphView = Point & { zoom: number }
 export type Box = { left: number; top: number; width: number; height: number }
 
 // A title goes under its dot, or at `topAbove` when something is in the way.
-export type LabelBox = Box & { id: string; topAbove: number; priority: number; always: boolean }
+export type LabelBox = Box & { id: string; topAbove: number; priority: number; always: boolean; isOverNotes?: boolean }

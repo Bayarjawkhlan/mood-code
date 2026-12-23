@@ -246,7 +246,7 @@ const ThreadTab = ({ threadId, isActive, isInSplit, splitCount }: ThreadTabProps
   const navigate = useNavigate()
 
   const thread = useWorkspace((state) => state.threads.find((item) => item.id === threadId))
-  const projectId = thread?.projectId ?? null
+  const projectId = thread?.asks?.projectId ?? thread?.projectId ?? null
   const project = useWorkspace((state) => state.projects.find((item) => item.id === projectId) ?? null)
   const needsApproval = useNeedsApproval(threadId)
   const needsInput = useNeedsInput(threadId)

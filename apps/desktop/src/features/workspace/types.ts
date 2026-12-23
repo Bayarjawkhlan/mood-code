@@ -101,7 +101,8 @@ export type PromptRequest = {
 // Another thread's agent wrote the prompt: a sub-thread's task, a message between threads, or a hand-off.
 export type PromptSender = { kind: 'task' | 'message' | 'handoff'; threadId: string; title: string }
 
-type PromptBody = { text: string; images: Array<PromptImage>; from?: PromptSender }
+// `typed`: the owner sent it. Missing on what Mood Code itself writes, which can work for the owner too.
+type PromptBody = { text: string; images: Array<PromptImage>; from?: PromptSender; typed?: true }
 
 // Who a turn works for: the owner, or a request with the most access it gives. Every turn that starts says it, so one
 // that cannot tell gets the lowest access instead of the owner's.
@@ -204,6 +205,8 @@ export type ThreadResultItem = {
   at?: number
   delivered: boolean
   deliveredAt?: number
+  // The project whose question this answers. Gone once the answer was left out because that project closed.
+  asks?: Thread['asks']
 }
 
 export type ThreadAnswer = { text: string; by: 'user' | 'agent' }
@@ -342,6 +345,8 @@ export type Thread = {
   schedule?: ScheduleLink
   // Reads for a job and can write nothing. It is in no list; the job opens it.
   helper?: ThreadHelper
+  // Answers its parent thread's question about this project, and can only read there. Its own project stays null.
+  asks?: { projectId: ProjectId }
   // Missing on threads that never linked one.
   pullRequests?: Array<LinkedPullRequest>
   queue: Array<QueuedPrompt>

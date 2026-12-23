@@ -505,17 +505,42 @@ Chromium runtimes. One Tauri app cuts that memory.
   Properties from its front matter and the body rendered like chat Markdown, with `[[links]]` that open notes; Edit
   shows title and label fields over a CodeMirror source editor (Done, Esc or the Save key saves). New note, Move to,
   Reveal in Finder and Delete (to the Trash, with Undo) keep every index line in sync, and the secret check refuses
-  key-like text. A note created or edited there carries `by: user` in its front matter ("Written by you"): the
+  key-like text and addresses with a login (`postgres://name:password@…`). A note created or edited there carries `by: user` in its front matter ("Written by you"): the
   curator never updates, merges or prunes it and its prompt says which notes are the user's. The header switches
   between Notes and **Graph** (spec `desktop/0089`): every note is a dot in its folder's colour, sized by its lines;
   links are solid lines, related notes (a rare shared tag, one naming the other's title, or shared uncommon words) are
-  fainter and dashed, at most four per note. Pan, zoom at the pointer, drag a dot, hover to light its neighbours, click
+  fainter and dashed, at most four per note. A project's soul is a larger dot with the project's picture and its
+  name, its notes hang on it, and a bot's soul links to the souls of the projects it works in. Pan, zoom at the pointer, drag a dot, hover to light its neighbours, click
   to open the note beside the graph, right-click for its menu, or use Tab, the arrows and Enter. Its settings filter by
   words, `#tag` and folder, show tags, missing notes and index files, and set sizes and forces. Dots keep their places
   between visits and a new note grows in without moving the rest. Under an open note: a note graph (1 to 3 steps),
   Linked from with the line around each link, and Related with its reason and a Link button. Typing `[[` completes note
   titles, and renaming or moving a note updates the links to it, with Undo. Agents pass `related` when they save a
   note, get likely related notes back, and add links with `memory_link`.
+- **Project soul** (spec `_root/0093`): one file per local project in the memory vault, `<project>/SOUL.md`, that
+  says what the project is: What it is, Who it is for, Built with, Main parts, Rules that hold, Where it stands, Uses and
+  is used by, and **From you**, which no agent changes. The curator's model drafts it once after the project's first
+  finished thread, or with **Write it** on the Memory page and the project's settings page. An agent updates the parts
+  with `project_soul_update` in the turn that changed the core of the project; the curator does it when the agent forgot,
+  at most once per thread. Each change shows in the thread and in Recent changes with Undo. Two updates merge by part, and
+  a part that changed since the agent read it is refused with its new text. Agents' parts hold at most 60 lines and 4,000
+  characters. Memory off, a project's memory off and remote projects: no soul is written.
+- **From one project to the others** (spec `_root/0093`): the Memory block lists up to 12 other local projects, one line
+  each, those linked to this one first, then the last used; `memory_read` opens a whole soul. `project_ask` starts a
+  sub-thread that answers one question about another project. Its agent can only read, in that project's folder and notes;
+  it starts nothing and asks nobody else. It uses the sub-thread limits, shows under the asking thread with the project's
+  picture, and its answer comes back like any sub-thread's. Refused for archived and remote projects, a folder that is
+  gone, automations, and work for people other than the owner; a bot asks only its own projects. Settings → Projects →
+  Memory: **Other projects can read it** (on). Off: other projects do not see it listed, find its notes or ask it, and
+  refusals sound as if it did not exist. Its own threads then save to its own notes only, never to About me or Notes, and
+  the curator does the same. A bot that works in such a project saves nothing in a shared one either. A project whose
+  folder or Git history also holds such a project cannot be asked; its settings row says which one, also when the app no
+  longer lists it. The choice belongs to the folder, so it stays when the project is removed and added again. Closing, archiving
+  or removing a project stops the threads that answer about it and leaves out answers not yet delivered. One prompt the
+  owner typed may lead to 10 questions over all its sub-threads, and one question may take 10 minutes; a line in the thread says
+  when a limit was hit. What another project's notes say reaches an agent marked as data. OpenCode shares one tool server
+  between threads, so while a project is private no OpenCode thread saves anything, which its settings row says when
+  OpenCode is on. A bot on OpenCode and a thread whose memory is off get no memory tools.
 - **Plugins** (spec `desktop/0057`): the Plugins page lists one language plugin per language and the icon themes as
   cards (logo, what it includes, size, Install or Installed ✓ with ⋯ Details / Remove…, Update with its size), with
   All / Installed (n) / Not installed tabs, search, the Languages / Icon themes / Custom chips and a "Suggested for

@@ -297,6 +297,13 @@ by label in index files; threads get the labels and read whole notes only when n
 lists what agents changed lately. A note the user created or edited there is the user's, and the **memory curator**
 leaves it alone.
 
+**Project soul** (or just **soul**): the file `<project>/SOUL.md` in the **memory vault** that says what a project is, for
+somebody who does not have it open. It has parts; agents keep them true when the core of the project changes, and the part
+**From you** belongs to the user. A bot has a soul too, which says who the bot is. Avoid: project memory, summary, overview.
+
+**Question to a project**: a **sub-thread** that an agent in one project starts to learn something about another. It can only
+read there, and wears that project's picture. Avoid: cross-project query, consult.
+
 **Memory graph**: the **memory vault** drawn as dots (notes) and lines on the **Memory page**. The **note graph** is the
 same for one open note and the notes near it. Avoid: graph view, knowledge graph, mind map.
 

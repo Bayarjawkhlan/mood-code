@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Project } from '@/features/workspace/types'
 import type { MemoryNote } from '@/lib/ipc'
-import { buildTree, changedPaths, isNotePath, remarkWikiLinks, withBotName } from './tree'
+import { buildTree, changedPaths, isNotePath, remarkWikiLinks, soulFolder, soulLines, withOwnerName } from './tree'
 import type { VaultView } from './types'
 
 const note = (path: string, title: string, body = ''): MemoryNote => ({
@@ -46,9 +46,33 @@ describe('buildTree', () => {
   })
 })
 
-describe('withBotName', () => {
+describe('souls', () => {
+  it('knows a project’s soul from a bot’s and from other notes', () => {
+    expect(soulFolder('mood-code/SOUL')).toBe('mood-code')
+    expect(['bots/SOUL', 'bots/zuzu/SOUL', 'me/SOUL', 'app/notes/SOUL', 'app/soul'].map(soulFolder)).toEqual(
+      Array(5).fill(null)
+    )
+  })
+
+  it('puts the soul first in its folder', () => {
+    const notes = [...vault.notes, note('alpha/SOUL', 'Zebra')]
+    const alpha = buildTree({ ...vault, notes }, '').find((folder) => folder.id === 'alpha')
+    expect(alpha?.notes.map((entry) => entry.path)).toEqual(['alpha/SOUL', 'alpha/notes/2026-12-02-tabs'])
+  })
+
+  it('shows the text of the first part only', () => {
+    expect(soulLines('## What it is\n\nA shop.\nFor Teka.\n\n## From you\n\nMine.')).toEqual(['A shop.', 'For Teka.'])
+    expect(soulLines('')).toEqual([])
+  })
+})
+
+describe('withOwnerName', () => {
+  const owners = { bots: { zuzu: 'Zuzuula' }, projects: { 'mood-code': 'Mood Code' } }
   const named = (path: string, title: string, label = title) => {
-    const shown = withBotName({ path, title, label }, { zuzu: 'Zuzuula' }, (name) => `${name}’s memory`)
+    const shown = withOwnerName({ path, title, label }, owners, {
+      memoryOf: (name) => `${name}’s memory`,
+      soulOf: (name) => `${name}’s soul`
+    })
     return [shown.title, shown.label]
   }
 
@@ -62,6 +86,11 @@ describe('withBotName', () => {
     expect(named('bots/moss/MEMORY', 'Memory')).toEqual(['moss’s memory', 'moss/MEMORY.md'])
     expect(named('bots/moss/SOUL', 'Moss')).toEqual(['Moss', 'moss/SOUL.md'])
     expect(named('bots/zuzu/MEMORY', 'Memory', 'Refund rules')).toEqual(['Zuzuula’s memory', 'Refund rules'])
+  })
+
+  it('says whose soul a project file is, with the file under it', () => {
+    expect(named('mood-code/SOUL', 'Old name', 'An editor')).toEqual(['Mood Code’s soul', 'mood-code/SOUL.md'])
+    expect(named('gone/SOUL', 'Gone app')).toEqual(['Gone app’s soul', 'gone/SOUL.md'])
   })
 
   it('leaves other notes alone', () => {

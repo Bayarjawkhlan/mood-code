@@ -16,7 +16,7 @@ import type { MemoryNote } from '@/lib/ipc'
 import { Maximize2Icon, Minimize2Icon, PencilIcon, UserPenIcon, XIcon } from 'lucide-react'
 import { PROPERTY_LABELS } from '../constants'
 import { useMemory } from '../store'
-import { MEMORY_LINK, isNotePath, remarkWikiLinks } from '../tree'
+import { MEMORY_LINK, isNotePath, remarkWikiLinks, soulFolder } from '../tree'
 import type { FolderOption, VaultView } from '../types'
 import { editMemoryNote, focusGraph, folderName, followLink } from '../utils'
 import { NoteLinks } from './note-links'
@@ -136,6 +136,11 @@ export const NoteView = ({ note, vault, folders, isBesideGraph, isFromGraph }: N
             <h1 className='text-xl font-semibold break-words select-text'>{note.title}</h1>
             {note.label !== note.title ? (
               <p className='text-[13px] text-muted-foreground select-text'>{note.label}</p>
+            ) : null}
+            {soulFolder(note.path) !== null ? (
+              <p className='mt-1 text-[13px] text-muted-foreground'>
+                <Trans>Agents keep these parts up to date. “From you” is yours: no agent changes it.</Trans>
+              </p>
             ) : null}
             {note.byUser ? (
               <Badge variant='secondary' className='mt-1 w-fit'>

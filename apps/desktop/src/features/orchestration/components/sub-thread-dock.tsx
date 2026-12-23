@@ -12,6 +12,7 @@ import { accountLabel } from '@/features/threads/fallback'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import type { PendingApproval, PendingQuestion } from '@/features/threads/types'
 import { answerApproval, answerQuestion, openThreadById, threadChoice } from '@/features/threads/utils'
+import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ThreadQuestionItem } from '@/features/workspace/types'
 import { formatDuration } from '@/features/workspace/utils'
@@ -136,6 +137,7 @@ const SubThreadRow = ({ parentId, row, now, approval, input, question }: SubThre
     store.instances.find((candidate) => candidate.id === threadChoice(thread).instanceId)
   )
   const closesAt = useAutoClose((store) => store.closesAt[thread.id])
+  const asked = useWorkspace((store) => store.projects.find((project) => project.id === thread.asks?.projectId))
 
   const account = instance
     ? accountLabel(instance.displayName, providerLabel(instance.kind))
@@ -146,13 +148,14 @@ const SubThreadRow = ({ parentId, row, now, approval, input, question }: SubThre
     <li aria-label={title} className='flex flex-col gap-2 px-2.5 py-2'>
       <div className='flex min-w-0 items-center gap-2'>
         <StatusRing state={RINGS[group]} />
-        <AgentLogo agent={thread.agent} icon={instance?.icon} />
+        {asked ? <ProjectAvatar project={asked} /> : <AgentLogo agent={thread.agent} icon={instance?.icon} />}
         <span className='flex min-w-0 flex-1 flex-col'>
           <span className='flex min-w-0 items-center gap-1.5'>
             <span className='truncate font-medium'>{title}</span>
             <UnmergedFlag files={thread.parent?.unmerged} />
           </span>
           <span className='truncate text-xs text-muted-foreground'>
+            {asked ? `${asked.name} · ` : null}
             {stateLabel(state)} · {account}
           </span>
         </span>

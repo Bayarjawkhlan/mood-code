@@ -3,6 +3,7 @@ import type { MemoryGraph, MemoryGraphNote } from '@/lib/ipc'
 import { GRAPH_DEFAULTS, GRAPH_RANGES } from './constants'
 import {
   around,
+  botSoulLinks,
   chooseLabels,
   contrast,
   dotRadius,
@@ -15,6 +16,7 @@ import {
   parseGraphPositions,
   parseGraphSettings,
   readableOn,
+  soulRadius,
   startPositions,
   stepTo,
   toScreen,
@@ -86,6 +88,69 @@ describe('visibleGraph', () => {
     expect(weight('me/a')).toBe(1)
     expect(weight('me/b')).toBeGreaterThan(1)
     expect(weight('me/b')).toBeLessThan(2)
+  })
+})
+
+describe('souls in the graph', () => {
+  const souls: MemoryGraph = {
+    notes: [
+      note('app/SOUL'),
+      note('app/a'),
+      note('app/b'),
+      note('app/c'),
+      note('app/index', { isIndex: true }),
+      note('site/SOUL'),
+      note('bots/ada/SOUL'),
+      note('me/style')
+    ],
+    lines: [
+      { from: 'app/SOUL', to: 'site/SOUL', kind: 'link' },
+      { from: 'app/a', to: 'app/SOUL', kind: 'link' },
+      { from: 'app/SOUL', to: 'app/b', kind: 'related', reason: { type: 'tags', tags: ['x'] } }
+    ],
+    missing: []
+  }
+  const see = (patch: Partial<GraphSettings> = {}, links: Parameters<typeof visibleGraph>[3] = []) =>
+    visibleGraph(souls, { ...GRAPH_DEFAULTS, ...patch }, null, links)
+  const parts = (shown: VisibleGraph) => shown.edges.filter((edge) => edge.kind === 'part')
+
+  it('marks the souls of projects and hangs only their loose notes on them', () => {
+    expect(see().nodes.flatMap((node) => (node.isSoul ? [node.id] : []))).toEqual(['app/SOUL', 'site/SOUL'])
+    expect(parts(see({ indexes: true }))).toEqual([{ from: 'app/c', to: 'app/SOUL', kind: 'part' }])
+    expect(parts(see({ related: false })).map((edge) => edge.from)).toEqual(['app/b', 'app/c'])
+  })
+
+  it('keeps a soul without lines, and a hanging note still counts as a lone one', () => {
+    const only = { ...souls, lines: [] }
+    const shown = visibleGraph(only, { ...GRAPH_DEFAULTS, orphans: false }, null)
+    expect(ids(shown)).toEqual(['app/SOUL', 'site/SOUL'])
+    expect(visibleGraph(only, GRAPH_DEFAULTS, null).nodes.every((node) => node.weight === 0)).toBe(true)
+  })
+
+  it("links a bot's soul to the souls of its projects once, and to nothing that is not there", () => {
+    const links = botSoulLinks(
+      [
+        { handle: 'ada', projects: [{ id: '1' }, { id: '2' }, { id: 'gone' }] },
+        { handle: 'no-soul', projects: [{ id: '1' }] }
+      ],
+      { app: { id: '1' }, empty: { id: '2' } }
+    )
+    expect(links).toHaveLength(3)
+    const fromBots = (shown: VisibleGraph) => shown.edges.filter((edge) => edge.from.startsWith('bots/'))
+    expect(fromBots(see({}, links))).toEqual([{ from: 'bots/ada/SOUL', to: 'app/SOUL', kind: 'link' }])
+    const line = { from: 'app/SOUL', to: 'bots/ada/SOUL', kind: 'link' } as const
+    const known = visibleGraph({ ...souls, lines: [line] }, GRAPH_DEFAULTS, null, links)
+    expect(fromBots(known)).toEqual([])
+  })
+
+  it('does not reach the other notes of a project through its soul', () => {
+    expect(ids(around(see(), 'app/c', 3))).toEqual(['app/SOUL', 'app/a', 'app/b', 'app/c', 'site/SOUL'])
+    expect(ids(around(see(), 'app/a', 3))).not.toContain('app/c')
+    expect(ids(around(see(), 'app/SOUL', 1))).toContain('app/c')
+  })
+
+  it('draws a soul larger than the busiest note at any zoom', () => {
+    for (const zoom of [0.05, 0.3, 1, 6]) expect(soulRadius(1, zoom)).toBeGreaterThan(dotRadius(10_000, 1, zoom))
   })
 })
 
@@ -243,6 +308,14 @@ describe('chooseLabels', () => {
     const dot = { left: 40, top: 4, width: 8, height: 8 }
     expect([...chooseLabels([box('a', 0), box('b', 60)], [dot]).keys()]).toEqual(['b'])
     expect([...chooseLabels([box('a', 0, { always: true })], [dot]).keys()]).toEqual(['a'])
+  })
+
+  it("lets a soul's title cover notes, but no other soul and no other title", () => {
+    const dot = { left: 40, top: 4, width: 8, height: 8 }
+    const soul = box('soul', 0, { isOverNotes: true })
+    expect(chooseLabels([soul], [{ ...dot, isNote: true }]).size).toBe(1)
+    expect(chooseLabels([soul], [{ ...dot, isNote: false }]).size).toBe(0)
+    expect([...chooseLabels([soul, box('b', 10, { priority: 9, isOverNotes: true })]).keys()]).toEqual(['b'])
   })
 
   it('does not change with the order or a shift of all boxes', () => {

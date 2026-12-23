@@ -386,6 +386,7 @@ type ThreadToolName =
   | 'thread_stop'
   | 'thread_approve'
   | 'thread_handoff'
+  | 'project_ask'
   | BotToolName
   | AutomationToolName
   | JobToolName
@@ -954,6 +955,8 @@ export type OpenSessionRequest = {
   threads: boolean
   // Set on a job's reviewer or planner: Rust opens it with no way to write and one tool to answer with.
   helper?: 'review' | 'plan'
+  // Set on a thread that answers a question about this project: Rust lets it read there and nowhere else.
+  asks?: MemoryProject
   // Set on a bot's chat and its workers; Rust puts the bot's soul and memory in front of the prompts.
   bot?: BotRequest
   // Whether the next turn works for someone else, so the agent starts with its limits.
@@ -1191,6 +1194,8 @@ export type MemoryUndo = {
   index: string
   lineBefore: string | null
   lineAfter: string | null
+  // A mark of the note as this change left it; undo refuses a note that reads differently by now.
+  left?: string
   // A rename or move: the note's new path and the notes whose links followed it.
   renamed?: {
     to: string
@@ -1265,7 +1270,27 @@ export type CurateRequest = {
   account: AccountRef
   model: string | null
   project: MemoryProject | null
+  // The folders of the projects a bot's thread works in; its own project is none of them.
+  worksIn: Array<string>
+  // Null for a project on another computer, whose soul this one leaves alone.
+  folder: string | null
   transcript: string
+}
+export type MemoryAccess = {
+  enabled: boolean
+  // Every local project, the last used first.
+  projects: Array<MemoryProject & { on: boolean; shared: boolean; archived: boolean }>
+}
+// The real paths of the projects that are private or off, removed ones too.
+export type ClosedFolders = { private: Array<string>; off: Array<string> }
+export type AskedProject = { type: 'open' } | { type: 'unknown' } | { type: 'refused'; reason: string }
+export type SoulDraftRequest = {
+  threadId: string | null
+  account: AccountRef
+  model: string | null
+  project: MemoryProject
+  // The answer is null when there is a soul already.
+  isFirst: boolean
 }
 
 export type CatalogModel = {
@@ -2812,6 +2837,13 @@ export const ipc = {
     listen<string>('schedule-files-changed', (event) => handler(event.payload)),
   // Null puts the vault back at its default, ~/.mood-code/vault.
   memoryConfigure: (vaultDir: string | null) => invoke<void>('memory_configure', { vaultDir }),
+  // Whether another project may ask this one now. `unknown` also stands for one that is closed.
+  memoryCheckAsked: (path: string) => invoke<AskedProject>('memory_check_asked', { path }),
+  // Answers with where each path really leads.
+  memorySetAccess: (access: MemoryAccess, closed: ClosedFolders) =>
+    invoke<Array<{ path: string; real: string }>>('memory_set_access', { access, closed }),
+  // The names of the closed projects inside this folder.
+  memoryClosedInside: (path: string) => invoke<Array<string>>('memory_closed_inside', { path }),
   memoryVault: () => invoke<string>('memory_vault'),
   memoryNotes: () => invoke<Array<MemoryNote>>('memory_notes'),
   // Project path → its vault folder; a project that never ran a thread with memory is missing.
@@ -2839,6 +2871,9 @@ export const ipc = {
   memoryUndoChange: (id: string) => invoke<MemoryUndo>('memory_undo_change', { id }),
   // Runs the curator once; resolves to the changes it made, usually none.
   memoryCurate: (request: CurateRequest) => invoke<Array<MemoryChange>>('memory_curate', { request }),
+  memoryDraftSoul: (request: SoulDraftRequest) => invoke<MemoryChange | null>('memory_draft_soul', { request }),
+  // `base` is the text the editor opened with, so parts an agent changed since are kept.
+  memorySaveSoul: (path: string, base: string, body: string) => invoke<void>('memory_save_soul', { path, base, body }),
   botsList: () => invoke<Array<Bot>>('bots_list'),
   botsCreate: (settings: BotSettings, contents: BotContents) => invoke<Bot>('bots_create', { settings, contents }),
   // A new name gives a new handle, and the bot's folder moves with it.

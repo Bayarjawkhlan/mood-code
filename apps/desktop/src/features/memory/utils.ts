@@ -3,17 +3,20 @@ import { open } from '@tauri-apps/plugin-dialog'
 import type { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { isFromOutside, mayBecomeNotes, worksFor } from '@/features/bots/caps'
+import { useBots } from '@/features/bots/store'
 import { useProviders } from '@/features/models/store'
 import { refOf } from '@/features/models/utils'
 import { openPage } from '@/features/shell/utils'
 import { questionsSummary } from '@/features/threads/questions'
 import { newId, useWorkspace } from '@/features/workspace/store'
-import type { ChatItem, Project, Thread } from '@/features/workspace/types'
+import type { ChatItem, Project, ProjectId, Thread } from '@/features/workspace/types'
 import { localProjects, projectColor } from '@/features/workspace/utils'
 import { translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type {
+  ClosedFolders,
   CurateRequest,
+  MemoryAccess,
   MemoryChange,
   MemoryChangeKind,
   MemoryFolder,
@@ -38,15 +41,15 @@ import { folderColors } from './graph'
 import { rewriteOpenEditor } from './open-editor'
 import type { Rewritten } from './open-editor'
 import { useMemory } from './store'
-import { folderOf } from './tree'
+import { folderOf, soulFolder } from './tree'
 import type { CuratorKind, FolderId, FolderOption, VaultView } from './types'
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 export const isCuratorKind = (kind: string): kind is CuratorKind => CURATOR_KINDS.some((option) => option === kind)
 
-const isMemoryOn = (thread: Pick<Thread, 'projectId' | 'helper'>) => {
-  if (thread.helper) return false
+const isMemoryOn = (thread: Pick<Thread, 'projectId' | 'helper' | 'asks'>) => {
+  if (thread.helper || thread.asks) return false
   const { enabled, disabledProjects } = useMemory.getState()
   return enabled && (thread.projectId === null || !disabledProjects.includes(thread.projectId))
 }
@@ -63,11 +66,21 @@ export const memoryRequestFor = (thread: Thread): MemoryRequest | null =>
     ? { project: projectOf(thread) }
     : null
 
-const curatorInstance = () => {
+const curatorChoice = (): Pick<CurateRequest, 'account' | 'model'> | null => {
   const { instances, defaultInstance } = useProviders.getState()
-  const { curatorInstanceId } = useMemory.getState()
+  const { curatorInstanceId, curatorModel } = useMemory.getState()
   const chosen = instances.find((instance) => instance.id === curatorInstanceId && isCuratorKind(instance.kind))
-  return chosen ?? defaultInstance('claude') ?? null
+  const instance = chosen ?? defaultInstance('claude')
+  if (!instance) return null
+  const model = curatorModel.trim()
+  return { account: refOf(instance), model: model === '' ? null : model }
+}
+
+const isSoulOn = (project: Project) => project.environmentId === undefined && isMemoryOn({ projectId: project.id })
+
+const soulProjectOf = (thread: Thread) => {
+  const project = useWorkspace.getState().projects.find((candidate) => candidate.id === thread.projectId)
+  return project && thread.environmentId === undefined && isSoulOn(project) ? project : null
 }
 
 const transcriptOf = (items: ReadonlyArray<ChatItem>) => {
@@ -100,8 +113,13 @@ const transcriptOf = (items: ReadonlyArray<ChatItem>) => {
   return text.length > TRANSCRIPT_LIMIT ? text.slice(-TRANSCRIPT_LIMIT) : text
 }
 
-export const memoryLine = (change: MemoryChange) => {
+export const memoryLine = (change: MemoryChange, projectName: string | undefined) => {
   const { label } = change
+  const folder = soulFolder(change.path)
+  if (folder !== null) {
+    const name = projectName ?? folder
+    return change.kind === 'added' ? t`Wrote ${name}’s soul: ${label}` : t`Updated ${name}’s soul: ${label}`
+  }
   switch (change.kind) {
     case 'added':
       return t`Saved to memory: ${label}`
@@ -112,30 +130,79 @@ export const memoryLine = (change: MemoryChange) => {
   }
 }
 
+const botProjects = (thread: Thread) => {
+  const bot = thread.bot && useBots.getState().bots.find((candidate) => candidate.id === thread.bot?.botId)
+  const ids = new Set(bot?.projects.map(({ id }) => id))
+  return useWorkspace.getState().projects.flatMap(({ id, path }) => (ids.has(id) ? [path] : []))
+}
+
 const findThread = (threadId: string) => useWorkspace.getState().threads.find((thread) => thread.id === threadId)
 
 const curateThread = async (thread: Thread, now: number) => {
   useMemory.getState().markChecked(thread.id, now)
-  const instance = curatorInstance()
-  if (!instance) return
-  const { curatorModel } = useMemory.getState()
+  const choice = curatorChoice()
+  if (!choice) return
+  const soulProject = soulProjectOf(thread)
   const request: CurateRequest = {
     threadId: thread.id,
-    account: refOf(instance),
-    model: curatorModel.trim() === '' ? null : curatorModel.trim(),
+    ...choice,
     project: projectOf(thread),
+    worksIn: botProjects(thread),
+    folder: soulProject && (thread.cwd ?? thread.worktree?.path ?? soulProject.path),
     transcript: transcriptOf(thread.items)
   }
-  const changes = await ipc.memoryCurate(request)
+  showChanges(thread.id, await ipc.memoryCurate(request))
+}
+
+const showChanges = (threadId: string, changes: ReadonlyArray<MemoryChange>) => {
   if (changes.length === 0) return
   useMemory.getState().bumpRevision()
   const lines: Array<ChatItem> = changes.map((change) => ({ id: newId(), kind: 'memory', change, undone: false }))
-  useWorkspace.getState().changeThread(thread.id, (current) => ({ ...current, items: [...current.items, ...lines] }))
+  useWorkspace.getState().changeThread(threadId, (current) => ({ ...current, items: [...current.items, ...lines] }))
+}
+
+const draftSoul = async ({ id, name, path }: Project, threadId: string | null, isFirst: boolean) => {
+  const choice = curatorChoice()
+  if (!choice) throw new Error(t`Add a Claude or Codex account in Settings → Providers first.`)
+  const { setSoulDrafting, markSoulDrafted } = useMemory.getState()
+  // A model that fails would otherwise run again after every thread; Write it stays for another try.
+  markSoulDrafted(id)
+  setSoulDrafting(id, true)
+  try {
+    return await ipc.memoryDraftSoul({ threadId, ...choice, project: { name, path }, isFirst })
+  } finally {
+    setSoulDrafting(id, false)
+  }
+}
+
+const draftFirstSoul = async (thread: Thread) => {
+  const project = soulProjectOf(thread)
+  const { soulsDrafted, draftingSouls } = useMemory.getState()
+  if (!project || soulsDrafted.includes(project.id) || draftingSouls.includes(project.id)) return
+  const change = await draftSoul(project, thread.id, true)
+  if (change) showChanges(thread.id, [change])
+}
+
+export const writeSoul = async (project: Project, isFirst: boolean) => {
+  if (!isSoulOn(project) || useMemory.getState().draftingSouls.includes(project.id)) return
+  try {
+    const change = await draftSoul(project, null, isFirst)
+    await loadVault()
+    if (!change || isFirst) return
+    const { name } = project
+    toast(t`Wrote ${name}’s soul again`, {
+      action: { label: t`Undo`, onClick: () => void undoFrom(change.undo)() }
+    })
+  } catch (error) {
+    errorMessage((reason) => t`Could not write the soul: ${reason}`)(error)
+  }
 }
 
 const isDue = (thread: Thread, now: number) => {
   const endedAt = thread.lastTurnEndedAt
   if (endedAt === null || thread.turnStartedAt !== null || !isMemoryOn(thread)) return false
+  // Its project was removed. Without one, what it learned there would go to the notes every project reads.
+  if (thread.projectId !== null && projectOf(thread) === null) return false
   if (!thread.items.some((item) => item.kind === 'user') || !mayBecomeNotes(thread)) return false
   const checkedAt = useMemory.getState().checkedAt[thread.id]
   if (checkedAt === undefined ? now - endedAt > CURATOR_MAX_AGE_MS : checkedAt >= endedAt) return false
@@ -157,6 +224,11 @@ const curateNext = async (now: number) => {
     await curateThread(next, now)
   } catch (error) {
     console.error('The memory curator failed', error)
+  }
+  try {
+    await draftFirstSoul(next)
+  } catch (error) {
+    console.error('Could not write the first soul of a project', error)
   } finally {
     curating = false
   }
@@ -168,10 +240,93 @@ const configureVault = (vaultDir: string | null) =>
     toast.error(t`Could not use that vault folder: ${reason}`)
   })
 
+const accessNow = (): MemoryAccess => {
+  const { enabled, disabledProjects, privateProjects } = useMemory.getState()
+  return {
+    enabled,
+    projects: localProjects(useWorkspace.getState().projects)
+      .sort((a, b) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0))
+      .map(({ id, name, path, archived }) => ({
+        name,
+        path,
+        on: !disabledProjects.includes(id),
+        shared: !privateProjects.includes(id),
+        archived: archived === true
+      }))
+  }
+}
+
+const closedNow = (): ClosedFolders => {
+  const { disabledProjects, privateProjects, closedPaths } = useMemory.getState()
+  const placesOf = (ids: ReadonlyArray<ProjectId>) => [...new Set(ids.flatMap((id) => closedPaths[id] ?? []))]
+  return { private: placesOf(privateProjects), off: placesOf(disabledProjects) }
+}
+
+// Remembers where the closed projects really are, and closes one that was added again in such a place.
+const keepClosed = (places: ReadonlyArray<{ path: string; real: string }>) => {
+  const { disabledProjects, privateProjects, closedPaths } = useMemory.getState()
+  const reals = new Map(places.map(({ path, real }) => [path, real]))
+  const projects = localProjects(useWorkspace.getState().projects)
+  const paths = { ...closedPaths }
+  const withReturned = (ids: Array<ProjectId>) => {
+    const closed = new Set(ids.flatMap((id) => closedPaths[id] ?? []))
+    const added = projects.flatMap(({ id, path }) => {
+      const real = reals.get(path)
+      return real !== undefined && !ids.includes(id) && closed.has(real) ? [id] : []
+    })
+    return added.length === 0 ? ids : [...ids, ...added]
+  }
+  const next = { disabledProjects: withReturned(disabledProjects), privateProjects: withReturned(privateProjects) }
+  const listed = new Set([...next.disabledProjects, ...next.privateProjects])
+  for (const { id, path } of projects) {
+    const real = reals.get(path)
+    if (real !== undefined && listed.has(id)) paths[id] = real
+  }
+  const kept = Object.fromEntries(Object.entries(paths).filter(([id]) => listed.has(id as ProjectId)))
+  if (JSON.stringify([kept, next]) !== JSON.stringify([closedPaths, { disabledProjects, privateProjects }]))
+    useMemory.setState({ ...next, closedPaths: kept })
+}
+
+let sentAccess = ''
+
+let savingAccess = Promise.resolve(true)
+
+// The memory servers read this list on every call. One save after the other, or an older list could land last.
+const saveAccess = () => {
+  const access = accessNow()
+  const closed = closedNow()
+  const text = JSON.stringify([access, closed])
+  if (text === sentAccess) return
+  sentAccess = text
+  savingAccess = savingAccess
+    .then(() => ipc.memorySetAccess(access, closed))
+    .then((places) => {
+      if (sentAccess === text) keepClosed(places)
+      return true
+    })
+    .catch((error: unknown) => {
+      sentAccess = ''
+      console.error('Could not save which projects use memory', error)
+      return false
+    })
+}
+
+// False when what is on the disk may still be an older list.
+export const accessSaved = () => {
+  saveAccess()
+  return savingAccess
+}
+
 export const watchMemory = () => {
   void configureVault(useMemory.getState().vaultDir)
+  sentAccess = ''
+  saveAccess()
   const stopVault = useMemory.subscribe((state, previous) => {
     if (state.vaultDir !== previous.vaultDir) void configureVault(state.vaultDir)
+    saveAccess()
+  })
+  const stopProjects = useWorkspace.subscribe((state, previous) => {
+    if (state.projects !== previous.projects) saveAccess()
   })
   const timer = setInterval(() => void curateNext(Date.now()), CURATOR_POLL_MS)
   const stopSettle = useWorkspace.subscribe((state, previous) => {
@@ -186,6 +341,7 @@ export const watchMemory = () => {
   return () => {
     clearInterval(timer)
     stopVault()
+    stopProjects()
     stopSettle()
   }
 }
@@ -464,8 +620,14 @@ export const createMemoryNote = async (folder: FolderOption, note: MemoryNoteInp
   }
 }
 
-export const saveMemoryNote = async (path: string, note: MemoryNoteInput) => {
+// `base` is the body the editor opened with.
+export const saveMemoryNote = async (path: string, note: MemoryNoteInput, base: string) => {
   try {
+    if (soulFolder(path) !== null) {
+      await ipc.memorySaveSoul(path, base, note.body)
+      await loadVault()
+      return path
+    }
     const saved = await ipc.memorySave(path, note)
     await finishRename(path, saved)
     return saved.path
@@ -519,5 +681,12 @@ export const openProjectMemory = async (project: Project, navigate: ReturnType<t
   } catch (error) {
     errorMessage((reason) => t`Could not open the project's notes: ${reason}`)(error)
   }
+  openPage('memory', navigate)
+}
+
+export const openSoul = (path: string, navigate: ReturnType<typeof useNavigate>) => {
+  const { setView } = useMemory.getState()
+  setView('notes')
+  openNote(path)
   openPage('memory', navigate)
 }

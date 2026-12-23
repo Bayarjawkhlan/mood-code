@@ -30,7 +30,7 @@ use crate::automation::rules::StandingRule;
 use crate::bots::{BotRequest, BotRole, SessionBot, block_hash, is_rule_owner, rule_owner};
 use crate::error::{AppError, AppResult, blocking};
 use crate::memory::mcp::BotTools;
-use crate::memory::{self, MemoryRequest, SessionMemory, ToolServer};
+use crate::memory::{self, MemoryRequest, ProjectInput, SessionMemory, ToolServer};
 use crate::orchestration::tools::HelperRole;
 use crate::providers::Providers;
 use crate::system::activity::tree::{Owner, Root};
@@ -201,6 +201,9 @@ pub struct OpenRequest {
     // The thread reads for a job: no way to write, and one tool to answer with.
     #[serde(default)]
     pub helper: Option<HelperRole>,
+    // The thread answers another project's question about this one: it only reads, and only here.
+    #[serde(default)]
+    pub asks: Option<ProjectInput>,
     // Read from the app's own file when the session opens, never sent by the page.
     #[serde(skip)]
     pub standing: Vec<StandingRule>,
@@ -513,7 +516,7 @@ impl SessionHost {
             state.options = request.options.clone().locked();
         }
         let running = session.ledger.lock().is_running();
-        let limited = request.limited.unwrap_or(request.bot.is_some());
+        let limited = request.asks.is_some() || request.limited.unwrap_or(request.bot.is_some());
         if !running && (state.live_limited != limited || state.no_push != request.no_push) {
             retire(&session, &mut state).await;
             state.no_push = request.no_push;
@@ -530,6 +533,7 @@ impl SessionHost {
             // Until the first prompt says for whom it is.
             ledger.is_shared = request.bot.is_some();
             ledger.is_limited = limited;
+            ledger.asks = request.asks;
             ledger.read_only = state.bot.as_ref().and_then(look_reach);
         }
         self.ensure_live(&session, &mut state).await?;
@@ -754,7 +758,8 @@ impl SessionHost {
                 }
                 let limits = if codex::is_held(limited, &state.options) {
                     let mut read_dirs = limits::skill_dirs(state.bot.as_ref());
-                    read_dirs.extend(limits::git_dirs(&state.roots()).await);
+                    let answers = session.ledger.lock().asks.is_some();
+                    read_dirs.extend(limits::git_reads(&state.roots(), answers).await);
                     if let Some(home) = std::env::home_dir() {
                         read_dirs.extend(limits::tool_dirs(&home));
                     }
@@ -790,7 +795,8 @@ impl SessionHost {
             AgentKind::OpenCode => {
                 let server = self.opencode_server(runtime, state.tools.as_ref()).await?;
                 let resume = session.ledger.lock().provider_id.clone();
-                let hides_memory = session.ledger.lock().is_shared;
+                let is_shared = session.ledger.lock().is_shared;
+                let hides_memory = hides_memory(is_shared, state.memory.as_ref());
                 let session_id = match resume {
                     Some(id) => {
                         server.check_session(&id, &state.cwd).await?;
@@ -930,10 +936,13 @@ impl SessionHost {
         self.ensure_live(&session, &mut state).await?;
         let is_command = text.trim_start().starts_with('/');
         let is_shared = session.ledger.lock().is_shared;
+        let hides_memory = hides_memory(is_shared, state.memory.as_ref());
         let with_memory = match (&state.memory, state.memory_due && !is_shared) {
             (Some(memory), true) => {
                 let memory = memory.clone();
-                let block = blocking(move || Ok(memory.block())).await?;
+                // Mood Code cannot see whether these start its memory server.
+                let names_files = matches!(kind, acp_kinds!());
+                let block = blocking(move || Ok(memory.block(names_files))).await?;
                 memory::with_block(block.as_deref(), text)
             }
             _ => None,
@@ -962,10 +971,10 @@ impl SessionHost {
                 session_id,
                 applied,
             }) => {
-                let wanted = (options.access, options.extra_dirs.clone(), is_shared);
+                let wanted = (options.access, options.extra_dirs.clone(), hides_memory);
                 if *applied != wanted {
                     server
-                        .set_permissions(session_id, &cwd, &options, is_shared)
+                        .set_permissions(session_id, &cwd, &options, hides_memory)
                         .await?;
                     *applied = wanted;
                 }
@@ -1112,8 +1121,15 @@ impl SessionHost {
         }
     }
 
-    pub async fn set_options(&self, session_id: &str, options: SessionOptions) -> AppResult<()> {
+    pub async fn set_options(
+        &self,
+        session_id: &str,
+        mut options: SessionOptions,
+    ) -> AppResult<()> {
         let session = self.session(session_id)?;
+        if let Some(project) = self.asks(session_id)? {
+            options.extra_dirs = vec![project.path];
+        }
         let mut state = session.state.lock().await;
         let (running, limited) = {
             let ledger = session.ledger.lock();
@@ -1159,8 +1175,12 @@ impl SessionHost {
         let mut ledger = session.ledger.lock();
         ledger.is_own_turn = own_turn;
         ledger.is_shared = shared;
-        ledger.is_limited = limited;
+        ledger.is_limited = limited || ledger.asks.is_some();
         Ok(())
+    }
+
+    fn asks(&self, session_id: &str) -> AppResult<Option<ProjectInput>> {
+        Ok(self.session(session_id)?.ledger.lock().asks.clone())
     }
 
     pub fn is_own_turn(&self, session_id: &str) -> AppResult<bool> {
@@ -1571,6 +1591,12 @@ async fn claude_catalog(runtime: &Runtime, fast: bool) -> AppResult<Catalog> {
 
 // An OpenCode server serves every session of its instance, so Mood Code's MCP server joins it when the server starts.
 // A config the instance sets itself wins.
+// Every OpenCode session of an account shares one tool server, which reads each shared project. So a session that others
+// read, that may read only some projects, or whose memory is off does without its memory tools.
+fn hides_memory(is_shared: bool, memory: Option<&SessionMemory>) -> bool {
+    is_shared || memory.is_none_or(|memory| memory.only_projects.is_some())
+}
+
 fn with_opencode_tools(mut runtime: Runtime, tools: Option<&ToolServer>) -> Runtime {
     if let Some(tools) = tools {
         let (name, value) = tools.opencode_env();
@@ -1857,9 +1883,24 @@ pub async fn session_open(
     {
         return Err(AppError::msg("The session to resume has an invalid id"));
     }
+    if let Some(project) = &request.asks {
+        request.options = SessionOptions {
+            extra_dirs: vec![project.path.clone()],
+            ..request.options.locked()
+        };
+    }
     check_options(&request.options)?;
     if request.no_push {
         no_push::keep_rules_in(crate::app::store::data_dir(&app)?.join("no-push"));
+    }
+    if let Some(project) = &request.asks {
+        let memory = memory::asked_memory(&app, &memory, project).await?;
+        let tools = Some(ToolServer::for_answers(memory)?);
+        request.bot = None;
+        request.automation = None;
+        return host
+            .open_with_memory(request, channel_sink(on_event), None, tools, None)
+            .await;
     }
     let bot_role = request.bot.as_ref().map(|bot| bot.role);
     if let Some(bot) = &request.bot {
@@ -1892,6 +1933,11 @@ pub async fn session_open(
         .await?
         .map(|memory| memory::SessionMemory {
             own_bot: bot.as_ref().map(|bot| bot.handle.clone()),
+            only_projects: request.bot.as_ref().map(|_| {
+                bot.iter()
+                    .flat_map(|bot| bot.projects.iter().map(|project| project.path.clone()))
+                    .collect()
+            }),
             ..memory
         });
     let simulators = if request.simulators && crate::simulators::agent_ready().await {
@@ -1941,6 +1987,9 @@ pub async fn session_send(
     request: SendRequest,
 ) -> AppResult<()> {
     let id = &request.session_id;
+    if let Some(project) = host.asks(id)? {
+        memory::check_asked(&app, &project).await?;
+    }
     host.set_turn(id, request.own_turn, request.shared, request.limited)?;
     orchestration.set_memory_open(id, !request.shared);
     let image_dir = session_image_dir(&images_root(&app)?, id)?;
@@ -2052,6 +2101,68 @@ pub async fn provider_catalog(
 mod tests {
     use super::*;
     use std::time::SystemTime;
+
+    #[test]
+    fn a_session_that_answers_stays_locked_and_limited_whatever_a_turn_says() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = ProjectInput {
+            name: "Teka".into(),
+            path: "/p/teka".into(),
+        };
+        let host = SessionHost::default();
+        tauri::async_runtime::block_on(async {
+            // An agent that cannot promise to only read is refused before anything starts.
+            let request = OpenRequest {
+                session_id: "s".into(),
+                account: AccountRef::new(AgentKind::Gemini, None),
+                cwd: dir.path().to_string_lossy().into_owned(),
+                resume_id: None,
+                pending_start: None,
+                options: SessionOptions::default().locked(),
+                memory: None,
+                simulators: false,
+                threads: true,
+                bot: None,
+                limited: Some(false),
+                no_push: false,
+                automation: None,
+                helper: None,
+                asks: Some(project.clone()),
+                standing: Vec::new(),
+            };
+            let sink: EventSink = Arc::new(|_| {});
+            let refused = host.open(request, sink).await.unwrap_err();
+            assert!(refused.to_string().contains("read only"), "{refused}");
+            assert_eq!(host.asks("s").unwrap(), Some(project));
+            host.set_turn("s", true, false, false).unwrap();
+            let session = host.session("s").unwrap();
+            assert!(session.ledger.lock().is_limited && session.ledger.lock().is_locked);
+
+            let wide = SessionOptions {
+                access: Access::Full,
+                extra_dirs: vec!["/".into()],
+                ..SessionOptions::default()
+            };
+            host.set_options("s", wide).await.unwrap();
+            let state = session.state.lock().await;
+            assert_eq!(state.options.extra_dirs, ["/p/teka"]);
+            assert_eq!(state.options.access, Access::Supervised);
+            assert!(state.options.read_only);
+        });
+    }
+
+    #[test]
+    fn a_bot_on_opencode_gets_no_tools_that_read_every_shared_project() {
+        let owners = SessionMemory::default();
+        let bots = SessionMemory {
+            only_projects: Some(vec!["/p/teka".into()]),
+            ..SessionMemory::default()
+        };
+        assert!(!hides_memory(false, Some(&owners)));
+        // Memory is off in its project.
+        assert!(hides_memory(false, None));
+        assert!(hides_memory(false, Some(&bots)) && hides_memory(true, Some(&owners)));
+    }
 
     #[test]
     fn a_cached_agent_pid_keeps_the_start_time_it_was_seen_with() {
@@ -2224,6 +2335,7 @@ mod tests {
                         no_push: false,
                         automation: None,
                         helper: None,
+                        asks: None,
                         standing: Vec::new(),
                     },
                     sink,
@@ -2378,6 +2490,7 @@ mod tests {
                     no_push: false,
                     automation: None,
                     helper: None,
+                    asks: None,
                     standing: Vec::new(),
                 },
                 sink,
@@ -2478,6 +2591,7 @@ mod tests {
         let vault = PathBuf::from(std::env::var("LIVE_VAULT").unwrap());
         let program = std::env::var("LIVE_PROGRAM").unwrap();
         let project = memory::ProjectRef::from_path("Scratch", &cwd);
+        SessionMemory::open_in_tests(&vault, &[&cwd]);
         let (events, sink) = logging_sink();
         tauri::async_runtime::block_on(async move {
             let host = SessionHost::default();
@@ -2500,6 +2614,7 @@ mod tests {
                     no_push: false,
                     automation: None,
                     helper: None,
+                    asks: None,
                     standing: Vec::new(),
                 },
                 sink,
@@ -2561,6 +2676,7 @@ mod tests {
                     no_push: false,
                     automation: None,
                     helper: None,
+                    asks: None,
                     standing: Vec::new(),
                 },
                 sink,
@@ -2668,6 +2784,7 @@ mod tests {
                         no_push: false,
                         automation: None,
                         helper: None,
+                        asks: None,
                         standing: Vec::new(),
                     },
                     sink,
@@ -2746,6 +2863,7 @@ mod tests {
                     no_push: false,
                     automation: None,
                     helper: None,
+                    asks: None,
                     standing: Vec::new(),
                 },
                 fork_sink,
@@ -2839,6 +2957,7 @@ mod tests {
                         no_push: false,
                         automation: None,
                         helper: None,
+                        asks: None,
                         standing: Vec::new(),
                     },
                     sink,
@@ -2880,6 +2999,7 @@ mod tests {
                     no_push: false,
                     automation: None,
                     helper: None,
+                    asks: None,
                     standing: Vec::new(),
                 },
                 sink,

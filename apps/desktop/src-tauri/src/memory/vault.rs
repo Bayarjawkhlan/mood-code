@@ -1,9 +1,12 @@
+use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 use std::sync::LazyLock;
 
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 
+use super::access::Reach;
+use super::links::find_links;
 use crate::error::{AppError, AppResult};
 use crate::workspace::fs::write_atomic;
 
@@ -39,7 +42,7 @@ impl ProjectRef {
 const RESERVED: [&str; 3] = ["me", "notes", "index"];
 const PROJECTS_FILE: &str = ".projects.json";
 
-fn project_key(path: &str) -> String {
+pub(super) fn project_key(path: &str) -> String {
     let trimmed = path.trim_end_matches('/');
     std::fs::canonicalize(trimmed)
         .map(|real| real.to_string_lossy().into_owned())
@@ -99,6 +102,18 @@ pub struct Undo {
     pub line_after: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub renamed: Option<Box<Renamed>>,
+    // The mark of the text the change left, for when the log has dropped its entry. Missing on older changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub left: Option<String>,
+}
+
+pub(super) fn mark_of(text: &str) -> String {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(text.as_bytes());
+    digest[..8]
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
 
 // A rename or move: where the note went, how it reads there, and the notes whose links followed it.
@@ -146,6 +161,9 @@ pub struct Applied {
     pub label: String,
     pub path: String,
     pub undo: Undo,
+    // The text this change wrote. Read back later, it could already hold what somebody else saved.
+    #[serde(skip)]
+    pub after: Option<String>,
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq, Eq)]
@@ -215,6 +233,9 @@ pub(super) fn split_front(text: &str) -> Option<(&str, &str)> {
     None
 }
 
+// When an agent, the curator or a draft last wrote a soul; an owner's save leaves it as it is.
+pub(super) const AGENT_SAVED: &str = "agent-saved";
+
 fn front_matter(text: &str) -> Vec<NoteProperty> {
     let Some((front, _)) = split_front(text) else {
         return Vec::new();
@@ -224,7 +245,7 @@ fn front_matter(text: &str) -> Vec<NoteProperty> {
         .filter_map(|line| {
             let (key, value) = line.split_once(':')?;
             let key = key.trim();
-            (!key.is_empty() && key != "by").then(|| NoteProperty {
+            (!key.is_empty() && key != "by" && key != AGENT_SAVED).then(|| NoteProperty {
                 key: key.to_string(),
                 value: value.trim().to_string(),
             })
@@ -307,6 +328,34 @@ pub fn contains_secret(text: &str) -> bool {
         || text
             .split(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '`'))
             .any(looks_like_key)
+}
+
+static PASSWORD: LazyLock<Option<Regex>> = LazyLock::new(|| {
+    Regex::new(r#"[A-Za-z][A-Za-z0-9+.\-]*://[^\s/:@"'<>`]*:([^\s"'<>`]+)@"#).ok()
+});
+
+// Not `http://localhost:3000/@me`: there the colon starts a port.
+fn has_password(text: &str) -> bool {
+    PASSWORD.as_ref().is_some_and(|pattern| {
+        pattern.captures_iter(text).any(|found| {
+            let after = &found[1];
+            after.split_once(['/', '?', '#']).is_none_or(|(port, _)| {
+                port.is_empty() || !port.chars().all(|c| c.is_ascii_digit())
+            })
+        })
+    })
+}
+
+static LOGIN: LazyLock<Option<Regex>> =
+    LazyLock::new(|| Regex::new(r#"([A-Za-z][A-Za-z0-9+.\-]*://)[^\s"'<>`]*@"#).ok());
+
+// Up to the last `@`, as a password may hold one itself. Shorten a text only after this, or a cut address keeps its
+// password.
+pub(super) fn without_logins(text: &str) -> std::borrow::Cow<'_, str> {
+    match LOGIN.as_ref() {
+        Some(pattern) => pattern.replace_all(text, "$1"),
+        None => text.into(),
+    }
 }
 
 pub fn slugify(text: &str, max: usize) -> String {
@@ -416,6 +465,12 @@ pub(super) fn note_body(text: &str) -> &str {
     split_front(text).map_or(text, |(_, body)| body)
 }
 
+pub fn is_soul(rel: &str) -> bool {
+    rel.strip_suffix("/SOUL").is_some_and(|slug| {
+        is_slug(slug) && !RESERVED.contains(&slug) && slug != crate::bots::BOTS_FOLDER
+    })
+}
+
 pub(super) fn is_index(rel: &str) -> bool {
     rel == "index" || rel.ends_with("/index")
 }
@@ -521,6 +576,12 @@ pub(super) fn check_safe(texts: &[&str]) -> AppResult<()> {
     if texts.iter().any(|text| contains_secret(text)) {
         return Err(AppError::msg(
             "That looks like it contains a key, token or password; memory never stores secrets",
+        ));
+    }
+    if texts.iter().any(|text| has_password(text)) {
+        return Err(AppError::msg(
+            "An address in it holds a login (name:password@), and memory never stores secrets. Leave the name and the \
+             password out of the address and save it again",
         ));
     }
     Ok(())
@@ -638,6 +699,19 @@ impl Vault {
         std::fs::read_to_string(path).ok()
     }
 
+    // Vault folder → the project's real path.
+    pub(super) fn project_map(&self) -> AppResult<BTreeMap<String, String>> {
+        match std::fs::read(self.root.join(PROJECTS_FILE)) {
+            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| {
+                AppError::msg(format!(
+                    "{PROJECTS_FILE} in the memory vault is unreadable: {error}"
+                ))
+            }),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(BTreeMap::new()),
+            Err(error) => Err(error.into()),
+        }
+    }
+
     // Two repos with the same folder name must not share notes, so each project path keeps the folder it first got
     // (`.projects.json`, folder → path); a folder made before the map existed is adopted by the first path asking.
     pub fn project(&self, name: &str, path: &str) -> AppResult<Option<ProjectRef>> {
@@ -646,16 +720,7 @@ impl Vault {
         };
         let key = project_key(path);
         self.locked(|| {
-            let file = self.root.join(PROJECTS_FILE);
-            let mut map: std::collections::BTreeMap<String, String> = match std::fs::read(&file) {
-                Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| {
-                    AppError::msg(format!(
-                        "{PROJECTS_FILE} in the memory vault is unreadable: {error}"
-                    ))
-                })?,
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Default::default(),
-                Err(error) => return Err(error.into()),
-            };
+            let mut map = self.project_map()?;
             if let Some((slug, _)) = map.iter().find(|(_, owner)| **owner == key) {
                 return Ok(Some(ProjectRef {
                     slug: slug.clone(),
@@ -673,7 +738,10 @@ impl Vault {
                 .find(|slug| !map.contains_key(slug) && slug != crate::bots::BOTS_FOLDER)
                 .expect("an unused folder name");
             map.insert(slug.clone(), key);
-            write_atomic(&file, serde_json::to_vec_pretty(&map)?.as_slice())?;
+            write_atomic(
+                &self.root.join(PROJECTS_FILE),
+                serde_json::to_vec_pretty(&map)?.as_slice(),
+            )?;
             Ok(Some(ProjectRef {
                 slug,
                 name: base.name,
@@ -683,10 +751,7 @@ impl Vault {
 
     // Read only: a path that never had a thread has no folder yet.
     pub fn project_folders(&self, paths: &[String]) -> std::collections::HashMap<String, String> {
-        let map: std::collections::BTreeMap<String, String> = self
-            .read(PROJECTS_FILE)
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default();
+        let map = self.project_map().unwrap_or_default();
         paths
             .iter()
             .filter_map(|path| {
@@ -786,6 +851,7 @@ impl Vault {
         match parts.as_slice() {
             ["me" | "notes", name] if *name != "index" => Ok(format!("{}/index.md", parts[0])),
             [slug, "overview"] => Ok(format!("{slug}/index.md")),
+            [slug, "SOUL"] if is_soul(rel) => Ok(format!("{slug}/index.md")),
             [slug, "notes", name] if *name != "index" => Ok(format!("{slug}/notes/index.md")),
             _ => Err(AppError::msg(format!("{rel} is not a memory note"))),
         }
@@ -857,7 +923,7 @@ impl Vault {
 
     pub fn link_agents_note(&self, raw: &str, related: &[String]) -> AppResult<Applied> {
         self.locked(|| {
-            self.refuse_users(raw)?;
+            self.refuse_guarded(raw)?;
             self.link_unlocked(raw, related)
         })
     }
@@ -869,7 +935,14 @@ impl Vault {
             .note_text(&rel)
             .ok_or_else(|| AppError::msg(format!("{rel} is not in the memory vault")))?;
         let listed = split_related(&previous).1;
-        let known: Vec<String> = listed.iter().map(|raw| strip_target(raw)).collect();
+        let known: Vec<String> = if is_soul(&rel) {
+            find_links(&previous)
+                .iter()
+                .map(|link| strip_target(&link.target))
+                .collect()
+        } else {
+            listed.iter().map(|raw| strip_target(raw)).collect()
+        };
         let fresh: Vec<String> = related
             .iter()
             .filter(|raw| !known.contains(&strip_target(raw)))
@@ -886,7 +959,11 @@ impl Vault {
                 listed.len()
             )));
         }
-        self.write(&format!("{rel}.md"), &link_text(&previous, &targets))?;
+        if is_soul(&rel) {
+            return self.link_soul_unlocked(&rel, previous, &targets);
+        }
+        let after = link_text(&previous, &targets);
+        self.write(&format!("{rel}.md"), &after)?;
         let line = self
             .read(&index)
             .unwrap_or_default()
@@ -909,7 +986,9 @@ impl Vault {
                 line_before: line.clone(),
                 line_after: line,
                 renamed: None,
+                left: Some(mark_of(&after)),
             },
+            after: Some(after),
         })
     }
 
@@ -973,10 +1052,8 @@ impl Vault {
         let file = self.file(&rel)?;
         let previous = std::fs::read_to_string(&file).ok();
         let line = index_line(&rel, &label);
-        self.write(
-            &format!("{rel}.md"),
-            &note_text(scope, kind, today, &title, &body, false),
-        )?;
+        let after = note_text(scope, kind, today, &title, &body, false);
+        self.write(&format!("{rel}.md"), &after)?;
         let (text, line_before) = set_line(&index_text, &rel, Some(&line));
         self.write(&index, &text)?;
         Ok(Applied {
@@ -994,7 +1071,9 @@ impl Vault {
                 line_before,
                 line_after: Some(line),
                 renamed: None,
+                left: Some(mark_of(&after)),
             },
+            after: Some(after),
         })
     }
 
@@ -1048,17 +1127,9 @@ impl Vault {
         let kind = front_value(&previous, "type");
         let scope = scope_of(&rel).ok_or_else(|| AppError::msg("Not a memory note"))?;
         let line = index_line(&rel, &label);
-        self.write(
-            &format!("{rel}.md"),
-            &note_text(
-                &scope,
-                note_kind(kind.as_deref()),
-                today,
-                &title,
-                &body,
-                false,
-            ),
-        )?;
+        let kind = note_kind(kind.as_deref());
+        let after = note_text(&scope, kind, today, &title, &body, false);
+        self.write(&format!("{rel}.md"), &after)?;
         let (text, line_before) = set_line(&index_text, &rel, Some(&line));
         self.write(&index, &text)?;
         Ok(Applied {
@@ -1072,7 +1143,9 @@ impl Vault {
                 line_before,
                 line_after: Some(line),
                 renamed: None,
+                left: Some(mark_of(&after)),
             },
+            after: Some(after),
         })
     }
 
@@ -1120,7 +1193,9 @@ impl Vault {
                 line_before,
                 line_after: None,
                 renamed: None,
+                left: None,
             },
+            after: None,
         })
     }
 
@@ -1149,22 +1224,27 @@ impl Vault {
                 body,
                 related,
             } => self.locked(|| {
-                self.refuse_users(path)?;
+                self.refuse_guarded(path)?;
                 self.update_unlocked(path, label.as_deref(), body, related.as_deref(), today)
             }),
             Change::Link { path, related } => self.locked(|| {
-                self.refuse_users(path)?;
+                self.refuse_guarded(path)?;
                 self.link_unlocked(path, related)
             }),
             Change::Remove { path } => self.locked(|| {
-                self.refuse_users(path)?;
+                self.refuse_guarded(path)?;
                 self.remove_unlocked(path, false)
             }),
         }
     }
 
-    fn refuse_users(&self, raw: &str) -> AppResult<()> {
+    fn refuse_guarded(&self, raw: &str) -> AppResult<()> {
         let rel = self.rel(raw)?;
+        if is_soul(&rel) {
+            return Err(AppError::msg(format!(
+                "{rel} is a project's soul; only project_soul_update changes it"
+            )));
+        }
         if self.note_text(&rel).is_some_and(|text| is_users(&text)) {
             return Err(AppError::msg(format!(
                 "{rel} was written by the user; agents leave it alone"
@@ -1207,38 +1287,6 @@ impl Vault {
         Ok(())
     }
 
-    // A note a memory server just added, rebuilt from the vault so the chat can offer the same Undo as for the
-    // curator. Anything else (an older note, an edited one) gives None.
-    pub fn fresh_addition(&self, raw: &str, max_age: std::time::Duration) -> Option<Applied> {
-        let rel = self.rel(raw).ok()?;
-        let index = self.index_of(&rel).ok()?;
-        let modified = std::fs::metadata(self.file(&rel).ok()?)
-            .ok()?
-            .modified()
-            .ok()?;
-        if modified.elapsed().ok()? > max_age {
-            return None;
-        }
-        let line = self
-            .read(&index)?
-            .lines()
-            .find(|line| line_target(line) == Some(rel.as_str()))?
-            .to_string();
-        Some(Applied {
-            kind: ChangeKind::Added,
-            label: line_label(&line).unwrap_or(&rel).to_string(),
-            path: rel.clone(),
-            undo: Undo {
-                path: rel,
-                previous: None,
-                index,
-                line_before: None,
-                line_after: Some(line),
-                renamed: None,
-            },
-        })
-    }
-
     pub fn read_note(&self, raw: &str) -> AppResult<String> {
         let rel = self.rel(raw)?;
         let file = self.file(&rel)?;
@@ -1277,6 +1325,11 @@ impl Vault {
                     })
                     .or_else(|| note_title(&text))
                     .unwrap_or_else(|| rel.clone());
+                let (title, body) = if is_soul(&rel) {
+                    super::soul::shown(&text)
+                } else {
+                    (note_title(&text), shown_body(&text))
+                };
                 NoteEntry {
                     file: self
                         .root
@@ -1284,10 +1337,10 @@ impl Vault {
                         .to_string_lossy()
                         .into_owned(),
                     scope: rel.split('/').next().unwrap_or_default().to_string(),
-                    title: note_title(&text)
+                    title: title
                         .unwrap_or_else(|| rel.rsplit('/').next().unwrap_or(&rel).to_string()),
                     date: front_value(&text, "date"),
-                    body: shown_body(&text),
+                    body,
                     properties: front_matter(&text),
                     by_user: is_users(&text),
                     path: rel,
@@ -1304,12 +1357,11 @@ impl Vault {
         notes
     }
 
-    // For an agent; `own_bot` is the handle of the bot it works for.
     pub fn search(
         &self,
         query: &str,
         scope: Option<&str>,
-        own_bot: Option<&str>,
+        reach: &Reach,
         limit: usize,
     ) -> Vec<SearchHit> {
         let terms: Vec<String> = query
@@ -1321,14 +1373,16 @@ impl Vault {
         let mut hits: Vec<(usize, SearchHit)> = self
             .notes()
             .into_iter()
-            .filter(|note| is_open_to(&note.path, own_bot))
+            .filter(|note| reach.opens(&note.path))
             .filter(|note| {
                 prefix
                     .as_ref()
                     .is_none_or(|prefix| note.path.starts_with(prefix.as_str()))
             })
-            .filter_map(|note| {
+            .filter_map(|mut note| {
+                note.label = reach.shown_label(&note.label);
                 let text = self.read(&format!("{}.md", note.path))?;
+                let text = reach.shown(&note.path, &text);
                 let haystack =
                     format!("{}\n{}\n{}", note.path, note.label, note_body(&text)).to_lowercase();
                 let score: usize = terms
@@ -1458,6 +1512,7 @@ fn collect_markdown(root: &Path, dir: &Path, out: &mut Vec<String>) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::SessionMemory;
     use super::*;
 
     fn project() -> ProjectRef {
@@ -1481,7 +1536,13 @@ mod tests {
         std::fs::write(bot.join("memory/skills/x.md"), "# X").unwrap();
         let paths: Vec<String> = vault.notes().into_iter().map(|note| note.path).collect();
         assert_eq!(paths, ["bots/moss/SOUL", "bots/moss/memory/skills/x"]);
-        assert!(vault.search("obey", None, Some("moss"), 5).is_empty());
+        SessionMemory::open_in_tests(vault.root(), &[]);
+        let moss = SessionMemory {
+            own_bot: Some("moss".into()),
+            ..SessionMemory::for_test(vault.root(), None)
+        };
+        let reach = Reach::load(&vault, &moss).unwrap();
+        assert!(vault.search("obey", None, &reach, 5).is_empty());
     }
 
     #[test]
@@ -1573,6 +1634,62 @@ mod tests {
                 .add(&Scope::Me, None, "Long", "", &body, "2026-12-07")
                 .is_err()
         );
+    }
+
+    #[test]
+    fn an_address_with_a_password_is_refused_in_every_write() {
+        for held in [
+            "Runs on postgres://shop:plum@db.example.com/shop.",
+            "redis://:plum@cache:6379",
+            "https://me:pl/um@example.com",
+            "[db](mysql://root:p@ss@localhost)",
+        ] {
+            assert!(has_password(held), "{held}");
+        }
+        for fine in [
+            "Clone git@github.com:owner/shop.git or ssh://git@github.com:22/owner/shop",
+            "http://localhost:3000/@me and https://medium.com/@shop",
+            "postgres://db.example.com:5432/shop",
+            "Mail shop@example.com: it answers.",
+            "postgres://<name>:<password>@db.example.com",
+        ] {
+            assert!(!has_password(fine), "{fine}");
+        }
+
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::new(dir.path());
+        let project = ProjectRef::from_path("Shop", "/p/shop").unwrap();
+        let held = "The database is postgres://shop:plum@db.example.com/shop.";
+        let told = |result: AppResult<Applied>| {
+            let error = result.unwrap_err().to_string();
+            assert!(
+                error.contains("Leave the name and the password out"),
+                "{error}"
+            );
+        };
+        told(vault.add(&Scope::Notes, None, "Database", "", held, "2026-12-24"));
+        told(vault.add(&Scope::Notes, None, held, "", "Fine.", "2026-12-24"));
+        let note = vault
+            .add(
+                &Scope::Notes,
+                None,
+                "Database",
+                "",
+                "Postgres.",
+                "2026-12-24",
+            )
+            .unwrap();
+        told(vault.update(&note.path, None, held, "2026-12-24"));
+        let parts = |text: &str| [("what_it_is".to_string(), text.to_string())].into();
+        told(vault.draft_soul(&project, &parts(held), None, "2026-12-24"));
+        vault
+            .draft_soul(&project, &parts("A shop."), None, "2026-12-24")
+            .unwrap();
+        let read = super::super::soul::revision(&vault.soul_text(&project).unwrap());
+        for (text, why) in [(held, "Why"), ("A toy shop.", held)] {
+            told(vault.update_soul(&project, &parts(text), why, Some(&read), "2026-12-24"));
+        }
+        assert!(vault.notes().iter().all(|note| !note.body.contains("plum")));
     }
 
     #[test]
@@ -1856,14 +1973,17 @@ mod tests {
                 "2026-12-07",
             )
             .unwrap();
-        let hits = vault.search("pnpm build", None, None, 10);
+        SessionMemory::open_in_tests(vault.root(), &["/p/mood-code"]);
+        let who = SessionMemory::for_test(vault.root(), None);
+        let reach = Reach::load(&vault, &who).unwrap();
+        let hits = vault.search("pnpm build", None, &reach, 10);
         assert_eq!(hits.len(), 2);
         assert_eq!(hits[0].path, "mood-code/notes/2026-12-07-build");
         assert_eq!(hits[0].label, "Build and check commands");
-        let hits = vault.search("pnpm", Some("me"), None, 10);
+        let hits = vault.search("pnpm", Some("me"), &reach, 10);
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].snippet, "Prefers pnpm.");
-        assert!(vault.search("kubernetes", None, None, 10).is_empty());
+        assert!(vault.search("kubernetes", None, &reach, 10).is_empty());
         let notes = vault.notes();
         assert_eq!(notes.len(), 2);
         assert!(notes.iter().all(|note| note.file.ends_with(".md")));
@@ -2021,34 +2141,5 @@ mod tests {
         for path in paths {
             assert!(index.contains(&format!("[[{path}]]")), "{path}\n{index}");
         }
-    }
-
-    #[test]
-    fn a_fresh_addition_is_rebuilt_with_its_undo() {
-        let (_dir, vault) = vault();
-        let added = vault
-            .add(
-                &Scope::Me,
-                None,
-                "Short answers",
-                "",
-                "Keep it short.",
-                "2026-12-07",
-            )
-            .unwrap();
-        let rebuilt = vault
-            .fresh_addition(&added.path, std::time::Duration::from_secs(60))
-            .unwrap();
-        assert_eq!(rebuilt, added);
-        assert_eq!(
-            vault.fresh_addition(&added.path, std::time::Duration::ZERO),
-            None
-        );
-        assert_eq!(
-            vault.fresh_addition("me/missing", std::time::Duration::from_secs(60)),
-            None
-        );
-        vault.undo(&rebuilt.undo).unwrap();
-        assert_eq!(vault.note_text(&added.path), None);
     }
 }

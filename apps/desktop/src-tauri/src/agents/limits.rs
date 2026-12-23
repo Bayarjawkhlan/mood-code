@@ -49,6 +49,15 @@ pub async fn git_dirs(roots: &[PathBuf]) -> Vec<PathBuf> {
     dirs
 }
 
+// A thread that answers another project gets none: with the history of a repository above its folder, git prints files
+// that its project does not hold.
+pub async fn git_reads(roots: &[PathBuf], answers: bool) -> Vec<PathBuf> {
+    if answers {
+        return Vec::new();
+    }
+    git_dirs(roots).await
+}
+
 // Ignored files count too. A folder git cannot list counts as holding one when its top level does.
 pub async fn holds_secrets(roots: &[PathBuf]) -> bool {
     let args = [
@@ -149,10 +158,12 @@ mod tests {
         git(&["init", "-q"]);
         git(&["commit", "-q", "--allow-empty", "-m", "x"]);
         git(&["worktree", "add", "-q", tree.to_str().unwrap()]);
-        assert_eq!(git_dirs(&[tree]).await, vec![main.join(".git")]);
+        let trees = [tree, main.join("app")];
+        std::fs::create_dir(main.join("app")).unwrap();
+        assert_eq!(git_reads(&trees, false).await, vec![main.join(".git")]);
+        assert!(git_reads(&trees, true).await.is_empty());
         assert!(git_dirs(&[main.clone(), home.clone()]).await.is_empty());
         assert!(!holds_secrets(&[main.clone(), home.clone()]).await);
-        std::fs::create_dir(main.join("app")).unwrap();
         std::fs::write(main.join(".gitignore"), ".env*\n").unwrap();
         std::fs::write(main.join("app/.env.local"), "KEY=1").unwrap();
         assert!(holds_secrets(&[main]).await);

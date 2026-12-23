@@ -36,8 +36,11 @@ const pinnedFirst = (threads: Array<Thread>) => {
 
 const bucketsByProject = (threads: ReadonlyArray<Thread>, now: number, order: RailOrder) => {
   const byProject = new Map<string, Buckets>()
+  const byId = new Map(threads.map((thread) => [thread.id, thread]))
   for (const thread of orderThreads(threads.filter(isListed), order)) {
-    const key = thread.projectId ?? NO_PROJECT
+    // A thread that answers a question has no project of its own and stands under the one that asked.
+    const home = (thread.asks && thread.parent && byId.get(thread.parent.threadId)) ?? thread
+    const key = home.projectId ?? NO_PROJECT
     const buckets = byProject.get(key) ?? { active: [], snoozed: [], settled: [] }
     const bucket = threadBucket(thread, now)
     if (bucket !== 'archived') buckets[bucket].push(thread)

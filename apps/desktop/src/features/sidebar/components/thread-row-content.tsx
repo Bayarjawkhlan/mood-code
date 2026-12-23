@@ -30,6 +30,8 @@ export type ThreadRowView = {
   branch: string | null
   project: Project | null
   projectName: string
+  // The project a sub-thread answers a question about.
+  asked?: Project | null
   agent: AgentKind
   choice: ModelChoice | null
   computer: string | null
@@ -94,6 +96,7 @@ export const ThreadRowContent = ({ plan, forms, sameHeight, view, actions }: Thr
   return (
     <>
       <StatusRing state={view.ring} className='pointer-events-none' />
+      {view.asked ? <ProjectAvatar project={view.asked} size='xs' className='pointer-events-none' /> : null}
       <span className='pointer-events-none flex min-w-0 flex-1 flex-col'>
         {plan.lines.map((line, index) => {
           const endsHere = index === 0 && !isAside

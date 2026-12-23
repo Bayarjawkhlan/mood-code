@@ -278,10 +278,11 @@ export const useIsFolderBusy = (root: string | null) =>
 // The commands and skills the thread's instance offers, for showing `/name` tokens as chips.
 export const useSkillNames = (threadId: string) => {
   const agent = useThreadField(threadId, 'agent')
+  const answers = useThreadField(threadId, 'asks') !== undefined
   const instanceId = useThreadField(threadId, 'choice')?.instanceId ?? null
   const commands = useProviders((state) => (instanceId ? state.catalogs[instanceId]?.commands : undefined))
   const hasSideQuestion = useProviders(
-    (state) => state.kinds.find((info) => info.kind === agent)?.capabilities.sideQuestion === true
+    (state) => !answers && state.kinds.find((info) => info.kind === agent)?.capabilities.sideQuestion === true
   )
   return useMemo(
     () =>
@@ -321,6 +322,7 @@ export const toComposerImages = (prompt: Pick<Prompt, 'images'>): Array<Composer
 
 export const toPrompt = (submission: ComposerSubmission, root: string | null): Prompt => ({
   by: 'owner',
+  typed: true,
   text: replaceAttachmentTokens(submission.text, submission.attachments, (attachment) =>
     attachmentMention(attachment, root)
   ),
@@ -756,6 +758,12 @@ export const closeSession = async (threadId: string) => {
 
 onWorktreeLeft(closeSession)
 
+const askedProject = (projectId: ProjectId) => {
+  const project = useWorkspace.getState().projects.find((candidate) => candidate.id === projectId)
+  if (!project) throw new Error(t`This thread’s project was removed.`)
+  return project
+}
+
 const openThread = async (threadId: string) => {
   const thread = findThread(threadId)
   if (!thread) throw new Error(t`The thread no longer exists.`)
@@ -764,6 +772,7 @@ const openThread = async (threadId: string) => {
   const automation = rulesAutomationOf(thread)
   const last = thread.items.findLast((item): item is UserItem => item.kind === 'user')
   const noPush = isPushOff(thread)
+  const asked = thread.asks && askedProject(thread.asks.projectId)
   openedIn.set(threadId, { folder: cwd, noPush })
   const info = await ipc.sessionOpen(
     {
@@ -777,6 +786,7 @@ const openThread = async (threadId: string) => {
       simulators: useSettings.getState().agentsUseSimulators,
       threads: thread.schedule?.role !== 'improve',
       ...(thread.helper && { helper: thread.helper.role }),
+      ...(asked && { asks: { name: asked.name, path: asked.path } }),
       noPush,
       ...(automation && { automation: automation.id }),
       ...(thread.bot && {
@@ -934,6 +944,7 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
             : `${typed.text}\n\n${asEarlierWork(waitsFor.request, draft.text)}`,
           images: typed.images,
           ...(typed.from && { from: typed.from }),
+          ...(typed.typed && { typed: true }),
           ...(isSame ? strictest(typed, waitsFor) : { by: 'owner' })
         }
       : typed
@@ -950,7 +961,8 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
     ...((origin === 'handoff' || draft) && { handoff: true }),
     ...(origin === 'wake' && { wake: true }),
     ...(prompt.request ? { request: prompt.request } : { by: prompt.by }),
-    ...(prompt.from && { from: prompt.from })
+    ...(prompt.from && { from: prompt.from }),
+    ...(prompt.typed && { typed: true })
   }
   const live = liveState(threadId)
   live.stopRequested = false
@@ -1070,7 +1082,19 @@ export const runHere = (threadId: string) => {
   const last = thread.items.findLast((item): item is UserItem => item.kind === 'user')
   useWorkspace.getState().updateThread(threadId, { runsOn: undefined })
   if (thread.projectId !== null) useWorkspace.getState().updateProject(thread.projectId, { lastRunsOn: undefined })
-  if (last) sendOrQueue(threadId, { text: last.text, images: last.images, ...worksForOf(thread.bot, last) })
+  if (last) sendAgain(thread, last)
+}
+
+let redeliver: ((threadId: string) => void) | null = null
+
+// Results whose turn failed unread wait in the thread again, so they go out from there and not from the old prompt.
+export const onRedeliver = (listener: (threadId: string) => void) => {
+  redeliver = listener
+}
+
+const sendAgain = ({ id, bot }: Thread, { text, images, wake, from, typed, ...item }: UserItem) => {
+  if (wake) redeliver?.(id)
+  else sendOrQueue(id, { text, images, ...(from && { from }), ...(typed && { typed }), ...worksForOf(bot, item) })
 }
 
 const isWorktreeFailure = (item: ChatItem) => item.kind === 'notice' && item.action?.kind === 'projectFolder'
@@ -1080,7 +1104,7 @@ const unsentPrompts = (items: ReadonlyArray<ChatItem>) => {
   const last = items.findLastIndex((item) => item.kind !== 'user' && !isWorktreeFailure(item))
   return items.filter((item, index): item is UserItem => {
     const next = items[index + 1]
-    return index > last && item.kind === 'user' && next !== undefined && isWorktreeFailure(next)
+    return index > last && item.kind === 'user' && !item.wake && next !== undefined && isWorktreeFailure(next)
   })
 }
 
@@ -1095,7 +1119,7 @@ export const continueInProjectFolder = (threadId: string) => {
     ...rest,
     items: rest.items.filter((item, at) => at < index || (at > index && !isWorktreeFailure(item)))
   }))
-  sendOrQueue(threadId, { text: last.text, images: last.images, ...worksForOf(thread.bot, last) })
+  sendAgain(thread, last)
 }
 
 // A finished turn's length and cost show on its "Worked for" line instead of a notice.
@@ -1210,7 +1234,10 @@ export const submitPrompt = (threadId: string, submission: ComposerSubmission, s
   const prompt = toPrompt(submission, root)
   // A schedule run has no sub-threads, so `/btw` goes to the agent as typed.
   const command =
-    thread.schedule === undefined && thread.helper === undefined && capabilitiesOf(thread.agent)?.sideQuestion === true
+    thread.schedule === undefined &&
+    thread.helper === undefined &&
+    thread.asks === undefined &&
+    capabilitiesOf(thread.agent)?.sideQuestion === true
       ? new RegExp(`^/${SIDE_QUESTION_COMMAND}(?:\\s+([\\s\\S]*))?$`).exec(prompt.text)
       : null
   if (command) {
@@ -2225,8 +2252,15 @@ const switchOrStopOnLimit = async (threadId: string, reported: number | null) =>
 const switchOnLimit = async (threadId: string, reported: number | null) => {
   const thread = findThread(threadId)
   const { fallbackChain } = useSettings.getState()
-  // A job's reviewer must stay on an agent that cannot write; the job picks the next one itself.
-  if (!thread || thread.helper || isRemote(thread) || thread.runsOn !== undefined || fallbackChain.length === 0)
+  // A thread that only reads must stay on an agent that cannot write.
+  if (
+    !thread ||
+    thread.helper ||
+    thread.asks ||
+    isRemote(thread) ||
+    thread.runsOn !== undefined ||
+    fallbackChain.length === 0
+  )
     return false
   const now = Date.now()
   const current = threadChoice(thread)

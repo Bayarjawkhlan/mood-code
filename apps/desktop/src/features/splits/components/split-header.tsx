@@ -27,6 +27,7 @@ export const SplitHeader = ({ split, index, isFocused, canClose }: SplitHeaderPr
 
   const thread = useWorkspace((state) => state.threads.find((item) => item.id === split.threadId))
   const location = useThreadLocation(split.threadId)
+  const asked = useWorkspace((state) => state.projects.find((item) => item.id === thread?.asks?.projectId))
   const close = useSplits((state) => state.close)
   const isGithubOn = useSettings((state) => state.scmProviders.includes('github'))
   const capabilities = useCapabilities(thread?.agent)
@@ -54,10 +55,10 @@ export const SplitHeader = ({ split, index, isFocused, canClose }: SplitHeaderPr
         )}
       >
         <span className='flex min-w-0 flex-1 items-center gap-1.5 text-[0.8125rem]'>
-          <ProjectAvatar project={location?.project ?? null} size='sm' />
+          <ProjectAvatar project={asked ?? location?.project ?? null} size='sm' />
           {/* The project name gives way first, so the title stays readable in a narrow split. */}
           <span className='min-w-4 shrink-[1000] truncate text-muted-foreground'>
-            {location?.name ?? t`No project`}
+            {asked?.name ?? location?.name ?? t`No project`}
           </span>
           <span className='shrink-0 text-muted-foreground/60'>/</span>
           {sub ? (

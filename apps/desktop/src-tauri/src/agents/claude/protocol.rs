@@ -145,6 +145,16 @@ pub fn launch_args(start: &Start, options: &SessionOptions, guard: &Guard) -> Ve
         // Claude Code 2.1.357 also takes `false` here, but older versions reject it.
         settings["attribution"] = json!({ "commit": "", "pr": "", "sessionUrl": false });
     }
+    // Grep and Glob ask nobody about a file that only an `ask` rule names, so these are denied. `//` starts at the disk's
+    // root: a pattern without it holds only in the folder the session runs in.
+    if *guard != Guard::Open || options.read_only {
+        let mut denied = vec!["Read(//**/.env)", "Read(//**/.env.*)"];
+        // It has no git, and the plain files in there name branches, commits and folders of other worktrees.
+        if options.read_only && matches!(guard, Guard::Limited { .. }) {
+            denied.extend(["Read(//**/.git)", "Read(//**/.git/**)"]);
+        }
+        settings["permissions"]["deny"] = json!(denied);
+    }
     // Claude Code runs commands it knows to be read-only without asking, unless a rule says to ask.
     match guard {
         Guard::Open => {}
@@ -154,16 +164,14 @@ pub fn launch_args(start: &Start, options: &SessionOptions, guard: &Guard) -> Ve
             holds_secrets,
         } => {
             settings["autoMemoryEnabled"] = json!(false);
-            settings["permissions"] = json!({
-                "allow": read_dirs.iter().map(|dir| format!("Read(/{}/**)", dir.display())).collect::<Vec<_>>(),
-                "ask": [
-                    "Read(**/.env)",
-                    "Read(**/.env.*)",
-                    if *holds_secrets { "Bash" } else { "Bash(ps:*)" },
-                ],
-            });
+            settings["permissions"]["allow"] = read_dirs
+                .iter()
+                .map(|dir| json!(format!("Read(/{}/**)", dir.display())))
+                .collect();
+            settings["permissions"]["ask"] =
+                json!([if *holds_secrets { "Bash" } else { "Bash(ps:*)" }]);
         }
-        Guard::ReadOnly => settings["permissions"] = json!({ "ask": ["Bash"] }),
+        Guard::ReadOnly => settings["permissions"]["ask"] = json!(["Bash"]),
     }
     args.extend(["--settings".into(), settings.to_string()]);
     if *guard != Guard::Open {
@@ -412,6 +420,17 @@ mod tests {
         assert_eq!((count("--tools"), count("--setting-sources")), (1, 1));
         let sources = args.iter().position(|arg| arg == "--setting-sources");
         assert_eq!(args[sources.unwrap() + 1], "");
+        let settings = args.iter().position(|arg| arg == "--settings").unwrap();
+        let settings: Value = serde_json::from_str(&args[settings + 1]).unwrap();
+        assert_eq!(
+            settings["permissions"]["deny"],
+            json!([
+                "Read(//**/.env)",
+                "Read(//**/.env.*)",
+                "Read(//**/.git)",
+                "Read(//**/.git/**)"
+            ])
+        );
     }
 
     fn options() -> SessionOptions {
@@ -486,10 +505,43 @@ mod tests {
             settings["permissions"]["allow"],
             json!(["Read(//vault/bots/moss/skills/**)"])
         );
-        assert_eq!(
-            settings["permissions"]["ask"],
-            json!(["Read(**/.env)", "Read(**/.env.*)", "Bash"])
-        );
+        assert_eq!(settings["permissions"]["ask"], json!(["Bash"]));
+    }
+
+    #[test]
+    fn no_session_that_works_for_others_or_only_reads_can_print_an_env_file() {
+        let start = Start::New {
+            session_id: "s1".into(),
+        };
+        let limited = |holds_secrets| Guard::Limited {
+            read_dirs: Vec::new(),
+            holds_secrets,
+        };
+        let free = SessionOptions::default();
+        let locked = SessionOptions::default().locked();
+        for (who, options, guard) in [
+            ("a bot's turn for someone else", &free, limited(false)),
+            ("the same beside a .env file", &free, limited(true)),
+            ("a bot looking around", &free, Guard::ReadOnly),
+            ("a job's reviewer or planner", &locked, Guard::Open),
+            (
+                "the reviewer of someone else's job",
+                &locked,
+                limited(false),
+            ),
+            ("the answer to a question", &locked, limited(true)),
+        ] {
+            let args = launch_args(&start, options, &guard);
+            let at = args.iter().position(|arg| arg == "--settings").unwrap();
+            let settings: Value = serde_json::from_str(&args[at + 1]).unwrap();
+            let mut denied = vec!["Read(//**/.env)", "Read(//**/.env.*)"];
+            if options.read_only && guard != Guard::Open {
+                denied.extend(["Read(//**/.git)", "Read(//**/.git/**)"]);
+            }
+            assert_eq!(settings["permissions"]["deny"], json!(denied), "{who}");
+        }
+        let own = launch_args(&start, &free, &Guard::Open).join(" ");
+        assert!(!own.contains("permissions"));
     }
 
     #[test]

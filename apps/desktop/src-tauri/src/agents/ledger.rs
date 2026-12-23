@@ -7,6 +7,7 @@ use super::ApprovalDecision;
 use super::approval::{AllowRule, PendingApproval};
 use super::question::PendingQuestion;
 use crate::automation::rules::{Reach, StandingRule};
+use crate::memory::ProjectInput;
 
 const READ_ONLY_REFUSAL: &str = "This is a read-only look around. Read files, or use git -C <project> with log, status, diff or show, and gh issue, \
      pr and run with list or view and --repo, one command at a time without pipes.";
@@ -58,6 +59,8 @@ pub struct Ledger {
     // The working folder and the extra folders: where a remembered file-tool rule applies.
     pub roots: Vec<PathBuf>,
     pub is_locked: bool,
+    // The project it answers another one's question about; every turn stays limited to that project's folder.
+    pub asks: Option<ProjectInput>,
 }
 
 const LOCKED_REFUSAL: &str = "This thread is read only. Work with the files you can read.";
@@ -179,6 +182,7 @@ impl SharedLedger {
             is_limited: false,
             roots: Vec::new(),
             is_locked: false,
+            asks: None,
         })))
     }
 

@@ -57,6 +57,14 @@ const shapeOf = (entry: PinnedEntry) => {
 const projects = [project('alpha'), project('beta', { hiddenAt: 5 }), project('gamma', { archived: true })]
 
 describe('railLists groups', () => {
+  it('puts a thread that answers a question under the one that asked', () => {
+    const asking = thread('q', 'alpha')
+    const answers = { asks: { projectId: 'beta' as ProjectId }, parent: { threadId: 'q' } as Thread['parent'] }
+    const [alpha] = listsOf([asking, thread('a', null, answers)], projects).groups
+    expect(alpha?.active.map(({ id }) => id).toSorted()).toEqual(['a', 'q'])
+    expect(keys([thread('a', null, answers)], projects)).toContain(NO_PROJECT)
+  })
+
   it('leaves hidden and archived projects out of the list', () => {
     expect(keys([thread('t', 'beta')], projects)).toEqual(['alpha'])
   })

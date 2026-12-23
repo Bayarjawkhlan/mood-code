@@ -1,4 +1,4 @@
-import { Trans } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
@@ -71,6 +71,7 @@ export const ThreadChat = ({
   turnFilter,
   promptHeader
 }: ThreadChatProps) => {
+  const { t } = useLingui()
   const items = useThreadField(threadId, 'items')
   const subThreads = useThreadField(threadId, 'subThreads')
   const queue = useThreadField(threadId, 'queue')
@@ -90,6 +91,8 @@ export const ThreadChat = ({
       ? (worktreePath ?? state.projects.find((project) => project.id === projectId)?.path ?? null)
       : null
   )
+  const askedId = useThreadField(threadId, 'asks')?.projectId
+  const askedName = useWorkspace((state) => state.projects.find((project) => project.id === askedId)?.name)
   const openNewThread = useNewThread((state) => state.open)
   const capabilities = useCapabilities(agent)
   const canRewindChat = capabilities?.rewind === true
@@ -290,8 +293,12 @@ export const ThreadChat = ({
           history={promptHistory(items)}
           threadProvider={agent}
           environmentId={environmentId}
-          hasSideQuestion={!isCard}
-          placeholder={placeholder}
+          hasSideQuestion={!isCard && askedId === undefined}
+          isReadOnly={askedId !== undefined}
+          placeholder={
+            placeholder ??
+            (askedName === undefined ? undefined : t`Ask more about ${askedName}. The agent here can only read.`)
+          }
           runsOn={environmentId === undefined && projectId !== null && !hasWorktree ? runsOn : undefined}
           onRunsOnChange={(next) => changeRunsOn(threadId, next)}
           onChoiceChange={(choice) => void changeChoice(threadId, choice)}

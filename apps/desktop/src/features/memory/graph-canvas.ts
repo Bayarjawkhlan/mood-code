@@ -11,15 +11,18 @@ import {
   labelOpacity,
   neighboursOf,
   readableOn,
+  soulRadius,
   startPositions,
   stepTo,
   toScreen,
   toWorld,
   zoomAt
 } from './graph'
+import { rgbCss as css, paintPicture } from './soul-pictures'
 import type {
   FolderId,
   GraphColor,
+  GraphEdge,
   GraphNode,
   GraphPositions,
   GraphSettings,
@@ -51,7 +54,7 @@ type Dot = GraphNode & {
 type Line = SimulationLinkDatum<Dot> & {
   source: Dot
   target: Dot
-  kind: 'link' | 'related'
+  kind: GraphEdge['kind']
   lit: number
   glow: number
 }
@@ -98,10 +101,13 @@ const FONT_PX = 11.5
 const FIT_PADDING = 56
 const SLICE_MS = 10
 const NEARLY_SETTLED = 0.08
+// Drawn without a graphics card, one path with thousands of crossing lines takes many times as long as many short ones.
+const LINES_PER_PATH = 100
+const PULLS = { link: 1.4, part: 4, related: 0.7 } as const
+// A soul keeps room for its notes around it.
+const SOUL_PUSH = 3
 
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
-
-const css = ([red, green, blue]: Rgb) => `rgb(${red} ${green} ${blue})`
 
 const blend = (from: Rgb, to: Rgb, share: number): Rgb => [
   Math.round(from[0] + (to[0] - from[0]) * share),
@@ -239,6 +245,8 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
   let isLightStale = true
   let areSizesStale = true
   let isDestroyed = false
+  let avatars: ReadonlyMap<FolderId, Element> = new Map()
+  let pictures = new Map<FolderId, { avatar: Element; look: string; canvas: HTMLCanvasElement }>()
 
   const links = forceLink<Dot, Line>().id((dot) => dot.id)
   const charge = forceManyBody<Dot>()
@@ -256,12 +264,11 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
   const applyForces = () => {
     const count = (id: string) => neighbours.get(id)?.size ?? 1
     links
-      .distance((line) => settings.length * (line.kind === 'link' ? 1 : 1.2))
-      .strength(
-        (line) =>
-          (settings.pull * (line.kind === 'link' ? 1.4 : 0.7)) / Math.min(count(line.source.id), count(line.target.id))
+      .distance((line) => settings.length * (line.kind === 'related' ? 1.2 : 1))
+      .strength((line) =>
+        Math.min(1, (settings.pull * PULLS[line.kind]) / Math.min(count(line.source.id), count(line.target.id)))
       )
-    charge.strength(-settings.push * 16)
+    charge.strength((dot) => -settings.push * 16 * (dot.isSoul ? SOUL_PUSH : 1))
     pullX.strength(settings.centre * 0.14)
     pullY.strength(settings.centre * 0.14)
   }
@@ -345,7 +352,11 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
 
   const updateSizes = () => {
     areSizesStale = false
-    for (const dot of dots) dot.radius = dotRadius(dot.weight, settings.dotSize, view.zoom)
+    for (const dot of dots) {
+      dot.radius = dot.isSoul
+        ? soulRadius(settings.dotSize, view.zoom)
+        : dotRadius(dot.weight, settings.dotSize, view.zoom)
+    }
   }
 
   const active = () => hovered ?? focused
@@ -362,7 +373,8 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
       const isNear = dot.id === centre || (near?.has(dot.id) ?? false)
       const isMatch = matches?.has(dot.id) ?? false
       const always = isNear || dot.id === selected
-      const strength = always || isMatch ? 1 : labelOpacity(view.zoom * (options.isSmall ? 1.6 : 1), dot.weight)
+      const strength =
+        always || isMatch || dot.isSoul ? 1 : labelOpacity(view.zoom * (options.isSmall ? 1.6 : 1), dot.weight)
       if (strength <= 0) continue
       opacity.set(dot.id, strength)
       boxes.push({
@@ -372,15 +384,17 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
         topAbove: dot.y * view.zoom - dot.radius - 2 - height,
         width: dot.textWidth + 6,
         height,
-        priority: dot.weight + (dot.id === centre ? 1000 : 0) + (isMatch ? 500 : 0),
-        always
+        priority: dot.weight + (dot.id === centre ? 1000 : 0) + (isMatch ? 500 : 0) + (dot.isSoul ? 250 : 0),
+        always,
+        ...(dot.isSoul && { isOverNotes: true })
       })
     }
     const taken = dots.map((dot) => ({
       left: dot.x * view.zoom - dot.radius,
       top: dot.y * view.zoom - dot.radius,
       width: dot.radius * 2,
-      height: dot.radius * 2
+      height: dot.radius * 2,
+      isNote: !dot.isSoul
     }))
     const chosen = chooseLabels(boxes, taken)
     for (const dot of dots) {
@@ -486,6 +500,7 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
   const strokeLines = (group: ReadonlyArray<Line>) => {
     if (!context) return
     context.beginPath()
+    let traced = 0
     for (const { source, target } of group) {
       const [x1, y1] = [source.x * view.zoom + view.x, source.y * view.zoom + view.y]
       const [x2, y2] = [target.x * view.zoom + view.x, target.y * view.zoom + view.y]
@@ -499,6 +514,10 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
       }
       context.moveTo(x1, y1)
       context.lineTo(x2, y2)
+      traced += 1
+      if (traced % LINES_PER_PATH > 0) continue
+      context.stroke()
+      context.beginPath()
     }
     context.stroke()
   }
@@ -512,7 +531,7 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
       const [kind, lit] = key.split('/')
       context.globalAlpha = 0.14 + 0.86 * Number(lit)
       context.strokeStyle = kind === 'link' ? theme.link : theme.related
-      context.setLineDash(kind === 'link' ? [] : dash)
+      context.setLineDash(kind === 'related' ? dash : [])
       strokeLines(group)
     }
     context.strokeStyle = theme.signal
@@ -521,7 +540,7 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
     )) {
       const [kind, glow] = key.split('/')
       context.globalAlpha = Number(glow) * (kind === 'link' ? 0.9 : 0.7)
-      context.setLineDash(kind === 'link' ? [] : dash)
+      context.setLineDash(kind === 'related' ? dash : [])
       strokeLines(group)
     }
     context.setLineDash([])
@@ -549,7 +568,7 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
   const drawDots = () => {
     if (!context) return
     const shown = dots.filter((dot) => isOnScreen(dot, dot.radius))
-    const solid = shown.filter((dot) => dot.kind !== 'missing')
+    const solid = shown.filter((dot) => dot.kind !== 'missing' && !(dot.isSoul && pictures.has(dot.folder)))
     for (const [color, group] of grouped(solid, (dot) => theme.dot(dot, level(dot.lit)))) {
       context.fillStyle = color
       context.beginPath()
@@ -569,6 +588,21 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
         context.globalAlpha = DIMMED + (1 - DIMMED) * Number(lit)
         context.stroke()
       }
+      context.globalAlpha = 1
+    }
+    for (const dot of shown) {
+      const picture = dot.isSoul ? pictures.get(dot.folder)?.canvas : undefined
+      if (!picture) continue
+      const { x, y } = toScreen(view, dot)
+      const radius = dot.radius * (1 - (1 - dot.grown) ** 3)
+      if (dot.lit < 1) {
+        context.fillStyle = css(theme.background)
+        context.beginPath()
+        trace(dot, 0)
+        context.fill()
+        context.globalAlpha = DIMMED + (1 - DIMMED) * dot.lit
+      }
+      context.drawImage(picture, x - radius, y - radius, radius * 2, radius * 2)
       context.globalAlpha = 1
     }
     for (const id of new Set([selected, focused])) {
@@ -975,9 +1009,32 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
     request()
   }
 
+  // One avatar changes at a time while images load, so the others keep their picture.
+  const paintPictures = () => {
+    const before = pictures
+    pictures = new Map(
+      [...avatars].map(([folder, avatar]) => {
+        const look = avatar instanceof HTMLImageElement ? '' : avatar.outerHTML
+        const known = before.get(folder)
+        if (known?.avatar === avatar && known.look === look) return [folder, known]
+        const ring = theme.folders.get(folder) ?? theme.foreground
+        const inks = {
+          background: css(theme.background),
+          ring: css(ring),
+          tint: css(blend(theme.background, ring, 0.16)),
+          family
+        }
+        return [folder, { avatar, look, canvas: paintPicture(avatar, inks, request) }]
+      })
+    )
+    request()
+  }
+
   const readColors = () => {
     theme = readTheme(canvas.parentElement ?? document.body, colors)
     family = getComputedStyle(canvas).fontFamily
+    pictures = new Map()
+    paintPictures()
     options.onSwatches(new Map([...theme.folders].map(([folder, color]) => [folder, css(color)])))
     measure()
     request()
@@ -1016,6 +1073,10 @@ export const createGraphCanvas = (canvas: HTMLCanvasElement, options: GraphCanva
     setColors: (next: ReadonlyMap<FolderId, GraphColor>) => {
       colors = next
       readColors()
+    },
+    setAvatars: (next: ReadonlyMap<FolderId, Element>) => {
+      avatars = next
+      paintPictures()
     },
     setMarks: (marks: { selected: string | null; matches: ReadonlySet<string> | null }) => {
       const isOther = marks.selected !== selected

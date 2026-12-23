@@ -1,12 +1,17 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/lib/test-page'
+import { requestFrom } from '@/features/bots/caps'
+import { useBots } from '@/features/bots/store'
+import { useMemory } from '@/features/memory/store'
 import type * as PullRequests from '@/features/pull-requests/utils'
 import { useSettings } from '@/features/settings/store'
 import { useSplits } from '@/features/splits/store'
 import { useApprovals } from '@/features/threads/store'
+import { childThreadId } from '@/features/threads/tool-runs'
 import {
   answerApproval,
   closeSession,
+  continueInProjectFolder,
   removeQueued,
   sendPrompt,
   sendQueuedNow,
@@ -14,11 +19,13 @@ import {
   watchAutoSettle
 } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
-import type { Project, Thread, ThreadHandoffItem, ThreadQuestionItem } from '@/features/workspace/types'
+import type { Project, Thread, ThreadHandoffItem, ThreadQuestionItem, ToolItem } from '@/features/workspace/types'
 import { settleThread } from '@/features/workspace/utils'
 import { watchSettledWorktrees } from '@/features/worktrees/settled'
 import type * as Ipc from '@/lib/ipc'
 import type {
+  Bot,
+  OpenSessionRequest,
   SessionEvent,
   SubThreadPlanRequest,
   SubThreadResultRequest,
@@ -26,7 +33,7 @@ import type {
   ThreadToolReply
 } from '@/lib/ipc'
 import { AUTO_CLOSE_MS } from './constants'
-import { aSub, aThread, link, waitingSub } from './fixtures'
+import { aPrompt, aSub, aThread, link, waitingSub } from './fixtures'
 import { useAutoClose, useParentRemoval } from './store'
 import { answerHandoff, answerThreadQuestion, askAboutSubThreads, removeParent, watchOrchestration } from './utils'
 
@@ -40,6 +47,11 @@ const app = vi.hoisted(() => ({
   worktrees: 0,
   isCallSeen: true,
   holdsStop: false,
+  opened: [] as Array<OpenSessionRequest>,
+  checkAsked: vi.fn(),
+  setAccess: vi.fn(),
+  onResult: vi.fn(),
+  plan: vi.fn(),
   onMerged: null as ((threadIds: ReadonlyArray<string>) => void) | null,
   approve: vi.fn()
 }))
@@ -54,17 +66,23 @@ vi.mock('@/lib/ipc', async (original) => {
       app.replies.get(callId)?.(reply)
       return app.isCallSeen
     },
-    threadsPlan: (request: SubThreadPlanRequest) => ({
-      type: 'start',
-      instanceId: 'claude:default',
-      kind: 'claude',
-      reason: { provider: { kind: 'parent' }, account: { kind: 'onlyAccount' } },
-      access: request.parentAccess,
-      depth: request.parentDepth + 1,
-      queued: false,
-      waitsOn: []
-    }),
-    threadsResult: (request: SubThreadResultRequest) => ({
+    threadsPlan: (request: SubThreadPlanRequest) =>
+      app.plan(request) ?? {
+        type: 'start',
+        instanceId: 'claude:default',
+        kind: 'claude',
+        reason: { provider: { kind: 'parent' }, account: { kind: 'onlyAccount' } },
+        access: request.parentAccess,
+        depth: request.parentDepth + 1,
+        queued: false,
+        waitsOn: []
+      },
+    memoryProjectFolders: (paths: Array<string>) =>
+      Object.fromEntries(paths.map((path) => [path, path.split('/').at(-1)])),
+    memoryCheckAsked: (path: string) => app.checkAsked(path) ?? { type: 'open' },
+    memorySetAccess: (...args: Array<never>) => app.setAccess(...args) ?? [],
+    threadsResult: async (request: SubThreadResultRequest) => ({
+      ...(await app.onResult()),
       text: `${request.title}: ${request.cutOff ? 'cut off' : (request.report?.status ?? request.outcome)}: ${request.reply}`,
       wake: !request.wake ? 'off' : request.parentRunning ? 'afterTurn' : 'now',
       status: request.report?.status ?? (request.outcome === 'done' ? 'completed' : 'failed')
@@ -81,7 +99,8 @@ vi.mock('@/lib/ipc', async (original) => {
       return { kind: 'removed' }
     },
     scratchDir: () => '/scratch',
-    sessionOpen: (request: { sessionId: string }, onEvent: (event: SessionEvent) => void) => {
+    sessionOpen: (request: OpenSessionRequest, onEvent: (event: SessionEvent) => void) => {
+      app.opened.push(request)
       app.sessions.set(request.sessionId, onEvent)
       return { providerSessionId: 'x', running: false, pendingStart: null }
     },
@@ -161,7 +180,7 @@ const start = (threads: Array<Thread>) => {
 }
 
 const runTurn = async (threadId: string, text = 'go') => {
-  sendPrompt(threadId, { text, images: [], by: 'owner' })
+  sendPrompt(threadId, { text, images: [], by: 'owner', typed: true })
   await settle()
 }
 
@@ -186,6 +205,12 @@ beforeEach(() => {
   app.isCallSeen = true
   app.holdsStop = false
   app.approve.mockReset()
+  app.opened.length = 0
+  app.checkAsked.mockReset()
+  app.setAccess.mockReset()
+  app.onResult.mockReset()
+  app.plan.mockReset()
+  useMemory.setState(useMemory.getInitialState())
   useSettings.getState().update({ subThreadsMax: 6, subThreadsAutoClose: true, coordinatorsApprove: false })
 })
 
@@ -263,6 +288,376 @@ describe('results', () => {
     expect(must('p').items).toMatchObject([{ kind: 'threadResult', text: 'Cut: cut off: null', delivered: false }])
     expect(must('p').turnStartedAt).toBeNull()
     expect(must('a').cutOff).toBeUndefined()
+  })
+})
+
+describe('project_ask', () => {
+  const project = (id: string, patch: Partial<Project> = {}) =>
+    ({ id, name: id.toUpperCase(), path: `/p/${id}`, ...patch }) as unknown as Project
+  const shop = project('shop')
+  const teka = project('teka')
+
+  const startIn = async (caller: Partial<Thread> = {}, others: Array<Thread> = []) => {
+    await start([aThread('p', { projectId: shop.id, items: [aPrompt('go', { by: 'owner' })], ...caller }), ...others])
+    useWorkspace.setState({ projects: [shop, teka, project('far', { environmentId: 'mac-mini' })] })
+  }
+
+  const askTeka = async (args: Record<string, unknown> = {}) => {
+    const reply = await callTool('p', 'project_ask', { project: 'teka', question: 'Which port?', ...args })
+    await settle()
+    return reply
+  }
+
+  const refuses = async (words: string, args?: Record<string, unknown>) => {
+    expect(await askTeka(args)).toMatchObject({ isError: true, text: expect.stringContaining(words) as string })
+    expect(subsOf('p')).toEqual([])
+    expect(app.opened).toEqual([])
+  }
+
+  it('starts a thread that only reads there, and brings its answer back as a result', async () => {
+    await startIn()
+    const reply = await askTeka()
+    expect(reply.isError).toBe(false)
+    const [made] = subsOf('p')
+    expect(made).toMatchObject({
+      projectId: null,
+      asks: { projectId: teka.id },
+      extraDirs: ['/p/teka'],
+      parent: { depth: 1, workspace: 'shared' }
+    })
+    expect(app.opened).toMatchObject([
+      { cwd: '/scratch', asks: { name: 'TEKA', path: '/p/teka' }, memory: null, options: { access: 'supervised' } }
+    ])
+    const id = made?.id ?? ''
+    expect(childThreadId({ kind: 'tool', name: 'mcp__mood-code__project_ask', output: reply.text } as ToolItem)).toBe(
+      id
+    )
+    expect(lastSent(id)).toContain('memory_read on teka/SOUL')
+    expect(lastSent(id).endsWith('Which port?')).toBe(true)
+    say(id, 'Port 80')
+    await endTurn(id)
+    expect(must('p').items.find((item) => item.kind === 'threadResult')).toMatchObject({ threadId: id })
+    expect(lastSent('p')).toContain('Port 80')
+  })
+
+  it('lets the thread that answers ask, start and send nothing', async () => {
+    await startIn()
+    await askTeka()
+    const id = subsOf('p')[0]?.id ?? ''
+    for (const tool of ['project_ask', 'thread_create', 'thread_send', 'thread_read', 'job_create'] as const)
+      expect(await callTool(id, tool, { project: 'shop', question: 'x', prompt: 'x' })).toEqual({
+        text: 'This thread only reads.',
+        isError: true
+      })
+  })
+
+  it('says the same about a project that is closed as about one that does not exist', async () => {
+    await startIn()
+    await refuses('There is no project "nope" to ask', { project: 'nope' })
+    useMemory.getState().setProjectShared(teka.id, false)
+    await refuses('There is no project "teka" to ask')
+    useMemory.getState().setProjectShared(teka.id, true)
+    useMemory.getState().setProjectEnabled(teka.id, false)
+    await refuses('There is no project "teka" to ask')
+    await refuses('There is no project "far" to ask', { project: 'far' })
+    expect(app.checkAsked).not.toHaveBeenCalled()
+  })
+
+  it('passes on what Rust refuses, and what the limits refuse', async () => {
+    await startIn()
+    app.checkAsked.mockReturnValueOnce({ type: 'refused', reason: 'TEKA is archived, so it cannot be asked' })
+    await refuses('TEKA is archived')
+    app.plan.mockReturnValueOnce({ type: 'refused', reason: 'Every Claude Code account is at its usage limit' })
+    await refuses('usage limit')
+    await refuses('already works in SHOP', { project: 'shop' })
+  })
+
+  it('needs memory in the thread that asks', async () => {
+    await startIn()
+    useMemory.getState().setProjectEnabled(shop.id, false)
+    await refuses('Memory is off')
+    useMemory.getState().setProjectEnabled(shop.id, true)
+    useMemory.getState().update({ enabled: false })
+    await refuses('Memory is off')
+  })
+
+  it('uses the free slots like any sub-thread', async () => {
+    useSettings.getState().update({ subThreadsMax: 1 })
+    await startIn({}, [aSub('s', { turnStartedAt: Date.now() })])
+    expect((await askTeka()).text).toContain('waits for a free slot')
+    expect(app.opened).toEqual([])
+  })
+
+  it('is not for work of other people or of an automation', async () => {
+    const request = requestFrom('github', 'mallory', 'full')
+    await startIn({ items: [aPrompt('go', { request })] })
+    await refuses('Other people take part')
+    unwatch()
+    await startIn({ schedule: { scheduleId: 's', role: 'run' } })
+    await refuses('An automation works alone')
+    unwatch()
+    await startIn({ parent: link({ threadId: 'run' }) }, [
+      aThread('run', { schedule: { scheduleId: 's', role: 'run' } })
+    ])
+    await refuses('An automation works alone')
+  })
+
+  it('lets a bot ask only its own projects, and only for its owner', async () => {
+    const bot = (ids: Array<string>) =>
+      useBots.setState({ bots: [{ id: 'b', projects: ids.map((id) => ({ id })) } as unknown as Bot] })
+    const chat = { projectId: null, bot: { botId: 'b', role: 'chat' } } as const
+    bot([shop.id])
+    await startIn(chat)
+    await refuses('There is no project "teka" to ask')
+    bot([teka.id])
+    const request = requestFrom('github', 'mallory', 'supervised')
+    useWorkspace.getState().changeThread('p', (chatNow) => ({ ...chatNow, items: [aPrompt('go', { request })] }))
+    await refuses('Other people take part')
+    useWorkspace.getState().changeThread('p', (chatNow) => ({ ...chatNow, items: [aPrompt('go', { by: 'owner' })] }))
+    expect((await askTeka()).isError).toBe(false)
+    useBots.setState({ bots: [] })
+  })
+
+  it('takes an agent that can be kept from writing when the asking one cannot', async () => {
+    await startIn({ agent: 'gemini', choice: null })
+    app.plan.mockReturnValueOnce({ type: 'refused', reason: 'Settings do not allow it' })
+    expect((await askTeka()).isError).toBe(false)
+    expect(app.plan.mock.calls.map(([request]) => (request as SubThreadPlanRequest).hint)).toEqual(['claude', 'codex'])
+  })
+})
+
+describe('project_ask, once the project is closed', () => {
+  const project = (id: string, patch: Partial<Project> = {}) =>
+    ({ id, name: id.toUpperCase(), path: `/p/${id}`, ...patch }) as unknown as Project
+  const shop = project('shop')
+  const teka = project('teka')
+  const inner = project('inner', { path: '/p/teka/inner' })
+  const SECRET = 'The port is named plum-port'
+
+  const ask = async () => {
+    await start([aThread('p', { projectId: shop.id, items: [aPrompt('go', { by: 'owner', sentAt: Date.now() })] })])
+    useWorkspace.setState({ projects: [shop, teka, inner] })
+    const reply = await callTool('p', 'project_ask', { project: 'teka', question: 'Which port?' })
+    expect(reply.isError).toBe(false)
+    await settle()
+    return subsOf('p')[0]?.id ?? ''
+  }
+
+  const closings: Array<[string, () => void]> = [
+    ['sharing is switched off', () => useMemory.getState().setProjectShared(teka.id, false)],
+    ['its memory is switched off', () => useMemory.getState().setProjectEnabled(teka.id, false)],
+    ['memory is switched off', () => useMemory.getState().update({ enabled: false })],
+    ['it is archived', () => useWorkspace.setState({ projects: [shop, { ...teka, archived: true }, inner] })],
+    ['it is removed', () => useWorkspace.setState({ projects: [shop, inner] })],
+    [
+      'a project inside it is closed',
+      () => {
+        app.checkAsked.mockReturnValue({ type: 'unknown' })
+        useMemory.getState().setProjectShared(inner.id, false)
+      }
+    ]
+  ]
+
+  const result = () => must('p').items.find((item) => item.kind === 'threadResult')
+
+  const isLeftOut = () => {
+    expect(result()).toMatchObject({ status: 'failed', text: expect.stringContaining('no longer be asked') as string })
+    expect(JSON.stringify([must('p').items, app.sent.filter(({ threadId }) => threadId === 'p')])).not.toContain(
+      'plum-port'
+    )
+  }
+
+  it.each(closings)('stops the thread that answers when %s, and leaves out what it said', async (_when, close) => {
+    const id = await ask()
+    say(id, SECRET)
+    await settle()
+    close()
+    await settle()
+    expect(must(id)).toMatchObject({ turnStartedAt: null, lastTurnStatus: 'stopped' })
+    isLeftOut()
+  })
+
+  it.each(closings)('leaves out an answer that waits for the asker when %s', async (_when, close) => {
+    const id = await ask()
+    await runTurn('p')
+    say(id, SECRET)
+    await endTurn(id)
+    expect(result()).toMatchObject({ delivered: false, text: expect.stringContaining('plum-port') as string })
+    close()
+    await settle()
+    isLeftOut()
+    await endTurn('p')
+    expect(lastSent('p')).toContain('no longer be asked')
+    isLeftOut()
+  })
+
+  it.each(closings)('hands out nothing over thread_wait, thread_read and thread_send when %s', async (_when, close) => {
+    const id = await ask()
+    say(id, SECRET)
+    await endTurn(id)
+    const before = await callTool('p', 'thread_read', { threadId: id })
+    expect(before.text).toContain('plum-port')
+    close()
+    const sent = app.sent.length
+    for (const tool of ['thread_wait', 'thread_read', 'thread_send'] as const) {
+      const reply = await callTool('p', tool, { threadId: id, threadIds: [id], message: 'And the host?' })
+      expect(reply.text).toContain('no longer be asked')
+      expect(reply.text).not.toContain('plum-port')
+    }
+    expect(app.sent).toHaveLength(sent)
+  })
+
+  it('asks Rust once more when the answer is done, as a folder can change without the page', async () => {
+    const id = await ask()
+    say(id, SECRET)
+    app.checkAsked.mockReturnValue({ type: 'unknown' })
+    await endTurn(id)
+    isLeftOut()
+  })
+
+  it('leaves out an answer when a project inside is closed while the result is written', async () => {
+    const id = await ask()
+    say(id, SECRET)
+    app.onResult.mockImplementationOnce(() => {
+      app.checkAsked.mockReturnValue({ type: 'unknown' })
+      useMemory.getState().setProjectShared(inner.id, false)
+    })
+    await endTurn(id)
+    isLeftOut()
+  })
+
+  it('asks Rust again when a project is closed while it answers', async () => {
+    const id = await ask()
+    say(id, SECRET)
+    app.checkAsked.mockImplementationOnce(() => {
+      app.checkAsked.mockReturnValue({ type: 'unknown' })
+      useMemory.getState().setProjectShared(inner.id, false)
+      return { type: 'open' }
+    })
+    await endTurn(id)
+    isLeftOut()
+  })
+
+  it('leaves out an answer again when the turn that carried it failed unread', async () => {
+    const id = await ask()
+    say(id, SECRET)
+    await endTurn(id)
+    expect(lastSent('p')).toContain('plum-port')
+    useMemory.getState().setProjectShared(teka.id, false)
+    await endTurn('p', 'failed')
+    await runTurn('p')
+    expect(lastSent('p')).not.toContain('plum-port')
+    expect(lastSent('p')).toContain('no longer be asked')
+  })
+
+  it.each([false, true])(
+    'checks again before an answer goes out after a removed worktree (closed: %s)',
+    async (closed) => {
+      for (const goOn of [() => continueInProjectFolder('p'), () => runTurn('p', 'Go on')]) {
+        app.sent.length = 0
+        useMemory.setState(useMemory.getInitialState())
+        const id = await ask()
+        useWorkspace.getState().updateThread('p', { removedWorktree: { base: 'main', branch: 'mood/x' } })
+        say(id, SECRET)
+        await endTurn(id)
+        expect(must('p').items.at(-1)).toMatchObject({ action: { kind: 'projectFolder' } })
+        expect(app.sent.filter(({ threadId }) => threadId === 'p')).toEqual([])
+        if (closed) useMemory.getState().setProjectShared(teka.id, false)
+        await settle()
+        void goOn()
+        useWorkspace.getState().updateThread('p', { removedWorktree: undefined })
+        await settle()
+        if (must('p').turnStartedAt === null) await runTurn('p', 'Go on')
+        const said = lastSent('p').split('plum-port').length - 1
+        expect(said).toBe(closed ? 0 : 1)
+        expect(lastSent('p').includes('no longer be asked')).toBe(closed)
+        unwatch()
+        for (const session of app.sessions.keys()) void closeSession(session)
+      }
+    }
+  )
+
+  it('says the same about a closed project inside as about one that does not exist, and waits for the saved list', async () => {
+    await start([aThread('p', { projectId: shop.id, items: [aPrompt('go', { by: 'owner' })] })])
+    useWorkspace.setState({ projects: [shop, teka] })
+    const askFor = (name: string) => callTool('p', 'project_ask', { project: name, question: 'Which port?' })
+    app.checkAsked.mockReturnValueOnce({ type: 'unknown' })
+    expect((await askFor('teka')).text.replace('teka', 'nope')).toBe((await askFor('nope')).text)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    app.setAccess.mockImplementation(() => Promise.reject(new Error('full')))
+    useMemory.getState().setProjectShared(shop.id, false)
+    expect(await askFor('teka')).toMatchObject({ isError: true })
+    expect(subsOf('p')).toEqual([])
+    vi.restoreAllMocks()
+  })
+})
+
+describe('the limits of project_ask', () => {
+  const project = (id: string) => ({ id, name: id.toUpperCase(), path: `/p/${id}` }) as unknown as Project
+
+  const begin = async () => {
+    await start([aThread('p', { projectId: project('shop').id })])
+    useWorkspace.setState({ projects: [project('shop'), project('teka')] })
+    useSettings.getState().update({ subThreadsMax: 20 })
+    await runTurn('p')
+  }
+
+  const ask = (question: string) => callTool('p', 'project_ask', { project: 'teka', question })
+
+  const notices = (id: string) => must(id).items.filter((item) => item.kind === 'notice')
+
+  it('allows ten questions for one prompt, and a woken turn starts no new count', async () => {
+    await begin()
+    const replies = await Promise.all(Array.from({ length: 12 }, (_, index) => ask(`Question ${index}`)))
+    await settle()
+    expect(replies.filter((reply) => !reply.isError)).toHaveLength(10)
+    expect(subsOf('p')).toHaveLength(10)
+    expect(replies.at(-1)?.text).toContain('they are used up')
+    expect(notices('p')).toMatchObject([{ text: expect.stringContaining('10 questions') as string }])
+
+    const first = subsOf('p')[0]?.id ?? ''
+    await endTurn('p')
+    say(first, 'Port 80')
+    await endTurn(first)
+    expect(must('p').items.findLast((item) => item.kind === 'user')).toMatchObject({ wake: true })
+    expect((await ask('After waking')).isError).toBe(true)
+    expect(await callTool('p', 'thread_send', { threadId: first, message: 'And the host?' })).toMatchObject({
+      isError: true
+    })
+    expect(notices('p')).toHaveLength(1)
+
+    await endTurn('p')
+    await runTurn('p', 'Now something else')
+    expect((await ask('With a new prompt')).isError).toBe(false)
+  })
+
+  it('stops a question after ten minutes and tells the agent and the user', async () => {
+    await begin()
+    await ask('Which port?')
+    await settle()
+    const id = subsOf('p')[0]?.id ?? ''
+    await endTurn('p')
+    await vi.advanceTimersByTimeAsync(9 * 60_000)
+    expect(must(id).turnStartedAt).not.toBeNull()
+    await vi.advanceTimersByTimeAsync(61_000)
+    expect(must(id)).toMatchObject({ turnStartedAt: null, lastTurnStatus: 'stopped' })
+    expect(must('p').items.filter((item) => item.kind === 'threadResult')).toMatchObject([{ status: 'failed' }])
+    expect(lastSent('p')).toContain('failed')
+    for (const told of ['p', id])
+      expect(notices(told)).toContainEqual(
+        expect.objectContaining({ text: expect.stringContaining('10 minutes') as string })
+      )
+  })
+
+  it('lets the user ask there for as long as it takes', async () => {
+    await begin()
+    await ask('Which port?')
+    await settle()
+    const id = subsOf('p')[0]?.id ?? ''
+    await endTurn(id)
+    await runTurn(id, 'And why?')
+    await vi.advanceTimersByTimeAsync(20 * 60_000)
+    expect(must(id).turnStartedAt).not.toBeNull()
   })
 })
 

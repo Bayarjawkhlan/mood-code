@@ -4,18 +4,20 @@ import type { KeyboardEvent, MouseEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { ContextMenu, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { useBots } from '@/features/bots/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { formatDate, useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { MaximizeIcon, SlidersHorizontalIcon, WaypointsIcon } from 'lucide-react'
 import { GRAPH_CANVAS_ID } from '../constants'
-import { matchingPaths, neighboursOf, visibleGraph } from '../graph'
+import { botSoulLinks, matchingPaths, neighboursOf, visibleGraph } from '../graph'
 import { useMemory } from '../store'
 import type { FolderOption, GraphNode, VaultView } from '../types'
 import { useGraphCanvas } from '../use-graph-canvas'
 import { graphFolderName, openNote, vaultColors } from '../utils'
 import { GraphSettingsPanel } from './graph-settings'
 import { NoteContextMenuContent } from './note-menu'
+import { SoulAvatars } from './soul-avatars'
 
 const ARROWS: Partial<Record<string, readonly [-1 | 0 | 1, -1 | 0 | 1]>> = {
   ArrowLeft: [-1, 0],
@@ -34,7 +36,10 @@ export const MemoryGraph = ({ vault, folders }: MemoryGraphProps) => {
   const updateGraph = useMemory((state) => state.updateGraph)
   const closeNote = useMemory((state) => state.closeNote)
 
+  const bots = useBots((state) => state.bots)
+
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const avatarsRef = useRef<HTMLDivElement>(null)
   const settingsRef = useRef<HTMLButtonElement>(null)
   const [isPanelOpen, setIsPanelOpen] = useState(false)
   const [focusedId, setFocusedId] = useState<string | null>(null)
@@ -42,8 +47,14 @@ export const MemoryGraph = ({ vault, folders }: MemoryGraphProps) => {
 
   const { search } = settings
   const graph = useMemo(
-    () => visibleGraph(vault.graph, settings, matchingPaths(vault.graph, vault.notes, search)),
-    [vault, settings, search]
+    () =>
+      visibleGraph(
+        vault.graph,
+        settings,
+        matchingPaths(vault.graph, vault.notes, search),
+        botSoulLinks(bots, vault.projects)
+      ),
+    [vault, settings, search, bots]
   )
   const matches = useMemo(() => matchingPaths(vault.graph, vault.notes, query), [vault, query])
   const colors = useMemo(() => vaultColors(vault), [vault])
@@ -63,6 +74,7 @@ export const MemoryGraph = ({ vault, folders }: MemoryGraphProps) => {
     swatches
   } = useGraphCanvas(canvasRef, {
     isSmall: false,
+    avatarsRef,
     graph,
     settings,
     colors,
@@ -149,6 +161,7 @@ export const MemoryGraph = ({ vault, folders }: MemoryGraphProps) => {
   }
   return (
     <div onKeyDown={handleEscape} className='relative h-full min-w-0 overflow-hidden bg-background'>
+      <SoulAvatars hostRef={avatarsRef} vault={vault} />
       <ContextMenu onOpenChange={(isOpen) => !isOpen && setMenuPath(null)}>
         <ContextMenuTrigger asChild>
           <canvas

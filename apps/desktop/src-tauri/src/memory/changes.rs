@@ -1,6 +1,8 @@
 use serde::{Deserialize, Serialize};
 
-use super::vault::{Applied, ChangeKind, LinkEdit, LoggedEdit, Undo, Vault};
+use super::vault::{
+    Applied, ChangeKind, LinkEdit, LoggedEdit, ProjectRef, Undo, Vault, is_soul, mark_of,
+};
 use crate::error::{AppError, AppResult};
 
 const LOG_FILE: &str = ".changes.json";
@@ -84,10 +86,6 @@ impl Vault {
                     }
                     continue;
                 }
-                let after = match change.kind {
-                    ChangeKind::Removed => None,
-                    ChangeKind::Added | ChangeKind::Updated => self.note_text(&change.path),
-                };
                 log.insert(
                     0,
                     Logged {
@@ -99,7 +97,7 @@ impl Vault {
                         thread_id: thread_id.map(str::to_string),
                         undo: change.undo.clone(),
                         restore: None,
-                        after,
+                        after: change.after.clone(),
                         undone: false,
                     },
                 );
@@ -125,11 +123,22 @@ impl Vault {
     }
 
     // A thread's memory line keeps its Undo for as long as the thread lives, so the log says whether the note still
-    // reads as that change left it. A change the log never held (a note the user just trashed) passes.
+    // reads as that change left it. A change the log no longer holds has its own mark for that, and one that removed the
+    // note passes while the note is gone.
     pub(super) fn undoable_unlocked(&self, undo: &Undo) -> AppResult<Undo> {
         match self.log().iter().find(|entry| &entry.undo == undo) {
             Some(entry) if !self.can_undo(entry) => Err(AppError::msg(CHANGED_SINCE)),
             Some(entry) => Ok(entry.undoable()),
+            // A rename checks the text itself.
+            None if undo.renamed.is_none()
+                && match self.note_text(&self.rel(&undo.path)?) {
+                    Some(text) => undo.left.as_ref() != Some(&mark_of(&text)),
+                    // Moved or deleted since.
+                    None => undo.left.is_some(),
+                } =>
+            {
+                Err(AppError::msg(CHANGED_SINCE))
+            }
             None => Ok(undo.clone()),
         }
     }
@@ -195,6 +204,33 @@ impl Vault {
             label: entry.label,
             path: entry.path,
             undo: entry.undo,
+            after: entry.after,
+        })
+    }
+
+    pub(super) fn change_id(&self, undo: &Undo) -> Option<String> {
+        let entry = self.log().into_iter().find(|entry| &entry.undo == undo)?;
+        Some(entry.id)
+    }
+
+    // Two threads can update one soul in the same moment, so each finds its own change by id and not by the note.
+    pub(super) fn unclaimed_change(&self, id: &str, since: i64) -> Option<Applied> {
+        let entry = self.log().into_iter().find(|entry| entry.id == id)?;
+        (entry.at >= since && entry.thread_id.is_none()).then_some(Applied {
+            kind: entry.kind,
+            label: entry.label,
+            path: entry.path,
+            undo: entry.undo,
+            after: entry.after,
+        })
+    }
+
+    // An undone change counts too: the owner said no to it in that thread.
+    pub fn has_soul_change(&self, project: &ProjectRef, thread_id: &str) -> bool {
+        self.log().iter().any(|entry| {
+            entry.thread_id.as_deref() == Some(thread_id)
+                && is_soul(&entry.path)
+                && entry.path.split('/').next() == Some(project.slug.as_str())
         })
     }
 
@@ -333,5 +369,119 @@ mod tests {
         vault.undo(&added.undo).unwrap();
         assert!(!vault.recent_changes()[0].can_undo);
         assert!(vault.note_text(&added.path).is_none());
+    }
+
+    fn soul(vault: &Vault) -> (ProjectRef, Applied) {
+        let project = ProjectRef::from_path("Teka", "/p/teka").unwrap();
+        let parts = [("what_it_is".to_string(), "A shop.".to_string())].into();
+        let drafted = vault
+            .draft_soul(&project, &parts, None, "2026-12-23")
+            .unwrap();
+        (project, drafted)
+    }
+
+    fn rewritten(vault: &Vault, project: &ProjectRef, words: &str) -> Applied {
+        let read = super::super::soul::revision(&vault.soul_text(project).unwrap());
+        let parts = [("what_it_is".to_string(), words.to_string())].into();
+        vault
+            .update_soul(project, &parts, "Why", Some(&read), "2026-12-24")
+            .unwrap()
+    }
+
+    fn from_you(vault: &Vault, project: &ProjectRef, words: &str) {
+        let opened = super::super::vault::shown_body(&vault.soul_text(project).unwrap());
+        let typed = format!("{opened}\n\n{words}");
+        vault
+            .save_soul("teka/SOUL", &opened, &typed, "2026-12-24")
+            .unwrap();
+    }
+
+    #[test]
+    fn an_old_undo_never_takes_what_the_owner_wrote_in_a_soul() {
+        let (_dir, vault) = vault();
+        let (project, _) = soul(&vault);
+        let update = rewritten(&vault, &project, "A toy shop.");
+        vault
+            .record(std::slice::from_ref(&update), Some("t"), 1)
+            .unwrap();
+        from_you(&vault, &project, "Never name the client.");
+        std::fs::write(vault.root().join(LOG_FILE), "[]").unwrap();
+        assert!(vault.undo(&update.undo).is_err());
+        assert!(
+            vault
+                .soul_text(&project)
+                .unwrap()
+                .contains("Never name the client.")
+        );
+
+        let file = vault.root().join("teka/SOUL.md");
+        let text = std::fs::read_to_string(&file).unwrap();
+        std::fs::remove_file(&file).unwrap();
+        let trashed = Undo {
+            previous: Some(text.clone()),
+            line_after: None,
+            left: None,
+            ..update.undo
+        };
+        vault.undo(&trashed).unwrap();
+        assert_eq!(vault.soul_text(&project).unwrap(), text);
+    }
+
+    #[test]
+    fn an_undo_without_its_log_entry_only_touches_a_note_nobody_changed() {
+        let (_dir, vault) = vault();
+        let note = add(&vault, "Tabs");
+        let update = vault
+            .update(&note.path, None, "Two spaces.", "2026-12-24")
+            .unwrap();
+        let file = vault.root().join(format!("{}.md", note.path));
+        let written = std::fs::read_to_string(&file).unwrap();
+        let index = vault.index_text("notes/index.md");
+
+        std::fs::write(&file, "Typed by the owner.").unwrap();
+        let from_before = Undo {
+            left: None,
+            ..update.undo.clone()
+        };
+        for undo in [&update.undo, &from_before, &note.undo] {
+            let refused = vault.undo(undo).unwrap_err();
+            assert_eq!(refused.to_string(), CHANGED_SINCE);
+        }
+        assert_eq!(
+            std::fs::read_to_string(&file).unwrap(),
+            "Typed by the owner."
+        );
+        assert_eq!(vault.index_text("notes/index.md"), index);
+
+        std::fs::rename(&file, file.with_file_name("moved.md")).unwrap();
+        for undo in [&update.undo, &note.undo] {
+            assert_eq!(vault.undo(undo).unwrap_err().to_string(), CHANGED_SINCE);
+        }
+        assert!(!file.exists());
+
+        std::fs::write(&file, written).unwrap();
+        vault.undo(&update.undo).unwrap();
+        assert!(vault.note_text(&note.path).unwrap().contains("Body."));
+        vault.undo(&note.undo).unwrap();
+        assert!(vault.note_text(&note.path).is_none());
+    }
+
+    #[test]
+    fn a_save_between_the_write_and_its_log_entry_closes_the_undo() {
+        let (_dir, vault) = vault();
+        let (project, _) = soul(&vault);
+        let update = rewritten(&vault, &project, "A toy shop.");
+        from_you(&vault, &project, "Never name the client.");
+        vault
+            .record(std::slice::from_ref(&update), Some("t"), 1)
+            .unwrap();
+        assert!(!vault.recent_changes()[0].can_undo);
+        assert!(vault.undo(&update.undo).is_err());
+
+        let note = add(&vault, "Tabs");
+        let index = vault.root().join(format!("{}.md", note.path));
+        std::fs::write(&index, "Typed in Obsidian.").unwrap();
+        vault.record(&[note], None, 2).unwrap();
+        assert!(!vault.recent_changes()[0].can_undo);
     }
 }

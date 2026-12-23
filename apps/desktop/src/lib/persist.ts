@@ -17,6 +17,7 @@ import {
 import { hydrateProviders, initProviders, providersSnapshot, useProviders } from '@/features/models/store'
 import { parseChoice } from '@/features/models/utils'
 import {
+  parseAsks,
   parsePromptSender,
   parseReport,
   parseResultFields,
@@ -273,6 +274,7 @@ const parseItem = (raw: unknown): ChatItem | null => {
         ...(raw.imported === true && { imported: true }),
         ...(raw.wake === true && { wake: true }),
         ...parseMark(raw),
+        ...parseTyped(raw),
         ...parsePromptSender(raw.from),
         ...(typeof raw.sentAt === 'number' && { sentAt: raw.sentAt }),
         ...(turn && { turn })
@@ -372,6 +374,8 @@ const parseSubThread = (raw: unknown): SubThread | null => {
   }
 }
 
+const parseTyped = (raw: Record<string, unknown>): { typed?: true } => (raw.typed === true ? { typed: true } : {})
+
 const parseMark = (raw: Record<string, unknown>): Pick<UserItem, 'by' | 'request'> => {
   const request = parseRequest(raw.request)
   if (request) return { request }
@@ -385,6 +389,7 @@ const parseQueued = (raw: unknown, bot: ThreadBot | undefined): QueuedPrompt | n
     text: raw.text,
     images: parseList(raw.images, parseImage),
     ...worksForOf(bot, parseMark(raw)),
+    ...parseTyped(raw),
     ...parsePromptSender(raw.from)
   }
 }
@@ -424,6 +429,7 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     ...parseComputeThreads(raw.computeThreads),
     ...parseScheduleLink(raw.schedule),
     ...parseHelper(raw.helper),
+    ...parseAsks(raw.asks),
     ...link,
     ...parseLimit(raw.limit),
     ...parseFallback(raw.fallback),

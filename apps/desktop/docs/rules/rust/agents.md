@@ -207,6 +207,10 @@ tools:
 | OpenCode | `OPENCODE_CONFIG_CONTENT` when the instance's server starts (shared, so no project; the block names the scope); `permission_rules` ask for `mood-code_simulator_*` where they ask for `bash` |
 | ACP agents | ACP `mcpServers` in `session/new`, `session/resume` and `session/load`                             |
 
+When the project has a soul (`<project>/SOUL.md`), the block and the description of `project_soul_update` say when to update
+it (`soul::CORE`) and when not (`soul::NOT_CORE`); the curator's prompt uses the same two texts. `memory_read` shows a
+revision under a soul, and an update must send it back, so it never replaces a part the agent has not seen.
+
 The block also gives the vault folder, so an agent that did not start the server can read the files.
 
 A bot's chat and workers open with `OpenRequest.bot` (`{ botId, role }`). The host puts the `<bot>` block
@@ -237,7 +241,7 @@ owner's approval (`agents/limits.rs`). A session whose `limited` changed is star
 | Provider | How a limited turn is held                                                                             |
 | -------- | ------------------------------------------------------------------------------------------------------ |
 | Codex    | A permission profile per access level in the thread's `config` (`limited_config`), chosen with `permissions`; an allow rule in the owner's Codex config does not lift it. The owner's MCP servers, apps and plugins are off. An older Codex that does not answer with the profile is refused |
-| Claude Code, Ollama | `--strict-mcp-config` and `--setting-sources ""`, and never above `acceptEdits`: `auto` and `bypassPermissions` read everything. Every shell command asks when a `.env` file is in the folder |
+| Claude Code, Ollama | `--strict-mcp-config` and `--setting-sources ""`, and never above `acceptEdits`: `auto` and `bypassPermissions` read everything. Reading a `.env` file is denied everywhere, and every shell command asks when one is in the folder |
 | Others   | Nothing holds them (`Capabilities.limits_reads` is false): refused unless the bot's `open_reads` is on |
 
 A new adapter starts with `limits_reads: false`. Set it only after a run against a scratch file showed that a read, a
@@ -246,10 +250,18 @@ symlink out of the folder and a shell command are all blocked or asked.
 The thread tools (`orchestration/tools.rs`, specs `desktop/0071` and `desktop/0086`)
 come from the same server when `OpenRequest.threads` is set: the server gets `--threads <port> --thread-token <token>`
 and forwards each call over loopback to the app (`orchestration/`), which hands it to the web view. OpenCode never
-gets them, because its server is shared by every thread on the instance. Only `thread_create` and `thread_send` ask in
-the CLI; `thread_handoff` asks on a card in the app. The `automation_*` tools (spec `desktop/0087`) come with them:
+gets them, because its server is shared by every thread on the instance. Only `thread_create`, `thread_send` and
+`project_ask` ask in the CLI; `thread_handoff` asks on a card in the app. The `automation_*` tools (spec `desktop/0087`) come with them:
 `automation_list` and `automation_history` only read, and every other one waits for the user's yes on a card, whatever
 the access level, because it lets an agent run later unwatched. The card's change is kept in Rust and applied once.
+
+`project_ask` opens its sub-thread with `OpenRequest.asks`. Rust then locks the options (`SessionOptions::locked`), keeps
+every turn `limited` to that project's folder whatever the page sends, denies `.env` files, and gives the agent only
+`memory_search` and `memory_read` over that project's notes, so it needs an agent that `can_be_read_only`. Before each turn
+`memory::check_asked` looks again whether the project, and every project inside its folder, still shares its memory.
+
+Every memory tool call reads `memory-access.json` in the data folder (`memory/access.rs`): the page writes there which
+projects use and share their memory. A missing or broken file refuses every call.
 
 `thread_approve` answers a sub-thread's permission request for its parent's agent. `orchestration/policy.rs` decides,
 from the facts each adapter gives in `agents/approval.rs` when it raises the request. A coordinator may allow only a

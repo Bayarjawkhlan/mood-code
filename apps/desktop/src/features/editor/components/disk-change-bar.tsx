@@ -2,8 +2,9 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useRef } from 'react'
 import type { KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/button'
+import { copyToClipboard } from '@/features/sidebar/utils'
 import { TriangleAlertIcon } from 'lucide-react'
-import { focusDoc, keepMine, mergeBoth, saveAnyway, saveDoc, takeTheirs, toggleComparing } from '../buffers'
+import { focusDoc, keepMine, mergeBoth, saveAnyway, saveDoc, takeTheirs, textOfDoc, toggleComparing } from '../buffers'
 import { useEditor } from '../store'
 import type { DiskChange, TabRef } from '../types'
 import { closeTab } from '../utils'
@@ -20,6 +21,8 @@ const Reason = ({ change }: { change: DiskChange }) => {
       )
     case 'unreadable':
       return <Trans>The file on disk is no longer text. Saving replaces it.</Trans>
+    case 'tooLarge':
+      return <Trans>The file on disk is now too large to edit here. Your unsaved text is still in this tab.</Trans>
     case 'changed':
       if (title === undefined) {
         return isWaiting ? (
@@ -96,14 +99,25 @@ export const DiskChangeBar = ({ groupId, tabId }: TabRef) => {
           </>
         ) : (
           <>
-            <Button
-              ref={firstRef}
-              size='xs'
-              variant='outline'
-              onClick={() => void (change.kind === 'gone' ? saveDoc(tabId) : saveAnyway(tabId))}
-            >
-              {change.kind === 'gone' ? <Trans>Save it again</Trans> : <Trans>Save anyway</Trans>}
-            </Button>
+            {change.kind === 'tooLarge' ? (
+              <Button
+                ref={firstRef}
+                size='xs'
+                variant='outline'
+                onClick={() => void copyToClipboard(textOfDoc(tabId), t`Text`)}
+              >
+                <Trans>Copy my text</Trans>
+              </Button>
+            ) : (
+              <Button
+                ref={firstRef}
+                size='xs'
+                variant='outline'
+                onClick={() => void (change.kind === 'gone' ? saveDoc(tabId) : saveAnyway(tabId))}
+              >
+                {change.kind === 'gone' ? <Trans>Save it again</Trans> : <Trans>Save anyway</Trans>}
+              </Button>
+            )}
             <Button size='xs' variant='outline' onClick={() => closeTab({ groupId, tabId })}>
               <Trans>Close</Trans>
             </Button>

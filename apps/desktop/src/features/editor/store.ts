@@ -33,6 +33,7 @@ type EditorStore = {
   openTab: (tab: EditorTab) => void
   removeTabs: (targets: ReadonlyArray<TabRef>) => void
   retargetTabs: (moves: ReadonlyArray<MovedPath>) => void
+  showAsFile: (id: string, path: string) => void
   transferTab: (from: TabRef, to: TabDestination, mode: TabMode) => void
   reopenClosed: () => void
   setActive: (groupId: string, tabId: string) => void
@@ -209,6 +210,17 @@ export const useEditor = create<EditorStore>()((set, get) => ({
       const indents = withNewIds(state.indents)
       const closed = state.closed.map((tab) => retargeted(tab, moves))
       return { ...settle(groups, state.focusedGroupId), dirty, diskChanges, encodings, languages, indents, closed }
+    }),
+  showAsFile: (id, path) =>
+    set((state) => {
+      const groups = state.groups.map((group) => {
+        if (!tabIn(group, id)) return group
+        const hasFile = tabIn(group, path) !== undefined
+        const tabs = group.tabs.flatMap((tab) => (tab.id !== id ? [tab] : hasFile ? [] : [fileTab(path)]))
+        return { ...group, tabs, activeId: group.activeId === id ? path : group.activeId }
+      })
+      const { [id]: _before, ...dirty } = state.dirty
+      return { ...settle(groups, state.focusedGroupId), dirty }
     }),
   transferTab: (from, to, mode) =>
     set((state) => {

@@ -4,7 +4,7 @@ import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { t } from '@lingui/core/macro'
 import { revert, stage } from './actions'
 import { changesField, currentChanges, gitView, setChanges, trackChanges } from './change-marks'
-import { hunkAt, hunkAtPos, rangesOf } from './changes'
+import { hunkAt, hunkAtCursor, rangesOf } from './changes'
 import type { Changes } from './changes'
 import { isPickEmpty, pickHunks, pickLines } from './lines'
 
@@ -106,7 +106,7 @@ const createPlugin = (view: EditorView, target: Target, oldSide: OldSide) => {
   const label = () => {
     const changes = view.state.field(changesField, false)?.changes
     if (!changes || changes.doc !== view.state.doc) return
-    const current = hunkAtPos(changes.hunks, view.state.doc, view.state.selection.main.head)
+    const current = hunkAtCursor(changes.hunks, view.state.doc, view.state.selection.main.head)
     for (const place of view.contentDOM.querySelectorAll<HTMLElement>('.cm-hunkButtons')) {
       const index = indexOf(view, changes, place)
       const pick = pickIn(view, changes, index)

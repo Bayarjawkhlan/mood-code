@@ -54,19 +54,19 @@ export const hunkAtPos = (hunks: ReadonlyArray<Hunk>, doc: Text, pos: number) =>
 
 export const posOfHunk = (doc: Text, { fromB }: Hunk) => (fromB < doc.lines ? doc.line(fromB + 1).from : doc.length)
 
-// From the line above removed lines the next change is that one, so for stepping only its own place counts.
-export const hunkToStepFrom = (hunks: ReadonlyArray<Hunk>, doc: Text, pos: number) => {
+// The change that starts at the cursor or holds it. The line above removed lines does not count: the cursor is there
+// after the change before it was reverted, and the same key again would take the neighbour.
+export const hunkAtCursor = (hunks: ReadonlyArray<Hunk>, doc: Text, pos: number) => {
   const at = hunkAtPos(hunks, doc, pos)
   const hunk = hunks[at]
   const isAbove = hunk?.fromB === doc.lineAt(pos).number && hunk.toB === hunk.fromB
   return isAbove && posOfHunk(doc, hunk) !== pos ? -1 : at
 }
 
-// The same change after the text or the commit moved on, found by its first line on screen.
+// The same change after the text or the commit moved on. One that only stands nearby is another change.
 export const hunkFrom = (hunks: ReadonlyArray<Hunk>, doc: Text, pos: number) => {
   const line = pos === doc.length && pos > doc.lineAt(pos).from ? doc.lines : doc.lineAt(pos).number - 1
-  const same = hunks.findIndex(({ fromB }) => fromB === line)
-  return same === -1 ? hunkAtPos(hunks, doc, pos) : same
+  return hunks.findIndex(({ fromB }) => fromB === line)
 }
 
 export const rangesOf = (doc: Text, selection: EditorSelection): Array<LineRange> =>
@@ -92,7 +92,9 @@ export const pickedAt = (
   const { head } = selection.main
   const line = doc.lineAt(head).number - 1
   const hunk =
-    side === 'shown' ? hunks[hunkAtPos(hunks, doc, head)] : hunks.find(({ fromA, toA }) => fromA <= line && line < toA)
+    side === 'shown'
+      ? hunks[hunkAtCursor(hunks, doc, head)]
+      : hunks.find(({ fromA, toA }) => fromA <= line && line < toA)
   return hunk ? { picked: pickHunks([hunk]), isLines: false } : null
 }
 

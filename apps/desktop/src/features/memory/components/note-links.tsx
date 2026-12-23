@@ -12,11 +12,13 @@ import { around, visibleGraph } from '../graph'
 import { useMemory } from '../store'
 import type { NoteSection, VaultView } from '../types'
 import { useGraphCanvas } from '../use-graph-canvas'
+import { useNoteName } from '../use-note-name'
 import { linkMemoryNote, openNote, reasonText, vaultColors } from '../utils'
 
 type NoteLinksProps = { path: string; vault: VaultView; showsGraph: boolean }
 
 export const NoteLinks = ({ path, vault, showsGraph }: NoteLinksProps) => {
+  const withName = useNoteName()
   const [linkedFrom, setLinkedFrom] = useState<{ path: string; links: Array<MemoryBacklink> } | null>(null)
 
   useEffect(() => {
@@ -32,7 +34,7 @@ export const NoteLinks = ({ path, vault, showsGraph }: NoteLinksProps) => {
     }
   }, [path, vault])
 
-  const links = linkedFrom?.path === path ? linkedFrom.links : null
+  const links = linkedFrom?.path === path ? linkedFrom.links.map(withName) : null
   const related = vault.graph.lines.flatMap((line) => {
     if (line.kind !== 'related' || (line.from !== path && line.to !== path)) return []
     const other = vault.graph.notes.find((note) => note.path === (line.from === path ? line.to : line.from))

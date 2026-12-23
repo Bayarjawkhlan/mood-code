@@ -13,6 +13,7 @@ import { noteLinkCompletion } from '../completion'
 import { registerEditor } from '../open-editor'
 import { useMemory } from '../store'
 import type { FolderId, FolderOption } from '../types'
+import { useNoteName } from '../use-note-name'
 import { createMemoryNote, saveMemoryNote } from '../utils'
 
 type NoteEditorProps = { note: MemoryNote | null; folder: FolderId; folders: ReadonlyArray<FolderOption> }
@@ -24,6 +25,7 @@ export const NoteEditor = ({ note, folder, folders }: NoteEditorProps) => {
   const { t } = useLingui()
   const setDraft = useMemory((state) => state.setDraft)
   const saveKeys = useCommandKeys('editor.save')
+  const withName = useNoteName()
 
   const [saved, setSaved] = useState<MemoryNoteInput>(() => ({
     title: note?.title ?? '',
@@ -201,7 +203,10 @@ export const NoteEditor = ({ note, folder, folders }: NoteEditorProps) => {
         initial={saved.body}
         label={t`Note text`}
         onChange={(body) => change({ body })}
-        extension={noteLinkCompletion(() => useMemory.getState().vault?.notes ?? [], note?.path ?? null)}
+        extension={noteLinkCompletion(
+          () => (useMemory.getState().vault?.notes ?? []).map(withName),
+          note?.path ?? null
+        )}
       />
     </div>
   )

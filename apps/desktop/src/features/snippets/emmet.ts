@@ -120,7 +120,10 @@ const isMeant = (abbreviation: string, expanded: string, { syntax }: EmmetPlace,
   if (isTag(abbreviation)) return true
   if (!/[.#>*+:[{^()]/.test(abbreviation) || /[.#>*+:^]$/.test(abbreviation)) return false
   const [root = ''] = /^[\w-]*/.exec(abbreviation) ?? []
-  return isTag(root) || (root === '' ? /^[.#[({]/.test(abbreviation) : root.includes('-') || /^[A-Z]/.test(root))
+  if (root === '') return /^[.#[({]/.test(abbreviation)
+  // In HTML one capital letter is more often a name (`Mr.Smith`) than a component.
+  const component = syntax === 'jsx' ? /^[A-Z]/ : /^[A-Z][a-z\d]+[A-Z]/
+  return isTag(root) || root.includes('-') || component.test(root)
 }
 
 type Found = { from: number; to: number; abbreviation: string; expanded: string; place: EmmetPlace }

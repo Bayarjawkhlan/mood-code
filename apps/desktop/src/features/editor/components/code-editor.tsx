@@ -119,7 +119,7 @@ export const CodeEditor = ({ groupId, path }: CodeEditorProps) => {
       {hasBreadcrumbs ? <Breadcrumbs key={path} groupId={groupId} path={path} /> : null}
       {large ? <LargeFileNotice cutFrom={large.cutFrom} /> : <LanguageServerNotice path={path} />}
       <div className='relative min-h-0 flex-1 select-text'>
-        <EditorContextMenu path={path} viewRef={viewRef}>
+        <EditorContextMenu>
           <div ref={hostRef} inert={error !== null} className='absolute inset-0' />
         </EditorContextMenu>
         {error ? (

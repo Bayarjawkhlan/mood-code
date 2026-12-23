@@ -13,7 +13,8 @@ import { CircleXIcon, TriangleAlertIcon } from 'lucide-react'
 import { NO_PROBLEMS, filterFiles } from '../list'
 import { useProblems } from '../store'
 import type { ProblemFile } from '../types'
-import { checkProject, fixWithAgent, relativeName, stopCheck } from '../utils'
+import { fixWithAgent, relativeName, stopCheck } from '../utils'
+import { CheckButton } from './check-button'
 import { CheckNote } from './check-note'
 import { ProblemList } from './problem-list'
 
@@ -71,9 +72,7 @@ export const ProblemsTab = ({ location }: RightSidebarTabProps) => {
               <Trans>Stop checking</Trans>
             </Button>
           ) : (
-            <Button size='xs' variant='outline' onClick={() => void checkProject(root)}>
-              <Trans>Check the project</Trans>
-            </Button>
+            <CheckButton location={location} />
           )}
           {handleFix && count > 0 ? (
             <Button size='xs' onClick={() => handleFix(shown)}>

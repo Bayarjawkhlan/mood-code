@@ -6,6 +6,7 @@ import { SEVERITIES, codeLabel } from '@/features/language-server/protocol'
 import type { LspDiagnostic } from '@/features/language-server/types'
 import { onServerReport, serverRootOf } from '@/features/language-server/utils'
 import { useNewThread } from '@/features/new-thread/store'
+import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { registerCommands } from '@/features/shortcuts/store'
 import { keys } from '@/features/shortcuts/utils'
@@ -15,6 +16,7 @@ import type { ActiveLocation } from '@/features/workspace/types'
 import type { WorkspaceChoice } from '@/features/worktrees/types'
 import { ipc } from '@/lib/ipc'
 import type { ProjectCheck } from '@/lib/ipc'
+import { CHECKED_FILES, coverageOf, errorsToKeep } from './coverage'
 import { NO_PROBLEMS, fileOf, withFiles } from './list'
 import { buildFixPrompt } from './prompt'
 import { useProblems } from './store'
@@ -23,7 +25,6 @@ import type { Problem, ProblemFile } from './types'
 const FLUSH_MS = 100
 const MAX_LOOKED_UP = 200
 const CHECK = 'check'
-const CHECKED_FILES: Record<string, RegExp> = { tsc: /\.[cm]?[jt]sx?$/, 'cargo check': /\.rs$/ }
 
 type Source = { isMain: boolean; problems: ReadonlyArray<Problem> }
 
@@ -148,22 +149,26 @@ const handleFilesChanged = (paths: ReadonlyArray<string>) => {
   }
 }
 
-const takeCheck = (root: string, { problems, runs }: ProjectCheck) => {
+const takeCheck = (root: string, { problems, runs, isCut }: ProjectCheck) => {
   const { byPath, stale } = foundIn(root)
-  const covered = runs.flatMap((run) => (run.failure === null ? (CHECKED_FILES[run.tool] ?? []) : []))
-  for (const [path, sources] of byPath) {
-    const isCovered = covered.some((pattern) => pattern.test(path))
-    if (sources.has(CHECK)) setSource(root, path, CHECK, null)
-    if (!isCovered || !stale.has(path)) continue
-    for (const [name, source] of sources) if (source.isMain) setSource(root, path, name, null)
-    stale.delete(path)
-  }
   const checked = new Map<string, Array<Problem>>()
   for (const { path, ...problem } of problems) {
     if (!isOwnFile(root, path)) continue
     const items = checked.get(path)
     if (items) items.push(problem)
     else checked.set(path, [problem])
+  }
+  for (const [path, sources] of byPath) {
+    const coverage = isCut ? 'partly' : coverageOf(runs, path)
+    const before = sources.get(CHECK)
+    const now = checked.get(path) ?? []
+    const isKept = coverage === 'partly' && before !== undefined && !isWatchedByServer(path, sources)
+    const kept = isKept ? errorsToKeep(before.problems, now) : []
+    if (kept.length > 0) checked.set(path, [...kept, ...now])
+    else if (before) setSource(root, path, CHECK, null)
+    if (coverage !== 'fully' || !stale.has(path)) continue
+    for (const [name, source] of sources) if (source.isMain) setSource(root, path, name, null)
+    stale.delete(path)
   }
   for (const [path, items] of checked) {
     if (isWatchedByServer(path, byPath.get(path) ?? new Map<string, Source>())) continue
@@ -173,7 +178,17 @@ const takeCheck = (root: string, { problems, runs }: ProjectCheck) => {
 
 const checkRuns = new Map<string, number>()
 
-export const checkProject = async (root: string) => {
+// A worktree goes by the answer for the project it checks out.
+export const checkKeyOf = ({ root, project }: Pick<ActiveLocation, 'root' | 'project'>) => project?.path ?? root
+
+export const answerCheck = (key: string, isAllowed: boolean) => {
+  const { projectChecks, update } = useSettings.getState()
+  update({ projectChecks: { ...projectChecks, [key]: isAllowed } })
+}
+
+export const checkProject = async (location: Pick<ActiveLocation, 'root' | 'project'>) => {
+  if (useSettings.getState().projectChecks[checkKeyOf(location)] !== true) return
+  const { root } = location
   const run = (checkRuns.get(root) ?? 0) + 1
   checkRuns.set(root, run)
   const isCurrent = () => checkRuns.get(root) === run
@@ -183,7 +198,8 @@ export const checkProject = async (root: string) => {
     const result = await ipc.projectCheck(root)
     if (!isCurrent()) return
     takeCheck(root, result)
-    setCheck(root, { isRunning: false, runs: result.runs, isCut: result.isCut, checkedAt: Date.now() })
+    const { runs, skipped, isCut } = result
+    setCheck(root, { isRunning: false, runs, skipped, isCut, checkedAt: Date.now() })
   } catch (error) {
     if (isCurrent()) setCheck(root, { isRunning: false, error: String(error) })
   }

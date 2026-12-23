@@ -14,7 +14,6 @@ type ProblemRowProps = {
   folder: string
   isActive: boolean
   onOpen: (isPreview: boolean) => void
-  // Null where no thread can be started.
   onFix: (() => void) | null
   style: CSSProperties
 }

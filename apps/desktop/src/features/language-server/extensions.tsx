@@ -98,7 +98,6 @@ const hoverCardAt = async (view: EditorView, pos: number) => {
   return cardTooltip(from, to, hasContent(content) ? content : null, problems)
 }
 
-// A card at the place in question, or a notice where the file has no language help to show cards with.
 export const sayAt = (view: EditorView, pos: number, text: string) => {
   if (view.state.field(pinnedTooltip, false) === undefined) {
     toast.info(text)

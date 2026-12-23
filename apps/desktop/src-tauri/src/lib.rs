@@ -531,6 +531,7 @@ pub fn run() {
                 use tauri::Manager;
                 app.state::<agents::SessionHost>().kill_servers_now();
                 app.state::<lsp::LanguageServers>().kill_all_now();
+                app.state::<lsp::check::Checks>().kill_all_now();
                 app.state::<jobs::check::JobChecks>().kill_all_now();
                 app::window::save_ide_bounds(app);
                 app.state::<remote::Remote>().shutdown();

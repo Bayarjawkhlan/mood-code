@@ -36,7 +36,6 @@ export const OutlineList = ({ path, file, pos }: OutlineListProps) => {
     () => outlineRows(flat, (id) => folded.has(foldKey(path, id)), wanted),
     [flat, folded, path, wanted]
   )
-  // The innermost row around the cursor that is not folded away.
   const hereIndex = useMemo(
     () => rows.findLastIndex(({ symbol }) => symbol.from <= pos && pos <= symbol.to),
     [rows, pos]
@@ -58,7 +57,7 @@ export const OutlineList = ({ path, file, pos }: OutlineListProps) => {
 
   const handleOpen = (row: Row) => {
     setActiveId(row.id)
-    revealInFile(path, placeOf(file.doc, row.symbol))
+    revealInFile(path, placeOf(file.doc, row.symbol), { isPreview: true })
   }
 
   const handleClick = (event: MouseEvent) => {

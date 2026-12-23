@@ -23,9 +23,14 @@ import { useTranslate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import { revealInFile } from '../buffers'
 import { useEditor } from '../store'
+import type { EditorReveal } from '../types'
 
 const MAX_FILES = 60
 const MAX_SYMBOLS = 300
+
+// The file in front keeps its preview mark; any other one opens to stay.
+const reveal = (path: string, place: EditorReveal) =>
+  revealInFile(path, place, { isPreview: path === useEditor.getState().activePath })
 
 const Note = ({ children }: { children: ReactNode }) => (
   <p
@@ -171,7 +176,7 @@ export const QuickOpen = () => {
     const path = joinPath(root, relative)
     const place = goTo.mode === 'files' ? goTo.place : null
     choose(() => {
-      if (place) revealInFile(path, { line: place.line, column: place.column - 1, length: 0 })
+      if (place) reveal(path, { line: place.line, column: place.column - 1, length: 0 })
       else openFile(path)
     })
   }
@@ -179,11 +184,11 @@ export const QuickOpen = () => {
   const chooseSymbol = ({ symbol }: FlatSymbol) => {
     if (activePath === null || !fileSymbols) return
     const place = placeOf(fileSymbols.doc, symbol)
-    choose(() => revealInFile(activePath, place))
+    choose(() => reveal(activePath, place))
   }
 
   const chooseProjectSymbol = ({ path, line, column, length }: ProjectSymbol) =>
-    choose(() => revealInFile(path, { line, column, length }))
+    choose(() => reveal(path, { line, column, length }))
 
   const projectList = (text: string) => {
     if (isRemote) return <Note>{translate(NOT_ON_REMOTE)}</Note>
@@ -254,7 +259,7 @@ export const QuickOpen = () => {
       <CommandGroup>
         <CommandItem
           value='line'
-          onSelect={() => choose(() => revealInFile(activePath, { line, column: column - 1, length: 0 }))}
+          onSelect={() => choose(() => reveal(activePath, { line, column: column - 1, length: 0 }))}
         >
           <FileIcon name={name} />
           <span className='truncate'>

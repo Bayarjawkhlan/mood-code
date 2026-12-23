@@ -1,5 +1,7 @@
 import '@/lib/page-stub'
 import { Text } from '@codemirror/state'
+import type { TransactionSpec } from '@codemirror/state'
+import { EditorView } from '@codemirror/view'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { EditorConfig, ExpectedFile, FileRead, FileWrite, TextFormat } from '@/lib/ipc'
 import type { Draft } from './buffers'
@@ -48,13 +50,17 @@ const { ipc } = await import('@/lib/ipc')
 const { useSettings } = await import('@/features/settings/store')
 const { useEditor } = await import('./store')
 const {
+  closePeekGroup,
   draftOf,
   editUnsavedText,
+  followMovedFiles,
   formatTab,
   keepMine,
   loadBuffer,
   mergeBoth,
   openDrafts,
+  openPeekGroup,
+  reopenAs,
   restoreDraft,
   saveDoc,
   setFormat,
@@ -421,5 +427,151 @@ describe('unsaved text whose file cannot be shown any more', () => {
     await saveDoc(PATH)
     expect(onDisk()).toBe(BASE)
     expect(change()?.saves).toBe(1)
+  })
+})
+
+describe('a file shown in a Peek', () => {
+  const OTHER = '/p/b.ts'
+  const gone = vi.fn()
+  let peekId = 0
+
+  const removeTab = (path: string) => {
+    const { groups, removeTabs } = useEditor.getState()
+    removeTabs(groups.map((group) => ({ groupId: group.id, tabId: path })))
+  }
+  const tabPaths = () => useEditor.getState().groups.flatMap((group) => group.tabs.map((tab) => tab.path))
+
+  const peek = async (path = PATH) => {
+    const slot = await loadBuffer(path, openPeekGroup(++peekId, path, gone), 13, false)
+    if (!slot) throw new Error('not open')
+    return slot
+  }
+
+  type Slot = Awaited<ReturnType<typeof peek>>
+
+  // A real view needs a page; this one runs the same listeners.
+  const show = (slot: Slot) => {
+    const view = {
+      state: slot.state,
+      dispatch: (spec: TransactionSpec) => {
+        const transaction = view.state.update(spec)
+        const update = {
+          view,
+          startState: view.state,
+          state: transaction.state,
+          changes: transaction.changes,
+          docChanged: transaction.docChanged,
+          selectionSet: false,
+          transactions: [transaction]
+        }
+        view.state = transaction.state
+        for (const listener of transaction.state.facet(EditorView.updateListener)) listener(update as never)
+      }
+    }
+    slot.view = view as never
+    return view
+  }
+
+  const typeInPeek = async () => {
+    const slot = await peek()
+    show(slot).dispatch({ changes: { from: 0, to: 3, insert: 'ONE' } })
+    return slot
+  }
+
+  const hide = (slot: Slot) => {
+    if (slot.view) slot.state = slot.view.state
+    slot.view = null
+    closePeekGroup(peekId)
+  }
+
+  beforeEach(() => {
+    for (let id = 1; id <= peekId; id++) closePeekGroup(id)
+    gone.mockReset()
+    disk.set(OTHER, { text: 'other', format: LF })
+    useEditor.getState().openFile(OTHER)
+  })
+
+  it('gets a tab behind the one in front with the first key', async () => {
+    await typeInPeek()
+    expect(tabPaths()).toEqual([OTHER, PATH])
+    expect(useEditor.getState().activePath).toBe(OTHER)
+    expect(isDirty()).toBe(true)
+  })
+
+  it('keeps what was typed when the Peek closes before the tab was in front', async () => {
+    hide(await typeInPeek())
+    expect(await text()).toBe(BASE.replace('one', 'ONE'))
+    expect(isDirty()).toBe(true)
+    await saveDoc(PATH)
+    expect(onDisk()).toBe(BASE.replace('one', 'ONE'))
+  })
+
+  it('closes with the text the user chose not to save', async () => {
+    await typeInPeek()
+    removeTab(PATH)
+    expect(gone).toHaveBeenCalledOnce()
+    expect(await text()).toBe(BASE)
+    expect(isDirty()).toBe(false)
+    await saveDoc(PATH)
+    expect(onDisk()).toBe(BASE)
+  })
+
+  it('stays when a tab without edits closes', async () => {
+    await open()
+    await peek()
+    removeTab(PATH)
+    expect(gone).not.toHaveBeenCalled()
+  })
+
+  it('closes when the file opens again in another encoding', async () => {
+    await open()
+    await peek()
+    reopenAs(PATH, 'latin1')
+    expect(gone).toHaveBeenCalledOnce()
+    reopenAs(PATH, null)
+  })
+
+  it('closes when the file moves, and its unsaved text goes to the new path', async () => {
+    await typeInPeek()
+    const to = '/p/c.ts'
+    disk.set(to, { text: BASE, format: LF })
+    disk.delete(PATH)
+    followMovedFiles([{ from: PATH, to }])
+    expect(gone).toHaveBeenCalledOnce()
+    expect(tabPaths()).toEqual([OTHER, to])
+    expect(draftOf(to)?.doc.toString()).toBe(BASE.replace('one', 'ONE'))
+  })
+
+  it('closes when a file without a tab moves', async () => {
+    await peek()
+    followMovedFiles([{ from: PATH, to: '/p/c.ts' }])
+    expect(gone).toHaveBeenCalledOnce()
+    expect(draftOf(PATH)).toBeNull()
+  })
+
+  it('does not hide unsaved text that comes back for the file', async () => {
+    await peek()
+    useEditor.getState().openFile(PATH)
+    const saved = Text.of(BASE.split('\n'))
+    restoreDraft(PATH, { doc: Text.of(['mine']), saved, savedFormat: LF, format: LF, version: versionOf(PATH) })
+    await openDrafts()
+    expect(gone).toHaveBeenCalledOnce()
+    expect(await text()).toBe('mine')
+  })
+
+  it('gets no tab when it changes on disk', async () => {
+    const view = show(await peek())
+    write(BASE.replace('two', 'TWO'))
+    await syncWithDisk(PATH)
+    expect(view.state.doc.toString()).toBe(BASE.replace('two', 'TWO'))
+    expect(tabPaths()).toEqual([OTHER])
+  })
+
+  it('is formatted without a tab', async () => {
+    formatDocument.mockResolvedValue('formatted\n')
+    show(await peek())
+    await formatTab(PATH)
+    expect(draftOf(PATH)?.doc.toString()).toBe('formatted\n')
+    expect(tabPaths()).toEqual([OTHER, PATH])
   })
 })

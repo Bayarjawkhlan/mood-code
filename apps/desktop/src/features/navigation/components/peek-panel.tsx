@@ -25,9 +25,14 @@ const revealOf = ({ range: { start, end } }: DefinitionTarget) => ({
   length: start.line === end.line ? end.character - start.character : 0
 })
 
-type PeekPanelProps = { id: number; targets: ReadonlyArray<DefinitionTarget>; onClose: () => void }
+type PeekPanelProps = {
+  id: number
+  targets: ReadonlyArray<DefinitionTarget>
+  onClose: () => void
+  onGone: () => void
+}
 
-export const PeekPanel = ({ id, targets, onClose }: PeekPanelProps) => {
+export const PeekPanel = ({ id, targets, onClose, onGone }: PeekPanelProps) => {
   const { t } = useLingui()
   const hostRef = useRef<HTMLDivElement>(null)
   const [index, setIndex] = useState(0)
@@ -39,7 +44,7 @@ export const PeekPanel = ({ id, targets, onClose }: PeekPanelProps) => {
   useEffect(() => {
     if (!hostRef.current || !target) return
     const { path } = target
-    const groupId = openPeekGroup(id, path)
+    const groupId = openPeekGroup(id, path, onGone)
     const view = new EditorView({ parent: hostRef.current })
     let isOver = false
     const show = async () => {
@@ -76,7 +81,7 @@ export const PeekPanel = ({ id, targets, onClose }: PeekPanelProps) => {
       detachView(path, groupId, view)
       view.destroy()
     }
-  }, [id, target])
+  }, [id, target, onGone])
 
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.key !== 'Escape' || event.defaultPrevented) return

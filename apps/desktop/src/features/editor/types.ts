@@ -1,7 +1,6 @@
 import type { Box, DropSide } from '@/lib/drop-zones'
 
 type TabMarks = {
-  // Opened by one click; the next file opened that way takes its place. At most one in a group, and never unsaved.
   isPreview?: boolean
   isPinned?: boolean
 }

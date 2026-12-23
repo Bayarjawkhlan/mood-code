@@ -87,8 +87,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   code. References (⇧F12), implementations (⌘F12) and type definitions are listed in the Search tab; ⌥F12 opens a
   definition under its line, where it can be edited. The right sidebar has an **Outline** of the file in front, which
   follows the cursor, and **Problems**: what language servers and linters report, by file, with a filter and counts.
-  **Check the project** runs the project's own TypeScript and `cargo check` over all of it, and **Fix with an agent…**
-  puts the listed problems into a new thread. Breadcrumbs above the code open menus of folders and symbols, and the
+  **Check the project** runs the project's own TypeScript and `cargo check` over all of it. That runs code from the
+  project, so it asks once per project first. **Fix with an agent…** puts the listed problems into a new thread. Breadcrumbs above the code open menus of folders and symbols, and the
   first lines of the class and function around stay at the top while scrolling. All but references, implementations and
   type definitions works without a language server. Go to file and symbols of a project, places and problems work with
   projects on this Mac.

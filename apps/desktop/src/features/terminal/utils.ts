@@ -49,7 +49,6 @@ type Pane = {
   webgl: WebglAddon | null
   host: HTMLDivElement
   cwd: string | null
-  // Where the shell was, the latest first, and last where it started.
   folders: ReadonlyArray<string>
   ptyId: number | null
   // Keystrokes typed before the shell has started; sent once it has.

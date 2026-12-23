@@ -10,7 +10,6 @@ export type CrumbItem = { id: string; label: string; icon: ReactNode; isHere: bo
 
 type CrumbListProps = {
   label: string
-  // Null while they load.
   items: ReadonlyArray<CrumbItem> | null
   error?: string
   isStep?: (id: string) => boolean

@@ -21,7 +21,6 @@ import type {
 // `index` counts positions in the target row without the moved tab; `side` places a group that does not exist yet.
 export type TabDestination = { groupId: string; index?: number; side?: DropSide }
 
-// A preview is replaced by the next one, unless its file is edited first.
 type OpenOptions = { isPreview?: boolean }
 
 type EditorStore = {
@@ -39,14 +38,12 @@ type EditorStore = {
   closing: CloseRequest | null
   // Most recently closed last, for reopening.
   closed: Array<ClosedTab>
-  // Newest first.
   recent: Array<string>
   quickOpen: boolean
   quickOpenQuery: string
   drag: TabDrag | null
   openFile: (path: string, options?: OpenOptions) => void
   openToSide: (path: string) => void
-  // Leaves the tab in front as it is.
   openBehind: (path: string) => void
   openDiff: (root: string, relativePath: string, options?: OpenOptions) => void
   openCompare: (root: string, relativePath: string, originalPath: string) => void

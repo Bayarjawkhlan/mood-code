@@ -17,7 +17,6 @@ type StickyLine = { from: number; to: number; number: number }
 
 type Layout = {
   lines: ReadonlyArray<StickyLine>
-  // How far the last line has been pushed up by the end of its block.
   pushed: number
   lineHeight: number
   gutter: number
@@ -38,7 +37,6 @@ const symbolsIn = (path: string, view: EditorView): ReadonlyArray<CodeSymbol> =>
 
 type Header = { symbol: CodeSymbol; line: Line }
 
-// The first lines of the blocks around a place, from the outside in.
 const headersAround = (view: EditorView, symbols: ReadonlyArray<CodeSymbol>, pos: number) => {
   const { doc } = view.state
   const headers: Array<Header> = []

@@ -1,7 +1,7 @@
 import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
-import type { ComponentProps, KeyboardEvent } from 'react'
+import type { ComponentProps, FocusEvent, KeyboardEvent } from 'react'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import {
   DropdownMenu,
@@ -324,17 +324,29 @@ export const EditorStatusBar = ({ groupId, path }: PartProps) => {
 
   if (!format) return null
 
+  // The Tab key brings a hidden one into sight by scrolling.
+  const handleBlur = (event: FocusEvent<HTMLElement>) => {
+    event.currentTarget.scrollTop = 0
+  }
+
   return (
     <div
       role='toolbar'
       aria-label={t`About this file`}
-      className='flex h-6 shrink-0 [scrollbar-width:none] items-stretch overflow-x-auto border-t bg-sidebar text-xs text-muted-foreground select-none'
+      className='flex h-6 shrink-0 items-stretch overflow-hidden border-t bg-sidebar text-xs text-muted-foreground select-none'
     >
-      <div className='min-w-0 flex-1' />
-      <CursorPart groupId={groupId} path={path} />
-      <IndentPart groupId={groupId} path={path} />
-      <LineEndingPart groupId={groupId} path={path} format={format} />
-      <EncodingPart groupId={groupId} path={path} format={format} />
+      <div className='flex min-w-0 grow justify-end'>
+        <CursorPart groupId={groupId} path={path} />
+        {/* What has no room wraps onto a second line, out of sight. The empty `before` lets the first one wrap too. */}
+        <div
+          onBlur={handleBlur}
+          className="flex min-w-0 flex-wrap overflow-hidden *:h-6 before:h-6 before:content-['']"
+        >
+          <IndentPart groupId={groupId} path={path} />
+          <LineEndingPart groupId={groupId} path={path} format={format} />
+          <EncodingPart groupId={groupId} path={path} format={format} />
+        </div>
+      </div>
       <LanguagePart groupId={groupId} path={path} />
     </div>
   )

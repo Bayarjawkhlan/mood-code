@@ -767,7 +767,6 @@ const LOCATION_METHODS = {
   typeDefinitionProvider: 'textDocument/typeDefinition'
 } as const
 
-// Null when no running server of the file can answer.
 export const locationsAt = async (
   capability: keyof typeof LOCATION_METHODS,
   path: string,
@@ -800,7 +799,6 @@ export const documentSymbols = async (path: string) => {
   return symbols ? { doc, symbols } : null
 }
 
-// Every running language server of the project, each answering when it can.
 export const projectSymbolRequests = (root: string, query: string) =>
   [...connections.values()].flatMap(({ root: ownRoot, server, client }) => {
     if (ownRoot !== root || !isMain(server) || !client?.connected) return []

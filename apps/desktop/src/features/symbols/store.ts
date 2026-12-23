@@ -4,7 +4,6 @@ import type { FileSymbols } from './types'
 type SymbolsStore = {
   // Only files some editor shows.
   byPath: Record<string, FileSymbols>
-  // Parts of the outline that are folded, by path and symbol.
   folded: ReadonlySet<string>
   filter: string
   setSymbols: (path: string, symbols: FileSymbols | null) => void

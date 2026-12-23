@@ -1,7 +1,7 @@
 import type { EditorView } from '@codemirror/view'
 import { Trans } from '@lingui/react/macro'
-import { useState } from 'react'
-import type { MouseEvent, ReactNode, RefObject } from 'react'
+import { useRef, useState } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -10,35 +10,48 @@ import {
   ContextMenuShortcut,
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
+import { gitView } from '@/features/git-editor/change-marks'
 import { historyAt, revertAt, showLineCommit, stageAt } from '@/features/git-editor/commands'
 import { useGitEditor } from '@/features/git-editor/store'
 import { canGoToDefinition, goToDefinitionAtCursor } from '@/features/language-server/extensions'
 import { peekAtCursor } from '@/features/navigation/peek'
 import { findImplementations, findReferences, findTypeDefinition } from '@/features/navigation/places-list'
 import { CommandMenuItem } from '@/features/shortcuts/components/command-menu-item'
-import { copySelection, formatActiveTab, pasteClipboard } from '../utils'
+import { copySelection, formatIn, pasteClipboard } from '../utils'
+import { viewOf } from '../view'
 
-type EditorContextMenuProps = { path: string; viewRef: RefObject<EditorView | null>; children: ReactNode }
+type Menu = { hasDefinition: boolean; hasSelection: boolean; isReadOnly: boolean; gitPath: string | null }
 
-export const EditorContextMenu = ({ path, viewRef, children }: EditorContextMenuProps) => {
-  const isInGit = useGitEditor((state) => state.bases[path]?.type === 'known')
+type EditorContextMenuProps = { children: ReactNode }
+
+export const EditorContextMenu = ({ children }: EditorContextMenuProps) => {
   const setComparing = useGitEditor((state) => state.setComparing)
 
-  const [menu, setMenu] = useState({ hasDefinition: false, hasSelection: false, isReadOnly: false })
+  // The one clicked in, which can be the editor of a Peek.
+  const viewRef = useRef<EditorView | null>(null)
+  const [menu, setMenu] = useState<Menu>({
+    hasDefinition: false,
+    hasSelection: false,
+    isReadOnly: false,
+    gitPath: null
+  })
 
   // As in VS Code, a right-click outside the selection moves the cursor there first.
   const handleContextMenu = (event: MouseEvent) => {
-    const view = viewRef.current
+    const view = viewOf(event.target instanceof Element ? event.target : null)
+    viewRef.current = view
     if (!view) return
     const pos = view.posAtCoords({ x: event.clientX, y: event.clientY })
     const isInSelection = view.state.selection.ranges.some(
       (range) => pos !== null && !range.empty && range.from <= pos && pos <= range.to
     )
     if (pos !== null && !isInSelection) view.dispatch({ selection: { anchor: pos } })
+    const path = view.state.facet(gitView)?.path ?? null
     setMenu({
       hasDefinition: canGoToDefinition(view),
       hasSelection: view.state.selection.ranges.some((range) => !range.empty),
-      isReadOnly: view.state.readOnly
+      isReadOnly: view.state.readOnly,
+      gitPath: path !== null && useGitEditor.getState().bases[path]?.type === 'known' ? path : null
     })
   }
 
@@ -89,7 +102,7 @@ export const EditorContextMenu = ({ path, viewRef, children }: EditorContextMenu
           <Trans>Find Implementations</Trans>
         </CommandMenuItem>
         <ContextMenuSeparator />
-        {isInGit ? (
+        {menu.gitPath !== null ? (
           <>
             <CommandMenuItem command='editor.stageChange' onSelect={withView(stageAt)}>
               {menu.hasSelection ? <Trans>Stage Selected Lines</Trans> : <Trans>Stage Change</Trans>}
@@ -103,7 +116,7 @@ export const EditorContextMenu = ({ path, viewRef, children }: EditorContextMenu
             <CommandMenuItem command='editor.showLineCommit' onSelect={withView((view) => void showLineCommit(view))}>
               <Trans>Commit of This Line</Trans>
             </CommandMenuItem>
-            <CommandMenuItem command='editor.compareWith' onSelect={() => setComparing(path)}>
+            <CommandMenuItem command='editor.compareWith' onSelect={() => setComparing(menu.gitPath)}>
               <Trans>Compare With…</Trans>
             </CommandMenuItem>
             <ContextMenuSeparator />
@@ -125,7 +138,7 @@ export const EditorContextMenu = ({ path, viewRef, children }: EditorContextMenu
           <ContextMenuShortcut>⌘V</ContextMenuShortcut>
         </ContextMenuItem>
         <ContextMenuSeparator />
-        <CommandMenuItem command='editor.format' disabled={menu.isReadOnly} onSelect={formatActiveTab}>
+        <CommandMenuItem command='editor.format' disabled={menu.isReadOnly} onSelect={withView(formatIn)}>
           <Trans>Format Document</Trans>
         </CommandMenuItem>
       </ContextMenuContent>

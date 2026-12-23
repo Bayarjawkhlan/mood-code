@@ -12,7 +12,6 @@ const MAX_PLACES = 30
 
 type Cell = { x: number; y: number }
 
-// A line the terminal wrapped, as one text, with the cell each of its characters stands in.
 const wrappedLine = (term: Terminal, row: number) => {
   const buffer = term.buffer.active
   let first = row

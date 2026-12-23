@@ -305,21 +305,11 @@ export const paletteProjects = (projects: Array<Project>) =>
 export const findProject = (projects: Array<Project>, choice: ProjectChoice | null) =>
   choice === null || choice === NO_PROJECT ? null : (projects.find((project) => project.id === choice) ?? null)
 
-export const useActiveProject = () =>
+const useActiveProject = () =>
   useWorkspace((state) => {
     const id = projectIdOfKey(state, state.activeProjectKey)
     return state.projects.find((project) => project.id === id && project.environmentId === undefined) ?? null
   })
-
-// The folder of the project in front: a worktree's own folder when a worktree thread put it there.
-export const useActiveProjectRoot = () =>
-  useWorkspace(
-    (state) =>
-      worktreeOfKey(state.threads, state.activeProjectKey)?.worktree?.path ??
-      state.projects.find((project) => project.id === state.activeProjectKey && project.environmentId === undefined)
-        ?.path ??
-      null
-  )
 
 const projectLocation = (project: Project): ActiveLocation => ({
   key: project.id,

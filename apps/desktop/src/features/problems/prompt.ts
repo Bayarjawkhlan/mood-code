@@ -5,6 +5,8 @@ import type { ProblemFile } from './types'
 const MAX_PROBLEMS = 150
 const MAX_MESSAGE = 600
 
+const onOneLine = (text: string) => quoted(text.replace(/\s+/g, ' ').trim())
+
 // Sent to an agent, so it stays English. What does not fit is counted, so the agent runs the checks for the rest itself.
 export const buildFixPrompt = (root: string, files: ReadonlyArray<ProblemFile>) => {
   const total = files.reduce((sum, file) => sum + file.problems.length, 0)
@@ -17,9 +19,9 @@ export const buildFixPrompt = (root: string, files: ReadonlyArray<ProblemFile>) 
     left -= shown.length
     const lines = shown.map(({ line, column, severity, message, code }) => {
       const text = message.replace(/\s+/g, ' ').trim().slice(0, MAX_MESSAGE)
-      return `  - ${line}:${column + 1} ${severity}${code ? ` (${code})` : ''}: ${quoted(text)}`
+      return `  - ${line}:${column + 1} ${severity}${code ? ` (${onOneLine(code)})` : ''}: ${quoted(text)}`
     })
-    list.push(`- ${quoted(name)}`, ...lines)
+    list.push(`- ${onOneLine(name)}`, ...lines)
   }
   const more = total - MAX_PROBLEMS
   return [

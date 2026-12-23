@@ -276,6 +276,18 @@ place. Each editor group has at most one, and it is never unsaved.
 **Problem**: an error or a warning in a file, from a language server, a linter or **Check the project**. Listed in the
 right sidebar's Problems tab. Avoid: diagnostic, issue (which is an issue on a code host).
 
+**Peek**: a small editor under the current line that shows another place in the code, such as where a function is defined.
+Its text can be edited, and it is the same text as in the file's tab. Not a **preview tab**.
+
+**Change marks**: the bars beside the line numbers where a file differs from the last commit. A click shows the lines from
+before. Avoid: gutter, hunk.
+
+**Bookmark**: a line in a file the user marked to come back to. It belongs to a window and follows its line. Not a **pinned
+tab**.
+
+**Snippet**: a piece of code the user puts in by a short prefix, with places Tab jumps to. Their own are in Settings →
+Snippets. Not a **template**, which is a ready-made automation.
+
 **Automation**: saved instructions an agent runs on its own when a **trigger** fires (or by hand) in a chosen folder, on this Mac
 or another **environment**. It has a history of runs. A folder only gives the run its files; it does not tie the
 run to a project. Avoid: schedule, routine. Code ids, routes and stored keys stay `schedules`.

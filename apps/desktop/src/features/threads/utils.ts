@@ -46,7 +46,7 @@ import {
 } from '@/features/environments/utils'
 import { baseName } from '@/features/files/paths'
 import { areJobsGoing } from '@/features/jobs/rest'
-import { isHeldByJob, jobOfThread, useJobs } from '@/features/jobs/store'
+import { isHeldByJob, isOfJob, jobOfThread, useJobs } from '@/features/jobs/store'
 import { useMemory } from '@/features/memory/store'
 import { memoryRequestFor } from '@/features/memory/utils'
 import { capabilitiesOf, useProviders } from '@/features/models/store'
@@ -750,6 +750,7 @@ const openThread = async (threadId: string) => {
       simulators: useSettings.getState().agentsUseSimulators,
       threads: thread.schedule?.role !== 'improve',
       ...(thread.helper && { helper: thread.helper.role }),
+      noPush: isOfJob(threadId),
       ...(automation && { automation: automation.id }),
       ...(thread.bot && {
         bot: { botId: thread.bot.botId, role: thread.bot.role }

@@ -1,7 +1,7 @@
 import '@/lib/page-stub'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useProviders } from '@/features/models/store'
-import { link } from '@/features/orchestration/fixtures'
+import { aThread, link } from '@/features/orchestration/fixtures'
 import { watchOrchestration } from '@/features/orchestration/utils'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import { answerQuestion, closeSession, sendPrompt, stopTurn, watchLimitResumes } from '@/features/threads/utils'
@@ -119,7 +119,7 @@ const app = vi.hoisted(() => ({
   check: null as ((folder: string, command: string) => Partial<Ipc.JobCheckResult>) | null,
   checkMs: 5_000,
   mostChecks: 0,
-  opened: [] as Array<{ sessionId: string; helper?: string; threads: boolean }>,
+  opened: [] as Array<{ sessionId: string; helper?: string; threads: boolean; noPush?: boolean }>,
   // What the pretend agent does with a prompt.
   act: null as ((threadId: string, text: string) => void) | null
 }))
@@ -505,6 +505,17 @@ describe('running a job', () => {
       facts: { added: 12, removed: 3 }
     })
     expect(app.told).toEqual([{ title: 'Dark mode', event: 'finished' }])
+  })
+
+  it('opens the agents of a job without a way to push, and the threads of the user as they were', async () => {
+    await begin([queued('a')])
+    const { id } = threadOfJob('a')
+    await callTool(id, 'thread_create', { prompt: 'Help', title: 'Sub' })
+    await settle()
+    useWorkspace.setState(({ threads }) => ({ threads: [...threads, aThread('mine', { projectId: P1 })] }))
+    sendPrompt('mine', { text: 'Push it', images: [], by: 'owner' })
+    await settle()
+    expect(app.opened.map(({ noPush }) => noPush)).toEqual([true, true, false])
   })
 
   it('asks once for a missing hand-in, then asks the user', async () => {

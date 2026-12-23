@@ -10,6 +10,7 @@ pub mod host;
 mod ledger;
 mod limits;
 mod muse;
+mod no_push;
 pub mod ollama;
 pub mod oneshot;
 mod opencode;

@@ -689,7 +689,7 @@ msgstr "{count, plural, one {# job merged into {target}} other {# jobs merged in
 msgid "{count, plural, one {# job on {branch}} other {# jobs on {branch}}}"
 msgstr "{count, plural, one {# job on {branch}} other {# jobs on {branch}}}"
 
-#: src/features/jobs/components/insight-dialog.tsx:136
+#: src/features/jobs/components/insight-dialog.tsx:137
 msgid "{count, plural, one {# job} other {# jobs}}"
 msgstr "{count, plural, one {# job} other {# jobs}}"
 
@@ -1080,7 +1080,7 @@ msgstr "{files, plural, one {# changed file} other {# changed files}} not merged
 msgid "{files, plural, one {# file changed} other {# files changed}}"
 msgstr "{files, plural, one {# file changed} other {# files changed}}"
 
-#: src/features/jobs/components/insight-dialog.tsx:66
+#: src/features/jobs/components/insight-dialog.tsx:65
 msgid "{firstTime} of {judged} checked or reviewed"
 msgstr "{firstTime} of {judged} checked or reviewed"
 
@@ -3599,7 +3599,7 @@ msgstr "Again after 1, 5 and 15 minutes, in the same run."
 #: src/features/bots/components/create-bot-dialog.tsx:318
 #: src/features/find-sessions/components/find-sessions-dialog.tsx:222
 #: src/features/jobs/components/breakdown-dialog.tsx:129
-#: src/features/jobs/components/insight-dialog.tsx:92
+#: src/features/jobs/components/insight-dialog.tsx:91
 #: src/features/new-thread/components/thread-options.tsx:78
 #: src/features/schedules/components/editor-page.tsx:189
 #: src/features/schedules/components/schedule-detail.tsx:190
@@ -6519,8 +6519,8 @@ msgstr "Cost by type"
 msgid "Cost of this thread so far"
 msgstr "Cost of this thread so far"
 
-#: src/features/jobs/components/insight-dialog.tsx:74
-#: src/features/jobs/components/insight-dialog.tsx:172
+#: src/features/jobs/components/insight-dialog.tsx:73
+#: src/features/jobs/components/insight-dialog.tsx:173
 msgid "Cost per job"
 msgstr "Cost per job"
 
@@ -7790,7 +7790,7 @@ msgstr "deleted by the agent, kept here"
 msgid "Deleted from the board"
 msgstr "Deleted from the board"
 
-#: src/features/jobs/components/insight-dialog.tsx:87
+#: src/features/jobs/components/insight-dialog.tsx:86
 msgid "Deleted recipe"
 msgstr "Deleted recipe"
 
@@ -9134,8 +9134,8 @@ msgstr "Finish without merging…"
 msgid "Finish…"
 msgstr "Finish…"
 
-#: src/features/jobs/components/insight-dialog.tsx:62
-#: src/features/jobs/components/insight-dialog.tsx:163
+#: src/features/jobs/components/insight-dialog.tsx:61
+#: src/features/jobs/components/insight-dialog.tsx:164
 #: src/features/jobs/labels.ts:59
 #: src/features/jobs/labels.ts:632
 #: src/features/jobs/utils.ts:578
@@ -9153,8 +9153,8 @@ msgstr "Finished"
 msgid "Finished jobs wait for you. The next wave starts once you have merged or closed the ones before it."
 msgstr "Finished jobs wait for you. The next wave starts once you have merged or closed the ones before it."
 
-#: src/features/jobs/components/insight-dialog.tsx:127
-#: src/features/jobs/components/insight-dialog.tsx:129
+#: src/features/jobs/components/insight-dialog.tsx:128
+#: src/features/jobs/components/insight-dialog.tsx:130
 msgid "Finished per week"
 msgstr "Finished per week"
 
@@ -9513,8 +9513,7 @@ msgstr "From plugins"
 msgid "From ssh config"
 msgstr "From ssh config"
 
-#: src/features/jobs/components/insight-dialog.tsx:69
-#: src/features/jobs/components/insight-dialog.tsx:169
+#: src/features/jobs/components/insight-dialog.tsx:68
 msgid "From start to Done"
 msgstr "From start to Done"
 
@@ -9936,7 +9935,7 @@ msgstr "Growing: 8 people cannot find the export, up from 3. “I looked for ten
 msgid "Grumpy"
 msgstr "Grumpy"
 
-#: src/features/jobs/components/insight-dialog.tsx:71
+#: src/features/jobs/components/insight-dialog.tsx:70
 msgid "Half took less"
 msgstr "Half took less"
 
@@ -10359,7 +10358,7 @@ msgstr "How much of the window has passed"
 msgid "How often"
 msgstr "How often"
 
-#: src/features/jobs/components/insight-dialog.tsx:28
+#: src/features/jobs/components/insight-dialog.tsx:27
 msgid "How the jobs went"
 msgstr "How the jobs went"
 
@@ -11321,7 +11320,7 @@ msgstr "Its agent waits for an answer from you, so it can only hand in once you 
 msgid "Its agent was stopped before it had finished."
 msgstr "Its agent was stopped before it had finished."
 
-#: src/features/jobs/components/insight-dialog.tsx:76
+#: src/features/jobs/components/insight-dialog.tsx:75
 msgid "Its agents report no price"
 msgstr "Its agents report no price"
 
@@ -11633,7 +11632,7 @@ msgstr "Jobs that used it follow Standard now."
 msgid "Jobs to merge"
 msgstr "Jobs to merge"
 
-#: src/features/jobs/components/insight-dialog.tsx:31
+#: src/features/jobs/components/insight-dialog.tsx:30
 msgid "Jobs you finished in the last 8 weeks and that are still on the board."
 msgstr "Jobs you finished in the last 8 weeks and that are still on the board."
 
@@ -13886,7 +13885,7 @@ msgstr "No issues under these filters."
 msgid "No job is running any more"
 msgstr "No job is running any more"
 
-#: src/features/jobs/components/insight-dialog.tsx:55
+#: src/features/jobs/components/insight-dialog.tsx:54
 msgid "No job was finished yet. The numbers come once you have merged or finished the first one."
 msgstr "No job was finished yet. The numbers come once you have merged or finished the first one."
 
@@ -13914,7 +13913,7 @@ msgstr "No list came back: {problem}"
 msgid "No longer in its folder"
 msgstr "No longer in its folder"
 
-#: src/features/jobs/components/insight-dialog.tsx:98
+#: src/features/jobs/components/insight-dialog.tsx:97
 msgid "No longer known"
 msgstr "No longer known"
 
@@ -14804,7 +14803,7 @@ msgstr "on a web call"
 msgid "On another machine the folder is copied there for each run and the changed files come back, without a worktree or a check command. This Mac still starts every run."
 msgstr "On another machine the folder is copied there for each run and the changed files come back, without a worktree or a check command. This Mac still starts every run."
 
-#: src/features/jobs/components/insight-dialog.tsx:76
+#: src/features/jobs/components/insight-dialog.tsx:75
 msgid "On average"
 msgstr "On average"
 
@@ -15633,8 +15632,8 @@ msgstr "Passed"
 msgid "Passed after {time}"
 msgstr "Passed after {time}"
 
-#: src/features/jobs/components/insight-dialog.tsx:64
-#: src/features/jobs/components/insight-dialog.tsx:166
+#: src/features/jobs/components/insight-dialog.tsx:63
+#: src/features/jobs/components/insight-dialog.tsx:167
 msgid "Passed first time"
 msgstr "Passed first time"
 
@@ -16793,7 +16792,7 @@ msgstr "Recent changes"
 msgid "Recently updated"
 msgstr "Recently updated"
 
-#: src/features/jobs/components/insight-dialog.tsx:81
+#: src/features/jobs/components/insight-dialog.tsx:80
 #: src/features/jobs/components/recipe-field.tsx:26
 msgid "Recipe"
 msgstr "Recipe"
@@ -21818,6 +21817,7 @@ msgstr "Throwing the work away deletes the worktree. Commits stay on their branc
 msgid "Tidy worktrees"
 msgstr "Tidy worktrees"
 
+#: src/features/jobs/components/insight-dialog.tsx:170
 #: src/features/schedules/components/history-page.tsx:62
 #: src/features/schedules/components/repeat-field.tsx:132
 msgid "Time"

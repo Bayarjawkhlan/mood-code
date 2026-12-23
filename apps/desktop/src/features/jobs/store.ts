@@ -203,6 +203,8 @@ export const withEvent = (job: Job, kind: JobEventKind, at: number, text: string
 export const jobOfThread = (threadId: string) =>
   useJobs.getState().jobs.find((job) => job.threadId === threadId) ?? null
 
+export const isOfJob = (threadId: string) => jobOfThread(rootOf(threadId)) !== null
+
 // The app's own tidying (settling old threads, removing worktrees) must not finish a job or take its files away.
 export const isHeldByJob = (threadId: string) => {
   const job = jobOfThread(rootOf(threadId))

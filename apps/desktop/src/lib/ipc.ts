@@ -895,6 +895,8 @@ export type OpenSessionRequest = {
   bot?: BotRequest
   // Whether the next turn works for someone else, so the agent starts with its limits.
   limited?: boolean
+  // The thread works on a job: Git in its agent's shell cannot push over the network.
+  noPush?: boolean
   // Set while the thread is a run of this automation, so the rules its owner always allows apply.
   automation?: string
 }

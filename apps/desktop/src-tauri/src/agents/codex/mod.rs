@@ -650,10 +650,8 @@ fn limited_config(limits: &Limits, config: Option<Value>) -> Value {
     // A locked thread has more of them off already.
     config["features"]["apps"] = json!(false);
     config["features"]["plugins"] = json!(false);
-    config["shell_environment_policy"] = json!({
-        "ignore_default_excludes": false,
-        "set": { "GIT_CONFIG_GLOBAL": "/dev/null" },
-    });
+    config["shell_environment_policy"]["ignore_default_excludes"] = json!(false);
+    config["shell_environment_policy"]["set"]["GIT_CONFIG_GLOBAL"] = json!("/dev/null");
     for server in &limits.servers {
         config[format!("mcp_servers.{server}.enabled")] = json!(false);
     }

@@ -15,6 +15,7 @@ use super::claude::{self, ClaudeProcess, Guard, Launch, Start};
 use super::codex::{self, CodexServer};
 use super::ledger::{Anchor, SharedLedger};
 use super::limits;
+use super::no_push;
 use super::ollama;
 use super::opencode::{self, OpenCodeServer};
 use super::provider::{Runtime, provider};
@@ -104,6 +105,7 @@ struct SessionState {
     bot_sent: Option<u64>,
     // Whether the running agent was started for someone else's turns.
     live_limited: bool,
+    no_push: bool,
 }
 
 impl SessionState {
@@ -190,6 +192,9 @@ pub struct OpenRequest {
     // Whether the next turn works for someone other than the owner; `session_send` has the last word.
     #[serde(default)]
     pub limited: Option<bool>,
+    // The thread works on a job, whose branch only the owner pushes.
+    #[serde(default)]
+    pub no_push: bool,
     // Set while the thread is a run of this automation, so what its owner always allows applies.
     #[serde(default)]
     pub automation: Option<String>,
@@ -478,6 +483,7 @@ impl SessionHost {
                         bot: None,
                         bot_sent: None,
                         live_limited: false,
+                        no_push: request.no_push,
                     },
                     request.resume_id.clone(),
                     sink,
@@ -508,8 +514,9 @@ impl SessionHost {
         }
         let running = session.ledger.lock().is_running();
         let limited = request.limited.unwrap_or(request.bot.is_some());
-        if !running && state.live_limited != limited {
+        if !running && (state.live_limited != limited || state.no_push != request.no_push) {
             retire(&session, &mut state).await;
+            state.no_push = request.no_push;
         }
         apply_options(&mut state, request.options, running, limited).await?;
         {
@@ -649,6 +656,16 @@ impl SessionHost {
         let limited = session.ledger.lock().is_limited;
         state.live_limited = limited;
         let mut runtime = self.runtime(&state.account).await?;
+        // The other two serve many threads from one process.
+        if state.no_push
+            && !matches!(
+                state.account.provider,
+                AgentKind::Codex | AgentKind::OpenCode
+            )
+        {
+            let guard = no_push::env(&runtime.env);
+            runtime.env.extend(guard);
+        }
         match state.account.provider {
             kind @ (claude_kinds!()) => {
                 let options = match kind {
@@ -730,6 +747,9 @@ impl SessionHost {
                 let mut config = state.tools.as_ref().map(ToolServer::codex_config);
                 if state.options.read_only {
                     config = Some(codex::lock_down(&state.account, config)?);
+                }
+                if state.no_push {
+                    config = Some(no_push::in_codex_config(config, &runtime.env));
                 }
                 let limits = if codex::is_held(limited, &state.options) {
                     let mut read_dirs = limits::skill_dirs(state.bot.as_ref());
@@ -1432,6 +1452,7 @@ impl SessionHost {
                 bot: state.bot.clone(),
                 bot_sent: None,
                 live_limited: false,
+                no_push: false,
             },
             Some(new_provider_id),
             no_sink(),
@@ -2185,6 +2206,7 @@ mod tests {
                         threads: false,
                         bot: None,
                         limited: None,
+                        no_push: false,
                         automation: None,
                         helper: None,
                         standing: Vec::new(),
@@ -2338,6 +2360,7 @@ mod tests {
                     threads: false,
                     bot: None,
                     limited: None,
+                    no_push: false,
                     automation: None,
                     helper: None,
                     standing: Vec::new(),
@@ -2459,6 +2482,7 @@ mod tests {
                     threads: false,
                     bot: None,
                     limited: None,
+                    no_push: false,
                     automation: None,
                     helper: None,
                     standing: Vec::new(),
@@ -2519,6 +2543,7 @@ mod tests {
                     threads: false,
                     bot: None,
                     limited: None,
+                    no_push: false,
                     automation: None,
                     helper: None,
                     standing: Vec::new(),
@@ -2625,6 +2650,7 @@ mod tests {
                         threads: false,
                         bot: None,
                         limited: None,
+                        no_push: false,
                         automation: None,
                         helper: None,
                         standing: Vec::new(),
@@ -2702,6 +2728,7 @@ mod tests {
                     threads: false,
                     bot: None,
                     limited: None,
+                    no_push: false,
                     automation: None,
                     helper: None,
                     standing: Vec::new(),
@@ -2794,6 +2821,7 @@ mod tests {
                         threads: false,
                         bot: None,
                         limited: None,
+                        no_push: false,
                         automation: None,
                         helper: None,
                         standing: Vec::new(),
@@ -2834,6 +2862,7 @@ mod tests {
                     threads: false,
                     bot: None,
                     limited: None,
+                    no_push: false,
                     automation: None,
                     helper: None,
                     standing: Vec::new(),

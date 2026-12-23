@@ -4,7 +4,6 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } f
 import { useProviders } from '@/features/models/store'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
 import { formatCost } from '@/features/threads/tool-runs'
-import { formatShare } from '@/features/usage/format'
 import { useWorkspace } from '@/features/workspace/store'
 import { formatDuration } from '@/features/workspace/utils'
 import { DAY, formatDate } from '@/lib/dates'
@@ -105,7 +104,9 @@ const Numbers = ({ now }: { now: number }) => {
 }
 
 const shareLabel = ({ firstTime, judged }: JobStats) =>
-  judged === 0 ? '—' : formatShare(firstTime, judged, formattingLocale())
+  judged === 0
+    ? '—'
+    : (firstTime / judged).toLocaleString(formattingLocale(), { style: 'percent', maximumFractionDigits: 0 })
 
 const Figure = ({ name, value, hint = null }: { name: ReactNode; value: string; hint?: string | null }) => (
   <div className='flex flex-col gap-0.5'>
@@ -138,7 +139,7 @@ const Weeks = ({ weeks }: Pick<Insight, 'weeks'>) => {
               </span>
               <span
                 aria-hidden
-                className='block min-h-px bg-foreground/60'
+                className='mx-auto block min-h-px w-full max-w-10 bg-foreground/60'
                 style={{ height: `${(count / most) * 72}px` }}
               />
             </span>
@@ -166,7 +167,7 @@ const StatsTable = ({ name, rows }: { name: ReactNode; rows: ReadonlyArray<Stats
           <Trans>Passed first time</Trans>
         </th>
         <th className='w-[20%] pb-2 text-right label font-normal'>
-          <Trans>From start to Done</Trans>
+          <Trans>Time</Trans>
         </th>
         <th className='w-[16%] pb-2 text-right label font-normal'>
           <Trans>Cost per job</Trans>

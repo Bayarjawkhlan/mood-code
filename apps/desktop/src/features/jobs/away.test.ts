@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import { aPrompt } from '@/features/orchestration/fixtures'
+import type { Thread } from '@/features/workspace/types'
 import { awayReport, hasNews } from './away'
 import { boardOf } from './engine'
 import { spentIn } from './facts'
 import { HOUR, T0, aHandIn, aJob, aWorld, ended, queued, running, threadOf } from './fixtures'
-import type { Job, Night } from './types'
+import type { Job, JobWait, Night } from './types'
 
 const report = (jobs: ReadonlyArray<Job>, threads: Array<ReturnType<typeof ended>> = [], nights: Array<Night> = []) => {
   const world = aWorld({ now: T0 + HOUR, jobs, threads })
@@ -63,10 +64,12 @@ describe('spentIn', () => {
   it('clips the time of a turn that began before, and counts each job on its own', () => {
     const turn = (sentAt: number, durationMs: number, costUsd: number | null) =>
       threadOf('a', { items: [aPrompt('x', { sentAt, turn: { durationMs, tokens: 10, costUsd } as never })] })
+    const alone = (thread: Thread, waits: Array<JobWait> = []) => ({ tree: [thread], waits })
     const span = { from: T0, to: T0 + HOUR }
-    expect(spentIn([[turn(T0 - 100, 300, 2)]], span)).toEqual({ workedMs: 200, tokens: 10, costUsd: 2 })
-    expect(spentIn([[turn(T0 - 300, 100, 2)]], span)).toEqual({ workedMs: 0, tokens: null, costUsd: null })
-    expect(spentIn([[turn(T0, 100, 1)], [turn(T0, 100, null)]], span)).toEqual({
+    expect(spentIn([alone(turn(T0, 300, 2), [{ from: T0 + 50, to: T0 + 250 }])], span).workedMs).toBe(100)
+    expect(spentIn([alone(turn(T0 - 100, 300, 2))], span)).toEqual({ workedMs: 200, tokens: 10, costUsd: 2 })
+    expect(spentIn([alone(turn(T0 - 300, 100, 2))], span)).toEqual({ workedMs: 0, tokens: null, costUsd: null })
+    expect(spentIn([alone(turn(T0, 100, 1)), alone(turn(T0, 100, null))], span)).toEqual({
       workedMs: 200,
       tokens: 20,
       costUsd: 1

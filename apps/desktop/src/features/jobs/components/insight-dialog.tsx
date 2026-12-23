@@ -65,7 +65,7 @@ const Numbers = ({ now }: { now: number }) => {
           hint={judged === 0 ? null : t`${firstTime} of ${judged} checked or reviewed`}
         />
         <Figure
-          name={<Trans>From start to Done</Trans>}
+          name={<Trans>Work per job</Trans>}
           value={medianMs === null ? '—' : formatDuration(medianMs)}
           hint={medianMs === null ? null : t`Half took less`}
         />

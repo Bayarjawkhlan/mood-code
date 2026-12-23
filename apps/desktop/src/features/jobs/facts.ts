@@ -1,5 +1,5 @@
 import type { ChatItem, Thread } from '@/features/workspace/types'
-import type { JobFacts, JobSpent } from './types'
+import type { JobFacts, JobSpent, JobWait } from './types'
 
 type Turn = {
   sentAt: number | null
@@ -55,6 +55,18 @@ export const coveredMs = (spans: ReadonlyArray<Span>) => {
   return total
 }
 
+const withoutWaits = (spans: ReadonlyArray<Span>, waits: ReadonlyArray<JobWait>) =>
+  waits.reduce<ReadonlyArray<Span>>(
+    (left, { from, to }) =>
+      left.flatMap((span) =>
+        [
+          { from: span.from, to: Math.min(span.to, from) },
+          { from: Math.max(span.from, to ?? Infinity), to: span.to }
+        ].filter((part) => part.to > part.from)
+      ),
+    spans
+  )
+
 const addKnown = (total: number | null, value: number | null) => (value === null ? total : (total ?? 0) + value)
 
 export const editedFiles = (tree: ReadonlyArray<Thread>, since: number) => {
@@ -68,7 +80,10 @@ export const editedFiles = (tree: ReadonlyArray<Thread>, since: number) => {
   }
 }
 
-export const jobFacts = (tree: ReadonlyArray<Thread>, since: number, now: number): JobFacts => {
+export const jobFacts = (
+  tree: ReadonlyArray<Thread>,
+  { since, now, waits }: { since: number; now: number; waits: ReadonlyArray<JobWait> }
+): JobFacts => {
   const facts: JobFacts = {
     added: 0,
     removed: 0,
@@ -96,7 +111,7 @@ export const jobFacts = (tree: ReadonlyArray<Thread>, since: number, now: number
         to: Math.max(now, thread.turnStartedAt)
       })
   }
-  return { ...facts, files: paths.size, workedMs: coveredMs(spans) }
+  return { ...facts, files: paths.size, workedMs: coveredMs(withoutWaits(spans, waits)) }
 }
 
 // The time of a review is not the agent's, but its tokens and its cost are the job's.
@@ -122,9 +137,12 @@ export const withReviews = <Facts extends Pick<JobFacts, 'tokens' | 'costUsd'>>(
 export type SpentTotal = Pick<JobFacts, 'workedMs' | 'tokens' | 'costUsd'>
 
 // A turn that began before counts with its time from there on, and with all its tokens: nothing says when it used them.
-export const spentIn = (trees: ReadonlyArray<ReadonlyArray<Thread>>, { from, to }: Span): SpentTotal => {
+export const spentIn = (
+  jobs: ReadonlyArray<{ tree: ReadonlyArray<Thread>; waits: ReadonlyArray<JobWait> }>,
+  { from, to }: Span
+): SpentTotal => {
   const spent: SpentTotal = { workedMs: 0, tokens: null, costUsd: null }
-  for (const tree of trees) {
+  for (const { tree, waits } of jobs) {
     const spans: Array<Span> = []
     for (const thread of tree) {
       for (const { sentAt, durationMs, tokens, costUsd } of turnsOf(thread.items)) {
@@ -135,7 +153,7 @@ export const spentIn = (trees: ReadonlyArray<ReadonlyArray<Thread>>, { from, to 
       }
       if (thread.turnStartedAt !== null) spans.push({ from: Math.max(from, thread.turnStartedAt), to })
     }
-    spent.workedMs += coveredMs(spans.filter((span) => span.to > span.from))
+    spent.workedMs += coveredMs(withoutWaits(spans, waits).filter((span) => span.to > span.from))
   }
   return spent
 }

@@ -232,6 +232,9 @@ export type JobLimits = {
   costUsd: number | null
 }
 
+// While its agent waits for an answer or an approval; `to` is null until it comes.
+export type JobWait = { from: number; to: number | null }
+
 export type JobSpent = { workedMs: number; tokens: number; costUsd: number }
 
 export type JobFacts = {
@@ -274,6 +277,8 @@ export type Job = {
   limits: JobLimits
   // What it had used when the user last told it to go on; its limits count from there.
   granted: JobSpent | null
+  // Taken off its working time, everywhere it is counted.
+  waits: Array<JobWait>
   // What its reviewers used whose threads are gone. A review counts towards the job's limits like its own work.
   readSpent: Pick<JobSpent, 'tokens' | 'costUsd'> | null
   // Its place among the jobs of its group, lowest first.

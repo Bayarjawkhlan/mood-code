@@ -235,7 +235,7 @@ const factsOf = (job: Job, now: number): JobFacts | null => {
   const tree = jobTree(threadsNow(), job.threadId)
   if (tree.length === 0 || job.startedAt === null) return null
   const readers = threadsNow().filter(({ helper }) => helper?.role === 'review' && helper.jobId === job.id)
-  return withReviews(jobFacts(tree, job.startedAt, now), readers, job.readSpent)
+  return withReviews(jobFacts(tree, { since: job.startedAt, now, waits: job.waits }), readers, job.readSpent)
 }
 
 const publish = (world: JobsWorld, board: Board) => {
@@ -1035,27 +1035,23 @@ const overlapsNow = ({ jobs }: Pick<JobsWorld, 'jobs'>, views: ReadonlyMap<strin
   return overlapsOf({ jobs, views, changed })
 }
 
-const askedSince = new Map<string, number>()
-
-// The hours a question waited for the user are not the agent's.
-const forgiveWaiting = (views: ReadonlyMap<string, JobView>) => {
+const noteWaits = (views: ReadonlyMap<string, JobView>) => {
   const now = Date.now()
-  let hasForgiven = false
-  for (const { id } of store().jobs) {
+  let hasNoted = false
+  for (const { id, waits } of store().jobs) {
     const view = views.get(id)
     const isAsking = view?.isOpen === true && view.group === 'needsYou'
-    const since = askedSince.get(id)
-    if (isAsking) askedSince.set(id, since ?? now)
-    else if (since !== undefined) {
-      askedSince.delete(id)
-      hasForgiven = true
-      change(id, (job) => {
-        const from = job.granted ?? spentOf(null)
-        return { ...job, granted: { ...from, workedMs: from.workedMs + now - since } }
-      })
-    }
+    const isNoted = waits.at(-1)?.to === null
+    if (isAsking === isNoted) continue
+    hasNoted = true
+    change(id, (job) => ({
+      ...job,
+      waits: isAsking
+        ? [...job.waits, { from: now, to: null }]
+        : job.waits.map((wait) => (wait.to === null ? { ...wait, to: now } : wait))
+    }))
   }
-  return hasForgiven
+  return hasNoted
 }
 
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -1078,7 +1074,7 @@ const refreshOnce = () => {
   publish(world, board)
   watchRest()
   // The steps below were worked out with the hours still counted.
-  if (forgiveWaiting(board.views)) return null
+  if (noteWaits(board.views)) return null
   readUsage(board.views)
   cancelStale(world.jobs, board)
   watchBreakdown()
@@ -1189,7 +1185,6 @@ export const watchJobs = (saveState: () => Promise<void>) => {
     clearTimeout(timer)
     for (const stop of stops) stop()
     forgetGateWork()
-    askedSince.clear()
     usageRead.clear()
     forgetLanes()
     forgetRest()

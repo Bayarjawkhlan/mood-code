@@ -11,7 +11,7 @@ export type JobStats = {
   // Jobs a check or a review has judged, and how many of them nobody sent back.
   judged: number
   firstTime: number
-  // Half of the jobs took less than this from their start to Done.
+  // The agents of half of the jobs worked less than this.
   medianMs: number | null
   averageCost: number | null
 }
@@ -55,11 +55,7 @@ const statsOf = (jobs: ReadonlyArray<Job>): JobStats => {
     count: jobs.length,
     judged: judged.length,
     firstTime: judged.filter(({ timeline }) => !timeline.some(({ kind }) => SETBACKS.has(kind))).length,
-    medianMs: median(
-      jobs.flatMap(({ startedAt, endedAt }) =>
-        startedAt !== null && endedAt !== null && endedAt > startedAt ? [endedAt - startedAt] : []
-      )
-    ),
+    medianMs: median(jobs.flatMap(({ facts }) => (facts && facts.workedMs > 0 ? [facts.workedMs] : []))),
     averageCost: costs.length === 0 ? null : costs.reduce((sum, cost) => sum + cost, 0) / costs.length
   }
 }

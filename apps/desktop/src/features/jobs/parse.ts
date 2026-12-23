@@ -50,6 +50,7 @@ import type {
   JobSource,
   JobSpent,
   JobTries,
+  JobWait,
   JobWork,
   LandMode,
   LandMove,
@@ -452,6 +453,11 @@ const parseLimits = (raw: unknown): JobLimits => {
   }
 }
 
+const parseWait = (raw: unknown): JobWait | null => {
+  const from = isRecord(raw) ? numberOr(raw.from, null) : null
+  return isRecord(raw) && from !== null ? { from, to: numberOr(raw.to, null) } : null
+}
+
 const parseSpent = (raw: unknown): JobSpent | null =>
   isRecord(raw)
     ? { workedMs: countOr(raw.workedMs, 0), tokens: countOr(raw.tokens, 0), costUsd: countOr(raw.costUsd, 0) }
@@ -525,6 +531,7 @@ const parseJob = (raw: unknown, known: Known, now: number): Job | null => {
     startAt,
     isDue: raw.isDue === true,
     granted: parseSpent(raw.granted),
+    waits: parseList(raw.waits, parseWait),
     readSpent: parseSpent(raw.readSpent),
     order: numberOr(raw.order, 0),
     phase,

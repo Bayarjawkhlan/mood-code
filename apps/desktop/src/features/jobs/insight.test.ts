@@ -10,8 +10,9 @@ const DAY = 24 * HOUR
 const done = (id: string, at: number, events: Array<JobEventKind>, patch: Partial<Job> = {}) =>
   aJob(id, {
     phase: { kind: 'finished', at, how: 'merged' },
-    startedAt: at - 3 * HOUR,
+    startedAt: at - 30 * HOUR,
     endedAt: at - HOUR,
+    facts: { added: 0, removed: 0, files: 0, tokens: null, costUsd: null, workedMs: 2 * HOUR },
     timeline: events.map((kind) => ({ at, kind, text: null })),
     ...patch
   })

@@ -7,7 +7,7 @@ import { readHandInArgs } from './hand-in'
 import { handInFromReply, jobPrompt } from './prompts'
 import { recipeOf } from './recipes'
 import { noticeFor } from './rules'
-import type { JobReason, JobView } from './types'
+import type { JobReason, JobView, JobWait } from './types'
 
 const edit = (path: string, added: number, removed: number): ChatItem => ({
   id: path,
@@ -39,7 +39,7 @@ describe('jobFacts', () => {
         turnStartedAt: T0 + 200
       })
     ]
-    expect(jobFacts(tree, T0, T0 + 260)).toEqual({
+    expect(jobFacts(tree, { since: T0, now: T0 + 260, waits: [] })).toEqual({
       added: 8,
       removed: 2,
       files: 2,
@@ -53,12 +53,26 @@ describe('jobFacts', () => {
     const thread = threadOf('a', {
       items: [turn(T0 - 500, 100, 9), edit('old.ts', 50, 0), turn(T0, 10, 1)]
     })
-    expect(jobFacts([thread], T0, T0)).toMatchObject({
+    expect(jobFacts([thread], { since: T0, now: T0, waits: [] })).toMatchObject({
       added: 0,
       files: 0,
       costUsd: 1,
       workedMs: 10
     })
+  })
+
+  it('leaves out the time it waited for the user, also while it still does', () => {
+    const tree = [threadOf('a', { items: [turn(T0, 100, 1)], turnStartedAt: T0 + 200 })]
+    const worked = (waits: Array<JobWait>) => jobFacts(tree, { since: T0, now: T0 + 1000, waits }).workedMs
+    expect(worked([])).toBe(900)
+    expect(worked([{ from: T0 + 20, to: T0 + 50 }])).toBe(870)
+    expect(worked([{ from: T0 + 90, to: T0 + 210 }])).toBe(880)
+    expect(
+      worked([
+        { from: T0 + 20, to: T0 + 50 },
+        { from: T0 + 260, to: null }
+      ])
+    ).toBe(130)
   })
 
   it('covers gaps and overlaps', () => {

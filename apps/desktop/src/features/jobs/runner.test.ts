@@ -778,6 +778,8 @@ describe('the limits of a job', () => {
     } as unknown as SessionEvent)
     await settle(8 * 60 * 60_000)
     expect(placeOf('a')).toEqual(['waiting', 'needsYou', 'question'])
+    expect(must('a').facts).toBeNull()
+    expect(Math.round((useJobs.getState().liveFacts.get('a')?.workedMs ?? 0) / 60_000)).toBe(10)
     app.sessions.get(threadId)?.({ type: 'questionResolved', requestId: 'q1', answers: ['This'] } as never)
     await settle(40 * 60_000)
     expect(placeOf('a')).toEqual(['implementing', null, null])

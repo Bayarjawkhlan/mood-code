@@ -88,7 +88,7 @@ export const awayReport = ({ from, now, jobs, views, nights, threads }: AwayInpu
       ({ source, createdAt, phase }) => source?.kind === 'agent' && createdAt > from && phase.kind === 'pending'
     ).length,
     spent: spentIn(
-      jobs.map((job) => threadsOf(job, threads)),
+      jobs.map((job) => ({ tree: threadsOf(job, threads), waits: job.waits })),
       { from, to: now }
     ),
     next: nextJob

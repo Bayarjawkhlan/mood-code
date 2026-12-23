@@ -13,6 +13,7 @@ const thread = (extra: Partial<Thread> = {}) =>
     snoozedUntil: null,
     pinnedAt: null,
     unread: false,
+    queue: [],
     ...extra
   }) as Thread
 
@@ -52,6 +53,7 @@ describe('settling merged threads', () => {
   it('waits while the thread is on screen or its turn still runs, and drops one that went on', () => {
     expect(mergedVerdict(thread(), 10, 20, null)).toBe('settle')
     expect(mergedVerdict(thread(), 10, 20, 't')).toBe('wait')
+    expect(mergedVerdict(thread({ queue: [{} as Thread['queue'][number]] }), 10, 20, null)).toBe('wait')
     expect(mergedVerdict(thread({ turnStartedAt: 8 }), 10, 20, null)).toBe('wait')
     expect(mergedVerdict(thread({ turnStartedAt: 12 }), 10, 20, null)).toBe('drop')
     expect(mergedVerdict(thread({ settledAt: 12 }), 10, 20, null)).toBe('drop')

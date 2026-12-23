@@ -48,5 +48,5 @@ export const mergedVerdict = (
 ): 'settle' | 'wait' | 'drop' => {
   if (!thread || thread.archivedAt !== null || thread.settledAt !== null) return 'drop'
   if ((thread.turnStartedAt ?? 0) > mergedAt) return 'drop'
-  return mayBeSettled(thread, now, viewingThreadId) ? 'settle' : 'wait'
+  return thread.queue.length === 0 && mayBeSettled(thread, now, viewingThreadId) ? 'settle' : 'wait'
 }

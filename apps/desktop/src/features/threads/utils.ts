@@ -899,6 +899,7 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
   const before = findThread(threadId)
   const typed = before && promptGate(before, asked)
   if (!before || !typed) return
+  mergedAt.delete(threadId)
   let switchedBack = false
   if (isLosslessSwitchBackDue(before)) {
     useWorkspace.getState().updateThread(threadId, { turnStartedAt: Date.now() })
@@ -1161,6 +1162,7 @@ export const submitPrompt = (threadId: string, submission: ComposerSubmission, s
     void remoteSend(threadId, toPrompt(submission, null))
     return true
   }
+  mergedAt.delete(threadId)
   const root = threadRoot(thread)
   const prompt = toPrompt(submission, root)
   // A schedule run has no sub-threads, so `/btw` goes to the agent as typed.
@@ -1887,7 +1889,8 @@ const autoSettleThreads = (now: number) => {
   if (idle.length > 0) settleThreads(new Set(idle.map((thread) => thread.id)), now)
 }
 
-// Threads whose pull request was merged while the app ran, by when that was seen.
+// Threads whose pull request was merged while the app ran, by when that was seen. Sending or starting anything forgets
+// it: once that turn is over, nothing on the thread tells that somebody went on with it.
 const mergedAt = new Map<string, number>()
 
 const settleMergedThreads = (now: number) => {

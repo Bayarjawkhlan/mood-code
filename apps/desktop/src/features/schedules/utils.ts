@@ -142,7 +142,7 @@ export const fromLocalInput = (value: string) => {
   return Number.isNaN(time) ? null : time
 }
 
-export const defaultScheduleChoice = (): ModelChoice => ({
+const defaultScheduleChoice = (): ModelChoice => ({
   ...newThreadChoice(),
   access: 'auto'
 })
@@ -196,7 +196,7 @@ export const draftOf = (schedule: Schedule, instructions: string): ScheduleDraft
 export const newTrigger = (when: AutomationWhen): DraftTrigger => ({ id: newId(), when })
 
 // A trigger that did not change keeps its place in time; a new or changed one counts from now.
-export const anchored = (
+const anchored = (
   triggers: ReadonlyArray<DraftTrigger>,
   before: ReadonlyArray<AutomationTrigger>,
   now: number

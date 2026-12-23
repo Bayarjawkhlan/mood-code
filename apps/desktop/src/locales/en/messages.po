@@ -491,7 +491,7 @@ msgstr "{count, plural, one {# thread needs you or is unread} other {# threads n
 msgid "{count, plural, one {# thread} other {# threads}}"
 msgstr "{count, plural, one {# thread} other {# threads}}"
 
-#: src/features/schedules/labels.ts:229
+#: src/features/schedules/labels.ts:227
 msgid "{count, plural, one {# try} other {# tries}}"
 msgstr "{count, plural, one {# try} other {# tries}}"
 
@@ -651,7 +651,7 @@ msgstr "{count} working"
 msgid "{cpus, plural, one {# CPU} other {# CPUs}}"
 msgstr "{cpus, plural, one {# CPU} other {# CPUs}}"
 
-#: src/features/schedules/labels.ts:146
+#: src/features/schedules/labels.ts:144
 msgid "{date} at {clock}"
 msgstr "{date} at {clock}"
 
@@ -873,7 +873,7 @@ msgstr "{kindLabel} needs at least one instance. Turn it off instead."
 msgid "{label} actions"
 msgstr "{label} actions"
 
-#: src/features/schedules/labels.ts:128
+#: src/features/schedules/labels.ts:126
 msgid "{label} and {more} more"
 msgstr "{label} and {more} more"
 
@@ -2876,7 +2876,7 @@ msgid "After a tool call fails"
 msgstr "After a tool call fails"
 
 #: src/features/schedules/constants.ts:32
-#: src/features/schedules/labels.ts:212
+#: src/features/schedules/labels.ts:210
 msgid "After another automation"
 msgstr "After another automation"
 
@@ -4179,7 +4179,7 @@ msgstr "Change"
 msgid "Change after this turn"
 msgstr "Change after this turn"
 
-#: src/features/schedules/labels.ts:225
+#: src/features/schedules/labels.ts:223
 msgid "Change files in the run’s folder"
 msgstr "Change files in the run’s folder"
 
@@ -5161,7 +5161,7 @@ msgstr "Compares them with the docs and writes the corrected sentence"
 
 #: src/features/orchestration/labels.ts:27
 #: src/features/orchestration/labels.ts:62
-#: src/features/schedules/labels.ts:132
+#: src/features/schedules/labels.ts:130
 msgid "Completed"
 msgstr "Completed"
 
@@ -7562,7 +7562,7 @@ msgstr "failed"
 #: src/features/orchestration/labels.ts:28
 #: src/features/orchestration/labels.ts:64
 #: src/features/pull-requests/constants.ts:60
-#: src/features/schedules/labels.ts:183
+#: src/features/schedules/labels.ts:181
 #: src/features/schedules/runs.ts:524
 #: src/features/threads/components/tool-call-content.tsx:31
 #: src/features/threads/constants.ts:37
@@ -8274,7 +8274,7 @@ msgstr "Git, the hosting CLIs, commit messages and pull requests."
 #: src/features/bots/constants.ts:28
 #: src/features/bots/constants.ts:74
 #: src/features/schedules/constants.ts:30
-#: src/features/schedules/labels.ts:208
+#: src/features/schedules/labels.ts:206
 msgid "GitHub"
 msgstr "GitHub"
 
@@ -10381,7 +10381,7 @@ msgstr "Makes a reported bug happen again and finds the line that causes it."
 
 #: src/features/schedules/constants.ts:4
 #: src/features/schedules/labels.ts:42
-#: src/features/schedules/labels.ts:125
+#: src/features/schedules/labels.ts:123
 msgid "Manual"
 msgstr "Manual"
 
@@ -11188,7 +11188,7 @@ msgstr "Needs Xcode, above."
 #: src/features/bots/components/bot-home.tsx:93
 #: src/features/inbox/utils.ts:28
 #: src/features/inbox/utils.ts:120
-#: src/features/schedules/labels.ts:174
+#: src/features/schedules/labels.ts:172
 msgid "Needs you"
 msgstr "Needs you"
 
@@ -12489,7 +12489,7 @@ msgid "On-call handover"
 msgstr "On-call handover"
 
 #: src/features/schedules/constants.ts:29
-#: src/features/schedules/labels.ts:206
+#: src/features/schedules/labels.ts:204
 msgid "Once"
 msgstr "Once"
 
@@ -13239,7 +13239,7 @@ msgstr "Pause all"
 
 #: src/features/schedules/components/schedule-panel.tsx:58
 #: src/features/schedules/components/schedule-panel.tsx:61
-#: src/features/schedules/labels.ts:133
+#: src/features/schedules/labels.ts:131
 #: src/features/schedules/tools.ts:165
 msgid "Paused"
 msgstr "Paused"
@@ -15072,15 +15072,15 @@ msgstr "Run a phased workflow"
 #: src/features/schedules/components/history-row.tsx:131
 #: src/features/schedules/components/history-row.tsx:134
 #: src/features/schedules/components/run-card.tsx:61
-#: src/features/schedules/labels.ts:202
+#: src/features/schedules/labels.ts:200
 msgid "Run again"
 msgstr "Run again"
 
-#: src/features/schedules/labels.ts:198
+#: src/features/schedules/labels.ts:196
 msgid "Run by you"
 msgstr "Run by you"
 
-#: src/features/schedules/labels.ts:219
+#: src/features/schedules/labels.ts:217
 msgid "Run exactly this command"
 msgstr "Run exactly this command"
 
@@ -15129,7 +15129,7 @@ msgstr "Run on This Mac"
 msgid "Run once when it wakes"
 msgstr "Run once when it wakes"
 
-#: src/features/schedules/labels.ts:222
+#: src/features/schedules/labels.ts:220
 msgid "Run plain {prefix} commands, without unusual options"
 msgstr "Run plain {prefix} commands, without unusual options"
 
@@ -15171,7 +15171,7 @@ msgstr "running"
 
 #: src/features/inbox/utils.ts:45
 #: src/features/pull-requests/constants.ts:58
-#: src/features/schedules/labels.ts:174
+#: src/features/schedules/labels.ts:172
 #: src/features/simulators/utils.ts:183
 #: src/features/threads/constants.ts:35
 msgid "Running"
@@ -15412,7 +15412,7 @@ msgid "Scan this code with the Mood Code app. The phone has to reach this comput
 msgstr "Scan this code with the Mood Code app. The phone has to reach this computer on one of its addresses."
 
 #: src/features/bots/constants.ts:27
-#: src/features/schedules/labels.ts:204
+#: src/features/schedules/labels.ts:202
 msgid "Schedule"
 msgstr "Schedule"
 
@@ -16414,7 +16414,7 @@ msgstr "Skip to the graph"
 msgid "Skipped"
 msgstr "Skipped"
 
-#: src/features/schedules/labels.ts:190
+#: src/features/schedules/labels.ts:188
 msgid "Skipped ({reason})"
 msgstr "Skipped ({reason})"
 
@@ -16881,7 +16881,7 @@ msgstr "Still missing after the install commands: {names}"
 msgid "Still open: exports over 1 MB are slow. If the queue grows past 200, restart the worker. Steps are below."
 msgstr "Still open: exports over 1 MB are slow. If the queue grows past 200, restart the worker. Steps are below."
 
-#: src/features/schedules/labels.ts:189
+#: src/features/schedules/labels.ts:187
 #: src/features/schedules/runs.ts:158
 msgid "still running"
 msgstr "still running"
@@ -16974,7 +16974,7 @@ msgstr "stopped"
 
 #: src/features/orchestration/labels.ts:66
 #: src/features/schedules/constants.ts:138
-#: src/features/schedules/labels.ts:187
+#: src/features/schedules/labels.ts:185
 #: src/features/threads/constants.ts:38
 #: src/features/threads/utils.ts:994
 msgid "Stopped"
@@ -17070,7 +17070,7 @@ msgid "Submit"
 msgstr "Submit"
 
 #: src/features/schedules/constants.ts:136
-#: src/features/schedules/labels.ts:181
+#: src/features/schedules/labels.ts:179
 #: src/features/threads/components/tool-call-content.tsx:33
 msgid "Succeeded"
 msgstr "Succeeded"
@@ -17317,7 +17317,7 @@ msgstr "Test notification"
 
 #: src/features/schedules/components/editor-page.tsx:96
 #: src/features/schedules/components/editor-side.tsx:74
-#: src/features/schedules/labels.ts:200
+#: src/features/schedules/labels.ts:198
 msgid "Test run"
 msgstr "Test run"
 
@@ -18500,7 +18500,7 @@ msgid "Time limit"
 msgstr "Time limit"
 
 #: src/features/agent-hub/components/hook-form.tsx:35
-#: src/features/schedules/labels.ts:185
+#: src/features/schedules/labels.ts:183
 #: src/features/schedules/runs.ts:523
 msgid "Timed out"
 msgstr "Timed out"
@@ -18551,7 +18551,7 @@ msgstr "To share it, put the folder in a Git repository of its own, with `mood-p
 msgid "Today"
 msgstr "Today"
 
-#: src/features/schedules/labels.ts:142
+#: src/features/schedules/labels.ts:140
 msgid "today at {clock}"
 msgstr "today at {clock}"
 
@@ -18626,7 +18626,7 @@ msgstr "TOML · checked when you save"
 msgid "Tomorrow"
 msgstr "Tomorrow"
 
-#: src/features/schedules/labels.ts:143
+#: src/features/schedules/labels.ts:141
 msgid "tomorrow at {clock}"
 msgstr "tomorrow at {clock}"
 
@@ -18681,7 +18681,7 @@ msgstr "Triage the issues opened since yesterday and label them."
 msgid "Tries after a failure"
 msgstr "Tries after a failure"
 
-#: src/features/schedules/labels.ts:178
+#: src/features/schedules/labels.ts:176
 msgid "Tries again at {time}"
 msgstr "Tries again at {time}"
 
@@ -19345,7 +19345,7 @@ msgstr "Wait for it"
 msgid "Wait for me"
 msgstr "Wait for me"
 
-#: src/features/schedules/labels.ts:176
+#: src/features/schedules/labels.ts:174
 msgid "Waiting"
 msgstr "Waiting"
 
@@ -19422,7 +19422,7 @@ msgstr "WEB"
 
 #: src/features/schedules/constants.ts:31
 #: src/features/schedules/labels.ts:106
-#: src/features/schedules/labels.ts:210
+#: src/features/schedules/labels.ts:208
 msgid "Web call"
 msgstr "Web call"
 
@@ -20153,7 +20153,7 @@ msgstr "Yellow"
 msgid "Yes"
 msgstr "Yes"
 
-#: src/features/schedules/labels.ts:144
+#: src/features/schedules/labels.ts:142
 msgid "yesterday at {clock}"
 msgstr "yesterday at {clock}"
 

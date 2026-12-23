@@ -4,7 +4,7 @@ import type { RingState } from '@/components/status-ring'
 import { WEEKDAY_DAY, formatClock, formatDate, formatDateTime } from '@/lib/dates'
 import { formattingLocale, translate } from '@/lib/i18n'
 import type { AutomationWhen, EventFilter, Repeat, RuleKind } from '@/lib/ipc'
-import { AFTER_OUTCOMES, AUTOMATION_EVENTS, FILTER_FIELDS, FILTER_OPS } from './constants'
+import { AUTOMATION_EVENTS, FILTER_FIELDS, FILTER_OPS } from './constants'
 import { isCompleted } from './engine'
 import type { RunTrigger, Schedule, ScheduleRun } from './types'
 
@@ -118,9 +118,7 @@ export const whenLabel = (when: AutomationWhen, schedules: Named) => {
   }
 }
 
-export const afterOutcomeLabel = (outcome: (typeof AFTER_OUTCOMES)[number]['id']) => labelOf(AFTER_OUTCOMES, outcome)
-
-export const triggersLabel = (schedule: Pick<Schedule, 'triggers'>, schedules: Named) => {
+const triggersLabel = (schedule: Pick<Schedule, 'triggers'>, schedules: Named) => {
   const [first] = schedule.triggers
   if (!first) return t`Manual`
   const label = whenLabel(first.when, schedules)

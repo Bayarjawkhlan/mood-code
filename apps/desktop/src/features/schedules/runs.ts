@@ -705,7 +705,7 @@ const isAsking = (threadId: string) =>
   (useApprovals.getState().byThread[threadId]?.length ?? 0) > 0 ||
   (useQuestions.getState().byThread[threadId]?.length ?? 0) > 0
 
-export const isRunAsking = (threads: ReadonlyArray<Thread>, threadId: string) =>
+const isRunAsking = (threads: ReadonlyArray<Thread>, threadId: string) =>
   treeOf(threads, threadId).some((member) => isAsking(member.id))
 
 const approvalTimers = new Map<string, ReturnType<typeof setTimeout>>()

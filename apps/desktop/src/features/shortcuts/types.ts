@@ -31,7 +31,7 @@ export type Command = {
   defaultKeys: KeyBinding | null
   when: CommandWhen
   // The keys stand down here and reach the focused element (a palette's own ⌘1–⌘9, for example).
-  unless?: FocusContext
+  unless?: FocusContext | ReadonlyArray<FocusContext>
   // ⌃ and ⌥ chords typed in a shell are the shell's own unless the command claims them.
   inShell?: true
   // Project script commands take their keys from the script, so Settings → Keybindings leaves them out and a

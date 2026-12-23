@@ -192,7 +192,8 @@ registerCommands([
     category: 'View',
     defaultKeys: keys('Meta+KeyK'),
     when: 'always',
-    unless: 'terminal',
+    // In the editor ⌘K is the first step of longer shortcuts.
+    unless: ['terminal', 'editor'],
     run: focusRailSearch
   },
   ...pageCommands,

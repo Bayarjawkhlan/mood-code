@@ -6351,8 +6351,8 @@ msgstr "Could not save the trigger"
 msgid "Could not save who can ask"
 msgstr "Could not save who can ask"
 
-#: src/features/editor/buffers.ts:516
-#: src/features/editor/buffers.ts:601
+#: src/features/editor/buffers.ts:515
+#: src/features/editor/buffers.ts:600
 msgid "Could not save: {reason}"
 msgstr "Could not save: {reason}"
 
@@ -10382,7 +10382,7 @@ msgid "Keep local main up to date"
 msgstr "Keep local main up to date"
 
 #: src/features/agent-hub/components/hub-editor.tsx:153
-#: src/features/editor/buffers.ts:610
+#: src/features/editor/buffers.ts:609
 #: src/features/editor/components/disk-change-bar.tsx:94
 msgid "Keep mine"
 msgstr "Keep mine"
@@ -15379,7 +15379,7 @@ msgstr "Rendering"
 msgid "Reopen"
 msgstr "Reopen"
 
-#: src/features/editor/components/code-editor.tsx:121
+#: src/features/editor/components/code-editor.tsx:122
 #: src/features/editor/components/editor-status-bar.tsx:252
 msgid "Reopen as…"
 msgstr "Reopen as…"
@@ -18179,7 +18179,7 @@ msgstr "Tailscale only accepts phones on your tailnet and ignores the local netw
 msgid "Take spaces and tabs off the end of each line when you save. Markdown files keep them, and an .editorconfig comes first."
 msgstr "Take spaces and tabs off the end of each line when you save. Markdown files keep them, and an .editorconfig comes first."
 
-#: src/features/editor/buffers.ts:610
+#: src/features/editor/buffers.ts:609
 #: src/features/editor/components/disk-change-bar.tsx:91
 msgid "Take theirs"
 msgstr "Take theirs"
@@ -19292,7 +19292,7 @@ msgstr "This file is new, so discarding deletes it. This cannot be undone."
 msgid "This file is not UTF-8 or UTF-16 text"
 msgstr "This file is not UTF-8 or UTF-16 text"
 
-#: src/features/editor/buffers.ts:509
+#: src/features/editor/buffers.ts:508
 msgid "This file is open for reading only."
 msgstr "This file is open for reading only."
 

@@ -12,7 +12,7 @@ import type { UserTheme } from '@/features/themes/types'
 import { themesFromPackage } from '@/features/themes/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import { ipc } from '@/lib/ipc'
-import type { PluginTemplate, UserPlugin } from '@/lib/ipc'
+import type { PluginReview, PluginTemplate, UserPlugin } from '@/lib/ipc'
 import { isIdeWindow } from '@/lib/window'
 import { buildCommands } from './commands'
 import type { TakenKey } from './commands'
@@ -26,7 +26,7 @@ import {
   toolTabId
 } from './contributions'
 import type { PluginCommandEntry, PluginThemeRef } from './contributions'
-import { openPluginLink } from './host'
+import { askToOpenLink } from './host'
 import { useUserPlugins } from './store'
 import type { CreatedPlugin } from './types'
 
@@ -82,9 +82,11 @@ const runCommand = (entry: PluginCommandEntry) => {
       return
     case 'openUrl': {
       const { url } = action
-      openPluginLink(plugin, url, new URL(url).host, false).catch((error: unknown) =>
+      try {
+        askToOpenLink(plugin, url, new URL(url).host)
+      } catch (error) {
         report(t`Could not open the link`, error)
-      )
+      }
     }
   }
 }
@@ -212,10 +214,10 @@ export const checkPlugin = async ({ id, name }: Pick<UserPlugin, 'id' | 'name'>)
   }
 }
 
-export const approveReview = async (token: string, name: string, isKnown: boolean) => {
+export const approveReview = async ({ token, isKnown, update, manifest: { name } }: PluginReview) => {
   try {
     await ipc.userPluginApprove(token)
-    toast.success(isKnown ? t`${name} is allowed` : t`${name} is added`)
+    toast.success(update ? t`${name} is updated` : isKnown ? t`${name} is allowed` : t`${name} is added`)
     return true
   } catch (error) {
     report(t`Could not add ${name}`, error)

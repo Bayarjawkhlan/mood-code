@@ -83,8 +83,8 @@ export const MANIFEST_FIELDS: ReadonlyArray<FieldDoc> = [
   },
   {
     name: 'programs',
-    type: '{ id, command, allowArgs? }[]',
-    about: msg`Command lines that tools and commands can run. The user sees each one in full before adding the plugin.`
+    type: '{ id, command, allowArgs?, allowStdin? }[]',
+    about: msg`Command lines that tools and commands can run. The user sees each one in full before adding the plugin. \`allowArgs\` lets a tool add arguments and \`allowStdin\` lets it send input. Both are off by default, and the user is told when they let the plugin run any code, as with a shell or \`python3\`.`
   },
   { name: 'contributes', type: 'object', isRequired: true, about: msg`What the plugin adds. Name at least one thing.` }
 ]
@@ -248,7 +248,7 @@ export const HOST_CALLS: ReadonlyArray<CallDoc> = [
   {
     signature: 'mood.openUrl(url: string): Promise<void>',
     permission: null,
-    about: msg`Opens an https link in the browser. The user is asked the first time for each host.`
+    about: msg`Asks the user to open an https link in the browser, every time and with the whole link. One question at a time, at most one every two seconds.`
   },
   {
     signature: 'mood.status.set(id: string, text: string): Promise<void>',
@@ -323,7 +323,7 @@ export const HOST_CALLS: ReadonlyArray<CallDoc> = [
   {
     signature: 'mood.run(programId, args?: string[], stdin?: string): Promise<{ code, stdout, stderr }>',
     permission: 'programs',
-    about: msg`Runs one of the \`programs\` in the project’s folder, for up to 60 seconds and 1 MB of output. \`args\` need \`allowArgs\`.`
+    about: msg`Runs one of the \`programs\` in the project’s folder, for up to 60 seconds and 1 MB of output. \`args\` need \`allowArgs\`, and \`stdin\` needs \`allowStdin\`.`
   }
 ]
 
@@ -334,10 +334,12 @@ export const LIMITS: ReadonlyArray<MessageDescriptor> = [
   msg`\`localStorage\`, cookies, \`window.parent\`, pop-ups, \`alert\` and downloads do not work. Use \`mood.storage\`.`,
   msg`Every call on \`mood\` returns a promise and rejects with a readable message. Catch it and show it.`,
   msg`A call can carry 1 MB, a reply 5 MB, and a plugin can make 50 calls a second. A call stops after 30 seconds.`,
-  msg`Paths are relative to the open project and stay inside it. \`.git\`, \`.env\` files and private keys cannot be read or written.`,
+  msg`Paths are relative to the open project and stay inside it. \`.git\`, \`.env\` files, private keys and Mood Code’s own folders cannot be read or written.`,
+  msg`\`workspace:write\` does not cover files that tools run or follow on their own: \`.claude\`, \`.codex\`, \`.cursor\`, \`.gemini\`, \`.agents\`, \`.opencode\`, \`.vscode\`, \`.idea\`, \`.husky\`, \`.github/workflows\`, \`.mcp.json\`, \`lefthook.yml\`, \`.envrc\`, \`AGENTS.md\`, \`CLAUDE.md\`, \`GEMINI.md\` and \`mood-plugin.json\`.`,
   msg`Paths in the manifest are relative to the plugin’s folder, with / and without \`..\`. Unknown keys are errors.`,
   msg`A plugin added from Git can have 2,000 files and 50 MB. Links and submodules are left out, and no build step runs, so commit the built files.`,
-  msg`When permissions, hosts or a command line change, the user is asked again before the plugin runs.`
+  msg`When permissions, hosts or a command line change, the user is asked again before the plugin runs. A new version from Git is always reviewed first if the plugin has any of them.`,
+  msg`Two searches and four programs of a plugin can run at the same time.`
 ]
 
 export const CHECKLIST: ReadonlyArray<MessageDescriptor> = [

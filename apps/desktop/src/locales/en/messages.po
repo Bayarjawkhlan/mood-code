@@ -340,6 +340,10 @@ msgstr "{botName}’s chat"
 msgid "{changed, plural, one {Brought back # changed file from {name}} other {Brought back # changed files from {name}}}"
 msgstr "{changed, plural, one {Brought back # changed file from {name}} other {Brought back # changed files from {name}}}"
 
+#: src/features/user-plugins/components/plugin-access.tsx:164
+msgid "{changedFiles, plural, =0 {No file has changed.} one {# file has changed.} other {# files have changed.}}"
+msgstr "{changedFiles, plural, =0 {No file has changed.} one {# file has changed.} other {# files have changed.}}"
+
 #: src/features/pull-requests/components/pr-detail.tsx:370
 msgid "{changedFiles, plural, one {in # file} other {in # files}}"
 msgstr "{changedFiles, plural, one {in # file} other {in # files}}"
@@ -926,7 +930,7 @@ msgstr "{name} could not format {file}"
 msgid "{name} details"
 msgstr "{name} details"
 
-#: src/features/user-plugins/components/tool-frame.tsx:92
+#: src/features/user-plugins/components/tool-frame.tsx:138
 msgid "{name} did not answer"
 msgstr "{name} did not answer"
 
@@ -938,11 +942,11 @@ msgstr "{name} download page"
 msgid "{name} files"
 msgstr "{name} files"
 
-#: src/features/user-plugins/utils.ts:285
+#: src/features/user-plugins/utils.ts:287
 msgid "{name} has a new version"
 msgstr "{name} has a new version"
 
-#: src/features/user-plugins/components/plugin-review-dialog.tsx:42
+#: src/features/user-plugins/components/plugin-review-dialog.tsx:48
 msgid "{name} has changed"
 msgstr "{name} has changed"
 
@@ -950,11 +954,11 @@ msgstr "{name} has changed"
 msgid "{name} has no fast mode."
 msgstr "{name} has no fast mode."
 
-#: src/features/user-plugins/utils.ts:218
+#: src/features/user-plugins/utils.ts:220
 msgid "{name} is added"
 msgstr "{name} is added"
 
-#: src/features/user-plugins/utils.ts:218
+#: src/features/user-plugins/utils.ts:220
 msgid "{name} is allowed"
 msgstr "{name} is allowed"
 
@@ -1007,15 +1011,16 @@ msgstr "{name} is open"
 msgid "{name} is paused, so its triggers do not fire. Resume it in the sidebar."
 msgstr "{name} is paused, so its triggers do not fire. Resume it in the sidebar."
 
-#: src/features/user-plugins/utils.ts:249
+#: src/features/user-plugins/utils.ts:251
 msgid "{name} is reloaded"
 msgstr "{name} is reloaded"
 
-#: src/features/user-plugins/utils.ts:283
+#: src/features/user-plugins/utils.ts:285
 msgid "{name} is up to date"
 msgstr "{name} is up to date"
 
-#: src/features/user-plugins/utils.ts:269
+#: src/features/user-plugins/utils.ts:220
+#: src/features/user-plugins/utils.ts:271
 msgid "{name} is updated"
 msgstr "{name} is updated"
 
@@ -1118,8 +1123,8 @@ msgid "{path} is missing from the extension"
 msgstr "{path} is missing from the extension"
 
 #: src/features/user-plugins/components/plugin-notices.tsx:114
-msgid "{pluginName} wants to open this link in your browser. It will not ask for {host} again."
-msgstr "{pluginName} wants to open this link in your browser. It will not ask for {host} again."
+msgid "{pluginName} wants to open this link in your browser. The site gets everything that stands in it."
+msgstr "{pluginName} wants to open this link in your browser. The site gets everything that stands in it."
 
 #: src/features/language-server/components/signature-hint-card.tsx:19
 msgid "{position} of {count}"
@@ -1316,6 +1321,10 @@ msgstr "{title} is running"
 #: src/features/shortcuts/components/keybindings-section.tsx:76
 msgid "{title} keeps its shortcut"
 msgstr "{title} keeps its shortcut"
+
+#: src/features/user-plugins/components/tool-frame.tsx:30
+msgid "{title} stopped responding last time"
+msgstr "{title} stopped responding last time"
 
 #: src/features/memory/components/memory-graph.tsx:236
 msgid "{title}, {folder}, {lines, plural, one {# line} other {# lines}}"
@@ -1676,9 +1685,13 @@ msgstr "`{FILE_WORD}` in an argument becomes the file’s full path. Only format
 msgid "`localStorage`, cookies, `window.parent`, pop-ups, `alert` and downloads do not work. Use `mood.storage`."
 msgstr "`localStorage`, cookies, `window.parent`, pop-ups, `alert` and downloads do not work. Use `mood.storage`."
 
-#: src/features/user-plugins/reference.ts:344
+#: src/features/user-plugins/reference.ts:346
 msgid "`mood-plugin.json` is valid JSON without comments and has only the keys listed here."
 msgstr "`mood-plugin.json` is valid JSON without comments and has only the keys listed here."
+
+#: src/features/user-plugins/reference.ts:338
+msgid "`workspace:write` does not cover files that tools run or follow on their own: `.claude`, `.codex`, `.cursor`, `.gemini`, `.agents`, `.opencode`, `.vscode`, `.idea`, `.husky`, `.github/workflows`, `.mcp.json`, `lefthook.yml`, `.envrc`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and `mood-plugin.json`."
+msgstr "`workspace:write` does not cover files that tools run or follow on their own: `.claude`, `.codex`, `.cursor`, `.gemini`, `.agents`, `.opencode`, `.vscode`, `.idea`, `.husky`, `.github/workflows`, `.mcp.json`, `lefthook.yml`, `.envrc`, `AGENTS.md`, `CLAUDE.md`, `GEMINI.md` and `mood-plugin.json`."
 
 #: src/features/new-thread/components/project-list.tsx:68
 msgid "↑↓ to pick"
@@ -1901,7 +1914,7 @@ msgstr "A page of yours as a tab in the right sidebar. It runs in a sandboxed fr
 msgid "A phone connects to one of these on port {0}."
 msgstr "A phone connects to one of these on port {0}."
 
-#: src/features/user-plugins/reference.ts:339
+#: src/features/user-plugins/reference.ts:340
 msgid "A plugin added from Git can have 2,000 files and 50 MB. Links and submodules are left out, and no build step runs, so commit the built files."
 msgstr "A plugin added from Git can have 2,000 files and 50 MB. Links and submodules are left out, and no build step runs, so commit the built files."
 
@@ -2149,7 +2162,7 @@ msgstr "Add {0} to favorites"
 msgid "Add {modelName} to favorites"
 msgstr "Add {modelName} to favorites"
 
-#: src/features/user-plugins/components/plugin-review-dialog.tsx:42
+#: src/features/user-plugins/components/plugin-review-dialog.tsx:50
 msgid "Add {name}?"
 msgstr "Add {name}?"
 
@@ -2197,7 +2210,7 @@ msgstr "Add account…"
 msgid "Add an account to the fallback chain"
 msgstr "Add an account to the fallback chain"
 
-#: src/features/user-plugins/components/plugin-review-dialog.tsx:77
+#: src/features/user-plugins/components/plugin-review-dialog.tsx:108
 msgid "Add and allow"
 msgstr "Add and allow"
 
@@ -2227,7 +2240,7 @@ msgstr "Add formatter"
 msgid "Add hook"
 msgstr "Add hook"
 
-#: src/features/user-plugins/components/plugin-review-dialog.tsx:47
+#: src/features/user-plugins/components/plugin-review-dialog.tsx:59
 msgid "Add it only if you trust where it comes from."
 msgstr "Add it only if you trust where it comes from."
 
@@ -2256,7 +2269,7 @@ msgid "Add person"
 msgstr "Add person"
 
 #: src/features/plugins/components/plugins-header.tsx:57
-#: src/features/user-plugins/components/plugin-review-dialog.tsx:79
+#: src/features/user-plugins/components/plugin-review-dialog.tsx:110
 msgid "Add plugin"
 msgstr "Add plugin"
 
@@ -2351,7 +2364,7 @@ msgstr "Address or link"
 msgid "Addresses"
 msgstr "Addresses"
 
-#: src/features/user-plugins/components/plugin-access.tsx:39
+#: src/features/user-plugins/components/plugin-access.tsx:75
 msgid "Adds"
 msgstr "Adds"
 
@@ -2560,7 +2573,7 @@ msgstr "Allow"
 msgid "Allow {tool}?"
 msgstr "Allow {tool}?"
 
-#: src/features/user-plugins/components/plugin-review-dialog.tsx:75
+#: src/features/user-plugins/components/plugin-review-dialog.tsx:106
 msgid "Allow changes"
 msgstr "Allow changes"
 
@@ -2676,6 +2689,10 @@ msgstr "An item here shows in the sidebar while its page is open. Right-click a 
 msgid "and"
 msgstr "and"
 
+#: src/features/user-plugins/components/plugin-access.tsx:89
+msgid "and {more} more"
+msgstr "and {more} more"
+
 #: src/features/user-plugins/components/user-plugin-card.tsx:65
 msgid "and {moreProblems} more"
 msgstr "and {moreProblems} more"
@@ -2699,6 +2716,10 @@ msgstr "Another app may be using it. Close that app or pick another microphone i
 #: src/features/shortcuts/components/keybinding-row.tsx:28
 msgid "another command"
 msgstr "another command"
+
+#: src/features/user-plugins/host.ts:64
+msgid "Another link is waiting for your answer."
+msgstr "Another link is waiting for your answer."
 
 #: src/features/bots/components/bot-home.tsx:313
 #: src/features/orchestration/components/answer-field.tsx:55
@@ -2875,6 +2896,10 @@ msgstr "Ask me"
 #: src/features/settings/components/provider-models.tsx:116
 msgid "Asking the CLI for its models…"
 msgstr "Asking the CLI for its models…"
+
+#: src/features/user-plugins/reference.ts:251
+msgid "Asks the user to open an https link in the browser, every time and with the whole link. One question at a time, at most one every two seconds."
+msgstr "Asks the user to open an https link in the browser, every time and with the whole link. One question at a time, at most one every two seconds."
 
 #: src/features/orchestration/labels.ts:43
 msgid "Asks this thread a question"
@@ -3252,7 +3277,7 @@ msgstr "Busiest day"
 msgid "by {author} · updated {age}"
 msgstr "by {author} · updated {age}"
 
-#: src/features/user-plugins/components/plugin-review-dialog.tsx:61
+#: src/features/user-plugins/components/plugin-review-dialog.tsx:73
 msgid "by {authorName}"
 msgstr "by {authorName}"
 
@@ -3359,7 +3384,7 @@ msgstr "Can’t hear {languageName}, the dictation language."
 #: src/features/user-plugins/components/plugin-link-dialog.tsx:72
 #: src/features/user-plugins/components/plugin-notices.tsx:122
 #: src/features/user-plugins/components/plugin-notices.tsx:157
-#: src/features/user-plugins/components/plugin-review-dialog.tsx:71
+#: src/features/user-plugins/components/plugin-review-dialog.tsx:95
 #: src/features/workspace/components/remove-project-dialog.tsx:50
 #: src/features/worktrees/components/worktree-dialogs.tsx:187
 #: src/features/worktrees/components/worktree-dialogs.tsx:347
@@ -3622,7 +3647,7 @@ msgstr "Checked out"
 msgid "Checking {0}…"
 msgstr "Checking {0}…"
 
-#: src/features/user-plugins/utils.ts:279
+#: src/features/user-plugins/utils.ts:281
 msgid "Checking {name} for updates"
 msgstr "Checking {name} for updates"
 
@@ -4125,8 +4150,8 @@ msgid "Command line"
 msgstr "Command line"
 
 #: src/features/user-plugins/reference.ts:87
-msgid "Command lines that tools and commands can run. The user sees each one in full before adding the plugin."
-msgstr "Command lines that tools and commands can run. The user sees each one in full before adding the plugin."
+msgid "Command lines that tools and commands can run. The user sees each one in full before adding the plugin. `allowArgs` lets a tool add arguments and `allowStdin` lets it send input. Both are off by default, and the user is told when they let the plugin run any code, as with a shell or `python3`."
+msgstr "Command lines that tools and commands can run. The user sees each one in full before adding the plugin. `allowArgs` lets a tool add arguments and `allowStdin` lets it send input. Both are off by default, and the user is told when they let the plugin run any code, as with a shell or `python3`."
 
 #: src/features/agent-hub/components/mcp-table.tsx:144
 msgid "Command or URL"
@@ -4532,7 +4557,7 @@ msgstr "Cost by type"
 msgid "Cost of this thread so far"
 msgstr "Cost of this thread so far"
 
-#: src/features/user-plugins/utils.ts:221
+#: src/features/user-plugins/utils.ts:223
 msgid "Could not add {name}"
 msgstr "Could not add {name}"
 
@@ -4606,8 +4631,8 @@ msgstr "Could not change mobile connections"
 msgid "Could not check {0}"
 msgstr "Could not check {0}"
 
-#: src/features/user-plugins/utils.ts:211
-#: src/features/user-plugins/utils.ts:290
+#: src/features/user-plugins/utils.ts:213
+#: src/features/user-plugins/utils.ts:292
 msgid "Could not check {name}"
 msgstr "Could not check {name}"
 
@@ -4807,7 +4832,7 @@ msgid "Could not open the IDE window"
 msgstr "Could not open the IDE window"
 
 #: src/features/user-plugins/host.ts:111
-#: src/features/user-plugins/utils.ts:86
+#: src/features/user-plugins/utils.ts:88
 msgid "Could not open the link"
 msgstr "Could not open the link"
 
@@ -4862,7 +4887,7 @@ msgstr "Could not prepare the fix: {reason}"
 msgid "Could not quit: {reason}"
 msgstr "Could not quit: {reason}"
 
-#: src/features/user-plugins/utils.ts:234
+#: src/features/user-plugins/utils.ts:236
 msgid "Could not read {name}"
 msgstr "Could not read {name}"
 
@@ -4891,13 +4916,13 @@ msgstr "Could not read your skills: {reason}"
 msgid "Could not refresh."
 msgstr "Could not refresh."
 
-#: src/features/user-plugins/utils.ts:251
+#: src/features/user-plugins/utils.ts:253
 msgid "Could not reload {name}"
 msgstr "Could not reload {name}"
 
 #: src/features/plugins/utils.ts:136
 #: src/features/plugins/utils.ts:150
-#: src/features/user-plugins/utils.ts:260
+#: src/features/user-plugins/utils.ts:262
 msgid "Could not remove {name}"
 msgstr "Could not remove {name}"
 
@@ -5057,11 +5082,11 @@ msgstr "Could not turn {name} off"
 msgid "Could not turn {name} on"
 msgstr "Could not turn {name} on"
 
-#: src/features/user-plugins/utils.ts:242
+#: src/features/user-plugins/utils.ts:244
 msgid "Could not turn off {name}"
 msgstr "Could not turn off {name}"
 
-#: src/features/user-plugins/utils.ts:242
+#: src/features/user-plugins/utils.ts:244
 msgid "Could not turn on {name}"
 msgstr "Could not turn on {name}"
 
@@ -5089,7 +5114,7 @@ msgid "Could not unstage"
 msgstr "Could not unstage"
 
 #: src/features/environments/utils.ts:753
-#: src/features/user-plugins/utils.ts:271
+#: src/features/user-plugins/utils.ts:273
 msgid "Could not update {name}"
 msgstr "Could not update {name}"
 
@@ -5211,8 +5236,8 @@ msgid "Create trigger"
 msgstr "Create trigger"
 
 #: src/features/user-plugins/labels.ts:7
-msgid "Create, change and delete files in the open project"
-msgstr "Create, change and delete files in the open project"
+msgid "Create, change and delete files in the open project, also code you run later"
+msgstr "Create, change and delete files in the open project, also code you run later"
 
 #: src/features/agent-hub/components/overview-section.tsx:186
 msgid "Create…"
@@ -6264,7 +6289,7 @@ msgstr "Every command, its shortcut and where it works. A second key after the f
 msgid "Every folder, as in a normal terminal, including Mail, Messages and Safari data."
 msgstr "Every folder, as in a normal terminal, including Mail, Messages and Safari data."
 
-#: src/features/user-plugins/reference.ts:346
+#: src/features/user-plugins/reference.ts:348
 msgid "Every id a command, shortcut or status item points to exists."
 msgstr "Every id a command, shortcut or status item points to exists."
 
@@ -6281,7 +6306,7 @@ msgstr "Every note becomes a dot here, with a line to each note it links to or i
 msgid "Every paired phone disconnects and has to scan a new QR code. This cannot be undone."
 msgstr "Every paired phone disconnects and has to scan a new QR code. This cannot be undone."
 
-#: src/features/user-plugins/reference.ts:345
+#: src/features/user-plugins/reference.ts:347
 msgid "Every path in it names a file that exists."
 msgstr "Every path in it names a file that exists."
 
@@ -8006,7 +8031,7 @@ msgstr "Issues: {githubOff}"
 msgid "Issues: this project has no GitHub remote"
 msgstr "Issues: this project has no GitHub remote"
 
-#: src/features/user-plugins/components/plugin-review-dialog.tsx:49
+#: src/features/user-plugins/components/plugin-review-dialog.tsx:61
 msgid "It asks for no access and runs no commands."
 msgstr "It asks for no access and runs no commands."
 
@@ -8015,11 +8040,11 @@ msgstr "It asks for no access and runs no commands."
 msgid "It asks for something new, so it is held back."
 msgstr "It asks for something new, so it is held back."
 
-#: src/features/user-plugins/components/plugin-review-dialog.tsx:45
+#: src/features/user-plugins/components/plugin-review-dialog.tsx:57
 msgid "It asks for something you have not allowed yet. It stays off until you do."
 msgstr "It asks for something you have not allowed yet. It stays off until you do."
 
-#: src/features/user-plugins/reference.ts:347
+#: src/features/user-plugins/reference.ts:349
 msgid "It asks only for the permissions, hosts and programs it uses."
 msgstr "It asks only for the permissions, hosts and programs it uses."
 
@@ -8059,7 +8084,7 @@ msgstr "It has uncommitted changes."
 msgid "It is created in ~/.agents/skills and linked into every agent that keeps its own skills folder."
 msgstr "It is created in ~/.agents/skills and linked into every agent that keeps its own skills folder."
 
-#: src/features/user-plugins/reference.ts:350
+#: src/features/user-plugins/reference.ts:352
 msgid "It loads nothing from the internet, not even a font or a script."
 msgstr "It loads nothing from the internet, not even a font or a script."
 
@@ -8090,6 +8115,10 @@ msgstr "It stopped before anyone answered."
 #: src/features/bots/components/trigger-editor.tsx:474
 msgid "It stops firing and its run history goes. Threads it started stay."
 msgstr "It stops firing and its run history goes. Threads it started stay."
+
+#: src/features/user-plugins/components/tool-frame.tsx:33
+msgid "It was not loaded, so it cannot stop Mood Code again."
+msgstr "It was not loaded, so it cannot stop Mood Code again."
 
 #: src/features/orchestration/components/orchestration-tools-card.tsx:122
 msgid "It works: {count} tools, version {version}."
@@ -8149,7 +8178,7 @@ msgstr "Its own key must read <0>{0}</0> in its Pair a desktop window. If either
 msgid "Its own name in this list: lowercase letters, digits and dashes."
 msgstr "Its own name in this list: lowercase letters, digits and dashes."
 
-#: src/features/user-plugins/components/tool-frame.tsx:95
+#: src/features/user-plugins/components/tool-frame.tsx:141
 msgid "Its page could not be loaded."
 msgstr "Its page could not be loaded."
 
@@ -8579,6 +8608,10 @@ msgstr "Listening ports on this Mac. A port started by a thread or a terminal sh
 msgid "Live page"
 msgstr "Live page"
 
+#: src/features/user-plugins/components/tool-frame.tsx:38
+msgid "Load"
+msgstr "Load"
+
 #: src/features/issues/components/issues-dialog.tsx:206
 #: src/features/pull-requests/components/pr-list.tsx:298
 msgid "Load more"
@@ -8791,11 +8824,11 @@ msgstr "Material (built in)"
 msgid "Max"
 msgstr "Max"
 
-#: src/features/user-plugins/components/plugin-access.tsx:56
+#: src/features/user-plugins/components/plugin-access.tsx:128
 msgid "May"
 msgstr "May"
 
-#: src/features/user-plugins/components/plugin-access.tsx:68
+#: src/features/user-plugins/components/plugin-access.tsx:140
 msgid "May send and receive data from"
 msgstr "May send and receive data from"
 
@@ -9461,7 +9494,7 @@ msgstr "Never started: “{title}” did not complete"
 msgid "Never started: a sub-thread it depends on was deleted"
 msgstr "Never started: a sub-thread it depends on was deleted"
 
-#: src/features/user-plugins/components/plugin-access.tsx:10
+#: src/features/user-plugins/components/plugin-access.tsx:13
 msgid "New"
 msgstr "New"
 
@@ -9901,7 +9934,7 @@ msgstr "No match."
 msgid "No MCP servers found."
 msgstr "No MCP servers found."
 
-#: src/features/user-plugins/host.ts:87
+#: src/features/user-plugins/host.ts:88
 msgid "No message box is open."
 msgstr "No message box is open."
 
@@ -10462,7 +10495,7 @@ msgstr "Nothing to fix."
 msgid "Nothing waits for you. Approvals and questions from {name} and its workers show here."
 msgstr "Nothing waits for you. Approvals and questions from {name} and its workers show here."
 
-#: src/features/user-plugins/components/plugin-access.tsx:42
+#: src/features/user-plugins/components/plugin-access.tsx:78
 msgid "Nothing yet."
 msgstr "Nothing yet."
 
@@ -10893,10 +10926,6 @@ msgstr "Opening…"
 msgid "Opens a file of the project in the editor."
 msgstr "Opens a file of the project in the editor."
 
-#: src/features/user-plugins/reference.ts:251
-msgid "Opens an https link in the browser. The user is asked the first time for each host."
-msgstr "Opens an https link in the browser. The user is asked the first time for each host."
-
 #: src/features/user-plugins/reference.ts:247
 msgid "Opens another of its tools."
 msgstr "Opens another of its tools."
@@ -11196,10 +11225,10 @@ msgid "Path"
 msgstr "Path"
 
 #: src/features/user-plugins/reference.ts:337
-msgid "Paths are relative to the open project and stay inside it. `.git`, `.env` files and private keys cannot be read or written."
-msgstr "Paths are relative to the open project and stay inside it. `.git`, `.env` files and private keys cannot be read or written."
+msgid "Paths are relative to the open project and stay inside it. `.git`, `.env` files, private keys and Mood Code’s own folders cannot be read or written."
+msgstr "Paths are relative to the open project and stay inside it. `.git`, `.env` files, private keys and Mood Code’s own folders cannot be read or written."
 
-#: src/features/user-plugins/reference.ts:338
+#: src/features/user-plugins/reference.ts:339
 msgid "Paths in the manifest are relative to the plugin’s folder, with / and without `..`. Unknown keys are errors."
 msgstr "Paths in the manifest are relative to the plugin’s folder, with / and without `..`. Unknown keys are errors."
 
@@ -11339,7 +11368,7 @@ msgstr "Pick another and the sidebar stays there. Git on a thread brings it back
 msgid "Pick the pages the sidebar shows and their order. The rest are under More."
 msgstr "Pick the pages the sidebar shows and their order. The rest are under More."
 
-#: src/features/user-plugins/utils.ts:179
+#: src/features/user-plugins/utils.ts:181
 msgid "Pick the plugin’s folder"
 msgstr "Pick the plugin’s folder"
 
@@ -12092,7 +12121,7 @@ msgid "Relevance"
 msgstr "Relevance"
 
 #: src/features/agent-hub/components/hub-editor.tsx:156
-#: src/features/user-plugins/components/tool-frame.tsx:107
+#: src/features/user-plugins/components/tool-frame.tsx:153
 #: src/features/user-plugins/components/user-plugin-card.tsx:104
 #: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:140
 msgid "Reload"
@@ -12263,7 +12292,7 @@ msgid "Removed"
 msgstr "Removed"
 
 #: src/features/environments/utils.ts:712
-#: src/features/user-plugins/utils.ts:258
+#: src/features/user-plugins/utils.ts:260
 msgid "Removed {name}"
 msgstr "Removed {name}"
 
@@ -12905,7 +12934,7 @@ msgstr "Runs in every project, ahead of the built-in formatter for the same file
 msgid "Runs on {runsOn}"
 msgstr "Runs on {runsOn}"
 
-#: src/features/user-plugins/components/plugin-access.tsx:80
+#: src/features/user-plugins/components/plugin-access.tsx:40
 msgid "Runs on this Mac, with your rights"
 msgstr "Runs on this Mac, with your rights"
 
@@ -12914,8 +12943,8 @@ msgid "Runs on: {name}"
 msgstr "Runs on: {name}"
 
 #: src/features/user-plugins/reference.ts:326
-msgid "Runs one of the `programs` in the project’s folder, for up to 60 seconds and 1 MB of output. `args` need `allowArgs`."
-msgstr "Runs one of the `programs` in the project’s folder, for up to 60 seconds and 1 MB of output. `args` need `allowArgs`."
+msgid "Runs one of the `programs` in the project’s folder, for up to 60 seconds and 1 MB of output. `args` need `allowArgs`, and `stdin` needs `allowStdin`."
+msgstr "Runs one of the `programs` in the project’s folder, for up to 60 seconds and 1 MB of output. `args` need `allowArgs`, and `stdin` needs `allowStdin`."
 
 #: src/features/schedules/components/repeat-field.tsx:114
 msgid "Runs only when you press Run now."
@@ -13097,6 +13126,10 @@ msgstr "Scripts belong to a project"
 #: src/features/scripts/components/script-list.tsx:144
 msgid "Scripts of {name}"
 msgstr "Scripts of {name}"
+
+#: src/features/user-plugins/components/plugin-review-dialog.tsx:91
+msgid "Scroll down to see everything it asks for."
+msgstr "Scroll down to see everything it asks for."
 
 #: src/features/settings/constants.ts:824
 msgid "Scroll speed"
@@ -15153,6 +15186,10 @@ msgstr "The name people see."
 msgid "The new agent starts with this message. Add a line or change it before it sends."
 msgstr "The new agent starts with this message. Add a line or change it before it sends."
 
+#: src/features/user-plugins/components/plugin-review-dialog.tsx:55
+msgid "The new version is {label}. The one you have keeps running until you allow this one."
+msgstr "The new version is {label}. The one you have keeps running until you allow this one."
+
 #: src/features/user-plugins/reference.ts:301
 msgid "The newest commits, 50 without a limit and 500 at most."
 msgstr "The newest commits, 50 without a limit and 500 at most."
@@ -15209,7 +15246,7 @@ msgstr "The other computer did not start the thread."
 msgid "The other computer revoked this Mac in Settings → Devices. Remove it and pair again."
 msgstr "The other computer revoked this Mac in Settings → Devices. Remove it and pair again."
 
-#: src/features/user-plugins/reference.ts:348
+#: src/features/user-plugins/reference.ts:350
 msgid "The page builds text with `textContent`, never with `innerHTML`: file contents are not to be trusted."
 msgstr "The page builds text with `textContent`, never with `innerHTML`: file contents are not to be trusted."
 
@@ -15217,7 +15254,7 @@ msgstr "The page builds text with `textContent`, never with `innerHTML`: file co
 msgid "The page gets the theme as CSS variables: `--background`, `--foreground`, `--muted-foreground`, `--border`, `--accent`, `--primary`, `--ring`, `--destructive`, `--radius`, `--font-sans`, `--font-mono` and more. A small default stylesheet makes plain HTML fit in, so write little CSS and no fixed colours."
 msgstr "The page gets the theme as CSS variables: `--background`, `--foreground`, `--muted-foreground`, `--border`, `--accent`, `--primary`, `--ring`, `--destructive`, `--radius`, `--font-sans`, `--font-mono` and more. A small default stylesheet makes plain HTML fit in, so write little CSS and no fixed colours."
 
-#: src/features/user-plugins/reference.ts:349
+#: src/features/user-plugins/reference.ts:351
 msgid "The page works in a dark and a light theme, and 260 pixels wide."
 msgstr "The page works in a dark and a light theme, and 260 pixels wide."
 
@@ -15237,6 +15274,18 @@ msgstr "The phone remote. It talks to this Mac directly over your network or Tai
 msgid "The phone stopped waiting"
 msgstr "The phone stopped waiting"
 
+#: src/features/user-plugins/access.ts:33
+msgid "The plugin can add any arguments."
+msgstr "The plugin can add any arguments."
+
+#: src/features/user-plugins/access.ts:31
+msgid "The plugin can send it any input and add any arguments."
+msgstr "The plugin can send it any input and add any arguments."
+
+#: src/features/user-plugins/access.ts:32
+msgid "The plugin can send it any input."
+msgstr "The plugin can send it any input."
+
 #: src/features/user-plugins/components/plugin-template-form.tsx:134
 msgid "The plugin gets a new folder inside it."
 msgstr "The plugin gets a new folder inside it."
@@ -15248,10 +15297,6 @@ msgstr "The plugin has problems, so nothing from it is used."
 #: src/features/user-plugins/reference.ts:240
 msgid "The plugin’s own JSON values, up to 5 MB. A missing key gives null."
 msgstr "The plugin’s own JSON values, up to 5 MB. A missing key gives null."
-
-#: src/features/user-plugins/components/plugin-access.tsx:94
-msgid "The plugin’s tools can add any arguments to it."
-msgstr "The plugin’s tools can add any arguments to it."
 
 #: src/features/environments/components/add-environment-dialog.tsx:119
 msgid "The port must be a number from 1 to 65535."
@@ -15564,6 +15609,10 @@ msgstr "This folder is not a git repository"
 msgid "This hook is a manifest with a handler; edit it as text."
 msgstr "This hook is a manifest with a handler; edit it as text."
 
+#: src/features/user-plugins/components/plugin-access.tsx:57
+msgid "This lets the plugin run any code on this Mac."
+msgstr "This lets the plugin run any code on this Mac."
+
 #: src/features/environments/components/add-project-dialog.tsx:45
 #: src/features/environments/components/environment-picker.tsx:49
 #: src/features/environments/components/environment-picker.tsx:112
@@ -15591,7 +15640,7 @@ msgstr "This model has no reasoning levels."
 msgid "This morning"
 msgstr "This morning"
 
-#: src/features/user-plugins/utils.ts:175
+#: src/features/user-plugins/utils.ts:177
 msgid "This plugin cannot be added"
 msgstr "This plugin cannot be added"
 
@@ -15996,6 +16045,10 @@ msgstr "Turned off: it is hidden from the model picker and cannot start threads.
 msgid "Two minutes after its result reached the parent, a sub-thread settles and its agent process ends. Its worktree stays, and a new prompt brings it back."
 msgstr "Two minutes after its result reached the parent, a sub-thread settles and its agent process ends. Its worktree stays, and a new prompt brings it back."
 
+#: src/features/user-plugins/reference.ts:342
+msgid "Two searches and four programs of a plugin can run at the same time."
+msgstr "Two searches and four programs of a plugin can run at the same time."
+
 #: src/features/agent-hub/components/add-server-dialog.tsx:80
 #: src/features/agent-hub/components/mcp-table.tsx:141
 #: src/features/memory/constants.ts:20
@@ -16173,7 +16226,7 @@ msgstr "Upcoming automation runs"
 #: src/features/settings/components/provider-detail.tsx:250
 #: src/features/user-plugins/components/user-plugin-card.tsx:116
 #: src/features/user-plugins/components/user-plugin-detail-dialog.tsx:152
-#: src/features/user-plugins/utils.ts:287
+#: src/features/user-plugins/utils.ts:289
 msgid "Update"
 msgstr "Update"
 
@@ -16189,6 +16242,14 @@ msgstr "Update ({updateSize})"
 #: src/features/settings/components/cli-update-dialog.tsx:53
 msgid "Update {displayName} to {latest}?"
 msgstr "Update {displayName} to {latest}?"
+
+#: src/features/user-plugins/components/plugin-review-dialog.tsx:46
+msgid "Update {name}?"
+msgstr "Update {name}?"
+
+#: src/features/user-plugins/components/plugin-review-dialog.tsx:104
+msgid "Update and allow"
+msgstr "Update and allow"
 
 #: src/features/settings/components/settings-nav.tsx:81
 msgid "Update available"
@@ -16260,7 +16321,7 @@ msgstr "Updates are off for development builds."
 msgid "Updates aren’t set up for this build."
 msgstr "Updates aren’t set up for this build."
 
-#: src/features/user-plugins/utils.ts:265
+#: src/features/user-plugins/utils.ts:267
 msgid "Updating {name}"
 msgstr "Updating {name}"
 
@@ -16724,9 +16785,9 @@ msgstr "When every thread in a worktree is settled"
 msgid "When Mood Code fetches, such as for a worktree that starts from the remote, the local default branch moves up to the remote’s. Skipped when it has commits of its own, or is checked out with uncommitted changes."
 msgstr "When Mood Code fetches, such as for a worktree that starts from the remote, the local default branch moves up to the remote’s. Skipped when it has commits of its own, or is checked out with uncommitted changes."
 
-#: src/features/user-plugins/reference.ts:340
-msgid "When permissions, hosts or a command line change, the user is asked again before the plugin runs."
-msgstr "When permissions, hosts or a command line change, the user is asked again before the plugin runs."
+#: src/features/user-plugins/reference.ts:341
+msgid "When permissions, hosts or a command line change, the user is asked again before the plugin runs. A new version from Git is always reviewed first if the plugin has any of them."
+msgstr "When permissions, hosts or a command line change, the user is asked again before the plugin runs. A new version from Git is always reviewed first if the plugin has any of them."
 
 #: src/features/settings/constants.ts:124
 msgid "When shared"

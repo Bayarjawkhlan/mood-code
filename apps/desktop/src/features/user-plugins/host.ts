@@ -58,9 +58,10 @@ const projectThreads = (location: ActiveLocation | null) =>
     .threads.filter((thread) => thread.projectId === (location?.project?.id ?? null) && thread.archivedAt === null)
     .map((thread) => ({ title: thread.title, status: threadStatus(thread), branch: thread.worktree?.branch ?? null }))
 
-export const openPluginLink = async (plugin: HostPlugin, url: string, host: string, isAllowed: boolean) => {
-  if (isAllowed) await openUrl(url)
-  else useUserPlugins.getState().askForLink({ pluginId: plugin.id, pluginName: plugin.name, url, host })
+// Asked every time with the whole link: its path and query can carry what the plugin has read.
+export const askToOpenLink = (plugin: HostPlugin, url: string, host: string) => {
+  if (!useUserPlugins.getState().askForLink({ pluginName: plugin.name, url, host }))
+    throw new Error(t`Another link is waiting for your answer.`)
 }
 
 const act = async (plugin: HostPlugin, location: ActiveLocation | null, reply: PluginHostReply): Promise<unknown> => {
@@ -78,7 +79,7 @@ const act = async (plugin: HostPlugin, location: ActiveLocation | null, reply: P
       useLayout.getState().showRightSidebar(toolTabId(plugin.id, reply.tool))
       return null
     case 'openUrl':
-      await openPluginLink(plugin, reply.url, reply.host, reply.isAllowed)
+      askToOpenLink(plugin, reply.url, reply.host)
       return null
     case 'setStatus':
       useUserPlugins.getState().setStatusText(`${plugin.id}/${reply.item}`, reply.text)
@@ -103,10 +104,9 @@ export const callHost = async (
   return act(plugin, location, await ipc.pluginHostCall(plugin.id, call, args, root))
 }
 
-export const allowLink = async (request: { pluginId: string; url: string; host: string }) => {
+export const openLink = async (url: string) => {
   try {
-    await ipc.userPluginAllowHost(request.pluginId, request.host)
-    await openUrl(request.url)
+    await openUrl(url)
   } catch (error) {
     toast.error(t`Could not open the link`, { description: errorText(error) })
   }

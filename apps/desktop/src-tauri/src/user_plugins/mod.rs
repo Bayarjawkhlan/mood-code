@@ -1,5 +1,6 @@
 mod host;
 mod library;
+mod loading;
 pub mod lockdown;
 mod manifest;
 mod paths;
@@ -8,6 +9,7 @@ mod scaffold;
 mod serve;
 mod source;
 mod storage;
+mod text;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::path::{Path, PathBuf};
@@ -141,6 +143,13 @@ pub fn init(app: &AppHandle) {
         }
     };
     let library = Library::open(data, env!("CARGO_PKG_VERSION"));
+    let library = match store::user_dir(app) {
+        Ok(home) => library.with_home(&home),
+        Err(error) => {
+            eprintln!("Your plugins are unavailable: {error}");
+            return;
+        }
+    };
     let _ = plugins.library.set(Arc::new(library));
     let (sender, receiver) = unbounded_channel();
     let _ = plugins.edits.set(sender);
@@ -249,7 +258,7 @@ pub async fn user_plugin_check_update(
     }))
 }
 
-// Installs a version that asks for nothing new; anything else comes back as a review.
+// Installs a version that has no access at all; anything else comes back as a review, and the old one keeps running.
 #[tauri::command]
 pub async fn user_plugin_update(
     app: AppHandle,
@@ -262,7 +271,7 @@ pub async fn user_plugin_update(
     let resolved = source::resolve(&link).await?;
     let review = download(library, link, resolved, Some(id)).await?;
     let review = on_library(&plugins, move |library| {
-        if library.needs_review(&review)? {
+        if Library::needs_review(&review) {
             return Ok(Some(review));
         }
         library.approve(&review.token).map(|_| None)
@@ -306,12 +315,25 @@ pub async fn user_plugin_check(
 }
 
 #[tauri::command]
-pub async fn user_plugin_allow_host(
+pub async fn user_plugin_tool_loading(
+    app: AppHandle,
     plugins: State<'_, UserPlugins>,
     id: String,
-    host: String,
+    tool: String,
+    is_loading: bool,
 ) -> AppResult<()> {
-    on_library(&plugins, move |library| library.allow_links_to(&id, &host)).await
+    let was_stuck = on_library(&plugins, move |library| {
+        if !is_loading {
+            return library.loading.end(&id, &tool).map(|()| false);
+        }
+        library.active(&id)?;
+        library.loading.start(&id, &tool)
+    })
+    .await?;
+    if was_stuck {
+        plugins.changed(&app);
+    }
+    Ok(())
 }
 
 fn read_text(plugin: &Plugin, path: &str, limit: u64) -> AppResult<String> {
@@ -371,7 +393,7 @@ fn load_prompt(library: &Library, id: &str, prompt: &str) -> AppResult<String> {
         .iter()
         .find(|item| item.id == prompt)
         .ok_or_else(|| missing("prompt"))?;
-    read_text(&plugin, &found.path, manifest::MAX_PROMPT_BYTES)
+    read_text(&plugin, &found.path, manifest::MAX_PROMPT_BYTES).map(|text| text::block(&text))
 }
 
 #[tauri::command]
@@ -433,10 +455,14 @@ pub async fn user_plugin_run(
         .ok_or_else(|| missing("command"))?;
     let root = project_folder(root)
         .ok_or_else(|| AppError::msg("Open a project on this computer first."))?;
+    let project = on_library(&plugins, move |library| {
+        host::Project::open(&root, library.private())
+    })
+    .await?;
     host::run_program(
         &plugins.limits,
         plugin,
-        root,
+        project,
         &program,
         Vec::new(),
         String::new(),
@@ -540,7 +566,7 @@ mod tests {
                 } }"#,
             ),
             ("i/f.svg", "<svg/>"),
-            ("p.md", "\u{feff}Do it"),
+            ("p.md", "\u{feff}Do\u{e0041}\u{202e} it\n"),
         ] {
             let path = root.join(path);
             std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -553,7 +579,7 @@ mod tests {
         assert_eq!(names, ["extension/t/base.json", "extension/t/dusk.json"]);
         let icons = load_icon_theme(library, "one", "mono", "dark").unwrap();
         assert_eq!(icons.icons, HashMap::from([("f".into(), "i/f.svg".into())]));
-        assert_eq!(load_prompt(library, "one", "p").unwrap(), "Do it");
+        assert_eq!(load_prompt(library, "one", "p").unwrap(), "Do it\n");
         assert!(load_theme(library, "one", "other").is_err());
 
         library.set_enabled("one", false).unwrap();

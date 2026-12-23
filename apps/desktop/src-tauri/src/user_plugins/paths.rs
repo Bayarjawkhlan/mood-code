@@ -2,6 +2,8 @@ use std::fs::File;
 use std::io::{Error, ErrorKind, Read, Result};
 use std::path::{Path, PathBuf};
 
+use super::text::fold_name;
+
 pub struct Opened {
     pub file: File,
     // Where the file really is, read from the open file itself.
@@ -148,8 +150,14 @@ fn open_folder(at: impl std::os::fd::AsFd, name: &Path) -> Result<std::os::fd::O
 }
 
 // Holds the folder open and checks each step from the open folder, so later writes land where the check looked.
+// `allow` sees every real folder on the way, before anything is created in it.
 #[cfg(unix)]
-pub fn folder_inside(root: &Path, relative: &str, create: bool) -> Result<Folder> {
+pub fn folder_inside(
+    root: &Path,
+    relative: &str,
+    create: bool,
+    allow: &dyn Fn(&Path) -> Result<()>,
+) -> Result<Folder> {
     let root = root.canonicalize()?;
     let mut fd = open_folder(rustix::fs::CWD, &root)?;
     let mut path = root.clone();
@@ -166,12 +174,18 @@ pub fn folder_inside(root: &Path, relative: &str, create: bool) -> Result<Folder
         };
         path = real_path(&fd)?;
         inside(&root, &path)?;
+        allow(&path)?;
     }
     Ok(Folder { path, fd })
 }
 
 #[cfg(not(unix))]
-pub fn folder_inside(root: &Path, relative: &str, create: bool) -> Result<Folder> {
+pub fn folder_inside(
+    root: &Path,
+    relative: &str,
+    create: bool,
+    allow: &dyn Fn(&Path) -> Result<()>,
+) -> Result<Folder> {
     let root = root.canonicalize()?;
     let mut path = root.clone();
     for part in relative.split('/').filter(|part| !part.is_empty()) {
@@ -181,6 +195,7 @@ pub fn folder_inside(root: &Path, relative: &str, create: bool) -> Result<Folder
         }
         path = next.canonicalize()?;
         inside(&root, &path)?;
+        allow(&path)?;
     }
     Ok(Folder { path })
 }
@@ -247,7 +262,7 @@ impl Folder {
 }
 
 pub fn is_git_name(name: &str) -> bool {
-    name.eq_ignore_ascii_case(".git")
+    fold_name(name) == ".git"
 }
 
 pub fn is_in_git(relative: &Path) -> bool {
@@ -256,33 +271,92 @@ pub fn is_in_git(relative: &Path) -> bool {
         .any(|part| part.as_os_str().to_str().is_none_or(is_git_name))
 }
 
-// `.env` files and files that hold keys or passwords, by name.
+// Files that hold keys or passwords, by name. A diff leaves out the same ones.
+const SECRET_START: &str = ".env";
+const SECRET_NAMES: [&str; 8] = [
+    ".netrc",
+    "_netrc",
+    ".pgpass",
+    ".git-credentials",
+    "id_rsa",
+    "id_dsa",
+    "id_ecdsa",
+    "id_ed25519",
+];
+const SECRET_ENDINGS: [&str; 9] = [
+    ".pem",
+    ".key",
+    ".p8",
+    ".p12",
+    ".pfx",
+    ".ppk",
+    ".jks",
+    ".keystore",
+    ".kdbx",
+];
+
 pub fn is_secret_name(name: &str) -> bool {
-    const NAMES: [&str; 8] = [
-        ".netrc",
-        "_netrc",
-        ".pgpass",
-        ".git-credentials",
-        "id_rsa",
-        "id_dsa",
-        "id_ecdsa",
-        "id_ed25519",
-    ];
-    const ENDINGS: [&str; 9] = [
-        ".pem",
-        ".key",
-        ".p8",
-        ".p12",
-        ".pfx",
-        ".ppk",
-        ".jks",
-        ".keystore",
-        ".kdbx",
-    ];
-    let name = name.to_lowercase();
-    name.starts_with(".env")
-        || NAMES.contains(&name.as_str())
-        || ENDINGS.iter().any(|ending| name.ends_with(ending))
+    let name = fold_name(name);
+    name.starts_with(SECRET_START)
+        || SECRET_NAMES.contains(&name.as_str())
+        || SECRET_ENDINGS.iter().any(|ending| name.ends_with(ending))
+}
+
+pub fn secret_globs() -> Vec<String> {
+    std::iter::once(format!("{SECRET_START}*"))
+        .chain(SECRET_NAMES.map(str::to_owned))
+        .chain(SECRET_ENDINGS.map(|ending| format!("*{ending}")))
+        .collect()
+}
+
+// Mood Code's own folders. The worktrees and scratch folders in them are the user's work, so those stay open.
+#[derive(Default, Clone, Debug)]
+pub struct Private {
+    folders: Vec<PathBuf>,
+    work: Vec<PathBuf>,
+}
+
+impl Private {
+    pub fn new(data: &Path, home: Option<&Path>) -> Self {
+        Self {
+            work: vec![data.join("worktrees"), data.join("scratch")],
+            folders: std::iter::once(data)
+                .chain(home)
+                .map(Path::to_path_buf)
+                .collect(),
+        }
+    }
+
+    // Read for each call: a folder can be made, or turned into a link, while the app runs.
+    pub fn real(&self) -> Self {
+        let real = |path: &PathBuf| {
+            path.ancestors()
+                .find_map(|folder| {
+                    let rest = path.strip_prefix(folder).ok()?;
+                    Some(folder.canonicalize().ok()?.join(rest))
+                })
+                .unwrap_or_else(|| path.clone())
+        };
+        Self {
+            folders: self.folders.iter().map(real).collect(),
+            work: self.work.iter().map(real).collect(),
+        }
+    }
+
+    pub fn folders_in(&self, root: &Path) -> impl Iterator<Item = &PathBuf> {
+        self.folders
+            .iter()
+            .filter(move |folder| folder.starts_with(root))
+    }
+
+    pub fn holds(&self, real: &Path) -> bool {
+        let is_in = |folder: &PathBuf| real.starts_with(folder);
+        self.folders.iter().any(is_in)
+            && !self
+                .work
+                .iter()
+                .any(|folder| is_in(folder) && real != folder)
+    }
 }
 
 pub fn holds_private_key(bytes: &[u8]) -> bool {
@@ -374,8 +448,8 @@ mod tests {
             assert!(open_inside(&root, "bad.txt").is_err());
             assert!(open_inside(&root, "dir/out.txt").is_err());
             assert!(open_inside(&root, "../root-outside/out.txt").is_err());
-            assert!(folder_inside(&root, "dir", false).is_err());
-            assert!(folder_inside(&root, "dir/new", true).is_err());
+            assert!(folder_inside(&root, "dir", false, &|_| Ok(())).is_err());
+            assert!(folder_inside(&root, "dir/new", true, &|_| Ok(())).is_err());
             assert!(!outside.join("new").exists());
         }
 
@@ -387,7 +461,7 @@ mod tests {
             symlink(outside.join("out.txt"), root.join("sub/in.txt")).unwrap();
             assert_eq!(read_opened(opened, 10).unwrap(), b"in");
 
-            let folder = folder_inside(&root, "sub", false).unwrap();
+            let folder = folder_inside(&root, "sub", false, &|_| Ok(())).unwrap();
             std::fs::rename(root.join("sub"), root.join("moved")).unwrap();
             symlink(&outside, root.join("sub")).unwrap();
             folder.write("new.txt", b"new").unwrap();
@@ -399,7 +473,7 @@ mod tests {
         fn writes_keep_the_mode_and_refuse_links() {
             use std::os::unix::fs::PermissionsExt;
             let (_temp, root, outside) = folders();
-            let folder = folder_inside(&root, "sub/deeper/still", true).unwrap();
+            let folder = folder_inside(&root, "sub/deeper/still", true, &|_| Ok(())).unwrap();
             assert_eq!(folder.path, root.join("sub/deeper/still"));
             folder.write("run.sh", b"one").unwrap();
             let file = root.join("sub/deeper/still/run.sh");

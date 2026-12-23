@@ -147,7 +147,7 @@ pub fn run() {
             user_plugins::user_plugin_reload,
             user_plugins::user_plugin_remove,
             user_plugins::user_plugin_check,
-            user_plugins::user_plugin_allow_host,
+            user_plugins::user_plugin_tool_loading,
             user_plugins::user_plugin_theme,
             user_plugins::user_plugin_icon_theme,
             user_plugins::user_plugin_prompt,

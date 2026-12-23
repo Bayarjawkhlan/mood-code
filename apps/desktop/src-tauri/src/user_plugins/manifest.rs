@@ -6,6 +6,7 @@ use serde_json::{Map, Value};
 use sha2::{Digest, Sha256};
 
 use super::paths;
+use super::text::is_hidden_char;
 
 pub const MANIFEST_FILE: &str = "mood-plugin.json";
 pub const MAX_STATUS_TEXT: usize = 24;
@@ -134,6 +135,7 @@ pub struct Program {
     pub id: String,
     pub command: Vec<String>,
     pub allow_args: bool,
+    pub allow_stdin: bool,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -263,7 +265,8 @@ impl Manifest {
                 "program",
                 item.id,
                 item.command,
-                item.allow_args
+                item.allow_args,
+                item.allow_stdin
             ]));
         }
         for item in &self.contributes.formatters {
@@ -273,7 +276,7 @@ impl Manifest {
             commands.push(serde_json::json!(["languageServer", item.id, item.command]));
         }
         commands.sort_by_key(Value::to_string);
-        let grants = serde_json::json!([1, permissions, network, commands]);
+        let grants = serde_json::json!([2, permissions, network, commands]);
         hex(&Sha256::digest(grants.to_string().as_bytes()))
     }
 }
@@ -335,15 +338,6 @@ fn at(parent: &str, key: &str) -> String {
     } else {
         format!("{parent}.{key}")
     }
-}
-
-// Hidden and direction-changing characters could make a command look like another one in the review.
-pub fn is_hidden_char(char: char) -> bool {
-    char.is_control()
-        || matches!(char,
-            '\u{ad}' | '\u{34f}' | '\u{61c}' | '\u{115f}' | '\u{1160}' | '\u{17b4}' | '\u{17b5}' | '\u{180e}'
-            | '\u{200b}'..='\u{200f}' | '\u{2028}'..='\u{202e}' | '\u{2060}'..='\u{206f}' | '\u{3164}'
-            | '\u{fe00}'..='\u{fe0f}' | '\u{feff}' | '\u{ffa0}' | '\u{e0000}'..='\u{e007f}')
 }
 
 pub fn is_kebab(value: &str, max: usize) -> bool {
@@ -773,26 +767,34 @@ impl Check {
         found
     }
 
+    fn flag(&mut self, map: &Map<String, Value>, path: &str, key: &str) -> bool {
+        match map.get(key) {
+            None => false,
+            Some(value) => value.as_bool().unwrap_or_else(|| {
+                self.problem(at(path, key), "This must be true or false.");
+                false
+            }),
+        }
+    }
+
     fn programs(&mut self, map: &Map<String, Value>) -> Vec<Program> {
         let mut found = Vec::new();
         for (path, item) in self.list(map, "", "programs", MAX_ITEMS) {
-            let Some(item) = self.object(item, &path, &["id", "command", "allowArgs"]) else {
+            let Some(item) =
+                self.object(item, &path, &["id", "command", "allowArgs", "allowStdin"])
+            else {
                 continue;
             };
             let id = self.id(item, &path);
             let command = self.command(item, &path, false);
-            let allow_args = match item.get("allowArgs") {
-                None => false,
-                Some(value) => value.as_bool().unwrap_or_else(|| {
-                    self.problem(at(&path, "allowArgs"), "This must be true or false.");
-                    false
-                }),
-            };
+            let allow_args = self.flag(item, &path, "allowArgs");
+            let allow_stdin = self.flag(item, &path, "allowStdin");
             if let (Some(id), Some(command)) = (id, command) {
                 found.push(Program {
                     id,
                     command,
                     allow_args,
+                    allow_stdin,
                 });
             }
         }
@@ -1380,7 +1382,7 @@ mod tests {
             "engines": { "moodCode": ">=0.2.0" },
             "permissions": ["workspace:read"],
             "network": ["api.github.com"],
-            "programs": [{ "id": "lint", "command": ["npx", "eslint", "--format", "json"], "allowArgs": true }],
+            "programs": [{ "id": "lint", "command": ["npx", "eslint", "--format", "json"], "allowArgs": true, "allowStdin": true }],
             "contributes": {
                 "tools": [{ "id": "todos", "title": "Todos", "icon": "list-todo", "entry": "./todos.html" }],
                 "themes": [{ "id": "dusk", "title": "Dusk", "kind": "dark", "path": "themes/dusk.json" }],
@@ -1714,6 +1716,7 @@ mod tests {
             ("/network", serde_json::json!(["example.com"])),
             ("/programs/0/command/3", "html".into()),
             ("/programs/0/allowArgs", false.into()),
+            ("/programs/0/allowStdin", false.into()),
             (
                 "/programs/0/command",
                 serde_json::json!(["npx eslint --format json".replace(' ', "-").as_str()]),

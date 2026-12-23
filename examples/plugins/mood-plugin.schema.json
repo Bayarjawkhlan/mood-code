@@ -98,6 +98,10 @@
           "allowArgs": {
             "type": "boolean",
             "description": "Lets the plugin's tools add arguments."
+          },
+          "allowStdin": {
+            "type": "boolean",
+            "description": "Lets the plugin's tools send input to the program."
           }
         }
       }

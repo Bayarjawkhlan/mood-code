@@ -1081,7 +1081,7 @@ export type PluginPermission =
   | 'threads:read'
   | 'composer:write'
   | 'notifications'
-type PluginProgram = { id: string; command: Array<string>; allowArgs: boolean }
+type PluginProgram = { id: string; command: Array<string>; allowArgs: boolean; allowStdin: boolean }
 export type PluginTool = { id: string; title: string; icon: string; entry: string }
 export type PluginThemeItem = { id: string; title: string; kind: 'dark' | 'light'; path: string }
 export type PluginFileItem = { id: string; title: string; path: string }
@@ -1128,6 +1128,9 @@ export type PluginCommandLine = {
   title: string | null
   line: string
   allowArgs: boolean
+  allowStdin: boolean
+  // An interpreter or shell the plugin can feed.
+  runsAnyCode: boolean
   isNew: boolean
 }
 // `review` holds a plugin back until the user approves what changed; `broken` has `problems`.
@@ -1143,6 +1146,8 @@ export type UserPlugin = {
   dir: string
   // Changes with every edit or update of the plugin's files.
   revision: string
+  // Tools that never answered before the app last ended.
+  stuckTools: Array<string>
 }
 export type PluginReview = {
   token: string
@@ -1152,6 +1157,8 @@ export type PluginReview = {
   commands: Array<PluginCommandLine>
   newPermissions: Array<string>
   newHosts: Array<string>
+  // Set for a new version of an installed plugin.
+  update: { label: string; changedFiles: number } | null
 }
 export type PluginTemplate = 'tool' | 'theme' | 'iconTheme' | 'formatter' | 'languageServer' | 'commands'
 export type PluginRun = { code: number | null; stdout: string; stderr: string }
@@ -1162,7 +1169,7 @@ export type PluginHostReply =
   | { type: 'threads' }
   | { type: 'openFile'; path: string; line: number | null }
   | { type: 'openTool'; tool: string }
-  | { type: 'openUrl'; url: string; host: string; isAllowed: boolean }
+  | { type: 'openUrl'; url: string; host: string }
   | { type: 'setStatus'; item: string; text: string }
   | { type: 'insertText'; text: string }
   | { type: 'notify'; title: string; body: string }
@@ -1941,7 +1948,8 @@ export const ipc = {
   userPluginReload: (id: string) => invoke<void>('user_plugin_reload', { id }),
   userPluginRemove: (id: string) => invoke<void>('user_plugin_remove', { id }),
   userPluginCheck: (id: string) => invoke<Array<PluginProblem>>('user_plugin_check', { id }),
-  userPluginAllowHost: (id: string, host: string) => invoke<void>('user_plugin_allow_host', { id, host }),
+  userPluginToolLoading: (id: string, tool: string, isLoading: boolean) =>
+    invoke<void>('user_plugin_tool_loading', { id, tool, isLoading }),
   userPluginTheme: (id: string, theme: string) => invoke<Record<string, string>>('user_plugin_theme', { id, theme }),
   userPluginIconTheme: (id: string, theme: string, scheme: 'dark' | 'light') =>
     invoke<IconThemeMap>('user_plugin_icon_theme', { id, theme, scheme }),

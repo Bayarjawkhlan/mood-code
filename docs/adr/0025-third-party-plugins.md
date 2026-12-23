@@ -21,12 +21,25 @@ access. Mood Code ships no Node, and Rust owns every file and process.
   frame's own schemes do not need, and a script removes WebRTC from every frame.
 - Work that needs a real program names its command line in the manifest: programs, formatters and language servers. They
   run with the user's rights, so the review shows each line in full and none runs before the user allows it.
-- The approval is stored with a hash over the permissions, hosts and command lines. When one of them changes, the plugin adds and runs nothing until the user has allowed the change.
+- The approval is stored with a hash over the permissions, hosts and command lines. When one of them changes, the
+  plugin adds and runs nothing until the user has allowed the change.
+- A tool can add arguments to a program only with `allowArgs` and send it input only with `allowStdin`. Both are part of
+  that hash, and the review says so beside the command. With an interpreter or a shell it says that the plugin can run
+  any code. The button stays off until the access part of the review has been on screen.
 - A plugin from Git is copied to `<data dir>/user-plugins/<id>/<hash>/` and served only while the files still match
-  that hash. A folder plugin is read in place, since its author edits it; its files can change without a new review,
-  but its access and its command lines cannot.
+  that hash, so the approval covers its code. An update of a plugin with any permission, host or command is reviewed
+  first, with what is new and how many files changed, and the old version runs until then. A plugin without any updates
+  directly. A folder plugin is read in place, since its author edits it; its files can change without a new review, but
+  its access and its command lines cannot.
 - `mood.fetch` resolves the host itself, refuses private addresses and connects to the address it checked, so a DNS
   answer cannot change in between. Redirects stay on the same host.
+- `mood.openUrl` asks every time and shows the whole link, since a path or a query can carry data out. One question is
+  open at a time and never changes, and a plugin can ask once every two seconds.
+- `workspace:write` leaves out files that agents, editors, Git hooks and CI run or follow on their own (`runs_by_itself`
+  in `user_plugins/host/files.rs`), because writing one is running code later. No call works in Mood Code's data folder
+  or in `~/.mood-code`; the worktrees and scratch folders in the data folder are the user's work and stay open.
+- A tool is noted on disk before its page loads and cleared when the page answers a ping. One that never answered is not
+  loaded at the next start until the user asks for it, since an endless loop in a frame can stop the whole window.
 
 ## Consequences
 

@@ -38,6 +38,11 @@ describe('messages from a frame', () => {
     expect(readMessage({ mood: 1, id: 1, call: 'run', args: { stdin: 'x'.repeat(1024 * 1024) } })).toEqual(refused)
   })
 
+  it('reads the answer to a ping', () => {
+    expect(readMessage({ mood: 1, pong: 3 })).toEqual({ type: 'pong', ping: 3 })
+    expect(readMessage({ mood: 1, pong: '3' })).toBeNull()
+  })
+
   it('does not let the message say which plugin it is from', () => {
     const message = readMessage({ mood: 1, id: 1, call: 'context', plugin: 'other', args: {} })
     expect(message).toEqual({ type: 'call', id: 1, call: 'context', args: '{}' })

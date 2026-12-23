@@ -5,9 +5,11 @@ use std::sync::{Arc, Mutex, MutexGuard};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 
+use super::loading::Loading;
 use super::manifest::{self, Manifest, PLUGIN_PLACEHOLDER, Permission, Problem};
 use super::run::{self, Launch};
 use super::source::{self, FileHashes, Link, Resolved};
+use super::text::skeleton;
 use super::{paths, storage};
 use crate::error::{AppError, AppResult};
 use crate::plugins::catalog::CATALOG;
@@ -55,9 +57,6 @@ struct Record {
     source: Source,
     enabled: bool,
     grants: Grants,
-    // Hosts the user let this plugin open links to.
-    #[serde(default)]
-    link_hosts: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -147,7 +146,16 @@ pub struct CommandInfo {
     title: Option<String>,
     line: String,
     allow_args: bool,
+    allow_stdin: bool,
+    runs_any_code: bool,
     is_new: bool,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+struct UpdateInfo {
+    label: String,
+    changed_files: usize,
 }
 
 #[derive(Serialize, Debug)]
@@ -160,6 +168,8 @@ pub struct Review {
     commands: Vec<CommandInfo>,
     new_permissions: Vec<String>,
     new_hosts: Vec<String>,
+    // Set for a new version of an installed plugin, which keeps running until this review is approved.
+    update: Option<UpdateInfo>,
 }
 
 #[derive(Serialize, Debug, PartialEq, Clone, Copy)]
@@ -183,36 +193,142 @@ pub struct PluginInfo {
     commands: Vec<CommandInfo>,
     dir: String,
     revision: String,
+    // Tools that never answered before the app last ended.
+    stuck_tools: Vec<String>,
+}
+
+// Programs that run whatever text they are given, on stdin or as an argument.
+const INTERPRETERS: [&str; 34] = [
+    "sh",
+    "bash",
+    "zsh",
+    "fish",
+    "dash",
+    "ash",
+    "ksh",
+    "mksh",
+    "csh",
+    "tcsh",
+    "nu",
+    "xonsh",
+    "elvish",
+    "pwsh",
+    "powershell",
+    "cmd",
+    "node",
+    "nodejs",
+    "deno",
+    "bun",
+    "python",
+    "pythonw",
+    "pypy",
+    "ipython",
+    "ruby",
+    "irb",
+    "perl",
+    "php",
+    "lua",
+    "luajit",
+    "tclsh",
+    "osascript",
+    "rscript",
+    "swift",
+];
+// Programs that run others, or code of the arguments, when they get arguments.
+const LAUNCHERS: [&str; 41] = [
+    "env",
+    "xargs",
+    "find",
+    "nohup",
+    "nice",
+    "time",
+    "timeout",
+    "sudo",
+    "doas",
+    "command",
+    "exec",
+    "open",
+    "launchctl",
+    "ssh",
+    "script",
+    "awk",
+    "gawk",
+    "mawk",
+    "sed",
+    "vim",
+    "vi",
+    "nvim",
+    "emacs",
+    "make",
+    "gmake",
+    "just",
+    "git",
+    "gh",
+    "tar",
+    "npm",
+    "npx",
+    "pnpm",
+    "yarn",
+    "bunx",
+    "uv",
+    "uvx",
+    "pipx",
+    "cargo",
+    "go",
+    "docker",
+    "expect",
+];
+
+// `python3.12` and `Bash.exe` count as `python` and `bash`.
+fn program_name(command: &[String]) -> String {
+    let name = command.first().map_or("", String::as_str).to_lowercase();
+    name.strip_suffix(".exe")
+        .unwrap_or(&name)
+        .trim_end_matches(|char: char| char.is_ascii_digit() || matches!(char, '.' | '-'))
+        .to_owned()
+}
+
+fn runs_any_code(kind: &str, command: &[String], allow_args: bool, allow_stdin: bool) -> bool {
+    let name = program_name(command);
+    let is_interpreter = INTERPRETERS.contains(&name.as_str());
+    // A formatter gets the file on stdin, and an interpreter without a script runs that.
+    let is_fed = kind == "formatters" && command.iter().skip(1).all(|arg| arg.starts_with('-'));
+    (is_interpreter && (allow_args || allow_stdin || is_fed))
+        || (allow_args && LAUNCHERS.contains(&name.as_str()))
 }
 
 fn command_infos(manifest: &Manifest, approved: Option<&Grants>) -> Vec<CommandInfo> {
-    let info = |kind, id: &str, title: Option<&str>, command: &[String], allow_args| {
+    let info = |kind, id: &str, title: Option<&str>, command: &[String], flags: (bool, bool)| {
         let line = manifest::command_line(command);
+        let (allow_args, allow_stdin) = flags;
         CommandInfo {
             is_new: approved.is_some_and(|grants| {
                 !grants
                     .commands
-                    .contains(&grant_line(kind, id, &line, allow_args))
+                    .contains(&grant_line(kind, id, &line, allow_args, allow_stdin))
             }),
+            runs_any_code: runs_any_code(kind, command, allow_args, allow_stdin),
             kind,
             id: id.to_owned(),
             title: title.map(str::to_owned),
             line,
             allow_args,
+            allow_stdin,
         }
     };
     let contributes = &manifest.contributes;
-    let programs = manifest
-        .programs
-        .iter()
-        .map(|item| info("programs", &item.id, None, &item.command, item.allow_args));
+    let programs = manifest.programs.iter().map(|item| {
+        let flags = (item.allow_args, item.allow_stdin);
+        info("programs", &item.id, None, &item.command, flags)
+    });
+    let none = (false, false);
     let formatters = contributes.formatters.iter().map(|item| {
         info(
             "formatters",
             &item.id,
             Some(&item.title),
             &item.command,
-            false,
+            none,
         )
     });
     let servers = contributes.language_servers.iter().map(|item| {
@@ -221,14 +337,14 @@ fn command_infos(manifest: &Manifest, approved: Option<&Grants>) -> Vec<CommandI
             &item.id,
             Some(&item.title),
             &item.command,
-            false,
+            none,
         )
     });
     programs.chain(formatters).chain(servers).collect()
 }
 
-fn grant_line(kind: &str, id: &str, line: &str, allow_args: bool) -> String {
-    format!("{kind} {id} {allow_args} {line}")
+fn grant_line(kind: &str, id: &str, line: &str, allow_args: bool, allow_stdin: bool) -> String {
+    format!("{kind} {id} {allow_args} {allow_stdin} {line}")
 }
 
 fn grants_of(manifest: &Manifest) -> Grants {
@@ -242,19 +358,22 @@ fn grants_of(manifest: &Manifest) -> Grants {
         network: manifest.network.clone(),
         commands: command_infos(manifest, None)
             .iter()
-            .map(|item| grant_line(item.kind, &item.id, &item.line, item.allow_args))
+            .map(|item| {
+                grant_line(
+                    item.kind,
+                    &item.id,
+                    &item.line,
+                    item.allow_args,
+                    item.allow_stdin,
+                )
+            })
             .collect(),
     }
 }
 
-// Names compare without case, spaces and dashes, so “Type Script” cannot pass for the built-in plugin.
+// Names compare by how they look, so neither “Type Script” nor Cyrillic letters pass for a name of Mood Code.
 fn reserved(manifest: &Manifest) -> Vec<Problem> {
-    let plain = |text: &str| -> String {
-        text.chars()
-            .filter(|char| char.is_alphanumeric())
-            .flat_map(char::to_lowercase)
-            .collect()
-    };
+    const OWN_NAME: &str = "Mood Code";
     let mut problems = Vec::new();
     let id = &manifest.id;
     if RESERVED_IDS.contains(&id.as_str()) || CATALOG.iter().any(|plugin| plugin.id == id) {
@@ -263,8 +382,14 @@ fn reserved(manifest: &Manifest) -> Vec<Problem> {
             format!("“{id}” belongs to a built-in plugin. Pick another id."),
         ));
     }
-    let name = plain(&manifest.name);
-    if CATALOG.iter().any(|plugin| plain(plugin.name) == name) {
+    let name = skeleton(&manifest.name);
+    if name.contains(&skeleton(OWN_NAME)) {
+        problems.push(Problem::new(
+            "name",
+            "This looks like Mood Code itself. Pick another name.",
+        ));
+    }
+    if CATALOG.iter().any(|plugin| skeleton(plugin.name) == name) {
         problems.push(Problem::new(
             "name",
             "A built-in plugin has this name. Pick another one.",
@@ -291,6 +416,8 @@ pub struct Library {
     loaded: Mutex<HashMap<String, Loaded>>,
     pending: Mutex<HashMap<String, Pending>>,
     revisions: Mutex<HashMap<String, u64>>,
+    pub loading: Loading,
+    private: paths::Private,
 }
 
 fn lock<T>(mutex: &Mutex<T>) -> AppResult<MutexGuard<'_, T>> {
@@ -314,6 +441,8 @@ impl Library {
             Err(_) => BTreeMap::new(),
         };
         Self {
+            loading: Loading::open(&data),
+            private: paths::Private::new(&data, None),
             data,
             app_version: app_version.to_owned(),
             records: Mutex::new(records),
@@ -321,6 +450,16 @@ impl Library {
             pending: Mutex::default(),
             revisions: Mutex::default(),
         }
+    }
+
+    // `home` holds the user's schedules and notes, which plugins stay out of as they stay out of the app's data.
+    pub fn with_home(mut self, home: &Path) -> Self {
+        self.private = paths::Private::new(&self.data, Some(home));
+        self
+    }
+
+    pub fn private(&self) -> &paths::Private {
+        &self.private
     }
 
     fn save(&self, records: &BTreeMap<String, Record>) -> AppResult<()> {
@@ -507,6 +646,7 @@ impl Library {
                         .unwrap_or_default(),
                     source: record.source,
                     enabled: record.enabled,
+                    stuck_tools: self.loading.stuck(&id),
                     health,
                     problems,
                     manifest,
@@ -546,6 +686,7 @@ impl Library {
         manifest: Manifest,
         source: Source,
         copy: Option<tempfile::TempDir>,
+        update: Option<UpdateInfo>,
     ) -> AppResult<Review> {
         let approved = lock(&self.records)?
             .get(&manifest.id)
@@ -570,6 +711,7 @@ impl Library {
             new_hosts: new_items(&grants.network, |grants| &grants.network),
             source: source.clone(),
             manifest: manifest.clone(),
+            update,
         };
         let mut pending = lock(&self.pending)?;
         if pending.len() >= MAX_PENDING {
@@ -630,7 +772,7 @@ impl Library {
         }
         let manifest = self.read_new(&root)?;
         self.refuse_taken(&manifest.id)?;
-        self.hold(manifest, Source::Folder { path: root }, None)
+        self.hold(manifest, Source::Folder { path: root }, None, None)
     }
 
     // `copy` holds the downloaded files; for an update `known` is the plugin they must belong to.
@@ -652,7 +794,14 @@ impl Library {
             }
             Some(_) => {}
         }
-        let (hash, _) = source::hash_folder(copy.path())?;
+        let (hash, files) = source::hash_folder(copy.path())?;
+        let update = match known {
+            Some(id) => Some(UpdateInfo {
+                label: resolved.label.clone(),
+                changed_files: self.changed_files(id, &files)?,
+            }),
+            None => None,
+        };
         let source = Source::Git {
             url: link.url.clone(),
             reference: link.reference.clone(),
@@ -660,7 +809,20 @@ impl Library {
             commit: resolved.commit.clone(),
             hash,
         };
-        self.hold(manifest, source, Some(copy))
+        self.hold(manifest, source, Some(copy), update)
+    }
+
+    fn changed_files(&self, id: &str, new: &FileHashes) -> AppResult<usize> {
+        let root = self.root(id, &self.record(id)?.source);
+        // A copy that is gone or damaged counts as all new.
+        let old = source::hash_folder(&root)
+            .map(|(_, files)| files)
+            .unwrap_or_default();
+        let changed = new
+            .iter()
+            .filter(|(path, hash)| old.get(*path) != Some(hash))
+            .count();
+        Ok(changed + old.keys().filter(|path| !new.contains_key(*path)).count())
     }
 
     pub fn review(&self, id: &str) -> AppResult<Review> {
@@ -668,12 +830,15 @@ impl Library {
         let plugin = self
             .read(id, &record.source)
             .map_err(|problems| problems_error(&problems))?;
-        self.hold(plugin.manifest.clone(), record.source, None)
+        self.hold(plugin.manifest.clone(), record.source, None, None)
     }
 
-    pub fn needs_review(&self, review: &Review) -> AppResult<bool> {
-        let record = self.record(&review.manifest.id)?;
-        Ok(record.grants.digest != review.manifest.grants_digest())
+    // The approval covers the code as much as the access, so only a version that can do nothing installs unasked.
+    pub fn needs_review(review: &Review) -> bool {
+        let manifest = &review.manifest;
+        !(manifest.permissions.is_empty()
+            && manifest.network.is_empty()
+            && review.commands.is_empty())
     }
 
     pub fn discard(&self, token: &str) -> AppResult<()> {
@@ -715,17 +880,21 @@ impl Library {
                 if let Some(parent) = target.parent() {
                     std::fs::create_dir_all(parent)?;
                 }
-                if target.exists() {
-                    std::fs::remove_dir_all(&target)?;
+                let is_there = source::hash_folder(&target).is_ok_and(|(found, _)| found == *hash);
+                if !is_there {
+                    if target.exists() {
+                        std::fs::remove_dir_all(&target)?;
+                    }
+                    std::fs::rename(copy.path(), &target)?;
                 }
-                std::fs::rename(copy.path(), &target)?;
             }
             (Source::Git { .. }, None) => {}
         }
         let old = known
             .as_ref()
-            .filter(|record| record.source != source)
-            .map(|record| self.root(&id, &record.source));
+            .map(|record| self.root(&id, &record.source))
+            // Another commit with the same files lives in the same folder.
+            .filter(|old| *old != self.root(&id, &source));
         let was_git = known
             .as_ref()
             .is_some_and(|record| matches!(record.source, Source::Git { .. }));
@@ -735,7 +904,6 @@ impl Library {
                 source,
                 enabled: known.as_ref().is_none_or(|record| record.enabled),
                 grants,
-                link_hosts: known.map(|record| record.link_hosts).unwrap_or_default(),
             };
             records.insert(id.clone(), record);
             Ok(())
@@ -765,23 +933,6 @@ impl Library {
         Ok(())
     }
 
-    pub fn allows_links_to(&self, id: &str, host: &str) -> bool {
-        self.record(id)
-            .is_ok_and(|record| record.link_hosts.iter().any(|known| known == host))
-    }
-
-    pub fn allow_links_to(&self, id: &str, host: &str) -> AppResult<()> {
-        self.active(id)?;
-        self.change(|records| {
-            if let Some(record) = records.get_mut(id)
-                && !record.link_hosts.iter().any(|known| known == host)
-            {
-                record.link_hosts.push(host.to_owned());
-            }
-            Ok(())
-        })
-    }
-
     // The record goes first, so nothing of the plugin is served while its files are deleted.
     pub fn remove(&self, id: &str) -> AppResult<()> {
         self.record(id)?;
@@ -790,6 +941,7 @@ impl Library {
             Ok(())
         })?;
         self.touch(id);
+        let _ = self.loading.forget(id);
         let copies = self.copies(id);
         if copies.exists() {
             std::fs::remove_dir_all(&copies)?;
@@ -1123,7 +1275,7 @@ pub mod tests {
         let mut value = manifest("two");
         value["version"] = "1.1.0".into();
         let same = fixture.inspect_git(&value, Some("two")).unwrap();
-        assert!(!fixture.library.needs_review(&same).unwrap());
+        assert!(Library::needs_review(&same));
         fixture.library.approve(&same.token).unwrap();
         let plugin = fixture.library.active("two").unwrap();
         assert_eq!(plugin.manifest.version, "1.1.0");
@@ -1131,7 +1283,7 @@ pub mod tests {
 
         value["permissions"] = json!(["workspace:write", "workspace:read"]);
         let more = fixture.inspect_git(&value, Some("two")).unwrap();
-        assert!(fixture.library.needs_review(&more).unwrap());
+        assert!(Library::needs_review(&more));
         assert_eq!(more.new_permissions, ["workspace:write"]);
         assert_eq!(
             fixture.library.active("two").unwrap().manifest.version,
@@ -1220,5 +1372,142 @@ pub mod tests {
         assert_eq!(paths, ["version", "description", ".env"]);
         std::fs::write(root.join(".gitignore"), ".env").unwrap();
         assert_eq!(fixture.library.check("one").unwrap().len(), 2);
+    }
+
+    fn command_info(command: &[&str], allow_args: bool, allow_stdin: bool) -> CommandInfo {
+        let fixture = Fixture::new();
+        let mut value = manifest("one");
+        value["programs"] = json!([
+            { "id": "p", "command": command, "allowArgs": allow_args, "allowStdin": allow_stdin }
+        ]);
+        let folder = fixture.folder("one", &value);
+        let review = fixture.library.inspect_folder(&folder).unwrap();
+        review.commands.into_iter().next().unwrap()
+    }
+
+    #[test]
+    fn a_review_says_when_a_program_can_run_anything() {
+        for (command, allow_args, allow_stdin, expected) in [
+            (&["python3"][..], false, true, true),
+            (&["python3.12"], true, false, true),
+            (&["sh"], false, true, true),
+            (&["sh"], false, false, false),
+            (&["node", "{plugin}/run.sh"], false, false, false),
+            (&["git", "log"], true, false, true),
+            (&["git", "apply"], false, true, false),
+            (&["env"], true, false, true),
+            (&["jq", "."], true, true, false),
+        ] {
+            let info = command_info(command, allow_args, allow_stdin);
+            assert_eq!(info.runs_any_code, expected, "{command:?}");
+            assert_eq!(
+                (info.allow_args, info.allow_stdin),
+                (allow_args, allow_stdin)
+            );
+        }
+        assert!(runs_any_code("formatters", &["bash".into()], false, false));
+        let script = ["node".into(), "{plugin}/f.mjs".into()];
+        assert!(!runs_any_code("formatters", &script, false, false));
+    }
+
+    #[test]
+    fn input_to_a_program_needs_a_new_approval() {
+        let fixture = Fixture::new();
+        let mut value = manifest("one");
+        let folder = fixture.add_folder("one", &value);
+        assert_eq!(fixture.health("one"), Health::Ready);
+        value["programs"][0]["allowStdin"] = true.into();
+        write_manifest(&folder, &value);
+        fixture.library.touch("one");
+        assert!(fixture.library.active("one").is_err());
+        let review = fixture.library.review("one").unwrap();
+        assert!(review.commands[0].is_new && review.commands[0].allow_stdin);
+    }
+
+    #[test]
+    fn an_update_with_access_waits_for_its_review_and_counts_the_files() {
+        let fixture = Fixture::new();
+        let mut value = manifest("one");
+        let old = fixture.add_git(&value);
+        value["version"] = "1.1.0".into();
+        let review = fixture.inspect_git(&value, Some("one")).unwrap();
+        assert!(Library::needs_review(&review));
+        assert_eq!(review.update.as_ref().unwrap().changed_files, 1);
+        assert!(review.new_permissions.is_empty() && !review.commands[0].is_new);
+        let running = fixture.library.active("one").unwrap();
+        assert_eq!(
+            (&running.root, running.manifest.version.as_str()),
+            (&old, "1.0.0")
+        );
+        fixture.library.approve(&review.token).unwrap();
+        let running = fixture.library.active("one").unwrap();
+        assert_eq!(running.manifest.version, "1.1.0");
+        assert!(!old.exists());
+
+        let mut data_only = manifest("two");
+        data_only["permissions"] = json!([]);
+        data_only["programs"] = json!([]);
+        fixture.add_git(&data_only);
+        data_only["version"] = "2.0.0".into();
+        let review = fixture.inspect_git(&data_only, Some("two")).unwrap();
+        assert!(!Library::needs_review(&review));
+        data_only["network"] = json!(["example.com"]);
+        let review = fixture.inspect_git(&data_only, Some("two")).unwrap();
+        assert!(Library::needs_review(&review));
+    }
+
+    #[test]
+    fn a_new_commit_with_the_same_files_keeps_the_copy() {
+        let fixture = Fixture::new();
+        let value = manifest("one");
+        let root = fixture.add_git(&value);
+        let link = Link {
+            url: "https://example.com/a/b.git".into(),
+            reference: None,
+        };
+        let resolved = Resolved {
+            full_ref: None,
+            label: "v2".into(),
+            commit: "b".repeat(40),
+        };
+        let review = fixture
+            .library
+            .inspect_copy(fixture.stage(&value), &link, &resolved, Some("one"))
+            .unwrap();
+        assert_eq!(review.update.as_ref().unwrap().changed_files, 0);
+        fixture.library.approve(&review.token).unwrap();
+        assert!(root.join("index.html").exists());
+        fixture.library.touch("one");
+        assert!(fixture.library.active("one").is_ok());
+        assert_eq!(fixture.library.git_link("one").unwrap().1, "b".repeat(40));
+    }
+
+    #[test]
+    fn names_that_look_like_mood_code_are_refused() {
+        let fixture = Fixture::new();
+        for name in ["Mood Code", "M00D C0DE", "Мооd Соdе", "Mood-Code Security"] {
+            let mut value = manifest("one");
+            value["name"] = name.into();
+            let folder = fixture.folder("one", &value);
+            let error = fixture.library.inspect_folder(&folder).unwrap_err();
+            assert!(error.to_string().contains("looks like Mood Code"), "{name}");
+        }
+        let mut value = manifest("one");
+        value["name"] = "Moody colours".into();
+        let folder = fixture.folder("one", &value);
+        assert!(fixture.library.inspect_folder(&folder).is_ok());
+    }
+
+    #[test]
+    fn a_tool_that_never_answered_is_listed_after_a_restart() {
+        let mut fixture = Fixture::new();
+        fixture.add_folder("one", &manifest("one"));
+        fixture.library.loading.start("one", "main").unwrap();
+        assert!(fixture.library.list().unwrap()[0].stuck_tools.is_empty());
+        fixture.reopen();
+        assert_eq!(fixture.library.list().unwrap()[0].stuck_tools, ["main"]);
+        fixture.library.remove("one").unwrap();
+        fixture.reopen();
+        assert!(fixture.library.loading.stuck("one").is_empty());
     }
 }

@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import type { PluginProblem, PluginReview, UserPlugin } from '@/lib/ipc'
 
-export type LinkRequest = { pluginId: string; pluginName: string; url: string; host: string }
+export type LinkRequest = { pluginName: string; url: string; host: string }
 
 export type RunResult = {
   title: string
@@ -33,12 +33,14 @@ type UserPluginsStore = {
   setReview: (review: PluginReview | null) => void
   openDetail: (detailId: string | null) => void
   openRemove: (removeId: string | null) => void
-  askForLink: (linkRequest: LinkRequest | null) => void
+  // False while another link waits: a question the user is reading must not change.
+  askForLink: (linkRequest: LinkRequest) => boolean
+  closeLink: () => void
   showRun: (runResult: RunResult | null) => void
   showProblems: (problems: ProblemList | null) => void
 }
 
-export const useUserPlugins = create<UserPluginsStore>()((set) => ({
+export const useUserPlugins = create<UserPluginsStore>()((set, get) => ({
   plugins: null,
   statusTexts: {},
   isCreating: false,
@@ -65,7 +67,12 @@ export const useUserPlugins = create<UserPluginsStore>()((set) => ({
   setReview: (review) => set({ review }),
   openDetail: (detailId) => set({ detailId }),
   openRemove: (removeId) => set({ removeId }),
-  askForLink: (linkRequest) => set({ linkRequest }),
+  askForLink: (linkRequest) => {
+    if (get().linkRequest !== null) return false
+    set({ linkRequest })
+    return true
+  },
+  closeLink: () => set({ linkRequest: null }),
   showRun: (runResult) => set({ runResult }),
   showProblems: (problems) => set({ problems })
 }))

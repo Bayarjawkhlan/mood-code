@@ -443,9 +443,11 @@ Chromium runtimes. One Tauri app cuts that memory.
     adds goes away when it is turned off; a chosen theme then falls back to the default.
   - A tool's page has no network and no access of its own. It asks Mood Code through `window.mood`: project files, Git,
     thread titles, the message box, notifications, `mood.fetch` to its listed hosts and its listed programs, each only
-    with the permission in its manifest.
+    with the permission in its manifest. Links are asked about every time, and files that agents, editors, Git hooks and
+    CI run on their own cannot be written. A tool that stopped the app is not loaded at the next start.
   - Git plugins are copied and update from their card. A folder plugin reloads when a file is saved. New permissions,
-    hosts or command lines hold a plugin back until **Review changes**.
+    hosts or command lines hold a plugin back until **Review changes**. An update of a plugin with any access is
+    reviewed first and says how many files changed.
   - A tool's tab is hidden by a right-click on it and comes back from the menu beside the tabs.
   - **Create a plugin** writes a working plugin from one of six templates, holds the whole reference, and turns a
     sentence into a prompt for an agent, to copy or to start a thread with. **Check plugin** lists every problem.

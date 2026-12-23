@@ -19,7 +19,7 @@ export const UserPluginDialogs = () => {
     setReview,
     openDetail,
     openRemove,
-    askForLink,
+    closeLink,
     showRun,
     showProblems
   } = useUserPlugins()
@@ -34,7 +34,7 @@ export const UserPluginDialogs = () => {
       {review ? <PluginReviewDialog key={review.token} review={review} onClose={() => setReview(null)} /> : null}
       {problems ? <ProblemsDialog problems={problems} onClose={() => showProblems(null)} /> : null}
       {runResult ? <RunResultDialog result={runResult} onClose={() => showRun(null)} /> : null}
-      {linkRequest ? <PluginOpenLinkDialog request={linkRequest} onClose={() => askForLink(null)} /> : null}
+      {linkRequest ? <PluginOpenLinkDialog request={linkRequest} onClose={closeLink} /> : null}
     </>
   )
 }

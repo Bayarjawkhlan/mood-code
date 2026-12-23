@@ -26,12 +26,18 @@ export const toolTabId = (pluginId: string, toolId: string): ToolTabId => `plugi
 
 export const isToolTabId = (id: unknown): id is ToolTabId => typeof id === 'string' && id.startsWith('plugin:')
 
-export type ActivePlugin = { id: string; name: string; revision: string; manifest: PluginManifest }
+export type ActivePlugin = {
+  id: string
+  name: string
+  revision: string
+  stuckTools: Array<string>
+  manifest: PluginManifest
+}
 
 // Off, held back and broken plugins add nothing anywhere.
 export const activePlugins = (plugins: ReadonlyArray<UserPlugin> | null): Array<ActivePlugin> =>
-  (plugins ?? []).flatMap(({ id, name, revision, enabled, health, manifest }) =>
-    enabled && health === 'ready' && manifest ? [{ id, name, revision, manifest }] : []
+  (plugins ?? []).flatMap(({ id, name, revision, stuckTools, enabled, health, manifest }) =>
+    enabled && health === 'ready' && manifest ? [{ id, name, revision, stuckTools, manifest }] : []
   )
 
 const collect =

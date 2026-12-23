@@ -6,28 +6,11 @@ use tokio::process::Command;
 
 use super::super::{paths, run};
 use super::MAX_REPLY_BYTES;
+use super::files::Project;
 use crate::error::{AppError, AppResult};
 
 const TIMEOUT: Duration = Duration::from_secs(25);
 const MAX_LOG: u32 = 500;
-
-// Secret files stay out of a diff as they stay out of `mood.files`.
-const HIDDEN: [&str; 14] = [
-    ".env*",
-    ".netrc",
-    "_netrc",
-    ".pgpass",
-    ".git-credentials",
-    "id_rsa",
-    "id_dsa",
-    "id_ecdsa",
-    "id_ed25519",
-    "*.pem",
-    "*.key",
-    "*.p8",
-    "*.p12",
-    "*.pfx",
-];
 
 fn git(root: &Path) -> Command {
     let mut command = Command::new("git");
@@ -87,7 +70,8 @@ pub async fn status(root: &Path) -> AppResult<Status> {
     Ok(status)
 }
 
-fn pathspecs(path: Option<&str>) -> AppResult<Vec<String>> {
+// Secret files stay out of a diff as they stay out of `mood.files`.
+fn pathspecs(project: &Project, path: Option<&str>) -> AppResult<Vec<String>> {
     let wanted = match path {
         Some(path) => paths::clean_relative(path).map_err(AppError::msg)?,
         None => String::new(),
@@ -97,21 +81,53 @@ fn pathspecs(path: Option<&str>) -> AppResult<Vec<String>> {
         specs = vec![":(top)".into()];
     }
     specs.extend(
-        HIDDEN
+        paths::secret_globs()
             .iter()
             .map(|name| format!(":(top,exclude,icase,glob)**/{name}")),
+    );
+    specs.extend(
+        project
+            .own_folders()
+            .map(|folder| format!(":(exclude,literal){}", folder.display())),
     );
     Ok(specs)
 }
 
-pub async fn diff(root: &Path, path: Option<&str>, staged: bool) -> AppResult<String> {
-    let mut command = git(root);
+// A run of full base64 lines is the middle of a key whose first line is outside the hunk.
+fn holds_key(hunk: &[&str]) -> bool {
+    const KEY_LINES: usize = 4;
+    let is_key_line = |line: &str| {
+        let text = line.get(1..).unwrap_or_default().trim();
+        (60..=76).contains(&text.len())
+            && text
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'+' | b'/' | b'='))
+    };
+    hunk.iter()
+        .any(|line| line.contains("PRIVATE KEY") && line.contains("-----"))
+        || hunk
+            .chunk_by(|a, b| is_key_line(a) == is_key_line(b))
+            .any(|run| run.len() >= KEY_LINES && is_key_line(run[0]))
+}
+
+fn without_keys(diff: &str) -> String {
+    let lines: Vec<&str> = diff.split_inclusive('\n').collect();
+    let starts = |line: &str| line.starts_with("@@") || line.starts_with("diff --");
+    lines
+        .chunk_by(|_, next| !starts(next))
+        .filter(|hunk| !holds_key(hunk))
+        .flat_map(|hunk| hunk.iter().copied())
+        .collect()
+}
+
+pub async fn diff(project: &Project, path: Option<&str>, staged: bool) -> AppResult<String> {
+    let mut command = git(&project.root);
     command.args(["diff", "--no-ext-diff", "--no-textconv", "--no-color"]);
     if staged {
         command.arg("--cached");
     }
-    command.arg("--").args(pathspecs(path)?);
-    run_git(command).await
+    command.arg("--").args(pathspecs(project, path)?);
+    Ok(without_keys(&run_git(command).await?))
 }
 
 #[derive(Serialize, Debug, PartialEq)]
@@ -152,6 +168,7 @@ pub async fn log(root: &Path, path: Option<&str>, limit: Option<u32>) -> AppResu
 
 #[cfg(all(test, unix))]
 mod tests {
+    use super::super::super::paths::Private;
     use super::*;
 
     fn repo() -> tempfile::TempDir {
@@ -200,19 +217,72 @@ mod tests {
             ("first: commit", "T")
         );
 
-        let all = diff(repo.path(), None, false).await.unwrap();
+        let project = Project::open(repo.path(), &Private::default()).unwrap();
+        let all = diff(&project, None, false).await.unwrap();
         assert!(all.contains("a.txt") && all.contains("sub/b.txt"));
         for hidden in [".env", ".ENV.local", "x.pem"] {
             assert!(!all.contains(hidden), "{hidden}");
             assert_eq!(
-                diff(repo.path(), Some(".env"), false).await.unwrap(),
+                diff(&project, Some(".env"), false).await.unwrap(),
                 "",
                 "{hidden}"
             );
         }
-        let one = diff(repo.path(), Some("sub/b.txt"), false).await.unwrap();
+        let one = diff(&project, Some("sub/b.txt"), false).await.unwrap();
         assert!(!one.contains("a.txt") && one.contains("+SECRET"));
-        assert_eq!(diff(repo.path(), None, true).await.unwrap(), "");
-        assert!(diff(repo.path(), Some("../x"), false).await.is_err());
+        assert_eq!(diff(&project, None, true).await.unwrap(), "");
+        assert!(diff(&project, Some("../x"), false).await.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_diff_leaves_out_secret_files_keys_and_mood_codes_folders() {
+        let repo = repo();
+        let write = |path: &str, text: &str| {
+            let path = repo.path().join(path);
+            std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+            std::fs::write(path, text).unwrap();
+        };
+        let secrets = [
+            "a.ppk",
+            "k/b.JKS",
+            "c.keystore",
+            "d.kdbx",
+            "id_rsa",
+            "own/state.json",
+        ];
+        for path in secrets {
+            write(path, "LEAK\n");
+        }
+        let body = format!("{}\n", "Ab1+".repeat(16)).repeat(20);
+        let fences = |body: &str| {
+            let (start, end) = (
+                "-----BEGIN RSA PRIVATE KEY-----",
+                "-----END RSA PRIVATE KEY-----",
+            );
+            format!("{start}\n{body}{end}\n")
+        };
+        let filler = "line\n".repeat(20);
+        write("notes.txt", &format!("{filler}{}", fences(&body)));
+        let add = std::process::Command::new("git")
+            .args(["add", "-A"])
+            .current_dir(repo.path())
+            .status();
+        assert!(add.unwrap().success());
+        let private = Private::new(&repo.path().join("own"), None);
+        let project = Project::open(repo.path(), &private).unwrap();
+        let all = diff(&project, None, true).await.unwrap();
+        assert!(all.contains("+SECRET") && !all.contains("LEAK"), "{all}");
+        assert!(!all.contains("Ab1+"), "{all}");
+
+        // Only the middle of the key and a line far from it change.
+        let changed = body.replacen("Ab1+Ab1+", "Zz9/Zz9/", 11);
+        let start = filler.replacen("line", "first", 1);
+        write("notes.txt", &format!("{start}{}", fences(&changed)));
+        let later = diff(&project, Some("notes.txt"), false).await.unwrap();
+        assert!(later.contains("+first"), "{later}");
+        assert!(
+            !later.contains("Ab1+") && !later.contains("Zz9/"),
+            "{later}"
+        );
     }
 }

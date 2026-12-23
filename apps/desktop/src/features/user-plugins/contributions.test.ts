@@ -50,6 +50,7 @@ const plugin = (id: string, changes: Partial<UserPlugin> = {}): UserPlugin => ({
   commands: [],
   dir: `/plugins/${id}`,
   revision: '1',
+  stuckTools: [],
   manifest: {
     id,
     name: `Plugin ${id}`,

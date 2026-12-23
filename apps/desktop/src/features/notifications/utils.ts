@@ -6,7 +6,7 @@ import { useSettings } from '@/features/settings/store'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import { ipc } from '@/lib/ipc'
 import { MAX_SOUND_VOLUME } from './constants'
-import { shouldNotify, threadsNeedingInput } from './rules'
+import { pluginNoticeTitle, shouldNotify, threadsNeedingInput } from './rules'
 import type { NotificationSound, NotifyEvent, NotifyTarget } from './types'
 
 let notificationPermission: Promise<boolean> | null = null
@@ -51,10 +51,10 @@ export const notify = async ({ event, title, body, target, isTargetShown }: Noti
   return isFocused
 }
 
-// Always carries the plugin's name, so a notice cannot pass for Mood Code's own.
 export const notifyFromPlugin = async (pluginName: string, title: string, body: string) => {
-  if (await isWindowFocused()) toast(title, { description: `${body}\n${pluginName}`.trim() })
-  else if (await canNotify()) sendNotification({ title: `${pluginName}: ${title}`, body })
+  const shown = pluginNoticeTitle(pluginName, title)
+  if (await isWindowFocused()) toast(shown, { description: body })
+  else if (await canNotify()) sendNotification({ title: shown, body })
 }
 
 // Skips every rule, so the user hears and sees exactly what a real event sends.

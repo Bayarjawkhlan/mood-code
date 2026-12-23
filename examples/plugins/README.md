@@ -12,4 +12,8 @@ starts a new one from the same files.
 | `todo-server` | A small language server |
 | `review-prompts` | A prompt, commands and a shortcut |
 
+A plugin asks for as little as it needs. Its programs get arguments and input from a tool only with `allowArgs` and
+`allowStdin`, links are asked about every time, and `workspace:write` does not cover files that other tools run or follow
+on their own, such as `.husky/`, `.vscode/` or `AGENTS.md`.
+
 `mood-plugin.schema.json` describes `mood-plugin.json`. Name it in `$schema` and your editor completes and checks the file.

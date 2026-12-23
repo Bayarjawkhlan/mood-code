@@ -5,6 +5,7 @@ export type FrameTheme = { kind: 'dark' | 'light'; css: Record<string, string> }
 
 export type FrameMessage =
   | { type: 'ready' }
+  | { type: 'pong'; ping: number }
   | { type: 'call'; id: number; call: string; args: string }
   | { type: 'refused'; id: number }
 
@@ -17,6 +18,7 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 export const readMessage = (data: unknown): FrameMessage | null => {
   if (!isRecord(data) || data.mood !== 1) return null
   if (data.ready === true) return { type: 'ready' }
+  if (typeof data.pong === 'number') return { type: 'pong', ping: data.pong }
   const { id, call } = data
   if (typeof id !== 'number' || !Number.isSafeInteger(id)) return null
   if (typeof call !== 'string' || call.length > MAX_NAME_CHARS) return { type: 'refused', id }
@@ -31,6 +33,8 @@ export const readMessage = (data: unknown): FrameMessage | null => {
 }
 
 export const answerMessage = (id: number, answer: FrameAnswer) => ({ mood: 1, id, ...answer })
+
+export const pingMessage = (ping: number) => ({ mood: 1, ping })
 
 export const eventMessage = (event: 'context' | 'theme', value: unknown) => ({ mood: 1, event, value })
 

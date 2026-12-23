@@ -15,6 +15,8 @@ type Schema = { properties?: Record<string, Schema>; items?: Schema; enum?: Arra
 const schema = JSON.parse(schemaText) as Schema
 const contributes = schema.properties?.contributes?.properties ?? {}
 
+const itemKeysOf = (key: string) => schema.properties?.[key]?.items?.properties ?? {}
+
 const namesOf = (fields: ReadonlyArray<FieldDoc>) => fields.map(({ name }) => name).toSorted()
 const requiredOf = (fields: ReadonlyArray<FieldDoc>) => namesOf(fields.filter(({ isRequired }) => isRequired))
 
@@ -79,6 +81,16 @@ describe('the prompt for an agent', () => {
       expect(prompt).toContain(text)
     expect(prompt).not.toContain('undefined')
     expect(prompt.trimEnd().endsWith('Show the open issues')).toBe(true)
+  })
+
+  it('tells what the last review of the rules asks for', () => {
+    const prompt = agentPrompt('x', false, inEnglish)
+    for (const text of ['allowStdin', 'every time and with the whole link', '`.husky`', '`mood-plugin.json`'])
+      expect(prompt).toContain(text)
+    const programs = itemKeysOf('programs')
+    expect(Object.keys(programs).toSorted()).toEqual(['allowArgs', 'allowStdin', 'command', 'id'])
+    const doc = MANIFEST_FIELDS.find(({ name }) => name === 'programs')
+    for (const key of Object.keys(programs)) expect(doc?.type).toContain(key)
   })
 
   it('asks for the request when there is none, and mentions the template when there is one', () => {

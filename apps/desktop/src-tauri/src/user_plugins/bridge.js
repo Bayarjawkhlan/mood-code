@@ -21,7 +21,11 @@
 
   window.addEventListener('message', (event) => {
     if (event.source !== host || event.data?.mood !== 1) return
-    const { id, ok, value, error, event: name } = event.data
+    const { id, ok, value, error, event: name, ping } = event.data
+    if (ping !== undefined) {
+      host.postMessage({ mood: 1, pong: ping }, '*')
+      return
+    }
     if (name === 'theme') applyTheme(value)
     if (name !== undefined) {
       for (const listener of listeners[name] ?? []) listener(value)

@@ -1,20 +1,25 @@
 mod fetch;
-mod files;
+pub mod files;
 mod git;
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
+use tokio::sync::OwnedSemaphorePermit;
 
 use super::library::{Library, Plugin};
-use super::manifest::{MAX_STATUS_TEXT, Permission, is_hidden_char};
+use super::manifest::{MAX_STATUS_TEXT, Permission};
+use super::text::{block, line};
 use super::{run, storage};
 use crate::error::{AppError, AppResult, blocking};
+
+pub use files::Project;
 
 pub const MAX_CALL_BYTES: usize = 1024 * 1024;
 pub const MAX_REPLY_BYTES: usize = 5 * 1024 * 1024;
@@ -26,6 +31,10 @@ const CALLS_PER_SECOND: usize = 50;
 const NOTICES_PER_MINUTE: usize = 6;
 const MAX_RUNS: usize = 4;
 const MAX_RUN_ARGS: usize = 256;
+const MAX_SEARCHES: usize = 2;
+const LINK_PAUSE: Duration = Duration::from_secs(2);
+// A longer link could not be read in the question that shows it.
+const MAX_LINK: usize = 2048;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Need {
@@ -73,40 +82,22 @@ pub const CALLS: [(&str, Need); 23] = [
 )]
 pub enum Reply {
     // JSON text, so a large answer is written once.
-    Value {
-        json: String,
-    },
+    Value { json: String },
     Context,
     Threads,
-    OpenFile {
-        path: String,
-        line: Option<u32>,
-    },
-    OpenTool {
-        tool: String,
-    },
-    OpenUrl {
-        url: String,
-        host: String,
-        is_allowed: bool,
-    },
-    SetStatus {
-        item: String,
-        text: String,
-    },
-    InsertText {
-        text: String,
-    },
-    Notify {
-        title: String,
-        body: String,
-    },
+    OpenFile { path: String, line: Option<u32> },
+    OpenTool { tool: String },
+    OpenUrl { url: String, host: String },
+    SetStatus { item: String, text: String },
+    InsertText { text: String },
+    Notify { title: String, body: String },
 }
 
 #[derive(Default)]
 struct Pace {
     calls: VecDeque<Instant>,
     notices: VecDeque<Instant>,
+    links: VecDeque<Instant>,
 }
 
 fn admit(times: &mut VecDeque<Instant>, now: Instant, window: Duration, max: usize) -> bool {
@@ -123,10 +114,32 @@ fn admit(times: &mut VecDeque<Instant>, now: Instant, window: Duration, max: usi
     true
 }
 
+type Slots = Mutex<HashMap<String, Arc<tokio::sync::Semaphore>>>;
+
+fn slot(slots: &Slots, id: &str, max: usize, full: &str) -> AppResult<OwnedSemaphorePermit> {
+    let mut slots = slots.lock().map_err(|_| unavailable())?;
+    let slots = slots
+        .entry(id.to_owned())
+        .or_insert_with(|| Arc::new(tokio::sync::Semaphore::new(max)));
+    Arc::clone(slots)
+        .try_acquire_owned()
+        .map_err(|_| AppError::msg(format!("{max} {full} of this plugin are already running.")))
+}
+
+// Dropped with the call, also when it takes too long, so its work on another thread ends too.
+struct StopOnDrop(Arc<AtomicBool>);
+
+impl Drop for StopOnDrop {
+    fn drop(&mut self) {
+        self.0.store(true, Ordering::Relaxed);
+    }
+}
+
 #[derive(Default)]
 pub struct Limits {
     paces: Mutex<HashMap<String, Pace>>,
-    runs: Mutex<HashMap<String, Arc<tokio::sync::Semaphore>>>,
+    runs: Slots,
+    searches: Slots,
     storage: Mutex<()>,
 }
 
@@ -163,16 +176,23 @@ impl Limits {
         )))
     }
 
-    fn run_slot(&self, id: &str) -> AppResult<tokio::sync::OwnedSemaphorePermit> {
-        let mut runs = self.runs.lock().map_err(|_| unavailable())?;
-        let slots = runs
-            .entry(id.to_owned())
-            .or_insert_with(|| Arc::new(tokio::sync::Semaphore::new(MAX_RUNS)));
-        Arc::clone(slots).try_acquire_owned().map_err(|_| {
-            AppError::msg(format!(
-                "{MAX_RUNS} programs of this plugin are already running."
-            ))
-        })
+    fn link(&self, id: &str, now: Instant) -> AppResult<()> {
+        let mut paces = self.paces.lock().map_err(|_| unavailable())?;
+        let pace = paces.entry(id.to_owned()).or_default();
+        if admit(&mut pace.links, now, LINK_PAUSE, 1) {
+            return Ok(());
+        }
+        Err(AppError::msg(
+            "Too many links: a plugin can ask to open one every two seconds.",
+        ))
+    }
+
+    fn run_slot(&self, id: &str) -> AppResult<OwnedSemaphorePermit> {
+        slot(&self.runs, id, MAX_RUNS, "programs")
+    }
+
+    fn search_slot(&self, id: &str) -> AppResult<OwnedSemaphorePermit> {
+        slot(&self.searches, id, MAX_SEARCHES, "searches")
     }
 }
 
@@ -199,16 +219,6 @@ fn value(value: &impl Serialize) -> AppResult<Reply> {
         return Err(AppError::msg("The answer is larger than 5 MB."));
     }
     Ok(Reply::Value { json })
-}
-
-// Shown in Mood Code's own interface, so no line breaks or characters that change how the rest reads.
-fn line(text: &str, max: usize) -> String {
-    text.chars()
-        .filter(|char| !is_hidden_char(*char))
-        .take(max)
-        .collect::<String>()
-        .trim()
-        .to_owned()
 }
 
 #[derive(Deserialize)]
@@ -329,7 +339,7 @@ pub struct RunReply {
 pub async fn run_program(
     limits: &Limits,
     plugin: Arc<Plugin>,
-    root: PathBuf,
+    project: Project,
     program: &str,
     extra: Vec<String>,
     stdin: String,
@@ -343,16 +353,20 @@ pub async fn run_program(
             "{program} runs without extra arguments. Set allowArgs in the manifest."
         )));
     }
+    if !stdin.is_empty() && !found.allow_stdin {
+        return Err(AppError::msg(format!(
+            "{program} runs without input. Set allowStdin in the manifest."
+        )));
+    }
     if extra.len() > MAX_RUN_ARGS || extra.iter().any(|arg| arg.contains('\0')) {
         return Err(AppError::msg("The program’s arguments are not valid."));
     }
     let _slot = limits.run_slot(&plugin.id)?;
     let command = found.command.clone();
-    let cwd = root.clone();
     let mut launch = blocking(move || plugin.launch(&command, None)).await?;
     launch.args.extend(extra);
     let output = run::capped(
-        launch.command(&cwd),
+        launch.command(&project.root),
         stdin.into_bytes(),
         RUN_TIMEOUT,
         MAX_RUN_BYTES,
@@ -370,17 +384,18 @@ fn move_to_trash(path: &Path) -> AppResult<()> {
         .map_err(|error| AppError::msg(format!("Could not move it to the Trash: {error}")))
 }
 
-fn link_reply(library: &Library, id: &str, url: &str) -> AppResult<Reply> {
+fn link_reply(url: &str) -> AppResult<Reply> {
+    if url.len() > MAX_LINK {
+        return Err(AppError::msg("A link can be at most 2,048 characters."));
+    }
     let parsed = reqwest::Url::parse(url)
         .ok()
         .filter(|url| url.scheme() == "https")
         .filter(|url| url.username().is_empty() && url.password().is_none())
         .ok_or_else(|| AppError::msg("Only full https:// links can be opened."))?;
-    let host = parsed.host_str().unwrap_or_default().to_owned();
     Ok(Reply::OpenUrl {
-        is_allowed: library.allows_links_to(id, &host),
+        host: parsed.host_str().unwrap_or_default().to_owned(),
         url: parsed.into(),
-        host,
     })
 }
 
@@ -392,18 +407,33 @@ struct Call<'a> {
 }
 
 impl Call<'_> {
-    fn project(&self) -> AppResult<PathBuf> {
-        self.root
+    async fn project(&self) -> AppResult<Project> {
+        let root = self
+            .root
             .clone()
-            .ok_or_else(|| AppError::msg("No project on this computer is open."))
+            .ok_or_else(|| AppError::msg("No project on this computer is open."))?;
+        let private = self.library.private().clone();
+        blocking(move || Project::open(&root, &private)).await
     }
 
     async fn on_files<T: Serialize + Send + 'static>(
         &self,
-        work: impl FnOnce(&Path) -> AppResult<T> + Send + 'static,
+        work: impl FnOnce(&Project) -> AppResult<T> + Send + 'static,
     ) -> AppResult<Reply> {
-        let root = self.project()?;
-        value(&blocking(move || work(&root)).await?)
+        let project = self.project().await?;
+        value(&blocking(move || work(&project)).await?)
+    }
+
+    async fn search(&self, search: files::Search) -> AppResult<Reply> {
+        let slot = self.limits.search_slot(&self.plugin.id)?;
+        let stop = Arc::new(AtomicBool::new(false));
+        let _guard = StopOnDrop(Arc::clone(&stop));
+        self.on_files(move |project| {
+            // Held here and not by the call, so a search that outlives it still counts.
+            let _slot = slot;
+            files::search(project, &search, &stop)
+        })
+        .await
     }
 
     fn storage(&self, call: &str, input: Value) -> AppResult<Reply> {
@@ -437,8 +467,8 @@ impl Call<'_> {
             }
             "openFile" => {
                 let OpenFileArgs { path, line } = args(input)?;
-                let root = self.project()?;
-                let path = blocking(move || files::locate(&root, &path)).await?;
+                let project = self.project().await?;
+                let path = blocking(move || files::locate(&project, &path)).await?;
                 Ok(Reply::OpenFile {
                     path: path.to_string_lossy().into_owned(),
                     line,
@@ -453,7 +483,9 @@ impl Call<'_> {
             }
             "openUrl" => {
                 let UrlArgs { url } = args(input)?;
-                link_reply(self.library, &self.plugin.id, &url)
+                let reply = link_reply(&url)?;
+                self.limits.link(&self.plugin.id, Instant::now())?;
+                Ok(reply)
             }
             "status.set" => {
                 let StatusArgs { id, text } = args(input)?;
@@ -467,15 +499,18 @@ impl Call<'_> {
             }
             "files.read" => {
                 let PathArgs { path } = args(input)?;
-                self.on_files(move |root| files::read(root, &path)).await
+                self.on_files(move |project| files::read(project, &path))
+                    .await
             }
             "files.list" => {
                 let PathArgs { path } = args(input)?;
-                self.on_files(move |root| files::list(root, &path)).await
+                self.on_files(move |project| files::list(project, &path))
+                    .await
             }
             "files.stat" => {
                 let PathArgs { path } = args(input)?;
-                self.on_files(move |root| files::stat(root, &path)).await
+                self.on_files(move |project| files::stat(project, &path))
+                    .await
             }
             "files.search" => {
                 let input: SearchArgs = args(input)?;
@@ -486,38 +521,33 @@ impl Call<'_> {
                     is_regex: input.regex,
                     limit: input.limit,
                 };
-                self.on_files(move |root| files::search(root, &search))
-                    .await
+                self.search(search).await
             }
             "files.write" => {
                 let WriteArgs { path, text } = args(input)?;
-                self.on_files(move |root| files::write(root, &path, &text))
+                self.on_files(move |project| files::write(project, &path, &text))
                     .await
             }
             "files.delete" => {
                 let PathArgs { path } = args(input)?;
-                self.on_files(move |root| files::delete(root, &path, move_to_trash))
+                self.on_files(move |project| files::delete(project, &path, move_to_trash))
                     .await
             }
             "git.status" => {
                 args::<NoArgs>(input)?;
-                value(&git::status(&self.project()?).await?)
+                value(&git::status(&self.project().await?.root).await?)
             }
             "git.diff" => {
                 let DiffArgs { path, staged } = args(input)?;
-                value(&git::diff(&self.project()?, path.as_deref(), staged).await?)
+                value(&git::diff(&self.project().await?, path.as_deref(), staged).await?)
             }
             "git.log" => {
                 let LogArgs { path, limit } = args(input)?;
-                value(&git::log(&self.project()?, path.as_deref(), limit).await?)
+                value(&git::log(&self.project().await?.root, path.as_deref(), limit).await?)
             }
             "composer.insert" => {
                 let TextArgs { text } = args(input)?;
-                let text: String = text
-                    .chars()
-                    .filter(|char| matches!(char, '\n' | '\t') || !is_hidden_char(*char))
-                    .collect();
-                Ok(Reply::InsertText { text })
+                Ok(Reply::InsertText { text: block(&text) })
             }
             "notify" => {
                 let NotifyArgs { title, body } = args(input)?;
@@ -536,7 +566,7 @@ impl Call<'_> {
                 let ran = run_program(
                     self.limits,
                     Arc::clone(&self.plugin),
-                    self.project()?,
+                    self.project().await?,
                     &input.program,
                     input.args,
                     input.stdin,
@@ -761,7 +791,7 @@ mod tests {
                 "{call} {input}"
             );
         }
-        let text = "a\u{202e}b\u{7}\nlonger than twenty-four characters";
+        let text = "a\u{202e}\u{e0100}b\u{7}\nlonger than twenty-four characters";
         assert_eq!(
             host.call("status.set", json!({ "id": "count", "text": text }))
                 .await
@@ -772,9 +802,12 @@ mod tests {
             }
         );
         assert_eq!(
-            host.call("composer.insert", json!({ "text": "one\n\ttwo\r\u{1b}" }))
-                .await
-                .unwrap(),
+            host.call(
+                "composer.insert",
+                json!({ "text": "one\n\ttwo\r\u{1b}\u{e0041}\u{200b}" })
+            )
+            .await
+            .unwrap(),
             Reply::InsertText {
                 text: "one\n\ttwo".into()
             }
@@ -787,28 +820,80 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn links_ask_once_per_host() {
+    async fn links_are_shown_in_full_and_paced() {
         let host = Host::new(|_| {});
-        let open = json!({ "url": "https://example.com/a?b=1" });
-        let is_allowed = |reply| {
-            matches!(
-                reply,
-                Reply::OpenUrl {
-                    is_allowed: true,
-                    ..
-                }
-            )
+        let url = "https://example.com/a?b=1";
+        assert_eq!(
+            host.call("openUrl", json!({ "url": url })).await.unwrap(),
+            Reply::OpenUrl {
+                url: url.into(),
+                host: "example.com".into()
+            }
+        );
+        let error = host.error("openUrl", json!({ "url": url })).await;
+        assert!(error.contains("two seconds"), "{error}");
+        let long = format!("{url}{}", "x".repeat(MAX_LINK));
+        let error = host.error("openUrl", json!({ "url": long })).await;
+        assert!(error.contains("2,048"), "{error}");
+        let start = Instant::now();
+        let limits = Limits::default();
+        limits.link("one", start).unwrap();
+        assert!(
+            limits
+                .link("one", start + Duration::from_millis(1999))
+                .is_err()
+        );
+        assert!(limits.link("two", start).is_ok());
+        assert!(limits.link("one", start + LINK_PAUSE).is_ok());
+    }
+
+    #[tokio::test]
+    async fn a_search_that_is_dropped_stops_and_two_run_at_once() {
+        let limits = Limits::default();
+        let first = limits.search_slot("one").unwrap();
+        let _second = limits.search_slot("one").unwrap();
+        assert!(limits.search_slot("one").is_err());
+        assert!(limits.search_slot("two").is_ok());
+        drop(first);
+        assert!(limits.search_slot("one").is_ok());
+
+        let stop = Arc::new(AtomicBool::new(false));
+        let guard = StopOnDrop(Arc::clone(&stop));
+        let waiting = async move {
+            let _guard = guard;
+            std::future::pending::<()>().await;
         };
-        assert!(!is_allowed(
-            host.call("openUrl", open.clone()).await.unwrap()
-        ));
-        host.fixture
-            .library
-            .allow_links_to("one", "example.com")
-            .unwrap();
-        assert!(is_allowed(host.call("openUrl", open).await.unwrap()));
-        let other = json!({ "url": "https://example.com.evil.com/" });
-        assert!(!is_allowed(host.call("openUrl", other).await.unwrap()));
+        assert!(
+            tokio::time::timeout(Duration::from_millis(10), waiting)
+                .await
+                .is_err()
+        );
+        assert!(stop.load(Ordering::Relaxed));
+    }
+
+    #[tokio::test]
+    async fn no_call_works_in_mood_codes_own_folders() {
+        let host = Host::new(|value| value["permissions"] = json!(["workspace:read", "git:read"]));
+        let data = host.fixture.temp.path().join("data");
+        for (call, input) in [
+            ("files.list", json!({ "path": "" })),
+            ("files.read", json!({ "path": "user-plugins.json" })),
+            ("files.search", json!({ "query": "one" })),
+            ("git.status", json!({})),
+            ("run", json!({ "program": "hello" })),
+        ] {
+            let input = input.to_string();
+            let reply = handle(
+                &host.fixture.library,
+                &host.limits,
+                "one",
+                call,
+                &input,
+                Some(data.clone()),
+            );
+            let error = reply.await.unwrap_err().to_string();
+            assert!(error.contains("own folders"), "{call}: {error}");
+        }
     }
 
     #[tokio::test]
@@ -843,7 +928,8 @@ mod tests {
             value["programs"] = json!([
                 { "id": "fixed", "command": ["pwd"] },
                 { "id": "open", "command": ["printf", "%s|"], "allowArgs": true },
-                { "id": "echo", "command": ["cat"] },
+                { "id": "echo", "command": ["cat"], "allowStdin": true },
+                { "id": "deaf", "command": ["cat"] },
                 { "id": "own", "command": ["{plugin}/run.sh"] },
                 { "id": "flood", "command": ["yes"] }
             ]);
@@ -867,6 +953,10 @@ mod tests {
             .error("run", json!({ "program": "fixed", "args": ["-L"] }))
             .await;
         assert!(error.contains("without extra arguments"), "{error}");
+        let error = host
+            .error("run", json!({ "program": "deaf", "stdin": "id" }))
+            .await;
+        assert!(error.contains("without input"), "{error}");
         let error = host.error("run", json!({ "program": "flood" })).await;
         assert!(error.contains("more than 1 MB"), "{error}");
     }

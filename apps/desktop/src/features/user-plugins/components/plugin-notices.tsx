@@ -19,7 +19,7 @@ import {
   DialogTitle
 } from '@/components/ui/dialog'
 import type { PluginProblem, UserPlugin } from '@/lib/ipc'
-import { allowLink } from '../host'
+import { openLink } from '../host'
 import type { LinkRequest, ProblemList, RunResult } from '../store'
 import { removeUserPlugin } from '../utils'
 
@@ -112,7 +112,7 @@ export const PluginOpenLinkDialog = ({ request, onClose }: { request: LinkReques
           </AlertDialogTitle>
           <AlertDialogDescription>
             <Trans>
-              {pluginName} wants to open this link in your browser. It will not ask for {host} again.
+              {pluginName} wants to open this link in your browser. The site gets everything that stands in it.
             </Trans>
           </AlertDialogDescription>
         </AlertDialogHeader>
@@ -123,7 +123,7 @@ export const PluginOpenLinkDialog = ({ request, onClose }: { request: LinkReques
           </AlertDialogCancel>
           <AlertDialogAction
             onClick={() => {
-              void allowLink(request)
+              void openLink(url)
               onClose()
             }}
           >

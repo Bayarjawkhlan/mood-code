@@ -16,10 +16,12 @@ import { PluginOrigin } from './plugin-origin'
 
 export const PluginReviewDialog = ({ review, onClose }: { review: PluginReview; onClose: () => void }) => {
   const [isAdding, setAdding] = useState(false)
-  const { token, isKnown, manifest, commands, source, newPermissions, newHosts } = review
+  const { token, isKnown, manifest, commands, source, newPermissions, newHosts, update } = review
   const { name, version, author, description } = manifest
   const authorName = author?.name ?? ''
   const asksForAccess = manifest.permissions.length > 0 || manifest.network.length > 0 || commands.length > 0
+  const [hasSeenAccess, setHasSeenAccess] = useState(!asksForAccess)
+  const label = update?.label ?? ''
 
   const handleCancel = () => {
     discardReview(token)
@@ -28,7 +30,7 @@ export const PluginReviewDialog = ({ review, onClose }: { review: PluginReview; 
 
   const handleAdd = async () => {
     setAdding(true)
-    await approveReview(token, name, isKnown)
+    await approveReview(review)
     onClose()
   }
 
@@ -39,9 +41,19 @@ export const PluginReviewDialog = ({ review, onClose }: { review: PluginReview; 
         onOpenAutoFocus={(event) => event.preventDefault()}
       >
         <DialogHeader>
-          <DialogTitle>{isKnown ? <Trans>{name} has changed</Trans> : <Trans>Add {name}?</Trans>}</DialogTitle>
+          <DialogTitle>
+            {update ? (
+              <Trans>Update {name}?</Trans>
+            ) : isKnown ? (
+              <Trans>{name} has changed</Trans>
+            ) : (
+              <Trans>Add {name}?</Trans>
+            )}
+          </DialogTitle>
           <DialogDescription>
-            {isKnown ? (
+            {update ? (
+              <Trans>The new version is {label}. The one you have keeps running until you allow this one.</Trans>
+            ) : isKnown ? (
               <Trans>It asks for something you have not allowed yet. It stays off until you do.</Trans>
             ) : asksForAccess ? (
               <Trans>Add it only if you trust where it comes from.</Trans>
@@ -64,14 +76,33 @@ export const PluginReviewDialog = ({ review, onClose }: { review: PluginReview; 
             </p>
             <PluginOrigin source={source} />
           </div>
-          <PluginAccess manifest={manifest} commands={commands} newPermissions={newPermissions} newHosts={newHosts} />
+          <PluginAccess
+            manifest={manifest}
+            commands={commands}
+            newPermissions={newPermissions}
+            newHosts={newHosts}
+            changedFiles={update?.changedFiles}
+            onAccessSeen={() => setHasSeenAccess(true)}
+          />
         </div>
-        <DialogFooter>
+        <DialogFooter className='sm:items-center'>
+          {hasSeenAccess ? null : (
+            <p id='plugin-review-unread' className='mr-auto text-xs text-muted-foreground'>
+              <Trans>Scroll down to see everything it asks for.</Trans>
+            </p>
+          )}
           <Button size='sm' variant='ghost' disabled={isAdding} onClick={handleCancel}>
             <Trans>Cancel</Trans>
           </Button>
-          <Button size='sm' disabled={isAdding} onClick={() => void handleAdd()}>
-            {isKnown ? (
+          <Button
+            size='sm'
+            disabled={isAdding || !hasSeenAccess}
+            aria-describedby={hasSeenAccess ? undefined : 'plugin-review-unread'}
+            onClick={() => void handleAdd()}
+          >
+            {update ? (
+              <Trans>Update and allow</Trans>
+            ) : isKnown ? (
               <Trans>Allow changes</Trans>
             ) : asksForAccess ? (
               <Trans>Add and allow</Trans>

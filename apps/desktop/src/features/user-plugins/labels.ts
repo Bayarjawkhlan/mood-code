@@ -4,7 +4,7 @@ import type { PluginContributes, PluginPermission } from '@/lib/ipc'
 
 export const PERMISSION_LABELS: Record<PluginPermission, MessageDescriptor> = {
   'workspace:read': msg`Read the files of the open project, except .env files and private keys`,
-  'workspace:write': msg`Create, change and delete files in the open project`,
+  'workspace:write': msg`Create, change and delete files in the open project, also code you run later`,
   'git:read': msg`Read the project’s Git status, changes and history`,
   'threads:read': msg`See the titles and status of the project’s threads, but no messages`,
   'composer:write': msg`Put text in the message box, but never send it`,

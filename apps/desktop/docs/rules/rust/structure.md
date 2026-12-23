@@ -186,7 +186,8 @@ src/
   gate everything a plugin does passes), `run.rs` (its command lines, with output and time caps), `serve.rs` (the
   `mood-plugin` URI scheme and its CSP), `bridge.js` and `base.css` (put into every tool's page), `lockdown.rs` (what
   WebKit's CSP misses), `host/` (the calls a tool can make: the table with each permission, files, Git, fetch),
-  `storage.rs`, `scaffold.rs` (Create a plugin, from `examples/plugins/`), `mod.rs` (the `user_plugin*` commands and
+  `storage.rs`, `loading.rs` (tools that never answered), `text.rs` (hidden characters, names that look alike),
+  `scaffold.rs` (Create a plugin, from `examples/plugins/`), `mod.rs` (the `user_plugin*` commands and
   `plugin_host_call`).
 - `voice/`: `models.rs` (the speech model catalog: Whisper on whisper.cpp, Parakeet on ONNX Runtime), `download.rs`
   (one resumable download at a time, its state broadcast as `voice-download`, the hash check), `mod.rs` (the `voice_*`

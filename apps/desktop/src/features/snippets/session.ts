@@ -43,6 +43,15 @@ const mapSession = (session: Session, changes: ChangeDesc): Session => {
 const holds = (places: ReadonlyArray<Place>, ranges: ReadonlyArray<SelectionRange>) =>
   ranges.every((range) => places.some(({ from, to }) => from <= range.from && range.to <= to))
 
+// A text replaced around a stop, such as a file read again from disk, would leave the stop holding all of it.
+const isOverwritten = (session: Session, changes: ChangeDesc) => {
+  let found = false
+  changes.iterChangedRanges((from, to) => {
+    found ||= activePlaces(session).some((place) => from < place.from && place.to < to)
+  }, true)
+  return found
+}
+
 const isCollapsed = ({ places }: Session) => places.every(({ from, to }) => from === places[0]?.from && to === from)
 
 // Null once the cursor is outside every stop, or the snippet itself was taken back.
@@ -99,6 +108,7 @@ const sessions = StateField.define<ReadonlyArray<Session>>({
     let next = before
     if (transaction.docChanged)
       next = next.flatMap((session) => {
+        if (isOverwritten(session, transaction.changes)) return []
         const mapped = mapSession(session, transaction.changes)
         return isCollapsed(mapped) && !isCollapsed(session) ? [] : [mapped]
       })

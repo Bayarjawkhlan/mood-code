@@ -89,6 +89,8 @@ const editorWith = (text: string) => {
     next: () => moveInSnippet(1)(view as unknown as EditorView),
     previous: () => moveInSnippet(-1)(view as unknown as EditorView),
     leave: () => leaveSnippet(view as unknown as EditorView),
+    replaceAll: (insert: string) =>
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert }, selection: { anchor: insert.length } }),
     select: (at: number) => view.dispatch({ selection: { anchor: at } }),
     undo: () => run(undo),
     shown: () => {
@@ -157,6 +159,13 @@ describe('tab stops', () => {
     expect(editor.leave()).toBe(false)
     editor.insert('${1:a} ${2:b}')
     editor.select(0)
+    expect(editor.next()).toBe(false)
+  })
+
+  it('ends when the text around it is replaced', () => {
+    const editor = editorWith('x | x')
+    editor.insert('${1:a} ${2:b}')
+    editor.replaceAll('from disk')
     expect(editor.next()).toBe(false)
   })
 

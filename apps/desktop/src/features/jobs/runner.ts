@@ -1047,7 +1047,7 @@ const noteWaits = (views: ReadonlyMap<string, JobView>) => {
   let hasNoted = false
   for (const { id, waits } of store().jobs) {
     const view = views.get(id)
-    const isAsking = view?.isOpen === true && view.group === 'needsYou'
+    const isAsking = view?.isOpen === true && view.group === 'needsYou' && !view.worksBeside
     const isNoted = waits.at(-1)?.to === null
     if (isAsking === isNoted) continue
     hasNoted = true

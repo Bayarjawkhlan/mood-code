@@ -404,6 +404,8 @@ export type JobView = {
   isOpen: boolean
   holdsSlot: boolean
   subThreads: number
+  // Another of its threads goes on while one waits for an answer.
+  worksBeside: boolean
 }
 
 export type JobRequest =

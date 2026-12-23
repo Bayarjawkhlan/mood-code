@@ -131,6 +131,7 @@ const jobOf = (draft: JobDraft, order: number, now: number): Job => ({
   risk: null,
   isHeldBack: false,
   bringsOthers: false,
+  mayPush: false,
   nextBase: null,
   plan: null,
   note: null,

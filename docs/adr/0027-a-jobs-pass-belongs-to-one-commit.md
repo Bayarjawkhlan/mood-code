@@ -15,14 +15,17 @@ a file that was never committed.
 
 - **A pass names one commit.** The check and the reviewer each get a clean copy of the commit. The copy is a repository
   of its own that only borrows the objects. Folders such as `node_modules` come from the owner's checkout, never from
-  the agent's.
+  the agent's. A job that commits a file the owner's checkout ignores is not checked: it could bring its own test
+  runner.
 - **That commit is what is merged.** A target branch that moved is merged into the job's branch first, and the result is
-  checked and reviewed again. The target then moves forward to exactly that commit. The owner can merge a job that was
+  checked and reviewed again. So is a job that began on commits the target does not have, for example after an undo, and
+  a rule never lands one of those. The target then moves forward to exactly that commit. The owner can merge a job that was
   not checked, after a dialog that says so. A landing rule cannot.
 - **Branches move by compare-and-swap** (`git update-ref <ref> <new> <old>`). Merging happens in the job's worktree or
   in one the app keeps for it, never in the owner's checkout. If the target is checked out there, a clean folder gets
   the new files with `git read-tree -m -u`. Anything unclear stops the merge and the card says what is in the way.
-  Nothing there is reset, cleaned, stashed or forced.
+  Nothing there is reset, cleaned, stashed or forced. When Git fails or is cut off halfway, the app ends the move or puts
+  back exactly the files it had written. The card names any it could not put back.
 - **Each step is saved before it is taken.** After a crash the app asks Git where things stand and goes on from there.
 - **Nothing is pushed without a click.** Pushing and opening or merging a pull request start only from the owner's own
   action. No job, landing rule, bot or automation calls them.
@@ -41,9 +44,15 @@ machines that have seen it, so it stays with the owner.
   goes to Needs you. A job that changes dependencies needs an install step in the check command.
 - Merges wait while the owner's checkout has changes, a rebase in progress or an agent at work.
 - Merging needs Git 2.38 or later.
-- The push rule covers Mood Code's own code. In the shell of a job's agent, Git is set up so that a push over a network
-  goes nowhere, but an agent with full access can undo that or use another program such as `gh`, and OpenCode shares one
-  process between threads and does not get it. Only a lower access level is a boundary.
+- The push rule is certain only for Mood Code's own code. In the shell of a job's agent, Git gets settings that refuse a
+  push to the repository's remotes and to common network addresses, beside the repository's own hooks. That stops an agent
+  that pushes out of habit. It does not stop one that clears the settings or uses another program such as `gh`, and
+  OpenCode shares one process between threads and does not get them. A remote added later under an unusual address is
+  caught only with Git 2.54 or later. Only a lower access level is a boundary. Once a job is finished its thread is the
+  owner's again, and a push they ask for there works.
+- The check runs the job's code with the owner's rights. The clean copy keeps a job from passing by accident or by a
+  shortcut in the repository. It does not hold code that sets out to change files elsewhere, such as a cache in the
+  home folder.
 
 ## Alternatives
 

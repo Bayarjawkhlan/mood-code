@@ -520,6 +520,7 @@ const parseJob = (raw: unknown, known: Known, now: number): Job | null => {
     risk: parseRisk(raw.risk),
     isHeldBack: raw.isHeldBack === true,
     bringsOthers: raw.bringsOthers === true,
+    mayPush: raw.mayPush === true,
     nextBase: stringOr(raw.nextBase, null),
     plan: parsePlan(raw.plan),
     note: parseNote(raw.note),

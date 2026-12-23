@@ -281,6 +281,8 @@ export type Job = {
   isHeldBack: boolean
   // It began on commits its target does not have, so they would land with it.
   bringsOthers: boolean
+  // The owner wrote in its thread after it was finished, so that thread is theirs to push from.
+  mayPush: boolean
   // What its agent was asked to merge in. Its change is counted from there once it has.
   nextBase: string | null
   plan: JobPlan | null

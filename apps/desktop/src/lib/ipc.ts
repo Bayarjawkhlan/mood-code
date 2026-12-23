@@ -904,7 +904,8 @@ export type OpenSessionRequest = {
   bot?: BotRequest
   // Whether the next turn works for someone else, so the agent starts with its limits.
   limited?: boolean
-  // The thread works on a job: Git in its agent's shell cannot push over the network.
+  // The thread works on a job, so Git in its agent's shell is set up to refuse a push. A guard against habit: the agent
+  // can take it off, OpenCode does not get it, and `gh` does not know it.
   noPush?: boolean
   // Set while the thread is a run of this automation, so the rules its owner always allows apply.
   automation?: string

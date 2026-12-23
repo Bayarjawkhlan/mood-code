@@ -46,7 +46,7 @@ import {
 } from '@/features/environments/utils'
 import { baseName } from '@/features/files/paths'
 import { areJobsGoing } from '@/features/jobs/rest'
-import { isHeldByJob, isOfJob, jobOfThread, useJobs } from '@/features/jobs/store'
+import { isHeldByJob, isKeptFromPushing, jobOfThread, useJobs } from '@/features/jobs/store'
 import { useMemory } from '@/features/memory/store'
 import { memoryRequestFor } from '@/features/memory/utils'
 import { capabilitiesOf, useProviders } from '@/features/models/store'
@@ -737,7 +737,8 @@ const openThread = async (threadId: string) => {
   const cwd = await resolveCwd(thread)
   const automation = rulesAutomationOf(thread)
   const last = thread.items.findLast((item): item is UserItem => item.kind === 'user')
-  openedIn.set(threadId, cwd)
+  const noPush = isPushOff(thread)
+  openedIn.set(threadId, { folder: cwd, noPush })
   const info = await ipc.sessionOpen(
     {
       sessionId: threadId,
@@ -750,7 +751,7 @@ const openThread = async (threadId: string) => {
       simulators: useSettings.getState().agentsUseSimulators,
       threads: thread.schedule?.role !== 'improve',
       ...(thread.helper && { helper: thread.helper.role }),
-      noPush: isOfJob(threadId),
+      noPush,
       ...(automation && { automation: automation.id }),
       ...(thread.bot && {
         bot: { botId: thread.bot.botId, role: thread.bot.role }
@@ -762,13 +763,21 @@ const openThread = async (threadId: string) => {
   applyInfo(threadId, info)
 }
 
-const openedIn = new Map<string, string>()
+const openedIn = new Map<string, { folder: string; noPush: boolean }>()
+
+const isPushOff = ({ id, bot, items }: Thread) => {
+  const last = items.findLast((item): item is UserItem => item.kind === 'user')
+  return isKeptFromPushing(id, worksForOf(bot, last).by === 'owner')
+}
 
 // Its worktree was removed while the session was open; opening it again moves the agent to the project folder.
-const isOpenElsewhere = (threadId: string) => {
+const isOpenOtherwise = (threadId: string) => {
   const thread = findThread(threadId)
-  const folder = openedIn.get(threadId)
-  if (!thread || folder === undefined || thread.projectId === null) return false
+  const open = openedIn.get(threadId)
+  if (!thread || open === undefined) return false
+  if (open.noPush !== isPushOff(thread)) return true
+  if (thread.projectId === null) return false
+  const { folder } = open
   const project = useWorkspace.getState().projects.find((candidate) => candidate.id === thread.projectId)
   const current = thread.cwd ?? (thread.worktree ? thread.worktree.path : project?.path)
   return current != null && current !== folder
@@ -779,7 +788,7 @@ const ensureOpen = (threadId: string): Promise<void> => {
   const removal = thread ? removalOf(thread) : null
   if (removal) return removal.then(() => ensureOpen(threadId))
   const existing = opened.get(threadId)
-  if (existing && !isOpenElsewhere(threadId)) return existing
+  if (existing && !isOpenOtherwise(threadId)) return existing
   openedIn.delete(threadId)
   const opening = openThread(threadId).catch((error: unknown) => {
     opened.delete(threadId)

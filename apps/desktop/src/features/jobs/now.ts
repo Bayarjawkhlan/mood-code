@@ -42,14 +42,15 @@ export const save = () => saveState().catch((error: unknown) => console.error('C
 // What was handed in before the work went on stays to read, but nothing counts it any more.
 export const outdated = (
   job: Job
-): Pick<Job, 'handIn' | 'lastHandIn' | 'tries' | 'landing' | 'landed' | 'risk' | 'isHeldBack'> => ({
+): Pick<Job, 'handIn' | 'lastHandIn' | 'tries' | 'landing' | 'landed' | 'risk' | 'isHeldBack' | 'mayPush'> => ({
   handIn: null,
   lastHandIn: job.handIn ?? job.lastHandIn,
   tries: { ...job.tries, checks: 0, reads: 0, reviews: 0 },
   landing: null,
   landed: null,
   risk: null,
-  isHeldBack: false
+  isHeldBack: false,
+  mayPush: false
 })
 
 // The user asked for something new, so its agent gets all its rounds again.

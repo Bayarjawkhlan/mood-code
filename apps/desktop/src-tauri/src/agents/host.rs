@@ -663,7 +663,7 @@ impl SessionHost {
                 AgentKind::Codex | AgentKind::OpenCode
             )
         {
-            let guard = no_push::env(&runtime.env);
+            let guard = no_push::env(&runtime.env, &push_addresses(&state.cwd).await);
             runtime.env.extend(guard);
         }
         match state.account.provider {
@@ -749,7 +749,8 @@ impl SessionHost {
                     config = Some(codex::lock_down(&state.account, config)?);
                 }
                 if state.no_push {
-                    config = Some(no_push::in_codex_config(config, &runtime.env));
+                    let addresses = push_addresses(&state.cwd).await;
+                    config = Some(no_push::in_codex_config(config, &runtime.env, &addresses));
                 }
                 let limits = if codex::is_held(limited, &state.options) {
                     let mut read_dirs = limits::skill_dirs(state.bot.as_ref());
@@ -1683,6 +1684,12 @@ fn check_options(options: &SessionOptions) -> AppResult<()> {
         )));
     }
     Ok(())
+}
+
+async fn push_addresses(cwd: &str) -> no_push::Addresses {
+    let dir = PathBuf::from(cwd);
+    let read = tokio::task::spawn_blocking(move || no_push::addresses(&dir));
+    read.await.unwrap_or_default()
 }
 
 async fn retire(session: &Session, state: &mut SessionState) {

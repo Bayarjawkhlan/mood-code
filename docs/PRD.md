@@ -638,7 +638,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   - **In Done**: the job's change file by file with notes on its lines, commits, sub-threads, previews and follow-ups that
     become jobs. Merge, Finish, Ask for changes, Throw away, and a Git menu to commit, push and open the pull request,
     which names the issue the job came from. A branch goes only when the user ticks it. Git in the shell of a job's agent
-    cannot push over a network (not with OpenCode).
+    is set up to refuse a push until the job is finished. That is a guard against habit and no lock: `gh` and OpenCode
+    are not covered.
   - **Limits**: time (3 hours by default), tokens and cost per job. At one of them the agent stops, its work is kept and
     the job needs the user. The factory starts nothing new on an account that has used 85 % of its usage window
     (adjustable) and goes on after the reset.

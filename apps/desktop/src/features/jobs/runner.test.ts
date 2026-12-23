@@ -6,7 +6,7 @@ import { watchOrchestration } from '@/features/orchestration/utils'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import { answerQuestion, closeSession, sendPrompt, stopTurn, watchLimitResumes } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
-import type { Project, ProjectId, Thread } from '@/features/workspace/types'
+import type { Project, ProjectId, Thread, WorksFor } from '@/features/workspace/types'
 import { settleThread } from '@/features/workspace/utils'
 import type * as Ipc from '@/lib/ipc'
 import type { ProviderInstance, SessionEvent, ThreadToolCall, ThreadToolReply, WorktreeState } from '@/lib/ipc'
@@ -516,6 +516,30 @@ describe('running a job', () => {
     sendPrompt('mine', { text: 'Push it', images: [], by: 'owner' })
     await settle()
     expect(app.opened.map(({ noPush }) => noPush)).toEqual([true, true, false])
+  })
+
+  it('gives the thread of a finished job back to the owner, who can push there, until the job goes on', async () => {
+    await begin([queued('a')])
+    const { id } = threadOfJob('a')
+    await handIn(id)
+    endTurn(id)
+    await settle()
+    acceptJob('a')
+    await settle()
+    const write = async (prompt: WorksFor) => {
+      sendPrompt(id, { text: 'Push it', images: [], ...prompt })
+      await settle()
+      endTurn(id)
+      await settle()
+      return app.opened.findLast(({ sessionId }) => sessionId === id)?.noPush
+    }
+    expect(await write({ by: 'owner' })).toBe(false)
+    expect(await write({ by: 'owner' })).toBe(false)
+    expect(await write({ request: aRequest() })).toBe(true)
+    acceptJob('a')
+    void reopenJob('a', 'Do more')
+    await settle()
+    expect(app.opened.findLast(({ sessionId }) => sessionId === id)?.noPush).toBe(true)
   })
 
   it('asks once for a missing hand-in, then asks the user', async () => {

@@ -955,6 +955,7 @@ const take = (step: JobStep) => {
             ...(current.handIn && current.handIn.at < step.at && outdated(current)),
             // Written to by the user after it had ended: a new order.
             ...(current.phase.kind !== 'running' && newGrant(current)),
+            mayPush: current.phase.kind === 'finished' || current.mayPush,
             startError: null,
             handInAskedAt: null,
             startedAt: current.startedAt ?? step.at,

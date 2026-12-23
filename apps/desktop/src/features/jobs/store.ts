@@ -203,7 +203,11 @@ export const withEvent = (job: Job, kind: JobEventKind, at: number, text: string
 export const jobOfThread = (threadId: string) =>
   useJobs.getState().jobs.find((job) => job.threadId === threadId) ?? null
 
-export const isOfJob = (threadId: string) => jobOfThread(rootOf(threadId)) !== null
+// A finished job's thread is the owner's again, but only for what they write there themselves.
+export const isKeptFromPushing = (threadId: string, isByOwner: boolean) => {
+  const job = jobOfThread(rootOf(threadId))
+  return job !== null && !(isByOwner && (job.phase.kind === 'finished' || job.mayPush))
+}
 
 // The app's own tidying (settling old threads, removing worktrees) must not finish a job or take its files away.
 export const isHeldByJob = (threadId: string) => {

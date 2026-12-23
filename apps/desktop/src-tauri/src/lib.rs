@@ -419,6 +419,8 @@ pub fn run() {
             memory::memory_changes,
             memory::memory_undo_change,
             memory::memory_curate,
+            memory::memory_draft_soul,
+            memory::memory_save_soul,
             bots::bots_list,
             bots::bots_create,
             bots::bots_update,

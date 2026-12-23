@@ -5,8 +5,8 @@ use super::graph::FILE_CAP;
 use super::links::{Names, Rename, turn_back};
 use super::vault::{
     INDEX_CAP, LinkEdit, Renamed, Scope, USER_NOTE_CHAR_CAP, Undo, Vault, check_safe, entry_count,
-    front_value, index_line, is_users, line_label, line_target, note_kind, note_text, note_title,
-    one_line, scope_of, set_line, shown_body, split_front, stem_for,
+    front_value, index_line, is_soul, is_users, line_label, line_target, note_kind, note_text,
+    note_title, one_line, scope_of, set_line, shown_body, split_front, stem_for,
 };
 use crate::error::{AppError, AppResult};
 
@@ -125,7 +125,7 @@ fn extra_front(text: &str) -> Vec<&str> {
     kept
 }
 
-fn compose(base: String, previous: &str) -> String {
+pub(super) fn compose(base: String, previous: &str) -> String {
     let extras = extra_front(previous);
     match base.find("\n---\n") {
         Some(end) if !extras.is_empty() => {
@@ -504,6 +504,9 @@ impl Vault {
 
     pub fn save_note(&self, raw: &str, input: &NoteInput, today: &str) -> AppResult<SavedNote> {
         let rel = self.rel(raw)?;
+        if is_soul(&rel) {
+            return Err(AppError::msg("A project's soul is saved by its parts"));
+        }
         let Fields { title, label, body } = fields(input)?;
         self.locked(|| {
             let index = self.index_of(&rel)?;
@@ -545,6 +548,9 @@ impl Vault {
 
     pub fn move_note(&self, raw: &str, to: &Scope) -> AppResult<SavedNote> {
         let rel = self.rel(raw)?;
+        if is_soul(&rel) {
+            return Err(AppError::msg("A project's soul stays with its project"));
+        }
         self.locked(|| {
             let index = self.index_of(&rel)?;
             let previous = self

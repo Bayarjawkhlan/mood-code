@@ -1,3 +1,4 @@
+use super::soul;
 use super::vault::{ProjectRef, Vault};
 
 // About 1,500 tokens at four characters a token.
@@ -29,6 +30,18 @@ fn trim(sections: &mut [(String, Vec<String>)], budget: usize) {
         }
         lines.remove(0);
     }
+}
+
+fn soul_rule(slug: &str) -> String {
+    format!(
+        "This project has a soul, [[{slug}/SOUL]]: it says what the project is, for somebody who does not have it open. \
+         You keep it true. When your work here changes the core of the project, call project_soul_update in the same \
+         turn, before your final answer, without being asked. Core is {}. Leave the soul alone for {}, and when you are \
+         not sure. To update it, open it with memory_read, then send only the parts that are no longer true. Its last \
+         part, From you, is the user's own: never change it, and never edit the file itself.\n",
+        soul::CORE,
+        soul::NOT_CORE
+    )
 }
 
 pub fn memory_block(vault: &Vault, project: Option<&ProjectRef>) -> Option<String> {
@@ -65,6 +78,9 @@ pub fn memory_block(vault: &Vault, project: Option<&ProjectRef>) -> Option<Strin
             "This session's project scope is \"{}\".\n",
             project.slug
         ));
+        if vault.soul_text(project).is_some() {
+            block.push_str(&soul_rule(&project.slug));
+        }
     }
     for (name, lines) in sections.iter().filter(|(_, lines)| !lines.is_empty()) {
         block.push_str(&format!("\n{name}\n"));
@@ -130,6 +146,41 @@ mod tests {
         let without_project = memory_block(&vault, None).unwrap();
         assert!(!without_project.contains("use-pnpm"));
         assert!(without_project.contains(&dir.path().display().to_string()));
+    }
+
+    #[test]
+    fn the_soul_rule_shows_once_there_is_a_soul() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::new(dir.path());
+        let project = ProjectRef::from_path("Mood Code", "/p/mood-code").unwrap();
+        vault
+            .add(&Scope::Me, None, "Tone", "", "Plain.", "2026-12-07")
+            .unwrap();
+        let without = memory_block(&vault, Some(&project)).unwrap();
+        assert!(!without.contains("project_soul_update"));
+        let parts = [(
+            "what_it_is".to_string(),
+            "An editor for agents.".to_string(),
+        )]
+        .into();
+        vault
+            .draft_soul(&project, &parts, None, "2026-12-23")
+            .unwrap();
+        let block = memory_block(&vault, Some(&project)).unwrap();
+        assert!(block.contains("- [[mood-code/SOUL]]: An editor for agents."));
+        for words in [
+            "project_soul_update",
+            "in the same turn",
+            soul::CORE,
+            soul::NOT_CORE,
+        ] {
+            assert!(block.contains(words), "{words}");
+        }
+        assert!(
+            !memory_block(&vault, None)
+                .unwrap()
+                .contains("project_soul_update")
+        );
     }
 
     #[test]

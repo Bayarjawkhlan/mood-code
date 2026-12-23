@@ -416,6 +416,12 @@ pub(super) fn note_body(text: &str) -> &str {
     split_front(text).map_or(text, |(_, body)| body)
 }
 
+pub fn is_soul(rel: &str) -> bool {
+    rel.strip_suffix("/SOUL").is_some_and(|slug| {
+        is_slug(slug) && !RESERVED.contains(&slug) && slug != crate::bots::BOTS_FOLDER
+    })
+}
+
 pub(super) fn is_index(rel: &str) -> bool {
     rel == "index" || rel.ends_with("/index")
 }
@@ -786,6 +792,7 @@ impl Vault {
         match parts.as_slice() {
             ["me" | "notes", name] if *name != "index" => Ok(format!("{}/index.md", parts[0])),
             [slug, "overview"] => Ok(format!("{slug}/index.md")),
+            [slug, "SOUL"] if is_soul(rel) => Ok(format!("{slug}/index.md")),
             [slug, "notes", name] if *name != "index" => Ok(format!("{slug}/notes/index.md")),
             _ => Err(AppError::msg(format!("{rel} is not a memory note"))),
         }
@@ -857,7 +864,7 @@ impl Vault {
 
     pub fn link_agents_note(&self, raw: &str, related: &[String]) -> AppResult<Applied> {
         self.locked(|| {
-            self.refuse_users(raw)?;
+            self.refuse_guarded(raw)?;
             self.link_unlocked(raw, related)
         })
     }
@@ -885,6 +892,9 @@ impl Vault {
                 "{rel} already lists {} related notes, and {RELATED_LINE_CAP} is the most",
                 listed.len()
             )));
+        }
+        if is_soul(&rel) {
+            return self.link_soul_unlocked(&rel, previous, &targets);
         }
         self.write(&format!("{rel}.md"), &link_text(&previous, &targets))?;
         let line = self
@@ -1149,22 +1159,27 @@ impl Vault {
                 body,
                 related,
             } => self.locked(|| {
-                self.refuse_users(path)?;
+                self.refuse_guarded(path)?;
                 self.update_unlocked(path, label.as_deref(), body, related.as_deref(), today)
             }),
             Change::Link { path, related } => self.locked(|| {
-                self.refuse_users(path)?;
+                self.refuse_guarded(path)?;
                 self.link_unlocked(path, related)
             }),
             Change::Remove { path } => self.locked(|| {
-                self.refuse_users(path)?;
+                self.refuse_guarded(path)?;
                 self.remove_unlocked(path, false)
             }),
         }
     }
 
-    fn refuse_users(&self, raw: &str) -> AppResult<()> {
+    fn refuse_guarded(&self, raw: &str) -> AppResult<()> {
         let rel = self.rel(raw)?;
+        if is_soul(&rel) {
+            return Err(AppError::msg(format!(
+                "{rel} is a project's soul; only project_soul_update changes it"
+            )));
+        }
         if self.note_text(&rel).is_some_and(|text| is_users(&text)) {
             return Err(AppError::msg(format!(
                 "{rel} was written by the user; agents leave it alone"

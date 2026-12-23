@@ -1,6 +1,6 @@
 use serde::{Deserialize, Serialize};
 
-use super::vault::{Applied, ChangeKind, LinkEdit, LoggedEdit, Undo, Vault};
+use super::vault::{Applied, ChangeKind, LinkEdit, LoggedEdit, ProjectRef, Undo, Vault, is_soul};
 use crate::error::{AppError, AppResult};
 
 const LOG_FILE: &str = ".changes.json";
@@ -195,6 +195,31 @@ impl Vault {
             label: entry.label,
             path: entry.path,
             undo: entry.undo,
+        })
+    }
+
+    pub(super) fn change_id(&self, undo: &Undo) -> Option<String> {
+        let entry = self.log().into_iter().find(|entry| &entry.undo == undo)?;
+        Some(entry.id)
+    }
+
+    // Two threads can update one soul in the same moment, so each finds its own change by id and not by the note.
+    pub(super) fn unclaimed_change(&self, id: &str, since: i64) -> Option<Applied> {
+        let entry = self.log().into_iter().find(|entry| entry.id == id)?;
+        (entry.at >= since && entry.thread_id.is_none()).then_some(Applied {
+            kind: entry.kind,
+            label: entry.label,
+            path: entry.path,
+            undo: entry.undo,
+        })
+    }
+
+    // An undone change counts too: the owner said no to it in that thread.
+    pub fn has_soul_change(&self, project: &ProjectRef, thread_id: &str) -> bool {
+        self.log().iter().any(|entry| {
+            entry.thread_id.as_deref() == Some(thread_id)
+                && is_soul(&entry.path)
+                && entry.path.split('/').next() == Some(project.slug.as_str())
         })
     }
 

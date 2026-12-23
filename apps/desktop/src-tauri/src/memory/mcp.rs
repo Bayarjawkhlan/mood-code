@@ -5,7 +5,8 @@ use std::sync::{Arc, Mutex};
 use serde_json::{Value, json};
 
 use super::graph::Suggestion;
-use super::vault::{ProjectRef, Scope, Vault, is_open_to};
+use super::soul;
+use super::vault::{ProjectRef, Scope, Vault, is_open_to, is_soul};
 use crate::error::{AppError, AppResult};
 use crate::orchestration::tools::{self as thread_tools, HelperRole, ThreadLink};
 use crate::simulators::agent::{self, Agent};
@@ -15,12 +16,16 @@ pub const FLAG: &str = "--memory-mcp";
 pub const SAVED: &str = "Saved to memory as [[";
 // The same for the `memory_link` reply.
 pub const LINKED: &str = "Linked in memory: [[";
+// The same for the `project_soul_update` reply, which names its change by id.
+pub const SOUL_UPDATED: &str = "Updated the soul (change ";
+const SOUL_TOOL: &str = "project_soul_update";
 pub const SERVER_NAME: &str = "mood-code";
-pub const TOOLS: [&str; 4] = [
+pub const TOOLS: [&str; 5] = [
     "memory_search",
     "memory_read",
     "memory_write",
     "memory_link",
+    SOUL_TOOL,
 ];
 // What a look around keeps: it takes no notes.
 pub const READS: [&str; 2] = ["memory_search", "memory_read"];
@@ -414,6 +419,36 @@ fn memory_tools() -> Value {
     ])
 }
 
+fn soul_tool() -> Value {
+    let parts: serde_json::Map<String, Value> = soul::PARTS
+        .iter()
+        .map(|part| {
+            (
+                part.id.to_string(),
+                json!({ "type": "string", "description": part.holds }),
+            )
+        })
+        .collect();
+    json!({
+        "name": SOUL_TOOL,
+        "description": format!(
+            "Update this project's soul, the file that says what the project is. Call it on your own, in the same turn, when your work changed the core of the project: {}. Do not call it for {}. First open the soul with memory_read (its path is <project>/SOUL), then send the whole new text of only the parts that are no longer true, and keep every line that still holds. At most {} lines and {} characters in all. From you is the user's own part and cannot be sent. Never include secrets.",
+            soul::CORE, soul::NOT_CORE, soul::LINE_CAP, soul::CHAR_CAP
+        ),
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "parts": { "type": "object", "properties": parts, "additionalProperties": false, "description": "Part name to its whole new text, in Markdown without headings. An empty text removes the part" },
+                "why": { "type": "string", "description": "One line the user sees in the thread: what changed in the project" },
+                "revision": { "type": "string", "description": "The revision memory_read showed under the soul" },
+                "project": { "type": "string", "description": "The project scope named in the Memory block. Needed only when the tool asks for it" }
+            },
+            "required": ["parts", "why", "revision"]
+        },
+        "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false }
+    })
+}
+
 fn text_result(text: String, is_error: bool) -> Value {
     json!({ "content": [{ "type": "text", "text": text }], "isError": is_error })
 }
@@ -497,7 +532,53 @@ fn read(vault: &Vault, own_bot: Option<&str>, path: &str) -> AppResult<String> {
             "That note belongs to a bot, and only that bot reads it here",
         ));
     }
-    vault.read_note(path)
+    let text = vault.read_note(path)?;
+    if !is_soul(&vault.rel(path)?) {
+        return Ok(text);
+    }
+    Ok(format!(
+        "{text}\nRevision for {SOUL_TOOL}: {}",
+        soul::revision(&text)
+    ))
+}
+
+fn update_soul(
+    vault: &Vault,
+    project: Option<&ProjectRef>,
+    args: &Value,
+    today: &str,
+) -> AppResult<String> {
+    let project = match project {
+        Some(project) => project.clone(),
+        None => vault
+            .existing_project(args["project"].as_str().unwrap_or_default())
+            .ok_or_else(|| {
+                AppError::msg("Pass project: the project scope the Memory block names")
+            })?,
+    };
+    // Some models send the object as text.
+    let parts = match &args["parts"] {
+        Value::String(text) => serde_json::from_str(text).unwrap_or_default(),
+        parts => parts.clone(),
+    };
+    let parts: soul::Parts = serde_json::from_value(parts)
+        .map_err(|_| AppError::msg("parts must be an object of part names and texts"))?;
+    let applied = vault.update_soul(
+        &project,
+        &parts,
+        args["why"].as_str().unwrap_or_default(),
+        args["revision"].as_str(),
+        today,
+    )?;
+    super::record_changes(vault.root(), std::slice::from_ref(&applied), None);
+    let id = vault.change_id(&applied.undo).unwrap_or_default();
+    let revision = vault
+        .soul_text(&project)
+        .map(|text| soul::revision(&text))
+        .unwrap_or_default();
+    Ok(format!(
+        "{SOUL_UPDATED}{id}). The user sees it in the thread with Undo. Its revision is now {revision}."
+    ))
 }
 
 fn call_tool(
@@ -572,6 +653,10 @@ fn call_tool(
             Ok(text) => text_result(text, false),
             Err(error) => text_result(error.to_string(), true),
         },
+        SOUL_TOOL => match update_soul(vault, project, args, today) {
+            Ok(text) => text_result(text, false),
+            Err(error) => text_result(error.to_string(), true),
+        },
         _ => text_result(format!("Unknown tool {name}"), true),
     }
 }
@@ -583,9 +668,18 @@ fn tools(server: &Server) -> Vec<Value> {
         )];
     }
     let mut tools = Vec::new();
-    if server.vault.is_some()
-        && let Value::Array(memory) = memory_tools()
+    if let Some(vault) = &server.vault
+        && let Value::Array(mut memory) = memory_tools()
     {
+        let has_soul = server
+            .project
+            .as_ref()
+            .is_some_and(|project| vault.soul_text(project).is_some());
+        memory.push(if has_soul {
+            thread_tools::always_loaded(soul_tool())
+        } else {
+            soul_tool()
+        });
         tools.extend(memory.into_iter().filter(|tool| {
             server.bot != BotTools::Look
                 || tool["name"]
@@ -662,7 +756,7 @@ fn step(server: &Server, line: &str, today: &str) -> Step {
                 }
                 (Some(vault), _)
                     if READS.contains(&name)
-                        || (server.bot != BotTools::Look && name.starts_with("memory_")) =>
+                        || (server.bot != BotTools::Look && TOOLS.contains(&name)) =>
                 {
                     match server.gate.refusal() {
                         Some(why) => text_result(why, true),
@@ -744,6 +838,119 @@ mod tests {
             .collect()
     }
 
+    fn soul(
+        vault: &Vault,
+        project: Option<&ProjectRef>,
+        name: &str,
+        args: Value,
+    ) -> (bool, String) {
+        let reply = call(
+            vault,
+            project,
+            json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":name,"arguments":args}}),
+        );
+        let result = &reply["result"];
+        (
+            result["isError"] == true,
+            result["content"][0]["text"].as_str().unwrap().to_string(),
+        )
+    }
+
+    #[test]
+    fn an_agent_reads_the_soul_then_updates_it_with_the_revision_it_saw() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::new(dir.path());
+        let project = ProjectRef::from_path("Mood Code", "/p/mood-code").unwrap();
+        let update = |revision: &str, project: Option<&ProjectRef>, scope: &str| {
+            soul(
+                &vault,
+                project,
+                "project_soul_update",
+                json!({ "parts": { "built_with": "Rust" }, "why": "Moved to Rust", "revision": revision, "project": scope }),
+            )
+        };
+        let (refused, text) = update("", Some(&project), "");
+        assert!(refused && text.contains("no soul yet"));
+        assert!(!vault.root().join("mood-code/SOUL.md").exists());
+
+        let parts = [("what_it_is".to_string(), "An editor.".to_string())].into();
+        vault
+            .draft_soul(&project, &parts, None, "2026-12-07")
+            .unwrap();
+        let (_, text) = soul(
+            &vault,
+            Some(&project),
+            "memory_read",
+            json!({ "path": "mood-code/SOUL" }),
+        );
+        let revision = text.rsplit(' ').next().unwrap().to_string();
+        assert_eq!(
+            revision,
+            soul::revision(&vault.soul_text(&project).unwrap())
+        );
+
+        let (refused, text) = update(&revision, Some(&project), "");
+        assert!(!refused, "{text}");
+        let change = super::super::saved_by_tool(vault.root(), &text).unwrap();
+        assert_eq!(
+            (change.label.as_str(), change.path.as_str()),
+            ("Moved to Rust", "mood-code/SOUL")
+        );
+        super::super::record_changes(vault.root(), &[change], Some("t1"));
+        assert_eq!(vault.recent_changes().len(), 1);
+        assert!(vault.has_soul_change(&project, "t1") && !vault.has_soul_change(&project, "t2"));
+        assert_eq!(super::super::saved_by_tool(vault.root(), &text), None);
+
+        let (refused, text) = update(&revision, None, "");
+        assert!(refused && text.contains("Pass project"));
+        let (refused, text) = update(&revision, None, "mood-code");
+        assert!(refused && text.contains("Built with changed since"));
+        let other = ProjectRef::from_path("Other", "/p/other").unwrap();
+        let (refused, _) = update(&revision, Some(&other), "mood-code");
+        assert!(refused);
+    }
+
+    #[test]
+    fn the_soul_tool_says_when_to_use_it_and_stays_out_of_a_look_around() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::new(dir.path());
+        let project = ProjectRef::from_path("Mood Code", "/p/mood-code").unwrap();
+        let tool = |server: &Server| {
+            tools(server)
+                .into_iter()
+                .find(|tool| tool["name"] == "project_soul_update")
+        };
+        let mut server = server(&vault, Some(&project));
+        let offered = tool(&server).unwrap();
+        let words = offered["description"].as_str().unwrap();
+        assert!(words.contains(soul::CORE) && words.contains(soul::NOT_CORE));
+        assert!(offered["inputSchema"]["properties"]["parts"]["properties"]["from_you"].is_null());
+        assert!(offered["_meta"].is_null());
+        let parts = [("what_it_is".to_string(), "An editor.".to_string())].into();
+        vault
+            .draft_soul(&project, &parts, None, "2026-12-07")
+            .unwrap();
+        assert_eq!(
+            tool(&server).unwrap()["_meta"]["anthropic/alwaysLoad"],
+            true
+        );
+        server.gate = Gate::Closed;
+        let line = json!({"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"project_soul_update","arguments":{"parts":{"built_with":"Rust"},"why":"x"}}}).to_string();
+        assert!(
+            handle(&server, &line, "2026-12-07")
+                .unwrap()
+                .contains("not available")
+        );
+        server.gate = Gate::Open;
+        server.bot = BotTools::Look;
+        assert!(tool(&server).is_none());
+        assert!(
+            handle(&server, &line, "2026-12-07")
+                .unwrap()
+                .contains("Unknown tool")
+        );
+    }
+
     #[test]
     fn the_server_offers_what_it_was_started_with() {
         let dir = tempfile::tempdir().unwrap();
@@ -759,8 +966,8 @@ mod tests {
             is_job: false,
         });
         let names = tool_names(&both);
-        assert_eq!(&names[..4], TOOLS);
-        assert_eq!(&names[4..], agent::TOOLS);
+        assert_eq!(&names[..5], TOOLS);
+        assert_eq!(&names[5..], agent::TOOLS);
         let simulators_only = Server::new(ServerArgs {
             simulators: Some(dir.path().to_path_buf()),
             ..ServerArgs::default()

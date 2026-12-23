@@ -1,10 +1,12 @@
 mod block;
 mod changes;
 mod curator;
+mod draft;
 mod edit;
 mod graph;
 mod links;
 pub mod mcp;
+mod soul;
 mod vault;
 
 use std::path::PathBuf;
@@ -534,6 +536,8 @@ pub struct CurateRequest {
     pub account: InstanceRef,
     pub model: Option<String>,
     pub project: Option<ProjectInput>,
+    // Where the thread worked. Without it (a project on another computer) the soul is left out.
+    pub folder: Option<String>,
     pub transcript: String,
 }
 
@@ -549,6 +553,12 @@ pub fn saved_by_tool(vault: &std::path::Path, output: &str) -> Option<Applied> {
         return vault.fresh_addition(path, FRESH);
     }
     let since = now_ms() - FRESH.as_millis() as i64;
+    if let Some(start) = output.find(mcp::SOUL_UPDATED) {
+        let id = output[start + mcp::SOUL_UPDATED.len()..]
+            .split(')')
+            .next()?;
+        return vault.unclaimed_change(id, since);
+    }
     vault.latest_change(named(mcp::LINKED)?, since)
 }
 
@@ -598,6 +608,15 @@ pub async fn memory_curate(
     let providers = providers.inner().clone();
     let account = request.account.clone();
     let runtime = blocking(move || providers.runtime(&account)).await?;
+    let evidence = match (&project, &request.folder) {
+        (Some(project), Some(folder)) => {
+            let (project, thread) = (project.clone(), request.thread_id.clone());
+            draft::evidence(root.clone(), project, thread, folder).await?
+        }
+        _ => None,
+    };
+    let system_prompt = curator::system_prompt(evidence.is_some());
+    let read = evidence.as_ref().map(|evidence| evidence.text.clone());
     let input = {
         let root = root.clone();
         let project = project.clone();
@@ -606,26 +625,121 @@ pub async fn memory_curate(
             Ok(curator::curator_input(
                 &Vault::new(root),
                 project.as_ref(),
+                evidence.as_ref(),
                 &transcript,
             ))
         })
         .await?
     };
     let model = request.model.filter(|model| !model.trim().is_empty());
-    let raw = curator::run(&runtime, model.as_deref(), &input).await?;
+    let raw = curator::run(&runtime, model.as_deref(), &system_prompt, &input).await?;
     let changes = curator::parse_changes(&raw)?;
     let thread_id = request.thread_id;
     blocking(move || {
-        let applied = apply_changes(
-            &Vault::new(&root),
-            &changes,
-            project.as_ref(),
-            &mcp::today(),
-        );
+        let vault = Vault::new(&root);
+        let mut applied = apply_changes(&vault, &changes, project.as_ref(), &mcp::today());
+        if let (Some(project), Some(read)) = (&project, &read) {
+            applied.extend(apply_soul(
+                &vault,
+                curator::parse_soul(&raw),
+                project,
+                read,
+                thread_id.as_deref(),
+            ));
+        }
         record_changes(&root, &applied, thread_id.as_deref());
         Ok(applied)
     })
     .await
+}
+
+// The agent may have updated the soul while the curator read, and once per thread is enough.
+fn apply_soul(
+    vault: &Vault,
+    change: Option<curator::SoulChange>,
+    project: &ProjectRef,
+    read: &str,
+    thread_id: Option<&str>,
+) -> Option<Applied> {
+    let change = change?;
+    if thread_id.is_some_and(|thread| vault.has_soul_change(project, thread)) {
+        return None;
+    }
+    vault
+        .update_soul(
+            project,
+            &change.parts,
+            &change.why,
+            Some(&soul::revision(read)),
+            &mcp::today(),
+        )
+        .ok()
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SoulDraftRequest {
+    pub thread_id: Option<String>,
+    pub account: InstanceRef,
+    pub model: Option<String>,
+    pub project: ProjectInput,
+    pub is_first: bool,
+}
+
+#[tauri::command]
+pub async fn memory_draft_soul(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    providers: State<'_, Providers>,
+    request: SoulDraftRequest,
+) -> AppResult<Option<Applied>> {
+    let root = vault_dir(&app, &memory)?;
+    let ProjectInput { name, path } = request.project;
+    let providers = providers.inner().clone();
+    let (vault, folder, account) = (root.clone(), path.clone(), request.account);
+    let (runtime, project) = blocking(move || {
+        let project = Vault::new(vault)
+            .project(&name, &path)?
+            .ok_or_else(|| AppError::msg("That project cannot have a memory folder"))?;
+        Ok((providers.runtime(&account)?, project))
+    })
+    .await?;
+    let model = request.model.filter(|model| !model.trim().is_empty());
+    let applied = draft::write(
+        &runtime,
+        model.as_deref(),
+        draft::Draft {
+            vault: root.clone(),
+            project,
+            folder,
+            is_first: request.is_first,
+        },
+    )
+    .await?;
+    let Some(change) = applied else {
+        return Ok(None);
+    };
+    blocking(move || {
+        record_changes(
+            &root,
+            std::slice::from_ref(&change),
+            request.thread_id.as_deref(),
+        );
+        Ok(Some(change))
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn memory_save_soul(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    path: String,
+    base: String,
+    body: String,
+) -> AppResult<()> {
+    let vault = Vault::new(vault_dir(&app, &memory)?);
+    blocking(move || vault.save_soul(&path, &base, &body, &mcp::today())).await
 }
 
 #[cfg(test)]
@@ -660,7 +774,7 @@ mod tests {
         );
         assert_eq!(
             claude[3],
-            "mcp__mood-code__memory_search,mcp__mood-code__memory_read,mcp__mood-code__memory_write,mcp__mood-code__memory_link,\
+            "mcp__mood-code__memory_search,mcp__mood-code__memory_read,mcp__mood-code__memory_write,mcp__mood-code__memory_link,mcp__mood-code__project_soul_update,\
              mcp__mood-code__simulator_list,mcp__mood-code__simulator_snapshot,mcp__mood-code__simulator_screenshot"
         );
         let codex = server.codex_config();
@@ -787,8 +901,14 @@ mod tests {
              Assistant: It sounds lovely. Anything else?\n\nUser: No, that's all.",
         ];
         for transcript in transcripts {
-            let input = curator::curator_input(&vault, project.as_ref(), transcript);
-            let raw = tauri::async_runtime::block_on(curator::run(&runtime, None, &input)).unwrap();
+            let input = curator::curator_input(&vault, project.as_ref(), None, transcript);
+            let raw = tauri::async_runtime::block_on(curator::run(
+                &runtime,
+                None,
+                &curator::system_prompt(false),
+                &input,
+            ))
+            .unwrap();
             println!("raw: {raw}");
             let changes = curator::parse_changes(&raw).unwrap();
             let applied = apply_changes(&vault, &changes, project.as_ref(), &mcp::today());
@@ -853,6 +973,42 @@ mod tests {
                 .count(),
             1
         );
+    }
+
+    #[test]
+    fn the_curator_updates_the_soul_once_and_only_on_the_text_it_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let vault = Vault::new(dir.path());
+        let mood = ProjectRef::from_path("Mood Code", "/p/mood-code").unwrap();
+        let parts = [("what_it_is".to_string(), "An editor.".to_string())].into();
+        vault.draft_soul(&mood, &parts, None, "2026-12-07").unwrap();
+        let read = vault.soul_text(&mood).unwrap();
+        let answer = |part: &str| {
+            Some(curator::SoulChange {
+                why: "Voice is new".into(),
+                parts: [(part.to_string(), "- Voice".to_string())].into(),
+            })
+        };
+        assert_eq!(apply_soul(&vault, None, &mood, &read, Some("t1")), None);
+        assert_eq!(
+            apply_soul(&vault, answer("from_you"), &mood, &read, Some("t1")),
+            None
+        );
+        assert_eq!(vault.soul_text(&mood).unwrap(), read);
+
+        let applied = apply_soul(&vault, answer("main_parts"), &mood, &read, Some("t1")).unwrap();
+        record_changes(dir.path(), &[applied], Some("t1"));
+        let after = vault.soul_text(&mood).unwrap();
+        assert_eq!(
+            apply_soul(&vault, answer("built_with"), &mood, &after, Some("t1")),
+            None
+        );
+        assert_eq!(
+            apply_soul(&vault, answer("main_parts"), &mood, &read, Some("t2")),
+            None
+        );
+        assert_eq!(vault.soul_text(&mood).unwrap(), after);
+        assert!(apply_soul(&vault, answer("built_with"), &mood, &after, Some("t2")).is_some());
     }
 
     #[test]

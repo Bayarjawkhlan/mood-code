@@ -21,6 +21,7 @@ type ThreadOptionsProps = {
   hasFallback: boolean
   branches: GitBranches | null
   workspace: WorkspaceChoice
+  switchTo: string | null
   switchBlock: SwitchBlock | null
   prompt: string
   onWorkspaceChange: (value: WorkspaceChoice) => void
@@ -33,6 +34,7 @@ export const ThreadOptions = ({
   hasFallback,
   branches,
   workspace,
+  switchTo,
   switchBlock,
   prompt,
   onWorkspaceChange,
@@ -54,6 +56,7 @@ export const ThreadOptions = ({
             root={project.path}
             branches={branches}
             value={workspace}
+            switchTo={switchTo}
             switchBlock={switchBlock}
             prompt={prompt}
             onChange={onWorkspaceChange}

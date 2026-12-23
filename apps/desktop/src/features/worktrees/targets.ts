@@ -6,7 +6,7 @@ export const worktreeTarget = (worktree: ThreadWorktree) => worktree.root ?? wor
 export const isMade = (worktree: ThreadWorktree | undefined): worktree is MadeWorktree =>
   worktree !== undefined && worktree.path !== null
 
-const isInside = (path: string, folder: string) => path === folder || path.startsWith(`${folder}/`)
+export const isInside = (path: string, folder: string) => path === folder || path.startsWith(`${folder}/`)
 
 // A sub-thread that shares its parent's worktree has no worktree of its own, only the folder as its `cwd`.
 export const worksIn = (thread: Thread, target: string) => {

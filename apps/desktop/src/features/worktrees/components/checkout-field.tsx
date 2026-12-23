@@ -11,7 +11,7 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { GitBranches } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { CheckIcon, ChevronDownIcon } from 'lucide-react'
-import { branchOptions, branchToSwitchTo } from '../folder-branch'
+import { branchOptions } from '../folder-branch'
 import { existingWorktrees } from '../targets'
 import type { SwitchBlock, WorkspaceChoice } from '../types'
 import { branchPreview, defaultBase } from '../utils'
@@ -24,6 +24,7 @@ type CheckoutFieldProps = {
   root: string
   branches: GitBranches | null
   value: WorkspaceChoice
+  switchTo: string | null
   switchBlock: SwitchBlock | null
   prompt: string
   onChange: (value: WorkspaceChoice) => void
@@ -34,6 +35,7 @@ export const CheckoutField = ({
   root,
   branches,
   value,
+  switchTo,
   switchBlock,
   prompt,
   onChange
@@ -52,8 +54,7 @@ export const CheckoutField = ({
     else if (kind === 'existing' && worktrees[0]) onChange({ kind: 'existing', worktree: worktrees[0] })
   }
 
-  const handlePickBranch = (branch: string) =>
-    onChange(branch === branches?.current ? { kind: 'checkout' } : { kind: 'checkout', branch })
+  const handlePickBranch = (branch: string) => onChange({ kind: 'checkout', branch })
 
   const handlePickWorktree = (path: string) => {
     const worktree = worktrees.find((candidate) => candidate.path === path)
@@ -64,8 +65,8 @@ export const CheckoutField = ({
   const main = options.find((option) => option.name === branches?.defaultBranch) ?? null
   const current = branches?.current ?? null
   const folder = baseName(root)
-  const switchTo = branchToSwitchTo(value, branches)
-  const folderBranch = switchTo ?? current ?? t`detached HEAD`
+  const pickedBranch = value.kind === 'checkout' ? value.branch : undefined
+  const folderBranch = pickedBranch ?? current ?? t`detached HEAD`
   const existingBranch = value.kind === 'existing' ? value.worktree.branch : ''
   const hasExisting = worktrees.length > 0 || value.kind === 'existing'
   return (
@@ -198,6 +199,10 @@ const SwitchNote = ({ folder, from, to, block, onUseWorktree }: SwitchNoteProps)
           {block.kind === 'running' ? (
             <Trans>
               {folder} can’t switch to {to} while a thread is running in it.
+            </Trans>
+          ) : block.kind === 'noBranch' ? (
+            <Trans>
+              {folder} can’t switch to {to} because it is on no branch now. Switch it in the Git tab first.
             </Trans>
           ) : (
             <Plural

@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react'
 import { remoteProjectGroups } from '@/features/environments/utils'
-import { useIsFolderBusy } from '@/features/threads/utils'
+import { isRunning, threadRootIn } from '@/features/threads/utils'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, ProjectChoice, Thread } from '@/features/workspace/types'
 import { findProject, localProjects, paletteProjects, useDefaultThreadProject } from '@/features/workspace/utils'
-import { uncommittedCount } from '@/features/worktrees/folder-branch'
+import { repositoryRoot, switchesWith, uncommittedCount } from '@/features/worktrees/folder-branch'
 import type { SwitchBlock } from '@/features/worktrees/types'
 import { ipc } from '@/lib/ipc'
-import type { Environment } from '@/lib/ipc'
+import type { Environment, GitBranches } from '@/lib/ipc'
 import { matchesQuery } from './choices'
 import { useNewThread } from './store'
 
@@ -28,18 +28,30 @@ export const useNewThreadProject = (): Project | null => {
 }
 
 // What keeps the project folder from switching to `branch`; null while nothing does, or no switch is asked for.
-export const useSwitchBlock = (root: string | null, branch: string | null): SwitchBlock | null => {
-  const isRunning = useIsFolderBusy(root)
-  const [count, setCount] = useState(0)
+export const useSwitchBlock = (
+  root: string | null,
+  branch: string | null,
+  branches: GitBranches | null,
+  check: number
+): SwitchBlock | null => {
+  const hasRunning = useWorkspace(({ projects, threads }) =>
+    threads.some((thread) => {
+      if (branch === null || branches === null || !isRunning(thread)) return false
+      const folder = threadRootIn(projects, thread)
+      return folder !== null && (folder === root || switchesWith(folder, branches))
+    })
+  )
+  const repository = branch === null || branches === null ? null : repositoryRoot(branches)
+  const [changes, setChanges] = useState<{ repository: string; count: number } | null>(null)
 
   useEffect(() => {
-    if (root === null || branch === null) return
+    if (repository === null) return
     let isCurrent = true
     const read = () =>
       void ipc
-        .gitStatus(root)
+        .gitStatus(repository)
         .then((status) => {
-          if (isCurrent) setCount(uncommittedCount(status))
+          if (isCurrent) setChanges({ repository, count: uncommittedCount(status) })
         })
         .catch((error: unknown) => console.error('Could not read the project folder', error))
     read()
@@ -48,11 +60,12 @@ export const useSwitchBlock = (root: string | null, branch: string | null): Swit
       isCurrent = false
       window.removeEventListener('focus', read)
     }
-  }, [root, branch])
+  }, [repository, check])
 
   if (branch === null) return null
-  if (isRunning) return { kind: 'running' }
-  return count > 0 ? { kind: 'changes', count } : null
+  if (repository === null) return { kind: 'noBranch' }
+  if (hasRunning) return { kind: 'running' }
+  return changes?.repository === repository && changes.count > 0 ? { kind: 'changes', count: changes.count } : null
 }
 
 export const projectGroups = (

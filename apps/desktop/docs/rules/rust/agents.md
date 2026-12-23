@@ -215,13 +215,15 @@ The thread tools (`orchestration/tools.rs`, specs `desktop/0071` and `desktop/00
 come from the same server when `OpenRequest.threads` is set: the server gets `--threads <port> --thread-token <token>`
 and forwards each call over loopback to the app (`orchestration/`), which hands it to the web view. OpenCode never
 gets them, because its server is shared by every thread on the instance. Only `thread_create` and `thread_send` ask in
-the CLI; `thread_handoff` asks on a card in the app.
+the CLI; `thread_handoff` asks on a card in the app. The `automation_*` tools (spec `desktop/0087`) come with them:
+`automation_list` and `automation_history` only read, and every other one waits for the user's yes on a card, whatever
+the access level, because it lets an agent run later unwatched. The card's change is kept in Rust and applied once.
 
 `thread_approve` answers a sub-thread's permission request for its parent's agent. `orchestration/policy.rs` decides,
 from the facts each adapter gives in `agents/approval.rs` when it raises the request. A coordinator may allow only a
 command or file change whose every input field, path and word the app knows and checked, whatever the tool is called;
 everything else is `NotUnderstood` and stays with the user. So do protected files, elevated commands and requests that
-only offer "always". A new adapter must fill in these facts and make its request ids with `unique_request_id`.
+only offer "always". The same facts decide an automation's always-allow rules (`automation/rules.rs`). A new adapter must fill in these facts and make its request ids with `unique_request_id`.
 
 ## Changing a parser
 

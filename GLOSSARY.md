@@ -80,9 +80,12 @@ a home folder. Its chat is a thread that lives on the bot's page, not in the rai
 when it changes code. It keeps its source (Chat, GitHub, Slack, Linear or a trigger) and requester. Only a bot has
 workers; another thread's helpers are sub-threads. Avoid: job, task.
 
-**Trigger**: what gives a bot work without anyone asking: a schedule, or a GitHub event (CI failing, a pull request
-opened, a label, a mention). A schedule trigger runs on the Automations engine; an event trigger on the GitHub
-channel's polling. Either posts into the bot's chat or starts a worker. Avoid: cron job, hook.
+**Trigger**: what starts an **automation**, or gives a bot work, without anyone asking: a schedule or a GitHub event (CI
+failing, a pull request opened, a label, and for bots a mention). An automation can also start once, from a **web call** or after
+another automation. A bot's trigger posts into its chat or starts a worker. Avoid: cron job, hook.
+
+**Web call**: a request to an address on this Mac, with a token, that starts an **automation**. Avoid: webhook, which
+suggests an address on the internet.
 
 **Channel**: where a bot can be reached: its Chat, GitHub (mentions of its handle on the repositories it listens on),
 and later Slack and Linear. Avoid: integration, connector.
@@ -199,12 +202,14 @@ sidebar's header, the rightmost editor group's tab row, the bottom panel's tab r
 **Editor group**: one side of the editor panel, with its own row of tabs; the editor has one or two. Not a split:
 splits hold threads, editor groups hold files.
 
-**Automation**: saved instructions an agent runs on its own at set times (or by hand) in a chosen folder, on this Mac
+**Automation**: saved instructions an agent runs on its own when a **trigger** fires (or by hand) in a chosen folder, on this Mac
 or another **environment**. It has a history of runs. A folder only gives the run its files; it does not tie the
 run to a project. Avoid: schedule, routine. Code ids, routes and stored keys stay `schedules`.
 
 **Automation run**: one thread started by an automation; listed only in that automation's history, never in the rail,
 and in the **Inbox** only while it needs the user. Opened in a **run card**, which is not a split.
+
+**Always allow**: a rule that lets one **automation** do one exact kind of request without asking. Avoid: whitelist.
 
 **Run card**: the card beside the open automation on the Automations **page** that shows one **automation run**, headed by
 its date and time. It cannot be split or dragged. Avoid: run split, thread detail.

@@ -1,5 +1,6 @@
 import { plural, t } from '@lingui/core/macro'
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import type { RefObject } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import {
@@ -138,6 +139,7 @@ import {
 import { answeredQuestions } from './questions'
 import { isIdle, mergedVerdict } from './settle'
 import { firstPromptOf, snapshotRefOf, snapshotTurnOf } from './snapshots'
+import { scrollToTop } from './stick'
 import { useApprovals, useDirGrants, useKeepAwake, useQuestionDrafts, useQuestions, useRewind } from './store'
 import { editCounts } from './tool-runs'
 import type { PromptRailItem, RailView } from './types'
@@ -2375,12 +2377,16 @@ export const watchHandoffs = () => {
 }
 
 // Final answers only keeps each turn's last reply, plus error notices so a failed turn does not look empty.
-export const filterTranscript = (items: Array<ChatItem>, mode: ToolCallsMode): Array<ChatItem> => {
+export const filterTranscript = (
+  items: Array<ChatItem>,
+  mode: ToolCallsMode,
+  keptId: string | null = null
+): Array<ChatItem> => {
   switch (mode) {
     case 'all':
       return items
     case 'hideSuccessful':
-      return items.filter((item) => item.kind !== 'tool' || item.isError || item.output === null)
+      return items.filter((item) => item.kind !== 'tool' || item.isError || item.output === null || item.id === keptId)
     case 'finalOnly': {
       const finalReplies = new Set<string>()
       let lastReply: string | null = null
@@ -2398,14 +2404,15 @@ export const filterTranscript = (items: Array<ChatItem>, mode: ToolCallsMode): A
           item.kind === 'questions' ||
           item.kind === 'threadResult' ||
           finalReplies.has(item.id) ||
+          item.id === keptId ||
           (item.kind === 'notice' && item.tone === 'error')
       )
     }
   }
 }
 
-const promptLabel = (item: UserItem) => {
-  const text = item.text.replace(/\s+/g, ' ').trim()
+export const promptLabel = (item: UserItem) => {
+  const text = (item.request?.text ?? item.text).replace(/\s+/g, ' ').trim()
   if (text) return text
   const count = item.images.length
   if (count === 0) return t`Prompt`
@@ -2427,6 +2434,18 @@ export const promptRailItems = (items: Array<ChatItem>): Array<PromptRailItem> =
   return rail
 }
 
+export const itemsOfTurns = (
+  items: Array<ChatItem>,
+  turnFilter: ((prompt: UserItem | null) => boolean) | undefined
+) => {
+  if (!turnFilter) return items
+  let isShown = turnFilter(null)
+  return items.filter((item) => {
+    if (item.kind === 'user') isShown = turnFilter(item)
+    return isShown
+  })
+}
+
 export const promptElements = (scroller: HTMLElement) => {
   const elements = new Map<string, HTMLElement>()
   for (const element of scroller.querySelectorAll<HTMLElement>('[data-prompt-id]')) {
@@ -2437,13 +2456,7 @@ export const promptElements = (scroller: HTMLElement) => {
 
 let promptFlash: { element: HTMLElement; timer: number } | null = null
 
-export const scrollToPrompt = (scroller: HTMLElement, element: HTMLElement) => {
-  const top =
-    element.getBoundingClientRect().top -
-    scroller.getBoundingClientRect().top +
-    scroller.scrollTop -
-    PROMPT_RAIL_TARGET_OFFSET_PX
-  scroller.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
+export const flashElement = (element: HTMLElement) => {
   if (promptFlash) {
     clearTimeout(promptFlash.timer)
     delete promptFlash.element.dataset.flash
@@ -2451,6 +2464,16 @@ export const scrollToPrompt = (scroller: HTMLElement, element: HTMLElement) => {
   element.dataset.flash = 'true'
   const timer = window.setTimeout(() => delete element.dataset.flash, PROMPT_FLASH_MS)
   promptFlash = { element, timer }
+}
+
+export const scrollToPrompt = (scroller: HTMLElement, element: HTMLElement) => {
+  const top =
+    element.getBoundingClientRect().top -
+    scroller.getBoundingClientRect().top +
+    scroller.scrollTop -
+    PROMPT_RAIL_TARGET_OFFSET_PX
+  scrollToTop(scroller, top, prefersReducedMotion() ? 'auto' : 'smooth')
+  flashElement(element)
 }
 
 // A prompt already scrolled to sits on the target line give or take subpixels; it counts as the current one.
@@ -2502,6 +2525,35 @@ export const railView = (tops: Array<number>, contentBottom: number, viewportHei
   if (firstBelow === -1) return { lit, current: tops.length > 0 ? tops.length - 1 : null }
   if ((tops[firstBelow] ?? viewportHeight) < viewportHeight) return { lit, current: firstBelow }
   return { lit, current: firstBelow > 0 ? firstBelow - 1 : null }
+}
+
+export const readPromptId = (scroller: HTMLElement) => {
+  const prompts = [...promptElements(scroller)]
+  const top = scroller.getBoundingClientRect().top
+  const tops = prompts.map(([, element]) => element.getBoundingClientRect().top - top)
+  const { current } = railView(tops, scroller.scrollHeight - scroller.scrollTop, scroller.clientHeight)
+  return current === null ? null : (prompts[current]?.[0] ?? null)
+}
+
+// The panels library resizes on any unprevented pointerdown near a separator, which covers a split's left edge.
+export const useClaimPointer = (ref: RefObject<HTMLElement | null>) => {
+  useEffect(() => {
+    const claim = (event: PointerEvent) => {
+      const { target } = event
+      // Without the default a text field takes neither the focus nor a caret.
+      if (!(target instanceof Element) || target.closest('input, textarea, [contenteditable]')) return
+      if (ref.current?.contains(target)) event.preventDefault()
+    }
+    window.addEventListener('pointerdown', claim, true)
+    return () => window.removeEventListener('pointerdown', claim, true)
+  }, [ref])
+}
+
+export const laneGutter = (scroller: HTMLElement) => {
+  const lane = scroller.firstElementChild
+  if (!lane) return 0
+  const padding = Number.parseFloat(getComputedStyle(lane).paddingLeft) || 0
+  return Math.round(lane.getBoundingClientRect().left - scroller.getBoundingClientRect().left + padding)
 }
 
 const SUMMARY_ORDER: Array<SubThreadStatus> = ['running', 'done', 'failed', 'stopped']

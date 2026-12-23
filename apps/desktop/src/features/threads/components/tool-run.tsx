@@ -1,7 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react'
 import { Plural, Trans } from '@lingui/react/macro'
-import { memo, useState } from 'react'
+import { memo } from 'react'
 import type { KeyboardEvent, ReactNode } from 'react'
 import { brandColor, brandIcon } from '@mood-code/protocol/tools'
 import type { BrandSlug, ToolAction } from '@mood-code/protocol/tools'
@@ -13,6 +13,7 @@ import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
 import { CheckIcon, ChevronRightIcon } from 'lucide-react'
 import { THINK_TAG, TOOL_TAGS } from '../constants'
+import { useRevealAt, useRevealable } from '../reveal'
 import { callInfo, formatTimer, liveSummary, rowLabel } from '../tool-runs'
 import type { RunItem } from '../tool-runs'
 import { useNow } from '../utils'
@@ -45,11 +46,12 @@ const toggleOnKey = (event: KeyboardEvent, toggle: () => void) => {
   toggle()
 }
 
-type RowProps = { isOpen: boolean; onToggle: () => void; children: ReactNode; className?: string }
+type RowProps = { isOpen: boolean; onToggle: () => void; children: ReactNode; className?: string; findId?: string }
 
 // A div, not a button: the paths inside are links of their own.
-const Row = ({ isOpen, onToggle, children, className }: RowProps) => (
+const Row = ({ isOpen, onToggle, children, className, findId }: RowProps) => (
   <div
+    data-find-id={findId}
     role='button'
     tabIndex={0}
     aria-expanded={isOpen}
@@ -91,11 +93,12 @@ const ToolStatus = ({ item }: { item: ToolItem }) => {
 
 export const ThoughtRow = memo(({ item }: { item: ThinkingItem }) => {
   const translate = useTranslate()
+  const revealAt = useRevealAt([item.id])
 
-  const [isOpen, setOpen] = useState(false)
+  const [isOpen, setOpen] = useRevealable(false, true, revealAt)
 
   return (
-    <Row isOpen={isOpen} onToggle={() => setOpen(!isOpen)} className='items-start'>
+    <Row findId={item.id} isOpen={isOpen} onToggle={() => setOpen(!isOpen)} className='items-start'>
       <span className={TAG}>{translate(THINK_TAG)}</span>
       <span
         className={cn(
@@ -113,21 +116,35 @@ ThoughtRow.displayName = 'ThoughtRow'
 
 export const ToolCallRow = memo(({ item }: { item: ToolItem }) => {
   const translate = useTranslate()
+  const revealAt = useRevealAt([item.id], 'output')
+  const isWhole = useRevealAt([item.id], 'text') !== null
 
-  const [isOpen, setOpen] = useState(false)
+  const [isOpen, setOpen] = useRevealable(false, true, revealAt)
 
   const call = callInfo(item)
   const label = rowLabel(call)
   const brand = call.server?.brand
   return (
-    <div className='flex flex-col'>
-      <Row isOpen={isOpen} onToggle={() => setOpen(!isOpen)}>
+    <div data-find-id={item.id} className='flex flex-col rounded'>
+      <Row isOpen={isOpen} onToggle={() => setOpen(!isOpen)} className={isWhole ? 'items-start' : undefined}>
         <span className={TAG}>{translate(TOOL_TAGS[call.action])}</span>
         {brand ? <BrandLogo slug={brand} className='size-3 shrink-0' /> : null}
         {label ? <span className='max-w-1/2 shrink-0 truncate'>{label}</span> : null}
         {call.target ? (
-          <span className={cn('min-w-0 truncate', label ? 'text-muted-foreground' : 'text-foreground')}>
-            {PATH_ACTIONS.has(call.action) ? <ToolDetailPaths detail={item.detail} /> : call.target}
+          <span
+            className={cn(
+              'min-w-0',
+              isWhole ? 'wrap-anywhere whitespace-pre-wrap' : 'truncate',
+              label ? 'text-muted-foreground' : 'text-foreground'
+            )}
+          >
+            {isWhole && !call.target.includes(item.detail) ? (
+              item.detail
+            ) : PATH_ACTIONS.has(call.action) ? (
+              <ToolDetailPaths detail={item.detail} />
+            ) : (
+              call.target
+            )}
           </span>
         ) : null}
         <span className='flex-1' />
@@ -140,7 +157,7 @@ export const ToolCallRow = memo(({ item }: { item: ToolItem }) => {
         ) : null}
         <ToolStatus item={item} />
       </Row>
-      {isOpen ? <ToolCallContent item={item} call={call} /> : null}
+      {isOpen ? <ToolCallContent item={item} call={call} isWhole={revealAt !== null} /> : null}
     </div>
   )
 })
@@ -159,8 +176,9 @@ type ToolRunProps = { items: Array<RunItem>; isFlat?: boolean }
 
 export const ToolRun = memo(({ items, isFlat = false }: ToolRunProps) => {
   useLingui()
+  const revealAt = useRevealAt(items.map((item) => item.id))
 
-  const [toggled, setToggled] = useState<boolean | null>(null)
+  const [toggled, setToggled] = useRevealable<boolean | null>(null, true, revealAt)
 
   const tools = items.filter(isTool)
   if (isFlat || tools.length <= 1) return <RunRows items={items} />

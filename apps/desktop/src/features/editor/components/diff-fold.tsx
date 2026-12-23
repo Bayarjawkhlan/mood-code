@@ -11,15 +11,20 @@ type DiffFoldProps = {
   root: string | null
   path: string
   lines: number
+  // Text found inside opens it, and the keyboard stays in the find field.
+  isRevealed?: boolean
   children: ReactNode
 }
 
 // Give it a `key` per file: what the user opened stays open for that file only.
-export const DiffFold = ({ root, path, lines, children }: DiffFoldProps) => {
+export const DiffFold = ({ root, path, lines, isRevealed = false, children }: DiffFoldProps) => {
   const mode = useSettings((state) => state.diffFilesStart)
   const openedRef = useRef<HTMLSpanElement>(null)
   const [isOpened, setIsOpened] = useState(false)
+  const [wasRevealed, setWasRevealed] = useState(isRevealed)
   const [isMarked, setIsMarked] = useState<boolean | null>(null)
+
+  if (isRevealed && !wasRevealed) setWasRevealed(true)
 
   const closed = startsClosed(mode, path, lines)
   const asks = closed === 'ask' && root !== null
@@ -46,7 +51,7 @@ export const DiffFold = ({ root, path, lines, children }: DiffFoldProps) => {
   }, [isOpened])
 
   const name = path.split('/').at(-1) ?? path
-  if (isOpened) {
+  if (isOpened || wasRevealed) {
     return (
       <>
         <span ref={openedRef} tabIndex={-1} className='sr-only'>

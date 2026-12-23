@@ -43,9 +43,9 @@ const lineCount = (text: string | null) => text?.split('\n').length ?? 0
 const editedLines = ({ oldText, newText }: { oldText: string | null; newText: string | null }) =>
   Math.max(lineCount(oldText), lineCount(newText))
 
-type ToolCallContentProps = { item: ToolItem; call: ToolCallInfo }
+type ToolCallContentProps = { item: ToolItem; call: ToolCallInfo; isWhole: boolean }
 
-export const ToolCallContent = ({ item, call }: ToolCallContentProps) => {
+export const ToolCallContent = ({ item, call, isWhole }: ToolCallContentProps) => {
   const scope = usePathScope()
 
   const output = item.output ?? ''
@@ -67,7 +67,7 @@ export const ToolCallContent = ({ item, call }: ToolCallContentProps) => {
           <>
             {edits.map((edit, index) => (
               <div key={index} className='overflow-hidden rounded border border-line'>
-                <DiffFold root={scope?.root ?? null} path={edit.path} lines={editedLines(edit)}>
+                <DiffFold root={scope?.root ?? null} path={edit.path} lines={editedLines(edit)} isRevealed={isWhole}>
                   <InlineDiff path={edit.path} original={edit.oldText ?? ''} modified={edit.newText ?? ''} />
                 </DiffFold>
               </div>
@@ -87,7 +87,7 @@ export const ToolCallContent = ({ item, call }: ToolCallContentProps) => {
       case 'search':
         return (
           <Output isError={item.isError}>
-            {output ? <OutputPaths output={output} maxLines={MAX_PATH_LINES} /> : empty}
+            {output ? <OutputPaths output={output} maxLines={isWhole ? Infinity : MAX_PATH_LINES} /> : empty}
           </Output>
         )
       case 'web':
@@ -97,5 +97,9 @@ export const ToolCallContent = ({ item, call }: ToolCallContentProps) => {
         return <Output isError={item.isError}>{output ? prettyJson(output) : empty}</Output>
     }
   })()
-  return <div className='mt-1 mb-1.5 ml-16 flex flex-col gap-1.5'>{body}</div>
+  return (
+    <div data-find-part='output' className='mt-1 mb-1.5 ml-16 flex flex-col gap-1.5'>
+      {body}
+    </div>
+  )
 }

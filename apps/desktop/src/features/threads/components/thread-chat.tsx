@@ -1,5 +1,5 @@
 import { Trans } from '@lingui/react/macro'
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
 import { EnvironmentNotice } from '@/features/environments/components/environment-notice'
@@ -18,13 +18,16 @@ import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { UserItem } from '@/features/workspace/types'
 import { cn } from '@/lib/utils'
-import { LEDGER_COLUMN, STICK_TO_BOTTOM_PX } from '../constants'
+import { LEDGER_COLUMN } from '../constants'
 import { openingTop, rememberPlace } from '../open-at'
+import { FindChatContext } from '../reveal'
+import { endScrollJump, isInJump, isStuckAfterScroll, scrollToTop } from '../stick'
 import { useHasPendingRequest, useRewind } from '../store'
 import {
   changeChoice,
   changeRunsOn,
   defaultChoice,
+  itemsOfTurns,
   moveQueued,
   promptHistory,
   refusesSharedRewind,
@@ -48,6 +51,7 @@ import { RequestPanel } from './request-panel'
 import { RewindDialog } from './rewind-dialog'
 import { SwitchBackChip } from './switch-back-chip'
 import { ThreadComposer } from './thread-composer'
+import { ThreadFind } from './thread-find'
 
 // A `card` is a schedule run's run card or a bot's chat: no header, no forks and no side questions.
 type ThreadChatProps = {
@@ -58,9 +62,6 @@ type ThreadChatProps = {
   turnFilter?: (prompt: UserItem | null) => boolean
   promptHeader?: (prompt: UserItem) => ReactNode
 }
-
-const isAtEnd = ({ scrollHeight, scrollTop, clientHeight }: HTMLElement) =>
-  scrollHeight - scrollTop - clientHeight < STICK_TO_BOTTOM_PX
 
 export const ThreadChat = ({
   threadId,
@@ -109,19 +110,21 @@ export const ThreadChat = ({
     const element = scrollRef.current
     if (!element) return
     const top = openingTop(threadId, element, useSettings.getState().openThreadAt)
-    if (top !== null) {
-      element.scrollTop = top
-      // Only at the very end, or the effect below would pull a place near it down.
-      stickToBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < 1
+    const isAbove = top !== null && top < element.scrollHeight - element.clientHeight - 1
+    if (isAbove) scrollToTop(element, top, 'instant')
+    stickToBottom.current = !isAbove
+    return () => {
+      rememberPlace(threadId, element, stickToBottom.current)
+      endScrollJump(element)
     }
-    return () => rememberPlace(threadId, element, stickToBottom.current)
   }, [threadId])
 
+  const shownItems = useMemo(() => (items ? itemsOfTurns(items, turnFilter) : []), [items, turnFilter])
   const lastItem = items?.at(-1)
   const scrollSignal = `${items?.length}:${lastItem?.kind === 'assistant' ? lastItem.text.length : 0}`
   useEffect(() => {
     const element = scrollRef.current
-    if (element && stickToBottom.current) element.scrollTop = element.scrollHeight
+    if (element && stickToBottom.current && !isInJump(element)) element.scrollTop = element.scrollHeight
   }, [scrollSignal])
 
   // A finished turn folds the work above its reply; unless the view follows the bottom, keep the reply in place.
@@ -153,7 +156,7 @@ export const ThreadChat = ({
   const handleScroll = () => {
     const element = scrollRef.current
     if (!element) return
-    stickToBottom.current = isAtEnd(element)
+    stickToBottom.current = isStuckAfterScroll(element)
   }
 
   const handleKeepPlace = useCallback<KeepPlace>(
@@ -167,6 +170,7 @@ export const ThreadChat = ({
 
   const handleSubmit = (submission: ComposerSubmission, isOtherWay: boolean) => {
     stickToBottom.current = true
+    if (scrollRef.current) endScrollJump(scrollRef.current)
     const sendsNow = useSettings.getState().enterWhileWorking === 'now'
     return submitPrompt(threadId, submission, sendsNow !== isOtherWay)
   }
@@ -213,7 +217,7 @@ export const ThreadChat = ({
   const isOffline = isRemote && !isConnected(environment?.status)
   return (
     <div className='@container relative flex h-full flex-col'>
-      <div className='group/chat relative min-h-0 flex-1'>
+      <div data-find-chat={threadId} className='group/chat relative min-h-0 flex-1'>
         <div
           ref={scrollRef}
           data-chat-scroller
@@ -222,22 +226,35 @@ export const ThreadChat = ({
         >
           <div className={cn(LEDGER_COLUMN, 'flex flex-col pt-5 pb-6')}>
             <KeepPlaceContext value={handleKeepPlace}>
-              <ChatTranscript
-                threadId={threadId}
-                items={items}
-                subThreads={subThreads}
-                isRunning={isRunning}
-                canRewindChat={canRewindChat}
-                onRewind={!isRemote && runsOn === null ? handleRewind : undefined}
-                onForkFrom={capabilities?.fork && !isRemote && !isCard && runsOn === null ? handleForkFrom : undefined}
-                turnFilter={turnFilter}
-                promptHeader={promptHeader}
-              />
+              <FindChatContext value={threadId}>
+                <ChatTranscript
+                  threadId={threadId}
+                  items={items}
+                  subThreads={subThreads}
+                  isRunning={isRunning}
+                  canRewindChat={canRewindChat}
+                  onRewind={!isRemote && runsOn === null ? handleRewind : undefined}
+                  onForkFrom={
+                    capabilities?.fork && !isRemote && !isCard && runsOn === null ? handleForkFrom : undefined
+                  }
+                  turnFilter={turnFilter}
+                  promptHeader={promptHeader}
+                />
+              </FindChatContext>
             </KeepPlaceContext>
             {turnStartedAt !== null ? <WorkingIndicator startedAt={turnStartedAt} className='mt-4 ml-[52px]' /> : null}
           </div>
         </div>
-        <PromptRail items={items} scrollRef={scrollRef} onJump={handleJump} />
+        <PromptRail chatId={threadId} items={shownItems} scrollRef={scrollRef} onJump={handleJump} />
+        <ThreadFind
+          chatId={threadId}
+          threadId={threadId}
+          items={shownItems}
+          subThreads={subThreads}
+          scrollRef={scrollRef}
+          hasRail
+          onJump={handleJump}
+        />
       </div>
       <div className='shrink-0 border-t border-line'>
         <div className={cn(LEDGER_COLUMN, 'flex flex-col pt-2 empty:hidden')}>

@@ -149,7 +149,7 @@ export const THREAD_GROUPING_OPTIONS = [
 export const WORKTREE_SETTLED_OPTIONS = [
   { id: 'keep', label: msg`Keep it` },
   { id: 'ask', label: msg`Ask me` },
-  { id: 'remove', label: msg`Remove it` }
+  { id: 'remove', label: msg`Remove it after some days` }
 ] as const
 
 export const TIME_FORMAT_OPTIONS = [
@@ -371,6 +371,8 @@ export const NEW_THREAD_PROJECT = { active: 'active', none: 'none' } as const
 export const AUTO_SETTLE_DAYS = { min: 1, max: 30 } as const
 
 export const WORKTREE_INACTIVE_DAYS = { min: 1, max: 365 } as const
+
+export const WORKTREE_SETTLED_DAYS = { min: 0, max: 365 } as const
 
 export const SUB_THREADS_MAX = { min: 1, max: 20 } as const
 
@@ -718,8 +720,15 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'worktreeWhenSettled',
         title: msg`When every thread in a worktree is settled`,
-        description: msg`Removing keeps the branch. A worktree with uncommitted changes, commits that are not pushed, ignored files that would be lost or a running thread always stays.`,
+        description: msg`Removing keeps the branch. A worktree with uncommitted changes, commits that are not pushed, ignored files that would be lost, a running thread or a pin always stays.`,
         group: msg`Cleanup`
+      },
+      {
+        field: 'worktreeSettledDays',
+        title: msg`Days after settling`,
+        description: msg`Counted from the last thread settled in the worktree; restoring a thread stops the count. 0 removes it at once. Checked at launch and every hour. A thread you continue later gets its worktree again.`,
+        group: msg`Cleanup`,
+        dependsOn: (settings) => settings.worktreeWhenSettled === 'remove'
       }
     ],
     component: 'worktrees',

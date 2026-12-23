@@ -252,11 +252,8 @@ const BranchMenuItems = ({
   const handleRemove = () => {
     if (!worktree) return
     const owner = useWorkspace.getState().threads.find((thread) => thread.worktree?.path === worktree.path)
-    const { branch } = worktree
-    const path = worktreeTarget(worktree) ?? worktree.path
-    openWorktreeDialog(
-      owner ? { kind: 'delete', threadId: owner.id } : { kind: 'deleteUnused', project, entry: { path, branch } }
-    )
+    const entry = { path: worktreeTarget(worktree) ?? worktree.path, branch: worktree.branch }
+    openWorktreeDialog(owner ? { kind: 'delete', threadId: owner.id } : { kind: 'deleteUnused', project, entry })
   }
 
   const isLocal = project.environmentId === undefined

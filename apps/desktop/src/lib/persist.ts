@@ -61,6 +61,7 @@ import type {
   ProjectId,
   PromptImage,
   QueuedPrompt,
+  RemovedWorktree,
   ScheduleLink,
   SubThread,
   SyncConflict,
@@ -75,7 +76,7 @@ import type {
   UserItem
 } from '@/features/workspace/types'
 import { assignMissingColors, cleanInitials } from '@/features/workspace/utils'
-import { migrateWorktreeSettings } from '@/features/worktrees/migrate'
+import { migrateSettledRule, migrateWorktreeSettings } from '@/features/worktrees/migrate'
 import { CLI_SOURCES, ipc } from './ipc'
 import type { AgentKind, PendingStart, PrState, SubagentStatus } from './ipc'
 import { isRecord, numberOr, oneOf, parseEditFields, parseList, parseTurn, stringOr } from './parse'
@@ -199,6 +200,11 @@ const parseProject = (raw: unknown): Project | null => {
       raw.worktreeSetup.trim() !== '' && { worktreeSetup: raw.worktreeSetup })
   }
 }
+
+const parseRemovedWorktree = (raw: unknown): { removedWorktree?: RemovedWorktree } =>
+  isRecord(raw) && typeof raw.base === 'string' && typeof raw.branch === 'string'
+    ? { removedWorktree: { base: raw.base, branch: raw.branch } }
+    : {}
 
 const parseWorktree = (raw: unknown): { worktree?: ThreadWorktree } => {
   if (!isRecord(raw) || typeof raw.base !== 'string' || typeof raw.branch !== 'string') return {}
@@ -406,7 +412,7 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     choice: parseChoice(raw.choice),
     extraDirs: parseList(raw.extraDirs, (dir) => (typeof dir === 'string' && isGrantableDir(dir, home) ? dir : null)),
     ...(typeof raw.cwd === 'string' && raw.cwd.startsWith('/') ? { cwd: raw.cwd } : {}),
-    ...parseWorktree(raw.worktree),
+    ...(isRecord(raw.worktree) ? parseWorktree(raw.worktree) : parseRemovedWorktree(raw.removedWorktree)),
     ...(typeof raw.runsOn === 'string' && { runsOn: raw.runsOn }),
     ...parseComputeThreads(raw.computeThreads),
     ...parseScheduleLink(raw.schedule),
@@ -683,7 +689,9 @@ const parseState = (stored: unknown, home: string | null): Parsed => {
     kind: 'loaded',
     state: {
       version: STATE_VERSION,
-      settings: parseSettings(migrateFallbackChain(migrateWorktreeSettings(raw.settings, version), version)),
+      settings: parseSettings(
+        migrateFallbackChain(migrateSettledRule(migrateWorktreeSettings(raw.settings, version)), version)
+      ),
       savedPrompts: isRecord(raw.settings) ? raw.settings.savedPrompts : undefined,
       workspace: parseWorkspace(isRecord(raw.workspace) ? raw.workspace : {}, version, home),
       layout: parseLayout(raw.layout),

@@ -97,7 +97,12 @@ import { snoozeThread, titleFromPrompt } from '@/features/workspace/utils'
 import { removalOf } from '@/features/worktrees/removal'
 import { runningSharer } from '@/features/worktrees/targets'
 import type { WorkspaceChoice } from '@/features/worktrees/types'
-import { createThreadWorktree, deleteWorktreeOfDeletedThread, newThreadWorktree } from '@/features/worktrees/utils'
+import {
+  createThreadWorktree,
+  deleteWorktreeOfDeletedThread,
+  newThreadWorktree,
+  restoreWorktree
+} from '@/features/worktrees/utils'
 import { useNow as useTickingNow } from '@/hooks/use-now'
 import { i18n } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
@@ -702,7 +707,11 @@ const resolveCwd = async (asked: Thread) => {
   if (thread.projectId !== null) {
     const project = useWorkspace.getState().projects.find((candidate) => candidate.id === thread.projectId)
     if (!project) throw new Error(t`This thread’s project was removed.`)
-    return thread.worktree ? createThreadWorktree(thread, project) : project.path
+    if (thread.worktree) return createThreadWorktree(thread, project)
+    if (!thread.removedWorktree) return project.path
+    const { path, notice } = await restoreWorktree(thread.id, project, thread.removedWorktree)
+    appendNotice(thread.id, notice, 'info')
+    return path
   }
   // Always asked for, so a scratch folder deleted on disk comes back.
   const scratchPath = await ipc.scratchDir(scratchOwnerId(thread))
@@ -1581,6 +1590,7 @@ export const forkThread = async (threadId: string, fromItemId: string | null) =>
     useWorkspace.getState().addThread({
       ...source,
       worktree,
+      removedWorktree: undefined,
       cwd: folder,
       id: forkId,
       scratchPath: source.projectId === null ? cwd : null,

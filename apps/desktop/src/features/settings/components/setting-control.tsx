@@ -57,8 +57,10 @@ import {
   TOOL_CALL_OPTIONS,
   USAGE_DISPLAY_OPTIONS,
   WORKTREE_INACTIVE_DAYS,
+  WORKTREE_SETTLED_DAYS,
   WORKTREE_SETTLED_OPTIONS
 } from '../constants'
+import { clampWorktreeDays } from '../options'
 import { useSettings } from '../store'
 import type { Settings, SettingsField } from '../types'
 import {
@@ -258,6 +260,27 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
             className='h-7 w-16 font-mono tabular-nums md:text-[13px]'
           />
           <Plural value={settings.worktreeInactiveDays} one='day' other='days' />
+        </div>
+      )
+    case 'worktreeSettledDays':
+      return (
+        <div className='flex items-center gap-2 text-[13px] text-muted-foreground'>
+          <Input
+            id={id}
+            aria-describedby={describedBy}
+            type='number'
+            inputMode='numeric'
+            min={WORKTREE_SETTLED_DAYS.min}
+            max={WORKTREE_SETTLED_DAYS.max}
+            step={1}
+            value={settings.worktreeSettledDays}
+            onChange={(event) => {
+              const days = event.target.valueAsNumber
+              if (Number.isFinite(days)) settings.update({ worktreeSettledDays: clampWorktreeDays(days) })
+            }}
+            className='h-7 w-16 font-mono tabular-nums md:text-[13px]'
+          />
+          <Plural value={settings.worktreeSettledDays} one='day' other='days' />
         </div>
       )
     case 'subThreadsMax':

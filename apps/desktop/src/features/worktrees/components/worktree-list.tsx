@@ -26,7 +26,7 @@ import { isClean, isUnreadable, listWorktrees } from '../listing'
 import { removeSettledWorktrees, toastRemoved } from '../settled'
 import { useWorktreeDialog } from '../store'
 import { isDone, isSettledTarget, threadsOn } from '../targets'
-import { ignoredLabel, uncommittedLabel } from '../utils'
+import { ignoredLabel, isProtected, uncommittedLabel } from '../utils'
 
 export const WorktreeList = () => {
   const { t } = useLingui()
@@ -51,7 +51,7 @@ export const WorktreeList = () => {
   const removable = useMemo(
     () =>
       (listed ?? [])
-        .filter(({ entry }) => isClean(entry) && isSettledTarget(threads, entry.path))
+        .filter(({ entry }) => isClean(entry) && isSettledTarget(threads, entry.path) && !isProtected(entry.path))
         .map(({ entry }) => entry.path),
     [listed, threads]
   )
@@ -103,7 +103,7 @@ export const WorktreeList = () => {
             <AlertDialogDescription>
               <Trans>
                 Only worktrees without uncommitted changes, commits that are not pushed or ignored files that would be
-                lost are removed. Branches are kept. The threads stay and work in the project folder from now on, and
+                lost are removed. Branches are kept. The threads stay, and one you continue gets its worktree again, but
                 their files can no longer be rolled back.
               </Trans>
             </AlertDialogDescription>

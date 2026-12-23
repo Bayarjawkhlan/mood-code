@@ -1,6 +1,7 @@
 import '@/lib/page-stub'
 import { i18n } from '@lingui/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useRail } from '@/features/sidebar/store'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, Thread } from '@/features/workspace/types'
 import type { WorktreeCleanup } from '@/lib/ipc'
@@ -10,7 +11,7 @@ import { removeSettledWorktrees, watchSettledWorktrees } from './settled'
 const { cleanup, toast, settings } = vi.hoisted(() => ({
   cleanup: vi.fn<(root: string, path: string, rule: string) => Promise<WorktreeCleanup>>(),
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() }),
-  settings: { worktreeWhenSettled: 'ask' }
+  settings: { worktreeWhenSettled: 'ask', worktreeSettledDays: 0 }
 }))
 
 vi.mock('sonner', () => ({ toast }))
@@ -38,6 +39,7 @@ const thread = (id: string, projectId: string, extra: Partial<Thread> = {}) =>
     turnStartedAt: null,
     settledAt: 1,
     archivedAt: null,
+    pinnedAt: null,
     worktree: { base: 'main', branch: id, root: `/w/${id}`, path: `/w/${id}` },
     ...extra
   }) as unknown as Thread
@@ -58,6 +60,8 @@ i18n.loadAndActivate({ locale: 'en', messages: {} })
 
 beforeEach(() => {
   settings.worktreeWhenSettled = 'ask'
+  settings.worktreeSettledDays = 0
+  useRail.setState({ pinnedWorktrees: [] })
   cleanup.mockReset().mockResolvedValue(REMOVED)
 })
 
@@ -165,6 +169,24 @@ describe('watchSettledWorktrees', () => {
     stop()
     expect(toast.mock.calls.map(([, options]) => options.id)).toEqual(['worktree-settled:/w/new'])
     expect(cleanup).not.toHaveBeenCalled()
+  })
+
+  it('leaves the worktree to the hourly cleanup when it waits some days, and a pinned one alone', async () => {
+    load([thread('new', 'p', { settledAt: null }), thread('pinned', 'q', { settledAt: null })])
+    useRail.getState().pinWorktree('q', { base: 'main', branch: 'pinned', root: '/w/pinned', path: '/w/pinned' })
+    settings.worktreeWhenSettled = 'remove'
+    settings.worktreeSettledDays = 14
+    const stop = watchSettledWorktrees()
+    patch('new', { settledAt: 2 })
+    settings.worktreeSettledDays = 0
+    patch('pinned', { settledAt: 2 })
+    settings.worktreeWhenSettled = 'ask'
+    patch('pinned', { settledAt: null })
+    patch('pinned', { settledAt: 3 })
+    await flush()
+    stop()
+    expect(cleanup).not.toHaveBeenCalled()
+    expect(toast).not.toHaveBeenCalled()
   })
 
   it('removes only the newly settled worktree when set to remove', async () => {

@@ -6,7 +6,7 @@ import type { Thread } from '@/features/workspace/types'
 import { settleThread } from '@/features/workspace/utils'
 import { useWorktreeDialog } from './store'
 import { isSettledTarget, settledTargets, threadsOn } from './targets'
-import { cleanUpWorktree, keptReason, localProjectOf } from './utils'
+import { cleanUpWorktree, isProtected, keptReason, localProjectOf } from './utils'
 
 type Settled = ReadonlyMap<string, Thread>
 type Kept = Parameters<typeof keptReason>[0]
@@ -20,7 +20,7 @@ export const removeSettledWorktrees = async (targets: ReadonlyArray<string>) => 
   const removed: Array<string> = []
   const kept = new Map<string, Kept>()
   const failures: Array<string> = []
-  const isReady = (target: string) => isSettledTarget(useWorkspace.getState().threads, target)
+  const isReady = (target: string) => isSettledTarget(useWorkspace.getState().threads, target) && !isProtected(target)
   for (const target of targets) {
     const [owner] = threadsOn(useWorkspace.getState().threads, target)
     const project = owner ? localProjectOf(owner) : null
@@ -118,15 +118,19 @@ export const watchSettledWorktrees = () => {
     const fresh = new Map([...settled].filter(([target]) => !known.has(target)))
     for (const target of known.keys()) if (!settled.has(target)) toast.dismiss(toastId(target))
     known = settled
-    if (fresh.size === 0 || isSettlingQuietly) return
-    switch (useSettings.getState().worktreeWhenSettled) {
+    if (isSettlingQuietly) return
+    for (const target of fresh.keys()) if (isProtected(target)) fresh.delete(target)
+    if (fresh.size === 0) return
+    const { worktreeWhenSettled, worktreeSettledDays } = useSettings.getState()
+    switch (worktreeWhenSettled) {
       case 'keep':
         return
       case 'ask':
         askAbout(fresh)
         return
       case 'remove':
-        void removeFresh(fresh)
+        // Any other number of days is up to the hourly cleanup.
+        if (worktreeSettledDays === 0) void removeFresh(fresh)
     }
   })
 }

@@ -379,9 +379,13 @@ msgstr "{baseUrl} · Ollama {version}"
 msgid "{botName} · {when}"
 msgstr "{botName} · {when}"
 
-#: src/features/bots/components/bot-trigger-cards.tsx:55
+#: src/features/bots/components/bot-trigger-cards.tsx:57
 msgid "{botName} · Paused"
 msgstr "{botName} · Paused"
+
+#: src/features/bots/components/bot-trigger-cards.tsx:55
+msgid "{botName} · Waits for your approval"
+msgstr "{botName} · Waits for your approval"
 
 #: src/features/bots/components/trigger-editor.tsx:283
 msgid "{botName}’s chat"
@@ -3147,7 +3151,7 @@ msgstr "All automations"
 msgid "all call {onlyScript}"
 msgstr "all call {onlyScript}"
 
-#: src/features/bots/components/template-gallery.tsx:212
+#: src/features/bots/components/template-gallery.tsx:207
 msgid "All categories"
 msgstr "All categories"
 
@@ -3197,7 +3201,7 @@ msgstr "All providers"
 msgid "All tabs"
 msgstr "All tabs"
 
-#: src/features/bots/components/template-gallery.tsx:160
+#: src/features/bots/components/template-gallery.tsx:155
 msgid "All templates"
 msgstr "All templates"
 
@@ -3934,11 +3938,11 @@ msgstr "Binary path"
 msgid "Bitbucket has no official command-line tool, so Mood Code cannot sign in to it yet."
 msgstr "Bitbucket has no official command-line tool, so Mood Code cannot sign in to it yet."
 
-#: src/features/bots/components/template-gallery.tsx:176
+#: src/features/bots/components/template-gallery.tsx:171
 msgid "Blank bot"
 msgstr "Blank bot"
 
-#: src/features/bots/components/template-gallery.tsx:266
+#: src/features/bots/components/template-gallery.tsx:261
 msgid "Blank bot named “{wanted}”"
 msgstr "Blank bot named “{wanted}”"
 
@@ -3991,8 +3995,8 @@ msgstr "Bot and automation"
 msgid "Bot from a link or file"
 msgstr "Bot from a link or file"
 
-#: src/features/bots/components/template-gallery.tsx:164
-#: src/features/bots/components/template-gallery.tsx:233
+#: src/features/bots/components/template-gallery.tsx:159
+#: src/features/bots/components/template-gallery.tsx:228
 #: src/features/user-plugins/labels.ts:23
 #: src/features/user-plugins/reference.ts:253
 msgid "Bot templates"
@@ -4297,7 +4301,7 @@ msgstr "Cannot move {name} into itself."
 msgid "Card text"
 msgstr "Card text"
 
-#: src/features/bots/components/template-gallery.tsx:206
+#: src/features/bots/components/template-gallery.tsx:201
 #: src/features/plugins/components/plugins-toolbar.tsx:54
 #: src/features/shortcuts/components/keybindings-section.tsx:163
 #: src/features/shortcuts/components/keybindings-section.tsx:195
@@ -4879,7 +4883,7 @@ msgstr "Click to edit"
 #: src/components/ui/dialog.tsx:122
 #: src/components/ui/sheet.tsx:80
 #: src/features/bots/components/dialog-frame.tsx:43
-#: src/features/bots/components/template-gallery.tsx:179
+#: src/features/bots/components/template-gallery.tsx:174
 #: src/features/bots/components/trigger-editor.tsx:202
 #: src/features/composer/components/dictation-notice.tsx:57
 #: src/features/composer/components/image-viewer.tsx:94
@@ -7027,10 +7031,14 @@ msgstr "Discarding loses the edits you made since the last save."
 msgid "Disconnected microphone"
 msgstr "Disconnected microphone"
 
-#: src/features/bots/components/suggestions.tsx:111
 #: src/features/language-server/components/language-server-notice.tsx:43
 #: src/features/threads/components/limit-notice.tsx:70
 #: src/features/threads/components/limit-notice.tsx:71
+msgid "Dismiss"
+msgstr "Dismiss"
+
+#: src/features/bots/components/suggestions.tsx:111
+msgctxt "suggestion"
 msgid "Dismiss"
 msgstr "Dismiss"
 
@@ -8284,7 +8292,7 @@ msgstr "From a folder…"
 msgid "From a Git link…"
 msgstr "From a Git link…"
 
-#: src/features/bots/components/template-gallery.tsx:172
+#: src/features/bots/components/template-gallery.tsx:167
 msgid "From a link or file"
 msgstr "From a link or file"
 
@@ -8301,7 +8309,7 @@ msgid "From Mood Code"
 msgstr "From Mood Code"
 
 #: src/features/bots/components/template-gallery.tsx:63
-#: src/features/bots/components/template-gallery.tsx:221
+#: src/features/bots/components/template-gallery.tsx:216
 #: src/features/schedules/components/gallery-page.tsx:110
 #: src/features/schedules/components/gallery-page.tsx:112
 msgid "From plugins"
@@ -11441,7 +11449,7 @@ msgid "Needs input"
 msgstr "Needs input"
 
 #: src/features/bots/components/template-detail.tsx:52
-#: src/features/bots/components/template-gallery.tsx:344
+#: src/features/bots/components/template-gallery.tsx:339
 msgid "Needs setup"
 msgstr "Needs setup"
 
@@ -12232,7 +12240,7 @@ msgstr "No system notification while the Mood Code window is focused."
 msgid "No tasks in ~/.claude/scheduled-tasks."
 msgstr "No tasks in ~/.claude/scheduled-tasks."
 
-#: src/features/bots/components/template-gallery.tsx:261
+#: src/features/bots/components/template-gallery.tsx:256
 msgid "No template matches “{wanted}”."
 msgstr "No template matches “{wanted}”."
 
@@ -13705,7 +13713,7 @@ msgstr "Pick a project or worktree"
 msgid "Pick a simulator or emulator to boot in its own window"
 msgstr "Pick a simulator or emulator to boot in its own window"
 
-#: src/features/bots/components/template-gallery.tsx:167
+#: src/features/bots/components/template-gallery.tsx:162
 msgid "Pick a template for a new bot, or start with a blank one."
 msgstr "Pick a template for a new bot, or start with a blank one."
 
@@ -16044,8 +16052,8 @@ msgstr "Search settings"
 msgid "Search skills"
 msgstr "Search skills"
 
-#: src/features/bots/components/template-gallery.tsx:193
-#: src/features/bots/components/template-gallery.tsx:194
+#: src/features/bots/components/template-gallery.tsx:188
+#: src/features/bots/components/template-gallery.tsx:189
 #: src/features/schedules/components/gallery-page.tsx:74
 #: src/features/schedules/components/gallery-page.tsx:75
 msgid "Search templates"

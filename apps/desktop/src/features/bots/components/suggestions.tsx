@@ -108,7 +108,7 @@ const SuggestionRow = ({ bot, suggestion }: { bot: Bot; suggestion: Suggestion }
           aria-label={t`Dismiss ${title}`}
           onClick={() => dismissSuggestion(bot.id, suggestion.id)}
         >
-          <Trans>Dismiss</Trans>
+          <Trans context='suggestion'>Dismiss</Trans>
         </Button>
         <Button
           size='xs'

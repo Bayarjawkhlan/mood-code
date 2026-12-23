@@ -1,5 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useId, useRef, useState } from 'react'
 import type { KeyboardEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
@@ -64,12 +64,6 @@ export const TemplateGallery = ({ onClose }: { onClose: () => void }) => {
   ]
   const selected = shown.find((entry) => entry.id === lastId) ?? shown[0] ?? null
   const rowId = (entry: Entry) => `${listId}-${entry.id}`
-
-  useEffect(() => {
-    if (selected) document.getElementById(rowId(selected))?.scrollIntoView({ block: 'nearest' })
-    // Only on opening: later the row the user picked is already in view.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
 
   const isNarrow = () => (contentRef.current?.clientWidth ?? TWO_COLUMNS_PX) < TWO_COLUMNS_PX
 
@@ -141,6 +135,7 @@ export const TemplateGallery = ({ onClose }: { onClose: () => void }) => {
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           searchRef.current?.focus()
+          if (selected) document.getElementById(rowId(selected))?.scrollIntoView({ block: 'nearest' })
         }}
         onEscapeKeyDown={(event) => {
           if (isDetailOpen && isNarrow()) {

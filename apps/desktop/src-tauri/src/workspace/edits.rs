@@ -60,6 +60,8 @@ pub enum Refusal {
     Outside,
     HardLink,
     Git,
+    // Part of an installed package, which the next install would put back.
+    Package,
     TooLarge,
     Binary,
     Encoding,
@@ -254,6 +256,11 @@ pub fn is_writable(path: &Path) -> bool {
 pub fn is_in_git(path: &Path) -> bool {
     path.components()
         .any(|part| matches!(part, Component::Normal(name) if name.eq_ignore_ascii_case(".git")))
+}
+
+pub fn is_in_package(path: &Path) -> bool {
+    path.components()
+        .any(|part| matches!(part, Component::Normal(name) if name == "node_modules"))
 }
 
 #[cfg(unix)]

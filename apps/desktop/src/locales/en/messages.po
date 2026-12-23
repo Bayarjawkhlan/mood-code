@@ -7386,12 +7386,12 @@ msgstr "Could not attach the image: {reason}"
 msgid "Could not attach: {reason}"
 msgstr "Could not attach: {reason}"
 
-#: src/features/search/constants.ts:55
+#: src/features/search/constants.ts:56
 #: src/features/worktrees/components/worktree-list.tsx:198
 msgid "Could not be read"
 msgstr "Could not be read"
 
-#: src/features/search/constants.ts:46
+#: src/features/search/constants.ts:47
 msgid "Could not be written"
 msgstr "Could not be written"
 
@@ -11246,7 +11246,7 @@ msgstr "Has not looked around yet"
 msgid "Has notes"
 msgstr "Has notes"
 
-#: src/features/search/constants.ts:45
+#: src/features/search/constants.ts:46
 msgid "Has unsaved text in the editor"
 msgstr "Has unsaved text in the editor"
 
@@ -13227,8 +13227,8 @@ msgstr "Language: {current}"
 msgid "Languages"
 msgstr "Languages"
 
-#: src/features/search/constants.ts:38
-#: src/features/search/constants.ts:50
+#: src/features/search/constants.ts:39
+#: src/features/search/constants.ts:51
 msgid "Larger than 20 MB"
 msgstr "Larger than 20 MB"
 
@@ -13537,7 +13537,7 @@ msgstr "Linked from"
 msgid "Linked into"
 msgstr "Linked into"
 
-#: src/features/search/constants.ts:54
+#: src/features/search/constants.ts:55
 msgid "Links to folders outside the project"
 msgstr "Links to folders outside the project"
 
@@ -16055,7 +16055,7 @@ msgstr "Not a regular file: not shown in the editor"
 msgid "Not a remote terminal"
 msgstr "Not a remote terminal"
 
-#: src/features/search/constants.ts:39
+#: src/features/search/constants.ts:40
 msgid "Not a text file"
 msgstr "Not a text file"
 
@@ -16264,7 +16264,7 @@ msgstr "Not signed in. Open Settings to sign in."
 msgid "Not started"
 msgstr "Not started"
 
-#: src/features/search/constants.ts:51
+#: src/features/search/constants.ts:52
 msgid "Not text"
 msgstr "Not text"
 
@@ -17542,6 +17542,10 @@ msgstr "Parent thread “{title}” allowed {tool} once"
 #: src/features/orchestration/utils.ts:913
 msgid "Parent thread “{title}” denied {tool}"
 msgstr "Parent thread “{title}” denied {tool}"
+
+#: src/features/search/constants.ts:38
+msgid "Part of an installed package"
+msgstr "Part of an installed package"
 
 #: src/features/schedules/store.ts:182
 msgid "Part of it could not be read. Open it, check what starts it and save it."
@@ -21781,7 +21785,7 @@ msgstr "someone else"
 msgid "Someone else asked for it"
 msgstr "Someone else asked for it"
 
-#: src/features/search/constants.ts:44
+#: src/features/search/constants.ts:45
 msgid "Something else already has that name"
 msgstr "Something else already has that name"
 
@@ -22501,7 +22505,7 @@ msgstr "Stopped at the usage limit, which resets {when}"
 msgid "Stopped before it was finished"
 msgstr "Stopped before it was finished"
 
-#: src/features/search/constants.ts:42
+#: src/features/search/constants.ts:43
 msgid "Stopped before its turn"
 msgstr "Stopped before its turn"
 
@@ -23269,7 +23273,7 @@ msgstr "The branch is kept."
 msgid "The button should be on the left, and the tests are missing."
 msgstr "The button should be on the left, and the tests are missing."
 
-#: src/features/search/constants.ts:43
+#: src/features/search/constants.ts:44
 msgid "The change no longer fits"
 msgstr "The change no longer fits"
 
@@ -23804,8 +23808,8 @@ msgstr "The page gets the theme as CSS variables: `--background`, `--foreground`
 msgid "The page works in a dark and a light theme, and 260 pixels wide."
 msgstr "The page works in a dark and a light theme, and 260 pixels wide."
 
-#: src/features/search/constants.ts:41
-#: src/features/search/constants.ts:53
+#: src/features/search/constants.ts:42
+#: src/features/search/constants.ts:54
 msgid "The pattern takes too long here"
 msgstr "The pattern takes too long here"
 
@@ -25300,8 +25304,8 @@ msgstr "Unknown model"
 msgid "Unknown process"
 msgstr "Unknown process"
 
-#: src/features/search/constants.ts:40
-#: src/features/search/constants.ts:52
+#: src/features/search/constants.ts:41
+#: src/features/search/constants.ts:53
 msgid "Unknown text encoding"
 msgstr "Unknown text encoding"
 

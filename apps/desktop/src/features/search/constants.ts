@@ -35,6 +35,7 @@ export const REFUSAL_LABELS: Record<Refusal['type'], MessageDescriptor> = {
   outside: msg`Outside the project`,
   hardLink: msg`Also known by another name (hard link)`,
   git: msg`Git’s own file`,
+  package: msg`Part of an installed package`,
   tooLarge: msg`Larger than 20 MB`,
   binary: msg`Not a text file`,
   encoding: msg`Unknown text encoding`,

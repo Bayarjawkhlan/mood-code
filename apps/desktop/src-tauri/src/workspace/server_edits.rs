@@ -6,9 +6,10 @@ use serde::{Deserialize, Serialize};
 use crate::error::{AppResult, blocking};
 use crate::workspace::edits::{
     LeftFile, MAX_EDIT_BYTES, OpenText, Refusal, Splice, UnitEdit, canonical_root,
-    check_open_place, check_place, in_parallel, in_units, open_file, spliced, text_map,
+    check_open_place, check_place, in_parallel, in_units, is_in_package, open_file, spliced,
+    text_map,
 };
-use crate::workspace::file_ops::{FileOp, path_after, spot};
+use crate::workspace::file_ops::{FileOp, path_after, places_of, real_place, spot};
 use crate::workspace::fs::MovedPath;
 use crate::workspace::pattern::{Found, Position};
 use crate::workspace::places::{PlaceRange, byte_at, line_starts};
@@ -342,12 +343,19 @@ fn read(
     Ok((read_text(&real.0, MAX_EDIT_BYTES)?, real.1))
 }
 
+fn in_package(root: &Path, place: &Path) -> bool {
+    place.strip_prefix(root).is_ok_and(is_in_package)
+}
+
 fn prepared_file(
     root: &Path,
     file: &Edited,
     texts: &HashMap<String, String>,
     name: Option<&str>,
 ) -> Result<Option<(SearchFile, PreparedEdits)>, Refusal> {
+    if in_package(root, &file.place) {
+        return Err(Refusal::Package);
+    }
     let (now, refusal) = read(root, &file.path, texts)?;
     let text = now.text;
     let splices = all_splices(&text, file)?;
@@ -501,6 +509,17 @@ pub fn prepare(
             Err(reason) => prepared.refused.push(LeftFile { path, reason }),
         }
     }
+    let mut packaged: Vec<LeftFile> = prepared
+        .ops
+        .iter()
+        .flat_map(places_of)
+        .filter(|path| real_place(path).is_some_and(|place| in_package(&root, &place)))
+        .map(|path| LeftFile {
+            path: path.to_string_lossy().into_owned(),
+            reason: Refusal::Package,
+        })
+        .collect();
+    prepared.refused.append(&mut packaged);
     if let Err(refused) = crate::workspace::file_ops::plan_ops(&root, &prepared.ops, texts) {
         prepared.refused.extend(refused);
     }
@@ -932,5 +951,41 @@ mod tests {
         folder.undo(&report);
         assert_eq!(folder.read("a.ts"), "a");
         assert!(!folder.root().join("new").exists());
+    }
+
+    #[test]
+    fn an_installed_package_is_never_changed() {
+        let folder = Folder::new();
+        let own = folder.write("a.ts", "old");
+        let package = folder.write("web/node_modules/lib/index.d.ts", "old");
+        let change = vec![edit([0, 0, 0, 3], "new")];
+        let steps = json!([
+            { "type": "edit", "path": own, "edits": change },
+            { "type": "edit", "path": package, "edits": change }
+        ]);
+        let prepared = folder.prepare(steps, None);
+        assert_eq!(prepared.edits.len(), 1);
+        assert_eq!(prepared.files[1].locked, Some(Refusal::Package));
+        for step in [
+            json!({ "type": "rename", "from": own, "to": folder.at("node_modules/a.ts") }),
+            json!({ "type": "create", "path": folder.at("web/node_modules/lib/b.ts") }),
+            json!({ "type": "delete", "path": package }),
+        ] {
+            let prepared = folder.prepare(json!([step]), None);
+            assert_eq!(prepared.refused[0].reason, Refusal::Package, "{step}");
+        }
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_package_of_the_project_itself_can_change_through_its_link() {
+        let folder = Folder::new();
+        folder.write("packages/lib/index.ts", "old");
+        fs::create_dir(folder.root().join("node_modules")).unwrap();
+        let link = folder.root().join("node_modules/lib");
+        std::os::unix::fs::symlink(folder.root().join("packages/lib"), link).unwrap();
+        let path = folder.at("node_modules/lib/index.ts");
+        let steps = json!([{ "type": "edit", "path": path, "edits": [edit([0, 0, 0, 3], "new")] }]);
+        assert_eq!(folder.prepare(steps, None).edits.len(), 1);
     }
 }

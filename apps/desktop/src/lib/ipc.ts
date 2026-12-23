@@ -1576,6 +1576,7 @@ export type Refusal =
         | 'outside'
         | 'hardLink'
         | 'git'
+        | 'package'
         | 'tooLarge'
         | 'binary'
         | 'encoding'

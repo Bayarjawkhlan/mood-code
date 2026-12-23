@@ -197,28 +197,33 @@ pub fn place_of(op: &FileOp) -> &str {
     }
 }
 
-// Where an item is or would be, whatever links or case name it.
+// Where an item is or would be, without the links on the way to it.
+pub fn real_place(path: &Path) -> Option<PathBuf> {
+    let there = path.ancestors().skip(1).find(|folder| exists(folder))?;
+    let rest = path.strip_prefix(there).ok()?;
+    Some(there.canonicalize().ok()?.join(rest))
+}
+
+// One name for one place, for comparing only: this disk may not tell cases apart.
 pub fn spot(path: &Path) -> PathBuf {
-    let there = path.ancestors().skip(1).find(|folder| exists(folder));
-    let place = there.and_then(|there| {
-        let rest = path.strip_prefix(there).ok()?;
-        Some(there.canonicalize().ok()?.join(rest))
-    });
-    let place = place.unwrap_or_else(|| path.to_path_buf());
+    let place = real_place(path).unwrap_or_else(|| path.to_path_buf());
     PathBuf::from(place.to_string_lossy().to_lowercase())
 }
 
-fn spots(op: &FileOp) -> Vec<PathBuf> {
+pub fn places_of(op: &FileOp) -> Vec<&Path> {
     match op {
-        FileOp::Create { path, .. } | FileOp::Delete { path, .. } => vec![spot(Path::new(path))],
-        FileOp::Move { from, to } => vec![spot(Path::new(from)), spot(Path::new(to))],
+        FileOp::Create { path, .. } | FileOp::Delete { path, .. } => vec![Path::new(path)],
+        FileOp::Move { from, to } => vec![Path::new(from), Path::new(to)],
     }
 }
 
 // Each step is checked against the disk of before the change. That only holds while none is about a place another one
 // makes, moves or deletes.
 fn depending(ops: &[FileOp]) -> Vec<LeftFile> {
-    let places: Vec<Vec<PathBuf>> = ops.iter().map(spots).collect();
+    let places: Vec<Vec<PathBuf>> = ops
+        .iter()
+        .map(|op| places_of(op).into_iter().map(spot).collect())
+        .collect();
     let mut owners: HashMap<&Path, usize> = HashMap::new();
     let mut depends = vec![false; ops.len()];
     for (at, own) in places.iter().enumerate() {

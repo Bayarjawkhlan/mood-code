@@ -5,7 +5,6 @@ import { useSettings } from '@/features/settings/store'
 
 type Span = { from: number; to: number }
 
-// The tag name the cursor is in and the same name at the other end of the element.
 type Link = { own: Span; other: Span }
 
 type SyntaxNode = ReturnType<typeof syntaxTree>['topNode']

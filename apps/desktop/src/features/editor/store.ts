@@ -4,7 +4,7 @@ import { useSettings } from '@/features/settings/store'
 import type { DropSide } from '@/lib/drop-zones'
 import type { MovedPath } from '@/lib/ipc'
 import type { Bookmark } from './bookmark-places'
-import { MAX_CLOSED_TABS, MAX_EDITOR_GROUPS, MAX_RECENT_FILES } from './constants'
+import { MAX_BOOKMARKED_FILES, MAX_CLOSED_TABS, MAX_EDITOR_GROUPS, MAX_RECENT_FILES } from './constants'
 import { asKept, asUnpinned, isPreview, movedId, placed, withPin } from './tabs'
 import type {
   CloseRequest,
@@ -40,7 +40,6 @@ type EditorStore = {
   // Most recently closed last, for reopening.
   closed: Array<ClosedTab>
   recent: Array<string>
-  // By path, for closed files too.
   bookmarks: Record<string, ReadonlyArray<Bookmark>>
   bookmarksOpen: boolean
   quickOpen: boolean
@@ -69,6 +68,7 @@ type EditorStore = {
   setLanguage: (id: string, language: string | null) => void
   setIndent: (id: string, indent: string | null) => void
   setBookmarks: (path: string, bookmarks: ReadonlyArray<Bookmark>) => void
+  dropBookmarks: (isGone: (path: string) => boolean) => void
   setBookmarksOpen: (bookmarksOpen: boolean) => void
   setClosing: (closing: CloseRequest | null) => void
   setQuickOpen: (open: boolean, query?: string) => void
@@ -395,8 +395,15 @@ export const useEditor = create<EditorStore>()((set, get) => ({
     set((state) => {
       if ((state.bookmarks[path] ?? NO_BOOKMARKS) === bookmarks) return state
       const { [path]: _before, ...others } = state.bookmarks
-      return { bookmarks: bookmarks.length === 0 ? others : { ...others, [path]: bookmarks } }
+      if (bookmarks.length === 0) return { bookmarks: others }
+      // The file changed last stands last, so the ones left alone longest go first.
+      const kept = Object.entries(others).slice(1 - MAX_BOOKMARKED_FILES)
+      return { bookmarks: { ...Object.fromEntries(kept), [path]: bookmarks } }
     }),
+  dropBookmarks: (isGone) =>
+    set((state) => ({
+      bookmarks: Object.fromEntries(Object.entries(state.bookmarks).filter(([path]) => !isGone(path)))
+    })),
   setBookmarksOpen: (bookmarksOpen) => set({ bookmarksOpen }),
   setClosing: (closing) => set({ closing }),
   setQuickOpen: (quickOpen, quickOpenQuery = '') => set({ quickOpen, quickOpenQuery }),

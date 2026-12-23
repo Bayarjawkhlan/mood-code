@@ -3002,6 +3002,7 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "croner",
+ "encoding_rs",
  "flate2",
  "fontdb",
  "futures-util",

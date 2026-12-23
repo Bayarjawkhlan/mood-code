@@ -6,7 +6,7 @@ const file = (path: string) => ({ kind: 'file', id: path, path, name: 'x' })
 
 describe('parseSession', () => {
   it('reads nothing from a damaged file', () => {
-    const empty = { key: null, isOpen: false, focused: 0, groups: [], closed: [] }
+    const empty = { key: null, isOpen: false, focused: 0, groups: [], closed: [], encodings: {}, languages: {} }
     for (const raw of [null, 'x', 4, [], { groups: 'x', closed: {} }, { groups: [null, {}, { tabs: [{}] }] }]) {
       expect(parseSession(raw)).toEqual(empty)
     }

@@ -162,6 +162,18 @@ pub async fn read_file(path: String) -> AppResult<FileRead> {
 }
 
 #[tauri::command]
+pub async fn read_file_as(path: String, encoding: String) -> AppResult<FileRead> {
+    blocking(move || {
+        file_read(text::read_text_as(
+            Path::new(&path),
+            MAX_FILE_BYTES,
+            &encoding,
+        ))
+    })
+    .await
+}
+
+#[tauri::command]
 pub async fn write_file(
     path: String,
     text: String,

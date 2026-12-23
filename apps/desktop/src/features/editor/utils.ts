@@ -21,6 +21,8 @@ import { isIdeWindow } from '@/lib/window'
 import { formatTab, saveTab } from './buffers'
 import { closeTarget } from './close-target'
 import { MAX_EDITOR_GROUPS } from './constants'
+import { useStatus } from './status'
+import type { StatusMenu } from './status'
 import { groupOf, newGroupId, useEditor } from './store'
 import type { CloseRequest, EditorTab, TabRef } from './types'
 
@@ -247,6 +249,17 @@ const tabCommand = (
   run: withActiveTab(action)
 })
 
+const statusCommand = (menu: StatusMenu, title: MessageDescriptor): Command => ({
+  id: `editor.status.${menu}`,
+  title,
+  category: 'Editor',
+  defaultKeys: null,
+  when: 'editor',
+  run: withActiveTab((tab, { groupId }) => {
+    if (tab.kind === 'file') useStatus.getState().setOpen({ groupId, menu })
+  })
+})
+
 registerCommands([
   {
     id: 'editor.quickOpen',
@@ -324,6 +337,10 @@ registerCommands([
     when: 'editor',
     run: () => cycleTab(1)
   },
+  statusCommand('cursor', msg`Go to line`),
+  statusCommand('lineEnding', msg`Change line endings`),
+  statusCommand('encoding', msg`Change encoding`),
+  statusCommand('language', msg`Change language`),
   selectionCommand('editor.showCompletions', msg`Show completions`, 'Ctrl+Space', startCompletion),
   selectionCommand('editor.expandSelection', msg`Expand selection`, 'Meta+KeyI', selectParentSyntax),
   selectionCommand('editor.copyLineUp', msg`Copy line up`, 'Alt+Shift+ArrowUp', copyLineUp),

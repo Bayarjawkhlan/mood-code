@@ -212,9 +212,19 @@ const STYLE_OVERRIDES: Partial<Record<string, ReturnType<typeof styleTags>>> = {
 
 const restyled = new Map<string, LanguageSupport>()
 
+const languageFor = (path: string, name?: string) =>
+  name === undefined
+    ? LanguageDescription.matchFilename(languages, path.split('/').pop() ?? path)
+    : (languages.find((language) => language.name === name) ?? null)
+
+export const LANGUAGE_NAMES = languages.map((language) => language.name).toSorted((a, b) => a.localeCompare(b))
+
+// Null for plain text.
+export const languageNameOf = (path: string, chosen?: string) => languageFor(path, chosen)?.name ?? null
+
 // Grammars are separate chunks, so a language downloads the first time a file of that type opens.
-export const loadLanguage = async (path: string) => {
-  const description = LanguageDescription.matchFilename(languages, path.split('/').pop() ?? path)
+export const loadLanguage = async (path: string, name?: string) => {
+  const description = languageFor(path, name)
   if (!description) return null
   const support = await description.load()
   const override = STYLE_OVERRIDES[description.name]

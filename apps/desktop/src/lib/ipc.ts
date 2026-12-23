@@ -1943,6 +1943,8 @@ export const ipc = {
   listDir: (path: string) => invoke<Array<DirEntry>>('list_dir', { path }),
   listFiles: (root: string) => invoke<Array<string>>('list_files', { root }),
   readFile: (path: string) => invoke<FileRead>('read_file', { path }),
+  // `encoding` is a name of the web's encoding standard, or iso-8859-1 for real Latin-1.
+  readFileAs: (path: string, encoding: string) => invoke<FileRead>('read_file_as', { path, encoding }),
   writeFile: (path: string, text: string, format: TextFormat, expected: ExpectedFile) =>
     invoke<FileWrite>('write_file', { path, text, format, expected }),
   editorStateLoad: () => invoke<{ session: unknown; drafts: Array<EditorDraft> }>('editor_state_load'),

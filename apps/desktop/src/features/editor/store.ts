@@ -17,6 +17,9 @@ type EditorStore = {
   // Keyed by document (tab id), so the copies of a file in both groups share it.
   dirty: Record<string, boolean>
   diskChanges: Record<string, DiskChange>
+  // What the user chose instead of what the file says: an encoding opens it for reading only.
+  encodings: Record<string, string>
+  languages: Record<string, string>
   closing: CloseRequest | null
   // Most recently closed last, for reopening.
   closed: Array<EditorTab>
@@ -36,6 +39,8 @@ type EditorStore = {
   closeGroup: (groupId: string) => void
   setDirty: (id: string, isDirty: boolean) => void
   setDiskChange: (id: string, change: DiskChange | null) => void
+  setEncoding: (id: string, encoding: string | null) => void
+  setLanguage: (id: string, language: string | null) => void
   setClosing: (closing: CloseRequest | null) => void
   setQuickOpen: (open: boolean) => void
   setDiffView: (ref: TabRef, view: Partial<Pick<DiffTab, 'mode' | 'hideWhitespace'>>) => void
@@ -86,6 +91,11 @@ const retargeted = (tab: EditorTab, moves: ReadonlyArray<MovedPath>): EditorTab 
   return { ...tab, id: `diff:${path}`, path, name: baseName(path), relativePath: relative }
 }
 
+const withChoice = (choices: Record<string, string>, id: string, choice: string | null) => {
+  const { [id]: _before, ...others } = choices
+  return choice === null ? others : { ...others, [id]: choice }
+}
+
 const FIRST_GROUP = emptyGroup(newGroupId())
 
 export const useEditor = create<EditorStore>()((set, get) => ({
@@ -94,6 +104,8 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   activePath: null,
   dirty: {},
   diskChanges: {},
+  encodings: {},
+  languages: {},
   closing: null,
   closed: [],
   quickOpen: false,
@@ -167,7 +179,9 @@ export const useEditor = create<EditorStore>()((set, get) => ({
         Object.fromEntries(Object.entries(byId).filter(([id]) => open.has(id)))
       const dirty = openOnly(state.dirty)
       const diskChanges = openOnly(state.diskChanges)
-      return { ...settle(groups, state.focusedGroupId), dirty, diskChanges, closed }
+      const encodings = openOnly(state.encodings)
+      const languages = openOnly(state.languages)
+      return { ...settle(groups, state.focusedGroupId), dirty, diskChanges, encodings, languages, closed }
     }),
   retargetTabs: (moves) =>
     set((state) => {
@@ -186,8 +200,10 @@ export const useEditor = create<EditorStore>()((set, get) => ({
         )
       const dirty = withNewIds(state.dirty)
       const diskChanges = withNewIds(state.diskChanges)
+      const encodings = withNewIds(state.encodings)
+      const languages = withNewIds(state.languages)
       const closed = state.closed.map((tab) => retargeted(tab, moves))
-      return { ...settle(groups, state.focusedGroupId), dirty, diskChanges, closed }
+      return { ...settle(groups, state.focusedGroupId), dirty, diskChanges, encodings, languages, closed }
     }),
   transferTab: (from, to, mode) =>
     set((state) => {
@@ -238,6 +254,8 @@ export const useEditor = create<EditorStore>()((set, get) => ({
       const isSame = before !== undefined && JSON.stringify(before) === JSON.stringify(change)
       return isSame ? state : { diskChanges: { ...others, [id]: change } }
     }),
+  setEncoding: (id, encoding) => set((state) => ({ encodings: withChoice(state.encodings, id, encoding) })),
+  setLanguage: (id, language) => set((state) => ({ languages: withChoice(state.languages, id, language) })),
   setClosing: (closing) => set({ closing }),
   setQuickOpen: (quickOpen) => set({ quickOpen }),
   setDiffView: (ref, view) =>

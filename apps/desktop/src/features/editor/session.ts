@@ -24,6 +24,8 @@ type Session = {
   focused: number
   groups: Array<SavedGroup>
   closed: Array<EditorTab>
+  encodings: Record<string, string>
+  languages: Record<string, string>
 }
 
 const parseTab = (raw: unknown): EditorTab | null => {
@@ -76,6 +78,11 @@ const parseGroup = (raw: unknown): SavedGroup | null => {
   return { tabs, activeId: tabs.some((tab) => tab.id === active) ? active : (tabs[0]?.id ?? null), positions }
 }
 
+const parseChoices = (raw: unknown): Record<string, string> =>
+  isRecord(raw)
+    ? Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
+    : {}
+
 export const parseSession = (raw: unknown): Session => {
   const saved = isRecord(raw) ? raw : {}
   return {
@@ -83,12 +90,14 @@ export const parseSession = (raw: unknown): Session => {
     isOpen: saved.isOpen === true,
     focused: numberOr(saved.focused, 0),
     groups: parseList(saved.groups, parseGroup).slice(0, MAX_EDITOR_GROUPS),
-    closed: parseList(saved.closed, parseTab).slice(-MAX_CLOSED_TABS)
+    closed: parseList(saved.closed, parseTab).slice(-MAX_CLOSED_TABS),
+    encodings: parseChoices(saved.encodings),
+    languages: parseChoices(saved.languages)
   }
 }
 
 const currentSession = (isOpen: boolean): Session => {
-  const { groups, focusedGroupId, closed } = useEditor.getState()
+  const { groups, focusedGroupId, closed, encodings, languages } = useEditor.getState()
   return {
     key: ideWindowKey,
     isOpen,
@@ -106,7 +115,9 @@ const currentSession = (isOpen: boolean): Session => {
         })
       )
     })),
-    closed
+    closed,
+    encodings,
+    languages
   }
 }
 
@@ -226,8 +237,8 @@ const watch = () => {
   onEdit(noteEdit)
   onMove(noteSession)
   useEditor.subscribe((state, previous) => {
-    if (state.groups === previous.groups && state.focusedGroupId === previous.focusedGroupId) return
     noteSession()
+    if (state.groups === previous.groups) return
     const open = new Set(state.groups.flatMap((group) => group.tabs.map((tab) => tab.id)))
     for (const docId of [...kept, ...waiting.keys()]) if (!open.has(docId)) dropDraft(docId)
   })
@@ -245,6 +256,7 @@ export const restoreEditor = async () => {
     return { session: null, drafts: [] }
   })
   const saved = parseSession(session)
+  useEditor.setState({ closed: saved.closed, encodings: saved.encodings, languages: saved.languages })
   const ids = saved.groups.map(() => newGroupId())
   const open = new Set(saved.groups.flatMap((group) => group.tabs.map((tab) => tab.id)))
   const focusedGroupId = ids[saved.focused] ?? ids[0]
@@ -256,13 +268,11 @@ export const restoreEditor = async () => {
     }))
     const focused = groups.find((group) => group.id === focusedGroupId)
     const activePath = focused?.tabs.find((tab) => tab.id === focused.activeId)?.path ?? null
-    useEditor.setState({ groups, focusedGroupId, activePath, closed: saved.closed })
+    useEditor.setState({ groups, focusedGroupId, activePath })
     saved.groups.forEach((group, index) => {
       for (const [tabId, position] of Object.entries(group.positions))
         restorePosition(ids[index] ?? '', tabId, position)
     })
-  } else {
-    useEditor.setState({ closed: saved.closed })
   }
   for (const draft of drafts) {
     kept.add(draft.id)

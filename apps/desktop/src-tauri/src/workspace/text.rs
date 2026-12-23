@@ -121,6 +121,10 @@ pub fn version_of(bytes: &[u8]) -> String {
 }
 
 pub fn read_text(path: &Path, limit: u64) -> Result<TextFile, Unreadable> {
+    TextFile::from_bytes(&read_bytes(path, limit)?)
+}
+
+fn read_bytes(path: &Path, limit: u64) -> Result<Vec<u8>, Unreadable> {
     let metadata = std::fs::metadata(path)?;
     // A pipe or a device reports no size and then never stops giving bytes.
     if !metadata.is_file() {
@@ -130,7 +134,31 @@ pub fn read_text(path: &Path, limit: u64) -> Result<TextFile, Unreadable> {
     if size > limit {
         return Err(Unreadable::TooLarge { size });
     }
-    TextFile::from_bytes(&std::fs::read(path)?)
+    Ok(std::fs::read(path)?)
+}
+
+// For reading only: nothing here can write these encodings back. A character that does not fit shows as a mark.
+pub fn read_text_as(path: &Path, limit: u64, encoding: &str) -> Result<TextFile, Unreadable> {
+    let bytes = read_bytes(path, limit)?;
+    let text = if encoding.eq_ignore_ascii_case("iso-8859-1") {
+        // The web's tables take Latin-1 for Windows-1252, which differs in 0x80 to 0x9F.
+        bytes.iter().map(|byte| char::from(*byte)).collect()
+    } else {
+        encoding_rs::Encoding::for_label(encoding.as_bytes())
+            .ok_or(Unreadable::UnknownEncoding)?
+            .decode_with_bom_removal(&bytes)
+            .0
+            .into_owned()
+    };
+    let (text, line_ending) = normalized(text);
+    Ok(TextFile {
+        text,
+        format: Format {
+            encoding: Encoding::Utf8,
+            line_ending,
+        },
+        version: version_of(&bytes),
+    })
 }
 
 // In a mixed file the lines that did not change keep the ending they have on disk, found with a line diff against the
@@ -717,6 +745,26 @@ mod tests {
         assert!(matches!(
             read_text(&dir.0.join("gone"), 10),
             Err(Unreadable::Io(error)) if error.kind() == ErrorKind::NotFound
+        ));
+    }
+
+    #[test]
+    fn other_encodings_read_when_named() {
+        let dir = TempDir::new("named");
+        let read = |bytes: &[u8], encoding: &str| {
+            read_text_as(&dir.file("file", bytes), LIMIT, encoding).map(|file| file.text)
+        };
+        assert_eq!(
+            read(b"\x93\xfa\x96\x7b\x8c\xea\r\n", "shift_jis").unwrap(),
+            "日本語\n"
+        );
+        assert_eq!(read(b"caf\xe9 \x80", "iso-8859-1").unwrap(), "café \u{80}");
+        assert_eq!(read(b"caf\xe9 \x80", "windows-1252").unwrap(), "café €");
+        assert_eq!(read(b"h\0i\0", "utf-16le").unwrap(), "hi");
+        assert_eq!(read(b"\xff\xfeh\0", "utf-16le").unwrap(), "h");
+        assert!(matches!(
+            read(b"x", "klingon"),
+            Err(Unreadable::UnknownEncoding)
         ));
     }
 

@@ -20,9 +20,18 @@ const unreadableReason = (read: Exclude<FileRead, { type: 'text' }>) => {
   }
 }
 
+export class UnreadableFile extends Error {
+  readonly type: FileRead['type']
+
+  constructor(read: Exclude<FileRead, { type: 'text' }>) {
+    super(unreadableReason(read))
+    this.type = read.type
+  }
+}
+
 export const textOf = (read: FileRead): TextFile => {
   if (read.type === 'text') return read
-  throw new Error(unreadableReason(read))
+  throw new UnreadableFile(read)
 }
 
 const BOM = '\uFEFF'

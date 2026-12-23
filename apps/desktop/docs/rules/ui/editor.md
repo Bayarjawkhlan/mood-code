@@ -98,8 +98,8 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
   (`SERVERS` in its constants, narrowed by `languages`, so HTML and CSS files get different servers of one plugin).
   Settings a server needs come from Rust with its start and answer `workspace/configuration`. Hover, diagnostics,
   definition, completions and signature help (spec `desktop/0065`) are our own extensions; buffers report open, edit,
-  save and close there. Snippets of a server, of Emmet and of the user all go in through `insertSnippet` in
-  `features/snippets/session.ts`.
+  save and close there. The tab stops of server snippets,
+  Emmet and own snippets are in `features/snippets/session.ts`.
 - The way of a language server's change: `language-server/apply.ts`, `edits_prepare` in Rust, the Search tab's preview
   (`search/changes.ts`), `edits_apply` with its undo. The timer behind marks, hints, colors and the light bulb is in
   `language-server/asker.ts`; the question about imports is in `files/import-moves.ts`.

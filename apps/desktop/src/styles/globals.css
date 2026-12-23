@@ -143,10 +143,16 @@
 
 ::highlight(thread-find) {
   background-color: color-mix(in srgb, var(--warn) 30%, transparent);
+  color: var(--foreground);
 }
 
 ::highlight(thread-find-current) {
-  background-color: color-mix(in srgb, var(--warn) 62%, transparent);
+  background-color: var(--warn);
+  color: var(--background);
+}
+
+[data-find-marked] {
+  @apply select-text;
 }
 
 [data-find-id][data-flash='true'],

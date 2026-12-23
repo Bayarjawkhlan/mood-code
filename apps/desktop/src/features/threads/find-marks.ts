@@ -14,9 +14,10 @@ const BLOCKS = 'p, li, td, th, dt, dd, pre, div, section, h1, h2, h3, h4, h5, h6
 // WebKit before Safari 17.2 has no highlights: the row still flashes there.
 const highlights = () => (typeof CSS !== 'undefined' && 'highlights' in CSS ? CSS.highlights : null)
 
-export const clearMarks = () => {
+const clearMarks = () => {
   highlights()?.delete(MARKS)
   highlights()?.delete(CURRENT_MARK)
+  for (const row of document.querySelectorAll<HTMLElement>('[data-find-marked]')) delete row.dataset.findMarked
 }
 
 const isShown = (element: Element) => getComputedStyle(element).display !== 'contents'
@@ -159,6 +160,8 @@ export const jumpToTarget = ({ scroller, target, coveredTop }: JumpOptions) => {
   let flashed = false
 
   const mark = (row: HTMLElement) => {
+    // WebKit paints a highlight in text that cannot be selected on the next text that can.
+    row.dataset.findMarked = ''
     const { all, current } = rangesIn(row, target)
     const registry = highlights()
     if (registry) {

@@ -769,16 +769,14 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Changed settings** (spec `desktop/0092`): a dot marks a setting that differs from its default and resets it, with
   Undo. **Changed** at the top of the settings list shows only those, and Reset all… lists them first. General →
   Export settings… and Import settings… write and read a JSON file without accounts, paths, devices, custom themes, the
-  commit message style and the branch prefix;
-  the import shows what will change and skips values it does not know.
+  commit message style and the branch prefix; the import shows what will change and skips values it does not know.
 - **More choices** (spec `desktop/0092`): Appearance has Contrast (System follows macOS Increase contrast), Motion, a
   terminal font and wrapping of long code lines in chat. Chat has what Enter does while the agent works (⌥Enter does
   the other) and where a thread opens. Diffs has which files start closed. Terminal has the cursor's shape, its blink
   and the line height. Source control has the merge method the dialog starts on.
 - **Agent credits** (spec `desktop/0092`): Settings → Source control → Agent credits can leave out lines such as
-  `Co-Authored-By: Claude` from commits and pull requests made in the app and from
-  the message GitHub writes for a squash or merge commit, and tells Claude Code to add none from its
-  next start. Lines that credit a person stay, amended commits are not changed, and other CLIs have no such setting.
+  `Co-Authored-By: Claude` from commits and pull requests made in the app and from the message GitHub writes for a
+  squash or merge commit, and tells Claude Code to add none from its next start. Lines that credit a person stay, amended commits are not changed, and other CLIs have no such setting.
 - **Notifications** (spec `desktop/0049`): Settings → Notifications switches system notifications per event (thread
   finished, needs input, failed, usage limit reached or resumed, terminal bell of a terminal out of sight; the bell is
   off by default), only while Mood Code is in the background (default) and optionally not for the thread on screen.

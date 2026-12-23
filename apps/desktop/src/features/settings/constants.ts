@@ -127,6 +127,19 @@ export const ROW_SPACING_OPTIONS = [
   { id: 'roomy', label: msg`Roomy` }
 ] as const
 
+export const PROJECT_ORDER_OPTIONS = [
+  { id: 'added', label: msg`As added` },
+  { id: 'hand', label: msg`By hand` },
+  { id: 'recent', label: msg`Recently used` },
+  { id: 'name', label: msg`Name` }
+] as const
+
+export const THREAD_ORDER_OPTIONS = [
+  { id: 'activity', label: msg`Last activity` },
+  { id: 'created', label: msg`Created` },
+  { id: 'needsYou', label: msg`Needs you and working first` }
+] as const
+
 export const THREAD_GROUPING_OPTIONS = [
   { id: 'shared', label: msg`When shared` },
   { id: 'always', label: msg`Always` },
@@ -240,6 +253,30 @@ export const SCROLLBACK_OPTIONS = [
   { id: '10000', label: msg`10,000 lines` },
   { id: '25000', label: msg`25,000 lines` },
   { id: '50000', label: msg`50,000 lines` }
+] as const
+
+export const TERMINAL_CURSOR_OPTIONS = [
+  { id: 'block', label: msg`Block` },
+  { id: 'bar', label: msg`Bar` },
+  { id: 'underline', label: msg`Underline` }
+] as const
+
+export const TERMINAL_LINE_HEIGHT_OPTIONS = [
+  { id: '1', label: msg`Tight` },
+  { id: '1.2', label: msg`Normal` },
+  { id: '1.5', label: msg`Roomy` }
+] as const
+
+export const CONTRAST_OPTIONS = [
+  { id: 'system', label: msg`System` },
+  { id: 'standard', label: msg`Standard` },
+  { id: 'higher', label: msg`Higher` },
+  { id: 'highest', label: msg`Highest` }
+] as const
+
+export const MOTION_OPTIONS = [
+  { id: 'system', label: msg`System` },
+  { id: 'reduced', label: msg`Reduced` }
 ] as const
 
 export const TERMINAL_GPU_OPTIONS = [
@@ -801,6 +838,24 @@ export const SETTINGS_SECTIONS = [
         description: msg`While you type, show the last matching command you ran in this project in grey. → accepts it.`
       },
       {
+        field: 'terminalCursor',
+        title: msg`Cursor shape`,
+        description: msg`Programs such as Vim can still change it while they run.`,
+        group: msg`Cursor and lines`
+      },
+      {
+        field: 'terminalCursorBlink',
+        title: msg`Blinking cursor`,
+        description: msg`The cursor blinks in the terminal you type in.`,
+        group: msg`Cursor and lines`
+      },
+      {
+        field: 'terminalLineHeight',
+        title: msg`Line height`,
+        description: msg`The room between lines.`,
+        group: msg`Cursor and lines`
+      },
+      {
         field: 'terminalCopyOnSelect',
         title: msg`Copy on select`,
         description: msg`Selecting text copies it to the clipboard.`,
@@ -863,7 +918,7 @@ export const SETTINGS_SECTIONS = [
       }
     ],
     component: 'terminal',
-    keywords: msg`history suggestions autosuggest clear commands zsh bash copy paste select right click clipboard osc 52 tmux option alt meta scroll speed scrollback gpu webgl renderer bold bright`
+    keywords: msg`history suggestions autosuggest clear commands zsh bash copy paste select right click clipboard osc 52 tmux option alt meta scroll speed scrollback gpu webgl renderer bold bright cursor blink block bar underline line height spacing font`
   },
   {
     id: 'simulators',
@@ -961,8 +1016,36 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'codeFontFamily',
         title: msg`Code font`,
-        description: msg`The editor, diffs, code in chat and the terminal.`,
+        description: msg`The editor, diffs and code in chat.`,
         group: msg`Text and layout`
+      },
+      {
+        field: 'terminalFontFamily',
+        title: msg`Terminal font`,
+        description: msg`Same as the code font until you pick another.`,
+        group: msg`Text and layout`,
+        keywords: msg`terminal typeface`
+      },
+      {
+        field: 'contrast',
+        title: msg`Contrast`,
+        description: msg`How strongly borders and quiet text stand out, in every theme. System follows Increase contrast in your Mac’s settings.`,
+        group: msg`Text and layout`,
+        keywords: msg`accessibility borders grey readable`
+      },
+      {
+        field: 'motion',
+        title: msg`Motion`,
+        description: msg`Reduced stops animations and smooth scrolling. System follows Reduce motion in your Mac’s settings.`,
+        group: msg`Text and layout`,
+        keywords: msg`accessibility animation`
+      },
+      {
+        field: 'chatCodeWrap',
+        title: msg`Wrap long lines in chat code`,
+        description: msg`Code in a reply breaks at the edge instead of scrolling sideways.`,
+        group: msg`Text and layout`,
+        keywords: msg`chat`
       },
       {
         field: 'chatWidth',
@@ -1011,6 +1094,20 @@ export const SETTINGS_SECTIONS = [
         description: msg`How the thread list shows when a thread was last active.`,
         group: msg`Rows`,
         keywords: msg`general time clock`
+      },
+      {
+        field: 'projectOrder',
+        title: msg`Project order`,
+        description: msg`Pinned projects always come first. By hand: drag a project’s name, or use its menu.`,
+        group: msg`Threads and projects`,
+        keywords: msg`sort manual`
+      },
+      {
+        field: 'threadOrder',
+        title: msg`Thread order`,
+        description: msg`The order inside a project. Pinned threads always come first.`,
+        group: msg`Threads and projects`,
+        keywords: msg`sort`
       },
       {
         field: 'threadGrouping',

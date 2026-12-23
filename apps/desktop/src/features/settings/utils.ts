@@ -23,6 +23,7 @@ import {
   ACCESS_OPTIONS,
   AUTO_SETTLE_DAYS,
   CHAT_WIDTH_OPTIONS,
+  CONTRAST_OPTIONS,
   DEFAULT_CODE_FONT,
   DEFAULT_INTERFACE_FONT,
   DIFF_COLOR_OPTIONS,
@@ -36,8 +37,10 @@ import {
   LANGUAGE_OPTIONS,
   LEGACY_ACCESS,
   LEGACY_DEFAULT_FONTS,
+  MOTION_OPTIONS,
   OPTION_AS_ALT_OPTIONS,
   PAGE_LINKS,
+  PROJECT_ORDER_OPTIONS,
   QUIT_OPTIONS,
   ROW_SPACING_OPTIONS,
   SCROLLBACK_OPTIONS,
@@ -47,7 +50,10 @@ import {
   SILENCE_STOP_OPTIONS,
   SUB_THREADS_MAX,
   SUB_THREAD_DEPTH,
+  TERMINAL_CURSOR_OPTIONS,
   TERMINAL_GPU_OPTIONS,
+  TERMINAL_LINE_HEIGHT_OPTIONS,
+  THREAD_ORDER_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
@@ -298,7 +304,18 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     sidebarItems: parseSidebarItems(stored.sidebarItems),
     rowLayout: parseRowLayout(stored.rowLayout),
     rowSpacing: optionOr(stored.rowSpacing, ROW_SPACING_OPTIONS, DEFAULT_SETTINGS.rowSpacing),
-    hoverCardLines: parseCardLines(stored.hoverCardLines)
+    hoverCardLines: parseCardLines(stored.hoverCardLines),
+    terminalFontFamily: typeof stored.terminalFontFamily === 'string' ? stored.terminalFontFamily.trim() : '',
+    contrast: optionOr(stored.contrast, CONTRAST_OPTIONS, DEFAULT_SETTINGS.contrast),
+    motion: optionOr(stored.motion, MOTION_OPTIONS, DEFAULT_SETTINGS.motion),
+    terminalCursor: optionOr(stored.terminalCursor, TERMINAL_CURSOR_OPTIONS, DEFAULT_SETTINGS.terminalCursor),
+    terminalLineHeight: optionOr(
+      stored.terminalLineHeight,
+      TERMINAL_LINE_HEIGHT_OPTIONS,
+      DEFAULT_SETTINGS.terminalLineHeight
+    ),
+    projectOrder: optionOr(stored.projectOrder, PROJECT_ORDER_OPTIONS, DEFAULT_SETTINGS.projectOrder),
+    threadOrder: optionOr(stored.threadOrder, THREAD_ORDER_OPTIONS, DEFAULT_SETTINGS.threadOrder)
   } satisfies Partial<Settings>
 }
 

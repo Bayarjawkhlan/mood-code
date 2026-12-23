@@ -109,6 +109,7 @@ import type {
   TakenSnapshot,
   ToolEdit
 } from '@/lib/ipc'
+import { prefersReducedMotion } from '@/lib/motion'
 import { automatePrompt } from './automate'
 import {
   AUTOMATE_COMMAND,
@@ -2372,8 +2373,7 @@ export const scrollToPrompt = (scroller: HTMLElement, element: HTMLElement) => {
     scroller.getBoundingClientRect().top +
     scroller.scrollTop -
     PROMPT_RAIL_TARGET_OFFSET_PX
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches
-  scroller.scrollTo({ top, behavior: reduced ? 'auto' : 'smooth' })
+  scroller.scrollTo({ top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
   if (promptFlash) {
     clearTimeout(promptFlash.timer)
     delete promptFlash.element.dataset.flash

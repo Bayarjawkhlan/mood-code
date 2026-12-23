@@ -15,7 +15,6 @@ export const SettingsDiff = ({ groups, from, to }: SettingsDiffProps) => {
     <div
       role='region'
       aria-label={t`Changes`}
-      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a scrolling list needs the keyboard
       tabIndex={0}
       className='flex max-h-[min(50vh,420px)] flex-col gap-4 overflow-y-auto rounded-sm border border-line p-3 focus-ring'
     >

@@ -10,7 +10,8 @@ const EMPTY = {
   hiddenRemote: {},
   openBots: [],
   botsBy: 'recent',
-  botsByHand: []
+  botsByHand: [],
+  projectsByHand: []
 }
 
 describe('parseRail', () => {
@@ -44,7 +45,8 @@ describe('parseRail', () => {
     expect(saved).toMatchObject({ openBots: ['b1'], botsBy: 'hand', botsByHand: ['b2', 'b1'] })
     expect(parseRail({ botsBy: 'size', botsByHand: 'b1' }, projects)).toMatchObject({
       botsBy: 'recent',
-      botsByHand: []
+      botsByHand: [],
+      projectsByHand: []
     })
   })
 })

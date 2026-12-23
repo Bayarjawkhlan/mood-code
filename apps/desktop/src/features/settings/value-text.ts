@@ -11,6 +11,7 @@ import {
   AGENT_OPTIONS,
   CHAT_WIDTH_OPTIONS,
   COMMIT_AGENT_OPTIONS,
+  CONTRAST_OPTIONS,
   DIFF_COLOR_OPTIONS,
   DIFF_CONTEXT_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
@@ -19,16 +20,21 @@ import {
   IDE_SIDEBAR_SIDE_OPTIONS,
   KEEP_LOADED_OPTIONS,
   LANGUAGE_OPTIONS,
+  MOTION_OPTIONS,
   NEW_THREAD_PROJECT,
   OPTION_AS_ALT_OPTIONS,
+  PROJECT_ORDER_OPTIONS,
   QUIT_OPTIONS,
   ROW_SPACING_OPTIONS,
   SCROLLBACK_OPTIONS,
   SCROLL_SPEED_OPTIONS,
   SEND_WITH_OPTIONS,
   SILENCE_STOP_OPTIONS,
+  TERMINAL_CURSOR_OPTIONS,
   TERMINAL_GPU_OPTIONS,
+  TERMINAL_LINE_HEIGHT_OPTIONS,
   THREAD_GROUPING_OPTIONS,
+  THREAD_ORDER_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
@@ -47,6 +53,8 @@ const FIELD_OPTIONS: Partial<Record<SettingsField, ReadonlyArray<{ id: string; l
   quitMode: QUIT_OPTIONS,
   rowSpacing: ROW_SPACING_OPTIONS,
   threadTimes: THREAD_TIME_OPTIONS,
+  projectOrder: PROJECT_ORDER_OPTIONS,
+  threadOrder: THREAD_ORDER_OPTIONS,
   threadGrouping: THREAD_GROUPING_OPTIONS,
   worktreeWhenSettled: WORKTREE_SETTLED_OPTIONS,
   timeFormat: TIME_FORMAT_OPTIONS,
@@ -65,6 +73,10 @@ const FIELD_OPTIONS: Partial<Record<SettingsField, ReadonlyArray<{ id: string; l
   terminalScrollSpeed: SCROLL_SPEED_OPTIONS,
   terminalFastScrollSpeed: FAST_SCROLL_SPEED_OPTIONS,
   terminalScrollback: SCROLLBACK_OPTIONS,
+  contrast: CONTRAST_OPTIONS,
+  motion: MOTION_OPTIONS,
+  terminalCursor: TERMINAL_CURSOR_OPTIONS,
+  terminalLineHeight: TERMINAL_LINE_HEIGHT_OPTIONS,
   terminalGpu: TERMINAL_GPU_OPTIONS,
   voiceModel: VOICE_MODELS,
   voiceSilenceStop: SILENCE_STOP_OPTIONS,
@@ -92,6 +104,7 @@ export const settingValueText = (settings: Settings, field: SettingsField): stri
   if (field === 'theme') return themeLabel(value, customThemes(settings))
   if (field === 'newThreadProject') return projectText(value)
   if (field === 'voiceLanguage') return voiceLanguageOptions().find((choice) => choice.id === value)?.label ?? value
+  if (field === 'terminalFontFamily') return value ? firstFamily(value) : t`Same as code`
   if (field === 'codeFontFamily' || field === 'interfaceFontFamily') return firstFamily(value)
   return value.trim() || t`Not set`
 }

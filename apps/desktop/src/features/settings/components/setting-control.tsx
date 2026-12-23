@@ -18,6 +18,7 @@ import {
   ACCESS_OPTIONS,
   AUTO_SETTLE_DAYS,
   CHAT_WIDTH_OPTIONS,
+  CONTRAST_OPTIONS,
   DIFF_COLOR_OPTIONS,
   DIFF_CONTEXT_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
@@ -28,7 +29,9 @@ import {
   INTERFACE_FONT_SIZES,
   KEEP_LOADED_OPTIONS,
   LANGUAGE_OPTIONS,
+  MOTION_OPTIONS,
   OPTION_AS_ALT_OPTIONS,
+  PROJECT_ORDER_OPTIONS,
   QUIT_OPTIONS,
   ROW_SPACING_OPTIONS,
   SCROLLBACK_OPTIONS,
@@ -37,8 +40,11 @@ import {
   SILENCE_STOP_OPTIONS,
   SUB_THREADS_MAX,
   SUB_THREAD_DEPTH,
+  TERMINAL_CURSOR_OPTIONS,
   TERMINAL_GPU_OPTIONS,
+  TERMINAL_LINE_HEIGHT_OPTIONS,
   THREAD_GROUPING_OPTIONS,
+  THREAD_ORDER_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
@@ -96,6 +102,10 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <OptionSelect field={field} options={QUIT_OPTIONS} id={id} describedBy={describedBy} />
     case 'threadTimes':
       return <OptionSelect field={field} options={THREAD_TIME_OPTIONS} id={id} describedBy={describedBy} />
+    case 'projectOrder':
+      return <OptionSelect field={field} options={PROJECT_ORDER_OPTIONS} id={id} describedBy={describedBy} />
+    case 'threadOrder':
+      return <OptionSelect field={field} options={THREAD_ORDER_OPTIONS} id={id} describedBy={describedBy} />
     case 'threadGrouping':
       return <OptionSelect field={field} options={THREAD_GROUPING_OPTIONS} id={id} describedBy={describedBy} />
     case 'rowSpacing':
@@ -134,6 +144,14 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <OptionSelect field={field} options={FAST_SCROLL_SPEED_OPTIONS} id={id} describedBy={describedBy} />
     case 'terminalScrollback':
       return <OptionSelect field={field} options={SCROLLBACK_OPTIONS} id={id} describedBy={describedBy} />
+    case 'terminalCursor':
+      return <OptionSelect field={field} options={TERMINAL_CURSOR_OPTIONS} id={id} describedBy={describedBy} />
+    case 'terminalLineHeight':
+      return <OptionSelect field={field} options={TERMINAL_LINE_HEIGHT_OPTIONS} id={id} describedBy={describedBy} />
+    case 'contrast':
+      return <OptionSelect field={field} options={CONTRAST_OPTIONS} id={id} describedBy={describedBy} />
+    case 'motion':
+      return <OptionSelect field={field} options={MOTION_OPTIONS} id={id} describedBy={describedBy} />
     case 'terminalGpu':
       return <OptionSelect field={field} options={TERMINAL_GPU_OPTIONS} id={id} describedBy={describedBy} />
     case 'voiceSilenceStop':
@@ -168,6 +186,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       )
     case 'codeFontFamily':
       return <FontPicker kind='code' id={id} describedBy={describedBy} />
+    case 'terminalFontFamily':
+      return <FontPicker kind='terminal' id={id} describedBy={describedBy} />
     case 'interfaceFontFamily':
       return <FontPicker kind='interface' id={id} describedBy={describedBy} />
     case 'userThemes':
@@ -277,6 +297,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'confirmTrash':
     case 'keepAwake':
     case 'hoverCard':
+    case 'chatCodeWrap':
+    case 'terminalCursorBlink':
     case 'cacheCountdown':
     case 'diffHideWhitespace':
     case 'diffWordWrap':
@@ -395,6 +417,8 @@ type OptionFieldName =
   | 'quitMode'
   | 'threadTimes'
   | 'threadGrouping'
+  | 'projectOrder'
+  | 'threadOrder'
   | 'rowSpacing'
   | 'worktreeWhenSettled'
   | 'timeFormat'
@@ -412,6 +436,10 @@ type OptionFieldName =
   | 'terminalFastScrollSpeed'
   | 'terminalScrollback'
   | 'terminalGpu'
+  | 'terminalCursor'
+  | 'terminalLineHeight'
+  | 'contrast'
+  | 'motion'
   | 'voiceSilenceStop'
   | 'voiceKeepLoaded'
 

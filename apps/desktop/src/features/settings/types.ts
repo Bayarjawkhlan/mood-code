@@ -9,6 +9,7 @@ import type { LucideIcon } from 'lucide-react'
 import type {
   CHAT_WIDTH_OPTIONS,
   COMMIT_AGENT_OPTIONS,
+  CONTRAST_OPTIONS,
   DIFF_COLOR_OPTIONS,
   DIFF_CONTEXT_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
@@ -17,7 +18,9 @@ import type {
   IDE_SIDEBAR_SIDE_OPTIONS,
   KEEP_LOADED_OPTIONS,
   LANGUAGE_OPTIONS,
+  MOTION_OPTIONS,
   OPTION_AS_ALT_OPTIONS,
+  PROJECT_ORDER_OPTIONS,
   QUIT_OPTIONS,
   ROW_SPACING_OPTIONS,
   SCROLLBACK_OPTIONS,
@@ -25,8 +28,11 @@ import type {
   SEND_WITH_OPTIONS,
   SETTINGS_SECTIONS,
   SILENCE_STOP_OPTIONS,
+  TERMINAL_CURSOR_OPTIONS,
   TERMINAL_GPU_OPTIONS,
+  TERMINAL_LINE_HEIGHT_OPTIONS,
   THREAD_GROUPING_OPTIONS,
+  THREAD_ORDER_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
@@ -39,6 +45,10 @@ type QuitMode = (typeof QUIT_OPTIONS)[number]['id']
 export type TimeFormat = (typeof TIME_FORMAT_OPTIONS)[number]['id']
 
 export type ThreadGrouping = (typeof THREAD_GROUPING_OPTIONS)[number]['id']
+
+export type ProjectOrder = (typeof PROJECT_ORDER_OPTIONS)[number]['id']
+
+export type ThreadOrder = (typeof THREAD_ORDER_OPTIONS)[number]['id']
 
 type WorktreeWhenSettled = (typeof WORKTREE_SETTLED_OPTIONS)[number]['id']
 
@@ -77,6 +87,14 @@ type FastScrollSpeed = (typeof FAST_SCROLL_SPEED_OPTIONS)[number]['id']
 
 type Scrollback = (typeof SCROLLBACK_OPTIONS)[number]['id']
 
+export type Contrast = (typeof CONTRAST_OPTIONS)[number]['id']
+
+type Motion = (typeof MOTION_OPTIONS)[number]['id']
+
+type TerminalCursor = (typeof TERMINAL_CURSOR_OPTIONS)[number]['id']
+
+type TerminalLineHeight = (typeof TERMINAL_LINE_HEIGHT_OPTIONS)[number]['id']
+
 type TerminalGpu = (typeof TERMINAL_GPU_OPTIONS)[number]['id']
 
 export type CommitAgent = (typeof COMMIT_AGENT_OPTIONS)[number]['id']
@@ -107,6 +125,8 @@ export type Settings = {
   hoverCardLines: ReadonlyArray<CardLinePref>
   threadTimes: ThreadTimes
   threadGrouping: ThreadGrouping
+  projectOrder: ProjectOrder
+  threadOrder: ThreadOrder
   timeFormat: TimeFormat
   language: Language
   // A built-in ThemeId or the id of one of `userThemes` or `pluginThemes`.
@@ -125,6 +145,11 @@ export type Settings = {
   cacheCountdown: boolean
   ideSidebarSide: IdeSidebarSide
   codeFontFamily: string
+  // Empty is the code font.
+  terminalFontFamily: string
+  contrast: Contrast
+  motion: Motion
+  chatCodeWrap: boolean
   editorFontSize: number
   editorWordWrap: boolean
   formatOnSave: boolean
@@ -210,6 +235,9 @@ export type Settings = {
   terminalFastScrollSpeed: FastScrollSpeed
   terminalScrollback: Scrollback
   terminalGpu: TerminalGpu
+  terminalCursor: TerminalCursor
+  terminalCursorBlink: boolean
+  terminalLineHeight: TerminalLineHeight
   terminalBoldBright: boolean
   usageDisplay: UsageDisplay
   usageModelWindows: boolean

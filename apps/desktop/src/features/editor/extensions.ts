@@ -36,11 +36,11 @@ import { styleTags, tags } from '@lezer/highlight'
 import { isDarkTheme, useSettings } from '@/features/settings/store'
 import { codeTokenStyles } from './constants'
 import { findExtension } from './find'
-import { indentText } from './indentation'
+import { indentText, parseRulers } from './indentation'
 import type { FileIndent } from './indentation'
 import { pasteIndentation } from './paste'
 
-const LIBRARY_FIND_KEYS = new Set<string | undefined>(['Mod-f', 'F3', 'Mod-g', 'Escape'])
+const LIBRARY_FIND_KEYS = new Set<string | undefined>(['Mod-f', 'F3', 'Mod-g', 'Mod-Alt-g', 'Escape'])
 
 export const languageCompartment = new Compartment()
 export const fontCompartment = new Compartment()
@@ -162,21 +162,26 @@ export const fontTheme = (size: number) => EditorView.theme({ '&': { fontSize: `
 export const wrapExtension = (wrap: boolean): Extension => (wrap ? EditorView.lineWrapping : [])
 
 // 6px is the space CodeMirror leaves before the text of a line.
-const rulerTheme = (column: number) =>
+const rulerTheme = (columns: ReadonlyArray<number>) =>
   EditorView.theme({
     '.cm-content': {
-      backgroundImage: 'linear-gradient(var(--border), var(--border))',
-      backgroundPosition: `calc(${column}ch + 6px) 0`,
+      backgroundImage: columns.map(() => 'linear-gradient(var(--border), var(--border))').join(', '),
+      backgroundPosition: columns.map((column) => `calc(${column}ch + 6px) 0`).join(', '),
       backgroundRepeat: 'no-repeat',
       backgroundSize: '1px 100%'
     }
   })
 
-export const indentExtension = ({ indent, tabWidth, ruler }: FileIndent): Extension => [
-  indentUnit.of(indentText(indent.size, indent)),
-  EditorState.tabSize.of(tabWidth),
-  ruler === null ? [] : rulerTheme(ruler)
-]
+const rulersOf = (ruler: number | null) => (ruler === null ? parseRulers(useSettings.getState().editorRulers) : [ruler])
+
+export const indentExtension = ({ indent, tabWidth, ruler }: FileIndent): Extension => {
+  const rulers = rulersOf(ruler)
+  return [
+    indentUnit.of(indentText(indent.size, indent)),
+    EditorState.tabSize.of(tabWidth),
+    rulers.length === 0 ? [] : rulerTheme(rulers)
+  ]
+}
 
 export const viewExtensions = (fontSize: number, wrap: boolean, showLineNumbers = true): Extension => [
   showLineNumbers ? lineNumbers() : [],
@@ -209,7 +214,7 @@ export const editingKeys = (onChange: (update: ViewUpdate) => void): Extension =
   keymap.of([
     ...closeBracketsKeymap,
     ...defaultKeymap,
-    // The find bar is ours; of CodeMirror's own search only Go to line and the selection commands stay.
+    // The find bar and Go to line are ours; of CodeMirror's own search only the selection commands stay.
     ...searchKeymap.filter(({ key }) => !LIBRARY_FIND_KEYS.has(key)),
     ...historyKeymap,
     ...foldKeymap,

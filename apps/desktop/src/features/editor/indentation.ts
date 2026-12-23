@@ -17,6 +17,14 @@ export const parseIndent = (id: string | undefined): Indent | null => {
   return style === undefined ? null : { style: style === 'tab' ? 'tab' : 'space', size: Number(size) }
 }
 
+const MAX_RULERS = 8
+const MAX_COLUMN = 500
+
+export const parseRulers = (text: string) =>
+  [...new Set((text.match(/\d+/g) ?? []).map(Number))]
+    .filter((column) => column > 0 && column <= MAX_COLUMN)
+    .slice(0, MAX_RULERS)
+
 const indentId = ({ style, size }: Indent) => `${style}-${size}`
 
 export const isSameIndent = (a: FileIndent, b: FileIndent) =>

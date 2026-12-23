@@ -6,6 +6,7 @@ import { MAX_SOUND_VOLUME, NOTIFICATION_SOUNDS } from '@/features/notifications/
 import { migrateNotificationMode } from '@/features/notifications/rules'
 import { parseSidebarItems } from '@/features/sidebar/nav'
 import { parseCardLines, parseRowLayout } from '@/features/sidebar/row-layout'
+import { parseUserSnippets } from '@/features/snippets/library'
 import { parseScmProviders } from '@/features/source-control/store'
 import { parsePluginThemes, parseUserThemes } from '@/features/themes/utils'
 import {
@@ -33,6 +34,7 @@ import {
   DIFF_FILES_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
   EDITOR_INDENT_OPTIONS,
+  EDITOR_WHITESPACE_OPTIONS,
   ENTER_WHILE_WORKING_OPTIONS,
   FAST_SCROLL_SPEED_OPTIONS,
   FONT_FALLBACKS,
@@ -250,7 +252,7 @@ const parseProjectChecks = (raw: unknown): Record<string, boolean> =>
 export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
   const { notifySound, quitMode, threadTimes, timeFormat, language, chatWidth, sendWith, toolCalls, htmlPages } =
     DEFAULT_SETTINGS
-  const { diffLayout, editorIndent, autoSave } = DEFAULT_SETTINGS
+  const { diffLayout, editorIndent, editorWhitespace, autoSave } = DEFAULT_SETTINGS
   const { diffContext, diffColors, usageDisplay } = DEFAULT_SETTINGS
   const { terminalOptionAsAlt, terminalScrollSpeed, terminalFastScrollSpeed, terminalScrollback, terminalGpu } =
     DEFAULT_SETTINGS
@@ -279,6 +281,7 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     toolCalls: optionOr(stored.toolCalls, TOOL_CALL_OPTIONS, toolCalls),
     htmlPages: optionOr(stored.htmlPages, HTML_PAGE_OPTIONS, htmlPages),
     editorIndent: optionOr(stored.editorIndent, EDITOR_INDENT_OPTIONS, editorIndent),
+    editorWhitespace: optionOr(stored.editorWhitespace, EDITOR_WHITESPACE_OPTIONS, editorWhitespace),
     autoSave: optionOr(stored.autoSave, AUTO_SAVE_OPTIONS, autoSave),
     diffLayout: optionOr(stored.diffLayout, DIFF_LAYOUT_OPTIONS, diffLayout),
     diffContext: optionOr(stored.diffContext, DIFF_CONTEXT_OPTIONS, diffContext),
@@ -315,6 +318,7 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     pluginThemes: parsePluginThemes(stored.pluginThemes),
     hiddenTabs: parseList(stored.hiddenTabs, (id) => (typeof id === 'string' ? id : null)),
     customFormatters: parseCustomFormatters(stored.customFormatters),
+    snippets: parseUserSnippets(stored.snippets),
     disabledFormatters: parseFormatterTools(stored.disabledFormatters),
     projectChecks: parseProjectChecks(stored.projectChecks),
     scmProviders: parseScmProviders(stored.scmProviders),

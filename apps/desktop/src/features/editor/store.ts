@@ -1,8 +1,9 @@
 import { create } from 'zustand'
-import { baseName, isInside, joinPath, movedPath, relativeTo } from '@/features/files/paths'
+import { baseName, isInside, joinPath, movedKeys, movedPath, relativeTo } from '@/features/files/paths'
 import { useSettings } from '@/features/settings/store'
 import type { DropSide } from '@/lib/drop-zones'
 import type { MovedPath } from '@/lib/ipc'
+import type { Bookmark } from './bookmark-places'
 import { MAX_CLOSED_TABS, MAX_EDITOR_GROUPS, MAX_RECENT_FILES } from './constants'
 import { asKept, asUnpinned, isPreview, placed, withPin } from './tabs'
 import type {
@@ -38,6 +39,9 @@ type EditorStore = {
   // Most recently closed last, for reopening.
   closed: Array<ClosedTab>
   recent: Array<string>
+  // By path, for closed files too.
+  bookmarks: Record<string, ReadonlyArray<Bookmark>>
+  bookmarksOpen: boolean
   quickOpen: boolean
   quickOpenQuery: string
   drag: TabDrag | null
@@ -62,6 +66,8 @@ type EditorStore = {
   setEncoding: (id: string, encoding: string | null) => void
   setLanguage: (id: string, language: string | null) => void
   setIndent: (id: string, indent: string | null) => void
+  setBookmarks: (path: string, bookmarks: ReadonlyArray<Bookmark>) => void
+  setBookmarksOpen: (bookmarksOpen: boolean) => void
   setClosing: (closing: CloseRequest | null) => void
   setQuickOpen: (open: boolean, query?: string) => void
   setQuickOpenQuery: (query: string) => void
@@ -137,6 +143,8 @@ const withChoice = (choices: Record<string, string>, id: string, choice: string 
   return choice === null ? others : { ...others, [id]: choice }
 }
 
+export const NO_BOOKMARKS: ReadonlyArray<Bookmark> = []
+
 const FIRST_GROUP = emptyGroup(newGroupId())
 
 export const useEditor = create<EditorStore>()((set, get) => ({
@@ -151,6 +159,8 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   closing: null,
   closed: [],
   recent: [],
+  bookmarks: {},
+  bookmarksOpen: false,
   quickOpen: false,
   quickOpenQuery: '',
   drag: null,
@@ -274,7 +284,8 @@ export const useEditor = create<EditorStore>()((set, get) => ({
         languages,
         indents,
         closed,
-        recent
+        recent,
+        bookmarks: movedKeys(state.bookmarks, moves)
       }
     }),
   showAsFile: (id, path) =>
@@ -359,6 +370,13 @@ export const useEditor = create<EditorStore>()((set, get) => ({
   setEncoding: (id, encoding) => set((state) => ({ encodings: withChoice(state.encodings, id, encoding) })),
   setLanguage: (id, language) => set((state) => ({ languages: withChoice(state.languages, id, language) })),
   setIndent: (id, indent) => set((state) => ({ indents: withChoice(state.indents, id, indent) })),
+  setBookmarks: (path, bookmarks) =>
+    set((state) => {
+      if ((state.bookmarks[path] ?? NO_BOOKMARKS) === bookmarks) return state
+      const { [path]: _before, ...others } = state.bookmarks
+      return { bookmarks: bookmarks.length === 0 ? others : { ...others, [path]: bookmarks } }
+    }),
+  setBookmarksOpen: (bookmarksOpen) => set({ bookmarksOpen }),
   setClosing: (closing) => set({ closing }),
   setQuickOpen: (quickOpen, quickOpenQuery = '') => set({ quickOpen, quickOpenQuery }),
   setQuickOpenQuery: (quickOpenQuery) => set({ quickOpenQuery }),

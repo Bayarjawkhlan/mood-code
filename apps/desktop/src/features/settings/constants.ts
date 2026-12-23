@@ -5,6 +5,7 @@ import type { OsPermissionId } from '@/lib/ipc'
 import {
   ArchiveIcon,
   BellIcon,
+  BracesIcon,
   BrainIcon,
   ChartColumnIcon,
   CodeXmlIcon,
@@ -184,6 +185,12 @@ export const EDITOR_INDENT_OPTIONS = [
   { id: 'tab-2', label: msg`Tabs, 2 wide` },
   { id: 'tab-4', label: msg`Tabs, 4 wide` },
   { id: 'tab-8', label: msg`Tabs, 8 wide` }
+] as const
+
+export const EDITOR_WHITESPACE_OPTIONS = [
+  { id: 'off', label: msg`Off` },
+  { id: 'selection', label: msg`In the selection` },
+  { id: 'all', label: msg`Everywhere` }
 ] as const
 
 export const AUTO_SAVE_OPTIONS = [
@@ -896,10 +903,50 @@ export const SETTINGS_SECTIONS = [
         field: 'ideSidebarSide',
         title: msg`IDE window sidebar`,
         description: msg`The side of the editor the sidebar with Files, Search and the other tabs is on when an IDE window opens. Move IDE sidebar to the other side switches it in an open window.`
+      },
+      {
+        field: 'editorIndentGuides',
+        title: msg`Indent guides`,
+        description: msg`Thin lines down each level of indentation. The one around the cursor is stronger.`
+      },
+      {
+        field: 'editorBracketColors',
+        title: msg`Colored brackets`,
+        description: msg`Give each pair of brackets the color of its depth, so the two that belong together match.`
+      },
+      {
+        field: 'editorWhitespace',
+        title: msg`Show spaces and tabs`,
+        description: msg`Spaces as dots and tabs as arrows.`
+      },
+      {
+        field: 'editorRulers',
+        title: msg`Rulers`,
+        description: msg`Lines after these columns, such as 80, 120. Leave empty for none. A line length in an .editorconfig comes first.`
+      },
+      {
+        field: 'editorLinkedTags',
+        title: msg`Keep both tags the same`,
+        description: msg`When you change the name of an opening tag in HTML, JSX or XML, its closing tag changes with it, and the other way round.`
+      },
+      {
+        field: 'editorEmmet',
+        title: msg`Emmet`,
+        description: msg`In HTML, CSS and JSX, Tab turns a short form such as ul>li*3 or m10 into the full code. It is also in the list of completions.`
       }
     ],
     component: 'editor',
-    keywords: msg`font size wrap breadcrumbs sticky scroll outline preview tabs indent tabs spaces editorconfig trailing whitespace final newline auto save autosave format language server lsp typescript javascript hover errors diagnostics definition tsserver node ide sidebar left right side`
+    keywords: msg`font size wrap breadcrumbs sticky scroll outline preview tabs indent tabs spaces editorconfig trailing whitespace final newline auto save autosave format language server lsp typescript javascript hover errors diagnostics definition tsserver node ide sidebar left right side indent guides bracket pair colors colours whitespace rulers column emmet closing tag linked html jsx`
+  },
+  {
+    id: 'snippets',
+    label: msg`Snippets`,
+    description: msg`Text you type often, put in from the list of completions. They work as in VS Code.`,
+    group: msg`Editing`,
+    icon: BracesIcon,
+    rows: [],
+    component: 'snippets',
+    keywords: msg`snippet snippets template prefix placeholder tab stop completion vs code import export code-snippets`
   },
   {
     id: 'diffs',

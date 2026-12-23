@@ -8,6 +8,7 @@ import { startLooking } from '@/features/bots/look-runner'
 import { startBotTools } from '@/features/bots/tools'
 import { startTriggerRuns } from '@/features/bots/trigger-runs'
 import { botPath, watchBots, watchChannels } from '@/features/bots/utils'
+import { BookmarkList } from '@/features/editor/components/bookmark-list'
 import { EditorPanel } from '@/features/editor/components/editor-panel'
 import { QuickOpen } from '@/features/editor/components/quick-open'
 import { QuitGuard } from '@/features/editor/components/quit-guard'
@@ -318,6 +319,7 @@ function Page() {
       </div>
       <ShortcutHandler />
       <QuickOpen />
+      <BookmarkList />
       <SaveChangesDialog />
       <QuitGuard />
       <AddProjectDialog />

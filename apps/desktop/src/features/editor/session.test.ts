@@ -15,7 +15,8 @@ describe('parseSession', () => {
       recent: [],
       encodings: {},
       languages: {},
-      indents: {}
+      indents: {},
+      bookmarks: {}
     }
     for (const raw of [null, 'x', 4, [], { groups: 'x', closed: {} }, { groups: [null, {}, { tabs: [{}] }] }]) {
       expect(parseSession(raw)).toEqual(empty)
@@ -65,6 +66,16 @@ describe('parseSession', () => {
       { tab: { kind: 'file', id: '/c', path: '/c', name: 'c' }, index: Number.MAX_SAFE_INTEGER },
       { tab: { kind: 'file', id: '/d', path: '/d', name: 'd', isPinned: true }, index: 2 }
     ])
+  })
+
+  it('brings back bookmarks', () => {
+    const bookmarks = { '/a': [{ line: 3, text: 'x' }, { line: 0 }, 'y', { line: 5 }], '/b': [], '/c': 1 }
+    expect(parseSession({ bookmarks }).bookmarks).toEqual({
+      '/a': [
+        { line: 3, text: 'x' },
+        { line: 5, text: '' }
+      ]
+    })
   })
 
   it('opens no more groups than the editor has', () => {

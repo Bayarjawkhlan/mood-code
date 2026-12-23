@@ -375,6 +375,8 @@ export const projectOfThread = (threadId: string | undefined) =>
 const JOB_COMMAND = /^\/job(?:\s+([\s\S]*))?$/
 
 // `/job Fix the login` in a composer makes a job there and then; alone it opens the full editor.
+export const isJobCommand = (text: string) => JOB_COMMAND.test(text.trim())
+
 export const takeJobCommand = ({ text, images, attachments }: ComposerSubmission, projectId: ProjectId | null) => {
   const found = JOB_COMMAND.exec(text.trim())
   if (!found) return false

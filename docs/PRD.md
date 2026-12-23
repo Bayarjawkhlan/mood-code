@@ -115,9 +115,12 @@ Chromium runtimes. One Tauri app cuts that memory.
   ⇧⌘N opens it on No project. The header reads "New thread ⌘N" and "Esc to close"; the prompt (the composer, `@`
   files, `/` commands) sits on top. Left, **Project**: Filter projects, Pinned, Others, each other computer's projects,
   No project (scratch folder) and Add a project folder…; a row shows the tile, name and "last used" or its thread
-  count, and ↑↓ in the prompt or the filter move the pick. Right: **Checkout** (Current checkout, New worktree or an Existing one, with
-  the branch it will make and "from <base>", which picks the base; hidden for No project and another computer's
-  projects), **Run on** (This Mac, or an environment for a project on its current checkout), **Agent** and
+  count, and ↑↓ in the prompt or the filter move the pick. Right: **Checkout** (Main folder with a picker for
+  its branch, New worktree with the branch it will make and "from <base>", which picks the base, or an Existing one; the
+  default branch comes first in both pickers and **Use main** picks it when another one is set; picking another branch
+  says that the folder switches for every thread in it, and uncommitted changes or a running thread in the folder block
+  that and offer a new worktree from the branch instead; hidden for No project and another computer's
+  projects), **Run on** (This Mac, or an environment for a project in its main folder), **Agent** and
   **Access**, then where the defaults come from. The footer has Attach, **Start and stay here** (starts it and closes
   the dialog) and **Start thread** (also the composer's send key), which opens the new thread.
 - **Threads**: listed in the rail under their project (see Layout), pinned first, with Snoozed and Settled groups per
@@ -253,7 +256,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   beside the list: name, **When** (Schedule or GitHub; Slack and Linear are shown but wait for their channels, Webhook
   waits for a relay), for a schedule the repeat (the same choices as in Automations, with the next times and the time
   zone), **Do** (the instructions), **Work in** (the bot's chat, a new worktree of one of its
-  projects, or a project's current checkout), **Access** (the lower of it and the bot's, also for runs in its chat),
+  projects, or a project's main folder), **Access** (the lower of it and the bot's, also for runs in its chat),
   what to do **if the last run is still going** (skip, wait, or side by side in worktrees), **tries again** after a
   failure, **Test** (runs the saved trigger once now with the newest matching event or marked samples), Save, Discard, Delete
   and its last runs (a click opens the chat or the worker). Waiting events queue, up to 20, and survive a restart; turning
@@ -866,7 +869,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   Settings → **Server settings** reads and changes the paired desktop's own settings (spec `_root/0044`): **Provider
   accounts** (each account's state, a masked email and plan; **Sign in** opens the CLI's sign-in in a terminal tab on
   the desktop and says so, **Sign out** runs the CLI's logout there for Claude and Codex), **New threads** (default
-  workspace: the current checkout, while each project's worktree default is set on the desktop; default model per account with its CLI default; default access
+  workspace: the main folder, while each project's worktree default is set on the desktop; default model per account with its CLI default; default access
   level, Full access after a warning), **Source control** (the desktop's commit, worktree and pull request switches,
   and keep local main up to date) and **Agent behavior** (the desktop's usage-limit, auto-settle and simulator switches) and **Maintenance** (check for updates, continue after usage limits). The
   desktop accepts only the switches on its allow-list, and changes from either side show on the other at once.
@@ -941,10 +944,10 @@ Chromium runtimes. One Tauri app cuts that memory.
   environments are listed but need SSH for now. The phone's thread composer has the same choice in a native menu,
   and its environment filter counts a thread where it runs.
 - **Worktree per thread** (specs `desktop/0053`, `desktop/0067`): every new thread in a git project starts in its own
-  worktree by default; the New thread dialog's Checkout switch can still pick **Current checkout** or **New worktree**
+  worktree by default; the New thread dialog's Checkout switch can still pick **Main folder** or **New worktree**
   with a base branch (default the checked-out one). Settings → Projects → Worktrees lets a project opt out and holds an
   optional setup command; a project whose last thread ran on an environment and a folder that is not a git repository
-  keep Current checkout. On the first send Mood Code runs `git worktree add` under
+  keep Main folder. On the first send Mood Code runs `git worktree add` under
   `<app data>/worktrees/<project id>/<slug>` on a new branch `mood/<slug>`, copies the git-ignored files that match the
   project's `.worktreeinclude` (gitignore syntax, default `.env*`), and runs the setup command in a terminal tab. The
   thread's agent, terminals, Files tree, Git tab, Quick Open and editor then use the worktree. The thread row and

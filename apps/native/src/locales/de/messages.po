@@ -967,10 +967,6 @@ msgstr "Als Entwurf erstellen"
 msgid "Created by me"
 msgstr "Von mir erstellt"
 
-#: src/app/settings/new-threads.tsx:82
-msgid "Current checkout"
-msgstr "Aktueller Checkout"
-
 #: src/app/settings/appearance.tsx:339
 msgid "Custom font size"
 msgstr "Eigene Schriftgröße"
@@ -1445,6 +1441,10 @@ msgstr "Threads werden geladen…"
 #: src/features/threads/model-menu.tsx:18
 msgid "Low"
 msgstr "Niedrig"
+
+#: src/app/settings/new-threads.tsx:82
+msgid "Main folder"
+msgstr "Hauptordner"
 
 #: src/app/settings/index.tsx:111
 #: src/app/settings/maintenance.tsx:10

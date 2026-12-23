@@ -219,24 +219,29 @@ export const offerWorktreeCleanup = (threadId: string) => {
 }
 
 // Null while loading and for a folder that is not a git repository, which offers no worktree.
-export const useBranches = (root: string | null) => {
+// A new `check` reads them again, as coming back to the window does.
+export const useBranches = (root: string | null, check = 0) => {
   const [loaded, setLoaded] = useState<{ root: string; branches: GitBranches | null } | null>(null)
 
   useEffect(() => {
     if (root === null) return
     let isCurrent = true
-    ipc.gitBranches(root).then(
-      (branches) => {
-        if (isCurrent) setLoaded({ root, branches })
-      },
-      () => {
-        if (isCurrent) setLoaded({ root, branches: null })
-      }
-    )
+    const read = () =>
+      void ipc.gitBranches(root).then(
+        (branches) => {
+          if (isCurrent) setLoaded({ root, branches })
+        },
+        () => {
+          if (isCurrent) setLoaded({ root, branches: null })
+        }
+      )
+    read()
+    window.addEventListener('focus', read)
     return () => {
       isCurrent = false
+      window.removeEventListener('focus', read)
     }
-  }, [root])
+  }, [root, check])
 
   return loaded !== null && loaded.root === root ? loaded.branches : null
 }

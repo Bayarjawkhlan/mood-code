@@ -331,6 +331,12 @@ export const openNewSchedule = (patch: Partial<ScheduleDraft> = {}) => {
 }
 
 // `/automate` in a thread whose agent has no Mood Code tools opens the editor instead of asking the agent.
+// With the tools, the agent makes the automation in a thread.
+export const opensAutomation = (prompt: string, hasTools: boolean) => {
+  const sentence = automateSentence(prompt)
+  return sentence !== null && (sentence === '' || !hasTools)
+}
+
 export const takeAutomate = (prompt: string, hasTools: boolean, folder: string | null) => {
   const sentence = automateSentence(prompt)
   if (sentence === null) return false

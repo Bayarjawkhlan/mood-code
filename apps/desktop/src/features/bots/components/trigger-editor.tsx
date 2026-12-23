@@ -288,7 +288,7 @@ export const TriggerEditor = ({
                       <Trans>A new worktree of {projectName}</Trans>
                     </SelectItem>,
                     <SelectItem key={`c-${project.id}`} value={`checkout:${project.id}`} className='text-[13px]'>
-                      <Trans>{projectName}’s current checkout</Trans>
+                      <Trans>{projectName}’s main folder</Trans>
                     </SelectItem>
                   ]
                 })}

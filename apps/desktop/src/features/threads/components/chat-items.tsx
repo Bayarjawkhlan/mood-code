@@ -14,6 +14,7 @@ import type { ChatItem, UserItem } from '@/features/workspace/types'
 import { useHighlightedCode } from '@/hooks/use-highlighted-code'
 import { cn } from '@/lib/utils'
 import { ChevronRightIcon, MessageCircleQuestionMarkIcon } from 'lucide-react'
+import { useRevealAt } from '../reveal'
 import { ThoughtRow, ToolCallRow } from './tool-run'
 
 const REMARK_PLUGINS = [remarkGfm, remarkBreaks]
@@ -71,9 +72,11 @@ const MARKDOWN_COMPONENTS: Components = { a: ChatLink, code: InlineCodePath, pre
 type PromptLineProps = { item: UserItem; skillNames: ReadonlySet<string> }
 
 export const PromptLine = memo(({ item, skillNames }: PromptLineProps) => {
+  const revealAt = useRevealAt([item.id], 'text')
+
   // A request from outside shows the person's own words; the prompt the agent got stays one click away.
   const shown = item.request?.text ?? null
-  const body = <PromptView text={shown ?? item.text} images={item.images} names={skillNames} />
+  const body = <PromptView text={shown ?? item.text} images={item.images} names={skillNames} revealAt={revealAt} />
   const sender = item.from?.title ?? ''
   const folded = item.wake ? (
     <Trans>Results sent to the agent</Trans>
@@ -120,6 +123,33 @@ export const PromptLine = memo(({ item, skillNames }: PromptLineProps) => {
 
 PromptLine.displayName = 'PromptLine'
 
+const QuestionsCard = ({ item }: { item: Extract<ChatItem, { kind: 'questions' }> }) => {
+  const isWhole = useRevealAt([item.id]) !== null
+
+  return (
+    <div className='rounded border border-line px-2.5 py-2 text-xs'>
+      <div className='flex items-center gap-1.5 text-muted-foreground'>
+        <MessageCircleQuestionMarkIcon className='size-3.5 shrink-0' />
+        <span className='font-medium text-foreground'>
+          {item.answers ? <Trans>Questions</Trans> : <Trans>The questions went unanswered</Trans>}
+        </span>
+      </div>
+      <dl className='mt-1.5 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1 select-text'>
+        {item.questions.map((question, index) => (
+          <div key={index} className='contents'>
+            <dt className='text-muted-foreground'>
+              {isWhole ? question.question : question.header || question.question}
+            </dt>
+            <dd className='whitespace-pre-wrap'>
+              {item.answers ? (item.answers[index] ?? '') : <span className='text-muted-foreground'>—</span>}
+            </dd>
+          </div>
+        ))}
+      </dl>
+    </div>
+  )
+}
+
 type ChatItemViewProps = {
   item: Extract<ChatItem, { kind: 'assistant' | 'tool' | 'thinking' | 'notice' | 'questions' }>
 }
@@ -155,26 +185,7 @@ export const ChatItemView = memo(({ item }: ChatItemViewProps) => {
         </div>
       )
     case 'questions':
-      return (
-        <div className='rounded border border-line px-2.5 py-2 text-xs'>
-          <div className='flex items-center gap-1.5 text-muted-foreground'>
-            <MessageCircleQuestionMarkIcon className='size-3.5 shrink-0' />
-            <span className='font-medium text-foreground'>
-              {item.answers ? <Trans>Questions</Trans> : <Trans>The questions went unanswered</Trans>}
-            </span>
-          </div>
-          <dl className='mt-1.5 grid grid-cols-[minmax(0,auto)_minmax(0,1fr)] gap-x-3 gap-y-1 select-text'>
-            {item.questions.map((question, index) => (
-              <div key={index} className='contents'>
-                <dt className='text-muted-foreground'>{question.header || question.question}</dt>
-                <dd className='whitespace-pre-wrap'>
-                  {item.answers ? (item.answers[index] ?? '') : <span className='text-muted-foreground'>—</span>}
-                </dd>
-              </div>
-            ))}
-          </dl>
-        </div>
-      )
+      return <QuestionsCard item={item} />
   }
 })
 

@@ -1,5 +1,13 @@
 import { create } from 'zustand'
-import type { DirGrantRequest, PendingApproval, PendingQuestion, QuestionsDraft, RewindRequest } from './types'
+import type {
+  DirGrantRequest,
+  FindScope,
+  FindTarget,
+  PendingApproval,
+  PendingQuestion,
+  QuestionsDraft,
+  RewindRequest
+} from './types'
 
 type PendingStore<T> = {
   byThread: Record<string, Array<T>>
@@ -100,4 +108,39 @@ export const useRewind = create<RewindStore>()((set) => ({
   request: null,
   open: (request) => set({ request }),
   close: () => set({ request: null })
+}))
+
+// Not persisted. A chat is a thread or one of its sub-threads; `asked` grows with every ask, so ⌘F in an open panel
+// goes back to its field.
+type FindStore = {
+  panels: Record<string, { scope: FindScope; asked: number }>
+  target: FindTarget | null
+  isOnlyMine: boolean
+  open: (chatId: string, scope: FindScope) => void
+  close: (chatId: string) => void
+  jump: (target: Omit<FindTarget, 'at'>) => void
+  leave: (chatId: string) => void
+  setOnlyMine: (isOnlyMine: boolean) => void
+}
+
+export const useThreadFind = create<FindStore>()((set) => ({
+  panels: {},
+  target: null,
+  isOnlyMine: false,
+  open: (chatId, scope) =>
+    set((state) => ({
+      panels: { ...state.panels, [chatId]: { scope, asked: (state.panels[chatId]?.asked ?? 0) + 1 } }
+    })),
+  close: (chatId) =>
+    set((state) => {
+      const { [chatId]: _closed, ...panels } = state.panels
+      return { panels }
+    }),
+  jump: (target) => set((state) => ({ target: { ...target, at: (state.target?.at ?? 0) + 1 } })),
+  leave: (chatId) =>
+    set((state) => {
+      const { [chatId]: _closed, ...panels } = state.panels
+      return { panels, target: state.target?.chatId === chatId ? null : state.target }
+    }),
+  setOnlyMine: (isOnlyMine) => set({ isOnlyMine })
 }))

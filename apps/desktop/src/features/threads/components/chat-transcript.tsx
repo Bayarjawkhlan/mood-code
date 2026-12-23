@@ -1,6 +1,6 @@
 import { useLingui as useLinguiContext } from '@lingui/react'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { memo, useMemo, useState } from 'react'
+import { memo, useMemo } from 'react'
 import type { ReactNode } from 'react'
 import { StatusRing } from '@/components/status-ring'
 import { ComputeNotice } from '@/features/environments/components/compute-notice'
@@ -24,7 +24,9 @@ import { formatDuration } from '@/features/workspace/utils'
 import { formatClock, useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { ChevronRightIcon, GitForkIcon, Undo2Icon } from 'lucide-react'
+import { rowItemIds, useRevealAt, useRevealable } from '../reveal'
 import { snapshotRefOf } from '../snapshots'
+import { useThreadFind } from '../store'
 import { formatCost, formatTimer, ledgerTurns, lineTotals, workedSummary } from '../tool-runs'
 import type { LedgerTurn, TranscriptRow } from '../types'
 import { filterTranscript, revertBlockedReason, useNow, useSkillNames, useThreadField } from '../utils'
@@ -69,10 +71,11 @@ export const ChatTranscript = ({
   const pullRequests = useThreadField(threadId, 'pullRequests')
   const isGithubOn = useSettings((state) => state.scmProviders.includes('github'))
   const { root } = useThreadPathScope(threadId)
+  const foundId = useThreadFind((state) => (toolCalls === 'all' ? null : (state.target?.itemId ?? null)))
 
   const turns = useMemo(
-    () => ledgerTurns(filterTranscript(items, toolCalls), subThreads, isRunning),
-    [items, toolCalls, subThreads, isRunning]
+    () => ledgerTurns(filterTranscript(items, toolCalls, foundId), subThreads, isRunning),
+    [items, toolCalls, foundId, subThreads, isRunning]
   )
   // From every item, so cards stay when Settings hides tool calls.
   const previews = useMemo(() => turnPreviews(items, root), [items, root])
@@ -113,7 +116,7 @@ export const ChatTranscript = ({
         return <ToolRun key={row.id} items={row.items} isFlat={isFlat} />
       case 'work':
         return (
-          <WorkFold key={row.id} durationMs={row.durationMs} tools={row.tools}>
+          <WorkFold key={row.id} durationMs={row.durationMs} tools={row.tools} itemIds={rowItemIds(row)}>
             {row.rows.map((inner) => renderRow(inner, true))}
           </WorkFold>
         )
@@ -305,7 +308,11 @@ type ChatRowProps = {
 // Memoized so a streaming flush re-renders only the row whose item changed.
 const ChatRow = memo((props: ChatRowProps) => {
   const { pullRequests } = props
-  const row = <ChatRowItem {...props} />
+  const row = (
+    <div data-find-id={props.item.id} className='contents'>
+      <ChatRowItem {...props} />
+    </div>
+  )
   if (!pullRequests) return row
   return (
     <>
@@ -350,12 +357,18 @@ const ChatRowItem = ({ threadId, item, subThread }: ChatRowProps) => {
   }
 }
 
-type WorkFoldProps = { durationMs: number | null; tools: Array<ToolItem>; children: ReactNode }
+type WorkFoldProps = {
+  durationMs: number | null
+  tools: Array<ToolItem>
+  itemIds: ReadonlyArray<string>
+  children: ReactNode
+}
 
-const WorkFold = ({ durationMs, tools, children }: WorkFoldProps) => {
+const WorkFold = ({ durationMs, tools, itemIds, children }: WorkFoldProps) => {
   useLinguiContext()
+  const revealAt = useRevealAt(itemIds)
 
-  const [isOpen, setOpen] = useState(false)
+  const [isOpen, setOpen] = useRevealable(false, true, revealAt)
 
   return (
     <div className='flex flex-col gap-1.5'>

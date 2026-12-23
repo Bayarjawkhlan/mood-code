@@ -141,6 +141,19 @@
   @apply font-mono text-[10.5px] leading-4 font-normal tracking-[0.08em] text-muted-foreground uppercase;
 }
 
+::highlight(thread-find) {
+  background-color: color-mix(in srgb, var(--warn) 30%, transparent);
+}
+
+::highlight(thread-find-current) {
+  background-color: color-mix(in srgb, var(--warn) 62%, transparent);
+}
+
+[data-find-id][data-flash='true'],
+[data-find-id] > [data-flash='true'] {
+  background-color: var(--raise);
+}
+
 @utility modal-overlay {
   @apply bg-black/45;
 }

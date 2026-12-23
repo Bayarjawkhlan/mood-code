@@ -40,6 +40,8 @@ export const MAIN_WINDOW_COMMANDS: ReadonlySet<string> = new Set([
   'simulators.open'
 ])
 
+export const THREAD_SELECTOR = '[data-shortcut-context="thread"]'
+
 export const ISSUES_URL = 'https://github.com/Bayarjawkhlan/mood-code/issues/new'
 
 // How long the recorder waits after a first step for a second key before recording a single combination.

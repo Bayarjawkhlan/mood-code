@@ -63,7 +63,7 @@ const isRunItem = (item: ChatItem): item is RunItem =>
 const CREATED_SUB_THREAD = /^Created sub-thread (\S+) /
 
 // The id comes from the reply text `createSubThread` writes in `features/orchestration/utils.ts`.
-const childThreadId = (item: ChatItem) =>
+export const childThreadId = (item: ChatItem) =>
   item.kind === 'tool' && item.name.endsWith('thread_create') && !item.isError
     ? (CREATED_SUB_THREAD.exec(item.output ?? '')?.[1] ?? null)
     : null

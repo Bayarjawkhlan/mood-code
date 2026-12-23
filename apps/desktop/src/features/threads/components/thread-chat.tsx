@@ -1,5 +1,5 @@
 import { Trans } from '@lingui/react/macro'
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
 import { EnvironmentNotice } from '@/features/environments/components/environment-notice'
@@ -23,6 +23,7 @@ import {
   changeChoice,
   changeRunsOn,
   defaultChoice,
+  itemsOfTurns,
   moveQueued,
   promptHistory,
   refusesSharedRewind,
@@ -46,6 +47,7 @@ import { RequestPanel } from './request-panel'
 import { RewindDialog } from './rewind-dialog'
 import { SwitchBackChip } from './switch-back-chip'
 import { ThreadComposer } from './thread-composer'
+import { ThreadFind } from './thread-find'
 
 // A `card` is a schedule run's run card or a bot's chat: no header, no forks and no side questions.
 type ThreadChatProps = {
@@ -99,6 +101,7 @@ export const ThreadChat = ({
   const foldAnchor = useRef<number | null>(null)
   const hadRequest = useRef(hasRequest)
 
+  const shownItems = useMemo(() => (items ? itemsOfTurns(items, turnFilter) : []), [items, turnFilter])
   const lastItem = items?.at(-1)
   const scrollSignal = `${items?.length}:${lastItem?.kind === 'assistant' ? lastItem.text.length : 0}`
   useEffect(() => {
@@ -194,7 +197,7 @@ export const ThreadChat = ({
   const isOffline = isRemote && !isConnected(environment?.status)
   return (
     <div className='@container relative flex h-full flex-col'>
-      <div className='group/chat relative min-h-0 flex-1'>
+      <div data-find-chat={threadId} className='group/chat relative min-h-0 flex-1'>
         <div
           ref={scrollRef}
           data-chat-scroller
@@ -218,7 +221,16 @@ export const ThreadChat = ({
             {turnStartedAt !== null ? <WorkingIndicator startedAt={turnStartedAt} className='mt-4 ml-[52px]' /> : null}
           </div>
         </div>
-        <PromptRail items={items} scrollRef={scrollRef} onJump={handleJump} />
+        <PromptRail chatId={threadId} items={shownItems} scrollRef={scrollRef} onJump={handleJump} />
+        <ThreadFind
+          chatId={threadId}
+          threadId={threadId}
+          items={shownItems}
+          subThreads={subThreads}
+          scrollRef={scrollRef}
+          hasRail
+          onJump={handleJump}
+        />
       </div>
       <div className='shrink-0 border-t border-line'>
         <div className={cn(LEDGER_COLUMN, 'flex flex-col pt-2 empty:hidden')}>

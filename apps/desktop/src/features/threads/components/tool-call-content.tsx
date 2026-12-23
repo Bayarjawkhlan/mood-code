@@ -36,9 +36,10 @@ const CommandStatus = ({ item }: { item: ToolItem }) => {
   )
 }
 
-type ToolCallContentProps = { item: ToolItem; call: ToolCallInfo }
+// `isWhole` lifts the line limit, for a line find went to.
+type ToolCallContentProps = { item: ToolItem; call: ToolCallInfo; isWhole: boolean }
 
-export const ToolCallContent = ({ item, call }: ToolCallContentProps) => {
+export const ToolCallContent = ({ item, call, isWhole }: ToolCallContentProps) => {
   const output = item.output ?? ''
   const empty = item.output === null ? <Trans>Still running…</Trans> : <Trans>(no output)</Trans>
   const body = (() => {
@@ -76,7 +77,7 @@ export const ToolCallContent = ({ item, call }: ToolCallContentProps) => {
       case 'search':
         return (
           <Output isError={item.isError}>
-            {output ? <OutputPaths output={output} maxLines={MAX_PATH_LINES} /> : empty}
+            {output ? <OutputPaths output={output} maxLines={isWhole ? Infinity : MAX_PATH_LINES} /> : empty}
           </Output>
         )
       case 'web':

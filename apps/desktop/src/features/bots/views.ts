@@ -128,7 +128,7 @@ export const chatRunState = (
 
 // Channels
 
-const TRIGGER_PREFIX = '[Trigger "'
+export const TRIGGER_PREFIX = '[Trigger "'
 
 // A GitHub mention from before requests had chats of their own counts as brought in, not as the owner's.
 export const chatFilterOf = (prompt: Pick<UserItem, 'text' | 'request'> | null): Exclude<ChatFilter, 'all'> => {

@@ -217,7 +217,11 @@ pub fn editor_flushed(
 pub async fn editor_leave(app: AppHandle, flush: State<'_, QuitFlush>) -> AppResult<()> {
     let asked = flush.get().asked.take();
     if let Some(leaving) = asked {
-        blocking(move || Ok(leave(&app, leaving))).await?;
+        blocking(move || {
+            leave(&app, leaving);
+            Ok(())
+        })
+        .await?;
     }
     Ok(())
 }
@@ -288,7 +292,11 @@ fn leave<R: Runtime>(app: &AppHandle<R>, leaving: Leaving) {
 
 // Tauri does not let `ExitRequested` hold up a restart, so the windows write before it is asked for.
 pub async fn restart<R: Runtime>(app: AppHandle<R>) -> AppResult<()> {
-    blocking(move || Ok(leave(&app, Leaving::Restart))).await
+    blocking(move || {
+        leave(&app, Leaving::Restart);
+        Ok(())
+    })
+    .await
 }
 
 // The Windows installer ends the app itself, before any event.

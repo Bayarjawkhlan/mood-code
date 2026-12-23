@@ -1,4 +1,4 @@
-import { Trans } from '@lingui/react/macro'
+import { Plural, Trans } from '@lingui/react/macro'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { MarkedText } from '@/features/bots/components/marked-text'
@@ -32,6 +32,7 @@ export const AutomationProposalCard = ({ threadId, item }: AutomationProposalCar
 
   const { action, details, name, sentence, status } = item
   const isAsking = status === 'asking'
+  const facts = details.filter((detail) => !detail.isLong)
   return (
     <section className={cn('rounded-[3px] border text-[13px]', isAsking ? 'border-warn/50' : 'border-line')}>
       <div className='flex items-center gap-1.5 border-b border-line px-3 py-1.5'>
@@ -54,12 +55,17 @@ export const AutomationProposalCard = ({ threadId, item }: AutomationProposalCar
         ) : null}
       </div>
       <div className='flex flex-col gap-2.5 px-3 py-2.5'>
-        <p className='text-foreground'>
+        <p className='wrap-anywhere text-foreground'>
           <MarkedText text={sentence} />
         </p>
-        {details.length === 0 ? null : (
+        {details
+          .filter((detail) => detail.isLong)
+          .map((detail) => (
+            <LongText key={detail.label} label={detail.label} text={detail.text} />
+          ))}
+        {facts.length === 0 ? null : (
           <dl className='grid grid-cols-[minmax(96px,auto)_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[12.5px]'>
-            {details.map((detail) => (
+            {facts.map((detail) => (
               <div key={detail.label} className='contents'>
                 <dt className='text-muted-foreground'>{detail.label}</dt>
                 <dd className={cn('wrap-anywhere whitespace-pre-wrap select-text', detail.isRisky && 'text-warn')}>
@@ -101,6 +107,32 @@ export const AutomationProposalCard = ({ threadId, item }: AutomationProposalCar
             )}
           </p>
         )}
+      </div>
+    </section>
+  )
+}
+
+// It scrolls on its own, so it cannot push what the automation runs with away from the buttons. The count of lines says
+// how much there is to read.
+const LongText = ({ label, text }: { label: string; text: string }) => {
+  const lines = text.split('\n').length
+  return (
+    <section aria-label={label} className='flex flex-col gap-1.5'>
+      <h4 className='flex gap-2 text-[12.5px] text-muted-foreground'>
+        {label}
+        {lines > 1 ? (
+          <span className='font-mono text-[11.5px] tabular-nums'>
+            <Plural value={lines} one='# line' other='# lines' />
+          </span>
+        ) : null}
+      </h4>
+      <div
+        role='region'
+        aria-label={label}
+        tabIndex={0}
+        className='max-h-[min(14rem,20vh)] overflow-y-auto rounded-[3px] focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none'
+      >
+        <ReviewText text={text} />
       </div>
     </section>
   )

@@ -37,6 +37,7 @@ import { startScheduler } from '@/features/schedules/utils'
 import { QuitHandler } from '@/features/shell/components/quit-handler'
 import { RememberedPanel } from '@/features/shell/components/remembered-panel'
 import { TitleRow } from '@/features/shell/components/title-row'
+import { watchLostFocus } from '@/features/shell/focus-keeper'
 import { fullPageOfPath } from '@/features/shell/pages'
 import { PAGE_MIN, fullPageMinWidth, workbenchMinWidth } from '@/features/shell/rail-width'
 import { useLayout } from '@/features/shell/store'
@@ -100,6 +101,8 @@ function Page() {
   useEffect(() => {
     lookUpMissingProjectIcons()
   }, [])
+
+  useEffect(() => watchLostFocus(), [])
 
   useEffect(() => watchTerminalFocus(), [])
 

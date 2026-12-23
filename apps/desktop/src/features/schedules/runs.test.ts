@@ -8,7 +8,7 @@ import { PULSE_MS, SETTLE_DELAY_MS } from './constants'
 import { requestBy, requestRun, runNow, startRuns } from './runs'
 import { useSchedules } from './store'
 import type { Schedule, ScheduleDraft, ScheduleRun } from './types'
-import { draftOf, saveSchedule, setAllPaused } from './utils'
+import { draftOf, draftProblem, newDraft, saveEditor, saveSchedule, setAllPaused } from './utils'
 
 const app = vi.hoisted(() => ({
   onEvents: null as (() => void) | null,
@@ -31,6 +31,10 @@ vi.mock('@/lib/ipc', async (importOriginal) => {
     onScheduleFilesChanged: () => () => undefined,
     onAutomationStatus: () => () => undefined,
     schedulerSync: () => [],
+    schedulePreview: (repeat: { cron?: string }) => {
+      if (repeat.cron?.startsWith('61')) throw new Error('Not a valid pattern')
+      return []
+    },
     automationEventsTake: () => [...app.waiting],
     automationEventsDone: (ids: Array<string>) => {
       app.waiting = app.waiting.filter((event) => !ids.includes((event as AutomationEvent).id))
@@ -57,7 +61,7 @@ vi.mock('@/lib/ipc', async (importOriginal) => {
       get:
         (_target, name: string) =>
         (...args: Array<never>) =>
-          Promise.resolve(known[name]?.(...args) ?? null)
+          new Promise((resolve) => resolve(known[name]?.(...args) ?? null))
     }
   )
   return { ...actual, ipc }
@@ -236,6 +240,34 @@ describe('waiting runs', () => {
     await endTurn(false)
     await wait(61_000 + PULSE_MS)
     expect(newest().status).toBe('running')
+  })
+})
+
+describe('a cron pattern', () => {
+  const withCron = (cron: string) =>
+    newDraft({
+      name: 'Audit',
+      instructions: 'Check it.',
+      triggers: [{ id: 't', when: { type: 'schedule', repeat: { type: 'custom', cron } } }]
+    })
+
+  it('needs its five parts before the draft can be saved', () => {
+    for (const cron of ['', ' ', 'bad', '0 9 * *', '0 0 9 * * 1'])
+      expect(draftProblem(withCron(cron), null), cron).toContain('5 parts')
+    expect(draftProblem(withCron(' 0 9  * * 1-5 '), null)).toBeNull()
+  })
+
+  it('that the scheduler refuses is not saved', async () => {
+    const saveWith = (cron: string) => {
+      const draft = withCron(cron)
+      useSchedules.setState({ schedules: [] })
+      useSchedules.getState().openEditor({ scheduleId: null, isNew: true, draft, saved: draft, testRunId: null })
+      return saveEditor()
+    }
+    await saveWith('61 9 * * 1')
+    expect(useSchedules.getState().schedules).toEqual([])
+    await saveWith('0 9 * * 1')
+    expect(useSchedules.getState().schedules).toHaveLength(1)
   })
 })
 

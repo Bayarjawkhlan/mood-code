@@ -22,7 +22,7 @@ import { whenLabel } from '../labels'
 import { isSameScope } from '../rule-scope'
 import { useSchedules } from '../store'
 import type { ScheduleEditor } from '../store'
-import { draftProblem, fillRepos, isEditorDirty, saveEditor, testEditor } from '../utils'
+import { draftProblem, fillRepos, isEditorDirty, saveEditor, testEditor, useCronError } from '../utils'
 import { EditorField, EditorRow, EditorSection } from './editor-layout'
 import { EditorSide } from './editor-side'
 import { InstructionsField } from './instructions-field'
@@ -48,6 +48,7 @@ export const EditorPage = ({ editor }: EditorPageProps) => {
 
   const { draft, isNew, scheduleId, testRunId } = editor
   const { folder } = draft
+  const cronError = useCronError(draft.triggers)
 
   useEffect(() => {
     let cancelled = false
@@ -81,7 +82,7 @@ export const EditorPage = ({ editor }: EditorPageProps) => {
     setIsBusy(false)
   }
 
-  const problem = draftProblem(draft, scheduleId)
+  const problem = draftProblem(draft, scheduleId) ?? cronError
   const canTest = !isBusy && draft.name.trim() !== '' && draft.instructions.trim() !== ''
   const events = draft.triggers.filter(({ when }) => when.type === 'github' && when.repos.length > 0)
   const testButton = (
@@ -211,7 +212,7 @@ export const EditorPage = ({ editor }: EditorPageProps) => {
                       { value: 'wait', label: t`Wait for me` }
                     ]}
                     onChange={(ifAsked) => changeDraft({ ifAsked })}
-                    className='w-56'
+                    className='w-fit min-w-56'
                   />
                 </EditorRow>
                 <RulesList scheduleId={scheduleId} isCleared={!isSameScope(draft, editor.saved)} />

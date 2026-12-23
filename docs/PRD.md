@@ -536,7 +536,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   - **Page**: the automation cards in the left sidebar (search, sort, group by folder, New automation, Import from
     Claude, import and export as a file, Pause all) and one rounded card on the right: the open automation with
     **Detail** (what it does, next runs, the last 30 days, instructions, Suggest improvements after each run, the
-    proposal to Apply or Discard) and **History**. A run opens in the **run card** beside it, a full thread view with
+    proposal to Apply or Discard) and **History**. A run opens in the **run card** beside it (in its place, with a way back, when the window is narrow), a full thread view with
     the composer that is not a split, under a record of what started it, its tries, time, cost, changed files, branch
     and pull request. Automation runs never join the thread list, splits or project filters; Inbox lists one only while
     it needs the user (an approval, a question, a failure not yet opened). **History** for all automations is its own

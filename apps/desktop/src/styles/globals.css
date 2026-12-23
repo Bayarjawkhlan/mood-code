@@ -172,13 +172,13 @@
 
 /* Like `statusline`: the new thread dialog shows the same pickers as full-width select fields. */
 @utility picker-fields {
-  & [data-slot='button'] {
+  & button:is([data-slot='button'], [data-slot$='-trigger']) {
     @apply h-8 w-full max-w-none justify-start gap-2 rounded border border-line bg-transparent px-2.5 text-[13px] font-normal text-foreground hover:bg-raise hover:text-foreground;
   }
-  & [data-slot='button'] > span:not([aria-hidden]) {
+  & button:is([data-slot='button'], [data-slot$='-trigger']) > span:not([aria-hidden]) {
     @apply min-w-0 flex-1 truncate text-left;
   }
-  & [data-slot='button'] > svg:last-child {
+  & button:is([data-slot='button'], [data-slot$='-trigger']) > svg:last-child {
     @apply ml-auto size-3.5 text-muted-foreground opacity-100;
   }
 }

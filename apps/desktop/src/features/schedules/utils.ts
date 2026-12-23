@@ -205,6 +205,43 @@ const anchored = (
     return { id, when, anchorAt: known?.anchorAt ?? now }
   })
 
+export const isCronShaped = (cron: string) => cron.trim().split(/\s+/).length === 5
+
+export const cronShapeText = () => t`A cron pattern has 5 parts, such as 0 9 * * 1-5`
+
+const cronsOf = (triggers: ReadonlyArray<DraftTrigger>) =>
+  triggers.flatMap(({ when }) => (when.type === 'schedule' && when.repeat.type === 'custom' ? [when.repeat] : []))
+
+// Only Rust knows every pattern the scheduler takes.
+const cronErrorOf = async (repeats: ReadonlyArray<Repeat>) => {
+  for (const repeat of repeats) {
+    try {
+      await ipc.schedulePreview(repeat, 1)
+    } catch (error) {
+      return errorText(error)
+    }
+  }
+  return null
+}
+
+export const useCronError = (triggers: ReadonlyArray<DraftTrigger>) => {
+  const key = JSON.stringify(cronsOf(triggers))
+
+  const [found, setFound] = useState<{ key: string; error: string | null } | null>(null)
+
+  useEffect(() => {
+    let cancelled = false
+    void cronErrorOf(JSON.parse(key) as Array<Repeat>).then((error) => {
+      if (!cancelled) setFound({ key, error })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [key])
+
+  return found?.key === key ? found.error : null
+}
+
 // What keeps a draft from being saved; null when nothing does.
 export const draftProblem = (draft: ScheduleDraft, scheduleId: string | null) => {
   const { schedules } = useSchedules.getState()
@@ -212,6 +249,7 @@ export const draftProblem = (draft: ScheduleDraft, scheduleId: string | null) =>
   if (draft.instructions.trim() === '') return t`Write what it should do`
   if (draft.triggers.some(({ when }) => when.type === 'github' && when.repos.length === 0))
     return t`Add a repository to the GitHub trigger`
+  if (cronsOf(draft.triggers).some(({ cron }) => !isCronShaped(cron))) return cronShapeText()
   const isNew = (when: AutomationWhen, id: string) =>
     !schedules
       .find((schedule) => schedule.id === scheduleId)
@@ -353,6 +391,8 @@ export const saveEditor = async () => {
   if (!editor) return
   const { scheduleId, draft, isNew } = editor
   try {
+    const cronError = await cronErrorOf(cronsOf(draft.triggers))
+    if (cronError !== null) throw new Error(cronError)
     const id = scheduleId ?? (await createSchedule(draft)).id
     if (scheduleId !== null) await saveSchedule(scheduleId, draft, isNew ? true : undefined)
     useSchedules.getState().openSchedule(id)

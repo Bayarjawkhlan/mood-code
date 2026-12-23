@@ -68,7 +68,8 @@ const workspaceLabel = (workspace: AutomationWorkspace) => {
 }
 
 // Everything the change sets, in words. `has` says whether a field is part of it. The access and the check are always
-// there: they decide what can happen unwatched, also when the change is about something else.
+// there: they decide what can happen unwatched, also when the change is about something else. They come last, next to the
+// buttons, and the instructions come first, because only those scroll.
 export const draftDetails = (
   draft: ScheduleDraft,
   has: (field: keyof AutomationFields) => boolean,
@@ -76,6 +77,7 @@ export const draftDetails = (
 ): Array<ProposalDetail> => {
   const access = ACCESS_OPTIONS.find((option) => option.id === draft.choice.access)
   const details: Array<ProposalDetail | null> = [
+    has('instructions') ? { label: t`Instructions`, text: draft.instructions, isExact: true, isLong: true } : null,
     has('triggers')
       ? {
           label: t`Starts`,
@@ -94,16 +96,6 @@ export const draftDetails = (
     has('folder') || has('workspace')
       ? { label: t`Where`, text: [workspaceLabel(draft.workspace), draft.folder].filter(Boolean).join('\n') }
       : null,
-    {
-      label: t`Access`,
-      text: access ? translate(access.label) : draft.choice.access,
-      ...(draft.choice.access === 'full' && { isRisky: true })
-    },
-    {
-      label: t`Runs first, without asking`,
-      text: draft.check?.command ?? t`Nothing`,
-      ...(draft.check && { isRisky: true, isExact: true })
-    },
     has('retries') && draft.retries > 0 ? { label: t`Tries after a failure`, text: String(draft.retries) } : null,
     has('timeLimitMinutes')
       ? {
@@ -113,7 +105,16 @@ export const draftDetails = (
       : null,
     has('name') ? { label: t`Name`, text: draft.name } : null,
     has('description') && draft.description !== '' ? { label: t`Description`, text: draft.description } : null,
-    has('instructions') ? { label: t`Instructions`, text: draft.instructions, isExact: true } : null
+    {
+      label: t`Access`,
+      text: access ? translate(access.label) : draft.choice.access,
+      ...(draft.choice.access === 'full' && { isRisky: true })
+    },
+    {
+      label: t`Runs first, without asking`,
+      text: draft.check?.command ?? t`Nothing`,
+      ...(draft.check && { isRisky: true, isExact: true })
+    }
   ]
   return details.filter((detail) => detail !== null)
 }
@@ -127,7 +128,8 @@ const parseDetail = (raw: unknown): Array<ProposalDetail> =>
           label: raw.label,
           text: raw.text,
           ...(raw.isRisky === true && { isRisky: true }),
-          ...(raw.isExact === true && { isExact: true })
+          ...(raw.isExact === true && { isExact: true }),
+          ...(raw.isLong === true && { isLong: true })
         }
       ]
     : []

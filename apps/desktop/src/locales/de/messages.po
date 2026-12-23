@@ -201,7 +201,7 @@ msgid "{0, plural, one {Every hour} other {Every # hours}}"
 msgstr "{0, plural, one {Jede Stunde} other {Alle # Stunden}}"
 
 #. placeholder {0}: items.length
-#: src/features/schedules/utils.ts:500
+#: src/features/schedules/utils.ts:540
 msgid "{0, plural, one {Exported # automation} other {Exported # automations}}"
 msgstr "{0, plural, one {# Automatisierung exportiert} other {# Automatisierungen exportiert}}"
 
@@ -211,7 +211,7 @@ msgid "{0, plural, one {Import # as thread} other {Import # as threads}}"
 msgstr "{0, plural, one {# als Thread importieren} other {# als Threads importieren}}"
 
 #. placeholder {0}: read.length
-#: src/features/schedules/utils.ts:523
+#: src/features/schedules/utils.ts:563
 msgid "{0, plural, one {Imported # paused automation} other {Imported # paused automations}}"
 msgstr "{0, plural, one {# pausierte Automatisierung importiert} other {# pausierte Automatisierungen importiert}}"
 
@@ -298,7 +298,7 @@ msgstr "{active, plural, one {# aktiv} other {# aktiv}}"
 msgid "{age} ago"
 msgstr "vor {age}"
 
-#: src/features/schedules/components/schedule-detail.tsx:189
+#: src/features/schedules/components/schedule-detail.tsx:191
 msgid "{agent} (turned off)"
 msgstr "{agent} (ausgeschaltet)"
 
@@ -638,7 +638,7 @@ msgstr "{count, plural, one {# Agent gestartet} other {# Agenten gestartet}}"
 msgid "{count, plural, one {Try # more time} other {Try # more times}}"
 msgstr "{count, plural, one {Noch # Mal versuchen} other {Noch # Mal versuchen}}"
 
-#: src/features/memory/utils.ts:392
+#: src/features/memory/utils.ts:393
 msgid "{count, plural, one {Updated the links in # note} other {Updated the links in # notes}}"
 msgstr "{count, plural, one {Links in # Notiz aktualisiert} other {Links in # Notizen aktualisiert}}"
 
@@ -937,9 +937,13 @@ msgstr "{label}: {summaryText}"
 msgid "{limit, plural, one {ran longer than # minute} other {ran longer than # minutes}}"
 msgstr "{limit, plural, one {lief länger als # Minute} other {lief länger als # Minuten}}"
 
-#: src/features/memory/components/memory-graph.tsx:220
+#: src/features/memory/components/memory-graph.tsx:229
 msgid "{lineCount, plural, one {# line} other {# lines}}"
 msgstr "{lineCount, plural, one {# Linie} other {# Linien}}"
+
+#: src/features/schedules/components/automation-proposal-card.tsx:125
+msgid "{lines, plural, one {# line} other {# lines}}"
+msgstr "{lines, plural, one {# Zeile} other {# Zeilen}}"
 
 #: src/features/bots/components/export-bot-dialog.tsx:109
 msgid "{marked, plural, one {# place is marked that looks like a repository, a path on this Mac or a key.} other {# places are marked that look like a repository, a path on this Mac or a key.}}"
@@ -954,7 +958,7 @@ msgstr "{matches, plural, one {# Ergebnis} other {# Ergebnisse}}"
 msgid "{MAX_QUEUED_EVENTS, plural, one {# run was already waiting} other {# runs were already waiting}}"
 msgstr "{MAX_QUEUED_EVENTS, plural, one {# Durchlauf wartete schon} other {# Durchläufe warteten schon}}"
 
-#: src/features/schedules/utils.ts:228
+#: src/features/schedules/utils.ts:266
 msgid "{MAX_SCHEDULES, plural, one {There can be # automation} other {There can be # automations}}"
 msgstr "{MAX_SCHEDULES, plural, one {Es kann # Automatisierung geben} other {Es kann # Automatisierungen geben}}"
 
@@ -1007,7 +1011,7 @@ msgstr "{name} — IDE"
 msgid "{name} ({reason})"
 msgstr "{name} ({reason})"
 
-#: src/features/schedules/utils.ts:432
+#: src/features/schedules/utils.ts:472
 msgid "{name} (copy)"
 msgstr "{name} (Kopie)"
 
@@ -1187,11 +1191,11 @@ msgstr "{name} wurde nicht gespeichert: Zeile {line} ist ungültig"
 msgid "{name} went offline during this turn. Nothing from it was applied here."
 msgstr "{name} ist während dieses Durchlaufs offline gegangen. Nichts davon wurde hier übernommen."
 
-#: src/features/schedules/components/schedule-card.tsx:68
+#: src/features/schedules/components/schedule-card.tsx:69
 msgid "{name}, {status}"
 msgstr "{name}, {status}"
 
-#: src/features/schedules/components/schedule-card.tsx:68
+#: src/features/schedules/components/schedule-card.tsx:69
 msgid "{name}, {status}, new run"
 msgstr "{name}, {status}, neuer Durchlauf"
 
@@ -1215,7 +1219,7 @@ msgstr "{namespace} · {downloads} Downloads · {license}"
 msgid "{needsYou, plural, one {# needs you} other {# need you}}"
 msgstr "{needsYou, plural, one {# braucht dich} other {# brauchen dich}}"
 
-#: src/features/memory/components/memory-graph.tsx:218
+#: src/features/memory/components/memory-graph.tsx:227
 msgid "{noteCount, plural, one {# note} other {# notes}}"
 msgstr "{noteCount, plural, one {# Notiz} other {# Notizen}}"
 
@@ -1303,9 +1307,9 @@ msgstr "{results} in {fileCount}"
 msgid "{retries, plural, one {tries # more time} other {tries # more times}}"
 msgstr "{retries, plural, one {versucht es noch # Mal} other {versucht es noch # Mal}}"
 
-#: src/features/schedules/components/schedule-detail.tsx:101
+#: src/features/schedules/components/schedule-detail.tsx:103
 msgid "{runCount, plural, one {Last run} other {Last # runs}}"
-msgstr "{runCount, plural, one {Letzter Lauf} other {Letzte # Läufe}}"
+msgstr "{runCount, plural, one {Letzter Durchlauf} other {Letzte # Durchläufe}}"
 
 #: src/features/pull-requests/components/checks-status.tsx:28
 msgid "{running} of {total} checks running"
@@ -1398,8 +1402,8 @@ msgstr "{spoken} gedrückt, warte auf die nächste Taste"
 msgid "{state} · {at}"
 msgstr "{state} · {at}"
 
-#: src/features/schedules/components/history-page.tsx:78
-#: src/features/schedules/components/schedule-detail.tsx:113
+#: src/features/schedules/components/history-page.tsx:81
+#: src/features/schedules/components/schedule-detail.tsx:115
 msgid "{STATS_DAYS, plural, one {Last # day} other {Last # days}}"
 msgstr "{STATS_DAYS, plural, one {Letzter Tag} other {Letzte # Tage}}"
 
@@ -1407,8 +1411,8 @@ msgstr "{STATS_DAYS, plural, one {Letzter Tag} other {Letzte # Tage}}"
 msgid "{subThreads, plural, one {# sub-thread running} other {# sub-threads running}}"
 msgstr "{subThreads, plural, one {# Sub-Thread läuft} other {# Sub-Threads laufen}}"
 
-#: src/features/schedules/components/history-page.tsx:160
-#: src/features/schedules/components/schedule-detail.tsx:116
+#: src/features/schedules/components/history-page.tsx:163
+#: src/features/schedules/components/schedule-detail.tsx:118
 msgid "{successRate}% succeeded"
 msgstr "{successRate} % erfolgreich"
 
@@ -1486,7 +1490,7 @@ msgstr "Optionen für {title}"
 msgid "{title} stopped responding last time"
 msgstr "{title} hat beim letzten Mal nicht mehr reagiert"
 
-#: src/features/memory/components/memory-graph.tsx:236
+#: src/features/memory/components/memory-graph.tsx:245
 msgid "{title}, {folder}, {lines, plural, one {# line} other {# lines}}"
 msgstr "{title}, {folder}, {lines, plural, one {# Linie} other {# Linien}}"
 
@@ -1530,7 +1534,7 @@ msgstr "{toolName} in <0>{folder}</0> bleibt"
 
 #: src/features/schedules/components/schedules-header.tsx:56
 msgid "{total, plural, one {# automation} other {# automations}}"
-msgstr "{total, plural, one {# Automation} other {# Automationen}}"
+msgstr "{total, plural, one {# Automatisierung} other {# Automatisierungen}}"
 
 #: src/features/agent-hub/components/hooks-section.tsx:61
 msgid "{total, plural, one {# hook} other {# hooks}}"
@@ -2267,6 +2271,10 @@ msgstr "Darin läuft noch ein Befehl, der gestoppt wird."
 msgid "A command that runs in the folder before the agent. Exit code 0 starts the run; anything else skips it, so it costs nothing. What it prints is available as <0>{CHECK_OUTPUT}</0>."
 msgstr "Ein Befehl, der vor dem Agenten im Ordner läuft. Exit-Code 0 startet den Durchlauf; alles andere überspringt ihn, dann kostet er nichts. Was er ausgibt, steht als <0>{CHECK_OUTPUT}</0> bereit."
 
+#: src/features/schedules/utils.ts:210
+msgid "A cron pattern has 5 parts, such as 0 9 * * 1-5"
+msgstr "Ein Cron-Muster hat 5 Teile, zum Beispiel 0 9 * * 1-5"
+
 #: src/features/schedules/labels.ts:108
 #: src/features/schedules/summary.ts:25
 msgid "a deleted automation"
@@ -2376,7 +2384,7 @@ msgstr "eine neue Sitzung"
 msgid "A new worktree of {projectName}"
 msgstr "Ein neuer Worktree von {projectName}"
 
-#: src/features/schedules/components/schedule-detail.tsx:157
+#: src/features/schedules/components/schedule-detail.tsx:159
 msgid "a new worktree per run"
 msgstr "ein neuer Worktree pro Durchlauf"
 
@@ -2441,7 +2449,7 @@ msgstr "Ein Leser, der die Anleitung Wort für Wort befolgt und es merkt."
 msgid "A release risk summary from the current state."
 msgstr "Eine Übersicht der Release-Risiken aus dem aktuellen Stand."
 
-#: src/features/schedules/components/history-row.tsx:63
+#: src/features/schedules/components/history-row.tsx:65
 #: src/features/sidebar/components/thread-hover-card.tsx:69
 msgid "a removed environment"
 msgstr "einer entfernten Umgebung"
@@ -2609,9 +2617,9 @@ msgstr "Akzent"
 #: src/features/bots/components/bot-access.tsx:95
 #: src/features/bots/components/trigger-editor.tsx:301
 #: src/features/bots/constants.ts:20
-#: src/features/new-thread/components/thread-options.tsx:90
-#: src/features/schedules/components/schedule-detail.tsx:191
-#: src/features/schedules/proposals.ts:98
+#: src/features/new-thread/components/thread-options.tsx:93
+#: src/features/schedules/components/schedule-detail.tsx:193
+#: src/features/schedules/proposals.ts:109
 msgid "Access"
 msgstr "Zugriff"
 
@@ -2645,8 +2653,8 @@ msgstr "Aus deinen Projekten mit GitHub-Remote, gelesen über die GitHub CLI"
 msgid "Actions for {title}"
 msgstr "Aktionen für {title}"
 
-#: src/features/schedules/components/schedule-panel.tsx:58
-#: src/features/schedules/components/schedule-panel.tsx:61
+#: src/features/schedules/components/schedule-panel.tsx:71
+#: src/features/schedules/components/schedule-panel.tsx:74
 #: src/features/schedules/tools.ts:165
 msgid "Active"
 msgstr "Aktiv"
@@ -2747,7 +2755,7 @@ msgstr "Füge ein Projekt hinzu oder starte einen Thread in einem Notizordner."
 msgid "Add a repository to start listening."
 msgstr "Füge ein Repository hinzu, damit er zuhört."
 
-#: src/features/schedules/utils.ts:214
+#: src/features/schedules/utils.ts:251
 msgid "Add a repository to the GitHub trigger"
 msgstr "Füge dem GitHub-Auslöser ein Repository hinzu"
 
@@ -3024,9 +3032,9 @@ msgstr "Erneut nach 1, 5 und 15 Minuten, im selben Durchlauf."
 #: src/features/bots/components/bot-settings.tsx:75
 #: src/features/bots/components/create-bot-dialog.tsx:290
 #: src/features/find-sessions/components/find-sessions-dialog.tsx:222
-#: src/features/new-thread/components/thread-options.tsx:75
-#: src/features/schedules/components/editor-page.tsx:188
-#: src/features/schedules/components/schedule-detail.tsx:188
+#: src/features/new-thread/components/thread-options.tsx:78
+#: src/features/schedules/components/editor-page.tsx:189
+#: src/features/schedules/components/schedule-detail.tsx:190
 msgid "Agent"
 msgstr "Agent"
 
@@ -3065,7 +3073,7 @@ msgstr "Agent Sync schreibt die Verweise erst, wenn es sie gibt."
 msgid "Agent work check"
 msgstr "Agentenarbeit prüfen"
 
-#: src/features/schedules/components/editor-page.tsx:189
+#: src/features/schedules/components/editor-page.tsx:190
 msgid "Agent, model and access"
 msgstr "Agent, Modell und Zugriff"
 
@@ -3143,7 +3151,7 @@ msgstr "Alle Apps, Daten und Einstellungen auf diesem Simulator ({runtime}) werd
 msgid "All apps, data and settings on this simulator are deleted, as on a new device. This cannot be undone."
 msgstr "Alle Apps, Daten und Einstellungen auf diesem Simulator werden gelöscht, wie bei einem neuen Gerät. Das lässt sich nicht rückgängig machen."
 
-#: src/features/schedules/components/history-page.tsx:82
+#: src/features/schedules/components/history-page.tsx:85
 msgid "All automations"
 msgstr "Alle Automatisierungen"
 
@@ -3541,7 +3549,7 @@ msgstr "Archivierte Threads. Stell einen wieder her oder lösche ihn endgültig.
 msgid "Arguments"
 msgstr "Argumente"
 
-#: src/features/memory/components/memory-graph.tsx:169
+#: src/features/memory/components/memory-graph.tsx:177
 msgid "Arranging the notes…"
 msgstr "Notizen werden angeordnet…"
 
@@ -3710,7 +3718,7 @@ msgstr "um"
 msgid "At a limit, a thread moves to the next account in the fallback chain and continues, or waits and resumes when it resets."
 msgstr "An einem Limit wechselt ein Thread zum nächsten Konto der Ausweichkette und macht weiter, oder er wartet und setzt fort, sobald das Limit zurückgesetzt ist."
 
-#: src/features/schedules/components/repeat-field.tsx:82
+#: src/features/schedules/components/repeat-field.tsx:77
 msgid "at minute"
 msgstr "bei Minute"
 
@@ -3784,15 +3792,19 @@ msgstr "Automatisch: Agenten wählen ihn, wenn er passt"
 msgid "Automatically check for updates"
 msgstr "Automatisch nach Updates suchen"
 
-#: src/features/schedules/components/history-row.tsx:26
 #: src/features/settings/constants.ts:256
 msgid "Automation"
 msgstr "Automation"
 
-#: src/features/schedules/components/schedule-card.tsx:95
-#: src/features/schedules/components/schedule-card.tsx:99
-#: src/features/schedules/components/schedule-panel.tsx:78
-#: src/features/schedules/components/schedule-panel.tsx:80
+#: src/features/schedules/components/history-row.tsx:26
+msgctxt "column"
+msgid "Automation"
+msgstr "Automatisierung"
+
+#: src/features/schedules/components/schedule-card.tsx:96
+#: src/features/schedules/components/schedule-card.tsx:100
+#: src/features/schedules/components/schedule-panel.tsx:91
+#: src/features/schedules/components/schedule-panel.tsx:93
 msgid "Automation actions"
 msgstr "Automatisierungsaktionen"
 
@@ -3804,7 +3816,7 @@ msgstr "Automatisierung, nach der sie läuft"
 msgid "Automation run"
 msgstr "Automatisierungslauf"
 
-#: src/features/schedules/components/run-card.tsx:43
+#: src/features/schedules/components/run-card.tsx:44
 msgid "Automation run from {when}"
 msgstr "Automatisierungslauf vom {when}"
 
@@ -3813,7 +3825,7 @@ msgstr "Automatisierungslauf vom {when}"
 msgid "Automation templates"
 msgstr "Automatisierungs-Vorlagen"
 
-#: src/features/schedules/components/history-page.tsx:76
+#: src/features/schedules/components/history-page.tsx:77
 #: src/features/schedules/components/schedules-header.tsx:53
 #: src/features/schedules/components/schedules-sidebar.tsx:145
 #: src/features/shell/constants.ts:51
@@ -3844,7 +3856,11 @@ msgstr "Zurück zu den Branches"
 msgid "Back to plugins"
 msgstr "Zurück zu den Plugins"
 
-#: src/features/schedules/components/editor-page.tsx:105
+#: src/features/schedules/components/run-card.tsx:53
+msgid "Back to the automation"
+msgstr "Zurück zur Automatisierung"
+
+#: src/features/schedules/components/editor-page.tsx:106
 #: src/features/schedules/components/gallery-page.tsx:61
 #: src/features/schedules/components/history-page.tsx:45
 msgid "Back to the automations"
@@ -3894,7 +3910,7 @@ msgstr "Bevor ein Shell-Befehl läuft"
 msgid "Before an MCP tool runs"
 msgstr "Bevor ein MCP-Tool läuft"
 
-#: src/features/schedules/components/editor-page.tsx:220
+#: src/features/schedules/components/editor-page.tsx:221
 msgid "Before and after"
 msgstr "Davor und danach"
 
@@ -4011,11 +4027,11 @@ msgstr "Bot-Auslöser"
 msgid "Both"
 msgstr "Beide"
 
-#: src/features/memory/utils.ts:302
+#: src/features/memory/utils.ts:303
 msgid "Both about {words}"
 msgstr "Beide über {words}"
 
-#: src/features/memory/utils.ts:296
+#: src/features/memory/utils.ts:297
 msgid "Both tagged {tags}"
 msgstr "Beide mit dem Tag {tags}"
 
@@ -4312,7 +4328,7 @@ msgstr "Kategorie"
 msgid "Cause: files.ts:88, since last Tuesday. A small fix. Should a worker make it?"
 msgstr "Ursache: files.ts:88, seit letztem Dienstag. Ein kleiner Fix. Soll ein Worker ihn machen?"
 
-#: src/features/memory/components/graph-settings.tsx:94
+#: src/features/memory/components/graph-settings.tsx:99
 msgid "Center"
 msgstr "Mitte"
 
@@ -4334,7 +4350,7 @@ msgstr "Dateien im Ordner des Durchlaufs ändern"
 msgid "Change image…"
 msgstr "Bild ändern…"
 
-#: src/features/schedules/components/automation-proposal-card.tsx:82
+#: src/features/schedules/components/automation-proposal-card.tsx:88
 msgid "Change it"
 msgstr "Ändern"
 
@@ -4346,7 +4362,7 @@ msgstr "Ändere die übrigen Einstellungen in Mood Code auf {computer}."
 msgid "Change its other settings in Mood Code on that computer."
 msgstr "Ändere die übrigen Einstellungen in Mood Code auf jenem Computer."
 
-#: src/features/schedules/components/automation-proposal-card.tsx:43
+#: src/features/schedules/components/automation-proposal-card.tsx:44
 msgid "Change the automation “{name}”"
 msgstr "Die Automatisierung „{name}“ ändern"
 
@@ -4496,7 +4512,7 @@ msgstr "Fertige Agentenarbeit prüfen"
 
 #: src/features/schedules/components/gallery-page.tsx:201
 #: src/features/schedules/components/run-options.tsx:40
-#: src/features/schedules/components/schedule-detail.tsx:184
+#: src/features/schedules/components/schedule-detail.tsx:186
 msgid "Check first"
 msgstr "Zuerst prüfen"
 
@@ -4557,7 +4573,7 @@ msgstr "Prüfe, ob es stummgeschaltet ist, oder wähle unter Einstellungen → S
 msgid "Check the docs"
 msgstr "Die Doku prüfen"
 
-#: src/features/schedules/utils.ts:524
+#: src/features/schedules/utils.ts:564
 msgid "Check the folder, access and check command of each before you resume it."
 msgstr "Prüfe bei jeder Ordner, Zugriff und Prüfbefehl, bevor du sie fortsetzt."
 
@@ -4853,7 +4869,7 @@ msgstr "Terminalverlauf löschen"
 msgid "Clear terminal history?"
 msgstr "Terminal-Verlauf löschen?"
 
-#: src/features/memory/components/memory-graph.tsx:207
+#: src/features/memory/components/memory-graph.tsx:216
 msgid "Clear the filters"
 msgstr "Filter zurücksetzen"
 
@@ -4888,8 +4904,8 @@ msgstr "Zum Bearbeiten klicken"
 #: src/features/composer/components/dictation-notice.tsx:57
 #: src/features/composer/components/image-viewer.tsx:94
 #: src/features/editor/components/tab-context-menu.tsx:24
-#: src/features/memory/components/note-view.tsx:104
-#: src/features/memory/components/note-view.tsx:107
+#: src/features/memory/components/note-view.tsx:125
+#: src/features/memory/components/note-view.tsx:126
 #: src/features/menu-bar/constants.ts:57
 #: src/features/settings/components/cli-update-dialog.tsx:88
 #: src/features/terminal/components/terminal-panel.tsx:196
@@ -4981,8 +4997,8 @@ msgstr "Tab schließen"
 msgid "Close Terminal"
 msgstr "Terminal schließen"
 
-#: src/features/schedules/components/run-card.tsx:64
-#: src/features/schedules/components/run-card.tsx:65
+#: src/features/schedules/components/run-card.tsx:74
+#: src/features/schedules/components/run-card.tsx:75
 msgid "Close the run"
 msgstr "Durchlauf schließen"
 
@@ -5659,7 +5675,7 @@ msgstr "{name} konnte nicht hinzugefügt werden"
 msgid "Could not add the agent"
 msgstr "Agent konnte nicht hinzugefügt werden"
 
-#: src/features/memory/utils.ts:437
+#: src/features/memory/utils.ts:440
 msgid "Could not add the link: {reason}"
 msgstr "Der Link konnte nicht hinzugefügt werden: {reason}"
 
@@ -5689,7 +5705,7 @@ msgstr "Die Änderungen konnten nicht angewendet werden: {reason}"
 msgid "Could not apply the model options: {reason}"
 msgstr "Modelloptionen konnten nicht angewendet werden: {reason}"
 
-#: src/features/schedules/utils.ts:712
+#: src/features/schedules/utils.ts:752
 msgid "Could not apply the proposal: {detail}"
 msgstr "Vorschlag konnte nicht angewendet werden: {detail}"
 
@@ -5697,7 +5713,7 @@ msgstr "Vorschlag konnte nicht angewendet werden: {detail}"
 msgid "Could not approve the trigger"
 msgstr "Auslöser konnte nicht genehmigt werden"
 
-#: src/features/schedules/utils.ts:701
+#: src/features/schedules/utils.ts:741
 msgid "Could not ask for improvements: {detail}"
 msgstr "Verbesserungen konnten nicht angefragt werden: {detail}"
 
@@ -5813,7 +5829,7 @@ msgstr "{name} konnte nicht gelöscht werden: {reason}"
 msgid "Could not delete the bot"
 msgstr "Der Bot konnte nicht gelöscht werden"
 
-#: src/features/memory/utils.ts:491
+#: src/features/memory/utils.ts:494
 msgid "Could not delete the note: {reason}"
 msgstr "Notiz konnte nicht gelöscht werden: {reason}"
 
@@ -5831,7 +5847,7 @@ msgstr "Der Worktree konnte nicht gelöscht werden"
 msgid "Could not discard changes"
 msgstr "Änderungen konnten nicht verworfen werden"
 
-#: src/features/schedules/utils.ts:712
+#: src/features/schedules/utils.ts:752
 msgid "Could not discard the proposal: {detail}"
 msgstr "Vorschlag konnte nicht verworfen werden: {detail}"
 
@@ -5844,7 +5860,7 @@ msgstr "{name} konnte nicht geladen werden"
 msgid "Could not download the speech model"
 msgstr "Das Sprachmodell konnte nicht geladen werden"
 
-#: src/features/schedules/utils.ts:437
+#: src/features/schedules/utils.ts:477
 msgid "Could not duplicate the automation: {detail}"
 msgstr "Die Automatisierung konnte nicht dupliziert werden: {detail}"
 
@@ -5860,7 +5876,7 @@ msgstr "{name} konnte nicht exportiert werden"
 msgid "Could not export {name}: {message}"
 msgstr "{name} konnte nicht exportiert werden: {message}"
 
-#: src/features/schedules/utils.ts:503
+#: src/features/schedules/utils.ts:543
 msgid "Could not export the automations: {detail}"
 msgstr "Die Automatisierungen konnten nicht exportiert werden: {detail}"
 
@@ -5885,15 +5901,15 @@ msgstr "Der Thread konnte nicht übergeben werden: {reason}"
 msgid "Could not import “{prompt}”"
 msgstr "„{prompt}“ konnte nicht importiert werden"
 
-#: src/features/schedules/utils.ts:477
+#: src/features/schedules/utils.ts:517
 msgid "Could not import {name}: {detail}"
 msgstr "{name} konnte nicht importiert werden: {detail}"
 
-#: src/features/schedules/utils.ts:528
+#: src/features/schedules/utils.ts:568
 msgid "Could not import the automations: {detail}"
 msgstr "Die Automatisierungen konnten nicht importiert werden: {detail}"
 
-#: src/features/schedules/utils.ts:641
+#: src/features/schedules/utils.ts:681
 msgid "Could not improve the instructions"
 msgstr "Die Anweisungen konnten nicht verbessert werden"
 
@@ -5901,7 +5917,7 @@ msgstr "Die Anweisungen konnten nicht verbessert werden"
 msgid "Could not install {name}"
 msgstr "{name} konnte nicht installiert werden"
 
-#: src/features/schedules/utils.ts:634
+#: src/features/schedules/utils.ts:674
 msgid "Could not keep the proposal: {detail}"
 msgstr "Der Vorschlag konnte nicht übernommen werden: {detail}"
 
@@ -5917,7 +5933,7 @@ msgstr "Zusammenführen mit dem übergeordneten Thread fehlgeschlagen"
 msgid "Could not merge the worktree"
 msgstr "Der Worktree konnte nicht gemergt werden"
 
-#: src/features/memory/utils.ts:475
+#: src/features/memory/utils.ts:478
 msgid "Could not move the note: {reason}"
 msgstr "Die Notiz konnte nicht verschoben werden: {reason}"
 
@@ -5972,7 +5988,7 @@ msgstr "Seite konnte nicht geöffnet werden"
 msgid "Could not open the picker: {reason}"
 msgstr "Auswahl konnte nicht geöffnet werden: {reason}"
 
-#: src/features/memory/utils.ts:512
+#: src/features/memory/utils.ts:515
 msgid "Could not open the project's notes: {reason}"
 msgstr "Notizen des Projekts konnten nicht geöffnet werden: {reason}"
 
@@ -6050,7 +6066,7 @@ msgstr "{name} konnte nicht neu geladen werden"
 msgid "Could not remove {name}"
 msgstr "{name} konnte nicht entfernt werden"
 
-#: src/features/schedules/utils.ts:460
+#: src/features/schedules/utils.ts:500
 msgid "Could not remove the automation folder: {detail}"
 msgstr "Automatisierungsordner konnte nicht entfernt werden: {detail}"
 
@@ -6123,7 +6139,7 @@ msgstr "Speichern fehlgeschlagen"
 msgid "Could not save {name}: {reason}"
 msgstr "{name} konnte nicht gespeichert werden: {reason}"
 
-#: src/features/schedules/utils.ts:361
+#: src/features/schedules/utils.ts:401
 msgid "Could not save the automation: {detail}"
 msgstr "Automatisierung konnte nicht gespeichert werden: {detail}"
 
@@ -6139,8 +6155,8 @@ msgstr "Umgebung konnte nicht gespeichert werden"
 msgid "Could not save the models"
 msgstr "Modelle konnten nicht gespeichert werden"
 
-#: src/features/memory/utils.ts:454
-#: src/features/memory/utils.ts:465
+#: src/features/memory/utils.ts:457
+#: src/features/memory/utils.ts:468
 msgid "Could not save the note: {reason}"
 msgstr "Die Notiz konnte nicht gespeichert werden: {reason}"
 
@@ -6191,7 +6207,7 @@ msgstr "Kopplung konnte nicht gestartet werden"
 msgid "Could not start the terminal"
 msgstr "Terminal konnte nicht gestartet werden"
 
-#: src/features/schedules/utils.ts:388
+#: src/features/schedules/utils.ts:428
 msgid "Could not start the test: {detail}"
 msgstr "Der Test konnte nicht gestartet werden: {detail}"
 
@@ -6243,9 +6259,9 @@ msgstr "Der Auslöser konnte nicht eingeschaltet werden"
 msgid "Could not undo the save of {name}: {reason}"
 msgstr "Das Speichern von {name} konnte nicht rückgängig gemacht werden: {reason}"
 
-#: src/features/memory/utils.ts:194
-#: src/features/memory/utils.ts:352
-#: src/features/memory/utils.ts:500
+#: src/features/memory/utils.ts:195
+#: src/features/memory/utils.ts:353
+#: src/features/memory/utils.ts:503
 #: src/features/skills/utils.ts:70
 msgid "Could not undo: {reason}"
 msgstr "Rückgängig machen fehlgeschlagen: {reason}"
@@ -6267,7 +6283,7 @@ msgstr "Mood Code konnte nicht aktualisiert werden"
 msgid "Could not update Mood Code."
 msgstr "Mood Code konnte nicht aktualisiert werden."
 
-#: src/features/memory/utils.ts:364
+#: src/features/memory/utils.ts:365
 msgid "Could not update the links in the open note: {reason}"
 msgstr "Die Links in der geöffneten Notiz konnten nicht aktualisiert werden: {reason}"
 
@@ -6275,7 +6291,7 @@ msgstr "Die Links in der geöffneten Notiz konnten nicht aktualisiert werden: {r
 msgid "Could not update to Mood Code {version}"
 msgstr "Update auf Mood Code {version} fehlgeschlagen"
 
-#: src/features/memory/utils.ts:162
+#: src/features/memory/utils.ts:163
 msgid "Could not use that vault folder: {reason}"
 msgstr "Dieser Vault-Ordner kann nicht verwendet werden: {reason}"
 
@@ -6319,7 +6335,7 @@ msgstr "Plugin erstellen…"
 msgid "Create a token"
 msgstr "Token erstellen"
 
-#: src/routes/schedules.tsx:91
+#: src/routes/schedules.tsx:101
 msgid "Create an automation, or start from a template, with the buttons on the left."
 msgstr "Erstelle links eine Automatisierung oder starte mit einer Vorlage."
 
@@ -6355,7 +6371,7 @@ msgstr "Branch erstellen…"
 msgid "Create from {sourceName}’s…"
 msgstr "Aus {sourceName} erstellen…"
 
-#: src/features/schedules/components/automation-proposal-card.tsx:80
+#: src/features/schedules/components/automation-proposal-card.tsx:86
 msgid "Create it"
 msgstr "Erstellen"
 
@@ -6413,7 +6429,7 @@ msgstr "Code wird erstellt…"
 msgid "Creating branch…"
 msgstr "Branch wird erstellt…"
 
-#: src/features/schedules/components/repeat-field.tsx:146
+#: src/features/schedules/components/repeat-field.tsx:140
 msgid "Cron pattern"
 msgstr "Cron-Muster"
 
@@ -6568,7 +6584,7 @@ msgstr "Datum und Uhrzeit"
 msgid "Day"
 msgstr "Tag"
 
-#: src/features/schedules/components/repeat-field.tsx:127
+#: src/features/schedules/components/repeat-field.tsx:121
 msgid "Day of the month"
 msgstr "Tag des Monats"
 
@@ -6634,11 +6650,11 @@ msgstr "Standard-Aufwand"
 msgid "Default model"
 msgstr "Standardmodell"
 
-#: src/features/new-thread/components/thread-options.tsx:112
+#: src/features/new-thread/components/thread-options.tsx:116
 msgid "Defaults come from {name}’s project settings."
 msgstr "Die Vorgaben kommen aus den Projekteinstellungen von {name}."
 
-#: src/features/new-thread/components/thread-options.tsx:113
+#: src/features/new-thread/components/thread-options.tsx:117
 msgid "Defaults come from your last pick and Settings → Threads."
 msgstr "Die Vorgaben kommen aus deiner letzten Wahl und Einstellungen → Threads."
 
@@ -6730,7 +6746,7 @@ msgstr "Datei löschen"
 msgid "Delete instance"
 msgstr "Instanz löschen"
 
-#: src/features/schedules/components/automation-proposal-card.tsx:84
+#: src/features/schedules/components/automation-proposal-card.tsx:90
 msgid "Delete it"
 msgstr "Löschen"
 
@@ -6739,7 +6755,7 @@ msgstr "Löschen"
 msgid "Delete note"
 msgstr "Notiz löschen"
 
-#: src/features/schedules/components/automation-proposal-card.tsx:45
+#: src/features/schedules/components/automation-proposal-card.tsx:46
 msgid "Delete the automation “{name}”"
 msgstr "Die Automatisierung „{name}“ löschen"
 
@@ -6800,8 +6816,8 @@ msgid "Delete worktrees whose branch is merged"
 msgstr "Worktrees löschen, deren Branch gemergt ist"
 
 #: src/features/agent-hub/components/skills-section.tsx:225
-#: src/features/schedules/components/schedule-card.tsx:130
-#: src/features/schedules/components/schedule-panel.tsx:97
+#: src/features/schedules/components/schedule-card.tsx:131
+#: src/features/schedules/components/schedule-panel.tsx:110
 #: src/features/sidebar/components/rail-bots.tsx:463
 msgid "Delete…"
 msgstr "Löschen…"
@@ -6863,13 +6879,13 @@ msgstr "Deploy-Reporter"
 msgid "Deployments, deploy workflows or releases on GitHub"
 msgstr "Deployments, Deploy-Workflows oder Releases auf GitHub"
 
-#: src/features/schedules/utils.ts:298
+#: src/features/schedules/utils.ts:336
 msgid "Describe what to do and when after {slashCommand}"
 msgstr "Beschreibe nach {slashCommand}, was wann passieren soll"
 
 #: src/features/pull-requests/components/pr-summary-tab.tsx:123
-#: src/features/schedules/components/editor-page.tsx:163
-#: src/features/schedules/proposals.ts:115
+#: src/features/schedules/components/editor-page.tsx:164
+#: src/features/schedules/proposals.ts:107
 msgid "Description"
 msgstr "Beschreibung"
 
@@ -7143,7 +7159,7 @@ msgstr "Fertig"
 msgid "Done, unread"
 msgstr "Fertig, ungelesen"
 
-#: src/features/memory/components/graph-settings.tsx:90
+#: src/features/memory/components/graph-settings.tsx:95
 msgid "Dot size"
 msgstr "Punktgröße"
 
@@ -7261,8 +7277,8 @@ msgstr "Entferne den Header dort und ersetze die Tokens der letzten 7 Tage. 11 w
 msgid "Dropped {who} on {where}: not on Who can ask"
 msgstr "{who} auf {where} verworfen: nicht auf Wer fragen darf"
 
-#: src/features/schedules/components/schedule-card.tsx:121
-#: src/features/schedules/components/schedule-panel.tsx:88
+#: src/features/schedules/components/schedule-card.tsx:122
+#: src/features/schedules/components/schedule-panel.tsx:101
 #: src/features/themes/components/theme-picker.tsx:252
 msgid "Duplicate"
 msgstr "Duplizieren"
@@ -7303,7 +7319,7 @@ msgstr "Jedes Telefon und jeder Desktop wird einmal gekoppelt; Widerrufen trennt
 msgid "Each project’s name, icon, scripts and the defaults its threads start with."
 msgstr "Name, Symbol und Skripte jedes Projekts und die Vorgaben, mit denen seine Threads starten."
 
-#: src/features/schedules/components/schedule-detail.tsx:205
+#: src/features/schedules/components/schedule-detail.tsx:207
 msgid "Each run"
 msgstr "Jeder Durchlauf"
 
@@ -7316,12 +7332,12 @@ msgstr "Jeder Lauf bekommt den niedrigeren Zugriff von diesem und dem des Bots. 
 #: src/features/formatter/components/custom-formatter-list.tsx:114
 #: src/features/inbox/utils.ts:56
 #: src/features/memory/components/note-menu.tsx:46
-#: src/features/memory/components/note-view.tsx:89
+#: src/features/memory/components/note-view.tsx:110
 #: src/features/menu-bar/constants.ts:69
-#: src/features/schedules/components/schedule-card.tsx:117
-#: src/features/schedules/components/schedule-detail.tsx:218
-#: src/features/schedules/components/schedule-panel.tsx:67
-#: src/features/schedules/components/schedule-panel.tsx:70
+#: src/features/schedules/components/schedule-card.tsx:118
+#: src/features/schedules/components/schedule-detail.tsx:220
+#: src/features/schedules/components/schedule-panel.tsx:80
+#: src/features/schedules/components/schedule-panel.tsx:83
 #: src/features/scripts/components/script-list.tsx:51
 #: src/features/themes/components/theme-picker.tsx:249
 #: src/features/threads/components/prompt-queue.tsx:167
@@ -7342,7 +7358,7 @@ msgstr "{name} bearbeiten"
 msgid "Edit {path}"
 msgstr "{path} bearbeiten"
 
-#: src/features/schedules/components/editor-page.tsx:112
+#: src/features/schedules/components/editor-page.tsx:113
 msgid "Edit automation"
 msgstr "Automatisierung bearbeiten"
 
@@ -7586,7 +7602,7 @@ msgstr "Jede ID, auf die ein Befehl, Tastenkürzel oder Statuseintrag zeigt, gib
 msgid "Every item is in the sidebar."
 msgstr "Alle Einträge sind in der Seitenleiste."
 
-#: src/features/memory/components/memory-graph.tsx:133
+#: src/features/memory/components/memory-graph.tsx:141
 msgid "Every note becomes a dot here, with a line to each note it links to or is related to. Notes appear as agents save them, or when you write one."
 msgstr "Jede Notiz wird hier zu einem Punkt, mit einer Linie zu jeder Notiz, die sie verlinkt oder die mit ihr verwandt ist. Notizen erscheinen, sobald Agenten sie speichern oder du eine schreibst."
 
@@ -7697,7 +7713,7 @@ msgstr "{name} exportieren"
 msgid "Export all…"
 msgstr "Alle exportieren…"
 
-#: src/features/schedules/utils.ts:488
+#: src/features/schedules/utils.ts:528
 msgid "Export automations"
 msgstr "Automatisierungen exportieren"
 
@@ -7705,8 +7721,8 @@ msgstr "Automatisierungen exportieren"
 msgid "Export bot…"
 msgstr "Bot exportieren…"
 
-#: src/features/schedules/components/schedule-card.tsx:125
-#: src/features/schedules/components/schedule-panel.tsx:92
+#: src/features/schedules/components/schedule-card.tsx:126
+#: src/features/schedules/components/schedule-panel.tsx:105
 #: src/features/sidebar/components/rail-bots.tsx:459
 msgid "Export…"
 msgstr "Exportieren…"
@@ -8040,8 +8056,8 @@ msgstr "Wird am Telefon abgeschlossen…"
 msgid "Firewall"
 msgstr "Firewall"
 
-#: src/features/memory/components/memory-graph.tsx:175
-#: src/features/memory/components/memory-graph.tsx:178
+#: src/features/memory/components/memory-graph.tsx:183
+#: src/features/memory/components/memory-graph.tsx:186
 msgid "Fit the whole graph"
 msgstr "Ganzen Graphen zeigen"
 
@@ -8071,7 +8087,7 @@ msgid "Focused input"
 msgstr "Fokussierte Eingabe"
 
 #: src/features/memory/components/note-editor.tsx:153
-#: src/features/schedules/components/schedule-detail.tsx:151
+#: src/features/schedules/components/schedule-detail.tsx:153
 #: src/features/schedules/components/where-fields.tsx:54
 #: src/features/settings/components/project-page.tsx:270
 #: src/features/user-plugins/components/user-plugin-card.tsx:55
@@ -8097,7 +8113,7 @@ msgstr "Ordner, in dem die Automatisierung läuft"
 msgid "Folder…"
 msgstr "Ordner…"
 
-#: src/features/memory/components/graph-settings.tsx:58
+#: src/features/memory/components/graph-settings.tsx:63
 msgid "Folders"
 msgstr "Ordner"
 
@@ -8122,7 +8138,7 @@ msgstr "schriftgröße umbruch sprachserver lsp typescript javascript hover fehl
 msgid "For Mine and Review requested. All open and Closed set it themselves."
 msgstr "Für Meine und Review angefragt. Alle offenen und Geschlossen legen ihn selbst fest."
 
-#: src/features/memory/components/graph-settings.tsx:93
+#: src/features/memory/components/graph-settings.tsx:98
 msgid "Forces"
 msgstr "Kräfte"
 
@@ -8267,6 +8283,14 @@ msgstr "Von"
 #: src/features/worktrees/components/checkout-field.tsx:108
 msgid "from {base}"
 msgstr "von {base}"
+
+#: src/features/schedules/components/repeat-field.tsx:210
+msgid "From {min} to {max} only"
+msgstr "Nur von {min} bis {max}"
+
+#: src/features/schedules/components/repeat-field.tsx:214
+msgid "From {min} to {max} only, so it stays at {value}"
+msgstr "Nur von {min} bis {max}, daher bleibt es bei {value}"
 
 #: src/features/inbox/components/inbox-row.tsx:326
 msgid "from {parentTitle}"
@@ -8519,7 +8543,7 @@ msgstr "GitHub-Benutzername"
 msgid "GitHub username to add"
 msgstr "Hinzuzufügender GitHub-Benutzername"
 
-#: src/features/schedules/utils.ts:211
+#: src/features/schedules/utils.ts:248
 msgid "Give it a name"
 msgstr "Gib ihr einen Namen"
 
@@ -8656,9 +8680,9 @@ msgstr "Erteilt"
 msgid "Graph"
 msgstr "Graph"
 
-#: src/features/memory/components/graph-settings.tsx:39
-#: src/features/memory/components/memory-graph.tsx:185
-#: src/features/memory/components/memory-graph.tsx:188
+#: src/features/memory/components/graph-settings.tsx:44
+#: src/features/memory/components/memory-graph.tsx:193
+#: src/features/memory/components/memory-graph.tsx:197
 msgid "Graph settings"
 msgstr "Graph-Einstellungen"
 
@@ -8897,8 +8921,8 @@ msgid "High: api/log.ts:31 writes the sign-in header into the log since #480."
 msgstr "Hoch: api/log.ts:31 schreibt seit #480 den Anmelde-Header ins Log."
 
 #: src/features/schedules/components/history-page.tsx:52
-#: src/features/schedules/components/history-page.tsx:106
-#: src/features/schedules/components/schedule-history.tsx:24
+#: src/features/schedules/components/history-page.tsx:109
+#: src/features/schedules/components/schedule-history.tsx:29
 #: src/features/schedules/components/schedules-header.tsx:97
 #: src/features/schedules/constants.ts:177
 msgid "History"
@@ -9151,9 +9175,9 @@ msgstr "Untätig"
 msgid "Idle · This Mac"
 msgstr "Untätig · Dieser Mac"
 
-#: src/features/schedules/components/editor-page.tsx:203
-#: src/features/schedules/components/editor-page.tsx:207
-#: src/features/schedules/components/schedule-detail.tsx:202
+#: src/features/schedules/components/editor-page.tsx:204
+#: src/features/schedules/components/editor-page.tsx:208
+#: src/features/schedules/components/schedule-detail.tsx:204
 msgid "If it asks"
 msgstr "Bei Rückfragen"
 
@@ -9218,7 +9242,7 @@ msgstr "Importieren"
 msgid "Import {count}"
 msgstr "{count} importieren"
 
-#: src/features/schedules/utils.ts:509
+#: src/features/schedules/utils.ts:549
 msgid "Import automations"
 msgstr "Automatisierungen importieren"
 
@@ -9255,17 +9279,17 @@ msgstr "Aus {label} importiert. Der nächste Prompt startet eine neue Sitzung mi
 msgid "Imported from T3 Code"
 msgstr "Aus T3 Code importiert"
 
-#: src/features/schedules/utils.ts:679
+#: src/features/schedules/utils.ts:719
 msgid "Improve {name}"
 msgstr "{name} verbessern"
 
-#: src/features/schedules/components/history-row.tsx:143
-#: src/features/schedules/components/history-row.tsx:146
+#: src/features/schedules/components/history-row.tsx:151
+#: src/features/schedules/components/history-row.tsx:154
 msgid "Improve from this run"
 msgstr "Anhand dieses Durchlaufs verbessern"
 
-#: src/features/schedules/components/history-row.tsx:143
-#: src/features/schedules/components/history-row.tsx:146
+#: src/features/schedules/components/history-row.tsx:151
+#: src/features/schedules/components/history-row.tsx:154
 msgid "Improving the instructions…"
 msgstr "Die Anweisungen werden verbessert …"
 
@@ -9287,7 +9311,7 @@ msgstr "In einem Claude-Thread zählt ein Timer neben dem Nachrichtenfeld die Mi
 msgid "In a new worktree per run"
 msgstr "In einem neuen Worktree pro Durchlauf"
 
-#: src/features/schedules/components/repeat-field.tsx:170
+#: src/features/schedules/components/repeat-field.tsx:165
 msgid "In a shorter month it runs on the last day."
 msgstr "In einem kürzeren Monat läuft sie am letzten Tag."
 
@@ -9476,7 +9500,7 @@ msgstr "Eingang"
 msgid "Incident scribe"
 msgstr "Vorfall-Schreiber"
 
-#: src/features/memory/components/graph-settings.tsx:56
+#: src/features/memory/components/graph-settings.tsx:61
 msgid "Index files"
 msgstr "Indexdateien"
 
@@ -9677,9 +9701,9 @@ msgstr "Wird installiert…"
 #: src/features/schedules/components/gallery-page.tsx:209
 #: src/features/schedules/components/instructions-field.tsx:37
 #: src/features/schedules/components/plugin-template-preview.tsx:78
-#: src/features/schedules/components/schedule-detail.tsx:210
-#: src/features/schedules/components/schedule-detail.tsx:213
-#: src/features/schedules/proposals.ts:116
+#: src/features/schedules/components/schedule-detail.tsx:212
+#: src/features/schedules/components/schedule-detail.tsx:215
+#: src/features/schedules/proposals.ts:80
 msgid "Instructions"
 msgstr "Anweisungen"
 
@@ -9910,12 +9934,12 @@ msgstr "Sein Konfigurationsordner bleibt auf der Festplatte."
 msgid "Its emulator window is open."
 msgstr "Das Emulator-Fenster ist geöffnet."
 
-#: src/features/schedules/components/schedule-card.tsx:85
-#: src/features/schedules/components/schedule-detail.tsx:177
+#: src/features/schedules/components/schedule-card.tsx:86
+#: src/features/schedules/components/schedule-detail.tsx:179
 msgid "Its environment was removed"
 msgstr "Seine Umgebung wurde entfernt"
 
-#: src/features/schedules/components/schedule-card.tsx:90
+#: src/features/schedules/components/schedule-card.tsx:91
 msgid "Its environment was removed, so it runs on This Mac. Edit it to pick another."
 msgstr "Seine Umgebung wurde entfernt, deshalb läuft er auf diesem Mac. Bearbeite ihn, um eine andere zu wählen."
 
@@ -10005,7 +10029,7 @@ msgstr "sein Thread wurde gelöscht"
 msgid "Its threads leave this window, and the other computer is asked to stop trusting this one. Nothing else changes there."
 msgstr "Seine Threads verschwinden aus diesem Fenster, und der andere Computer wird gebeten, diesem nicht mehr zu vertrauen. Sonst ändert sich dort nichts."
 
-#: src/features/schedules/utils.ts:403
+#: src/features/schedules/utils.ts:443
 msgid "Its time has passed. Edit it to pick another."
 msgstr "Ihre Zeit ist vorbei. Bearbeite sie, um eine andere zu wählen."
 
@@ -10054,7 +10078,7 @@ msgstr "gerade eben"
 msgid "Keep an incident log"
 msgstr "Ein Vorfall-Protokoll führen"
 
-#: src/features/schedules/components/editor-page.tsx:245
+#: src/features/schedules/components/editor-page.tsx:246
 msgid "Keep editing"
 msgstr "Weiter bearbeiten"
 
@@ -10243,7 +10267,7 @@ msgstr "Startargumente"
 msgid "Launch command"
 msgstr "Startbefehl"
 
-#: src/features/schedules/components/editor-page.tsx:248
+#: src/features/schedules/components/editor-page.tsx:249
 msgid "Leave"
 msgstr "Verlassen"
 
@@ -10255,7 +10279,7 @@ msgstr "Schreib einen Kommentar"
 msgid "Leave out a tool you already run another way."
 msgstr "Lass ein Werkzeug weg, das du schon anders nutzt."
 
-#: src/features/schedules/components/editor-page.tsx:237
+#: src/features/schedules/components/editor-page.tsx:238
 msgid "Leave without saving?"
 msgstr "Ohne Speichern verlassen?"
 
@@ -10332,7 +10356,7 @@ msgstr "Zeile {lines}"
 msgid "Line numbers"
 msgstr "Zeilennummern"
 
-#: src/features/memory/components/graph-settings.tsx:91
+#: src/features/memory/components/graph-settings.tsx:96
 msgid "Line thickness"
 msgstr "Linienstärke"
 
@@ -10366,15 +10390,15 @@ msgstr "Link"
 msgid "Link {path} to {target}"
 msgstr "{path} mit {target} verlinken"
 
-#: src/features/memory/utils.ts:435
+#: src/features/memory/utils.ts:438
 msgid "Link added"
 msgstr "Link hinzugefügt"
 
-#: src/features/memory/components/graph-settings.tsx:97
+#: src/features/memory/components/graph-settings.tsx:102
 msgid "Link length"
 msgstr "Linklänge"
 
-#: src/features/memory/components/graph-settings.tsx:96
+#: src/features/memory/components/graph-settings.tsx:101
 msgid "Link pull"
 msgstr "Linkzug"
 
@@ -10480,7 +10504,7 @@ msgstr "Pull Requests werden geladen"
 #: src/features/files/components/file-tree.tsx:635
 #: src/features/pull-requests/components/pick-popover.tsx:53
 #: src/features/remote/components/devices-section.tsx:186
-#: src/features/schedules/components/schedule-detail.tsx:224
+#: src/features/schedules/components/schedule-detail.tsx:226
 msgid "Loading…"
 msgstr "Wird geladen…"
 
@@ -10510,7 +10534,7 @@ msgstr "Login-Shell"
 msgid "Longest time for the check"
 msgstr "Längste Dauer der Prüfung"
 
-#: src/features/memory/components/graph-settings.tsx:88
+#: src/features/memory/components/graph-settings.tsx:93
 msgid "Look"
 msgstr "Aussehen"
 
@@ -10789,7 +10813,7 @@ msgstr "Arbeitsspeicher"
 msgid "Memory folders"
 msgstr "Gedächtnisordner"
 
-#: src/features/memory/components/memory-graph.tsx:151
+#: src/features/memory/components/memory-graph.tsx:159
 msgid "Memory graph, {noteCount} notes and {lineCount} lines. Arrow keys move between notes, Enter opens one, Escape clears."
 msgstr "Gedächtnisgraph, {noteCount} Notizen und {lineCount} Linien. Pfeiltasten wechseln zwischen Notizen, Eingabe öffnet eine, Escape hebt die Auswahl auf."
 
@@ -10805,7 +10829,7 @@ msgstr "Das Gedächtnis ist für alle Projekte unter Einstellungen → Gedächtn
 msgid "Memory used by Mood Code, agents and terminals"
 msgstr "Speicher von Mood Code, Agenten und Terminals"
 
-#: src/features/memory/utils.ts:210
+#: src/features/memory/utils.ts:211
 msgid "Memory vault folder"
 msgstr "Gedächtnis-Vault-Ordner"
 
@@ -10948,11 +10972,15 @@ msgctxt "key"
 msgid "Minus"
 msgstr "Minus"
 
-#: src/features/schedules/components/repeat-field.tsx:165
+#: src/features/schedules/components/repeat-field.tsx:79
+msgid "Minute of the hour"
+msgstr "Minute der Stunde"
+
+#: src/features/schedules/components/repeat-field.tsx:160
 msgid "Minute, hour, day of month, month, day of week."
 msgstr "Minute, Stunde, Tag des Monats, Monat, Wochentag."
 
-#: src/features/schedules/components/repeat-field.tsx:95
+#: src/features/schedules/components/repeat-field.tsx:89
 msgid "Minutes between runs"
 msgstr "Minuten zwischen den Durchläufen"
 
@@ -10970,7 +10998,7 @@ msgstr "Fehlt"
 msgid "Missing {path}"
 msgstr "{path} fehlt"
 
-#: src/features/memory/components/graph-settings.tsx:55
+#: src/features/memory/components/graph-settings.tsx:60
 msgid "Missing notes"
 msgstr "Fehlende Notizen"
 
@@ -11201,7 +11229,7 @@ msgstr "Weitere Push-Aktionen"
 msgid "Morning briefing"
 msgstr "Morgenüberblick"
 
-#: src/features/schedules/components/editor-page.tsx:159
+#: src/features/schedules/components/editor-page.tsx:160
 msgid "Morning inbox summary"
 msgstr "Morgendliche Posteingangs-Zusammenfassung"
 
@@ -11342,7 +11370,7 @@ msgstr "In den Papierkorb legen"
 msgid "Move up"
 msgstr "Nach oben"
 
-#: src/features/memory/utils.ts:484
+#: src/features/memory/utils.ts:487
 msgid "Moved “{title}” to the Trash"
 msgstr "„{title}“ in den Papierkorb gelegt"
 
@@ -11384,9 +11412,9 @@ msgstr "Meine Woche im Rückblick"
 #: src/features/bots/components/rename-dialog.tsx:48
 #: src/features/bots/components/trigger-editor.tsx:208
 #: src/features/formatter/components/custom-formatter-dialog.tsx:76
-#: src/features/schedules/components/editor-page.tsx:154
+#: src/features/schedules/components/editor-page.tsx:155
 #: src/features/schedules/constants.ts:129
-#: src/features/schedules/proposals.ts:114
+#: src/features/schedules/proposals.ts:106
 #: src/features/scripts/components/script-dialog.tsx:114
 #: src/features/settings/components/custom-agent-form.tsx:83
 #: src/features/settings/components/project-page.tsx:132
@@ -11409,11 +11437,11 @@ msgstr "Name, zum Beispiel context7"
 msgid "Named after the thread: “{title}”"
 msgstr "Nach dem Thread benannt: „{title}“"
 
-#: src/features/memory/utils.ts:299
+#: src/features/memory/utils.ts:300
 msgid "Named in this note"
 msgstr "In dieser Notiz genannt"
 
-#: src/features/memory/utils.ts:299
+#: src/features/memory/utils.ts:300
 msgid "Names this note"
 msgstr "Nennt diese Notiz"
 
@@ -11512,14 +11540,14 @@ msgstr "Nie gestartet: Ein Sub-Thread, auf den er wartet, wurde gelöscht"
 msgid "New"
 msgstr "Neu"
 
-#: src/features/schedules/components/editor-page.tsx:112
+#: src/features/schedules/components/editor-page.tsx:113
 #: src/features/schedules/components/schedules-header.tsx:105
 #: src/features/schedules/components/schedules-sidebar.tsx:66
 #: src/features/shortcuts/commands.ts:96
 msgid "New automation"
 msgstr "Neue Automatisierung"
 
-#: src/features/schedules/components/automation-proposal-card.tsx:41
+#: src/features/schedules/components/automation-proposal-card.tsx:42
 msgid "New automation “{name}”"
 msgstr "Neue Automatisierung „{name}“"
 
@@ -11607,7 +11635,7 @@ msgstr "Neue Mails in deinem Postfach"
 
 #: src/features/memory/components/memory-header.tsx:71
 #: src/features/memory/components/note-editor.tsx:136
-#: src/routes/memory.tsx:157
+#: src/routes/memory.tsx:159
 msgid "New note"
 msgstr "Neue Notiz"
 
@@ -11620,7 +11648,7 @@ msgstr "Neue Notiz in {name}"
 msgid "New pull requests open as drafts, so nobody is asked to review them yet."
 msgstr "Neue Pull Requests starten als Entwurf, damit noch niemand um ein Review gebeten wird."
 
-#: src/features/schedules/components/schedule-card.tsx:75
+#: src/features/schedules/components/schedule-card.tsx:76
 msgid "New run"
 msgstr "Neuer Durchlauf"
 
@@ -11754,10 +11782,10 @@ msgstr "Nächsten {weekday}"
 msgid "Next image"
 msgstr "Nächstes Bild"
 
-#: src/features/schedules/components/schedule-detail.tsx:94
+#: src/features/schedules/components/schedule-detail.tsx:96
 #: src/features/schedules/constants.ts:128
 msgid "Next run"
-msgstr "Nächster Lauf"
+msgstr "Nächster Durchlauf"
 
 #: src/features/schedules/components/schedules-header.tsx:62
 msgid "next run {when}"
@@ -11787,11 +11815,11 @@ msgstr "Nächstes Terminal"
 msgid "Next week"
 msgstr "Nächste Woche"
 
-#: src/features/schedules/components/repeat-field.tsx:177
+#: src/features/schedules/components/repeat-field.tsx:174
 msgid "Next: {next}"
 msgstr "Nächster: {next}"
 
-#: src/features/schedules/components/automation-proposal-card.tsx:90
+#: src/features/schedules/components/automation-proposal-card.tsx:96
 #: src/features/schedules/components/github-fields.tsx:151
 msgid "No"
 msgstr "Nein"
@@ -11829,7 +11857,7 @@ msgstr "Keine archivierten Threads passen zu „{0}“."
 msgid "No automation matches."
 msgstr "Keine Automatisierung passt."
 
-#: src/routes/schedules.tsx:88
+#: src/routes/schedules.tsx:98
 msgid "No automation open"
 msgstr "Keine Automatisierung geöffnet"
 
@@ -11948,7 +11976,7 @@ msgstr "Keine Dateien gefunden."
 msgid "No files here."
 msgstr "Hier sind keine Dateien."
 
-#: src/features/schedules/components/history-page.tsx:156
+#: src/features/schedules/components/history-page.tsx:159
 msgid "No finished runs"
 msgstr "Keine fertigen Durchläufe"
 
@@ -11974,7 +12002,7 @@ msgstr "Kein Symbol in {0} gefunden"
 msgid "No installed font matches."
 msgstr "Keine installierte Schrift passt."
 
-#: src/features/schedules/components/schedule-detail.tsx:230
+#: src/features/schedules/components/schedule-detail.tsx:232
 msgid "No instructions yet."
 msgstr "Noch keine Anweisungen."
 
@@ -11994,7 +12022,7 @@ msgstr "Keine Labels"
 msgid "No language matches."
 msgstr "Keine Sprache passt."
 
-#: src/features/memory/components/memory-graph.tsx:212
+#: src/features/memory/components/memory-graph.tsx:221
 msgid "No lines yet. A note gets one when it links to another with [[ ]], or shares a tag or a subject with it."
 msgstr "Noch keine Linien. Eine Notiz bekommt eine, wenn sie eine andere mit [[ ]] verlinkt oder ein Tag oder Thema mit ihr teilt."
 
@@ -12002,7 +12030,7 @@ msgstr "Noch keine Linien. Eine Notiz bekommt eine, wenn sie eine andere mit [[ 
 msgid "No match."
 msgstr "Kein Treffer."
 
-#: src/features/schedules/utils.ts:381
+#: src/features/schedules/utils.ts:421
 msgid "No matching event was found, so the test uses sample values"
 msgstr "Kein passendes Ereignis gefunden, daher nutzt der Test Beispielwerte"
 
@@ -12043,15 +12071,15 @@ msgstr "Keine Modelle heruntergeladen"
 msgid "No models to show. Hidden models come back in Settings → Providers."
 msgstr "Keine Modelle zum Anzeigen. Ausgeblendete Modelle findest du unter Einstellungen → Anbieter wieder."
 
-#: src/features/memory/components/memory-graph.tsx:260
+#: src/features/memory/components/memory-graph.tsx:269
 msgid "No note has this name yet"
 msgstr "Noch keine Notiz heißt so"
 
-#: src/routes/memory.tsx:143
+#: src/routes/memory.tsx:145
 msgid "No note open"
 msgstr "Keine Notiz geöffnet"
 
-#: src/features/memory/components/memory-graph.tsx:201
+#: src/features/memory/components/memory-graph.tsx:210
 msgid "No note passes the filters."
 msgstr "Keine Notiz passt zu den Filtern."
 
@@ -12059,7 +12087,7 @@ msgstr "Keine Notiz passt zu den Filtern."
 msgid "No note shares a tag or a subject with this one."
 msgstr "Keine Notiz teilt ein Tag oder Thema mit dieser."
 
-#: src/features/memory/utils.ts:510
+#: src/features/memory/utils.ts:513
 msgid "No notes for {name} yet"
 msgstr "Noch keine Notizen für {name}"
 
@@ -12172,7 +12200,7 @@ msgstr "Keine Ergebnisse"
 msgid "No reviewers"
 msgstr "Keine Reviewer"
 
-#: src/features/schedules/components/history-page.tsx:101
+#: src/features/schedules/components/history-page.tsx:104
 msgid "No runs match."
 msgstr "Keine Durchläufe passen."
 
@@ -12180,7 +12208,7 @@ msgstr "Keine Durchläufe passen."
 msgid "No runs yet. Each run shows here and in Home."
 msgstr "Noch keine Läufe. Jeder Lauf erscheint hier und in Home."
 
-#: src/features/schedules/components/schedule-history.tsx:16
+#: src/features/schedules/components/schedule-history.tsx:21
 msgid "No runs yet. Press Run now to try it."
 msgstr "Noch keine Durchläufe. Drücke Jetzt ausführen, um ihn auszuprobieren."
 
@@ -12354,7 +12382,7 @@ msgstr "keine"
 #: src/features/models/constants.ts:42
 #: src/features/notifications/constants.ts:5
 #: src/features/schedules/components/run-options.tsx:92
-#: src/features/schedules/proposals.ts:111
+#: src/features/schedules/proposals.ts:103
 msgid "None"
 msgstr "Keine"
 
@@ -12565,12 +12593,12 @@ msgstr "Notizen vor dem Standup"
 msgid "Notes for today’s meetings"
 msgstr "Notizen für die Termine von heute"
 
-#: src/features/memory/components/graph-settings.tsx:53
+#: src/features/memory/components/graph-settings.tsx:58
 msgid "Notes with no lines"
 msgstr "Notizen ohne Linien"
 
 #: src/features/bots/constants.ts:164
-#: src/features/schedules/proposals.ts:104
+#: src/features/schedules/proposals.ts:115
 msgid "Nothing"
 msgstr "Nichts"
 
@@ -12630,7 +12658,7 @@ msgstr "Nichts zu committen"
 msgid "Nothing to download"
 msgstr "Nichts herunterzuladen"
 
-#: src/features/memory/components/memory-graph.tsx:130
+#: src/features/memory/components/memory-graph.tsx:138
 msgid "Nothing to draw yet"
 msgstr "Noch nichts zu zeichnen"
 
@@ -12638,7 +12666,7 @@ msgstr "Noch nichts zu zeichnen"
 msgid "Nothing to fix."
 msgstr "Nichts zu beheben."
 
-#: src/features/schedules/components/automation-proposal-card.tsx:100
+#: src/features/schedules/components/automation-proposal-card.tsx:106
 msgid "Nothing was changed. Ask the agent again if you still want it."
 msgstr "Nichts wurde geändert. Bitte den Agenten noch einmal, wenn du es weiterhin willst."
 
@@ -12745,7 +12773,7 @@ msgstr "Ollama wurde nicht gefunden, und unter {baseUrl} antwortet kein Server. 
 msgid "On"
 msgstr "An"
 
-#: src/features/schedules/components/history-row.tsx:73
+#: src/features/schedules/components/history-row.tsx:75
 msgid "on {environmentName}"
 msgstr "auf {environmentName}"
 
@@ -12765,7 +12793,7 @@ msgstr "bei einem Web-Aufruf"
 msgid "On another machine the folder is copied there for each run and the changed files come back, without a worktree or a check command. This Mac still starts every run."
 msgstr "Auf einem anderen Rechner wird der Ordner für jeden Durchlauf dorthin kopiert, und die geänderten Dateien kommen zurück, ohne Worktree und Prüfbefehl. Jeden Durchlauf startet weiterhin dieser Mac."
 
-#: src/features/schedules/components/repeat-field.tsx:125
+#: src/features/schedules/components/repeat-field.tsx:119
 msgid "on day"
 msgstr "am Tag"
 
@@ -12882,8 +12910,8 @@ msgstr "Nur ein Projekt auf diesem Mac kann auf {name} laufen."
 msgid "Only Apple’s Command Line Tools are installed, and they have no simulators."
 msgstr "Nur die Command Line Tools von Apple sind installiert, und sie enthalten keine Simulatoren."
 
-#: src/features/schedules/components/schedule-detail.tsx:127
-#: src/features/schedules/proposals.ts:84
+#: src/features/schedules/components/schedule-detail.tsx:129
+#: src/features/schedules/proposals.ts:86
 msgid "Only by hand"
 msgstr "Nur von Hand"
 
@@ -12940,7 +12968,7 @@ msgstr "Entfernt werden nur Worktrees ohne nicht committete Änderungen, nicht g
 #: src/features/orchestration/components/thread-question-card.tsx:22
 #: src/features/orchestration/components/thread-result-card.tsx:39
 #: src/features/previews/components/preview-card.tsx:98
-#: src/features/schedules/components/automation-proposal-card.tsx:52
+#: src/features/schedules/components/automation-proposal-card.tsx:53
 #: src/features/schedules/components/run-record.tsx:60
 #: src/features/schedules/runs.ts:536
 #: src/features/sidebar/components/rail-nav.tsx:201
@@ -13020,8 +13048,8 @@ msgstr "Öffne ein IDE-Fenster, um seine Seitenleiste zu verschieben"
 msgid "Open as a project"
 msgstr "Als Projekt öffnen"
 
-#: src/features/memory/components/note-view.tsx:94
-#: src/features/memory/components/note-view.tsx:97
+#: src/features/memory/components/note-view.tsx:115
+#: src/features/memory/components/note-view.tsx:118
 msgid "Open full page"
 msgstr "Als ganze Seite öffnen"
 
@@ -13373,7 +13401,7 @@ msgstr "Anderer Computer"
 msgid "Other computers this Mac runs threads and terminals on."
 msgstr "Andere Computer, auf denen dieser Mac Threads und Terminals ausführt."
 
-#: src/features/memory/utils.ts:284
+#: src/features/memory/utils.ts:285
 msgid "Other files"
 msgstr "Andere Dateien"
 
@@ -13579,7 +13607,7 @@ msgid "Paths only"
 msgstr "Nur Pfade"
 
 #: src/features/bots/components/bot-sidebar.tsx:171
-#: src/features/schedules/components/schedule-card.tsx:113
+#: src/features/schedules/components/schedule-card.tsx:114
 #: src/features/sidebar/components/rail-bots.tsx:440
 msgid "Pause"
 msgstr "Pausieren"
@@ -13592,8 +13620,8 @@ msgstr "Alle pausieren"
 msgid "paused"
 msgstr "pausiert"
 
-#: src/features/schedules/components/schedule-panel.tsx:58
-#: src/features/schedules/components/schedule-panel.tsx:61
+#: src/features/schedules/components/schedule-panel.tsx:71
+#: src/features/schedules/components/schedule-panel.tsx:74
 #: src/features/schedules/labels.ts:131
 #: src/features/schedules/tools.ts:165
 msgid "Paused"
@@ -13701,7 +13729,7 @@ msgstr "Wähle eine Datei, um sie hier zu sehen und zu bearbeiten."
 msgid "Pick a model to use fast mode."
 msgstr "Wähle ein Modell, um den schnellen Modus zu nutzen."
 
-#: src/routes/memory.tsx:146
+#: src/routes/memory.tsx:148
 msgid "Pick a note on the left to read it, or write one yourself. Agents read these notes by their labels; the ones you write are never changed by the curator."
 msgstr "Wähle links eine Notiz zum Lesen oder schreib selbst eine. Agenten lesen diese Notizen anhand ihrer Labels; deine eigenen ändert der Kurator nie."
 
@@ -13725,7 +13753,7 @@ msgstr "Wähle einen Thread aus einem beliebigen Projekt, der neben diesem angez
 msgid "Pick a thread in the sidebar, or start a new one."
 msgstr "Wähle einen Thread in der Seitenleiste oder starte einen neuen."
 
-#: src/features/schedules/utils.ts:220
+#: src/features/schedules/utils.ts:258
 msgid "Pick a time that has not passed yet"
 msgstr "Wähle eine Zeit, die noch nicht vorbei ist"
 
@@ -13733,7 +13761,7 @@ msgstr "Wähle eine Zeit, die noch nicht vorbei ist"
 msgid "Pick another and the sidebar stays there. Git on a thread brings it back to that thread."
 msgstr "Wählst du etwas anderes, bleibt die Seitenleiste dort. Git an einem Thread holt sie zu diesem Thread zurück."
 
-#: src/features/schedules/utils.ts:222
+#: src/features/schedules/utils.ts:260
 msgid "Pick the automation it runs after"
 msgstr "Wähle die Automatisierung, nach der sie läuft"
 
@@ -14083,8 +14111,8 @@ msgstr "Prompts, die zeitgesteuert laufen"
 msgid "Prompts to start from. Fill in the part in brackets before you send one."
 msgstr "Prompts für den Anfang. Fülle den Teil in Klammern aus, bevor du einen sendest."
 
-#: src/features/memory/components/note-view.tsx:132
-#: src/features/memory/components/note-view.tsx:134
+#: src/features/memory/components/note-view.tsx:148
+#: src/features/memory/components/note-view.tsx:150
 msgid "Properties"
 msgstr "Eigenschaften"
 
@@ -14246,7 +14274,7 @@ msgstr "Lila"
 msgid "Push"
 msgstr "Pushen"
 
-#: src/features/memory/components/graph-settings.tsx:95
+#: src/features/memory/components/graph-settings.tsx:100
 msgid "Push apart"
 msgstr "Abstoßung"
 
@@ -14356,7 +14384,7 @@ msgstr "Anführungszeichen"
 msgid "Ran {last} · {status}"
 msgstr "Lief {last} · {status}"
 
-#: src/features/schedules/components/history-row.tsx:72
+#: src/features/schedules/components/history-row.tsx:74
 msgid "Ran late"
 msgstr "Verspätet gelaufen"
 
@@ -14610,8 +14638,8 @@ msgstr "Pull Request aktualisieren"
 msgid "Refresh pull requests"
 msgstr "Pull Requests aktualisieren"
 
-#: src/features/schedules/components/editor-page.tsx:210
-#: src/features/schedules/components/schedule-detail.tsx:203
+#: src/features/schedules/components/editor-page.tsx:211
+#: src/features/schedules/components/schedule-detail.tsx:205
 msgid "Refuse after 10 minutes"
 msgstr "Nach 10 Minuten ablehnen"
 
@@ -14619,7 +14647,7 @@ msgstr "Nach 10 Minuten ablehnen"
 msgid "Related"
 msgstr "Verwandt"
 
-#: src/features/memory/components/graph-settings.tsx:52
+#: src/features/memory/components/graph-settings.tsx:57
 msgid "Related notes"
 msgstr "Verwandte Notizen"
 
@@ -14874,11 +14902,11 @@ msgstr "{name} entfernt"
 msgid "Removed {name}, but it still trusts this computer"
 msgstr "{name} entfernt, vertraut diesem Computer aber noch"
 
-#: src/features/memory/utils.ts:340
+#: src/features/memory/utils.ts:341
 msgid "Removed {when}"
 msgstr "Entfernt {when}"
 
-#: src/features/memory/utils.ts:105
+#: src/features/memory/utils.ts:106
 msgid "Removed from memory: {label}"
 msgstr "Aus dem Gedächtnis entfernt: {label}"
 
@@ -15064,7 +15092,7 @@ msgstr "Änderungen werden angefordert…"
 msgid "required"
 msgstr "Pflicht"
 
-#: src/features/memory/components/graph-settings.tsx:100
+#: src/features/memory/components/graph-settings.tsx:105
 #: src/features/plugins/components/plugin-detail-dialog.tsx:212
 #: src/features/remote/components/devices-section.tsx:310
 #: src/features/settings/components/project-page.tsx:198
@@ -15196,7 +15224,7 @@ msgid "Result"
 msgstr "Ergebnis"
 
 #: src/features/bots/components/bot-sidebar.tsx:171
-#: src/features/schedules/components/schedule-card.tsx:113
+#: src/features/schedules/components/schedule-card.tsx:114
 #: src/features/sidebar/components/rail-bots.tsx:440
 msgid "Resume"
 msgstr "Fortsetzen"
@@ -15228,7 +15256,7 @@ msgstr "Fortsetzung: {resumeTime}"
 
 #: src/features/issues/components/gh-setup.tsx:31
 #: src/features/pull-requests/components/pr-detail.tsx:126
-#: src/features/schedules/utils.ts:614
+#: src/features/schedules/utils.ts:654
 msgid "Retry"
 msgstr "Erneut versuchen"
 
@@ -15455,9 +15483,9 @@ msgstr "{name} ausführen"
 msgid "Run a phased workflow"
 msgstr "In Phasen arbeiten"
 
-#: src/features/schedules/components/history-row.tsx:131
-#: src/features/schedules/components/history-row.tsx:134
-#: src/features/schedules/components/run-card.tsx:61
+#: src/features/schedules/components/history-row.tsx:139
+#: src/features/schedules/components/history-row.tsx:142
+#: src/features/schedules/components/run-card.tsx:70
 #: src/features/schedules/labels.ts:200
 msgid "Run again"
 msgstr "Erneut ausführen"
@@ -15488,7 +15516,7 @@ msgstr "Im Terminal ausführen"
 msgid "Run independent work in parallel"
 msgstr "Unabhängige Arbeit parallel erledigen"
 
-#: src/features/schedules/components/automation-proposal-card.tsx:86
+#: src/features/schedules/components/automation-proposal-card.tsx:92
 msgid "Run it"
 msgstr "Ausführen"
 
@@ -15500,13 +15528,13 @@ msgstr "Jetzt einmal ausführen"
 msgid "Run it once now with the newest matching event, or with marked samples"
 msgstr "Läuft jetzt einmal mit dem neuesten passenden Ereignis oder mit markierten Beispielen"
 
-#: src/features/schedules/components/schedule-card.tsx:109
-#: src/features/schedules/components/schedule-panel.tsx:65
+#: src/features/schedules/components/schedule-card.tsx:110
+#: src/features/schedules/components/schedule-panel.tsx:78
 msgid "Run now"
 msgstr "Jetzt ausführen"
 
-#: src/features/new-thread/components/thread-options.tsx:60
-#: src/features/schedules/components/schedule-detail.tsx:166
+#: src/features/new-thread/components/thread-options.tsx:61
+#: src/features/schedules/components/schedule-detail.tsx:168
 #: src/features/schedules/components/where-fields.tsx:121
 msgid "Run on"
 msgstr "Ausführen auf"
@@ -15536,7 +15564,7 @@ msgstr "Die Installationsbefehle für {name} ausführen?"
 msgid "Run the agent on"
 msgstr "Agent ausführen auf"
 
-#: src/features/schedules/components/automation-proposal-card.tsx:47
+#: src/features/schedules/components/automation-proposal-card.tsx:48
 msgid "Run the automation “{name}” now"
 msgstr "Die Automatisierung „{name}“ jetzt ausführen"
 
@@ -15612,7 +15640,7 @@ msgstr "Läuft…"
 msgid "Runs"
 msgstr "Läufe"
 
-#: src/features/schedules/proposals.ts:103
+#: src/features/schedules/proposals.ts:114
 msgid "Runs first, without asking"
 msgstr "Läuft zuerst, ohne zu fragen"
 
@@ -15648,7 +15676,7 @@ msgstr "Läuft auf: {name}"
 msgid "Runs one of the `programs` in the project’s folder, for up to 60 seconds and 1 MB of output. `args` need `allowArgs`, and `stdin` needs `allowStdin`."
 msgstr "Führt eines der `programs` im Projektordner aus, bis zu 60 Sekunden und 1 MB Ausgabe. `args` brauchen `allowArgs`, `stdin` braucht `allowStdin`."
 
-#: src/features/schedules/components/repeat-field.tsx:159
+#: src/features/schedules/components/repeat-field.tsx:154
 msgid "Runs only when you press Run now."
 msgstr "Läuft nur, wenn du auf „Jetzt ausführen“ drückst."
 
@@ -15690,7 +15718,7 @@ msgstr "Gleiche Zeit wie eine Option darüber"
 #: src/features/ide-window/components/close-window-guard.tsx:81
 #: src/features/menu-bar/constants.ts:54
 #: src/features/review-notes/components/note-card.tsx:124
-#: src/features/schedules/components/editor-page.tsx:147
+#: src/features/schedules/components/editor-page.tsx:148
 #: src/features/scripts/components/script-dialog.tsx:209
 #: src/features/settings/components/provider-env.tsx:103
 msgid "Save"
@@ -15743,7 +15771,7 @@ msgstr "Gespeichert"
 msgid "Saved {name}"
 msgstr "{name} gespeichert"
 
-#: src/features/memory/utils.ts:336
+#: src/features/memory/utils.ts:337
 msgid "Saved {when}"
 msgstr "Gespeichert {when}"
 
@@ -15751,7 +15779,7 @@ msgstr "Gespeichert {when}"
 msgid "Saved in the keychain"
 msgstr "Im Schlüsselbund gespeichert"
 
-#: src/features/schedules/utils.ts:375
+#: src/features/schedules/utils.ts:415
 msgid "Saved it paused, so the test has a place in History"
 msgstr "Pausiert gespeichert, damit der Test einen Platz im Verlauf hat"
 
@@ -15763,7 +15791,7 @@ msgstr "Gespeicherte Prompts"
 msgid "Saved prompts were removed"
 msgstr "Gespeicherte Prompts wurden entfernt"
 
-#: src/features/memory/utils.ts:101
+#: src/features/memory/utils.ts:102
 msgid "Saved to memory: {label}"
 msgstr "Im Gedächtnis gespeichert: {label}"
 
@@ -16435,7 +16463,7 @@ msgstr "Tastenkürzel"
 #: src/features/agent-hub/components/mcp-table.tsx:59
 #: src/features/bots/components/bot-chat.tsx:94
 #: src/features/bots/components/part-choice.tsx:54
-#: src/features/memory/components/graph-settings.tsx:42
+#: src/features/memory/components/graph-settings.tsx:47
 #: src/features/plugins/components/plugins-toolbar.tsx:52
 #: src/features/simulators/components/device-row.tsx:101
 #: src/features/usage/components/usage-header.tsx:84
@@ -16446,7 +16474,7 @@ msgstr "Anzeigen"
 msgid "Show {hidden} more"
 msgstr "{hidden} weitere anzeigen"
 
-#: src/features/memory/components/graph-settings.tsx:68
+#: src/features/memory/components/graph-settings.tsx:73
 #: src/features/sidebar/components/hidden-projects.tsx:93
 msgid "Show {name}"
 msgstr "{name} anzeigen"
@@ -16479,6 +16507,11 @@ msgstr "Alle Befehle anzeigen"
 #: src/features/usage/components/limits-view.tsx:55
 msgid "Show as"
 msgstr "Anzeigen als"
+
+#: src/features/memory/components/note-view.tsx:115
+#: src/features/memory/components/note-view.tsx:118
+msgid "Show beside the graph"
+msgstr "Neben dem Graphen zeigen"
 
 #: src/features/settings/constants.ts:849
 msgid "Show bold text in the bright variant of its colour, as most terminals do."
@@ -16551,7 +16584,7 @@ msgid "Show memory as"
 msgstr "Gedächtnis anzeigen als"
 
 #: src/features/composer/components/prompt-view.tsx:101
-#: src/features/schedules/components/history-page.tsx:126
+#: src/features/schedules/components/history-page.tsx:129
 msgid "Show more"
 msgstr "Mehr anzeigen"
 
@@ -16559,7 +16592,7 @@ msgstr "Mehr anzeigen"
 msgid "Show notifications"
 msgstr "Mitteilungen anzeigen"
 
-#: src/features/memory/components/graph-settings.tsx:44
+#: src/features/memory/components/graph-settings.tsx:49
 msgid "Show only notes matching"
 msgstr "Nur passende Notizen zeigen"
 
@@ -16826,7 +16859,7 @@ msgstr "Lässt den Thread oder das Terminal aus, das im Fenster zu sehen ist, au
 msgid "Skip this version"
 msgstr "Diese Version überspringen"
 
-#: src/routes/memory.tsx:116
+#: src/routes/memory.tsx:118
 msgid "Skip to the graph"
 msgstr "Zum Graphen springen"
 
@@ -17253,8 +17286,8 @@ msgstr "Wird gestartet…"
 msgid "Startled"
 msgstr "Erschrocken"
 
-#: src/features/schedules/components/schedule-detail.tsx:125
-#: src/features/schedules/proposals.ts:81
+#: src/features/schedules/components/schedule-detail.tsx:127
+#: src/features/schedules/proposals.ts:83
 msgid "Starts"
 msgstr "Startet"
 
@@ -17337,7 +17370,7 @@ msgstr "Läuft noch…"
 #: src/features/composer/components/composer.tsx:603
 #: src/features/menu-bar/constants.ts:159
 #: src/features/orchestration/components/sub-thread-dock.tsx:179
-#: src/features/schedules/components/run-card.tsx:56
+#: src/features/schedules/components/run-card.tsx:65
 #: src/features/scripts/components/script-list.tsx:63
 #: src/features/scripts/components/script-list.tsx:99
 #: src/features/settings/components/microphone-select.tsx:119
@@ -17395,8 +17428,8 @@ msgstr "Stoppe zuerst den laufenden Durchlauf"
 msgid "Stop the current turn to rewind"
 msgstr "Stoppe den laufenden Durchlauf, um zurückzuspulen"
 
-#: src/features/schedules/components/history-row.tsx:120
-#: src/features/schedules/components/history-row.tsx:123
+#: src/features/schedules/components/history-row.tsx:128
+#: src/features/schedules/components/history-row.tsx:131
 msgid "Stop the run"
 msgstr "Durchlauf stoppen"
 
@@ -17524,7 +17557,7 @@ msgstr "Absenden"
 msgid "Succeeded"
 msgstr "Erfolgreich"
 
-#: src/features/schedules/components/schedule-detail.tsx:241
+#: src/features/schedules/components/schedule-detail.tsx:243
 msgid "Suggest improvements after each run"
 msgstr "Nach jedem Durchlauf Verbesserungen vorschlagen"
 
@@ -17640,11 +17673,11 @@ msgstr "Tabulator"
 msgid "Tabs"
 msgstr "Tabs"
 
-#: src/features/memory/components/memory-graph.tsx:258
+#: src/features/memory/components/memory-graph.tsx:267
 msgid "Tag"
 msgstr "Tag"
 
-#: src/features/memory/components/graph-settings.tsx:54
+#: src/features/memory/components/graph-settings.tsx:59
 msgid "Tags"
 msgstr "Tags"
 
@@ -17705,7 +17738,7 @@ msgstr "Sagt dir, wer noch auf eine Antwort von dir wartet."
 msgid "Template"
 msgstr "Vorlage"
 
-#: src/features/schedules/components/editor-page.tsx:117
+#: src/features/schedules/components/editor-page.tsx:118
 #: src/features/schedules/components/gallery-page.tsx:68
 #: src/features/schedules/components/schedules-header.tsx:101
 msgid "Templates"
@@ -17777,7 +17810,7 @@ msgstr "Test"
 msgid "Test notification"
 msgstr "Testbenachrichtigung"
 
-#: src/features/schedules/components/editor-page.tsx:96
+#: src/features/schedules/components/editor-page.tsx:97
 #: src/features/schedules/components/editor-side.tsx:74
 #: src/features/schedules/labels.ts:198
 msgid "Test run"
@@ -17797,7 +17830,7 @@ msgstr "Text und Layout"
 msgid "Text from GitHub, a web call or the check is marked as outside content, so the agent does not take it for your instructions."
 msgstr "Text von GitHub, aus einem Web-Aufruf oder von der Prüfung wird als fremder Inhalt markiert, damit der Agent ihn nicht für deine Anweisungen hält."
 
-#: src/features/memory/components/graph-settings.tsx:89
+#: src/features/memory/components/graph-settings.tsx:94
 msgid "Text size"
 msgstr "Textgröße"
 
@@ -17817,7 +17850,7 @@ msgstr "Text, Umbruch, Formatierung und Language Server im Code-Editor."
 msgid "That environment was removed."
 msgstr "Diese Umgebung wurde entfernt."
 
-#: src/features/schedules/utils.ts:514
+#: src/features/schedules/utils.ts:554
 msgid "That file has no automations in it"
 msgstr "In dieser Datei sind keine Automatisierungen"
 
@@ -17857,7 +17890,7 @@ msgstr "Das Bild konnte nicht gelesen werden. Nimm ein PNG, JPEG oder WebP."
 msgid "That prompt was already sent, so your edit was queued as a new prompt"
 msgstr "Dieser Prompt wurde bereits gesendet, daher wurde deine Änderung als neuer Prompt eingereiht"
 
-#: src/features/schedules/utils.ts:664
+#: src/features/schedules/utils.ts:704
 msgid "That run’s thread no longer exists"
 msgstr "Der Thread dieses Durchlaufs existiert nicht mehr"
 
@@ -17874,7 +17907,7 @@ msgid "The address shows here once the automation is on."
 msgstr "Die Adresse erscheint hier, sobald die Automatisierung an ist."
 
 #: src/features/schedules/tools.ts:66
-#: src/features/schedules/utils.ts:800
+#: src/features/schedules/utils.ts:840
 msgid "the agent"
 msgstr "der Agent"
 
@@ -17886,11 +17919,11 @@ msgstr "Der Agent hat geantwortet:"
 msgid "The agent CLIs Mood Code drives, their accounts, models and environment."
 msgstr "Die Agenten-CLIs, die Mood Code steuert, ihre Konten, Modelle und Umgebung."
 
-#: src/features/schedules/utils.ts:692
+#: src/features/schedules/utils.ts:732
 msgid "The agent did not take the prompt"
 msgstr "Der Agent hat den Prompt nicht angenommen"
 
-#: src/features/schedules/utils.ts:641
+#: src/features/schedules/utils.ts:681
 msgid "The agent finished without proposing new instructions"
 msgstr "Der Agent ist fertig, ohne neue Anweisungen vorzuschlagen"
 
@@ -17914,7 +17947,7 @@ msgstr "Der Agent erinnert sich an frühere Durchläufe. Der Thread wächst und 
 msgid "The agent will run commands and edit files anywhere your account can reach, without asking first."
 msgstr "Der Agent führt Befehle aus und bearbeitet Dateien überall dort, wo dein Account hinkommt – ohne vorher zu fragen."
 
-#: src/features/new-thread/components/thread-options.tsx:110
+#: src/features/new-thread/components/thread-options.tsx:114
 msgid "The agent works in an empty scratch folder made for this thread."
 msgstr "Der Agent arbeitet in einem leeren Scratch-Ordner, der für diesen Thread angelegt wurde."
 
@@ -18417,7 +18450,7 @@ msgstr "Der Projektordner hat Änderungen, die nicht committet sind. gh nimmt si
 msgid "The project is copied there for each turn and the changed files come back here. Git stays on this Mac."
 msgstr "Für jeden Durchlauf wird das Projekt dorthin kopiert, und die geänderten Dateien kommen hierher zurück. Git bleibt auf diesem Mac."
 
-#: src/features/schedules/components/schedule-detail.tsx:159
+#: src/features/schedules/components/schedule-detail.tsx:161
 msgid "the project’s own folder"
 msgstr "der Ordner des Projekts selbst"
 
@@ -18541,7 +18574,7 @@ msgstr "Der Thread läuft noch in diesem Worktree."
 msgid "The thread no longer exists."
 msgstr "Der Thread existiert nicht mehr."
 
-#: src/features/schedules/components/run-card.tsx:80
+#: src/features/schedules/components/run-card.tsx:91
 msgid "The thread of this run was deleted."
 msgstr "Der Thread dieses Durchlaufs wurde gelöscht."
 
@@ -18586,7 +18619,7 @@ msgstr "Die Seite des Tools hat gar kein Netz: kein `fetch`, keine fremden Skrip
 msgid "The trigger was deleted"
 msgstr "Der Auslöser wurde gelöscht"
 
-#: src/features/new-thread/components/thread-options.tsx:83
+#: src/features/new-thread/components/thread-options.tsx:86
 msgid "The usual account is out of usage, so this thread starts on the first account in the fallback chain with room."
 msgstr "Das übliche Konto hat keine Nutzung mehr, daher startet dieser Thread mit dem ersten Konto der Ausweichkette, das noch Kontingent hat."
 
@@ -18658,7 +18691,7 @@ msgstr "Themes"
 msgid "There are {MAX_SCHEDULES} automations, which is the limit. Delete one to make another."
 msgstr "Es gibt {MAX_SCHEDULES} Automatisierungen, das ist die Grenze. Lösche eine, um eine neue anzulegen."
 
-#: src/features/memory/utils.ts:419
+#: src/features/memory/utils.ts:422
 msgid "There is no note at {path}"
 msgstr "Unter {path} gibt es keine Notiz"
 
@@ -18666,7 +18699,7 @@ msgstr "Unter {path} gibt es keine Notiz"
 msgid "These are yours and stay on this Mac:"
 msgstr "Diese gehören dir und bleiben auf diesem Mac:"
 
-#: src/features/schedules/utils.ts:224
+#: src/features/schedules/utils.ts:262
 msgid "These automations would start each other without end"
 msgstr "Diese Automatisierungen würden sich endlos gegenseitig starten"
 
@@ -18765,10 +18798,10 @@ msgstr "Damit kann das Plugin beliebigen Code auf diesem Mac ausführen."
 #: src/features/environments/components/environment-picker.tsx:112
 #: src/features/environments/components/environments-section.tsx:215
 #: src/features/inbox/components/inbox-header.tsx:54
-#: src/features/new-thread/components/thread-options.tsx:70
+#: src/features/new-thread/components/thread-options.tsx:72
 #: src/features/pull-requests/components/pr-summary-tab.tsx:275
 #: src/features/remote/constants.ts:44
-#: src/features/schedules/components/schedule-detail.tsx:173
+#: src/features/schedules/components/schedule-detail.tsx:175
 #: src/features/schedules/components/where-fields.tsx:139
 #: src/features/sidebar/components/rail-footer.tsx:53
 #: src/features/threads/components/thread-composer.tsx:195
@@ -18807,7 +18840,7 @@ msgstr "Dieser Prompt wurde gesendet, bevor Zurückspulen unterstützt wurde"
 msgid "This provider has no side questions"
 msgstr "Dieser Anbieter unterstützt keine Zwischenfragen"
 
-#: src/features/schedules/components/run-card.tsx:78
+#: src/features/schedules/components/run-card.tsx:89
 msgid "This run did not start a thread."
 msgstr "Dieser Durchlauf hat keinen Thread gestartet."
 
@@ -18954,7 +18987,7 @@ msgid "Tidy worktrees"
 msgstr "Worktrees aufräumen"
 
 #: src/features/schedules/components/history-page.tsx:62
-#: src/features/schedules/components/repeat-field.tsx:138
+#: src/features/schedules/components/repeat-field.tsx:132
 msgid "Time"
 msgstr "Zeit"
 
@@ -18968,7 +19001,7 @@ msgstr "Verbleibende Zeit in diesem Zeitfenster"
 
 #: src/features/schedules/components/run-options.tsx:85
 #: src/features/schedules/components/run-options.tsx:89
-#: src/features/schedules/proposals.ts:110
+#: src/features/schedules/proposals.ts:102
 msgid "Time limit"
 msgstr "Zeitlimit"
 
@@ -18991,7 +19024,7 @@ msgstr "Timeout {seconds} s"
 msgid "Timeout in seconds"
 msgstr "Timeout in Sekunden"
 
-#: src/features/schedules/components/repeat-field.tsx:181
+#: src/features/schedules/components/repeat-field.tsx:178
 msgid "Times are in {zone}."
 msgstr "Zeiten gelten in {zone}."
 
@@ -19155,7 +19188,7 @@ msgstr "Neue Issues einordnen"
 msgid "Triage the issues opened since yesterday and label them."
 msgstr "Sichte die seit gestern eröffneten Issues und versieh sie mit Labels."
 
-#: src/features/schedules/proposals.ts:107
+#: src/features/schedules/proposals.ts:99
 msgid "Tries after a failure"
 msgstr "Versuche nach einem Fehler"
 
@@ -19380,9 +19413,9 @@ msgstr "Unter Mehr"
 #: src/features/agent-hub/utils.ts:120
 #: src/features/memory/components/memory-chat-line.tsx:40
 #: src/features/memory/components/recent-changes.tsx:143
-#: src/features/memory/utils.ts:394
-#: src/features/memory/utils.ts:435
-#: src/features/memory/utils.ts:486
+#: src/features/memory/utils.ts:395
+#: src/features/memory/utils.ts:438
+#: src/features/memory/utils.ts:489
 #: src/features/menu-bar/constants.ts:20
 #: src/features/review-notes/utils.ts:86
 #: src/features/scripts/utils.ts:55
@@ -19557,11 +19590,11 @@ msgstr "aktualisiert {age}"
 msgid "updated {age} · every minute"
 msgstr "aktualisiert {age} · jede Minute"
 
-#: src/features/memory/utils.ts:338
+#: src/features/memory/utils.ts:339
 msgid "Updated {when}"
 msgstr "Aktualisiert {when}"
 
-#: src/features/memory/utils.ts:103
+#: src/features/memory/utils.ts:104
 msgid "Updated memory: {label}"
 msgstr "Gedächtnis aktualisiert: {label}"
 
@@ -19830,8 +19863,8 @@ msgstr "Lautstärke"
 msgid "Wait for it"
 msgstr "Auf ihn warten"
 
-#: src/features/schedules/components/editor-page.tsx:211
-#: src/features/schedules/components/schedule-detail.tsx:203
+#: src/features/schedules/components/editor-page.tsx:212
+#: src/features/schedules/components/schedule-detail.tsx:205
 msgid "Wait for me"
 msgstr "Auf mich warten"
 
@@ -19953,7 +19986,7 @@ msgstr "Werktägliche Repo-Prüfung"
 msgid "Weekday triage"
 msgstr "Werktags-Triage"
 
-#: src/features/schedules/components/repeat-field.tsx:107
+#: src/features/schedules/components/repeat-field.tsx:101
 #: src/features/schedules/constants.ts:8
 msgid "Weekdays"
 msgstr "Wochentags"
@@ -20052,7 +20085,7 @@ msgstr "Was gerade offen ist. `project` und `branch` können null sein. Der Stat
 msgid "What is shared"
 msgstr "Was geteilt wird"
 
-#: src/features/schedules/components/editor-page.tsx:153
+#: src/features/schedules/components/editor-page.tsx:154
 msgid "What it does"
 msgstr "Was sie tut"
 
@@ -20120,7 +20153,7 @@ msgstr "Was der andere Agent bekommt"
 msgid "What the plugin adds. Name at least one thing."
 msgstr "Was das Plugin hinzufügt. Nenne mindestens eine Sache."
 
-#: src/features/schedules/components/editor-page.tsx:167
+#: src/features/schedules/components/editor-page.tsx:168
 msgid "What this automation is for"
 msgstr "Wofür diese Automatisierung ist"
 
@@ -20144,7 +20177,7 @@ msgstr "Wonach er schauen soll"
 msgid "What you ask here and what scheduled triggers bring. GitHub requests get a chat each."
 msgstr "Was du hier fragst und was Zeitpläne bringen. GitHub-Anfragen bekommen je einen eigenen Chat."
 
-#: src/features/schedules/components/editor-page.tsx:240
+#: src/features/schedules/components/editor-page.tsx:241
 msgid "What you changed here is lost."
 msgstr "Was du hier geändert hast, geht verloren."
 
@@ -20154,7 +20187,7 @@ msgstr "Neuerungen"
 
 #: src/features/bots/components/trigger-editor.tsx:219
 #: src/features/bots/components/trigger-editor.tsx:227
-#: src/features/schedules/components/editor-page.tsx:177
+#: src/features/schedules/components/editor-page.tsx:178
 #: src/features/schedules/components/gallery-page.tsx:183
 #: src/features/schedules/components/plugin-template-preview.tsx:60
 #: src/features/settings/components/notification-events.tsx:13
@@ -20246,7 +20279,7 @@ msgstr "Wenn etwas sie startet"
 msgid "When the agent asks for permission"
 msgstr "Wenn der Agent um Erlaubnis bittet"
 
-#: src/features/schedules/components/editor-page.tsx:204
+#: src/features/schedules/components/editor-page.tsx:205
 msgid "When the agent needs a permission or an answer and you are away."
 msgstr "Wenn der Agent eine Erlaubnis oder Antwort braucht und du nicht da bist."
 
@@ -20276,10 +20309,10 @@ msgid "when you start it"
 msgstr "wenn du sie startest"
 
 #: src/features/bots/components/bot-access.tsx:236
-#: src/features/schedules/components/editor-page.tsx:185
+#: src/features/schedules/components/editor-page.tsx:186
 #: src/features/schedules/components/gallery-page.tsx:187
 #: src/features/schedules/components/plugin-template-preview.tsx:64
-#: src/features/schedules/proposals.ts:95
+#: src/features/schedules/proposals.ts:97
 msgid "Where"
 msgstr "Wo"
 
@@ -20391,7 +20424,7 @@ msgstr "Zwinkernd"
 msgid "with a GitHub remote"
 msgstr "mit GitHub-Remote"
 
-#: src/features/schedules/components/editor-page.tsx:130
+#: src/features/schedules/components/editor-page.tsx:131
 msgid "With the newest: {event}"
 msgstr "Mit dem neuesten: {event}"
 
@@ -20405,7 +20438,7 @@ msgstr "Ohne Projekt"
 msgid "Without a project, in the project’s own folder, or in a new worktree for each run."
 msgstr "Ohne Projekt, im Ordner des Projekts oder je Lauf in einem neuen Worktree."
 
-#: src/features/schedules/components/editor-page.tsx:135
+#: src/features/schedules/components/editor-page.tsx:136
 msgid "Without an event"
 msgstr "Ohne Ereignis"
 
@@ -20414,7 +20447,7 @@ msgstr "Ohne Ereignis"
 msgid "Word wrap"
 msgstr "Zeilenumbruch"
 
-#: src/features/memory/components/graph-settings.tsx:45
+#: src/features/memory/components/graph-settings.tsx:50
 msgid "Words, or #tag"
 msgstr "Wörter oder #tag"
 
@@ -20617,7 +20650,7 @@ msgstr "Schreib den ersten Prompt und wähle, wo der Thread läuft"
 msgid "Write the title and description with the commit message agent"
 msgstr "Titel und Beschreibung mit dem Commit-Nachrichten-Agenten schreiben"
 
-#: src/features/schedules/utils.ts:212
+#: src/features/schedules/utils.ts:249
 msgid "Write what it should do"
 msgstr "Schreib, was sie tun soll"
 
@@ -20637,7 +20670,7 @@ msgstr "Schreibt die wöchentliche Übergabe: was passiert ist, was offen ist, w
 msgid "Writing message…"
 msgstr "Nachricht wird geschrieben…"
 
-#: src/features/memory/components/note-view.tsx:127
+#: src/features/memory/components/note-view.tsx:143
 msgid "Written by you"
 msgstr "Von dir geschrieben"
 
@@ -20726,11 +20759,11 @@ msgstr "Du hast die Übergabe an „{title}“ abgelehnt"
 msgid "You have {currentVersion}."
 msgstr "Du hast {currentVersion}."
 
-#: src/features/schedules/components/automation-proposal-card.tsx:98
+#: src/features/schedules/components/automation-proposal-card.tsx:104
 msgid "You said no."
 msgstr "Du hast Nein gesagt."
 
-#: src/features/schedules/components/automation-proposal-card.tsx:96
+#: src/features/schedules/components/automation-proposal-card.tsx:102
 msgid "You said yes."
 msgstr "Du hast Ja gesagt."
 

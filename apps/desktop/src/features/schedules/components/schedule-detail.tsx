@@ -87,7 +87,9 @@ export const ScheduleDetail = ({ schedule, onEdit }: ScheduleDetailProps) => {
           {schedule.problem}
         </p>
       ) : null}
-      <p className='text-[15px] leading-relaxed text-foreground'>{scheduleSentence(schedule, agent, schedules)}</p>
+      <p className='text-[15px] leading-relaxed wrap-anywhere text-foreground'>
+        {scheduleSentence(schedule, agent, schedules)}
+      </p>
       <div className='flex flex-wrap gap-x-12 gap-y-4'>
         <div className='flex flex-col gap-1'>
           <span className='label'>
@@ -120,7 +122,7 @@ export const ScheduleDetail = ({ schedule, onEdit }: ScheduleDetailProps) => {
           </div>
         )}
       </div>
-      {schedule.description ? <p className='text-[13.5px] text-fg2'>{schedule.description}</p> : null}
+      {schedule.description ? <p className='text-[13.5px] wrap-anywhere text-fg2'>{schedule.description}</p> : null}
       <dl className='grid grid-cols-[132px_minmax(0,1fr)] items-start gap-x-4 gap-y-2.5 text-[13px]'>
         <Fact label={t`Starts`}>
           {schedule.triggers.length === 0 ? (

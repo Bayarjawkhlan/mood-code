@@ -217,7 +217,7 @@ export type AutomationProposalItem = {
   name: string
   sentence: string
   // `isExact` shows the text as it is, with hidden characters marked.
-  details: Array<{ label: string; text: string; isRisky?: true; isExact?: true }>
+  details: Array<{ label: string; text: string; isRisky?: true; isExact?: true; isLong?: true }>
   status: 'asking' | 'allowed' | 'declined' | 'expired'
   scheduleId: string | null
 }

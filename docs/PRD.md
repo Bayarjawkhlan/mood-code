@@ -183,17 +183,30 @@ Chromium runtimes. One Tauri app cuts that memory.
   prompts and last replies waits and goes with the next prompt to a new session. Importing a session again opens its
   thread. The index (`cli-history.db` in the app data folder, SQLite full text) is refreshed 20 seconds after launch,
   when the dialog opens and, while it is open, whenever the CLIs' folders change.
-- **Bots** (spec `_root/0076`, phases 1 to 3): a bot is a named agent with a soul, its own memory, its own chat and
+- **Bots** (specs `_root/0076`, phases 1 to 3, and `_root/0088`): a bot is a named agent with a soul, its own memory, its own chat and
   workers. The rail's **Bots** group (between the sidebar items and Projects, also as tiles in the collapsed rail)
-  has **New bot** (+, or the New bot… command) and one row per bot with its ink avatar, name, ring and Needs you count;
-  while a bot's page is open its workers list under it with ring, title, source tag and age. **New bot** asks for a
-  name (its handle, `@moss`, comes from it), Starts from (Maintainer, Reviewer or Blank, which fills `SOUL.md`), the
-  agent and model, its projects, Your access (default Auto), Others' access (default Supervised; the most anyone
-  else's request runs with) and a home folder (default `~/.mood-code/bots/<handle>`, its scratch space and the chat's working folder).
+  has **New bot** (+, or the New bot… command) and one row per bot with its face, name, ring and Needs you count;
+  while a bot's page is open its workers list under it with ring, title, source tag and age. **New bot** opens
+  **Bot templates**: 24 templates in six categories with a search and a category filter, and for each one a sample of
+  its chat, what it does first, its skills, its triggers (they start off) and its connectors. **Needs setup** marks a
+  template whose connector is missing: GitHub needs a signed-in `gh`, Slack, Linear and Google an MCP server of the
+  chosen agent. A template, **Blank bot** or **From a link or file** leads to the form: face, name (its handle,
+  `@moss`, comes from it), who it is, what it watches, does and reports (these write `SOUL.md`), a switch per skill and
+  trigger, the agent and model, its projects, Your access (default Auto), Others' access (default Supervised; the most
+  anyone else's request runs with) and Look around. Nothing is saved before **Create bot**. A bot from a template
+  opens on its chat and starts with the template's first step, which asks for repositories or channels and which
+  triggers to turn on. The home folder starts as `~/.mood-code/bots/<handle>`, its scratch space and the chat's
+  working folder. A **face** is one of 16 drawn characters in eight colours, or a picture; a bot without one gets it
+  from its name. A **bot file** (`<handle>.moodbot.json`, one bot as text) comes from a file or a public https link,
+  and a review shows every text in it in full, with hidden characters marked, before the form. Such a bot gets no
+  projects and the default access, its triggers start off, and its chat waits for the first message.
   Each bot opens as its own page tab with a sidebar: status ("Working · This Mac"), **Home** (with its Needs you
-  count), **Chat**, **Triggers** (count), **Access** (people count), **Soul & memory**, its **Workers**, the home folder, "Works while this Mac is awake", **Pause**
-  and **Settings** (edit everything above, or Delete: the chat is deleted, the soul and memory go to the Trash, the
-  workers stay as threads in their projects, the home folder stays). **Home** shows the header (purpose from
+  count), **Chat**, **Triggers** (count), **Access** (people count), **Soul, memory and skills**, **Settings**, its **Workers**, the home folder, "Works while this Mac is awake" and
+  **Pause**. **Settings** has the face, name, agent and model, projects, both access levels, Look around (what to look
+  for, how often, between which hours, weekdays only), notifications (everything, only when it needs you, nothing),
+  home folder, **Export bot…** (a bot file with the soul and the skills and triggers you pick; memory only when you
+  turn it on, after seeing it) and Delete: the chat is deleted, the soul, memory and skills go to the Trash, the
+  workers stay as threads in their projects, the home folder stays. **Home** shows the header (purpose from
   `SOUL.md`'s first line, agent, access, projects, **Message <name>**), **Needs you** (approval cards with the exact
   command and Approve / Deny, question cards with Answer, from the chat and every worker; the same items are in the
   Inbox and on the phone) and **Working on** (each worker's ring, title, source and requester, pull request, branch
@@ -203,7 +216,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   prompt once either file changed, and does the same for workers. For a code change the bot calls `thread_create`
   with `project` (one of its projects): the worker is a sub-thread of the chat in that project, in a new worktree from
   its checked-out branch (`shared` uses the project folder), at the bot's access for you, and keeps its source (Chat)
-  and requester. **Soul & memory** lists `SOUL.md`, `MEMORY.md` and `memory/*.md` from
+  and requester. **Soul, memory and skills** lists `SOUL.md`, `MEMORY.md`, `memory/*.md` and the bot's
+  own skills (`skills/<name>/SKILL.md`: new, copied from Agent Hub, removed to the Trash) from
   `<vault>/bots/<handle>/` with a Markdown editor (Saved / Edited, ⌘S, Reload, Show in Finder, Save; leaving an edited
   file asks Save, Discard or Cancel; a file the bot changed since it was opened is not overwritten unless asked), and
   every save keeps the replaced text in `.backups/` (the last 10 per file). **Triggers** lists each trigger (clock

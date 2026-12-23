@@ -12,6 +12,9 @@ import type { ServerEdit } from './workspace-edit'
 
 export type FileMove = { from: string; to: string; isDir: boolean }
 
+// A server's own rename does not say whether it is of a folder.
+type AskedMove = Omit<FileMove, 'isDir'> & { isDir?: boolean }
+
 const aborted = (signal: AbortSignal) =>
   new Promise<null>((resolve) => {
     if (signal.aborted) resolve(null)
@@ -53,7 +56,7 @@ const willRenameFilters = (client: ReturnType<typeof rootClients>[number]['clien
   return (operations?.willRename?.filters ?? []) as ReadonlyArray<FileOperationFilter>
 }
 
-const askServers = async (root: string, moves: ReadonlyArray<FileMove>, signal: AbortSignal) => {
+const askServers = async (root: string, moves: ReadonlyArray<AskedMove>, signal: AbortSignal) => {
   const asked = rootClients(root).flatMap(({ client }) => {
     const filters = willRenameFilters(client)
     const own = moves.filter(({ from, isDir }) => matchesFilters(filters, from, isDir))
@@ -84,3 +87,11 @@ const work = async (root: string, moves: ReadonlyArray<FileMove>, signal: AbortS
 // What has to change in other files for the move, or null when nobody waited for the answer.
 export const importEdits = (root: string, moves: ReadonlyArray<FileMove>, signal: AbortSignal) =>
   isEnabled() ? Promise.race([work(root, moves, signal), aborted(signal)]) : Promise.resolve(null)
+
+// rust-analyzer answers the rename of a module with the new file name alone, and has the rest when asked about that move.
+export const withImportEdits = async (root: string, edit: ServerEdit, signal: AbortSignal): Promise<ServerEdit> => {
+  const moves = edit.steps.flatMap((step) => (step.type === 'rename' ? [{ from: step.from, to: step.to }] : []))
+  if (moves.length === 0 || edit.steps.some((step) => step.type === 'edit')) return edit
+  const { steps, versions } = await askServers(root, moves, signal)
+  return { steps: [...steps, ...edit.steps], versions: new Map([...versions, ...edit.versions]) }
+}

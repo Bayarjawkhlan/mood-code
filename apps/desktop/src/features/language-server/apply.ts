@@ -6,6 +6,7 @@ import { isInside } from '@/features/files/paths'
 import { showChanges } from '@/features/search/changes'
 import { ipc } from '@/lib/ipc'
 import type { EditLabel, OpenText, PreparedEdits } from '@/lib/ipc'
+import { withImportEdits } from './move-files'
 import { openTexts, versionsAt } from './utils'
 import { isEmptyEdit, onlyPath } from './workspace-edit'
 import type { ServerEdit } from './workspace-edit'
@@ -64,8 +65,9 @@ const applyHere = async (edit: ServerEdit, request: EditRequest, doc: Text) => {
   return 'applied'
 }
 
-export const applyServerEdit = async (edit: ServerEdit, request: EditRequest): Promise<EditOutcome> => {
+export const applyServerEdit = async (answer: ServerEdit, request: EditRequest): Promise<EditOutcome> => {
   const { path, root, label } = request
+  const edit = await withImportEdits(root, answer, request.signal ?? new AbortController().signal)
   if (isEmptyEdit(edit) || request.signal?.aborted) return 'nothing'
   if (isStale(edit, request)) throw new Error(staleText())
   const doc = request.before.get(path)

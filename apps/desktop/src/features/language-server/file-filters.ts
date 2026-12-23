@@ -35,10 +35,11 @@ export const globPattern = (glob: string, ignoreCase = false) => {
   return new RegExp(`^${source}$`, ignoreCase ? 'i' : '')
 }
 
-export const matchesFilters = (filters: ReadonlyArray<FileOperationFilter>, path: string, isDir: boolean) =>
+export const matchesFilters = (filters: ReadonlyArray<FileOperationFilter>, path: string, isDir?: boolean) =>
   filters.some(({ scheme, pattern }) => {
     if (scheme !== undefined && scheme !== 'file') return false
-    if (pattern.matches !== undefined && pattern.matches !== (isDir ? 'folder' : 'file')) return false
+    if (isDir !== undefined && pattern.matches !== undefined && pattern.matches !== (isDir ? 'folder' : 'file'))
+      return false
     try {
       return globPattern(pattern.glob, pattern.options?.ignoreCase).test(path)
     } catch {

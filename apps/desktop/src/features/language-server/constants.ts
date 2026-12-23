@@ -13,6 +13,12 @@ export const REQUEST_TIMEOUT_MS = 20_000
 
 export const REQUEST_CANCELLED = -32800
 
+// A server that learned something new while it worked gives up like this and wants the question again.
+export const CONTENT_MODIFIED = -32801
+export const SERVER_CANCELLED = -32802
+export const ASK_AGAIN_MS = 1000
+export const ASK_AGAIN_TIMES = 5
+
 // Every language server or linter that speaks LSP, keyed `plugin/server`. A `main` one answers hover and Go to
 // Definition; the others only add diagnostics. `languages` limits a server to some of its plugin's language ids.
 export const SERVERS = [

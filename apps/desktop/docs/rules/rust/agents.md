@@ -241,7 +241,7 @@ owner's approval (`agents/limits.rs`). A session whose `limited` changed is star
 | Provider | How a limited turn is held                                                                             |
 | -------- | ------------------------------------------------------------------------------------------------------ |
 | Codex    | A permission profile per access level in the thread's `config` (`limited_config`), chosen with `permissions`; an allow rule in the owner's Codex config does not lift it. The owner's MCP servers, apps and plugins are off. An older Codex that does not answer with the profile is refused |
-| Claude Code, Ollama | `--strict-mcp-config` and `--setting-sources ""`, and never above `acceptEdits`: `auto` and `bypassPermissions` read everything. Every shell command asks when a `.env` file is in the folder |
+| Claude Code, Ollama | `--strict-mcp-config` and `--setting-sources ""`, and never above `acceptEdits`: `auto` and `bypassPermissions` read everything. Reading a `.env` file is denied everywhere, and every shell command asks when one is in the folder |
 | Others   | Nothing holds them (`Capabilities.limits_reads` is false): refused unless the bot's `open_reads` is on |
 
 A new adapter starts with `limits_reads: false`. Set it only after a run against a scratch file showed that a read, a
@@ -258,7 +258,7 @@ the access level, because it lets an agent run later unwatched. The card's chang
 `project_ask` opens its sub-thread with `OpenRequest.asks`. Rust then locks the options (`SessionOptions::locked`), keeps
 every turn `limited` to that project's folder whatever the page sends, denies `.env` files, and gives the agent only
 `memory_search` and `memory_read` over that project's notes, so it needs an agent that `can_be_read_only`. Before each turn
-`memory::check_asked` looks again whether the project still shares its memory.
+`memory::check_asked` looks again whether the project, and every project inside its folder, still shares its memory.
 
 Every memory tool call reads `memory-access.json` in the data folder (`memory/access.rs`): the page writes there which
 projects use and share their memory. A missing or broken file refuses every call.

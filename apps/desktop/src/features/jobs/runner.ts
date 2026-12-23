@@ -27,8 +27,10 @@ import { useJobDialogs } from './dialogs'
 import { accountOfThread, boardOf, factoryState, hasHandedIn, jobTree, nextSteps, waitsForPlan } from './engine'
 import type { Board, JobStep, JobsWorld } from './engine'
 import { jobFacts } from './facts'
-import { cancelStale, gateWork, pinStart, readChange, takeGateStep } from './gatekeeper'
+import { cancelStale, forgetGateWork, gateWork, pinStart, readChange, takeGateStep } from './gatekeeper'
 import { dropHelperThreads, reviewersFor } from './helpers'
+import { whyNotAlone } from './land'
+import { forgetLanes, landRulesOf, landingBase, landingNow, runLanes } from './landing'
 import { tellAbout } from './notices'
 import {
   changeJob as change,
@@ -140,6 +142,7 @@ const worldNow = (): JobsWorld => {
     recipeOf: (job) => recipeOf(job, recipes),
     commandOf: (job) => (job.projectId === null ? null : (checks[job.projectId]?.command ?? null)),
     ...gateWork(),
+    landing: landingNow(),
     checksAtOnce,
     reviewersOf: (job) => reviewersOf(job, recipes),
     sharedProjects: new Set([...isSharedByProject].flatMap(([id, isShared]) => (isShared ? [id] : [])))
@@ -212,7 +215,12 @@ const publish = (world: JobsWorld, board: Board) => {
     return
   const before = state.views
   useJobs.setState({ views, liveFacts, factory, overlaps })
-  if (views !== before) tellAbout(world.jobs, before, views)
+  if (views !== before) tellAbout(world.jobs, before, views, landsAlone)
+}
+
+const landsAlone = (job: Job) => {
+  const rules = landRulesOf(job)
+  return rules.mode !== 'ask' && !store().isPaused && whyNotAlone(job, rules) === null
 }
 
 // Starting
@@ -277,6 +285,8 @@ const jobBranch = (prefix: string, title: string, tail: string) => `${prefix.tri
 
 const baseOf = async (project: Project) => {
   const branches = await ipc.gitBranches(project.path)
+  const night = landingBase(project.id)
+  if (night !== null && branches.branches.some((branch) => branch.name === night)) return night
   const base = defaultBase(branches)
   if (base === null) throw new Error(t`The project has no commit yet, so there is nothing to start a branch from.`)
   return base
@@ -950,6 +960,7 @@ const refreshOnce = () => {
   void readLive(board.views)
   const { steps, wakeAt } = nextSteps(world, board)
   for (const step of steps) take(step)
+  runLanes({ now: world.now, isPaused: world.isPaused, jobs: store().jobs, views: board.views })
   return wakeAt
 }
 
@@ -1002,7 +1013,18 @@ const refreshSoon = () => {
   )
 }
 
-const REFRESHING_KEYS = ['jobs', 'isPaused', 'limits', 'recipes', 'checks', 'checksAtOnce', 'breakdown'] as const
+const REFRESHING_KEYS = [
+  'jobs',
+  'isPaused',
+  'limits',
+  'recipes',
+  'checks',
+  'checksAtOnce',
+  'breakdown',
+  'landModes',
+  'nights',
+  'merges'
+] as const
 
 // Readers whose job or plan is gone, and planners of a run before this one.
 const dropLostHelpers = () => {
@@ -1039,5 +1061,7 @@ export const watchJobs = (saveState: () => Promise<void>) => {
     clearInterval(pulse)
     clearTimeout(timer)
     for (const stop of stops) stop()
+    forgetGateWork()
+    forgetLanes()
   }
 }

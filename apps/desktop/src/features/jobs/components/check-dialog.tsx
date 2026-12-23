@@ -259,7 +259,7 @@ const useTryRun = () => {
         folder,
         command,
         minutes * 60,
-        head === null ? null : { commit: head, base: null, owner: folder }
+        head === null ? null : { commit: head, base: null, isAlone: false, owner: folder }
       )
       if (outcome !== 'stopped') finish({ outcome, code, output, durationMs })
     } catch (error) {

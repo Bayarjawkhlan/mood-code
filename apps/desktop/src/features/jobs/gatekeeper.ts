@@ -25,6 +25,7 @@ import {
   projectOf,
   refresh,
   save,
+  stopBatch,
   threadsNow
 } from './now'
 import { checkFailedPrompt, emptyPrompt, notCommittedPrompt, reviewPrompt, reviewerPrompt } from './prompts'
@@ -39,6 +40,12 @@ const looking = new Set<string>()
 const checking = new Map<string, string>()
 
 const reviewing = new Set<string>()
+
+export const forgetGateWork = () => {
+  looking.clear()
+  checking.clear()
+  reviewing.clear()
+}
 
 export const gateWork = () => ({
   looking: new Set(looking),
@@ -97,6 +104,11 @@ export const pinStart = async (jobId: string) => {
   const job = findJob(jobId)
   const place = job && placeOfWork(findThread(job.threadId), job)
   if (!job || !place) return null
+  const { nextBase } = job
+  if (nextBase !== null && (await again(() => ipc.jobHolds(place.folder, nextBase)))) {
+    changeJob(jobId, (current) => ({ ...current, baseCommit: nextBase, nextBase: null }))
+    return nextBase
+  }
   if (job.baseCommit !== null) return job.baseCommit
   const start = await again(() => ipc.jobStart(place.folder, place.base, job.threadId))
   if (start === null && job.work !== null) throw new Error(t`Its folder has no Git repository any more.`)
@@ -131,7 +143,9 @@ const commitRest = async (job: Job, { folder, branch }: Place, start: string): P
 }
 
 const isOnBase = async (job: Job, { folder, base }: Place, start: string) =>
-  base === null || job.work === null ? false : ipc.jobIsOnBase(folder, base, start).catch(() => false)
+  base === null || job.work === null || job.landed !== null
+    ? false
+    : ipc.jobIsOnBase(folder, base, start).catch(() => false)
 
 // `settles` commits what is left first. Without it the folder is only looked at.
 export const readChange = async (job: Job, { settles = false } = {}): Promise<JobChange> => {
@@ -240,7 +254,7 @@ const runCheck = async (jobId: string) => {
     const owner = projectOf(job)?.path
     const commit =
       change?.snapshot != null && owner !== undefined
-        ? { commit: change.snapshot, base: baseOf(place, job.baseCommit), owner }
+        ? { commit: change.snapshot, base: baseOf(place, job.baseCommit), owner, isAlone: false }
         : null
     const ran = await ipc.jobCheckRun(runId, place.folder, command, minutes * 60, commit).then(ranOf, broken)
     if (stopped.delete(runId) || ran === null || !isStillAbout(job)) return
@@ -419,6 +433,7 @@ const sendBack = (jobId: string, why: Why) => {
   if (!job || !findThread(job.threadId) || job.threadId === null) return
   const now = Date.now()
   const text = backPrompt(job, why)
+  if (job.landing?.batch != null) stopBatch(job.landing.batch)
   changeJob(jobId, (current) => {
     const { handIn, lastHandIn, tries } = outdated(current)
     return withEvent(

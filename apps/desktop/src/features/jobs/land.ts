@@ -1,0 +1,114 @@
+import type { JobRisk } from '@/lib/ipc'
+import { outsiderOf } from './asker'
+import { LAND_RETRY_MS, NIGHT_MS } from './constants'
+import { currentCheck, currentReview, hasObjections } from './gate'
+import { hasStage } from './recipes'
+import type { Job, JobLanding, JobView, LandMode, Night, Recipe } from './types'
+
+// What may land, and when. A rule never lands anything that a check and a review did not both let through on the very
+// files that would land; the owner's click may, after a dialog that says so.
+
+export type LandRules = {
+  mode: LandMode
+  recipe: Recipe
+  // The check the user confirmed for the project.
+  command: string | null
+}
+
+export type NotAlone =
+  | { kind: 'asker' }
+  | { kind: 'heldBack' }
+  | { kind: 'folder' }
+  | { kind: 'notChecked' }
+  | { kind: 'notReviewed' }
+  | { kind: 'inputsChanged' }
+  | { kind: 'risk'; found: ReadonlyArray<JobRisk> }
+
+type Judged = Pick<Job, 'request' | 'isHeldBack' | 'work' | 'change' | 'check' | 'review' | 'risk'>
+
+const hasPassedCheck = (job: Judged, { recipe, command }: LandRules) =>
+  hasStage(recipe, 'check') && command !== null && currentCheck(job, command, 0)?.outcome === 'passed'
+
+const hasPassedReview = (job: Judged, { recipe }: LandRules) => {
+  const review = hasStage(recipe, 'review') ? currentReview(job, 0) : null
+  return review?.verdict === 'pass' && !hasObjections(review)
+}
+
+// Why a rule leaves it to the owner; null when it may land by itself.
+export const whyNotAlone = (job: Judged, rules: LandRules): NotAlone | null => {
+  if (outsiderOf(job) !== null) return { kind: 'asker' }
+  if (job.isHeldBack) return { kind: 'heldBack' }
+  const { change } = job
+  if (job.work === null || change?.snapshot == null || change.notCommitted !== null) return { kind: 'folder' }
+  if (!hasPassedCheck(job, rules)) return { kind: 'notChecked' }
+  if (!hasPassedReview(job, rules)) return { kind: 'notReviewed' }
+  if (change.inputs.length > 0) return { kind: 'inputsChanged' }
+  if (rules.mode === 'lowRisk' && job.risk !== null && job.risk.commit === change.snapshot && job.risk.found.length > 0)
+    return { kind: 'risk', found: job.risk.found }
+  return null
+}
+
+// Everything the job's own recipe asks for is there, so the owner can merge it without a second thought.
+export const isVouched = (job: Judged, rules: LandRules) =>
+  job.change?.snapshot != null &&
+  job.change.notCommitted === null &&
+  (!hasStage(rules.recipe, 'check') || hasPassedCheck(job, rules)) &&
+  (!hasStage(rules.recipe, 'review') || hasPassedReview(job, rules))
+
+export const canLand = (job: Pick<Job, 'work' | 'landed' | 'phase'>, view: JobView | undefined) =>
+  job.work !== null &&
+  job.landed === null &&
+  (job.phase.kind === 'handedIn' || job.phase.kind === 'stopped') &&
+  view?.group !== 'finished' &&
+  view?.isOpen === false
+
+export type LaneWorld = {
+  now: number
+  // Nothing lands by a rule while the factory is paused.
+  isPaused: boolean
+  jobs: ReadonlyArray<Job>
+  views: ReadonlyMap<string, JobView>
+  rulesOf: (job: Job) => LandRules
+}
+
+const isWaitingAgain = ({ by, problem, at }: JobLanding, now: number) =>
+  problem === null || (by === 'rule' && problem.kind === 'blocked' && now - at >= LAND_RETRY_MS)
+
+const byTurn = (a: Job, b: Job) => (a.wave ?? 0) - (b.wave ?? 0) || a.order - b.order || a.createdAt - b.createdAt
+
+// One job per project at a time: the next one is checked against what the last one left. Null while a job that took the
+// target in is checked again, because the target must not move under it.
+export const nextToLand = (projectId: string, world: LaneWorld): Job | null => {
+  const jobs = world.jobs.filter((job) => job.projectId === projectId && job.work !== null)
+  const isCheckedAgain = jobs.some((job) => job.landing?.problem === null && job.phase.kind === 'running')
+  if (isCheckedAgain) return null
+  const ready = jobs.filter((job) => canLand(job, world.views.get(job.id)))
+  const asked = ready
+    .filter((job) => job.landing !== null && isWaitingAgain(job.landing, world.now))
+    .filter((job) => job.landing?.by === 'owner' || !world.isPaused)
+    .toSorted((a, b) => (a.landing?.at ?? 0) - (b.landing?.at ?? 0) || byTurn(a, b))
+  const [first] = asked
+  if (first) return first
+  if (world.isPaused) return null
+  return (
+    ready
+      .filter((job) => job.landing === null && job.phase.kind === 'handedIn')
+      .filter((job) => world.rulesOf(job).mode !== 'ask' && whyNotAlone(job, world.rulesOf(job)) === null)
+      .toSorted(byTurn)[0] ?? null
+  )
+}
+
+// A night runs past midnight, so its date is the one it began on.
+export const nightDate = (now: number) => {
+  const date = new Date(now - NIGHT_MS)
+  const two = (value: number) => String(value).padStart(2, '0')
+  return `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`
+}
+
+export const nightNow = (nights: ReadonlyArray<Night>, projectId: string, now: number) =>
+  nights.findLast(
+    (night) =>
+      night.projectId === projectId &&
+      night.finish === null &&
+      (nightDate(night.at) === nightDate(now) || now - night.lastAt < NIGHT_MS)
+  ) ?? null

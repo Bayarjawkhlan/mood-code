@@ -8,6 +8,7 @@ import { isThreadShown } from '@/features/splits/utils'
 import { reasonLabel } from './labels'
 import { openJobOnBoard } from './open'
 import { noticeFor } from './rules'
+import { useJobs } from './store'
 import type { Job, JobReason, JobView } from './types'
 
 const eventOf = (reason: JobReason): NotifyEvent => {
@@ -40,13 +41,20 @@ const tell = async (job: Job, reason: JobReason) => {
   show(job.title, { description: body, action: { label: t`Open`, onClick: () => openJobOnBoard(job.id) } })
 }
 
+export const tellOf = (jobId: string) => {
+  const job = useJobs.getState().jobs.find((candidate) => candidate.id === jobId)
+  if (job) void tell(job, { kind: 'handedIn' })
+}
+
 export const tellAbout = (
   jobs: ReadonlyArray<Job>,
   before: ReadonlyMap<string, JobView>,
-  after: ReadonlyMap<string, JobView>
+  after: ReadonlyMap<string, JobView>,
+  // It lands by itself, so nobody has to look at it.
+  isQuiet: (job: Job) => boolean
 ) => {
   for (const job of jobs) {
     const reason = noticeFor(before.get(job.id), after.get(job.id))
-    if (reason) void tell(job, reason)
+    if (reason && !(reason.kind === 'handedIn' && isQuiet(job))) void tell(job, reason)
   }
 }

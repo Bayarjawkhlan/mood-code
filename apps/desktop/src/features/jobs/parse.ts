@@ -12,6 +12,7 @@ import {
   DEFAULT_RECIPE,
   DEFAULT_TIME_LIMIT_MINUTES,
   JOB_EVENT_KINDS,
+  LAND_MODES,
   LIMIT_RANGE,
   MAX_CHECKS,
   MAX_EVENTS,
@@ -39,6 +40,8 @@ import type {
   JobEvent,
   JobFacts,
   JobFile,
+  JobLanded,
+  JobLanding,
   JobLimits,
   JobPhase,
   JobPlan,
@@ -46,6 +49,11 @@ import type {
   JobSource,
   JobTries,
   JobWork,
+  LandMode,
+  LandMove,
+  LandProblem,
+  MergeRecord,
+  Night,
   NotCommitted,
   PlannedJob,
   ProjectCheck,
@@ -138,7 +146,7 @@ const parsePhase = (raw: unknown, at: number): JobPhase => {
       return {
         kind: 'finished',
         at: since,
-        how: oneOf(raw.how, ['accepted', 'anotherWay', 'notNeeded'], 'accepted')
+        how: oneOf(raw.how, ['accepted', 'merged', 'anotherWay', 'notNeeded'], 'accepted')
       }
     default:
       return { kind: 'pending', at: since }
@@ -245,11 +253,111 @@ const parseTries = (raw: unknown): JobTries =>
         reviewFixes: countOr(raw.reviewFixes, 0),
         empty: countOr(raw.empty, 0),
         commits: countOr(raw.commits, 0),
+        merges: countOr(raw.merges, 0),
         checks: countOr(raw.checks, 0),
         reads: countOr(raw.reads, 0),
         reviews: countOr(raw.reviews, 0)
       }
     : NO_TRIES
+
+const parseMove = (raw: unknown): LandMove | null =>
+  isRecord(raw) && typeof raw.from === 'string' && typeof raw.commit === 'string'
+    ? { from: raw.from, commit: raw.commit }
+    : null
+
+// Only the kinds nothing but a click takes further are kept; every other one is found out again from Git.
+const parseLandProblem = (raw: unknown): LandProblem | null => {
+  if (!isRecord(raw)) return null
+  switch (raw.kind) {
+    case 'conflict':
+      return { kind: 'conflict', files: textsOf(raw.files) }
+    case 'hookFailed':
+      return { kind: 'hookFailed', text: stringOr(raw.text, '') }
+    case 'checkFailed':
+      return { kind: 'checkFailed', output: stringOr(raw.output, '') }
+    case 'notCommitted': {
+      const what = parseNotCommitted(raw.what)
+      return what && { kind: 'notCommitted', what }
+    }
+    case 'nothing':
+    case 'keepsMoving':
+      return { kind: raw.kind }
+    default:
+      return { kind: 'failed', text: stringOr(raw.text, '') }
+  }
+}
+
+const parseLanding = (raw: unknown): JobLanding | null =>
+  isRecord(raw) && typeof raw.target === 'string'
+    ? {
+        at: numberOr(raw.at, 0),
+        by: oneOf(raw.by, ['owner', 'rule'], 'rule'),
+        target: raw.target,
+        isAsIs: raw.isAsIs === true,
+        move: parseMove(raw.move),
+        rounds: countOr(raw.rounds, 0),
+        batch: stringOr(raw.batch, null),
+        problem: isRecord(raw.problem) && raw.problem.kind === 'blocked' ? null : parseLandProblem(raw.problem)
+      }
+    : null
+
+const parseLanded = (raw: unknown): JobLanded | null => {
+  const move = parseMove(raw)
+  return move && isRecord(raw) && typeof raw.target === 'string'
+    ? { ...move, at: numberOr(raw.at, 0), target: raw.target }
+    : null
+}
+
+const parseNight = (raw: unknown): Night | null =>
+  isRecord(raw) && typeof raw.projectId === 'string' && typeof raw.branch === 'string' && typeof raw.base === 'string'
+    ? {
+        projectId: raw.projectId,
+        branch: raw.branch,
+        base: raw.base,
+        at: numberOr(raw.at, 0),
+        lastAt: numberOr(raw.lastAt, 0),
+        finish: isRecord(raw.finish) ? parseLanding({ ...raw.finish, target: raw.base }) : null
+      }
+    : null
+
+export const parseNights = (raw: unknown, known: Known) =>
+  parseList(raw, parseNight).filter(({ projectId }) => known.projectIds.has(projectId))
+
+export const parseLandModes = (raw: unknown, known: Known): Record<string, LandMode> =>
+  Object.fromEntries(
+    Object.entries(isRecord(raw) ? raw : {}).flatMap(([projectId, mode]) =>
+      known.projectIds.has(projectId) ? [[projectId, oneOf(mode, LAND_MODES, 'ask')]] : []
+    )
+  )
+
+const parseMerge = (raw: unknown): MergeRecord | null => {
+  const landed = parseLanded(raw)
+  if (!landed || !isRecord(raw)) return null
+  const jobs = parseList(raw.jobs, (entry) =>
+    isRecord(entry) &&
+    typeof entry.id === 'string' &&
+    typeof entry.branch === 'string' &&
+    typeof entry.commit === 'string'
+      ? { id: entry.id, branch: entry.branch, commit: entry.commit }
+      : null
+  )
+  return {
+    ...landed,
+    batch: stringOr(raw.batch, null),
+    jobs,
+    night: parseNight(raw.night),
+    moved: textsOf(raw.moved),
+    isUndoing: raw.isUndoing === true
+  }
+}
+
+export const parseMerges = (raw: unknown, known: Known): Record<string, MergeRecord> =>
+  Object.fromEntries(
+    Object.entries(isRecord(raw) ? raw : {}).flatMap(([projectId, entry]) => {
+      const record = known.projectIds.has(projectId) ? parseMerge(entry) : null
+      return record ? [[projectId, record]] : []
+    })
+  )
 
 const parsePlan = (raw: unknown): JobPlan | null =>
   isRecord(raw) && typeof raw.text === 'string'
@@ -374,6 +482,12 @@ const parseJob = (raw: unknown, known: Known, now: number): Job | null => {
     check: parseCheckRun(raw.check),
     review: parseReview(raw.review),
     tries: parseTries(raw.tries),
+    landing: parseLanding(raw.landing),
+    landed: parseLanded(raw.landed),
+    // Read again when it is needed.
+    risk: null,
+    isHeldBack: raw.isHeldBack === true,
+    nextBase: stringOr(raw.nextBase, null),
     plan: parsePlan(raw.plan),
     note: parseNote(raw.note),
     interruptions: countOr(raw.interruptions, 0),

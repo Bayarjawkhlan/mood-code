@@ -7,6 +7,7 @@ export const noticeFor = (before: JobView | undefined, after: JobView | undefine
   const { reason } = after
   if (reason.kind === 'question' || reason.kind === 'approval' || reason.kind === 'confirm') return null
   if (after.group === 'needsYou') return before.reason?.kind === reason.kind ? null : reason
+  if (reason.kind === 'landStopped') return before.reason?.kind === reason.kind ? null : reason
   return reason.kind === 'handedIn' && before.column !== 'done' ? reason : null
 }
 

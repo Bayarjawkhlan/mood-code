@@ -1065,7 +1065,7 @@ describe('between a hand-in and the user', () => {
       {
         folder: threadOfJob('a').worktree?.path,
         command: COMMAND,
-        commit: { commit: 'commit-1', base: ['main', 'start-1'], owner: `/code/${P1}` }
+        commit: { commit: 'commit-1', base: ['main', 'start-1'], owner: `/code/${P1}`, isAlone: false }
       }
     ])
     expect(placeOf('a')).toEqual(['implementing', null, null])

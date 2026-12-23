@@ -78,12 +78,18 @@ export const JOB_EVENT_KINDS = [
   'reviewFailed',
   'sentBack',
   'tookAsIs',
+  'tookIn',
+  'landed',
+  'landStopped',
+  'landUndone',
   'stopped',
   'reopened',
   'finished',
   'closed',
   'threadDeleted'
 ] as const
+
+export const LAND_MODES = ['ask', 'collect', 'lowRisk'] as const
 
 export const BOARD_LAYOUTS = ['board', 'list'] as const
 
@@ -110,6 +116,17 @@ export const MAX_FIXES = 2
 
 // The check runs again when files changed while it ran. This also ends a check that takes the app down each time.
 export const MAX_CHECK_RUNS = 4
+
+// Its agent resolves a conflict with other work once by itself.
+export const MAX_MERGE_FIXES = 1
+
+// A base that keeps moving, or files that keep changing, must not have a job checked for ever.
+export const MAX_LAND_ROUNDS = 8
+
+// By a rule, what stands in the way is looked at again after this long.
+export const LAND_RETRY_MS = 60_000
+
+export const NIGHT_MS = 12 * 60 * 60 * 1000
 
 export const MAX_REVIEW_TRIES = 2
 

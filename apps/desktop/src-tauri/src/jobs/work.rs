@@ -184,6 +184,21 @@ pub async fn job_start(
     blocking(move || start(Path::new(&folder), base.as_deref(), thread_id.as_deref())).await
 }
 
+// Whether the work in a folder has taken a commit in.
+#[tauri::command]
+pub async fn job_holds(
+    folder: String,
+    commit: String,
+    probe: State<'_, GitProbe>,
+) -> AppResult<bool> {
+    probe.require().await?;
+    blocking(move || {
+        repo::check_commit(&commit)?;
+        repo::is_ancestor(Path::new(&folder), &commit, "HEAD")
+    })
+    .await
+}
+
 pub fn no_folder(folder: &Path) -> AppError {
     AppError::msg(format!("The folder {} is not there", folder.display()))
 }

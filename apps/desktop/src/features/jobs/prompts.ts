@@ -106,6 +106,11 @@ export const notCommittedPrompt = (job: Pick<Job, 'doneWhen' | 'work'>, { kind, 
   return `You handed in, but the work in your folder cannot be taken as it is: ${WHY_NOT_COMMITTED[kind]}. Only what is committed on ${job.work?.branch ?? 'your branch'} counts. Put that right: commit what belongs to the job on that branch, and remove or ignore what does not. Do not skip the repository's hooks.${said}\n\n${handInRules(job)}`
 }
 
+type Conflict = { target: string; onto: string; files: ReadonlyArray<string> }
+
+export const conflictPrompt = (job: Pick<Job, 'doneWhen' | 'work'>, { target, onto, files }: Conflict) =>
+  `Your work is done, but it conflicts with ${target}, which got other work meanwhile. Merge that state into your branch and resolve the conflict:\n\n${fenced(`git merge ${onto}`)}\n\nThese files conflict:\n\n${fenced(files.join('\n'))}\n\nKeep what the other work does as well as what this job does; read the commits that changed those files before you decide. Merge exactly that commit, do not rebase, and do not change ${target} or any other branch. Commit the merge on ${job.work?.branch ?? 'your branch'} and check that both still work.\n\n${handInRules(job)}`
+
 export const checkFailedPrompt = (job: Pick<Job, 'doneWhen'>, check: CheckRun, round: number) => {
   const how =
     check.outcome === 'timedOut'

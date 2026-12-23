@@ -34,17 +34,32 @@ export const onSave = (save: () => Promise<void>) => {
   saveState = save
 }
 
+// For a step that must not be taken before it is on the disk.
+export const saveFirst = () => saveState()
+
 export const save = () => saveState().catch((error: unknown) => console.error('Could not save the jobs', error))
 
 // What was handed in before the work went on stays to read, but nothing counts it any more.
-export const outdated = (job: Job): Pick<Job, 'handIn' | 'lastHandIn' | 'tries'> => ({
+export const outdated = (
+  job: Job
+): Pick<Job, 'handIn' | 'lastHandIn' | 'tries' | 'landing' | 'landed' | 'risk' | 'isHeldBack'> => ({
   handIn: null,
   lastHandIn: job.handIn ?? job.lastHandIn,
-  tries: { ...job.tries, checks: 0, reads: 0, reviews: 0 }
+  tries: { ...job.tries, checks: 0, reads: 0, reviews: 0 },
+  landing: null,
+  landed: null,
+  risk: null,
+  isHeldBack: false
 })
 
 // The user asked for something new, so its agent gets all its rounds again.
 export const freshTries = { tries: NO_TRIES }
+
+// Jobs that were to be merged one after the other stop at the first one that is not.
+export const stopBatch = (batch: string) => {
+  for (const { id, landing } of useJobs.getState().jobs)
+    if (landing?.batch === batch && landing.problem === null) changeJob(id, (job) => ({ ...job, landing: null }))
+}
 
 export const lastErrorOf = (thread: Thread | undefined) => {
   const notice = thread?.items.findLast((item) => item.kind === 'notice' && item.tone === 'error')

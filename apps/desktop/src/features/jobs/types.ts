@@ -1,7 +1,7 @@
 import type { ModelChoice } from '@/features/models/types'
 import type { ProjectId, PromptImage, PromptRequest } from '@/features/workspace/types'
-import type { CheckInput, GitOperation } from '@/lib/ipc'
-import type { BOARD_LAYOUTS, BUILT_IN_RECIPES, JOB_COLUMNS, JOB_EVENT_KINDS, STAGES } from './constants'
+import type { CheckInput, GitOperation, JobRisk, LandObstacle } from '@/lib/ipc'
+import type { BOARD_LAYOUTS, BUILT_IN_RECIPES, JOB_COLUMNS, JOB_EVENT_KINDS, LAND_MODES, STAGES } from './constants'
 
 export type JobColumn = (typeof JOB_COLUMNS)[number]
 
@@ -51,7 +51,7 @@ export type JobSource =
   | { kind: 'job'; jobId: string; title: string }
   | { kind: 'agent'; threadId: string; title: string }
 
-type CloseReason = 'accepted' | 'anotherWay' | 'notNeeded'
+type CloseReason = 'accepted' | 'merged' | 'anotherWay' | 'notNeeded'
 
 type PauseReason = 'user' | 'interrupted'
 
@@ -142,10 +142,64 @@ export type JobTries = {
   reviewFixes: number
   empty: number
   commits: number
+  merges: number
   checks: number
   // Reviews started since the work last came back, whatever became of them.
   reads: number
   reviews: number
+}
+
+export type LandMode = (typeof LAND_MODES)[number]
+
+export type LandProblem =
+  | { kind: 'conflict'; files: Array<string> }
+  | { kind: 'hookFailed'; text: string }
+  | { kind: 'notCommitted'; what: NotCommitted }
+  | { kind: 'blocked'; obstacle: LandObstacle | { kind: 'agent'; folder: string; title: string } }
+  | { kind: 'checkFailed'; output: string }
+  | { kind: 'nothing' }
+  | { kind: 'keepsMoving' }
+  | { kind: 'failed'; text: string }
+
+// A branch is about to move, or was when the app went away. Written down before it does.
+export type LandMove = { from: string; commit: string }
+
+// Asked for, and not there yet. Only the lane in landing.ts takes it further.
+export type JobLanding = {
+  at: number
+  by: 'owner' | 'rule'
+  target: string
+  // The owner saw that nothing vouches for it and wants it all the same.
+  isAsIs: boolean
+  move: LandMove | null
+  rounds: number
+  // Merged together, and undone together.
+  batch: string | null
+  problem: LandProblem | null
+}
+
+export type JobLanded = LandMove & { at: number; target: string }
+
+// The branch that collects a project's jobs through one night.
+export type Night = {
+  projectId: string
+  branch: string
+  base: string
+  at: number
+  lastAt: number
+  finish: Pick<JobLanding, 'at' | 'isAsIs' | 'move' | 'rounds' | 'problem'> | null
+}
+
+// The last thing Mood Code merged in a project, for as long as it can be taken back.
+export type MergeRecord = LandMove & {
+  at: number
+  target: string
+  batch: string | null
+  jobs: Array<{ id: string; branch: string; commit: string }>
+  night: Night | null
+  // Jobs that began on that night's branch and were pointed at its base instead.
+  moved: Array<string>
+  isUndoing: boolean
 }
 
 export type JobPlan = { at: number; text: string; isApproved: boolean }
@@ -212,6 +266,14 @@ export type Job = {
   check: CheckRun | null
   review: ReviewRun | null
   tries: JobTries
+  landing: JobLanding | null
+  landed: JobLanded | null
+  // What the rules found in its change, for the commit they read.
+  risk: { commit: string; found: Array<JobRisk> } | null
+  // The owner took its merge back, so it never lands by itself again.
+  isHeldBack: boolean
+  // What its agent was asked to merge in. Its change is counted from there once it has.
+  nextBase: string | null
   plan: JobPlan | null
   // The agent's own word on what it does now.
   note: { at: number; stage: 'plan' | 'build' | null; text: string } | null
@@ -284,6 +346,9 @@ export type JobReason =
   | { kind: 'reviewFailed'; text: string }
   | { kind: 'noReviewer' }
   | { kind: 'stopped' }
+  | { kind: 'landing'; target: string }
+  | { kind: 'landed'; target: string }
+  | { kind: 'landStopped'; problem: LandProblem; target: string }
   | { kind: 'finished'; how: CloseReason | 'settled' | 'threadDeleted' }
 
 export type JobView = {

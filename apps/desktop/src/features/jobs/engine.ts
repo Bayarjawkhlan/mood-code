@@ -42,6 +42,8 @@ export type JobsWorld = {
   // Jobs whose change is read from Git, or whose check runs, right now.
   looking: ReadonlySet<string>
   checking: ReadonlySet<string>
+  // Jobs whose branch is merged right now.
+  landing: ReadonlySet<string>
   checksAtOnce: number
   // What could review the job without being able to write, the best first.
   reviewersOf: (job: Job) => ReadonlyArray<ModelChoice>
@@ -292,6 +294,16 @@ const placeAfterThread = (job: Job, thread: Thread, state: TreeState, world: Job
   }
 }
 
+const landReason = ({ landing, landed }: Job): JobReason | null => {
+  if (landed) return { kind: 'landed', target: landed.target }
+  if (!landing) return null
+  const { problem, target } = landing
+  return problem === null ? { kind: 'landing', target } : { kind: 'landStopped', problem, target }
+}
+
+// What stands in the way in the user's own checkout says nothing against the job, so it stays where it waits.
+const isLandStuck = ({ landing }: Job) => landing?.problem != null && landing.problem.kind !== 'blocked'
+
 const place = (job: Job, world: JobsWorld, state: TreeState): Placed => {
   if (world.launching.has(job.id)) return implementing({ kind: 'starting' })
   const { phase } = job
@@ -358,8 +370,13 @@ const place = (job: Job, world: JobsWorld, state: TreeState): Placed => {
       }
     case 'stopped':
     case 'handedIn':
+      if (world.landing.has(job.id)) return { ...toReview(landReason(job) ?? { kind: 'handedIn' }), isOpen: true }
       if (isGone) return finished('threadDeleted')
       if (thread && isPutAway(thread) && !isStopping) return finished('settled')
+      if (!isStopping) {
+        const reason = landReason(job)
+        if (reason) return isLandStuck(job) ? needsYou(reason) : toReview(reason)
+      }
       return {
         ...toReview(
           reasonOr({
@@ -410,6 +427,10 @@ export type Blocker = { job: Job; view: JobView }
 
 const isGoing = (view: JobView) => view.group !== 'finished' && view.column !== 'pending'
 
+// On the landing branch it is where the next wave starts from. One that conflicts with it waits for the user alone.
+const isOutOfTheWay = ({ landing, landed }: Job, isPicked: boolean) =>
+  landed !== null || (!isPicked && landing?.by === 'rule' && landing.problem?.kind === 'conflict')
+
 // The jobs that have to be finished first: the ones picked by hand, and every earlier wave of the project. A job that
 // went back to Pending left its wave, but one picked by hand still counts.
 export const blockersOf = (job: Job, jobs: ReadonlyArray<Job>, views: ReadonlyMap<string, JobView>): Array<Blocker> =>
@@ -418,6 +439,7 @@ export const blockersOf = (job: Job, jobs: ReadonlyArray<Job>, views: ReadonlyMa
     const view = views.get(other.id)
     if (!view || view.group === 'finished') return []
     const isPicked = job.after.includes(other.id)
+    if (isOutOfTheWay(other, isPicked)) return []
     const { wave } = job
     const isEarlier =
       wave !== null && other.wave !== null && other.wave < wave && other.projectId === job.projectId && isGoing(view)

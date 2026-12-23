@@ -219,7 +219,68 @@ export type JobCommitted =
   | { kind: 'tooLarge'; paths: Array<string> }
 
 // The check runs in a clean copy of the commit; `base` is a branch and its commit, `owner` the user's own checkout.
-export type CheckedCommit = { commit: string; base: [string, string] | null; owner: string }
+export type CheckedCommit = {
+  commit: string
+  base: [string, string] | null
+  owner: string
+  // A failure is not tried again in the folder itself.
+  isAlone: boolean
+}
+
+// What keeps a branch from moving while it is checked out.
+export type LandObstacle =
+  | { kind: 'changes'; folder: string; paths: Array<string>; count: number }
+  | { kind: 'operation'; folder: string; operation: GitOperation }
+  | { kind: 'locked' | 'sparse' | 'severalCheckouts'; folder: string }
+  | { kind: 'inTheWay' | 'submodule' | 'sameName'; folder: string; paths: Array<string> }
+
+export type LandLook = {
+  target: string | null
+  commit: string | null
+  tree: string | null
+  uncommitted: number | null
+  behind: number
+  ahead: number
+  conflicts: Array<string>
+  isLanded: boolean
+  isStartCurrent: boolean
+  checkout: string | null
+  obstacle: LandObstacle | null
+}
+
+export type LandUpdated =
+  | { kind: 'done'; commit: string; tree: string }
+  | { kind: 'conflict'; files: Array<string> }
+  | { kind: 'hookFailed'; output: string }
+
+export type LandMoved =
+  | { kind: 'done' | 'already'; commit: string }
+  | { kind: 'elsewhere'; commit: string | null }
+  | { kind: 'blocked'; obstacle: LandObstacle }
+
+export type LandUndone =
+  | { kind: 'done' | 'elsewhere' }
+  | { kind: 'pushed'; remote: string }
+  | { kind: 'blocked'; obstacle: LandObstacle }
+
+export type RiskRule =
+  | 'secret'
+  | 'agentRules'
+  | 'ci'
+  | 'auth'
+  | 'payment'
+  | 'migration'
+  | 'dependencies'
+  | 'buildConfig'
+  | 'deletion'
+  | 'submodule'
+  | 'fileMode'
+  | 'unknownKind'
+  | 'size'
+
+export type JobRisk = { rule: RiskRule; path: string | null; count: number }
+
+export type JobCommitLine = { commit: string; summary: string; author: string; at: number }
 
 export type JobReviewPlace = {
   diff: { path: string; isCut: boolean } | null
@@ -2365,6 +2426,24 @@ export const ipc = {
     invoke<string | null>('job_start', { folder, base, threadId }),
   jobCommit: (worktree: string, branch: string, message: string) =>
     invoke<JobCommitted>('job_commit', { worktree, branch, message }),
+  jobHolds: (folder: string, commit: string) => invoke<boolean>('job_holds', { folder, commit }),
+  jobRisk: (root: string, from: string, commit: string) => invoke<Array<JobRisk>>('job_risk', { root, from, commit }),
+  jobLandLook: (root: string, worktree: string | null, branch: string, target: string, start: string | null) =>
+    invoke<LandLook>('job_land_look', { root, worktree, branch, target, start }),
+  jobLandUpdate: (worktree: string, branch: string, target: string, onto: string) =>
+    invoke<LandUpdated>('job_land_update', { worktree, branch, target, onto }),
+  jobLandMove: (root: string, target: string, from: string, commit: string, tree: string | null) =>
+    invoke<LandMoved>('job_land_move', { root, target, from, commit, tree }),
+  jobLandUndo: (root: string, target: string, from: string, to: string, keep: Array<[string, string]>) =>
+    invoke<LandUndone>('job_land_undo', { root, target, from, to, keep }),
+  jobLandingStart: (root: string, branch: string, base: string) =>
+    invoke<{ branch: string; commit: string }>('job_landing_start', { root, branch, base }),
+  jobLandingRefresh: (root: string, projectId: string, branch: string, target: string) =>
+    invoke<LandUpdated>('job_landing_refresh', { root, projectId, branch, target }),
+  jobBranchDelete: (root: string, branch: string, commit: string) =>
+    invoke<boolean>('job_branch_delete', { root, branch, commit }),
+  jobCommits: (root: string, base: string, tip: string) =>
+    invoke<Array<JobCommitLine>>('job_commits', { root, base, tip }),
   jobReviewOpen: (threadId: string, folder: string, commits: [string, string] | null, files: Array<string>) =>
     invoke<JobReviewPlace>('job_review_open', { threadId, folder, commits, files }),
   jobReviewClose: (threadId: string) => invoke<void>('job_review_close', { threadId }),

@@ -1,0 +1,689 @@
+import '@/lib/page-stub'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useProviders } from '@/features/models/store'
+import { watchOrchestration } from '@/features/orchestration/utils'
+import { closeSession, watchLimitResumes } from '@/features/threads/utils'
+import { useWorkspace } from '@/features/workspace/store'
+import type { Project, Thread } from '@/features/workspace/types'
+import type * as Ipc from '@/lib/ipc'
+import type { ProviderInstance, SessionEvent, ThreadToolCall, ThreadToolReply } from '@/lib/ipc'
+import { hydrate, saveStateNow } from '@/lib/persist'
+import { FakeGit } from './fake-git'
+import { P1, aRequest, queued } from './fixtures'
+import { askToLand, askToLandNight, landAll, landingBase, letAgentMerge, readyToLand, undoMerge } from './landing'
+import { pauseJob, refreshNow, reopenJob, takeAsIs, watchJobs } from './runner'
+import { useJobs } from './store'
+import { startJobTools } from './tools'
+import type { Job, LandMode } from './types'
+
+const ROOT = '/code/p1'
+
+const MINUTE = 60_000
+
+const toasts = vi.hoisted(() => [] as Array<string>)
+
+vi.mock('sonner', () => {
+  const toast = (text: string) => toasts.push(text)
+  return { toast: Object.assign(toast, { error: toast, success: toast, dismiss: () => undefined }) }
+})
+
+type Judge = (files: Readonly<Record<string, string>>, threadId: string) => boolean
+
+const app = vi.hoisted(() => ({
+  git: null as unknown as FakeGit,
+  onCall: null as ((call: ThreadToolCall) => void) | null,
+  sessions: new Map<string, (event: SessionEvent) => void>(),
+  working: new Set<string>(),
+  replies: new Map<number, (reply: ThreadToolReply) => void>(),
+  sent: [] as Array<{ threadId: string; text: string }>,
+  reads: new Map<string, string>(),
+  saved: null as unknown,
+  limitDue: null as ((threadId: string) => void) | null,
+  told: [] as Array<string>,
+  checked: [] as Array<string>,
+  passedCheck: new Set<string>(),
+  passedReview: new Set<string>(),
+  check: (() => true) as Judge,
+  review: (() => true) as Judge,
+  // What the pretend agent writes for a prompt; null stays at work.
+  write: null as ((threadId: string, text: string, path: string) => boolean) | null,
+  // The app goes away at this call: before it is carried out, or after.
+  dieAt: null as { call: string; when: 'before' | 'after'; isDead: boolean } | null
+}))
+
+const FOREVER = new Promise<never>(() => undefined)
+
+vi.mock('@/lib/ipc', async (original) => {
+  const actual = await original<typeof Ipc>()
+  const known: Record<string, (...args: Array<never>) => unknown> = {
+    loadState: () => (app.saved === null ? null : structuredClone(app.saved)),
+    saveState: (state: unknown) => {
+      app.saved = JSON.parse(JSON.stringify(state)) as unknown
+    },
+    homeDir: () => '/Users/me',
+    threadsAttach: (onCall: (call: ThreadToolCall) => void) => {
+      app.onCall = onCall
+    },
+    threadsReply: (callId: number, reply: ThreadToolReply) => {
+      app.replies.get(callId)?.(reply)
+      return true
+    },
+    gitStatus: () => ({ isRepo: true, problem: null, branch: 'main', files: [] }),
+    gitDiffSummary: () => ({ base: 'main', added: 0, removed: 0, files: 0 }),
+    limitResumeSet: (threadId: string, resetsAt: number) => {
+      setTimeout(() => app.limitDue?.(threadId), resetsAt - Date.now())
+      return resetsAt
+    },
+    onLimitResumeDue: (handler: (threadId: string) => void) => {
+      app.limitDue = handler
+      return () => undefined
+    },
+    worktreeCleanup: () => ({ kind: 'notMerged' }),
+    scratchDir: (id: string) => `/scratch/${id}`,
+    jobReviewOpen: (threadId: string, _folder: string, commits: [string, string]) => {
+      app.reads.set(threadId, commits[1])
+      return { diff: { path: '/x.diff', isCut: false }, folder: `/clean/${threadId}`, attached: [] }
+    },
+    jobCheckRun: async (_id: string, _folder: string, _command: string, _secs: number, commit: Ipc.CheckedCommit) => {
+      app.checked.push(commit.commit)
+      await new Promise((resolve) => setTimeout(resolve, MINUTE))
+      const isGood = app.check(app.git.get(commit.commit).files, '')
+      if (isGood) app.passedCheck.add(commit.commit)
+      return { outcome: isGood ? 'passed' : 'failed', code: isGood ? 0 : 1, output: '', isCut: false, durationMs: 1 }
+    },
+    sessionOpen: (request: { sessionId: string }, onEvent: (event: SessionEvent) => void) => {
+      app.sessions.set(request.sessionId, onEvent)
+      return { providerSessionId: 'x', running: false, pendingStart: null }
+    },
+    sessionSend: (threadId: string, _id: string, text: string) => {
+      if (app.working.has(threadId)) throw new Error(`Two turns in ${threadId}`)
+      app.working.add(threadId)
+      app.sent.push({ threadId, text })
+      act(threadId, text)
+    },
+    sessionInterrupt: (threadId: string) => endTurn(threadId, 'stopped')
+  }
+  const dies = (call: string, when: 'before' | 'after') => {
+    if (app.dieAt?.call !== call || app.dieAt.when !== when) return app.dieAt?.isDead === true
+    app.dieAt.isDead = true
+    return true
+  }
+  const ipc = new Proxy(
+    {},
+    {
+      get:
+        (_target, name: string) =>
+        async (...args: Array<never>) => {
+          if (dies(name, 'before')) return FOREVER
+          const command = known[name] ?? (app.git.commands as Record<string, (...args: Array<never>) => unknown>)[name]
+          const result = await command?.(...args)
+          return dies(name, 'after') ? FOREVER : (result ?? null)
+        }
+    }
+  )
+  return { ...actual, ipc }
+})
+
+vi.mock('@/features/notifications/utils', () => ({
+  notify: ({ title }: { title: string }) => {
+    app.told.push(title)
+    return Promise.resolve(false)
+  }
+}))
+
+const endTurn = (threadId: string, how: 'done' | 'failed' | 'stopped' = 'done') => {
+  if (!app.working.delete(threadId)) return
+  app.sessions.get(threadId)?.({
+    type: 'turnDone',
+    ok: how === 'done',
+    stopped: how === 'stopped',
+    costUsd: 0.1,
+    durationMs: null
+  })
+}
+
+let nextCall = 0
+
+const callTool = (threadId: string, tool: ThreadToolCall['tool'], args: unknown) => {
+  nextCall += 1
+  const callId = nextCall
+  const reply = new Promise<ThreadToolReply>((resolve) => app.replies.set(callId, resolve))
+  app.onCall?.({ callId, threadId, tool, args })
+  return reply
+}
+
+const threads = () => useWorkspace.getState().threads
+
+const act = (threadId: string, text: string) => {
+  const session = app.sessions.get(threadId)
+  const later = (run: () => void) =>
+    setTimeout(() => {
+      if (app.working.has(threadId) && app.sessions.get(threadId) === session) run()
+    }, 5 * MINUTE)
+  const thread = threads().find(({ id }) => id === threadId)
+  const read = app.reads.get(threadId)
+  if (thread?.helper && read !== undefined)
+    later(() => {
+      const isGood = app.review(app.git.get(read).files, threadId)
+      if (isGood) app.passedReview.add(read)
+      const findings = isGood ? [] : [{ severity: 'serious', file: null, line: null, text: 'No' }]
+      const answer = { verdict: isGood ? 'pass' : 'changes', summary: 'Read it', findings }
+      void callTool(threadId, 'job_review', answer).then(() => endTurn(threadId))
+    })
+  else
+    later(() => {
+      if (app.write?.(threadId, text, thread?.worktree?.path ?? '') === false) return
+      void callTool(threadId, 'job_hand_in', { summary: 'Built it' }).then(() => endTurn(threadId))
+    })
+}
+
+// By default each job writes a file of its own name, and resolves a conflict by keeping both sides.
+const writes = (threadId: string, text: string, path: string) => {
+  const { git } = app
+  const title = threads().find(({ id }) => id === threadId)?.title ?? ''
+  const [name = '', ...paths] = title.split(' ')
+  const onto = /git merge (\w+)/.exec(text)?.[1]
+  if (onto !== undefined) {
+    const { branch } = git.worktree(path)
+    const { files, conflicts } = git.merged(git.tip(branch), onto)
+    const both = Object.fromEntries(conflicts.map((file) => [file, `${git.get(onto).files[file]}+${name}`]))
+    git.branches.set(branch, git.add([git.tip(branch), onto], { ...files, ...both }))
+    git.worktrees.set(path, { branch, files: git.filesOn(branch) })
+    return true
+  }
+  git.write(path, Object.fromEntries((paths.length > 0 ? paths : [`${name}.ts`]).map((file) => [file, name])))
+  return true
+}
+
+const project = { id: P1, name: 'p1', path: ROOT } as unknown as Project
+
+const account = { id: 'claude:default', kind: 'claude', enabled: true, displayName: 'Claude' }
+
+const settle = (ms = 2_500) => vi.advanceTimersByTimeAsync(ms)
+
+const jobsNow = () => useJobs.getState().jobs
+
+const must = (id: string): Job => {
+  const job = jobsNow().find((candidate) => candidate.id === id)
+  if (!job) throw new Error(`No job ${id}`)
+  return job
+}
+
+const placeOf = (id: string) => {
+  refreshNow()
+  const view = useJobs.getState().views.get(id)
+  return [view?.group, view?.reason?.kind ?? null]
+}
+
+const threadOf = (id: string): Thread => {
+  const thread = threads().find((candidate) => candidate.id === must(id).threadId)
+  if (!thread) throw new Error(`Job ${id} has no thread`)
+  return thread
+}
+
+let stops: Array<() => void> = []
+
+const open = () => {
+  useProviders.setState({ instances: [account as unknown as ProviderInstance], load: () => Promise.resolve() })
+  stops = [watchOrchestration(), watchLimitResumes(), startJobTools() ?? (() => undefined), watchJobs(saveStateNow)]
+}
+
+const close = () => {
+  for (const stop of stops) stop()
+  stops = []
+  for (const id of app.sessions.keys()) closeSession(id)
+  app.sessions.clear()
+  app.working.clear()
+}
+
+const COMMAND = { command: 'pnpm test', minutes: 20, confirmedAt: 1 }
+
+const start = async (mode: LandMode, jobs: Array<Job>, minutes = 40) => {
+  useWorkspace.setState({ threads: [], projects: [project] })
+  useJobs.setState({ jobs, isPaused: false, limits: { total: 3, perProject: 3 }, views: new Map() })
+  useJobs.setState({ landModes: { [P1]: mode }, checks: { [P1]: COMMAND }, checksAtOnce: 2 })
+  open()
+  await settle(minutes * MINUTE)
+}
+
+const restart = async () => {
+  app.dieAt = null
+  close()
+  useWorkspace.setState({ threads: [], projects: [] })
+  useJobs.setState({ jobs: [], nights: [], merges: {}, landModes: {}, views: new Map() })
+  await hydrate()
+  open()
+}
+
+const job = (id: string, wave = 1, title = id) => queued(id, wave, { title, recipe: 'standard' })
+
+const night = () => {
+  const found = useJobs.getState().nights[0]
+  if (!found) throw new Error('No landing branch')
+  return found
+}
+
+// Nothing ever lands that a check and a review did not both let through on the very commit.
+const expectOnlyPassed = () => {
+  for (const { to } of app.git.moves)
+    expect([to, app.passedCheck.has(to), app.passedReview.has(to)]).toEqual([to, true, true])
+}
+
+const expectNothingLost = () => {
+  const reachable = new Set([...app.git.branches.values()].flatMap((id) => [...app.git.ancestors(id)]))
+  expect([...app.git.commits.keys()].filter((id) => !reachable.has(id))).toEqual([])
+}
+
+let isHydrated = false
+
+beforeEach(async () => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date('2026-12-23T22:00:00'))
+  if (!isHydrated) await hydrate()
+  isHydrated = true
+  app.git = new FakeGit({ 'a.txt': '1' })
+  app.write = writes
+  app.check = () => true
+  app.review = () => true
+  app.dieAt = null
+  app.sent.length = 0
+  app.told.length = 0
+  app.checked.length = 0
+  toasts.length = 0
+  useJobs.setState({ nights: [], merges: {}, landModes: {} })
+})
+
+afterEach(async () => {
+  app.dieAt = null
+  close()
+  useJobs.setState({ jobs: [], views: new Map() })
+  useWorkspace.setState({ threads: [] })
+  await vi.advanceTimersByTimeAsync(2_000)
+  vi.useRealTimers()
+})
+
+describe('merging by a click', () => {
+  it('waits for it, takes in what the base got meanwhile, checks again and moves the base', async () => {
+    await start('ask', [job('a')])
+    expect(placeOf('a')).toEqual(['toReview', 'handedIn'])
+    expect(app.git.moves).toEqual([])
+    app.git.commitOn('main', { 'owner.txt': 'mine' })
+    const checksBefore = app.checked.length
+    askToLand('a', { isAsIs: false })
+    await settle(MINUTE / 2)
+    expect(must('a').phase.kind).toBe('running')
+    expect(app.git.moves).toEqual([])
+    await settle(15 * MINUTE)
+    expect(app.checked).toHaveLength(checksBefore + 1)
+    expect(app.git.filesOn('main')).toEqual({ 'a.txt': '1', 'a.ts': 'a', 'owner.txt': 'mine' })
+    expect(must('a').phase).toMatchObject({ kind: 'finished', how: 'merged' })
+    expect(threadOf('a').settledAt).not.toBeNull()
+    expect(must('a').review?.verdict).toBe('pass')
+    expect(toasts.at(-1)).toBe('Merged into main')
+    expectOnlyPassed()
+  })
+
+  it('lands work nothing vouches for only as it is', async () => {
+    app.check = () => false
+    await start('ask', [job('a')], 60)
+    expect(placeOf('a')).toEqual(['needsYou', 'checkFailed'])
+    takeAsIs('a')
+    askToLand('a', { isAsIs: false })
+    await settle()
+    expect(app.git.moves).toEqual([])
+    askToLand('a', { isAsIs: true })
+    await settle()
+    expect(app.git.filesOn('main')).toHaveProperty(['a.ts'])
+  })
+
+  it('says what is in the way in the checkout, and leaves everything as it was', async () => {
+    await start('ask', [job('a')])
+    app.git.checkout.isDirty = true
+    const before = app.git.tip('main')
+    askToLand('a', { isAsIs: false })
+    await settle()
+    expect(placeOf('a')).toEqual(['toReview', 'landStopped'])
+    expect(toasts.at(-1)).toContain('main is checked out in p1, where 1 file has changes')
+    await settle(10 * MINUTE)
+    expect(app.git.tip('main')).toBe(before)
+  })
+
+  it('does not merge under an agent that works in the checkout', async () => {
+    await start('ask', [job('a')])
+    const guest = { ...threadOf('a'), id: 'guest', title: 'Guest', items: [], turnStartedAt: Date.now() }
+    const { worktree: _none, ...plain } = guest
+    useWorkspace.getState().addThread(plain)
+    askToLand('a', { isAsIs: false })
+    await settle()
+    expect(app.git.moves).toEqual([])
+    expect(toasts.at(-1)).toContain('“Guest” works in p1')
+  })
+
+  it('leaves a conflict to the owner, who can hand it to the agent', async () => {
+    await start('ask', [job('a', 1, 'a a.txt')])
+    app.git.commitOn('main', { 'a.txt': 'owner' })
+    askToLand('a', { isAsIs: false })
+    await settle()
+    expect(placeOf('a')).toEqual(['needsYou', 'landStopped'])
+    await letAgentMerge('a')
+    await settle(30 * MINUTE)
+    // Its agent wrote after the click, so the owner looks once more.
+    expect(placeOf('a')).toEqual(['toReview', 'handedIn'])
+    expect(app.git.moves).toEqual([])
+    expect(must('a').baseCommit).toBe(app.git.tip('main'))
+    askToLand('a', { isAsIs: false })
+    await settle()
+    expect(app.git.filesOn('main')['a.txt']).toBe('owner+a')
+    expectOnlyPassed()
+  })
+
+  it('takes the merge back when its agent is asked for something else meanwhile', async () => {
+    await start('ask', [job('a')])
+    app.git.commitOn('main', { 'owner.txt': 'mine' })
+    askToLand('a', { isAsIs: false })
+    await settle(MINUTE / 2)
+    pauseJob('a')
+    await settle(30 * MINUTE)
+    expect(must('a').landing).toBeNull()
+    void reopenJob('a', 'Do more')
+    await settle(30 * MINUTE)
+    expect(placeOf('a')).toEqual(['toReview', 'handedIn'])
+    expect(app.git.moves).toEqual([])
+  })
+})
+
+describe('merging all that is ready', () => {
+  it('goes one by one, stops at the first problem, and is undone as one', async () => {
+    await start('ask', [job('a'), job('b'), job('c', 1, 'c a.ts'), job('d')], 60)
+    const before = app.git.tip('main')
+    expect(readyToLand(P1).map(({ id }) => id)).toEqual(['a', 'b', 'c', 'd'])
+    landAll(['a', 'b', 'c', 'd'])
+    await settle(60 * MINUTE)
+    expect(['a', 'b', 'c', 'd'].map((id) => must(id).phase.kind)).toEqual([
+      'finished',
+      'finished',
+      'handedIn',
+      'handedIn'
+    ])
+    expect(placeOf('c')).toEqual(['needsYou', 'landStopped'])
+    expect(must('d').landing).toBeNull()
+    expect(useJobs.getState().merges[P1]?.jobs.map(({ id }) => id)).toEqual(['a', 'b'])
+    expectOnlyPassed()
+    app.git.branches.delete(must('a').work?.branch ?? '')
+    await undoMerge(P1)
+    await settle(10 * MINUTE)
+    expect(app.git.tip('main')).toBe(before)
+    expect([placeOf('a'), placeOf('b')]).toEqual([
+      ['toReview', 'handedIn'],
+      ['toReview', 'handedIn']
+    ])
+    expect(app.git.branches.has(must('a').work?.branch ?? '')).toBe(true)
+    expect(threadOf('a').settledAt).toBeNull()
+  })
+
+  it('keeps a merge that was pushed, or that newer work stands on', async () => {
+    await start('ask', [job('a'), job('b')])
+    askToLand('a', { isAsIs: false })
+    await settle()
+    const merged = app.git.tip('main')
+    app.git.remote.set('main', merged)
+    await undoMerge(P1)
+    expect(app.git.tip('main')).toBe(merged)
+    expect(useJobs.getState().merges[P1]).toBeUndefined()
+    askToLand('b', { isAsIs: false })
+    await settle(20 * MINUTE)
+    app.git.commitOn('main', { x: 'x' })
+    const newer = app.git.tip('main')
+    await undoMerge(P1)
+    expect(app.git.tip('main')).toBe(newer)
+    expect(must('b').phase.kind).toBe('finished')
+  })
+})
+
+describe('merging by a rule', () => {
+  it('merges what is low risk and holds back the rest with the rule', async () => {
+    app.git.risks = (files) => (files.includes('b.ts') ? [{ rule: 'auth' as const, path: 'b.ts', count: 1 }] : [])
+    await start('lowRisk', [job('a'), job('b'), job('c', 2)], 80)
+    expect(must('a').phase).toMatchObject({ how: 'merged' })
+    expect(placeOf('b')).toEqual(['toReview', 'handedIn'])
+    expect(must('b').risk?.found[0]?.rule).toBe('auth')
+    expect(app.told).toEqual(['b'])
+    // The next wave waits for the owner's word about it.
+    expect(must('c').startedAt).toBeNull()
+    expectOnlyPassed()
+  })
+
+  it('never lands by itself what is unchecked, changed its own check, or came from someone else', async () => {
+    app.git.inputs = (files) =>
+      files.includes('cheat.ts') ? [{ path: 'package.json', why: 'script' as const, detail: null }] : []
+    for (const mode of ['collect', 'lowRisk'] as const) {
+      const jobs = [
+        job('cheat'),
+        { ...job('asked'), request: aRequest({ access: 'autoEdits' }) },
+        { ...job('quick'), recipe: 'quick' }
+      ]
+      await start(mode, jobs, 80)
+      expect(jobsNow().map(({ id, landing, landed }) => [id, landing, landed])).toEqual(
+        jobs.map(({ id }) => [id, null, null])
+      )
+      useJobs.setState({ checks: {} })
+      useJobs.getState().add([job('unchecked')])
+      await settle(60 * MINUTE)
+      expect(placeOf('unchecked')).toEqual(['toReview', 'handedIn'])
+      expect(app.git.moves).toEqual([])
+      close()
+    }
+  })
+
+  it('waits for a dirty checkout and goes on by itself once it is clean', async () => {
+    app.git.checkout.isDirty = true
+    await start('lowRisk', [job('a')])
+    expect(placeOf('a')).toEqual(['toReview', 'landStopped'])
+    app.git.checkout.isDirty = false
+    await settle(3 * MINUTE)
+    expect(must('a').phase.kind).toBe('finished')
+    // One undo brings all of it back, and the rule does not merge it again.
+    await undoMerge(P1)
+    await settle(20 * MINUTE)
+    expect(placeOf('a')).toEqual(['toReview', 'handedIn'])
+    expect(app.git.moves).toHaveLength(1)
+  })
+
+  it('lands nothing by itself while the factory is paused', async () => {
+    await start('collect', [job('a')], 1)
+    useJobs.getState().setPaused(true)
+    await settle(60 * MINUTE)
+    expect(app.git.moves).toEqual([])
+    useJobs.getState().setPaused(false)
+    await settle(MINUTE)
+    expect(app.git.moves).toHaveLength(1)
+  })
+})
+
+describe('the landing branch', () => {
+  it('collects a wave, and the next one starts from it', async () => {
+    await start('collect', [job('a'), job('b'), job('c', 2)], 100)
+    const { branch } = night()
+    expect(branch).toMatch(/landing\/2026-12-23$/)
+    expect(landingBase(P1)).toBe(branch)
+    expect(Object.keys(app.git.filesOn(branch)).toSorted()).toEqual(['a.ts', 'a.txt', 'b.ts', 'c.ts'])
+    expect(app.git.filesOn('main')).toEqual({ 'a.txt': '1' })
+    expect(threadOf('c').worktree?.base).toBe(branch)
+    expect(placeOf('c')).toEqual(['toReview', 'landed'])
+    expect(app.told).toEqual([])
+    expectOnlyPassed()
+  })
+
+  it('sends a conflict back once, then leaves it to the owner, and the others go on', async () => {
+    let tries = 0
+    app.write = (threadId, text, path) => {
+      const title = threads().find(({ id }) => id === threadId)?.title ?? ''
+      if (title.startsWith('b') && text.includes('git merge')) {
+        tries += 1
+        // Resolves nothing: it only hands in again.
+        return true
+      }
+      return writes(threadId, text, path)
+    }
+    await start('collect', [job('a', 1, 'a a.txt'), job('b', 1, 'b a.txt'), job('c', 2)], 160)
+    expect(tries).toBe(1)
+    expect(placeOf('b')).toEqual(['needsYou', 'landStopped'])
+    expect(placeOf('c')).toEqual(['toReview', 'landed'])
+    expect(app.git.filesOn(night().branch)['a.txt']).toBe('a')
+    expectOnlyPassed()
+  })
+
+  it('is merged as one after the base moved on, and undone as one', async () => {
+    await start('collect', [job('a'), job('b')], 60)
+    const landing = night()
+    app.git.commitOn('main', { 'owner.txt': 'mine' })
+    const before = app.git.tip('main')
+    const checksBefore = app.checked.length
+    askToLandNight(landing, { isAsIs: false })
+    await settle(5 * MINUTE)
+    expect(app.checked).toHaveLength(checksBefore + 1)
+    expect(Object.keys(app.git.filesOn('main')).toSorted()).toEqual(['a.ts', 'a.txt', 'b.ts', 'owner.txt'])
+    expect(jobsNow().map(({ phase }) => phase.kind)).toEqual(['finished', 'finished'])
+    expect(useJobs.getState().nights).toEqual([])
+    await undoMerge(P1)
+    await settle()
+    expect(app.git.tip('main')).toBe(before)
+    expect(night().branch).toBe(landing.branch)
+    expect([placeOf('a'), placeOf('b')]).toEqual([
+      ['toReview', 'landed'],
+      ['toReview', 'landed']
+    ])
+  })
+
+  it('stays where it is when its check fails, unless the owner takes it as it is', async () => {
+    await start('collect', [job('a')], 60)
+    app.git.commitOn('main', { 'owner.txt': 'mine' })
+    app.check = (files) => !('owner.txt' in files && 'a.ts' in files)
+    askToLandNight(night(), { isAsIs: false })
+    await settle(5 * MINUTE)
+    expect(night().finish?.problem).toMatchObject({ kind: 'checkFailed' })
+    expect(app.git.filesOn('main')).not.toHaveProperty(['a.ts'])
+    askToLandNight(night(), { isAsIs: true })
+    await settle(5 * MINUTE)
+    expect(app.git.filesOn('main')).toHaveProperty(['a.ts'])
+  })
+})
+
+describe('after the app went away', () => {
+  const calls = ['jobCommit', 'jobLandLook', 'jobLandingStart', 'jobLandUpdate', 'jobRisk', 'jobLandMove', 'saveState']
+
+  it.each(calls.flatMap((call) => (['before', 'after'] as const).map((when) => [call, when] as const)))(
+    'goes on from what Git says: %s, %s',
+    async (call, when) => {
+      const mode = call === 'jobRisk' ? 'lowRisk' : 'collect'
+      let isArmed = false
+      app.write = (threadId, text, path) => {
+        // The first one has landed by the time the second one comes, which then is behind.
+        if (threads().find(({ id }) => id === threadId)?.title === 'b') isArmed = true
+        return writes(threadId, text, path)
+      }
+      await start(mode, [job('a'), { ...job('b'), startAt: Date.now() + 30 * MINUTE }], 34)
+      expect(isArmed).toBe(false)
+      if (call === 'jobLandingStart') {
+        useJobs.setState({ nights: [] })
+        app.git.branches.delete(`mood/landing/2026-12-23`)
+      }
+      app.dieAt = { call, when, isDead: false }
+      await settle(60 * MINUTE)
+      await restart()
+      await settle(90 * MINUTE)
+      const target = mode === 'collect' ? night().branch : 'main'
+      expect(app.git.filesOn(target)).toMatchObject({ 'b.ts': 'b' })
+      expect(jobsNow().map(({ landing, landed }) => [landing, landed?.target])).toEqual([
+        [null, landedOn(mode, 'a')],
+        [null, landedOn(mode, 'b')]
+      ])
+      const lands = app.git.moves.filter(({ branch }) => branch === target)
+      expect(new Set(lands.map(({ to }) => to)).size).toBe(lands.length)
+      expectOnlyPassed()
+      expectNothingLost()
+    }
+  )
+
+  const landedOn = (mode: LandMode, id: string) => (mode === 'collect' ? must(id).landed?.target : 'main')
+
+  it('ends an undo that was cut off', async () => {
+    for (const when of ['before', 'after'] as const) {
+      app.git = new FakeGit({ 'a.txt': '1' })
+      await start('ask', [job('a')])
+      const before = app.git.tip('main')
+      askToLand('a', { isAsIs: false })
+      await settle()
+      expect(app.git.tip('main')).not.toBe(before)
+      app.dieAt = { call: 'jobLandUndo', when, isDead: false }
+      void undoMerge(P1)
+      await settle()
+      await restart()
+      await settle()
+      expect(app.git.tip('main')).toBe(before)
+      expect(placeOf('a')).toEqual(['toReview', 'handedIn'])
+      close()
+    }
+  })
+})
+
+describe('a night on the landing branch', () => {
+  it('holds exactly the jobs that passed, and the base has not moved', async () => {
+    // Four waves of five. In each: one whose check never passes, one the reviewer never likes, one that conflicts.
+    const kinds = ['good', 'red', 'bad', 'clash', 'fine']
+    const jobs = [1, 2, 3, 4].flatMap((wave) =>
+      kinds.map((kind, index) => ({
+        ...job(
+          `${kind}${wave}`,
+          wave,
+          kind === 'clash' || kind === 'good' ? `${kind}${wave} ${kind}${wave}.ts same${wave}.ts` : `${kind}${wave}`
+        ),
+        order: wave * 10 + index
+      }))
+    )
+    app.check = (files) => !Object.keys(files).some((path) => path.startsWith('red'))
+    app.review = (files) => !Object.keys(files).some((path) => path.startsWith('bad'))
+    let isLimited = false
+    app.write = (threadId, text, path) => {
+      const title = threads().find(({ id }) => id === threadId)?.title ?? ''
+      if (title.startsWith('fine2') && !isLimited) {
+        isLimited = true
+        app.sessions.get(threadId)?.({ type: 'limitReached', resetsAt: Date.now() + 40 * MINUTE })
+        endTurn(threadId, 'failed')
+        return false
+      }
+      return writes(threadId, text, path)
+    }
+    const base = app.git.tip('main')
+    await start('collect', jobs, 45)
+    await saveStateNow()
+    await restart()
+    // The owner sleeps; what is stuck is let go in the morning so the next wave can start.
+    for (let hour = 0; hour < 24; hour += 1) {
+      await settle(60 * MINUTE)
+      for (const { id, wave } of jobsNow()) {
+        const view = useJobs.getState().views.get(id)
+        if (view?.group !== 'needsYou') continue
+        for (const other of jobsNow())
+          if ((other.wave ?? 0) > (wave ?? 0))
+            useJobs.getState().change(other.id, (current) => ({ ...current, without: [...current.without, id] }))
+      }
+    }
+    const { branch } = night()
+    const passed = jobs.filter(({ id }) => !id.startsWith('red') && !id.startsWith('bad'))
+    const own = Object.keys(app.git.filesOn(branch)).filter((path) => !path.startsWith('same') && path !== 'a.txt')
+    expect(own.toSorted()).toEqual(passed.map(({ id }) => `${id}.ts`).toSorted())
+    for (const wave of [1, 2, 3, 4]) {
+      const both = app.git.filesOn(branch)[`same${wave}.ts`]
+      expect(both).toContain(`good${wave}`)
+      expect(both).toContain(`clash${wave}`)
+    }
+    expect(app.git.tip('main')).toBe(base)
+    expect(app.git.moves.every((move) => move.branch === branch)).toBe(true)
+    expect(isLimited).toBe(true)
+    expect(jobsNow().filter(({ tries }) => tries.merges > 0).length).toBeGreaterThanOrEqual(4)
+    for (const { id } of passed) expect(placeOf(id)).toEqual(['toReview', 'landed'])
+    expectOnlyPassed()
+    expectNothingLost()
+  }, 60_000)
+})

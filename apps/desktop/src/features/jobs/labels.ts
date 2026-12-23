@@ -6,7 +6,7 @@ import { translate } from '@/lib/i18n'
 import type { Access } from '@/lib/ipc'
 import type { FactoryState, StartWarning } from './engine'
 import type { Overlap } from './overlaps'
-import type { Job, JobEvent, JobGroup, JobReason, JobView, NotCommitted } from './types'
+import type { Job, JobEvent, JobGroup, JobReason, JobView, LandProblem, NotCommitted } from './types'
 
 export const accessLabel = (access: Access) =>
   translate((ACCESS_OPTIONS.find(({ id }) => id === access) ?? ACCESS_OPTIONS[0]).label)
@@ -53,6 +53,8 @@ const finishedLabel = (how: Extract<JobReason, { kind: 'finished' }>['how']) => 
   switch (how) {
     case 'accepted':
       return t`Finished`
+    case 'merged':
+      return t`Merged`
     case 'anotherWay':
       return t`Done another way`
     case 'notNeeded':
@@ -181,6 +183,68 @@ const gateLabel = (reason: GateReason, now: number): string => {
   }
 }
 
+const folderName = (folder: string) => folder.split('/').findLast((part) => part !== '') ?? folder
+
+const obstacleLabel = (obstacle: Extract<LandProblem, { kind: 'blocked' }>['obstacle'], target: string) => {
+  const folder = folderName(obstacle.folder)
+  switch (obstacle.kind) {
+    case 'changes':
+      return plural(obstacle.count, {
+        one: `${target} is checked out in ${folder}, where # file has changes`,
+        other: `${target} is checked out in ${folder}, where # files have changes`
+      })
+    case 'operation':
+      return t`A merge, a rebase or something like it is half done in ${folder}`
+    case 'locked':
+      return t`Another Git command works in ${folder}, or left its index.lock behind`
+    case 'inTheWay': {
+      const paths = obstacle.paths.slice(0, 3).join(', ')
+      return t`Files in ${folder} that Git does not show would be written over: ${paths}`
+    }
+    case 'submodule':
+      return t`It changes a submodule, which Mood Code does not update in ${folder}`
+    case 'sameName': {
+      const paths = obstacle.paths.slice(0, 3).join(', ')
+      return t`Two files differ only in upper and lower case: ${paths}`
+    }
+    case 'sparse':
+      return t`${folder} is a sparse checkout, which Mood Code leaves alone`
+    case 'severalCheckouts':
+      return t`${target} is checked out in more than one folder`
+    case 'agent': {
+      const { title } = obstacle
+      return t`“${title}” works in ${folder}, where ${target} is checked out`
+    }
+  }
+}
+
+export const landProblemLabel = (problem: LandProblem, target: string): string => {
+  switch (problem.kind) {
+    case 'conflict': {
+      const files = problem.files.slice(0, 3).join(', ')
+      return t`Conflicts with ${target} in ${files}`
+    }
+    case 'hookFailed':
+      return t`Not merged: a hook of the repository failed`
+    case 'checkFailed':
+      return t`Not merged: the check failed`
+    case 'notCommitted':
+      return notCommittedLabel(problem.what)
+    case 'blocked': {
+      const why = obstacleLabel(problem.obstacle, target)
+      return t`Not merged: ${why}`
+    }
+    case 'nothing':
+      return t`It has no commit that ${target} does not have`
+    case 'keepsMoving':
+      return t`Not merged: ${target} or its own files kept changing meanwhile`
+    case 'failed': {
+      const { text } = problem
+      return t`Not merged: ${text}`
+    }
+  }
+}
+
 export const reasonLabel = (reason: JobReason, now: number): string => {
   switch (reason.kind) {
     case 'startFailed': {
@@ -273,6 +337,16 @@ export const reasonLabel = (reason: JobReason, now: number): string => {
       return t`Stopped before it was finished`
     case 'finished':
       return finishedLabel(reason.how)
+    case 'landing': {
+      const { target } = reason
+      return t`Merging into ${target}…`
+    }
+    case 'landed': {
+      const { target } = reason
+      return t`On ${target}, which you still merge`
+    }
+    case 'landStopped':
+      return landProblemLabel(reason.problem, reason.target)
     default:
       return gateLabel(reason, now)
   }
@@ -377,6 +451,10 @@ const sentBackLabel = (why: string | null) => {
       return t`Sent back to fix the check`
     case 'review':
       return t`Sent back with the review`
+    case 'conflict':
+      return t`Sent back to resolve a conflict`
+    case 'commit':
+      return t`Sent back to commit its work`
     default:
       return t`Sent back: no file had changed`
   }
@@ -424,6 +502,14 @@ export const eventLabel = ({ kind, text }: JobEvent) => {
       return sentBackLabel(text)
     case 'tookAsIs':
       return t`You took it as it is`
+    case 'tookIn':
+      return t`Took in ${text ?? ''}, so it is checked again`
+    case 'landed':
+      return t`Merged into ${text ?? ''}`
+    case 'landStopped':
+      return text ?? t`Not merged`
+    case 'landUndone':
+      return t`Its merge into ${text ?? ''} was undone`
     case 'stopped':
       return t`Stopped`
     case 'reopened':

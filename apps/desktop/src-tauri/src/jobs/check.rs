@@ -174,6 +174,8 @@ pub struct CheckedCommit {
     commit: String,
     base: Option<(String, String)>,
     owner: String,
+    // A failure is not tried again in the folder itself, which can be the owner's own checkout.
+    is_alone: bool,
 }
 
 pub fn clean_root(app: &AppHandle) -> AppResult<PathBuf> {
@@ -215,6 +217,7 @@ async fn check(
     let Some((checked, dir)) = commit else {
         return entry.run(shell_run(folder, command, limit_secs)).await;
     };
+    let is_alone = checked.is_alone;
     let made = {
         let (dir, folder) = (dir.clone(), folder.clone());
         blocking(move || {
@@ -242,7 +245,7 @@ async fn check(
     }));
     let mut result = result?;
     result.output = result.output.replace(&shown, ".");
-    if result.outcome != JobCheckOutcome::Failed {
+    if is_alone || result.outcome != JobCheckOutcome::Failed {
         return Ok(result);
     }
     // Whether the work is at fault or the clean copy lacks something. The agent can only repeat what its folder shows.
@@ -318,6 +321,7 @@ mod tests {
                 commit: repo.tip("job/x"),
                 base: Some(("main".into(), repo.tip("main"))),
                 owner: repo.root().to_string_lossy().into_owned(),
+                is_alone: false,
             };
             let copy = dir.path().join(uuid::Uuid::new_v4().to_string());
             let entry = checks.begin("job").unwrap();

@@ -13,6 +13,9 @@ import {
   parseEditor,
   parseFactoryLimits,
   parseJobs,
+  parseLandModes,
+  parseMerges,
+  parseNights,
   parseProjectChecks,
   parseRecipes
 } from './parse'
@@ -26,6 +29,9 @@ import type {
   JobEventKind,
   JobFacts,
   JobView,
+  LandMode,
+  MergeRecord,
+  Night,
   ProjectCheck,
   Recipe
 } from './types'
@@ -44,6 +50,11 @@ type JobsStore = {
   checks: Record<string, ProjectCheck>
   checksAtOnce: number
   breakdown: Breakdown | null
+  // How finished jobs land, by project id. A project that is not in it asks.
+  landModes: Readonly<Record<string, LandMode>>
+  nights: ReadonlyArray<Night>
+  // By project id.
+  merges: Readonly<Record<string, MergeRecord>>
   editor: JobEditor | null
   // Text typed but not sent, by where it was typed.
   drafts: Readonly<Record<string, string>>
@@ -65,6 +76,9 @@ type JobsStore = {
   setChecksAtOnce: (checksAtOnce: number) => void
   setCheck: (projectId: ProjectId, check: ProjectCheck | null) => void
   setRecipes: (recipes: Array<Recipe>) => void
+  setLandMode: (projectId: ProjectId, mode: LandMode) => void
+  setNights: (change: (nights: ReadonlyArray<Night>) => ReadonlyArray<Night>) => void
+  setMerge: (projectId: string, record: MergeRecord | null) => void
   setBreakdown: (breakdown: Breakdown | null) => void
   changeBreakdown: (change: (breakdown: Breakdown) => Breakdown) => void
   setLayout: (layout: BoardLayout) => void
@@ -88,6 +102,9 @@ export const useJobs = create<JobsStore>()((set) => ({
   checks: {},
   checksAtOnce: CHECKS_AT_ONCE.usual,
   breakdown: null,
+  landModes: {},
+  nights: [],
+  merges: {},
   editor: null,
   drafts: {},
   views: new Map(),
@@ -124,6 +141,13 @@ export const useJobs = create<JobsStore>()((set) => ({
       }
     }),
   setRecipes: (recipes) => set({ recipes }),
+  setLandMode: (projectId, mode) => set((state) => ({ landModes: { ...state.landModes, [projectId]: mode } })),
+  setNights: (change) => set((state) => ({ nights: change(state.nights) })),
+  setMerge: (projectId, record) =>
+    set((state) => {
+      const { [projectId]: _before, ...rest } = state.merges
+      return { merges: record === null ? rest : { ...rest, [projectId]: record } }
+    }),
   setBreakdown: (breakdown) => set({ breakdown }),
   changeBreakdown: (change) => set((state) => (state.breakdown ? { breakdown: change(state.breakdown) } : state)),
   setLayout: (layout) => set({ layout }),
@@ -186,6 +210,9 @@ export const PERSISTED_JOB_KEYS = [
   'checks',
   'checksAtOnce',
   'breakdown',
+  'landModes',
+  'nights',
+  'merges',
   'editor',
   'drafts'
 ] as const
@@ -193,7 +220,7 @@ export const PERSISTED_JOB_KEYS = [
 export const jobsSnapshot = () => {
   const { views, ...state } = useJobs.getState()
   const { jobs, isPaused, limits, layout, showsThreads, lastProjectId } = state
-  const { recipes, checks, checksAtOnce, breakdown, editor, drafts } = state
+  const { recipes, checks, checksAtOnce, breakdown, editor, drafts, landModes, nights, merges } = state
   const working = jobs.flatMap((job) => (views.get(job.id)?.isOpen && job.phase.kind === 'running' ? [job.id] : []))
   return {
     jobs,
@@ -206,6 +233,9 @@ export const jobsSnapshot = () => {
     checks,
     checksAtOnce,
     breakdown,
+    landModes,
+    nights,
+    merges,
     editor,
     drafts,
     working
@@ -232,6 +262,9 @@ export const hydrateJobs = (data: unknown, projectIds: ReadonlyArray<string>, th
     checks: parseProjectChecks(data.checks, known),
     checksAtOnce: parseChecksAtOnce(data.checksAtOnce),
     breakdown: parseBreakdown(data.breakdown, known),
+    landModes: parseLandModes(data.landModes, known),
+    nights: parseNights(data.nights, known),
+    merges: parseMerges(data.merges, known),
     editor: parseEditor(data.editor, known, jobIds),
     drafts: parseDrafts(data.drafts, jobIds),
     lastProjectId: lastProjectId !== null && known.projectIds.has(lastProjectId) ? (lastProjectId as ProjectId) : null

@@ -35,6 +35,7 @@ export const NO_TRIES: JobTries = {
   reviewFixes: 0,
   empty: 0,
   commits: 0,
+  merges: 0,
   checks: 0,
   reads: 0,
   reviews: 0
@@ -50,7 +51,7 @@ export const currentCheck = (job: Pick<Job, 'check' | 'change'>, command: string
     ? job.check
     : null
 
-const currentReview = (job: Pick<Job, 'review' | 'change'>, since: number) =>
+export const currentReview = (job: Pick<Job, 'review' | 'change'>, since: number) =>
   job.review !== null && job.change !== null && isAbout(job.review, job.change, since) ? job.review : null
 
 const afterCheck = (check: CheckRun, tries: JobTries, canFix: boolean): Gate | null => {

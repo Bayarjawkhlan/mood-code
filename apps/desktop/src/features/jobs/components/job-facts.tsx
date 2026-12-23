@@ -1,4 +1,4 @@
-import { Plural } from '@lingui/react/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { formatCount } from '@/features/git/utils'
 import { useProviders } from '@/features/models/store'
 import { choiceLabel } from '@/features/models/utils'
@@ -15,6 +15,7 @@ export const useJobFacts = (job: Job) => useJobs((state) => state.liveFacts.get(
 type JobFactsLineProps = { job: Job; view: JobView; className?: string }
 
 export const JobFactsLine = ({ job, view, className }: JobFactsLineProps) => {
+  const { t } = useLingui()
   const facts = useJobFacts(job)
   const agent = useWorkspace((state) =>
     job.threadId === null ? undefined : state.threads.find((thread) => thread.id === job.threadId)?.agent
@@ -28,6 +29,7 @@ export const JobFactsLine = ({ job, view, className }: JobFactsLineProps) => {
     choice ? choiceLabel(choice, state.catalogs[choice.instanceId]?.models) : null
   )
 
+  const isInFolder = agent !== undefined && job.work === null
   const kind = agent ?? instance?.kind
   const { subThreads } = view
   const hasLines = facts !== null && facts.added + facts.removed > 0
@@ -43,7 +45,12 @@ export const JobFactsLine = ({ job, view, className }: JobFactsLineProps) => {
       {kind ? (
         <span className='inline-flex min-w-0 items-center gap-1' title={model ?? undefined}>
           <AgentLogo agent={kind} icon={instance?.icon} className='size-3' />
-          {model ? <span className='max-w-28 truncate'>{model}</span> : null}
+          {model ? <span className='max-w-44 truncate'>{model}</span> : null}
+        </span>
+      ) : null}
+      {isInFolder ? (
+        <span title={t`It works in the project folder itself, without a worktree of its own.`}>
+          <Trans>project folder</Trans>
         </span>
       ) : null}
       {hasTime ? <span>{workedLabel(facts.workedMs)}</span> : null}

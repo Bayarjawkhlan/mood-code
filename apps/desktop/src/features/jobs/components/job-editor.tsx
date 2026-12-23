@@ -265,7 +265,7 @@ const JobForm = ({ editor }: { editor: JobEditor }) => {
         ) : null}
         <DoneWhenField value={draft.doneWhen} onChange={(doneWhen) => changeDraft({ doneWhen })} />
       </div>
-      <DialogFooter className='shrink-0 border-t border-line px-5 py-3'>
+      <DialogFooter className='mx-0 mb-0 shrink-0 border-t border-line px-5 py-3'>
         {isNew ? (
           <>
             <Button variant='ghost' disabled={!canSave} onClick={() => save((job) => startByHand(job.id))}>

@@ -16,8 +16,8 @@ import { useJobs } from '../store'
 import type { JobColumn } from '../types'
 import { useCarryKeys } from '../use-carry-keys'
 import { useCarryPointer } from '../use-carry-pointer'
-import { goOnWithout } from '../utils'
 import { ColumnGuide } from './column-guide'
+import { HeldBack } from './held-back'
 import { JobCard, JobProject } from './job-card'
 import { QuickAdd } from './quick-add'
 import { ThreadCards } from './thread-cards'
@@ -115,17 +115,16 @@ const Column = ({ column: { column, count }, hint, isFiltered, children }: Colum
 
 type GroupProps = { column: JobColumn; group: BoardGroup; now: number; tabStop: string | null }
 
-const Group = ({ column, group: { key, group, wave, jobs }, now, tabStop }: GroupProps) => {
+const Group = ({ column, group: boardGroup, now, tabStop }: GroupProps) => {
   const { t } = useLingui()
   const carriedId = useCarry((state) => state.carry?.jobId ?? null)
   const openJobId = useJobs((state) => state.openJobId)
 
   const [limit, setLimit] = useState(FINISHED_PAGE_SIZE)
+  const { key, group, wave, jobs } = boardGroup
   const isPaged = group === 'finished' && jobs.length > limit
   const shown = isPaged ? jobs.slice(0, limit) : jobs
   const isOrdered = canOrder(column, group)
-  // Said once for the wave: what holds one of its jobs back holds back the others too.
-  const held = group === 'wave' ? jobs.find(({ view }) => view.reason?.kind === 'heldBack') : undefined
   const label = group === null ? null : wave === 0 ? t`Queued` : groupLabel(group, wave ?? 0)
   return (
     <div data-group={key} data-ordered={isOrdered ? '' : undefined} className='flex flex-col gap-1.5'>
@@ -133,15 +132,7 @@ const Group = ({ column, group: { key, group, wave, jobs }, now, tabStop }: Grou
         <h3 className='flex items-baseline gap-1.5 px-0.5 text-[12px] text-fg2'>
           <span className={cn(group === 'needsYou' && 'text-warn')}>{label}</span>
           <span className='font-mono text-[11px] text-muted-foreground tabular-nums'>{jobs.length}</span>
-          {held ? (
-            <button
-              type='button'
-              onClick={() => goOnWithout(held.job.id)}
-              className='ml-auto min-w-0 truncate rounded-[2px] text-foreground underline decoration-line2 underline-offset-3 focus-ring hover:decoration-foreground'
-            >
-              <Trans>Go on without it</Trans>
-            </button>
-          ) : null}
+          <HeldBack group={boardGroup} className='ml-auto' />
         </h3>
       )}
       <ul className='flex flex-col gap-1.5'>

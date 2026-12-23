@@ -936,7 +936,7 @@ msgstr "{instanceName} cannot take over a running thread; start a new thread to 
 msgid "{instructionFiles, plural, one {# instruction file} other {# instruction files}}"
 msgstr "{instructionFiles, plural, one {# instruction file} other {# instruction files}}"
 
-#: src/features/jobs/components/job-detail.tsx:329
+#: src/features/jobs/components/job-detail.tsx:332
 msgid "{interruptions, plural, one {Cut off once by a quit} other {Cut off # times by a quit}}"
 msgstr "{interruptions, plural, one {Cut off once by a quit} other {Cut off # times by a quit}}"
 
@@ -1275,7 +1275,7 @@ msgstr "{namespace} · {downloads} downloads · {license}"
 msgid "{needsYou, plural, one {{name}, # needs you} other {{name}, # need you}}"
 msgstr "{needsYou, plural, one {{name}, # needs you} other {{name}, # need you}}"
 
-#: src/features/jobs/components/jobs-header.tsx:57
+#: src/features/jobs/components/jobs-header.tsx:55
 msgid "{needsYou, plural, one {# needs you} other {# need you}}"
 msgstr "{needsYou, plural, one {# needs you} other {# need you}}"
 
@@ -1375,7 +1375,7 @@ msgstr "{retries, plural, one {tries # more time} other {tries # more times}}"
 msgid "{runCount, plural, one {Last run} other {Last # runs}}"
 msgstr "{runCount, plural, one {Last run} other {Last # runs}}"
 
-#: src/features/jobs/components/jobs-header.tsx:52
+#: src/features/jobs/components/jobs-header.tsx:60
 msgid "{running, plural, one {# running} other {# running}}"
 msgstr "{running, plural, one {# running} other {# running}}"
 
@@ -1479,7 +1479,7 @@ msgstr "{STATS_DAYS, plural, one {Last # day} other {Last # days}}"
 msgid "{subThreads, plural, one {# sub-thread running} other {# sub-threads running}}"
 msgstr "{subThreads, plural, one {# sub-thread running} other {# sub-threads running}}"
 
-#: src/features/jobs/components/job-facts.tsx:57
+#: src/features/jobs/components/job-facts.tsx:64
 msgid "{subThreads, plural, one {# sub-thread} other {# sub-threads}}"
 msgstr "{subThreads, plural, one {# sub-thread} other {# sub-threads}}"
 
@@ -2685,7 +2685,7 @@ msgid "Across your projects with a GitHub remote, read through the GitHub CLI"
 msgstr "Across your projects with a GitHub remote, read through the GitHub CLI"
 
 #: src/features/activity/components/activity-list.tsx:140
-#: src/features/jobs/components/job-card.tsx:106
+#: src/features/jobs/components/job-card.tsx:108
 msgid "Actions for {title}"
 msgstr "Actions for {title}"
 
@@ -4137,7 +4137,7 @@ msgid "Branch from"
 msgstr "Branch from"
 
 #: src/features/git/components/branch-picker.tsx:61
-#: src/features/jobs/components/job-detail.tsx:296
+#: src/features/jobs/components/job-detail.tsx:299
 #: src/features/sidebar/components/branch-row.tsx:214
 #: src/features/sidebar/components/thread-context-menu.tsx:123
 msgid "Branch name"
@@ -4996,6 +4996,10 @@ msgstr "Close"
 msgid "Close “{title}” without running it?"
 msgstr "Close “{title}” without running it?"
 
+#: src/features/jobs/components/move-dialogs.tsx:296
+msgid "Close “{title}”?"
+msgstr "Close “{title}”?"
+
 #: src/features/terminal/components/terminal-panel.tsx:185
 msgid "Close {confirmingTitle}?"
 msgstr "Close {confirmingTitle}?"
@@ -5031,6 +5035,10 @@ msgstr "Close finished sub-threads"
 #: src/features/issues/components/issue-detail.tsx:71
 msgid "Close issue"
 msgstr "Close issue"
+
+#: src/features/jobs/actions.ts:66
+msgid "Close it, keeps its work"
+msgstr "Close it, keeps its work"
 
 #: src/features/editor/utils.ts:1119
 msgid "Close other tabs"
@@ -5719,7 +5727,7 @@ msgstr "Copy Relative Path"
 msgid "Copy the address"
 msgstr "Copy the address"
 
-#: src/features/jobs/components/job-detail.tsx:295
+#: src/features/jobs/components/job-detail.tsx:298
 msgid "Copy the branch name"
 msgstr "Copy the branch name"
 
@@ -7266,7 +7274,7 @@ msgstr "Done"
 msgid "Done another way"
 msgstr "Done another way"
 
-#: src/features/jobs/components/job-detail.tsx:248
+#: src/features/jobs/components/job-detail.tsx:251
 #: src/features/jobs/components/job-editor.tsx:330
 msgid "Done when"
 msgstr "Done when"
@@ -8304,6 +8312,11 @@ msgstr "Folder…"
 msgid "Folders"
 msgstr "Folders"
 
+#: src/features/jobs/components/job-detail.tsx:222
+#: src/features/jobs/components/job-detail.tsx:224
+msgid "Follow-ups"
+msgstr "Follow-ups"
+
 #: src/features/settings/components/project-page.tsx:208
 msgid "Follows Settings → Agents."
 msgstr "Follows Settings → Agents."
@@ -8746,7 +8759,7 @@ msgid "Go on now"
 msgstr "Go on now"
 
 #: src/features/jobs/actions.ts:35
-#: src/features/jobs/components/board.tsx:142
+#: src/features/jobs/components/held-back.tsx:22
 msgid "Go on without it"
 msgstr "Go on without it"
 
@@ -10121,7 +10134,8 @@ msgstr "It waits for your answer first"
 msgid "It was not loaded, so it cannot stop Mood Code again."
 msgstr "It was not loaded, so it cannot stop Mood Code again."
 
-#: src/features/jobs/components/job-detail.tsx:304
+#: src/features/jobs/components/job-detail.tsx:307
+#: src/features/jobs/components/job-facts.tsx:52
 msgid "It works in the project folder itself, without a worktree of its own."
 msgstr "It works in the project folder itself, without a worktree of its own."
 
@@ -10262,6 +10276,10 @@ msgstr "Its text, or the text of a web call"
 #: src/features/jobs/utils.ts:284
 msgid "Its thread and its files stay where they are."
 msgstr "Its thread and its files stay where they are."
+
+#: src/features/jobs/components/move-dialogs.tsx:300
+msgid "Its thread is settled, and the work it did stays where it is."
+msgstr "Its thread is settled, and the work it did stays where it is."
 
 #: src/features/bots/utils.ts:461
 #: src/features/schedules/runs.ts:644
@@ -10932,14 +10950,14 @@ msgid "Make a folder with a `mood-plugin.json` file in it. That file, the manife
 msgstr "Make a folder with a `mood-plugin.json` file in it. That file, the manifest, says what the plugin adds."
 
 #: src/features/issues/components/issue-detail.tsx:64
-#: src/features/jobs/components/job-detail.tsx:232
+#: src/features/jobs/components/job-detail.tsx:235
 #: src/features/jobs/components/thread-cards.tsx:83
 #: src/features/sidebar/components/thread-context-menu.tsx:146
 #: src/features/threads/components/thread-actions-menu.tsx:165
 msgid "Make a job"
 msgstr "Make a job"
 
-#: src/features/jobs/components/job-detail.tsx:228
+#: src/features/jobs/components/job-detail.tsx:231
 #: src/features/jobs/components/thread-cards.tsx:79
 msgid "Make a job of {title}"
 msgstr "Make a job of {title}"
@@ -12134,10 +12152,6 @@ msgstr "No agent is turned on. Turn one on in Providers."
 msgid "No agent reads it yet"
 msgstr "No agent reads it yet"
 
-#: src/features/jobs/components/move-dialogs.tsx:300
-msgid "No agent starts. Its thread is settled, and its work stays in the worktree."
-msgstr "No agent starts. Its thread is settled, and its work stays in the worktree."
-
 #: src/features/jobs/components/move-dialogs.tsx:302
 msgid "No agent starts. Jobs that wait for it can go on."
 msgstr "No agent starts. Jobs that wait for it can go on."
@@ -12150,7 +12164,7 @@ msgstr "No agent yet"
 msgid "No agents found on this Mac."
 msgstr "No agents found on this Mac."
 
-#: src/features/jobs/components/job-detail.tsx:261
+#: src/features/jobs/components/job-detail.tsx:264
 msgid "No answer yet"
 msgstr "No answer yet"
 
@@ -14380,6 +14394,10 @@ msgstr "Project"
 msgid "Project filter"
 msgstr "Project filter"
 
+#: src/features/jobs/components/job-facts.tsx:53
+msgid "project folder"
+msgstr "project folder"
+
 #: src/features/right-sidebar/components/location-picker.tsx:117
 #: src/features/right-sidebar/components/location-picker.tsx:125
 #: src/features/sidebar/components/branch-row.tsx:96
@@ -14729,7 +14747,7 @@ msgstr "Queue it…"
 msgid "Queue message"
 msgstr "Queue message"
 
-#: src/features/jobs/components/board.tsx:129
+#: src/features/jobs/components/board.tsx:128
 #: src/features/jobs/labels.ts:237
 #: src/features/threads/components/prompt-queue.tsx:89
 msgid "Queued"
@@ -16961,8 +16979,8 @@ msgid "Show memory as"
 msgstr "Show memory as"
 
 #: src/features/composer/components/prompt-view.tsx:101
-#: src/features/jobs/components/board.tsx:168
-#: src/features/jobs/components/job-list.tsx:62
+#: src/features/jobs/components/board.tsx:159
+#: src/features/jobs/components/job-list.tsx:67
 #: src/features/schedules/components/history-page.tsx:126
 msgid "Show more"
 msgstr "Show more"
@@ -18395,11 +18413,11 @@ msgstr "The agent reads the branch’s commits and changes, and fills in the tem
 msgid "The agent remembers earlier runs. The thread grows, and so does what each run costs."
 msgstr "The agent remembers earlier runs. The thread grows, and so does what each run costs."
 
-#: src/features/jobs/components/job-detail.tsx:258
+#: src/features/jobs/components/job-detail.tsx:261
 msgid "The agent says no"
 msgstr "The agent says no"
 
-#: src/features/jobs/components/job-detail.tsx:256
+#: src/features/jobs/components/job-detail.tsx:259
 msgid "The agent says yes"
 msgstr "The agent says yes"
 
@@ -19278,7 +19296,7 @@ msgstr "This hook is a manifest with a handler; edit it as text."
 msgid "This is everything in the file."
 msgstr "This is everything in the file."
 
-#: src/features/jobs/components/job-detail.tsx:277
+#: src/features/jobs/components/job-detail.tsx:280
 msgid "This is what the agent says. Look for yourself before you finish the job."
 msgstr "This is what the agent says. Look for yourself before you finish the job."
 
@@ -19508,7 +19526,7 @@ msgstr "Time limit"
 msgid "Timed out"
 msgstr "Timed out"
 
-#: src/features/jobs/components/job-detail.tsx:316
+#: src/features/jobs/components/job-detail.tsx:319
 #: src/features/pull-requests/components/pr-detail.tsx:158
 #: src/features/pull-requests/components/pr-timeline-tab.tsx:47
 msgid "Timeline"
@@ -20981,7 +20999,7 @@ msgstr "Word wrap"
 msgid "Words, or #tag"
 msgstr "Words, or #tag"
 
-#: src/features/jobs/components/job-detail.tsx:290
+#: src/features/jobs/components/job-detail.tsx:293
 msgid "Work"
 msgstr "Work"
 

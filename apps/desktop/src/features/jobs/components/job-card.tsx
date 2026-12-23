@@ -61,8 +61,8 @@ export const JobCard = memo(({ job, view, now, isTabStop, isCarried, isOpen }: J
           >
             {job.title}
           </span>
-          <JobMenuButton job={job} view={view} isTabStop={isTabStop} />
         </div>
+        <JobMenuButton job={job} view={view} isTabStop={isTabStop} className='absolute top-1.5 right-1.5 bg-raise' />
         <JobState job={job} view={view} now={now} />
         <JobFactsLine job={job} view={view} className='pointer-events-none' />
       </li>
@@ -92,7 +92,9 @@ export const JobContextMenu = ({ job, view, children }: JobItemProps & { childre
   </ContextMenu>
 )
 
-export const JobMenuButton = ({ job, view, isTabStop }: JobItemProps & { isTabStop: boolean }) => {
+type JobMenuButtonProps = JobItemProps & { isTabStop: boolean; className?: string }
+
+export const JobMenuButton = ({ job, view, isTabStop, className }: JobMenuButtonProps) => {
   const { t } = useLingui()
 
   const { title } = job
@@ -104,7 +106,10 @@ export const JobMenuButton = ({ job, view, isTabStop }: JobItemProps & { isTabSt
           data-no-carry
           tabIndex={isTabStop ? 0 : -1}
           aria-label={t`Actions for ${title}`}
-          className='pointer-events-auto relative -my-px -mr-1 icon-action shrink-0 opacity-0 focus-ring group-hover/card:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100'
+          className={cn(
+            'icon-action shrink-0 opacity-0 focus-ring group-hover/card:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100',
+            className ?? 'relative'
+          )}
         >
           <EllipsisIcon />
         </button>

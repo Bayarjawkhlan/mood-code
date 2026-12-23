@@ -63,7 +63,7 @@ export const moveHint = (move: Move) => {
     case 'finish':
       return t`Hand in or stop, asks first`
     case 'close':
-      return t`Close without running`
+      return move.hasWork ? t`Close it, keeps its work` : t`Close without running`
     case 'reopen':
       return t`Ask for changes`
     case 'copy':

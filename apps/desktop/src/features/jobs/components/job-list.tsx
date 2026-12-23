@@ -7,9 +7,11 @@ import { COLUMN_LABELS, FINISHED_PAGE_SIZE } from '../constants'
 import { cardLabel, groupLabel } from '../labels'
 import { useJobs } from '../store'
 import type { Job, JobView } from '../types'
+import { HeldBack } from './held-back'
 import { JobContextMenu, JobMenuButton, JobProject, JobState } from './job-card'
 import { JobFactsLine } from './job-facts'
 import { QuickAdd } from './quick-add'
+import { ThreadCards } from './thread-cards'
 
 type JobListProps = { columns: ReadonlyArray<BoardColumn>; now: number }
 
@@ -30,6 +32,7 @@ export const JobList = ({ columns, now }: JobListProps) => {
           {groups.map((group) => (
             <ListGroup key={group.key} group={group} now={now} openJobId={openJobId} />
           ))}
+          <ThreadCards column={column} />
         </section>
       ))}
     </div>
@@ -38,14 +41,16 @@ export const JobList = ({ columns, now }: JobListProps) => {
 
 type ListGroupProps = { group: BoardColumn['groups'][number]; now: number; openJobId: string | null }
 
-const ListGroup = ({ group: { group, wave, jobs }, now, openJobId }: ListGroupProps) => {
+const ListGroup = ({ group: boardGroup, now, openJobId }: ListGroupProps) => {
   const [limit, setLimit] = useState(FINISHED_PAGE_SIZE)
+  const { group, wave, jobs } = boardGroup
   const isPaged = group === 'finished' && jobs.length > limit
   return (
     <div>
       {group === null ? null : (
-        <h3 className={cn('pt-2 pb-1 text-[12px] text-fg2', group === 'needsYou' && 'text-warn')}>
+        <h3 className={cn('flex gap-3 pt-2 pb-1 text-[12px] text-fg2', group === 'needsYou' && 'text-warn')}>
           {groupLabel(group, wave ?? 0)}
+          <HeldBack group={boardGroup} />
         </h3>
       )}
       <ul>
@@ -93,7 +98,7 @@ const JobRow = memo(({ job, view, now, isOpen }: JobRowProps) => {
           <span className='min-w-0 truncate text-[13px] text-foreground' title={job.title}>
             {job.title}
           </span>
-          <span className='ml-auto max-w-[50%] shrink-0 [&_span]:line-clamp-1'>
+          <span className='ml-auto max-w-[50%] shrink-0 [&_span]:line-clamp-1 [&>div]:flex-nowrap'>
             <JobState job={job} view={view} now={now} />
           </span>
         </span>

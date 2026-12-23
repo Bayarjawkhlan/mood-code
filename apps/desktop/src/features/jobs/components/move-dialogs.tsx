@@ -40,7 +40,7 @@ export const MoveDialogs = () => {
   return (
     <AlertDialog open={ask !== null && job !== undefined} onOpenChange={(open) => (open ? null : close())}>
       <AlertDialogContent
-        className='sm:max-w-lg'
+        className='data-[size=default]:sm:max-w-lg'
         onCloseAutoFocus={(event) => {
           event.preventDefault()
           if (shown) focusCard(shown.job.id)
@@ -293,11 +293,11 @@ const CloseQuestion = ({ job, onClose }: QuestionProps) => {
 
   return (
     <Frame
-      title={<Trans>Close “{title}” without running it?</Trans>}
+      title={hasThread ? <Trans>Close “{title}”?</Trans> : <Trans>Close “{title}” without running it?</Trans>}
       description={
         <p>
           {hasThread ? (
-            <Trans>No agent starts. Its thread is settled, and its work stays in the worktree.</Trans>
+            <Trans>Its thread is settled, and the work it did stays where it is.</Trans>
           ) : (
             <Trans>No agent starts. Jobs that wait for it can go on.</Trans>
           )}

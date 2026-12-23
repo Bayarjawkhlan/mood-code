@@ -219,7 +219,10 @@ const HandInPart = ({ job }: { job: Job }) => {
     <Part title={t`Hand-in`}>
       <IssueMarkdown text={summary} />
       {followUps.length === 0 ? null : (
-        <ul className='flex flex-col'>
+        <ul aria-label={t`Follow-ups`} className='flex flex-col'>
+          <li aria-hidden className='pt-1 text-[12px] text-muted-foreground'>
+            <Trans>Follow-ups</Trans>
+          </li>
           {followUps.map((title, index) => (
             <li key={index} className='flex items-baseline gap-2 border-b border-line py-1.5'>
               <span className='min-w-0 flex-1 wrap-anywhere text-fg2'>{title}</span>

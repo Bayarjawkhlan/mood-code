@@ -48,8 +48,6 @@ export const JobsHeader = ({ running, needsYou }: JobsHeaderProps) => {
         </h1>
         <p className='truncate font-mono text-[11.5px] text-muted-foreground'>
           <Plural value={total} one='# job' other='# jobs' />
-          {' · '}
-          <Plural value={running} one='# running' other='# running' />
           {needsYou === 0 ? null : (
             <>
               {' · '}
@@ -58,10 +56,12 @@ export const JobsHeader = ({ running, needsYou }: JobsHeaderProps) => {
               </span>
             </>
           )}
+          {' · '}
+          <Plural value={running} one='# running' other='# running' />
         </p>
       </div>
       <div className='flex min-w-0 items-center gap-1.5'>
-        <label className='flex h-7 w-36 min-w-0 items-center gap-1.5 input-field px-2 focus-within:w-48 motion-safe:transition-[width]'>
+        <label className='flex h-7 w-28 min-w-0 items-center gap-1.5 input-field px-2 focus-within:w-48 motion-safe:transition-[width]'>
           <SearchIcon aria-hidden className='size-3.5 shrink-0 text-muted-foreground' />
           <input
             value={search}

@@ -171,6 +171,8 @@ export type Settings = {
   chatCodeWrap: boolean
   editorFontSize: number
   editorWordWrap: boolean
+  editorBreadcrumbs: boolean
+  editorStickyScroll: boolean
   formatOnSave: boolean
   editorIndent: (typeof EDITOR_INDENT_OPTIONS)[number]['id']
   trimTrailingSpaces: boolean

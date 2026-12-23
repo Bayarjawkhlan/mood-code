@@ -348,6 +348,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'notifySkipShownThread':
     case 'dockBadge':
     case 'editorWordWrap':
+    case 'editorBreadcrumbs':
+    case 'editorStickyScroll':
     case 'formatOnSave':
     case 'trimTrailingSpaces':
     case 'finalNewline':

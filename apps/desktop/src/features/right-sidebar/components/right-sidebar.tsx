@@ -210,8 +210,8 @@ export const RightSidebar = () => {
   }
 
   const isRemote = location?.environmentId !== undefined
-  // Only files and search reach another environment; the other tabs stay visible, dimmed, and say why.
-  const isUnavailable = (id: RightSidebarTabId) => isRemote && id !== 'files' && id !== 'search'
+  // Only these reach another environment; the other tabs stay visible, dimmed, and say why.
+  const isUnavailable = (id: RightSidebarTabId) => isRemote && !['files', 'search', 'outline'].includes(id)
   const tabLabel = (item: SidebarTabItem) => {
     const label = item.source === null ? item.label : `${item.label} · ${item.source}`
     return isUnavailable(item.id) ? `${label} · ${translate(NOT_ON_REMOTE)}` : label

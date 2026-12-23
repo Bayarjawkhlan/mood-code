@@ -16,7 +16,7 @@ import '@/features/navigation/places-list'
 import { SymbolIcon } from '@/features/symbols/components/symbol-icon'
 import { useSymbols } from '@/features/symbols/store'
 import type { FlatSymbol } from '@/features/symbols/types'
-import { flatten } from '@/features/symbols/utils'
+import { flatten, placeOf } from '@/features/symbols/utils'
 import { useActiveLocation } from '@/features/workspace/utils'
 import { useTranslate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
@@ -177,10 +177,8 @@ export const QuickOpen = () => {
 
   const chooseSymbol = ({ symbol }: FlatSymbol) => {
     if (activePath === null || !fileSymbols) return
-    const line = fileSymbols.doc.lineAt(symbol.nameFrom)
-    const column = symbol.nameFrom - line.from
-    const length = symbol.nameTo - symbol.nameFrom
-    choose(() => revealInFile(activePath, { line: line.number, column, length }))
+    const place = placeOf(fileSymbols.doc, symbol)
+    choose(() => revealInFile(activePath, place))
   }
 
   const chooseProjectSymbol = ({ path, line, column, length }: ProjectSymbol) =>

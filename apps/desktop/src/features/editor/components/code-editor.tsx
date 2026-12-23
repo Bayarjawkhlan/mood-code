@@ -7,6 +7,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/compon
 import { isRemotePath } from '@/features/environments/mirror'
 import { UnreadableFile } from '@/features/files/text'
 import { LanguageServerNotice } from '@/features/language-server/components/language-server-notice'
+import { Breadcrumbs } from '@/features/navigation/components/breadcrumbs'
 import { useSettings } from '@/features/settings/store'
 import { useWatchedSymbols } from '@/features/symbols/watch'
 import { attachView, detachView, loadBuffer } from '../buffers'
@@ -32,6 +33,7 @@ const isLarge = (path: string) => useStatus.getState().large[path] !== undefined
 export const CodeEditor = ({ groupId, path }: CodeEditorProps) => {
   const fontSize = useSettings((state) => state.editorFontSize)
   const wordWrap = useSettings((state) => state.editorWordWrap)
+  const hasBreadcrumbs = useSettings((state) => state.editorBreadcrumbs)
   const encoding = useEditor((state) => state.encodings[path])
   const large = useStatus((state) => state.large[path])
   const languageName = useEditor((state) => state.languages[path])
@@ -112,6 +114,7 @@ export const CodeEditor = ({ groupId, path }: CodeEditorProps) => {
 
   return (
     <>
+      {hasBreadcrumbs ? <Breadcrumbs key={path} groupId={groupId} path={path} /> : null}
       {large ? <LargeFileNotice cutFrom={large.cutFrom} /> : <LanguageServerNotice path={path} />}
       <div className='relative min-h-0 flex-1 select-text'>
         <EditorContextMenu viewRef={viewRef}>

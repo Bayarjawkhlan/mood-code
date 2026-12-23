@@ -373,6 +373,18 @@ registerCommands([
     when: 'editor',
     run: () => cycleTab(1)
   },
+  {
+    id: 'editor.focusBreadcrumbs',
+    title: msg`Go to the breadcrumbs`,
+    category: 'Editor',
+    defaultKeys: keys('Shift+Meta+Period'),
+    when: 'editor',
+    run: () => {
+      const { focusedGroupId } = useEditor.getState()
+      const crumbs = document.querySelectorAll<HTMLElement>(`[data-breadcrumbs="${focusedGroupId}"] button`)
+      crumbs[crumbs.length - 1]?.focus()
+    }
+  },
   statusCommand('cursor', msg`Go to line`),
   statusCommand('indent', msg`Change indentation`),
   statusCommand('lineEnding', msg`Change line endings`),

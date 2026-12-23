@@ -834,6 +834,16 @@ export const SETTINGS_SECTIONS = [
         description: msg`Wrap long lines at the panel edge instead of scrolling sideways.`
       },
       {
+        field: 'editorBreadcrumbs',
+        title: msg`Breadcrumbs`,
+        description: msg`The folders, the file and the function the cursor is in, above the code. Each opens a menu.`
+      },
+      {
+        field: 'editorStickyScroll',
+        title: msg`Sticky scroll`,
+        description: msg`The first lines of the class and function you are in stay at the top while you scroll, at most five.`
+      },
+      {
         field: 'formatOnSave',
         title: msg`Format on save`,
         description: msg`Format a file each time you save it. Each language plugin on the Plugins page picks its formatter.`
@@ -875,7 +885,7 @@ export const SETTINGS_SECTIONS = [
       }
     ],
     component: 'editor',
-    keywords: msg`font size wrap indent tabs spaces editorconfig trailing whitespace final newline auto save autosave format language server lsp typescript javascript hover errors diagnostics definition tsserver node ide sidebar left right side`
+    keywords: msg`font size wrap breadcrumbs sticky scroll outline indent tabs spaces editorconfig trailing whitespace final newline auto save autosave format language server lsp typescript javascript hover errors diagnostics definition tsserver node ide sidebar left right side`
   },
   {
     id: 'diffs',

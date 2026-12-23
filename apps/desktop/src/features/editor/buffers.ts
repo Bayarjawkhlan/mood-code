@@ -21,6 +21,7 @@ import {
   openDocument,
   saveDocument
 } from '@/features/language-server/utils'
+import { stickyScroll } from '@/features/navigation/sticky-scroll'
 import { useSettings } from '@/features/settings/store'
 import { useWorkspace } from '@/features/workspace/store'
 import { projectRootOf } from '@/features/workspace/utils'
@@ -812,6 +813,7 @@ const baseExtensions = (path: string, isReadOnly: boolean, fontSize: number, wra
   }),
   isLarge(path) || !isLanguagePath(path) ? [] : languageFeatures(path, revealRange),
   isLarge(path) ? [] : completionFeatures({ path, project: projectRootOf(path) ?? path, documents: openDocuments }),
+  isLarge(path) ? [] : stickyScroll(path),
   isReadOnly || isReadOnlyPath(path) ? EditorState.readOnly.of(true) : [],
   comparison.of(comparisonWith(path))
 ]

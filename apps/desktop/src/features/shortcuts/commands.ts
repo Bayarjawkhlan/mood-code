@@ -229,6 +229,14 @@ registerCommands([
     run: () => useLayout.getState().showRightSidebar('files')
   },
   {
+    id: 'view.outline',
+    title: msg`Show outline`,
+    category: 'View',
+    defaultKeys: keys('Ctrl+Shift+KeyO'),
+    when: 'always',
+    run: () => useLayout.getState().showRightSidebar('outline')
+  },
+  {
     id: 'view.sourceControl',
     title: msg`Show Git tab`,
     category: 'View',

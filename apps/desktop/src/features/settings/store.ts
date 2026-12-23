@@ -67,6 +67,8 @@ export const DEFAULT_SETTINGS: Settings = {
   chatCodeWrap: false,
   editorFontSize: 13,
   editorWordWrap: false,
+  editorBreadcrumbs: true,
+  editorStickyScroll: true,
   formatOnSave: true,
   editorIndent: 'space-2',
   trimTrailingSpaces: false,

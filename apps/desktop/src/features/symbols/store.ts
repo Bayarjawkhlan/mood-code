@@ -1,8 +1,5 @@
-import type { Text } from '@codemirror/state'
 import { create } from 'zustand'
-import type { CodeSymbol } from './types'
-
-type FileSymbols = { doc: Text; symbols: ReadonlyArray<CodeSymbol> }
+import type { FileSymbols } from './types'
 
 type SymbolsStore = {
   // Only files some editor shows.

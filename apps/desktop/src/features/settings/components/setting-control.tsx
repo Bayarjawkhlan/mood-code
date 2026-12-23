@@ -491,6 +491,7 @@ const OptionSelect = <F extends OptionFieldName>({ field, options, id, described
         onChange={(next) => update({ [field]: next })}
         labelledBy={`${id}-label`}
         describedBy={describedBy}
+        className='max-w-full shrink [&>button]:min-w-0 [&>button]:truncate max-[960px]:[&>button]:px-1.5'
       />
     )
   }

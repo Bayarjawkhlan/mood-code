@@ -436,7 +436,7 @@ msgid "{0, plural, other {Wave {wave} also waits for # open jobs that need you.}
 msgstr "{0, plural, other {Wave {wave} also waits for # open jobs that need you.}}"
 
 #. placeholder {0}: translate(option.label)
-#: src/features/settings/components/setting-control.tsx:556
+#: src/features/settings/components/setting-control.tsx:557
 msgid "{0} (default)"
 msgstr "{0} (default)"
 
@@ -8646,6 +8646,10 @@ msgstr "Drag {name} to reorder"
 msgid "Drag a job to Waiting to queue it."
 msgstr "Drag a job to Waiting to queue it."
 
+#: src/features/settings/constants.ts:132
+msgid "Drag a project’s name, or use its menu"
+msgstr "Drag a project’s name, or use its menu"
+
 #: src/features/sidebar/components/row-board-editor.tsx:281
 msgid "Drag an item, or press Space to pick it up, the arrow keys to move it and Space to drop it. Enter opens its menu."
 msgstr "Drag an item, or press Space to pick it up, the arrow keys to move it and Space to drop it. Enter opens its menu."
@@ -16765,8 +16769,8 @@ msgid "Pinned here"
 msgstr "Pinned here"
 
 #: src/features/settings/constants.ts:1165
-msgid "Pinned projects always come first. By hand: drag a project’s name, or use its menu."
-msgstr "Pinned projects always come first. By hand: drag a project’s name, or use its menu."
+msgid "Pinned projects always come first."
+msgstr "Pinned projects always come first."
 
 #: src/features/bots/components/bot-soul.tsx:216
 msgid "Plain Markdown. Every new chat and worker starts from these."
@@ -17808,6 +17812,10 @@ msgstr "Reload it, or keep your text and save again."
 #: src/features/settings/constants.ts:256
 msgid "Remaining"
 msgstr "Remaining"
+
+#: src/features/settings/constants.ts:193
+msgid "Remembered until you quit Mood Code"
+msgstr "Remembered until you quit Mood Code"
 
 #: src/features/git/components/branch-picker.tsx:129
 msgid "Remote"
@@ -24653,10 +24661,6 @@ msgstr "Where each run works"
 msgid "Where I left it"
 msgstr "Where I left it"
 
-#: src/features/settings/constants.ts:1223
-msgid "Where I left it lasts until you quit Mood Code."
-msgstr "Where I left it lasts until you quit Mood Code."
-
 #: src/features/bots/file-drafts.ts:47
 msgid "Where is {name}’s folder now?"
 msgstr "Where is {name}’s folder now?"
@@ -24668,6 +24672,10 @@ msgstr "Where new worktrees go, what they start from and when they are cleaned u
 #: src/features/settings/components/provider-detail.tsx:357
 msgid "Where Ollama listens. Empty uses http://localhost:11434."
 msgstr "Where Ollama listens. Empty uses http://localhost:11434."
+
+#: src/features/settings/constants.ts:1223
+msgid "Where the messages stand when you open it."
+msgstr "Where the messages stand when you open it."
 
 #: src/features/shortcuts/components/key-conflicts.tsx:35
 msgid "Where your own shortcut and a default apply in the same place, yours runs."

@@ -129,7 +129,7 @@ export const ROW_SPACING_OPTIONS = [
 
 export const PROJECT_ORDER_OPTIONS = [
   { id: 'added', label: msg`As added` },
-  { id: 'hand', label: msg`By hand` },
+  { id: 'hand', label: msg`By hand`, hint: msg`Drag a project’s name, or use its menu` },
   { id: 'recent', label: msg`Recently used` },
   { id: 'name', label: msg`Name` }
 ] as const
@@ -190,7 +190,7 @@ export const ENTER_WHILE_WORKING_OPTIONS = [
 export const OPEN_THREAD_OPTIONS = [
   { id: 'end', label: msg`The end` },
   { id: 'lastPrompt', label: msg`My last message` },
-  { id: 'left', label: msg`Where I left it` }
+  { id: 'left', label: msg`Where I left it`, hint: msg`Remembered until you quit Mood Code` }
 ] as const
 
 export const HTML_PAGE_OPTIONS = [
@@ -1162,7 +1162,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'projectOrder',
         title: msg`Project order`,
-        description: msg`Pinned projects always come first. By hand: drag a project’s name, or use its menu.`,
+        description: msg`Pinned projects always come first.`,
         group: msg`Threads and projects`,
         keywords: msg`sort manual`
       },
@@ -1220,7 +1220,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'openThreadAt',
         title: msg`Open a thread at`,
-        description: msg`Where I left it lasts until you quit Mood Code.`,
+        description: msg`Where the messages stand when you open it.`,
         keywords: msg`scroll position bottom`
       },
       {

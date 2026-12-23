@@ -28,10 +28,10 @@ export const SettingsRowFrame = ({
     data-setting
     className={cn(
       'group/setting flex min-h-16 border-b border-line py-3.5',
-      stacked ? 'flex-col gap-3' : 'items-center gap-8'
+      stacked ? 'flex-col gap-3' : 'flex-wrap items-center gap-x-8 gap-y-3'
     )}
   >
-    <div className='flex min-w-0 flex-1 flex-col gap-1'>
+    <div className={cn('flex min-w-0 flex-col gap-1', !stacked && 'flex-[1_1_6rem]')}>
       <div className='leading-5'>
         <label id={`${id}-label`} htmlFor={id} className='text-[13.5px] leading-5 font-medium text-foreground'>
           {title}
@@ -42,7 +42,7 @@ export const SettingsRowFrame = ({
         {description}
       </div>
     </div>
-    <div data-setting-control className={cn('flex', stacked ? 'w-full' : 'shrink-0 justify-end')}>
+    <div data-setting-control className={cn('flex', stacked ? 'w-full' : 'max-w-full shrink-0 justify-end')}>
       {children}
     </div>
   </div>

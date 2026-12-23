@@ -410,7 +410,18 @@ async fn start_typescript(
             path: cli.to_string_lossy().into_owned(),
             initialization_options: serde_json::json!({
                 "tsserver": { "path": tsserver_path },
-                "preferences": { "includeCompletionsForModuleExports": true }
+                "preferences": {
+                    "includeCompletionsForModuleExports": true,
+                    "providePrefixAndSuffixTextForRename": true,
+                    // Computed only when the editor asks, which it does while inlay hints are on.
+                    "includeInlayParameterNameHints": "literals",
+                    "includeInlayVariableTypeHints": true,
+                    "includeInlayVariableTypeHintsWhenTypeMatchesName": false,
+                    "includeInlayPropertyDeclarationTypeHints": true,
+                    "includeInlayFunctionLikeReturnTypeHints": true,
+                    "includeInlayFunctionParameterTypeHints": true,
+                    "includeInlayEnumMemberValueHints": true
+                }
             }),
             settings: serde_json::Value::Null,
             typescript: Some(TypescriptInfo {

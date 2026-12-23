@@ -113,6 +113,8 @@ pub enum Caution {
     LockFile,
     Generated,
     Minified,
+    // A rename would replace something other than the name, so the server read another text than the file has.
+    NotTheName,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -299,7 +301,7 @@ pub fn to_match(text: &str, found: &Found, position: &mut Position<'_>) -> Searc
     }
 }
 
-fn caution_of(path: &Path, text: &str) -> Option<Caution> {
+pub fn caution_of(path: &Path, text: &str) -> Option<Caution> {
     let name = path.file_name()?.to_string_lossy();
     if LOCK_FILES.contains(&name.as_ref()) {
         return Some(Caution::LockFile);

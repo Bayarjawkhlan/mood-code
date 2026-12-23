@@ -341,6 +341,7 @@ pub fn run() {
             workspace::replace::replace_preview,
             workspace::replace::find_in_text,
             workspace::replace::replace_in_text,
+            workspace::server_edits::edits_prepare,
             workspace::edits::edits_apply,
             workspace::edits::edits_undo,
             workspace::edits::edits_forget,

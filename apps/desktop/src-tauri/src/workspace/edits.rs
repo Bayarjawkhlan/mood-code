@@ -11,7 +11,8 @@ use tauri::AppHandle;
 
 use crate::app::store::data_dir;
 use crate::error::{AppError, AppResult, blocking};
-use crate::workspace::fs::temp_beside;
+use crate::workspace::file_ops::{DoneOp, FileOp, path_after, place_of, plan_ops, run_op, undo_op};
+use crate::workspace::fs::{MovedPath, temp_beside};
 use crate::workspace::pattern::Position;
 use crate::workspace::text::{
     Expected, Format, LineEnding, LocalPlace, Place, TextFile, Unreadable, WriteOutcome,
@@ -64,6 +65,10 @@ pub enum Refusal {
     Slow,
     Stopped,
     Invalid,
+    // Something else has the name a new or moved file would get.
+    Exists,
+    // It would be deleted, with text in an editor that is saved nowhere.
+    Unsaved,
     Failed { message: String },
 }
 
@@ -108,13 +113,24 @@ pub struct Report {
     pub written: Vec<WrittenFile>,
     pub open: Vec<OpenEdits>,
     pub left: Vec<LeftFile>,
+    #[serde(default)]
+    pub moved: Vec<MovedPath>,
+    #[serde(default)]
+    pub created: Vec<String>,
+    #[serde(default)]
+    pub deleted: Vec<String>,
 }
 
+// `open` names files by the place they have once `moved` is done.
 #[derive(Debug, Clone, Default, Serialize, Deserialize, PartialEq, Eq)]
 pub struct UndoReport {
     pub restored: Vec<String>,
     pub open: Vec<OpenEdits>,
     pub left: Vec<LeftFile>,
+    #[serde(default)]
+    pub moved: Vec<MovedPath>,
+    #[serde(default)]
+    pub deleted: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -139,6 +155,16 @@ pub struct Plan {
     files: Vec<Ready>,
     open: Vec<Ready>,
     left: Vec<LeftFile>,
+    ops: Vec<FileOp>,
+    unsaved: HashMap<String, String>,
+}
+
+impl Plan {
+    pub fn with_ops(mut self, ops: Vec<FileOp>, texts: HashMap<String, String>) -> Self {
+        self.ops = ops;
+        self.unsaved = texts;
+        self
+    }
 }
 
 #[derive(Serialize, Deserialize)]
@@ -167,6 +193,8 @@ struct Entry {
     root: String,
     label: Label,
     files: Vec<Record>,
+    #[serde(default)]
+    ops: Vec<DoneOp>,
 }
 
 impl From<Unreadable> for Refusal {
@@ -222,7 +250,7 @@ pub fn is_writable(path: &Path) -> bool {
     std::fs::metadata(path).is_ok_and(|meta| !meta.permissions().readonly())
 }
 
-fn is_in_git(path: &Path) -> bool {
+pub fn is_in_git(path: &Path) -> bool {
     path.components()
         .any(|part| matches!(part, Component::Normal(name) if name.eq_ignore_ascii_case(".git")))
 }
@@ -256,14 +284,14 @@ pub fn check_place(root: &Path, path: &Path) -> Result<PathBuf, Refusal> {
 }
 
 // Changing text in an editor writes nothing, so a file that is read-only or gone from disk may still be changed there.
-fn check_open_place(root: &Path, path: &Path) -> Result<(), Refusal> {
+pub fn check_open_place(root: &Path, path: &Path) -> Result<(), Refusal> {
     match check_place(root, path) {
         Err(refusal @ (Refusal::Outside | Refusal::Git)) => Err(refusal),
         _ => Ok(()),
     }
 }
 
-fn canonical_root(root: &Path) -> AppResult<PathBuf> {
+pub fn canonical_root(root: &Path) -> AppResult<PathBuf> {
     root.canonicalize()
         .map_err(|_| AppError::msg(format!("Folder not found: {}", root.display())))
 }
@@ -331,7 +359,7 @@ fn byte_at(text: &str, from_byte: usize, units: usize) -> Option<usize> {
     (counted == units).then_some(text.len())
 }
 
-fn from_units(text: &str, edits: &[UnitEdit]) -> Option<Vec<Splice>> {
+pub fn from_units(text: &str, edits: &[UnitEdit]) -> Option<Vec<Splice>> {
     let mut sorted: Vec<&UnitEdit> = edits.iter().collect();
     sorted.sort_by_key(|edit| edit.from);
     let (mut byte, mut units) = (0, 0);
@@ -371,7 +399,7 @@ fn prepare(before: TextFile, file: &FileEdits, real: PathBuf) -> Result<Ready, R
     })
 }
 
-fn open_file(text: &str) -> TextFile {
+pub fn open_file(text: &str) -> TextFile {
     TextFile {
         text: text.to_owned(),
         format: Format {
@@ -627,20 +655,31 @@ pub fn apply(
         .iter()
         .filter_map(|file| record_of(file, true).ok())
         .collect();
-    if ready.is_empty() && open_records.is_empty() {
+    let real_root = canonical_root(root)?;
+    let ops = match plan_ops(&real_root, &plan.ops, &plan.unsaved) {
+        Ok(ops) => ops,
+        Err(refused) => {
+            left.extend(refused);
+            return Ok(Report {
+                left,
+                ..Report::default()
+            });
+        }
+    };
+    if ready.is_empty() && open_records.is_empty() && ops.is_empty() {
         return Ok(Report {
             left,
             ..Report::default()
         });
     }
 
-    let real_root = canonical_root(root)?;
     let mut entry = Entry {
         id: uuid::Uuid::new_v4().to_string(),
         at: now_ms(),
         root: root.to_string_lossy().into_owned(),
         label,
         files: records.into_iter().chain(open_records).collect(),
+        ops,
     };
     save_entry(journal, &entry)?;
 
@@ -691,7 +730,29 @@ pub fn apply(
     }
     kept.extend(files);
     entry.files = kept;
-    let id = if entry.files.is_empty() {
+
+    let mut report = Report::default();
+    let mut done_ops = Vec::new();
+    for (op, done) in plan.ops.iter().zip(std::mem::take(&mut entry.ops)) {
+        if let Err(reason) = run_op(&real_root, op) {
+            left.push(LeftFile {
+                path: place_of(op).to_owned(),
+                reason,
+            });
+            continue;
+        }
+        match op {
+            FileOp::Create { path, .. } => report.created.push(path.clone()),
+            FileOp::Move { from, to } => report.moved.push(MovedPath {
+                from: from.clone(),
+                to: to.clone(),
+            }),
+            FileOp::Delete { path, .. } => report.deleted.push(path.clone()),
+        }
+        done_ops.push(done);
+    }
+    entry.ops = done_ops;
+    let id = if entry.is_over() {
         let _ = std::fs::remove_file(entry_path(journal, &entry.id));
         None
     } else {
@@ -712,7 +773,14 @@ pub fn apply(
             })
             .collect(),
         left,
+        ..report
     })
+}
+
+impl Entry {
+    fn is_over(&self) -> bool {
+        self.files.is_empty() && self.ops.is_empty()
+    }
 }
 
 enum Undone {
@@ -785,6 +853,34 @@ fn read_entry(journal: &Path, id: &str) -> AppResult<Entry> {
 pub fn undo(journal: &Path, id: &str, texts: &HashMap<String, String>) -> AppResult<UndoReport> {
     let mut entry = read_entry(journal, id)?;
     let root = canonical_root(Path::new(&entry.root))?;
+    let mut report = UndoReport::default();
+    let mut texts = texts.clone();
+    let mut kept_ops = Vec::new();
+    // The edits were made before the files moved, so the files go back first.
+    for op in std::mem::take(&mut entry.ops).into_iter().rev() {
+        if let Err(reason) = undo_op(&root, &op) {
+            report.left.push(LeftFile {
+                path: op.path().to_owned(),
+                reason,
+            });
+            kept_ops.push(op);
+            continue;
+        }
+        match &op {
+            DoneOp::Create { path, .. } => report.deleted.push(path.clone()),
+            DoneOp::Delete { path, .. } => report.restored.push(path.clone()),
+            DoneOp::Move { .. } => {}
+        }
+        if let Some(back) = op.moved_back() {
+            texts = texts
+                .into_iter()
+                .map(|(path, text)| (path_after(&path, &back).unwrap_or(path), text))
+                .collect();
+            report.moved.push(back);
+        }
+    }
+    kept_ops.reverse();
+    entry.ops = kept_ops;
     let results = in_parallel(&entry.files, |record| match texts.get(&record.path) {
         Some(text) => undo_in_editor(record, text),
         None => undo_on_disk(record, &root),
@@ -795,7 +891,6 @@ pub fn undo(journal: &Path, id: &str, texts: &HashMap<String, String>) -> AppRes
         .zip(&results)
         .rfind(|(_, result)| matches!(result, Ok(Undone::Restored)));
     settle(last.map(|(record, _)| Path::new(&record.path)));
-    let mut report = UndoReport::default();
     let mut again = Vec::new();
     for (record, result) in std::mem::take(&mut entry.files).into_iter().zip(results) {
         match result {
@@ -820,7 +915,7 @@ pub fn undo(journal: &Path, id: &str, texts: &HashMap<String, String>) -> AppRes
 }
 
 fn keep_rest(journal: &Path, entry: &Entry) -> AppResult<()> {
-    if entry.files.is_empty() {
+    if entry.is_over() {
         let _ = std::fs::remove_file(entry_path(journal, &entry.id));
         return Ok(());
     }
@@ -851,7 +946,7 @@ pub fn recent(journal: &Path, root: &Path) -> Vec<RecentEdit> {
             id: entry.id,
             at: entry.at,
             label: entry.label,
-            files: entry.files.len(),
+            files: entry.files.len() + entry.ops.len(),
             changes: entry.files.iter().map(|record| record.changes).sum(),
         })
         .collect()
@@ -910,13 +1005,14 @@ pub async fn edits_apply(
     root: String,
     label: Label,
     files: Vec<FileUnitEdits>,
+    ops: Vec<FileOp>,
     texts: Vec<OpenText>,
 ) -> AppResult<Report> {
     blocking(move || {
         let root = Path::new(&root);
         let texts = text_map(texts);
         let (files, left) = to_file_edits(files, &texts);
-        let plan = plan(root, &files, &texts)?;
+        let plan = plan(root, &files, &texts)?.with_ops(ops, texts);
         let journal = journal_dir(&app)?;
         let mut report = apply(
             root,
@@ -1114,6 +1210,7 @@ mod tests {
             at: now_ms(),
             root: folder.root().to_string_lossy().into_owned(),
             label: label(),
+            ops: vec![],
             files: plan
                 .files
                 .iter()

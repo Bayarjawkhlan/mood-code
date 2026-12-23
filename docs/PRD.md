@@ -538,7 +538,7 @@ Chromium runtimes. One Tauri app cuts that memory.
     shows what will happen, always with the access level and the check command, at any access level.
   - **Limits**: 100 automations, 60 runs started per hour together (later ones wait), 30 web calls per hour each.
     Claude desktop scheduled tasks and imported files arrive paused.
-- **Jobs** (spec `_root/0090`, part A): a board of coding work that agents do, with one thread and one worktree per job.
+- **Jobs** (spec `_root/0090`, parts A and B): a board of coding work that agents do, with one thread and one worktree per job.
   - **Page** (⌥⌘9): the columns **Pending**, **Waiting** (Needs you, the waves, Planned, Paused), **Implementing** and
     **Done** (To review, Finished), or the same as a list; search, a project filter and the counts. A card moves by
     mouse, from its menu, or with the keyboard (Space picks it up, the arrows move it, Space drops it, Escape puts it
@@ -552,12 +552,30 @@ Chromium runtimes. One Tauri app cuts that memory.
     stopped nothing have Undo.
   - **Waves** count per project: the next one starts when every job of the earlier one is finished by the user. A job
     that failed or was stopped holds back the ones that need it, with **Go on without it**.
-  - **Factory switch**: Running or Paused, how many jobs at once (3 by default, 2 per project) and why nothing starts.
+  - **Factory switch**: Running or Paused, how many jobs at once (3 by default, 2 per project), how many checks at once
+    (2 by default) and why nothing starts.
     A planned time missed by more than 12 hours needs the user. After a restart an interrupted job goes on by itself
     once, then needs the user.
   - **Hand-in**: the agent hands in with the `job_hand_in` tool, saying for each done-when point whether it is met and
-    how it knows. The job then waits under To review until the user finishes it. A turn that ends without a hand-in is
-    asked for one once.
+    how it knows. A turn that ends without a hand-in is asked for one once. The job then goes through the stages of its
+    recipe, waits under To review, and only the user finishes it.
+  - **Recipes**: Quick (build), Standard (build, check, review, fix; the default), Factory (plan first, may split the
+    work over sub-threads, then the same) and the user's own: stages on or off, a plan that waits for a yes, extra
+    instructions and the reviewer's account. The card shows the stages and where the job stands.
+  - **Check**: Mood Code runs the project's check command in the job's worktree. It suggests commands from
+    `package.json`, `Cargo.toml`, a Makefile and the like, and the user confirms one per project. The text is kept in
+    the app's state and never read from the repo. It has a time limit, a clean environment and its whole process group
+    is stopped with it. The card says when a job changed scripts, settings or tests the check depends on.
+  - **Review**: a new thread, on another provider when there is one, reads the job, the diff and the done-when list. It
+    has no way to write, so only Claude Code, Codex and Ollama can review. It never sees the builder's chat.
+  - **Fix**: a failed check and serious findings go back to the agent, at most two times each, then the job needs the
+    user, who can check again, ask for changes or take it as it is. Results count only for the files they were made
+    from. A job without a change and without a reason for it does not pass.
+  - **Tools for agents**: `job_update`, `job_hand_in`, `job_list` and `job_create`. A created job lands in Pending with
+    its maker's name, at most 10 a turn. No tool starts, merges or deletes a job.
+  - **Break down…**: an agent that can only read turns a goal or a list into jobs with waves, done-when points and the
+    files each will touch. They are a draft to edit; nothing is on the board before the user adds it.
+  - **Overlaps**: a card names the other queued or running jobs that will change, or have changed, the same files.
   - Without Git a job works in the project folder, one at a time. **Show every thread** also lists threads that are not
     jobs.
 - **Terminal**: PTY tabs per project, numbered Terminal 1, 2, 3 within the project and renumbered as tabs close;

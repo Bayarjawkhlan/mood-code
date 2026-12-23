@@ -137,9 +137,22 @@ export const JobState = ({ job, view, now, isInRow }: JobStateProps) => {
       <div className='pointer-events-none flex min-w-0 items-start gap-1.5 text-[12px] leading-4 text-fg2'>
         <StatusRing state='working' className='mt-0.5 size-3' />
         <div className={cn('flex min-w-0 flex-1 gap-1', isInRow ? 'gap-2.5' : 'flex-col')}>
-          {view.stage ? <StageSteps job={job} view={view} /> : null}
+          {view.stage ? (
+            <StageSteps
+              job={job}
+              view={view}
+              className={
+                isInRow
+                  ? 'shrink-0 flex-nowrap [&>li:not([aria-current])]:hidden @4xl:[&>li:not([aria-current])]:block'
+                  : undefined
+              }
+            />
+          ) : null}
           {text === null ? null : (
-            <span title={text} className='line-clamp-2 wrap-anywhere'>
+            <span
+              title={text}
+              className={isInRow ? 'hidden max-w-64 truncate @4xl:block' : 'line-clamp-2 wrap-anywhere'}
+            >
               {text}
             </span>
           )}
@@ -196,7 +209,7 @@ export const JobNotes = ({ job, view, isInRow }: JobItemProps & { isInRow?: bool
       {isHandedIn ? (
         <span className={cn('flex gap-x-2.5', !isInRow && 'flex-wrap')}>
           {resultLines(job).map(({ id, text, isProblem }) => (
-            <span key={id} className={isProblem ? 'text-warn' : undefined}>
+            <span key={id} className={cn(isProblem ? 'text-warn' : isInRow && 'hidden @4xl:inline')}>
               {text}
             </span>
           ))}

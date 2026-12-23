@@ -47,6 +47,16 @@ and lets running jobs finish.
 **Hand-in**: what an agent reports when it thinks its job is done, point by point. The user, never the agent, finishes
 a job.
 
+**Recipe**: the stages a job goes through between its start and the user's review: Plan, Build, Check, Review, Fix.
+
+**Check command**: the one command per project that Mood Code runs after a hand-in. The user confirms it; agents cannot
+change it.
+
+**Reviewer**: the agent that reads a handed-in change and cannot write. It is another provider than the builder's when
+there is one.
+
+**Break down**: turning a goal into a draft list of jobs, written by an agent that can only read.
+
 **Thread**: one conversation with one provider, shown as a row under its project in the **rail**. It belongs to a project or is a
 no-project thread. Called a session before [ADR 0014](docs/adr/0014-session-renamed-thread.md); "session" now means
 only the provider CLI's own session, which a thread keeps open and resumes by its id.

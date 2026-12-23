@@ -98,11 +98,11 @@ const JobRow = memo(({ job, view, now, isOpen }: JobRowProps) => {
           <span className='min-w-0 truncate text-[13px] text-foreground' title={job.title}>
             {job.title}
           </span>
-          <span className='ml-auto max-w-[50%] shrink-0 [&_span]:line-clamp-1 [&>div]:flex-nowrap'>
+          <span className='ml-auto max-w-[50%] shrink-0 [&>div]:flex-nowrap [&>div>span]:line-clamp-1'>
             <JobState isInRow job={job} view={view} now={now} />
           </span>
         </span>
-        <span className='hidden shrink-0 @4xl:block'>
+        <span className='max-w-40 shrink-0 overflow-hidden @4xl:max-w-none'>
           <JobNotes isInRow job={job} view={view} />
         </span>
         <JobFactsLine job={job} view={view} className='pointer-events-none shrink-0 justify-end' />

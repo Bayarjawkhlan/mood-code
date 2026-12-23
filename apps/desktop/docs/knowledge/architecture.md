@@ -80,5 +80,8 @@ with the window's own `listen`), `open-settings`, `state-sync`, `quit-requested`
   (`src/features/schedules/engine.ts` decides, `runs.ts` starts). Closing the window hides it to the tray, so the web view stays alive.
 - **Jobs**: the board and what starts next are in `src/features/jobs/engine.ts`, pure functions over the saved jobs and
   the thread tree. A job stores what was last intended; its column and reason are always derived, so never store them.
-  `begin` in `runner.ts` is the only place that gives a job an agent. Only the main window runs it.
+  `begin` in `runner.ts` is the only place that gives a job an agent. Only the main window runs it. Between a hand-in and
+  To review, `gate.ts` decides (check, review, send back, needs the user) and `gatekeeper.ts` acts. A result counts only
+  for the Git tree it was made from. Reviewers and planners are hidden threads with `helper` set: they open read only in
+  Rust (`SessionOptions::locked`), work in a scratch folder and get one tool. Check commands run in `src-tauri/src/jobs/`.
 - **Phone server**: off until turned on in Settings → Devices ([phone remote](../rules/rust/remote.md)).

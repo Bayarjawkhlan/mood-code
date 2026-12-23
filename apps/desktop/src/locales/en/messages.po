@@ -3100,7 +3100,7 @@ msgstr "Added a copy to Pending"
 msgid "Added after the program on every run. Quote an argument that has spaces."
 msgstr "Added after the program on every run. Quote an argument that has spaces."
 
-#: src/features/jobs/components/job-card.tsx:216
+#: src/features/jobs/components/job-card.tsx:229
 msgid "Added by the agent of “{maker}”"
 msgstr "Added by the agent of “{maker}”"
 
@@ -4656,7 +4656,7 @@ msgstr "Changed since the check"
 msgid "Changed since the review"
 msgstr "Changed since the review"
 
-#: src/features/jobs/components/job-card.tsx:207
+#: src/features/jobs/components/job-card.tsx:220
 msgid "Changed what the check depends on"
 msgstr "Changed what the check depends on"
 

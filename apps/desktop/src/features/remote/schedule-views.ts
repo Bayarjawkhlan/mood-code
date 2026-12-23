@@ -4,11 +4,11 @@ import type { Inbox } from '@/features/inbox/types'
 import type { RunStatus, Schedule, ScheduleRun } from '@/features/schedules/types'
 
 export const inboxView = (inbox: Inbox): InboxView => {
-  // The phone app does not know jobs yet; `failed` puts the thread among the ones that need the user.
+  // The phone app does not know jobs. Most that need the user have not failed, they wait for a decision.
   const entries = (section: keyof Inbox) =>
     inbox[section].map(({ thread, reason }) => ({
       threadId: thread.id,
-      reason: reason === 'job' ? ('failed' as const) : reason
+      reason: reason === 'job' ? ('question' as const) : reason
     }))
   return {
     needsYou: entries('needsYou'),

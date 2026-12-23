@@ -193,7 +193,7 @@ const Waiting = ({ breakdown, onStartOver }: StateProps) => {
           {isOver ? <Trans>Change the goal</Trans> : <Trans>Stop</Trans>}
         </Button>
         {isOver && choice ? (
-          <Button onClick={() => void startBreakdown({ goal, projectId, choice })}>
+          <Button autoFocus onClick={() => void startBreakdown({ goal, projectId, choice })}>
             <Trans>Try again</Trans>
           </Button>
         ) : null}

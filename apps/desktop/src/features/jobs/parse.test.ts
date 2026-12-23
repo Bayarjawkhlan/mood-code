@@ -1,6 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import { P1, T0, aHandIn, aJob, ended, queued, running } from './fixtures'
-import { markInterrupted, parseFactoryLimits, parseJobs } from './parse'
+import {
+  markInterrupted,
+  parseBreakdown,
+  parseChecksAtOnce,
+  parseFactoryLimits,
+  parseJobs,
+  parseProjectChecks,
+  parseRecipes
+} from './parse'
 
 vi.mock('@/lib/i18n', () => ({
   activateLanguage: () => {},
@@ -134,5 +142,45 @@ describe('markInterrupted', () => {
       phase: { kind: 'running' },
       interruptions: 0
     })
+  })
+})
+
+describe('what the user set up', () => {
+  it('keeps recipes in stage order, always with a build, and never lets one pose as a built-in', () => {
+    const own = { id: 'r1', name: 'Mine', stages: ['fix', 'review', 'deploy', 'plan'], planAsks: true, reviewer: 7 }
+    const read = parseRecipes([own, { ...own, name: 'Twice' }, { ...own, id: 'standard' }, { id: 'r2' }])
+    expect(read).toEqual([
+      {
+        id: 'r1',
+        name: 'Mine',
+        stages: ['plan', 'build', 'review', 'fix'],
+        planAsks: true,
+        splits: false,
+        instructions: '',
+        reviewer: null
+      }
+    ])
+  })
+
+  it('keeps a check command only for a project that is there, with a time limit in range', () => {
+    const raw = {
+      [P1]: { command: 'pnpm test', minutes: 9999, confirmedAt: 5 },
+      gone: { command: 'rm -rf .', minutes: 1, confirmedAt: 5 }
+    }
+    expect(parseProjectChecks(raw, known)).toEqual({ [P1]: { command: 'pnpm test', minutes: 120, confirmedAt: 5 } })
+    expect(parseProjectChecks({ [P1]: { command: '  ' } }, known)).toEqual({})
+  })
+
+  it('never reads zero checks at once, which would hold every job for good', () => {
+    expect(parseChecksAtOnce(0)).toBe(1)
+    expect(parseChecksAtOnce('x')).toBe(2)
+  })
+
+  it('says that a planner was cut off by a quit, and keeps a finished draft', () => {
+    const waiting = { at: 1, projectId: P1, goal: 'Better login', threadId: 't', problem: null, note: '', jobs: null }
+    expect(parseBreakdown(waiting, known)).toMatchObject({ goal: 'Better login', problem: '', jobs: null })
+    const job = { id: 'a', isTicked: false, title: 'Form', description: '', doneWhen: ['Seen'], wave: 2, files: [] }
+    expect(parseBreakdown({ ...waiting, jobs: [job] }, known)).toMatchObject({ problem: null, jobs: [job] })
+    expect(parseBreakdown({ ...waiting, projectId: 'gone' }, known)).toBeNull()
   })
 })

@@ -131,7 +131,7 @@ const Group = ({ column, group: boardGroup, now, tabStop }: GroupProps) => {
     <div data-group={key} data-ordered={isOrdered ? '' : undefined} className='flex flex-col gap-1.5'>
       {label === null ? null : (
         <h3 className='flex items-baseline gap-1.5 px-0.5 text-[12px] text-fg2'>
-          <span className={cn(group === 'needsYou' && 'text-warn')}>{label}</span>
+          <span className={cn('shrink-0 whitespace-nowrap', group === 'needsYou' && 'text-warn')}>{label}</span>
           <span className='font-mono text-[11px] text-muted-foreground tabular-nums'>{jobs.length}</span>
           <HeldBack group={boardGroup} className='ml-auto' />
         </h3>

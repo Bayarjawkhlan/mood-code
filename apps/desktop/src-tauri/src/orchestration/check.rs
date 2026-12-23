@@ -81,8 +81,6 @@ pub async fn run(link: ThreadLink) -> AppResult<ToolsCheck> {
     let args = mcp::launch_args(
         None,
         None,
-        None,
-        None,
         Some(&link),
         mcp::BotTools::None,
         &mcp::Gate::Open,

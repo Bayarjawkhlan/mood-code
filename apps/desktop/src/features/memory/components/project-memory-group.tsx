@@ -20,7 +20,9 @@ export const ProjectMemoryGroup = ({ project }: ProjectMemoryGroupProps) => {
   const { t } = useLingui()
   const isEnabled = useMemory((state) => state.enabled)
   const isProjectOn = useMemory((state) => !state.disabledProjects.includes(project.id))
+  const isShared = useMemory((state) => !state.privateProjects.includes(project.id))
   const setProjectEnabled = useMemory((state) => state.setProjectEnabled)
+  const setProjectShared = useMemory((state) => state.setProjectShared)
 
   const handleShowNotes = () => void openProjectMemory(project, navigate)
 
@@ -48,6 +50,20 @@ export const ProjectMemoryGroup = ({ project }: ProjectMemoryGroupProps) => {
             onCheckedChange={(checked) => setProjectEnabled(project.id, checked)}
           />
         </SettingsRowFrame>
+        {isEnabled && isProjectOn && project.environmentId === undefined ? (
+          <SettingsRowFrame
+            id={`${id}-shared`}
+            title={t`Other projects can read it`}
+            description={t`Agents in your other projects see what this project is, find its notes and may ask a question about it. When this is off, they get none of that. You still see everything on the Memory page.`}
+          >
+            <Switch
+              id={`${id}-shared`}
+              aria-describedby={`${id}-shared-description`}
+              checked={isShared}
+              onCheckedChange={(checked) => setProjectShared(project.id, checked)}
+            />
+          </SettingsRowFrame>
+        ) : null}
         {isEnabled && isProjectOn ? <SoulRow id={`${id}-soul`} project={project} /> : null}
         <SettingsRowFrame
           id={`${id}-notes`}

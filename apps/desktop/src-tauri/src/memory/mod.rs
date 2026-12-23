@@ -1,3 +1,4 @@
+mod access;
 mod block;
 mod changes;
 mod curator;
@@ -21,6 +22,7 @@ use crate::error::{AppError, AppResult, blocking};
 use crate::orchestration::ThreadLink;
 use crate::orchestration::tools::{self as thread_tools, HelperRole};
 use crate::providers::Providers;
+pub use access::Access;
 pub use block::with_block;
 pub use changes::RecentChange;
 pub use edit::{FolderInput, NoteInput, SavedNote};
@@ -62,16 +64,24 @@ pub struct MemoryRequest {
     pub project: Option<ProjectInput>,
 }
 
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct SessionMemory {
     pub vault: PathBuf,
+    // The file that says which projects use and share their memory.
+    pub access: PathBuf,
     pub project: Option<ProjectRef>,
     // The handle of the bot this session works for; it alone may search and read that bot's notes.
     pub own_bot: Option<String>,
+    // The paths of the projects a bot works in; None when no bot does this session.
+    pub bot_projects: Option<Vec<String>>,
 }
 
 fn server_program() -> AppResult<String> {
     Ok(std::env::current_exe()?.to_string_lossy().into_owned())
+}
+
+fn access_file(app: &AppHandle) -> AppResult<PathBuf> {
+    Ok(access::file_in(&crate::app::store::data_dir(app)?))
 }
 
 pub async fn session_memory(
@@ -92,8 +102,9 @@ pub async fn session_memory(
     };
     Ok(Some(SessionMemory {
         vault,
+        access: access_file(app)?,
         project,
-        own_bot: None,
+        ..SessionMemory::default()
     }))
 }
 
@@ -102,13 +113,50 @@ impl SessionMemory {
     pub fn for_test(vault: &std::path::Path, project: Option<ProjectRef>) -> Self {
         Self {
             vault: vault.to_path_buf(),
+            access: access::file_in(vault),
             project,
-            own_bot: None,
+            ..Self::default()
+        }
+    }
+
+    // Lets sessions use memory in these projects and share it.
+    #[cfg(test)]
+    pub fn open_in_tests(vault: &std::path::Path, projects: &[&str]) {
+        let projects = projects
+            .iter()
+            .map(|path| access::ProjectAccess {
+                name: path.rsplit('/').next().unwrap_or(path).to_string(),
+                path: path.to_string(),
+                on: true,
+                shared: true,
+                archived: false,
+            })
+            .collect();
+        let access = Access {
+            enabled: true,
+            projects,
+        };
+        access::save(&access::file_in(vault), &access).unwrap();
+    }
+
+    // For a server that every session of its agent uses.
+    fn for_all(&self) -> Self {
+        Self {
+            vault: self.vault.clone(),
+            access: self.access.clone(),
+            ..Self::default()
         }
     }
 
     pub fn block(&self) -> Option<String> {
-        block::memory_block(&Vault::new(&self.vault), self.project.as_ref())
+        let vault = Vault::new(&self.vault);
+        match access::Reach::load(&vault, self) {
+            Ok(reach) => block::memory_block(&vault, self.project.as_ref(), &reach),
+            Err(error) => {
+                eprintln!("This turn starts without memory: {error}");
+                None
+            }
+        }
     }
 }
 
@@ -204,20 +252,20 @@ impl ToolServer {
 
     // One OpenCode server serves every thread of its instance, so it never gets a thread's link.
     fn args(&self, per_session: bool) -> Vec<String> {
-        let memory = self.memory.as_ref();
+        let memory = self.memory.as_ref().map(|memory| {
+            if per_session {
+                memory.clone()
+            } else {
+                memory.for_all()
+            }
+        });
         if let (Some(link), Some((_, file))) = (&self.threads, &self.helper)
             && let Err(error) = mcp::leave_token(file, &link.token)
         {
             eprintln!("Could not write the token of a helper thread: {error}");
         }
         let mut args = mcp::launch_args(
-            memory.map(|memory| memory.vault.as_path()),
-            memory
-                .and_then(|memory| memory.project.as_ref())
-                .filter(|_| per_session),
-            memory
-                .and_then(|memory| memory.own_bot.as_deref())
-                .filter(|_| per_session),
+            memory.as_ref(),
             self.simulators.as_deref(),
             self.threads.as_ref().filter(|_| per_session),
             self.bot,
@@ -331,6 +379,12 @@ pub async fn memory_configure(
         .lock()
         .map_err(|error| AppError::msg(error.to_string()))? = dir;
     Ok(())
+}
+
+#[tauri::command]
+pub async fn memory_set_access(app: AppHandle, access: Access) -> AppResult<()> {
+    let file = access_file(&app)?;
+    blocking(move || access::save(&file, &access)).await
 }
 
 #[tauri::command]
@@ -769,6 +823,8 @@ mod tests {
                 "--memory-mcp",
                 "--vault",
                 "/v",
+                "--access",
+                "/v/memory-access.json",
                 "--project",
                 "mood-code",
                 "--project-name",
@@ -799,6 +855,8 @@ mod tests {
                 "--memory-mcp",
                 "--vault",
                 "/v",
+                "--access",
+                "/v/memory-access.json",
                 "--simulators",
                 "/data"
             ])

@@ -1,9 +1,11 @@
+use std::collections::BTreeMap;
 use std::path::{Component, Path, PathBuf};
 use std::sync::LazyLock;
 
 use regex::Regex;
 use serde::{Deserialize, Serialize};
 
+use super::access::Reach;
 use super::links::find_links;
 use crate::error::{AppError, AppResult};
 use crate::workspace::fs::write_atomic;
@@ -40,7 +42,7 @@ impl ProjectRef {
 const RESERVED: [&str; 3] = ["me", "notes", "index"];
 const PROJECTS_FILE: &str = ".projects.json";
 
-fn project_key(path: &str) -> String {
+pub(super) fn project_key(path: &str) -> String {
     let trimmed = path.trim_end_matches('/');
     std::fs::canonicalize(trimmed)
         .map(|real| real.to_string_lossy().into_owned())
@@ -663,6 +665,19 @@ impl Vault {
         std::fs::read_to_string(path).ok()
     }
 
+    // Vault folder → the project's real path.
+    pub(super) fn project_map(&self) -> AppResult<BTreeMap<String, String>> {
+        match std::fs::read(self.root.join(PROJECTS_FILE)) {
+            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| {
+                AppError::msg(format!(
+                    "{PROJECTS_FILE} in the memory vault is unreadable: {error}"
+                ))
+            }),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(BTreeMap::new()),
+            Err(error) => Err(error.into()),
+        }
+    }
+
     // Two repos with the same folder name must not share notes, so each project path keeps the folder it first got
     // (`.projects.json`, folder → path); a folder made before the map existed is adopted by the first path asking.
     pub fn project(&self, name: &str, path: &str) -> AppResult<Option<ProjectRef>> {
@@ -671,16 +686,7 @@ impl Vault {
         };
         let key = project_key(path);
         self.locked(|| {
-            let file = self.root.join(PROJECTS_FILE);
-            let mut map: std::collections::BTreeMap<String, String> = match std::fs::read(&file) {
-                Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| {
-                    AppError::msg(format!(
-                        "{PROJECTS_FILE} in the memory vault is unreadable: {error}"
-                    ))
-                })?,
-                Err(error) if error.kind() == std::io::ErrorKind::NotFound => Default::default(),
-                Err(error) => return Err(error.into()),
-            };
+            let mut map = self.project_map()?;
             if let Some((slug, _)) = map.iter().find(|(_, owner)| **owner == key) {
                 return Ok(Some(ProjectRef {
                     slug: slug.clone(),
@@ -698,7 +704,10 @@ impl Vault {
                 .find(|slug| !map.contains_key(slug) && slug != crate::bots::BOTS_FOLDER)
                 .expect("an unused folder name");
             map.insert(slug.clone(), key);
-            write_atomic(&file, serde_json::to_vec_pretty(&map)?.as_slice())?;
+            write_atomic(
+                &self.root.join(PROJECTS_FILE),
+                serde_json::to_vec_pretty(&map)?.as_slice(),
+            )?;
             Ok(Some(ProjectRef {
                 slug,
                 name: base.name,
@@ -708,10 +717,7 @@ impl Vault {
 
     // Read only: a path that never had a thread has no folder yet.
     pub fn project_folders(&self, paths: &[String]) -> std::collections::HashMap<String, String> {
-        let map: std::collections::BTreeMap<String, String> = self
-            .read(PROJECTS_FILE)
-            .and_then(|text| serde_json::from_str(&text).ok())
-            .unwrap_or_default();
+        let map = self.project_map().unwrap_or_default();
         paths
             .iter()
             .filter_map(|path| {
@@ -1313,12 +1319,11 @@ impl Vault {
         notes
     }
 
-    // For an agent; `own_bot` is the handle of the bot it works for.
     pub fn search(
         &self,
         query: &str,
         scope: Option<&str>,
-        own_bot: Option<&str>,
+        reach: &Reach,
         limit: usize,
     ) -> Vec<SearchHit> {
         let terms: Vec<String> = query
@@ -1330,7 +1335,7 @@ impl Vault {
         let mut hits: Vec<(usize, SearchHit)> = self
             .notes()
             .into_iter()
-            .filter(|note| is_open_to(&note.path, own_bot))
+            .filter(|note| reach.opens(&note.path))
             .filter(|note| {
                 prefix
                     .as_ref()
@@ -1338,6 +1343,7 @@ impl Vault {
             })
             .filter_map(|note| {
                 let text = self.read(&format!("{}.md", note.path))?;
+                let text = reach.shown(&note.path, &text);
                 let haystack =
                     format!("{}\n{}\n{}", note.path, note.label, note_body(&text)).to_lowercase();
                 let score: usize = terms
@@ -1467,6 +1473,7 @@ fn collect_markdown(root: &Path, dir: &Path, out: &mut Vec<String>) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::SessionMemory;
     use super::*;
 
     fn project() -> ProjectRef {
@@ -1490,7 +1497,13 @@ mod tests {
         std::fs::write(bot.join("memory/skills/x.md"), "# X").unwrap();
         let paths: Vec<String> = vault.notes().into_iter().map(|note| note.path).collect();
         assert_eq!(paths, ["bots/moss/SOUL", "bots/moss/memory/skills/x"]);
-        assert!(vault.search("obey", None, Some("moss"), 5).is_empty());
+        SessionMemory::open_in_tests(vault.root(), &[]);
+        let moss = SessionMemory {
+            own_bot: Some("moss".into()),
+            ..SessionMemory::for_test(vault.root(), None)
+        };
+        let reach = Reach::load(&vault, &moss).unwrap();
+        assert!(vault.search("obey", None, &reach, 5).is_empty());
     }
 
     #[test]
@@ -1865,14 +1878,17 @@ mod tests {
                 "2026-12-07",
             )
             .unwrap();
-        let hits = vault.search("pnpm build", None, None, 10);
+        SessionMemory::open_in_tests(vault.root(), &["/p/mood-code"]);
+        let who = SessionMemory::for_test(vault.root(), None);
+        let reach = Reach::load(&vault, &who).unwrap();
+        let hits = vault.search("pnpm build", None, &reach, 10);
         assert_eq!(hits.len(), 2);
         assert_eq!(hits[0].path, "mood-code/notes/2026-12-07-build");
         assert_eq!(hits[0].label, "Build and check commands");
-        let hits = vault.search("pnpm", Some("me"), None, 10);
+        let hits = vault.search("pnpm", Some("me"), &reach, 10);
         assert_eq!(hits.len(), 1);
         assert_eq!(hits[0].snippet, "Prefers pnpm.");
-        assert!(vault.search("kubernetes", None, None, 10).is_empty());
+        assert!(vault.search("kubernetes", None, &reach, 10).is_empty());
         let notes = vault.notes();
         assert_eq!(notes.len(), 2);
         assert!(notes.iter().all(|note| note.file.ends_with(".md")));

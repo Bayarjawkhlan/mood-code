@@ -14,6 +14,7 @@ import { translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type {
   CurateRequest,
+  MemoryAccess,
   MemoryChange,
   MemoryChangeKind,
   MemoryFolder,
@@ -229,10 +230,50 @@ const configureVault = (vaultDir: string | null) =>
     toast.error(t`Could not use that vault folder: ${reason}`)
   })
 
+const accessNow = (): MemoryAccess => {
+  const { enabled, disabledProjects, privateProjects } = useMemory.getState()
+  return {
+    enabled,
+    projects: localProjects(useWorkspace.getState().projects)
+      .sort((a, b) => (b.lastUsedAt ?? 0) - (a.lastUsedAt ?? 0))
+      .map(({ id, name, path, archived }) => ({
+        name,
+        path,
+        on: !disabledProjects.includes(id),
+        shared: !privateProjects.includes(id),
+        archived: archived === true
+      }))
+  }
+}
+
+let sentAccess = ''
+
+let savingAccess: Promise<void> = Promise.resolve()
+
+// The memory servers read this list on every call. One save after the other, or an older list could land last.
+const saveAccess = () => {
+  const access = accessNow()
+  const text = JSON.stringify(access)
+  if (text === sentAccess) return
+  sentAccess = text
+  savingAccess = savingAccess
+    .then(() => ipc.memorySetAccess(access))
+    .catch((error: unknown) => {
+      sentAccess = ''
+      console.error('Could not save which projects use memory', error)
+    })
+}
+
 export const watchMemory = () => {
   void configureVault(useMemory.getState().vaultDir)
+  sentAccess = ''
+  saveAccess()
   const stopVault = useMemory.subscribe((state, previous) => {
     if (state.vaultDir !== previous.vaultDir) void configureVault(state.vaultDir)
+    saveAccess()
+  })
+  const stopProjects = useWorkspace.subscribe((state, previous) => {
+    if (state.projects !== previous.projects) saveAccess()
   })
   const timer = setInterval(() => void curateNext(Date.now()), CURATOR_POLL_MS)
   const stopSettle = useWorkspace.subscribe((state, previous) => {
@@ -247,6 +288,7 @@ export const watchMemory = () => {
   return () => {
     clearInterval(timer)
     stopVault()
+    stopProjects()
     stopSettle()
   }
 }

@@ -13,9 +13,11 @@ export type MemorySettings = {
   // Empty is the curator's cheap default.
   curatorModel: string
   disabledProjects: Array<ProjectId>
+  // Projects whose memory no other project may read or ask about.
+  privateProjects: Array<ProjectId>
   // When the curator last looked at each thread, so it runs once per idle period.
   checkedAt: Record<string, number>
-  // Projects whose first soul was written or already there, so one the owner undoes or deletes does not come back.
+  // Projects whose first soul was written, already there or tried, so one the owner deletes does not come back.
   soulsDrafted: Array<ProjectId>
   // When the Memory page was last opened; agents' changes after it get a dot.
   pageSeenAt: number

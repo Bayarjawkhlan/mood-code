@@ -295,6 +295,10 @@ fn hash(text: &str) -> String {
     hex
 }
 
+pub fn first_line(text: &str) -> Option<String> {
+    Soul::from_file(text).first_line()
+}
+
 // One token for all parts, a few characters each, so an update can tell which part changed since the agent read it.
 pub fn revision(text: &str) -> String {
     Soul::from_file(text).revision()

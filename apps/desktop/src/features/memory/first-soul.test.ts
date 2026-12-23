@@ -12,6 +12,7 @@ const calls = vi.hoisted(() => ({ curate: vi.fn(), draft: vi.fn() }))
 vi.mock('@/lib/ipc', () => ({
   ipc: {
     memoryConfigure: () => Promise.resolve(),
+    memorySetAccess: () => Promise.resolve(),
     memoryCurate: calls.curate,
     memoryDraftSoul: calls.draft
   }

@@ -1892,6 +1892,11 @@ pub async fn session_open(
         .await?
         .map(|memory| memory::SessionMemory {
             own_bot: bot.as_ref().map(|bot| bot.handle.clone()),
+            bot_projects: request.bot.as_ref().map(|_| {
+                bot.iter()
+                    .flat_map(|bot| bot.projects.iter().map(|project| project.path.clone()))
+                    .collect()
+            }),
             ..memory
         });
     let simulators = if request.simulators && crate::simulators::agent_ready().await {
@@ -2478,6 +2483,7 @@ mod tests {
         let vault = PathBuf::from(std::env::var("LIVE_VAULT").unwrap());
         let program = std::env::var("LIVE_PROGRAM").unwrap();
         let project = memory::ProjectRef::from_path("Scratch", &cwd);
+        SessionMemory::open_in_tests(&vault, &[&cwd]);
         let (events, sink) = logging_sink();
         tauri::async_runtime::block_on(async move {
             let host = SessionHost::default();

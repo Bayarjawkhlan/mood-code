@@ -1064,7 +1064,7 @@ msgstr "{count, plural, one {The reviewer still objects to # point} other {The r
 msgid "{count, plural, one {Try # more time} other {Try # more times}}"
 msgstr "{count, plural, one {Try # more time} other {Try # more times}}"
 
-#: src/features/memory/utils.ts:459
+#: src/features/memory/utils.ts:501
 msgid "{count, plural, one {Updated the links in # note} other {Updated the links in # notes}}"
 msgstr "{count, plural, one {Updated the links in # note} other {Updated the links in # notes}}"
 
@@ -1796,7 +1796,7 @@ msgstr "{name}’s folder is gone, so it works without its soul, memory and skil
 msgid "{name}’s memory"
 msgstr "{name}’s memory"
 
-#: src/features/memory/components/project-memory-group.tsx:100
+#: src/features/memory/components/project-memory-group.tsx:116
 #: src/features/memory/use-note-name.ts:24
 msgid "{name}’s soul"
 msgstr "{name}’s soul"
@@ -3558,7 +3558,7 @@ msgstr "Add {typed}"
 msgid "Add a bot"
 msgstr "Add a bot"
 
-#: src/features/memory/utils.ts:157
+#: src/features/memory/utils.ts:158
 msgid "Add a Claude or Codex account in Settings → Providers first."
 msgstr "Add a Claude or Codex account in Settings → Providers first."
 
@@ -4018,6 +4018,10 @@ msgstr "Agents at work, each in its own thread and its own worktree."
 #: src/features/settings/constants.ts:1036
 msgid "Agents can use simulators"
 msgstr "Agents can use simulators"
+
+#: src/features/memory/components/project-memory-group.tsx:57
+msgid "Agents in your other projects see what this project is, find its notes and may ask a question about it. When this is off, they get none of that. You still see everything on the Memory page."
+msgstr "Agents in your other projects see what this project is, find its notes and may ask a question about it. When this is off, they get none of that. You still see everything on the Memory page."
 
 #: src/features/memory/components/note-view.tsx:142
 msgid "Agents keep these parts up to date. “From you” is yours: no agent changes it."
@@ -5099,11 +5103,11 @@ msgstr "Bot triggers"
 msgid "Both"
 msgstr "Both"
 
-#: src/features/memory/utils.ts:369
+#: src/features/memory/utils.ts:411
 msgid "Both about {words}"
 msgstr "Both about {words}"
 
-#: src/features/memory/utils.ts:363
+#: src/features/memory/utils.ts:405
 msgid "Both tagged {tags}"
 msgstr "Both tagged {tags}"
 
@@ -7050,7 +7054,7 @@ msgstr "Could not add {name}"
 msgid "Could not add the agent"
 msgstr "Could not add the agent"
 
-#: src/features/memory/utils.ts:506
+#: src/features/memory/utils.ts:548
 msgid "Could not add the link: {reason}"
 msgstr "Could not add the link: {reason}"
 
@@ -7210,7 +7214,7 @@ msgstr "Could not delete {name}: {reason}"
 msgid "Could not delete the bot"
 msgstr "Could not delete the bot"
 
-#: src/features/memory/utils.ts:566
+#: src/features/memory/utils.ts:608
 msgid "Could not delete the note: {reason}"
 msgstr "Could not delete the note: {reason}"
 
@@ -7330,7 +7334,7 @@ msgstr "Could not merge the worktree"
 msgid "Could not move the folder back"
 msgstr "Could not move the folder back"
 
-#: src/features/memory/utils.ts:550
+#: src/features/memory/utils.ts:592
 msgid "Could not move the note: {reason}"
 msgstr "Could not move the note: {reason}"
 
@@ -7393,7 +7397,7 @@ msgstr "Could not open the page"
 msgid "Could not open the picker: {reason}"
 msgstr "Could not open the picker: {reason}"
 
-#: src/features/memory/utils.ts:587
+#: src/features/memory/utils.ts:629
 msgid "Could not open the project's notes: {reason}"
 msgstr "Could not open the project's notes: {reason}"
 
@@ -7568,8 +7572,8 @@ msgstr "Could not save the environment"
 msgid "Could not save the models"
 msgstr "Could not save the models"
 
-#: src/features/memory/utils.ts:523
-#: src/features/memory/utils.ts:540
+#: src/features/memory/utils.ts:565
+#: src/features/memory/utils.ts:582
 msgid "Could not save the note: {reason}"
 msgstr "Could not save the note: {reason}"
 
@@ -7689,9 +7693,9 @@ msgstr "Could not turn the trigger on"
 msgid "Could not undo the save of {name}: {reason}"
 msgstr "Could not undo the save of {name}: {reason}"
 
-#: src/features/memory/utils.ts:261
-#: src/features/memory/utils.ts:419
-#: src/features/memory/utils.ts:575
+#: src/features/memory/utils.ts:303
+#: src/features/memory/utils.ts:461
+#: src/features/memory/utils.ts:617
 #: src/features/skills/utils.ts:70
 msgid "Could not undo: {reason}"
 msgstr "Could not undo: {reason}"
@@ -7713,7 +7717,7 @@ msgstr "Could not update Mood Code"
 msgid "Could not update Mood Code."
 msgstr "Could not update Mood Code."
 
-#: src/features/memory/utils.ts:431
+#: src/features/memory/utils.ts:473
 msgid "Could not update the links in the open note: {reason}"
 msgstr "Could not update the links in the open note: {reason}"
 
@@ -7721,11 +7725,11 @@ msgstr "Could not update the links in the open note: {reason}"
 msgid "Could not update to Mood Code {version}"
 msgstr "Could not update to Mood Code {version}"
 
-#: src/features/memory/utils.ts:229
+#: src/features/memory/utils.ts:230
 msgid "Could not use that vault folder: {reason}"
 msgstr "Could not use that vault folder: {reason}"
 
-#: src/features/memory/utils.ts:188
+#: src/features/memory/utils.ts:189
 msgid "Could not write the soul: {reason}"
 msgstr "Could not write the soul: {reason}"
 
@@ -12967,7 +12971,7 @@ msgstr "Link"
 msgid "Link {path} to {target}"
 msgstr "Link {path} to {target}"
 
-#: src/features/memory/utils.ts:504
+#: src/features/memory/utils.ts:546
 msgid "Link added"
 msgstr "Link added"
 
@@ -13446,7 +13450,7 @@ msgstr "Meeting briefer"
 #: src/features/bots/components/export-bot-dialog.tsx:210
 #: src/features/bots/components/review-bot-dialog.tsx:83
 #: src/features/memory/components/memory-header.tsx:27
-#: src/features/memory/components/project-memory-group.tsx:31
+#: src/features/memory/components/project-memory-group.tsx:33
 #: src/features/settings/constants.ts:640
 #: src/features/shell/constants.ts:68
 #: src/features/sidebar/constants.ts:143
@@ -13472,7 +13476,7 @@ msgstr "Memory graph, {noteCount} notes and {lineCount} lines. Arrow keys move b
 msgid "Memory is off"
 msgstr "Memory is off"
 
-#: src/features/memory/components/project-memory-group.tsx:40
+#: src/features/memory/components/project-memory-group.tsx:42
 msgid "Memory is off for every project in Settings → Memory."
 msgstr "Memory is off for every project in Settings → Memory."
 
@@ -13480,7 +13484,7 @@ msgstr "Memory is off for every project in Settings → Memory."
 msgid "Memory used by Mood Code, agents and terminals"
 msgstr "Memory used by Mood Code, agents and terminals"
 
-#: src/features/memory/utils.ts:277
+#: src/features/memory/utils.ts:319
 msgid "Memory vault folder"
 msgstr "Memory vault folder"
 
@@ -14162,7 +14166,7 @@ msgstr "Move to Trash"
 msgid "Move up"
 msgstr "Move up"
 
-#: src/features/memory/utils.ts:559
+#: src/features/memory/utils.ts:601
 msgid "Moved “{title}” to the Trash"
 msgstr "Moved “{title}” to the Trash"
 
@@ -14251,11 +14255,11 @@ msgstr "Name, for example context7"
 msgid "Named after the thread: “{title}”"
 msgstr "Named after the thread: “{title}”"
 
-#: src/features/memory/utils.ts:366
+#: src/features/memory/utils.ts:408
 msgid "Named in this note"
 msgstr "Named in this note"
 
-#: src/features/memory/utils.ts:366
+#: src/features/memory/utils.ts:408
 msgid "Names this note"
 msgstr "Names this note"
 
@@ -15019,7 +15023,7 @@ msgstr "No note passes the filters."
 msgid "No note shares a tag or a subject with this one."
 msgstr "No note shares a tag or a subject with this one."
 
-#: src/features/memory/utils.ts:585
+#: src/features/memory/utils.ts:627
 msgid "No notes for {name} yet"
 msgstr "No notes for {name} yet"
 
@@ -16178,7 +16182,7 @@ msgstr "Only you can merge “{title}”, so wave {wave} waits for you."
 #: src/features/jobs/utils.ts:331
 #: src/features/jobs/utils.ts:365
 #: src/features/jobs/utils.ts:786
-#: src/features/memory/components/project-memory-group.tsx:141
+#: src/features/memory/components/project-memory-group.tsx:157
 #: src/features/orchestration/components/sub-thread-dock.tsx:182
 #: src/features/orchestration/components/thread-handoff-card.tsx:49
 #: src/features/orchestration/components/thread-question-card.tsx:24
@@ -16645,7 +16649,7 @@ msgstr "Other computer"
 msgid "Other computers this Mac runs threads and terminals on."
 msgstr "Other computers this Mac runs threads and terminals on."
 
-#: src/features/memory/utils.ts:351
+#: src/features/memory/utils.ts:393
 msgid "Other files"
 msgstr "Other files"
 
@@ -16656,6 +16660,10 @@ msgstr "Other fonts"
 #: src/features/right-sidebar/components/location-picker.tsx:205
 msgid "Other projects"
 msgstr "Other projects"
+
+#: src/features/memory/components/project-memory-group.tsx:56
+msgid "Other projects can read it"
+msgstr "Other projects can read it"
 
 #: src/features/jobs/components/thread-cards.tsx:43
 msgid "Other threads"
@@ -17400,7 +17408,7 @@ msgstr "Project for this session"
 msgid "Project name"
 msgstr "Project name"
 
-#: src/features/memory/components/project-memory-group.tsx:54
+#: src/features/memory/components/project-memory-group.tsx:70
 msgid "Project notes"
 msgstr "Project notes"
 
@@ -18402,11 +18410,11 @@ msgstr "Removed {name}"
 msgid "Removed {name}, but it still trusts this computer"
 msgstr "Removed {name}, but it still trusts this computer"
 
-#: src/features/memory/utils.ts:407
+#: src/features/memory/utils.ts:449
 msgid "Removed {when}"
 msgstr "Removed {when}"
 
-#: src/features/memory/utils.ts:127
+#: src/features/memory/utils.ts:128
 msgid "Removed from memory: {label}"
 msgstr "Removed from memory: {label}"
 
@@ -19437,7 +19445,7 @@ msgstr "Saved"
 msgid "Saved {name}"
 msgstr "Saved {name}"
 
-#: src/features/memory/utils.ts:403
+#: src/features/memory/utils.ts:445
 msgid "Saved {when}"
 msgstr "Saved {when}"
 
@@ -19457,7 +19465,7 @@ msgstr "Saved prompts"
 msgid "Saved prompts were removed"
 msgstr "Saved prompts were removed"
 
-#: src/features/memory/utils.ts:123
+#: src/features/memory/utils.ts:124
 msgid "Saved to memory: {label}"
 msgstr "Saved to memory: {label}"
 
@@ -20375,7 +20383,7 @@ msgstr "Show in the picker"
 msgid "Show its job"
 msgstr "Show its job"
 
-#: src/features/memory/components/project-memory-group.tsx:59
+#: src/features/memory/components/project-memory-group.tsx:75
 msgid "Show its memory"
 msgstr "Show its memory"
 
@@ -23146,7 +23154,7 @@ msgstr "Then working threads, then the rest"
 msgid "There are {MAX_SCHEDULES} automations, which is the limit. Delete one to make another."
 msgstr "There are {MAX_SCHEDULES} automations, which is the limit. Delete one to make another."
 
-#: src/features/memory/utils.ts:488
+#: src/features/memory/utils.ts:530
 msgid "There is no note at {path}"
 msgstr "There is no note at {path}"
 
@@ -23504,7 +23512,7 @@ msgstr "Threads"
 msgid "Threads and projects"
 msgstr "Threads and projects"
 
-#: src/features/memory/components/project-memory-group.tsx:39
+#: src/features/memory/components/project-memory-group.tsx:41
 msgid "Threads here get the memory labels and tools, and the curator may save notes about this project."
 msgstr "Threads here get the memory labels and tools, and the curator may save notes about this project."
 
@@ -24089,10 +24097,10 @@ msgstr "Underline"
 #: src/features/jobs/utils.ts:59
 #: src/features/memory/components/memory-chat-line.tsx:47
 #: src/features/memory/components/recent-changes.tsx:152
-#: src/features/memory/utils.ts:185
-#: src/features/memory/utils.ts:461
-#: src/features/memory/utils.ts:504
-#: src/features/memory/utils.ts:561
+#: src/features/memory/utils.ts:186
+#: src/features/memory/utils.ts:503
+#: src/features/memory/utils.ts:546
+#: src/features/memory/utils.ts:603
 #: src/features/menu-bar/constants.ts:20
 #: src/features/review-notes/utils.ts:87
 #: src/features/scripts/utils.ts:55
@@ -24280,20 +24288,20 @@ msgstr "updated {age}"
 msgid "updated {age} · every minute"
 msgstr "updated {age} · every minute"
 
-#: src/features/memory/utils.ts:119
+#: src/features/memory/utils.ts:120
 msgid "Updated {name}’s soul: {label}"
 msgstr "Updated {name}’s soul: {label}"
 
-#: src/features/memory/components/project-memory-group.tsx:120
-#: src/features/memory/utils.ts:405
+#: src/features/memory/components/project-memory-group.tsx:136
+#: src/features/memory/utils.ts:447
 msgid "Updated {when}"
 msgstr "Updated {when}"
 
-#: src/features/memory/components/project-memory-group.tsx:107
+#: src/features/memory/components/project-memory-group.tsx:123
 msgid "Updated {when} by <0>{title}</0>"
 msgstr "Updated {when} by <0>{title}</0>"
 
-#: src/features/memory/utils.ts:125
+#: src/features/memory/utils.ts:126
 msgid "Updated memory: {label}"
 msgstr "Updated memory: {label}"
 
@@ -24444,7 +24452,7 @@ msgstr "Use GPU"
 msgid "Use lowercase letters, digits and hyphens."
 msgstr "Use lowercase letters, digits and hyphens."
 
-#: src/features/memory/components/project-memory-group.tsx:36
+#: src/features/memory/components/project-memory-group.tsx:38
 msgid "Use memory in this project"
 msgstr "Use memory in this project"
 
@@ -24972,7 +24980,7 @@ msgstr "What the check command printed"
 msgid "What the check or the review finds goes back to the agent, at most twice each. Then the job needs you."
 msgstr "What the check or the review finds goes back to the agent, at most twice each. Then the job needs you."
 
-#: src/features/memory/components/project-memory-group.tsx:55
+#: src/features/memory/components/project-memory-group.tsx:71
 msgid "What the memory vault keeps about this project."
 msgstr "What the memory vault keeps about this project."
 
@@ -25004,7 +25012,7 @@ msgstr "What this computer lets Mood Code and the tools it runs use."
 msgid "What this computer lets Mood Code use, and where to grant the rest."
 msgstr "What this computer lets Mood Code use, and where to grant the rest."
 
-#: src/features/memory/components/project-memory-group.tsx:125
+#: src/features/memory/components/project-memory-group.tsx:141
 msgid "What this project is, for somebody who does not have it open. It is written on its own after the first finished thread, and agents keep it up to date."
 msgstr "What this project is, for somebody who does not have it open. It is written on its own after the first finished thread, and agents keep it up to date."
 
@@ -25632,11 +25640,11 @@ msgid "Write each variable as NAME=value. This line is not: {0}"
 msgstr "Write each variable as NAME=value. This line is not: {0}"
 
 #: src/features/memory/components/memory-sidebar.tsx:160
-#: src/features/memory/components/project-memory-group.tsx:137
+#: src/features/memory/components/project-memory-group.tsx:153
 msgid "Write it"
 msgstr "Write it"
 
-#: src/features/memory/components/project-memory-group.tsx:137
+#: src/features/memory/components/project-memory-group.tsx:153
 msgid "Write it again"
 msgstr "Write it again"
 
@@ -25701,7 +25709,7 @@ msgstr "Writing message…"
 msgid "Writing the soul…"
 msgstr "Writing the soul…"
 
-#: src/features/memory/components/project-memory-group.tsx:137
+#: src/features/memory/components/project-memory-group.tsx:153
 msgid "Writing…"
 msgstr "Writing…"
 
@@ -25717,11 +25725,11 @@ msgstr "Written from your changes. Edit it before committing."
 msgid "Written to each chosen agent’s config in its own format, after you review it."
 msgstr "Written to each chosen agent’s config in its own format, after you review it."
 
-#: src/features/memory/utils.ts:184
+#: src/features/memory/utils.ts:185
 msgid "Wrote {name}’s soul again"
 msgstr "Wrote {name}’s soul again"
 
-#: src/features/memory/utils.ts:119
+#: src/features/memory/utils.ts:120
 msgid "Wrote {name}’s soul: {label}"
 msgstr "Wrote {name}’s soul: {label}"
 

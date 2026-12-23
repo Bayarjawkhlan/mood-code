@@ -1269,6 +1269,11 @@ export type CurateRequest = {
   folder: string | null
   transcript: string
 }
+export type MemoryAccess = {
+  enabled: boolean
+  // Every local project, the last used first.
+  projects: Array<MemoryProject & { on: boolean; shared: boolean; archived: boolean }>
+}
 export type SoulDraftRequest = {
   threadId: string | null
   account: AccountRef
@@ -2618,6 +2623,7 @@ export const ipc = {
     listen<string>('schedule-files-changed', (event) => handler(event.payload)),
   // Null puts the vault back at its default, ~/.mood-code/vault.
   memoryConfigure: (vaultDir: string | null) => invoke<void>('memory_configure', { vaultDir }),
+  memorySetAccess: (access: MemoryAccess) => invoke<void>('memory_set_access', { access }),
   memoryVault: () => invoke<string>('memory_vault'),
   memoryNotes: () => invoke<Array<MemoryNote>>('memory_notes'),
   // Project path → its vault folder; a project that never ran a thread with memory is missing.

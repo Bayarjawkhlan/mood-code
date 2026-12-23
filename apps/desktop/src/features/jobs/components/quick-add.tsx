@@ -18,6 +18,7 @@ export const QuickAdd = ({ ref, onLeave }: QuickAddProps) => {
   const { t } = useLingui()
   const projectFilter = useJobs((state) => state.projectFilter)
   const setPasted = useJobDialogs((state) => state.setPasted)
+  const setBreakingDown = useJobDialogs((state) => state.setBreakingDown)
 
   const [text, setText] = useState('')
   const [picked, setPicked] = useState<ProjectId | null>(null)
@@ -63,6 +64,12 @@ export const QuickAdd = ({ ref, onLeave }: QuickAddProps) => {
   const handleOffer = () => {
     if (!offered) return
     setPasted({ text: offered.text })
+    clear()
+  }
+
+  const handleBreakDown = () => {
+    if (!offered) return
+    setBreakingDown({ goal: offered.text })
     clear()
   }
 
@@ -130,6 +137,9 @@ export const QuickAdd = ({ ref, onLeave }: QuickAddProps) => {
           </span>
           <button type='button' onClick={handleOffer} className='text-foreground underline focus-ring'>
             <Plural value={count} other='Make # jobs' />
+          </button>
+          <button type='button' onClick={handleBreakDown} className='text-foreground underline focus-ring'>
+            <Trans>Let an agent plan it…</Trans>
           </button>
           <button type='button' onClick={() => setOffered(null)} className='focus-ring hover:text-foreground'>
             <Trans>Keep as one</Trans>

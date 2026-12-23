@@ -21,7 +21,7 @@ import { canStartAnyway } from '../engine'
 import { warningLabel } from '../labels'
 import { readRemains } from '../remains'
 import type { JobRemains } from '../remains'
-import { askForHandIn, goOnJob, reopenJob, stopForReview, takeOffQueue, throwAwayWork } from '../runner'
+import { askForHandIn, goOnJob, reopenJob, returnPlan, stopForReview, takeOffQueue, throwAwayWork } from '../runner'
 import { useJobs } from '../store'
 import type { Job } from '../types'
 import { closeJob } from '../utils'
@@ -68,6 +68,8 @@ const MoveQuestion = ({ ask, ...props }: QuestionProps & { ask: MoveAsk }) => {
       return <CloseQuestion {...props} />
     case 'reopen':
       return <ReopenQuestion {...props} />
+    case 'returnPlan':
+      return <ReturnPlanQuestion {...props} />
   }
 }
 
@@ -331,24 +333,57 @@ const CloseQuestion = ({ job, onClose }: QuestionProps) => {
 
 const ReopenQuestion = ({ job, onClose }: QuestionProps) => {
   const { t } = useLingui()
-  const [request, setRequest] = useState('')
   const { title } = job
+
+  return (
+    <RequestQuestion
+      title={<Trans>What should change in “{title}”?</Trans>}
+      description={<Trans>The same agent goes on in the same thread and worktree, and hands in again.</Trans>}
+      placeholder={t`The button should be on the left, and the tests are missing.`}
+      onSend={(request) => reopenJob(job.id, request)}
+      onClose={onClose}
+    />
+  )
+}
+
+const ReturnPlanQuestion = ({ job, onClose }: QuestionProps) => {
+  const { t } = useLingui()
+  const { title } = job
+
+  return (
+    <RequestQuestion
+      title={<Trans>What should the plan for “{title}” do differently?</Trans>}
+      description={<Trans>The agent writes a new plan and waits for your yes again. It builds nothing yet.</Trans>}
+      placeholder={t`Keep the old settings file, and do the tests first.`}
+      onSend={(request) => returnPlan(job.id, request)}
+      onClose={onClose}
+    />
+  )
+}
+
+type RequestQuestionProps = {
+  title: ReactNode
+  description: ReactNode
+  placeholder: string
+  onSend: (request: string) => Promise<boolean>
+  onClose: () => void
+}
+
+const RequestQuestion = ({ title, description, placeholder, onSend, onClose }: RequestQuestionProps) => {
+  const { t } = useLingui()
+  const [request, setRequest] = useState('')
   const isEmpty = request.trim() === ''
 
   const handleSend = () => {
     if (isEmpty) return
     onClose()
-    void reopenJob(job.id, request)
+    void onSend(request)
   }
 
   return (
     <Frame
-      title={<Trans>What should change in “{title}”?</Trans>}
-      description={
-        <p>
-          <Trans>The same agent goes on in the same thread and worktree, and hands in again.</Trans>
-        </p>
-      }
+      title={title}
+      description={<p>{description}</p>}
       actions={
         <>
           <Cancel />
@@ -362,7 +397,7 @@ const ReopenQuestion = ({ job, onClose }: QuestionProps) => {
         autoFocus
         value={request}
         aria-label={t`What should change`}
-        placeholder={t`The button should be on the left, and the tests are missing.`}
+        placeholder={placeholder}
         onChange={(event) => setRequest(event.target.value)}
         onKeyDown={(event) => {
           if (event.key !== 'Enter' || !event.metaKey) return

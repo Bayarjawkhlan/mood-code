@@ -39,6 +39,7 @@ import type { JobEditor } from '../store'
 import type { Job, JobCheck } from '../types'
 import { askHow, isEditorDirty, saveJobEditor, startByHand } from '../utils'
 import { ProjectSelect } from './project-select'
+import { RecipeField } from './recipe-field'
 
 export const JobEditorDialog = () => {
   const editor = useJobs((state) => state.editor)
@@ -201,6 +202,7 @@ const JobForm = ({ editor }: { editor: JobEditor }) => {
             </div>
           </EditorField>
         </div>
+        <RecipeField value={draft.recipe} projectId={draft.projectId} onChange={(recipe) => changeDraft({ recipe })} />
         <EditorField label={t`Description`} htmlFor='job-description'>
           <Textarea
             id='job-description'

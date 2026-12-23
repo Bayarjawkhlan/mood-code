@@ -1,27 +1,29 @@
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useRef } from 'react'
-import type { ReactNode } from 'react'
 import { MarkdownLink } from '@/components/markdown-link'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { IssueMarkdown } from '@/features/issues/components/issue-markdown'
 import { IconButton, IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { copyToClipboard } from '@/features/sidebar/utils'
-import { openThreadById } from '@/features/threads/utils'
-import { useWorkspace } from '@/features/workspace/store'
 import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-import { CheckIcon, EllipsisIcon, GitBranchIcon, MessageSquareIcon, MinusIcon, XIcon } from 'lucide-react'
-import { mainAction } from '../actions'
+import { CheckIcon, EllipsisIcon, GitBranchIcon, MinusIcon, XIcon } from 'lucide-react'
 import { focusCard } from '../board-dom'
 import { COLUMN_LABELS } from '../constants'
+import { lookAgain } from '../gatekeeper'
 import { eventLabel, reasonLabel, whenLabel } from '../labels'
+import { builtInLabel, recipeOf } from '../recipes'
 import { useJobs } from '../store'
-import type { Job, JobView } from '../types'
-import { addJobs, changeWhen, emptyDraft, moveJob, openJobEditor } from '../utils'
+import type { HandInCheck, Job, JobView } from '../types'
+import { addJobs, emptyDraft, openJobEditor } from '../utils'
+import { DetailActions } from './detail-actions'
+import { DetailPart, TextButton } from './detail-part'
+import { CheckPart, OverlapPart, PlanPart, ReviewPart } from './gate-parts'
 import { JobProject } from './job-card'
 import { JobFactsLine } from './job-facts'
 import { JobMenuItems } from './job-menu'
+import { StageSteps } from './stage-steps'
 
 type JobDetailProps = { job: Job; view: JobView; now: number }
 
@@ -29,13 +31,13 @@ export const JobDetail = ({ job, view, now }: JobDetailProps) => {
   const { t } = useLingui()
   const translate = useTranslate()
   const openJob = useJobs((state) => state.openJob)
-  const hasThread = useWorkspace((state) => state.threads.some((thread) => thread.id === job.threadId))
 
   const panelRef = useRef<HTMLElement>(null)
   const jobId = job.id
 
   useEffect(() => {
     panelRef.current?.focus({ preventScroll: true })
+    void lookAgain(jobId)
   }, [jobId])
 
   const close = () => {
@@ -43,11 +45,10 @@ export const JobDetail = ({ job, view, now }: JobDetailProps) => {
     focusCard(jobId)
   }
 
-  const { description, quote, threadId } = job
-  const main = mainAction(job, view)
-  const reason = view.reason ? reasonLabel(view.reason, now) : null
-  const canStart = main === null && !view.isOpen && (view.column === 'pending' || view.column === 'waiting')
-  const isQueued = job.phase.kind === 'queued' && !view.isOpen
+  const { description, quote } = job
+  const doesNow = view.column === 'implementing' ? (job.note?.text ?? null) : null
+  const reason = view.reason ? reasonLabel(view.reason, now) : doesNow
+  const isPlanWaiting = view.reason?.kind === 'planReady'
   return (
     <aside
       ref={panelRef}
@@ -82,6 +83,10 @@ export const JobDetail = ({ job, view, now }: JobDetailProps) => {
             <XIcon />
           </IconButton>
         </div>
+        <div className='flex flex-wrap items-baseline gap-x-2.5 gap-y-1'>
+          <RecipeName job={job} />
+          <StageSteps job={job} view={view} />
+        </div>
         <p className='text-[12.5px] text-fg2 select-text'>
           <span className='text-foreground'>{translate(COLUMN_LABELS[view.column])}</span>
           {reason === null ? null : (
@@ -91,62 +96,20 @@ export const JobDetail = ({ job, view, now }: JobDetailProps) => {
             </span>
           )}
         </p>
-        <div className='flex flex-wrap items-center gap-1.5'>
-          {main ? (
-            <Button size='sm' onClick={main.run}>
-              {main.label}
-            </Button>
-          ) : null}
-          {canStart ? (
-            <Button size='sm' onClick={() => moveJob(jobId, 'implementing')}>
-              <Trans>Start now</Trans>
-            </Button>
-          ) : null}
-          {view.column === 'implementing' ? (
-            <>
-              <Button size='sm' variant='outline' onClick={() => moveJob(jobId, 'waiting')}>
-                <Trans>Pause</Trans>
-              </Button>
-              <Button size='sm' variant='outline' onClick={() => moveJob(jobId, 'done')}>
-                <Trans>Hand in…</Trans>
-              </Button>
-            </>
-          ) : null}
-          {view.group === 'toReview' && hasThread ? (
-            <Button size='sm' variant='outline' onClick={() => moveJob(jobId, 'implementing')}>
-              <Trans>Ask for changes…</Trans>
-            </Button>
-          ) : null}
-          {view.column === 'pending' ? (
-            <Button size='sm' variant='outline' onClick={() => moveJob(jobId, 'waiting')}>
-              <Trans>Queue it…</Trans>
-            </Button>
-          ) : null}
-          {isQueued ? (
-            <Button size='sm' variant='outline' onClick={() => changeWhen(jobId)}>
-              <Trans>When…</Trans>
-            </Button>
-          ) : null}
-          {hasThread && threadId !== null ? (
-            <Button size='sm' variant='outline' onClick={() => openThreadById(threadId)}>
-              <MessageSquareIcon />
-              <Trans>Open its thread</Trans>
-            </Button>
-          ) : null}
-        </div>
+        <DetailActions job={job} view={view} />
       </header>
       <div className='flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 py-4 text-[13px] select-text'>
+        {isPlanWaiting ? <PlanPart job={job} /> : null}
         <HandInPart job={job} />
-        <Part
+        <CheckPart job={job} />
+        <ReviewPart job={job} />
+        <OverlapPart job={job} />
+        <DetailPart
           title={t`Description`}
           action={
-            <button
-              type='button'
-              onClick={() => openJobEditor(jobId)}
-              className='rounded-[2px] text-[12px] text-muted-foreground underline focus-ring hover:text-foreground'
-            >
+            <TextButton onClick={() => openJobEditor(jobId)}>
               <Trans>Edit</Trans>
-            </button>
+            </TextButton>
           }
         >
           {description === '' && quote === null ? (
@@ -164,25 +127,16 @@ export const JobDetail = ({ job, view, now }: JobDetailProps) => {
             </div>
           ) : null}
           <AttachmentsLine job={job} />
-        </Part>
+        </DetailPart>
         <DoneWhenPart job={job} />
+        {isPlanWaiting ? null : <PlanPart job={job} />}
+        <TouchesPart job={job} />
         <WorkPart job={job} view={view} />
         <TimelinePart job={job} now={now} />
       </div>
     </aside>
   )
 }
-
-const Part = ({ title, action, children }: { title: string; action?: ReactNode; children: ReactNode }) => (
-  <section aria-label={title} className='flex flex-col gap-2'>
-    <div className='flex items-center gap-2.5'>
-      <h3 className='label'>{title}</h3>
-      <span aria-hidden className='h-px flex-1 bg-line' />
-      {action}
-    </div>
-    {children}
-  </section>
-)
 
 const AttachmentsLine = ({ job: { images, files } }: { job: Job }) => {
   if (images.length + files.length === 0) return null
@@ -214,12 +168,17 @@ const HandInPart = ({ job }: { job: Job }) => {
 
   const handIn = job.handIn ?? job.lastHandIn
   if (!handIn) return null
-  const { summary, followUps } = handIn
+  const { summary, followUps, noChange } = handIn
   const { title: jobTitle } = job
   const followUpOf = { label: t`Follow-up of “${jobTitle}”`, url: null, text: '' }
   return (
-    <Part title={job.handIn ? t`Hand-in` : t`Handed in before the last change`}>
+    <DetailPart title={job.handIn ? t`Hand-in` : t`Handed in before the last change`}>
       <IssueMarkdown text={summary} />
+      {noChange === null ? null : (
+        <p className='text-fg2'>
+          <Trans>No file changed. The agent says why: {noChange}</Trans>
+        </p>
+      )}
       {followUps.length === 0 ? null : (
         <ul aria-label={t`Follow-ups`} className='flex flex-col'>
           <li aria-hidden className='pt-1 text-[12px] text-muted-foreground'>
@@ -228,62 +187,98 @@ const HandInPart = ({ job }: { job: Job }) => {
           {followUps.map((title, index) => (
             <li key={index} className='flex items-baseline gap-2 border-b border-line py-1.5'>
               <span className='min-w-0 flex-1 wrap-anywhere text-fg2'>{title}</span>
-              <button
-                type='button'
-                aria-label={t`Make a job of ${title}`}
+              <TextButton
+                label={t`Make a job of ${title}`}
                 onClick={() => addJobs([{ ...emptyDraft(job.projectId ?? undefined), title, quote: followUpOf }])}
-                className='shrink-0 rounded-[2px] text-[12px] text-muted-foreground underline focus-ring hover:text-foreground'
               >
                 <Trans>Make a job</Trans>
-              </button>
+              </TextButton>
             </li>
           ))}
         </ul>
       )}
-    </Part>
+    </DetailPart>
   )
 }
 
 const DoneWhenPart = ({ job }: { job: Job }) => {
   const { t } = useLingui()
 
-  const { doneWhen, handIn } = job
+  const { doneWhen, handIn, review } = job
   if (doneWhen.length === 0) return null
+  const by = review?.by ?? ''
+  const isReviewed = review?.verdict === 'pass' || review?.verdict === 'changes'
   return (
-    <Part title={t`Done when`}>
+    <DetailPart title={t`Done when`}>
       <ul className='flex flex-col'>
-        {doneWhen.map((check) => {
-          const answer = handIn?.checks.find((candidate) => candidate.id === check.id)
-          return (
-            <li key={check.id} className='flex gap-2 border-b border-line py-1.5 last:border-b-0'>
-              {answer ? (
-                answer.met ? (
-                  <CheckIcon role='img' aria-label={t`The agent says yes`} className='mt-0.5 size-3.5 text-fg2' />
-                ) : (
-                  <XIcon role='img' aria-label={t`The agent says no`} className='mt-0.5 size-3.5 text-warn' />
-                )
-              ) : (
-                <MinusIcon role='img' aria-label={t`No answer yet`} className='mt-0.5 size-3.5 text-muted-foreground' />
-              )}
-              <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                <span className='wrap-anywhere text-foreground'>{check.text}</span>
-                {answer?.proof ? (
-                  <span className='font-mono text-[11.5px] wrap-anywhere whitespace-pre-wrap text-muted-foreground'>
-                    {answer.proof}
-                  </span>
-                ) : null}
-              </span>
-            </li>
-          )
-        })}
+        {doneWhen.map((check) => (
+          <li key={check.id} className='flex flex-col gap-1 border-b border-line py-1.5 last:border-b-0'>
+            <span className='wrap-anywhere text-foreground'>{check.text}</span>
+            <Answer who={t`The agent`} answer={handIn?.checks.find(({ id }) => id === check.id)} />
+            {isReviewed ? <Answer who={by} answer={review.checks.find(({ id }) => id === check.id)} /> : null}
+          </li>
+        ))}
       </ul>
-      {handIn ? (
+      {handIn && !isReviewed ? (
         <p className='text-[12px] text-muted-foreground'>
           <Trans>This is what the agent says. Look for yourself before you finish the job.</Trans>
         </p>
       ) : null}
-    </Part>
+    </DetailPart>
   )
+}
+
+const Answer = ({ who, answer }: { who: string; answer: HandInCheck | undefined }) => (
+  <span className='flex gap-2 text-[12px]'>
+    {answer === undefined ? (
+      <MinusIcon aria-hidden className='mt-px size-3.5 shrink-0 text-muted-foreground' />
+    ) : answer.met ? (
+      <CheckIcon aria-hidden className='mt-px size-3.5 shrink-0 text-fg2' />
+    ) : (
+      <XIcon aria-hidden className='mt-px size-3.5 shrink-0 text-warn' />
+    )}
+    <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
+      <span className={answer?.met === false ? 'text-warn' : 'text-fg2'}>
+        {answer === undefined ? (
+          <Trans>{who}: no answer yet</Trans>
+        ) : answer.met ? (
+          <Trans>{who}: done</Trans>
+        ) : (
+          <Trans>{who}: not done</Trans>
+        )}
+      </span>
+      {answer?.proof ? (
+        <span className='font-mono text-[11.5px] wrap-anywhere whitespace-pre-wrap text-muted-foreground'>
+          {answer.proof}
+        </span>
+      ) : null}
+    </span>
+  </span>
+)
+
+const TouchesPart = ({ job: { touches } }: { job: Job }) => {
+  const { t } = useLingui()
+
+  if (touches.length === 0) return null
+  return (
+    <DetailPart title={t`Will likely change`}>
+      <ul className='flex flex-col gap-0.5 font-mono text-[11.5px] text-fg2'>
+        {touches.map((file) => (
+          <li key={file} className='wrap-anywhere'>
+            {file}
+          </li>
+        ))}
+      </ul>
+    </DetailPart>
+  )
+}
+
+const RecipeName = ({ job }: { job: Job }) => {
+  const translate = useTranslate()
+  const recipe = useJobs((state) => recipeOf(job, state.recipes))
+
+  const label = builtInLabel(recipe.id)
+  return <span className='text-[12.5px] text-fg2'>{label ? translate(label) : recipe.name}</span>
 }
 
 const WorkPart = ({ job, view }: { job: Job; view: JobView }) => {
@@ -292,7 +287,7 @@ const WorkPart = ({ job, view }: { job: Job; view: JobView }) => {
   const { work, threadId } = job
   if (threadId === null) return null
   return (
-    <Part title={t`Work`}>
+    <DetailPart title={t`Work`}>
       <JobFactsLine job={job} view={view} />
       {work ? (
         <button
@@ -309,7 +304,7 @@ const WorkPart = ({ job, view }: { job: Job; view: JobView }) => {
           <Trans>It works in the project folder itself, without a worktree of its own.</Trans>
         </p>
       )}
-    </Part>
+    </DetailPart>
   )
 }
 
@@ -318,7 +313,7 @@ const TimelinePart = ({ job, now }: { job: Job; now: number }) => {
 
   const { interruptions } = job
   return (
-    <Part title={t`Timeline`}>
+    <DetailPart title={t`Timeline`}>
       <ol className='flex flex-col gap-1'>
         {job.timeline.map((event, index) => (
           <li key={index} className='flex items-baseline gap-3 text-[12px]'>
@@ -334,6 +329,6 @@ const TimelinePart = ({ job, now }: { job: Job; now: number }) => {
           <Plural value={interruptions} one='Cut off once by a quit' other='Cut off # times by a quit' />
         </p>
       ) : null}
-    </Part>
+    </DetailPart>
   )
 }

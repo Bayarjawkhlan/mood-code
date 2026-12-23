@@ -8,7 +8,7 @@ import { cardLabel, groupLabel } from '../labels'
 import { useJobs } from '../store'
 import type { Job, JobView } from '../types'
 import { HeldBack } from './held-back'
-import { JobContextMenu, JobMenuButton, JobProject, JobState } from './job-card'
+import { JobContextMenu, JobMenuButton, JobNotes, JobProject, JobState } from './job-card'
 import { JobFactsLine } from './job-facts'
 import { QuickAdd } from './quick-add'
 import { ThreadCards } from './thread-cards'
@@ -20,7 +20,7 @@ export const JobList = ({ columns, now }: JobListProps) => {
   const openJobId = useJobs((state) => state.openJobId)
 
   return (
-    <div className='min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-10'>
+    <div className='@container min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-10'>
       <QuickAdd onLeave={() => undefined} />
       {columns.map(({ column, count, groups }) => (
         <section key={column} aria-label={translate(COLUMN_LABELS[column])} className='pt-5'>
@@ -99,8 +99,11 @@ const JobRow = memo(({ job, view, now, isOpen }: JobRowProps) => {
             {job.title}
           </span>
           <span className='ml-auto max-w-[50%] shrink-0 [&_span]:line-clamp-1 [&>div]:flex-nowrap'>
-            <JobState job={job} view={view} now={now} />
+            <JobState isInRow job={job} view={view} now={now} />
           </span>
+        </span>
+        <span className='hidden shrink-0 @4xl:block'>
+          <JobNotes isInRow job={job} view={view} />
         </span>
         <JobFactsLine job={job} view={view} className='pointer-events-none shrink-0 justify-end' />
         <JobMenuButton job={job} view={view} isTabStop />

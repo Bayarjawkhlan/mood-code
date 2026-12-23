@@ -365,7 +365,9 @@ export const deleteJob = (jobId: string) => {
 // Turns the ticked part of a plan into jobs. Its waves come after what already runs in the project.
 export const addPlannedJobs = ({ isQueued }: { isQueued: boolean }): number => {
   const { breakdown, jobs: known, views } = store()
-  const planned = breakdown?.jobs?.filter((job) => job.isTicked && job.title.trim() !== '') ?? []
+  const planned = (breakdown?.jobs ?? [])
+    .filter((job) => job.isTicked && job.title.trim() !== '')
+    .toSorted((a, b) => a.wave - b.wave)
   if (!breakdown || planned.length === 0) return 0
   const { projectId } = breakdown
   const first = nextWave(projectId, known, views)
@@ -376,7 +378,7 @@ export const addPlannedJobs = ({ isQueued }: { isQueued: boolean }): number => {
       title: job.title,
       description: job.description.trim(),
       doneWhen: job.doneWhen.filter((text) => text.trim() !== '').map((text) => ({ id: newId(), text })),
-      touches: job.files
+      touches: job.files.map((file) => file.trim()).filter((file) => file !== '')
     }))
   )
   if (added.length === 0) return 0

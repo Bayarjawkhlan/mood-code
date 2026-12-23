@@ -1,4 +1,4 @@
-import { useLingui } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { memo } from 'react'
 import type { ReactNode } from 'react'
 import { StatusRing } from '@/components/status-ring'
@@ -11,7 +11,8 @@ import { cn } from '@/lib/utils'
 import { EllipsisIcon } from 'lucide-react'
 import { mainAction } from '../actions'
 import { COLUMN_LABELS } from '../constants'
-import { cardLabel, reasonLabel } from '../labels'
+import { cardLabel, overlapText, reasonLabel } from '../labels'
+import { resultLines } from '../results'
 import { useJobs } from '../store'
 import type { Job, JobView } from '../types'
 import { JobFactsLine } from './job-facts'
@@ -64,6 +65,7 @@ export const JobCard = memo(({ job, view, now, isTabStop, isCarried, isOpen }: J
         </div>
         <JobMenuButton job={job} view={view} isTabStop={isTabStop} className='absolute top-1.5 right-1.5 bg-raise' />
         <JobState job={job} view={view} now={now} />
+        <JobNotes job={job} view={view} />
         <JobFactsLine job={job} view={view} className='pointer-events-none' />
       </li>
     </JobContextMenu>
@@ -122,26 +124,34 @@ export const JobMenuButton = ({ job, view, isTabStop, className }: JobMenuButton
 }
 
 // The line in plain words that says why the job stands where it does, and the one thing that moves it on.
-export const JobState = ({ job, view, now }: JobItemProps & { now: number }) => {
+type JobStateProps = JobItemProps & { now: number; isInRow?: boolean }
+
+export const JobState = ({ job, view, now, isInRow }: JobStateProps) => {
   // Said by the group's header already.
   const isPlain = view.reason?.kind === 'finished' && view.reason.how === 'accepted'
   const reason = view.reason && !isPlain ? reasonLabel(view.reason, now) : null
   const action = view.reason?.kind === 'heldBack' ? null : mainAction(job, view)
-  if (view.column === 'implementing')
+  if (view.column === 'implementing') {
+    const text = reason ?? job.note?.text ?? null
     return (
-      <div className='pointer-events-none flex min-w-0 items-center gap-1.5 text-[12px] text-fg2'>
-        <StatusRing state='working' className='size-3' />
-        {reason === null && view.stage ? (
-          <StageSteps stages={[view.stage]} current={view.stage} />
-        ) : (
-          <span className='truncate'>{reason}</span>
-        )}
+      <div className='pointer-events-none flex min-w-0 items-start gap-1.5 text-[12px] leading-4 text-fg2'>
+        <StatusRing state='working' className='mt-0.5 size-3' />
+        <div className={cn('flex min-w-0 flex-1 gap-1', isInRow ? 'gap-2.5' : 'flex-col')}>
+          {view.stage ? <StageSteps job={job} view={view} /> : null}
+          {text === null ? null : (
+            <span title={text} className='line-clamp-2 wrap-anywhere'>
+              {text}
+            </span>
+          )}
+        </div>
       </div>
     )
+  }
   if (reason === null && action === null) return null
   const isProblem = view.group === 'needsYou' || view.reason?.kind === 'startFailed'
   return (
     <div className='pointer-events-none flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 text-[12px] leading-4'>
+      {view.stage && !isInRow ? <StageSteps job={job} view={view} className='w-full' /> : null}
       {reason === null ? null : (
         <span
           title={reason}
@@ -161,6 +171,50 @@ export const JobState = ({ job, view, now }: JobItemProps & { now: number }) => 
           {action.label}
         </button>
       ) : null}
+    </div>
+  )
+}
+
+// What a card says besides where the job stands: who made it, what was checked, and what may clash.
+export const JobNotes = ({ job, view, isInRow }: JobItemProps & { isInRow?: boolean }) => {
+  const { t } = useLingui()
+  const overlaps = useJobs((state) => state.overlaps.get(job.id))
+
+  const { source, change, phase } = job
+  const isHandedIn = view.group === 'toReview' && phase.kind === 'handedIn'
+  const maker = source?.kind === 'agent' && view.column === 'pending' && !isInRow ? source.title : null
+  const hasChangedCheck = view.group !== 'finished' && (change?.inputs.length ?? 0) > 0
+  const overlap = isInRow ? undefined : overlaps?.[0]
+  if (!isHandedIn && maker === null && !hasChangedCheck && !overlap) return null
+  return (
+    <div
+      className={cn(
+        'pointer-events-none flex min-w-0 text-[12px] leading-4 text-muted-foreground',
+        isInRow ? 'gap-2.5 whitespace-nowrap' : 'flex-col gap-0.5'
+      )}
+    >
+      {isHandedIn ? (
+        <span className={cn('flex gap-x-2.5', !isInRow && 'flex-wrap')}>
+          {resultLines(job).map(({ id, text, isProblem }) => (
+            <span key={id} className={isProblem ? 'text-warn' : undefined}>
+              {text}
+            </span>
+          ))}
+        </span>
+      ) : null}
+      {hasChangedCheck ? (
+        <span className='text-warn'>
+          <Trans>Changed what the check depends on</Trans>
+        </span>
+      ) : null}
+      {overlap && overlaps ? (
+        <span title={overlaps.map(overlapText).join('\n')} className='line-clamp-2 wrap-anywhere text-fg2'>
+          {overlapText(overlap)}
+        </span>
+      ) : null}
+      {maker === null ? null : (
+        <span className='line-clamp-2 wrap-anywhere'>{t`Added by the agent of “${maker}”`}</span>
+      )}
     </div>
   )
 }

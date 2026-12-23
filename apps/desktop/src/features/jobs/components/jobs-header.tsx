@@ -1,9 +1,12 @@
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
+import { StatusRing } from '@/components/status-ring'
 import { Button } from '@/components/ui/button'
 import {
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { PageHeader } from '@/features/shell/components/page-header'
@@ -20,8 +23,9 @@ import {
   SquareKanbanIcon,
   XIcon
 } from 'lucide-react'
+import { useJobDialogs } from '../dialogs'
 import { useJobs } from '../store'
-import { openNewJob } from '../utils'
+import { defaultProjectId, openNewJob } from '../utils'
 import { FactorySwitch } from './factory-switch'
 import { ProjectSelect } from './project-select'
 
@@ -38,8 +42,15 @@ export const JobsHeader = ({ running, needsYou }: JobsHeaderProps) => {
   const setProjectFilter = useJobs((state) => state.setProjectFilter)
   const showsThreads = useJobs((state) => state.showsThreads)
   const setShowsThreads = useJobs((state) => state.setShowsThreads)
+  const breakdownState = useJobs(({ breakdown }) =>
+    breakdown === null ? 'none' : breakdown.jobs === null && breakdown.problem === null ? 'waiting' : 'ready'
+  )
+  const setBreakingDown = useJobDialogs((state) => state.setBreakingDown)
+  const setRecipesOpen = useJobDialogs((state) => state.setRecipesOpen)
+  const setCheckFor = useJobDialogs((state) => state.setCheckFor)
   const project = useWorkspace((state) => state.projects.find((candidate) => candidate.id === projectFilter) ?? null)
 
+  const checkProjectId = defaultProjectId()
   return (
     <PageHeader className='flex-wrap gap-x-3 gap-y-2 px-5'>
       <div className='flex min-w-36 flex-1 flex-col'>
@@ -111,9 +122,24 @@ export const JobsHeader = ({ running, needsYou }: JobsHeaderProps) => {
             <DropdownMenuCheckboxItem checked={showsThreads} onCheckedChange={setShowsThreads}>
               <Trans>Show every thread</Trans>
             </DropdownMenuCheckboxItem>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem onSelect={() => setRecipesOpen(true)}>
+              <Trans>Recipes…</Trans>
+            </DropdownMenuItem>
+            <DropdownMenuItem disabled={checkProjectId === null} onSelect={() => setCheckFor(checkProjectId)}>
+              <Trans>Check commands…</Trans>
+            </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
         <FactorySwitch />
+        <Button size='sm' variant='outline' onClick={() => setBreakingDown({ goal: '' })}>
+          {breakdownState === 'waiting' ? (
+            <StatusRing state='working' className='size-3' />
+          ) : breakdownState === 'ready' ? (
+            <span role='img' aria-label={t`A list is ready to look at`} className='size-1.5 rounded-full bg-warn' />
+          ) : null}
+          <Trans>Break down…</Trans>
+        </Button>
         <Button size='sm' onClick={() => openNewJob()}>
           <PlusIcon data-icon='inline-start' />
           <Trans>New job</Trans>

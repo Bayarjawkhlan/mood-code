@@ -1,4 +1,5 @@
-import { BUILT_IN_RECIPES, DEFAULT_RECIPE, RECIPE_LABELS } from './constants'
+import type { MessageDescriptor } from '@lingui/core'
+import { BUILT_IN_RECIPES, DEFAULT_RECIPE, RECIPE_HINTS, RECIPE_LABELS, STAGES, STAGE_LABELS } from './constants'
 import type { Job, JobStage, Recipe, RecipeId } from './types'
 
 const isBuiltInId = (id: RecipeId): id is keyof typeof RECIPE_LABELS => id in RECIPE_LABELS
@@ -12,3 +13,18 @@ export const recipeOf = (job: Pick<Job, 'recipe'>, own: ReadonlyArray<Recipe>): 
 export const builtInLabel = (id: RecipeId) => (isBuiltInId(id) ? RECIPE_LABELS[id] : null)
 
 export const hasStage = (recipe: Recipe, stage: JobStage) => recipe.stages.includes(stage)
+
+// The gate finds the first stage by its place in the list, so the order must not depend on what was switched on last.
+export const withStage = (recipe: Recipe, stage: JobStage, isOn: boolean): Recipe => {
+  const wanted = new Set(recipe.stages)
+  if (isOn) wanted.add(stage)
+  else wanted.delete(stage)
+  wanted.add('build')
+  if (!wanted.has('check') && !wanted.has('review')) wanted.delete('fix')
+  return { ...recipe, stages: STAGES.filter((known) => wanted.has(known)) }
+}
+
+export const recipeHint = (recipe: Recipe, translate: (message: MessageDescriptor) => string) =>
+  isBuiltInId(recipe.id)
+    ? translate(RECIPE_HINTS[recipe.id])
+    : recipe.stages.map((stage) => translate(STAGE_LABELS[stage])).join(' · ')

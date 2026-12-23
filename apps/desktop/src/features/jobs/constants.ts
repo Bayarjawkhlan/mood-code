@@ -12,11 +12,11 @@ export const COLUMN_LABELS = {
 export const STAGES = ['plan', 'build', 'check', 'review', 'fix'] as const
 
 export const STAGE_LABELS = {
-  plan: msg`Plan`,
-  build: msg`Build`,
-  check: msg`Check`,
-  review: msg`Review`,
-  fix: msg`Fix`
+  plan: msg({ message: 'Plan', context: 'Job stage' }),
+  build: msg({ message: 'Build', context: 'Job stage' }),
+  check: msg({ message: 'Check', context: 'Job stage' }),
+  review: msg({ message: 'Review', context: 'Job stage' }),
+  fix: msg({ message: 'Fix', context: 'Job stage' })
 } as const
 
 const RECIPE = {

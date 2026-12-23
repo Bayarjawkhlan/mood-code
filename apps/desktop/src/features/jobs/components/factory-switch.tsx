@@ -6,10 +6,10 @@ import { Switch } from '@/components/ui/switch'
 import { useNow } from '@/hooks/use-now'
 import { useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { MinusIcon, PlusIcon } from 'lucide-react'
-import { LIMIT_RANGE } from '../constants'
+import { CHECKS_AT_ONCE, LIMIT_RANGE } from '../constants'
 import { factoryLabel } from '../labels'
 import { useJobs } from '../store'
+import { Stepper } from './stepper'
 
 export const FactorySwitch = () => {
   const { t } = useLingui()
@@ -18,6 +18,8 @@ export const FactorySwitch = () => {
   const setPaused = useJobs((state) => state.setPaused)
   const limits = useJobs((state) => state.limits)
   const setLimits = useJobs((state) => state.setLimits)
+  const checksAtOnce = useJobs((state) => state.checksAtOnce)
+  const setChecksAtOnce = useJobs((state) => state.setChecksAtOnce)
   const factory = useJobs((state) => state.factory)
   const now = useNow(60_000)
   useDateFormat()
@@ -61,51 +63,33 @@ export const FactorySwitch = () => {
         <Stepper
           label={t`Jobs at once`}
           value={limits.total}
+          {...LIMIT_RANGE}
+          className='px-3.5 py-2'
           onChange={(total) => setLimits({ total, perProject: Math.min(limits.perProject, total) })}
         />
         <Stepper
           label={t`At once in one project`}
           value={limits.perProject}
+          min={LIMIT_RANGE.min}
           max={limits.total}
+          className='px-3.5 py-2'
           onChange={(perProject) => setLimits({ perProject })}
         />
-        <p className='px-3.5 pt-0.5 pb-3 text-[12px] text-muted-foreground'>
+        <p className='border-b border-line px-3.5 pt-0.5 pb-3 text-[12px] text-muted-foreground'>
           <Trans>A job that waits for your answer makes room for the next one.</Trans>
+        </p>
+        <Stepper
+          label={t`Checks at once`}
+          value={checksAtOnce}
+          min={CHECKS_AT_ONCE.min}
+          max={CHECKS_AT_ONCE.max}
+          className='px-3.5 pt-2.5 pb-1'
+          onChange={setChecksAtOnce}
+        />
+        <p className='px-3.5 pb-3 text-[12px] text-muted-foreground'>
+          <Trans>Each is a full run of the project’s check command. The others wait their turn.</Trans>
         </p>
       </PopoverContent>
     </Popover>
-  )
-}
-
-type StepperProps = { label: string; value: number; max?: number; onChange: (value: number) => void }
-
-const Stepper = ({ label, value, max = LIMIT_RANGE.max, onChange }: StepperProps) => {
-  const { t } = useLingui()
-
-  return (
-    <div role='group' aria-label={label} className='flex items-center gap-2 px-3.5 py-2'>
-      <span className='min-w-0 flex-1 text-foreground'>{label}</span>
-      <Button
-        variant='outline'
-        size='icon-xs'
-        aria-label={t`Fewer`}
-        disabled={value <= LIMIT_RANGE.min}
-        onClick={() => onChange(value - 1)}
-      >
-        <MinusIcon />
-      </Button>
-      <span aria-live='polite' className='w-5 text-center font-mono text-[12px] tabular-nums'>
-        {value}
-      </span>
-      <Button
-        variant='outline'
-        size='icon-xs'
-        aria-label={t`More`}
-        disabled={value >= max}
-        onClick={() => onChange(value + 1)}
-      >
-        <PlusIcon />
-      </Button>
-    </div>
   )
 }

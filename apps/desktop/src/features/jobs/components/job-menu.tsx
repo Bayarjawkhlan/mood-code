@@ -30,7 +30,7 @@ import {
 } from 'lucide-react'
 import { mainAction } from '../actions'
 import { COLUMN_LABELS, JOB_COLUMNS } from '../constants'
-import { pauseJob } from '../runner'
+import { approvePlan, pauseJob } from '../runner'
 import { useJobs } from '../store'
 import type { Job, JobView } from '../types'
 import { changeWhen, copyJob, deleteJob, moveJob, openJobEditor } from '../utils'
@@ -100,6 +100,12 @@ export const JobMenuItems = ({ job, view, menu }: JobMenuItemsProps) => {
         <Item onSelect={main.run}>
           {view.column === 'done' ? <CheckIcon /> : <PlayIcon />}
           {main.label}
+        </Item>
+      ) : null}
+      {view.reason?.kind === 'planReady' ? (
+        <Item onSelect={() => void approvePlan(job.id)}>
+          <PlayIcon />
+          <Trans>Go ahead with the plan</Trans>
         </Item>
       ) : null}
       {canStart ? (

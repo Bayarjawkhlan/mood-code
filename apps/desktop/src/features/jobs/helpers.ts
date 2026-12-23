@@ -34,7 +34,7 @@ export const reviewersFor = (
     .map((instance) => (preferred && instance.id === preferred.instanceId ? preferred : choiceOf(instance)))
 }
 
-const usualChoice = (instance: ProviderInstance): ModelChoice => ({
+export const usualChoice = (instance: ProviderInstance): ModelChoice => ({
   ...defaultChoice(instance.kind),
   instanceId: instance.id
 })

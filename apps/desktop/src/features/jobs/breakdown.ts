@@ -74,13 +74,13 @@ export const takePlan = (plan: { note: string; jobs: Array<PlannedJob> }) => {
     ...plan,
     problem: null
   }))
-  const isShown = fullPageOfPath(window.location.pathname) === 'jobs' && useJobDialogs.getState().isBreakingDown
+  const isShown = fullPageOfPath(window.location.pathname) === 'jobs' && useJobDialogs.getState().breakingDown !== null
   if (!isShown)
     toast.success(t`The jobs are ready to look at`, {
       description: t`Nothing is on the board before you add it.`,
       action: {
         label: t`Open`,
-        onClick: () => useJobDialogs.getState().setBreakingDown(true)
+        onClick: () => useJobDialogs.getState().setBreakingDown({ goal: '' })
       }
     })
 }

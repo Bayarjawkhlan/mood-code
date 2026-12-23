@@ -2,6 +2,7 @@ import { plural, t } from '@lingui/core/macro'
 import { formatDuration } from '@/features/workspace/utils'
 import { CLOCK, WEEKDAY_DAY, formatClock, formatDate, isSameDay } from '@/lib/dates'
 import type { FactoryState, StartWarning } from './engine'
+import type { Overlap } from './overlaps'
 import type { Job, JobEvent, JobGroup, JobReason, JobView } from './types'
 
 const DAY_MS = 24 * 60 * 60 * 1000
@@ -29,7 +30,7 @@ const reviewLabel = ({ count, title }: Extract<JobReason, { kind: 'review' }>) =
     : plural(count, { other: 'Starts once you have reviewed # jobs' })
 
 const heldLabel = ({ title, why, count }: Extract<JobReason, { kind: 'heldBack' }>) => {
-  if (count > 1) return plural(count, { other: 'Held back: # jobs before it need you' })
+  if (count > 1) return plural(count, { other: 'Held back by # jobs before it' })
   switch (why) {
     case 'needsYou':
       return t`Held back: “${title}” needs you`
@@ -399,3 +400,15 @@ export const workedLabel = (ms: number) => formatDuration(ms)
 // Read out with the card, so its place is known without seeing the column.
 export const cardLabel = (job: Job, view: JobView, column: string, now: number) =>
   [job.title, column, view.reason ? reasonLabel(view.reason, now) : null].filter((part) => part !== null).join(', ')
+
+export const overlapText = ({ file, others }: Overlap) => {
+  const name = file.slice(file.lastIndexOf('/') + 1)
+  const title = others[0]?.title ?? ''
+  const more = others.length - 1
+  return more > 0
+    ? plural(more, {
+        one: `Also changes ${name}: ${title} and # more`,
+        other: `Also changes ${name}: ${title} and # more`
+      })
+    : t`Also changes ${name}: ${title}`
+}

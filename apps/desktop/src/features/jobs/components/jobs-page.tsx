@@ -4,6 +4,7 @@ import { useDateFormat } from '@/lib/dates'
 import { boardColumns } from '../board'
 import { useJobs } from '../store'
 import { Board } from './board'
+import { CheckNotice } from './check-notice'
 import { JobDetail } from './job-detail'
 import { JobList } from './job-list'
 import { JobsHeader } from './jobs-header'
@@ -28,6 +29,7 @@ export const JobsPage = () => {
         running={all.filter((view) => view.column === 'implementing').length}
         needsYou={all.filter((view) => view.group === 'needsYou').length}
       />
+      <CheckNotice />
       <div className='relative flex min-h-0 flex-1'>
         {layout === 'board' ? (
           <Board columns={columns} now={now} isFiltered={projectId !== null || search !== ''} />

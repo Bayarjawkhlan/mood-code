@@ -18,7 +18,7 @@ import { MinusIcon, PlusIcon, Undo2Icon } from 'lucide-react'
 import { GROUP_TITLES } from '../constants'
 import { useGit } from '../store'
 import type { ChangeGroup, ChangedFile } from '../types'
-import { changedFiles, discardPaths, stagePaths, unstagePaths } from '../utils'
+import { changedFiles, discardPaths, isConflict, stagePaths, unstagePaths } from '../utils'
 import { ChangeRow } from './change-row'
 
 export const ChangesList = ({ root }: { root: string }) => {
@@ -66,7 +66,7 @@ export const ChangesList = ({ root }: { root: string }) => {
           </div>
           {groups[group].length === 0 ? (
             <p className='px-1 py-1 text-xs text-muted-foreground'>
-              {group === 'unstaged' && groups.staged.length === 0
+              {group === 'unstaged' && groups.staged.length === 0 && !status.files.some(isConflict)
                 ? t`No changes. The working tree is clean.`
                 : t`None.`}
             </p>
@@ -93,8 +93,8 @@ export const ChangesList = ({ root }: { root: string }) => {
             <AlertDialogTitle>{t`Discard changes to ${discardName}?`}</AlertDialogTitle>
             <AlertDialogDescription>
               {discarding?.change === 'untracked'
-                ? t`This file is new, so discarding deletes it. This cannot be undone.`
-                : t`Its unstaged changes are lost. This cannot be undone.`}
+                ? t`This file is new, so discarding deletes it. Undo brings it back until this window closes, not later.`
+                : t`Its unstaged changes are taken out. Undo brings them back until this window closes, not later.`}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

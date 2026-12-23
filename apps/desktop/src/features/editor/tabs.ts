@@ -60,3 +60,9 @@ export const tidied = (tabs: ReadonlyArray<EditorTab>): Array<EditorTab> => {
   const valid = tabs.map((tab) => (tab === first ? tab : asKept(tab)))
   return [...valid.filter(isPinned), ...valid.filter((tab) => !isPinned(tab))]
 }
+
+// A compare tab's id ends in its own path as well, after what it is compared with.
+export const movedId = ({ kind, id, path }: Pick<EditorTab, 'kind' | 'id' | 'path'>, target: string) => {
+  if (kind === 'file') return target
+  return /^(?:versus|compare) /.test(id) && id.endsWith(path) ? id.slice(0, -path.length) + target : `diff:${target}`
+}

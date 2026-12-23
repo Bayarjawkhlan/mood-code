@@ -108,6 +108,69 @@ export type GitBranch = {
 // `defaultBranch`: what the remote's HEAD points at, else a local main or master.
 export type GitBranches = { current: string | null; defaultBranch: string | null; branches: Array<GitBranch> }
 export type GitFileVersions = { original: string | null; modified: TextFile | null }
+// Why Git has no lines to show or stage for a file. `changed` is an index that moved on meanwhile.
+export type NoGitLines =
+  | 'notRepo'
+  | 'link'
+  | 'submodule'
+  | 'filter'
+  | 'binary'
+  | 'encoding'
+  | 'tooLarge'
+  | 'conflict'
+  | 'changed'
+// `text` is null when its id was among the known ones.
+export type GitBlob = { id: string; text: string | null }
+// `root` is the top folder of the repository and the names are relative to it; `headName` differs after a staged rename.
+export type GitFileBase =
+  | {
+      type: 'known'
+      root: string
+      name: string
+      headName: string
+      commit: string | null
+      head: GitBlob | null
+      index: GitBlob | null
+    }
+  | { type: 'none'; reason: NoGitLines }
+type GitStageOutcome = { type: 'staged' } | { type: 'refused'; reason: NoGitLines }
+// Times are in seconds. `parent` is null for a line that came with the file.
+export type GitBlamedCommit = {
+  id: string
+  author: string
+  mail: string
+  time: number
+  summary: string
+  name: string
+  parent: string | null
+  parentName: string | null
+}
+// Lines count from 1; `commit` is a place in `commits`.
+export type GitBlame = {
+  commits: Array<GitBlamedCommit>
+  lines: Array<{ line: number; count: number; commit: number }>
+}
+// `name` is null where the commit deleted the file, `parentName` where it added it. `line` is set for some lines only.
+export type GitHistoryEntry = Omit<GitBlamedCommit, 'name'> & { name: string | null; line: number | null }
+type GitHistory = { entries: Array<GitHistoryEntry>; hasMore: boolean }
+type GitFileThen = { commit: string; text: string | null }
+export type GitConflictKind = 'bothChanged' | 'deletedByUs' | 'deletedByThem' | 'other'
+// `count` is null when there is no text to read. `hasMarkers` also sees what is left of a conflict edited by hand.
+export type GitConflictFile = {
+  path: string
+  kind: GitConflictKind
+  count: number | null
+  hasMarkers: boolean
+  isBinary: boolean
+  isOnDisk: boolean
+}
+export type GitConflicts = {
+  sides: { ours: string | null; theirs: string | null }
+  files: Array<GitConflictFile>
+}
+// What `gitDiscardUndo` needs to put a file back.
+export type GitDiscarded = { path: string; before: unknown; after: string | null }
+export type GitLeftAlone = { path: string; text: string | null }
 export type GitCommitResult = { hash: string; summary: string }
 
 // `path` is the project's folder inside the worktree; `root` the worktree itself (they differ for a subfolder project).
@@ -2320,7 +2383,10 @@ export const ipc = {
   gitStage: (root: string, paths: Array<string>) => invoke<void>('git_stage', { root, paths }),
   gitUnstage: (root: string, paths: Array<string>) => invoke<void>('git_unstage', { root, paths }),
   // Restores tracked files from the index and deletes untracked ones.
-  gitDiscard: (root: string, paths: Array<string>) => invoke<void>('git_discard', { root, paths }),
+  gitDiscard: (root: string, paths: Array<string>) => invoke<Array<GitDiscarded>>('git_discard', { root, paths }),
+  // The paths left alone, because they changed after they were discarded.
+  gitDiscardUndo: (root: string, items: Array<GitDiscarded>) =>
+    invoke<Array<GitLeftAlone>>('git_discard_undo', { root, items }),
   gitFileVersions: (root: string, path: string) => invoke<GitFileVersions>('git_file_versions', { root, path }),
   // `amend` with an empty message keeps the last commit's message.
   gitCommit: (root: string, message: string, stageAll: boolean, amend: boolean, leaveOutCredits: boolean) =>
@@ -2328,6 +2394,25 @@ export const ipc = {
   // Of `paths`, the ones .gitattributes marks linguist-generated.
   gitGeneratedFiles: (root: string, paths: Array<string>) =>
     invoke<Array<string>>('git_generated_files', { root, paths }),
+  gitFileBase: (path: string, known: Array<string>) => invoke<GitFileBase>('git_file_base', { path, known }),
+  // `text` is the whole text the index gets; `index` is the blob it was made from.
+  gitStageText: (wanted: { path: string; index: string | null; text: string; format: TextFormat }) =>
+    invoke<GitStageOutcome>('git_stage_text', { wanted }),
+  // A read in a lane ends the one before it there, which then answers null.
+  gitBlame: (lane: string, root: string, commit: string, name: string, range: [number, number] | null) =>
+    invoke<GitBlame | null>('git_blame', { lane, root, commit, name, range }),
+  gitHistory: (
+    lane: string,
+    root: string,
+    commit: string,
+    name: string,
+    range: [number, number] | null,
+    skip: number
+  ) => invoke<GitHistory | null>('git_history', { lane, root, commit, name, range, skip }),
+  gitReadCancel: (lane: string) => invoke<void>('git_read_cancel', { lane }),
+  gitCommitMessage: (root: string, commit: string) => invoke<string>('git_commit_message', { root, commit }),
+  gitFileThen: (root: string, rev: string, name: string) => invoke<GitFileThen>('git_file_then', { root, rev, name }),
+  gitConflicts: (root: string) => invoke<GitConflicts>('git_conflicts', { root }),
   gitInit: (root: string) => invoke<void>('git_init', { root }),
   gitPush: (root: string) => invoke<GitPushResult>('git_push', { root }),
   // Describes the staged changes, or every change when nothing is staged; `model` null is the provider's cheapest.
@@ -2648,6 +2733,8 @@ export const ipc = {
   projectCheckStop: (root: string) => invoke<void>('project_check_stop', { root }),
   onFsChanged: (handler: (paths: Array<string>) => void) =>
     listenHere<Array<string>>('fs-changed', (event) => handler(event.payload)),
+  // The index or the last commit moved, maybe without a change to a file.
+  onGitChanged: (handler: () => void) => listenHere<null>('git-changed', handler),
   powerKeepAwake: (on: boolean) => invoke<void>('power_keep_awake', { on }),
   powerOnBattery: () => invoke<boolean>('power_on_battery'),
   activityRead: () => invoke<ActivitySnapshot>('activity_read'),

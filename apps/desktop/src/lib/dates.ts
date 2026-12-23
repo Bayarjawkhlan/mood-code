@@ -45,6 +45,23 @@ export const timeAgo = (time: number, now: number) => {
   return age === null ? t`just now` : t`${age} ago`
 }
 
+const AGE_STEPS = [
+  ['year', 365 * 24 * 60],
+  ['month', 30 * 24 * 60],
+  ['week', 7 * 24 * 60],
+  ['day', 24 * 60],
+  ['hour', 60],
+  ['minute', 1]
+] as const
+
+// "3 months ago", "yesterday": for times that may be years back.
+export const longAgo = (time: number, now: number) => {
+  const minutes = Math.floor((now - time) / 60_000)
+  const [unit, size] = AGE_STEPS.find(([, step]) => minutes >= step) ?? ['minute', 1]
+  if (minutes < 1) return t`just now`
+  return new Intl.RelativeTimeFormat(formattingLocale(), { numeric: 'auto' }).format(-Math.floor(minutes / size), unit)
+}
+
 // Re-renders the caller when the language or the time format changes, so its formatted dates follow.
 export const useDateFormat = () => {
   useLingui()

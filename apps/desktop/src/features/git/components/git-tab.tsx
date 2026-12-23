@@ -4,6 +4,9 @@ import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
+import { ConflictsList } from '@/features/git-editor/components/conflicts-list'
+import { FileHistory } from '@/features/git-editor/components/file-history'
+import { useGitEditor } from '@/features/git-editor/store'
 import { IssuesButton } from '@/features/issues/components/issues-button'
 import { PullRequestsButton } from '@/features/pull-requests/components/pull-requests-button'
 import { ReviewBar } from '@/features/review-notes/components/review-bar'
@@ -25,6 +28,8 @@ export const GitTab = ({ location }: { location: ActiveLocation }) => {
   const busy = useGit((state) => state.busy)
   const loadGh = useGit((state) => state.loadGh)
   const git = useSourceControl((state) => state.git)
+
+  const history = useGitEditor((state) => state.history)
 
   const root = location.root
 
@@ -84,6 +89,8 @@ export const GitTab = ({ location }: { location: ActiveLocation }) => {
             </Button>
           </EmptyContent>
         </Empty>
+      ) : history ? (
+        <FileHistory history={history} />
       ) : (
         <>
           <ReviewBar target={{ kind: 'local', root }} className='border-t' />
@@ -95,6 +102,7 @@ export const GitTab = ({ location }: { location: ActiveLocation }) => {
                 isWorktree={location.branch !== undefined}
               />
               <CommitBox root={root} />
+              <ConflictsList location={location} />
               <ChangesList root={root} />
             </div>
           </ScrollArea>

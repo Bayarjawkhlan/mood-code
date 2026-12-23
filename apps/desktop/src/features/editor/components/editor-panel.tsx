@@ -2,6 +2,7 @@ import { Fragment, useEffect } from 'react'
 import { useGroupRef } from 'react-resizable-panels'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { onFilesChanged } from '@/features/environments/utils'
+import { CompareDialog } from '@/features/git-editor/components/compare-dialog'
 import { syncOpenBuffers, syncPaths } from '../buffers'
 import { useEditor } from '../store'
 import { EditorGroup } from './editor-group'
@@ -59,6 +60,7 @@ export const EditorPanel = () => {
         ))}
       </ResizablePanelGroup>
       <TabDragLayer />
+      <CompareDialog />
     </div>
   )
 }

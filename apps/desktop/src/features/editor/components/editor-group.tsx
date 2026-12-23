@@ -64,7 +64,7 @@ export const EditorGroup = ({ groupId }: EditorGroupProps) => {
           </div>
         </div>
       ) : null}
-      {activeTab ? <DiskChangeBar key={activeTab.id} groupId={groupId} tabId={activeTab.id} /> : null}
+      {activeTab ? <DiskChangeBar key={`disk ${activeTab.id}`} groupId={groupId} tabId={activeTab.id} /> : null}
       {activeTab?.kind === 'diff' ? (
         <DiffEditor key={activeTab.id} groupId={groupId} tab={activeTab} />
       ) : activeTab ? (

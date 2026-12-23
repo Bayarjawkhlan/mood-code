@@ -1,6 +1,6 @@
 import { ChangeSet, Text } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
-import { lineChanges, mergeChanges } from './merge'
+import { lineChanges, lineHunks, mergeChanges } from './merge'
 
 const doc = (text: string) => Text.of(text.split('\n'))
 
@@ -53,6 +53,16 @@ describe('lineChanges', () => {
       const text = after.join('\n')
       expect(applied(before.join('\n'), text)).toBe(text)
     }
+  })
+})
+
+describe('lineHunks', () => {
+  it('gives no change without a line in it', () => {
+    const [before, after] = ['b\nb\nc\na', 'c\na\n'].map((text) => text.split('\n'))
+    expect(lineHunks(before ?? [], after ?? [])).toEqual([
+      { fromA: 0, toA: 2, fromB: 0, toB: 0 },
+      { fromA: 4, toA: 4, fromB: 2, toB: 3 }
+    ])
   })
 })
 

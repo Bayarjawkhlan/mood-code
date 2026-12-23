@@ -1,6 +1,10 @@
+pub mod conflicts;
 mod credits;
+pub mod discard;
+pub mod history;
 pub mod ignored_files;
 pub mod issues;
+pub mod lines;
 pub mod pull_requests;
 pub mod snapshots;
 pub mod source_control;
@@ -846,30 +850,9 @@ pub async fn git_discard(
     root: String,
     paths: Vec<String>,
     probe: State<'_, GitProbe>,
-) -> AppResult<()> {
+) -> AppResult<Vec<discard::Discarded>> {
     probe.require().await?;
-    check_paths(&paths)?;
-    if paths.is_empty() {
-        return Ok(());
-    }
-    let mut args = vec!["ls-files", "--others", "--exclude-standard", "-z", "--"];
-    args.extend(paths.iter().map(String::as_str));
-    let untracked = run(&root, &args).await?;
-    let untracked: Vec<&str> = untracked
-        .split('\0')
-        .filter(|path| !path.is_empty())
-        .collect();
-    for path in &untracked {
-        tokio::fs::remove_file(Path::new(&root).join(path)).await?;
-    }
-    let tracked: Vec<String> = paths
-        .into_iter()
-        .filter(|path| !untracked.contains(&path.as_str()))
-        .collect();
-    if tracked.is_empty() {
-        return Ok(());
-    }
-    run_on_paths(&root, &["restore", "--worktree"], &tracked).await
+    discard::discard(&root, paths).await
 }
 
 pub fn text_version(bytes: &[u8]) -> AppResult<TextFile> {

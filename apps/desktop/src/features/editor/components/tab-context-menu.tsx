@@ -1,6 +1,8 @@
 import { Trans } from '@lingui/react/macro'
 import type { ReactNode } from 'react'
 import { ContextMenu, ContextMenuContent, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu'
+import { openHistory } from '@/features/git-editor/history'
+import { useGitEditor } from '@/features/git-editor/store'
 import { CommandMenuItem } from '@/features/shortcuts/components/command-menu-item'
 import { useEditor } from '../store'
 import { isPinned, isPreview } from '../tabs'
@@ -29,6 +31,10 @@ export const TabContextMenu = ({ groupId, tab, children }: TabContextMenuProps) 
     (state) => state.groups.find((group) => group.id === groupId)?.tabs.filter((item) => !isPinned(item)).length ?? 0
   )
   const keepTab = useEditor((state) => state.keepTab)
+
+  const isBlamed = useGitEditor((state) => state.blamed.has(tab.path))
+  const setBlamed = useGitEditor((state) => state.setBlamed)
+  const setComparing = useGitEditor((state) => state.setComparing)
 
   const ref = { groupId, tabId: tab.id }
   return (
@@ -71,6 +77,18 @@ export const TabContextMenu = ({ groupId, tab, children }: TabContextMenuProps) 
         <CommandMenuItem command='editor.revealInFinder' onSelect={() => revealTab(tab)}>
           <Trans>Reveal in Finder</Trans>
         </CommandMenuItem>
+        <ContextMenuSeparator />
+        <CommandMenuItem command='editor.fileHistory' onSelect={() => void openHistory(tab.path, null)}>
+          <Trans>File History</Trans>
+        </CommandMenuItem>
+        <CommandMenuItem command='editor.compareWith' onSelect={() => setComparing(tab.path)}>
+          <Trans>Compare With…</Trans>
+        </CommandMenuItem>
+        {tab.kind === 'file' ? (
+          <CommandMenuItem command='editor.toggleBlame' onSelect={() => setBlamed(tab.path, !isBlamed)}>
+            {isBlamed ? <Trans>Hide Blame</Trans> : <Trans>Blame File</Trans>}
+          </CommandMenuItem>
+        ) : null}
         <ContextMenuSeparator />
         <CommandMenuItem command='editor.splitLeft' onSelect={() => splitTab(ref, 'left')}>
           <Trans>Split Left</Trans>

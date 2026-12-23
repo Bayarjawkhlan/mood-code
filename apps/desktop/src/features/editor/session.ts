@@ -11,7 +11,7 @@ import type { Draft, Position } from './buffers'
 import { LARGE_TEXT, MAX_CLOSED_TABS, MAX_EDITOR_GROUPS, MAX_RECENT_FILES } from './constants'
 import { newGroupId, useEditor } from './store'
 import { tidied } from './tabs'
-import type { ClosedTab, EditorTab } from './types'
+import type { ClosedTab, DiffSide, DiffVersus, EditorTab } from './types'
 
 const WRITE_DELAY_MS = 1000
 
@@ -30,6 +30,18 @@ type Session = {
   indents: Record<string, string>
 }
 
+const parseSide = (raw: unknown): DiffSide | null => {
+  if (!isRecord(raw) || typeof raw.rev !== 'string' || typeof raw.label !== 'string') return null
+  return { rev: raw.rev, label: raw.label, name: stringOr(raw.name, null) }
+}
+
+const parseVersus = (raw: unknown): DiffVersus | null => {
+  if (!isRecord(raw) || typeof raw.root !== 'string') return null
+  const [original, modified] = [parseSide(raw.original), parseSide(raw.modified)]
+  // A side that cannot be read must not become the file on disk, which can be edited.
+  return original && (modified || raw.modified === null) ? { root: raw.root, original, modified } : null
+}
+
 const parseTab = (raw: unknown): EditorTab | null => {
   if (!isRecord(raw) || typeof raw.path !== 'string' || typeof raw.id !== 'string') return null
   const { id, path } = raw
@@ -37,6 +49,8 @@ const parseTab = (raw: unknown): EditorTab | null => {
   const marks = { ...(raw.isPreview === true && { isPreview: true }), ...(raw.isPinned === true && { isPinned: true }) }
   if (raw.kind === 'file') return { kind: 'file', id: path, path, name, ...marks }
   if (raw.kind !== 'diff' || typeof raw.root !== 'string' || typeof raw.relativePath !== 'string') return null
+  const versus = raw.versus === undefined ? null : parseVersus(raw.versus)
+  if (raw.versus !== undefined && !versus) return null
   return {
     kind: 'diff',
     id,
@@ -47,6 +61,7 @@ const parseTab = (raw: unknown): EditorTab | null => {
     mode: oneOf(raw.mode, ['split', 'inline'], 'split'),
     hideWhitespace: raw.hideWhitespace === true,
     ...(typeof raw.originalPath === 'string' && { originalPath: raw.originalPath }),
+    ...(versus && { versus }),
     ...marks
   }
 }
@@ -343,7 +358,7 @@ export const restoreEditor = async () => {
   for (const draft of drafts) {
     kept.add(draft.id)
     // Unsaved text whose tab is not in the session comes back as a plain file.
-    const id = open.has(draft.id) ? draft.id : draft.id.replace(/^\w+:(?=\/[^/])/, '')
+    const id = open.has(draft.id) ? draft.id : draft.id.replace(/^\w+(?: [^\n]*?)?:(?=\/[^/])/, '')
     if (!open.has(id)) useEditor.getState().openFile(id)
     open.add(id)
     restoreDraft(id, toDraft(draft))

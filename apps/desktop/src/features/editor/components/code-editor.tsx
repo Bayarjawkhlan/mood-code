@@ -6,6 +6,7 @@ import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { isRemotePath } from '@/features/environments/mirror'
 import { UnreadableFile } from '@/features/files/text'
+import { ConflictBar } from '@/features/git-editor/components/conflict-bar'
 import { LanguageServerNotice } from '@/features/language-server/components/language-server-notice'
 import { Breadcrumbs } from '@/features/navigation/components/breadcrumbs'
 import { useSettings } from '@/features/settings/store'
@@ -114,6 +115,7 @@ export const CodeEditor = ({ groupId, path }: CodeEditorProps) => {
 
   return (
     <>
+      <ConflictBar path={path} />
       {hasBreadcrumbs ? <Breadcrumbs key={path} groupId={groupId} path={path} /> : null}
       {large ? <LargeFileNotice cutFrom={large.cutFrom} /> : <LanguageServerNotice path={path} />}
       <div className='relative min-h-0 flex-1 select-text'>

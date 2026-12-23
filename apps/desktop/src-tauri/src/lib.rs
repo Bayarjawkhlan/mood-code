@@ -74,6 +74,7 @@ pub fn run() {
         .manage(hub::Hub::default())
         .manage(appearance::fonts::Fonts::default())
         .manage(git::source_control::GitProbe::default())
+        .manage(git::history::GitReads::default())
         .manage(automation::limit_resume::LimitResumes::default())
         .manage(app::updates::Updates::default())
         .manage(app::window::IdeBounds::default())
@@ -204,6 +205,15 @@ pub fn run() {
             git::git_discard,
             git::git_file_versions,
             git::git_generated_files,
+            git::lines::git_file_base,
+            git::lines::git_stage_text,
+            git::history::git_blame,
+            git::history::git_history,
+            git::history::git_commit_message,
+            git::history::git_file_then,
+            git::history::git_read_cancel,
+            git::conflicts::git_conflicts,
+            git::discard::git_discard_undo,
             git::git_commit,
             git::git_push,
             git::git_generate_commit_message,

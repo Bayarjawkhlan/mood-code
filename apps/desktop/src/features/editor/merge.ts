@@ -6,7 +6,7 @@ import { changeBetween } from './changes'
 type Change = { from: number; to: number; insert: string }
 
 // Line numbers from 0: lines [fromA, toA) of the old text became lines [fromB, toB) of the new one.
-type Hunk = { fromA: number; toA: number; fromB: number; toB: number }
+export type Hunk = { fromA: number; toA: number; fromB: number; toB: number }
 
 const DIFF_TIMEOUT_MS = 200
 const SURROGATES = 0xd800
@@ -28,7 +28,7 @@ const asCharacters = (all: ReadonlyArray<ReadonlyArray<string>>): Array<string> 
   return ids.size > MAX_DISTINCT_LINES ? null : encoded
 }
 
-const lineHunks = (before: ReadonlyArray<string>, after: ReadonlyArray<string>): Array<Hunk> => {
+export const lineHunks = (before: ReadonlyArray<string>, after: ReadonlyArray<string>): Array<Hunk> => {
   const shorter = Math.min(before.length, after.length)
   let start = 0
   while (start < shorter && before[start] === after[start]) start++
@@ -39,12 +39,15 @@ const lineHunks = (before: ReadonlyArray<string>, after: ReadonlyArray<string>):
   if (whole.fromA === whole.toA || whole.fromB === whole.toB) return [whole]
   const [a, b] = asCharacters([before.slice(start, whole.toA), after.slice(start, whole.toB)]) ?? []
   if (a === undefined || b === undefined) return [whole]
-  return diff(a, b, { scanLimit: 10_000, timeout: DIFF_TIMEOUT_MS }).map((change) => ({
-    fromA: change.fromA + start,
-    toA: change.toA + start,
-    fromB: change.fromB + start,
-    toB: change.toB + start
-  }))
+  // The package answers with changes of nothing now and then.
+  return diff(a, b, { scanLimit: 10_000, timeout: DIFF_TIMEOUT_MS })
+    .filter(({ fromA, toA, fromB, toB }) => fromA < toA || fromB < toB)
+    .map((change) => ({
+      fromA: change.fromA + start,
+      toA: change.toA + start,
+      fromB: change.fromB + start,
+      toB: change.toB + start
+    }))
 }
 
 const lineStart = (doc: Text, index: number) => (index < doc.lines ? doc.line(index + 1).from : doc.length)

@@ -361,11 +361,12 @@ export const trashItems = async (paths: Array<string>) => {
   } catch (error) {
     const reason = errorText(error)
     toast.error(t`Could not move to the Trash: ${reason}`)
-    return
+    return false
   }
   useEditor.getState().removeTabs(tabsUnder(paths))
   files.forget(paths)
   await files.refreshLoaded()
+  return true
 }
 
 export const openToSide = (item: TreeItem) => {

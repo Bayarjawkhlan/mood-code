@@ -11,6 +11,7 @@ import { parseGoTo, rankedFiles, rankedNames } from '@/features/navigation/go-to
 import { useProjectSymbols } from '@/features/navigation/project-symbols'
 import type { ProjectSymbol } from '@/features/navigation/project-symbols'
 // These register commands and follow the cursor; nothing else imports them.
+import '@/features/git-editor/commands'
 import '@/features/navigation/places'
 import '@/features/navigation/places-list'
 import { SymbolIcon } from '@/features/symbols/components/symbol-icon'

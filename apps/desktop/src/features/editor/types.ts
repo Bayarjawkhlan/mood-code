@@ -7,6 +7,12 @@ type TabMarks = {
 
 type FileTab = TabMarks & { kind: 'file'; id: string; path: string; name: string }
 
+// A file in a commit, a branch or a tag. `name` is relative to the repository's top folder, null where it has no such file.
+export type DiffSide = { rev: string; name: string | null; label: string }
+
+// `modified` is null for the file as it is now, which can be edited.
+export type DiffVersus = { root: string; original: DiffSide; modified: DiffSide | null }
+
 // `mode` and `hideWhitespace` start from Settings → Editor when the tab opens, then belong to the tab.
 export type DiffTab = TabMarks & {
   kind: 'diff'
@@ -19,6 +25,8 @@ export type DiffTab = TabMarks & {
   hideWhitespace: boolean
   // Compares against this file instead of git's version: an agent's conflict copy from another environment.
   originalPath?: string
+  // Another version from Git instead of the last commit.
+  versus?: DiffVersus
 }
 
 export type EditorTab = FileTab | DiffTab

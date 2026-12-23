@@ -13,6 +13,7 @@ import { keys } from '@/features/shortcuts/utils'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ActiveLocation } from '@/features/workspace/types'
+import type { WorkspaceChoice } from '@/features/worktrees/types'
 import { ipc } from '@/lib/ipc'
 import type { ProjectCheck } from '@/lib/ipc'
 import { CHECKED_FILES, coverageOf, errorsToKeep } from './coverage'
@@ -215,16 +216,25 @@ export const relativeName = (root: string, path: string) => (isInside(root, path
 export const openProblem = (path: string, { line, column, length }: Problem, isPreview: boolean) =>
   revealInFile(path, { line, column, length }, { isPreview })
 
-export const fixWithAgent = ({ root, project }: ActiveLocation, files: ReadonlyArray<ProblemFile>) => {
+// A new thread with the message written, for the person to read and send. Outside a worktree the thread goes where
+// new threads go, unless `mainFolder` says that only the project folder has what the message is about.
+export const writeToAgent = (
+  { root, project }: ActiveLocation,
+  prompt: string,
+  mainFolder: WorkspaceChoice | null = null
+) => {
   const worktree = useWorkspace.getState().threads.find((thread) => thread.worktree?.path === root)?.worktree
   useNewThread
     .getState()
     .open(
       project?.id ?? NO_PROJECT,
-      buildFixPrompt(root, files),
-      worktree?.path ? { kind: 'existing', worktree: { ...worktree, path: worktree.path } } : null
+      prompt,
+      worktree?.path ? { kind: 'existing', worktree: { ...worktree, path: worktree.path } } : mainFolder
     )
 }
+
+export const fixWithAgent = (location: ActiveLocation, files: ReadonlyArray<ProblemFile>) =>
+  writeToAgent(location, buildFixPrompt(location.root, files))
 
 registerCommands([
   {

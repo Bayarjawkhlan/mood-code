@@ -96,6 +96,20 @@ Chromium runtimes. One Tauri app cuts that memory.
   double-click on the file or its tab, or ⌘R ↩ keeps it. A **pinned tab** (⌘R P) stays left, and ⌘W, Close Others, Close
   Saved and Close All leave it open. A reopened tab comes back at its place and cursor. The breadcrumbs, the lines that stay
   and preview tabs can each be turned off in Settings → Editor.
+- **Git where the code is** (spec `desktop/0091`): bars beside the line numbers show what differs from the last
+  commit, also in unsaved text. A click, or ⌥F5 and ⇧⌥F5, goes through the changes and shows the lines from before
+  with Revert and Stage. In a diff and in the editor, ⌘R S stages or unstages and ⌘R D puts back the change under the
+  cursor or only the selected lines. Everything discarded has an Undo until the window closes; when those lines
+  changed since, it says so, touches nothing and offers the old text to copy. The current line ends with who last
+  changed it and when; pointing at it or ⌘R C shows the commit, and ⌘R B shows blame for the whole file. ⌘R H lists
+  the commits of the file, or of the selected lines, in the Git tab, and ⌘R V compares with a branch, a commit or
+  another file. Marks and blame can each be turned off in Settings → Editor. Files in a Git filter such as LFS, links,
+  submodules and text that is not UTF-8 say why their lines cannot be staged.
+- **Conflicts** (spec `desktop/0091`): both sides are coloured, with a button that keeps each side by its branch name,
+  and Keep both (⌘R 1, 2 and 3; ⌘R N goes to the next one, also in the next file). The Git tab lists the files that
+  are left and counts what is open. A file that one side deleted or moved can be kept or deleted. One with a marker
+  left in it is not marked as solved. Let the agent fix it writes a message for a new thread in the same folder, which
+  the person reads and sends.
 - **Places in terminal output**: `path:line:col`, `path(line,col)` and Python's `File "path", line n` open in the
   editor with a click when the file exists. A link only ever opens a file.
 - **Active project**: the folder of the last focused split's thread (its worktree, or the project folder), or the one

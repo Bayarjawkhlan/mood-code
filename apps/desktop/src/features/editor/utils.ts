@@ -8,7 +8,7 @@ import { msg, t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { isRemotePath } from '@/features/environments/mirror'
 import { refuseOnRemote } from '@/features/environments/utils'
-import { isInside } from '@/features/files/paths'
+import { baseName, isInside } from '@/features/files/paths'
 import { revealInFinder } from '@/features/files/utils'
 import { closePeekAround } from '@/features/navigation/peek'
 import { useSettings } from '@/features/settings/store'
@@ -50,12 +50,21 @@ const displayPath = (path: string) => {
 
 export const tabLabel = (tab: EditorTab) => {
   const { name } = tab
-  return tab.kind === 'diff' ? t`${name} (diff)` : name
+  if (tab.kind === 'file') return name
+  const { versus, originalPath } = tab
+  const other = versus ? (versus.modified ?? versus.original).label : originalPath && baseName(originalPath)
+  return other ? t`${name} (${other})` : t`${name} (diff)`
 }
 
 export const tabTooltip = (tab: EditorTab) => {
   const path = displayPath(tab.path)
-  return tab.kind === 'diff' ? t`${path} (changes since HEAD)` : path
+  if (tab.kind === 'file') return path
+  if (tab.versus?.modified) {
+    const { label } = tab.versus.modified
+    return t`${path} (changes in ${label})`
+  }
+  const other = tab.versus?.original.label ?? (tab.originalPath && displayPath(tab.originalPath))
+  return other ? t`${path} (compared with ${other})` : t`${path} (changes since HEAD)`
 }
 
 const selectedIn = (state: EditorState) =>

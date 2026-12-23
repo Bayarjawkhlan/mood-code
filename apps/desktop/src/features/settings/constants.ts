@@ -896,6 +896,18 @@ export const SETTINGS_SECTIONS = [
         field: 'ideSidebarSide',
         title: msg`IDE window sidebar`,
         description: msg`The side of the editor the sidebar with Files, Search and the other tabs is on when an IDE window opens. Move IDE sidebar to the other side switches it in an open window.`
+      },
+      {
+        field: 'editorChangeMarks',
+        title: msg`Change marks`,
+        description: msg`Bars beside the lines that differ from the last commit. A click shows the lines from before, to put them back or stage the change.`,
+        keywords: msg`git gutter diff hunk stage revert`
+      },
+      {
+        field: 'editorBlame',
+        title: msg`Commit of the current line`,
+        description: msg`Who last changed the line the cursor is on, and when, at the end of the line. Point at it to see the commit.`,
+        keywords: msg`git blame author annotate`
       }
     ],
     component: 'editor',

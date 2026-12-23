@@ -199,9 +199,9 @@ const RowPart = ({ item, view, forms, sameHeight, grows, isBesideTitle, actions 
       )
     case 'agent':
       return (
-        <RowText isBesideTitle={isBesideTitle} icon={<AgentLogo agent={view.agent} className='size-3' />}>
+        <WholeOrIcon isBesideTitle={isBesideTitle} icon={<AgentLogo agent={view.agent} className='size-3' />}>
           {forms.agent === 'model' ? <ModelName agent={view.agent} choice={view.choice} /> : null}
-        </RowText>
+        </WholeOrIcon>
       )
     case 'computer':
       return (
@@ -237,6 +237,19 @@ const RowText = ({ isBesideTitle, icon, className, children }: RowTextProps) => 
   >
     {icon}
     {children ? <span className={cn('truncate', className)}>{children}</span> : null}
+  </span>
+)
+
+// A name without room for all of it wraps to a second line, which is cut off, and leaves the icon alone.
+const WholeOrIcon = ({ isBesideTitle, icon, children }: Omit<RowTextProps, 'className'>) => (
+  <span
+    className={cn(
+      'pointer-events-none flex h-4 min-w-3 flex-wrap content-start gap-x-1.5 overflow-hidden text-[11px] leading-4 text-muted-foreground',
+      isBesideTitle && 'max-w-2/5'
+    )}
+  >
+    <span className='flex h-4 items-center'>{icon}</span>
+    {children ? <span className='whitespace-nowrap'>{children}</span> : null}
   </span>
 )
 

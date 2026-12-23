@@ -112,6 +112,17 @@ export const RowBoardEditor = ({ layout, onChange }: RowBoardEditorProps) => {
     return () => window.removeEventListener('keydown', handleEscape, true)
   }, [isCarrying])
 
+  // WebKit gives a clicked button no focus, so a press elsewhere has to end the carrying itself.
+  const handlePressElsewhere = useEffectEvent((event: PointerEvent) => {
+    if (!(event.target instanceof Node && chipAt(current)?.contains(event.target))) drop()
+  })
+
+  useEffect(() => {
+    if (!isCarrying) return
+    window.addEventListener('pointerdown', handlePressElsewhere, true)
+    return () => window.removeEventListener('pointerdown', handlePressElsewhere, true)
+  }, [isCarrying])
+
   const hide = (at: BoardSpot) => {
     const slot = slotOf(layout, at)
     if (slot === undefined || !isLine(at.row)) return
@@ -194,6 +205,11 @@ export const RowBoardEditor = ({ layout, onChange }: RowBoardEditorProps) => {
     })
   }
 
+  const handleChipFocus = (at: BoardSpot) => {
+    if (carried && !sameSpot(current, at)) drop()
+    setSpot(at)
+  }
+
   const handleBlur = (event: React.FocusEvent<HTMLDivElement>) => {
     // A carried item is dropped where it is when the focus leaves the board, not when a move re-made its chip.
     if (!carried || refocus.current || event.currentTarget.contains(event.relatedTarget)) return
@@ -240,7 +256,7 @@ export const RowBoardEditor = ({ layout, onChange }: RowBoardEditorProps) => {
                     isDragged={isDragged}
                     hasMark={isTarget && isLine(row) && !isDragged && drag?.to?.index === seen}
                     isMenuOpen={sameSpot(menu, at)}
-                    onFocus={() => setSpot(at)}
+                    onFocus={() => handleChipFocus(at)}
                     onKeyDown={(event) => handleKeyDown(event, at)}
                     onPointerDown={(event) => handleDragStart(event, at)}
                     onMenu={(open) => setMenu(open ? at : null)}

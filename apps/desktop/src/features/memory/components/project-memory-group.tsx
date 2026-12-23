@@ -7,6 +7,7 @@ import { useProviders } from '@/features/models/store'
 import { SettingsRowFrame } from '@/features/settings/components/settings-card'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
+import { localProjects } from '@/features/workspace/utils'
 import { timeAgo, useDateFormat } from '@/lib/dates'
 import { BrainIcon } from 'lucide-react'
 import { useMemory } from '../store'
@@ -87,7 +88,11 @@ type SharedDescriptionProps = { project: Project; isShared: boolean }
 const SharedDescription = ({ project, isShared }: SharedDescriptionProps) => {
   const inside = useClosedInside(project.path)
   const names = inside.join(', ')
-  const isAnyPrivate = useMemory((state) => state.privateProjects.length > 0)
+  const privateIds = useMemory((state) => state.privateProjects)
+  const offIds = useMemory((state) => state.disabledProjects)
+  const isAnyPrivate = useWorkspace((state) =>
+    localProjects(state.projects).some(({ id }) => privateIds.includes(id) && !offIds.includes(id))
+  )
   const hasOpenCode = useProviders((state) =>
     state.instances.some(({ kind, enabled }) => kind === 'opencode' && enabled)
   )

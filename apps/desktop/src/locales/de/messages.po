@@ -1798,7 +1798,7 @@ msgstr "Der Ordner von {name} fehlt, deshalb arbeitet der Bot ohne Soul, Gedäch
 msgid "{name}’s memory"
 msgstr "Gedächtnis von {name}"
 
-#: src/features/memory/components/project-memory-group.tsx:153
+#: src/features/memory/components/project-memory-group.tsx:158
 #: src/features/memory/use-note-name.ts:24
 msgid "{name}’s soul"
 msgstr "Soul von {name}"
@@ -4029,7 +4029,7 @@ msgstr "Agenten bei der Arbeit, jeder in seinem eigenen Thread und Worktree."
 msgid "Agents can use simulators"
 msgstr "Agenten dürfen Simulatoren nutzen"
 
-#: src/features/memory/components/project-memory-group.tsx:97
+#: src/features/memory/components/project-memory-group.tsx:102
 msgid "Agents in your other projects see what this project is, find its notes and may ask a question about it. When this is off, Mood Code’s memory and questions leave this project out. An agent with full access can still read its files on this Mac."
 msgstr "Agenten in deinen anderen Projekten sehen, was dieses Projekt ist, finden seine Notizen und dürfen eine Frage dazu stellen. Ist das aus, lassen Gedächtnis und Fragen von Mood Code dieses Projekt aus. Ein Agent mit vollem Zugriff kann seine Dateien auf diesem Mac trotzdem lesen."
 
@@ -13487,7 +13487,7 @@ msgstr "Termin-Vorbereiter"
 #: src/features/bots/components/export-bot-dialog.tsx:210
 #: src/features/bots/components/review-bot-dialog.tsx:83
 #: src/features/memory/components/memory-header.tsx:27
-#: src/features/memory/components/project-memory-group.tsx:35
+#: src/features/memory/components/project-memory-group.tsx:36
 #: src/features/settings/constants.ts:642
 #: src/features/shell/constants.ts:68
 #: src/features/sidebar/constants.ts:145
@@ -13513,7 +13513,7 @@ msgstr "Gedächtnisgraph, {noteCount} Notizen und {lineCount} Linien. Pfeiltaste
 msgid "Memory is off"
 msgstr "Gedächtnis ist aus"
 
-#: src/features/memory/components/project-memory-group.tsx:44
+#: src/features/memory/components/project-memory-group.tsx:45
 msgid "Memory is off for every project in Settings → Memory."
 msgstr "Das Gedächtnis ist für alle Projekte unter Einstellungen → Gedächtnis ausgeschaltet."
 
@@ -16227,7 +16227,7 @@ msgstr "„{title}“ kannst nur du mergen, Welle {wave} wartet also auf dich."
 #: src/features/jobs/utils.ts:331
 #: src/features/jobs/utils.ts:365
 #: src/features/jobs/utils.ts:786
-#: src/features/memory/components/project-memory-group.tsx:194
+#: src/features/memory/components/project-memory-group.tsx:199
 #: src/features/orchestration/components/sub-thread-dock.tsx:185
 #: src/features/orchestration/components/thread-handoff-card.tsx:49
 #: src/features/orchestration/components/thread-question-card.tsx:24
@@ -16706,11 +16706,11 @@ msgstr "Weitere Schriften"
 msgid "Other projects"
 msgstr "Andere Projekte"
 
-#: src/features/memory/components/project-memory-group.tsx:58
+#: src/features/memory/components/project-memory-group.tsx:59
 msgid "Other projects can read it"
 msgstr "Andere Projekte dürfen es lesen"
 
-#: src/features/memory/components/project-memory-group.tsx:110
+#: src/features/memory/components/project-memory-group.tsx:115
 msgid "Other projects cannot ask about this one now, because its folder or its Git history also holds a project they cannot read: {names}."
 msgstr "Andere Projekte können zu diesem gerade nichts fragen, weil in seinem Ordner oder seinem Git-Verlauf auch ein Projekt liegt, das sie nicht lesen dürfen: {names}."
 
@@ -17470,7 +17470,7 @@ msgstr "Projekt für diese Sitzung"
 msgid "Project name"
 msgstr "Projektname"
 
-#: src/features/memory/components/project-memory-group.tsx:72
+#: src/features/memory/components/project-memory-group.tsx:73
 msgid "Project notes"
 msgstr "Projektnotizen"
 
@@ -20451,7 +20451,7 @@ msgstr "In der Auswahl anzeigen"
 msgid "Show its job"
 msgstr "Job anzeigen"
 
-#: src/features/memory/components/project-memory-group.tsx:77
+#: src/features/memory/components/project-memory-group.tsx:78
 msgid "Show its memory"
 msgstr "Gedächtnis anzeigen"
 
@@ -23610,7 +23610,7 @@ msgstr "Threads"
 msgid "Threads and projects"
 msgstr "Threads und Projekte"
 
-#: src/features/memory/components/project-memory-group.tsx:43
+#: src/features/memory/components/project-memory-group.tsx:44
 msgid "Threads here get the memory labels and tools, and the curator may save notes about this project."
 msgstr "Threads hier erhalten die Gedächtnis-Labels und -Werkzeuge, und der Kurator darf Notizen zu diesem Projekt speichern."
 
@@ -24399,12 +24399,12 @@ msgstr "aktualisiert {age} · jede Minute"
 msgid "Updated {name}’s soul: {label}"
 msgstr "Soul von {name} aktualisiert: {label}"
 
-#: src/features/memory/components/project-memory-group.tsx:173
+#: src/features/memory/components/project-memory-group.tsx:178
 #: src/features/memory/utils.ts:500
 msgid "Updated {when}"
 msgstr "Aktualisiert {when}"
 
-#: src/features/memory/components/project-memory-group.tsx:160
+#: src/features/memory/components/project-memory-group.tsx:165
 msgid "Updated {when} by <0>{title}</0>"
 msgstr "Aktualisiert {when} von <0>{title}</0>"
 
@@ -24559,7 +24559,7 @@ msgstr "GPU nutzen"
 msgid "Use lowercase letters, digits and hyphens."
 msgstr "Verwende Kleinbuchstaben, Ziffern und Bindestriche."
 
-#: src/features/memory/components/project-memory-group.tsx:40
+#: src/features/memory/components/project-memory-group.tsx:41
 msgid "Use memory in this project"
 msgstr "Gedächtnis in diesem Projekt verwenden"
 
@@ -25087,7 +25087,7 @@ msgstr "Was der Prüfbefehl ausgegeben hat"
 msgid "What the check or the review finds goes back to the agent, at most twice each. Then the job needs you."
 msgstr "Was Prüfung oder Review finden, geht zurück an den Agenten, jeweils höchstens zweimal. Danach braucht der Job dich."
 
-#: src/features/memory/components/project-memory-group.tsx:73
+#: src/features/memory/components/project-memory-group.tsx:74
 msgid "What the memory vault keeps about this project."
 msgstr "Was der Gedächtnis-Vault über dieses Projekt enthält."
 
@@ -25119,7 +25119,7 @@ msgstr "Was dieser Computer Mood Code und den Werkzeugen, die es startet, erlaub
 msgid "What this computer lets Mood Code use, and where to grant the rest."
 msgstr "Was dieser Computer Mood Code nutzen lässt und wo du den Rest erlaubst."
 
-#: src/features/memory/components/project-memory-group.tsx:178
+#: src/features/memory/components/project-memory-group.tsx:183
 msgid "What this project is, for somebody who does not have it open. It is written on its own after the first finished thread, and agents keep it up to date."
 msgstr "Was dieses Projekt ist, für alle, die es nicht offen haben. Der Soul entsteht von selbst nach dem ersten fertigen Thread, und Agenten halten ihn aktuell."
 
@@ -25421,7 +25421,7 @@ msgstr "Welches Ergebnis"
 msgid "While the agent works, Enter"
 msgstr "Enter, während der Agent arbeitet"
 
-#: src/features/memory/components/project-memory-group.tsx:105
+#: src/features/memory/components/project-memory-group.tsx:110
 msgid "While this is off for any project, OpenCode threads save nothing to memory."
 msgstr "Solange das für irgendein Projekt aus ist, speichern OpenCode-Threads nichts im Gedächtnis."
 
@@ -25755,11 +25755,11 @@ msgid "Write each variable as NAME=value. This line is not: {0}"
 msgstr "Schreibe jede Variable als NAME=Wert. Diese Zeile ist es nicht: {0}"
 
 #: src/features/memory/components/memory-sidebar.tsx:160
-#: src/features/memory/components/project-memory-group.tsx:190
+#: src/features/memory/components/project-memory-group.tsx:195
 msgid "Write it"
 msgstr "Schreiben"
 
-#: src/features/memory/components/project-memory-group.tsx:190
+#: src/features/memory/components/project-memory-group.tsx:195
 msgid "Write it again"
 msgstr "Neu schreiben"
 
@@ -25824,7 +25824,7 @@ msgstr "Nachricht wird geschrieben…"
 msgid "Writing the soul…"
 msgstr "Soul wird geschrieben…"
 
-#: src/features/memory/components/project-memory-group.tsx:190
+#: src/features/memory/components/project-memory-group.tsx:195
 msgid "Writing…"
 msgstr "Wird geschrieben…"
 

@@ -36,9 +36,6 @@ yaml_serde = "0.10.7"
 toml = "1.2.3"
 globset = "0.4.22"
 rusqlite = { version = "0.43.0", features = ["bundled"] }
-grep-searcher = "0.1.18"
-grep-regex = "0.1.15"
-grep-matcher = "0.1.10"
 croner = "5.0.1"
 chrono = { version = "0.4.45", default-features = false, features = ["clock", "std"] }
 regex = "1.13.2"
@@ -65,6 +62,7 @@ httparse = "1.10.1"
 subtle = "2.6.1"
 semver = "1"
 similar = { version = "3.3.0", default-features = false, features = ["std"] }
+fancy-regex = "0.20.2"
 
 [profile.dev]
 debug = "line-tables-only"

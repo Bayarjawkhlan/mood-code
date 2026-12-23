@@ -118,6 +118,7 @@ const StartQuestion = ({ job, warnings, onClose }: StartProps) => {
   const { title } = job
   const canStart = canStartAnyway(warnings)
   const asker = warnings.find((warning) => warning.kind === 'asker')
+  const isTheirs = asker !== undefined || warnings.some((warning) => warning.kind === 'textBy')
   const name = asker?.name ?? ''
 
   const handleStart = () => {
@@ -134,7 +135,7 @@ const StartQuestion = ({ job, warnings, onClose }: StartProps) => {
     <Frame
       title={
         canStart ? (
-          asker && warnings.length === 1 ? (
+          isTheirs && warnings.length === 1 ? (
             <Trans>Start “{title}”?</Trans>
           ) : (
             <Trans>Start “{title}” anyway?</Trans>
@@ -149,14 +150,20 @@ const StartQuestion = ({ job, warnings, onClose }: StartProps) => {
       actions={
         <>
           <Cancel />
-          {canStart && asker ? (
+          {canStart && isTheirs ? (
             <Button variant='outline' onClick={handleStartAsMine}>
               <Trans>Start as my own</Trans>
             </Button>
           ) : null}
           {canStart ? (
             <Button autoFocus onClick={handleStart}>
-              {asker ? <Trans>Start for {name}</Trans> : <Trans>Start anyway</Trans>}
+              {asker ? (
+                <Trans>Start for {name}</Trans>
+              ) : isTheirs && warnings.length === 1 ? (
+                <Trans>Start as it is</Trans>
+              ) : (
+                <Trans>Start anyway</Trans>
+              )}
             </Button>
           ) : null}
         </>

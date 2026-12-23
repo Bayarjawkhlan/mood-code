@@ -291,6 +291,10 @@ export const notAloneLabel = (why: NotAlone) => {
   switch (why.kind) {
     case 'asker':
       return t`Someone else asked for it`
+    case 'textBy': {
+      const { name } = why
+      return t`Its text is by ${name}`
+    }
     case 'heldBack':
       return t`You took its merge back`
     case 'bringsOthers':
@@ -453,6 +457,10 @@ export const warningLabel = (warning: StartWarning) => {
       if (!isLimited)
         return t`${name} asked for this job. Started for them, its agent may use at most “${level}”. As your own job it gets your access.`
       return t`${name} asked for this job. Started for them, its agent may use at most “${level}” and reads only this project. As your own job it gets your access.`
+    }
+    case 'textBy': {
+      const { name } = warning
+      return t`The text of this job is by ${name}. Started as it is, only you can merge it. As your own job it follows your merge rules.`
     }
     case 'noProject':
       return t`Its project was removed. Give the job another one first.`

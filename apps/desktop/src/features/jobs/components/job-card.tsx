@@ -200,7 +200,7 @@ const useNotAlone = (job: Job, view: JobView) => {
   if (mode === 'ask' || view.reason?.kind !== 'handedIn' || job.work === null) return null
   const why = whyNotAlone(job, { mode, command, recipe })
   // The line about the results says these two already.
-  return why === null || why.kind === 'notChecked' || why.kind === 'notReviewed' ? null : notAloneLabel(why)
+  return why?.kind === 'notChecked' || why?.kind === 'notReviewed' ? null : why
 }
 
 // What a card says besides where the job stands: who made it, what was checked, and what may clash.
@@ -216,10 +216,13 @@ export const JobNotes = ({ job, view, isInRow }: JobItemProps & { isInRow?: bool
   const maker = source?.kind === 'agent' && view.column === 'pending' && !isInRow ? source.title : null
   const hasChangedCheck = view.group !== 'finished' && (change?.inputs.length ?? 0) > 0
   const overlap = isInRow ? undefined : overlaps?.[0]
-  const alone = useNotAlone(job, view)
+  const why = useNotAlone(job, view)
+  const alone = why && notAloneLabel(why)
+  const writer = view.group === 'finished' || asker !== null || why?.kind === 'textBy' ? null : job.textBy
   if (
     !isHandedIn &&
     asker === null &&
+    writer === null &&
     maker === null &&
     !hasChangedCheck &&
     !overlap &&
@@ -262,6 +265,9 @@ export const JobNotes = ({ job, view, isInRow }: JobItemProps & { isInRow?: bool
       ) : null}
       {asker === null ? null : (
         <span className={cn('text-fg2', !isInRow && 'wrap-anywhere')}>{t`Asked for by ${asker}`}</span>
+      )}
+      {writer === null ? null : (
+        <span className={cn('text-fg2', !isInRow && 'wrap-anywhere')}>{t`Text by ${writer}`}</span>
       )}
       {maker === null ? null : (
         <span className='line-clamp-2 wrap-anywhere'>{t`Added by the agent of “${maker}”`}</span>

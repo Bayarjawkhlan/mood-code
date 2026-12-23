@@ -447,6 +447,7 @@ export type IssueQuery = {
 }
 type IssueComment = { author: string | null; body: string; createdAt: string; url: string }
 export type IssueDetail = {
+  isOwn: boolean
   number: number
   title: string
   state: IssueState

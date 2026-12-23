@@ -17,6 +17,7 @@ export type LandRules = {
 
 export type NotAlone =
   | { kind: 'asker' }
+  | { kind: 'textBy'; name: string }
   | { kind: 'heldBack' }
   | { kind: 'bringsOthers' }
   | { kind: 'folder' }
@@ -25,7 +26,10 @@ export type NotAlone =
   | { kind: 'inputsChanged' }
   | { kind: 'risk'; found: ReadonlyArray<JobRisk> }
 
-type Judged = Pick<Job, 'request' | 'isHeldBack' | 'bringsOthers' | 'work' | 'change' | 'check' | 'review' | 'risk'>
+type Judged = Pick<
+  Job,
+  'request' | 'textBy' | 'isHeldBack' | 'bringsOthers' | 'work' | 'change' | 'check' | 'review' | 'risk'
+>
 
 const hasPassedCheck = (job: Judged, { recipe, command }: LandRules) =>
   hasStage(recipe, 'check') && command !== null && currentCheck(job, command, 0)?.outcome === 'passed'
@@ -38,6 +42,7 @@ const hasPassedReview = (job: Judged, { recipe }: LandRules) => {
 // Why a rule leaves it to the owner; null when it may land by itself.
 export const whyNotAlone = (job: Judged, rules: LandRules): NotAlone | null => {
   if (outsiderOf(job) !== null) return { kind: 'asker' }
+  if (job.textBy !== null) return { kind: 'textBy', name: job.textBy }
   if (job.isHeldBack) return { kind: 'heldBack' }
   if (job.bringsOthers) return { kind: 'bringsOthers' }
   const { change } = job

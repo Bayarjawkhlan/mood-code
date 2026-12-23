@@ -463,6 +463,7 @@ const parseDraft = (raw: Json, known: Known): JobDraft => {
     limits: parseLimits(raw.limits),
     source: parseSource(raw.source),
     request: parseAsker(raw.request),
+    textBy: stringOr(raw.textBy, null),
     touches: textsOf(raw.touches).slice(0, MAX_TOUCHES)
   }
 }

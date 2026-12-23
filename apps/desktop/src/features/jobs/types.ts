@@ -295,6 +295,8 @@ export type Job = {
   source: JobSource | null
   // Who else asked for it, and how much their request may use. Null is the owner.
   request: PromptRequest | null
+  // Who wrote its text when that was not the owner, for example an issue's author. An edit does not change it.
+  textBy: string | null
   // The files the owner let the check run on, for a job someone else asked for.
   checkYes: { tree: string | null; at: number } | null
   timeline: Array<JobEvent>
@@ -406,6 +408,7 @@ export type JobDraft = Pick<
   | 'limits'
   | 'source'
   | 'request'
+  | 'textBy'
   | 'touches'
 >
 

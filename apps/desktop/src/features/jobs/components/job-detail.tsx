@@ -222,7 +222,13 @@ const HandInPart = ({ job }: { job: Job }) => {
                 label={t`Make a job of ${title}`}
                 onClick={() =>
                   addJobs([
-                    { ...emptyDraft(job.projectId ?? undefined), title, quote: followUpOf, request: job.request }
+                    {
+                      ...emptyDraft(job.projectId ?? undefined),
+                      title,
+                      quote: followUpOf,
+                      request: job.request,
+                      textBy: job.textBy
+                    }
                   ])
                 }
               >
@@ -346,7 +352,13 @@ const TouchesPart = ({ job: { touches } }: { job: Job }) => {
 
 const AskerLine = ({ job, isAsking }: { job: Job; isAsking: boolean }) => {
   const request = outsiderOf(job)
-  if (!request) return null
+  const { textBy } = job
+  if (!request)
+    return textBy === null ? null : (
+      <p className='text-[12.5px] wrap-anywhere text-fg2 select-text'>
+        <Trans>The text of this job is by {textBy}, so only you can merge it.</Trans>
+      </p>
+    )
   const name = askerName(request)
   const level = accessLabel(request.access)
   return (

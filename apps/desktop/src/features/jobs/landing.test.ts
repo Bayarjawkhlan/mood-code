@@ -499,6 +499,7 @@ describe('merging by a rule', () => {
       const jobs = [
         job('cheat'),
         { ...job('asked'), request: aRequest({ access: 'autoEdits' }) },
+        { ...job('issue'), textBy: 'mallory' },
         { ...job('quick'), recipe: 'quick' }
       ]
       await start(mode, jobs, 80)

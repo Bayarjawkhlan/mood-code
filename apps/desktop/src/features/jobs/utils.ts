@@ -86,6 +86,7 @@ export const emptyDraft = (projectId: ProjectId | null = defaultProjectId()): Jo
   limits: DEFAULT_JOB_LIMITS,
   source: null,
   request: null,
+  textBy: null,
   touches: []
 })
 
@@ -196,6 +197,7 @@ const draftOfJob = (job: Job): JobDraft => ({
   limits: job.limits,
   source: job.source,
   request: job.request,
+  textBy: job.textBy,
   touches: job.touches
 })
 
@@ -242,6 +244,7 @@ export const saveJobEditor = (): Job | null => {
     ...draft,
     // It may have changed while the editor was open, and nobody edits it there.
     request: current.request,
+    textBy: current.textBy,
     wave,
     startError: isMoved ? null : current.startError
   }))
@@ -311,11 +314,12 @@ export const makeJobOfThread = (threadId: string) => {
   })
 }
 
-const draftOfIssue = ({ number, url, title, body }: IssueDetail, projectId: ProjectId): JobDraft => ({
+const draftOfIssue = ({ number, url, title, body, author, isOwn }: IssueDetail, projectId: ProjectId): JobDraft => ({
   ...emptyDraft(projectId),
   title,
   quote: { label: `GitHub issue #${number}`, url, text: body },
-  source: { kind: 'issue', number, url }
+  source: { kind: 'issue', number, url },
+  textBy: isOwn ? null : (author ?? t`someone else`)
 })
 
 export const makeJobOfIssue = (issue: IssueDetail, projectId: ProjectId) =>

@@ -604,7 +604,7 @@ export const allowCheck = (jobId: string) => {
 
 // By the owner's hand only, who has just read who asked. From here on it is their own job with their own access.
 export const startAsMine = (jobId: string) => {
-  change(jobId, (job) => (job.threadId === null ? { ...job, request: null } : job))
+  change(jobId, (job) => (job.threadId === null ? { ...job, request: null, textBy: null } : job))
   return startJob(jobId)
 }
 

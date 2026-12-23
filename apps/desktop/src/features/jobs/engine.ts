@@ -861,6 +861,7 @@ export const nextSteps = (world: JobsWorld, board: Board = boardOf(world)): Next
 
 export type StartWarning =
   | { kind: 'asker'; name: string; access: Access; isLimited: boolean }
+  | { kind: 'textBy'; name: string }
   | Extract<
       JobReason,
       {
@@ -875,6 +876,7 @@ export const startWarnings = (job: Job, world: JobsWorld, board: Board = boardOf
   const request = job.threadId === null ? outsiderOf(job) : null
   if (request)
     warnings.push({ kind: 'asker', name: askerName(request), access: request.access, isLimited: needsYesToCheck(job) })
+  else if (job.threadId === null && job.textBy !== null) warnings.push({ kind: 'textBy', name: job.textBy })
   if (job.phase.kind === 'queued' || job.phase.kind === 'pending') {
     const blockers = blockersOf(job, world.jobs, board.views)
     if (blockers.length > 0) warnings.push(blockedReason(job, blockers))

@@ -629,7 +629,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   - **Landing**, per project, on a bar above the board: ask before merging (default), collect finished jobs on a landing
     branch (`<prefix>landing/<date>`) that the user merges as one, or merge by itself what is low risk. A rule lands only
     a commit that passed the check and the review, never a job someone else asked for or one that changed what its check
-    depends on. Low risk is decided by fixed rules (size, deletions, dependencies, CI, sign-in, secrets, agent rules and
+    depends on. A job whose text someone else wrote (an issue by another person, or one a bot or an automation added)
+    also waits, and the card says whose text it is. "Start as my own" ends that; an edit does not. Low risk is decided by fixed rules (size, deletions, dependencies, CI, sign-in, secrets, agent rules and
     more), and the card names the one that held a job back. Landing branches and merges stay on this Mac.
   - **Merging**: the dialog says how far the branch is behind and whether it conflicts. Mood Code merges the target into
     the job's branch, checks that result again and then moves the target. It leaves a checkout with changes alone and

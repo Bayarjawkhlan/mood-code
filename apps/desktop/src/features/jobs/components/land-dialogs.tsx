@@ -153,13 +153,19 @@ const Foreign = ({ count, job }: { count: number; job: Job }) =>
   ) : null
 
 const whyAsIs = (job: Job): NotAlone => {
-  const why = whyNotAlone({ ...job, request: null, isHeldBack: false, bringsOthers: false }, landRulesOf(job))
+  const why = whyNotAlone(
+    { ...job, request: null, textBy: null, isHeldBack: false, bringsOthers: false },
+    landRulesOf(job)
+  )
   return why === null || why.kind === 'risk' || why.kind === 'inputsChanged' ? { kind: 'notChecked' } : why
 }
 
 // A recipe without a check or a review asks for none, and the list still says that there was none.
 const unproven = (job: Job) => {
-  const why = whyNotAlone({ ...job, request: null, isHeldBack: false, bringsOthers: false }, landRulesOf(job))
+  const why = whyNotAlone(
+    { ...job, request: null, textBy: null, isHeldBack: false, bringsOthers: false },
+    landRulesOf(job)
+  )
   return why === null || why.kind === 'risk' || why.kind === 'inputsChanged' ? null : notAloneLabel(why)
 }
 
@@ -175,7 +181,7 @@ const MergeJob = ({ jobId, onClose }: { jobId: string; onClose: () => void }) =>
   const view = useMergeView(() => lookAtMerge(jobId, target), jobId)
 
   if (!job) return null
-  const { title, change } = job
+  const { title, change, textBy } = job
   const isAsIs = landsAsIs(job)
   const asker = outsiderName(job)
   const problem = view && 'problem' in view ? view.problem : null
@@ -258,6 +264,11 @@ const MergeJob = ({ jobId, onClose }: { jobId: string; onClose: () => void }) =>
         </p>
       ) : (
         <Weak job={job} />
+      )}
+      {asker !== null || textBy === null ? null : (
+        <p>
+          <Trans>The text of this job is by {textBy}. Read the change before you merge it.</Trans>
+        </p>
       )}
       {asker === null ? null : (
         <p>

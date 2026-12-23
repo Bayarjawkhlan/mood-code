@@ -1,7 +1,7 @@
-import { isFromOutside, worksFor } from '@/features/bots/caps'
+import { askerName, isFromOutside, worksFor } from '@/features/bots/caps'
 import { onJobTool } from '@/features/orchestration/utils'
 import { useWorkspace } from '@/features/workspace/store'
-import type { Thread } from '@/features/workspace/types'
+import type { Thread, WorksFor } from '@/features/workspace/types'
 import type { JobToolName, ThreadToolReply } from '@/lib/ipc'
 import { isAskedBy, touchedBy } from './asker'
 import { takePlan } from './breakdown'
@@ -147,6 +147,12 @@ const madeIn = new Map<string, { turn: string; count: number }>()
 
 const turnOf = (root: Thread) => root.items.findLast((item) => item.kind === 'user')?.id ?? ''
 
+// What a bot or an automation puts on the board can repeat what it read in an issue or a message.
+const writerOf = (root: Thread, asked: WorksFor) => {
+  if (asked.request && isFromOutside(asked)) return askerName(asked.request)
+  return root.bot || root.schedule ? root.title : (jobOfThread(root.id)?.textBy ?? null)
+}
+
 const create = (caller: Thread, args: Args): ThreadToolReply => {
   const projectId = projectIdOf(caller)
   if (projectId === null) return refusal(NO_PROJECT)
@@ -186,6 +192,7 @@ const create = (caller: Thread, args: Args): ThreadToolReply => {
       limits: DEFAULT_JOB_LIMITS,
       source: { kind: 'agent', threadId: caller.id, title: caller.title },
       request: asked.request ?? null,
+      textBy: writerOf(root, asked),
       touches: told.files
     }
   ])

@@ -8,7 +8,7 @@ import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { isRemotePath } from '@/features/environments/mirror'
 import { readFileAt, writeFileAt } from '@/features/environments/utils'
-import { joinPath, movedPath } from '@/features/files/paths'
+import { baseName, joinPath, movedPath } from '@/features/files/paths'
 import { PLAIN_FORMAT, textOf } from '@/features/files/text'
 import { formatDocument } from '@/features/formatter/utils'
 import { completionFeatures } from '@/features/language-server/completion-extension'
@@ -690,6 +690,7 @@ const settleIfDecided = (docId: string, file: OnDisk, doc: Text) => {
 
 const baseExtensions = (path: string, isReadOnly: boolean, fontSize: number, wrap: boolean): Extension => [
   viewExtensions(fontSize, wrap),
+  EditorView.contentAttributes.of({ 'aria-label': baseName(path) }),
   indentCompartment.of(indentExtension(useStatus.getState().indents[path] ?? indentOf(path, path, Text.empty))),
   trackView(path),
   trackMoves(path),

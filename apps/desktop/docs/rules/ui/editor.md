@@ -31,7 +31,18 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
 - The editor panel is not rendered while no tab is open (`useLayout().editorOpen === 'auto'`). Opening a file or
   closing the last tab resets it to `'auto'`; the top-bar toggle and `⌥⌘B` set `'shown'` or `'hidden'`. Its width in
   pixels lives in `useLayout().editorWidth`.
-- `saveDoc` is the only way to save. It compares with the disk, formats when format on save is on, then writes.
+- `saveDoc` is the only way to save. It compares with the disk, formats when format on save is on, tidies (`tidy.ts`),
+  then writes. Auto save (`auto-save.ts`) goes through it as `'typing'`, which only writes, or `'left'`, which also
+  formats and tidies; neither writes while `diskChanges` has an entry for the file.
+- Indentation comes from the user's choice in the bottom line, then `.editorconfig`, then the file, then the setting
+  (`resolveIndent` in `indentation.ts`). `.editorconfig` is read in Rust (`workspace/editor_config.rs`) when a file opens
+  and again when one changes. `paste.ts` moves pasted lines to where they belong in one step with the paste.
+- The bottom line (`editor-status-bar.tsx`) reads `useStatus` (`status.ts`), a store of its own because the cursor moves
+  with every key. Encodings other than UTF-8 and UTF-16 open for reading only.
+- A text over `LARGE_TEXT` or with a line over `LONG_LINE` is in `useStatus().large`: no grammar, no language server, no
+  wrapping. Over 50 MB Rust sends only the first part, for reading.
+- An Enter in a new input checks `isComposing` and key code 229: WebKit marks the Enter of an input method only by the
+  code.
 - Formatting goes through `formatDocument` (`features/formatter/utils.ts`), which sends the formatter settings with
   every call. Rust (`formatter/`) picks the formatter: a project's own Prettier or Biome, then the first enabled
   custom formatter, then the language plugin's formatter (`features/plugins/`, spec `desktop/0057`). Only the bundled Prettier runs in the web view.
@@ -49,7 +60,9 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
 - Tabs, cursors, scroll, folds and unsaved text survive a restart (`session.ts`, Rust `workspace/editor_state.rs`): at
   most a second after a key the text is in the window's own folder in the data folder, never in the project. A draft goes
   when its text is saved or thrown away. Anything that changes a document must end in `refreshDirty`, which is what
-  writes the draft. Closing a window asks only when `askBeforeClosing` is on or a text was too big to keep.
+  writes the draft. A text over
+  2 MB is written less often, by its size. Closing a window asks only when `askBeforeClosing` is on or a text was too
+  big to keep.
 - Closing the last copy of a dirty tab asks Save, Don't save or Cancel in an in-app dialog. `window.confirm`, `alert`
   and `prompt` return at once in WKWebView, so the app never uses them.
 - When a file changes on disk (`fs-changed` event, window focus) `syncWithDisk` in `buffers.ts` reads it. A clean buffer

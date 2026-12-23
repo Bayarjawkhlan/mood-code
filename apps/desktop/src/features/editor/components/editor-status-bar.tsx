@@ -73,8 +73,8 @@ const CursorPart = ({ groupId, path }: PartProps) => {
   const [target, setTarget] = useState('')
 
   const handleKeyDown = (event: KeyboardEvent) => {
-    // The Enter that ends a composition belongs to the input method.
-    if (event.key !== 'Enter' || event.nativeEvent.isComposing) return
+    // The Enter that ends a composition belongs to the input method. WebKit marks it only by its key code.
+    if (event.key !== 'Enter' || event.nativeEvent.isComposing || event.keyCode === 229) return
     // The text takes the focus below and would get this Enter as a new line.
     event.preventDefault()
     const [, line, column] = /^\s*(\d+)\s*(?:[:,.\s]\s*(\d+))?\s*$/.exec(target.normalize('NFKC')) ?? []

@@ -62,13 +62,21 @@ Chromium runtimes. One Tauri app cuts that memory.
   project. It opens from the first panel toggle in the right sidebar's header, ⌃⌘E (the active project), the
   View menu or the palette; opening it again for the same project brings that window forward, another project gets
   its own. While a project's IDE window is open, a file opened from a thread (a path link or a file card's Open)
-  opens in that window, which comes forward, instead of the main window's right sidebar. Closing it asks about unsaved files and never closes the main window; quitting closes all. Its size and
+  opens in that window, which comes forward, instead of the main window's right sidebar. Closing it keeps
+  unsaved files for the next time (a setting asks instead) and never closes the main window; quitting closes all. Its size and
   place are remembered. Settings and keybindings changed in either window apply in both, and Settings always open in
   the main window, which alone saves the app state; a file saved in one window reloads in the other when its buffer
   is clean. Its sidebar opens on the side set in Settings → Editor (left by default); ⌃⌘B, the View menu or the
   palette moves it to the other side in that window. ⌘W with the editor focused closes the active tab, then the
-  empty editor group, and once no tab is left the window itself (asking about unsaved files as any close does); a
+  empty editor group, and once no tab is left the window itself; a
   focused terminal keeps ⌘W for Kill terminal (spec `desktop/0065`).
+- **Code editor**: open files, cursors, folds and unsaved text come back after a quit or a crash. When an agent or
+  another app changes a file with unsaved edits, a bar says who and offers Compare, Merge both, Take theirs and Keep
+  mine; a save never replaces a change you have not seen. A file keeps its encoding, line endings and permissions, and
+  the bottom line shows and changes the cursor's line, indentation, line endings, encoding and language; other
+  encodings open for reading with Reopen as…. Indentation, line endings, trailing spaces, the last line break and the
+  ruler follow `.editorconfig`. Auto save (off, after a moment, on leaving the file) never formats while you type.
+  Files up to 50 MB open, without colours above 2 MB; of larger ones the first part shows, for reading.
 - **Active project**: the folder of the last focused split's thread (its worktree, or the project folder), or the one
   picked at the top of the right sidebar. A pick there pins it ("Pinned here") until the Git button of a thread, or a
   pick of the active thread's entry, makes it follow the active thread again (spec `desktop/0075`). It drives ⌘B

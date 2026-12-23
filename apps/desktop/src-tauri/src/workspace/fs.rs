@@ -769,6 +769,27 @@ mod tests {
     }
 
     #[test]
+    fn a_file_too_large_to_open_whole_shows_its_start() {
+        let dir = TempDir::new("large");
+        let line = "a line of a log\n";
+        dir.write(
+            "a.log",
+            &line.repeat(MAX_EDITOR_BYTES as usize / line.len() + 1),
+        );
+        dir.write(
+            "b.log",
+            &line.repeat(MAX_FILE_BYTES as usize / line.len() + 1),
+        );
+        let read = |name: &str| read_for_editor(&dir.0.join(name), None).unwrap();
+        let FileRead::Start { file, size } = read("a.log") else {
+            panic!("not the start");
+        };
+        assert!(size > MAX_EDITOR_BYTES);
+        assert_eq!(file.text.len() as u64, START_BYTES);
+        assert!(matches!(read("b.log"), FileRead::Text { .. }));
+    }
+
+    #[test]
     fn is_hidden_matches_only_os_junk_and_dot_git() {
         for name in [".git", ".DS_Store", "Thumbs.db"] {
             assert!(is_hidden(OsStr::new(name)), "{name}");

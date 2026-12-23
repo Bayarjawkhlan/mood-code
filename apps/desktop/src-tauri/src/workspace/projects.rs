@@ -349,7 +349,7 @@ fn project_icons_dir(app: &AppHandle, project_id: &str) -> AppResult<PathBuf> {
     Ok(data_dir(app)?.join(PROJECT_ICONS_DIR))
 }
 
-fn scratch_root(app: &AppHandle, thread_id: &str) -> AppResult<PathBuf> {
+pub(crate) fn scratch_root(app: &AppHandle, thread_id: &str) -> AppResult<PathBuf> {
     if !is_store_id(thread_id) {
         return Err(AppError::msg("Invalid thread id for a scratch folder."));
     }

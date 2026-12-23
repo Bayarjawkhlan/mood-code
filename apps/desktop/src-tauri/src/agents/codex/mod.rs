@@ -521,6 +521,65 @@ fn tail_text(tail: &Mutex<VecDeque<String>>) -> String {
         .to_string()
 }
 
+// Everything besides reading files in the read-only sandbox: these can act outside it.
+const READ_ONLY_OFF: [(&str, bool); 9] = [
+    ("features.multi_agent", false),
+    ("features.apps", false),
+    ("features.plugins", false),
+    ("features.browser_use", false),
+    ("features.computer_use", false),
+    ("features.code_mode_host", false),
+    ("features.hooks", false),
+    ("features.view_image", false),
+    ("features.goals", false),
+];
+
+// MCP servers run outside the sandbox, so every server of the user's own config is switched off for this thread.
+fn read_only_config(tools: Option<Value>, user_config: &str) -> AppResult<Value> {
+    let user: toml::Table = user_config.parse().map_err(|error| {
+        AppError::msg(format!(
+            "Could not read Codex's config.toml, so a read-only thread cannot start: {error}"
+        ))
+    })?;
+    let mut config = serde_json::Map::new();
+    let mut servers = serde_json::Map::new();
+    for name in user
+        .get("mcp_servers")
+        .and_then(toml::Value::as_table)
+        .into_iter()
+        .flat_map(toml::Table::keys)
+    {
+        servers.insert(name.clone(), json!({ "enabled": false }));
+    }
+    for (key, value) in tools
+        .as_ref()
+        .and_then(Value::as_object)
+        .into_iter()
+        .flatten()
+    {
+        match key.strip_prefix("mcp_servers.") {
+            Some(name) => servers.insert(name.to_string(), value.clone()),
+            None => config.insert(key.clone(), value.clone()),
+        };
+    }
+    config.insert("mcp_servers".into(), Value::Object(servers));
+    for (feature, on) in READ_ONLY_OFF {
+        config.insert(feature.into(), json!(on));
+    }
+    config.insert("web_search".into(), json!("disabled"));
+    Ok(Value::Object(config))
+}
+
+pub fn lock_down(account: &AccountRef, tools: Option<Value>) -> AppResult<Value> {
+    let path = account.config_root()?.join("config.toml");
+    let user_config = match std::fs::read_to_string(&path) {
+        Ok(text) => text,
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => String::new(),
+        Err(error) => return Err(error.into()),
+    };
+    read_only_config(tools, &user_config)
+}
+
 fn sandbox_mode(access: Access) -> &'static str {
     match access {
         Access::Supervised => "read-only",
@@ -529,8 +588,10 @@ fn sandbox_mode(access: Access) -> &'static str {
     }
 }
 
-fn approval_policy(access: Access) -> &'static str {
-    match access {
+// Nobody answers a read-only thread, and `never` makes Codex refuse what the sandbox blocks instead of asking.
+fn approval_policy(options: &SessionOptions) -> &'static str {
+    match options.access {
+        _ if options.read_only => "never",
         Access::Supervised => "untrusted",
         Access::AutoEdits | Access::Auto => "on-request",
         Access::Full => "never",
@@ -554,7 +615,7 @@ fn thread_params(cwd: &str, options: &SessionOptions) -> Value {
     json!({
         "cwd": cwd,
         "model": options.model,
-        "approvalPolicy": approval_policy(options.access),
+        "approvalPolicy": approval_policy(options),
         "sandbox": sandbox_mode(options.access),
     })
 }
@@ -609,7 +670,7 @@ pub fn turn_params(
         "model": options.model,
         "effort": options.effort,
         "serviceTierForTurn": if options.fast { FAST_TIER } else { "default" },
-        "approvalPolicy": approval_policy(options.access),
+        "approvalPolicy": approval_policy(options),
         "sandboxPolicy": sandbox_policy(options),
     })
 }
@@ -784,6 +845,36 @@ mod tests {
     use super::*;
 
     #[test]
+    fn a_read_only_thread_never_leaves_the_sandbox_and_keeps_only_its_own_tool() {
+        let options = SessionOptions {
+            access: Access::Full,
+            ..SessionOptions::default()
+        }
+        .locked();
+        let thread = thread_params("/tmp/x", &options);
+        assert_eq!(thread["sandbox"], "read-only");
+        assert_eq!(thread["approvalPolicy"], "never");
+        let turn = turn_params("t", "m", "hi", &[], &options);
+        assert_eq!(turn["sandboxPolicy"], json!({ "type": "readOnly" }));
+        assert_eq!(turn["approvalPolicy"], "never");
+
+        let user = "[mcp_servers.files]\ncommand = \"files\"\n[mcp_servers.\"a.b\"]\nurl = \"https://x\"\n";
+        let own = json!({ "mcp_servers.mood-code": { "command": "mood" } });
+        let config = read_only_config(Some(own), user).unwrap();
+        assert_eq!(
+            config["mcp_servers"],
+            json!({
+                "files": { "enabled": false },
+                "a.b": { "enabled": false },
+                "mood-code": { "command": "mood" },
+            })
+        );
+        assert_eq!(config["features.hooks"], false);
+        assert_eq!(config["features.multi_agent"], false);
+        assert!(read_only_config(None, "not = = toml").is_err());
+    }
+
+    #[test]
     fn turn_params_carry_the_client_message_id_and_images() {
         let options = SessionOptions {
             model: Some("gpt-6-luna".into()),
@@ -792,6 +883,7 @@ mod tests {
             ultracode: false,
             access: Access::Supervised,
             extra_dirs: Vec::new(),
+            read_only: false,
         };
         let params = turn_params("t1", "m1", "look", &[PathBuf::from("/tmp/a.png")], &options);
         assert_eq!(

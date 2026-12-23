@@ -9,6 +9,7 @@ mod error;
 mod formatter;
 mod git;
 mod hub;
+mod jobs;
 mod lsp;
 pub mod memory;
 mod orchestration;
@@ -35,6 +36,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(jobs::check::JobChecks::default())
         .manage(agents::RunsState::default())
         .manage(agents::SessionHost::new(providers.clone()))
         .manage(providers.clone())
@@ -331,6 +333,11 @@ pub fn run() {
             automation::events::automation_rules,
             automation::events::automation_test_event,
             automation::check::automation_check,
+            jobs::check::job_check_run,
+            jobs::check::job_check_stop,
+            jobs::suggest::job_check_suggest,
+            jobs::changes::job_changes,
+            jobs::changes::job_write_diff,
             automation::allow::automation_rule_offers,
             automation::allow::automation_allow_always,
             automation::allow::automation_rule_remove,
@@ -456,6 +463,7 @@ pub fn run() {
                 use tauri::Manager;
                 app.state::<agents::SessionHost>().kill_servers_now();
                 app.state::<lsp::LanguageServers>().kill_all_now();
+                app.state::<jobs::check::JobChecks>().kill_all_now();
                 app::window::save_ide_bounds(app);
                 app.state::<remote::Remote>().shutdown();
                 environments::shutdown(app);

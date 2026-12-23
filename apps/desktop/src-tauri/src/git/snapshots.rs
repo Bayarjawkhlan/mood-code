@@ -300,6 +300,29 @@ impl Repo {
     }
 }
 
+pub(crate) struct WholeTree {
+    pub toplevel: PathBuf,
+    pub id: String,
+}
+
+// The folder's repository as it is now, commits or not, as one tree. The user's index is not touched.
+pub(crate) fn whole_tree(folder: &Path) -> AppResult<WholeTree> {
+    let Some(repo) = Repo::open(folder)? else {
+        return Err(AppError::msg(format!(
+            "Git could not read {}",
+            folder.display()
+        )));
+    };
+    let repo = Repo {
+        scope: ".".into(),
+        ..repo
+    };
+    Ok(WholeTree {
+        id: repo.snapshot_tree()?.id,
+        toplevel: repo.toplevel,
+    })
+}
+
 // Git re-reads only entries not older than the index file, so a copy with a fresh mtime would hide a same-size
 // edit made in the index's last second.
 fn copy_index(from: &Path, to: &Path) -> std::io::Result<()> {

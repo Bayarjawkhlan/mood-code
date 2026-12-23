@@ -46,11 +46,19 @@ pub struct Ledger {
     pub standing: Vec<StandingRule>,
     // The working folder and the extra folders: where a remembered file-tool rule applies.
     pub roots: Vec<PathBuf>,
+    pub read_only: bool,
 }
 
+const READ_ONLY_REASON: &str = "This thread is read only. Work with the files you can read.";
+
 impl Ledger {
-    // Every adapter hands its requests in here. False when a standing rule answered, so nobody is asked.
+    // Every adapter hands its requests in here. False when a standing rule or a read-only thread answered, so nobody is
+    // asked.
     pub fn ask(&mut self, request_id: String, pending: PendingApproval) -> bool {
+        if self.read_only {
+            let _ = pending.answer(ApprovalDecision::Deny, Some(READ_ONLY_REASON));
+            return false;
+        }
         if self
             .standing
             .iter()
@@ -143,6 +151,7 @@ impl SharedLedger {
             automation: None,
             standing: Vec::new(),
             roots: Vec::new(),
+            read_only: false,
         })))
     }
 
@@ -188,6 +197,39 @@ mod tests {
         );
         assert!(!state.is_running());
         assert_eq!(state.request_interrupt(), None);
+    }
+
+    #[test]
+    fn a_read_only_session_refuses_everything_and_asks_nobody() {
+        let ledger = SharedLedger::new(None);
+        let mut state = ledger.lock();
+        state.read_only = true;
+        state.standing = vec![StandingRule {
+            id: "r1".into(),
+            created_at: 1,
+            rule: RuleKind::CommandPrefix {
+                tool: "Bash".into(),
+                prefix: "touch".into(),
+            },
+        }];
+        let (stdin, mut sent) = mpsc::unbounded_channel();
+        let asked = state.ask(
+            "a".into(),
+            PendingApproval {
+                facts: claude_facts("Bash", &json!({ "command": "touch x" }), &[]),
+                replies: Replies {
+                    once: "once".into(),
+                    session: "session".into(),
+                    deny: "deny".into(),
+                    reason_at: None,
+                },
+                remember: None,
+                stdin,
+            },
+        );
+        assert!(!asked && state.approvals.is_empty());
+        assert_eq!(sent.try_recv().unwrap(), "deny");
+        assert!(sent.try_recv().is_err());
     }
 
     #[test]

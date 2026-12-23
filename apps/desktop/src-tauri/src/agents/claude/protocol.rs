@@ -62,6 +62,17 @@ pub fn permission_mode(access: Access) -> &'static str {
     }
 }
 
+// With these three tools there is nothing left that can write or run a command, whatever is allowed elsewhere. A file the
+// builder wrote (project settings, hooks, MCP servers) must not reach the session that judges the builder.
+const READ_ONLY_FLAGS: [&str; 6] = [
+    "--tools",
+    "Read,Grep,Glob",
+    "--strict-mcp-config",
+    "--setting-sources",
+    "user",
+    "--disable-slash-commands",
+];
+
 pub fn launch_args(start: &Start, options: &SessionOptions) -> Vec<String> {
     let mut args: Vec<String> = [
         "-p",
@@ -79,6 +90,9 @@ pub fn launch_args(start: &Start, options: &SessionOptions) -> Vec<String> {
     ]
     .map(String::from)
     .to_vec();
+    if options.read_only {
+        args.extend(READ_ONLY_FLAGS.map(String::from));
+    }
     // Only absolute paths reach here (host checks), so none can be read as a flag.
     if !options.extra_dirs.is_empty() {
         args.push("--add-dir".into());
@@ -300,6 +314,33 @@ fn fast_unavailable(reason: &str) -> Option<String> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_read_only_launch_has_no_tool_that_writes_and_no_settings_from_the_project() {
+        let start = Start::New {
+            session_id: "s".into(),
+        };
+        let locked = SessionOptions {
+            access: Access::Full,
+            ultracode: true,
+            extra_dirs: vec!["/work/tree".into()],
+            ..SessionOptions::default()
+        }
+        .locked();
+        let args = launch_args(&start, &locked);
+        let after = |flag: &str| {
+            let at = args.iter().position(|arg| arg == flag).unwrap();
+            args[at + 1].clone()
+        };
+        assert_eq!(after("--tools"), "Read,Grep,Glob");
+        assert_eq!(after("--setting-sources"), "user");
+        assert_eq!(after("--permission-mode"), "default");
+        assert_eq!(after("--add-dir"), "/work/tree");
+        assert!(args.iter().any(|arg| arg == "--strict-mcp-config"));
+        assert!(!locked.ultracode);
+        let normal = launch_args(&start, &options());
+        assert!(!normal.iter().any(|arg| arg == "--tools"));
+    }
+
     fn options() -> SessionOptions {
         SessionOptions {
             model: Some("haiku".into()),
@@ -308,6 +349,7 @@ mod tests {
             ultracode: true,
             access: Access::Supervised,
             extra_dirs: vec!["/tmp/a b".into()],
+            read_only: false,
         }
     }
 

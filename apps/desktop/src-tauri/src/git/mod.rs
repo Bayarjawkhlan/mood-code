@@ -102,10 +102,10 @@ pub struct GitStatus {
 #[derive(Serialize, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct FileStat {
-    path: String,
+    pub(crate) path: String,
     // None for binary files.
-    added: Option<u64>,
-    removed: Option<u64>,
+    pub(crate) added: Option<u64>,
+    pub(crate) removed: Option<u64>,
 }
 
 #[derive(Serialize)]
@@ -399,7 +399,7 @@ fn parse_count(text: &str) -> Option<u64> {
     text.parse().ok()
 }
 
-fn parse_numstat(text: &str) -> Vec<FileStat> {
+pub(crate) fn parse_numstat(text: &str) -> Vec<FileStat> {
     let mut stats = Vec::new();
     let mut tokens = text.split('\0');
     while let Some(token) = tokens.next() {

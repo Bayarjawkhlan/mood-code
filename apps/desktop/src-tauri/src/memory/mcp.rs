@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::graph::Suggestion;
 use super::vault::{ProjectRef, Scope, Vault, is_open_to};
 use crate::error::{AppError, AppResult};
-use crate::orchestration::tools::{self as thread_tools, ThreadLink};
+use crate::orchestration::tools::{self as thread_tools, HelperRole, ThreadLink};
 use crate::simulators::agent::{self, Agent};
 
 pub const FLAG: &str = "--memory-mcp";
@@ -35,6 +35,8 @@ pub struct ServerArgs {
     pub threads: Option<ThreadLink>,
     // A bot's chat also gets the bot tools, which go to the app over the same link.
     pub bot: bool,
+    // A job's reviewer or planner gets its one tool and none of the others.
+    pub helper: Option<HelperRole>,
 }
 
 pub fn launch_args(
@@ -44,6 +46,7 @@ pub fn launch_args(
     simulators: Option<&Path>,
     threads: Option<&ThreadLink>,
     bot: bool,
+    helper: Option<HelperRole>,
 ) -> Vec<String> {
     let mut args = vec![FLAG.to_string()];
     if let Some(vault) = vault {
@@ -73,6 +76,9 @@ pub fn launch_args(
         if bot {
             args.push("--bot-tools".into());
         }
+        if let Some(role) = helper {
+            args.extend(["--helper".into(), role.id().into()]);
+        }
     }
     args
 }
@@ -100,7 +106,11 @@ pub fn parse_args(args: &[String]) -> Option<ServerArgs> {
         .zip(value("--thread-token"))
         .map(|(port, token)| ThreadLink { port, token });
     let bot = threads.is_some() && args.iter().any(|arg| arg == "--bot-tools");
+    let helper = value("--helper")
+        .filter(|_| threads.is_some())
+        .and_then(|id| HelperRole::from_id(&id));
     Some(ServerArgs {
+        helper,
         vault,
         project,
         own_bot,
@@ -117,6 +127,7 @@ pub struct Server {
     simulators: Option<Arc<Agent>>,
     threads: Option<ThreadLink>,
     bot: bool,
+    helper: Option<HelperRole>,
 }
 
 impl Server {
@@ -128,10 +139,14 @@ impl Server {
             simulators: args.simulators.map(|dir| Arc::new(Agent::new(dir))),
             bot: args.bot && args.threads.is_some(),
             threads: args.threads,
+            helper: args.helper,
         }
     }
 
     fn routes_to_app(&self, name: &str) -> bool {
+        if let Some(role) = self.helper {
+            return name == role.tool();
+        }
         thread_tools::TOOLS.contains(&name) || (self.bot && thread_tools::BOT_TOOLS.contains(&name))
     }
 }
@@ -442,6 +457,9 @@ fn call_tool(
 }
 
 fn tools(server: &Server) -> Vec<Value> {
+    if let Some(role) = server.helper {
+        return vec![thread_tools::helper_definition(role)];
+    }
     let mut tools = Vec::new();
     if server.vault.is_some()
         && let Value::Array(memory) = memory_tools()
@@ -475,7 +493,7 @@ fn step(server: &Server, line: &str, today: &str) -> Step {
                 "capabilities": { "tools": { "listChanged": false } },
                 "serverInfo": { "name": SERVER_NAME, "version": env!("CARGO_PKG_VERSION") },
             });
-            if server.threads.is_some() {
+            if server.threads.is_some() && server.helper.is_none() {
                 result["instructions"] = json!(thread_tools::INSTRUCTIONS);
             }
             result
@@ -561,6 +579,7 @@ mod tests {
             simulators: None,
             threads: None,
             bot: false,
+            helper: None,
         }
     }
 
@@ -586,6 +605,7 @@ mod tests {
             simulators: Some(dir.path().to_path_buf()),
             threads: None,
             bot: false,
+            helper: None,
         });
         let names = tool_names(&both);
         assert_eq!(&names[..4], TOOLS);
@@ -633,6 +653,18 @@ mod tests {
             &tool_names(&bot_chat)[thread_tools::TOOLS.len()..],
             thread_tools::BOT_TOOLS
         );
+        for role in [HelperRole::Review, HelperRole::Plan] {
+            let link = ThreadLink {
+                port: 1,
+                token: "t".into(),
+            };
+            let args = launch_args(None, None, None, None, Some(&link), false, Some(role));
+            let helper = Server::new(parse_args(&args).unwrap());
+            assert_eq!(tool_names(&helper), [role.tool()]);
+            for other in ["thread_create", "job_create", "job_hand_in"] {
+                assert!(!helper.routes_to_app(other));
+            }
+        }
         let bot_without_link = Server::new(ServerArgs {
             bot: true,
             ..ServerArgs::default()
@@ -661,6 +693,7 @@ mod tests {
             Some(Path::new("/d")),
             Some(&link),
             true,
+            None,
         );
         assert_eq!(
             parse_args(&args),
@@ -671,6 +704,7 @@ mod tests {
                 simulators: Some("/d".into()),
                 threads: Some(link),
                 bot: true,
+                helper: None,
             })
         );
         assert_eq!(
@@ -680,7 +714,8 @@ mod tests {
                 Some("moss"),
                 None,
                 None,
-                true
+                true,
+                Some(HelperRole::Review)
             )),
             Some(ServerArgs::default())
         );

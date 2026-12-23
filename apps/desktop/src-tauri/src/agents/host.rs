@@ -27,6 +27,7 @@ use crate::automation::rules::StandingRule;
 use crate::bots::{BotRequest, SessionBot, block_hash};
 use crate::error::{AppError, AppResult, blocking};
 use crate::memory::{self, MemoryRequest, SessionMemory, ToolServer};
+use crate::orchestration::tools::HelperRole;
 use crate::providers::Providers;
 use crate::system::activity::tree::{Owner, Root};
 
@@ -184,6 +185,9 @@ pub struct OpenRequest {
     // Set while the thread is a run of this automation, so what its owner always allows applies.
     #[serde(default)]
     pub automation: Option<String>,
+    // The thread reads for a job: no way to write, and one tool to answer with.
+    #[serde(default)]
+    pub helper: Option<HelperRole>,
     // Read from the app's own file when the session opens, never sent by the page.
     #[serde(skip)]
     pub standing: Vec<StandingRule>,
@@ -489,10 +493,15 @@ impl SessionHost {
             retire(&session, &mut state).await;
             state.cwd = request.cwd;
         }
+        if request.options.read_only && !state.options.read_only {
+            retire(&session, &mut state).await;
+            state.options = request.options.clone().locked();
+        }
         let running = session.ledger.lock().is_running();
         apply_options(&mut state, request.options, running).await?;
         {
             let mut ledger = session.ledger.lock();
+            ledger.read_only = state.options.read_only;
             ledger.last_activity = Instant::now();
             ledger.roots = state.roots();
             ledger.automation = request.automation;
@@ -613,6 +622,12 @@ impl SessionHost {
             return Ok(());
         }
         state.live = None;
+        if state.options.read_only && !state.account.provider.can_be_read_only() {
+            return Err(unsupported(
+                state.account.provider,
+                "run a thread that is read only",
+            ));
+        }
         let mut runtime = self.runtime(&state.account).await?;
         match state.account.provider {
             kind @ (claude_kinds!()) => {
@@ -676,7 +691,10 @@ impl SessionHost {
             AgentKind::Codex => {
                 let server = self.codex_server(&runtime).await?;
                 let resume = session.ledger.lock().provider_id.clone();
-                let config = state.tools.as_ref().map(ToolServer::codex_config);
+                let mut config = state.tools.as_ref().map(ToolServer::codex_config);
+                if state.options.read_only {
+                    config = Some(codex::lock_down(&state.account, config)?);
+                }
                 let thread_id = codex::open_thread(
                     &server,
                     &state.cwd,
@@ -1433,6 +1451,11 @@ async fn apply_options(
     options: SessionOptions,
     running: bool,
 ) -> AppResult<()> {
+    let options = if state.options.read_only {
+        options.locked()
+    } else {
+        options
+    };
     if let Some(Live::Claude(process)) = &mut state.live
         && process.is_alive()
         && !running
@@ -1645,6 +1668,17 @@ pub async fn session_open(
     check_options(&request.options)?;
     if let Some(automation) = &request.automation {
         request.standing = app.state::<Automations>().rules(&app, automation)?;
+    }
+    if let Some(role) = request.helper {
+        request.options = request.options.locked();
+        request.bot = None;
+        let link = orchestration
+            .link(&request.session_id)
+            .ok_or_else(|| AppError::msg("Mood Code's own tools did not start"))?;
+        let tools = Some(ToolServer::for_helper(link, role)?);
+        return host
+            .open_with_memory(request, channel_sink(on_event), None, tools, None)
+            .await;
     }
     let memory_state = memory;
     let bot = crate::bots::session_bot(&app, &memory_state, request.bot.as_ref()).await?;
@@ -1953,6 +1987,7 @@ mod tests {
                         threads: false,
                         bot: None,
                         automation: None,
+                        helper: None,
                         standing: Vec::new(),
                     },
                     sink,
@@ -2104,6 +2139,7 @@ mod tests {
                     threads: false,
                     bot: None,
                     automation: None,
+                    helper: None,
                     standing: Vec::new(),
                 },
                 sink,
@@ -2223,6 +2259,7 @@ mod tests {
                     threads: false,
                     bot: None,
                     automation: None,
+                    helper: None,
                     standing: Vec::new(),
                 },
                 sink,
@@ -2281,6 +2318,7 @@ mod tests {
                     threads: false,
                     bot: None,
                     automation: None,
+                    helper: None,
                     standing: Vec::new(),
                 },
                 sink,
@@ -2385,6 +2423,7 @@ mod tests {
                         threads: false,
                         bot: None,
                         automation: None,
+                        helper: None,
                         standing: Vec::new(),
                     },
                     sink,
@@ -2460,6 +2499,7 @@ mod tests {
                     threads: false,
                     bot: None,
                     automation: None,
+                    helper: None,
                     standing: Vec::new(),
                 },
                 fork_sink,
@@ -2550,6 +2590,7 @@ mod tests {
                         threads: false,
                         bot: None,
                         automation: None,
+                        helper: None,
                         standing: Vec::new(),
                     },
                     sink,
@@ -2588,6 +2629,7 @@ mod tests {
                     threads: false,
                     bot: None,
                     automation: None,
+                    helper: None,
                     standing: Vec::new(),
                 },
                 sink,

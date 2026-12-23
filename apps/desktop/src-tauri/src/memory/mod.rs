@@ -17,7 +17,7 @@ use tauri::{AppHandle, State};
 use crate::agents::InstanceRef;
 use crate::error::{AppError, AppResult, blocking};
 use crate::orchestration::ThreadLink;
-use crate::orchestration::tools as thread_tools;
+use crate::orchestration::tools::{self as thread_tools, HelperRole};
 use crate::providers::Providers;
 pub use block::with_block;
 pub use changes::RecentChange;
@@ -120,6 +120,7 @@ pub struct ToolServer {
     threads: Option<ThreadLink>,
     // A bot's chat: the bot tools ride on the thread link.
     bot: bool,
+    helper: Option<HelperRole>,
 }
 
 impl ToolServer {
@@ -138,7 +139,19 @@ impl ToolServer {
             simulators,
             bot: bot && threads.is_some(),
             threads,
+            helper: None,
         }))
+    }
+
+    pub fn for_helper(link: ThreadLink, role: HelperRole) -> AppResult<Self> {
+        Ok(Self {
+            program: server_program()?,
+            memory: None,
+            simulators: None,
+            threads: Some(link),
+            bot: false,
+            helper: Some(role),
+        })
     }
 
     #[cfg(test)]
@@ -153,6 +166,7 @@ impl ToolServer {
             simulators: simulators.map(PathBuf::from),
             threads: None,
             bot: false,
+            helper: None,
         }
     }
 
@@ -170,11 +184,15 @@ impl ToolServer {
             self.simulators.as_deref(),
             self.threads.as_ref().filter(|_| per_session),
             self.bot,
+            self.helper,
         )
     }
 
     // These never stop for approval in the agent's CLI; the rest ask like other tools.
     fn approved(&self) -> Vec<&'static str> {
+        if let Some(role) = self.helper {
+            return vec![role.tool()];
+        }
         let mut tools = Vec::new();
         if self.memory.is_some() {
             tools.extend(mcp::TOOLS);

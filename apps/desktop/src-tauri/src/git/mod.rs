@@ -944,9 +944,11 @@ async fn generated_files(root: &str, paths: &[String]) -> AppResult<Vec<String>>
     .await?;
     let fields: Vec<&str> = text.split('\0').collect();
     Ok(fields
-        .chunks_exact(3)
-        .filter(|field| matches!(field[2], "set" | "true"))
-        .map(|field| field[0].to_string())
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .filter(|[_, _, value]| matches!(*value, "set" | "true"))
+        .map(|[path, ..]| (*path).to_string())
         .collect())
 }
 

@@ -1997,6 +1997,8 @@ export type TraySpec = {
   quit: string
 }
 
+// The files with unsaved text and the folders of busy terminals in one IDE window; a null key asks the windows for them.
+export type InUse = { windowKey: string | null; paths: Array<string> }
 export type StateSync = { source: string; settings: Settings; overrides: KeyOverrides }
 
 export type FontFamily = { family: string; monospace: boolean }
@@ -2664,6 +2666,8 @@ export const ipc = {
   stateSyncSend: (payload: StateSync) => emit('state-sync', payload),
   onStateSync: (handler: (payload: StateSync) => void) =>
     listen<StateSync>('state-sync', (event) => handler(event.payload)),
+  inUseSend: (payload: InUse) => emit('in-use', payload),
+  onInUse: (handler: (payload: InUse) => void) => listen<InUse>('in-use', (event) => handler(event.payload)),
   onWindowCloseRequested: (handler: (event: { preventDefault: () => void }) => void | Promise<void>) =>
     getCurrentWebviewWindow().onCloseRequested(handler),
   windowDestroy: () => getCurrentWebviewWindow().destroy(),

@@ -4,9 +4,10 @@ import { useSettings, useSettingsPage } from '@/features/settings/store'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
 import { settleThread } from '@/features/workspace/utils'
+import { isInUse } from './in-use'
 import { useWorktreeDialog } from './store'
 import { isSettledTarget, settledTargets, threadsOn } from './targets'
-import { cleanUpWorktree, keptReason, localProjectOf } from './utils'
+import { cleanUpWorktree, inUseReason, isProtected, keptReason, localProjectOf } from './utils'
 
 type Settled = ReadonlyMap<string, Thread>
 type Kept = Parameters<typeof keptReason>[0]
@@ -20,7 +21,7 @@ export const removeSettledWorktrees = async (targets: ReadonlyArray<string>) => 
   const removed: Array<string> = []
   const kept = new Map<string, Kept>()
   const failures: Array<string> = []
-  const isReady = (target: string) => isSettledTarget(useWorkspace.getState().threads, target)
+  const isReady = (target: string) => isSettledTarget(useWorkspace.getState().threads, target) && !isProtected(target)
   for (const target of targets) {
     const [owner] = threadsOn(useWorkspace.getState().threads, target)
     const project = owner ? localProjectOf(owner) : null
@@ -56,9 +57,9 @@ const removeOne = async (target: string, owner: Thread) => {
     return
   }
   const result = kept.get(target)
-  if (!result) return
+  if (!result && !isInUse(target)) return
   toast(t`Kept the worktree of ${branch}`, {
-    description: keptReason(result),
+    description: result ? keptReason(result) : inUseReason(),
     action: {
       label: t`Remove…`,
       onClick: () => useWorktreeDialog.getState().open({ kind: 'delete', threadId: owner.id })
@@ -99,11 +100,13 @@ const askAbout = (fresh: Settled) => {
 
 let isSettlingQuietly = false
 
-// A sub-thread that closes by itself leaves its worktree alone, whatever the setting for settled worktrees says.
 export const settleKeepingWorktree = (threadId: string) => {
   isSettlingQuietly = true
   try {
     settleThread(threadId, true)
+    const { threads, placeThread } = useWorkspace.getState()
+    const settledAt = threads.find((thread) => thread.id === threadId)?.settledAt
+    if (settledAt) placeThread(threadId, { autoClosedAt: settledAt })
   } finally {
     isSettlingQuietly = false
   }
@@ -118,15 +121,19 @@ export const watchSettledWorktrees = () => {
     const fresh = new Map([...settled].filter(([target]) => !known.has(target)))
     for (const target of known.keys()) if (!settled.has(target)) toast.dismiss(toastId(target))
     known = settled
-    if (fresh.size === 0 || isSettlingQuietly) return
-    switch (useSettings.getState().worktreeWhenSettled) {
+    if (isSettlingQuietly) return
+    for (const target of fresh.keys()) if (isProtected(target)) fresh.delete(target)
+    if (fresh.size === 0) return
+    const { worktreeWhenSettled, worktreeSettledDays } = useSettings.getState()
+    switch (worktreeWhenSettled) {
       case 'keep':
         return
       case 'ask':
         askAbout(fresh)
         return
       case 'remove':
-        void removeFresh(fresh)
+        // Any other number of days is up to the hourly cleanup.
+        if (worktreeSettledDays === 0) void removeFresh(fresh)
     }
   })
 }

@@ -71,6 +71,7 @@ import { watchUserPlugins } from '@/features/user-plugins/utils'
 import { watchVoiceDownload } from '@/features/voice/utils'
 import { lookUpMissingProjectIcons, useActiveLocation } from '@/features/workspace/utils'
 import { WorktreeDialogs } from '@/features/worktrees/components/worktree-dialogs'
+import { watchInUseElsewhere } from '@/features/worktrees/in-use'
 import { watchSettledWorktrees } from '@/features/worktrees/settled'
 import { watchWorktreeCleanup } from '@/features/worktrees/utils'
 import { saveStateNow, watchSavedPromptsExport } from '@/lib/persist'
@@ -119,6 +120,7 @@ function Page() {
 
   useEffect(() => watchAutoSettle(), [])
 
+  useEffect(() => watchInUseElsewhere(), [])
   useEffect(() => watchWorktreeCleanup(), [])
   useEffect(() => watchSettledWorktrees(), [])
   useEffect(() => watchUpdates(), [])

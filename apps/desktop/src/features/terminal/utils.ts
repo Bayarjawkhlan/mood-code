@@ -81,6 +81,17 @@ const panes = new Map<string, Pane>()
 let focusTarget: string | 'active' | null = null
 let focusBeforeOpen: HTMLElement | null = null
 
+const activityListeners = new Set<() => void>()
+
+const tellActivity = () => {
+  for (const listener of activityListeners) listener()
+}
+
+export const onTerminalActivity = (listener: () => void) => {
+  activityListeners.add(listener)
+  return () => void activityListeners.delete(listener)
+}
+
 const cssVariable = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
 const terminalTheme = (): ITheme => {
@@ -318,6 +329,7 @@ const createPane = (paneId: string, cwd: string | null) => {
   term.attachCustomKeyEventHandler((event) => handleKey(pane, event))
   term.parser.registerOscHandler(133, (data) => {
     handlePromptMark(pane, data)
+    tellActivity()
     return true
   })
   term.parser.registerOscHandler(633, (data) => {
@@ -613,6 +625,7 @@ export const remoteTerminalsConnected = (environmentId: string) => {
 
 const startShell = async (paneId: string, pane: Pane) => {
   pane.started = true
+  tellActivity()
   if (pane.remote) return startRemoteShell(paneId, pane, pane.remote)
   const shell = useSettings.getState().terminalShell ?? null
   const projectRoots = useWorkspace.getState().projects.map((project) => project.path)
@@ -686,6 +699,7 @@ const disposePane = (paneId: string) => {
   panes.delete(paneId)
   pane.disposed = true
   pane.onActivity?.('exited')
+  tellActivity()
   pane.observer?.disconnect()
   pane.host.remove()
   pane.term.dispose()
@@ -872,6 +886,12 @@ export const splitTerminal = (tabId: string, cwd: string | null) => {
 
 // Known only in shells with the OSC 133 integration; others always read as idle.
 const isPaneBusy = (paneId: string) => panes.get(paneId)?.prompt === 'running'
+
+// A shell that never says whether something runs in it counts as busy, so nobody loses what it runs.
+export const busyFolders = () =>
+  [...panes.values()].flatMap(({ cwd, remote, started, prompt }) =>
+    cwd !== null && remote === null && started && (prompt === 'running' || prompt === 'unknown') ? [cwd] : []
+  )
 
 const isTabBusy = (tabId: string) =>
   useTerminals

@@ -26,17 +26,22 @@ Chromium runtimes. One Tauri app cuts that memory.
   closes the focused split, or the thread's tab when it is the only one. Tabs and their order are remembered.
   The **rail** (260px, dragged or set with the arrow keys from 200 to 480px; double-click resets) at the left: search
   (⌘K, filters the rail's projects by name and threads by title, hidden projects included) and New thread; the sidebar items
-  (Inbox with its count, Threads, Jobs with the number that need you, Automations, then More); **Projects** with the project filter and Add project, each
+  (Inbox with its count, Threads, Jobs with the number that need you, Automations, then More); **Pinned threads** (spec `desktop/0094`; only while something is pinned): pinned threads as
+  two-line cards (project icon, title, worktree, agent, age) and pinned worktrees that open to their threads, ordered by
+  dragging or with Move up and Move down, a new pin on top; a pinned item is not repeated under its project;
+  **Projects** with the project filter and Add project, each
   project with its tile and name (click to collapse; hovering shows New thread and its menu, also on right-click: New
   thread, Pin to top, Collapse, Hide project, Change image…, Detect icon again, Project settings…, Reveal in Finder, Remove…), its threads (ring,
-  title, pull request number when linked, age; pinned first, sub-threads under their parent; hover for Snooze and
-  Settle, drag to a split, right-click for the thread menu, hover card for details) and collapsible **Snoozed** and
-  **Settled** groups; threads without a project close the list. Threads that share a checkout sit under a foldable
+  title, pull request number when linked, age; sub-threads under their parent; hover for Snooze and
+  Settle, drag to a split, right-click for the thread menu, hover card for details) and a collapsible
+  **Snoozed** group; threads without a project close the list. Threads that share a checkout sit under a foldable
   **branch row** (branch, thread count, one ring for the most urgent thread, + for a new thread there; right-click for
-  Open in terminal, Copy branch name, Settle all threads and Remove worktree…); Settings → Sidebar → Group threads by
+  Pin worktree or Pin project folder, Open in terminal, Copy branch name, Settle all threads and Remove worktree…); Settings → Sidebar → Group threads by
   worktree makes that Always or Never, and a worktree thread without a branch row names its branch on a second line.
-  Open projects and folded branches are kept across launches. **Hidden projects** fold at the bottom, with the waiting
-  ring when one needs an answer; then the computers with their thread counts once an
+  Open projects and folded branches are kept across launches. At the bottom, one **Settled** list holds
+  the settled threads of every project, the last settled first, five cards high and then scrolling, with Restore and
+  Delete on hover; a removed worktree's name is struck through; a search opens the list without changing its saved state. **Hidden projects** fold under it, with the waiting
+  ring when one needs an answer; both together take at most half of the rail's height. Then the computers with their thread counts once an
   environment is added; the 5-hour usage meter of the last used account; footer buttons Phone remote, Usage (the Usage
   page), Activity monitor (the Activity and Ports popover, with a dot while it keeps this Mac awake), Environments, the update
   item while an update is pending, and Settings. ⌥⌘B collapses the rail to icons only (items, More, project tiles
@@ -144,8 +149,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   projects), **Run on** (This Mac, or an environment for a project in its main folder), **Agent** and
   **Access**, then where the defaults come from. The footer has Attach, **Start and stay here** (starts it and closes
   the dialog) and **Start thread** (also the composer's send key), which opens the new thread.
-- **Threads**: listed in the rail under their project (see Layout), pinned first, with Snoozed and Settled groups per
-  project; ⌘1–⌘9 go to thread tabs. A row shows its running subagents count and its linked pull request
+- **Threads**: listed in the rail under their project, in Pinned threads or in the Settled list (see Layout), with a
+  Snoozed group per project; ⌘1–⌘9 go to thread tabs. A row shows its running subagents count and its linked pull request
   (`#3`, coloured by state), and hovering it shows a card with whether it needs input or approval, the sub-thread's
   account and why it was picked, the project, branch, model, running subagents and the linked pull requests' titles. Right-click: Open in split, Copy path, Copy branch, Project
   settings, Mark as unread (or read), Pin, Snooze, Settle, Archive, Delete. Snooze menus list the user's snooze options (durations or day and
@@ -982,10 +987,20 @@ Chromium runtimes. One Tauri app cuts that memory.
   (unless another thread uses it; on); delete worktrees whose branch is merged into the default branch, locally or on
   `origin` (a branch that never moved is not counted as merged; on); delete worktrees whose threads have been
   inactive for N days (default 30; off). Deleting a worktree deletes its threads' turn snapshots. When every
-  thread in a worktree is settled, Mood Code asks (default), removes it, or keeps it; removing keeps the branch and
-  skips uncommitted or unpushed work. The section lists every worktree with its threads and state, and Remove all
+  thread in a worktree is settled, Mood Code removes it after some days (default, 14 days after the last one was
+  settled; 0 removes it at once; restoring a thread stops the count; a sub-thread that closed by itself never starts it),
+  asks, or keeps it; removing keeps the branch and
+  skips uncommitted or unpushed work. No cleanup removes a pinned
+  worktree, one with a pinned thread, one with a busy terminal, or one with unsaved text in an editor tab of any window.
+  A message to a thread whose worktree a cleanup removed makes the worktree again from its branch and says so in the
+  thread: from the base when the branch is gone, from the default branch when both are, and in a new folder when
+  something is left at the old one. When that fails, the thread shows the error with **Continue in the project folder**,
+  and the text that was typed goes along with the next message that gets through. A worktree made again is not removed
+  as merged until its branch moves or its threads are settled. A thread with a worktree, or with one to get back, runs
+  on this Mac only. The section lists every worktree with its threads and state, and Remove all
   settled takes the clean ones. Threads that share a worktree count as one: it is not removed while any of them runs,
-  and a rewind is refused while another one runs there. The last two run at launch, hourly and when switched on, skip running threads, and
+  and a rewind is refused while another one runs there. The merged, inactive and settled rules run at launch
+  and hourly (the first two also when switched on, the settled one never sooner than the next hour), skip running threads, and
   never delete a worktree with uncommitted changes (checked right before) or a branch. No automatic or bulk removal
   takes a worktree with ignored files that would be lost: any ignored file without an identical copy in the project
   folder, apart from generated folders (`node_modules`, `target`, `dist` and the like), `.DS_Store`, `*.log` and

@@ -65,7 +65,16 @@ export type Project = {
 }
 
 // `path` and `root` stay null until the thread's first send creates the worktree.
-export type ThreadWorktree = { base: string; branch: string; path: string | null; root: string | null }
+export type ThreadWorktree = {
+  base: string
+  branch: string
+  path: string | null
+  root: string | null
+  // Set on one made again after a cleanup: the time of the commit its branch was on then.
+  remadeAt?: number
+}
+
+export type RemovedWorktree = Pick<ThreadWorktree, 'base' | 'branch'>
 
 export type MadeWorktree = ThreadWorktree & { path: string }
 
@@ -347,6 +356,10 @@ export type Thread = {
   computeThreads?: Record<string, string>
   // Set on a thread that works in its own git worktree of the project instead of the project folder.
   worktree?: ThreadWorktree
+  // Where it worked until a cleanup removed the worktree; its next turn makes it again. Never beside `worktree`.
+  removedWorktree?: RemovedWorktree
+  // The `settledAt` a finished sub-thread got when it closed by itself; any other `settledAt` came from somebody.
+  autoClosedAt?: number
   parent?: ThreadParent
   // False when a sub-thread's result must not start a turn here; missing is on.
   wakeOnResults?: false
@@ -362,7 +375,7 @@ export type Thread = {
 // `resumed` threads continue the CLI session itself (`externalId` is its id); the others start a new one.
 export type ThreadImport = { source: CliSource; sessionId: string; resumed: boolean; importedAt: number }
 
-export type NoticeAction = { kind: 'runHere' } | { kind: 'switchBack' }
+export type NoticeAction = { kind: 'runHere' } | { kind: 'switchBack' } | { kind: 'projectFolder' }
 
 export type SyncConflict = SyncBackReport['conflicts'][number]
 
@@ -381,8 +394,6 @@ export type ActiveLocation = {
 }
 
 export type ThreadBucket = 'active' | 'snoozed' | 'settled' | 'archived'
-
-export type ParkedBucket = Extract<ThreadBucket, 'snoozed' | 'settled'>
 
 export type ProjectChoice = ProjectId | typeof NO_PROJECT
 

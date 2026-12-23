@@ -643,7 +643,7 @@ describe('closing finished sub-threads', () => {
   })
 
   it('keeps the worktree of one that closed by itself, whatever happens to settled worktrees', async () => {
-    useSettings.getState().update({ worktreeWhenSettled: 'remove' })
+    useSettings.getState().update({ worktreeWhenSettled: 'remove', worktreeSettledDays: 0 })
     const project = { id: 'x', name: 'x', path: '/x' } as unknown as Project
     const worktree = { base: 'main', branch: 'b', path: '/other', root: '/other' }
     await start([aThread('p', { projectId: project.id }), aThread('mine', { projectId: project.id, worktree })])
@@ -658,6 +658,7 @@ describe('closing finished sub-threads', () => {
     stopWatching()
     expect(app.cleaned).toEqual(['/other'])
     expect(must(id)).toMatchObject({ worktree: { path: '/wt' }, parent: { unmerged: 2 } })
+    expect(must(id).autoClosedAt).toBe(must(id).settledAt)
   })
 
   it('counts from the moment the user leaves one that was open in front of them', async () => {

@@ -44,6 +44,16 @@ export const isSettledTarget = (threads: ReadonlyArray<Thread>, target: string) 
   return sharers.length > 0 && sharers.every((thread) => isDone(thread) && thread.turnStartedAt === null)
 }
 
+// When the last thread on the worktree was settled; null while one is open, when all were archived, or when the last
+// one is a sub-thread that closed by itself, which must never cost anybody a worktree.
+export const settledSince = (threads: ReadonlyArray<Thread>, target: string) => {
+  if (!isSettledTarget(threads, target)) return null
+  const sharers = threadsOn(threads, target)
+  if (sharers.every((thread) => thread.archivedAt !== null)) return null
+  const since = Math.max(...sharers.map((thread) => thread.settledAt ?? thread.archivedAt ?? 0))
+  return sharers.some((thread) => thread.autoClosedAt === since && thread.settledAt === since) ? null : since
+}
+
 // The worktrees whose every thread is settled and idle. Archived threads count as settled, but a worktree with only
 // archived ones is left out: archiving already offers to delete it.
 export const settledTargets = (threads: ReadonlyArray<Thread>) => {

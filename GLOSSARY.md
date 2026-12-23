@@ -164,10 +164,17 @@ new session starts with the history as a hand-off. Importing the same session ag
 **Snoozed**: a thread hidden from the list until a chosen time.
 
 **Settled**: a thread the user marked as done, that auto-settle found idle for the set number of days, or, when the
-setting is on, whose pull request was merged; kept, but listed apart from active threads.
+setting is on, whose pull request was merged; kept, but listed apart from active threads, in the **Settled list** at the bottom of the
+rail that holds the settled threads of every project.
 
-**Pinned thread**: a thread the user keeps first under its project in the rail, above the other active threads. Settling,
-snoozing or archiving it takes the pin away; auto-settle leaves it alone.
+**Pinned thread**: a thread the user keeps in the **Pinned threads** section of the rail, above Projects, instead of under
+its project. Settling, snoozing or archiving it takes the pin away; auto-settle leaves it alone.
+
+**Pinned worktree**: a worktree, or a project's main folder, kept in the **Pinned threads** section with its threads
+inside. No cleanup removes it.
+
+**Compact card**: the two-line row of a pinned or settled thread: project icon and title, then worktree and agent. Not
+the **hover card**, and not the Card preset of **row layout**.
 
 **Archived thread**: a thread the user hid from the rail without deleting it; its history is kept. Unlike a
 settled thread it is not listed at all, only in Settings → Archive, where it is restored or deleted.

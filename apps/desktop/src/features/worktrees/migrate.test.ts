@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { migrateWorktreeSettings, startsInWorktree } from './migrate'
+import { migrateSettledRule, migrateWorktreeSettings, startsInWorktree } from './migrate'
 
 describe('migrateWorktreeSettings', () => {
   it('moves cleanup switches left at the old default to the new one', () => {
@@ -34,5 +34,18 @@ describe('startsInWorktree', () => {
 
   it('keeps the current checkout for a project that runs on an environment', () => {
     expect(startsInWorktree({ lastRunsOn: 'env-1' })).toBe(false)
+  })
+})
+
+describe('migrateSettledRule', () => {
+  it('turns the ask of a state from before the days into the standard, and keeps a later one', () => {
+    expect(migrateSettledRule({ worktreeWhenSettled: 'ask', theme: 'x' })).toEqual({ theme: 'x' })
+    for (const chosen of [
+      { worktreeWhenSettled: 'ask', worktreeSettledDays: 14 },
+      { worktreeWhenSettled: 'keep' },
+      { theme: 'x' }
+    ])
+      expect(migrateSettledRule(chosen)).toBe(chosen)
+    expect(migrateSettledRule(undefined)).toBeUndefined()
   })
 })

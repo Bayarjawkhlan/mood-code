@@ -113,6 +113,7 @@ export const computeBlocker = (thread: Thread, environmentId: string): string | 
   if (isScheduleRun(thread)) return null
   const project = projectOf(thread)
   if (!project || project.environmentId !== undefined) return t`Only a project on this Mac can run on ${name}.`
+  if (thread.worktree || thread.removedWorktree) return t`A thread in a worktree runs on this Mac only.`
   return null
 }
 

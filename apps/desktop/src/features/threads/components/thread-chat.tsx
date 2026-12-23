@@ -83,7 +83,8 @@ export const ThreadChat = ({
   const environment = useEnvironment(environmentId)
   // A remote thread's folder is on the other computer, so nothing here may read it.
   const worktreePath = useThreadField(threadId, 'worktree')?.path ?? null
-  const hasWorktree = useThreadField(threadId, 'worktree') !== undefined
+  const removedWorktree = useThreadField(threadId, 'removedWorktree')
+  const hasWorktree = useThreadField(threadId, 'worktree') !== undefined || removedWorktree !== undefined
   const projectPath = useWorkspace((state) =>
     environmentId === undefined
       ? (worktreePath ?? state.projects.find((project) => project.id === projectId)?.path ?? null)

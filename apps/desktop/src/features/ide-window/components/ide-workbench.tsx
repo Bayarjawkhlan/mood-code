@@ -24,6 +24,7 @@ import { watchTerminalFocus } from '@/features/terminal/utils'
 import { UserPluginDialogs } from '@/features/user-plugins/components/user-plugin-dialogs'
 import { watchUserPlugins } from '@/features/user-plugins/utils'
 import { useActiveLocation } from '@/features/workspace/utils'
+import { shareInUse } from '@/features/worktrees/in-use'
 import { syncAcrossWindows, watchRevealRequests } from '../utils'
 import { CloseWindowGuard } from './close-window-guard'
 
@@ -47,6 +48,7 @@ export const IdeWorkbench = () => {
   const terminalRef = usePanelRef()
 
   useEffect(() => syncAcrossWindows(), [])
+  useEffect(() => shareInUse(), [])
   useEffect(() => watchRevealRequests(), [])
   useEffect(() => watchUserPlugins(), [])
 

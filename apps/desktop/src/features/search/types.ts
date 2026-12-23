@@ -1,9 +1,21 @@
-import type { EditReport, ReplacePick, SearchFile, SearchMatch, UndoReport } from '@/lib/ipc'
+import type {
+  EditReport,
+  FindQuery,
+  LeftOutFiles,
+  ReplacePick,
+  SearchFile,
+  SearchMatch,
+  SearchQuery,
+  UndoReport
+} from '@/lib/ipc'
 import type { SEARCH_TOGGLES } from './constants'
 
 type SearchToggleId = (typeof SEARCH_TOGGLES)[number]['id']
 
 export type SearchOptions = Record<SearchToggleId | 'preserveCase', boolean>
+
+// Each looks at the project on its own, so a file that changes never stops the count behind a question.
+export type SearchLane = 'list' | 'refresh' | 'count'
 
 export type SearchStatus = 'idle' | 'searching' | 'done' | 'error'
 
@@ -25,15 +37,31 @@ export type HistoryField = 'query' | 'replacement' | 'include' | 'exclude'
 
 export type SearchHistory = Record<HistoryField, ReadonlyArray<string>>
 
-export type ShownReport =
-  | { kind: 'replaced'; report: EditReport; matches: number; files: number }
-  | { kind: 'undone'; report: UndoReport; files: number }
+// The finished search the list shows. Only what it found, with its own pattern and replacement, may be replaced.
+export type ListedSearch = { root: string; key: string; query: SearchQuery }
+
+export type ReplacedReport = {
+  kind: 'replaced'
+  root: string
+  find: FindQuery
+  report: EditReport
+  matches: number
+  files: number
+  // Newest first; a second try adds its own to that of the first.
+  undoIds: ReadonlyArray<string>
+}
+
+export type ShownReport = ReplacedReport | { kind: 'undone'; root: string; report: UndoReport; files: number }
 
 // A replacement of everything, waiting for the person to say yes.
 export type ReplacePlan = {
+  listed: ListedSearch
   picks: Array<ReplacePick>
   matches: number
   unsaved: number
   unticked: Array<SearchFile>
   locked: Array<SearchFile>
+  leftOut: Array<LeftOutFiles>
+  // The other computer could not name every file in one answer.
+  isPartial: boolean
 }

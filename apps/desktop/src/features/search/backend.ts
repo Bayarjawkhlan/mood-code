@@ -13,13 +13,21 @@ import type {
   SearchFile,
   SearchQuery
 } from '@/lib/ipc'
-import { packed, relativeIn, unpacked } from './remote-calls'
+import { onlyIn, packed, unpacked } from './remote-calls'
 import type { SearchCall, SearchReplies } from './remote-calls'
+import type { SearchLane } from './types'
 
 const localBackend = {
-  search: (id: number, root: string, query: SearchQuery, texts: Array<OpenText>, onFile: (file: SearchFile) => void) =>
-    ipc.searchStart(id, root, query, texts, onFile),
-  cancel: (id: number) => ipc.searchCancel(id),
+  search: (
+    lane: SearchLane,
+    id: number,
+    root: string,
+    query: SearchQuery,
+    texts: Array<OpenText>,
+    onFile: (file: SearchFile) => void
+  ) => ipc.searchStart(id, root, query, texts, onFile, lane),
+  cancel: (id: number) => ipc.searchCancel(id, 'list'),
+  cancelReplace: (id: number) => ipc.replaceCancel(id),
   replace: (
     id: number,
     root: string,
@@ -83,7 +91,7 @@ const previewHere = async (query: FindQuery, pick: ReplacePick, texts: Array<Ope
 const remoteBackend = (environmentId: string, projectId: string): SearchBackend => {
   const root = remoteRoot(environmentId, projectId)
   const ask = async <K extends SearchCall['type']>(call: SearchCall & { type: K }): Promise<SearchReplies[K]> => {
-    const command = { type: 'projectSearch', projectId, call: packed(call, relativeIn(root)) } as const
+    const command = { type: 'projectSearch', projectId, call: packed(call, onlyIn(root)) } as const
     const outcome = await ipc.environmentRequest(environmentId, command)
     if (outcome.status === 'error') {
       if (outcome.error.code !== 'unknownCommand') throw new Error(outcome.error.message)
@@ -94,13 +102,16 @@ const remoteBackend = (environmentId: string, projectId: string): SearchBackend 
     return unpacked<SearchReplies[K]>(outcome.result.reply, (path) => (path.startsWith('/') ? path : `${root}/${path}`))
   }
   return {
-    search: async (id, _root, query, texts, onFile) => {
-      const { files, outcome } = await ask({ type: 'search', id, query, texts })
+    search: async (lane, id, _root, query, texts, onFile) => {
+      const { files, outcome } = await ask({ type: 'search', lane, id, query, texts })
       files.forEach(onFile)
       return outcome
     },
     cancel: async (id) => {
       await ask({ type: 'cancel', id })
+    },
+    cancelReplace: async (id) => {
+      await ask({ type: 'cancelReplace', id })
     },
     replace: (id, _root, query, picks, texts) => ask({ type: 'replace', id, query, picks, texts }),
     preview: (_root, query, pick, texts) => previewHere(query, pick, texts),

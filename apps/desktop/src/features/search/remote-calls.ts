@@ -1,10 +1,12 @@
 import { ipc } from '@/lib/ipc'
 import type { FindQuery, OpenText, ReplacePick, SearchFile, SearchQuery } from '@/lib/ipc'
+import type { SearchLane } from './types'
 
 // What one desktop asks another to do in a project; every path in it, and in the answer, is relative to the project.
 export type SearchCall =
-  | { type: 'search'; id: number; query: SearchQuery; texts: Array<OpenText> }
+  | { type: 'search'; lane: SearchLane; id: number; query: SearchQuery; texts: Array<OpenText> }
   | { type: 'cancel'; id: number }
+  | { type: 'cancelReplace'; id: number }
   | { type: 'replace'; id: number; query: FindQuery; picks: Array<ReplacePick>; texts: Array<OpenText> }
   | { type: 'undo'; id: string; texts: Array<OpenText> }
   | { type: 'forget'; id: string; paths: Array<string> }
@@ -15,6 +17,7 @@ type SearchReply = { files: Array<SearchFile>; outcome: Awaited<ReturnType<typeo
 export type SearchReplies = {
   search: SearchReply
   cancel: null
+  cancelReplace: null
   replace: Awaited<ReturnType<typeof ipc.replaceStart>>
   undo: Awaited<ReturnType<typeof ipc.editsUndo>>
   forget: null
@@ -35,6 +38,12 @@ const pathsWith = (change: (path: string) => string) => (key: string, value: unk
 
 export const relativeIn = (root: string) => (path: string) =>
   path.startsWith(`${root}/`) ? path.slice(root.length + 1) : path
+
+// For what goes to another computer: a path of any other project stops it instead of going along.
+export const onlyIn = (root: string) => (path: string) => {
+  if (!path.startsWith(`${root}/`)) throw new Error(`${path} is not in the project`)
+  return path.slice(root.length + 1)
+}
 
 // The other side may be anyone with a pairing, so a path may not leave the project.
 export const absoluteIn = (root: string) => (path: string) => {
@@ -71,13 +80,16 @@ const answer = async (lane: string, root: string, call: SearchCall): Promise<Sea
           if (size > MAX_REPLY_BYTES) isCut = true
           else files.push(file)
         },
-        lane
+        `${lane}:${call.lane}`
       )
       if (!isCut || outcome.type !== 'done') return { files, outcome }
       return { files, outcome: { ...outcome, summary: { ...outcome.summary, limited: true } } }
     }
     case 'cancel':
-      await ipc.searchCancel(call.id, lane)
+      await ipc.searchCancel(call.id, `${lane}:list`)
+      return null
+    case 'cancelReplace':
+      await ipc.replaceCancel(call.id, lane)
       return null
     case 'replace':
       return ipc.replaceStart(call.id, root, call.query, call.picks, call.texts, () => {}, lane)

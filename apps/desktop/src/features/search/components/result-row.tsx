@@ -24,6 +24,7 @@ type ResultRowProps = {
   onOpen: () => void
   onToggle: () => void
   onTick: (isOn: boolean) => void
+  canReplace: boolean
   onReplace: () => void
   style: CSSProperties
 }
@@ -57,8 +58,9 @@ const MatchText = ({ match, isOff }: { match: SearchMatch; isOff: boolean }) => 
   // In a narrow sidebar the rest of the line gives way first, then the start of it, and the change itself last.
   return (
     <span className='flex min-w-0 font-mono text-[12px] whitespace-pre text-muted-foreground'>
-      <span className='flex min-w-0 justify-end overflow-hidden'>
-        <span>{before}</span>
+      {/* Right to left, so the start gives way and the ellipsis stands there. */}
+      <span dir='rtl' className='min-w-0 truncate'>
+        <bdi dir='ltr'>{before}</bdi>
       </span>
       <span className='flex max-w-full min-w-0 shrink-0'>
         {text === '' && !isReplaced ? <span className='border-l-2 border-(--code-cursor)' /> : null}
@@ -110,6 +112,7 @@ export const ResultRow = ({
   onOpen,
   onToggle,
   onTick,
+  canReplace,
   onReplace,
   style
 }: ResultRowProps) => {
@@ -197,7 +200,7 @@ export const ResultRow = ({
       {tick === null ? null : <Tick state={isLocked ? 'off' : tick} isLocked={isLocked} onTick={onTick} />}
       {content}
       <span className='flex-1' />
-      {tick !== null && tick !== 'off' && !isLocked ? (
+      {canReplace && tick !== null && tick !== 'off' && !isLocked ? (
         <span
           className={cn(
             'absolute inset-y-0 hidden items-center bg-sidebar-accent px-0.5 group-hover:flex',

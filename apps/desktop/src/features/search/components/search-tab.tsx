@@ -20,6 +20,7 @@ import {
   loadRecent,
   matchesIn,
   rememberSearch,
+  replaceable,
   searchKey,
   sendToThread,
   startSearch,
@@ -241,7 +242,7 @@ const ReplaceBar = ({ root, onSend }: { root: string; onSend: (() => void) | nul
   const files = useSearch((state) => state.files)
   const ticks = useSearch((state) => state.ticks)
   const limited = useSearch((state) => state.limited)
-  const status = useSearch((state) => state.status)
+  const canReplace = useSearch((state) => replaceable(root, state) !== null)
   const isCounting = useSearch((state) => state.isCounting)
   const writing = useSearch((state) => state.writing)
 
@@ -255,7 +256,7 @@ const ReplaceBar = ({ root, onSend }: { root: string; onSend: (() => void) | nul
             {done} of {total} files
           </Trans>
         </span>
-        <Button size='xs' variant='outline' onClick={() => stopReplacing(root)}>
+        <Button size='xs' variant='outline' onClick={() => stopReplacing()}>
           <Trans>Stop</Trans>
         </Button>
       </div>
@@ -265,11 +266,7 @@ const ReplaceBar = ({ root, onSend }: { root: string; onSend: (() => void) | nul
   const matches = matchesIn(files, ticks)
   return (
     <div className='flex flex-wrap gap-1.5'>
-      <Button
-        size='xs'
-        disabled={matches === 0 || status !== 'done' || isCounting}
-        onClick={() => void askToReplaceAll(root)}
-      >
+      <Button size='xs' disabled={matches === 0 || !canReplace} onClick={() => void askToReplaceAll(root)}>
         {isCounting ? <Spinner className='size-3' /> : null}
         {limited ? (
           <Trans>Replace all…</Trans>

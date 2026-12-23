@@ -2292,14 +2292,15 @@ export const ipc = {
     query: SearchQuery,
     texts: Array<OpenText>,
     onResult: (file: SearchFile) => void,
-    lane?: string
+    // Searches of one lane stop each other.
+    lane: string
   ) => {
     const channel = new Channel<SearchFile>()
     channel.onmessage = onResult
     return invoke<SearchOutcome>('search_start', { lane, id, root, query, texts, onResult: channel })
   },
-  searchCancel: (id: number, lane?: string) => invoke<void>('search_cancel', { lane, id }),
-  // Shares its ids with `searchStart`, so `searchCancel` stops it between two files.
+  searchCancel: (id: number, lane: string) => invoke<void>('search_cancel', { lane, id }),
+  // `replaceCancel` stops it between two files; nothing else does.
   replaceStart: (
     id: number,
     root: string,
@@ -2313,6 +2314,7 @@ export const ipc = {
     channel.onmessage = onProgress
     return invoke<ReplaceOutcome>('replace_start', { lane, id, root, query, picks, texts, onProgress: channel })
   },
+  replaceCancel: (id: number, lane?: string) => invoke<void>('replace_cancel', { lane, id }),
   replacePreview: (query: FindQuery, pick: ReplacePick, texts: Array<OpenText>) =>
     invoke<ReplacePreview>('replace_preview', { query, pick, texts }),
   // `within` limits it to matches inside those ranges; empty takes the whole text. A new `id` stops the last of `bar`.

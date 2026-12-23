@@ -3,7 +3,16 @@ import type { LeftOutFiles, RecentEdit, SearchFile, SearchProblem } from '@/lib/
 import { isRecord } from '@/lib/parse'
 import { parseHistories, remembered } from './history'
 import type { SearchHistories } from './history'
-import type { HistoryField, ReplacePlan, ResultsView, SearchOptions, SearchStatus, ShownReport, Ticks } from './types'
+import type {
+  HistoryField,
+  ListedSearch,
+  ReplacePlan,
+  ResultsView,
+  SearchOptions,
+  SearchStatus,
+  ShownReport,
+  Ticks
+} from './types'
 
 type FocusRequest = 'query' | 'replacement'
 
@@ -22,6 +31,8 @@ type SearchStore = {
   pendingFocus: FocusRequest | null
   searchId: number
   searchedKey: string | null
+  // Null while a search runs and after one that failed: the files on screen are then nobody's to replace.
+  listed: ListedSearch | null
   status: SearchStatus
   files: Array<SearchFile>
   limited: boolean
@@ -35,7 +46,7 @@ type SearchStore = {
   // Counting to the end of a search the list cut short, before the question.
   isCounting: boolean
   plan: ReplacePlan | null
-  writing: { done: number; total: number } | null
+  writing: { id: number; root: string; done: number; total: number } | null
   report: ShownReport | null
   recent: Array<RecentEdit>
   // The file whose diff is open.
@@ -75,6 +86,7 @@ export const useSearch = create<SearchStore>()((set) => ({
   pendingFocus: null,
   searchId: 0,
   searchedKey: null,
+  listed: null,
   status: 'idle',
   files: [],
   limited: false,

@@ -13,7 +13,7 @@ import { timeAgo, useDateFormat } from '@/lib/dates'
 import { isIdeWindow } from '@/lib/window'
 import { EllipsisVerticalIcon, ListIcon, ListTreeIcon, MessageSquareIcon, Undo2Icon } from 'lucide-react'
 import { useSearch } from '../store'
-import { loadRecent, recentLabel, sendToThread, undoReplacement } from '../utils'
+import { loadRecent, recentLabel, sendToThread, undoReplacements } from '../utils'
 
 export const SearchMenu = ({ location }: { location: ActiveLocation }) => {
   const { t } = useLingui()
@@ -65,7 +65,7 @@ export const SearchMenu = ({ location }: { location: ActiveLocation }) => {
             </DropdownMenuLabel>
             <div className='max-h-60 overflow-y-auto'>
               {recent.map((edit) => (
-                <DropdownMenuItem key={edit.id} onSelect={() => void undoReplacement(root, edit.id)}>
+                <DropdownMenuItem key={edit.id} onSelect={() => void undoReplacements(root, [edit.id])}>
                   <Undo2Icon />
                   <span className='min-w-0 flex-1 truncate' title={recentLabel(edit)}>
                     {recentLabel(edit)}

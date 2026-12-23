@@ -32,10 +32,10 @@ vi.mock('@/lib/ipc', () => ({
   }
 }))
 
-const { answerSearchCall, packed, relativeIn } = await import('./remote-calls')
+const { answerSearchCall, onlyIn, packed } = await import('./remote-calls')
 
 const query = { pattern: 'x', openFiles: [`${HERE}/a.ts`], changedFiles: null }
-const send = (call: unknown) => answerSearchCall('d1', HOST, packed(call, relativeIn(HERE)))
+const send = async (call: unknown) => answerSearchCall('d1', HOST, packed(call, onlyIn(HERE)))
 
 beforeEach(() => {
   files.length = 0

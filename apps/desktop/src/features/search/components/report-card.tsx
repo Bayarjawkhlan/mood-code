@@ -8,7 +8,7 @@ import { XIcon } from 'lucide-react'
 import { REFUSAL_LABELS } from '../constants'
 import { useSearch } from '../store'
 import type { ShownReport } from '../types'
-import { replaceIn, retryPicks, undoReplacement } from '../utils'
+import { retryPicks, retryRest, undoReplacements } from '../utils'
 import { FileNames } from './file-names'
 
 const byReason = (left: ReadonlyArray<LeftFile>) => {
@@ -41,16 +41,14 @@ const LeftFiles = ({ left }: { left: ReadonlyArray<LeftFile> }) => {
 
 export const ReportCard = ({ root, shown }: { root: string; shown: ShownReport }) => {
   const { t } = useLingui()
-  const files = useSearch((state) => state.files)
-  const ticks = useSearch((state) => state.ticks)
+  const canRetry = useSearch((state) => retryPicks(root, state).length > 0)
   const setReport = useSearch((state) => state.setReport)
 
   const { left } = shown.report
   const fileCount = plural(shown.files, { one: '# file', other: '# files' })
   const leftCount = plural(left.length, { one: '# file was left as it is', other: '# files were left as they are' })
   const matches = shown.kind === 'replaced' ? plural(shown.matches, { one: '# match', other: '# matches' }) : ''
-  const undoId = shown.kind === 'replaced' ? shown.report.id : null
-  const retry = shown.kind === 'replaced' ? retryPicks(left, files, ticks) : []
+  const undoIds = shown.kind === 'replaced' ? shown.undoIds : []
   return (
     <section role='status' className='mx-2 mb-1.5 rounded border border-line bg-panel px-2 py-1.5 text-[12px]'>
       <div className='flex items-start gap-1'>
@@ -74,15 +72,15 @@ export const ReportCard = ({ root, shown }: { root: string; shown: ShownReport }
         </IconTooltip>
       </div>
       {left.length > 0 ? <LeftFiles left={left} /> : null}
-      {undoId !== null || retry.length > 0 ? (
+      {undoIds.length > 0 || canRetry ? (
         <div className='mt-1.5 flex flex-wrap gap-1.5'>
-          {undoId !== null ? (
-            <Button size='xs' variant='outline' onClick={() => void undoReplacement(root, undoId)}>
+          {undoIds.length > 0 ? (
+            <Button size='xs' variant='outline' onClick={() => void undoReplacements(root, undoIds)}>
               <Trans>Undo all</Trans>
             </Button>
           ) : null}
-          {retry.length > 0 ? (
-            <Button size='xs' variant='outline' onClick={() => void replaceIn(root, retry)}>
+          {canRetry ? (
+            <Button size='xs' variant='outline' onClick={() => void retryRest(root)}>
               <Trans>Try the rest again</Trans>
             </Button>
           ) : null}

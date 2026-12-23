@@ -19,11 +19,11 @@ msgstr " or "
 msgid ", ran late"
 msgstr ", ran late"
 
-#: src/features/search/utils.ts:372
+#: src/features/search/utils.ts:525
 msgid "“{from}” removed in {count}"
 msgstr "“{from}” removed in {count}"
 
-#: src/features/search/utils.ts:372
+#: src/features/search/utils.ts:525
 msgid "“{from}” to “{to}” in {count}"
 msgstr "“{from}” to “{to}” in {count}"
 
@@ -31,11 +31,11 @@ msgstr "“{from}” to “{to}” in {count}"
 msgid "“{name}”, its instructions and its history are removed. The threads of its past runs move to Settings → Archive. This cannot be undone."
 msgstr "“{name}”, its instructions and its history are removed. The threads of its past runs move to Settings → Archive. This cannot be undone."
 
-#: src/features/search/components/replace-dialog.tsx:46
+#: src/features/search/components/replace-dialog.tsx:49
 msgid "“{query}” becomes “{replacement}”."
 msgstr "“{query}” becomes “{replacement}”."
 
-#: src/features/search/components/replace-dialog.tsx:44
+#: src/features/search/components/replace-dialog.tsx:47
 msgid "“{query}” is removed."
 msgstr "“{query}” is removed."
 
@@ -126,17 +126,17 @@ msgid "{0, plural, one {# computer} other {# computers}}"
 msgstr "{0, plural, one {# computer} other {# computers}}"
 
 #. placeholder {0}: unticked.length
-#: src/features/search/components/replace-dialog.tsx:66
+#: src/features/search/components/replace-dialog.tsx:69
 msgid "{0, plural, one {# file is not ticked:} other {# files are not ticked:}}"
 msgstr "{0, plural, one {# file is not ticked:} other {# files are not ticked:}}"
 
 #. placeholder {0}: locked.length
-#: src/features/search/components/replace-dialog.tsx:72
+#: src/features/search/components/replace-dialog.tsx:75
 msgid "{0, plural, one {# file may not be changed:} other {# files may not be changed:}}"
 msgstr "{0, plural, one {# file may not be changed:} other {# files may not be changed:}}"
 
 #. placeholder {0}: left.length
-#: src/features/search/components/report-card.tsx:50
+#: src/features/search/components/report-card.tsx:49
 msgid "{0, plural, one {# file was left as it is} other {# files were left as they are}}"
 msgstr "{0, plural, one {# file was left as it is} other {# files were left as they are}}"
 
@@ -144,9 +144,9 @@ msgstr "{0, plural, one {# file was left as it is} other {# files were left as t
 #. placeholder {0}: group.files.filter((entry) => entry.exists).length
 #. placeholder {0}: picks.length
 #: src/features/agent-hub/components/configs-section.tsx:113
-#: src/features/search/components/replace-dialog.tsx:30
-#: src/features/search/components/report-card.tsx:49
-#: src/features/search/components/search-tab.tsx:303
+#: src/features/search/components/replace-dialog.tsx:29
+#: src/features/search/components/report-card.tsx:48
+#: src/features/search/components/search-tab.tsx:300
 msgid "{0, plural, one {# file} other {# files}}"
 msgstr "{0, plural, one {# file} other {# files}}"
 
@@ -167,8 +167,8 @@ msgstr "{0, plural, one {# line} other {# lines}}"
 
 #. placeholder {0}: plan.matches
 #. placeholder {0}: shown.matches
-#: src/features/search/components/replace-dialog.tsx:29
-#: src/features/search/components/report-card.tsx:51
+#: src/features/search/components/replace-dialog.tsx:28
+#: src/features/search/components/report-card.tsx:50
 msgid "{0, plural, one {# match} other {# matches}}"
 msgstr "{0, plural, one {# match} other {# matches}}"
 
@@ -193,7 +193,7 @@ msgid "{0, plural, one {# project} other {# projects}}"
 msgstr "{0, plural, one {# project} other {# projects}}"
 
 #. placeholder {0}: limited ? LISTED_MATCHES : matches
-#: src/features/search/components/search-tab.tsx:304
+#: src/features/search/components/search-tab.tsx:301
 msgid "{0, plural, one {# result} other {# results}}"
 msgstr "{0, plural, one {# result} other {# results}}"
 
@@ -815,7 +815,7 @@ msgstr "{displayName}: could not read {failed}"
 msgid "{done, plural, one {Made # change} other {Made # changes}}"
 msgstr "{done, plural, one {Made # change} other {Made # changes}}"
 
-#: src/features/search/components/search-tab.tsx:254
+#: src/features/search/components/search-tab.tsx:255
 msgid "{done} of {total} files"
 msgstr "{done} of {total} files"
 
@@ -868,7 +868,7 @@ msgstr "{files, plural, one {# changed file} other {# changed files}} not merged
 msgid "{files, plural, one {# file changed} other {# files changed}}"
 msgstr "{files, plural, one {# file changed} other {# files changed}}"
 
-#: src/features/search/utils.ts:371
+#: src/features/search/utils.ts:524
 msgid "{files, plural, one {# file} other {# files}}"
 msgstr "{files, plural, one {# file} other {# files}}"
 
@@ -1057,7 +1057,7 @@ msgstr "{login} is no longer on Who can ask"
 msgid "{marked, plural, one {# place is marked that looks like a repository, a path on this Mac or a key.} other {# places are marked that look like a repository, a path on this Mac or a key.}}"
 msgstr "{marked, plural, one {# place is marked that looks like a repository, a path on this Mac or a key.} other {# places are marked that look like a repository, a path on this Mac or a key.}}"
 
-#: src/features/search/components/search-tab.tsx:277
+#: src/features/search/components/search-tab.tsx:274
 msgid "{matches, plural, one {Replace # match…} other {Replace # matches…}}"
 msgstr "{matches, plural, one {Replace # match…} other {Replace # matches…}}"
 
@@ -1355,7 +1355,7 @@ msgstr "{needsYou, plural, one {# needs you} other {# need you}}"
 msgid "{noteCount, plural, one {# note} other {# notes}}"
 msgstr "{noteCount, plural, one {# note} other {# notes}}"
 
-#: src/features/search/components/replace-dialog.tsx:78
+#: src/features/search/components/replace-dialog.tsx:81
 msgid "{notSearched, plural, one {# file was not searched.} other {# files were not searched.}}"
 msgstr "{notSearched, plural, one {# file was not searched.} other {# files were not searched.}}"
 
@@ -1412,7 +1412,7 @@ msgid "{position} of {count}"
 msgstr "{position} of {count}"
 
 #: src/features/editor/components/find-bar.tsx:52
-#: src/features/search/components/review-dialog.tsx:128
+#: src/features/search/components/review-dialog.tsx:134
 msgid "{position} of {total}"
 msgstr "{position} of {total}"
 
@@ -1460,7 +1460,7 @@ msgstr "{requester} · worker “{title}”"
 msgid "{resultCount, plural, one {# result} other {# results}}"
 msgstr "{resultCount, plural, one {# result} other {# results}}"
 
-#: src/features/search/components/search-tab.tsx:311
+#: src/features/search/components/search-tab.tsx:308
 msgid "{results} in {fileCount}"
 msgstr "{results} in {fileCount}"
 
@@ -1729,7 +1729,7 @@ msgstr "{TTL_MINUTES, plural, one {Prompt cache stays warm for # minute after th
 msgid "{unpriced} tokens are from models with no price and are left out of the cost."
 msgstr "{unpriced} tokens are from models with no price and are left out of the cost."
 
-#: src/features/search/components/replace-dialog.tsx:58
+#: src/features/search/components/replace-dialog.tsx:61
 msgid "{unsaved, plural, one {# file has unsaved edits. It changes in the editor and stays unsaved.} other {# files have unsaved edits. They change in the editor and stay unsaved.}}"
 msgstr "{unsaved, plural, one {# file has unsaved edits. It changes in the editor and stays unsaved.} other {# files have unsaved edits. They change in the editor and stay unsaved.}}"
 
@@ -4487,7 +4487,7 @@ msgstr "Can’t hear {languageName}, the dictation language."
 #: src/features/schedules/components/delete-schedule-dialog.tsx:39
 #: src/features/schedules/components/import-dialog.tsx:112
 #: src/features/scripts/components/script-dialog.tsx:206
-#: src/features/search/components/replace-dialog.tsx:85
+#: src/features/search/components/replace-dialog.tsx:96
 #: src/features/settings/components/add-provider-dialog.tsx:250
 #: src/features/settings/components/provider-detail.tsx:502
 #: src/features/settings/components/voice-models-card.tsx:134
@@ -5149,7 +5149,7 @@ msgstr "Click to edit"
 #: src/features/composer/components/dictation-notice.tsx:57
 #: src/features/composer/components/image-viewer.tsx:94
 #: src/features/editor/components/disk-change-bar.tsx:108
-#: src/features/editor/components/find-bar.tsx:187
+#: src/features/editor/components/find-bar.tsx:191
 #: src/features/editor/components/tab-context-menu.tsx:24
 #: src/features/memory/components/note-view.tsx:125
 #: src/features/memory/components/note-view.tsx:126
@@ -7354,8 +7354,8 @@ msgid "Disconnected microphone"
 msgstr "Disconnected microphone"
 
 #: src/features/language-server/components/language-server-notice.tsx:43
-#: src/features/search/components/report-card.tsx:65
-#: src/features/search/components/report-card.tsx:68
+#: src/features/search/components/report-card.tsx:63
+#: src/features/search/components/report-card.tsx:66
 #: src/features/threads/components/limit-notice.tsx:70
 #: src/features/threads/components/limit-notice.tsx:71
 msgid "Dismiss"
@@ -8214,23 +8214,23 @@ msgstr "Files restored"
 msgid "Files that were not searched. Files that Git ignores are not counted."
 msgstr "Files that were not searched. Files that Git ignores are not counted."
 
-#: src/features/search/components/search-tab.tsx:194
+#: src/features/search/components/search-tab.tsx:195
 msgid "Files to exclude"
 msgstr "Files to exclude"
 
-#: src/features/search/components/search-tab.tsx:195
+#: src/features/search/components/search-tab.tsx:196
 msgid "files to exclude (e.g. *.test.ts, dist)"
 msgstr "files to exclude (e.g. *.test.ts, dist)"
 
-#: src/features/search/components/search-tab.tsx:183
+#: src/features/search/components/search-tab.tsx:184
 msgid "Files to include"
 msgstr "Files to include"
 
-#: src/features/search/components/search-tab.tsx:184
+#: src/features/search/components/search-tab.tsx:185
 msgid "files to include (e.g. src, *.ts)"
 msgstr "files to include (e.g. src, *.ts)"
 
-#: src/features/search/components/search-tab.tsx:172
+#: src/features/search/components/search-tab.tsx:173
 msgid "Files to include and exclude"
 msgstr "Files to include and exclude"
 
@@ -8278,7 +8278,7 @@ msgstr "Final answers only"
 msgid "Final answers only keeps your prompts and the agent’s last reply of each turn, hiding tool calls and working notes."
 msgstr "Final answers only keeps your prompts and the agent’s last reply of each turn, hiding tool calls and working notes."
 
-#: src/features/editor/components/find-bar.tsx:144
+#: src/features/editor/components/find-bar.tsx:148
 #: src/features/menu-bar/constants.ts:79
 msgid "Find"
 msgstr "Find"
@@ -8287,8 +8287,8 @@ msgstr "Find"
 msgid "Find and import sessions from your agent CLIs"
 msgstr "Find and import sessions from your agent CLIs"
 
-#: src/features/editor/components/find-bar.tsx:118
-#: src/features/editor/components/find-bar.tsx:143
+#: src/features/editor/components/find-bar.tsx:122
+#: src/features/editor/components/find-bar.tsx:147
 #: src/features/editor/utils.ts:321
 msgid "Find in file"
 msgstr "Find in file"
@@ -8309,7 +8309,7 @@ msgstr "Find in Folder…"
 msgid "Find it…"
 msgstr "Find it…"
 
-#: src/features/editor/components/find-bar.tsx:173
+#: src/features/editor/components/find-bar.tsx:177
 #: src/features/editor/utils.ts:335
 msgid "Find next"
 msgstr "Find next"
@@ -8322,7 +8322,7 @@ msgstr "Find Next"
 msgid "Find open-source VS Code themes on Open VSX."
 msgstr "Find open-source VS Code themes on Open VSX."
 
-#: src/features/editor/components/find-bar.tsx:164
+#: src/features/editor/components/find-bar.tsx:168
 #: src/features/editor/utils.ts:336
 msgid "Find previous"
 msgstr "Find previous"
@@ -8409,7 +8409,7 @@ msgstr "Finishing on the phone…"
 msgid "Firewall"
 msgstr "Firewall"
 
-#: src/features/search/components/search-tab.tsx:311
+#: src/features/search/components/search-tab.tsx:308
 msgid "First {results} in {fileCount}"
 msgstr "First {results} in {fileCount}"
 
@@ -9292,8 +9292,8 @@ msgstr "Hide it from the pickers and the thread list filter. Its threads are kep
 msgid "Hide project"
 msgstr "Hide project"
 
-#: src/features/editor/components/find-bar.tsx:112
-#: src/features/search/components/search-tab.tsx:112
+#: src/features/editor/components/find-bar.tsx:116
+#: src/features/search/components/search-tab.tsx:113
 msgid "Hide replace"
 msgstr "Hide replace"
 
@@ -9623,7 +9623,7 @@ msgstr "ignored"
 msgid "Ignored"
 msgstr "Ignored"
 
-#: src/features/search/components/search-tab.tsx:202
+#: src/features/search/components/search-tab.tsx:203
 msgid "Ignored files too"
 msgstr "Ignored files too"
 
@@ -10735,7 +10735,7 @@ msgstr "Leave a comment"
 msgid "Leave out a tool you already run another way."
 msgstr "Leave out a tool you already run another way."
 
-#: src/features/search/components/review-dialog.tsx:135
+#: src/features/search/components/review-dialog.tsx:141
 msgid "Leave this file out"
 msgstr "Leave this file out"
 
@@ -10824,11 +10824,11 @@ msgstr "Limits the providers report for each account. The tick marks how much of
 msgid "Line {line}, column {column}"
 msgstr "Line {line}, column {column}"
 
-#: src/features/search/components/result-row.tsx:171
+#: src/features/search/components/result-row.tsx:174
 msgid "Line {line}: {whole}"
 msgstr "Line {line}: {whole}"
 
-#: src/features/search/components/result-row.tsx:172
+#: src/features/search/components/result-row.tsx:175
 msgid "Line {line}: {whole}. {text} becomes {replacement}"
 msgstr "Line {line}: {whole}. {text} becomes {replacement}"
 
@@ -11674,7 +11674,7 @@ msgstr "Mood Code on {0} has this key:"
 msgid "Mood Code on {name} is already up to date. Update this Mac instead."
 msgstr "Mood Code on {name} is already up to date. Update this Mac instead."
 
-#: src/features/search/backend.ts:90
+#: src/features/search/backend.ts:99
 msgid "Mood Code on {name} is too old to search and replace from here. Update it there first."
 msgstr "Mood Code on {name} is too old to search and replace from here. Update it there first."
 
@@ -12314,8 +12314,8 @@ msgstr "Next {next}"
 msgid "Next {weekday}"
 msgstr "Next {weekday}"
 
-#: src/features/search/components/review-dialog.tsx:117
-#: src/features/search/components/review-dialog.tsx:121
+#: src/features/search/components/review-dialog.tsx:123
+#: src/features/search/components/review-dialog.tsx:127
 msgid "Next file"
 msgstr "Next file"
 
@@ -12746,7 +12746,7 @@ msgid "No pull requests"
 msgstr "No pull requests"
 
 #: src/features/editor/components/find-bar.tsx:51
-#: src/features/search/components/search-tab.tsx:301
+#: src/features/search/components/search-tab.tsx:298
 msgid "No results"
 msgstr "No results"
 
@@ -13214,7 +13214,7 @@ msgstr "Nothing is sent until you press Start thread in the dialog."
 msgid "Nothing is written until you approve. Every file is backed up first."
 msgstr "Nothing is written until you approve. Every file is backed up first."
 
-#: src/features/search/components/search-tab.tsx:301
+#: src/features/search/components/search-tab.tsx:298
 msgid "Nothing left to replace"
 msgstr "Nothing left to replace"
 
@@ -13262,7 +13262,7 @@ msgstr "Nothing to fix."
 msgid "Nothing was changed. Ask the agent again if you still want it."
 msgstr "Nothing was changed. Ask the agent again if you still want it."
 
-#: src/features/search/components/report-card.tsx:61
+#: src/features/search/components/report-card.tsx:59
 msgid "Nothing was replaced."
 msgstr "Nothing was replaced."
 
@@ -13532,7 +13532,7 @@ msgstr "Only if it succeeded"
 msgid "Only images can be attached: {names}"
 msgstr "Only images can be attached: {names}"
 
-#: src/features/editor/components/find-bar.tsx:181
+#: src/features/editor/components/find-bar.tsx:185
 msgid "Only in the selection"
 msgstr "Only in the selection"
 
@@ -13540,7 +13540,7 @@ msgstr "Only in the selection"
 msgid "Only on weekdays"
 msgstr "Only on weekdays"
 
-#: src/features/search/components/search-tab.tsx:190
+#: src/features/search/components/search-tab.tsx:191
 msgid "Only open files"
 msgstr "Only open files"
 
@@ -14551,8 +14551,8 @@ msgstr "Prepare a requested review"
 msgid "Prepares you for today’s meetings with a few lines each."
 msgstr "Prepares you for today’s meetings with a few lines each."
 
-#: src/features/editor/components/find-bar.tsx:205
-#: src/features/search/components/search-tab.tsx:162
+#: src/features/editor/components/find-bar.tsx:209
+#: src/features/search/components/search-tab.tsx:163
 msgid "Preserve case"
 msgstr "Preserve case"
 
@@ -14588,8 +14588,8 @@ msgstr "Prettier, and the JSON language server with schemas for common config fi
 msgid "Prettier, and yaml-language-server with schemas for GitHub workflows, Compose and more."
 msgstr "Prettier, and yaml-language-server with schemas for GitHub workflows, Compose and more."
 
-#: src/features/search/components/review-dialog.tsx:106
-#: src/features/search/components/review-dialog.tsx:110
+#: src/features/search/components/review-dialog.tsx:112
+#: src/features/search/components/review-dialog.tsx:116
 msgid "Previous file"
 msgstr "Previous file"
 
@@ -15653,28 +15653,28 @@ msgstr "Reopening…"
 msgid "Repeat"
 msgstr "Repeat"
 
-#: src/features/editor/components/find-bar.tsx:198
-#: src/features/editor/components/find-bar.tsx:214
+#: src/features/editor/components/find-bar.tsx:202
+#: src/features/editor/components/find-bar.tsx:218
 #: src/features/menu-bar/constants.ts:80
-#: src/features/search/components/replace-dialog.tsx:88
-#: src/features/search/components/result-row.tsx:44
-#: src/features/search/components/result-row.tsx:209
-#: src/features/search/components/result-row.tsx:215
-#: src/features/search/components/search-tab.tsx:155
+#: src/features/search/components/replace-dialog.tsx:99
+#: src/features/search/components/result-row.tsx:45
+#: src/features/search/components/result-row.tsx:212
+#: src/features/search/components/result-row.tsx:218
+#: src/features/search/components/search-tab.tsx:156
 #: src/features/shortcuts/components/keybinding-row.tsx:190
 #: src/features/skills/components/install-dialog.tsx:258
 msgid "Replace"
 msgstr "Replace"
 
-#: src/features/search/components/replace-dialog.tsx:41
+#: src/features/search/components/replace-dialog.tsx:44
 msgid "Replace {matches} in {files}?"
 msgstr "Replace {matches} in {files}?"
 
-#: src/features/editor/components/find-bar.tsx:218
+#: src/features/editor/components/find-bar.tsx:222
 msgid "Replace all"
 msgstr "Replace all"
 
-#: src/features/search/components/search-tab.tsx:275
+#: src/features/search/components/search-tab.tsx:272
 msgid "Replace all…"
 msgstr "Replace all…"
 
@@ -15682,7 +15682,7 @@ msgstr "Replace all…"
 msgid "Replace in file"
 msgstr "Replace in file"
 
-#: src/features/search/utils.ts:428
+#: src/features/search/utils.ts:581
 msgid "Replace in files"
 msgstr "Replace in files"
 
@@ -15690,14 +15690,14 @@ msgstr "Replace in files"
 msgid "Replace in Files"
 msgstr "Replace in Files"
 
-#: src/features/search/components/result-row.tsx:209
-#: src/features/search/components/result-row.tsx:215
-#: src/features/search/components/review-dialog.tsx:138
+#: src/features/search/components/result-row.tsx:212
+#: src/features/search/components/result-row.tsx:218
+#: src/features/search/components/review-dialog.tsx:144
 msgid "Replace in this file"
 msgstr "Replace in this file"
 
-#: src/features/search/components/result-row.tsx:209
-#: src/features/search/components/result-row.tsx:215
+#: src/features/search/components/result-row.tsx:212
+#: src/features/search/components/result-row.tsx:218
 msgid "Replace in this folder"
 msgstr "Replace in this folder"
 
@@ -15705,8 +15705,8 @@ msgstr "Replace in this folder"
 msgid "Replace the token"
 msgstr "Replace the token"
 
-#: src/features/editor/components/find-bar.tsx:197
-#: src/features/search/components/search-tab.tsx:154
+#: src/features/editor/components/find-bar.tsx:201
+#: src/features/search/components/search-tab.tsx:155
 msgid "Replace with"
 msgstr "Replace with"
 
@@ -15714,7 +15714,7 @@ msgstr "Replace with"
 msgid "Replace with links…"
 msgstr "Replace with links…"
 
-#: src/features/search/components/report-card.tsx:62
+#: src/features/search/components/report-card.tsx:60
 msgid "Replaced {matches} in {fileCount}."
 msgstr "Replaced {matches} in {fileCount}."
 
@@ -16643,7 +16643,7 @@ msgstr "Scrollback"
 #: src/features/menu-bar/constants.ts:117
 #: src/features/right-sidebar/constants.ts:10
 #: src/features/schedules/components/schedules-sidebar.tsx:93
-#: src/features/search/components/search-tab.tsx:133
+#: src/features/search/components/search-tab.tsx:134
 #: src/features/sidebar/components/rail.tsx:104
 #: src/routes/settings.tsx:64
 msgid "Search"
@@ -16661,8 +16661,8 @@ msgstr "Search {allCount} skills"
 msgid "Search {projectName}…"
 msgstr "Search {projectName}…"
 
-#: src/features/search/components/search-tab.tsx:219
-#: src/features/search/components/search-tab.tsx:222
+#: src/features/search/components/search-tab.tsx:220
+#: src/features/search/components/search-tab.tsx:223
 msgid "Search again"
 msgstr "Search again"
 
@@ -16722,8 +16722,8 @@ msgstr "Search for a command to run..."
 msgid "Search hooks"
 msgstr "Search hooks"
 
-#: src/features/search/components/search-tab.tsx:132
-#: src/features/search/utils.ts:417
+#: src/features/search/components/search-tab.tsx:133
+#: src/features/search/utils.ts:570
 msgid "Search in files"
 msgstr "Search in files"
 
@@ -16789,7 +16789,7 @@ msgstr "Search pull requests"
 msgid "Search pull requests, or label:bug"
 msgstr "Search pull requests, or label:bug"
 
-#: src/features/search/components/search-results.tsx:177
+#: src/features/search/components/search-results.tsx:191
 msgid "Search results"
 msgstr "Search results"
 
@@ -16932,7 +16932,7 @@ msgid "Send test"
 msgstr "Send test"
 
 #: src/features/search/components/search-menu.tsx:57
-#: src/features/search/components/search-tab.tsx:282
+#: src/features/search/components/search-tab.tsx:279
 msgid "Send to a thread…"
 msgstr "Send to a thread…"
 
@@ -17357,8 +17357,8 @@ msgstr "Show phone access"
 msgid "Show project"
 msgstr "Show project"
 
-#: src/features/editor/components/find-bar.tsx:112
-#: src/features/search/components/search-tab.tsx:112
+#: src/features/editor/components/find-bar.tsx:116
+#: src/features/search/components/search-tab.tsx:113
 msgid "Show replace"
 msgstr "Show replace"
 
@@ -18150,7 +18150,7 @@ msgstr "Still running…"
 #: src/features/schedules/components/run-card.tsx:65
 #: src/features/scripts/components/script-list.tsx:63
 #: src/features/scripts/components/script-list.tsx:99
-#: src/features/search/components/search-tab.tsx:259
+#: src/features/search/components/search-tab.tsx:260
 #: src/features/settings/components/microphone-select.tsx:119
 #: src/features/threads/components/request-panel.tsx:550
 #: src/features/threads/components/request-panel.tsx:555
@@ -18690,7 +18690,7 @@ msgid "That Mood Code theme has no scheme or background."
 msgstr "That Mood Code theme has no scheme or background."
 
 #: src/features/environments/utils.ts:562
-#: src/features/search/backend.ts:114
+#: src/features/search/backend.ts:129
 msgid "That path is not in a project on the other computer."
 msgstr "That path is not in a project on the other computer."
 
@@ -19045,7 +19045,7 @@ msgstr "the last run was still going"
 msgid "The last run’s result"
 msgstr "The last run’s result"
 
-#: src/features/search/components/search-tab.tsx:309
+#: src/features/search/components/search-tab.tsx:306
 msgid "The list stops there. Narrow the search to see the rest."
 msgstr "The list stops there. Narrow the search to see the rest."
 
@@ -19150,7 +19150,7 @@ msgstr "The other computer"
 msgid "The other computer did not add the project."
 msgstr "The other computer did not add the project."
 
-#: src/features/search/backend.ts:92
+#: src/features/search/backend.ts:101
 msgid "The other computer did not answer the search."
 msgstr "The other computer did not answer the search."
 
@@ -19331,13 +19331,17 @@ msgstr "The reasoning effort a new thread starts with. Pick a default model that
 msgid "The recording was too short. Click the microphone, speak, then click it again."
 msgstr "The recording was too short. Click the microphone, speak, then click it again."
 
-#: src/features/search/components/review-dialog.tsx:96
+#: src/features/search/components/review-dialog.tsx:102
 msgid "The replacement is the same as the text, so nothing changes here."
 msgstr "The replacement is the same as the text, so nothing changes here."
 
 #: src/features/bots/components/export-bot-dialog.tsx:152
 msgid "The repositories, project and access you set for a trigger stay here. Names written in its instructions go along. Whoever gets the bot finds them off."
 msgstr "The repositories, project and access you set for a trigger stay here. Names written in its instructions go along. Whoever gets the bot finds them off."
+
+#: src/features/search/utils.ts:448
+msgid "The rest of the matches could not be counted, so nothing was replaced. Try again."
+msgstr "The rest of the matches could not be counted, so nothing was replaced. Try again."
 
 #: src/features/schedules/components/where-fields.tsx:113
 msgid "The run sees and changes the same files you work on."
@@ -19555,6 +19559,10 @@ msgstr "There are {MAX_SCHEDULES} automations, which is the limit. Delete one to
 #: src/features/memory/utils.ts:423
 msgid "There is no note at {path}"
 msgstr "There is no note at {path}"
+
+#: src/features/search/components/replace-dialog.tsx:86
+msgid "These are not all of them: the other computer can only name a part at a time. The rest is listed afterwards."
+msgstr "These are not all of them: the other computer can only name a part at a time. The rest is listed afterwards."
 
 #: src/features/plugins/components/remove-plugin-dialog.tsx:50
 msgid "These are yours and stay on this Mac:"
@@ -19868,7 +19876,7 @@ msgstr "Threads that wait for you, threads an agent is working on and finished t
 msgid "Three pieces wait for you. The oldest was never committed: 4 files in cors, 2 days old."
 msgstr "Three pieces wait for you. The oldest was never committed: 4 files in cors, 2 days old."
 
-#: src/features/search/components/review-dialog.tsx:135
+#: src/features/search/components/review-dialog.tsx:141
 msgid "Tick this file"
 msgstr "Tick this file"
 
@@ -20138,7 +20146,7 @@ msgstr "Try again"
 msgid "Try another tab, or clear the search and category."
 msgstr "Try another tab, or clear the search and category."
 
-#: src/features/search/components/report-card.tsx:86
+#: src/features/search/components/report-card.tsx:84
 msgid "Try the rest again"
 msgstr "Try the rest again"
 
@@ -20326,7 +20334,7 @@ msgstr "Undo"
 msgid "Undo a replacement"
 msgstr "Undo a replacement"
 
-#: src/features/search/components/report-card.tsx:81
+#: src/features/search/components/report-card.tsx:79
 msgid "Undo all"
 msgstr "Undo all"
 
@@ -20334,7 +20342,7 @@ msgstr "Undo all"
 msgid "Undone"
 msgstr "Undone"
 
-#: src/features/search/components/report-card.tsx:59
+#: src/features/search/components/report-card.tsx:57
 msgid "Undone in {fileCount}."
 msgstr "Undone in {fileCount}."
 
@@ -21695,7 +21703,7 @@ msgstr "You can read this thread; sending waits until the computer is back."
 msgid "You can restore it from the Trash."
 msgstr "You can restore it from the Trash."
 
-#: src/features/search/components/replace-dialog.tsx:50
+#: src/features/search/components/replace-dialog.tsx:53
 msgid "You can undo it for 7 days."
 msgstr "You can undo it for 7 days."
 

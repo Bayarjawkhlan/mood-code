@@ -6,7 +6,6 @@ import {
   buildRows,
   filesUnder,
   isTicked,
-  picksOf,
   sortedFiles,
   tickState,
   tickedIn,
@@ -15,7 +14,7 @@ import {
 } from '../results'
 import { useSearch } from '../store'
 import type { ResultRow as Row, TickState } from '../types'
-import { matchesIn, openMatch, relativeFolder, replaceIn } from '../utils'
+import { matchesIn, openMatch, relativeFolder, replaceFiles, replaceMatch, replaceable } from '../utils'
 import { ResultRow } from './result-row'
 
 const OVERSCAN = 12
@@ -29,6 +28,7 @@ export const SearchResults = ({ root }: { root: string }) => {
   const ticks = useSearch((state) => state.ticks)
   const collapsed = useSearch((state) => state.collapsed)
   const showReplace = useSearch((state) => state.showReplace)
+  const canReplace = useSearch((state) => replaceable(root, state) !== null)
   const setTicks = useSearch((state) => state.setTicks)
   const setCollapsed = useSearch((state) => state.setCollapsed)
   const setReviewing = useSearch((state) => state.setReviewing)
@@ -88,14 +88,13 @@ export const SearchResults = ({ root }: { root: string }) => {
 
   const handleReplace = (row: Row) => {
     if (row.kind !== 'match') {
-      void replaceIn(root, picksOf(filesOf(row), ticks))
+      void replaceFiles(root, filesOf(row))
       return
     }
-    const { path, version } = row.file
     // The next match takes over, so one after another needs no pointer.
     const next = rows[rows.indexOf(row) + 1]
     setActiveId(next?.kind === 'match' && next.file === row.file ? row.id : (next?.id ?? null))
-    void replaceIn(root, [{ path, version, only: [row.index] }])
+    void replaceMatch(root, row.file, row.index)
   }
 
   const moveTo = (index: number) => {
@@ -111,9 +110,24 @@ export const SearchResults = ({ root }: { root: string }) => {
     }
   }
 
+  const isInView = (index: number) => {
+    const scroller = scrollRef.current
+    const top = index * ROW_HEIGHT
+    return (
+      scroller !== null && top >= scroller.scrollTop && top + ROW_HEIGHT <= scroller.scrollTop + scroller.clientHeight
+    )
+  }
+
   const handleKeyDown = (event: KeyboardEvent) => {
     if (event.altKey || event.ctrlKey || event.shiftKey) return
     const row = rows[activeIndex]
+    const isAction = event.key === 'Enter' || event.key === ' '
+    // Nothing happens to a row that is out of sight, or again while a key is held down.
+    if (isAction && row && (event.repeat || !isInView(activeIndex))) {
+      event.preventDefault()
+      moveTo(activeIndex)
+      return
+    }
     const page = Math.max(Math.floor((scrollRef.current?.clientHeight ?? 0) / ROW_HEIGHT) - 1, 1)
     if (event.metaKey) {
       if (event.key !== 'Enter' || !row || !showReplace || tickOf(row) === 'off') return
@@ -204,6 +218,7 @@ export const SearchResults = ({ root }: { root: string }) => {
               onOpen={() => handleOpen(row)}
               onToggle={() => handleToggle(row)}
               onTick={(isOn) => handleTick(row, isOn)}
+              canReplace={canReplace}
               onReplace={() => handleReplace(row)}
               style={{ top: index * ROW_HEIGHT }}
             />

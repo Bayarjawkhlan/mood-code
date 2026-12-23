@@ -13,14 +13,18 @@ import { InlineDiff } from '@/features/editor/components/inline-diff'
 import { baseName } from '@/features/files/paths'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useTranslate } from '@/lib/i18n'
+import type { SearchFile } from '@/lib/ipc'
 import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
 import { REFUSAL_LABELS } from '../constants'
 import { problemText } from '../problems'
-import { picksOf, sortedFiles, tickedIn, withFilesTicked } from '../results'
+import { sortedFiles, tickedIn, withFilesTicked } from '../results'
 import { useSearch } from '../store'
-import { loadPreview, relativeFolder, replaceIn } from '../utils'
+import type { Ticks } from '../types'
+import { loadPreview, relativeFolder, replaceFiles, replaceable } from '../utils'
 
-type Shown = { kind: 'diff'; before: string; after: string } | { kind: 'message'; text: string }
+type Preview = { kind: 'diff'; before: string; after: string } | { kind: 'message'; text: string }
+
+type Shown = Preview & { of: SearchFile | undefined; ticks: Ticks }
 
 export const ReviewDialog = ({ root, path }: { root: string; path: string }) => {
   const { t } = useLingui()
@@ -29,18 +33,20 @@ export const ReviewDialog = ({ root, path }: { root: string; path: string }) => 
   const ticks = useSearch((state) => state.ticks)
   const setTicks = useSearch((state) => state.setTicks)
   const setReviewing = useSearch((state) => state.setReviewing)
+  const canReplace = useSearch((state) => replaceable(root, state) !== null)
 
   const [shown, setShown] = useState<Shown | null>(null)
 
   const sorted = sortedFiles(files)
   const index = sorted.findIndex((file) => file.path === path)
   const file = sorted[index]
-  const version = file?.version
+  // The diff of an earlier version, or of other ticks, says nothing about what would be written now.
+  const isShown = shown !== null && shown.of === file && shown.ticks === ticks
 
   useEffect(() => {
     let cancelled = false
-    const show = (next: Shown) => {
-      if (!cancelled) setShown(next)
+    const show = (next: Preview) => {
+      if (!cancelled) setShown({ ...next, of: file, ticks })
     }
     loadPreview(root, path)
       ?.then((preview) => {
@@ -52,7 +58,7 @@ export const ReviewDialog = ({ root, path }: { root: string; path: string }) => 
     return () => {
       cancelled = true
     }
-  }, [root, path, version, ticks, translate])
+  }, [root, path, file, ticks, translate])
 
   // Replaced, or its last match is gone: the next file takes its place, and after the last one the dialog closes.
   useEffect(() => {
@@ -68,7 +74,7 @@ export const ReviewDialog = ({ root, path }: { root: string; path: string }) => 
 
   const handleReplace = () => {
     goTo(index + 1 < sorted.length ? index + 1 : index - 1)
-    void replaceIn(root, picksOf([file], ticks))
+    void replaceFiles(root, [file])
   }
 
   const name = baseName(path)
@@ -134,7 +140,7 @@ export const ReviewDialog = ({ root, path }: { root: string; path: string }) => 
               <Button variant='outline' size='sm' onClick={() => setTicks(withFilesTicked([file], ticks, !isOn))}>
                 {isOn ? <Trans>Leave this file out</Trans> : <Trans>Tick this file</Trans>}
               </Button>
-              <Button size='sm' disabled={!isOn} onClick={handleReplace}>
+              <Button size='sm' disabled={!isOn || !isShown || !canReplace} onClick={handleReplace}>
                 <Trans>Replace in this file</Trans>
               </Button>
             </>

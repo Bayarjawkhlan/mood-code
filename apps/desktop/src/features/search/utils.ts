@@ -21,45 +21,73 @@ import type {
   ReplacePick,
   SearchFile,
   SearchMatch,
-  SearchQuery
+  SearchQuery,
+  UndoReport
 } from '@/lib/ipc'
 import { backendOf } from './backend'
 import { MAX_REFRESHED_FILES, REFRESH_DEBOUNCE_MS } from './constants'
 import { buildAsk } from './prompt'
 import { picksOf, sortedFiles, splitGlobs, tickedIn, withRefreshed } from './results'
 import { useSearch } from './store'
-import type { Ticks } from './types'
+import type { ListedSearch, ReplacedReport, Ticks } from './types'
 
 type SearchState = ReturnType<typeof useSearch.getState>
 
-const openPaths = () => [...new Set(useEditor.getState().groups.flatMap((group) => group.tabs.map((tab) => tab.path)))]
+const openPaths = (root: string) => {
+  const paths = useEditor.getState().groups.flatMap((group) => group.tabs.map((tab) => tab.path))
+  return [...new Set(paths)].filter((path) => isInside(root, path))
+}
 
-export const findQueryOf = ({ query, replacement, options, showReplace }: SearchState): FindQuery => ({
+// The search may run on another computer, so text of any other project never goes along.
+const unsavedIn = (root: string) => unsavedTexts().filter(({ path }) => isInside(root, path))
+
+const findQueryOf = ({ query, replacement, options, showReplace }: SearchState): FindQuery => ({
   pattern: query,
   ...options,
   preserveCase: showReplace && options.preserveCase,
   replacement: showReplace ? replacement : null
 })
 
-const queryOf = (state: SearchState): SearchQuery => ({
+const queryOf = (root: string, state: SearchState): SearchQuery => ({
   ...findQueryOf(state),
   include: state.showFilters ? splitGlobs(state.include) : [],
   exclude: state.showFilters ? splitGlobs(state.exclude) : [],
   ignoredFiles: state.showFilters && state.ignoredFiles,
-  openFiles: state.showFilters && state.openOnly ? openPaths() : null,
+  openFiles: state.showFilters && state.openOnly ? openPaths(root) : null,
   changedFiles: null,
   countOnly: false
 })
 
-export const searchKey = (root: string, state: SearchState) => JSON.stringify([root, queryOf(state)])
+export const searchKey = (root: string, state: SearchState) => JSON.stringify([root, queryOf(root, state)])
+
+const findIn = ({ pattern, matchCase, wholeWord, isRegex, preserveCase, replacement }: SearchQuery): FindQuery => ({
+  pattern,
+  matchCase,
+  wholeWord,
+  isRegex,
+  preserveCase,
+  replacement
+})
+
+const isSameFind = (a: FindQuery, b: FindQuery) => JSON.stringify(a) === JSON.stringify(b)
+
+// The list may be replaced only while the fields still say what it was searched with.
+export const replaceable = (root: string, state: SearchState) => {
+  const { listed, writing, isCounting } = state
+  if (listed === null || writing !== null || isCounting || listed.query.replacement === null) return null
+  return listed.key === searchKey(root, state) ? listed : null
+}
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 const textsOf = (unsaved: ReadonlyArray<UnsavedText>) => unsaved.map(({ path, text }) => ({ path, text }))
 
-let nextSearchId = 0
+// Two windows of this Mac may ask the same other computer, which tells their requests apart by these.
+let nextSearchId = Math.floor(Math.random() * 2 ** 30)
 let searchedRoot: string | null = null
 let searchedText = ''
+// Ticks are kept by the place of a match in its file, so they hold only while the same matches are found.
+let tickedKey = ''
 let incoming: Array<SearchFile> = []
 let flushFrame = 0
 // The files on screen belong to the search before until the new one has something to show, so the list never blinks.
@@ -67,6 +95,11 @@ let isStale = false
 
 const pendingPaths = new Set<string>()
 let isRefreshing = false
+let isUndoing = false
+
+const note = (root: string, paths: ReadonlyArray<string>) => {
+  if (root === searchedRoot) for (const path of paths) pendingPaths.add(path)
+}
 
 const withoutReplaced = (files: ReadonlyArray<SearchFile>, replaced: SearchState['replaced']) =>
   files.filter((file) => replaced[file.path] !== file.version)
@@ -100,19 +133,31 @@ export const cancelSearch = () => {
       .catch((error: unknown) => console.error('Search cancel failed', error))
   }
   dropIncoming()
-  useSearch.setState({ status: 'idle', searchedKey: null, searchId: ++nextSearchId })
+  useSearch.setState({ status: 'idle', searchedKey: null, listed: null, searchId: ++nextSearchId })
 }
 
-export const startSearch = async (root: string) => {
+export const startSearch = async (root: string, replaced: SearchState['replaced'] = {}) => {
   cancelSearch()
   dropIncoming()
   pendingPaths.clear()
   const state = useSearch.getState()
+  const query = queryOf(root, state)
   const key = searchKey(root, state)
-  // Another replacement or option for the same words keeps what was unticked; other words start over.
+  const matchKey = JSON.stringify([root, query.pattern, query.matchCase, query.wholeWord, query.isRegex])
   const isSameText = searchedRoot === root && searchedText === state.query
-  const kept = isSameText ? { ticks: state.ticks } : { ticks: {}, collapsed: new Set<string>() }
-  const blank = { searchedKey: key, limited: false, leftOut: [], problem: null, error: null, replaced: {}, ...kept }
+  const blank = {
+    searchedKey: key,
+    listed: null,
+    plan: null,
+    limited: false,
+    leftOut: [],
+    problem: null,
+    error: null,
+    replaced,
+    ...(matchKey !== tickedKey && { ticks: {} }),
+    ...(!isSameText && { collapsed: new Set<string>() })
+  }
+  tickedKey = matchKey
   searchedRoot = root
   searchedText = state.query
   if (!state.query) {
@@ -125,7 +170,7 @@ export const startSearch = async (root: string) => {
   useSearch.setState({ ...blank, searchId: id, status: 'searching' })
   const isCurrent = () => useSearch.getState().searchId === id
   try {
-    const outcome = await backendOf(root).search(id, root, queryOf(state), textsOf(unsavedTexts()), (file) => {
+    const outcome = await backendOf(root).search('list', id, root, query, textsOf(unsavedIn(root)), (file) => {
       if (!isCurrent()) return
       incoming.push(file)
       if (flushFrame === 0) flushFrame = requestAnimationFrame(flush)
@@ -142,7 +187,12 @@ export const startSearch = async (root: string) => {
     cancelAnimationFrame(flushFrame)
     flush()
     const { cancelled, limited, leftOut } = outcome.summary
-    useSearch.setState({ status: cancelled ? 'idle' : 'done', limited, leftOut })
+    useSearch.setState({
+      status: cancelled ? 'idle' : 'done',
+      listed: cancelled ? null : { root, key, query },
+      limited,
+      leftOut
+    })
     void refreshFiles(root)
   } catch (error) {
     if (!isCurrent()) return
@@ -154,28 +204,29 @@ export const startSearch = async (root: string) => {
 const refreshFiles = async (root: string) => {
   const state = useSearch.getState()
   if (pendingPaths.size === 0 || isRefreshing || state.writing !== null) return
-  if (state.status !== 'done' || state.searchedKey !== searchKey(root, state)) return
+  const { listed } = state
+  if (listed === null || listed.key !== searchKey(root, state)) return
   const paths = [...pendingPaths]
   pendingPaths.clear()
   if (paths.length > MAX_REFRESHED_FILES || paths.includes(root)) {
-    await startSearch(root)
+    await startSearch(root, state.replaced)
     return
   }
   isRefreshing = true
-  const query = queryOf(state)
+  const { query } = listed
   const openFiles = query.openFiles?.filter((path) => paths.includes(path)) ?? null
   const found: Array<SearchFile> = []
   try {
     const outcome = await backendOf(root).search(
+      'refresh',
       ++nextSearchId,
       root,
       { ...query, openFiles, changedFiles: paths },
-      textsOf(unsavedTexts()),
+      textsOf(unsavedIn(root)),
       (file) => found.push(file)
     )
     const now = useSearch.getState()
-    const isSame = now.searchId === state.searchId && now.searchedKey === state.searchedKey
-    if (outcome.type === 'problem' || outcome.summary.cancelled || !isSame) return
+    if (outcome.type === 'problem' || outcome.summary.cancelled || now.listed !== listed) return
     useSearch.setState({ files: withRefreshed(now.files, paths, withoutReplaced(found, now.replaced)) })
   } catch (error) {
     console.error('Could not look at the changed files again', error)
@@ -188,16 +239,16 @@ const refreshFiles = async (root: string) => {
 export const watchResults = (root: string) => {
   let timer: ReturnType<typeof setTimeout> | undefined
   let isOver = false
-  const note = (paths: ReadonlyArray<string>) => {
+  const look = (paths: ReadonlyArray<string>) => {
     if (isOver) return
     const inside = paths.filter((path) => isInside(root, path) && !path.startsWith(`${root}/.git/`))
     if (inside.length === 0) return
-    for (const path of inside) pendingPaths.add(path)
+    note(root, inside)
     clearTimeout(timer)
     timer = setTimeout(() => void refreshFiles(root), REFRESH_DEBOUNCE_MS)
   }
-  const stopFiles = onFilesChanged(note)
-  const stopTexts = onTextChanged((path) => note([path]))
+  const stopFiles = onFilesChanged(look)
+  const stopTexts = onTextChanged((path) => look([path]))
   return () => {
     isOver = true
     clearTimeout(timer)
@@ -238,17 +289,31 @@ export const loadRecent = async (root: string) => {
   }
 }
 
+const forget = async (root: string, id: string | null, paths: Array<string>) => {
+  if (id === null || paths.length === 0) return
+  await backendOf(root)
+    .forget(root, id, paths)
+    .catch((error: unknown) => console.error('Could not tidy the record of a replacement', error))
+}
+
 const isWhole = (pick: ReplacePick) => pick.only === undefined && (pick.skip?.length ?? 0) === 0
 
-export const replaceIn = async (root: string, picks: Array<ReplacePick>) => {
-  const state = useSearch.getState()
-  if (state.writing !== null || picks.length === 0) return
-  const unsaved = unsavedTexts()
+const refreshAfter = async (root: string, paths: ReadonlyArray<string>) => {
+  syncOpenBuffers()
+  note(root, paths)
+  await Promise.all([refreshFiles(root), loadRecent(root)])
+}
+
+const write = async (listed: ListedSearch, picks: Array<ReplacePick>, first?: ReplacedReport) => {
+  if (picks.length === 0 || isUndoing) return
+  const { root } = listed
+  const find = findIn(listed.query)
+  const unsaved = unsavedIn(root)
   const id = ++nextSearchId
   rememberSearch(root)
-  useSearch.setState({ plan: null, report: null, writing: { done: 0, total: picks.length }, searchId: id })
+  useSearch.setState({ plan: null, report: null, writing: { id, root, done: 0, total: picks.length } })
   try {
-    const outcome = await backendOf(root).replace(id, root, findQueryOf(state), picks, textsOf(unsaved), (done) => {
+    const outcome = await backendOf(root).replace(id, root, find, picks, textsOf(unsaved), (done) => {
       const { writing } = useSearch.getState()
       if (writing && done > writing.done) useSearch.setState({ writing: { ...writing, done } })
     })
@@ -257,50 +322,112 @@ export const replaceIn = async (root: string, picks: Array<ReplacePick>) => {
       return
     }
     const missed = applyOpenEdits(outcome.report.open, unsaved)
-    const report = { ...outcome.report, left: [...outcome.report.left, ...missed] }
-    const open = report.open.filter(({ path }) => !missed.some((file) => file.path === path))
+    const refused = missed.map((file) => file.path)
+    await forget(root, outcome.report.id, refused)
+    const open = outcome.report.open.filter(({ path }) => !refused.includes(path))
+    const report = { ...outcome.report, open, left: [...outcome.report.left, ...missed] }
     const changed = [...report.written.map((file) => file.path), ...open.map((file) => file.path)]
     const matches =
       report.written.reduce((total, file) => total + file.changes, 0) +
       open.reduce((total, file) => total + file.edits.length, 0)
     const whole = new Set(picks.filter(isWhole).map((pick) => pick.path))
     const done = new Set(changed.filter((path) => whole.has(path)))
+    const written = report.written.filter(({ path }) => whole.has(path)).map((file) => [file.path, file.version])
     useSearch.setState((now) => ({
       writing: null,
-      report: { kind: 'replaced', report: { ...report, open }, matches, files: changed.length },
-      files: now.files.filter((file) => !done.has(file.path)),
-      replaced: {
-        ...now.replaced,
-        ...Object.fromEntries(
-          report.written.filter(({ path }) => whole.has(path)).map((file) => [file.path, file.version])
-        )
-      }
+      report: {
+        kind: 'replaced',
+        root,
+        find,
+        report,
+        matches: matches + (first?.matches ?? 0),
+        files: changed.length + (first?.files ?? 0),
+        undoIds: [...(report.id === null ? [] : [report.id]), ...(first?.undoIds ?? [])]
+      },
+      // Another search may be on the list by now, and what this one wrote says nothing about it.
+      ...(now.listed === listed && {
+        files: now.files.filter((file) => !done.has(file.path)),
+        replaced: { ...now.replaced, ...Object.fromEntries(written) }
+      })
     }))
-    syncOpenBuffers()
-    for (const path of [...changed, ...report.left.map((file) => file.path)]) pendingPaths.add(path)
+    const { listed: now, limited, replaced } = useSearch.getState()
+    // The list held only a part, so the rest takes its place.
+    if (now === listed && limited) void startSearch(root, replaced)
     for (const { path } of open) if (done.has(path)) pendingPaths.delete(path)
-    await Promise.all([refreshFiles(root), loadRecent(root)])
+    const again = [...changed.filter((path) => !open.some((file) => file.path === path) || !done.has(path))]
+    await refreshAfter(root, [...again, ...report.left.map((file) => file.path)])
   } catch (error) {
+    // Another computer may have gone on writing after the answer was lost, so look at what is there now.
     useSearch.setState({ writing: null })
     toast.error(errorText(error))
+    await refreshAfter(
+      root,
+      picks.map((pick) => pick.path)
+    )
   }
 }
 
-export const stopReplacing = (root: string) => {
-  const { writing, searchId } = useSearch.getState()
-  if (writing) void backendOf(root).cancel(searchId)
+// Rows may be drawn a moment after the list has changed, so files are taken only when they are still on it.
+const listedWith = (root: string, files: ReadonlyArray<SearchFile>) => {
+  const state = useSearch.getState()
+  const shown = new Set(state.files)
+  return files.every((file) => shown.has(file)) ? replaceable(root, state) : null
 }
 
-const countAll = async (root: string, state: SearchState) => {
+export const replaceFiles = async (root: string, files: ReadonlyArray<SearchFile>) => {
+  const listed = listedWith(root, files)
+  if (listed) await write(listed, picksOf(files, useSearch.getState().ticks))
+}
+
+export const replaceMatch = async (root: string, file: SearchFile, index: number) => {
+  const listed = listedWith(root, [file])
+  if (listed) await write(listed, [{ path: file.path, version: file.version, only: [index] }])
+}
+
+export const replacePlanned = async (root: string) => {
+  const state = useSearch.getState()
+  const { plan } = state
+  useSearch.setState({ plan: null })
+  if (plan && replaceable(root, state) === plan.listed) await write(plan.listed, plan.picks)
+}
+
+// Only what the list shows now is replaced again: a file that changed was searched again and shows its new matches.
+export const retryPicks = (root: string, state: SearchState): Array<ReplacePick> => {
+  const { report, files, ticks } = state
+  const listed = replaceable(root, state)
+  if (report?.kind !== 'replaced' || report.root !== root || !listed) return []
+  if (!isSameFind(report.find, findIn(listed.query))) return []
+  const paths = new Set(report.report.left.map((file) => file.path))
+  return picksOf(
+    files.filter((file) => paths.has(file.path)),
+    ticks
+  )
+}
+
+export const retryRest = async (root: string) => {
+  const state = useSearch.getState()
+  const listed = replaceable(root, state)
+  if (listed && state.report?.kind === 'replaced') await write(listed, retryPicks(root, state), state.report)
+}
+
+export const stopReplacing = () => {
+  const { writing } = useSearch.getState()
+  if (writing) void backendOf(writing.root).cancelReplace(writing.id)
+}
+
+const countAll = async ({ root, query }: ListedSearch) => {
   const files: Array<SearchFile> = []
   const outcome = await backendOf(root).search(
+    'count',
     ++nextSearchId,
     root,
-    { ...queryOf(state), countOnly: true },
-    textsOf(unsavedTexts()),
+    { ...query, countOnly: true },
+    textsOf(unsavedIn(root)),
     (file) => files.push(file)
   )
-  return outcome.type === 'done' && !outcome.summary.cancelled ? files : null
+  if (outcome.type === 'problem' || outcome.summary.cancelled) return null
+  const { leftOut, limited } = outcome.summary
+  return { files, leftOut, isPartial: limited }
 }
 
 export const matchesIn = (files: ReadonlyArray<SearchFile>, ticks: Ticks) =>
@@ -309,64 +436,87 @@ export const matchesIn = (files: ReadonlyArray<SearchFile>, ticks: Ticks) =>
 // A list that was cut short is searched to its end first, so the question names every match that will change.
 export const askToReplaceAll = async (root: string) => {
   const state = useSearch.getState()
-  if (state.status !== 'done' || state.writing !== null || state.isCounting) return
-  const key = state.searchedKey
-  let { files } = state
+  const listed = replaceable(root, state)
+  if (!listed) return
+  let { files, leftOut } = state
+  let isPartial = false
   if (state.limited) {
     useSearch.setState({ isCounting: true })
+    let counted: Awaited<ReturnType<typeof countAll>> = null
     try {
-      const all = await countAll(root, state)
-      if (all === null || useSearch.getState().searchedKey !== key) return
-      files = all
+      counted = await countAll(listed)
+      if (!counted) toast.error(t`The rest of the matches could not be counted, so nothing was replaced. Try again.`)
     } catch (error) {
       toast.error(errorText(error))
-      return
     } finally {
       useSearch.setState({ isCounting: false })
     }
+    const now = useSearch.getState()
+    if (!counted || replaceable(root, now) !== listed) return
+    files = withoutReplaced(counted.files, now.replaced)
+    ;({ leftOut, isPartial } = counted)
   }
   const { ticks } = useSearch.getState()
   const picks = picksOf(files, ticks)
   const picked = new Set(picks.map((pick) => pick.path))
-  const unsaved = new Set(unsavedTexts().map((text) => text.path))
+  const unsaved = new Set(unsavedIn(root).map((text) => text.path))
   useSearch.setState({
     plan: {
+      listed,
       picks,
       matches: matchesIn(files, ticks),
       unsaved: picks.filter((pick) => unsaved.has(pick.path)).length,
       unticked: files.filter((file) => !file.locked && !picked.has(file.path)),
-      locked: files.filter((file) => file.locked)
+      locked: files.filter((file) => file.locked),
+      leftOut,
+      isPartial
     }
   })
 }
 
-export const undoReplacement = async (root: string, id: string) => {
-  const unsaved = unsavedTexts()
-  try {
-    const result = await backendOf(root).undo(root, id, textsOf(unsaved))
-    const missed = applyOpenEdits(result.open, unsaved)
-    const refused = new Set(missed.map((file) => file.path))
-    const back = result.open.map((file) => file.path).filter((path) => !refused.has(path))
-    if (back.length > 0) await backendOf(root).forget(root, id, back)
-    const report = { ...result, left: [...result.left, ...missed] }
-    const files = report.restored.length + report.open.length - missed.length
-    useSearch.setState({ report: { kind: 'undone', report, files }, replaced: {} })
-    syncOpenBuffers()
-    for (const path of [...report.restored, ...report.open.map((file) => file.path)]) pendingPaths.add(path)
-    await Promise.all([refreshFiles(root), loadRecent(root)])
-  } catch (error) {
-    toast.error(errorText(error))
-    await loadRecent(root)
-  }
+const undoOne = async (root: string, id: string) => {
+  const unsaved = unsavedIn(root)
+  const result = await backendOf(root).undo(root, id, textsOf(unsaved))
+  const missed = applyOpenEdits(result.open, unsaved)
+  const refused = missed.map((file) => file.path)
+  const open = result.open.filter(({ path }) => !refused.includes(path))
+  await forget(
+    root,
+    id,
+    open.map((file) => file.path)
+  )
+  return { ...result, open, left: [...result.left, ...missed] }
 }
 
-// Only what the list shows now is replaced again: a file that changed was searched again and shows its new matches.
-export const retryPicks = (left: ReadonlyArray<LeftFile>, files: ReadonlyArray<SearchFile>, ticks: Ticks) => {
-  const paths = new Set(left.map((file) => file.path))
-  return picksOf(
-    files.filter((file) => paths.has(file.path)),
-    ticks
-  )
+// Newest first, since an older replacement can be taken back only from the text it left.
+export const undoReplacements = async (root: string, ids: ReadonlyArray<string>) => {
+  if (isUndoing || useSearch.getState().writing !== null) return
+  isUndoing = true
+  const total: UndoReport = { restored: [], open: [], left: [] }
+  try {
+    for (const id of ids) {
+      const { restored, open, left } = await undoOne(root, id)
+      total.restored.push(...restored)
+      total.open.push(...open)
+      total.left.push(...left)
+    }
+  } catch (error) {
+    toast.error(errorText(error))
+    // Which files the lost answer named is not known, so the whole list is looked at again.
+    if (root === searchedRoot) note(root, [root])
+  } finally {
+    isUndoing = false
+  }
+  const back = [...new Set([...total.restored, ...total.open.map((file) => file.path)])]
+  if (back.length > 0 || total.left.length > 0) {
+    const report = {
+      ...total,
+      left: total.left.filter((file, at, all) => all.findIndex((x) => x.path === file.path) === at)
+    }
+    useSearch.setState({ report: { kind: 'undone', root, report, files: back.length } })
+  }
+  if (root === searchedRoot) useSearch.setState({ replaced: {} })
+  await refreshAfter(root, back)
 }
 
 export const recentLabel = ({ label, files }: RecentEdit) => {
@@ -378,11 +528,11 @@ export const recentLabel = ({ label, files }: RecentEdit) => {
 export const loadPreview = (root: string, path: string) => {
   const state = useSearch.getState()
   const file = state.files.find((candidate) => candidate.path === path)
-  if (!file) return null
+  if (!file || state.listed === null) return null
   const [pick] = picksOf([{ ...file, locked: undefined }], state.ticks)
-  const unsaved = textsOf(unsavedTexts().filter((text) => text.path === path))
+  const unsaved = textsOf(unsavedIn(root).filter((text) => text.path === path))
   // Nothing ticked still shows what would change, so the diff can be looked at before deciding.
-  return backendOf(root).preview(root, findQueryOf(state), pick ?? { path, version: file.version }, unsaved)
+  return backendOf(root).preview(root, findIn(state.listed.query), pick ?? { path, version: file.version }, unsaved)
 }
 
 export const sendToThread = ({ root, project }: ActiveLocation) => {

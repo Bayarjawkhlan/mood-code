@@ -12,7 +12,7 @@ import {
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
 import { useSearch } from '../store'
-import { replaceIn } from '../utils'
+import { replacePlanned } from '../utils'
 import { FileNames } from './file-names'
 
 export const ReplaceDialog = ({ root }: { root: string }) => {
@@ -21,17 +21,20 @@ export const ReplaceDialog = ({ root }: { root: string }) => {
   const plan = useSearch((state) => state.plan)
   const query = useSearch((state) => state.query)
   const replacement = useSearch((state) => state.replacement)
-  const leftOut = useSearch((state) => state.leftOut)
   const setPlan = useSearch((state) => state.setPlan)
 
   if (!plan) return null
-  const { picks, unsaved, unticked, locked } = plan
+  const { picks, unsaved, unticked, locked, leftOut, isPartial } = plan
   const matches = plural(plan.matches, { one: '# match', other: '# matches' })
   const files = plural(picks.length, { one: '# file', other: '# files' })
   const notSearched = leftOut.reduce((total, group) => total + group.count, 0)
   return (
     <AlertDialog open onOpenChange={(open) => !open && setPlan(null)}>
       <AlertDialogContent
+        // The key that opened the question may still be held down.
+        onKeyDown={(event) => {
+          if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault()
+        }}
         onOpenAutoFocus={(event) => {
           event.preventDefault()
           replaceRef.current?.focus()
@@ -78,13 +81,21 @@ export const ReplaceDialog = ({ root }: { root: string }) => {
                 <Plural value={notSearched} one='# file was not searched.' other='# files were not searched.' />
               </li>
             ) : null}
+            {isPartial ? (
+              <li>
+                <Trans>
+                  These are not all of them: the other computer can only name a part at a time. The rest is listed
+                  afterwards.
+                </Trans>
+              </li>
+            ) : null}
           </ul>
         ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel>
             <Trans>Cancel</Trans>
           </AlertDialogCancel>
-          <AlertDialogAction ref={replaceRef} disabled={picks.length === 0} onClick={() => void replaceIn(root, picks)}>
+          <AlertDialogAction ref={replaceRef} disabled={picks.length === 0} onClick={() => void replacePlanned(root)}>
             <Trans>Replace</Trans>
           </AlertDialogAction>
         </AlertDialogFooter>

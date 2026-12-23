@@ -132,8 +132,9 @@ fn user_theme(state: &serde_json::Value, id: &str) -> Option<Saved> {
         id: id.to_owned(),
         background: rgb(background)?,
         dark,
+        // `:root` makes it win over the app's own CSS, which comes later in the page.
         css: Some(format!(
-            "[data-theme=\"{id}\"]{{color-scheme:{scheme};{declarations}}}"
+            ":root[data-theme=\"{id}\"]{{color-scheme:{scheme};{declarations}}}"
         )),
     })
 }
@@ -478,7 +479,7 @@ mod tests {
         assert_eq!(
             saved.css.as_deref(),
             Some(
-                "[data-theme=\"user-1a2b\"]{color-scheme:light;--background:#f5f7f8;--foreground:#241523;}"
+                ":root[data-theme=\"user-1a2b\"]{color-scheme:light;--background:#f5f7f8;--foreground:#241523;}"
             )
         );
         assert!(init_script(&saved).contains("style.id = 'user-themes'"));

@@ -87,11 +87,11 @@ export const themeCss = (id: string, scheme: Scheme, tokens: Readonly<Record<str
   themeBlock(`[data-theme="${id}"]`, scheme, new Map(Object.entries(tokens)))
 
 export const writeStyle = (id: string, css: string) => {
-  const existing = document.getElementById(id)
-  const style = existing ?? document.createElement('style')
+  const style = document.getElementById(id) ?? document.createElement('style')
   style.id = id
   style.textContent = css
-  if (!existing) document.head.append(style)
+  // Rust puts the saved theme's style before <head>, where `:root` in the app's own CSS would win over it.
+  document.head.append(style)
 }
 
 const userThemeCss = (themes: ReadonlyArray<UserTheme>) =>

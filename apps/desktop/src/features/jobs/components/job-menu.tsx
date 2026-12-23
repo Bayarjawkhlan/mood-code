@@ -20,6 +20,7 @@ import {
   CheckIcon,
   ClockIcon,
   CopyIcon,
+  GitMergeIcon,
   KanbanIcon,
   MessageSquareIcon,
   PanelRightOpenIcon,
@@ -28,12 +29,12 @@ import {
   PlayIcon,
   Trash2Icon
 } from 'lucide-react'
-import { mainAction } from '../actions'
+import { isWorthMerging, mainAction } from '../actions'
 import { COLUMN_LABELS, JOB_COLUMNS } from '../constants'
 import { approvePlan, pauseJob } from '../runner'
 import { useJobs } from '../store'
 import type { Job, JobView } from '../types'
-import { changeWhen, copyJob, deleteJob, moveJob, openJobEditor } from '../utils'
+import { changeWhen, copyJob, deleteJob, finishJob, moveJob, openJobEditor } from '../utils'
 
 type ItemProps = {
   variant?: 'default' | 'destructive'
@@ -78,6 +79,7 @@ export const JobMenuItems = ({ job, view, menu }: JobMenuItemsProps) => {
   const main = mainAction(job, view)
   const canStart = main === null && (view.column === 'pending' || view.column === 'waiting') && !view.isOpen
   const canPause = view.isOpen && view.reason?.kind !== 'stopping'
+  const canMerge = view.reason?.kind === 'handedIn' && isWorthMerging(job, view)
   const isQueued = job.phase.kind === 'queued' && !view.isOpen
   return (
     <>
@@ -98,8 +100,14 @@ export const JobMenuItems = ({ job, view, menu }: JobMenuItemsProps) => {
       <Separator />
       {main ? (
         <Item onSelect={main.run}>
-          {view.column === 'done' ? <CheckIcon /> : <PlayIcon />}
+          {view.group !== 'toReview' ? <PlayIcon /> : canMerge ? <GitMergeIcon /> : <CheckIcon />}
           {main.label}
+        </Item>
+      ) : null}
+      {canMerge ? (
+        <Item onSelect={() => finishJob(job.id)}>
+          <CheckIcon />
+          <Trans>Finish without merging…</Trans>
         </Item>
       ) : null}
       {view.reason?.kind === 'planReady' ? (

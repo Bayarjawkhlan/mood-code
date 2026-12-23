@@ -348,6 +348,28 @@ describe('merging by a click', () => {
     expect(app.git.tip('main')).toBe(before)
   })
 
+  it('does not start a blocked merge again by itself after a restart', async () => {
+    await start('ask', [job('a')])
+    app.git.checkout.isDirty = true
+    askToLand('a', { isAsIs: false })
+    await settle()
+    app.git.checkout.isDirty = false
+    await restart()
+    await settle(30 * MINUTE)
+    expect(placeOf('a')).toEqual(['toReview', 'handedIn'])
+    expect(app.git.moves).toEqual([])
+  })
+
+  it('finishes a job whose branch the owner merged by hand, with nothing to undo', async () => {
+    await start('ask', [job('a')])
+    app.git.branches.set('main', app.git.tip(must('a').work?.branch ?? ''))
+    askToLand('a', { isAsIs: false })
+    await settle()
+    expect(must('a').phase).toMatchObject({ kind: 'finished', how: 'merged' })
+    expect(app.git.moves).toEqual([])
+    expect(useJobs.getState().merges[P1]).toBeUndefined()
+  })
+
   it('does not merge under an agent that works in the checkout', async () => {
     await start('ask', [job('a')])
     const guest = { ...threadOf('a'), id: 'guest', title: 'Guest', items: [], turnStartedAt: Date.now() }

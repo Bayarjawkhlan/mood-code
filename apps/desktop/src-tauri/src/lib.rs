@@ -355,6 +355,8 @@ pub fn run() {
             jobs::land::job_landing_refresh,
             jobs::land::job_branch_delete,
             jobs::land::job_commits,
+            jobs::diff::job_diff_files,
+            jobs::diff::job_file_at,
             automation::allow::automation_rule_offers,
             automation::allow::automation_allow_always,
             automation::allow::automation_rule_remove,

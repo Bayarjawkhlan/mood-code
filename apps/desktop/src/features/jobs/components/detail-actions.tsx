@@ -3,12 +3,14 @@ import { Button } from '@/components/ui/button'
 import { openThreadById } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import { MessageSquareIcon } from 'lucide-react'
-import { mainAction } from '../actions'
+import { isWorthMerging, mainAction } from '../actions'
 import { useJobDialogs } from '../dialogs'
+import { cancelLanding } from '../landing'
 import { checkState, reviewState } from '../results'
 import { approvePlan, checkAgain } from '../runner'
 import type { Job, JobView } from '../types'
-import { changeWhen, moveJob } from '../utils'
+import { changeWhen, finishJob, moveJob } from '../utils'
+import { ShipMenu } from './ship-menu'
 
 type DetailActionsProps = { job: Job; view: JobView }
 
@@ -29,6 +31,10 @@ export const DetailActions = ({ job, view }: DetailActionsProps) => {
   const isOutdated = view.group === 'toReview' && (checkState(job) === 'old' || reviewState(job) === 'old')
   const canStart = main === null && !view.isOpen && (view.column === 'pending' || view.column === 'waiting')
   const isQueued = job.phase.kind === 'queued' && !view.isOpen
+  const isOver = job.phase.kind === 'handedIn' || job.phase.kind === 'stopped'
+  const canShip = isOver && !view.isOpen && job.change?.tree != null && hasThread
+  // The main button merges, so finishing without that stands beside it.
+  const canFinish = kind === 'landStopped' || (view.group === 'toReview' && isWorthMerging(job, view) && !job.landing)
   const askForChanges = () => setAsk({ kind: 'reopen', jobId })
   return (
     <div className='flex flex-wrap items-center gap-1.5'>
@@ -80,6 +86,22 @@ export const DetailActions = ({ job, view }: DetailActionsProps) => {
           <Trans>Ask for changes…</Trans>
         </Button>
       ) : null}
+      {kind === 'landStopped' && hasThread ? (
+        <Button size='sm' variant='outline' onClick={askForChanges}>
+          <Trans>Ask for changes…</Trans>
+        </Button>
+      ) : null}
+      {canFinish ? (
+        <Button size='sm' variant='outline' onClick={() => finishJob(jobId)}>
+          <Trans>Finish…</Trans>
+        </Button>
+      ) : null}
+      {job.landing && isOver && !view.isOpen ? (
+        <Button size='sm' variant='outline' onClick={() => cancelLanding(jobId)}>
+          <Trans>Do not merge</Trans>
+        </Button>
+      ) : null}
+      {canShip ? <ShipMenu job={job} /> : null}
       {isOutdated ? (
         <Button size='sm' variant='outline' onClick={() => checkAgain(jobId)}>
           <Trans>Check again</Trans>

@@ -350,6 +350,7 @@ const nothing = {
   uncommitted: 0,
   ignored: { count: 0, complete: true },
   commits: 0,
+  only: [],
   sharers: []
 }
 

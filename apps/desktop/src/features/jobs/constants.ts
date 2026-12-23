@@ -124,6 +124,8 @@ export const MAX_MERGE_FIXES = 1
 export const MAX_LAND_ROUNDS = 8
 
 // By a rule, what stands in the way is looked at again after this long.
+export const MERGE_SHOWN_MS = 24 * 60 * 60 * 1000
+
 export const LAND_RETRY_MS = 60_000
 
 export const NIGHT_MS = 12 * 60 * 60 * 1000

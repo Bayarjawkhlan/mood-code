@@ -555,6 +555,14 @@ export const acceptJob = (jobId: string) => {
   })
 }
 
+// Work that is on a branch only is named first, or a finished job would hide it.
+export const finishJob = (jobId: string) => {
+  const job = findJob(jobId)
+  if (!job || store().views.get(jobId)?.isOpen) return
+  if (job.work === null || job.change?.isOnBase || job.landed) acceptJob(jobId)
+  else useJobDialogs.getState().setAsk({ kind: 'settle', jobId })
+}
+
 export const closeJob = (jobId: string, how: 'anotherWay' | 'notNeeded') => {
   const job = findJob(jobId)
   if (!job || store().views.get(jobId)?.isOpen) return
@@ -710,5 +718,5 @@ export const dropJob = (jobId: string, target: DropTarget) => {
     setOrder(reorder(idsIn('pending', 'all'), jobId, target.beforeId))
     refreshNow()
   } else if (view.column === 'waiting') moveInWaiting(job, target)
-  else if (view.group === 'toReview' && target.groupKey === 'finished') acceptJob(jobId)
+  else if (view.group === 'toReview' && target.groupKey === 'finished') finishJob(jobId)
 }

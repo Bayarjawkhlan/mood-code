@@ -1,6 +1,7 @@
 import { parseRequest } from '@/features/bots/caps'
 import { parseChoice } from '@/features/models/utils'
 import type { ProjectId, PromptImage, Thread } from '@/features/workspace/types'
+import { RISK_RULES } from '@/lib/ipc'
 import type { CheckInput } from '@/lib/ipc'
 import { isRecord, numberOr, oneOf, parseList, stringOr } from '@/lib/parse'
 import type { Json } from '@/lib/parse'
@@ -277,7 +278,7 @@ const parseLandProblem = (raw: unknown): LandProblem | null => {
       return { kind: 'checkFailed', output: stringOr(raw.output, '') }
     case 'notCommitted': {
       const what = parseNotCommitted(raw.what)
-      return what && { kind: 'notCommitted', what }
+      return what ? { kind: 'notCommitted', what } : { kind: 'failed', text: '' }
     }
     case 'nothing':
     case 'keepsMoving':
@@ -287,8 +288,11 @@ const parseLandProblem = (raw: unknown): LandProblem | null => {
   }
 }
 
+const isBlocked = (raw: Record<string, unknown>) => isRecord(raw.problem) && raw.problem.kind === 'blocked'
+
+// What stood in the way is looked up again. A merge the owner asked for and saw stop must not start by itself days later.
 const parseLanding = (raw: unknown): JobLanding | null =>
-  isRecord(raw) && typeof raw.target === 'string'
+  isRecord(raw) && typeof raw.target === 'string' && !(isBlocked(raw) && raw.by !== 'rule')
     ? {
         at: numberOr(raw.at, 0),
         by: oneOf(raw.by, ['owner', 'rule'], 'rule'),
@@ -297,7 +301,7 @@ const parseLanding = (raw: unknown): JobLanding | null =>
         move: parseMove(raw.move),
         rounds: countOr(raw.rounds, 0),
         batch: stringOr(raw.batch, null),
-        problem: isRecord(raw.problem) && raw.problem.kind === 'blocked' ? null : parseLandProblem(raw.problem)
+        problem: isBlocked(raw) ? null : parseLandProblem(raw.problem)
       }
     : null
 
@@ -307,6 +311,23 @@ const parseLanded = (raw: unknown): JobLanded | null => {
     ? { ...move, at: numberOr(raw.at, 0), target: raw.target }
     : null
 }
+
+const parseRisk = (raw: unknown): Job['risk'] =>
+  isRecord(raw) && typeof raw.commit === 'string'
+    ? {
+        commit: raw.commit,
+        // A rule this version does not know still holds the job back.
+        found: parseList(raw.found, (entry) =>
+          isRecord(entry)
+            ? {
+                rule: oneOf(entry.rule, RISK_RULES, 'unknownKind'),
+                path: stringOr(entry.path, null),
+                count: numberOr(entry.count, 1)
+              }
+            : null
+        )
+      }
+    : null
 
 const parseNight = (raw: unknown): Night | null =>
   isRecord(raw) && typeof raw.projectId === 'string' && typeof raw.branch === 'string' && typeof raw.base === 'string'
@@ -484,8 +505,7 @@ const parseJob = (raw: unknown, known: Known, now: number): Job | null => {
     tries: parseTries(raw.tries),
     landing: parseLanding(raw.landing),
     landed: parseLanded(raw.landed),
-    // Read again when it is needed.
-    risk: null,
+    risk: parseRisk(raw.risk),
     isHeldBack: raw.isHeldBack === true,
     nextBase: stringOr(raw.nextBase, null),
     plan: parsePlan(raw.plan),

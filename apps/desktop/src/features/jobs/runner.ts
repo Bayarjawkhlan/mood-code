@@ -60,6 +60,7 @@ import {
 import { recipeOf } from './recipes'
 import { isCoveredBy, readRemains } from './remains'
 import type { JobRemains } from './remains'
+import { watchPrMentions } from './ship'
 import { useJobs, withEvent } from './store'
 import type { Job, JobFacts, JobRequest, JobView, Recipe } from './types'
 
@@ -746,8 +747,8 @@ const agentsStopped = async (threadId: string) => {
 }
 
 // Deletes the worktree with what is not committed. Commits stay on the branch, and the thread stays, settled.
-export const throwAwayWork = async (jobId: string, shown: JobRemains) => {
-  const { threadId } = findJob(jobId) ?? {}
+export const throwAwayWork = async (jobId: string, shown: JobRemains, { alsoBranch = false } = {}) => {
+  const { threadId, projectId } = findJob(jobId) ?? {}
   takeOffQueue(jobId)
   if (threadId == null) return
   if (!(await agentsStopped(threadId))) {
@@ -763,6 +764,7 @@ export const throwAwayWork = async (jobId: string, shown: JobRemains) => {
     return
   }
   if (findThread(threadId)?.worktree && !(await deleteThreadWorktree(threadId, true))) return
+  if (alsoBranch && projectId != null) await deleteBranch(projectId, shown)
   change(jobId, (job) => ({
     ...job,
     threadId: null,
@@ -777,6 +779,33 @@ export const throwAwayWork = async (jobId: string, shown: JobRemains) => {
   }))
   settleThread(threadId, true)
   refreshNow()
+}
+
+// Takes only the commits the user read by name: a branch that moved since then stays.
+const deleteBranch = async (projectId: string, { branch, only }: JobRemains) => {
+  const root = useWorkspace.getState().projects.find((project) => project.id === projectId)?.path
+  const [tip] = only
+  if (root === undefined || !tip) return true
+  try {
+    if (await ipc.jobBranchDelete(root, branch, tip.commit)) return true
+    toast.error(t`The branch ${branch} changed since you looked, so it was kept.`)
+  } catch (error) {
+    toast.error(t`The branch ${branch} was kept`, { description: errorText(error) })
+  }
+  return false
+}
+
+// For a job that is finished without its work.
+export const throwAwayBranch = async (jobId: string, shown: JobRemains) => {
+  const job = findJob(jobId)
+  if (!job || job.threadId === null || job.projectId === null || store().views.get(jobId)?.isOpen) return false
+  const remains = await readRemains(job)
+  if (remains && !isCoveredBy(remains, shown)) {
+    toast.error(t`Its worktree holds more than you were shown, so its work was kept.`)
+    return false
+  }
+  if (findThread(job.threadId)?.worktree && !(await deleteThreadWorktree(job.threadId, true))) return false
+  return deleteBranch(job.projectId, shown)
 }
 
 // After an end
@@ -1042,6 +1071,7 @@ export const watchJobs = (saveState: () => Promise<void>) => {
   dropLostHelpers()
   refreshNow()
   const pulse = setInterval(refreshNow, PULSE_MS)
+  const stopMentions = watchPrMentions()
   const hasJobs = () => store().jobs.length > 0
   const stops = [
     useWorkspace.subscribe((state, previous) => {
@@ -1063,5 +1093,6 @@ export const watchJobs = (saveState: () => Promise<void>) => {
     for (const stop of stops) stop()
     forgetGateWork()
     forgetLanes()
+    stopMentions()
   }
 }

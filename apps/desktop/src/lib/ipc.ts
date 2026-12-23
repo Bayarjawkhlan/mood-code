@@ -79,6 +79,8 @@ export type PrOptions = {
   useTemplate: boolean
   // The commit message agent writes the title and description; null takes them from the template or the commits.
   describeWith: { account: InstanceRef; model: string | null } | null
+  // A line at the end of the description, and the title when nothing else gives one.
+  mention: { title: string; line: string } | null
 }
 
 export type CreatedWorktree = { path: string; root: string; branch: string; copied: Array<string> }
@@ -263,20 +265,23 @@ export type LandUndone =
   | { kind: 'pushed'; remote: string }
   | { kind: 'blocked'; obstacle: LandObstacle }
 
-export type RiskRule =
-  | 'secret'
-  | 'agentRules'
-  | 'ci'
-  | 'auth'
-  | 'payment'
-  | 'migration'
-  | 'dependencies'
-  | 'buildConfig'
-  | 'deletion'
-  | 'submodule'
-  | 'fileMode'
-  | 'unknownKind'
-  | 'size'
+export const RISK_RULES = [
+  'secret',
+  'agentRules',
+  'ci',
+  'auth',
+  'payment',
+  'migration',
+  'dependencies',
+  'buildConfig',
+  'deletion',
+  'submodule',
+  'fileMode',
+  'unknownKind',
+  'size'
+] as const
+
+type RiskRule = (typeof RISK_RULES)[number]
 
 export type JobRisk = { rule: RiskRule; path: string | null; count: number }
 
@@ -2444,6 +2449,9 @@ export const ipc = {
     invoke<boolean>('job_branch_delete', { root, branch, commit }),
   jobCommits: (root: string, base: string, tip: string) =>
     invoke<Array<JobCommitLine>>('job_commits', { root, base, tip }),
+  jobDiffFiles: (root: string, from: string, to: string) => invoke<Array<PrFile>>('job_diff_files', { root, from, to }),
+  jobFileAt: (root: string, commit: string, path: string) =>
+    invoke<string | null>('job_file_at', { root, commit, path }),
   jobReviewOpen: (threadId: string, folder: string, commits: [string, string] | null, files: Array<string>) =>
     invoke<JobReviewPlace>('job_review_open', { threadId, folder, commits, files }),
   jobReviewClose: (threadId: string) => invoke<void>('job_review_close', { threadId }),

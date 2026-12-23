@@ -1,7 +1,8 @@
 import { useWorkspace } from '@/features/workspace/store'
 import { threadsOn, worktreeTarget } from '@/features/worktrees/targets'
 import { readWorktreeState } from '@/features/worktrees/utils'
-import type { IgnoredFiles } from '@/lib/ipc'
+import { ipc } from '@/lib/ipc'
+import type { IgnoredFiles, JobCommitLine } from '@/lib/ipc'
 import { jobTree } from './engine'
 import type { Job } from './types'
 
@@ -12,6 +13,8 @@ export type JobRemains = {
   uncommitted: number
   ignored: IgnoredFiles
   commits: number | null
+  // Those commits by name, the newest first. Empty when nothing would be lost with the branch.
+  only: Array<JobCommitLine>
   sharers: Array<string>
 }
 
@@ -30,6 +33,7 @@ export const readRemains = async (job: Pick<Job, 'threadId' | 'projectId'>): Pro
     uncommitted: state.uncommitted,
     ignored: state.ignored,
     commits: state.unmerged,
+    only: root !== null && (state.unmerged ?? 0) > 0 ? await ipc.jobCommits(root, worktree.base, worktree.branch) : [],
     sharers
   }
 }

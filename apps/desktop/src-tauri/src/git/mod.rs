@@ -870,7 +870,7 @@ pub async fn git_discard(
     run_on_paths(&root, &["restore", "--worktree"], &tracked).await
 }
 
-fn text_version(bytes: Vec<u8>) -> AppResult<String> {
+pub fn text_version(bytes: Vec<u8>) -> AppResult<String> {
     if bytes[..bytes.len().min(8000)].contains(&0) {
         return Err(AppError::msg("Binary files have no text diff"));
     }
@@ -1436,6 +1436,29 @@ pub struct PrOptions {
     use_template: bool,
     // Set when the commit message agent writes the title and description.
     describe_with: Option<PrAgent>,
+    #[serde(default)]
+    mention: Option<PrMention>,
+}
+
+#[derive(serde::Deserialize, Debug)]
+struct PrMention {
+    title: String,
+    line: String,
+}
+
+fn with_mention(text: Option<PrText>, mention: Option<PrMention>) -> Option<PrText> {
+    let Some(PrMention { title, line }) = mention else {
+        return text;
+    };
+    Some(match text {
+        Some(PrText { title, body }) => PrText {
+            title,
+            body: format!("{}\n\n{line}", body.trim_end())
+                .trim_start()
+                .to_string(),
+        },
+        None => PrText { title, body: line },
+    })
 }
 
 #[derive(Debug, PartialEq)]
@@ -1599,7 +1622,7 @@ pub async fn gh_pr_create(
 ) -> AppResult<String> {
     probe.require().await?;
     let options = options.unwrap_or_default();
-    let text = pr_text(&root, &options).await;
+    let text = with_mention(pr_text(&root, &options).await, options.mention);
     let mut command = gh();
     command.args(["pr", "create"]).current_dir(&root);
     if options.draft {
@@ -1651,6 +1674,32 @@ mod tests {
 
     async fn prefix_in(dir: &Path) -> AppResult<Option<String>> {
         prefix(&dir.to_string_lossy()).await
+    }
+
+    #[test]
+    fn a_pull_request_ends_with_what_it_is_for() {
+        let mention = || {
+            Some(PrMention {
+                title: "Fix it".into(),
+                line: "For x".into(),
+            })
+        };
+        let text = |title: &str, body: &str| {
+            Some(PrText {
+                title: title.into(),
+                body: body.into(),
+            })
+        };
+        assert_eq!(with_mention(None, None), None);
+        assert_eq!(with_mention(None, mention()), text("Fix it", "For x"));
+        assert_eq!(
+            with_mention(text("Mine", "Why\n"), mention()),
+            text("Mine", "Why\n\nFor x")
+        );
+        assert_eq!(
+            with_mention(text("Mine", ""), mention()),
+            text("Mine", "For x")
+        );
     }
 
     #[tokio::test]

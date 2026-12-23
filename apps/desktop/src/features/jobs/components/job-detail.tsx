@@ -9,10 +9,11 @@ import { IconButton, IconTooltip } from '@/features/shortcuts/components/icon-bu
 import { copyToClipboard } from '@/features/sidebar/utils'
 import { useTranslate } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-import { CheckIcon, EllipsisIcon, GitBranchIcon, MinusIcon, XIcon } from 'lucide-react'
+import { CheckIcon, EllipsisIcon, GitBranchIcon, Maximize2Icon, Minimize2Icon, MinusIcon, XIcon } from 'lucide-react'
 import { needsYesToCheck, outsiderOf } from '../asker'
 import { focusCard } from '../board-dom'
 import { COLUMN_LABELS } from '../constants'
+import { useJobDialogs } from '../dialogs'
 import { lookAgain } from '../gatekeeper'
 import { accessLabel, eventLabel, reasonLabel, whenLabel } from '../labels'
 import { builtInLabel, recipeOf } from '../recipes'
@@ -27,6 +28,7 @@ import { JobFactsLine } from './job-facts'
 import { JobMenuItems } from './job-menu'
 import { OutputText } from './run-output'
 import { StageSteps } from './stage-steps'
+import { ChangesPart, CommitsPart, PreviewsPart, SubThreadsPart } from './work-parts'
 
 type JobDetailProps = { job: Job; view: JobView; now: number }
 
@@ -34,6 +36,8 @@ export const JobDetail = ({ job, view, now }: JobDetailProps) => {
   const { t } = useLingui()
   const translate = useTranslate()
   const openJob = useJobs((state) => state.openJob)
+  const isWide = useJobDialogs((state) => state.isWide)
+  const setWide = useJobDialogs((state) => state.setWide)
 
   const panelRef = useRef<HTMLElement>(null)
   const jobId = job.id
@@ -62,7 +66,10 @@ export const JobDetail = ({ job, view, now }: JobDetailProps) => {
         event.preventDefault()
         close()
       }}
-      className='absolute inset-y-0 right-0 z-10 flex w-[min(30rem,100%)] flex-col border-l border-line2 bg-background shadow-[-16px_0_32px_-20px_rgb(0_0_0/0.5)] outline-none'
+      className={cn(
+        'absolute inset-y-0 right-0 z-10 flex flex-col border-l border-line2 bg-background shadow-[-16px_0_32px_-20px_rgb(0_0_0/0.5)] outline-none',
+        isWide ? 'w-full' : 'w-[min(30rem,100%)]'
+      )}
     >
       <header className='flex shrink-0 flex-col gap-2.5 border-b border-line px-5 pt-3.5 pb-3'>
         <div className='flex items-start gap-2'>
@@ -82,6 +89,13 @@ export const JobDetail = ({ job, view, now }: JobDetailProps) => {
               <JobMenuItems job={job} view={view} menu='dropdown' />
             </DropdownMenuContent>
           </DropdownMenu>
+          <IconButton
+            label={isWide ? t`Show beside the board` : t`Show as a full page`}
+            size='icon-xs'
+            onClick={() => setWide(!isWide)}
+          >
+            {isWide ? <Minimize2Icon /> : <Maximize2Icon />}
+          </IconButton>
           <IconButton label={t`Close`} size='icon-xs' onClick={close}>
             <XIcon />
           </IconButton>
@@ -102,9 +116,19 @@ export const JobDetail = ({ job, view, now }: JobDetailProps) => {
         <AskerLine job={job} isAsking={view.reason?.kind === 'checkAsks'} />
         <DetailActions job={job} view={view} />
       </header>
-      <div className='flex min-h-0 flex-1 flex-col gap-6 overflow-y-auto px-5 py-4 text-[13px] select-text'>
+      <div
+        className={cn(
+          'min-h-0 flex-1 overflow-y-auto px-5 py-4 text-[13px] select-text',
+          isWide
+            ? 'columns-[26rem] gap-10 [column-rule:1px_solid_var(--line)] *:mb-6 *:break-inside-avoid-column'
+            : 'flex flex-col gap-6'
+        )}
+      >
         {isPlanWaiting ? <PlanPart job={job} /> : null}
+        <LandPart job={job} />
         <HandInPart job={job} />
+        <PreviewsPart job={job} />
+        <ChangesPart job={job} />
         <HookPart job={job} />
         <CheckPart job={job} />
         <ReviewPart job={job} />
@@ -136,6 +160,8 @@ export const JobDetail = ({ job, view, now }: JobDetailProps) => {
         <DoneWhenPart job={job} />
         {isPlanWaiting ? null : <PlanPart job={job} />}
         <TouchesPart job={job} />
+        <CommitsPart job={job} />
+        <SubThreadsPart job={job} />
         <WorkPart job={job} view={view} />
         <TimelinePart job={job} now={now} />
       </div>
@@ -205,6 +231,30 @@ const HandInPart = ({ job }: { job: Job }) => {
             </li>
           ))}
         </ul>
+      )}
+    </DetailPart>
+  )
+}
+
+const LandPart = ({ job }: { job: Job }) => {
+  const { t } = useLingui()
+
+  const problem = job.landing?.problem
+  const output = problem?.kind === 'hookFailed' ? problem.text : problem?.kind === 'checkFailed' ? problem.output : ''
+  const files = problem?.kind === 'conflict' ? problem.files : []
+  if (output.trim() === '' && files.length === 0) return null
+  return (
+    <DetailPart title={files.length > 0 ? t`Files that conflict` : t`Why it was not merged`}>
+      {files.length > 0 ? (
+        <ul className='flex flex-col gap-0.5 font-mono text-[11.5px] text-fg2'>
+          {files.map((file) => (
+            <li key={file} className='wrap-anywhere'>
+              {file}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <OutputText text={output} />
       )}
     </DetailPart>
   )

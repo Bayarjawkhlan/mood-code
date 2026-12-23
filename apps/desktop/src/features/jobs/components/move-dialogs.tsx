@@ -11,7 +11,11 @@ import {
   AlertDialogTitle
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Textarea } from '@/components/ui/textarea'
+import { buildReviewPrompt, rangeLabel } from '@/features/review-notes/notes'
+import { useReviewNotes } from '@/features/review-notes/store'
+import type { ReviewNote } from '@/features/review-notes/types'
 import { useWorkspace } from '@/features/workspace/store'
 import { ignoredLabel } from '@/features/worktrees/utils'
 import { focusCard } from '../board-dom'
@@ -22,6 +26,7 @@ import { canStartAnyway } from '../engine'
 import { warningLabel } from '../labels'
 import { readRemains } from '../remains'
 import type { JobRemains } from '../remains'
+import { jobReviewKey } from '../review'
 import {
   askForHandIn,
   goOnJob,
@@ -30,11 +35,12 @@ import {
   startAsMine,
   stopForReview,
   takeOffQueue,
+  throwAwayBranch,
   throwAwayWork
 } from '../runner'
 import { useJobs } from '../store'
 import type { Job } from '../types'
-import { closeJob } from '../utils'
+import { acceptJob, closeJob } from '../utils'
 
 type MoveAsk = Exclude<JobAsk, { kind: 'queue' }>
 
@@ -74,6 +80,8 @@ const MoveQuestion = ({ ask, ...props }: QuestionProps & { ask: MoveAsk }) => {
       return <GiveUpQuestion {...props} />
     case 'finish':
       return <FinishQuestion {...props} />
+    case 'settle':
+      return <SettleQuestion {...props} />
     case 'close':
       return <CloseQuestion {...props} />
     case 'reopen':
@@ -206,6 +214,7 @@ const GiveUpQuestion = ({ job, onClose }: QuestionProps) => {
   const uncommitted = remains?.uncommitted ?? 0
   const ignored = remains ? ignoredLabel(remains.ignored) : null
   const sharer = remains?.sharers[0]
+  const [alsoBranch, setAlsoBranch] = useState(false)
 
   const handleKeep = () => {
     onClose()
@@ -214,7 +223,7 @@ const GiveUpQuestion = ({ job, onClose }: QuestionProps) => {
 
   const handleThrowAway = () => {
     onClose()
-    if (remains) void throwAwayWork(job.id, remains)
+    if (remains) void throwAwayWork(job.id, remains, { alsoBranch })
   }
 
   return (
@@ -262,7 +271,7 @@ const GiveUpQuestion = ({ job, onClose }: QuestionProps) => {
         <>
           <Cancel />
           {remains && sharer === undefined ? (
-            <Button variant='destructive' onClick={handleThrowAway}>
+            <Button variant={alsoBranch ? 'destructive' : 'outline'} onClick={handleThrowAway}>
               <Trans>Stop and throw away</Trans>
             </Button>
           ) : null}
@@ -271,7 +280,123 @@ const GiveUpQuestion = ({ job, onClose }: QuestionProps) => {
           </Button>
         </>
       }
-    />
+    >
+      {remains && sharer === undefined ? (
+        <BranchTick remains={remains} isTicked={alsoBranch} onChange={setAlsoBranch} />
+      ) : null}
+    </Frame>
+  )
+}
+
+type BranchTickProps = { remains: JobRemains; isTicked: boolean; onChange: (isTicked: boolean) => void }
+
+const NAMED_COMMITS = 6
+
+// The one way a branch with work on it goes, and it names every commit first.
+const BranchTick = ({ remains: { branch, only }, isTicked, onChange }: BranchTickProps) => {
+  const { t } = useLingui()
+
+  if (only.length === 0) return null
+  const more = only.length - NAMED_COMMITS
+  return (
+    <div className='flex flex-col gap-2 border-t border-line pt-3 text-[13px]'>
+      <label className='flex items-start gap-2.5'>
+        <Checkbox checked={isTicked} onCheckedChange={(checked) => onChange(checked === true)} className='mt-0.5' />
+        <span className='min-w-0 wrap-anywhere text-foreground'>
+          <Plural
+            value={only.length}
+            one={`Also delete the branch ${branch} and its commit, which is nowhere else`}
+            other={`Also delete the branch ${branch} and its # commits, which are nowhere else`}
+          />
+        </span>
+      </label>
+      <ul aria-label={t`Commits`} className='flex flex-col gap-0.5 pl-6.5 text-[12px] text-muted-foreground'>
+        {only.slice(0, NAMED_COMMITS).map(({ commit, summary }) => (
+          <li key={commit} className='flex gap-2'>
+            <span className='shrink-0 font-mono text-[11.5px]'>{commit.slice(0, 7)}</span>
+            <span className='min-w-0 truncate'>{summary}</span>
+          </li>
+        ))}
+        {more > 0 ? (
+          <li>
+            <Trans>and {more} more</Trans>
+          </li>
+        ) : null}
+      </ul>
+    </div>
+  )
+}
+
+const SettleQuestion = ({ job, onClose }: QuestionProps) => {
+  const remains = useRemains(job)
+  const [alsoBranch, setAlsoBranch] = useState(false)
+  const { title, work } = job
+  const branch = work?.branch ?? ''
+  const count = remains?.only.length ?? 0
+  const uncommitted = remains?.uncommitted ?? 0
+
+  const handleFinish = () => {
+    onClose()
+    if (alsoBranch && remains) void throwAwayBranch(job.id, remains).then((isGone) => isGone && acceptJob(job.id))
+    else acceptJob(job.id)
+  }
+
+  return (
+    <Frame
+      title={<Trans>Finish “{title}” without merging it?</Trans>}
+      description={
+        remains === undefined ? (
+          <p>
+            <Trans>Reading what is in its worktree…</Trans>
+          </p>
+        ) : (
+          <>
+            {count > 0 ? (
+              <p>
+                <Plural
+                  value={count}
+                  one={`# commit is only on the branch ${branch}, and stays there.`}
+                  other={`# commits are only on the branch ${branch}, and stay there.`}
+                />
+              </p>
+            ) : (
+              <p>
+                <Trans>Nothing of it is missing elsewhere: it has no commit of its own.</Trans>
+              </p>
+            )}
+            {uncommitted > 0 ? (
+              <p>
+                <Plural
+                  value={uncommitted}
+                  one='# file in its worktree is not committed.'
+                  other='# files in its worktree are not committed.'
+                />
+              </p>
+            ) : null}
+            <p>
+              <Trans>Its thread is settled. A worktree with nothing to lose goes as your settings say.</Trans>
+            </p>
+          </>
+        )
+      }
+      actions={
+        <>
+          <Cancel />
+          <Button
+            autoFocus
+            variant={alsoBranch ? 'destructive' : 'default'}
+            disabled={remains === undefined}
+            onClick={handleFinish}
+          >
+            {alsoBranch ? <Trans>Finish and delete its work</Trans> : <Trans>Finish</Trans>}
+          </Button>
+        </>
+      }
+    >
+      {remains && remains.sharers.length === 0 ? (
+        <BranchTick remains={remains} isTicked={alsoBranch} onChange={setAlsoBranch} />
+      ) : null}
+    </Frame>
   )
 }
 
@@ -363,8 +488,11 @@ const CloseQuestion = ({ job, onClose }: QuestionProps) => {
   )
 }
 
+const NO_NOTES: ReadonlyArray<ReviewNote> = []
+
 const ReopenQuestion = ({ job, onClose }: QuestionProps) => {
   const { t } = useLingui()
+  const notes = useReviewNotes((state) => state.reviews[jobReviewKey(job.id)]) ?? NO_NOTES
   const { title } = job
 
   return (
@@ -373,7 +501,13 @@ const ReopenQuestion = ({ job, onClose }: QuestionProps) => {
       description={<Trans>The same agent goes on in the same thread and worktree, and hands in again.</Trans>}
       placeholder={t`The button should be on the left, and the tests are missing.`}
       draftKey={`reopen:${job.id}`}
-      onSend={(request) => reopenJob(job.id, request)}
+      notes={notes}
+      onSend={(request) => {
+        const parts = [request.trim(), notes.length > 0 ? buildReviewPrompt(notes, { kind: 'local' }) : '']
+        useReviewNotes.getState().removeSent(jobReviewKey(job.id), new Set(notes.map((note) => note.id)))
+        useJobDialogs.getState().setReading(null)
+        return reopenJob(job.id, parts.filter((part) => part !== '').join('\n\n'))
+      }}
       onClose={onClose}
     />
   )
@@ -400,14 +534,23 @@ type RequestQuestionProps = {
   title: ReactNode
   description: ReactNode
   placeholder: string
+  notes?: ReadonlyArray<ReviewNote>
   onSend: (request: string) => Promise<boolean>
   onClose: () => void
 }
 
-const RequestQuestion = ({ draftKey, title, description, placeholder, onSend, onClose }: RequestQuestionProps) => {
+const RequestQuestion = ({
+  draftKey,
+  title,
+  description,
+  placeholder,
+  notes = NO_NOTES,
+  onSend,
+  onClose
+}: RequestQuestionProps) => {
   const { t } = useLingui()
   const [request, setRequest] = useTextDraft(draftKey)
-  const isEmpty = request.trim() === ''
+  const isEmpty = request.trim() === '' && notes.length === 0
 
   const handleSend = () => {
     if (isEmpty) return
@@ -442,6 +585,23 @@ const RequestQuestion = ({ draftKey, title, description, placeholder, onSend, on
         }}
         className='min-h-28 text-[13px]'
       />
+      {notes.length === 0 ? null : (
+        <div className='flex flex-col gap-1.5 text-[12.5px]'>
+          <p className='text-fg2'>
+            <Plural value={notes.length} one='# note on its lines goes along:' other='# notes on its lines go along:' />
+          </p>
+          <ul className='flex max-h-40 flex-col gap-1 overflow-y-auto'>
+            {notes.map((note) => (
+              <li key={note.id} className='flex flex-col'>
+                <span className='font-mono text-[11.5px] wrap-anywhere text-muted-foreground'>
+                  {note.path}:{rangeLabel(note)}
+                </span>
+                <span className='line-clamp-2 wrap-anywhere text-foreground'>{note.text}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
     </Frame>
   )
 }

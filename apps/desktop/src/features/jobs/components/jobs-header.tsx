@@ -48,6 +48,7 @@ export const JobsHeader = ({ running, needsYou }: JobsHeaderProps) => {
   const setBreakingDown = useJobDialogs((state) => state.setBreakingDown)
   const setRecipesOpen = useJobDialogs((state) => state.setRecipesOpen)
   const setCheckFor = useJobDialogs((state) => state.setCheckFor)
+  const setLandAsk = useJobDialogs((state) => state.setLandAsk)
   const project = useWorkspace((state) => state.projects.find((candidate) => candidate.id === projectFilter) ?? null)
 
   const checkProjectId = defaultProjectId()
@@ -128,6 +129,12 @@ export const JobsHeader = ({ running, needsYou }: JobsHeaderProps) => {
             </DropdownMenuItem>
             <DropdownMenuItem disabled={checkProjectId === null} onSelect={() => setCheckFor(checkProjectId)}>
               <Trans>Check commands…</Trans>
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              disabled={checkProjectId === null}
+              onSelect={() => checkProjectId !== null && setLandAsk({ kind: 'rules', projectId: checkProjectId })}
+            >
+              <Trans>When a job is finished…</Trans>
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>

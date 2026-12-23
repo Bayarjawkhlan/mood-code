@@ -12,7 +12,8 @@ import { EllipsisIcon } from 'lucide-react'
 import { mainAction } from '../actions'
 import { outsiderName } from '../asker'
 import { COLUMN_LABELS } from '../constants'
-import { cardLabel, overlapText, reasonLabel } from '../labels'
+import { cardLabel, notAloneLabel, overlapText, reasonLabel } from '../labels'
+import { whyNotAlone } from '../land'
 import { recipeOf } from '../recipes'
 import { resultLines } from '../results'
 import { useJobs } from '../store'
@@ -190,6 +191,18 @@ export const JobState = ({ job, view, now, isInRow }: JobStateProps) => {
   )
 }
 
+// Which rule left a finished job for the user, where jobs are merged by themselves.
+const useNotAlone = (job: Job, view: JobView) => {
+  const mode = useJobs((state) => (job.projectId === null ? 'ask' : (state.landModes[job.projectId] ?? 'ask')))
+  const command = useJobs((state) => (job.projectId === null ? null : (state.checks[job.projectId]?.command ?? null)))
+  const recipe = useJobs((state) => recipeOf(job, state.recipes))
+
+  if (mode === 'ask' || view.reason?.kind !== 'handedIn' || job.work === null) return null
+  const why = whyNotAlone(job, { mode, command, recipe })
+  // The line about the results says these two already.
+  return why === null || why.kind === 'notChecked' || why.kind === 'notReviewed' ? null : notAloneLabel(why)
+}
+
 // What a card says besides where the job stands: who made it, what was checked, and what may clash.
 export const JobNotes = ({ job, view, isInRow }: JobItemProps & { isInRow?: boolean }) => {
   const { t } = useLingui()
@@ -203,7 +216,17 @@ export const JobNotes = ({ job, view, isInRow }: JobItemProps & { isInRow?: bool
   const maker = source?.kind === 'agent' && view.column === 'pending' && !isInRow ? source.title : null
   const hasChangedCheck = view.group !== 'finished' && (change?.inputs.length ?? 0) > 0
   const overlap = isInRow ? undefined : overlaps?.[0]
-  if (!isHandedIn && asker === null && maker === null && !hasChangedCheck && !overlap && base === null) return null
+  const alone = useNotAlone(job, view)
+  if (
+    !isHandedIn &&
+    asker === null &&
+    maker === null &&
+    !hasChangedCheck &&
+    !overlap &&
+    base === null &&
+    alone === null
+  )
+    return null
   return (
     <div
       className={cn(
@@ -225,6 +248,12 @@ export const JobNotes = ({ job, view, isInRow }: JobItemProps & { isInRow?: bool
           <Trans>Changed what the check depends on</Trans>
         </span>
       ) : null}
+      {alone === null ? null : (
+        <span
+          title={alone}
+          className={cn('text-fg2', !isInRow && 'line-clamp-2 wrap-anywhere')}
+        >{t`Not merged by itself: ${alone}`}</span>
+      )}
       {base === null ? null : <span className='text-warn'>{t`Its commits are on ${base} already`}</span>}
       {overlap && overlaps ? (
         <span title={overlaps.map(overlapText).join('\n')} className='line-clamp-2 wrap-anywhere text-fg2'>

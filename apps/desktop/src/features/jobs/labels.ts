@@ -3,10 +3,11 @@ import { ACCESS_OPTIONS } from '@/features/settings/constants'
 import { formatDuration } from '@/features/workspace/utils'
 import { CLOCK, WEEKDAY_DAY, formatClock, formatDate, isSameDay } from '@/lib/dates'
 import { translate } from '@/lib/i18n'
-import type { Access } from '@/lib/ipc'
+import type { Access, JobRisk } from '@/lib/ipc'
 import type { FactoryState, StartWarning } from './engine'
+import type { NotAlone } from './land'
 import type { Overlap } from './overlaps'
-import type { Job, JobEvent, JobGroup, JobReason, JobView, LandProblem, NotCommitted } from './types'
+import type { Job, JobEvent, JobGroup, JobReason, JobView, LandMode, LandProblem, NotCommitted } from './types'
 
 export const accessLabel = (access: Access) =>
   translate((ACCESS_OPTIONS.find(({ id }) => id === access) ?? ACCESS_OPTIONS[0]).label)
@@ -245,6 +246,64 @@ export const landProblemLabel = (problem: LandProblem, target: string): string =
   }
 }
 
+const riskLabel = ({ rule, path, count }: JobRisk) => {
+  const file = path === null ? '' : folderName(path)
+  switch (rule) {
+    case 'secret':
+      return t`may hold a secret (${file})`
+    case 'agentRules':
+      return t`changes rules for agents (${file})`
+    case 'ci':
+      return t`changes CI (${file})`
+    case 'auth':
+      return t`touches sign-in or access (${file})`
+    case 'payment':
+      return t`touches payments (${file})`
+    case 'migration':
+      return t`has a database migration (${file})`
+    case 'dependencies':
+      return t`changes dependencies (${file})`
+    case 'buildConfig':
+      return t`changes how it is built (${file})`
+    case 'deletion':
+      return plural(count, { one: `deletes # file (${file})`, other: `deletes # files (${file} and others)` })
+    case 'submodule':
+      return t`changes a submodule (${file})`
+    case 'fileMode':
+      return t`changes file rights (${file})`
+    case 'unknownKind':
+      return t`has a kind of file the rules do not know (${file})`
+    case 'size':
+      return plural(count, { one: 'is large, with # changed line', other: 'is large, with # changed lines' })
+  }
+}
+
+// Why a rule left a finished job for the user.
+export const notAloneLabel = (why: NotAlone) => {
+  switch (why.kind) {
+    case 'asker':
+      return t`Someone else asked for it`
+    case 'heldBack':
+      return t`You took its merge back`
+    case 'folder':
+      return t`Its work is not all on a branch of its own`
+    case 'notChecked':
+      return t`Not checked`
+    case 'notReviewed':
+      return t`Not reviewed`
+    case 'inputsChanged':
+      return t`It changed what the check depends on`
+    case 'risk': {
+      const first = why.found[0]
+      const risk = first ? riskLabel(first) : ''
+      const more = why.found.length - 1
+      return more > 0
+        ? plural(more, { one: `It ${risk}, and # more rule holds it`, other: `It ${risk}, and # more rules hold it` })
+        : t`It ${risk}`
+    }
+  }
+}
+
 export const reasonLabel = (reason: JobReason, now: number): string => {
   switch (reason.kind) {
     case 'startFailed': {
@@ -442,6 +501,17 @@ export const groupLabel = (group: JobGroup, wave: number) => {
       return t`To review`
     case 'finished':
       return t({ message: 'Finished', context: 'Jobs' })
+  }
+}
+
+export const landModeLabel = (mode: LandMode) => {
+  switch (mode) {
+    case 'ask':
+      return t`Ask me before merging`
+    case 'collect':
+      return t`Collect on a landing branch`
+    case 'lowRisk':
+      return t`Merge when low risk`
   }
 }
 

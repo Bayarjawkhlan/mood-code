@@ -52,6 +52,7 @@ describe('parseJobs', () => {
         after: ['a'],
         without: ['a'],
         handIn: aHandIn(),
+        risk: { commit: 'c1', found: [{ rule: 'ci', path: '.github/x.yml', count: 1 }] },
         work: { base: 'main', branch: 'job/b', path: '/wt/b' },
         facts: {
           added: 1,

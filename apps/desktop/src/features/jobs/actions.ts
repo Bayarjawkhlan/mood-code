@@ -1,12 +1,22 @@
 import { t } from '@lingui/core/macro'
 import { openThreadById } from '@/features/threads/utils'
+import { useJobDialogs } from './dialogs'
+import { canLand } from './land'
+import { letAgentMerge, tryLandingAgain } from './landing'
 import type { Move } from './moves'
 import { openJobOnBoard } from './open'
 import { allowCheck, checkAgain } from './runner'
 import type { Job, JobView } from './types'
-import { acceptJob, goOnWithout, openJobEditor, startByHand } from './utils'
+import { finishJob, goOnWithout, openJobEditor, startByHand } from './utils'
 
 export type JobAction = { label: string; run: () => void }
+
+const finish = (job: Job) => ({ label: t`Finish`, run: () => finishJob(job.id) })
+
+const askToMerge = (jobId: string) => useJobDialogs.getState().setLandAsk({ kind: 'job', jobId })
+
+export const isWorthMerging = (job: Job, view: JobView) =>
+  canLand(job, view) && !job.change?.isOnBase && job.change?.fileCount !== 0
 
 // The one thing a card offers without opening a menu: what gets this job going again, or done.
 export const mainAction = (job: Job, view: JobView): JobAction | null => {
@@ -59,8 +69,18 @@ export const mainAction = (job: Job, view: JobView): JobAction | null => {
     case 'reviewFailed':
       return { label: t`Review again`, run: () => checkAgain(job.id) }
     case 'handedIn':
+      return isWorthMerging(job, view) ? { label: t`Merge…`, run: () => askToMerge(job.id) } : finish(job)
     case 'stopped':
-      return { label: t`Finish`, run: () => acceptJob(job.id) }
+      return finish(job)
+    case 'landStopped':
+      switch (view.reason.problem.kind) {
+        case 'conflict':
+          return { label: t`Let the agent fix it`, run: () => void letAgentMerge(job.id) }
+        case 'nothing':
+          return finish(job)
+        default:
+          return { label: t`Try again`, run: () => tryLandingAgain(job.id) }
+      }
     default:
       return null
   }

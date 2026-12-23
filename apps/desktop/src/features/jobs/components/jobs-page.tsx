@@ -6,8 +6,10 @@ import { useJobs } from '../store'
 import { Board } from './board'
 import { CheckNotice } from './check-notice'
 import { JobDetail } from './job-detail'
+import { JobDiff } from './job-diff'
 import { JobList } from './job-list'
 import { JobsHeader } from './jobs-header'
+import { LandBar } from './land-bar'
 
 export const JobsPage = () => {
   const jobs = useJobs((state) => state.jobs)
@@ -30,6 +32,7 @@ export const JobsPage = () => {
         needsYou={all.filter((view) => view.group === 'needsYou').length}
       />
       <CheckNotice />
+      <LandBar now={now} />
       <div className='relative flex min-h-0 flex-1'>
         {layout === 'board' ? (
           <Board columns={columns} now={now} isFiltered={projectId !== null || search !== ''} />
@@ -37,6 +40,7 @@ export const JobsPage = () => {
           <JobList columns={columns} now={now} />
         )}
         {openJob && openView ? <JobDetail job={openJob} view={openView} now={now} /> : null}
+        <JobDiff />
       </div>
     </div>
   )

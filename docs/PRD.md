@@ -96,6 +96,16 @@ Chromium runtimes. One Tauri app cuts that memory.
   double-click on the file or its tab, or ⌘R ↩ keeps it. A **pinned tab** (⌘R P) stays left, and ⌘W, Close Others, Close
   Saved and Close All leave it open. A reopened tab comes back at its place and cursor. The breadcrumbs, the lines that stay
   and preview tabs can each be turned off in Settings → Editor.
+- **Editing with less typing**: join, sort and unique lines, change case (upper, lower, title, camel, snake, kebab), swap
+  characters (⌃T), shrink selection (⌃⇧⌘←), fold one level (⌘K ⌘1 to ⌘7) or all (⌘K ⌘0, ⌘K ⌘J unfolds) and go to line
+  (⌃G). They work with several cursors and are one undo step each. **Emmet** turns a short form such as `ul>li*3` or
+  `m10` into code with Tab or from the list of completions, in HTML, CSS and JSX, and a closing tag follows its opening tag. **Snippets**
+  of your own, for all or some languages, are in Settings → Snippets: VS Code's syntax with tab stops, placeholders,
+  choices and variables, and its files to import and export. A snippet is only ever text; nothing in it runs.
+- **Marks in the editor**: indent guides (on), colored bracket pairs (off), spaces and tabs (off, in the selection,
+  everywhere) and rulers, all in Settings → Editor and off in large files. **Bookmarks** (⌥⌘K sets one, ⌥⌘L and ⌥⌘J
+  go to the next and previous one in the file, Show bookmarks lists those of all files) stay on their line while you edit and come
+  back after a restart, in the window they were set in.
 - **Places in terminal output**: `path:line:col`, `path(line,col)` and Python's `File "path", line n` open in the
   editor with a click when the file exists. A link only ever opens a file.
 - **Active project**: the folder of the last focused split's thread (its worktree, or the project folder), or the one
@@ -764,10 +774,10 @@ Chromium runtimes. One Tauri app cuts that memory.
   own (spec `desktop/ui/0003`); keys act by focus (terminal, then editor, then app), are rebindable in Settings → Keybindings,
   and every icon-only button shows its name and current keys in a tooltip. ⌃⌘E opens the IDE window. A shortcut can be two steps, VS Code style
   (⌘R then W, spec `desktop/ui/0005`): a corner hint waits for the second key, Escape cancels, and the menu bar shows such
-  keys in the item title.
+  keys in the item title. In the editor ⌘K starts such keys, as in VS Code; everywhere else it is Search threads.
 - **Settings** (specs `desktop/0059`, `desktop/0077`): a closable page tab (⌘, opens it and focuses Search settings)
   with its own column: Search settings, then five groups, Agents (Threads, Providers, Usage, Memory, Permissions),
-  Workspace (Projects, Worktrees, Source control, Archive), Editing (Editor, Diffs, Terminal, Simulators), App
+  Workspace (Projects, Worktrees, Source control, Archive), Editing (Editor, Snippets, Diffs, Terminal, Simulators), App
   (General, Appearance, Chat, Notifications, Keybindings, Voice) and Connections (Devices, Environments), and About on
   its own. Each section has a title, a one-line description and hairline rows under small uppercase group headings;
   short choices are segmented controls, the access level is four cards with notch glyphs, Projects lists the projects

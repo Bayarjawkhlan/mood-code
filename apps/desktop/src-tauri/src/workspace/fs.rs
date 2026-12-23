@@ -14,7 +14,11 @@ use tauri::{AppHandle, Emitter, Manager, Runtime, State, Window, WindowEvent};
 use crate::app::store::data_dir;
 use crate::error::{AppError, AppResult, blocking};
 
+use super::text::{self, Expected, Format, TextFile, Unreadable, WriteOutcome};
+
 pub const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
+const MAX_EDITOR_BYTES: u64 = 50 * 1024 * 1024;
+const START_BYTES: u64 = 10 * 1024 * 1024;
 const MAX_LISTED_FILES: usize = 50_000;
 
 #[derive(Serialize)]
@@ -122,29 +126,84 @@ pub async fn list_files(root: String) -> AppResult<Vec<String>> {
     blocking(move || Ok(walk_files(Path::new(&root)))).await
 }
 
-#[tauri::command]
-pub async fn read_file(path: String) -> AppResult<String> {
-    blocking(move || {
-        let metadata = std::fs::metadata(&path)?;
-        // A pipe or a device reports no size and then never stops giving bytes.
-        if !metadata.is_file() {
-            return Err(AppError::msg("Not a regular file: not shown in the editor"));
-        }
-        let size = metadata.len();
-        if size > MAX_FILE_BYTES {
-            return Err(AppError::msg(format!(
-                "File is too large to open ({size} bytes)"
-            )));
-        }
-        let bytes = std::fs::read(&path)?;
-        String::from_utf8(bytes).map_err(|_| AppError::msg("Binary file: not shown in the editor"))
+#[derive(Serialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum FileRead {
+    Text {
+        #[serde(flatten)]
+        file: TextFile,
+    },
+    // The first part of a file that is too large to open whole.
+    Start {
+        #[serde(flatten)]
+        file: TextFile,
+        size: u64,
+    },
+    TooLarge {
+        size: u64,
+    },
+    Binary,
+    UnknownEncoding,
+    NotAFile,
+    Missing,
+}
+
+fn file_read(read: Result<TextFile, Unreadable>) -> AppResult<FileRead> {
+    Ok(match read {
+        Ok(file) => FileRead::Text { file },
+        Err(Unreadable::TooLarge { size }) => FileRead::TooLarge { size },
+        Err(Unreadable::Binary) => FileRead::Binary,
+        Err(Unreadable::UnknownEncoding) => FileRead::UnknownEncoding,
+        Err(Unreadable::NotAFile) => FileRead::NotAFile,
+        Err(Unreadable::Io(error)) if error.kind() == ErrorKind::NotFound => FileRead::Missing,
+        Err(Unreadable::Io(error)) => return Err(error.into()),
     })
-    .await
+}
+
+fn read_for_editor(path: &Path, encoding: Option<&str>) -> AppResult<FileRead> {
+    let read = match encoding {
+        Some(encoding) => text::read_text_as(path, MAX_EDITOR_BYTES, encoding),
+        None => text::read_text(path, MAX_EDITOR_BYTES),
+    };
+    let Err(Unreadable::TooLarge { size }) = read else {
+        return file_read(read);
+    };
+    match text::read_start(path, START_BYTES, encoding) {
+        Ok(file) => Ok(FileRead::Start { file, size }),
+        failed => file_read(failed),
+    }
 }
 
 #[tauri::command]
-pub async fn write_file(path: String, contents: String) -> AppResult<()> {
-    blocking(move || write_atomic(&save_target(Path::new(&path))?, contents.as_bytes())).await
+pub async fn read_file(path: String) -> AppResult<FileRead> {
+    blocking(move || read_for_editor(Path::new(&path), None)).await
+}
+
+#[tauri::command]
+pub async fn read_file_as(path: String, encoding: String) -> AppResult<FileRead> {
+    blocking(move || read_for_editor(Path::new(&path), Some(&encoding))).await
+}
+
+#[tauri::command]
+pub async fn write_file(
+    path: String,
+    text: String,
+    format: Format,
+    expected: Expected,
+) -> AppResult<WriteOutcome> {
+    blocking(move || {
+        Ok(text::write_text(
+            Path::new(&path),
+            &text,
+            format,
+            &expected,
+        )?)
+    })
+    .await
 }
 
 // A save through a link edits the file it points at; renaming over the link would swap it for a copy.
@@ -156,22 +215,24 @@ pub(crate) fn save_target(path: &Path) -> std::io::Result<PathBuf> {
     }
 }
 
-// Write to a sibling temp file, then rename, so a crash never leaves a half-written file.
-pub fn write_atomic(path: &Path, bytes: &[u8]) -> AppResult<()> {
-    let parent = path
-        .parent()
-        .ok_or_else(|| AppError::msg("Path has no parent folder"))?;
+// One temp file per writer: the app and each memory server process can write the same file at once. `watch_dir` leaves
+// out the ending.
+pub(crate) fn temp_beside(path: &Path) -> std::io::Result<PathBuf> {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
     let name = path
         .file_name()
-        .ok_or_else(|| AppError::msg("Path has no file name"))?
+        .ok_or_else(|| std::io::Error::new(ErrorKind::InvalidInput, "Path has no file name"))?
         .to_string_lossy();
-    // One temp file per writer: the app and each memory server process can write the same file at once.
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let temp = parent.join(format!(
+    Ok(path.with_file_name(format!(
         ".{name}.{}-{}.mood-tmp",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
+    )))
+}
+
+// Write to a sibling temp file, then rename, so a crash never leaves a half-written file.
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> AppResult<()> {
+    let temp = temp_beside(path)?;
     let written = (|| {
         let mut file = OpenOptions::new()
             .write(true)
@@ -705,6 +766,27 @@ mod tests {
             .iter()
             .map(|entry| (entry.name.as_str(), entry.is_dir, entry.is_ignored))
             .collect()
+    }
+
+    #[test]
+    fn a_file_too_large_to_open_whole_shows_its_start() {
+        let dir = TempDir::new("large");
+        let line = "a line of a log\n";
+        dir.write(
+            "a.log",
+            &line.repeat(MAX_EDITOR_BYTES as usize / line.len() + 1),
+        );
+        dir.write(
+            "b.log",
+            &line.repeat(MAX_FILE_BYTES as usize / line.len() + 1),
+        );
+        let read = |name: &str| read_for_editor(&dir.0.join(name), None).unwrap();
+        let FileRead::Start { file, size } = read("a.log") else {
+            panic!("not the start");
+        };
+        assert!(size > MAX_EDITOR_BYTES);
+        assert_eq!(file.text.len() as u64, START_BYTES);
+        assert!(matches!(read("b.log"), FileRead::Text { .. }));
     }
 
     #[test]

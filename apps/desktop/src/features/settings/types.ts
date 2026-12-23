@@ -8,6 +8,7 @@ import type { Access, AgentKind, CustomFormatter, FormatterTool, ScmProvider } f
 import type { LucideIcon } from 'lucide-react'
 import type {
   AGENT_CREDITS_OPTIONS,
+  AUTO_SAVE_OPTIONS,
   CHAT_WIDTH_OPTIONS,
   COMMIT_AGENT_OPTIONS,
   CONTRAST_OPTIONS,
@@ -15,6 +16,7 @@ import type {
   DIFF_CONTEXT_OPTIONS,
   DIFF_FILES_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
+  EDITOR_INDENT_OPTIONS,
   ENTER_WHILE_WORKING_OPTIONS,
   FAST_SCROLL_SPEED_OPTIONS,
   HTML_PAGE_OPTIONS,
@@ -170,6 +172,11 @@ export type Settings = {
   editorFontSize: number
   editorWordWrap: boolean
   formatOnSave: boolean
+  editorIndent: (typeof EDITOR_INDENT_OPTIONS)[number]['id']
+  trimTrailingSpaces: boolean
+  finalNewline: boolean
+  autoSave: (typeof AUTO_SAVE_OPTIONS)[number]['id']
+  askBeforeClosing: boolean
   languageFeatures: boolean
   // `material` (built in) or an installed icon theme plugin's id.
   iconTheme: string

@@ -17,6 +17,7 @@ import type { Label } from '@/lib/i18n'
 import {
   ACCESS_OPTIONS,
   AGENT_CREDITS_OPTIONS,
+  AUTO_SAVE_OPTIONS,
   AUTO_SETTLE_DAYS,
   CHAT_WIDTH_OPTIONS,
   CONTRAST_OPTIONS,
@@ -24,6 +25,7 @@ import {
   DIFF_CONTEXT_OPTIONS,
   DIFF_FILES_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
+  EDITOR_INDENT_OPTIONS,
   ENTER_WHILE_WORKING_OPTIONS,
   FAST_SCROLL_SPEED_OPTIONS,
   FONT_SIZES,
@@ -129,6 +131,10 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <OptionSelect field={field} options={CHAT_WIDTH_OPTIONS} id={id} describedBy={describedBy} />
     case 'ideSidebarSide':
       return <OptionSelect field={field} options={IDE_SIDEBAR_SIDE_OPTIONS} id={id} describedBy={describedBy} />
+    case 'editorIndent':
+      return <OptionSelect field={field} options={EDITOR_INDENT_OPTIONS} id={id} describedBy={describedBy} />
+    case 'autoSave':
+      return <OptionSelect field={field} options={AUTO_SAVE_OPTIONS} id={id} describedBy={describedBy} />
     case 'sendWith':
       return <OptionSelect field={field} options={SEND_WITH_OPTIONS} id={id} describedBy={describedBy} />
     case 'enterWhileWorking':
@@ -343,6 +349,9 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'dockBadge':
     case 'editorWordWrap':
     case 'formatOnSave':
+    case 'trimTrailingSpaces':
+    case 'finalNewline':
+    case 'askBeforeClosing':
     case 'languageFeatures':
     case 'commitEditFirst':
     case 'commitAskDefaultBranch':
@@ -443,6 +452,8 @@ type OptionFieldName =
   | 'language'
   | 'chatWidth'
   | 'ideSidebarSide'
+  | 'editorIndent'
+  | 'autoSave'
   | 'sendWith'
   | 'enterWhileWorking'
   | 'openThreadAt'

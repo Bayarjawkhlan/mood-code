@@ -1236,6 +1236,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d0881ea181b1df73ff77ffaaf9c7544ecc11e82fba9b5f27b262a3c73a332555"
 
 [[package]]
+name = "ec4rs"
+version = "1.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3b31a881d38439026e3d5dd938ab20328d36e23caca8fd5981c42e4b677f5842"
+
+[[package]]
 name = "either"
 version = "1.19.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3002,6 +3008,8 @@ dependencies = [
  "chrono",
  "chrono-tz",
  "croner",
+ "ec4rs",
+ "encoding_rs",
  "flate2",
  "fontdb",
  "futures-util",
@@ -3037,6 +3045,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.11.3",
+ "similar",
  "subtle",
  "sysinfo",
  "tar",
@@ -3058,6 +3067,7 @@ dependencies = [
  "unicode-normalization",
  "uuid",
  "whoami",
+ "xattr",
  "yaml_serde",
  "zip",
 ]
@@ -4911,6 +4921,15 @@ name = "simdutf8"
 version = "0.1.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "e3a9fe34e3e7a50316060351f37187a3f546bce95496156754b601a5fa71b76e"
+
+[[package]]
+name = "similar"
+version = "3.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2bfe70f49889649adf3570fc2c89c7c8a858f05539d5b5befe3707c66483f24e"
+dependencies = [
+ "bstr",
+]
 
 [[package]]
 name = "siphasher"

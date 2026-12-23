@@ -92,7 +92,8 @@ fn text_at(root: &Path, commit: &str, path: &str) -> AppResult<Option<String>> {
     {
         return Err(AppError::msg("Too large to diff"));
     }
-    text_version(repo::output(root, &["cat-file", "blob", &object])?.stdout).map(Some)
+    let version = text_version(&repo::output(root, &["cat-file", "blob", &object])?.stdout)?;
+    Ok(Some(version.text))
 }
 
 #[tauri::command]

@@ -66,7 +66,7 @@ const reanchorLocal = async (root: string, notes: ReadonlyArray<ReviewNote>) => 
   await Promise.all(
     paths.map(async (path) => {
       const found = await ipc.gitFileVersions(root, path).catch(() => null)
-      if (found) versions.set(path, found)
+      if (found) versions.set(path, { original: found.original, modified: found.modified?.text ?? null })
     })
   )
   return notes.map((note) => {

@@ -22,6 +22,7 @@ import { parseList } from '@/lib/parse'
 import {
   ACCESS_OPTIONS,
   AGENT_CREDITS_OPTIONS,
+  AUTO_SAVE_OPTIONS,
   AUTO_SETTLE_DAYS,
   CHAT_WIDTH_OPTIONS,
   CONTRAST_OPTIONS,
@@ -31,6 +32,7 @@ import {
   DIFF_CONTEXT_OPTIONS,
   DIFF_FILES_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
+  EDITOR_INDENT_OPTIONS,
   ENTER_WHILE_WORKING_OPTIONS,
   FAST_SCROLL_SPEED_OPTIONS,
   FONT_FALLBACKS,
@@ -241,7 +243,7 @@ export const clampInactiveDays = (value: number) =>
 export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
   const { notifySound, quitMode, threadTimes, timeFormat, language, chatWidth, sendWith, toolCalls, htmlPages } =
     DEFAULT_SETTINGS
-  const { diffLayout } = DEFAULT_SETTINGS
+  const { diffLayout, editorIndent, autoSave } = DEFAULT_SETTINGS
   const { diffContext, diffColors, usageDisplay } = DEFAULT_SETTINGS
   const { terminalOptionAsAlt, terminalScrollSpeed, terminalFastScrollSpeed, terminalScrollback, terminalGpu } =
     DEFAULT_SETTINGS
@@ -269,6 +271,8 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     sendWith: optionOr(stored.sendWith, SEND_WITH_OPTIONS, sendWith),
     toolCalls: optionOr(stored.toolCalls, TOOL_CALL_OPTIONS, toolCalls),
     htmlPages: optionOr(stored.htmlPages, HTML_PAGE_OPTIONS, htmlPages),
+    editorIndent: optionOr(stored.editorIndent, EDITOR_INDENT_OPTIONS, editorIndent),
+    autoSave: optionOr(stored.autoSave, AUTO_SAVE_OPTIONS, autoSave),
     diffLayout: optionOr(stored.diffLayout, DIFF_LAYOUT_OPTIONS, diffLayout),
     diffContext: optionOr(stored.diffContext, DIFF_CONTEXT_OPTIONS, diffContext),
     diffColors: optionOr(stored.diffColors, DIFF_COLOR_OPTIONS, diffColors),

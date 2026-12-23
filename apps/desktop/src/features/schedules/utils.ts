@@ -2,6 +2,7 @@ import { plural, t } from '@lingui/core/macro'
 import { open, save } from '@tauri-apps/plugin-dialog'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
+import { PLAIN_FORMAT, textOf } from '@/features/files/text'
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { showPage } from '@/features/shell/utils'
@@ -538,7 +539,7 @@ export const exportSchedules = async (schedules: ReadonlyArray<Schedule>) => {
         instructions: (await ipc.scheduleFiles(schedule.id)).instructions
       }))
     )
-    await ipc.writeFile(path, exportText(items))
+    await ipc.writeFile(path, exportText(items), PLAIN_FORMAT, { type: 'any' })
     toast.success(plural(items.length, { one: 'Exported # automation', other: 'Exported # automations' }))
   } catch (error) {
     const detail = errorText(error)
@@ -551,7 +552,7 @@ export const importSchedules = async () => {
     const path = await open({ multiple: false, title: t`Import automations`, filters: EXPORT_FILTERS })
     if (typeof path !== 'string') return
     const known = new Set(useProviders.getState().instances.map((instance) => instance.id))
-    const read = parseExport(await ipc.readFile(path), defaultScheduleChoice(), known, newId)
+    const read = parseExport(textOf(await ipc.readFile(path)).text, defaultScheduleChoice(), known, newId)
     if (read === null || read.length === 0) {
       toast.error(t`That file has no automations in it`)
       return

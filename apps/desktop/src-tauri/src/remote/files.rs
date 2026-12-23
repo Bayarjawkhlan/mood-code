@@ -4,10 +4,13 @@ use std::path::{Component, Path, PathBuf};
 
 use mood_protocol::commands::{MAX_FILE_READ_BYTES, MAX_FILE_WRITE_BYTES};
 use mood_protocol::views::{FileEntry, FileKind};
-use mood_protocol::{CommandResult, ErrorCode, FileMove, FileTransferMode, ProtocolError};
+use mood_protocol::{
+    CommandResult, ErrorCode, FileExpected, FileMove, FileTransferMode, ProtocolError,
+};
 
 use crate::error::AppError;
 use crate::workspace::fs::{self as local, Transfer};
+use crate::workspace::text::{self, Encoding, Expected, Format, LineEnding, Place, WriteOutcome};
 
 // Keeps a listing of a huge folder (node_modules) well under the frame limit.
 const MAX_ENTRIES: usize = 5_000;
@@ -226,7 +229,13 @@ pub fn read(root: &Path, path: &str, max_bytes: Option<u32>) -> FileResult {
     let text = if sniff.contains(&0) {
         None
     } else {
-        utf8_prefix(&bytes).map(|text| {
+        // Half a character at the end of a whole file is in the file itself, and a save would drop it.
+        let text = if truncated {
+            utf8_prefix(&bytes)
+        } else {
+            std::str::from_utf8(&bytes).ok()
+        };
+        text.map(|text| {
             let fitted = fit_json(text, MAX_TEXT_JSON_BYTES);
             truncated |= fitted.len() < text.len();
             fitted.to_owned()
@@ -235,6 +244,7 @@ pub fn read(root: &Path, path: &str, max_bytes: Option<u32>) -> FileResult {
     Ok(CommandResult::FileRead {
         path: shown,
         binary: text.is_none(),
+        version: (text.is_some() && !truncated).then(|| text::version_of(&bytes)),
         text,
         size,
         truncated,
@@ -243,7 +253,13 @@ pub fn read(root: &Path, path: &str, max_bytes: Option<u32>) -> FileResult {
 
 // The folder must exist inside the root and the file, when it exists, must be a regular file: the rename that makes
 // the write atomic would otherwise replace a symlink and write through nothing, or clobber a folder.
-pub fn write(root: &Path, path: &str, text: &str) -> FileResult {
+pub fn write(
+    root: &Path,
+    path: &str,
+    text: &str,
+    expected: Option<FileExpected>,
+    keep_line_endings: bool,
+) -> FileResult {
     if text.len() > MAX_FILE_WRITE_BYTES {
         return Err(ProtocolError::new(
             ErrorCode::BadRequest,
@@ -260,11 +276,42 @@ pub fn write(root: &Path, path: &str, text: &str) -> FileResult {
     if !folder.starts_with(&root) {
         return Err(forbidden());
     }
-    write_inside(&root, &folder, &name, text.as_bytes())?;
+    let expected = match expected {
+        None => Expected::Any,
+        Some(FileExpected::Missing) => Expected::Missing,
+        Some(FileExpected::Version { version }) => Expected::Version { version },
+    };
+    let mut size = 0;
+    let outcome = write_inside(&root, &folder, &name, &expected, |on_disk| {
+        let bytes = if keep_line_endings {
+            with_disk_format(text, on_disk)
+        } else {
+            text.as_bytes().to_vec()
+        };
+        size = bytes.len() as u64;
+        bytes
+    })?;
+    let (version, changed) = match outcome {
+        WriteOutcome::Written { version } => (Some(version), None),
+        WriteOutcome::Changed => (None, Some(true)),
+    };
     Ok(CommandResult::FileWrite {
         path: clean.to_string_lossy().replace('\\', "/"),
-        size: text.len() as u64,
+        size,
+        version,
+        changed,
     })
+}
+
+fn with_disk_format(text: &str, on_disk: Option<&[u8]>) -> Vec<u8> {
+    let encoding = on_disk
+        .and_then(|bytes| text::decode(bytes).ok())
+        .map_or(Encoding::Utf8, |(_, format)| format.encoding);
+    let format = Format {
+        encoding,
+        line_ending: LineEnding::Mixed,
+    };
+    text::encode(text, format, on_disk)
 }
 
 fn not_saved() -> ProtocolError {
@@ -274,23 +321,88 @@ fn not_saved() -> ProtocolError {
     )
 }
 
+fn write_error(error: &std::io::Error) -> ProtocolError {
+    match error.kind() {
+        std::io::ErrorKind::PermissionDenied => ProtocolError::new(
+            ErrorCode::BadRequest,
+            "That file is read-only on the other computer.",
+        ),
+        _ => not_saved(),
+    }
+}
+
 // Every step after the folder opens goes through its descriptor, so swapping a folder above it for a symlink between
 // the check and the rename cannot move the write out of the root.
+#[cfg(unix)]
+struct FolderPlace {
+    dir: File,
+    name: std::ffi::CString,
+    temp: std::ffi::CString,
+}
+
+#[cfg(unix)]
+impl FolderPlace {
+    fn open_name(&self, name: &std::ffi::CStr, flags: libc::c_int) -> std::io::Result<File> {
+        use std::os::fd::{AsRawFd, FromRawFd};
+        let flags = flags | libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_CLOEXEC;
+        // SAFETY: the descriptor is open and the name is NUL-terminated; the mode is read when O_CREAT is set.
+        let fd = unsafe {
+            libc::openat(
+                self.dir.as_raw_fd(),
+                name.as_ptr(),
+                flags,
+                0o666 as libc::c_uint,
+            )
+        };
+        if fd < 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        // SAFETY: openat returned a new descriptor that nothing else owns.
+        Ok(unsafe { File::from_raw_fd(fd) })
+    }
+}
+
+#[cfg(unix)]
+impl Place for FolderPlace {
+    fn open(&self) -> std::io::Result<File> {
+        self.open_name(&self.name, libc::O_RDWR)
+    }
+
+    fn create_temp(&self) -> std::io::Result<File> {
+        self.open_name(&self.temp, libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL)
+    }
+
+    fn rename_temp(&self) -> std::io::Result<()> {
+        use std::os::fd::AsRawFd;
+        let dir = self.dir.as_raw_fd();
+        // SAFETY: both names are NUL-terminated and relative to the same open descriptor.
+        let renamed = unsafe { libc::renameat(dir, self.temp.as_ptr(), dir, self.name.as_ptr()) };
+        if renamed == 0 {
+            Ok(())
+        } else {
+            Err(std::io::Error::last_os_error())
+        }
+    }
+
+    fn remove_temp(&self) {
+        use std::os::fd::AsRawFd;
+        // SAFETY: the name is NUL-terminated and relative to the open descriptor.
+        unsafe { libc::unlinkat(self.dir.as_raw_fd(), self.temp.as_ptr(), 0) };
+    }
+}
+
 #[cfg(unix)]
 fn write_inside(
     root: &Path,
     folder: &Path,
     name: &std::ffi::OsStr,
-    bytes: &[u8],
-) -> Result<(), ProtocolError> {
+    expected: &Expected,
+    bytes: impl FnOnce(Option<&[u8]>) -> Vec<u8>,
+) -> Result<WriteOutcome, ProtocolError> {
     use std::ffi::CString;
-    use std::io::Write;
-    use std::os::fd::{AsRawFd, FromRawFd};
     use std::os::unix::ffi::OsStrExt;
-    use std::os::unix::fs::{OpenOptionsExt, PermissionsExt};
-    use std::sync::atomic::{AtomicU64, Ordering};
+    use std::os::unix::fs::OpenOptionsExt;
 
-    static NEXT: AtomicU64 = AtomicU64::new(0);
     let dir = OpenOptions::new()
         .read(true)
         .custom_flags(libc::O_DIRECTORY | libc::O_NOFOLLOW)
@@ -304,83 +416,21 @@ fn write_inside(
     if opened_path(&dir).is_some_and(|real| !real.starts_with(root)) {
         return Err(forbidden());
     }
-    let c_name = CString::new(name.as_bytes()).map_err(|_| forbidden())?;
-    // SAFETY: an all-zero stat is a valid value for fstatat to fill in.
-    let mut stat: libc::stat = unsafe { std::mem::zeroed() };
-    // SAFETY: the descriptor is open, the name is NUL-terminated and stat is a valid buffer.
-    let found = unsafe {
-        libc::fstatat(
-            dir.as_raw_fd(),
-            c_name.as_ptr(),
-            &mut stat,
-            libc::AT_SYMLINK_NOFOLLOW,
-        )
-    } == 0;
-    let mode = if found {
-        match stat.st_mode & libc::S_IFMT {
-            libc::S_IFLNK => return Err(forbidden()),
-            libc::S_IFREG => Some(stat.st_mode & 0o7777),
-            _ => return Err(not_a_file()),
-        }
-    } else {
-        let error = std::io::Error::last_os_error();
-        if error.kind() != std::io::ErrorKind::NotFound {
-            return Err(io_error(&error));
-        }
-        None
+    let temp = local::temp_beside(&folder.join(name)).map_err(|_| forbidden())?;
+    let place = FolderPlace {
+        dir,
+        name: CString::new(name.as_bytes()).map_err(|_| forbidden())?,
+        temp: CString::new(temp.file_name().unwrap_or(name).as_bytes()).map_err(|_| forbidden())?,
     };
-    let temp = CString::new(format!(
-        ".{}.{}-{}.mood-tmp",
-        name.to_string_lossy(),
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ))
-    .map_err(|_| forbidden())?;
-    // SAFETY: the descriptor is open and the name is NUL-terminated; the mode is read because O_CREAT is set.
-    let fd = unsafe {
-        libc::openat(
-            dir.as_raw_fd(),
-            temp.as_ptr(),
-            libc::O_WRONLY | libc::O_CREAT | libc::O_EXCL | libc::O_NOFOLLOW | libc::O_CLOEXEC,
-            0o666 as libc::c_uint,
-        )
-    };
-    if fd < 0 {
-        return Err(not_saved());
-    }
-    // SAFETY: openat returned a new descriptor that nothing else owns.
-    let mut file = unsafe { File::from_raw_fd(fd) };
-    let written = (|| {
-        file.write_all(bytes)?;
-        if let Some(mode) = mode {
-            #[allow(
-                clippy::useless_conversion,
-                reason = "mode_t is u16 on macOS and u32 on Linux"
-            )]
-            file.set_permissions(std::fs::Permissions::from_mode(u32::from(mode)))?;
+    match place.open() {
+        Ok(file) if !file.metadata().is_ok_and(|found| found.is_file()) => {
+            return Err(not_a_file());
         }
-        file.sync_all()?;
-        // SAFETY: both names are NUL-terminated and relative to the same open descriptor.
-        let renamed = unsafe {
-            libc::renameat(
-                dir.as_raw_fd(),
-                temp.as_ptr(),
-                dir.as_raw_fd(),
-                c_name.as_ptr(),
-            )
-        };
-        if renamed == 0 {
-            Ok(())
-        } else {
-            Err(std::io::Error::last_os_error())
-        }
-    })();
-    if written.is_err() {
-        // SAFETY: the name is NUL-terminated and relative to the open descriptor.
-        unsafe { libc::unlinkat(dir.as_raw_fd(), temp.as_ptr(), 0) };
-        return Err(not_saved());
+        Err(error) if error.raw_os_error() == Some(libc::ELOOP) => return Err(forbidden()),
+        Err(error) if error.raw_os_error() == Some(libc::EISDIR) => return Err(not_a_file()),
+        _ => {}
     }
-    Ok(())
+    text::write_with(&place, expected, bytes).map_err(|error| write_error(&error))
 }
 
 #[cfg(not(unix))]
@@ -388,8 +438,9 @@ fn write_inside(
     _root: &Path,
     folder: &Path,
     name: &std::ffi::OsStr,
-    bytes: &[u8],
-) -> Result<(), ProtocolError> {
+    expected: &Expected,
+    bytes: impl FnOnce(Option<&[u8]>) -> Vec<u8>,
+) -> Result<WriteOutcome, ProtocolError> {
     let target = folder.join(name);
     match target.symlink_metadata() {
         Ok(metadata) if metadata.is_symlink() => return Err(forbidden()),
@@ -398,7 +449,8 @@ fn write_inside(
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
         Err(error) => return Err(io_error(&error)),
     }
-    local::write_atomic(&target, bytes).map_err(|_| not_saved())
+    let place = text::LocalPlace::new(target).map_err(|_| forbidden())?;
+    text::write_with(&place, expected, bytes).map_err(|error| write_error(&error))
 }
 
 // The fs helpers word their errors for the person at the keyboard; they go back to the other computer as they are.
@@ -567,6 +619,10 @@ mod tests {
 
     use super::*;
 
+    fn write(root: &Path, path: &str, text: &str) -> FileResult {
+        super::write(root, path, text, None, false)
+    }
+
     fn project() -> (tempfile::TempDir, tempfile::TempDir) {
         let root = tempfile::tempdir().unwrap();
         let outside = tempfile::tempdir().unwrap();
@@ -591,6 +647,23 @@ mod tests {
 
     fn code<T: std::fmt::Debug>(result: Result<T, ProtocolError>) -> ErrorCode {
         result.unwrap_err().code
+    }
+
+    #[test]
+    fn a_file_that_ends_in_half_a_character_is_not_text() {
+        let (root, _outside) = project();
+        std::fs::write(root.path().join("half.txt"), b"caf\xc3").unwrap();
+        let read_half = |max_bytes| match read(root.path(), "half.txt", max_bytes).unwrap() {
+            CommandResult::FileRead {
+                text,
+                binary,
+                version,
+                ..
+            } => (text, binary, version),
+            other => panic!("{other:?}"),
+        };
+        assert_eq!(read_half(None), (None, true, None));
+        assert_eq!(read_half(Some(3)), (Some("caf".into()), false, None));
     }
 
     #[test]
@@ -762,7 +835,7 @@ mod tests {
     #[test]
     fn writes_stay_inside_the_project_and_never_follow_symlinks() {
         let (root, outside) = project();
-        let CommandResult::FileWrite { path, size } =
+        let CommandResult::FileWrite { path, size, .. } =
             write(root.path(), "src/main.rs", "fn main() { run() }\n").unwrap()
         else {
             panic!("not a write");
@@ -822,6 +895,41 @@ mod tests {
             ErrorCode::BadRequest
         );
     }
+
+    #[test]
+    fn a_write_checks_the_version_and_keeps_line_endings() {
+        let (root, _outside) = project();
+        let path = root.path().join("mixed.txt");
+        std::fs::write(&path, "a\r\nb\nc\r\n").unwrap();
+        let CommandResult::FileRead {
+            version: Some(version),
+            ..
+        } = read(root.path(), "mixed.txt", None).unwrap()
+        else {
+            panic!("no version");
+        };
+        let write = |text: &str, expected: FileExpected| {
+            let CommandResult::FileWrite {
+                version, changed, ..
+            } = super::write(root.path(), "mixed.txt", text, Some(expected), true).unwrap()
+            else {
+                panic!("not a write");
+            };
+            assert_eq!(version.is_none(), changed == Some(true));
+            version
+        };
+        let first = FileExpected::Version { version };
+        assert!(write("a\nB\nc\n", first.clone()).is_some());
+        assert_eq!(std::fs::read(&path).unwrap(), b"a\r\nB\nc\r\n");
+        assert!(write("mine\n", first.clone()).is_none());
+        assert!(write("mine\n", FileExpected::Missing).is_none());
+        assert_eq!(std::fs::read(&path).unwrap(), b"a\r\nB\nc\r\n");
+        std::fs::remove_file(&path).unwrap();
+        assert!(write("mine\n", first).is_none());
+        assert!(write("mine\n", FileExpected::Missing).is_some());
+        assert_eq!(std::fs::read(&path).unwrap(), b"mine\n");
+    }
+
     #[test]
     fn creates_and_renames_stay_inside_the_project() {
         let (root, outside) = project();

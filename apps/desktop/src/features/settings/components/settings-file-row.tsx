@@ -13,6 +13,7 @@ import {
   DialogHeader,
   DialogTitle
 } from '@/components/ui/dialog'
+import { PLAIN_FORMAT, textOf } from '@/features/files/text'
 import { ipc } from '@/lib/ipc'
 import { groupsOf } from '../changed'
 import { applyWithUndo } from '../reset'
@@ -32,7 +33,7 @@ const exportSettings = async () => {
   try {
     const path = await save({ defaultPath: FILE_NAME, title: t`Export settings` })
     if (path === null) return
-    await ipc.writeFile(path, settingsFileText(useSettings.getState()))
+    await ipc.writeFile(path, settingsFileText(useSettings.getState()), PLAIN_FORMAT, { type: 'any' })
     toast.success(t`Settings exported`)
   } catch (error) {
     toast.error(t`Could not export the settings`, { description: reasonOf(error) })
@@ -47,7 +48,7 @@ const pickSettings = async (): Promise<ReadFile | null> => {
       filters: [{ name: t`Mood Code settings`, extensions: ['json'] }]
     })
     if (typeof path !== 'string') return null
-    const file = readSettingsFile(await ipc.readFile(path), useSettings.getState())
+    const file = readSettingsFile(textOf(await ipc.readFile(path)).text, useSettings.getState())
     if (file.kind === 'read') return file
     toast.error(
       file.kind === 'newer'

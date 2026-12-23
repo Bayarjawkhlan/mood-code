@@ -3,7 +3,7 @@ import { emit, listen } from '@tauri-apps/api/event'
 import type { EventCallback } from '@tauri-apps/api/event'
 import { homeDir } from '@tauri-apps/api/path'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
-import type { Command, FileTransferMode, Outcome, Event as RemoteEvent } from '@mood-code/protocol'
+import type { Command, FileExpected, FileTransferMode, Outcome, Event as RemoteEvent } from '@mood-code/protocol'
 import type { Settings } from '@/features/settings/types'
 import type { KeyOverrides } from '@/features/shortcuts/types'
 
@@ -40,6 +40,45 @@ export type OsPermission = {
 }
 
 export type DirEntry = { name: string; path: string; isDir: boolean; isIgnored: boolean }
+export type TextFormat = {
+  // UTF-16 always has its byte order mark.
+  encoding: 'utf8' | 'utf8Bom' | 'utf16Le' | 'utf16Be'
+  // `mixed` is anything but all \n or all \r\n; a save then keeps the ending of every line that did not change.
+  lineEnding: 'lf' | 'crlf' | 'mixed'
+}
+// `text` always has \n endings and no byte order mark. `version` changes with any byte of the file.
+export type TextFile = { text: string; format: TextFormat; version: string }
+export type FileRead =
+  | ({ type: 'text' } & TextFile)
+  // The first part of a file that is too large to open whole.
+  | ({ type: 'start'; size: number } & TextFile)
+  | { type: 'tooLarge'; size: number }
+  | { type: 'binary' }
+  | { type: 'unknownEncoding' }
+  | { type: 'notAFile' }
+  | { type: 'missing' }
+// Null where no `.editorconfig` says anything about the file.
+export type EditorConfig = {
+  indentStyle: 'space' | 'tab' | null
+  indentSize: number | null
+  tabWidth: number | null
+  lineEnding: 'lf' | 'crlf' | null
+  finalNewline: boolean | null
+  trimTrailingSpaces: boolean | null
+  maxLineLength: number | null
+}
+
+// Unsaved text kept over a restart. `savedText` is what the edits started from, null when it is not known.
+export type EditorDraft = {
+  id: string
+  text: string
+  savedText: string | null
+  format: TextFormat
+  savedFormat: TextFormat
+  version: string | null
+}
+export type ExpectedFile = { type: 'any' } | { type: 'missing' } | { type: 'version'; version: string }
+export type FileWrite = { type: 'written'; version: string } | { type: 'changed' }
 export type ResolvedPath = { path: string; isDir: boolean }
 
 // `title` is an HTML page's `<title>`; `text` is sent for Markdown files only.
@@ -68,7 +107,7 @@ export type GitBranch = {
 }
 // `defaultBranch`: what the remote's HEAD points at, else a local main or master.
 export type GitBranches = { current: string | null; defaultBranch: string | null; branches: Array<GitBranch> }
-export type GitFileVersions = { original: string | null; modified: string | null }
+export type GitFileVersions = { original: string | null; modified: TextFile | null }
 export type GitCommitResult = { hash: string; summary: string }
 
 // `path` is the project's folder inside the worktree; `root` the worktree itself (they differ for a subfolder project).
@@ -2067,8 +2106,24 @@ export const ipc = {
   themesFetchUrl: (url: string) => invoke<string>('themes_fetch_url', { url }),
   listDir: (path: string) => invoke<Array<DirEntry>>('list_dir', { path }),
   listFiles: (root: string) => invoke<Array<string>>('list_files', { root }),
-  readFile: (path: string) => invoke<string>('read_file', { path }),
-  writeFile: (path: string, contents: string) => invoke<void>('write_file', { path, contents }),
+  readFile: (path: string) => invoke<FileRead>('read_file', { path }),
+  // `encoding` is a name of the web's encoding standard, or iso-8859-1 for real Latin-1.
+  readFileAs: (path: string, encoding: string) => invoke<FileRead>('read_file_as', { path, encoding }),
+  writeFile: (path: string, text: string, format: TextFormat, expected: ExpectedFile) =>
+    invoke<FileWrite>('write_file', { path, text, format, expected }),
+  editorConfig: (path: string) => invoke<EditorConfig>('editor_config', { path }),
+  editorStateLoad: () => invoke<{ session: unknown; drafts: Array<EditorDraft> }>('editor_state_load'),
+  editorSessionSave: (session: unknown) => invoke<void>('editor_session_save', { session }),
+  // False when the text is too much to keep.
+  editorDraftSave: (draft: EditorDraft) => invoke<boolean>('editor_draft_save', { draft }),
+  editorDraftDrop: (id: string) => invoke<void>('editor_draft_drop', { id }),
+  editorOtherSessions: () => invoke<Array<unknown>>('editor_other_sessions'),
+  // The app is about to quit or restart. It waits half a second for the first `editorFlushed`, longer while one writes.
+  onEditorFlush: (handler: () => void) => listen('editor-flush', handler),
+  editorFlushed: (isWriting: boolean, unkept: number) => invoke<void>('editor_flushed', { isWriting, unkept }),
+  // The quit or restart stopped, since this window has text that would be lost; `editorLeave` goes on with it.
+  onEditorUnkept: (handler: () => void) => listenHere('editor-unkept', handler),
+  editorLeave: () => invoke<void>('editor_leave'),
   // Returns the file written in the data folder; an existing file is never replaced.
   savedPromptsExport: (markdown: string) => invoke<string>('saved_prompts_export', { markdown }),
   watchDir: (path: string) => invoke<void>('watch_dir', { path }),
@@ -2419,7 +2474,7 @@ export const ipc = {
   stateSyncSend: (payload: StateSync) => emit('state-sync', payload),
   onStateSync: (handler: (payload: StateSync) => void) =>
     listen<StateSync>('state-sync', (event) => handler(event.payload)),
-  onWindowCloseRequested: (handler: (event: { preventDefault: () => void }) => void) =>
+  onWindowCloseRequested: (handler: (event: { preventDefault: () => void }) => void | Promise<void>) =>
     getCurrentWebviewWindow().onCloseRequested(handler),
   windowDestroy: () => getCurrentWebviewWindow().destroy(),
   schedulerSync: (entries: Array<ScheduleEntry>) => invoke<Array<ScheduleProblem>>('scheduler_sync', { entries }),
@@ -2679,8 +2734,8 @@ export const ipc = {
   remoteFileList: (root: string, path: string) => invoke<Outcome>('remote_file_list', { root, path }),
   remoteFileRead: (root: string, path: string, maxBytes: number | null) =>
     invoke<Outcome>('remote_file_read', { root, path, maxBytes }),
-  remoteFileWrite: (root: string, path: string, text: string) =>
-    invoke<Outcome>('remote_file_write', { root, path, text }),
+  remoteFileWrite: (root: string, path: string, text: string, expected?: FileExpected, keepLineEndings?: boolean) =>
+    invoke<Outcome>('remote_file_write', { root, path, text, expected, keepLineEndings }),
   remoteFileCreate: (root: string, path: string, directory: boolean) =>
     invoke<Outcome>('remote_file_create', { root, path, directory }),
   remoteFileRename: (root: string, path: string, name: string) =>

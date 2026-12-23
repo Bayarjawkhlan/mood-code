@@ -1,6 +1,6 @@
 import { EditorView } from '@codemirror/view'
 import { msg } from '@lingui/core/macro'
-import { revealInFile } from '@/features/editor/utils'
+import { revealInFile } from '@/features/editor/buffers'
 import { useLayout } from '@/features/shell/store'
 import { registerCommands } from '@/features/shortcuts/store'
 import { keys } from '@/features/shortcuts/utils'

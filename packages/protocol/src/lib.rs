@@ -20,7 +20,7 @@ mod fixtures;
 mod vectors;
 
 pub use commands::{
-    ApprovalDecision, Command, CommandResult, DesktopPending, Disposition, FileMove,
+    ApprovalDecision, Command, CommandResult, DesktopPending, Disposition, FileExpected, FileMove,
     FileTransferMode,
 };
 pub use envelope::{Body, Envelope, HandshakeFrame, Outcome};

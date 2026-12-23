@@ -27,7 +27,7 @@ export type EditRequest = {
 
 export type EditOutcome = 'applied' | 'shown' | 'nothing' | 'elsewhere'
 
-export const staleText = () => t`The text changed while the language server was working. Try again.`
+const staleText = () => t`The text changed while the language server was working. Try again.`
 
 const pathsIn = ({ steps }: ServerEdit) => steps.map((step) => (step.type === 'rename' ? step.from : step.path))
 

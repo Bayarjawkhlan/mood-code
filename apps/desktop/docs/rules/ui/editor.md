@@ -34,8 +34,8 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
 - The editor panel is not rendered while no tab is open (`useLayout().editorOpen === 'auto'`). Opening a file or
   closing the last tab resets it to `'auto'`; the top-bar toggle and `⌥⌘B` set `'shown'` or `'hidden'`. Its width in
   pixels lives in `useLayout().editorWidth`.
-- `saveDoc` is the only way to save. It compares with the disk, formats when format on save is on, tidies (`tidy.ts`),
-  then writes. Auto save (`auto-save.ts`) goes through it as `'typing'`, which only writes, or `'left'`, which also
+- `saveDoc` is the only way to save. It compares with the disk, runs the steps of `save-steps.ts` (organize imports), formats
+  when format on save is on, tidies (`tidy.ts`), then writes. Auto save (`auto-save.ts`) goes through it as `'typing'`, which only writes, or `'left'`, which also
   formats and tidies; neither writes while `diskChanges` has an entry for the file.
 - Indentation comes from the user's choice in the bottom line, then `.editorconfig`, then the file, then the setting
   (`resolveIndent` in `indentation.ts`). `.editorconfig` is read in Rust (`workspace/editor_config.rs`) when a file opens
@@ -95,3 +95,8 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
   Settings a server needs come from Rust with its start and answer `workspace/configuration`. Hover, diagnostics,
   definition, completions and signature help (spec `desktop/0065`) are our own extensions; buffers report open, edit,
   save and close there.
+- A change a language server wants goes through `applyServerEdit` (`language-server/apply.ts`), never to a file directly:
+  Rust checks and plans it (`edits_prepare`), the Search tab shows it, and `edits_apply` writes it with one undo. Only
+  an edit of the current file alone goes straight into its editor. A `workspace/applyEdit` nobody asked for is refused.
+- What follows the cursor or the view (marks, hints, colors, the light bulb) asks through `createAsker`: a key press only
+  sets a timer.

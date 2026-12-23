@@ -88,7 +88,7 @@ export const organizeImportsIn = (view: EditorView) =>
     () => t`The imports are in order already.`
   )
 
-export const fixAllIn = (view: EditorView) =>
+const fixAllIn = (view: EditorView) =>
   void runOnFile(
     view,
     fixAll,

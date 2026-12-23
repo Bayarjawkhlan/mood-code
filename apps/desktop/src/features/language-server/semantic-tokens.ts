@@ -3,7 +3,7 @@ import type { LspSemanticLegend } from './types'
 
 export type TokenColor = 'type' | 'function' | 'constant' | 'support' | 'variable'
 
-export type ColoredToken = { from: number; to: number; color: TokenColor }
+type ColoredToken = { from: number; to: number; color: TokenColor }
 
 // Comments, strings, numbers and keywords are left to the grammar, which knows them at once.
 const COLORS: Record<string, TokenColor> = {

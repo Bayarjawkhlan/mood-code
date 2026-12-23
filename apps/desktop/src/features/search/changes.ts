@@ -35,7 +35,7 @@ export const closeChanges = () => {
 }
 
 // The edits of a file that are ticked; `files` and `edits` name them by the same place.
-export const tickedEdits = ({ files, edits }: PreparedEdits, ticks: Ticks) =>
+const tickedEdits = ({ files, edits }: PreparedEdits, ticks: Ticks) =>
   edits.flatMap((own) => {
     const file = files.find(({ path }) => path === own.path)
     if (!file) return []
@@ -103,7 +103,7 @@ export const applyChanges = async () => {
   }
 }
 
-export const withEdits = (text: string, edits: ReadonlyArray<TextEdit>) => {
+const withEdits = (text: string, edits: ReadonlyArray<TextEdit>) => {
   let after = ''
   let copied = 0
   for (const { from, to, insert } of edits) {

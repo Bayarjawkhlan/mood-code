@@ -296,7 +296,7 @@ const serverSettings = (server: string, root: string) => {
   }
 }
 
-export type EditAnswer = { applied: boolean; failureReason?: string }
+type EditAnswer = { applied: boolean; failureReason?: string }
 
 type EditHandler = (server: string, root: string, edit: LspWorkspaceEdit) => Promise<EditAnswer>
 

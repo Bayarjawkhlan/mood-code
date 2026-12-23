@@ -140,8 +140,11 @@ src/
   `<vault>/bots/<handle>/`, handles, file names a bot may have, saves that refuse a file changed on disk and keep
   `.backups/`, the triggers' saves), `triggers.rs` (the trigger model and the checks a saved trigger passes), `access.rs` (Who can ask and the
   GitHub channel's settings, their checks, and `admit`, the gate every outside request passes),
-  `soul.rs` (the Maintainer, Reviewer and Blank `SOUL.md` and the first `MEMORY.md`), `context.rs` (the
-  `<bot>` block with the soul and memory a bot's chat and workers get), `mod.rs` (`Bots` state, the `bots_*` commands,
+  `face.rs` (the drawn characters and colours, the picture check), `contents.rs` (what a new or shared bot holds: soul,
+  skills, starter triggers, memory, with their limits), `starter.rs` (the triggers a bot came with, still off),
+  `package.rs` (the `.moodbot.json` format: strict, unknown keys refused), `fetch.rs` (a bot file from a public https
+  link, checked again at every redirect), `text.rs` (hidden characters), `context.rs` (the `<bot>` block with the soul,
+  memory, skills and starter triggers a bot's chat and workers get), `mod.rs` (`Bots` state, the `bots_*` commands,
   `bots-changed`, `session_bot` for `session_open`). `github/`: the GitHub channel: `api.rs` (`gh api -i` calls and their
   answers, rate limit verdicts, posting a comment), `events.rs` (payloads into happenings, mentions, matching triggers,
   routing through the gate), `cursor.rs` (`bot-channels.json`: cursors, seen keys, activity, the request queue),

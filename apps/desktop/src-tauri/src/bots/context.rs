@@ -5,7 +5,7 @@ use serde::Deserialize;
 
 use super::contents::{skill_description, skill_file};
 use super::starter::{self, StarterTrigger};
-use super::store::{MEMORY, SKILLS_DIR, SOUL, skill_names};
+use super::store::{BotProject, MEMORY, SKILLS_DIR, SOUL, skill_names};
 use crate::memory::one_line;
 
 // About 6,000 tokens per file at four characters a token.
@@ -32,7 +32,7 @@ pub struct SessionBot {
     pub name: String,
     pub handle: String,
     pub home_folder: String,
-    pub projects: Vec<String>,
+    pub projects: Vec<BotProject>,
     pub starters: Vec<StarterTrigger>,
     pub role: BotRole,
 }
@@ -103,9 +103,17 @@ fn render(bot: &SessionBot, soul: &str, memory: &str, skills: &[SkillLine]) -> S
         } else {
             block.push_str(&format!(
                 "For any code change, start a worker with thread_create and pass \"project\" (one of: {}); keep \
-                 workspace \"own\" so it works in its own git worktree. Never edit a project's files from this chat.\n",
-                bot.projects.join(", ")
+                 workspace \"own\" so it works in its own git worktree. Never edit a project's files from this chat; \
+                 to read them, use the project's folder:\n",
+                bot.projects
+                    .iter()
+                    .map(|project| project.name.as_str())
+                    .collect::<Vec<_>>()
+                    .join(", ")
             ));
+            for project in &bot.projects {
+                block.push_str(&format!("- {}: {}\n", project.name, project.path));
+            }
         }
     }
     block.push_str(
@@ -150,7 +158,14 @@ mod tests {
             name: "Moss".into(),
             handle: "moss".into(),
             home_folder: "/Users/me/.mood-code/bots/moss".into(),
-            projects: projects.iter().map(|name| name.to_string()).collect(),
+            projects: projects
+                .iter()
+                .map(|name| BotProject {
+                    id: name.to_string(),
+                    name: name.to_string(),
+                    path: format!("/code/{name}"),
+                })
+                .collect(),
             starters: vec![],
             role,
         }
@@ -171,6 +186,7 @@ mod tests {
         assert!(block.contains("<memory>\n- flaky timer test\n</memory>"));
         assert!(block.contains("/vault/bots/moss/MEMORY.md"));
         assert!(block.contains("(one of: cors, itsdangerous)"));
+        assert!(block.contains("\n- cors: /code/cors\n- itsdangerous: /code/itsdangerous\n"));
         assert!(block.contains("/Users/me/.mood-code/bots/moss is your scratch space"));
     }
 

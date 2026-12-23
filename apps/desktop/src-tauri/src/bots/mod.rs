@@ -101,7 +101,7 @@ pub async fn session_bot(
         };
         Ok(Some(SessionBot {
             folder: store.folder(&bot),
-            projects: bot.projects.iter().map(|p| p.name.clone()).collect(),
+            projects: bot.projects,
             name: bot.name,
             handle: bot.handle,
             home_folder: bot.home_folder,

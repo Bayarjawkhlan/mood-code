@@ -207,7 +207,8 @@ tools:
 The block also gives the vault folder, so an agent that did not start the server can read the files.
 
 A bot's chat and workers open with `OpenRequest.bot` (`{ botId, role }`). The host puts the `<bot>` block
-(`bots/context.rs`: who the bot is, its `SOUL.md` and `MEMORY.md`, and for the chat its projects and the worker rule)
+(`bots/context.rs`: who the bot is, its `SOUL.md` and `MEMORY.md`, its skills by name and description, and for the chat
+its projects with their folders, the worker rule and the triggers it came with)
 in front of the Memory block on the first prompt, after a rewind or fork, and on any prompt where the block's hash
 differs from the last one sent, so an edited soul or memory reaches the agent on its next turn.
 

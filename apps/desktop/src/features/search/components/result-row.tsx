@@ -57,24 +57,26 @@ const MatchText = ({ match, isOff }: { match: SearchMatch; isOff: boolean }) => 
   // In a narrow sidebar the rest of the line gives way first, then the start of it, and the change itself last.
   return (
     <span className='flex min-w-0 font-mono text-[12px] whitespace-pre text-muted-foreground'>
-      <span className='flex min-w-0 shrink-[1000] justify-end overflow-hidden'>
+      <span className='flex min-w-0 justify-end overflow-hidden'>
         <span>{before}</span>
       </span>
-      {text === '' && !isReplaced ? <span className='border-l-2 border-(--code-cursor)' /> : null}
-      <span
-        className={cn(
-          'min-w-0 truncate rounded-[2px]',
-          isReplaced && !isOff
-            ? 'bg-diff-deleted/15 text-diff-deleted line-through'
-            : 'bg-(--code-selection) text-foreground'
-        )}
-      >
-        {text}
+      <span className='flex max-w-full min-w-0 shrink-0'>
+        {text === '' && !isReplaced ? <span className='border-l-2 border-(--code-cursor)' /> : null}
+        <span
+          className={cn(
+            'min-w-0 truncate rounded-[2px]',
+            isReplaced && !isOff
+              ? 'bg-diff-deleted/15 text-diff-deleted line-through'
+              : 'bg-(--code-selection) text-foreground'
+          )}
+        >
+          {text}
+        </span>
+        {isReplaced && !isOff ? (
+          <span className='min-w-0 truncate rounded-[2px] bg-diff-added/15 text-diff-added'>{replacement}</span>
+        ) : null}
       </span>
-      {isReplaced && !isOff ? (
-        <span className='min-w-0 truncate rounded-[2px] bg-diff-added/15 text-diff-added'>{replacement}</span>
-      ) : null}
-      <span className='min-w-0 shrink-[100000] overflow-hidden'>{after}</span>
+      <span className='min-w-0 shrink-[1000] overflow-hidden'>{after}</span>
     </span>
   )
 }
@@ -161,9 +163,13 @@ export const ResultRow = ({
       break
     }
     case 'match': {
-      const { line, column, text, replacement } = row.match
+      const { line, column, before, text, after, replacement } = row.match
       const name = baseName(row.file.path)
-      label = replacement === undefined ? t`Line ${line}: ${text}` : t`Line ${line}: ${text} becomes ${replacement}`
+      const whole = `${before}${text}${after}`.trim()
+      label =
+        replacement === undefined
+          ? t`Line ${line}: ${whole}`
+          : t`Line ${line}: ${whole}. ${text} becomes ${replacement}`
       title = `${name}:${line}:${column + 1}`
       content = <MatchText match={row.match} isOff={tick === 'off'} />
     }

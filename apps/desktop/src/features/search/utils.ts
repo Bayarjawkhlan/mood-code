@@ -27,7 +27,7 @@ import type {
 import { backendOf } from './backend'
 import { MAX_REFRESHED_FILES, REFRESH_DEBOUNCE_MS } from './constants'
 import { buildAsk } from './prompt'
-import { picksOf, splitGlobs, tickedIn, withRefreshed } from './results'
+import { picksOf, sortedFiles, splitGlobs, tickedIn, withRefreshed } from './results'
 import { useSearch } from './store'
 import type { Ticks } from './types'
 
@@ -401,11 +401,12 @@ export const loadPreview = (root: string, path: string) => {
 export const sendToThread = ({ root, project }: ActiveLocation) => {
   const worktree = useWorkspace.getState().threads.find((thread) => thread.worktree?.path === root)?.worktree
   rememberSearch(root)
+  const search = useSearch.getState()
   useNewThread
     .getState()
     .open(
       project?.id ?? NO_PROJECT,
-      buildAsk(root, useSearch.getState()),
+      buildAsk(root, { ...search, files: sortedFiles(search.files) }),
       worktree?.path ? { kind: 'existing', worktree: { ...worktree, path: worktree.path } } : null
     )
 }

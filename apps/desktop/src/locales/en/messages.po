@@ -1399,7 +1399,7 @@ msgstr "{pluginName} wants to open this link in your browser. The site gets ever
 msgid "{position} of {count}"
 msgstr "{position} of {count}"
 
-#: src/features/search/components/review-dialog.tsx:120
+#: src/features/search/components/review-dialog.tsx:127
 msgid "{position} of {total}"
 msgstr "{position} of {total}"
 
@@ -10577,7 +10577,7 @@ msgstr "Leave a comment"
 msgid "Leave out a tool you already run another way."
 msgstr "Leave out a tool you already run another way."
 
-#: src/features/search/components/review-dialog.tsx:127
+#: src/features/search/components/review-dialog.tsx:134
 msgid "Leave this file out"
 msgstr "Leave this file out"
 
@@ -10658,13 +10658,13 @@ msgstr "Limits"
 msgid "Limits the providers report for each account. The tick marks how much of the window has passed."
 msgstr "Limits the providers report for each account. The tick marks how much of the window has passed."
 
-#: src/features/search/components/result-row.tsx:166
-msgid "Line {line}: {text}"
-msgstr "Line {line}: {text}"
+#: src/features/search/components/result-row.tsx:170
+msgid "Line {line}: {whole}"
+msgstr "Line {line}: {whole}"
 
-#: src/features/search/components/result-row.tsx:166
-msgid "Line {line}: {text} becomes {replacement}"
-msgstr "Line {line}: {text} becomes {replacement}"
+#: src/features/search/components/result-row.tsx:170
+msgid "Line {line}: {whole}. {text} becomes {replacement}"
+msgstr "Line {line}: {whole}. {text} becomes {replacement}"
 
 #: src/features/review-notes/components/note-card.tsx:15
 msgid "Line {lines}"
@@ -12120,8 +12120,8 @@ msgstr "Next {next}"
 msgid "Next {weekday}"
 msgstr "Next {weekday}"
 
-#: src/features/search/components/review-dialog.tsx:109
-#: src/features/search/components/review-dialog.tsx:113
+#: src/features/search/components/review-dialog.tsx:116
+#: src/features/search/components/review-dialog.tsx:120
 msgid "Next file"
 msgstr "Next file"
 
@@ -14373,8 +14373,8 @@ msgstr "Prettier, and the JSON language server with schemas for common config fi
 msgid "Prettier, and yaml-language-server with schemas for GitHub workflows, Compose and more."
 msgstr "Prettier, and yaml-language-server with schemas for GitHub workflows, Compose and more."
 
-#: src/features/search/components/review-dialog.tsx:98
-#: src/features/search/components/review-dialog.tsx:102
+#: src/features/search/components/review-dialog.tsx:105
+#: src/features/search/components/review-dialog.tsx:109
 msgid "Previous file"
 msgstr "Previous file"
 
@@ -15427,8 +15427,8 @@ msgstr "Repeat"
 
 #: src/features/search/components/replace-dialog.tsx:81
 #: src/features/search/components/result-row.tsx:44
-#: src/features/search/components/result-row.tsx:203
-#: src/features/search/components/result-row.tsx:209
+#: src/features/search/components/result-row.tsx:207
+#: src/features/search/components/result-row.tsx:213
 #: src/features/search/components/search-tab.tsx:155
 #: src/features/shortcuts/components/keybinding-row.tsx:190
 #: src/features/skills/components/install-dialog.tsx:258
@@ -15443,7 +15443,7 @@ msgstr "Replace {matches} in {files}?"
 msgid "Replace all…"
 msgstr "Replace all…"
 
-#: src/features/search/utils.ts:443
+#: src/features/search/utils.ts:444
 msgid "Replace in files"
 msgstr "Replace in files"
 
@@ -15451,14 +15451,14 @@ msgstr "Replace in files"
 msgid "Replace in Files"
 msgstr "Replace in Files"
 
-#: src/features/search/components/result-row.tsx:203
-#: src/features/search/components/result-row.tsx:209
-#: src/features/search/components/review-dialog.tsx:130
+#: src/features/search/components/result-row.tsx:207
+#: src/features/search/components/result-row.tsx:213
+#: src/features/search/components/review-dialog.tsx:137
 msgid "Replace in this file"
 msgstr "Replace in this file"
 
-#: src/features/search/components/result-row.tsx:203
-#: src/features/search/components/result-row.tsx:209
+#: src/features/search/components/result-row.tsx:207
+#: src/features/search/components/result-row.tsx:213
 msgid "Replace in this folder"
 msgstr "Replace in this folder"
 
@@ -16471,7 +16471,7 @@ msgid "Search hooks"
 msgstr "Search hooks"
 
 #: src/features/search/components/search-tab.tsx:132
-#: src/features/search/utils.ts:432
+#: src/features/search/utils.ts:433
 msgid "Search in files"
 msgstr "Search in files"
 
@@ -19044,7 +19044,7 @@ msgstr "The reasoning effort a new thread starts with. Pick a default model that
 msgid "The recording was too short. Click the microphone, speak, then click it again."
 msgstr "The recording was too short. Click the microphone, speak, then click it again."
 
-#: src/features/search/components/review-dialog.tsx:88
+#: src/features/search/components/review-dialog.tsx:95
 msgid "The replacement is the same as the text, so nothing changes here."
 msgstr "The replacement is the same as the text, so nothing changes here."
 
@@ -19569,7 +19569,7 @@ msgstr "Threads that wait for you, threads an agent is working on and finished t
 msgid "Three pieces wait for you. The oldest was never committed: 4 files in cors, 2 days old."
 msgstr "Three pieces wait for you. The oldest was never committed: 4 files in cors, 2 days old."
 
-#: src/features/search/components/review-dialog.tsx:127
+#: src/features/search/components/review-dialog.tsx:134
 msgid "Tick this file"
 msgstr "Tick this file"
 

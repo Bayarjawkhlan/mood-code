@@ -76,7 +76,14 @@ export const ReviewDialog = ({ root, path }: { root: string; path: string }) => 
   const isOn = tickedIn(file, ticks) > 0
   return (
     <Dialog open onOpenChange={(open) => !open && setReviewing(null)}>
-      <DialogContent className='flex max-h-[85vh] flex-col gap-3 sm:max-w-4xl'>
+      <DialogContent
+        className='flex max-h-[85vh] flex-col gap-3 sm:max-w-4xl'
+        // The first button would open its tooltip.
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
+        }}
+      >
         <DialogHeader>
           <DialogTitle className='truncate pr-6'>{name}</DialogTitle>
           <DialogDescription className='truncate'>{relativeFolder(root, path) || path}</DialogDescription>

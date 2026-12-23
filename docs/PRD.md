@@ -530,7 +530,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   then every tool is checked again; a missing language (Go, .NET, Java…) shows its install command and download
   page. A tool already on the Mac shows "Found, version x" and is used as is. The detail dialog lists each tool's
   state, version and path, Add or Remove per tool, the formatter switch, the TypeScript plugin's "Use the project's
-  own Prettier or Biome" switch and the projects where its nudge was declined, with Reset. Remove deletes Mood Code's
+  own formatter" switch and the projects where its nudge was declined, with Reset. Remove deletes Mood Code's
   copies only, lists the user's own tools that stay with their uninstall command, and waits for a running download.
   A toolchain tool older than its pinned version gets Update, which runs its new command after the same confirm. The
   detail of an installed language plugin shows its running language servers by project with their memory.
@@ -730,7 +730,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   lines and red and green or blue and orange colours set in Settings → Diffs). Two editor groups side by side (Split Left / Right
   copies a tab; both copies edit one document), tabs dragged to reorder, to the other group or to an edge to split, and
   a tab menu: close others / saved / all, copy path and relative path, reveal in Finder (spec `desktop/ui/0004`). Format on
-  save: a project's own Prettier or Biome, else the user's custom formatters, else the language plugin's formatter
+  save: a project's own Prettier, Biome or Oxfmt (the nearest folder with a formatter's config decides; when that formatter
+  is not installed the file stays as it is, never restyled by another one), else the user's custom formatters, else the language plugin's formatter
   (Prettier, Ruff, rustfmt, gofmt, google-java-format, clang-format, CSharpier, swift-format, ktlint, shfmt, RuboCop,
   PHP CS Fixer, dart format, StyLua, mix format, zig fmt, scalafmt, Ormolu, sql-formatter, Taplo, terraform fmt), used whenever it is found; a missing one's toast offers Install…. Each installed language plugin's
   language server runs per project (TypeScript uses the project's own TypeScript, else a pinned, checksummed copy;

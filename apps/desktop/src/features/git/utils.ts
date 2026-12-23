@@ -6,7 +6,7 @@ import { useProviders } from '@/features/models/store'
 import { refOf } from '@/features/models/utils'
 import { useSettings } from '@/features/settings/store'
 import { commitInstanceOf, commitProvider } from '@/features/settings/utils'
-import { uncommittedCount } from '@/features/worktrees/folder-branch'
+import { repositoryRoot, uncommittedCount } from '@/features/worktrees/folder-branch'
 import { i18n } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type { GitBranch, GitCommitResult, GitDiffSummary, GitStatus, InstanceRef, PrOptions } from '@/lib/ipc'
@@ -363,14 +363,19 @@ export const switchForThread = async (root: string, branch: string) => {
     toast.error(t`Wait for the running Git action to finish`)
     return false
   }
-  let isSwitched = false
+  let isOnBranch = false
   await runAction(root, 'checkout', async () => {
-    const count = uncommittedCount(await ipc.gitStatus(root))
-    if (count > 0) throw new Error(t`Commit or stash the changes in this folder before it switches to ${branch}`)
-    await ipc.gitCheckout(root, branch)
-    isSwitched = true
+    const branches = await ipc.gitBranches(root)
+    if (branches.current !== branch) {
+      const repository = repositoryRoot(branches)
+      if (repository === null) throw new Error(t`This folder is on no branch. Switch it in the Git tab first.`)
+      if (uncommittedCount(await ipc.gitStatus(repository)) > 0)
+        throw new Error(t`Commit or stash the changes in this folder before it switches to ${branch}`)
+      await ipc.gitCheckout(root, branch)
+    }
+    isOnBranch = true
   })
-  return isSwitched
+  return isOnBranch
 }
 
 export const createBranch = (root: string, name: string) =>

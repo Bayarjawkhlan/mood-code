@@ -1,7 +1,7 @@
 import type { MadeWorktree, Project } from '@/features/workspace/types'
 import type { WorktreeEntry } from '@/lib/ipc'
 
-export type SwitchBlock = { kind: 'changes'; count: number } | { kind: 'running' }
+export type SwitchBlock = { kind: 'changes'; count: number } | { kind: 'running' } | { kind: 'noBranch' }
 
 export type WorktreeRequest =
   | { kind: 'merge' | 'delete'; threadId: string }

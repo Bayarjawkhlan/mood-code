@@ -14,6 +14,7 @@ import {
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Spinner } from '@/components/ui/spinner'
+import { leavesOutCredits } from '@/features/git/utils'
 import { useSettings } from '@/features/settings/store'
 import { useTranslate } from '@/lib/i18n'
 import type { MergeMethod, PrAction, PrDetail } from '@/lib/ipc'
@@ -99,7 +100,7 @@ export const MergeDialog = ({ pr, isBusy, onMerge, onClose }: MergeDialogProps) 
           </Button>
           <Button
             disabled={isBusy || allowed.length === 0}
-            onClick={() => onMerge({ type: 'merge', method, deleteBranch })}
+            onClick={() => onMerge({ type: 'merge', method, deleteBranch, leaveOutCredits: leavesOutCredits() })}
           >
             {isBusy ? <Spinner /> : <GitMergeIcon />}
             <Trans>Merge</Trans>

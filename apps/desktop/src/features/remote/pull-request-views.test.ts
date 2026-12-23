@@ -5,7 +5,8 @@ import {
   PULL_REQUEST_PATCH_MAX_BYTES,
   searchText,
   toDetail,
-  toFiles
+  toFiles,
+  toPrAction
 } from './pull-request-views'
 
 const file = (path: string, patch: string | null): PrFile => ({
@@ -92,4 +93,9 @@ describe('toDetail', () => {
     })
     expect(view.files).toBeNull()
   })
+})
+
+it('merges from the phone with this computer’s setting for agent credits', () => {
+  const merge = { type: 'merge', method: 'squash', deleteBranch: true } as const
+  expect(toPrAction(merge, true)).toEqual({ ...merge, leaveOutCredits: true })
 })

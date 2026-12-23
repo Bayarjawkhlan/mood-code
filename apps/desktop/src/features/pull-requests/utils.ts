@@ -194,8 +194,13 @@ export const runPrAction = async (pr: PrRef, action: PrAction, root: string | nu
   const text = actionText(action)
   const id = toast.loading(text.progress)
   try {
-    await ipc.prAction(pr.repo, pr.number, action, root)
-    toast.success(text.done, { id })
+    const { creditsUnread } = await ipc.prAction(pr.repo, pr.number, action, root)
+    toast.success(text.done, {
+      id,
+      ...(creditsUnread && {
+        description: t`GitHub’s commit message could not be read first, so it may still credit an agent.`
+      })
+    })
     if (action.type === 'merge') void ipc.prStates([{ repo: pr.repo, number: pr.number }]).then(applyBriefs, () => null)
     return true
   } catch (error) {

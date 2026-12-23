@@ -579,7 +579,7 @@ export type MergeMethod = 'squash' | 'merge' | 'rebase'
 // `side` is GitHub's: LEFT is the base version, RIGHT the head. Lines are 1-based and inclusive.
 export type PrReviewComment = { path: string; side: 'LEFT' | 'RIGHT'; startLine: number; line: number; body: string }
 export type PrAction =
-  | { type: 'merge'; method: MergeMethod; deleteBranch: boolean }
+  | { type: 'merge'; method: MergeMethod; deleteBranch: boolean; leaveOutCredits: boolean }
   | { type: 'close' }
   | { type: 'reopen' }
   | { type: 'ready' }
@@ -2163,7 +2163,7 @@ export const ipc = {
   prReviewerCandidates: (repo: string) => invoke<Array<string>>('pr_reviewer_candidates', { repo }),
   // `root` is the project folder a checkout runs in.
   prAction: (repo: string, number: number, action: PrAction, root: string | null) =>
-    invoke<void>('pr_action', { repo, number, action, root }),
+    invoke<{ creditsUnread: boolean }>('pr_action', { repo, number, action, root }),
   projectIcon: (root: string) => invoke<FoundIcon | null>('project_icon', { root }),
   imageDataUrl: (path: string) => invoke<string>('image_data_url', { path }),
   // `root` is the thread's folder: only files inside it are read, served to previews or opened.

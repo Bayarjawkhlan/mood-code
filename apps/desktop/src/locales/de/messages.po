@@ -704,11 +704,11 @@ msgstr "{comments, plural, one {# Kommentar} other {# Kommentare}}"
 msgid "{commits, plural, one {{login} wants to merge # commit into} other {{login} wants to merge # commits into}}"
 msgstr "{commits, plural, one {{login} möchte # Commit mergen in} other {{login} möchte # Commits mergen in}}"
 
-#: src/features/pull-requests/components/merge-dialog.tsx:51
+#: src/features/pull-requests/components/merge-dialog.tsx:52
 msgid "{commits, plural, one {# commit becomes one on {baseRef}} other {# commits become one on {baseRef}}}"
 msgstr "{commits, plural, one {# Commit wird einer auf {baseRef}} other {# Commits werden einer auf {baseRef}}}"
 
-#: src/features/pull-requests/components/merge-dialog.tsx:67
+#: src/features/pull-requests/components/merge-dialog.tsx:68
 msgid "{commits, plural, one {# commit from {headRef} into {baseRef}.} other {# commits from {headRef} into {baseRef}.}}"
 msgstr "{commits, plural, one {# Commit von {headRef} in {baseRef}.} other {# Commits von {headRef} in {baseRef}.}}"
 
@@ -5264,7 +5264,7 @@ msgstr "Versteht {languageName}, die Diktiersprache, nicht."
 #: src/features/orchestration/components/parent-removal-dialog.tsx:90
 #: src/features/plugins/components/install-picker-dialog.tsx:131
 #: src/features/plugins/components/remove-plugin-dialog.tsx:71
-#: src/features/pull-requests/components/merge-dialog.tsx:98
+#: src/features/pull-requests/components/merge-dialog.tsx:99
 #: src/features/pull-requests/components/pr-detail.tsx:202
 #: src/features/remote/components/device-row.tsx:72
 #: src/features/remote/components/devices-section.tsx:307
@@ -8116,7 +8116,7 @@ msgstr "Die Automatisierung „{name}“ löschen"
 msgid "Delete the branch"
 msgstr "Branch löschen"
 
-#: src/features/pull-requests/components/merge-dialog.tsx:94
+#: src/features/pull-requests/components/merge-dialog.tsx:95
 msgid "Delete the branch after merging"
 msgstr "Branch nach dem Mergen löschen"
 
@@ -10105,7 +10105,7 @@ msgstr "Erhält den Text der Datei über stdin und gibt den formatierten Text ü
 msgid "Gets the tools"
 msgstr "Bekommt die Werkzeuge"
 
-#: src/features/pull-requests/utils.ts:203
+#: src/features/pull-requests/utils.ts:208
 msgid "gh could not finish this on #{number}"
 msgstr "gh konnte das bei #{number} nicht abschließen"
 
@@ -10238,6 +10238,10 @@ msgstr "GitHub-Benutzername"
 #: src/features/bots/components/bot-access.tsx:270
 msgid "GitHub username to add"
 msgstr "Hinzuzufügender GitHub-Benutzername"
+
+#: src/features/pull-requests/utils.ts:201
+msgid "GitHub’s commit message could not be read first, so it may still credit an agent."
+msgstr "Die Commit-Nachricht von GitHub ließ sich vorher nicht lesen und nennt vielleicht noch einen Agenten."
 
 #: src/features/schedules/utils.ts:248
 msgid "Give it a name"
@@ -12376,7 +12380,7 @@ msgstr "Threads mit ungelesenen Antworten behalten"
 msgid "Keeps a timeline with times and links, and drafts the write-up with follow-ups"
 msgstr "Führt eine Zeitleiste mit Uhrzeiten und Links und entwirft den Bericht mit den offenen Aufgaben"
 
-#: src/features/pull-requests/components/merge-dialog.tsx:56
+#: src/features/pull-requests/components/merge-dialog.tsx:57
 msgid "Keeps every commit and adds a merge commit"
 msgstr "Behält jeden Commit und fügt einen Merge-Commit hinzu"
 
@@ -13250,12 +13254,12 @@ msgid "Menu now: no options left for today"
 msgstr "Menü jetzt: keine Optionen mehr für heute"
 
 #: src/features/jobs/components/land-dialogs.tsx:220
-#: src/features/pull-requests/components/merge-dialog.tsx:105
+#: src/features/pull-requests/components/merge-dialog.tsx:106
 #: src/features/worktrees/components/worktree-dialogs.tsx:191
 msgid "Merge"
 msgstr "Mergen"
 
-#: src/features/pull-requests/components/merge-dialog.tsx:65
+#: src/features/pull-requests/components/merge-dialog.tsx:66
 msgid "Merge #{number}"
 msgstr "#{number} mergen"
 
@@ -13299,7 +13303,7 @@ msgstr "In {target} mergen?"
 msgid "Merge into parent"
 msgstr "In übergeordneten Thread zusammenführen"
 
-#: src/features/pull-requests/components/merge-dialog.tsx:76
+#: src/features/pull-requests/components/merge-dialog.tsx:77
 msgid "Merge method"
 msgstr "Merge-Methode"
 
@@ -18201,7 +18205,7 @@ msgstr "Token ersetzen"
 msgid "Replace with links…"
 msgstr "Durch Links ersetzen…"
 
-#: src/features/pull-requests/components/merge-dialog.tsx:58
+#: src/features/pull-requests/components/merge-dialog.tsx:59
 msgid "Replays the commits on top of {baseRef}"
 msgstr "Spielt die Commits auf {baseRef} neu ein"
 

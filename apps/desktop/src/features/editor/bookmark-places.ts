@@ -6,7 +6,7 @@ export type Bookmark = { line: number; text: string }
 const MAX_TEXT = 200
 const MAX_AWAY = 2000
 
-export const textAt = (doc: Text, line: number) => doc.line(line).text.trim().slice(0, MAX_TEXT)
+const textAt = (doc: Text, line: number) => doc.line(line).text.trim().slice(0, MAX_TEXT)
 
 export const bookmarkAt = (doc: Text, line: number): Bookmark => ({ line, text: textAt(doc, line) })
 

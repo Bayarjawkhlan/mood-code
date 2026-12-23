@@ -29,7 +29,7 @@ describe('indent guides', () => {
   })
 })
 
-describe('bracket colors', async () => {
+describe('bracket colors', () => {
   const depths = async (name: string, doc: string, from = 0) => {
     const language = await languages.find((item) => item.name === name)?.load()
     const state = EditorState.create({ doc, extensions: language ?? [] })

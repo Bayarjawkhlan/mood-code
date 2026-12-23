@@ -149,7 +149,7 @@ const foundAtCursors = (state: EditorState) => {
   return all.length === found.length && isApart ? all : null
 }
 
-export const expandAbbreviation = (view: EditorView) => {
+const expandAbbreviation = (view: EditorView) => {
   if (view.state.readOnly || view.composing) return false
   const found = foundAtCursors(view.state)
   return found !== null && apply(view, found)

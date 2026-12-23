@@ -13,7 +13,7 @@ import { insertSnippet } from './session'
 import type { UserSnippet } from './types'
 import { snippetVariable } from './variables'
 
-export const languageOf = (path: string) => languageId(languageNameOf(path, useEditor.getState().languages[path]))
+const languageOf = (path: string) => languageId(languageNameOf(path, useEditor.getState().languages[path]))
 
 const readClipboard = () =>
   navigator.clipboard.readText().catch((error: unknown) => {
@@ -40,7 +40,7 @@ const putIn = (
   })
 }
 
-export const insertUserSnippet = (
+const insertUserSnippet = (
   view: EditorView,
   path: string,
   { body }: UserSnippet,

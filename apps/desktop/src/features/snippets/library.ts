@@ -40,7 +40,7 @@ const listIn = (text: string) =>
     .map((item) => item.trim())
     .filter(Boolean)
 
-export const parseUserSnippet = (raw: unknown): UserSnippet | null => {
+const parseUserSnippet = (raw: unknown): UserSnippet | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.body !== 'string') return null
   const prefixes = textsIn(raw.prefixes).filter((prefix) => prefix.trim() !== '')
   if (prefixes.length === 0 || raw.body.length > MAX_BODY) return null

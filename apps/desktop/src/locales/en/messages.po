@@ -3913,8 +3913,8 @@ msgstr "Add servers…"
 msgid "Add skill"
 msgstr "Add skill"
 
-#: src/features/snippets/components/snippet-dialog.tsx:90
-#: src/features/snippets/components/snippet-dialog.tsx:161
+#: src/features/snippets/components/snippet-dialog.tsx:94
+#: src/features/snippets/components/snippet-dialog.tsx:165
 #: src/features/snippets/components/snippets-section.tsx:49
 msgid "Add snippet"
 msgstr "Add snippet"
@@ -4685,7 +4685,7 @@ msgstr "Arranging the notes…"
 msgid "As added"
 msgstr "As added"
 
-#: src/features/snippets/components/snippet-dialog.tsx:148
+#: src/features/snippets/components/snippet-dialog.tsx:152
 msgid "As in VS Code: <0>{stop}</0> is a place Tab goes to, <1>{placeholder}</1> one with a text, <2>{choices}</2> one with a choice, <3>{end}</3> the last. <4>{variable}</4> is the name of the file. Escape, then Tab leaves this field."
 msgstr "As in VS Code: <0>{stop}</0> is a place Tab goes to, <1>{placeholder}</1> one with a text, <2>{choices}</2> one with a choice, <3>{end}</3> the last. <4>{variable}</4> is the name of the file. Escape, then Tab leaves this field."
 
@@ -5586,7 +5586,7 @@ msgstr "Can’t hear {languageName}, the dictation language."
 #: src/features/skills/components/delete-skill-dialog.tsx:50
 #: src/features/skills/components/install-dialog.tsx:229
 #: src/features/skills/components/install-dialog.tsx:255
-#: src/features/snippets/components/snippet-dialog.tsx:158
+#: src/features/snippets/components/snippet-dialog.tsx:162
 #: src/features/terminal/components/clear-history-button.tsx:53
 #: src/features/terminal/components/terminal-panel.tsx:193
 #: src/features/themes/components/add-theme-dialog.tsx:268
@@ -9260,7 +9260,7 @@ msgstr "Edit project script"
 msgid "Edit reviewers"
 msgstr "Edit reviewers"
 
-#: src/features/snippets/components/snippet-dialog.tsx:90
+#: src/features/snippets/components/snippet-dialog.tsx:94
 msgid "Edit snippet"
 msgstr "Edit snippet"
 
@@ -13246,7 +13246,7 @@ msgid "Language: {current}"
 msgstr "Language: {current}"
 
 #: src/features/plugins/constants.ts:12
-#: src/features/snippets/components/snippet-dialog.tsx:116
+#: src/features/snippets/components/snippet-dialog.tsx:120
 msgid "Languages"
 msgstr "Languages"
 
@@ -14841,7 +14841,7 @@ msgstr "My week in review"
 #: src/features/settings/components/provider-env.tsx:120
 #: src/features/settings/constants.ts:135
 #: src/features/sidebar/components/rail-bots.tsx:225
-#: src/features/snippets/components/snippet-dialog.tsx:123
+#: src/features/snippets/components/snippet-dialog.tsx:127
 #: src/features/themes/components/theme-editor-dialog.tsx:141
 #: src/features/user-plugins/components/plugin-template-form.tsx:126
 msgid "Name"
@@ -18050,7 +18050,7 @@ msgstr "Post to GitHub"
 msgid "Posting review comments…"
 msgstr "Posting review comments…"
 
-#: src/features/snippets/components/snippet-dialog.tsx:99
+#: src/features/snippets/components/snippet-dialog.tsx:103
 msgid "Prefix"
 msgstr "Prefix"
 
@@ -18144,7 +18144,7 @@ msgstr "Previous Terminal"
 msgid "Primary"
 msgstr "Primary"
 
-#: src/features/snippets/components/snippet-dialog.tsx:129
+#: src/features/snippets/components/snippet-dialog.tsx:133
 msgid "Print to the console"
 msgstr "Print to the console"
 
@@ -20278,7 +20278,7 @@ msgstr "Sample threads as the sidebar shows them"
 #: src/features/schedules/components/editor-page.tsx:148
 #: src/features/scripts/components/script-dialog.tsx:209
 #: src/features/settings/components/provider-env.tsx:103
-#: src/features/snippets/components/snippet-dialog.tsx:161
+#: src/features/snippets/components/snippet-dialog.tsx:165
 msgid "Save"
 msgstr "Save"
 
@@ -22987,7 +22987,7 @@ msgid "Test run"
 msgstr "Test run"
 
 #: src/features/editor/components/disk-change-bar.tsx:107
-#: src/features/snippets/components/snippet-dialog.tsx:136
+#: src/features/snippets/components/snippet-dialog.tsx:140
 msgid "Text"
 msgstr "Text"
 
@@ -23013,7 +23013,7 @@ msgstr "Text by {writer}"
 msgid "Text from GitHub, a web call or the check is marked as outside content, so the agent does not take it for your instructions."
 msgstr "Text from GitHub, a web call or the check is marked as outside content, so the agent does not take it for your instructions."
 
-#: src/features/snippets/components/snippet-dialog.tsx:141
+#: src/features/snippets/components/snippet-dialog.tsx:145
 msgid "Text of the snippet"
 msgstr "Text of the snippet"
 
@@ -25153,7 +25153,7 @@ msgstr "Type a reason to deny, or pick an option above"
 msgid "Type an answer"
 msgstr "Type an answer"
 
-#: src/features/snippets/components/snippet-dialog.tsx:92
+#: src/features/snippets/components/snippet-dialog.tsx:96
 msgid "Type its prefix in a file and choose it in the list of completions."
 msgstr "Type its prefix in a file and choose it in the list of completions."
 

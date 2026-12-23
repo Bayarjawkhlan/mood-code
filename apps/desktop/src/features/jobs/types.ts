@@ -154,6 +154,8 @@ export type LandMode = (typeof LAND_MODES)[number]
 
 export type LandBlock = LandObstacle | { kind: 'agent'; folder: string; title: string }
 
+export type CutOff = { obstacle: LandBlock | null; left: Array<string> }
+
 export type LandProblem =
   | { kind: 'conflict'; files: Array<string> }
   | { kind: 'hookFailed'; text: string }
@@ -165,7 +167,7 @@ export type LandProblem =
   | { kind: 'nothing' }
   | { kind: 'keepsMoving' }
   // Mood Code went away while it was at it. The obstacle keeps its files from being put back; those in `left` stay.
-  | { kind: 'cutOff'; obstacle: LandBlock | null; left: Array<string> }
+  | ({ kind: 'cutOff' } & CutOff)
   | { kind: 'failed'; text: string }
 
 // A branch is about to move, or was when the app went away. Written down before it does.
@@ -175,9 +177,10 @@ export type LandMove = { from: string; commit: string }
 export type LandTidy = Pick<JobLanding, 'by' | 'target' | 'batch'> & {
   projectId: string
   move: LandMove
-  // The job it was for, or null when it was the landing branch `night`.
+  // The job it was for, or null when it was the landing branch `night` or the undo of the last merge.
   jobId: string | null
   night: string | null
+  isUndo: boolean
   triedAt: number | null
 }
 
@@ -217,6 +220,8 @@ export type MergeRecord = LandMove & {
   // Jobs that began on that night's branch and were pointed at its base instead.
   moved: Array<string>
   isUndoing: boolean
+  // An undo that Mood Code was closed in. It is asked for again.
+  cutOff: CutOff | null
 }
 
 export type JobPlan = { at: number; text: string; isApproved: boolean }

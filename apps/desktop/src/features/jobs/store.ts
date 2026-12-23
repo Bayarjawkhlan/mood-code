@@ -300,6 +300,7 @@ export const hydrateJobs = (data: unknown, projectIds: ReadonlyArray<string>, th
     ...afterQuit({
       jobs: markInterrupted(jobs, working, threads, now),
       nights: parseNights(data.nights, known),
+      merges: parseMerges(data.merges, known),
       tidies: parseTidies(data.tidies, known)
     }),
     isPaused: data.isPaused === true,
@@ -312,7 +313,6 @@ export const hydrateJobs = (data: unknown, projectIds: ReadonlyArray<string>, th
     checksAtOnce: parseChecksAtOnce(data.checksAtOnce),
     breakdown: parseBreakdown(data.breakdown, known),
     landModes: parseLandModes(data.landModes, known),
-    merges: parseMerges(data.merges, known),
     seenAt: Math.min(numberOr(data.seenAt, now), now),
     awayFrom: numberOr(data.awayFrom, null),
     editor: parseEditor(data.editor, known, jobIds),

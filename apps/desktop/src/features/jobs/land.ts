@@ -3,7 +3,7 @@ import { outsiderOf } from './asker'
 import { LAND_RETRY_MS, NIGHT_MS } from './constants'
 import { currentCheck, currentReview, hasObjections } from './gate'
 import { hasStage } from './recipes'
-import type { Job, JobLanding, JobView, LandMode, LandTidy, Night, Recipe } from './types'
+import type { Job, JobLanding, JobView, LandMode, LandTidy, MergeRecord, Night, Recipe } from './types'
 
 // What may land, and when. A rule never lands anything that a check and a review did not both let through on the very
 // files that would land; the owner's click may, after a dialog that says so.
@@ -120,7 +120,12 @@ export const nightNow = (nights: ReadonlyArray<Night>, projectId: string, now: n
       (nightDate(night.at) === nightDate(now) || now - night.lastAt < NIGHT_MS)
   ) ?? null
 
-type Landings = { jobs: ReadonlyArray<Job>; nights: ReadonlyArray<Night>; tidies: ReadonlyArray<LandTidy> }
+type Landings = {
+  jobs: ReadonlyArray<Job>
+  nights: ReadonlyArray<Night>
+  merges: Readonly<Record<string, MergeRecord>>
+  tidies: ReadonlyArray<LandTidy>
+}
 
 const CUT_OFF = {
   move: null,
@@ -130,27 +135,35 @@ const CUT_OFF = {
 
 const isUnderWay = ({ move, problem }: Pick<JobLanding, 'move' | 'problem'>) => move !== null || problem === null
 
-// For what was read from the disk: nothing the owner had asked to merge goes on by itself, however short the app was
-// away. A rule may take its job up again, with every condition checked anew.
-export const afterQuit = ({ jobs, nights, tidies }: Landings) => {
+// For what was read from the disk: no merge or undo the owner had asked for goes on by itself, however short the app
+// was away. A rule may take its job up again, with every condition checked anew.
+export const afterQuit = ({ jobs, nights, merges, tidies }: Landings) => {
   const cut: Array<LandTidy> = []
+  const add = (tidy: Omit<LandTidy, 'batch' | 'jobId' | 'night' | 'isUndo' | 'triedAt'> & Partial<LandTidy>) =>
+    cut.push({ batch: null, jobId: null, night: null, isUndo: false, triedAt: null, ...tidy })
   return {
     jobs: jobs.map((job): Job => {
       const { landing, projectId } = job
       if (!landing || !isUnderWay(landing)) return job
       const { by, target, batch, move } = landing
-      if (move && projectId !== null)
-        cut.push({ projectId, by, target, batch, move, jobId: job.id, night: null, triedAt: null })
+      if (move && projectId !== null) add({ projectId, by, target, batch, move, jobId: job.id })
       return { ...job, landing: by === 'owner' ? { ...landing, ...CUT_OFF } : null }
     }),
     nights: nights.map((night): Night => {
       const { finish, projectId, base, branch } = night
       if (!finish || !isUnderWay(finish)) return night
       const { move } = finish
-      if (move)
-        cut.push({ projectId, by: 'owner', target: base, batch: null, move, jobId: null, night: branch, triedAt: null })
+      if (move) add({ projectId, by: 'owner', target: base, move, night: branch })
       return { ...night, finish: { ...finish, ...CUT_OFF } }
     }),
+    merges: Object.fromEntries(
+      Object.entries(merges).map(([projectId, record]): [string, MergeRecord] => {
+        if (!record.isUndoing) return [projectId, record]
+        const { target, from, commit } = record
+        add({ projectId, by: 'owner', target, move: { from: commit, commit: from }, isUndo: true })
+        return [projectId, { ...record, isUndoing: false, cutOff: { obstacle: null, left: [] } }]
+      })
+    ),
     tidies: [...tidies, ...cut]
   }
 }

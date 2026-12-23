@@ -348,6 +348,7 @@ const parseTidy = (raw: unknown): LandTidy | null => {
     move,
     jobId: stringOr(raw.jobId, null),
     night: stringOr(raw.night, null),
+    isUndo: raw.isUndo === true,
     triedAt: null
   }
 }
@@ -394,7 +395,8 @@ const parseMerge = (raw: unknown): MergeRecord | null => {
     jobs,
     night: parseNight(raw.night),
     moved: textsOf(raw.moved),
-    isUndoing: raw.isUndoing === true
+    isUndoing: raw.isUndoing === true,
+    cutOff: isRecord(raw.cutOff) ? { obstacle: null, left: textsOf(raw.cutOff.left) } : null
   }
 }
 

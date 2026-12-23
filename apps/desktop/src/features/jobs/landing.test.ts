@@ -19,6 +19,7 @@ import {
   landAll,
   landRulesOf,
   landingBase,
+  leaveMerged,
   letAgentMerge,
   readyToLand,
   undoMerge
@@ -882,23 +883,88 @@ describe('after the app went away', () => {
     expect(app.git.filesOn('main')).toEqual({ 'a.txt': '1' })
   })
 
-  it('ends an undo that was cut off', async () => {
-    for (const when of ['before', 'during', 'after'] as const) {
-      app.git = new FakeGit({ 'a.txt': '1' })
-      await start('ask', [job('a')])
-      const before = app.git.tip('main')
-      askToLand('a', { isAsIs: false })
-      await settle()
-      expect(app.git.tip('main')).not.toBe(before)
-      app.dieAt = { call: 'jobLandUndo', when, isDead: false }
-      void undoMerge(P1)
-      await settle()
-      await restart()
-      await settle()
-      expect(app.git.tip('main')).toBe(before)
-      expect(placeOf('a')).toEqual(['toReview', 'handedIn'])
-      close()
+  const undone = () => useJobs.getState().merges[P1]
+
+  const dieInUndo = async (when: 'before' | 'during' | 'after', { isBusy = false } = {}) => {
+    await start('ask', [job('a')])
+    const before = app.git.tip('main')
+    askToLand('a', { isAsIs: false })
+    await settle(MINUTE)
+    const merged = app.git.tip('main')
+    expect(merged).not.toBe(before)
+    app.dieAt = { call: 'jobLandUndo', when, isDead: false }
+    void undoMerge(P1)
+    await settle(MINUTE)
+    app.git.isBusy = isBusy
+    await restart()
+    await settle(MINUTE)
+    return { before, merged }
+  }
+
+  it.each(['before', 'during'] as const)('never ends an undo by itself that was cut off: %s', async (when) => {
+    const { before, merged } = await dieInUndo(when)
+    for (const isAgain of [false, true]) {
+      if (isAgain) await restart()
+      await settle(2 * DAY)
+      expect(app.git.tip('main')).toBe(merged)
+      expect(app.git.halfMoved).toBeNull()
+      expect(undone()).toMatchObject({ isUndoing: false, cutOff: { obstacle: null, left: [] } })
+      expect(must('a').phase).toMatchObject({ kind: 'finished', how: 'merged' })
     }
+    await undoMerge(P1)
+    expect(app.git.tip('main')).toBe(before)
+    expect(placeOf('a')).toEqual(['toReview', 'handedIn'])
+  })
+
+  it('says it is undone when the branch had moved back already', async () => {
+    const { before } = await dieInUndo('after')
+    expect(app.git.tip('main')).toBe(before)
+    expect(placeOf('a')).toEqual(['toReview', 'handedIn'])
+    expect(undone()).toBeUndefined()
+    expect(useJobs.getState().tidies).toEqual([])
+  })
+
+  it.each([false, true])('waits with a cut-off undo while a rebase is in the way, restart: %s', async (isAgain) => {
+    const { before, merged } = await dieInUndo('during', { isBusy: true })
+    expect(undone()?.cutOff).toMatchObject({ obstacle: { kind: 'operation' } })
+    if (isAgain) {
+      await restart()
+      await settle(MINUTE)
+      expect(undone()?.cutOff).toMatchObject({ obstacle: { kind: 'operation' } })
+    }
+    expect(app.git.halfMoved).toBe(before)
+    app.git.isBusy = false
+    await settle(2 * DAY)
+    expect(app.git.halfMoved).toBeNull()
+    expect(app.git.tip('main')).toBe(merged)
+    expect(undone()?.cutOff).toEqual({ obstacle: null, left: [] })
+    await undoMerge(P1)
+    expect(app.git.tip('main')).toBe(before)
+  })
+
+  it.each([false, true])('leaves the merge when the owner says so, restart: %s', async (isAgain) => {
+    const { merged } = await dieInUndo('during', { isBusy: true })
+    leaveMerged(P1)
+    await maybeRestart(isAgain)
+    app.git.isBusy = false
+    await settle(2 * DAY)
+    expect(app.git.halfMoved).toBeNull()
+    expect(app.git.tip('main')).toBe(merged)
+    expect(undone()?.cutOff).toBeNull()
+  })
+
+  it.each([false, true])('refuses a cut-off undo once the base moved on, restart: %s', async (isAgain) => {
+    await dieInUndo('before')
+    app.git.commitOn('main', { 'later.txt': '1' })
+    const later = app.git.tip('main')
+    await maybeRestart(isAgain)
+    await settle(DAY)
+    toasts.length = 0
+    await undoMerge(P1)
+    expect(app.git.tip('main')).toBe(later)
+    expect(undone()).toBeUndefined()
+    expect(must('a').phase).toMatchObject({ kind: 'finished', how: 'merged' })
+    expect(toasts).toEqual(['The merge stays'])
   })
 })
 

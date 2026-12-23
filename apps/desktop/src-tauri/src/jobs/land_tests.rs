@@ -414,6 +414,34 @@ fn a_cut_off_move_with_some_of_its_files_is_taken_back() {
     assert_eq!(read(&root, "a.txt").as_deref(), Some("mine\n"));
 }
 
+#[test]
+fn a_cut_off_undo_is_never_carried_on() {
+    let repo = Repo::new(THREE);
+    let root = repo.root();
+    let (from, tip) = job_of_all_kinds(&repo);
+    land(&root, MAIN, &from, &tip, None, "test").unwrap();
+    for has_index in [true, false] {
+        begin(&root, &tip, &from);
+        repo.git(&["read-tree", "-m", "-u", &tip, &from]);
+        if !has_index {
+            repo.git(&["read-tree", &tip]);
+        }
+        assert_eq!(
+            recover(&root, MAIN, &tip, &from).unwrap(),
+            nothing(&["a.txt", "gone.txt", "new/b.txt"])
+        );
+        assert_eq!(
+            (repo.tip(MAIN), status(&root)),
+            (tip.clone(), String::new())
+        );
+    }
+    undo(&root, MAIN, &from, &tip, &[]).unwrap();
+    let done = Recovered::Done {
+        commit: from.clone(),
+    };
+    assert_eq!(recover(&root, MAIN, &tip, &from).unwrap(), done);
+}
+
 fn is_case_ignored(repo: &Repo) -> bool {
     repo.root().join("A.TXT").exists()
 }

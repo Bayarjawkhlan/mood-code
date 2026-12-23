@@ -31,12 +31,12 @@ msgstr "“{name}” has no GitHub remote"
 msgid "“{name}”, its instructions and its history are removed. The threads of its past runs move to Settings → Archive. This cannot be undone."
 msgstr "“{name}”, its instructions and its history are removed. The threads of its past runs move to Settings → Archive. This cannot be undone."
 
-#: src/features/jobs/labels.ts:604
+#: src/features/jobs/labels.ts:614
 msgid "“{project}” has no confirmed check command, so its jobs come back unchecked."
 msgstr "“{project}” has no confirmed check command, so its jobs come back unchecked."
 
 #. placeholder {0}: stopper.wave
-#: src/features/jobs/labels.ts:605
+#: src/features/jobs/labels.ts:615
 msgid "“{project}” has no confirmed check command. Without a check nothing lands by itself, so wave {0} waits for you."
 msgstr "“{project}” has no confirmed check command. Without a check nothing lands by itself, so wave {0} waits for you."
 
@@ -61,15 +61,15 @@ msgstr "“{title}” already denied this"
 msgid "“{title}” cannot start now"
 msgstr "“{title}” cannot start now"
 
-#: src/features/jobs/labels.ts:514
+#: src/features/jobs/labels.ts:524
 msgid "“{title}” comes first and did not finish."
 msgstr "“{title}” comes first and did not finish."
 
-#: src/features/jobs/labels.ts:501
+#: src/features/jobs/labels.ts:511
 msgid "“{title}” comes first and is not finished."
 msgstr "“{title}” comes first and is not finished."
 
-#: src/features/jobs/labels.ts:507
+#: src/features/jobs/labels.ts:517
 msgid "“{title}” comes first and still waits for your review."
 msgstr "“{title}” comes first and still waits for your review."
 
@@ -89,7 +89,7 @@ msgstr "“{title}” is still being worked on"
 msgid "“{title}” is still running in this worktree."
 msgstr "“{title}” is still running in this worktree."
 
-#: src/features/jobs/labels.ts:639
+#: src/features/jobs/labels.ts:649
 msgid "“{title}” shows you its plan first and waits for your yes."
 msgstr "“{title}” shows you its plan first and waits for your yes."
 
@@ -97,7 +97,7 @@ msgstr "“{title}” shows you its plan first and waits for your yes."
 msgid "“{title}” works in {folder}, where {target} is checked out"
 msgstr "“{title}” works in {folder}, where {target} is checked out"
 
-#: src/features/jobs/labels.ts:480
+#: src/features/jobs/labels.ts:490
 msgid "“{title}” works in the same folder. Without Git, two jobs there would overwrite each other."
 msgstr "“{title}” works in the same folder. Without Git, two jobs there would overwrite each other."
 
@@ -194,22 +194,22 @@ msgid "{0, plural, one {# hour} other {# hours}}"
 msgstr "{0, plural, one {# hour} other {# hours}}"
 
 #. placeholder {0}: ready.length
-#: src/features/jobs/labels.ts:743
+#: src/features/jobs/labels.ts:753
 msgid "{0, plural, one {# job is ready to look at} other {# jobs are ready to look at}}"
 msgstr "{0, plural, one {# job is ready to look at} other {# jobs are ready to look at}}"
 
 #. placeholder {0}: warning.limit
-#: src/features/jobs/labels.ts:494
+#: src/features/jobs/labels.ts:504
 msgid "{0, plural, one {# job is running in this project, which is the limit.} other {# jobs are running in this project, which is the limit.}}"
 msgstr "{0, plural, one {# job is running in this project, which is the limit.} other {# jobs are running in this project, which is the limit.}}"
 
 #. placeholder {0}: warning.limit
-#: src/features/jobs/labels.ts:490
+#: src/features/jobs/labels.ts:500
 msgid "{0, plural, one {# job is running, which is the limit.} other {# jobs are running, which is the limit.}}"
 msgstr "{0, plural, one {# job is running, which is the limit.} other {# jobs are running, which is the limit.}}"
 
 #. placeholder {0}: needsYou.length
-#: src/features/jobs/labels.ts:746
+#: src/features/jobs/labels.ts:756
 msgid "{0, plural, one {# job needs you} other {# jobs need you}}"
 msgstr "{0, plural, one {# job needs you} other {# jobs need you}}"
 
@@ -244,7 +244,7 @@ msgid "{0, plural, one {# project} other {# projects}}"
 msgstr "{0, plural, one {# project} other {# projects}}"
 
 #. placeholder {0}: ready.length
-#: src/features/jobs/components/land-bar.tsx:87
+#: src/features/jobs/components/land-bar.tsx:90
 msgid "{0, plural, one {# ready to merge} other {# ready to merge}}"
 msgstr "{0, plural, one {# ready to merge} other {# ready to merge}}"
 
@@ -346,7 +346,7 @@ msgid "{0, plural, one {Merge # job} other {Merge # jobs}}"
 msgstr "{0, plural, one {Merge # job} other {Merge # jobs}}"
 
 #. placeholder {0}: jobs.length
-#: src/features/jobs/components/land-bar.tsx:161
+#: src/features/jobs/components/land-bar.tsx:176
 msgid "{0, plural, one {Merged # job into {target}, {when}} other {Merged # jobs into {target}, {when}}}"
 msgstr "{0, plural, one {Merged # job into {target}, {when}} other {Merged # jobs into {target}, {when}}}"
 
@@ -361,7 +361,7 @@ msgid "{0, plural, one {Start # job…} other {Start # jobs…}}"
 msgstr "{0, plural, one {Start # job…} other {Start # jobs…}}"
 
 #. placeholder {0}: state.limit
-#: src/features/jobs/labels.ts:526
+#: src/features/jobs/labels.ts:536
 msgid "{0, plural, one {The next job starts when the running one ends.} other {The next job starts when one of # ends.}}"
 msgstr "{0, plural, one {The next job starts when the running one ends.} other {The next job starts when one of # ends.}}"
 
@@ -376,17 +376,17 @@ msgid "{0, plural, one {Waits for the check that runs now} other {Waits for one 
 msgstr "{0, plural, one {Waits for the check that runs now} other {Waits for one of # checks to end}}"
 
 #. placeholder {0}: reason.limit
-#: src/features/jobs/labels.ts:375
+#: src/features/jobs/labels.ts:385
 msgid "{0, plural, one {Waits for the job running in this project} other {Waits for one of # jobs in this project}}"
 msgstr "{0, plural, one {Waits for the job running in this project} other {Waits for one of # jobs in this project}}"
 
 #. placeholder {0}: reason.limit
-#: src/features/jobs/labels.ts:371
+#: src/features/jobs/labels.ts:381
 msgid "{0, plural, one {Waits for the running job to end} other {Waits for one of # running jobs to end}}"
 msgstr "{0, plural, one {Waits for the running job to end} other {Waits for one of # running jobs to end}}"
 
 #. placeholder {0}: stopper.jobs.length
-#: src/features/jobs/labels.ts:640
+#: src/features/jobs/labels.ts:650
 msgid "{0, plural, other {# jobs show you their plan first and wait for your yes.}}"
 msgstr "{0, plural, other {# jobs show you their plan first and wait for your yes.}}"
 
@@ -396,17 +396,17 @@ msgid "{0, plural, other {Added # jobs to Pending}}"
 msgstr "{0, plural, other {Added # jobs to Pending}}"
 
 #. placeholder {0}: jobs.length
-#: src/features/jobs/labels.ts:626
+#: src/features/jobs/labels.ts:636
 msgid "{0, plural, other {Only you can merge # of these jobs, so wave {wave} waits for you.}}"
 msgstr "{0, plural, other {Only you can merge # of these jobs, so wave {wave} waits for you.}}"
 
 #. placeholder {0}: stopper.jobs.length
-#: src/features/jobs/labels.ts:632
+#: src/features/jobs/labels.ts:642
 msgid "{0, plural, other {The access of # jobs lets their agents stop and ask you before a command.}}"
 msgstr "{0, plural, other {The access of # jobs lets their agents stop and ask you before a command.}}"
 
 #. placeholder {0}: jobs.length
-#: src/features/jobs/labels.ts:619
+#: src/features/jobs/labels.ts:629
 msgid "{0, plural, other {Wave {wave} also waits for # open jobs that need you.}}"
 msgstr "{0, plural, other {Wave {wave} also waits for # open jobs that need you.}}"
 
@@ -593,11 +593,11 @@ msgstr "{behind, plural, one {{target} has # newer commit. Mood Code takes it in
 msgid "{beside, plural, one {In wave {wave}, beside # other job} other {In wave {wave}, beside # other jobs}}"
 msgstr "{beside, plural, one {In wave {wave}, beside # other job} other {In wave {wave}, beside # other jobs}}"
 
-#: src/features/jobs/labels.ts:583
+#: src/features/jobs/labels.ts:593
 msgid "{beside}, from {when}."
 msgstr "{beside}, from {when}."
 
-#: src/features/jobs/labels.ts:581
+#: src/features/jobs/labels.ts:591
 msgid "{beside}, from now on."
 msgstr "{beside}, from now on."
 
@@ -742,20 +742,20 @@ msgstr "{count, plural, one {# job added to the queue} other {# jobs added to th
 msgid "{count, plural, one {# job is back in Pending} other {# jobs are back in Pending}}"
 msgstr "{count, plural, one {# job is back in Pending} other {# jobs are back in Pending}}"
 
-#: src/features/jobs/landing.ts:572
+#: src/features/jobs/landing.ts:576
 msgid "{count, plural, one {# job merged into {base}} other {# jobs merged into {base}}}"
 msgstr "{count, plural, one {# job merged into {base}} other {# jobs merged into {base}}}"
 
-#: src/features/jobs/landing.ts:369
+#: src/features/jobs/landing.ts:372
 msgid "{count, plural, one {# job merged into {target}} other {# jobs merged into {target}}}"
 msgstr "{count, plural, one {# job merged into {target}} other {# jobs merged into {target}}}"
 
-#: src/features/jobs/components/land-bar.tsx:134
+#: src/features/jobs/components/land-bar.tsx:137
 msgid "{count, plural, one {# job on {branch}} other {# jobs on {branch}}}"
 msgstr "{count, plural, one {# job on {branch}} other {# jobs on {branch}}}"
 
 #: src/features/jobs/components/insight-dialog.tsx:137
-#: src/features/jobs/labels.ts:578
+#: src/features/jobs/labels.ts:588
 msgid "{count, plural, one {# job} other {# jobs}}"
 msgstr "{count, plural, one {# job} other {# jobs}}"
 
@@ -870,7 +870,7 @@ msgstr "{count, plural, one {changed # file} other {changed # files}}"
 msgid "{count, plural, one {Deleted # worktree} other {Deleted # worktrees}}"
 msgstr "{count, plural, one {Deleted # worktree} other {Deleted # worktrees}}"
 
-#: src/features/jobs/labels.ts:288
+#: src/features/jobs/labels.ts:298
 msgid "{count, plural, one {deletes # file ({file})} other {deletes # files ({file} and others)}}"
 msgstr "{count, plural, one {deletes # file ({file})} other {deletes # files ({file} and others)}}"
 
@@ -894,7 +894,7 @@ msgstr "{count, plural, one {Install # skill} other {Install # skills}}"
 msgid "{count, plural, one {Installed # skill to {target}} other {Installed # skills to {target}}}"
 msgstr "{count, plural, one {Installed # skill to {target}} other {Installed # skills to {target}}}"
 
-#: src/features/jobs/labels.ts:296
+#: src/features/jobs/labels.ts:306
 msgid "{count, plural, one {is large, with # changed line} other {is large, with # changed lines}}"
 msgstr "{count, plural, one {is large, with # changed line} other {is large, with # changed lines}}"
 
@@ -999,11 +999,11 @@ msgstr "{count, plural, one {Updated the links in # note} other {Updated the lin
 msgid "{count, plural, one {used # tool} other {used # tools}}"
 msgstr "{count, plural, one {used # tool} other {used # tools}}"
 
-#: src/features/jobs/labels.ts:502
+#: src/features/jobs/labels.ts:512
 msgid "{count, plural, other {# jobs come first and are not finished.}}"
 msgstr "{count, plural, other {# jobs come first and are not finished.}}"
 
-#: src/features/jobs/labels.ts:508
+#: src/features/jobs/labels.ts:518
 msgid "{count, plural, other {# jobs come first and still wait for your review.}}"
 msgstr "{count, plural, other {# jobs come first and still wait for your review.}}"
 
@@ -1047,7 +1047,7 @@ msgstr "{count} failed"
 msgid "{count} stopped"
 msgstr "{count} stopped"
 
-#: src/features/jobs/labels.ts:756
+#: src/features/jobs/labels.ts:766
 msgid "{count} tokens"
 msgstr "{count} tokens"
 
@@ -1278,7 +1278,7 @@ msgstr "{instructionFiles, plural, one {# instruction file} other {# instruction
 msgid "{interruptions, plural, one {Cut off once by a quit} other {Cut off # times by a quit}}"
 msgstr "{interruptions, plural, one {Cut off once by a quit} other {Cut off # times by a quit}}"
 
-#: src/features/jobs/labels.ts:580
+#: src/features/jobs/labels.ts:590
 msgid "{inWaves}, {running} at a time"
 msgstr "{inWaves}, {running} at a time"
 
@@ -1418,11 +1418,11 @@ msgstr "{models, plural, one {Ready · # model} other {Ready · # models}}"
 msgid "{months}mo ago"
 msgstr "{months}mo ago"
 
-#: src/features/jobs/labels.ts:772
+#: src/features/jobs/labels.ts:782
 msgid "{more, plural, one {Also changes {name}: {title} and # more} other {Also changes {name}: {title} and # more}}"
 msgstr "{more, plural, one {Also changes {name}: {title} and # more} other {Also changes {name}: {title} and # more}}"
 
-#: src/features/jobs/labels.ts:326
+#: src/features/jobs/labels.ts:336
 msgid "{more, plural, one {It {risk}, and # more rule holds it} other {It {risk}, and # more rules hold it}}"
 msgstr "{more, plural, one {It {risk}, and # more rule holds it} other {It {risk}, and # more rules hold it}}"
 
@@ -1458,11 +1458,11 @@ msgstr "{name} already exists"
 msgid "{name} asked for this job. Its agent works for them with “{level}” at most."
 msgstr "{name} asked for this job. Its agent works for them with “{level}” at most."
 
-#: src/features/jobs/labels.ts:470
+#: src/features/jobs/labels.ts:480
 msgid "{name} asked for this job. Started for them, its agent may use at most “{level}” and reads only this project. As your own job it gets your access."
 msgstr "{name} asked for this job. Started for them, its agent may use at most “{level}” and reads only this project. As your own job it gets your access."
 
-#: src/features/jobs/labels.ts:469
+#: src/features/jobs/labels.ts:479
 msgid "{name} asked for this job. Started for them, its agent may use at most “{level}”. As your own job it gets your access."
 msgstr "{name} asked for this job. Started for them, its agent may use at most “{level}”. As your own job it gets your access."
 
@@ -1727,7 +1727,7 @@ msgstr "{path} (open diff)"
 msgid "{path} is missing from the extension"
 msgstr "{path} is missing from the extension"
 
-#: src/features/jobs/labels.ts:486
+#: src/features/jobs/labels.ts:496
 msgid "{percent} % of its account’s usage window is used, more than you let the factory use."
 msgstr "{percent} % of its account’s usage window is used, more than you let the factory use."
 
@@ -1932,11 +1932,11 @@ msgstr "{summary} is not signed in."
 msgid "{takenCount, plural, one {Replace # skill?} other {Replace # skills?}}"
 msgstr "{takenCount, plural, one {Replace # skill?} other {Replace # skills?}}"
 
-#: src/features/jobs/landing.ts:732
+#: src/features/jobs/landing.ts:750
 msgid "{target} has moved on since, so taking the merge out would lose newer work."
 msgstr "{target} has moved on since, so taking the merge out would lose newer work."
 
-#: src/features/jobs/landing.ts:722
+#: src/features/jobs/landing.ts:697
 msgid "{target} is back where it was. The jobs wait in To review."
 msgstr "{target} is back where it was. The jobs wait in To review."
 
@@ -1944,7 +1944,7 @@ msgstr "{target} is back where it was. The jobs wait in To review."
 msgid "{target} is checked out in more than one folder"
 msgstr "{target} is checked out in more than one folder"
 
-#: src/features/jobs/labels.ts:704
+#: src/features/jobs/labels.ts:714
 msgid "{text} reviewed it: pass"
 msgstr "{text} reviewed it: pass"
 
@@ -1960,7 +1960,7 @@ msgstr "{threadCount, plural, one {Its # thread is removed from Mood Code. The f
 msgid "{threads, plural, one {# thread} other {# threads}}"
 msgstr "{threads, plural, one {# thread} other {# threads}}"
 
-#: src/features/jobs/labels.ts:755
+#: src/features/jobs/labels.ts:765
 msgid "{time} of agent work"
 msgstr "{time} of agent work"
 
@@ -2129,7 +2129,7 @@ msgstr "{verb}: the agent asks first"
 msgid "{waiting, plural, one {# waits now} other {# wait now}}"
 msgstr "{waiting, plural, one {# waits now} other {# wait now}}"
 
-#: src/features/jobs/labels.ts:579
+#: src/features/jobs/labels.ts:589
 msgid "{waves, plural, other {{jobs} in # waves}}"
 msgstr "{waves, plural, other {{jobs} in # waves}}"
 
@@ -2965,11 +2965,6 @@ msgstr "A Markdown file with the instructions, up to 20,000 characters."
 #: src/features/memory/components/memory-header.tsx:30
 msgid "A Markdown vault your agents keep"
 msgstr "A Markdown vault your agents keep"
-
-#. placeholder {0}: text ?? ''
-#: src/features/jobs/labels.ts:724
-msgid "A merge was cut off. Put back in your checkout: {0}"
-msgstr "A merge was cut off. Put back in your checkout: {0}"
 
 #: src/features/jobs/labels.ts:202
 msgid "A merge, a rebase or something like it is half done in {folder}"
@@ -3982,7 +3977,7 @@ msgstr "Allowing it gives {0} full access to this computer: it can open terminal
 msgid "Already in {targetName}: {takenNames}. Replace moves the old folders to the Trash first; nothing is merged."
 msgstr "Already in {targetName}: {takenNames}. Replace moves the old folders to the Trash first; nothing is merged."
 
-#: src/features/jobs/labels.ts:776
+#: src/features/jobs/labels.ts:786
 msgid "Also changes {name}: {title}"
 msgstr "Also changes {name}: {title}"
 
@@ -4347,7 +4342,7 @@ msgstr "Ask for this"
 msgid "Ask me"
 msgstr "Ask me"
 
-#: src/features/jobs/labels.ts:567
+#: src/features/jobs/labels.ts:577
 msgid "Ask me before merging"
 msgstr "Ask me before merging"
 
@@ -4359,7 +4354,7 @@ msgstr "Ask this: what happens to files that only the old parser accepts?"
 msgid "Asked for by {asker}"
 msgstr "Asked for by {asker}"
 
-#: src/features/jobs/labels.ts:690
+#: src/features/jobs/labels.ts:700
 msgid "Asked to hand in"
 msgstr "Asked to hand in"
 
@@ -4372,7 +4367,7 @@ msgstr "Asking Git where things stand…"
 msgid "Asking the CLI for its models…"
 msgstr "Asking the CLI for its models…"
 
-#: src/features/jobs/labels.ts:392
+#: src/features/jobs/labels.ts:402
 msgid "Asks a question"
 msgstr "Asks a question"
 
@@ -4476,7 +4471,7 @@ msgstr "Asks which Slack channels to read, goes back seven days, and lists every
 msgid "Asks you a question"
 msgstr "Asks you a question"
 
-#: src/features/jobs/labels.ts:392
+#: src/features/jobs/labels.ts:402
 msgid "Asks: {text}"
 msgstr "Asks: {text}"
 
@@ -5252,23 +5247,23 @@ msgstr "Changed what the check depends on"
 msgid "Changes"
 msgstr "Changes"
 
-#: src/features/jobs/labels.ts:290
+#: src/features/jobs/labels.ts:300
 msgid "changes a submodule ({file})"
 msgstr "changes a submodule ({file})"
 
-#: src/features/jobs/labels.ts:276
+#: src/features/jobs/labels.ts:286
 msgid "changes CI ({file})"
 msgstr "changes CI ({file})"
 
-#: src/features/jobs/labels.ts:284
+#: src/features/jobs/labels.ts:294
 msgid "changes dependencies ({file})"
 msgstr "changes dependencies ({file})"
 
-#: src/features/jobs/labels.ts:292
+#: src/features/jobs/labels.ts:302
 msgid "changes file rights ({file})"
 msgstr "changes file rights ({file})"
 
-#: src/features/jobs/labels.ts:286
+#: src/features/jobs/labels.ts:296
 msgid "changes how it is built ({file})"
 msgstr "changes how it is built ({file})"
 
@@ -5285,18 +5280,18 @@ msgstr "Changes merged into the main branch of your projects"
 msgid "Changes of {0}"
 msgstr "Changes of {0}"
 
-#: src/features/jobs/labels.ts:728
+#: src/features/jobs/labels.ts:738
 #: src/features/pull-requests/components/pr-row.tsx:147
 #: src/features/pull-requests/constants.ts:69
 #: src/features/pull-requests/utils.ts:165
 msgid "Changes requested"
 msgstr "Changes requested"
 
-#: src/features/jobs/labels.ts:728
+#: src/features/jobs/labels.ts:738
 msgid "Changes requested: {text}"
 msgstr "Changes requested: {text}"
 
-#: src/features/jobs/labels.ts:274
+#: src/features/jobs/labels.ts:284
 msgid "changes rules for agents ({file})"
 msgstr "changes rules for agents ({file})"
 
@@ -5957,7 +5952,7 @@ msgstr "Close without running"
 
 #: src/features/issues/constants.ts:17
 #: src/features/issues/constants.ts:37
-#: src/features/jobs/labels.ts:732
+#: src/features/jobs/labels.ts:742
 msgid "Closed"
 msgstr "Closed"
 
@@ -5980,7 +5975,7 @@ msgstr "Closed · {at}"
 msgid "Closed as not planned"
 msgstr "Closed as not planned"
 
-#: src/features/jobs/labels.ts:732
+#: src/features/jobs/labels.ts:742
 msgid "Closed: {text}"
 msgstr "Closed: {text}"
 
@@ -6042,7 +6037,7 @@ msgid "Collapse sidebar"
 msgstr "Collapse sidebar"
 
 #: src/features/jobs/components/start-several-dialog.tsx:150
-#: src/features/jobs/labels.ts:569
+#: src/features/jobs/labels.ts:579
 msgid "Collect on a landing branch"
 msgstr "Collect on a landing branch"
 
@@ -6709,7 +6704,7 @@ msgstr "Could not ask for improvements: {detail}"
 msgid "Could not ask for the permission"
 msgstr "Could not ask for the permission"
 
-#: src/features/jobs/landing.ts:295
+#: src/features/jobs/landing.ts:296
 msgid "Could not ask its agent"
 msgstr "Could not ask its agent"
 
@@ -7216,7 +7211,7 @@ msgstr "Could not snapshot the files before this prompt"
 msgid "Could not stage"
 msgstr "Could not stage"
 
-#: src/features/jobs/labels.ts:682
+#: src/features/jobs/labels.ts:692
 msgid "Could not start"
 msgstr "Could not start"
 
@@ -7241,8 +7236,8 @@ msgstr "Could not start the terminal"
 msgid "Could not start the test: {detail}"
 msgstr "Could not start the test: {detail}"
 
-#: src/features/jobs/labels.ts:353
-#: src/features/jobs/labels.ts:682
+#: src/features/jobs/labels.ts:363
+#: src/features/jobs/labels.ts:692
 msgid "Could not start: {text}"
 msgstr "Could not start: {text}"
 
@@ -7447,7 +7442,7 @@ msgstr "Create, change and delete files in the open project, also code you run l
 msgid "Create…"
 msgstr "Create…"
 
-#: src/features/jobs/labels.ts:674
+#: src/features/jobs/labels.ts:684
 msgid "Created"
 msgstr "Created"
 
@@ -7562,15 +7557,15 @@ msgstr "Cut a big branch into parts that people can review one at a time."
 msgid "Cut file"
 msgstr "Cut file"
 
-#: src/features/jobs/labels.ts:416
+#: src/features/jobs/labels.ts:426
 msgid "Cut off twice when Mood Code closed"
 msgstr "Cut off twice when Mood Code closed"
 
-#: src/features/jobs/labels.ts:688
+#: src/features/jobs/labels.ts:698
 msgid "Cut off when Mood Code closed"
 msgstr "Cut off when Mood Code closed"
 
-#: src/features/jobs/labels.ts:424
+#: src/features/jobs/labels.ts:434
 msgid "Cut off when Mood Code closed, goes on by itself"
 msgstr "Cut off when Mood Code closed, goes on by itself"
 
@@ -8450,7 +8445,7 @@ msgstr "Each one is checked again when the one before it changed something. It s
 msgid "Each phone or desktop pairs once; Revoke disconnects it for good."
 msgstr "Each phone or desktop pairs once; Revoke disconnects it for good."
 
-#: src/features/jobs/labels.ts:588
+#: src/features/jobs/labels.ts:598
 msgid "Each project follows its own merge rule."
 msgstr "Each project follows its own merge rule."
 
@@ -8466,7 +8461,7 @@ msgstr "Each run"
 msgid "Each run gets the lower of this and the bot’s access. Approvals go to Home and your Inbox."
 msgstr "Each run gets the lower of this and the bot’s access. Approvals go to Home and your Inbox."
 
-#: src/features/jobs/labels.ts:595
+#: src/features/jobs/labels.ts:605
 msgid "Each waits for your review."
 msgstr "Each waits for your review."
 
@@ -8606,7 +8601,7 @@ msgctxt "key"
 msgid "End"
 msgstr "End"
 
-#: src/features/jobs/labels.ts:410
+#: src/features/jobs/labels.ts:420
 msgid "Ended without handing in"
 msgstr "Ended without handing in"
 
@@ -8966,7 +8961,7 @@ msgstr "Failed or stopped by an error"
 msgid "Failed or timed out"
 msgstr "Failed or timed out"
 
-#: src/features/jobs/labels.ts:402
+#: src/features/jobs/labels.ts:412
 msgid "Failed: {text}"
 msgstr "Failed: {text}"
 
@@ -9289,14 +9284,14 @@ msgstr "Finish…"
 #: src/features/jobs/components/insight-dialog.tsx:61
 #: src/features/jobs/components/insight-dialog.tsx:164
 #: src/features/jobs/labels.ts:60
-#: src/features/jobs/labels.ts:730
+#: src/features/jobs/labels.ts:740
 #: src/features/jobs/utils.ts:701
 #: src/features/schedules/runs.ts:515
 #: src/features/threads/utils.ts:1673
 msgid "Finished"
 msgstr "Finished"
 
-#: src/features/jobs/labels.ts:560
+#: src/features/jobs/labels.ts:570
 msgctxt "Jobs"
 msgid "Finished"
 msgstr "Finished"
@@ -10162,7 +10157,7 @@ msgstr "Hand-off sent to the new agent"
 msgid "Hand-off to <0>{target}</0>"
 msgstr "Hand-off to <0>{target}</0>"
 
-#: src/features/jobs/labels.ts:692
+#: src/features/jobs/labels.ts:702
 msgid "Handed in"
 msgstr "Handed in"
 
@@ -10182,7 +10177,7 @@ msgstr "Handed off from “{sender}”"
 msgid "Handed off to “{title}”"
 msgstr "Handed off to “{title}”"
 
-#: src/features/jobs/labels.ts:441
+#: src/features/jobs/labels.ts:451
 msgid "Handing in…"
 msgstr "Handing in…"
 
@@ -10190,11 +10185,11 @@ msgstr "Handing in…"
 msgid "Handover before the shift changes"
 msgstr "Handover before the shift changes"
 
-#: src/features/jobs/labels.ts:282
+#: src/features/jobs/labels.ts:292
 msgid "has a database migration ({file})"
 msgstr "has a database migration ({file})"
 
-#: src/features/jobs/labels.ts:294
+#: src/features/jobs/labels.ts:304
 msgid "has a file the rules do not know ({file})"
 msgstr "has a file the rules do not know ({file})"
 
@@ -10743,7 +10738,7 @@ msgstr "Improving the instructions…"
 msgid "In"
 msgstr "In"
 
-#: src/features/jobs/labels.ts:611
+#: src/features/jobs/labels.ts:621
 msgid "In “{project}”, wave {wave} waits until you merge wave {before}."
 msgstr "In “{project}”, wave {wave} waits until you merge wave {before}."
 
@@ -11257,7 +11252,7 @@ msgstr "Issues: {githubOff}"
 msgid "Issues: this project has no GitHub remote"
 msgstr "Issues: this project has no GitHub remote"
 
-#: src/features/jobs/labels.ts:327
+#: src/features/jobs/labels.ts:337
 msgid "It {risk}"
 msgstr "It {risk}"
 
@@ -11283,7 +11278,7 @@ msgstr "It asks for something you have not allowed yet. It stays off until you d
 msgid "It asks only for the permissions, hosts and programs it uses."
 msgstr "It asks only for the permissions, hosts and programs it uses."
 
-#: src/features/jobs/labels.ts:312
+#: src/features/jobs/labels.ts:322
 msgid "It began on commits its target does not have, and would bring them along"
 msgstr "It began on commits its target does not have, and would bring them along"
 
@@ -11303,7 +11298,7 @@ msgstr "It cannot join an incident by itself. Tell it in its chat when one start
 msgid "It changed again on disk."
 msgstr "It changed again on disk."
 
-#: src/features/jobs/labels.ts:320
+#: src/features/jobs/labels.ts:330
 msgid "It changed what the check depends on"
 msgstr "It changed what the check depends on"
 
@@ -11331,8 +11326,8 @@ msgstr "it failed"
 msgid "It has commits that are not pushed."
 msgstr "It has commits that are not pushed."
 
-#: src/features/jobs/landing.ts:95
-#: src/features/jobs/landing.ts:134
+#: src/features/jobs/landing.ts:96
+#: src/features/jobs/landing.ts:135
 msgid "It has no branch of its own."
 msgstr "It has no branch of its own."
 
@@ -11372,7 +11367,7 @@ msgstr "It holds the Mac from 12 hours before a job on. Until then it may fall a
 msgid "It is created in ~/.agents/skills and linked into every agent that keeps its own skills folder."
 msgstr "It is created in ~/.agents/skills and linked into every agent that keeps its own skills folder."
 
-#: src/features/jobs/landing.ts:727
+#: src/features/jobs/landing.ts:745
 msgid "It is on {remote} already. Taking it back there is up to you."
 msgstr "It is on {remote} already. Taking it back there is up to you."
 
@@ -11461,7 +11456,7 @@ msgstr "Item options"
 msgid "Its {threads} threads stay and work in the project folder from now on. Their turn snapshots are deleted, so their files can no longer be rolled back."
 msgstr "Its {threads} threads stay and work in the project folder from now on. Their turn snapshots are deleted, so their files can no longer be rolled back."
 
-#: src/features/jobs/labels.ts:483
+#: src/features/jobs/labels.ts:493
 msgid "Its account is at the usage limit, so the agent may stop again right away."
 msgstr "Its account is at the usage limit, so the agent may stop again right away."
 
@@ -11501,8 +11496,8 @@ msgstr "Its agent was stopped before it had finished. Merging it now is your dec
 msgid "Its agents report no price"
 msgstr "Its agents report no price"
 
-#: src/features/jobs/landing.ts:148
-#: src/features/jobs/landing.ts:404
+#: src/features/jobs/landing.ts:149
+#: src/features/jobs/landing.ts:407
 msgid "Its branch is gone."
 msgstr "Its branch is gone."
 
@@ -11543,7 +11538,7 @@ msgstr "Its environment was removed"
 msgid "Its environment was removed, so it runs on This Mac. Edit it to pick another."
 msgstr "Its environment was removed, so it runs on This Mac. Edit it to pick another."
 
-#: src/features/jobs/landing.ts:436
+#: src/features/jobs/landing.ts:439
 msgid "Its files changed since you looked. Look again, then merge."
 msgstr "Its files changed since you looked. Look again, then merge."
 
@@ -11592,7 +11587,7 @@ msgid "Its link"
 msgstr "Its link"
 
 #. placeholder {0}: text ?? ''
-#: src/features/jobs/labels.ts:722
+#: src/features/jobs/labels.ts:732
 msgid "Its merge into {0} was undone"
 msgstr "Its merge into {0} was undone"
 
@@ -11617,12 +11612,12 @@ msgstr "Its plan waits for your yes"
 msgid "Its project is no longer one of the bot’s projects"
 msgstr "Its project is no longer one of the bot’s projects"
 
-#: src/features/jobs/labels.ts:358
-#: src/features/jobs/landing.ts:142
+#: src/features/jobs/labels.ts:368
+#: src/features/jobs/landing.ts:143
 msgid "Its project was removed"
 msgstr "Its project was removed"
 
-#: src/features/jobs/labels.ts:477
+#: src/features/jobs/labels.ts:487
 msgid "Its project was removed. Give the job another one first."
 msgstr "Its project was removed. Give the job another one first."
 
@@ -11670,7 +11665,7 @@ msgstr "Its soul and memory are in the Trash; its home folder stays."
 msgid "Its soul, skills and triggers in one file you can share."
 msgstr "Its soul, skills and triggers in one file you can share."
 
-#: src/features/jobs/labels.ts:307
+#: src/features/jobs/labels.ts:317
 msgid "Its text is by {name}"
 msgstr "Its text is by {name}"
 
@@ -11682,7 +11677,7 @@ msgstr "Its text, or the text of a web call"
 msgid "Its thread and its files stay where they are."
 msgstr "Its thread and its files stay where they are."
 
-#: src/features/jobs/landing.ts:293
+#: src/features/jobs/landing.ts:294
 msgid "Its thread is gone."
 msgstr "Its thread is gone."
 
@@ -11699,8 +11694,8 @@ msgstr "Its thread is settled. A worktree with nothing to lose goes as your sett
 msgid "its thread was deleted"
 msgstr "its thread was deleted"
 
-#: src/features/jobs/labels.ts:418
-#: src/features/jobs/labels.ts:734
+#: src/features/jobs/labels.ts:428
+#: src/features/jobs/labels.ts:744
 msgid "Its thread was deleted"
 msgstr "Its thread was deleted"
 
@@ -11724,7 +11719,7 @@ msgstr "Its unstaged changes are lost. This cannot be undone."
 msgid "Its work could not be committed: a hook of the repository failed"
 msgstr "Its work could not be committed: a hook of the repository failed"
 
-#: src/features/jobs/labels.ts:314
+#: src/features/jobs/labels.ts:324
 msgid "Its work is not all on a branch of its own"
 msgstr "Its work is not all on a branch of its own"
 
@@ -11741,7 +11736,7 @@ msgstr "Its worktree has no uncommitted files."
 msgid "Its worktree holds more than you were shown, so its work was kept."
 msgstr "Its worktree holds more than you were shown, so its work was kept."
 
-#: src/features/jobs/landing.ts:418
+#: src/features/jobs/landing.ts:421
 msgid "Its worktree is gone, and {target} has moved on."
 msgstr "Its worktree is gone, and {target} has moved on."
 
@@ -11784,7 +11779,7 @@ msgstr "Job: {0}"
 msgid "Jobs"
 msgstr "Jobs"
 
-#: src/features/jobs/labels.ts:602
+#: src/features/jobs/labels.ts:612
 msgid "Jobs are paused, so none of them starts."
 msgstr "Jobs are paused, so none of them starts."
 
@@ -11942,7 +11937,7 @@ msgstr "Keeps every commit and adds a merge commit"
 msgid "Keeps every commit of the branch"
 msgstr "Keeps every commit of the branch"
 
-#: src/features/jobs/labels.ts:356
+#: src/features/jobs/labels.ts:366
 msgid "Keeps its work from before"
 msgstr "Keeps its work from before"
 
@@ -12086,7 +12081,8 @@ msgstr "Leave"
 msgid "Leave a comment"
 msgstr "Leave a comment"
 
-#: src/features/jobs/components/land-bar.tsx:148
+#: src/features/jobs/components/land-bar.tsx:151
+#: src/features/jobs/components/land-bar.tsx:169
 msgid "Leave it"
 msgstr "Leave it"
 
@@ -12388,7 +12384,7 @@ msgstr "Longest time for the check"
 msgid "Look"
 msgstr "Look"
 
-#: src/features/jobs/components/land-bar.tsx:143
+#: src/features/jobs/components/land-bar.tsx:146
 msgid "Look again…"
 msgstr "Look again…"
 
@@ -12657,7 +12653,7 @@ msgstr "May"
 msgid "May be private"
 msgstr "May be private"
 
-#: src/features/jobs/labels.ts:272
+#: src/features/jobs/labels.ts:282
 msgid "may hold a secret ({file})"
 msgstr "may hold a secret ({file})"
 
@@ -12764,11 +12760,11 @@ msgid "Merge #{number}"
 msgstr "Merge #{number}"
 
 #: src/features/jobs/actions.ts:83
-#: src/features/jobs/components/land-bar.tsx:141
+#: src/features/jobs/components/land-bar.tsx:144
 msgid "Merge again…"
 msgstr "Merge again…"
 
-#: src/features/jobs/components/land-bar.tsx:91
+#: src/features/jobs/components/land-bar.tsx:94
 msgid "Merge all ready…"
 msgstr "Merge all ready…"
 
@@ -12788,7 +12784,7 @@ msgstr "Merge commit"
 msgid "Merge into {base}?"
 msgstr "Merge into {base}?"
 
-#: src/features/jobs/components/land-bar.tsx:139
+#: src/features/jobs/components/land-bar.tsx:142
 #: src/features/worktrees/components/worktree-menu-items.tsx:55
 #: src/features/worktrees/components/worktree-menu-items.tsx:93
 msgid "Merge into {base}…"
@@ -12814,7 +12810,7 @@ msgstr "Merge pull request #{number}…"
 msgid "Merge the landing branch into {base}?"
 msgstr "Merge the landing branch into {base}?"
 
-#: src/features/jobs/labels.ts:571
+#: src/features/jobs/labels.ts:581
 msgid "Merge when low risk"
 msgstr "Merge when low risk"
 
@@ -12844,7 +12840,7 @@ msgid "Merged into “{title}”"
 msgstr "Merged into “{title}”"
 
 #. placeholder {0}: text ?? ''
-#: src/features/jobs/labels.ts:716
+#: src/features/jobs/labels.ts:726
 msgid "Merged into {0}"
 msgstr "Merged into {0}"
 
@@ -12852,7 +12848,7 @@ msgstr "Merged into {0}"
 msgid "Merged into {base}"
 msgstr "Merged into {base}"
 
-#: src/features/jobs/landing.ts:370
+#: src/features/jobs/landing.ts:373
 msgid "Merged into {target}"
 msgstr "Merged into {target}"
 
@@ -12861,15 +12857,15 @@ msgid "Merged into the default branch, here or on the remote. Checked at launch 
 msgstr "Merged into the default branch, here or on the remote. Checked at launch and every hour."
 
 #. placeholder {0}: merging.title
-#: src/features/jobs/components/land-bar.tsx:82
+#: src/features/jobs/components/land-bar.tsx:85
 msgid "Merging “{0}”"
 msgstr "Merging “{0}”"
 
-#: src/features/jobs/components/land-bar.tsx:123
+#: src/features/jobs/components/land-bar.tsx:126
 msgid "Merging {branch} into {base}"
 msgstr "Merging {branch} into {base}"
 
-#: src/features/jobs/labels.ts:450
+#: src/features/jobs/labels.ts:460
 msgid "Merging into {target}…"
 msgstr "Merging into {target}…"
 
@@ -12955,7 +12951,7 @@ msgstr "Minutes"
 msgid "Minutes between runs"
 msgstr "Minutes between runs"
 
-#: src/features/jobs/labels.ts:413
+#: src/features/jobs/labels.ts:423
 msgid "Missed its time: {when}"
 msgstr "Missed its time: {when}"
 
@@ -13160,6 +13156,11 @@ msgstr "Mood Code was closed"
 #: src/features/jobs/components/breakdown-dialog.tsx:180
 msgid "Mood Code was closed before the list was there."
 msgstr "Mood Code was closed before the list was there."
+
+#. placeholder {0}: text ?? ''
+#: src/features/jobs/labels.ts:734
+msgid "Mood Code was closed halfway. Put back in your checkout: {0}"
+msgstr "Mood Code was closed halfway. Put back in your checkout: {0}"
 
 #: src/features/plugins/components/plugin-detail-dialog.tsx:90
 msgid "Mood Code’s copy"
@@ -13379,7 +13380,7 @@ msgstr "Moved “{title}” to the Trash"
 msgid "Moved {name} to the Trash"
 msgstr "Moved {name} to the Trash"
 
-#: src/features/jobs/labels.ts:678
+#: src/features/jobs/labels.ts:688
 msgid "Moved back to Pending"
 msgstr "Moved back to Pending"
 
@@ -13480,7 +13481,7 @@ msgstr "Needs <0>{permission}</0>."
 msgid "Needs approval"
 msgstr "Needs approval"
 
-#: src/features/jobs/labels.ts:396
+#: src/features/jobs/labels.ts:406
 #: src/features/threads/utils.ts:1703
 msgid "Needs approval: {tool}"
 msgstr "Needs approval: {tool}"
@@ -13522,7 +13523,7 @@ msgstr "Needs Xcode, above."
 #: src/features/inbox/utils.ts:36
 #: src/features/inbox/utils.ts:131
 #: src/features/jobs/components/away-summary.tsx:58
-#: src/features/jobs/labels.ts:550
+#: src/features/jobs/labels.ts:560
 #: src/features/schedules/labels.ts:172
 msgid "Needs you"
 msgstr "Needs you"
@@ -13856,11 +13857,11 @@ msgstr "Next week"
 msgid "Next: {next}"
 msgstr "Next: {next}"
 
-#: src/features/jobs/labels.ts:537
+#: src/features/jobs/labels.ts:547
 msgid "Next: {title}, {when}"
 msgstr "Next: {title}, {when}"
 
-#: src/features/jobs/labels.ts:542
+#: src/features/jobs/labels.ts:552
 msgid "Next: {title}. {reason}."
 msgstr "Next: {title}. {reason}."
 
@@ -13904,7 +13905,7 @@ msgstr "No agent reads it yet"
 msgid "No agent starts. Jobs that wait for it can go on."
 msgstr "No agent starts. Jobs that wait for it can go on."
 
-#: src/features/jobs/labels.ts:758
+#: src/features/jobs/labels.ts:768
 msgid "No agent worked"
 msgstr "No agent worked"
 
@@ -14573,7 +14574,7 @@ msgstr "Not asked yet"
 msgid "Not available on remote environments yet"
 msgstr "Not available on remote environments yet"
 
-#: src/features/jobs/labels.ts:316
+#: src/features/jobs/labels.ts:326
 #: src/features/jobs/results.ts:36
 msgid "Not checked"
 msgstr "Not checked"
@@ -14630,7 +14631,7 @@ msgstr "Not installed, and Homebrew was not found. Get it from its download page
 msgid "Not installed. Install runs <0/>"
 msgstr "Not installed. Install runs <0/>"
 
-#: src/features/jobs/labels.ts:718
+#: src/features/jobs/labels.ts:728
 msgid "Not merged"
 msgstr "Not merged"
 
@@ -14691,7 +14692,7 @@ msgstr "not on Who can ask · {access}"
 msgid "Not read"
 msgstr "Not read"
 
-#: src/features/jobs/labels.ts:318
+#: src/features/jobs/labels.ts:328
 #: src/features/jobs/results.ts:50
 msgid "Not reviewed"
 msgstr "Not reviewed"
@@ -14811,7 +14812,7 @@ msgstr "Nothing is merged or pushed until you do it."
 msgid "Nothing is on the board before you add it."
 msgstr "Nothing is on the board before you add it."
 
-#: src/features/jobs/labels.ts:742
+#: src/features/jobs/labels.ts:752
 msgid "Nothing is ready to look at"
 msgstr "Nothing is ready to look at"
 
@@ -14823,7 +14824,7 @@ msgstr "Nothing is saved until you create it."
 msgid "Nothing is sent until you press Start thread in the dialog."
 msgstr "Nothing is sent until you press Start thread in the dialog."
 
-#: src/features/jobs/labels.ts:524
+#: src/features/jobs/labels.ts:534
 msgid "Nothing is waiting to start."
 msgstr "Nothing is waiting to start."
 
@@ -14835,11 +14836,11 @@ msgstr "Nothing is written until you approve. Every file is backed up first."
 msgid "Nothing matches this view and these filters."
 msgstr "Nothing matches this view and these filters."
 
-#: src/features/jobs/labels.ts:745
+#: src/features/jobs/labels.ts:755
 msgid "Nothing needs you"
 msgstr "Nothing needs you"
 
-#: src/features/jobs/labels.ts:522
+#: src/features/jobs/labels.ts:532
 msgid "Nothing new starts until you turn it on."
 msgstr "Nothing new starts until you turn it on."
 
@@ -15026,7 +15027,7 @@ msgstr "on {environmentName}"
 msgid "On {name}"
 msgstr "On {name}"
 
-#: src/features/jobs/labels.ts:454
+#: src/features/jobs/labels.ts:464
 msgid "On {target}, which you still merge"
 msgstr "On {target}, which you still merge"
 
@@ -15244,7 +15245,7 @@ msgstr "Only when Mood Code is in the background"
 msgid "Only worktrees without uncommitted changes, commits that are not pushed or ignored files that would be lost are removed. Branches are kept. The threads stay and work in the project folder from now on, and their files can no longer be rolled back."
 msgstr "Only worktrees without uncommitted changes, commits that are not pushed or ignored files that would be lost are removed. Branches are kept. The threads stay and work in the project folder from now on, and their files can no longer be rolled back."
 
-#: src/features/jobs/labels.ts:625
+#: src/features/jobs/labels.ts:635
 msgid "Only you can merge “{title}”, so wave {wave} waits for you."
 msgstr "Only you can merge “{title}”, so wave {wave} waits for you."
 
@@ -15956,8 +15957,8 @@ msgid "paused"
 msgstr "paused"
 
 #: src/features/jobs/components/factory-switch.tsx:40
-#: src/features/jobs/labels.ts:556
-#: src/features/jobs/labels.ts:684
+#: src/features/jobs/labels.ts:566
+#: src/features/jobs/labels.ts:694
 #: src/features/schedules/components/schedule-panel.tsx:71
 #: src/features/schedules/components/schedule-panel.tsx:74
 #: src/features/schedules/labels.ts:131
@@ -15969,7 +15970,7 @@ msgstr "Paused"
 msgid "Paused · This Mac"
 msgstr "Paused · This Mac"
 
-#: src/features/jobs/labels.ts:420
+#: src/features/jobs/labels.ts:430
 msgid "Paused by you"
 msgstr "Paused by you"
 
@@ -16230,7 +16231,7 @@ msgid "Plan it"
 msgstr "Plan it"
 
 #: src/features/bots/constants.ts:94
-#: src/features/jobs/labels.ts:554
+#: src/features/jobs/labels.ts:564
 msgid "Planned"
 msgstr "Planned"
 
@@ -16781,7 +16782,7 @@ msgid "Queue message"
 msgstr "Queue message"
 
 #: src/features/jobs/components/board.tsx:136
-#: src/features/jobs/labels.ts:676
+#: src/features/jobs/labels.ts:686
 #: src/features/threads/components/prompt-queue.tsx:89
 msgid "Queued"
 msgstr "Queued"
@@ -17006,7 +17007,7 @@ msgstr "Reads your new mail and names the few that need you."
 msgid "Ready for review"
 msgstr "Ready for review"
 
-#: src/features/jobs/labels.ts:443
+#: src/features/jobs/labels.ts:453
 msgid "Ready for you to look at"
 msgstr "Ready for you to look at"
 
@@ -17901,11 +17902,11 @@ msgstr "Review…"
 msgid "Reviewed by {by}"
 msgstr "Reviewed by {by}"
 
-#: src/features/jobs/labels.ts:706
+#: src/features/jobs/labels.ts:716
 msgid "Reviewed: changes asked for"
 msgstr "Reviewed: changes asked for"
 
-#: src/features/jobs/labels.ts:704
+#: src/features/jobs/labels.ts:714
 msgid "Reviewed: pass"
 msgstr "Reviewed: pass"
 
@@ -18805,23 +18806,23 @@ msgstr "Sent after a line naming the event; these are filled in: <0>{variables}<
 msgid "Sent as written, after a line naming the trigger and the time it was due."
 msgstr "Sent as written, after a line naming the trigger and the time it was due."
 
-#: src/features/jobs/labels.ts:654
+#: src/features/jobs/labels.ts:664
 msgid "Sent back to commit its work"
 msgstr "Sent back to commit its work"
 
-#: src/features/jobs/labels.ts:648
+#: src/features/jobs/labels.ts:658
 msgid "Sent back to fix the check"
 msgstr "Sent back to fix the check"
 
-#: src/features/jobs/labels.ts:652
+#: src/features/jobs/labels.ts:662
 msgid "Sent back to resolve a conflict"
 msgstr "Sent back to resolve a conflict"
 
-#: src/features/jobs/labels.ts:650
+#: src/features/jobs/labels.ts:660
 msgid "Sent back with the review"
 msgstr "Sent back with the review"
 
-#: src/features/jobs/labels.ts:656
+#: src/features/jobs/labels.ts:666
 msgid "Sent back: no file had changed"
 msgstr "Sent back: no file had changed"
 
@@ -18833,7 +18834,7 @@ msgstr "Sent before forking was supported"
 msgid "Sent before rewinding was supported"
 msgstr "Sent before rewinding was supported"
 
-#: src/features/jobs/labels.ts:694
+#: src/features/jobs/labels.ts:704
 msgid "Sent its plan"
 msgstr "Sent its plan"
 
@@ -19636,7 +19637,7 @@ msgstr "Some keys run more than one command"
 msgid "someone else"
 msgstr "someone else"
 
-#: src/features/jobs/labels.ts:304
+#: src/features/jobs/labels.ts:314
 msgid "Someone else asked for it"
 msgstr "Someone else asked for it"
 
@@ -19987,7 +19988,7 @@ msgstr "Start thread from issue"
 msgid "Start waiting jobs by themselves"
 msgstr "Start waiting jobs by themselves"
 
-#: src/features/jobs/labels.ts:680
+#: src/features/jobs/labels.ts:690
 #: src/features/schedules/components/history-row.tsx:22
 msgid "Started"
 msgstr "Started"
@@ -19996,7 +19997,7 @@ msgstr "Started"
 msgid "Starting a review…"
 msgstr "Starting a review…"
 
-#: src/features/jobs/labels.ts:532
+#: src/features/jobs/labels.ts:542
 msgid "Starting now: {title}"
 msgstr "Starting now: {title}"
 
@@ -20004,7 +20005,7 @@ msgstr "Starting now: {title}"
 msgid "Starting the tool server…"
 msgstr "Starting the tool server…"
 
-#: src/features/jobs/labels.ts:439
+#: src/features/jobs/labels.ts:449
 #: src/features/language-server/components/language-server-status.tsx:14
 #: src/features/orchestration/labels.ts:58
 #: src/features/threads/components/subagent-group.tsx:66
@@ -20024,7 +20025,7 @@ msgstr "Starts"
 msgid "Starts after “{title}”"
 msgstr "Starts after “{title}”"
 
-#: src/features/jobs/labels.ts:389
+#: src/features/jobs/labels.ts:399
 msgid "Starts in a moment"
 msgstr "Starts in a moment"
 
@@ -20045,7 +20046,7 @@ msgstr "Starts once you have reviewed “{title}”"
 msgid "Starts the agent in ACP mode. Quote a path or argument that has spaces."
 msgstr "Starts the agent in ACP mode. Quote a path or argument that has spaces."
 
-#: src/features/jobs/labels.ts:368
+#: src/features/jobs/labels.ts:378
 msgid "Starts when the factory runs again"
 msgstr "Starts when the factory runs again"
 
@@ -20105,6 +20106,18 @@ msgstr "Steps: {option}"
 #: src/features/plugins/utils.ts:192
 msgid "Still an older version after the install commands: {oldNames}"
 msgstr "Still an older version after the install commands: {oldNames}"
+
+#: src/features/jobs/labels.ts:273
+msgid "Still merged into {target}: Mood Code was closed before the undo was done"
+msgstr "Still merged into {target}: Mood Code was closed before the undo was done"
+
+#: src/features/jobs/labels.ts:271
+msgid "Still merged into {target}: Mood Code was closed halfway through the undo. Some files in your checkout may already be the old ones: {why}"
+msgstr "Still merged into {target}: Mood Code was closed halfway through the undo. Some files in your checkout may already be the old ones: {why}"
+
+#: src/features/jobs/labels.ts:275
+msgid "Still merged into {target}: Mood Code was closed halfway through the undo. These files in your checkout were changed since or could not be put back, so they stay as they are: {paths}"
+msgstr "Still merged into {target}: Mood Code was closed halfway through the undo. These files in your checkout were changed since or could not be put back, so they stay as they are: {paths}"
 
 #: src/features/plugins/utils.ts:191
 msgid "Still missing after the install commands: {names}"
@@ -20233,7 +20246,7 @@ msgstr "Stop…"
 msgid "stopped"
 msgstr "stopped"
 
-#: src/features/jobs/labels.ts:726
+#: src/features/jobs/labels.ts:736
 #: src/features/orchestration/labels.ts:66
 #: src/features/schedules/constants.ts:138
 #: src/features/schedules/labels.ts:185
@@ -20242,15 +20255,15 @@ msgstr "stopped"
 msgid "Stopped"
 msgstr "Stopped"
 
-#: src/features/jobs/labels.ts:344
+#: src/features/jobs/labels.ts:354
 msgid "Stopped after {cost}, its cost limit. Its work is kept."
 msgstr "Stopped after {cost}, its cost limit. Its work is kept."
 
-#: src/features/jobs/labels.ts:340
+#: src/features/jobs/labels.ts:350
 msgid "Stopped after {count} tokens, its limit. Its work is kept."
 msgstr "Stopped after {count} tokens, its limit. Its work is kept."
 
-#: src/features/jobs/labels.ts:336
+#: src/features/jobs/labels.ts:346
 msgid "Stopped after {time}, its time limit. Its work is kept."
 msgstr "Stopped after {time}, its time limit. Its work is kept."
 
@@ -20258,11 +20271,11 @@ msgstr "Stopped after {time}, its time limit. Its work is kept."
 msgid "stopped after 20 minutes"
 msgstr "stopped after 20 minutes"
 
-#: src/features/jobs/labels.ts:665
+#: src/features/jobs/labels.ts:675
 msgid "Stopped at its cost limit"
 msgstr "Stopped at its cost limit"
 
-#: src/features/jobs/labels.ts:667
+#: src/features/jobs/labels.ts:677
 msgid "Stopped at its time limit"
 msgstr "Stopped at its time limit"
 
@@ -20270,19 +20283,19 @@ msgstr "Stopped at its time limit"
 msgid "Stopped at its time limit, after {time}"
 msgstr "Stopped at its time limit, after {time}"
 
-#: src/features/jobs/labels.ts:663
+#: src/features/jobs/labels.ts:673
 msgid "Stopped at its token limit"
 msgstr "Stopped at its token limit"
 
-#: src/features/jobs/labels.ts:405
+#: src/features/jobs/labels.ts:415
 msgid "Stopped at the usage limit"
 msgstr "Stopped at the usage limit"
 
-#: src/features/jobs/labels.ts:407
+#: src/features/jobs/labels.ts:417
 msgid "Stopped at the usage limit, which resets {when}"
 msgstr "Stopped at the usage limit, which resets {when}"
 
-#: src/features/jobs/labels.ts:445
+#: src/features/jobs/labels.ts:455
 msgid "Stopped before it was finished"
 msgstr "Stopped before it was finished"
 
@@ -20290,7 +20303,7 @@ msgstr "Stopped before it was finished"
 msgid "Stopped by a signal."
 msgstr "Stopped by a signal."
 
-#: src/features/jobs/labels.ts:422
+#: src/features/jobs/labels.ts:432
 msgid "Stopped in its thread"
 msgstr "Stopped in its thread"
 
@@ -20314,7 +20327,7 @@ msgstr "Stopping {name}"
 msgid "Stopping now keeps everything in the worktree, and the job goes to Done as stopped, not as finished."
 msgstr "Stopping now keeps everything in the worktree, and the job goes to Done as stopped, not as finished."
 
-#: src/features/jobs/labels.ts:426
+#: src/features/jobs/labels.ts:436
 msgid "Stopping…"
 msgstr "Stopping…"
 
@@ -20776,7 +20789,7 @@ msgstr "That time has passed, so they start right away."
 msgid "That would make the job wait for itself, so nothing changed."
 msgstr "That would make the job wait for itself, so nothing changed."
 
-#: src/features/jobs/labels.ts:631
+#: src/features/jobs/labels.ts:641
 msgid "The access of “{title}” lets its agent stop and ask you before a command."
 msgstr "The access of “{title}” lets its agent stop and ask you before a command."
 
@@ -20825,7 +20838,7 @@ msgstr "The agent did not take the prompt"
 msgid "The agent ended without a list."
 msgstr "The agent ended without a list."
 
-#: src/features/jobs/labels.ts:402
+#: src/features/jobs/labels.ts:412
 msgid "The agent failed"
 msgstr "The agent failed"
 
@@ -20926,7 +20939,7 @@ msgstr "The bot gets its own copy, so later changes to one do not reach the othe
 msgid "The bot’s chat could not be opened"
 msgstr "The bot’s chat could not be opened"
 
-#: src/features/jobs/landing.ts:610
+#: src/features/jobs/landing.ts:614
 msgid "The branch {base} is gone."
 msgstr "The branch {base} is gone."
 
@@ -20938,7 +20951,7 @@ msgstr "The branch {branch} changed since you looked, so it was kept."
 msgid "The branch {branch} is deleted too, once its work is in the base branch."
 msgstr "The branch {branch} is deleted too, once its work is in the base branch."
 
-#: src/features/jobs/landing.ts:609
+#: src/features/jobs/landing.ts:613
 msgid "The branch {branch} is gone."
 msgstr "The branch {branch} is gone."
 
@@ -20954,9 +20967,9 @@ msgstr "The branch {branch} keeps its unmerged commits."
 msgid "The branch {branch} was kept"
 msgstr "The branch {branch} was kept"
 
-#: src/features/jobs/landing.ts:149
-#: src/features/jobs/landing.ts:291
-#: src/features/jobs/landing.ts:405
+#: src/features/jobs/landing.ts:150
+#: src/features/jobs/landing.ts:292
+#: src/features/jobs/landing.ts:408
 msgid "The branch {target} is gone."
 msgstr "The branch {target} is gone."
 
@@ -21006,7 +21019,7 @@ msgid "The check could not run: {text}"
 msgstr "The check could not run: {text}"
 
 #: src/features/jobs/labels.ts:105
-#: src/features/jobs/labels.ts:702
+#: src/features/jobs/labels.ts:712
 msgid "The check failed"
 msgstr "The check failed"
 
@@ -21014,7 +21027,7 @@ msgstr "The check failed"
 msgid "The check failed on the whole branch. Merging it now is your decision alone."
 msgstr "The check failed on the whole branch. Merging it now is your decision alone."
 
-#: src/features/jobs/labels.ts:700
+#: src/features/jobs/labels.ts:710
 msgid "The check passed"
 msgstr "The check passed"
 
@@ -21267,7 +21280,7 @@ msgstr "The manifest, mood-plugin.json"
 msgid "The Markdown file."
 msgstr "The Markdown file."
 
-#: src/features/jobs/landing.ts:695
+#: src/features/jobs/landing.ts:715
 msgid "The merge stays"
 msgstr "The merge stays"
 
@@ -21480,7 +21493,7 @@ msgstr "The program and its arguments, one per item, without a shell. The progra
 msgid "The project folder has changes that are not committed. gh carries them over to the pull request's branch, or stops if they clash with it."
 msgstr "The project folder has changes that are not committed. gh carries them over to the pull request's branch, or stops if they clash with it."
 
-#: src/features/jobs/landing.ts:83
+#: src/features/jobs/landing.ts:84
 msgid "The project has no branch to start a landing branch from."
 msgstr "The project has no branch to start a landing branch from."
 
@@ -21540,11 +21553,11 @@ msgstr "The repositories, project and access you set for a trigger stay here. Na
 msgid "The review asks for changes"
 msgstr "The review asks for changes"
 
-#: src/features/jobs/labels.ts:708
+#: src/features/jobs/labels.ts:718
 msgid "The review failed"
 msgstr "The review failed"
 
-#: src/features/jobs/labels.ts:708
+#: src/features/jobs/labels.ts:718
 msgid "The review failed: {text}"
 msgstr "The review failed: {text}"
 
@@ -21620,7 +21633,7 @@ msgstr "The tests pass"
 msgid "The text of a file, up to 4 MB."
 msgstr "The text of a file, up to 4 MB."
 
-#: src/features/jobs/labels.ts:474
+#: src/features/jobs/labels.ts:484
 msgid "The text of this job is by {name}. Started as it is, only you can merge it. As your own job it follows your merge rules."
 msgstr "The text of this job is by {name}. Started as it is, only you can merge it. As your own job it follows your merge rules."
 
@@ -22213,7 +22226,7 @@ msgstr "To"
 msgid "To decide: do we still support Node 18? Two pull requests depend on it."
 msgstr "To decide: do we still support Node 18? Two pull requests depend on it."
 
-#: src/features/jobs/labels.ts:558
+#: src/features/jobs/labels.ts:568
 msgid "To review"
 msgstr "To review"
 
@@ -22318,7 +22331,7 @@ msgid "Took"
 msgstr "Took"
 
 #. placeholder {0}: text ?? ''
-#: src/features/jobs/labels.ts:714
+#: src/features/jobs/labels.ts:724
 msgid "Took in {0}, so it is checked again"
 msgstr "Took in {0}, so it is checked again"
 
@@ -22353,11 +22366,11 @@ msgstr "Total cost"
 msgid "Totals"
 msgstr "Totals"
 
-#: src/features/jobs/labels.ts:280
+#: src/features/jobs/labels.ts:290
 msgid "touches payments ({file})"
 msgstr "touches payments ({file})"
 
-#: src/features/jobs/labels.ts:278
+#: src/features/jobs/labels.ts:288
 msgid "touches sign-in or access ({file})"
 msgstr "touches sign-in or access ({file})"
 
@@ -22618,10 +22631,10 @@ msgstr "Under More"
 
 #: src/features/agent-hub/utils.ts:120
 #: src/features/bots/components/board-row.tsx:263
-#: src/features/jobs/components/land-bar.tsx:166
+#: src/features/jobs/components/land-bar.tsx:181
 #: src/features/jobs/components/recipes-dialog.tsx:76
-#: src/features/jobs/landing.ts:372
-#: src/features/jobs/landing.ts:573
+#: src/features/jobs/landing.ts:375
+#: src/features/jobs/landing.ts:577
 #: src/features/jobs/utils.ts:57
 #: src/features/memory/components/memory-chat-line.tsx:40
 #: src/features/memory/components/recent-changes.tsx:143
@@ -22638,6 +22651,10 @@ msgstr "Under More"
 #: src/features/skills/utils.ts:63
 msgid "Undo"
 msgstr "Undo"
+
+#: src/features/jobs/components/land-bar.tsx:166
+msgid "Undo again"
+msgstr "Undo again"
 
 #: src/features/memory/components/memory-chat-line.tsx:30
 msgid "Undone"
@@ -22901,7 +22918,7 @@ msgstr "Usage limit reached."
 msgid "Usage limit reset, continuing"
 msgstr "Usage limit reset, continuing"
 
-#: src/features/jobs/labels.ts:429
+#: src/features/jobs/labels.ts:439
 msgid "Usage limit, goes on {when}"
 msgstr "Usage limit, goes on {when}"
 
@@ -23130,7 +23147,7 @@ msgstr "Waiting for your answer"
 msgid "waiting to start"
 msgstr "waiting to start"
 
-#: src/features/jobs/labels.ts:381
+#: src/features/jobs/labels.ts:391
 msgid "Waits for “{title}”, which works in the same folder"
 msgstr "Waits for “{title}”, which works in the same folder"
 
@@ -23148,11 +23165,11 @@ msgstr "Waits for a free slot"
 msgid "waits for the run before it"
 msgstr "waits for the run before it"
 
-#: src/features/jobs/labels.ts:384
+#: src/features/jobs/labels.ts:394
 msgid "Waits for the usage limit"
 msgstr "Waits for the usage limit"
 
-#: src/features/jobs/labels.ts:386
+#: src/features/jobs/labels.ts:396
 msgid "Waits for the usage limit, tries again {when}"
 msgstr "Waits for the usage limit, tries again {when}"
 
@@ -23165,7 +23182,7 @@ msgstr "Waits for your answer first"
 msgid "Waits for your approval"
 msgstr "Waits for your approval"
 
-#: src/features/jobs/labels.ts:436
+#: src/features/jobs/labels.ts:446
 msgid "Waits: {percent} % of the usage window is used, goes on {when}"
 msgstr "Waits: {percent} % of the usage window is used, goes on {when}"
 
@@ -23195,7 +23212,7 @@ msgstr "Wants to hand off work to “{title}”"
 msgid "Wants to hand off work to a new thread"
 msgstr "Wants to hand off work to a new thread"
 
-#: src/features/jobs/labels.ts:399
+#: src/features/jobs/labels.ts:409
 msgid "Wants you to confirm something"
 msgstr "Wants you to confirm something"
 
@@ -23217,19 +23234,19 @@ msgstr "Wave {number}"
 
 #: src/features/jobs/components/breakdown-dialog.tsx:289
 #: src/features/jobs/components/start-several-dialog.tsx:270
-#: src/features/jobs/labels.ts:552
+#: src/features/jobs/labels.ts:562
 msgid "Wave {wave}"
 msgstr "Wave {wave}"
 
-#: src/features/jobs/labels.ts:618
+#: src/features/jobs/labels.ts:628
 msgid "Wave {wave} also waits for “{title}”, which is still open and needs you."
 msgstr "Wave {wave} also waits for “{title}”, which is still open and needs you."
 
-#: src/features/jobs/labels.ts:612
+#: src/features/jobs/labels.ts:622
 msgid "Wave {wave} waits until you merge wave {before}."
 msgstr "Wave {wave} waits until you merge wave {before}."
 
-#: src/features/jobs/labels.ts:609
+#: src/features/jobs/labels.ts:619
 msgid "Wave {wave} waits until you merge what is not low risk."
 msgstr "Wave {wave} waits until you merge what is not low risk."
 
@@ -23336,7 +23353,7 @@ msgstr "Weekly security list"
 msgid "Weekly to-do roundup"
 msgstr "Weekly to-do roundup"
 
-#: src/features/jobs/labels.ts:686
+#: src/features/jobs/labels.ts:696
 msgid "Went on"
 msgstr "Went on"
 
@@ -23412,11 +23429,11 @@ msgstr "What its tools may ask Mood Code to do. Ask only for what you use."
 msgid "What other people ask a bot runs on this Mac only"
 msgstr "What other people ask a bot runs on this Mac only"
 
-#: src/features/jobs/labels.ts:593
+#: src/features/jobs/labels.ts:603
 msgid "What passes and is low risk is merged by itself. The rest waits for your review."
 msgstr "What passes and is low risk is merged by itself. The rest waits for your review."
 
-#: src/features/jobs/labels.ts:591
+#: src/features/jobs/labels.ts:601
 msgid "What passes its check and review goes onto a landing branch, which you merge once."
 msgstr "What passes its check and review goes onto a landing branch, which you merge once."
 
@@ -23538,7 +23555,7 @@ msgid "When a chat starts"
 msgstr "When a chat starts"
 
 #. placeholder {0}: landModeLabel(mode)
-#: src/features/jobs/components/land-bar.tsx:72
+#: src/features/jobs/components/land-bar.tsx:75
 msgid "When a job in {name} is finished: {0}"
 msgstr "When a job in {name} is finished: {0}"
 
@@ -24176,11 +24193,11 @@ msgstr "You answered:"
 msgid "You are on <0>{branch}</0>, the repository’s default branch. You can commit here, or move your changes to a new feature branch named after the commit message first."
 msgstr "You are on <0>{branch}</0>, the repository’s default branch. You can commit here, or move your changes to a new feature branch named after the commit message first."
 
-#: src/features/jobs/labels.ts:698
+#: src/features/jobs/labels.ts:708
 msgid "You asked for another plan"
 msgstr "You asked for another plan"
 
-#: src/features/jobs/labels.ts:698
+#: src/features/jobs/labels.ts:708
 msgid "You asked for another plan: {text}"
 msgstr "You asked for another plan: {text}"
 
@@ -24196,7 +24213,7 @@ msgstr "You can read this thread; sending waits until the computer is back."
 msgid "You can restore it from the Trash."
 msgstr "You can restore it from the Trash."
 
-#: src/features/jobs/labels.ts:310
+#: src/features/jobs/labels.ts:320
 msgid "You decided against merging it"
 msgstr "You decided against merging it"
 
@@ -24213,7 +24230,7 @@ msgstr "You have {currentVersion}."
 msgid "You said no."
 msgstr "You said no."
 
-#: src/features/jobs/labels.ts:696
+#: src/features/jobs/labels.ts:706
 msgid "You said yes to the plan"
 msgstr "You said yes to the plan"
 
@@ -24225,7 +24242,7 @@ msgstr "You said yes."
 msgid "You see everything in it before a bot is made."
 msgstr "You see everything in it before a bot is made."
 
-#: src/features/jobs/labels.ts:712
+#: src/features/jobs/labels.ts:722
 msgid "You took it as it is"
 msgstr "You took it as it is"
 

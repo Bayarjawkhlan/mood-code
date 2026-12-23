@@ -9,10 +9,13 @@ import { cn } from '@/lib/utils'
 import { ChevronDownIcon } from 'lucide-react'
 import { MERGE_SHOWN_MS } from '../constants'
 import { useJobDialogs } from '../dialogs'
-import { landModeLabel, landProblemLabel, whenLabel } from '../labels'
-import { cancelLandNight, jobsOnNight, landsAsIs, readyToLand, undoMerge } from '../landing'
+import { landModeLabel, landProblemLabel, undoCutOffLabel, whenLabel } from '../labels'
+import { cancelLandNight, jobsOnNight, landsAsIs, leaveMerged, readyToLand, undoMerge } from '../landing'
 import { useJobs } from '../store'
 import type { MergeRecord, Night } from '../types'
+
+const isShown = (record: MergeRecord | undefined, now: number): record is MergeRecord =>
+  record !== undefined && (record.cutOff !== null || now - record.at < MERGE_SHOWN_MS)
 
 // One line per project: how finished jobs get into it, and what waits to be merged there.
 export const LandBar = ({ now }: { now: number }) => {
@@ -29,7 +32,7 @@ export const LandBar = ({ now }: { now: number }) => {
     return (
       nights.some((night) => night.projectId === id && jobsOnNight(night, jobs).length > 0) ||
       readyToLand(id).length > 1 ||
-      (record !== undefined && now - record.at < MERGE_SHOWN_MS) ||
+      isShown(record, now) ||
       (modes[id] !== undefined && modes[id] !== 'ask' && withJobs.has(id))
     )
   }
@@ -96,9 +99,7 @@ const LandRow = ({ project, now }: { project: Project; now: number }) => {
         {open.map((night) => (
           <NightLine key={night.branch} night={night} count={jobsOnNight(night, jobs).length} />
         ))}
-        {record && now - record.at < MERGE_SHOWN_MS ? (
-          <LastMerge record={record} projectId={projectId} now={now} />
-        ) : null}
+        {isShown(record, now) ? <LastMerge record={record} projectId={projectId} now={now} /> : null}
       </span>
     </li>
   )
@@ -153,8 +154,20 @@ const NightLine = ({ night, count }: { night: Night; count: number }) => {
 }
 
 const LastMerge = ({ record, projectId, now }: { record: MergeRecord; projectId: string; now: number }) => {
-  const { target, at, jobs, isUndoing } = record
+  const { target, at, jobs, isUndoing, cutOff } = record
   const when = whenLabel(at, now)
+  if (cutOff)
+    return (
+      <span className='flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1'>
+        <span className='min-w-0 wrap-anywhere text-warn'>{undoCutOffLabel(cutOff, target)}</span>
+        <Button size='xs' onClick={() => void undoMerge(projectId)}>
+          <Trans>Undo again</Trans>
+        </Button>
+        <Button size='xs' variant='ghost' onClick={() => leaveMerged(projectId)}>
+          <Trans>Leave it</Trans>
+        </Button>
+      </span>
+    )
   return (
     <span className='flex items-center gap-2 text-muted-foreground'>
       <Plural

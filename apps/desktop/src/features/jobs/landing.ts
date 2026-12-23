@@ -10,7 +10,7 @@ import type { LandLook, LandRecovered } from '@/lib/ipc'
 import { worksForJob } from './asker'
 import { LAND_RETRY_MS, MAX_LAND_ROUNDS, MAX_MERGE_FIXES } from './constants'
 import { readChange } from './gatekeeper'
-import { landProblemLabel } from './labels'
+import { landProblemLabel, undoCutOffLabel } from './labels'
 import { canLand, isVouched, nextToLand, nightDate, nightNow, whyNotAlone } from './land'
 import type { LandRules, LaneWorld } from './land'
 import { tellOf } from './notices'
@@ -19,6 +19,7 @@ import { conflictPrompt } from './prompts'
 import { recipeOf } from './recipes'
 import { useJobs, withEvent } from './store'
 import type {
+  CutOff,
   Job,
   JobChange,
   JobLanding,
@@ -329,7 +330,9 @@ const recordMerge = (
     jobs: goesOn ? [...known.jobs, entry] : [entry],
     night: null,
     moved: [],
-    isUndoing: false
+    isUndoing: false,
+    // The undo that was asked for takes the whole row out.
+    cutOff: goesOn ? known.cutOff : null
   })
 }
 
@@ -561,7 +564,8 @@ const finishNight = async (night: Night, move: LandMove | null) => {
               ),
               night: { ...night, finish: null },
               moved,
-              isUndoing: false
+              isUndoing: false,
+              cutOff: null
             }
           }
   }))
@@ -686,10 +690,26 @@ const unmerge = (record: MergeRecord, projectId: string) => {
   for (const job of store().jobs) if (ids.has(job.id) && job.threadId !== null) settleThread(job.threadId, false)
 }
 
-export const undoMerge = async (projectId: string): Promise<void> => {
+const finishUndo = async (record: MergeRecord, projectId: string) => {
+  unmerge(record, projectId)
+  await saveFirst()
+  const { target } = record
+  toast(t`${target} is back where it was. The jobs wait in To review.`)
+}
+
+// The merge stays, and its Undo with it.
+export const leaveMerged = (projectId: string) => {
   const record = store().merges[projectId]
+  if (!record) return
+  store().setMerge(projectId, { ...record, cutOff: null })
+  void saveNo()
+}
+
+export const undoMerge = async (projectId: string): Promise<void> => {
+  const known = store().merges[projectId]
   const root = useWorkspace.getState().projects.find((project) => project.id === projectId)?.path
-  if (!record || root === undefined || lanes.has(projectId)) return
+  if (!known || root === undefined || lanes.has(projectId)) return
+  const record = { ...known, cutOff: null }
   lanes.set(projectId, null)
   const { target, from, commit, jobs } = record
   const failed = (why: string) => toast.error(t`The merge stays`, { description: why })
@@ -717,9 +737,7 @@ export const undoMerge = async (projectId: string): Promise<void> => {
     const undone = await ipc.jobLandUndo(root, target, from, commit, keep)
     switch (undone.kind) {
       case 'done':
-        unmerge(record, projectId)
-        await saveFirst()
-        toast(t`${target} is back where it was. The jobs wait in To review.`)
+        await finishUndo(record, projectId)
         return
       case 'pushed': {
         const { remote } = undone
@@ -758,11 +776,17 @@ const tellPutBack = (jobIds: ReadonlyArray<string>, found: LandRecovered) => {
   for (const id of jobIds) changeJob(id, (job) => withEvent(job, 'filesPutBack', Date.now(), names))
 }
 
-type CutOff = Extract<LandProblem, { kind: 'cutOff' }>
+const undoneBy = ({ projectId, move, isUndo }: LandTidy) => {
+  const record = store().merges[projectId]
+  return isUndo && record?.commit === move.from && record.from === move.commit ? record : undefined
+}
 
 // Only a merge that still waits for an answer says so; one that is off by now says nothing.
-const noteCutOff = ({ projectId, jobId, night }: LandTidy, patch: Omit<CutOff, 'kind'>) => {
-  const problem: CutOff = { kind: 'cutOff', ...patch }
+const noteCutOff = (tidy: LandTidy, cutOff: CutOff) => {
+  const { projectId, jobId, night } = tidy
+  const problem = { kind: 'cutOff' as const, ...cutOff }
+  const record = undoneBy(tidy)
+  if (record?.cutOff) store().setMerge(projectId, { ...record, cutOff })
   if (jobId !== null && findJob(jobId)?.landing?.problem?.kind === 'cutOff') setLanding(jobId, { problem })
   if (night !== null)
     changeNight(night, projectId, (current) =>
@@ -772,6 +796,11 @@ const noteCutOff = ({ projectId, jobId, night }: LandTidy, patch: Omit<CutOff, '
 
 const settleTidy = async (tidy: LandTidy) => {
   const { jobId, night: branch, move, projectId } = tidy
+  const record = undoneBy(tidy)
+  if (record) {
+    await finishUndo(record, projectId)
+    return
+  }
   const night = branch === null ? undefined : findNight({ branch, projectId })
   const job = jobId === null ? undefined : findJob(jobId)
   if (night) await finishNight(night, move)
@@ -784,7 +813,10 @@ const tidyUp = async (tidy: LandTidy, root: string) => {
     store().setTidies((tidies) => tidies.map((other) => (other === tidy ? { ...tidy, triedAt: Date.now() } : other)))
     noteCutOff(tidy, { obstacle, left: [] })
   }
-  const jobIds = jobId === null ? nightJobs({ branch: branch ?? '', projectId }).map((job) => job.id) : [jobId]
+  const jobIds =
+    jobId !== null
+      ? [jobId]
+      : (undoneBy(tidy)?.jobs ?? nightJobs({ branch: branch ?? '', projectId })).map((job) => job.id)
   try {
     const { checkout } = await ipc.jobLandLook(root, null, target, target, null)
     const agent = checkout === null ? undefined : agentIn(checkout)
@@ -802,7 +834,11 @@ const tidyUp = async (tidy: LandTidy, root: string) => {
     else {
       const left = found.kind === 'left' ? found.paths : []
       noteCutOff(tidy, { obstacle: null, left })
-      if (left.length > 0) toast.error(landProblemLabel({ kind: 'cutOff', obstacle: null, left }, target))
+      const cutOff = { obstacle: null, left }
+      if (left.length > 0)
+        toast.error(
+          tidy.isUndo ? undoCutOffLabel(cutOff, target) : landProblemLabel({ kind: 'cutOff', ...cutOff }, target)
+        )
     }
     store().setTidies((tidies) => tidies.filter((other) => other !== tidy))
     await saveFirst()
@@ -837,14 +873,10 @@ const dropLost = (jobs: ReadonlyArray<Job>, views: ReadonlyMap<string, JobView>)
 
 export const runLanes = (world: Pick<LaneWorld, 'now' | 'isPaused' | 'jobs' | 'views'>) => {
   dropLost(world.jobs, world.views)
-  const { merges, nights, tidies } = store()
+  const { nights, tidies } = store()
   const { projects } = useWorkspace.getState()
   for (const { id: projectId, path: root } of projects) {
     if (lanes.has(projectId)) continue
-    if (merges[projectId]?.isUndoing) {
-      void undoMerge(projectId)
-      continue
-    }
     const night = nights.find((other) => other.projectId === projectId && other.finish?.problem === null)
     const job = nextToLand(projectId, { ...world, rulesOf: landRulesOf })
     const tidy = tidies.find((other) => other.projectId === projectId)

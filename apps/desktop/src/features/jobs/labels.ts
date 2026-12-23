@@ -11,7 +11,7 @@ import type { SpentTotal } from './facts'
 import type { NotAlone } from './land'
 import type { Overlap } from './overlaps'
 import type { Stopper } from './several'
-import type { Job, JobEvent, JobGroup, JobReason, JobView, LandMode, LandProblem, NotCommitted } from './types'
+import type { CutOff, Job, JobEvent, JobGroup, JobReason, JobView, LandMode, LandProblem, NotCommitted } from './types'
 
 export const accessLabel = (access: Access) =>
   translate((ACCESS_OPTIONS.find(({ id }) => id === access) ?? ACCESS_OPTIONS[0]).label)
@@ -263,6 +263,16 @@ export const landProblemLabel = (problem: LandProblem, target: string): string =
       return t`Not merged: ${text}`
     }
   }
+}
+
+export const undoCutOffLabel = ({ obstacle, left }: CutOff, target: string) => {
+  if (obstacle !== null) {
+    const why = obstacleLabel(obstacle, target)
+    return t`Still merged into ${target}: Mood Code was closed halfway through the undo. Some files in your checkout may already be the old ones: ${why}`
+  }
+  if (left.length === 0) return t`Still merged into ${target}: Mood Code was closed before the undo was done`
+  const paths = left.slice(0, 5).join(', ')
+  return t`Still merged into ${target}: Mood Code was closed halfway through the undo. These files in your checkout were changed since or could not be put back, so they stay as they are: ${paths}`
 }
 
 const riskLabel = ({ rule, path, count }: JobRisk) => {
@@ -721,7 +731,7 @@ export const eventLabel = ({ kind, text }: JobEvent) => {
     case 'landUndone':
       return t`Its merge into ${text ?? ''} was undone`
     case 'filesPutBack':
-      return t`A merge was cut off. Put back in your checkout: ${text ?? ''}`
+      return t`Mood Code was closed halfway. Put back in your checkout: ${text ?? ''}`
     case 'stopped':
       return t`Stopped`
     case 'reopened':

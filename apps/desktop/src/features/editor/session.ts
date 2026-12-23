@@ -6,6 +6,7 @@ import { ipc } from '@/lib/ipc'
 import type { EditorDraft } from '@/lib/ipc'
 import { isRecord, numberOr, oneOf, parseList, stringOr } from '@/lib/parse'
 import { ideWindowKey } from '@/lib/window'
+import type { Bookmark } from './bookmark-places'
 import { draftOf, onEdit, onMove, onRename, openDrafts, positionOf, restoreDraft, restorePosition } from './buffers'
 import type { Draft, Position } from './buffers'
 import { LARGE_TEXT, MAX_CLOSED_TABS, MAX_EDITOR_GROUPS, MAX_RECENT_FILES } from './constants'
@@ -28,6 +29,7 @@ type Session = {
   encodings: Record<string, string>
   languages: Record<string, string>
   indents: Record<string, string>
+  bookmarks: Record<string, ReadonlyArray<Bookmark>>
 }
 
 const parseSide = (raw: unknown): DiffSide | null => {
@@ -108,6 +110,20 @@ const parseChoices = (raw: unknown): Record<string, string> =>
     ? Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
     : {}
 
+const parseBookmark = (raw: unknown): Bookmark | null => {
+  const line = isRecord(raw) ? numberOr(raw.line, 0) : 0
+  return isRecord(raw) && Number.isInteger(line) && line > 0 ? { line, text: stringOr(raw.text, '') } : null
+}
+
+const parseBookmarks = (raw: unknown): Session['bookmarks'] =>
+  isRecord(raw)
+    ? Object.fromEntries(
+        Object.entries(raw)
+          .map(([path, bookmarks]) => [path, parseList(bookmarks, parseBookmark)] as const)
+          .filter(([, bookmarks]) => bookmarks.length > 0)
+      )
+    : {}
+
 export const parseSession = (raw: unknown): Session => {
   const saved = isRecord(raw) ? raw : {}
   return {
@@ -119,12 +135,13 @@ export const parseSession = (raw: unknown): Session => {
     recent: parseList(saved.recent, (path) => stringOr(path, null)).slice(0, MAX_RECENT_FILES),
     encodings: parseChoices(saved.encodings),
     languages: parseChoices(saved.languages),
-    indents: parseChoices(saved.indents)
+    indents: parseChoices(saved.indents),
+    bookmarks: parseBookmarks(saved.bookmarks)
   }
 }
 
 const currentSession = (isOpen: boolean): Session => {
-  const { groups, focusedGroupId, closed, recent, encodings, languages, indents } = useEditor.getState()
+  const { groups, focusedGroupId, closed, recent, encodings, languages, indents, bookmarks } = useEditor.getState()
   return {
     key: ideWindowKey,
     isOpen,
@@ -146,7 +163,8 @@ const currentSession = (isOpen: boolean): Session => {
     recent,
     encodings,
     languages,
-    indents
+    indents,
+    bookmarks
   }
 }
 
@@ -336,8 +354,8 @@ export const restoreEditor = async () => {
     return { session: null, drafts: [] }
   })
   const saved = parseSession(session)
-  const { closed, recent, encodings, languages, indents } = saved
-  useEditor.setState({ closed, recent, encodings, languages, indents })
+  const { closed, recent, encodings, languages, indents, bookmarks } = saved
+  useEditor.setState({ closed, recent, encodings, languages, indents, bookmarks })
   const ids = saved.groups.map(() => newGroupId())
   const open = new Set(saved.groups.flatMap((group) => group.tabs.map((tab) => tab.id)))
   const focusedGroupId = ids[saved.focused] ?? ids[0]

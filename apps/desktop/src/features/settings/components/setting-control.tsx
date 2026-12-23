@@ -26,6 +26,7 @@ import {
   DIFF_FILES_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
   EDITOR_INDENT_OPTIONS,
+  EDITOR_WHITESPACE_OPTIONS,
   ENTER_WHILE_WORKING_OPTIONS,
   FAST_SCROLL_SPEED_OPTIONS,
   FONT_SIZES,
@@ -135,6 +136,21 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <OptionSelect field={field} options={IDE_SIDEBAR_SIDE_OPTIONS} id={id} describedBy={describedBy} />
     case 'editorIndent':
       return <OptionSelect field={field} options={EDITOR_INDENT_OPTIONS} id={id} describedBy={describedBy} />
+    case 'editorWhitespace':
+      return <OptionSelect field={field} options={EDITOR_WHITESPACE_OPTIONS} id={id} describedBy={describedBy} />
+    case 'editorRulers':
+      return (
+        <Input
+          id={id}
+          aria-describedby={describedBy}
+          value={settings.editorRulers}
+          onChange={(event) => settings.update({ editorRulers: event.target.value.replace(/[^\d\s,]/g, '') })}
+          placeholder={t`None`}
+          inputMode='numeric'
+          autoComplete='off'
+          className='w-32 font-mono tabular-nums md:text-[13px]'
+        />
+      )
     case 'autoSave':
       return <OptionSelect field={field} options={AUTO_SAVE_OPTIONS} id={id} describedBy={describedBy} />
     case 'sendWith':
@@ -215,6 +231,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <FontPicker kind='interface' id={id} describedBy={describedBy} />
     case 'userThemes':
     case 'pluginThemes':
+    case 'snippets':
     case 'hiddenTabs':
     case 'skippedUpdateVersion':
     case 'projectChecks':
@@ -382,6 +399,10 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'languageFeatures':
     case 'editorChangeMarks':
     case 'editorBlame':
+    case 'editorIndentGuides':
+    case 'editorBracketColors':
+    case 'editorLinkedTags':
+    case 'editorEmmet':
     case 'commitEditFirst':
     case 'commitAskDefaultBranch':
     case 'prDraft':
@@ -482,6 +503,7 @@ type OptionFieldName =
   | 'chatWidth'
   | 'ideSidebarSide'
   | 'editorIndent'
+  | 'editorWhitespace'
   | 'autoSave'
   | 'sendWith'
   | 'enterWhileWorking'

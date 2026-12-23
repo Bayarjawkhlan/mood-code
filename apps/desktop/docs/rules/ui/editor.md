@@ -43,7 +43,7 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
 - The bottom line (`editor-status-bar.tsx`) reads `useStatus` (`status.ts`), a store of its own because the cursor moves
   with every key. Encodings other than UTF-8 and UTF-16 open for reading only.
 - A text over `LARGE_TEXT` or with a line over `LONG_LINE` is in `useStatus().large`: no grammar, no language server, no
-  wrapping. Over 50 MB Rust sends only the first part, for reading.
+  wrapping, no marks, linked tags or Emmet. Over 50 MB Rust sends only the first part, for reading.
 - An Enter in a new input checks `isComposing` and key code 229: WebKit marks the Enter of an input method only by the
   code.
 - Formatting goes through `formatDocument` (`features/formatter/utils.ts`), which sends the formatter settings with
@@ -98,4 +98,5 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
   (`SERVERS` in its constants, narrowed by `languages`, so HTML and CSS files get different servers of one plugin).
   Settings a server needs come from Rust with its start and answer `workspace/configuration`. Hover, diagnostics,
   definition, completions and signature help (spec `desktop/0065`) are our own extensions; buffers report open, edit,
-  save and close there.
+  save and close there. Snippets of a server, of Emmet and of the user all go in through `insertSnippet` in
+  `features/snippets/session.ts`.

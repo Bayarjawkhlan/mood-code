@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { usePanelRef } from 'react-resizable-panels'
 import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
+import { BookmarkList } from '@/features/editor/components/bookmark-list'
 import { EditorPanel } from '@/features/editor/components/editor-panel'
 import { QuickOpen } from '@/features/editor/components/quick-open'
 import { QuitGuard } from '@/features/editor/components/quit-guard'
@@ -146,6 +147,7 @@ export const IdeWorkbench = () => {
       </ResizablePanelGroup>
       <ShortcutHandler />
       <QuickOpen />
+      <BookmarkList />
       <SaveChangesDialog />
       <QuitGuard />
       {rootPath === null ? null : (

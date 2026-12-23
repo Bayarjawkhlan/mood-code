@@ -8,6 +8,7 @@ import { OrchestrationSection } from '@/features/orchestration/components/orches
 import { DevicesSection } from '@/features/remote/components/devices-section'
 import { KeybindingsSection } from '@/features/shortcuts/components/keybindings-section'
 import { SimulatorsSection } from '@/features/simulators/components/simulators-section'
+import { SnippetsSection } from '@/features/snippets/components/snippets-section'
 import { SourceControlSection } from '@/features/source-control/components/source-control-section'
 import { ClearHistoryButton } from '@/features/terminal/components/clear-history-button'
 import { ThemePicker } from '@/features/themes/components/theme-picker'
@@ -67,6 +68,8 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
           <LanguageServerStatus />
         </SettingsCard>
       )
+    case 'snippets':
+      return <SnippetsSection />
     case 'sourceControl':
       return <SourceControlSection rows={section.rows} />
     case 'simulators':

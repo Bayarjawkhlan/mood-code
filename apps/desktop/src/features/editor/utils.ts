@@ -1,5 +1,5 @@
 import { startCompletion } from '@codemirror/autocomplete'
-import { copyLineDown, copyLineUp, moveLineDown, moveLineUp, selectParentSyntax } from '@codemirror/commands'
+import { copyLineDown, copyLineUp, moveLineDown, moveLineUp } from '@codemirror/commands'
 import { selectNextOccurrence, selectSelectionMatches } from '@codemirror/search'
 import type { EditorState } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
@@ -24,6 +24,7 @@ import { docIdOf, formatTab, saveTab } from './buffers'
 import { closeTarget } from './close-target'
 import { MAX_EDITOR_GROUPS } from './constants'
 import { findNext, findPrevious, openFind } from './find'
+import { expandSelection } from './selection-steps'
 import { useStatus } from './status'
 import type { StatusMenu } from './status'
 import { groupOf, newGroupId, useEditor } from './store'
@@ -41,7 +42,7 @@ ipc.homeDir().then(
 )
 
 // Relative to the deepest project that contains the file, else to the home folder.
-const displayPath = (path: string) => {
+export const displayPath = (path: string) => {
   const root = projectRootOf(path)
   if (root) return path.slice(root.length + 1)
   if (homeFolder && path.startsWith(`${homeFolder}/`)) return `~/${path.slice(homeFolder.length + 1)}`
@@ -301,11 +302,11 @@ const fileCommand = (
   }
 })
 
-const statusCommand = (menu: StatusMenu, title: MessageDescriptor): Command => ({
+const statusCommand = (menu: StatusMenu, title: MessageDescriptor, combo: string | null = null): Command => ({
   id: `editor.status.${menu}`,
   title,
   category: 'Editor',
-  defaultKeys: null,
+  defaultKeys: combo === null ? null : keys(combo),
   when: 'editor',
   run: ({ target }) => {
     // The bottom line shows the file around a Peek, never the one in it.
@@ -421,13 +422,13 @@ registerCommands([
       crumbs[crumbs.length - 1]?.focus()
     }
   },
-  statusCommand('cursor', msg`Go to line`),
+  statusCommand('cursor', msg`Go to line`, 'Ctrl+KeyG'),
   statusCommand('indent', msg`Change indentation`),
   statusCommand('lineEnding', msg`Change line endings`),
   statusCommand('encoding', msg`Change encoding`),
   statusCommand('language', msg`Change language`),
   selectionCommand('editor.showCompletions', msg`Show completions`, 'Ctrl+Space', startCompletion),
-  selectionCommand('editor.expandSelection', msg`Expand selection`, 'Meta+KeyI', selectParentSyntax),
+  selectionCommand('editor.expandSelection', msg`Expand selection`, 'Meta+KeyI', expandSelection),
   selectionCommand('editor.copyLineUp', msg`Copy line up`, 'Alt+Shift+ArrowUp', copyLineUp),
   selectionCommand('editor.copyLineDown', msg`Copy line down`, 'Alt+Shift+ArrowDown', copyLineDown),
   selectionCommand('editor.moveLineUp', msg`Move line up`, 'Alt+ArrowUp', moveLineUp),

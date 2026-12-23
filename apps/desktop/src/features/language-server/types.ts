@@ -119,6 +119,3 @@ export type SignatureHint = {
   index: number
   count: number
 }
-
-// A tab stop in a snippet's text; `seq` 0 is where the cursor ends.
-export type SnippetStop = { seq: number; from: number; to: number }

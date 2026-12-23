@@ -2,6 +2,7 @@ import type { MessageDescriptor } from '@lingui/core'
 import type { NotificationSound } from '@/features/notifications/types'
 import type { CardLinePref, RowLayout } from '@/features/sidebar/row-layout'
 import type { SidebarItemPref } from '@/features/sidebar/types'
+import type { UserSnippet } from '@/features/snippets/types'
 import type { UserTheme } from '@/features/themes/types'
 import type { SnoozePreset } from '@/features/workspace/types'
 import type { Access, AgentKind, CustomFormatter, FormatterTool, ScmProvider } from '@/lib/ipc'
@@ -17,6 +18,7 @@ import type {
   DIFF_FILES_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
   EDITOR_INDENT_OPTIONS,
+  EDITOR_WHITESPACE_OPTIONS,
   ENTER_WHILE_WORKING_OPTIONS,
   FAST_SCROLL_SPEED_OPTIONS,
   HTML_PAGE_OPTIONS,
@@ -183,6 +185,14 @@ export type Settings = {
   languageFeatures: boolean
   editorChangeMarks: boolean
   editorBlame: boolean
+  editorIndentGuides: boolean
+  editorBracketColors: boolean
+  editorWhitespace: (typeof EDITOR_WHITESPACE_OPTIONS)[number]['id']
+  // Columns separated by commas.
+  editorRulers: string
+  editorLinkedTags: boolean
+  editorEmmet: boolean
+  snippets: Array<UserSnippet>
   // `material` (built in) or an installed icon theme plugin's id.
   iconTheme: string
   // Order is priority: the first enabled one matching a file wins over the built-in formatter.
@@ -329,6 +339,7 @@ type SettingsSectionComponent =
   | 'archive'
   | 'memory'
   | 'editor'
+  | 'snippets'
   | 'sourceControl'
   | 'simulators'
   | 'permissions'

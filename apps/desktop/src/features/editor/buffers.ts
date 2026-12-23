@@ -29,6 +29,8 @@ import { projectRootOf } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import type { ExpectedFile, FileRead, GitFileVersions, MovedPath, TextFormat } from '@/lib/ipc'
 import { authorOf } from './authors'
+import { bookmarks, settleBookmarks } from './bookmarks'
+import { comfortFeatures } from './comfort'
 import { LARGE_TEXT, LONG_LINE } from './constants'
 import {
   diffTheme,
@@ -39,7 +41,7 @@ import {
   viewExtensions
 } from './extensions'
 import { convertIndent, detectIndent, isSameIndent, parseIndent, resolveIndent } from './indentation'
-import type { Indent } from './indentation'
+import type { FileIndent, Indent } from './indentation'
 import { lineChanges, mergeChanges } from './merge'
 import { isRulesFile, readRules, rulesOf, tidyRulesOf } from './rules'
 import { useStatus } from './status'
@@ -385,7 +387,11 @@ const refreshIndent = (docId: string) => {
   const before = useStatus.getState().indents[docId]
   if (before && isSameIndent(before, next)) return
   useStatus.getState().setIndent(docId, next)
-  const effects = indentCompartment.reconfigure(indentExtension(next))
+  showIndent(docId, next)
+}
+
+const showIndent = (docId: string, indent: FileIndent) => {
+  const effects = indentCompartment.reconfigure(indentExtension(indent))
   for (const slot of buffers.get(docId)?.slots.values() ?? [])
     if (!slot.view) slot.state = slot.state.update({ effects }).state
   for (const view of liveViews.get(docId) ?? []) view.dispatch({ effects })
@@ -403,8 +409,13 @@ export const convertToIndent = (docId: string) => {
 }
 
 useSettings.subscribe((state, previous) => {
-  if (state.editorIndent === previous.editorIndent) return
-  for (const docId of [...buffers.keys(), ...diffBuffers.keys()]) refreshIndent(docId)
+  const docIds = [...buffers.keys(), ...diffBuffers.keys()]
+  if (state.editorIndent !== previous.editorIndent) docIds.forEach(refreshIndent)
+  if (state.editorRulers === previous.editorRulers) return
+  for (const docId of docIds) {
+    const indent = useStatus.getState().indents[docId]
+    if (indent) showIndent(docId, indent)
+  }
 })
 
 const rereadRules = async () => {
@@ -850,6 +861,8 @@ const baseExtensions = (path: string, isReadOnly: boolean, fontSize: number, wra
   isLarge(path) ? [] : completionFeatures({ path, project: projectRootOf(path) ?? path, documents: openDocuments }),
   isLarge(path) ? [] : stickyScroll(path),
   isLarge(path) ? [] : gitInFile(path),
+  isLarge(path) ? [] : comfortFeatures(path),
+  bookmarks(path),
   isReadOnly || isReadOnlyPath(path) ? EditorState.readOnly.of(true) : [],
   comparison.of(comparisonWith(path))
 ]
@@ -909,6 +922,7 @@ export const loadBuffer = async (path: string, groupId: string, fontSize: number
     useStatus.getState().setLarge(path, cutFrom !== null || isLargeText(doc) ? { cutFrom } : undefined)
     useStatus.getState().setIndent(path, indentOf(path, path, doc))
   }
+  if (isNew) settleBookmarks(path, doc)
   const state = EditorState.create({
     doc,
     selection: source?.selection,

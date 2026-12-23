@@ -120,6 +120,9 @@ export const withKeys = (overrides: KeyOverrides, command: Command, combo: KeyBi
   return combo === command.defaultKeys ? rest : { ...rest, [command.id]: combo }
 }
 
+const standsDownIn = ({ unless }: Pick<Command, 'unless'>, context: FocusContext | 'always') =>
+  [unless ?? []].flat().some((item) => item === context)
+
 const startsWith = (binding: KeyBinding | null, typed: KeyBinding) =>
   binding !== null && (binding === typed || binding.startsWith(`${typed} `))
 
@@ -134,7 +137,8 @@ export const commandForKeys = (
 ) => {
   const matches = commands
     .filter(
-      (command) => startsWith(keysOf(command, overrides), typed) && !(command.unless && chain.includes(command.unless))
+      (command) =>
+        startsWith(keysOf(command, overrides), typed) && !chain.some((context) => standsDownIn(command, context))
     )
     .sort((a, b) => Number(isOverridden(b, overrides)) - Number(isOverridden(a, overrides)))
   for (const context of chain) {
@@ -148,7 +152,7 @@ const isThreadPart = (when: CommandWhen) => when === 'composer' || when === 'thr
 
 // Two contexts overlap when focus can be in both at once: `always` covers all, the composer sits in a thread.
 const overlaps = (a: Pick<Command, 'when' | 'unless'>, b: Pick<Command, 'when' | 'unless'>) => {
-  if (a.unless === b.when || b.unless === a.when) return false
+  if (standsDownIn(a, b.when) || standsDownIn(b, a.when)) return false
   return (
     a.when === b.when || a.when === 'always' || b.when === 'always' || (isThreadPart(a.when) && isThreadPart(b.when))
   )

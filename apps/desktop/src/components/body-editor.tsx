@@ -14,11 +14,13 @@ type BodyEditorProps = {
   initial: string
   label: string
   onChange: (text: string) => void
+  // The name of a CodeMirror language, or null for plain text.
+  language?: string | null
   // Read once, when the editor opens.
   extension?: Extension
 }
 
-export const BodyEditor = ({ ref, initial, label, onChange, extension }: BodyEditorProps) => {
+export const BodyEditor = ({ ref, initial, label, onChange, language = 'Markdown', extension }: BodyEditorProps) => {
   const fontSize = useSettings((state) => state.editorFontSize)
 
   const hostRef = useRef<HTMLDivElement>(null)
@@ -49,7 +51,6 @@ export const BodyEditor = ({ ref, initial, label, onChange, extension }: BodyEdi
   useEffect(() => {
     const host = hostRef.current
     if (!host) return
-    let isCurrent = true
     const view = new EditorView({
       parent: host,
       state: EditorState.create({
@@ -64,15 +65,23 @@ export const BodyEditor = ({ ref, initial, label, onChange, extension }: BodyEdi
       })
     })
     viewRef.current = view
-    void loadLanguage('note.md').then((language) => {
-      if (isCurrent && language) view.dispatch({ effects: languageCompartment.reconfigure(language) })
-    })
     return () => {
-      isCurrent = false
       viewRef.current = null
       view.destroy()
     }
   }, [label])
+
+  useEffect(() => {
+    let isCurrent = true
+    const show = async () => {
+      const support = language === null ? null : await loadLanguage('', language)
+      if (isCurrent) viewRef.current?.dispatch({ effects: languageCompartment.reconfigure(support ?? []) })
+    }
+    show().catch((error: unknown) => console.error('Could not load the language', error))
+    return () => {
+      isCurrent = false
+    }
+  }, [label, language])
 
   return <div ref={hostRef} className='min-h-0 flex-1 overflow-hidden [&_.cm-editor]:h-full' />
 }

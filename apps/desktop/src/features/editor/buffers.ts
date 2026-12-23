@@ -114,16 +114,16 @@ const renameListeners = new Set<RenameListener>()
 
 export const onRename = (listener: RenameListener) => void renameListeners.add(listener)
 
-type ChangeListener = (docId: string, changes: ChangeSet, doc: Text) => void
+type ChangeListener = (docId: string, changes: ChangeSet, after: Text, before: Text) => void
 
 const changeListeners = new Set<ChangeListener>()
 
 // Once per change of a file, however many views show it.
 export const onDocChange = (listener: ChangeListener) => void changeListeners.add(listener)
 
-const docChanged = (docId: string, changes: ChangeSet, doc: Text) => {
-  changeDocument(docId, changes, doc)
-  for (const listener of changeListeners) listener(docId, changes, doc)
+const docChanged = (docId: string, changes: ChangeSet, after: Text, before: Text) => {
+  changeDocument(docId, changes, after)
+  for (const listener of changeListeners) listener(docId, changes, after, before)
 }
 
 const parseListeners = new Set<(docId: string) => void>()
@@ -240,7 +240,7 @@ const noteCursor = (docId: string, view: EditorView) => {
     count: selection.ranges.length
   })
   // The cursor is about to go elsewhere in the file, so this is no place anyone went to.
-  if (pendingReveal?.path === docId || groupId.startsWith(PEEK_GROUP)) return
+  if (pendingReveal?.path === docId || groupId !== useEditor.getState().focusedGroupId) return
   const place = { path: docId, line: line.number, column: selection.main.head - line.from }
   for (const listener of cursorListeners) listener(place)
 }
@@ -282,6 +282,7 @@ const changeDoc = (docId: string, changes: ChangeSpec, isUndoable: boolean) => {
   if (live) {
     live.dispatch({ changes, annotations })
   } else if (buffer) {
+    const before = docOf(buffer)
     let applied: ChangeSet | null = null
     for (const slot of buffer.slots.values()) {
       const transaction = slot.state.update({ changes, annotations })
@@ -289,7 +290,7 @@ const changeDoc = (docId: string, changes: ChangeSpec, isUndoable: boolean) => {
       applied ??= transaction.changes
     }
     const doc = docOf(buffer)
-    if (applied && doc) docChanged(docId, applied, doc)
+    if (applied && doc && before) docChanged(docId, applied, doc, before)
   } else if (diffBuffer?.modified) {
     diffBuffer.modified = EditorState.create({ doc: diffBuffer.modified }).update({ changes }).state.doc
   }
@@ -799,7 +800,7 @@ const baseExtensions = (path: string, isReadOnly: boolean, fontSize: number, wra
     if (!source) return
     if (!isForwarded(update)) {
       for (const slot of slots) if (slot !== source) applyToSlot(slot, update.changes)
-      docChanged(path, update.changes, update.state.doc)
+      docChanged(path, update.changes, update.state.doc, update.startState.doc)
     }
     settleIfDecided(path, buffer, update.state.doc)
     refreshDirty(path)

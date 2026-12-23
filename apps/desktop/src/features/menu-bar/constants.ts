@@ -138,8 +138,8 @@ export const MENUS: ReadonlyArray<MenuDef> = [
     items: [
       ...GO_PAGES.map((page) => command(page.label, page.command)),
       SEPARATOR,
-      command(msg`Back`, 'view.back'),
-      command(msg`Forward`, 'view.forward'),
+      { kind: 'byFocus', title: msg`Back`, commands: ['editor.goBack', 'view.back'] },
+      { kind: 'byFocus', title: msg`Forward`, commands: ['editor.goForward', 'view.forward'] },
       SEPARATOR,
       command(msg`Go to File…`, 'editor.quickOpen'),
       command(msg`Go to Symbol in File…`, 'editor.goToSymbol'),

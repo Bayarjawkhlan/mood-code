@@ -1434,7 +1434,7 @@ msgid "{keys} already runs {name}."
 msgstr "{keys} already runs {name}."
 
 #: src/features/scripts/utils.ts:147
-#: src/features/shortcuts/utils.ts:266
+#: src/features/shortcuts/utils.ts:269
 msgid "{keys} is {action} on macOS. Pick another combination."
 msgstr "{keys} is {action} on macOS. Pick another combination."
 
@@ -1451,7 +1451,7 @@ msgid "{keys} overlaps {overlapped}, the shortcut for {name}. Replace it and tha
 msgstr "{keys} overlaps {overlapped}, the shortcut for {name}. Replace it and that command will have none."
 
 #: src/features/scripts/utils.ts:149
-#: src/features/shortcuts/utils.ts:269
+#: src/features/shortcuts/utils.ts:272
 msgid "{keys} would fire while you type. Add ⌘, ⌃ or ⌥."
 msgstr "{keys} would fire while you type. Add ⌘, ⌃ or ⌥."
 
@@ -6094,7 +6094,7 @@ msgstr "Choose folder…"
 msgid "Choose icon"
 msgstr "Choose icon"
 
-#: src/features/shortcuts/commands.ts:395
+#: src/features/shortcuts/commands.ts:397
 msgid "Choose model"
 msgstr "Choose model"
 
@@ -6331,7 +6331,7 @@ msgstr "Close saved tabs"
 msgid "Close search"
 msgstr "Close search"
 
-#: src/features/shortcuts/commands.ts:375
+#: src/features/shortcuts/commands.ts:377
 #: src/features/splits/components/split-header.tsx:119
 #: src/features/splits/components/split-header.tsx:122
 #: src/features/threads/components/thread-actions-menu.tsx:249
@@ -7675,8 +7675,8 @@ msgstr "Could not save the trigger"
 msgid "Could not save who can ask"
 msgstr "Could not save who can ask"
 
-#: src/features/editor/buffers.ts:611
-#: src/features/editor/buffers.ts:697
+#: src/features/editor/buffers.ts:612
+#: src/features/editor/buffers.ts:698
 msgid "Could not save: {reason}"
 msgstr "Could not save: {reason}"
 
@@ -9610,7 +9610,7 @@ msgstr "File is too large to open ({size} bytes)"
 msgid "File name"
 msgstr "File name"
 
-#: src/features/editor/components/quick-open.tsx:341
+#: src/features/editor/components/quick-open.tsx:343
 msgid "File name, :line, @symbol or #symbol in the project"
 msgstr "File name, :line, @symbol or #symbol in the project"
 
@@ -9619,7 +9619,7 @@ msgid "File types"
 msgstr "File types"
 
 #: src/features/agent-hub/components/configs-section.tsx:91
-#: src/features/editor/components/quick-open.tsx:296
+#: src/features/editor/components/quick-open.tsx:298
 #: src/features/menu-bar/constants.ts:116
 #: src/features/right-sidebar/constants.ts:9
 #: src/features/settings/value-text.ts:113
@@ -9692,7 +9692,7 @@ msgstr "files to include (e.g. src, *.ts)"
 msgid "Files to include and exclude"
 msgstr "Files to include and exclude"
 
-#: src/features/editor/components/quick-open.tsx:319
+#: src/features/editor/components/quick-open.tsx:321
 msgid "Files, lines and symbols of the project"
 msgstr "Files, lines and symbols of the project"
 
@@ -9790,7 +9790,7 @@ msgstr "Find in Folder…"
 msgid "Find in this thread"
 msgstr "Find in this thread"
 
-#: src/features/shortcuts/commands.ts:335
+#: src/features/shortcuts/commands.ts:337
 msgid "Find in thread"
 msgstr "Find in thread"
 
@@ -10595,9 +10595,17 @@ msgstr "Go ahead with the plan"
 msgid "Go back"
 msgstr "Go back"
 
-#: src/features/shortcuts/commands.ts:257
+#: src/features/navigation/places.ts:58
+msgid "Go back to the last place in the code"
+msgstr "Go back to the last place in the code"
+
+#: src/features/shortcuts/commands.ts:258
 msgid "Go forward"
 msgstr "Go forward"
+
+#: src/features/navigation/places.ts:66
+msgid "Go forward to the next place in the code"
+msgstr "Go forward to the next place in the code"
 
 #: src/features/jobs/actions.ts:41
 msgid "Go on"
@@ -10632,12 +10640,12 @@ msgstr "Go to definition"
 msgid "Go to Definition"
 msgstr "Go to Definition"
 
-#: src/features/editor/components/quick-open.tsx:318
+#: src/features/editor/components/quick-open.tsx:320
 #: src/features/editor/utils.ts:286
 msgid "Go to file"
 msgstr "Go to file"
 
-#: src/features/editor/components/quick-open.tsx:340
+#: src/features/editor/components/quick-open.tsx:342
 msgid "Go to file, line or symbol"
 msgstr "Go to file, line or symbol"
 
@@ -10658,11 +10666,11 @@ msgstr "Go to Jobs"
 msgid "Go to line"
 msgstr "Go to line"
 
-#: src/features/editor/components/quick-open.tsx:259
+#: src/features/editor/components/quick-open.tsx:261
 msgid "Go to line {line} in {name}"
 msgstr "Go to line {line} in {name}"
 
-#: src/features/editor/components/quick-open.tsx:259
+#: src/features/editor/components/quick-open.tsx:261
 msgid "Go to line {line}, column {column} in {name}"
 msgstr "Go to line {line}, column {column} in {name}"
 
@@ -10670,7 +10678,7 @@ msgstr "Go to line {line}, column {column} in {name}"
 msgid "Go to Memory"
 msgstr "Go to Memory"
 
-#: src/features/shortcuts/commands.ts:343
+#: src/features/shortcuts/commands.ts:345
 msgid "Go to my messages"
 msgstr "Go to my messages"
 
@@ -10678,7 +10686,7 @@ msgstr "Go to my messages"
 msgid "Go to next problem"
 msgstr "Go to next problem"
 
-#: src/features/shortcuts/commands.ts:359
+#: src/features/shortcuts/commands.ts:361
 msgid "Go to next prompt"
 msgstr "Go to next prompt"
 
@@ -10690,7 +10698,7 @@ msgstr "Go to Plugins"
 msgid "Go to previous problem"
 msgstr "Go to previous problem"
 
-#: src/features/shortcuts/commands.ts:351
+#: src/features/shortcuts/commands.ts:353
 msgid "Go to previous prompt"
 msgstr "Go to previous prompt"
 
@@ -11549,7 +11557,7 @@ msgid "In a shorter month it runs on the last day."
 msgstr "In a shorter month it runs on the last day."
 
 #: src/features/settings/constants.ts:493
-#: src/features/shortcuts/utils.ts:227
+#: src/features/shortcuts/utils.ts:230
 msgid "In a thread"
 msgstr "In a thread"
 
@@ -11598,15 +11606,15 @@ msgstr "In that project it would wait for itself, so nothing was saved."
 msgid "In the app"
 msgstr "In the app"
 
-#: src/features/shortcuts/utils.ts:221
+#: src/features/shortcuts/utils.ts:224
 msgid "In the editor"
 msgstr "In the editor"
 
-#: src/features/shortcuts/utils.ts:223
+#: src/features/shortcuts/utils.ts:226
 msgid "In the Files tree"
 msgstr "In the Files tree"
 
-#: src/features/shortcuts/utils.ts:225
+#: src/features/shortcuts/utils.ts:228
 msgid "In the message box"
 msgstr "In the message box"
 
@@ -11627,7 +11635,7 @@ msgstr "In the project’s own folder"
 msgid "In the sidebar"
 msgstr "In the sidebar"
 
-#: src/features/shortcuts/utils.ts:219
+#: src/features/shortcuts/utils.ts:222
 msgid "In the terminal"
 msgstr "In the terminal"
 
@@ -12714,7 +12722,7 @@ msgid "Keep local main up to date"
 msgstr "Keep local main up to date"
 
 #: src/features/agent-hub/components/hub-editor.tsx:153
-#: src/features/editor/buffers.ts:706
+#: src/features/editor/buffers.ts:707
 #: src/features/editor/components/disk-change-bar.tsx:97
 msgid "Keep mine"
 msgstr "Keep mine"
@@ -13381,7 +13389,7 @@ msgstr "Looking for tasks…"
 msgid "Looking for worktrees…"
 msgstr "Looking for worktrees…"
 
-#: src/features/editor/components/quick-open.tsx:103
+#: src/features/editor/components/quick-open.tsx:105
 msgid "Looking through the project…"
 msgstr "Looking through the project…"
 
@@ -13530,7 +13538,7 @@ msgstr "Mark as done"
 #: src/features/inbox/components/inbox-detail.tsx:126
 #: src/features/inbox/components/inbox-row.tsx:397
 #: src/features/inbox/components/inbox-row.tsx:400
-#: src/features/shortcuts/commands.ts:414
+#: src/features/shortcuts/commands.ts:416
 #: src/features/sidebar/components/rail-bots.tsx:462
 #: src/features/sidebar/components/thread-context-menu.tsx:155
 msgid "Mark as read"
@@ -13543,7 +13551,7 @@ msgstr "Mark as Read"
 #: src/features/bots/components/chat-line.tsx:127
 #: src/features/inbox/components/inbox-row.tsx:397
 #: src/features/inbox/components/inbox-row.tsx:400
-#: src/features/shortcuts/commands.ts:403
+#: src/features/shortcuts/commands.ts:405
 #: src/features/sidebar/components/rail-bots.tsx:462
 #: src/features/sidebar/components/thread-context-menu.tsx:155
 msgid "Mark as unread"
@@ -14718,7 +14726,7 @@ msgstr "New Terminal"
 
 #: src/features/new-thread/components/new-thread-dialog.tsx:115
 #: src/features/new-thread/components/new-thread-dialog.tsx:282
-#: src/features/shortcuts/commands.ts:298
+#: src/features/shortcuts/commands.ts:300
 #: src/features/sidebar/components/project-header.tsx:165
 #: src/features/sidebar/components/rail.tsx:59
 #: src/features/sidebar/components/rail.tsx:62
@@ -14755,7 +14763,7 @@ msgstr "New thread in the project folder"
 msgid "New thread in this worktree"
 msgstr "New thread in this worktree"
 
-#: src/features/shortcuts/commands.ts:307
+#: src/features/shortcuts/commands.ts:309
 #: src/features/sidebar/components/project-header.tsx:54
 msgid "New thread without a project"
 msgstr "New thread without a project"
@@ -15077,7 +15085,7 @@ msgstr "No file open"
 msgid "No file snapshot for this prompt"
 msgstr "No file snapshot for this prompt"
 
-#: src/features/editor/components/quick-open.tsx:284
+#: src/features/editor/components/quick-open.tsx:286
 msgid "No files found."
 msgstr "No files found."
 
@@ -15424,8 +15432,8 @@ msgstr "No speech was heard."
 msgid "No sub-threads"
 msgstr "No sub-threads"
 
-#: src/features/editor/components/quick-open.tsx:110
-#: src/features/editor/components/quick-open.tsx:215
+#: src/features/editor/components/quick-open.tsx:112
+#: src/features/editor/components/quick-open.tsx:217
 msgid "No symbols found."
 msgstr "No symbols found."
 
@@ -16468,8 +16476,8 @@ msgstr "Open {title}"
 msgid "Open a bot file"
 msgstr "Open a bot file"
 
-#: src/features/editor/components/quick-open.tsx:202
-#: src/features/editor/components/quick-open.tsx:239
+#: src/features/editor/components/quick-open.tsx:204
+#: src/features/editor/components/quick-open.tsx:241
 msgid "Open a file first"
 msgstr "Open a file first"
 
@@ -16477,8 +16485,8 @@ msgstr "Open a file first"
 msgid "Open a file from the file tree"
 msgstr "Open a file from the file tree"
 
-#: src/features/editor/components/quick-open.tsx:191
-#: src/features/editor/components/quick-open.tsx:271
+#: src/features/editor/components/quick-open.tsx:193
+#: src/features/editor/components/quick-open.tsx:273
 msgid "Open a project first"
 msgstr "Open a project first"
 
@@ -16700,7 +16708,7 @@ msgid "Open thread"
 msgstr "Open thread"
 
 #: src/features/shell/components/title-row.tsx:39
-#: src/features/shortcuts/commands.ts:367
+#: src/features/shortcuts/commands.ts:369
 msgid "Open thread in new split"
 msgstr "Open thread in new split"
 
@@ -18285,7 +18293,7 @@ msgstr "Recent activity"
 msgid "Recent changes"
 msgstr "Recent changes"
 
-#: src/features/editor/components/quick-open.tsx:294
+#: src/features/editor/components/quick-open.tsx:296
 msgid "Recently opened"
 msgstr "Recently opened"
 
@@ -18997,7 +19005,7 @@ msgstr "Reset to default"
 msgid "Reset to no shortcut"
 msgstr "Reset to no shortcut"
 
-#: src/features/shortcuts/commands.ts:290
+#: src/features/shortcuts/commands.ts:292
 msgid "Reset zoom"
 msgstr "Reset zoom"
 
@@ -20184,7 +20192,7 @@ msgstr "Send answer"
 msgid "send enter composer tools transcript cache timer countdown"
 msgstr "send enter composer tools transcript cache timer countdown"
 
-#: src/features/shortcuts/commands.ts:316
+#: src/features/shortcuts/commands.ts:318
 msgid "Send message"
 msgstr "Send message"
 
@@ -21523,7 +21531,7 @@ msgstr "Start now"
 msgid "Start now, asks first"
 msgstr "Start now, asks first"
 
-#: src/features/shortcuts/commands.ts:425
+#: src/features/shortcuts/commands.ts:427
 msgid "Start or stop dictation"
 msgstr "Start or stop dictation"
 
@@ -21778,7 +21786,7 @@ msgstr "Stop the agent first"
 msgid "Stop the agents first"
 msgstr "Stop the agents first"
 
-#: src/features/shortcuts/commands.ts:324
+#: src/features/shortcuts/commands.ts:326
 msgid "Stop the current turn"
 msgstr "Stop the current turn"
 
@@ -22169,7 +22177,7 @@ msgstr "Take out of the selection"
 msgid "Take spaces and tabs off the end of each line when you save. Markdown files keep them, and an .editorconfig comes first."
 msgstr "Take spaces and tabs off the end of each line when you save. Markdown files keep them, and an .editorconfig comes first."
 
-#: src/features/editor/buffers.ts:706
+#: src/features/editor/buffers.ts:707
 #: src/features/editor/components/disk-change-bar.tsx:94
 msgid "Take theirs"
 msgstr "Take theirs"
@@ -23177,7 +23185,7 @@ msgstr "The process ends with everything it started. Unsaved work in it is lost.
 msgid "The program and its arguments, one per item, without a shell. The program is a name on the PATH, or a file of the plugin as `{PLUGIN_WORD}/path`."
 msgstr "The program and its arguments, one per item, without a shell. The program is a name on the PATH, or a file of the plugin as `{PLUGIN_WORD}/path`."
 
-#: src/features/editor/components/quick-open.tsx:110
+#: src/features/editor/components/quick-open.tsx:112
 msgid "The project could not be read."
 msgstr "The project could not be read."
 
@@ -23624,7 +23632,7 @@ msgstr "This file is new, so discarding deletes it. This cannot be undone."
 msgid "This file is not UTF-8 or UTF-16 text"
 msgstr "This file is not UTF-8 or UTF-16 text"
 
-#: src/features/editor/buffers.ts:604
+#: src/features/editor/buffers.ts:605
 msgid "This file is open for reading only."
 msgstr "This file is open for reading only."
 
@@ -24391,7 +24399,7 @@ msgstr "Type"
 msgid "Type a command…"
 msgstr "Type a command…"
 
-#: src/features/editor/components/quick-open.tsx:246
+#: src/features/editor/components/quick-open.tsx:248
 msgid "Type a line, or a line and a column like 12:5"
 msgstr "Type a line, or a line and a column like 12:5"
 
@@ -24411,7 +24419,7 @@ msgstr "Type a reason to deny, or pick an option above"
 msgid "Type an answer"
 msgstr "Type an answer"
 
-#: src/features/editor/components/quick-open.tsx:123
+#: src/features/editor/components/quick-open.tsx:125
 msgid "Type more to see the rest."
 msgstr "Type more to see the rest."
 
@@ -26306,7 +26314,7 @@ msgstr "zig fmt from your Zig install, and ZLS for errors and hovers."
 msgid "Zoom"
 msgstr "Zoom"
 
-#: src/features/shortcuts/commands.ts:265
+#: src/features/shortcuts/commands.ts:267
 msgid "Zoom in"
 msgstr "Zoom in"
 
@@ -26314,11 +26322,11 @@ msgstr "Zoom in"
 msgid "Zoom In"
 msgstr "Zoom In"
 
-#: src/features/shortcuts/commands.ts:274
+#: src/features/shortcuts/commands.ts:276
 msgid "Zoom in (⌘+)"
 msgstr "Zoom in (⌘+)"
 
-#: src/features/shortcuts/commands.ts:282
+#: src/features/shortcuts/commands.ts:284
 msgid "Zoom out"
 msgstr "Zoom out"
 

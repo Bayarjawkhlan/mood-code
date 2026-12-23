@@ -250,6 +250,7 @@ registerCommands([
     category: 'View',
     defaultKeys: keys('Ctrl+Minus'),
     when: 'always',
+    unless: 'editor',
     run: () => window.history.back()
   },
   {
@@ -258,6 +259,7 @@ registerCommands([
     category: 'View',
     defaultKeys: keys('Ctrl+Shift+Minus'),
     when: 'always',
+    unless: 'editor',
     run: () => window.history.forward()
   },
   {

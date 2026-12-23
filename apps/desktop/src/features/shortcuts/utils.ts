@@ -147,8 +147,12 @@ export const commandForKeys = (
 const isThreadPart = (when: CommandWhen) => when === 'composer' || when === 'thread'
 
 // Two contexts overlap when focus can be in both at once: `always` covers all, the composer sits in a thread.
-const overlaps = (a: CommandWhen, b: CommandWhen) =>
-  a === b || a === 'always' || b === 'always' || (isThreadPart(a) && isThreadPart(b))
+const overlaps = (a: Pick<Command, 'when' | 'unless'>, b: Pick<Command, 'when' | 'unless'>) => {
+  if (a.unless === b.when || b.unless === a.when) return false
+  return (
+    a.when === b.when || a.when === 'always' || b.when === 'always' || (isThreadPart(a.when) && isThreadPart(b.when))
+  )
+}
 
 // Equal bindings clash, and so does a binding that is another's first step: the longer one could never be typed.
 const keysClash = (a: KeyBinding | null, b: KeyBinding | null) =>
@@ -160,10 +164,9 @@ export const findConflict = (
   commandId: string,
   binding: KeyBinding
 ) => {
-  const when = commands.find((command) => command.id === commandId)?.when ?? 'always'
+  const own = commands.find((command) => command.id === commandId) ?? { when: 'always' as const }
   return commands.find(
-    (command) =>
-      command.id !== commandId && keysClash(keysOf(command, overrides), binding) && overlaps(command.when, when)
+    (command) => command.id !== commandId && keysClash(keysOf(command, overrides), binding) && overlaps(command, own)
   )
 }
 
@@ -183,7 +186,7 @@ export const listConflicts = (commands: ReadonlyArray<Command>, overrides: KeyOv
           other !== entry &&
           (entry.binding === combo || other.binding === combo) &&
           keysClash(entry.binding, other.binding) &&
-          overlaps(entry.command.when, other.command.when)
+          overlaps(entry.command, other.command)
       )
     )
     return clashing.length > 1 ? [{ combo, commands: clashing.map((entry) => entry.command) }] : []

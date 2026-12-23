@@ -10,6 +10,8 @@ import { baseName, isInside, joinPath, relativeTo } from '@/features/files/paths
 import { parseGoTo, rankedFiles, rankedNames } from '@/features/navigation/go-to'
 import { useProjectSymbols } from '@/features/navigation/project-symbols'
 import type { ProjectSymbol } from '@/features/navigation/project-symbols'
+// Follows the cursor and registers Back and Forward; nothing else imports it.
+import '@/features/navigation/places'
 import { SymbolIcon } from '@/features/symbols/components/symbol-icon'
 import { useSymbols } from '@/features/symbols/store'
 import type { FlatSymbol } from '@/features/symbols/types'

@@ -23672,6 +23672,10 @@ msgstr "Das Höchste, was andere bekommen, sobald sie fragen können. Beaufsicht
 msgid "The most it runs with. Your own pushes, pull requests and releases get all of it, your comments only Supervised, and events from others at most {othersAccess}. Approvals go to Home and your Inbox."
 msgstr "Mehr Zugriff bekommt kein Lauf. Deine eigenen Pushes, Pull Requests und Releases bekommen ihn ganz, deine Kommentare nur Beaufsichtigt und Ereignisse von anderen höchstens {othersAccess}. Genehmigungen erscheinen in Home und in deinem Eingang."
 
+#: src/features/files/import-moves.ts:164
+msgid "The move did not work, so its imports were changed back."
+msgstr "Das Verschieben hat nicht geklappt, deshalb wurden die Importe wieder zurückgesetzt."
+
 #: src/features/user-plugins/reference.ts:281
 msgid "The name people see, up to 60 characters."
 msgstr "Der Name, den man sieht, bis zu 60 Zeichen."

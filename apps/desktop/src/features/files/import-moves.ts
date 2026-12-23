@@ -156,9 +156,16 @@ export const moveWithImports = async (moves: ReadonlyArray<FileMove>): Promise<'
       if (answer !== 'update') return answer === 'leave' ? 'plain' : 'cancelled'
     }
     const done = await writeChanges(root, labelOf(root, moves), prepared, {})
+    if (done.moved.length < moves.length) {
+      // Nothing was changed, and the plain move says best why it cannot be made.
+      if (done.undoIds.length === 0) return 'plain'
+      // Moved outside this change, its Undo would bring back the imports without the move.
+      await undoReplacements(root, done.undoIds)
+      throw new Error(t`The move did not work, so its imports were changed back.`)
+    }
     tellDone(root, done.files, done.undoIds)
     tellLeft([...skipped, ...done.left.map((file) => file.path)], done.left.length > 0)
-    return done.moved.length > 0 ? 'moved' : 'plain'
+    return 'moved'
   } finally {
     isMoving = false
   }

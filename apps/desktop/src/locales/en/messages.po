@@ -23672,6 +23672,10 @@ msgstr "The most anyone else gets once others can ask. Supervised asks you befor
 msgid "The most it runs with. Your own pushes, pull requests and releases get all of it, your comments only Supervised, and events from others at most {othersAccess}. Approvals go to Home and your Inbox."
 msgstr "The most it runs with. Your own pushes, pull requests and releases get all of it, your comments only Supervised, and events from others at most {othersAccess}. Approvals go to Home and your Inbox."
 
+#: src/features/files/import-moves.ts:164
+msgid "The move did not work, so its imports were changed back."
+msgstr "The move did not work, so its imports were changed back."
+
 #: src/features/user-plugins/reference.ts:281
 msgid "The name people see, up to 60 characters."
 msgstr "The name people see, up to 60 characters."

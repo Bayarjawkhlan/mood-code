@@ -217,4 +217,19 @@ describe('moving a file with its imports', () => {
     expect(await moveWithImports([MOVE])).toBe('plain')
     expect(textsOf(toast.warning)).toEqual(['The imports in gen.ts were left alone.'])
   })
+
+  it('takes the imports back when the move itself fails', async () => {
+    report = { moved: [], left: [{ path: MOVE.from, reason: { type: 'failed', message: 'disk full' } }] }
+    answers = [Promise.resolve(editsOf(APP))]
+    await expect(moveWithImports([MOVE])).rejects.toThrow('changed back')
+    expect(undo).toHaveBeenCalledWith(ROOT, ['e1'])
+    expect(toast.success).not.toHaveBeenCalled()
+  })
+
+  it('leaves the move to the plain way when nothing was changed', async () => {
+    report = { id: null, written: [], moved: [], left: [{ path: MOVE.from, reason: { type: 'exists' } }] }
+    answers = [Promise.resolve(editsOf(APP))]
+    expect(await moveWithImports([MOVE])).toBe('plain')
+    expect(undo).not.toHaveBeenCalled()
+  })
 })

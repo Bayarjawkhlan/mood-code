@@ -1,7 +1,16 @@
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 
-export const COMMAND_CATEGORIES = ['General', 'View', 'Thread', 'Editor', 'Files', 'Terminal', 'Scripts'] as const
+export const COMMAND_CATEGORIES = [
+  'General',
+  'View',
+  'Thread',
+  'Editor',
+  'Files',
+  'Terminal',
+  'Scripts',
+  'Plugins'
+] as const
 
 export const CATEGORY_LABELS: Record<(typeof COMMAND_CATEGORIES)[number], MessageDescriptor> = {
   General: msg`General`,
@@ -10,7 +19,8 @@ export const CATEGORY_LABELS: Record<(typeof COMMAND_CATEGORIES)[number], Messag
   Editor: msg`Editor`,
   Files: msg`Files`,
   Terminal: msg`Terminal`,
-  Scripts: msg`Scripts`
+  Scripts: msg`Scripts`,
+  Plugins: msg`Plugins`
 }
 
 export const THREAD_JUMP_COUNT = 9

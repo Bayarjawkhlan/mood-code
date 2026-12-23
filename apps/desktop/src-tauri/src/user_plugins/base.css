@@ -1,0 +1,78 @@
+:where(*, *::before, *::after) {
+  box-sizing: border-box;
+}
+:where(html) {
+  background: var(--background);
+  color: var(--foreground);
+  font: 13px/1.5 var(--font-sans, system-ui, sans-serif);
+  -webkit-font-smoothing: antialiased;
+}
+:where(body) {
+  margin: 0;
+  padding: 12px;
+}
+:where(h1, h2, h3) {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+}
+:where(p, ul, ol) {
+  margin: 0 0 8px;
+}
+:where(small) {
+  color: var(--muted-foreground);
+}
+:where(a) {
+  color: inherit;
+  text-underline-offset: 2px;
+}
+:where(code, pre) {
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 12px;
+}
+:where(hr) {
+  margin: 12px 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+:where(button, input, select, textarea) {
+  font: inherit;
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+:where(button) {
+  padding: 3px 10px;
+  background: transparent;
+}
+:where(button:hover) {
+  background: var(--accent);
+}
+:where(button[type='submit'], button.primary) {
+  border-color: var(--foreground);
+  background: var(--foreground);
+  color: var(--background);
+}
+:where(button:disabled) {
+  opacity: 0.5;
+}
+:where(input, select, textarea) {
+  padding: 4px 8px;
+  background: var(--input-background, transparent);
+}
+:where(input::placeholder, textarea::placeholder) {
+  color: var(--muted-foreground);
+}
+:where(:focus-visible) {
+  outline: 2px solid var(--ring);
+  outline-offset: 1px;
+}
+:where(table) {
+  width: 100%;
+  border-collapse: collapse;
+}
+:where(th, td) {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+}

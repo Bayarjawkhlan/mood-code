@@ -55,6 +55,8 @@ import {
   watchLimitResumes
 } from '@/features/threads/utils'
 import { watchUpdates } from '@/features/updates/utils'
+import { UserPluginDialogs } from '@/features/user-plugins/components/user-plugin-dialogs'
+import { watchUserPlugins } from '@/features/user-plugins/utils'
 import { watchVoiceDownload } from '@/features/voice/utils'
 import { lookUpMissingProjectIcons, useActiveLocation } from '@/features/workspace/utils'
 import { WorktreeDialogs } from '@/features/worktrees/components/worktree-dialogs'
@@ -128,6 +130,8 @@ function Page() {
   useEffect(() => watchPullRequests(), [])
 
   useEffect(() => watchMemory(), [])
+
+  useEffect(() => watchUserPlugins(), [])
 
   useEffect(() => watchBots(), [])
   useEffect(() => watchTriggers(), [])
@@ -298,6 +302,7 @@ function Page() {
       <SimulatorPicker />
       <WorktreeDialogs />
       <PluginDialogs />
+      <UserPluginDialogs />
       <BotDialogs />
       <FindSessionsDialog />
       <SplitThreadPicker />

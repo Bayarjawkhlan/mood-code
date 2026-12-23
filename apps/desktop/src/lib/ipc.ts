@@ -996,6 +996,7 @@ export type FormatterConfig = {
 export type FormatterRoute =
   | { source: 'project'; name: string }
   | { source: 'custom'; name: string }
+  | { source: 'plugin'; name: string; plugin: string }
   | { source: 'builtin'; tool: FormatterTool }
   | { source: 'none' }
 // `format_text` rejects with this object instead of a plain string.
@@ -1071,6 +1072,107 @@ export type IconThemeMap = {
   languageIds: Record<string, string>
   icons: Record<string, string>
 }
+
+export type PluginProblem = { path: string; message: string }
+export type PluginPermission =
+  | 'workspace:read'
+  | 'workspace:write'
+  | 'git:read'
+  | 'threads:read'
+  | 'composer:write'
+  | 'notifications'
+type PluginProgram = { id: string; command: Array<string>; allowArgs: boolean; allowStdin: boolean }
+export type PluginTool = { id: string; title: string; icon: string; entry: string }
+export type PluginThemeItem = { id: string; title: string; kind: 'dark' | 'light'; path: string }
+export type PluginFileItem = { id: string; title: string; path: string }
+type PluginFormatter = { id: string; title: string; fileTypes: Array<string>; command: Array<string> }
+type PluginLanguageServer = PluginFormatter & { languageId: string; install: string | null }
+type PluginCommandAction =
+  | { type: 'openTool'; tool: string }
+  | { type: 'insertPrompt'; prompt: string }
+  | { type: 'runProgram'; program: string }
+  | { type: 'openUrl'; url: string }
+export type PluginCommand = { id: string; title: string; action: PluginCommandAction }
+export type PluginStatusItem = { id: string; text: string; tool: string | null }
+export type PluginContributes = {
+  tools: Array<PluginTool>
+  themes: Array<PluginThemeItem>
+  iconThemes: Array<PluginFileItem>
+  formatters: Array<PluginFormatter>
+  languageServers: Array<PluginLanguageServer>
+  commands: Array<PluginCommand>
+  // `key` is already in the app's own form ("Shift+Meta+KeyT").
+  keybindings: Array<{ command: string; key: string }>
+  statusItems: Array<PluginStatusItem>
+  prompts: Array<PluginFileItem>
+}
+export type PluginManifest = {
+  id: string
+  name: string
+  version: string
+  description: string
+  author: { name: string; url: string | null } | null
+  homepage: string | null
+  icon: string | null
+  permissions: Array<PluginPermission>
+  network: Array<string>
+  programs: Array<PluginProgram>
+  contributes: PluginContributes
+}
+export type UserPluginSource =
+  | { type: 'folder'; path: string }
+  | { type: 'git'; url: string; reference: string | null; label: string; commit: string; hash: string }
+export type PluginCommandLine = {
+  kind: 'programs' | 'formatters' | 'languageServers'
+  id: string
+  title: string | null
+  line: string
+  allowArgs: boolean
+  allowStdin: boolean
+  // An interpreter or shell the plugin can feed.
+  runsAnyCode: boolean
+  isNew: boolean
+}
+// `review` holds a plugin back until the user approves what changed; `broken` has `problems`.
+export type UserPlugin = {
+  id: string
+  name: string
+  source: UserPluginSource
+  enabled: boolean
+  health: 'ready' | 'review' | 'broken'
+  problems: Array<PluginProblem>
+  manifest: PluginManifest | null
+  commands: Array<PluginCommandLine>
+  dir: string
+  // Changes with every edit or update of the plugin's files.
+  revision: string
+  // Tools that never answered before the app last ended.
+  stuckTools: Array<string>
+}
+export type PluginReview = {
+  token: string
+  isKnown: boolean
+  source: UserPluginSource
+  manifest: PluginManifest
+  commands: Array<PluginCommandLine>
+  newPermissions: Array<string>
+  newHosts: Array<string>
+  // Set for a new version of an installed plugin.
+  update: { label: string; changedFiles: number } | null
+}
+export type PluginTemplate = 'tool' | 'theme' | 'iconTheme' | 'formatter' | 'languageServer' | 'commands'
+export type PluginRun = { code: number | null; stdout: string; stderr: string }
+// What Rust allowed a tool to do; everything but `value` is carried out by the page.
+export type PluginHostReply =
+  | { type: 'value'; json: string }
+  | { type: 'context' }
+  | { type: 'threads' }
+  | { type: 'openFile'; path: string; line: number | null }
+  | { type: 'openTool'; tool: string }
+  | { type: 'openUrl'; url: string; host: string }
+  | { type: 'setStatus'; item: string; text: string }
+  | { type: 'insertText'; text: string }
+  | { type: 'notify'; title: string; body: string }
 
 type LspTypescriptInfo = { version: string; source: 'project' | 'bundled'; tsserverPath: string; nodePath: string }
 export type LspServerInfo = {
@@ -1831,7 +1933,35 @@ export const ipc = {
   pluginsLanguages: (roots: Array<string>) => invoke<Array<LanguageCount>>('plugins_languages', { roots }),
   iconThemeLoad: (theme: string, scheme: 'dark' | 'light') =>
     invoke<IconThemeMap>('icon_theme_load', { theme, scheme }),
-  // `server` is `plugin/tool`, for example `go/gopls`.
+  userPluginsList: () => invoke<Array<UserPlugin>>('user_plugins_list'),
+  userPluginInspectFolder: (path: string) => invoke<PluginReview>('user_plugin_inspect_folder', { path }),
+  userPluginInspectGit: (link: string) => invoke<PluginReview>('user_plugin_inspect_git', { link }),
+  userPluginReview: (id: string) => invoke<PluginReview>('user_plugin_review', { id }),
+  userPluginApprove: (token: string) => invoke<string>('user_plugin_approve', { token }),
+  userPluginDiscard: (token: string) => invoke<void>('user_plugin_discard', { token }),
+  userPluginSetEnabled: (id: string, enabled: boolean) => invoke<void>('user_plugin_set_enabled', { id, enabled }),
+  // Null when the plugin is at its newest version.
+  userPluginCheckUpdate: (id: string) =>
+    invoke<{ label: string; commit: string } | null>('user_plugin_check_update', { id }),
+  // Null when the update is installed; a review when the new version asks for more.
+  userPluginUpdate: (id: string) => invoke<PluginReview | null>('user_plugin_update', { id }),
+  userPluginReload: (id: string) => invoke<void>('user_plugin_reload', { id }),
+  userPluginRemove: (id: string) => invoke<void>('user_plugin_remove', { id }),
+  userPluginCheck: (id: string) => invoke<Array<PluginProblem>>('user_plugin_check', { id }),
+  userPluginToolLoading: (id: string, tool: string, isLoading: boolean) =>
+    invoke<void>('user_plugin_tool_loading', { id, tool, isLoading }),
+  userPluginTheme: (id: string, theme: string) => invoke<Record<string, string>>('user_plugin_theme', { id, theme }),
+  userPluginIconTheme: (id: string, theme: string, scheme: 'dark' | 'light') =>
+    invoke<IconThemeMap>('user_plugin_icon_theme', { id, theme, scheme }),
+  userPluginPrompt: (id: string, prompt: string) => invoke<string>('user_plugin_prompt', { id, prompt }),
+  userPluginRun: (id: string, command: string, root: string | null) =>
+    invoke<PluginRun>('user_plugin_run', { id, command, root }),
+  userPluginCreate: (kind: PluginTemplate, name: string, parent: string) =>
+    invoke<{ id: string; path: string }>('user_plugin_create', { kind, name, parent }),
+  pluginHostCall: (plugin: string, call: string, args: string, root: string | null) =>
+    invoke<PluginHostReply>('plugin_host_call', { plugin, call, args, root }),
+  onUserPluginsChanged: (handler: () => void) => listen('user-plugins-changed', () => handler()),
+  // `server` is `plugin/tool`, for example `go/gopls`; `user:plugin/server` for one of the user's own plugins.
   lspStart: (root: string, file: string, server: string, onEvent: (event: LspEvent) => void) => {
     const channel = new Channel<LspEvent>()
     channel.onmessage = onEvent

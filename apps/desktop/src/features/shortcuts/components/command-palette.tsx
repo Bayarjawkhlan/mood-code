@@ -7,7 +7,7 @@ import { searchText, useTranslate } from '@/lib/i18n'
 import { CATEGORY_LABELS } from '../constants'
 import { useShortcuts } from '../store'
 import type { Command as AppCommand } from '../types'
-import { contextLabel, groupByCategory, keysOf } from '../utils'
+import { contextLabel, keysOf, paletteGroups } from '../utils'
 import { ComboKeys } from './combo-keys'
 
 export const CommandPalette = () => {
@@ -35,7 +35,7 @@ export const CommandPalette = () => {
     setTimeout(() => command.run({ target: document.activeElement, navigate }), 0)
   }
 
-  const groups = groupByCategory(Object.values(commands))
+  const groups = paletteGroups(Object.values(commands))
   return (
     <Dialog open={isOpen} onOpenChange={setOpen}>
       <DialogContent
@@ -58,7 +58,7 @@ export const CommandPalette = () => {
               <Trans>No command matches.</Trans>
             </CommandEmpty>
             {groups.map((group) => (
-              <CommandGroup key={group.category} heading={translate(CATEGORY_LABELS[group.category])}>
+              <CommandGroup key={group.key} heading={translate(group.heading)}>
                 {group.commands.map((command) => {
                   const combo = keysOf(command, overrides)
                   const context = contextLabel(command.when)
@@ -66,7 +66,11 @@ export const CommandPalette = () => {
                     <CommandItem
                       key={command.id}
                       value={command.id}
-                      keywords={[searchText(command.title), searchText(CATEGORY_LABELS[command.category])]}
+                      keywords={[
+                        searchText(command.title),
+                        searchText(CATEGORY_LABELS[command.category]),
+                        command.source ?? ''
+                      ]}
                       onSelect={() => handleSelect(command)}
                     >
                       <span className='truncate'>{translate(command.title)}</span>

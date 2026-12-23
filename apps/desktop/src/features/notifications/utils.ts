@@ -1,11 +1,12 @@
 import { t } from '@lingui/core/macro'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { isPermissionGranted, onAction, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
+import { toast } from 'sonner'
 import { useSettings } from '@/features/settings/store'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import { ipc } from '@/lib/ipc'
 import { MAX_SOUND_VOLUME } from './constants'
-import { shouldNotify, threadsNeedingInput } from './rules'
+import { pluginNoticeTitle, shouldNotify, threadsNeedingInput } from './rules'
 import type { NotificationSound, NotifyEvent, NotifyTarget } from './types'
 
 let notificationPermission: Promise<boolean> | null = null
@@ -48,6 +49,12 @@ export const notify = async ({ event, title, body, target, isTargetShown }: Noti
     playNotificationSound(settings.notifySound, settings.notifySoundVolume)
   }
   return isFocused
+}
+
+export const notifyFromPlugin = async (pluginName: string, title: string, body: string) => {
+  const shown = pluginNoticeTitle(pluginName, title)
+  if (await isWindowFocused()) toast(shown, { description: body })
+  else if (await canNotify()) sendNotification({ title: shown, body })
 }
 
 // Skips every rule, so the user hears and sees exactly what a real event sends.

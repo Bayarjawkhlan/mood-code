@@ -194,7 +194,8 @@ const trackScheme = ViewPlugin.define((view) => {
 export const colorScheme = (): Extension => [schemeCompartment.of(darkTheme()), trackScheme]
 
 useSettings.subscribe((state, previous) => {
-  if (state.theme !== previous.theme || state.userThemes !== previous.userThemes) schemedViews.forEach(syncScheme)
+  const hasNewThemes = state.userThemes !== previous.userThemes || state.pluginThemes !== previous.pluginThemes
+  if (state.theme !== previous.theme || hasNewThemes) schemedViews.forEach(syncScheme)
   if (state.codeFontFamily !== previous.codeFontFamily) {
     // A font set through a CSS variable resizes no element CodeMirror observes, so its cached glyph widths go stale.
     const measure = () => schemedViews.forEach((view) => view.requestMeasure())

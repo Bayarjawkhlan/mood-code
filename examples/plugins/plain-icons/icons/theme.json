@@ -1,0 +1,13 @@
+{
+  "iconDefinitions": {
+    "file": { "iconPath": "./file.svg" },
+    "text": { "iconPath": "./text.svg" },
+    "folder": { "iconPath": "./folder.svg" },
+    "folder-open": { "iconPath": "./folder-open.svg" }
+  },
+  "file": "file",
+  "folder": "folder",
+  "folderExpanded": "folder-open",
+  "fileExtensions": { "md": "text", "txt": "text" },
+  "fileNames": { "license": "text" }
+}

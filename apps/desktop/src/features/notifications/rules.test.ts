@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { migrateNotificationMode, shouldNotify, threadsNeedingInput, turnEndEvent } from './rules'
+import { migrateNotificationMode, pluginNoticeTitle, shouldNotify, threadsNeedingInput, turnEndEvent } from './rules'
 import type { NotifyRules } from './types'
 
 const DEFAULTS: NotifyRules = {
@@ -86,4 +86,10 @@ describe('threadsNeedingInput', () => {
     expect(threadsNeedingInput({ a: [1], b: [] }, { a: [2], c: [3] })).toBe(2)
     expect(threadsNeedingInput({}, {})).toBe(0)
   })
+})
+
+it('leads a notice of a plugin with the name of the plugin', () => {
+  expect(pluginNoticeTitle('Todo list', 'Mood Code needs your password')).toBe(
+    'Todo list: Mood Code needs your password'
+  )
 })

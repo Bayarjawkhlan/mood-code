@@ -105,6 +105,7 @@ export const formatDocument = async (root: string, path: string, text: string): 
         return await ipc.formatText(root, path, text, config)
       case 'project':
       case 'custom':
+      case 'plugin':
         return await ipc.formatText(root, path, text, config)
     }
   } catch (error) {

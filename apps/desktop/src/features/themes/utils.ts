@@ -26,6 +26,7 @@ type Json = Record<string, unknown>
 const isRecord = (value: unknown): value is Json => typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const USER_THEME_ID = /^user-[a-z0-9-]{1,40}$/
+const PLUGIN_THEME_ID = /^plugin-[a-z0-9-]{1,140}$/
 
 const cleanLabel = (value: unknown, fallback: string) => {
   const label = typeof value === 'string' ? sliceWhole(value.trim(), MAX_THEME_LABEL) : ''
@@ -42,8 +43,8 @@ const cleanTokens = (raw: unknown): Record<string, string> => {
   )
 }
 
-const parseUserTheme = (raw: unknown): UserTheme | null => {
-  if (!isRecord(raw) || typeof raw.id !== 'string' || !USER_THEME_ID.test(raw.id)) return null
+const parseTheme = (raw: unknown, idPattern: RegExp): UserTheme | null => {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || !idPattern.test(raw.id)) return null
   const scheme = raw.scheme === 'light' || raw.scheme === 'dark' ? raw.scheme : null
   const tokens = cleanTokens(raw.tokens)
   if (!scheme || !tokens['--background']) return null
@@ -57,11 +58,20 @@ const parseUserTheme = (raw: unknown): UserTheme | null => {
   }
 }
 
-export const parseUserThemes = (raw: unknown): Array<UserTheme> => {
+const parseThemes = (raw: unknown, idPattern: RegExp): Array<UserTheme> => {
   if (!Array.isArray(raw)) return []
-  const themes = raw.map(parseUserTheme).filter((theme): theme is UserTheme => theme !== null)
+  const themes = raw.map((theme) => parseTheme(theme, idPattern)).filter((theme): theme is UserTheme => theme !== null)
   return themes.filter((theme, index) => themes.findIndex((other) => other.id === theme.id) === index)
 }
+
+export const parseUserThemes = (raw: unknown) => parseThemes(raw, USER_THEME_ID)
+
+export const parsePluginThemes = (raw: unknown) => parseThemes(raw, PLUGIN_THEME_ID)
+
+export const customThemes = (settings: { userThemes: Array<UserTheme>; pluginThemes: Array<UserTheme> }) => [
+  ...settings.userThemes,
+  ...settings.pluginThemes
+]
 
 export const isKnownTheme = (id: unknown, userThemes: ReadonlyArray<UserTheme>): id is string =>
   typeof id === 'string' && (THEMES.some((theme) => theme.id === id) || userThemes.some((theme) => theme.id === id))
@@ -77,11 +87,11 @@ export const themeCss = (id: string, scheme: Scheme, tokens: Readonly<Record<str
   themeBlock(`[data-theme="${id}"]`, scheme, new Map(Object.entries(tokens)))
 
 export const writeStyle = (id: string, css: string) => {
-  const existing = document.getElementById(id)
-  const style = existing ?? document.createElement('style')
+  const style = document.getElementById(id) ?? document.createElement('style')
   style.id = id
   style.textContent = css
-  if (!existing) document.head.append(style)
+  // Rust puts the saved theme's style before <head>, where `:root` in the app's own CSS would win over it.
+  document.head.append(style)
 }
 
 const userThemeCss = (themes: ReadonlyArray<UserTheme>) =>

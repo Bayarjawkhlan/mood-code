@@ -26,6 +26,8 @@ export type Command = {
   id: string
   title: Label
   category: CommandCategory
+  // The plugin a command comes from; the palette lists its commands under this name.
+  source?: string
   defaultKeys: KeyBinding | null
   when: CommandWhen
   // The keys stand down here and reach the focused element (a palette's own ⌘1–⌘9, for example).

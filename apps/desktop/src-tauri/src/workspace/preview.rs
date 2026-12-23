@@ -233,7 +233,7 @@ pub async fn preview_export(root: String, path: String, destination: String) -> 
     .await
 }
 
-fn mime_type(path: &Path) -> &'static str {
+pub(crate) fn mime_type(path: &Path) -> &'static str {
     match extension(path).as_str() {
         "html" | "htm" => "text/html; charset=utf-8",
         "css" => "text/css; charset=utf-8",
@@ -440,13 +440,15 @@ mod tests {
     }
 
     #[test]
-    fn the_app_csp_frames_only_the_preview_scheme() {
+    fn the_app_csp_frames_only_previews_and_plugin_tools() {
         let config: serde_json::Value =
             serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
         let csp = &config["app"]["security"]["csp"];
         assert_eq!(
             csp["frame-src"].as_str(),
-            Some("mood-preview: http://mood-preview.localhost")
+            Some(
+                "mood-preview: http://mood-preview.localhost mood-plugin: http://mood-plugin.localhost"
+            )
         );
     }
 

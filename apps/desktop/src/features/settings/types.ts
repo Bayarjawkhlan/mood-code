@@ -99,9 +99,13 @@ export type Settings = {
   threadGrouping: ThreadGrouping
   timeFormat: TimeFormat
   language: Language
-  // A built-in ThemeId or the id of one of `userThemes`.
+  // A built-in ThemeId or the id of one of `userThemes` or `pluginThemes`.
   theme: string
   userThemes: Array<UserTheme>
+  // A copy of the themes the user's plugins add, so the window has its colours before the plugins are read.
+  pluginThemes: Array<UserTheme>
+  // Right sidebar tabs taken off the strip.
+  hiddenTabs: Array<string>
   interfaceFontFamily: string
   interfaceFontSize: number
   chatWidth: ChatWidth

@@ -8,7 +8,7 @@ import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { isRemotePath } from '@/features/environments/mirror'
 import { readFileAt, writeFileAt } from '@/features/environments/utils'
-import { joinPath, movedPath } from '@/features/files/paths'
+import { baseName, joinPath, movedPath } from '@/features/files/paths'
 import { PLAIN_FORMAT, textOf } from '@/features/files/text'
 import { formatDocument } from '@/features/formatter/utils'
 import { completionFeatures } from '@/features/language-server/completion-extension'
@@ -27,9 +27,22 @@ import { projectRootOf } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import type { ExpectedFile, FileRead, GitFileVersions, MovedPath, TextFormat } from '@/lib/ipc'
 import { authorOf } from './authors'
-import { diffTheme, editingKeys, readOnlyExtensions, viewExtensions } from './extensions'
+import { LARGE_TEXT, LONG_LINE } from './constants'
+import {
+  diffTheme,
+  editingKeys,
+  indentCompartment,
+  indentExtension,
+  readOnlyExtensions,
+  viewExtensions
+} from './extensions'
+import { convertIndent, detectIndent, isSameIndent, parseIndent, resolveIndent } from './indentation'
+import type { Indent } from './indentation'
 import { lineChanges, mergeChanges } from './merge'
+import { isRulesFile, readRules, rulesOf, tidyRulesOf } from './rules'
+import { useStatus } from './status'
 import { useEditor } from './store'
+import { tidyChanges } from './tidy'
 import type { DiskChange, EditorReveal, EditorTab } from './types'
 
 // What a document knows about its file. `saved` is the text the edits started from, null when that is not known;
@@ -41,6 +54,7 @@ type OnDisk = {
   format: TextFormat
   version: string | null
   theirs: { doc: Text; format: TextFormat; version: string } | null
+  hasChosenLineEnding?: boolean
   saving: Promise<void> | null
 }
 
@@ -57,7 +71,7 @@ export type Position = {
   scroll: Scroll | null
 }
 
-type Buffer = OnDisk & { slots: Map<string, Slot> }
+type Buffer = OnDisk & { slots: Map<string, Slot>; isReadOnly: boolean }
 
 // `modified` is null when the file was deleted from the work tree; such a diff is read-only. Every view of the diff
 // rebuilds from the buffer when `revision` moves, so copies in both groups never hold different text.
@@ -121,7 +135,9 @@ const docOf = (buffer: Buffer) => {
   return slot ? stateOf(slot).doc : null
 }
 
-const openDocuments = () => [...buffers.values()].flatMap((buffer) => docOf(buffer) ?? [])
+const isLarge = (docId: string) => useStatus.getState().large[docId] !== undefined
+
+const openDocuments = () => [...buffers].flatMap(([docId, buffer]) => (isLarge(docId) ? [] : (docOf(buffer) ?? [])))
 
 const applyToSlot = (slot: Slot, changes: ChangeSet) => {
   if (slot.view) slot.view.dispatch(forwarded(changes))
@@ -142,6 +158,7 @@ const refreshDirty = (docId: string) => {
   if (!file) return
   const isDirty = isUnsaved(currentDoc(docId), file)
   useEditor.getState().setDirty(docId, isDirty)
+  useStatus.getState().setFormat(docId, file.format)
   for (const listener of editListeners) listener(docId, isDirty)
 }
 
@@ -165,11 +182,26 @@ const scrollOf = (view: EditorView): Scroll => {
   return { pos: block.from, offset }
 }
 
-const trackMoves = EditorView.updateListener.of((update) => {
-  if (update.selectionSet || update.docChanged || update.viewportChanged || update.geometryChanged) {
-    for (const listener of moveListeners) listener()
-  }
-})
+const noteCursor = (docId: string, view: EditorView) => {
+  const [groupId] = [...(buffers.get(docId)?.slots ?? [])].find(([, slot]) => slot.view === view) ?? []
+  if (groupId === undefined) return
+  const { doc, selection } = view.state
+  const line = doc.lineAt(selection.main.head)
+  useStatus.getState().setCursor(groupId, {
+    line: line.number,
+    column: selection.main.head - line.from + 1,
+    selected: selection.ranges.reduce((total, range) => total + range.to - range.from, 0),
+    count: selection.ranges.length
+  })
+}
+
+const trackMoves = (docId: string) =>
+  EditorView.updateListener.of((update) => {
+    if (update.selectionSet || update.docChanged) noteCursor(docId, update.view)
+    if (update.selectionSet || update.docChanged || update.viewportChanged || update.geometryChanged) {
+      for (const listener of moveListeners) listener()
+    }
+  })
 
 const trackView = (docId: string) =>
   ViewPlugin.define((view) => {
@@ -251,6 +283,53 @@ const textChanged = (path: string) => {
   for (const listener of textListeners) listener(path)
 }
 
+const DEFAULT_INDENT: Indent = { style: 'space', size: 2 }
+
+const indentOf = (docId: string, path: string, doc: Text) =>
+  resolveIndent(
+    parseIndent(useEditor.getState().indents[docId]),
+    rulesOf(path),
+    detectIndent(doc.iterLines()),
+    parseIndent(useSettings.getState().editorIndent) ?? DEFAULT_INDENT
+  )
+
+const refreshIndent = (docId: string) => {
+  const file = fileOf(docId)
+  const doc = currentDoc(docId)
+  if (!file || !doc) return
+  const next = indentOf(docId, file.path, doc)
+  const before = useStatus.getState().indents[docId]
+  if (before && isSameIndent(before, next)) return
+  useStatus.getState().setIndent(docId, next)
+  const effects = indentCompartment.reconfigure(indentExtension(next))
+  for (const slot of buffers.get(docId)?.slots.values() ?? [])
+    if (!slot.view) slot.state = slot.state.update({ effects }).state
+  for (const view of liveViews.get(docId) ?? []) view.dispatch({ effects })
+}
+
+export const chooseIndent = (docId: string, id: string | null) => {
+  useEditor.getState().setIndent(docId, id)
+  refreshIndent(docId)
+}
+
+export const convertToIndent = (docId: string) => {
+  const doc = currentDoc(docId)
+  const indent = useStatus.getState().indents[docId]
+  if (doc && indent) changeDoc(docId, convertIndent(doc, indent), true)
+}
+
+useSettings.subscribe((state, previous) => {
+  if (state.editorIndent === previous.editorIndent) return
+  for (const docId of [...buffers.keys(), ...diffBuffers.keys()]) refreshIndent(docId)
+})
+
+const rereadRules = async () => {
+  for (const [docId, { path }] of [...buffers, ...diffBuffers]) {
+    await readRules(path)
+    refreshIndent(docId)
+  }
+}
+
 export const formatTab = async (tabId: string) => {
   const tab = useEditor
     .getState()
@@ -259,7 +338,7 @@ export const formatTab = async (tabId: string) => {
   if (!tab) return
   const root = tab.kind === 'diff' ? tab.root : projectRootOf(tab.path)
   const before = currentDoc(tabId)
-  if (isRemotePath(tab.path)) return
+  if (isRemotePath(tab.path) || buffers.get(tabId)?.isReadOnly) return
   if (!root || before === null) return
   const formatted = await formatDocument(root, tab.path, before.toString())
   // Typing during a slow formatter wins over its output.
@@ -309,7 +388,8 @@ const compareWithDisk = (docId: string, read: FileRead) => {
     setDiskChange(docId, 'gone', false)
     return
   }
-  if (read.type !== 'text') {
+  const isSameKind = read.type === 'text' || (read.type === 'start' && buffers.get(docId)?.isReadOnly)
+  if (!isSameKind) {
     if (isUnsaved(mine, file)) setDiskChange(docId, 'unreadable', false)
     return
   }
@@ -322,7 +402,10 @@ const compareWithDisk = (docId: string, read: FileRead) => {
   if (!isUnsaved(mine, file)) {
     adopt(file, theirs)
     // Only the lines that differ are replaced, so selections and scroll stay; a reload is not an edit to undo.
-    if (isNewText) changeDoc(docId, lineChanges(mine, theirs.doc), false)
+    if (isNewText) {
+      changeDoc(docId, lineChanges(mine, theirs.doc), false)
+      refreshIndent(docId)
+    }
     settleDiskChange(docId)
   } else if (!isNewText || mine.eq(theirs.doc)) {
     adopt(file, theirs)
@@ -335,6 +418,20 @@ const compareWithDisk = (docId: string, read: FileRead) => {
   }
   refreshDirty(docId)
 }
+
+const readDisk = (docId: string, path: string) => {
+  const encoding = useEditor.getState().encodings[docId]
+  return encoding === undefined ? readFileAt(path) : ipc.readFileAs(path, encoding)
+}
+
+// Text over the limit, or the first part of a file past the one for opening it whole.
+const isLargeText = (doc: Text) => {
+  if (doc.length > LARGE_TEXT) return true
+  for (const line of doc.iterLines()) if (line.length > LONG_LINE) return true
+  return false
+}
+
+const cutFromOf = (read: FileRead | null) => (read?.type === 'start' ? read.size : null)
 
 const syncing = new Map<string, { isStale: boolean }>()
 
@@ -353,11 +450,11 @@ export const syncWithDisk = async (docId: string) => {
       const file = fileOf(docId)
       if (!file) return
       await file.saving
-      let read = await readFileAt(file.path)
+      let read = await readDisk(docId, file.path)
       // Many tools replace a file by deleting it first.
       if (read.type === 'missing' && diskChangeOf(docId)?.kind !== 'gone') {
         await new Promise((resolve) => setTimeout(resolve, REAPPEARS_MS))
-        read = await readFileAt(file.path)
+        read = await readDisk(docId, file.path)
       }
       if (fileOf(docId) === file && file.saving === null) compareWithDisk(docId, read)
       else run.isStale = fileOf(docId) !== undefined
@@ -370,6 +467,7 @@ export const syncWithDisk = async (docId: string) => {
 }
 
 export const syncPaths = (paths: ReadonlyArray<string>) => {
+  if (paths.some(isRulesFile)) void rereadRules()
   const changed = new Set(paths)
   for (const path of buffers.keys()) if (changed.has(path)) void syncWithDisk(path)
   // A clean diff follows git's status instead, which also reloads its old side.
@@ -394,21 +492,42 @@ const isWaitingForAnswer = (docId: string) => {
   return kind === 'changed' || kind === 'unreadable'
 }
 
-const saveNow = async (docId: string, file: OnDisk) => {
+// Asked for with the keyboard or a menu, written because the file was left, or while the user types on.
+type SaveMode = 'asked' | 'left' | 'typing'
+
+// Saved while the user typed, so without what else a save does. It follows once the user leaves the file.
+const untidy = new Set<string>()
+
+const cleanUp = async (docId: string, file: OnDisk) => {
+  if (useSettings.getState().formatOnSave && !isLarge(docId)) await formatTab(docId)
+  const doc = currentDoc(docId)
+  const changes = doc ? tidyChanges(doc, tidyRulesOf(file.path)) : []
+  if (changes.length > 0) changeDoc(docId, changes, true)
+  const lineEnding = rulesOf(file.path)?.lineEnding
+  if (lineEnding && !file.hasChosenLineEnding) file.format = { ...file.format, lineEnding }
+}
+
+const saveNow = async (docId: string, file: OnDisk, mode: SaveMode) => {
   // Before formatting, so a save that has to ask first leaves the text as it was typed.
   if (!isRemotePath(file.path)) compareWithDisk(docId, await readFileAt(file.path))
   for (let tries = 0; tries < 2; tries++) {
-    if (isWaitingForAnswer(docId)) {
-      askBeforeSaving(docId)
+    if (mode === 'asked' ? isWaitingForAnswer(docId) : diskChangeOf(docId)) {
+      if (mode === 'asked') askBeforeSaving(docId)
       return
     }
-    if (useSettings.getState().formatOnSave && tries === 0) await formatTab(docId)
+    if (mode !== 'typing' && tries === 0) await cleanUp(docId, file)
+    if (mode === 'left' && !isUnsaved(currentDoc(docId), file)) {
+      untidy.delete(docId)
+      return
+    }
     const written = currentDoc(docId)
     if (written === null) return
     const { format } = file
     const outcome = await writeFileAt(file.path, written.toString(), format, expectedOf(file))
     if (outcome.type === 'written') {
       Object.assign(file, { saved: written, savedFormat: format, version: outcome.version })
+      if (mode === 'typing') untidy.add(docId)
+      else untidy.delete(docId)
       settleDiskChange(docId)
       if (buffers.has(docId)) saveDocument(docId)
       // Typing during the write is not on disk, so it stays unsaved.
@@ -417,21 +536,35 @@ const saveNow = async (docId: string, file: OnDisk) => {
     }
     compareWithDisk(docId, await readFileAt(file.path))
   }
-  askBeforeSaving(docId)
+  if (mode === 'asked') askBeforeSaving(docId)
 }
 
-export const saveDoc = async (docId: string) => {
+export const saveDoc = async (docId: string, mode: SaveMode = 'asked') => {
   const file = fileOf(docId)
   if (!file) return
+  if (mode !== 'asked' && !useEditor.getState().dirty[docId] && !untidy.has(docId)) return
+  if (buffers.get(docId)?.isReadOnly) {
+    toast.info(t`This file is open for reading only.`)
+    return
+  }
   while (file.saving) await file.saving
-  const run = saveNow(docId, file).catch((error: unknown) => {
+  const run = saveNow(docId, file, mode).catch((error: unknown) => {
     const reason = error instanceof Error ? error.message : String(error)
-    toast.error(t`Could not save: ${reason}`)
+    // One notice, however often auto save tries again.
+    toast.error(t`Could not save: ${reason}`, { id: `save ${docId}` })
   })
   file.saving = run
   await run
   if (file.saving === run) file.saving = null
 }
+
+export const focusedDoc = () => {
+  for (const [docId, views] of liveViews)
+    for (const view of views) if (view.dom.contains(document.activeElement)) return docId
+  return null
+}
+
+export const isComposing = (docId: string) => [...(liveViews.get(docId) ?? [])].some((view) => view.composing)
 
 export const saveTab = (tab: EditorTab) => saveDoc(tab.id)
 
@@ -594,10 +727,12 @@ const settleIfDecided = (docId: string, file: OnDisk, doc: Text) => {
   }
 }
 
-const baseExtensions = (path: string, fontSize: number, wrap: boolean): Extension => [
+const baseExtensions = (path: string, isReadOnly: boolean, fontSize: number, wrap: boolean): Extension => [
   viewExtensions(fontSize, wrap),
+  EditorView.contentAttributes.of({ 'aria-label': baseName(path) }),
+  indentCompartment.of(indentExtension(useStatus.getState().indents[path] ?? indentOf(path, path, Text.empty))),
   trackView(path),
-  trackMoves,
+  trackMoves(path),
   editingKeys((update) => {
     const buffer = buffers.get(path)
     if (!buffer) return
@@ -612,9 +747,9 @@ const baseExtensions = (path: string, fontSize: number, wrap: boolean): Extensio
     refreshDirty(path)
     textChanged(path)
   }),
-  isLanguagePath(path) ? languageFeatures(path, revealRange) : [],
-  completionFeatures({ path, project: projectRootOf(path) ?? path, documents: openDocuments }),
-  isReadOnlyPath(path) ? EditorState.readOnly.of(true) : [],
+  isLarge(path) || !isLanguagePath(path) ? [] : languageFeatures(path, revealRange),
+  isLarge(path) ? [] : completionFeatures({ path, project: projectRootOf(path) ?? path, documents: openDocuments }),
+  isReadOnly || isReadOnlyPath(path) ? EditorState.readOnly.of(true) : [],
   comparison.of(comparisonWith(path))
 ]
 
@@ -630,10 +765,11 @@ const baseOf = ({ saved, savedFormat, format, version }: Draft, read: FileRead |
 })
 
 const newBuffer = (path: string, read: FileRead | null, draft: Draft | undefined): Buffer | null => {
-  const common = { path, theirs: null, saving: null, slots: new Map<string, Slot>() }
+  const isReadOnly = useEditor.getState().encodings[path] !== undefined || read?.type === 'start'
+  const common = { path, theirs: null, saving: null, slots: new Map<string, Slot>(), isReadOnly }
   if (draft) return { ...common, ...baseOf(draft, read) }
   if (!read) return null
-  const { text, format, version } = textOf(read)
+  const { text, format, version } = read.type === 'start' ? read : textOf(read)
   return { ...common, saved: docText(text), savedFormat: format, format, version }
 }
 
@@ -643,8 +779,10 @@ export const loadBuffer = async (path: string, groupId: string, fontSize: number
   if (ready) return ready
   let read: FileRead | null = null
   if (!buffers.has(path)) {
+    const rules = readRules(path)
     try {
-      read = await readFileAt(path)
+      read = await readDisk(path, path)
+      await rules
     } catch (error) {
       // Another computer that is offline must not keep unsaved text from showing.
       if (!drafts.has(path)) throw error
@@ -661,10 +799,15 @@ export const loadBuffer = async (path: string, groupId: string, fontSize: number
   const first = buffer.slots.values().next().value
   const source = first ? stateOf(first) : null
   const doc = source?.doc ?? draft?.doc ?? buffer.saved ?? Text.empty
+  if (isNew) {
+    const cutFrom = cutFromOf(read)
+    useStatus.getState().setLarge(path, cutFrom !== null || isLargeText(doc) ? { cutFrom } : undefined)
+    useStatus.getState().setIndent(path, indentOf(path, path, doc))
+  }
   const state = EditorState.create({
     doc,
     selection: source?.selection,
-    extensions: baseExtensions(path, fontSize, wrap)
+    extensions: baseExtensions(path, buffer.isReadOnly, fontSize, wrap && !isLarge(path))
   })
   const position = positions.get(positionKey(groupId, path))
   positions.delete(positionKey(groupId, path))
@@ -674,7 +817,8 @@ export const loadBuffer = async (path: string, groupId: string, fontSize: number
     scroll: position?.scroll ?? null
   }
   buffer.slots.set(groupId, slot)
-  openDocument(path, doc)
+  if (!isLarge(path)) openDocument(path, doc)
+  useStatus.getState().setFormat(path, buffer.format)
   if (isNew && draft) {
     drafts.delete(path)
     if (read) compareWithDisk(path, read)
@@ -750,6 +894,8 @@ export const attachView = (path: string, groupId: string, view: EditorView) => {
     const target = Math.min(pos, view.state.doc.length)
     view.dispatch({ effects: EditorView.scrollIntoView(target, { y: 'start', yMargin: -offset }) })
   }
+  noteCursor(path, view)
+  for (const listener of moveListeners) listener()
   return true
 }
 
@@ -773,6 +919,33 @@ export const moveSlot = (docId: string, fromGroupId: string, toGroupId: string) 
   }
   buffer.slots.delete(fromGroupId)
   buffer.slots.set(toGroupId, slot)
+}
+
+// Only a file without unsaved text: its text is read again from the bytes on disk.
+export const reopenAs = (path: string, encoding: string | null) => {
+  if (useEditor.getState().dirty[path]) return
+  for (const { id } of useEditor.getState().groups) {
+    const position = positionOf(id, path)
+    if (position) restorePosition(id, path, position)
+  }
+  buffers.delete(path)
+  closeDocument(path)
+  useEditor.getState().setEncoding(path, encoding)
+}
+
+export const setFormat = (docId: string, format: Partial<TextFormat>) => {
+  const file = fileOf(docId)
+  if (!file) return
+  file.format = { ...file.format, ...format }
+  if (format.lineEnding) file.hasChosenLineEnding = true
+  refreshDirty(docId)
+}
+
+export const savedFormatOf = (docId: string) => fileOf(docId)?.savedFormat ?? null
+
+export const goToLine = (path: string, groupId: string, line: number, column: number) => {
+  const view = buffers.get(path)?.slots.get(groupId)?.view
+  if (view) applyReveal(view, { line, column: column - 1, length: 0 })
 }
 
 export const revealInFile = (path: string, reveal: EditorReveal) => {
@@ -830,12 +1003,13 @@ export const loadDiffBuffer = async (
 ) => {
   const existing = diffBuffers.get(id)
   if (existing) return existing
-  const versions = await fileVersions(root, relativePath, originalPath)
+  const [versions] = await Promise.all([fileVersions(root, relativePath, originalPath), readRules(path)])
   const raced = diffBuffers.get(id)
   if (raced) return raced
   const sides = diffSides(versions)
   const draft = drafts.get(id)
   const common = { path, theirs: null, saving: null, revision: 0 }
+  useStatus.getState().setIndent(id, indentOf(id, path, draft?.doc ?? sides.modified ?? Text.empty))
   if (!draft) {
     const buffer: DiffBuffer = { ...common, ...sides }
     diffBuffers.set(id, buffer)
@@ -856,6 +1030,7 @@ export const diffExtensions = (id: string, fontSize: number, wrap: boolean, show
   if (!buffer || buffer.modified === null) return { original, modified: original }
   const modified: Extension = [
     viewExtensions(fontSize, wrap, showLineNumbers),
+    indentCompartment.of(indentExtension(indentOf(id, buffer.path, buffer.modified))),
     trackView(id),
     editingKeys((update) => {
       buffer.modified = update.state.doc
@@ -917,6 +1092,7 @@ useEditor.subscribe((state, previous) => {
   }
   for (const id of diffBuffers.keys()) if (!owners.has(id)) diffBuffers.delete(id)
   for (const id of drafts.keys()) if (!owners.has(id)) drafts.delete(id)
+  for (const id of untidy) if (!owners.has(id)) untidy.delete(id)
 })
 
 // Tabs move to the new paths; a moved file's unsaved text goes with it, though its undo history does not.

@@ -6,14 +6,11 @@ import { isRecord, numberOr, oneOf, parseList, stringOr } from '@/lib/parse'
 import { ideWindowKey } from '@/lib/window'
 import { draftOf, onEdit, onMove, openDrafts, positionOf, restoreDraft, restorePosition } from './buffers'
 import type { Draft, Position } from './buffers'
-import { MAX_CLOSED_TABS, MAX_EDITOR_GROUPS } from './constants'
+import { LARGE_TEXT, MAX_CLOSED_TABS, MAX_EDITOR_GROUPS } from './constants'
 import { newGroupId, useEditor } from './store'
 import type { EditorTab } from './types'
 
 const WRITE_DELAY_MS = 1000
-// Turning a big text into a message takes long enough to feel, so it is written less often and without its base.
-const BIG_TEXT = 2 * 1024 * 1024
-const BIG_WRITE_DELAY_MS = 5000
 
 type SavedGroup = { tabs: Array<EditorTab>; activeId: string | null; positions: Record<string, Position> }
 
@@ -24,6 +21,9 @@ type Session = {
   focused: number
   groups: Array<SavedGroup>
   closed: Array<EditorTab>
+  encodings: Record<string, string>
+  languages: Record<string, string>
+  indents: Record<string, string>
 }
 
 const parseTab = (raw: unknown): EditorTab | null => {
@@ -76,6 +76,11 @@ const parseGroup = (raw: unknown): SavedGroup | null => {
   return { tabs, activeId: tabs.some((tab) => tab.id === active) ? active : (tabs[0]?.id ?? null), positions }
 }
 
+const parseChoices = (raw: unknown): Record<string, string> =>
+  isRecord(raw)
+    ? Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, string] => typeof entry[1] === 'string'))
+    : {}
+
 export const parseSession = (raw: unknown): Session => {
   const saved = isRecord(raw) ? raw : {}
   return {
@@ -83,12 +88,15 @@ export const parseSession = (raw: unknown): Session => {
     isOpen: saved.isOpen === true,
     focused: numberOr(saved.focused, 0),
     groups: parseList(saved.groups, parseGroup).slice(0, MAX_EDITOR_GROUPS),
-    closed: parseList(saved.closed, parseTab).slice(-MAX_CLOSED_TABS)
+    closed: parseList(saved.closed, parseTab).slice(-MAX_CLOSED_TABS),
+    encodings: parseChoices(saved.encodings),
+    languages: parseChoices(saved.languages),
+    indents: parseChoices(saved.indents)
   }
 }
 
 const currentSession = (isOpen: boolean): Session => {
-  const { groups, focusedGroupId, closed } = useEditor.getState()
+  const { groups, focusedGroupId, closed, encodings, languages, indents } = useEditor.getState()
   return {
     key: ideWindowKey,
     isOpen,
@@ -106,7 +114,10 @@ const currentSession = (isOpen: boolean): Session => {
         })
       )
     })),
-    closed
+    closed,
+    encodings,
+    languages,
+    indents
   }
 }
 
@@ -121,7 +132,7 @@ const toDraft = ({ text, savedText, format, savedFormat, version }: EditorDraft)
 const fromDraft = (id: string, { doc, saved, format, savedFormat, version }: Draft): EditorDraft => ({
   id,
   text: doc.toString(),
-  savedText: saved && doc.length + saved.length <= BIG_TEXT ? saved.toString() : null,
+  savedText: saved && doc.length + saved.length <= LARGE_TEXT ? saved.toString() : null,
   format,
   savedFormat,
   version
@@ -171,12 +182,13 @@ const noteEdit = (docId: string, isUnsaved: boolean) => {
     dropDraft(docId)
     return
   }
+  // Turning a big text into a message takes long enough to feel, so it is written less often.
   // Counted from the first key, not the last one, so steady typing is written too.
   if (waiting.has(docId)) return
-  const isBig = (draftOf(docId)?.doc.length ?? 0) > BIG_TEXT
+  const share = (draftOf(docId)?.doc.length ?? 0) / LARGE_TEXT
   waiting.set(
     docId,
-    setTimeout(() => writeDraft(docId), isBig ? BIG_WRITE_DELAY_MS : WRITE_DELAY_MS)
+    setTimeout(() => writeDraft(docId), WRITE_DELAY_MS * Math.max(share, 1))
   )
 }
 
@@ -226,8 +238,8 @@ const watch = () => {
   onEdit(noteEdit)
   onMove(noteSession)
   useEditor.subscribe((state, previous) => {
-    if (state.groups === previous.groups && state.focusedGroupId === previous.focusedGroupId) return
     noteSession()
+    if (state.groups === previous.groups) return
     const open = new Set(state.groups.flatMap((group) => group.tabs.map((tab) => tab.id)))
     for (const docId of [...kept, ...waiting.keys()]) if (!open.has(docId)) dropDraft(docId)
   })
@@ -245,6 +257,8 @@ export const restoreEditor = async () => {
     return { session: null, drafts: [] }
   })
   const saved = parseSession(session)
+  const { closed, encodings, languages, indents } = saved
+  useEditor.setState({ closed, encodings, languages, indents })
   const ids = saved.groups.map(() => newGroupId())
   const open = new Set(saved.groups.flatMap((group) => group.tabs.map((tab) => tab.id)))
   const focusedGroupId = ids[saved.focused] ?? ids[0]
@@ -256,13 +270,11 @@ export const restoreEditor = async () => {
     }))
     const focused = groups.find((group) => group.id === focusedGroupId)
     const activePath = focused?.tabs.find((tab) => tab.id === focused.activeId)?.path ?? null
-    useEditor.setState({ groups, focusedGroupId, activePath, closed: saved.closed })
+    useEditor.setState({ groups, focusedGroupId, activePath })
     saved.groups.forEach((group, index) => {
       for (const [tabId, position] of Object.entries(group.positions))
         restorePosition(ids[index] ?? '', tabId, position)
     })
-  } else {
-    useEditor.setState({ closed: saved.closed })
   }
   for (const draft of drafts) {
     kept.add(draft.id)

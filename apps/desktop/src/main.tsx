@@ -6,6 +6,7 @@ import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
+import { startAutoSave } from '@/features/editor/auto-save'
 import { restoreEditor } from '@/features/editor/session'
 import { reopenIdeWindows, startIdeWindow } from '@/features/ide-window/utils'
 import { adoptDownloads } from '@/features/plugins/utils'
@@ -48,6 +49,7 @@ const AppToaster = () => {
 void hydrate({ readOnly: isIdeWindow }).then(async (notice) => {
   startIdeWindow()
   await restoreEditor()
+  startAutoSave()
   void reopenIdeWindows()
   if (!isIdeWindow) void adoptDownloads()
   activateLanguage(useSettings.getState().language)

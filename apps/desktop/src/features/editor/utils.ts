@@ -10,6 +10,7 @@ import { isRemotePath } from '@/features/environments/mirror'
 import { refuseOnRemote } from '@/features/environments/utils'
 import { isInside } from '@/features/files/paths'
 import { revealInFinder } from '@/features/files/utils'
+import { useSettings } from '@/features/settings/store'
 import { registerCommands, useShortcuts } from '@/features/shortcuts/store'
 import type { Command, CommandRun } from '@/features/shortcuts/types'
 import { keys } from '@/features/shortcuts/utils'
@@ -22,6 +23,8 @@ import { formatTab, saveTab } from './buffers'
 import { closeTarget } from './close-target'
 import { MAX_EDITOR_GROUPS } from './constants'
 import { findNext, findPrevious, openFind } from './find'
+import { useStatus } from './status'
+import type { StatusMenu } from './status'
 import { groupOf, newGroupId, useEditor } from './store'
 import type { CloseRequest, EditorTab, TabRef } from './types'
 
@@ -104,6 +107,7 @@ const requestClose = (targets: ReadonlyArray<TabRef>) => {
       (tab, index, all) => dirty[tab.id] && !kept.has(tab.id) && all.findIndex((other) => other.id === tab.id) === index
     )
   if (unsaved.length === 0) removeTabs(targets)
+  else if (useSettings.getState().autoSave !== 'off') void saveAndClose({ targets: [...targets], unsaved })
   else setClosing({ targets: [...targets], unsaved })
 }
 
@@ -248,6 +252,17 @@ const tabCommand = (
   run: withActiveTab(action)
 })
 
+const statusCommand = (menu: StatusMenu, title: MessageDescriptor): Command => ({
+  id: `editor.status.${menu}`,
+  title,
+  category: 'Editor',
+  defaultKeys: null,
+  when: 'editor',
+  run: withActiveTab((tab, { groupId }) => {
+    if (tab.kind === 'file') useStatus.getState().setOpen({ groupId, menu })
+  })
+})
+
 registerCommands([
   {
     id: 'editor.quickOpen',
@@ -335,6 +350,11 @@ registerCommands([
     when: 'editor',
     run: () => cycleTab(1)
   },
+  statusCommand('cursor', msg`Go to line`),
+  statusCommand('indent', msg`Change indentation`),
+  statusCommand('lineEnding', msg`Change line endings`),
+  statusCommand('encoding', msg`Change encoding`),
+  statusCommand('language', msg`Change language`),
   selectionCommand('editor.showCompletions', msg`Show completions`, 'Ctrl+Space', startCompletion),
   selectionCommand('editor.expandSelection', msg`Expand selection`, 'Meta+KeyI', selectParentSyntax),
   selectionCommand('editor.copyLineUp', msg`Copy line up`, 'Alt+Shift+ArrowUp', copyLineUp),

@@ -42,6 +42,7 @@ const REASONS: Record<Exclude<FileRead['type'], 'text'>, Refusal> = {
   missing: { type: 'missing' },
   binary: { type: 'binary' },
   tooLarge: { type: 'tooLarge' },
+  start: { type: 'tooLarge' },
   unknownEncoding: { type: 'encoding' },
   notAFile: { type: 'missing' }
 }

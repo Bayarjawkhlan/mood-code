@@ -432,7 +432,7 @@ describe('project_ask, once the project is closed', () => {
   const shop = project('shop')
   const teka = project('teka')
   const inner = project('inner', { path: '/p/teka/inner' })
-  const SECRET = 'The port is 4711'
+  const SECRET = 'The port is named plum-port'
 
   const ask = async () => {
     await start([aThread('p', { projectId: shop.id, items: [aPrompt('go', { by: 'owner', sentAt: Date.now() })] })])
@@ -462,7 +462,9 @@ describe('project_ask, once the project is closed', () => {
 
   const isLeftOut = () => {
     expect(result()).toMatchObject({ status: 'failed', text: expect.stringContaining('no longer be asked') as string })
-    expect(JSON.stringify([must('p').items, app.sent.filter(({ threadId }) => threadId === 'p')])).not.toContain('4711')
+    expect(JSON.stringify([must('p').items, app.sent.filter(({ threadId }) => threadId === 'p')])).not.toContain(
+      'plum-port'
+    )
   }
 
   it.each(closings)('stops the thread that answers when %s, and leaves out what it said', async (_when, close) => {
@@ -480,7 +482,7 @@ describe('project_ask, once the project is closed', () => {
     await runTurn('p')
     say(id, SECRET)
     await endTurn(id)
-    expect(result()).toMatchObject({ delivered: false, text: expect.stringContaining('4711') as string })
+    expect(result()).toMatchObject({ delivered: false, text: expect.stringContaining('plum-port') as string })
     close()
     await settle()
     isLeftOut()
@@ -494,13 +496,13 @@ describe('project_ask, once the project is closed', () => {
     say(id, SECRET)
     await endTurn(id)
     const before = await callTool('p', 'thread_read', { threadId: id })
-    expect(before.text).toContain('4711')
+    expect(before.text).toContain('plum-port')
     close()
     const sent = app.sent.length
     for (const tool of ['thread_wait', 'thread_read', 'thread_send'] as const) {
       const reply = await callTool('p', tool, { threadId: id, threadIds: [id], message: 'And the host?' })
       expect(reply.text).toContain('no longer be asked')
-      expect(reply.text).not.toContain('4711')
+      expect(reply.text).not.toContain('plum-port')
     }
     expect(app.sent).toHaveLength(sent)
   })
@@ -540,11 +542,11 @@ describe('project_ask, once the project is closed', () => {
     const id = await ask()
     say(id, SECRET)
     await endTurn(id)
-    expect(lastSent('p')).toContain('4711')
+    expect(lastSent('p')).toContain('plum-port')
     useMemory.getState().setProjectShared(teka.id, false)
     await endTurn('p', 'failed')
     await runTurn('p')
-    expect(lastSent('p')).not.toContain('4711')
+    expect(lastSent('p')).not.toContain('plum-port')
     expect(lastSent('p')).toContain('no longer be asked')
   })
 
@@ -566,7 +568,7 @@ describe('project_ask, once the project is closed', () => {
         useWorkspace.getState().updateThread('p', { removedWorktree: undefined })
         await settle()
         if (must('p').turnStartedAt === null) await runTurn('p', 'Go on')
-        const said = lastSent('p').split('4711').length - 1
+        const said = lastSent('p').split('plum-port').length - 1
         expect(said).toBe(closed ? 0 : 1)
         expect(lastSent('p').includes('no longer be asked')).toBe(closed)
         unwatch()

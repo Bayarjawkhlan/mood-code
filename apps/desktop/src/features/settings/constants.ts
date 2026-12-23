@@ -728,6 +728,11 @@ export const SETTINGS_SECTIONS = [
         description: msg`Format a file each time you save it. Each language plugin on the Plugins page picks its formatter.`
       },
       {
+        field: 'askBeforeClosing',
+        title: msg`Ask before closing an IDE window`,
+        description: msg`Ask what to do with unsaved files when you close an IDE window. Off, they are kept and come back with the window.`
+      },
+      {
         field: 'languageFeatures',
         title: msg`Language features`,
         description: msg`Types and docs on hover, errors and warnings in the code and Go to Definition, from the language server and linter of each installed language plugin.`

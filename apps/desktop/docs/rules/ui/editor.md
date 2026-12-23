@@ -46,6 +46,10 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
   the handler swallows the first step, shows a corner hint, and runs or cancels on the next key
   ([spec ui/0005](../../../../../docs/specs/desktop/ui/0005-two-step-keys.md)). The defaults are
   [spec ui/0003](../../../../../docs/specs/desktop/ui/0003-final-keybindings.md).
+- Tabs, cursors, scroll, folds and unsaved text survive a restart (`session.ts`, Rust `workspace/editor_state.rs`): at
+  most a second after a key the text is in the window's own folder in the data folder, never in the project. A draft goes
+  when its text is saved or thrown away. Anything that changes a document must end in `refreshDirty`, which is what
+  writes the draft. Closing a window asks only when `askBeforeClosing` is on or a text was too big to keep.
 - Closing the last copy of a dirty tab asks Save, Don't save or Cancel in an in-app dialog. `window.confirm`, `alert`
   and `prompt` return at once in WKWebView, so the app never uses them.
 - When a file changes on disk (`fs-changed` event, window focus) `syncWithDisk` in `buffers.ts` reads it. A clean buffer

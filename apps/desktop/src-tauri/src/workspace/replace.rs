@@ -169,7 +169,19 @@ pub fn preview(query: &FindQuery, pick: &Pick, texts: &HashMap<String, String>) 
     }
 }
 
-fn marks_in(query: &FindQuery, text: &str, cancel: &AtomicBool) -> TextOutcome {
+fn is_within(within: &[[usize; 2]], from: usize, to: usize) -> bool {
+    within.is_empty()
+        || within
+            .iter()
+            .any(|[start, end]| *start <= from && to <= *end)
+}
+
+fn marks_in(
+    query: &FindQuery,
+    text: &str,
+    within: &[[usize; 2]],
+    cancel: &AtomicBool,
+) -> TextOutcome {
     let finder = match Finder::new(query) {
         Ok(finder) => finder,
         Err(problem) => return TextOutcome::Problem { problem },
@@ -178,9 +190,11 @@ fn marks_in(query: &FindQuery, text: &str, cancel: &AtomicBool) -> TextOutcome {
     let mut position = Position::new(text);
     let result = finder.each(text, cancel, &mut |found| {
         position.advance(found.range.start);
-        marks.push(position.units);
+        let from = position.units;
         position.advance(found.range.end);
-        marks.push(position.units);
+        if is_within(within, from, position.units) {
+            marks.extend([from, position.units]);
+        }
         marks.len() <= 2 * MAX_MARKED
     });
     if result.is_err() {
@@ -209,13 +223,7 @@ fn edits_in(
         .filter_map(|found| splice_of(text, found))
         .collect();
     let mut edits = in_units(text, &splices);
-    if !within.is_empty() {
-        edits.retain(|edit| {
-            within
-                .iter()
-                .any(|[from, to]| *from <= edit.from && edit.to <= *to)
-        });
-    }
+    edits.retain(|edit| is_within(within, edit.from, edit.to));
     TextOutcome::Edits { edits }
 }
 
@@ -269,13 +277,15 @@ pub async fn replace_preview(
 pub async fn find_in_text(
     window: tauri::Window,
     state: State<'_, Searches>,
+    bar: u32,
     id: u32,
     query: FindQuery,
     text: String,
+    within: Vec<[usize; 2]>,
 ) -> AppResult<TextOutcome> {
-    let key = (format!("{}#find", window.label()), id);
+    let key = (format!("{}#find{bar}", window.label()), id);
     let token = state.start(key.clone())?;
-    let result = blocking(move || Ok(marks_in(&query, &text, &token))).await;
+    let result = blocking(move || Ok(marks_in(&query, &text, &within, &token))).await;
     state.finish(&key);
     result
 }
@@ -406,6 +416,26 @@ mod tests {
         String::from_utf16(&out).unwrap()
     }
 
+    fn in_the_find_bar(query: &FindQuery, bytes: &[u8]) -> (Vec<String>, String) {
+        let (text, _) = decode(bytes).unwrap();
+        let units: Vec<u16> = text.encode_utf16().collect();
+        let cut = |from: usize, to: usize| String::from_utf16(&units[from..to]).unwrap();
+        let TextOutcome::Marks { marks, .. } = marks_in(query, &text, &[], &LIVE) else {
+            panic!("no marks")
+        };
+        let TextOutcome::Edits { edits } = edits_in(query, &text, &[], &LIVE) else {
+            panic!("no edits")
+        };
+        let mut out = String::new();
+        let mut copied = 0;
+        for edit in edits {
+            out += &(cut(copied, edit.from) + &edit.insert);
+            copied = edit.to;
+        }
+        let found = marks.chunks(2).map(|at| cut(at[0], at[1])).collect();
+        (found, out + &cut(copied, units.len()))
+    }
+
     #[test]
     fn what_is_shown_is_what_is_written_and_undo_brings_back_every_byte() {
         let queries: [(&str, &str, bool, bool); 18] = [
@@ -472,6 +502,14 @@ mod tests {
                         skip: (0..file.count).filter(|_| dice.roll(4) == 0).collect(),
                     })
                     .collect();
+                for file in &shown {
+                    let bytes = &files[&file.path];
+                    let (found, replaced) = in_the_find_bar(&query.find, bytes);
+                    let listed = file.matches.iter().map(|found| found.text.clone());
+                    let found: Vec<_> = found.iter().map(|text| text.replace('\n', "↵")).collect();
+                    assert_eq!(found, listed.collect::<Vec<_>>(), "{pattern}");
+                    assert_eq!(replaced, as_shown(bytes, file, &[]), "{pattern}");
+                }
                 let journal = dir.path().join("journal");
                 let outcome =
                     replace_in_files(&root, &query.find, &picks, &none, &journal, &LIVE, &|_| {})
@@ -508,13 +546,12 @@ mod tests {
             ..FindQuery::default()
         };
         let text = "😀b\nb";
-        assert_eq!(
-            marks_in(&query, text, &LIVE),
-            TextOutcome::Marks {
-                marks: vec![2, 3, 4, 5],
-                more: false
-            }
-        );
+        let found = |within: &[[usize; 2]]| marks_in(&query, text, within, &LIVE);
+        let more = false;
+        let marks = vec![2, 3, 4, 5];
+        assert_eq!(found(&[]), TextOutcome::Marks { marks, more });
+        let marks = vec![4, 5];
+        assert_eq!(found(&[[3, 5]]), TextOutcome::Marks { marks, more });
         let insert = "cc".to_owned();
         assert_eq!(
             edits_in(&query, text, &[[4, 5]], &LIVE),

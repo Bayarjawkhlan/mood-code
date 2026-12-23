@@ -294,6 +294,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'dockBadge':
     case 'editorWordWrap':
     case 'formatOnSave':
+    case 'askBeforeClosing':
     case 'languageFeatures':
     case 'commitEditFirst':
     case 'commitAskDefaultBranch':

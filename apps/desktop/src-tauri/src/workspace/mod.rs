@@ -1,3 +1,4 @@
+pub mod editor_state;
 pub mod edits;
 pub mod fs;
 pub mod pattern;

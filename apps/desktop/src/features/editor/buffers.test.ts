@@ -1,4 +1,5 @@
 import '@/lib/page-stub'
+import { Text } from '@codemirror/state'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ExpectedFile, FileRead, FileWrite, TextFormat } from '@/lib/ipc'
 
@@ -38,7 +39,19 @@ vi.mock('@/features/formatter/utils', () => ({ formatDocument }))
 vi.mock('@/features/workspace/utils', () => ({ projectRootOf: () => '/p' }))
 
 const { useEditor } = await import('./store')
-const { keepMine, loadBuffer, mergeBoth, saveDoc, syncWithDisk, takeTheirs } = await import('./buffers')
+const {
+  draftOf,
+  editUnsavedText,
+  keepMine,
+  loadBuffer,
+  mergeBoth,
+  openDrafts,
+  restoreDraft,
+  saveDoc,
+  syncWithDisk,
+  takeTheirs,
+  unsavedTexts
+} = await import('./buffers')
 
 const PATH = '/p/a.ts'
 const BASE = 'one\ntwo\nthree\nfour\nfive\n'
@@ -180,5 +193,64 @@ describe('a file that changes on disk', () => {
     await sync
     expect(change()).toBeUndefined()
     expect(await text()).toBe('new')
+  })
+})
+
+describe('unsaved text from before a restart', () => {
+  const restore = async (meanwhile: (text: string) => string | null) => {
+    await edit('one', 'ONE')
+    const draft = draftOf(PATH)
+    if (!draft) throw new Error('no draft')
+    const { groups, removeTabs } = useEditor.getState()
+    removeTabs(groups.flatMap((group) => group.tabs.map((tab) => ({ groupId: group.id, tabId: tab.id }))))
+    const after = meanwhile(BASE)
+    if (after === null) disk.delete(PATH)
+    else write(after)
+    useEditor.getState().openFile(PATH)
+    restoreDraft(PATH, draft)
+    await openDrafts()
+  }
+
+  it('is back and saves when nobody touched the file', async () => {
+    await restore((before) => before)
+    expect(isDirty()).toBe(true)
+    expect(change()).toBeUndefined()
+    await saveDoc(PATH)
+    expect(onDisk()).toBe(BASE.replace('one', 'ONE'))
+  })
+
+  it('asks when the file changed meanwhile', async () => {
+    await restore((before) => before.replace('five', 'FIVE'))
+    expect(await text()).toBe(BASE.replace('one', 'ONE'))
+    expect(change()).toMatchObject({ kind: 'changed', canMerge: true })
+  })
+
+  it('is back when the file is gone', async () => {
+    await restore(() => null)
+    expect(await text()).toBe(BASE.replace('one', 'ONE'))
+    expect(change()?.kind).toBe('gone')
+    expect(isDirty()).toBe(true)
+  })
+})
+
+describe('unsaved text changed from outside its editor', () => {
+  it('changes in an open file, but not when it was typed in meanwhile', async () => {
+    await edit('one', 'ONE')
+    const [before] = unsavedTexts()
+    if (!before) throw new Error('nothing unsaved')
+    expect(editUnsavedText(before, { from: 0, to: 3, insert: 'two' })).toBe(true)
+    expect(await text()).toBe(BASE.replace('one', 'two'))
+    expect(editUnsavedText(before, { from: 0, to: 3, insert: 'x' })).toBe(false)
+    expect(onDisk()).toBe(BASE)
+  })
+
+  it('changes in a file that has not opened since the restart', () => {
+    useEditor.getState().openFile(PATH)
+    const format = LF
+    restoreDraft(PATH, { doc: Text.of(['mine']), saved: null, savedFormat: format, format, version: null })
+    const [before] = unsavedTexts()
+    if (!before) throw new Error('nothing unsaved')
+    expect(editUnsavedText(before, { from: 0, to: 4, insert: 'ours' })).toBe(true)
+    expect(unsavedTexts().map((unsaved) => unsaved.text)).toEqual(['ours'])
   })
 })

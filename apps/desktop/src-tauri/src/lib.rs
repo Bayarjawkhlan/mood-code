@@ -41,6 +41,7 @@ pub fn run() {
         .manage(cli_updates.clone())
         .manage(providers::usage::scan::UsageLogs::default())
         .manage(workspace::fs::WatcherState::default())
+        .manage(workspace::editor_state::QuitFlush::default())
         .manage(workspace::preview::Previews::default())
         .register_asynchronous_uri_scheme_protocol(
             workspace::preview::SCHEME,
@@ -126,6 +127,12 @@ pub fn run() {
             workspace::fs::list_files,
             workspace::fs::read_file,
             workspace::fs::write_file,
+            workspace::editor_state::editor_state_load,
+            workspace::editor_state::editor_session_save,
+            workspace::editor_state::editor_draft_save,
+            workspace::editor_state::editor_draft_drop,
+            workspace::editor_state::editor_other_sessions,
+            workspace::editor_state::editor_flushed,
             workspace::fs::watch_dir,
             workspace::fs::fs_create_file,
             workspace::fs::fs_create_dir,
@@ -478,6 +485,7 @@ pub fn run() {
                 app.state::<remote::Remote>().shutdown();
                 environments::shutdown(app);
             }
+            workspace::editor_state::on_run_event(app, &event);
             app::tray::on_run_event(app, event);
         });
 }

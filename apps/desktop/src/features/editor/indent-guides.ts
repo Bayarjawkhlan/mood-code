@@ -62,8 +62,11 @@ const guideLine = (count: number, unit: number, active: number | null) => {
   const key = `${count} ${unit} ${active ?? ''}`
   const known = decorations.get(key)
   if (known) return known
-  const place = active === null ? '' : `;--cm-guide-active:${active * unit}ch`
-  const style = `--cm-guide-unit:${unit}ch;--cm-guide-end:${count * unit}ch${place}`
+  const guides = Array.from({ length: count }, (_, index) => index)
+  // One image for each guide: WebKit leaves out or adds lines when a repeating gradient draws them all.
+  const images = guides.map((index) => (index === active ? 'var(--cm-active-guide)' : 'var(--cm-guide)'))
+  const places = guides.map((index) => `calc(${index * unit}ch + 6px) 0`)
+  const style = `background-image:${images.join()};background-position:${places.join()}`
   const decoration = Decoration.line({ attributes: { class: 'cm-guides', style } })
   decorations.set(key, decoration)
   return decoration
@@ -104,23 +107,17 @@ const isStale = ({ docChanged, viewportChanged, selectionSet, startState, state 
   startState.facet(indentUnit) !== state.facet(indentUnit) ||
   startState.tabSize !== state.tabSize
 
-const QUIET = 'color-mix(in srgb, var(--code-line-number) 35%, transparent)'
-const ACTIVE = 'var(--code-line-number)'
+const line = (color: string) => `linear-gradient(${color}, ${color})`
 
 const guidesTheme = EditorView.baseTheme({
   '.cm-guides': {
-    backgroundImage: [
-      `linear-gradient(${ACTIVE}, ${ACTIVE})`,
-      `repeating-linear-gradient(to right, ${QUIET} 0 1px, transparent 1px var(--cm-guide-unit))`
-    ].join(', '),
-    backgroundPosition: 'calc(var(--cm-guide-active, -100ch) + 6px) 0, 6px 0',
-    backgroundSize: '1px 100%, var(--cm-guide-end) 100%',
+    '--cm-guide': line('color-mix(in srgb, var(--code-line-number) 35%, transparent)'),
+    '--cm-active-guide': line('var(--code-line-number)'),
+    backgroundSize: '1px 100%',
     backgroundRepeat: 'no-repeat'
   },
   // The rows a wrapped line goes on in start at the edge, where a guide would cross their text.
-  '.cm-lineWrapping .cm-guides, &.cm-lineWrapping .cm-guides': {
-    backgroundSize: '1px 1lh, var(--cm-guide-end) 1lh'
-  }
+  '.cm-lineWrapping .cm-guides, &.cm-lineWrapping .cm-guides': { backgroundSize: '1px 1lh' }
 })
 
 export const indentGuides = [

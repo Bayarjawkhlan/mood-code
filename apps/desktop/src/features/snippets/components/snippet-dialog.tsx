@@ -1,5 +1,6 @@
 import { indentUnit } from '@codemirror/language'
 import { EditorState } from '@codemirror/state'
+import { EditorView } from '@codemirror/view'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 import type { FormEvent } from 'react'
@@ -31,9 +32,12 @@ export const SnippetDialog = ({ editing, open, onOpenChange }: SnippetDialogProp
   <Dialog open={open} onOpenChange={onOpenChange}>
     <DialogContent
       className='gap-5 sm:max-w-xl'
-      // In the text it only gives Tab back to the page.
+      // The dialog takes Escape before the editor sees it, so the editor's own way out by Tab is started here.
       onEscapeKeyDown={(event) => {
-        if (event.target instanceof Element && event.target.closest('.cm-editor')) event.preventDefault()
+        const view = event.target instanceof HTMLElement ? EditorView.findFromDOM(event.target) : null
+        if (!view) return
+        event.preventDefault()
+        view.setTabFocusMode(2000)
       }}
     >
       {open ? <SnippetForm editing={editing} onClose={() => onOpenChange(false)} /> : null}

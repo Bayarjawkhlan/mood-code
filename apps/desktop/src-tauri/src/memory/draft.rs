@@ -1,5 +1,5 @@
 use std::io::Read;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use chrono::{DateTime, Utc};
 use ignore::WalkBuilder;
@@ -106,12 +106,14 @@ struct Found {
 }
 
 // Hidden and ignored files never show up in the walk, and a link is skipped whatever it points at.
-fn files_of(root: &Path) -> Vec<Found> {
+fn files_of(root: &Path, closed: &[PathBuf]) -> Vec<Found> {
     let mut readme = None;
     let mut rules = Vec::new();
     let mut packages = Vec::new();
     let mut folders = Vec::new();
+    let left_out: Vec<PathBuf> = closed.iter().map(|rel| root.join(rel)).collect();
     let walk = WalkBuilder::new(root)
+        .filter_entry(move |entry| !left_out.iter().any(|folder| entry.path() == folder))
         .max_depth(Some(2))
         .follow_links(false)
         .require_git(false)
@@ -185,11 +187,35 @@ fn lines_of(text: &str, limit: usize) -> Vec<String> {
     text.lines().filter_map(shown_line).take(limit).collect()
 }
 
-async fn commits(folder: &str, filter: &[&str]) -> Vec<String> {
+// Keeps git away from the folders of closed projects, whose names and commits belong in no soul but theirs.
+fn without(closed: &[PathBuf]) -> Vec<String> {
+    if closed.is_empty() {
+        return Vec::new();
+    }
+    let excluded = closed
+        .iter()
+        .map(|rel| format!(":(exclude,literal){}", rel.display()));
+    [".".to_string()].into_iter().chain(excluded).collect()
+}
+
+async fn git_lines(folder: &str, args: &[&str], closed: &[PathBuf]) -> String {
+    let paths = without(closed);
+    let paths = paths.iter().map(String::as_str);
+    // Without it `git::run` takes `:(exclude)` for a file name.
+    let args: Vec<&str> = ["--no-literal-pathspecs"]
+        .iter()
+        .chain(args)
+        .copied()
+        .chain(["--"])
+        .chain(paths)
+        .collect();
+    git::run(folder, &args).await.unwrap_or_default()
+}
+
+async fn commits(folder: &str, filter: &[&str], closed: &[PathBuf]) -> Vec<String> {
     let args = [&["log", "--no-merges", "--format=%s"], filter].concat();
     // A folder without git has no commits to show.
-    let text = git::run(folder, &args).await.unwrap_or_default();
-    lines_of(&text, usize::MAX)
+    lines_of(&git_lines(folder, &args, closed).await, usize::MAX)
 }
 
 // A random line around each text, so nothing in a project's file can pass as the end of it.
@@ -238,6 +264,8 @@ pub struct Draft {
     pub vault: std::path::PathBuf,
     pub project: ProjectRef,
     pub folder: String,
+    // Where in the folder closed projects are.
+    pub closed: Vec<PathBuf>,
     pub is_first: bool,
 }
 
@@ -251,9 +279,10 @@ pub async fn write(
         vault,
         project,
         folder,
+        closed,
         is_first,
     } = draft;
-    let last = commits(&folder, &["-n", DRAFT_COMMITS]).await;
+    let last = commits(&folder, &["-n", DRAFT_COMMITS], &closed).await;
     let (root, asked) = (vault.clone(), project.clone());
     let read = blocking(move || {
         let vault = Vault::new(root);
@@ -261,7 +290,7 @@ pub async fn write(
         if is_first && current.is_some() {
             return Ok(None);
         }
-        let mut found = files_of(Path::new(&folder));
+        let mut found = files_of(Path::new(&folder), &closed);
         found.extend(notes_of(&vault, &asked));
         if found.is_empty() && last.is_empty() {
             return Err(AppError::msg(
@@ -314,6 +343,7 @@ pub async fn evidence(
     project: ProjectRef,
     thread_id: Option<String>,
     folder: &str,
+    closed: &[PathBuf],
 ) -> AppResult<Option<Evidence>> {
     let read = blocking(move || {
         let vault = Vault::new(vault);
@@ -331,29 +361,30 @@ pub async fn evidence(
         .map_or_else(|| file_saved_at.into(), |at| at.with_timezone(&Utc))
         .to_rfc3339();
     let since = format!("--since={saved_at}");
-    let commits = commits(folder, &["-n", SINCE_COMMITS, &since]).await;
+    let commits = commits(folder, &["-n", SINCE_COMMITS, &since], closed).await;
     Ok(Some(Evidence {
         text,
         commits,
-        files: changed_files(folder, &saved_at).await,
+        files: changed_files(folder, &saved_at, closed).await,
     }))
 }
 
-async fn changed_files(folder: &str, since: &str) -> Vec<String> {
+async fn changed_files(folder: &str, since: &str, closed: &[PathBuf]) -> Vec<String> {
     let before = format!("--before={since}");
     let base = git::run(folder, &["rev-list", "-1", &before, "HEAD"])
         .await
         .unwrap_or_default();
     let mut text = match base.trim() {
         "" => String::new(),
-        base => git::run(folder, &["diff", "--name-only", "--relative", base, "--"])
-            .await
-            .unwrap_or_default(),
+        base => git_lines(folder, &["diff", "--name-only", "--relative", base], closed).await,
     };
     text.push_str(
-        &git::run(folder, &["ls-files", "--others", "--exclude-standard"])
-            .await
-            .unwrap_or_default(),
+        &git_lines(
+            folder,
+            &["ls-files", "--others", "--exclude-standard"],
+            closed,
+        )
+        .await,
     );
     lines_of(&text, SINCE_FILES)
 }
@@ -401,7 +432,7 @@ mod tests {
         }
 
         fn read(&self) -> String {
-            input(&self.project, &files_of(&self.root()), &[], None)
+            input(&self.project, &files_of(&self.root(), &[]), &[], None)
         }
 
         #[cfg(unix)]
@@ -432,6 +463,7 @@ mod tests {
                     vault: self.vault().root().to_path_buf(),
                     project: self.project.clone(),
                     folder: self.root().to_string_lossy().into_owned(),
+                    closed: Vec::new(),
                     is_first,
                 },
             ))
@@ -575,6 +607,7 @@ mod tests {
                 fixture.project.clone(),
                 Some(thread.to_string()),
                 &fixture.root().to_string_lossy(),
+                &[],
             ))
             .unwrap()
         };
@@ -584,6 +617,42 @@ mod tests {
         assert!(!section.contains("CLAUDE.md") && !section.contains("dist"));
         std::fs::remove_file(vault.root().join("teka/SOUL.md")).unwrap();
         assert!(ask("t2").is_none());
+    }
+
+    #[test]
+    fn a_soul_is_written_without_what_a_closed_project_inside_holds() {
+        let fixture = Fixture::new();
+        for folder in ["apps/plum", "plum/deep"] {
+            std::fs::create_dir_all(fixture.root().join(folder)).unwrap();
+            std::fs::write(fixture.root().join(folder).join("a.ts"), "1").unwrap();
+        }
+        let closed = [PathBuf::from("apps/plum"), PathBuf::from("plum")];
+        let titles = |closed: &[PathBuf]| {
+            let found = files_of(&fixture.root(), closed);
+            found
+                .into_iter()
+                .map(|found| found.text)
+                .collect::<String>()
+        };
+        assert!(titles(&[]).contains("apps/plum/") && titles(&[]).contains("plum/deep/"));
+        assert!(!titles(&closed).contains("plum") && titles(&closed).contains("apps/web/"));
+
+        fixture.git(&["init", "-q"]);
+        for (files, subject) in [("README.md", "feat: a shop"), ("plum", "feat: secret plum")] {
+            fixture.git(&["add", files]);
+            fixture.git(&["commit", "-qm", subject]);
+        }
+        let folder = fixture.root().to_string_lossy().into_owned();
+        let seen = |closed: &[PathBuf]| {
+            tauri::async_runtime::block_on(async {
+                let commits = commits(&folder, &[], closed).await;
+                let files = changed_files(&folder, "2001-01-01", closed).await;
+                format!("{commits:?} {files:?}")
+            })
+        };
+        assert!(seen(&[]).contains("secret plum") && seen(&[]).contains("apps/plum/a.ts"));
+        assert!(!seen(&closed).contains("plum") && seen(&closed).contains("a shop"));
+        assert!(seen(&closed).contains("AGENTS.md"));
     }
 
     #[test]
@@ -612,6 +681,7 @@ mod tests {
             fixture.project.clone(),
             None,
             &fixture.root().to_string_lossy(),
+            &[],
         ));
         let section = evidence.unwrap().unwrap().section();
         assert!(section.contains("feat: replace the database"), "{section}");
@@ -648,8 +718,8 @@ mod tests {
         let old = std::fs::read_to_string(&file).unwrap();
         std::fs::write(&file, old.replace("Server.", note)).unwrap();
         let root = fixture.root().to_string_lossy().into_owned();
-        let last = tauri::async_runtime::block_on(commits(&root, &[]));
-        let mut found = files_of(&fixture.root());
+        let last = tauri::async_runtime::block_on(commits(&root, &[], &[]));
+        let mut found = files_of(&fixture.root(), &[]);
         found.extend(notes_of(&vault, project));
         let read = input(project, &found, &last, None);
         assert!(!read.contains("hunter2"), "{read}");

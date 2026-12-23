@@ -148,7 +148,12 @@ pub fn launch_args(start: &Start, options: &SessionOptions, guard: &Guard) -> Ve
     // Grep and Glob ask nobody about a file that only an `ask` rule names, so these are denied. `//` starts at the disk's
     // root: a pattern without it holds only in the folder the session runs in.
     if *guard != Guard::Open || options.read_only {
-        settings["permissions"]["deny"] = json!(["Read(//**/.env)", "Read(//**/.env.*)"]);
+        let mut denied = vec!["Read(//**/.env)", "Read(//**/.env.*)"];
+        // It has no git, and the plain files in there name branches, commits and folders of other worktrees.
+        if options.read_only && matches!(guard, Guard::Limited { .. }) {
+            denied.extend(["Read(//**/.git)", "Read(//**/.git/**)"]);
+        }
+        settings["permissions"]["deny"] = json!(denied);
     }
     // Claude Code runs commands it knows to be read-only without asking, unless a rule says to ask.
     match guard {
@@ -419,7 +424,12 @@ mod tests {
         let settings: Value = serde_json::from_str(&args[settings + 1]).unwrap();
         assert_eq!(
             settings["permissions"]["deny"],
-            json!(["Read(//**/.env)", "Read(//**/.env.*)"])
+            json!([
+                "Read(//**/.env)",
+                "Read(//**/.env.*)",
+                "Read(//**/.git)",
+                "Read(//**/.git/**)"
+            ])
         );
     }
 
@@ -524,11 +534,11 @@ mod tests {
             let args = launch_args(&start, options, &guard);
             let at = args.iter().position(|arg| arg == "--settings").unwrap();
             let settings: Value = serde_json::from_str(&args[at + 1]).unwrap();
-            assert_eq!(
-                settings["permissions"]["deny"],
-                json!(["Read(//**/.env)", "Read(//**/.env.*)"]),
-                "{who}"
-            );
+            let mut denied = vec!["Read(//**/.env)", "Read(//**/.env.*)"];
+            if options.read_only && guard != Guard::Open {
+                denied.extend(["Read(//**/.git)", "Read(//**/.git/**)"]);
+            }
+            assert_eq!(settings["permissions"]["deny"], json!(denied), "{who}");
         }
         let own = launch_args(&start, &free, &Guard::Open).join(" ");
         assert!(!own.contains("permissions"));

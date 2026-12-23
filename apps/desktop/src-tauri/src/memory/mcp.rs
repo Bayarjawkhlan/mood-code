@@ -488,18 +488,26 @@ fn by_origin(reach: &Reach, lines: Vec<(String, String)>) -> String {
     }
 }
 
-// What one project keeps to itself must not reach the notes that every project reads.
-fn check_everyones(who: &SessionMemory, reach: &Reach) -> AppResult<()> {
+// What one project keeps to itself must not reach what other projects read.
+fn check_read_by_others(reach: &Reach) -> AppResult<()> {
     if !reach.keeps_to_itself() {
         return Ok(());
     }
-    Err(AppError::msg(if who.serves_all {
+    Err(AppError::msg(if reach.who.serves_all {
         "Your memory tools serve every project at once and cannot tell in which one this thread works, so nothing was \
-         saved where every project reads it. The user can write that note on the Memory page"
+         saved where other projects read it. The user can write that note on the Memory page"
     } else {
-        "This project keeps its memory to itself, and every project reads the notes in \"me\" and \"notes\", so nothing \
-         was saved. Use scope \"project\", or tell the user, who can write that note on the Memory page"
+        "This session works in a project that keeps its memory to itself, and other projects read what goes there, so \
+         nothing was saved. Save it in the notes of that project, or tell the user, who can write that note on the \
+         Memory page"
     }))
+}
+
+fn check_other_target(reach: &Reach, slug: &str) -> AppResult<()> {
+    if reach.is_shared(slug) {
+        check_read_by_others(reach)?;
+    }
+    Ok(())
 }
 
 fn text_result(text: String, is_error: bool) -> Value {
@@ -571,7 +579,6 @@ fn suggested(vault: &Vault, reach: &Reach, path: &str) -> String {
 
 fn link(
     vault: &Vault,
-    who: &SessionMemory,
     project: Option<&ProjectRef>,
     reach: &Reach,
     args: &Value,
@@ -580,13 +587,14 @@ fn link(
     let rel = vault.rel(path)?;
     let folder = rel.split('/').next().unwrap_or_default();
     if super::in_session_scope(&rel, None) {
-        check_everyones(who, reach)?;
+        check_read_by_others(reach)?;
     } else if !super::in_session_scope(&rel, project) {
         let folder = vault
             .existing_project(folder)
             .filter(|_| project.is_none())
             .ok_or_else(|| AppError::msg(NOT_WRITABLE))?;
         reach.writes_to(&folder.slug)?;
+        check_other_target(reach, &folder.slug)?;
     }
     let listed = paths(args);
     let open = open_paths(vault, reach, &listed);
@@ -654,6 +662,7 @@ fn update_soul(
             "{error}. Pass project: the project scope the Memory block names"
         ))
     })?;
+    check_other_target(reach, &project.slug)?;
     // The answer to an old revision holds the soul, and this session cannot prove whose thread it is.
     if vault
         .soul_text(&project)
@@ -747,9 +756,12 @@ fn call_tool(who: &SessionMemory, name: &str, args: &Value, today: &str) -> Valu
             let refused = match &scope {
                 Scope::Project(project) => reach
                     .writes_to(&project.slug)
-                    .map_err(|error| unknown_scope(&error.to_string())),
+                    .map_err(|error| unknown_scope(&error.to_string()))
+                    .and_then(|()| {
+                        check_other_target(reach, &project.slug).map_err(|error| error.to_string())
+                    }),
                 Scope::Me | Scope::Notes => {
-                    check_everyones(who, reach).map_err(|error| error.to_string())
+                    check_read_by_others(reach).map_err(|error| error.to_string())
                 }
             };
             if let Err(error) = refused {
@@ -781,7 +793,7 @@ fn call_tool(who: &SessionMemory, name: &str, args: &Value, today: &str) -> Valu
                 Err(error) => text_result(error.to_string(), true),
             }
         }
-        "memory_link" => match link(vault, who, project, reach, args) {
+        "memory_link" => match link(vault, project, reach, args) {
             Ok(text) => text_result(text, false),
             Err(error) => text_result(error.to_string(), true),
         },

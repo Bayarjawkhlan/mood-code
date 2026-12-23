@@ -165,6 +165,7 @@ impl SessionMemory {
             })
             .collect();
         let access = Access {
+            closed: Vec::new(),
             enabled: true,
             projects,
         };
@@ -728,6 +729,26 @@ fn apply_changes(
         .collect()
 }
 
+struct CuratorLimits {
+    file: std::path::PathBuf,
+    project: Option<String>,
+    works_in: Vec<String>,
+}
+
+impl CuratorLimits {
+    // None when nothing may be saved at all: memory is off, or every note it could write would be read elsewhere.
+    fn stays_inside(&self) -> Option<bool> {
+        if let Some(path) = &self.project
+            && access::is_off(&self.file, path)
+        {
+            return None;
+        }
+        let paths: Vec<String> = self.works_in.iter().chain(&self.project).cloned().collect();
+        let stays_inside = access::keeps_to_itself(&self.file, &paths);
+        (!stays_inside || self.project.is_some()).then_some(stays_inside)
+    }
+}
+
 #[tauri::command]
 pub async fn memory_curate(
     app: AppHandle,
@@ -743,23 +764,30 @@ pub async fn memory_curate(
         }
         None => None,
     };
-    let stays_inside = {
-        let file = access_file(&app)?;
-        let mut paths = request.works_in;
-        paths.extend(request.project.as_ref().map(|project| project.path.clone()));
-        blocking(move || Ok(access::keeps_to_itself(&file, &paths))).await?
+    let limits = CuratorLimits {
+        file: access_file(&app)?,
+        project: request.project.as_ref().map(|input| input.path.clone()),
+        works_in: request.works_in,
     };
-    // Every note it could write would be read elsewhere.
-    if stays_inside && project.is_none() {
+    let (limits, stays_inside, closed) = blocking(move || {
+        let stays_inside = limits.stays_inside();
+        let closed = match (&limits.project, stays_inside) {
+            (Some(path), Some(_)) => access::closed_below(&limits.file, path)?,
+            _ => Vec::new(),
+        };
+        Ok((limits, stays_inside, closed))
+    })
+    .await?;
+    let Some(stays_inside) = stays_inside else {
         return Ok(Vec::new());
-    }
+    };
     let providers = providers.inner().clone();
     let account = request.account.clone();
     let runtime = blocking(move || providers.runtime(&account)).await?;
     let evidence = match (&project, &request.folder) {
         (Some(project), Some(folder)) => {
             let (project, thread) = (project.clone(), request.thread_id.clone());
-            draft::evidence(root.clone(), project, thread, folder).await?
+            draft::evidence(root.clone(), project, thread, folder, &closed).await?
         }
         _ => None,
     };
@@ -785,12 +813,16 @@ pub async fn memory_curate(
     let changes = curator::parse_changes(&raw)?;
     let thread_id = request.thread_id;
     blocking(move || {
+        // The owner may have closed the project while the model ran.
+        let Some(stays_now) = limits.stays_inside() else {
+            return Ok(Vec::new());
+        };
         let vault = Vault::new(&root);
         let mut applied = apply_changes(
             &vault,
             &changes,
             project.as_ref(),
-            stays_inside,
+            stays_inside || stays_now,
             &mcp::today(),
         );
         if let (Some(project), Some(read)) = (&project, &read) {
@@ -852,11 +884,13 @@ pub async fn memory_draft_soul(
     let ProjectInput { name, path } = request.project;
     let providers = providers.inner().clone();
     let (vault, folder, account) = (root.clone(), path.clone(), request.account);
-    let (runtime, project) = blocking(move || {
+    let file = access_file(&app)?;
+    let (runtime, project, closed) = blocking(move || {
         let project = Vault::new(vault)
             .project(&name, &path)?
             .ok_or_else(|| AppError::msg("That project cannot have a memory folder"))?;
-        Ok((providers.runtime(&account)?, project))
+        let closed = access::closed_below(&file, &path)?;
+        Ok((providers.runtime(&account)?, project, closed))
     })
     .await?;
     let model = request.model.filter(|model| !model.trim().is_empty());
@@ -867,6 +901,7 @@ pub async fn memory_draft_soul(
             vault: root.clone(),
             project,
             folder,
+            closed,
             is_first: request.is_first,
         },
     )
@@ -1136,6 +1171,40 @@ mod tests {
         assert!(vault.note_text(&shared.path).unwrap().contains("Plain."));
         assert!(paths(true, None).is_empty());
         assert!(paths(false, Some(&client)).contains(&"notes/2026-12-07-decision".to_string()));
+    }
+
+    #[test]
+    fn the_curator_asks_again_what_it_may_save() {
+        let dir = tempfile::tempdir().unwrap();
+        let limits = |project: Option<&str>, works_in: &[&str]| CuratorLimits {
+            file: access::file_in(dir.path()),
+            project: project.map(Into::into),
+            works_in: works_in.iter().map(|path| path.to_string()).collect(),
+        };
+        let (own, bots) = (limits(Some("/p/shop"), &[]), limits(None, &["/p/shop"]));
+        assert_eq!((own.stays_inside(), bots.stays_inside()), (None, None));
+        let mut access = Access {
+            enabled: true,
+            projects: vec![access::ProjectAccess {
+                name: "Shop".into(),
+                path: "/p/shop".into(),
+                on: true,
+                shared: true,
+                archived: false,
+            }],
+            closed: Vec::new(),
+        };
+        let mut asked = |on: bool, shared: bool, enabled: bool| {
+            access.enabled = enabled;
+            access.projects[0].on = on;
+            access.projects[0].shared = shared;
+            access::save(&own.file, &access).unwrap();
+            (own.stays_inside(), bots.stays_inside())
+        };
+        assert_eq!(asked(true, true, true), (Some(false), Some(false)));
+        assert_eq!(asked(true, false, true), (Some(true), None));
+        assert_eq!(asked(false, true, true), (None, None));
+        assert_eq!(asked(true, true, false), (None, None));
     }
 
     #[test]

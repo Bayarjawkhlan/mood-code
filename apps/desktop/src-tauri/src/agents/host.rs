@@ -758,7 +758,8 @@ impl SessionHost {
                 }
                 let limits = if codex::is_held(limited, &state.options) {
                     let mut read_dirs = limits::skill_dirs(state.bot.as_ref());
-                    read_dirs.extend(limits::git_dirs(&state.roots()).await);
+                    let answers = session.ledger.lock().asks.is_some();
+                    read_dirs.extend(limits::git_reads(&state.roots(), answers).await);
                     if let Some(home) = std::env::home_dir() {
                         read_dirs.extend(limits::tool_dirs(&home));
                     }
@@ -1591,9 +1592,9 @@ async fn claude_catalog(runtime: &Runtime, fast: bool) -> AppResult<Catalog> {
 // An OpenCode server serves every session of its instance, so Mood Code's MCP server joins it when the server starts.
 // A config the instance sets itself wins.
 // Every OpenCode session of an account shares one tool server, which reads each shared project. So a session that others
-// read, or that may read only some projects, does without its memory tools.
+// read, that may read only some projects, or whose memory is off does without its memory tools.
 fn hides_memory(is_shared: bool, memory: Option<&SessionMemory>) -> bool {
-    is_shared || memory.is_some_and(|memory| memory.only_projects.is_some())
+    is_shared || memory.is_none_or(|memory| memory.only_projects.is_some())
 }
 
 fn with_opencode_tools(mut runtime: Runtime, tools: Option<&ToolServer>) -> Runtime {
@@ -2157,7 +2158,9 @@ mod tests {
             only_projects: Some(vec!["/p/teka".into()]),
             ..SessionMemory::default()
         };
-        assert!(!hides_memory(false, Some(&owners)) && !hides_memory(false, None));
+        assert!(!hides_memory(false, Some(&owners)));
+        // Memory is off in its project.
+        assert!(hides_memory(false, None));
         assert!(hides_memory(false, Some(&bots)) && hides_memory(true, Some(&owners)));
     }
 

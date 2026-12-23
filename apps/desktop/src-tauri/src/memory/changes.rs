@@ -131,9 +131,11 @@ impl Vault {
             Some(entry) => Ok(entry.undoable()),
             // A rename checks the text itself.
             None if undo.renamed.is_none()
-                && self
-                    .note_text(&self.rel(&undo.path)?)
-                    .is_some_and(|text| undo.left.as_ref() != Some(&mark_of(&text))) =>
+                && match self.note_text(&self.rel(&undo.path)?) {
+                    Some(text) => undo.left.as_ref() != Some(&mark_of(&text)),
+                    // Moved or deleted since.
+                    None => undo.left.is_some(),
+                } =>
             {
                 Err(AppError::msg(CHANGED_SINCE))
             }
@@ -418,6 +420,7 @@ mod tests {
         let trashed = Undo {
             previous: Some(text.clone()),
             line_after: None,
+            left: None,
             ..update.undo
         };
         vault.undo(&trashed).unwrap();
@@ -449,6 +452,12 @@ mod tests {
             "Typed by the owner."
         );
         assert_eq!(vault.index_text("notes/index.md"), index);
+
+        std::fs::rename(&file, file.with_file_name("moved.md")).unwrap();
+        for undo in [&update.undo, &note.undo] {
+            assert_eq!(vault.undo(undo).unwrap_err().to_string(), CHANGED_SINCE);
+        }
+        assert!(!file.exists());
 
         std::fs::write(&file, written).unwrap();
         vault.undo(&update.undo).unwrap();

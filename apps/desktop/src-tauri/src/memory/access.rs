@@ -28,6 +28,9 @@ pub struct Access {
     pub enabled: bool,
     // The last used first.
     pub projects: Vec<ProjectAccess>,
+    // The real folders of all closed projects, those the app no longer lists too.
+    #[serde(default)]
+    pub closed: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -70,6 +73,7 @@ pub fn save_all(file: &Path, mut access: Access, closed: &ClosedFolders) -> AppR
             real,
         });
     }
+    access.closed = [&closed.private[..], &closed.off[..]].concat();
     save(file, &access)?;
     Ok(places)
 }
@@ -128,17 +132,92 @@ fn is_within(outer: &str, inner: &str) -> bool {
     holds(&real) || holds(Path::new(inner))
 }
 
-// The names of the closed projects inside this one's folder. An agent that reads there would read theirs too.
-pub fn closed_inside(file: &Path, path: &str) -> AppResult<Vec<String>> {
-    Ok(closed_in(&read(file)?.projects, path))
+// The repository's own folder, which every worktree and every folder in one shares. Read from the files, because this
+// runs before each turn for each closed project.
+fn git_folder(path: &str) -> Option<PathBuf> {
+    let real = PathBuf::from(project_key(path));
+    real.ancestors().find_map(|dir| {
+        if dir.join("HEAD").is_file() && dir.join("objects").is_dir() {
+            return Some(dir.to_path_buf());
+        }
+        let git = dir.join(".git");
+        if git.is_dir() {
+            return Some(git);
+        }
+        let text = std::fs::read_to_string(&git).ok()?;
+        let own = dir.join(text.trim().strip_prefix("gitdir:")?.trim());
+        let common = std::fs::read_to_string(own.join("commondir")).unwrap_or_default();
+        Some(own.join(common.trim()))
+    })
 }
 
-fn closed_in(projects: &[ProjectAccess], path: &str) -> Vec<String> {
-    projects
-        .iter()
-        .filter(|project| project.is_closed() && is_within(path, &project.path))
-        .map(|project| project.name.clone())
+// The names of the closed projects an agent could read from this one's folder: those inside it, and those whose files
+// are in the same git history.
+pub fn closed_inside(file: &Path, path: &str) -> AppResult<Vec<String>> {
+    Ok(closed_in(&read(file)?, path))
+}
+
+fn closed_in(access: &Access, path: &str) -> Vec<String> {
+    let own_git = git_folder(path);
+    let shares_git = |other: &str| {
+        git_folder(other).is_some_and(|git| {
+            is_within(path, &git.to_string_lossy())
+                || own_git
+                    .as_ref()
+                    .is_some_and(|own| is_same_folder(own, &git))
+        })
+    };
+    closed_folders(access)
+        .into_iter()
+        .filter(|(_, folder)| is_within(path, folder) || shares_git(folder))
+        .map(|(name, _)| name)
         .collect()
+}
+
+// Name and folder. A project the app no longer lists counts while its folder is there, by the folder's name.
+fn closed_folders(access: &Access) -> Vec<(String, String)> {
+    let listed: Vec<String> = access
+        .projects
+        .iter()
+        .map(|project| project_key(&project.path))
+        .collect();
+    let removed = access
+        .closed
+        .iter()
+        .filter(|folder| !listed.contains(folder) && Path::new(folder).exists())
+        .map(|folder| {
+            let name = Path::new(folder).file_name().unwrap_or_default();
+            (name.to_string_lossy().into_owned(), folder.clone())
+        });
+    access
+        .projects
+        .iter()
+        .filter(|project| project.is_closed())
+        .map(|project| (project.name.clone(), project.path.clone()))
+        .chain(removed)
+        .collect()
+}
+
+// Where in the project the folders of closed projects are.
+pub fn closed_below(file: &Path, path: &str) -> AppResult<Vec<PathBuf>> {
+    let below = |outer: &Path, inner: &Path| {
+        let rel = inner.strip_prefix(outer).ok()?;
+        (rel != Path::new("")).then(|| rel.to_path_buf())
+    };
+    let real = PathBuf::from(project_key(path));
+    let mut found: Vec<PathBuf> = closed_folders(&read(file)?)
+        .iter()
+        .flat_map(|(_, folder)| {
+            [
+                below(&real, Path::new(&project_key(folder))),
+                below(Path::new(path), Path::new(folder)),
+            ]
+        })
+        .flatten()
+        .collect();
+    found.sort();
+    found.dedup();
+    Ok(found)
 }
 
 // Whether agents of other projects get an answer about this one now. The reasons go to the agent that asks, so a closed
@@ -152,12 +231,13 @@ pub enum Asked {
 }
 
 pub fn asked(file: &Path, path: &str) -> AppResult<Asked> {
-    let projects = read(file)?.projects;
+    let access = read(file)?;
     let key = project_key(path);
-    let project = projects
+    let project = access
+        .projects
         .iter()
         .find(|project| !project.is_closed() && project_key(&project.path) == key);
-    let Some(project) = project.filter(|_| closed_in(&projects, path).is_empty()) else {
+    let Some(project) = project.filter(|_| closed_in(&access, path).is_empty()) else {
         return Ok(Asked::Unknown);
     };
     if project.archived {
@@ -189,10 +269,22 @@ pub fn check_asked(file: &Path, path: &str) -> AppResult<()> {
 pub fn keeps_to_itself(file: &Path, paths: &[String]) -> bool {
     let keys: Vec<String> = paths.iter().map(|path| project_key(path)).collect();
     read(file).map_or(true, |access| {
+        access.closed.iter().any(|folder| keys.contains(folder))
+            || access
+                .projects
+                .iter()
+                .any(|project| project.is_closed() && keys.contains(&project_key(&project.path)))
+    })
+}
+
+// Whether its memory is off. True without a readable list, or while memory is off everywhere.
+pub fn is_off(file: &Path, path: &str) -> bool {
+    let key = project_key(path);
+    read(file).map_or(true, |access| {
         access
             .projects
             .iter()
-            .any(|project| project.is_closed() && keys.contains(&project_key(&project.path)))
+            .any(|project| !project.on && project_key(&project.path) == key)
     })
 }
 
@@ -215,7 +307,7 @@ pub struct Other {
 // What one session may read and write right now.
 pub struct Reach<'a> {
     vault: &'a Vault,
-    who: &'a SessionMemory,
+    pub who: &'a SessionMemory,
     known: Vec<Known>,
     // Vault folders of projects the app no longer lists, so nobody can say whether they are shared.
     lost: Vec<String>,
@@ -296,11 +388,18 @@ impl<'a> Reach<'a> {
         project.on && (self.is_own(&project.slug) || (project.shared && self.is_in_reach(project)))
     }
 
-    // Whether this session may not write what every project reads: what it knows can come from a closed project.
+    // Whether this session may not write what other projects read: what it knows can come from a closed project.
     pub fn keeps_to_itself(&self) -> bool {
         self.known.iter().any(|project| {
-            !project.shared && (self.is_own(&project.slug) || (self.who.serves_all && project.on))
+            let is_closed = !(project.on && project.shared);
+            (is_closed && self.is_own(&project.slug))
+                || (self.who.serves_all && project.on && !project.shared)
         })
+    }
+
+    // The projects that others read too, though this session may otherwise write there.
+    pub fn is_shared(&self, slug: &str) -> bool {
+        self.project(slug).is_some_and(|project| project.shared)
     }
 
     // `folder` in lower case.
@@ -366,13 +465,23 @@ impl<'a> Reach<'a> {
     }
 
     // For words that are only perhaps a path: `and/or` names no project.
-    fn names_closed(&self, words: &str) -> bool {
-        words.split_once('/').is_some_and(|(folder, _)| {
-            let folder = folder.to_lowercase();
-            self.lost.contains(&folder)
-                || self
-                    .project(&folder)
-                    .is_some_and(|project| self.hides(project))
+    fn names_closed(&self, path: &str) -> bool {
+        let folders = path.split('/').rev().skip(1);
+        folders.map(str::to_lowercase).any(|folder| {
+            if self
+                .project(&folder)
+                .is_some_and(|project| !self.hides(project))
+            {
+                return false;
+            }
+            let hidden = self.known.iter().filter(|project| self.hides(project));
+            let slugs = hidden.map(|project| &project.slug).chain(&self.lost);
+            // `old_shop/SOUL` can stand for the folder `shop` too.
+            slugs.into_iter().any(|slug| {
+                folder
+                    .strip_suffix(slug.as_str())
+                    .is_some_and(|before| !before.ends_with(char::is_alphanumeric))
+            })
         })
     }
 
@@ -423,18 +532,17 @@ impl<'a> Reach<'a> {
 
     // An index line holds a soul's first words without their link brackets, so a closed project shows there as a path.
     pub fn shown_label(&self, label: &str) -> String {
-        label
-            .split(' ')
-            .map(|word| {
-                let path = word.trim_matches(|c: char| !c.is_alphanumeric());
-                if self.names_closed(path) {
-                    word.replacen(path, CLOSED_LINK, 1)
-                } else {
-                    word.to_string()
-                }
-            })
-            .collect::<Vec<_>>()
-            .join(" ")
+        let mut shown = String::with_capacity(label.len());
+        for part in label.split_inclusive(|c| !is_path_char(c)) {
+            let path = part.trim_end_matches(|c| !is_path_char(c));
+            if self.names_closed(path) {
+                shown.push_str(CLOSED_LINK);
+                shown.push_str(&part[path.len()..]);
+            } else {
+                shown.push_str(part);
+            }
+        }
+        shown
     }
 
     // Whether a session that serves every project may say what this one's soul holds.
@@ -479,7 +587,7 @@ impl<'a> Reach<'a> {
                     name: plain(&project.name, NAME_CHARS),
                     about: text
                         .and_then(|text| soul::first_line(&self.shown(&path, &text)))
-                        .map(|line| plain(&line, ABOUT_CHARS))
+                        .map(|line| plain(&self.shown_label(&line), ABOUT_CHARS))
                         .filter(|line| !line.is_empty()),
                 };
                 (is_linked, other)
@@ -492,6 +600,10 @@ impl<'a> Reach<'a> {
             .map(|(_, other)| other)
             .collect()
     }
+}
+
+fn is_path_char(c: char) -> bool {
+    c.is_alphanumeric() || matches!(c, '/' | '-' | '_' | '.')
 }
 
 fn names_project(text: &str, slug: &str) -> bool {
@@ -560,6 +672,7 @@ mod tests {
                 _dir: dir,
                 vault,
                 access: Access {
+                    closed: Vec::new(),
                     enabled: true,
                     projects: projects.into(),
                 },
@@ -1085,8 +1198,37 @@ mod tests {
             .vault
             .add(&Scope::Me, None, "Trade", label, "Toys.", TODAY)
             .unwrap();
+        for (at, words) in [
+            "via:cellar/SOUL",
+            "(cellar/notes/x)",
+            "see shop/cellar/SOUL,cellar/SOUL",
+            "old_cellar/SOUL",
+            "Via:Cellar/SOUL",
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let title = format!("Way {at}");
+            fixture
+                .vault
+                .add(&Scope::Me, None, &title, words, "Toys.", TODAY)
+                .unwrap();
+        }
+        fixture
+            .vault
+            .add(
+                &Scope::Me,
+                None,
+                "Fine",
+                "by:teka/SOUL and/or more",
+                "x",
+                TODAY,
+            )
+            .unwrap();
         let block = fixture.block("teka");
         assert!(block.contains("Sold through"), "{block}");
+        assert!(block.contains("by:teka/SOUL and/or more"), "{block}");
+        assert!(!block.to_lowercase().contains("cellar"), "{block}");
         assert!(
             block.contains("[[shop/SOUL]]: \"The shop front of"),
             "{block}"
@@ -1143,6 +1285,115 @@ mod tests {
         assert!(keeps("/p/shop") && !keeps("/p/teka"));
         std::fs::remove_file(&file).unwrap();
         assert!(keeps("/p/teka"));
+    }
+
+    #[test]
+    fn nothing_from_a_closed_project_goes_into_a_shared_one() {
+        let mut fixture = Fixture::new();
+        fixture.shop(|shop| shop.shared = false);
+        let bot = |fixture: &Fixture| SessionMemory {
+            own_bot: Some("moss".into()),
+            only_projects: Some(vec!["/p/teka".into(), "/p/shop".into()]),
+            ..fixture.who(None)
+        };
+        let before = fixture.vault.notes();
+        for who in [bot(&fixture), fixture.who(None).for_all()] {
+            let session = server(who);
+            for (name, args) in every_use("teka") {
+                if matches!(name, "memory_read" | "memory_search") {
+                    continue;
+                }
+                let (refused, text) = ask(&session, name, args);
+                assert!(
+                    refused && text.contains("on the Memory page"),
+                    "{name}: {text}"
+                );
+            }
+        }
+        assert_eq!(fixture.vault.notes(), before);
+
+        let write = |project: &str| json!({ "scope": project, "title": "Costs", "body": "plum" });
+        assert!(!ask(&server(bot(&fixture)), "memory_write", write("shop")).0);
+        fixture.shop(|shop| (shop.on, shop.shared) = (false, true));
+        assert!(ask(&server(bot(&fixture)), "memory_write", write("teka")).0);
+        fixture.shop(|shop| shop.on = true);
+        assert!(!ask(&server(bot(&fixture)), "memory_write", write("teka")).0);
+    }
+
+    #[test]
+    fn a_closed_project_in_the_same_git_history_closes_the_asked_one() {
+        let mut fixture = Fixture::new();
+        let disk = tempfile::tempdir().unwrap();
+        let at = |name: &str| disk.path().join(name).to_string_lossy().into_owned();
+        let git = |folder: &str, args: &[&str]| {
+            let done = std::process::Command::new("git")
+                .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+                .args(args)
+                .current_dir(disk.path().join(folder))
+                .output()
+                .unwrap();
+            assert!(done.status.success(), "{args:?}");
+        };
+        for folder in ["parent/b", "alone", "bare"] {
+            std::fs::create_dir_all(disk.path().join(folder)).unwrap();
+        }
+        for (folder, tree) in [("parent", "../tree"), ("alone", "../other")] {
+            git(folder, &["init", "-q"]);
+            git(folder, &["commit", "-q", "--allow-empty", "-m", "x"]);
+            git(folder, &["worktree", "add", "-q", tree]);
+        }
+        git("bare", &["clone", "-q", "--bare", "../alone", "repo.git"]);
+        git("bare/repo.git", &["worktree", "add", "-q", "../../far"]);
+        let file = file_in(fixture.vault.root());
+        for (asked_one, closed, is_open) in [
+            ("parent/b", "parent", false),
+            ("parent/b", "tree", false),
+            ("parent", "tree", false),
+            ("tree", "parent", false),
+            ("tree", "parent/b", false),
+            ("bare", "far", false),
+            ("alone", "parent", true),
+            ("far", "alone", true),
+        ] {
+            fixture.access.projects[0].path = at(asked_one);
+            fixture.shop(|shop| (shop.path, shop.shared) = (at(closed), false));
+            let answer = asked(&file, &at(asked_one)).unwrap();
+            let wanted = if is_open { Asked::Open } else { Asked::Unknown };
+            assert_eq!(answer, wanted, "{asked_one} beside {closed}");
+            let named = closed_inside(&file, &at(asked_one)).unwrap();
+            assert_eq!(named.is_empty(), is_open);
+            fixture.shop(|shop| shop.shared = true);
+            assert_eq!(asked(&file, &at(asked_one)).unwrap(), Asked::Open);
+        }
+    }
+
+    #[test]
+    fn a_closed_project_inside_stays_closed_when_the_app_no_longer_lists_it() {
+        let mut fixture = Fixture::new();
+        let disk = tempfile::tempdir().unwrap();
+        let inner = disk.path().join("work/client-b");
+        std::fs::create_dir_all(&inner).unwrap();
+        let work = disk.path().join("work").to_string_lossy().into_owned();
+        fixture.access.projects[0].path = work.clone();
+        fixture.access.projects.truncate(1);
+        let file = file_in(fixture.vault.root());
+        let real = project_key(&inner.to_string_lossy());
+        for (private, off) in [(vec![real.clone()], vec![]), (vec![], vec![real.clone()])] {
+            let closed = ClosedFolders { private, off };
+            save_all(&file, fixture.access.clone(), &closed).unwrap();
+            assert_eq!(asked(&file, &work).unwrap(), Asked::Unknown);
+            assert_eq!(closed_inside(&file, &work).unwrap(), ["client-b"]);
+            assert_eq!(
+                closed_below(&file, &work).unwrap(),
+                [PathBuf::from("client-b")]
+            );
+            assert!(keeps_to_itself(&file, std::slice::from_ref(&real)));
+        }
+        std::fs::remove_dir(&inner).unwrap();
+        assert_eq!(asked(&file, &work).unwrap(), Asked::Open);
+        std::fs::create_dir(&inner).unwrap();
+        save_all(&file, fixture.access.clone(), &ClosedFolders::default()).unwrap();
+        assert_eq!(asked(&file, &work).unwrap(), Asked::Open);
     }
 
     #[test]

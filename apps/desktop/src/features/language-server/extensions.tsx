@@ -25,6 +25,7 @@ import { keys } from '@/features/shortcuts/utils'
 import { DefinitionPicker } from './components/definition-picker'
 import { HoverCard } from './components/hover-card'
 import { HOVER_DELAY_MS } from './constants'
+import { inlayHints } from './inlay-hints'
 import { bulbMarkers, lightBulb, pressBulb } from './light-bulb'
 import {
   diagnosticsAt,
@@ -38,6 +39,8 @@ import {
 } from './protocol'
 import { renameSymbol } from './rename'
 import { renderInto } from './render'
+import { semanticColors } from './semantic-colors'
+import { symbolMarks } from './symbol-marks'
 import type { DefinitionTarget, EditorDiagnostic, HoverContent, LspRange, Severity } from './types'
 import { diagnosticsFor, hoverAt, isEnabled, onDiagnostics, serverRootOf } from './utils'
 
@@ -485,6 +488,9 @@ export const languageFeatures = (path: string, reveal: LanguageContext['reveal']
   diagnosticsGutter,
   lightBulb(path),
   renameSymbol,
+  symbolMarks(path),
+  inlayHints(path),
+  semanticColors(path),
   linkField,
   linkPlugin,
   definitionClick,

@@ -177,7 +177,7 @@ export const SCHEDULE_TABS = [
   { id: 'history', label: msg`History` }
 ] as const
 
-export const MIN_SCHEDULE_CARD_WIDTH = 320
+export const MIN_SCHEDULE_CARD_WIDTH = 460
 
 export const MIN_RUN_CARD_WIDTH = 400
 

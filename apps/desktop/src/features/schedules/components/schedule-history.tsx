@@ -4,9 +4,14 @@ import { PREVIEW_REFRESH_MS } from '../constants'
 import type { Schedule } from '../types'
 import { HistoryHead, HistoryRow } from './history-row'
 
-type ScheduleHistoryProps = { schedule: Schedule; openRunId: string | null; onOpen: (runId: string) => void }
+type ScheduleHistoryProps = {
+  schedule: Schedule
+  openRunId: string | null
+  lastRunId: string | null
+  onOpen: (runId: string) => void
+}
 
-export const ScheduleHistory = ({ schedule, openRunId, onOpen }: ScheduleHistoryProps) => {
+export const ScheduleHistory = ({ schedule, openRunId, lastRunId, onOpen }: ScheduleHistoryProps) => {
   const { t } = useLingui()
   const now = useNow(PREVIEW_REFRESH_MS)
 
@@ -30,6 +35,7 @@ export const ScheduleHistory = ({ schedule, openRunId, onOpen }: ScheduleHistory
             run={run}
             now={now}
             isOpen={run.id === openRunId}
+            isLastOpened={run.id === lastRunId}
             onOpen={() => onOpen(run.id)}
           />
         ))}

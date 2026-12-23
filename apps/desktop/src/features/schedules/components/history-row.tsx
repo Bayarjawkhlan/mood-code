@@ -18,21 +18,21 @@ import { RunStatusIcon } from './run-status-icon'
 export const HistoryHead = ({ hasName }: { hasName: boolean }) => (
   <div aria-hidden className='flex items-center gap-3 border-b border-line px-7 pb-2'>
     <span className='w-4 shrink-0' />
-    <span className='w-36 shrink-0 label'>
+    <span className='hidden w-44 shrink-0 label @[56rem]:block'>
       <Trans>Started</Trans>
     </span>
     {hasName ? (
-      <span className='w-44 shrink-0 label'>
-        <Trans>Automation</Trans>
+      <span className='hidden w-44 shrink-0 label @[56rem]:block'>
+        <Trans context='column'>Automation</Trans>
       </span>
     ) : null}
     <span className='flex-1 label'>
       <Trans>Result</Trans>
     </span>
-    <span className='hidden w-14 shrink-0 text-right label @xl:block'>
+    <span className='hidden w-14 shrink-0 text-right label @[56rem]:block'>
       <Trans>Took</Trans>
     </span>
-    <span className='hidden w-14 shrink-0 text-right label @xl:block'>
+    <span className='hidden w-14 shrink-0 text-right label @[56rem]:block'>
       <Trans>Cost</Trans>
     </span>
     <span className='w-14 shrink-0' />
@@ -46,10 +46,12 @@ type HistoryRowProps = {
   run: ScheduleRun
   now: number
   isOpen: boolean
+  // Where the focus returns to when the run is closed.
+  isLastOpened?: boolean
   onOpen: () => void
 }
 
-export const HistoryRow = ({ scheduleId, name, run, now, isOpen, onOpen }: HistoryRowProps) => {
+export const HistoryRow = ({ scheduleId, name, run, now, isOpen, isLastOpened = false, onOpen }: HistoryRowProps) => {
   const { t } = useLingui()
   useDateFormat()
   const threadExists = useWorkspace((state) => state.threads.some((thread) => thread.id === run.threadId))
@@ -87,31 +89,37 @@ export const HistoryRow = ({ scheduleId, name, run, now, isOpen, onOpen }: Histo
       <button
         type='button'
         aria-current={isOpen ? 'true' : undefined}
+        data-focus-home={isLastOpened ? '' : undefined}
         onClick={onOpen}
         className='flex min-w-0 flex-1 items-center gap-3 self-stretch py-1.5 text-left focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none'
       >
         <span className='w-4 shrink-0'>
           <RunStatusIcon run={run} needsYou={needsYou} />
         </span>
-        <span className='w-36 shrink-0 truncate font-mono text-xs text-fg2'>{startedAt}</span>
-        {name === null ? null : <span className='w-44 shrink-0 truncate text-[13px] text-foreground'>{name}</span>}
+        <span className='hidden w-44 shrink-0 truncate font-mono text-xs text-fg2 @[56rem]:block'>{startedAt}</span>
+        {name === null ? null : (
+          <span className='hidden w-44 shrink-0 truncate text-[13px] text-foreground @[56rem]:block'>{name}</span>
+        )}
         <span className='flex min-w-0 flex-1 flex-col'>
           <span
             className={cn(
-              'truncate text-[13px]',
+              'line-clamp-2 text-[13px] wrap-anywhere @[56rem]:line-clamp-1',
               isBad ? 'text-bad' : needsYou && run.status === 'running' ? 'text-warn' : 'text-foreground'
             )}
           >
             {[label, ...about].join(' · ')}
           </span>
+          <span className='truncate text-[12px] text-fg2 @[56rem]:hidden'>
+            {[name, startedAt].filter(Boolean).join(' · ')}
+          </span>
           <span className='truncate text-[12px] text-muted-foreground'>
             {result === null || isBad ? trigger : `${trigger} · ${result}`}
           </span>
         </span>
-        <span className='hidden w-14 shrink-0 text-right font-mono text-xs text-fg2 tabular-nums @xl:block'>
+        <span className='hidden w-14 shrink-0 text-right font-mono text-xs text-fg2 tabular-nums @[56rem]:block'>
           {run.endedAt === null || run.status === 'skipped' ? '' : formatDuration(run.endedAt - run.startedAt)}
         </span>
-        <span className='hidden w-14 shrink-0 text-right font-mono text-xs text-fg2 tabular-nums @xl:block'>
+        <span className='hidden w-14 shrink-0 text-right font-mono text-xs text-fg2 tabular-nums @[56rem]:block'>
           {run.costUsd === null ? '' : formatCost(run.costUsd)}
         </span>
       </button>

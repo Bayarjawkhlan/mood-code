@@ -11,6 +11,8 @@ import { useNewThread } from '@/features/new-thread/store'
 import { AutoCloseNotice } from '@/features/orchestration/components/auto-close'
 import { HeldReports } from '@/features/orchestration/components/held-reports'
 import { SubThreadDock } from '@/features/orchestration/components/sub-thread-dock'
+import { KeepPlaceContext, keepPlace } from '@/features/previews/keep-place'
+import type { KeepPlace } from '@/features/previews/keep-place'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { UserItem } from '@/features/workspace/types'
@@ -136,6 +138,11 @@ export const ThreadChat = ({
     stickToBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < STICK_TO_BOTTOM_PX
   }
 
+  const handleKeepPlace = useCallback<KeepPlace>(
+    (block, change) => keepPlace(scrollRef.current, stickToBottom.current, block, change),
+    []
+  )
+
   const handleJump = () => {
     stickToBottom.current = false
   }
@@ -195,17 +202,19 @@ export const ThreadChat = ({
           className='h-full [scrollbar-gutter:stable_both-edges] overflow-y-auto'
         >
           <div className={cn(LEDGER_COLUMN, 'flex flex-col pt-5 pb-6')}>
-            <ChatTranscript
-              threadId={threadId}
-              items={items}
-              subThreads={subThreads}
-              isRunning={isRunning}
-              canRewindChat={canRewindChat}
-              onRewind={!isRemote && runsOn === null ? handleRewind : undefined}
-              onForkFrom={capabilities?.fork && !isRemote && !isCard && runsOn === null ? handleForkFrom : undefined}
-              turnFilter={turnFilter}
-              promptHeader={promptHeader}
-            />
+            <KeepPlaceContext value={handleKeepPlace}>
+              <ChatTranscript
+                threadId={threadId}
+                items={items}
+                subThreads={subThreads}
+                isRunning={isRunning}
+                canRewindChat={canRewindChat}
+                onRewind={!isRemote && runsOn === null ? handleRewind : undefined}
+                onForkFrom={capabilities?.fork && !isRemote && !isCard && runsOn === null ? handleForkFrom : undefined}
+                turnFilter={turnFilter}
+                promptHeader={promptHeader}
+              />
+            </KeepPlaceContext>
             {turnStartedAt !== null ? <WorkingIndicator startedAt={turnStartedAt} className='mt-4 ml-[52px]' /> : null}
           </div>
         </div>

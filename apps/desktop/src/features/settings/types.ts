@@ -12,6 +12,7 @@ import type {
   DIFF_CONTEXT_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
   FAST_SCROLL_SPEED_OPTIONS,
+  HTML_PAGE_OPTIONS,
   IDE_SIDEBAR_SIDE_OPTIONS,
   KEEP_LOADED_OPTIONS,
   LANGUAGE_OPTIONS,
@@ -49,6 +50,7 @@ type SendWith = (typeof SEND_WITH_OPTIONS)[number]['id']
 
 export type IdeSidebarSide = (typeof IDE_SIDEBAR_SIDE_OPTIONS)[number]['id']
 
+type HtmlPagesMode = (typeof HTML_PAGE_OPTIONS)[number]['id']
 export type ToolCallsMode = (typeof TOOL_CALL_OPTIONS)[number]['id']
 
 type DiffLayout = (typeof DIFF_LAYOUT_OPTIONS)[number]['id']
@@ -111,6 +113,7 @@ export type Settings = {
   chatWidth: ChatWidth
   sendWith: SendWith
   toolCalls: ToolCallsMode
+  htmlPages: HtmlPagesMode
   cacheCountdown: boolean
   ideSidebarSide: IdeSidebarSide
   codeFontFamily: string

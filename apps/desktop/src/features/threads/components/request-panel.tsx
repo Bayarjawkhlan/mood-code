@@ -87,7 +87,7 @@ export const RequestPanel = ({ threadId, isRunning, onStop }: RequestPanelProps)
 const isTyping = (element: Element | null) =>
   element instanceof HTMLElement &&
   element.checkVisibility() &&
-  (element.isContentEditable || element.matches('input, textarea, select'))
+  (element.isContentEditable || element.matches('input, textarea, select, iframe'))
 
 const isSubmitCombo = (event: KeyboardEvent) => event.key === 'Enter' && (event.metaKey || event.ctrlKey)
 

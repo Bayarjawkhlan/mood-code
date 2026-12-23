@@ -29,6 +29,7 @@ import { watchDockBadge, watchNotificationClicks } from '@/features/notification
 import { ParentRemovalDialog } from '@/features/orchestration/components/parent-removal-dialog'
 import { watchOrchestration } from '@/features/orchestration/utils'
 import { PluginDialogs } from '@/features/plugins/components/plugin-dialogs'
+import { guardPageFocus } from '@/features/previews/page-focus'
 import { watchPullRequests } from '@/features/pull-requests/utils'
 import { watchRemote } from '@/features/remote/utils'
 import { RightSidebar } from '@/features/right-sidebar/components/right-sidebar'
@@ -103,6 +104,7 @@ function Page() {
   }, [])
 
   useEffect(() => watchLostFocus(), [])
+  useEffect(() => guardPageFocus(), [])
 
   useEffect(() => watchTerminalFocus(), [])
 

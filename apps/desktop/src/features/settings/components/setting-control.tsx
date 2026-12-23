@@ -23,6 +23,7 @@ import {
   DIFF_LAYOUT_OPTIONS,
   FAST_SCROLL_SPEED_OPTIONS,
   FONT_SIZES,
+  HTML_PAGE_OPTIONS,
   IDE_SIDEBAR_SIDE_OPTIONS,
   INTERFACE_FONT_SIZES,
   KEEP_LOADED_OPTIONS,
@@ -109,6 +110,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <OptionSelect field={field} options={SEND_WITH_OPTIONS} id={id} describedBy={describedBy} />
     case 'toolCalls':
       return <OptionSelect field={field} options={TOOL_CALL_OPTIONS} id={id} describedBy={describedBy} />
+    case 'htmlPages':
+      return <OptionSelect field={field} options={HTML_PAGE_OPTIONS} id={id} describedBy={describedBy} />
     case 'diffLayout':
       return <OptionSelect field={field} options={DIFF_LAYOUT_OPTIONS} id={id} describedBy={describedBy} />
     case 'diffContext':
@@ -390,6 +393,7 @@ type OptionFieldName =
   | 'ideSidebarSide'
   | 'sendWith'
   | 'toolCalls'
+  | 'htmlPages'
   | 'diffLayout'
   | 'diffContext'
   | 'usageDisplay'

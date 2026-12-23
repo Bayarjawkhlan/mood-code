@@ -24,6 +24,7 @@ import {
   parseThreadQuestion
 } from '@/features/orchestration/views'
 import { hydratePlugins, pluginsSnapshot, usePlugins } from '@/features/plugins/store'
+import { hydratePages, pagesSnapshot, usePages } from '@/features/previews/store'
 import { hydrateReviewNotes, reviewNotesSnapshot, useReviewNotes } from '@/features/review-notes/store'
 import { RIGHT_SIDEBAR_TABS } from '@/features/right-sidebar/constants'
 import { parseAutomationProposal } from '@/features/schedules/proposals'
@@ -114,9 +115,10 @@ type PersistedState = {
   memory: ReturnType<typeof memorySnapshot>
   reviewNotes: ReturnType<typeof reviewNotesSnapshot>
   rail: ReturnType<typeof railSnapshot>
+  pages: ReturnType<typeof pagesSnapshot>
 }
 
-// The providers, plugins, shortcuts, splits, tabs, schedules, bots, memory, review notes and rail slices are
+// The providers, plugins, shortcuts, splits, tabs, schedules, bots, memory, review notes, rail and pages slices are
 // validated by their own stores when hydrated.
 type LoadedState = Omit<
   PersistedState,
@@ -132,6 +134,7 @@ type LoadedState = Omit<
   | 'memory'
   | 'reviewNotes'
   | 'rail'
+  | 'pages'
 > & {
   settings: Settings
   savedPrompts: unknown
@@ -146,6 +149,7 @@ type LoadedState = Omit<
   memory: unknown
   reviewNotes: unknown
   rail: unknown
+  pages: unknown
 }
 
 type Parsed = { kind: 'empty' } | { kind: 'loaded'; state: LoadedState } | { kind: 'unreadable'; reason: string }
@@ -710,7 +714,8 @@ const parseState = (stored: unknown, home: string | null): Parsed => {
       bots: raw.bots,
       memory: raw.memory,
       reviewNotes: raw.reviewNotes,
-      rail: raw.rail
+      rail: raw.rail,
+      pages: raw.pages
     }
   }
 }
@@ -762,7 +767,8 @@ const snapshot = (): PersistedState => {
     bots: botsSnapshot(),
     memory: memorySnapshot(),
     reviewNotes: reviewNotesSnapshot(),
-    rail: railSnapshot()
+    rail: railSnapshot(),
+    pages: pagesSnapshot()
   }
 }
 
@@ -919,6 +925,7 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
     hydrateMemory(parsed.state.memory, workspace.threads)
     hydrateReviewNotes(parsed.state.reviewNotes)
     hydrateRail(parsed.state.rail, workspace.projects)
+    hydratePages(parsed.state.pages)
   }
   void initProviders()
   if (readOnly) return null
@@ -954,6 +961,7 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
   useRail.subscribe((state, previous) => {
     if (PERSISTED_RAIL_KEYS.some((key) => state[key] !== previous[key])) save()
   })
+  usePages.subscribe(save)
   useReviewNotes.subscribe((state, previous) => {
     if (state.reviews !== previous.reviews) save()
   })

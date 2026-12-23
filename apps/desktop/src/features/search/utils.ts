@@ -345,6 +345,9 @@ export const undoReplacement = async (root: string, id: string) => {
   try {
     const result = await backendOf(root).undo(root, id, textsOf(unsaved))
     const missed = applyOpenEdits(result.open, unsaved)
+    const refused = new Set(missed.map((file) => file.path))
+    const back = result.open.map((file) => file.path).filter((path) => !refused.has(path))
+    if (back.length > 0) await backendOf(root).forget(root, id, back)
     const report = { ...result, left: [...result.left, ...missed] }
     const files = report.restored.length + report.open.length - missed.length
     useSearch.setState({ report: { kind: 'undone', report, files }, replaced: {} })

@@ -7,6 +7,7 @@ export type SearchCall =
   | { type: 'cancel'; id: number }
   | { type: 'replace'; id: number; query: FindQuery; picks: Array<ReplacePick>; texts: Array<OpenText> }
   | { type: 'undo'; id: string; texts: Array<OpenText> }
+  | { type: 'forget'; id: string; paths: Array<string> }
   | { type: 'recent' }
 
 type SearchReply = { files: Array<SearchFile>; outcome: Awaited<ReturnType<typeof ipc.searchStart>> }
@@ -16,6 +17,7 @@ export type SearchReplies = {
   cancel: null
   replace: Awaited<ReturnType<typeof ipc.replaceStart>>
   undo: Awaited<ReturnType<typeof ipc.editsUndo>>
+  forget: null
   recent: Awaited<ReturnType<typeof ipc.editsRecent>>
 }
 
@@ -48,6 +50,11 @@ export const unpacked = <T>(text: string, change: (path: string) => string): T =
 
 const sizeOf = (value: unknown) => new TextEncoder().encode(JSON.stringify(JSON.stringify(value))).length
 
+const checkOwn = async (root: string, id: string) => {
+  const recent = await ipc.editsRecent(root)
+  if (!recent.some((edit) => edit.id === id)) throw new Error('That replacement can no longer be undone.')
+}
+
 const answer = async (lane: string, root: string, call: SearchCall): Promise<SearchReplies[SearchCall['type']]> => {
   switch (call.type) {
     case 'search': {
@@ -74,11 +81,13 @@ const answer = async (lane: string, root: string, call: SearchCall): Promise<Sea
       return null
     case 'replace':
       return ipc.replaceStart(call.id, root, call.query, call.picks, call.texts, () => {}, lane)
-    case 'undo': {
-      const recent = await ipc.editsRecent(root)
-      if (!recent.some((edit) => edit.id === call.id)) throw new Error('That replacement can no longer be undone.')
+    case 'undo':
+      await checkOwn(root, call.id)
       return ipc.editsUndo(call.id, call.texts)
-    }
+    case 'forget':
+      await checkOwn(root, call.id)
+      await ipc.editsForget(call.id, call.paths)
+      return null
     case 'recent':
       return ipc.editsRecent(root)
   }

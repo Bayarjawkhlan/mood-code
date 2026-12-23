@@ -31,6 +31,7 @@ const localBackend = {
   preview: (_root: string, query: FindQuery, pick: ReplacePick, texts: Array<OpenText>) =>
     ipc.replacePreview(query, pick, texts),
   undo: (_root: string, id: string, texts: Array<OpenText>) => ipc.editsUndo(id, texts),
+  forget: (_root: string, id: string, paths: Array<string>) => ipc.editsForget(id, paths),
   recent: (root: string) => ipc.editsRecent(root)
 }
 
@@ -104,6 +105,9 @@ const remoteBackend = (environmentId: string, projectId: string): SearchBackend 
     replace: (id, _root, query, picks, texts) => ask({ type: 'replace', id, query, picks, texts }),
     preview: (_root, query, pick, texts) => previewHere(query, pick, texts),
     undo: (_root, id, texts) => ask({ type: 'undo', id, texts }),
+    forget: async (_root, id, paths) => {
+      await ask({ type: 'forget', id, paths })
+    },
     recent: () => ask({ type: 'recent' })
   }
 }

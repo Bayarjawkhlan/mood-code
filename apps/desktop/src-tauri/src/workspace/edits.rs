@@ -652,11 +652,15 @@ fn undo_in_editor(record: &Record, text: &str) -> Result<Undone, Refusal> {
     }))
 }
 
-pub fn undo(journal: &Path, id: &str, texts: &HashMap<String, String>) -> AppResult<UndoReport> {
+fn read_entry(journal: &Path, id: &str) -> AppResult<Entry> {
     uuid::Uuid::parse_str(id).map_err(|_| AppError::msg("That change can no longer be undone."))?;
     let bytes = std::fs::read(entry_path(journal, id))
         .map_err(|_| AppError::msg("That change can no longer be undone."))?;
-    let mut entry: Entry = serde_json::from_slice(&bytes)?;
+    Ok(serde_json::from_slice(&bytes)?)
+}
+
+pub fn undo(journal: &Path, id: &str, texts: &HashMap<String, String>) -> AppResult<UndoReport> {
+    let mut entry = read_entry(journal, id)?;
     let root = canonical_root(Path::new(&entry.root))?;
     let results = in_parallel(&entry.files, |record| match texts.get(&record.path) {
         Some(text) => undo_in_editor(record, text),
@@ -667,25 +671,40 @@ pub fn undo(journal: &Path, id: &str, texts: &HashMap<String, String>) -> AppRes
     for (record, result) in std::mem::take(&mut entry.files).into_iter().zip(results) {
         match result {
             Ok(Undone::Restored) => report.restored.push(record.path),
-            Ok(Undone::InEditor(open)) => report.open.push(open),
+            // The editor may still refuse it, so the record goes with `forget`.
+            Ok(Undone::InEditor(open)) => {
+                report.open.push(open);
+                again.push(record);
+            }
             Err(reason) => {
                 report.left.push(LeftFile {
                     path: record.path.clone(),
-                    reason: reason.clone(),
+                    reason,
                 });
-                if matches!(reason, Refusal::Failed { .. } | Refusal::ReadOnly) {
-                    again.push(record);
-                }
+                again.push(record);
             }
         }
     }
     entry.files = again;
-    if entry.files.is_empty() {
-        let _ = std::fs::remove_file(entry_path(journal, id));
-    } else {
-        save_entry(journal, &entry)?;
-    }
+    keep_rest(journal, &entry)?;
     Ok(report)
+}
+
+fn keep_rest(journal: &Path, entry: &Entry) -> AppResult<()> {
+    if entry.files.is_empty() {
+        let _ = std::fs::remove_file(entry_path(journal, &entry.id));
+        return Ok(());
+    }
+    save_entry(journal, entry)
+}
+
+// The editor reports the open files it changed back, or never changed at all.
+pub fn forget(journal: &Path, id: &str, paths: &[String]) -> AppResult<()> {
+    let mut entry = read_entry(journal, id)?;
+    entry
+        .files
+        .retain(|record| !matches!(record.back, Way::Open { .. }) || !paths.contains(&record.path));
+    keep_rest(journal, &entry)
 }
 
 pub fn recent(journal: &Path, root: &Path) -> Vec<RecentEdit> {
@@ -780,6 +799,11 @@ pub async fn edits_apply(
 #[tauri::command]
 pub async fn edits_undo(app: AppHandle, id: String, texts: Vec<OpenText>) -> AppResult<UndoReport> {
     blocking(move || undo(&journal_dir(&app)?, &id, &text_map(texts))).await
+}
+
+#[tauri::command]
+pub async fn edits_forget(app: AppHandle, id: String, paths: Vec<String>) -> AppResult<()> {
+    blocking(move || forget(&journal_dir(&app)?, &id, &paths)).await
 }
 
 #[tauri::command]
@@ -912,6 +936,28 @@ mod tests {
         let undone = folder.undo(&report.id.unwrap(), &HashMap::new());
         assert_eq!(undone.left, [left(&one, Refusal::Changed)]);
         assert_eq!(fs::read_to_string(&one).unwrap(), "an agent was here too");
+        assert_eq!(recent(&folder.journal, &folder.root())[0].files, 1);
+    }
+
+    #[test]
+    fn what_undo_could_not_put_back_stays_undoable() {
+        let folder = Folder::new();
+        let none = HashMap::new();
+        let path = folder.write("one", "aaa");
+        let first = folder.apply(&[edit(&path, 0, 1, "b")], &none).id.unwrap();
+        let second = folder.apply(&[edit(&path, 1, 2, "c")], &none).id.unwrap();
+        assert_eq!(
+            folder.undo(&first, &none).left,
+            [left(&path, Refusal::Changed)]
+        );
+        let typed = HashMap::from([(path.clone(), "bca and more".to_owned())]);
+        assert_eq!(
+            folder.undo(&second, &typed).left,
+            [left(&path, Refusal::Changed)]
+        );
+        assert_eq!(folder.undo(&second, &none).restored, [path.clone()]);
+        assert_eq!(folder.undo(&first, &none).restored, [path.clone()]);
+        assert_eq!(fs::read_to_string(&path).unwrap(), "aaa");
         assert!(recent(&folder.journal, &folder.root()).is_empty());
     }
 
@@ -969,6 +1015,8 @@ mod tests {
         let id = report.id.unwrap();
 
         let changed = HashMap::from([(path.clone(), "😀 xyz b".to_owned())]);
+        // An editor that could not take it back in time may ask again.
+        folder.undo(&id, &changed);
         let undone = folder.undo(&id, &changed);
         let insert = "a".to_owned();
         let edits = vec![UnitEdit {
@@ -983,6 +1031,8 @@ mod tests {
                 edits
             }]
         );
+        forget(&folder.journal, &id, &[path]).unwrap();
+        assert!(recent(&folder.journal, &folder.root()).is_empty());
     }
 
     #[test]

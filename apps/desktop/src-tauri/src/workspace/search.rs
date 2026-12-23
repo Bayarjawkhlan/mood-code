@@ -162,8 +162,18 @@ pub enum SearchOutcome {
     Problem { problem: Problem },
 }
 
-// Keyed by a window's label or a purpose in it, and by a request id: each window counts its own ids.
+// Keyed by a lane and a request id. Every window has lanes of its own, and counts its own ids.
 type SearchKey = (String, u32);
+
+pub fn search_key(window: &str, lane: Option<&str>, id: u32) -> SearchKey {
+    (format!("{window}#{}", lane.unwrap_or_default()), id)
+}
+
+// A lane for each, so nothing but its own cancel stops a replacement halfway.
+pub fn replace_key(window: &str, lane: Option<&str>, id: u32) -> SearchKey {
+    let (lane, id) = search_key(window, lane, id);
+    (format!("{lane}#replace{id}"), id)
+}
 
 #[derive(Default)]
 pub struct Searches {
@@ -171,7 +181,7 @@ pub struct Searches {
 }
 
 impl Searches {
-    // Only one runs at a time per label: starting one cancels the label's others.
+    // Only one runs at a time per lane: starting one cancels the lane's others.
     pub fn start(&self, key: SearchKey) -> AppResult<Arc<AtomicBool>> {
         let mut running = self.lock()?;
         for (_, token) in running.iter().filter(|((label, _), _)| *label == key.0) {
@@ -188,7 +198,7 @@ impl Searches {
         }
     }
 
-    fn cancel(&self, key: &SearchKey) -> AppResult<()> {
+    pub fn cancel(&self, key: &SearchKey) -> AppResult<()> {
         if let Some(token) = self.lock()?.get(key) {
             token.store(true, Ordering::Relaxed);
         }
@@ -585,7 +595,7 @@ pub fn search_tree(
 pub async fn search_start(
     window: tauri::Window,
     state: State<'_, Searches>,
-    // Searches of one lane stop each other; without one, the window is the lane.
+    // Searches of one lane stop each other.
     lane: Option<String>,
     id: u32,
     root: String,
@@ -593,7 +603,7 @@ pub async fn search_start(
     texts: Vec<OpenText>,
     on_result: Channel<SearchFile>,
 ) -> AppResult<SearchOutcome> {
-    let key = (lane.unwrap_or_else(|| window.label().to_owned()), id);
+    let key = search_key(window.label(), lane.as_deref(), id);
     let token = state.start(key.clone())?;
     let result = blocking(move || {
         search_tree(
@@ -618,7 +628,7 @@ pub async fn search_cancel(
     lane: Option<String>,
     id: u32,
 ) -> AppResult<()> {
-    state.cancel(&(lane.unwrap_or_else(|| window.label().to_owned()), id))
+    state.cancel(&search_key(window.label(), lane.as_deref(), id))
 }
 
 #[cfg(test)]

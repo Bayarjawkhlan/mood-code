@@ -12,7 +12,7 @@ use crate::workspace::edits::{
     in_parallel, in_units, journal_dir, plan, spliced, text_map,
 };
 use crate::workspace::pattern::{FindQuery, Finder, Found, Halt, Position, Problem};
-use crate::workspace::search::Searches;
+use crate::workspace::search::{Searches, replace_key};
 use crate::workspace::text::{read_text, version_of};
 
 const MAX_MARKED: usize = 20_000;
@@ -244,7 +244,7 @@ pub async fn replace_start(
     texts: Vec<OpenText>,
     on_progress: Channel<usize>,
 ) -> AppResult<ReplaceOutcome> {
-    let key = (lane.unwrap_or_else(|| window.label().to_owned()), id);
+    let key = replace_key(window.label(), lane.as_deref(), id);
     let token = state.start(key.clone())?;
     let result = blocking(move || {
         replace_in_files(
@@ -274,6 +274,16 @@ pub async fn replace_preview(
 }
 
 // The find bar asks here instead of matching in JavaScript, so a file and the project never disagree about a pattern.
+#[tauri::command]
+pub async fn replace_cancel(
+    window: tauri::Window,
+    state: State<'_, Searches>,
+    lane: Option<String>,
+    id: u32,
+) -> AppResult<()> {
+    state.cancel(&replace_key(window.label(), lane.as_deref(), id))
+}
+
 #[tauri::command]
 pub async fn find_in_text(
     window: tauri::Window,
@@ -307,7 +317,9 @@ mod tests {
 
     use super::*;
     use crate::workspace::edits::undo;
-    use crate::workspace::search::{SearchFile, SearchOutcome, SearchQuery, search_tree};
+    use crate::workspace::search::{
+        SearchFile, SearchOutcome, SearchQuery, search_key, search_tree,
+    };
     use crate::workspace::text::decode;
 
     static LIVE: AtomicBool = AtomicBool::new(false);
@@ -537,6 +549,18 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn nothing_but_its_own_cancel_stops_a_replacement() {
+        let running = Searches::default();
+        let token = running.start(replace_key("main", None, 1)).unwrap();
+        running.start(search_key("main", None, 2)).unwrap();
+        running.start(replace_key("main", None, 3)).unwrap();
+        running.cancel(&search_key("main", None, 1)).unwrap();
+        assert!(!token.load(Ordering::Relaxed));
+        running.cancel(&replace_key("main", None, 1)).unwrap();
+        assert!(token.load(Ordering::Relaxed));
     }
 
     #[test]

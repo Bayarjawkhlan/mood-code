@@ -2328,6 +2328,8 @@ export const ipc = {
     texts: Array<OpenText>
   ) => invoke<EditReport>('edits_apply', { root, label, files, texts }),
   editsUndo: (id: string, texts: Array<OpenText>) => invoke<UndoReport>('edits_undo', { id, texts }),
+  // The open files whose text was changed back in the editor, or that the editor did not change after all.
+  editsForget: (id: string, paths: Array<string>) => invoke<void>('edits_forget', { id, paths }),
   editsRecent: (root: string) => invoke<Array<RecentEdit>>('edits_recent', { root }),
   formatResolve: (root: string, path: string, config: FormatterConfig) =>
     invoke<FormatterRoute>('format_resolve', { root, path, config }),

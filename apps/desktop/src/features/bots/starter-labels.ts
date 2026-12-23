@@ -15,6 +15,10 @@ const weekday = (day: number) => formatDate(new Date(2023, 0, 1 + day), { weekda
 
 const repeatText = (repeat: StarterRepeat) => {
   switch (repeat.type) {
+    case 'minutes': {
+      const every = repeat.every
+      return t`Every ${every} minutes`
+    }
     case 'hourly': {
       const minute = String(repeat.minute).padStart(2, '0')
       return t`Hourly at :${minute}`

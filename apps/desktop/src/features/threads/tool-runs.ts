@@ -113,6 +113,7 @@ const AFTER_REPLY: ReadonlySet<ChatItem['kind']> = new Set([
   'threadResult',
   'threadQuestion',
   'threadHandoff',
+  'automationProposal',
   'handoff'
 ])
 
@@ -158,7 +159,8 @@ const turnRows = (turn: Turn, isRunning: boolean, byId: ReadonlyMap<string, SubT
   const sameGroup = (piece: WorkPiece<ChatItem> | undefined, panel: string | null) =>
     panel !== null && piece?.kind === 'open' && panelOf(piece.item) === panel
   let isFirstFold = true
-  const waitsForUser = (item: ChatItem) => item.kind === 'threadQuestion' || item.kind === 'threadHandoff'
+  const waitsForUser = ({ kind }: ChatItem) =>
+    kind === 'threadQuestion' || kind === 'threadHandoff' || kind === 'automationProposal'
   const pieces = splitWork(split.work, (item) => isLargeReply(item) || waitsForUser(item) || panelOf(item) !== null)
   const work = pieces.flatMap((piece, index): Array<TranscriptRow> => {
     if (piece.kind === 'open') {

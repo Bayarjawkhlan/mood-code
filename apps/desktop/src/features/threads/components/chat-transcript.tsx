@@ -14,6 +14,7 @@ import type { PreviewRef } from '@/features/previews/types'
 import { PrCards } from '@/features/pull-requests/components/pr-card'
 import { PathScopeProvider } from '@/features/response-links/components/path-scope-provider'
 import { useThreadPathScope } from '@/features/response-links/utils'
+import { AutomationProposalCard } from '@/features/schedules/components/automation-proposal-card'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useCommandKeys } from '@/features/shortcuts/store'
@@ -344,6 +345,8 @@ const ChatRowItem = ({ threadId, item, subThread }: ChatRowProps) => {
       return <ThreadQuestionCard threadId={threadId} item={item} />
     case 'threadHandoff':
       return <ThreadHandoffCard threadId={threadId} item={item} />
+    case 'automationProposal':
+      return <AutomationProposalCard threadId={threadId} item={item} />
   }
 }
 

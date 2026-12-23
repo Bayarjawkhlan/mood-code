@@ -15,6 +15,14 @@ export const SIDE_QUESTION_ENTRY: ComposerCommand = {
   argumentHint: '<question>'
 }
 
+export const AUTOMATE_COMMAND = 'automate'
+
+export const AUTOMATE_ENTRY: ComposerCommand = {
+  name: AUTOMATE_COMMAND,
+  description: msg`Make an automation from a sentence`,
+  argumentHint: '<what and when>'
+}
+
 export const STICK_TO_BOTTOM_PX = 80
 
 // The ledger's text keeps the Chat width setting; the 52px turn gutter sits outside it.

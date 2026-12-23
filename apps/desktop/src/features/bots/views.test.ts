@@ -116,17 +116,15 @@ const run = (patch: Partial<TriggerRun> = {}): TriggerRun => ({
 describe('trigger entries', () => {
   const bot = { id: 'b1', paused: false, triggers: [trigger()] } as Bot
 
-  it('count from the latest run and say when one is going', () => {
+  it('count from the latest run', () => {
     expect(triggerAfter(trigger(), [])).toBe(100)
     expect(triggerAfter(trigger(), [run({ startedAt: 50 }), run({ startedAt: 900 })])).toBe(900)
     expect(triggerEntries([bot], { t1: [run()] })).toEqual([
       {
-        id: 't1',
-        botId: 'b1',
-        repeat: { type: 'weekdays', hour: 9, minute: 0 },
+        id: 'b1',
         enabled: true,
-        after: 500,
-        running: true
+        missed: { type: 'run' },
+        times: [{ id: 't1', when: { type: 'schedule', repeat: { type: 'weekdays', hour: 9, minute: 0 } }, after: 500 }]
       }
     ])
   })
@@ -134,7 +132,7 @@ describe('trigger entries', () => {
   it('turn off with the trigger or a paused bot, and skip event triggers', () => {
     const paused = { ...bot, paused: true }
     expect(triggerEntries([paused], {})[0]?.enabled).toBe(false)
-    expect(triggerEntries([{ ...bot, triggers: [trigger({ enabled: false })] }], {})[0]?.enabled).toBe(false)
+    expect(triggerEntries([{ ...bot, triggers: [trigger({ enabled: false })] }], {})).toEqual([])
     const github = trigger({ when: { type: 'github', event: 'ciFailed', repos: [], branch: null, label: null } })
     expect(triggerEntries([{ ...bot, triggers: [github] }], {})).toEqual([])
   })
@@ -153,7 +151,7 @@ describe('repeatFromToolArgs', () => {
     expect(repeatFromToolArgs({ every: 'hour', minute: 15 })).toEqual({ type: 'hourly', minute: 15 })
     expect(repeatFromToolArgs({ every: 'week', weekday: 5, hour: 17, minute: 30 })).toEqual({
       type: 'weekly',
-      weekday: 5,
+      weekdays: [5],
       hour: 17,
       minute: 30
     })
@@ -179,7 +177,7 @@ describe('repeatFromToolArgs', () => {
 
   it('describes repeats in English for the agent', () => {
     expect(repeatText({ type: 'weekdays', hour: 9, minute: 5 })).toBe('every weekday at 09:05')
-    expect(repeatText({ type: 'weekly', weekday: 5, hour: 17, minute: 0 })).toBe('every Friday at 17:00')
+    expect(repeatText({ type: 'weekly', weekdays: [5], hour: 17, minute: 0 })).toBe('every Friday at 17:00')
   })
 })
 

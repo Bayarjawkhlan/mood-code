@@ -175,6 +175,14 @@ export type CoordinatorApprovalVerdict =
 
 export type ThreadToolsCheck = { version: string; tools: Array<string> }
 
+export type AutomationToolName =
+  | 'automation_list'
+  | 'automation_create'
+  | 'automation_update'
+  | 'automation_run'
+  | 'automation_delete'
+  | 'automation_history'
+
 type ThreadToolName =
   | 'thread_create'
   | 'thread_send'
@@ -189,6 +197,7 @@ type ThreadToolName =
   | 'thread_handoff'
   | 'bot_trigger_create'
   | 'bot_trigger_list'
+  | AutomationToolName
 
 export type ThreadToolCall = { callId: number; threadId: string; tool: ThreadToolName; args: unknown }
 
@@ -718,6 +727,7 @@ export type SessionEvent =
   | { type: 'toolEdits'; id: string; edits: Array<ToolEdit> }
   | { type: 'thinking'; text: string; parentToolUseId: string | null }
   | { type: 'subagent'; id: string; name: string; description: string; status: SubagentStatus }
+  | { type: 'turnTokens'; tokens: number }
   | { type: 'turnDone'; ok: boolean; stopped: boolean; costUsd: number | null; durationMs: number | null }
   | { type: 'usage'; account: AccountRef; windows: Array<UsageWindow> }
   // `resetsAt` (Unix ms) is null when the CLI did not say when the limit resets.
@@ -748,6 +758,8 @@ export type OpenSessionRequest = {
   threads: boolean
   // Set on a bot's chat and its workers; Rust puts the bot's soul and memory in front of the prompts.
   bot?: BotRequest
+  // Set while the thread is a run of this automation, so the rules its owner always allows apply.
+  automation?: string
 }
 
 type BotRole = 'chat' | 'worker'
@@ -783,6 +795,7 @@ export type LookAround = {
 }
 export type BotNotify = 'all' | 'needsYou' | 'none'
 type StarterRepeat =
+  | { type: 'minutes'; every: number }
   | { type: 'hourly'; minute: number }
   | { type: 'daily'; hour: number; minute: number }
   | { type: 'weekdays'; hour: number; minute: number }
@@ -844,10 +857,15 @@ export type BotSettings = {
 }
 export type GithubEvent =
   | 'ciFailed'
+  | 'ciPassed'
   | 'pullRequestOpened'
+  | 'pullRequestReady'
+  | 'pullRequestMerged'
+  | 'pullRequestClosed'
   | 'reviewRequested'
   | 'issueOpened'
   | 'issueLabeled'
+  | 'releasePublished'
   | 'mentioned'
 // A `github` trigger needs at least one `owner/name`; Rust keeps `branch` only for CI and pull requests and requires
 // `label` for Issue labeled.
@@ -1294,27 +1312,104 @@ export type SearchMatch = { line: number; column: number; length: number; previe
 export type SearchFile = { path: string; matches: Array<SearchMatch> }
 export type SearchSummary = { files: number; matches: number; limited: boolean; cancelled: boolean }
 
-// Mirrors `scheduler::Repeat`; times are in the Mac's local time zone.
+// Mirrors `repeat::Repeat`; times are in the Mac's local time zone.
 export type Repeat =
   | { type: 'manual' }
+  | { type: 'minutes'; every: number }
   | { type: 'hourly'; minute: number }
   | { type: 'daily'; hour: number; minute: number }
   | { type: 'weekdays'; hour: number; minute: number }
-  | { type: 'weekly'; weekday: number; hour: number; minute: number }
+  | { type: 'weekly'; weekdays: Array<number>; hour: number; minute: number }
+  | { type: 'monthly'; day: number; hour: number; minute: number }
   | { type: 'custom'; cron: string }
-// `after` (Unix ms): due times at or before it are already handled. A bot's trigger sets `botId`, and `id` is the
-// trigger's.
-export type ScheduleEntry = {
+export type Missed = { type: 'run' } | { type: 'within'; hours: number } | { type: 'skip' }
+// `after` (Unix ms): due times at or before it are already handled.
+export type TimeTrigger = {
   id: string
-  botId?: string
-  repeat: Repeat
-  enabled: boolean
+  when: { type: 'schedule'; repeat: Repeat } | { type: 'once'; at: number }
   after: number
-  running: boolean
 }
-type ScheduleFireKind = 'run' | 'runLate' | 'skippedRunning'
-export type ScheduleFire = { scheduleId: string; dueAt: number; firedAt: number; kind: ScheduleFireKind }
-export type TriggerFire = { botId: string; triggerId: string; dueAt: number; firedAt: number; kind: ScheduleFireKind }
+// `id` is an automation's or a bot's.
+export type ScheduleEntry = { id: string; enabled: boolean; missed: Missed; times: Array<TimeTrigger> }
+export type ScheduleFire = {
+  ownerId: string
+  triggerId: string
+  dueAt: number
+  firedAt: number
+  kind: 'run' | 'runLate' | 'missed'
+}
+export type ScheduleProblem = { ownerId: string; triggerId: string; message: string }
+export type FilterField = 'author' | 'title' | 'baseBranch' | 'headBranch' | 'label' | 'draft'
+export type FilterOp = 'is' | 'isNot' | 'contains' | 'startsWith'
+export type EventFilter = { field: FilterField; op: FilterOp; value: string }
+export type AutomationGithubEvent = Exclude<GithubEvent, 'mentioned'>
+export type GithubWatch = {
+  id: string
+  event: AutomationGithubEvent
+  repos: Array<string>
+  filters: Array<EventFilter>
+  anchorAt: number
+}
+export type AutomationWatch = { id: string; github: Array<GithubWatch>; webCall: string | null }
+// `event` is null for a web call; the texts are clipped, the agent gets the whole of them.
+export type AutomationEvent = {
+  id: string
+  scheduleId: string
+  triggerId: string
+  receivedAt: number
+  sample: boolean
+  event: GithubEvent | null
+  title: string | null
+  text: string | null
+  url: string | null
+  reference: string | null
+  author: string | null
+}
+export type AutomationStatus = {
+  github: ChannelStatus
+  webCall: { port: number | null; listening: boolean; message: string | null }
+  tokens: Array<string>
+}
+export type AfterRun = { name: string; outcome: string; result: string | null }
+export type PromptParts = {
+  instructions: string
+  eventId: string | null
+  after: AfterRun | null
+  checkOutput: string | null
+  lastResult: string | null
+}
+export type CheckResult = { outcome: 'passed' | 'failed' | 'timedOut'; code: number | null; output: string }
+export type RuleKind =
+  | { type: 'command'; tool: string; command: string }
+  | { type: 'commandPrefix'; tool: string; prefix: string }
+  | { type: 'files'; tool: string }
+export type StandingRule = { id: string; createdAt: number; rule: RuleKind }
+export type AfterOutcome = 'finished' | 'succeeded' | 'failed'
+export type AutomationWhen =
+  | { type: 'schedule'; repeat: Repeat }
+  | { type: 'once'; at: number }
+  | { type: 'github'; event: AutomationGithubEvent; repos: Array<string>; filters: Array<EventFilter> }
+  | { type: 'webCall' }
+  | { type: 'after'; scheduleId: string; outcome: AfterOutcome }
+export type AutomationWorkspace = 'none' | 'checkout' | 'worktree'
+export type AutomationFields = {
+  name?: string
+  description?: string
+  instructions?: string
+  triggers?: Array<AutomationWhen>
+  folder?: string
+  workspace?: AutomationWorkspace
+  access?: Access
+  checkCommand?: string
+  retries?: number
+  timeLimitMinutes?: number
+  enabled?: boolean
+}
+export type AutomationChange =
+  | { type: 'create'; fields: AutomationFields }
+  | { type: 'update'; scheduleId: string; fields: AutomationFields }
+  | { type: 'delete'; scheduleId: string }
+  | { type: 'run'; scheduleId: string }
 export type ScheduleFiles = { instructions: string; proposed: string | null }
 export type ImportableTask = { folder: string; name: string; description: string; instructions: string }
 
@@ -1883,6 +1978,7 @@ export const ipc = {
   homeDir: () => homeDir(),
   loadState: () => invoke<unknown>('load_state'),
   saveState: (state: unknown) => invoke<void>('save_state', { state }),
+  keepOldState: () => invoke<void>('keep_old_state'),
   backupState: () => invoke<string | null>('backup_state'),
   agentCancel: (runId: string) => invoke<void>('agent_cancel', { runId }),
   agentRun: (request: RunRequest, onEvent: (event: AgentEvent) => void) => {
@@ -2112,7 +2208,7 @@ export const ipc = {
   onWindowCloseRequested: (handler: (event: { preventDefault: () => void }) => void) =>
     getCurrentWebviewWindow().onCloseRequested(handler),
   windowDestroy: () => getCurrentWebviewWindow().destroy(),
-  schedulerSync: (entries: Array<ScheduleEntry>) => invoke<void>('scheduler_sync', { entries }),
+  schedulerSync: (entries: Array<ScheduleEntry>) => invoke<Array<ScheduleProblem>>('scheduler_sync', { entries }),
   // Bots' schedule triggers, kept apart from the automations so neither sync replaces the other.
   schedulerSyncTriggers: (entries: Array<ScheduleEntry>) => invoke<void>('scheduler_sync_triggers', { entries }),
   // Rejects with a message when a custom cron pattern is invalid; empty for a manual repeat.
@@ -2129,6 +2225,29 @@ export const ipc = {
     invoke<boolean>('schedule_finish_draft', { scheduleId, keep }),
   scheduleRemove: (scheduleId: string) => invoke<void>('schedule_remove', { scheduleId }),
   // Reads ~/.claude/scheduled-tasks/*/SKILL.md; never writes there.
+  automationSync: (watches: Array<AutomationWatch>) => invoke<void>('automation_sync', { watches }),
+  automationEventsTake: () => invoke<Array<AutomationEvent>>('automation_events_take'),
+  automationEventsDone: (ids: Array<string>) => invoke<void>('automation_events_done', { ids }),
+  automationStatus: () => invoke<AutomationStatus>('automation_status'),
+  automationTokenNew: (scheduleId: string) => invoke<string>('automation_token_new', { scheduleId }),
+  automationPrompt: (parts: PromptParts) =>
+    invoke<{ startedBy: string | null; text: string }>('automation_prompt', { parts }),
+  automationTestEvent: (scheduleId: string, trigger: GithubWatch) =>
+    invoke<AutomationEvent>('automation_test_event', { scheduleId, trigger }),
+  automationCheck: (folder: string, command: string, timeoutSecs: number) =>
+    invoke<CheckResult>('automation_check', { folder, command, timeoutSecs }),
+  automationRules: (scheduleId: string) => invoke<Array<StandingRule>>('automation_rules', { scheduleId }),
+  automationRulesClear: (scheduleId: string) => invoke<null>('automation_rules_clear', { scheduleId }),
+  automationRuleRemove: (scheduleId: string, ruleId: string) =>
+    invoke<Array<StandingRule>>('automation_rule_remove', { scheduleId, ruleId }),
+  automationRuleOffers: (sessionId: string, requestId: string) =>
+    invoke<Array<RuleKind>>('automation_rule_offers', { sessionId, requestId }),
+  automationAllowAlways: (sessionId: string, requestId: string, rule: RuleKind) =>
+    invoke<void>('automation_allow_always', { sessionId, requestId, rule }),
+  automationPropose: (tool: string, args: Record<string, unknown>, own: string | null) =>
+    invoke<{ id: string; change: AutomationChange }>('automation_propose', { tool, args, own }),
+  automationProposalAnswer: (proposalId: string, allow: boolean) =>
+    invoke<AutomationChange | null>('automation_proposal_answer', { proposalId, allow }),
   scheduleImportList: () => invoke<Array<ImportableTask>>('schedule_import_list'),
   // Also (re)starts watching the skill folders that exist; `skills-changed` fires when one changes.
   skillsScan: (projects: Array<SkillProjectRef>) => invoke<SkillScan>('skills_scan', { projects }),
@@ -2169,6 +2288,8 @@ export const ipc = {
     listen<Array<string>>('hub-changed', (event) => handler(event.payload)),
   onScheduleFired: (handler: (fire: ScheduleFire) => void) =>
     listen<ScheduleFire>('schedule-fired', (event) => handler(event.payload)),
+  onAutomationEvents: (handler: () => void) => listen('automation-events', () => handler()),
+  onAutomationStatus: (handler: () => void) => listen('automation-status', () => handler()),
   onScheduleFilesChanged: (handler: (scheduleId: string) => void) =>
     listen<string>('schedule-files-changed', (event) => handler(event.payload)),
   // Null puts the vault back at its default, ~/.mood-code/vault.
@@ -2229,8 +2350,8 @@ export const ipc = {
   botsTriggerSetEnabled: (botId: string, triggerId: string, enabled: boolean) =>
     invoke<Trigger>('bots_trigger_set_enabled', { botId, triggerId, enabled }),
   botsTriggerDelete: (botId: string, triggerId: string) => invoke<void>('bots_trigger_delete', { botId, triggerId }),
-  onBotTriggerFired: (handler: (fire: TriggerFire) => void) =>
-    listen<TriggerFire>('bot-trigger-fired', (event) => handler(event.payload)),
+  onBotTriggerFired: (handler: (fire: ScheduleFire) => void) =>
+    listen<ScheduleFire>('bot-trigger-fired', (event) => handler(event.payload)),
   // Rust checks every login and repository and caps each person at the bot's access for others.
   botsAccessSave: (id: string, draft: AccessDraft) => invoke<Bot>('bots_access_save', { id, draft }),
   // By bot id.

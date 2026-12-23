@@ -223,8 +223,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   every save keeps the replaced text in `.backups/` (the last 10 per file). **Triggers** lists each trigger (clock
   icon, name, when, last run and next run, an on/off switch) with **New trigger**; a trigger opens in an editor
   beside the list: name, **When** (Schedule or GitHub; Slack and Linear are shown but wait for their channels, Webhook
-  waits for a relay), for a schedule the repeat (hourly, daily, weekdays, weekly or a cron pattern, with the next times and the time
-  zone, as in Automations), **Do** (the instructions), **Work in** (the bot's chat, a new worktree of one of its
+  waits for a relay), for a schedule the repeat (the same choices as in Automations, with the next times and the time
+  zone), **Do** (the instructions), **Work in** (the bot's chat, a new worktree of one of its
   projects, or a project's current checkout), **Access** (for workers: the lower of it and your access), **Test**
   (runs the saved trigger once now), Save, Delete and its last 10 runs (a click opens the chat or the worker).
   Schedule triggers run on the Automations engine and are listed under **Bot triggers** on the Automations page
@@ -504,21 +504,37 @@ Chromium runtimes. One Tauri app cuts that memory.
   file) and the toast offers Undo. A file that changes on disk while open reloads when clean and shows **Reload** /
   **Keep mine** when edited; leaving an edited file asks Save, Discard or Cancel. Writes are refused outside the
   registry's files, the skill folders and the added projects' known files. Remote environments are not shown.
-- **Automations** (spec `desktop/0055`): own scheduler with a menu bar icon (closing the window keeps them running; the
-  icon shows the Needs you count and lists those threads, each opening its thread, plus Open Inbox). The Automations
-  page has the automation cards in its left sidebar (Import from Claude and New automation above them) and one rounded
-  card on the right: the open automation with **Detail** (description, next run, folder, Run on, repeat, agent, model,
-  access, the instructions as Markdown, Suggest improvements after each run, the proposal diff to Apply or Discard)
-  and **History** (runs newest first with status, ran late, skipped reason and environment). Clicking a run opens the
-  **run card** beside it, a full thread view with the composer that is not a split; the divider resizes and the
-  widths, open automation, tab and run are remembered. Automation runs never join the thread list, splits or project
-  filters; Inbox lists one only while it needs the user (an approval, a question, a failure not yet opened), and it or
-  its notification opens the run card. One dialog creates and edits an automation (File → New Automation… opens it): Use
-  template (six built-in templates), any folder (projects as shortcuts, Choose folder…, or a new scratch folder each
-  run; never tied to a project), Run on (This Mac or a connected environment, mirrored and synced back as in spec
-  `_root/0048`; offline when due skips the run "Environment offline"), agent, model, access and repeat. "Improve from
-  this run" starts a hidden one-off agent turn in the automation folder that proposes new instructions; there is no
-  automation chat. Claude desktop scheduled tasks import paused.
+- **Automations** (specs `desktop/0055` and `desktop/0087`): own scheduler with a menu bar icon (closing the window keeps
+  them running; the icon shows the Needs you count and lists those threads, each opening its thread, plus Open Inbox).
+  - **Page**: the automation cards in the left sidebar (search, sort, group by folder, New automation, Import from
+    Claude, import and export as a file, Pause all) and one rounded card on the right: the open automation with
+    **Detail** (what it does, next runs, the last 30 days, instructions, Suggest improvements after each run, the
+    proposal to Apply or Discard) and **History**. A run opens in the **run card** beside it, a full thread view with
+    the composer that is not a split, under a record of what started it, its tries, time, cost, changed files, branch
+    and pull request. Automation runs never join the thread list, splits or project filters; Inbox lists one only while
+    it needs the user (an approval, a question, a failure not yet opened). **History** for all automations is its own
+    page with filters by automation, result and days.
+  - **Editor page** (File → New Automation…): name, instructions with variables inserted by a click, up to 10
+    **triggers**, any folder or a new scratch folder each run, Run on (This Mac or a connected environment, mirrored
+    and synced back as in spec `_root/0048`; offline when due skips the run "Environment offline"), a new worktree per
+    run or the project's own folder, agent, model and access. **Test run** tries the unsaved version. The **template
+    gallery** has 18 templates in five groups with search and a preview.
+  - **Triggers**: On a schedule (every 5 minutes or more, hourly, daily, weekdays, weekly, monthly, a cron pattern),
+    Once, GitHub (ten events with conditions, read with `gh` every minute), Web call (a loopback address with a token
+    that shows once) and After another automation. Text from GitHub or a web call is given to the agent as untrusted.
+  - **Options**: a check command that must succeed before the run starts, up to 3 more tries after 1, 5 and 15 minutes,
+    a time limit on working time, what happens when the last run is still going (skip, wait, side by side) or the Mac
+    was asleep (run once, run if not too late, skip), a new thread each run or the same one, what to do when it asks
+    (wait or refuse), and when to tell the user (every run, only problems, never).
+  - **Always allow**: a run's request can be allowed for good. The rule belongs to that automation, matches that exact
+    kind of request, and can be removed in the editor. It is offered only for requests the app fully understands: one
+    exact command, plain uses of a short list of `git` and `gh` commands, or files in the run's folder. Changing the
+    folder, the agent or the access removes the rules, and the editor and the card say so.
+  - **From a chat**: Claude, Codex and ACP agents can list, create, change, run and delete automations with the
+    `automation_*` tools, and `/automate` starts from a sentence. Every change waits for the user's yes on a card that
+    shows what will happen, always with the access level and the check command, at any access level.
+  - **Limits**: 100 automations, 60 runs started per hour together (later ones wait), 30 web calls per hour each.
+    Claude desktop scheduled tasks and imported files arrive paused.
 - **Terminal**: PTY tabs per project, numbered Terminal 1, 2, 3 within the project and renumbered as tabs close;
   rename by double-click or the tab's right-click menu (an empty name brings the number back); a tab opened to run
   one command (a project script) is named after it (spec `desktop/ui/0007`). Warp-style ghost suggestions from a per-project

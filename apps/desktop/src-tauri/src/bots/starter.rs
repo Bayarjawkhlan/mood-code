@@ -4,6 +4,7 @@ use croner::parser::{CronParser, Seconds, Year};
 use serde::{Deserialize, Serialize};
 
 use super::text::one_line_of;
+use crate::automation::repeat::{MAX_EVERY_MINUTES, MIN_EVERY_MINUTES};
 use crate::error::{AppError, AppResult};
 
 const NAME_MAX_CHARS: usize = 60;
@@ -40,6 +41,9 @@ pub enum StarterWhen {
     deny_unknown_fields
 )]
 pub enum StarterRepeat {
+    Minutes {
+        every: u32,
+    },
     Hourly {
         minute: u8,
     },
@@ -95,6 +99,7 @@ const DAYS: [&str; 7] = [
 fn is_repeat(repeat: &StarterRepeat) -> bool {
     let time = |hour: u8, minute: u8| hour < 24 && minute < 60;
     match repeat {
+        StarterRepeat::Minutes { every } => (MIN_EVERY_MINUTES..=MAX_EVERY_MINUTES).contains(every),
         StarterRepeat::Hourly { minute } => *minute < 60,
         StarterRepeat::Daily { hour, minute } | StarterRepeat::Weekdays { hour, minute } => {
             time(*hour, *minute)
@@ -159,6 +164,13 @@ pub fn checked(starters: Vec<StarterTrigger>) -> AppResult<Vec<StarterTrigger>> 
 fn when_text(when: &StarterWhen) -> String {
     match when {
         StarterWhen::Schedule { repeat } => match repeat {
+            // The tool has no "every N minutes", so only what cron can say is offered to the agent.
+            StarterRepeat::Minutes { every } if *every < 60 && 60u32.is_multiple_of(*every) => {
+                format!("schedule: cron */{every} * * * *")
+            }
+            StarterRepeat::Minutes { every } => {
+                format!("schedule: every {every} minutes, which only the owner can set in Triggers")
+            }
             StarterRepeat::Hourly { minute } => format!("schedule: every hour at :{minute:02}"),
             StarterRepeat::Daily { hour, minute } => {
                 format!("schedule: every day at {hour:02}:{minute:02}")
@@ -264,6 +276,15 @@ mod tests {
         }
     }
 
+    fn minutes(every: u32) -> StarterTrigger {
+        StarterTrigger {
+            when: StarterWhen::Schedule {
+                repeat: StarterRepeat::Minutes { every },
+            },
+            ..weekly(vec![1], 9)
+        }
+    }
+
     #[test]
     fn names_are_one_line_and_times_exist() {
         let kept = checked(vec![weekly(vec![1], 9)]).unwrap();
@@ -280,6 +301,9 @@ mod tests {
         };
         assert!(checked(vec![cron("0 9 1 * *")]).is_ok());
         assert!(checked(vec![cron("* * * * * *")]).is_err());
+        assert!(checked(vec![minutes(5)]).is_ok());
+        assert!(checked(vec![minutes(4)]).is_err());
+        assert!(checked(vec![minutes(1441)]).is_err());
         let hidden = StarterTrigger {
             name: "Weekly\u{202e}list".into(),
             ..weekly(vec![1], 9)
@@ -293,6 +317,9 @@ mod tests {
         let text = block(&checked(vec![weekly(vec![1, 4], 9)]).unwrap()).unwrap();
         assert!(text.contains("None of them runs yet"));
         assert!(text.contains("- Weekly list (schedule: every Monday and Thursday at 09:00)"));
+        let text = block(&checked(vec![minutes(15), minutes(45)]).unwrap()).unwrap();
+        assert!(text.contains("(schedule: cron */15 * * * *)"));
+        assert!(text.contains("every 45 minutes, which only the owner can set"));
         assert_eq!(block(&[]), None);
     }
 }

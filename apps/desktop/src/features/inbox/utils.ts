@@ -1,6 +1,7 @@
 import { t } from '@lingui/core/macro'
 import { useEffect, useMemo, useState } from 'react'
 import type { useNavigate } from '@tanstack/react-router'
+import { nextTimeOf } from '@/features/schedules/next-times'
 import { useSchedules } from '@/features/schedules/store'
 import { openPage } from '@/features/shell/utils'
 import { useApprovals, useQuestions } from '@/features/threads/store'
@@ -83,20 +84,13 @@ export const useUpcomingRuns = (scope: InboxScope) => {
   const environmentId = scope.kind === 'computer' ? scope.environmentId : undefined
   useEffect(() => {
     let cancelled = false
-    const due = schedules.filter(
-      (schedule) =>
-        schedule.enabled &&
-        schedule.repeat.type !== 'manual' &&
-        (environmentId === undefined || schedule.runsOn === environmentId)
-    )
+    const now = Date.now()
+    const listed = schedules.filter((schedule) => environmentId === undefined || schedule.runsOn === environmentId)
     void Promise.all(
-      due.map((schedule) =>
-        ipc.schedulePreview(schedule.repeat, 1).then(
-          ([at]) =>
-            at === undefined ? [] : [{ scheduleId: schedule.id, name: schedule.name, folder: schedule.folder, at }],
-          () => []
-        )
-      )
+      listed.map(async (schedule) => {
+        const at = await nextTimeOf(schedule, now)
+        return at === null ? [] : [{ scheduleId: schedule.id, name: schedule.name, folder: schedule.folder, at }]
+      })
     ).then((found) => {
       if (cancelled) return
       setRuns(

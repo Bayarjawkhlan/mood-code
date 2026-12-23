@@ -24,7 +24,8 @@ import {
 import { hydratePlugins, pluginsSnapshot, usePlugins } from '@/features/plugins/store'
 import { hydrateReviewNotes, reviewNotesSnapshot, useReviewNotes } from '@/features/review-notes/store'
 import { RIGHT_SIDEBAR_TABS } from '@/features/right-sidebar/constants'
-import { hydrateSchedules, schedulesSnapshot, useSchedules } from '@/features/schedules/store'
+import { parseAutomationProposal } from '@/features/schedules/proposals'
+import { PERSISTED_SCHEDULE_KEYS, hydrateSchedules, schedulesSnapshot, useSchedules } from '@/features/schedules/store'
 import { migrateScheduleThreads } from '@/features/schedules/utils'
 import { parseScript } from '@/features/scripts/utils'
 import { AGENT_OPTIONS, COMMIT_AGENT_OPTIONS, FONT_SIZES } from '@/features/settings/constants'
@@ -76,7 +77,7 @@ import type { AgentKind, PendingStart, PrState, SubagentStatus } from './ipc'
 import { isRecord, numberOr, oneOf, parseEditFields, parseList, parseTurn, stringOr } from './parse'
 import type { Json } from './parse'
 
-const STATE_VERSION = 7
+const STATE_VERSION = 8
 
 type WorkspaceState = ReturnType<typeof useWorkspace.getState>
 type LayoutState = ReturnType<typeof useLayout.getState>
@@ -312,6 +313,8 @@ const parseItem = (raw: unknown): ChatItem | null => {
       return parseThreadQuestion(id, raw)
     case 'threadHandoff':
       return parseThreadHandoff(id, raw)
+    case 'automationProposal':
+      return parseAutomationProposal(id, raw)
     case 'memory': {
       const change = parseMemoryChange(raw.change)
       return change ? { id, kind: 'memory', change, undone: raw.undone === true } : null
@@ -761,6 +764,27 @@ let legacySavedPrompts: unknown
 let saveNow: (() => Promise<void>) | null = null
 let savedPromptsExport: Promise<string | null> | null = null
 
+// Set while an older state on disk has no copy yet. Nothing is saved over it until it has one.
+let needsBackup = false
+let backingUp: Promise<void> | null = null
+
+const backUpOldState = () => {
+  backingUp ??= ipc
+    .keepOldState()
+    .then(() => {
+      needsBackup = false
+    })
+    .finally(() => {
+      backingUp = null
+    })
+  return backingUp
+}
+
+const writeState = async () => {
+  if (needsBackup) await backUpOldState()
+  await ipc.saveState(snapshot())
+}
+
 const savedPromptsLabels = () => ({
   title: t`Saved prompts`,
   intro: t`Mood Code no longer has saved prompts. These are the ones you had, kept here so none are lost.`,
@@ -835,11 +859,21 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
   try {
     const [raw, home] = await Promise.all([ipc.loadState(), ipc.homeDir().catch(() => null)])
     parsed = parseState(raw, home)
+    needsBackup = !readOnly && parsed.kind === 'loaded' && isRecord(raw) && raw.version !== STATE_VERSION
   } catch (error) {
     parsed = { kind: 'unreadable', reason: String(error) }
   }
 
   let notice: string | null = null
+  if (needsBackup) {
+    try {
+      await backUpOldState()
+    } catch (error) {
+      console.error('Could not copy the old state', error)
+      const reason = String(error)
+      notice = t`Your old state could not be copied before this update, so changes are not saved yet. Mood Code tries again with every change. ${reason}`
+    }
+  }
   if (parsed.kind === 'unreadable' && !readOnly) {
     console.error('Could not load saved state:', parsed.reason)
     try {
@@ -886,12 +920,12 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
   const save = () => {
     clearTimeout(timer)
     timer = setTimeout(() => {
-      ipc.saveState(snapshot()).catch((error: unknown) => console.error('Could not save state', error))
+      writeState().catch((error: unknown) => console.error('Could not save state', error))
     }, 400)
   }
   saveNow = async () => {
     clearTimeout(timer)
-    await ipc.saveState(snapshot())
+    await writeState()
   }
   useSettings.subscribe(save)
   useLayout.subscribe(save)
@@ -902,7 +936,7 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
     if (state.overrides !== previous.overrides) save()
   })
   useSchedules.subscribe((state, previous) => {
-    if (state.schedules !== previous.schedules) save()
+    if (PERSISTED_SCHEDULE_KEYS.some((key) => state[key] !== previous[key])) save()
   })
   useBots.subscribe((state, previous) => {
     if (state.runs !== previous.runs) save()

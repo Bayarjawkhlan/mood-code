@@ -1,6 +1,7 @@
+import { t } from '@lingui/core/macro'
 import type { InboxView, ScheduleRunView, ScheduleView } from '@mood-code/protocol'
 import type { Inbox } from '@/features/inbox/types'
-import type { Schedule, ScheduleRun } from '@/features/schedules/types'
+import type { RunStatus, Schedule, ScheduleRun } from '@/features/schedules/types'
 
 export const inboxView = (inbox: Inbox): InboxView => {
   const entries = (section: keyof Inbox) =>
@@ -18,15 +19,30 @@ export type RunContext = {
   environmentName: (environmentId: string) => string
 }
 
+// The phone knows five outcomes, so the newer ones are sent as the nearest of them with the reason in words.
+const phoneStatus = (status: RunStatus): ScheduleRunView['status'] => {
+  switch (status) {
+    case 'queued':
+      return 'running'
+    case 'timedOut':
+      return 'failed'
+    default:
+      return status
+  }
+}
+
+const phoneReason = (run: ScheduleRun) =>
+  run.reason ?? (run.status === 'timedOut' ? t`ran out of time` : run.status === 'queued' ? t`waiting to start` : null)
+
 export const toScheduleRunView = (run: ScheduleRun, context: RunContext): ScheduleRunView => ({
   id: run.id,
   threadId: run.threadId,
   startedAt: run.startedAt,
   endedAt: run.endedAt,
-  status: run.status,
+  status: phoneStatus(run.status),
   late: run.late,
   needsYou: run.status === 'running' && run.threadId !== null && context.isWaiting(run.threadId),
-  reason: run.reason,
+  reason: phoneReason(run),
   ...(run.environmentId !== null && { environmentName: context.environmentName(run.environmentId) })
 })
 
@@ -43,9 +59,3 @@ export const toScheduleView = (schedule: Schedule, nextRunAt: number | null, con
     runCount: schedule.history.length
   }
 }
-
-export const repeatKey = (schedule: Pick<Schedule, 'repeat'>) => JSON.stringify(schedule.repeat)
-
-// A cached next run holds until its time passes; a repeat with no next run (Manual) never goes stale.
-export const isStale = (cached: { at: number | null } | undefined, now: number) =>
-  cached === undefined || (cached.at !== null && cached.at <= now)

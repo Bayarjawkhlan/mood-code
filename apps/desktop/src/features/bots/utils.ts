@@ -7,7 +7,8 @@ import { useMemory } from '@/features/memory/store'
 import type { ModelChoice } from '@/features/models/types'
 import { startBotWorker } from '@/features/orchestration/utils'
 import { PREVIEW_REFRESH_MS } from '@/features/schedules/constants'
-import { repeatLabel } from '@/features/schedules/utils'
+import { decideStart } from '@/features/schedules/engine'
+import { repeatLabel } from '@/features/schedules/labels'
 import { openPage, showPage } from '@/features/shell/utils'
 import { useTabs } from '@/features/tabs/store'
 import { useApprovals, useQuestions } from '@/features/threads/store'
@@ -24,9 +25,9 @@ import type {
   BotSettings,
   ChannelRequest,
   Repeat,
+  ScheduleFire,
   Trigger,
-  TriggerDraft,
-  TriggerFire
+  TriggerDraft
 } from '@/lib/ipc'
 import { BOTS_FOLDER, BOT_SOURCES, GITHUB_EVENTS, TRIGGER_SYNC_DELAY_MS } from './constants'
 import { useBots } from './store'
@@ -255,6 +256,17 @@ export const triggerWhenLabel = (trigger: Trigger, handle: string) => {
 const isTriggerRunGoing = (triggerId: string) =>
   starting.has(triggerId) || (useBots.getState().runs[triggerId] ?? []).some((run) => run.status === 'running')
 
+// Bot triggers use the Automations rules with their one overlap choice: skip while the last run is still going.
+const mayStart = (triggerId: string, isEvent: boolean) =>
+  decideStart({
+    overlap: 'skip',
+    isGoing: isTriggerRunGoing(triggerId),
+    isEvent,
+    hasOwnWorktree: false,
+    waiting: { times: 0, events: 0 },
+    startedLastHour: 0
+  }).type === 'start'
+
 const replaceTrigger = (botId: string, trigger: Trigger) =>
   useBots
     .getState()
@@ -425,8 +437,8 @@ export const runTriggerNow = (botId: string, triggerId: string) => {
 const dueText = (dueAt: number) =>
   new Date(dueAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
 
-const handleTriggerFire = (fire: TriggerFire) => {
-  const bot = findBot(fire.botId)
+const handleTriggerFire = (fire: ScheduleFire) => {
+  const bot = findBot(fire.ownerId)
   const trigger = bot?.triggers.find((item) => item.id === fire.triggerId)
   if (!bot || !trigger || !isTriggerLive(bot, trigger)) return
   const request: TriggerRequest = {
@@ -434,11 +446,8 @@ const handleTriggerFire = (fire: TriggerFire) => {
     at: fire.firedAt,
     occasion: { kind: 'scheduled', due: dueText(fire.dueAt), late: fire.kind === 'runLate' }
   }
-  if (fire.kind === 'skippedRunning' || starting.has(trigger.id)) {
-    endRun(bot, trigger, request, 'skipped', t`the last run was still going`)
-    return
-  }
-  void startTriggerRun(bot.id, trigger.id, request)
+  if (mayStart(trigger.id, false)) void startTriggerRun(bot.id, trigger.id, request)
+  else endRun(bot, trigger, request, 'skipped', t`the last run was still going`)
 }
 
 const runningRuns = () =>
@@ -532,7 +541,7 @@ const handleRequest = (request: ChannelRequest) => {
   }
   const now = Date.now()
   const fired: TriggerRequest = { dueAt: request.receivedAt, at: now, occasion: { kind: 'event', request } }
-  if (isTriggerRunGoing(trigger.id)) {
+  if (!mayStart(trigger.id, true)) {
     dropRequest(request)
     endRun(bot, trigger, fired, 'skipped', t`the last run was still going`)
     return

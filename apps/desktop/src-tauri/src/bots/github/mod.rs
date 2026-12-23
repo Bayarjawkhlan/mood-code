@@ -1,84 +1,42 @@
-mod api;
 mod cursor;
-mod events;
 mod prompt;
+mod routes;
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::PathBuf;
 use std::sync::Mutex;
-use std::time::Duration;
 
-use serde::Serialize;
+use futures_util::future::BoxFuture;
 use tauri::{AppHandle, Emitter, Manager, State};
-use tokio::sync::Notify;
 
 use super::access::Admission;
 use super::store::Bot;
-use super::triggers::GithubEvent;
+use crate::automation::github::cursor::RepoCursor;
+use crate::automation::github::events::{GithubEvent, Happening};
+use crate::automation::github::{Found, GithubPoller, PollState, PollStatus, Source, Watch, api};
+use crate::automation::outside::clip;
 use crate::error::{AppError, AppResult, blocking};
 use crate::memory::Memory;
-use api::Verdict;
 pub use cursor::{Activity, ChannelRequest};
 use cursor::{ActivityKind, AskerRole, ChannelFile, RequestState};
-use events::{Happening, Route};
+use routes::Route;
 
-const POLL_MS: i64 = 60_000;
-// Monotonic sleeps stop while the Mac sleeps, so the loop re-reads the wall clock at least this often.
-const GUARD_TICK_MS: i64 = 30_000;
-const OWNER_TTL_MS: i64 = 30 * 60_000;
 const REQUESTS_EVENT: &str = "bot-requests";
 const STATUS_EVENT: &str = "bots-github-changed";
-
-#[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub enum ChannelState {
-    Off,
-    Paused,
-    Listening,
-    SignedOut,
-    RateLimited,
-    Error,
-}
-
-#[derive(Serialize, Clone, Debug, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct ChannelStatus {
-    state: ChannelState,
-    // The `gh` account replies post as.
-    login: Option<String>,
-    checked_at: Option<i64>,
-    resumes_at: Option<i64>,
-    message: Option<String>,
-}
-
-impl ChannelStatus {
-    fn of(state: ChannelState) -> Self {
-        Self {
-            state,
-            login: None,
-            checked_at: None,
-            resumes_at: None,
-            message: None,
-        }
-    }
-}
 
 #[derive(Default)]
 struct Inner {
     file: Option<ChannelFile>,
     path: Option<PathBuf>,
-    statuses: HashMap<String, ChannelStatus>,
-    owner: Option<(String, i64)>,
-    // Unix ms; GitHub's limits are per account, so a limit pauses every bot.
-    paused_until: Option<i64>,
-    limited_in_a_row: u32,
-    failed_in_a_row: u32,
+    statuses: HashMap<String, PollStatus>,
+    // The bots of the pass under way, with what each watched when it started.
+    bots: Vec<Bot>,
+    requests: bool,
 }
 
 #[derive(Default)]
 pub struct GithubChannels {
     inner: Mutex<Inner>,
-    wake: Notify,
 }
 
 impl GithubChannels {
@@ -108,38 +66,10 @@ impl GithubChannels {
             None => Ok(()),
         })?
     }
-
-    pub fn poll_soon(&self) {
-        self.wake.notify_one();
-    }
 }
 
 fn now_ms() -> i64 {
     chrono::Utc::now().timestamp_millis()
-}
-
-pub fn start(app: &AppHandle) {
-    let app = app.clone();
-    tauri::async_runtime::spawn(async move { run_loop(app).await });
-}
-
-async fn run_loop(app: AppHandle) {
-    let channels = app.state::<GithubChannels>();
-    let mut next_at = 0;
-    loop {
-        if now_ms() >= next_at {
-            let wait = tick(&app, &channels).await.unwrap_or_else(|error| {
-                eprintln!("The GitHub channel could not poll: {error}");
-                POLL_MS
-            });
-            next_at = now_ms() + wait;
-        }
-        let left = (next_at - now_ms()).clamp(1_000, GUARD_TICK_MS);
-        tokio::select! {
-            () = tokio::time::sleep(Duration::from_millis(left.unsigned_abs())) => {}
-            () = channels.wake.notified() => next_at = 0,
-        }
-    }
 }
 
 async fn load_bots(app: &AppHandle) -> AppResult<Vec<Bot>> {
@@ -147,226 +77,97 @@ async fn load_bots(app: &AppHandle) -> AppResult<Vec<Bot>> {
     blocking(move || store.list()).await
 }
 
-fn idle_status(bot: &Bot) -> ChannelStatus {
-    ChannelStatus::of(if bot.paused {
-        ChannelState::Paused
-    } else {
-        ChannelState::Off
-    })
-}
-
-async fn owner_login(app: &AppHandle, channels: &GithubChannels, now: i64) -> AppResult<String> {
-    let cached = channels.with(app, |inner, _| {
-        inner
-            .owner
-            .clone()
-            .filter(|(_, at)| now - at < OWNER_TTL_MS)
-            .map(|(login, _)| login)
-    })?;
-    if let Some(login) = cached {
-        return Ok(login);
-    }
-    let login = api::signed_in_login().await?;
-    channels.with(app, |inner, _| inner.owner = Some((login.clone(), now)))?;
-    Ok(login)
-}
-
-fn set_statuses(inner: &mut Inner, bots: &[Bot], active: &[&Bot], status: &ChannelStatus) {
-    for bot in bots {
-        let next = if active.iter().any(|candidate| candidate.id == bot.id) {
-            status.clone()
-        } else {
-            idle_status(bot)
-        };
-        inner.statuses.insert(bot.id.clone(), next);
-    }
-    inner
-        .statuses
-        .retain(|id, _| bots.iter().any(|bot| &bot.id == id));
-}
-
-// One pass over every active bot's repositories. Returns how long to wait before the next pass.
-async fn tick(app: &AppHandle, channels: &GithubChannels) -> AppResult<i64> {
-    let bots = load_bots(app).await?;
-    let now = now_ms();
-    let watched: BTreeMap<String, Vec<String>> = bots
+fn set_statuses(inner: &mut Inner, status: &PollStatus) {
+    inner.statuses = inner
+        .bots
         .iter()
-        .map(|bot| (bot.id.clone(), events::watched_repos(bot)))
+        .map(|bot| {
+            let status = if bot.paused {
+                PollStatus::of(PollState::Paused)
+            } else if routes::watched_repos(bot).is_empty() {
+                PollStatus::of(PollState::Off)
+            } else {
+                status.clone()
+            };
+            (bot.id.clone(), status)
+        })
         .collect();
-    let active: Vec<&Bot> = bots
-        .iter()
-        .filter(|bot| !watched[&bot.id].is_empty())
-        .collect();
-    let paused_until = channels.with(app, |inner, file| {
-        file.keep(&watched);
-        inner.paused_until.filter(|until| *until > now)
-    })?;
-    let early = if active.is_empty() {
-        Some((ChannelStatus::of(ChannelState::Off), POLL_MS))
-    } else if let Some(until) = paused_until {
-        let mut status = ChannelStatus::of(ChannelState::RateLimited);
-        status.resumes_at = Some(until);
-        Some((status, until - now))
-    } else {
-        None
-    };
-    if let Some((status, wait)) = early {
-        channels.with(app, |inner, _| set_statuses(inner, &bots, &active, &status))?;
+}
+
+pub struct BotSource;
+
+impl Source for BotSource {
+    fn watches<'a>(&'a self, app: &'a AppHandle) -> BoxFuture<'a, AppResult<Vec<Watch>>> {
+        Box::pin(async move {
+            let bots = load_bots(app).await?;
+            let watched: BTreeMap<String, Vec<String>> = bots
+                .iter()
+                .map(|bot| (bot.id.clone(), routes::watched_repos(bot)))
+                .collect();
+            let watches = bots
+                .iter()
+                .filter(|bot| !watched[&bot.id].is_empty())
+                .map(|bot| Watch {
+                    id: bot.id.clone(),
+                    handle: bot.handle.clone(),
+                    repos: watched[&bot.id]
+                        .iter()
+                        .map(|repo| (repo.clone(), routes::endpoints(bot, repo)))
+                        .collect(),
+                })
+                .collect();
+            app.state::<GithubChannels>().with(app, |inner, file| {
+                file.keep(&watched);
+                inner.bots = bots;
+            })?;
+            Ok(watches)
+        })
+    }
+
+    fn cursor(&self, app: &AppHandle, watch: &str, repo: &str, now: i64) -> AppResult<RepoCursor> {
+        app.state::<GithubChannels>()
+            .with(app, |_, file| file.bot(watch).repo(repo, now).clone())
+    }
+
+    fn found(
+        &self,
+        app: &AppHandle,
+        watch: &str,
+        repo: &str,
+        login: &str,
+        found: Found,
+    ) -> AppResult<()> {
+        app.state::<GithubChannels>().with(app, |inner, file| {
+            found.advance(file.bot(watch).repo(repo, found.now));
+            let Some(bot) = inner.bots.iter().find(|bot| bot.id == watch) else {
+                return;
+            };
+            for happening in &found.fresh {
+                for route in routes::route(bot, Some(login), happening) {
+                    inner.requests |= admit_route(file, bot, happening, route, found.now);
+                }
+            }
+        })
+    }
+
+    fn settled(&self, app: &AppHandle, status: &PollStatus) -> AppResult<()> {
+        let channels = app.state::<GithubChannels>();
+        let requests = channels.with(app, |inner, file| {
+            for channels in file.bots.values_mut() {
+                for cursor in channels.repos.values_mut() {
+                    cursor.prune(now_ms());
+                }
+            }
+            set_statuses(inner, status);
+            std::mem::take(&mut inner.requests)
+        })?;
         channels.save(app)?;
         let _ = app.emit(STATUS_EVENT, ());
-        return Ok(wait);
+        if requests {
+            let _ = app.emit(REQUESTS_EVENT, ());
+        }
+        Ok(())
     }
-    let owner = match owner_login(app, channels, now).await {
-        Ok(login) => login,
-        Err(error) => {
-            let mut status = ChannelStatus::of(ChannelState::SignedOut);
-            status.message = Some(error.to_string());
-            channels.with(app, |inner, _| set_statuses(inner, &bots, &active, &status))?;
-            let _ = app.emit(STATUS_EVENT, ());
-            return Ok(POLL_MS);
-        }
-    };
-    let mut outcome = Outcome::default();
-    'bots: for bot in &active {
-        for repo in &watched[&bot.id] {
-            match poll_repo(app, channels, bot, repo, &owner, &mut outcome).await? {
-                Step::Next => {}
-                Step::Stop => break 'bots,
-            }
-        }
-    }
-    let wait = channels.with(app, |inner, file| {
-        for channels in file.bots.values_mut() {
-            for cursor in channels.repos.values_mut() {
-                cursor.prune(now);
-            }
-        }
-        let mut status = ChannelStatus::of(if outcome.limited_until.is_some() {
-            ChannelState::RateLimited
-        } else if outcome.errors.is_empty() {
-            ChannelState::Listening
-        } else {
-            ChannelState::Error
-        });
-        status.login = Some(owner.clone());
-        status.checked_at = Some(now_ms());
-        status.resumes_at = outcome.limited_until;
-        status.message = (!outcome.errors.is_empty()).then(|| outcome.errors.join("\n"));
-        set_statuses(inner, &bots, &active, &status);
-        if let Some(until) = outcome.limited_until {
-            inner.paused_until = Some(until);
-            inner.limited_in_a_row += 1;
-        } else {
-            inner.limited_in_a_row = 0;
-        }
-        if outcome.unreachable {
-            inner.failed_in_a_row += 1;
-        } else {
-            inner.failed_in_a_row = 0;
-        }
-        match (outcome.limited_until, inner.failed_in_a_row) {
-            (Some(until), _) => until - now_ms(),
-            (None, 0) => POLL_MS,
-            (None, failures) => api::retry_after(failures - 1) * 1000,
-        }
-    })?;
-    channels.save(app)?;
-    let _ = app.emit(STATUS_EVENT, ());
-    if outcome.requests {
-        let _ = app.emit(REQUESTS_EVENT, ());
-    }
-    Ok(wait.max(1_000))
-}
-
-#[derive(Default)]
-struct Outcome {
-    requests: bool,
-    limited_until: Option<i64>,
-    errors: Vec<String>,
-    // gh could not reach GitHub at all, which backs the next pass off.
-    unreachable: bool,
-}
-
-enum Step {
-    Next,
-    Stop,
-}
-
-async fn poll_repo(
-    app: &AppHandle,
-    channels: &GithubChannels,
-    bot: &Bot,
-    repo: &str,
-    owner: &str,
-    outcome: &mut Outcome,
-) -> AppResult<Step> {
-    for endpoint in events::endpoints(bot, repo) {
-        let now = now_ms();
-        let (path, etag, limited_in_a_row) = channels.with(app, |inner, file| {
-            let cursor = file.bot(&bot.id).repo(repo, now);
-            let since = cursor.since(endpoint.key(), now);
-            (
-                endpoint.path(repo, &since),
-                cursor.etag(endpoint.key()).map(str::to_string),
-                inner.limited_in_a_row,
-            )
-        })?;
-        let response = match api::get(&path, etag.as_deref()).await {
-            Ok(response) => response,
-            Err(error) => {
-                outcome.errors.push(format!("{repo}: {error}"));
-                outcome.unreachable = true;
-                return Ok(Step::Stop);
-            }
-        };
-        match api::verdict(&response, now / 1000, limited_in_a_row) {
-            Verdict::RateLimited { until } => {
-                outcome.limited_until = Some(until * 1000);
-                return Ok(Step::Stop);
-            }
-            Verdict::Failed => {
-                if response.status == 401 {
-                    channels.with(app, |inner, _| inner.owner = None)?;
-                }
-                outcome
-                    .errors
-                    .push(format!("{repo}: {}", response.message()));
-                return Ok(Step::Next);
-            }
-            Verdict::Go => {}
-        }
-        if response.not_modified() {
-            continue;
-        }
-        let json = response.json()?;
-        let found = events::happenings(endpoint, repo, &bot.handle, &json);
-        let newest = if endpoint.uses_since() {
-            events::newest_update(&json)
-        } else {
-            None
-        };
-        let etag = response.header("etag").map(str::to_string);
-        let added = channels.with(app, |_, file| {
-            let mut fresh = Vec::new();
-            let cursor = file.bot(&bot.id).repo(repo, now);
-            for happening in found {
-                if cursor.is_new(&happening.key, happening.at, now) {
-                    cursor.mark(&happening.key, happening.at);
-                    fresh.push(happening);
-                }
-            }
-            cursor.advance(endpoint.key(), newest, etag);
-            let mut added = false;
-            for happening in fresh {
-                for route in events::route(bot, Some(owner), &happening) {
-                    added |= admit_route(file, bot, &happening, route, now);
-                }
-            }
-            added
-        })?;
-        outcome.requests |= added;
-    }
-    Ok(Step::Next)
 }
 
 fn role_of(admission: Option<&Admission>) -> Option<AskerRole> {
@@ -395,7 +196,7 @@ fn admit_route(
     let shown = happening
         .text
         .as_deref()
-        .map(|text| prompt::clip(text.trim(), prompt::SHOWN_MAX_CHARS));
+        .map(|text| clip(text.trim(), prompt::SHOWN_MAX_CHARS));
     let request =
         |trigger_id, admission: Option<&Admission>, access, prompt, reply| ChannelRequest {
             id: uuid::Uuid::new_v4().to_string(),
@@ -469,13 +270,13 @@ fn admit_route(
 pub async fn bots_github_status(
     app: AppHandle,
     channels: State<'_, GithubChannels>,
-) -> AppResult<HashMap<String, ChannelStatus>> {
+) -> AppResult<HashMap<String, PollStatus>> {
     channels.with(&app, |inner, _| inner.statuses.clone())
 }
 
 #[tauri::command]
-pub async fn bots_github_check_now(channels: State<'_, GithubChannels>) -> AppResult<()> {
-    channels.poll_soon();
+pub async fn bots_github_check_now(poller: State<'_, GithubPoller>) -> AppResult<()> {
+    poller.poll_soon();
     Ok(())
 }
 
@@ -573,8 +374,8 @@ pub async fn bots_github_reply(
 mod tests {
     use super::*;
     use crate::agents::Access;
+    use crate::automation::github::events::{Endpoint, happenings};
     use crate::bots::access::{Asker, Channel, GithubChannel};
-    use events::Endpoint;
 
     fn bot() -> Bot {
         Bot {
@@ -616,8 +417,8 @@ mod tests {
         let json = serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
         let bot = bot();
         let mut file = ChannelFile::default();
-        for happening in events::happenings(Endpoint::Comments, "rs/cors", "moss", &json) {
-            for route in events::route(&bot, Some("narangerelt"), &happening) {
+        for happening in happenings(Endpoint::Comments, "rs/cors", "moss", &json) {
+            for route in routes::route(&bot, Some("narangerelt"), &happening) {
                 admit_route(&mut file, &bot, &happening, route, 10);
             }
         }

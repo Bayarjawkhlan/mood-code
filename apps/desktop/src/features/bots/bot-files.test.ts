@@ -72,10 +72,11 @@ describe('starter triggers', () => {
       when: { type: 'github', event: 'issueLabeled' }
     })
     const at = (repeat: Repeat) => starterOf(trigger({ type: 'schedule', repeat }))?.when
-    expect(at({ type: 'weekly', weekday: 5, hour: 9, minute: 0 })).toEqual({
+    expect(at({ type: 'weekly', weekdays: [5], hour: 9, minute: 0 })).toEqual({
       type: 'schedule',
       repeat: { type: 'weekly', weekdays: [5], hour: 9, minute: 0 }
     })
+    expect(at({ type: 'minutes', every: 15 })).toEqual({ type: 'schedule', repeat: { type: 'minutes', every: 15 } })
     expect(at({ type: 'manual' })).toBeUndefined()
   })
 

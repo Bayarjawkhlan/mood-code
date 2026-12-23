@@ -12,8 +12,9 @@ const repeatOf = (repeat: Repeat): StarterRepeat | null => {
   switch (repeat.type) {
     case 'manual':
       return null
+    case 'minutes':
     case 'weekly':
-      return { type: 'weekly', weekdays: [repeat.weekday], hour: repeat.hour, minute: repeat.minute }
+    case 'monthly':
     case 'hourly':
     case 'daily':
     case 'weekdays':

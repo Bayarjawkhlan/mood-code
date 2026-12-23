@@ -1,5 +1,5 @@
 mod acp;
-mod approval;
+pub mod approval;
 pub mod attachments;
 mod claude;
 mod codex;
@@ -254,6 +254,10 @@ pub enum SessionEvent {
         name: String,
         description: String,
         status: SubagentStatus,
+    },
+    // Tokens the running turn used since the last such event; the page adds them up.
+    TurnTokens {
+        tokens: u64,
     },
     TurnDone {
         ok: bool,

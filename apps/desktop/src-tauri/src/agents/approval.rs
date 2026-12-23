@@ -48,7 +48,7 @@ impl AllowRule {
 }
 
 // The CLIs split compound commands and check each part; a prefix rule here only covers one plain command.
-fn is_single_command(command: &str) -> bool {
+pub fn is_single_command(command: &str) -> bool {
     !command.chars().any(|char| {
         char.is_control() && char != '\t'
             || matches!(

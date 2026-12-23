@@ -7,7 +7,7 @@ import { moveIdeSidebar, openIdeWindow } from '@/features/ide-window/utils'
 import { useNewThread } from '@/features/new-thread/store'
 import { useRemote } from '@/features/remote/store'
 import { showGitForFocusedThread } from '@/features/right-sidebar/utils'
-import { useSchedules } from '@/features/schedules/store'
+import { openNewSchedule } from '@/features/schedules/utils'
 import { useSettingsPage } from '@/features/settings/store'
 import { GO_PAGES } from '@/features/shell/constants'
 import { useLayout } from '@/features/shell/store'
@@ -99,7 +99,7 @@ registerCommands([
     when: 'always',
     run: ({ navigate }) => {
       openPage('schedules', navigate)
-      useSchedules.getState().setCreateOpen(true)
+      openNewSchedule()
     }
   },
   {

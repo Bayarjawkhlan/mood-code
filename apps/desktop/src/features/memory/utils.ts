@@ -86,6 +86,7 @@ const transcriptOf = (items: ReadonlyArray<ChatItem>) => {
         case 'memory':
         case 'handoff':
         case 'threadHandoff':
+        case 'automationProposal':
           return []
       }
     })

@@ -445,7 +445,7 @@ fn ask_approval(
         ),
     };
     let request_id = approval::unique_request_id(id);
-    route.ledger.lock().approvals.insert(
+    let asks = route.ledger.lock().ask(
         request_id.clone(),
         PendingApproval {
             facts,
@@ -459,6 +459,9 @@ fn ask_approval(
             stdin: stdin.clone(),
         },
     );
+    if !asks {
+        return true;
+    }
     let ask = Ask {
         request_id,
         tool: match kind {

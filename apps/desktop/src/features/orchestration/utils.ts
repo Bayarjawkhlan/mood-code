@@ -57,6 +57,7 @@ import { defaultBase, effectiveWorkspace, newThreadWorktree } from '@/features/w
 import { ipc } from '@/lib/ipc'
 import type {
   Access,
+  AutomationToolName,
   Bot,
   CoordinatorApprovalQuery,
   ReportStatus,
@@ -897,6 +898,9 @@ const stopWithDescendants = (threadId: string, isQuiet: boolean) => {
   return stopped.length
 }
 
+// Stops a thread with every sub-thread under it and posts no result about it.
+export const stopThreadTree = (threadId: string) => void stopWithDescendants(threadId, true)
+
 export const stopSubThread = (threadId: string) => void stopWithDescendants(threadId, false)
 
 const stopFromTool = (caller: Thread, args: Json) => {
@@ -1060,6 +1064,20 @@ export const answerHandoff = async (threadId: string, itemId: string, isAgreed: 
   }
 }
 
+type AutomationToolHandler = (caller: Thread, tool: AutomationToolName, args: Json) => Promise<ThreadToolReply>
+
+let automationTools: AutomationToolHandler | null = null
+
+// The automations use this file to stop a run's threads, so they hand their tools in instead of being imported.
+export const onAutomationTool = (handler: AutomationToolHandler) => {
+  automationTools = handler
+}
+
+const callAutomationTool = (caller: Thread, tool: AutomationToolName, args: Json) => {
+  refuseForOthers(caller, tool)
+  return automationTools?.(caller, tool, args) ?? refuse('Automations are not ready yet. Try again in a moment.')
+}
+
 // The caller of the check in Settings → Orchestration; mirrors CHECK_THREAD in src-tauri/src/orchestration/mod.rs.
 const CHECK_THREAD = 'settings-check'
 
@@ -1095,6 +1113,13 @@ const handleCall = async ({ callId, threadId, tool, args }: ThreadToolCall) => {
         return createBotTrigger(caller, parsed)
       case 'bot_trigger_list':
         return listBotTriggers(caller)
+      case 'automation_list':
+      case 'automation_create':
+      case 'automation_update':
+      case 'automation_run':
+      case 'automation_delete':
+      case 'automation_history':
+        return callAutomationTool(caller, tool, parsed)
     }
   }
   const answer = await reply().catch(failure)
@@ -1381,7 +1406,7 @@ const refreshAutoClose = () => {
   if (Number.isFinite(next)) closeTimer = setTimeout(refreshAutoClose, next - now + 50)
   for (const id of due) {
     settleKeepingWorktree(id)
-    closeSession(id)
+    void closeSession(id)
   }
 }
 

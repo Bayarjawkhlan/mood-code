@@ -61,6 +61,8 @@ lzma-rust2 = { version = "0.15.8", default-features = false, features = ["std", 
 toml_edit = "0.25.21"
 md-5 = "0.11.0"
 percent-encoding = "2.3.2"
+httparse = "1.10.1"
+subtle = "2.6.1"
 semver = "1"
 
 [profile.dev]

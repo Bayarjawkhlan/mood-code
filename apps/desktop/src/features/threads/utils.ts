@@ -51,6 +51,7 @@ import { notify } from '@/features/notifications/utils'
 import { coordinatorAnswer, recordAnswer } from '@/features/orchestration/answers'
 import { didNotComplete } from '@/features/orchestration/views'
 import { linkPullRequests } from '@/features/pull-requests/utils'
+import { activeAutomationOf, rulesAutomationOf } from '@/features/schedules/active'
 import { useSettings } from '@/features/settings/store'
 import type { FallbackEntry, ToolCallsMode } from '@/features/settings/types'
 import { commitInstanceOf, voiceLanguageTag } from '@/features/settings/utils'
@@ -89,13 +90,16 @@ import type {
   ApprovalDecision,
   InstanceRef,
   ProviderInstance,
+  RuleKind,
   SessionEvent,
   SessionInfo,
   SessionOptions,
   TakenSnapshot,
   ToolEdit
 } from '@/lib/ipc'
+import { automatePrompt } from './automate'
 import {
+  AUTOMATE_COMMAND,
   DELTA_FLUSH_MS,
   HANDOFF_COUNTDOWN_MS,
   LIMIT_RESUME_PROMPT,
@@ -248,7 +252,12 @@ export const useSkillNames = (threadId: string) => {
     (state) => state.kinds.find((info) => info.kind === agent)?.capabilities.sideQuestion === true
   )
   return useMemo(
-    () => new Set([...(hasSideQuestion ? [SIDE_QUESTION_COMMAND] : []), ...(commands ?? []).map(commandName)]),
+    () =>
+      new Set([
+        AUTOMATE_COMMAND,
+        ...(hasSideQuestion ? [SIDE_QUESTION_COMMAND] : []),
+        ...(commands ?? []).map(commandName)
+      ]),
     [hasSideQuestion, commands]
   )
 }
@@ -365,6 +374,8 @@ const applyInfo = (threadId: string, info: SessionInfo) => {
 
 type LiveState = {
   streaming: Map<string, string>
+  // What the running turn has used so far.
+  tokens: number
   deltas: Map<string, string>
   flushTimer: ReturnType<typeof setTimeout> | null
   lastError: string | null
@@ -393,6 +404,7 @@ const liveState = (threadId: string) => {
   if (!state) {
     state = {
       streaming: new Map(),
+      tokens: 0,
       deltas: new Map(),
       flushTimer: null,
       lastError: null,
@@ -586,6 +598,9 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
     case 'subagent':
       upsertSubagent(threadId, event)
       return
+    case 'turnTokens':
+      liveState(threadId).tokens += event.tokens
+      return
     case 'turnDone': {
       const live = liveState(threadId)
       if (live.simulatedLimit && !event.stopped) {
@@ -694,9 +709,9 @@ export const deleteThread = (threadId: string) => {
 }
 
 // Ends the agent's process; the next prompt opens the same conversation again.
-export const closeSession = (threadId: string) => {
+export const closeSession = async (threadId: string) => {
   if (!opened.delete(threadId)) return
-  ipc.sessionClose(threadId).catch((error: unknown) => console.error('Could not close the session', error))
+  await ipc.sessionClose(threadId).catch((error: unknown) => console.error('Could not close the session', error))
 }
 
 const openThread = async (threadId: string) => {
@@ -704,6 +719,7 @@ const openThread = async (threadId: string) => {
   if (!thread) throw new Error(t`The thread no longer exists.`)
   const choice = threadChoice(thread)
   const cwd = await resolveCwd(thread)
+  const automation = rulesAutomationOf(thread)
   openedIn.set(threadId, cwd)
   const info = await ipc.sessionOpen(
     {
@@ -716,6 +732,7 @@ const openThread = async (threadId: string) => {
       memory: memoryRequestFor(thread),
       simulators: useSettings.getState().agentsUseSimulators,
       threads: thread.schedule?.role !== 'improve',
+      ...(automation && { automation: automation.id }),
       ...(thread.bot && { bot: { botId: thread.bot.botId, role: thread.bot.role } })
     },
     (event) => handleEvent(threadId, event)
@@ -886,7 +903,8 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
     turnStartedAt: Date.now(),
     items: [...current.items, userItem]
   }))
-  const sentText = turnStartListener?.(threadId, prompt.text) ?? prompt.text
+  const agentText = automatePrompt(prompt.text) ?? prompt.text
+  const sentText = turnStartListener?.(threadId, agentText) ?? agentText
   if (thread.runsOn !== undefined && thread.environmentId === undefined) {
     await runTurnOnEnvironment(threadId, thread, userItem, { ...prompt, text: sentText })
     return
@@ -991,8 +1009,10 @@ const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null, q
   const durationMs = endedAt - (thread.turnStartedAt ?? endedAt)
   const notice = quiet ? null : turnNotice(status)
   const isViewing = isThreadShown(threadId)
+  const { tokens } = live
+  live.tokens = 0
   change(threadId, (current) => {
-    const items = recordTurn(current.items, { durationMs, status, costUsd })
+    const items = recordTurn(current.items, { durationMs, status, costUsd, ...(tokens > 0 && { tokens }) })
     return {
       ...current,
       turnStartedAt: null,
@@ -1195,6 +1215,18 @@ export const answerApproval = async (
     }
     const reason = String(error)
     toast.error(t`Could not answer: ${reason}`)
+  }
+}
+
+// Allows this request and every later one the rule covers, in this automation only. False when it was not answered.
+export const allowAlways = async (threadId: string, requestId: string, rule: RuleKind) => {
+  try {
+    await ipc.automationAllowAlways(threadId, requestId, rule)
+    return true
+  } catch (error) {
+    const reason = String(error)
+    toast.error(t`Could not answer: ${reason}`)
+    return false
   }
 }
 
@@ -1578,7 +1610,8 @@ const notifyTurnEnd = async (
   isLimit: boolean
 ) => {
   const thread = findThread(threadId)
-  if (!thread || thread.schedule?.role === 'improve') return
+  // A run tells the owner once, when all of it has ended.
+  if (!thread || thread.schedule?.role === 'improve' || activeAutomationOf(thread)) return
   const notice = noticeOf(thread, false)
   if (!notice) return
   const body = status === 'done' ? t`Finished` : (error?.split('\n')[0]?.trim() ?? '') || t`Failed`
@@ -1596,7 +1629,7 @@ const notifyTurnEnd = async (
 
 export const notifyNeedsInput = async (threadId: string, body: string) => {
   const thread = findThread(threadId)
-  if (!thread || thread.schedule?.role === 'improve') return
+  if (!thread || thread.schedule?.role === 'improve' || activeAutomationOf(thread)?.tell === 'never') return
   const notice = noticeOf(thread, true)
   if (!notice) return
   const isFocused = await notify({
@@ -1833,7 +1866,9 @@ const stopOnLimit = async (threadId: string, reported: number | null) => {
   const now = Date.now()
   const resetsAt = reported ?? exhaustedReset(thread, now)
   useWorkspace.getState().updateThread(threadId, { limit: { hitAt: now, resetsAt, resumeAt: null } })
-  const { resumeAfterLimit, snoozeUntilLimitReset } = useSettings.getState()
+  const { resumeAfterLimit: isOn, snoozeUntilLimitReset } = useSettings.getState()
+  // Nobody watches a run, so it waits for the reset whatever the setting says.
+  const resumeAfterLimit = isOn || activeAutomationOf(thread) !== null
   if (snoozeUntilLimitReset && resetsAt !== null && resetsAt > now) snoozeThread(threadId, resetsAt)
   const resumedFor = liveState(threadId).autoResumedFor
   const isRepeat = resumedFor !== null && resetsAt !== null && resetsAt <= resumedFor
@@ -1852,7 +1887,11 @@ const handleLimitResumeDue = (threadId: string) => {
   const thread = findThread(threadId)
   if (thread?.limit?.resumeAt == null) return
   // The user put the thread away or turned resuming off after it was scheduled.
-  if (thread.archivedAt !== null || thread.settledAt !== null || !useSettings.getState().resumeAfterLimit) {
+  if (
+    thread.archivedAt !== null ||
+    thread.settledAt !== null ||
+    !(useSettings.getState().resumeAfterLimit || activeAutomationOf(thread))
+  ) {
     cancelLimitResume(threadId)
     return
   }

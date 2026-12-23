@@ -29,6 +29,7 @@ import { PluginDialogs } from '@/features/plugins/components/plugin-dialogs'
 import { watchPullRequests } from '@/features/pull-requests/utils'
 import { watchRemote } from '@/features/remote/utils'
 import { RightSidebar } from '@/features/right-sidebar/components/right-sidebar'
+import { startAutomationTools } from '@/features/schedules/tools'
 import { startScheduler } from '@/features/schedules/utils'
 import { QuitHandler } from '@/features/shell/components/quit-handler'
 import { RememberedPanel } from '@/features/shell/components/remembered-panel'
@@ -62,7 +63,7 @@ import { lookUpMissingProjectIcons, useActiveLocation } from '@/features/workspa
 import { WorktreeDialogs } from '@/features/worktrees/components/worktree-dialogs'
 import { watchSettledWorktrees } from '@/features/worktrees/settled'
 import { watchWorktreeCleanup } from '@/features/worktrees/utils'
-import { watchSavedPromptsExport } from '@/lib/persist'
+import { saveStateNow, watchSavedPromptsExport } from '@/lib/persist'
 import { isIdeWindow } from '@/lib/window'
 
 // An IDE window shows only the editor, the bottom panel and the right sidebar, whatever its URL.
@@ -137,7 +138,8 @@ function Page() {
   useEffect(() => watchTriggers(), [])
   useEffect(() => watchChannels(), [])
 
-  useEffect(() => startScheduler(), [])
+  useEffect(() => startAutomationTools(), [])
+  useEffect(() => startScheduler(saveStateNow), [])
 
   useEffect(() => syncAcrossWindows(), [])
 

@@ -47,8 +47,9 @@ The folders behind them are in [UI structure](../rules/ui/structure.md) and
 - Zustand stores in the web view hold the state. `src/lib/persist.ts` saves the persisted part to `state.json`, shortly
   after a store changes, with a version number and migrations ([ADR 0005](../../../../docs/adr/0005-json-state-file.md)).
 - `state.json` is in the app data folder (`src-tauri/src/app/store.rs`). A file that can't be read is moved aside to
-  `state.json.bak-<time>` and the app starts fresh.
-- Rust keeps its own files beside it, such as `providers.json`, `remote.json`, `environments.json` and `bots.json`. Folders the
+  `state.json.bak-<time>` and the app starts fresh. Before a newer version first saves, the old file is copied once to
+  `state.v<N>.json`; renaming it back is the way to return to the older app.
+- Rust keeps its own files beside it, such as `providers.json`, `remote.json`, `environments.json`, `automations.json` and `bots.json`. Folders the
   user opens (schedules, the memory vault) are in `~/.mood-code`.
 - Remote environments' projects and threads sit in the workspace store with an `environmentId` and
   `<environment id>~<remote id>` ids; `persist.ts` leaves them out, and they are read again on every connect. Their
@@ -66,7 +67,7 @@ The folders behind them are in [UI structure](../rules/ui/structure.md) and
 
 Every call goes through `ipc` in `src/lib/ipc.ts`. A command that streams gets its own channel: agent sessions,
 terminals, search, downloads and the phone bridge. Broadcasts are global events: `fs-changed` and `menu-command` (sent only to their window, so heard
-with the window's own `listen`), `open-settings`, `state-sync`, `quit-requested`, `quit-hold-released`, `schedule-fired`, `bot-trigger-fired`, `schedule-files-changed`, `skills-changed`, `bots-changed`, `bots-github-changed`, `bot-requests`, `cli-history-changed`, `limit-resume-due` and
+with the window's own `listen`), `open-settings`, `state-sync`, `quit-requested`, `quit-hold-released`, `schedule-fired`, `automation-events`, `automation-status`, `bot-trigger-fired`, `schedule-files-changed`, `skills-changed`, `bots-changed`, `bots-github-changed`, `bot-requests`, `cli-history-changed`, `limit-resume-due` and
 `remote-changed`. When to use which: [IPC](../rules/rust/ipc.md).
 
 ## Processes and background work
@@ -74,6 +75,7 @@ with the window's own `listen`), `open-settings`, `state-sync`, `quit-requested`
 - **Agents**: `SessionHost` (`src-tauri/src/agents/host.rs`) keeps a long-lived CLI process, or a session on a shared
   server, per thread, and streams its events to the web view. See [Agent CLIs](../rules/rust/agents.md).
 - **Terminals**: pty shells owned by `src-tauri/src/terminal/`.
-- **Timers**: schedules and usage-limit resumes are timed in `src-tauri/src/automation/`, which only emits an event;
-  the web view starts the run. Closing the window hides it to the tray, so the web view stays alive.
+- **Timers and triggers**: schedules, GitHub events, web calls and usage-limit resumes are watched in
+  `src-tauri/src/automation/`, which only emits an event; the web view starts the run
+  (`src/features/schedules/engine.ts` decides, `runs.ts` starts). Closing the window hides it to the tray, so the web view stays alive.
 - **Phone server**: off until turned on in Settings → Devices ([phone remote](../rules/rust/remote.md)).

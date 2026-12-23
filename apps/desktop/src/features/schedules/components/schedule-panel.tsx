@@ -4,21 +4,27 @@ import type { ReactNode } from 'react'
 import { usePanelRef } from 'react-resizable-panels'
 import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useTranslate } from '@/lib/i18n'
-import { EllipsisIcon, PencilIcon, PlayIcon, Trash2Icon } from 'lucide-react'
+import { CopyIcon, EllipsisIcon, FileUpIcon, PencilIcon, PlayIcon, Trash2Icon } from 'lucide-react'
 import { MIN_RUN_CARD_WIDTH, MIN_SCHEDULE_CARD_WIDTH, SCHEDULE_TABS } from '../constants'
+import { runNow } from '../runs'
 import { useSchedules } from '../store'
 import type { Schedule, ScheduleTab, SchedulesView } from '../types'
-import { runNow, setScheduleEnabled } from '../utils'
+import { duplicateSchedule, exportSchedules, openScheduleEditor, setScheduleEnabled } from '../utils'
 import { DeleteScheduleDialog } from './delete-schedule-dialog'
 import { RunCard } from './run-card'
 import { ScheduleDetail } from './schedule-detail'
-import { ScheduleDialog } from './schedule-dialog'
 import { ScheduleHistory } from './schedule-history'
 
 type SchedulePanelProps = { schedule: Schedule; view: SchedulesView }
@@ -28,14 +34,19 @@ export const SchedulePanel = ({ schedule, view }: SchedulePanelProps) => {
   const translate = useTranslate()
   const setTab = useSchedules((state) => state.setTab)
   const openRun = useSchedules((state) => state.openRun)
+  const openSchedule = useSchedules((state) => state.openSchedule)
 
-  const [isEditing, setIsEditing] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
+
+  const handleDuplicate = async () => {
+    const copy = await duplicateSchedule(schedule.id)
+    if (copy) openSchedule(copy.id)
+  }
 
   const tab = view.scheduleId === schedule.id ? view.tab : 'detail'
   const openRunEntry =
     view.scheduleId === schedule.id && view.runId !== null
-      ? (schedule.history.find((run) => run.id === view.runId && run.threadId !== null) ?? null)
+      ? (schedule.history.find((run) => run.id === view.runId) ?? null)
       : null
   const scheduleCard = (
     <div className='flex h-full min-w-0 flex-col'>
@@ -49,12 +60,17 @@ export const SchedulePanel = ({ schedule, view }: SchedulePanelProps) => {
         <span className='w-12 text-[13px] text-fg2'>
           {schedule.enabled ? <Trans>Active</Trans> : <Trans>Paused</Trans>}
         </span>
-        <Button size='sm' onClick={() => void runNow(schedule.id)}>
+        <Button size='sm' onClick={() => runNow(schedule.id)}>
           <PlayIcon />
           <Trans>Run now</Trans>
         </Button>
         <IconTooltip label={t`Edit`}>
-          <button type='button' aria-label={t`Edit`} onClick={() => setIsEditing(true)} className='icon-action'>
+          <button
+            type='button'
+            aria-label={t`Edit`}
+            onClick={() => void openScheduleEditor(schedule.id)}
+            className='icon-action'
+          >
             <PencilIcon />
           </button>
         </IconTooltip>
@@ -67,6 +83,15 @@ export const SchedulePanel = ({ schedule, view }: SchedulePanelProps) => {
             </DropdownMenuTrigger>
           </IconTooltip>
           <DropdownMenuContent align='end' className='min-w-40'>
+            <DropdownMenuItem onSelect={() => void handleDuplicate()}>
+              <CopyIcon />
+              <Trans>Duplicate</Trans>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void exportSchedules([schedule])}>
+              <FileUpIcon />
+              <Trans>Export…</Trans>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
             <DropdownMenuItem variant='destructive' onSelect={() => setIsDeleting(true)}>
               <Trash2Icon />
               <Trans>Delete…</Trans>
@@ -94,20 +119,23 @@ export const SchedulePanel = ({ schedule, view }: SchedulePanelProps) => {
           </TabsList>
         </div>
         <TabsContent value='detail' className='min-h-0 flex-1 overflow-y-auto'>
-          <ScheduleDetail schedule={schedule} onEdit={() => setIsEditing(true)} />
+          <ScheduleDetail schedule={schedule} onEdit={() => void openScheduleEditor(schedule.id)} />
         </TabsContent>
         <TabsContent value='history' className='min-h-0 flex-1 overflow-y-auto'>
           <ScheduleHistory schedule={schedule} openRunId={openRunEntry?.id ?? null} onOpen={openRun} />
         </TabsContent>
       </Tabs>
-      {isEditing ? <ScheduleDialog schedule={schedule} onClose={() => setIsEditing(false)} /> : null}
       <DeleteScheduleDialog schedule={schedule} open={isDeleting} onOpenChange={setIsDeleting} />
     </div>
   )
 
   return (
     <RunSplit
-      side={openRunEntry ? <RunCard key={openRunEntry.id} run={openRunEntry} onClose={() => openRun(null)} /> : null}
+      side={
+        openRunEntry ? (
+          <RunCard key={openRunEntry.id} scheduleId={schedule.id} run={openRunEntry} onClose={() => openRun(null)} />
+        ) : null
+      }
     >
       {scheduleCard}
     </RunSplit>

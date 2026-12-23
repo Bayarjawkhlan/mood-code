@@ -117,7 +117,7 @@ export type UserItem = Prompt & {
   turn?: TurnRecord
 }
 
-export type TurnRecord = { durationMs: number; status: TurnStatus; costUsd: number | null }
+export type TurnRecord = { durationMs: number; status: TurnStatus; costUsd: number | null; tokens?: number }
 
 export type ToolItem = {
   id: string
@@ -164,6 +164,7 @@ export type ChatItem =
   | ThreadResultItem
   | ThreadQuestionItem
   | ThreadHandoffItem
+  | AutomationProposalItem
 
 // A sub-thread's final reply posted into its parent; `delivered` once the parent's agent got it. The times are missing
 // on results saved before sub-threads closed on their own.
@@ -203,6 +204,20 @@ export type ThreadHandoffItem = {
   text: string
   status: 'asking' | 'sent' | 'declined'
   sentTo: string | null
+}
+
+// What an agent wants to do with an automation. The texts are what the card showed when it asked; `expired` when the
+// app was closed before anyone answered.
+export type AutomationProposalItem = {
+  id: string
+  kind: 'automationProposal'
+  action: 'create' | 'update' | 'delete' | 'run'
+  name: string
+  sentence: string
+  // `isExact` shows the text as it is, with hidden characters marked.
+  details: Array<{ label: string; text: string; isRisky?: true; isExact?: true }>
+  status: 'asking' | 'allowed' | 'declined' | 'expired'
+  scheduleId: string | null
 }
 
 export type ThreadReport = { status: ReportStatus; summary: string }

@@ -83,22 +83,14 @@ export const triggerEntries = (
   bots: ReadonlyArray<Bot>,
   runs: Readonly<Record<string, ReadonlyArray<TriggerRun> | undefined>>
 ): Array<ScheduleEntry> =>
-  bots.flatMap((bot) =>
-    bot.triggers.flatMap((trigger): Array<ScheduleEntry> => {
-      if (trigger.when.type !== 'schedule') return []
-      const list = runs[trigger.id] ?? []
-      return [
-        {
-          id: trigger.id,
-          botId: bot.id,
-          repeat: trigger.when.repeat,
-          enabled: isTriggerLive(bot, trigger),
-          after: triggerAfter(trigger, list),
-          running: list.some((run) => run.status === 'running')
-        }
-      ]
-    })
-  )
+  bots.flatMap((bot): Array<ScheduleEntry> => {
+    const times = bot.triggers.flatMap((trigger) =>
+      trigger.when.type === 'schedule' && trigger.enabled
+        ? [{ id: trigger.id, when: trigger.when, after: triggerAfter(trigger, runs[trigger.id] ?? []) }]
+        : []
+    )
+    return times.length === 0 ? [] : [{ id: bot.id, enabled: !bot.paused, missed: { type: 'run' }, times }]
+  })
 
 const pad = (value: number) => String(value).padStart(2, '0')
 
@@ -115,8 +107,12 @@ export const repeatText = (repeat: Repeat) => {
       return `every day at ${pad(repeat.hour)}:${pad(repeat.minute)}`
     case 'weekdays':
       return `every weekday at ${pad(repeat.hour)}:${pad(repeat.minute)}`
+    case 'minutes':
+      return `every ${repeat.every} minutes`
+    case 'monthly':
+      return `every month on day ${repeat.day} at ${pad(repeat.hour)}:${pad(repeat.minute)}`
     case 'weekly':
-      return `every ${ENGLISH_DAYS[repeat.weekday] ?? 'week'} at ${pad(repeat.hour)}:${pad(repeat.minute)}`
+      return `every ${repeat.weekdays.map((day) => ENGLISH_DAYS[day] ?? 'week').join(', ')} at ${pad(repeat.hour)}:${pad(repeat.minute)}`
     case 'custom':
       return `on the cron pattern ${repeat.cron}`
   }
@@ -187,7 +183,7 @@ export const repeatFromToolArgs = (args: Json): Repeat | Refusal => {
   if (every === 'weekday') return { type: 'weekdays', hour, minute }
   const weekday = intArg(args, 'weekday', 0, 6, null)
   if (isRefusal(weekday)) return weekday
-  return { type: 'weekly', weekday, hour, minute }
+  return { type: 'weekly', weekdays: [weekday], hour, minute }
 }
 
 export const workInFromToolArgs = (

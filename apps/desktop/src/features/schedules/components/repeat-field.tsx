@@ -1,15 +1,27 @@
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { useNow } from '@/hooks/use-now'
 import { useDateFormat } from '@/lib/dates'
 import { useTranslate } from '@/lib/i18n'
 import type { Repeat } from '@/lib/ipc'
-import { PREVIEW_REFRESH_MS, REPEAT_KINDS, WEEKDAYS } from '../constants'
+import {
+  MAX_EVERY_MINUTES,
+  MIN_EVERY_MINUTES,
+  PREVIEW_COUNT,
+  PREVIEW_REFRESH_MS,
+  REPEAT_KINDS,
+  WEEKDAYS
+} from '../constants'
+import { formatWhen, timeZoneName, weekdayName } from '../labels'
 import type { RepeatKind } from '../types'
-import { formatWhen, repeatOfKind, timeValue, timeZoneName, weekdayName, withTime } from '../utils'
+import { repeatOfKind, timeValue, withTime } from '../utils'
 import type { RepeatPreview } from '../utils'
+
+const MONDAY_FIRST = [...WEEKDAYS.slice(1), 0]
 
 type RepeatFieldProps = {
   value: Repeat
@@ -29,6 +41,12 @@ export const RepeatField = ({ value, preview, onChange, kinds }: RepeatFieldProp
     if (kind) onChange(repeatOfKind(kind, value))
   }
 
+  // At least one day stays chosen.
+  const handleWeekdaysChange = (next: Array<string>) => {
+    if (value.type === 'weekly' && next.length > 0)
+      onChange({ ...value, weekdays: WEEKDAYS.filter((weekday) => next.includes(String(weekday))) })
+  }
+
   const handleMinuteChange = (text: string) => {
     const minute = Number(text)
     if (value.type === 'hourly' && Number.isInteger(minute) && minute >= 0 && minute < 60)
@@ -36,13 +54,17 @@ export const RepeatField = ({ value, preview, onChange, kinds }: RepeatFieldProp
   }
 
   const isValid = preview.error === null
-  const next = preview.times.map((time) => formatWhen(time, now)).join(' · ') || '…'
+  const next =
+    preview.times
+      .slice(0, PREVIEW_COUNT)
+      .map((time) => formatWhen(time, now))
+      .join(' · ') || '…'
   const zone = timeZoneName()
   return (
     <div className='flex flex-col gap-2'>
       <div className='flex flex-wrap items-center gap-2'>
         <Select value={value.type} onValueChange={handleKindChange}>
-          <SelectTrigger id='schedule-repeat' className='w-32 text-[13px]'>
+          <SelectTrigger id='schedule-repeat' className='w-44 text-[13px]'>
             <SelectValue />
           </SelectTrigger>
           <SelectContent position='popper' align='start'>
@@ -68,26 +90,49 @@ export const RepeatField = ({ value, preview, onChange, kinds }: RepeatFieldProp
             />
           </Label>
         ) : null}
-        {value.type === 'weekly' ? (
-          <Select
-            value={String(value.weekday)}
-            onValueChange={(weekday) => onChange({ ...value, weekday: Number(weekday) })}
-          >
-            <SelectTrigger aria-label={t`Weekday`} className='w-32 text-[13px]'>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent position='popper' align='start'>
-              <SelectGroup>
-                {WEEKDAYS.map((weekday) => (
-                  <SelectItem key={weekday} value={String(weekday)} className='text-[13px]'>
-                    {weekdayName(weekday)}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            </SelectContent>
-          </Select>
+        {value.type === 'minutes' ? (
+          <NumberInput
+            label={t`Minutes between runs`}
+            value={value.every}
+            min={MIN_EVERY_MINUTES}
+            max={MAX_EVERY_MINUTES}
+            onChange={(every) => onChange({ ...value, every })}
+          />
         ) : null}
-        {value.type === 'daily' || value.type === 'weekdays' || value.type === 'weekly' ? (
+        {value.type === 'weekly' ? (
+          <ToggleGroup
+            type='multiple'
+            size='sm'
+            variant='outline'
+            aria-label={t`Weekdays`}
+            value={value.weekdays.map(String)}
+            onValueChange={handleWeekdaysChange}
+          >
+            {MONDAY_FIRST.map((weekday) => (
+              <ToggleGroupItem
+                key={weekday}
+                value={String(weekday)}
+                aria-label={weekdayName(weekday)}
+                className='px-2 text-[12px]'
+              >
+                {weekdayName(weekday, 'short')}
+              </ToggleGroupItem>
+            ))}
+          </ToggleGroup>
+        ) : null}
+        {value.type === 'monthly' ? (
+          <Label className='gap-1.5 font-normal text-muted-foreground'>
+            <Trans>on day</Trans>
+            <NumberInput
+              label={t`Day of the month`}
+              value={value.day}
+              min={1}
+              max={31}
+              onChange={(day) => onChange({ ...value, day })}
+            />
+          </Label>
+        ) : null}
+        {value.type === 'daily' || value.type === 'weekdays' || value.type === 'weekly' || value.type === 'monthly' ? (
           <Input
             type='time'
             aria-label={t`Time`}
@@ -120,6 +165,11 @@ export const RepeatField = ({ value, preview, onChange, kinds }: RepeatFieldProp
               <Trans>Minute, hour, day of month, month, day of week.</Trans>
             </span>
           ) : null}
+          {value.type === 'monthly' && value.day > 28 ? (
+            <span>
+              <Trans>In a shorter month it runs on the last day.</Trans>
+            </span>
+          ) : null}
           {preview.error ? (
             <span className='text-destructive'>{preview.error}</span>
           ) : (
@@ -133,5 +183,37 @@ export const RepeatField = ({ value, preview, onChange, kinds }: RepeatFieldProp
         </div>
       )}
     </div>
+  )
+}
+
+type NumberInputProps = {
+  label: string
+  value: number
+  min: number
+  max: number
+  onChange: (value: number) => void
+}
+
+// The text is its own state, so a number can be cleared and typed again; leaving the field shows what counts.
+const NumberInput = ({ label, value, min, max, onChange }: NumberInputProps) => {
+  const [text, setText] = useState(String(value))
+
+  const handleChange = (next: string) => {
+    setText(next)
+    const number = Number(next)
+    if (next !== '' && Number.isInteger(number) && number >= min && number <= max) onChange(number)
+  }
+
+  return (
+    <Input
+      type='number'
+      aria-label={label}
+      min={min}
+      max={max}
+      value={text}
+      onChange={(event) => handleChange(event.target.value)}
+      onBlur={() => setText(String(value))}
+      className='w-20'
+    />
   )
 }

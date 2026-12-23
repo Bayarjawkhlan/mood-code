@@ -1,25 +1,14 @@
 use serde::{Deserialize, Serialize};
 
-use super::access::{repo_of, same_repo};
 use super::store::BotProject;
 use crate::agents::Access;
-use crate::automation::scheduler::Repeat;
+use crate::automation::github::events::{GithubEvent, repo_of, same_repo};
+use crate::automation::repeat::Repeat;
 use crate::error::{AppError, AppResult};
 
 const NAME_MAX_CHARS: usize = 60;
 const PROMPT_MAX_CHARS: usize = 20_000;
 pub const TRIGGERS_MAX: usize = 50;
-
-#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
-#[serde(rename_all = "camelCase")]
-pub enum GithubEvent {
-    CiFailed,
-    PullRequestOpened,
-    ReviewRequested,
-    IssueOpened,
-    IssueLabeled,
-    Mentioned,
-}
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(
@@ -114,10 +103,10 @@ fn checked_when(when: TriggerWhen) -> AppResult<TriggerWhen> {
         TriggerWhen::Schedule {
             repeat: Repeat::Manual,
         } => Err(AppError::msg(
-            "Pick when the trigger runs: hourly, daily, weekdays, weekly or a cron pattern",
+            "Pick when the trigger runs: hourly, daily, weekdays, weekly, monthly or a cron pattern",
         )),
         TriggerWhen::Schedule { repeat } => {
-            repeat.cron()?;
+            repeat.timing()?;
             Ok(TriggerWhen::Schedule { repeat })
         }
         TriggerWhen::Github {

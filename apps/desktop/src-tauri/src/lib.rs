@@ -58,6 +58,10 @@ pub fn run() {
         .manage(system::activity::Activity::default())
         .manage(app::menu::QuitState::default())
         .manage(automation::scheduler::Scheduler::default())
+        .manage(automation::files::ScheduleFolders::default())
+        .manage(automation::github::GithubPoller::default())
+        .manage(automation::events::Automations::default())
+        .manage(automation::agent::Proposals::default())
         .manage(memory::Memory::default())
         .manage(bots::Bots::default())
         .manage(bots::GithubChannels::default())
@@ -97,7 +101,14 @@ pub fn run() {
             environments.init(app.handle(), app::store::data_dir(app.handle())?);
             orchestration::init(app.handle());
             cli_history::start(app.handle());
-            bots::start_channels(app.handle());
+            automation::events::start_web_calls(app.handle());
+            automation::github::start(
+                app.handle(),
+                vec![
+                    std::sync::Arc::new(bots::BotSource),
+                    std::sync::Arc::new(automation::events::AutomationSource),
+                ],
+            );
             Ok(())
         });
     #[cfg(target_os = "macos")]
@@ -236,6 +247,7 @@ pub fn run() {
             app::store::load_state,
             app::store::save_state,
             app::store::backup_state,
+            app::store::keep_old_state,
             app::store::saved_prompts_export,
             agents::oneshot::agent_run,
             agents::oneshot::agent_cancel,
@@ -302,13 +314,28 @@ pub fn run() {
             automation::scheduler::scheduler_sync,
             automation::scheduler::scheduler_sync_triggers,
             automation::scheduler::schedule_preview,
-            automation::scheduler::schedule_dir,
-            automation::scheduler::schedule_files,
-            automation::scheduler::schedule_write_instructions,
-            automation::scheduler::schedule_resolve_proposal,
-            automation::scheduler::schedule_finish_draft,
-            automation::scheduler::schedule_remove,
-            automation::scheduler::schedule_import_list,
+            automation::files::schedule_dir,
+            automation::files::schedule_files,
+            automation::files::schedule_write_instructions,
+            automation::files::schedule_resolve_proposal,
+            automation::files::schedule_finish_draft,
+            automation::files::schedule_remove,
+            automation::files::schedule_import_list,
+            automation::events::automation_sync,
+            automation::events::automation_events_take,
+            automation::events::automation_events_done,
+            automation::events::automation_status,
+            automation::events::automation_token_new,
+            automation::events::automation_prompt,
+            automation::events::automation_rules,
+            automation::events::automation_test_event,
+            automation::check::automation_check,
+            automation::allow::automation_rule_offers,
+            automation::allow::automation_allow_always,
+            automation::allow::automation_rule_remove,
+            automation::allow::automation_rules_clear,
+            automation::agent::automation_propose,
+            automation::agent::automation_proposal_answer,
             system::power::power_keep_awake,
             system::activity::activity_read,
             system::activity::activity_ports,

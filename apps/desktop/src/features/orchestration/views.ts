@@ -266,6 +266,7 @@ export const lastMessages = (items: ReadonlyArray<ChatItem>, count: number) =>
         case 'questions':
         case 'handoff':
         case 'threadHandoff':
+        case 'automationProposal':
           return []
       }
     })

@@ -294,6 +294,18 @@ impl StreamParser {
             }
             events.push(SessionEvent::Error { message });
         }
+        let tokens: u64 = [
+            "input_tokens",
+            "output_tokens",
+            "cache_creation_input_tokens",
+            "cache_read_input_tokens",
+        ]
+        .iter()
+        .filter_map(|key| value["usage"][*key].as_u64())
+        .sum();
+        if tokens > 0 {
+            events.push(SessionEvent::TurnTokens { tokens });
+        }
         events.push(SessionEvent::TurnDone {
             ok: !is_error,
             stopped: aborted,

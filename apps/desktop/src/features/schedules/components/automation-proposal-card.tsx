@@ -1,6 +1,8 @@
 import { Trans } from '@lingui/react/macro'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
+import { MarkedText } from '@/features/bots/components/marked-text'
+import { ReviewText } from '@/features/bots/components/review-text'
 import { showPage } from '@/features/shell/utils'
 import type { AutomationProposalItem } from '@/features/workspace/types'
 import { cn } from '@/lib/utils'
@@ -52,19 +54,20 @@ export const AutomationProposalCard = ({ threadId, item }: AutomationProposalCar
         ) : null}
       </div>
       <div className='flex flex-col gap-2.5 px-3 py-2.5'>
-        <p className='text-foreground'>{sentence}</p>
+        <p className='text-foreground'>
+          <MarkedText text={sentence} />
+        </p>
         {details.length === 0 ? null : (
           <dl className='grid grid-cols-[minmax(96px,auto)_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-[12.5px]'>
             {details.map((detail) => (
               <div key={detail.label} className='contents'>
                 <dt className='text-muted-foreground'>{detail.label}</dt>
-                <dd
-                  className={cn(
-                    'max-h-56 overflow-y-auto wrap-anywhere whitespace-pre-wrap select-text',
-                    detail.isRisky && 'text-warn'
+                <dd className={cn('wrap-anywhere whitespace-pre-wrap select-text', detail.isRisky && 'text-warn')}>
+                  {detail.isExact ? (
+                    <ReviewText text={detail.text} className={detail.isRisky && 'border-warn/50 text-warn'} />
+                  ) : (
+                    <MarkedText text={detail.text} />
                   )}
-                >
-                  {detail.text}
                 </dd>
               </div>
             ))}

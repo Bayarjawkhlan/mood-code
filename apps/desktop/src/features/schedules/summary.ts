@@ -2,7 +2,7 @@ import { t } from '@lingui/core/macro'
 import { baseName } from '@/features/files/paths'
 import { formatDateTime } from '@/lib/dates'
 import type { AutomationWhen, Repeat } from '@/lib/ipc'
-import { eventLabel, repeatLabel, repoNames } from './labels'
+import { eventLabel, repeatLabel } from './labels'
 import type { Schedule } from './types'
 
 // One part of the sentence per trigger, written to be read after a comma or at its start.
@@ -16,7 +16,7 @@ const occasion = (when: AutomationWhen, schedules: ReadonlyArray<Pick<Schedule, 
     }
     case 'github': {
       const event = eventLabel(when.event)
-      const repos = repoNames(when.repos)
+      const repos = when.repos.join(', ')
       return repos === '' ? t`on GitHub (${event})` : t`on GitHub (${event} in ${repos})`
     }
     case 'webCall':

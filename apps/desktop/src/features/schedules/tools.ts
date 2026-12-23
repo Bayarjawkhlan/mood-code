@@ -7,12 +7,14 @@ import { notifyNeedsInput, threadChoice } from '@/features/threads/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { AutomationProposalItem, Thread } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
-import type { AutomationChange, AutomationFields, AutomationToolName, ThreadToolReply } from '@/lib/ipc'
+import type { AutomationChange, AutomationToolName, ThreadToolReply } from '@/lib/ipc'
 import { activeAutomationOf } from './active'
 import { MAX_SCHEDULES } from './constants'
 import { isInLoop } from './engine'
 import { nextTimeOf } from './next-times'
+import { untrusted } from './outside'
 import { draftDetails, targetIdOf, withFields } from './proposals'
+import { isSameScope } from './rule-scope'
 import { findSchedule, runNow } from './runs'
 import { useSchedules } from './store'
 import { scheduleSentence } from './summary'
@@ -76,8 +78,14 @@ const RUN_WORDS: Record<ScheduleRun['status'], string> = {
   skipped: 'skipped'
 }
 
+// Only an event brings words from outside; after another automation, the detail is that one's name.
+const detailOf = ({ eventId, trigger }: ScheduleRun) =>
+  trigger.detail === null || eventId === null
+    ? trigger.detail
+    : `started by\n${untrusted(trigger.url === null ? 'web call' : 'github', trigger.detail)}`
+
 const runLine = (run: ScheduleRun) =>
-  [`${timeText(run.startedAt)}: ${RUN_WORDS[run.status]}`, run.reason, run.trigger.detail].filter(Boolean).join(' · ')
+  [`${timeText(run.startedAt)}: ${RUN_WORDS[run.status]}`, run.reason, detailOf(run)].filter(Boolean).join(' · ')
 
 const whenLine = async (schedule: Schedule) => {
   const next = await nextTimeOf(schedule, Date.now())
@@ -115,7 +123,7 @@ const history = (args: Record<string, unknown>) => {
   if (runs.length === 0) return ok(`"${schedule.name}" has not run yet.`)
   return ok(
     runs
-      .map((run) => [`- ${runLine(run)}`, run.result?.replaceAll('\n', '\n  ')].filter(Boolean).join('\n  '))
+      .map((run) => [`- ${runLine(run)}`, run.result && untrusted('last run', run.result)].filter(Boolean).join('\n'))
       .join('\n')
   )
 }
@@ -137,6 +145,34 @@ const draftAfter = async (caller: Thread, change: AutomationChange) => {
   const schedule = mustFind(change.scheduleId)
   const { instructions } = await ipc.scheduleFiles(schedule.id)
   return withFields(draftOf(schedule, instructions), fields, await usualWorkspace(fields.folder ?? null), newId)
+}
+
+type Details = AutomationProposalItem['details']
+
+const detailsOf = async (
+  change: AutomationChange,
+  draft: ScheduleDraft | null,
+  target: Schedule | null
+): Promise<Details> => {
+  const { schedules } = useSchedules.getState()
+  if (change.type === 'delete') return []
+  if (change.type === 'run' || !draft)
+    return target ? draftDetails(draftOf(target, ''), (field) => field === 'folder', schedules) : []
+  const { fields } = change
+  const details = draftDetails(draft, (field) => change.type === 'create' || fields[field] !== undefined, schedules)
+  const losesRules = target !== null && !isSameScope(target, draft) && (await ipc.automationRules(target.id)).length > 0
+  return [
+    ...(fields.enabled === undefined ? [] : [{ label: t`State`, text: fields.enabled ? t`Active` : t`Paused` }]),
+    ...details,
+    ...(losesRules
+      ? [
+          {
+            label: t`Always allowed`,
+            text: t`Removed, because what you allowed was for the folder, agent and access it had before`
+          }
+        ]
+      : [])
+  ]
 }
 
 const checkDraft = (draft: ScheduleDraft, id: string | null) => {
@@ -183,22 +219,15 @@ const propose = async (caller: Thread, tool: AutomationToolName, args: Record<st
   const target = targetId === null ? null : mustFind(targetId)
   const draft = await draftAfter(caller, change)
   if (draft) checkDraft(draft, targetId)
-  const { schedules } = useSchedules.getState()
   const shown = draft ?? (target ? draftOf(target, '') : null)
   if (!shown) throw new Error('Nothing to change.')
-  const fields: AutomationFields = change.type === 'create' || change.type === 'update' ? change.fields : {}
-  const isShown = (field: keyof AutomationFields) => change.type === 'create' || fields[field] !== undefined
-  const details = draft ? draftDetails(draft, isShown, schedules) : []
-  const isPausedChange = fields.enabled !== undefined
   const item: AutomationProposalItem = {
     id,
     kind: 'automationProposal',
     action: change.type,
     name: target?.name ?? shown.name,
     sentence: sentenceOf(shown, targetId),
-    details: isPausedChange
-      ? [{ label: t`State`, text: fields.enabled === false ? t`Paused` : t`Active` }, ...details]
-      : details,
+    details: await detailsOf(change, draft, target),
     status: 'asking',
     scheduleId: targetId
   }
@@ -218,11 +247,19 @@ const propose = async (caller: Thread, tool: AutomationToolName, args: Record<st
   }
 }
 
+// The automation can be edited while its card waits, and then the card no longer says what would happen.
+const mustBeAsShown = async (change: AutomationChange, draft: ScheduleDraft | null, shown: Details) => {
+  const targetId = targetIdOf(change)
+  const now = await detailsOf(change, draft, targetId === null ? null : mustFind(targetId))
+  if (JSON.stringify(now) !== JSON.stringify(shown))
+    throw new Error('The automation changed while the card was open, so nothing was done.')
+}
+
 // The change comes from Rust, which kept what the card was made from; nothing the agent did since can alter it.
-const apply = async (caller: Thread, change: AutomationChange) => {
+const apply = async (caller: Thread, change: AutomationChange, shown: Details) => {
   switch (change.type) {
     case 'run':
-      mustFind(change.scheduleId)
+      await mustBeAsShown(change, null, shown)
       if (runNow(change.scheduleId) === null) throw new Error('Its last run is still going.')
       return change.scheduleId
     case 'delete':
@@ -233,12 +270,14 @@ const apply = async (caller: Thread, change: AutomationChange) => {
       const draft = await draftAfter(caller, change)
       if (!draft) return null
       checkDraft(draft, null)
+      await mustBeAsShown(change, draft, shown)
       return (await createSchedule(draft, change.fields.enabled ?? true)).id
     }
     case 'update': {
       const draft = await draftAfter(caller, change)
       if (!draft) return null
       checkDraft(draft, change.scheduleId)
+      await mustBeAsShown(change, draft, shown)
       await saveSchedule(change.scheduleId, draft)
       const { enabled } = change.fields
       if (enabled !== undefined && enabled !== findSchedule(change.scheduleId)?.enabled)
@@ -276,7 +315,7 @@ export const answerAutomationProposal = async (threadId: string, id: string, isA
       answerers.get(id)?.({ type: 'declined' })
       return
     }
-    const scheduleId = await apply(caller, change)
+    const scheduleId = await apply(caller, change, item.details)
     changeItem(threadId, id, { status: 'allowed', scheduleId })
     answerers.get(id)?.({ type: 'done', text: await doneText(item, scheduleId) })
   } catch (error) {

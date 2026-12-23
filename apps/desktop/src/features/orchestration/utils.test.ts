@@ -206,7 +206,7 @@ beforeEach(() => {
 afterEach(async () => {
   unwatch()
   useWorkspace.setState({ threads: [] })
-  for (const id of app.sessions.keys()) closeSession(id)
+  for (const id of app.sessions.keys()) void closeSession(id)
   await vi.runAllTimersAsync()
   useApprovals.setState({ byThread: {} })
   useParentRemoval.getState().close()

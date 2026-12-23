@@ -6,7 +6,9 @@ import type { StandingRule } from '@/lib/ipc'
 import { XIcon } from 'lucide-react'
 import { ruleLabel } from '../labels'
 
-export const RulesList = ({ scheduleId }: { scheduleId: string | null }) => {
+type RulesListProps = { scheduleId: string | null; isCleared: boolean }
+
+export const RulesList = ({ scheduleId, isCleared }: RulesListProps) => {
   const { t } = useLingui()
 
   const [rules, setRules] = useState<Array<StandingRule>>([])
@@ -71,6 +73,11 @@ export const RulesList = ({ scheduleId }: { scheduleId: string | null }) => {
           ))}
         </ul>
       )}
+      {isCleared && rules.length > 0 ? (
+        <p className='text-[12px] text-warn'>
+          <Trans>Saving removes these. They were for the folder, agent and access it had before.</Trans>
+        </p>
+      ) : null}
     </div>
   )
 }

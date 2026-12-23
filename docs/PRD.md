@@ -527,10 +527,12 @@ Chromium runtimes. One Tauri app cuts that memory.
     was asleep (run once, run if not too late, skip), a new thread each run or the same one, what to do when it asks
     (wait or refuse), and when to tell the user (every run, only problems, never).
   - **Always allow**: a run's request can be allowed for good. The rule belongs to that automation, matches that exact
-    kind of request, and can be removed in the editor. It is offered only for requests the app fully understands.
+    kind of request, and can be removed in the editor. It is offered only for requests the app fully understands: one
+    exact command, plain uses of a short list of `git` and `gh` commands, or files in the run's folder. Changing the
+    folder, the agent or the access removes the rules, and the editor and the card say so.
   - **From a chat**: Claude, Codex and ACP agents can list, create, change, run and delete automations with the
     `automation_*` tools, and `/automate` starts from a sentence. Every change waits for the user's yes on a card that
-    shows what will happen, at any access level.
+    shows what will happen, always with the access level and the check command, at any access level.
   - **Limits**: 100 automations, 60 runs started per hour together (later ones wait), 30 web calls per hour each.
     Claude desktop scheduled tasks and imported files arrive paused.
 - **Terminal**: PTY tabs per project, numbered Terminal 1, 2, 3 within the project and renumbered as tabs close;

@@ -1418,7 +1418,7 @@ const refreshAutoClose = () => {
   if (Number.isFinite(next)) closeTimer = setTimeout(refreshAutoClose, next - now + 50)
   for (const id of due) {
     settleKeepingWorktree(id)
-    closeSession(id)
+    void closeSession(id)
   }
 }
 

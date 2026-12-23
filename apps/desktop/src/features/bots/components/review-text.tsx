@@ -2,7 +2,7 @@ import { cn } from '@/lib/utils'
 import type { Span } from '../private'
 import { MarkedText } from './marked-text'
 
-type ReviewTextProps = { text: string; spans?: ReadonlyArray<Span>; className?: string }
+type ReviewTextProps = { text: string; spans?: ReadonlyArray<Span>; className?: string | false }
 
 // The whole text, wrapped and never cut, with hidden characters shown as their code points. `dir` stays ltr so a
 // text cannot turn itself around.

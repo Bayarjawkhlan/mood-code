@@ -17,6 +17,7 @@ import { worktreeTarget } from '@/features/worktrees/targets'
 import { cleanUpWorktree } from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
 import type { AfterRun, AutomationEvent, Environment, ScheduleEntry, ScheduleFire } from '@/lib/ipc'
+import { drafts } from './active'
 import {
   APPROVAL_TIMEOUT_MS,
   MAX_CHECK_SECS,
@@ -74,9 +75,6 @@ export const requestBy = (kind: RunTrigger['kind'], dueAt = Date.now()): RunRequ
   after: null
 })
 
-// A test of values that are still being edited, by run id. A restart ends the run, so it is not saved.
-const drafts = new Map<string, ScheduleDraft>()
-
 const settingsOf = (schedule: Schedule, runId: string): Schedule => ({
   ...schedule,
   ...drafts.get(runId),
@@ -111,6 +109,8 @@ const isPending = (run: ScheduleRun) => run.status === 'running' || (run.status 
 
 const isWaitingTurn = (run: ScheduleRun) => run.status === 'queued' && run.retryAt === null
 
+const isByHand = (kind: RunTrigger['kind']) => kind === 'manual' || kind === 'test' || kind === 'again'
+
 export const isRunGoing = (schedule: Schedule) => schedule.history.some(isPending)
 
 const waitingCounts = (schedule: Schedule) => {
@@ -136,9 +136,9 @@ export const requestRun = (scheduleId: string, request: RunRequest, draft?: Sche
   const schedule = findSchedule(scheduleId)
   if (!schedule) return null
   const { overlap, workspace } = draft ?? schedule
-  const isByHand = ['manual', 'test', 'again'].includes(request.trigger.kind)
+  const byHand = isByHand(request.trigger.kind)
   const decision = decideStart({
-    overlap: isByHand && overlap === 'wait' ? 'skip' : overlap,
+    overlap: byHand && overlap === 'wait' ? 'skip' : overlap,
     isGoing: isRunGoing(schedule),
     isEvent: isEventKind(request.trigger.kind),
     hasOwnWorktree: workspace === 'worktree',
@@ -150,7 +150,7 @@ export const requestRun = (scheduleId: string, request: RunRequest, draft?: Sche
       decision.why === 'running'
         ? t`still running`
         : plural(MAX_QUEUED_EVENTS, { one: '# run was already waiting', other: '# runs were already waiting' })
-    if (isByHand) toast.error(t`The previous run is still going`)
+    if (byHand) toast.error(t`The previous run is still going`)
     else skip(scheduleId, request, reason)
     return null
   }
@@ -202,6 +202,10 @@ export const runAgain = (scheduleId: string, runId: string) => {
   return requestRun(scheduleId, { ...requestBy('again'), trigger, eventId: run.eventId, after: run.after })
 }
 
+// A one-time automation is off as soon as it fires, and what the owner starts by hand runs on a paused one too.
+const isTurnedOff = (schedule: Schedule, run: ScheduleRun) =>
+  !schedule.enabled && !isCompleted(schedule.triggers) && !isByHand(run.trigger.kind)
+
 // The oldest waiting run of each automation starts once nothing holds it.
 const pump = () => {
   const now = Date.now()
@@ -210,6 +214,12 @@ const pump = () => {
       if (run.status !== 'queued') continue
       const schedule = findSchedule(id)
       if (!schedule) break
+      if (isTurnedOff(schedule, run)) {
+        const reason = t`the automation was paused`
+        store().updateRun(id, run.id, { status: 'skipped', endedAt: now, retryAt: null, reason })
+        continue
+      }
+      if (store().isAllPaused) continue
       if (startedLastHour(recentStarts(), now) >= RUNS_PER_HOUR) return
       const { overlap, workspace } = settingsOf(schedule, run.id)
       const isParallel = overlap === 'parallel' && workspace === 'worktree'
@@ -426,6 +436,8 @@ const prepare = async (scheduleId: string, runId: string, isStillWanted: () => b
   const needsWorktree = !earlier && schedule.workspace === 'worktree' && schedule.folder !== null && !environment
   const worktree =
     needsWorktree && schedule.folder !== null ? await makeWorktree(scheduleId, schedule.name, schedule.folder) : null
+  // The owner may have written in it since the last run; that session does not know it is a run's.
+  if (earlier) await closeSession(earlier.id)
   if (!isStillWanted()) return
   const thread =
     earlier ??
@@ -546,7 +558,7 @@ const finish = (scheduleId: string, runId: string, end: RunEnd, reason: string |
     if ((!isBad || retryAt !== null) && useSettings.getState().settleScheduleRuns)
       useWorkspace.getState().updateThread(threadId, { settledAt: now, pinnedAt: null })
     // The next prompt opens it again, without the permissions that belong to a run.
-    closeSession(threadId)
+    void closeSession(threadId)
     if (schedule.session === 'fresh' || retryAt !== null) void cleanRunWorktree(threadId, schedule.folder)
   }
   if (retryAt !== null) {
@@ -733,6 +745,7 @@ const pulse = () => {
   checkTimeLimits(Date.now())
   checkRuns()
   pump()
+  if (hasMoreEvents && listening) void takeEvents()
 }
 
 // What Rust hands over
@@ -821,19 +834,26 @@ const handleEvent = (event: AutomationEvent) => {
 }
 
 let taking = false
+// Set when more events may have come, or when some were not confirmed.
+let hasMoreEvents = false
 let saveNow: () => Promise<void> = () => Promise.resolve()
 
 // Rust keeps an event until its run is in the saved state, so quitting in between loses none.
 const takeEvents = async () => {
+  hasMoreEvents = true
   if (taking) return
   taking = true
   try {
-    const events = await ipc.automationEventsTake()
-    if (events.length === 0) return
-    for (const event of events) handleEvent(event)
-    await saveNow()
-    await ipc.automationEventsDone(events.map((event) => event.id))
+    while (hasMoreEvents) {
+      hasMoreEvents = false
+      const events = await ipc.automationEventsTake()
+      if (events.length === 0) continue
+      for (const event of events) handleEvent(event)
+      await saveNow()
+      await ipc.automationEventsDone(events.map((event) => event.id))
+    }
   } catch (error) {
+    hasMoreEvents = true
     console.error('Could not take the events of the automations', error)
   } finally {
     taking = false

@@ -333,6 +333,7 @@ pub fn run() {
             automation::allow::automation_rule_offers,
             automation::allow::automation_allow_always,
             automation::allow::automation_rule_remove,
+            automation::allow::automation_rules_clear,
             automation::agent::automation_propose,
             automation::agent::automation_proposal_answer,
             system::power::power_keep_awake,

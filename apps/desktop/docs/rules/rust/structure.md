@@ -116,7 +116,8 @@ src/
     only while an automation uses it.
   - `events.rs` (`Automations`: the watch list, stored events, status), `store.rs` (its file), `check.rs` (the check
     command), `prompt.rs` and `outside.rs` (filling the prompt, wrapping outside text).
-  - `rules.rs` and `allow.rs`: always-allow rules, matched on `ApprovalFacts`.
+  - `rules.rs` and `allow.rs`: always-allow rules, matched on `ApprovalFacts`. `ALLOWED` names every command and option
+    a prefix rule may cover; anything else gets an exact rule.
   - `agent.rs`: parsing and holding the changes an agent proposes with the `automation_*` tools.
   - `limit_resume.rs`: resumes after a usage limit (spec `desktop/0018`): `thread id → resume time`, a loop that
     re-reads the wall clock at least every 30 s and emits `limit-resume-due`.

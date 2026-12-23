@@ -1,7 +1,7 @@
 import type { EditorView } from '@codemirror/view'
 import { Trans } from '@lingui/react/macro'
-import { useState } from 'react'
-import type { MouseEvent, ReactNode, RefObject } from 'react'
+import { useRef, useState } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import {
   ContextMenu,
   ContextMenuContent,
@@ -14,16 +14,20 @@ import { canGoToDefinition, goToDefinitionAtCursor } from '@/features/language-s
 import { peekAtCursor } from '@/features/navigation/peek'
 import { findImplementations, findReferences, findTypeDefinition } from '@/features/navigation/places-list'
 import { CommandMenuItem } from '@/features/shortcuts/components/command-menu-item'
-import { copySelection, formatActiveTab, pasteClipboard } from '../utils'
+import { copySelection, formatIn, pasteClipboard } from '../utils'
+import { viewOf } from '../view'
 
-type EditorContextMenuProps = { viewRef: RefObject<EditorView | null>; children: ReactNode }
+type EditorContextMenuProps = { children: ReactNode }
 
-export const EditorContextMenu = ({ viewRef, children }: EditorContextMenuProps) => {
+export const EditorContextMenu = ({ children }: EditorContextMenuProps) => {
+  // The one clicked in, which can be the editor of a Peek.
+  const viewRef = useRef<EditorView | null>(null)
   const [menu, setMenu] = useState({ hasDefinition: false, hasSelection: false, isReadOnly: false })
 
   // As in VS Code, a right-click outside the selection moves the cursor there first.
   const handleContextMenu = (event: MouseEvent) => {
-    const view = viewRef.current
+    const view = viewOf(event.target instanceof Element ? event.target : null)
+    viewRef.current = view
     if (!view) return
     const pos = view.posAtCoords({ x: event.clientX, y: event.clientY })
     const isInSelection = view.state.selection.ranges.some(
@@ -100,7 +104,7 @@ export const EditorContextMenu = ({ viewRef, children }: EditorContextMenuProps)
           <ContextMenuShortcut>⌘V</ContextMenuShortcut>
         </ContextMenuItem>
         <ContextMenuSeparator />
-        <CommandMenuItem command='editor.format' disabled={menu.isReadOnly} onSelect={formatActiveTab}>
+        <CommandMenuItem command='editor.format' disabled={menu.isReadOnly} onSelect={withView(formatIn)}>
           <Trans>Format Document</Trans>
         </CommandMenuItem>
       </ContextMenuContent>

@@ -9,6 +9,7 @@ import type {
   PendingStart,
   PickReason,
   PrState,
+  ReportStatus,
   SubThreadWorkspace,
   SubagentStatus,
   SyncBackReport,
@@ -41,6 +42,8 @@ export type Project = {
   // Missing on projects added before colours; they get one hashed from the id.
   color?: ProjectColorId | null
   archived?: boolean
+  // When it was hidden from the sidebar's list; missing means shown. For a remote project it is this Mac's choice.
+  hiddenAt?: number
   // What a new thread in this project starts with; null follows the last choice and Settings.
   threadDefaults?: ModelChoice | null
   // Set on a remote environment's project, mirrored here and never saved; its id is `<environment>~<remote id>`,
@@ -62,6 +65,8 @@ export type Project = {
 // `path` and `root` stay null until the thread's first send creates the worktree.
 export type ThreadWorktree = { base: string; branch: string; path: string | null; root: string | null }
 
+export type MadeWorktree = ThreadWorktree & { path: string }
+
 export type PromptImage = { name: string; mediaType: string; dataBase64: string }
 
 // A bot chat prompt that came from outside the owner's composer. `access` caps the turn below the chat's own access;
@@ -79,7 +84,10 @@ export type PromptRequest = {
   reply: boolean
 }
 
-export type Prompt = { text: string; images: Array<PromptImage>; request?: PromptRequest }
+// Another thread's agent wrote the prompt: a sub-thread's task, a message between threads, or a hand-off.
+export type PromptSender = { kind: 'task' | 'message' | 'handoff'; threadId: string; title: string }
+
+export type Prompt = { text: string; images: Array<PromptImage>; request?: PromptRequest; from?: PromptSender }
 
 // `taken` is a file checkpoint from before turn snapshots, kept so older prompts can still be restored.
 export type FileSnapshot =
@@ -153,8 +161,51 @@ export type ChatItem =
   | { id: string; kind: 'questions'; questions: Array<AnsweredQuestion>; answers: Array<string> | null }
   // A hand-off waiting to be sent; `sendAt` is set when nobody was watching and it sends on its own.
   | { id: string; kind: 'handoff'; text: string; target: string; sendAt: number | null }
-  // A sub-thread's final reply posted into its parent; `delivered` once the parent's agent got it.
-  | { id: string; kind: 'threadResult'; threadId: string; title: string; text: string; delivered: boolean }
+  | ThreadResultItem
+  | ThreadQuestionItem
+  | ThreadHandoffItem
+
+// A sub-thread's final reply posted into its parent; `delivered` once the parent's agent got it. The times are missing
+// on results saved before sub-threads closed on their own.
+export type ThreadResultItem = {
+  id: string
+  kind: 'threadResult'
+  threadId: string
+  title: string
+  text: string
+  status?: ReportStatus
+  at?: number
+  delivered: boolean
+  deliveredAt?: number
+}
+
+export type ThreadAnswer = { text: string; by: 'user' | 'agent' }
+
+// A sub-thread's question in its parent. `closed` when the sub-thread stopped before anyone answered.
+export type ThreadQuestionItem = {
+  id: string
+  kind: 'threadQuestion'
+  threadId: string
+  title: string
+  question: string
+  options: Array<string>
+  answer: ThreadAnswer | null
+  closed?: true
+  delivered: boolean
+}
+
+// `targetId` null starts a new thread, whose id `sentTo` holds once the user agreed.
+export type ThreadHandoffItem = {
+  id: string
+  kind: 'threadHandoff'
+  targetId: string | null
+  title: string
+  text: string
+  status: 'asking' | 'sent' | 'declined'
+  sentTo: string | null
+}
+
+export type ThreadReport = { status: ReportStatus; summary: string }
 
 export type SubThreadStatus = SubagentStatus
 
@@ -179,8 +230,16 @@ export type ThreadParent = {
   depth: number
   workspace: SubThreadWorkspace
   reason: PickReason
-  // Over the per-parent cap: its first prompt waits in `queue` until a running sibling ends.
+  // Its first prompt waits in `queue`: for `dependsOn` to complete, then for a free slot.
   waiting?: true
+  dependsOn?: Array<string>
+  // The dependency that did not complete, so this one never started.
+  blockedBy?: { title: string; reason: 'failed' | 'deleted' }
+  // The agent's own id for the thread_create call, so its retry finds this thread.
+  requestId?: string
+  keepOpen?: true
+  // Changed files the parent does not have yet; missing is none, or not counted yet.
+  unmerged?: number
 }
 
 // A run is a thread a schedule started; an improve thread is the hidden one-off turn that proposes new instructions.
@@ -253,6 +312,10 @@ export type Thread = {
   parent?: ThreadParent
   // False when a sub-thread's result must not start a turn here; missing is on.
   wakeOnResults?: false
+  // What a sub-thread's agent said about the current turn's work; a new turn clears it.
+  report?: ThreadReport
+  // Its turn was running when Mood Code quit; cleared once the parent was told.
+  cutOff?: true
   bot?: ThreadBot
   // Set on a thread imported from another agent CLI's session; its earlier turns are history only.
   imported?: ThreadImport

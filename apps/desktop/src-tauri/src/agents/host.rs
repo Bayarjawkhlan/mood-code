@@ -18,8 +18,9 @@ use super::ollama;
 use super::opencode::{self, OpenCodeServer};
 use super::provider::{Runtime, provider};
 use super::{
-    Access, AccountRef, AgentKind, ApprovalDecision, Catalog, EventSink, IDLE_CLOSE_AFTER,
-    ImageInput, SessionEvent, SessionInfo, SessionOptions, SinkSlot, is_safe_id, scratch_cwd,
+    Access, AccountRef, AgentKind, ApprovalDecision, ApprovalFacts, Catalog, EventSink,
+    IDLE_CLOSE_AFTER, ImageInput, SessionEvent, SessionInfo, SessionOptions, SinkSlot, is_safe_id,
+    scratch_cwd,
 };
 use crate::bots::{BotRequest, SessionBot, block_hash};
 use crate::error::{AppError, AppResult, blocking};
@@ -420,6 +421,7 @@ impl SessionHost {
         tools: Option<ToolServer>,
         bot: Option<SessionBot>,
     ) -> AppResult<SessionInfo> {
+        check_folder(&request.cwd)?;
         self.start_reaper();
         request.account = self.canonical(&request.account);
         let existing = self
@@ -781,6 +783,7 @@ impl SessionHost {
                 "A turn is already running; wait for it or stop it first",
             ));
         }
+        check_folder(&state.cwd)?;
         let options = state.options.clone();
         let restart = match &state.live {
             Some(Live::Claude(process)) => process.launched_dirs() != options.extra_dirs.as_slice(),
@@ -971,6 +974,26 @@ impl SessionHost {
         apply_options(&mut state, options, running).await?;
         session.ledger.lock().roots = state.roots();
         Ok(())
+    }
+
+    pub fn approval_facts(
+        &self,
+        session_id: &str,
+        request_id: &str,
+    ) -> AppResult<Option<ApprovalFacts>> {
+        let session = self.session(session_id)?;
+        let ledger = session.ledger.lock();
+        Ok(ledger
+            .approvals
+            .get(request_id)
+            .map(|pending| pending.facts.clone()))
+    }
+
+    // What the session runs with now, a bot turn's cap included.
+    pub async fn access_of(&self, session_id: &str) -> AppResult<Access> {
+        let session = self.session(session_id)?;
+        let state = session.state.lock().await;
+        Ok(state.options.access)
     }
 
     pub fn answer_approval(
@@ -1375,6 +1398,16 @@ async fn apply_options(
 }
 
 // Model and effort ride as CLI arguments (`--model <value>`), so a value that reads as a flag is refused.
+// A live CLI keeps running in a folder that was deleted under it, and a new one fails with an unrelated error.
+fn check_folder(cwd: &str) -> AppResult<()> {
+    if Path::new(cwd).is_dir() {
+        return Ok(());
+    }
+    Err(AppError::msg(format!(
+        "The folder this thread works in is gone: {cwd}"
+    )))
+}
+
 fn check_options(options: &SessionOptions) -> AppResult<()> {
     if !options
         .extra_dirs

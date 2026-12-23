@@ -426,29 +426,29 @@ fn ask_approval(
     else {
         return false;
     };
-    let detail = match kind {
+    let (detail, facts) = match kind {
         ApprovalKind::FileChange => {
-            let changes = str_at(params, "/itemId").and_then(|item| {
-                route
-                    .mapper
-                    .lock()
-                    .ok()?
-                    .file_changes(&item)
-                    .map(approval::codex_changes_detail)
-            });
-            changes
+            let changes = str_at(params, "/itemId")
+                .and_then(|item| route.mapper.lock().ok()?.file_changes(&item).cloned());
+            let detail = changes
+                .as_ref()
+                .map(approval::codex_changes_detail)
                 .or_else(|| str_at(params, "/reason"))
-                .unwrap_or_else(|| "File changes".into())
+                .unwrap_or_else(|| "File changes".into());
+            let roots = route.ledger.lock().roots.clone();
+            let facts = approval::codex_changes_facts(changes.as_ref(), params, &roots);
+            (detail, facts)
         }
-        _ => approval::codex_command_detail(params),
+        _ => (
+            approval::codex_command_detail(params),
+            approval::codex_command_facts(params, &route.ledger.lock().roots),
+        ),
     };
-    let request_id = match id {
-        Value::String(text) => text.clone(),
-        other => other.to_string(),
-    };
+    let request_id = approval::unique_request_id(id);
     route.ledger.lock().approvals.insert(
         request_id.clone(),
         PendingApproval {
+            facts,
             replies: Replies {
                 once: rpc::approval_reply(id, "accept"),
                 session: rpc::approval_reply(id, "acceptForSession"),
@@ -491,10 +491,7 @@ fn ask_question(
     else {
         return false;
     };
-    let request_id = match id {
-        Value::String(text) => text.clone(),
-        other => other.to_string(),
-    };
+    let request_id = approval::unique_request_id(id);
     let reply = {
         let id = id.clone();
         let params = params.clone();

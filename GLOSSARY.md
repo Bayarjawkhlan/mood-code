@@ -8,10 +8,16 @@ the folder when it was added; without an image or icon, its tile shows the short
 **Archived project**: a project hidden from the project pickers and the rail's project filter; its threads are kept.
 Restored from the Archived group in Settings → Projects.
 
+**Hidden project**: a project kept out of the sidebar's list and shown under **Hidden projects** at its bottom. Its
+threads, agents and notifications keep working, and pickers and search still find it, unlike an archived project.
+
+**Branch row**: a foldable row in the sidebar for one checkout (a worktree, or the project's own folder) that holds the
+threads working in it.
+
 **No-project thread**: a thread not tied to a project; it works in its own scratch folder.
 
-**Worktree**: a separate checkout of a project on its own branch (`mood/<name>`), made by git for one thread so its
-agent's changes stay apart from the project folder and from other threads. Chosen as **New worktree** when starting
+**Worktree**: a separate checkout of a project on its own branch (`mood/<name>`), made by git so an
+agent's changes stay apart from the project folder and from other threads. Several threads can share one. Chosen as **New worktree** when starting
 a thread, against **Current checkout** (the project folder itself).
 
 **Provider**: an agent CLI the app drives: Claude (Claude Code), Codex (GPT), OpenCode, Gemini (Gemini CLI), Muse
@@ -58,6 +64,11 @@ stays warm after the last turn, while a reply rereads the thread at the cached p
 
 **Sub-thread**: a thread another thread's agent started with `thread_create`. It is a full thread, listed under its
 **parent thread** in the sidebar, and posts its final reply back into the parent. Avoid: child thread, worker.
+
+**Coordinator**: a thread that has started sub-threads. Say "parent thread" where one is meant.
+
+**Report**: how a sub-thread says it finished: completed, failed or blocked. Blocked also marks a sub-thread that never
+started because one it waited for did not complete.
 
 **Bot**: a named agent with a lasting identity: a handle (`@moss`), a soul, its own memory, its own chat, workers and
 a home folder. Its chat is a thread that lives on the bot's page, not in the rail. Avoid: assistant, persona.

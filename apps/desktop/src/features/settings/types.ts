@@ -23,15 +23,21 @@ import type {
   SETTINGS_SECTIONS,
   SILENCE_STOP_OPTIONS,
   TERMINAL_GPU_OPTIONS,
+  THREAD_GROUPING_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
   TOOL_CALL_OPTIONS,
-  USAGE_DISPLAY_OPTIONS
+  USAGE_DISPLAY_OPTIONS,
+  WORKTREE_SETTLED_OPTIONS
 } from './constants'
 
 type QuitMode = (typeof QUIT_OPTIONS)[number]['id']
 
 export type TimeFormat = (typeof TIME_FORMAT_OPTIONS)[number]['id']
+
+export type ThreadGrouping = (typeof THREAD_GROUPING_OPTIONS)[number]['id']
+
+type WorktreeWhenSettled = (typeof WORKTREE_SETTLED_OPTIONS)[number]['id']
 
 export type ThreadTimes = (typeof THREAD_TIME_OPTIONS)[number]['id']
 
@@ -90,6 +96,7 @@ export type Settings = {
   // Rail items in order; unpinned ones are listed under More.
   sidebarItems: Array<SidebarItemPref>
   threadTimes: ThreadTimes
+  threadGrouping: ThreadGrouping
   timeFormat: TimeFormat
   language: Language
   // A built-in ThemeId or the id of one of `userThemes` or `pluginThemes`.
@@ -145,6 +152,8 @@ export type Settings = {
   // How deep sub-threads nest: at 2, a sub-thread's own sub-thread cannot start more.
   subThreadDepth: number
   subThreadsOtherProviders: boolean
+  subThreadsAutoClose: boolean
+  coordinatorsApprove: boolean
   // 'system' follows the Mac's language, 'auto' lets Whisper detect it, anything else is an ISO 639-1 code.
   voiceLanguage: string
   voiceModel: string
@@ -174,6 +183,7 @@ export type Settings = {
   worktreeDeleteMerged: boolean
   worktreeDeleteInactive: boolean
   worktreeInactiveDays: number
+  worktreeWhenSettled: WorktreeWhenSettled
   // Source control providers switched on in Settings → Source control.
   scmProviders: Array<ScmProvider>
   terminalFontSize: number
@@ -248,6 +258,8 @@ type SettingsSectionComponent =
   | 'notifications'
   | 'appearance'
   | 'about'
+  | 'orchestration'
+  | 'worktrees'
 
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number]['id']
 

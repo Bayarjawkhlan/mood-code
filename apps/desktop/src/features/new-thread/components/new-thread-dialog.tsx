@@ -138,7 +138,9 @@ const NewThreadForm = ({ onStarted }: { onStarted: (shown: boolean) => void }) =
     initialPrompt === null ? null : defaultChoice(useSettings.getState().defaultAgent)
   )
   const [pickedFor, setPickedFor] = useState(projectId)
-  const [pickedWorkspace, setPickedWorkspace] = useState<WorkspaceChoice | null>(null)
+  const [pickedWorkspace, setPickedWorkspace] = useState<WorkspaceChoice | null>(
+    () => useNewThread.getState().workspace
+  )
   const [text, setText] = useState('')
   const [query, setQuery] = useState('')
   const [isStarting, setIsStarting] = useState(false)
@@ -188,8 +190,7 @@ const NewThreadForm = ({ onStarted }: { onStarted: (shown: boolean) => void }) =
       void handleRemoteStart(project, submission, stay)
       return false
     }
-    const base = workspace.kind === 'worktree' ? workspace.base : null
-    const thread = startThread(projectId, choice, submission, base)
+    const thread = startThread(projectId, choice, submission, workspace)
     handleStarted(thread.id, stay)
     return true
   }
@@ -238,7 +239,8 @@ const NewThreadForm = ({ onStarted }: { onStarted: (shown: boolean) => void }) =
   const isOffline = environmentId !== undefined && !isConnected(environment?.status)
   const canStart = text.trim() !== '' && !isStarting && !isOffline
   const sendKey = sendWith === 'enter' ? '↵' : '⌘↵'
-  const listFiles = isLocalProject ? () => ipc.listFiles(project.path) : undefined
+  const filesRoot = workspace.kind === 'existing' ? workspace.worktree.path : project?.path
+  const listFiles = isLocalProject && filesRoot !== undefined ? () => ipc.listFiles(filesRoot) : undefined
   return (
     <div data-shortcut-context='thread' className='flex min-h-0 flex-col'>
       <div className='flex items-center gap-2 border-b border-line px-4 py-2.5'>

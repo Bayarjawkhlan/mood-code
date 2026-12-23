@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { openMicrophone, watchLevel } from '@/features/composer/utils'
+import { openMicrophone, showMicrophoneError, watchLevel } from '@/features/composer/utils'
 import { useSettings } from '../store'
 
 const SYSTEM_DEFAULT = 'system'
@@ -62,7 +62,7 @@ export const MicrophoneSelect = ({ id, describedBy }: MicrophoneSelectProps) => 
       // Names only show once the microphone has been allowed.
       setDevices(await listInputs())
     } catch (error) {
-      toast.error(t`Could not open the microphone`, { description: String(error) })
+      showMicrophoneError(error)
     }
   }
 

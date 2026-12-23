@@ -1,4 +1,5 @@
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
+import { useShallow } from 'zustand/react/shallow'
 import { useEffect, useState } from 'react'
 import {
   AlertDialog,
@@ -14,48 +15,75 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Label } from '@/components/ui/label'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { useWorkspace } from '@/features/workspace/store'
-import type { Thread } from '@/features/workspace/types'
-import type { WorktreeState } from '@/lib/ipc'
+import type { Project, Thread } from '@/features/workspace/types'
+import type { WorktreeEntry, WorktreeState } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { GitMergeIcon } from 'lucide-react'
 import { useWorktreeDialog } from '../store'
-import { deleteThreadWorktree, mergeWorktree, readWorktreeState, uncommittedLabel, unmergedLabel } from '../utils'
+import { threadsOn, worktreeTarget } from '../targets'
+import {
+  deleteListedWorktree,
+  deleteThreadWorktree,
+  ignoredLabel,
+  mergeWorktree,
+  readWorktreeState,
+  uncommittedLabel,
+  unmergedLabel
+} from '../utils'
 
 export const WorktreeDialogs = () => {
   const request = useWorktreeDialog((state) => state.request)
   const close = useWorktreeDialog((state) => state.close)
   const thread = useWorkspace((state) =>
-    request ? (state.threads.find((item) => item.id === request.threadId) ?? null) : null
+    request && 'threadId' in request ? (state.threads.find((item) => item.id === request.threadId) ?? null) : null
   )
 
+  if (request?.kind === 'deleteUnused') {
+    return <DeleteUnusedDialog project={request.project} entry={request.entry} onClose={close} />
+  }
   if (!request || !thread?.worktree) return null
   return request.kind === 'merge' ? (
     <MergeDialog key={thread.id} thread={thread} onClose={close} />
   ) : (
-    <DeleteDialog key={thread.id} thread={thread} onClose={close} />
+    <DeleteThreadWorktreeDialog key={thread.id} thread={thread} onClose={close} />
   )
 }
 
 type DialogProps = { thread: Thread; onClose: () => void }
 
+const useSharers = (thread: Thread) =>
+  useWorkspace(
+    useShallow((state) => {
+      const target = thread.worktree ? worktreeTarget(thread.worktree) : null
+      return target === null ? [thread] : threadsOn(state.threads, target)
+    })
+  )
+
+const useProjectPath = (thread: Thread) =>
+  useWorkspace((state) => state.projects.find((project) => project.id === thread.projectId)?.path ?? null)
+
 const MergeDialog = ({ thread, onClose }: DialogProps) => {
   const { t } = useLingui()
+  const sharers = useSharers(thread)
 
   const [mode, setMode] = useState<'merge' | 'squash'>('squash')
   const [deletesWorktree, setDeletesWorktree] = useState(true)
   const [deletesBranch, setDeletesBranch] = useState(false)
-  const [unmerged, setUnmerged] = useState<number | null>(null)
+  const [state, setState] = useState<WorktreeState | null>(null)
   const [isBusy, setIsBusy] = useState(false)
 
+  const root = useProjectPath(thread)
+  const path = thread.worktree?.path ?? null
+  const base = thread.worktree?.base ?? ''
   useEffect(() => {
     let isCurrent = true
-    void readWorktreeState(thread).then((state) => {
-      if (isCurrent) setUnmerged(state?.unmerged ?? null)
+    void readWorktreeState(root, path, base).then((next) => {
+      if (isCurrent) setState(next)
     })
     return () => {
       isCurrent = false
     }
-  }, [thread])
+  }, [root, path, base])
 
   const handleMerge = async () => {
     setIsBusy(true)
@@ -65,7 +93,8 @@ const MergeDialog = ({ thread, onClose }: DialogProps) => {
     if (merged) onClose()
   }
 
-  const base = thread.worktree?.base ?? ''
+  const unmerged = state?.unmerged ?? null
+  const ignored = state ? ignoredLabel(state.ignored) : null
   const branch = thread.worktree?.branch ?? ''
   const title = thread.title
   return (
@@ -118,11 +147,9 @@ const MergeDialog = ({ thread, onClose }: DialogProps) => {
             <span className='flex flex-col gap-0.5'>
               <Trans>Delete the worktree</Trans>
               <span className='text-xs text-muted-foreground'>
-                <Trans>
-                  The thread stays and works in the project folder from now on. Its turn snapshots are deleted, so its
-                  files can no longer be rolled back.
-                </Trans>
+                <AfterwardsNote threads={sharers.length} />
               </span>
+              {deletesWorktree && ignored !== null ? <span className='text-xs text-warn'>{ignored}</span> : null}
             </span>
           </Label>
           <Label className={cn('flex items-start gap-2 font-normal', !deletesWorktree && 'opacity-50')}>
@@ -169,7 +196,61 @@ const MergeDialog = ({ thread, onClose }: DialogProps) => {
   )
 }
 
-const DeleteDialog = ({ thread, onClose }: DialogProps) => {
+const AfterwardsNote = ({ threads }: { threads: number }) =>
+  threads > 1 ? (
+    <Trans>
+      Its {threads} threads stay and work in the project folder from now on. Their turn snapshots are deleted, so their
+      files can no longer be rolled back.
+    </Trans>
+  ) : (
+    <Trans>
+      The thread stays and works in the project folder from now on. Its turn snapshots are deleted, so its files can no
+      longer be rolled back.
+    </Trans>
+  )
+
+const DeleteThreadWorktreeDialog = ({ thread, onClose }: DialogProps) => {
+  const sharers = useSharers(thread)
+  const root = useProjectPath(thread)
+
+  return (
+    <DeleteDialog
+      root={root}
+      path={thread.worktree?.path ?? null}
+      base={thread.worktree?.base ?? null}
+      branch={thread.worktree?.branch ?? ''}
+      threads={sharers}
+      onDelete={(force) => deleteThreadWorktree(thread.id, force)}
+      onClose={onClose}
+    />
+  )
+}
+
+type DeleteUnusedDialogProps = { project: Project; entry: WorktreeEntry; onClose: () => void }
+
+const DeleteUnusedDialog = ({ project, entry, onClose }: DeleteUnusedDialogProps) => (
+  <DeleteDialog
+    root={project.path}
+    path={entry.path}
+    base={null}
+    branch={entry.branch}
+    threads={[]}
+    onDelete={(force) => deleteListedWorktree(project, entry, force)}
+    onClose={onClose}
+  />
+)
+
+type DeleteDialogProps = {
+  root: string | null
+  path: string | null
+  base: string | null
+  branch: string | null
+  threads: Array<Thread>
+  onDelete: (force: boolean) => Promise<boolean>
+  onClose: () => void
+}
+
+const DeleteDialog = ({ root, path, base, branch, threads, onDelete, onClose }: DeleteDialogProps) => {
   const [state, setState] = useState<WorktreeState | null>(null)
   const [isLoaded, setIsLoaded] = useState(false)
   const [isConfirming, setIsConfirming] = useState(false)
@@ -177,7 +258,7 @@ const DeleteDialog = ({ thread, onClose }: DialogProps) => {
 
   useEffect(() => {
     let isCurrent = true
-    void readWorktreeState(thread).then((next) => {
+    void readWorktreeState(root, path, base).then((next) => {
       if (!isCurrent) return
       setState(next)
       setIsLoaded(true)
@@ -185,7 +266,7 @@ const DeleteDialog = ({ thread, onClose }: DialogProps) => {
     return () => {
       isCurrent = false
     }
-  }, [thread])
+  }, [root, path, base])
 
   const uncommitted = state?.uncommitted ?? 0
   const unmerged = state?.unmerged ?? 0
@@ -197,15 +278,15 @@ const DeleteDialog = ({ thread, onClose }: DialogProps) => {
       return
     }
     setIsBusy(true)
-    const deleted = await deleteThreadWorktree(thread.id, uncommitted > 0)
+    const deleted = await onDelete(uncommitted > 0)
     setIsBusy(false)
     if (deleted) onClose()
   }
 
-  const isRunning = thread.turnStartedAt !== null
-  const branch = thread.worktree?.branch ?? ''
+  const isRunning = threads.some((thread) => thread.turnStartedAt !== null)
   const changes = uncommittedLabel(uncommitted)
   const commits = unmergedLabel(unmerged)
+  const ignored = state ? ignoredLabel(state.ignored) : null
   return (
     <AlertDialog open onOpenChange={(open) => !open && onClose()}>
       <AlertDialogContent>
@@ -231,21 +312,27 @@ const DeleteDialog = ({ thread, onClose }: DialogProps) => {
                     <Trans>Its folder is deleted. It has no uncommitted changes.</Trans>
                   )}
                 </span>
-                <span>
-                  {unmerged > 0 ? (
-                    <Trans>
-                      The branch {branch} is kept with its {commits}.
-                    </Trans>
-                  ) : (
-                    <Trans>The branch {branch} is deleted too, once its work is in the base branch.</Trans>
-                  )}
-                </span>
-                <span>
-                  <Trans>
-                    The thread stays and works in the project folder from now on. Its turn snapshots are deleted, so its
-                    files can no longer be rolled back.
-                  </Trans>
-                </span>
+                {ignored === null ? null : (
+                  <span className='text-warn'>
+                    <Trans>{ignored}. Files git ignores are on no branch.</Trans>
+                  </span>
+                )}
+                {branch === null ? null : (
+                  <span>
+                    {unmerged > 0 ? (
+                      <Trans>
+                        The branch {branch} is kept with its {commits}.
+                      </Trans>
+                    ) : (
+                      <Trans>The branch {branch} is deleted too, once its work is in the base branch.</Trans>
+                    )}
+                  </span>
+                )}
+                {threads.length > 0 ? (
+                  <span>
+                    <AfterwardsNote threads={threads.length} />
+                  </span>
+                ) : null}
               </>
             )}
             {isConfirming ? (

@@ -82,7 +82,10 @@ export type PrOptions = {
 
 export type CreatedWorktree = { path: string; root: string; branch: string; copied: Array<string> }
 
-export type WorktreeState = { exists: boolean; uncommitted: number; unmerged: number | null }
+// Files git ignores that only the worktree has. Not `complete` means the check hit a limit, so there may be more.
+export type IgnoredFiles = { count: number; complete: boolean }
+
+export type WorktreeState = { exists: boolean; uncommitted: number; unmerged: number | null; ignored: IgnoredFiles }
 
 export type WorktreeMergeResult = { base: string; commit: string }
 
@@ -116,8 +119,13 @@ export type SubThreadPlanRequest = {
   hint: string | null
   latestPrompt: string
   accounts: Array<{ instanceId: string; kind: AgentKind; windows: Array<UsageWindow> }>
+  dependsOn: Array<SubThreadDependency>
   now: number
 }
+
+export type DependencyState = 'completed' | 'pending' | 'failed'
+
+type SubThreadDependency = { threadId: string; title: string; own: boolean; state: DependencyState }
 
 export type SubThreadPlan =
   | {
@@ -128,6 +136,7 @@ export type SubThreadPlan =
       access: Access
       depth: number
       queued: boolean
+      waitsOn: Array<string>
     }
   | { type: 'refused'; reason: string }
 
@@ -137,6 +146,8 @@ export type SubThreadResultRequest = {
   threadId: string
   title: string
   outcome: SubThreadOutcome
+  report: { status: ReportStatus; summary: string } | null
+  cutOff: boolean
   reply: string | null
   parentRunning: boolean
   wake: boolean
@@ -144,7 +155,25 @@ export type SubThreadResultRequest = {
 
 type SubThreadWake = 'now' | 'afterTurn' | 'off'
 
-export type SubThreadResultPost = { text: string; wake: SubThreadWake }
+export type ReportStatus = 'completed' | 'failed' | 'blocked'
+
+export type SubThreadResultPost = { text: string; wake: SubThreadWake; status: ReportStatus }
+
+export type CoordinatorApprovalQuery = {
+  parentId: string
+  threadId: string
+  requestId: string
+  coordinator: { enabled: boolean; requester: string | null }
+}
+
+export type CoordinatorApprovalView = { exact: string | null; refusal: string | null }
+
+export type CoordinatorApprovalVerdict =
+  | { type: 'answered'; exact: string | null }
+  | { type: 'gone' }
+  | { type: 'refused'; reason: string }
+
+export type ThreadToolsCheck = { version: string; tools: Array<string> }
 
 type ThreadToolName =
   | 'thread_create'
@@ -152,6 +181,12 @@ type ThreadToolName =
   | 'thread_read'
   | 'thread_wait'
   | 'thread_list'
+  | 'thread_report'
+  | 'thread_ask'
+  | 'thread_reply'
+  | 'thread_stop'
+  | 'thread_approve'
+  | 'thread_handoff'
   | 'bot_trigger_create'
   | 'bot_trigger_list'
 
@@ -165,8 +200,20 @@ export type WorktreeEntry = {
   missing: boolean
   merged: boolean
   uncommitted: number
-  size: number
+  // Commits that exist on no remote and not in the default branch.
+  unpushed: number
+  ignored: IgnoredFiles
+  // Null when the list was asked for without sizes.
+  size: number | null
 }
+
+// `merged` also needs the branch merged into the default one, `pushed` that no commit exists only here.
+export type WorktreeCleanupRule = 'clean' | 'merged' | 'pushed'
+
+export type WorktreeCleanup =
+  | { kind: 'removed' | 'missing' | 'uncommitted' | 'notMerged' | 'unpushed' }
+  | { kind: 'ignoredFiles'; ignored: IgnoredFiles }
+
 // `added` and `removed` are null for binary files.
 type GitFileStat = { path: string; added: number | null; removed: number | null }
 // `remote` is where a push without an upstream goes.
@@ -603,7 +650,13 @@ export type UsageDashboard = {
 }
 
 // `languages` null means Whisper's ~100; otherwise ISO 639-1 codes.
-export type VoiceModelInfo = { id: string; installed: boolean; sizeBytes: number; languages: Array<string> | null }
+export type VoiceModelInfo = {
+  id: string
+  installed: boolean
+  sizeBytes: number
+  partialBytes: number
+  languages: Array<string> | null
+}
 // `keepLoadedMinutes` null keeps the model loaded until the app quits.
 export type VoiceTranscribeOptions = {
   model: string
@@ -611,7 +664,22 @@ export type VoiceTranscribeOptions = {
   useGpu: boolean
   keepLoadedMinutes: number | null
 }
-export type VoiceDownloadProgress = { downloaded: number; total: number }
+export type VoiceDownloadFailure =
+  | { type: 'connection' }
+  | { type: 'server'; status: number }
+  | { type: 'checksum' }
+  | { type: 'diskFull'; needed: number; free: number }
+  | { type: 'storage'; reason: string }
+export type VoiceDownload =
+  | { type: 'idle' }
+  | {
+      type: 'running'
+      model: string
+      downloaded: number
+      total: number
+      phase: 'downloading' | 'retrying' | 'checking'
+    }
+  | { type: 'failed'; model: string; failure: VoiceDownloadFailure }
 
 export type SessionOptions = {
   model: string | null
@@ -1620,9 +1688,10 @@ export const ipc = {
   worktreeCreate: (root: string, projectId: string, branch: string, base: string, options: WorktreeOptions) =>
     invoke<CreatedWorktree>('worktree_create', { root, projectId, branch, base, options }),
   // Returns the worktrees removed; one with uncommitted changes is skipped, and branches are kept.
-  worktreeCleanup: (root: string, worktrees: Array<string>, mergedOnly: boolean) =>
-    invoke<Array<string>>('worktree_cleanup', { root, worktrees, mergedOnly }),
-  worktreeState: (path: string, base: string | null) => invoke<WorktreeState>('worktree_state', { path, base }),
+  worktreeCleanup: (root: string, path: string, rule: WorktreeCleanupRule) =>
+    invoke<WorktreeCleanup>('worktree_cleanup', { root, path, rule }),
+  worktreeState: (root: string, path: string, base: string | null) =>
+    invoke<WorktreeState>('worktree_state', { root, path, base }),
   // A worktree for a sub-thread from a snapshot of its parent's folder, uncommitted and untracked work included.
   worktreeFromParent: (
     parent: string,
@@ -1634,12 +1703,15 @@ export const ipc = {
   // Applies the sub-thread's changes since its start (or its last merge) to the parent's folder, uncommitted.
   worktreeMergeIntoParent: (parent: string, path: string, subThreadId: string) =>
     invoke<MergedIntoParent>('worktree_merge_into_parent', { parent, path, subThreadId }),
+  worktreeUnmerged: (path: string, subThreadId: string) => invoke<number>('worktree_unmerged', { path, subThreadId }),
   worktreeMerge: (root: string, path: string, branch: string, base: string, squash: boolean, message: string) =>
     invoke<WorktreeMergeResult>('worktree_merge', { root, path, branch, base, squash, message }),
   // Without `force` a worktree with uncommitted changes is refused; the branch goes only when it is merged.
   worktreeRemove: (root: string, path: string, branch: string | null, base: string | null, force: boolean) =>
     invoke<{ branchDeleted: boolean }>('worktree_remove', { root, path, branch, base, force }),
-  worktreeList: (root: string, location: string) => invoke<Array<WorktreeEntry>>('worktree_list', { root, location }),
+  // `withSize` walks every file of each worktree, which is slow with a `node_modules` in it.
+  worktreeList: (root: string, location: string, withSize: boolean) =>
+    invoke<Array<WorktreeEntry>>('worktree_list', { root, location, withSize }),
   // `owner/repo` of the project's GitHub remote (origin first), or null.
   issuesRepo: (root: string) => invoke<string | null>('issues_repo', { root }),
   gitToolStatus: (force: boolean) => invoke<GitTool>('git_tool_status', { force }),
@@ -1762,11 +1834,13 @@ export const ipc = {
     invoke<void>('snapshot_restore', { root, threadId, snapshot }),
   snapshotsPrune: (root: string, threadId: string) => invoke<void>('snapshots_prune', { root, threadId }),
   voiceModels: () => invoke<Array<VoiceModelInfo>>('voice_models'),
-  voiceModelDownload: (id: string, onProgress: (progress: VoiceDownloadProgress) => void) => {
-    const channel = new Channel<VoiceDownloadProgress>()
-    channel.onmessage = onProgress
-    return invoke<VoiceModelInfo>('voice_model_download', { id, onProgress: channel })
-  },
+  // Resolves once the download has started; `onVoiceDownload` reports the rest.
+  voiceModelDownload: (id: string) => invoke<void>('voice_model_download', { id }),
+  voiceDownloadStatus: () => invoke<VoiceDownload>('voice_download_status'),
+  // Also clears a failed download.
+  voiceDownloadCancel: () => invoke<void>('voice_download_cancel'),
+  onVoiceDownload: (handler: (download: VoiceDownload) => void) =>
+    listen<VoiceDownload>('voice-download', (event) => handler(event.payload)),
   voiceModelRemove: (id: string) => invoke<VoiceModelInfo>('voice_model_remove', { id }),
   // `pcm` is base64 of 16-bit little-endian mono samples; `options.language` a BCP 47 tag, or null for auto-detect.
   voiceTranscribe: (pcm: string, sampleRate: number, options: VoiceTranscribeOptions) =>
@@ -2044,9 +2118,15 @@ export const ipc = {
     channel.onmessage = onCall
     return invoke<void>('threads_attach', { onCall: channel })
   },
-  threadsReply: (callId: number, reply: ThreadToolReply) => invoke<void>('threads_reply', { callId, reply }),
+  // False when the call had already timed out on the agent's side.
+  threadsReply: (callId: number, reply: ThreadToolReply) => invoke<boolean>('threads_reply', { callId, reply }),
   threadsPlan: (request: SubThreadPlanRequest) => invoke<SubThreadPlan>('threads_plan', { request }),
   threadsResult: (request: SubThreadResultRequest) => invoke<SubThreadResultPost>('threads_result', { request }),
+  threadsApproval: (query: CoordinatorApprovalQuery) =>
+    invoke<CoordinatorApprovalView | null>('threads_approval', { query }),
+  threadsApprove: (query: CoordinatorApprovalQuery, decision: 'allow' | 'deny', reason: string) =>
+    invoke<CoordinatorApprovalVerdict>('threads_approve', { query, decision, reason }),
+  threadsCheck: () => invoke<ThreadToolsCheck>('threads_check'),
   remotePublish: (events: Array<RemoteEvent>) => invoke<void>('remote_publish', { events }),
   remoteFileList: (root: string, path: string) => invoke<Outcome>('remote_file_list', { root, path }),
   remoteFileRead: (root: string, path: string, maxBytes: number | null) =>

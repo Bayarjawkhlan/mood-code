@@ -73,7 +73,7 @@ export const PluginLinkDialog = ({ onClose }: { onClose: () => void }) => {
             </Button>
             <Button type='submit' size='sm' disabled={isLoading || link.trim() === ''}>
               {isLoading ? <Spinner /> : null}
-              {isLoading ? <Trans>Downloading</Trans> : <Trans>Continue</Trans>}
+              {isLoading ? <Trans>Downloading</Trans> : <Trans>Next</Trans>}
             </Button>
           </DialogFooter>
         </form>

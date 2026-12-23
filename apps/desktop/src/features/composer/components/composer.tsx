@@ -14,6 +14,7 @@ import { colorScheme } from '@/features/editor/utils'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { keys } from '@/features/shortcuts/utils'
+import { copyToClipboard } from '@/features/sidebar/utils'
 import { ipc } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { ArrowUpIcon, FileIcon, FolderIcon, PaperclipIcon, SquareIcon } from 'lucide-react'
@@ -29,6 +30,7 @@ import {
 import { imageIdsIn, imagesToTokens, serializeImages } from '../prompt-text'
 import type { AttachKind, ComposerAttachment, ComposerImage, ComposerProps } from '../types'
 import {
+  addToDraft,
   attachedFiles,
   attachedImage,
   attachmentToken,
@@ -51,11 +53,14 @@ import {
   renderCompletionDescription,
   replaceDoc,
   setFenceLanguage,
+  showDraft,
+  showMicrophoneError,
   skillNames,
   tokenPaths,
   unchipBackward
 } from '../utils'
 import { DictationButton } from './dictation-button'
+import { DictationNotice } from './dictation-notice'
 import { ImageThumbnails } from './image-thumbnails'
 import { ImageViewer } from './image-viewer'
 import { LanguagePicker } from './language-picker'
@@ -82,6 +87,7 @@ export const Composer = ({
   draftKey,
   commands,
   modelSlot,
+  isHidden = false,
   dictationState = 'idle',
   dictationProgress,
   className,
@@ -252,16 +258,27 @@ export const Composer = ({
     const view = viewRef.current
     if (!view || !onDictateStart || !onDictateStop) return
     try {
-      if (dictationState === 'idle') {
+      if (dictationState === 'idle' || dictationState === 'downloading') {
         await onDictateStart(() => void dictateRef.current())
       } else if (dictationState === 'recording') {
         const text = (await onDictateStop()).trim()
-        if (text) insertAtCursor(view, text)
-        view.focus()
+        // The thread can change while the model works, by a new composer or a new draft in this one.
+        if (viewRef.current === view && latest.current.draftKey === draftKey) {
+          if (text) insertAtCursor(view, text)
+          view.focus()
+        } else if (text && draftKey !== undefined) {
+          addToDraft(draftKey, text)
+        } else if (text) {
+          toast(t`The composer was closed before the dictation was ready`, {
+            description: text,
+            duration: Infinity,
+            closeButton: true,
+            action: { label: t`Copy`, onClick: () => void copyToClipboard(text, t`Dictation`) }
+          })
+        }
       }
     } catch (error) {
-      const reason = String(error)
-      toast.error(t`Dictation failed: ${reason}`)
+      showMicrophoneError(error)
     }
   }
 
@@ -377,12 +394,21 @@ export const Composer = ({
     // Every dependency is stable, so the view is created once; props reach it through `latest` and the compartments.
   }, [getFiles, submit, recallOlder, recallNewer])
 
+  useEffect(() => {
+    if (isHidden && dictationState === 'recording') dictateRef.current()
+  }, [isHidden, dictationState])
+
   const shownDraftKey = useRef(draftKey)
   useEffect(() => {
     const view = viewRef.current
     if (!view || shownDraftKey.current === draftKey) return
     shownDraftKey.current = draftKey
     replaceDoc(view, draftKey === undefined ? '' : (composerDrafts.get(draftKey) ?? ''))
+  }, [draftKey])
+
+  useEffect(() => {
+    const view = viewRef.current
+    return view && draftKey !== undefined ? showDraft(draftKey, view) : undefined
   }, [draftKey])
 
   useEffect(() => {
@@ -530,6 +556,7 @@ export const Composer = ({
         className
       )}
     >
+      {onDictateStart && <DictationNotice />}
       {images.length > 0 && (
         <ImageThumbnails images={images} className='pt-2.5 pl-5' onOpen={setViewerIndex} onRemove={handleRemoveImage} />
       )}

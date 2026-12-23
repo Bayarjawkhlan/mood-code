@@ -1010,6 +1010,7 @@ fn ask(
         rule_tool,
         mut rule_input,
         remember,
+        asked,
     } = permission;
     if let Some(paths) = rule_input["paths"].as_array_mut() {
         for path in paths.iter_mut() {
@@ -1030,9 +1031,12 @@ fn ask(
         return;
     }
     let line = |reply: &str| reply_line(&ask.request_id, reply, directory, session_id);
-    ledger.lock().approvals.insert(
+    let mut state = ledger.lock();
+    let facts = approval::opencode_facts(&ask, &asked, directory, &state.roots);
+    state.approvals.insert(
         ask.request_id.clone(),
         PendingApproval {
+            facts,
             replies: Replies {
                 once: line("once"),
                 session: line("once"),
@@ -1043,6 +1047,7 @@ fn ask(
             stdin: replies.clone(),
         },
     );
+    drop(state);
     sink.emit(ask.event());
 }
 

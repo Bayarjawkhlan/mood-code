@@ -14,12 +14,23 @@ import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { isSignedIn, providerLabel } from '@/features/models/utils'
 import { useSettings } from '@/features/settings/store'
+import { useSplits } from '@/features/splits/store'
 import { accountLabel } from '@/features/threads/fallback'
+import { useApprovals, useQuestions } from '@/features/threads/store'
+import type { PendingApproval } from '@/features/threads/types'
 import {
+  cancelLimitResume,
+  closeSession,
+  continuedRequest,
+  deleteThread,
+  editHandoff,
   isRunning,
+  notifyNeedsInput,
   onTurnEnd,
+  onTurnStart,
   sendPrompt,
   startQueued,
+  stopTurn,
   threadChoice,
   threadRootIn,
   wakeThread
@@ -28,28 +39,74 @@ import { newId, useWorkspace } from '@/features/workspace/store'
 import type {
   ChatItem,
   ProjectId,
+  Prompt,
   PromptRequest,
   Thread,
+  ThreadAnswer,
+  ThreadHandoffItem,
   ThreadParent,
-  TurnStatus,
-  UserItem
+  ThreadQuestionItem,
+  ThreadReport,
+  TurnStatus
 } from '@/features/workspace/types'
-import { titleFromPrompt } from '@/features/workspace/utils'
+import { setThreadArchived, titleFromPrompt } from '@/features/workspace/utils'
 import { worktreeSlug } from '@/features/worktrees/names'
-import { defaultBase, newThreadWorktree } from '@/features/worktrees/utils'
+import { removalOf } from '@/features/worktrees/removal'
+import { settleKeepingWorktree } from '@/features/worktrees/settled'
+import { defaultBase, effectiveWorkspace, newThreadWorktree } from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
-import type { Access, Bot, SubThreadPlanRequest, ThreadToolCall, ThreadToolReply, Trigger } from '@/lib/ipc'
-import { DEFAULT_WAIT_SECONDS, MAX_PROMPT_CHARS, MAX_TITLE_CHARS, MAX_WAIT_SECONDS } from './constants'
+import type {
+  Access,
+  Bot,
+  CoordinatorApprovalQuery,
+  ReportStatus,
+  SubThreadPlanRequest,
+  ThreadToolCall,
+  ThreadToolReply,
+  Trigger
+} from '@/lib/ipc'
+import { answerOfApproval, recordAnswer, requestKey } from './answers'
 import {
+  ANSWER_WAIT_MS,
+  BLOCKED_DELAY_MS,
+  CREATE_TIMEOUT_MS,
+  DEFAULT_WAIT_SECONDS,
+  MAX_OPTIONS,
+  MAX_PROJECT_THREADS,
+  MAX_PROMPT_CHARS,
+  MAX_TITLE_CHARS,
+  MAX_WAIT_SECONDS
+} from './constants'
+import {
+  closeQuestions,
+  handoffPrompt,
+  markSent,
+  markUnsent,
+  pendingDelivery,
+  phaseContext,
+  requesterOf,
+  resultIdsOf,
+  settleQuestion,
+  wasRead,
+  withPending
+} from './delivery'
+import { autoCloseAt, liveChildren, nextSteps, orphanedNow, slotsTaken, withDescendants } from './lifecycle'
+import { onceLedger } from './once'
+import { dependencyState, needKey, needsAnswer, stateText, threadLine, workerState } from './states'
+import type { OpenRequests, WorkerState } from './states'
+import { useAutoClose, useParentRemoval } from './store'
+import type { ParentRemoval } from './store'
+import {
+  asData,
   childrenOf,
   clip,
   finalReply,
+  isActive,
   isBusy,
   lastMessages,
   latestUserPrompt,
+  projectPeers,
   readCount,
-  threadLine,
-  toStart,
   wakePrompt
 } from './views'
 
@@ -63,7 +120,17 @@ const refuse = (text: string): never => {
 
 const ok = (text: string): ThreadToolReply => ({ text, isError: false })
 
-const findThread = (threadId: string) => useWorkspace.getState().threads.find((thread) => thread.id === threadId)
+const threadsNow = () => useWorkspace.getState().threads
+
+const findThread = (threadId: string) => threadsNow().find((thread) => thread.id === threadId)
+
+const change = (threadId: string, update: (thread: Thread) => Thread) =>
+  useWorkspace.getState().changeThread(threadId, update)
+
+const changeItems = (threadId: string, update: (items: Array<ChatItem>) => Array<ChatItem>) =>
+  change(threadId, (thread) => ({ ...thread, items: update(thread.items) }))
+
+const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 const argsOf = (raw: unknown): Json =>
   typeof raw === 'object' && raw !== null && !Array.isArray(raw) ? (raw as Json) : {}
@@ -73,11 +140,42 @@ const stringArg = (args: Json, key: string) => {
   return typeof value === 'string' && value.trim() !== '' ? value : null
 }
 
+const textArg = (args: Json, tool: string, key: string) => {
+  const value = stringArg(args, key) ?? refuse(`${tool} needs ${key}.`)
+  if (value.length > MAX_PROMPT_CHARS) refuse(`${key} is longer than ${MAX_PROMPT_CHARS} characters.`)
+  return value
+}
+
+const stringsArg = (args: Json, key: string) => {
+  const value = args[key]
+  return Array.isArray(value) ? value.filter((entry): entry is string => typeof entry === 'string') : []
+}
+
+const titleOf = (text: string) => clip(text, MAX_TITLE_CHARS).split('\n')[0] ?? ''
+
 const accountOf = (thread: Thread) => {
   const choice = threadChoice(thread)
   const instance = useProviders.getState().instances.find((candidate) => candidate.id === choice.instanceId)
   return instance ? accountLabel(instance.displayName, providerLabel(instance.kind)) : providerLabel(thread.agent)
 }
+
+const requestsOf = (threadId: string): OpenRequests => {
+  const [input] = useQuestions.getState().byThread[threadId] ?? []
+  return {
+    approval: useApprovals.getState().byThread[threadId]?.[0],
+    input: input ? (input.questions[0]?.question ?? '') : undefined
+  }
+}
+
+const hasOpenRequest = (threadId: string) => {
+  const { approval, input } = requestsOf(threadId)
+  return approval !== undefined || input !== undefined
+}
+
+const stateOf = (thread: Thread): WorkerState => workerState(thread, threadsNow(), requestsOf(thread.id), Date.now())
+
+const lineOf = (thread: Thread, role: 'parent' | 'sub-thread') =>
+  threadLine({ thread, account: accountOf(thread), role, state: stateOf(thread) })
 
 // A thread may reach its own sub-threads, and its parent when it is one; never the user's other threads.
 const reachable = (caller: Thread, targetId: string) => {
@@ -89,15 +187,14 @@ const reachable = (caller: Thread, targetId: string) => {
   )
 }
 
-const markDelivered = (parentId: string, threadIds: ReadonlySet<string>) =>
-  useWorkspace.getState().changeThread(parentId, (thread) => ({
-    ...thread,
-    items: thread.items.map((item) =>
-      item.kind === 'threadResult' && !item.delivered && threadIds.has(item.threadId)
-        ? { ...item, delivered: true }
-        : item
-    )
-  }))
+const ownSubThread = (caller: Thread, args: Json, tool: string) => {
+  const target = reachable(caller, textArg(args, tool, 'threadId'))
+  return target.parent?.threadId === caller.id ? target : refuse(`Thread ${target.id} is not one of your sub-threads.`)
+}
+
+const parentOf = (caller: Thread, tool: string) =>
+  (caller.parent && findThread(caller.parent.threadId)) ??
+  refuse(`${tool} is only for a sub-thread, and this thread has no parent thread. Tell the user instead.`)
 
 const parentFolder = (parent: Thread) => {
   const root = threadRootIn(useWorkspace.getState().projects, parent)
@@ -108,13 +205,32 @@ const parentFolder = (parent: Thread) => {
 // rides on the worker's first prompt when its reply is posted back.
 type WorkerOrigin = { source: BotSource; requester: string | null; access: Access; request?: PromptRequest }
 
-// A worker the chat starts while answering someone else keeps that person and their cap.
-const turnOrigin = (chat: Thread): WorkerOrigin | null => {
-  const prompt = chat.items.findLast((item): item is UserItem => item.kind === 'user')
-  const request = prompt?.request
-  if (!request?.access) return null
-  return { source: request.source, requester: request.requester ?? request.trigger, access: request.access }
+// What one thread starts while working for someone else keeps that person and their cap, however deep it goes.
+const originOf = (caller: Thread): WorkerOrigin | null => {
+  if (!caller.bot) return null
+  const request = continuedRequest(caller)
+  if (request?.access) {
+    return {
+      source: request.source,
+      requester: request.requester ?? request.trigger,
+      access: request.access,
+      ...(caller.bot.role === 'worker' && { request })
+    }
+  }
+  if (caller.bot.role === 'chat') return null
+  return { source: caller.bot.source, requester: caller.bot.requester, access: threadChoice(caller).access }
 }
+
+const dependenciesOf = (parent: Thread, ids: ReadonlyArray<string>): SubThreadPlanRequest['dependsOn'] =>
+  ids.map((id) => {
+    const thread = findThread(id)
+    return {
+      threadId: id,
+      title: thread?.title ?? id,
+      own: thread?.parent?.threadId === parent.id,
+      state: dependencyState(thread, threadsNow(), Date.now())
+    }
+  })
 
 const planRequest = (
   parent: Thread,
@@ -126,13 +242,12 @@ const planRequest = (
   const { subThreadsMax, subThreadDepth, subThreadsOtherProviders } = useSettings.getState()
   const choice = threadChoice(parent)
   const kind = instances.find((instance) => instance.id === choice.instanceId)?.kind ?? parent.agent
-  const children = childrenOf(useWorkspace.getState().threads, parent.id)
   return {
     parentInstanceId: choice.instanceId,
     parentKind: kind,
     parentAccess: origin ? lowerAccess(choice.access, origin.access) : choice.access,
     parentDepth: parent.parent?.depth ?? 0,
-    running: children.filter(isBusy).length,
+    running: slotsTaken(childrenOf(threadsNow(), parent.id)),
     limits: { maxRunning: subThreadsMax, maxDepth: subThreadDepth, otherProviders: subThreadsOtherProviders },
     workspace,
     hint: stringArg(args, 'provider'),
@@ -147,9 +262,13 @@ const planRequest = (
         kind: instance.kind,
         windows: usage[instance.id]?.windows ?? []
       })),
+    dependsOn: dependenciesOf(parent, [...new Set(stringsArg(args, 'dependsOn'))]),
     now: Date.now()
   }
 }
+
+const REPORT_LINE =
+  'Your final reply is posted back to the parent. Before you end, call thread_report with completed, failed or blocked; use thread_ask if you cannot go on without a decision.'
 
 const subThreadPrompt = (prompt: string, parent: Thread, workspace: ThreadParent['workspace'], readOnly: boolean) => {
   const where =
@@ -158,7 +277,7 @@ const subThreadPrompt = (prompt: string, parent: Thread, workspace: ThreadParent
       : readOnly
         ? 'You work in the parent thread’s folder with read-only access: read and report, do not edit files.'
         : 'You work in the parent thread’s folder, which the parent may be editing too.'
-  return `[Sub-thread of "${parent.title}" (${parent.id}). ${where} Your final reply is posted back to the parent.]\n\n${prompt}`
+  return `[Sub-thread of "${parent.title}" (${parent.id}). ${where} ${REPORT_LINE}]\n\n${prompt}`
 }
 
 type Placement = Partial<Pick<Thread, 'worktree' | 'cwd' | 'projectId' | 'bot'>>
@@ -204,66 +323,13 @@ const workerPrompt = (prompt: string, parent: Thread, where: string, readOnly: b
   return `[Worker of the bot chat "${parent.title}" (${parent.id}). ${where}${access} Your final reply is posted back to the chat.]\n\n${prompt}`
 }
 
-type Spawned = { thread: Thread; access: Access; queued: boolean }
+type NewThread = Pick<Thread, 'projectId' | 'title' | 'agent' | 'choice'> & Partial<Thread>
 
-const spawnSubThread = async (caller: Thread, args: Json, given: WorkerOrigin | null): Promise<Spawned> => {
-  const prompt = stringArg(args, 'prompt') ?? refuse('thread_create needs a prompt.')
-  if (prompt.length > MAX_PROMPT_CHARS) refuse(`The prompt is longer than ${MAX_PROMPT_CHARS} characters.`)
-  const rawWorkspace = args.workspace ?? 'own'
-  if (rawWorkspace !== 'own' && rawWorkspace !== 'shared') refuse('workspace must be "own" or "shared".')
-  const workspace = rawWorkspace === 'shared' ? 'shared' : 'own'
-  const isBotChat = caller.bot?.role === 'chat'
-  const origin = given ?? (isBotChat ? turnOrigin(caller) : null)
-  const folder = isBotChat ? null : parentFolder(caller)
-  const id = newId()
-  const title = clip(stringArg(args, 'title') ?? titleFromPrompt(prompt), MAX_TITLE_CHARS).split('\n')[0] ?? ''
-  const botWorker = isBotChat ? await botWorkerPlacement(caller, args, workspace, title, origin) : null
-  const plan = await ipc.threadsPlan(planRequest(caller, args, workspace, origin))
-  if (plan.type === 'refused') return refuse(plan.reason)
-
-  const choice: ModelChoice = {
-    instanceId: plan.instanceId,
-    model: null,
-    effort: null,
-    fast: false,
-    ultracode: false,
-    access: plan.access
-  }
+const newThread = (fields: NewThread): Thread => {
   const now = Date.now()
-  const parentLink: ThreadParent = {
-    threadId: caller.id,
-    depth: plan.depth,
-    workspace,
-    reason: plan.reason,
-    ...(plan.queued && { waiting: true })
-  }
-  let placement: Placement = botWorker?.placement ?? (folder === null ? {} : { cwd: folder })
-  if (workspace === 'own' && folder !== null) {
-    const { worktreeBranchPrefix, worktreeLocation } = useSettings.getState()
-    const branch = `${worktreeBranchPrefix.trim()}${worktreeSlug(title, id)}`
-    try {
-      const made = await ipc.worktreeFromParent(
-        folder,
-        caller.projectId ?? 'scratch',
-        id,
-        branch,
-        worktreeLocation.trim() === '' ? null : worktreeLocation
-      )
-      placement = { worktree: { base: made.base, branch: made.branch, path: made.path, root: made.root } }
-    } catch (error) {
-      return refuse(error instanceof Error ? error.message : String(error))
-    }
-  }
-  const readOnly = plan.access === 'supervised' && workspace === 'shared'
-  const text = botWorker
-    ? workerPrompt(prompt, caller, botWorker.where, readOnly)
-    : subThreadPrompt(prompt, caller, workspace, readOnly)
-  const thread: Thread = {
-    id,
-    projectId: caller.projectId,
+  return {
+    id: newId(),
     scratchPath: null,
-    title,
-    agent: plan.kind,
     externalId: null,
     pendingStart: null,
     createdAt: now,
@@ -276,38 +342,139 @@ const spawnSubThread = async (caller: Thread, args: Json, given: WorkerOrigin | 
     lastTurnEndedAt: null,
     lastTurnDurationMs: null,
     lastTurnStatus: null,
-    choice,
-    queue: plan.queued ? [{ id: newId(), text, images: [], ...(origin?.request && { request: origin.request }) }] : [],
+    queue: [],
     unread: false,
     items: [],
     subThreads: [],
-    parent: parentLink,
-    ...placement
+    ...fields
   }
-  useWorkspace.getState().addThread(thread)
-  if (!plan.queued) sendPrompt(id, { text, images: [], ...(origin?.request && { request: origin.request }) })
-  return { thread, access: plan.access, queued: plan.queued }
 }
 
-const createSubThread = async (caller: Thread, args: Json) => {
-  const { thread, access, queued } = await spawnSubThread(caller, args, null)
-  const { id, title } = thread
-  const workspace = thread.parent?.workspace ?? 'own'
-  const account = accountOf(thread)
-  const start = queued
-    ? `It waits for a free slot: at most ${useSettings.getState().subThreadsMax} sub-threads run at once per thread.`
-    : 'It is working now.'
-  return ok(
-    `Created sub-thread ${id} "${title}" on ${account}, workspace ${workspace}, access ${access}. ${start} Its final reply is posted back to you when it finishes a turn; thread_wait blocks for it if you must.`
-  )
+const spawnSubThread = async (caller: Thread, args: Json, given: WorkerOrigin | null): Promise<Thread> => {
+  const prompt = textArg(args, 'thread_create', 'prompt')
+  const rawWorkspace = args.workspace ?? 'own'
+  if (rawWorkspace !== 'own' && rawWorkspace !== 'shared') refuse('workspace must be "own" or "shared".')
+  const workspace = rawWorkspace === 'shared' ? 'shared' : 'own'
+  const isBotChat = caller.bot?.role === 'chat'
+  const origin = given ?? originOf(caller)
+  const folder = isBotChat ? null : parentFolder(caller)
+  const id = newId()
+  const title = titleOf(stringArg(args, 'title') ?? titleFromPrompt(prompt))
+  const botWorker = isBotChat ? await botWorkerPlacement(caller, args, workspace, title, origin) : null
+  const plan = await ipc.threadsPlan(planRequest(caller, args, workspace, origin))
+  if (plan.type === 'refused') return refuse(plan.reason)
+
+  const choice: ModelChoice = {
+    instanceId: plan.instanceId,
+    model: null,
+    effort: null,
+    fast: false,
+    ultracode: false,
+    access: plan.access
+  }
+  let placement: Placement = botWorker?.placement ?? (folder === null ? {} : { cwd: folder })
+  if (workspace === 'own' && folder !== null) {
+    const { worktreeBranchPrefix, worktreeLocation } = useSettings.getState()
+    const branch = `${worktreeBranchPrefix.trim()}${worktreeSlug(title, id)}`
+    const made = await ipc
+      .worktreeFromParent(
+        folder,
+        caller.projectId ?? 'scratch',
+        id,
+        branch,
+        worktreeLocation.trim() === '' ? null : worktreeLocation
+      )
+      .catch((error: unknown) => refuse(errorText(error)))
+    placement = { worktree: { base: made.base, branch: made.branch, path: made.path, root: made.root } }
+  }
+  if (!findThread(caller.id)) return refuse('This thread was deleted.')
+  if (caller.bot?.role === 'worker') {
+    const { source, requester } = origin ?? caller.bot
+    placement = { ...placement, bot: { botId: caller.bot.botId, role: 'worker', source, requester } }
+  }
+  const readOnly = plan.access === 'supervised' && workspace === 'shared'
+  const text = botWorker
+    ? workerPrompt(prompt, caller, botWorker.where, readOnly)
+    : subThreadPrompt(prompt, caller, workspace, readOnly)
+  const requestId = stringArg(args, 'requestId')
+  const dependsOn = [...new Set(stringsArg(args, 'dependsOn'))]
+  const thread = newThread({
+    id,
+    projectId: caller.projectId,
+    title,
+    agent: plan.kind,
+    choice,
+    queue: [
+      {
+        id: newId(),
+        text,
+        images: [],
+        from: { kind: 'task', threadId: caller.id, title: caller.title },
+        ...(origin?.request && { request: origin.request })
+      }
+    ],
+    parent: {
+      threadId: caller.id,
+      depth: plan.depth,
+      workspace,
+      reason: plan.reason,
+      waiting: true,
+      ...(dependsOn.length > 0 && { dependsOn }),
+      ...(requestId !== null && { requestId })
+    },
+    ...placement
+  })
+  useWorkspace.getState().addThread(thread)
+  // The slots are counted again here: another sub-thread may have started while the worktree was made.
+  takeNextSteps()
+  return findThread(id) ?? thread
 }
+
+const startText = (thread: Thread) => {
+  if (!thread.parent?.waiting) return 'It is working now.'
+  const state = stateOf(thread)
+  return state.kind === 'dependencies'
+    ? `It is ${stateText(state)}, and starts by itself once that completed.`
+    : `It waits for a free slot: at most ${useSettings.getState().subThreadsMax} sub-threads run at once per thread.`
+}
+
+const createdText = (thread: Thread) =>
+  `${thread.id} "${thread.title}" on ${accountOf(thread)}, workspace ${thread.parent?.workspace ?? 'own'}, access ${threadChoice(thread).access}. ${startText(thread)} Its final reply is posted back to you when it finishes a turn; thread_wait blocks for it if you must.`
+
+const creating = onceLedger<ThreadToolReply>(CREATE_TIMEOUT_MS)
+
+const createKey = (callerId: string, args: Json) => {
+  const requestId = stringArg(args, 'requestId')
+  return requestId === null ? `${callerId}/${JSON.stringify(args)}` : `${callerId}#${requestId}`
+}
+
+const createSubThread = (caller: Thread, args: Json) => {
+  const requestId = stringArg(args, 'requestId')
+  return creating.run(createKey(caller.id, args), requestId !== null, Date.now(), async () => {
+    const made =
+      requestId === null
+        ? undefined
+        : childrenOf(threadsNow(), caller.id).find((child) => child.parent?.requestId === requestId)
+    if (made) return ok(`That request was already done: sub-thread ${createdText(made)}`)
+    try {
+      return ok(`Created sub-thread ${createdText(await spawnSubThread(caller, args, null))}`)
+    } catch (error) {
+      return failure(error)
+    }
+  })
+}
+
+const failure = (error: unknown): ThreadToolReply => ({
+  text: error instanceof Refusal ? error.message : `Mood Code could not do that: ${String(error)}`,
+  isError: true
+})
 
 // A trigger's worker: a sub-thread of the bot's chat, as if the chat had called thread_create. Throws the refusal text.
 export const startBotWorker = async (
   chat: Thread,
   task: { prompt: string; title: string; project: string; workspace: ThreadParent['workspace'] },
   origin: WorkerOrigin
-) => (await spawnSubThread(chat, task, origin)).thread.id
+) => (await spawnSubThread(chat, task, origin)).id
 
 const botOfChat = (caller: Thread): Bot => {
   if (caller.bot?.role !== 'chat') return refuse('Only a bot’s own chat can use the bot tools.')
@@ -381,13 +548,33 @@ const listBotTriggers = async (caller: Thread) => {
   return ok(lines.join('\n'))
 }
 
+const neverStarted = (thread: Thread) => thread.turnStartedAt === null && thread.items.length === 0
+
 const sendToThread = (caller: Thread, args: Json) => {
-  const targetId = stringArg(args, 'threadId') ?? refuse('thread_send needs a threadId.')
-  const message = stringArg(args, 'message') ?? refuse('thread_send needs a message.')
-  if (message.length > MAX_PROMPT_CHARS) refuse(`The message is longer than ${MAX_PROMPT_CHARS} characters.`)
-  const target = reachable(caller, targetId)
+  const target = reachable(caller, textArg(args, 'thread_send', 'threadId'))
+  const message = textArg(args, 'thread_send', 'message')
+  // What the caller does for someone else stays under that person's cap in the other thread too.
+  const request = continuedRequest(caller)
+  const prompt: Prompt = {
+    text: `[Message from thread "${caller.title}" (${caller.id})]\n\n${message}`,
+    images: [],
+    from: { kind: 'message', threadId: caller.id, title: caller.title },
+    ...(request && { request })
+  }
+  if (target.parent && neverStarted(target) && target.queue.length > 0) {
+    change(target.id, (thread) => {
+      if (!thread.parent) return thread
+      const queue = [...thread.queue, { id: newId(), ...prompt }]
+      if (thread.parent.waiting) return { ...thread, queue }
+      const { blockedBy: _blocked, dependsOn: _phases, ...parent } = thread.parent
+      return { ...thread, queue, lastTurnStatus: null, parent: { ...parent, waiting: true } }
+    })
+    takeNextSteps()
+    const started = findThread(target.id) ?? target
+    return ok(`Sent: ${target.id} gets it after its task. ${startText(started)}`)
+  }
   const busy = isRunning(target)
-  sendPrompt(target.id, { text: `[Message from thread "${caller.title}" (${caller.id})]\n\n${message}`, images: [] })
+  sendPrompt(target.id, prompt)
   return ok(
     busy
       ? `Queued: ${target.id} is working and gets it when its turn ends.`
@@ -395,70 +582,114 @@ const sendToThread = (caller: Thread, args: Json) => {
   )
 }
 
-const readThread = (caller: Thread, args: Json) => {
-  const targetId = stringArg(args, 'threadId') ?? refuse('thread_read needs a threadId.')
-  const target = reachable(caller, targetId)
-  const role = target.parent?.threadId === caller.id ? 'sub-thread' : 'parent'
-  if (role === 'sub-thread') markDelivered(caller.id, new Set([target.id]))
-  const messages = lastMessages(target.items, readCount(args.messages))
-  const body = messages.length === 0 ? 'No messages yet.' : messages.join('\n\n')
-  return ok(`${threadLine({ thread: target, account: accountOf(target), role })}\n\n${body}`)
+const coordinatorOf = (parent: Thread, sub: Thread): CoordinatorApprovalQuery['coordinator'] => ({
+  enabled: useSettings.getState().coordinatorsApprove,
+  requester: requesterOf(sub) ?? requesterOf(parent)
+})
+
+const approvalText = async (parent: Thread, sub: Thread, request: PendingApproval) => {
+  const { requestId } = request
+  const view = await ipc.threadsApproval({
+    parentId: parent.id,
+    threadId: sub.id,
+    requestId,
+    coordinator: coordinatorOf(parent, sub)
+  })
+  if (!view) return null
+  const { exact, refusal } = view
+  const head = `Sub-thread "${sub.title}" (${sub.id}) needs approval for ${request.tool}.`
+  const what = `${exact === null ? 'What it shows, shortened' : 'Exactly what it would do'}:\n${asData(exact ?? request.detail)}`
+  const how =
+    refusal === null
+      ? `Answer with thread_approve, threadId ${sub.id}, requestId ${requestId}, and a reason.`
+      : `${refusal} (requestId ${requestId})`
+  return { text: `${head} ${what}\n\n${how}`, isAllowed: refusal === null }
 }
 
-const listThreads = (caller: Thread) => {
-  const threads = useWorkspace.getState().threads
-  const lines = childrenOf(threads, caller.id).map((thread) =>
-    threadLine({ thread, account: accountOf(thread), role: 'sub-thread' })
-  )
-  const parent = caller.parent ? threads.find((thread) => thread.id === caller.parent?.threadId) : undefined
-  if (parent) lines.unshift(threadLine({ thread: parent, account: accountOf(parent), role: 'parent' }))
+const questionOf = (parent: Thread, questionId: string) =>
+  parent.items.find((item): item is ThreadQuestionItem => item.kind === 'threadQuestion' && item.id === questionId)
+
+// The whole question or command behind a state line, which is shortened.
+const needText = async (parent: Thread, sub: Thread, state: WorkerState) => {
+  if (state.kind === 'approval') {
+    const [request] = useApprovals.getState().byThread[sub.id] ?? []
+    if (!request) return ''
+    announced.add(requestKey(sub.id, request.requestId))
+    const text = await approvalText(parent, sub, request).catch(() => null)
+    return text ? `\n${text.text}` : ''
+  }
+  if (state.kind === 'asked') {
+    const question = questionOf(parent, state.questionId)
+    if (!question) return ''
+    changeItems(parent.id, (items) => markSent(items, new Set([question.id]), Date.now()))
+    const options = question.options.map((option) => `\n- ${option}`).join('')
+    return `\n${asData(`${question.question}${options}`)}\nAnswer with thread_reply, questionId ${question.id}.`
+  }
+  return state.kind === 'input' ? '\nOnly the user can answer this one.' : ''
+}
+
+const markResultsSent = (parentId: string, threadIds: ReadonlySet<string>) =>
+  changeItems(parentId, (items) => markSent(items, new Set(resultIdsOf(items, threadIds)), Date.now()))
+
+const readThread = async (caller: Thread, args: Json) => {
+  const target = reachable(caller, textArg(args, 'thread_read', 'threadId'))
+  const isSub = target.parent?.threadId === caller.id
+  if (isSub) markResultsSent(caller.id, new Set([target.id]))
+  const messages = lastMessages(target.items, readCount(args.messages))
+  const body = messages.length === 0 ? 'No messages yet.' : asData(messages.join('\n\n'))
+  const need = isSub ? await needText(caller, target, stateOf(target)) : ''
+  return ok(`${lineOf(target, isSub ? 'sub-thread' : 'parent')}${need}\n\n${body}`)
+}
+
+const listProjectThreads = async (caller: Thread) => {
+  const project = useWorkspace.getState().projects.find((candidate) => candidate.id === caller.projectId)
+  if (!project) return refuse('This thread belongs to no project, so there are no other threads to list.')
+  refuseForOthers(caller, 'thread_list with scope project')
+  const peers = projectPeers(threadsNow(), caller).slice(0, MAX_PROJECT_THREADS)
+  if (peers.length === 0) return ok(`${project.name} has no other threads.`)
+  const current = await ipc
+    .gitBranches(project.path)
+    .then((branches) => branches.current)
+    .catch(() => null)
+  const lines = peers.map((thread) => {
+    const branch = thread.worktree?.branch ?? current ?? 'no branch'
+    return `- ${thread.id} "${thread.title}": ${stateText(stateOf(thread))}, branch ${branch}, on ${accountOf(thread)}`
+  })
+  return ok(`Other threads in ${project.name}. thread_handoff can give work to one of them.\n${lines.join('\n')}`)
+}
+
+const listThreads = (caller: Thread, args: Json) => {
+  if (args.scope === 'project') return listProjectThreads(caller)
+  const lines = childrenOf(threadsNow(), caller.id).map((thread) => lineOf(thread, 'sub-thread'))
+  const parent = caller.parent ? findThread(caller.parent.threadId) : undefined
+  if (parent) lines.unshift(lineOf(parent, 'parent'))
   return ok(lines.length === 0 ? 'You have no sub-threads yet. thread_create starts one.' : lines.join('\n'))
 }
 
-type Waiter = { ids: ReadonlySet<string>; settle: () => void }
+type Waiter = { callerId: string; ids: ReadonlySet<string>; settle: () => void; abandon: () => void }
 
 const waiters = new Set<Waiter>()
 
-const resultsOf = (ids: ReadonlyArray<string>) =>
-  ids.map((id) => {
-    const thread = findThread(id)
-    if (!thread) return `Sub-thread ${id} was deleted.`
-    const reply = finalReply(thread.items)
-    const line = threadLine({ thread, account: accountOf(thread), role: 'sub-thread' })
-    return `${line}\n${reply === null ? 'No reply yet.' : clip(reply, 16_000)}`
-  })
+const settleWaiters = () => {
+  for (const waiter of [...waiters]) waiter.settle()
+}
 
-const waitForThreads = async (caller: Thread, args: Json) => {
-  const children = childrenOf(useWorkspace.getState().threads, caller.id)
-  const asked = Array.isArray(args.threadIds) ? args.threadIds.filter((id): id is string => typeof id === 'string') : []
-  for (const id of asked) reachable(caller, id)
-  const ids = asked.length > 0 ? asked : children.filter(isBusy).map((child) => child.id)
-  if (ids.length === 0) return ok('None of your sub-threads is working.')
-  const seconds =
-    typeof args.timeoutSeconds === 'number' && Number.isFinite(args.timeoutSeconds)
-      ? Math.min(MAX_WAIT_SECONDS, Math.max(1, Math.round(args.timeoutSeconds)))
-      : DEFAULT_WAIT_SECONDS
-  const allIdle = () => ids.every((id) => !isBusyById(id))
-  if (!allIdle()) {
-    await new Promise<void>((resolve) => {
-      const waiter: Waiter = { ids: new Set(ids), settle: () => undefined }
-      const timer = setTimeout(() => {
-        waiters.delete(waiter)
-        resolve()
-      }, seconds * 1000)
-      waiter.settle = () => {
-        if (!allIdle()) return
-        clearTimeout(timer)
-        waiters.delete(waiter)
-        resolve()
-      }
-      waiters.add(waiter)
-    })
-  }
-  markDelivered(caller.id, new Set(ids))
-  const still = ids.filter(isBusyById)
-  const head = still.length > 0 ? `Timed out after ${seconds} s; still working: ${still.join(', ')}.` : 'All finished.'
-  return ok(`${head}\n\n${resultsOf(ids).join('\n\n')}`)
+// The turn that called thread_wait is over, so nobody reads its answer: results go to the parent in the usual way.
+const abandonWaiters = (callerId: string) => {
+  for (const waiter of [...waiters]) if (waiter.callerId === callerId) waiter.abandon()
+}
+
+const isAwaited = (threadId: string) => [...waiters].some((waiter) => waiter.ids.has(threadId))
+
+// A request a wait already returned: with only the user able to answer it, the next wait must not end at once again.
+const returnedNeeds = new Map<string, Set<string>>()
+
+const newNeed = (callerId: string, id: string) => {
+  const thread = findThread(id)
+  if (!thread) return null
+  const state = stateOf(thread)
+  const key = needsAnswer(state) ? needKey(id, state) : null
+  return key !== null && !returnedNeeds.get(callerId)?.has(key) ? key : null
 }
 
 const isBusyById = (id: string) => {
@@ -466,10 +697,377 @@ const isBusyById = (id: string) => {
   return thread !== undefined && isBusy(thread)
 }
 
+const waitForThreads = async (caller: Thread, args: Json) => {
+  const asked = stringsArg(args, 'threadIds')
+  for (const id of asked) reachable(caller, id)
+  const ids =
+    asked.length > 0
+      ? asked
+      : childrenOf(threadsNow(), caller.id)
+          .filter(isBusy)
+          .map((child) => child.id)
+  if (ids.length === 0) return ok('None of your sub-threads is working.')
+  const seconds =
+    typeof args.timeoutSeconds === 'number' && Number.isFinite(args.timeoutSeconds)
+      ? Math.min(MAX_WAIT_SECONDS, Math.max(1, Math.round(args.timeoutSeconds)))
+      : DEFAULT_WAIT_SECONDS
+  const isOver = () => ids.every((id) => !isBusyById(id)) || ids.some((id) => newNeed(caller.id, id) !== null)
+  if (!isOver()) {
+    const isAbandoned = await new Promise<boolean>((resolve) => {
+      const finish = (abandoned: boolean) => {
+        clearTimeout(timer)
+        waiters.delete(waiter)
+        resolve(abandoned)
+      }
+      const timer = setTimeout(() => finish(false), seconds * 1000)
+      const waiter: Waiter = {
+        callerId: caller.id,
+        ids: new Set(ids),
+        settle: () => {
+          if (isOver()) finish(false)
+        },
+        abandon: () => finish(true)
+      }
+      waiters.add(waiter)
+    })
+    if (isAbandoned) return refuse('The turn that waited has ended.')
+  }
+  const needs = ids.flatMap((id) => newNeed(caller.id, id) ?? [])
+  returnedNeeds.set(caller.id, new Set([...(returnedNeeds.get(caller.id) ?? []), ...needs]))
+  const still = ids.filter(isBusyById)
+  markResultsSent(caller.id, new Set(ids.filter((id) => !still.includes(id))))
+  const parts: Array<string> = []
+  for (const id of ids) {
+    const thread = findThread(id)
+    if (!thread) {
+      parts.push(`Sub-thread ${id} was deleted.`)
+      continue
+    }
+    const reply = finalReply(thread.items)
+    const need = await needText(caller, thread, stateOf(thread))
+    parts.push(
+      `${lineOf(thread, 'sub-thread')}${need}\n${reply === null ? 'No reply yet.' : asData(clip(reply, 16_000))}`
+    )
+  }
+  const head =
+    needs.length > 0
+      ? `Returned early: ${needs.length === 1 ? 'one sub-thread needs' : `${needs.length} sub-threads need`} an answer. What only the user can answer is shown to the user already.`
+      : still.length > 0
+        ? `Timed out after ${seconds} s; still working: ${still.join(', ')}.`
+        : 'None of them is working anymore. Check each state: failed, blocked and stopped are not done.'
+  return ok(`${head}\n\n${parts.join('\n\n')}`)
+}
+
+const REPORT_STATUSES: ReadonlyArray<ReportStatus> = ['completed', 'failed', 'blocked']
+
+const reportToParent = (caller: Thread, args: Json) => {
+  parentOf(caller, 'thread_report')
+  const status =
+    REPORT_STATUSES.find((candidate) => candidate === args.status) ??
+    refuse('status must be completed, failed or blocked.')
+  const report: ThreadReport = { status, summary: textArg(args, 'thread_report', 'summary') }
+  change(caller.id, (thread) => ({ ...thread, report }))
+  return ok(`Reported ${status}. It goes to the parent thread with your final reply when this turn ends.`)
+}
+
+const answerers = new Map<string, (answer: ThreadAnswer) => void>()
+
+const waitForAnswer = <T>(listeners: Map<string, (value: T) => void>, id: string) =>
+  new Promise<T | null>((resolve) => {
+    const finish = (value: T | null) => {
+      clearTimeout(timer)
+      listeners.delete(id)
+      resolve(value)
+    }
+    const timer = setTimeout(() => finish(null), ANSWER_WAIT_MS)
+    listeners.set(id, finish)
+  })
+
+const answerText = ({ text, by }: ThreadAnswer) =>
+  by === 'user' ? `The user answered:\n\n${text}` : `The parent thread’s agent answered, not the user:\n\n${text}`
+
+const askParent = async (caller: Thread, args: Json) => {
+  const parent = parentOf(caller, 'thread_ask')
+  const item: ThreadQuestionItem = {
+    id: newId(),
+    kind: 'threadQuestion',
+    threadId: caller.id,
+    title: caller.title,
+    question: textArg(args, 'thread_ask', 'question'),
+    options: stringsArg(args, 'options').slice(0, MAX_OPTIONS),
+    answer: null,
+    delivered: false
+  }
+  changeItems(parent.id, (items) => [...items, item])
+  const answer = waitForAnswer(answerers, item.id)
+  if (parent.wakeOnResults === false) void notifyNeedsInput(parent.id, t`A sub-thread has a question for you`)
+  settleWaiters()
+  deliverPending(parent.id)
+  const given = await answer
+  if (given) return ok(answerText(given))
+  return ok(
+    'No answer yet. End your turn now, without a report. The answer arrives as a message and starts you again; do not guess it.'
+  )
+}
+
+// The first answer counts, whether it came from the card or from the parent's agent.
+const giveAnswer = (parentId: string, questionId: string, answer: ThreadAnswer) => {
+  const parent = findThread(parentId)
+  const settled = parent ? settleQuestion(parent.items, questionId, answer) : ({ kind: 'unknown' } as const)
+  if (settled.kind !== 'answered' || !parent) return settled
+  changeItems(parentId, () => settled.items)
+  const waiting = answerers.get(questionId)
+  if (waiting) {
+    waiting(answer)
+    return settled
+  }
+  const { threadId, question } = settled.question
+  if (findThread(threadId)) {
+    sendPrompt(threadId, {
+      text: `[Answer to your question “${clip(question, 200)}”]\n\n${answerText(answer)}`,
+      images: [],
+      from: { kind: 'message', threadId: parent.id, title: parent.title }
+    })
+  }
+  return settled
+}
+
+const replyToQuestion = (caller: Thread, args: Json) => {
+  const target = ownSubThread(caller, args, 'thread_reply')
+  const questionId = textArg(args, 'thread_reply', 'questionId')
+  const question = questionOf(caller, questionId)
+  if (question && question.threadId !== target.id) refuse(`That question was not asked by ${target.id}.`)
+  const settled = giveAnswer(caller.id, questionId, { text: textArg(args, 'thread_reply', 'answer'), by: 'agent' })
+  switch (settled.kind) {
+    case 'answered':
+      return ok(`Answered: ${target.id} goes on with it.`)
+    case 'already':
+      return refuse(
+        `${settled.answer.by === 'user' ? 'The user' : 'You'} already answered this, and the first answer counts: “${settled.answer.text}”`
+      )
+    case 'closed':
+      return refuse(`${target.id} was stopped, so it no longer waits for this answer.`)
+    case 'unknown':
+      return refuse(`No question ${questionId}. thread_list shows the open ones.`)
+  }
+}
+
+export const answerThreadQuestion = (parentId: string, questionId: string, text: string) => {
+  const settled = giveAnswer(parentId, questionId, { text, by: 'user' })
+  if (settled.kind === 'already') toast.info(t`This was already answered: ${settled.answer.text}`)
+  else if (settled.kind === 'closed') toast.info(t`The sub-thread stopped, so it no longer waits for this answer`)
+}
+
+// Stops whose results start nobody. `knows` is the parent's agent that stopped it itself; a sub-thread stopped along
+// with its parent leaves its result for the parent's next turn.
+const quietStops = new Map<string, 'knows' | 'later'>()
+
+const cancelWaiting = (threadId: string) =>
+  change(threadId, (thread) => {
+    if (!thread.parent) return thread
+    const { waiting: _gone, ...parent } = thread.parent
+    return { ...thread, parent, lastTurnStatus: 'stopped' }
+  })
+
+const cancelContinuing = (thread: Thread) => {
+  if (thread.limit?.resumeAt != null) cancelLimitResume(thread.id)
+  // Editing a hand-off draft stops its countdown and keeps the draft for the user.
+  for (const item of thread.items)
+    if (item.kind === 'handoff' && item.sendAt !== null) editHandoff(thread.id, item.id, item.text)
+  change(thread.id, (current) => ({ ...current, lastTurnStatus: 'stopped' }))
+}
+
+const stopWithDescendants = (threadId: string, isQuiet: boolean) => {
+  const stopped = withDescendants(threadsNow(), threadId).filter(isActive)
+  for (const thread of stopped) {
+    const isTop = thread.id === threadId
+    if (!isBusy(thread)) {
+      cancelContinuing(thread)
+      if (isTop && !isQuiet) tellParent(thread, 'was stopped before it could continue', 'failed', true)
+      continue
+    }
+    if (thread.turnStartedAt === null) {
+      cancelWaiting(thread.id)
+      if (isTop && !isQuiet) tellParent(thread, 'was stopped before it started', 'failed', true)
+      continue
+    }
+    if (isQuiet || !isTop) quietStops.set(thread.id, isTop ? 'knows' : 'later')
+    stopTurn(thread.id)
+  }
+  return stopped.length
+}
+
+export const stopSubThread = (threadId: string) => void stopWithDescendants(threadId, false)
+
+const stopFromTool = (caller: Thread, args: Json) => {
+  const target = ownSubThread(caller, args, 'thread_stop')
+  const count = stopWithDescendants(target.id, true)
+  if (count === 0) return ok(`${target.id} was not working: ${stateText(stateOf(target))}.`)
+  return ok(
+    `Stopped ${target.id}${count > 1 ? ` and ${count - 1} of its own sub-threads` : ''}. Its files stay as they are.`
+  )
+}
+
+const approveRequest = async (caller: Thread, args: Json) => {
+  const target = ownSubThread(caller, args, 'thread_approve')
+  const requestId = textArg(args, 'thread_approve', 'requestId')
+  const decision =
+    args.decision === 'allow' || args.decision === 'deny'
+      ? args.decision
+      : refuse('decision must be "allow" or "deny".')
+  const reason = stringArg(args, 'reason') ?? ''
+  const request = useApprovals.getState().byThread[target.id]?.find((pending) => pending.requestId === requestId)
+  const verdict = request
+    ? await ipc.threadsApprove(
+        { parentId: caller.id, threadId: target.id, requestId, coordinator: coordinatorOf(caller, target) },
+        decision,
+        reason
+      )
+    : ({ type: 'gone' } as const)
+  if (verdict.type === 'refused') return refuse(verdict.reason)
+  if (verdict.type === 'gone' || !request) {
+    const earlier = answerOfApproval(target.id, requestId)
+    const word = earlier?.decision === 'deny' ? 'denied' : 'allowed'
+    return refuse(
+      earlier
+        ? `${earlier.by === 'user' ? 'The user' : 'You'} already ${word} this, and the first answer counts.`
+        : `No open request ${requestId} in ${target.id}: its turn ended, or the agent withdrew it.`
+    )
+  }
+  recordAnswer(target.id, requestId, {
+    by: 'agent',
+    decision: decision === 'allow' ? 'once' : 'deny',
+    title: caller.title
+  })
+  const { title } = caller
+  const { tool } = request
+  const line =
+    decision === 'allow' ? t`Parent thread “${title}” allowed ${tool} once` : t`Parent thread “${title}” denied ${tool}`
+  changeItems(target.id, (items) => [
+    ...items,
+    {
+      id: newId(),
+      kind: 'notice',
+      tone: 'info',
+      text: `${line}\n${verdict.exact ?? request.detail}\n${t`Reason: ${reason}`}`
+    }
+  ])
+  return ok(`${decision === 'allow' ? 'Allowed once' : 'Denied'}. ${target.id} goes on.`)
+}
+
+const refuseForOthers = (caller: Thread, tool: string) => {
+  if (caller.bot?.role === 'chat') refuse(`A bot’s chat cannot use ${tool}. Use thread_create for a worker.`)
+  const requester = requesterOf(caller)
+  if (requester !== null) refuse(`${requester} asked for this work, not the owner, so ${tool} is not available.`)
+}
+
+const handoffAnswerers = new Map<string, (sentTo: { threadId: string } | 'declined') => void>()
+
+const handOff = async (caller: Thread, args: Json) => {
+  refuseForOthers(caller, 'thread_handoff')
+  const goal = textArg(args, 'thread_handoff', 'goal')
+  const targetId = stringArg(args, 'threadId')
+  const target =
+    targetId === null ? null : projectPeers(threadsNow(), caller).find((candidate) => candidate.id === targetId)
+  if (target === undefined)
+    return refuse(`${targetId} is not another thread of this project. thread_list with scope project shows them.`)
+  const root = threadRootIn(useWorkspace.getState().projects, caller)
+  const branch = caller.worktree?.branch
+  const item: ThreadHandoffItem = {
+    id: newId(),
+    kind: 'threadHandoff',
+    targetId,
+    title: target?.title ?? titleOf(stringArg(args, 'title') ?? goal),
+    text: handoffPrompt({
+      from: caller.title,
+      goal,
+      context: textArg(args, 'thread_handoff', 'context'),
+      nextSteps: textArg(args, 'thread_handoff', 'nextSteps'),
+      where: root === null ? null : branch === undefined ? root : `${root}, on branch ${branch}`
+    }),
+    status: 'asking',
+    sentTo: null
+  }
+  changeItems(caller.id, (items) => [...items, item])
+  const { title } = item
+  void notifyNeedsInput(
+    caller.id,
+    target ? t`Wants to hand off work to “${title}”` : t`Wants to hand off work to a new thread`
+  )
+  const result = await waitForAnswer(handoffAnswerers, item.id)
+  if (result === null)
+    return ok('The user has not answered yet. The request stays in this thread, so do not ask again. End your turn.')
+  if (result === 'declined') return refuse('The user did not agree to this hand-off. Go on without it, or ask why.')
+  return ok(
+    `Handed off to thread ${result.threadId} "${title}". It does not report back; tell the user where the work is.`
+  )
+}
+
+const startHandedOff = async (source: Thread, item: ThreadHandoffItem) => {
+  const project = useWorkspace.getState().projects.find((candidate) => candidate.id === source.projectId) ?? null
+  const branches = project ? await ipc.gitBranches(project.path).catch(() => null) : null
+  const workspace = effectiveWorkspace(null, project, branches)
+  const choice = threadChoice(source)
+  const thread = newThread({
+    projectId: source.projectId,
+    title: item.title,
+    agent: source.agent,
+    choice,
+    ...(workspace.kind === 'worktree' && { worktree: newThreadWorktree(item.title, workspace.base) })
+  })
+  useWorkspace.getState().addThread(thread)
+  return thread.id
+}
+
+// The hand-offs being carried out, so a double click does not start two threads.
+const handingOff = new Set<string>()
+
+export const answerHandoff = async (threadId: string, itemId: string, isAgreed: boolean) => {
+  const source = findThread(threadId)
+  const item = source?.items.find(
+    (candidate): candidate is ThreadHandoffItem => candidate.kind === 'threadHandoff' && candidate.id === itemId
+  )
+  if (!source || item?.status !== 'asking' || handingOff.has(itemId)) return
+  const settle = (patch: Pick<ThreadHandoffItem, 'status' | 'sentTo'>) =>
+    changeItems(threadId, (items) =>
+      items.map((candidate) =>
+        candidate.kind === 'threadHandoff' && candidate.id === itemId ? { ...candidate, ...patch } : candidate
+      )
+    )
+  if (!isAgreed) {
+    settle({ status: 'declined', sentTo: null })
+    handoffAnswerers.get(itemId)?.('declined')
+    return
+  }
+  if (item.targetId !== null && !findThread(item.targetId)) {
+    toast.error(t`That thread was deleted`, {
+      description: t`Decline this hand-off, or ask the agent to pick another.`
+    })
+    return
+  }
+  handingOff.add(itemId)
+  try {
+    const sentTo = item.targetId ?? (await startHandedOff(source, item))
+    sendPrompt(sentTo, {
+      text: item.text,
+      images: [],
+      from: { kind: 'handoff', threadId: source.id, title: source.title }
+    })
+    settle({ status: 'sent', sentTo })
+    handoffAnswerers.get(itemId)?.({ threadId: sentTo })
+  } finally {
+    handingOff.delete(itemId)
+  }
+}
+
+// The caller of the check in Settings → Orchestration; mirrors CHECK_THREAD in src-tauri/src/orchestration/mod.rs.
+const CHECK_THREAD = 'settings-check'
+
 const handleCall = async ({ callId, threadId, tool, args }: ThreadToolCall) => {
+  const parsed = argsOf(args)
   const reply = async (): Promise<ThreadToolReply> => {
+    if (threadId === CHECK_THREAD) return ok('Mood Code is ready.')
     const caller = findThread(threadId) ?? refuse('This thread was deleted.')
-    const parsed = argsOf(args)
     switch (tool) {
       case 'thread_create':
         return createSubThread(caller, parsed)
@@ -480,133 +1078,394 @@ const handleCall = async ({ callId, threadId, tool, args }: ThreadToolCall) => {
       case 'thread_wait':
         return waitForThreads(caller, parsed)
       case 'thread_list':
-        return listThreads(caller)
+        return listThreads(caller, parsed)
+      case 'thread_report':
+        return reportToParent(caller, parsed)
+      case 'thread_ask':
+        return askParent(caller, parsed)
+      case 'thread_reply':
+        return replyToQuestion(caller, parsed)
+      case 'thread_stop':
+        return stopFromTool(caller, parsed)
+      case 'thread_approve':
+        return approveRequest(caller, parsed)
+      case 'thread_handoff':
+        return handOff(caller, parsed)
       case 'bot_trigger_create':
         return createBotTrigger(caller, parsed)
       case 'bot_trigger_list':
         return listBotTriggers(caller)
     }
   }
-  const answer = await reply().catch((error: unknown): ThreadToolReply => ({
-    text: error instanceof Refusal ? error.message : `Mood Code could not do that: ${String(error)}`,
-    isError: true
-  }))
-  await ipc.threadsReply(callId, answer).catch((error: unknown) => console.error('Thread tool reply failed', error))
+  const answer = await reply().catch(failure)
+  const wasSeen = await ipc.threadsReply(callId, answer).catch((error: unknown) => {
+    console.error('Thread tool reply failed', error)
+    return false
+  })
+  if (tool === 'thread_create') creating.settle(createKey(threadId, parsed), wasSeen)
 }
 
-const appendResult = (parentId: string, item: Extract<ChatItem, { kind: 'threadResult' }>) =>
-  useWorkspace.getState().changeThread(parentId, (thread) => ({ ...thread, items: [...thread.items, item] }))
+// What each running turn carries, to hold it again if its agent never read the prompt.
+type Carried = { ids: Array<string>; approvals: Array<string> }
+
+const carried = new Map<string, Carried>()
+
+// Approval requests a parent may answer, by request; `announced` ones already went to it.
+type ApprovalNote = { parentId: string; text: string }
+
+const approvalNotes = new Map<string, ApprovalNote>()
+
+const announced = new Set<string>()
+
+const takePending = (parentId: string) => {
+  const parent = findThread(parentId)
+  if (!parent) return []
+  const { ids, texts } = pendingDelivery(parent.items)
+  if (ids.length > 0) changeItems(parentId, (items) => markSent(items, new Set(ids), Date.now()))
+  const notes = [...approvalNotes].filter(([key, note]) => note.parentId === parentId && !announced.has(key))
+  for (const [key] of notes) announced.add(key)
+  if (ids.length > 0 || notes.length > 0) {
+    const before = carried.get(parentId)
+    carried.set(parentId, {
+      ids: [...(before?.ids ?? []), ...ids],
+      approvals: [...(before?.approvals ?? []), ...notes.map(([key]) => key)]
+    })
+  }
+  return [...texts, ...notes.map(([, note]) => note.text)]
+}
+
+// Starts a turn with everything that waits for this parent, when it is idle and may be woken.
+const deliverPending = (parentId: string) => {
+  const parent = findThread(parentId)
+  if (!parent || isRunning(parent) || parent.wakeOnResults === false || parent.archivedAt !== null) return
+  const texts = takePending(parentId)
+  if (texts.length > 0) wakeThread(parentId, wakePrompt(texts))
+}
+
+const addResult = (sub: Thread, parentId: string, text: string, status: ReportStatus, isDelivered: boolean) => {
+  const now = Date.now()
+  changeItems(parentId, (items) => [
+    ...items,
+    {
+      id: newId(),
+      kind: 'threadResult',
+      threadId: sub.id,
+      title: sub.title,
+      text,
+      status,
+      at: now,
+      delivered: isDelivered,
+      ...(isDelivered && { deliveredAt: now })
+    }
+  ])
+}
 
 // `awaited`: a thread_wait of the parent hands it this result, so no turn is started for it.
-const postResult = async (sub: Thread, status: TurnStatus, awaited: boolean) => {
+const postResult = async (sub: Thread, status: TurnStatus, awaited: boolean, cutOff = false) => {
+  const quiet = quietStops.get(sub.id)
+  quietStops.delete(sub.id)
   const parent = sub.parent ? findThread(sub.parent.threadId) : undefined
   if (!parent) return
   const post = await ipc.threadsResult({
     threadId: sub.id,
     title: sub.title,
     outcome: status,
+    report: sub.report ?? null,
+    cutOff,
     reply: finalReply(sub.items),
     parentRunning: isRunning(parent),
-    wake: parent.wakeOnResults !== false && !awaited
+    // Starting Mood Code must not start agents, so what quitting cut off waits for the parent's next turn.
+    wake: parent.wakeOnResults !== false && !awaited && quiet === undefined && !cutOff
   })
-  appendResult(parent.id, {
-    id: newId(),
-    kind: 'threadResult',
-    threadId: sub.id,
-    title: sub.title,
-    text: post.text,
-    delivered: post.wake === 'now' || awaited
-  })
-  if (post.wake === 'now' && !wakeThread(parent.id, wakePrompt([post.text]))) markUndelivered(parent.id, sub.id)
+  addResult(sub, parent.id, post.text, post.status, awaited || quiet === 'knows')
+  if (post.wake === 'now') deliverPending(parent.id)
 }
 
-const markUndelivered = (parentId: string, subId: string) =>
-  useWorkspace.getState().changeThread(parentId, (thread) => ({
-    ...thread,
-    items: thread.items.map((item) =>
-      item.kind === 'threadResult' && item.threadId === subId && item.delivered ? { ...item, delivered: false } : item
-    )
-  }))
+const tellParent = (sub: Thread, what: string, status: ReportStatus, mayWake: boolean) => {
+  if (!sub.parent) return
+  addResult(sub, sub.parent.threadId, `Sub-thread "${sub.title}" (${sub.id}) ${what}.`, status, false)
+  settleWaiters()
+  if (mayWake) deliverPending(sub.parent.threadId)
+}
 
-// Results that came while the parent was mid-turn go to it together once that turn ends.
-const deliverPending = (parentId: string) => {
-  const parent = findThread(parentId)
-  if (!parent || isRunning(parent) || parent.wakeOnResults === false || parent.queue.length > 0) return
-  const pending = parent.items.filter(
-    (item): item is Extract<ChatItem, { kind: 'threadResult' }> => item.kind === 'threadResult' && !item.delivered
+const countUnmerged = async (sub: Thread) => {
+  const path = sub.worktree?.path
+  if (sub.parent?.workspace !== 'own' || sub.bot || path == null) return
+  const files = await ipc.worktreeUnmerged(path, sub.id).catch(() => null)
+  if (files === null) return
+  change(sub.id, (thread) =>
+    thread.parent ? { ...thread, parent: { ...thread.parent, unmerged: files > 0 ? files : undefined } } : thread
   )
-  if (pending.length === 0) return
-  markDelivered(parentId, new Set(pending.map((item) => item.threadId)))
-  wakeThread(parentId, wakePrompt(pending.map((item) => item.text)))
 }
 
-const handleTurnEnd = (threadId: string, status: TurnStatus) => {
-  const thread = findThread(threadId)
-  if (!thread) return
-  const awaited = [...waiters].some((waiter) => waiter.ids.has(threadId))
-  for (const waiter of [...waiters]) waiter.settle()
-  if (thread.parent)
-    void postResult(thread, status, awaited).catch((error: unknown) =>
-      console.error('Posting a sub-thread result failed', error)
+// `thread` is as its turn left it: a queued prompt may already have started the next one.
+const handleTurnEnd = (thread: Thread, status: TurnStatus) => {
+  const threadId = thread.id
+  returnedNeeds.delete(threadId)
+  abandonWaiters(threadId)
+  const sent = carried.get(threadId)
+  carried.delete(threadId)
+  if (status !== 'done' && sent && !wasRead(thread.items)) {
+    if (sent.ids.length > 0) changeItems(threadId, (items) => markUnsent(items, new Set(sent.ids)))
+    for (const key of sent.approvals) announced.delete(key)
+  }
+  if (thread.parent) {
+    const parentId = thread.parent.threadId
+    const parent = findThread(parentId)
+    const questions = (parent?.items ?? []).filter(
+      (item): item is ThreadQuestionItem =>
+        item.kind === 'threadQuestion' && item.threadId === threadId && item.answer === null && !item.closed
     )
+    // The call that waited died with the turn, so a later answer goes out as a message.
+    for (const question of questions) answerers.delete(question.id)
+    if (questions.length > 0 && status !== 'done') changeItems(parentId, (items) => closeQuestions(items, threadId))
+    const awaited = isAwaited(threadId)
+    settleWaiters()
+    // It ended its turn to wait for the answer: that is no result, and the question is already there.
+    if (questions.length === 0 || status !== 'done')
+      void postResult(thread, status, awaited).catch((error: unknown) =>
+        console.error('Posting a sub-thread result failed', error)
+      )
+    void countUnmerged(thread)
+  }
   if (status === 'done') deliverPending(threadId)
 }
 
-let reconciling = false
+let recheckTimer: ReturnType<typeof setTimeout> | undefined
 
-// Starts waiting sub-threads as slots free up: a turn ending, a sub-thread deleted, the cap raised, or a restart.
-const startWaiting = () => {
-  if (reconciling) return
-  reconciling = true
-  queueMicrotask(() => {
-    reconciling = false
-    const { threads } = useWorkspace.getState()
-    const max = useSettings.getState().subThreadsMax
-    const parents = new Set(threads.flatMap((thread) => (thread.parent?.waiting ? [thread.parent.threadId] : [])))
-    for (const parentId of parents) {
-      const children = childrenOf(threads, parentId)
-      for (const child of children) {
-        if (child.parent?.waiting && (child.turnStartedAt !== null || child.queue.length === 0)) clearWaiting(child.id)
-      }
-      for (const child of toStart(children, max)) {
-        clearWaiting(child.id)
-        startQueued(child.id)
-      }
-    }
-  })
+// Starts waiting sub-threads as phases complete and slots free up, and blocks those whose phase did not.
+const takeNextSteps = (mayWake = true) => {
+  const { start, block, clear, cancel, emptied, recheckAt } = nextSteps(
+    threadsNow(),
+    useSettings.getState().subThreadsMax,
+    Date.now()
+  )
+  for (const id of clear) clearWaiting(id)
+  for (const id of cancel) cancelWaiting(id)
+  for (const id of emptied) {
+    const sub = findThread(id)
+    cancelWaiting(id)
+    if (sub) tellParent(sub, 'never started: the user removed its prompt', 'failed', mayWake)
+  }
+  for (const { id, blockedBy } of block) {
+    const sub = findThread(id)
+    if (!sub?.parent) continue
+    change(id, (thread) => {
+      if (!thread.parent) return thread
+      const { waiting: _gone, ...parent } = thread.parent
+      return { ...thread, parent: { ...parent, blockedBy } }
+    })
+    const why =
+      blockedBy.reason === 'deleted'
+        ? 'a sub-thread it depends on was deleted'
+        : `"${blockedBy.title}" did not complete`
+    tellParent(sub, `is blocked: ${why}, so it did not start. thread_send starts it anyway`, 'blocked', false)
+    // The failed phase posts its own result a moment later, and one turn is enough for both.
+    const { threadId } = sub.parent
+    if (mayWake) setTimeout(() => deliverPending(threadId), BLOCKED_DELAY_MS)
+  }
+  for (const id of start) {
+    addPhaseContext(id)
+    clearWaiting(id)
+    startQueued(id)
+  }
+  clearTimeout(recheckTimer)
+  if (recheckAt !== null) recheckTimer = setTimeout(takeNextSteps, Math.max(0, recheckAt - Date.now()) + 50)
 }
 
+// A phase was described before the ones it waits for ran, so it hears at its start what they did and where.
+const addPhaseContext = (threadId: string) =>
+  change(threadId, (thread) => {
+    const [first, ...rest] = thread.queue
+    const phases = (thread.parent?.dependsOn ?? []).flatMap((id) => findThread(id) ?? [])
+    if (!first || phases.length === 0 || !neverStarted(thread)) return thread
+    return { ...thread, queue: [{ ...first, text: `${first.text}\n\n${phaseContext(phases)}` }, ...rest] }
+  })
+
 const clearWaiting = (threadId: string) =>
-  useWorkspace.getState().changeThread(threadId, (thread) => {
+  change(threadId, (thread) => {
     if (!thread.parent) return thread
-    const { waiting: _done, ...parent } = thread.parent
+    const { waiting: _done, blockedBy: _over, ...parent } = thread.parent
     return { ...thread, parent }
   })
 
+let isSchedulingSteps = false
+
+// One pass per batch of store changes, after the change that caused it is complete.
+const scheduleSteps = () => {
+  if (isSchedulingSteps) return
+  isSchedulingSteps = true
+  queueMicrotask(() => {
+    isSchedulingSteps = false
+    takeNextSteps()
+    refreshAutoClose()
+  })
+}
+
+const considerApproval = async (threadId: string, request: PendingApproval) => {
+  const sub = findThread(threadId)
+  const parent = sub?.parent ? findThread(sub.parent.threadId) : undefined
+  if (!sub || !parent || !useSettings.getState().coordinatorsApprove) return
+  const told = await approvalText(parent, sub, request)
+  const isOpen = useApprovals.getState().byThread[threadId]?.some((pending) => pending.requestId === request.requestId)
+  if (!told?.isAllowed || !isOpen) return
+  approvalNotes.set(requestKey(threadId, request.requestId), { parentId: parent.id, text: told.text })
+  deliverPending(parent.id)
+}
+
+type ApprovalsByThread = ReturnType<typeof useApprovals.getState>['byThread']
+
+const handleApprovals = (now: ApprovalsByThread, before: ApprovalsByThread) => {
+  for (const threadId of new Set([...Object.keys(now), ...Object.keys(before)])) {
+    const open = now[threadId] ?? []
+    const known = before[threadId] ?? []
+    if (open === known) continue
+    for (const request of known) {
+      if (open.includes(request)) continue
+      const key = requestKey(threadId, request.requestId)
+      approvalNotes.delete(key)
+      announced.delete(key)
+    }
+    for (const request of open) {
+      if (known.includes(request)) continue
+      void considerApproval(threadId, request).catch((error: unknown) =>
+        console.error('Could not tell the parent about an approval request', error)
+      )
+    }
+  }
+  settleWaiters()
+  refreshAutoClose()
+}
+
+const startedAt = Date.now()
+
+const heldAt = new Map<string, number>()
+
+let focusedId: string | null = null
+
+let closeTimer: ReturnType<typeof setTimeout> | undefined
+
+const focusedThreadId = () => {
+  const { splits, focused } = useSplits.getState()
+  return useWorkspace.getState().viewingThreadId === null ? null : (splits[focused]?.threadId ?? null)
+}
+
+const refreshAutoClose = () => {
+  const now = Date.now()
+  const focus = focusedThreadId()
+  if (focusedId !== null && focusedId !== focus) heldAt.set(focusedId, now)
+  focusedId = focus
+  const threads = threadsNow()
+  const closesAt: Record<string, number> = {}
+  const due: Array<string> = []
+  let heldId: string | null = null
+  if (useSettings.getState().subThreadsAutoClose) {
+    for (const thread of threads) {
+      if (!thread.parent) continue
+      const at = autoCloseAt(thread, threads, {
+        hasOpenRequest: hasOpenRequest(thread.id),
+        heldAt: Math.max(startedAt, heldAt.get(thread.id) ?? 0)
+      })
+      if (at === null) continue
+      if (thread.id === focus) {
+        heldId = focus
+        continue
+      }
+      if (at <= now) due.push(thread.id)
+      else closesAt[thread.id] = at
+    }
+  }
+  useAutoClose.getState().set({ closesAt, heldId })
+  clearTimeout(closeTimer)
+  const next = Math.min(...Object.values(closesAt))
+  if (Number.isFinite(next)) closeTimer = setTimeout(refreshAutoClose, next - now + 50)
+  for (const id of due) {
+    settleKeepingWorktree(id)
+    closeSession(id)
+  }
+}
+
+export const keepSubThreadOpen = (threadId: string) =>
+  change(threadId, (thread) => (thread.parent ? { ...thread, parent: { ...thread.parent, keepOpen: true } } : thread))
+
+// True when the user has to say first what happens to its running and waiting sub-threads.
+export const askAboutSubThreads = (threadId: string, verb: ParentRemoval['verb']) => {
+  if (liveChildren(threadsNow(), threadId).length === 0) return false
+  useParentRemoval.getState().ask({ threadId, verb })
+  return true
+}
+
+export const removeParent = ({ threadId, verb }: ParentRemoval, keepsSubThreads: boolean) => {
+  for (const child of liveChildren(threadsNow(), threadId)) {
+    if (keepsSubThreads) change(child.id, ({ parent: _gone, ...thread }) => thread)
+    else stopWithDescendants(child.id, true)
+  }
+  if (verb === 'delete') deleteThread(threadId)
+  else setThreadArchived(threadId, true)
+}
+
+const postCutOff = () => {
+  for (const thread of threadsNow()) {
+    if (!thread.cutOff) continue
+    change(thread.id, ({ cutOff: _told, ...rest }) => rest)
+    if (!thread.parent) continue
+    const parentId = thread.parent.threadId
+    if (findThread(parentId)) changeItems(parentId, (items) => closeQuestions(items, thread.id))
+    void postResult(thread, 'stopped', false, true).catch((error: unknown) =>
+      console.error('Posting a sub-thread result failed', error)
+    )
+  }
+}
+
 export const watchOrchestration = () => {
   onTurnEnd(handleTurnEnd)
+  onTurnStart((threadId, prompt) => {
+    if (withPending([''], prompt) === null) return null
+    return withPending(takePending(threadId), prompt)
+  })
   ipc
     .threadsAttach((call) => void handleCall(call))
     .catch((error: unknown) => console.error('Thread tools attach failed', error))
-  startWaiting()
-  const unsubscribe = useWorkspace.subscribe((state, previous) => {
-    if (state.threads !== previous.threads) startWaiting()
-  })
-  const unsubscribeSettings = useSettings.subscribe((state, previous) => {
-    if (state.subThreadsMax !== previous.subThreadsMax) startWaiting()
-  })
+  postCutOff()
+  takeNextSteps(false)
+  refreshAutoClose()
+  const unsubscribes = [
+    useWorkspace.subscribe((state, previous) => {
+      if (state.threads !== previous.threads) {
+        for (const id of orphanedNow(state.threads, previous.threads)) {
+          if (!quietStops.has(id)) stopWithDescendants(id, true)
+        }
+        scheduleSteps()
+      }
+      if (state.viewingThreadId !== previous.viewingThreadId) refreshAutoClose()
+    }),
+    useSettings.subscribe((state, previous) => {
+      if (state.subThreadsMax !== previous.subThreadsMax) scheduleSteps()
+      if (state.subThreadsAutoClose !== previous.subThreadsAutoClose) refreshAutoClose()
+      if (state.coordinatorsApprove && !previous.coordinatorsApprove) {
+        handleApprovals(useApprovals.getState().byThread, {})
+      }
+    }),
+    useSplits.subscribe(refreshAutoClose),
+    useApprovals.subscribe((state, previous) => handleApprovals(state.byThread, previous.byThread)),
+    useQuestions.subscribe(() => {
+      settleWaiters()
+      refreshAutoClose()
+    })
+  ]
   return () => {
-    unsubscribe()
-    unsubscribeSettings()
+    for (const unsubscribe of unsubscribes) unsubscribe()
+    clearTimeout(recheckTimer)
+    clearTimeout(closeTimer)
   }
 }
 
 export const setWakeOnResults = (threadId: string, on: boolean) =>
-  useWorkspace
-    .getState()
-    .changeThread(threadId, ({ wakeOnResults: _old, ...thread }) => (on ? thread : { ...thread, wakeOnResults: false }))
+  change(threadId, ({ wakeOnResults: _old, ...thread }) => (on ? thread : { ...thread, wakeOnResults: false }))
 
 export const mergeIntoParent = async (threadId: string) => {
+  const asked = findThread(threadId)
+  if (asked) await removalOf(asked)
   const sub = findThread(threadId)
   const parent = sub?.parent ? findThread(sub.parent.threadId) : undefined
   const path = sub?.worktree?.path
@@ -619,6 +1478,7 @@ export const mergeIntoParent = async (threadId: string) => {
   if (!root) return
   try {
     const { files } = await ipc.worktreeMergeIntoParent(root, path, sub.id)
+    void countUnmerged(sub)
     const title = parent.title
     toast.success(t`Merged into “${title}”`, {
       description: plural(files, {

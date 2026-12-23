@@ -24,13 +24,19 @@ Chromium runtimes. One Tauri app cuts that memory.
   already showing it; the shown tab of a split view reads "+N". Closing a tab whose thread is one of several splits
   closes that split; closing the only split's tab shows the neighbouring tab. ⌘1–⌘9 go to thread tab 1–9 and ⌘W
   closes the focused split, or the thread's tab when it is the only one. Tabs and their order are remembered.
-  The **rail** (236px) at the left: search (⌘K, filters the rail's threads by title) and New thread; the sidebar items
+  The **rail** (260px, dragged or set with the arrow keys from 200 to 480px; double-click resets) at the left: search
+  (⌘K, filters the rail's projects by name and threads by title, hidden projects included) and New thread; the sidebar items
   (Inbox with its count, Threads, Automations, then More); **Projects** with the project filter and Add project, each
-  project with its tile and name (click to collapse; hovering shows New thread and its menu: New thread, Pin to top,
-  Collapse, Change image…, Detect icon again, Project settings…, Reveal in Finder, Remove…), its threads (ring,
+  project with its tile and name (click to collapse; hovering shows New thread and its menu, also on right-click: New
+  thread, Pin to top, Collapse, Hide project, Change image…, Detect icon again, Project settings…, Reveal in Finder, Remove…), its threads (ring,
   title, pull request number when linked, age; pinned first, sub-threads under their parent; hover for Snooze and
   Settle, drag to a split, right-click for the thread menu, hover card for details) and collapsible **Snoozed** and
-  **Settled** groups; threads without a project close the list; the computers with their thread counts once an
+  **Settled** groups; threads without a project close the list. Threads that share a checkout sit under a foldable
+  **branch row** (branch, thread count, one ring for the most urgent thread, + for a new thread there; right-click for
+  Open in terminal, Copy branch name, Settle all threads and Remove worktree…); Settings → Threads → Group threads by
+  worktree makes that Always or Never, and a worktree thread without a branch row names its branch on a second line.
+  Open projects and folded branches are kept across launches. **Hidden projects** fold at the bottom, with the waiting
+  ring when one needs an answer; then the computers with their thread counts once an
   environment is added; the 5-hour usage meter of the last used account; footer buttons Phone remote, Usage (the Usage
   page), Activity monitor (the Activity and Ports popover, with a dot while it keeps this Mac awake), Environments, the update
   item while an update is pending, and Settings. ⌥⌘B collapses the rail to icons only (items, More, project tiles
@@ -101,7 +107,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   ⇧⌘N opens it on No project. The header reads "New thread ⌘N" and "Esc to close"; the prompt (the composer, `@`
   files, `/` commands) sits on top. Left, **Project**: Filter projects, Pinned, Others, each other computer's projects,
   No project (scratch folder) and Add a project folder…; a row shows the tile, name and "last used" or its thread
-  count, and ↑↓ in the prompt or the filter move the pick. Right: **Checkout** (Current checkout or New worktree, with
+  count, and ↑↓ in the prompt or the filter move the pick. Right: **Checkout** (Current checkout, New worktree or an Existing one, with
   the branch it will make and "from <base>", which picks the base; hidden for No project and another computer's
   projects), **Run on** (This Mac, or an environment for a project on its current checkout), **Agent** and
   **Access**, then where the defaults come from. The footer has Attach, **Start and stay here** (starts it and closes
@@ -135,18 +141,30 @@ Chromium runtimes. One Tauri app cuts that memory.
   "Switched to Claude (Personal) · Opus 5.5 High" marks the move; the thread returns to its first account at the next
   prompt once that one resets when the move is lossless, else a chip offers "Claude (Work) has room again · Switch
   back" (spec `desktop/0069`).
-- **Thread orchestration** (spec `desktop/0071`): a thread's agent can start, message, read and wait on its own
-  sub-threads through Mood Code's built-in MCP server (`thread_create`, `thread_send`, `thread_read`, `thread_wait`,
-  `thread_list`; Claude, Codex and ACP agents, not OpenCode). A sub-thread is a full thread listed under its parent in
-  the sidebar, with the account it runs on and why it was picked; it runs on the parent's provider, on the account
+- **Thread orchestration** (specs `desktop/0071`, `desktop/0086`): a thread's agent can start, message, read, stop and
+  wait on its own sub-threads through Mood Code's built-in MCP server (Claude, Codex and ACP agents, not OpenCode). A sub-thread is a full thread
+  listed under its parent in the sidebar, with the account it runs on and why it was picked; it runs on the parent's provider, on the account
   with the most room in its 5-hour window, at that account's default model, and on another provider only when the
-  user's latest prompt names it or Settings → Threads allows other providers. It never gets more access than its
+  user's latest prompt names it or Settings → Orchestration allows other providers. It never gets more access than its
   parent. `own` (the default) works in a new worktree started from a snapshot of the parent's folder, uncommitted work
   included, with "Merge into parent" in its menu; `shared` works in the parent's folder, read-only unless the parent
   has Full access. When a sub-thread finishes a turn, its final reply is posted into the parent and wakes the parent's
-  agent if it is idle (a thread menu switch turns the wake off). At most 6 run at once per parent (more wait) and they
-  nest 2 levels deep, both set in Settings → Threads. The phone pill and the desktop row count running sub-threads
-  with subagents.
+  agent if it is idle (a thread menu switch turns the wake off); a result the parent has not read goes out with its next
+  prompt, also after a failed or stopped turn. At most 6 run at once per parent (more wait) and they nest 4 levels deep.
+  The phone pill and the desktop row count running sub-threads with subagents.
+  - **Phases and reports**: a sub-thread can wait for others to complete first, and is marked blocked when one does not.
+    It reports completed, failed or blocked, and can ask its parent a question that the user may answer too; the first
+    answer counts.
+  - **Dock**: above the composer, a parent's sub-threads by state, with Open, Stop and Keep open. Those that need the
+    user come first and are answered in place.
+  - **Hand-offs**: an agent can give work to another thread of the project or a new one, after the user agrees on a card.
+  - **Closing**: two minutes after its result reached the parent, a sub-thread settles and its agent process ends. The
+    row and the thread show the time left and Keep open, and flag changes not merged into the parent.
+  - **Approvals**: off by default, a parent's agent may answer a sub-thread's permission requests once each, up to its own
+    access level. Protected files, elevated commands, anything but a plain command or file change, and work someone else asked a bot for stay with the user.
+  - Deleting or archiving a parent asks whether its running and waiting sub-threads stop or become threads of their own.
+  - Settings → Orchestration shows which agents get the tools, checks the tool server, holds the options and has five
+    prompts to start from.
 - **Find sessions** (spec `desktop/0078`): the rail item (history icon) opens a large dialog, "Find sessions",
   that searches the sessions other agent CLIs kept on this Mac, never Mood Code's own threads: Claude Code
   (`~/.claude/projects` and every Claude config folder), Codex (`~/.codex/sessions` and `archived_sessions`, per
@@ -517,10 +535,12 @@ Chromium runtimes. One Tauri app cuts that memory.
   microphone, screen capture, the Android emulator's `kvm` access, firewall), each with what needs it, Granted, Not
   granted, Not asked yet or Check manually where the OS can't be read, Request where the OS can prompt, Open settings,
   and a Refresh that also runs when the window regains focus; Voice dictates on this computer with one selected
-  speech model from five, each downloaded (pinned and checksummed) or removed on its row: Whisper Base (existing
+  speech model from five, each downloaded (pinned and checksummed; a dropped, cancelled or quit download
+  continues where it stopped, and the disk is checked first) or removed on its row, with the same progress and Cancel in
+  the composer when dictation has no model yet: Whisper Base (existing
   users keep it), Small and Large v3 Turbo on whisper.cpp, and Parakeet TDT v2 (English) and v3 (25 European
   languages) on ONNX Runtime (not on Intel Macs, which have no ONNX Runtime build), a row saying when it can't hear the dictation language; plus a microphone picker with a
-  Test level meter (a missing device falls back to the system default with a notice), Stop after silence (Never to 2
+  Test level meter (a missing device falls back to the system default with a notice; unplugging it keeps what was said), Stop after silence (Never to 2
   minutes, 1 minute by default), and Advanced: Use GPU for Whisper and Keep model loaded (5, 15, 60 minutes or
   Always);
   confirmations, hold ⌘Q to quit, keep this Mac awake while agents are working (off by default; `caffeinate -i` while
@@ -528,8 +548,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   rail footer's Activity monitor menu, which shows a dot while it holds, spec `desktop/0054`); Threads holds new thread defaults (agent,
   model, effort, access, project), snooze options, the fallback chain (an ordered list of accounts a thread moves
   along at a usage limit, each at its default or a picked model; a new thread whose account is out of usage starts on
-  the first one with room), sub-threads (how many run at once, how deep they nest, other providers), usage limit resume
-  and auto-settle (days, keep unread threads); Usage shows each account's limits as remaining or used; a Projects
+  the first one with room), usage limit resume and auto-settle (days, keep unread threads); Orchestration holds the
+  sub-thread options; Usage shows each account's limits as remaining or used; a Projects
   page per project (short name, colour, icon, pin, archive, defaults, scripts, terminal history, memory, remove).
   Searching "formatters" offers a link to the Plugins page, where formatters now live.
 - **Notifications** (spec `desktop/0049`): Settings → Notifications switches system notifications per event (thread
@@ -703,8 +723,16 @@ Chromium runtimes. One Tauri app cuts that memory.
   none; the folder is named after the branch's last part). Cleanup: delete a worktree when its thread is deleted
   (unless another thread uses it; on); delete worktrees whose branch is merged into the default branch, locally or on
   `origin` (a branch that never moved is not counted as merged; on); delete worktrees whose threads have been
-  inactive for N days (default 30; off). Deleting a worktree deletes its threads' turn snapshots. The last two run at launch, hourly and when switched on, skip running threads, and
-  never delete a worktree with uncommitted changes (checked right before) or a branch.
+  inactive for N days (default 30; off). Deleting a worktree deletes its threads' turn snapshots. When every
+  thread in a worktree is settled, Mood Code asks (default), removes it, or keeps it; removing keeps the branch and
+  skips uncommitted or unpushed work. The section lists every worktree with its threads and state, and Remove all
+  settled takes the clean ones. Threads that share a worktree count as one: it is not removed while any of them runs,
+  and a rewind is refused while another one runs there. The last two run at launch, hourly and when switched on, skip running threads, and
+  never delete a worktree with uncommitted changes (checked right before) or a branch. No automatic or bulk removal
+  takes a worktree with ignored files that would be lost: any ignored file without an identical copy in the project
+  folder, apart from generated folders (`node_modules`, `target`, `dist` and the like), `.DS_Store`, `*.log` and
+  `*.tsbuildinfo`. The list, the delete and the merge dialog say how many. A message sent to a thread while its
+  worktree is being removed waits, then runs where the thread works by then.
 
 - **Saved prompts removed** (spec `desktop/0059`, superseding `desktop/0052`): there is no Saved prompts section, `/`
   entry, palette command, terminal tab item or Save as prompt. On the first launch after the update, anyone who had

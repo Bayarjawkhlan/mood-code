@@ -56,7 +56,7 @@ whoami = "2.1.3"
 trash = "5.4.0"
 memchr = "2.8.4"
 tauri-plugin-clipboard-manager = "2.5.0"
-sysinfo = { version = "0.40.5", default-features = false, features = ["system"] }
+sysinfo = { version = "0.40.5", default-features = false, features = ["disk", "system"] }
 lzma-rust2 = { version = "0.15.8", default-features = false, features = ["std", "xz"] }
 toml_edit = "0.25.21"
 md-5 = "0.11.0"

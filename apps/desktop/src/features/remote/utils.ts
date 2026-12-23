@@ -324,6 +324,20 @@ const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>, fo
           : `Hand-off to ${target} sends on its own in a moment.`
       return { kind: 'notice', id: item.id, text, tone: 'info' }
     }
+    case 'threadQuestion': {
+      const { title, question, answer } = item
+      const text = `${title} asks: ${question}${answer ? `\nAnswer: ${answer.text}` : ''}`
+      return { kind: 'notice', id: item.id, text: clipBytes(text, MESSAGE_TEXT_MAX_BYTES).text, tone: 'info' }
+    }
+    case 'threadHandoff': {
+      const { title, status } = item
+      const text = {
+        asking: `Hand-off to ${title} waits for your answer on the desktop.`,
+        sent: `Handed off to ${title}.`,
+        declined: `Hand-off to ${title} was declined.`
+      }[status]
+      return { kind: 'notice', id: item.id, text, tone: 'info' }
+    }
     case 'threadResult': {
       const { text, truncated } = clipBytes(item.text, MESSAGE_TEXT_MAX_BYTES)
       return { kind: 'assistant', id: item.id, text, ...(truncated && { textTruncated: true }) }
@@ -859,7 +873,12 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       }
       const worktreeBase = command.worktreeBase ?? null
       if (worktreeBase !== null && !project) return failure('badRequest', 'A worktree needs a project.')
-      const thread = startThread(project?.id ?? null, choice, submission, worktreeBase)
+      const thread = startThread(
+        project?.id ?? null,
+        choice,
+        submission,
+        worktreeBase === null ? { kind: 'checkout' } : { kind: 'worktree', base: worktreeBase }
+      )
       return ok({ type: 'startThread', threadId: thread.id })
     }
     case 'interrupt': {

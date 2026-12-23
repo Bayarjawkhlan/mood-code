@@ -186,11 +186,16 @@ export const deleteBot = async (bot: Bot) => {
   }
   for (const trigger of bot.triggers) useBots.getState().dropRuns(trigger.id)
   const { threads, changeThread } = useWorkspace.getState()
-  for (const thread of threads) {
-    if (thread.bot?.botId !== bot.id) continue
-    if (thread.bot.role === 'chat') deleteThread(thread.id)
-    else changeThread(thread.id, ({ bot: _gone, ...rest }) => rest)
+  const mine = threads.filter((thread) => thread.bot?.botId === bot.id)
+  const chats = new Set(mine.flatMap((thread) => (thread.bot?.role === 'chat' ? [thread.id] : [])))
+  // Workers first: deleting a chat stops the sub-threads it still has.
+  for (const thread of mine) {
+    if (chats.has(thread.id)) continue
+    changeThread(thread.id, ({ bot: _gone, parent, ...rest }) =>
+      parent && !chats.has(parent.threadId) ? { ...rest, parent } : rest
+    )
   }
+  for (const id of chats) deleteThread(id)
   useBots.getState().setBots(useBots.getState().bots.filter((item) => item.id !== bot.id))
   useTabs.getState().closeBot(bot.id)
   if (botPath(window.location.pathname) === bot.id) showPage('workspace')

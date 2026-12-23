@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { searchText, translate } from '@/lib/i18n'
-import { CATEGORY_LABELS, COMMAND_CATEGORIES, MODIFIERS, NAMED_KEYS, OLD_DEFAULTS } from './constants'
+import { CATEGORY_LABELS, COMMAND_CATEGORIES, MODIFIERS, NAMED_KEYS, OLD_DEFAULTS, THREAD_SELECTOR } from './constants'
 import type {
   Command,
   CommandCategory,
@@ -98,12 +98,14 @@ const FOCUS_SELECTORS: ReadonlyArray<[FocusContext, string]> = [
   // A tree row, not the tree: the inline name fields inside it keep their own keys.
   ['files', '[data-shortcut-context="files"] [role="treeitem"]'],
   ['composer', '[data-composer-input]'],
-  ['thread', '[data-shortcut-context="thread"]']
+  ['thread', THREAD_SELECTOR]
 ]
 
-// With nothing focused (a click on plain text leaves focus on <body>) the focused split still counts as the thread.
+// With nothing focused (a click on plain text leaves focus on <body>) the focused split still counts as the thread,
+// where there is one: a page without threads keeps keys such as ⌘F for itself.
 export const focusChain = (target: EventTarget | null): Array<FocusContext> => {
-  if (!(target instanceof Element) || target === document.body) return ['thread']
+  if (!(target instanceof Element) || target === document.body)
+    return document.querySelector(THREAD_SELECTOR) ? ['thread'] : []
   const chain = FOCUS_SELECTORS.filter(([, selector]) => target.closest(selector)).map(([context]) => context)
   return chain.includes('composer') && !chain.includes('thread') ? [...chain, 'thread'] : chain
 }

@@ -368,9 +368,16 @@ Chromium runtimes. One Tauri app cuts that memory.
   follows them when they only moved, otherwise it is marked outdated and kept. Notes on removed lines need the side by
   side layout.
 - **Thread chat navigation**: with two or more prompts, a slim rail of marks on the chat's left edge, one per
-  prompt; hovering shows the prompt and the turn's last reply, clicking scrolls to the prompt and flashes it, and the
-  marks of the turns in view are lit with the current one emphasised. ⌥⌘↑ and ⌥⌘↓ scroll to the prompt before or
-  after the one at the top of the chat. Subagents started together fold into one card
+  prompt; hovering shows the prompt with the turn's last reply and the two prompts before and after it, with how many
+  more there are above and below; clicking any of them scrolls to it and flashes it, and the marks of the turns in view
+  are lit with the current one emphasised. ⌥⌘↑ and ⌥⌘↓ scroll to the prompt before or after the one at the top of the
+  chat. A magnifier above the marks, or ⌥⌘F (**Go to my messages**), lists all your messages with a filter; messages an
+  automation, a bot or another thread sent carry their sender's mark, and **Only mine** leaves them out. ⌘F in a thread,
+  its composer or a sub-thread (**Find in thread**) searches everything in it: messages, replies, thoughts, tool calls
+  with their output and edits, questions and file names, each match with its place. ↑ and ↓ move, Enter goes there, ⌘Enter
+  or a click goes there and closes, Escape clears the text and then closes. Going to a match opens what is folded, shows
+  a call the tool calls setting hides, and marks the words. In the editor ⌘F stays the editor's find, and Edit → Find
+  follows the focus. Subagents started together fold into one card
   ("3 subagents", "2 working · 1 done", elapsed time, a status dot per avatar). A lone running subagent opens by
   itself; a card of two or more stays closed until clicked, so long batches don't push the chat away. Each entry shows
   its live activity and opens its sub-thread (spec `desktop/ui/0008`).

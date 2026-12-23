@@ -79,7 +79,7 @@ export const RunCard = ({ scheduleId, run, isAlone, onClose }: RunCardProps) => 
         )}
       </header>
       <RunRecord run={run} />
-      <div className='min-h-0 flex-1'>
+      <div data-shortcut-context={threadExists ? 'thread' : undefined} className='min-h-0 flex-1'>
         {threadExists ? (
           <ThreadChat key={threadId} threadId={threadId} autoFocus={false} layout='card' />
         ) : (

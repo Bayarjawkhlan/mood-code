@@ -36,9 +36,9 @@ const CommandStatus = ({ item }: { item: ToolItem }) => {
   )
 }
 
-type ToolCallContentProps = { item: ToolItem; call: ToolCallInfo }
+type ToolCallContentProps = { item: ToolItem; call: ToolCallInfo; isWhole: boolean }
 
-export const ToolCallContent = ({ item, call }: ToolCallContentProps) => {
+export const ToolCallContent = ({ item, call, isWhole }: ToolCallContentProps) => {
   const output = item.output ?? ''
   const empty = item.output === null ? <Trans>Still running…</Trans> : <Trans>(no output)</Trans>
   const body = (() => {
@@ -76,7 +76,7 @@ export const ToolCallContent = ({ item, call }: ToolCallContentProps) => {
       case 'search':
         return (
           <Output isError={item.isError}>
-            {output ? <OutputPaths output={output} maxLines={MAX_PATH_LINES} /> : empty}
+            {output ? <OutputPaths output={output} maxLines={isWhole ? Infinity : MAX_PATH_LINES} /> : empty}
           </Output>
         )
       case 'web':
@@ -86,5 +86,9 @@ export const ToolCallContent = ({ item, call }: ToolCallContentProps) => {
         return <Output isError={item.isError}>{output ? prettyJson(output) : empty}</Output>
     }
   })()
-  return <div className='mt-1 mb-1.5 ml-16 flex flex-col gap-1.5'>{body}</div>
+  return (
+    <div data-find-part='output' className='mt-1 mb-1.5 ml-16 flex flex-col gap-1.5'>
+      {body}
+    </div>
+  )
 }

@@ -1,6 +1,6 @@
 import { plural } from '@lingui/core/macro'
 import { useLingui } from '@lingui/react/macro'
-import { memo, useState } from 'react'
+import { memo } from 'react'
 import { Link } from '@tanstack/react-router'
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
 import type { SubThread, SubThreadStatus } from '@/features/workspace/types'
@@ -10,6 +10,7 @@ import type { AgentKind } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { ChevronDownIcon, ChevronRightIcon } from 'lucide-react'
 import { SUB_THREAD_STATUS_LABELS } from '../constants'
+import { useRevealAt, useRevealable } from '../reveal'
 import { subagentActivity, subagentElapsed, subagentGroupElapsed, subagentSummary, useNow } from '../utils'
 import { AgentLogo } from './agent-logo'
 
@@ -66,6 +67,7 @@ const SubagentEntry = ({ threadId, agent, subThread, now, isChildThread }: Subag
   const detail = isRunning ? (subagentActivity(subThread) ?? t`Starting…`) : subThread.title
   return (
     <Link
+      data-find-id={subThread.id}
       {...(isChildThread
         ? { to: '/threads/$threadId', params: { threadId: subThread.id } }
         : { to: '/threads/$threadId/$subThreadId', params: { threadId, subThreadId: subThread.id } })}
@@ -111,8 +113,9 @@ const sameMembers = (previous: SubagentGroupProps, next: SubagentGroupProps) =>
 
 export const SubagentGroup = memo(({ threadId, agent, subThreads, agentOf }: SubagentGroupProps) => {
   const { t } = useLingui()
+  const revealAt = useRevealAt(subThreads.map((sub) => sub.id))
 
-  const [toggled, setToggled] = useState<boolean | null>(null)
+  const [toggled, setToggled] = useRevealable<boolean | null>(null, true, revealAt)
 
   const isRunning = subThreads.some((sub) => sub.status === 'running')
   const now = useNow(isRunning)

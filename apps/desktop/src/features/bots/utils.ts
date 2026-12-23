@@ -34,6 +34,7 @@ import { BOTS_FOLDER, BOT_SOURCES, GITHUB_EVENTS } from './constants'
 import { lastWords } from './rail'
 import { dropTriggerRuns } from './requests'
 import { useBots } from './store'
+import { isNewKey } from './trigger-form'
 import type { BotSection, BotSource, Suggestion } from './types'
 import { botThreadIds, isTriggerLive, mentionText, needsYouCount } from './views'
 
@@ -41,7 +42,7 @@ type Navigate = ReturnType<typeof useNavigate>
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-const loadBots = () =>
+export const loadBots = () =>
   ipc
     .botsList()
     .then((bots) => {
@@ -175,6 +176,20 @@ export const useBotNeedsYou = (botId: string) => {
       ).length
   )
   return needsYouCount(ids === '' ? [] : ids.split('\n'), approvals, questions) + proposed + waiting
+}
+
+// Only a bot's helpers are called workers; other threads have sub-threads.
+export const useIsWorker = (threadId: string) =>
+  useWorkspace((state) => state.threads.find((thread) => thread.id === threadId)?.bot?.role === 'worker')
+
+// An edit of a trigger that is gone cannot be opened any more, so it does not count.
+export const useUnsavedSections = (bot: Bot): Array<BotSection> => {
+  const files = useBots((state) => state.fileDrafts[bot.id])
+  const triggers = useBots((state) => state.triggerDrafts[bot.id])
+  const hasTrigger = Object.keys(triggers ?? {}).some(
+    (key) => isNewKey(key) || bot.triggers.some((trigger) => trigger.id === key)
+  )
+  return [...(files ? (['soul'] as const) : []), ...(hasTrigger ? (['triggers'] as const) : [])]
 }
 
 export const useBotWorking = (botId: string) =>
@@ -318,6 +333,7 @@ export const deleteTrigger = async (botId: string, triggerId: string) => {
         )
     )
   dropTriggerRuns(triggerId)
+  useBots.getState().setTriggerDraft(botId, triggerId, null)
   return true
 }
 

@@ -76,7 +76,7 @@ export const PromptLine = memo(({ item, skillNames }: PromptLineProps) => {
   const body = <PromptView text={shown ?? item.text} images={item.images} names={skillNames} />
   const sender = item.from?.title ?? ''
   const folded = item.wake ? (
-    <Trans>Sub-thread results sent to the agent</Trans>
+    <Trans>Results sent to the agent</Trans>
   ) : item.handoff ? (
     <Trans>Hand-off sent to the new agent</Trans>
   ) : item.from?.kind === 'handoff' ? (

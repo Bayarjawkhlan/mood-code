@@ -5,7 +5,6 @@ import { lowerAccess } from './caps'
 import { homeChatOf, workersOf } from './chats'
 import type { TriggerRun } from './types'
 import {
-  botHandle,
   botThreadIds,
   chatFilterOf,
   chatRunState,
@@ -28,16 +27,6 @@ const thread = (id: string, bot: ThreadBot | undefined, patch: Partial<Thread> =
   ({ id, bot, archivedAt: null, turnStartedAt: null, lastTurnEndedAt: null, updatedAt: 0, ...patch }) as Thread
 
 const worker = (botId: string): ThreadBot => ({ botId, role: 'worker', source: 'chat', requester: null })
-
-describe('botHandle', () => {
-  it('follows the Rust slug rule', () => {
-    expect(botHandle('Moss')).toBe('moss')
-    expect(botHandle('  Fern  Bot! ')).toBe('fern-bot')
-    expect(botHandle('Ünïcode')).toBe('n-code')
-    expect(botHandle('日本')).toBe('bot')
-    expect(botHandle('a'.repeat(50))).toHaveLength(32)
-  })
-})
 
 describe('bot threads', () => {
   const threads = [

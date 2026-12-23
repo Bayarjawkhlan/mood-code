@@ -10,6 +10,7 @@ import type { AgentKind, Bot, BotContents, BotPackage, BotSettings, FoundPackage
 import { ensureBotChat } from './chat-threads'
 import { FACE_PICTURE_PX, PACKAGE_EXTENSION } from './constants'
 import { faceOf } from './faces'
+import { botHandle } from './handles'
 import { kickoffText } from './soul'
 import { useBots } from './store'
 import { createBot, saveBot } from './utils'
@@ -31,7 +32,7 @@ export const createAndGreet = async (settings: BotSettings, contents: BotContent
   return bot
 }
 
-const settingsOf = (bot: Bot): BotSettings => ({
+const settingsOf = (bot: Bot): Omit<BotSettings, 'handle'> => ({
   name: bot.name,
   instanceId: bot.instanceId,
   model: bot.model,
@@ -48,10 +49,13 @@ const settingsOf = (bot: Bot): BotSettings => ({
 let saving: Promise<unknown> = Promise.resolve()
 
 // Rust takes all settings at once, so two quick changes go one after the other or the first would be lost.
-export const changeBot = (botId: string, patch: Partial<BotSettings>) => {
+export const changeBot = (botId: string, patch: Partial<Omit<BotSettings, 'handle'>>) => {
   const next = saving.then(() => {
     const bot = useBots.getState().bots.find((item) => item.id === botId)
-    return bot ? saveBot(botId, { ...settingsOf(bot), ...patch }) : null
+    if (!bot) return null
+    const settings = { ...settingsOf(bot), ...patch }
+    // Rust takes the handle only together with a new name.
+    return saveBot(botId, { ...settings, handle: botHandle(settings.name) })
   })
   saving = next
   return next

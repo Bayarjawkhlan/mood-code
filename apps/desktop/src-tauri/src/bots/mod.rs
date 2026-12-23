@@ -47,6 +47,7 @@ pub struct BotEntry {
     #[serde(flatten)]
     bot: Bot,
     folder: String,
+    folder_gone: bool,
     purpose: Option<String>,
 }
 
@@ -65,6 +66,7 @@ fn entry(store: &BotStore, bot: Bot) -> BotEntry {
         .and_then(|text| store::purpose(&text));
     BotEntry {
         bot,
+        folder_gone: !folder.is_dir(),
         folder: folder.to_string_lossy().into_owned(),
         purpose,
     }
@@ -243,9 +245,23 @@ pub async fn bots_files(
     app: AppHandle,
     memory: State<'_, Memory>,
     id: String,
-) -> AppResult<Vec<BotFile>> {
+) -> AppResult<Option<Vec<BotFile>>> {
     let store = open_store(&app, &memory)?;
     blocking(move || store.files(&id)).await
+}
+
+#[tauri::command]
+pub async fn bots_folder_restore(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    bots: State<'_, Bots>,
+    id: String,
+    from: Option<PathBuf>,
+) -> AppResult<()> {
+    change(&app, &memory, &bots, move |store| {
+        store.restore_folder(&id, from.as_deref()).map(|_| ())
+    })
+    .await
 }
 
 #[tauri::command]

@@ -69,20 +69,19 @@ export const SubThreadDock = ({ threadId }: SubThreadDockProps) => {
   const counts = dockCounts(rows)
   const isOpen = toggled ?? counts[0]?.group === 'needsAnswer'
   const parent = threads.find((thread) => thread.id === threadId)
+  const isBot = parent?.bot !== undefined
   const summary = counts.map(({ group, count }) => countLabel(group, count)).join(', ')
   return (
     <Collapsible open={isOpen} onOpenChange={setToggled} className='mb-2 rounded border border-line text-[13px]'>
       <CollapsibleTrigger
-        aria-label={t`Sub-threads: ${summary}`}
+        aria-label={isBot ? t`Workers: ${summary}` : t`Sub-threads: ${summary}`}
         className='flex h-8 w-full min-w-0 items-center gap-2 rounded px-2.5 text-left focus-ring hover:bg-raise/60'
       >
         <ChevronRightIcon
           aria-hidden
           className={cn('size-3.5 shrink-0 text-muted-foreground transition-transform', isOpen && 'rotate-90')}
         />
-        <span className='shrink-0 label'>
-          <Trans>Sub-threads</Trans>
-        </span>
+        <span className='shrink-0 label'>{isBot ? <Trans>Workers</Trans> : <Trans>Sub-threads</Trans>}</span>
         <span className='flex min-w-0 flex-1 items-center gap-3 overflow-hidden'>
           {counts.map(({ group, count }) => (
             <span

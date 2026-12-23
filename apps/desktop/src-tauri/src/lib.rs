@@ -185,6 +185,7 @@ pub fn run() {
             git::git_unstage,
             git::git_discard,
             git::git_file_versions,
+            git::git_generated_files,
             git::git_commit,
             git::git_push,
             git::git_generate_commit_message,

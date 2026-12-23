@@ -887,6 +887,7 @@ mod tests {
             ultracode: false,
             access: Access::Supervised,
             extra_dirs: Vec::new(),
+            leave_out_credits: false,
         };
         let params = turn_params(
             "t1",

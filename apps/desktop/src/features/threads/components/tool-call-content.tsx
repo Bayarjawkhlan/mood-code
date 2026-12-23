@@ -2,8 +2,10 @@ import { Trans } from '@lingui/react/macro'
 import type { ReactNode } from 'react'
 import { exitCodeOf, prettyJson } from '@mood-code/protocol/tools'
 import type { ToolCallInfo } from '@mood-code/protocol/tools'
+import { DiffFold } from '@/features/editor/components/diff-fold'
 import { InlineDiff } from '@/features/editor/components/inline-diff'
 import { OutputPaths } from '@/features/response-links/components/path-link'
+import { usePathScope } from '@/features/response-links/utils'
 import type { ToolItem } from '@/features/workspace/types'
 import { cn } from '@/lib/utils'
 
@@ -36,9 +38,16 @@ const CommandStatus = ({ item }: { item: ToolItem }) => {
   )
 }
 
+const lineCount = (text: string | null) => text?.split('\n').length ?? 0
+
+const editedLines = ({ oldText, newText }: { oldText: string | null; newText: string | null }) =>
+  Math.max(lineCount(oldText), lineCount(newText))
+
 type ToolCallContentProps = { item: ToolItem; call: ToolCallInfo }
 
 export const ToolCallContent = ({ item, call }: ToolCallContentProps) => {
+  const scope = usePathScope()
+
   const output = item.output ?? ''
   const empty = item.output === null ? <Trans>Still running…</Trans> : <Trans>(no output)</Trans>
   const body = (() => {
@@ -58,7 +67,9 @@ export const ToolCallContent = ({ item, call }: ToolCallContentProps) => {
           <>
             {edits.map((edit, index) => (
               <div key={index} className='overflow-hidden rounded border border-line'>
-                <InlineDiff path={edit.path} original={edit.oldText ?? ''} modified={edit.newText ?? ''} />
+                <DiffFold root={scope?.root ?? null} path={edit.path} lines={editedLines(edit)}>
+                  <InlineDiff path={edit.path} original={edit.oldText ?? ''} modified={edit.newText ?? ''} />
+                </DiffFold>
               </div>
             ))}
             {item.isError ? <Output isError>{output}</Output> : null}

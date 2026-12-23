@@ -186,6 +186,9 @@ pub struct SessionOptions {
     // Folders outside the working folder the agent may read: Claude `--add-dir`, Codex writable roots.
     #[serde(default)]
     pub extra_dirs: Vec<String>,
+    // Commits and pull requests the agent makes leave out the line that credits it, where the CLI has a setting for it.
+    #[serde(default)]
+    pub leave_out_credits: bool,
 }
 
 #[derive(Deserialize, Clone, Debug)]

@@ -7,11 +7,13 @@ import type { SnoozePreset } from '@/features/workspace/types'
 import type { Access, AgentKind, CustomFormatter, FormatterTool, ScmProvider } from '@/lib/ipc'
 import type { LucideIcon } from 'lucide-react'
 import type {
+  AGENT_CREDITS_OPTIONS,
   CHAT_WIDTH_OPTIONS,
   COMMIT_AGENT_OPTIONS,
   CONTRAST_OPTIONS,
   DIFF_COLOR_OPTIONS,
   DIFF_CONTEXT_OPTIONS,
+  DIFF_FILES_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
   ENTER_WHILE_WORKING_OPTIONS,
   FAST_SCROLL_SPEED_OPTIONS,
@@ -19,6 +21,7 @@ import type {
   IDE_SIDEBAR_SIDE_OPTIONS,
   KEEP_LOADED_OPTIONS,
   LANGUAGE_OPTIONS,
+  MERGE_WITH_OPTIONS,
   MOTION_OPTIONS,
   OPEN_THREAD_OPTIONS,
   OPTION_AS_ALT_OPTIONS,
@@ -72,6 +75,12 @@ export type IdeSidebarSide = (typeof IDE_SIDEBAR_SIDE_OPTIONS)[number]['id']
 
 type HtmlPagesMode = (typeof HTML_PAGE_OPTIONS)[number]['id']
 export type ToolCallsMode = (typeof TOOL_CALL_OPTIONS)[number]['id']
+
+export type DiffFilesStart = (typeof DIFF_FILES_OPTIONS)[number]['id']
+
+export type MergeWith = (typeof MERGE_WITH_OPTIONS)[number]['id']
+
+type AgentCredits = (typeof AGENT_CREDITS_OPTIONS)[number]['id']
 
 type DiffLayout = (typeof DIFF_LAYOUT_OPTIONS)[number]['id']
 
@@ -169,6 +178,7 @@ export type Settings = {
   disabledFormatters: Array<FormatterTool>
   useProjectFormatter: boolean
   diffLayout: DiffLayout
+  diffFilesStart: DiffFilesStart
   diffHideWhitespace: boolean
   diffWordWrap: boolean
   diffLineNumbers: boolean
@@ -190,6 +200,8 @@ export type Settings = {
   autoSettle: boolean
   autoSettleDays: number
   autoSettleKeepUnread: boolean
+  autoSettleKeepOpenPr: boolean
+  settleMerged: boolean
   settleScheduleRuns: boolean
   // Sub-threads one thread runs at once; more wait for a slot.
   subThreadsMax: number
@@ -218,6 +230,10 @@ export type Settings = {
   prUseTemplate: boolean
   prFillWithAgent: boolean
   prOpenInBrowser: boolean
+  mergeWith: MergeWith
+  // The method of the last merge, for `mergeWith` 'last'; empty before the first.
+  lastMergeMethod: string
+  agentCredits: AgentCredits
   keepMainUpToDate: boolean
   // An absolute folder; empty is `<data dir>/worktrees`.
   worktreeLocation: string

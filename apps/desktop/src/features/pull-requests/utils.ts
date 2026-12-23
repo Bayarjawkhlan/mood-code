@@ -3,6 +3,7 @@ import { useEffect } from 'react'
 import { toast } from 'sonner'
 import { useSettings } from '@/features/settings/store'
 import { showPage } from '@/features/shell/utils'
+import { wasJustMerged } from '@/features/threads/settle'
 import { useWorkspace } from '@/features/workspace/store'
 import type { LinkedPullRequest, Project, Thread } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
@@ -73,23 +74,33 @@ const changeLinks = (
     })
   }))
 
+let mergedListener: ((threadIds: ReadonlyArray<string>) => void) | null = null
+
+export const onPullRequestsMerged = (listener: (threadIds: ReadonlyArray<string>) => void) => {
+  mergedListener = listener
+  return () => {
+    if (mergedListener === listener) mergedListener = null
+  }
+}
+
 const applyBriefs = (briefs: ReadonlyArray<PrBrief>) => {
   if (briefs.length === 0) return
+  const merged: Array<string> = []
   useWorkspace.setState((state) => ({
     threads: state.threads.map((thread) => {
       const links = thread.pullRequests
       if (!links?.some((link) => briefs.some((brief) => samePullRequest(link, brief)))) return thread
-      return {
-        ...thread,
-        pullRequests: links.map((link) => {
-          const brief = briefs.find((candidate) => samePullRequest(link, candidate))
-          return brief
-            ? { ...link, title: brief.title, state: brief.state, author: brief.author, createdAt: brief.createdAt }
-            : link
-        })
-      }
+      const pullRequests = links.map((link) => {
+        const brief = briefs.find((candidate) => samePullRequest(link, candidate))
+        return brief
+          ? { ...link, title: brief.title, state: brief.state, author: brief.author, createdAt: brief.createdAt }
+          : link
+      })
+      if (wasJustMerged(links, pullRequests)) merged.push(thread.id)
+      return { ...thread, pullRequests }
     })
   }))
+  if (merged.length > 0) mergedListener?.(merged)
 }
 
 // `itemId` is the chat item the text came from, null for a sub-thread's.
@@ -185,6 +196,7 @@ export const runPrAction = async (pr: PrRef, action: PrAction, root: string | nu
   try {
     await ipc.prAction(pr.repo, pr.number, action, root)
     toast.success(text.done, { id })
+    if (action.type === 'merge') void ipc.prStates([{ repo: pr.repo, number: pr.number }]).then(applyBriefs, () => null)
     return true
   } catch (error) {
     const { number } = pr

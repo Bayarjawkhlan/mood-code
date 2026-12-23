@@ -4,14 +4,15 @@ import { DEFAULT_SETTINGS } from './store'
 import type { Settings, SettingsField, SettingsRowDef, SettingsSection } from './types'
 import { getSection, rowsOf } from './utils'
 
-// Accounts, themes, formatters the user wrote and the update notice: not settings that have a default to go back to.
+// Accounts, themes, formatters the user wrote and things the app remembers: not settings that have a default to go back to.
 export const NOT_SETTINGS: ReadonlyArray<SettingsField> = [
   'defaultInstance',
   'commitInstance',
   'userThemes',
   'pluginThemes',
   'customFormatters',
-  'skippedUpdateVersion'
+  'skippedUpdateVersion',
+  'lastMergeMethod'
 ]
 
 // Fields one control writes together: a changed account marks the agent's row.

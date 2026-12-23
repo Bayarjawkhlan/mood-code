@@ -21,6 +21,7 @@ import type { Access, AgentKind, FontFamily, ProviderInstance } from '@/lib/ipc'
 import { parseList } from '@/lib/parse'
 import {
   ACCESS_OPTIONS,
+  AGENT_CREDITS_OPTIONS,
   AUTO_SETTLE_DAYS,
   CHAT_WIDTH_OPTIONS,
   CONTRAST_OPTIONS,
@@ -28,6 +29,7 @@ import {
   DEFAULT_INTERFACE_FONT,
   DIFF_COLOR_OPTIONS,
   DIFF_CONTEXT_OPTIONS,
+  DIFF_FILES_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
   ENTER_WHILE_WORKING_OPTIONS,
   FAST_SCROLL_SPEED_OPTIONS,
@@ -38,6 +40,7 @@ import {
   LANGUAGE_OPTIONS,
   LEGACY_ACCESS,
   LEGACY_DEFAULT_FONTS,
+  MERGE_WITH_OPTIONS,
   MOTION_OPTIONS,
   OPEN_THREAD_OPTIONS,
   OPTION_AS_ALT_OPTIONS,
@@ -322,6 +325,9 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
       DEFAULT_SETTINGS.enterWhileWorking
     ),
     openThreadAt: optionOr(stored.openThreadAt, OPEN_THREAD_OPTIONS, DEFAULT_SETTINGS.openThreadAt),
+    diffFilesStart: optionOr(stored.diffFilesStart, DIFF_FILES_OPTIONS, DEFAULT_SETTINGS.diffFilesStart),
+    mergeWith: optionOr(stored.mergeWith, MERGE_WITH_OPTIONS, DEFAULT_SETTINGS.mergeWith),
+    agentCredits: optionOr(stored.agentCredits, AGENT_CREDITS_OPTIONS, DEFAULT_SETTINGS.agentCredits),
     projectOrder: optionOr(stored.projectOrder, PROJECT_ORDER_OPTIONS, DEFAULT_SETTINGS.projectOrder),
     threadOrder: optionOr(stored.threadOrder, THREAD_ORDER_OPTIONS, DEFAULT_SETTINGS.threadOrder)
   } satisfies Partial<Settings>

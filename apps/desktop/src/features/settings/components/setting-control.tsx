@@ -16,11 +16,13 @@ import { useTranslate } from '@/lib/i18n'
 import type { Label } from '@/lib/i18n'
 import {
   ACCESS_OPTIONS,
+  AGENT_CREDITS_OPTIONS,
   AUTO_SETTLE_DAYS,
   CHAT_WIDTH_OPTIONS,
   CONTRAST_OPTIONS,
   DIFF_COLOR_OPTIONS,
   DIFF_CONTEXT_OPTIONS,
+  DIFF_FILES_OPTIONS,
   DIFF_LAYOUT_OPTIONS,
   ENTER_WHILE_WORKING_OPTIONS,
   FAST_SCROLL_SPEED_OPTIONS,
@@ -30,6 +32,7 @@ import {
   INTERFACE_FONT_SIZES,
   KEEP_LOADED_OPTIONS,
   LANGUAGE_OPTIONS,
+  MERGE_WITH_OPTIONS,
   MOTION_OPTIONS,
   OPEN_THREAD_OPTIONS,
   OPTION_AS_ALT_OPTIONS,
@@ -138,6 +141,12 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <OptionSelect field={field} options={HTML_PAGE_OPTIONS} id={id} describedBy={describedBy} />
     case 'diffLayout':
       return <OptionSelect field={field} options={DIFF_LAYOUT_OPTIONS} id={id} describedBy={describedBy} />
+    case 'diffFilesStart':
+      return <OptionSelect field={field} options={DIFF_FILES_OPTIONS} id={id} describedBy={describedBy} />
+    case 'mergeWith':
+      return <OptionSelect field={field} options={MERGE_WITH_OPTIONS} id={id} describedBy={describedBy} />
+    case 'agentCredits':
+      return <OptionSelect field={field} options={AGENT_CREDITS_OPTIONS} id={id} describedBy={describedBy} />
     case 'diffContext':
       return <OptionSelect field={field} options={DIFF_CONTEXT_OPTIONS} id={id} describedBy={describedBy} />
     case 'usageDisplay':
@@ -200,6 +209,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'pluginThemes':
     case 'hiddenTabs':
     case 'skippedUpdateVersion':
+    case 'lastMergeMethod':
       return null
     case 'autoSettleDays':
       return (
@@ -312,6 +322,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'resumeAfterLimit':
     case 'snoozeUntilLimitReset':
     case 'autoSettleKeepUnread':
+    case 'autoSettleKeepOpenPr':
+    case 'settleMerged':
     case 'usageModelWindows':
     case 'simulatorsInTopBar':
     case 'simulatorColdBoot':
@@ -437,6 +449,9 @@ type OptionFieldName =
   | 'toolCalls'
   | 'htmlPages'
   | 'diffLayout'
+  | 'diffFilesStart'
+  | 'mergeWith'
+  | 'agentCredits'
   | 'diffContext'
   | 'usageDisplay'
   | 'terminalOptionAsAlt'

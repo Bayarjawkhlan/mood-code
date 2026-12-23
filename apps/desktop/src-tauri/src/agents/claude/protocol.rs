@@ -127,6 +127,10 @@ pub fn launch_args(start: &Start, options: &SessionOptions, guard: &Guard) -> Ve
     if options.fast {
         settings["fastMode"] = json!(true);
     }
+    if options.leave_out_credits {
+        // Claude Code 2.1.357 also takes `false` here, but older versions reject it.
+        settings["attribution"] = json!({ "commit": "", "pr": "", "sessionUrl": false });
+    }
     // Claude Code runs commands it knows to be read-only without asking, unless a rule says to ask.
     match guard {
         Guard::Open => {}
@@ -364,6 +368,7 @@ mod tests {
             ultracode: true,
             access: Access::Supervised,
             extra_dirs: vec!["/tmp/a b".into()],
+            leave_out_credits: false,
         }
     }
 
@@ -384,6 +389,27 @@ mod tests {
         let settings: Value = serde_json::from_str(after("--settings")).unwrap();
         assert_eq!(settings["permissions"]["ask"], json!(["Bash"]));
         assert_eq!(args.iter().filter(|arg| *arg == "--settings").count(), 1);
+    }
+
+    #[test]
+    fn credits_are_left_out_only_when_asked() {
+        let settings = |leave_out_credits| {
+            let options = SessionOptions {
+                leave_out_credits,
+                ..SessionOptions::default()
+            };
+            let start = Start::New {
+                session_id: "s1".into(),
+            };
+            let args = launch_args(&start, &options, &Guard::Open);
+            let at = args.iter().position(|arg| arg == "--settings").unwrap();
+            serde_json::from_str::<Value>(&args[at + 1]).unwrap()
+        };
+        assert_eq!(settings(false).get("attribution"), None);
+        assert_eq!(
+            settings(true)["attribution"],
+            json!({ "commit": "", "pr": "", "sessionUrl": false })
+        );
     }
 
     #[test]

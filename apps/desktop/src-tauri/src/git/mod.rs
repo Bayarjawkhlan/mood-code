@@ -1,3 +1,4 @@
+mod credits;
 pub mod ignored_files;
 pub mod issues;
 pub mod pull_requests;
@@ -875,32 +876,87 @@ pub async fn git_file_versions(
     Ok(FileVersions { original, modified })
 }
 
+// Of `paths`, the ones `.gitattributes` marks `linguist-generated`.
+#[tauri::command]
+pub async fn git_generated_files(
+    root: String,
+    paths: Vec<String>,
+    probe: State<'_, GitProbe>,
+) -> AppResult<Vec<String>> {
+    probe.require().await?;
+    generated_files(&root, &paths).await
+}
+
+async fn generated_files(root: &str, paths: &[String]) -> AppResult<Vec<String>> {
+    if paths.is_empty() {
+        return Ok(Vec::new());
+    }
+    let input: String = paths.iter().map(|path| format!("{path}\0")).collect();
+    let text = run_with(
+        root,
+        &["check-attr", "-z", "--stdin", "linguist-generated"],
+        Some(&input),
+        GIT_TIMEOUT,
+    )
+    .await?;
+    let fields: Vec<&str> = text.split('\0').collect();
+    Ok(fields
+        .chunks_exact(3)
+        .filter(|field| matches!(field[2], "set" | "true"))
+        .map(|field| field[0].to_string())
+        .collect())
+}
+
 #[tauri::command]
 pub async fn git_commit(
     root: String,
     message: String,
     stage_all: bool,
     amend: bool,
+    leave_out_credits: Option<bool>,
     probe: State<'_, GitProbe>,
 ) -> AppResult<CommitResult> {
     probe.require().await?;
+    commit(
+        &root,
+        &message,
+        stage_all,
+        amend,
+        leave_out_credits.unwrap_or(false),
+    )
+    .await
+}
+
+async fn commit(
+    root: &str,
+    message: &str,
+    stage_all: bool,
+    amend: bool,
+    leave_out_credits: bool,
+) -> AppResult<CommitResult> {
+    // Amending rewrites a commit that exists already, so its credits stay.
+    let message = if leave_out_credits && !amend {
+        credits::without_agent_credits(message)
+    } else {
+        message.to_string()
+    };
     let message = message.trim();
     if message.is_empty() && !amend {
         return Err(AppError::msg("The commit message is empty"));
     }
-    if amend && !has_head(&root).await {
+    if amend && !has_head(root).await {
         return Err(AppError::msg("There is no commit to amend yet"));
     }
     if stage_all {
-        run(&root, &["add", "-A", "--", "."]).await?;
+        run(root, &["add", "-A", "--", "."]).await?;
     }
-    if !amend && succeeds(&root, &["diff", "--cached", "--quiet"]).await {
+    if !amend && succeeds(root, &["diff", "--cached", "--quiet"]).await {
         return Err(AppError::msg("Nothing to commit: no changes are staged"));
     }
     match (amend, message.is_empty()) {
         (true, true) => {
             run_with(
-                &root,
+                root,
                 &["commit", "--amend", "--no-edit"],
                 None,
                 COMMIT_TIMEOUT,
@@ -909,18 +965,16 @@ pub async fn git_commit(
         }
         (true, false) => {
             run_with(
-                &root,
+                root,
                 &["commit", "--amend", "-F", "-"],
                 Some(message),
                 COMMIT_TIMEOUT,
             )
             .await?
         }
-        (false, _) => {
-            run_with(&root, &["commit", "-F", "-"], Some(message), COMMIT_TIMEOUT).await?
-        }
+        (false, _) => run_with(root, &["commit", "-F", "-"], Some(message), COMMIT_TIMEOUT).await?,
     };
-    let head = run(&root, &["log", "-1", "--format=%h%x00%s"]).await?;
+    let head = run(root, &["log", "-1", "--format=%h%x00%s"]).await?;
     let (hash, summary) = head
         .trim_end()
         .split_once('\0')
@@ -1393,6 +1447,8 @@ pub struct PrOptions {
     use_template: bool,
     // Set when the commit message agent writes the title and description.
     describe_with: Option<PrAgent>,
+    #[serde(default)]
+    leave_out_credits: bool,
 }
 
 #[derive(Debug, PartialEq)]
@@ -1543,9 +1599,37 @@ async fn pr_text(root: &str, options: &PrOptions) -> Option<PrText> {
             Err(error) => eprintln!("Could not write the pull request text: {error}"),
         }
     }
-    let body = template?;
-    let title = optional(root, &["log", "-1", "--format=%s"]).await?;
-    Some(PrText { title, body })
+    if let Some(body) = template {
+        let title = optional(root, &["log", "-1", "--format=%s"]).await?;
+        return Some(PrText { title, body });
+    }
+    if options.leave_out_credits {
+        return only_commit_text(root).await;
+    }
+    None
+}
+
+// `gh --fill` copies the message of a branch's only commit, credits included; with more commits it lists their titles.
+async fn only_commit_text(root: &str) -> Option<PrText> {
+    let base = pr_base(root).await;
+    if base.starts_with('-') {
+        return None;
+    }
+    let range = format!("{base}..HEAD");
+    let log = run(root, &["log", "-2", "--format=%s%x00%b%x01", &range])
+        .await
+        .ok()?;
+    let mut commits = log
+        .split('\u{1}')
+        .filter(|commit| !commit.trim().is_empty());
+    let (title, body) = commits.next()?.split_once('\0')?;
+    if commits.next().is_some() {
+        return None;
+    }
+    Some(PrText {
+        title: title.trim().to_string(),
+        body: body.trim().to_string(),
+    })
 }
 
 #[tauri::command]
@@ -1556,7 +1640,12 @@ pub async fn gh_pr_create(
 ) -> AppResult<String> {
     probe.require().await?;
     let options = options.unwrap_or_default();
-    let text = pr_text(&root, &options).await;
+    let mut text = pr_text(&root, &options).await;
+    if options.leave_out_credits
+        && let Some(text) = &mut text
+    {
+        text.body = credits::without_agent_credits(&text.body);
+    }
     let mut command = gh();
     command.args(["pr", "create"]).current_dir(&root);
     if options.draft {
@@ -1886,5 +1975,83 @@ mod tests {
         let status = gh_status_of("mood-code-no-such-gh").await;
         assert!(!status.installed);
         assert!(!status.authenticated);
+    }
+
+    async fn scratch_repo(dir: &Path) -> String {
+        let root = dir.to_string_lossy().into_owned();
+        run(&root, &["init", "-b", "main"]).await.unwrap();
+        for (key, value) in [("user.name", "T"), ("user.email", "t@t.dev")] {
+            run(&root, &["config", key, value]).await.unwrap();
+        }
+        root
+    }
+
+    #[tokio::test]
+    async fn a_commit_leaves_out_agents_but_never_people_and_never_an_older_commit() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = scratch_repo(dir.path()).await;
+        let body =
+            |root: String| async move { run(&root, &["log", "-1", "--format=%B"]).await.unwrap() };
+        let ada = "Co-authored-by: Ada <ada@example.com>";
+        let claude = "Co-Authored-By: Claude <noreply@anthropic.com>";
+        let message = format!("feat: one\n\n{claude}\n{ada}");
+
+        std::fs::write(dir.path().join("a.txt"), "one\n").unwrap();
+        commit(&root, &message, true, false, false).await.unwrap();
+        assert_eq!(body(root.clone()).await.trim(), message);
+        commit(&root, "", false, true, true).await.unwrap();
+        assert_eq!(body(root.clone()).await.trim(), message);
+
+        std::fs::write(dir.path().join("a.txt"), "two\n").unwrap();
+        commit(&root, &message, true, false, true).await.unwrap();
+        assert_eq!(
+            body(root.clone()).await.trim(),
+            format!("feat: one\n\n{ada}")
+        );
+        let refused = commit(&root, claude, true, false, true).await;
+        assert!(refused.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_pull_request_takes_its_text_from_the_only_commit() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = scratch_repo(dir.path()).await;
+        let add = |name: &str, message: &str| {
+            std::fs::write(dir.path().join(name), "x\n").unwrap();
+            let (root, message) = (root.clone(), message.to_string());
+            async move { commit(&root, &message, true, false, false).await.unwrap() }
+        };
+        add("a", "init").await;
+        run(&root, &["checkout", "-b", "work"]).await.unwrap();
+        assert_eq!(only_commit_text(&root).await, None);
+        add("b", "feat: b\n\nWhy.\n\nGenerated with Codex.").await;
+        let text = only_commit_text(&root).await.unwrap();
+        assert_eq!(text.title, "feat: b");
+        assert_eq!(credits::without_agent_credits(&text.body), "Why.");
+        add("c", "fix: c").await;
+        assert_eq!(only_commit_text(&root).await, None);
+    }
+
+    #[tokio::test]
+    async fn gitattributes_name_the_generated_files() {
+        let dir = tempfile::tempdir().unwrap();
+        let root = scratch_repo(dir.path()).await;
+        std::fs::write(
+            dir.path().join(".gitattributes"),
+            "src/gen/** linguist-generated\n*.pb.ts linguist-generated=true\nsrc/gen/keep.ts -linguist-generated\n",
+        )
+        .unwrap();
+        let paths = [
+            "src/gen/a.ts",
+            "src/gen/keep.ts",
+            "api.pb.ts",
+            "\u{fc}n\u{ef}.ts",
+        ]
+        .map(String::from);
+        assert_eq!(
+            generated_files(&root, &paths).await.unwrap(),
+            ["src/gen/a.ts", "api.pb.ts"]
+        );
+        assert!(generated_files(&root, &[]).await.unwrap().is_empty());
     }
 }

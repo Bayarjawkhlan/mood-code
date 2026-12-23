@@ -61,7 +61,7 @@ import { turnEndEvent } from '@/features/notifications/rules'
 import { notify } from '@/features/notifications/utils'
 import { coordinatorAnswer, recordAnswer } from '@/features/orchestration/answers'
 import { didNotComplete } from '@/features/orchestration/views'
-import { linkPullRequests } from '@/features/pull-requests/utils'
+import { linkPullRequests, onPullRequestsMerged } from '@/features/pull-requests/utils'
 import { activeAutomationOf, rulesAutomationOf } from '@/features/schedules/active'
 import { useSettings } from '@/features/settings/store'
 import type { FallbackEntry, ToolCallsMode } from '@/features/settings/types'
@@ -89,7 +89,7 @@ import type {
   UserItem,
   WorksFor
 } from '@/features/workspace/types'
-import { lastActivityAt, snoozeThread, threadBucket, titleFromPrompt } from '@/features/workspace/utils'
+import { snoozeThread, titleFromPrompt } from '@/features/workspace/utils'
 import { removalOf } from '@/features/worktrees/removal'
 import { runningSharer } from '@/features/worktrees/targets'
 import type { WorkspaceChoice } from '@/features/worktrees/types'
@@ -133,6 +133,7 @@ import {
   recordLimit
 } from './fallback'
 import { answeredQuestions } from './questions'
+import { isIdle, mergedVerdict } from './settle'
 import { firstPromptOf, snapshotRefOf, snapshotTurnOf } from './snapshots'
 import { useApprovals, useDirGrants, useKeepAwake, useQuestionDrafts, useQuestions, useRewind } from './store'
 import { editCounts } from './tool-runs'
@@ -234,7 +235,15 @@ const instanceRefOf = (choice: ModelChoice, agent: AgentKind): InstanceRef => {
 const optionsOf = (
   { model, effort, fast, ultracode, access }: ModelChoice,
   extraDirs: Array<string>
-): SessionOptions => ({ model, effort, fast, ultracode, access, extraDirs })
+): SessionOptions => ({
+  model,
+  effort,
+  fast,
+  ultracode,
+  access,
+  extraDirs,
+  leaveOutCredits: useSettings.getState().agentCredits === 'leaveOut'
+})
 
 export const isRunning = (thread: Thread) => thread.turnStartedAt !== null
 
@@ -1835,36 +1844,63 @@ export const watchKeepAwake = () => {
 const DAY_MS = 24 * 60 * 60 * 1000
 const AUTO_SETTLE_INTERVAL_MS = 60 * 60 * 1000
 
-// Snoozed threads and the one on screen are left alone: the user already chose when to come back to them.
 const autoSettleThreads = (now: number) => {
-  const { autoSettle, autoSettleDays, autoSettleKeepUnread } = useSettings.getState()
+  const { autoSettle, autoSettleDays, autoSettleKeepUnread, autoSettleKeepOpenPr } = useSettings.getState()
   if (!autoSettle) return
   const { threads, viewingThreadId, settleThreads } = useWorkspace.getState()
-  const cutoff = now - autoSettleDays * DAY_MS
-  const idle = threads.filter(
-    (thread) =>
-      threadBucket(thread, now) === 'active' &&
-      !isRemote(thread) &&
-      thread.pinnedAt === null &&
-      !(autoSettleKeepUnread && thread.unread) &&
-      !isRunning(thread) &&
-      thread.id !== viewingThreadId &&
-      lastActivityAt(thread) < cutoff
-  )
+  const rule = {
+    cutoff: now - autoSettleDays * DAY_MS,
+    now,
+    viewingThreadId,
+    keepsUnread: autoSettleKeepUnread,
+    keepsOpenPullRequest: autoSettleKeepOpenPr
+  }
+  const idle = threads.filter((thread) => isIdle(thread, rule))
   if (idle.length > 0) settleThreads(new Set(idle.map((thread) => thread.id)), now)
+}
+
+// Threads whose pull request was merged while the app ran, by when that was seen.
+const mergedAt = new Map<string, number>()
+
+const settleMergedThreads = (now: number) => {
+  if (mergedAt.size === 0) return
+  const { viewingThreadId, settleThreads } = useWorkspace.getState()
+  const done = new Set<string>()
+  for (const [threadId, at] of mergedAt) {
+    const verdict = mergedVerdict(findThread(threadId), at, now, viewingThreadId)
+    if (verdict !== 'wait') mergedAt.delete(threadId)
+    if (verdict === 'settle') done.add(threadId)
+  }
+  if (done.size > 0) settleThreads(done, now)
+}
+
+const handleMerged = (threadIds: ReadonlyArray<string>) => {
+  if (!useSettings.getState().settleMerged) return
+  for (const id of threadIds) mergedAt.set(id, Date.now())
+  settleMergedThreads(Date.now())
 }
 
 // At launch, hourly, and when the setting is turned on; changing the days waits for the next hour, so typing 14
 // never settles at 1 on the way.
 export const watchAutoSettle = () => {
   autoSettleThreads(Date.now())
-  const timer = setInterval(() => autoSettleThreads(Date.now()), AUTO_SETTLE_INTERVAL_MS)
+  const timer = setInterval(() => {
+    autoSettleThreads(Date.now())
+    settleMergedThreads(Date.now())
+  }, AUTO_SETTLE_INTERVAL_MS)
   const stopSettings = useSettings.subscribe((state, previous) => {
     if (state.autoSettle && !previous.autoSettle) autoSettleThreads(Date.now())
+    if (!state.settleMerged) mergedAt.clear()
   })
+  const stopViewing = useWorkspace.subscribe((state, previous) => {
+    if (state.viewingThreadId !== previous.viewingThreadId) settleMergedThreads(Date.now())
+  })
+  const stopMerged = onPullRequestsMerged(handleMerged)
   return () => {
     clearInterval(timer)
     stopSettings()
+    stopViewing()
+    stopMerged()
   }
 }
 

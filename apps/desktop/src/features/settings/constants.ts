@@ -137,7 +137,7 @@ export const PROJECT_ORDER_OPTIONS = [
 export const THREAD_ORDER_OPTIONS = [
   { id: 'activity', label: msg`Last activity` },
   { id: 'created', label: msg`Created` },
-  { id: 'needsYou', label: msg`Needs you and working first` }
+  { id: 'needsYou', label: msg`Needs you first`, hint: msg`Then working threads, then the rest` }
 ] as const
 
 export const THREAD_GROUPING_OPTIONS = [
@@ -202,6 +202,24 @@ export const TOOL_CALL_OPTIONS = [
   { id: 'all', label: msg`Show all` },
   { id: 'hideSuccessful', label: msg`Hide successful` },
   { id: 'finalOnly', label: msg`Final answers only` }
+] as const
+
+export const MERGE_WITH_OPTIONS = [
+  { id: 'last', label: msg`Last used` },
+  { id: 'squash', label: msg`Squash` },
+  { id: 'merge', label: msg`Merge commit` },
+  { id: 'rebase', label: msg`Rebase` }
+] as const
+
+export const AGENT_CREDITS_OPTIONS = [
+  { id: 'keep', label: msg`Leave as they are` },
+  { id: 'leaveOut', label: msg`Leave out` }
+] as const
+
+export const DIFF_FILES_OPTIONS = [
+  { id: 'open', label: msg`Open` },
+  { id: 'closed', label: msg`Closed` },
+  { id: 'generated', label: msg`Closed if generated`, hint: msg`Or longer than 500 lines` }
 ] as const
 
 export const DIFF_LAYOUT_OPTIONS = [
@@ -506,6 +524,21 @@ export const SETTINGS_SECTIONS = [
         dependsOn: 'autoSettle'
       },
       {
+        field: 'autoSettleKeepOpenPr',
+        title: msg`Keep threads with an open pull request`,
+        description: msg`Inactivity does not settle a thread that waits for a review or a merge.`,
+        group: msg`Settling`,
+        dependsOn: 'autoSettle',
+        keywords: msg`github pr`
+      },
+      {
+        field: 'settleMerged',
+        title: msg`Settle threads whose pull request was merged`,
+        description: msg`Once every open pull request of the thread is merged. The thread you are looking at waits until you leave it, and pinned threads stay.`,
+        group: msg`Settling`,
+        keywords: msg`github pr merge done`
+      },
+      {
         field: 'settleScheduleRuns',
         title: msg`Settle automation runs automatically when they finish`,
         description: msg`A finished automation run is marked settled. Runs live only in their automation’s History either way.`,
@@ -739,6 +772,20 @@ export const SETTINGS_SECTIONS = [
         group: msg`Pull requests`
       },
       {
+        field: 'mergeWith',
+        title: msg`Merge pull requests with`,
+        description: msg`What the merge dialog starts on. When the repository does not allow it, the dialog starts on one it allows.`,
+        group: msg`Pull requests`,
+        keywords: msg`squash rebase merge commit method`
+      },
+      {
+        field: 'agentCredits',
+        title: msg`Agent credits`,
+        description: msg`Leave out removes lines such as “Co-Authored-By: Claude” from the commits and pull requests you make here, and tells Claude Code to add none from its next start. Other agents have no setting for it. Lines for people stay, and no older commit changes.`,
+        group: msg`Credits`,
+        keywords: msg`co-authored-by coauthor attribution trailer generated with claude codex copilot cursor`
+      },
+      {
         field: 'keepMainUpToDate',
         title: msg`Keep local main up to date`,
         description: msg`When Mood Code fetches, such as for a worktree that starts from the remote, the local default branch moves up to the remote’s. Skipped when it has commits of its own, or is checked out with uncommitted changes.`,
@@ -801,6 +848,12 @@ export const SETTINGS_SECTIONS = [
         field: 'diffLayout',
         title: msg`Diff layout`,
         description: msg`Show diffs side by side or inline. The toggle in the diff toolbar changes it per tab.`
+      },
+      {
+        field: 'diffFilesStart',
+        title: msg`Files start`,
+        description: msg`In a pull request and in a turn’s changes. Generated files are lock files, minified files and what .gitattributes marks linguist-generated. A file you open in a tab of its own always shows.`,
+        keywords: msg`collapsed closed folded generated lock files minified large`
       },
       {
         field: 'diffHideWhitespace',

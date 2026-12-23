@@ -1,4 +1,4 @@
-import { Trans, useLingui } from '@lingui/react/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 import { StatusRing } from '@/components/status-ring'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
@@ -12,15 +12,16 @@ import { useCheckoutInfo } from '@/features/git/utils'
 import { projectItemValue, threadRingState } from '@/features/sidebar/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { locationKeyOf, useWorkspace } from '@/features/workspace/store'
-import type { ActiveLocation, LocationKey } from '@/features/workspace/types'
+import type { ActiveLocation, LocationKey, Project } from '@/features/workspace/types'
 import { localProjects, paletteProjects, pickProjectFolder, useScratchLocation } from '@/features/workspace/utils'
 import { useBranches } from '@/features/worktrees/utils'
 import { cn } from '@/lib/utils'
-import { CheckIcon, ChevronDownIcon, FolderIcon, PlusIcon } from 'lucide-react'
-import { compactPath, locationMode, projectCheckouts, useHomeFolder } from '../utils'
-import type { Checkout } from '../utils'
+import { ChevronDownIcon, ChevronRightIcon, PlusIcon } from 'lucide-react'
+import { compactPath, locationMode, projectWorktrees, useHomeFolder } from '../utils'
+import type { ProjectWorktree } from '../utils'
 
 const NO_PROJECT_ITEM = 'no project scratch folder'
+const MORE_WORKTREES_ITEM = 'more worktrees'
 
 export const LocationPicker = ({ location }: { location: ActiveLocation | null }) => {
   const { t } = useLingui()
@@ -85,6 +86,9 @@ const LocationList = ({ location, onDone }: { location: ActiveLocation | null; o
   const scratchPath = useScratchLocation()
   const home = useHomeFolder()
 
+  const [search, setSearch] = useState('')
+  const [isUnfolded, setIsUnfolded] = useState(false)
+
   const project = location?.project?.environmentId === undefined ? (location?.project ?? null) : null
   const folderBranches = useBranches(project?.path ?? null)
 
@@ -103,93 +107,103 @@ const LocationList = ({ location, onDone }: { location: ActiveLocation | null; o
     if (added) pinLocation(added.id)
   }
 
-  const checkouts = project ? projectCheckouts(project, threads, activeThreadId) : []
+  const worktrees = project ? projectWorktrees(project, threads, activeThreadId) : []
+  const isInUse = ({ key }: ProjectWorktree) => key === activeKey || key === location?.key
+  const folded = worktrees.filter((worktree) => !isInUse(worktree))
+  const isSearching = search.trim() !== ''
   const others = paletteProjects(localProjects(projects)).filter((item) => item.id !== project?.id)
   const isScratch = location !== null && location.project === null
 
-  const checkoutRow = (item: Checkout) => {
-    const isChecked = location?.key === item.key
-    if (item.kind === 'projectFolder') {
-      return (
-        <CommandItem
-          key={item.key}
-          value={`project folder ${item.path}`}
-          keywords={[t`Project folder`]}
-          onSelect={() => handleChoose(item.key)}
-          className='items-start gap-2'
-        >
-          <FolderIcon className='mt-0.5 text-muted-foreground' />
-          <span className='flex min-w-0 flex-1 flex-col'>
-            <span className='flex min-w-0 items-baseline gap-1.5'>
-              <span className='shrink-0'>
-                <Trans>Project folder</Trans>
-              </span>
-              {folderBranches?.current ? (
-                <span className='truncate font-mono text-[11px] text-muted-foreground'>{folderBranches.current}</span>
-              ) : null}
-            </span>
-            <span className='truncate font-mono text-[11px] text-muted-foreground'>{compactPath(item.path, home)}</span>
-          </span>
-          {isChecked ? <CheckIcon className='mt-0.5 size-3.5' /> : null}
-        </CommandItem>
-      )
-    }
-    const isActive = item.thread.id === activeThreadId
-    const bot = bots.find((candidate) => candidate.id === item.botId)
+  const projectRow = (item: Project, branch: string | null = null) => (
+    <CommandItem
+      key={item.id}
+      value={projectItemValue(item)}
+      keywords={[t`Project folder`]}
+      title={item.path}
+      data-checked={location?.key === item.id}
+      onSelect={() => handleChoose(item.id)}
+      className='items-start gap-2'
+    >
+      <ProjectAvatar project={item} size='sm' className='mt-0.5' />
+      <span className='flex min-w-0 flex-1 flex-col'>
+        <span className='flex min-w-0 items-baseline gap-1.5'>
+          <span className={cn('truncate', branch !== null && 'max-w-[60%] shrink-0')}>{item.name}</span>
+          {branch === null ? null : (
+            <span className='min-w-0 truncate font-mono text-[11px] text-muted-foreground'>{branch}</span>
+          )}
+        </span>
+        <span className='truncate font-mono text-[11px] text-muted-foreground'>{compactPath(item.path, home)}</span>
+      </span>
+    </CommandItem>
+  )
+
+  const worktreeRow = ({ key, path, branch, thread, botId }: ProjectWorktree) => {
+    const isActive = thread.id === activeThreadId
+    const bot = bots.find((candidate) => candidate.id === botId)
     const botName = bot?.name ?? null
-    const title = item.thread.title
+    const { title } = thread
     const note = isActive ? t`this thread` : botName ? `${botName} · ${title}` : title
     return (
       <CommandItem
-        key={item.key}
-        value={`${item.branch} ${title} ${item.path}`}
-        onSelect={() => handleChoose(item.key)}
-        className='items-start gap-2'
+        key={key}
+        value={`${branch} ${title} ${path}`}
+        data-checked={location?.key === key}
+        onSelect={() => handleChoose(key)}
+        className='items-start gap-2 pl-6'
       >
-        {item.botId === null ? (
-          <StatusRing state={threadRingState(item.thread, false)} className='mt-0.5 size-3.5' />
+        {botId === null ? (
+          <StatusRing state={threadRingState(thread, false)} className='mt-0.5 size-3.5' />
         ) : (
           <BotAvatar face={bot ? faceOf(bot) : faceFromName(title)} className='mt-0.5' />
         )}
         <span className='flex min-w-0 flex-1 flex-col'>
           <span className='flex min-w-0 items-baseline gap-1.5'>
-            <span className='min-w-0 truncate font-mono text-[12px]'>{item.branch}</span>
+            <span className='min-w-0 truncate font-mono text-[12px]'>{branch}</span>
             <span
               className={cn('truncate text-[11px] text-muted-foreground', isActive ? 'shrink-0' : 'min-w-8 shrink-[2]')}
             >
               {note}
             </span>
           </span>
-          <span className='truncate font-mono text-[11px] text-muted-foreground'>{compactPath(item.path, home)}</span>
+          <span className='truncate font-mono text-[11px] text-muted-foreground'>{compactPath(path, home)}</span>
         </span>
-        {isChecked ? <CheckIcon className='mt-0.5 size-3.5' /> : null}
       </CommandItem>
     )
   }
 
   return (
     <Command>
-      <CommandInput placeholder={t`Switch project or worktree…`} />
+      <CommandInput value={search} onValueChange={setSearch} placeholder={t`Switch project or worktree…`} />
       <CommandList className='max-h-96'>
         <CommandEmpty>
           <Trans>No project or worktree matches.</Trans>
         </CommandEmpty>
-        {project ? <CommandGroup heading={project.name}>{checkouts.map(checkoutRow)}</CommandGroup> : null}
+        {project ? (
+          <CommandGroup>
+            {projectRow(project, folderBranches?.current ?? null)}
+            {worktrees.filter(isInUse).map(worktreeRow)}
+            {folded.length > 0 && !isSearching ? (
+              <CommandItem
+                value={MORE_WORKTREES_ITEM}
+                // Keeps the keyboard in the search field after a click.
+                onMouseDown={(event) => event.preventDefault()}
+                onSelect={() => setIsUnfolded(!isUnfolded)}
+                className='gap-2 pl-6 text-[12px] text-muted-foreground'
+              >
+                <ChevronRightIcon className={cn('size-3.5 transition-transform', isUnfolded && 'rotate-90')} />
+                {worktrees.length === folded.length ? (
+                  <Plural value={folded.length} one='# worktree' other='# worktrees' />
+                ) : (
+                  <Plural value={folded.length} one='# more worktree' other='# more worktrees' />
+                )}
+              </CommandItem>
+            ) : null}
+            {isUnfolded || isSearching ? folded.map(worktreeRow) : null}
+          </CommandGroup>
+        ) : null}
         {others.length > 0 ? (
           <CommandGroup heading={project ? t`Other projects` : t`Projects`}>
-            {others.map((item) => (
-              <CommandItem
-                key={item.id}
-                value={projectItemValue(item)}
-                title={item.path}
-                onSelect={() => handleChoose(item.id)}
-                className='gap-2'
-              >
-                <ProjectAvatar project={item} size='sm' />
-                <span className='min-w-0 flex-1 truncate'>{item.name}</span>
-                {location?.key === item.id ? <CheckIcon className='size-3.5' /> : null}
-              </CommandItem>
-            ))}
+            {others.map((item) => projectRow(item))}
           </CommandGroup>
         ) : null}
         {remoteProjectGroups(projects, environments).map(({ environment, projects: group }) => (
@@ -199,12 +213,12 @@ const LocationList = ({ location, onDone }: { location: ActiveLocation | null; o
                 key={item.id}
                 value={`${projectItemValue(item)} ${environment.name}`}
                 title={item.remotePath ?? item.path}
+                data-checked={location?.key === item.id}
                 onSelect={() => handleChoose(item.id)}
                 className={cn('gap-2', !isConnected(environment.status) && 'opacity-60')}
               >
                 <ProjectAvatar project={item} size='sm' />
                 <span className='min-w-0 flex-1 truncate'>{item.name}</span>
-                {location?.key === item.id ? <CheckIcon className='size-3.5' /> : null}
               </CommandItem>
             ))}
           </CommandGroup>
@@ -212,6 +226,7 @@ const LocationList = ({ location, onDone }: { location: ActiveLocation | null; o
         <CommandGroup forceMount className='border-t border-line'>
           <CommandItem
             value={NO_PROJECT_ITEM}
+            data-checked={isScratch}
             keywords={[t`No project`]}
             disabled={scratchPath === null}
             title={scratchPath ?? t`Start a thread without a project first`}
@@ -222,7 +237,6 @@ const LocationList = ({ location, onDone }: { location: ActiveLocation | null; o
             <span className='min-w-0 flex-1 truncate'>
               <Trans>No project</Trans>
             </span>
-            {isScratch ? <CheckIcon className='size-3.5' /> : null}
           </CommandItem>
           <CommandItem
             value='add project folder'

@@ -3,6 +3,21 @@ import type { FolderId, FolderNode, VaultView } from './types'
 
 export const folderOf = (path: string): FolderId => path.split('/')[0] ?? path
 
+type Named = { path: string; title: string; label?: string }
+
+// Every bot's MEMORY.md has the heading "Memory", so the bot's name has to come from the app.
+export const withBotName = <T extends Named>(
+  note: T,
+  botNames: Readonly<Record<string, string>>,
+  memoryOf: (name: string) => string
+): T => {
+  const [, handle, rest] = /^bots\/([^/]+)\/(.+)$/.exec(note.path) ?? []
+  if (!handle || !rest) return note
+  const name = botNames[handle]
+  const title = rest === 'MEMORY' ? memoryOf(name ?? handle) : rest === 'SOUL' ? (name ?? note.title) : note.title
+  return { ...note, title, ...(note.label === note.title ? { label: `${handle}/${rest}.md` } : {}) }
+}
+
 const matches = (note: MemoryNote, needle: string) =>
   `${note.title}\n${note.label}\n${note.body}`.toLowerCase().includes(needle)
 

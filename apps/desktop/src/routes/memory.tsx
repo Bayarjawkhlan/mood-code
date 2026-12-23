@@ -1,5 +1,5 @@
 import { Trans } from '@lingui/react/macro'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { createFileRoute } from '@tanstack/react-router'
 import { usePanelRef } from 'react-resizable-panels'
 import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
@@ -13,6 +13,7 @@ import { NoteEditor } from '@/features/memory/components/note-editor'
 import { NoteView } from '@/features/memory/components/note-view'
 import { RecentChanges } from '@/features/memory/components/recent-changes'
 import { useMemory } from '@/features/memory/store'
+import { useNoteName } from '@/features/memory/use-note-name'
 import { focusGraph, folderOptions, loadVault } from '@/features/memory/utils'
 import { useSettingsPage } from '@/features/settings/store'
 import { RememberedPanel } from '@/features/shell/components/remembered-panel'
@@ -32,7 +33,7 @@ const NOW_TICK_MS = 60_000
 
 function Page() {
   const isEnabled = useMemory((state) => state.enabled)
-  const vault = useMemory((state) => state.vault)
+  const files = useMemory((state) => state.vault)
   const revision = useMemory((state) => state.revision)
   const vaultDir = useMemory((state) => state.vaultDir)
   const selectedPath = useMemory((state) => state.selectedPath)
@@ -43,6 +44,17 @@ function Page() {
   const isFullPage = useMemory((state) => state.isFullPage)
   const projects = useWorkspace((state) => state.projects)
   const setSidebarWidth = useLayout((state) => state.setSidebarWidth)
+
+  const withName = useNoteName()
+  const vault = useMemo(
+    () =>
+      files && {
+        ...files,
+        notes: files.notes.map(withName),
+        graph: { ...files.graph, notes: files.graph.notes.map(withName) }
+      },
+    [files, withName]
+  )
 
   const sidebarRef = usePanelRef()
   const [now, setNow] = useState(() => Date.now())
@@ -93,14 +105,16 @@ function Page() {
   const folders = folderOptions(vault, localProjects(projects))
   const editedPath = draft?.kind === 'edit' ? draft.path : null
   const note = vault?.notes.find((candidate) => candidate.path === (editedPath ?? selectedPath)) ?? null
+  // The editor saves its title and label into the file, so it starts from the file's own.
+  const edited = files?.notes.find((candidate) => candidate.path === editedPath)
   const fillsPage = isFullPage && (note !== null || draft?.kind === 'new')
   const shownView = view === 'graph' && fillsPage ? 'notes' : view
   const isGraph = shownView === 'graph' && vault !== null
   const open =
     draft?.kind === 'new' ? (
       <NoteEditor key={draftKey} note={null} folder={draft.folder} folders={folders} />
-    ) : draft?.kind === 'edit' && note ? (
-      <NoteEditor key={draftKey} note={note} folder={note.scope} folders={folders} />
+    ) : edited ? (
+      <NoteEditor key={draftKey} note={edited} folder={edited.scope} folders={folders} />
     ) : note && vault ? (
       <NoteView note={note} vault={vault} folders={folders} isBesideGraph={isGraph} isFromGraph={view === 'graph'} />
     ) : null

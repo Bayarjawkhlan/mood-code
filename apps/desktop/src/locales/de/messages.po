@@ -286,6 +286,11 @@ msgstr "{0, plural, one {# MCP-Server} other {# MCP-Server}}"
 msgid "{0, plural, one {# minute} other {# minutes}}"
 msgstr "{0, plural, one {# Minute} other {# Minuten}}"
 
+#. placeholder {0}: folded.length
+#: src/features/right-sidebar/components/location-picker.tsx:197
+msgid "{0, plural, one {# more worktree} other {# more worktrees}}"
+msgstr "{0, plural, one {# weiterer Worktree} other {# weitere Worktrees}}"
+
 #. placeholder {0}: notes.length
 #: src/features/jobs/components/move-dialogs.tsx:687
 msgid "{0, plural, one {# note on its lines goes along:} other {# notes on its lines go along:}}"
@@ -360,6 +365,11 @@ msgstr "{0, plural, one {# Thread} other {# Threads}}"
 #: src/features/find-sessions/components/session-row.tsx:89
 msgid "{0, plural, one {# turn} other {# turns}}"
 msgstr "{0, plural, one {# Runde} other {# Runden}}"
+
+#. placeholder {0}: folded.length
+#: src/features/right-sidebar/components/location-picker.tsx:195
+msgid "{0, plural, one {# worktree} other {# worktrees}}"
+msgstr "{0, plural, one {# Worktree} other {# Worktrees}}"
 
 #. placeholder {0}: picked.length
 #: src/features/issues/components/issues-dialog.tsx:260
@@ -1838,6 +1848,10 @@ msgstr "Der Ordner von {name} fehlt"
 #: src/routes/bots.$botId.tsx:55
 msgid "{name}’s folder is gone, so it works without its soul, memory and skills."
 msgstr "Der Ordner von {name} fehlt, deshalb arbeitet der Bot ohne Soul, Gedächtnis und Skills."
+
+#: src/features/memory/use-note-name.ts:13
+msgid "{name}’s memory"
+msgstr "Gedächtnis von {name}"
 
 #: src/features/search/components/file-names.tsx:12
 msgid "{names} and {more} more"
@@ -3778,8 +3792,8 @@ msgstr "Projektskript hinzufügen"
 
 #: src/features/find-sessions/components/project-picker.tsx:50
 #: src/features/jobs/components/project-select.tsx:76
-#: src/features/right-sidebar/components/location-picker.tsx:229
-#: src/features/right-sidebar/components/location-picker.tsx:234
+#: src/features/right-sidebar/components/location-picker.tsx:243
+#: src/features/right-sidebar/components/location-picker.tsx:248
 #: src/features/sidebar/components/project-filter.tsx:103
 #: src/features/sidebar/components/project-filter.tsx:105
 #: src/features/sidebar/components/rail-projects.tsx:60
@@ -5416,7 +5430,7 @@ msgstr "Versteht {languageName}, die Diktiersprache, nicht."
 #: src/features/jobs/components/move-dialogs.tsx:114
 #: src/features/jobs/components/pasted-jobs-dialog.tsx:110
 #: src/features/jobs/components/start-several-dialog.tsx:370
-#: src/features/memory/components/note-editor.tsx:139
+#: src/features/memory/components/note-editor.tsx:141
 #: src/features/orchestration/components/parent-removal-dialog.tsx:90
 #: src/features/plugins/components/install-picker-dialog.tsx:131
 #: src/features/plugins/components/remove-plugin-dialog.tsx:71
@@ -6030,7 +6044,7 @@ msgstr "Formatierer-Programm wählen"
 msgid "Choose a model"
 msgstr "Modell wählen"
 
-#: src/features/right-sidebar/components/location-picker.tsx:57
+#: src/features/right-sidebar/components/location-picker.tsx:58
 msgid "Choose a project"
 msgstr "Projekt wählen"
 
@@ -8732,7 +8746,7 @@ msgstr "Nicht speichern"
 #: src/features/inbox/utils.ts:57
 #: src/features/jobs/components/land-rules-form.tsx:107
 #: src/features/jobs/constants.ts:9
-#: src/features/memory/components/note-editor.tsx:146
+#: src/features/memory/components/note-editor.tsx:148
 #: src/features/remote/components/pair-dialog.tsx:125
 #: src/features/settings/components/add-provider-dialog.tsx:348
 #: src/features/sidebar/components/customize-sidebar-dialog.tsx:69
@@ -9018,7 +9032,7 @@ msgstr "Job bearbeiten"
 msgid "Edit labels"
 msgstr "Labels bearbeiten"
 
-#: src/features/memory/components/note-editor.tsx:136
+#: src/features/memory/components/note-editor.tsx:138
 #: src/features/review-notes/components/note-card.tsx:34
 #: src/features/review-notes/components/note-card.tsx:35
 msgid "Edit note"
@@ -9966,7 +9980,7 @@ msgstr "Einklappen"
 msgid "Fold {title}"
 msgstr "{title} einklappen"
 
-#: src/features/memory/components/note-editor.tsx:153
+#: src/features/memory/components/note-editor.tsx:155
 #: src/features/schedules/components/schedule-detail.tsx:153
 #: src/features/schedules/components/where-fields.tsx:54
 #: src/features/settings/components/project-page.tsx:270
@@ -12754,7 +12768,7 @@ msgstr "Art"
 msgid "ktlint formats and lints; JetBrains’ Kotlin LSP for errors and definitions."
 msgstr "ktlint formatiert und prüft; das Kotlin LSP von JetBrains liefert Fehler und Definitionen."
 
-#: src/features/memory/components/note-editor.tsx:187
+#: src/features/memory/components/note-editor.tsx:189
 #: src/features/schedules/constants.ts:59
 msgid "Label"
 msgstr "Label"
@@ -13064,7 +13078,7 @@ msgstr "Zeilen, die den Text enthalten, ohne ignorierte Dateien. Bis zu 1.000."
 
 #: src/features/bots/components/board-row.tsx:384
 #: src/features/bots/components/import-bot-dialog.tsx:52
-#: src/features/memory/components/note-links.tsx:126
+#: src/features/memory/components/note-links.tsx:128
 #: src/features/pull-requests/components/pr-detail.tsx:289
 #: src/features/skills/components/install-dialog.tsx:183
 msgid "Link"
@@ -13090,11 +13104,11 @@ msgstr "Linkzug"
 msgid "Link skills…"
 msgstr "Skills verlinken…"
 
-#: src/features/memory/components/note-links.tsx:121
+#: src/features/memory/components/note-links.tsx:123
 msgid "Link to {title}"
 msgstr "Mit {title} verlinken"
 
-#: src/features/memory/components/note-links.tsx:44
+#: src/features/memory/components/note-links.tsx:46
 msgid "Linked from"
 msgstr "Verlinkt von"
 
@@ -13214,7 +13228,7 @@ msgstr "Lokales Netzwerk"
 msgid "Location"
 msgstr "Ort"
 
-#: src/features/right-sidebar/components/location-picker.tsx:49
+#: src/features/right-sidebar/components/location-picker.tsx:50
 msgid "Location: {projectName}. Change project or worktree"
 msgstr "Ort: {projectName}. Projekt oder Worktree wechseln"
 
@@ -13579,7 +13593,7 @@ msgstr "Gedächtnisordner"
 msgid "Memory graph, {noteCount} notes and {lineCount} lines. Arrow keys move between notes, Enter opens one, Escape clears."
 msgstr "Gedächtnisgraph, {noteCount} Notizen und {lineCount} Linien. Pfeiltasten wechseln zwischen Notizen, Eingabe öffnet eine, Escape hebt die Auswahl auf."
 
-#: src/routes/memory.tsx:78
+#: src/routes/memory.tsx:90
 msgid "Memory is off"
 msgstr "Gedächtnis ist aus"
 
@@ -14591,8 +14605,8 @@ msgid "New mail in your inbox"
 msgstr "Neue Mails in deinem Postfach"
 
 #: src/features/memory/components/memory-header.tsx:71
-#: src/features/memory/components/note-editor.tsx:136
-#: src/routes/memory.tsx:159
+#: src/features/memory/components/note-editor.tsx:138
+#: src/routes/memory.tsx:173
 msgid "New note"
 msgstr "Neue Notiz"
 
@@ -15132,7 +15146,7 @@ msgstr "Keine Modelle zum Anzeigen. Ausgeblendete Modelle findest du unter Einst
 msgid "No note has this name yet"
 msgstr "Noch keine Notiz heißt so"
 
-#: src/routes/memory.tsx:145
+#: src/routes/memory.tsx:159
 msgid "No note open"
 msgstr "Keine Notiz geöffnet"
 
@@ -15140,7 +15154,7 @@ msgstr "Keine Notiz geöffnet"
 msgid "No note passes the filters."
 msgstr "Keine Notiz passt zu den Filtern."
 
-#: src/features/memory/components/note-links.tsx:75
+#: src/features/memory/components/note-links.tsx:77
 msgid "No note shares a tag or a subject with this one."
 msgstr "Keine Notiz teilt ein Tag oder Thema mit dieser."
 
@@ -15168,7 +15182,7 @@ msgstr "Kein anderer Job, auf den er warten könnte"
 msgid "No other listening ports"
 msgstr "Keine weiteren offenen Ports"
 
-#: src/features/memory/components/note-links.tsx:47
+#: src/features/memory/components/note-links.tsx:49
 msgid "No other note links here yet."
 msgstr "Noch keine andere Notiz verlinkt hierher."
 
@@ -15202,8 +15216,8 @@ msgstr "kein Projekt"
 #: src/features/inbox/components/inbox-detail.tsx:62
 #: src/features/inbox/components/inbox-row.tsx:76
 #: src/features/new-thread/components/project-list.tsx:108
-#: src/features/right-sidebar/components/location-picker.tsx:215
-#: src/features/right-sidebar/components/location-picker.tsx:223
+#: src/features/right-sidebar/components/location-picker.tsx:230
+#: src/features/right-sidebar/components/location-picker.tsx:238
 #: src/features/right-sidebar/components/right-sidebar.tsx:52
 #: src/features/settings/components/archive-section.tsx:35
 #: src/features/settings/components/archive-section.tsx:107
@@ -15231,7 +15245,7 @@ msgstr "Kein Projekt hat ein GitHub-Remote"
 msgid "No project matches."
 msgstr "Kein Projekt passt."
 
-#: src/features/right-sidebar/components/location-picker.tsx:175
+#: src/features/right-sidebar/components/location-picker.tsx:179
 msgid "No project or worktree matches."
 msgstr "Kein Projekt oder Worktree passt."
 
@@ -15451,7 +15465,7 @@ msgid "Node.js was not found on the PATH or in Homebrew, nvm, fnm or Volta. Inst
 msgstr "Node.js wurde weder im PATH noch in Homebrew, nvm, fnm oder Volta gefunden. Installiere es und starte dann neu."
 
 #: src/features/issues/components/issue-detail.tsx:99
-#: src/features/right-sidebar/components/location-picker.tsx:43
+#: src/features/right-sidebar/components/location-picker.tsx:44
 msgid "none"
 msgstr "keine"
 
@@ -15738,11 +15752,11 @@ msgstr "Nicht, solange ein anderer Thread ihn nutzt. Ein Worktree mit nicht comm
 msgid "Note"
 msgstr "Notiz"
 
-#: src/features/memory/components/note-links.tsx:169
+#: src/features/memory/components/note-links.tsx:171
 msgid "Note graph"
 msgstr "Notizgraph"
 
-#: src/features/memory/components/note-editor.tsx:202
+#: src/features/memory/components/note-editor.tsx:204
 msgid "Note text"
 msgstr "Notiztext"
 
@@ -16167,7 +16181,7 @@ msgstr "Ein Job pro Eintrag"
 msgid "One line"
 msgstr "Eine Zeile"
 
-#: src/features/memory/components/note-editor.tsx:192
+#: src/features/memory/components/note-editor.tsx:194
 msgid "One line agents read to decide whether to open the note"
 msgstr "Eine Zeile, an der Agenten erkennen, ob sie die Notiz öffnen sollen"
 
@@ -16537,7 +16551,7 @@ msgstr "Einstellungen öffnen"
 msgid "Open Settings"
 msgstr "Einstellungen öffnen"
 
-#: src/routes/memory.tsx:86
+#: src/routes/memory.tsx:98
 msgid "Open Settings → Memory"
 msgstr "Einstellungen → Gedächtnis öffnen"
 
@@ -16798,7 +16812,7 @@ msgstr "Andere Dateien"
 msgid "Other fonts"
 msgstr "Weitere Schriften"
 
-#: src/features/right-sidebar/components/location-picker.tsx:179
+#: src/features/right-sidebar/components/location-picker.tsx:205
 msgid "Other projects"
 msgstr "Andere Projekte"
 
@@ -17167,7 +17181,7 @@ msgstr "Wähle eine Datei, um sie hier zu sehen und zu bearbeiten."
 msgid "Pick a model to use fast mode."
 msgstr "Wähle ein Modell, um den schnellen Modus zu nutzen."
 
-#: src/routes/memory.tsx:148
+#: src/routes/memory.tsx:162
 msgid "Pick a note on the left to read it, or write one yourself. Agents read these notes by their labels; the ones you write are never changed by the curator."
 msgstr "Wähle links eine Notiz zum Lesen oder schreib selbst eine. Agenten lesen diese Notizen anhand ihrer Labels; deine eigenen ändert der Kurator nie."
 
@@ -17179,7 +17193,7 @@ msgstr "Wähle links eine Notiz zum Lesen oder schreib selbst eine. Agenten lese
 msgid "Pick a project"
 msgstr "Projekt wählen"
 
-#: src/features/right-sidebar/components/location-picker.tsx:42
+#: src/features/right-sidebar/components/location-picker.tsx:43
 msgid "Pick a project or worktree"
 msgstr "Wähle ein Projekt oder einen Worktree"
 
@@ -17207,7 +17221,7 @@ msgstr "Wähle eine Zeit, die noch nicht vorbei ist"
 msgid "Pick an agent"
 msgstr "Agent auswählen"
 
-#: src/features/right-sidebar/components/location-picker.tsx:239
+#: src/features/right-sidebar/components/location-picker.tsx:253
 msgid "Pick another and the sidebar stays there. Git on a thread brings it back to that thread."
 msgstr "Wählst du etwas anderes, bleibt die Seitenleiste dort. Git an einem Thread holt sie zu diesem Thread zurück."
 
@@ -17295,7 +17309,7 @@ msgstr "angeheftet"
 msgid "Pinned"
 msgstr "Angeheftet"
 
-#: src/features/right-sidebar/components/location-picker.tsx:37
+#: src/features/right-sidebar/components/location-picker.tsx:38
 msgid "Pinned here"
 msgstr "Hier angeheftet"
 
@@ -17538,13 +17552,12 @@ msgstr "Projektfilter"
 msgid "project folder"
 msgstr "Projektordner"
 
-#: src/features/right-sidebar/components/location-picker.tsx:117
-#: src/features/right-sidebar/components/location-picker.tsx:125
+#: src/features/right-sidebar/components/location-picker.tsx:121
 #: src/features/sidebar/components/branch-row.tsx:96
 msgid "Project folder"
 msgstr "Projektordner"
 
-#: src/features/right-sidebar/components/location-picker.tsx:41
+#: src/features/right-sidebar/components/location-picker.tsx:42
 msgid "Project folder · follows the active thread"
 msgstr "Projektordner · folgt dem aktiven Thread"
 
@@ -17599,7 +17612,7 @@ msgstr "Projekt: {0}"
 #: src/features/bots/components/create-bot-dialog.tsx:334
 #: src/features/new-thread/components/project-list.tsx:48
 #: src/features/pull-requests/components/pr-toolbar.tsx:258
-#: src/features/right-sidebar/components/location-picker.tsx:179
+#: src/features/right-sidebar/components/location-picker.tsx:205
 #: src/features/settings/components/new-thread-project-select.tsx:49
 #: src/features/settings/constants.ts:660
 #: src/features/sidebar/components/project-filter.tsx:123
@@ -18293,7 +18306,7 @@ msgstr "Pull Requests aktualisieren"
 msgid "Refuse after 10 minutes"
 msgstr "Nach 10 Minuten ablehnen"
 
-#: src/features/memory/components/note-links.tsx:72
+#: src/features/memory/components/note-links.tsx:74
 msgid "Related"
 msgstr "Verwandt"
 
@@ -20926,7 +20939,7 @@ msgstr "Lässt den Thread oder das Terminal aus, das im Fenster zu sehen ist, au
 msgid "Skip this version"
 msgstr "Diese Version überspringen"
 
-#: src/routes/memory.tsx:118
+#: src/routes/memory.tsx:132
 msgid "Skip to the graph"
 msgstr "Zum Graphen springen"
 
@@ -21359,7 +21372,7 @@ msgstr "Neuen Thread mit diesem Modell starten"
 msgid "Start a thread"
 msgstr "Thread starten"
 
-#: src/features/right-sidebar/components/location-picker.tsx:217
+#: src/features/right-sidebar/components/location-picker.tsx:232
 msgid "Start a thread without a project first"
 msgstr "Starte zuerst einen Thread ohne Projekt"
 
@@ -21554,7 +21567,7 @@ msgstr "bleibt wach"
 msgid "stays awake on battery"
 msgstr "bleibt im Akkubetrieb wach"
 
-#: src/features/memory/components/note-links.tsx:179
+#: src/features/memory/components/note-links.tsx:181
 msgid "Steps away from this note"
 msgstr "Schritte von dieser Notiz entfernt"
 
@@ -21566,7 +21579,7 @@ msgstr "Schritte, die aufeinander aufbauen. Jeder startet erst, wenn der vorige 
 msgid "Steps the bot reads when it does this kind of work. Only this bot has it."
 msgstr "Schritte, die der Bot bei dieser Art von Arbeit liest. Nur dieser Bot hat den Skill."
 
-#: src/features/memory/components/note-links.tsx:185
+#: src/features/memory/components/note-links.tsx:187
 msgid "Steps: {option}"
 msgstr "Schritte: {option}"
 
@@ -21957,7 +21970,7 @@ msgstr "Zurückwechseln"
 msgid "Switch branches when the threads running in this folder finish"
 msgstr "Branch wechseln, wenn die Threads in diesem Ordner fertig sind"
 
-#: src/features/right-sidebar/components/location-picker.tsx:172
+#: src/features/right-sidebar/components/location-picker.tsx:176
 msgid "Switch project or worktree…"
 msgstr "Projekt oder Worktree wechseln…"
 
@@ -23677,7 +23690,7 @@ msgstr "Dieser Sub-Thread existiert nicht mehr."
 msgid "This theme keeps part of itself in another file. Install its extension from Open VSX, or paste a theme that is one file."
 msgstr "Dieses Theme lagert einen Teil von sich in einer anderen Datei aus. Installiere seine Erweiterung von Open VSX oder füge ein Theme ein, das aus einer Datei besteht."
 
-#: src/features/right-sidebar/components/location-picker.tsx:141
+#: src/features/right-sidebar/components/location-picker.tsx:145
 msgid "this thread"
 msgstr "dieser Thread"
 
@@ -23910,7 +23923,7 @@ msgstr "Zeiten gelten in {zone}."
 #: src/features/bots/components/board-row.tsx:368
 #: src/features/jobs/components/breakdown-dialog.tsx:307
 #: src/features/jobs/components/job-editor.tsx:132
-#: src/features/memory/components/note-editor.tsx:173
+#: src/features/memory/components/note-editor.tsx:175
 #: src/features/schedules/constants.ts:56
 #: src/features/sidebar/constants.ts:46
 msgid "Title"
@@ -24229,7 +24242,7 @@ msgstr "Schalte GitHub in Einstellungen → Versionsverwaltung ein, um die Pull 
 msgid "Turn on Keep awake"
 msgstr "Wachhalten einschalten"
 
-#: src/routes/memory.tsx:81
+#: src/routes/memory.tsx:93
 msgid "Turn on Mood Code memory to keep notes about you and your projects that agents can read."
 msgstr "Schalte das Mood Code Gedächtnis ein, um Notizen über dich und deine Projekte zu behalten, die Agenten lesen können."
 
@@ -25257,7 +25270,7 @@ msgstr "Was der Gedächtnis-Vault über dieses Projekt enthält."
 msgid "What the merge dialog starts on. When the repository does not allow it, the dialog starts on one it allows."
 msgstr "Womit der Merge-Dialog startet. Erlaubt das Repository es nicht, startet er mit einer erlaubten Methode."
 
-#: src/features/memory/components/note-editor.tsx:179
+#: src/features/memory/components/note-editor.tsx:181
 msgid "What the note is about"
 msgstr "Worum es in der Notiz geht"
 
@@ -25809,7 +25822,7 @@ msgstr "Worktree gelöscht"
 msgid "Worktree location"
 msgstr "Worktree-Ort"
 
-#: src/features/right-sidebar/components/location-picker.tsx:39
+#: src/features/right-sidebar/components/location-picker.tsx:40
 msgid "Worktree of this thread · follows the active thread"
 msgstr "Worktree dieses Threads · folgt dem aktiven Thread"
 

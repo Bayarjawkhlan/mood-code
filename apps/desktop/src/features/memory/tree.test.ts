@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Project } from '@/features/workspace/types'
 import type { MemoryNote } from '@/lib/ipc'
-import { buildTree, changedPaths, isNotePath, remarkWikiLinks } from './tree'
+import { buildTree, changedPaths, isNotePath, remarkWikiLinks, withBotName } from './tree'
 import type { VaultView } from './types'
 
 const note = (path: string, title: string, body = ''): MemoryNote => ({
@@ -43,6 +43,29 @@ describe('buildTree', () => {
       ['zeta/notes/2026-12-01-deploy']
     ])
     expect(buildTree(vault, 'nothing here')).toEqual([])
+  })
+})
+
+describe('withBotName', () => {
+  const named = (path: string, title: string, label = title) => {
+    const shown = withBotName({ path, title, label }, { zuzu: 'Zuzuula' }, (name) => `${name}’s memory`)
+    return [shown.title, shown.label]
+  }
+
+  it('says whose memory a bot file is', () => {
+    expect(named('bots/zuzu/MEMORY', 'Memory')).toEqual(['Zuzuula’s memory', 'zuzu/MEMORY.md'])
+    expect(named('bots/zuzu/SOUL', 'Old name')).toEqual(['Zuzuula', 'zuzu/SOUL.md'])
+    expect(named('bots/zuzu/memory/refunds', 'Refunds')).toEqual(['Refunds', 'zuzu/memory/refunds.md'])
+  })
+
+  it('falls back to the folder of a bot that is gone, and keeps a label someone wrote', () => {
+    expect(named('bots/moss/MEMORY', 'Memory')).toEqual(['moss’s memory', 'moss/MEMORY.md'])
+    expect(named('bots/moss/SOUL', 'Moss')).toEqual(['Moss', 'moss/SOUL.md'])
+    expect(named('bots/zuzu/MEMORY', 'Memory', 'Refund rules')).toEqual(['Zuzuula’s memory', 'Refund rules'])
+  })
+
+  it('leaves other notes alone', () => {
+    expect(named('me/coffee', 'Memory')).toEqual(['Memory', 'Memory'])
   })
 })
 

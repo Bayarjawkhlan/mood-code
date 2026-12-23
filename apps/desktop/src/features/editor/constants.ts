@@ -1,6 +1,7 @@
 import type { TagStyle } from '@codemirror/language'
 import { tags } from '@lezer/highlight'
 
+export const MAX_BOOKMARKED_FILES = 200
 export const MAX_CLOSED_TABS = 20
 
 export const MAX_RECENT_FILES = 50

@@ -61,7 +61,7 @@ vi.mock('./utils', () => ({
 }))
 
 const { applyServerEdit } = await import('./apply')
-await import('./actions')
+const { organizeImports } = await import('./actions')
 const { runSaveSteps } = await import('@/features/editor/save-steps')
 const { serverEditOf } = await import('./workspace-edit')
 
@@ -138,5 +138,18 @@ describe('organized imports on save', () => {
     answer(organized())
     await vi.advanceTimersByTimeAsync(100)
     expect(textNow()).toBe('one')
+  })
+})
+
+describe('the command to organize imports', () => {
+  it('removes unused ones before it sorts', async () => {
+    const work = organizeImports(PATH)
+    const answerFirst = answer
+    answerFirst([{ title: 'Remove unused', kind: 'source.removeUnusedImports.ts', edit: change(PATH) }])
+    await vi.waitFor(() => expect(answer).not.toBe(answerFirst))
+    insert = '// sorted\n'
+    answer([{ title: 'Organize', kind: 'source.organizeImports', edit: change(PATH) }])
+    expect(await work).toBe('applied')
+    expect(textNow()).toBe('// sorted\n// tidy\none')
   })
 })

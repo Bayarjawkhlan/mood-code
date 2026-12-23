@@ -3,6 +3,7 @@ import { useLingui } from '@lingui/react/macro'
 import { open } from '@tauri-apps/plugin-dialog'
 import { useEffect, useMemo } from 'react'
 import { toast } from 'sonner'
+import { useEditor } from '@/features/editor/store'
 import { useAddProject, useEnvironments } from '@/features/environments/store'
 import {
   isRemoteThread,
@@ -11,6 +12,7 @@ import {
   remoteSettle,
   remoteSnooze
 } from '@/features/environments/utils'
+import { isInside } from '@/features/files/paths'
 import { NEW_THREAD_PROJECT } from '@/features/settings/constants'
 import { useSettings } from '@/features/settings/store'
 import type { ThreadTimes } from '@/features/settings/types'
@@ -493,6 +495,7 @@ export const chooseProjectIcon = (project: Project, icon: ProjectIconId) =>
 
 export const removeProject = (project: Project) => {
   useWorkspace.getState().removeProject(project.id)
+  useEditor.getState().dropBookmarks((path) => isInside(project.path, path) && projectRootOf(path) === null)
   ipc
     .removeProjectIcon(project.id)
     .catch((error: unknown) => console.error('Could not remove the project image', error))

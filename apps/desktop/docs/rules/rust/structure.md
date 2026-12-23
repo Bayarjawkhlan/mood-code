@@ -72,8 +72,7 @@ src/
 - `workspace/`: the open project's files.
   - `fs.rs`: list, read, atomic write, watch, resolve and check paths.
   - `text.rs`: the one reader and writer of text files (encoding, line endings, version).
-  - `pattern.rs`: the one matching and replacement engine. Search, replace and the editor's find bar all use it; never
-    match text for them in JavaScript.
+  - `pattern.rs`: the one matching and replacement engine. Search, replace and the editor's find bar all use it.
   - `search.rs`: project-wide text search (`search_start`, `search_cancel`).
   - `replace.rs`: replace in files, its preview, and find and replace in an open text (`find_in_text`,
     `replace_in_text`).

@@ -39,6 +39,7 @@ import { findExtension } from './find'
 import { indentText, parseRulers } from './indentation'
 import type { FileIndent } from './indentation'
 import { pasteIndentation } from './paste'
+import { selectionSteps } from './selection-steps'
 
 const LIBRARY_FIND_KEYS = new Set<string | undefined>(['Mod-f', 'F3', 'Mod-g', 'Mod-Alt-g', 'Escape'])
 
@@ -193,6 +194,7 @@ export const viewExtensions = (fontSize: number, wrap: boolean, showLineNumbers 
   bracketMatching(),
   highlightSelectionMatches(),
   findExtension(),
+  selectionSteps,
   editorTheme,
   colorScheme(),
   languageCompartment.of([]),

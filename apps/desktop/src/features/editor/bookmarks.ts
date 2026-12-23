@@ -87,6 +87,8 @@ const theme = EditorView.baseTheme({
   }
 })
 
+export const canHaveBookmarks = ({ state }: EditorView) => state.facet(bookmarkedFile) !== null
+
 export const bookmarks = (path: string): Extension => [bookmarkedFile.of(path), markers, followStore(path), theme]
 
 const announce = (text: string) => EditorView.announce.of(text)

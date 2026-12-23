@@ -653,31 +653,31 @@ msgstr "{agents, plural, one {# agent's hooks don't call the shared scripts} oth
 msgid "{agents, plural, one {# agent's instructions don't point at the shared file} other {# agents' instructions don't point at the shared file}}"
 msgstr "{agents, plural, one {# agent's instructions don't point at the shared file} other {# agents' instructions don't point at the shared file}}"
 
-#: src/features/workspace/utils.ts:208
+#: src/features/workspace/utils.ts:210
 msgid "{agents}, {threads}"
 msgstr "{agents}, {threads}"
 
-#: src/features/workspace/utils.ts:78
+#: src/features/workspace/utils.ts:80
 msgid "{amount, plural, one {day} other {days}}"
 msgstr "{amount, plural, one {day} other {days}}"
 
-#: src/features/workspace/utils.ts:76
+#: src/features/workspace/utils.ts:78
 msgid "{amount, plural, one {hour} other {hours}}"
 msgstr "{amount, plural, one {hour} other {hours}}"
 
-#: src/features/workspace/utils.ts:90
+#: src/features/workspace/utils.ts:92
 msgid "{amount, plural, one {In # day} other {In # days}}"
 msgstr "{amount, plural, one {In # day} other {In # days}}"
 
-#: src/features/workspace/utils.ts:88
+#: src/features/workspace/utils.ts:90
 msgid "{amount, plural, one {In # hour} other {In # hours}}"
 msgstr "{amount, plural, one {In # hour} other {In # hours}}"
 
-#: src/features/workspace/utils.ts:86
+#: src/features/workspace/utils.ts:88
 msgid "{amount, plural, one {In # minute} other {In # minutes}}"
 msgstr "{amount, plural, one {In # minute} other {In # minutes}}"
 
-#: src/features/workspace/utils.ts:74
+#: src/features/workspace/utils.ts:76
 msgid "{amount, plural, one {minute} other {minutes}}"
 msgstr "{amount, plural, one {minute} other {minutes}}"
 
@@ -831,11 +831,11 @@ msgstr "{count, plural, one {{target} gets # commit from {name} first. Undo leav
 msgid "{count, plural, one {# blocked} other {# blocked}}"
 msgstr "{count, plural, one {# blocked} other {# blocked}}"
 
-#: src/features/editor/bookmarks.ts:111
+#: src/features/editor/bookmarks.ts:113
 msgid "{count, plural, one {# bookmark added} other {# bookmarks added}}"
 msgstr "{count, plural, one {# bookmark added} other {# bookmarks added}}"
 
-#: src/features/editor/bookmarks.ts:112
+#: src/features/editor/bookmarks.ts:114
 msgid "{count, plural, one {# bookmark removed} other {# bookmarks removed}}"
 msgstr "{count, plural, one {# bookmark removed} other {# bookmarks removed}}"
 
@@ -962,7 +962,7 @@ msgstr "{count, plural, one {# shared skill is not linked everywhere} other {# s
 msgid "{count, plural, one {# skill is a copy instead of a link} other {# skills are copies instead of links}}"
 msgstr "{count, plural, one {# skill is a copy instead of a link} other {# skills are copies instead of links}}"
 
-#: src/features/snippets/utils.ts:62
+#: src/features/snippets/utils.ts:95
 msgid "{count, plural, one {# snippet imported} other {# snippets imported}}"
 msgstr "{count, plural, one {# snippet imported} other {# snippets imported}}"
 
@@ -970,7 +970,7 @@ msgstr "{count, plural, one {# snippet imported} other {# snippets imported}}"
 msgid "{count, plural, one {# stopped} other {# stopped}}"
 msgstr "{count, plural, one {# stopped} other {# stopped}}"
 
-#: src/features/workspace/utils.ts:201
+#: src/features/workspace/utils.ts:203
 msgid "{count, plural, one {# subagent running} other {# subagents running}}"
 msgstr "{count, plural, one {# subagent running} other {# subagents running}}"
 
@@ -1479,7 +1479,7 @@ msgid "{hours}h"
 msgstr "{hours}h"
 
 #: src/features/models/utils.ts:284
-#: src/features/workspace/utils.ts:60
+#: src/features/workspace/utils.ts:62
 msgid "{hours}h {restMinutes}m"
 msgstr "{hours}h {restMinutes}m"
 
@@ -1526,7 +1526,7 @@ msgid "{keys} already runs {name}."
 msgstr "{keys} already runs {name}."
 
 #: src/features/scripts/utils.ts:147
-#: src/features/shortcuts/utils.ts:283
+#: src/features/shortcuts/utils.ts:285
 msgid "{keys} is {action} on macOS. Pick another combination."
 msgstr "{keys} is {action} on macOS. Pick another combination."
 
@@ -1543,7 +1543,7 @@ msgid "{keys} overlaps {overlapped}, the shortcut for {name}. Replace it and tha
 msgstr "{keys} overlaps {overlapped}, the shortcut for {name}. Replace it and that command will have none."
 
 #: src/features/scripts/utils.ts:149
-#: src/features/shortcuts/utils.ts:286
+#: src/features/shortcuts/utils.ts:288
 msgid "{keys} would fire while you type. Add ⌘, ⌃ or ⌥."
 msgstr "{keys} would fire while you type. Add ⌘, ⌃ or ⌥."
 
@@ -1665,7 +1665,7 @@ msgstr "{minutes, plural, one {no one answered an approval within # minute} othe
 msgid "{minutes}m"
 msgstr "{minutes}m"
 
-#: src/features/workspace/utils.ts:57
+#: src/features/workspace/utils.ts:59
 msgid "{minutes}m {restSeconds}s"
 msgstr "{minutes}m {restSeconds}s"
 
@@ -1854,7 +1854,7 @@ msgstr "{name} is installed"
 msgid "{name} is looking around now. One bot looks at a time."
 msgstr "{name} is looking around now. One bot looks at a time."
 
-#: src/features/snippets/utils.ts:35
+#: src/features/snippets/utils.ts:48
 msgid "{name} is not a snippet file"
 msgstr "{name} is not a snippet file"
 
@@ -2235,7 +2235,7 @@ msgstr "{RUNS_PER_HOUR} runs started in the last hour, which is the limit. New o
 msgid "{seconds, plural, one {# second} other {# seconds}}"
 msgstr "{seconds, plural, one {# second} other {# seconds}}"
 
-#: src/features/workspace/utils.ts:54
+#: src/features/workspace/utils.ts:56
 msgid "{seconds}s"
 msgstr "{seconds}s"
 
@@ -2262,6 +2262,10 @@ msgstr "{sharedBy, plural, one {Shared by # thread} other {Shared by # threads}}
 #: src/features/threads/components/chat-transcript.tsx:408
 msgid "{shortcut} to stop"
 msgstr "{shortcut} to stop"
+
+#: src/features/snippets/utils.ts:61
+msgid "{shown} and {more} more"
+msgstr "{shown} and {more} more"
 
 #: src/features/issues/components/issues-dialog.tsx:228
 #: src/features/pull-requests/components/pr-list.tsx:294
@@ -2322,7 +2326,7 @@ msgstr "{state} · {at}"
 msgid "{STATS_DAYS, plural, one {Last # day} other {Last # days}}"
 msgstr "{STATS_DAYS, plural, one {Last # day} other {Last # days}}"
 
-#: src/features/workspace/utils.ts:204
+#: src/features/workspace/utils.ts:206
 msgid "{subThreads, plural, one {# sub-thread running} other {# sub-threads running}}"
 msgstr "{subThreads, plural, one {# sub-thread running} other {# sub-threads running}}"
 
@@ -4038,7 +4042,7 @@ msgstr "Add pointers…"
 msgid "Add project"
 msgstr "Add project"
 
-#: src/features/workspace/utils.ts:476
+#: src/features/workspace/utils.ts:478
 msgid "Add project folder"
 msgstr "Add project folder"
 
@@ -4080,7 +4084,7 @@ msgid "Add skill"
 msgstr "Add skill"
 
 #: src/features/snippets/components/snippet-dialog.tsx:94
-#: src/features/snippets/components/snippet-dialog.tsx:165
+#: src/features/snippets/components/snippet-dialog.tsx:166
 #: src/features/snippets/components/snippets-section.tsx:49
 msgid "Add snippet"
 msgstr "Add snippet"
@@ -4865,7 +4869,7 @@ msgstr "Arranging the notes…"
 msgid "As added"
 msgstr "As added"
 
-#: src/features/snippets/components/snippet-dialog.tsx:152
+#: src/features/snippets/components/snippet-dialog.tsx:153
 msgid "As in VS Code: <0>{stop}</0> is a place Tab goes to, <1>{placeholder}</1> one with a text, <2>{choices}</2> one with a choice, <3>{end}</3> the last. <4>{variable}</4> is the name of the file. Escape, then Tab leaves this field."
 msgstr "As in VS Code: <0>{stop}</0> is a place Tab goes to, <1>{placeholder}</1> one with a text, <2>{choices}</2> one with a choice, <3>{end}</3> the last. <4>{variable}</4> is the name of the file. Escape, then Tab leaves this field."
 
@@ -5434,6 +5438,10 @@ msgstr "Bold text in bright colours"
 msgid "Bookmarks"
 msgstr "Bookmarks"
 
+#: src/features/editor/comfort-commands.ts:48
+msgid "Bookmarks are set in the file, not in its changes"
+msgstr "Bookmarks are set in the file, not in its changes"
+
 #: src/features/simulators/constants.ts:59
 msgid "Boot simulator"
 msgstr "Boot simulator"
@@ -5797,7 +5805,7 @@ msgstr "Can’t hear {languageName}, the dictation language."
 #: src/features/skills/components/delete-skill-dialog.tsx:50
 #: src/features/skills/components/install-dialog.tsx:229
 #: src/features/skills/components/install-dialog.tsx:255
-#: src/features/snippets/components/snippet-dialog.tsx:162
+#: src/features/snippets/components/snippet-dialog.tsx:163
 #: src/features/terminal/components/clear-history-button.tsx:53
 #: src/features/terminal/components/terminal-panel.tsx:193
 #: src/features/themes/components/add-theme-dialog.tsx:268
@@ -5933,27 +5941,27 @@ msgstr "Change the shortcut for {title}, now {spokenKeys}"
 msgid "Change the shortcut for {title}, now none"
 msgstr "Change the shortcut for {title}, now none"
 
-#: src/features/editor/comfort-commands.ts:61
+#: src/features/editor/comfort-commands.ts:70
 msgid "Change to camelCase"
 msgstr "Change to camelCase"
 
-#: src/features/editor/comfort-commands.ts:63
+#: src/features/editor/comfort-commands.ts:72
 msgid "Change to kebab-case"
 msgstr "Change to kebab-case"
 
-#: src/features/editor/comfort-commands.ts:59
+#: src/features/editor/comfort-commands.ts:68
 msgid "Change to lower case"
 msgstr "Change to lower case"
 
-#: src/features/editor/comfort-commands.ts:62
+#: src/features/editor/comfort-commands.ts:71
 msgid "Change to snake_case"
 msgstr "Change to snake_case"
 
-#: src/features/editor/comfort-commands.ts:60
+#: src/features/editor/comfort-commands.ts:69
 msgid "Change to Title Case"
 msgstr "Change to Title Case"
 
-#: src/features/editor/comfort-commands.ts:58
+#: src/features/editor/comfort-commands.ts:67
 msgid "Change to UPPER CASE"
 msgstr "Change to UPPER CASE"
 
@@ -7463,7 +7471,7 @@ msgstr "Copy command"
 msgid "Copy error"
 msgstr "Copy error"
 
-#: src/features/files/utils.ts:442
+#: src/features/files/utils.ts:444
 msgid "Copy file"
 msgstr "Copy file"
 
@@ -7508,7 +7516,7 @@ msgstr "Copy on select"
 #: src/features/agent-hub/components/hub-editor.tsx:77
 #: src/features/agent-hub/components/hub-editor.tsx:81
 #: src/features/editor/utils.ts:378
-#: src/features/files/utils.ts:444
+#: src/features/files/utils.ts:446
 #: src/features/sidebar/components/thread-context-menu.tsx:131
 #: src/features/threads/components/thread-actions-menu.tsx:125
 #: src/features/threads/components/thread-actions-menu.tsx:128
@@ -7527,7 +7535,7 @@ msgid "Copy prompt"
 msgstr "Copy prompt"
 
 #: src/features/editor/utils.ts:379
-#: src/features/files/utils.ts:445
+#: src/features/files/utils.ts:447
 msgid "Copy relative path"
 msgstr "Copy relative path"
 
@@ -7833,7 +7841,7 @@ msgstr "Could not export the automations: {detail}"
 msgid "Could not export the settings"
 msgstr "Could not export the settings"
 
-#: src/features/snippets/utils.ts:78
+#: src/features/snippets/utils.ts:111
 msgid "Could not export the snippets"
 msgstr "Could not export the snippets"
 
@@ -7867,7 +7875,7 @@ msgstr "Could not import {name}: {detail}"
 msgid "Could not import the automations: {detail}"
 msgstr "Could not import the automations: {detail}"
 
-#: src/features/snippets/utils.ts:67
+#: src/features/snippets/utils.ts:100
 msgid "Could not import the snippets"
 msgstr "Could not import the snippets"
 
@@ -8010,7 +8018,7 @@ msgstr "Could not prepare the fix: {reason}"
 msgid "Could not quit: {reason}"
 msgstr "Could not quit: {reason}"
 
-#: src/features/snippets/utils.ts:38
+#: src/features/snippets/utils.ts:51
 #: src/features/user-plugins/utils.ts:248
 msgid "Could not read {name}"
 msgstr "Could not read {name}"
@@ -8588,7 +8596,7 @@ msgstr "Cut"
 msgid "Cut a big branch into parts that people can review one at a time."
 msgstr "Cut a big branch into parts that people can review one at a time."
 
-#: src/features/files/utils.ts:441
+#: src/features/files/utils.ts:443
 msgid "Cut file"
 msgstr "Cut file"
 
@@ -8949,7 +8957,7 @@ msgstr "Deleted {0}"
 
 #: src/features/bots/utils.ts:156
 #: src/features/scripts/utils.ts:53
-#: src/features/snippets/utils.ts:29
+#: src/features/snippets/utils.ts:42
 msgid "Deleted {name}"
 msgstr "Deleted {name}"
 
@@ -10047,7 +10055,7 @@ msgstr "Export settings"
 msgid "Export settings…"
 msgstr "Export settings…"
 
-#: src/features/snippets/utils.ts:73
+#: src/features/snippets/utils.ts:106
 msgid "Export snippets"
 msgstr "Export snippets"
 
@@ -10436,7 +10444,7 @@ msgstr "Find in file"
 msgid "Find in Files"
 msgstr "Find in Files"
 
-#: src/features/files/utils.ts:440
+#: src/features/files/utils.ts:442
 msgid "Find in folder"
 msgstr "Find in folder"
 
@@ -10684,11 +10692,11 @@ msgstr "Fold"
 msgid "Fold {title}"
 msgstr "Fold {title}"
 
-#: src/features/editor/comfort-commands.ts:65
+#: src/features/editor/comfort-commands.ts:74
 msgid "Fold all"
 msgstr "Fold all"
 
-#: src/features/editor/comfort-commands.ts:70
+#: src/features/editor/comfort-commands.ts:79
 msgid "Fold level {level}"
 msgstr "Fold level {level}"
 
@@ -11393,7 +11401,7 @@ msgstr "Go to Memory"
 msgid "Go to my messages"
 msgstr "Go to my messages"
 
-#: src/features/editor/comfort-commands.ts:76
+#: src/features/editor/comfort-commands.ts:85
 msgid "Go to next bookmark"
 msgstr "Go to next bookmark"
 
@@ -11409,7 +11417,7 @@ msgstr "Go to next prompt"
 msgid "Go to Plugins"
 msgstr "Go to Plugins"
 
-#: src/features/editor/comfort-commands.ts:77
+#: src/features/editor/comfort-commands.ts:86
 msgid "Go to previous bookmark"
 msgstr "Go to previous bookmark"
 
@@ -12214,11 +12222,11 @@ msgid "Image {position}"
 msgstr "Image {position}"
 
 #. placeholder {0}: project.name
-#: src/features/workspace/utils.ts:504
+#: src/features/workspace/utils.ts:507
 msgid "Image for {0}"
 msgstr "Image for {0}"
 
-#: src/features/workspace/utils.ts:506
+#: src/features/workspace/utils.ts:509
 msgid "Images"
 msgstr "Images"
 
@@ -12268,7 +12276,7 @@ msgstr "Import settings"
 msgid "Import settings…"
 msgstr "Import settings…"
 
-#: src/features/snippets/utils.ts:47
+#: src/features/snippets/utils.ts:68
 msgid "Import snippets"
 msgstr "Import snippets"
 
@@ -12346,7 +12354,7 @@ msgid "In a shorter month it runs on the last day."
 msgstr "In a shorter month it runs on the last day."
 
 #: src/features/settings/constants.ts:508
-#: src/features/shortcuts/utils.ts:244
+#: src/features/shortcuts/utils.ts:246
 msgid "In a thread"
 msgstr "In a thread"
 
@@ -12354,7 +12362,7 @@ msgstr "In a thread"
 msgid "in a worktree"
 msgstr "in a worktree"
 
-#: src/features/shortcuts/utils.ts:236
+#: src/features/shortcuts/utils.ts:238
 msgid "In an editor with many files"
 msgstr "In an editor with many files"
 
@@ -12403,15 +12411,15 @@ msgstr "In that project it would wait for itself, so nothing was saved."
 msgid "In the app"
 msgstr "In the app"
 
-#: src/features/shortcuts/utils.ts:238
+#: src/features/shortcuts/utils.ts:240
 msgid "In the editor"
 msgstr "In the editor"
 
-#: src/features/shortcuts/utils.ts:240
+#: src/features/shortcuts/utils.ts:242
 msgid "In the Files tree"
 msgstr "In the Files tree"
 
-#: src/features/shortcuts/utils.ts:242
+#: src/features/shortcuts/utils.ts:244
 msgid "In the message box"
 msgstr "In the message box"
 
@@ -12436,7 +12444,7 @@ msgstr "In the selection"
 msgid "In the sidebar"
 msgstr "In the sidebar"
 
-#: src/features/shortcuts/utils.ts:234
+#: src/features/shortcuts/utils.ts:236
 msgid "In the terminal"
 msgstr "In the terminal"
 
@@ -13479,7 +13487,7 @@ msgstr "Jobs to merge"
 msgid "Jobs you finished in the last 8 weeks and that are still on the board."
 msgstr "Jobs you finished in the last 8 weeks and that are still on the board."
 
-#: src/features/editor/comfort-commands.ts:54
+#: src/features/editor/comfort-commands.ts:63
 msgid "Join lines"
 msgstr "Join lines"
 
@@ -13914,7 +13922,15 @@ msgstr "Left out"
 msgid "Left out because you have not approved it yet: {proposed}"
 msgstr "Left out because you have not approved it yet: {proposed}"
 
-#: src/features/snippets/utils.ts:54
+#: src/features/snippets/utils.ts:85
+msgid "Left out, because there can be only {most} snippets: {over}"
+msgstr "Left out, because there can be only {most} snippets: {over}"
+
+#: src/features/snippets/utils.ts:84
+msgid "Left out, because they are longer than {max} characters: {tooLong}"
+msgstr "Left out, because they are longer than {max} characters: {tooLong}"
+
+#: src/features/snippets/utils.ts:83
 msgid "Left out, because they have no prefix or no text: {skipped}"
 msgstr "Left out, because they have no prefix or no text: {skipped}"
 
@@ -14021,7 +14037,7 @@ msgstr "Line {line}: {whole}. {text} becomes {replacement}"
 msgid "Line {lines}"
 msgstr "Line {lines}"
 
-#: src/features/editor/bookmarks.ts:131
+#: src/features/editor/bookmarks.ts:133
 msgid "Line {number}"
 msgstr "Line {number}"
 
@@ -15321,7 +15337,7 @@ msgid "Move to {label}"
 msgstr "Move to {label}"
 
 #: src/features/files/components/trash-dialog.tsx:49
-#: src/features/files/utils.ts:447
+#: src/features/files/utils.ts:449
 #: src/features/skills/components/delete-skill-dialog.tsx:53
 msgid "Move to Trash"
 msgstr "Move to Trash"
@@ -15602,7 +15618,7 @@ msgstr "New chat"
 msgid "New default shortcuts share keys with some of yours"
 msgstr "New default shortcuts share keys with some of yours"
 
-#: src/features/files/utils.ts:435
+#: src/features/files/utils.ts:437
 msgid "New file"
 msgstr "New file"
 
@@ -15622,7 +15638,7 @@ msgstr "New file name"
 msgid "New File…"
 msgstr "New File…"
 
-#: src/features/files/utils.ts:436
+#: src/features/files/utils.ts:438
 msgid "New folder"
 msgstr "New folder"
 
@@ -15723,7 +15739,7 @@ msgstr "New Terminal"
 #: src/features/tabs/components/tab-strip.tsx:83
 #: src/features/tabs/components/tab-strip.tsx:86
 #: src/features/workspace/store.ts:141
-#: src/features/workspace/utils.ts:44
+#: src/features/workspace/utils.ts:46
 msgid "New thread"
 msgstr "New thread"
 
@@ -15823,7 +15839,7 @@ msgstr "Next"
 msgid "Next {next}"
 msgstr "Next {next}"
 
-#: src/features/workspace/utils.ts:118
+#: src/features/workspace/utils.ts:120
 msgid "Next {weekday}"
 msgstr "Next {weekday}"
 
@@ -15881,7 +15897,7 @@ msgstr "Next terminal"
 msgid "Next Terminal"
 msgstr "Next Terminal"
 
-#: src/features/workspace/utils.ts:116
+#: src/features/workspace/utils.ts:118
 msgid "Next week"
 msgstr "Next week"
 
@@ -15978,8 +15994,8 @@ msgstr "No banner? Check that System Settings → Notifications allows Mood Code
 msgid "No bookmarks found."
 msgstr "No bookmarks found."
 
-#: src/features/editor/bookmarks.ts:124
-#: src/features/editor/comfort-commands.ts:48
+#: src/features/editor/bookmarks.ts:126
+#: src/features/editor/comfort-commands.ts:57
 msgid "No bookmarks in this file"
 msgstr "No bookmarks in this file"
 
@@ -16141,7 +16157,7 @@ msgid "No hooks in this file yet. Add one with Add hook."
 msgstr "No hooks in this file yet. Add one with Add hook."
 
 #. placeholder {0}: project.name
-#: src/features/workspace/utils.ts:448
+#: src/features/workspace/utils.ts:450
 msgid "No icon found in {0}"
 msgstr "No icon found in {0}"
 
@@ -16370,8 +16386,8 @@ msgstr "no project"
 #: src/features/splits/components/split-header.tsx:61
 #: src/features/splits/components/split-thread-picker.tsx:52
 #: src/features/splits/components/split-thread-picker.tsx:86
-#: src/features/workspace/utils.ts:343
-#: src/features/workspace/utils.ts:366
+#: src/features/workspace/utils.ts:345
+#: src/features/workspace/utils.ts:368
 msgid "No project"
 msgstr "No project"
 
@@ -16488,7 +16504,7 @@ msgstr "No skills match."
 msgid "No skills yet. Install one from a link, or make a new one."
 msgstr "No skills yet. Install one from a link, or make a new one."
 
-#: src/features/snippets/utils.ts:56
+#: src/features/snippets/utils.ts:90
 msgid "No snippets found in it"
 msgstr "No snippets found in it"
 
@@ -17222,7 +17238,7 @@ msgstr "Notify me when"
 #: src/features/sidebar/components/compact-card.tsx:118
 #: src/features/sidebar/components/rail-thread-row.tsx:93
 #: src/features/sidebar/components/thread-row-preview.tsx:106
-#: src/features/workspace/utils.ts:48
+#: src/features/workspace/utils.ts:50
 msgid "now"
 msgstr "now"
 
@@ -17731,7 +17747,7 @@ msgstr "Open in browser"
 msgid "Open in editor"
 msgstr "Open in editor"
 
-#: src/features/files/utils.ts:439
+#: src/features/files/utils.ts:441
 msgid "Open in integrated terminal"
 msgstr "Open in integrated terminal"
 
@@ -17864,7 +17880,7 @@ msgstr "Open the chat"
 msgid "Open the file"
 msgstr "Open the file"
 
-#: src/features/excerpts/commands.ts:58
+#: src/features/excerpts/commands.ts:59
 msgid "Open the file at the cursor"
 msgstr "Open the file at the cursor"
 
@@ -17872,7 +17888,7 @@ msgstr "Open the file at the cursor"
 msgid "Open the file to choose which text to keep."
 msgstr "Open the file to choose which text to keep."
 
-#: src/features/excerpts/commands.ts:48
+#: src/features/excerpts/commands.ts:49
 msgid "Open the problems in one editor"
 msgstr "Open the problems in one editor"
 
@@ -17888,7 +17904,7 @@ msgstr "Open the reviewer’s thread"
 msgid "Open the run"
 msgstr "Open the run"
 
-#: src/features/excerpts/commands.ts:41
+#: src/features/excerpts/commands.ts:42
 msgid "Open the search results in one editor"
 msgstr "Open the search results in one editor"
 
@@ -17896,7 +17912,7 @@ msgstr "Open the search results in one editor"
 msgid "Open the thread {title}"
 msgstr "Open the thread {title}"
 
-#: src/features/excerpts/commands.ts:53
+#: src/features/excerpts/commands.ts:54
 msgid "Open the uncommitted changes in one editor"
 msgstr "Open the uncommitted changes in one editor"
 
@@ -17919,7 +17935,7 @@ msgstr "Open thread in new split"
 msgid "Open thread in split"
 msgstr "Open thread in split"
 
-#: src/features/files/utils.ts:437
+#: src/features/files/utils.ts:439
 msgid "Open to the side"
 msgstr "Open to the side"
 
@@ -18331,7 +18347,7 @@ msgstr "Past 24h"
 msgid "Paste"
 msgstr "Paste"
 
-#: src/features/files/utils.ts:443
+#: src/features/files/utils.ts:445
 msgid "Paste file"
 msgstr "Paste file"
 
@@ -18345,7 +18361,7 @@ msgstr "pasted image"
 
 #: src/features/agent-hub/components/hub-editor.tsx:82
 #: src/features/editor/utils.ts:186
-#: src/features/files/utils.ts:399
+#: src/features/files/utils.ts:401
 #: src/features/sidebar/components/thread-context-menu.tsx:129
 #: src/features/threads/components/thread-actions-menu.tsx:129
 msgid "Path"
@@ -19768,7 +19784,7 @@ msgid "Relative"
 msgstr "Relative"
 
 #: src/features/editor/utils.ts:188
-#: src/features/files/utils.ts:402
+#: src/features/files/utils.ts:404
 msgid "Relative path"
 msgstr "Relative path"
 
@@ -19953,7 +19969,7 @@ msgstr "Remove point {number}"
 msgid "Remove project"
 msgstr "Remove project"
 
-#: src/features/editor/comfort-commands.ts:57
+#: src/features/editor/comfort-commands.ts:66
 msgid "Remove repeated lines"
 msgstr "Remove repeated lines"
 
@@ -20099,7 +20115,7 @@ msgstr "Rename {name}"
 msgid "Rename chat"
 msgstr "Rename chat"
 
-#: src/features/files/utils.ts:446
+#: src/features/files/utils.ts:448
 msgid "Rename file"
 msgstr "Rename file"
 
@@ -20537,7 +20553,7 @@ msgstr "Reveal"
 #: src/features/editor/utils.ts:380
 #: src/features/files/components/file-tree.tsx:317
 #: src/features/files/components/file-tree.tsx:356
-#: src/features/files/utils.ts:438
+#: src/features/files/utils.ts:440
 #: src/features/memory/components/note-menu.tsx:68
 #: src/features/memory/components/note-menu.tsx:110
 #: src/features/menu-bar/constants.ts:65
@@ -21109,7 +21125,7 @@ msgstr "Sample threads as the sidebar shows them"
 #: src/features/schedules/components/editor-page.tsx:148
 #: src/features/scripts/components/script-dialog.tsx:209
 #: src/features/settings/components/provider-env.tsx:103
-#: src/features/snippets/components/snippet-dialog.tsx:165
+#: src/features/snippets/components/snippet-dialog.tsx:166
 msgid "Save"
 msgstr "Save"
 
@@ -21806,7 +21822,7 @@ msgstr "Set a time on each, then turn the task off in Claude desktop so it does 
 msgid "Set as the upstream branch."
 msgstr "Set as the upstream branch."
 
-#: src/features/editor/comfort-commands.ts:75
+#: src/features/editor/comfort-commands.ts:84
 msgid "Set or remove a bookmark"
 msgstr "Set or remove a bookmark"
 
@@ -22096,7 +22112,7 @@ msgstr "Show beside the graph"
 msgid "Show bold text in the bright variant of its colour, as most terminals do."
 msgstr "Show bold text in the bright variant of its colour, as most terminals do."
 
-#: src/features/editor/comfort-commands.ts:80
+#: src/features/editor/comfort-commands.ts:89
 msgid "Show bookmarks"
 msgstr "Show bookmarks"
 
@@ -22197,7 +22213,7 @@ msgstr "Show memory as"
 msgid "Show more"
 msgstr "Show more"
 
-#: src/features/excerpts/commands.ts:66
+#: src/features/excerpts/commands.ts:67
 msgid "Show more lines around the cursor"
 msgstr "Show more lines around the cursor"
 
@@ -22332,7 +22348,7 @@ msgstr "Shows nothing: it needs files or a network it cannot reach here."
 msgid "Shows nothing: the page is empty."
 msgstr "Shows nothing: the page is empty."
 
-#: src/features/editor/comfort-commands.ts:53
+#: src/features/editor/comfort-commands.ts:62
 msgid "Shrink selection"
 msgstr "Shrink selection"
 
@@ -22622,7 +22638,7 @@ msgstr "snippet snippets template prefix placeholder tab stop completion vs code
 msgid "Snippets"
 msgstr "Snippets"
 
-#: src/features/snippets/utils.ts:76
+#: src/features/snippets/utils.ts:109
 msgid "Snippets exported"
 msgstr "Snippets exported"
 
@@ -22728,11 +22744,11 @@ msgstr "Sort and group"
 msgid "Sort by"
 msgstr "Sort by"
 
-#: src/features/editor/comfort-commands.ts:55
+#: src/features/editor/comfort-commands.ts:64
 msgid "Sort lines from A to Z"
 msgstr "Sort lines from A to Z"
 
-#: src/features/editor/comfort-commands.ts:56
+#: src/features/editor/comfort-commands.ts:65
 msgid "Sort lines from Z to A"
 msgstr "Sort lines from Z to A"
 
@@ -22745,8 +22761,8 @@ msgid "Sort new issues"
 msgstr "Sort new issues"
 
 #: src/features/settings/constants.ts:933
-msgid "Sort the imports and remove unused ones each time you save, when the language server can. A save never waits longer than three seconds for it."
-msgstr "Sort the imports and remove unused ones each time you save, when the language server can. A save never waits longer than three seconds for it."
+msgid "Sort the imports each time you save, when the language server can. Organize imports (⌥⇧O) removes unused ones too. A save never waits longer than three seconds for it."
+msgstr "Sort the imports each time you save, when the language server can. Organize imports (⌥⇧O) removes unused ones too. A save never waits longer than three seconds for it."
 
 #: src/features/bots/templates/skills.ts:31
 msgid "Sort the inbox"
@@ -23618,7 +23634,7 @@ msgstr "Supported providers approve routine actions; others still ask."
 msgid "SVG image"
 msgstr "SVG image"
 
-#: src/features/editor/comfort-commands.ts:64
+#: src/features/editor/comfort-commands.ts:73
 msgid "Swap the characters around the cursor"
 msgstr "Swap the characters around the cursor"
 
@@ -25035,6 +25051,10 @@ msgstr "The tests pass"
 msgid "The text changed while the language server was working. Try again."
 msgstr "The text changed while the language server was working. Try again."
 
+#: src/features/snippets/utils.ts:27
+msgid "The text is too long: a snippet can have {max} characters."
+msgstr "The text is too long: a snippet can have {max} characters."
+
 #: src/features/user-plugins/reference.ts:348
 msgid "The text of a file, up to 4 MB."
 msgstr "The text of a file, up to 4 MB."
@@ -25318,7 +25338,7 @@ msgstr "Thin lines down each level of indentation. The one around the cursor is 
 msgid "THINK"
 msgstr "THINK"
 
-#: src/features/workspace/utils.ts:114
+#: src/features/workspace/utils.ts:116
 msgid "This afternoon"
 msgstr "This afternoon"
 
@@ -25364,7 +25384,7 @@ msgstr "This computer’s key: <0>{0}</0>"
 msgid "This conflict has more than one ======= line, so solve it by hand."
 msgstr "This conflict has more than one ======= line, so solve it by hand."
 
-#: src/features/workspace/utils.ts:114
+#: src/features/workspace/utils.ts:116
 msgid "This evening"
 msgstr "This evening"
 
@@ -25535,7 +25555,7 @@ msgstr "This message was sent before forking was supported"
 msgid "This model has no reasoning levels."
 msgstr "This model has no reasoning levels."
 
-#: src/features/workspace/utils.ts:114
+#: src/features/workspace/utils.ts:116
 msgid "This morning"
 msgstr "This morning"
 
@@ -25592,6 +25612,10 @@ msgstr "This runs at night. A run starts only while this Mac is awake, and with 
 #: src/features/settings/components/provider-detail.tsx:322
 msgid "This sign-in reports no usage limits."
 msgstr "This sign-in reports no usage limits."
+
+#: src/features/snippets/session.ts:224
+msgid "This snippet makes too much text"
+msgstr "This snippet makes too much text"
 
 #: src/features/jobs/components/land-dialogs.tsx:283
 #: src/features/jobs/components/land-dialogs.tsx:443
@@ -25882,7 +25906,7 @@ msgstr "To review"
 msgid "To share it, put the folder in a Git repository of its own, with `mood-plugin.json` at the root, and tag versions like `v1.0.0`. Others add it with `owner/repo`."
 msgstr "To share it, put the folder in a Git repository of its own, with `mood-plugin.json` at the root, and tag versions like `v1.0.0`. Others add it with `owner/repo`."
 
-#: src/features/workspace/utils.ts:99
+#: src/features/workspace/utils.ts:101
 msgid "Today"
 msgstr "Today"
 
@@ -25961,8 +25985,8 @@ msgstr "Tom is blocked since Tuesday: “rebase or merge?” on cors#210."
 msgid "TOML · checked when you save"
 msgstr "TOML · checked when you save"
 
-#: src/features/workspace/utils.ts:100
-#: src/features/workspace/utils.ts:115
+#: src/features/workspace/utils.ts:102
+#: src/features/workspace/utils.ts:117
 msgid "Tomorrow"
 msgstr "Tomorrow"
 
@@ -26364,7 +26388,7 @@ msgstr "Underline"
 #: src/features/sidebar/components/thread-rows-dialog.tsx:121
 #: src/features/sidebar/utils.ts:158
 #: src/features/skills/utils.ts:63
-#: src/features/snippets/utils.ts:64
+#: src/features/snippets/utils.ts:97
 msgid "Undo"
 msgstr "Undo"
 
@@ -26396,7 +26420,7 @@ msgstr "Undone"
 msgid "Undone in {fileCount}."
 msgstr "Undone in {fileCount}."
 
-#: src/features/editor/comfort-commands.ts:66
+#: src/features/editor/comfort-commands.ts:75
 msgid "Unfold all"
 msgstr "Unfold all"
 
@@ -26840,7 +26864,7 @@ msgid "Uses your {language} · Command"
 msgstr "Uses your {language} · Command"
 
 #. placeholder {0}: found.path
-#: src/features/workspace/utils.ts:453
+#: src/features/workspace/utils.ts:455
 msgid "Using {0}"
 msgstr "Using {0}"
 
@@ -26910,7 +26934,7 @@ msgstr "Voice"
 msgid "Volume"
 msgstr "Volume"
 
-#: src/features/snippets/utils.ts:48
+#: src/features/snippets/utils.ts:69
 msgid "VS Code snippets"
 msgstr "VS Code snippets"
 
@@ -28175,6 +28199,10 @@ msgstr "You declined the hand-off to “{title}”"
 #: src/features/updates/components/update-item.tsx:149
 msgid "You have {currentVersion}."
 msgstr "You have {currentVersion}."
+
+#: src/features/snippets/utils.ts:30
+msgid "You have {most} snippets, which is the most there can be."
+msgstr "You have {most} snippets, which is the most there can be."
 
 #: src/features/schedules/components/automation-proposal-card.tsx:104
 msgid "You said no."

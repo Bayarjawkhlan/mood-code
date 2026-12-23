@@ -369,7 +369,9 @@ export const trashItems = async (paths: Array<string>) => {
     toast.error(t`Could not move to the Trash: ${reason}`)
     return false
   }
-  useEditor.getState().removeTabs(tabsUnder(useEditor.getState().groups, paths))
+  const { groups, removeTabs, dropBookmarks } = useEditor.getState()
+  removeTabs(tabsUnder(groups, paths))
+  dropBookmarks((path) => paths.some((gone) => isInside(gone, path)))
   files.forget(paths)
   await files.refreshLoaded()
   return true

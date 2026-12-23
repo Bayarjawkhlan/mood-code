@@ -930,7 +930,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'organizeImportsOnSave',
         title: msg`Organize imports on save`,
-        description: msg`Sort the imports and remove unused ones each time you save, when the language server can. A save never waits longer than three seconds for it.`,
+        description: msg`Sort the imports each time you save, when the language server can. Organize imports (⌥⇧O) removes unused ones too. A save never waits longer than three seconds for it.`,
         group: msg`Saving`
       },
       {

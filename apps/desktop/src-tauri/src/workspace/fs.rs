@@ -696,6 +696,15 @@ pub async fn fs_resolve_paths(
     .await
 }
 
+// macOS reports the real path, while the window knows the project by the one it was opened with.
+fn as_opened(path: &Path, opened: &Path, real: &Path) -> PathBuf {
+    match path.strip_prefix(real) {
+        Ok(rest) if rest.as_os_str().is_empty() => opened.to_owned(),
+        Ok(rest) => opened.join(rest),
+        Err(_) => path.to_owned(),
+    }
+}
+
 #[tauri::command]
 pub fn watch_dir(
     app: AppHandle,
@@ -705,6 +714,8 @@ pub fn watch_dir(
 ) -> AppResult<()> {
     let label = window.label().to_owned();
     let target = label.clone();
+    let opened = PathBuf::from(&path);
+    let real = opened.canonicalize().unwrap_or_else(|_| opened.clone());
     let mut watcher = notify::recommended_watcher(move |result: notify::Result<notify::Event>| {
         let Ok(event) = result else { return };
         if event.paths.iter().any(|path| is_git_state(path)) {
@@ -715,7 +726,11 @@ pub fn watch_dir(
             .iter()
             .filter(|path| !path.components().any(|part| is_hidden(part.as_os_str())))
             .filter(|path| !path.to_string_lossy().ends_with(".mood-tmp"))
-            .map(|path| path.to_string_lossy().into_owned())
+            .map(|path| {
+                as_opened(path, &opened, &real)
+                    .to_string_lossy()
+                    .into_owned()
+            })
             .collect();
         if !paths.is_empty() {
             let _ = app.emit_to(target.as_str(), "fs-changed", paths);
@@ -776,6 +791,30 @@ mod tests {
             .iter()
             .map(|entry| (entry.name.as_str(), entry.is_dir, entry.is_ignored))
             .collect()
+    }
+
+    #[test]
+    fn a_change_in_a_linked_project_has_the_path_it_was_opened_with() {
+        let [opened, real] = ["/tmp/shop", "/private/tmp/shop"].map(Path::new);
+        let shown = |path: &str| as_opened(Path::new(path), opened, real);
+        assert_eq!(
+            shown("/private/tmp/shop/src/a.ts"),
+            Path::new("/tmp/shop/src/a.ts")
+        );
+        assert_eq!(shown("/private/tmp/shop"), opened);
+        assert_eq!(shown("/tmp/shop/b.ts"), Path::new("/tmp/shop/b.ts"));
+        assert_eq!(
+            shown("/private/tmp/shop-2/c.ts"),
+            Path::new("/private/tmp/shop-2/c.ts")
+        );
+        assert_eq!(
+            as_opened(
+                Path::new("/shop/a.ts"),
+                Path::new("/shop"),
+                Path::new("/shop")
+            ),
+            Path::new("/shop/a.ts")
+        );
     }
 
     #[test]

@@ -195,12 +195,22 @@ const sourceActions = async (path: string, ready: ReadyClient, kind: string): Pr
 }
 
 // Null when no server of the file knows how.
-export const organizeImports = async (path: string, options?: RunOptions): Promise<EditOutcome | null> => {
+const runSource = async (path: string, kind: string, options?: RunOptions): Promise<EditOutcome | null> => {
   for (const ready of readyClients(path, 'codeActionProvider')) {
-    const [action] = await sourceActions(path, ready, 'source.organizeImports')
+    const [action] = await sourceActions(path, ready, kind)
     if (action) return runAction(path, action, options)
   }
   return null
+}
+
+const sortImports = (path: string, options: RunOptions) => runSource(path, 'source.organizeImports', options)
+
+// TypeScript's server only sorts when asked to organize; unused imports are an action of their own.
+export const organizeImports = async (path: string): Promise<EditOutcome | null> => {
+  const removed = await runSource(path, 'source.removeUnusedImports')
+  if (removed === 'shown') return removed
+  const sorted = await runSource(path, 'source.organizeImports')
+  return removed === 'applied' ? removed : (sorted ?? removed)
 }
 
 // One after the other, since each counts from the text the one before left.
@@ -230,7 +240,7 @@ onBeforeSave(async (path) => {
       resolve()
     }, SAVE_ACTION_MS)
   })
-  const work = organizeImports(path, { isQuiet: true, signal: over.signal }).catch((error: unknown) =>
+  const work = sortImports(path, { isQuiet: true, signal: over.signal }).catch((error: unknown) =>
     console.error('Could not organize the imports', error)
   )
   await Promise.race([work, late])

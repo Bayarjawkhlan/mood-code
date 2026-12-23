@@ -413,8 +413,16 @@ Chromium runtimes. One Tauri app cuts that memory.
   shows title and label fields over a CodeMirror source editor (Done, Esc or the Save key saves). New note, Move to,
   Reveal in Finder and Delete (to the Trash, with Undo) keep every index line in sync, and the secret check refuses
   key-like text. A note created or edited there carries `by: user` in its front matter ("Written by you"): the
-  curator never updates, merges or prunes it and its prompt says which notes are the user's. No memory graph, no
-  backlinks.
+  curator never updates, merges or prunes it and its prompt says which notes are the user's. The header switches
+  between Notes and **Graph** (spec `desktop/0089`): every note is a dot in its folder's colour, sized by its lines;
+  links are solid lines, related notes (a rare shared tag, one naming the other's title, or shared uncommon words) are
+  fainter and dashed, at most four per note. Pan, zoom at the pointer, drag a dot, hover to light its neighbours, click
+  to open the note beside the graph, right-click for its menu, or use Tab, the arrows and Enter. Its settings filter by
+  words, `#tag` and folder, show tags, missing notes and index files, and set sizes and forces. Dots keep their places
+  between visits and a new note grows in without moving the rest. Under an open note: a note graph (1 to 3 steps),
+  Linked from with the line around each link, and Related with its reason and a Link button. Typing `[[` completes note
+  titles, and renaming or moving a note updates the links to it, with Undo. Agents pass `related` when they save a
+  note, get likely related notes back, and add links with `memory_link`.
 - **Plugins** (spec `desktop/0057`): the Plugins page lists one language plugin per language and the icon themes as
   cards (logo, what it includes, size, Install or Installed ✓ with ⋯ Details / Remove…, Update with its size), with
   All / Installed (n) / Not installed tabs, search, the Languages / Icon themes / Custom chips and a "Suggested for
@@ -441,6 +449,23 @@ Chromium runtimes. One Tauri app cuts that memory.
   Catppuccin Icons, Symbols, vscode-icons and Seti are icon themes: Use, or Settings → Appearance → Icon theme, switches
   the file tree, tabs, quick open and file chips; Material stays built in and fills any icon a theme lacks. TypeScript
   starts installed; formatters downloaded before plugins are moved into their plugin, which becomes installed.
+- **Your plugins** (spec `desktop/0085`, ADR 0025): **Add plugin** takes a plugin from a folder or a Git link
+  (`owner/repo`, a GitHub or https link, `#tag` or `#commit`; without one the newest version tag). A dialog shows what
+  it adds, what it may do, the hosts it reaches and every command line in full; nothing runs before **Add and allow**.
+  - A plugin can add tools (its own page as a right sidebar tab), themes, icon themes, formatters, language servers,
+    palette commands with shortcuts, status items (two at most) and prompts for the composer's / menu. Everything it
+    adds goes away when it is turned off; a chosen theme then falls back to the default.
+  - A tool's page has no network and no access of its own. It asks Mood Code through `window.mood`: project files, Git,
+    thread titles, the message box, notifications, `mood.fetch` to its listed hosts and its listed programs, each only
+    with the permission in its manifest. Links are asked about every time, and files that agents, editors, Git hooks and
+    CI run on their own cannot be written. A tool that stopped the app is not loaded at the next start.
+  - Git plugins are copied and update from their card. A folder plugin reloads when a file is saved. New permissions,
+    hosts or command lines hold a plugin back until **Review changes**. An update of a plugin with any access is
+    reviewed first and says how many files changed.
+  - A tool's tab is hidden by a right-click on it and comes back from the menu beside the tabs.
+  - **Create a plugin** writes a working plugin from one of six templates, holds the whole reference, and turns a
+    sentence into a prompt for an agent, to copy or to start a thread with. **Check plugin** lists every problem.
+    `examples/plugins/` holds the templates and the JSON schema of the manifest.
 - **Agent Hub** (spec `desktop/0074`, replaces the Skills page of `desktop/0056`): one page for everything the agent
   CLIs on this Mac read, with its own sidebar: Overview, Skills, Instructions, Hooks, and Configs & MCPs (each with a
   count), the detected agents as two-letter tags (Claude Code, Codex, Antigravity, Cursor, OpenCode, GitHub Copilot,

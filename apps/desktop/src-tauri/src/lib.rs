@@ -19,6 +19,7 @@ mod simulators;
 mod skills;
 pub mod system;
 mod terminal;
+mod user_plugins;
 mod voice;
 mod workspace;
 
@@ -45,6 +46,8 @@ pub fn run() {
             workspace::preview::SCHEME,
             workspace::preview::handle,
         )
+        .manage(user_plugins::UserPlugins::default())
+        .register_asynchronous_uri_scheme_protocol(user_plugins::SCHEME, user_plugins::handle)
         .manage(voice::VoiceState::default())
         .manage(plugins::Plugins::default())
         .manage(lsp::LanguageServers::default())
@@ -79,6 +82,7 @@ pub fn run() {
         })
         .on_window_event(app::tray::on_window_event)
         .setup(move |app| {
+            user_plugins::init(app.handle());
             app::window::create_main(app.handle())?;
             providers.init(&app::store::data_dir(app.handle())?);
             cli_updates.init(&app::store::data_dir(app.handle())?);
@@ -131,6 +135,25 @@ pub fn run() {
             plugins::plugins_adopt,
             plugins::plugins_languages,
             plugins::icon_theme_load,
+            user_plugins::user_plugins_list,
+            user_plugins::user_plugin_inspect_folder,
+            user_plugins::user_plugin_inspect_git,
+            user_plugins::user_plugin_review,
+            user_plugins::user_plugin_approve,
+            user_plugins::user_plugin_discard,
+            user_plugins::user_plugin_set_enabled,
+            user_plugins::user_plugin_check_update,
+            user_plugins::user_plugin_update,
+            user_plugins::user_plugin_reload,
+            user_plugins::user_plugin_remove,
+            user_plugins::user_plugin_check,
+            user_plugins::user_plugin_tool_loading,
+            user_plugins::user_plugin_theme,
+            user_plugins::user_plugin_icon_theme,
+            user_plugins::user_plugin_prompt,
+            user_plugins::user_plugin_run,
+            user_plugins::user_plugin_create,
+            user_plugins::plugin_host_call,
             lsp::lsp_start,
             lsp::lsp_send,
             lsp::lsp_stop,
@@ -320,6 +343,12 @@ pub fn run() {
             memory::memory_create,
             memory::memory_save,
             memory::memory_move,
+            memory::memory_follow_rename,
+            memory::memory_turn_back,
+            memory::memory_graph,
+            memory::memory_backlinks,
+            memory::memory_resolve,
+            memory::memory_link,
             memory::memory_changes,
             memory::memory_undo_change,
             memory::memory_curate,

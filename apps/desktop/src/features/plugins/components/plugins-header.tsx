@@ -2,9 +2,17 @@ import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger
+} from '@/components/ui/dropdown-menu'
 import { CustomFormatterDialog } from '@/features/formatter/components/custom-formatter-dialog'
 import { PageHeader } from '@/features/shell/components/page-header'
+import { useUserPlugins } from '@/features/user-plugins/store'
+import { addFromFolder } from '@/features/user-plugins/utils'
 import { cn } from '@/lib/utils'
 import { ChevronDownIcon, PlusIcon, RefreshCwIcon } from 'lucide-react'
 
@@ -12,6 +20,8 @@ type PluginsHeaderProps = { count: number | null; updates: number; isRefreshing:
 
 export const PluginsHeader = ({ count, updates, isRefreshing, onRefresh }: PluginsHeaderProps) => {
   const { t } = useLingui()
+  const setLinkOpen = useUserPlugins((state) => state.setLinkOpen)
+  const setCreating = useUserPlugins((state) => state.setCreating)
   const [isCustomOpen, setCustomOpen] = useState(false)
 
   return (
@@ -49,6 +59,16 @@ export const PluginsHeader = ({ count, updates, isRefreshing, onRefresh }: Plugi
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align='end'>
+          <DropdownMenuItem onSelect={() => void addFromFolder()}>
+            <Trans>From a folder…</Trans>
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setLinkOpen(true)}>
+            <Trans>From a Git link…</Trans>
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => setCreating(true)}>
+            <Trans>Create a plugin…</Trans>
+          </DropdownMenuItem>
+          <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => setCustomOpen(true)}>
             <Trans>Custom formatter…</Trans>
           </DropdownMenuItem>

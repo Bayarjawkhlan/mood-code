@@ -232,6 +232,17 @@ export const groupByCategory = (commands: ReadonlyArray<Command>) =>
     commands: commands.filter((command) => command.category === category)
   })).filter((group) => group.commands.length > 0)
 
+// The palette lists a plugin's commands under the plugin's own name.
+export const paletteGroups = (commands: ReadonlyArray<Command>) =>
+  groupByCategory(commands).flatMap((group) => {
+    const sources = [...new Set(group.commands.map((command) => command.source))]
+    return sources.map((source) => ({
+      key: `${group.category}\n${source ?? ''}`,
+      heading: source ?? CATEGORY_LABELS[group.category],
+      commands: group.commands.filter((command) => command.source === source)
+    }))
+  })
+
 export const matchesQuery = (command: Command, overrides: KeyOverrides, query: string) => {
   const needle = query.trim().toLowerCase()
   if (!needle) return true
@@ -239,6 +250,7 @@ export const matchesQuery = (command: Command, overrides: KeyOverrides, query: s
   const haystack = [
     searchText(command.title),
     searchText(CATEGORY_LABELS[command.category]),
+    command.source?.toLowerCase() ?? '',
     combo ? formatCombo(combo).toLowerCase() : '',
     combo ? speakCombo(combo).toLowerCase() : ''
   ]

@@ -7,6 +7,9 @@ import { isRemotePath } from '@/features/environments/mirror'
 import { baseName } from '@/features/files/paths'
 import { usePlugins } from '@/features/plugins/store'
 import { useSettings } from '@/features/settings/store'
+import { PLUGIN_SERVER_PREFIX, languageServers, matchesFileType } from '@/features/user-plugins/contributions'
+import type { PluginServer } from '@/features/user-plugins/contributions'
+import { useUserPlugins } from '@/features/user-plugins/store'
 import { projectRootOf } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import type { LintDiagnostic, LspEvent, LspServerInfo } from '@/lib/ipc'
@@ -86,12 +89,17 @@ class DocumentWorkspace extends Workspace {
   constructor(
     client: LSPClient,
     readonly root: string,
-    server: string
+    readonly server: string
   ) {
     super(client)
     this.files = [...documents]
       .filter(([, tracked]) => tracked.root === root && tracked.servers.includes(server))
-      .map(([path, tracked]) => new SyncedFile(path, uriFromPath(path), tracked.languageId, tracked.doc, tracked.doc))
+      .map(([path, tracked]) => this.fileOf(path, tracked))
+  }
+
+  private fileOf(path: string, tracked: TrackedDocument) {
+    const languageId = pluginServers.get(this.server)?.languageId ?? tracked.languageId
+    return new SyncedFile(path, uriFromPath(path), languageId, tracked.doc, tracked.doc)
   }
 
   getFile(uri: string) {
@@ -123,7 +131,7 @@ class DocumentWorkspace extends Workspace {
 
   add(path: string, tracked: TrackedDocument) {
     if (this.fileAt(path)) return
-    const file = new SyncedFile(path, uriFromPath(path), tracked.languageId, tracked.doc, tracked.doc)
+    const file = this.fileOf(path, tracked)
     this.files.push(file)
     if (this.client.connected) this.client.didOpen(file)
   }
@@ -168,7 +176,12 @@ export const parseConnectionKey = (key: string) => {
   return { server: key.slice(0, split), root: key.slice(split + 1) }
 }
 
-export const serverName = (server: string) => SERVERS.find((item) => item.id === server)?.name ?? server
+let pluginServers = new Map<string, PluginServer>()
+
+const isPluginServer = (server: string) => server.startsWith(PLUGIN_SERVER_PREFIX)
+
+export const serverName = (server: string) =>
+  pluginServers.get(server)?.name ?? SERVERS.find((item) => item.id === server)?.name ?? server
 
 const toolOf = (server: string) => SERVER_TOOLS[server] ?? server.slice(server.indexOf('/') + 1)
 
@@ -178,21 +191,23 @@ const servesLanguage = (item: (typeof SERVERS)[number], languageId: string) => {
   return languages.includes(languageId)
 }
 
-const isMain = (server: string) => SERVERS.find((item) => item.id === server)?.isMain === true
+const isMain = (server: string) => isPluginServer(server) || SERVERS.find((item) => item.id === server)?.isMain === true
 
 export const isEnabled = () => useSettings.getState().languageFeatures
 
 type Installed = ReturnType<typeof usePlugins.getState>['installed']
 
 // Main servers first, so hover and Go to Definition ask the language server before a linter.
-const serversOf = (languageId: string, installed: Installed) => {
+const serversOf = (path: string, languageId: string, installed: Installed) => {
   const plugin = LANGUAGE_PLUGINS[languageId]
   const tools = plugin ? (installed[plugin]?.tools ?? []) : []
-  return SERVERS.filter(
+  const builtIn = SERVERS.filter(
     (item) => item.id.startsWith(`${plugin}/`) && tools.includes(toolOf(item.id)) && servesLanguage(item, languageId)
   )
     .sort((a, b) => Number(b.isMain) - Number(a.isMain))
     .map((item): string => item.id)
+  const added = [...pluginServers.values()].filter((item) => matchesFileType(item.fileTypes, path))
+  return [...builtIn, ...added.map((item) => item.id)]
 }
 
 const setServer = useLanguageServers.getState().setServer
@@ -473,16 +488,19 @@ const scheduleSync = (connection: Connection) => {
 // A remote environment's file has no language server here: one would run on this Mac against no folder.
 const rootFor = (path: string) => (isRemotePath(path) ? null : (projectRootOf(path) ?? externalRoots.get(path) ?? null))
 
-export const isLanguagePath = (path: string) => !isRemotePath(path) && languageIdOf(path) !== null
+export const isLanguagePath = (path: string) =>
+  !isRemotePath(path) &&
+  (languageIdOf(path) !== null || [...pluginServers.values()].some((item) => matchesFileType(item.fileTypes, path)))
 
 const connectionsOf = (tracked: TrackedDocument) =>
   tracked.servers.flatMap((server) => connections.get(connectionKey(server, tracked.root)) ?? [])
 
 export const openDocument = (path: string, doc: Text) => {
-  const languageId = languageIdOf(path)
+  // A file of no known language is kept too: a plugin added later may bring a server for it.
+  const languageId = languageIdOf(path) ?? 'plaintext'
   const root = rootFor(path)
-  if (!languageId || !root || documents.has(path)) return
-  const tracked = { root, languageId, doc, servers: serversOf(languageId, usePlugins.getState().installed) }
+  if (!root || documents.has(path)) return
+  const tracked = { root, languageId, doc, servers: serversOf(path, languageId, usePlugins.getState().installed) }
   documents.set(path, tracked)
   for (const connection of connectionsOf(tracked)) connection.workspace?.add(path, tracked)
   for (const server of tracked.servers) ensureServer(root, server, path)
@@ -702,7 +720,7 @@ export const definitionsAt = async (path: string, pos: number): Promise<Array<De
 const applyServers = () => {
   const { installed } = usePlugins.getState()
   for (const [path, tracked] of documents) {
-    const next = isEnabled() ? serversOf(tracked.languageId, installed) : []
+    const next = isEnabled() ? serversOf(path, tracked.languageId, installed) : []
     for (const server of tracked.servers.filter((item) => !next.includes(item))) {
       connections.get(connectionKey(server, tracked.root))?.workspace?.remove(path)
       setDiagnostics(path, server, null)
@@ -722,4 +740,25 @@ useSettings.subscribe((state, previous) => {
 
 usePlugins.subscribe((state, previous) => {
   if (state.installed !== previous.installed) applyServers()
+})
+
+// A server whose command or files changed is an old one: it stops here and `applyServers` starts the new one.
+const applyPluginServers = () => {
+  const next = new Map(languageServers(useUserPlugins.getState().plugins).map((server) => [server.id, server]))
+  const isSame =
+    next.size === pluginServers.size &&
+    [...next].every(([id, server]) => {
+      const known = pluginServers.get(id)
+      return known?.version === server.version && known.fileTypes.join() === server.fileTypes.join()
+    })
+  if (isSame) return
+  const previous = pluginServers
+  pluginServers = next
+  for (const [key, { server }] of [...connections])
+    if (isPluginServer(server) && previous.get(server)?.version !== next.get(server)?.version) stopServer(key)
+  applyServers()
+}
+
+useUserPlugins.subscribe((state, previous) => {
+  if (state.plugins !== previous.plugins) applyPluginServers()
 })

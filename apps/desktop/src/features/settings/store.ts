@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { showPage } from '@/features/shell/utils'
 import { DEFAULT_SIDEBAR_ITEMS } from '@/features/sidebar/nav'
-import { themeScheme, writeUserThemes } from '@/features/themes/utils'
+import { customThemes, themeScheme, writeUserThemes } from '@/features/themes/utils'
 import { DEFAULT_SNOOZE_PRESETS } from '@/features/workspace/constants'
 import { activateLanguage } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
@@ -40,6 +40,8 @@ export const DEFAULT_SETTINGS: Settings = {
   language: 'system',
   theme: 'theme',
   userThemes: [],
+  pluginThemes: [],
+  hiddenTabs: [],
   interfaceFontFamily: DEFAULT_INTERFACE_FONT,
   interfaceFontSize: 13,
   chatWidth: 'comfortable',
@@ -138,7 +140,7 @@ export const applyInterfaceFontSize = (size: number) => {
   document.documentElement.style.fontSize = `${(size / 14) * 100}%`
 }
 
-export const isDarkTheme = (theme: string) => themeScheme(theme, useSettings.getState().userThemes) !== 'light'
+export const isDarkTheme = (theme: string) => themeScheme(theme, customThemes(useSettings.getState())) !== 'light'
 
 export const useSettings = create<SettingsStore>()((set) => ({
   ...DEFAULT_SETTINGS,
@@ -149,8 +151,9 @@ export const useSettings = create<SettingsStore>()((set) => ({
 useSettings.subscribe((state, previous) => {
   const root = document.documentElement
   if (state.language !== previous.language) activateLanguage(state.language)
-  if (state.userThemes !== previous.userThemes) writeUserThemes(state.userThemes)
-  if (state.theme !== previous.theme || state.userThemes !== previous.userThemes) {
+  const hasNewThemes = state.userThemes !== previous.userThemes || state.pluginThemes !== previous.pluginThemes
+  if (hasNewThemes) writeUserThemes(customThemes(state))
+  if (state.theme !== previous.theme || hasNewThemes) {
     root.dataset.theme = state.theme
     root.classList.toggle('dark', isDarkTheme(state.theme))
   }

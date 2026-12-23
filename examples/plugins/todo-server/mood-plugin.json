@@ -1,0 +1,23 @@
+{
+  "$schema": "../mood-plugin.schema.json",
+  "manifestVersion": 1,
+  "id": "todo-server",
+  "name": "Todo server",
+  "version": "1.0.0",
+  "description": "Marks every TODO in text files.",
+  "engines": {
+    "moodCode": ">=0.2.3"
+  },
+  "contributes": {
+    "languageServers": [
+      {
+        "id": "todos",
+        "title": "Todo server",
+        "fileTypes": [".txt"],
+        "languageId": "plaintext",
+        "command": ["node", "{plugin}/server.mjs"],
+        "install": "Install Node.js from nodejs.org."
+      }
+    ]
+  }
+}

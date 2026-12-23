@@ -398,7 +398,12 @@ impl SinkSlot {
         let mut memory = self.memory.lock().ok()?;
         let vault = memory.vault.clone()?;
         let change = crate::memory::saved_by_tool(&vault, output)?;
-        if !memory.reported.insert(change.path.clone()) {
+        let reported = format!(
+            "{}\n{}",
+            change.path,
+            change.undo.previous.as_deref().unwrap_or_default()
+        );
+        if !memory.reported.insert(reported) {
             return None;
         }
         crate::memory::record_changes(

@@ -944,7 +944,19 @@ export type MemoryUndo = {
   index: string
   lineBefore: string | null
   lineAfter: string | null
+  // A rename or move: the note's new path and the notes whose links followed it.
+  renamed?: {
+    to: string
+    after: string
+    links: Array<MemoryLinkEdit>
+    indexes: Array<MemoryLinkEdit>
+    indexLinks: Array<MemoryLinkEdit>
+    logged: Array<{ id: string; before: string; after: string }>
+  }
 }
+type MemoryLinkEdit = { path: string; before: string; after: string }
+// `undo` is null when the note kept its path.
+export type MemorySaved = { path: string; undo: MemoryUndo | null }
 export type MemoryChangeKind = 'added' | 'updated' | 'removed'
 export type MemoryChange = { kind: MemoryChangeKind; label: string; path: string; undo: MemoryUndo }
 // `scope` is `me`, `notes` or a project's slug; `file` is the absolute path. `body` leaves out the front matter and
@@ -975,6 +987,31 @@ export type MemoryRecentChange = {
   path: string
   threadId: string | null
   canUndo: boolean
+}
+// `folder` is the first part of the path, empty for a file at the vault's top; `label` is its index line.
+export type MemoryGraphNote = {
+  path: string
+  title: string
+  label: string
+  folder: string
+  tags: Array<string>
+  updatedAt: number
+  isIndex: boolean
+  isYours: boolean
+}
+export type MemoryReason =
+  | { type: 'tags'; tags: Array<string> }
+  | { type: 'mention'; by: string }
+  | { type: 'words'; words: Array<string> }
+type MemoryGraphLine =
+  | { from: string; to: string; kind: 'link' }
+  | { from: string; to: string; kind: 'related'; reason: MemoryReason }
+// `missing` holds the paths that links name and no note has; lines may lead to them.
+export type MemoryGraph = { notes: Array<MemoryGraphNote>; lines: Array<MemoryGraphLine>; missing: Array<string> }
+export type MemoryBacklink = {
+  path: string
+  title: string
+  lines: Array<{ before: string; text: string; after: string }>
 }
 export type CurateRequest = {
   threadId: string
@@ -1041,6 +1078,7 @@ export type FormatterConfig = {
 export type FormatterRoute =
   | { source: 'project'; name: string }
   | { source: 'custom'; name: string }
+  | { source: 'plugin'; name: string; plugin: string }
   | { source: 'builtin'; tool: FormatterTool }
   | { source: 'none' }
 // `format_text` rejects with this object instead of a plain string.
@@ -1116,6 +1154,107 @@ export type IconThemeMap = {
   languageIds: Record<string, string>
   icons: Record<string, string>
 }
+
+export type PluginProblem = { path: string; message: string }
+export type PluginPermission =
+  | 'workspace:read'
+  | 'workspace:write'
+  | 'git:read'
+  | 'threads:read'
+  | 'composer:write'
+  | 'notifications'
+type PluginProgram = { id: string; command: Array<string>; allowArgs: boolean; allowStdin: boolean }
+export type PluginTool = { id: string; title: string; icon: string; entry: string }
+export type PluginThemeItem = { id: string; title: string; kind: 'dark' | 'light'; path: string }
+export type PluginFileItem = { id: string; title: string; path: string }
+type PluginFormatter = { id: string; title: string; fileTypes: Array<string>; command: Array<string> }
+type PluginLanguageServer = PluginFormatter & { languageId: string; install: string | null }
+type PluginCommandAction =
+  | { type: 'openTool'; tool: string }
+  | { type: 'insertPrompt'; prompt: string }
+  | { type: 'runProgram'; program: string }
+  | { type: 'openUrl'; url: string }
+export type PluginCommand = { id: string; title: string; action: PluginCommandAction }
+export type PluginStatusItem = { id: string; text: string; tool: string | null }
+export type PluginContributes = {
+  tools: Array<PluginTool>
+  themes: Array<PluginThemeItem>
+  iconThemes: Array<PluginFileItem>
+  formatters: Array<PluginFormatter>
+  languageServers: Array<PluginLanguageServer>
+  commands: Array<PluginCommand>
+  // `key` is already in the app's own form ("Shift+Meta+KeyT").
+  keybindings: Array<{ command: string; key: string }>
+  statusItems: Array<PluginStatusItem>
+  prompts: Array<PluginFileItem>
+}
+export type PluginManifest = {
+  id: string
+  name: string
+  version: string
+  description: string
+  author: { name: string; url: string | null } | null
+  homepage: string | null
+  icon: string | null
+  permissions: Array<PluginPermission>
+  network: Array<string>
+  programs: Array<PluginProgram>
+  contributes: PluginContributes
+}
+export type UserPluginSource =
+  | { type: 'folder'; path: string }
+  | { type: 'git'; url: string; reference: string | null; label: string; commit: string; hash: string }
+export type PluginCommandLine = {
+  kind: 'programs' | 'formatters' | 'languageServers'
+  id: string
+  title: string | null
+  line: string
+  allowArgs: boolean
+  allowStdin: boolean
+  // An interpreter or shell the plugin can feed.
+  runsAnyCode: boolean
+  isNew: boolean
+}
+// `review` holds a plugin back until the user approves what changed; `broken` has `problems`.
+export type UserPlugin = {
+  id: string
+  name: string
+  source: UserPluginSource
+  enabled: boolean
+  health: 'ready' | 'review' | 'broken'
+  problems: Array<PluginProblem>
+  manifest: PluginManifest | null
+  commands: Array<PluginCommandLine>
+  dir: string
+  // Changes with every edit or update of the plugin's files.
+  revision: string
+  // Tools that never answered before the app last ended.
+  stuckTools: Array<string>
+}
+export type PluginReview = {
+  token: string
+  isKnown: boolean
+  source: UserPluginSource
+  manifest: PluginManifest
+  commands: Array<PluginCommandLine>
+  newPermissions: Array<string>
+  newHosts: Array<string>
+  // Set for a new version of an installed plugin.
+  update: { label: string; changedFiles: number } | null
+}
+export type PluginTemplate = 'tool' | 'theme' | 'iconTheme' | 'formatter' | 'languageServer' | 'commands'
+export type PluginRun = { code: number | null; stdout: string; stderr: string }
+// What Rust allowed a tool to do; everything but `value` is carried out by the page.
+export type PluginHostReply =
+  | { type: 'value'; json: string }
+  | { type: 'context' }
+  | { type: 'threads' }
+  | { type: 'openFile'; path: string; line: number | null }
+  | { type: 'openTool'; tool: string }
+  | { type: 'openUrl'; url: string; host: string }
+  | { type: 'setStatus'; item: string; text: string }
+  | { type: 'insertText'; text: string }
+  | { type: 'notify'; title: string; body: string }
 
 type LspTypescriptInfo = { version: string; source: 'project' | 'bundled'; tsserverPath: string; nodePath: string }
 export type LspServerInfo = {
@@ -1876,7 +2015,35 @@ export const ipc = {
   pluginsLanguages: (roots: Array<string>) => invoke<Array<LanguageCount>>('plugins_languages', { roots }),
   iconThemeLoad: (theme: string, scheme: 'dark' | 'light') =>
     invoke<IconThemeMap>('icon_theme_load', { theme, scheme }),
-  // `server` is `plugin/tool`, for example `go/gopls`.
+  userPluginsList: () => invoke<Array<UserPlugin>>('user_plugins_list'),
+  userPluginInspectFolder: (path: string) => invoke<PluginReview>('user_plugin_inspect_folder', { path }),
+  userPluginInspectGit: (link: string) => invoke<PluginReview>('user_plugin_inspect_git', { link }),
+  userPluginReview: (id: string) => invoke<PluginReview>('user_plugin_review', { id }),
+  userPluginApprove: (token: string) => invoke<string>('user_plugin_approve', { token }),
+  userPluginDiscard: (token: string) => invoke<void>('user_plugin_discard', { token }),
+  userPluginSetEnabled: (id: string, enabled: boolean) => invoke<void>('user_plugin_set_enabled', { id, enabled }),
+  // Null when the plugin is at its newest version.
+  userPluginCheckUpdate: (id: string) =>
+    invoke<{ label: string; commit: string } | null>('user_plugin_check_update', { id }),
+  // Null when the update is installed; a review when the new version asks for more.
+  userPluginUpdate: (id: string) => invoke<PluginReview | null>('user_plugin_update', { id }),
+  userPluginReload: (id: string) => invoke<void>('user_plugin_reload', { id }),
+  userPluginRemove: (id: string) => invoke<void>('user_plugin_remove', { id }),
+  userPluginCheck: (id: string) => invoke<Array<PluginProblem>>('user_plugin_check', { id }),
+  userPluginToolLoading: (id: string, tool: string, isLoading: boolean) =>
+    invoke<void>('user_plugin_tool_loading', { id, tool, isLoading }),
+  userPluginTheme: (id: string, theme: string) => invoke<Record<string, string>>('user_plugin_theme', { id, theme }),
+  userPluginIconTheme: (id: string, theme: string, scheme: 'dark' | 'light') =>
+    invoke<IconThemeMap>('user_plugin_icon_theme', { id, theme, scheme }),
+  userPluginPrompt: (id: string, prompt: string) => invoke<string>('user_plugin_prompt', { id, prompt }),
+  userPluginRun: (id: string, command: string, root: string | null) =>
+    invoke<PluginRun>('user_plugin_run', { id, command, root }),
+  userPluginCreate: (kind: PluginTemplate, name: string, parent: string) =>
+    invoke<{ id: string; path: string }>('user_plugin_create', { kind, name, parent }),
+  pluginHostCall: (plugin: string, call: string, args: string, root: string | null) =>
+    invoke<PluginHostReply>('plugin_host_call', { plugin, call, args, root }),
+  onUserPluginsChanged: (handler: () => void) => listen('user-plugins-changed', () => handler()),
+  // `server` is `plugin/tool`, for example `go/gopls`; `user:plugin/server` for one of the user's own plugins.
   lspStart: (root: string, file: string, server: string, onEvent: (event: LspEvent) => void) => {
     const channel = new Channel<LspEvent>()
     channel.onmessage = onEvent
@@ -2015,8 +2182,19 @@ export const ipc = {
   memoryUndo: (undo: MemoryUndo) => invoke<void>('memory_undo', { undo }),
   // These three resolve to the note's path, which changes with a new title or folder.
   memoryCreate: (folder: MemoryFolder, note: MemoryNoteInput) => invoke<string>('memory_create', { folder, note }),
-  memorySave: (path: string, note: MemoryNoteInput) => invoke<string>('memory_save', { path, note }),
-  memoryMove: (path: string, folder: MemoryFolder) => invoke<string>('memory_move', { path, folder }),
+  memorySave: (path: string, note: MemoryNoteInput) => invoke<MemorySaved>('memory_save', { path, note }),
+  memoryMove: (path: string, folder: MemoryFolder) => invoke<MemorySaved>('memory_move', { path, folder }),
+  // The texts of the note at `path`, not saved yet, with the links another note's rename changes.
+  memoryFollowRename: (path: string, from: string, to: string, texts: Array<string>) =>
+    invoke<Array<string>>('memory_follow_rename', { path, from, to, texts }),
+  memoryTurnBack: (before: string, after: string, texts: Array<string>) =>
+    invoke<Array<string>>('memory_turn_back', { before, after, texts }),
+  memoryGraph: () => invoke<MemoryGraph>('memory_graph'),
+  memoryBacklinks: (path: string) => invoke<Array<MemoryBacklink>>('memory_backlinks', { path }),
+  // `wiki` is a `[[…]]` link, looked up by path or name; otherwise `target` is a path relative to `from`'s folder.
+  memoryResolve: (from: string, target: string, wiki: boolean) =>
+    invoke<string | null>('memory_resolve', { from, target, wiki }),
+  memoryLink: (path: string, related: string) => invoke<MemoryChange>('memory_link', { path, related }),
   memoryChanges: () => invoke<Array<MemoryRecentChange>>('memory_changes'),
   // Resolves to the undone change's undo record, so the thread's line can show it as undone too.
   memoryUndoChange: (id: string) => invoke<MemoryUndo>('memory_undo_change', { id }),

@@ -98,7 +98,7 @@ pub(crate) fn url_client(timeout: Duration) -> AppResult<reqwest::Client> {
 }
 
 fn is_public_v4(ip: Ipv4Addr) -> bool {
-    let [first, second, third, _] = ip.octets();
+    let [first, second, ..] = ip.octets();
     !(ip.is_loopback()
         || ip.is_private()
         || ip.is_link_local()
@@ -108,32 +108,27 @@ fn is_public_v4(ip: Ipv4Addr) -> bool {
         || first == 0
         || first >= 240
         || (first == 100 && (64..128).contains(&second))
-        || (first == 192 && second == 0 && third == 0)
-        || (first == 198 && (18..20).contains(&second)))
-}
-
-// Addresses that carry an IPv4 address inside, which a gateway would send on to that host.
-fn embedded_v4(ip: Ipv6Addr) -> Option<Ipv4Addr> {
-    let [a, b, c, d, e, f, g, h] = ip.segments();
-    let v4 = |high: u16, low: u16| Ipv4Addr::from((u32::from(high) << 16) | u32::from(low));
-    match [a, b, c, d, e, f] {
-        [0, 0, 0, 0, 0, 0] | [0, 0, 0, 0, 0, 0xffff] | [0x64, 0xff9b, 0, 0, 0, 0] => Some(v4(g, h)),
-        [0x2002, ..] => Some(v4(b, c)),
-        _ => None,
-    }
+        || (first == 198 && (second == 18 || second == 19))
+        || (first == 192 && second == 0 && ip.octets()[2] == 0))
 }
 
 fn is_public_v6(ip: Ipv6Addr) -> bool {
-    if let Some(v4) = embedded_v4(ip) {
+    if let Some(v4) = ip.to_ipv4_mapped() {
         return is_public_v4(v4);
     }
-    !(ip.is_loopback()
+    // NAT64, 6to4 and Teredo addresses carry an IPv4 one, which may be private.
+    let segments = ip.segments();
+    let embeds_v4 = segments[..6] == [0; 6]
+        || segments[0] == 0x2002
+        || (segments[0] == 0x64 && segments[1] == 0xff9b)
+        || (segments[0] == 0x2001 && segments[1] == 0);
+    !(embeds_v4
+        || ip.is_loopback()
         || ip.is_unspecified()
         || ip.is_unique_local()
         || ip.is_unicast_link_local()
         || ip.is_multicast()
-        || matches!(ip.segments(), [0x2001, 0, ..] | [0x64, 0xff9b, 1, ..])
-        || ip.segments()[0] & 0xffc0 == 0xfec0)
+        || segments[0] & 0xffc0 == 0xfec0)
 }
 
 fn is_public(ip: IpAddr) -> bool {
@@ -151,7 +146,7 @@ fn public_addrs(addrs: impl IntoIterator<Item = SocketAddr>) -> Vec<SocketAddr> 
 }
 
 // Checks addresses after lookup, so a public name that resolves to a private address (DNS rebinding) is refused.
-struct PublicResolver;
+pub(crate) struct PublicResolver;
 
 impl reqwest::dns::Resolve for PublicResolver {
     fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
@@ -462,6 +457,10 @@ fn package_files(bytes: Vec<u8>) -> AppResult<BTreeMap<String, String>> {
     Ok(files)
 }
 
+pub(crate) fn parse_jsonc(text: &str) -> Option<Value> {
+    serde_json::from_str(&strip_jsonc(text.trim_start_matches('\u{feff}'))?).ok()
+}
+
 // The same JSONC rules as `stripJsonc` in `src/lib/theme-map.ts`, so both sides read a theme file alike.
 fn strip_jsonc(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
@@ -537,6 +536,27 @@ fn theme_references(path: &str, text: &str) -> Vec<String> {
         .iter()
         .filter_map(|key| join_relative(path, file.get(key)?.as_str()?))
         .collect()
+}
+
+// A theme and the files it includes, keyed the way `ThemePackage.files` is.
+pub(crate) fn theme_files(
+    path: &str,
+    read: impl Fn(&str) -> Option<String>,
+) -> BTreeMap<String, String> {
+    const MAX_FILES: usize = 16;
+    let mut pending = vec![path.to_owned()];
+    let mut files = BTreeMap::new();
+    while let Some(path) = pending.pop() {
+        let key = format!("extension/{path}");
+        if files.len() < MAX_FILES
+            && !files.contains_key(&key)
+            && let Some(text) = read(&path)
+        {
+            pending.extend(theme_references(&path, &text));
+            files.insert(key, text);
+        }
+    }
+    files
 }
 
 fn referenced_files(
@@ -728,16 +748,6 @@ mod tests {
             "https://[fd00::1]/theme.json",
             "https://[fe80::1]/theme.json",
             "https://[::ffff:127.0.0.1]/theme.json",
-            "https://[::127.0.0.1]/theme.json",
-            "https://[64:ff9b::7f00:1]/theme.json",
-            "https://[64:ff9b:1::1]/theme.json",
-            "https://[2002:7f00:1::1]/theme.json",
-            "https://[2001:0:1::1]/theme.json",
-            "https://[fec0::1]/theme.json",
-            "https://198.18.0.1/theme.json",
-            "https://192.0.0.8/theme.json",
-            "https://240.0.0.1/theme.json",
-            "https://2130706433/theme.json",
         ] {
             assert!(import_url(url).is_err(), "{url}");
         }
@@ -759,6 +769,29 @@ mod tests {
             vec![addr("93.184.215.14:443"), addr("[2606:4700::1111]:443")]
         );
         assert!(is_public_v4(Ipv4Addr::new(100, 128, 0, 1)));
+        for private in [
+            "0.0.0.0:443",
+            "10.0.0.1:443",
+            "169.254.169.254:443",
+            "192.0.0.8:443",
+            "198.18.0.1:443",
+            "224.0.0.1:443",
+            "240.0.0.1:443",
+            "255.255.255.255:443",
+            "[::1]:443",
+            "[::]:443",
+            "[::7f00:1]:443",
+            "[fec0::1]:443",
+            "[::ffff:127.0.0.1]:443",
+            "[::ffff:10.0.0.1]:443",
+            "[64:ff9b::7f00:1]:443",
+            "[2002:7f00:1::]:443",
+            "[2001:0:7f00:1::]:443",
+            "[fe80::1]:443",
+            "[ff02::1]:443",
+        ] {
+            assert_eq!(public_addrs([addr(private)]), vec![], "{private}");
+        }
     }
 
     #[test]

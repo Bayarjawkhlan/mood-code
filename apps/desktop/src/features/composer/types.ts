@@ -21,6 +21,8 @@ export type ComposerCommand = {
   name: string
   description?: Label
   argumentHint?: string
+  // Text that takes the command's place, read when it is picked; without it `/name` stays in the message.
+  insert?: () => Promise<string>
 }
 
 export type ComposerSubmission = {

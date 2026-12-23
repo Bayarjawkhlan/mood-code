@@ -20,6 +20,8 @@ import { CommandPalette } from '@/features/shortcuts/components/command-palette'
 import { ShortcutHandler } from '@/features/shortcuts/components/shortcut-handler'
 import { TerminalPanel } from '@/features/terminal/components/terminal-panel'
 import { watchTerminalFocus } from '@/features/terminal/utils'
+import { UserPluginDialogs } from '@/features/user-plugins/components/user-plugin-dialogs'
+import { watchUserPlugins } from '@/features/user-plugins/utils'
 import { useActiveLocation } from '@/features/workspace/utils'
 import { syncAcrossWindows, watchRevealRequests } from '../utils'
 import { CloseWindowGuard } from './close-window-guard'
@@ -45,6 +47,7 @@ export const IdeWorkbench = () => {
 
   useEffect(() => syncAcrossWindows(), [])
   useEffect(() => watchRevealRequests(), [])
+  useEffect(() => watchUserPlugins(), [])
 
   useEffect(() => watchTerminalFocus(), [])
 
@@ -148,6 +151,7 @@ export const IdeWorkbench = () => {
         </>
       )}
       <CommandPalette />
+      <UserPluginDialogs />
       <CloseWindowGuard />
     </>
   )

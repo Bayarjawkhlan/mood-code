@@ -13,6 +13,8 @@ import { ModelPicker } from '@/features/models/components/model-picker'
 import { useCapabilities } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { useSettings } from '@/features/settings/store'
+import { PluginStatusItems } from '@/features/user-plugins/components/plugin-status-items'
+import { usePluginPrompts } from '@/features/user-plugins/prompts'
 import { ipc } from '@/lib/ipc'
 import type { AgentKind } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
@@ -81,6 +83,7 @@ export const ThreadComposer = ({
   const sendKey = useSettings((state) => (state.sendWith === 'enter' ? 'Enter' : '⌘Enter'))
 
   const cliCommands = useCatalogCommands(choice.instanceId, environmentId === undefined)
+  const pluginPrompts = usePluginPrompts()
   const dictation = useDictation()
   const rootRef = useRef<HTMLDivElement>(null)
   const [isCompact, setIsCompact] = useState(false)
@@ -95,10 +98,8 @@ export const ThreadComposer = ({
     return () => observer.disconnect()
   }, [])
 
-  const commands =
-    hasSideQuestion && capabilities?.sideQuestion && environmentId === undefined
-      ? [SIDE_QUESTION_ENTRY, ...cliCommands]
-      : cliCommands
+  const hasSideEntry = hasSideQuestion && capabilities?.sideQuestion && environmentId === undefined
+  const commands = [...(hasSideEntry ? [SIDE_QUESTION_ENTRY] : []), ...cliCommands, ...pluginPrompts]
   const listFiles = projectPath ? () => ipc.listFiles(projectPath) : undefined
   const remoteName = remoteEnvironment?.name ?? t`Other computer`
   return (
@@ -185,6 +186,7 @@ export const ThreadComposer = ({
         )}
         <div className='flex-1' />
         {threadId === undefined ? null : <TurnStats threadId={threadId} />}
+        <PluginStatusItems />
       </div>
     </div>
   )

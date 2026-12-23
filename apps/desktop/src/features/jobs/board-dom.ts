@@ -49,16 +49,19 @@ const openPanel = () => document.querySelector<HTMLElement>('[data-job-panel]')
 
 export const focusCard = (jobId: string) => hold(() => buttonOf(jobId))
 
+type Place = { element: HTMLElement; jobId: string | null }
+
+let place: Place | null = null
+
 // The panel lies over the board, so what moves under it does not take the focus from it.
-export const focusFirstOf = ({ ids, column }: { ids: ReadonlyArray<string>; column: string }) =>
+export const focusFirstOf = ({ ids, column }: { ids: ReadonlyArray<string>; column: string }) => {
+  // The card it was on may be the deleted one.
+  place = null
   hold(() => {
     const [card] = ids.flatMap((id) => buttonOf(id) ?? [])
     return openPanel() ?? card ?? document.querySelector<HTMLElement>(`[data-board-column="${column}"]`)
   })
-
-type Place = { element: HTMLElement; jobId: string | null }
-
-let place: Place | null = null
+}
 
 const remember = ({ target }: Event) => {
   const element = target instanceof Element ? target.closest<HTMLElement>(FOCUSABLE) : null

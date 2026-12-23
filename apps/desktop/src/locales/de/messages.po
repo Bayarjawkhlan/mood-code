@@ -10110,7 +10110,7 @@ msgstr "Diese Datei von einem Agenten reparieren lassen"
 
 #: src/features/problems/components/problems-tab.tsx:80
 msgid "Fix with an agent…"
-msgstr "Von einem Agenten beheben lassen…"
+msgstr "Mit Agent beheben…"
 
 #: src/features/schedules/templates.ts:143
 msgid "Flaky test hunt"
@@ -23608,8 +23608,8 @@ msgid "The shortcut {shown} for {title} is taken by {owner}. Pick another one in
 msgstr "Das Tastenkürzel {shown} für {title} gehört schon zu {owner}. Wähle ein anderes unter Einstellungen → Tastenkürzel."
 
 #: src/features/settings/constants.ts:889
-msgid "The side of the editor the sidebar (Files, Git, Search and Scripts) is on when an IDE window opens. Move IDE sidebar to the other side switches it in an open window."
-msgstr "Auf welcher Seite des Editors die Seitenleiste (Dateien, Git, Suche und Skripte) steht, wenn ein IDE-Fenster öffnet. „IDE-Seitenleiste auf die andere Seite verschieben“ wechselt sie in einem offenen Fenster."
+msgid "The side of the editor the sidebar with Files, Search and the other tabs is on when an IDE window opens. Move IDE sidebar to the other side switches it in an open window."
+msgstr "Auf welcher Seite des Editors die Seitenleiste mit Dateien, Suche und den anderen Tabs steht, wenn ein IDE-Fenster öffnet. „IDE-Seitenleiste auf die andere Seite verschieben“ wechselt sie in einem offenen Fenster."
 
 #: src/features/user-plugins/reference.ts:161
 msgid "The sidebar is narrow, from 260 pixels up. The page is loaded again when its tab is opened, so keep what matters in `mood.storage`."

@@ -23608,8 +23608,8 @@ msgid "The shortcut {shown} for {title} is taken by {owner}. Pick another one in
 msgstr "The shortcut {shown} for {title} is taken by {owner}. Pick another one in Settings → Shortcuts."
 
 #: src/features/settings/constants.ts:889
-msgid "The side of the editor the sidebar (Files, Git, Search and Scripts) is on when an IDE window opens. Move IDE sidebar to the other side switches it in an open window."
-msgstr "The side of the editor the sidebar (Files, Git, Search and Scripts) is on when an IDE window opens. Move IDE sidebar to the other side switches it in an open window."
+msgid "The side of the editor the sidebar with Files, Search and the other tabs is on when an IDE window opens. Move IDE sidebar to the other side switches it in an open window."
+msgstr "The side of the editor the sidebar with Files, Search and the other tabs is on when an IDE window opens. Move IDE sidebar to the other side switches it in an open window."
 
 #: src/features/user-plugins/reference.ts:161
 msgid "The sidebar is narrow, from 260 pixels up. The page is loaded again when its tab is opened, so keep what matters in `mood.storage`."

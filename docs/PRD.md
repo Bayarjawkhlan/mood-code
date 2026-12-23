@@ -77,6 +77,22 @@ Chromium runtimes. One Tauri app cuts that memory.
   encodings open for reading with Reopen as…. Indentation, line endings, trailing spaces, the last line break and the
   ruler follow `.editorconfig`. Auto save (off, after a moment, on leaving the file) never formats while you type.
   Files up to 50 MB open, without colours above 2 MB; of larger ones the first part shows, for reading.
+- **Finding your way in the code**: Go to file (⌘P) starts with recent files and takes `name:120`, `:120`, `@symbol` and
+  `#symbol in the project`; ⇧⌘O and ⌘T open it on the last two. ⌃- and ⌃⇧- go back and forward through places in the
+  code. References (⇧F12), implementations (⌘F12) and type definitions are listed in the Search tab; ⌥F12 opens a
+  definition under its line, where it can be edited. The right sidebar has an **Outline** of the file in front, which
+  follows the cursor, and **Problems**: what language servers and linters report, by file, with a filter and counts.
+  **Check the project** runs the project's own TypeScript and `cargo check` over all of it, and **Fix with an agent…**
+  puts the listed problems into a new thread. Breadcrumbs above the code open menus of folders and symbols, and the
+  first lines of the class and function around stay at the top while scrolling. All but references, implementations and
+  type definitions works without a language server. Go to file and symbols of a project, places and problems work with
+  projects on this Mac.
+- **Editor tabs**: one click on a file shows it in a **preview tab** (italic), which the next one takes over. Editing it, a
+  double-click on the file or its tab, or ⌘R ↩ keeps it. A **pinned tab** (⌘R P) stays left, and ⌘W, Close Others, Close
+  Saved and Close All leave it open. A reopened tab comes back at its place and cursor. The breadcrumbs, the lines that stay
+  and preview tabs can each be turned off in Settings → Editor.
+- **Places in terminal output**: `path:line:col`, `path(line,col)` and Python's `File "path", line n` open in the
+  editor with a click when the file exists. A link only ever opens a file.
 - **Active project**: the folder of the last focused split's thread (its worktree, or the project folder), or the one
   picked at the top of the right sidebar. A pick there pins it ("Pinned here") until the Git button of a thread, or a
   pick of the active thread's entry, makes it follow the active thread again (spec `desktop/0075`). It drives ⌘B

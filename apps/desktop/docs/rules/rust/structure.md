@@ -79,6 +79,8 @@ src/
     `replace_in_text`).
   - `edits.rs`: edits in many files at once: checked and prepared before the first write, and a journal in
     `<data dir>/edits` that undoes them. A rename or a quick fix over several files goes through `edits_apply`.
+  - `symbols.rs`: declarations found by reading lines, for files no grammar or language server reads, and a refreshed
+    index of a project's symbols in memory. `places.rs`: the lines around places a language server names.
   - `projects.rs`: project icon detection (a bounded, scored walk of the folder, spec `desktop/0017`), stored project
     images, image data URLs, per-thread scratch folders.
   - `preview.rs`: preview cards (spec `desktop/0079`): the `mood-preview` URI scheme with its CSP, serving files only
@@ -137,7 +139,8 @@ src/
   are found through `plugins/probe.rs`.
 - `lsp/`: language servers (specs `desktop/0034`, `desktop/0057`). `mod.rs` (one server per project and plugin tool,
   the `lsp_*` commands, a channel per server), `servers.rs` (how each plugin's server is started), `lint.rs` (linters
-  run on save and their JSON reports), `framing.rs` (Content-Length framing), `resolve.rs` (the pinned TypeScript
+  run on save and their JSON reports), `check.rs` (the project's own `tsc` and `cargo check` over all of it, on
+  request), `framing.rs` (Content-Length framing), `resolve.rs` (the pinned TypeScript
   packages, the project's TypeScript, Node).
 - `plugins/`: language plugins and icon themes (spec `desktop/0057`). `catalog.rs` (the static catalog: plugins,
   tools, pinned releases), `download.rs` (pinned, checksummed downloads and archive unpacking, also used by `lsp/` and

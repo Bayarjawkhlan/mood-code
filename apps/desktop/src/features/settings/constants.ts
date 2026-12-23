@@ -886,7 +886,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'ideSidebarSide',
         title: msg`IDE window sidebar`,
-        description: msg`The side of the editor the sidebar (Files, Git, Search and Scripts) is on when an IDE window opens. Move IDE sidebar to the other side switches it in an open window.`
+        description: msg`The side of the editor the sidebar with Files, Search and the other tabs is on when an IDE window opens. Move IDE sidebar to the other side switches it in an open window.`
       }
     ],
     component: 'editor',

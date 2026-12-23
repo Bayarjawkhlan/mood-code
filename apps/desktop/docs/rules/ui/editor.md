@@ -17,6 +17,9 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
   travels with it; a store subscription drops slots and buffers whose tab is gone. Never give two views one state.
 - Buffers live in a module-level map in `features/editor/buffers.ts`, not in React or Zustand. The editor store holds
   only groups, tabs, focus, dirty flags, the close request and the drag in progress.
+- `isPreview` and `isPinned` are marks on a tab, and `tabs.ts` keeps their rules: one preview per group, pinned tabs
+  first. A preview is replaced only without unsaved text or an open disk change; `setDirty` takes the mark off. Pass
+  `{ isPreview: true }` to `openFile` and `revealInFile` where one click opens the file.
 - Closing goes through `requestClose(targets)`: only the last open copy of a dirty document asks, and one dialog lists
   every unsaved file of a Close Others or Close All.
 - Tab dragging uses pointer events: `trackPointerDrag`, `dropZoneAt` (left / right 20% of the panel) and
@@ -79,6 +82,12 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
   `byFind`, so it does not count as the user's own.
 - Text changed from outside the views (replace in files, a rename) goes through `unsavedTexts` and `editUnsavedText`
   in `buffers.ts`: an unsaved file changes in the editor and stays unsaved.
+- Symbols of a file come from its language server, else its Lezer tree, else Rust (`features/symbols/watch.ts`). They
+  are kept only for files an editor shows and move along with edits. The outline, the breadcrumbs, sticky scroll and Go to
+  symbol all read `useSymbols`; anything drawn from it changes with every key, so it must stay cheap.
+- `features/navigation` holds the ways between places: Go to file's queries, back and forward, references, Peek, the
+  breadcrumbs and sticky scroll. A peek is an editor group the store does not list.
+- An unused language server runs on for a while (`RELEASE_MS`), so looking through files does not restart it.
 - Language features (specs `desktop/0034`, `desktop/0057`) live in `features/language-server/`: a generic
   `@codemirror/lsp-client` client with one shared workspace per project and server (not `LSPPlugin`, whose workspace
   is per view while our views swap states). A file gets the servers its installed language plugin includes

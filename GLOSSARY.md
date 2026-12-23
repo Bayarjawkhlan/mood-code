@@ -261,6 +261,14 @@ sidebar's header, the rightmost editor group's tab row, the bottom panel's tab r
 **Editor group**: one side of the editor panel, with its own row of tabs; the editor has one or two. Not a split:
 splits hold threads, editor groups hold files.
 
+**Preview tab**: an editor tab in italics for a file opened with one click; the next file opened that way takes its
+place. Each editor group has at most one, and it is never unsaved.
+
+**Pinned tab**: an editor tab kept left of the others that only its own Unpin or Close removes.
+
+**Problem**: an error or a warning in a file, from a language server, a linter or **Check the project**. Listed in the
+right sidebar's Problems tab. Avoid: diagnostic, issue (which is an issue on a code host).
+
 **Automation**: saved instructions an agent runs on its own when a **trigger** fires (or by hand) in a chosen folder, on this Mac
 or another **environment**. It has a history of runs. A folder only gives the run its files; it does not tie the
 run to a project. Avoid: schedule, routine. Code ids, routes and stored keys stay `schedules`.

@@ -329,6 +329,12 @@ export type JobDraft = Pick<
   | 'touches'
 >
 
+export type JobEditor = {
+  jobId: string | null
+  draft: JobDraft
+  saved: JobDraft
+}
+
 export type PlannedJob = {
   id: string
   isTicked: boolean

@@ -17,6 +17,7 @@ import { ignoredLabel } from '@/features/worktrees/utils'
 import { focusCard } from '../board-dom'
 import { useJobDialogs } from '../dialogs'
 import type { JobAsk } from '../dialogs'
+import { useTextDraft } from '../drafts'
 import { canStartAnyway } from '../engine'
 import { warningLabel } from '../labels'
 import { readRemains } from '../remains'
@@ -371,6 +372,7 @@ const ReopenQuestion = ({ job, onClose }: QuestionProps) => {
       title={<Trans>What should change in “{title}”?</Trans>}
       description={<Trans>The same agent goes on in the same thread and worktree, and hands in again.</Trans>}
       placeholder={t`The button should be on the left, and the tests are missing.`}
+      draftKey={`reopen:${job.id}`}
       onSend={(request) => reopenJob(job.id, request)}
       onClose={onClose}
     />
@@ -386,6 +388,7 @@ const ReturnPlanQuestion = ({ job, onClose }: QuestionProps) => {
       title={<Trans>What should the plan for “{title}” do differently?</Trans>}
       description={<Trans>The agent writes a new plan and waits for your yes again. It builds nothing yet.</Trans>}
       placeholder={t`Keep the old settings file, and do the tests first.`}
+      draftKey={`plan:${job.id}`}
       onSend={(request) => returnPlan(job.id, request)}
       onClose={onClose}
     />
@@ -393,6 +396,7 @@ const ReturnPlanQuestion = ({ job, onClose }: QuestionProps) => {
 }
 
 type RequestQuestionProps = {
+  draftKey: string
   title: ReactNode
   description: ReactNode
   placeholder: string
@@ -400,15 +404,16 @@ type RequestQuestionProps = {
   onClose: () => void
 }
 
-const RequestQuestion = ({ title, description, placeholder, onSend, onClose }: RequestQuestionProps) => {
+const RequestQuestion = ({ draftKey, title, description, placeholder, onSend, onClose }: RequestQuestionProps) => {
   const { t } = useLingui()
-  const [request, setRequest] = useState('')
+  const [request, setRequest] = useTextDraft(draftKey)
   const isEmpty = request.trim() === ''
 
   const handleSend = () => {
     if (isEmpty) return
     onClose()
     void onSend(request)
+    setRequest('')
   }
 
   return (

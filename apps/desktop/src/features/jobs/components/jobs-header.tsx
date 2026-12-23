@@ -132,7 +132,7 @@ export const JobsHeader = ({ running, needsYou }: JobsHeaderProps) => {
           </DropdownMenuContent>
         </DropdownMenu>
         <FactorySwitch />
-        <Button size='sm' variant='outline' onClick={() => setBreakingDown({ goal: '' })}>
+        <Button size='sm' variant='outline' onClick={() => setBreakingDown(true)}>
           {breakdownState === 'waiting' ? (
             <StatusRing state='working' className='size-3' />
           ) : breakdownState === 'ready' ? (

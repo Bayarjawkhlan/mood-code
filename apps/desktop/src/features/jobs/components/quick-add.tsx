@@ -7,6 +7,7 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { ProjectId } from '@/features/workspace/types'
 import { MaximizeIcon } from 'lucide-react'
 import { useJobDialogs } from '../dialogs'
+import { useTextDraft } from '../drafts'
 import { jobsInText } from '../lists'
 import { useJobs } from '../store'
 import { addJobs, defaultProjectId, emptyDraft, openNewJob } from '../utils'
@@ -20,7 +21,8 @@ export const QuickAdd = ({ ref, onLeave }: QuickAddProps) => {
   const setPasted = useJobDialogs((state) => state.setPasted)
   const setBreakingDown = useJobDialogs((state) => state.setBreakingDown)
 
-  const [text, setText] = useState('')
+  const [text, setText] = useTextDraft('quickAdd')
+  const [, setGoal] = useTextDraft('goal')
   const [picked, setPicked] = useState<ProjectId | null>(null)
   const [offered, setOffered] = useState<{ text: string; count: number } | null>(null)
 
@@ -69,7 +71,8 @@ export const QuickAdd = ({ ref, onLeave }: QuickAddProps) => {
 
   const handleBreakDown = () => {
     if (!offered) return
-    setBreakingDown({ goal: offered.text })
+    setGoal(offered.text)
+    setBreakingDown(true)
     clear()
   }
 

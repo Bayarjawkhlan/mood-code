@@ -16,8 +16,7 @@ type JobDialogsStore = {
   ask: JobAsk | null
   // Text pasted or typed that holds more than one job, offered as a list.
   pasted: { text: string } | null
-  // The goal to start with, empty when it is still to be written.
-  breakingDown: { goal: string } | null
+  isBreakingDown: boolean
   areRecipesOpen: boolean
   // The project whose check command is being picked.
   checkFor: ProjectId | null
@@ -25,7 +24,7 @@ type JobDialogsStore = {
   isCheckNoticeHidden: boolean
   setAsk: (ask: JobAsk | null) => void
   setPasted: (pasted: { text: string } | null) => void
-  setBreakingDown: (breakingDown: { goal: string } | null) => void
+  setBreakingDown: (isBreakingDown: boolean) => void
   setRecipesOpen: (areRecipesOpen: boolean) => void
   setCheckFor: (checkFor: ProjectId | null) => void
   hideCheckNotice: () => void
@@ -34,13 +33,13 @@ type JobDialogsStore = {
 export const useJobDialogs = create<JobDialogsStore>()((set) => ({
   ask: null,
   pasted: null,
-  breakingDown: null,
+  isBreakingDown: false,
   areRecipesOpen: false,
   checkFor: null,
   isCheckNoticeHidden: false,
   setAsk: (ask) => set({ ask }),
   setPasted: (pasted) => set({ pasted }),
-  setBreakingDown: (breakingDown) => set({ breakingDown }),
+  setBreakingDown: (isBreakingDown) => set({ isBreakingDown }),
   setRecipesOpen: (areRecipesOpen) => set({ areRecipesOpen }),
   setCheckFor: (checkFor) => set({ checkFor }),
   hideCheckNotice: () => set({ isCheckNoticeHidden: true })

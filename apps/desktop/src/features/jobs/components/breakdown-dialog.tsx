@@ -25,6 +25,7 @@ import { ChevronDownIcon, ChevronRightIcon, MinusIcon, PlusIcon } from 'lucide-r
 import { dropBreakdown, newPlannedJob, startBreakdown } from '../breakdown'
 import { MAX_TITLE_CHARS, MAX_WAVE } from '../constants'
 import { useJobDialogs } from '../dialogs'
+import { useTextDraft } from '../drafts'
 import { reviewersFor } from '../helpers'
 import { useJobs } from '../store'
 import type { Breakdown, PlannedJob } from '../types'
@@ -33,21 +34,19 @@ import { ProjectSelect } from './project-select'
 import { ReaderSelect } from './reader-select'
 
 export const BreakdownDialog = () => {
-  const breakingDown = useJobDialogs((state) => state.breakingDown)
+  const isBreakingDown = useJobDialogs((state) => state.isBreakingDown)
   const setBreakingDown = useJobDialogs((state) => state.setBreakingDown)
   const breakdown = useJobs((state) => state.breakdown)
 
-  // What an earlier run was asked for, so starting over does not mean typing it again.
-  const [lastGoal, setLastGoal] = useState('')
+  const [, setGoal] = useTextDraft('goal')
 
-  const given = breakingDown?.goal ?? ''
   const startOver = () => {
-    setLastGoal(breakdown?.goal ?? '')
+    setGoal(breakdown?.goal ?? '')
     dropBreakdown()
   }
 
   return (
-    <Dialog open={breakingDown !== null} onOpenChange={(open) => (open ? null : setBreakingDown(null))}>
+    <Dialog open={isBreakingDown} onOpenChange={setBreakingDown}>
       <DialogContent className='flex max-h-[86vh] flex-col gap-0 p-0 sm:max-w-2xl'>
         <DialogHeader className='shrink-0 border-b border-line px-5 py-3.5'>
           <DialogTitle>
@@ -61,7 +60,7 @@ export const BreakdownDialog = () => {
           </DialogDescription>
         </DialogHeader>
         {breakdown === null ? (
-          <GoalForm goal={given === '' ? lastGoal : given} />
+          <GoalForm />
         ) : breakdown.jobs === null ? (
           <Waiting breakdown={breakdown} onStartOver={startOver} />
         ) : (
@@ -72,12 +71,12 @@ export const BreakdownDialog = () => {
   )
 }
 
-const GoalForm = ({ goal: givenGoal }: { goal: string }) => {
+const GoalForm = () => {
   const { t } = useLingui()
   const instances = useProviders((state) => state.instances)
   const statuses = useProviders((state) => state.statuses)
 
-  const [goal, setGoal] = useState(givenGoal)
+  const [goal, setGoal] = useTextDraft('goal')
   const [projectId, setProjectId] = useState<ProjectId | null>(() => defaultProjectId())
   const [picked, setPicked] = useState<ModelChoice | null>(null)
   const project = useWorkspace((state) => state.projects.find((candidate) => candidate.id === projectId) ?? null)
@@ -90,7 +89,9 @@ const GoalForm = ({ goal: givenGoal }: { goal: string }) => {
   const canStart = goal.trim() !== '' && projectId !== null && choice !== null
 
   const handleStart = () => {
-    if (canStart) void startBreakdown({ goal: goal.trim(), projectId, choice })
+    if (!canStart) return
+    void startBreakdown({ goal: goal.trim(), projectId, choice })
+    setGoal('')
   }
 
   return (
@@ -158,7 +159,7 @@ const Waiting = ({ breakdown, onStartOver }: StateProps) => {
 
   const handleOpenThread = () => {
     if (threadId === null) return
-    setBreakingDown(null)
+    setBreakingDown(false)
     openThreadById(threadId)
   }
 
@@ -217,7 +218,7 @@ const Draft = ({ breakdown, jobs, onStartOver }: StateProps & { jobs: ReadonlyAr
   const handleAdd = (isQueued: boolean) => {
     const count = addPlannedJobs({ isQueued })
     if (count === 0) return
-    setBreakingDown(null)
+    setBreakingDown(false)
     toast(
       isQueued ? (
         <Plural value={count} one='# job added to the queue' other='# jobs added to the queue' />

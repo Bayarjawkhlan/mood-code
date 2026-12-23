@@ -34,6 +34,8 @@ import type {
   Job,
   JobChange,
   JobCheck,
+  JobDraft,
+  JobEditor,
   JobEvent,
   JobFacts,
   JobFile,
@@ -306,16 +308,10 @@ const parseWave = (raw: unknown) => {
 
 type Known = { projectIds: ReadonlySet<string> }
 
-const parseJob = (raw: unknown, known: Known, now: number): Job | null => {
-  if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.title !== 'string') return null
-  const createdAt = numberOr(raw.createdAt, now)
+const parseDraft = (raw: Json, known: Known): JobDraft => {
   const projectId = stringOr(raw.projectId, null)
-  const phase = parsePhase(raw.phase, createdAt)
-  const startAt = numberOr(raw.startAt, null)
-  const wave = parseWave(raw.wave)
   return {
-    id: raw.id,
-    title: raw.title,
+    title: stringOr(raw.title, ''),
     description: stringOr(raw.description, ''),
     images: parseList(raw.images, parseImage),
     files: parseList(raw.files, parseFile),
@@ -324,6 +320,40 @@ const parseJob = (raw: unknown, known: Known, now: number): Job | null => {
     projectId: projectId !== null && known.projectIds.has(projectId) ? (projectId as ProjectId) : null,
     recipe: stringOr(raw.recipe, DEFAULT_RECIPE),
     choice: parseChoice(raw.choice),
+    source: parseSource(raw.source),
+    request: parseAsker(raw.request),
+    touches: textsOf(raw.touches).slice(0, MAX_TOUCHES)
+  }
+}
+
+// An edit of a job that is gone goes on as a new one.
+export const parseEditor = (raw: unknown, known: Known, jobIds: ReadonlySet<string>): JobEditor | null => {
+  if (!isRecord(raw) || !isRecord(raw.draft) || !isRecord(raw.saved)) return null
+  const jobId = stringOr(raw.jobId, null)
+  return {
+    jobId: jobId !== null && jobIds.has(jobId) ? jobId : null,
+    draft: parseDraft(raw.draft, known),
+    saved: parseDraft(raw.saved, known)
+  }
+}
+
+export const parseDrafts = (raw: unknown, jobIds: ReadonlySet<string>): Record<string, string> =>
+  Object.fromEntries(
+    Object.entries(isRecord(raw) ? raw : {}).flatMap(([key, text]) => {
+      const jobId = key.split(':')[1]
+      return typeof text === 'string' && (jobId === undefined || jobIds.has(jobId)) ? [[key, text]] : []
+    })
+  )
+
+const parseJob = (raw: unknown, known: Known, now: number): Job | null => {
+  if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.title !== 'string') return null
+  const createdAt = numberOr(raw.createdAt, now)
+  const phase = parsePhase(raw.phase, createdAt)
+  const startAt = numberOr(raw.startAt, null)
+  const wave = parseWave(raw.wave)
+  return {
+    ...parseDraft(raw, known),
+    id: raw.id,
     // A waiting job with neither a wave nor a time would sit in no group.
     wave: phase.kind === 'queued' && wave === null && startAt === null ? 1 : wave,
     after: textsOf(raw.after),
@@ -346,11 +376,8 @@ const parseJob = (raw: unknown, known: Known, now: number): Job | null => {
     tries: parseTries(raw.tries),
     plan: parsePlan(raw.plan),
     note: parseNote(raw.note),
-    touches: textsOf(raw.touches).slice(0, MAX_TOUCHES),
     interruptions: countOr(raw.interruptions, 0),
     facts: parseFacts(raw.facts),
-    source: parseSource(raw.source),
-    request: parseAsker(raw.request),
     checkYes: isRecord(raw.checkYes)
       ? { tree: stringOr(raw.checkYes.tree, null), at: numberOr(raw.checkYes.at, 0) }
       : null,

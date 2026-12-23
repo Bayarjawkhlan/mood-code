@@ -9,6 +9,8 @@ import {
   markInterrupted,
   parseBreakdown,
   parseChecksAtOnce,
+  parseDrafts,
+  parseEditor,
   parseFactoryLimits,
   parseJobs,
   parseProjectChecks,
@@ -20,18 +22,13 @@ import type {
   FactoryLimits,
   Job,
   JobDraft,
+  JobEditor,
   JobEventKind,
   JobFacts,
   JobView,
   ProjectCheck,
   Recipe
 } from './types'
-
-export type JobEditor = {
-  jobId: string | null
-  draft: JobDraft
-  saved: JobDraft
-}
 
 type JobsStore = {
   jobs: Array<Job>
@@ -47,6 +44,9 @@ type JobsStore = {
   checks: Record<string, ProjectCheck>
   checksAtOnce: number
   breakdown: Breakdown | null
+  editor: JobEditor | null
+  // Text typed but not sent, by where it was typed.
+  drafts: Readonly<Record<string, string>>
   // Worked out from the jobs and their threads each time either changes. None of the rest is saved.
   views: ReadonlyMap<string, JobView>
   liveFacts: ReadonlyMap<string, JobFacts>
@@ -57,7 +57,6 @@ type JobsStore = {
   projectFilter: ProjectId | null
   search: string
   openJobId: string | null
-  editor: JobEditor | null
   add: (jobs: ReadonlyArray<Job>) => void
   change: (id: string, change: (job: Job) => Job) => void
   remove: (ids: ReadonlySet<string>) => void
@@ -75,6 +74,7 @@ type JobsStore = {
   openJob: (openJobId: string | null) => void
   openEditor: (editor: JobEditor | null) => void
   changeDraft: (patch: Partial<JobDraft>) => void
+  setDraft: (key: string, text: string) => void
 }
 
 export const useJobs = create<JobsStore>()((set) => ({
@@ -88,6 +88,8 @@ export const useJobs = create<JobsStore>()((set) => ({
   checks: {},
   checksAtOnce: CHECKS_AT_ONCE.usual,
   breakdown: null,
+  editor: null,
+  drafts: {},
   views: new Map(),
   liveFacts: new Map(),
   factory: { kind: 'empty' },
@@ -96,7 +98,6 @@ export const useJobs = create<JobsStore>()((set) => ({
   projectFilter: null,
   search: '',
   openJobId: null,
-  editor: null,
   add: (jobs) => set((state) => ({ jobs: [...state.jobs, ...jobs] })),
   change: (id, change) =>
     set((state) => ({
@@ -141,7 +142,12 @@ export const useJobs = create<JobsStore>()((set) => ({
             }
           }
         : state
-    )
+    ),
+  setDraft: (key, text) =>
+    set((state) => {
+      const { [key]: _before, ...rest } = state.drafts
+      return { drafts: text === '' ? rest : { ...rest, [key]: text } }
+    })
 }))
 
 export const withEvent = (job: Job, kind: JobEventKind, at: number, text: string | null = null): Job => ({
@@ -179,13 +185,15 @@ export const PERSISTED_JOB_KEYS = [
   'recipes',
   'checks',
   'checksAtOnce',
-  'breakdown'
+  'breakdown',
+  'editor',
+  'drafts'
 ] as const
 
 export const jobsSnapshot = () => {
   const { views, ...state } = useJobs.getState()
   const { jobs, isPaused, limits, layout, showsThreads, lastProjectId } = state
-  const { recipes, checks, checksAtOnce, breakdown } = state
+  const { recipes, checks, checksAtOnce, breakdown, editor, drafts } = state
   const working = jobs.flatMap((job) => (views.get(job.id)?.isOpen && job.phase.kind === 'running' ? [job.id] : []))
   return {
     jobs,
@@ -198,6 +206,8 @@ export const jobsSnapshot = () => {
     checks,
     checksAtOnce,
     breakdown,
+    editor,
+    drafts,
     working
   }
 }
@@ -207,6 +217,7 @@ export const hydrateJobs = (data: unknown, projectIds: ReadonlyArray<string>, th
   const now = Date.now()
   const known = { projectIds: new Set(projectIds) }
   const jobs = parseJobs(data.jobs, known, now)
+  const jobIds = new Set(jobs.map((job) => job.id))
   const working = new Set(
     Array.isArray(data.working) ? data.working.filter((id): id is string => typeof id === 'string') : []
   )
@@ -221,6 +232,8 @@ export const hydrateJobs = (data: unknown, projectIds: ReadonlyArray<string>, th
     checks: parseProjectChecks(data.checks, known),
     checksAtOnce: parseChecksAtOnce(data.checksAtOnce),
     breakdown: parseBreakdown(data.breakdown, known),
+    editor: parseEditor(data.editor, known, jobIds),
+    drafts: parseDrafts(data.drafts, jobIds),
     lastProjectId: lastProjectId !== null && known.projectIds.has(lastProjectId) ? (lastProjectId as ProjectId) : null
   })
 }

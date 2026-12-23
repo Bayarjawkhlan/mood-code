@@ -19,7 +19,7 @@ export const ScheduleHistory = ({ schedule, openRunId, onOpen }: ScheduleHistory
   }
 
   return (
-    <div className='flex flex-col pt-3'>
+    <div className='@container flex flex-col pt-3'>
       <HistoryHead hasName={false} />
       <ol aria-label={t`History`} className='flex flex-col'>
         {schedule.history.map((run) => (

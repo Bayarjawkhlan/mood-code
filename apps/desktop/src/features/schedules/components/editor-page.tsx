@@ -21,7 +21,7 @@ import { ArrowLeftIcon, ChevronDownIcon, LayoutTemplateIcon, PlayIcon } from 'lu
 import { whenLabel } from '../labels'
 import { useSchedules } from '../store'
 import type { ScheduleEditor } from '../store'
-import { draftProblem, isEditorDirty, saveEditor, testEditor } from '../utils'
+import { draftProblem, fillRepos, isEditorDirty, saveEditor, testEditor } from '../utils'
 import { EditorField, EditorRow, EditorSection } from './editor-layout'
 import { EditorSide } from './editor-side'
 import { InstructionsField } from './instructions-field'
@@ -54,7 +54,9 @@ export const EditorPage = ({ editor }: EditorPageProps) => {
     void found
       .catch(() => [])
       .then((next) => {
-        if (!cancelled) setRepos(next)
+        if (cancelled) return
+        setRepos(next)
+        fillRepos(next)
       })
     return () => {
       cancelled = true

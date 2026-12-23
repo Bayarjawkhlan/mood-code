@@ -29,10 +29,10 @@ export const HistoryHead = ({ hasName }: { hasName: boolean }) => (
     <span className='flex-1 label'>
       <Trans>Result</Trans>
     </span>
-    <span className='w-14 shrink-0 text-right label'>
+    <span className='hidden w-14 shrink-0 text-right label @xl:block'>
       <Trans>Took</Trans>
     </span>
-    <span className='w-14 shrink-0 text-right label'>
+    <span className='hidden w-14 shrink-0 text-right label @xl:block'>
       <Trans>Cost</Trans>
     </span>
     <span className='w-14 shrink-0' />
@@ -108,10 +108,10 @@ export const HistoryRow = ({ scheduleId, name, run, now, isOpen, onOpen }: Histo
             {result === null || isBad ? trigger : `${trigger} · ${result}`}
           </span>
         </span>
-        <span className='w-14 shrink-0 text-right font-mono text-xs text-fg2 tabular-nums'>
+        <span className='hidden w-14 shrink-0 text-right font-mono text-xs text-fg2 tabular-nums @xl:block'>
           {run.endedAt === null || run.status === 'skipped' ? '' : formatDuration(run.endedAt - run.startedAt)}
         </span>
-        <span className='w-14 shrink-0 text-right font-mono text-xs text-fg2 tabular-nums'>
+        <span className='hidden w-14 shrink-0 text-right font-mono text-xs text-fg2 tabular-nums @xl:block'>
           {run.costUsd === null ? '' : formatCost(run.costUsd)}
         </span>
       </button>

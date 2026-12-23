@@ -13,7 +13,7 @@ import { eventLabel, repeatLabel } from '../labels'
 import { useSchedules } from '../store'
 import { SCHEDULE_TEMPLATES } from '../templates'
 import type { ScheduleTemplate } from '../types'
-import { openNewSchedule, templateDraft } from '../utils'
+import { openNewSchedule, openTemplate } from '../utils'
 import { InstructionsView } from './instructions-view'
 
 export const GalleryPage = () => {
@@ -130,7 +130,7 @@ const TemplatePreview = ({ template }: { template: ScheduleTemplate }) => {
             <h2 className='text-[17px] font-semibold text-foreground'>{translate(template.name)}</h2>
             <p className='text-[13px] text-fg2'>{translate(template.description)}</p>
           </div>
-          <Button size='sm' onClick={() => openNewSchedule(templateDraft(template))}>
+          <Button size='sm' onClick={() => openTemplate(template)}>
             <Trans>Use template</Trans>
           </Button>
         </div>

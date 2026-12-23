@@ -133,8 +133,7 @@ export const triggersLabel = (schedule: Pick<Schedule, 'triggers'>, schedules: N
 export const scheduleStatusLabel = (schedule: Schedule, schedules: Named) => {
   if (isCompleted(schedule.triggers)) return t`Completed`
   if (!schedule.enabled) return t`Paused`
-  const when = triggersLabel(schedule, schedules)
-  return t`Active · ${when}`
+  return triggersLabel(schedule, schedules)
 }
 
 const startOfDay = (time: number) => new Date(time).setHours(0, 0, 0, 0)

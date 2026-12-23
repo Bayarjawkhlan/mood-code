@@ -12,6 +12,7 @@ import { useApprovals, useQuestions } from '@/features/threads/store'
 import { answerApproval, answerQuestion, deleteThread, newThreadChoice, submitPrompt } from '@/features/threads/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { ChatItem, Thread } from '@/features/workspace/types'
+import { localProjects, paletteProjects } from '@/features/workspace/utils'
 import { translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type { AutomationWhen, AutomationWorkspace, ImportableTask, Repeat, ScheduleFiles } from '@/lib/ipc'
@@ -316,7 +317,33 @@ export const openScheduleEditor = async (id: string) => {
   }
 }
 
-export const templateDraft = (template: ScheduleTemplate): Partial<ScheduleDraft> => ({
+// A template that works in a project starts with the one used last; the editor shows it and it can be changed.
+const lastProjectFolder = () => paletteProjects(localProjects(useWorkspace.getState().projects))[0]?.path ?? null
+
+export const openTemplate = (template: ScheduleTemplate) => {
+  const folder = template.workspace === 'none' ? null : lastProjectFolder()
+  openNewSchedule({
+    ...templateDraft(template),
+    folder,
+    workspace: folder === null ? 'none' : template.workspace
+  })
+}
+
+// GitHub triggers that name no repository yet get the ones of the chosen project.
+export const fillRepos = (repos: ReadonlyArray<string>) => {
+  const { editor, changeDraft } = useSchedules.getState()
+  const isEmpty = ({ when }: DraftTrigger) => when.type === 'github' && when.repos.length === 0
+  if (!editor || repos.length === 0 || !editor.draft.triggers.some(isEmpty)) return
+  changeDraft({
+    triggers: editor.draft.triggers.map((trigger) =>
+      trigger.when.type === 'github' && isEmpty(trigger)
+        ? { ...trigger, when: { ...trigger.when, repos: [...repos] } }
+        : trigger
+    )
+  })
+}
+
+const templateDraft = (template: ScheduleTemplate): Partial<ScheduleDraft> => ({
   name: translate(template.name),
   description: translate(template.description),
   instructions: translate(template.instructions),

@@ -95,7 +95,7 @@ export const HistoryPage = () => {
             ))}
           </ul>
         </nav>
-        <div className='min-w-0 flex-1 overflow-y-auto pt-3'>
+        <div className='@container min-w-0 flex-1 overflow-y-auto pt-3'>
           {entries.length === 0 ? (
             <p className='px-7 py-3 text-[13px] text-muted-foreground'>
               <Trans>No runs match.</Trans>

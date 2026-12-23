@@ -7,6 +7,9 @@ import type { ScheduleDraft } from '../types'
 import { EditorField, EditorRow } from './editor-layout'
 import { OptionSelect } from './option-select'
 
+// A brace inside a translated text would be read as one of its placeholders.
+const CHECK_OUTPUT = '{check.output}'
+
 const NO_LIMIT = 'none'
 
 const RETRY_COUNTS = Array.from({ length: MAX_RETRIES + 1 }, (_, count) => count)
@@ -39,7 +42,7 @@ export const RunOptions = ({ draft, onChange }: RunOptionsProps) => {
           hint={
             <Trans>
               A command that runs in the folder before the agent. Exit code 0 starts the run; anything else skips it, so
-              it costs nothing. What it prints is available as <span className='font-mono'>{'{check.output}'}</span>.
+              it costs nothing. What it prints is available as <span className='font-mono'>{CHECK_OUTPUT}</span>.
             </Trans>
           }
         >

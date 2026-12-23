@@ -8,7 +8,10 @@ import { SCHEDULE_TEMPLATES } from './templates'
 
 vi.mock('@/lib/i18n', async () => {
   const lingui = await import('@lingui/core')
-  return { translate: (text: string | { id: string }) => (typeof text === 'string' ? text : lingui.i18n._(text)) }
+  return {
+    formattingLocale: () => 'en',
+    translate: (text: string | { id: string }) => (typeof text === 'string' ? text : lingui.i18n._(text))
+  }
 })
 
 i18n.loadAndActivate({ locale: 'en', messages: {} })
@@ -37,6 +40,13 @@ describe('scheduleSentence', () => {
     )
     expect(sentence([{ type: 'webCall' }], { folder: null, workspace: 'none' })).toBe(
       'On a web call, Claude runs “Review pull requests” without a project.'
+    )
+  })
+
+  it('keeps the capitals of weekday names after another trigger', () => {
+    const weekly = { type: 'weekly', weekdays: [5, 1, 3], hour: 3, minute: 30 } as const
+    expect(sentence([{ type: 'webCall' }, { type: 'schedule', repeat: weekly }])).toMatch(
+      /^On a web call or Mon, Wed, Fri at /
     )
   })
 

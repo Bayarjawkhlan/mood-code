@@ -35,9 +35,12 @@ const occasion = (when: AutomationWhen, schedules: ReadonlyArray<Pick<Schedule, 
   }
 }
 
+// Weekday names keep their capital inside a sentence.
 const repeatText = (repeat: Repeat) => {
   const label = repeatLabel(repeat)
-  return repeat.type === 'custom' ? label : `${label.charAt(0).toLocaleLowerCase()}${label.slice(1)}`
+  return repeat.type === 'custom' || repeat.type === 'weekly'
+    ? label
+    : `${label.charAt(0).toLocaleLowerCase()}${label.slice(1)}`
 }
 
 const capitalized = (text: string) => `${text.charAt(0).toLocaleUpperCase()}${text.slice(1)}`

@@ -5,14 +5,10 @@ import type { FileBase, HistoryList } from './types'
 
 type GitEditorStore = {
   bases: Record<string, FileBase | undefined>
-  // Files with the blame column.
   blamed: ReadonlySet<string>
   history: HistoryList | null
-  // Counts up when the history should take the focus.
   historyFocus: number
-  // The file Compare with… is open for.
   comparing: string | null
-  // The files Git has conflicts in, relative to `root`.
   conflicts: (GitConflicts & { root: string }) | null
   // Conflicts left in the text on screen, by file, which may not be saved yet.
   onScreen: Record<string, Seen | undefined>

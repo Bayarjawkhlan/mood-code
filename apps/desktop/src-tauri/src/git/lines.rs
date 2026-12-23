@@ -22,20 +22,17 @@ pub enum NoLines {
     NotRepo,
     Link,
     Submodule,
-    // The file goes through a program on its way into Git (Git LFS, git-crypt), so its lines are not the ones Git has.
     Filter,
     Binary,
     Encoding,
     TooLarge,
     Conflict,
-    // The index moved on since the caller looked.
     Changed,
 }
 
 #[derive(Serialize, Debug, PartialEq, Eq)]
 pub struct Blob {
     id: String,
-    // None when the caller said it has this one.
     text: Option<String>,
 }
 
@@ -218,7 +215,6 @@ async fn tree_entry(dir: &str, args: &[&str]) -> AppResult<Option<Tree>> {
     }
 }
 
-// The name the last commit has for a file that was renamed with `git mv`.
 async fn renamed_from(dir: &str, name: &str) -> AppResult<Option<String>> {
     let text = text_of(
         dir,
@@ -527,7 +523,6 @@ async fn as_added(at: &Located, text: &str) -> AppResult<String> {
 #[serde(rename_all = "camelCase")]
 pub struct StagedText {
     path: String,
-    // The blob the index had when the text was made for it.
     index: Option<String>,
     // The whole text the index gets, with `\n` line breaks.
     text: String,

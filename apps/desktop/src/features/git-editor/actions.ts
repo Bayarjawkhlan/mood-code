@@ -113,7 +113,6 @@ const textOf = (text: string) => Text.of(linesOf(text))
 const undoing = (reverted: Text, before: Text, now: Text): ChangeSpec | null =>
   now.eq(reverted) ? lineChanges(reverted, before) : mergeChanges(reverted, now, before)
 
-// Answers false after saying so, with the text from before to copy.
 const refuse = (path: string, before: Text) => {
   const name = baseName(path)
   sayRefused(t`Not undone: those lines in ${name} changed since. Nothing was touched.`, before.toString())

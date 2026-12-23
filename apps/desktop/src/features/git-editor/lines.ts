@@ -60,7 +60,6 @@ export const pickLines = (
 
 export const isPickEmpty = ({ old, shown }: Picked) => old.size === 0 && shown.size === 0
 
-// The line of the last commit a line on screen still is.
 export const committedLine = (hunks: ReadonlyArray<Hunk>) => matching(hunks, 'b')
 
 // The lines of the last commit behind a selection, for its history. Changed lines count with what they were.

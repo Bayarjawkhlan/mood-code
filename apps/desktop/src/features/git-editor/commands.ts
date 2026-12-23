@@ -142,7 +142,6 @@ const toggleBlame = (path: string) => {
   setBlamed(path, !blamed.has(path))
 }
 
-// Of the selected lines when there are some.
 export const historyAt = (view: EditorView | null) => {
   const seen = seenBy(view)
   if (!seen) return

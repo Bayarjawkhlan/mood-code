@@ -8,7 +8,6 @@ export type Texts = { head: Lines; index: Lines; shown: Lines; hunks: ReadonlyAr
 // One line of both texts together: `old` or `shown` is null where the other text has nothing there.
 type Row = { text: string; old: number | null; shown: number | null }
 
-// The rows of a change, from `from` to `to`.
 type Span = { from: number; to: number }
 
 // Lines that are only in the index, neither committed nor on screen. They stand before the row `at`, in place of the
@@ -210,7 +209,6 @@ const settle = (aligned: Aligned, picked: Picked, isStaging: boolean): Aligned =
   return { rows, changes, has, extras }
 }
 
-// The new text of the index.
 export const stagedText = (texts: Texts, picked: Picked) => textOf(settle(align(texts), picked, true))
 
 export const unstagedText = (texts: Texts, picked: Picked) => textOf(settle(align(texts), picked, false))

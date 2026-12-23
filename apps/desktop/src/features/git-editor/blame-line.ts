@@ -74,7 +74,6 @@ const blameField = StateField.define<DecorationSet>({
 
 let count = 0
 
-// The commit of the line at the cursor. Null for a line that is not committed, or once the cursor is elsewhere.
 export const commitAtCursor = async (view: EditorView, path: string, lane: string): Promise<Shown | null> => {
   const { state } = view
   const changes = currentChanges(state, path)

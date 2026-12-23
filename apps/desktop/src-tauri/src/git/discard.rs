@@ -31,7 +31,6 @@ pub enum Content {
 pub struct Discarded {
     path: String,
     before: Content,
-    // None where discarding leaves no file.
     after: Option<String>,
 }
 
@@ -104,7 +103,6 @@ fn check_place(root: &str, path: &str) -> AppResult<()> {
 
 struct Kept {
     item: Discarded,
-    // The version of `item.before`.
     version: Option<String>,
     is_untracked: bool,
 }
@@ -299,7 +297,6 @@ fn put_back(path: &Path, item: &Discarded, bytes: Option<Vec<u8>>) -> AppResult<
 #[derive(Serialize, Debug, PartialEq, Eq)]
 pub struct LeftAlone {
     path: String,
-    // The discarded text, for the person to put back by hand. None when it is no text.
     text: Option<String>,
 }
 
@@ -332,7 +329,6 @@ async fn undo(root: &str, items: Vec<Discarded>) -> AppResult<Vec<LeftAlone>> {
     Ok(left)
 }
 
-// Answers with the files it left alone, because they changed after they were discarded.
 #[tauri::command]
 pub async fn git_discard_undo(
     root: String,

@@ -52,7 +52,6 @@ export const hunkAtPos = (hunks: ReadonlyArray<Hunk>, doc: Text, pos: number) =>
   return hunkAt(hunks, doc.lineAt(pos).number - 1)
 }
 
-// Where the cursor stands for a change; `hunkAtPos` finds the same one from there.
 export const posOfHunk = (doc: Text, { fromB }: Hunk) => (fromB < doc.lines ? doc.line(fromB + 1).from : doc.length)
 
 // The same change after the text or the commit moved on, found by its first line on screen.
@@ -71,7 +70,6 @@ export const rangesOf = (doc: Text, selection: EditorSelection): Array<LineRange
       return { from: doc.lineAt(from).number - 1, to: last.from === to ? last.number - 1 : last.number }
     })
 
-// The selected lines, or the whole change at the cursor. Null when there is no change.
 export const pickedAt = (
   { hunks }: Changes,
   doc: Text,
@@ -90,7 +88,6 @@ export const pickedAt = (
   return hunk ? { picked: pickHunks([hunk]), isLines: false } : null
 }
 
-// `here` is the change the cursor is at, or -1.
 export const nextHunk = (hunks: ReadonlyArray<Hunk>, here: number, line: number, step: 1 | -1) => {
   if (hunks.length === 0) return null
   if (here !== -1) return (here + step + hunks.length) % hunks.length

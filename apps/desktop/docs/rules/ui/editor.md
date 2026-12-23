@@ -88,9 +88,9 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
 - `features/navigation` holds the ways between places: Go to file's queries, back and forward, references, Peek, the
   breadcrumbs and sticky scroll. A peek is an editor group the store does not list.
 - `features/git-editor` holds Git in the editor. All line maths runs on the text on screen, 150 ms after the last key; Rust
-  gets the whole new text of the index and refuses when the index moved. An action takes its lines from
-  `currentChanges`, never from line numbers kept from before.
-- Discarding goes through `offerUndo` in `features/git/undo.ts`. A discard without an undo is a bug.
+  gets the whole new text of the index and refuses when the index moved. `staging.ts` reads what is staged, staging and
+  unstaging from one alignment of the last commit, the index and the screen.
+- `features/git/undo.ts` holds the undos of everything discarded in a window.
 - An unused language server runs on for a while (`RELEASE_MS`), so looking through files does not restart it.
 - Language features (specs `desktop/0034`, `desktop/0057`) live in `features/language-server/`: a generic
   `@codemirror/lsp-client` client with one shared workspace per project and server (not `LSPPlugin`, whose workspace

@@ -17,15 +17,12 @@ const BINARY_PROBE: usize = 8000;
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub enum ConflictKind {
-    // Both sides have the file, so its text holds the conflicts.
     BothChanged,
     DeletedByUs,
     DeletedByThem,
     Other,
 }
 
-// `count` is only whole conflicts; `has_markers` is true for any first or last line of one that is left.
-// `count` is None when there is no text to read.
 #[derive(Serialize, Clone, Debug, Default, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Left {
@@ -127,7 +124,6 @@ async fn line_of(root: &str, args: &[&str]) -> Option<String> {
     (!line.is_empty()).then(|| line.to_owned())
 }
 
-// A branch at the commit, else the start of its hash.
 async fn name_of(root: &str, commit: &str) -> Option<String> {
     let commit = commit.trim();
     if !is_object_id(commit) {

@@ -76,7 +76,6 @@ const marksField = StateField.define<RangeSet<GutterMarker>>({
 
 const column = (path: string): Extension => [
   marksField,
-  // Before the line numbers.
   Prec.highest(
     gutter({
       class: 'cm-blameGutter',

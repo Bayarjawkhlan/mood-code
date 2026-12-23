@@ -6964,7 +6964,7 @@ msgstr "Compare {name} with a branch, commit or file"
 msgid "Compare {name} with…"
 msgstr "Compare {name} with…"
 
-#: src/features/git-editor/commands.ts:194
+#: src/features/git-editor/commands.ts:193
 msgid "Compare the file with a branch, a commit or another file"
 msgstr "Compare the file with a branch, a commit or another file"
 
@@ -7036,20 +7036,20 @@ msgstr "confirm quit sleep awake caffeinate coffee trash delete export import fi
 msgid "Confirmations, quitting and sleep."
 msgstr "Confirmations, quitting and sleep."
 
-#: src/features/git-editor/conflict-marks.ts:88
-#: src/features/git-editor/conflict-marks.ts:90
+#: src/features/git-editor/conflict-marks.ts:87
+#: src/features/git-editor/conflict-marks.ts:89
 msgid "Conflict {number} of {count}"
 msgstr "Conflict {number} of {count}"
 
-#: src/features/git-editor/commands.ts:214
+#: src/features/git-editor/commands.ts:213
 msgid "Conflict: keep both"
 msgstr "Conflict: keep both"
 
-#: src/features/git-editor/commands.ts:202
+#: src/features/git-editor/commands.ts:201
 msgid "Conflict: keep ours"
 msgstr "Conflict: keep ours"
 
-#: src/features/git-editor/commands.ts:208
+#: src/features/git-editor/commands.ts:207
 msgid "Conflict: keep theirs"
 msgstr "Conflict: keep theirs"
 
@@ -7819,7 +7819,7 @@ msgstr "Could not read the skill"
 msgid "Could not read the usage logs"
 msgstr "Could not read the usage logs"
 
-#: src/features/git-editor/blame-gutter.ts:122
+#: src/features/git-editor/blame-gutter.ts:121
 #: src/features/git-editor/commands.ts:127
 msgid "Could not read who changed this file: {reason}"
 msgstr "Could not read who changed this file: {reason}"
@@ -8937,7 +8937,7 @@ msgstr "Disabled"
 #: src/features/agent-hub/components/leave-dialog.tsx:50
 #: src/features/bots/components/discard-dialog.tsx:31
 #: src/features/bots/components/trigger-editor.tsx:365
-#: src/features/git-editor/diff-actions.ts:124
+#: src/features/git-editor/diff-actions.ts:123
 #: src/features/git/components/changes-list.tsx:106
 #: src/features/review-notes/components/review-bar.tsx:179
 #: src/features/schedules/components/proposal-card.tsx:31
@@ -8963,7 +8963,7 @@ msgstr "Discard changes to {discardName}?"
 msgid "Discard changes to {name}"
 msgstr "Discard changes to {name}"
 
-#: src/features/git-editor/diff-actions.ts:124
+#: src/features/git-editor/diff-actions.ts:123
 msgid "Discard lines"
 msgstr "Discard lines"
 
@@ -11145,19 +11145,19 @@ msgstr "Go to Symbol in Project…"
 msgid "Go to the breadcrumbs"
 msgstr "Go to the breadcrumbs"
 
-#: src/features/git-editor/commands.ts:180
+#: src/features/git-editor/commands.ts:179
 msgid "Go to the next change"
 msgstr "Go to the next change"
 
-#: src/features/git-editor/commands.ts:198
+#: src/features/git-editor/commands.ts:197
 msgid "Go to the next conflict"
 msgstr "Go to the next conflict"
 
-#: src/features/git-editor/commands.ts:181
+#: src/features/git-editor/commands.ts:180
 msgid "Go to the previous change"
 msgstr "Go to the previous change"
 
-#: src/features/git-editor/commands.ts:199
+#: src/features/git-editor/commands.ts:198
 msgid "Go to the previous conflict"
 msgstr "Go to the previous conflict"
 
@@ -13173,11 +13173,11 @@ msgstr "Jump to the bottom when typing"
 msgid "just now"
 msgstr "just now"
 
-#: src/features/git-editor/conflict-marks.ts:102
+#: src/features/git-editor/conflict-marks.ts:101
 msgid "Keep “{ours}”"
 msgstr "Keep “{ours}”"
 
-#: src/features/git-editor/conflict-marks.ts:107
+#: src/features/git-editor/conflict-marks.ts:106
 msgid "Keep “{theirs}”"
 msgstr "Keep “{theirs}”"
 
@@ -13209,7 +13209,7 @@ msgstr "Keep awake is on."
 msgid "Keep awake starts 12 hours before a planned job. Until then this Mac may fall asleep."
 msgstr "Keep awake starts 12 hours before a planned job. Until then this Mac may fall asleep."
 
-#: src/features/git-editor/conflict-marks.ts:110
+#: src/features/git-editor/conflict-marks.ts:109
 msgid "Keep both"
 msgstr "Keep both"
 
@@ -13251,7 +13251,7 @@ msgstr "Keep open"
 msgid "Keep Open"
 msgstr "Keep Open"
 
-#: src/features/git-editor/conflict-marks.ts:102
+#: src/features/git-editor/conflict-marks.ts:101
 msgid "Keep ours"
 msgstr "Keep ours"
 
@@ -13259,19 +13259,19 @@ msgstr "Keep ours"
 msgid "Keep the file"
 msgstr "Keep the file"
 
-#: src/features/git-editor/conflict-marks.ts:103
+#: src/features/git-editor/conflict-marks.ts:102
 msgid "Keep the first lines"
 msgstr "Keep the first lines"
 
-#: src/features/git-editor/conflict-marks.ts:110
+#: src/features/git-editor/conflict-marks.ts:109
 msgid "Keep the first lines, then the second"
 msgstr "Keep the first lines, then the second"
 
-#: src/features/git-editor/conflict-marks.ts:103
+#: src/features/git-editor/conflict-marks.ts:102
 msgid "Keep the lines from {ours}"
 msgstr "Keep the lines from {ours}"
 
-#: src/features/git-editor/conflict-marks.ts:108
+#: src/features/git-editor/conflict-marks.ts:107
 msgid "Keep the lines from {theirs}"
 msgstr "Keep the lines from {theirs}"
 
@@ -13283,11 +13283,11 @@ msgstr "Keep the old settings file, and do the tests first."
 msgid "Keep the preview tab open"
 msgstr "Keep the preview tab open"
 
-#: src/features/git-editor/conflict-marks.ts:108
+#: src/features/git-editor/conflict-marks.ts:107
 msgid "Keep the second lines"
 msgstr "Keep the second lines"
 
-#: src/features/git-editor/conflict-marks.ts:107
+#: src/features/git-editor/conflict-marks.ts:106
 msgid "Keep theirs"
 msgstr "Keep theirs"
 
@@ -16514,7 +16514,7 @@ msgstr "Not text"
 msgid "Not undone, because the file changed since: {names}"
 msgstr "Not undone, because the file changed since: {names}"
 
-#: src/features/git-editor/actions.ts:119
+#: src/features/git-editor/actions.ts:118
 msgid "Not undone: those lines in {name} changed since. Nothing was touched."
 msgstr "Not undone: those lines in {name} changed since. Nothing was touched."
 
@@ -19988,11 +19988,11 @@ msgstr "Revert Change"
 msgid "Revert Selected Lines"
 msgstr "Revert Selected Lines"
 
-#: src/features/git-editor/commands.ts:183
+#: src/features/git-editor/commands.ts:182
 msgid "Revert the change or the selected lines"
 msgstr "Revert the change or the selected lines"
 
-#: src/features/git-editor/actions.ts:175
+#: src/features/git-editor/actions.ts:174
 msgid "Reverted lines in {name}"
 msgstr "Reverted lines in {name}"
 
@@ -21579,7 +21579,7 @@ msgstr "Show one line"
 msgid "Show only notes matching"
 msgstr "Show only notes matching"
 
-#: src/features/git-editor/commands.ts:190
+#: src/features/git-editor/commands.ts:189
 msgid "Show or hide blame for the file"
 msgstr "Show or hide blame for the file"
 
@@ -21622,11 +21622,11 @@ msgstr "Show terminal"
 msgid "Show the chats of {name}"
 msgstr "Show the chats of {name}"
 
-#: src/features/git-editor/commands.ts:186
+#: src/features/git-editor/commands.ts:185
 msgid "Show the commit of this line"
 msgstr "Show the commit of this line"
 
-#: src/features/git-editor/commands.ts:191
+#: src/features/git-editor/commands.ts:190
 msgid "Show the history of the file or the selected lines"
 msgstr "Show the history of the file or the selected lines"
 
@@ -22258,7 +22258,7 @@ msgid "SSH already proved it is your account, so nothing needs Allow over there.
 msgstr "SSH already proved it is your account, so nothing needs Allow over there. This Mac remembers the key and refuses to connect if it ever changes."
 
 #: src/features/git-editor/components/change-panel.tsx:122
-#: src/features/git-editor/diff-actions.ts:122
+#: src/features/git-editor/diff-actions.ts:121
 #: src/features/git/components/change-row.tsx:53
 msgid "Stage"
 msgstr "Stage"
@@ -22280,13 +22280,13 @@ msgstr "Stage Change"
 msgid "Stage changes or type a new message first."
 msgstr "Stage changes or type a new message first."
 
-#: src/features/git-editor/diff-actions.ts:121
+#: src/features/git-editor/diff-actions.ts:120
 msgid "Stage lines"
 msgstr "Stage lines"
 
 #: src/features/editor/components/diff-editor.tsx:209
 #: src/features/editor/components/diff-editor.tsx:212
-#: src/features/git-editor/commands.ts:182
+#: src/features/git-editor/commands.ts:181
 msgid "Stage or unstage the change or the selected lines"
 msgstr "Stage or unstage the change or the selected lines"
 
@@ -24555,7 +24555,7 @@ msgid "This computer’s key: <0>{0}</0>"
 msgstr "This computer’s key: <0>{0}</0>"
 
 #: src/features/git-editor/conflict-marks.ts:29
-#: src/features/git-editor/conflict-marks.ts:95
+#: src/features/git-editor/conflict-marks.ts:94
 msgid "This conflict has more than one ======= line, so solve it by hand."
 msgstr "This conflict has more than one ======= line, so solve it by hand."
 
@@ -24580,7 +24580,7 @@ msgstr "This file has conflicts. Solve them first."
 msgid "This file is a link. Git keeps where it points, not these lines."
 msgstr "This file is a link. Git keeps where it points, not these lines."
 
-#: src/features/git-editor/actions.ts:159
+#: src/features/git-editor/actions.ts:158
 msgid "This file is deleted, so it can only come back as a whole."
 msgstr "This file is deleted, so it can only come back as a whole."
 
@@ -24618,7 +24618,7 @@ msgid "This file is not UTF-8 text. Stage it as a whole in the Git tab."
 msgstr "This file is not UTF-8 text. Stage it as a whole in the Git tab."
 
 #: src/features/editor/buffers.ts:638
-#: src/features/git-editor/actions.ts:163
+#: src/features/git-editor/actions.ts:162
 #: src/features/git-editor/conflict-marks.ts:25
 msgid "This file is open for reading only."
 msgstr "This file is open for reading only."
@@ -24828,7 +24828,7 @@ msgstr "This thread’s project was removed."
 msgid "This was already answered: {0}"
 msgstr "This was already answered: {0}"
 
-#: src/features/git-editor/actions.ts:167
+#: src/features/git-editor/actions.ts:166
 msgid "This whole file is new. Discard it in the Git tab to delete it."
 msgstr "This whole file is new. Discard it in the Git tab to delete it."
 
@@ -25632,7 +25632,7 @@ msgid "Unsaved text is not kept for a restart: {reason}"
 msgstr "Unsaved text is not kept for a restart: {reason}"
 
 #: src/features/git-editor/components/change-panel.tsx:122
-#: src/features/git-editor/diff-actions.ts:119
+#: src/features/git-editor/diff-actions.ts:118
 #: src/features/git/components/change-row.tsx:60
 msgid "Unstage"
 msgstr "Unstage"
@@ -25646,7 +25646,7 @@ msgstr "Unstage {name}"
 msgid "Unstage all"
 msgstr "Unstage all"
 
-#: src/features/git-editor/diff-actions.ts:118
+#: src/features/git-editor/diff-actions.ts:117
 msgid "Unstage lines"
 msgstr "Unstage lines"
 

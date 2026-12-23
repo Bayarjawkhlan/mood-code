@@ -10,7 +10,6 @@ import { useGitEditor } from './store'
 
 const COMPARE_MS = 150
 
-// What a view shows, for the commands. `old` is the committed side of a split diff.
 type GitView = { path: string; docId: string; side: 'shown' | 'old' }
 
 export const gitView = Facet.define<GitView, GitView | null>({ combine: (views) => views[0] ?? null })

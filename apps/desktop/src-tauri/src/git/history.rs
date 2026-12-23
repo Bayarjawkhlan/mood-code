@@ -47,7 +47,6 @@ impl GitReads {
         Ok(())
     }
 
-    // None when it was ended.
     async fn run<T>(
         &self,
         lane: String,
@@ -91,9 +90,7 @@ pub struct BlamedCommit {
     mail: String,
     time: i64,
     summary: String,
-    // The file's name in that commit.
     name: String,
-    // The commit the line was changed from, and the file's name there; none for a line that came with the file.
     parent: Option<String>,
     parent_name: Option<String>,
 }
@@ -314,10 +311,8 @@ pub struct HistoryEntry {
     mail: String,
     time: i64,
     summary: String,
-    // None where the commit does not have the file: before it came, or once it was deleted.
     name: Option<String>,
     parent_name: Option<String>,
-    // Where the changed lines start in this commit, for the history of some lines.
     line: Option<u32>,
 }
 
@@ -475,7 +470,6 @@ pub async fn git_history(
         .await
 }
 
-// The whole message, for the card of a commit.
 #[tauri::command]
 pub async fn git_commit_message(
     root: String,
@@ -492,7 +486,6 @@ pub async fn git_commit_message(
 #[serde(rename_all = "camelCase")]
 pub struct FileThen {
     commit: String,
-    // None when that commit does not have the file.
     text: Option<String>,
 }
 

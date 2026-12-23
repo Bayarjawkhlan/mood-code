@@ -57,7 +57,6 @@ export const parseConflicts = (lines: Iterable<string>) => scanConflicts(lines).
 
 export type Seen = { count: number; hasLoose: boolean }
 
-// What is left to solve in a file, on screen if it is there. Null when that is no text.
 export const leftIn = (file: GitConflictFile, seen: Seen | undefined): number | null => {
   const { count, hasLoose } = seen ?? { count: file.count, hasLoose: file.hasMarkers }
   return count === null ? null : count || (hasLoose ? 1 : 0)
@@ -89,7 +88,6 @@ export const keptLines = (lines: ReadonlyArray<string>, { start, base, middle, e
   }
 }
 
-// The conflict to go to from a line, around the ends.
 export const nextConflict = (conflicts: ReadonlyArray<Conflict>, line: number, step: 1 | -1) =>
   step === 1
     ? (conflicts.find(({ start }) => start > line) ?? null)

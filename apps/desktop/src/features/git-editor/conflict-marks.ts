@@ -47,7 +47,6 @@ export const solveAtCursor = (view: EditorView, keep: Keep) => {
   else toast.info(t`Put the cursor in a conflict first.`)
 }
 
-// False when there is none further on in this file.
 export const goToConflict = (view: EditorView, step: 1 | -1, from?: number) => {
   const line = from ?? view.state.doc.lineAt(view.state.selection.main.head).number - 1
   const next = nextConflict(conflictsIn(view), line, step)

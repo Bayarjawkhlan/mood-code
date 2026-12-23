@@ -61,7 +61,6 @@ const isSameBase = (a: FileBase | undefined, b: FileBase) => {
   )
 }
 
-// What Git has now, also for a file no editor shows.
 export const loadBase = async (path: string): Promise<FileBase> => {
   const run = read(path).catch((error: unknown): FileBase => {
     console.error('Could not ask Git about', path, error)

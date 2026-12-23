@@ -170,7 +170,6 @@ export type GitConflicts = {
 }
 // What `gitDiscardUndo` needs to put a file back.
 export type GitDiscarded = { path: string; before: unknown; after: string | null }
-// A file an undo did not touch, with the discarded text when it is one.
 export type GitLeftAlone = { path: string; text: string | null }
 export type GitCommitResult = { hash: string; summary: string }
 

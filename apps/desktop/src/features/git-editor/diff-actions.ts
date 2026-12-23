@@ -59,7 +59,6 @@ class HunkButtons extends WidgetType {
   }
 }
 
-// The lines of the selection inside the change, else the whole change.
 const pickIn = (view: EditorView, changes: Changes, index: number) => {
   const hunk = changes.hunks[index]
   if (!hunk) return null

@@ -1,6 +1,8 @@
 import type { CommandOf, CommandResult, ErrorCode, InboxView, Outcome, ScheduleView } from '@mood-code/protocol'
 import { useEnvironments } from '@/features/environments/store'
 import { inboxOf } from '@/features/inbox/sections'
+import { jobThreadStates } from '@/features/jobs/rules'
+import { useJobs } from '@/features/jobs/store'
 import { nextTimeOf } from '@/features/schedules/next-times'
 import { isRunGoing, runNow, threadOfRun } from '@/features/schedules/runs'
 import { useSchedules } from '@/features/schedules/store'
@@ -23,7 +25,13 @@ const failure = (code: ErrorCode, message: string): Outcome => ({
 
 export const currentInbox = (now: number): InboxView =>
   inboxView(
-    inboxOf(useWorkspace.getState().threads, useApprovals.getState().byThread, useQuestions.getState().byThread, now)
+    inboxOf(
+      useWorkspace.getState().threads,
+      useApprovals.getState().byThread,
+      useQuestions.getState().byThread,
+      now,
+      jobThreadStates(useJobs.getState().jobs, useJobs.getState().views)
+    )
   )
 
 const runContext = (): RunContext => {

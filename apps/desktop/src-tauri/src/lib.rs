@@ -9,6 +9,7 @@ mod error;
 mod formatter;
 mod git;
 mod hub;
+mod jobs;
 mod lsp;
 pub mod memory;
 mod orchestration;
@@ -35,6 +36,7 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_clipboard_manager::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(jobs::check::JobChecks::default())
         .manage(agents::RunsState::default())
         .manage(agents::SessionHost::new(providers.clone()))
         .manage(providers.clone())
@@ -91,6 +93,7 @@ pub fn run() {
             providers.init(&app::store::data_dir(app.handle())?);
             cli_updates.init(&app::store::data_dir(app.handle())?);
             agents::host::prune_stale_images(app.handle());
+            jobs::check::clear_clean_copies(app.handle());
             app::tray::setup(app.handle())?;
             #[cfg(target_os = "macos")]
             app::menu::watch_key_repeat(app.handle());
@@ -334,6 +337,28 @@ pub fn run() {
             automation::events::automation_rules,
             automation::events::automation_test_event,
             automation::check::automation_check,
+            jobs::check::job_check_run,
+            jobs::check::job_check_stop,
+            jobs::suggest::job_check_suggest,
+            jobs::changes::job_changes,
+            jobs::changes::job_is_on_base,
+            jobs::changes::job_review_open,
+            jobs::changes::job_review_close,
+            jobs::work::job_commit,
+            jobs::work::job_start,
+            jobs::work::job_holds,
+            jobs::risk::job_risk,
+            jobs::land::job_land_look,
+            jobs::land::job_land_update,
+            jobs::land::job_land_move,
+            jobs::land::job_land_recover,
+            jobs::land::job_land_undo,
+            jobs::land::job_landing_start,
+            jobs::land::job_landing_refresh,
+            jobs::land::job_branch_delete,
+            jobs::land::job_commits,
+            jobs::diff::job_diff_files,
+            jobs::diff::job_file_at,
             automation::allow::automation_rule_offers,
             automation::allow::automation_allow_always,
             automation::allow::automation_rule_remove,
@@ -341,6 +366,7 @@ pub fn run() {
             automation::agent::automation_propose,
             automation::agent::automation_proposal_answer,
             system::power::power_keep_awake,
+            system::power::power_on_battery,
             system::activity::activity_read,
             system::activity::activity_ports,
             system::activity::activity_stop,
@@ -468,6 +494,7 @@ pub fn run() {
                 use tauri::Manager;
                 app.state::<agents::SessionHost>().kill_servers_now();
                 app.state::<lsp::LanguageServers>().kill_all_now();
+                app.state::<jobs::check::JobChecks>().kill_all_now();
                 app::window::save_ide_bounds(app);
                 app.state::<remote::Remote>().shutdown();
                 environments::shutdown(app);

@@ -24,7 +24,8 @@ const SIDE_COLUMN: Partial<Record<FullPageId, number>> = {
   schedules: 220,
   memory: 220,
   settings: 224,
-  bot: 240
+  bot: 240,
+  jobs: 340
 }
 
 export const fullPageMinWidth = (page: FullPageId) => PAGE_MIN.workbench + (SIDE_COLUMN[page] ?? 0)

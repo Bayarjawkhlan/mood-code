@@ -35,7 +35,8 @@ export const threadChoices = (
 ) => {
   const { root } = target
   const open = threads.filter(
-    (thread) => thread.archivedAt === null && thread.schedule === undefined && !isOnBotPage(thread)
+    (thread) =>
+      thread.archivedAt === null && thread.schedule === undefined && thread.helper === undefined && !isOnBotPage(thread)
   )
   const inProject = open.filter(
     (thread) => isLinkedTo(thread, target) || (root !== null && threadRootIn(projects, thread) === root)

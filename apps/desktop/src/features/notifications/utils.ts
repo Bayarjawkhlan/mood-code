@@ -71,10 +71,16 @@ const parseTarget = (raw: unknown): NotifyTarget | null => {
   if (target.kind === 'thread' && typeof target.threadId === 'string')
     return { kind: 'thread', threadId: target.threadId }
   if (target.kind === 'terminal' && typeof target.tabId === 'string') return { kind: 'terminal', tabId: target.tabId }
-  return null
+  if (target.kind === 'job' && typeof target.jobId === 'string') return { kind: 'job', jobId: target.jobId }
+  return target.kind === 'jobs' ? { kind: 'jobs' } : null
 }
 
-type TargetOpeners = { thread: (threadId: string) => void; terminal: (tabId: string) => void }
+type TargetOpeners = {
+  thread: (threadId: string) => void
+  terminal: (tabId: string) => void
+  job: (jobId: string) => void
+  jobs: () => void
+}
 
 // macOS reports a click only while an action listener is registered, so this runs for the app's whole life.
 export const watchNotificationClicks = (open: TargetOpeners) => {
@@ -83,6 +89,8 @@ export const watchNotificationClicks = (open: TargetOpeners) => {
     const target = parseTarget(action.notification?.extra?.target)
     if (target?.kind === 'thread') open.thread(target.threadId)
     if (target?.kind === 'terminal') open.terminal(target.tabId)
+    if (target?.kind === 'job') open.job(target.jobId)
+    if (target?.kind === 'jobs') open.jobs()
   }).catch((error: unknown) => {
     console.error('Could not listen for notification clicks', error)
     return null

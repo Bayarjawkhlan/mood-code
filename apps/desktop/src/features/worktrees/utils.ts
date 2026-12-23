@@ -2,6 +2,7 @@ import { plural, t } from '@lingui/core/macro'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { startCommit } from '@/features/git/utils'
+import { isHeldByJob } from '@/features/jobs/store'
 import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { commandInput, openCommandTab } from '@/features/terminal/utils'
@@ -50,16 +51,21 @@ const leaveWorktree = async (threadId: string, projectPath: string) => {
   await ipc.snapshotsPrune(projectPath, threadId).catch(() => undefined)
 }
 
-const runSetup = (project: Project, path: string) => {
+const runSetup = (project: Project, path: string, isShown: boolean) => {
   const command = project.worktreeSetup?.trim()
   if (!command) return
   openCommandTab(t`Worktree setup`, path, path, commandInput(command))
-  useLayout.getState().setTerminalOpen(true)
+  if (isShown) useLayout.getState().setTerminalOpen(true)
 }
 
 const creating = new Map<string, Promise<string>>()
 
-export const createThreadWorktree = (thread: Thread, project: Project) => {
+// `isShown` false keeps the terminal closed for a thread nobody is looking at.
+export const createThreadWorktree = (
+  thread: Thread,
+  project: Project,
+  { isShown = true, remote = 'asSet' }: { isShown?: boolean; remote?: 'asSet' | 'whenAhead' | 'never' } = {}
+) => {
   const running = creating.get(thread.id)
   if (running) return running
   const worktree = thread.worktree
@@ -68,14 +74,16 @@ export const createThreadWorktree = (thread: Thread, project: Project) => {
   const promise = ipc
     .worktreeCreate(project.path, project.id, worktree.branch, worktree.base, {
       location: worktreeLocation,
-      fromRemote: worktreeFromRemote,
-      keepMainUpToDate
+      fromRemote: worktreeFromRemote && remote !== 'never',
+      keepMainUpToDate,
+      keepsLocal: remote === 'whenAhead'
     })
     .then((made) => {
       useWorkspace.getState().updateThread(thread.id, {
         worktree: { ...worktree, branch: made.branch, path: made.path, root: made.root }
       })
-      runSetup(project, made.path)
+      useWorkspace.getState().updateProject(project.id, { hadWorktree: true })
+      runSetup(project, made.path, isShown)
       return made.path
     })
     .catch((error: unknown) => {
@@ -233,6 +241,26 @@ export const useBranches = (root: string | null) => {
   return loaded !== null && loaded.root === root ? loaded.branches : null
 }
 
+// Null only for a project without a repository. One that Git cannot read throws, and so does one that had worktrees
+// before: an agent must not end up in the project folder because a check failed.
+export const projectBranches = async (project: Pick<Project, 'id' | 'path'>): Promise<GitBranches | null> => {
+  try {
+    return await ipc.gitBranches(project.path)
+  } catch (error) {
+    const { isRepo, problem } = await ipc.gitStatus(project.path)
+    if (isRepo || problem !== null || hasHadWorktree(project.id)) throw error
+    return null
+  }
+}
+
+export const hasHadWorktree = (projectId: string) => {
+  const { projects, threads } = useWorkspace.getState()
+  return (
+    projects.some((project) => project.id === projectId && project.hadWorktree === true) ||
+    threads.some((thread) => thread.projectId === projectId && thread.worktree !== undefined)
+  )
+}
+
 export const defaultBase = (branches: GitBranches) => branches.current ?? branches.defaultBranch
 
 // A git project starts in a worktree from its checked-out branch unless it opted out; a pick in the composer wins.
@@ -345,6 +373,8 @@ const cleanupTargets = (threads: ReadonlyArray<Thread>) => {
     const project = target === null ? null : localProjectOf(thread)
     if (target !== null && project && !targets.has(target)) targets.set(target, project)
   }
+  for (const target of targets.keys())
+    if (threadsOn(threads, target).some((thread) => isHeldByJob(thread.id))) targets.delete(target)
   return targets
 }
 

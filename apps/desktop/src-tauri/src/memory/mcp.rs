@@ -7,7 +7,7 @@ use serde_json::{Value, json};
 use super::graph::Suggestion;
 use super::vault::{ProjectRef, Scope, Vault, is_open_to};
 use crate::error::{AppError, AppResult};
-use crate::orchestration::tools::{self as thread_tools, ThreadLink};
+use crate::orchestration::tools::{self as thread_tools, HelperRole, ThreadLink};
 use crate::simulators::agent::{self, Agent};
 
 pub const FLAG: &str = "--memory-mcp";
@@ -89,8 +89,17 @@ pub struct ServerArgs {
     pub bot: BotTools,
     // A bot's thread asks the app before every use of the notes, because its next turn can be for someone else.
     pub gate: Gate,
+    // A job's reviewer or planner gets its one tool and none of the others.
+    pub helper: Option<HelperRole>,
+    pub is_job: bool,
 }
 
+pub const JOB_FLAG: &str = "--job";
+
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one argument per flag of the server"
+)]
 pub fn launch_args(
     vault: Option<&Path>,
     project: Option<&ProjectRef>,
@@ -99,6 +108,7 @@ pub fn launch_args(
     threads: Option<&ThreadLink>,
     bot: BotTools,
     gate: &Gate,
+    helper: Option<(HelperRole, &Path)>,
 ) -> Vec<String> {
     let mut args = vec![FLAG.to_string()];
     if let Some(vault) = vault {
@@ -129,17 +139,38 @@ pub fn launch_args(
         args.extend(["--simulators".into(), dir.to_string_lossy().into_owned()]);
     }
     if let Some(link) = threads {
-        args.extend([
-            "--threads".into(),
-            link.port.to_string(),
-            "--thread-token".into(),
-            link.token.clone(),
-        ]);
+        args.extend(["--threads".into(), link.port.to_string()]);
+        args.extend(match helper {
+            Some((_, file)) => [
+                "--thread-token-file".into(),
+                file.to_string_lossy().into_owned(),
+            ],
+            None => ["--thread-token".into(), link.token.clone()],
+        });
         if let Some(kind) = bot.name() {
             args.extend(["--bot-tools".into(), kind.into()]);
         }
+        if let Some((role, _)) = helper {
+            args.extend(["--helper".into(), role.id().into()]);
+        }
     }
     args
+}
+
+// Written anew for each start of the agent, and gone once its server has read it.
+pub fn leave_token(file: &Path, token: &str) -> std::io::Result<()> {
+    let _ = std::fs::remove_file(file);
+    let mut options = std::fs::OpenOptions::new();
+    options.write(true).create_new(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    std::io::Write::write_all(&mut options.open(file)?, token.as_bytes())
+}
+
+fn take_token(file: &Path) -> Option<String> {
+    let token = std::fs::read_to_string(file).ok();
+    let _ = std::fs::remove_file(file);
+    token.filter(|token| !token.is_empty())
 }
 
 pub fn parse_args(args: &[String]) -> Option<ServerArgs> {
@@ -160,10 +191,13 @@ pub fn parse_args(args: &[String]) -> Option<ServerArgs> {
             slug,
         });
     let own_bot = value("--own-bot").filter(|_| vault.is_some());
-    let threads = value("--threads")
-        .and_then(|port| port.parse().ok())
-        .zip(value("--thread-token"))
-        .map(|(port, token)| ThreadLink { port, token });
+    let threads =
+        value("--threads")
+            .and_then(|port| port.parse().ok())
+            .zip(value("--thread-token").or_else(|| {
+                value("--thread-token-file").and_then(|file| take_token(Path::new(&file)))
+            }))
+            .map(|(port, token)| ThreadLink { port, token });
     let bot = value("--bot-tools")
         .filter(|_| threads.is_some())
         .map_or(BotTools::None, |kind| BotTools::named(&kind));
@@ -176,7 +210,12 @@ pub fn parse_args(args: &[String]) -> Option<ServerArgs> {
         None if has("--memory-gate") || has("--memory-closed") => Gate::Closed,
         None => Gate::Open,
     };
+    let helper = value("--helper")
+        .filter(|_| threads.is_some())
+        .and_then(|id| HelperRole::from_id(&id));
     Some(ServerArgs {
+        helper,
+        is_job: has(JOB_FLAG),
         vault,
         project,
         own_bot,
@@ -195,6 +234,8 @@ pub struct Server {
     threads: Option<ThreadLink>,
     bot: BotTools,
     gate: Gate,
+    helper: Option<HelperRole>,
+    is_job: bool,
 }
 
 impl Server {
@@ -211,10 +252,15 @@ impl Server {
             },
             threads: args.threads,
             gate: args.gate,
+            is_job: args.is_job,
+            helper: args.helper,
         }
     }
 
     fn routes_to_app(&self, name: &str) -> bool {
+        if let Some(role) = self.helper {
+            return name == role.tool();
+        }
         match self.bot {
             BotTools::None => thread_tools::TOOLS.contains(&name),
             BotTools::Chat => {
@@ -531,6 +577,11 @@ fn call_tool(
 }
 
 fn tools(server: &Server) -> Vec<Value> {
+    if let Some(role) = server.helper {
+        return vec![thread_tools::always_loaded(
+            thread_tools::helper_definition(role),
+        )];
+    }
     let mut tools = Vec::new();
     if server.vault.is_some()
         && let Value::Array(memory) = memory_tools()
@@ -550,7 +601,13 @@ fn tools(server: &Server) -> Vec<Value> {
         tools.extend(agent::definitions());
     }
     if server.threads.is_some() {
-        tools.extend(thread_tools::definitions());
+        tools.extend(thread_tools::definitions().into_iter().map(|tool| {
+            if server.is_job && thread_tools::is_for_job(&tool) {
+                thread_tools::always_loaded(tool)
+            } else {
+                tool
+            }
+        }));
     }
     if server.bot == BotTools::Chat {
         tools.extend(thread_tools::bot_definitions());
@@ -573,7 +630,7 @@ fn step(server: &Server, line: &str, today: &str) -> Step {
                 "capabilities": { "tools": { "listChanged": false } },
                 "serverInfo": { "name": SERVER_NAME, "version": env!("CARGO_PKG_VERSION") },
             });
-            if server.threads.is_some() && server.bot != BotTools::Look {
+            if server.threads.is_some() && server.helper.is_none() && server.bot != BotTools::Look {
                 result["instructions"] = json!(thread_tools::INSTRUCTIONS);
             }
             result
@@ -670,6 +727,8 @@ mod tests {
             threads: None,
             bot: BotTools::None,
             gate: Gate::Open,
+            helper: None,
+            is_job: false,
         }
     }
 
@@ -696,6 +755,8 @@ mod tests {
             threads: None,
             bot: BotTools::None,
             gate: Gate::Open,
+            helper: None,
+            is_job: false,
         });
         let names = tool_names(&both);
         assert_eq!(&names[..4], TOOLS);
@@ -743,6 +804,29 @@ mod tests {
             &tool_names(&bot_chat)[thread_tools::TOOLS.len()..],
             thread_tools::BOT_TOOLS
         );
+        for role in [HelperRole::Review, HelperRole::Plan] {
+            let link = ThreadLink {
+                port: 1,
+                token: "t".into(),
+            };
+            let file = dir.path().join(role.id());
+            let args = launch_args(
+                None,
+                None,
+                None,
+                None,
+                Some(&link),
+                BotTools::None,
+                &Gate::Open,
+                Some((role, &file)),
+            );
+            leave_token(&file, &link.token).unwrap();
+            let helper = Server::new(parse_args(&args).unwrap());
+            assert_eq!(tool_names(&helper), [role.tool()]);
+            for other in ["thread_create", "job_create", "job_hand_in"] {
+                assert!(!helper.routes_to_app(other));
+            }
+        }
         let look = Server::new(ServerArgs {
             vault: Some(dir.path().join("vault")),
             threads: Some(ThreadLink {
@@ -776,6 +860,86 @@ mod tests {
     }
 
     #[test]
+    fn a_helpers_token_is_in_no_argument_and_is_read_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("token");
+        let link = ThreadLink {
+            port: 5123,
+            token: "abc".into(),
+        };
+        let args = launch_args(
+            None,
+            None,
+            None,
+            None,
+            Some(&link),
+            BotTools::None,
+            &Gate::Open,
+            Some((HelperRole::Review, &file)),
+        );
+        assert!(!args.iter().any(|arg| arg.contains("abc")));
+        std::fs::write(&file, "left from a start before").unwrap();
+        leave_token(&file, &link.token).unwrap();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            let mode = std::fs::metadata(&file).unwrap().permissions().mode();
+            assert_eq!(mode & 0o777, 0o600);
+        }
+        let read = parse_args(&args).unwrap();
+        assert_eq!(read.threads, Some(link));
+        assert_eq!(read.helper, Some(HelperRole::Review));
+        assert!(!file.exists());
+        assert_eq!(parse_args(&args).unwrap().threads, None);
+    }
+
+    #[test]
+    fn only_a_job_has_its_tools_loaded_from_the_start() {
+        let always = |server: &Server| {
+            tools(server)
+                .iter()
+                .filter(|tool| tool["_meta"]["anthropic/alwaysLoad"] == json!(true))
+                .map(|tool| tool["name"].as_str().unwrap().to_string())
+                .collect::<Vec<_>>()
+        };
+        let link = ThreadLink {
+            port: 5123,
+            token: "abc".into(),
+        };
+        let started = |is_job: bool, helper: Option<HelperRole>| {
+            Server::new(ServerArgs {
+                threads: Some(link.clone()),
+                is_job,
+                helper,
+                ..ServerArgs::default()
+            })
+        };
+        assert_eq!(always(&started(true, None)), ["job_hand_in", "job_update"]);
+        assert!(always(&started(false, None)).is_empty());
+        assert_eq!(
+            always(&started(false, Some(HelperRole::Review))),
+            ["job_review"]
+        );
+        assert_eq!(
+            always(&started(false, Some(HelperRole::Plan))),
+            ["job_plan"]
+        );
+        let mut args = launch_args(
+            None,
+            None,
+            None,
+            None,
+            Some(&link),
+            BotTools::None,
+            &Gate::Open,
+            None,
+        );
+        assert!(!parse_args(&args).unwrap().is_job);
+        args.push(JOB_FLAG.into());
+        assert!(parse_args(&args).unwrap().is_job);
+    }
+
+    #[test]
     fn args_round_trip() {
         let project = ProjectRef::from_path("Mood Code", "/p/mood-code").unwrap();
         let link = ThreadLink {
@@ -790,6 +954,7 @@ mod tests {
             Some(&link),
             BotTools::Look,
             &Gate::Ask(link.clone()),
+            None,
         );
         assert_eq!(
             parse_args(&args),
@@ -801,6 +966,8 @@ mod tests {
                 threads: Some(link.clone()),
                 bot: BotTools::Look,
                 gate: Gate::Ask(link),
+                helper: None,
+                is_job: false,
             })
         );
         assert_eq!(
@@ -811,7 +978,8 @@ mod tests {
                 None,
                 None,
                 BotTools::Chat,
-                &Gate::Closed
+                &Gate::Closed,
+                Some((HelperRole::Review, Path::new("/none")))
             )),
             Some(ServerArgs::default())
         );
@@ -823,6 +991,7 @@ mod tests {
             None,
             BotTools::None,
             &Gate::Closed,
+            None,
         );
         assert_eq!(parse_args(&closed).unwrap().gate, Gate::Closed);
         let garbled = [FLAG, "--vault", "/v", "--memory-gate", "x"].map(String::from);

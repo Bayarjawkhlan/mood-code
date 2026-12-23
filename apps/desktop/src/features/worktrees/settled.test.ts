@@ -1,3 +1,4 @@
+import '@/lib/page-stub'
 import { i18n } from '@lingui/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useWorkspace } from '@/features/workspace/store'

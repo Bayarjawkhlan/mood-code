@@ -22,6 +22,10 @@ import { useGit } from '@/features/git/store'
 import { IdeWorkbench } from '@/features/ide-window/components/ide-workbench'
 import { syncAcrossWindows, watchSettingsRequests } from '@/features/ide-window/utils'
 import { watchTray } from '@/features/inbox/utils'
+import { JobDialogs } from '@/features/jobs/components/job-dialogs'
+import { openJobOnBoard } from '@/features/jobs/open'
+import { watchJobs } from '@/features/jobs/runner'
+import { startJobTools } from '@/features/jobs/tools'
 import { watchMemory } from '@/features/memory/utils'
 import { watchCliUpdates } from '@/features/models/cli-updates'
 import { NewThreadDialog } from '@/features/new-thread/components/new-thread-dialog'
@@ -42,7 +46,7 @@ import { watchLostFocus } from '@/features/shell/focus-keeper'
 import { fullPageOfPath } from '@/features/shell/pages'
 import { PAGE_MIN, fullPageMinWidth, workbenchMinWidth } from '@/features/shell/rail-width'
 import { useLayout } from '@/features/shell/store'
-import { applyZoom, rememberWorkspaceHref, watchFullscreen, watchPageRequests } from '@/features/shell/utils'
+import { applyZoom, rememberWorkspaceHref, showPage, watchFullscreen, watchPageRequests } from '@/features/shell/utils'
 import { CommandPalette } from '@/features/shortcuts/components/command-palette'
 import { ShortcutHandler } from '@/features/shortcuts/components/shortcut-handler'
 import { Rail } from '@/features/sidebar/components/rail'
@@ -124,7 +128,16 @@ function Page() {
   useEffect(() => watchHandoffs(), [])
   useEffect(() => watchOrchestration(), [])
 
-  useEffect(() => watchNotificationClicks({ thread: openThreadById, terminal: revealTerminalTab }), [])
+  useEffect(
+    () =>
+      watchNotificationClicks({
+        thread: openThreadById,
+        terminal: revealTerminalTab,
+        job: openJobOnBoard,
+        jobs: () => showPage('jobs')
+      }),
+    []
+  )
 
   useEffect(() => watchDockBadge(), [])
 
@@ -150,6 +163,9 @@ function Page() {
 
   useEffect(() => startAutomationTools(), [])
   useEffect(() => startScheduler(saveStateNow), [])
+
+  useEffect(() => startJobTools(), [])
+  useEffect(() => watchJobs(saveStateNow), [])
 
   useEffect(() => syncAcrossWindows(), [])
 
@@ -316,6 +332,7 @@ function Page() {
       <PluginDialogs />
       <UserPluginDialogs />
       <BotDialogs />
+      <JobDialogs />
       <FindSessionsDialog />
       <SplitThreadPicker />
       <ThreadDragLayer />

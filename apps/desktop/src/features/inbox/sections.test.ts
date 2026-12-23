@@ -99,6 +99,27 @@ describe('inboxOf', () => {
   })
 })
 
+describe('the thread of a job', () => {
+  const reasonOf = (patch: Partial<Thread>, job?: 'needsYou' | 'quiet', questions = {}) => {
+    const inbox = inboxOf([thread(patch)], {}, questions, NOW, job && new Map([['t1', job]]))
+    return Object.values(inbox).flatMap((entries) => entries.map(({ reason }) => reason))
+  }
+  const ended = { unread: true, lastTurnStatus: 'done', lastTurnEndedAt: NOW - 1 } as const
+
+  it('is listed once, by what the job needs', () => {
+    expect(reasonOf(ended)).toEqual(['done'])
+    expect(reasonOf(ended, 'needsYou')).toEqual(['job'])
+    expect(reasonOf({ ...ended, unread: false }, 'needsYou')).toEqual(['job'])
+    expect(reasonOf({ ...ended, lastTurnStatus: 'failed' }, 'needsYou')).toEqual(['failed'])
+    expect(reasonOf({ turnStartedAt: NOW }, 'needsYou', { t1: [{}] })).toEqual(['question'])
+  })
+
+  it('is no news between two turns', () => {
+    expect(reasonOf(ended, 'quiet')).toEqual([])
+    expect(reasonOf({ turnStartedAt: NOW }, 'quiet')).toEqual(['running'])
+  })
+})
+
 describe('replyLine', () => {
   it('takes the last meaningful line of the last reply', () => {
     const items = [

@@ -113,7 +113,7 @@ const parseSplit = (raw: unknown, threads: ReadonlyMap<string, Thread>): Split |
   if (typeof id !== 'string' || typeof threadId !== 'string') return null
   const thread = threads.get(threadId)
   // Schedule runs open only in the Schedules page's run card.
-  if (!thread || thread.schedule !== undefined || isOnBotPage(thread)) return null
+  if (!thread || thread.schedule !== undefined || thread.helper !== undefined || isOnBotPage(thread)) return null
   const knownSub = typeof subId === 'string' && thread.subThreads.some((sub) => sub.id === subId)
   return {
     id,

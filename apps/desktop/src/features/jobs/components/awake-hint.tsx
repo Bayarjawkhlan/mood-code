@@ -2,16 +2,13 @@ import { Trans } from '@lingui/react/macro'
 import { useEffect, useRef, useState } from 'react'
 import { useSettings } from '@/features/settings/store'
 import { cn } from '@/lib/utils'
-import { KEEP_AWAKE_AHEAD_MS } from '../constants'
-import { useOnBattery } from '../use-battery'
+import { useAwake } from '../use-awake'
 
-// Null is right now, where it matters once the jobs have started.
 type AwakeHintProps = { at: number | null; now: number; className?: string }
 
 export const AwakeHint = ({ at, now, className }: AwakeHintProps) => {
-  const keepAwake = useSettings((state) => state.keepAwake)
   const update = useSettings((state) => state.update)
-  const isOnBattery = useOnBattery(true)
+  const { keepAwake, isOnBattery, isFar, mayStop } = useAwake(at, now)
 
   const textRef = useRef<HTMLParagraphElement>(null)
   const [isTurnedOn, setTurnedOn] = useState(false)
@@ -25,8 +22,7 @@ export const AwakeHint = ({ at, now, className }: AwakeHintProps) => {
     setTurnedOn(true)
   }
 
-  const isFar = at !== null && at - now > KEEP_AWAKE_AHEAD_MS
-  if (keepAwake && !isOnBattery && !isFar && !isTurnedOn) return null
+  if (!mayStop && !isTurnedOn) return null
   return (
     <p
       ref={textRef}
@@ -64,7 +60,7 @@ export const AwakeHint = ({ at, now, className }: AwakeHintProps) => {
       )}
       {keepAwake && isFar ? (
         <>
-          <Trans>It holds the Mac from 12 hours before a job on. Until then it may fall asleep.</Trans>{' '}
+          <Trans>Keep awake starts 12 hours before a planned job. Until then this Mac may fall asleep.</Trans>{' '}
         </>
       ) : null}
       {isOnBattery ? (

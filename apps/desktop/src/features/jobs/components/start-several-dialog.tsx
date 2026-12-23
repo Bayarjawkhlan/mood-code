@@ -1,5 +1,5 @@
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -29,6 +29,7 @@ import type { Stopper } from '../several'
 import { useJobs } from '../store'
 import { EVENING_HOUR, nextAt, nextHour } from '../times'
 import type { Job } from '../types'
+import { useAwake } from '../use-awake'
 import { defaultProjectId, queueSeveral, severalWorld } from '../utils'
 import { AwakeHint } from './awake-hint'
 import { DetailPart } from './detail-part'
@@ -120,6 +121,14 @@ const StartForm = ({ offered, ticked: given, onStarted, onCancel }: StartFormPro
   const count = planned.length
   const { collected, started } = alsoMoved(planned, how, today)
   const projectCount = new Set(chosen.map((job) => job.projectId)).size
+
+  const { mayStop } = useAwake(startAt, now)
+  const warnings = count === 0 ? 0 : stoppers.length + (mayStop ? 1 : 0)
+  const warningsRef = useRef<HTMLDivElement>(null)
+  const showWarnings = () => {
+    warningsRef.current?.scrollIntoView({ block: 'end' })
+    warningsRef.current?.focus({ preventScroll: true })
+  }
 
   const groups = projects.flatMap((project) => {
     const own = jobs.filter((job) => job.projectId === project.id)
@@ -285,9 +294,58 @@ const StartForm = ({ offered, ticked: given, onStarted, onCancel }: StartFormPro
             )
           })}
         </DetailPart>
+        {count === 0 ? null : (
+          <div
+            ref={warningsRef}
+            role='group'
+            aria-label={t`Good to know`}
+            tabIndex={-1}
+            className='flex shrink-0 flex-col gap-1.5 outline-none empty:hidden'
+          >
+            <ul className='flex flex-col gap-1.5 empty:hidden'>
+              {stoppers.map((stopper) => {
+                const fix = fixOf(stopper)
+                const project = 'projectId' in stopper ? projects.find(({ id }) => id === stopper.projectId) : undefined
+                return (
+                  <li key={`${stopper.kind}/${project?.id ?? ''}`} className={MARKED}>
+                    {stopperLabel(stopper, project?.name ?? '', projectCount > 1)}{' '}
+                    {fix ? (
+                      <button
+                        type='button'
+                        onClick={fix.run}
+                        className='rounded-[2px] text-foreground underline underline-offset-3 focus-ring'
+                      >
+                        {fix.label}
+                      </button>
+                    ) : null}
+                  </li>
+                )
+              })}
+              {collected > 0 ? (
+                <li className={MARKED}>
+                  <Plural
+                    value={collected}
+                    one='# other job in To review also goes onto the landing branch.'
+                    other='# other jobs in To review also go onto the landing branch.'
+                  />
+                </li>
+              ) : null}
+              {started > 0 ? (
+                <li className={MARKED}>
+                  <Plural
+                    value={started}
+                    one='# other job in Waiting can start as well.'
+                    other='# other jobs in Waiting can start as well.'
+                  />
+                </li>
+              ) : null}
+            </ul>
+            <AwakeHint at={startAt} now={now} className={MARKED} />
+          </div>
+        )}
       </div>
-      <div className='flex max-h-[38vh] shrink-0 flex-col gap-2 overflow-y-auto border-t border-line px-5 py-3 text-[13px]'>
-        <p role='status' className='text-foreground'>
+      <div className='flex shrink-0 flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-t border-line px-5 py-3 text-[13px]'>
+        <p role='status' className='min-w-0 flex-1 basis-64 text-foreground'>
           {count === 0 ? (
             <Trans>Tick the jobs that should start.</Trans>
           ) : (
@@ -297,47 +355,15 @@ const StartForm = ({ offered, ticked: given, onStarted, onCancel }: StartFormPro
             </>
           )}
         </p>
-        {count === 0 ? null : (
-          <ul className='flex flex-col gap-1.5 empty:hidden'>
-            {stoppers.map((stopper) => {
-              const fix = fixOf(stopper)
-              const project = 'projectId' in stopper ? projects.find(({ id }) => id === stopper.projectId) : undefined
-              return (
-                <li key={`${stopper.kind}/${project?.id ?? ''}`} className={MARKED}>
-                  {stopperLabel(stopper, project?.name ?? '', projectCount > 1)}{' '}
-                  {fix ? (
-                    <button
-                      type='button'
-                      onClick={fix.run}
-                      className='rounded-[2px] text-foreground underline underline-offset-3 focus-ring'
-                    >
-                      {fix.label}
-                    </button>
-                  ) : null}
-                </li>
-              )
-            })}
-            {collected > 0 ? (
-              <li className={MARKED}>
-                <Plural
-                  value={collected}
-                  one='# other job in To review also goes onto the landing branch.'
-                  other='# other jobs in To review also go onto the landing branch.'
-                />
-              </li>
-            ) : null}
-            {started > 0 ? (
-              <li className={MARKED}>
-                <Plural
-                  value={started}
-                  one='# other job in Waiting can start as well.'
-                  other='# other jobs in Waiting can start as well.'
-                />
-              </li>
-            ) : null}
-          </ul>
+        {warnings === 0 ? null : (
+          <button
+            type='button'
+            onClick={showWarnings}
+            className='shrink-0 rounded-[2px] text-[12px] text-warn underline underline-offset-3 focus-ring'
+          >
+            <Plural value={warnings} one='# thing may hold them up' other='# things may hold them up' />
+          </button>
         )}
-        {count === 0 ? null : <AwakeHint at={startAt} now={now} className={MARKED} />}
       </div>
       <DialogFooter className='mx-0 mb-0 shrink-0 border-t border-line px-5 py-3'>
         <Button variant='outline' onClick={onCancel}>

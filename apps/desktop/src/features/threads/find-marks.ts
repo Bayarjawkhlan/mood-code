@@ -1,3 +1,4 @@
+import { EditorView } from '@codemirror/view'
 import { prefersReducedMotion } from '@/lib/motion'
 import { FIND_SETTLE_MS, FIND_TARGET_GAP_PX, PROMPT_RAIL_TARGET_OFFSET_PX } from './constants'
 import { foldWithPlaces, queryWords, shownSpan, wordSpans } from './find-text'

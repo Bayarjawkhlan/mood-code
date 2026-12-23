@@ -21,6 +21,7 @@ import { worktreeSlug } from '@/features/worktrees/names'
 import { createThreadWorktree, defaultBase, deleteThreadWorktree } from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
 import { PULSE_MS, REFRESH_MS } from './constants'
+import { useJobDialogs } from './dialogs'
 import { boardOf, factoryState, jobTree, nextSteps } from './engine'
 import type { Board, JobStep, JobsWorld } from './engine'
 import { jobFacts } from './facts'
@@ -591,6 +592,12 @@ const readHandIn = (view: JobView | undefined, job: Job) => {
 
 // The loop
 
+// The user is still picking when it should start.
+const isAskedAbout = (jobId: string) => {
+  const { ask } = useJobDialogs.getState()
+  return ask?.kind === 'queue' && ask.jobId === jobId
+}
+
 const take = (step: JobStep) => {
   const job = findJob(step.jobId)
   if (!job) return
@@ -616,7 +623,7 @@ const take = (step: JobStep) => {
       return
     case 'start':
     case 'goOn':
-      if (!areAccountsReady()) return
+      if (!areAccountsReady() || isAskedAbout(job.id)) return
       // Two jobs could start side by side in one folder before Git has said whether the project has any.
       if (job.projectId !== null && !isSharedByProject.has(job.projectId)) return
       if (step.type === 'start') void (findThread(job.threadId) ? goOnJob(job.id) : startJob(job.id))

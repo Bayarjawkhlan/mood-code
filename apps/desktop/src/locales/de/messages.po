@@ -2878,9 +2878,17 @@ msgstr "hinzugefügt am {added}"
 msgid "Added {name}"
 msgstr "{name} hinzugefügt"
 
+#: src/features/jobs/utils.ts:494
+msgid "Added a copy to Pending"
+msgstr ""
+
 #: src/features/settings/components/provider-detail.tsx:431
 msgid "Added after the program on every run. Quote an argument that has spaces."
 msgstr "Wird bei jedem Start hinter dem Programm angehängt. Argumente mit Leerzeichen in Anführungszeichen setzen."
+
+#: src/features/jobs/utils.ts:124
+msgid "Added to Pending"
+msgstr ""
 
 #: src/features/schedules/components/web-call-fields.tsx:62
 msgid "Address"
@@ -3339,7 +3347,7 @@ msgstr "Vielleicht nutzt es gerade eine andere App. Schließe sie oder wähle un
 msgid "another command"
 msgstr "ein anderer Befehl"
 
-#: src/features/jobs/runner.ts:241
+#: src/features/jobs/runner.ts:244
 msgid "Another job works in this project’s folder, and without Git they would share it."
 msgstr "Ein anderer Job arbeitet im Ordner dieses Projekts, und ohne Git würden sie ihn teilen."
 
@@ -3786,6 +3794,11 @@ msgstr "Verfügbar · {path}"
 #: src/features/threads/components/request-panel.tsx:250
 msgid "Back"
 msgstr "Zurück"
+
+#: src/features/jobs/utils.ts:451
+#: src/features/jobs/utils.ts:452
+msgid "Back in Pending"
+msgstr ""
 
 #: src/features/git/components/branch-picker.tsx:43
 #: src/features/git/components/branch-picker.tsx:48
@@ -6120,7 +6133,7 @@ msgstr "Konnte nicht starten"
 msgid "Could not start pairing"
 msgstr "Kopplung konnte nicht gestartet werden"
 
-#: src/features/jobs/runner.ts:389
+#: src/features/jobs/runner.ts:390
 msgid "Could not start the job"
 msgstr "Der Job konnte nicht starten"
 
@@ -7080,6 +7093,7 @@ msgid "Done"
 msgstr "Fertig"
 
 #: src/features/jobs/labels.ts:50
+#: src/features/jobs/utils.ts:435
 msgid "Done another way"
 msgstr "Anders erledigt"
 
@@ -7973,6 +7987,7 @@ msgstr "Später beenden"
 #: src/features/jobs/labels.ts:48
 #: src/features/jobs/labels.ts:228
 #: src/features/jobs/labels.ts:259
+#: src/features/jobs/utils.ts:428
 #: src/features/schedules/runs.ts:514
 #: src/features/threads/utils.ts:1621
 msgid "Finished"
@@ -9802,6 +9817,10 @@ msgstr "Er hat nicht committete Änderungen."
 msgid "It is created in ~/.agents/skills and linked into every agent that keeps its own skills folder."
 msgstr "Er wird in ~/.agents/skills angelegt und in jeden Agenten mit eigenem Skills-Ordner verlinkt."
 
+#: src/features/jobs/utils.ts:450
+msgid "It keeps its thread and its work."
+msgstr ""
+
 #: src/features/user-plugins/reference.ts:352
 msgid "It loads nothing from the internet, not even a font or a script."
 msgstr "Es lädt nichts aus dem Internet, auch keine Schrift und kein Skript."
@@ -9838,6 +9857,10 @@ msgstr "Er wurde gestoppt, bevor jemand geantwortet hat."
 msgid "It stops firing and its run history goes. Threads it started stay."
 msgstr "Er löst nicht mehr aus und sein Verlauf wird gelöscht. Threads, die er gestartet hat, bleiben."
 
+#: src/features/jobs/utils.ts:463
+msgid "It waits for your answer first"
+msgstr ""
+
 #: src/features/user-plugins/components/tool-frame.tsx:33
 msgid "It was not loaded, so it cannot stop Mood Code again."
 msgstr "Es wurde nicht geladen, damit es Mood Code nicht noch einmal anhält."
@@ -9849,6 +9872,10 @@ msgstr "Es funktioniert: {count} Werkzeuge, Version {version}."
 #: src/features/worktrees/components/worktree-dialogs.tsx:201
 msgid "Its {threads} threads stay and work in the project folder from now on. Their turn snapshots are deleted, so their files can no longer be rolled back."
 msgstr "Seine {threads} Threads bleiben und arbeiten ab jetzt im Projektordner. Ihre Turn-Snapshots werden gelöscht, ihre Dateien lassen sich also nicht mehr zurücksetzen."
+
+#: src/features/jobs/utils.ts:460
+msgid "Its agent is still stopping. Try again in a moment."
+msgstr ""
 
 #: src/features/worktrees/utils.ts:316
 msgid "Its branch is not merged yet."
@@ -9928,7 +9955,7 @@ msgstr "Das Projekt wurde entfernt"
 msgid "Its project was removed. Give the job another one first."
 msgstr "Das Projekt wurde entfernt. Gib dem Job zuerst ein anderes."
 
-#: src/features/jobs/runner.ts:238
+#: src/features/jobs/runner.ts:241
 msgid "Its project was removed. Give the job another one."
 msgstr "Das Projekt wurde entfernt. Gib dem Job ein anderes."
 
@@ -9955,6 +9982,10 @@ msgstr "Sein Soul, Skills und Auslöser in einer Datei, die du teilen kannst."
 #: src/features/schedules/constants.ts:79
 msgid "Its text, or the text of a web call"
 msgstr "Der Text dazu oder der Text eines Web-Aufrufs"
+
+#: src/features/jobs/utils.ts:286
+msgid "Its thread and its files stay where they are."
+msgstr ""
 
 #: src/features/bots/utils.ts:461
 #: src/features/schedules/runs.ts:644
@@ -9985,6 +10016,10 @@ msgstr "Seine Worker bleiben als Threads in ihren Projekten."
 #: src/features/worktrees/utils.ts:207
 msgid "Its worktree is still on disk."
 msgstr "Sein Worktree liegt noch auf der Festplatte."
+
+#: src/features/jobs/utils.ts:285
+msgid "Job deleted"
+msgstr ""
 
 #: src/features/shell/constants.ts:101
 #: src/features/sidebar/constants.ts:59
@@ -11289,6 +11324,10 @@ msgstr "{name} in den Papierkorb gelegt"
 msgid "Moved back to Pending"
 msgstr "Zurück nach Offen verschoben"
 
+#: src/features/jobs/utils.ts:543
+msgid "Moved to wave {wave}"
+msgstr ""
+
 #: src/features/sidebar/components/rail-nav.tsx:228
 msgid "Moves it to More"
 msgstr "Verschiebt den Eintrag unter Mehr"
@@ -12396,6 +12435,7 @@ msgid "Not installed. Install runs <0/>"
 msgstr "Nicht installiert. Die Installation führt <0/> aus"
 
 #: src/features/jobs/labels.ts:52
+#: src/features/jobs/utils.ts:435
 msgid "Not needed"
 msgstr "Nicht nötig"
 
@@ -12852,6 +12892,9 @@ msgstr "Entfernt werden nur Worktrees ohne nicht committete Änderungen, nicht g
 #: src/features/bots/components/bot-chat.tsx:109
 #: src/features/git/utils.ts:234
 #: src/features/jobs/notices.ts:40
+#: src/features/jobs/utils.ts:126
+#: src/features/jobs/utils.ts:232
+#: src/features/jobs/utils.ts:466
 #: src/features/orchestration/components/sub-thread-dock.tsx:183
 #: src/features/orchestration/components/thread-handoff-card.tsx:49
 #: src/features/orchestration/components/thread-question-card.tsx:22
@@ -13722,6 +13765,10 @@ msgstr "Planen"
 msgid "Planned"
 msgstr "Geplant"
 
+#: src/features/jobs/utils.ts:350
+msgid "Planned: {when}"
+msgstr ""
+
 #: src/features/schedules/constants.ts:153
 msgid "Planning"
 msgstr "Planung"
@@ -14218,6 +14265,11 @@ msgstr "Nachricht einreihen"
 #: src/features/threads/components/prompt-queue.tsx:89
 msgid "Queued"
 msgstr "Wartend"
+
+#. placeholder {0}: wave ?? 1
+#: src/features/jobs/utils.ts:348
+msgid "Queued in wave {0}"
+msgstr ""
 
 #: src/features/threads/components/prompt-queue.tsx:133
 msgid "Queued prompt"
@@ -17712,6 +17764,10 @@ msgstr "Der Thread dieses Durchlaufs existiert nicht mehr"
 msgid "That thread was deleted"
 msgstr "Dieser Thread wurde gelöscht"
 
+#: src/features/jobs/utils.ts:298
+msgid "That would make the job wait for itself, so nothing changed."
+msgstr ""
+
 #: src/features/threads/utils.ts:2167
 msgid "The account this thread started on is turned off or was removed"
 msgstr "Das Konto, mit dem dieser Thread begann, ist ausgeschaltet oder wurde entfernt"
@@ -17733,7 +17789,7 @@ msgstr "Der Agent hat geantwortet:"
 msgid "The agent CLIs Mood Code drives, their accounts, models and environment."
 msgstr "Die Agenten-CLIs, die Mood Code steuert, ihre Konten, Modelle und Umgebung."
 
-#: src/features/jobs/runner.ts:536
+#: src/features/jobs/runner.ts:537
 msgid "The agent did not stop in time, so its work was kept."
 msgstr "Der Agent hat nicht rechtzeitig gestoppt, deshalb wurde seine Arbeit behalten."
 
@@ -17793,6 +17849,10 @@ msgstr "Die Anhänge liegen außerhalb des Ordners dieses Threads. Mit Zugriff k
 #: src/features/schedules/runs.ts:832
 msgid "the automation was paused"
 msgstr "die Automatisierung war pausiert"
+
+#: src/features/jobs/utils.ts:109
+msgid "The board holds {MAX_JOBS} jobs. Delete finished ones to add more."
+msgstr ""
 
 #: src/features/bots/components/copy-skill-dialog.tsx:66
 msgid "The bot gets its own copy, so later changes to one do not reach the other."
@@ -17943,6 +18003,10 @@ msgstr "Der Emulator braucht Zugriff auf /dev/kvm, über die Gruppe kvm."
 msgid "The end of the failed log"
 msgstr "Das Ende des fehlgeschlagenen Logs"
 
+#: src/features/jobs/utils.ts:495
+msgid "The finished job stays in Done."
+msgstr ""
+
 #: src/features/bots/templates/releases.ts:35
 msgid "The fix for #512 waits for a review from you. After that, one thing is left."
 msgstr "Der Fix für #512 wartet auf ein Review von dir. Danach bleibt noch eine Sache."
@@ -18006,6 +18070,10 @@ msgstr "Die Anweisungen sind leer"
 #: src/features/bots/constants.ts:37
 msgid "The instructions arrive as a message; the bot starts workers when it needs them."
 msgstr "Die Anweisungen kommen als Nachricht an; der Bot startet Worker, wenn er sie braucht."
+
+#: src/features/jobs/utils.ts:38
+msgid "The job has moved on since, so it stays where it is."
+msgstr ""
 
 #: src/features/user-plugins/reference.ts:55
 msgid "The JSON schema, so your editor can complete and check the file."
@@ -18257,7 +18325,7 @@ msgstr "Das Programm und seine Argumente, eins pro Eintrag, ohne Shell. Das Prog
 msgid "The project folder has changes that are not committed. gh carries them over to the pull request's branch, or stops if they clash with it."
 msgstr "Der Projektordner hat Änderungen, die nicht committet sind. gh nimmt sie in den Branch des Pull Requests mit oder bricht ab, wenn sie damit kollidieren."
 
-#: src/features/jobs/runner.ts:229
+#: src/features/jobs/runner.ts:230
 msgid "The project has no commit yet, so there is nothing to start a branch from."
 msgstr "Das Projekt hat noch keinen Commit, also gibt es nichts, wovon ein Branch ausgehen könnte."
 
@@ -18690,6 +18758,10 @@ msgstr "Dieses Theme lagert einen Teil von sich in einer anderen Datei aus. Inst
 #: src/features/right-sidebar/components/location-picker.tsx:141
 msgid "this thread"
 msgstr "dieser Thread"
+
+#: src/features/jobs/utils.ts:230
+msgid "This thread is a job now"
+msgstr ""
 
 #: src/features/threads/components/parked-notice.tsx:36
 msgid "This thread is archived. Sending a prompt brings it back."
@@ -19228,6 +19300,7 @@ msgid "Under More"
 msgstr "Unter Mehr"
 
 #: src/features/agent-hub/utils.ts:120
+#: src/features/jobs/utils.ts:33
 #: src/features/memory/components/memory-chat-line.tsx:40
 #: src/features/memory/components/recent-changes.tsx:143
 #: src/features/memory/utils.ts:394

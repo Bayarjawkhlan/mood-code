@@ -10,6 +10,7 @@ import { settleThread } from '@/features/workspace/utils'
 import type * as Ipc from '@/lib/ipc'
 import type { ProviderInstance, SessionEvent, ThreadToolCall, ThreadToolReply } from '@/lib/ipc'
 import { hydrate, saveStateNow } from '@/lib/persist'
+import { useJobDialogs } from './dialogs'
 import { jobTree } from './engine'
 import { HOUR, P1, P2, aJob, queued } from './fixtures'
 import {
@@ -27,6 +28,25 @@ import {
 import { useJobs } from './store'
 import { startJobTools } from './tools'
 import type { Job } from './types'
+import {
+  acceptJob,
+  answerHow,
+  closeJob,
+  dropJob,
+  goOnWithout,
+  makeJobOfThread,
+  moveJob,
+  startByHand,
+  takeJobCommand
+} from './utils'
+
+const toasts = vi.hoisted(() => [] as Array<{ text: string; undo: (() => void) | null }>)
+
+vi.mock('sonner', () => {
+  const toast = (text: string, options?: { action?: { onClick: () => void } }) =>
+    toasts.push({ text, undo: options?.action?.onClick ?? null })
+  return { toast: Object.assign(toast, { error: toast, success: toast, dismiss: () => undefined }) }
+})
 
 const app = vi.hoisted(() => ({
   onCall: null as ((call: ThreadToolCall) => void) | null,
@@ -241,6 +261,8 @@ beforeEach(async () => {
   isHydrated = true
   app.sent.length = 0
   app.told.length = 0
+  toasts.length = 0
+  useJobDialogs.setState({ ask: null })
   app.removed.length = 0
   app.worktrees = 0
   app.noGit.clear()
@@ -496,6 +518,140 @@ describe('starting by itself', () => {
     expect(placeOf('a')).toEqual(['waiting', 'needsYou', 'interruptedAgain'])
     expect(sentTo('a')).toHaveLength(2)
     expect(useWorkspace.getState().threads).toHaveLength(1)
+  })
+})
+
+describe('moves on the board', () => {
+  const undo = () => toasts.at(-1)?.undo?.()
+
+  it('does not start a job while the user picks when', async () => {
+    await begin([aJob('a')])
+    moveJob('a', 'waiting')
+    await settle(10_000)
+    expect(placeOf('a').slice(0, 2)).toEqual(['waiting', 'wave'])
+    expect(app.sent).toEqual([])
+    answerHow({ wave: null, after: [], startAt: Date.now() + HOUR })
+    await settle()
+    expect(placeOf('a')).toEqual(['waiting', 'planned', 'planned'])
+    undo()
+    expect(placeOf('a')).toEqual(['pending', null, null])
+  })
+
+  it('leaves the job in Pending when the pick is cancelled', async () => {
+    await begin([aJob('a')])
+    moveJob('a', 'waiting')
+    answerHow(null)
+    await settle(10_000)
+    expect(placeOf('a')).toEqual(['pending', null, null])
+    expect(must('a').timeline).toEqual(aJob('a').timeline)
+    expect(app.sent).toEqual([])
+  })
+
+  it('undoes a close only while nothing else has happened', async () => {
+    await begin([aJob('a'), aJob('b')])
+    closeJob('a', 'notNeeded')
+    expect(placeOf('a')).toEqual(['done', 'finished', 'finished'])
+    undo()
+    expect(placeOf('a')).toEqual(['pending', null, null])
+    closeJob('b', 'notNeeded')
+    const undoClose = toasts.at(-1)?.undo
+    undo()
+    await startJob('b')
+    undoClose?.()
+    expect(must('b').phase.kind).toBe('running')
+  })
+
+  it('asks before a start that goes over the limit or past the queue', async () => {
+    await begin([queued('a'), aJob('b'), aJob('c')])
+    useJobs.getState().setLimits({ total: 1 })
+    startByHand('b')
+    expect(useJobDialogs.getState().ask).toMatchObject({ kind: 'start', warnings: [{ kind: 'full' }] })
+    expect(app.sent).toHaveLength(1)
+  })
+
+  it('finishes a reviewed job with its thread, and takes both back', async () => {
+    await begin([queued('a')])
+    await handIn(threadOfJob('a').id)
+    endTurn(threadOfJob('a').id)
+    await settle()
+    acceptJob('a')
+    expect(threadOfJob('a').settledAt).not.toBeNull()
+    undo()
+    expect(threadOfJob('a').settledAt).toBeNull()
+    expect(placeOf('a')).toEqual(['done', 'toReview', 'handedIn'])
+  })
+
+  it('copies a finished job without a thread and leaves it alone', async () => {
+    await begin([aJob('a', { phase: { kind: 'finished', at: 1, how: 'notNeeded' } })])
+    moveJob('a', 'pending')
+    expect(jobsNow()).toHaveLength(2)
+    expect(placeOf('a')[0]).toBe('done')
+    expect(jobsNow()[1]).toMatchObject({ title: 'Job a', threadId: null, source: { kind: 'job', jobId: 'a' } })
+    undo()
+    expect(jobsNow()).toHaveLength(1)
+  })
+
+  it('orders by hand inside a wave and moves between waves', async () => {
+    await begin([])
+    useJobs.getState().setPaused(true)
+    useJobs.getState().add([queued('a', 1), queued('b', 1), queued('c', 1), queued('d', 2)])
+    refreshNow()
+    dropJob('c', { column: 'waiting', groupKey: 'wave-1', beforeId: 'a' })
+    const order = (wave: number) =>
+      jobsNow()
+        .filter((job) => job.wave === wave)
+        .toSorted((one, other) => one.order - other.order)
+        .map((job) => job.id)
+    expect(order(1)).toEqual(['c', 'a', 'b'])
+    dropJob('a', { column: 'waiting', groupKey: 'wave-2', beforeId: 'd' })
+    expect([order(1), order(2)]).toEqual([
+      ['c', 'b'],
+      ['a', 'd']
+    ])
+    undo()
+    expect(must('a').wave).toBe(1)
+  })
+
+  it('refuses a circle', async () => {
+    await begin([])
+    useJobs.getState().setPaused(true)
+    useJobs.getState().add([queued('a', 1), queued('b', 1, { after: ['a'] })])
+    refreshNow()
+    dropJob('a', { column: 'waiting', groupKey: 'wave-2', beforeId: null })
+    expect(must('a').wave).toBe(1)
+  })
+
+  it('lets a whole wave go on without the job that failed', async () => {
+    await begin([queued('a'), queued('b', 2), queued('c', 2)])
+    stopForReview('a')
+    await settle()
+    expect(placeOf('b')).toEqual(['waiting', 'wave', 'heldBack'])
+    goOnWithout('b')
+    await settle()
+    expect([placeOf('b')[0], placeOf('c')[0]]).toEqual(['implementing', 'implementing'])
+  })
+
+  it('makes the thread itself the job', async () => {
+    await begin([queued('a')])
+    const { id } = threadOfJob('a')
+    useJobs.setState({ jobs: [], views: new Map() })
+    makeJobOfThread(id)
+    await settle()
+    const [job] = jobsNow()
+    expect(job?.threadId).toBe(id)
+    expect(placeOf(job?.id ?? '')).toEqual(['implementing', null, null])
+    makeJobOfThread(id)
+    expect(jobsNow()).toHaveLength(1)
+    expect(app.worktrees).toBe(1)
+  })
+
+  it('makes a job from a composer', async () => {
+    await begin([])
+    const typed = (text: string) => takeJobCommand({ text, images: [], attachments: [] }, P1)
+    expect(typed('fix /job please')).toBe(false)
+    expect(typed('/job Fix the login\nIt logs out at night')).toBe(true)
+    expect(jobsNow()[0]).toMatchObject({ title: 'Fix the login', description: 'It logs out at night', projectId: P1 })
+    expect(typed('/jobs')).toBe(false)
   })
 })
 

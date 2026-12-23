@@ -7,11 +7,12 @@ import { sendPrompt } from '@/features/threads/utils'
 import { i18n } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type { AgentKind, Bot, BotContents, BotPackage, BotSettings, FoundPackage, McpRow, NamedText } from '@/lib/ipc'
+import { ensureBotChat } from './chat-threads'
 import { FACE_PICTURE_PX, PACKAGE_EXTENSION } from './constants'
 import { faceOf } from './faces'
 import { kickoffText } from './soul'
 import { useBots } from './store'
-import { createBot, ensureBotChat, saveBot } from './utils'
+import { createBot, saveBot } from './utils'
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 

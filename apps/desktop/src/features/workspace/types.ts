@@ -82,6 +82,8 @@ export type PromptRequest = {
   text: string | null
   trigger: string | null
   reply: boolean
+  // The trigger run that sent it, which ends with this prompt's turn.
+  runId?: string
 }
 
 // Another thread's agent wrote the prompt: a sub-thread's task, a message between threads, or a hand-off.
@@ -259,10 +261,12 @@ export type ThreadParent = {
 // A run is a thread a schedule started; an improve thread is the hidden one-off turn that proposes new instructions.
 export type ScheduleLink = { scheduleId: string; role: 'run' | 'improve' }
 
-// A bot's chat is hidden from the rail and tabs like a schedule run; a worker is a sub-thread of that chat and keeps
-// the channel and person its request came from (`requester` null is the owner).
+// A bot's chats are hidden from the rail and tabs like a schedule run; a worker is a sub-thread of one and keeps the
+// channel and person its request came from (`requester` null is the owner). `side` is any chat but the Home chat, and
+// `about` the issue, pull request or repository it is for. A `look` is the read-only turn of a look around.
 export type ThreadBot =
-  | { botId: string; role: 'chat' }
+  | { botId: string; role: 'chat'; side?: true; about?: string }
+  | { botId: string; role: 'look' }
   | { botId: string; role: 'worker'; source: BotSource; requester: string | null }
 
 export type TurnStatus = 'done' | 'failed' | 'stopped'

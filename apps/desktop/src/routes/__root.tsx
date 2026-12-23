@@ -4,7 +4,10 @@ import { usePanelRef } from 'react-resizable-panels'
 import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
 import { BotDialogs } from '@/features/bots/components/bot-dialogs'
-import { botPath, watchBots, watchChannels, watchTriggers } from '@/features/bots/utils'
+import { startLooking } from '@/features/bots/look-runner'
+import { startBotTools } from '@/features/bots/tools'
+import { startTriggerRuns } from '@/features/bots/trigger-runs'
+import { botPath, watchBots, watchChannels } from '@/features/bots/utils'
 import { EditorPanel } from '@/features/editor/components/editor-panel'
 import { QuickOpen } from '@/features/editor/components/quick-open'
 import { SaveChangesDialog } from '@/features/editor/components/save-changes-dialog'
@@ -135,8 +138,10 @@ function Page() {
   useEffect(() => watchUserPlugins(), [])
 
   useEffect(() => watchBots(), [])
-  useEffect(() => watchTriggers(), [])
   useEffect(() => watchChannels(), [])
+  useEffect(() => startBotTools(), [])
+  useEffect(() => startTriggerRuns(saveStateNow), [])
+  useEffect(() => startLooking(), [])
 
   useEffect(() => startAutomationTools(), [])
   useEffect(() => startScheduler(saveStateNow), [])

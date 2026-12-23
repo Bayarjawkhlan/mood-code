@@ -1,4 +1,12 @@
-import type { ChatItem, Thread, ThreadAnswer, ThreadQuestionItem, UserItem } from '@/features/workspace/types'
+import { carriedRequest, lowerAccess } from '@/features/bots/caps'
+import type {
+  ChatItem,
+  PromptRequest,
+  Thread,
+  ThreadAnswer,
+  ThreadQuestionItem,
+  UserItem
+} from '@/features/workspace/types'
 import { MAX_READ_CHARS } from './constants'
 import { asData, clip, finalReply, wakePrompt } from './views'
 
@@ -88,13 +96,47 @@ export const closeQuestions = (items: Array<ChatItem>, threadId: string): Array<
 export const withPending = (texts: ReadonlyArray<string>, prompt: string) =>
   texts.length === 0 || prompt.trimStart().startsWith('/') ? null : `${wakePrompt(texts)}\n\n---\n\n${prompt}`
 
+// What the current or last turn was asked with. A wake turn carries the request it goes on with.
+const turnRequest = (items: ReadonlyArray<ChatItem>) => {
+  const last = items.findLast((item): item is UserItem => item.kind === 'user')
+  if (last?.request || last?.wake !== true) return last?.request
+  return items.findLast((item): item is UserItem => item.kind === 'user' && item.wake !== true)?.request
+}
+
 // The person or trigger behind a thread's current work; null when it was the owner.
 export const requesterOf = (thread: Pick<Thread, 'bot' | 'items'>): string | null => {
   if (thread.bot?.role === 'worker' && thread.bot.requester !== null) return thread.bot.requester
-  const request = thread.items.findLast((item): item is UserItem => item.kind === 'user' && item.wake !== true)?.request
+  const request = turnRequest(thread.items)
   if (!request || request.asker === 'owner') return null
   return request.requester ?? request.trigger ?? 'someone else'
 }
+
+// What a thread passes on when it gives another one work: the request it works for, with that person's cap. Undefined
+// when it works for the owner. A worker keeps the cap it was started with, whatever its own prompt says.
+export const capOf = (thread: Pick<Thread, 'bot' | 'items' | 'choice'>): PromptRequest | undefined => {
+  const request = turnRequest(thread.items)
+  if (request?.access) return carriedRequest(request)
+  if (thread.bot?.role !== 'worker' || thread.bot.requester === null) return undefined
+  return {
+    source: thread.bot.source,
+    requestId: null,
+    requester: thread.bot.requester,
+    asker: null,
+    access: thread.choice?.access ?? 'supervised',
+    reference: null,
+    url: null,
+    text: null,
+    trigger: null,
+    reply: false
+  }
+}
+
+export const strictest = (requests: ReadonlyArray<PromptRequest | undefined>) =>
+  requests.reduce<PromptRequest | undefined>((lowest, request) => {
+    if (!request?.access) return lowest
+    if (!lowest?.access) return request
+    return lowerAccess(lowest.access, request.access) === lowest.access ? lowest : request
+  }, undefined)
 
 export const phaseContext = (phases: ReadonlyArray<Pick<Thread, 'id' | 'title' | 'worktree' | 'report' | 'items'>>) =>
   phases

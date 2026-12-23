@@ -1,5 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
+import { isOnBotPage } from '@/features/bots/chats'
 import { errorText } from '@/features/pull-requests/utils'
 import { isRunning, submitPrompt, threadRootIn } from '@/features/threads/utils'
 import type { Project, Thread } from '@/features/workspace/types'
@@ -34,7 +35,7 @@ export const threadChoices = (
 ) => {
   const { root } = target
   const open = threads.filter(
-    (thread) => thread.archivedAt === null && thread.schedule === undefined && thread.bot?.role !== 'chat'
+    (thread) => thread.archivedAt === null && thread.schedule === undefined && !isOnBotPage(thread)
   )
   const inProject = open.filter(
     (thread) => isLinkedTo(thread, target) || (root !== null && threadRootIn(projects, thread) === root)

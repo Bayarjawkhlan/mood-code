@@ -1,6 +1,7 @@
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { StatusRing } from '@/components/status-ring'
 import type { RingState } from '@/components/status-ring'
+import { isOnBotPage } from '@/features/bots/chats'
 import { useEnvironments } from '@/features/environments/store'
 import { useProviders } from '@/features/models/store'
 import { hasPendingUpdate } from '@/features/models/update-rules'
@@ -38,8 +39,7 @@ export const Computers = ({ now }: { now: number }) => {
   const countsKey = useWorkspace((state) =>
     state.threads
       .filter(
-        (thread) =>
-          thread.schedule === undefined && thread.bot?.role !== 'chat' && threadBucket(thread, now) === 'active'
+        (thread) => thread.schedule === undefined && !isOnBotPage(thread) && threadBucket(thread, now) === 'active'
       )
       .map((thread) => thread.environmentId ?? '')
       .join('\n')

@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { parseRemoteKey } from '@/features/environments/mirror'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import type { Project } from '@/features/workspace/types'
-import { isRecord, parseList } from '@/lib/parse'
+import { isRecord, oneOf, parseList } from '@/lib/parse'
 
 type SavedRail = {
   expandedProjects: ReadonlyArray<string>
@@ -11,7 +11,15 @@ type SavedRail = {
   hiddenOpen: boolean
   // Remote projects are mirrored, not saved, so when this Mac hid one is kept here by project id.
   hiddenRemote: Readonly<Record<string, number>>
+  // Bot ids: the ones showing their chats and workers, and the owner's own order.
+  openBots: ReadonlyArray<string>
+  botsBy: BotOrder
+  botsByHand: ReadonlyArray<string>
 }
+
+const BOT_ORDERS = ['recent', 'name', 'hand'] as const
+
+export type BotOrder = (typeof BOT_ORDERS)[number]
 
 type RailStore = SavedRail & {
   // `<project key>/<bucket>` of the Settled and Snoozed groups that are open, and of those showing every row.
@@ -25,6 +33,9 @@ type RailStore = SavedRail & {
   toggleParked: (key: string) => void
   showAllParked: (key: string) => void
   setCustomizing: (isCustomizing: boolean) => void
+  toggleBot: (botId: string) => void
+  orderBots: (by: BotOrder) => void
+  placeBots: (botIds: ReadonlyArray<string>) => void
 }
 
 const toggled = (list: ReadonlyArray<string>, key: string) =>
@@ -35,6 +46,9 @@ export const useRail = create<RailStore>()((set) => ({
   foldedBranches: [],
   hiddenOpen: false,
   hiddenRemote: {},
+  openBots: [],
+  botsBy: 'recent',
+  botsByHand: [],
   openParked: [],
   allParked: [],
   isCustomizing: false,
@@ -52,14 +66,26 @@ export const useRail = create<RailStore>()((set) => ({
       allParked: state.allParked.filter((item) => item !== key)
     })),
   showAllParked: (key) => set((state) => ({ allParked: [...state.allParked, key] })),
-  setCustomizing: (isCustomizing) => set({ isCustomizing })
+  setCustomizing: (isCustomizing) => set({ isCustomizing }),
+  toggleBot: (botId) => set((state) => ({ openBots: toggled(state.openBots, botId) })),
+  orderBots: (by) => set({ botsBy: by }),
+  placeBots: (botIds) => set({ botsBy: 'hand', botsByHand: botIds })
 }))
 
-export const PERSISTED_RAIL_KEYS = ['expandedProjects', 'foldedBranches', 'hiddenOpen', 'hiddenRemote'] as const
+export const PERSISTED_RAIL_KEYS = [
+  'expandedProjects',
+  'foldedBranches',
+  'hiddenOpen',
+  'hiddenRemote',
+  'openBots',
+  'botsBy',
+  'botsByHand'
+] as const
 
 export const railSnapshot = (): SavedRail => {
-  const { expandedProjects, foldedBranches, hiddenOpen, hiddenRemote } = useRail.getState()
-  return { expandedProjects, foldedBranches, hiddenOpen, hiddenRemote }
+  const { expandedProjects, foldedBranches, hiddenOpen, hiddenRemote, openBots, botsBy, botsByHand } =
+    useRail.getState()
+  return { expandedProjects, foldedBranches, hiddenOpen, hiddenRemote, openBots, botsBy, botsByHand }
 }
 
 const parseKeys = (raw: unknown, isKnown: (key: string) => boolean) => [
@@ -85,7 +111,11 @@ export const parseRail = (raw: unknown, projects: ReadonlyArray<Pick<Project, 'i
         (entry): entry is [string, number] =>
           parseRemoteKey(entry[0]) !== null && typeof entry[1] === 'number' && Number.isFinite(entry[1])
       )
-    )
+    ),
+    // Bots load after this, so ids of deleted ones cannot be told apart yet.
+    openBots: parseKeys(stored.openBots, () => true),
+    botsBy: oneOf(stored.botsBy, BOT_ORDERS, 'recent'),
+    botsByHand: parseKeys(stored.botsByHand, () => true)
   }
 }
 

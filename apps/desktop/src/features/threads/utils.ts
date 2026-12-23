@@ -2,8 +2,9 @@ import { plural, t } from '@lingui/core/macro'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
+import { carriedRequest, lowerAccess } from '@/features/bots/caps'
+import { isLook, isOnBotPage } from '@/features/bots/chats'
 import { noticeOf } from '@/features/bots/notices'
-import { lowerAccess } from '@/features/bots/views'
 import type { ComposerImage, ComposerSubmission, DictationState } from '@/features/composer/types'
 import {
   WHISPER_SAMPLE_RATE,
@@ -843,7 +844,7 @@ type TurnOrigin = 'user' | 'handoff' | 'wake'
 // A turn that continues another (a resume after a usage limit, sub-thread results) keeps that turn's access cap.
 export const continuedRequest = (thread: Thread): PromptRequest | undefined => {
   const last = thread.items.findLast((item): item is UserItem => item.kind === 'user' && item.wake !== true)
-  return last?.request?.access ? { ...last.request, requestId: null, reply: false, text: null } : undefined
+  return last?.request ? carriedRequest(last.request) : undefined
 }
 
 const withContinuedRequest = (threadId: string, prompt: Prompt): Prompt => {
@@ -894,10 +895,12 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
     limit: undefined,
     report: undefined,
     cutOff: undefined,
-    // A sub-thread's first prompt starts with Mood Code's preamble, and its creator already named it; a bot's chat has
-    // the bot's name.
+    // A sub-thread's first prompt starts with Mood Code's preamble, and its creator already named it; only a bot's
+    // new chat has no name yet.
     title:
-      current.parent !== undefined || current.bot?.role === 'chat' || current.items.some((item) => item.kind === 'user')
+      current.parent !== undefined ||
+      (isOnBotPage(current) && current.title !== '') ||
+      current.items.some((item) => item.kind === 'user')
         ? current.title
         : titleFromPrompt(prompt.text),
     turnStartedAt: Date.now(),
@@ -932,7 +935,8 @@ const runTurn = async (threadId: string, typed: Prompt, origin: TurnOrigin = 'us
       threadId,
       messageId,
       sentText,
-      prompt.images.map(({ mediaType, dataBase64 }) => ({ mediaType, dataBase64 }))
+      prompt.images.map(({ mediaType, dataBase64 }) => ({ mediaType, dataBase64 })),
+      prompt.request === undefined
     )
     // Rust drops the pending start once the prompt is sent; keeping it would replay the start after a restart.
     if (findThread(threadId)?.pendingStart) useWorkspace.getState().updateThread(threadId, { pendingStart: null })
@@ -1139,11 +1143,12 @@ export const sendPrompt = (threadId: string, prompt: Prompt) => {
   sendOrQueue(threadId, prompt)
 }
 
-export const wakeThread = (threadId: string, text: string) => {
+// `request` caps the turn when what wakes the thread was asked for by someone else.
+export const wakeThread = (threadId: string, text: string, request?: PromptRequest) => {
   const thread = findThread(threadId)
   if (!thread || isRunning(thread)) return false
   unparkThread(threadId)
-  void runTurn(threadId, { text, images: [] }, 'wake')
+  void runTurn(threadId, { text, images: [], ...(request && { request }) }, 'wake')
   return true
 }
 
@@ -1611,7 +1616,7 @@ const notifyTurnEnd = async (
 ) => {
   const thread = findThread(threadId)
   // A run tells the owner once, when all of it has ended.
-  if (!thread || thread.schedule?.role === 'improve' || activeAutomationOf(thread)) return
+  if (!thread || thread.schedule?.role === 'improve' || isLook(thread) || activeAutomationOf(thread)) return
   const notice = noticeOf(thread, false)
   if (!notice) return
   const body = status === 'done' ? t`Finished` : (error?.split('\n')[0]?.trim() ?? '') || t`Failed`
@@ -1629,7 +1634,8 @@ const notifyTurnEnd = async (
 
 export const notifyNeedsInput = async (threadId: string, body: string) => {
   const thread = findThread(threadId)
-  if (!thread || thread.schedule?.role === 'improve' || activeAutomationOf(thread)?.tell === 'never') return
+  if (!thread || thread.schedule?.role === 'improve' || isLook(thread)) return
+  if (activeAutomationOf(thread)?.tell === 'never') return
   const notice = noticeOf(thread, true)
   if (!notice) return
   const isFocused = await notify({

@@ -362,7 +362,8 @@ const parsePromptRequest = (raw: unknown): { request?: PromptRequest } => {
       url: stringOr(raw.url, null),
       text: stringOr(raw.text, null),
       trigger: stringOr(raw.trigger, null),
-      reply: raw.reply === true
+      reply: raw.reply === true,
+      ...(typeof raw.runId === 'string' && { runId: raw.runId })
     }
   }
 }
@@ -499,7 +500,18 @@ const parseScheduleLink = (raw: unknown): { schedule?: ScheduleLink } => {
 
 const parseBotLink = (raw: unknown): { bot?: ThreadBot } => {
   if (!isRecord(raw) || typeof raw.botId !== 'string') return {}
-  if (raw.role === 'chat') return { bot: { botId: raw.botId, role: 'chat' } }
+  if (raw.role === 'look') return { bot: { botId: raw.botId, role: 'look' } }
+  if (raw.role === 'chat') {
+    const about = stringOr(raw.about, null)
+    return {
+      bot: {
+        botId: raw.botId,
+        role: 'chat',
+        ...(raw.side === true && { side: true }),
+        ...(about !== null && { about })
+      }
+    }
+  }
   if (raw.role !== 'worker') return {}
   const source = oneOf(raw.source, BOT_SOURCE_IDS, 'chat')
   return { bot: { botId: raw.botId, role: 'worker', source, requester: stringOr(raw.requester, null) } }

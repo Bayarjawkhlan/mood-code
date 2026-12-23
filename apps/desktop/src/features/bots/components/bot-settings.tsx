@@ -2,16 +2,6 @@ import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 import type { KeyboardEvent } from 'react'
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle
-} from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
@@ -28,8 +18,8 @@ import { BOT_NOTIFY, FOCUS_MAX_CHARS, LOOK_EVERY_HOURS, NAME_MAX_CHARS } from '.
 import { faceOf } from '../faces'
 import { changeBot } from '../setup'
 import { useBots } from '../store'
-import { deleteBot } from '../utils'
 import { BotField, BotProjects } from './bot-fields'
+import { DeleteBotDialog } from './delete-bot-dialog'
 import { FacePicker } from './face-picker'
 
 const HOURS = Array.from({ length: 25 }, (_, hour) => hour)
@@ -54,11 +44,6 @@ export const BotSettings = ({ bot }: { bot: Bot }) => {
         .filter((project) => ids.includes(project.id))
         .map((project) => ({ id: project.id, name: project.name, path: project.path }))
     })
-
-  const handleDelete = async () => {
-    setIsConfirmingDelete(false)
-    await deleteBot(bot)
-  }
 
   const { name, handle, lookAround } = bot
   return (
@@ -247,29 +232,7 @@ export const BotSettings = ({ bot }: { bot: Bot }) => {
           </Button>
         </BotField>
       </div>
-      <AlertDialog open={isConfirmingDelete} onOpenChange={setIsConfirmingDelete}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              <Trans>Delete {name}?</Trans>
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              <Trans>
-                Its chat is deleted and its soul, memory and skills go to the Trash. Its workers stay as threads in
-                their projects, and its home folder stays.
-              </Trans>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>
-              <Trans>Cancel</Trans>
-            </AlertDialogCancel>
-            <AlertDialogAction variant='destructive' onClick={() => void handleDelete()}>
-              <Trans>Delete</Trans>
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {isConfirmingDelete ? <DeleteBotDialog bot={bot} onClose={() => setIsConfirmingDelete(false)} /> : null}
     </div>
   )
 }

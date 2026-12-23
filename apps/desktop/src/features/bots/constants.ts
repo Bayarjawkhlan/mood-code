@@ -1,5 +1,5 @@
 import { msg } from '@lingui/core/macro'
-import type { Access, BotNotify, FaceCharacter, FaceColor, LookAround, StarterEvent } from '@/lib/ipc'
+import type { Access, BotNotify, FaceCharacter, FaceColor, GithubEvent, LookAround, StarterEvent } from '@/lib/ipc'
 import { ClockIcon, HouseIcon, MessageSquareIcon, NotebookPenIcon, SettingsIcon, ShieldIcon } from 'lucide-react'
 
 // The tag is the short source chip on a worker or request.
@@ -48,30 +48,24 @@ export const WORK_IN_KINDS = [
 
 export const ENABLED_TRIGGER_KINDS: ReadonlyArray<string> = ['schedule', 'github']
 
-// `mentioned` is labelled with the bot's handle where it shows.
-export const GITHUB_EVENTS = [
-  { id: 'ciFailed', label: msg`CI failed` },
-  { id: 'pullRequestOpened', label: msg`Pull request opened` },
-  { id: 'reviewRequested', label: msg`Review requested` },
-  { id: 'issueOpened', label: msg`Issue opened` },
-  { id: 'issueLabeled', label: msg`Issue labeled` },
-  { id: 'mentioned', label: msg`Mentioned` }
-] as const
-
 // The variables Rust fills in a GitHub trigger's instructions, by event.
 export const TRIGGER_VARIABLES = {
   ciFailed: ['{run.url}', '{run.log}', '{commit.sha}', '{branch}'],
+  ciPassed: ['{run.url}', '{commit.sha}', '{branch}'],
   pullRequestOpened: ['{pr.url}', '{pr.number}', '{branch}', '{author}'],
+  pullRequestReady: ['{pr.url}', '{pr.number}', '{branch}', '{author}'],
+  pullRequestMerged: ['{pr.url}', '{pr.number}', '{branch}', '{author}'],
+  pullRequestClosed: ['{pr.url}', '{pr.number}', '{branch}', '{author}'],
   reviewRequested: ['{pr.url}', '{pr.number}', '{author}'],
   issueOpened: ['{issue.url}', '{issue.number}', '{author}'],
   issueLabeled: ['{issue.url}', '{issue.number}', '{label}', '{author}'],
+  releasePublished: ['{url}', '{author}'],
   mentioned: ['{url}', '{number}', '{author}']
-} as const
+} as const satisfies Record<GithubEvent, ReadonlyArray<string>>
 
 export const CHAT_FILTERS = [
   { id: 'all', label: msg`All` },
   { id: 'you', label: msg`You` },
-  { id: 'github', label: msg`GitHub` },
   { id: 'triggers', label: msg`Triggers` }
 ] as const
 
@@ -84,6 +78,54 @@ export const ACTIVITY_SHOWN = 20
 export const TRIGGER_REPEAT_KINDS = ['minutes', 'hourly', 'daily', 'weekdays', 'weekly', 'monthly', 'custom'] as const
 
 export const TRIGGER_RUNS_LIMIT = 50
+
+// A run that waits this long for an answer moves to Needs you, and later runs of its trigger stop waiting for it.
+export const STUCK_MS = 10 * 60 * 1000
+
+export const BOARD_COLUMNS = [
+  { id: 'needsYou', label: msg`Needs you` },
+  { id: 'working', label: msg`Working` },
+  { id: 'waiting', label: msg`Waiting` },
+  { id: 'planned', label: msg`Planned` },
+  { id: 'done', label: msg`Done` }
+] as const
+
+export const STALE_MS = 5 * 24 * 60 * 60 * 1000
+
+export const TITLE_MAX_CHARS = 80
+
+export const ITEM_TITLE_MAX_CHARS = 200
+
+export const ITEM_NOTE_MAX_CHARS = 4000
+
+export const COMMENT_MAX_CHARS = 1000
+
+export const LINK_MAX_CHARS = 2000
+
+export const ITEMS_OPEN_MAX = 100
+
+export const DONE_ITEMS_KEPT = 50
+
+export const COMMENTS_KEPT = 30
+
+export const DONE_ITEMS_SHOWN = 5
+
+export const WHY_MAX_CHARS = 600
+
+export const SUGGESTIONS_PER_LOOK = 5
+
+export const SUGGESTIONS_OPEN_MAX = 20
+
+// Started and dismissed ones, kept so that they are not suggested again.
+export const SUGGESTIONS_REMEMBERED = 200
+
+export const USAGE_STOP_FRACTION = 0.85
+
+export const LOOKS_KEPT = 20
+
+export const LOOK_PULSE_MS = 60_000
+
+export const LOOK_LIMIT_MS = 20 * 60 * 1000
 
 export const HOME_TRIGGERS_SHOWN = 4
 
@@ -101,8 +143,8 @@ export const HANDLE_MAX_CHARS = 32
 
 export const NAME_MAX_CHARS = 40
 
-// Every event a starter trigger can name; the ones in GITHUB_EVENTS already have a trigger behind them.
-export const STARTER_EVENTS = [
+// `mentioned` is labelled with the bot's handle where it shows.
+export const GITHUB_EVENTS = [
   { id: 'ciFailed', label: msg`CI failed` },
   { id: 'ciPassed', label: msg`CI passed` },
   { id: 'pullRequestOpened', label: msg`Pull request opened` },
@@ -114,7 +156,7 @@ export const STARTER_EVENTS = [
   { id: 'issueLabeled', label: msg`Issue labeled` },
   { id: 'releasePublished', label: msg`Release published` },
   { id: 'mentioned', label: msg`Mentioned` }
-] as const satisfies ReadonlyArray<{ id: StarterEvent; label: unknown }>
+] as const satisfies ReadonlyArray<{ id: GithubEvent & StarterEvent; label: unknown }>
 
 export const BOT_NOTIFY = [
   { id: 'all', label: msg`Everything` },

@@ -11,6 +11,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { useHub } from '@/features/agent-hub/store'
 import { loadSync } from '@/features/agent-hub/utils'
+import { isOnBotPage } from '@/features/bots/chats'
 import { inboxCount } from '@/features/inbox/sections'
 import { useInbox } from '@/features/inbox/utils'
 import { useSchedules } from '@/features/schedules/store'
@@ -297,8 +298,7 @@ const ThreadsCount = ({ now }: { now: number }) => {
   const count = useWorkspace(
     (state) =>
       state.threads.filter(
-        (thread) =>
-          thread.schedule === undefined && thread.bot?.role !== 'chat' && threadBucket(thread, now) === 'active'
+        (thread) => thread.schedule === undefined && !isOnBotPage(thread) && threadBucket(thread, now) === 'active'
       ).length
   )
 

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import '@/lib/test-page'
 import { useSettings } from '@/features/settings/store'
 import { useSplits } from '@/features/splits/store'
 import { useApprovals } from '@/features/threads/store'
@@ -19,42 +20,6 @@ import { AUTO_CLOSE_MS } from './constants'
 import { aSub, aThread, link, waitingSub } from './fixtures'
 import { useAutoClose, useParentRemoval } from './store'
 import { answerHandoff, answerThreadQuestion, askAboutSubThreads, removeParent, watchOrchestration } from './utils'
-
-// The stores touch the page as they load, and the tests run without one.
-vi.hoisted(() => {
-  const element = {
-    style: { setProperty: () => undefined, removeProperty: () => undefined },
-    classList: { toggle: () => false, add: () => undefined, remove: () => undefined },
-    dataset: {},
-    setAttribute: () => undefined,
-    append: () => undefined,
-    appendChild: () => undefined,
-    addEventListener: () => undefined
-  }
-  const page = {
-    documentElement: element,
-    head: element,
-    body: element,
-    createElement: () => element,
-    createTextNode: () => element,
-    querySelector: () => null,
-    getElementById: () => null,
-    getElementsByTagName: () => [element],
-    addEventListener: () => undefined,
-    fonts: { ready: Promise.resolve() }
-  }
-  vi.stubGlobal('document', page)
-  vi.stubGlobal('window', globalThis)
-  vi.stubGlobal('location', { pathname: '/', origin: 'http://localhost', href: 'http://localhost/', search: '' })
-  vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => undefined }))
-  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => undefined, removeItem: () => undefined })
-  vi.stubGlobal('addEventListener', () => undefined)
-  vi.stubGlobal('__TAURI_INTERNALS__', {
-    metadata: { currentWindow: { label: 'main' }, currentWebview: { label: 'main', windowLabel: 'main' } },
-    invoke: () => Promise.resolve(null),
-    transformCallback: () => 0
-  })
-})
 
 const app = vi.hoisted(() => ({
   onCall: null as ((call: ThreadToolCall) => void) | null,

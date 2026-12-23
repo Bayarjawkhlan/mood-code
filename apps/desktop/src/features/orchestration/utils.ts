@@ -1,15 +1,11 @@
 import { plural, t } from '@lingui/core/macro'
 import { toast } from 'sonner'
+import { lowerAccess } from '@/features/bots/caps'
+import { isLook } from '@/features/bots/chats'
+import { findItem, linkWorker } from '@/features/bots/items'
 import { useBots } from '@/features/bots/store'
 import type { BotSource } from '@/features/bots/types'
-import {
-  isTriggerLive,
-  lowerAccess,
-  pickBotProject,
-  repeatFromToolArgs,
-  repeatText,
-  workInFromToolArgs
-} from '@/features/bots/views'
+import { pickBotProject } from '@/features/bots/views'
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { isSignedIn, providerLabel } from '@/features/models/utils'
@@ -58,13 +54,12 @@ import { ipc } from '@/lib/ipc'
 import type {
   Access,
   AutomationToolName,
-  Bot,
+  BotToolName,
   CoordinatorApprovalQuery,
   ReportStatus,
   SubThreadPlanRequest,
   ThreadToolCall,
-  ThreadToolReply,
-  Trigger
+  ThreadToolReply
 } from '@/lib/ipc'
 import { answerOfApproval, recordAnswer, requestKey } from './answers'
 import {
@@ -79,6 +74,7 @@ import {
   MAX_WAIT_SECONDS
 } from './constants'
 import {
+  capOf,
   closeQuestions,
   handoffPrompt,
   markSent,
@@ -88,6 +84,7 @@ import {
   requesterOf,
   resultIdsOf,
   settleQuestion,
+  strictest,
   wasRead,
   withPending
 } from './delivery'
@@ -209,7 +206,7 @@ type WorkerOrigin = { source: BotSource; requester: string | null; access: Acces
 // What one thread starts while working for someone else keeps that person and their cap, however deep it goes.
 const originOf = (caller: Thread): WorkerOrigin | null => {
   if (!caller.bot) return null
-  const request = continuedRequest(caller)
+  const request = capOf(caller)
   if (request?.access) {
     return {
       source: request.source,
@@ -218,7 +215,7 @@ const originOf = (caller: Thread): WorkerOrigin | null => {
       ...(caller.bot.role === 'worker' && { request })
     }
   }
-  if (caller.bot.role === 'chat') return null
+  if (caller.bot.role !== 'worker') return null
   return { source: caller.bot.source, requester: caller.bot.requester, access: threadChoice(caller).access }
 }
 
@@ -357,6 +354,9 @@ const spawnSubThread = async (caller: Thread, args: Json, given: WorkerOrigin | 
   if (rawWorkspace !== 'own' && rawWorkspace !== 'shared') refuse('workspace must be "own" or "shared".')
   const workspace = rawWorkspace === 'shared' ? 'shared' : 'own'
   const isBotChat = caller.bot?.role === 'chat'
+  const itemId = isBotChat ? stringArg(args, 'itemId') : null
+  if (itemId !== null && !findItem(caller.bot?.botId ?? '', itemId))
+    return refuse(`Your board has no item ${itemId}. bot_item_list shows them.`)
   const origin = given ?? originOf(caller)
   const folder = isBotChat ? null : parentFolder(caller)
   const id = newId()
@@ -426,6 +426,8 @@ const spawnSubThread = async (caller: Thread, args: Json, given: WorkerOrigin | 
     ...placement
   })
   useWorkspace.getState().addThread(thread)
+  if (caller.bot?.role === 'chat')
+    linkWorker(caller.bot.botId, id, { itemId, title, askedBy: origin?.requester ?? null })
   // The slots are counted again here: another sub-thread may have started while the worktree was made.
   takeNextSteps()
   return findThread(id) ?? thread
@@ -477,85 +479,13 @@ export const startBotWorker = async (
   origin: WorkerOrigin
 ) => (await spawnSubThread(chat, task, origin)).id
 
-const botOfChat = (caller: Thread): Bot => {
-  if (caller.bot?.role !== 'chat') return refuse('Only a bot’s own chat can use the bot tools.')
-  const { botId } = caller.bot
-  return useBots.getState().bots.find((bot) => bot.id === botId) ?? refuse('This bot was deleted.')
-}
-
-const nextRunText = async (trigger: Trigger) => {
-  if (trigger.when.type !== 'schedule') return 'when its event happens'
-  const [next] = await ipc.schedulePreview(trigger.when.repeat, 1).catch(() => [])
-  return next === undefined
-    ? 'not scheduled'
-    : new Date(next).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-}
-
-const workInText = (bot: Bot, trigger: Trigger) => {
-  if (trigger.workIn.type === 'chat') return 'posts into this chat'
-  const { projectId } = trigger.workIn
-  const project = bot.projects.find((candidate) => candidate.id === projectId)?.name ?? 'a removed project'
-  return trigger.workIn.type === 'worktree'
-    ? `starts a worker in a new worktree of ${project}`
-    : `starts a worker in ${project}'s checkout`
-}
-
-const whenText = (trigger: Trigger) =>
-  trigger.when.type === 'schedule' ? repeatText(trigger.when.repeat) : `on GitHub ${trigger.when.event}`
-
-const createBotTrigger = async (caller: Thread, args: Json) => {
-  const bot = botOfChat(caller)
-  const name = stringArg(args, 'name') ?? refuse('bot_trigger_create needs a name.')
-  const prompt = stringArg(args, 'prompt') ?? refuse('bot_trigger_create needs a prompt.')
-  const repeat = repeatFromToolArgs(args)
-  if ('refusal' in repeat) return refuse(repeat.refusal)
-  const workIn = workInFromToolArgs(bot, useWorkspace.getState().projects, args)
-  if ('refusal' in workIn) return refuse(workIn.refusal)
-  const trigger = await ipc
-    .botsTriggerSave(bot.id, null, {
-      name,
-      prompt,
-      when: { type: 'schedule', repeat },
-      workIn,
-      access: bot.accessOwner,
-      enabled: true
-    })
-    .catch((error: unknown) => refuse(error instanceof Error ? error.message : String(error)))
-  const next = await nextRunText(trigger)
-  const paused = bot.paused ? ' The bot is paused, so it fires only once the owner resumes it.' : ''
-  return ok(
-    `Created trigger "${trigger.name}": runs ${whenText(trigger)} and ${workInText(bot, trigger)}. Next run: ${next}.${paused} The owner can edit, pause or delete it in your Triggers section.`
-  )
-}
-
-const listBotTriggers = async (caller: Thread) => {
-  const bot = botOfChat(caller)
-  if (bot.triggers.length === 0) return ok('You have no triggers yet.')
-  const { runs } = useBots.getState()
-  const lines = await Promise.all(
-    bot.triggers.map(async (trigger) => {
-      const last = runs[trigger.id]?.[0]
-      const lastText = last
-        ? `last ran ${new Date(last.startedAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })} (${last.status})`
-        : 'never ran'
-      const state = isTriggerLive(bot, trigger)
-        ? `on, next ${await nextRunText(trigger)}`
-        : bot.paused
-          ? 'paused with the bot'
-          : 'off'
-      return `- ${trigger.name} (${trigger.id}): ${whenText(trigger)}, ${workInText(bot, trigger)}; ${state}; ${lastText}`
-    })
-  )
-  return ok(lines.join('\n'))
-}
-
 const neverStarted = (thread: Thread) => thread.turnStartedAt === null && thread.items.length === 0
 
 const sendToThread = (caller: Thread, args: Json) => {
   const target = reachable(caller, textArg(args, 'thread_send', 'threadId'))
   const message = textArg(args, 'thread_send', 'message')
   // What the caller does for someone else stays under that person's cap in the other thread too.
-  const request = continuedRequest(caller)
+  const request = capOf(caller)
   const prompt: Prompt = {
     text: `[Message from thread "${caller.title}" (${caller.id})]\n\n${message}`,
     images: [],
@@ -823,11 +753,13 @@ const giveAnswer = (parentId: string, questionId: string, answer: ThreadAnswer) 
     return settled
   }
   const { threadId, question } = settled.question
+  const request = answer.by === 'agent' ? capOf(parent) : undefined
   if (findThread(threadId)) {
     sendPrompt(threadId, {
       text: `[Answer to your question “${clip(question, 200)}”]\n\n${answerText(answer)}`,
       images: [],
-      from: { kind: 'message', threadId: parent.id, title: parent.title }
+      from: { kind: 'message', threadId: parent.id, title: parent.title },
+      ...(request && { request })
     })
   }
   return settled
@@ -1064,6 +996,14 @@ export const answerHandoff = async (threadId: string, itemId: string, isAgreed: 
   }
 }
 
+type BotToolHandler = (caller: Thread, tool: BotToolName, args: Json) => Promise<ThreadToolReply>
+
+let botTools: BotToolHandler | null = null
+
+export const onBotTool = (handler: BotToolHandler) => {
+  botTools = handler
+}
+
 type AutomationToolHandler = (caller: Thread, tool: AutomationToolName, args: Json) => Promise<ThreadToolReply>
 
 let automationTools: AutomationToolHandler | null = null
@@ -1086,6 +1026,8 @@ const handleCall = async ({ callId, threadId, tool, args }: ThreadToolCall) => {
   const reply = async (): Promise<ThreadToolReply> => {
     if (threadId === CHECK_THREAD) return ok('Mood Code is ready.')
     const caller = findThread(threadId) ?? refuse('This thread was deleted.')
+    if (isLook(caller) && tool !== 'bot_item_list' && tool !== 'bot_suggest')
+      return refuse(`Looking around is read-only, so ${tool} is not available.`)
     switch (tool) {
       case 'thread_create':
         return createSubThread(caller, parsed)
@@ -1110,9 +1052,14 @@ const handleCall = async ({ callId, threadId, tool, args }: ThreadToolCall) => {
       case 'thread_handoff':
         return handOff(caller, parsed)
       case 'bot_trigger_create':
-        return createBotTrigger(caller, parsed)
+      case 'bot_trigger_update':
+      case 'bot_trigger_delete':
       case 'bot_trigger_list':
-        return listBotTriggers(caller)
+      case 'bot_item_add':
+      case 'bot_item_update':
+      case 'bot_item_list':
+      case 'bot_suggest':
+        return botTools?.(caller, tool, parsed) ?? refuse('Bots are not ready yet. Try again in a moment.')
       case 'automation_list':
       case 'automation_create':
       case 'automation_update':
@@ -1159,12 +1106,27 @@ const takePending = (parentId: string) => {
   return [...texts, ...notes.map(([, note]) => note.text)]
 }
 
+const pendingSenders = (parent: Thread) => {
+  const { ids } = pendingDelivery(parent.items)
+  const senders = parent.items.flatMap((item) =>
+    (item.kind === 'threadResult' || item.kind === 'threadQuestion') && ids.includes(item.id)
+      ? (findThread(item.threadId) ?? [])
+      : []
+  )
+  const asking = [...approvalNotes].flatMap(([key, note]) =>
+    note.parentId === parent.id && !announced.has(key) ? (findThread(key.split('/')[0] ?? '') ?? []) : []
+  )
+  return [...senders, ...asking]
+}
+
 // Starts a turn with everything that waits for this parent, when it is idle and may be woken.
 const deliverPending = (parentId: string) => {
   const parent = findThread(parentId)
   if (!parent || isRunning(parent) || parent.wakeOnResults === false || parent.archivedAt !== null) return
+  // A sub-thread that worked for someone else must not reach the owner's access by waking its parent.
+  const request = strictest([continuedRequest(parent), ...pendingSenders(parent).map(capOf)])
   const texts = takePending(parentId)
-  if (texts.length > 0) wakeThread(parentId, wakePrompt(texts))
+  if (texts.length > 0) wakeThread(parentId, wakePrompt(texts), request)
 }
 
 const addResult = (sub: Thread, parentId: string, text: string, status: ReportStatus, isDelivered: boolean) => {

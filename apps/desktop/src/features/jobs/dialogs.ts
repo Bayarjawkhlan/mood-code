@@ -28,6 +28,9 @@ type JobDialogsStore = {
   pasted: { text: string } | null
   isBreakingDown: boolean
   areRecipesOpen: boolean
+  isInsightOpen: boolean
+  // The project whose GitHub issues are being picked as jobs.
+  issuesOf: { projectId: ProjectId; root: string; repo: string } | null
   // The project whose check command is being picked.
   checkFor: ProjectId | null
   // Until the next start of the app; the job's own card goes on saying that nothing was checked.
@@ -39,6 +42,8 @@ type JobDialogsStore = {
   setPasted: (pasted: { text: string } | null) => void
   setBreakingDown: (isBreakingDown: boolean) => void
   setRecipesOpen: (areRecipesOpen: boolean) => void
+  setInsightOpen: (isInsightOpen: boolean) => void
+  setIssuesOf: (issuesOf: JobDialogsStore['issuesOf']) => void
   setCheckFor: (checkFor: ProjectId | null) => void
   hideCheckNotice: () => void
 }
@@ -51,6 +56,8 @@ export const useJobDialogs = create<JobDialogsStore>()((set) => ({
   pasted: null,
   isBreakingDown: false,
   areRecipesOpen: false,
+  isInsightOpen: false,
+  issuesOf: null,
   checkFor: null,
   isCheckNoticeHidden: false,
   setAsk: (ask) => set({ ask }),
@@ -60,6 +67,8 @@ export const useJobDialogs = create<JobDialogsStore>()((set) => ({
   setPasted: (pasted) => set({ pasted }),
   setBreakingDown: (isBreakingDown) => set({ isBreakingDown }),
   setRecipesOpen: (areRecipesOpen) => set({ areRecipesOpen }),
+  setInsightOpen: (isInsightOpen) => set({ isInsightOpen }),
+  setIssuesOf: (issuesOf) => set({ issuesOf }),
   setCheckFor: (checkFor) => set({ checkFor }),
   hideCheckNotice: () => set({ isCheckNoticeHidden: true })
 }))

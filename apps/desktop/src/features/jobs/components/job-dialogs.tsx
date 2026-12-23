@@ -1,5 +1,6 @@
 import { BreakdownDialog } from './breakdown-dialog'
 import { CheckDialog } from './check-dialog'
+import { IssuePicker } from './issue-picker'
 import { JobEditorDialog } from './job-editor'
 import { LandDialogs } from './land-dialogs'
 import { MoveDialogs } from './move-dialogs'
@@ -17,5 +18,6 @@ export const JobDialogs = () => (
     <RecipesDialog />
     <LandDialogs />
     <CheckDialog />
+    <IssuePicker />
   </>
 )

@@ -1,4 +1,4 @@
-import { t } from '@lingui/core/macro'
+import { plural, t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { worksFor } from '@/features/bots/caps'
 import type { ComposerSubmission } from '@/features/composer/types'
@@ -8,6 +8,7 @@ import { isHiddenThread } from '@/features/workspace/order'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { Project, ProjectId, Thread } from '@/features/workspace/types'
 import { localProjects, paletteProjects, settleThread } from '@/features/workspace/utils'
+import { ipc } from '@/lib/ipc'
 import type { IssueDetail } from '@/lib/ipc'
 import { boardColumns } from './board'
 import type { DropTarget } from './board'
@@ -20,7 +21,7 @@ import { pinStart } from './gatekeeper'
 import { whenLabel } from './labels'
 import { planMove, reorder } from './moves'
 import type { Move } from './moves'
-import { findJob } from './now'
+import { errorText, findJob } from './now'
 import { openJobOnBoard } from './open'
 import { boardNow, goOnJob, pauseJob, refreshNow, startJob, takeAsIs, takeOffQueue } from './runner'
 import { jobOfThread, useJobs, withEvent } from './store'
@@ -308,17 +309,40 @@ export const makeJobOfThread = (threadId: string) => {
   })
 }
 
-export const makeJobOfIssue = (issue: IssueDetail, projectId: ProjectId) => {
-  const { number, url, title, body } = issue
-  const [job] = addJobs([
-    {
-      ...emptyDraft(projectId),
-      title,
-      quote: { label: `GitHub issue #${number}`, url, text: body },
-      source: { kind: 'issue', number, url }
+const draftOfIssue = ({ number, url, title, body }: IssueDetail, projectId: ProjectId): JobDraft => ({
+  ...emptyDraft(projectId),
+  title,
+  quote: { label: `GitHub issue #${number}`, url, text: body },
+  source: { kind: 'issue', number, url }
+})
+
+export const makeJobOfIssue = (issue: IssueDetail, projectId: ProjectId) =>
+  tellAdded(addJobs([draftOfIssue(issue, projectId)])[0])
+
+const ISSUES_AT_ONCE = 6
+
+// The list has no texts, so each issue is read first. Resolves to the ones that could not be read or added.
+export const makeJobsOfIssues = async (root: string, numbers: ReadonlyArray<number>, projectId: ProjectId) => {
+  const issues: Array<IssueDetail> = []
+  let problem: string | null = null
+  for (let index = 0; index < numbers.length && problem === null; index += ISSUES_AT_ONCE) {
+    const read = await Promise.allSettled(
+      numbers.slice(index, index + ISSUES_AT_ONCE).map((number) => ipc.issuesView(root, number))
+    )
+    for (const result of read) {
+      if (result.status === 'fulfilled') issues.push(result.value)
+      else problem = errorText(result.reason)
     }
-  ])
-  tellAdded(job)
+  }
+  const added = addJobs(issues.map((issue) => draftOfIssue(issue, projectId)))
+  if (added.length === 1) tellAdded(added[0])
+  else if (added.length > 1)
+    toast(plural(added.length, { other: 'Added # jobs to Pending' }), {
+      action: { label: t`Open`, onClick: () => showPage('jobs') }
+    })
+  if (problem !== null) toast.error(t`Some issues could not be read`, { description: problem })
+  const done = new Set(added.length === 0 ? [] : issues.map(({ number }) => number))
+  return numbers.filter((number) => !done.has(number))
 }
 
 export const projectOfThread = (threadId: string | undefined) =>

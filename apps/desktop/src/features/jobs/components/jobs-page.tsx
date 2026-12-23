@@ -7,6 +7,7 @@ import { useAway } from '../use-away'
 import { AwaySummary } from './away-summary'
 import { Board } from './board'
 import { CheckNotice } from './check-notice'
+import { InsightDialog } from './insight-dialog'
 import { JobDetail } from './job-detail'
 import { JobDiff } from './job-diff'
 import { JobList } from './job-list'
@@ -46,6 +47,7 @@ export const JobsPage = () => {
         {openJob && openView ? <JobDetail job={openJob} view={openView} now={now} /> : null}
         <JobDiff />
       </div>
+      <InsightDialog now={now} />
     </div>
   )
 }

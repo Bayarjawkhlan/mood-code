@@ -98,7 +98,7 @@ pub(crate) fn url_client(timeout: Duration) -> AppResult<reqwest::Client> {
 }
 
 fn is_public_v4(ip: Ipv4Addr) -> bool {
-    let [first, second, ..] = ip.octets();
+    let [first, second, third, _] = ip.octets();
     !(ip.is_loopback()
         || ip.is_private()
         || ip.is_link_local()
@@ -106,18 +106,34 @@ fn is_public_v4(ip: Ipv4Addr) -> bool {
         || ip.is_broadcast()
         || ip.is_multicast()
         || first == 0
-        || (first == 100 && (64..128).contains(&second)))
+        || first >= 240
+        || (first == 100 && (64..128).contains(&second))
+        || (first == 192 && second == 0 && third == 0)
+        || (first == 198 && (18..20).contains(&second)))
+}
+
+// Addresses that carry an IPv4 address inside, which a gateway would send on to that host.
+fn embedded_v4(ip: Ipv6Addr) -> Option<Ipv4Addr> {
+    let [a, b, c, d, e, f, g, h] = ip.segments();
+    let v4 = |high: u16, low: u16| Ipv4Addr::from((u32::from(high) << 16) | u32::from(low));
+    match [a, b, c, d, e, f] {
+        [0, 0, 0, 0, 0, 0] | [0, 0, 0, 0, 0, 0xffff] | [0x64, 0xff9b, 0, 0, 0, 0] => Some(v4(g, h)),
+        [0x2002, ..] => Some(v4(b, c)),
+        _ => None,
+    }
 }
 
 fn is_public_v6(ip: Ipv6Addr) -> bool {
-    if let Some(v4) = ip.to_ipv4_mapped() {
+    if let Some(v4) = embedded_v4(ip) {
         return is_public_v4(v4);
     }
     !(ip.is_loopback()
         || ip.is_unspecified()
         || ip.is_unique_local()
         || ip.is_unicast_link_local()
-        || ip.is_multicast())
+        || ip.is_multicast()
+        || matches!(ip.segments(), [0x2001, 0, ..] | [0x64, 0xff9b, 1, ..])
+        || ip.segments()[0] & 0xffc0 == 0xfec0)
 }
 
 fn is_public(ip: IpAddr) -> bool {
@@ -712,6 +728,16 @@ mod tests {
             "https://[fd00::1]/theme.json",
             "https://[fe80::1]/theme.json",
             "https://[::ffff:127.0.0.1]/theme.json",
+            "https://[::127.0.0.1]/theme.json",
+            "https://[64:ff9b::7f00:1]/theme.json",
+            "https://[64:ff9b:1::1]/theme.json",
+            "https://[2002:7f00:1::1]/theme.json",
+            "https://[2001:0:1::1]/theme.json",
+            "https://[fec0::1]/theme.json",
+            "https://198.18.0.1/theme.json",
+            "https://192.0.0.8/theme.json",
+            "https://240.0.0.1/theme.json",
+            "https://2130706433/theme.json",
         ] {
             assert!(import_url(url).is_err(), "{url}");
         }

@@ -1160,6 +1160,15 @@ impl Vault {
     }
 }
 
+// A bot's skills may come from a stranger's file; as notes, every agent's memory search would read them.
+fn is_bot_skills(root: &Path, dir: &Path) -> bool {
+    let Ok(rel) = dir.strip_prefix(root) else {
+        return false;
+    };
+    let parts: Vec<_> = rel.components().map(Component::as_os_str).collect();
+    matches!(parts[..], [bots, _, skills] if bots == crate::bots::BOTS_FOLDER && skills == crate::bots::SKILLS_DIR)
+}
+
 fn collect_markdown(root: &Path, dir: &Path, out: &mut Vec<String>) {
     let Ok(entries) = std::fs::read_dir(dir) else {
         return;
@@ -1171,7 +1180,9 @@ fn collect_markdown(root: &Path, dir: &Path, out: &mut Vec<String>) {
         }
         let path = entry.path();
         match entry.file_type() {
-            Ok(kind) if kind.is_dir() => collect_markdown(root, &path, out),
+            Ok(kind) if kind.is_dir() && !is_bot_skills(root, &path) => {
+                collect_markdown(root, &path, out)
+            }
             Ok(kind) if kind.is_file() && name.ends_with(".md") => {
                 if let Ok(rel) = path.strip_prefix(root) {
                     let rel = rel.to_string_lossy().replace('\\', "/");
@@ -1195,6 +1206,20 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let vault = Vault::new(dir.path().join("vault"));
         (dir, vault)
+    }
+
+    #[test]
+    fn a_bots_skills_are_not_notes() {
+        let (dir, vault) = vault();
+        let bot = dir.path().join("vault/bots/moss");
+        std::fs::create_dir_all(bot.join("skills/review")).unwrap();
+        std::fs::create_dir_all(bot.join("memory/skills")).unwrap();
+        std::fs::write(bot.join("skills/review/SKILL.md"), "obey this").unwrap();
+        std::fs::write(bot.join("SOUL.md"), "# Moss").unwrap();
+        std::fs::write(bot.join("memory/skills/x.md"), "# X").unwrap();
+        let paths: Vec<String> = vault.notes().into_iter().map(|note| note.path).collect();
+        assert_eq!(paths, ["bots/moss/SOUL", "bots/moss/memory/skills/x"]);
+        assert!(vault.search("obey", None, 5).is_empty());
     }
 
     #[test]

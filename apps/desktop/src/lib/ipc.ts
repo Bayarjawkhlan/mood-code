@@ -752,7 +752,82 @@ export type OpenSessionRequest = {
 
 type BotRole = 'chat' | 'worker'
 type BotRequest = { botId: string; role: BotRole }
-export type BotTemplate = 'maintainer' | 'reviewer' | 'blank'
+export type FaceCharacter =
+  | 'calm'
+  | 'cheery'
+  | 'sleepy'
+  | 'curious'
+  | 'grumpy'
+  | 'startled'
+  | 'focused'
+  | 'shy'
+  | 'sly'
+  | 'proud'
+  | 'frazzled'
+  | 'cool'
+  | 'dreamy'
+  | 'chatty'
+  | 'picky'
+  | 'winky'
+export type FaceColor = 'red' | 'orange' | 'yellow' | 'green' | 'cyan' | 'blue' | 'purple' | 'gray'
+// A picture is a PNG, JPEG or WebP data URL of 128 KB or less.
+export type Face = { type: 'drawn'; character: FaceCharacter; color: FaceColor } | { type: 'picture'; dataUrl: string }
+// `toHour` is the first hour it no longer looks, up to 24.
+export type LookAround = {
+  enabled: boolean
+  focus: string
+  everyHours: number
+  weekdaysOnly: boolean
+  fromHour: number
+  toHour: number
+}
+export type BotNotify = 'all' | 'needsYou' | 'none'
+type StarterRepeat =
+  | { type: 'hourly'; minute: number }
+  | { type: 'daily'; hour: number; minute: number }
+  | { type: 'weekdays'; hour: number; minute: number }
+  | { type: 'weekly'; weekdays: Array<number>; hour: number; minute: number }
+  | { type: 'monthly'; day: number; hour: number; minute: number }
+  | { type: 'custom'; cron: string }
+export type StarterEvent =
+  | 'ciFailed'
+  | 'ciPassed'
+  | 'pullRequestOpened'
+  | 'pullRequestReady'
+  | 'pullRequestMerged'
+  | 'pullRequestClosed'
+  | 'reviewRequested'
+  | 'issueOpened'
+  | 'issueLabeled'
+  | 'releasePublished'
+  | 'mentioned'
+// What a template or a shared file brings along: no repository, project or access, and it never runs by itself.
+export type StarterTrigger = {
+  name: string
+  when: { type: 'schedule'; repeat: StarterRepeat } | { type: 'github'; event: StarterEvent }
+  prompt: string
+}
+export type NamedText = { name: string; text: string }
+// A new bot's folder. `skills` are named by folder, `memory` as `MEMORY.md` or `memory/<file>.md`; an empty soul gets
+// only its heading.
+export type BotContents = {
+  soul: string
+  skills: Array<NamedText>
+  triggers: Array<StarterTrigger>
+  memory: Array<NamedText>
+}
+// A `.moodbot.json` file. Rust refuses keys it does not know; `memory` is missing when empty.
+export type BotPackage = {
+  format: string
+  version: number
+  name: string
+  face: Face | null
+  soul: string
+  skills: Array<NamedText>
+  triggers: Array<StarterTrigger>
+  memory?: Array<NamedText>
+}
+export type FoundPackage = { package: BotPackage; source: string }
 type BotProject = { id: string; name: string; path: string }
 // `homeFolder` may start with `~/`; Rust stores it expanded.
 export type BotSettings = {
@@ -763,6 +838,9 @@ export type BotSettings = {
   projects: Array<BotProject>
   accessOwner: Access
   accessOthersMax: Access
+  face: Face
+  lookAround: LookAround
+  notify: BotNotify
 }
 export type GithubEvent =
   | 'ciFailed'
@@ -838,7 +916,8 @@ export type ChannelRequest = {
   state: 'queued' | 'delivered' | 'answered' | 'notAnswered'
 }
 // `folder` holds SOUL.md, MEMORY.md and memory/ in the Memory vault; `purpose` is SOUL.md's first line of prose.
-export type Bot = Omit<BotSettings, 'homeFolder'> & {
+// `face` null: a bot from before faces, which gets one from its name (`faceOf`).
+export type Bot = Omit<BotSettings, 'homeFolder' | 'face'> & {
   id: string
   handle: string
   homeFolder: string
@@ -846,11 +925,14 @@ export type Bot = Omit<BotSettings, 'homeFolder'> & {
   createdAt: number
   folder: string
   purpose: string | null
+  face: Face | null
+  starterTriggers: Array<StarterTrigger>
   triggers: Array<Trigger>
   askers: Array<Asker>
   github: GithubChannel
 }
-// `name` is relative to the bot's folder: `SOUL.md`, `MEMORY.md` or `memory/<file>.md`.
+// `name` is relative to the bot's folder: `SOUL.md`, `MEMORY.md`, `memory/<file>.md` or `skills/<name>/SKILL.md`,
+// whose `title` is its description.
 export type BotFile = { name: string; path: string; lines: number; title: string | null }
 
 type MemoryProject = { name: string; path: string }
@@ -1941,7 +2023,7 @@ export const ipc = {
   // Runs the curator once; resolves to the changes it made, usually none.
   memoryCurate: (request: CurateRequest) => invoke<Array<MemoryChange>>('memory_curate', { request }),
   botsList: () => invoke<Array<Bot>>('bots_list'),
-  botsCreate: (settings: BotSettings, template: BotTemplate) => invoke<Bot>('bots_create', { settings, template }),
+  botsCreate: (settings: BotSettings, contents: BotContents) => invoke<Bot>('bots_create', { settings, contents }),
   // A new name gives a new handle, and the bot's folder moves with it.
   botsUpdate: (id: string, settings: BotSettings) => invoke<Bot>('bots_update', { id, settings }),
   botsSetPaused: (id: string, paused: boolean) => invoke<void>('bots_set_paused', { id, paused }),
@@ -1952,6 +2034,16 @@ export const ipc = {
   // With `base`, a file that changed on disk since it was read is refused ("… changed on disk") instead of replaced.
   botsWriteFile: (id: string, name: string, text: string, base: string | null) =>
     invoke<void>('bots_write_file', { id, name, text, base }),
+  // The text needs a description in its front matter; a taken name is refused.
+  botsSkillAdd: (id: string, skill: NamedText) => invoke<void>('bots_skill_add', { id, skill }),
+  // Moves the skill's folder to the Trash.
+  botsSkillRemove: (id: string, name: string) => invoke<void>('bots_skill_remove', { id, name }),
+  // Everything the bot could share, its memory included; write only what the owner saw and picked.
+  botsPackage: (id: string) => invoke<BotPackage>('bots_package', { id }),
+  botsPackageWrite: (bot: BotPackage, path: string) => invoke<void>('bots_package_write', { package: bot, path }),
+  botsPackageRead: (path: string) => invoke<FoundPackage>('bots_package_read', { path }),
+  // Public https only, checked again on every redirect; GitHub and Gist pages are turned into their raw file.
+  botsPackageFetch: (link: string) => invoke<FoundPackage>('bots_package_fetch', { link }),
   onBotsChanged: (handler: () => void) => listen<null>('bots-changed', () => handler()),
   // A null trigger id creates one. Rust checks the draft: a real schedule, a prompt, one of the bot's projects.
   botsTriggerSave: (botId: string, triggerId: string | null, draft: TriggerDraft) =>

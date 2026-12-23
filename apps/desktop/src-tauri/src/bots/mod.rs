@@ -1,10 +1,17 @@
 mod access;
+mod contents;
 mod context;
+mod face;
+mod fetch;
 pub mod github;
-mod soul;
+mod package;
+mod starter;
 mod store;
+mod text;
 mod triggers;
 
+use std::io::Read;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use serde::Serialize;
@@ -13,10 +20,11 @@ use tauri::{AppHandle, Emitter, Manager, State};
 use crate::error::{AppError, AppResult, blocking};
 use crate::memory::{self, Memory};
 use access::AccessDraft;
+use contents::{BotContents, NamedText};
 pub use context::{BotRequest, BotRole, SessionBot, block_hash};
 pub use github::{GithubChannels, start as start_channels};
-use soul::Template;
-pub use store::BOTS_FOLDER;
+use package::BotPackage;
+pub use store::{BOTS_FOLDER, SKILLS_DIR};
 use store::{Bot, BotFile, BotSettings, BotStore, SOUL};
 use triggers::{Trigger, TriggerDraft};
 
@@ -97,6 +105,11 @@ pub async fn session_bot(
             name: bot.name,
             handle: bot.handle,
             home_folder: bot.home_folder,
+            starters: bot
+                .starter_triggers
+                .into_iter()
+                .filter(|starter| !bot.triggers.iter().any(|made| made.name == starter.name))
+                .collect(),
             role: request.role,
         }))
     })
@@ -119,11 +132,11 @@ pub async fn bots_create(
     memory: State<'_, Memory>,
     bots: State<'_, Bots>,
     settings: BotSettings,
-    template: Template,
+    contents: BotContents,
 ) -> AppResult<BotEntry> {
     let id = uuid::Uuid::new_v4().to_string();
     change(&app, &memory, &bots, move |store| {
-        let bot = store.create(settings, template, id, now_ms())?;
+        let bot = store.create(settings, contents, id, now_ms())?;
         Ok(entry(store, bot))
     })
     .await
@@ -178,6 +191,12 @@ pub async fn bots_access_save(
     Ok(saved)
 }
 
+fn to_trash(folder: &Path) -> AppResult<()> {
+    crate::workspace::fs::trash_context()
+        .delete(folder)
+        .map_err(|error| AppError::msg(format!("Could not move to the Trash: {error}")))
+}
+
 // The soul and memory go to the Trash; the home folder is the user's and stays.
 #[tauri::command]
 pub async fn bots_delete(
@@ -187,13 +206,7 @@ pub async fn bots_delete(
     id: String,
 ) -> AppResult<()> {
     change(&app, &memory, &bots, move |store| {
-        store
-            .delete(&id, |folder| {
-                crate::workspace::fs::trash_context()
-                    .delete(folder)
-                    .map_err(|error| AppError::msg(format!("Could not move to the Trash: {error}")))
-            })
-            .map(|_| ())
+        store.delete(&id, to_trash).map(|_| ())
     })
     .await
 }
@@ -233,6 +246,98 @@ pub async fn bots_write_file(
         store.write_file(&id, &name, &text, base.as_deref(), now_ms())
     })
     .await
+}
+
+#[tauri::command]
+pub async fn bots_skill_add(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    bots: State<'_, Bots>,
+    id: String,
+    skill: NamedText,
+) -> AppResult<()> {
+    change(&app, &memory, &bots, move |store| {
+        store.add_skill(&id, &skill)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn bots_skill_remove(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    bots: State<'_, Bots>,
+    id: String,
+    name: String,
+) -> AppResult<()> {
+    change(&app, &memory, &bots, move |store| {
+        store.remove_skill(&id, &name, to_trash)
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn bots_package(
+    app: AppHandle,
+    memory: State<'_, Memory>,
+    id: String,
+) -> AppResult<BotPackage> {
+    let store = open_store(&app, &memory)?;
+    blocking(move || {
+        let (bot, contents) = store.contents(&id)?;
+        Ok(BotPackage::new(bot.name, bot.face, contents))
+    })
+    .await
+}
+
+// The web view sends back what the owner saw and picked, so nothing is added between the review and the file.
+#[tauri::command]
+pub async fn bots_package_write(package: BotPackage, path: String) -> AppResult<()> {
+    blocking(move || {
+        if !path.ends_with(".json") {
+            return Err(AppError::msg("Save the bot as a .json file"));
+        }
+        let bytes = package::to_bytes(package)?;
+        crate::workspace::fs::write_atomic(&PathBuf::from(path), &bytes)
+    })
+    .await
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FoundPackage {
+    package: BotPackage,
+    // The file's name, or the host the text came from after redirects.
+    source: String,
+}
+
+#[tauri::command]
+pub async fn bots_package_read(path: String) -> AppResult<FoundPackage> {
+    blocking(move || {
+        let path = PathBuf::from(path);
+        let file = std::fs::File::open(&path)?;
+        let mut bytes = Vec::new();
+        file.take(package::MAX_BYTES as u64 + 1)
+            .read_to_end(&mut bytes)?;
+        Ok(FoundPackage {
+            package: package::parse(&bytes)?,
+            source: path
+                .file_name()
+                .unwrap_or_default()
+                .to_string_lossy()
+                .into_owned(),
+        })
+    })
+    .await
+}
+
+#[tauri::command]
+pub async fn bots_package_fetch(link: String) -> AppResult<FoundPackage> {
+    let (bytes, source) = fetch::fetch(&link).await?;
+    Ok(FoundPackage {
+        package: package::parse(&bytes)?,
+        source,
+    })
 }
 
 #[tauri::command]

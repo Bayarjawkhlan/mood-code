@@ -6,7 +6,7 @@ import { useWorkspace } from '@/features/workspace/store'
 import { settleThread } from '@/features/workspace/utils'
 import { defaultBase } from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
-import type { LandLook, LandRecovered } from '@/lib/ipc'
+import type { LandLook, LandOthers, LandRecovered } from '@/lib/ipc'
 import { worksForJob } from './asker'
 import { LAND_RETRY_MS, MAX_LAND_ROUNDS, MAX_MERGE_FIXES } from './constants'
 import { readChange } from './gatekeeper'
@@ -126,6 +126,9 @@ export const readyToLand = (projectId: string, views: ReadonlyMap<string, JobVie
     .filter((job) => job.landing === null || job.landing.problem !== null)
     .toSorted((a, b) => (a.wave ?? 0) - (b.wave ?? 0) || a.order - b.order)
 
+const baseOfNight = (branch: string, projectId: string | null) =>
+  store().nights.find((night) => night.projectId === projectId && night.branch === branch)?.base ?? null
+
 export type MergeView = { look: LandLook; problem: LandProblem | null }
 
 // What a merge would meet right now, for the question before it.
@@ -134,20 +137,43 @@ export const lookAtMerge = async (jobId: string, target: string): Promise<MergeV
   const root = job && projectOf(job)?.path
   if (!job?.work || !root) throw new Error(t`It has no branch of its own.`)
   const worktree = findThread(job.threadId)?.worktree?.path ?? null
-  const look = await ipc.jobLandLook(root, worktree, job.work.branch, target, job.baseCommit)
+  const look = await ipc.jobLandLook(
+    root,
+    worktree,
+    job.work.branch,
+    target,
+    job.baseCommit,
+    baseOfNight(target, job.projectId)
+  )
   return { look, problem: problemIn(look, target) }
+}
+
+export const othersBeforeAll = async (jobIds: ReadonlyArray<string>) => {
+  const most = new Map<string, LandOthers>()
+  await Promise.all(
+    jobIds.map(async (id) => {
+      const job = findJob(id)
+      const target = job && landTargetOf(job)
+      if (!target) return
+      const { others } = (await lookAtMerge(id, target)).look
+      if (others && others.count > (most.get(target)?.count ?? 0)) most.set(target, others)
+    })
+  )
+  return [...most].map(([target, others]) => ({ target, others }))
 }
 
 export const lookAtNight = async ({ projectId, branch, base }: Night): Promise<MergeView> => {
   const root = useWorkspace.getState().projects.find((project) => project.id === projectId)?.path
   if (root === undefined) throw new Error(t`Its project was removed`)
-  const look = await ipc.jobLandLook(root, null, branch, base, null)
+  const look = await ipc.jobLandLook(root, null, branch, base, null, null)
   return { look, problem: problemIn(look, base) }
 }
 
 const problemIn = (look: LandLook, target: string): LandProblem | null => {
   if (look.commit === null) return { kind: 'failed', text: t`Its branch is gone.` }
   if (look.target === null) return { kind: 'failed', text: t`The branch ${target} is gone.` }
+  const { others } = look
+  if (others && !others.isOnBase && !others.canForward) return waitsForOthers(others)
   if (look.conflicts.length > 0) return { kind: 'conflict', files: look.conflicts }
   return blockedBy(look)
 }
@@ -230,6 +256,11 @@ const agentIn = (folder: string, exceptIds: ReadonlySet<string> = new Set()) => 
   })
 }
 
+const waitsForOthers = ({ name, count, canForward }: LandOthers): LandProblem => ({
+  kind: 'blocked',
+  obstacle: { kind: 'others', name, count, canForward }
+})
+
 const blockedBy = (look: Pick<LandLook, 'checkout' | 'obstacle'>): LandProblem | null => {
   if (look.obstacle) return { kind: 'blocked', obstacle: look.obstacle }
   const agent = look.checkout === null ? undefined : agentIn(look.checkout)
@@ -293,7 +324,7 @@ export const letAgentMerge = async (jobId: string, wanted?: string) => {
   if (!job || !target || !root || job.work === null || landingNow().has(jobId)) return
   const problem = job.landing?.problem
   try {
-    const look = await ipc.jobLandLook(root, null, job.work.branch, target, null)
+    const look = await ipc.jobLandLook(root, null, job.work.branch, target, null, null)
     if (look.target === null) throw new Error(t`The branch ${target} is gone.`)
     const files = problem?.kind === 'conflict' ? problem.files : look.conflicts
     if (!sendConflictBack(jobId, target, look.target, files)) throw new Error(t`Its thread is gone.`)
@@ -414,7 +445,14 @@ const landOnce = async (jobId: string, root: string): Promise<Turn> => {
     if (change.notCommitted !== null) return stop({ kind: 'notCommitted', what: change.notCommitted })
   }
 
-  const look = await ipc.jobLandLook(root, worktree, work.branch, target, job.baseCommit)
+  const look = await ipc.jobLandLook(
+    root,
+    worktree,
+    work.branch,
+    target,
+    job.baseCommit,
+    baseOfNight(target, job.projectId)
+  )
   if (!isStill(jobId, landing)) return 'over'
   if (look.commit === null) return stop({ kind: 'failed', text: t`Its branch is gone.` })
   if (look.target === null) return stop({ kind: 'failed', text: t`The branch ${target} is gone.` })
@@ -425,6 +463,32 @@ const landOnce = async (jobId: string, root: string): Promise<Turn> => {
   }
   const blocked = blockedBy(look)
   if (blocked) return stop(blocked)
+  // Before any step that ends in another round, because only the first round can still tell.
+  if (landing.isAsIs && landing.rounds === 0 && change && job.change?.tree != null && job.change.tree !== change.tree) {
+    const seen = change
+    changeJob(jobId, (current) => ({ ...current, change: seen }))
+    return stop({ kind: 'failed', text: t`Its files changed since you looked. Look again, then merge.` })
+  }
+  const { others } = look
+  if (others) {
+    const base = baseOfNight(target, job.projectId)
+    if (others.isOnBase && base !== null && job.projectId !== null) {
+      const updated = await ipc.jobLandingRefresh(root, job.projectId, target, base)
+      if (updated.kind === 'done') return 'again'
+      const text = t`${target} could not take in ${base}. Merge the landing branch first.`
+      return stop({ kind: 'failed', text })
+    }
+    if (landing.by !== 'owner' || !others.canForward) return stop(waitsForOthers(others))
+    // A step of its own, so that Undo takes back the job and leaves what others made.
+    const first = { from: look.target, commit: others.tip, isFirst: true }
+    setLanding(jobId, { move: first })
+    await saveFirst()
+    const moved = await ipc.jobLandMove(root, target, first.from, first.commit, null)
+    if (moved.kind === 'blocked') return stop({ kind: 'blocked', obstacle: moved.obstacle })
+    if (moved.kind === 'left') return stop({ kind: 'left', folder: moved.folder, paths: moved.paths })
+    setLanding(jobId, { move: null })
+    return 'again'
+  }
   setLanding(jobId, { problem: null })
   if (look.conflicts.length > 0) {
     onConflict(job, target, look.target, look.conflicts)
@@ -446,11 +510,6 @@ const landOnce = async (jobId: string, root: string): Promise<Turn> => {
   if (isSame && change !== null) {
     const now = change
     changeJob(jobId, (current) => ({ ...current, change: now }))
-  }
-  if (landing.isAsIs && landing.rounds === 0 && change && job.change?.tree != null && job.change.tree !== change.tree) {
-    const seen = change
-    changeJob(jobId, (current) => ({ ...current, change: seen }))
-    return stop({ kind: 'failed', text: t`Its files changed since you looked. Look again, then merge.` })
   }
   if (!isSame && !landing.isAsIs) {
     checkAgainThere(jobId, look.target, look.foreign > 0)
@@ -629,7 +688,7 @@ const landNightOnce = async (known: Night, root: string): Promise<Turn> => {
   }
   if (finish.rounds >= MAX_LAND_ROUNDS) return stop({ kind: 'keepsMoving' })
   setFinish(night, { ...finish, rounds: finish.rounds + 1 })
-  const look = await ipc.jobLandLook(root, null, branch, base, null)
+  const look = await ipc.jobLandLook(root, null, branch, base, null, null)
   if (look.commit === null) return stop({ kind: 'failed', text: t`The branch ${branch} is gone.` })
   if (look.target === null) return stop({ kind: 'failed', text: t`The branch ${base} is gone.` })
   if (look.isLanded) {
@@ -640,6 +699,19 @@ const landNightOnce = async (known: Night, root: string): Promise<Turn> => {
   }
   const blocked = blockedBy(look)
   if (blocked) return stop(blocked)
+  const { others } = look
+  if (others) {
+    if (!others.canForward) return stop(waitsForOthers(others))
+    const rounds = finish.rounds + 1
+    const first = { from: look.target, commit: others.tip, isFirst: true }
+    setFinish(night, { ...finish, rounds, move: first })
+    await saveFirst()
+    const moved = await ipc.jobLandMove(root, base, first.from, first.commit, null)
+    if (moved.kind === 'blocked') return stop({ kind: 'blocked', obstacle: moved.obstacle })
+    if (moved.kind === 'left') return stop({ kind: 'left', folder: moved.folder, paths: moved.paths })
+    setFinish(night, { ...finish, rounds, move: null })
+    return 'again'
+  }
   if (look.conflicts.length > 0) return stop({ kind: 'conflict', files: look.conflicts })
   if (look.behind > 0) {
     await saveFirst()
@@ -736,7 +808,7 @@ export const undoMerge = async (projectId: string): Promise<void> => {
   try {
     store().setMerge(projectId, { ...record, isUndoing: true })
     await saveFirst()
-    const look = await ipc.jobLandLook(root, null, target, target, null)
+    const look = await ipc.jobLandLook(root, null, target, target, null, null)
     const agent = look.checkout === null ? undefined : agentIn(look.checkout)
     if (agent && look.checkout !== null) {
       store().setMerge(projectId, record)
@@ -816,6 +888,8 @@ const noteCutOff = (tidy: LandTidy, cutOff: CutOff) => {
 
 const settleTidy = async (tidy: LandTidy) => {
   const { jobId, night: branch, move, projectId } = tidy
+  // The target has what others made, and the merge itself had not begun.
+  if (move.isFirst) return
   const record = undoneBy(tidy)
   if (record) {
     await finishUndo(record, projectId)
@@ -838,7 +912,7 @@ const tidyUp = async (tidy: LandTidy, root: string) => {
       ? [jobId]
       : (undoneBy(tidy)?.jobs ?? nightJobs({ branch: branch ?? '', projectId })).map((job) => job.id)
   try {
-    const { checkout } = await ipc.jobLandLook(root, null, target, target, null)
+    const { checkout } = await ipc.jobLandLook(root, null, target, target, null, null)
     const agent = checkout === null ? undefined : agentIn(checkout)
     if (agent && checkout !== null) {
       wait({ kind: 'agent', folder: checkout, title: agent.title })

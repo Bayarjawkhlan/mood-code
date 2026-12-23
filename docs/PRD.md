@@ -602,7 +602,8 @@ Chromium runtimes. One Tauri app cuts that memory.
     goes on; back to Waiting pauses it and keeps its work. Stopping a running job always asks, and throwing its work
     away names the files that would be lost. A move never commits, merges, pushes or answers a question. Moves that
     stopped nothing have Undo. Closing the question without an answer leaves the job where it was. A job starts from the
-    local branch when that has commits the remote lacks, and never from a landing branch of the remote.
+    remote's version of its branch when that is ahead, else from the local one. Where a rule merges it always starts from
+    the local one.
   - **Start jobs…**: a sheet that queues several cards at once, side by side or in waves of a chosen size, now or at a
     time. It says how many run at once and names what would hold them up. What it offers to change on the way (collect on
     a landing branch, let jobs start, Auto) happens only with Start. Cards are picked with ⌘-click, Shift-click or
@@ -650,7 +651,9 @@ Chromium runtimes. One Tauri app cuts that memory.
     more), and the card names the one that held a job back. Landing branches and merges stay on this Mac.
   - **Merging**: the dialog says how far the branch is behind and whether it conflicts. Mood Code merges the target into
     the job's branch, checks that result again and then moves the target. It leaves a checkout with changes alone and
-    says what is in the way. Merge all ready goes one by one and stops at the first problem. A merge cut off by a quit is
+    says what is in the way. Commits the remote had first are not the job's: the dialog says that the target gets them
+    first, that is a step of its own, and Undo leaves them there. A rule never moves the user's branch to them, and when
+    the target has commits of its own beside them the job waits until the user has merged. Merge all ready goes one by one and stops at the first problem. A merge cut off by a quit is
     put right at the next start and named on the card, which offers Merge again; Do not merge always holds. A cut-off undo is treated the same way, with Undo again. Undo works until something is
     pushed or newer work stands on it. A conflict goes to the agent with one click, by a rule once by itself.
   - **In Done**: the job's change file by file with notes on its lines, commits, sub-threads, previews and follow-ups that
@@ -660,7 +663,7 @@ Chromium runtimes. One Tauri app cuts that memory.
     push to a folder on this Mac. That is a guard against habit and no lock: `gh` and OpenCode
     are not covered.
   - **Limits**: time (3 hours by default), tokens and cost per job. Time is the time its agent worked: waiting for an
-    answer or an approval counts nowhere. At one of them the agent stops, its work is kept and
+    answer or an approval counts nowhere, unless another of its threads works meanwhile. At one of them the agent stops, its work is kept and
     the job needs the user. The factory starts nothing new on an account that has used 85 % of its usage window
     (adjustable) and goes on after the reset.
   - **While you were away**: after an hour without a hand on the jobs page it opens with what is ready, what needs the

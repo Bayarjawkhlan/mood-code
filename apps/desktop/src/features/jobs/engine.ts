@@ -116,7 +116,20 @@ type TreeState = {
   request: JobReason | null
   // When an approval that is still young counts as waiting for the user.
   asksAt: number | null
+  worksBeside: boolean
   subThreads: number
+}
+
+const asksNow = (member: Thread, world: JobsWorld) =>
+  asksToConfirm(member) ||
+  (world.requests.get(member.id) ?? []).some(
+    ({ kind, since }) => kind === 'question' || since + APPROVAL_WAIT_MS <= world.now
+  )
+
+// Blocked inside a call until a sub-thread is done, which may be the one that asks.
+const waitsInCall = ({ items }: Thread) => {
+  const last = items.at(-1)
+  return last?.kind === 'tool' && last.output === null && last.name.endsWith('thread_wait')
 }
 
 const requestOf = (tree: ReadonlyArray<Thread>, world: JobsWorld): Pick<TreeState, 'request' | 'asksAt'> => {
@@ -153,6 +166,7 @@ const treeState = (job: Pick<Job, 'threadId'>, world: JobsWorld): TreeState => {
       endedAt: 0,
       resumesAt: null,
       ...none,
+      worksBeside: false,
       subThreads: 0
     }
   const turnAt = Math.max(0, ...tree.map((member) => member.turnStartedAt ?? 0))
@@ -177,6 +191,9 @@ const treeState = (job: Pick<Job, 'threadId'>, world: JobsWorld): TreeState => {
     endedAt: Math.max(0, ...tree.map((member) => member.lastTurnEndedAt ?? 0)),
     resumesAt: resumes.length === 0 ? null : Math.min(...resumes),
     ...(turnAt > 0 ? requestOf(tree, world) : none),
+    worksBeside: tree.some(
+      (member) => member.turnStartedAt !== null && !asksNow(member, world) && !waitsInCall(member)
+    ),
     subThreads: tree.filter((member) => member.parent !== undefined && member.turnStartedAt !== null).length
   }
 }
@@ -682,7 +699,8 @@ export const boardOf = (world: JobsWorld): Board => {
       holdsSlot: false,
       ...placed,
       stage: stageOf(job, placed, world.recipeOf(job)),
-      subThreads: state.subThreads
+      subThreads: state.subThreads,
+      worksBeside: state.request !== null && state.worksBeside
     })
   }
   const { checks, reviews, holds } = admit(world, views, gates)
@@ -796,7 +814,7 @@ const gateStep = (job: Job, world: JobsWorld, board: Board): JobStep | null => {
 
 // Its agent works, or is about to be told to. Neither a check, a review nor an open question is held against it.
 const isAgentsTurn = (view: JobView, state: TreeState, gate: Gate | undefined) =>
-  (state.isOpen && state.request === null) ||
+  (state.isOpen && (state.request === null || state.worksBeside)) ||
   gate?.kind === 'sendBack' ||
   (!state.isOpen && !state.isSettling && view.reason?.kind === 'handingIn')
 

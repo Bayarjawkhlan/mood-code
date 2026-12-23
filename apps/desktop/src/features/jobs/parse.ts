@@ -266,7 +266,7 @@ const parseTries = (raw: unknown): JobTries =>
 
 const parseMove = (raw: unknown): LandMove | null =>
   isRecord(raw) && typeof raw.from === 'string' && typeof raw.commit === 'string'
-    ? { from: raw.from, commit: raw.commit }
+    ? { from: raw.from, commit: raw.commit, ...(raw.isFirst === true && { isFirst: true }) }
     : null
 
 // Only the kinds nothing but a click takes further are kept; every other one is found out again from Git.

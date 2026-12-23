@@ -772,6 +772,13 @@ fn remote_of(root: &Path, base: &str) -> Option<(String, String)> {
         .then(|| ("origin".to_string(), base.to_string()))
 }
 
+// The remote's version of a branch as it was last fetched.
+pub(crate) fn upstream_ref(root: &Path, branch: &str) -> Option<String> {
+    let (remote, branch) = remote_of(root, branch)?;
+    let name = format!("refs/remotes/{remote}/{branch}");
+    commit_of(root, &name).is_ok().then_some(name)
+}
+
 fn default_branch_of(root: &Path, remote: &str) -> Option<String> {
     let head = format!("refs/remotes/{remote}/HEAD");
     if let Ok(name) = trimmed(root, &["symbolic-ref", "--quiet", "--short", &head])
@@ -843,7 +850,7 @@ fn fast_forward(root: &Path, remote: &str, branch: &str) -> AppResult<FastForwar
 
 // What a new worktree branches from. Any failure (no remote, offline) falls back to the local base without a word.
 // With `keeps_local`, the remote's version counts only while it has every commit of the local branch.
-fn start_point(
+pub(crate) fn start_point(
     root: &Path,
     base: &str,
     from_remote: bool,

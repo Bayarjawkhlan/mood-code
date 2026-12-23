@@ -4,7 +4,7 @@ import { formatCost } from '@/features/threads/tool-runs'
 import { formatDuration } from '@/features/workspace/utils'
 import { CLOCK, WEEKDAY_DAY, formatClock, formatDate, isSameDay } from '@/lib/dates'
 import { formattingLocale, translate } from '@/lib/i18n'
-import type { Access, JobRisk } from '@/lib/ipc'
+import type { Access, JobRisk, LandOthers } from '@/lib/ipc'
 import type { AwayReport } from './away'
 import type { FactoryState, StartWarning } from './engine'
 import type { SpentTotal } from './facts'
@@ -192,8 +192,14 @@ const gateLabel = (reason: GateReason, now: number): string => {
 
 const folderName = (folder: string) => folder.split('/').findLast((part) => part !== '') ?? folder
 
+export const firstLabel = ({ name, count }: Pick<LandOthers, 'name' | 'count'>, target: string) =>
+  plural(count, {
+    one: `${target} gets # commit from ${name} first. Undo leaves it there.`,
+    other: `${target} gets # commits from ${name} first. Undo leaves them there.`
+  })
+
 const obstacleLabel = (obstacle: Extract<LandProblem, { kind: 'blocked' }>['obstacle'], target: string) => {
-  const folder = folderName(obstacle.folder)
+  const folder = 'folder' in obstacle ? folderName(obstacle.folder) : ''
   switch (obstacle.kind) {
     case 'changes':
       return plural(obstacle.count, {
@@ -218,6 +224,18 @@ const obstacleLabel = (obstacle: Extract<LandProblem, { kind: 'blocked' }>['obst
       return t`${folder} is a sparse checkout, which Mood Code leaves alone`
     case 'severalCheckouts':
       return t`${target} is checked out in more than one folder`
+    case 'others': {
+      const { name, count, canForward } = obstacle
+      if (canForward)
+        return plural(count, {
+          one: `${target} gets # commit from ${name} first, which waits for your click`,
+          other: `${target} gets # commits from ${name} first, which waits for your click`
+        })
+      return plural(count, {
+        one: `it holds # commit of ${name}, and ${target} has commits of its own beside it. Merge ${name} into ${target} first`,
+        other: `it holds # commits of ${name}, and ${target} has commits of its own beside them. Merge ${name} into ${target} first`
+      })
+    }
     case 'agent': {
       const { title } = obstacle
       return t`“${title}” works in ${folder}, where ${target} is checked out`

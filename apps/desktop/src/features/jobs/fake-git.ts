@@ -122,6 +122,7 @@ export class FakeGit {
       isLanded: false,
       isStartCurrent: false,
       foreign: 0,
+      others: null,
       checkout: this.checkout.branch === target ? '/code/p1' : null,
       obstacle: this.obstacle(target)
     }
@@ -138,6 +139,22 @@ export class FakeGit {
       foreign: start === null ? 0 : [...ours].filter((id) => !theirs.has(id) && this.holds(start, id)).length,
       conflicts: behind > 0 && ahead > 0 ? this.merged(commit, onto).conflicts : []
     }
+  }
+
+  private others({ target: onto, commit }: Ipc.LandLook, target: string, base: string | null): Ipc.LandOthers | null {
+    if (onto === null || commit === null) return null
+    const there = this.remoteTip(target)
+    const refs = [
+      ...(there === undefined ? [] : [{ name: `origin/${target}`, id: there, isOnBase: false }]),
+      ...(base === null ? [] : [{ name: base, id: this.tip(base), isOnBase: true }])
+    ]
+    for (const { name, id, isOnBase } of refs) {
+      const tip = this.mergeBase(commit, id)
+      if (tip === '' || this.holds(onto, tip)) continue
+      const count = [...this.ancestors(tip)].filter((one) => !this.holds(onto, one)).length
+      return { name, count, tip, canForward: this.holds(tip, onto), isOnBase }
+    }
+    return null
   }
 
   private obstacle(target: string): Ipc.LandObstacle | null {
@@ -171,7 +188,7 @@ export class FakeGit {
   }
 
   // What the remote has under that name.
-  remoteTip: (branch: string) => string | undefined = () => undefined
+  remoteTip: (branch: string) => string | undefined = (branch) => this.remote.get(branch)
 
   // The commands of jobs/*.rs, by the name the page knows them by.
   readonly commands = {
@@ -196,7 +213,12 @@ export class FakeGit {
     },
     jobStart: (folder: string, base: string | null) => {
       const { branch } = this.worktree(folder)
-      return base === null ? this.tip(branch) : this.mergeBase(this.tip(base), this.tip(branch))
+      if (base === null) return this.tip(branch)
+      const there = this.remoteTip(base)
+      const starts = [this.tip(base), ...(there === undefined ? [] : [there])].map((commit) =>
+        this.mergeBase(commit, this.tip(branch))
+      )
+      return starts.toSorted((a, b) => Number(this.holds(b, a)) - Number(this.holds(a, b)))[0] ?? ''
     },
     jobHolds: (folder: string, commit: string) => this.holds(this.tip(this.worktree(folder).branch), commit),
     jobCommit: (folder: string, branch: string): Ipc.JobCommitted => {
@@ -222,8 +244,18 @@ export class FakeGit {
     },
     jobIsOnBase: () => false,
     jobRisk: (_root: string, from: string, commit: string) => this.risks(this.changed(from, this.get(commit).files)),
-    jobLandLook: (_root: string, worktree: string | null, branch: string, target: string, start: string | null) =>
-      this.look(worktree, branch, target, start),
+    jobLandLook: (
+      _root: string,
+      worktree: string | null,
+      branch: string,
+      target: string,
+      start: string | null,
+      base: string | null
+    ) => {
+      const look = this.look(worktree, branch, target, start)
+      const others = this.others(look, target, base)
+      return { ...look, others, foreign: Math.max(0, look.foreign - (others?.count ?? 0)) }
+    },
     jobLandUpdate: (folder: string, branch: string, _target: string, onto: string): Ipc.LandUpdated => {
       const tip = this.tip(branch)
       const { files, conflicts } = this.merged(tip, onto)
@@ -256,7 +288,9 @@ export class FakeGit {
       if (this.tip(target) === from) return { kind: 'done' }
       if (this.tip(target) !== to) return { kind: 'elsewhere' }
       const remote = this.remote.get(target)
-      if (remote !== undefined && this.holds(remote, to)) return { kind: 'pushed', remote: `origin/${target}` }
+      const range = [...this.ancestors(to)].filter((id) => !this.holds(from, id))
+      if (remote !== undefined && range.some((id) => this.holds(remote, id)))
+        return { kind: 'pushed', remote: `origin/${target}` }
       const obstacle = this.obstacle(target)
       if (obstacle) return { kind: 'blocked', obstacle }
       for (const [branch, commit] of keep) if (!this.branches.has(branch)) this.branches.set(branch, commit)

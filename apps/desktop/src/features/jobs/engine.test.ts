@@ -381,6 +381,21 @@ describe('limits', () => {
     })
   })
 
+  it('holds the limits against a job only while one of its threads works', () => {
+    const requests = new Map([['s', [{ kind: 'question' as const, text: 'Which?', since: T0 }]]])
+    const asks = subOf('s', 't-a', { turnStartedAt: T0 + 2 })
+    const waits = { id: 'w', kind: 'tool' as const, toolId: null, name: 'mcp__mood-code__thread_wait', detail: '' }
+    const world = (parent: Thread) =>
+      aWorld({ jobs: [running('a')], threads: [parent, asks], requests, overLimitOf: () => 'time' as const })
+    const works = world(atWork('a'))
+    expect(viewIn(works, 'a')).toMatchObject({ group: 'needsYou', worksBeside: true })
+    expect(stepsOf(works)).toEqual(['overLimit a'])
+    for (const parent of [ended('a'), atWork('a', { items: [{ ...waits, output: null, isError: false }] })]) {
+      expect(viewIn(world(parent), 'a').worksBeside).toBe(false)
+      expect(stepsOf(world(parent))).toEqual([])
+    }
+  })
+
   it('gives the place of a job that asks to another one', () => {
     const requests = new Map([['t-a', [{ kind: 'question' as const, text: 'Which?', since: T0 }]]])
     const world = aWorld({

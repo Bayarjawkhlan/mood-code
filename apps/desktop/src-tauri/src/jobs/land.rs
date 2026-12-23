@@ -10,6 +10,7 @@ use super::work::{Operation, changed_paths, current_branch, cut, head_of, operat
 use crate::app::store::data_dir;
 use crate::error::{AppError, AppResult, blocking};
 use crate::git::source_control::GitProbe;
+use crate::git::worktrees::upstream_ref;
 
 // How finished work gets onto a branch. A branch only ever moves forward to a commit that already holds everything it
 // had, and only from the commit the caller saw. Merging itself happens in the job's worktree or in one of its own, so
@@ -98,6 +99,19 @@ pub enum Updated {
     HookFailed { output: String },
 }
 
+// Commits the work holds that are nobody's job: the remote's version of the target has them, or the branch a landing
+// branch began on.
+#[derive(Serialize, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct FromOthers {
+    name: String,
+    count: u32,
+    tip: String,
+    // The target has no commit of its own beside them.
+    can_forward: bool,
+    is_on_base: bool,
+}
+
 #[derive(Serialize, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct LandLook {
@@ -115,6 +129,7 @@ pub struct LandLook {
     is_start_current: bool,
     // Commits that would land and were there before the job began, so its own change does not show them.
     foreign: u32,
+    others: Option<FromOthers>,
     // The folder the target is checked out in, and what stands in the way there.
     checkout: Option<String>,
     obstacle: Option<Obstacle>,
@@ -465,15 +480,76 @@ fn conflicts(root: &Path, target: &str, commit: &str) -> AppResult<Vec<String>> 
     }
 }
 
+fn from_others(
+    root: &Path,
+    target: &str,
+    base: Option<&str>,
+    (onto, commit): (&str, &str),
+    ahead: u32,
+) -> AppResult<Option<FromOthers>> {
+    let mut refs: Vec<String> = [Some(target), base]
+        .into_iter()
+        .flatten()
+        .filter_map(|branch| upstream_ref(root, branch))
+        .collect();
+    let local = match base {
+        Some(base) if branch_commit(root, base)?.is_some() => Some(format!("refs/heads/{base}")),
+        _ => None,
+    };
+    refs.extend(local.clone());
+    let known: Vec<String> = std::iter::once(onto)
+        .chain(refs.iter().map(String::as_str))
+        .map(|name| format!("^{name}"))
+        .collect();
+    let mut own = vec![commit];
+    own.extend(known.iter().map(String::as_str));
+    let count = ahead - repo::count(root, &own)?;
+    if count == 0 {
+        return Ok(None);
+    }
+    let mut newest: Option<(String, &str)> = None;
+    for name in &refs {
+        for tip in run(root, &["merge-base", "--all", commit, name])?.lines() {
+            let is_newer = match &newest {
+                Some((known, _)) => known != tip && is_ancestor(root, known, tip)?,
+                None => !is_ancestor(root, tip, onto)?,
+            };
+            if is_newer {
+                newest = Some((tip.to_string(), name));
+            }
+        }
+    }
+    let Some((tip, name)) = newest else {
+        return Ok(None);
+    };
+    Ok(Some(FromOthers {
+        name: name
+            .trim_start_matches("refs/remotes/")
+            .trim_start_matches("refs/heads/")
+            .to_string(),
+        count,
+        can_forward: is_ancestor(root, onto, &tip)?,
+        is_on_base: match &local {
+            Some(local) => is_ancestor(root, &tip, local)?,
+            None => false,
+        },
+        tip,
+    }))
+}
+
 fn look(
     root: &Path,
     worktree: Option<&Path>,
     branch: &str,
     target: &str,
     start: Option<&str>,
+    base: Option<&str>,
 ) -> AppResult<LandLook> {
     repo::check_branch(root, branch)?;
     repo::check_branch(root, target)?;
+    if let Some(base) = base {
+        repo::check_branch(root, base)?;
+    }
     let commit = branch_commit(root, branch)?;
     let onto = branch_commit(root, target)?;
     let place = place_of(root, target)?;
@@ -492,6 +568,7 @@ fn look(
         is_landed: false,
         is_start_current: false,
         foreign: 0,
+        others: None,
         checkout: place.checkout.map(|checkout| text(&checkout.path)),
         obstacle: place.obstacle,
         commit,
@@ -501,12 +578,15 @@ fn look(
         found.behind = repo::count(root, &[&format!("{commit}..{onto}")])?;
         found.ahead = repo::count(root, &[&format!("{onto}..{commit}")])?;
         found.is_landed = found.ahead == 0;
+        found.others = from_others(root, target, base, (onto, commit), found.ahead)?;
         if let Some(start) = start {
             repo::check_commit(start)?;
             found.is_start_current = start == onto && is_ancestor(root, start, commit)?;
             let (onto, start) = (format!("^{onto}"), format!("^{start}"));
             let own = [commit.as_str(), &onto, &start];
-            found.foreign = found.ahead - repo::count(root, &own)?;
+            let before = found.ahead - repo::count(root, &own)?;
+            let others = found.others.as_ref().map_or(0, |others| others.count);
+            found.foreign = before.saturating_sub(others);
         }
         if found.behind > 0 && found.ahead > 0 {
             found.conflicts = conflicts(root, onto, commit)?;
@@ -844,6 +924,7 @@ pub async fn job_land_look(
     branch: String,
     target: String,
     start: Option<String>,
+    base: Option<String>,
     probe: State<'_, GitProbe>,
 ) -> AppResult<LandLook> {
     probe.require().await?;
@@ -854,6 +935,7 @@ pub async fn job_land_look(
             &branch,
             &target,
             start.as_deref(),
+            base.as_deref(),
         )
     })
     .await

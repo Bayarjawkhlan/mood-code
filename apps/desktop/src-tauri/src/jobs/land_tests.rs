@@ -1,5 +1,5 @@
 use super::super::repo::testing::*;
-use super::super::work::{Committed, commit};
+use super::super::work::{Committed, commit, start};
 use super::*;
 
 const MAIN: &str = "main";
@@ -280,7 +280,7 @@ fn an_old_base_is_merged_into_the_job_and_nowhere_else() {
     write(&root, &[("a.txt", "3\n")]);
     commit_all(&root, "owner");
     let onto = repo.tip(MAIN);
-    let seen = look(&root, Some(&dir), "job/x", MAIN, None).unwrap();
+    let seen = look(&root, Some(&dir), "job/x", MAIN, None, None).unwrap();
     assert_eq!((seen.behind, seen.ahead, seen.conflicts.len()), (1, 1, 0));
     assert!(!seen.is_landed && seen.obstacle.is_none() && seen.uncommitted == Some(0));
     let Updated::Done { commit, tree } = update(&dir, "job/x", MAIN, &onto).unwrap() else {
@@ -292,7 +292,7 @@ fn an_old_base_is_merged_into_the_job_and_nowhere_else() {
     let moved = land(&root, MAIN, &onto, &commit, Some(&tree), "test").unwrap();
     assert_eq!(moved, Moved::Done { commit });
     assert!(
-        look(&root, Some(&dir), "job/x", MAIN, None)
+        look(&root, Some(&dir), "job/x", MAIN, None, None)
             .unwrap()
             .is_landed
     );
@@ -308,7 +308,7 @@ fn a_conflict_or_a_failing_hook_leaves_the_job_as_it_was() {
     commit_all(&root, "owner");
     let onto = repo.tip(MAIN);
     assert_eq!(
-        look(&root, Some(&dir), "job/x", MAIN, None)
+        look(&root, Some(&dir), "job/x", MAIN, None, None)
             .unwrap()
             .conflicts,
         ["a.txt"]
@@ -684,7 +684,7 @@ fn a_job_that_began_on_work_the_target_does_not_have_is_not_current() {
     land_tip(&repo, MAIN, &first);
     let (_, second) = job_with(&repo, "y", MAIN, &[("y.txt", "y\n")]);
     let seen = |start: &str| {
-        let look = look(&root, None, "job/y", MAIN, Some(start)).unwrap();
+        let look = look(&root, None, "job/y", MAIN, Some(start), None).unwrap();
         (look.is_start_current, look.foreign)
     };
     assert_eq!(seen(&first), (true, 0));
@@ -955,4 +955,108 @@ fn no_order_of_landings_loses_a_commit_or_an_edit() {
             }
         }
     }
+}
+
+// A remote whose main has a teammate's commit on top of what this repository's main has now.
+fn with_remote(repo: &Repo) -> tempfile::TempDir {
+    let remote = tempfile::tempdir().unwrap();
+    run(remote.path(), &["init", "-q", "--bare"]).unwrap();
+    repo.git(&["remote", "add", "origin", &text(remote.path())]);
+    repo.git(&["push", "-q", "-u", "origin", MAIN]);
+    let (_, theirs) = job_with(repo, "theirs", MAIN, &[("theirs.txt", "t\n")]);
+    repo.git(&["push", "-q", "origin", &format!("{theirs}:refs/heads/main")]);
+    remote
+}
+
+fn start_from(repo: &Repo) -> String {
+    crate::git::worktrees::start_point(&repo.root(), MAIN, true, false, true)
+}
+
+fn others_of(repo: &Repo, start: &str) -> LandLook {
+    look(&repo.root(), None, "job/x", MAIN, Some(start), None).unwrap()
+}
+
+#[test]
+fn what_the_remote_had_first_is_not_the_jobs_and_stays_when_it_is_undone() {
+    let repo = Repo::new(&[("a.txt", "1\n")]);
+    let root = repo.root();
+    let _remote = with_remote(&repo);
+    let from = repo.tip(MAIN);
+    let (dir, commit) = job_with(&repo, "x", &start_from(&repo), &[("x.txt", "x\n")]);
+    let theirs = repo.git(&["rev-parse", "origin/main"]);
+    assert_eq!(start(&dir, Some(MAIN), None).unwrap(), Some(theirs.clone()));
+    let seen = others_of(&repo, &theirs);
+    assert_eq!(
+        (seen.ahead, seen.foreign, seen.is_start_current),
+        (2, 0, false)
+    );
+    let others = seen.others.unwrap();
+    assert_eq!(
+        (others.name.as_str(), others.count, &others.tip),
+        ("origin/main", 1, &theirs)
+    );
+    assert!(others.can_forward && !others.is_on_base);
+
+    land(&root, MAIN, &from, &others.tip, None, "test").unwrap();
+    assert_eq!(read(&root, "theirs.txt").as_deref(), Some("t\n"));
+    let seen = others_of(&repo, &theirs);
+    assert!(seen.others.is_none() && seen.is_start_current);
+    land(&root, MAIN, &theirs, &commit, None, "test").unwrap();
+    let undone = undo(&root, MAIN, &theirs, &commit, &[]).unwrap();
+    assert_eq!(undone, Undone::Done);
+    assert_eq!((repo.tip(MAIN), status(&root)), (theirs, String::new()));
+}
+
+#[test]
+fn a_main_with_commits_of_its_own_is_not_moved_to_the_remotes() {
+    let repo = Repo::new(&[("a.txt", "1\n")]);
+    let root = repo.root();
+    let _remote = with_remote(&repo);
+    write(&root, &[("mine.txt", "m\n")]);
+    commit_all(&root, "mine");
+    let mine = repo.tip(MAIN);
+    assert_eq!(start_from(&repo), MAIN);
+    let (dir, _) = job_with(&repo, "x", MAIN, &[("x.txt", "x\n")]);
+    assert_eq!(start(&dir, Some(MAIN), None).unwrap(), Some(mine.clone()));
+    assert!(others_of(&repo, &mine).others.is_none());
+
+    run(&dir, &["merge", "-q", "--no-edit", "origin/main"]).unwrap();
+    let others = others_of(&repo, &mine).others.unwrap();
+    assert_eq!((others.count, others.can_forward), (1, false));
+    run(&root, &["merge", "-q", "--no-edit", "origin/main"]).unwrap();
+    assert!(others_of(&repo, &mine).others.is_none());
+}
+
+#[test]
+fn without_a_remote_that_answers_a_job_starts_from_the_local_main() {
+    let repo = Repo::new(&[("a.txt", "1\n")]);
+    let main = repo.tip(MAIN);
+    let begin = |name: &str| {
+        assert_eq!(start_from(&repo), MAIN);
+        let (dir, _) = job_with(&repo, name, MAIN, &[("x.txt", "x\n")]);
+        assert_eq!(start(&dir, Some(MAIN), None).unwrap(), Some(main.clone()));
+    };
+    begin("x");
+    assert!(others_of(&repo, &main).others.is_none());
+    let remote = with_remote(&repo);
+    drop(remote);
+    begin("y");
+}
+
+#[test]
+fn a_landing_branch_takes_the_commits_of_its_base_first() {
+    let repo = Repo::new(&[("a.txt", "1\n")]);
+    let root = repo.root();
+    start_branch(&root, "landing", MAIN).unwrap();
+    write(&root, &[("mine.txt", "m\n")]);
+    commit_all(&root, "mine");
+    let (_, tip) = job_with(&repo, "x", MAIN, &[("x.txt", "x\n")]);
+    let seen = || look(&root, None, "job/x", "landing", None, Some(MAIN)).unwrap();
+    let others = seen().others.unwrap();
+    assert_eq!((others.name.as_str(), others.count), (MAIN, 1));
+    assert!(others.is_on_base);
+    let away = tempfile::tempdir().unwrap();
+    refresh_branch(&root, &away.path().join("merge"), "landing", MAIN).unwrap();
+    assert!(seen().others.is_none());
+    land_tip(&repo, "landing", &tip);
 }

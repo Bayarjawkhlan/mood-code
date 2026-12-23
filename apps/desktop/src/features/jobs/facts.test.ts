@@ -158,6 +158,7 @@ describe('noticeFor', () => {
     isOpen: false,
     holdsSlot: false,
     subThreads: 0,
+    worksBeside: false,
     ...patch
   })
   const working: JobView = {

@@ -409,11 +409,14 @@ const usesFolderOf = (projectId: string, job: Job) => {
 const makeWorktree = async (jobId: string, thread: Thread, project: Project) => {
   const base = thread.worktree?.base
   // Jobs merged here but not pushed yet are what the next wave builds on. A landing branch is made here, so one of that
-  // name on the remote is another one.
-  const isLanding = store().nights.some((night) => night.projectId === project.id && night.branch === base)
+  // name on the remote is another one. A rule may not bring the remote's commits to the owner's branch, so a job it is
+  // to merge starts without them.
+  const isLocal =
+    (store().landModes[project.id] ?? 'ask') !== 'ask' ||
+    store().nights.some((night) => night.projectId === project.id && night.branch === base)
   const path = await createThreadWorktree(thread, project, {
     isShown: false,
-    remote: isLanding ? 'never' : 'whenAhead'
+    remote: isLocal ? 'never' : 'whenAhead'
   })
   const made = findThread(thread.id)?.worktree
   change(jobId, (current) => ({
@@ -1047,7 +1050,7 @@ const noteWaits = (views: ReadonlyMap<string, JobView>) => {
   let hasNoted = false
   for (const { id, waits } of store().jobs) {
     const view = views.get(id)
-    const isAsking = view?.isOpen === true && view.group === 'needsYou'
+    const isAsking = view?.isOpen === true && view.group === 'needsYou' && !view.worksBeside
     const isNoted = waits.at(-1)?.to === null
     if (isAsking === isNoted) continue
     hasNoted = true

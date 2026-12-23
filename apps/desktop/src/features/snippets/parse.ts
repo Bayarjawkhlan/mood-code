@@ -15,10 +15,14 @@ const CASES: Record<string, CaseChange> = {
 
 const MAX_DEPTH = 20
 
+// Braces that are never closed are read again and again; past this many characters `${` is only text.
+const MAX_WORK = 2_000_000
+
 // VS Code's snippet syntax. What does not read as syntax stays as text, as it does there.
 export const parseSnippet = (source: string): Array<SnippetPart> => {
   let at = 0
   let depth = 0
+  let work = 0
 
   const match = (pattern: RegExp) => {
     pattern.lastIndex = at
@@ -37,6 +41,7 @@ export const parseSnippet = (source: string): Array<SnippetPart> => {
   const readUntil = (ends: string, escapable: string) => {
     let text = ''
     while (at < source.length) {
+      work++
       const char = source[at] ?? ''
       const next = source[at + 1]
       if (char === '\\' && next !== undefined && escapable.includes(next)) {
@@ -95,6 +100,7 @@ export const parseSnippet = (source: string): Array<SnippetPart> => {
   const readTransform = (): Transform | null => {
     let pattern = ''
     while (at < source.length && source[at] !== '/') {
+      work++
       if (source.startsWith('\\/', at)) {
         pattern += '/'
         at += 2
@@ -112,6 +118,7 @@ export const parseSnippet = (source: string): Array<SnippetPart> => {
       text = ''
     }
     while (at < source.length && source[at] !== '/') {
+      work++
       const next = source[at + 1]
       if (source[at] === '\\' && next !== undefined) {
         text += next === 'n' ? '\n' : next === 't' ? '\t' : '$}\\/'.includes(next) ? next : `\\${next}`
@@ -133,19 +140,21 @@ export const parseSnippet = (source: string): Array<SnippetPart> => {
     return flags !== null && take('}') ? { pattern, flags, format } : null
   }
 
-  const readBraced = (): SnippetPart | null => {
+  // More than one part when it was never closed: its own beginning as text, and all there was after it.
+  const readBraced = (start: number): Array<SnippetPart> | null => {
     const number = match(DIGITS)
     const name = number === null ? match(NAME) : null
     if (number === null && name === null) return null
     const part = (inner: Partial<Pick<SnippetPart & { kind: 'stop' }, 'parts' | 'choices' | 'transform'>>) => {
       const { parts = null, choices = null, transform = null } = inner
-      if (name !== null) return { kind: 'variable' as const, name, parts, transform }
-      return { kind: 'stop' as const, number: Number(number), parts, choices, transform }
+      if (name !== null) return [{ kind: 'variable' as const, name, parts, transform }]
+      return [{ kind: 'stop' as const, number: Number(number), parts, choices, transform }]
     }
     if (take('}')) return part({})
     if (take(':')) {
+      const opening = source.slice(start, at)
       const parts = readParts(true)
-      return take('}') ? part({ parts }) : null
+      return take('}') ? part({ parts }) : [{ kind: 'text', text: opening }, ...parts]
     }
     if (number !== null && take('|')) {
       const choices = readChoices()
@@ -158,18 +167,18 @@ export const parseSnippet = (source: string): Array<SnippetPart> => {
     return null
   }
 
-  const readDollar = (): SnippetPart | null => {
+  const readDollar = (): Array<SnippetPart> | null => {
     const start = at
     at++
     const number = match(DIGITS)
-    if (number !== null) return { kind: 'stop', number: Number(number), parts: null, choices: null, transform: null }
+    if (number !== null) return [{ kind: 'stop', number: Number(number), parts: null, choices: null, transform: null }]
     const name = match(NAME)
-    if (name !== null) return { kind: 'variable', name, parts: null, transform: null }
-    if (depth < MAX_DEPTH && take('{')) {
+    if (name !== null) return [{ kind: 'variable', name, parts: null, transform: null }]
+    if (depth < MAX_DEPTH && work < MAX_WORK && take('{')) {
       depth++
-      const part = readBraced()
+      const parts = readBraced(start)
       depth--
-      if (part) return part
+      if (parts) return parts
     }
     at = start
     return null
@@ -183,6 +192,7 @@ export const parseSnippet = (source: string): Array<SnippetPart> => {
       text = ''
     }
     while (at < source.length) {
+      work++
       const char = source[at] ?? ''
       const next = source[at + 1]
       if (char === '\\' && next !== undefined && '$}\\'.includes(next)) {
@@ -191,10 +201,10 @@ export const parseSnippet = (source: string): Array<SnippetPart> => {
         continue
       }
       if (isNested && char === '}') break
-      const part = char === '$' ? readDollar() : null
-      if (part) {
+      const read = char === '$' ? readDollar() : null
+      if (read) {
         endText()
-        parts.push(part)
+        for (const part of read) parts.push(part)
       } else {
         text += char
         at++

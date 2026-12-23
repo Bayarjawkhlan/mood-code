@@ -1,12 +1,9 @@
 export type UserSnippet = {
   id: string
   name: string
-  // What the user types to get it in the list of completions.
   prefixes: Array<string>
-  // The text in VS Code's snippet syntax.
   body: string
   description: string
-  // VS Code's language ids; none means every language.
   languages: Array<string>
 }
 

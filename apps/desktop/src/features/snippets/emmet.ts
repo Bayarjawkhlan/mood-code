@@ -57,6 +57,7 @@ const MAX_SHORT = 4
 
 const MAX_REPEAT = 500
 const MAX_LINE = 2000
+const MAX_BLANK = 500
 
 // Around a field in what Emmet gives back; no text a user types holds them.
 const FIELD = /\uE000([^\uE000\uE001]*)\uE001/
@@ -99,6 +100,8 @@ const knownCss = () => {
   return cssNames
 }
 
+const isTag = (word: string) => HTML_TAGS.has(word)
+
 // Emmet makes something of any word, `foo` becomes `<foo></foo>` or `font: optional`, so a word has to be one it knows.
 const isMeant = (abbreviation: string, expanded: string, { syntax }: EmmetPlace, before: string) => {
   if (syntax === 'css') {
@@ -111,13 +114,27 @@ const isMeant = (abbreviation: string, expanded: string, { syntax }: EmmetPlace,
       return property === undefined || known.has(property)
     })
   }
+  // After words it is far more often more of them: `node.js`, `v1.2`, `p>0.05`.
+  if (!/(?:^|[>(])\s*$/.test(before)) return false
   if (abbreviation === '!') return syntax === 'html'
-  if (!/[.#>*+:[{^()]/.test(abbreviation)) return HTML_TAGS.has(abbreviation) && /(?:^|[>(])\s*$/.test(before)
-  // `e.g.` and `3+4` in running text.
-  return /^[a-z.#[({]/i.test(abbreviation) && !/[.#>*+:^]$/.test(abbreviation)
+  if (isTag(abbreviation)) return true
+  if (!/[.#>*+:[{^()]/.test(abbreviation) || /[.#>*+:^]$/.test(abbreviation)) return false
+  const [root = ''] = /^[\w-]*/.exec(abbreviation) ?? []
+  if (root === '') return /^[.#[({]/.test(abbreviation)
+  // In HTML one capital letter is more often a name (`Mr.Smith`) than a component.
+  const component = syntax === 'jsx' ? /^[A-Z]/ : /^[A-Z][a-z\d]+[A-Z]/
+  return isTag(root) || root.includes('-') || component.test(root)
 }
 
 type Found = { from: number; to: number; abbreviation: string; expanded: string; place: EmmetPlace }
+
+// Enter takes the first of an open list, so only what can hardly be a sentence is offered.
+const isOffered = (state: EditorState, { from, abbreviation, place }: Found) => {
+  if (place.syntax === 'css') return true
+  const before = state.sliceDoc(Math.max(from - MAX_BLANK, 0), from).trimEnd()
+  if (!/(?:^|[>})%])$/.test(before)) return false
+  return /^[.#!]/.test(abbreviation) || isTag(/^\w*/.exec(abbreviation)?.[0] ?? '')
+}
 
 const abbreviationAt = (state: EditorState, pos: number, canBeCode: boolean): Found | null => {
   const line = state.doc.lineAt(pos)
@@ -172,7 +189,7 @@ export const emmetCompletions =
     if (context.aborted) return null
     const { state, pos } = context
     const found = abbreviationAt(state, pos, false)
-    if (!found) return null
+    if (!found || !isOffered(state, found)) return null
     const option: Completion = {
       label: found.abbreviation,
       detail: 'Emmet',

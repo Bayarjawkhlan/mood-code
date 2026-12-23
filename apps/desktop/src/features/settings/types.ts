@@ -189,7 +189,6 @@ export type Settings = {
   editorIndentGuides: boolean
   editorBracketColors: boolean
   editorWhitespace: (typeof EDITOR_WHITESPACE_OPTIONS)[number]['id']
-  // Columns separated by commas.
   editorRulers: string
   editorLinkedTags: boolean
   editorEmmet: boolean

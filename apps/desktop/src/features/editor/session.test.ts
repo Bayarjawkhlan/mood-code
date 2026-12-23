@@ -1,6 +1,7 @@
 import '@/lib/page-stub'
 import { describe, expect, it } from 'vitest'
 import { parseSession } from './session'
+import { useEditor } from './store'
 
 const file = (path: string) => ({ kind: 'file', id: path, path, name: 'x' })
 
@@ -66,6 +67,18 @@ describe('parseSession', () => {
       { tab: { kind: 'file', id: '/c', path: '/c', name: 'c' }, index: Number.MAX_SAFE_INTEGER },
       { tab: { kind: 'file', id: '/d', path: '/d', name: 'd', isPinned: true }, index: 2 }
     ])
+  })
+
+  it('keeps bookmarks of the files used last, and none of deleted ones', () => {
+    const { setBookmarks, dropBookmarks } = useEditor.getState()
+    for (let index = 0; index < 201; index++) setBookmarks(`/p/${index}`, [{ line: 1, text: 'x' }])
+    setBookmarks('/p/1', [{ line: 2, text: 'y' }])
+    setBookmarks('/p/new', [{ line: 1, text: 'x' }])
+    const kept = Object.keys(useEditor.getState().bookmarks)
+    expect(kept).toHaveLength(200)
+    expect(kept.slice(-2)).toEqual(['/p/1', '/p/new'])
+    dropBookmarks((path) => path !== '/p/1')
+    expect(Object.keys(useEditor.getState().bookmarks)).toEqual(['/p/1'])
   })
 
   it('brings back bookmarks', () => {

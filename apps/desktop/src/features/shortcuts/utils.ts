@@ -95,6 +95,8 @@ const FOCUS_SELECTORS: ReadonlyArray<[FocusContext, string]> = [
   ['palette', '[cmdk-root], [data-shortcut-context="palette"]'],
   ['terminal', '[data-terminal-panel]'],
   ['editor', '[data-shortcut-context="editor"]'],
+  // The find bar, a rename and the like stand in the editor, but what is typed there is not the file.
+  ['field', '[data-shortcut-context="editor"] :is(input, textarea)'],
   // A tree row, not the tree: the inline name fields inside it keep their own keys.
   ['files', '[data-shortcut-context="files"] [role="treeitem"]'],
   ['composer', '[data-composer-input]'],

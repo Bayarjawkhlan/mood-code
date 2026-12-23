@@ -94,7 +94,7 @@ import type {
   WorksFor
 } from '@/features/workspace/types'
 import { snoozeThread, titleFromPrompt } from '@/features/workspace/utils'
-import { removalOf } from '@/features/worktrees/removal'
+import { onWorktreeLeft, removalOf } from '@/features/worktrees/removal'
 import { runningSharer } from '@/features/worktrees/targets'
 import type { WorkspaceChoice } from '@/features/worktrees/types'
 import {
@@ -754,6 +754,8 @@ export const closeSession = async (threadId: string) => {
   await ipc.sessionClose(threadId).catch((error: unknown) => console.error('Could not close the session', error))
 }
 
+onWorktreeLeft(closeSession)
+
 const openThread = async (threadId: string) => {
   const thread = findThread(threadId)
   if (!thread) throw new Error(t`The thread no longer exists.`)
@@ -794,7 +796,6 @@ const isPushOff = ({ id, bot, items }: Thread) => {
   return isKeptFromPushing(id, worksForOf(bot, last).by === 'owner')
 }
 
-// Its worktree was removed while the session was open; opening it again moves the agent to the project folder.
 const isOpenOtherwise = (threadId: string) => {
   const thread = findThread(threadId)
   const open = openedIn.get(threadId)

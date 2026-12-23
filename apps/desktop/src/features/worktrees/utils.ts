@@ -15,7 +15,7 @@ import type { GitBranches, IgnoredFiles, WorktreeCleanup, WorktreeCleanupRule, W
 import { CLEANUP_INTERVAL_MS, DAY_MS } from './constants'
 import { startsInWorktree } from './migrate'
 import { worktreeSlug } from './names'
-import { holdTurnsWhile, isBeingRemoved, removalOf } from './removal'
+import { holdTurnsWhile, isBeingRemoved, leftWorktree, removalOf } from './removal'
 import { useWorktreeDialog } from './store'
 import { settledSince, threadsOn, worksIn, worktreeTarget } from './targets'
 import type { UnusedWorktree, WorkspaceChoice } from './types'
@@ -50,7 +50,11 @@ const leaveWorktree = async (threadId: string, projectPath: string, removedWorkt
         : item
     )
   }))
-  await ipc.snapshotsPrune(projectPath, threadId).catch(() => undefined)
+  await Promise.all([
+    // The agent's process still sits in the deleted folder, also when the worktree is made again at the same path.
+    leftWorktree(threadId),
+    ipc.snapshotsPrune(projectPath, threadId).catch(() => undefined)
+  ])
 }
 
 const runSetup = (project: Project, path: string, isShown: boolean) => {

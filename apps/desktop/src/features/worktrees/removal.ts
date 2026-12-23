@@ -27,3 +27,14 @@ export const holdTurnsWhile = async <T>(target: string, remove: () => Promise<T>
     release()
   }
 }
+
+type LeaveListener = (threadId: string) => Promise<void>
+
+let leaveListener: LeaveListener = () => Promise.resolve()
+
+// `threads/utils` ends the agent's session here; importing it would be a cycle.
+export const onWorktreeLeft = (listener: LeaveListener) => {
+  leaveListener = listener
+}
+
+export const leftWorktree = (threadId: string) => leaveListener(threadId)

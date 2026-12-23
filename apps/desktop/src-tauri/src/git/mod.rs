@@ -93,6 +93,8 @@ pub struct GitFile {
 #[serde(rename_all = "camelCase")]
 pub struct GitStatus {
     is_repo: bool,
+    // Set when Git could not tell; `is_repo` false then does not mean there is no repository.
+    problem: Option<String>,
     branch: Option<String>,
     files: Vec<GitFile>,
 }
@@ -290,9 +292,45 @@ async fn optional(root: &str, args: &[&str]) -> Option<String> {
     (!text.is_empty()).then(|| text.to_string())
 }
 
-async fn prefix(root: &str) -> Option<String> {
-    let text = run(root, &["rev-parse", "--show-prefix"]).await.ok()?;
-    Some(text.trim_end_matches('\n').to_string())
+// None only when there is certainly no repository. Callers put an agent into the project folder itself on that answer,
+// so a repository Git could not read has to be an error.
+async fn prefix(root: &str) -> AppResult<Option<String>> {
+    if !tokio::fs::metadata(root)
+        .await
+        .is_ok_and(|folder| folder.is_dir())
+    {
+        return Err(AppError::msg(format!("The folder {root} is not there")));
+    }
+    let mut command = git(root);
+    command
+        .args(["rev-parse", "--show-prefix"])
+        .env("LC_ALL", "C");
+    let result = output(command, None, GIT_TIMEOUT).await?;
+    if result.status.success() {
+        let text = String::from_utf8_lossy(&result.stdout);
+        return Ok(Some(text.trim_end_matches('\n').to_string()));
+    }
+    let says_none = result.status.code() == Some(128)
+        && String::from_utf8_lossy(&result.stderr).contains("not a git repository");
+    if says_none && !has_dot_git(Path::new(root)) {
+        return Ok(None);
+    }
+    Err(failure(&result, "Git could not read this folder"))
+}
+
+// Git calls a damaged repository "not a git repository" too. What cannot be looked at counts as found.
+fn has_dot_git(folder: &Path) -> bool {
+    let real = folder.canonicalize().ok();
+    folder
+        .ancestors()
+        .chain(real.iter().flat_map(|real| real.ancestors()))
+        .any(|dir| match dir.join(".git").symlink_metadata() {
+            Ok(_) => true,
+            Err(error) => !matches!(
+                error.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::NotADirectory
+            ),
+        })
 }
 
 async fn has_head(root: &str) -> bool {
@@ -486,12 +524,16 @@ async fn untracked_stats(root: &str) -> AppResult<Vec<FileStat>> {
 #[tauri::command]
 pub async fn git_status(root: String, probe: State<'_, GitProbe>) -> AppResult<GitStatus> {
     probe.require().await?;
-    let Some(prefix) = prefix(&root).await else {
-        return Ok(GitStatus {
-            is_repo: false,
-            branch: None,
-            files: Vec::new(),
-        });
+    let prefix = match prefix(&root).await {
+        Ok(Some(prefix)) => prefix,
+        none => {
+            return Ok(GitStatus {
+                is_repo: false,
+                problem: none.err().map(|error| error.to_string()),
+                branch: None,
+                files: Vec::new(),
+            });
+        }
     };
     let text = run(
         &root,
@@ -509,6 +551,7 @@ pub async fn git_status(root: String, probe: State<'_, GitProbe>) -> AppResult<G
     let (branch, files) = parse_status(&text, &prefix);
     Ok(GitStatus {
         is_repo: true,
+        problem: None,
         branch,
         files,
     })
@@ -1594,6 +1637,47 @@ pub async fn gh_pr_create(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn init(dir: &Path) {
+        let made = std::process::Command::new("git")
+            .args(["init", "--quiet"])
+            .current_dir(dir)
+            .env_remove("GIT_DIR")
+            .env_remove("GIT_WORK_TREE")
+            .status()
+            .unwrap();
+        assert!(made.success());
+    }
+
+    async fn prefix_in(dir: &Path) -> AppResult<Option<String>> {
+        prefix(&dir.to_string_lossy()).await
+    }
+
+    #[tokio::test]
+    async fn only_a_folder_without_any_repository_counts_as_none() {
+        let dir = tempfile::tempdir().unwrap();
+        assert_eq!(prefix_in(dir.path()).await.unwrap(), None);
+        assert!(prefix_in(&dir.path().join("not-mounted")).await.is_err());
+        init(dir.path());
+        let inside = dir.path().join("app");
+        std::fs::create_dir(&inside).unwrap();
+        assert_eq!(prefix_in(dir.path()).await.unwrap().as_deref(), Some(""));
+        assert_eq!(prefix_in(&inside).await.unwrap().as_deref(), Some("app/"));
+    }
+
+    #[tokio::test]
+    async fn a_damaged_repository_is_an_error_also_from_a_folder_inside() {
+        let dir = tempfile::tempdir().unwrap();
+        init(dir.path());
+        let inside = dir.path().join("app");
+        std::fs::create_dir(&inside).unwrap();
+        std::fs::remove_file(dir.path().join(".git/HEAD")).unwrap();
+        assert!(prefix_in(dir.path()).await.is_err());
+        assert!(prefix_in(&inside).await.is_err());
+        std::fs::remove_dir_all(dir.path().join(".git")).unwrap();
+        std::fs::write(dir.path().join(".git"), "gitdir: /not/there").unwrap();
+        assert!(prefix_in(dir.path()).await.is_err());
+    }
 
     #[test]
     fn pr_text_takes_the_first_line_as_title_and_the_rest_as_body() {

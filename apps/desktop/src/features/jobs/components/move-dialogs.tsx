@@ -13,16 +13,18 @@ import {
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { useWorkspace } from '@/features/workspace/store'
+import { ignoredLabel } from '@/features/worktrees/utils'
 import { focusCard } from '../board-dom'
 import { useJobDialogs } from '../dialogs'
 import type { JobAsk } from '../dialogs'
 import { canStartAnyway } from '../engine'
 import { warningLabel } from '../labels'
+import { readRemains } from '../remains'
+import type { JobRemains } from '../remains'
 import { askForHandIn, goOnJob, reopenJob, stopForReview, takeOffQueue, throwAwayWork } from '../runner'
 import { useJobs } from '../store'
 import type { Job } from '../types'
-import { closeJob, readRemains } from '../utils'
-import type { JobRemains } from '../utils'
+import { closeJob } from '../utils'
 
 type MoveAsk = Exclude<JobAsk, { kind: 'queue' }>
 
@@ -168,6 +170,8 @@ const GiveUpQuestion = ({ job, onClose }: QuestionProps) => {
   const remains = useRemains(job)
   const { title } = job
   const uncommitted = remains?.uncommitted ?? 0
+  const ignored = remains ? ignoredLabel(remains.ignored) : null
+  const sharer = remains?.sharers[0]
 
   const handleKeep = () => {
     onClose()
@@ -176,7 +180,7 @@ const GiveUpQuestion = ({ job, onClose }: QuestionProps) => {
 
   const handleThrowAway = () => {
     onClose()
-    void throwAwayWork(job.id)
+    if (remains) void throwAwayWork(job.id, remains)
   }
 
   return (
@@ -198,8 +202,15 @@ const GiveUpQuestion = ({ job, onClose }: QuestionProps) => {
           ) : (
             <>
               <RemainsLine remains={remains} />
+              {ignored === null ? null : (
+                <p className='text-warn'>
+                  <Trans>{ignored}. Files git ignores are on no branch.</Trans>
+                </p>
+              )}
               <p>
-                {uncommitted === 0 ? (
+                {sharer !== undefined ? (
+                  <Trans>“{sharer}” works in the same worktree, so its files stay.</Trans>
+                ) : uncommitted === 0 ? (
                   <Trans>Throwing the work away deletes the worktree. Commits stay on their branch.</Trans>
                 ) : (
                   <Plural
@@ -216,7 +227,7 @@ const GiveUpQuestion = ({ job, onClose }: QuestionProps) => {
       actions={
         <>
           <Cancel />
-          {remains ? (
+          {remains && sharer === undefined ? (
             <Button variant='destructive' onClick={handleThrowAway}>
               <Trans>Stop and throw away</Trans>
             </Button>

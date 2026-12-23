@@ -18,6 +18,8 @@ export const mainAction = (job: Job, view: JobView): JobAction | null => {
     case 'usageLimit':
     case 'startFailed':
       return start(t`Try again`)
+    case 'accountLimit':
+      return job.phase.kind === 'queued' ? null : start(t`Try again`)
     case 'noHandIn':
     case 'interruptedAgain':
       return start(t`Go on`)

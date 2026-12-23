@@ -69,6 +69,11 @@ export const APPROVAL_WAIT_MS = 10_000
 
 export const MISSED_AFTER_MS = 12 * 60 * 60 * 1000
 
+export const LIMIT_RETRY_MS = 30 * 60 * 1000
+
+// A turn that runs this long is past the first request, which is where a limit shows.
+export const LIMIT_PROBE_MS = 3 * 60 * 1000
+
 // An interrupt takes a moment to reach the agent; past this the turn is not stopping, and the board says so.
 export const STOP_GRACE_MS = 20_000
 

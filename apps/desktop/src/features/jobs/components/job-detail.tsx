@@ -212,11 +212,13 @@ const AttachmentsLine = ({ job: { images, files } }: { job: Job }) => {
 const HandInPart = ({ job }: { job: Job }) => {
   const { t } = useLingui()
 
-  const { handIn } = job
+  const handIn = job.handIn ?? job.lastHandIn
   if (!handIn) return null
   const { summary, followUps } = handIn
+  const { title: jobTitle } = job
+  const followUpOf = { label: t`Follow-up of “${jobTitle}”`, url: null, text: '' }
   return (
-    <Part title={t`Hand-in`}>
+    <Part title={job.handIn ? t`Hand-in` : t`Handed in before the last change`}>
       <IssueMarkdown text={summary} />
       {followUps.length === 0 ? null : (
         <ul aria-label={t`Follow-ups`} className='flex flex-col'>
@@ -229,7 +231,7 @@ const HandInPart = ({ job }: { job: Job }) => {
               <button
                 type='button'
                 aria-label={t`Make a job of ${title}`}
-                onClick={() => addJobs([{ ...emptyDraft(job.projectId ?? undefined), title }])}
+                onClick={() => addJobs([{ ...emptyDraft(job.projectId ?? undefined), title, quote: followUpOf }])}
                 className='shrink-0 rounded-[2px] text-[12px] text-muted-foreground underline focus-ring hover:text-foreground'
               >
                 <Trans>Make a job</Trans>

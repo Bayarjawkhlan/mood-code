@@ -13,7 +13,7 @@ import {
   MAX_JOBS,
   MAX_WAVE
 } from './constants'
-import { wouldLoop } from './engine'
+import { hasHandedIn, wouldLoop } from './engine'
 import type {
   FactoryLimits,
   HandIn,
@@ -178,6 +178,7 @@ const parseJob = (raw: unknown, known: Known, now: number): Job | null => {
     threadId: stringOr(raw.threadId, null),
     work: parseWork(raw.work),
     handIn: parseHandIn(raw.handIn),
+    lastHandIn: parseHandIn(raw.lastHandIn),
     handInAskedAt: numberOr(raw.handInAskedAt, null),
     interruptions: countOr(raw.interruptions, 0),
     facts: parseFacts(raw.facts),
@@ -234,7 +235,8 @@ export const markInterrupted = (
     const wasStarting = job.phase.kind === 'running' && job.threadId === null
     if (!wasStarting && !working.has(job.id)) return job
     // Its hand-in is in; what was cut off was only talk about it.
-    if (job.handIn !== null && thread) return { ...job, phase: { kind: 'handedIn', at: job.handIn.at } }
+    if (job.handIn !== null && thread && hasHandedIn(job, thread))
+      return { ...job, phase: { kind: 'handedIn', at: job.handIn.at } }
     return {
       ...job,
       phase: { kind: 'paused', at: now, why: 'interrupted' },

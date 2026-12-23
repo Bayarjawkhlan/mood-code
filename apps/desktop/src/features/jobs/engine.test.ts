@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aPrompt, link } from '@/features/orchestration/fixtures'
+import { aPrompt, aThread, link } from '@/features/orchestration/fixtures'
 import type { Thread } from '@/features/workspace/types'
 import { APPROVAL_WAIT_MS, MISSED_AFTER_MS, STOP_GRACE_MS } from './constants'
 import { boardOf, canStartAnyway, factoryState, jobTree, nextSteps, nextWave, startWarnings, wouldLoop } from './engine'
@@ -145,8 +145,10 @@ describe('where a job stands', () => {
       isOpen: false,
       holdsSlot: true
     })
-    const dead = ended('a', 'failed', { limit: { ...limit, resumeAt: null } })
-    expect(placeOf(running('a'), [dead])).toEqual(['waiting', 'needsYou', 'usageLimit'])
+    const dead = ended('a', 'failed', { limit: { hitAt: T0 + HOUR - 1, resetsAt: null, resumeAt: null } })
+    expect(placeOf(running('a'), [dead])).toEqual(['waiting', 'planned', 'accountLimit'])
+    const paused = aWorld({ jobs: [running('a')], threads: [dead], isPaused: true })
+    expect(viewIn(paused, 'a').reason?.kind).toBe('usageLimit')
   })
 
   it('keeps a hand-in when only talk about it failed, and drops it when the next change did', () => {
@@ -155,7 +157,9 @@ describe('where a job stands', () => {
     expect(placeOf(job, [ended('a', 'failed', { items })])).toEqual(['done', 'toReview', 'handedIn'])
     const old = running('a', { handIn: aHandIn(T0 + 5) })
     expect(placeOf(old, [ended('a', 'failed', { items })])).toEqual(['waiting', 'needsYou', 'failed'])
-    expect(placeOf(old, [ended('a', 'done', { items })])).toEqual(['done', 'toReview', 'handedIn'])
+    // Asked for something after it handed in: what it handed in then says nothing about now.
+    expect(placeOf(old, [ended('a', 'done', { items })])).toEqual(['implementing', null, 'handingIn'])
+    expect(placeOf(old, [ended('a', 'stopped', { items })])).toEqual(['waiting', 'paused', 'stoppedInThread'])
   })
 
   it('shows a job that is being started, and one that could not be', () => {
@@ -305,6 +309,47 @@ describe('limits', () => {
     expect(warnings.map((warning) => warning.kind)).toEqual(['blocked', 'full'])
     expect(canStartAnyway(warnings)).toBe(true)
     expect(startWarnings(running('a'), world)).toEqual([])
+  })
+})
+
+describe('an account at its usage limit', () => {
+  const MINUTE = HOUR / 60
+  const choice = {
+    instanceId: 'claude:default',
+    model: null,
+    effort: null,
+    fast: false,
+    ultracode: false,
+    access: 'auto' as const
+  }
+  const hit = (hitAt: number, resetsAt: number | null = null) =>
+    ended('a', 'failed', { choice, limit: { hitAt, resetsAt, resumeAt: null } })
+  const jobs = [running('a'), queued('b', 1), queued('c', 1), queued('d', 1, { projectId: P2 })]
+  const readyAt = (now: number, threads: Array<Thread>, patch: Partial<JobsWorld> = {}) =>
+    boardOf(aWorld({ now, jobs, threads, limits: { total: 5, perProject: 5 }, ...patch })).ready
+
+  it('starts nothing more there, then tries with one job', () => {
+    const world = aWorld({ now: T0 + MINUTE, jobs, threads: [hit(T0)] })
+    expect(boardOf(world).ready).toEqual([])
+    expect(viewIn(world, 'b').reason).toEqual({ kind: 'accountLimit', at: T0 + 30 * MINUTE })
+    expect(viewIn(world, 'a')).toMatchObject({ column: 'waiting', group: 'planned', holdsSlot: false })
+    expect(factoryState(world, boardOf(world))).toMatchObject({ kind: 'held', reason: { kind: 'accountLimit' } })
+    expect(readyAt(T0 + 31 * MINUTE, [hit(T0)])).toEqual(['a'])
+    // The same reset time again and again is no reset time.
+    expect(readyAt(T0 + 5 * MINUTE, [hit(T0, T0 - MINUTE)])).toEqual([])
+    expect(readyAt(T0 + 31 * MINUTE, [hit(T0, T0 + HOUR)])).toEqual([])
+  })
+
+  it('lets the others follow once a turn got through, and leaves other accounts alone', () => {
+    const now = T0 + 40 * MINUTE
+    const trying = (since: number) => atWork('a', { choice, turnStartedAt: now - since })
+    const old = aThread('x', { choice, limit: { hitAt: T0, resetsAt: null, resumeAt: null } })
+    expect(readyAt(now, [trying(MINUTE), old])).toEqual([])
+    expect(readyAt(now, [trying(4 * MINUTE), old])).toEqual(['b', 'c', 'd'])
+    const through = aThread('y', { choice, lastTurnStatus: 'done', lastTurnEndedAt: now - 1 })
+    expect(readyAt(now, [trying(MINUTE), old, through])).toEqual(['b', 'c', 'd'])
+    const accountOf = (job: Job) => (job.projectId === P2 ? 'codex:default' : 'claude:default')
+    expect(readyAt(T0 + MINUTE, [hit(T0)], { accountOf })).toEqual(['d'])
   })
 })
 

@@ -53,7 +53,7 @@ import { setThreadArchived, titleFromPrompt } from '@/features/workspace/utils'
 import { worktreeSlug } from '@/features/worktrees/names'
 import { removalOf } from '@/features/worktrees/removal'
 import { settleKeepingWorktree } from '@/features/worktrees/settled'
-import { defaultBase, effectiveWorkspace, newThreadWorktree } from '@/features/worktrees/utils'
+import { defaultBase, effectiveWorkspace, newThreadWorktree, projectBranches } from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
 import type {
   Access,
@@ -1010,7 +1010,7 @@ const handOff = async (caller: Thread, args: Json) => {
 
 const startHandedOff = async (source: Thread, item: ThreadHandoffItem) => {
   const project = useWorkspace.getState().projects.find((candidate) => candidate.id === source.projectId) ?? null
-  const branches = project ? await ipc.gitBranches(project.path).catch(() => null) : null
+  const branches = project ? await projectBranches(project) : null
   const workspace = effectiveWorkspace(null, project, branches)
   const choice = threadChoice(source)
   const thread = newThread({
@@ -1060,6 +1060,8 @@ export const answerHandoff = async (threadId: string, itemId: string, isAgreed: 
     })
     settle({ status: 'sent', sentTo })
     handoffAnswerers.get(itemId)?.({ threadId: sentTo })
+  } catch (error) {
+    toast.error(t`Could not start the new thread`, { description: errorText(error) })
   } finally {
     handingOff.delete(itemId)
   }

@@ -51,7 +51,8 @@ export type FoundIcon = { path: string; dataUrl: string }
 
 // `code` is git's two-column status, index then work tree: 'M ', ' M', 'MM', '??'.
 export type GitFile = { path: string; code: string }
-export type GitStatus = { isRepo: boolean; branch: string | null; files: Array<GitFile> }
+// `problem` is set when Git could not tell; `isRepo` false then does not mean there is no repository.
+export type GitStatus = { isRepo: boolean; problem: string | null; branch: string | null; files: Array<GitFile> }
 // `base` null: the repo has no remote, so the numbers are the uncommitted changes.
 export type GitDiffSummary = { base: string | null; added: number; removed: number; files: number }
 export type GitBranch = {

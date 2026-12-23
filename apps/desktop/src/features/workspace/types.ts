@@ -58,6 +58,8 @@ export type Project = {
   mirror?: boolean
   // False when the project opted out of a worktree per new thread; missing is the default, a worktree.
   worktreeByDefault?: boolean
+  // It had a worktree once, so an answer that it has no Git repository is not believed.
+  hadWorktree?: true
   // Run in a terminal tab after a new worktree is made, e.g. `pnpm install`.
   worktreeSetup?: string
 }

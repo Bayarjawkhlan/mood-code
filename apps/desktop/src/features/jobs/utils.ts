@@ -6,7 +6,6 @@ import { showPage } from '@/features/shell/utils'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { Project, ProjectId, Thread } from '@/features/workspace/types'
 import { localProjects, paletteProjects, settleThread } from '@/features/workspace/utils'
-import { readWorktreeState } from '@/features/worktrees/utils'
 import type { IssueDetail } from '@/lib/ipc'
 import { boardColumns } from './board'
 import type { DropTarget } from './board'
@@ -38,10 +37,24 @@ const undoTo = (before: Job, after: JobPhase, alsoUndo?: () => void) => () => {
     toast(t`The job has moved on since, so it stays where it is.`, { id: MOVE_TOAST })
     return
   }
-  change(before.id, () => before)
+  // Only what the move changed goes back; the job may have been edited since.
+  change(before.id, (job) => ({ ...job, ...movedParts(before) }))
   alsoUndo?.()
   refreshNow()
 }
+
+const movedParts = ({ phase, wave, after, without, startAt, isDue, startError, order, endedAt, timeline }: Job) => ({
+  phase,
+  wave,
+  after,
+  without,
+  startAt,
+  isDue,
+  startError,
+  order,
+  endedAt,
+  timeline
+})
 
 const phaseOf = (jobId: string) => findJob(jobId)?.phase ?? { kind: 'pending' as const, at: 0 }
 
@@ -90,6 +103,7 @@ const jobOf = (draft: JobDraft, order: number, now: number): Job => ({
   threadId: null,
   work: null,
   handIn: null,
+  lastHandIn: null,
   handInAskedAt: null,
   interruptions: 0,
   facts: null,
@@ -172,6 +186,12 @@ export const saveJobEditor = (): Job | null => {
   const isMoved = before.projectId !== draft.projectId
   // Waves count inside a project, so the number means nothing in another one.
   const wave = isMoved && before.wave !== null ? nextWave(draft.projectId, store().jobs, store().views) : before.wave
+  if (isMoved && wouldLoop(store().jobs, { ...before, projectId: draft.projectId, wave })) {
+    toast.error(t`In that project it would wait for itself, so nothing was saved.`, {
+      description: t`A job there waits for this one and is in an earlier wave. Change what it waits for first.`
+    })
+    return null
+  }
   change(jobId, (current) => ({ ...current, ...draft, wave, startError: isMoved ? null : current.startError }))
   openEditor(null)
   refreshNow()
@@ -283,8 +303,14 @@ export const deleteJob = (jobId: string) => {
   tellWithUndo(t`Job deleted`, {
     description: job.threadId === null ? job.title : t`Its thread and its files stay where they are.`,
     undo: () => {
+      const taken = job.threadId === null ? null : jobOfThread(job.threadId)
+      if (taken) return openJobOnBoard(taken.id)
       store().add([job])
-      for (const id of linked) change(id, (other) => ({ ...other, after: [...other.after, jobId] }))
+      for (const id of linked) {
+        const other = findJob(id)
+        const after = [...(other?.after ?? []), jobId]
+        if (other && !wouldLoop(store().jobs, { ...other, after })) change(id, (current) => ({ ...current, after }))
+      }
       refreshNow()
     }
   })
@@ -355,7 +381,7 @@ export const answerHow = (plan: QueuePlan | null) => {
   const { jobId, before } = ask
   const job = findJob(jobId)
   if (plan === null || !job) {
-    if (job?.phase.kind === 'queued') change(jobId, () => before)
+    if (job?.phase.kind === 'queued') change(jobId, (current) => ({ ...current, ...movedParts(before) }))
     setAsk(null)
     refreshNow()
     return
@@ -492,6 +518,10 @@ const run = (job: Job, move: Move, wave?: number) => {
         tellWithUndo(t`Added a copy to Pending`, {
           description: t`The finished job stays in Done.`,
           undo: () => {
+            if (findJob(copy.id)?.phase !== copy.phase) {
+              toast(t`The job has moved on since, so it stays where it is.`, { id: MOVE_TOAST })
+              return
+            }
             store().remove(new Set([copy.id]))
             refreshNow()
           }
@@ -555,16 +585,4 @@ export const dropJob = (jobId: string, target: DropTarget) => {
     refreshNow()
   } else if (view.column === 'waiting') moveInWaiting(job, target)
   else if (view.group === 'toReview' && target.groupKey === 'finished') acceptJob(jobId)
-}
-
-// What a stop would leave behind, read from Git each time it is asked.
-export type JobRemains = { branch: string; uncommitted: number; commits: number | null }
-
-export const readRemains = async (job: Job): Promise<JobRemains | null> => {
-  const { projects, threads } = useWorkspace.getState()
-  const worktree = threads.find((thread) => thread.id === job.threadId)?.worktree
-  const root = projects.find((project) => project.id === job.projectId)?.path ?? null
-  if (!worktree?.path) return null
-  const state = await readWorktreeState(root, worktree.root ?? worktree.path, worktree.base)
-  return state?.exists ? { branch: worktree.branch, uncommitted: state.uncommitted, commits: state.unmerged } : null
 }

@@ -89,6 +89,8 @@ export type Job = {
   threadId: string | null
   work: JobWork | null
   handIn: HandIn | null
+  // The one before the last change; it is only shown.
+  lastHandIn: HandIn | null
   handInAskedAt: number | null
   interruptions: number
   facts: JobFacts | null
@@ -114,6 +116,8 @@ export type JobReason =
   | { kind: 'factoryPaused' }
   | { kind: 'full'; limit: number; scope: 'all' | 'project' }
   | { kind: 'folderBusy'; title: string }
+  // The account is at its usage limit; `at` is null while one job tries whether it still is.
+  | { kind: 'accountLimit'; at: number | null }
   | { kind: 'next' }
   | { kind: 'question'; text: string }
   | { kind: 'approval'; tool: string }

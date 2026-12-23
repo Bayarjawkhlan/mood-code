@@ -1,4 +1,5 @@
 import { create } from 'zustand'
+import { useWorkspace } from '@/features/workspace/store'
 import type { ProjectId, Thread } from '@/features/workspace/types'
 import { isRecord, oneOf, stringOr } from '@/lib/parse'
 import { BOARD_LAYOUTS, DEFAULT_LIMITS, MAX_EVENTS } from './constants'
@@ -86,8 +87,19 @@ export const jobOfThread = (threadId: string) =>
 
 // The app's own tidying (settling old threads, removing worktrees) must not finish a job or take its files away.
 export const isHeldByJob = (threadId: string) => {
-  const job = jobOfThread(threadId)
+  const job = jobOfThread(rootOf(threadId))
   return job !== null && useJobs.getState().views.get(job.id)?.group !== 'finished'
+}
+
+const rootOf = (threadId: string) => {
+  const { threads } = useWorkspace.getState()
+  const seen = new Set<string>()
+  let id = threadId
+  while (!seen.has(id)) {
+    seen.add(id)
+    id = threads.find((thread) => thread.id === id)?.parent?.threadId ?? id
+  }
+  return id
 }
 
 export const PERSISTED_JOB_KEYS = ['jobs', 'isPaused', 'limits', 'layout', 'showsThreads', 'lastProjectId'] as const

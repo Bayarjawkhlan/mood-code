@@ -1,6 +1,7 @@
 import '@/lib/page-stub'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useProviders } from '@/features/models/store'
+import { link } from '@/features/orchestration/fixtures'
 import { watchOrchestration } from '@/features/orchestration/utils'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import { answerQuestion, closeSession, sendPrompt, stopTurn, watchLimitResumes } from '@/features/threads/utils'
@@ -8,11 +9,12 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { Project, ProjectId, Thread } from '@/features/workspace/types'
 import { settleThread } from '@/features/workspace/utils'
 import type * as Ipc from '@/lib/ipc'
-import type { ProviderInstance, SessionEvent, ThreadToolCall, ThreadToolReply } from '@/lib/ipc'
+import type { ProviderInstance, SessionEvent, ThreadToolCall, ThreadToolReply, WorktreeState } from '@/lib/ipc'
 import { hydrate, saveStateNow } from '@/lib/persist'
 import { useJobDialogs } from './dialogs'
 import { jobTree } from './engine'
 import { HOUR, P1, P2, aJob, queued } from './fixtures'
+import { readRemains } from './remains'
 import {
   askForHandIn,
   goOnJob,
@@ -25,7 +27,7 @@ import {
   throwAwayWork,
   watchJobs
 } from './runner'
-import { useJobs } from './store'
+import { isHeldByJob, useJobs } from './store'
 import { startJobTools } from './tools'
 import type { Job } from './types'
 import {
@@ -36,6 +38,8 @@ import {
   goOnWithout,
   makeJobOfThread,
   moveJob,
+  openJobEditor,
+  saveJobEditor,
   startByHand,
   takeJobCommand
 } from './utils'
@@ -58,6 +62,8 @@ const app = vi.hoisted(() => ({
   removed: [] as Array<string>,
   worktrees: 0,
   noGit: new Set<string>(),
+  gitProblem: null as string | null,
+  remains: { exists: true, uncommitted: 0, unmerged: 0, ignored: { count: 0, complete: true } } as WorktreeState,
   worktreeProblem: null as ((branch: string) => string | null) | null,
   doesStop: true,
   saved: null as unknown,
@@ -96,7 +102,12 @@ vi.mock('@/lib/ipc', async (original) => {
       wake: !request.wake ? 'off' : request.parentRunning ? 'afterTurn' : 'now',
       status: request.outcome === 'done' ? 'completed' : 'failed'
     }),
-    gitStatus: (root: string) => ({ isRepo: !app.noGit.has(root), branch: 'main', files: [] }),
+    gitStatus: (root: string) => ({
+      isRepo: app.gitProblem === null && !app.noGit.has(root),
+      problem: app.gitProblem,
+      branch: 'main',
+      files: []
+    }),
     gitBranches: () => ({ current: 'main', defaultBranch: 'main', branches: [] }),
     gitDiffSummary: () => ({ base: 'main', added: 12, removed: 3, files: 2 }),
     worktreeCreate: (_root: string, _project: string, branch: string) => {
@@ -111,6 +122,7 @@ vi.mock('@/lib/ipc', async (original) => {
       path: `/wt/${id}`,
       root: `/wt/${id}`
     }),
+    worktreeState: () => app.remains,
     worktreeRemove: (_root: string, path: string) => {
       app.removed.push(path)
       return { branchDeleted: false }
@@ -197,6 +209,8 @@ const account = { id: 'claude:default', kind: 'claude', enabled: true, displayNa
 
 let stops: Array<() => void> = []
 
+const nothing = { branch: 'x', uncommitted: 0, ignored: { count: 0, complete: true }, commits: 0, sharers: [] }
+
 const settle = (ms = 2_500) => vi.advanceTimersByTimeAsync(ms)
 
 const jobsNow = () => useJobs.getState().jobs
@@ -266,6 +280,8 @@ beforeEach(async () => {
   app.removed.length = 0
   app.worktrees = 0
   app.noGit.clear()
+  app.gitProblem = null
+  app.remains = { exists: true, uncommitted: 0, unmerged: 0, ignored: { count: 0, complete: true } }
   app.worktreeProblem = null
   app.doesStop = true
   app.act = null
@@ -424,6 +440,35 @@ describe('moving a running job', () => {
     expect(must('a').handIn).toBeNull()
   })
 
+  it('keeps the work when there is more than the dialog named, or another thread uses it', async () => {
+    app.remains = { exists: true, uncommitted: 2, unmerged: 0, ignored: { count: 1, complete: true } }
+    await begin([queued('a'), queued('b')])
+    const shown = await readRemains(must('a'))
+    expect(shown).toMatchObject({ uncommitted: 2, ignored: { count: 1 }, sharers: [] })
+    app.remains = { ...app.remains, ignored: { count: 2, complete: true } }
+    if (shown) await throwAwayWork('a', shown)
+    expect(app.removed).toEqual([])
+    expect(placeOf('a')).toEqual(['pending', null, 'keepsWork'])
+    useWorkspace.getState().addThread({ ...threadOfJob('b'), id: 'fork', title: 'A fork', items: [] })
+    const shared = await readRemains(must('b'))
+    expect(shared?.sharers).toEqual(['A fork'])
+    if (shared) await throwAwayWork('b', shared)
+    expect(app.removed).toEqual([])
+  })
+
+  it('holds its sub-threads and their worktrees for as long as it is open', async () => {
+    await begin([queued('a')])
+    const { id } = threadOfJob('a')
+    const idle = { ...threadOfJob('a'), turnStartedAt: null }
+    useWorkspace.getState().addThread({ ...idle, id: 'sub', parent: link({ threadId: id }) })
+    useWorkspace.getState().addThread({ ...idle, id: 'deep', parent: link({ threadId: 'sub' }) })
+    expect(isHeldByJob('deep')).toBe(true)
+    pauseJob('a')
+    await settle()
+    closeJob('a', 'notNeeded')
+    expect(isHeldByJob('deep')).toBe(false)
+  })
+
   it('goes back to Pending with its work, or without it', async () => {
     await begin([queued('a'), queued('b')])
     takeOffQueue('a')
@@ -431,7 +476,7 @@ describe('moving a running job', () => {
     expect(placeOf('a')).toEqual(['pending', null, 'keepsWork'])
     expect(app.removed).toEqual([])
     const path = threadOfJob('b').worktree?.path
-    await throwAwayWork('b')
+    await throwAwayWork('b', nothing)
     await settle()
     expect(placeOf('b')).toEqual(['pending', null, null])
     expect(app.removed).toEqual([path])
@@ -452,9 +497,17 @@ describe('keeping up with the thread', () => {
     await handIn(id)
     endTurn(id)
     await settle()
-    sendPrompt(id, { text: 'Why blue?', images: [] })
+    expect(placeOf('a')).toEqual(['done', 'toReview', 'handedIn'])
+    sendPrompt(id, { text: 'Also add X', images: [] })
     await settle()
     expect(placeOf('a')[0]).toBe('implementing')
+    expect(must('a')).toMatchObject({ handIn: null, lastHandIn: { summary: 'Built it' } })
+    stopTurn(id)
+    await settle()
+    expect(placeOf('a')).toEqual(['waiting', 'paused', 'stoppedInThread'])
+    await goOnJob('a')
+    await settle()
+    await handIn(id)
     endTurn(id)
     await settle()
     expect(placeOf('a')).toEqual(['done', 'toReview', 'handedIn'])
@@ -462,6 +515,22 @@ describe('keeping up with the thread', () => {
     expect(placeOf('a')).toEqual(['done', 'finished', 'finished'])
     settleThread(id, false)
     expect(placeOf('a')).toEqual(['done', 'toReview', 'handedIn'])
+  })
+
+  it('goes on with what was asked after the hand-in when a quit cut it off', async () => {
+    await begin([queued('a')])
+    const { id } = threadOfJob('a')
+    await handIn(id)
+    endTurn(id)
+    await settle()
+    sendPrompt(id, { text: 'Also add X', images: [] })
+    await settle()
+    await saveStateNow()
+    await restart()
+    await settle()
+    expect(placeOf('a')).toEqual(['implementing', null, null])
+    expect(sentTo('a').at(-1)).toContain('Mood Code was closed')
+    expect(must('a').handIn).toBeNull()
   })
 
   it('makes a new worktree when the old one is gone, never the main folder', async () => {
@@ -490,6 +559,22 @@ describe('starting by itself', () => {
     endTurn(threadOfJob('a').id)
     await settle()
     expect(placeOf('b')).toEqual(['implementing', null, null])
+  })
+
+  it('never works in the project folder because Git could not be asked', async () => {
+    await begin([aJob('a')])
+    app.gitProblem = 'fatal: detected dubious ownership'
+    expect(await startJob('a')).toBe(false)
+    expect(placeOf('a')).toEqual(['pending', null, 'startFailed'])
+    expect(must('a').startError).toContain('dubious ownership')
+    app.gitProblem = null
+    expect(await startJob('a')).toBe(true)
+    // The repository is gone, but this project had worktrees, so its folder is still not used.
+    app.noGit.add('/code/p1')
+    await begin([aJob('b'), aJob('c', { work: { base: 'main', branch: 'x', path: null } })])
+    expect(await startJob('b')).toBe(false)
+    expect(must('b').startError).toContain('no Git repository now')
+    expect(useWorkspace.getState().threads).toHaveLength(0)
   })
 
   it('starts at its time and not while the factory is paused', async () => {
@@ -589,6 +674,36 @@ describe('moves on the board', () => {
     expect(jobsNow()[1]).toMatchObject({ title: 'Job a', threadId: null, source: { kind: 'job', jobId: 'a' } })
     undo()
     expect(jobsNow()).toHaveLength(1)
+    moveJob('a', 'pending')
+    await startJob(jobsNow()[1]?.id ?? '')
+    undo()
+    expect(jobsNow()).toHaveLength(2)
+  })
+
+  it('keeps an edit made between a move and its undo', async () => {
+    await begin([aJob('a')])
+    useJobs.getState().setPaused(true)
+    moveJob('a', 'waiting')
+    answerHow({ wave: 1, after: [], startAt: null })
+    openJobEditor('a')
+    useJobs.getState().changeDraft({ title: 'Renamed' })
+    saveJobEditor()
+    undo()
+    expect(must('a')).toMatchObject({ title: 'Renamed', phase: { kind: 'pending' }, wave: null })
+  })
+
+  it('refuses another project where the job would wait for itself', async () => {
+    await begin([])
+    useJobs.getState().setPaused(true)
+    const started = queued('s', 1, { projectId: P2, phase: { kind: 'paused', at: 1, why: 'user' } })
+    useJobs.getState().add([started, queued('x', 1, { projectId: P2, after: ['j'] }), queued('j', 1)])
+    refreshNow()
+    openJobEditor('j')
+    useJobs.getState().changeDraft({ projectId: P2 })
+    expect(saveJobEditor()).toBeNull()
+    expect(must('j').projectId).toBe(P1)
+    expect(useJobs.getState().editor).not.toBeNull()
+    useJobs.getState().openEditor(null)
   })
 
   it('orders by hand inside a wave and moves between waves', async () => {
@@ -656,7 +771,7 @@ describe('moves on the board', () => {
 })
 
 describe('a night', () => {
-  type Script = 'good' | 'fails' | 'failsOnce' | 'asks' | 'forgets' | 'limit' | 'subs' | 'cannotStart'
+  type Script = 'blindLimit' | 'good' | 'fails' | 'failsOnce' | 'asks' | 'forgets' | 'limit' | 'subs' | 'cannotStart'
 
   const scripts: Array<Script> = [
     'good',
@@ -667,7 +782,7 @@ describe('a night', () => {
     'failsOnce',
     'good',
     'limit',
-    'good',
+    'blindLimit',
     'fails'
   ]
 
@@ -700,6 +815,8 @@ describe('a night', () => {
       })
     )
     const turns = new Map<string, number>()
+    let limitOver: number | null = null
+    let limitHits = 0
     const isLive = (threadId: string) => app.working.has(threadId)
     app.worktreeProblem = (branch) => (branch.includes('cannotstart') ? 'no space left' : null)
     app.act = (threadId, text) => {
@@ -716,6 +833,14 @@ describe('a night', () => {
       }
       const finish = () => void handIn(threadId).then(() => endTurn(threadId))
       if (thread.parent) return later(5, () => endTurn(threadId))
+      const isLimited = limitOver !== null && Date.now() < limitOver
+      const hitLimit = () => {
+        limitHits += 1
+        app.sessions.get(threadId)?.({ type: 'limitReached', resetsAt: null })
+        endTurn(threadId, 'failed')
+      }
+      // While the account is at its limit, every new turn on it fails.
+      if (isLimited) return later(1, hitLimit)
       const isAskedForHandIn = text.includes('without handing in')
       switch (thread.title.split(' ')[0] as Script) {
         case 'fails':
@@ -739,6 +864,10 @@ describe('a night', () => {
             app.sessions.get(threadId)?.({ type: 'limitReached', resetsAt: Date.now() + 40 * MINUTE })
             endTurn(threadId, 'failed')
           })
+        case 'blindLimit':
+          if (limitOver !== null) return later(5, finish)
+          limitOver = Date.now() + 100 * MINUTE
+          return later(1, hitLimit)
         case 'subs':
           if (count > 1) return later(4, finish)
           return later(2, () => {
@@ -782,7 +911,7 @@ describe('a night', () => {
     }
 
     let before = 0
-    for (let minute = 0; minute < 12 * 60; minute += 1) {
+    for (let minute = 0; minute < 16 * 60; minute += 1) {
       await settle(MINUTE)
       const { slots, limit } = checkBoard()
       // The user may go over the limit by answering and restarting; what starts by itself never does.
@@ -803,8 +932,10 @@ describe('a night', () => {
     expect(left.map((job) => [job.id, useJobs.getState().views.get(job.id)?.reason])).toEqual([])
     expect(jobsNow()).toHaveLength(30)
     // Every kind of trouble really happened on the way.
-    for (const kind of ['question', 'failed', 'startFailed', 'limit', 'blocked', 'handedIn', 'stopped'])
+    for (const kind of ['question', 'failed', 'startFailed', 'limit', 'accountLimit', 'blocked', 'handedIn', 'stopped'])
       expect(seen).toContain(kind)
+    // 100 minutes without a reset time cost a try every half hour, not a try for each job. Two were starting beside the first.
+    expect(limitHits).toBeLessThanOrEqual(6)
     // One thread and one worktree for each job that could start.
     const main = useWorkspace.getState().threads.filter((thread) => thread.parent === undefined)
     expect(main).toHaveLength(29)

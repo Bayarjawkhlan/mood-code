@@ -35,6 +35,7 @@ export const aJob = (id: string, patch: Partial<Job> = {}): Job => ({
   threadId: null,
   work: null,
   handIn: null,
+  lastHandIn: null,
   handInAskedAt: null,
   interruptions: 0,
   facts: null,
@@ -83,6 +84,7 @@ export const aWorld = (patch: Partial<JobsWorld> = {}): JobsWorld => ({
   isPaused: false,
   limits: { total: 3, perProject: 3 },
   sharedProjects: new Set(),
+  accountOf: () => 'claude:default',
   ...patch
 })
 

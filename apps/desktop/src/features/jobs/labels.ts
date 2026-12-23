@@ -91,6 +91,11 @@ export const reasonLabel = (reason: JobReason, now: number): string => {
       const { title } = reason
       return t`Waits for “${title}”, which works in the same folder`
     }
+    case 'accountLimit': {
+      if (reason.at === null) return t`Waits for the usage limit`
+      const when = whenLabel(reason.at, now)
+      return t`Waits for the usage limit, tries again ${when}`
+    }
     case 'next':
       return t`Starts in a moment`
     case 'question': {
@@ -155,6 +160,8 @@ export const warningLabel = (warning: StartWarning) => {
       const { title } = warning
       return t`“${title}” works in the same folder. Without Git, two jobs there would overwrite each other.`
     }
+    case 'accountLimit':
+      return t`Its account is at the usage limit, so the agent may stop again right away.`
     case 'full':
       return warning.scope === 'all'
         ? plural(warning.limit, {

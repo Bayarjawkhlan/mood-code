@@ -1,7 +1,7 @@
 import { continuesLater } from '@/features/orchestration/views'
 import { SETTLE_DELAY_MS } from '@/features/schedules/constants'
 import type { Thread } from '@/features/workspace/types'
-import { APPROVAL_WAIT_MS, MISSED_AFTER_MS, STOP_GRACE_MS } from './constants'
+import { APPROVAL_WAIT_MS, LIMIT_PROBE_MS, LIMIT_RETRY_MS, MISSED_AFTER_MS, STOP_GRACE_MS } from './constants'
 import type { FactoryLimits, Job, JobGroup, JobReason, JobRequest, JobStage, JobView, StuckWhy } from './types'
 
 // Everything the board shows and everything the factory does next is worked out here from what it is given. Nothing
@@ -20,6 +20,8 @@ export type JobsWorld = {
   limits: FactoryLimits
   // Projects without Git: their jobs share one folder.
   sharedProjects: ReadonlySet<string>
+  // The provider account the job's agent runs on, or would start on.
+  accountOf: (job: Job) => string | null
 }
 
 type ThreadIndex = { byId: Map<string, Thread>; children: Map<string, Array<Thread>> }
@@ -149,9 +151,9 @@ const lastPromptAt = (thread: Thread) => {
   return prompt?.kind === 'user' ? (prompt.sentAt ?? 0) : 0
 }
 
-// A hand-in still counts when only the words after it failed, for example on a usage limit.
-const hasHandedIn = (job: Job, thread: Thread) =>
-  job.handIn !== null && (thread.lastTurnStatus !== 'failed' || job.handIn.at >= lastPromptAt(thread))
+// A hand-in counts until something else is asked for. Words after it that fail or are stopped change nothing.
+export const hasHandedIn = ({ handIn, phase }: Pick<Job, 'handIn' | 'phase'>, thread: Thread) =>
+  handIn !== null && handIn.at >= Math.max(phase.kind === 'running' ? phase.at : 0, lastPromptAt(thread))
 
 type Placed = Pick<JobView, 'column' | 'group' | 'reason'> & Partial<Pick<JobView, 'isOpen' | 'holdsSlot'>>
 
@@ -175,16 +177,15 @@ const implementing = (reason: JobReason | null): Placed => ({
   holdsSlot: true
 })
 
-const placeAfterThread = (job: Job, thread: Thread, state: TreeState): Placed => {
+const placeAfterThread = (job: Job, thread: Thread, state: TreeState, isPaused: boolean): Placed => {
   if (isPutAway(thread)) return finished('settled')
   if (hasHandedIn(job, thread)) return toReview({ kind: 'handedIn' })
   switch (thread.lastTurnStatus) {
     case 'failed':
-      return needsYou(
-        thread.limit
-          ? { kind: 'usageLimit', resetsAt: thread.limit.resetsAt }
-          : { kind: 'failed', text: lastError(thread) }
-      )
+      if (!thread.limit) return needsYou({ kind: 'failed', text: lastError(thread) })
+      return isPaused
+        ? needsYou({ kind: 'usageLimit', resetsAt: thread.limit.resetsAt })
+        : { column: 'waiting', group: 'planned', reason: { kind: 'accountLimit', at: null } }
     case 'stopped':
       return paused({ kind: 'stoppedInThread' })
     case 'done':
@@ -239,7 +240,7 @@ const place = (job: Job, world: JobsWorld, state: TreeState): Placed => {
     case 'queued':
       return { column: 'waiting', group: 'wave', reason: reasonOr(null), ...stop }
     case 'running':
-      return thread ? placeAfterThread(job, thread, state) : needsYou({ kind: 'threadDeleted' })
+      return thread ? placeAfterThread(job, thread, state, world.isPaused) : needsYou({ kind: 'threadDeleted' })
     case 'paused':
       if (isGone) return needsYou({ kind: 'threadDeleted' })
       if (thread && isPutAway(thread) && !isStopping) return finished('settled')
@@ -313,11 +314,51 @@ export const folderKey = (job: Job, world: Pick<JobsWorld, 'threads' | 'sharedPr
   return job.projectId !== null && world.sharedProjects.has(job.projectId) ? job.projectId : null
 }
 
-type Capacity = { total: number; byProject: Map<string, number>; folders: Map<string, string> }
+// An account that stopped at its usage limit gets no new agent until the reset, or for a while when that is not known.
+// Then one turn tries it out, and the rest follow once that one got through.
+type AccountHold = { at: number } | { isFree: boolean }
+
+export const accountOfThread = ({ choice, agent }: Thread) => choice?.instanceId ?? `${agent}:default`
+
+const accountHolds = (world: JobsWorld): ReadonlyMap<string, AccountHold> => {
+  const hits = new Map<string, { hitAt: number; resetsAt: number | null }>()
+  for (const thread of world.threads) {
+    const account = accountOfThread(thread)
+    if (thread.limit && thread.limit.hitAt > (hits.get(account)?.hitAt ?? 0)) hits.set(account, thread.limit)
+  }
+  const holds = new Map<string, AccountHold>()
+  for (const [account, { hitAt, resetsAt }] of hits) {
+    const until = resetsAt !== null && resetsAt > hitAt ? resetsAt : hitAt + LIMIT_RETRY_MS
+    const users = world.threads.filter((thread) => accountOfThread(thread) === account)
+    const gotThrough = users.some(
+      ({ lastTurnStatus, lastTurnEndedAt, lastTurnDurationMs, turnStartedAt }) =>
+        // A turn that began before the hit and still ended well says nothing about a new one.
+        (lastTurnStatus === 'done' && (lastTurnEndedAt ?? 0) - (lastTurnDurationMs ?? 0) > hitAt) ||
+        (turnStartedAt !== null && turnStartedAt > hitAt && world.now - turnStartedAt >= LIMIT_PROBE_MS)
+    )
+    if (gotThrough) continue
+    if (until > world.now) {
+      holds.set(account, { at: until })
+      continue
+    }
+    const isTried =
+      users.some((thread) => thread.turnStartedAt !== null && thread.turnStartedAt > hitAt) ||
+      world.jobs.some((job) => world.launching.has(job.id) && world.accountOf(job) === account)
+    holds.set(account, { isFree: !isTried })
+  }
+  return holds
+}
+
+type Capacity = {
+  total: number
+  byProject: Map<string, number>
+  folders: Map<string, string>
+  holds: Map<string, AccountHold>
+}
 
 // A job that asks something gives its slot away, so the others go on through the night, but it keeps its folder.
 const capacityOf = (world: JobsWorld, views: ReadonlyMap<string, JobView>, exceptId?: string): Capacity => {
-  const capacity: Capacity = { total: 0, byProject: new Map(), folders: new Map() }
+  const capacity: Capacity = { total: 0, byProject: new Map(), folders: new Map(), holds: new Map(accountHolds(world)) }
   for (const job of world.jobs) {
     const view = views.get(job.id)
     if (job.id !== exceptId && (view?.holdsSlot || view?.isOpen)) takeRoom(capacity, job, world, view.holdsSlot)
@@ -334,6 +375,18 @@ const takeRoom = (capacity: Capacity, job: Job, world: JobsWorld, takesSlot: boo
   if (key !== null) capacity.folders.set(key, job.id)
 }
 
+const takeAccount = (capacity: Capacity, job: Job, world: JobsWorld) => {
+  const account = world.accountOf(job)
+  if (account !== null && capacity.holds.has(account)) capacity.holds.set(account, { isFree: false })
+}
+
+const accountReason = (job: Job, world: JobsWorld, { holds }: Capacity): JobReason | null => {
+  const account = world.accountOf(job)
+  const hold = account === null ? undefined : holds.get(account)
+  if (!hold || ('isFree' in hold && hold.isFree)) return null
+  return { kind: 'accountLimit', at: 'at' in hold ? hold.at : null }
+}
+
 const roomFor = (job: Job, world: JobsWorld, capacity: Capacity): JobReason | null => {
   const key = folderKey(job, world)
   const holder = key === null ? undefined : capacity.folders.get(key)
@@ -342,7 +395,8 @@ const roomFor = (job: Job, world: JobsWorld, capacity: Capacity): JobReason | nu
   const { total, perProject } = world.limits
   if (capacity.total >= total) return { kind: 'full', limit: total, scope: 'all' }
   const inProject = job.projectId === null ? 0 : (capacity.byProject.get(job.projectId) ?? 0)
-  return inProject >= perProject ? { kind: 'full', limit: perProject, scope: 'project' } : null
+  if (inProject >= perProject) return { kind: 'full', limit: perProject, scope: 'project' }
+  return accountReason(job, world, capacity)
 }
 
 const byTurn = (a: Job, b: Job) =>
@@ -376,10 +430,18 @@ export const boardOf = (world: JobsWorld): Board => {
   const take = (job: Job) => {
     ready.push(job.id)
     takeRoom(capacity, job, world, true)
+    takeAccount(capacity, job, world)
   }
   // What a quit cut off goes first: it already has a branch and half the work.
   for (const job of world.jobs.toSorted(byTurn)) {
     if (isInterrupted(job, views.get(job.id)) && !world.isPaused && roomFor(job, world, capacity) === null) take(job)
+  }
+  for (const job of world.jobs.toSorted(byTurn)) {
+    const view = views.get(job.id)
+    if (view?.reason?.kind !== 'accountLimit') continue
+    const reason = accountReason(job, world, capacity) ?? roomFor(job, world, capacity)
+    if (reason === null) take(job)
+    views.set(job.id, { ...view, reason: reason ?? { kind: 'next' } })
   }
   // Blockers are judged by the views above, so one start never unblocks another in the same pass.
   const queued = world.jobs.filter((job) => job.phase.kind === 'queued' && views.get(job.id)?.reason === null)
@@ -445,8 +507,14 @@ export const nextSteps = (world: JobsWorld, board: Board = boardOf(world)): Next
     if (state.asksAt !== null) times.push(state.asksAt)
     if (state.isSettling) times.push(state.settledAt)
     if (view.reason?.kind === 'stopping') times.push(phase.at + STOP_GRACE_MS)
+    if (view.reason?.kind === 'accountLimit' && view.reason.at !== null) times.push(view.reason.at)
     if (phase.kind !== 'running' && state.isOpen && view.reason?.kind !== 'stopping') {
       steps.push({ type: 'adopt', jobId: job.id, at: state.turnAt > 0 ? state.turnAt : world.now })
+      continue
+    }
+    // Written to after its hand-in while it never left the running side.
+    if (phase.kind === 'running' && state.thread && job.handIn && !hasHandedIn(job, state.thread)) {
+      steps.push({ type: 'adopt', jobId: job.id, at: Math.max(phase.at, lastPromptAt(state.thread)) })
       continue
     }
     if (phase.kind === 'running' && !state.isOpen && !state.isSettling && state.resumesAt === null) {
@@ -458,14 +526,14 @@ export const nextSteps = (world: JobsWorld, board: Board = boardOf(world)): Next
       if (job.startAt > world.now) times.push(job.startAt)
       else if (!isMissed(job, world.now)) steps.push({ type: 'due', jobId: job.id })
     }
-    if (ready.has(job.id)) steps.push({ type: phase.kind === 'paused' ? 'goOn' : 'start', jobId: job.id })
+    if (ready.has(job.id)) steps.push({ type: phase.kind === 'queued' ? 'start' : 'goOn', jobId: job.id })
   }
   return { steps, wakeAt: times.length === 0 ? null : Math.min(...times) }
 }
 
 export type StartWarning = Extract<
   JobReason,
-  { kind: 'blocked' | 'review' | 'heldBack' | 'full' | 'folderBusy' | 'noProject' }
+  { kind: 'blocked' | 'review' | 'heldBack' | 'full' | 'folderBusy' | 'noProject' | 'accountLimit' }
 >
 
 // What speaks against starting it by hand right now. A paused factory does not: it only starts nothing by itself.
@@ -477,7 +545,8 @@ export const startWarnings = (job: Job, world: JobsWorld, board: Board = boardOf
     if (blockers.length > 0) warnings.push(blockedReason(job, blockers))
   }
   const room = roomFor(job, world, capacityOf(world, board.views, job.id))
-  if (room) warnings.push(room)
+  // Trying again is what the user asks for on the job that hit the limit itself.
+  if (room && !(room.kind === 'accountLimit' && job.phase.kind === 'running')) warnings.push(room)
   return warnings as Array<StartWarning>
 }
 
@@ -533,7 +602,10 @@ export type FactoryState =
 export const factoryState = (world: JobsWorld, board: Board): FactoryState => {
   if (world.isPaused) return { kind: 'paused' }
   const waiting = world.jobs
-    .filter((job) => job.phase.kind === 'queued' && board.views.get(job.id)?.column === 'waiting')
+    .filter((job) => {
+      const view = board.views.get(job.id)
+      return view?.column === 'waiting' && (job.phase.kind === 'queued' || view.reason?.kind === 'accountLimit')
+    })
     .toSorted(byTurn)
   const [starting] = board.ready
   if (starting !== undefined)

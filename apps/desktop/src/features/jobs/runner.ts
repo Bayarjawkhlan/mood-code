@@ -18,15 +18,17 @@ import { newId, useWorkspace } from '@/features/workspace/store'
 import type { Project, Thread, ThreadWorktree } from '@/features/workspace/types'
 import { settleThread } from '@/features/workspace/utils'
 import { worktreeSlug } from '@/features/worktrees/names'
-import { createThreadWorktree, defaultBase, deleteThreadWorktree } from '@/features/worktrees/utils'
+import { createThreadWorktree, defaultBase, deleteThreadWorktree, hasHadWorktree } from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
 import { PULSE_MS, REFRESH_MS } from './constants'
 import { useJobDialogs } from './dialogs'
-import { boardOf, factoryState, jobTree, nextSteps } from './engine'
+import { accountOfThread, boardOf, factoryState, jobTree, nextSteps } from './engine'
 import type { Board, JobStep, JobsWorld } from './engine'
 import { jobFacts } from './facts'
 import { tellAbout } from './notices'
 import { askHandInPrompt, goOnPrompt, handInFromReply, jobPrompt, reopenPrompt, wrapUpPrompt } from './prompts'
+import { isCoveredBy, readRemains } from './remains'
+import type { JobRemains } from './remains'
 import { useJobs, withEvent } from './store'
 import type { Job, JobFacts, JobRequest, JobView } from './types'
 
@@ -84,6 +86,13 @@ const openRequests = (now: number) => {
   return requests
 }
 
+const accountOf = (job: Job) => {
+  const kept = findThread(job.threadId)
+  if (kept) return accountOfThread(kept)
+  const project = useWorkspace.getState().projects.find((candidate) => candidate.id === job.projectId)
+  return project ? usableChoice(job.choice ?? projectThreadChoice(project, Date.now())).instanceId : null
+}
+
 export const worldNow = (): JobsWorld => {
   const now = Date.now()
   const { jobs, isPaused, limits } = store()
@@ -96,6 +105,7 @@ export const worldNow = (): JobsWorld => {
     launching,
     isPaused,
     limits,
+    accountOf,
     sharedProjects: new Set([...isSharedByProject].flatMap(([id, isShared]) => (isShared ? [id] : [])))
   }
 }
@@ -172,7 +182,10 @@ const save = () => saveNow().catch((error: unknown) => console.error('Could not 
 const areAccountsReady = () => useProviders.getState().instances.length > 0
 
 const askGit = async (project: Project) => {
-  const { isRepo } = await ipc.gitStatus(project.path)
+  const { isRepo, problem } = await ipc.gitStatus(project.path)
+  if (problem !== null) throw new Error(t`Git could not read the project folder: ${problem}`)
+  if (!isRepo && (hasHadWorktree(project.id) || store().jobs.some((job) => job.projectId === project.id && job.work)))
+    throw new Error(t`Jobs in this project had worktrees before, but its folder has no Git repository now.`)
   isSharedByProject.set(project.id, !isRepo)
   return isRepo
 }
@@ -322,6 +335,12 @@ const withFiles = (text: string, job: Job) => {
   return `${text}\n\n## Attached files\n\n${lines.join('\n')}`
 }
 
+// What was handed in before the work went on stays to read, but nothing counts it any more.
+const outdated = (job: Job): Pick<Job, 'handIn' | 'lastHandIn'> => ({
+  handIn: null,
+  lastHandIn: job.handIn ?? job.lastHandIn
+})
+
 type Begin = {
   // What the agent is told when its thread already knows the job.
   text: string | null
@@ -345,7 +364,7 @@ const begin = async (jobId: string, { text, event, clearsHandIn }: Begin): Promi
         wave: job.wave ?? (job.startAt === null ? runningWave(job) : null),
         startError: null,
         handInAskedAt: null,
-        handIn: clearsHandIn ? null : job.handIn,
+        ...(clearsHandIn && outdated(job)),
         interruptions: event.kind === 'wentOn' ? job.interruptions : 0,
         startedAt: job.startedAt ?? now,
         endedAt: null
@@ -377,7 +396,13 @@ const begin = async (jobId: string, { text, event, clearsHandIn }: Begin): Promi
     // Nothing is wrong with a job whose folder is taken: it waits for its turn like before.
     const isRefused = error instanceof FolderBusyError
     change(jobId, (job) => {
-      const back = { ...job, startedAt: before.startedAt, handIn: before.handIn, endedAt: before.endedAt }
+      const back = {
+        ...job,
+        startedAt: before.startedAt,
+        handIn: before.handIn,
+        lastHandIn: before.lastHandIn,
+        endedAt: before.endedAt
+      }
       if (isRefused) return { ...back, phase: before.phase, wave: before.wave, timeline: before.timeline }
       const failedAt = Date.now()
       return withEvent(
@@ -529,12 +554,17 @@ const agentsStopped = async (threadId: string) => {
 }
 
 // Deletes the worktree with what is not committed. Commits stay on the branch, and the thread stays, settled.
-export const throwAwayWork = async (jobId: string) => {
+export const throwAwayWork = async (jobId: string, shown: JobRemains) => {
   const { threadId } = findJob(jobId) ?? {}
   takeOffQueue(jobId)
   if (threadId == null) return
   if (!(await agentsStopped(threadId))) {
     toast.error(t`The agent did not stop in time, so its work was kept.`)
+    return
+  }
+  const remains = await readRemains({ threadId, projectId: findJob(jobId)?.projectId ?? null })
+  if (remains && !isCoveredBy(remains, shown)) {
+    toast.error(t`Its worktree holds more than you were shown, so its work was kept.`)
     return
   }
   if (findThread(threadId)?.worktree && !(await deleteThreadWorktree(threadId, true))) return
@@ -543,6 +573,7 @@ export const throwAwayWork = async (jobId: string) => {
     threadId: null,
     work: null,
     handIn: null,
+    lastHandIn: null,
     facts: null,
     startedAt: null,
     interruptions: 0
@@ -608,6 +639,7 @@ const take = (step: JobStep) => {
           {
             ...current,
             phase: { kind: 'running', at: step.at },
+            ...(current.handIn && current.handIn.at < step.at && outdated(current)),
             startError: null,
             handInAskedAt: null,
             startedAt: current.startedAt ?? step.at,

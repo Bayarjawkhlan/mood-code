@@ -17,17 +17,22 @@ import {
   wrapCompartment,
   wrapExtension
 } from '../extensions'
+import { useStatus } from '../status'
 import { useEditor } from '../store'
 import { EditorContextMenu } from './editor-context-menu'
 import { EditorStatusBar } from './editor-status-bar'
 import { EncodingItems } from './encoding-items'
+import { LargeFileNotice } from './large-file-notice'
 
 type CodeEditorProps = { groupId: string; path: string }
+
+const isLarge = (path: string) => useStatus.getState().large[path] !== undefined
 
 export const CodeEditor = ({ groupId, path }: CodeEditorProps) => {
   const fontSize = useSettings((state) => state.editorFontSize)
   const wordWrap = useSettings((state) => state.editorWordWrap)
   const encoding = useEditor((state) => state.encodings[path])
+  const large = useStatus((state) => state.large[path])
   const languageName = useEditor((state) => state.languages[path])
 
   const hostRef = useRef<HTMLDivElement>(null)
@@ -64,8 +69,8 @@ export const CodeEditor = ({ groupId, path }: CodeEditorProps) => {
         view.dispatch({
           effects: [
             fontCompartment.reconfigure(fontTheme(fontSize)),
-            wrapCompartment.reconfigure(wrapExtension(wordWrap)),
-            ...(languageRef.current?.path === path
+            wrapCompartment.reconfigure(wrapExtension(wordWrap && !isLarge(path))),
+            ...(languageRef.current?.path === path && !isLarge(path)
               ? [languageCompartment.reconfigure(languageRef.current.language)]
               : [])
           ]
@@ -91,7 +96,8 @@ export const CodeEditor = ({ groupId, path }: CodeEditorProps) => {
       const view = viewRef.current
       if (cancelled || !view) return
       languageRef.current = { path, language: language ?? [] }
-      if (shownPathRef.current === path) view.dispatch({ effects: languageCompartment.reconfigure(language ?? []) })
+      if (shownPathRef.current === path && !isLarge(path))
+        view.dispatch({ effects: languageCompartment.reconfigure(language ?? []) })
     }
     show().catch((reason: unknown) => console.error('Could not load the language', reason))
     return () => {
@@ -101,7 +107,7 @@ export const CodeEditor = ({ groupId, path }: CodeEditorProps) => {
 
   return (
     <>
-      <LanguageServerNotice path={path} />
+      {large ? <LargeFileNotice cutFrom={large.cutFrom} /> : <LanguageServerNotice path={path} />}
       <div className='relative min-h-0 flex-1 select-text'>
         <EditorContextMenu viewRef={viewRef}>
           <div ref={hostRef} className='absolute inset-0' />

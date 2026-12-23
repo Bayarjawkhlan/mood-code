@@ -465,7 +465,7 @@ msgstr "{count, plural, one {# commit not pushed} other {# commits not pushed}}"
 msgid "{count, plural, one {# completed} other {# completed}}"
 msgstr "{count, plural, one {# completed} other {# completed}}"
 
-#: src/features/editor/components/editor-status-bar.tsx:92
+#: src/features/editor/components/editor-status-bar.tsx:98
 msgid "{count, plural, one {# cursor} other {# cursors}}"
 msgstr "{count, plural, one {# cursor} other {# cursors}}"
 
@@ -1280,7 +1280,7 @@ msgstr "{needsYou, plural, one {# needs you} other {# need you}}"
 msgid "{noteCount, plural, one {# note} other {# notes}}"
 msgstr "{noteCount, plural, one {# note} other {# notes}}"
 
-#: src/features/editor/components/editor-status-bar.tsx:210
+#: src/features/editor/components/editor-status-bar.tsx:217
 msgid "{other}, read-only"
 msgstr "{other}, read-only"
 
@@ -1320,7 +1320,7 @@ msgstr "{path} (open diff)"
 msgid "{path} is missing from the extension"
 msgstr "{path} is missing from the extension"
 
-#: src/features/editor/components/editor-status-bar.tsx:88
+#: src/features/editor/components/editor-status-bar.tsx:94
 msgid "{place}. Go to line"
 msgstr "{place}. Go to line"
 
@@ -1417,7 +1417,7 @@ msgstr "{seconds}s"
 msgid "{section} settings restored to defaults"
 msgstr "{section} settings restored to defaults"
 
-#: src/features/editor/components/editor-status-bar.tsx:93
+#: src/features/editor/components/editor-status-bar.tsx:99
 msgid "{selected} selected"
 msgstr "{selected} selected"
 
@@ -2707,7 +2707,7 @@ msgstr "About 100 languages, most accurate, needs a fast computer."
 msgid "About me"
 msgstr "About me"
 
-#: src/features/editor/components/editor-status-bar.tsx:316
+#: src/features/editor/components/editor-status-bar.tsx:330
 msgid "About this file"
 msgstr "About this file"
 
@@ -3913,7 +3913,7 @@ msgid "Auto-settle inactive threads"
 msgstr "Auto-settle inactive threads"
 
 #: src/features/agent-hub/components/skills-section.tsx:103
-#: src/features/editor/components/editor-status-bar.tsx:145
+#: src/features/editor/components/editor-status-bar.tsx:151
 msgid "Automatic"
 msgstr "Automatic"
 
@@ -4075,7 +4075,7 @@ msgstr "Before your prompt is sent"
 msgid "behind a symlink here, not written"
 msgstr "behind a symlink here, not written"
 
-#: src/features/files/text.ts:13
+#: src/features/files/text.ts:14
 msgid "Binary file: not shown in the editor"
 msgstr "Binary file: not shown in the editor"
 
@@ -5609,7 +5609,7 @@ msgstr "Control"
 msgid "Conventional commits, e.g. feat(ui): …"
 msgstr "Conventional commits, e.g. feat(ui): …"
 
-#: src/features/editor/components/editor-status-bar.tsx:157
+#: src/features/editor/components/editor-status-bar.tsx:163
 msgid "Convert the lines of this file"
 msgstr "Convert the lines of this file"
 
@@ -6351,8 +6351,8 @@ msgstr "Could not save the trigger"
 msgid "Could not save who can ask"
 msgstr "Could not save who can ask"
 
-#: src/features/editor/buffers.ts:502
-#: src/features/editor/buffers.ts:587
+#: src/features/editor/buffers.ts:516
+#: src/features/editor/buffers.ts:601
 msgid "Could not save: {reason}"
 msgstr "Could not save: {reason}"
 
@@ -6607,7 +6607,7 @@ msgstr "Creating a code…"
 msgid "Creating branch…"
 msgstr "Creating branch…"
 
-#: src/features/editor/components/editor-status-bar.tsx:188
+#: src/features/editor/components/editor-status-bar.tsx:194
 msgid "CRLF, as on Windows"
 msgstr "CRLF, as on Windows"
 
@@ -7647,7 +7647,7 @@ msgstr "Empty uses the CLI’s default."
 msgid "emulator found on the PATH"
 msgstr "emulator found on the PATH"
 
-#: src/features/editor/components/editor-status-bar.tsx:217
+#: src/features/editor/components/editor-status-bar.tsx:224
 msgid "Encoding: {current}"
 msgstr "Encoding: {current}"
 
@@ -8065,7 +8065,7 @@ msgstr "File"
 msgid "File and folder icons in the file tree, tabs, quick open and file chips. Install more on the Plugins page."
 msgstr "File and folder icons in the file tree, tabs, quick open and file chips. Install more on the Plugins page."
 
-#: src/features/files/text.ts:10
+#: src/features/files/text.ts:11
 msgid "File is too large to open ({size} bytes)"
 msgstr "File is too large to open ({size} bytes)"
 
@@ -8520,7 +8520,7 @@ msgstr "from"
 msgid "From"
 msgstr "From"
 
-#: src/features/editor/components/editor-status-bar.tsx:126
+#: src/features/editor/components/editor-status-bar.tsx:132
 msgid "From .editorconfig: {current}"
 msgstr "From .editorconfig: {current}"
 
@@ -8587,11 +8587,11 @@ msgstr "From plugins"
 msgid "From ssh config"
 msgstr "From ssh config"
 
-#: src/features/editor/components/editor-status-bar.tsx:286
+#: src/features/editor/components/editor-status-bar.tsx:300
 msgid "From the file name"
 msgstr "From the file name"
 
-#: src/features/editor/components/editor-status-bar.tsx:127
+#: src/features/editor/components/editor-status-bar.tsx:133
 msgid "From the file: {current}"
 msgstr "From the file: {current}"
 
@@ -8607,7 +8607,7 @@ msgstr "From the plugin {source}"
 msgid "From your plugins"
 msgstr "From your plugins"
 
-#: src/features/editor/components/editor-status-bar.tsx:128
+#: src/features/editor/components/editor-status-bar.tsx:134
 msgid "From your settings: {current}"
 msgstr "From your settings: {current}"
 
@@ -8856,7 +8856,7 @@ msgstr "Go to File…"
 msgid "Go to Inbox"
 msgstr "Go to Inbox"
 
-#: src/features/editor/components/editor-status-bar.tsx:101
+#: src/features/editor/components/editor-status-bar.tsx:107
 #: src/features/editor/utils.ts:342
 msgid "Go to line"
 msgstr "Go to line"
@@ -9762,7 +9762,7 @@ msgstr "Inbox"
 msgid "Incident scribe"
 msgstr "Incident scribe"
 
-#: src/features/editor/components/editor-status-bar.tsx:140
+#: src/features/editor/components/editor-status-bar.tsx:146
 msgid "Indent with"
 msgstr "Indent with"
 
@@ -9770,7 +9770,7 @@ msgstr "Indent with"
 msgid "Indentation"
 msgstr "Indentation"
 
-#: src/features/editor/components/editor-status-bar.tsx:134
+#: src/features/editor/components/editor-status-bar.tsx:140
 msgid "Indentation: {current}"
 msgstr "Indentation: {current}"
 
@@ -10382,7 +10382,7 @@ msgid "Keep local main up to date"
 msgstr "Keep local main up to date"
 
 #: src/features/agent-hub/components/hub-editor.tsx:153
-#: src/features/editor/buffers.ts:596
+#: src/features/editor/buffers.ts:610
 #: src/features/editor/components/disk-change-bar.tsx:94
 msgid "Keep mine"
 msgstr "Keep mine"
@@ -10519,7 +10519,7 @@ msgstr "Language servers"
 msgid "Language servers, formatters and icon themes"
 msgstr "Language servers, formatters and icon themes"
 
-#: src/features/editor/components/editor-status-bar.tsx:275
+#: src/features/editor/components/editor-status-bar.tsx:287
 msgid "Language: {current}"
 msgstr "Language: {current}"
 
@@ -10631,7 +10631,7 @@ msgstr "Let programs copy to the clipboard"
 msgid "Lets the phone app reach this computer over the network."
 msgstr "Lets the phone app reach this computer over the network."
 
-#: src/features/editor/components/editor-status-bar.tsx:185
+#: src/features/editor/components/editor-status-bar.tsx:191
 msgid "LF, as on macOS and Linux"
 msgstr "LF, as on macOS and Linux"
 
@@ -10653,7 +10653,7 @@ msgstr "Limits"
 msgid "Limits the providers report for each account. The tick marks how much of the window has passed."
 msgstr "Limits the providers report for each account. The tick marks how much of the window has passed."
 
-#: src/features/editor/components/editor-status-bar.tsx:84
+#: src/features/editor/components/editor-status-bar.tsx:90
 msgid "Line {line}, column {column}"
 msgstr "Line {line}, column {column}"
 
@@ -10661,11 +10661,11 @@ msgstr "Line {line}, column {column}"
 msgid "Line {lines}"
 msgstr "Line {lines}"
 
-#: src/features/editor/components/editor-status-bar.tsx:181
+#: src/features/editor/components/editor-status-bar.tsx:187
 msgid "Line endings"
 msgstr "Line endings"
 
-#: src/features/editor/components/editor-status-bar.tsx:175
+#: src/features/editor/components/editor-status-bar.tsx:181
 msgid "Line endings: {current}"
 msgstr "Line endings: {current}"
 
@@ -10677,7 +10677,7 @@ msgstr "Line numbers"
 msgid "Line thickness"
 msgstr "Line thickness"
 
-#: src/features/editor/components/editor-status-bar.tsx:102
+#: src/features/editor/components/editor-status-bar.tsx:108
 msgid "Line, or line:column"
 msgstr "Line, or line:column"
 
@@ -10789,7 +10789,7 @@ msgstr "Lists what went out, points at the risky parts, and explains a failed de
 msgid "Live page"
 msgstr "Live page"
 
-#: src/features/editor/components/editor-status-bar.tsx:89
+#: src/features/editor/components/editor-status-bar.tsx:95
 msgid "Ln {line}, Col {column}"
 msgstr "Ln {line}, Col {column}"
 
@@ -11339,11 +11339,11 @@ msgstr "Missing notes"
 msgid "mix format, the Expert language server, and Credo on save when the project uses it."
 msgstr "mix format, the Expert language server, and Credo on save when the project uses it."
 
-#: src/features/editor/components/editor-status-bar.tsx:169
+#: src/features/editor/components/editor-status-bar.tsx:175
 msgid "Mixed"
 msgstr "Mixed"
 
-#: src/features/editor/components/editor-status-bar.tsx:192
+#: src/features/editor/components/editor-status-bar.tsx:198
 msgid "Mixed, each line as it is"
 msgstr "Mixed, each line as it is"
 
@@ -12361,7 +12361,7 @@ msgstr "No label matches."
 msgid "No labels"
 msgstr "No labels"
 
-#: src/features/editor/components/editor-status-bar.tsx:282
+#: src/features/editor/components/editor-status-bar.tsx:296
 msgid "No language found."
 msgstr "No language found."
 
@@ -12781,7 +12781,7 @@ msgstr "None. Variables are set for every run of this instance; secret ones are 
 msgid "Normal"
 msgstr "Normal"
 
-#: src/features/files/text.ts:17
+#: src/features/files/text.ts:18
 msgid "Not a regular file: not shown in the editor"
 msgstr "Not a regular file: not shown in the editor"
 
@@ -12801,7 +12801,7 @@ msgstr "Not answered yet"
 msgid "Not asked yet"
 msgstr "Not asked yet"
 
-#: src/features/editor/components/editor-status-bar.tsx:250
+#: src/features/editor/components/editor-status-bar.tsx:261
 msgid "Not available for files on another computer."
 msgstr "Not available for files on another computer."
 
@@ -13194,6 +13194,10 @@ msgstr "on GitHub ({event})"
 #: src/features/schedules/components/where-fields.tsx:101
 msgid "On its own branch, such as <0>{branch}</0>. One without changes is removed when the run ends. Needs a Git repository."
 msgstr "On its own branch, such as <0>{branch}</0>. One without changes is removed when the run ends. Needs a Git repository."
+
+#: src/features/settings/constants.ts:172
+msgid "On leaving"
+msgstr "On leaving"
 
 #: src/features/schedules/templates.ts:317
 msgid "On the first of the month, find where the code is getting harder to change."
@@ -14229,8 +14233,8 @@ msgstr "Plain Markdown. Every new chat and worker starts from these."
 #: src/features/composer/components/language-picker.tsx:62
 #: src/features/composer/components/language-picker.tsx:68
 #: src/features/composer/utils.ts:566
-#: src/features/editor/components/editor-status-bar.tsx:267
-#: src/features/editor/components/editor-status-bar.tsx:290
+#: src/features/editor/components/editor-status-bar.tsx:279
+#: src/features/editor/components/editor-status-bar.tsx:304
 msgid "Plain text"
 msgstr "Plain text"
 
@@ -15375,8 +15379,8 @@ msgstr "Rendering"
 msgid "Reopen"
 msgstr "Reopen"
 
-#: src/features/editor/components/code-editor.tsx:116
-#: src/features/editor/components/editor-status-bar.tsx:241
+#: src/features/editor/components/code-editor.tsx:121
+#: src/features/editor/components/editor-status-bar.tsx:252
 msgid "Reopen as…"
 msgstr "Reopen as…"
 
@@ -15392,7 +15396,7 @@ msgstr "Reopen Closed Tab"
 msgid "Reopen pull request"
 msgstr "Reopen pull request"
 
-#: src/features/editor/components/editor-status-bar.tsx:235
+#: src/features/editor/components/editor-status-bar.tsx:245
 msgid "Reopen with its own encoding"
 msgstr "Reopen with its own encoding"
 
@@ -16142,7 +16146,7 @@ msgstr "Save All"
 msgid "Save anyway"
 msgstr "Save anyway"
 
-#: src/features/editor/components/editor-status-bar.tsx:223
+#: src/features/editor/components/editor-status-bar.tsx:230
 msgid "Save as"
 msgstr "Save as"
 
@@ -16175,7 +16179,7 @@ msgstr "Save the commands you run often in {name}, like <0>pnpm dev</0> or <1>ca
 msgid "Save theme"
 msgstr "Save theme"
 
-#: src/features/editor/components/editor-status-bar.tsx:252
+#: src/features/editor/components/editor-status-bar.tsx:263
 msgid "Save this file first."
 msgstr "Save this file first."
 
@@ -16443,7 +16447,7 @@ msgid "Search keyboard shortcuts"
 msgstr "Search keyboard shortcuts"
 
 #: src/features/composer/components/language-picker.tsx:54
-#: src/features/editor/components/editor-status-bar.tsx:279
+#: src/features/editor/components/editor-status-bar.tsx:293
 msgid "Search languages"
 msgstr "Search languages"
 
@@ -17503,7 +17507,7 @@ msgctxt "key"
 msgid "Space"
 msgstr "Space"
 
-#: src/features/editor/components/editor-status-bar.tsx:123
+#: src/features/editor/components/editor-status-bar.tsx:129
 msgid "Spaces: {size}"
 msgstr "Spaces: {size}"
 
@@ -18147,7 +18151,7 @@ msgstr "Tabs, 4 wide"
 msgid "Tabs, 8 wide"
 msgstr "Tabs, 8 wide"
 
-#: src/features/editor/components/editor-status-bar.tsx:123
+#: src/features/editor/components/editor-status-bar.tsx:129
 msgid "Tabs: {size}"
 msgstr "Tabs: {size}"
 
@@ -18175,7 +18179,7 @@ msgstr "Tailscale only accepts phones on your tailnet and ignores the local netw
 msgid "Take spaces and tabs off the end of each line when you save. Markdown files keep them, and an .editorconfig comes first."
 msgstr "Take spaces and tabs off the end of each line when you save. Markdown files keep them, and an .editorconfig comes first."
 
-#: src/features/editor/buffers.ts:596
+#: src/features/editor/buffers.ts:610
 #: src/features/editor/components/disk-change-bar.tsx:91
 msgid "Take theirs"
 msgstr "Take theirs"
@@ -19272,19 +19276,27 @@ msgstr "This evening"
 msgid "This file changed on disk while you were editing it."
 msgstr "This file changed on disk while you were editing it."
 
+#: src/features/editor/components/large-file-notice.tsx:20
+msgid "This file has {size} MB. Only its first part is here, for reading."
+msgstr "This file has {size} MB. Only its first part is here, for reading."
+
+#: src/features/editor/components/large-file-notice.tsx:18
+msgid "This file is large, so it opens without colours, language help and wrapping."
+msgstr "This file is large, so it opens without colours, language help and wrapping."
+
 #: src/features/git/components/changes-list.tsx:96
 msgid "This file is new, so discarding deletes it. This cannot be undone."
 msgstr "This file is new, so discarding deletes it. This cannot be undone."
 
-#: src/features/files/text.ts:15
+#: src/features/files/text.ts:16
 msgid "This file is not UTF-8 or UTF-16 text"
 msgstr "This file is not UTF-8 or UTF-16 text"
 
-#: src/features/editor/buffers.ts:495
+#: src/features/editor/buffers.ts:509
 msgid "This file is open for reading only."
 msgstr "This file is open for reading only."
 
-#: src/features/files/text.ts:19
+#: src/features/files/text.ts:20
 msgid "This file no longer exists"
 msgstr "This file no longer exists"
 
@@ -20840,10 +20852,6 @@ msgstr "When to use it"
 #: src/features/bots/components/create-bot-dialog.tsx:339
 msgid "When you ask in chat."
 msgstr "When you ask in chat."
-
-#: src/features/settings/constants.ts:172
-msgid "When you leave the file"
-msgstr "When you leave the file"
 
 #: src/features/schedules/summary.ts:61
 msgid "when you start it"

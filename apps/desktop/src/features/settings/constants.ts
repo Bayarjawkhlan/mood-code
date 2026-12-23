@@ -169,7 +169,7 @@ export const EDITOR_INDENT_OPTIONS = [
 export const AUTO_SAVE_OPTIONS = [
   { id: 'off', label: msg`Off` },
   { id: 'delay', label: msg`After a moment` },
-  { id: 'focus', label: msg`When you leave the file` }
+  { id: 'focus', label: msg`On leaving` }
 ] as const
 
 export const SEND_WITH_OPTIONS = [

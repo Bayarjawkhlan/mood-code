@@ -6,6 +6,10 @@ export const MAX_CLOSED_TABS = 20
 export const MAX_EDITOR_GROUPS = 2
 
 // The choice that turns a language off; every other choice is a language's name.
+// Past these the editor gives up colours, language help and wrapping, so typing and scrolling stay quick.
+export const LARGE_TEXT = 2 * 1024 * 1024
+export const LONG_LINE = 20_000
+
 export const PLAIN_TEXT = 'plain'
 
 export const ENCODINGS = [

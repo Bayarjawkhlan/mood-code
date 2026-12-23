@@ -137,16 +137,15 @@ fn read_bytes(path: &Path, limit: u64) -> Result<Vec<u8>, Unreadable> {
     Ok(std::fs::read(path)?)
 }
 
-// For reading only: nothing here can write these encodings back. A character that does not fit shows as a mark.
-pub fn read_text_as(path: &Path, limit: u64, encoding: &str) -> Result<TextFile, Unreadable> {
-    let bytes = read_bytes(path, limit)?;
+// For reading only: nothing here can write these encodings back. A character that does not fit shows as a replacement.
+fn text_as(bytes: &[u8], encoding: &str) -> Result<TextFile, Unreadable> {
     let text = if encoding.eq_ignore_ascii_case("iso-8859-1") {
         // The web's tables take Latin-1 for Windows-1252, which differs in 0x80 to 0x9F.
         bytes.iter().map(|byte| char::from(*byte)).collect()
     } else {
         encoding_rs::Encoding::for_label(encoding.as_bytes())
             .ok_or(Unreadable::UnknownEncoding)?
-            .decode_with_bom_removal(&bytes)
+            .decode_with_bom_removal(bytes)
             .0
             .into_owned()
     };
@@ -157,8 +156,45 @@ pub fn read_text_as(path: &Path, limit: u64, encoding: &str) -> Result<TextFile,
             encoding: Encoding::Utf8,
             line_ending,
         },
-        version: version_of(&bytes),
+        version: version_of(bytes),
     })
+}
+
+pub fn read_text_as(path: &Path, limit: u64, encoding: &str) -> Result<TextFile, Unreadable> {
+    text_as(&read_bytes(path, limit)?, encoding)
+}
+
+fn cut_to_whole_lines(bytes: &mut Vec<u8>, encoding: Option<&str>) {
+    let is_utf16 = bytes.starts_with(UTF16_LE_BOM)
+        || bytes.starts_with(UTF16_BE_BOM)
+        || encoding.is_some_and(|name| name.to_ascii_lowercase().starts_with("utf-16"));
+    if is_utf16 {
+        bytes.truncate(bytes.len() & !1);
+        let is_break = |pair: &[u8; 2]| matches!(pair, [b'\n', 0] | [0, b'\n']);
+        if let Some(last) = bytes.as_chunks().0.iter().rposition(is_break) {
+            bytes.truncate(last * 2 + 2);
+        }
+    } else if let Some(last) = bytes.iter().rposition(|byte| *byte == b'\n') {
+        bytes.truncate(last + 1);
+    } else if let Err(error) = std::str::from_utf8(bytes)
+        && error.error_len().is_none()
+    {
+        bytes.truncate(error.valid_up_to());
+    }
+}
+
+pub fn read_start(
+    path: &Path,
+    length: u64,
+    encoding: Option<&str>,
+) -> Result<TextFile, Unreadable> {
+    let mut bytes = Vec::new();
+    File::open(path)?.take(length).read_to_end(&mut bytes)?;
+    cut_to_whole_lines(&mut bytes, encoding);
+    match encoding {
+        Some(encoding) => text_as(&bytes, encoding),
+        None => TextFile::from_bytes(&bytes),
+    }
 }
 
 // In a mixed file the lines that did not change keep the ending they have on disk, found with a line diff against the
@@ -746,6 +782,25 @@ mod tests {
             read_text(&dir.0.join("gone"), 10),
             Err(Unreadable::Io(error)) if error.kind() == ErrorKind::NotFound
         ));
+    }
+
+    #[test]
+    fn the_start_of_a_large_file_ends_with_a_whole_line() {
+        let dir = TempDir::new("start");
+        let start = |bytes: &[u8], length: u64, encoding: Option<&str>| {
+            read_start(&dir.file("file", bytes), length, encoding).map(|file| file.text)
+        };
+        assert_eq!(
+            start(b"one\r\ntwo\r\nthree", 11, None).unwrap(),
+            "one\ntwo\n"
+        );
+        assert_eq!(start("aä".as_bytes(), 2, None).unwrap(), "a");
+        assert_eq!(start(b"\xff\xfea\0\n\0b\0c\0", 9, None).unwrap(), "a\n");
+        assert_eq!(
+            start(b"caf\xe9\nx", 6, Some("iso-8859-1")).unwrap(),
+            "café\n"
+        );
+        assert!(start(b"a\0b", 3, None).is_err());
     }
 
     #[test]

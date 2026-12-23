@@ -5,6 +5,7 @@ export const PLAIN_FORMAT: TextFormat = { encoding: 'utf8', lineEnding: 'lf' }
 
 const unreadableReason = (read: Exclude<FileRead, { type: 'text' }>) => {
   switch (read.type) {
+    case 'start':
     case 'tooLarge': {
       const size = read.size
       return t`File is too large to open (${size} bytes)`

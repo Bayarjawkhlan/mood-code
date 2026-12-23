@@ -17,6 +17,8 @@ use crate::error::{AppError, AppResult, blocking};
 use super::text::{self, Expected, Format, TextFile, Unreadable, WriteOutcome};
 
 pub const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
+const MAX_EDITOR_BYTES: u64 = 50 * 1024 * 1024;
+const START_BYTES: u64 = 10 * 1024 * 1024;
 const MAX_LISTED_FILES: usize = 50_000;
 
 #[derive(Serialize)]
@@ -135,6 +137,12 @@ pub enum FileRead {
         #[serde(flatten)]
         file: TextFile,
     },
+    // The first part of a file that is too large to open whole.
+    Start {
+        #[serde(flatten)]
+        file: TextFile,
+        size: u64,
+    },
     TooLarge {
         size: u64,
     },
@@ -156,21 +164,28 @@ fn file_read(read: Result<TextFile, Unreadable>) -> AppResult<FileRead> {
     })
 }
 
+fn read_for_editor(path: &Path, encoding: Option<&str>) -> AppResult<FileRead> {
+    let read = match encoding {
+        Some(encoding) => text::read_text_as(path, MAX_EDITOR_BYTES, encoding),
+        None => text::read_text(path, MAX_EDITOR_BYTES),
+    };
+    let Err(Unreadable::TooLarge { size }) = read else {
+        return file_read(read);
+    };
+    match text::read_start(path, START_BYTES, encoding) {
+        Ok(file) => Ok(FileRead::Start { file, size }),
+        failed => file_read(failed),
+    }
+}
+
 #[tauri::command]
 pub async fn read_file(path: String) -> AppResult<FileRead> {
-    blocking(move || file_read(text::read_text(Path::new(&path), MAX_FILE_BYTES))).await
+    blocking(move || read_for_editor(Path::new(&path), None)).await
 }
 
 #[tauri::command]
 pub async fn read_file_as(path: String, encoding: String) -> AppResult<FileRead> {
-    blocking(move || {
-        file_read(text::read_text_as(
-            Path::new(&path),
-            MAX_FILE_BYTES,
-            &encoding,
-        ))
-    })
-    .await
+    blocking(move || read_for_editor(Path::new(&path), Some(&encoding))).await
 }
 
 #[tauri::command]

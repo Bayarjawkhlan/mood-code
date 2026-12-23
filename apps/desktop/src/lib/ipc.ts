@@ -50,12 +50,13 @@ export type TextFormat = {
 export type TextFile = { text: string; format: TextFormat; version: string }
 export type FileRead =
   | ({ type: 'text' } & TextFile)
+  // The first part of a file that is too large to open whole.
+  | ({ type: 'start'; size: number } & TextFile)
   | { type: 'tooLarge'; size: number }
   | { type: 'binary' }
   | { type: 'unknownEncoding' }
   | { type: 'notAFile' }
   | { type: 'missing' }
-// Unsaved text kept over a restart. `savedText` is what the edits started from, null when it is not known.
 // Null where no `.editorconfig` says anything about the file.
 export type EditorConfig = {
   indentStyle: 'space' | 'tab' | null
@@ -67,6 +68,7 @@ export type EditorConfig = {
   maxLineLength: number | null
 }
 
+// Unsaved text kept over a restart. `savedText` is what the edits started from, null when it is not known.
 export type EditorDraft = {
   id: string
   text: string

@@ -42,6 +42,12 @@ const useMenu = (groupId: string, menu: StatusMenu) => {
   return { open: isOpen, onOpenChange: (open: boolean) => setOpen(open ? { groupId, menu } : null) }
 }
 
+const useIsReadOnly = (path: string) => {
+  const isReopened = useEditor((state) => state.encodings[path] !== undefined)
+  const isCut = useStatus((state) => (state.large[path]?.cutFrom ?? null) !== null)
+  return isReopened || isCut
+}
+
 const StatusButton = ({ className, ...props }: ComponentProps<'button'>) => (
   <button
     type='button'
@@ -112,7 +118,7 @@ const IndentPart = ({ groupId, path }: PartProps) => {
   const { t } = useLingui()
   const translate = useTranslate()
   const file = useStatus((state) => state.indents[path])
-  const isReadOnly = useEditor((state) => state.encodings[path] !== undefined)
+  const isReadOnly = useIsReadOnly(path)
   const chosen = useEditor((state) => state.indents[path])
   const menu = useMenu(groupId, 'indent')
 
@@ -163,7 +169,7 @@ const IndentPart = ({ groupId, path }: PartProps) => {
 
 const LineEndingPart = ({ groupId, path, format }: PartProps & { format: TextFormat }) => {
   const { t } = useLingui()
-  const isReadOnly = useEditor((state) => state.encodings[path] !== undefined)
+  const isReadOnly = useIsReadOnly(path)
   const menu = useMenu(groupId, 'lineEnding')
 
   const current = format.lineEnding === 'mixed' ? t`Mixed` : LINE_ENDINGS[format.lineEnding]
@@ -201,6 +207,7 @@ const LineEndingPart = ({ groupId, path, format }: PartProps & { format: TextFor
 const EncodingPart = ({ groupId, path, format }: PartProps & { format: TextFormat }) => {
   const { t } = useLingui()
   const isDirty = useEditor((state) => state.dirty[path] === true)
+  const isReadOnly = useIsReadOnly(path)
   const chosen = useEditor((state) => state.encodings[path])
   const menu = useMenu(groupId, 'encoding')
 
@@ -217,7 +224,7 @@ const EncodingPart = ({ groupId, path, format }: PartProps & { format: TextForma
         <StatusButton aria-label={t`Encoding: ${current}`}>{current}</StatusButton>
       </DropdownMenuTrigger>
       <DropdownMenuContent side='top' align='end' className='w-64' onCloseAutoFocus={backToText(path)}>
-        {chosen === undefined ? (
+        {isReadOnly ? null : (
           <>
             <DropdownMenuLabel>
               <Trans>Save as</Trans>
@@ -229,13 +236,17 @@ const EncodingPart = ({ groupId, path, format }: PartProps & { format: TextForma
                 </DropdownMenuRadioItem>
               ))}
             </DropdownMenuRadioGroup>
+            <DropdownMenuSeparator />
           </>
-        ) : (
-          <DropdownMenuItem onSelect={() => reopenAs(path, null)}>
-            <Trans>Reopen with its own encoding</Trans>
-          </DropdownMenuItem>
         )}
-        <DropdownMenuSeparator />
+        {chosen === undefined ? null : (
+          <>
+            <DropdownMenuItem onSelect={() => reopenAs(path, null)}>
+              <Trans>Reopen with its own encoding</Trans>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )}
         <DropdownMenuSub>
           <DropdownMenuSubTrigger disabled={isDirty || isRemote}>
             <Trans>Reopen as…</Trans>
@@ -260,11 +271,12 @@ const EncodingPart = ({ groupId, path, format }: PartProps & { format: TextForma
 
 const LanguagePart = ({ groupId, path }: PartProps) => {
   const { t } = useLingui()
+  const isLarge = useStatus((state) => state.large[path] !== undefined)
   const chosen = useEditor((state) => state.languages[path])
   const setLanguage = useEditor((state) => state.setLanguage)
   const menu = useMenu(groupId, 'language')
 
-  const current = languageNameOf(path, chosen) ?? t`Plain text`
+  const current = (isLarge ? null : languageNameOf(path, chosen)) ?? t`Plain text`
   const choose = (language: string | null) => {
     setLanguage(path, language)
     menu.onOpenChange(false)
@@ -272,7 +284,9 @@ const LanguagePart = ({ groupId, path }: PartProps) => {
   return (
     <Popover {...menu}>
       <PopoverTrigger asChild>
-        <StatusButton aria-label={t`Language: ${current}`}>{current}</StatusButton>
+        <StatusButton disabled={isLarge} aria-label={t`Language: ${current}`}>
+          {current}
+        </StatusButton>
       </PopoverTrigger>
       <PopoverContent side='top' align='end' className='w-64 p-0' onCloseAutoFocus={backToText(path)}>
         <Command>

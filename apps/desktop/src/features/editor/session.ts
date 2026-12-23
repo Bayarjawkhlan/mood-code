@@ -6,14 +6,11 @@ import { isRecord, numberOr, oneOf, parseList, stringOr } from '@/lib/parse'
 import { ideWindowKey } from '@/lib/window'
 import { draftOf, onEdit, onMove, openDrafts, positionOf, restoreDraft, restorePosition } from './buffers'
 import type { Draft, Position } from './buffers'
-import { MAX_CLOSED_TABS, MAX_EDITOR_GROUPS } from './constants'
+import { LARGE_TEXT, MAX_CLOSED_TABS, MAX_EDITOR_GROUPS } from './constants'
 import { newGroupId, useEditor } from './store'
 import type { EditorTab } from './types'
 
 const WRITE_DELAY_MS = 1000
-// Turning a big text into a message takes long enough to feel, so it is written less often and without its base.
-const BIG_TEXT = 2 * 1024 * 1024
-const BIG_WRITE_DELAY_MS = 5000
 
 type SavedGroup = { tabs: Array<EditorTab>; activeId: string | null; positions: Record<string, Position> }
 
@@ -135,7 +132,7 @@ const toDraft = ({ text, savedText, format, savedFormat, version }: EditorDraft)
 const fromDraft = (id: string, { doc, saved, format, savedFormat, version }: Draft): EditorDraft => ({
   id,
   text: doc.toString(),
-  savedText: saved && doc.length + saved.length <= BIG_TEXT ? saved.toString() : null,
+  savedText: saved && doc.length + saved.length <= LARGE_TEXT ? saved.toString() : null,
   format,
   savedFormat,
   version
@@ -185,12 +182,13 @@ const noteEdit = (docId: string, isUnsaved: boolean) => {
     dropDraft(docId)
     return
   }
+  // Turning a big text into a message takes long enough to feel, so it is written less often.
   // Counted from the first key, not the last one, so steady typing is written too.
   if (waiting.has(docId)) return
-  const isBig = (draftOf(docId)?.doc.length ?? 0) > BIG_TEXT
+  const share = (draftOf(docId)?.doc.length ?? 0) / LARGE_TEXT
   waiting.set(
     docId,
-    setTimeout(() => writeDraft(docId), isBig ? BIG_WRITE_DELAY_MS : WRITE_DELAY_MS)
+    setTimeout(() => writeDraft(docId), WRITE_DELAY_MS * Math.max(share, 1))
   )
 }
 

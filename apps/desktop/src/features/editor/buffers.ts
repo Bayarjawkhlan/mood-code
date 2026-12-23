@@ -27,6 +27,7 @@ import { projectRootOf } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import type { ExpectedFile, FileRead, GitFileVersions, MovedPath, TextFormat } from '@/lib/ipc'
 import { authorOf } from './authors'
+import { LARGE_TEXT, LONG_LINE } from './constants'
 import {
   diffTheme,
   editingKeys,
@@ -134,7 +135,9 @@ const docOf = (buffer: Buffer) => {
   return slot ? stateOf(slot).doc : null
 }
 
-const openDocuments = () => [...buffers.values()].flatMap((buffer) => docOf(buffer) ?? [])
+const isLarge = (docId: string) => useStatus.getState().large[docId] !== undefined
+
+const openDocuments = () => [...buffers].flatMap(([docId, buffer]) => (isLarge(docId) ? [] : (docOf(buffer) ?? [])))
 
 const applyToSlot = (slot: Slot, changes: ChangeSet) => {
   if (slot.view) slot.view.dispatch(forwarded(changes))
@@ -346,7 +349,8 @@ const compareWithDisk = (docId: string, read: FileRead) => {
     setDiskChange(docId, 'gone', false)
     return
   }
-  if (read.type !== 'text') {
+  const isSameKind = read.type === 'text' || (read.type === 'start' && buffers.get(docId)?.isReadOnly)
+  if (!isSameKind) {
     if (isUnsaved(mine, file)) setDiskChange(docId, 'unreadable', false)
     return
   }
@@ -380,6 +384,15 @@ const readDisk = (docId: string, path: string) => {
   const encoding = useEditor.getState().encodings[docId]
   return encoding === undefined ? readFileAt(path) : ipc.readFileAs(path, encoding)
 }
+
+// Text over the limit, or the first part of a file past the one for opening it whole.
+const isLargeText = (doc: Text) => {
+  if (doc.length > LARGE_TEXT) return true
+  for (const line of doc.iterLines()) if (line.length > LONG_LINE) return true
+  return false
+}
+
+const cutFromOf = (read: FileRead | null) => (read?.type === 'start' ? read.size : null)
 
 const syncing = new Map<string, { isStale: boolean }>()
 
@@ -447,7 +460,7 @@ type SaveMode = 'asked' | 'left' | 'typing'
 const untidy = new Set<string>()
 
 const cleanUp = async (docId: string, file: OnDisk) => {
-  if (useSettings.getState().formatOnSave) await formatTab(docId)
+  if (useSettings.getState().formatOnSave && !isLarge(docId)) await formatTab(docId)
   const doc = currentDoc(docId)
   const changes = doc ? tidyChanges(doc, tidyRulesOf(file.path)) : []
   if (changes.length > 0) changeDoc(docId, changes, true)
@@ -693,8 +706,8 @@ const baseExtensions = (path: string, isReadOnly: boolean, fontSize: number, wra
     settleIfDecided(path, buffer, update.state.doc)
     refreshDirty(path)
   }),
-  isLanguagePath(path) ? languageFeatures(path, revealRange) : [],
-  completionFeatures({ path, project: projectRootOf(path) ?? path, documents: openDocuments }),
+  isLarge(path) || !isLanguagePath(path) ? [] : languageFeatures(path, revealRange),
+  isLarge(path) ? [] : completionFeatures({ path, project: projectRootOf(path) ?? path, documents: openDocuments }),
   isReadOnly || isReadOnlyPath(path) ? EditorState.readOnly.of(true) : [],
   comparison.of(comparisonWith(path))
 ]
@@ -711,11 +724,11 @@ const baseOf = ({ saved, savedFormat, format, version }: Draft, read: FileRead |
 })
 
 const newBuffer = (path: string, read: FileRead | null, draft: Draft | undefined): Buffer | null => {
-  const isReadOnly = useEditor.getState().encodings[path] !== undefined
+  const isReadOnly = useEditor.getState().encodings[path] !== undefined || read?.type === 'start'
   const common = { path, theirs: null, saving: null, slots: new Map<string, Slot>(), isReadOnly }
   if (draft) return { ...common, ...baseOf(draft, read) }
   if (!read) return null
-  const { text, format, version } = textOf(read)
+  const { text, format, version } = read.type === 'start' ? read : textOf(read)
   return { ...common, saved: docText(text), savedFormat: format, format, version }
 }
 
@@ -745,11 +758,15 @@ export const loadBuffer = async (path: string, groupId: string, fontSize: number
   const first = buffer.slots.values().next().value
   const source = first ? stateOf(first) : null
   const doc = source?.doc ?? draft?.doc ?? buffer.saved ?? Text.empty
-  if (isNew) useStatus.getState().setIndent(path, indentOf(path, path, doc))
+  if (isNew) {
+    const cutFrom = cutFromOf(read)
+    useStatus.getState().setLarge(path, cutFrom !== null || isLargeText(doc) ? { cutFrom } : undefined)
+    useStatus.getState().setIndent(path, indentOf(path, path, doc))
+  }
   const state = EditorState.create({
     doc,
     selection: source?.selection,
-    extensions: baseExtensions(path, buffer.isReadOnly, fontSize, wrap)
+    extensions: baseExtensions(path, buffer.isReadOnly, fontSize, wrap && !isLarge(path))
   })
   const position = positions.get(positionKey(groupId, path))
   positions.delete(positionKey(groupId, path))
@@ -759,7 +776,7 @@ export const loadBuffer = async (path: string, groupId: string, fontSize: number
     scroll: position?.scroll ?? null
   }
   buffer.slots.set(groupId, slot)
-  openDocument(path, doc)
+  if (!isLarge(path)) openDocument(path, doc)
   useStatus.getState().setFormat(path, buffer.format)
   if (isNew && draft) {
     drafts.delete(path)

@@ -40,6 +40,13 @@ pub fn is_hidden(name: &OsStr) -> bool {
 #[derive(Default)]
 pub struct WatcherState(Mutex<HashMap<String, notify::RecommendedWatcher>>);
 
+// A commit, a checkout or `git add` in a terminal changes these and maybe no file of the project.
+fn is_git_state(path: &Path) -> bool {
+    [".git/index", ".git/HEAD", ".git/logs/HEAD"]
+        .iter()
+        .any(|end| path.ends_with(end))
+}
+
 pub fn on_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
     if let WindowEvent::Destroyed = event
         && let Ok(mut watchers) = window.state::<WatcherState>().0.lock()
@@ -700,6 +707,9 @@ pub fn watch_dir(
     let target = label.clone();
     let mut watcher = notify::recommended_watcher(move |result: notify::Result<notify::Event>| {
         let Ok(event) = result else { return };
+        if event.paths.iter().any(|path| is_git_state(path)) {
+            let _ = app.emit_to(target.as_str(), "git-changed", ());
+        }
         let paths: Vec<String> = event
             .paths
             .iter()

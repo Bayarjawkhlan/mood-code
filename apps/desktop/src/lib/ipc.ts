@@ -509,6 +509,8 @@ export type ProviderCapabilities = {
   moveSession: boolean
   usage: boolean
   allowForSession: boolean
+  // False when nothing keeps the agent from reading any file on this Mac in a turn for someone else.
+  limitsReads: boolean
 }
 
 export type ProviderKindInfo = {
@@ -767,6 +769,8 @@ export type OpenSessionRequest = {
   threads: boolean
   // Set on a bot's chat and its workers; Rust puts the bot's soul and memory in front of the prompts.
   bot?: BotRequest
+  // Whether the next turn works for someone else, so the agent starts with its limits.
+  limited?: boolean
   // Set while the thread is a run of this automation, so the rules its owner always allows apply.
   automation?: string
 }
@@ -923,7 +927,7 @@ type BotChannel = 'github'
 export type Asker = { login: string; channels: Array<BotChannel>; maxAccess: Access; canAskFor: string }
 // `atOnce` is how many requests without a trigger run at the same time; the others wait.
 type GithubChannel = { enabled: boolean; repos: Array<string>; atOnce: number }
-export type AccessDraft = { askers: Array<Asker>; github: GithubChannel }
+export type AccessDraft = { askers: Array<Asker>; github: GithubChannel; openReads: boolean }
 type ChannelState = 'off' | 'paused' | 'listening' | 'signedOut' | 'rateLimited' | 'error'
 // `login` is the gh account replies post as; times are Unix ms.
 export type ChannelStatus = {
@@ -951,7 +955,7 @@ export type ChannelRequest = {
   triggerId: string | null
   event: GithubEvent
   requester: string | null
-  asker: 'owner' | 'asker' | null
+  asker: 'owner' | 'ownEvent' | 'asker' | null
   access: Access
   repo: string
   number: number | null
@@ -980,6 +984,8 @@ export type Bot = Omit<BotSettings, 'homeFolder' | 'face'> & {
   triggers: Array<Trigger>
   askers: Array<Asker>
   github: GithubChannel
+  // The owner lets other people ask although its agent can read any file on this Mac.
+  openReads: boolean
 }
 // `name` is relative to the bot's folder: `SOUL.md`, `MEMORY.md`, `memory/<file>.md` or `skills/<name>/SKILL.md`,
 // whose `title` is its description.
@@ -2033,14 +2039,14 @@ export const ipc = {
   },
   // `ownTurn` false: a bot's chat works for someone else or by itself, so what the owner always allows does not count.
   // `shared`: other people read its answers, so the owner's notes stay closed.
+  // `limited`: it works for someone else, so it reads only in its own folders.
   sessionSend: (
     sessionId: string,
     messageId: string,
     text: string,
     images: Array<ImageInput>,
-    ownTurn: boolean,
-    shared: boolean
-  ) => invoke<void>('session_send', { request: { sessionId, messageId, text, images, ownTurn, shared } }),
+    turn: { ownTurn: boolean; shared: boolean; limited: boolean }
+  ) => invoke<void>('session_send', { request: { sessionId, messageId, text, images, ...turn } }),
   sessionInterrupt: (sessionId: string) => invoke<void>('session_interrupt', { sessionId }),
   sessionSetOptions: (sessionId: string, options: SessionOptions) =>
     invoke<void>('session_set_options', { sessionId, options }),

@@ -122,6 +122,7 @@ pub async fn session_bot(
             name: bot.name,
             handle: bot.handle,
             home_folder: bot.home_folder,
+            open_reads: bot.open_reads,
             starters: bot.starter_triggers,
             role: request.role,
         }))

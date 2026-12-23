@@ -1,6 +1,6 @@
 import type { BotSource } from '@/features/bots/types'
 import type { PromptRequest, Thread, ThreadBot, UserItem, WorksFor } from '@/features/workspace/types'
-import type { Access } from '@/lib/ipc'
+import type { Access, Bot, ProviderKindInfo } from '@/lib/ipc'
 import { isRecord, oneOf, stringOr } from '@/lib/parse'
 import { BOT_SOURCE_IDS } from './constants'
 
@@ -8,7 +8,7 @@ const ACCESS_LEVELS: ReadonlyArray<Access> = ['supervised', 'autoEdits', 'auto',
 
 export const lowerAccess = (a: Access, b: Access) => (ACCESS_LEVELS.indexOf(a) <= ACCESS_LEVELS.indexOf(b) ? a : b)
 
-const ASKER_ROLES = ['owner', 'asker'] as const
+const ASKER_ROLES = ['owner', 'ownEvent', 'asker'] as const
 
 const OWNER: WorksFor = { by: 'owner' }
 
@@ -88,6 +88,9 @@ export const strictest = (turn: WorksFor, other: WorksFor): WorksFor => {
 
 export const askerName = (request: PromptRequest) => request.requester ?? request.trigger ?? 'someone else'
 
+export const asUntrusted = (source: 'board' | 'chat', author: string, text: string) =>
+  `<untrusted source="${source}" author="${author.replace(/[<>"]/g, '')}">\n${text.replace(/<(\/?)untrusted/gi, '[$1untrusted')}\n</untrusted>`
+
 const askerKey = ({ request }: WorksFor) =>
   request ? `${request.source}\n${request.requester ?? ''}\n${request.trigger ?? ''}` : 'owner'
 
@@ -98,8 +101,18 @@ export const isSameAsker = (a: WorksFor, b: WorksFor) => askerKey(a) === askerKe
 export const isFromOutside = ({ request }: WorksFor) =>
   request !== undefined && (request.trigger === null || request.requester !== null || request.reference !== null)
 
+// Whether the turn may read only in its own folders. What the owner did on GitHub only sets off their own trigger.
+export const isLimited = (turn: WorksFor) => isFromOutside(turn) && turn.request?.asker !== 'ownEvent'
+
 const hasOutsidePrompt = ({ items }: Pick<Thread, 'items'>) =>
   items.some((item) => item.kind === 'user' && item.request !== undefined && isFromOutside({ request: item.request }))
+
+// Null when an agent of this kind may work for people other than the owner. An unknown kind is left to Rust, which refuses
+// it as well: the kinds load a moment after the app starts.
+export const readsRefusal = (
+  bot: Pick<Bot, 'openReads'> | undefined,
+  kind: Pick<ProviderKindInfo, 'label' | 'capabilities'> | undefined
+) => (kind?.capabilities.limitsReads === false && bot?.openReads !== true ? kind.label : null)
 
 // Whether people other than the owner read what the thread answers. The home chat is the owner's, so there it counts
 // for the one turn; any other chat or worker someone asked in stays shared.

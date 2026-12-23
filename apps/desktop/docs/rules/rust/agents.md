@@ -224,9 +224,21 @@ the ACP agents apply the user's own allow rules and have no option to leave them
 Every prompt says who it is for (`WorksFor` in `features/workspace/types.ts`): the owner, or a request with its access.
 A bot's prompt without a mark is somebody else's at Supervised (`worksForOf` in `features/bots/caps.ts`), never the
 owner's. Work out what a bot tool may do from that turn (`worksFor`), never from the bot's own access, and pass the
-origin on whenever a turn starts, resumes or wakes another. `session_send` gets it as `own_turn` and `shared`: in a
+origin on whenever a turn starts, resumes or wakes another. `session_send` gets it as `own_turn`, `shared` and `limited`: in a
 thread that holds somebody else's prompts, the `<bot>` and Memory blocks leave out the notes, and the memory tools,
 which ask the app before each call in any bot thread (`memory/mcp.rs`, `Gate`), are refused.
+
+`limited` marks a turn for somebody else: its answers are public, so it must not read outside its folders without the
+owner's approval (`agents/limits.rs`). A session whose `limited` changed is started again before the turn.
+
+| Provider | How a limited turn is held                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------ |
+| Codex    | A permission profile per access level in the thread's `config` (`limited_config`), chosen with `permissions`; an allow rule in the owner's Codex config does not lift it. The owner's MCP servers, apps and plugins are off. An older Codex that does not answer with the profile is refused |
+| Claude Code, Ollama | `--strict-mcp-config` and `--setting-sources ""`, and never above `acceptEdits`: `auto` and `bypassPermissions` read everything. Every shell command asks when a `.env` file is in the folder |
+| Others   | Nothing holds them (`Capabilities.limits_reads` is false): refused unless the bot's `open_reads` is on |
+
+A new adapter starts with `limits_reads: false`. Set it only after a run against a scratch file showed that a read, a
+symlink out of the folder and a shell command are all blocked or asked.
 
 The thread tools (`orchestration/tools.rs`, specs `desktop/0071` and `desktop/0086`)
 come from the same server when `OpenRequest.threads` is set: the server gets `--threads <port> --thread-token <token>`

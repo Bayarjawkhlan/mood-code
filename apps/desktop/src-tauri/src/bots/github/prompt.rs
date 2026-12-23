@@ -24,6 +24,7 @@ fn standing(admission: Option<&Admission>, access: Access) -> String {
     let level = access_name(access);
     match admission {
         Some(Admission::OwnerAccount) => format!("the owner's GitHub account · {level}"),
+        Some(Admission::OwnEvent) => format!("the owner's own work · {level}"),
         Some(Admission::Asker { .. }) => format!("on Who can ask · {level}"),
         None => format!("not on Who can ask · {level}"),
     }

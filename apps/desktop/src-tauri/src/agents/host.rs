@@ -11,9 +11,10 @@ use tauri::{AppHandle, Manager, State};
 
 use super::acp::{self, AcpLaunch, AcpProcess};
 use super::approval;
-use super::claude::{self, ClaudeProcess, Launch, Start};
+use super::claude::{self, ClaudeProcess, Guard, Launch, Start};
 use super::codex::{self, CodexServer};
 use super::ledger::{Anchor, SharedLedger};
+use super::limits;
 use super::ollama;
 use super::opencode::{self, OpenCodeServer};
 use super::provider::{Runtime, provider};
@@ -100,6 +101,8 @@ struct SessionState {
     // Set on a bot's chat and its workers: the soul and memory go with the first prompt and whenever they change.
     bot: Option<SessionBot>,
     bot_sent: Option<u64>,
+    // Whether the running agent was started for someone else's turns.
+    live_limited: bool,
 }
 
 impl SessionState {
@@ -183,6 +186,9 @@ pub struct OpenRequest {
     pub threads: bool,
     #[serde(default)]
     pub bot: Option<BotRequest>,
+    // Whether the next turn works for someone other than the owner; `session_send` has the last word.
+    #[serde(default)]
+    pub limited: Option<bool>,
     // Set while the thread is a run of this automation, so what its owner always allows applies.
     #[serde(default)]
     pub automation: Option<String>,
@@ -467,6 +473,7 @@ impl SessionHost {
                         memory_due,
                         bot: None,
                         bot_sent: None,
+                        live_limited: false,
                     },
                     request.resume_id.clone(),
                     sink,
@@ -492,7 +499,11 @@ impl SessionHost {
             state.cwd = request.cwd;
         }
         let running = session.ledger.lock().is_running();
-        apply_options(&mut state, request.options, running).await?;
+        let limited = request.limited.unwrap_or(request.bot.is_some());
+        if !running && state.live_limited != limited {
+            retire(&session, &mut state).await;
+        }
+        apply_options(&mut state, request.options, running, limited).await?;
         {
             let mut ledger = session.ledger.lock();
             ledger.last_activity = Instant::now();
@@ -502,6 +513,7 @@ impl SessionHost {
             ledger.is_own_turn = request.bot.is_none();
             // Until the first prompt says for whom it is.
             ledger.is_shared = request.bot.is_some();
+            ledger.is_limited = limited;
             ledger.read_only = state.bot.as_ref().and_then(look_reach);
         }
         self.ensure_live(&session, &mut state).await?;
@@ -619,6 +631,8 @@ impl SessionHost {
             return Ok(());
         }
         state.live = None;
+        let limited = session.ledger.lock().is_limited;
+        state.live_limited = limited;
         let mut runtime = self.runtime(&state.account).await?;
         match state.account.provider {
             kind @ (claude_kinds!()) => {
@@ -627,6 +641,11 @@ impl SessionHost {
                         ollama::session_options(&mut runtime.env, &state.options).await?
                     }
                     _ => state.options.clone(),
+                };
+                let options = if limited {
+                    limits::limited_options(kind, options)
+                } else {
+                    options
                 };
                 let provider_id = session.ledger.lock().provider_id.clone();
                 let start = match (&state.claude_start, provider_id) {
@@ -655,6 +674,16 @@ impl SessionHost {
                     .as_ref()
                     .map(ToolServer::claude_args)
                     .unwrap_or_default();
+                let guard = if state.bot.as_ref().is_some_and(is_look) {
+                    Guard::ReadOnly
+                } else if limited {
+                    Guard::Limited {
+                        read_dirs: limits::skill_dirs(state.bot.as_ref()),
+                        holds_secrets: limits::holds_secrets(&state.roots()).await,
+                    }
+                } else {
+                    Guard::Open
+                };
                 let spawned = ClaudeProcess::spawn(
                     Launch {
                         runtime: &runtime,
@@ -662,7 +691,7 @@ impl SessionHost {
                         start: &start,
                         options: &options,
                         extra_args: &extra_args,
-                        read_only: state.bot.as_ref().is_some_and(is_look),
+                        guard,
                     },
                     session.ledger.clone(),
                     session.sink.clone(),
@@ -684,12 +713,26 @@ impl SessionHost {
                 let server = self.codex_server(&runtime).await?;
                 let resume = session.ledger.lock().provider_id.clone();
                 let config = state.tools.as_ref().map(ToolServer::codex_config);
+                let limits = if limited {
+                    let mut read_dirs = limits::skill_dirs(state.bot.as_ref());
+                    read_dirs.extend(limits::git_dirs(&state.roots()).await);
+                    if let Some(home) = std::env::home_dir() {
+                        read_dirs.extend(limits::tool_dirs(&home));
+                    }
+                    Some(codex::Limits {
+                        read_dirs,
+                        servers: codex::own_servers(&server, &state.cwd).await?,
+                    })
+                } else {
+                    None
+                };
                 let thread_id = codex::open_thread(
                     &server,
                     &state.cwd,
                     &state.options,
                     resume.as_deref(),
                     config,
+                    limits.as_ref(),
                 )
                 .await?;
                 server.attach(&thread_id, session.ledger.clone(), session.sink.clone());
@@ -810,12 +853,29 @@ impl SessionHost {
             ));
         }
         check_folder(&state.cwd)?;
-        let options = state.options.clone();
-        let restart = match &state.live {
-            Some(Live::Claude(process)) => process.launched_dirs() != options.extra_dirs.as_slice(),
-            Some(Live::Acp(process)) => process.needs_restart(&options),
-            _ => false,
+        let kind = state.account.provider;
+        let limited = session.ledger.lock().is_limited;
+        let may_read_all = state.bot.as_ref().is_some_and(|bot| bot.open_reads);
+        if limited && !limits::may_answer_others(kind, may_read_all) {
+            return Err(AppError::msg(format!(
+                "{} can read any file on this Mac, so it does not work for other people until you allow it on the \
+                 bot's Access page",
+                provider(kind).label()
+            )));
+        }
+        let options = if limited {
+            limits::limited_options(kind, state.options.clone())
+        } else {
+            state.options.clone()
         };
+        let restart = state.live.is_some() && state.live_limited != limited
+            || match &state.live {
+                Some(Live::Claude(process)) => {
+                    process.launched_dirs() != options.extra_dirs.as_slice()
+                }
+                Some(Live::Acp(process)) => process.needs_restart(&options),
+                _ => false,
+            };
         if restart {
             retire(&session, &mut state).await;
         }
@@ -890,7 +950,14 @@ impl SessionHost {
             Some(Live::Codex { server, thread_id }) => {
                 let paths = blocking(move || write_images(&image_dir, &images)).await?;
                 session.ledger.lock().begin_turn(message_id);
-                let params = codex::turn_params(thread_id, message_id, text, &paths, &options);
+                let params = codex::turn_params(
+                    thread_id,
+                    message_id,
+                    text,
+                    &paths,
+                    &options,
+                    limited.then_some(cwd.as_str()),
+                );
                 match codex::start_turn(server, params).await {
                     Ok(turn_id) => {
                         let mut ledger = session.ledger.lock();
@@ -1000,8 +1067,11 @@ impl SessionHost {
     pub async fn set_options(&self, session_id: &str, options: SessionOptions) -> AppResult<()> {
         let session = self.session(session_id)?;
         let mut state = session.state.lock().await;
-        let running = session.ledger.lock().is_running();
-        apply_options(&mut state, options, running).await?;
+        let (running, limited) = {
+            let ledger = session.ledger.lock();
+            (ledger.is_running(), ledger.is_limited)
+        };
+        apply_options(&mut state, options, running, limited).await?;
         session.ledger.lock().roots = state.roots();
         Ok(())
     }
@@ -1030,11 +1100,18 @@ impl SessionHost {
         Ok(self.session(session_id)?.ledger.lock().automation.clone())
     }
 
-    pub fn set_turn(&self, session_id: &str, own_turn: bool, shared: bool) -> AppResult<()> {
+    pub fn set_turn(
+        &self,
+        session_id: &str,
+        own_turn: bool,
+        shared: bool,
+        limited: bool,
+    ) -> AppResult<()> {
         let session = self.session(session_id)?;
         let mut ledger = session.ledger.lock();
         ledger.is_own_turn = own_turn;
         ledger.is_shared = shared;
+        ledger.is_limited = limited;
         Ok(())
     }
 
@@ -1331,6 +1408,7 @@ impl SessionHost {
                 memory_due: true,
                 bot: state.bot.clone(),
                 bot_sent: None,
+                live_limited: false,
             },
             Some(new_provider_id),
             no_sink(),
@@ -1433,7 +1511,7 @@ async fn claude_catalog(runtime: &Runtime, fast: bool) -> AppResult<Catalog> {
                 ..SessionOptions::default()
             },
             extra_args: &[],
-            read_only: false,
+            guard: Guard::Open,
         },
         SharedLedger::new(None),
         SinkSlot::new(no_sink()),
@@ -1492,6 +1570,7 @@ async fn apply_options(
     state: &mut SessionState,
     options: SessionOptions,
     running: bool,
+    limited: bool,
 ) -> AppResult<()> {
     let options = match state.bot.as_ref().and_then(look_reach) {
         Some(reach) => SessionOptions {
@@ -1510,7 +1589,14 @@ async fn apply_options(
         && process.is_alive()
         && !running
     {
-        process.apply_options(&options).await?;
+        let kind = state.account.provider;
+        if limited {
+            process
+                .apply_options(&limits::limited_options(kind, options.clone()))
+                .await?;
+        } else {
+            process.apply_options(&options).await?;
+        }
     }
     state.options = options;
     Ok(())
@@ -1772,6 +1858,8 @@ pub struct SendRequest {
     own_turn: bool,
     // Whether people other than the owner read what the thread answers.
     shared: bool,
+    // Whether the turn works for someone other than the owner.
+    limited: bool,
 }
 
 #[tauri::command]
@@ -1782,7 +1870,7 @@ pub async fn session_send(
     request: SendRequest,
 ) -> AppResult<()> {
     let id = &request.session_id;
-    host.set_turn(id, request.own_turn, request.shared)?;
+    host.set_turn(id, request.own_turn, request.shared, request.limited)?;
     orchestration.set_memory_open(id, !request.shared);
     let image_dir = session_image_dir(&images_root(&app)?, id)?;
     host.send(
@@ -2061,6 +2149,7 @@ mod tests {
                         simulators: false,
                         threads: false,
                         bot: None,
+                        limited: None,
                         automation: None,
                         standing: Vec::new(),
                     },
@@ -2212,6 +2301,7 @@ mod tests {
                     simulators: false,
                     threads: false,
                     bot: None,
+                    limited: None,
                     automation: None,
                     standing: Vec::new(),
                 },
@@ -2331,6 +2421,7 @@ mod tests {
                     simulators: false,
                     threads: false,
                     bot: None,
+                    limited: None,
                     automation: None,
                     standing: Vec::new(),
                 },
@@ -2389,6 +2480,7 @@ mod tests {
                     simulators: false,
                     threads: false,
                     bot: None,
+                    limited: None,
                     automation: None,
                     standing: Vec::new(),
                 },
@@ -2493,6 +2585,7 @@ mod tests {
                         simulators: false,
                         threads: false,
                         bot: None,
+                        limited: None,
                         automation: None,
                         standing: Vec::new(),
                     },
@@ -2568,6 +2661,7 @@ mod tests {
                     simulators: false,
                     threads: false,
                     bot: None,
+                    limited: None,
                     automation: None,
                     standing: Vec::new(),
                 },
@@ -2658,6 +2752,7 @@ mod tests {
                         simulators: false,
                         threads: false,
                         bot: None,
+                        limited: None,
                         automation: None,
                         standing: Vec::new(),
                     },
@@ -2696,6 +2791,7 @@ mod tests {
                     simulators: false,
                     threads: false,
                     bot: None,
+                    limited: None,
                     automation: None,
                     standing: Vec::new(),
                 },

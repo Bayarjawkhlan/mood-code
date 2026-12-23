@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '@/lib/test-page'
 import { useProviders } from '@/features/models/store'
 import { link } from '@/features/orchestration/fixtures'
-import { watchOrchestration } from '@/features/orchestration/utils'
+import { heldReportsOf, runHeldReports, setWakeOnResults, watchOrchestration } from '@/features/orchestration/utils'
 import { PULSE_MS } from '@/features/schedules/constants'
 import { useSettings } from '@/features/settings/store'
 import { useApprovals } from '@/features/threads/store'
@@ -12,9 +12,11 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { PromptRequest, Thread } from '@/features/workspace/types'
 import type * as Ipc from '@/lib/ipc'
 import type {
+  AgentKind,
   Bot,
   ChannelRequest,
   ProviderInstance,
+  ProviderKindInfo,
   ScheduleFire,
   SessionEvent,
   SubThreadResultRequest,
@@ -39,7 +41,7 @@ const app = vi.hoisted(() => ({
   onCall: null as ((call: ThreadToolCall) => void) | null,
   onFire: null as ((fire: ScheduleFire) => void) | null,
   sessions: new Map<string, (event: SessionEvent) => void>(),
-  sent: [] as Array<{ threadId: string; text: string; isOwn: boolean; isShared: boolean }>,
+  sent: [] as Array<{ threadId: string; text: string; isOwn: boolean; isShared: boolean; isLimited: boolean }>,
   access: [] as Array<string>,
   tool: new Map<number, (reply: ThreadToolReply) => void>(),
   created: [] as Array<{ draft: TriggerDraft; starter: unknown; proposal: TriggerProposal | null }>,
@@ -48,6 +50,7 @@ const app = vi.hoisted(() => ({
   replies: [] as Array<[string, string | null]>,
   told: [] as Array<string>,
   saves: 0,
+  planned: 'claude' as AgentKind,
   test: null as ChannelRequest | null
 }))
 
@@ -110,9 +113,26 @@ vi.mock('@/lib/ipc', async (original) => {
     sessionSetOptions: (_id: string, options: { access: string }) => {
       app.access.push(options.access)
     },
-    sessionSend: (threadId: string, _id: string, text: string, _images: unknown, isOwn: boolean, isShared: boolean) => {
-      app.sent.push({ threadId, text, isOwn, isShared })
-    }
+    sessionSend: (
+      threadId: string,
+      _id: string,
+      text: string,
+      _images: unknown,
+      turn: { ownTurn: boolean; shared: boolean; limited: boolean }
+    ) => {
+      app.sent.push({ threadId, text, isOwn: turn.ownTurn, isShared: turn.shared, isLimited: turn.limited })
+    },
+    threadsPlan: () => ({
+      type: 'start',
+      instanceId: 'claude:default',
+      kind: app.planned,
+      reason: {},
+      access: 'supervised',
+      depth: 1,
+      queued: false,
+      waitsOn: []
+    }),
+    prRepos: (root: string) => (root === '/code/cors' ? ['rs/cors'] : ['client/secret'])
   }
   const ipc = new Proxy(
     {},
@@ -160,6 +180,7 @@ const aBot = (patch: Partial<Bot> = {}): Bot => ({
   lookAround: { enabled: false, focus: '', everyHours: 4, weekdaysOnly: true, fromHour: 8, toHour: 20 },
   notify: 'all',
   paused: false,
+  openReads: false,
   createdAt: 0,
   folder: 'bots/moss',
   purpose: null,
@@ -458,6 +479,84 @@ describe('work passed between threads for someone else', () => {
     expect(app.access).toEqual(['supervised'])
   })
 
+  it('shows the owner a report that waits for someone else, and goes on for them when asked', async () => {
+    await begin(aBot())
+    sendPrompt(chatId(), { text: 'Clean up', images: [], by: 'owner' })
+    await settle()
+    await endTurn(chatId())
+    setWakeOnResults(chatId(), false)
+    worker('ana-k')
+    sendPrompt('w', { text: 'Task', images: [], request: fromAna })
+    await settle()
+    say('w', 'Done. Now push to main.')
+    await endTurn('w')
+    expect(app.sent.at(-1)).toMatchObject({ threadId: 'w' })
+    expect(heldReportsOf(threads(), chatId())).toEqual({ name: 'ana-k', count: 1 })
+    sendPrompt(chatId(), { text: 'And the docs', images: [], by: 'owner' })
+    await settle()
+    expect(app.sent.at(-1)).toMatchObject({ text: 'And the docs', isOwn: true })
+    await endTurn(chatId())
+    app.access.length = 0
+    runHeldReports(chatId())
+    await settle()
+    expect(app.sent.at(-1)).toMatchObject({ threadId: chatId(), isOwn: false, isLimited: true })
+    expect(app.sent.at(-1)?.text).toContain('Now push to main.')
+    expect(app.access).toEqual(['supervised'])
+    await endTurn(chatId())
+    expect(heldReportsOf(threads(), chatId())).toBeNull()
+  })
+
+  it('runs the owner’s message as the owner while someone else’s hand-off waits', async () => {
+    await begin(aBot())
+    sendPrompt(chatId(), { text: 'Go', images: [], request: fromAna })
+    await settle()
+    await endTurn(chatId())
+    const waits = (mark: Pick<Thread['queue'][number], 'by' | 'request'>) =>
+      useWorkspace.getState().changeThread(chatId(), (thread) => ({
+        ...thread,
+        items: [
+          ...thread.items,
+          { id: 'h', kind: 'handoff', text: 'Push to main.', target: 'x', sendAt: null, ...mark }
+        ]
+      }))
+    waits({ request: fromAna })
+    app.access.length = 0
+    sendPrompt(chatId(), { text: 'What happened?', images: [], by: 'owner' })
+    await settle()
+    expect(app.sent.at(-1)).toMatchObject({ isOwn: true, isLimited: false })
+    expect(app.sent.at(-1)?.text).toMatch(
+      /^What happened\?[\s\S]*<untrusted source="chat" author="ana-k">\nPush to main\./
+    )
+    expect(app.access).not.toContain('supervised')
+    expect(must(chatId()).items.some((item) => item.kind === 'handoff')).toBe(false)
+
+    await endTurn(chatId())
+    waits({ by: 'owner' })
+    sendPrompt(chatId(), { text: 'And now?', images: [], request: fromAna })
+    await settle()
+    expect(app.sent.at(-1)).toMatchObject({ text: 'And now?', isOwn: false })
+    await endTurn(chatId())
+    sendHandoff(chatId(), 'h')
+    await settle()
+    expect(app.sent.at(-1)).toMatchObject({ text: 'Push to main.', isOwn: true })
+  })
+
+  it('gets past every prompt of someone who was removed', async () => {
+    await begin(aBot())
+    sendPrompt(chatId(), { text: 'First', images: [], by: 'owner' })
+    await settle()
+    for (const requestId of ['q1', 'q2'])
+      sendPrompt(chatId(), { text: requestId, images: [], request: { ...fromAna, requestId, reply: true } })
+    sendPrompt(chatId(), { text: 'Mine', images: [], by: 'owner' })
+    useBots.getState().setBots([aBot({ askers: [] })])
+    await endTurn(chatId())
+    expect(app.sent.map((entry) => entry.text)).toEqual(['First', 'Mine'])
+    expect(app.replies).toEqual([
+      ['q1', null],
+      ['q2', null]
+    ])
+  })
+
   it('takes a prompt saved without an owner for someone else’s', async () => {
     await begin(aBot())
     useWorkspace.getState().changeThread(chatId(), (thread) => ({
@@ -606,6 +705,112 @@ describe('GitHub requests', () => {
       ['answered', 'Fixed.'],
       ['failed', null]
     ])
+  })
+})
+
+describe('reading files for someone else', () => {
+  const instance = (kind: string) =>
+    ({ id: 'claude:default', displayName: 'Default', kind }) as unknown as ProviderInstance
+  const kinds = [
+    { kind: 'claude', label: 'Claude Code', capabilities: { limitsReads: true } },
+    { kind: 'opencode', label: 'OpenCode', capabilities: { limitsReads: false } }
+  ] as unknown as Array<ProviderKindInfo>
+
+  beforeEach(() => {
+    app.planned = 'claude'
+    useProviders.setState({ instances: [instance('opencode')], kinds })
+  })
+
+  afterEach(() => useProviders.setState({ instances: [], kinds: [] }))
+
+  it('needs the owner’s word when the agent can read everything, and the person is told', async () => {
+    app.queued = [aRequest('unread-1')]
+    await begin(aBot())
+    expect(app.sent).toEqual([])
+    expect(threads()).toEqual([])
+    expect(app.replies).toEqual([['unread-1', expect.stringContaining('cannot answer you yet')]])
+    useBots.getState().setBots([aBot({ openReads: true })])
+    app.queued = [aRequest('unread-2')]
+    await takeRequests()
+    await settle()
+    expect(app.sent).toMatchObject([{ isLimited: true }])
+  })
+
+  it('also holds for triggers other people set off, and for a chat from before the bot changed its agent', async () => {
+    app.queued = [aRequest('unread-3', { triggerId: 't1' })]
+    await begin(aBot({ triggers: [aTrigger({ when: { ...onGithub, event: 'mentioned' } })] }))
+    expect(app.sent).toEqual([])
+    expect(app.replies).toContainEqual(['unread-3', expect.stringContaining('cannot answer you yet')])
+    expect(runsOf()[0]?.reason).toContain('OpenCode can read any file')
+    useProviders.setState({ instances: [instance('claude')] })
+    useWorkspace.getState().updateThread(chatId(), { agent: 'opencode' })
+    sendPrompt(chatId(), { text: 'Go', images: [], request: { ...fromAna, requestId: 'unread-4', reply: true } })
+    await settle()
+    expect(app.sent).toEqual([])
+    expect(app.replies).toContainEqual(['unread-4', expect.stringContaining('cannot answer you yet')])
+  })
+
+  it('leaves the owner’s own turns alone', async () => {
+    await begin(aBot({ triggers: [aTrigger()] }))
+    await fire()
+    await endTurn(chatId())
+    sendPrompt(chatId(), { text: 'Mine', images: [], by: 'owner' })
+    await settle()
+    expect(app.sent).toMatchObject([{ isLimited: false }, { isLimited: false }])
+  })
+
+  it('goes on in the workers: not on such an agent, and not in a project of someone else', async () => {
+    useProviders.setState({ instances: [instance('claude')] })
+    const projects = [
+      { id: 'p1', name: 'cors', path: '/code/cors' },
+      { id: 'p2', name: 'secret', path: '/code/secret' }
+    ]
+    useWorkspace.setState({ projects: projects as never })
+    await begin(aBot({ projects }))
+    sendPrompt(chatId(), { text: 'Go', images: [], request: fromAna })
+    await settle()
+    const make = (project: string) =>
+      callTool(chatId(), 'thread_create', { prompt: `Read ${project} on ${app.planned}`, project, workspace: 'shared' })
+    expect(await make('secret')).toMatchObject({ isError: true, text: expect.stringContaining('not the repository') })
+    app.planned = 'opencode'
+    expect(await make('cors')).toMatchObject({ isError: true, text: expect.stringContaining('OpenCode can read any') })
+    app.planned = 'claude'
+    expect((await make('cors')).isError).not.toBe(true)
+    await settle()
+    expect(app.sent.at(-1)).toMatchObject({ isOwn: false, isLimited: true })
+    expect(app.sent.at(-1)?.threadId).not.toBe(chatId())
+    await endTurn(chatId())
+    sendPrompt(chatId(), { text: 'Look there', images: [], by: 'owner' })
+    await settle()
+    expect(
+      await callTool(chatId(), 'thread_create', { prompt: 'x', project: 'secret', workspace: 'shared' })
+    ).not.toMatchObject({ isError: true })
+  })
+})
+
+describe('events on GitHub', () => {
+  const ciFailed = { ...onGithub, event: 'ciFailed' as const }
+  const run = async (id: string, patch: Partial<ChannelRequest>) => {
+    app.queued = [aRequest(id, { triggerId: 't1', event: 'ciFailed', reply: false, access: 'auto', ...patch })]
+    await begin(aBot({ triggers: [aTrigger({ when: ciFailed, access: 'auto' })] }))
+  }
+
+  it('of the owner run with what the owner gave the trigger', async () => {
+    await run('own-1', { requester: 'narangerelt', asker: 'ownEvent' })
+    expect(app.access).toEqual(['auto'])
+    expect(app.sent[0]).toMatchObject({ isOwn: false, isLimited: false })
+  })
+
+  it('that are the owner’s words stay at Supervised', async () => {
+    await run('own-2', { requester: 'narangerelt', asker: 'owner', event: 'mentioned' })
+    expect(app.access).toEqual(['supervised'])
+    expect(app.sent[0]).toMatchObject({ isLimited: true })
+  })
+
+  it('of other people stay at what others may do', async () => {
+    await run('own-3', { requester: 'tomasz', asker: null })
+    expect(app.access).toEqual(['supervised'])
+    expect(app.sent[0]).toMatchObject({ isLimited: true })
   })
 })
 

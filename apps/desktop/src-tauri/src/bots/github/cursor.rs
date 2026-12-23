@@ -39,6 +39,7 @@ pub struct Activity {
 #[serde(rename_all = "camelCase")]
 pub enum AskerRole {
     Owner,
+    OwnEvent,
     Asker,
 }
 

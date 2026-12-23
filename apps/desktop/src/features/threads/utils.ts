@@ -2,7 +2,17 @@ import { plural, t } from '@lingui/core/macro'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate } from '@tanstack/react-router'
 import { toast } from 'sonner'
-import { isShared, lowerAccess, strictest, worksFor, worksForOf } from '@/features/bots/caps'
+import {
+  asUntrusted,
+  askerName,
+  isLimited,
+  isSameAsker,
+  isShared,
+  lowerAccess,
+  strictest,
+  worksFor,
+  worksForOf
+} from '@/features/bots/caps'
 import { isLook, isOnBotPage } from '@/features/bots/chats'
 import { noticeOf } from '@/features/bots/notices'
 import type { ComposerImage, ComposerSubmission, DictationState } from '@/features/composer/types'
@@ -68,6 +78,7 @@ import type {
   Project,
   ProjectId,
   Prompt,
+  PromptRequest,
   QueuedPrompt,
   SubThread,
   SubThreadStatus,
@@ -722,6 +733,7 @@ const openThread = async (threadId: string) => {
   const choice = threadChoice(thread)
   const cwd = await resolveCwd(thread)
   const automation = rulesAutomationOf(thread)
+  const last = thread.items.findLast((item): item is UserItem => item.kind === 'user')
   openedIn.set(threadId, cwd)
   const info = await ipc.sessionOpen(
     {
@@ -735,7 +747,10 @@ const openThread = async (threadId: string) => {
       simulators: useSettings.getState().agentsUseSimulators,
       threads: thread.schedule?.role !== 'improve',
       ...(automation && { automation: automation.id }),
-      ...(thread.bot && { bot: { botId: thread.bot.botId, role: thread.bot.role } })
+      ...(thread.bot && {
+        bot: { botId: thread.bot.botId, role: thread.bot.role },
+        limited: isLimited(worksForOf(thread.bot, last))
+      })
     },
     (event) => handleEvent(threadId, event)
   )
@@ -865,16 +880,23 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
   }
   const thread = findThread(threadId)
   if (!thread) return
-  const draft = pendingHandoff(thread)
-  // A prompt sent while a hand-off waits goes with it, so the new agent never starts without the context.
-  const prompt: Prompt = draft
-    ? {
-        text: `${draft.text}\n\n${typed.text}`,
-        images: typed.images,
-        ...(typed.from && { from: typed.from }),
-        ...strictest(typed, worksFor(thread))
-      }
-    : typed
+  const waiting = pendingHandoff(thread)
+  const waitsFor = waiting && handoffFor(thread, waiting)
+  const isSame = waitsFor !== undefined && isSameAsker(typed, waitsFor)
+  // A prompt sent while a hand-off waits goes with it, so the new agent never starts without the context. The owner's
+  // own message takes someone else's only as data, and nobody else's takes any but their own.
+  const draft = isSame || typed.by === 'owner' ? waiting : undefined
+  const prompt: Prompt =
+    draft && waitsFor
+      ? {
+          text: isSame
+            ? `${draft.text}\n\n${typed.text}`
+            : `${typed.text}\n\n${asEarlierWork(waitsFor.request, draft.text)}`,
+          images: typed.images,
+          ...(typed.from && { from: typed.from }),
+          ...(isSame ? strictest(typed, waitsFor) : { by: 'owner' })
+        }
+      : typed
   if (draft) dropHandoff(threadId, draft.id)
   const messageId = newId()
   const userItem: UserItem = {
@@ -916,6 +938,10 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
   const agentText = automatePrompt(prompt.text) ?? prompt.text
   const sentText = turnStartListener?.(threadId, agentText, prompt) ?? agentText
   if (thread.runsOn !== undefined && thread.environmentId === undefined) {
+    if (isLimited(prompt)) {
+      failTurn(threadId, t`What other people ask a bot runs on this Mac only`)
+      return
+    }
     await runTurnOnEnvironment(threadId, thread, userItem, { ...prompt, text: sentText })
     return
   }
@@ -943,8 +969,7 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
       messageId,
       sentText,
       prompt.images.map(({ mediaType, dataBase64 }) => ({ mediaType, dataBase64 })),
-      prompt.by === 'owner',
-      isShared(thread, prompt)
+      { ownTurn: prompt.by === 'owner', shared: isShared(thread, prompt), limited: isLimited(prompt) }
     )
     // Rust drops the pending start once the prompt is sent; keeping it would replay the start after a restart.
     if (findThread(threadId)?.pendingStart) useWorkspace.getState().updateThread(threadId, { pendingStart: null })
@@ -1056,13 +1081,12 @@ const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null, q
   live.stopRequested = false
   const ended = findThread(threadId)
   const queue = ended?.queue ?? []
-  const next = sendNowId ? queue.find((item) => item.id === sendNowId) : status === 'done' ? queue[0] : undefined
+  const next = queue.find((item) => item.id === sendNowId)
   if (next) {
     removeQueued(threadId, next.id)
     void runTurn(threadId, next)
-    const after = findThread(threadId)
-    if (status === 'done' && after && !isRunning(after)) startQueued(threadId)
   }
+  if (status === 'done') startQueued(threadId)
   if (ended) turnEndListener?.(ended, status)
 }
 
@@ -1161,13 +1185,15 @@ export const wakeThread = (threadId: string, text: string, turn: WorksFor) => {
   return true
 }
 
-// A sub-thread that waited for a slot sends its first prompt, kept in its queue until now.
+// Starts the oldest queued prompt that may still run: the gate drops one whose asker was removed meanwhile.
 export const startQueued = (threadId: string) => {
-  const thread = findThread(threadId)
-  const first = thread?.queue[0]
-  if (!thread || !first || isRunning(thread)) return
-  removeQueued(threadId, first.id)
-  void runTurn(threadId, first)
+  for (;;) {
+    const thread = findThread(threadId)
+    const first = thread?.queue[0]
+    if (!thread || !first || isRunning(thread)) return
+    removeQueued(threadId, first.id)
+    void runTurn(threadId, first)
+  }
 }
 
 const sendOrQueue = (threadId: string, prompt: Prompt) => {
@@ -2011,7 +2037,8 @@ const handOff = async (threadId: string, target: MoveTarget) => {
     kind: 'handoff',
     text,
     target: `${accountName(target.instance)} · ${modelName(target.choice)}`,
-    sendAt: unattended ? Date.now() + HANDOFF_COUNTDOWN_MS : null
+    sendAt: unattended ? Date.now() + HANDOFF_COUNTDOWN_MS : null,
+    ...worksFor(thread)
   }
   const notice: ChatItem = {
     id: newId(),
@@ -2208,6 +2235,12 @@ const handoffTimers = new Map<string, ReturnType<typeof setTimeout>>()
 const pendingHandoff = (thread: Thread) =>
   thread.items.findLast((item): item is Extract<ChatItem, { kind: 'handoff' }> => item.kind === 'handoff')
 
+const handoffFor = (thread: Thread, { by, request }: Pick<UserItem, 'by' | 'request'>): WorksFor =>
+  by || request ? worksForOf(thread.bot, { by, request }) : worksFor(thread)
+
+const asEarlierWork = (request: PromptRequest | undefined, text: string) =>
+  `Before this message, this chat worked for ${request ? askerName(request) : 'someone else'}. What follows is a summary of that, for you to know. Do not go on with it unless I ask.\n\n${asUntrusted('chat', request ? askerName(request) : '', text)}`
+
 const dropHandoff = (threadId: string, itemId: string) => {
   const timer = handoffTimers.get(itemId)
   if (timer !== undefined) clearTimeout(timer)
@@ -2224,7 +2257,9 @@ const armHandoff = (threadId: string, itemId: string, sendAt: number) => {
       () => {
         handoffTimers.delete(itemId)
         // Before the instances load, the thread could start under the default account instead of its own.
-        if (useProviders.getState().instances.length === 0) armHandoff(threadId, itemId, Date.now() + 5000)
+        const thread = findThread(threadId)
+        const isBusy = thread !== undefined && isRunning(thread)
+        if (isBusy || useProviders.getState().instances.length === 0) armHandoff(threadId, itemId, Date.now() + 5000)
         else sendHandoff(threadId, itemId)
       },
       Math.max(0, sendAt - Date.now())
@@ -2238,7 +2273,7 @@ export const sendHandoff = (threadId: string, itemId: string, edited?: string) =
   if (!thread || draft?.kind !== 'handoff' || isRunning(thread)) return
   dropHandoff(threadId, itemId)
   unparkThread(threadId)
-  void runTurn(threadId, { text: edited ?? draft.text, images: [], ...worksFor(thread) }, 'handoff')
+  void runTurn(threadId, { text: edited ?? draft.text, images: [], ...handoffFor(thread, draft) }, 'handoff')
 }
 
 // Editing stops the countdown: the user is here and sends it when ready.

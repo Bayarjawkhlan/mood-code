@@ -167,14 +167,23 @@ pub fn standing(
     owner: Option<&str>,
     happening: &Happening,
 ) -> (Option<Admission>, Access) {
+    let is_owner = |login: &Option<String>| {
+        login
+            .as_deref()
+            .zip(owner)
+            .is_some_and(|(login, owner)| login.eq_ignore_ascii_case(owner))
+    };
+    // A pull request of someone else that the owner only touched still brings that person's code and words.
+    if happening.event.is_plain() && is_owner(&happening.author) && is_owner(&happening.creator) {
+        return (Some(Admission::OwnEvent), trigger.access);
+    }
     let admission = happening
         .author
         .as_deref()
         .and_then(|author| admit(bot, owner, author));
-    // The owner started the trigger, not the event, so an event from the owner's account runs like anyone's.
     let cap = match &admission {
         Some(Admission::Asker { access, .. }) => *access,
-        Some(Admission::OwnerAccount) | None => bot.access_others_max,
+        Some(Admission::OwnerAccount | Admission::OwnEvent) | None => bot.access_others_max,
     };
     (admission, access::lower(trigger.access, cap))
 }
@@ -238,6 +247,7 @@ mod tests {
             look_around: Default::default(),
             notify: Default::default(),
             starter_triggers: vec![],
+            open_reads: false,
         }
     }
 
@@ -364,6 +374,53 @@ mod tests {
                 ..
             }]
         ));
+    }
+
+    #[test]
+    fn what_the_owner_did_runs_with_the_triggers_access_but_what_they_wrote_does_not() {
+        let owner = Some("narangerelt");
+        let by = |file: &str, endpoint, login: &str| {
+            let mut happening = happenings(endpoint, "rs/cors", "moss", &fixture(file))[0].clone();
+            happening.author = Some(login.into());
+            happening.creator = Some(login.into());
+            happening
+        };
+        let access = |event, happening: &Happening| {
+            let trigger = trigger("t", event, vec![]);
+            standing(&bot(vec![]), &trigger, owner, happening)
+        };
+        let run = by("actions-runs.json", Endpoint::FailedRuns, "Narangerelt");
+        assert_eq!(
+            access(GithubEvent::CiFailed, &run),
+            (Some(Admission::OwnEvent), Access::Auto)
+        );
+        let comment = by("issue-comments.json", Endpoint::Comments, "narangerelt");
+        assert_eq!(
+            access(GithubEvent::Mentioned, &comment),
+            (Some(Admission::OwnerAccount), Access::Supervised)
+        );
+        for login in ["ana-k", "tomasz"] {
+            let theirs = by("actions-runs.json", Endpoint::FailedRuns, login);
+            assert_eq!(access(GithubEvent::CiFailed, &theirs).1, Access::Supervised);
+        }
+        let touched = Happening {
+            creator: Some("tomasz".into()),
+            ..run.clone()
+        };
+        assert_eq!(
+            access(GithubEvent::CiFailed, &touched).1,
+            Access::Supervised
+        );
+        assert_eq!(
+            standing(
+                &bot(vec![]),
+                &trigger("t", GithubEvent::CiFailed, vec![]),
+                None,
+                &run
+            )
+            .1,
+            Access::Supervised
+        );
     }
 
     #[test]

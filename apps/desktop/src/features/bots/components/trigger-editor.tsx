@@ -302,8 +302,8 @@ export const TriggerEditor = ({ bot, trigger, starter, now, onClose, onCreated }
           hint={
             isGithub ? (
               <Trans>
-                The most it runs with. An event from your own account, or from someone not on Who can ask, gets at most{' '}
-                {othersAccess}. Approvals go to Home and your Inbox.
+                The most it runs with. Your own pushes, pull requests and releases get all of it, your comments only
+                Supervised, and events from others at most {othersAccess}. Approvals go to Home and your Inbox.
               </Trans>
             ) : (
               <Trans>Each run gets the lower of this and the bot’s access. Approvals go to Home and your Inbox.</Trans>

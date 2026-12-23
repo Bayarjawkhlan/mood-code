@@ -1,11 +1,14 @@
 import { plural, t } from '@lingui/core/macro'
+import { useShallow } from 'zustand/react/shallow'
 import { toast } from 'sonner'
 import { mayUseItem } from '@/features/bots/board'
 import {
   askerName,
   isFromOutside,
+  isLimited,
   isSameAsker,
   lowerAccess,
+  readsRefusal,
   strictest,
   worksFor,
   worksForOf
@@ -60,6 +63,7 @@ import { settleKeepingWorktree } from '@/features/worktrees/settled'
 import { defaultBase, effectiveWorkspace, newThreadWorktree } from '@/features/worktrees/utils'
 import { ipc } from '@/lib/ipc'
 import type {
+  AgentKind,
   AutomationToolName,
   BotToolName,
   CoordinatorApprovalQuery,
@@ -83,6 +87,7 @@ import {
 import {
   closeQuestions,
   handoffPrompt,
+  heldReport,
   markSent,
   markUnsent,
   mayCarry,
@@ -283,18 +288,30 @@ type Placement = Partial<Pick<Thread, 'worktree' | 'cwd' | 'projectId' | 'bot'>>
 
 // A bot's chat works in its home folder, so its workers start from one of the bot's projects instead: a new
 // worktree from the project's checked-out branch, made on the worker's first send, or the project folder itself.
+// Someone who may ask about one repository must not get another project's code read out to them.
+const isProjectOf = async (root: string, repo: string) => {
+  const repos = await ipc.prRepos(root).catch(() => [])
+  return repos.some((known) => known.toLowerCase() === repo.toLowerCase())
+}
+
 const botWorkerPlacement = async (
   caller: Thread,
   args: Json,
   workspace: ThreadParent['workspace'],
   title: string,
-  turn: WorksFor
+  turn: WorksFor,
+  isOwnersProject: boolean
 ): Promise<{ placement: Placement; where: string }> => {
   const botId = caller.bot?.botId ?? ''
   const bot = useBots.getState().bots.find((candidate) => candidate.id === botId) ?? refuse('This bot was deleted.')
   const picked = pickBotProject(bot, useWorkspace.getState().projects, stringArg(args, 'project'))
   if ('refusal' in picked) return refuse(picked.refusal)
   const { project } = picked
+  const repo = isOwnersProject || !isLimited(turn) ? null : (turn.request?.reference?.split('#')[0] ?? '')
+  if (repo !== null && !(await isProjectOf(project.path, repo)))
+    return refuse(
+      `${project.name} is not the repository this request came from, and what you answer is public. Only the owner can start work there.`
+    )
   const link: Placement['bot'] = {
     botId,
     role: 'worker',
@@ -350,7 +367,13 @@ const newThread = (fields: NewThread): Thread => {
 }
 
 // What one thread starts while working for someone else keeps that person and their cap, however deep it goes.
-const spawnSubThread = async (caller: Thread, args: Json, turn: WorksFor): Promise<Thread> => {
+const agentRefusing = (botId: string | undefined, kind: AgentKind) =>
+  readsRefusal(
+    useBots.getState().bots.find((bot) => bot.id === botId),
+    useProviders.getState().kinds.find((info) => info.kind === kind)
+  )
+
+const spawnSubThread = async (caller: Thread, args: Json, turn: WorksFor, isOwnersProject = false): Promise<Thread> => {
   const prompt = textArg(args, 'thread_create', 'prompt')
   const rawWorkspace = args.workspace ?? 'own'
   if (rawWorkspace !== 'own' && rawWorkspace !== 'shared') refuse('workspace must be "own" or "shared".')
@@ -363,9 +386,14 @@ const spawnSubThread = async (caller: Thread, args: Json, turn: WorksFor): Promi
   const folder = isBotChat ? null : parentFolder(caller)
   const id = newId()
   const title = titleOf(stringArg(args, 'title') ?? titleFromPrompt(prompt))
-  const botWorker = isBotChat ? await botWorkerPlacement(caller, args, workspace, title, turn) : null
+  const botWorker = isBotChat ? await botWorkerPlacement(caller, args, workspace, title, turn, isOwnersProject) : null
   const plan = await ipc.threadsPlan(planRequest(caller, args, workspace, turn))
   if (plan.type === 'refused') return refuse(plan.reason)
+  const agent = isLimited(turn) ? agentRefusing(caller.bot?.botId, plan.kind) : null
+  if (agent !== null)
+    return refuse(
+      `${agent} can read any file on this Mac, so it does not work for people other than the owner. Use Claude Code or Codex.`
+    )
 
   const choice: ModelChoice = {
     instanceId: plan.instanceId,
@@ -480,7 +508,7 @@ export const startBotWorker = async (
   chat: Thread,
   task: { prompt: string; title: string; project: string; workspace: ThreadParent['workspace'] },
   request: PromptRequest
-) => (await spawnSubThread(chat, task, { request })).id
+) => (await spawnSubThread(chat, task, { request }, true)).id
 
 const neverStarted = (thread: Thread) => thread.turnStartedAt === null && thread.items.length === 0
 
@@ -1095,24 +1123,35 @@ const announced = new Set<string>()
 
 type Waiting = { kind: 'item' | 'approval'; id: string; text: string; sender: WorksFor }
 
-// What waits for this parent, with who each sender works for.
-const waitingFor = (parent: Thread): Array<Waiting> => {
-  const senderOf = (threadId: string) => {
-    const sender = findThread(threadId)
-    return sender ? worksFor(sender) : worksForOf(parent.bot, undefined)
-  }
-  const items = pendingDelivery(parent.items).map(({ id, senderId, text }) => ({
-    kind: 'item' as const,
+const senderIn = (parent: Thread, threads: ReadonlyArray<Thread>, senderId: string) => {
+  const sender = threads.find((thread) => thread.id === senderId)
+  return sender ? worksFor(sender) : worksForOf(parent.bot, undefined)
+}
+
+const itemsWaitingFor = (parent: Thread, threads: ReadonlyArray<Thread>): Array<Waiting> =>
+  pendingDelivery(parent.items).map(({ id, senderId, text }) => ({
+    kind: 'item',
     id,
     text,
-    sender: senderOf(senderId)
+    sender: senderIn(parent, threads, senderId)
   }))
+
+// What waits for this parent, with who each sender works for.
+const waitingFor = (parent: Thread): Array<Waiting> => {
+  const threads = threadsNow()
   const approvals = [...approvalNotes].flatMap(([key, note]) =>
     note.parentId === parent.id && !announced.has(key)
-      ? [{ kind: 'approval' as const, id: key, text: note.text, sender: senderOf(key.split('/')[0] ?? '') }]
+      ? [
+          {
+            kind: 'approval' as const,
+            id: key,
+            text: note.text,
+            sender: senderIn(parent, threads, key.split('/')[0] ?? '')
+          }
+        ]
       : []
   )
-  return [...items, ...approvals]
+  return [...itemsWaitingFor(parent, threads), ...approvals]
 }
 
 const take = (parentId: string, waiting: ReadonlyArray<Waiting>) => {
@@ -1145,12 +1184,39 @@ const takePending = (parentId: string, turn: WorksFor) => {
 const deliverPending = (parentId: string) => {
   const parent = findThread(parentId)
   if (!parent || isRunning(parent) || parent.wakeOnResults === false || parent.archivedAt !== null) return
+  const [first] = waitingFor(parent)
+  if (first) deliverGroup(parent, first)
+}
+
+const deliverGroup = (parent: Thread, first: Waiting) => {
   const waiting = waitingFor(parent)
-  const [first] = waiting
-  if (!first) return
   const group = waiting.filter((entry) => isSameAsker(entry.sender, first.sender))
   const turn = group.reduce((lowest, entry) => strictest(lowest, entry.sender), first.sender)
-  wakeThread(parentId, wakePrompt(take(parentId, group)), turn)
+  wakeThread(parent.id, wakePrompt(take(parent.id, group)), turn)
+}
+
+type HeldReports = { name: string; count: number }
+
+// Reports for someone else that nothing will start a turn for: the thread is not woken by results, or it was cut off.
+export const heldReportsOf = (threads: ReadonlyArray<Thread>, threadId: string): HeldReports | null => {
+  const parent = threads.find((thread) => thread.id === threadId)
+  if (!parent || isRunning(parent)) return null
+  const waiting = itemsWaitingFor(parent, threads)
+  const first = heldReport(waiting)
+  if (!first?.sender.request) return null
+  return {
+    name: askerName(first.sender.request),
+    count: waiting.filter((entry) => isSameAsker(entry.sender, first.sender)).length
+  }
+}
+
+export const useHeldReports = (threadId: string) =>
+  useWorkspace(useShallow((state) => heldReportsOf(state.threads, threadId)))
+
+export const runHeldReports = (threadId: string) => {
+  const parent = findThread(threadId)
+  const first = parent && !isRunning(parent) ? heldReport(waitingFor(parent)) : null
+  if (parent && first) deliverGroup(parent, first)
 }
 
 const addResult = (sub: Thread, parentId: string, text: string, status: ReportStatus, isDelivered: boolean) => {

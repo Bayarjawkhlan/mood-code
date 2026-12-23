@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -62,20 +64,36 @@ pub fn permission_mode(access: Access) -> &'static str {
     }
 }
 
+// What a session may do without asking the owner.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Guard {
+    Open,
+    // For someone else: reading outside its folders asks, except in `read_dirs`.
+    Limited {
+        read_dirs: Vec<PathBuf>,
+        // A `.env` file is in reach of `cat` and `grep`, which run without asking inside the folder.
+        holds_secrets: bool,
+    },
+    ReadOnly,
+}
+
 // The person's settings, hooks, plugins, skills and MCP servers can each let something run without asking. The empty list
 // of setting sources loads none of the settings files, not even one an agent left in the session's folder.
-const READ_ONLY_ARGS: [&str; 8] = [
+const GUARDED_ARGS: [&str; 4] = [
     "--strict-mcp-config",
     "--setting-sources",
     "",
     "--disable-slash-commands",
+];
+
+const READ_ONLY_ARGS: [&str; 4] = [
     "--tools",
     "Read,Glob,Grep,Bash",
     "--disallowedTools",
     "Edit,Write,MultiEdit,NotebookEdit",
 ];
 
-pub fn launch_args(start: &Start, options: &SessionOptions, read_only: bool) -> Vec<String> {
+pub fn launch_args(start: &Start, options: &SessionOptions, guard: &Guard) -> Vec<String> {
     let mut args: Vec<String> = [
         "-p",
         "--input-format",
@@ -110,11 +128,30 @@ pub fn launch_args(start: &Start, options: &SessionOptions, read_only: bool) -> 
         settings["fastMode"] = json!(true);
     }
     // Claude Code runs commands it knows to be read-only without asking, unless a rule says to ask.
-    if read_only {
-        settings["permissions"] = json!({ "ask": ["Bash"] });
+    match guard {
+        Guard::Open => {}
+        // `//` starts an absolute path in a rule. `ps` prints what other programs were started with.
+        Guard::Limited {
+            read_dirs,
+            holds_secrets,
+        } => {
+            settings["autoMemoryEnabled"] = json!(false);
+            settings["permissions"] = json!({
+                "allow": read_dirs.iter().map(|dir| format!("Read(/{}/**)", dir.display())).collect::<Vec<_>>(),
+                "ask": [
+                    "Read(**/.env)",
+                    "Read(**/.env.*)",
+                    if *holds_secrets { "Bash" } else { "Bash(ps:*)" },
+                ],
+            });
+        }
+        Guard::ReadOnly => settings["permissions"] = json!({ "ask": ["Bash"] }),
     }
     args.extend(["--settings".into(), settings.to_string()]);
-    if read_only {
+    if *guard != Guard::Open {
+        args.extend(GUARDED_ARGS.map(String::from));
+    }
+    if *guard == Guard::ReadOnly {
         args.extend(READ_ONLY_ARGS.map(String::from));
     }
     match start {
@@ -335,7 +372,7 @@ mod tests {
         let start = Start::New {
             session_id: "s1".into(),
         };
-        let args = launch_args(&start, &SessionOptions::default(), true);
+        let args = launch_args(&start, &SessionOptions::default(), &Guard::ReadOnly);
         let after = |name: &str| {
             let at = args.iter().position(|arg| arg == name).unwrap();
             args[at + 1].as_str()
@@ -350,13 +387,38 @@ mod tests {
     }
 
     #[test]
+    fn a_session_for_someone_else_leaves_the_owners_rules_and_servers_out() {
+        let start = Start::New {
+            session_id: "s1".into(),
+        };
+        let guard = Guard::Limited {
+            read_dirs: vec![PathBuf::from("/vault/bots/moss/skills")],
+            holds_secrets: true,
+        };
+        let args = launch_args(&start, &SessionOptions::default(), &guard);
+        let after = |flag: &str| args[args.iter().position(|arg| arg == flag).unwrap() + 1].clone();
+        assert_eq!(after("--setting-sources"), "");
+        assert!(args.contains(&"--strict-mcp-config".into()));
+        assert!(!args.contains(&"--tools".into()));
+        let settings: Value = serde_json::from_str(&after("--settings")).unwrap();
+        assert_eq!(
+            settings["permissions"]["allow"],
+            json!(["Read(//vault/bots/moss/skills/**)"])
+        );
+        assert_eq!(
+            settings["permissions"]["ask"],
+            json!(["Read(**/.env)", "Read(**/.env.*)", "Bash"])
+        );
+    }
+
+    #[test]
     fn launch_args_cover_each_start() {
         let args = launch_args(
             &Start::New {
                 session_id: "s1".into(),
             },
             &options(),
-            false,
+            &Guard::Open,
         );
         assert_eq!(
             args.join(" "),
@@ -372,7 +434,7 @@ mod tests {
                 session_id: "b".into(),
             },
             &SessionOptions::default(),
-            false,
+            &Guard::Open,
         );
         assert!(
             fork.join(" ")
@@ -384,7 +446,7 @@ mod tests {
                 at: "u3".into(),
             },
             &SessionOptions::default(),
-            false,
+            &Guard::Open,
         );
         assert!(
             rewind
@@ -399,7 +461,7 @@ mod tests {
                 fast: true,
                 ..SessionOptions::default()
             },
-            false,
+            &Guard::Open,
         );
         assert!(
             fast.join(" ").ends_with(

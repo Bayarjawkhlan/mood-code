@@ -55,6 +55,9 @@ impl Default for GithubChannel {
 pub struct AccessDraft {
     pub askers: Vec<Asker>,
     pub github: GithubChannel,
+    // Lets other people ask even when the bot's agent can read any file on this Mac.
+    #[serde(default)]
+    pub open_reads: bool,
 }
 
 pub fn rank(access: Access) -> u8 {
@@ -143,6 +146,7 @@ pub fn checked(draft: AccessDraft, others_max: Access) -> AppResult<AccessDraft>
             repos,
             at_once: draft.github.at_once.clamp(1, AT_ONCE_MAX),
         },
+        open_reads: draft.open_reads,
     })
 }
 
@@ -150,13 +154,15 @@ pub fn checked(draft: AccessDraft, others_max: Access) -> AppResult<AccessDraft>
 pub enum Admission {
     // The owner's GitHub account. Agents on this Mac post from it too, and GitHub does not say which of the two wrote.
     OwnerAccount,
+    // Something the owner's account did that asks for nothing by itself: the trigger's instructions are the request.
+    OwnEvent,
     Asker { access: Access, can_ask_for: String },
 }
 
 impl Admission {
     pub fn access(&self) -> Access {
         match self {
-            Self::OwnerAccount => Access::Supervised,
+            Self::OwnerAccount | Self::OwnEvent => Access::Supervised,
             Self::Asker { access, .. } => *access,
         }
     }
@@ -284,6 +290,7 @@ mod tests {
     #[test]
     fn drafts_are_tidied_and_capped() {
         let draft = AccessDraft {
+            open_reads: false,
             askers: vec![
                 Asker {
                     login: " @ana-k ".into(),
@@ -320,6 +327,7 @@ mod tests {
     #[test]
     fn bad_drafts_are_refused() {
         let twice = AccessDraft {
+            open_reads: false,
             askers: vec![ana(Access::Supervised), ana(Access::Supervised)],
             github: GithubChannel::default(),
         };
@@ -333,6 +341,7 @@ mod tests {
             "ana_k",
         ] {
             let draft = AccessDraft {
+                open_reads: false,
                 askers: vec![Asker {
                     login: login.into(),
                     ..ana(Access::Supervised)
@@ -343,6 +352,7 @@ mod tests {
         }
         for repo in ["cors", "rs/cors/extra", "../x", "https://gitlab.com/a/b"] {
             let draft = AccessDraft {
+                open_reads: false,
                 askers: vec![],
                 github: GithubChannel {
                     enabled: true,

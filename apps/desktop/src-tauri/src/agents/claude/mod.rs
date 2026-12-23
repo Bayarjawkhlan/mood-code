@@ -15,7 +15,7 @@ use tokio::io::{AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, oneshot};
 
 pub use kind::Kind;
-pub use protocol::{Start, catalog};
+pub use protocol::{Guard, Start, catalog};
 
 use self::parse::StreamParser;
 use self::protocol::Incoming;
@@ -64,7 +64,7 @@ pub struct Launch<'a> {
     pub options: &'a SessionOptions,
     // Flags from outside the provider, such as the memory server's `--mcp-config`.
     pub extra_args: &'a [String],
-    pub read_only: bool,
+    pub guard: Guard,
 }
 
 impl ClaudeProcess {
@@ -78,7 +78,7 @@ impl ClaudeProcess {
             .args(protocol::launch_args(
                 launch.start,
                 launch.options,
-                launch.read_only,
+                &launch.guard,
             ))
             .args(launch.extra_args)
             .current_dir(launch.cwd)

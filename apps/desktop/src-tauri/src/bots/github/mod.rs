@@ -192,6 +192,7 @@ impl Source for BotSource {
 fn role_of(admission: Option<&Admission>) -> Option<AskerRole> {
     admission.map(|admission| match admission {
         Admission::OwnerAccount => AskerRole::Owner,
+        Admission::OwnEvent => AskerRole::OwnEvent,
         Admission::Asker { .. } => AskerRole::Asker,
     })
 }
@@ -548,6 +549,7 @@ mod tests {
             look_around: Default::default(),
             notify: Default::default(),
             starter_triggers: vec![],
+            open_reads: false,
         }
     }
 

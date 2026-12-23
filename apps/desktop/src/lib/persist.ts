@@ -296,7 +296,14 @@ const parseItem = (raw: unknown): ChatItem | null => {
     }
     case 'handoff':
       return typeof raw.text === 'string'
-        ? { id, kind: 'handoff', text: raw.text, target: stringOr(raw.target, ''), sendAt: numberOr(raw.sendAt, null) }
+        ? {
+            id,
+            kind: 'handoff',
+            text: raw.text,
+            target: stringOr(raw.target, ''),
+            sendAt: numberOr(raw.sendAt, null),
+            ...parseMark(raw)
+          }
         : null
     case 'threadResult':
       return typeof raw.threadId === 'string' && typeof raw.text === 'string'

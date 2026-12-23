@@ -75,7 +75,8 @@ export type PromptRequest = {
   source: BotSource
   requestId: string | null
   requester: string | null
-  asker: 'owner' | 'asker' | null
+  // `ownEvent`: something the owner did on GitHub, such as a push, set off a trigger.
+  asker: 'owner' | 'ownEvent' | 'asker' | null
   access: Access
   reference: string | null
   url: string | null
@@ -171,7 +172,10 @@ export type ChatItem =
   // `answers` is null when the questions went unanswered.
   | { id: string; kind: 'questions'; questions: Array<AnsweredQuestion>; answers: Array<string> | null }
   // A hand-off waiting to be sent; `sendAt` is set when nobody was watching and it sends on its own.
-  | { id: string; kind: 'handoff'; text: string; target: string; sendAt: number | null }
+  | ({ id: string; kind: 'handoff'; text: string; target: string; sendAt: number | null } & Pick<
+      UserItem,
+      'by' | 'request'
+    >)
   | ThreadResultItem
   | ThreadQuestionItem
   | ThreadHandoffItem

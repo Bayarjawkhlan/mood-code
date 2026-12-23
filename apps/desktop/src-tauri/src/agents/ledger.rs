@@ -53,6 +53,8 @@ pub struct Ledger {
     pub read_only: Option<Reach>,
     // People other than the owner read what this thread answers, so the owner's notes stay out of it.
     pub is_shared: bool,
+    // The turn works for someone other than the owner, so it reads only in its own folders unless the owner approves.
+    pub is_limited: bool,
     // The working folder and the extra folders: where a remembered file-tool rule applies.
     pub roots: Vec<PathBuf>,
 }
@@ -166,6 +168,7 @@ impl SharedLedger {
             is_own_turn: true,
             read_only: None,
             is_shared: false,
+            is_limited: false,
             roots: Vec::new(),
         })))
     }

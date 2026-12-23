@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { useProviders } from '@/features/models/store'
 import { RulesList } from '@/features/schedules/components/rules-list'
 import { ACCESS_OPTIONS } from '@/features/settings/constants'
 import { formatClock, timeAgo, useDateFormat } from '@/lib/dates'
@@ -35,6 +36,9 @@ export const BotAccess = ({ bot, now }: { bot: Bot; now: number }) => {
   const status = useBots((state) => state.github[bot.id] ?? null)
   const waiting = useBots((state) => state.waiting.filter((request) => request.botId === bot.id).length)
 
+  const kind = useProviders((state) => state.instances.find((instance) => instance.id === bot.instanceId)?.kind)
+  const kindInfo = useProviders((state) => state.kinds.find((info) => info.kind === kind))
+
   const [activity, setActivity] = useState<Array<BotActivity>>([])
   const [repoInput, setRepoInput] = useState('')
   const [loginInput, setLoginInput] = useState('')
@@ -56,7 +60,8 @@ export const BotAccess = ({ bot, now }: { bot: Bot; now: number }) => {
     }
   }, [bot.id])
 
-  const save = (patch: Partial<AccessDraft>) => saveAccess(bot.id, { askers: bot.askers, github: bot.github, ...patch })
+  const save = (patch: Partial<AccessDraft>) =>
+    saveAccess(bot.id, { askers: bot.askers, github: bot.github, openReads: bot.openReads, ...patch })
 
   const handleAddRepo = async (event: FormEvent) => {
     event.preventDefault()
@@ -89,6 +94,10 @@ export const BotAccess = ({ bot, now }: { bot: Bot; now: number }) => {
   const repoDraft = repoFromInput(repoInput)
   const loginDraft = loginInput.trim().replace(/^@/, '')
   const owner = status?.login ?? null
+  const agent = kindInfo?.label ?? ''
+  const readsAll = kindInfo?.capabilities.limitsReads === false
+  const asksAnyway =
+    (kind === 'claude' || kind === 'ollama') && (bot.accessOthersMax === 'auto' || bot.accessOthersMax === 'full')
   return (
     <div className='h-full overflow-y-auto'>
       <div className='mx-auto flex max-w-5xl flex-col gap-8 px-8 py-7'>
@@ -259,6 +268,36 @@ export const BotAccess = ({ bot, now }: { bot: Bot; now: number }) => {
               </Trans>
             </span>
           </p>
+          {readsAll ? (
+            <div className='flex items-center gap-4 rounded-[3px] border border-line2 px-4 py-3 text-[13px]'>
+              <div className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                <span id='open-reads-label' className='font-medium'>
+                  <Trans>Let other people ask anyway</Trans>
+                </span>
+                <span id='open-reads-hint' className='text-fg2'>
+                  <Trans>
+                    {agent} can read any file on this Mac, and its answers are public. While this is off, {name} tells
+                    them it cannot answer yet. Claude Code and Codex stay inside the folder they work in.
+                  </Trans>
+                </span>
+              </div>
+              <Switch
+                checked={bot.openReads}
+                aria-labelledby='open-reads-label'
+                aria-describedby='open-reads-hint'
+                onCheckedChange={(openReads) => void save({ openReads })}
+              />
+            </div>
+          ) : kindInfo ? (
+            <p className='text-[13px] text-fg2'>
+              <Trans>
+                For them, {agent} reads only the folder it works in. Anything else on this Mac asks you first.
+              </Trans>{' '}
+              {asksAnyway ? (
+                <Trans>Commands ask you too, although you gave others more access: {agent} cannot limit them.</Trans>
+              ) : null}
+            </p>
+          ) : null}
           <table className='w-full text-left text-[13px]'>
             <thead>
               <tr className='border-b border-line'>

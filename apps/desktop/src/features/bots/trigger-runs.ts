@@ -12,12 +12,20 @@ import { newId, useWorkspace } from '@/features/workspace/store'
 import type { PromptRequest, Thread } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
 import type { Bot, ChannelRequest, ScheduleFire, Trigger } from '@/lib/ipc'
-import { lowerAccess } from './caps'
+import { isLimited, lowerAccess } from './caps'
 import { chatForRequest, chatForTrigger } from './chat-threads'
 import { aboutOf } from './chats'
 import { STUCK_MS, TRIGGER_SYNC_DELAY_MS } from './constants'
 import { addItem, itemsOf, patchItem } from './items'
-import { addWaiting, closeRequest, promptNow, requestAccessNow, startWaiting } from './requests'
+import {
+  addWaiting,
+  closeRequest,
+  promptNow,
+  refuseReads,
+  refusingAgent,
+  requestAccessNow,
+  startWaiting
+} from './requests'
 import { useBots } from './store'
 import type { TriggerRun } from './types'
 import {
@@ -221,6 +229,11 @@ const requestOf = (bot: Bot, trigger: Trigger, run: TriggerRun): PromptRequest =
   const access = requestAccessNow(bot, run.request)
   const login = run.request.requester ?? ''
   if (access === null) throw new SetupError(t`${login} is no longer on Who can ask`)
+  const agent = isLimited({ request }) ? refusingAgent(bot) : null
+  if (agent !== null) {
+    refuseReads(run.request)
+    throw new SetupError(t`${agent} can read any file on this Mac, so other people’s events do not run on it yet`)
+  }
   return { ...request, access: lowerAccess(access, trigger.access) }
 }
 

@@ -154,7 +154,11 @@ const RequestLine = ({ prompt }: { prompt: UserItem }) => {
       {request.asker === null || access === null ? null : (
         <span className='flex items-center gap-1 text-ok'>
           <ShieldIcon aria-hidden className='size-3' />
-          {request.asker === 'owner' ? <Trans>you · {access}</Trans> : <Trans>on Who can ask · {access}</Trans>}
+          {request.asker === 'owner' || request.asker === 'ownEvent' ? (
+            <Trans>you · {access}</Trans>
+          ) : (
+            <Trans>on Who can ask · {access}</Trans>
+          )}
         </span>
       )}
       {request.asker === null && request.requester !== null && access !== null ? (

@@ -279,14 +279,20 @@ Chromium runtimes. One Tauri app cuts that memory.
   or you, gets a turn in the chat of that issue or pull request, headed by its source (GH, "@ana-k on rs/cors#201", on Who can ask ·
   Supervised; the turn shows the person's words, with What the agent got one click away), and the turn, plus any
   worker it starts, runs at that person's Most access, never above Others' access. A comment from your own GitHub
-  account runs at Supervised, because an agent using `gh` writes as you too. More requests than the bot may answer at
+  account runs at Supervised, because an agent using `gh` writes as you too; your own pushes, pull requests and
+  releases only set off your trigger, so they run with its access. Such a turn, and every worker it starts, reads only
+  the folder it works in, and a worker only starts in a project of the repository the request came from. Codex enforces
+  that with a permission profile; Claude Code asks you before it reads or runs anything else, so Auto and Full access
+  still ask there. The other agents can read any file on the Mac, so they do not answer other people, and say so on
+  GitHub, until you turn on **Let other people ask anyway** on the Access page. More requests than the bot may answer at
   the same time, or more than 20 in an hour, wait, and Mood Code replies that they are in the queue. Access is checked
   again when a turn starts, so removing someone also stops what they had waiting. When the turn ends, Mood Code
   posts the bot's last reply as a comment through `gh` as you, ending "Asked by @ana-k via Moss" and "— Moss (bot)".
   Events from people not on the list run at most at Others' access. Everything a turn for someone else starts, a
   worker, a message to one or a trigger, keeps their access, and no other agent may approve its requests. Someone else's turn sees
   only the board items they asked for and the workers started for them, no triggers, and none of the bot's or your notes,
-  and the memory curator does not read those chats. The home
+  and the memory curator does not read those chats. A worker's report for someone else never goes into your own turn:
+  if results do not start turns in that chat, it says that the report waits, with **Continue for <name>**. The home
   chat's header filters turns: All, You, Triggers. Home's **Reach it from** lists Chat and GitHub with their state and links to Access.
 - **Inbox** (specs `desktop/0051`, `desktop/0077` AC-12): the home page; `/` always leads to it, and Threads with no thread
   open shows an empty state with New thread. The app opens on it at launch (the saved

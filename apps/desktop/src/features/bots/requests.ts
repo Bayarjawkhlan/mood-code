@@ -1,5 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
+import { useProviders } from '@/features/models/store'
 import { childrenOf, isBusy } from '@/features/orchestration/views'
 import { startedLastHour } from '@/features/schedules/engine'
 import { isRunAsking } from '@/features/threads/asking'
@@ -7,8 +8,8 @@ import { isRunning, sendPrompt } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Prompt, Thread, UserItem } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
-import type { Access, Bot, ChannelRequest } from '@/lib/ipc'
-import { isFromOutside, lowerAccess } from './caps'
+import type { Access, AgentKind, Bot, ChannelRequest } from '@/lib/ipc'
+import { isFromOutside, isLimited, lowerAccess, readsRefusal } from './caps'
 import { chatForRequest } from './chat-threads'
 import { aboutOf, newestChatAbout } from './chats'
 import { DIRECT_PER_HOUR, STUCK_MS } from './constants'
@@ -38,6 +39,20 @@ export const closeRequest = (request: Pick<ChannelRequest, 'id' | 'botId' | 'rep
   })
 }
 
+const kindInfo = (kind: AgentKind | undefined) => useProviders.getState().kinds.find((info) => info.kind === kind)
+
+const kindOf = (bot: Bot) =>
+  kindInfo(useProviders.getState().instances.find((instance) => instance.id === bot.instanceId)?.kind)
+
+// The agent that keeps the bot from working for other people, or null.
+export const refusingAgent = (bot: Bot) => readsRefusal(bot, kindOf(bot))
+
+// Posted on GitHub, so in English like the bot's other notes there.
+const CANNOT_ANSWER =
+  'I cannot answer you yet: the agent I run on can read any file on my owner’s Mac. My owner has to allow that first.'
+
+export const refuseReads = (request: ChannelRequest) => closeRequest(request, CANNOT_ANSWER)
+
 type Caller = Pick<ChannelRequest, 'asker' | 'requester' | 'access'>
 
 // What a request may use now: it may have waited since it was let in. Null when only people on Who can ask may ask for
@@ -47,6 +62,7 @@ const accessNow = (
   { asker, requester, access }: Caller,
   isAsking: boolean
 ): Access | null => {
+  if (asker === 'ownEvent') return access
   if (asker === 'owner') return lowerAccess(access, isAsking ? 'supervised' : bot.accessOthersMax)
   const listed = bot.askers.find(
     ({ login, channels }) => login.toLowerCase() === requester?.toLowerCase() && channels.includes('github')
@@ -67,6 +83,12 @@ export const promptNow = (thread: Thread, prompt: Prompt): Prompt | null => {
   const access = bot ? accessNow(bot, request, isMention) : 'supervised'
   if (access === null && request.requestId !== null && thread.bot.role === 'chat') {
     closeRequest({ id: request.requestId, botId: thread.bot.botId, reply: request.reply }, null)
+    return null
+  }
+  // The chat may be from before the bot changed its agent. Any other turn is refused by Rust, where its thread shows it.
+  const isAnswer = request.requestId !== null && request.runId === undefined && thread.bot.role === 'chat'
+  if (isAnswer && isLimited(prompt) && readsRefusal(bot, kindInfo(thread.agent)) !== null) {
+    closeRequest({ id: request.requestId ?? '', botId: thread.bot.botId, reply: request.reply }, CANNOT_ANSWER)
     return null
   }
   return { ...prompt, by: undefined, request: { ...request, access: access ?? 'supervised' } }
@@ -99,6 +121,10 @@ const start = (bot: Bot, request: ChannelRequest) => {
   const access = requestAccessNow(bot, request)
   if (access === null || !bot.github.enabled) {
     closeRequest(request, null)
+    return
+  }
+  if (refusingAgent(bot) !== null) {
+    refuseReads(request)
     return
   }
   sendPrompt(chatForRequest(bot, request), {

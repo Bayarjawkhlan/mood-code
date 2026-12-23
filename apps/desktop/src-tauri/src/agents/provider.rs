@@ -18,6 +18,8 @@ pub struct Capabilities {
     pub move_session: bool,
     pub usage: bool,
     pub allow_for_session: bool,
+    // Whether a turn for someone other than the owner can be kept from reading outside its folders without asking.
+    pub limits_reads: bool,
 }
 
 pub struct Profile {

@@ -90,6 +90,10 @@ export const requesterOf = (thread: Parameters<typeof worksFor>[0]): string | nu
   return request ? askerName(request) : null
 }
 
+// The first report the owner's own message will not take along, because it belongs to someone else's request.
+export const heldReport = <T extends { sender: WorksFor }>(waiting: ReadonlyArray<T>) =>
+  waiting.find((entry) => entry.sender.request !== undefined) ?? null
+
 // A turn may take along only what comes from the same asker, with no less access than the turn has: a report from
 // someone else's worker is their text, and it waits for a turn of its own.
 export const mayCarry = (turn: WorksFor, sender: WorksFor) =>

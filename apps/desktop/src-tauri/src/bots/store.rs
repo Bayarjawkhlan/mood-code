@@ -87,6 +87,8 @@ pub struct Bot {
     pub askers: Vec<Asker>,
     #[serde(default)]
     pub github: GithubChannel,
+    #[serde(default)]
+    pub open_reads: bool,
     // None on a bot from before faces: the web view picks one from its name.
     #[serde(default)]
     pub face: Option<Face>,
@@ -387,6 +389,7 @@ impl BotStore {
             triggers: Vec::new(),
             askers: Vec::new(),
             github: GithubChannel::default(),
+            open_reads: false,
             face: Some(face),
             look_around,
             notify: settings.notify,
@@ -426,6 +429,8 @@ impl BotStore {
         let bot = Bot {
             handle,
             name,
+            // The owner said it about the agent the bot had.
+            open_reads: before.open_reads && settings.instance_id == before.instance_id,
             instance_id: settings.instance_id,
             model: settings.model,
             home_folder: home.to_string_lossy().into_owned(),
@@ -492,6 +497,7 @@ impl BotStore {
             let draft = access::checked(draft, bot.access_others_max)?;
             bot.askers = draft.askers;
             bot.github = draft.github;
+            bot.open_reads = draft.open_reads;
             Ok(bot.clone())
         })
     }
@@ -1278,6 +1284,7 @@ mod tests {
             .save_access(
                 "b1",
                 AccessDraft {
+                    open_reads: true,
                     askers: vec![Asker {
                         login: "ana-k".into(),
                         channels: vec![Channel::Github],
@@ -1296,10 +1303,16 @@ mod tests {
         assert_eq!(f.store.get("b1").unwrap().github.repos, vec!["rs/cors"]);
         let lowered = f.store.update("b1", settings("Moss")).unwrap();
         assert_eq!(lowered.askers[0].max_access, Access::Supervised);
-        assert!(lowered.github.enabled);
+        assert!(lowered.github.enabled && lowered.open_reads);
+        let other_agent = BotSettings {
+            instance_id: "gemini:default".into(),
+            ..settings("Moss")
+        };
+        assert!(!f.store.update("b1", other_agent).unwrap().open_reads);
         let refused = f.store.save_access(
             "b1",
             AccessDraft {
+                open_reads: true,
                 askers: vec![],
                 github: GithubChannel {
                     enabled: true,

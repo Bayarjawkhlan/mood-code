@@ -1363,18 +1363,111 @@ export type LspEvent =
   | { type: 'download'; name: string; downloaded: number; total: number }
   | { type: 'exited'; code: number | null; stderr: string }
 
-export type SearchQuery = {
+// `replacement` null only finds.
+export type FindQuery = {
   pattern: string
   matchCase: boolean
   wholeWord: boolean
   isRegex: boolean
+  preserveCase: boolean
+  replacement: string | null
+}
+// `openFiles` searches only those, ignored or not; `changedFiles` looks again at those of the usual files.
+export type SearchQuery = FindQuery & {
   include: Array<string>
   exclude: Array<string>
+  ignoredFiles: boolean
+  openFiles: Array<string> | null
+  changedFiles: Array<string> | null
+  countOnly: boolean
 }
-// `column`, `length` and `previewColumn` count UTF-16 code units; `line` is 1-based.
-export type SearchMatch = { line: number; column: number; length: number; preview: string; previewColumn: number }
-export type SearchFile = { path: string; matches: Array<SearchMatch> }
-export type SearchSummary = { files: number; matches: number; limited: boolean; cancelled: boolean }
+// `column` and `length` count UTF-16 code units; `line` is 1-based. `before`, `text` and `after` are the line as shown.
+export type SearchMatch = {
+  line: number
+  column: number
+  length: number
+  before: string
+  text: string
+  after: string
+  replacement?: string
+}
+export type SearchCaution = 'lockFile' | 'generated' | 'minified'
+export type Refusal =
+  | {
+      type:
+        | 'changed'
+        | 'missing'
+        | 'readOnly'
+        | 'outside'
+        | 'git'
+        | 'tooLarge'
+        | 'binary'
+        | 'encoding'
+        | 'slow'
+        | 'stopped'
+        | 'invalid'
+    }
+  | { type: 'failed'; message: string }
+// `count` is every match in the file; `matches` ends early when the list is full.
+export type SearchFile = {
+  path: string
+  version: string
+  count: number
+  matches: Array<SearchMatch>
+  caution?: SearchCaution
+  // Set when the file is listed but may never be changed.
+  locked?: Refusal
+}
+export type LeftOutFiles = {
+  reason: 'tooLarge' | 'binary' | 'encoding' | 'slow' | 'link' | 'unreadable'
+  count: number
+  paths: Array<string>
+}
+export type SearchSummary = {
+  files: number
+  matches: number
+  limited: boolean
+  cancelled: boolean
+  leftOut: Array<LeftOutFiles>
+}
+export type SearchProblem =
+  | { type: 'pattern'; message: string }
+  | { type: 'unknownGroup'; group: string; groups: number }
+  | { type: 'glob'; glob: string; message: string }
+type SearchOutcome = { type: 'done'; summary: SearchSummary } | { type: 'problem'; problem: SearchProblem }
+
+// Unsaved text of an open file, with `\n` line breaks. It is used instead of the file on disk.
+export type OpenText = { path: string; text: string }
+// Offsets in the text before any of the edits, as CodeMirror takes them.
+export type TextEdit = { from: number; to: number; insert: string }
+export type OpenEdits = { path: string; edits: Array<TextEdit> }
+export type LeftFile = { path: string; reason: Refusal }
+type EditLabel = { kind: 'replace' | 'rename' | 'fix'; from: string; to: string }
+// `open` still has to be done in the editor; `id` undoes everything.
+export type EditReport = {
+  id: string | null
+  written: Array<{ path: string; version: string; changes: number }>
+  open: Array<OpenEdits>
+  left: Array<LeftFile>
+}
+export type UndoReport = { restored: Array<string>; open: Array<OpenEdits>; left: Array<LeftFile> }
+export type RecentEdit = { id: string; at: number; label: EditLabel; files: number; changes: number }
+// Matches by their place in the file; without `only`, all but `skip`.
+export type ReplacePick = { path: string; version: string; only?: Array<number>; skip?: Array<number> }
+type ReplaceOutcome = { type: 'done'; report: EditReport } | { type: 'problem'; problem: SearchProblem }
+type ReplacePreview =
+  | { type: 'done'; before: string; after: string }
+  | { type: 'refused'; reason: Refusal }
+  | { type: 'problem'; problem: SearchProblem }
+// `marks` holds the start and end of each match in turn.
+type FindInText =
+  | { type: 'marks'; marks: Array<number>; more: boolean }
+  | { type: 'slow' }
+  | { type: 'problem'; problem: SearchProblem }
+type ReplaceInText =
+  | { type: 'edits'; edits: Array<TextEdit> }
+  | { type: 'slow' }
+  | { type: 'problem'; problem: SearchProblem }
 
 // Mirrors `repeat::Repeat`; times are in the Mac's local time zone.
 export type Repeat =
@@ -2159,12 +2252,47 @@ export const ipc = {
   historySuggest: (scope: string, prefix: string) => invoke<string | null>('history_suggest', { scope, prefix }),
   historyClear: (scope: string | null) => invoke<void>('history_clear', { scope }),
   // Starting a search cancels any other running one; results stream in per file.
-  searchStart: (id: number, root: string, query: SearchQuery, onResult: (file: SearchFile) => void) => {
+  searchStart: (
+    id: number,
+    root: string,
+    query: SearchQuery,
+    texts: Array<OpenText>,
+    onResult: (file: SearchFile) => void
+  ) => {
     const channel = new Channel<SearchFile>()
     channel.onmessage = onResult
-    return invoke<SearchSummary>('search_start', { id, root, query, onResult: channel })
+    return invoke<SearchOutcome>('search_start', { id, root, query, texts, onResult: channel })
   },
   searchCancel: (id: number) => invoke<void>('search_cancel', { id }),
+  // Shares its ids with `searchStart`, so `searchCancel` stops it between two files.
+  replaceStart: (
+    id: number,
+    root: string,
+    query: FindQuery,
+    picks: Array<ReplacePick>,
+    texts: Array<OpenText>,
+    onProgress: (written: number) => void
+  ) => {
+    const channel = new Channel<number>()
+    channel.onmessage = onProgress
+    return invoke<ReplaceOutcome>('replace_start', { id, root, query, picks, texts, onProgress: channel })
+  },
+  replacePreview: (query: FindQuery, pick: ReplacePick, texts: Array<OpenText>) =>
+    invoke<ReplacePreview>('replace_preview', { query, pick, texts }),
+  // A new call cancels the one before it in this window.
+  findInText: (id: number, query: FindQuery, text: string) => invoke<FindInText>('find_in_text', { id, query, text }),
+  // `within` limits it to matches inside those ranges; empty takes the whole text.
+  replaceInText: (query: FindQuery, text: string, within: Array<[number, number]>) =>
+    invoke<ReplaceInText>('replace_in_text', { query, text, within }),
+  // Edits for many files from anywhere: a rename, a quick fix. A file that no longer has its `version` is left alone.
+  editsApply: (
+    root: string,
+    label: EditLabel,
+    files: Array<{ path: string; version: string; edits: Array<TextEdit> }>,
+    texts: Array<OpenText>
+  ) => invoke<EditReport>('edits_apply', { root, label, files, texts }),
+  editsUndo: (id: string, texts: Array<OpenText>) => invoke<UndoReport>('edits_undo', { id, texts }),
+  editsRecent: (root: string) => invoke<Array<RecentEdit>>('edits_recent', { root }),
   formatResolve: (root: string, path: string, config: FormatterConfig) =>
     invoke<FormatterRoute>('format_resolve', { root, path, config }),
   formatText: (root: string, path: string, text: string, config: FormatterConfig) =>

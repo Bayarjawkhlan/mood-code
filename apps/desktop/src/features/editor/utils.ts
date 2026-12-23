@@ -37,8 +37,8 @@ import {
   selectNextOccurrence,
   selectSelectionMatches
 } from '@codemirror/search'
-import { Annotation, Compartment, EditorState, RangeSetBuilder, Text, Transaction } from '@codemirror/state'
-import type { ChangeSet, ChangeSpec, Extension } from '@codemirror/state'
+import { Annotation, ChangeSet, Compartment, EditorState, RangeSetBuilder, Text, Transaction } from '@codemirror/state'
+import type { ChangeSpec, Extension } from '@codemirror/state'
 import {
   Decoration,
   EditorView,
@@ -143,7 +143,7 @@ const applyReveal = (view: EditorView, { line, column, length }: EditorReveal) =
   const { doc } = view.state
   const target = doc.line(Math.min(Math.max(line, 1), doc.lines))
   const from = Math.min(target.from + column, target.to)
-  const to = Math.min(from + length, target.to)
+  const to = Math.min(from + length, doc.length)
   view.dispatch({ selection: { anchor: from, head: to }, effects: EditorView.scrollIntoView(from, { y: 'center' }) })
   view.focus()
 }
@@ -306,20 +306,57 @@ const applyToFile = (path: string, buffer: Buffer, changes: ChangeSpec, isUndoab
   useEditor.getState().setDirty(path, isUnsaved(doc, buffer.saved))
 }
 
-const replaceText = (tabId: string, text: string) => {
-  const current = currentText(tabId)
-  if (current === null || current === text) return
-  const changes = changeBetween(current, text)
+const changeText = (tabId: string, changes: ChangeSpec) => {
   const file = buffers.get(tabId)
   if (file) return applyToFile(tabId, file, changes, true)
   const view = firstLiveView(tabId)
   const diffBuffer = diffBuffers.get(tabId)
   if (view) {
     view.dispatch({ changes })
-  } else if (diffBuffer) {
-    diffBuffer.modified = docText(text)
+  } else if (diffBuffer?.modified) {
+    diffBuffer.modified = ChangeSet.of(changes, diffBuffer.modified.length).apply(diffBuffer.modified)
     useEditor.getState().setDirty(tabId, isDiffUnsaved(diffBuffer))
   }
+}
+
+const replaceText = (tabId: string, text: string) => {
+  const current = currentText(tabId)
+  if (current !== null && current !== text) changeText(tabId, changeBetween(current, text))
+}
+
+export type UnsavedText = { tabId: string; path: string; text: string }
+
+// A file edited both in its tab and in its diff counts by its tab.
+export const unsavedTexts = (): Array<UnsavedText> => {
+  const { dirty } = useEditor.getState()
+  const texts = new Map<string, UnsavedText>()
+  const add = (tabId: string, path: string) => {
+    const text = dirty[tabId] && !texts.has(path) ? currentText(tabId) : null
+    if (text !== null) texts.set(path, { tabId, path, text })
+  }
+  for (const path of buffers.keys()) add(path, path)
+  for (const [id, buffer] of diffBuffers) add(id, buffer.path)
+  return [...texts.values()]
+}
+
+// False when the text is no longer the one the edits were made for. One undo step per file.
+export const editUnsavedText = ({ tabId, text }: UnsavedText, changes: ChangeSpec) => {
+  if (currentText(tabId) !== text) return false
+  changeText(tabId, changes)
+  return true
+}
+
+const textListeners = new Set<(path: string) => void>()
+
+export const onTextChanged = (listener: (path: string) => void) => {
+  textListeners.add(listener)
+  return () => {
+    textListeners.delete(listener)
+  }
+}
+
+const textChanged = (path: string) => {
+  for (const listener of textListeners) listener(path)
 }
 
 let homeFolder: string | null = null
@@ -461,6 +498,7 @@ const baseExtensions = (path: string, fontSize: number, wrap: boolean): Extensio
       changeDocument(path, update.changes, update.state.doc)
     }
     useEditor.getState().setDirty(path, isUnsaved(update.state.doc, buffer.saved))
+    textChanged(path)
   }),
   isLanguagePath(path) ? languageFeatures(path, revealRange) : [],
   completionFeatures({ path, project: projectRootOf(path) ?? path, documents: openDocuments }),
@@ -749,6 +787,7 @@ export const diffExtensions = (id: string, fontSize: number, wrap: boolean, show
     editingExtensions(id, (update) => {
       buffer.modified = update.state.doc
       useEditor.getState().setDirty(id, isDiffUnsaved(buffer))
+      textChanged(buffer.path)
       if (isForwarded(update)) return
       for (const view of liveViews.get(id) ?? []) if (view !== update.view) view.dispatch(forwarded(update.changes))
     }),

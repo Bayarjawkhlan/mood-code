@@ -78,6 +78,7 @@ export const MENUS: ReadonlyArray<MenuDef> = [
       SEPARATOR,
       command(msg`Find`, 'editor.find'),
       command(msg`Find in Files`, 'view.search'),
+      command(msg`Replace in Files`, 'view.replace'),
       SEPARATOR,
       command(msg`Format Document`, 'editor.format')
     ]

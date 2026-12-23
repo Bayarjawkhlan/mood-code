@@ -31,6 +31,7 @@ import { parseAutomationProposal } from '@/features/schedules/proposals'
 import { PERSISTED_SCHEDULE_KEYS, hydrateSchedules, schedulesSnapshot, useSchedules } from '@/features/schedules/store'
 import { migrateScheduleThreads } from '@/features/schedules/utils'
 import { parseScript } from '@/features/scripts/utils'
+import { PERSISTED_SEARCH_KEYS, hydrateSearch, searchSnapshot, useSearch } from '@/features/search/store'
 import { AGENT_OPTIONS, COMMIT_AGENT_OPTIONS, FONT_SIZES } from '@/features/settings/constants'
 import { migrateFallbackChain } from '@/features/settings/fallback-chain'
 import {
@@ -116,9 +117,10 @@ type PersistedState = {
   reviewNotes: ReturnType<typeof reviewNotesSnapshot>
   rail: ReturnType<typeof railSnapshot>
   pages: ReturnType<typeof pagesSnapshot>
+  search: ReturnType<typeof searchSnapshot>
 }
 
-// The providers, plugins, shortcuts, splits, tabs, schedules, bots, memory, review notes, rail and pages slices are
+// The providers, plugins, shortcuts, splits, tabs, schedules, bots, memory, review notes, rail, pages and search slices are
 // validated by their own stores when hydrated.
 type LoadedState = Omit<
   PersistedState,
@@ -135,6 +137,7 @@ type LoadedState = Omit<
   | 'reviewNotes'
   | 'rail'
   | 'pages'
+  | 'search'
 > & {
   settings: Settings
   savedPrompts: unknown
@@ -150,6 +153,7 @@ type LoadedState = Omit<
   reviewNotes: unknown
   rail: unknown
   pages: unknown
+  search: unknown
 }
 
 type Parsed = { kind: 'empty' } | { kind: 'loaded'; state: LoadedState } | { kind: 'unreadable'; reason: string }
@@ -715,7 +719,8 @@ const parseState = (stored: unknown, home: string | null): Parsed => {
       memory: raw.memory,
       reviewNotes: raw.reviewNotes,
       rail: raw.rail,
-      pages: raw.pages
+      pages: raw.pages,
+      search: raw.search
     }
   }
 }
@@ -768,7 +773,8 @@ const snapshot = (): PersistedState => {
     memory: memorySnapshot(),
     reviewNotes: reviewNotesSnapshot(),
     rail: railSnapshot(),
-    pages: pagesSnapshot()
+    pages: pagesSnapshot(),
+    search: searchSnapshot()
   }
 }
 
@@ -926,6 +932,7 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
     hydrateReviewNotes(parsed.state.reviewNotes)
     hydrateRail(parsed.state.rail, workspace.projects)
     hydratePages(parsed.state.pages)
+    hydrateSearch(parsed.state.search)
   }
   void initProviders()
   if (readOnly) return null
@@ -962,6 +969,9 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
     if (PERSISTED_RAIL_KEYS.some((key) => state[key] !== previous[key])) save()
   })
   usePages.subscribe(save)
+  useSearch.subscribe((state, previous) => {
+    if (PERSISTED_SEARCH_KEYS.some((key) => state[key] !== previous[key])) save()
+  })
   useReviewNotes.subscribe((state, previous) => {
     if (state.reviews !== previous.reviews) save()
   })

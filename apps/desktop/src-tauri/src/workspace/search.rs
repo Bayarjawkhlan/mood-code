@@ -362,10 +362,11 @@ impl Search<'_> {
         let mut count = 0;
         self.finder.each(text, self.cancel, &mut |found| {
             count += 1;
-            if !self.query.count_only {
+            // Counted to the end of the file even when the list is full, since replacing in the file changes them all.
+            if !self.query.count_only && count <= MAX_MATCHES {
                 matches.push(to_match(text, &found, &mut position));
             }
-            self.query.count_only || count <= MAX_MATCHES
+            true
         })?;
         Ok((count, matches))
     }
@@ -397,7 +398,7 @@ impl Search<'_> {
                 return;
             }
         };
-        let (mut count, mut matches) = match self.find(&text) {
+        let (count, mut matches) = match self.find(&text) {
             Ok(found) => found,
             Err(Halt::Cancelled) => return,
             Err(Halt::TooSlow) => return self.leave_out(LeftOut::Slow, path),
@@ -408,9 +409,8 @@ impl Search<'_> {
         let before = self.matches.fetch_add(count, Ordering::Relaxed);
         if !self.query.count_only && before + count > MAX_MATCHES {
             self.limited.store(true, Ordering::Relaxed);
-            count = MAX_MATCHES.saturating_sub(before);
-            matches.truncate(count);
-            if count == 0 {
+            matches.truncate(MAX_MATCHES.saturating_sub(before));
+            if matches.is_empty() {
                 return;
             }
         }

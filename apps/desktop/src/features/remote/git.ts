@@ -126,7 +126,8 @@ const discard = async (root: string, path: string) => {
     const trashed = await ipc.remoteFileTrash(root, [path])
     return trashed.status === 'ok' ? ok({ type: 'gitDiscard' }) : trashed
   }
-  await ipc.gitDiscard(root, [path])
+  const { problem } = await ipc.gitDiscard(root, [path])
+  if (problem !== null) return refuse('invalidState', problem)
   return ok({ type: 'gitDiscard' })
 }
 

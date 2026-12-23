@@ -100,6 +100,13 @@ fn check_place(root: &str, path: &str) -> AppResult<()> {
     Ok(())
 }
 
+// `problem` is why discarding stopped, when `items` could not all be put back after it.
+#[derive(Serialize, Debug, PartialEq, Eq)]
+pub struct Outcome {
+    items: Vec<Discarded>,
+    problem: Option<String>,
+}
+
 struct Kept {
     item: Discarded,
     version: Option<String>,
@@ -190,11 +197,12 @@ fn check_unchanged(root: &str, kept: &Kept) -> AppResult<()> {
         return Ok(());
     }
     Err(AppError::msg(format!(
-        "{path} changed at the same moment, so nothing was discarded. Look at it and try again"
+        "{path} changed at the same moment. Look at it and try again"
     )))
 }
 
-async fn take_out(root: &str, kept: &[Kept]) -> AppResult<()> {
+// `taken` gets what may be gone from the disk, also when this fails halfway.
+async fn take_out<'a>(root: &str, kept: &'a [Kept], taken: &mut Vec<&'a Kept>) -> AppResult<()> {
     let tracked: Vec<String> = kept
         .iter()
         .filter(|kept| !kept.is_untracked)
@@ -204,29 +212,59 @@ async fn take_out(root: &str, kept: &[Kept]) -> AppResult<()> {
         check_unchanged(root, one)?;
     }
     if !tracked.is_empty() {
+        taken.extend(kept.iter().filter(|kept| !kept.is_untracked));
         run_on_paths(root, &["restore", "--worktree"], &tracked).await?;
     }
     for one in kept.iter().filter(|kept| kept.is_untracked) {
         check_unchanged(root, one)?;
         tokio::fs::remove_file(Path::new(root).join(&one.item.path)).await?;
+        taken.push(one);
     }
     Ok(())
 }
 
-// Every file is kept before the first one is touched, and all of them come back when one cannot be discarded.
-pub(super) async fn discard(root: &str, paths: Vec<String>) -> AppResult<Vec<Discarded>> {
-    check_paths(&paths)?;
-    if paths.is_empty() {
-        return Ok(Vec::new());
-    }
-    let kept = keep(root, paths).await?;
-    let taken = take_out(root, &kept).await;
-    let items = kept.into_iter().map(|kept| kept.item).collect();
-    if let Err(error) = taken {
-        undo(root, items).await?;
+async fn back_out(root: &str, taken: Vec<&Kept>, error: AppError) -> AppResult<Outcome> {
+    let items = taken.iter().map(|kept| kept.item.clone()).collect();
+    let undone = undo(root, items).await;
+    let lost: Vec<Discarded> = taken
+        .into_iter()
+        .filter(|kept| {
+            let now = version_at(&Path::new(root).join(&kept.item.path));
+            !now.is_ok_and(|version| version == kept.version)
+        })
+        .map(|kept| kept.item.clone())
+        .collect();
+    if lost.is_empty() {
         return Err(error);
     }
-    Ok(items)
+    let problem = match undone {
+        Ok(_) => error.to_string(),
+        Err(second) => format!("{error}\n{second}"),
+    };
+    Ok(Outcome {
+        items: lost,
+        problem: Some(problem),
+    })
+}
+
+// Every file is kept before the first one is touched, and all of them come back when one cannot be discarded.
+pub(super) async fn discard(root: &str, paths: Vec<String>) -> AppResult<Outcome> {
+    check_paths(&paths)?;
+    if paths.is_empty() {
+        return Ok(Outcome {
+            items: Vec::new(),
+            problem: None,
+        });
+    }
+    let kept = keep(root, paths).await?;
+    let mut taken = Vec::new();
+    if let Err(error) = take_out(root, &kept, &mut taken).await {
+        return back_out(root, taken, error).await;
+    }
+    Ok(Outcome {
+        items: kept.into_iter().map(|kept| kept.item).collect(),
+        problem: None,
+    })
 }
 
 fn put_back(root: &str, item: &Discarded, bytes: Option<Vec<u8>>) -> AppResult<bool> {
@@ -362,7 +400,7 @@ mod tests {
             assert!(!Path::new(&repo.path("n\u{fc}/new file.bin")).exists());
 
             assert_eq!(
-                undo(&repo.root(), done).await.unwrap(),
+                undo(&repo.root(), done.items).await.unwrap(),
                 Vec::<LeftAlone>::new()
             );
             assert_eq!(fs::read(repo.path("a.txt")).unwrap(), edited);
@@ -388,7 +426,7 @@ mod tests {
         repo.write("a.txt", "an agent\n");
         repo.write("new.txt", "an agent\n");
         assert_eq!(
-            undo(&repo.root(), done).await.unwrap(),
+            undo(&repo.root(), done.items).await.unwrap(),
             ["a.txt", "new.txt"].map(|path| LeftAlone {
                 path: path.into(),
                 text: Some("mine\n".into())
@@ -412,7 +450,7 @@ mod tests {
         fs::remove_dir_all(repo.path("dir")).unwrap();
         repo.write("dir", "new\n");
         assert_eq!(
-            undo(&repo.root(), done).await.unwrap(),
+            undo(&repo.root(), done.items).await.unwrap(),
             ["a.txt", "dir/b.txt"].map(|path| LeftAlone {
                 path: path.into(),
                 text: Some("mine\n".into())
@@ -449,7 +487,7 @@ mod tests {
         assert!(Path::new(&repo.path("link")).symlink_metadata().is_err());
         assert_eq!(fs::read(repo.path("a.txt")).unwrap(), b"a\n");
         assert_eq!(mode_of("tool.sh") & 0o111, 0o111);
-        undo(&repo.root(), done).await.unwrap();
+        undo(&repo.root(), done.items).await.unwrap();
         assert_eq!(
             fs::read_link(repo.path("link")).unwrap(),
             Path::new("a.txt")
@@ -513,10 +551,45 @@ mod tests {
             .await
             .unwrap();
         repo.write("b.txt", "an agent\n");
-        assert!(take_out(&repo.root(), &kept).await.is_err());
+        let mut taken = Vec::new();
+        assert!(take_out(&repo.root(), &kept, &mut taken).await.is_err());
+        assert!(taken.is_empty());
         assert_eq!(fs::read(repo.path("a.txt")).unwrap(), b"mine\n");
         assert_eq!(fs::read(repo.path("b.txt")).unwrap(), b"an agent\n");
         assert_eq!(fs::read(repo.path("new.txt")).unwrap(), b"mine\n");
+    }
+
+    #[tokio::test]
+    async fn says_what_stayed_discarded_when_it_backs_out() {
+        let repo = Repo::new("sha1");
+        repo.commit("a.txt", "a\n");
+        repo.commit("b.txt", "b\n");
+        for has_agent in [false, true] {
+            repo.write("a.txt", "mine\n");
+            repo.write("b.txt", "mine\n");
+            repo.write("new.txt", "mine\n");
+            let root = repo.root();
+            let kept = keep(&root, names(&["a.txt", "b.txt", "new.txt"]))
+                .await
+                .unwrap();
+            let mut taken = Vec::new();
+            take_out(&root, &kept, &mut taken).await.unwrap();
+            if has_agent {
+                repo.write("a.txt", "an agent\n");
+            }
+            let outcome = back_out(&root, taken, AppError::msg("stopped")).await;
+            assert_eq!(fs::read(repo.path("b.txt")).unwrap(), b"mine\n");
+            assert_eq!(fs::read(repo.path("new.txt")).unwrap(), b"mine\n");
+            if has_agent {
+                let expected = Outcome {
+                    items: vec![kept[0].item.clone()],
+                    problem: Some("stopped".into()),
+                };
+                assert_eq!(outcome.unwrap(), expected);
+            } else {
+                assert_eq!(outcome.unwrap_err().to_string(), "stopped");
+            }
+        }
     }
 
     #[tokio::test]
@@ -529,7 +602,7 @@ mod tests {
         assert_eq!(kept[0].item.after, Some(version_of(b"a\r\nb\r\n")));
         let done = discard(&repo.root(), names(&["a.txt"])).await.unwrap();
         assert_eq!(fs::read(repo.path("a.txt")).unwrap(), b"a\r\nb\r\n");
-        assert_eq!(undo(&repo.root(), done).await.unwrap(), []);
+        assert_eq!(undo(&repo.root(), done.items).await.unwrap(), []);
         assert_eq!(fs::read(repo.path("a.txt")).unwrap(), b"mine\r\n");
     }
 }

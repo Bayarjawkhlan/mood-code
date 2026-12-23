@@ -160,7 +160,12 @@ const undoOf = (root: string, items: Array<GitDiscarded>) => {
 
 export const discardPaths = (root: string, paths: Array<string>) =>
   runFileAction(root, t`Could not discard changes`, async () => {
-    const items = await ipc.gitDiscard(root, paths)
+    const { items, problem } = await ipc.gitDiscard(root, paths)
+    if (problem !== null) {
+      const names = items.map(({ path }) => path).join(', ')
+      offerUndo(t`Discarded all the same: ${names}`, undoOf(root, items))
+      throw new Error(problem)
+    }
     const name = paths[0]?.split('/').pop() ?? ''
     if (items.length > 0) offerUndo(t`Discarded the changes to ${name}`, undoOf(root, items))
   })

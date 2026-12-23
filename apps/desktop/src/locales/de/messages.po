@@ -4579,11 +4579,11 @@ msgstr "Commit-Nachricht immer zuerst bearbeiten lassen"
 msgid "Amend last commit"
 msgstr "Letzten Commit ändern"
 
-#: src/features/git/utils.ts:371
+#: src/features/git/utils.ts:376
 msgid "Amended {hash}"
 msgstr "{hash} geändert"
 
-#: src/features/git/utils.ts:368
+#: src/features/git/utils.ts:373
 msgid "Amending…"
 msgstr "Commit wird geändert…"
 
@@ -7078,7 +7078,7 @@ msgstr "Commit der aktuellen Zeile"
 msgid "Commit of This Line"
 msgstr "Commit dieser Zeile"
 
-#: src/features/git/utils.ts:408
+#: src/features/git/utils.ts:413
 msgid "Commit or stash the changes in this folder before it switches to {branch}"
 msgstr "Committe oder stashe die Änderungen in diesem Ordner, bevor er zu {branch} wechselt"
 
@@ -7116,20 +7116,20 @@ msgstr "Commits dieser Datei"
 msgid "Commits, branches, diffs and “Restore files” are off until git is installed."
 msgstr "Commits, Branches, Diffs und „Dateien wiederherstellen“ sind aus, bis git installiert ist."
 
-#: src/features/git/utils.ts:293
+#: src/features/git/utils.ts:298
 msgid "Committed {hash}"
 msgstr "{hash} committet"
 
-#: src/features/git/utils.ts:264
+#: src/features/git/utils.ts:269
 msgid "Committed {hash} and pushed to {target}"
 msgstr "{hash} committet und auf {target} gepusht"
 
-#: src/features/git/utils.ts:260
+#: src/features/git/utils.ts:265
 msgid "Committed {hash}, but the push failed: {reason}"
 msgstr "{hash} committet, aber der Push ist fehlgeschlagen: {reason}"
 
 #: src/features/git/components/commit-box.tsx:55
-#: src/features/git/utils.ts:289
+#: src/features/git/utils.ts:294
 msgid "Committing…"
 msgstr "Commit läuft…"
 
@@ -7222,8 +7222,8 @@ msgstr "bestätigen beenden Ruhezustand wach Kaffee Papierkorb löschen exportie
 msgid "Confirmations, quitting and sleep."
 msgstr "Rückfragen, Beenden und Ruhezustand."
 
-#: src/features/git-editor/conflict-marks.ts:87
-#: src/features/git-editor/conflict-marks.ts:89
+#: src/features/git-editor/conflict-marks.ts:91
+#: src/features/git-editor/conflict-marks.ts:93
 msgid "Conflict {number} of {count}"
 msgstr "Konflikt {number} von {count}"
 
@@ -8430,7 +8430,7 @@ msgstr "Erstellen…"
 msgid "Created"
 msgstr "Erstellt"
 
-#: src/features/git/utils.ts:419
+#: src/features/git/utils.ts:424
 msgid "Created and switched to {name}"
 msgstr "{name} erstellt und gewechselt"
 
@@ -8443,7 +8443,7 @@ msgstr "Von mir erstellt"
 msgid "Creating a code…"
 msgstr "Code wird erstellt…"
 
-#: src/features/git/utils.ts:318
+#: src/features/git/utils.ts:323
 msgid "Creating branch…"
 msgstr "Branch wird erstellt…"
 
@@ -9184,7 +9184,11 @@ msgstr "Änderung oder ausgewählte Zeilen verwerfen"
 msgid "Discard your changes to {name}?"
 msgstr "Deine Änderungen an {name} verwerfen?"
 
-#: src/features/git/utils.ts:165
+#: src/features/git/utils.ts:166
+msgid "Discarded all the same: {names}"
+msgstr "Trotzdem verworfen: {names}"
+
+#: src/features/git/utils.ts:170
 msgid "Discarded the changes to {name}"
 msgstr "Änderungen an {name} verworfen"
 
@@ -12566,7 +12570,7 @@ msgstr "Initialisiere eines, um hier Änderungen zu verfolgen, zu committen und 
 msgid "Initialize repository"
 msgstr "Repository initialisieren"
 
-#: src/features/git/utils.ts:380
+#: src/features/git/utils.ts:385
 msgid "Initialized a git repository"
 msgstr "Git-Repository initialisiert"
 
@@ -13484,11 +13488,11 @@ msgstr "Beim Tippen nach unten springen"
 msgid "just now"
 msgstr "gerade eben"
 
-#: src/features/git-editor/conflict-marks.ts:101
+#: src/features/git-editor/conflict-marks.ts:105
 msgid "Keep “{ours}”"
 msgstr "„{ours}“ behalten"
 
-#: src/features/git-editor/conflict-marks.ts:106
+#: src/features/git-editor/conflict-marks.ts:110
 msgid "Keep “{theirs}”"
 msgstr "„{theirs}“ behalten"
 
@@ -13520,7 +13524,7 @@ msgstr "Wachhalten ist an."
 msgid "Keep awake starts 12 hours before a planned job. Until then this Mac may fall asleep."
 msgstr "Wachhalten beginnt 12 Stunden vor einem geplanten Job. Bis dahin kann dieser Mac einschlafen."
 
-#: src/features/git-editor/conflict-marks.ts:109
+#: src/features/git-editor/conflict-marks.ts:113
 msgid "Keep both"
 msgstr "Beide behalten"
 
@@ -13566,7 +13570,7 @@ msgstr "Offen lassen"
 msgid "Keep Open"
 msgstr "Offen lassen"
 
-#: src/features/git-editor/conflict-marks.ts:101
+#: src/features/git-editor/conflict-marks.ts:105
 msgid "Keep ours"
 msgstr "Unsere behalten"
 
@@ -13574,19 +13578,19 @@ msgstr "Unsere behalten"
 msgid "Keep the file"
 msgstr "Datei behalten"
 
-#: src/features/git-editor/conflict-marks.ts:102
+#: src/features/git-editor/conflict-marks.ts:106
 msgid "Keep the first lines"
 msgstr "Die ersten Zeilen behalten"
 
-#: src/features/git-editor/conflict-marks.ts:109
+#: src/features/git-editor/conflict-marks.ts:113
 msgid "Keep the first lines, then the second"
 msgstr "Erst die ersten, dann die zweiten Zeilen behalten"
 
-#: src/features/git-editor/conflict-marks.ts:102
+#: src/features/git-editor/conflict-marks.ts:106
 msgid "Keep the lines from {ours}"
 msgstr "Die Zeilen aus {ours} behalten"
 
-#: src/features/git-editor/conflict-marks.ts:107
+#: src/features/git-editor/conflict-marks.ts:111
 msgid "Keep the lines from {theirs}"
 msgstr "Die Zeilen aus {theirs} behalten"
 
@@ -13598,11 +13602,11 @@ msgstr "Behalte die alte Einstellungsdatei und mach zuerst die Tests."
 msgid "Keep the preview tab open"
 msgstr "Vorschau-Tab offen lassen"
 
-#: src/features/git-editor/conflict-marks.ts:107
+#: src/features/git-editor/conflict-marks.ts:111
 msgid "Keep the second lines"
 msgstr "Die zweiten Zeilen behalten"
 
-#: src/features/git-editor/conflict-marks.ts:106
+#: src/features/git-editor/conflict-marks.ts:110
 msgid "Keep theirs"
 msgstr "Ihre behalten"
 
@@ -17070,7 +17074,7 @@ msgstr "Von hier aus startet nichts."
 msgid "Nothing starts it on its own yet, so it runs only when you press Run now."
 msgstr "Noch startet sie nichts von allein, also läuft sie nur, wenn du Jetzt ausführen drückst."
 
-#: src/features/git/utils.ts:365
+#: src/features/git/utils.ts:370
 msgid "Nothing to amend"
 msgstr "Nichts zu ändern"
 
@@ -17082,7 +17086,7 @@ msgstr "Nichts zu ändern."
 msgid "Nothing to change. Everything is already in place."
 msgstr "Nichts zu ändern. Alles ist schon an seinem Platz."
 
-#: src/features/git/utils.ts:305
+#: src/features/git/utils.ts:310
 msgid "Nothing to commit"
 msgstr "Nichts zu committen"
 
@@ -17530,7 +17534,7 @@ msgstr "„{title}“ kannst nur du mergen, Welle {wave} wartet also auf dich."
 #: src/features/activity/components/activity-list.tsx:149
 #: src/features/agent-hub/components/hub-sidebar.tsx:144
 #: src/features/bots/components/bot-chat.tsx:151
-#: src/features/git/utils.ts:284
+#: src/features/git/utils.ts:289
 #: src/features/jobs/at-rest.ts:39
 #: src/features/jobs/breakdown.ts:83
 #: src/features/jobs/components/job-menu.tsx:53
@@ -17869,7 +17873,7 @@ msgstr "Worktree im Finder öffnen"
 msgid "Opening {name}…"
 msgstr "{name} wird geöffnet…"
 
-#: src/features/git/utils.ts:269
+#: src/features/git/utils.ts:274
 msgid "Opening pull request…"
 msgstr "Pull Request wird geöffnet…"
 
@@ -19040,7 +19044,7 @@ msgstr "Pull Request geschlossen"
 msgid "Pull request closed without merging"
 msgstr "Pull Request ohne Merge geschlossen"
 
-#: src/features/git/utils.ts:282
+#: src/features/git/utils.ts:287
 msgid "Pull request created"
 msgstr "Pull Request erstellt"
 
@@ -19050,7 +19054,7 @@ msgid "Pull request merged"
 msgstr "Pull Request gemergt"
 
 #: src/features/bots/constants.ts:165
-#: src/features/git/utils.ts:279
+#: src/features/git/utils.ts:284
 #: src/features/schedules/constants.ts:44
 msgid "Pull request opened"
 msgstr "Pull Request geöffnet"
@@ -19146,15 +19150,15 @@ msgstr "Abstoßung"
 msgid "Push the branch"
 msgstr "Branch pushen"
 
-#: src/features/git/utils.ts:264
+#: src/features/git/utils.ts:269
 msgid "Pushed to {target}"
 msgstr "Auf {target} gepusht"
 
-#: src/features/git/utils.ts:275
+#: src/features/git/utils.ts:280
 msgid "Pushed to {target}, but gh could not open the pull request: {reason}"
 msgstr "Auf {target} gepusht, aber gh konnte den Pull Request nicht öffnen: {reason}"
 
-#: src/features/git/utils.ts:254
+#: src/features/git/utils.ts:259
 msgid "Pushing…"
 msgstr "Push läuft…"
 
@@ -19170,7 +19174,7 @@ msgstr "Steht vor jedem neuen Worktree-Branch, wie in mood/fix-login. Leer lasse
 msgid "Put text in the message box, but never send it"
 msgstr "Text ins Nachrichtenfeld setzen, aber nie senden"
 
-#: src/features/git-editor/conflict-marks.ts:47
+#: src/features/git-editor/conflict-marks.ts:51
 msgid "Put the cursor in a conflict first."
 msgstr "Setz den Cursor zuerst in einen Konflikt."
 
@@ -21710,7 +21714,7 @@ msgstr "Befehl festlegen …"
 msgid "Set a time on each, then turn the task off in Claude desktop so it does not run twice."
 msgstr "Lege für jeden eine Zeit fest und schalte die Aufgabe in Claude Desktop aus, damit sie nicht doppelt läuft."
 
-#: src/features/git/utils.ts:265
+#: src/features/git/utils.ts:270
 msgid "Set as the upstream branch."
 msgstr "Als Upstream-Branch gesetzt."
 
@@ -22858,7 +22862,7 @@ msgstr "Alle stagen"
 msgid "Stage Change"
 msgstr "Änderung stagen"
 
-#: src/features/git/utils.ts:365
+#: src/features/git/utils.ts:370
 msgid "Stage changes or type a new message first."
 msgstr "Stage Änderungen oder gib zuerst eine neue Nachricht ein."
 
@@ -23550,11 +23554,11 @@ msgstr "Zu Vollzugriff wechseln?"
 msgid "Switched back to {toName} · {model}"
 msgstr "Zurückgewechselt zu {toName} · {model}"
 
-#: src/features/git/utils.ts:391
+#: src/features/git/utils.ts:396
 msgid "Switched to {name}"
 msgstr "Zu {name} gewechselt"
 
-#: src/features/git/utils.ts:322
+#: src/features/git/utils.ts:327
 msgid "Switched to a new branch {name}"
 msgstr "Zu neuem Branch {name} gewechselt"
 
@@ -25044,7 +25048,7 @@ msgstr "Der Weg eines Jobs vom Start bis zu dir. Jeder Job nimmt einen davon."
 msgid "The Windows failure is flaky. It passed on the same commit an hour ago, and it is the third time this month."
 msgstr "Der Windows-Fehler ist wackelig. Derselbe Commit lief vor einer Stunde durch, und es ist das dritte Mal in diesem Monat."
 
-#: src/features/git/utils.ts:305
+#: src/features/git/utils.ts:310
 msgid "The working tree is clean."
 msgstr "Das Arbeitsverzeichnis ist sauber."
 
@@ -25243,8 +25247,8 @@ msgstr "Nur dieser Computer (SSH)"
 msgid "This computer’s key: <0>{0}</0>"
 msgstr "Schlüssel dieses Computers: <0>{0}</0>"
 
-#: src/features/git-editor/conflict-marks.ts:29
-#: src/features/git-editor/conflict-marks.ts:94
+#: src/features/git-editor/conflict-marks.ts:33
+#: src/features/git-editor/conflict-marks.ts:98
 msgid "This conflict has more than one ======= line, so solve it by hand."
 msgstr "Dieser Konflikt hat mehr als eine ======= Zeile. Löse ihn von Hand."
 
@@ -25308,7 +25312,7 @@ msgstr "Diese Datei ist kein UTF-8-Text. Stage sie im Git-Tab als Ganzes."
 
 #: src/features/editor/buffers.ts:658
 #: src/features/git-editor/actions.ts:162
-#: src/features/git-editor/conflict-marks.ts:25
+#: src/features/git-editor/conflict-marks.ts:29
 #: src/features/language-server/apply.ts:63
 #: src/features/language-server/quick-fix.tsx:42
 #: src/features/language-server/quick-fix.tsx:72
@@ -25341,7 +25345,7 @@ msgstr "Dieser Ordner ist leer."
 msgid "This folder is not a git repository"
 msgstr "Dieser Ordner ist kein Git-Repository"
 
-#: src/features/git/utils.ts:406
+#: src/features/git/utils.ts:411
 msgid "This folder is on no branch. Switch it in the Git tab first."
 msgstr "Dieser Ordner ist auf keinem Branch. Wechsle ihn zuerst im Git-Tab."
 
@@ -26802,7 +26806,7 @@ msgstr "Auf mich warten"
 msgid "Wait for my yes"
 msgstr "Auf mein Ja warten"
 
-#: src/features/git/utils.ts:398
+#: src/features/git/utils.ts:403
 msgid "Wait for the running Git action to finish"
 msgstr "Warte, bis die laufende Git-Aktion fertig ist"
 
@@ -27921,7 +27925,7 @@ msgstr "Schreibt Commit-Nachrichten für ✨ und für „Commit & Push“, wenn 
 msgid "Writes the weekly handover: what happened, what is open, what was only noise."
 msgstr "Schreibt die wöchentliche Übergabe: was passiert ist, was offen ist, was nur Lärm war."
 
-#: src/features/git/utils.ts:314
+#: src/features/git/utils.ts:319
 msgid "Writing message…"
 msgstr "Nachricht wird geschrieben…"
 

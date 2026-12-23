@@ -381,7 +381,7 @@ export type JobReason =
   | { kind: 'filesKeepChanging' }
   | { kind: 'reviewChanges'; count: number; rounds: number }
   | { kind: 'reviewFailed'; text: string }
-  | { kind: 'noReviewer' }
+  | { kind: 'noReviewer'; signedOut: ReadonlyArray<string> }
   | { kind: 'stopped' }
   | { kind: 'landing'; target: string }
   | { kind: 'landed'; target: string }

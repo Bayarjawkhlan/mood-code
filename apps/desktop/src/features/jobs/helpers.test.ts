@@ -2,10 +2,10 @@ import '@/lib/page-stub'
 import { describe, expect, it } from 'vitest'
 import type { ProviderInstance, ProviderInstanceStatus } from '@/lib/ipc'
 import { aChoice } from './fixtures'
-import { reviewersFor } from './helpers'
+import { reviewersFor, signedOutReviewers } from './helpers'
 
 const instance = (id: string, enabled = true) =>
-  ({ id, kind: id.split(':')[0], enabled }) as unknown as ProviderInstance
+  ({ id, kind: id.split(':')[0], enabled, displayName: id }) as unknown as ProviderInstance
 
 const instances = [
   'ollama:default',
@@ -43,5 +43,21 @@ describe('who reviews', () => {
     const signedOut = { 'codex:default': { state: 'notSignedIn' } } as unknown as Record<string, ProviderInstanceStatus>
     expect(order('claude:default', null, { statuses: signedOut })).not.toContain('codex:default')
     expect(order('claude:default', null, { instances: [instance('codex:default', false)] })).toEqual([])
+  })
+
+  it('is always the account that built it when that one can be held to reading', () => {
+    const notSignedIn = { state: 'notSignedIn' }
+    const statuses = Object.fromEntries(instances.map(({ id }) => [id, notSignedIn])) as unknown as Record<
+      string,
+      ProviderInstanceStatus
+    >
+    expect(order('claude:work', null, { statuses })).toEqual(['claude:work'])
+    expect(order('gemini:default', null, { statuses })).toEqual([])
+    expect(signedOutReviewers({ instances, statuses })).toEqual([
+      'ollama:default',
+      'claude:default',
+      'claude:work',
+      'codex:default'
+    ])
   })
 })

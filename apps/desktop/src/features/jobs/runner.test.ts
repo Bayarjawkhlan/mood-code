@@ -11,6 +11,7 @@ import { settleThread } from '@/features/workspace/utils'
 import type * as Ipc from '@/lib/ipc'
 import type { ProviderInstance, SessionEvent, ThreadToolCall, ThreadToolReply, WorktreeState } from '@/lib/ipc'
 import { hydrate, saveStateNow } from '@/lib/persist'
+import { mainAction } from './actions'
 import { touchedBy } from './asker'
 import { startBreakdown } from './breakdown'
 import { useJobDialogs } from './dialogs'
@@ -36,7 +37,7 @@ import { planSeveral } from './several'
 import type { HowSeveral } from './several'
 import { isHeldByJob, jobsSnapshot, useJobs } from './store'
 import { startJobTools } from './tools'
-import type { Job } from './types'
+import type { Job, JobView } from './types'
 import {
   acceptJob,
   addPlannedJobs,
@@ -1573,6 +1574,9 @@ describe('between a hand-in and the user', () => {
     await handInAndEnd('a')
     await settle(CHECK_MS)
     expect(placeOf('a')).toEqual(['waiting', 'needsYou', 'noReviewer'])
+    mainAction(must('a'), useJobs.getState().views.get('a') as JobView)?.run()
+    expect(placeOf('a')).toEqual(['done', 'toReview', 'handedIn'])
+    expect(must('a').review).toBeNull()
   })
 
   it('waits for a yes to the plan when the recipe says so', async () => {

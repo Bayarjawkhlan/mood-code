@@ -22,9 +22,10 @@ export const reviewersFor = (
   { instances, statuses }: Known,
   choiceOf: (instance: ProviderInstance) => ModelChoice = usualChoice
 ): Array<ModelChoice> => {
+  // The builder's account has just done the work, whatever its status says.
   const able = instances.filter(
     ({ id, kind, enabled }) =>
-      enabled && canBeReadOnly(kind) && (statuses[id] === undefined || isSignedIn(statuses[id]))
+      enabled && canBeReadOnly(kind) && (id === builderId || statuses[id] === undefined || isSignedIn(statuses[id]))
   )
   const builderKind = instances.find(({ id }) => id === builderId)?.kind
   // A small local model is a poor judge, so it comes last unless the user picked it.
@@ -34,6 +35,12 @@ export const reviewersFor = (
     .toSorted((a, b) => rank(a) - rank(b))
     .map((instance) => (preferred && instance.id === preferred.instanceId ? preferred : choiceOf(instance)))
 }
+
+// Accounts that could review if they were signed in.
+export const signedOutReviewers = ({ instances, statuses }: Known): Array<string> =>
+  instances.flatMap(({ id, kind, enabled, displayName }) =>
+    enabled && canBeReadOnly(kind) && statuses[id] !== undefined && !isSignedIn(statuses[id]) ? [displayName] : []
+  )
 
 export const usualChoice = (instance: ProviderInstance): ModelChoice => ({
   ...defaultChoice(instance.kind),

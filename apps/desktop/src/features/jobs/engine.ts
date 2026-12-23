@@ -52,6 +52,7 @@ export type JobsWorld = {
   checksAtOnce: number
   // What could review the job without being able to write, the best first.
   reviewersOf: (job: Job) => ReadonlyArray<ModelChoice>
+  signedOutReviewers: ReadonlyArray<string>
 }
 
 type ThreadIndex = {
@@ -633,7 +634,7 @@ const admit = (world: JobsWorld, views: Map<string, JobView>, gates: ReadonlyMap
     if (candidates.length === 0) {
       say(
         job,
-        { kind: 'noReviewer' },
+        { kind: 'noReviewer', signedOut: world.signedOutReviewers },
         {
           column: 'waiting',
           group: 'needsYou',

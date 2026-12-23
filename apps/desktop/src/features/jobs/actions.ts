@@ -7,7 +7,7 @@ import type { Move } from './moves'
 import { openJobOnBoard } from './open'
 import { allowCheck, checkAgain } from './runner'
 import type { Job, JobView } from './types'
-import { finishJob, goOnWithout, openJobEditor, startByHand } from './utils'
+import { finishJob, goOnWithout, moveJob, openJobEditor, startByHand } from './utils'
 
 export type JobAction = { label: string; run: () => void }
 
@@ -65,8 +65,9 @@ export const mainAction = (job: Job, view: JobView): JobAction | null => {
     case 'checkFailed':
     case 'checkBroken':
     case 'filesKeepChanging':
-    case 'noReviewer':
       return { label: t`Check again`, run: () => checkAgain(job.id) }
+    case 'noReviewer':
+      return { label: t`Take it unreviewed`, run: () => moveJob(job.id, 'done') }
     case 'reviewFailed':
       return { label: t`Review again`, run: () => checkAgain(job.id) }
     case 'handedIn':

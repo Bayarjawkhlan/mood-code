@@ -184,7 +184,9 @@ const gateLabel = (reason: GateReason, now: number): string => {
       return t`No review came through: ${text}`
     }
     case 'noReviewer':
-      return t`No agent is ready that can review without write access`
+      return reason.signedOut.length === 0
+        ? t`No agent is ready that can review without write access`
+        : noReviewerLabel(reason.signedOut)
   }
 }
 
@@ -354,6 +356,14 @@ const overLimitText = ({ what, limit }: Extract<JobReason, { kind: 'overLimit' }
       return t`Stopped after ${cost}, its cost limit. Its work is kept.`
     }
   }
+}
+
+const noReviewerLabel = (accounts: ReadonlyArray<string>) => {
+  const names = accounts.join(', ')
+  return plural(accounts.length, {
+    one: `Nobody can review it. Sign in to ${names} first.`,
+    other: `Nobody can review it. Sign in to one of these first: ${names}.`
+  })
 }
 
 export const reasonLabel = (reason: JobReason, now: number): string => {

@@ -203,6 +203,7 @@ export const aWorld = (patch: Partial<JobsWorld> = {}): JobsWorld => ({
   landing: new Set(),
   checksAtOnce: 2,
   reviewersOf: () => [aChoice('codex:default'), aChoice('claude:default')],
+  signedOutReviewers: [],
   ...patch
 })
 

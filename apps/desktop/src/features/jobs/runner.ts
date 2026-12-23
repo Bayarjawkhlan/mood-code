@@ -29,7 +29,7 @@ import { accountOfThread, boardOf, factoryState, hasHandedIn, jobTree, nextSteps
 import type { Board, JobStep, JobsWorld } from './engine'
 import { jobFacts, withReviews } from './facts'
 import { cancelStale, forgetGateWork, gateWork, pinStart, readChange, takeGateStep } from './gatekeeper'
-import { dropHelperThreads, reviewersFor } from './helpers'
+import { dropHelperThreads, reviewersFor, signedOutReviewers } from './helpers'
 import { whyNotAlone } from './land'
 import { forgetLanes, landRulesOf, landingBase, landingNow, runLanes } from './landing'
 import { highUsage, overLimit, spentOf } from './limits'
@@ -187,6 +187,7 @@ const worldNow = (): JobsWorld => {
     landing: landingNow(),
     checksAtOnce,
     reviewersOf: (job) => reviewersOf(job, recipes),
+    signedOutReviewers: signedOutReviewers(useProviders.getState()),
     sharedProjects: sharedProjects()
   }
 }

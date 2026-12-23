@@ -26,6 +26,7 @@ export const DetailActions = ({ job, view }: DetailActionsProps) => {
   const isJudged = ['reviewChanges', 'nothingChanged', 'inputsChanged', 'notCommitted', 'checkOnlyThere'].some(
     (one) => one === kind
   )
+  const canCheckAgain = isJudged || kind === 'noReviewer'
   const isHeld =
     hasThread && view.group === 'needsYou' && !view.isOpen && job.handIn !== null && job.phase.kind === 'running'
   const isOutdated = view.group === 'toReview' && (checkState(job) === 'old' || reviewState(job) === 'old')
@@ -58,12 +59,14 @@ export const DetailActions = ({ job, view }: DetailActionsProps) => {
       ) : null}
       {isHeld ? (
         <>
-          <Button size='sm' variant='outline' onClick={isJudged ? () => checkAgain(jobId) : askForChanges}>
-            {isJudged ? <Trans>Check again</Trans> : <Trans>Ask for changes…</Trans>}
+          <Button size='sm' variant='outline' onClick={canCheckAgain ? () => checkAgain(jobId) : askForChanges}>
+            {canCheckAgain ? <Trans>Check again</Trans> : <Trans>Ask for changes…</Trans>}
           </Button>
-          <Button size='sm' variant='outline' onClick={() => moveJob(jobId, 'done')}>
-            <Trans>Take it as it is</Trans>
-          </Button>
+          {kind === 'noReviewer' ? null : (
+            <Button size='sm' variant='outline' onClick={() => moveJob(jobId, 'done')}>
+              <Trans>Take it as it is</Trans>
+            </Button>
+          )}
         </>
       ) : null}
       {canStart ? (

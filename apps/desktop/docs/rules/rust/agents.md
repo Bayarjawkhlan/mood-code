@@ -214,12 +214,19 @@ differs from the last one sent, so an edited soul or memory reaches the agent on
 bot's notes (`bots/<handle>/`) only to that bot's own sessions (`--own-bot`), and on OpenCode, where threads share one
 server, to none; the owner's Memory page and its graph list them all.
 
-A bot's look around opens with the role `look`: Supervised, without the user's MCP servers, and `bots/look.rs` answers
-every request itself, so only its list of reading `git` and `gh` commands runs and nobody is asked. A
-command the facts in `agents/approval.rs` do not explain is refused.
+A bot's look around opens with the role `look`: Supervised, and `bots/look.rs` answers every request itself, so only
+reading `git` and `gh` commands on the bot's own projects and repositories run and nobody is asked. A command the facts
+in `agents/approval.rs` do not explain is refused. That only holds when every command reaches the app, so a look starts
+Claude Code with `--strict-mcp-config`, `--setting-sources ""`, a fixed `--tools` list and an `ask` rule for `Bash`
+(`claude/protocol.rs`), and `session_open` refuses every provider but Claude Code and Ollama: `codex app-server` and
+the ACP agents apply the user's own allow rules and have no option to leave them out.
 
-A turn asked for by someone else, or started by a trigger, carries its own access to every tool call. Work out what a
-bot tool may do from that turn (`capOf` in `features/orchestration/delivery.ts`), never from the bot's own access.
+Every prompt says who it is for (`WorksFor` in `features/workspace/types.ts`): the owner, or a request with its access.
+A bot's prompt without a mark is somebody else's at Supervised (`worksForOf` in `features/bots/caps.ts`), never the
+owner's. Work out what a bot tool may do from that turn (`worksFor`), never from the bot's own access, and pass the
+origin on whenever a turn starts, resumes or wakes another. `session_send` gets it as `own_turn` and `shared`: in a
+thread that holds somebody else's prompts, the `<bot>` and Memory blocks leave out the notes, and the memory tools,
+which ask the app before each call in any bot thread (`memory/mcp.rs`, `Gate`), are refused.
 
 The thread tools (`orchestration/tools.rs`, specs `desktop/0071` and `desktop/0086`)
 come from the same server when `OpenRequest.threads` is set: the server gets `--threads <port> --thread-token <token>`

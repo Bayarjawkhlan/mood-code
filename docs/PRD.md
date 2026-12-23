@@ -217,12 +217,16 @@ Chromium runtimes. One Tauri app cuts that memory.
   still off, each with **Turn on…**, which opens it filled in to check and save.
   The **Board** holds longer work under Needs you, Working, Waiting, Planned and Done. The bot adds and updates items
   with the `bot_item_*` tools, and you can add, edit, reorder, comment, hand one to the bot or close it. A worker's
-  item follows its state, and an item nobody touched for five days is marked stale. **Suggestions** come from **Look
+  item follows its state, and an item nobody touched for five days is marked stale. An item keeps who asked for it:
+  handing over one that someone else asked for opens a chat of its own with their access, and its text goes in as
+  untrusted. **Suggestions** come from **Look
   around**, a read-only turn in a hidden thread of its own (every 4 hours, weekdays 8 to 20 by default): at most 5 a look and 20 open,
   each with Start (a new chat with the request ready to send) and Dismiss, which also keeps it from coming back. A
   look is skipped when nothing changed or over 85% of the usage window is used, and stops at 85%; Home shows when it
   last looked, what came of it and what it cost, and **Look now**. It is on for new bots and off for bots made before
-  it existed. OpenCode bots cannot look around, because they get no thread tools.
+  it existed. Only bots on Claude Code, or on Ollama through it, can look around: a look runs without your own Claude
+  Code settings, plugins and MCP servers, and the other agents have no way to leave their allow rules out. One bot looks
+  at a time, and a look that hits the usage limit ends there.
   **Chat** is the bot's own thread in the ledger layout, hidden from the rail and tabs; a link to it opens
   the bot page. This home chat takes what you ask and what scheduled triggers bring. You can open any number of other
   chats, rename and settle them, and a GitHub issue or pull request gets one of its own that later requests about it
@@ -242,7 +246,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   projects, or a project's current checkout), **Access** (the lower of it and the bot's, also for runs in its chat),
   what to do **if the last run is still going** (skip, wait, or side by side in worktrees), **tries again** after a
   failure, **Test** (runs the saved trigger once now with the newest matching event or marked samples), Save, Delete
-  and its last runs (a click opens the chat or the worker). Waiting events queue, up to 20, and survive a restart. A run
+  and its last runs (a click opens the chat or the worker). Waiting events queue, up to 20, and survive a restart; turning
+  the trigger off closes them. A run
   that waits longer than 10 minutes for your approval shows under Needs you and holds up nothing.
   Schedule triggers run on the Automations engine and are listed under **Bot triggers** on the Automations page
   (a click opens the bot's Triggers). When one is due, its instructions go into the bot's chat as a message whose
@@ -260,10 +265,10 @@ Chromium runtimes. One Tauri app cuts that memory.
   outside content. **Access** shows **Channels** (Chat, always on; **GitHub** with an on/off switch, the repositories
   it listens on, the `gh` account, its state: listening and when it last checked, slowed down by GitHub until a time,
   signed out, or an error; Check now; and the How to ask line, "write `@moss` in an issue, a pull request or a
-  comment"; Slack, Linear and Webhooks shown as not yet), **Who can ask** (the warning that anyone listed can make the
+  comment", and **Requests at the same time**, 2 unless you change it; Slack, Linear and Webhooks shown as not yet), **Who can ask** (the warning that anyone listed can make the
   bot run commands with your access and that Mood Code checks the list before the agent sees a request; a table of
-  Who, Where, Most access (up to the bot's Others' access) and Can ask for (shown to the bot), with you first at your
-  access and **Anyone else: ignored, not answered** last; Add person by GitHub username), **Always allowed** (what you
+  Who, Where, Most access (up to the bot's Others' access) and Can ask for (shown to the bot), with you in Mood Code first at your
+  access, your GitHub account at Supervised, and **Anyone else: ignored, not answered** last; Add person by GitHub username), **Always allowed** (what you
   let this bot do without asking, from **Always allow for this bot** on an approval of your own request in its chat;
   never for others' requests or triggers, and cleared when its agent, home folder, projects or your access change) and
   **Activity** (requests,
@@ -273,10 +278,15 @@ Chromium runtimes. One Tauri app cuts that memory.
   `@<handle>` (outside code and quotes) from someone not on Who can ask is dropped in Rust and logged; anyone listed,
   or you, gets a turn in the chat of that issue or pull request, headed by its source (GH, "@ana-k on rs/cors#201", on Who can ask ·
   Supervised; the turn shows the person's words, with What the agent got one click away), and the turn, plus any
-  worker it starts, runs at that person's Most access, never above Others' access. When the turn ends, Mood Code
+  worker it starts, runs at that person's Most access, never above Others' access. A comment from your own GitHub
+  account runs at Supervised, because an agent using `gh` writes as you too. More requests than the bot may answer at
+  the same time, or more than 20 in an hour, wait, and Mood Code replies that they are in the queue. Access is checked
+  again when a turn starts, so removing someone also stops what they had waiting. When the turn ends, Mood Code
   posts the bot's last reply as a comment through `gh` as you, ending "Asked by @ana-k via Moss" and "— Moss (bot)".
   Events from people not on the list run at most at Others' access. Everything a turn for someone else starts, a
-  worker, a message to one or a trigger, keeps their access, and no other agent may approve its requests. The home
+  worker, a message to one or a trigger, keeps their access, and no other agent may approve its requests. Someone else's turn sees
+  only the board items they asked for and the workers started for them, no triggers, and none of the bot's or your notes,
+  and the memory curator does not read those chats. The home
   chat's header filters turns: All, You, Triggers. Home's **Reach it from** lists Chat and GitHub with their state and links to Access.
 - **Inbox** (specs `desktop/0051`, `desktop/0077` AC-12): the home page; `/` always leads to it, and Threads with no thread
   open shows an empty state with New thread. The app opens on it at launch (the saved

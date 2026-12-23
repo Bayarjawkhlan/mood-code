@@ -111,10 +111,11 @@ suggests an address on the internet.
 and later Slack and Linear. Avoid: integration, connector.
 
 **Who can ask**: a bot's list of people whose requests it accepts, each with the most access they get and what they
-may ask for. The owner is always on it; anyone else is ignored, checked by Mood Code before the agent sees a request.
+may ask for. The owner in Mood Code is always on it, their GitHub account at Supervised; anyone else is ignored, checked by Mood Code before the agent sees a request.
 Avoid: allowlist (in copy), whitelist.
 
-**Requester**: the person a bot's request came from, kept on the turn and on every worker it starts.
+**Requester**: the person a bot's request came from, kept on the turn, on every worker it starts and on the board items
+it adds.
 
 **Subagent run** and **side chat**: conversations inside a thread with their own page: a subagent the agent
 delegated work to, or a question asked with `/btw` without interrupting the main conversation. The thread header

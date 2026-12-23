@@ -117,7 +117,7 @@ src/
   - `events.rs` (`Automations`: the watch list, stored events, status), `store.rs` (its file), `check.rs` (the check
     command), `prompt.rs` and `outside.rs` (filling the prompt, wrapping outside text).
   - `rules.rs` and `allow.rs`: always-allow rules, matched on `ApprovalFacts`. `ALLOWED` names every command and option
-    a prefix rule may cover; anything else gets an exact rule.
+    a prefix rule may cover; anything else gets an exact rule. `only_reads` uses the same list for a bot's look around.
   - `agent.rs`: parsing and holding the changes an agent proposes with the `automation_*` tools.
   - `limit_resume.rs`: resumes after a usage limit (spec `desktop/0018`): `thread id → resume time`, a loop that
     re-reads the wall clock at least every 30 s and emits `limit-resume-due`.
@@ -161,7 +161,7 @@ src/
   `bots-changed`, `session_bot` for `session_open`). `github/`: the GitHub channel on the
   shared poller in `automation/github/`: `routes.rs` (mentions, matching triggers, routing through the gate),
   `cursor.rs` (`bot-channels.json`: activity, the request queue), `prompt.rs` (the agent's prompt with outside text
-  wrapped, the reply body), `mod.rs` (`GithubChannels` state, the `bots_github_*`, `bots_activity` and
+  wrapped, the reply body), `mod.rs` (`GithubChannels` state, the `bots_github_*` (`bots_github_queued` tells an asker they wait), `bots_activity` and
   `bots_requests_take` commands). Fixtures are in
   `tests/fixtures/bots/`.
 - `cli_history/`: Find sessions (spec `desktop/0078`), read-only. `reader.rs` (the `Reader` trait, `Session` and

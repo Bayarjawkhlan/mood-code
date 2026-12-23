@@ -1054,15 +1054,22 @@ useEditor.subscribe((state, previous) => {
   for (const id of untidy) if (!owners.has(id)) untidy.delete(id)
 })
 
+type RenameListener = (from: string, to: string) => void
+
+const renameListeners = new Set<RenameListener>()
+
+export const onRename = (listener: RenameListener) => void renameListeners.add(listener)
+
 // Tabs move to the new paths; a moved file's unsaved text goes with it, though its undo history does not.
 export const followMovedFiles = (moves: ReadonlyArray<MovedPath>) => {
-  const { dirty, retargetTabs } = useEditor.getState()
-  const moving: Array<[string, Draft]> = []
-  for (const [path, buffer] of buffers) {
-    const target = movedPath(path, moves)
-    const doc = docOf(buffer)
-    const { saved, savedFormat, format, version } = buffer
-    if (target !== path && doc && dirty[path]) moving.push([target, { doc, saved, savedFormat, format, version }])
+  const { dirty, groups, retargetTabs } = useEditor.getState()
+  const moving = new Map<string, { to: string; draft: Draft | null }>()
+  for (const tab of groups.flatMap((group) => group.tabs)) {
+    const target = movedPath(tab.path, moves)
+    if (target === tab.path || !dirty[tab.id]) continue
+    const to = tab.kind === 'file' ? target : `diff:${target}`
+    // An open diff keeps its buffer; anything else opens again from its text.
+    moving.set(tab.id, { to, draft: diffBuffers.has(tab.id) ? null : draftOf(tab.id) })
   }
   for (const [id, buffer] of [...diffBuffers]) {
     const target = movedPath(buffer.path, moves)
@@ -1071,6 +1078,9 @@ export const followMovedFiles = (moves: ReadonlyArray<MovedPath>) => {
     diffBuffers.set(`diff:${target}`, { ...buffer, path: target })
   }
   retargetTabs(moves)
-  for (const [target, draft] of moving) restoreDraft(target, draft)
+  for (const [from, { to, draft }] of moving) {
+    if (draft) restoreDraft(to, draft)
+    for (const listener of renameListeners) listener(from, to)
+  }
   void openDrafts()
 }

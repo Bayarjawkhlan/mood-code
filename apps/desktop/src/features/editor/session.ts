@@ -6,7 +6,7 @@ import { ipc } from '@/lib/ipc'
 import type { EditorDraft } from '@/lib/ipc'
 import { isRecord, numberOr, oneOf, parseList, stringOr } from '@/lib/parse'
 import { ideWindowKey } from '@/lib/window'
-import { draftOf, onEdit, onMove, openDrafts, positionOf, restoreDraft, restorePosition } from './buffers'
+import { draftOf, onEdit, onMove, onRename, openDrafts, positionOf, restoreDraft, restorePosition } from './buffers'
 import type { Draft, Position } from './buffers'
 import { LARGE_TEXT, MAX_CLOSED_TABS, MAX_EDITOR_GROUPS } from './constants'
 import { newGroupId, useEditor } from './store'
@@ -145,6 +145,9 @@ const kept = new Set<string>()
 const refused = new Set<string>()
 const failed = new Set<string>()
 
+// Drafts under the names their files had before, which go once the text is written under the new one.
+const replaced = new Map<string, Array<string>>()
+
 const waiting = new Map<string, ReturnType<typeof setTimeout>>()
 
 // Writes of one draft go one after another, so an older text never lands on a newer one.
@@ -158,6 +161,11 @@ const queue = (docId: string, write: () => Promise<void>) => {
   void run.then(() => {
     if (writes.get(docId) === run) writes.delete(docId)
   })
+}
+
+const dropReplaced = (docId: string) => {
+  for (const before of replaced.get(docId) ?? []) queue(before, () => ipc.editorDraftDrop(before))
+  replaced.delete(docId)
 }
 
 const tellNotKept = (error: unknown) => {
@@ -175,8 +183,12 @@ const writeDraft = (docId: string) => {
     try {
       const isKept = await ipc.editorDraftSave(fromDraft(docId, draft))
       failed.delete(docId)
-      if (isKept) refused.delete(docId)
-      else refused.add(docId)
+      if (!isKept) {
+        refused.add(docId)
+        return
+      }
+      refused.delete(docId)
+      dropReplaced(docId)
     } catch (error) {
       if (failed.size === 0) tellNotKept(error)
       failed.add(docId)
@@ -189,7 +201,18 @@ const dropDraft = (docId: string) => {
   waiting.delete(docId)
   refused.delete(docId)
   failed.delete(docId)
+  dropReplaced(docId)
   if (kept.delete(docId) || writes.has(docId)) queue(docId, () => ipc.editorDraftDrop(docId))
+}
+
+const renameDraft = (from: string, to: string) => {
+  clearTimeout(waiting.get(from))
+  waiting.delete(from)
+  refused.delete(from)
+  failed.delete(from)
+  if (kept.delete(from)) replaced.set(to, [...(replaced.get(from) ?? []), from])
+  replaced.delete(from)
+  writeDraft(to)
 }
 
 const noteEdit = (docId: string, isUnsaved: boolean) => {
@@ -250,14 +273,20 @@ export const dropDrafts = async (docIds: ReadonlyArray<string>) => {
   await Promise.all(writes.values())
 }
 
+const dropClosed = () => {
+  const open = new Set(useEditor.getState().groups.flatMap((group) => group.tabs.map((tab) => tab.id)))
+  for (const docId of [...kept, ...waiting.keys(), ...failed]) if (!open.has(docId)) dropDraft(docId)
+}
+
 const watch = () => {
   onEdit(noteEdit)
   onMove(noteSession)
+  onRename(renameDraft)
   useEditor.subscribe((state, previous) => {
     noteSession()
     if (state.groups === previous.groups) return
-    const open = new Set(state.groups.flatMap((group) => group.tabs.map((tab) => tab.id)))
-    for (const docId of [...kept, ...waiting.keys()]) if (!open.has(docId)) dropDraft(docId)
+    // A renamed file closes under its old name first, and its draft must outlive that.
+    queueMicrotask(dropClosed)
   })
   window.addEventListener('blur', () => void flushEditor())
   ipc

@@ -38,6 +38,7 @@ const found = new Map<string, Found>()
 const foundIn = (root: string) => {
   const known = found.get(root)
   if (known) return known
+  if (found.size === 0) void onFilesChanged(handleFilesChanged)
   const next: Found = { byPath: new Map(), stale: new Set(), dirty: new Set(), timer: undefined }
   found.set(root, next)
   return next
@@ -133,7 +134,7 @@ const markChanged = async (root: string, project: Found, paths: ReadonlyArray<st
   })
 }
 
-void onFilesChanged((paths) => {
+const handleFilesChanged = (paths: ReadonlyArray<string>) => {
   for (const [root, project] of found) {
     const own = paths.filter((path) => isOwnFile(root, path))
     if (own.length === 0) continue
@@ -144,7 +145,7 @@ void onFilesChanged((paths) => {
     if (isCode && check && (check.isRunning || check.checkedAt !== null) && !check.isOld)
       setCheck(root, { isOld: true })
   }
-})
+}
 
 const takeCheck = (root: string, { problems, runs }: ProjectCheck) => {
   const { byPath, stale } = foundIn(root)

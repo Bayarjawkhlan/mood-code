@@ -1,5 +1,4 @@
 import type { IBufferRange, ILink, ILinkProvider, Terminal } from '@xterm/xterm'
-import { revealInFile } from '@/features/editor/buffers'
 import { isRemotePath } from '@/features/environments/mirror'
 import { listDirAt } from '@/features/environments/utils'
 import { parentFolder } from '@/features/files/paths'
@@ -40,6 +39,12 @@ const rangeOf = (cells: ReadonlyArray<Cell>, { index, length }: OutputPlace): IB
   return start && end ? { start, end } : null
 }
 
+// Loaded with the first click: much of the app imports the terminal, and must not get the whole editor with it.
+const openPlace = async (path: string, { line, column }: OutputPlace) => {
+  const { revealInFile } = await import('@/features/editor/buffers')
+  revealInFile(path, { line, column: Math.max(column - 1, 0), length: 0 }, { isPreview: true })
+}
+
 const localFile = async (folders: ReadonlyArray<string>, paths: ReadonlyArray<string>) => {
   for (const folder of folders) {
     const found = await ipc.fsResolvePaths(folder, [...paths])
@@ -71,7 +76,7 @@ export const placeLinks = (term: Terminal, root: string, folders: () => Readonly
     const activate = () => {
       // Letting go of a selection is no click.
       if (term.hasSelection()) return
-      revealInFile(file, { line: place.line, column: Math.max(place.column - 1, 0), length: 0 }, { isPreview: true })
+      openPlace(file, place).catch((error: unknown) => console.error('Could not open the file', error))
     }
     return [{ range, text: `${file}:${place.line}`, activate }]
   }

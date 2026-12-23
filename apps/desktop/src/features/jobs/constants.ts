@@ -55,6 +55,13 @@ export const RECIPE_HINTS = {
   factory: msg`The agent plans first and may split the work over sub-threads. Then check and review.`
 } as const
 
+// For a project whose check has no command yet.
+export const RECIPE_HINTS_WITHOUT_CHECK = {
+  ...RECIPE_HINTS,
+  standard: msg`The agent builds it, and another agent reviews the change.`,
+  factory: msg`The agent plans first and may split the work over sub-threads. Then another agent reviews the change.`
+} as const
+
 export const DEFAULT_RECIPE = 'standard'
 
 export const JOB_EVENT_KINDS = [

@@ -48,7 +48,9 @@ export const RecipeField = ({ value, projectId, onChange }: RecipeFieldProps) =>
           <Trans>Recipes…</Trans>
         </Button>
       </div>
-      <p className='text-[12px] text-muted-foreground'>{recipeHint(recipe, translate)}</p>
+      <p className='text-[12px] text-muted-foreground'>
+        {recipeHint(recipe, { translate, runsCheck: projectId === null || command !== null })}
+      </p>
       {projectId !== null && hasStage(recipe, 'check') ? (
         <p className='flex flex-wrap items-baseline gap-x-2 text-[12px] text-muted-foreground'>
           {command === null ? (

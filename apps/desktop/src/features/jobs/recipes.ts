@@ -1,5 +1,13 @@
 import type { MessageDescriptor } from '@lingui/core'
-import { BUILT_IN_RECIPES, DEFAULT_RECIPE, RECIPE_HINTS, RECIPE_LABELS, STAGES, STAGE_LABELS } from './constants'
+import {
+  BUILT_IN_RECIPES,
+  DEFAULT_RECIPE,
+  RECIPE_HINTS,
+  RECIPE_HINTS_WITHOUT_CHECK,
+  RECIPE_LABELS,
+  STAGES,
+  STAGE_LABELS
+} from './constants'
 import type { Job, JobStage, Recipe, RecipeId } from './types'
 
 const isBuiltInId = (id: RecipeId): id is keyof typeof RECIPE_LABELS => id in RECIPE_LABELS
@@ -24,7 +32,13 @@ export const withStage = (recipe: Recipe, stage: JobStage, isOn: boolean): Recip
   return { ...recipe, stages: STAGES.filter((known) => wanted.has(known)) }
 }
 
-export const recipeHint = (recipe: Recipe, translate: (message: MessageDescriptor) => string) =>
+export const recipeHint = (
+  recipe: Recipe,
+  { translate, runsCheck }: { translate: (message: MessageDescriptor) => string; runsCheck: boolean }
+) =>
   isBuiltInId(recipe.id)
-    ? translate(RECIPE_HINTS[recipe.id])
-    : recipe.stages.map((stage) => translate(STAGE_LABELS[stage])).join(' · ')
+    ? translate((runsCheck ? RECIPE_HINTS : RECIPE_HINTS_WITHOUT_CHECK)[recipe.id])
+    : recipe.stages
+        .filter((stage) => runsCheck || stage !== 'check')
+        .map((stage) => translate(STAGE_LABELS[stage]))
+        .join(' · ')

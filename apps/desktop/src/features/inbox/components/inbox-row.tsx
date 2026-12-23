@@ -54,7 +54,9 @@ export const InboxRow = memo(({ entry, now, isSelected, onSelect, onOpen }: Inbo
   const { thread, reason } = entry
   const scheduleId = thread.schedule?.role === 'run' ? thread.schedule.scheduleId : null
 
-  const project = useWorkspace((state) => state.projects.find((item) => item.id === thread.projectId) ?? null)
+  const project = useWorkspace(
+    (state) => state.projects.find((item) => item.id === (thread.asks?.projectId ?? thread.projectId)) ?? null
+  )
   const parentTitle = useWorkspace((state) =>
     thread.parent ? (state.threads.find((item) => item.id === thread.parent?.threadId)?.title ?? null) : null
   )

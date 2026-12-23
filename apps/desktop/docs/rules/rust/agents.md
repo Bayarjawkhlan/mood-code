@@ -250,10 +250,18 @@ symlink out of the folder and a shell command are all blocked or asked.
 The thread tools (`orchestration/tools.rs`, specs `desktop/0071` and `desktop/0086`)
 come from the same server when `OpenRequest.threads` is set: the server gets `--threads <port> --thread-token <token>`
 and forwards each call over loopback to the app (`orchestration/`), which hands it to the web view. OpenCode never
-gets them, because its server is shared by every thread on the instance. Only `thread_create` and `thread_send` ask in
-the CLI; `thread_handoff` asks on a card in the app. The `automation_*` tools (spec `desktop/0087`) come with them:
+gets them, because its server is shared by every thread on the instance. Only `thread_create`, `thread_send` and
+`project_ask` ask in the CLI; `thread_handoff` asks on a card in the app. The `automation_*` tools (spec `desktop/0087`) come with them:
 `automation_list` and `automation_history` only read, and every other one waits for the user's yes on a card, whatever
 the access level, because it lets an agent run later unwatched. The card's change is kept in Rust and applied once.
+
+`project_ask` opens its sub-thread with `OpenRequest.asks`. Rust then locks the options (`SessionOptions::locked`), keeps
+every turn `limited` to that project's folder whatever the page sends, denies `.env` files, and gives the agent only
+`memory_search` and `memory_read` over that project's notes, so it needs an agent that `can_be_read_only`. Before each turn
+`memory::check_asked` looks again whether the project still shares its memory.
+
+Every memory tool call reads `memory-access.json` in the data folder (`memory/access.rs`): the page writes there which
+projects use and share their memory. A missing or broken file refuses every call.
 
 `thread_approve` answers a sub-thread's permission request for its parent's agent. `orchestration/policy.rs` decides,
 from the facts each adapter gives in `agents/approval.rs` when it raises the request. A coordinator may allow only a

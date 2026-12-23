@@ -17,6 +17,10 @@ import { isLook } from '@/features/bots/chats'
 import { findItem, linkWorker } from '@/features/bots/items'
 import { useBots } from '@/features/bots/store'
 import { pickBotProject } from '@/features/bots/views'
+import { READ_ONLY_AGENTS } from '@/features/jobs/constants'
+import { canBeReadOnly } from '@/features/jobs/helpers'
+import { useMemory } from '@/features/memory/store'
+import { memoryRequestFor } from '@/features/memory/utils'
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { isSignedIn, providerLabel } from '@/features/models/utils'
@@ -74,6 +78,7 @@ import type {
   ThreadToolReply
 } from '@/lib/ipc'
 import { answerOfApproval, recordAnswer, requestKey } from './answers'
+import { askRefusal, askableIn, pickAsked, questionPrompt } from './ask'
 import {
   ANSWER_WAIT_MS,
   BLOCKED_DELAY_MS,
@@ -503,6 +508,96 @@ const failure = (error: unknown): ThreadToolReply => ({
   text: error instanceof Refusal ? error.message : `Mood Code could not do that: ${String(error)}`,
   isError: true
 })
+
+const askableProjects = (caller: Thread) => {
+  const { disabledProjects, privateProjects } = useMemory.getState()
+  const bot = caller.bot && useBots.getState().bots.find((candidate) => candidate.id === caller.bot?.botId)
+  return askableIn(useWorkspace.getState().projects, {
+    closed: new Set([...disabledProjects, ...privateProjects]),
+    only: caller.bot ? new Set(bot?.projects.map(({ id }) => id)) : null
+  })
+}
+
+// The agent of the asking thread when it can be kept from writing, or else one that can, if the user allows others.
+const planQuestion = async (caller: Thread, turn: WorksFor) => {
+  const request = planRequest(caller, {}, 'shared', turn)
+  if (canBeReadOnly(request.parentKind)) {
+    const plan = await ipc.threadsPlan(request)
+    return plan.type === 'refused' ? refuse(plan.reason) : plan
+  }
+  let reason = ''
+  for (const hint of READ_ONLY_AGENTS) {
+    const plan = await ipc.threadsPlan({ ...request, hint })
+    if (plan.type !== 'refused') return plan
+    reason ||= plan.reason
+  }
+  return refuse(
+    `${providerLabel(request.parentKind)} cannot be kept from writing, so another agent has to answer. ${reason}`
+  )
+}
+
+const spawnQuestion = async (caller: Thread, args: Json) => {
+  const question = textArg(args, 'project_ask', 'question')
+  const wanted = textArg(args, 'project_ask', 'project')
+  const denied = askRefusal(caller, threadsNow())
+  if (denied !== null) return refuse(denied)
+  if (memoryRequestFor(caller) === null)
+    return refuse('Memory is off in this thread, so it cannot ask other projects. Go on without it.')
+  const projects = askableProjects(caller)
+  const folders = await ipc.memoryProjectFolders(projects.map(({ path }) => path))
+  const picked = pickAsked(projects, folders, wanted)
+  if ('refusal' in picked) return refuse(picked.refusal)
+  const { project } = picked
+  if (project.id === caller.projectId)
+    return refuse(`This thread already works in ${project.name}. Read its files yourself.`)
+  await ipc
+    .memoryCheckAsked({ name: project.name, path: project.path })
+    .catch((error: unknown) => refuse(`${errorText(error)}.`))
+  const turn = worksFor(caller)
+  const plan = await planQuestion(caller, turn)
+  const id = newId()
+  const scratchPath = await ipc.scratchDir(id)
+  if (!findThread(caller.id)) return refuse('This thread was deleted.')
+  const thread = newThread({
+    id,
+    projectId: null,
+    scratchPath,
+    title: titleOf(titleFromPrompt(question)),
+    agent: plan.kind,
+    choice: {
+      instanceId: plan.instanceId,
+      model: null,
+      effort: null,
+      fast: false,
+      ultracode: false,
+      access: 'supervised'
+    },
+    extraDirs: [project.path],
+    asks: { projectId: project.id },
+    queue: [
+      {
+        id: newId(),
+        text: questionPrompt({ caller, project, folder: folders[project.path], question }),
+        images: [],
+        from: { kind: 'task', threadId: caller.id, title: caller.title },
+        ...turn
+      }
+    ],
+    parent: { threadId: caller.id, depth: plan.depth, workspace: 'shared', reason: plan.reason, waiting: true }
+  })
+  useWorkspace.getState().addThread(thread)
+  takeNextSteps()
+  return findThread(id) ?? thread
+}
+
+const askProject = (caller: Thread, args: Json) =>
+  creating.run(createKey(caller.id, args), false, Date.now(), async () => {
+    try {
+      return ok(`Created sub-thread ${createdText(await spawnQuestion(caller, args))}`)
+    } catch (error) {
+      return failure(error)
+    }
+  })
 
 // A trigger's worker: a sub-thread of the bot's chat, as if the chat had called thread_create. Throws the refusal text.
 export const startBotWorker = async (
@@ -1073,6 +1168,7 @@ const handleCall = async ({ callId, threadId, tool, args }: ThreadToolCall) => {
     if (threadId === CHECK_THREAD) return ok('Mood Code is ready.')
     const caller = findThread(threadId) ?? refuse('This thread was deleted.')
     // Its CLI is offered only its own tool; this holds even when it finds another way to call one.
+    if (caller.asks) return refuse('This thread only reads.')
     if (caller.helper && tool !== HELPER_TOOLS[caller.helper.role]) return refuse('This thread only reads.')
     if (isLook(caller) && tool !== 'bot_item_list' && tool !== 'bot_suggest')
       return refuse(`Looking around is read-only, so ${tool} is not available.`)
@@ -1099,6 +1195,8 @@ const handleCall = async ({ callId, threadId, tool, args }: ThreadToolCall) => {
         return approveRequest(caller, parsed)
       case 'thread_handoff':
         return handOff(caller, parsed)
+      case 'project_ask':
+        return askProject(caller, parsed)
       case 'bot_trigger_create':
       case 'bot_trigger_update':
       case 'bot_trigger_delete':
@@ -1129,7 +1227,7 @@ const handleCall = async ({ callId, threadId, tool, args }: ThreadToolCall) => {
     console.error('Thread tool reply failed', error)
     return false
   })
-  if (tool === 'thread_create') creating.settle(createKey(threadId, parsed), wasSeen)
+  if (tool === 'thread_create' || tool === 'project_ask') creating.settle(createKey(threadId, parsed), wasSeen)
 }
 
 // What each running turn carries, to hold it again if its agent never read the prompt.

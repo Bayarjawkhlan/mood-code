@@ -53,13 +53,52 @@ pub fn save(file: &Path, access: &Access) -> AppResult<()> {
     saved
 }
 
+fn read(file: &Path) -> AppResult<Access> {
+    let bytes = std::fs::read(file).map_err(|_| unknown())?;
+    let access: Access = serde_json::from_slice(&bytes).map_err(|_| unknown())?;
+    if !access.enabled {
+        return Err(AppError::msg("The user turned memory off"));
+    }
+    Ok(access)
+}
+
+fn unknown() -> AppError {
+    AppError::msg(
+        "Mood Code could not check which projects use memory, so nothing was read or saved. Go on without it",
+    )
+}
+
+// Whether agents of other projects get an answer about this one now. The reasons go to the agent that asks, so a closed
+// project sounds like one that does not exist.
+pub fn check_asked(file: &Path, path: &str) -> AppResult<()> {
+    let key = project_key(path);
+    let project = read(file)?
+        .projects
+        .into_iter()
+        .find(|project| project.on && project.shared && project_key(&project.path) == key)
+        .ok_or_else(|| AppError::msg("There is no such project to ask"))?;
+    if project.archived {
+        return Err(AppError::msg(format!(
+            "{} is archived, so it cannot be asked",
+            project.name
+        )));
+    }
+    if !Path::new(&project.path).is_dir() {
+        return Err(AppError::msg(format!(
+            "The folder of {} is gone, so it cannot be asked",
+            project.name
+        )));
+    }
+    Ok(())
+}
+
 struct Known {
     slug: String,
     name: String,
     on: bool,
     shared: bool,
     archived: bool,
-    is_bots: bool,
+    is_listed: bool,
 }
 
 pub struct Other {
@@ -81,19 +120,10 @@ pub struct Reach<'a> {
 
 impl<'a> Reach<'a> {
     pub fn load(vault: &'a Vault, who: &'a SessionMemory) -> AppResult<Self> {
-        let unknown = || {
-            AppError::msg(
-                "Mood Code could not check which projects use memory, so nothing was read or saved. Go on without it",
-            )
-        };
-        let bytes = std::fs::read(&who.access).map_err(|_| unknown())?;
-        let access: Access = serde_json::from_slice(&bytes).map_err(|_| unknown())?;
-        if !access.enabled {
-            return Err(AppError::msg("The user turned memory off"));
-        }
+        let access = read(&who.access)?;
         let map = vault.project_map().map_err(|_| unknown())?;
         let bots: Vec<String> = who
-            .bot_projects
+            .only_projects
             .iter()
             .flatten()
             .map(|path| project_key(path))
@@ -116,7 +146,7 @@ impl<'a> Reach<'a> {
                     on: project.on,
                     shared: project.shared,
                     archived: project.archived,
-                    is_bots: bots.contains(&key),
+                    is_listed: bots.contains(&key),
                 })
             })
             .collect();
@@ -147,17 +177,16 @@ impl<'a> Reach<'a> {
         match &self.who.project {
             Some(own) => own.slug == slug,
             // A bot's own chat has no project; the ones it works in are its own.
-            None => self.project(slug).is_some_and(|project| project.is_bots),
+            None => self.project(slug).is_some_and(|project| project.is_listed),
         }
     }
 
-    fn is_in_bots_reach(&self, project: &Known) -> bool {
-        self.who.bot_projects.is_none() || project.is_bots
+    fn is_in_reach(&self, project: &Known) -> bool {
+        self.who.only_projects.is_none() || project.is_listed
     }
 
     fn reads(&self, project: &Known) -> bool {
-        project.on
-            && (self.is_own(&project.slug) || (project.shared && self.is_in_bots_reach(project)))
+        project.on && (self.is_own(&project.slug) || (project.shared && self.is_in_reach(project)))
     }
 
     fn reads_folder(&self, folder: &str) -> bool {
@@ -167,7 +196,9 @@ impl<'a> Reach<'a> {
         match self.project(folder) {
             Some(project) => self.reads(project),
             // What is left is a folder the user made in the vault.
-            None => self.who.bot_projects.is_none() && !self.lost.iter().any(|slug| slug == folder),
+            None => {
+                self.who.only_projects.is_none() && !self.lost.iter().any(|slug| slug == folder)
+            }
         }
     }
 
@@ -203,7 +234,7 @@ impl<'a> Reach<'a> {
         if self.is_own(slug)
             || self
                 .project(slug)
-                .is_some_and(|project| project.on && self.is_in_bots_reach(project))
+                .is_some_and(|project| project.on && self.is_in_reach(project))
         {
             Ok(())
         } else {
@@ -215,15 +246,29 @@ impl<'a> Reach<'a> {
 
     fn is_closed(&self, rel: &str) -> bool {
         let folder = rel.split('/').next().unwrap_or(rel).to_lowercase();
-        rel.contains('/') && !self.reads_folder(&folder)
+        rel.contains('/')
+            && match self.project(&folder) {
+                Some(project) => self.hides(project),
+                None => !self.reads_folder(&folder),
+            }
+    }
+
+    // Whether a link to the project is left out. What answers a question goes to another project, so there a link counts
+    // as that one sees it.
+    fn hides(&self, project: &Known) -> bool {
+        if self.who.only_reads {
+            !(project.on && project.shared)
+        } else {
+            !self.reads(project)
+        }
     }
 
     // The text without what it tells about closed projects. The session's own notes stay whole, since it writes them
     // back.
     pub fn shown(&self, rel: &str, text: &str) -> String {
         let folder = rel.split('/').next().unwrap_or(rel);
-        let is_all_open = self.lost.is_empty() && self.known.iter().all(|known| self.reads(known));
-        if is_all_open || self.is_own(folder) {
+        let is_all_open = self.lost.is_empty() && !self.known.iter().any(|known| self.hides(known));
+        if is_all_open || (self.is_own(folder) && !self.who.only_reads) {
             return text.to_string();
         }
         let text: String = if is_index(rel) {
@@ -632,12 +677,100 @@ mod tests {
     }
 
     #[test]
+    fn a_project_is_asked_only_while_it_shares_is_open_and_has_its_folder() {
+        let mut fixture = Fixture::new();
+        let folder = fixture.vault.root().join("code");
+        std::fs::create_dir_all(&folder).unwrap();
+        let path = folder.to_string_lossy().into_owned();
+        fixture.shop(|shop| shop.path = path.clone());
+        let file = file_in(fixture.vault.root());
+        let why = |path: &str| check_asked(&file, path).map_err(|error| error.to_string());
+        assert_eq!(why(&path), Ok(()));
+        let unknown = why("/p/nowhere").unwrap_err();
+        let closings: [fn(&mut ProjectAccess); 2] =
+            [|shop| shop.on = false, |shop| shop.shared = false];
+        for close in closings {
+            fixture.shop(close);
+            assert_eq!(why(&path), Err(unknown.clone()));
+            fixture.shop(|shop| (shop.on, shop.shared) = (true, true));
+        }
+        fixture.shop(|shop| shop.archived = true);
+        assert!(why(&path).unwrap_err().contains("archived"));
+        fixture.shop(|shop| shop.archived = false);
+        std::fs::remove_dir(&folder).unwrap();
+        assert!(why(&path).unwrap_err().contains("folder of SHOP is gone"));
+        std::fs::create_dir(&folder).unwrap();
+        fixture.access.enabled = false;
+        fixture.save();
+        assert!(why(&path).is_err());
+        std::fs::remove_file(&file).unwrap();
+        assert!(why(&path).is_err());
+    }
+
+    #[test]
+    fn a_session_that_answers_only_reads_and_only_its_own_project() {
+        let mut fixture = Fixture::new();
+        for slug in ["lamp", "cellar"] {
+            fixture.access.projects.push(ProjectAccess {
+                name: slug.into(),
+                path: format!("/p/{slug}"),
+                on: true,
+                shared: slug == "lamp",
+                archived: false,
+            });
+        }
+        fixture.save();
+        fixture.write("lamp/SOUL", "# Lamp");
+        fixture.write("cellar/SOUL", "# Cellar");
+        let links = "Sells [[lamp/SOUL]] and [[cellar/SOUL]].";
+        fixture.write("shop/notes/trade", &format!("# Trade\n\n{links}"));
+        let who = fixture.who(Some("shop")).answering("/p/shop");
+        let args = super::super::ToolServer::for_answers(who)
+            .unwrap()
+            .args(true);
+        let answers = Server::new(super::super::mcp::parse_args(&args).unwrap());
+
+        let list = json!({ "id": 1, "method": "tools/list" }).to_string();
+        let list: Value = serde_json::from_str(&handle(&answers, &list, TODAY).unwrap()).unwrap();
+        let tools = list["result"]["tools"].as_array().unwrap();
+        let names: Vec<&Value> = tools.iter().map(|tool| &tool["name"]).collect();
+        assert_eq!(names, ["memory_search", "memory_read"]);
+        assert!(
+            tools
+                .iter()
+                .all(|tool| tool["_meta"]["anthropic/alwaysLoad"] == true)
+        );
+        for (name, args) in every_use("shop").into_iter().skip(2) {
+            let (refused, text) = ask(&answers, name, args);
+            assert!(refused && text.contains("Unknown tool"), "{name}: {text}");
+        }
+        for name in ["project_ask", "thread_create", "thread_send"] {
+            assert!(ask(&answers, name, json!({})).0, "{name}");
+        }
+
+        let (_, soul) = ask(&answers, "memory_read", json!({ "path": "shop/SOUL" }));
+        assert!(soul.contains("plum"));
+        assert!(ask(&answers, "memory_read", json!({ "path": "teka/SOUL" })).0);
+        let (_, found) = ask(&answers, "memory_search", json!({ "query": "prices" }));
+        assert!(found.contains("[[shop/") && !found.contains("[[teka/"));
+        let (_, trade) = ask(
+            &answers,
+            "memory_read",
+            json!({ "path": "shop/notes/trade" }),
+        );
+        assert!(
+            trade.contains("[[lamp/SOUL]]") && !trade.contains("cellar"),
+            "{trade}"
+        );
+    }
+
+    #[test]
     fn a_bot_reads_and_writes_only_the_projects_it_works_in() {
         let mut fixture = Fixture::new();
         fixture.write("ideas/plum", "# Ideas\n\nplum");
         let bot = |fixture: &Fixture, paths: &[&str]| SessionMemory {
             own_bot: Some("moss".into()),
-            bot_projects: Some(paths.iter().map(|path| path.to_string()).collect()),
+            only_projects: Some(paths.iter().map(|path| path.to_string()).collect()),
             ..fixture.who(None)
         };
         for paths in [vec!["/p/teka"], vec![]] {
@@ -716,7 +849,7 @@ mod tests {
             assert!(!block.contains(hidden), "{hidden}");
         }
         let alone = SessionMemory {
-            bot_projects: Some(vec!["/p/app-9".into()]),
+            only_projects: Some(vec!["/p/app-9".into()]),
             ..fixture.who(Some("teka"))
         };
         let block = alone.block().unwrap();

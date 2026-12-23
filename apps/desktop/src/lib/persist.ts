@@ -411,6 +411,8 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     ...parseComputeThreads(raw.computeThreads),
     ...parseScheduleLink(raw.schedule),
     ...parseHelper(raw.helper),
+    ...(isRecord(raw.asks) &&
+      typeof raw.asks.projectId === 'string' && { asks: { projectId: raw.asks.projectId as ProjectId } }),
     ...link,
     ...parseLimit(raw.limit),
     ...parseFallback(raw.fallback),

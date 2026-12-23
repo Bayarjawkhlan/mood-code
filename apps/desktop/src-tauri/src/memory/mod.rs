@@ -72,8 +72,10 @@ pub struct SessionMemory {
     pub project: Option<ProjectRef>,
     // The handle of the bot this session works for; it alone may search and read that bot's notes.
     pub own_bot: Option<String>,
-    // The paths of the projects a bot works in; None when no bot does this session.
-    pub bot_projects: Option<Vec<String>>,
+    // The paths of the only projects this session may read, such as those a bot works in; None is every shared one.
+    pub only_projects: Option<Vec<String>>,
+    // It answers a question from another project, so it takes no notes.
+    pub only_reads: bool,
 }
 
 fn server_program() -> AppResult<String> {
@@ -108,7 +110,35 @@ pub async fn session_memory(
     }))
 }
 
+// Also run before every turn of a session that answers, because the switches can turn between two of them.
+pub async fn check_asked(app: &AppHandle, project: &ProjectInput) -> AppResult<()> {
+    let (file, path) = (access_file(app)?, project.path.clone());
+    blocking(move || access::check_asked(&file, &path)).await
+}
+
+pub async fn asked_memory(
+    app: &AppHandle,
+    memory: &Memory,
+    project: &ProjectInput,
+) -> AppResult<SessionMemory> {
+    check_asked(app, project).await?;
+    let request = MemoryRequest {
+        project: Some(project.clone()),
+    };
+    let memory = session_memory(app, memory, Some(&request)).await?;
+    Ok(memory.unwrap_or_default().answering(&project.path))
+}
+
 impl SessionMemory {
+    fn answering(self, path: &str) -> Self {
+        Self {
+            own_bot: None,
+            only_projects: Some(vec![path.to_string()]),
+            only_reads: true,
+            ..self
+        }
+    }
+
     #[cfg(test)]
     pub fn for_test(vault: &std::path::Path, project: Option<ProjectRef>) -> Self {
         Self {
@@ -220,6 +250,19 @@ impl ToolServer {
         })
     }
 
+    pub fn for_answers(memory: SessionMemory) -> AppResult<Self> {
+        Ok(Self {
+            program: server_program()?,
+            memory: Some(memory),
+            simulators: None,
+            threads: None,
+            bot: BotTools::None,
+            gate: Gate::Open,
+            helper: None,
+            is_job: false,
+        })
+    }
+
     pub fn for_job(self, is_job: bool) -> Self {
         Self { is_job, ..self }
     }
@@ -291,8 +334,10 @@ impl ToolServer {
             tools.extend(thread_tools::LOOK_TOOLS);
             return tools;
         }
-        if self.memory.is_some() {
-            tools.extend(mcp::TOOLS);
+        match &self.memory {
+            Some(memory) if memory.only_reads => tools.extend(mcp::READS),
+            Some(_) => tools.extend(mcp::TOOLS),
+            None => {}
         }
         if self.simulators.is_some() {
             tools.extend(crate::simulators::agent::READ_ONLY);
@@ -385,6 +430,11 @@ pub async fn memory_configure(
 pub async fn memory_set_access(app: AppHandle, access: Access) -> AppResult<()> {
     let file = access_file(&app)?;
     blocking(move || access::save(&file, &access)).await
+}
+
+#[tauri::command]
+pub async fn memory_check_asked(app: AppHandle, project: ProjectInput) -> AppResult<()> {
+    check_asked(&app, &project).await
 }
 
 #[tauri::command]

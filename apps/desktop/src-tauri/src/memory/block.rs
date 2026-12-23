@@ -78,7 +78,10 @@ pub fn memory_block(vault: &Vault, project: Option<&ProjectRef>, reach: &Reach) 
     if sections.is_empty() && others.is_empty() {
         return None;
     }
-    trim(&mut sections, BLOCK_CHAR_BUDGET - others.len());
+    trim(
+        &mut sections,
+        BLOCK_CHAR_BUDGET.saturating_sub(others.len()),
+    );
     let mut block = String::from(
         "<memory>\nMood Code memory: the labels of notes saved about the user and this project. Open a note with the \
          memory_read tool (pass the path inside [[ ]]) only when it matters for the task; memory_search finds notes by \

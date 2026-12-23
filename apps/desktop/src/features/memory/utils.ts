@@ -46,8 +46,8 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 
 export const isCuratorKind = (kind: string): kind is CuratorKind => CURATOR_KINDS.some((option) => option === kind)
 
-const isMemoryOn = (thread: Pick<Thread, 'projectId' | 'helper'>) => {
-  if (thread.helper) return false
+const isMemoryOn = (thread: Pick<Thread, 'projectId' | 'helper' | 'asks'>) => {
+  if (thread.helper || thread.asks) return false
   const { enabled, disabledProjects } = useMemory.getState()
   return enabled && (thread.projectId === null || !disabledProjects.includes(thread.projectId))
 }
@@ -74,8 +74,7 @@ const curatorChoice = (): Pick<CurateRequest, 'account' | 'model'> | null => {
   return { account: refOf(instance), model: model === '' ? null : model }
 }
 
-const isSoulOn = (project: Project) =>
-  project.environmentId === undefined && isMemoryOn({ projectId: project.id, helper: undefined })
+const isSoulOn = (project: Project) => project.environmentId === undefined && isMemoryOn({ projectId: project.id })
 
 const soulProjectOf = (thread: Thread) => {
   const project = useWorkspace.getState().projects.find((candidate) => candidate.id === thread.projectId)

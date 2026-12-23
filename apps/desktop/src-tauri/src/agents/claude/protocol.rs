@@ -162,6 +162,10 @@ pub fn launch_args(start: &Start, options: &SessionOptions, guard: &Guard) -> Ve
                     if *holds_secrets { "Bash" } else { "Bash(ps:*)" },
                 ],
             });
+            // Its folder is not the one it runs in, where a pattern without `//` starts.
+            if options.read_only {
+                settings["permissions"]["deny"] = json!(["Read(//**/.env)", "Read(//**/.env.*)"]);
+            }
         }
         Guard::ReadOnly => settings["permissions"] = json!({ "ask": ["Bash"] }),
     }
@@ -412,6 +416,12 @@ mod tests {
         assert_eq!((count("--tools"), count("--setting-sources")), (1, 1));
         let sources = args.iter().position(|arg| arg == "--setting-sources");
         assert_eq!(args[sources.unwrap() + 1], "");
+        let settings = args.iter().position(|arg| arg == "--settings").unwrap();
+        let settings: Value = serde_json::from_str(&args[settings + 1]).unwrap();
+        assert_eq!(
+            settings["permissions"]["deny"],
+            json!(["Read(//**/.env)", "Read(//**/.env.*)"])
+        );
     }
 
     fn options() -> SessionOptions {

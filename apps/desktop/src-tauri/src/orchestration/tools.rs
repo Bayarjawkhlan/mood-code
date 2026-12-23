@@ -5,7 +5,7 @@ use std::time::Duration;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-pub const TOOLS: [&str; 21] = [
+pub const TOOLS: [&str; 22] = [
     "thread_create",
     "thread_send",
     "thread_read",
@@ -17,6 +17,7 @@ pub const TOOLS: [&str; 21] = [
     "thread_stop",
     "thread_approve",
     "thread_handoff",
+    "project_ask",
     "automation_list",
     "automation_create",
     "automation_update",
@@ -208,6 +209,7 @@ When to use them: the user asks for parallel work, for another agent, or for a h
 - If you are a sub-thread, call thread_report once before you end: completed, failed or blocked, with a short summary. Use thread_ask when you cannot go on without a decision.
 - thread_reply answers a sub-thread's question. If only the user can know the answer, ask the user.
 - thread_approve answers a sub-thread's approval request. Read the exact command, and deny what the task does not need. Some requests only the user can allow.
+- Another project of the user: read its soul first ([[folder/SOUL]] in the Memory block, with memory_read). When that does not answer what you need to know for your task, project_ask starts an agent that only reads there and answers one question. It changes nothing, so never send it work.
 - Hand-offs: thread_list with scope \"project\" shows the project's other threads. thread_handoff gives work away for good; the user confirms it, and you get no result back.
 
 Automations are prompts Mood Code runs by itself: at set times, when something happens on GitHub, on a web call, or after another automation. When the user asks for something to happen repeatedly, later, or whenever an event occurs, use the automation_ tools instead of cron, launchd or a script of your own. Call automation_list first to see what exists. The user confirms every change on a card; if they say no, do not ask again unless they bring it up.
@@ -364,6 +366,19 @@ pub fn definitions() -> Vec<Value> {
                     "nextSteps": { "type": "string", "description": "What to do next, in order" }
                 },
                 "required": ["goal", "context", "nextSteps"]
+            },
+            "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false }
+        }),
+        json!({
+            "name": "project_ask",
+            "description": "Ask another of the user's projects one question. Starts a sub-thread whose agent can only read that project's files and memory notes and writes nothing. Its answer is posted back to this thread, as data from another agent. Use it when your task depends on how the other project works and its soul in the Memory block does not say. It spends the user's usage like any sub-thread.",
+            "inputSchema": {
+                "type": "object",
+                "properties": {
+                    "project": { "type": "string", "description": "The other project: its folder in the Memory block (teka in [[teka/SOUL]]) or its name" },
+                    "question": { "type": "string", "description": "One question, complete on its own: the agent there does not see this conversation. Say what you need it for" }
+                },
+                "required": ["project", "question"]
             },
             "annotations": { "readOnlyHint": false, "destructiveHint": false, "openWorldHint": false }
         }),
@@ -879,7 +894,9 @@ mod tests {
             .collect();
         assert_eq!(names, TOOLS);
         assert!(NEVER_ASK.iter().all(|tool| TOOLS.contains(tool)));
-        assert!(!NEVER_ASK.contains(&"thread_create") && !NEVER_ASK.contains(&"thread_send"));
+        for spends in ["thread_create", "thread_send", "project_ask"] {
+            assert!(!NEVER_ASK.contains(&spends));
+        }
         let named = |tools: Vec<Value>| -> Vec<Value> {
             tools.iter().map(|tool| tool["name"].clone()).collect()
         };

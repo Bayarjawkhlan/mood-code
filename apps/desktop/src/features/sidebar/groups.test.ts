@@ -26,6 +26,14 @@ const keys = (groups: ReturnType<typeof railGroups>) => groups.map((group) => gr
 describe('railGroups', () => {
   const projects = [project('alpha'), project('beta', { hiddenAt: 5 }), project('gamma', { archived: true })]
 
+  it('puts a thread that answers a question under the one that asked', () => {
+    const asking = thread('q', 'alpha')
+    const answers = { asks: { projectId: 'beta' as ProjectId }, parent: { threadId: 'q' } as Thread['parent'] }
+    const [alpha] = railGroups([asking, thread('a', null, answers)], projects, null, '', 0)
+    expect(alpha?.active.map(({ id }) => id).toSorted()).toEqual(['a', 'q'])
+    expect(keys(railGroups([thread('a', null, answers)], projects, null, '', 0))).toContain(NO_PROJECT)
+  })
+
   it('leaves hidden and archived projects out of the list', () => {
     expect(keys(railGroups([thread('t', 'beta')], projects, null, '', 0))).toEqual(['alpha'])
   })

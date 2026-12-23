@@ -101,6 +101,7 @@ pub struct ServerArgs {
 }
 
 pub const JOB_FLAG: &str = "--job";
+const ONLY_READS_FLAG: &str = "--only-reads";
 
 pub fn launch_args(
     memory: Option<&SessionMemory>,
@@ -129,8 +130,11 @@ pub fn launch_args(
         if let Some(handle) = &memory.own_bot {
             args.extend(["--own-bot".into(), handle.clone()]);
         }
-        if let Some(paths) = &memory.bot_projects {
-            args.extend(["--bot-projects".into(), json!(paths).to_string()]);
+        if let Some(paths) = &memory.only_projects {
+            args.extend(["--only-projects".into(), json!(paths).to_string()]);
+        }
+        if memory.only_reads {
+            args.push(ONLY_READS_FLAG.into());
         }
         match gate {
             Gate::Open => {}
@@ -191,6 +195,7 @@ pub fn parse_args(args: &[String]) -> Option<ServerArgs> {
             .and_then(|index| args.get(index + 1))
             .cloned()
     };
+    let has = |name: &str| args.iter().any(|arg| arg == name);
     let memory = value("--vault").map(|vault| SessionMemory {
         vault: vault.into(),
         // Without the file every use of the notes is refused.
@@ -200,8 +205,9 @@ pub fn parse_args(args: &[String]) -> Option<ServerArgs> {
             slug,
         }),
         own_bot: value("--own-bot"),
-        bot_projects: value("--bot-projects")
+        only_projects: value("--only-projects")
             .map(|paths| serde_json::from_str(&paths).unwrap_or_default()),
+        only_reads: has(ONLY_READS_FLAG),
     });
     let threads =
         value("--threads")
@@ -213,7 +219,6 @@ pub fn parse_args(args: &[String]) -> Option<ServerArgs> {
     let bot = value("--bot-tools")
         .filter(|_| threads.is_some())
         .map_or(BotTools::None, |kind| BotTools::named(&kind));
-    let has = |name: &str| args.iter().any(|arg| arg == name);
     let gate = match value("--memory-gate")
         .and_then(|port| port.parse().ok())
         .zip(value("--memory-token"))
@@ -261,6 +266,10 @@ impl Server {
             is_job: args.is_job,
             helper: args.helper,
         }
+    }
+
+    fn only_reads_notes(&self) -> bool {
+        self.bot == BotTools::Look || self.memory.as_ref().is_some_and(|who| who.only_reads)
     }
 
     fn routes_to_app(&self, name: &str) -> bool {
@@ -562,7 +571,7 @@ fn read(vault: &Vault, who: &SessionMemory, reach: &Reach, path: &str) -> AppRes
         return Ok(format!("{OTHER_SOUL}\n\n{shown}"));
     }
     // An update needs the whole text, or it would write the parts back without the links left out here.
-    if !is_soul(&rel) || shown != text {
+    if !is_soul(&rel) || shown != text || who.only_reads {
         return Ok(shown);
     }
     Ok(format!(
@@ -730,11 +739,15 @@ fn tools(server: &Server) -> Vec<Value> {
             soul_tool()
         });
         tools.extend(memory.into_iter().filter(|tool| {
-            server.bot != BotTools::Look
+            !server.only_reads_notes()
                 || tool["name"]
                     .as_str()
                     .is_some_and(|name| READS.contains(&name))
         }));
+        // Such a session has no tool that could load them.
+        if who.only_reads {
+            return tools.into_iter().map(thread_tools::always_loaded).collect();
+        }
     }
     if server.bot == BotTools::Look {
         tools.extend(thread_tools::look_definitions());
@@ -805,7 +818,7 @@ fn step(server: &Server, line: &str, today: &str) -> Step {
                 }
                 (Some(who), _)
                     if READS.contains(&name)
-                        || (server.bot != BotTools::Look && TOOLS.contains(&name)) =>
+                        || (!server.only_reads_notes() && TOOLS.contains(&name)) =>
                 {
                     match server.gate.refusal() {
                         Some(why) => text_result(why, true),
@@ -1181,7 +1194,7 @@ mod tests {
         };
         let memory = SessionMemory {
             own_bot: Some("moss".into()),
-            bot_projects: Some(vec!["/p/mood code".into()]),
+            only_projects: Some(vec!["/p/mood code".into()]),
             ..SessionMemory::for_test(Path::new("/v"), Some(project))
         };
         let args = launch_args(

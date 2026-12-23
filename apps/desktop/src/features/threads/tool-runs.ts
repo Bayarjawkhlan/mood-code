@@ -64,7 +64,7 @@ const CREATED_SUB_THREAD = /^Created sub-thread (\S+) /
 
 // The id comes from the reply text `createSubThread` writes in `features/orchestration/utils.ts`.
 export const childThreadId = (item: ChatItem) =>
-  item.kind === 'tool' && item.name.endsWith('thread_create') && !item.isError
+  item.kind === 'tool' && /(?:thread_create|project_ask)$/.test(item.name) && !item.isError
     ? (CREATED_SUB_THREAD.exec(item.output ?? '')?.[1] ?? null)
     : null
 

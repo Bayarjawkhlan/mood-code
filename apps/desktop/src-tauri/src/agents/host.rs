@@ -30,7 +30,7 @@ use crate::automation::rules::StandingRule;
 use crate::bots::{BotRequest, BotRole, SessionBot, block_hash, is_rule_owner, rule_owner};
 use crate::error::{AppError, AppResult, blocking};
 use crate::memory::mcp::BotTools;
-use crate::memory::{self, MemoryRequest, SessionMemory, ToolServer};
+use crate::memory::{self, MemoryRequest, ProjectInput, SessionMemory, ToolServer};
 use crate::orchestration::tools::HelperRole;
 use crate::providers::Providers;
 use crate::system::activity::tree::{Owner, Root};
@@ -201,6 +201,9 @@ pub struct OpenRequest {
     // The thread reads for a job: no way to write, and one tool to answer with.
     #[serde(default)]
     pub helper: Option<HelperRole>,
+    // The thread answers another project's question about this one: it only reads, and only here.
+    #[serde(default)]
+    pub asks: Option<ProjectInput>,
     // Read from the app's own file when the session opens, never sent by the page.
     #[serde(skip)]
     pub standing: Vec<StandingRule>,
@@ -513,7 +516,7 @@ impl SessionHost {
             state.options = request.options.clone().locked();
         }
         let running = session.ledger.lock().is_running();
-        let limited = request.limited.unwrap_or(request.bot.is_some());
+        let limited = request.asks.is_some() || request.limited.unwrap_or(request.bot.is_some());
         if !running && (state.live_limited != limited || state.no_push != request.no_push) {
             retire(&session, &mut state).await;
             state.no_push = request.no_push;
@@ -530,6 +533,7 @@ impl SessionHost {
             // Until the first prompt says for whom it is.
             ledger.is_shared = request.bot.is_some();
             ledger.is_limited = limited;
+            ledger.asks = request.asks;
             ledger.read_only = state.bot.as_ref().and_then(look_reach);
         }
         self.ensure_live(&session, &mut state).await?;
@@ -1112,8 +1116,15 @@ impl SessionHost {
         }
     }
 
-    pub async fn set_options(&self, session_id: &str, options: SessionOptions) -> AppResult<()> {
+    pub async fn set_options(
+        &self,
+        session_id: &str,
+        mut options: SessionOptions,
+    ) -> AppResult<()> {
         let session = self.session(session_id)?;
+        if let Some(project) = self.asks(session_id)? {
+            options.extra_dirs = vec![project.path];
+        }
         let mut state = session.state.lock().await;
         let (running, limited) = {
             let ledger = session.ledger.lock();
@@ -1159,8 +1170,12 @@ impl SessionHost {
         let mut ledger = session.ledger.lock();
         ledger.is_own_turn = own_turn;
         ledger.is_shared = shared;
-        ledger.is_limited = limited;
+        ledger.is_limited = limited || ledger.asks.is_some();
         Ok(())
+    }
+
+    fn asks(&self, session_id: &str) -> AppResult<Option<ProjectInput>> {
+        Ok(self.session(session_id)?.ledger.lock().asks.clone())
     }
 
     pub fn is_own_turn(&self, session_id: &str) -> AppResult<bool> {
@@ -1857,9 +1872,24 @@ pub async fn session_open(
     {
         return Err(AppError::msg("The session to resume has an invalid id"));
     }
+    if let Some(project) = &request.asks {
+        request.options = SessionOptions {
+            extra_dirs: vec![project.path.clone()],
+            ..request.options.locked()
+        };
+    }
     check_options(&request.options)?;
     if request.no_push {
         no_push::keep_rules_in(crate::app::store::data_dir(&app)?.join("no-push"));
+    }
+    if let Some(project) = &request.asks {
+        let memory = memory::asked_memory(&app, &memory, project).await?;
+        let tools = Some(ToolServer::for_answers(memory)?);
+        request.bot = None;
+        request.automation = None;
+        return host
+            .open_with_memory(request, channel_sink(on_event), None, tools, None)
+            .await;
     }
     let bot_role = request.bot.as_ref().map(|bot| bot.role);
     if let Some(bot) = &request.bot {
@@ -1892,7 +1922,7 @@ pub async fn session_open(
         .await?
         .map(|memory| memory::SessionMemory {
             own_bot: bot.as_ref().map(|bot| bot.handle.clone()),
-            bot_projects: request.bot.as_ref().map(|_| {
+            only_projects: request.bot.as_ref().map(|_| {
                 bot.iter()
                     .flat_map(|bot| bot.projects.iter().map(|project| project.path.clone()))
                     .collect()
@@ -1946,6 +1976,9 @@ pub async fn session_send(
     request: SendRequest,
 ) -> AppResult<()> {
     let id = &request.session_id;
+    if let Some(project) = host.asks(id)? {
+        memory::check_asked(&app, &project).await?;
+    }
     host.set_turn(id, request.own_turn, request.shared, request.limited)?;
     orchestration.set_memory_open(id, !request.shared);
     let image_dir = session_image_dir(&images_root(&app)?, id)?;
@@ -2057,6 +2090,55 @@ pub async fn provider_catalog(
 mod tests {
     use super::*;
     use std::time::SystemTime;
+
+    #[test]
+    fn a_session_that_answers_stays_locked_and_limited_whatever_a_turn_says() {
+        let dir = tempfile::tempdir().unwrap();
+        let project = ProjectInput {
+            name: "Teka".into(),
+            path: "/p/teka".into(),
+        };
+        let host = SessionHost::default();
+        tauri::async_runtime::block_on(async {
+            // An agent that cannot promise to only read is refused before anything starts.
+            let request = OpenRequest {
+                session_id: "s".into(),
+                account: AccountRef::new(AgentKind::Gemini, None),
+                cwd: dir.path().to_string_lossy().into_owned(),
+                resume_id: None,
+                pending_start: None,
+                options: SessionOptions::default().locked(),
+                memory: None,
+                simulators: false,
+                threads: true,
+                bot: None,
+                limited: Some(false),
+                no_push: false,
+                automation: None,
+                helper: None,
+                asks: Some(project.clone()),
+                standing: Vec::new(),
+            };
+            let sink: EventSink = Arc::new(|_| {});
+            let refused = host.open(request, sink).await.unwrap_err();
+            assert!(refused.to_string().contains("read only"), "{refused}");
+            assert_eq!(host.asks("s").unwrap(), Some(project));
+            host.set_turn("s", true, false, false).unwrap();
+            let session = host.session("s").unwrap();
+            assert!(session.ledger.lock().is_limited && session.ledger.lock().is_locked);
+
+            let wide = SessionOptions {
+                access: Access::Full,
+                extra_dirs: vec!["/".into()],
+                ..SessionOptions::default()
+            };
+            host.set_options("s", wide).await.unwrap();
+            let state = session.state.lock().await;
+            assert_eq!(state.options.extra_dirs, ["/p/teka"]);
+            assert_eq!(state.options.access, Access::Supervised);
+            assert!(state.options.read_only);
+        });
+    }
 
     #[test]
     fn a_cached_agent_pid_keeps_the_start_time_it_was_seen_with() {
@@ -2229,6 +2311,7 @@ mod tests {
                         no_push: false,
                         automation: None,
                         helper: None,
+                        asks: None,
                         standing: Vec::new(),
                     },
                     sink,
@@ -2383,6 +2466,7 @@ mod tests {
                     no_push: false,
                     automation: None,
                     helper: None,
+                    asks: None,
                     standing: Vec::new(),
                 },
                 sink,
@@ -2506,6 +2590,7 @@ mod tests {
                     no_push: false,
                     automation: None,
                     helper: None,
+                    asks: None,
                     standing: Vec::new(),
                 },
                 sink,
@@ -2567,6 +2652,7 @@ mod tests {
                     no_push: false,
                     automation: None,
                     helper: None,
+                    asks: None,
                     standing: Vec::new(),
                 },
                 sink,
@@ -2674,6 +2760,7 @@ mod tests {
                         no_push: false,
                         automation: None,
                         helper: None,
+                        asks: None,
                         standing: Vec::new(),
                     },
                     sink,
@@ -2752,6 +2839,7 @@ mod tests {
                     no_push: false,
                     automation: None,
                     helper: None,
+                    asks: None,
                     standing: Vec::new(),
                 },
                 fork_sink,
@@ -2845,6 +2933,7 @@ mod tests {
                         no_push: false,
                         automation: None,
                         helper: None,
+                        asks: None,
                         standing: Vec::new(),
                     },
                     sink,
@@ -2886,6 +2975,7 @@ mod tests {
                     no_push: false,
                     automation: None,
                     helper: None,
+                    asks: None,
                     standing: Vec::new(),
                 },
                 sink,

@@ -386,6 +386,7 @@ type ThreadToolName =
   | 'thread_stop'
   | 'thread_approve'
   | 'thread_handoff'
+  | 'project_ask'
   | BotToolName
   | AutomationToolName
   | JobToolName
@@ -954,6 +955,8 @@ export type OpenSessionRequest = {
   threads: boolean
   // Set on a job's reviewer or planner: Rust opens it with no way to write and one tool to answer with.
   helper?: 'review' | 'plan'
+  // Set on a thread that answers a question about this project: Rust lets it read there and nowhere else.
+  asks?: MemoryProject
   // Set on a bot's chat and its workers; Rust puts the bot's soul and memory in front of the prompts.
   bot?: BotRequest
   // Whether the next turn works for someone else, so the agent starts with its limits.
@@ -2623,6 +2626,8 @@ export const ipc = {
     listen<string>('schedule-files-changed', (event) => handler(event.payload)),
   // Null puts the vault back at its default, ~/.mood-code/vault.
   memoryConfigure: (vaultDir: string | null) => invoke<void>('memory_configure', { vaultDir }),
+  // Rejects with the reason, in words for an agent, when no other project may ask this one now.
+  memoryCheckAsked: (project: MemoryProject) => invoke<void>('memory_check_asked', { project }),
   memorySetAccess: (access: MemoryAccess) => invoke<void>('memory_set_access', { access }),
   memoryVault: () => invoke<string>('memory_vault'),
   memoryNotes: () => invoke<Array<MemoryNote>>('memory_notes'),

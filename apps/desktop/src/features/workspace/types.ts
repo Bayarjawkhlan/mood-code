@@ -333,6 +333,8 @@ export type Thread = {
   schedule?: ScheduleLink
   // Reads for a job and can write nothing. It is in no list; the job opens it.
   helper?: ThreadHelper
+  // Answers its parent thread's question about this project, and can only read there. Its own project stays null.
+  asks?: { projectId: ProjectId }
   // Missing on threads that never linked one.
   pullRequests?: Array<LinkedPullRequest>
   queue: Array<QueuedPrompt>

@@ -490,7 +490,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   Linked from with the line around each link, and Related with its reason and a Link button. Typing `[[` completes note
   titles, and renaming or moving a note updates the links to it, with Undo. Agents pass `related` when they save a
   note, get likely related notes back, and add links with `memory_link`.
-- **Project soul** (spec `_root/0093`, part A): one file per local project in the memory vault, `<project>/SOUL.md`, that
+- **Project soul** (spec `_root/0093`): one file per local project in the memory vault, `<project>/SOUL.md`, that
   says what the project is: What it is, Who it is for, Built with, Main parts, Rules that hold, Where it stands, Uses and
   is used by, and **From you**, which no agent changes. The curator's model drafts it once after the project's first
   finished thread, or with **Write it** on the Memory page and the project's settings page. An agent updates the parts
@@ -498,6 +498,13 @@ Chromium runtimes. One Tauri app cuts that memory.
   at most once per thread. Each change shows in the thread and in Recent changes with Undo. Two updates merge by part, and
   a part that changed since the agent read it is refused with its new text. Agents' parts hold at most 60 lines and 4,000
   characters. Memory off, a project's memory off and remote projects: no soul is written.
+- **From one project to the others** (spec `_root/0093`): the Memory block lists up to 12 other local projects, one line
+  each, those linked to this one first, then the last used; `memory_read` opens a whole soul. `project_ask` starts a
+  sub-thread that answers one question about another project. Its agent can only read, in that project's folder and notes;
+  it starts nothing and asks nobody else. It uses the sub-thread limits, shows under the asking thread with the project's
+  picture, and its answer comes back like any sub-thread's. Refused for archived and remote projects, a folder that is
+  gone, automations, and work for people other than the owner; a bot asks only its own projects. Settings → Projects →
+  Memory: **Other projects can read it** (on). Off: other projects do not see it listed, find its notes or ask it.
 - **Plugins** (spec `desktop/0057`): the Plugins page lists one language plugin per language and the icon themes as
   cards (logo, what it includes, size, Install or Installed ✓ with ⋯ Details / Remove…, Update with its size), with
   All / Installed (n) / Not installed tabs, search, the Languages / Icon themes / Custom chips and a "Suggested for

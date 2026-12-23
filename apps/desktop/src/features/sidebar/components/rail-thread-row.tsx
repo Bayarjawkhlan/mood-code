@@ -55,6 +55,7 @@ export const RailThreadRow = memo(({ thread, now, depth = 0, bucket, showsBranch
   const { t } = useLingui()
 
   const project = useWorkspace((state) => state.projects.find((item) => item.id === thread.projectId) ?? null)
+  const asked = useWorkspace((state) => state.projects.find((item) => item.id === thread.asks?.projectId) ?? null)
   const subThreads = useWorkspace((state) => busySubThreads(state.threads).get(thread.id) ?? 0)
   const environments = useEnvironments((state) => state.environments)
   const threadTimes = useSettings((state) => state.threadTimes)
@@ -112,6 +113,7 @@ export const RailThreadRow = memo(({ thread, now, depth = 0, bucket, showsBranch
     branch,
     project,
     projectName,
+    asked,
     agent: thread.agent,
     choice: thread.choice,
     computer: environments.length === 0 ? null : (runsOn?.name ?? t`This Mac`),
@@ -176,7 +178,7 @@ export const RailThreadRow = memo(({ thread, now, depth = 0, bucket, showsBranch
         )}
         style={{ paddingLeft: `${0.5 + Math.min(depth, 4) * 0.875}rem`, ...rowHeight(plan, layout.forms, spacing) }}
       >
-        <ThreadHoverCard thread={thread} project={project}>
+        <ThreadHoverCard thread={thread} project={asked ?? project}>
           <Link
             to='/threads/$threadId'
             params={{ threadId: thread.id }}

@@ -745,6 +745,12 @@ export const closeSession = async (threadId: string) => {
   await ipc.sessionClose(threadId).catch((error: unknown) => console.error('Could not close the session', error))
 }
 
+const askedProject = (projectId: ProjectId) => {
+  const project = useWorkspace.getState().projects.find((candidate) => candidate.id === projectId)
+  if (!project) throw new Error(t`This thread’s project was removed.`)
+  return project
+}
+
 const openThread = async (threadId: string) => {
   const thread = findThread(threadId)
   if (!thread) throw new Error(t`The thread no longer exists.`)
@@ -753,6 +759,7 @@ const openThread = async (threadId: string) => {
   const automation = rulesAutomationOf(thread)
   const last = thread.items.findLast((item): item is UserItem => item.kind === 'user')
   const noPush = isPushOff(thread)
+  const asked = thread.asks && askedProject(thread.asks.projectId)
   openedIn.set(threadId, { folder: cwd, noPush })
   const info = await ipc.sessionOpen(
     {
@@ -766,6 +773,7 @@ const openThread = async (threadId: string) => {
       simulators: useSettings.getState().agentsUseSimulators,
       threads: thread.schedule?.role !== 'improve',
       ...(thread.helper && { helper: thread.helper.role }),
+      ...(asked && { asks: { name: asked.name, path: asked.path } }),
       noPush,
       ...(automation && { automation: automation.id }),
       ...(thread.bot && {
@@ -1170,7 +1178,10 @@ export const submitPrompt = (threadId: string, submission: ComposerSubmission, s
   const prompt = toPrompt(submission, root)
   // A schedule run has no sub-threads, so `/btw` goes to the agent as typed.
   const command =
-    thread.schedule === undefined && thread.helper === undefined && capabilitiesOf(thread.agent)?.sideQuestion === true
+    thread.schedule === undefined &&
+    thread.helper === undefined &&
+    thread.asks === undefined &&
+    capabilitiesOf(thread.agent)?.sideQuestion === true
       ? new RegExp(`^/${SIDE_QUESTION_COMMAND}(?:\\s+([\\s\\S]*))?$`).exec(prompt.text)
       : null
   if (command) {
@@ -2184,8 +2195,15 @@ const switchOrStopOnLimit = async (threadId: string, reported: number | null) =>
 const switchOnLimit = async (threadId: string, reported: number | null) => {
   const thread = findThread(threadId)
   const { fallbackChain } = useSettings.getState()
-  // A job's reviewer must stay on an agent that cannot write; the job picks the next one itself.
-  if (!thread || thread.helper || isRemote(thread) || thread.runsOn !== undefined || fallbackChain.length === 0)
+  // A thread that only reads must stay on an agent that cannot write.
+  if (
+    !thread ||
+    thread.helper ||
+    thread.asks ||
+    isRemote(thread) ||
+    thread.runsOn !== undefined ||
+    fallbackChain.length === 0
+  )
     return false
   const now = Date.now()
   const current = threadChoice(thread)

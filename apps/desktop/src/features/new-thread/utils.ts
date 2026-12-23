@@ -1,8 +1,13 @@
+import { useEffect, useState } from 'react'
 import { remoteProjectGroups } from '@/features/environments/utils'
+import { useIsFolderBusy } from '@/features/threads/utils'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, ProjectChoice, Thread } from '@/features/workspace/types'
 import { findProject, localProjects, paletteProjects, useDefaultThreadProject } from '@/features/workspace/utils'
+import { uncommittedCount } from '@/features/worktrees/folder-branch'
+import type { SwitchBlock } from '@/features/worktrees/types'
+import { ipc } from '@/lib/ipc'
 import type { Environment } from '@/lib/ipc'
 import { matchesQuery } from './choices'
 import { useNewThread } from './store'
@@ -20,6 +25,34 @@ export const useNewThreadProject = (): Project | null => {
   const chosen = useWorkspace((state) => findProject(state.projects, choice))
   if (choice === NO_PROJECT) return null
   return chosen && chosen.archived !== true ? chosen : defaultProject
+}
+
+// What keeps the project folder from switching to `branch`; null while nothing does, or no switch is asked for.
+export const useSwitchBlock = (root: string | null, branch: string | null): SwitchBlock | null => {
+  const isRunning = useIsFolderBusy(root)
+  const [count, setCount] = useState(0)
+
+  useEffect(() => {
+    if (root === null || branch === null) return
+    let isCurrent = true
+    const read = () =>
+      void ipc
+        .gitStatus(root)
+        .then((status) => {
+          if (isCurrent) setCount(uncommittedCount(status))
+        })
+        .catch((error: unknown) => console.error('Could not read the project folder', error))
+    read()
+    window.addEventListener('focus', read)
+    return () => {
+      isCurrent = false
+      window.removeEventListener('focus', read)
+    }
+  }, [root, branch])
+
+  if (branch === null) return null
+  if (isRunning) return { kind: 'running' }
+  return count > 0 ? { kind: 'changes', count } : null
 }
 
 export const projectGroups = (

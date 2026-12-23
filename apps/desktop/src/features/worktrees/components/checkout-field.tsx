@@ -1,6 +1,7 @@
-import { Trans, useLingui } from '@lingui/react/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { useShallow } from 'zustand/react/shallow'
 import { useState } from 'react'
+import { Button } from '@/components/ui/button'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
@@ -10,8 +11,9 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { GitBranches } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { CheckIcon, ChevronDownIcon } from 'lucide-react'
+import { branchOptions, branchToSwitchTo } from '../folder-branch'
 import { existingWorktrees } from '../targets'
-import type { WorkspaceChoice } from '../types'
+import type { SwitchBlock, WorkspaceChoice } from '../types'
 import { branchPreview, defaultBase } from '../utils'
 
 const segment =
@@ -22,11 +24,20 @@ type CheckoutFieldProps = {
   root: string
   branches: GitBranches | null
   value: WorkspaceChoice
+  switchBlock: SwitchBlock | null
   prompt: string
   onChange: (value: WorkspaceChoice) => void
 }
 
-export const CheckoutField = ({ projectId, root, branches, value, prompt, onChange }: CheckoutFieldProps) => {
+export const CheckoutField = ({
+  projectId,
+  root,
+  branches,
+  value,
+  switchBlock,
+  prompt,
+  onChange
+}: CheckoutFieldProps) => {
   const { t } = useLingui()
 
   const branchPrefix = useSettings((state) => state.worktreeBranchPrefix)
@@ -41,13 +52,20 @@ export const CheckoutField = ({ projectId, root, branches, value, prompt, onChan
     else if (kind === 'existing' && worktrees[0]) onChange({ kind: 'existing', worktree: worktrees[0] })
   }
 
+  const handlePickBranch = (branch: string) =>
+    onChange(branch === branches?.current ? { kind: 'checkout' } : { kind: 'checkout', branch })
+
   const handlePickWorktree = (path: string) => {
     const worktree = worktrees.find((candidate) => candidate.path === path)
     if (worktree) onChange({ kind: 'existing', worktree })
   }
 
-  const local = branches?.branches.filter((branch) => !branch.isRemote) ?? []
+  const options = branches ? branchOptions(branches) : []
+  const main = options.find((option) => option.name === branches?.defaultBranch) ?? null
   const current = branches?.current ?? null
+  const folder = baseName(root)
+  const switchTo = branchToSwitchTo(value, branches)
+  const folderBranch = switchTo ?? current ?? t`detached HEAD`
   const existingBranch = value.kind === 'existing' ? value.worktree.branch : ''
   const hasExisting = worktrees.length > 0 || value.kind === 'existing'
   return (
@@ -64,7 +82,7 @@ export const CheckoutField = ({ projectId, root, branches, value, prompt, onChan
         )}
       >
         <ToggleGroupItem value='checkout' className={segment}>
-          <Trans>Current checkout</Trans>
+          <Trans>Main folder</Trans>
         </ToggleGroupItem>
         <ToggleGroupItem value='worktree' disabled={fallbackBase === null} className={segment}>
           <Trans>New worktree</Trans>
@@ -90,7 +108,33 @@ export const CheckoutField = ({ projectId, root, branches, value, prompt, onChan
             {existingBranch}
           </PickerPopover>
         ) : base === null ? (
-          <span className='truncate'>{current === null ? baseName(root) : `${baseName(root)} · ${current}`}</span>
+          <>
+            <span className='min-w-0 truncate'>{folder}</span>
+            {branches === null ? null : (
+              <>
+                <span aria-hidden>·</span>
+                <PickerPopover
+                  label={t`Branch: ${folderBranch}`}
+                  placeholder={t`Branch`}
+                  empty={t`No branch matches`}
+                  heading={t`Branch of this folder`}
+                  options={options.map(({ name, isElsewhere }) => ({
+                    id: name,
+                    name,
+                    note: isElsewhere ? t`in a worktree` : undefined
+                  }))}
+                  selected={folderBranch}
+                  onPick={handlePickBranch}
+                  className='min-w-0'
+                >
+                  {folderBranch}
+                </PickerPopover>
+                {main !== null && !main.isElsewhere && folderBranch !== main.name ? (
+                  <UseMain branch={main.name} onClick={() => handlePickBranch(main.name)} />
+                ) : null}
+              </>
+            )}
+          </>
         ) : (
           <>
             <span className='min-w-0 truncate'>{branchPreview(branchPrefix, prompt)}</span>
@@ -100,26 +144,83 @@ export const CheckoutField = ({ projectId, root, branches, value, prompt, onChan
               placeholder={t`Base branch`}
               empty={t`No branch matches`}
               heading={t`Branch from`}
-              options={local.map((branch) => ({ id: branch.name, name: branch.name }))}
+              options={options.map(({ name }) => ({ id: name, name }))}
               selected={base}
               onPick={(name) => onChange({ kind: 'worktree', base: name })}
-              className='shrink-0'
+              className='max-w-1/2 shrink-0'
             >
               <Trans>from {base}</Trans>
             </PickerPopover>
+            {main !== null && base !== main.name ? (
+              <UseMain branch={main.name} onClick={() => onChange({ kind: 'worktree', base: main.name })} />
+            ) : null}
           </>
         )}
       </div>
+      {switchTo === null || branches === null ? null : (
+        <SwitchNote
+          folder={folder}
+          from={current ?? t`detached HEAD`}
+          to={switchTo}
+          block={switchBlock}
+          onUseWorktree={() => onChange({ kind: 'worktree', base: switchTo })}
+        />
+      )}
     </div>
   )
 }
+
+const UseMain = ({ branch, onClick }: { branch: string; onClick: () => void }) => (
+  <Button variant='outline' size='xs' onClick={onClick} className='ml-auto shrink-0 font-sans text-foreground'>
+    <Trans>Use {branch}</Trans>
+  </Button>
+)
+
+type SwitchNoteProps = {
+  folder: string
+  from: string
+  to: string
+  block: SwitchBlock | null
+  onUseWorktree: () => void
+}
+
+const SwitchNote = ({ folder, from, to, block, onUseWorktree }: SwitchNoteProps) => (
+  <div role='status' className='flex flex-col items-start gap-1.5 text-xs text-muted-foreground'>
+    {block === null ? (
+      <p>
+        <Trans>
+          When it starts, {folder} switches from {from} to {to}, for every thread in that folder.
+        </Trans>
+      </p>
+    ) : (
+      <>
+        <p className='text-foreground'>
+          {block.kind === 'running' ? (
+            <Trans>
+              {folder} can’t switch to {to} while a thread is running in it.
+            </Trans>
+          ) : (
+            <Plural
+              value={block.count}
+              one={`${folder} can’t switch to ${to}: # file in it has uncommitted changes.`}
+              other={`${folder} can’t switch to ${to}: # files in it have uncommitted changes.`}
+            />
+          )}
+        </p>
+        <Button variant='outline' size='xs' onClick={onUseWorktree}>
+          <Trans>New worktree from {to}</Trans>
+        </Button>
+      </>
+    )}
+  </div>
+)
 
 type PickerPopoverProps = {
   label: string
   placeholder: string
   empty: string
   heading: string
-  options: Array<{ id: string; name: string }>
+  options: Array<{ id: string; name: string; note?: string }>
   selected: string
   onPick: (id: string) => void
   className?: string
@@ -167,9 +268,11 @@ const PickerPopover = ({
                   key={option.id}
                   value={option.id}
                   keywords={[option.name]}
+                  disabled={option.note !== undefined}
                   onSelect={() => handlePick(option.id)}
                 >
                   <span className='min-w-0 flex-1 truncate font-mono text-xs'>{option.name}</span>
+                  {option.note ? <span className='text-[11px] text-muted-foreground'>{option.note}</span> : null}
                   {option.id === selected ? <CheckIcon className='size-3.5' /> : null}
                 </CommandItem>
               ))}

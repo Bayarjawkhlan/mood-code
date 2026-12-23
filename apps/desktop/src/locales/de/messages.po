@@ -163,6 +163,11 @@ msgstr "(das Projekt wählst du)"
 msgid "{0, plural, one {{count} result} other {{count} results}}"
 msgstr "{0, plural, one {{count} Treffer} other {{count} Treffer}}"
 
+#. placeholder {0}: block.count
+#: src/features/worktrees/components/checkout-field.tsx:204
+msgid "{0, plural, one {{folder} can’t switch to {to}: # file in it has uncommitted changes.} other {{folder} can’t switch to {to}: # files in it have uncommitted changes.}}"
+msgstr "{0, plural, one {{folder} kann nicht zu {to} wechseln: # Datei darin hat Änderungen ohne Commit.} other {{folder} kann nicht zu {to} wechseln: # Dateien darin haben Änderungen ohne Commit.}}"
+
 #. placeholder {0}: obstacle.count
 #: src/features/jobs/labels.ts:205
 msgid "{0, plural, one {{target} is checked out in {folder}, where # file has changes} other {{target} is checked out in {folder}, where # files have changes}}"
@@ -1304,6 +1309,10 @@ msgstr "{firstTime} von {judged} geprüft oder mit Review"
 msgid "{flagged, plural, one {# script to check} other {# scripts to check}}"
 msgstr "{flagged, plural, one {# Skript zu prüfen} other {# Skripte zu prüfen}}"
 
+#: src/features/worktrees/components/checkout-field.tsx:199
+msgid "{folder} can’t switch to {to} while a thread is running in it."
+msgstr "{folder} kann nicht zu {to} wechseln, solange ein Thread darin läuft."
+
 #: src/features/jobs/labels.ts:224
 msgid "{folder} is a sparse checkout, which Mood Code leaves alone"
 msgstr "{folder} ist ein Sparse-Checkout, den Mood Code nicht anfasst"
@@ -1964,8 +1973,8 @@ msgid "{projectName} has no Prettier or Biome of its own, so the plugin’s form
 msgstr "{projectName} hat kein eigenes Prettier oder Biome, daher wird der Formatierer des Plugins verwendet."
 
 #: src/features/bots/components/trigger-editor.tsx:291
-msgid "{projectName}’s current checkout"
-msgstr "Aktueller Checkout von {projectName}"
+msgid "{projectName}’s main folder"
+msgstr "Hauptordner von {projectName}"
 
 #: src/features/sidebar/components/rail-footer.tsx:108
 msgid "{provider} 5h"
@@ -3507,7 +3516,7 @@ msgstr "Akzent"
 #: src/features/bots/components/bot-access.tsx:121
 #: src/features/bots/components/trigger-editor.tsx:300
 #: src/features/bots/constants.ts:20
-#: src/features/new-thread/components/thread-options.tsx:93
+#: src/features/new-thread/components/thread-options.tsx:96
 #: src/features/schedules/components/schedule-detail.tsx:193
 #: src/features/schedules/proposals.ts:109
 msgid "Access"
@@ -3996,7 +4005,7 @@ msgstr "Erneut nach 1, 5 und 15 Minuten, im selben Durchlauf."
 #: src/features/find-sessions/components/find-sessions-dialog.tsx:222
 #: src/features/jobs/components/breakdown-dialog.tsx:129
 #: src/features/jobs/components/insight-dialog.tsx:91
-#: src/features/new-thread/components/thread-options.tsx:78
+#: src/features/new-thread/components/thread-options.tsx:81
 #: src/features/schedules/components/editor-page.tsx:189
 #: src/features/schedules/components/schedule-detail.tsx:190
 #: src/features/sidebar/constants.ts:53
@@ -4317,11 +4326,11 @@ msgstr "Commit-Nachricht immer zuerst bearbeiten lassen"
 msgid "Amend last commit"
 msgstr "Letzten Commit ändern"
 
-#: src/features/git/utils.ts:335
+#: src/features/git/utils.ts:336
 msgid "Amended {hash}"
 msgstr "{hash} geändert"
 
-#: src/features/git/utils.ts:332
+#: src/features/git/utils.ts:333
 msgid "Amending…"
 msgstr "Commit wird geändert…"
 
@@ -4835,7 +4844,7 @@ msgstr "Ist eine Grenze erreicht, wird sein Agent gestoppt, seine Arbeit bleibt 
 
 #: src/features/composer/components/composer.tsx:589
 #: src/features/jobs/components/job-editor.tsx:196
-#: src/features/new-thread/components/new-thread-dialog.tsx:319
+#: src/features/new-thread/components/new-thread-dialog.tsx:342
 msgid "Attach"
 msgstr "Anhängen"
 
@@ -5005,11 +5014,11 @@ msgid "Bar"
 msgstr "Strich"
 
 #: src/features/schedules/constants.ts:57
-#: src/features/worktrees/components/checkout-field.tsx:100
+#: src/features/worktrees/components/checkout-field.tsx:144
 msgid "Base branch"
 msgstr "Basis-Branch"
 
-#: src/features/worktrees/components/checkout-field.tsx:99
+#: src/features/worktrees/components/checkout-field.tsx:143
 msgid "Base branch: {base}"
 msgstr "Basis-Branch: {base}"
 
@@ -5196,6 +5205,7 @@ msgstr "Branch Zweig"
 
 #: src/features/sidebar/constants.ts:51
 #: src/features/sidebar/constants.ts:82
+#: src/features/worktrees/components/checkout-field.tsx:118
 msgid "Branch"
 msgstr "Branch"
 
@@ -5207,7 +5217,7 @@ msgstr "Branch {branch}"
 msgid "Branch {branch}"
 msgstr "Branch {branch}"
 
-#: src/features/worktrees/components/checkout-field.tsx:102
+#: src/features/worktrees/components/checkout-field.tsx:146
 msgid "Branch from"
 msgstr "Abzweigen von"
 
@@ -5217,6 +5227,10 @@ msgstr "Abzweigen von"
 #: src/features/sidebar/components/thread-context-menu.tsx:126
 msgid "Branch name"
 msgstr "Branch-Name"
+
+#: src/features/worktrees/components/checkout-field.tsx:120
+msgid "Branch of this folder"
+msgstr "Branch dieses Ordners"
 
 #: src/features/sidebar/components/branch-row.tsx:138
 msgid "Branch options"
@@ -5234,6 +5248,10 @@ msgstr "Branch aktualisiert"
 #: src/features/git/components/git-actions.tsx:63
 msgid "Branch: {branchName}"
 msgstr "Branch: {branchName}"
+
+#: src/features/worktrees/components/checkout-field.tsx:117
+msgid "Branch: {folderBranch}"
+msgstr "Branch: {folderBranch}"
 
 #: src/features/settings/constants.ts:807
 msgid "Branches"
@@ -5958,8 +5976,8 @@ msgstr "Download wird geprüft…"
 msgid "Checking…"
 msgstr "Wird geprüft…"
 
-#: src/features/new-thread/components/thread-options.tsx:49
-#: src/features/worktrees/components/checkout-field.tsx:60
+#: src/features/new-thread/components/thread-options.tsx:51
+#: src/features/worktrees/components/checkout-field.tsx:78
 msgid "Checkout"
 msgstr "Checkout"
 
@@ -6663,6 +6681,10 @@ msgstr "Commit-Nachrichten-Agent"
 msgid "Commit message model"
 msgstr "Modell für Commit-Nachrichten"
 
+#: src/features/git/utils.ts:369
+msgid "Commit or stash the changes in this folder before it switches to {branch}"
+msgstr "Committe oder stashe die Änderungen in diesem Ordner, bevor er zu {branch} wechselt"
+
 #: src/features/git/components/branch-guard-dialog.tsx:22
 msgid "Commit to {branch}"
 msgstr "Auf {branch} committen"
@@ -6693,20 +6715,20 @@ msgstr "Commits"
 msgid "Commits, branches, diffs and “Restore files” are off until git is installed."
 msgstr "Commits, Branches, Diffs und „Dateien wiederherstellen“ sind aus, bis git installiert ist."
 
-#: src/features/git/utils.ts:257
+#: src/features/git/utils.ts:258
 msgid "Committed {hash}"
 msgstr "{hash} committet"
 
-#: src/features/git/utils.ts:228
+#: src/features/git/utils.ts:229
 msgid "Committed {hash} and pushed to {target}"
 msgstr "{hash} committet und auf {target} gepusht"
 
-#: src/features/git/utils.ts:224
+#: src/features/git/utils.ts:225
 msgid "Committed {hash}, but the push failed: {reason}"
 msgstr "{hash} committet, aber der Push ist fehlgeschlagen: {reason}"
 
 #: src/features/git/components/commit-box.tsx:55
-#: src/features/git/utils.ts:253
+#: src/features/git/utils.ts:254
 msgid "Committing…"
 msgstr "Commit läuft…"
 
@@ -7291,7 +7313,7 @@ msgstr "Der Auslöser konnte nicht gelöscht werden"
 msgid "Could not delete the worktree"
 msgstr "Der Worktree konnte nicht gelöscht werden"
 
-#: src/features/git/utils.ts:130
+#: src/features/git/utils.ts:131
 msgid "Could not discard changes"
 msgstr "Änderungen konnten nicht verworfen werden"
 
@@ -7674,7 +7696,7 @@ msgstr "{name} konnte nicht heruntergefahren werden"
 msgid "Could not snapshot the files before this prompt"
 msgstr "Dateien vor diesem Prompt konnten nicht gesichert werden"
 
-#: src/features/git/utils.ts:124
+#: src/features/git/utils.ts:125
 msgid "Could not stage"
 msgstr "Stagen fehlgeschlagen"
 
@@ -7763,7 +7785,7 @@ msgstr "Das Speichern von {name} konnte nicht rückgängig gemacht werden: {reas
 msgid "Could not undo: {reason}"
 msgstr "Rückgängig machen fehlgeschlagen: {reason}"
 
-#: src/features/git/utils.ts:127
+#: src/features/git/utils.ts:128
 msgid "Could not unstage"
 msgstr "Unstagen fehlgeschlagen"
 
@@ -7914,7 +7936,7 @@ msgstr "Erstellen…"
 msgid "Created"
 msgstr "Erstellt"
 
-#: src/features/git/utils.ts:362
+#: src/features/git/utils.ts:379
 msgid "Created and switched to {name}"
 msgstr "{name} erstellt und gewechselt"
 
@@ -7927,7 +7949,7 @@ msgstr "Von mir erstellt"
 msgid "Creating a code…"
 msgstr "Code wird erstellt…"
 
-#: src/features/git/utils.ts:282
+#: src/features/git/utils.ts:283
 msgid "Creating branch…"
 msgstr "Branch wird erstellt…"
 
@@ -7962,10 +7984,6 @@ msgstr "Neugierig"
 #: src/features/composer/components/branch-switcher.tsx:139
 msgid "current"
 msgstr "aktuell"
-
-#: src/features/worktrees/components/checkout-field.tsx:67
-msgid "Current checkout"
-msgstr "Aktueller Checkout"
 
 #: src/features/settings/constants.ts:948
 #: src/features/settings/constants.ts:954
@@ -8206,11 +8224,11 @@ msgstr "Standard-Aufwand"
 msgid "Default model"
 msgstr "Standardmodell"
 
-#: src/features/new-thread/components/thread-options.tsx:116
+#: src/features/new-thread/components/thread-options.tsx:119
 msgid "Defaults come from {name}’s project settings."
 msgstr "Die Vorgaben kommen aus den Projekteinstellungen von {name}."
 
-#: src/features/new-thread/components/thread-options.tsx:117
+#: src/features/new-thread/components/thread-options.tsx:120
 msgid "Defaults come from your last pick and Settings → Threads."
 msgstr "Die Vorgaben kommen aus deiner letzten Wahl und Einstellungen → Threads."
 
@@ -8474,6 +8492,8 @@ msgstr "Design"
 
 #: src/features/composer/components/branch-switcher.tsx:65
 #: src/features/git/components/git-actions.tsx:57
+#: src/features/worktrees/components/checkout-field.tsx:68
+#: src/features/worktrees/components/checkout-field.tsx:163
 msgid "detached HEAD"
 msgstr "Detached HEAD"
 
@@ -9220,7 +9240,7 @@ msgstr "Fehler"
 msgid "Errors, hover and completion for a language."
 msgstr "Fehler, Hover und Vervollständigung für eine Sprache."
 
-#: src/features/new-thread/components/new-thread-dialog.tsx:266
+#: src/features/new-thread/components/new-thread-dialog.tsx:288
 msgid "Esc to close"
 msgstr "Esc zum Schließen"
 
@@ -9355,7 +9375,7 @@ msgstr "Alles, sobald du es genehmigst"
 msgid "Everywhere"
 msgstr "Überall"
 
-#: src/features/worktrees/components/checkout-field.tsx:74
+#: src/features/worktrees/components/checkout-field.tsx:92
 msgid "Existing"
 msgstr "Vorhandener"
 
@@ -9669,7 +9689,7 @@ msgstr "Dateien ein- und ausschließen"
 
 #: src/features/composer/components/composer.tsx:602
 #: src/features/jobs/components/job-editor.tsx:202
-#: src/features/new-thread/components/new-thread-dialog.tsx:325
+#: src/features/new-thread/components/new-thread-dialog.tsx:348
 msgid "Files…"
 msgstr "Dateien…"
 
@@ -10004,7 +10024,7 @@ msgstr "Ordner, in dem die Automatisierung läuft"
 
 #: src/features/composer/components/composer.tsx:606
 #: src/features/jobs/components/job-editor.tsx:206
-#: src/features/new-thread/components/new-thread-dialog.tsx:329
+#: src/features/new-thread/components/new-thread-dialog.tsx:352
 msgid "Folder…"
 msgstr "Ordner…"
 
@@ -10217,7 +10237,7 @@ msgstr "Aus .editorconfig: {current}"
 msgid "From {0}"
 msgstr "Von {0}"
 
-#: src/features/worktrees/components/checkout-field.tsx:108
+#: src/features/worktrees/components/checkout-field.tsx:152
 msgid "from {base}"
 msgstr "von {base}"
 
@@ -11496,6 +11516,10 @@ msgstr "In einem kürzeren Monat läuft sie am letzten Tag."
 msgid "In a thread"
 msgstr "In einem Thread"
 
+#: src/features/worktrees/components/checkout-field.tsx:124
+msgid "in a worktree"
+msgstr "in einem Worktree"
+
 #: src/features/git/components/branch-picker.tsx:86
 msgid "in another worktree"
 msgstr "in einem anderen Worktree"
@@ -11721,7 +11745,7 @@ msgstr "Initialisiere eines, um hier Änderungen zu verfolgen, zu committen und 
 msgid "Initialize repository"
 msgstr "Repository initialisieren"
 
-#: src/features/git/utils.ts:344
+#: src/features/git/utils.ts:345
 msgid "Initialized a git repository"
 msgstr "Git-Repository initialisiert"
 
@@ -13374,6 +13398,10 @@ msgstr "Mails, morgens und nachmittags"
 msgid "Main chat"
 msgstr "Haupt-Chat"
 
+#: src/features/worktrees/components/checkout-field.tsx:85
+msgid "Main folder"
+msgstr "Hauptordner"
+
 #: src/features/user-plugins/reference.ts:68
 msgid "Make a folder with a `mood-plugin.json` file in it. That file, the manifest, says what the plugin adds."
 msgstr "Lege einen Ordner mit einer Datei `mood-plugin.json` an. Diese Datei, das Manifest, sagt, was das Plugin hinzufügt."
@@ -14647,8 +14675,8 @@ msgstr "Neues Terminal"
 msgid "New Terminal"
 msgstr "Neues Terminal"
 
-#: src/features/new-thread/components/new-thread-dialog.tsx:106
-#: src/features/new-thread/components/new-thread-dialog.tsx:260
+#: src/features/new-thread/components/new-thread-dialog.tsx:115
+#: src/features/new-thread/components/new-thread-dialog.tsx:282
 #: src/features/shortcuts/commands.ts:298
 #: src/features/sidebar/components/project-header.tsx:165
 #: src/features/sidebar/components/rail.tsx:59
@@ -14723,7 +14751,7 @@ msgstr "Neuer Auslöser"
 msgid "New wave {number}"
 msgstr "Neue Welle {number}"
 
-#: src/features/worktrees/components/checkout-field.tsx:70
+#: src/features/worktrees/components/checkout-field.tsx:88
 msgid "New worktree"
 msgstr "Neuer Worktree"
 
@@ -14731,6 +14759,10 @@ msgstr "Neuer Worktree"
 #: src/features/worktrees/components/worktree-badge.tsx:13
 msgid "New worktree from {base}, made on the first send"
 msgstr "Neuer Worktree von {base}, erstellt beim ersten Senden"
+
+#: src/features/worktrees/components/checkout-field.tsx:211
+msgid "New worktree from {to}"
+msgstr "Neuer Worktree von {to}"
 
 #: src/features/settings/constants.ts:679
 #: src/features/settings/constants.ts:685
@@ -14894,7 +14926,8 @@ msgstr "Kein Banner? Prüfe, ob Systemeinstellungen → Mitteilungen Mood Code e
 msgid "No bot has that name."
 msgstr "Kein Bot heißt so."
 
-#: src/features/worktrees/components/checkout-field.tsx:101
+#: src/features/worktrees/components/checkout-field.tsx:119
+#: src/features/worktrees/components/checkout-field.tsx:145
 msgid "No branch matches"
 msgstr "Kein Branch passt"
 
@@ -15447,7 +15480,7 @@ msgstr "Noch keine Nutzung gelesen."
 msgid "No virtual devices yet. Create one in Android Studio → Device Manager."
 msgstr "Keine virtuellen Geräte vorhanden. Erstelle eines in Android Studio → Device Manager."
 
-#: src/features/worktrees/components/checkout-field.tsx:83
+#: src/features/worktrees/components/checkout-field.tsx:101
 msgid "No worktree matches"
 msgstr "Kein passender Worktree"
 
@@ -15883,7 +15916,7 @@ msgstr "Von hier aus startet nichts."
 msgid "Nothing starts it on its own yet, so it runs only when you press Run now."
 msgstr "Noch startet sie nichts von allein, also läuft sie nur, wenn du Jetzt ausführen drückst."
 
-#: src/features/git/utils.ts:329
+#: src/features/git/utils.ts:330
 msgid "Nothing to amend"
 msgstr "Nichts zu ändern"
 
@@ -15895,7 +15928,7 @@ msgstr "Nichts zu ändern."
 msgid "Nothing to change. Everything is already in place."
 msgstr "Nichts zu ändern. Alles ist schon an seinem Platz."
 
-#: src/features/git/utils.ts:269
+#: src/features/git/utils.ts:270
 msgid "Nothing to commit"
 msgstr "Nichts zu committen"
 
@@ -16329,7 +16362,7 @@ msgstr "„{title}“ kannst nur du mergen, Welle {wave} wartet also auf dich."
 #: src/features/activity/components/activity-list.tsx:149
 #: src/features/agent-hub/components/hub-sidebar.tsx:144
 #: src/features/bots/components/bot-chat.tsx:151
-#: src/features/git/utils.ts:248
+#: src/features/git/utils.ts:249
 #: src/features/jobs/at-rest.ts:39
 #: src/features/jobs/breakdown.ts:83
 #: src/features/jobs/components/job-menu.tsx:53
@@ -16652,7 +16685,7 @@ msgstr "Worktree im Finder öffnen"
 msgid "Opening {name}…"
 msgstr "{name} wird geöffnet…"
 
-#: src/features/git/utils.ts:233
+#: src/features/git/utils.ts:234
 msgid "Opening pull request…"
 msgstr "Pull Request wird geöffnet…"
 
@@ -17732,7 +17765,7 @@ msgstr "Pull Request geschlossen"
 msgid "Pull request closed without merging"
 msgstr "Pull Request ohne Merge geschlossen"
 
-#: src/features/git/utils.ts:246
+#: src/features/git/utils.ts:247
 msgid "Pull request created"
 msgstr "Pull Request erstellt"
 
@@ -17742,7 +17775,7 @@ msgid "Pull request merged"
 msgstr "Pull Request gemergt"
 
 #: src/features/bots/constants.ts:165
-#: src/features/git/utils.ts:243
+#: src/features/git/utils.ts:244
 #: src/features/schedules/constants.ts:44
 msgid "Pull request opened"
 msgstr "Pull Request geöffnet"
@@ -17838,15 +17871,15 @@ msgstr "Abstoßung"
 msgid "Push the branch"
 msgstr "Branch pushen"
 
-#: src/features/git/utils.ts:228
+#: src/features/git/utils.ts:229
 msgid "Pushed to {target}"
 msgstr "Auf {target} gepusht"
 
-#: src/features/git/utils.ts:239
+#: src/features/git/utils.ts:240
 msgid "Pushed to {target}, but gh could not open the pull request: {reason}"
 msgstr "Auf {target} gepusht, aber gh konnte den Pull Request nicht öffnen: {reason}"
 
-#: src/features/git/utils.ts:218
+#: src/features/git/utils.ts:219
 msgid "Pushing…"
 msgstr "Push läuft…"
 
@@ -19369,7 +19402,7 @@ msgstr "Keine Prüfung ausführen"
 msgid "Run now"
 msgstr "Jetzt ausführen"
 
-#: src/features/new-thread/components/thread-options.tsx:61
+#: src/features/new-thread/components/thread-options.tsx:64
 #: src/features/schedules/components/schedule-detail.tsx:168
 #: src/features/schedules/components/where-fields.tsx:121
 msgid "Run on"
@@ -20272,7 +20305,7 @@ msgstr "Befehl festlegen …"
 msgid "Set a time on each, then turn the task off in Claude desktop so it does not run twice."
 msgstr "Lege für jeden eine Zeit fest und schalte die Aufgabe in Claude Desktop aus, damit sie nicht doppelt läuft."
 
-#: src/features/git/utils.ts:229
+#: src/features/git/utils.ts:230
 msgid "Set as the upstream branch."
 msgstr "Als Upstream-Branch gesetzt."
 
@@ -21320,7 +21353,7 @@ msgstr "{name} stagen"
 msgid "Stage all"
 msgstr "Alle stagen"
 
-#: src/features/git/utils.ts:329
+#: src/features/git/utils.ts:330
 msgid "Stage changes or type a new message first."
 msgstr "Stage Änderungen oder gib zuerst eine neue Nachricht ein."
 
@@ -21376,7 +21409,7 @@ msgstr "Thread starten"
 msgid "Start a thread without a project first"
 msgstr "Starte zuerst einen Thread ohne Projekt"
 
-#: src/features/new-thread/components/new-thread-dialog.tsx:335
+#: src/features/new-thread/components/new-thread-dialog.tsx:358
 msgid "Start and stay here"
 msgstr "Starten und hierbleiben"
 
@@ -21455,7 +21488,7 @@ msgstr "Neu beginnen"
 msgid "Start the day with what happened and what waits for you."
 msgstr "Den Tag mit dem beginnen, was passiert ist und auf dich wartet."
 
-#: src/features/new-thread/components/new-thread-dialog.tsx:338
+#: src/features/new-thread/components/new-thread-dialog.tsx:361
 msgid "Start thread"
 msgstr "Thread starten"
 
@@ -21982,11 +22015,11 @@ msgstr "Zu Vollzugriff wechseln?"
 msgid "Switched back to {toName} · {model}"
 msgstr "Zurückgewechselt zu {toName} · {model}"
 
-#: src/features/git/utils.ts:355
+#: src/features/git/utils.ts:356
 msgid "Switched to {name}"
 msgstr "Zu {name} gewechselt"
 
-#: src/features/git/utils.ts:286
+#: src/features/git/utils.ts:287
 msgid "Switched to a new branch {name}"
 msgstr "Zu neuem Branch {name} gewechselt"
 
@@ -22440,7 +22473,7 @@ msgstr "Der Agent erinnert sich an frühere Durchläufe. Der Thread wächst und 
 msgid "The agent will run commands and edit files anywhere your account can reach, without asking first."
 msgstr "Der Agent führt Befehle aus und bearbeitet Dateien überall dort, wo dein Account hinkommt – ohne vorher zu fragen."
 
-#: src/features/new-thread/components/thread-options.tsx:114
+#: src/features/new-thread/components/thread-options.tsx:117
 msgid "The agent works in an empty scratch folder made for this thread."
 msgstr "Der Agent arbeitet in einem leeren Scratch-Ordner, der für diesen Thread angelegt wurde."
 
@@ -23349,7 +23382,7 @@ msgstr "Der Auslöser wurde gelöscht"
 msgid "the trigger was turned off"
 msgstr "der Auslöser wurde ausgeschaltet"
 
-#: src/features/new-thread/components/thread-options.tsx:86
+#: src/features/new-thread/components/thread-options.tsx:89
 msgid "The usual account is out of usage, so this thread starts on the first account in the fallback chain with room."
 msgstr "Das übliche Konto hat keine Nutzung mehr, daher startet dieser Thread mit dem ersten Konto der Ausweichkette, das noch Kontingent hat."
 
@@ -23369,7 +23402,7 @@ msgstr "Der Weg eines Jobs vom Start bis zu dir. Jeder Job nimmt einen davon."
 msgid "The Windows failure is flaky. It passed on the same commit an hour ago, and it is the third time this month."
 msgstr "Der Windows-Fehler ist wackelig. Derselbe Commit lief vor einer Stunde durch, und es ist das dritte Mal in diesem Monat."
 
-#: src/features/git/utils.ts:269
+#: src/features/git/utils.ts:270
 msgid "The working tree is clean."
 msgstr "Das Arbeitsverzeichnis ist sauber."
 
@@ -23593,7 +23626,7 @@ msgstr "Damit kann das Plugin beliebigen Code auf diesem Mac ausführen."
 #: src/features/environments/components/environment-picker.tsx:112
 #: src/features/environments/components/environments-section.tsx:215
 #: src/features/inbox/components/inbox-header.tsx:54
-#: src/features/new-thread/components/thread-options.tsx:72
+#: src/features/new-thread/components/thread-options.tsx:75
 #: src/features/pull-requests/components/pr-summary-tab.tsx:275
 #: src/features/remote/constants.ts:44
 #: src/features/schedules/components/schedule-detail.tsx:175
@@ -24713,6 +24746,10 @@ msgstr "Verwenden"
 msgid "Use “{query}”"
 msgstr "„{query}“ verwenden"
 
+#: src/features/worktrees/components/checkout-field.tsx:175
+msgid "Use {branch}"
+msgstr "{branch} nehmen"
+
 #: src/features/formatter/components/custom-formatter-list.tsx:137
 msgid "Use {name} for formatting"
 msgstr "{name} zum Formatieren verwenden"
@@ -24892,6 +24929,10 @@ msgstr "Auf mich warten"
 #: src/features/jobs/components/recipes-dialog.tsx:187
 msgid "Wait for my yes"
 msgstr "Auf mein Ja warten"
+
+#: src/features/git/utils.ts:363
+msgid "Wait for the running Git action to finish"
+msgstr "Warte, bis die laufende Git-Aktion fertig ist"
 
 #: src/features/bots/constants.ts:93
 #: src/features/jobs/constants.ts:7
@@ -25417,6 +25458,10 @@ msgstr "Wenn alle Threads in einem Worktree erledigt sind"
 msgid "When it finishes"
 msgstr "Wenn sie fertig ist"
 
+#: src/features/worktrees/components/checkout-field.tsx:191
+msgid "When it starts, {folder} switches from {from} to {to}, for every thread in that folder."
+msgstr "Beim Start wechselt {folder} von {from} zu {to}, für jeden Thread in diesem Ordner."
+
 #: src/features/settings/constants.ts:806
 msgid "When Mood Code fetches, such as for a worktree that starts from the remote, the local default branch moves up to the remote’s. Skipped when it has commits of its own, or is checked out with uncommitted changes."
 msgstr "Wenn Mood Code fetcht, etwa für einen Worktree, der vom Remote startet, rückt der lokale Standard-Branch auf den Stand des Remotes vor. Übersprungen, wenn er eigene Commits hat oder mit nicht committeten Änderungen ausgecheckt ist."
@@ -25803,7 +25848,7 @@ msgstr "Arbeitsbereich"
 msgid "worktree"
 msgstr "Worktree"
 
-#: src/features/worktrees/components/checkout-field.tsx:82
+#: src/features/worktrees/components/checkout-field.tsx:100
 #: src/features/worktrees/components/worktree-menu-items.tsx:46
 #: src/features/worktrees/components/worktree-menu-items.tsx:83
 msgid "Worktree"
@@ -25843,7 +25888,7 @@ msgstr "Worktree-Aufräumer"
 msgid "worktree worktrees git branch prefix mood location folder remote fetch origin cleanup delete remove merged settled inactive stale"
 msgstr "worktree worktrees git branch präfix mood ort ordner remote fetch origin aufräumen löschen gemergt inaktiv veraltet entfernen remove erledigt settled"
 
-#: src/features/worktrees/components/checkout-field.tsx:81
+#: src/features/worktrees/components/checkout-field.tsx:99
 msgid "Worktree: {existingBranch}"
 msgstr "Worktree: {existingBranch}"
 
@@ -25856,7 +25901,7 @@ msgstr "Worktrees"
 msgid "Worktrees and agent branches in your projects"
 msgstr "Worktrees und Agenten-Branches in deinen Projekten"
 
-#: src/features/worktrees/components/checkout-field.tsx:84
+#: src/features/worktrees/components/checkout-field.tsx:102
 msgid "Worktrees of this project"
 msgstr "Worktrees dieses Projekts"
 
@@ -25934,7 +25979,7 @@ msgstr "Standup-Notizen schreiben"
 msgid "Write the command that starts the agent; close any open quote."
 msgstr "Schreibe den Befehl, der den Agenten startet; schließe offene Anführungszeichen."
 
-#: src/features/new-thread/components/new-thread-dialog.tsx:109
+#: src/features/new-thread/components/new-thread-dialog.tsx:118
 msgid "Write the first prompt and pick where the thread runs"
 msgstr "Schreib den ersten Prompt und wähle, wo der Thread läuft"
 
@@ -25966,7 +26011,7 @@ msgstr "Schreibt Commit-Nachrichten für ✨ und für „Commit & Push“, wenn 
 msgid "Writes the weekly handover: what happened, what is open, what was only noise."
 msgstr "Schreibt die wöchentliche Übergabe: was passiert ist, was offen ist, was nur Lärm war."
 
-#: src/features/git/utils.ts:278
+#: src/features/git/utils.ts:279
 msgid "Writing message…"
 msgstr "Nachricht wird geschrieben…"
 

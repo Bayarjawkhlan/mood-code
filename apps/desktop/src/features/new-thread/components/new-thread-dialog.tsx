@@ -10,6 +10,7 @@ import type { ComposerHandle, ComposerSubmission } from '@/features/composer/typ
 import { EnvironmentNotice } from '@/features/environments/components/environment-notice'
 import { useEnvironment, useEnvironments } from '@/features/environments/store'
 import { isConnected, remoteStart } from '@/features/environments/utils'
+import { switchForThread } from '@/features/git/utils'
 import { takeJobCommand } from '@/features/jobs/utils'
 import { useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
@@ -32,6 +33,7 @@ import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
 import { pickProjectFolder } from '@/features/workspace/utils'
+import { branchToSwitchTo } from '@/features/worktrees/folder-branch'
 import type { WorkspaceChoice } from '@/features/worktrees/types'
 import { effectiveWorkspace, useBranches } from '@/features/worktrees/utils'
 import { useNow } from '@/hooks/use-now'
@@ -40,7 +42,14 @@ import { FileIcon, FolderIcon, PaperclipIcon } from 'lucide-react'
 import { moveChoice } from '../choices'
 import { NOW_TICK_MS } from '../constants'
 import { useNewThread } from '../store'
-import { groupChoices, lastUsedProjectId, projectGroups, threadCounts, useNewThreadProject } from '../utils'
+import {
+  groupChoices,
+  lastUsedProjectId,
+  projectGroups,
+  threadCounts,
+  useNewThreadProject,
+  useSwitchBlock
+} from '../utils'
 import { ProjectList } from './project-list'
 import { ThreadOptions } from './thread-options'
 
@@ -157,6 +166,9 @@ const NewThreadForm = ({ onStarted }: { onStarted: (shown: boolean) => void }) =
   )
   const cliCommands = useCatalogCommands(choice.instanceId, environmentId === undefined)
   const dictation = useDictation()
+  const workspace = effectiveWorkspace(pickedWorkspace, isLocalProject ? project : null, branches)
+  const switchTo = isLocalProject ? branchToSwitchTo(workspace, branches) : null
+  const switchBlock = useSwitchBlock(isLocalProject ? project.path : null, switchTo)
 
   // Switching projects drops the pick, so a project's own new thread defaults apply.
   if (projectId !== pickedFor) {
@@ -186,7 +198,14 @@ const NewThreadForm = ({ onStarted }: { onStarted: (shown: boolean) => void }) =
     if (threadId) handleStarted(threadId, stay)
   }
 
-  // A remote start keeps the prompt in the composer until the other computer has made the thread.
+  const handleSwitchedStart = async (root: string, branch: string, submission: ComposerSubmission, stay: boolean) => {
+    setIsStarting(true)
+    const isSwitched = await switchForThread(root, branch)
+    setIsStarting(false)
+    if (isSwitched) handleStarted(startThread(projectId, choice, submission).id, stay)
+  }
+
+  // A start that can still fail, on another computer or after a branch switch, keeps the prompt in the composer.
   const handleSubmit = (submission: ComposerSubmission) => {
     const stay = stayRef.current
     if (isStarting || isOffline) return false
@@ -201,6 +220,10 @@ const NewThreadForm = ({ onStarted }: { onStarted: (shown: boolean) => void }) =
     if (takeAutomate(submission.text, choiceProvider(choice) !== 'opencode', project?.path ?? null)) {
       onStarted(true)
       return true
+    }
+    if (project && switchTo !== null) {
+      if (switchBlock === null) void handleSwitchedStart(project.path, switchTo, submission, stay)
+      return false
     }
     const thread = startThread(projectId, choice, submission, workspace)
     handleStarted(thread.id, stay)
@@ -247,9 +270,8 @@ const NewThreadForm = ({ onStarted }: { onStarted: (shown: boolean) => void }) =
   const choices = groupChoices(groups)
   const selected = project?.id ?? NO_PROJECT
   const remoteChoice = picked ?? remoteProviders?.lastChoice ?? null
-  const workspace = effectiveWorkspace(pickedWorkspace, isLocalProject ? project : null, branches)
   const isOffline = environmentId !== undefined && !isConnected(environment?.status)
-  const canStart = text.trim() !== '' && !isStarting && !isOffline
+  const canStart = text.trim() !== '' && !isStarting && !isOffline && switchBlock === null
   const sendKey = sendWith === 'enter' ? '↵' : '⌘↵'
   const filesRoot = workspace.kind === 'existing' ? workspace.worktree.path : project?.path
   const listFiles = isLocalProject && filesRoot !== undefined ? () => ipc.listFiles(filesRoot) : undefined
@@ -306,6 +328,7 @@ const NewThreadForm = ({ onStarted }: { onStarted: (shown: boolean) => void }) =
           hasFallback={fallback !== null}
           branches={branches}
           workspace={workspace}
+          switchBlock={switchBlock}
           prompt={text}
           onWorkspaceChange={setPickedWorkspace}
           onChoiceChange={handleChoiceChange}

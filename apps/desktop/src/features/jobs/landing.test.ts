@@ -1034,7 +1034,15 @@ describe('an evening from the sheet', () => {
       ids.map((id) => ({ ...job(id), wave: null, phase: { kind: 'pending', at: 1 } })),
       1
     )
-    const how = { waveSize: 3, startAt: null, putsOwnersLast: false, passes: new Set<string>(), runsOnAuto: false }
+    const how = {
+      waveSize: 3,
+      startAt: null,
+      putsOwnersLast: false,
+      passes: new Set<string>(),
+      runsOnAuto: false,
+      collects: new Set<ProjectId>(),
+      unpauses: false
+    }
     const world = severalWorld(useJobs.getState())
     const planned = planSeveral(jobsNow(), how, world)
     expect(stoppersOf(planned, how, { ...world, accessOf: () => 'auto' })).toEqual([])

@@ -2,7 +2,7 @@ import type { ProjectId } from '@/features/workspace/types'
 import type { Access } from '@/lib/ipc'
 import { outsiderOf } from './asker'
 import { stuckWhy } from './engine'
-import { whyNotAlone } from './land'
+import { canLand, mayRuleLand, whyNotAlone } from './land'
 import type { LandRules } from './land'
 import { hasStage } from './recipes'
 import type { FactoryLimits, Job, JobView, LandMode, QueuePlan } from './types'
@@ -16,6 +16,9 @@ export type HowSeveral = {
   // Open jobs of earlier days that the new waves do not wait for.
   passes: ReadonlySet<string>
   runsOnAuto: boolean
+  // Projects that change to a landing branch with this start, and whether a paused factory goes on with it.
+  collects: ReadonlySet<ProjectId>
+  unpauses: boolean
 }
 
 export type SeveralWorld = {
@@ -38,7 +41,21 @@ export type Stopper =
   | { kind: 'open'; projectId: ProjectId; jobs: ReadonlyArray<Job>; wave: number }
   | { kind: 'ownersInTheWay'; projectId: ProjectId; jobs: ReadonlyArray<Job>; wave: number }
   | { kind: 'asksBefore'; jobs: ReadonlyArray<Job> }
+  | { kind: 'othersText'; jobs: ReadonlyArray<Job> }
   | { kind: 'asksPlan'; jobs: ReadonlyArray<Job> }
+
+// How things stand once Start was pressed.
+export const worldWith = (
+  { collects, unpauses }: Pick<HowSeveral, 'collects' | 'unpauses'>,
+  world: SeveralWorld
+): SeveralWorld => ({
+  ...world,
+  isPaused: world.isPaused && !unpauses,
+  rulesOf: (job) => {
+    const rules = world.rulesOf(job)
+    return job.projectId !== null && collects.has(job.projectId) ? { ...rules, mode: 'collect' } : rules
+  }
+})
 
 const byProject = (jobs: ReadonlyArray<Job>) => {
   const groups = new Map<ProjectId, Array<Job>>()
@@ -113,8 +130,27 @@ const waitsForOwner = (job: Job, view: JobView, world: SeveralWorld) => {
   return rules.mode === 'ask' || whyNotAlone(job, rules) !== null
 }
 
-// Someone else's job keeps the access they have, and one that ran before goes on with the access of its thread.
-export const canRunOnAuto = (job: Job) => outsiderOf(job) === null && job.threadId === null
+// What the choices in the sheet do to jobs that are not in it.
+export const alsoMoved = (
+  planned: ReadonlyArray<PlannedStart>,
+  { collects, unpauses }: Pick<HowSeveral, 'collects' | 'unpauses'>,
+  world: SeveralWorld
+) => {
+  const picked = new Set(planned.map(({ job }) => job.id))
+  const projects = new Set(planned.map(({ job }) => job.projectId))
+  const next = worldWith({ collects, unpauses }, world)
+  const others = world.jobs.filter((job) => !picked.has(job.id))
+  const collected = others.filter((job) => {
+    if (job.projectId === null || !collects.has(job.projectId) || !projects.has(job.projectId)) return false
+    const isFree = job.phase.kind === 'handedIn' && job.landing?.by !== 'owner'
+    return isFree && canLand(job, world.views.get(job.id)) && mayRuleLand(job, next.rulesOf(job))
+  })
+  const started = others.filter((job) => job.phase.kind === 'queued' && job.startAt === null)
+  return { collected: collected.length, started: world.isPaused && unpauses ? started.length : 0 }
+}
+
+// Someone else's job keeps the access they have, one with someone else's text always asks, and one that ran before goes on with the access of its thread.
+export const canRunOnAuto = (job: Job) => outsiderOf(job) === null && job.textBy === null && job.threadId === null
 
 export const mayStopToAsk = (access: Access) => access === 'supervised' || access === 'autoEdits'
 
@@ -129,7 +165,9 @@ export const stoppersOf = (
   const asking = planned.flatMap(({ job }) => {
     return mayStopToAsk(world.accessOf(job)) && !(how.runsOnAuto && canRunOnAuto(job)) ? [job] : []
   })
-  if (asking.length > 0) stoppers.push({ kind: 'asksBefore', jobs: asking })
+  const [others, own] = [asking.filter((job) => job.textBy !== null), asking.filter((job) => job.textBy === null)]
+  if (own.length > 0) stoppers.push({ kind: 'asksBefore', jobs: own })
+  if (others.length > 0) stoppers.push({ kind: 'othersText', jobs: others })
   const planning = planned.flatMap(({ job }) => (world.rulesOf(job).recipe.planAsks && job.plan === null ? [job] : []))
   if (planning.length > 0) stoppers.push({ kind: 'asksPlan', jobs: planning })
   for (const [projectId, own] of byProject(planned.map(({ job }) => job))) {

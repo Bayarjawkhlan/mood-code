@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { boardOf, openWave } from './engine'
-import { P1, P2, T0, aJob, aRequest, aWorld, queued } from './fixtures'
+import { P1, P2, T0, aChange, aCheck, aHandIn, aJob, aRequest, aReview, aWorld, queued } from './fixtures'
 import { recipeOf } from './recipes'
-import { atOnce, planSeveral, stoppersOf, waveCount } from './several'
+import { alsoMoved, atOnce, canRunOnAuto, planSeveral, stoppersOf, waveCount, worldWith } from './several'
 import type { HowSeveral, SeveralWorld } from './several'
 import type { Job, LandMode } from './types'
 
@@ -11,7 +11,9 @@ const SIDE_BY_SIDE: HowSeveral = {
   startAt: null,
   putsOwnersLast: false,
   passes: new Set(),
-  runsOnAuto: false
+  runsOnAuto: false,
+  collects: new Set(),
+  unpauses: false
 }
 
 const IN_WAVES = { ...SIDE_BY_SIDE, waveSize: 2 }
@@ -48,6 +50,34 @@ const kinds = (jobs: ReadonlyArray<Job>, how: HowSeveral, setup: Setup = {}) => 
 }
 
 describe('starting several jobs', () => {
+  it('takes what the sheet offers into account, and counts the other jobs it moves', () => {
+    const passed = {
+      recipe: 'standard',
+      phase: { kind: 'handedIn', at: T0 },
+      work: { branch: 'job/x', base: 'main', path: null },
+      handIn: aHandIn(),
+      change: aChange(),
+      check: aCheck(),
+      review: aReview('pass')
+    } as const
+    const others = [aJob('done', passed), aJob('other', { ...passed, projectId: P2 }), queued('waits', 1)]
+    const now = world({ jobs: [...some(4), ...others], isPaused: true })
+    const planned = planSeveral(some(4), IN_WAVES, now)
+    const how = { collects: new Set([P1]), unpauses: true }
+    expect(stoppersOf(planned, IN_WAVES, now).map(({ kind }) => kind)).toEqual(['paused', 'wavesWait'])
+    expect(stoppersOf(planned, IN_WAVES, worldWith(how, now))).toEqual([])
+    expect(alsoMoved(planned, IN_WAVES, now)).toEqual({ collected: 0, started: 0 })
+    expect(alsoMoved(planned, how, now)).toEqual({ collected: 1, started: 1 })
+  })
+
+  it('never puts a job on Auto whose text someone else wrote, and names it', () => {
+    const jobs = [...some(2), aJob('theirs', { recipe: 'standard', textBy: 'lena' })]
+    expect(jobs.map(canRunOnAuto)).toEqual([true, true, false])
+    const setup = { accessOf: () => 'autoEdits' as const }
+    expect(kinds(jobs, SIDE_BY_SIDE, setup)).toEqual(['asksBefore', 'othersText'])
+    expect(kinds(jobs, { ...SIDE_BY_SIDE, runsOnAuto: true }, setup)).toEqual(['othersText'])
+  })
+
   it('puts them all into the open wave, or plans them for a time without one', () => {
     const open = [queued('x', 3)]
     expect(new Set(wavesOf(some(10), SIDE_BY_SIDE, { jobs: open }).map(([, wave]) => wave))).toEqual(new Set([3]))

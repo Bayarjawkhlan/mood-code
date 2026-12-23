@@ -38,9 +38,9 @@ import {
   takeOffQueue
 } from './runner'
 import { canRunOnAuto } from './several'
-import type { PlannedStart, SeveralWorld } from './several'
+import type { HowSeveral, PlannedStart, SeveralWorld } from './several'
 import { jobOfThread, useJobs, withEvent } from './store'
-import type { Job, JobColumn, JobDraft, JobPhase, QueuePlan } from './types'
+import type { Job, JobColumn, JobDraft, JobPhase, LandMode, QueuePlan } from './types'
 
 const store = () => useJobs.getState()
 
@@ -521,10 +521,8 @@ export const severalWorld = ({
   openWaveOf: (projectId) => openWave(projectId, jobs, views)
 })
 
-type SeveralStart = {
+type SeveralStart = Pick<HowSeveral, 'passes' | 'runsOnAuto' | 'collects' | 'unpauses'> & {
   planned: ReadonlyArray<PlannedStart>
-  passes: ReadonlySet<string>
-  runsOnAuto: boolean
 }
 
 const onAuto = (job: Job, now: number): Pick<Job, 'choice'> | null => {
@@ -534,7 +532,7 @@ const onAuto = (job: Job, now: number): Pick<Job, 'choice'> | null => {
 }
 
 // Queues them all or none. The undo takes back every one that has not started since.
-export const queueSeveral = ({ planned, passes, runsOnAuto }: SeveralStart): boolean => {
+export const queueSeveral = ({ planned, passes, runsOnAuto, collects, unpauses }: SeveralStart): boolean => {
   const now = Date.now()
   const first = lastOrder()
   const known = store().jobs
@@ -563,18 +561,38 @@ export const queueSeveral = ({ planned, passes, runsOnAuto }: SeveralStart): boo
     })
     return false
   }
+  const { landModes, isPaused, setLandMode, setPaused } = store()
+  const projectIds = new Set(planned.flatMap(({ job }) => job.projectId ?? []))
+  const modes = [...collects].flatMap((id): Array<[ProjectId, LandMode]> =>
+    projectIds.has(id) ? [[id, landModes[id] ?? 'ask']] : []
+  )
   useJobs.setState({ jobs: all })
+  for (const [id] of modes) setLandMode(id, 'collect')
+  if (unpauses) setPaused(false)
   const startAt = planned[0]?.plan.startAt ?? null
   const when = startAt === null ? '' : whenLabel(startAt, now)
   refreshNow()
   tellWithUndo(plural(planned.length, { one: 'Queued # job', other: 'Queued # jobs' }), {
     description: when === '' ? undefined : t`Planned: ${when}`,
-    undo: () => undoSeveral([...changed.values()], new Map(planned.map(({ job }) => [job.id, job])))
+    undo: () =>
+      undoSeveral([...changed.values()], new Map(planned.map(({ job }) => [job.id, job])), {
+        modes,
+        pauses: unpauses && isPaused
+      })
   })
   return true
 }
 
-const undoSeveral = (after: ReadonlyArray<Job>, before: ReadonlyMap<string, Job>) => {
+type AlsoUndo = { modes: ReadonlyArray<[ProjectId, LandMode]>; pauses: boolean }
+
+const undoSeveral = (after: ReadonlyArray<Job>, before: ReadonlyMap<string, Job>, { modes, pauses }: AlsoUndo) => {
+  const hasStarted = ({ id, phase }: Job) => findJob(id)?.phase !== phase
+  // Before the jobs go back, and only what the start itself had changed.
+  if (pauses && !after.some(hasStarted)) store().setPaused(true)
+  for (const [id, mode] of modes) {
+    const isFree = !after.some((job) => job.projectId === id && hasStarted(job))
+    if (isFree && store().landModes[id] === 'collect') store().setLandMode(id, mode)
+  }
   let count = 0
   for (const { id, phase } of after) {
     const known = before.get(id)

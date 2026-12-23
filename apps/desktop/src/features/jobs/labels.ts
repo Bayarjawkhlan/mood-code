@@ -643,6 +643,11 @@ export const stopperLabel = (stopper: Stopper, project: string, isOneOfMany: boo
             other: 'The access of # jobs lets their agents stop and ask you before a command.'
           })
     }
+    case 'othersText':
+      return plural(stopper.jobs.length, {
+        one: '# job was written by someone else and keeps asking.',
+        other: '# jobs were written by someone else and keep asking.'
+      })
     case 'asksPlan': {
       const title = stopper.jobs[0]?.title ?? ''
       return stopper.jobs.length === 1

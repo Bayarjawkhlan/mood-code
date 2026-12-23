@@ -1822,7 +1822,15 @@ describe('an evening with untouched settings', () => {
   })
 
   const fromSheet = (patch: Partial<HowSeveral> = {}) => {
-    const how = { waveSize: null, startAt: null, putsOwnersLast: false, passes: new Set<string>(), runsOnAuto: false }
+    const how = {
+      waveSize: null,
+      startAt: null,
+      putsOwnersLast: false,
+      passes: new Set<string>(),
+      runsOnAuto: false,
+      collects: new Set<ProjectId>(),
+      unpauses: false
+    }
     return { ...how, planned: planSeveral(jobsNow(), { ...how, ...patch }, severalWorld(useJobs.getState())), ...patch }
   }
 
@@ -1847,6 +1855,28 @@ describe('an evening with untouched settings', () => {
     expect(columns.filter((column) => column === 'implementing').length).toBe(2)
     expect(columns.filter((column) => column === 'pending').length).toBe(8)
     expect([must('j9').choice, must('j9').wave]).toEqual([null, null])
+  })
+
+  it('changes the rule and the pause only with Start, and undoes them with the jobs', async () => {
+    await begin(TEN.map((id) => aJob(id)))
+    useJobs.getState().setPaused(true)
+    const stateOf = () => [useJobs.getState().isPaused, useJobs.getState().landModes[P1] ?? 'ask']
+    const undoLast = () => toasts.findLast(({ undo }) => undo !== null)?.undo?.()
+    const picked = fromSheet({ collects: new Set([P1, P2]), unpauses: true })
+    expect(stateOf()).toEqual([true, 'ask'])
+    queueSeveral({
+      ...picked,
+      planned: picked.planned.map((entry) => ({ ...entry, plan: { ...entry.plan, startAt: Date.now() + HOUR } }))
+    })
+    expect(stateOf()).toEqual([false, 'collect'])
+    expect(useJobs.getState().landModes[P2]).toBeUndefined()
+    undoLast()
+    expect(stateOf()).toEqual([true, 'ask'])
+    queueSeveral(picked)
+    await settle(MINUTE)
+    undoLast()
+    expect(stateOf()).toEqual([false, 'collect'])
+    useJobs.setState({ landModes: {} })
   })
 
   it('queues none when one of them would wait for itself', async () => {

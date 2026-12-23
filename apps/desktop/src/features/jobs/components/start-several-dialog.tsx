@@ -16,6 +16,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { fromLocalInput, toLocalInput } from '@/features/schedules/utils'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
+import type { ProjectId } from '@/features/workspace/types'
 import { useNow } from '@/hooks/use-now'
 import { useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
@@ -23,7 +24,7 @@ import { focusCard } from '../board-dom'
 import { LIMIT_RANGE } from '../constants'
 import { useJobDialogs } from '../dialogs'
 import { landNote, severalLabel, stopperLabel, whenLabel } from '../labels'
-import { atOnce, canRunOnAuto, planSeveral, stoppersOf, waveCount } from '../several'
+import { alsoMoved, atOnce, canRunOnAuto, planSeveral, stoppersOf, waveCount, worldWith } from '../several'
 import type { Stopper } from '../several'
 import { useJobs } from '../store'
 import { EVENING_HOUR, nextAt, nextHour } from '../times'
@@ -104,16 +105,20 @@ const StartForm = ({ offered, ticked: given, onStarted, onCancel }: StartFormPro
   const [putsOwnersLast, setPutsOwnersLast] = useState(false)
   const [passes, setPasses] = useState<ReadonlySet<string>>(new Set())
   const [runsOnAuto, setRunsOnAuto] = useState(false)
+  const [collects, setCollects] = useState<ReadonlySet<ProjectId>>(new Set())
+  const [unpauses, setUnpauses] = useState(false)
 
   const evening = nextAt(EVENING_HOUR, now)
   const startAt = when === 'now' ? null : when === 'evening' ? evening : at > now ? at : null
-  const how = { waveSize: isInWaves ? waveSize : null, startAt, putsOwnersLast, passes, runsOnAuto }
-  const world = useMemo(() => severalWorld(state), [state])
+  const how = { waveSize: isInWaves ? waveSize : null, startAt, putsOwnersLast, passes, runsOnAuto, collects, unpauses }
+  const today = useMemo(() => severalWorld(state), [state])
+  const world = worldWith(how, today)
   const chosen = jobs.filter((job) => ticked.has(job.id))
   const planned = planSeveral(chosen, how, world)
   const stoppers = stoppersOf(planned, how, world)
   const waveOf = new Map(planned.map(({ job, plan }) => [job.id, plan.wave]))
   const count = planned.length
+  const { collected, started } = alsoMoved(planned, how, today)
   const projectCount = new Set(chosen.map((job) => job.projectId)).size
 
   const groups = projects.flatMap((project) => {
@@ -131,7 +136,7 @@ const StartForm = ({ offered, ticked: given, onStarted, onCancel }: StartFormPro
 
   const handleStart = () => {
     const [first] = planned
-    if (!first || !queueSeveral({ planned, passes, runsOnAuto })) return
+    if (!first || !queueSeveral({ planned, passes, runsOnAuto, collects, unpauses })) return
     clearPicked()
     onStarted(first.job.id)
   }
@@ -139,7 +144,7 @@ const StartForm = ({ offered, ticked: given, onStarted, onCancel }: StartFormPro
   const fixOf = (stopper: Stopper): { label: ReactNode; run: () => void } | null => {
     switch (stopper.kind) {
       case 'paused':
-        return { label: <Trans>Let jobs start</Trans>, run: () => state.setPaused(false) }
+        return { label: <Trans>Let jobs start</Trans>, run: () => setUnpauses(true) }
       case 'noCheck':
         return {
           label: <Trans>Set a command…</Trans>,
@@ -148,7 +153,7 @@ const StartForm = ({ offered, ticked: given, onStarted, onCancel }: StartFormPro
       case 'wavesWait':
         return {
           label: <Trans>Collect on a landing branch</Trans>,
-          run: () => state.setLandMode(stopper.projectId, 'collect')
+          run: () => setCollects(new Set([...collects, stopper.projectId]))
         }
       case 'open':
         return {
@@ -161,6 +166,7 @@ const StartForm = ({ offered, ticked: given, onStarted, onCancel }: StartFormPro
         return stopper.jobs.some(canRunOnAuto)
           ? { label: <Trans>Let them run on Auto</Trans>, run: () => setRunsOnAuto(true) }
           : null
+      case 'othersText':
       case 'asksPlan':
         return null
     }
@@ -311,6 +317,24 @@ const StartForm = ({ offered, ticked: given, onStarted, onCancel }: StartFormPro
                 </li>
               )
             })}
+            {collected > 0 ? (
+              <li className={MARKED}>
+                <Plural
+                  value={collected}
+                  one='# other job in To review also goes onto the landing branch.'
+                  other='# other jobs in To review also go onto the landing branch.'
+                />
+              </li>
+            ) : null}
+            {started > 0 ? (
+              <li className={MARKED}>
+                <Plural
+                  value={started}
+                  one='# other job in Waiting can start as well.'
+                  other='# other jobs in Waiting can start as well.'
+                />
+              </li>
+            ) : null}
           </ul>
         )}
         {count === 0 ? null : <AwakeHint at={startAt} now={now} className={MARKED} />}

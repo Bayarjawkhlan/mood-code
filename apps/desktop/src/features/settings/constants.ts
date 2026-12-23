@@ -849,131 +849,162 @@ export const SETTINGS_SECTIONS = [
     group: msg`Editing`,
     icon: CodeXmlIcon,
     rows: [
-      { field: 'editorFontSize', title: msg`Font size`, description: msg`Text size in the code editor, in pixels.` },
+      {
+        field: 'editorFontSize',
+        title: msg`Font size`,
+        description: msg`Text size in the code editor, in pixels.`,
+        group: msg`Reading`
+      },
       {
         field: 'editorWordWrap',
         title: msg`Word wrap`,
-        description: msg`Wrap long lines at the panel edge instead of scrolling sideways.`
+        description: msg`Wrap long lines at the panel edge instead of scrolling sideways.`,
+        group: msg`Reading`
       },
       {
         field: 'editorBreadcrumbs',
         title: msg`Breadcrumbs`,
-        description: msg`The folders, the file and the function the cursor is in, above the code. Each opens a menu.`
+        description: msg`The folders, the file and the function the cursor is in, above the code. Each opens a menu.`,
+        group: msg`Reading`
       },
       {
         field: 'editorStickyScroll',
         title: msg`Sticky scroll`,
-        description: msg`The first lines of the class and function you are in stay at the top while you scroll, at most five.`
+        description: msg`The first lines of the class and function you are in stay at the top while you scroll, at most five.`,
+        group: msg`Reading`
       },
       {
-        field: 'editorPreviewTabs',
-        title: msg`Preview tabs`,
-        description: msg`A file you open with one click shows in a tab the next one takes over. It stays when you edit it, or double-click the file or its tab.`
+        field: 'editorIndentGuides',
+        title: msg`Indent guides`,
+        description: msg`Thin lines down each level of indentation. The one around the cursor is stronger.`,
+        group: msg`Reading`
       },
       {
-        field: 'formatOnSave',
-        title: msg`Format on save`,
-        description: msg`Format a file each time you save it. Each language plugin on the Plugins page picks its formatter.`
+        field: 'editorBracketColors',
+        title: msg`Colored brackets`,
+        description: msg`Give each pair of brackets the color of its depth, so the two that belong together match.`,
+        group: msg`Reading`
+      },
+      {
+        field: 'editorWhitespace',
+        title: msg`Show spaces and tabs`,
+        description: msg`Spaces as dots and tabs as arrows.`,
+        group: msg`Reading`
+      },
+      {
+        field: 'editorRulers',
+        title: msg`Rulers`,
+        description: msg`Lines after these columns, such as 80, 120. Leave empty for none. A line length in an .editorconfig comes first.`,
+        group: msg`Reading`
       },
       {
         field: 'editorIndent',
         title: msg`Indentation`,
-        description: msg`For new files, and for files that do not show their own. An .editorconfig comes first.`
+        description: msg`For new files, and for files that do not show their own. An .editorconfig comes first.`,
+        group: msg`Typing`
       },
       {
-        field: 'trimTrailingSpaces',
-        title: msg`Remove trailing spaces on save`,
-        description: msg`Take spaces and tabs off the end of each line when you save. Markdown files keep them, and an .editorconfig comes first.`
+        field: 'editorLinkedTags',
+        title: msg`Keep both tags the same`,
+        description: msg`When you change the name of an opening tag in HTML, JSX or XML, its closing tag changes with it, and the other way round.`,
+        group: msg`Typing`
       },
       {
-        field: 'finalNewline',
-        title: msg`End files with a new line`,
-        description: msg`Add a line break to the end of a file when you save. An .editorconfig comes first.`
+        field: 'editorEmmet',
+        title: msg`Emmet`,
+        description: msg`In HTML, CSS and JSX, Tab turns a short form such as ul>li*3 or m10 into the full code. It is also in the list of completions.`,
+        group: msg`Typing`
       },
       {
         field: 'autoSave',
         title: msg`Auto save`,
-        description: msg`Save changed files by themselves. Nothing is formatted while you type, only once you leave the file.`
+        description: msg`Save changed files by themselves. Nothing is formatted while you type, only once you leave the file.`,
+        group: msg`Saving`
       },
       {
-        field: 'askBeforeClosing',
-        title: msg`Ask before closing an IDE window`,
-        description: msg`Ask what to do with unsaved files when you close an IDE window. Off, they are kept and come back with the window.`
+        field: 'formatOnSave',
+        title: msg`Format on save`,
+        description: msg`Format a file each time you save it. Each language plugin on the Plugins page picks its formatter.`,
+        group: msg`Saving`
       },
       {
-        field: 'languageFeatures',
-        title: msg`Language features`,
-        description: msg`Types and docs on hover, errors and warnings in the code and Go to Definition, from the language server and linter of each installed language plugin.`
+        field: 'organizeImportsOnSave',
+        title: msg`Organize imports on save`,
+        description: msg`Sort the imports and remove unused ones each time you save, when the language server can. A save never waits longer than three seconds for it.`,
+        group: msg`Saving`
+      },
+      {
+        field: 'trimTrailingSpaces',
+        title: msg`Remove trailing spaces on save`,
+        description: msg`Take spaces and tabs off the end of each line when you save. Markdown files keep them, and an .editorconfig comes first.`,
+        group: msg`Saving`
+      },
+      {
+        field: 'finalNewline',
+        title: msg`End files with a new line`,
+        description: msg`Add a line break to the end of a file when you save. An .editorconfig comes first.`,
+        group: msg`Saving`
+      },
+      {
+        field: 'editorPreviewTabs',
+        title: msg`Preview tabs`,
+        description: msg`A file you open with one click shows in a tab the next one takes over. It stays when you edit it, or double-click the file or its tab.`,
+        group: msg`Tabs and windows`
       },
       {
         field: 'ideSidebarSide',
         title: msg`IDE window sidebar`,
-        description: msg`The side of the editor the sidebar with Files, Search and the other tabs is on when an IDE window opens. Move IDE sidebar to the other side switches it in an open window.`
+        description: msg`The side of the editor the sidebar with Files, Search and the other tabs is on when an IDE window opens. Move IDE sidebar to the other side switches it in an open window.`,
+        group: msg`Tabs and windows`
+      },
+      {
+        field: 'askBeforeClosing',
+        title: msg`Ask before closing an IDE window`,
+        description: msg`Ask what to do with unsaved files when you close an IDE window. Off, they are kept and come back with the window.`,
+        group: msg`Tabs and windows`
       },
       {
         field: 'editorChangeMarks',
         title: msg`Change marks`,
         description: msg`Bars beside the lines that differ from the last commit. A click shows the lines from before, to put them back or stage the change.`,
-        keywords: msg`git gutter diff hunk stage revert`
+        keywords: msg`git gutter diff hunk stage revert`,
+        group: msg`Git`
       },
       {
         field: 'editorBlame',
         title: msg`Commit of the current line`,
         description: msg`Who last changed the line the cursor is on, and when, at the end of the line. Point at it to see the commit.`,
-        keywords: msg`git blame author annotate`
+        keywords: msg`git blame author annotate`,
+        group: msg`Git`
       },
       {
-        field: 'editorIndentGuides',
-        title: msg`Indent guides`,
-        description: msg`Thin lines down each level of indentation. The one around the cursor is stronger.`
-      },
-      {
-        field: 'editorBracketColors',
-        title: msg`Colored brackets`,
-        description: msg`Give each pair of brackets the color of its depth, so the two that belong together match.`
-      },
-      {
-        field: 'editorWhitespace',
-        title: msg`Show spaces and tabs`,
-        description: msg`Spaces as dots and tabs as arrows.`
-      },
-      {
-        field: 'editorRulers',
-        title: msg`Rulers`,
-        description: msg`Lines after these columns, such as 80, 120. Leave empty for none. A line length in an .editorconfig comes first.`
-      },
-      {
-        field: 'editorLinkedTags',
-        title: msg`Keep both tags the same`,
-        description: msg`When you change the name of an opening tag in HTML, JSX or XML, its closing tag changes with it, and the other way round.`
-      },
-      {
-        field: 'editorEmmet',
-        title: msg`Emmet`,
-        description: msg`In HTML, CSS and JSX, Tab turns a short form such as ul>li*3 or m10 into the full code. It is also in the list of completions.`
-      },
-      {
-        field: 'organizeImportsOnSave',
-        title: msg`Organize imports on save`,
-        description: msg`Sort the imports and remove unused ones each time you save, when the language server can. A save never waits longer than three seconds for it.`
-      },
-      {
-        field: 'updateImportsOnMove',
-        title: msg`Update imports when a file moves`,
-        description: msg`When you rename or move a file in Files, change the imports that name it. Undo brings back both.`,
-        keywords: msg`rename move file path import refactor`
+        field: 'languageFeatures',
+        title: msg`Language features`,
+        description: msg`Types and docs on hover, errors and warnings in the code and Go to Definition, from the language server and linter of each installed language plugin.`,
+        group: msg`Language servers`
       },
       {
         field: 'editorInlayHints',
         title: msg`Inlay hints`,
         description: msg`Types and parameter names from the language server, shown between the code.`,
-        keywords: msg`types parameter names annotations`
+        keywords: msg`types parameter names annotations`,
+        group: msg`Language servers`,
+        dependsOn: 'languageFeatures'
       },
       {
         field: 'editorSemanticColors',
         title: msg`Colors from the language server`,
         description: msg`Color names by what they are, such as a function kept in a variable, where the language server says so.`,
-        keywords: msg`semantic highlighting tokens syntax colours`
+        keywords: msg`semantic highlighting tokens syntax colours`,
+        group: msg`Language servers`,
+        dependsOn: 'languageFeatures'
+      },
+      {
+        field: 'updateImportsOnMove',
+        title: msg`Update imports when a file moves`,
+        description: msg`When you rename or move a file in Files, change the imports that name it. Undo brings back both.`,
+        keywords: msg`rename move file path import refactor`,
+        group: msg`Language servers`
       }
     ],
     component: 'editor',

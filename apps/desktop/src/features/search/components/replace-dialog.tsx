@@ -1,5 +1,6 @@
 import { plural } from '@lingui/core/macro'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
+import { useRef } from 'react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -16,6 +17,7 @@ import { FileNames } from './file-names'
 
 export const ReplaceDialog = ({ root }: { root: string }) => {
   const { t } = useLingui()
+  const replaceRef = useRef<HTMLButtonElement>(null)
   const plan = useSearch((state) => state.plan)
   const query = useSearch((state) => state.query)
   const replacement = useSearch((state) => state.replacement)
@@ -29,7 +31,12 @@ export const ReplaceDialog = ({ root }: { root: string }) => {
   const notSearched = leftOut.reduce((total, group) => total + group.count, 0)
   return (
     <AlertDialog open onOpenChange={(open) => !open && setPlan(null)}>
-      <AlertDialogContent>
+      <AlertDialogContent
+        onOpenAutoFocus={(event) => {
+          event.preventDefault()
+          replaceRef.current?.focus()
+        }}
+      >
         <AlertDialogHeader>
           <AlertDialogTitle>{t`Replace ${matches} in ${files}?`}</AlertDialogTitle>
           <AlertDialogDescription className='break-words'>
@@ -77,7 +84,7 @@ export const ReplaceDialog = ({ root }: { root: string }) => {
           <AlertDialogCancel>
             <Trans>Cancel</Trans>
           </AlertDialogCancel>
-          <AlertDialogAction disabled={picks.length === 0} onClick={() => void replaceIn(root, picks)}>
+          <AlertDialogAction ref={replaceRef} disabled={picks.length === 0} onClick={() => void replaceIn(root, picks)}>
             <Trans>Replace</Trans>
           </AlertDialogAction>
         </AlertDialogFooter>

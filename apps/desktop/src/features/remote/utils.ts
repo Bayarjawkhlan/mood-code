@@ -31,6 +31,7 @@ import {
   retainRemoteThread,
   trackRelayedTerminal
 } from '@/features/environments/utils'
+import { soulFolder } from '@/features/memory/tree'
 import { signInInTerminal, signOutInTerminal, useProviders } from '@/features/models/store'
 import { pickerModels, providerLabel } from '@/features/models/utils'
 import { childrenOf } from '@/features/orchestration/views'
@@ -75,6 +76,7 @@ import { compactAge } from '@/lib/dates'
 import { translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type {
+  MemoryChange,
   RemoteBridgeMessage,
   RemoteConfigPatch,
   RemoteDevice,
@@ -255,6 +257,11 @@ const toQuestionView = (question: PendingQuestion): QuestionView => ({
 
 const MEMORY_VERBS = { added: 'Saved', updated: 'Updated', removed: 'Removed' } as const
 
+const memorySummary = ({ kind, path, label }: MemoryChange) => {
+  const project = soulFolder(path)
+  return `${MEMORY_VERBS[kind]} ${project === null ? '' : `the soul of ${project}: `}${label}`
+}
+
 type WorkFolds = ReturnType<typeof workFolds>
 
 const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>, folds: WorkFolds): ChatItemView => {
@@ -315,7 +322,7 @@ const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>, fo
       return {
         kind: 'memory',
         id: item.id,
-        summary: `${MEMORY_VERBS[item.change.kind]} ${item.change.label}`,
+        summary: memorySummary(item.change),
         undone: item.undone
       }
     case 'handoff': {

@@ -1,12 +1,17 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useNavigate } from '@tanstack/react-router'
+import { useEffect, useState } from 'react'
+import { Link, useNavigate } from '@tanstack/react-router'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { SettingsRowFrame } from '@/features/settings/components/settings-card'
+import { useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
+import { timeAgo, useDateFormat } from '@/lib/dates'
 import { BrainIcon } from 'lucide-react'
 import { useMemory } from '../store'
-import { openProjectMemory } from '../utils'
+import { soulFolder, soulLines } from '../tree'
+import { useSoulState } from '../use-soul-state'
+import { loadVault, openProjectMemory, openSoul, writeSoul } from '../utils'
 
 type ProjectMemoryGroupProps = { project: Project }
 
@@ -43,6 +48,7 @@ export const ProjectMemoryGroup = ({ project }: ProjectMemoryGroupProps) => {
             onCheckedChange={(checked) => setProjectEnabled(project.id, checked)}
           />
         </SettingsRowFrame>
+        {isEnabled && isProjectOn ? <SoulRow id={`${id}-soul`} project={project} /> : null}
         <SettingsRowFrame
           id={`${id}-notes`}
           title={t`Project notes`}
@@ -55,5 +61,86 @@ export const ProjectMemoryGroup = ({ project }: ProjectMemoryGroupProps) => {
         </SettingsRowFrame>
       </div>
     </section>
+  )
+}
+
+const SoulRow = ({ id, project }: { id: string; project: Project }) => {
+  const navigate = useNavigate()
+  const { t } = useLingui()
+  const vault = useMemory((state) => state.vault)
+  const revision = useMemory((state) => state.revision)
+  const { isOn, isDrafting } = useSoulState(project)
+
+  const [now] = useState(() => Date.now())
+  useDateFormat()
+
+  useEffect(() => {
+    void loadVault()
+  }, [revision])
+
+  const soul = vault?.notes.find((note) => {
+    const folder = soulFolder(note.path)
+    return folder !== null && vault.projects[folder]?.id === project.id
+  })
+  const savedAt = vault?.graph.notes.find((note) => note.path === soul?.path)?.updatedAt
+  // Undo is only offered while the soul reads as that change left it, so then its thread wrote what is shown.
+  const latest = vault?.changes.find((change) => change.path === soul?.path)
+  const thread = useWorkspace((state) =>
+    latest?.canUndo ? state.threads.find((candidate) => candidate.id === latest.threadId) : undefined
+  )
+
+  if (!isOn || vault === null) return null
+
+  const title = thread?.title
+  const when = savedAt === undefined ? null : timeAgo(savedAt, Math.max(now, savedAt))
+  return (
+    <SettingsRowFrame
+      id={id}
+      title={t`Soul`}
+      description={
+        soul ? (
+          <div className='flex flex-col gap-1'>
+            <p className='line-clamp-3 text-foreground'>{soulLines(soul.body).join(' ')}</p>
+            {when === null ? null : thread ? (
+              <p>
+                <Trans>
+                  Updated {when} by{' '}
+                  <Link
+                    to='/threads/$threadId'
+                    params={{ threadId: thread.id }}
+                    className='text-foreground underline-offset-2 hover:underline'
+                  >
+                    {title}
+                  </Link>
+                </Trans>
+              </p>
+            ) : (
+              <p>
+                <Trans>Updated {when}</Trans>
+              </p>
+            )}
+          </div>
+        ) : (
+          t`What this project is, for somebody who does not have it open. It is written on its own after the first finished thread, and agents keep it up to date.`
+        )
+      }
+    >
+      <div className='flex items-center gap-1'>
+        <Button
+          id={soul ? undefined : id}
+          variant={soul ? 'ghost' : 'outline'}
+          size='sm'
+          disabled={isDrafting}
+          onClick={() => void writeSoul(project, !soul)}
+        >
+          {isDrafting ? <Trans>Writing…</Trans> : soul ? <Trans>Write it again</Trans> : <Trans>Write it</Trans>}
+        </Button>
+        {soul ? (
+          <Button id={id} variant='outline' size='sm' onClick={() => openSoul(soul.path, navigate)}>
+            <Trans>Open</Trans>
+          </Button>
+        ) : null}
+      </div>
+    </SettingsRowFrame>
   )
 }

@@ -38,7 +38,7 @@ import { folderColors } from './graph'
 import { rewriteOpenEditor } from './open-editor'
 import type { Rewritten } from './open-editor'
 import { useMemory } from './store'
-import { folderOf } from './tree'
+import { folderOf, soulFolder } from './tree'
 import type { CuratorKind, FolderId, FolderOption, VaultView } from './types'
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
@@ -63,11 +63,22 @@ export const memoryRequestFor = (thread: Thread): MemoryRequest | null =>
     ? { project: projectOf(thread) }
     : null
 
-const curatorInstance = () => {
+const curatorChoice = (): Pick<CurateRequest, 'account' | 'model'> | null => {
   const { instances, defaultInstance } = useProviders.getState()
-  const { curatorInstanceId } = useMemory.getState()
+  const { curatorInstanceId, curatorModel } = useMemory.getState()
   const chosen = instances.find((instance) => instance.id === curatorInstanceId && isCuratorKind(instance.kind))
-  return chosen ?? defaultInstance('claude') ?? null
+  const instance = chosen ?? defaultInstance('claude')
+  if (!instance) return null
+  const model = curatorModel.trim()
+  return { account: refOf(instance), model: model === '' ? null : model }
+}
+
+const isSoulOn = (project: Project) =>
+  project.environmentId === undefined && isMemoryOn({ projectId: project.id, helper: undefined })
+
+const soulProjectOf = (thread: Thread) => {
+  const project = useWorkspace.getState().projects.find((candidate) => candidate.id === thread.projectId)
+  return project && thread.environmentId === undefined && isSoulOn(project) ? project : null
 }
 
 const transcriptOf = (items: ReadonlyArray<ChatItem>) => {
@@ -100,8 +111,13 @@ const transcriptOf = (items: ReadonlyArray<ChatItem>) => {
   return text.length > TRANSCRIPT_LIMIT ? text.slice(-TRANSCRIPT_LIMIT) : text
 }
 
-export const memoryLine = (change: MemoryChange) => {
+export const memoryLine = (change: MemoryChange, projectName: string | undefined) => {
   const { label } = change
+  const folder = soulFolder(change.path)
+  if (folder !== null) {
+    const name = projectName ?? folder
+    return change.kind === 'added' ? t`Wrote the soul of ${name}: ${label}` : t`Updated the soul of ${name}: ${label}`
+  }
   switch (change.kind) {
     case 'added':
       return t`Saved to memory: ${label}`
@@ -116,21 +132,61 @@ const findThread = (threadId: string) => useWorkspace.getState().threads.find((t
 
 const curateThread = async (thread: Thread, now: number) => {
   useMemory.getState().markChecked(thread.id, now)
-  const instance = curatorInstance()
-  if (!instance) return
-  const { curatorModel } = useMemory.getState()
+  const choice = curatorChoice()
+  if (!choice) return
+  const soulProject = soulProjectOf(thread)
   const request: CurateRequest = {
     threadId: thread.id,
-    account: refOf(instance),
-    model: curatorModel.trim() === '' ? null : curatorModel.trim(),
+    ...choice,
     project: projectOf(thread),
+    folder: soulProject && (thread.cwd ?? thread.worktree?.path ?? soulProject.path),
     transcript: transcriptOf(thread.items)
   }
-  const changes = await ipc.memoryCurate(request)
+  showChanges(thread.id, await ipc.memoryCurate(request))
+}
+
+const showChanges = (threadId: string, changes: ReadonlyArray<MemoryChange>) => {
   if (changes.length === 0) return
   useMemory.getState().bumpRevision()
   const lines: Array<ChatItem> = changes.map((change) => ({ id: newId(), kind: 'memory', change, undone: false }))
-  useWorkspace.getState().changeThread(thread.id, (current) => ({ ...current, items: [...current.items, ...lines] }))
+  useWorkspace.getState().changeThread(threadId, (current) => ({ ...current, items: [...current.items, ...lines] }))
+}
+
+const draftSoul = async ({ id, name, path }: Project, threadId: string | null, isFirst: boolean) => {
+  const choice = curatorChoice()
+  if (!choice) throw new Error(t`Add a Claude or Codex account in Settings → Providers first.`)
+  const { setSoulDrafting, markSoulDrafted } = useMemory.getState()
+  setSoulDrafting(id, true)
+  try {
+    const change = await ipc.memoryDraftSoul({ threadId, ...choice, project: { name, path }, isFirst })
+    markSoulDrafted(id)
+    return change
+  } finally {
+    setSoulDrafting(id, false)
+  }
+}
+
+const draftFirstSoul = async (thread: Thread) => {
+  const project = soulProjectOf(thread)
+  const { soulsDrafted, draftingSouls } = useMemory.getState()
+  if (!project || soulsDrafted.includes(project.id) || draftingSouls.includes(project.id)) return
+  const change = await draftSoul(project, thread.id, true)
+  if (change) showChanges(thread.id, [change])
+}
+
+export const writeSoul = async (project: Project, isFirst: boolean) => {
+  if (!isSoulOn(project) || useMemory.getState().draftingSouls.includes(project.id)) return
+  try {
+    const change = await draftSoul(project, null, isFirst)
+    await loadVault()
+    if (!change || isFirst) return
+    const { name } = project
+    toast(t`Wrote the soul of ${name} again`, {
+      action: { label: t`Undo`, onClick: () => void undoFrom(change.undo)() }
+    })
+  } catch (error) {
+    errorMessage((reason) => t`Could not write the soul: ${reason}`)(error)
+  }
 }
 
 const isDue = (thread: Thread, now: number) => {
@@ -157,6 +213,11 @@ const curateNext = async (now: number) => {
     await curateThread(next, now)
   } catch (error) {
     console.error('The memory curator failed', error)
+  }
+  try {
+    await draftFirstSoul(next)
+  } catch (error) {
+    console.error('Could not write the first soul of a project', error)
   } finally {
     curating = false
   }
@@ -464,8 +525,14 @@ export const createMemoryNote = async (folder: FolderOption, note: MemoryNoteInp
   }
 }
 
-export const saveMemoryNote = async (path: string, note: MemoryNoteInput) => {
+// `base` is the body the editor opened with.
+export const saveMemoryNote = async (path: string, note: MemoryNoteInput, base: string) => {
   try {
+    if (soulFolder(path) !== null) {
+      await ipc.memorySaveSoul(path, base, note.body)
+      await loadVault()
+      return path
+    }
     const saved = await ipc.memorySave(path, note)
     await finishRename(path, saved)
     return saved.path
@@ -519,5 +586,12 @@ export const openProjectMemory = async (project: Project, navigate: ReturnType<t
   } catch (error) {
     errorMessage((reason) => t`Could not open the project's notes: ${reason}`)(error)
   }
+  openPage('memory', navigate)
+}
+
+export const openSoul = (path: string, navigate: ReturnType<typeof useNavigate>) => {
+  const { setView } = useMemory.getState()
+  setView('notes')
+  openNote(path)
   openPage('memory', navigate)
 }

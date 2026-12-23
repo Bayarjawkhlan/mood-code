@@ -5,15 +5,30 @@ export const folderOf = (path: string): FolderId => path.split('/')[0] ?? path
 
 type Named = { path: string; title: string; label?: string }
 
-// Every bot's MEMORY.md has the heading "Memory", so the bot's name has to come from the app.
-export const withBotName = <T extends Named>(
+// Null unless `path` is a project's soul.
+export const soulFolder = (path: string): FolderId | null =>
+  /^(?!(?:me|notes|bots)\/)([^/]+)\/SOUL$/.exec(path)?.[1] ?? null
+
+// The text of the first part, "What it is".
+export const soulLines = (body: string) =>
+  (body.split(/^\s*##\s.*$/m).find((part) => part.trim() !== '') ?? '')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line !== '')
+
+type OwnerNames = { bots: Readonly<Record<string, string>>; projects: Readonly<Record<FolderId, string>> }
+
+// Every bot's MEMORY.md has the heading "Memory", so the owner's name has to come from the app.
+export const withOwnerName = <T extends Named>(
   note: T,
-  botNames: Readonly<Record<string, string>>,
+  { bots, projects }: OwnerNames,
   memoryOf: (name: string) => string
 ): T => {
+  const folder = soulFolder(note.path)
+  if (folder !== null) return { ...note, title: projects[folder] ?? note.title, label: `${folder}/SOUL.md` }
   const [, handle, rest] = /^bots\/([^/]+)\/(.+)$/.exec(note.path) ?? []
   if (!handle || !rest) return note
-  const name = botNames[handle]
+  const name = bots[handle]
   const title = rest === 'MEMORY' ? memoryOf(name ?? handle) : rest === 'SOUL' ? (name ?? note.title) : note.title
   return { ...note, title, ...(note.label === note.title ? { label: `${handle}/${rest}.md` } : {}) }
 }
@@ -28,7 +43,8 @@ export const buildTree = (vault: VaultView, query: string): Array<FolderNode> =>
   const byFolder = new Map<FolderId, Array<MemoryNote>>()
   for (const note of vault.notes) {
     if (needle && !matches(note, needle)) continue
-    byFolder.set(note.scope, [...(byFolder.get(note.scope) ?? []), note])
+    const others = byFolder.get(note.scope) ?? []
+    byFolder.set(note.scope, soulFolder(note.path) === null ? [...others, note] : [note, ...others])
   }
   const projectFolders = Object.keys(vault.projects)
   const orphans = vault.notes

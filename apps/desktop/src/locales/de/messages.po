@@ -1059,7 +1059,7 @@ msgstr "{count, plural, one {Das Review beanstandet noch # Punkt} other {Das Rev
 msgid "{count, plural, one {Try # more time} other {Try # more times}}"
 msgstr "{count, plural, one {Noch # Mal versuchen} other {Noch # Mal versuchen}}"
 
-#: src/features/memory/utils.ts:398
+#: src/features/memory/utils.ts:459
 msgid "{count, plural, one {Updated the links in # note} other {Updated the links in # notes}}"
 msgstr "{count, plural, one {Links in # Notiz aktualisiert} other {Links in # Notizen aktualisiert}}"
 
@@ -1282,7 +1282,7 @@ msgstr "{hidden, plural, one {+ # weitere Runde} other {+ # weitere Runden}}"
 msgid "{hidden, plural, one {and # more file} other {and # more files}}"
 msgstr "{hidden, plural, one {und # weitere Datei} other {und # weitere Dateien}}"
 
-#: src/features/memory/components/recent-changes.tsx:67
+#: src/features/memory/components/recent-changes.tsx:69
 msgid "{hidden, plural, one {Show # more} other {Show # more}}"
 msgstr "{hidden, plural, one {# weitere anzeigen} other {# weitere anzeigen}}"
 
@@ -1538,7 +1538,7 @@ msgstr "{name} hat um diesen Job gebeten. So gestartet darf sein Agent höchsten
 msgid "{name} asked for this job. Started for them, its agent may use at most “{level}”. As your own job it gets your access."
 msgstr "{name} hat um diesen Job gebeten. So gestartet darf sein Agent höchstens „{level}“. Als dein eigener Job bekommt er deinen Zugriff."
 
-#: src/features/remote/utils.ts:1336
+#: src/features/remote/utils.ts:1343
 msgid "{name} can no longer connect"
 msgstr "{name} kann sich nicht mehr verbinden"
 
@@ -1554,7 +1554,7 @@ msgstr "{name} lässt sich nicht ausblenden"
 msgid "{name} changed on disk"
 msgstr "{name} wurde auf der Festplatte geändert"
 
-#: src/features/remote/utils.ts:1283
+#: src/features/remote/utils.ts:1290
 msgid "{name} connected"
 msgstr "{name} verbunden"
 
@@ -1779,7 +1779,7 @@ msgstr "Der Ordner von {name} fehlt"
 msgid "{name}’s folder is gone, so it works without its soul, memory and skills."
 msgstr "Der Ordner von {name} fehlt, deshalb arbeitet der Bot ohne Soul, Gedächtnis und Skills."
 
-#: src/features/memory/use-note-name.ts:13
+#: src/features/memory/use-note-name.ts:19
 msgid "{name}’s memory"
 msgstr "Gedächtnis von {name}"
 
@@ -3536,6 +3536,10 @@ msgstr "{typed} hinzufügen"
 msgid "Add a bot"
 msgstr "Bot hinzufügen"
 
+#: src/features/memory/utils.ts:157
+msgid "Add a Claude or Codex account in Settings → Providers first."
+msgstr "Füge zuerst in Einstellungen → Anbieter einen Claude- oder Codex-Account hinzu."
+
 #: src/features/bots/components/board-row.tsx:425
 msgid "Add a comment; the bot reads it with its board"
 msgstr "Kommentar hinzufügen; der Bot liest ihn mit seinem Board"
@@ -3992,6 +3996,10 @@ msgstr "Agenten bei der Arbeit, jeder in seinem eigenen Thread und Worktree."
 #: src/features/settings/constants.ts:1036
 msgid "Agents can use simulators"
 msgstr "Agenten dürfen Simulatoren nutzen"
+
+#: src/features/memory/components/note-view.tsx:142
+msgid "Agents keep these parts up to date. “From you” is yours: no agent changes it."
+msgstr "Agents halten diese Abschnitte aktuell. „From you“ gehört dir: Kein Agent ändert ihn."
 
 #: src/features/settings/components/ollama-setup.tsx:43
 msgid "Agents need a context of at least {minContext} tokens. Start the server with <0>OLLAMA_CONTEXT_LENGTH={minContext}</0> or set Context length in the Ollama app’s settings; <1>ollama ps</1> shows what a loaded model uses."
@@ -5069,11 +5077,11 @@ msgstr "Bot-Auslöser"
 msgid "Both"
 msgstr "Beide"
 
-#: src/features/memory/utils.ts:308
+#: src/features/memory/utils.ts:369
 msgid "Both about {words}"
 msgstr "Beide über {words}"
 
-#: src/features/memory/utils.ts:302
+#: src/features/memory/utils.ts:363
 msgid "Both tagged {tags}"
 msgstr "Beide mit dem Tag {tags}"
 
@@ -5335,7 +5343,7 @@ msgstr "Versteht {languageName}, die Diktiersprache, nicht."
 #: src/features/jobs/components/move-dialogs.tsx:114
 #: src/features/jobs/components/pasted-jobs-dialog.tsx:110
 #: src/features/jobs/components/start-several-dialog.tsx:370
-#: src/features/memory/components/note-editor.tsx:141
+#: src/features/memory/components/note-editor.tsx:147
 #: src/features/orchestration/components/parent-removal-dialog.tsx:90
 #: src/features/plugins/components/install-picker-dialog.tsx:131
 #: src/features/plugins/components/remove-plugin-dialog.tsx:71
@@ -5498,7 +5506,7 @@ msgstr "Ändern…"
 msgid "Changed"
 msgstr "Geändert"
 
-#: src/features/memory/components/memory-sidebar.tsx:162
+#: src/features/memory/components/memory-sidebar.tsx:198
 msgid "Changed by an agent"
 msgstr "Von einem Agenten geändert"
 
@@ -7007,7 +7015,7 @@ msgstr "{name} konnte nicht hinzugefügt werden"
 msgid "Could not add the agent"
 msgstr "Agent konnte nicht hinzugefügt werden"
 
-#: src/features/memory/utils.ts:445
+#: src/features/memory/utils.ts:506
 msgid "Could not add the link: {reason}"
 msgstr "Der Link konnte nicht hinzugefügt werden: {reason}"
 
@@ -7019,7 +7027,7 @@ msgstr "Anbieter konnte nicht hinzugefügt werden"
 msgid "Could not add the skill"
 msgstr "Der Skill konnte nicht hinzugefügt werden"
 
-#: src/features/remote/utils.ts:1329
+#: src/features/remote/utils.ts:1336
 msgid "Could not answer the phone"
 msgstr "Das Telefon konnte nicht beantwortet werden"
 
@@ -7079,7 +7087,7 @@ msgstr "Die Änderungen von {name} konnten nicht zurückgeholt werden; nichts wu
 msgid "Could not cancel the download"
 msgstr "Der Download konnte nicht abgebrochen werden"
 
-#: src/features/remote/utils.ts:1306
+#: src/features/remote/utils.ts:1313
 msgid "Could not change mobile connections"
 msgstr "Mobile Verbindungen konnten nicht geändert werden"
 
@@ -7113,7 +7121,7 @@ msgstr "Die Sprachmodelle konnten nicht geprüft werden"
 msgid "Could not clear the terminal history"
 msgstr "Terminal-Verlauf konnte nicht gelöscht werden"
 
-#: src/features/remote/utils.ts:1360
+#: src/features/remote/utils.ts:1367
 #: src/features/response-links/components/code-block-frame.tsx:26
 msgid "Could not copy the code"
 msgstr "Code konnte nicht kopiert werden"
@@ -7123,7 +7131,7 @@ msgstr "Code konnte nicht kopiert werden"
 msgid "Could not copy the command"
 msgstr "Befehl konnte nicht kopiert werden"
 
-#: src/features/remote/utils.ts:1354
+#: src/features/remote/utils.ts:1361
 msgid "Could not copy the link"
 msgstr "Link konnte nicht kopiert werden"
 
@@ -7167,7 +7175,7 @@ msgstr "{name} konnte nicht gelöscht werden: {reason}"
 msgid "Could not delete the bot"
 msgstr "Der Bot konnte nicht gelöscht werden"
 
-#: src/features/memory/utils.ts:499
+#: src/features/memory/utils.ts:566
 msgid "Could not delete the note: {reason}"
 msgstr "Notiz konnte nicht gelöscht werden: {reason}"
 
@@ -7287,7 +7295,7 @@ msgstr "Der Worktree konnte nicht gemergt werden"
 msgid "Could not move the folder back"
 msgstr "Der Ordner konnte nicht zurückgelegt werden"
 
-#: src/features/memory/utils.ts:483
+#: src/features/memory/utils.ts:550
 msgid "Could not move the note: {reason}"
 msgstr "Die Notiz konnte nicht verschoben werden: {reason}"
 
@@ -7339,7 +7347,7 @@ msgstr "Das Mikrofon konnte nicht geöffnet werden"
 
 #: src/features/language-server/extensions.tsx:395
 #: src/features/plugins/components/need-notice.tsx:23
-#: src/features/remote/utils.ts:1367
+#: src/features/remote/utils.ts:1374
 #: src/features/simulators/utils.ts:203
 #: src/features/source-control/utils.ts:169
 msgid "Could not open the page"
@@ -7350,7 +7358,7 @@ msgstr "Seite konnte nicht geöffnet werden"
 msgid "Could not open the picker: {reason}"
 msgstr "Auswahl konnte nicht geöffnet werden: {reason}"
 
-#: src/features/memory/utils.ts:520
+#: src/features/memory/utils.ts:587
 msgid "Could not open the project's notes: {reason}"
 msgstr "Notizen des Projekts konnten nicht geöffnet werden: {reason}"
 
@@ -7460,7 +7468,7 @@ msgstr "Umgebung konnte nicht umbenannt werden"
 msgid "Could not reply on {where}: {detail}"
 msgstr "Konnte auf {where} nicht antworten: {detail}"
 
-#: src/features/remote/utils.ts:1347
+#: src/features/remote/utils.ts:1354
 msgid "Could not reset the pairing key"
 msgstr "Kopplungsschlüssel konnte nicht zurückgesetzt werden"
 
@@ -7476,7 +7484,7 @@ msgstr "Der Bot konnte nicht fortgesetzt werden"
 msgid "Could not reveal {name}: {reason}"
 msgstr "{name} konnte nicht im Finder gezeigt werden: {reason}"
 
-#: src/features/remote/utils.ts:1338
+#: src/features/remote/utils.ts:1345
 msgid "Could not revoke the device"
 msgstr "Gerät konnte nicht widerrufen werden"
 
@@ -7525,8 +7533,8 @@ msgstr "Umgebung konnte nicht gespeichert werden"
 msgid "Could not save the models"
 msgstr "Modelle konnten nicht gespeichert werden"
 
-#: src/features/memory/utils.ts:462
-#: src/features/memory/utils.ts:473
+#: src/features/memory/utils.ts:523
+#: src/features/memory/utils.ts:540
 msgid "Could not save the note: {reason}"
 msgstr "Die Notiz konnte nicht gespeichert werden: {reason}"
 
@@ -7572,7 +7580,7 @@ msgstr "Stagen fehlgeschlagen"
 msgid "Could not start"
 msgstr "Konnte nicht starten"
 
-#: src/features/remote/utils.ts:1315
+#: src/features/remote/utils.ts:1322
 msgid "Could not start pairing"
 msgstr "Kopplung konnte nicht gestartet werden"
 
@@ -7646,9 +7654,9 @@ msgstr "Der Auslöser konnte nicht eingeschaltet werden"
 msgid "Could not undo the save of {name}: {reason}"
 msgstr "Das Speichern von {name} konnte nicht rückgängig gemacht werden: {reason}"
 
-#: src/features/memory/utils.ts:200
-#: src/features/memory/utils.ts:358
-#: src/features/memory/utils.ts:508
+#: src/features/memory/utils.ts:261
+#: src/features/memory/utils.ts:419
+#: src/features/memory/utils.ts:575
 #: src/features/skills/utils.ts:70
 msgid "Could not undo: {reason}"
 msgstr "Rückgängig machen fehlgeschlagen: {reason}"
@@ -7670,7 +7678,7 @@ msgstr "Mood Code konnte nicht aktualisiert werden"
 msgid "Could not update Mood Code."
 msgstr "Mood Code konnte nicht aktualisiert werden."
 
-#: src/features/memory/utils.ts:370
+#: src/features/memory/utils.ts:431
 msgid "Could not update the links in the open note: {reason}"
 msgstr "Die Links in der geöffneten Notiz konnten nicht aktualisiert werden: {reason}"
 
@@ -7678,9 +7686,13 @@ msgstr "Die Links in der geöffneten Notiz konnten nicht aktualisiert werden: {r
 msgid "Could not update to Mood Code {version}"
 msgstr "Update auf Mood Code {version} fehlgeschlagen"
 
-#: src/features/memory/utils.ts:168
+#: src/features/memory/utils.ts:229
 msgid "Could not use that vault folder: {reason}"
 msgstr "Dieser Vault-Ordner kann nicht verwendet werden: {reason}"
+
+#: src/features/memory/utils.ts:188
+msgid "Could not write the soul: {reason}"
+msgstr "Soul konnte nicht geschrieben werden: {reason}"
 
 #: src/features/schedules/components/run-options.tsx:86
 msgid "Counts working time, not time spent waiting for you or for a usage limit."
@@ -8116,8 +8128,8 @@ msgstr "Definitionen"
 #: src/features/files/components/file-tree.tsx:340
 #: src/features/files/components/file-tree.tsx:390
 #: src/features/formatter/components/custom-formatter-list.tsx:125
-#: src/features/memory/components/note-menu.tsx:68
-#: src/features/memory/components/note-menu.tsx:106
+#: src/features/memory/components/note-menu.tsx:73
+#: src/features/memory/components/note-menu.tsx:115
 #: src/features/orchestration/components/parent-removal-dialog.tsx:96
 #: src/features/schedules/components/delete-schedule-dialog.tsx:42
 #: src/features/scripts/components/script-list.tsx:111
@@ -8634,7 +8646,7 @@ msgstr "Nicht speichern"
 #: src/features/inbox/utils.ts:57
 #: src/features/jobs/components/land-rules-form.tsx:107
 #: src/features/jobs/constants.ts:9
-#: src/features/memory/components/note-editor.tsx:148
+#: src/features/memory/components/note-editor.tsx:154
 #: src/features/remote/components/pair-dialog.tsx:125
 #: src/features/settings/components/add-provider-dialog.tsx:348
 #: src/features/sidebar/components/customize-sidebar-dialog.tsx:69
@@ -8820,6 +8832,10 @@ msgstr "Jeder Agent wird angewiesen, deine geteilte main.md zu lesen."
 msgid "Each gets its own agent and worktree, and starts by itself."
 msgstr "Jeder bekommt einen eigenen Agenten und Worktree und startet von selbst."
 
+#: src/features/memory/components/note-editor.tsx:159
+msgid "Each heading is a part. Agents update the parts when the core of the project changes, and never touch what you write under “From you”."
+msgstr "Jede Überschrift ist ein Abschnitt. Agents aktualisieren die Abschnitte, wenn sich der Kern des Projekts ändert, und rühren nie an, was du unter „From you“ schreibst."
+
 #: src/features/jobs/components/factory-switch.tsx:107
 msgid "Each is a full run of the project’s check command. The others wait their turn."
 msgstr "Jede ist ein ganzer Lauf des Prüfbefehls. Die anderen warten, bis sie dran sind."
@@ -8877,7 +8893,7 @@ msgstr "Jeder arbeitet in seinem eigenen Worktree, also wird jetzt nichts übers
 #: src/features/formatter/components/custom-formatter-list.tsx:114
 #: src/features/inbox/utils.ts:66
 #: src/features/jobs/components/job-detail.tsx:143
-#: src/features/memory/components/note-menu.tsx:46
+#: src/features/memory/components/note-menu.tsx:49
 #: src/features/memory/components/note-view.tsx:110
 #: src/features/menu-bar/constants.ts:69
 #: src/features/schedules/components/schedule-card.tsx:118
@@ -8920,7 +8936,7 @@ msgstr "Job bearbeiten"
 msgid "Edit labels"
 msgstr "Labels bearbeiten"
 
-#: src/features/memory/components/note-editor.tsx:138
+#: src/features/memory/components/note-editor.tsx:144
 #: src/features/review-notes/components/note-card.tsx:34
 #: src/features/review-notes/components/note-card.tsx:35
 msgid "Edit note"
@@ -8933,6 +8949,10 @@ msgstr "Projektskript bearbeiten"
 #: src/features/pull-requests/components/pr-summary-tab.tsx:56
 msgid "Edit reviewers"
 msgstr "Reviewer bearbeiten"
+
+#: src/features/memory/components/note-editor.tsx:144
+msgid "Edit soul"
+msgstr "Soul bearbeiten"
 
 #: src/features/themes/components/theme-editor-dialog.tsx:130
 msgid "Edit theme"
@@ -9181,7 +9201,7 @@ msgstr "Alle gekoppelten Telefone werden getrennt und müssen einen neuen QR-Cod
 msgid "Every path in it names a file that exists."
 msgstr "Jeder Pfad darin nennt eine Datei, die es gibt."
 
-#: src/features/remote/utils.ts:1345
+#: src/features/remote/utils.ts:1352
 msgid "Every phone has to pair again."
 msgstr "Jedes Telefon muss erneut gekoppelt werden."
 
@@ -9840,7 +9860,7 @@ msgstr "Einklappen"
 msgid "Fold {title}"
 msgstr "{title} einklappen"
 
-#: src/features/memory/components/note-editor.tsx:155
+#: src/features/memory/components/note-editor.tsx:169
 #: src/features/schedules/components/schedule-detail.tsx:153
 #: src/features/schedules/components/where-fields.tsx:54
 #: src/features/settings/components/project-page.tsx:270
@@ -12607,7 +12627,7 @@ msgstr "Art"
 msgid "ktlint formats and lints; JetBrains’ Kotlin LSP for errors and definitions."
 msgstr "ktlint formatiert und prüft; das Kotlin LSP von JetBrains liefert Fehler und Definitionen."
 
-#: src/features/memory/components/note-editor.tsx:189
+#: src/features/memory/components/note-editor.tsx:203
 #: src/features/schedules/constants.ts:59
 msgid "Label"
 msgstr "Label"
@@ -12665,11 +12685,11 @@ msgstr "Zuletzt umgesehen {ago}"
 msgid "Last result"
 msgstr "Letztes Ergebnis"
 
-#: src/features/remote/utils.ts:1396
+#: src/features/remote/utils.ts:1403
 msgid "last seen {age} ago"
 msgstr "zuletzt gesehen vor {age}"
 
-#: src/features/remote/utils.ts:1396
+#: src/features/remote/utils.ts:1403
 msgid "last seen just now"
 msgstr "zuletzt gerade eben gesehen"
 
@@ -12910,7 +12930,7 @@ msgstr "Link"
 msgid "Link {path} to {target}"
 msgstr "{path} mit {target} verlinken"
 
-#: src/features/memory/utils.ts:443
+#: src/features/memory/utils.ts:504
 msgid "Link added"
 msgstr "Link hinzugefügt"
 
@@ -12972,7 +12992,7 @@ msgid "Listen on GitHub"
 msgstr "Auf GitHub zuhören"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:1377
+#: src/features/remote/utils.ts:1384
 msgid "Listening on port {0}."
 msgstr "Lauscht auf Port {0}."
 
@@ -13385,7 +13405,7 @@ msgstr "Termin-Vorbereiter"
 #: src/features/bots/components/export-bot-dialog.tsx:210
 #: src/features/bots/components/review-bot-dialog.tsx:83
 #: src/features/memory/components/memory-header.tsx:27
-#: src/features/memory/components/project-memory-group.tsx:26
+#: src/features/memory/components/project-memory-group.tsx:31
 #: src/features/settings/constants.ts:640
 #: src/features/shell/constants.ts:68
 #: src/features/sidebar/constants.ts:143
@@ -13399,7 +13419,7 @@ msgctxt "RAM"
 msgid "Memory"
 msgstr "Arbeitsspeicher"
 
-#: src/features/memory/components/memory-sidebar.tsx:44
+#: src/features/memory/components/memory-sidebar.tsx:46
 msgid "Memory folders"
 msgstr "Gedächtnisordner"
 
@@ -13411,7 +13431,7 @@ msgstr "Gedächtnisgraph, {noteCount} Notizen und {lineCount} Linien. Pfeiltaste
 msgid "Memory is off"
 msgstr "Gedächtnis ist aus"
 
-#: src/features/memory/components/project-memory-group.tsx:35
+#: src/features/memory/components/project-memory-group.tsx:40
 msgid "Memory is off for every project in Settings → Memory."
 msgstr "Das Gedächtnis ist für alle Projekte unter Einstellungen → Gedächtnis ausgeschaltet."
 
@@ -13419,7 +13439,7 @@ msgstr "Das Gedächtnis ist für alle Projekte unter Einstellungen → Gedächtn
 msgid "Memory used by Mood Code, agents and terminals"
 msgstr "Speicher von Mood Code, Agenten und Terminals"
 
-#: src/features/memory/utils.ts:216
+#: src/features/memory/utils.ts:277
 msgid "Memory vault folder"
 msgstr "Gedächtnis-Vault-Ordner"
 
@@ -13906,8 +13926,8 @@ msgstr "mood/faster-parse sieht vollständig aus: 6 Commits, alle in src/parse. 
 #: src/features/jobs/components/jobs-header.tsx:144
 #: src/features/jobs/components/jobs-header.tsx:146
 #: src/features/jobs/components/stepper.tsx:38
-#: src/features/memory/components/note-menu.tsx:78
-#: src/features/memory/components/note-menu.tsx:80
+#: src/features/memory/components/note-menu.tsx:85
+#: src/features/memory/components/note-menu.tsx:87
 #: src/features/schedules/components/schedules-header.tsx:68
 #: src/features/schedules/components/schedules-header.tsx:70
 #: src/features/settings/value-text.ts:162
@@ -14078,8 +14098,8 @@ msgstr "Verlege diese Arbeit in einen eigenen Worktree: [Arbeit beschreiben]\n"
 "4. Wenn sein Ergebnis da ist, lies die Änderungen in seinem Worktree und sag mir, was er getan und geprüft hat und was noch offen ist. Führe selbst nichts zusammen."
 
 #: src/features/jobs/components/job-menu.tsx:128
-#: src/features/memory/components/note-menu.tsx:51
-#: src/features/memory/components/note-menu.tsx:89
+#: src/features/memory/components/note-menu.tsx:55
+#: src/features/memory/components/note-menu.tsx:97
 #: src/features/sidebar/components/row-board-editor.tsx:413
 msgid "Move to"
 msgstr "Verschieben nach"
@@ -14101,7 +14121,7 @@ msgstr "In den Papierkorb legen"
 msgid "Move up"
 msgstr "Nach oben"
 
-#: src/features/memory/utils.ts:492
+#: src/features/memory/utils.ts:559
 msgid "Moved “{title}” to the Trash"
 msgstr "„{title}“ in den Papierkorb gelegt"
 
@@ -14190,11 +14210,11 @@ msgstr "Name, zum Beispiel context7"
 msgid "Named after the thread: “{title}”"
 msgstr "Nach dem Thread benannt: „{title}“"
 
-#: src/features/memory/utils.ts:305
+#: src/features/memory/utils.ts:366
 msgid "Named in this note"
 msgstr "In dieser Notiz genannt"
 
-#: src/features/memory/utils.ts:305
+#: src/features/memory/utils.ts:366
 msgid "Names this note"
 msgstr "Nennt diese Notiz"
 
@@ -14284,7 +14304,7 @@ msgstr "Neutral"
 msgid "Never"
 msgstr "Nie"
 
-#: src/features/remote/utils.ts:1394
+#: src/features/remote/utils.ts:1401
 msgid "never connected"
 msgstr "nie verbunden"
 
@@ -14409,13 +14429,13 @@ msgid "New mail in your inbox"
 msgstr "Neue Mails in deinem Postfach"
 
 #: src/features/memory/components/memory-header.tsx:71
-#: src/features/memory/components/note-editor.tsx:138
+#: src/features/memory/components/note-editor.tsx:144
 #: src/routes/memory.tsx:173
 msgid "New note"
 msgstr "Neue Notiz"
 
-#: src/features/memory/components/memory-sidebar.tsx:101
 #: src/features/memory/components/memory-sidebar.tsx:104
+#: src/features/memory/components/memory-sidebar.tsx:107
 msgid "New note in {name}"
 msgstr "Neue Notiz in {name}"
 
@@ -14953,15 +14973,15 @@ msgstr "Keine Notiz passt zu den Filtern."
 msgid "No note shares a tag or a subject with this one."
 msgstr "Keine Notiz teilt ein Tag oder Thema mit dieser."
 
-#: src/features/memory/utils.ts:518
+#: src/features/memory/utils.ts:585
 msgid "No notes for {name} yet"
 msgstr "Noch keine Notizen für {name}"
 
-#: src/features/memory/components/memory-sidebar.tsx:41
+#: src/features/memory/components/memory-sidebar.tsx:43
 msgid "No notes match."
 msgstr "Keine passenden Notizen."
 
-#: src/features/memory/components/memory-sidebar.tsx:118
+#: src/features/memory/components/memory-sidebar.tsx:122
 msgid "No notes yet"
 msgstr "Noch keine Notizen"
 
@@ -15135,6 +15155,10 @@ msgstr "Keine Skills passen."
 #: src/features/agent-hub/components/skills-section.tsx:207
 msgid "No skills yet. Install one from a link, or make a new one."
 msgstr "Noch keine Skills. Installiere einen von einem Link oder erstelle einen neuen."
+
+#: src/features/memory/components/memory-sidebar.tsx:153
+msgid "No soul yet"
+msgstr "Noch kein Soul"
 
 #: src/features/threads/utils.ts:1837
 msgid "No speech was heard."
@@ -15542,7 +15566,7 @@ msgstr "Notiz"
 msgid "Note graph"
 msgstr "Notizgraph"
 
-#: src/features/memory/components/note-editor.tsx:204
+#: src/features/memory/components/note-editor.tsx:219
 msgid "Note text"
 msgstr "Notiztext"
 
@@ -15959,7 +15983,7 @@ msgstr "Ein Job pro Eintrag"
 msgid "One line"
 msgstr "Eine Zeile"
 
-#: src/features/memory/components/note-editor.tsx:194
+#: src/features/memory/components/note-editor.tsx:208
 msgid "One line agents read to decide whether to open the note"
 msgstr "Eine Zeile, an der Agenten erkennen, ob sie die Notiz öffnen sollen"
 
@@ -16108,6 +16132,7 @@ msgstr "„{title}“ kannst nur du mergen, Welle {wave} wartet also auf dich."
 #: src/features/jobs/utils.ts:331
 #: src/features/jobs/utils.ts:365
 #: src/features/jobs/utils.ts:784
+#: src/features/memory/components/project-memory-group.tsx:140
 #: src/features/orchestration/components/sub-thread-dock.tsx:182
 #: src/features/orchestration/components/thread-handoff-card.tsx:49
 #: src/features/orchestration/components/thread-question-card.tsx:24
@@ -16574,7 +16599,7 @@ msgstr "Anderer Computer"
 msgid "Other computers this Mac runs threads and terminals on."
 msgstr "Andere Computer, auf denen dieser Mac Threads und Terminals ausführt."
 
-#: src/features/memory/utils.ts:290
+#: src/features/memory/utils.ts:351
 msgid "Other files"
 msgstr "Andere Dateien"
 
@@ -16699,15 +16724,15 @@ msgstr "Gekoppelt mit {0}"
 msgid "Pairing code"
 msgstr "Kopplungscode"
 
-#: src/features/remote/utils.ts:1359
+#: src/features/remote/utils.ts:1366
 msgid "Pairing code copied"
 msgstr "Kopplungscode kopiert"
 
-#: src/features/remote/utils.ts:1345
+#: src/features/remote/utils.ts:1352
 msgid "Pairing key reset"
 msgstr "Kopplungsschlüssel zurückgesetzt"
 
-#: src/features/remote/utils.ts:1353
+#: src/features/remote/utils.ts:1360
 msgid "Pairing link copied"
 msgstr "Kopplungslink kopiert"
 
@@ -17171,7 +17196,7 @@ msgid "Port {port}"
 msgstr "Port {port}"
 
 #. placeholder {0}: server.port
-#: src/features/remote/utils.ts:1379
+#: src/features/remote/utils.ts:1386
 msgid "Port in use: another app already listens on {0}. Pick another port."
 msgstr "Port belegt: Eine andere App lauscht bereits auf {0}. Wähle einen anderen Port."
 
@@ -17329,7 +17354,7 @@ msgstr "Projekt für diese Sitzung"
 msgid "Project name"
 msgstr "Projektname"
 
-#: src/features/memory/components/project-memory-group.tsx:48
+#: src/features/memory/components/project-memory-group.tsx:54
 msgid "Project notes"
 msgstr "Projektnotizen"
 
@@ -17413,8 +17438,8 @@ msgstr "Prompts, die zeitgesteuert laufen"
 msgid "Prompts to start from. Fill in the part in brackets before you send one."
 msgstr "Prompts für den Anfang. Fülle den Teil in Klammern aus, bevor du einen sendest."
 
-#: src/features/memory/components/note-view.tsx:148
-#: src/features/memory/components/note-view.tsx:150
+#: src/features/memory/components/note-view.tsx:153
+#: src/features/memory/components/note-view.tsx:155
 msgid "Properties"
 msgstr "Eigenschaften"
 
@@ -17945,10 +17970,10 @@ msgstr "Rebasen und mergen"
 msgid "Recent activity"
 msgstr "Letzte Aktivität"
 
-#: src/features/memory/components/recent-changes.tsx:31
 #: src/features/memory/components/recent-changes.tsx:33
-#: src/features/memory/components/recent-changes.tsx:44
-#: src/features/memory/components/recent-changes.tsx:52
+#: src/features/memory/components/recent-changes.tsx:35
+#: src/features/memory/components/recent-changes.tsx:46
+#: src/features/memory/components/recent-changes.tsx:54
 msgid "Recent changes"
 msgstr "Letzte Änderungen"
 
@@ -18331,11 +18356,11 @@ msgstr "{name} entfernt"
 msgid "Removed {name}, but it still trusts this computer"
 msgstr "{name} entfernt, vertraut diesem Computer aber noch"
 
-#: src/features/memory/utils.ts:346
+#: src/features/memory/utils.ts:407
 msgid "Removed {when}"
 msgstr "Entfernt {when}"
 
-#: src/features/memory/utils.ts:111
+#: src/features/memory/utils.ts:127
 msgid "Removed from memory: {label}"
 msgstr "Aus dem Gedächtnis entfernt: {label}"
 
@@ -18757,8 +18782,8 @@ msgstr "Anzeigen"
 #: src/features/files/components/file-tree.tsx:316
 #: src/features/files/components/file-tree.tsx:355
 #: src/features/files/utils.ts:431
-#: src/features/memory/components/note-menu.tsx:63
-#: src/features/memory/components/note-menu.tsx:101
+#: src/features/memory/components/note-menu.tsx:68
+#: src/features/memory/components/note-menu.tsx:110
 #: src/features/menu-bar/constants.ts:65
 #: src/features/settings/components/project-page.tsx:284
 #: src/features/sidebar/components/branch-row.tsx:210
@@ -19366,7 +19391,7 @@ msgstr "Gespeichert"
 msgid "Saved {name}"
 msgstr "{name} gespeichert"
 
-#: src/features/memory/utils.ts:342
+#: src/features/memory/utils.ts:403
 msgid "Saved {when}"
 msgstr "Gespeichert {when}"
 
@@ -19386,7 +19411,7 @@ msgstr "Gespeicherte Prompts"
 msgid "Saved prompts were removed"
 msgstr "Gespeicherte Prompts wurden entfernt"
 
-#: src/features/memory/utils.ts:107
+#: src/features/memory/utils.ts:123
 msgid "Saved to memory: {label}"
 msgstr "Im Gedächtnis gespeichert: {label}"
 
@@ -19418,7 +19443,7 @@ msgstr "scalafmt und Metals, mit Coursier installiert."
 msgid "Scales text and spacing across the app."
 msgstr "Skaliert Text und Abstände in der ganzen App."
 
-#: src/features/remote/utils.ts:1326
+#: src/features/remote/utils.ts:1333
 msgid "Scan the code again on the phone."
 msgstr "Scanne den Code erneut am Telefon."
 
@@ -20265,7 +20290,7 @@ msgstr "Diffs nebeneinander oder inline anzeigen. Der Schalter in der Diff-Leist
 msgid "Show every thread"
 msgstr "Alle Threads zeigen"
 
-#: src/features/memory/components/recent-changes.tsx:67
+#: src/features/memory/components/recent-changes.tsx:69
 msgid "Show fewer"
 msgstr "Weniger anzeigen"
 
@@ -20304,7 +20329,7 @@ msgstr "In der Auswahl anzeigen"
 msgid "Show its job"
 msgstr "Job anzeigen"
 
-#: src/features/memory/components/project-memory-group.tsx:53
+#: src/features/memory/components/project-memory-group.tsx:59
 msgid "Show its memory"
 msgstr "Gedächtnis anzeigen"
 
@@ -20816,8 +20841,14 @@ msgstr "Sortiert Upgrades nach Risiko und lässt einen Worker eine Gruppe nach d
 #: src/features/bots/components/create-bot-dialog.tsx:221
 #: src/features/bots/components/export-bot-dialog.tsx:125
 #: src/features/bots/components/review-bot-dialog.tsx:69
+#: src/features/memory/components/memory-sidebar.tsx:192
+#: src/features/memory/components/project-memory-group.tsx:99
 msgid "Soul"
 msgstr "Soul"
+
+#: src/features/memory/components/recent-changes.tsx:100
+msgid "Soul of {projectName}: {text}"
+msgstr "Soul von {projectName}: {text}"
 
 #: src/features/bots/components/bot-soul.tsx:213
 #: src/features/bots/constants.ts:21
@@ -22694,7 +22725,7 @@ msgstr "Die Telefon-Taste am rechten Ende der Panel-Schalter. Die Befehlspalette
 msgid "The phone remote. It talks to this Mac directly over your network or Tailscale."
 msgstr "Die Handy-Fernbedienung. Sie spricht direkt über dein Netzwerk oder Tailscale mit diesem Mac."
 
-#: src/features/remote/utils.ts:1326
+#: src/features/remote/utils.ts:1333
 msgid "The phone stopped waiting"
 msgstr "Das Telefon wartet nicht mehr"
 
@@ -23075,7 +23106,7 @@ msgstr "Dann laufende Threads, dann der Rest"
 msgid "There are {MAX_SCHEDULES} automations, which is the limit. Delete one to make another."
 msgstr "Es gibt {MAX_SCHEDULES} Automatisierungen, das ist die Grenze. Lösche eine, um eine neue anzulegen."
 
-#: src/features/memory/utils.ts:427
+#: src/features/memory/utils.ts:488
 msgid "There is no note at {path}"
 msgstr "Unter {path} gibt es keine Notiz"
 
@@ -23429,7 +23460,7 @@ msgstr "Threads"
 msgid "Threads and projects"
 msgstr "Threads und Projekte"
 
-#: src/features/memory/components/project-memory-group.tsx:34
+#: src/features/memory/components/project-memory-group.tsx:39
 msgid "Threads here get the memory labels and tools, and the curator may save notes about this project."
 msgstr "Threads hier erhalten die Gedächtnis-Labels und -Werkzeuge, und der Kurator darf Notizen zu diesem Projekt speichern."
 
@@ -23561,7 +23592,7 @@ msgstr "Zeiten gelten in {zone}."
 #: src/features/bots/components/board-row.tsx:368
 #: src/features/jobs/components/breakdown-dialog.tsx:307
 #: src/features/jobs/components/job-editor.tsx:132
-#: src/features/memory/components/note-editor.tsx:175
+#: src/features/memory/components/note-editor.tsx:189
 #: src/features/schedules/constants.ts:56
 #: src/features/sidebar/constants.ts:46
 msgid "Title"
@@ -24012,11 +24043,12 @@ msgstr "Unterstrich"
 #: src/features/jobs/landing.ts:411
 #: src/features/jobs/landing.ts:656
 #: src/features/jobs/utils.ts:59
-#: src/features/memory/components/memory-chat-line.tsx:40
-#: src/features/memory/components/recent-changes.tsx:143
-#: src/features/memory/utils.ts:400
-#: src/features/memory/utils.ts:443
-#: src/features/memory/utils.ts:494
+#: src/features/memory/components/memory-chat-line.tsx:47
+#: src/features/memory/components/recent-changes.tsx:152
+#: src/features/memory/utils.ts:185
+#: src/features/memory/utils.ts:461
+#: src/features/memory/utils.ts:504
+#: src/features/memory/utils.ts:561
 #: src/features/menu-bar/constants.ts:20
 #: src/features/review-notes/utils.ts:87
 #: src/features/scripts/utils.ts:55
@@ -24033,7 +24065,7 @@ msgstr "Rückgängig"
 msgid "Undo again"
 msgstr "Erneut zurücknehmen"
 
-#: src/features/memory/components/memory-chat-line.tsx:30
+#: src/features/memory/components/memory-chat-line.tsx:37
 msgid "Undone"
 msgstr "Rückgängig gemacht"
 
@@ -24204,13 +24236,22 @@ msgstr "aktualisiert {age}"
 msgid "updated {age} · every minute"
 msgstr "aktualisiert {age} · jede Minute"
 
-#: src/features/memory/utils.ts:344
+#: src/features/memory/components/project-memory-group.tsx:119
+#: src/features/memory/utils.ts:405
 msgid "Updated {when}"
 msgstr "Aktualisiert {when}"
 
-#: src/features/memory/utils.ts:109
+#: src/features/memory/components/project-memory-group.tsx:106
+msgid "Updated {when} by <0>{title}</0>"
+msgstr "Aktualisiert {when} von <0>{title}</0>"
+
+#: src/features/memory/utils.ts:125
 msgid "Updated memory: {label}"
 msgstr "Gedächtnis aktualisiert: {label}"
+
+#: src/features/memory/utils.ts:119
+msgid "Updated the soul of {name}: {label}"
+msgstr "Soul von {name} aktualisiert: {label}"
 
 #: src/features/threads/tool-runs.ts:247
 msgid "updated the to-do list"
@@ -24355,7 +24396,7 @@ msgstr "GPU nutzen"
 msgid "Use lowercase letters, digits and hyphens."
 msgstr "Verwende Kleinbuchstaben, Ziffern und Bindestriche."
 
-#: src/features/memory/components/project-memory-group.tsx:31
+#: src/features/memory/components/project-memory-group.tsx:36
 msgid "Use memory in this project"
 msgstr "Gedächtnis in diesem Projekt verwenden"
 
@@ -24879,7 +24920,7 @@ msgstr "Was der Prüfbefehl ausgegeben hat"
 msgid "What the check or the review finds goes back to the agent, at most twice each. Then the job needs you."
 msgstr "Was Prüfung oder Review finden, geht zurück an den Agenten, jeweils höchstens zweimal. Danach braucht der Job dich."
 
-#: src/features/memory/components/project-memory-group.tsx:49
+#: src/features/memory/components/project-memory-group.tsx:55
 msgid "What the memory vault keeps about this project."
 msgstr "Was der Gedächtnis-Vault über dieses Projekt enthält."
 
@@ -24887,7 +24928,7 @@ msgstr "Was der Gedächtnis-Vault über dieses Projekt enthält."
 msgid "What the merge dialog starts on. When the repository does not allow it, the dialog starts on one it allows."
 msgstr "Womit der Merge-Dialog startet. Erlaubt das Repository es nicht, startet er mit einer erlaubten Methode."
 
-#: src/features/memory/components/note-editor.tsx:181
+#: src/features/memory/components/note-editor.tsx:195
 msgid "What the note is about"
 msgstr "Worum es in der Notiz geht"
 
@@ -24910,6 +24951,10 @@ msgstr "Was dieser Computer Mood Code und den Werkzeugen, die es startet, erlaub
 #: src/features/settings/constants.ts:651
 msgid "What this computer lets Mood Code use, and where to grant the rest."
 msgstr "Was dieser Computer Mood Code nutzen lässt und wo du den Rest erlaubst."
+
+#: src/features/memory/components/project-memory-group.tsx:124
+msgid "What this project is, for somebody who does not have it open. It is written on its own after the first finished thread, and agents keep it up to date."
+msgstr "Was dieses Projekt ist, für alle, die es nicht offen haben. Er entsteht von selbst nach dem ersten fertigen Thread, und Agents halten ihn aktuell."
 
 #: src/features/settings/constants.ts:1179
 msgid "What thread rows show, how the list is grouped and which pages are in it."
@@ -25530,6 +25575,15 @@ msgstr "Schreib auf, was gebaut werden soll, Job für Job, oder füge eine ganze
 msgid "Write each variable as NAME=value. This line is not: {0}"
 msgstr "Schreibe jede Variable als NAME=Wert. Diese Zeile ist es nicht: {0}"
 
+#: src/features/memory/components/memory-sidebar.tsx:160
+#: src/features/memory/components/project-memory-group.tsx:136
+msgid "Write it"
+msgstr "Schreiben"
+
+#: src/features/memory/components/project-memory-group.tsx:136
+msgid "Write it again"
+msgstr "Neu schreiben"
+
 #: src/features/bots/components/bot-access.tsx:102
 msgid "Write it as owner/name, or paste its GitHub link."
 msgstr "Schreib es als owner/name oder füge den GitHub-Link ein."
@@ -25587,7 +25641,15 @@ msgstr "Schreibt die wöchentliche Übergabe: was passiert ist, was offen ist, w
 msgid "Writing message…"
 msgstr "Nachricht wird geschrieben…"
 
-#: src/features/memory/components/note-view.tsx:143
+#: src/features/memory/components/memory-sidebar.tsx:150
+msgid "Writing the soul…"
+msgstr "Soul wird geschrieben…"
+
+#: src/features/memory/components/project-memory-group.tsx:136
+msgid "Writing…"
+msgstr "Wird geschrieben…"
+
+#: src/features/memory/components/note-view.tsx:148
 msgid "Written by you"
 msgstr "Von dir geschrieben"
 
@@ -25598,6 +25660,14 @@ msgstr "Aus deinen Änderungen erstellt. Bearbeite sie vor dem Committen."
 #: src/features/agent-hub/components/add-server-dialog.tsx:62
 msgid "Written to each chosen agent’s config in its own format, after you review it."
 msgstr "Wird nach deiner Prüfung in die Konfiguration jedes gewählten Agenten geschrieben, in deren eigenem Format."
+
+#: src/features/memory/utils.ts:184
+msgid "Wrote the soul of {name} again"
+msgstr "Soul von {name} neu geschrieben"
+
+#: src/features/memory/utils.ts:119
+msgid "Wrote the soul of {name}: {label}"
+msgstr "Soul von {name} geschrieben: {label}"
 
 #: src/features/simulators/constants.ts:35
 msgid "Xcode is not installed."

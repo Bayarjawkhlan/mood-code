@@ -8,6 +8,8 @@ import type { MemoryRecentChange } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { ChevronRightIcon, FilePenIcon, FilePlusIcon, FileXIcon } from 'lucide-react'
 import { RECENT_SHOWN } from '../constants'
+import { useMemory } from '../store'
+import { soulFolder } from '../tree'
 import { changeSummary, openMemoryLink, undoRecentChange } from '../utils'
 
 const KIND_ICONS = { added: FilePlusIcon, updated: FilePenIcon, removed: FileXIcon } as const
@@ -77,6 +79,9 @@ export const RecentChanges = ({ changes, now, layout = 'inline' }: RecentChanges
 type RecentChangeRowProps = { change: MemoryRecentChange; now: number; layout: 'inline' | 'column' }
 
 const RecentChangeRow = ({ change, now, layout }: RecentChangeRowProps) => {
+  const { t } = useLingui()
+  const folder = soulFolder(change.path)
+  const projectName = useMemory((state) => (folder === null ? null : (state.vault?.projects[folder]?.name ?? folder)))
   const thread = useWorkspace((state) =>
     change.threadId === null ? undefined : state.threads.find((candidate) => candidate.id === change.threadId)
   )
@@ -91,7 +96,8 @@ const RecentChangeRow = ({ change, now, layout }: RecentChangeRowProps) => {
   }
 
   const Icon = KIND_ICONS[change.kind]
-  const { label } = change
+  const { label: text } = change
+  const label = projectName === null ? text : t`Soul of ${projectName}: ${text}`
   const summary = changeSummary(change.kind, timeAgo(change.at, now))
   return (
     <li
@@ -103,14 +109,17 @@ const RecentChangeRow = ({ change, now, layout }: RecentChangeRowProps) => {
       <Icon className='mt-0.5 size-3.5 shrink-0 text-muted-foreground' />
       <div className='flex min-w-0 flex-1 flex-col'>
         {change.kind === 'removed' ? (
-          <span className='truncate text-[13px] text-muted-foreground line-through' title={change.path}>
+          <span
+            className='truncate text-[13px] text-muted-foreground line-through'
+            title={projectName === null ? change.path : label}
+          >
             {label}
           </span>
         ) : (
           <button
             type='button'
             onClick={() => openMemoryLink(change.path)}
-            title={change.path}
+            title={projectName === null ? change.path : label}
             className='truncate text-left text-[13px] hover:underline'
           >
             {label}

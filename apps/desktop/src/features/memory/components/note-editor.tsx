@@ -12,6 +12,7 @@ import type { MemoryNote, MemoryNoteInput } from '@/lib/ipc'
 import { noteLinkCompletion } from '../completion'
 import { registerEditor } from '../open-editor'
 import { useMemory } from '../store'
+import { soulFolder } from '../tree'
 import type { FolderId, FolderOption } from '../types'
 import { useNoteName } from '../use-note-name'
 import { createMemoryNote, saveMemoryNote } from '../utils'
@@ -58,7 +59,7 @@ export const NoteEditor = ({ note, folder, folders }: NoteEditorProps) => {
     () => () => {
       const pending = pendingRef.current
       if (isClosingRef.current || !pending?.isDirty || pending.note === null) return
-      void saveMemoryNote(pending.note.path, pending.input)
+      void saveMemoryNote(pending.note.path, pending.input, pending.saved.body)
     },
     []
   )
@@ -88,7 +89,11 @@ export const NoteEditor = ({ note, folder, folders }: NoteEditorProps) => {
     if (note === null && !option) return null
     setIsSaving(true)
     savingRef.current = input.body
-    const path = note ? await saveMemoryNote(note.path, input) : option ? await createMemoryNote(option, input) : null
+    const path = note
+      ? await saveMemoryNote(note.path, input, saved.body)
+      : option
+        ? await createMemoryNote(option, input)
+        : null
     setIsSaving(false)
     const body = savingRef.current ?? input.body
     savingRef.current = null
@@ -131,11 +136,12 @@ export const NoteEditor = ({ note, folder, folders }: NoteEditorProps) => {
   }
 
   const change = (patch: Partial<MemoryNoteInput>) => setInput((current) => ({ ...current, ...patch }))
+  const isSoul = note !== null && soulFolder(note.path) !== null
   return (
     <div className='flex h-full min-h-0 flex-col' onKeyDown={handleKeyDown}>
       <header className='flex min-h-14 shrink-0 items-center gap-2 border-b border-line px-6'>
         <h2 className='flex-1 truncate text-[13px] font-medium'>
-          {note ? <Trans>Edit note</Trans> : <Trans>New note</Trans>}
+          {isSoul ? <Trans>Edit soul</Trans> : note ? <Trans>Edit note</Trans> : <Trans>New note</Trans>}
         </h2>
         <Button variant='ghost' size='sm' onClick={handleCancel}>
           <Trans>Cancel</Trans>
@@ -148,56 +154,65 @@ export const NoteEditor = ({ note, folder, folders }: NoteEditorProps) => {
           <Trans>Done</Trans>
         </Button>
       </header>
-      <div className='flex shrink-0 flex-col gap-3 border-b border-line px-6 py-3'>
-        {note === null ? (
+      {isSoul ? (
+        <p className='shrink-0 border-b border-line px-6 py-3 text-xs text-pretty text-muted-foreground'>
+          <Trans>
+            Each heading is a part. Agents update the parts when the core of the project changes, and never touch what
+            you write under “From you”.
+          </Trans>
+        </p>
+      ) : (
+        <div className='flex shrink-0 flex-col gap-3 border-b border-line px-6 py-3'>
+          {note === null ? (
+            <label className='flex items-center gap-3 text-xs text-muted-foreground'>
+              <span className='w-12 shrink-0'>
+                <Trans>Folder</Trans>
+              </span>
+              <Select value={folderId} onValueChange={setFolderId}>
+                <SelectTrigger size='sm' className='w-64 text-[13px]'>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent position='popper' className='max-h-80'>
+                  <SelectGroup>
+                    {folders.map((option) => (
+                      <SelectItem key={option.id} value={option.id} className='text-[13px]'>
+                        {option.name}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                </SelectContent>
+              </Select>
+            </label>
+          ) : null}
           <label className='flex items-center gap-3 text-xs text-muted-foreground'>
             <span className='w-12 shrink-0'>
-              <Trans>Folder</Trans>
+              <Trans>Title</Trans>
             </span>
-            <Select value={folderId} onValueChange={setFolderId}>
-              <SelectTrigger size='sm' className='w-64 text-[13px]'>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position='popper' className='max-h-80'>
-                <SelectGroup>
-                  {folders.map((option) => (
-                    <SelectItem key={option.id} value={option.id} className='text-[13px]'>
-                      {option.name}
-                    </SelectItem>
-                  ))}
-                </SelectGroup>
-              </SelectContent>
-            </Select>
+            <Input
+              autoFocus={note === null}
+              value={input.title}
+              onChange={(event) => change({ title: event.target.value })}
+              placeholder={t`What the note is about`}
+              spellCheck={false}
+              autoComplete='off'
+              className='h-7 md:text-[13px]'
+            />
           </label>
-        ) : null}
-        <label className='flex items-center gap-3 text-xs text-muted-foreground'>
-          <span className='w-12 shrink-0'>
-            <Trans>Title</Trans>
-          </span>
-          <Input
-            autoFocus={note === null}
-            value={input.title}
-            onChange={(event) => change({ title: event.target.value })}
-            placeholder={t`What the note is about`}
-            spellCheck={false}
-            autoComplete='off'
-            className='h-7 md:text-[13px]'
-          />
-        </label>
-        <label className='flex items-center gap-3 text-xs text-muted-foreground'>
-          <span className='w-12 shrink-0'>
-            <Trans>Label</Trans>
-          </span>
-          <Input
-            value={input.label}
-            onChange={(event) => change({ label: event.target.value })}
-            placeholder={t`One line agents read to decide whether to open the note`}
-            spellCheck={false}
-            autoComplete='off'
-            className='h-7 md:text-[13px]'
-          />
-        </label>
-      </div>
+          <label className='flex items-center gap-3 text-xs text-muted-foreground'>
+            <span className='w-12 shrink-0'>
+              <Trans>Label</Trans>
+            </span>
+            <Input
+              value={input.label}
+              onChange={(event) => change({ label: event.target.value })}
+              placeholder={t`One line agents read to decide whether to open the note`}
+              spellCheck={false}
+              autoComplete='off'
+              className='h-7 md:text-[13px]'
+            />
+          </label>
+        </div>
+      )}
       <BodyEditor
         ref={bodyRef}
         initial={saved.body}

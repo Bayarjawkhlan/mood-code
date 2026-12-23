@@ -1,0 +1,121 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import '@/lib/test-page'
+import { useProviders } from '@/features/models/store'
+import { useWorkspace } from '@/features/workspace/store'
+import type { Project, Thread } from '@/features/workspace/types'
+import { CURATOR_IDLE_MS, CURATOR_POLL_MS } from './constants'
+import { hydrateMemory, memorySnapshot, useMemory } from './store'
+import { watchMemory, writeSoul } from './utils'
+
+const calls = vi.hoisted(() => ({ curate: vi.fn(), draft: vi.fn() }))
+
+vi.mock('@/lib/ipc', () => ({
+  ipc: {
+    memoryConfigure: () => Promise.resolve(),
+    memoryCurate: calls.curate,
+    memoryDraftSoul: calls.draft
+  }
+}))
+
+const NOW = 1_800_000_000_000
+
+const project = (patch: Partial<Project> = {}) =>
+  ({ id: 'p1', name: 'Teka', path: '/p/teka', ...patch }) as unknown as Project
+
+const thread = (patch: Partial<Thread> = {}) =>
+  ({
+    id: 't1',
+    projectId: 'p1',
+    items: [{ id: 'i1', kind: 'user', text: 'Build it' }],
+    queue: [],
+    turnStartedAt: null,
+    lastTurnEndedAt: NOW,
+    settledAt: null,
+    choice: null,
+    ...patch
+  }) as unknown as Thread
+
+const added = {
+  kind: 'added',
+  label: 'A shop.',
+  path: 'teka/SOUL',
+  undo: { path: 'teka/SOUL', previous: null, index: 'teka/index.md', lineBefore: null, lineAfter: null }
+}
+
+describe('the first soul of a project', () => {
+  let stop = () => {}
+
+  const run = async (threads: Array<Thread>, projects = [project()]) => {
+    useWorkspace.setState({ projects, threads })
+    stop = watchMemory()
+    await vi.advanceTimersByTimeAsync(CURATOR_IDLE_MS + CURATOR_POLL_MS * 5)
+  }
+
+  beforeEach(() => {
+    vi.useFakeTimers({ now: NOW })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    useMemory.setState(useMemory.getInitialState())
+    useProviders.setState({ defaultInstance: () => ({ id: 'claude', kind: 'claude', configDir: null }) as never })
+    calls.curate.mockReset().mockResolvedValue([])
+    calls.draft.mockReset().mockResolvedValue(added)
+  })
+
+  afterEach(() => {
+    stop()
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('is asked for once, after the first finished thread, and shows in that thread', async () => {
+    await run([thread(), thread({ id: 't2', lastTurnEndedAt: NOW + 1 })])
+    expect(calls.draft).toHaveBeenCalledTimes(1)
+    expect(calls.draft.mock.calls[0]?.[0]).toMatchObject({ threadId: 't1', isFirst: true, project: { name: 'Teka' } })
+    expect(useWorkspace.getState().threads[0]?.items.at(-1)).toMatchObject({ kind: 'memory', change: added })
+    expect(calls.curate).toHaveBeenCalledTimes(2)
+  })
+
+  it('does not come back for a project that had one, also after a restart', async () => {
+    useMemory.getState().markSoulDrafted(project().id)
+    const saved = memorySnapshot()
+    useMemory.setState(useMemory.getInitialState())
+    hydrateMemory(saved, [])
+    await run([thread()])
+    expect(calls.curate).toHaveBeenCalledTimes(1)
+    expect(calls.draft).not.toHaveBeenCalled()
+  })
+
+  it('is tried again with the next thread when it failed', async () => {
+    calls.draft.mockRejectedValueOnce(new Error('no'))
+    await run([thread(), thread({ id: 't2', lastTurnEndedAt: NOW + 1 })])
+    expect(calls.draft).toHaveBeenCalledTimes(2)
+    expect(useMemory.getState().draftingSouls).toEqual([])
+  })
+
+  it('waits while a thread still works', async () => {
+    await run([thread({ turnStartedAt: NOW })])
+    expect(calls.draft).not.toHaveBeenCalled()
+  })
+
+  it('leaves projects alone that are remote or have memory off, by a button too', async () => {
+    const remote = project({ environmentId: 'mac-mini' })
+    await run([thread({ environmentId: 'mac-mini' })], [remote])
+    await writeSoul(remote, true)
+    for (const [request] of calls.curate.mock.calls) expect(request).toMatchObject({ folder: null })
+    stop()
+
+    useMemory.getState().setProjectEnabled(project().id, false)
+    await run([thread({ id: 't3', lastTurnEndedAt: Date.now() })])
+    await writeSoul(project(), true)
+    stop()
+
+    useMemory.setState({ disabledProjects: [], enabled: false })
+    await run([thread({ id: 't4', lastTurnEndedAt: Date.now() })])
+    await writeSoul(project(), true)
+    expect(calls.draft).not.toHaveBeenCalled()
+  })
+
+  it('tells the curator where the thread worked', async () => {
+    await run([thread({ worktree: { path: '/w/teka-1' } as Thread['worktree'] })])
+    expect(calls.curate.mock.calls[0]?.[0]).toMatchObject({ folder: '/w/teka-1' })
+  })
+})

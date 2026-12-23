@@ -15,6 +15,8 @@ export type MemorySettings = {
   disabledProjects: Array<ProjectId>
   // When the curator last looked at each thread, so it runs once per idle period.
   checkedAt: Record<string, number>
+  // Projects whose first soul was written or already there, so one the owner undoes or deletes does not come back.
+  soulsDrafted: Array<ProjectId>
   // When the Memory page was last opened; agents' changes after it get a dot.
   pageSeenAt: number
   view: MemoryView

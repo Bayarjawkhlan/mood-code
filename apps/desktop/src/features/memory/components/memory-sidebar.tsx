@@ -2,13 +2,15 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect } from 'react'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
+import type { Project } from '@/features/workspace/types'
 import type { MemoryNote } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { ChevronRightIcon, FolderIcon, NotebookIcon, PlusIcon, UserIcon } from 'lucide-react'
 import { useMemory } from '../store'
-import { buildTree, changedPaths, folderOf } from '../tree'
+import { buildTree, changedPaths, folderOf, soulFolder, soulLines } from '../tree'
 import type { FolderNode, FolderOption, VaultView } from '../types'
-import { folderName } from '../utils'
+import { useSoulState } from '../use-soul-state'
+import { folderName, writeSoul } from '../utils'
 import { NoteContextMenu } from './note-menu'
 import { RecentChanges } from './recent-changes'
 
@@ -73,6 +75,7 @@ const FolderRow = ({ folder, vault, folders, changed }: FolderRowProps) => {
   }
 
   const isOpen = !isCollapsed || isSearching
+  const hasSoul = folder.notes.some((note) => soulFolder(note.path) !== null)
   const name = folderName(folder.id, vault)
   const isOrphan = folder.id !== 'me' && folder.id !== 'notes' && folder.project === null
   return (
@@ -112,6 +115,7 @@ const FolderRow = ({ folder, vault, folders, changed }: FolderRowProps) => {
           </button>
         </IconTooltip>
       </div>
+      {isOpen && folder.project && !hasSoul && !isSearching ? <NoSoulRow project={folder.project} /> : null}
       {isOpen ? (
         folder.notes.length === 0 ? (
           <p className='py-1 pl-7 text-xs text-muted-foreground'>
@@ -135,6 +139,32 @@ const FolderMark = ({ folder }: { folder: FolderNode }) => {
   return <Icon className='size-4 shrink-0 text-muted-foreground' />
 }
 
+const NoSoulRow = ({ project }: { project: Project }) => {
+  const { isOn, isDrafting } = useSoulState(project)
+
+  if (!isOn) return null
+
+  return (
+    <p className='flex items-center gap-1 py-1 pl-7 text-xs text-muted-foreground'>
+      {isDrafting ? (
+        <Trans>Writing the soul…</Trans>
+      ) : (
+        <>
+          <Trans>No soul yet</Trans>
+          <span aria-hidden>·</span>
+          <button
+            type='button'
+            onClick={() => void writeSoul(project, true)}
+            className='rounded-sm text-foreground underline-offset-2 hover:underline'
+          >
+            <Trans>Write it</Trans>
+          </button>
+        </>
+      )}
+    </p>
+  )
+}
+
 type NoteRowProps = { note: MemoryNote; folders: ReadonlyArray<FolderOption>; hasDot: boolean }
 
 const NoteRow = ({ note, folders, hasDot }: NoteRowProps) => {
@@ -142,6 +172,7 @@ const NoteRow = ({ note, folders, hasDot }: NoteRowProps) => {
   const isSelected = useMemory((state) => state.selectedPath === note.path)
   const selectNote = useMemory((state) => state.selectNote)
 
+  const isSoul = soulFolder(note.path) !== null
   return (
     <li>
       <NoteContextMenu note={note} folders={folders}>
@@ -156,6 +187,11 @@ const NoteRow = ({ note, folders, hasDot }: NoteRowProps) => {
         >
           <span className='flex w-full min-w-0 items-center gap-1.5'>
             <span className='truncate text-[13px]'>{note.title}</span>
+            {isSoul ? (
+              <span className='shrink-0 font-mono text-[11px] text-muted-foreground'>
+                <Trans>Soul</Trans>
+              </span>
+            ) : null}
             {hasDot ? (
               <span
                 role='img'
@@ -164,7 +200,9 @@ const NoteRow = ({ note, folders, hasDot }: NoteRowProps) => {
               />
             ) : null}
           </span>
-          <span className='w-full truncate font-mono text-[11px] text-muted-foreground'>{note.label}</span>
+          <span className='w-full truncate font-mono text-[11px] text-muted-foreground'>
+            {(isSoul ? soulLines(note.body)[0] : undefined) ?? note.label}
+          </span>
         </button>
       </NoteContextMenu>
     </li>

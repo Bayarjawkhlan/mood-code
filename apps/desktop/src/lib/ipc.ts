@@ -1265,7 +1265,17 @@ export type CurateRequest = {
   account: AccountRef
   model: string | null
   project: MemoryProject | null
+  // Null for a project on another computer, whose soul this one leaves alone.
+  folder: string | null
   transcript: string
+}
+export type SoulDraftRequest = {
+  threadId: string | null
+  account: AccountRef
+  model: string | null
+  project: MemoryProject
+  // The answer is null when there is a soul already.
+  isFirst: boolean
 }
 
 export type CatalogModel = {
@@ -2635,6 +2645,9 @@ export const ipc = {
   memoryUndoChange: (id: string) => invoke<MemoryUndo>('memory_undo_change', { id }),
   // Runs the curator once; resolves to the changes it made, usually none.
   memoryCurate: (request: CurateRequest) => invoke<Array<MemoryChange>>('memory_curate', { request }),
+  memoryDraftSoul: (request: SoulDraftRequest) => invoke<MemoryChange | null>('memory_draft_soul', { request }),
+  // `base` is the text the editor opened with, so parts an agent changed since are kept.
+  memorySaveSoul: (path: string, base: string, body: string) => invoke<void>('memory_save_soul', { path, base, body }),
   botsList: () => invoke<Array<Bot>>('bots_list'),
   botsCreate: (settings: BotSettings, contents: BotContents) => invoke<Bot>('bots_create', { settings, contents }),
   // A new name gives a new handle, and the bot's folder moves with it.

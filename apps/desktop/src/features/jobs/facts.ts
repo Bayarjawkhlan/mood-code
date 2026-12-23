@@ -1,0 +1,79 @@
+import type { ChatItem, Thread } from '@/features/workspace/types'
+import type { JobFacts } from './types'
+
+type Turn = {
+  sentAt: number | null
+  durationMs: number | null
+  tokens: number | null
+  costUsd: number | null
+  added: number
+  removed: number
+  paths: Set<string>
+}
+
+const turnsByItems = new WeakMap<ReadonlyArray<ChatItem>, Array<Turn>>()
+
+// The board asks on every streamed token; only the thread that got one has new items.
+const turnsOf = (items: ReadonlyArray<ChatItem>): Array<Turn> => {
+  const known = turnsByItems.get(items)
+  if (known) return known
+  const turns: Array<Turn> = []
+  for (const item of items) {
+    if (item.kind === 'user') {
+      turns.push({
+        sentAt: item.sentAt ?? null,
+        durationMs: item.turn?.durationMs ?? null,
+        tokens: item.turn?.tokens ?? null,
+        costUsd: item.turn?.costUsd ?? null,
+        added: 0,
+        removed: 0,
+        paths: new Set()
+      })
+      continue
+    }
+    const turn = turns.at(-1)
+    if (item.kind !== 'tool' || !turn) continue
+    turn.added += item.added ?? 0
+    turn.removed += item.removed ?? 0
+    for (const edit of item.edits ?? []) turn.paths.add(edit.path)
+  }
+  turnsByItems.set(items, turns)
+  return turns
+}
+
+type Span = { from: number; to: number }
+
+// Sub-threads work beside each other and beside their parent, so their time is counted once.
+export const coveredMs = (spans: ReadonlyArray<Span>) => {
+  let total = 0
+  let end = -Infinity
+  for (const { from, to } of spans.toSorted((a, b) => a.from - b.from)) {
+    if (to <= end) continue
+    total += to - Math.max(from, end)
+    end = to
+  }
+  return total
+}
+
+const addKnown = (total: number | null, value: number | null) => (value === null ? total : (total ?? 0) + value)
+
+export const jobFacts = (tree: ReadonlyArray<Thread>, since: number, now: number): JobFacts => {
+  const facts: JobFacts = { added: 0, removed: 0, files: 0, tokens: null, costUsd: null, workedMs: 0 }
+  const paths = new Set<string>()
+  const spans: Array<Span> = []
+  for (const thread of tree) {
+    for (const turn of turnsOf(thread.items)) {
+      if (turn.sentAt !== null && turn.sentAt < since) continue
+      facts.added += turn.added
+      facts.removed += turn.removed
+      facts.tokens = addKnown(facts.tokens, turn.tokens)
+      facts.costUsd = addKnown(facts.costUsd, turn.costUsd)
+      for (const path of turn.paths) paths.add(path)
+      if (turn.sentAt !== null && turn.durationMs !== null)
+        spans.push({ from: turn.sentAt, to: turn.sentAt + turn.durationMs })
+    }
+    if (thread.turnStartedAt !== null)
+      spans.push({ from: Math.max(since, thread.turnStartedAt), to: Math.max(now, thread.turnStartedAt) })
+  }
+  return { ...facts, files: paths.size, workedMs: coveredMs(spans) }
+}

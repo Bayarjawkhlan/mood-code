@@ -720,7 +720,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'worktreeWhenSettled',
         title: msg`When every thread in a worktree is settled`,
-        description: msg`Removing keeps the branch. A worktree with uncommitted changes, commits that are not pushed, ignored files that would be lost, a running thread or a pin always stays.`,
+        description: msg`Removing keeps the branch. A worktree with uncommitted changes, commits that are not pushed, ignored files that would be lost, unsaved text, a busy terminal, a running thread or a pin always stays.`,
         group: msg`Cleanup`
       },
       {

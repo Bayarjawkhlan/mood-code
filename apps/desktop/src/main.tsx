@@ -51,7 +51,8 @@ void hydrate({ readOnly: isIdeWindow }).then(async (notice) => {
   startIdeWindow()
   await restoreEditor()
   startAutoSave()
-  void reopenIdeWindows()
+  // Before the first render, whose worktree cleanup must know what those windows have open.
+  await reopenIdeWindows()
   if (!isIdeWindow) void adoptDownloads()
   activateLanguage(useSettings.getState().language)
   applyInterfaceFontSize(useSettings.getState().interfaceFontSize)

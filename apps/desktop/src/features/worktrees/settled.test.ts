@@ -8,10 +8,11 @@ import type { WorktreeCleanup } from '@/lib/ipc'
 import { removalOf } from './removal'
 import { removeSettledWorktrees, watchSettledWorktrees } from './settled'
 
-const { cleanup, toast, settings } = vi.hoisted(() => ({
+const { cleanup, toast, settings, busy } = vi.hoisted(() => ({
   cleanup: vi.fn<(root: string, path: string, rule: string) => Promise<WorktreeCleanup>>(),
   toast: Object.assign(vi.fn(), { success: vi.fn(), error: vi.fn(), dismiss: vi.fn() }),
-  settings: { worktreeWhenSettled: 'ask', worktreeSettledDays: 0 }
+  settings: { worktreeWhenSettled: 'ask', worktreeSettledDays: 0 },
+  busy: [] as Array<string>
 }))
 
 vi.mock('sonner', () => ({ toast }))
@@ -21,7 +22,12 @@ vi.mock('@/features/settings/store', () => ({
   useSettingsPage: { getState: () => ({ open: vi.fn() }) }
 }))
 vi.mock('@/features/git/utils', () => ({ startCommit: vi.fn() }))
-vi.mock('@/features/terminal/utils', () => ({ commandInput: vi.fn(), openCommandTab: vi.fn() }))
+vi.mock('@/features/terminal/utils', () => ({
+  commandInput: vi.fn(),
+  openCommandTab: vi.fn(),
+  busyFolders: () => busy,
+  onTerminalActivity: () => () => undefined
+}))
 vi.mock('@/features/shell/store', () => ({ useLayout: {} }))
 vi.mock('@/features/workspace/utils', () => ({ lastActivityAt: () => 0 }))
 

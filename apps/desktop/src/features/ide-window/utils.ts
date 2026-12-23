@@ -11,6 +11,7 @@ import { useLayout } from '@/features/shell/store'
 import { useShortcuts } from '@/features/shortcuts/store'
 import { useWorkspace } from '@/features/workspace/store'
 import type { LocationKey } from '@/features/workspace/types'
+import { expectInUse } from '@/features/worktrees/in-use'
 import { ipc } from '@/lib/ipc'
 import { ideWindowKey, isIdeWindow } from '@/lib/window'
 
@@ -41,8 +42,13 @@ export const reopenIdeWindows = async () => {
     return []
   })
   const { projects } = useWorkspace.getState()
-  for (const { key, isOpen } of sessions.map(parseSession)) {
+  for (const { key, isOpen, groups } of sessions.map(parseSession)) {
     if (isOpen && key !== null && (key.startsWith('/') || projects.some((project) => project.id === key))) {
+      const tabs = groups.flatMap((group) => group.tabs)
+      expectInUse(
+        key,
+        tabs.map((tab) => tab.path)
+      )
       openIdeWindowFor(key)
     }
   }

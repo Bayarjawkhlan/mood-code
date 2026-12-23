@@ -2,7 +2,7 @@ import { plural, t } from '@lingui/core/macro'
 import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { startCommit } from '@/features/git/utils'
-import { isHeldByJob } from '@/features/jobs/store'
+import { isHeldByJob, useJobs } from '@/features/jobs/store'
 import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { isWorktreePinned, useRail } from '@/features/sidebar/store'
@@ -13,6 +13,7 @@ import { lastActivityAt } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import type { GitBranches, IgnoredFiles, WorktreeCleanup, WorktreeCleanupRule, WorktreeEntry } from '@/lib/ipc'
 import { CLEANUP_INTERVAL_MS, DAY_MS } from './constants'
+import { isInUse, onInUseChange } from './in-use'
 import { startsInWorktree } from './migrate'
 import { worktreeSlug } from './names'
 import { holdTurnsWhile, isBeingRemoved, leftWorktree, removalOf } from './removal'
@@ -457,6 +458,8 @@ export const cleanUpWorktree = async (
   })
 }
 
+export const inUseReason = () => t`A terminal is running there, or a file has unsaved text.`
+
 export const keptReason = (result: Exclude<WorktreeCleanup, { kind: 'removed' }>) => {
   switch (result.kind) {
     case 'missing':
@@ -481,23 +484,36 @@ export const deleteWorktreeOfDeletedThread = async (thread: Thread, stopped: Pro
   const isUnused = () =>
     !isWorktreePinned(target) && !useWorkspace.getState().threads.some((other) => worksIn(other, target))
   if (!isUnused()) return
+  const tellKept = (description: string | undefined) => toast(t`The thread’s worktree was kept`, { description })
   await stopped
   try {
     // Another thread may have moved onto the worktree while this one stopped.
-    const result = await cleanUpWorktree(project.path, target, 'clean', isUnused)
+    const result = await cleanUpWorktree(project.path, target, 'clean', () => isUnused() && !isInUse(target))
+    if (result === null && isUnused() && isInUse(target)) tellKept(inUseReason())
     if (result === null || result.kind === 'removed' || result.kind === 'missing') return
-    toast(t`The thread’s worktree was kept`, { description: keptReason(result) })
+    tellKept(keptReason(result))
   } catch (error) {
     toast.error(t`Could not delete the worktree`, { description: errorText(error) })
   }
 }
 
-// A pin or a job at work keeps the worktree from every cleanup.
 export const isProtected = (target: string) =>
   isWorktreePinned(target) ||
+  isInUse(target) ||
   threadsOn(useWorkspace.getState().threads, target).some(
     (thread) => thread.pinnedAt !== null || isHeldByJob(thread.id)
   )
+
+// Tells about everything `isProtected` reads.
+export const onProtectionChange = (listener: () => void) => {
+  const stops = [
+    useRail.subscribe(listener),
+    useWorkspace.subscribe(listener),
+    useJobs.subscribe(listener),
+    onInUseChange(listener)
+  ]
+  return () => stops.forEach((stop) => stop())
+}
 
 const cleanupTargets = (threads: ReadonlyArray<Thread>) => {
   const targets = new Map<string, Project>()

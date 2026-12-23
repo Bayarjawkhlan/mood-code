@@ -1,21 +1,28 @@
 import '@/lib/page-stub'
 import { i18n } from '@lingui/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useEditor } from '@/features/editor/store'
 import { useRail } from '@/features/sidebar/store'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project, Thread } from '@/features/workspace/types'
-import type { WorktreeCleanup } from '@/lib/ipc'
+import type { InUse, WorktreeCleanup } from '@/lib/ipc'
 import { CLEANUP_INTERVAL_MS, DAY_MS } from './constants'
+import { watchInUseElsewhere } from './in-use'
 import { deleteWorktreeOfDeletedThread, restoreWorktree, watchWorktreeCleanup } from './utils'
 
-const { ipc, settings, held, onSettings } = vi.hoisted(() => ({
+const { ipc, settings, held, busy, tellInUse, onSettings } = vi.hoisted(() => ({
   ipc: {
     worktreeCleanup: vi.fn<(root: string, path: string, rule: string) => Promise<WorktreeCleanup>>(),
     worktreeCreate: vi.fn(),
     worktreeRemove: vi.fn(),
     gitBranches: vi.fn(),
     gitCheckout: vi.fn(),
-    snapshotsPrune: () => Promise.resolve()
+    snapshotsPrune: () => Promise.resolve(),
+    onInUse: (listener: (payload: InUse) => void) => {
+      tellInUse.current = listener
+      return Promise.resolve(() => undefined)
+    },
+    inUseSend: () => Promise.resolve()
   },
   settings: {
     worktreeDeleteMerged: false,
@@ -30,6 +37,8 @@ const { ipc, settings, held, onSettings } = vi.hoisted(() => ({
     keepMainUpToDate: false
   },
   held: new Set<string>(),
+  busy: [] as Array<string>,
+  tellInUse: { current: (_payload: InUse): void => undefined },
   onSettings: { current: (_state: unknown, _previous: unknown): void => undefined }
 }))
 
@@ -44,9 +53,14 @@ vi.mock('@/features/settings/store', () => ({
     }
   }
 }))
-vi.mock('@/features/jobs/store', () => ({ isHeldByJob: (id: string) => held.has(id) }))
+vi.mock('@/features/jobs/store', () => ({ isHeldByJob: (id: string) => held.has(id), useJobs: {} }))
 vi.mock('@/features/git/utils', () => ({ startCommit: vi.fn() }))
-vi.mock('@/features/terminal/utils', () => ({ commandInput: vi.fn(), openCommandTab: vi.fn() }))
+vi.mock('@/features/terminal/utils', () => ({
+  commandInput: vi.fn(),
+  openCommandTab: vi.fn(),
+  busyFolders: () => busy,
+  onTerminalActivity: () => () => undefined
+}))
 vi.mock('@/features/shell/store', () => ({ useLayout: {} }))
 vi.mock('@/features/workspace/utils', () => ({ lastActivityAt: () => 0 }))
 
@@ -90,6 +104,8 @@ beforeEach(() => {
   vi.useFakeTimers({ now: NOW })
   Object.assign(settings, { worktreeWhenSettled: 'remove', worktreeSettledDays: 14, worktreeDeleteMerged: false })
   held.clear()
+  busy.length = 0
+  useEditor.setState({ dirty: {} })
   useRail.setState({ pinnedWorktrees: [] })
   ipc.worktreeCleanup.mockResolvedValue({ kind: 'removed' })
 })
@@ -180,6 +196,41 @@ describe('cleaning up settled worktrees', () => {
       thread('archived', 'archived', { settledAt: null, archivedAt: ago(20) })
     )
     expect(await cleaned()).toEqual([])
+  })
+
+  it('keeps a worktree with a busy terminal or unsaved text, in any window', async () => {
+    settings.worktreeDeleteMerged = true
+    load(thread('a', 'x'), thread('b', 'xy'))
+    busy.push('/w/x/app')
+    expect(await cleaned()).toEqual(['/w/xy pushed'])
+    busy.length = 0
+    load(thread('a', 'x'))
+    const { groups } = useEditor.getState()
+    useEditor.getState().openFile('/w/x/a.ts')
+    useEditor.getState().setDirty('/w/x/a.ts', true)
+    expect(await cleaned()).toEqual([])
+    await deleteWorktreeOfDeletedThread(thread('gone', 'x'), undefined)
+    load()
+    await deleteWorktreeOfDeletedThread(thread('gone', 'x'), undefined)
+    expect(ipc.worktreeCleanup).not.toHaveBeenCalled()
+    useEditor.setState({ groups, dirty: {} })
+
+    load(thread('a', 'x'))
+    const stop = watchInUseElsewhere()
+    tellInUse.current({ windowKey: 'p', paths: ['/w/x/b.ts'] })
+    expect(await cleaned()).toEqual([])
+    tellInUse.current({ windowKey: 'p', paths: [] })
+    expect(await cleaned()).toEqual(['/w/x pushed'])
+    stop()
+  })
+
+  it('looks again right before the removal', async () => {
+    load(thread('a', 'x'), thread('b', 'y'))
+    ipc.worktreeCleanup.mockImplementation(() => {
+      busy.push('/w/y')
+      return Promise.resolve({ kind: 'removed' })
+    })
+    expect(await cleaned()).toEqual(['/w/x pushed'])
   })
 
   it('lets a pin keep the worktree from every rule', async () => {

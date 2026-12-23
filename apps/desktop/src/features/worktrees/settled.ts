@@ -4,9 +4,10 @@ import { useSettings, useSettingsPage } from '@/features/settings/store'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
 import { settleThread } from '@/features/workspace/utils'
+import { isInUse } from './in-use'
 import { useWorktreeDialog } from './store'
 import { isSettledTarget, settledTargets, threadsOn } from './targets'
-import { cleanUpWorktree, isProtected, keptReason, localProjectOf } from './utils'
+import { cleanUpWorktree, inUseReason, isProtected, keptReason, localProjectOf } from './utils'
 
 type Settled = ReadonlyMap<string, Thread>
 type Kept = Parameters<typeof keptReason>[0]
@@ -56,9 +57,9 @@ const removeOne = async (target: string, owner: Thread) => {
     return
   }
   const result = kept.get(target)
-  if (!result) return
+  if (!result && !isInUse(target)) return
   toast(t`Kept the worktree of ${branch}`, {
-    description: keptReason(result),
+    description: result ? keptReason(result) : inUseReason(),
     action: {
       label: t`Remove…`,
       onClick: () => useWorktreeDialog.getState().open({ kind: 'delete', threadId: owner.id })

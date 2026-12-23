@@ -1,3 +1,4 @@
+import '@/lib/page-stub'
 import { beforeEach, expect, it } from 'vitest'
 import { aJob } from './fixtures'
 import { PERSISTED_JOB_KEYS, hydrateJobs, jobsSnapshot, useJobs } from './store'

@@ -15383,7 +15383,7 @@ msgstr "Rendering"
 msgid "Reopen"
 msgstr "Reopen"
 
-#: src/features/editor/components/code-editor.tsx:122
+#: src/features/editor/components/code-editor.tsx:124
 #: src/features/editor/components/editor-status-bar.tsx:252
 msgid "Reopen as…"
 msgstr "Reopen as…"

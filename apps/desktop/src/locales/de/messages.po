@@ -15383,7 +15383,7 @@ msgstr "Darstellung"
 msgid "Reopen"
 msgstr "Wieder öffnen"
 
-#: src/features/editor/components/code-editor.tsx:122
+#: src/features/editor/components/code-editor.tsx:124
 #: src/features/editor/components/editor-status-bar.tsx:252
 msgid "Reopen as…"
 msgstr "Neu öffnen als…"
@@ -18313,7 +18313,7 @@ msgstr "Testdurchlauf"
 
 #: src/features/editor/components/disk-change-bar.tsx:107
 msgid "Text"
-msgstr ""
+msgstr "Text"
 
 #: src/features/settings/constants.ts:990
 #: src/features/settings/constants.ts:996

@@ -75,6 +75,8 @@ export const CodeEditor = ({ groupId, path }: CodeEditorProps) => {
               : [])
           ]
         })
+        // React lifts it only after this, and a text that is inert takes no focus.
+        hostRef.current?.removeAttribute('inert')
         if (useEditor.getState().focusedGroupId === groupId) view.focus()
       } catch (loadError) {
         if (cancelled) return

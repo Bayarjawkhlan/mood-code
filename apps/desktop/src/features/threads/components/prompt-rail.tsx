@@ -164,7 +164,6 @@ export const PromptRail = ({ chatId, items, scrollRef, onJump }: PromptRailProps
     }
   }
 
-  // Beside its mark, but never past the edges of the chat.
   useLayoutEffect(() => {
     const card = cardRef.current
     const chat = wrapperRef.current?.clientHeight ?? 0

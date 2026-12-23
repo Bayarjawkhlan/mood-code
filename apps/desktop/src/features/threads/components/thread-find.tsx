@@ -221,7 +221,6 @@ const FindPanel = ({
     if (scope === 'messages' && height) setPickedHeight(height)
   }, [scope, picked, entries, gutter, words, view])
 
-  // Keeps the picked row in view as it moves; the first time it goes to the middle.
   const lastPicked = useRef<string | null>(null)
   useLayoutEffect(() => {
     const list = listRef.current

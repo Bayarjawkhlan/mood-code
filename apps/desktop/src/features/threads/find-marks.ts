@@ -58,7 +58,6 @@ const findRow = (scroller: HTMLElement, rowId: string) => {
   return row.firstElementChild instanceof HTMLElement ? row.firstElementChild : null
 }
 
-// The part of a row a match is in: a tool call's output and the prompt an agent got have a place of their own.
 const isInPart = (node: Node, row: HTMLElement, part: FindPart) => {
   const holder = node.parentElement?.closest<HTMLElement>('[data-find-part]')
   return (holder && row.contains(holder) ? holder.dataset.findPart : 'text') === part
@@ -167,7 +166,6 @@ const addRoomAbove = (scroller: HTMLElement, more: number) => {
   if (lane instanceof HTMLElement) lane.style.marginTop = `${Number.parseFloat(lane.style.marginTop || '0') + more}px`
 }
 
-// What is in view stays where it is.
 export const removeRoomAbove = (scroller: HTMLElement) => {
   const lane = scroller.firstElementChild
   if (!(lane instanceof HTMLElement) || !lane.style.marginTop) return
@@ -179,12 +177,9 @@ export const removeRoomAbove = (scroller: HTMLElement) => {
 type JumpOptions = {
   scroller: HTMLElement
   target: FindTarget
-  // The part of the chat the open panel covers from the top.
   coveredTop: () => number
 }
 
-// Goes to a row, marks the found words in it and follows it while the thread around it still changes height. Returns a
-// function that ends the jump and takes its marks away.
 export const jumpToTarget = ({ scroller, target, coveredTop }: JumpOptions) => {
   let lastTop: number | null = null
   let isSettling = true

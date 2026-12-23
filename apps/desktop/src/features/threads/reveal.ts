@@ -5,9 +5,9 @@ import type { FindPart, TranscriptRow } from './types'
 // A fork has the items of the thread it came from, ids and all, so a row also has to know which chat it is in.
 export const FindChatContext = createContext<string | null>(null)
 
-export const useFindTarget = () => {
+export const useFoundItemId = (isWanted: boolean) => {
   const chatId = useContext(FindChatContext)
-  return useThreadFind((state) => (chatId === null ? undefined : state.targets[chatId]))
+  return useThreadFind((state) => (isWanted && chatId !== null ? (state.targets[chatId]?.itemId ?? null) : null))
 }
 
 export const useRevealAt = (ids: ReadonlyArray<string>, part?: FindPart) => {
@@ -19,7 +19,6 @@ export const useRevealAt = (ids: ReadonlyArray<string>, part?: FindPart) => {
   })
 }
 
-// A fold's own state that a jump sets once; after that the person can close it again.
 export const useRevealable = <T>(initial: T, revealed: T, revealAt: number | null) => {
   const [value, setValue] = useState(initial)
   const [seen, setSeen] = useState<number | null>(null)

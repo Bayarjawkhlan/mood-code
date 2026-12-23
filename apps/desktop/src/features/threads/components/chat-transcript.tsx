@@ -24,7 +24,7 @@ import { formatDuration } from '@/features/workspace/utils'
 import { formatClock, useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { ChevronRightIcon, GitForkIcon, Undo2Icon } from 'lucide-react'
-import { rowItemIds, useFindTarget, useRevealAt, useRevealable } from '../reveal'
+import { rowItemIds, useFoundItemId, useRevealAt, useRevealable } from '../reveal'
 import { snapshotRefOf } from '../snapshots'
 import { formatCost, formatTimer, ledgerTurns, lineTotals, workedSummary } from '../tool-runs'
 import type { LedgerTurn, TranscriptRow } from '../types'
@@ -70,8 +70,7 @@ export const ChatTranscript = ({
   const pullRequests = useThreadField(threadId, 'pullRequests')
   const isGithubOn = useSettings((state) => state.scmProviders.includes('github'))
   const { root } = useThreadPathScope(threadId)
-  const target = useFindTarget()
-  const foundId = toolCalls === 'all' ? null : (target?.itemId ?? null)
+  const foundId = useFoundItemId(toolCalls !== 'all')
 
   const turns = useMemo(
     () => ledgerTurns(filterTranscript(items, toolCalls, foundId), subThreads, isRunning),

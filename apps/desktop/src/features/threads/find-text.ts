@@ -71,7 +71,6 @@ const VISIBLE_LEAD = 44
 
 const graphemes = new Intl.Segmenter(undefined, { granularity: 'grapheme' })
 
-// The start of the character, emoji sequence included, that holds this place.
 const charStart = (text: string, index: number) =>
   NOT_ASCII.test(text) ? (graphemes.segment(text).containing(index)?.index ?? index) : index
 
@@ -123,13 +122,12 @@ const CODE = 0xe100
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', '#39': "'" }
 
 const PREFIX = /^\s*(#{1,6}\s+|>\s?|[-*+]\s+\[[ xX]\]\s+|[-*+]\s+|\d+[.)]\s+)/
-// Table rulers, thematic breaks, setext underlines and link definitions show nothing of their own.
-const SILENT = /^\s*(\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?|=+|([-*_])(\s*\3){2,}|\[[^\]^]+\]:\s+\S.*)\s*$/
+const SHOWS_NOTHING = /^\s*(\|?\s*:?-+:?\s*(\|\s*:?-+:?\s*)*\|?|=+|([-*_])(\s*\3){2,}|\[[^\]^]+\]:\s+\S.*)\s*$/
 
 const shownLine = (line: string, isTable: boolean) => {
   let rest = line
   for (let prefix = PREFIX.exec(rest); prefix; prefix = PREFIX.exec(rest)) rest = rest.slice(prefix[0].length)
-  if (SILENT.test(rest)) return ''
+  if (SHOWS_NOTHING.test(rest)) return ''
   const codes: Array<string> = []
   const text = rest
     .replace(/(?<![\\`])(`+)(?!`)(.+?)(?<!`)\1(?!`)/g, (_, _ticks: string, code: string) => {
@@ -161,7 +159,6 @@ const tableLines = (lines: ReadonlyArray<string>) => {
   return inTable
 }
 
-// A reply as the thread shows it, line for line with its Markdown.
 export const replyText = (markdown: string) => {
   const lines = markdown.split('\n')
   const inTable = tableLines(lines)
@@ -183,7 +180,6 @@ export const replyText = (markdown: string) => {
 
 const squeeze = (text: string, dropped: RegExp) => text.replace(dropped, '')
 
-// Where each character left by `squeeze` was.
 const squeezedPlaces = (text: string, dropped: RegExp) => {
   const gone = new Set([...text.matchAll(dropped)].flatMap(({ 0: sign, index }) => [index, index + sign.length - 1]))
   return Array.from({ length: text.length }, (_, index) => index).filter((index) => !gone.has(index))

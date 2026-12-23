@@ -280,7 +280,6 @@ export const pickedIndex = (
   return next === -1 ? best.length - 1 : next
 }
 
-// Rows have one height but the picked one, so only those in view are built.
 export const rowWindow = (
   count: number,
   rowHeight: number,

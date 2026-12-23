@@ -158,13 +158,14 @@
   @apply flex size-5 items-center justify-center rounded text-muted-foreground hover:bg-background/70 hover:text-foreground [&>svg]:size-3.5;
 }
 
-/* The pickers inside are shared with dialogs, so the statusline reshapes their buttons instead of each picker. */
+/* The pickers inside are shared with dialogs, so the statusline reshapes their buttons instead of each picker.
+   Inside a popover or menu trigger the button carries the slot name of the trigger. */
 @utility statusline {
   @apply flex h-[26px] min-w-0 shrink-0 items-stretch overflow-hidden border-t border-line font-mono text-[11.5px] text-muted-foreground;
-  & [data-slot='button'] {
-    @apply h-full max-w-56 min-w-0 gap-1.5 rounded-none px-2 font-mono text-[11.5px] font-normal text-fg2 hover:bg-raise hover:text-foreground;
+  & button:is([data-slot='button'], [data-slot$='-trigger']) {
+    @apply h-full max-w-56 min-w-0 shrink gap-1.5 rounded-none px-2 font-mono text-[11.5px] font-normal text-fg2 hover:bg-raise hover:text-foreground;
   }
-  & [data-slot='button'] svg {
+  & button:is([data-slot='button'], [data-slot$='-trigger']) svg {
     @apply size-3;
   }
 }

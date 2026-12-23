@@ -235,3 +235,6 @@ export const repoFromInput = (raw: string) => {
 
 export const wantsNotice = (notify: BotNotify, needsYou: boolean) =>
   notify === 'all' || (notify === 'needsYou' && needsYou)
+
+// The name Rust keeps a bot's always-allow rules under, `rule_owner` there.
+export const ruleOwner = (botId: string) => `bot:${botId}`

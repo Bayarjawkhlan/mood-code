@@ -4,7 +4,7 @@ import type { RingState } from '@/components/status-ring'
 import { WEEKDAY_DAY, formatClock, formatDate, formatDateTime } from '@/lib/dates'
 import { formattingLocale, translate } from '@/lib/i18n'
 import type { AutomationWhen, EventFilter, Repeat, RuleKind } from '@/lib/ipc'
-import { AFTER_OUTCOMES, AUTOMATION_EVENTS, FILTER_FIELDS, FILTER_OPS } from './constants'
+import { AUTOMATION_EVENTS, FILTER_FIELDS, FILTER_OPS } from './constants'
 import { isCompleted } from './engine'
 import type { RunTrigger, Schedule, ScheduleRun } from './types'
 
@@ -78,8 +78,6 @@ export const eventLabel = (event: string) => {
   return found ? translate(found.label) : event
 }
 
-export const repoNames = (repos: ReadonlyArray<string>) => repos.map((repo) => repo.split('/')[1] ?? repo).join(', ')
-
 export const filterLabel = (filter: EventFilter) => {
   if (filter.field === 'draft')
     return (filter.value === 'true') === (filter.op === 'is') ? t`is a draft` : t`is not a draft`
@@ -101,7 +99,7 @@ export const whenLabel = (when: AutomationWhen, schedules: Named) => {
     }
     case 'github': {
       const event = eventLabel(when.event)
-      const repos = repoNames(when.repos)
+      const repos = when.repos.join(', ')
       return repos === '' ? event : t`${event} · ${repos}`
     }
     case 'webCall':
@@ -120,9 +118,7 @@ export const whenLabel = (when: AutomationWhen, schedules: Named) => {
   }
 }
 
-export const afterOutcomeLabel = (outcome: (typeof AFTER_OUTCOMES)[number]['id']) => labelOf(AFTER_OUTCOMES, outcome)
-
-export const triggersLabel = (schedule: Pick<Schedule, 'triggers'>, schedules: Named) => {
+const triggersLabel = (schedule: Pick<Schedule, 'triggers'>, schedules: Named) => {
   const [first] = schedule.triggers
   if (!first) return t`Manual`
   const label = whenLabel(first.when, schedules)
@@ -221,7 +217,7 @@ export const ruleLabel = (rule: RuleKind) => {
       return t`Run exactly this command`
     case 'commandPrefix': {
       const { prefix } = rule
-      return t`Run commands that start with ${prefix}`
+      return t`Run plain ${prefix} commands, without unusual options`
     }
     case 'files':
       return t`Change files in the run’s folder`

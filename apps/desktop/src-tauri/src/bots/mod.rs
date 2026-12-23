@@ -19,6 +19,7 @@ use std::sync::{Arc, Mutex};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 
+use crate::agents::SessionHost;
 use crate::automation::events::Automations;
 use crate::automation::github::GithubPoller;
 use crate::error::{AppError, AppResult, blocking};
@@ -161,11 +162,22 @@ pub async fn bots_update(
     id: String,
     settings: BotSettings,
 ) -> AppResult<BotEntry> {
-    change(&app, &memory, &bots, move |store| {
+    let owner = rule_owner(&id);
+    let (saved, keeps_rules) = change(&app, &memory, &bots, move |store| {
+        let before = store.get(&id)?;
         let bot = store.update(&id, settings)?;
-        Ok(entry(store, bot))
+        let keeps_rules = bot.works_like(&before);
+        Ok((entry(store, bot), keeps_rules))
     })
-    .await
+    .await?;
+    if !keeps_rules {
+        app.state::<Automations>()
+            .change_rules(&app, &owner, |file| {
+                file.rules.remove(&owner);
+            })?;
+        app.state::<SessionHost>().set_standing(&owner, &[])?;
+    }
+    Ok(saved)
 }
 
 #[tauri::command]

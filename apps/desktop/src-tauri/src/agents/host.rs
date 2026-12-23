@@ -1041,6 +1041,22 @@ impl SessionHost {
         Ok(())
     }
 
+    pub fn leave_automation(&self, automation: &str) -> AppResult<()> {
+        let sessions = self
+            .0
+            .sessions
+            .lock()
+            .map_err(|error| AppError::msg(error.to_string()))?;
+        for session in sessions.values() {
+            let mut ledger = session.ledger.lock();
+            if ledger.automation.as_deref() == Some(automation) {
+                ledger.automation = None;
+                ledger.standing.clear();
+            }
+        }
+        Ok(())
+    }
+
     pub fn answer_approval(
         &self,
         session_id: &str,

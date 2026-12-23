@@ -67,7 +67,8 @@ const workspaceLabel = (workspace: AutomationWorkspace) => {
   }
 }
 
-// Everything the change sets, in words. `has` says whether a field is part of it.
+// Everything the change sets, in words. `has` says whether a field is part of it. The access and the check are always
+// there: they decide what can happen unwatched, also when the change is about something else.
 export const draftDetails = (
   draft: ScheduleDraft,
   has: (field: keyof AutomationFields) => boolean,
@@ -93,20 +94,16 @@ export const draftDetails = (
     has('folder') || has('workspace')
       ? { label: t`Where`, text: [workspaceLabel(draft.workspace), draft.folder].filter(Boolean).join('\n') }
       : null,
-    has('access')
-      ? {
-          label: t`Access`,
-          text: access ? translate(access.label) : draft.choice.access,
-          ...(draft.choice.access === 'full' && { isRisky: true })
-        }
-      : null,
-    has('checkCommand')
-      ? {
-          label: t`Runs first, without asking`,
-          text: draft.check?.command ?? t`Nothing`,
-          ...(draft.check && { isRisky: true })
-        }
-      : null,
+    {
+      label: t`Access`,
+      text: access ? translate(access.label) : draft.choice.access,
+      ...(draft.choice.access === 'full' && { isRisky: true })
+    },
+    {
+      label: t`Runs first, without asking`,
+      text: draft.check?.command ?? t`Nothing`,
+      ...(draft.check && { isRisky: true, isExact: true })
+    },
     has('retries') && draft.retries > 0 ? { label: t`Tries after a failure`, text: String(draft.retries) } : null,
     has('timeLimitMinutes')
       ? {
@@ -116,7 +113,7 @@ export const draftDetails = (
       : null,
     has('name') ? { label: t`Name`, text: draft.name } : null,
     has('description') && draft.description !== '' ? { label: t`Description`, text: draft.description } : null,
-    has('instructions') ? { label: t`Instructions`, text: draft.instructions } : null
+    has('instructions') ? { label: t`Instructions`, text: draft.instructions, isExact: true } : null
   ]
   return details.filter((detail) => detail !== null)
 }
@@ -125,7 +122,14 @@ export const targetIdOf = (change: AutomationChange) => (change.type === 'create
 
 const parseDetail = (raw: unknown): Array<ProposalDetail> =>
   isRecord(raw) && typeof raw.label === 'string' && typeof raw.text === 'string'
-    ? [{ label: raw.label, text: raw.text, ...(raw.isRisky === true && { isRisky: true }) }]
+    ? [
+        {
+          label: raw.label,
+          text: raw.text,
+          ...(raw.isRisky === true && { isRisky: true }),
+          ...(raw.isExact === true && { isExact: true })
+        }
+      ]
     : []
 
 // What it asked for lives only as long as the app does, so an unanswered card cannot be answered after a restart.

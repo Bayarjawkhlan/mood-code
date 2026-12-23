@@ -102,7 +102,7 @@ fn keep_version(path: &Path) -> AppResult<()> {
     };
     let kept = path.with_file_name(format!("state.v{version}.json"));
     if !kept.exists() {
-        std::fs::copy(path, kept)?;
+        write_atomic(&kept, &std::fs::read(path)?)?;
     }
     Ok(())
 }

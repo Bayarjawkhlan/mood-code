@@ -98,6 +98,16 @@ pub struct Bot {
     pub starter_triggers: Vec<StarterTrigger>,
 }
 
+impl Bot {
+    // What the owner always allowed was said about this agent, in these folders, with this access.
+    pub fn works_like(&self, before: &Bot) -> bool {
+        self.instance_id == before.instance_id
+            && self.home_folder == before.home_folder
+            && self.projects == before.projects
+            && self.access_owner == before.access_owner
+    }
+}
+
 #[derive(Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct BotSettings {
@@ -852,6 +862,25 @@ mod tests {
 
     fn blank() -> BotContents {
         BotContents::default()
+    }
+
+    #[test]
+    fn what_was_always_allowed_ends_when_the_bot_works_differently() {
+        let store = fixture().store;
+        let bot = store
+            .create(settings("Moss"), BotContents::default(), "b1".into(), 1)
+            .unwrap();
+        let after = |change: fn(&mut BotSettings)| {
+            let mut next = settings("Moss");
+            change(&mut next);
+            store.update("b1", next).unwrap()
+        };
+        assert!(after(|next| next.name = "Fern".into()).works_like(&bot));
+        assert!(after(|next| next.notify = Notify::None).works_like(&bot));
+        assert!(!after(|next| next.access_owner = Access::Supervised).works_like(&bot));
+        assert!(!after(|next| next.instance_id = "codex:default".into()).works_like(&bot));
+        assert!(!after(|next| next.projects.clear()).works_like(&bot));
+        assert!(!after(|next| next.home_folder = "~/elsewhere".into()).works_like(&bot));
     }
 
     #[test]

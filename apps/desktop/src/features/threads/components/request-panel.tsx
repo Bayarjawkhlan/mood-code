@@ -45,7 +45,9 @@ export const RequestPanel = ({ threadId, isRunning, onStop }: RequestPanelProps)
   const approvals = usePendingApprovals(threadId)
   const agent = useThreadField(threadId, 'agent')
   const isAutomationRun = useThreadField(threadId, 'schedule')?.role === 'run'
-  const canAllowForThread = useCapabilities(agent)?.allowForSession === true
+  // In a bot's chat "for this thread" would last into turns that others ask for, so it has the bot's own rules instead.
+  const isBotChat = useThreadField(threadId, 'bot')?.role === 'chat'
+  const canAllowForThread = useCapabilities(agent)?.allowForSession === true && !isBotChat
 
   const [question] = questions
   const [approval] = approvals
@@ -68,7 +70,7 @@ export const RequestPanel = ({ threadId, isRunning, onStop }: RequestPanelProps)
           approval={approval}
           total={approvals.length}
           canAllowForThread={canAllowForThread}
-          isAutomationRun={isAutomationRun}
+          rulesFor={isBotChat ? 'bot' : isAutomationRun ? 'automation' : null}
           isRunning={isRunning}
           onStop={onStop}
         />
@@ -283,7 +285,8 @@ type ApprovalPanelProps = {
   approval: PendingApproval
   total: number
   canAllowForThread: boolean
-  isAutomationRun: boolean
+  // Whose always-allow rules an answer can add to.
+  rulesFor: 'bot' | 'automation' | null
   isRunning: boolean
   onStop: () => void
 }
@@ -293,7 +296,7 @@ const ApprovalPanel = ({
   approval,
   total,
   canAllowForThread,
-  isAutomationRun,
+  rulesFor,
   isRunning,
   onStop
 }: ApprovalPanelProps) => {
@@ -313,18 +316,18 @@ const ApprovalPanel = ({
 
   const { requestId } = approval
   useEffect(() => {
-    if (!isAutomationRun) return
+    if (rulesFor === null) return
     let cancelled = false
     ipc
       .automationRuleOffers(threadId, requestId)
       .then((offers) => {
         if (!cancelled) setRules(offers)
       })
-      .catch((error: unknown) => console.error('Could not read what this automation may always allow', error))
+      .catch((error: unknown) => console.error('Could not read what may always be allowed', error))
     return () => {
       cancelled = true
     }
-  }, [isAutomationRun, threadId, requestId])
+  }, [rulesFor, threadId, requestId])
 
   const isAnswering = answering !== null
   const plain = { rule: null, description: '' }
@@ -336,7 +339,7 @@ const ApprovalPanel = ({
     ...rules.map((rule) => ({
       decision: 'once' as const,
       rule,
-      label: t`Always allow in this automation`,
+      label: rulesFor === 'bot' ? t`Always allow for this bot` : t`Always allow in this automation`,
       description: ruleLabel(rule)
     }))
   ]

@@ -2145,7 +2145,9 @@ export const ipc = {
     invoke<IconThemeMap>('icon_theme_load', { theme, scheme }),
   userPluginsList: () => invoke<Array<UserPlugin>>('user_plugins_list'),
   userPluginInspectFolder: (path: string) => invoke<PluginReview>('user_plugin_inspect_folder', { path }),
-  userPluginInspectGit: (link: string) => invoke<PluginReview>('user_plugin_inspect_git', { link }),
+  userPluginInspectGit: (link: string, request: string) =>
+    invoke<PluginReview>('user_plugin_inspect_git', { link, request }),
+  userPluginInspectCancel: (request: string) => invoke<void>('user_plugin_inspect_cancel', { request }),
   userPluginReview: (id: string) => invoke<PluginReview>('user_plugin_review', { id }),
   userPluginApprove: (token: string) => invoke<string>('user_plugin_approve', { token }),
   userPluginDiscard: (token: string) => invoke<void>('user_plugin_discard', { token }),
@@ -2269,6 +2271,7 @@ export const ipc = {
   automationCheck: (folder: string, command: string, timeoutSecs: number) =>
     invoke<CheckResult>('automation_check', { folder, command, timeoutSecs }),
   automationRules: (scheduleId: string) => invoke<Array<StandingRule>>('automation_rules', { scheduleId }),
+  automationRulesClear: (scheduleId: string) => invoke<null>('automation_rules_clear', { scheduleId }),
   automationRuleRemove: (scheduleId: string, ruleId: string) =>
     invoke<Array<StandingRule>>('automation_rule_remove', { scheduleId, ruleId }),
   automationRuleOffers: (sessionId: string, requestId: string) =>

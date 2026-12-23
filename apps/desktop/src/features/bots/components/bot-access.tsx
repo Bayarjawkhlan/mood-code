@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { RulesList } from '@/features/schedules/components/rules-list'
 import { ACCESS_OPTIONS } from '@/features/settings/constants'
 import { formatClock, timeAgo, useDateFormat } from '@/lib/dates'
 import { useTranslate } from '@/lib/i18n'
@@ -17,7 +18,7 @@ import { RefreshCwIcon, ShieldIcon, XIcon } from 'lucide-react'
 import { ACTIVITY_SHOWN, GITHUB_POLL_SECONDS } from '../constants'
 import { useBots } from '../store'
 import { checkGithubNow, saveAccess } from '../utils'
-import { isGithubLogin, mentionText, repoFromInput } from '../views'
+import { isGithubLogin, mentionText, repoFromInput, ruleOwner } from '../views'
 import { SourceTag } from './source-tag'
 
 const accessLevel = (access: Access) =>
@@ -297,6 +298,25 @@ export const BotAccess = ({ bot, now }: { bot: Bot; now: number }) => {
               </tr>
             </tbody>
           </table>
+        </section>
+
+        <section>
+          <RulesList
+            scheduleId={ruleOwner(bot.id)}
+            isCleared={false}
+            title={
+              <SectionLabel>
+                <Trans>Always allowed</Trans>
+              </SectionLabel>
+            }
+            empty={
+              <Trans>
+                Nothing yet. When {name} asks for permission in its chat during your own request, you can choose Always
+                allow, and it is listed here. Requests from others and triggers still ask. Another agent, folder,
+                project or access level clears the list.
+              </Trans>
+            }
+          />
         </section>
 
         <section className='flex flex-col gap-1'>

@@ -451,10 +451,12 @@ Chromium runtimes. One Tauri app cuts that memory.
   starts installed; formatters downloaded before plugins are moved into their plugin, which becomes installed.
 - **Your plugins** (spec `desktop/0085`, ADR 0025): **Add plugin** takes a plugin from a folder or a Git link
   (`owner/repo`, a GitHub or https link, `#tag` or `#commit`; without one the newest version tag). A dialog shows what
-  it adds, what it may do, the hosts it reaches and every command line in full; nothing runs before **Add and allow**.
+  it adds, what it may do, the hosts it reaches and every command line in full, after a count of the commands that can
+  run any code; nothing runs before **Add and allow**. A download from Git can be cancelled.
   - A plugin can add tools (its own page as a right sidebar tab), themes, icon themes, formatters, language servers,
     palette commands with shortcuts, status items (two at most) and prompts for the composer's / menu. Everything it
-    adds goes away when it is turned off; a chosen theme then falls back to the default.
+    adds goes away when it is turned off; a chosen theme then falls back to the default. Status items that do not fit
+    in the statusline move into a menu at its end.
   - A tool's page has no network and no access of its own. It asks Mood Code through `window.mood`: project files, Git,
     thread titles, the message box, notifications, `mood.fetch` to its listed hosts and its listed programs, each only
     with the permission in its manifest. Links are asked about every time, and files that agents, editors, Git hooks and
@@ -527,10 +529,12 @@ Chromium runtimes. One Tauri app cuts that memory.
     was asleep (run once, run if not too late, skip), a new thread each run or the same one, what to do when it asks
     (wait or refuse), and when to tell the user (every run, only problems, never).
   - **Always allow**: a run's request can be allowed for good. The rule belongs to that automation, matches that exact
-    kind of request, and can be removed in the editor. It is offered only for requests the app fully understands.
+    kind of request, and can be removed in the editor. It is offered only for requests the app fully understands: one
+    exact command, plain uses of a short list of `git` and `gh` commands, or files in the run's folder. Changing the
+    folder, the agent or the access removes the rules, and the editor and the card say so.
   - **From a chat**: Claude, Codex and ACP agents can list, create, change, run and delete automations with the
     `automation_*` tools, and `/automate` starts from a sentence. Every change waits for the user's yes on a card that
-    shows what will happen, at any access level.
+    shows what will happen, always with the access level and the check command, at any access level.
   - **Limits**: 100 automations, 60 runs started per hour together (later ones wait), 30 web calls per hour each.
     Claude desktop scheduled tasks and imported files arrive paused.
 - **Terminal**: PTY tabs per project, numbered Terminal 1, 2, 3 within the project and renumbered as tabs close;

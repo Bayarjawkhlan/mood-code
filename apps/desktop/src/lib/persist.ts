@@ -776,6 +776,27 @@ let legacySavedPrompts: unknown
 let saveNow: (() => Promise<void>) | null = null
 let savedPromptsExport: Promise<string | null> | null = null
 
+// Set while an older state on disk has no copy yet. Nothing is saved over it until it has one.
+let needsBackup = false
+let backingUp: Promise<void> | null = null
+
+const backUpOldState = () => {
+  backingUp ??= ipc
+    .keepOldState()
+    .then(() => {
+      needsBackup = false
+    })
+    .finally(() => {
+      backingUp = null
+    })
+  return backingUp
+}
+
+const writeState = async () => {
+  if (needsBackup) await backUpOldState()
+  await ipc.saveState(snapshot())
+}
+
 const savedPromptsLabels = () => ({
   title: t`Saved prompts`,
   intro: t`Mood Code no longer has saved prompts. These are the ones you had, kept here so none are lost.`,
@@ -850,14 +871,21 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
   try {
     const [raw, home] = await Promise.all([ipc.loadState(), ipc.homeDir().catch(() => null)])
     parsed = parseState(raw, home)
-    // An older version of the app cannot read a newer file, so the last one it wrote stays beside the new one.
-    if (!readOnly && parsed.kind === 'loaded' && isRecord(raw) && raw.version !== STATE_VERSION)
-      await ipc.keepOldState()
+    needsBackup = !readOnly && parsed.kind === 'loaded' && isRecord(raw) && raw.version !== STATE_VERSION
   } catch (error) {
     parsed = { kind: 'unreadable', reason: String(error) }
   }
 
   let notice: string | null = null
+  if (needsBackup) {
+    try {
+      await backUpOldState()
+    } catch (error) {
+      console.error('Could not copy the old state', error)
+      const reason = String(error)
+      notice = t`Your old state could not be copied before this update, so changes are not saved yet. Mood Code tries again with every change. ${reason}`
+    }
+  }
   if (parsed.kind === 'unreadable' && !readOnly) {
     console.error('Could not load saved state:', parsed.reason)
     try {
@@ -904,12 +932,12 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
   const save = () => {
     clearTimeout(timer)
     timer = setTimeout(() => {
-      ipc.saveState(snapshot()).catch((error: unknown) => console.error('Could not save state', error))
+      writeState().catch((error: unknown) => console.error('Could not save state', error))
     }, 400)
   }
   saveNow = async () => {
     clearTimeout(timer)
-    await ipc.saveState(snapshot())
+    await writeState()
   }
   useSettings.subscribe(save)
   useLayout.subscribe(save)

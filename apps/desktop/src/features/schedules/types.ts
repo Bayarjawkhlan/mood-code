@@ -20,7 +20,7 @@ export type RunTrigger = {
 
 export type FailedTry = { threadId: string | null; endedAt: number; reason: string | null }
 
-export type RunPullRequest = { number: number; url: string }
+type RunPullRequest = { number: number; url: string }
 
 // Times are Unix ms. `threadId` is null for a run that never started; `late` marks a run missed while the app was closed.
 export type ScheduleRun = {
@@ -54,9 +54,9 @@ export type AutomationTrigger = { id: string; anchorAt: number; when: Automation
 
 export type Overlap = 'skip' | 'wait' | 'parallel'
 
-export type TellMe = 'every' | 'problems' | 'never'
+type TellMe = 'every' | 'problems' | 'never'
 
-export type PreCheck = { command: string; timeoutSecs: number }
+type PreCheck = { command: string; timeoutSecs: number }
 
 export type Schedule = {
   id: string
@@ -115,7 +115,7 @@ export type ScheduleTab = (typeof SCHEDULE_TABS)[number]['id']
 
 export type SchedulesView = { scheduleId: string | null; tab: ScheduleTab; runId: string | null }
 
-export type TemplateGroup = (typeof TEMPLATE_GROUPS)[number]['id']
+type TemplateGroup = (typeof TEMPLATE_GROUPS)[number]['id']
 
 export type ScheduleTemplate = {
   id: string

@@ -27,6 +27,7 @@ import {
   TRANSCRIPT_LIMIT
 } from './constants'
 import { isCompleted, isInLoop } from './engine'
+import { isSameScope } from './rule-scope'
 import {
   findSchedule,
   instructionsError,
@@ -141,7 +142,7 @@ export const fromLocalInput = (value: string) => {
   return Number.isNaN(time) ? null : time
 }
 
-export const defaultScheduleChoice = (): ModelChoice => ({
+const defaultScheduleChoice = (): ModelChoice => ({
   ...newThreadChoice(),
   access: 'auto'
 })
@@ -195,7 +196,7 @@ export const draftOf = (schedule: Schedule, instructions: string): ScheduleDraft
 export const newTrigger = (when: AutomationWhen): DraftTrigger => ({ id: newId(), when })
 
 // A trigger that did not change keeps its place in time; a new or changed one counts from now.
-export const anchored = (
+const anchored = (
   triggers: ReadonlyArray<DraftTrigger>,
   before: ReadonlyArray<AutomationTrigger>,
   now: number
@@ -252,6 +253,7 @@ export const createSchedule = async (draft: ScheduleDraft, enabled = true, id: s
 export const saveSchedule = async (id: string, draft: ScheduleDraft, enabled?: boolean) => {
   const schedule = findSchedule(id)
   if (!schedule) return
+  if (!isSameScope(schedule, draft)) await ipc.automationRulesClear(id)
   await ipc.scheduleWriteInstructions(id, draft.instructions)
   useSchedules.getState().update(id, {
     ...settingsIn(draft),

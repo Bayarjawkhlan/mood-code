@@ -1,5 +1,5 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import type { SubmitEvent } from 'react'
 import { Button } from '@/components/ui/button'
 import {
@@ -19,20 +19,29 @@ export const PluginLinkDialog = ({ onClose }: { onClose: () => void }) => {
   const [link, setLink] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [isLoading, setLoading] = useState(false)
+  const downloadRef = useRef<AbortController>(null)
 
   const handleSubmit = async (event: SubmitEvent) => {
     event.preventDefault()
     setLoading(true)
     setError(null)
-    const problem = await inspectLink(link)
+    const download = new AbortController()
+    downloadRef.current = download
+    const problem = await inspectLink(link, download.signal)
+    if (download.signal.aborted) return
     setLoading(false)
     if (problem === null) onClose()
     else setError(problem)
   }
 
+  const handleClose = () => {
+    downloadRef.current?.abort()
+    onClose()
+  }
+
   return (
-    <Dialog open onOpenChange={(isOpen) => (isOpen || isLoading ? null : onClose())}>
-      <DialogContent className='sm:max-w-lg'>
+    <Dialog open onOpenChange={(isOpen) => (isOpen ? null : handleClose())}>
+      <DialogContent className='sm:max-w-lg' onInteractOutside={(event) => (isLoading ? event.preventDefault() : null)}>
         <form onSubmit={(event) => void handleSubmit(event)} className='flex flex-col gap-4'>
           <DialogHeader>
             <DialogTitle>
@@ -68,7 +77,7 @@ export const PluginLinkDialog = ({ onClose }: { onClose: () => void }) => {
             )}
           </div>
           <DialogFooter>
-            <Button type='button' size='sm' variant='ghost' disabled={isLoading} onClick={onClose}>
+            <Button type='button' size='sm' variant='ghost' onClick={handleClose}>
               <Trans>Cancel</Trans>
             </Button>
             <Button type='submit' size='sm' disabled={isLoading || link.trim() === ''}>

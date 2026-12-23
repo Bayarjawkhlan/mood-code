@@ -75,11 +75,27 @@ describe('draftDetails', () => {
       'Instructions'
     ])
     expect(details.filter((detail) => detail.isRisky).map((detail) => detail.text)).toEqual(['Full access', 'true'])
-    expect(details.at(-1)?.text).toBe('Check it.')
+    expect(details.at(-1)).toEqual({ label: 'Instructions', text: 'Check it.', isExact: true })
   })
 
-  it('shows only what an update changes', () => {
-    expect(draftDetails(base, (field) => field === 'access', [])).toEqual([{ label: 'Access', text: 'Supervised' }])
+  it('shows what an update changes, and always the access and the check that will run', () => {
+    const always = [
+      { label: 'Access', text: 'Supervised' },
+      { label: 'Runs first, without asking', text: 'true', isRisky: true, isExact: true }
+    ]
+    expect(draftDetails(base, () => false, [])).toEqual(always)
+    const moved = change({ folder: '/work/zerolog' })
+    expect(draftDetails(moved, (field) => field === 'folder', [])).toEqual([
+      { label: 'Where', text: 'In a new worktree per run\n/work/zerolog' },
+      ...always
+    ])
+    expect(draftDetails({ ...base, check: null }, () => false, [])[1]?.text).toBe('Nothing')
+  })
+
+  it('names the owner of a repository, because another one can have the same name', () => {
+    const github = { type: 'github', event: 'issueOpened', repos: ['evil/cors'], filters: [] } as const
+    const triggers = [{ id: 'g', when: { ...github, repos: [...github.repos], filters: [] } }]
+    expect(draftDetails({ ...base, triggers }, (field) => field === 'triggers', [])[0]?.text).toContain('evil/cors')
   })
 })
 

@@ -15,6 +15,20 @@ export const newFirst = <Item>(items: ReadonlyArray<Item>, isNew: (item: Item) =
   ...items.filter((item) => !isNew(item))
 ]
 
+// What needs the most care comes first, so nobody has to scroll to find it.
+export const byCare = (commands: ReadonlyArray<PluginCommandLine>) =>
+  newFirst(
+    newFirst(commands, (command) => command.isNew),
+    (command) => command.runsAnyCode
+  )
+
+export const commandName = ({ title, id }: PluginCommandLine) => title ?? id
+
+export const runsPluginFile = ({ line }: PluginCommandLine) => line.includes('{plugin}/')
+
+// By position, because a jump to the bottom passes the end without ever showing it.
+export const isPast = (endTop: number, viewBottom: number) => endTop <= viewBottom + 1
+
 export type AccessSection = 'commands' | 'permissions' | 'hosts'
 
 export const accessSections = (

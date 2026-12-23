@@ -104,7 +104,11 @@ export const FindBar = ({ view }: { view: EditorView }) => {
   }
 
   const problemLine = problem ? (
-    <p id={problemId} role='alert' className='col-span-full px-0.5 text-[12px] break-words text-destructive'>
+    <p
+      id={problemId}
+      role='alert'
+      className='col-span-full w-0 min-w-full px-0.5 text-[12px] break-words text-destructive'
+    >
       {problemText(problem)}
     </p>
   ) : null

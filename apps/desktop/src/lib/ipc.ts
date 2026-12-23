@@ -242,6 +242,9 @@ export type LandObstacle =
   | { kind: 'locked' | 'sparse' | 'severalCheckouts'; folder: string }
   | { kind: 'inTheWay' | 'submodule' | 'sameName'; folder: string; paths: Array<string> }
 
+// Commits the work holds that are not the job's: the remote has them, or the branch a landing branch began on.
+export type LandOthers = { name: string; count: number; tip: string; canForward: boolean; isOnBase: boolean }
+
 export type LandLook = {
   target: string | null
   commit: string | null
@@ -253,6 +256,7 @@ export type LandLook = {
   isLanded: boolean
   isStartCurrent: boolean
   foreign: number
+  others: LandOthers | null
   checkout: string | null
   obstacle: LandObstacle | null
 }
@@ -2454,8 +2458,15 @@ export const ipc = {
     invoke<JobCommitted>('job_commit', { worktree, branch, message }),
   jobHolds: (folder: string, commit: string) => invoke<boolean>('job_holds', { folder, commit }),
   jobRisk: (root: string, from: string, commit: string) => invoke<Array<JobRisk>>('job_risk', { root, from, commit }),
-  jobLandLook: (root: string, worktree: string | null, branch: string, target: string, start: string | null) =>
-    invoke<LandLook>('job_land_look', { root, worktree, branch, target, start }),
+  // `base` is the branch a landing branch goes into; null when the target is no landing branch.
+  jobLandLook: (
+    root: string,
+    worktree: string | null,
+    branch: string,
+    target: string,
+    start: string | null,
+    base: string | null
+  ) => invoke<LandLook>('job_land_look', { root, worktree, branch, target, start, base }),
   jobLandUpdate: (worktree: string, branch: string, target: string, onto: string) =>
     invoke<LandUpdated>('job_land_update', { worktree, branch, target, onto }),
   jobLandMove: (root: string, target: string, from: string, commit: string, tree: string | null) =>

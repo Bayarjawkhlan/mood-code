@@ -12,11 +12,12 @@ import {
 } from '@/components/ui/dialog'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ProjectId } from '@/features/workspace/types'
+import type { LandOthers } from '@/lib/ipc'
 import { outsiderName } from '../asker'
 import { focusOpener, lastPlace } from '../board-dom'
 import { useJobDialogs } from '../dialogs'
 import type { LandAsk } from '../dialogs'
-import { landProblemLabel, notAloneLabel } from '../labels'
+import { firstLabel, landProblemLabel, notAloneLabel } from '../labels'
 import { whyNotAlone } from '../land'
 import type { NotAlone } from '../land'
 import {
@@ -139,6 +140,9 @@ const Behind = ({ behind, target, hasCheck }: { behind: number; target: string; 
   )
 }
 
+const OthersFirst = ({ others, target }: { others: LandOthers | null; target: string }) =>
+  others ? <p>{firstLabel(others, target)}</p> : null
+
 const Foreign = ({ count, job }: { count: number; job: Job }) =>
   count > 0 ? (
     <p className='text-warn'>
@@ -225,7 +229,7 @@ const MergeJob = ({ jobId, onClose }: { jobId: string; onClose: () => void }) =>
       {view && 'error' in view ? <p className='text-warn'>{view.error}</p> : null}
       {look ? (
         <p>
-          <Plural value={look.ahead} one='# commit' other='# commits' />
+          <Plural value={look.ahead - (look.others?.count ?? 0)} one='# commit' other='# commits' />
           {change ? (
             <>
               {', '}
@@ -250,7 +254,10 @@ const MergeJob = ({ jobId, onClose }: { jobId: string; onClose: () => void }) =>
       {problem ? (
         <p className='wrap-anywhere text-warn'>{landProblemLabel(problem, target)}</p>
       ) : look ? (
-        <Behind behind={look.behind} target={target} hasCheck={!isAsIs} />
+        <>
+          <OthersFirst others={look.others} target={target} />
+          <Behind behind={look.behind} target={target} hasCheck={!isAsIs} />
+        </>
       ) : null}
       <Foreign count={look?.foreign ?? 0} job={job} />
       {isAsIs ? (
@@ -417,7 +424,10 @@ const MergeNight = ({ night, onClose }: { night: Night; onClose: () => void }) =
       {problem ? (
         <p className='wrap-anywhere text-warn'>{landProblemLabel(problem, base)}</p>
       ) : look ? (
-        <Behind behind={look.behind} target={base} hasCheck={command !== null && !didCheckFail} />
+        <>
+          <OthersFirst others={look.others} target={base} />
+          <Behind behind={look.behind} target={base} hasCheck={command !== null && !didCheckFail} />
+        </>
       ) : null}
       {didCheckFail ? (
         <p className='text-warn'>

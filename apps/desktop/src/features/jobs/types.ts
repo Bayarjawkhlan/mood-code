@@ -152,7 +152,10 @@ export type JobTries = {
 
 export type LandMode = (typeof LAND_MODES)[number]
 
-export type LandBlock = LandObstacle | { kind: 'agent'; folder: string; title: string }
+export type LandBlock =
+  | LandObstacle
+  | { kind: 'agent'; folder: string; title: string }
+  | { kind: 'others'; name: string; count: number; canForward: boolean }
 
 export type CutOff = { obstacle: LandBlock | null; left: Array<string> }
 
@@ -171,7 +174,8 @@ export type LandProblem =
   | { kind: 'failed'; text: string }
 
 // A branch is about to move, or was when the app went away. Written down before it does.
-export type LandMove = { from: string; commit: string }
+// `isFirst` when it only brings the target commits that were there before the job.
+export type LandMove = { from: string; commit: string; isFirst?: boolean }
 
 // A move that was cut off. It is only ever put right, never carried on, whatever became of the merge it belonged to.
 export type LandTidy = Pick<JobLanding, 'by' | 'target' | 'batch'> & {

@@ -7,6 +7,7 @@ use super::repo::{self, Hooked, branch_commit, line, run, tree_of};
 use crate::error::{AppError, AppResult, blocking};
 use crate::git::snapshots::{start_commit, whole_tree};
 use crate::git::source_control::GitProbe;
+use crate::git::worktrees::upstream_ref;
 
 const MAX_PATHS: usize = 20;
 
@@ -135,9 +136,13 @@ pub fn commit(worktree: &Path, branch: &str, message: &str) -> AppResult<Committ
     Ok(Committed::Done { commit, tree })
 }
 
-// Where a job's change starts: the state its thread began with, else where its branch left the base, else the commit
-// that is checked out now. Null in a folder without Git.
-fn start(folder: &Path, base: Option<&str>, thread_id: Option<&str>) -> AppResult<Option<String>> {
+// Where a job's change starts: the state its thread began with, else where its branch left the base or the remote's
+// version of it, else the commit that is checked out now. Null in a folder without Git.
+pub fn start(
+    folder: &Path,
+    base: Option<&str>,
+    thread_id: Option<&str>,
+) -> AppResult<Option<String>> {
     let inside = repo::output(folder, &["rev-parse", "--is-inside-work-tree"])?;
     if !inside.status.success() {
         let said = String::from_utf8_lossy(&inside.stderr).into_owned();
@@ -152,7 +157,10 @@ fn start(folder: &Path, base: Option<&str>, thread_id: Option<&str>) -> AppResul
         repo::check_branch(folder, base)?;
         if branch_commit(folder, base)?.is_some() {
             let spec = format!("refs/heads/{base}");
-            return line(folder, &["merge-base", &spec, "HEAD"]).map(Some);
+            let upstream = upstream_ref(folder, base);
+            let mut args = vec!["merge-base", "HEAD", spec.as_str()];
+            args.extend(upstream.as_deref());
+            return line(folder, &args).map(Some);
         }
     } else if let Some(id) = thread_id
         && let Some(commit) = start_commit(folder, id)?

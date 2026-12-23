@@ -29,7 +29,7 @@ import { pauseJob, refreshNow, reopenJob, takeAsIs, watchJobs } from './runner'
 import { planSeveral, stoppersOf } from './several'
 import { useJobs } from './store'
 import { startJobTools } from './tools'
-import type { Job, LandMode } from './types'
+import type { Job, JobView, LandMode } from './types'
 import { queueSeveral, severalWorld } from './utils'
 
 const ROOT = '/code/p1'
@@ -435,6 +435,82 @@ describe('merging by a click', () => {
     await settle(30 * MINUTE)
     expect(placeOf('a')).toEqual(['toReview', 'handedIn'])
     expect(app.git.moves).toEqual([])
+  })
+})
+
+describe('when the remote has commits the local branch lacks', () => {
+  const aheadOf = (branch: string) => {
+    const { git } = app
+    const theirs = git.add([git.tip(branch)], { ...git.filesOn(branch), 'theirs.ts': '1' })
+    git.remote.set(branch, theirs)
+    return theirs
+  }
+
+  it('brings them first on a click, and Undo takes back only the job', async () => {
+    const theirs = aheadOf('main')
+    await start('ask', [job('a')])
+    expect(must('a').baseCommit).toBe(theirs)
+    expect(must('a').change?.files).toEqual(['a.ts'])
+    askToLand('a', { isAsIs: false })
+    await settle(10 * MINUTE)
+    expect(must('a').phase.kind).toBe('finished')
+    expect(Object.keys(app.git.filesOn('main')).toSorted()).toEqual(['a.ts', 'a.txt', 'theirs.ts'])
+    await undoMerge(P1)
+    await settle(10 * MINUTE)
+    expect(app.git.tip('main')).toBe(theirs)
+    expect(placeOf('a')).toEqual(['toReview', 'handedIn'])
+  })
+
+  it('starts without them where a rule merges, and never moves the branch to them by a rule', async () => {
+    aheadOf('main')
+    await start('lowRisk', [job('a')])
+    expect(must('a').phase.kind).toBe('finished')
+    expect(Object.keys(app.git.filesOn('main')).toSorted()).toEqual(['a.ts', 'a.txt'])
+
+    const before = app.git.tip('main')
+    const theirs = aheadOf('main')
+    await start('ask', [job('b')])
+    useJobs.setState({ landModes: { [P1]: 'lowRisk' } })
+    await settle(10 * MINUTE)
+    expect(app.git.tip('main')).toBe(before)
+    expect(must('b').landing).toMatchObject({ by: 'rule', problem: { obstacle: { kind: 'others', count: 1 } } })
+    const view = useJobs.getState().views.get('b') as JobView
+    expect(view.group).toBe('toReview')
+    askToLand('b', { isAsIs: false })
+    await settle(10 * MINUTE)
+    expect(must('b').landed?.from).toBe(theirs)
+  })
+
+  it('waits for the owner when both have moved on', async () => {
+    const theirs = aheadOf('main')
+    await start('ask', [job('a')])
+    app.git.commitOn('main', { 'mine.ts': '1' })
+    const mine = app.git.tip('main')
+    askToLand('a', { isAsIs: false })
+    await settle(10 * MINUTE)
+    expect(app.git.tip('main')).toBe(mine)
+    expect(must('a').landing?.problem).toMatchObject({ obstacle: { kind: 'others', canForward: false } })
+    const { files } = app.git.merged(mine, theirs)
+    app.git.branches.set('main', app.git.add([mine, theirs], files))
+    askToLand('a', { isAsIs: false })
+    await settle(20 * MINUTE)
+    expect(must('a').phase.kind).toBe('finished')
+    expect(must('a').change?.files).toEqual(['a.ts'])
+  })
+
+  it('does not go on by itself when it was cut off right after that step', async () => {
+    const theirs = aheadOf('main')
+    await start('ask', [job('a')])
+    app.dieAt = { call: 'jobLandMove', when: 'after', isDead: false }
+    askToLand('a', { isAsIs: false })
+    await settle(MINUTE)
+    expect(app.git.tip('main')).toBe(theirs)
+    await restart()
+    await settle(10 * MINUTE)
+    expect(app.git.tip('main')).toBe(theirs)
+    expect(must('a').landed).toBeNull()
+    expect(must('a').landing?.problem?.kind).toBe('cutOff')
+    expect(useJobs.getState().merges).toEqual({})
   })
 })
 

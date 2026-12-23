@@ -80,6 +80,11 @@ export const mainAction = (job: Job, view: JobView): JobAction | null => {
           return { label: t`Let the agent fix it`, run: () => void letAgentMerge(job.id) }
         case 'nothing':
           return finish(job)
+        case 'blocked':
+          // Trying again would be the rule once more, and this step takes a click.
+          return view.reason.problem.obstacle.kind === 'others' && view.reason.problem.obstacle.canForward
+            ? { label: t`Merge…`, run: () => askToMerge(job.id) }
+            : { label: t`Try again`, run: () => tryLandingAgain(job.id) }
         case 'cutOff':
           return { label: t`Merge again…`, run: () => askToMerge(job.id) }
         default:

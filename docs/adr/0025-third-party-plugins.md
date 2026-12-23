@@ -25,7 +25,8 @@ access. Mood Code ships no Node, and Rust owns every file and process.
   plugin adds and runs nothing until the user has allowed the change.
 - A tool can add arguments to a program only with `allowArgs` and send it input only with `allowStdin`. Both are part of
   that hash, and the review says so beside the command. With an interpreter or a shell it says that the plugin can run
-  any code. The button stays off until the access part of the review has been on screen.
+  any code, and the top of the review names those commands. The button stays off until the review has been scrolled to
+  the end of the access part.
 - A plugin from Git is copied to `<data dir>/user-plugins/<id>/<hash>/` and served only while the files still match
   that hash, so the approval covers its code. An update of a plugin with any permission, host or command is reviewed
   first, with what is new and how many files changed, and the old version runs until then. A plugin without any updates

@@ -79,14 +79,25 @@ const TabsMenu = ({ tabs, hidden, onOpen }: TabsMenuProps) => {
           <ChevronsRightIcon className='size-3.5' />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align='end' className='w-60'>
+      <DropdownMenuContent align='end' className='w-72'>
         {tabs.map((tab) => (
           <DropdownMenuItem key={tab.id} onSelect={() => onOpen(tab.id)}>
             {tab.icon}
-            <span className='truncate'>{tab.label}</span>
-            <span className='ml-auto shrink-0 text-xs text-muted-foreground'>
-              {hidden.includes(tab.id) ? <Trans>Hidden</Trans> : tab.source}
+            <span title={tab.label} className='min-w-0 truncate'>
+              {tab.label}
             </span>
+            {hidden.includes(tab.id) ? (
+              <span className='ml-auto shrink-0 text-xs text-muted-foreground'>
+                <Trans>Hidden</Trans>
+              </span>
+            ) : tab.source === null ? null : (
+              <span
+                title={tab.source}
+                className='min-w-12 flex-1 basis-0 truncate text-right text-xs text-muted-foreground'
+              >
+                {tab.source}
+              </span>
+            )}
           </DropdownMenuItem>
         ))}
       </DropdownMenuContent>

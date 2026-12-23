@@ -6,7 +6,7 @@ import { useSchedules } from './store'
 import type { DraftTrigger, Schedule } from './types'
 
 // A cached next time holds until it passes; a repeat with none never goes stale.
-export const isStale = (cached: { at: number | null } | undefined, now: number) =>
+const isStale = (cached: { at: number | null } | undefined, now: number) =>
   cached === undefined || (cached.at !== null && cached.at <= now)
 
 const cache = new Map<string, { at: number | null }>()
@@ -44,7 +44,7 @@ export const nextTimeOf = async (schedule: Pick<Schedule, 'triggers' | 'enabled'
   return known.length === 0 ? null : Math.min(...known)
 }
 
-export const refreshNextTimes = async () => {
+const refreshNextTimes = async () => {
   const now = Date.now()
   const { schedules } = useSchedules.getState()
   const pairs = await Promise.all(

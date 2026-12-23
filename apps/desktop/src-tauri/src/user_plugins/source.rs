@@ -404,17 +404,58 @@ async fn stop_when_too_large(dir: PathBuf) -> AppError {
     }
 }
 
+fn remove_soon(dir: &Path) {
+    // A git that was killed a moment ago can still be finishing a write, which makes the folder reappear.
+    for _ in 0..40 {
+        if std::fs::remove_dir_all(dir).is_ok_and(|()| !dir.exists()) || !dir.exists() {
+            return;
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
+struct Scratch(PathBuf);
+
+impl Scratch {
+    fn new() -> AppResult<Self> {
+        let dir = tempfile::Builder::new().prefix("mood-plugin-").tempdir()?;
+        Ok(Self(dir.keep()))
+    }
+}
+
+impl Drop for Scratch {
+    fn drop(&mut self) {
+        let dir = std::mem::take(&mut self.0);
+        std::thread::spawn(move || remove_soon(&dir));
+    }
+}
+
+#[derive(Debug)]
+pub struct Files {
+    entries: Vec<Entry>,
+    objects: Vec<u8>,
+}
+
+impl Files {
+    pub fn write(&self, target: &Path) -> AppResult<()> {
+        write_files(target, &self.entries, &self.objects)
+    }
+}
+
+pub async fn fetch(link: &Link, resolved: &Resolved) -> AppResult<Files> {
+    fetch_into(Scratch::new()?, link, resolved).await
+}
+
 // The files come out of Git's object store, never through a checkout, so no filter, attribute, hook or link of the
 // repository has a say in what is written.
-pub async fn fetch(link: &Link, resolved: &Resolved, target: &Path) -> AppResult<()> {
-    let store = tempfile::tempdir()?;
-    let dir = store.path().join("repo.git");
+async fn fetch_into(store: Scratch, link: &Link, resolved: &Resolved) -> AppResult<Files> {
+    let dir = store.0.join("repo.git");
     let format = if resolved.commit.len() == 64 {
         "sha256"
     } else {
         "sha1"
     };
-    let mut init = git(store.path());
+    let mut init = git(&store.0);
     init.args(["init", "--quiet", "--bare", "--template="])
         .arg(format!("--object-format={format}"))
         .arg(&dir);
@@ -465,15 +506,14 @@ pub async fn fetch(link: &Link, resolved: &Resolved, target: &Path) -> AppResult
         .map(|entry| format!("{}\n", entry.object))
         .collect();
     let limit = MAX_BYTES as usize + entries.len() * 100 + 1024;
-    let output = run_git(
+    let objects = run_git(
         read,
         wanted.into_bytes(),
         limit,
         "Could not read the plugin",
     )
     .await?;
-    let target = target.to_path_buf();
-    blocking(move || write_files(&target, &entries, &output)).await
+    Ok(Files { entries, objects })
 }
 
 pub type FileHashes = BTreeMap<String, [u8; 32]>;
@@ -753,7 +793,11 @@ mod tests {
         async fn download(link: &Link) -> (Resolved, tempfile::TempDir) {
             let resolved = resolve(link).await.unwrap();
             let target = tempfile::tempdir().unwrap();
-            fetch(link, &resolved, target.path()).await.unwrap();
+            fetch(link, &resolved)
+                .await
+                .unwrap()
+                .write(target.path())
+                .unwrap();
             (resolved, target)
         }
 
@@ -803,9 +847,35 @@ mod tests {
             let resolved = resolve(&link).await.unwrap();
             repo.write("new.txt", "new");
             repo.commit("moved");
-            let target = tempfile::tempdir().unwrap();
-            let error = fetch(&link, &resolved, target.path()).await.unwrap_err();
+            let error = fetch(&link, &resolved).await.unwrap_err();
             assert!(error.to_string().contains("changed while"), "{error}");
+        }
+
+        #[tokio::test]
+        async fn a_download_that_is_dropped_stops_git_and_leaves_no_folder() {
+            let server = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+            let port = server.local_addr().unwrap().port();
+            let link = link(&format!("https://127.0.0.1:{port}/a/b"), None);
+            let resolved = Resolved {
+                full_ref: None,
+                commit: "a".repeat(40),
+                label: "main".into(),
+            };
+            let store = Scratch::new().unwrap();
+            let dir = store.0.clone();
+            let mut socket = tokio::select! {
+                result = fetch_into(store, &link, &resolved) => panic!("{result:?}"),
+                accepted = server.accept() => accepted.unwrap().0,
+            };
+            tokio::time::timeout(Duration::from_secs(5), async {
+                let mut rest = Vec::new();
+                let _ = tokio::io::AsyncReadExt::read_to_end(&mut socket, &mut rest).await;
+                while dir.exists() {
+                    tokio::time::sleep(Duration::from_millis(20)).await;
+                }
+            })
+            .await
+            .expect("git and its folder are gone");
         }
 
         #[tokio::test]

@@ -185,11 +185,17 @@ export const addFromFolder = async () => {
   }
 }
 
-export const inspectLink = async (link: string) => {
+export const inspectLink = async (link: string, signal: AbortSignal) => {
+  const request = crypto.randomUUID()
+  const handleAbort = () => void ipc.userPluginInspectCancel(request).catch(() => undefined)
+  signal.addEventListener('abort', handleAbort, { once: true })
   try {
-    useUserPlugins.getState().setReview(await ipc.userPluginInspectGit(link))
+    const review = await ipc.userPluginInspectGit(link, request)
+    if (signal.aborted) discardReview(review.token)
+    else useUserPlugins.getState().setReview(review)
     return null
   } catch (error) {
+    if (signal.aborted) return null
     const items = parseProblems(errorText(error))
     if (items.length === 1 && items[0]?.path === '') return items[0].message
     showInspectError(error)
@@ -227,6 +233,12 @@ export const approveReview = async ({ token, isKnown, update, manifest: { name }
 
 export const discardReview = (token: string) => {
   ipc.userPluginDiscard(token).catch((error: unknown) => console.error('Could not drop the plugin review', error))
+}
+
+// The dialog itself, never a button in it: a stray Enter must not allow a plugin.
+export const focusDialog = (event: Event) => {
+  event.preventDefault()
+  if (event.currentTarget instanceof HTMLElement) event.currentTarget.focus()
 }
 
 export const reviewChanges = async ({ id, name }: UserPlugin) => {

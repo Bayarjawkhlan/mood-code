@@ -84,7 +84,7 @@ function Page() {
   return (
     <div className='flex h-full min-w-0 flex-col'>
       <PluginsHeader
-        count={catalog?.length ?? null}
+        count={catalog ? catalog.length + (userPlugins?.length ?? 0) : null}
         updates={updates}
         isRefreshing={isRefreshing}
         onRefresh={handleRefresh}

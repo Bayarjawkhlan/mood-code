@@ -1,10 +1,10 @@
 import { Plural, Trans } from '@lingui/react/macro'
 import { Fragment, useEffect, useRef } from 'react'
-import type { ReactNode } from 'react'
+import type { ReactNode, RefObject } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { useTranslate } from '@/lib/i18n'
 import type { PluginCommandLine, PluginContributes, PluginManifest } from '@/lib/ipc'
-import { accessSections, capNames, commandNote, newFirst } from '../access'
+import { accessSections, byCare, capNames, commandName, commandNote, isPast, newFirst, runsPluginFile } from '../access'
 import type { AccessSection } from '../access'
 import { COMMAND_KIND_LABELS, CONTRIBUTION_LABELS, PERMISSION_LABELS } from '../labels'
 
@@ -30,7 +30,7 @@ type PluginAccessProps = {
   newPermissions?: Array<string>
   newHosts?: Array<string>
   changedFiles?: number
-  // Called once the end of what the plugin may do has been on screen.
+  viewRef?: RefObject<HTMLElement | null>
   onAccessSeen?: () => void
 }
 
@@ -39,18 +39,23 @@ const Commands = ({ commands }: { commands: Array<PluginCommandLine> }) => {
   return (
     <Section title={<Trans>Runs on this Mac, with your rights</Trans>}>
       <ul className='flex flex-col divide-y rounded border'>
-        {newFirst(commands, (command) => command.isNew).map((command) => {
+        {byCare(commands).map((command) => {
           const note = commandNote(command)
           return (
             <li key={`${command.kind}/${command.id}`} className='flex flex-col gap-1 px-2.5 py-2'>
               <span className='flex items-center gap-2 text-[12px] text-muted-foreground'>
                 <span className='truncate'>
-                  {translate(COMMAND_KIND_LABELS[command.kind])} · {command.title ?? command.id}
+                  {translate(COMMAND_KIND_LABELS[command.kind])} · {commandName(command)}
                 </span>
                 {command.isNew ? <NewBadge /> : null}
               </span>
               {/* In full and unwrapped by us: a cut-off command line could hide the part that matters. */}
               <code className='font-mono text-[12px] break-all whitespace-pre-wrap select-text'>{command.line}</code>
+              {runsPluginFile(command) ? (
+                <span className='text-[12px]'>
+                  <Trans>This runs a file from the plugin.</Trans>
+                </span>
+              ) : null}
               {note ? <span className='text-[12px]'>{translate(note)}</span> : null}
               {command.runsAnyCode ? (
                 <span className='text-[12px] font-medium text-warn'>
@@ -62,6 +67,26 @@ const Commands = ({ commands }: { commands: Array<PluginCommandLine> }) => {
         })}
       </ul>
     </Section>
+  )
+}
+
+export const AnyCodeSummary = ({ commands }: { commands: ReadonlyArray<PluginCommandLine> }) => {
+  const anyCode = commands.filter((command) => command.runsAnyCode)
+  const { shown, more } = capNames(anyCode.map(commandName))
+  if (anyCode.length === 0) return null
+  return (
+    <div className='flex flex-col gap-0.5 rounded border border-warn/50 px-2.5 py-2 text-[13px]'>
+      <p className='font-medium text-warn'>
+        <Plural
+          value={anyCode.length}
+          one='# command lets the plugin run any code on this Mac'
+          other='# commands let the plugin run any code on this Mac'
+        />
+      </p>
+      <p className='break-words'>
+        {shown.join(', ')} {more > 0 ? <Trans>and {more} more</Trans> : null}
+      </p>
+    </div>
   )
 }
 
@@ -104,6 +129,7 @@ export const PluginAccess = ({
   newPermissions = [],
   newHosts = [],
   changedFiles,
+  viewRef,
   onAccessSeen
 }: PluginAccessProps) => {
   const translate = useTranslate()
@@ -114,13 +140,19 @@ export const PluginAccess = ({
   })
   useEffect(() => {
     const end = endRef.current
-    if (!end) return
-    const observer = new IntersectionObserver((entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) onSeenRef.current?.()
-    })
-    observer.observe(end)
-    return () => observer.disconnect()
-  }, [])
+    const view = viewRef?.current
+    if (!end || !view) return
+    const check = () => {
+      if (isPast(end.getBoundingClientRect().top, view.getBoundingClientRect().bottom)) onSeenRef.current?.()
+    }
+    const observer = new ResizeObserver(check)
+    observer.observe(view)
+    view.addEventListener('scroll', check, { passive: true })
+    return () => {
+      observer.disconnect()
+      view.removeEventListener('scroll', check)
+    }
+  }, [viewRef])
 
   const sections: Record<AccessSection, ReactNode> = {
     commands: <Commands commands={commands} />,

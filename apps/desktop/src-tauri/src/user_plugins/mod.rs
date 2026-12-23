@@ -20,6 +20,7 @@ use notify::Watcher;
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
+use tokio::sync::oneshot;
 
 use crate::app::store;
 use crate::appearance::themes::theme_files;
@@ -49,6 +50,43 @@ pub struct UserPlugins {
     limits: host::Limits,
     // Adding, updating and removing move whole folders, so they take turns.
     turn: tokio::sync::Mutex<()>,
+    downloads: Downloads,
+}
+
+#[derive(Default)]
+struct Downloads(Mutex<HashMap<String, oneshot::Sender<()>>>);
+
+impl Downloads {
+    async fn run<T>(
+        &self,
+        request: String,
+        work: impl Future<Output = AppResult<T>>,
+    ) -> AppResult<T> {
+        let (sender, cancelled) = oneshot::channel();
+        if let Ok(mut running) = self.0.lock() {
+            running.insert(request.clone(), sender);
+        }
+        // Dropping the work kills its git and deletes what it fetched so far.
+        let result = tokio::select! {
+            result = work => result,
+            Ok(()) = cancelled => Err(AppError::msg("The download was cancelled.")),
+        };
+        if let Ok(mut running) = self.0.lock() {
+            running.remove(&request);
+        }
+        result
+    }
+
+    fn cancel(&self, request: &str) {
+        let sender = self
+            .0
+            .lock()
+            .ok()
+            .and_then(|mut running| running.remove(request));
+        if let Some(sender) = sender {
+            let _ = sender.send(());
+        }
+    }
 }
 
 impl UserPlugins {
@@ -180,25 +218,54 @@ pub async fn user_plugin_inspect_folder(
     on_library(&plugins, move |library| library.inspect_folder(&path)).await
 }
 
+async fn unpack(
+    library: Arc<Library>,
+    files: source::Files,
+    link: source::Link,
+    resolved: source::Resolved,
+    known: Option<String>,
+) -> AppResult<library::Review> {
+    blocking(move || {
+        let copy = library.staging()?;
+        files.write(copy.path())?;
+        library.inspect_copy(copy, &link, &resolved, known.as_deref())
+    })
+    .await
+}
+
 async fn download(
     library: Arc<Library>,
     link: source::Link,
     resolved: source::Resolved,
     known: Option<String>,
 ) -> AppResult<library::Review> {
-    let copy = library.staging()?;
-    source::fetch(&link, &resolved, copy.path()).await?;
-    blocking(move || library.inspect_copy(copy, &link, &resolved, known.as_deref())).await
+    let files = source::fetch(&link, &resolved).await?;
+    unpack(library, files, link, resolved, known).await
 }
 
 #[tauri::command]
 pub async fn user_plugin_inspect_git(
     plugins: State<'_, UserPlugins>,
     link: String,
+    request: String,
 ) -> AppResult<library::Review> {
     let link = source::parse_link(&link)?;
-    let resolved = source::resolve(&link).await?;
-    download(plugins.library()?, link, resolved, None).await
+    let git = async {
+        let resolved = source::resolve(&link).await?;
+        let files = source::fetch(&link, &resolved).await?;
+        Ok((resolved, files))
+    };
+    let (resolved, files) = plugins.downloads.run(request, git).await?;
+    unpack(plugins.library()?, files, link, resolved, None).await
+}
+
+#[tauri::command]
+pub async fn user_plugin_inspect_cancel(
+    plugins: State<'_, UserPlugins>,
+    request: String,
+) -> AppResult<()> {
+    plugins.downloads.cancel(&request);
+    Ok(())
 }
 
 #[tauri::command]
@@ -520,6 +587,20 @@ mod tests {
     use super::library::tests::{Fixture, manifest};
     use super::*;
     use serde_json::json;
+
+    #[tokio::test]
+    async fn only_the_cancelled_download_ends() {
+        let downloads = Downloads::default();
+        let endless = downloads.run("a".into(), std::future::pending::<AppResult<()>>());
+        let (ended, ()) = tokio::join!(endless, async {
+            downloads.cancel("b");
+            downloads.cancel("a");
+        });
+        assert!(ended.unwrap_err().to_string().contains("cancelled"));
+        let done = downloads.run("a".into(), async { Ok(1) }).await;
+        assert_eq!(done.unwrap(), 1);
+        assert!(downloads.0.lock().unwrap().is_empty());
+    }
 
     #[test]
     fn edits_reload_a_plugin_but_git_and_dependencies_do_not() {

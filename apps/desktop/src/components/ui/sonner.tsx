@@ -36,7 +36,8 @@ const Toaster = ({ ...props }: ToasterProps) => {
       }
       toastOptions={{
         classNames: {
-          toast: "cn-toast",
+          // An open modal dialog turns off pointer events on the page, and a toast has to work on top of it.
+          toast: "cn-toast pointer-events-auto",
         },
       }}
       {...props}

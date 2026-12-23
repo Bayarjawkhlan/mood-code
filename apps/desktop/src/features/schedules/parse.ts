@@ -24,7 +24,7 @@ const isWhole = (value: unknown, min: number, max: number): value is number =>
   Number.isInteger(value) && (value as number) >= min && (value as number) <= max
 
 // Null for a corrupt repeat, which pauses the automation instead of turning it into a silent manual one.
-export const parseRepeat = (raw: unknown): Repeat | null => {
+const parseRepeat = (raw: unknown): Repeat | null => {
   if (!isRecord(raw)) return null
   const { hour, minute } = raw
   const isClock = isWhole(hour, 0, 23) && isWhole(minute, 0, 59)

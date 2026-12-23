@@ -4,6 +4,7 @@ import { worksFor } from '@/features/bots/caps'
 import type { ComposerSubmission } from '@/features/composer/types'
 import { replaceAttachmentTokens } from '@/features/composer/utils'
 import { showPage } from '@/features/shell/utils'
+import { projectThreadChoice } from '@/features/threads/utils'
 import { isHiddenThread } from '@/features/workspace/order'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type { Project, ProjectId, Thread } from '@/features/workspace/types'
@@ -19,11 +20,24 @@ import { blockersOf, openWave, startWarnings, stuckWhy, wouldLoop } from './engi
 import { NO_TRIES } from './gate'
 import { pinStart } from './gatekeeper'
 import { whenLabel } from './labels'
+import { landRulesOf } from './landing'
 import { planMove, reorder } from './moves'
 import type { Move } from './moves'
 import { errorText, findJob } from './now'
 import { openJobOnBoard } from './open'
-import { boardNow, goOnJob, pauseJob, refreshNow, startJob, takeAsIs, takeOffQueue } from './runner'
+import {
+  accessOf,
+  boardNow,
+  goOnJob,
+  pauseJob,
+  refreshNow,
+  sharedProjects,
+  startJob,
+  takeAsIs,
+  takeOffQueue
+} from './runner'
+import { canRunOnAuto } from './several'
+import type { PlannedStart, SeveralWorld } from './several'
 import { jobOfThread, useJobs, withEvent } from './store'
 import type { Job, JobColumn, JobDraft, JobPhase, QueuePlan } from './types'
 
@@ -471,6 +485,88 @@ const queueJob = (jobId: string, plan: QueuePlan): boolean => {
   })
   refreshNow()
   return true
+}
+
+export const severalWorld = ({
+  jobs,
+  views,
+  isPaused,
+  limits
+}: Pick<ReturnType<typeof store>, 'jobs' | 'views' | 'isPaused' | 'limits'>): SeveralWorld => ({
+  jobs,
+  views,
+  isPaused,
+  limits,
+  sharedProjects: sharedProjects(),
+  rulesOf: landRulesOf,
+  accessOf,
+  openWaveOf: (projectId) => openWave(projectId, jobs, views)
+})
+
+type SeveralStart = {
+  planned: ReadonlyArray<PlannedStart>
+  passes: ReadonlySet<string>
+  runsOnAuto: boolean
+}
+
+// Queues them all or none. The undo takes back every one that has not started since.
+export const queueSeveral = ({ planned, passes, runsOnAuto }: SeveralStart): boolean => {
+  const now = Date.now()
+  const first = lastOrder()
+  const known = store().jobs
+  const changed = new Map<string, Job>()
+  planned.forEach(({ job, plan }, index) => {
+    const project = useWorkspace.getState().projects.find((candidate) => candidate.id === job.projectId) ?? null
+    const choice = job.choice ?? projectThreadChoice(project, now)
+    const next: Job = {
+      ...job,
+      ...plan,
+      ...(runsOnAuto && canRunOnAuto(job) && { choice: { ...choice, access: 'auto' } }),
+      phase: { kind: 'queued', at: now },
+      isDue: false,
+      without: [...passes],
+      startError: null,
+      order: first + index
+    }
+    changed.set(job.id, withEvent(next, 'queued', now))
+  })
+  const all = known.map((job) => changed.get(job.id) ?? job)
+  const looping = planned.find(({ job }) => wouldLoop(all, changed.get(job.id) ?? job))
+  if (planned.length === 0) return false
+  if (looping) {
+    const { title } = looping.job
+    toast.error(t`“${title}” would wait for itself, so nothing was queued.`, {
+      id: MOVE_TOAST,
+      description: t`Another job waits for it and is in an earlier wave.`
+    })
+    return false
+  }
+  useJobs.setState({ jobs: all })
+  const startAt = planned[0]?.plan.startAt ?? null
+  const when = startAt === null ? '' : whenLabel(startAt, now)
+  refreshNow()
+  tellWithUndo(plural(planned.length, { one: 'Queued # job', other: 'Queued # jobs' }), {
+    description: when === '' ? undefined : t`Planned: ${when}`,
+    undo: () => undoSeveral([...changed.values()], new Map(planned.map(({ job }) => [job.id, job])))
+  })
+  return true
+}
+
+const undoSeveral = (after: ReadonlyArray<Job>, before: ReadonlyMap<string, Job>) => {
+  let count = 0
+  for (const { id, phase } of after) {
+    const known = before.get(id)
+    if (!known || findJob(id)?.phase !== phase) continue
+    count += 1
+    change(id, (job) => ({ ...job, ...movedParts(known), choice: known.choice }))
+  }
+  refreshNow()
+  const gone = after.length - count
+  toast(plural(count, { one: '# job is back in Pending', other: '# jobs are back in Pending' }), {
+    id: MOVE_TOAST,
+    description:
+      gone === 0 ? undefined : plural(gone, { one: '# had started and goes on.', other: '# had started and go on.' })
+  })
 }
 
 export const usualPlan = (job: Job): QueuePlan => {

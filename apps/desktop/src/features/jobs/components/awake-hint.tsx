@@ -5,7 +5,8 @@ import { cn } from '@/lib/utils'
 import { KEEP_AWAKE_AHEAD_MS } from '../constants'
 import { useOnBattery } from '../use-battery'
 
-type AwakeHintProps = { at: number; now: number; className?: string }
+// Null is right now, where it matters once the jobs have started.
+type AwakeHintProps = { at: number | null; now: number; className?: string }
 
 export const AwakeHint = ({ at, now, className }: AwakeHintProps) => {
   const keepAwake = useSettings((state) => state.keepAwake)
@@ -24,7 +25,7 @@ export const AwakeHint = ({ at, now, className }: AwakeHintProps) => {
     setTurnedOn(true)
   }
 
-  const isFar = at - now > KEEP_AWAKE_AHEAD_MS
+  const isFar = at !== null && at - now > KEEP_AWAKE_AHEAD_MS
   if (keepAwake && !isOnBattery && !isFar && !isTurnedOn) return null
   return (
     <p
@@ -45,7 +46,13 @@ export const AwakeHint = ({ at, now, className }: AwakeHintProps) => {
         ) : null
       ) : (
         <>
-          <Trans>Keep awake is off, so this Mac may fall asleep before then, and nothing starts while it sleeps.</Trans>{' '}
+          {at === null ? (
+            <Trans>Keep awake is off, so this Mac may fall asleep, and the agents stop until it wakes.</Trans>
+          ) : (
+            <Trans>
+              Keep awake is off, so this Mac may fall asleep before then, and nothing starts while it sleeps.
+            </Trans>
+          )}{' '}
           <button
             type='button'
             onClick={handleTurnOn}

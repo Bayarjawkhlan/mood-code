@@ -21,6 +21,7 @@ import { ColumnGuide } from './column-guide'
 import { HeldBack } from './held-back'
 import { JobCard, JobProject } from './job-card'
 import { QuickAdd } from './quick-add'
+import { StartBar } from './start-bar'
 import { ThreadCards } from './thread-cards'
 
 type BoardProps = { columns: ReadonlyArray<BoardColumn>; now: number; isFiltered: boolean }
@@ -66,7 +67,12 @@ export const Board = ({ columns, now, isFiltered }: BoardProps) => {
     >
       {columns.map((column) => (
         <Column key={column.column} column={column} hint={hints?.get(column.column) ?? null} isFiltered={isFiltered}>
-          {column.column === 'pending' ? <QuickAdd ref={quickAddRef} onLeave={handleLeaveQuickAdd} /> : null}
+          {column.column === 'pending' ? (
+            <div className='flex shrink-0 flex-col gap-1.5'>
+              <QuickAdd ref={quickAddRef} onLeave={handleLeaveQuickAdd} />
+              <StartBar pending={column} />
+            </div>
+          ) : null}
           {column.groups.map((group) => (
             <Group key={group.key} column={column.column} group={group} now={now} tabStop={tabStop} />
           ))}

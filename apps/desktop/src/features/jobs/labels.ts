@@ -10,6 +10,7 @@ import type { FactoryState, StartWarning } from './engine'
 import type { SpentTotal } from './facts'
 import type { NotAlone } from './land'
 import type { Overlap } from './overlaps'
+import type { Stopper } from './several'
 import type { Job, JobEvent, JobGroup, JobReason, JobView, LandMode, LandProblem, NotCommitted } from './types'
 
 export const accessLabel = (access: Access) =>
@@ -558,6 +559,76 @@ export const landModeLabel = (mode: LandMode) => {
       return t`Collect on a landing branch`
     case 'lowRisk':
       return t`Merge when low risk`
+  }
+}
+
+type SeveralFacts = { count: number; running: number; waves: number; startAt: number | null }
+
+export const severalLabel = ({ count, running, waves, startAt }: SeveralFacts, now: number) => {
+  const jobs = plural(count, { one: '# job', other: '# jobs' })
+  const inWaves = waves > 1 ? plural(waves, { other: `${jobs} in # waves` }) : jobs
+  const beside = running < count ? t`${inWaves}, ${running} at a time` : inWaves
+  if (startAt === null) return t`${beside}, from now on.`
+  const when = isSameDay(startAt, now) ? formatClock(startAt) : formatDate(startAt, { ...WEEKDAY_DAY, ...CLOCK })
+  return t`${beside}, from ${when}.`
+}
+
+export const landNote = (modes: ReadonlyArray<LandMode>) => {
+  const [mode] = modes
+  if (modes.length > 1) return t`Each project follows its own merge rule.`
+  switch (mode) {
+    case 'collect':
+      return t`What passes its check and review goes onto a landing branch, which you merge once.`
+    case 'lowRisk':
+      return t`What passes and is low risk is merged by itself. The rest waits for your review.`
+    default:
+      return t`Each waits for your review.`
+  }
+}
+
+export const stopperLabel = (stopper: Stopper, project: string, isOneOfMany: boolean) => {
+  switch (stopper.kind) {
+    case 'paused':
+      return t`Jobs are paused, so none of them starts.`
+    case 'noCheck':
+      if (stopper.wave === null) return t`“${project}” has no confirmed check command, so its jobs come back unchecked.`
+      return t`“${project}” has no confirmed check command. Without a check nothing lands by itself, so wave ${stopper.wave} waits for you.`
+    case 'wavesWait': {
+      const { wave, mode } = stopper
+      const before = wave - 1
+      if (mode === 'lowRisk') return t`Wave ${wave} waits until you merge what is not low risk.`
+      return isOneOfMany
+        ? t`In “${project}”, wave ${wave} waits until you merge wave ${before}.`
+        : t`Wave ${wave} waits until you merge wave ${before}.`
+    }
+    case 'open': {
+      const { wave, jobs } = stopper
+      const title = jobs[0]?.title ?? ''
+      return jobs.length === 1
+        ? t`Wave ${wave} also waits for “${title}”, which is still open and needs you.`
+        : plural(jobs.length, { other: `Wave ${wave} also waits for # open jobs that need you.` })
+    }
+    case 'ownersInTheWay': {
+      const { wave, jobs } = stopper
+      const title = jobs[0]?.title ?? ''
+      return jobs.length === 1
+        ? t`Only you can merge “${title}”, so wave ${wave} waits for you.`
+        : plural(jobs.length, { other: `Only you can merge # of these jobs, so wave ${wave} waits for you.` })
+    }
+    case 'asksBefore': {
+      const title = stopper.jobs[0]?.title ?? ''
+      return stopper.jobs.length === 1
+        ? t`The access of “${title}” lets its agent stop and ask you before a command.`
+        : plural(stopper.jobs.length, {
+            other: 'The access of # jobs lets their agents stop and ask you before a command.'
+          })
+    }
+    case 'asksPlan': {
+      const title = stopper.jobs[0]?.title ?? ''
+      return stopper.jobs.length === 1
+        ? t`“${title}” shows you its plan first and waits for your yes.`
+        : plural(stopper.jobs.length, { other: '# jobs show you their plan first and wait for your yes.' })
+    }
   }
 }
 

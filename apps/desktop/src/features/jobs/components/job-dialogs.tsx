@@ -7,10 +7,12 @@ import { MoveDialogs } from './move-dialogs'
 import { PastedJobsDialog } from './pasted-jobs-dialog'
 import { QueuePopover } from './queue-popover'
 import { RecipesDialog } from './recipes-dialog'
+import { StartSeveralDialog } from './start-several-dialog'
 
 export const JobDialogs = () => (
   <>
     <QueuePopover />
+    <StartSeveralDialog />
     <MoveDialogs />
     <PastedJobsDialog />
     <BreakdownDialog />

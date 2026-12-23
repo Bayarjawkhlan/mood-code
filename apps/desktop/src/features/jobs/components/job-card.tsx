@@ -18,6 +18,7 @@ import { recipeOf } from '../recipes'
 import { resultLines } from '../results'
 import { useJobs } from '../store'
 import type { Job, JobView } from '../types'
+import { usePick } from '../use-pick'
 import { JobFactsLine } from './job-facts'
 import { JobMenuItems } from './job-menu'
 import { StageSteps } from './stage-steps'
@@ -33,7 +34,7 @@ type JobCardProps = {
 
 export const JobCard = memo(({ job, view, now, isTabStop, isCarried, isOpen }: JobCardProps) => {
   const translate = useTranslate()
-  const openJob = useJobs((state) => state.openJob)
+  const { isPicked, handleOpen } = usePick(job, view)
 
   const isFinished = view.group === 'finished'
   return (
@@ -44,6 +45,7 @@ export const JobCard = memo(({ job, view, now, isTabStop, isCarried, isOpen }: J
           'group/card relative flex cursor-default flex-col gap-1.5 rounded-[3px] border border-line bg-background px-2.5 py-2 [contain-intrinsic-size:auto_76px] [content-visibility:auto] hover:border-line2 has-data-[state=open]:border-line2 [&_img]:pointer-events-none',
           view.group === 'needsYou' && 'border-l-warn',
           isOpen && 'border-line2 bg-raise',
+          isPicked && 'border-foreground bg-raise hover:border-foreground',
           isCarried && 'opacity-40'
         )}
       >
@@ -52,7 +54,8 @@ export const JobCard = memo(({ job, view, now, isTabStop, isCarried, isOpen }: J
           data-job-button
           tabIndex={isTabStop ? 0 : -1}
           aria-label={cardLabel(job, view, translate(COLUMN_LABELS[view.column]), now)}
-          onClick={() => openJob(job.id)}
+          aria-pressed={isPicked || undefined}
+          onClick={handleOpen}
           className='absolute inset-0 rounded-[3px] focus-ring'
         />
         <div className='pointer-events-none flex items-start gap-1.5'>

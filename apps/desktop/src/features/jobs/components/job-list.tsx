@@ -7,10 +7,12 @@ import { COLUMN_LABELS, FINISHED_PAGE_SIZE } from '../constants'
 import { cardLabel, groupLabel } from '../labels'
 import { useJobs } from '../store'
 import type { Job, JobView } from '../types'
+import { usePick } from '../use-pick'
 import { HeldBack } from './held-back'
 import { JobContextMenu, JobMenuButton, JobNotes, JobProject, JobState } from './job-card'
 import { JobFactsLine } from './job-facts'
 import { QuickAdd } from './quick-add'
+import { StartBar } from './start-bar'
 import { ThreadCards } from './thread-cards'
 
 type JobListProps = { columns: ReadonlyArray<BoardColumn>; now: number }
@@ -21,7 +23,10 @@ export const JobList = ({ columns, now }: JobListProps) => {
 
   return (
     <div className='@container min-h-0 flex-1 overflow-y-auto px-5 pt-3 pb-10'>
-      <QuickAdd onLeave={() => undefined} />
+      <div className='flex flex-col gap-2'>
+        <QuickAdd onLeave={() => undefined} />
+        <StartBar pending={columns.find(({ column }) => column === 'pending')} />
+      </div>
       {columns.map(({ column, count, groups }) => (
         <section key={column} aria-label={translate(COLUMN_LABELS[column])} className='pt-5'>
           <h2 className='flex items-center gap-2 pb-1'>
@@ -75,7 +80,7 @@ type JobRowProps = { job: Job; view: JobView; now: number; isOpen: boolean }
 
 const JobRow = memo(({ job, view, now, isOpen }: JobRowProps) => {
   const translate = useTranslate()
-  const openJob = useJobs((state) => state.openJob)
+  const { isPicked, handleOpen } = usePick(job, view)
 
   return (
     <JobContextMenu job={job} view={view}>
@@ -83,14 +88,16 @@ const JobRow = memo(({ job, view, now, isOpen }: JobRowProps) => {
         data-job-card={job.id}
         className={cn(
           'group/card relative flex items-center gap-2 border-b border-line px-1 py-1.5 [contain-intrinsic-size:auto_33px] [content-visibility:auto] hover:bg-raise has-data-[state=open]:bg-raise',
-          isOpen && 'bg-raise'
+          isOpen && 'bg-raise',
+          isPicked && 'bg-raise shadow-[inset_2px_0_0_var(--foreground)]'
         )}
       >
         <button
           type='button'
           data-job-button
           aria-label={cardLabel(job, view, translate(COLUMN_LABELS[view.column]), now)}
-          onClick={() => openJob(job.id)}
+          aria-pressed={isPicked || undefined}
+          onClick={handleOpen}
           className='absolute inset-0 focus-ring'
         />
         <span className='pointer-events-none flex min-w-0 flex-1 items-center gap-2'>

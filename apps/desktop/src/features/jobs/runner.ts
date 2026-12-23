@@ -125,6 +125,11 @@ const startChoiceOf = (job: Job) => {
   return project ? usableChoice(job.choice ?? projectThreadChoice(project, Date.now())) : null
 }
 
+// What the job's agent may do without asking, now or once it starts.
+export const accessOf = (job: Job) => (findThread(job.threadId)?.choice ?? startChoiceOf(job))?.access ?? 'supervised'
+
+export const sharedProjects = () => new Set([...isSharedByProject].flatMap(([id, isShared]) => (isShared ? [id] : [])))
+
 const highUsageNow = (choice: ModelChoice) => {
   const usage = useProviders.getState().usage[choice.instanceId]
   return usage ? highUsage(usage, choice, { stopAt: store().usageStopAt, now: Date.now() }) : null
@@ -182,7 +187,7 @@ const worldNow = (): JobsWorld => {
     landing: landingNow(),
     checksAtOnce,
     reviewersOf: (job) => reviewersOf(job, recipes),
-    sharedProjects: new Set([...isSharedByProject].flatMap(([id, isShared]) => (isShared ? [id] : [])))
+    sharedProjects: sharedProjects()
   }
 }
 

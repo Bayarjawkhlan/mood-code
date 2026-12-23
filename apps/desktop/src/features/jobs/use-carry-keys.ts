@@ -7,6 +7,7 @@ import { focusCard } from './board-dom'
 import { useCarry } from './carry'
 import { COLUMN_LABELS } from './constants'
 import { useJobDialogs } from './dialogs'
+import { useJobs } from './store'
 import type { JobColumn } from './types'
 import { dropJob } from './utils'
 
@@ -94,6 +95,12 @@ export const useCarryKeys = ({ columns, hintOf }: CarryKeysOptions) => {
     } else if (isArrow(event.key)) {
       event.preventDefault()
       moveFocus(id, event.key)
+    } else if (event.key === 'x' && useJobs.getState().views.get(id)?.column === 'pending') {
+      event.preventDefault()
+      useJobDialogs.getState().togglePicked(id)
+    } else if (event.key === 'Escape' && useJobDialogs.getState().picked.size > 0) {
+      event.preventDefault()
+      useJobDialogs.getState().clearPicked()
     }
   }
 

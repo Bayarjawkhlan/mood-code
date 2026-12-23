@@ -32,6 +32,8 @@ import {
   throwAwayWork,
   watchJobs
 } from './runner'
+import { planSeveral } from './several'
+import type { HowSeveral } from './several'
 import { isHeldByJob, useJobs } from './store'
 import { startJobTools } from './tools'
 import type { Job } from './types'
@@ -48,7 +50,9 @@ import {
   makeJobsOfIssues,
   moveJob,
   openJobEditor,
+  queueSeveral,
   saveJobEditor,
+  severalWorld,
   startByHand,
   takeJobCommand
 } from './utils'
@@ -1677,7 +1681,7 @@ describe('the tools agents get', () => {
     const bot = { botId: 'b', role: 'chat' as const, source: 'chat' as const, requester: null }
     const schedule = { id: 's' }
     const others = [
-      aThread('bot', { projectId: P1, title: 'Triage', bot } as Partial<Thread>),
+      aThread('bot', { projectId: P1, title: 'Triage', bot }),
       aThread('auto', { projectId: P1, schedule } as unknown as Partial<Thread>),
       aThread('mine', { projectId: P1 })
     ]
@@ -1789,6 +1793,46 @@ describe('an evening with untouched settings', () => {
     await settle(10 * HOUR)
     expect(jobsNow().map(({ id }) => placeOf(id).slice(0, 2))).toEqual(TEN.map(() => ['done', 'toReview']))
     expect(new Set(jobsNow().map(({ threadId }) => threadId)).size).toBe(10)
+  })
+
+  const fromSheet = (patch: Partial<HowSeveral> = {}) => {
+    const how = { waveSize: null, startAt: null, putsOwnersLast: false, passes: new Set<string>(), runsOnAuto: false }
+    return { ...how, planned: planSeveral(jobsNow(), { ...how, ...patch }, severalWorld(useJobs.getState())), ...patch }
+  }
+
+  it('starts all ten from one sheet at the time that was picked', async () => {
+    await begin(TEN.map((id) => aJob(id, { recipe: 'standard' })))
+    worksFor(20)
+    expect(queueSeveral(fromSheet({ startAt: Date.now() + 2 * HOUR }))).toBe(true)
+    await settle(HOUR)
+    expect(app.sent).toEqual([])
+    await settle(9 * HOUR)
+    expect(jobsNow().map(({ id }) => placeOf(id).slice(0, 2))).toEqual(TEN.map(() => ['done', 'toReview']))
+  })
+
+  it('takes back with one undo what has not started, and only that', async () => {
+    await begin(TEN.map((id) => aJob(id)))
+    queueSeveral(fromSheet({ runsOnAuto: true }))
+    expect(toasts.filter(({ undo }) => undo !== null).length).toBe(1)
+    await settle(MINUTE)
+    expect(must('j0').choice?.access).toBe('auto')
+    toasts.findLast(({ undo }) => undo !== null)?.undo?.()
+    const columns = jobsNow().map(({ id }) => placeOf(id)[0])
+    expect(columns.filter((column) => column === 'implementing').length).toBe(2)
+    expect(columns.filter((column) => column === 'pending').length).toBe(8)
+    expect([must('j9').choice, must('j9').wave]).toEqual([null, null])
+  })
+
+  it('queues none when one of them would wait for itself', async () => {
+    await begin([])
+    useJobs.getState().setPaused(true)
+    useJobs.getState().add([aJob('a'), aJob('b'), queued('x', 1, { after: ['b'] })])
+    refreshNow()
+    const picked = { ...fromSheet({ waveSize: 1 }) }
+    const planned = picked.planned.filter(({ job }) => job.id !== 'x')
+    expect(planned.map(({ plan }) => plan.wave)).toEqual([1, 2])
+    expect(queueSeveral({ ...picked, planned })).toBe(false)
+    expect(placeOf('a')[0]).toBe('pending')
   })
 })
 

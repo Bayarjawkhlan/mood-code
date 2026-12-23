@@ -27,6 +27,10 @@ type JobDialogsStore = {
   // Text pasted or typed that holds more than one job, offered as a list.
   pasted: { text: string } | null
   isBreakingDown: boolean
+  // The jobs of Pending that can be started together, and the ones ticked at first. Null ticks a whole project.
+  starting: { offered: ReadonlyArray<string>; ticked: ReadonlyArray<string> | null } | null
+  // Cards of Pending that were selected.
+  picked: ReadonlySet<string>
   areRecipesOpen: boolean
   isInsightOpen: boolean
   // The project whose GitHub issues are being picked as jobs.
@@ -41,6 +45,9 @@ type JobDialogsStore = {
   setReading: (reading: JobDialogsStore['reading']) => void
   setPasted: (pasted: { text: string } | null) => void
   setBreakingDown: (isBreakingDown: boolean) => void
+  setStarting: (starting: JobDialogsStore['starting']) => void
+  togglePicked: (jobId: string) => void
+  clearPicked: () => void
   setRecipesOpen: (areRecipesOpen: boolean) => void
   setInsightOpen: (isInsightOpen: boolean) => void
   setIssuesOf: (issuesOf: JobDialogsStore['issuesOf']) => void
@@ -55,6 +62,8 @@ export const useJobDialogs = create<JobDialogsStore>()((set) => ({
   reading: null,
   pasted: null,
   isBreakingDown: false,
+  starting: null,
+  picked: new Set(),
   areRecipesOpen: false,
   isInsightOpen: false,
   issuesOf: null,
@@ -66,6 +75,14 @@ export const useJobDialogs = create<JobDialogsStore>()((set) => ({
   setReading: (reading) => set({ reading }),
   setPasted: (pasted) => set({ pasted }),
   setBreakingDown: (isBreakingDown) => set({ isBreakingDown }),
+  setStarting: (starting) => set({ starting }),
+  togglePicked: (jobId) =>
+    set(({ picked }) => {
+      const next = new Set(picked)
+      if (!next.delete(jobId)) next.add(jobId)
+      return { picked: next }
+    }),
+  clearPicked: () => set({ picked: new Set() }),
   setRecipesOpen: (areRecipesOpen) => set({ areRecipesOpen }),
   setInsightOpen: (isInsightOpen) => set({ isInsightOpen }),
   setIssuesOf: (issuesOf) => set({ issuesOf }),

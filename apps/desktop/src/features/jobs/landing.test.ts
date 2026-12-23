@@ -23,9 +23,11 @@ import {
 } from './landing'
 import { changeJob } from './now'
 import { pauseJob, refreshNow, reopenJob, takeAsIs, watchJobs } from './runner'
+import { planSeveral, stoppersOf } from './several'
 import { useJobs } from './store'
 import { startJobTools } from './tools'
 import type { Job, LandMode } from './types'
+import { queueSeveral, severalWorld } from './utils'
 
 const ROOT = '/code/p1'
 
@@ -780,6 +782,30 @@ describe('after the app went away', () => {
       close()
     }
   })
+})
+
+describe('an evening from the sheet', () => {
+  it('runs ten jobs in waves on the landing branch, each wave from what the last one left', async () => {
+    const ids = Array.from({ length: 10 }, (_, index) => `n${index}`)
+    const base = app.git.tip('main')
+    await start(
+      'collect',
+      ids.map((id) => ({ ...job(id), wave: null, phase: { kind: 'pending', at: 1 } })),
+      1
+    )
+    const how = { waveSize: 3, startAt: null, putsOwnersLast: false, passes: new Set<string>(), runsOnAuto: false }
+    const world = severalWorld(useJobs.getState())
+    const planned = planSeveral(jobsNow(), how, world)
+    expect(stoppersOf(planned, how, { ...world, accessOf: () => 'auto' })).toEqual([])
+    expect(queueSeveral({ planned, ...how })).toBe(true)
+    await settle(9 * 60 * MINUTE)
+    for (const id of ids) expect(placeOf(id)).toEqual(['toReview', 'landed'])
+    const files = app.git.filesOn(night().branch)
+    expect(ids.filter((id) => files[`${id}.ts`] === undefined)).toEqual([])
+    expect(app.git.tip('main')).toBe(base)
+    expectOnlyPassed()
+    expectNothingLost()
+  }, 60_000)
 })
 
 describe('a night on the landing branch', () => {

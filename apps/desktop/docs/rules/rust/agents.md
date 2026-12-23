@@ -214,6 +214,13 @@ differs from the last one sent, so an edited soul or memory reaches the agent on
 bot's notes (`bots/<handle>/`) only to that bot's own sessions (`--own-bot`), and on OpenCode, where threads share one
 server, to none; the owner's Memory page and its graph list them all.
 
+A bot's look around opens with the role `look`: Supervised, without the user's MCP servers, and `bots/look.rs` answers
+every request itself, so only its list of reading `git` and `gh` commands runs and nobody is asked. A
+command the facts in `agents/approval.rs` do not explain is refused.
+
+A turn asked for by someone else, or started by a trigger, carries its own access to every tool call. Work out what a
+bot tool may do from that turn (`capOf` in `features/orchestration/delivery.ts`), never from the bot's own access.
+
 The thread tools (`orchestration/tools.rs`, specs `desktop/0071` and `desktop/0086`)
 come from the same server when `OpenRequest.threads` is set: the server gets `--threads <port> --thread-token <token>`
 and forwards each call over loopback to the app (`orchestration/`), which hands it to the web view. OpenCode never

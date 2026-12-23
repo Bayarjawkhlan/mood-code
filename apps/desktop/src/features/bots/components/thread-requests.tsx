@@ -77,9 +77,9 @@ const ApprovalCard = ({ thread, isChat, approval }: ApprovalCardProps) => {
 
   const verb = approvalVerb(approval.kind, approval.tool)
   return (
-    <article className='flex items-start gap-3 rounded-[3px] border border-line bg-panel px-4 py-3'>
+    <article className='flex flex-wrap items-start gap-3 rounded-[3px] border border-line bg-panel px-4 py-3'>
       <ShieldIcon aria-hidden className='mt-0.5 size-4 shrink-0 text-warn' />
-      <div className='flex min-w-0 flex-1 flex-col gap-1.5'>
+      <div className='flex min-w-0 flex-1 basis-60 flex-col gap-1.5'>
         <h3 className='text-[13.5px] font-medium'>
           <Trans>{verb}: the agent asks first</Trans>
         </h3>
@@ -90,7 +90,7 @@ const ApprovalCard = ({ thread, isChat, approval }: ApprovalCardProps) => {
         ) : null}
         <Source thread={thread} isChat={isChat} />
       </div>
-      <div className='flex shrink-0 gap-1.5'>
+      <div className='ml-auto flex shrink-0 gap-1.5'>
         <Button size='sm' variant='secondary' disabled={answering !== null} onClick={() => handleAnswer('deny')}>
           <Trans>Deny</Trans>
         </Button>

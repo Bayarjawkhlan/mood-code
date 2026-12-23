@@ -148,13 +148,14 @@ src/
   and depth, the result text), `tools.rs` (the thread tools' and a bot chat's trigger tools' schemas, and the MCP side of the loopback call), `mod.rs`
   (the token bridge to the web view and the `threads_*` commands). Sub-thread worktrees and merges are in
   `git/worktrees.rs` and `git/snapshots.rs`.
-- `bots/`: bots (spec `_root/0076`, ADRs 0023 and 0024). `store.rs` (`bots.json` in the data folder, the bot folders under
+- `bots/`: bots (specs `_root/0076` and `_root/0088`, ADRs 0023 and 0024). `store.rs` (`bots.json` in the data folder, the bot folders under
   `<vault>/bots/<handle>/`, handles, file names a bot may have, saves that refuse a file changed on disk and keep
   `.backups/`, the triggers' saves), `triggers.rs` (the trigger model and the checks a saved trigger passes), `access.rs` (Who can ask and the
   GitHub channel's settings, their checks, and `admit`, the gate every outside request passes),
   `face.rs` (the drawn characters and colours, the picture check), `contents.rs` (what a new or shared bot holds: soul,
   skills, starter triggers, memory, with their limits), `starter.rs` (the triggers a bot came with, still off),
-  `package.rs` (the `.moodbot.json` format: strict, unknown keys refused), `fetch.rs` (a bot file from a public https
+  `look.rs` (what a look around may run), `tool_args.rs` (parsing the `bot_*` tools' arguments),
+  `package.rs` (the `.moodbot.json` format: strict, unknown keys refused; a plugin's bot templates pass it too), `fetch.rs` (a bot file from a public https
   link, checked again at every redirect), `text.rs` (hidden characters), `context.rs` (the `<bot>` block with the soul,
   memory, skills and starter triggers a bot's chat and workers get), `mod.rs` (`Bots` state, the `bots_*` commands,
   `bots-changed`, `session_bot` for `session_open`). `github/`: the GitHub channel on the

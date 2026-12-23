@@ -153,10 +153,10 @@ export const BoardRow = ({
                 #{pullRequest.number}
               </button>
             ) : null}
-            <span className='pointer-events-none w-16 shrink-0 text-right font-mono text-[11.5px] text-muted-foreground tabular-nums group-focus-within/item:hidden group-hover/item:hidden'>
+            <span className='pointer-events-none w-20 shrink-0 text-right font-mono text-[11.5px] whitespace-nowrap text-muted-foreground tabular-nums group-focus-within/item:hidden group-hover/item:hidden'>
               {timeAgo(item.updatedAt, now)}
             </span>
-            <span className='relative hidden w-16 shrink-0 justify-end group-focus-within/item:flex group-hover/item:flex has-[[aria-expanded=true]]:flex'>
+            <span className='relative hidden w-20 shrink-0 justify-end group-focus-within/item:flex group-hover/item:flex has-[[aria-expanded=true]]:flex'>
               <DropdownMenu>
                 <IconTooltip label={t`Item options`}>
                   <DropdownMenuTrigger asChild>

@@ -440,7 +440,7 @@ const theme = EditorView.theme({
   '.cm-diagnostic-dot-info': { backgroundColor: 'var(--code-info)' },
   '.cm-diagnostic-ruler': {
     position: 'absolute',
-    top: '0',
+    top: 'var(--editor-scroll-top, 0)',
     right: '0',
     bottom: '0',
     width: '6px',

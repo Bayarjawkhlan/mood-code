@@ -15,9 +15,10 @@ import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useTranslate } from '@/lib/i18n'
 import { ChevronDownIcon, ChevronUpIcon } from 'lucide-react'
 import { REFUSAL_LABELS } from '../constants'
+import { problemText } from '../problems'
 import { picksOf, sortedFiles, tickedIn, withFilesTicked } from '../results'
 import { useSearch } from '../store'
-import { loadPreview, problemText, relativeFolder, replaceIn } from '../utils'
+import { loadPreview, relativeFolder, replaceIn } from '../utils'
 
 type Shown = { kind: 'diff'; before: string; after: string } | { kind: 'message'; text: string }
 

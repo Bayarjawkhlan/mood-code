@@ -2298,8 +2298,9 @@ export const ipc = {
   replacePreview: (query: FindQuery, pick: ReplacePick, texts: Array<OpenText>) =>
     invoke<ReplacePreview>('replace_preview', { query, pick, texts }),
   // A new call cancels the one before it in this window.
-  findInText: (id: number, query: FindQuery, text: string) => invoke<FindInText>('find_in_text', { id, query, text }),
-  // `within` limits it to matches inside those ranges; empty takes the whole text.
+  // `within` limits it to matches inside those ranges; empty takes the whole text. A new `id` stops the last of `bar`.
+  findInText: (bar: number, id: number, query: FindQuery, text: string, within: Array<[number, number]>) =>
+    invoke<FindInText>('find_in_text', { bar, id, query, text, within }),
   replaceInText: (query: FindQuery, text: string, within: Array<[number, number]>) =>
     invoke<ReplaceInText>('replace_in_text', { query, text, within }),
   // Edits for many files from anywhere: a rename, a quick fix. A file that no longer has its `version` is left alone.

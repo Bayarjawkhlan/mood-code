@@ -1,6 +1,6 @@
 import { startCompletion } from '@codemirror/autocomplete'
 import { copyLineDown, copyLineUp, moveLineDown, moveLineUp, selectParentSyntax } from '@codemirror/commands'
-import { openSearchPanel, selectNextOccurrence, selectSelectionMatches } from '@codemirror/search'
+import { selectNextOccurrence, selectSelectionMatches } from '@codemirror/search'
 import type { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import type { MessageDescriptor } from '@lingui/core'
@@ -21,6 +21,7 @@ import { isIdeWindow } from '@/lib/window'
 import { formatTab, saveTab } from './buffers'
 import { closeTarget } from './close-target'
 import { MAX_EDITOR_GROUPS } from './constants'
+import { findNext, findPrevious, openFind } from './find'
 import { groupOf, newGroupId, useEditor } from './store'
 import type { CloseRequest, EditorTab, TabRef } from './types'
 
@@ -306,8 +307,18 @@ registerCommands([
     category: 'Editor',
     defaultKeys: keys('Meta+KeyF'),
     when: 'editor',
-    run: onEditorView(openSearchPanel)
+    run: onEditorView((view) => openFind(view, false))
   },
+  {
+    id: 'editor.replace',
+    title: msg`Replace in file`,
+    category: 'Editor',
+    defaultKeys: keys('Alt+Meta+KeyF'),
+    when: 'editor',
+    run: onEditorView((view) => openFind(view, true))
+  },
+  selectionCommand('editor.findNext', msg`Find next`, 'Meta+KeyG', findNext),
+  selectionCommand('editor.findPrevious', msg`Find previous`, 'Shift+Meta+KeyG', findPrevious),
   {
     id: 'editor.previousTab',
     title: msg`Previous tab`,

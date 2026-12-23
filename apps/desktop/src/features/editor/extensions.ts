@@ -34,6 +34,9 @@ import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { styleTags, tags } from '@lezer/highlight'
 import { isDarkTheme, useSettings } from '@/features/settings/store'
 import { codeTokenStyles } from './constants'
+import { findExtension } from './find'
+
+const LIBRARY_FIND_KEYS = new Set<string | undefined>(['Mod-f', 'F3', 'Mod-g', 'Escape'])
 
 export const languageCompartment = new Compartment()
 export const fontCompartment = new Compartment()
@@ -161,6 +164,7 @@ export const viewExtensions = (fontSize: number, wrap: boolean, showLineNumbers 
   syntaxHighlighting(highlightStyle),
   bracketMatching(),
   highlightSelectionMatches(),
+  findExtension(),
   editorTheme,
   colorScheme(),
   languageCompartment.of([]),
@@ -181,8 +185,8 @@ export const editingKeys = (onChange: (update: ViewUpdate) => void): Extension =
   keymap.of([
     ...closeBracketsKeymap,
     ...defaultKeymap,
-    // ⌘F is the registry's `editor.find`, so a rebinding moves it.
-    ...searchKeymap.filter((binding) => binding.key !== 'Mod-f'),
+    // The find bar is ours; of CodeMirror's own search only Go to line and the selection commands stay.
+    ...searchKeymap.filter(({ key }) => !LIBRARY_FIND_KEYS.has(key)),
     ...historyKeymap,
     ...foldKeymap,
     // ⌃Space is the registry's `editor.showCompletions`.

@@ -12,13 +12,13 @@ import { isIdeWindow } from '@/lib/window'
 import { CaseUpperIcon, ChevronRightIcon, EllipsisIcon, EyeOffIcon, FilePenLineIcon, RefreshCwIcon } from 'lucide-react'
 import { LISTED_MATCHES, SEARCH_DEBOUNCE_MS, SEARCH_TOGGLES } from '../constants'
 import { historyOf } from '../history'
+import { problemText } from '../problems'
 import { useSearch } from '../store'
 import {
   askToReplaceAll,
   cancelSearch,
   loadRecent,
   matchesIn,
-  problemText,
   rememberSearch,
   searchKey,
   sendToThread,

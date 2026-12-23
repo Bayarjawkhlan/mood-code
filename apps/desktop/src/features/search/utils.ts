@@ -21,7 +21,6 @@ import type {
   ReplacePick,
   SearchFile,
   SearchMatch,
-  SearchProblem,
   SearchQuery
 } from '@/lib/ipc'
 import { backendOf } from './backend'
@@ -217,24 +216,6 @@ export const rememberSearch = (root: string) => {
 export const openMatch = (root: string, path: string, match: SearchMatch) => {
   rememberSearch(root)
   revealInFile(path, { line: match.line, column: match.column, length: match.length })
-}
-
-export const problemText = (problem: SearchProblem) => {
-  switch (problem.type) {
-    case 'pattern': {
-      const { message } = problem
-      return t`Invalid regular expression: ${message}`
-    }
-    case 'unknownGroup': {
-      const { group, groups } = problem
-      const has = plural(groups, { 0: 'it has no groups', one: 'it has # group', other: 'it has # groups' })
-      return t`The search has no group ${group}: ${has}. Write $$ for a dollar sign.`
-    }
-    case 'glob': {
-      const { glob, message } = problem
-      return t`${glob} is not a valid pattern: ${message}`
-    }
-  }
 }
 
 const applyOpenEdits = (open: ReadonlyArray<OpenEdits>, unsaved: ReadonlyArray<UnsavedText>) =>

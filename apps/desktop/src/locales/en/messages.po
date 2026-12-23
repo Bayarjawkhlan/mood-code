@@ -620,7 +620,7 @@ msgstr "{count, plural, one {started # agent} other {started # agents}}"
 msgid "{count, plural, one {Try # more time} other {Try # more times}}"
 msgstr "{count, plural, one {Try # more time} other {Try # more times}}"
 
-#: src/features/memory/utils.ts:392
+#: src/features/memory/utils.ts:393
 msgid "{count, plural, one {Updated the links in # note} other {Updated the links in # notes}}"
 msgstr "{count, plural, one {Updated the links in # note} other {Updated the links in # notes}}"
 
@@ -910,7 +910,7 @@ msgstr "{label}: {summaryText}"
 msgid "{limit, plural, one {ran longer than # minute} other {ran longer than # minutes}}"
 msgstr "{limit, plural, one {ran longer than # minute} other {ran longer than # minutes}}"
 
-#: src/features/memory/components/memory-graph.tsx:220
+#: src/features/memory/components/memory-graph.tsx:229
 msgid "{lineCount, plural, one {# line} other {# lines}}"
 msgstr "{lineCount, plural, one {# line} other {# lines}}"
 
@@ -1183,7 +1183,7 @@ msgstr "{namespace} · {downloads} downloads · {license}"
 msgid "{needsYou, plural, one {{name}, # needs you} other {{name}, # need you}}"
 msgstr "{needsYou, plural, one {{name}, # needs you} other {{name}, # need you}}"
 
-#: src/features/memory/components/memory-graph.tsx:218
+#: src/features/memory/components/memory-graph.tsx:227
 msgid "{noteCount, plural, one {# note} other {# notes}}"
 msgstr "{noteCount, plural, one {# note} other {# notes}}"
 
@@ -1449,7 +1449,7 @@ msgstr "{title} keeps its shortcut"
 msgid "{title} stopped responding last time"
 msgstr "{title} stopped responding last time"
 
-#: src/features/memory/components/memory-graph.tsx:236
+#: src/features/memory/components/memory-graph.tsx:245
 msgid "{title}, {folder}, {lines, plural, one {# line} other {# lines}}"
 msgstr "{title}, {folder}, {lines, plural, one {# line} other {# lines}}"
 
@@ -2528,7 +2528,7 @@ msgstr "Accent"
 #: src/features/bots/components/bot-access.tsx:94
 #: src/features/bots/components/trigger-editor.tsx:388
 #: src/features/bots/constants.ts:20
-#: src/features/new-thread/components/thread-options.tsx:90
+#: src/features/new-thread/components/thread-options.tsx:93
 #: src/features/schedules/components/schedule-detail.tsx:191
 #: src/features/schedules/proposals.ts:98
 msgid "Access"
@@ -2924,7 +2924,7 @@ msgstr "Again after 1, 5 and 15 minutes, in the same run."
 #: src/features/bots/components/bot-settings.tsx:90
 #: src/features/bots/components/create-bot-dialog.tsx:288
 #: src/features/find-sessions/components/find-sessions-dialog.tsx:222
-#: src/features/new-thread/components/thread-options.tsx:75
+#: src/features/new-thread/components/thread-options.tsx:78
 #: src/features/schedules/components/editor-page.tsx:188
 #: src/features/schedules/components/schedule-detail.tsx:188
 msgid "Agent"
@@ -3423,7 +3423,7 @@ msgstr "Archived threads. Restore one to bring it back, or delete it for good."
 msgid "Arguments"
 msgstr "Arguments"
 
-#: src/features/memory/components/memory-graph.tsx:169
+#: src/features/memory/components/memory-graph.tsx:177
 msgid "Arranging the notes…"
 msgstr "Arranging the notes…"
 
@@ -3877,11 +3877,11 @@ msgstr "Bot triggers"
 msgid "Both"
 msgstr "Both"
 
-#: src/features/memory/utils.ts:302
+#: src/features/memory/utils.ts:303
 msgid "Both about {words}"
 msgstr "Both about {words}"
 
-#: src/features/memory/utils.ts:296
+#: src/features/memory/utils.ts:297
 msgid "Both tagged {tags}"
 msgstr "Both tagged {tags}"
 
@@ -4172,7 +4172,7 @@ msgstr "Category"
 msgid "Cause: files.ts:88, since last Tuesday. A small fix. Should a worker make it?"
 msgstr "Cause: files.ts:88, since last Tuesday. A small fix. Should a worker make it?"
 
-#: src/features/memory/components/graph-settings.tsx:94
+#: src/features/memory/components/graph-settings.tsx:99
 msgid "Center"
 msgstr "Center"
 
@@ -4710,7 +4710,7 @@ msgstr "Clear terminal history"
 msgid "Clear terminal history?"
 msgstr "Clear terminal history?"
 
-#: src/features/memory/components/memory-graph.tsx:207
+#: src/features/memory/components/memory-graph.tsx:216
 msgid "Clear the filters"
 msgstr "Clear the filters"
 
@@ -4745,8 +4745,8 @@ msgstr "Click to edit"
 #: src/features/composer/components/dictation-notice.tsx:57
 #: src/features/composer/components/image-viewer.tsx:94
 #: src/features/editor/components/tab-context-menu.tsx:24
-#: src/features/memory/components/note-view.tsx:104
-#: src/features/memory/components/note-view.tsx:107
+#: src/features/memory/components/note-view.tsx:125
+#: src/features/memory/components/note-view.tsx:126
 #: src/features/menu-bar/constants.ts:57
 #: src/features/settings/components/cli-update-dialog.tsx:88
 #: src/features/terminal/components/terminal-panel.tsx:196
@@ -5509,7 +5509,7 @@ msgstr "Could not add {name}"
 msgid "Could not add the agent"
 msgstr "Could not add the agent"
 
-#: src/features/memory/utils.ts:437
+#: src/features/memory/utils.ts:440
 msgid "Could not add the link: {reason}"
 msgstr "Could not add the link: {reason}"
 
@@ -5659,7 +5659,7 @@ msgstr "Could not delete {name}: {reason}"
 msgid "Could not delete the bot"
 msgstr "Could not delete the bot"
 
-#: src/features/memory/utils.ts:491
+#: src/features/memory/utils.ts:494
 msgid "Could not delete the note: {reason}"
 msgstr "Could not delete the note: {reason}"
 
@@ -5763,7 +5763,7 @@ msgstr "Could not merge into the parent"
 msgid "Could not merge the worktree"
 msgstr "Could not merge the worktree"
 
-#: src/features/memory/utils.ts:475
+#: src/features/memory/utils.ts:478
 msgid "Could not move the note: {reason}"
 msgstr "Could not move the note: {reason}"
 
@@ -5818,7 +5818,7 @@ msgstr "Could not open the page"
 msgid "Could not open the picker: {reason}"
 msgstr "Could not open the picker: {reason}"
 
-#: src/features/memory/utils.ts:512
+#: src/features/memory/utils.ts:515
 msgid "Could not open the project's notes: {reason}"
 msgstr "Could not open the project's notes: {reason}"
 
@@ -5980,8 +5980,8 @@ msgstr "Could not save the environment"
 msgid "Could not save the models"
 msgstr "Could not save the models"
 
-#: src/features/memory/utils.ts:454
-#: src/features/memory/utils.ts:465
+#: src/features/memory/utils.ts:457
+#: src/features/memory/utils.ts:468
 msgid "Could not save the note: {reason}"
 msgstr "Could not save the note: {reason}"
 
@@ -6079,9 +6079,9 @@ msgstr "Could not turn the trigger on"
 msgid "Could not undo the save of {name}: {reason}"
 msgstr "Could not undo the save of {name}: {reason}"
 
-#: src/features/memory/utils.ts:194
-#: src/features/memory/utils.ts:352
-#: src/features/memory/utils.ts:500
+#: src/features/memory/utils.ts:195
+#: src/features/memory/utils.ts:353
+#: src/features/memory/utils.ts:503
 #: src/features/skills/utils.ts:70
 msgid "Could not undo: {reason}"
 msgstr "Could not undo: {reason}"
@@ -6103,7 +6103,7 @@ msgstr "Could not update Mood Code"
 msgid "Could not update Mood Code."
 msgstr "Could not update Mood Code."
 
-#: src/features/memory/utils.ts:364
+#: src/features/memory/utils.ts:365
 msgid "Could not update the links in the open note: {reason}"
 msgstr "Could not update the links in the open note: {reason}"
 
@@ -6111,7 +6111,7 @@ msgstr "Could not update the links in the open note: {reason}"
 msgid "Could not update to Mood Code {version}"
 msgstr "Could not update to Mood Code {version}"
 
-#: src/features/memory/utils.ts:162
+#: src/features/memory/utils.ts:163
 msgid "Could not use that vault folder: {reason}"
 msgstr "Could not use that vault folder: {reason}"
 
@@ -6469,11 +6469,11 @@ msgstr "Default effort"
 msgid "Default model"
 msgstr "Default model"
 
-#: src/features/new-thread/components/thread-options.tsx:112
+#: src/features/new-thread/components/thread-options.tsx:116
 msgid "Defaults come from {name}’s project settings."
 msgstr "Defaults come from {name}’s project settings."
 
-#: src/features/new-thread/components/thread-options.tsx:113
+#: src/features/new-thread/components/thread-options.tsx:117
 msgid "Defaults come from your last pick and Settings → Threads."
 msgstr "Defaults come from your last pick and Settings → Threads."
 
@@ -6964,7 +6964,7 @@ msgstr "Done"
 msgid "Done, unread"
 msgstr "Done, unread"
 
-#: src/features/memory/components/graph-settings.tsx:90
+#: src/features/memory/components/graph-settings.tsx:95
 msgid "Dot size"
 msgstr "Dot size"
 
@@ -7135,7 +7135,7 @@ msgstr "Each worker is a sub-thread of {name}, in its own worktree when it chang
 #: src/features/formatter/components/custom-formatter-list.tsx:114
 #: src/features/inbox/utils.ts:56
 #: src/features/memory/components/note-menu.tsx:46
-#: src/features/memory/components/note-view.tsx:89
+#: src/features/memory/components/note-view.tsx:110
 #: src/features/menu-bar/constants.ts:69
 #: src/features/schedules/components/schedule-card.tsx:117
 #: src/features/schedules/components/schedule-detail.tsx:218
@@ -7407,7 +7407,7 @@ msgstr "Every id a command, shortcut or status item points to exists."
 msgid "Every item is in the sidebar."
 msgstr "Every item is in the sidebar."
 
-#: src/features/memory/components/memory-graph.tsx:133
+#: src/features/memory/components/memory-graph.tsx:141
 msgid "Every note becomes a dot here, with a line to each note it links to or is related to. Notes appear as agents save them, or when you write one."
 msgstr "Every note becomes a dot here, with a line to each note it links to or is related to. Notes appear as agents save them, or when you write one."
 
@@ -7867,8 +7867,8 @@ msgstr "Fires when someone asks you, the gh account, for a review."
 msgid "Firewall"
 msgstr "Firewall"
 
-#: src/features/memory/components/memory-graph.tsx:175
-#: src/features/memory/components/memory-graph.tsx:178
+#: src/features/memory/components/memory-graph.tsx:183
+#: src/features/memory/components/memory-graph.tsx:186
 msgid "Fit the whole graph"
 msgstr "Fit the whole graph"
 
@@ -7924,7 +7924,7 @@ msgstr "Folder the automation runs in"
 msgid "Folder…"
 msgstr "Folder…"
 
-#: src/features/memory/components/graph-settings.tsx:58
+#: src/features/memory/components/graph-settings.tsx:63
 msgid "Folders"
 msgstr "Folders"
 
@@ -7949,7 +7949,7 @@ msgstr "font size wrap language server lsp typescript javascript hover errors di
 msgid "For Mine and Review requested. All open and Closed set it themselves."
 msgstr "For Mine and Review requested. All open and Closed set it themselves."
 
-#: src/features/memory/components/graph-settings.tsx:93
+#: src/features/memory/components/graph-settings.tsx:98
 msgid "Forces"
 msgstr "Forces"
 
@@ -8461,9 +8461,9 @@ msgstr "Granted"
 msgid "Graph"
 msgstr "Graph"
 
-#: src/features/memory/components/graph-settings.tsx:39
-#: src/features/memory/components/memory-graph.tsx:185
-#: src/features/memory/components/memory-graph.tsx:188
+#: src/features/memory/components/graph-settings.tsx:44
+#: src/features/memory/components/memory-graph.tsx:193
+#: src/features/memory/components/memory-graph.tsx:197
 msgid "Graph settings"
 msgstr "Graph settings"
 
@@ -9260,7 +9260,7 @@ msgstr "Inbox"
 msgid "Incident scribe"
 msgstr "Incident scribe"
 
-#: src/features/memory/components/graph-settings.tsx:56
+#: src/features/memory/components/graph-settings.tsx:61
 msgid "Index files"
 msgstr "Index files"
 
@@ -10098,7 +10098,7 @@ msgstr "Line {lines}"
 msgid "Line numbers"
 msgstr "Line numbers"
 
-#: src/features/memory/components/graph-settings.tsx:91
+#: src/features/memory/components/graph-settings.tsx:96
 msgid "Line thickness"
 msgstr "Line thickness"
 
@@ -10131,15 +10131,15 @@ msgstr "Link"
 msgid "Link {path} to {target}"
 msgstr "Link {path} to {target}"
 
-#: src/features/memory/utils.ts:435
+#: src/features/memory/utils.ts:438
 msgid "Link added"
 msgstr "Link added"
 
-#: src/features/memory/components/graph-settings.tsx:97
+#: src/features/memory/components/graph-settings.tsx:102
 msgid "Link length"
 msgstr "Link length"
 
-#: src/features/memory/components/graph-settings.tsx:96
+#: src/features/memory/components/graph-settings.tsx:101
 msgid "Link pull"
 msgstr "Link pull"
 
@@ -10275,7 +10275,7 @@ msgstr "Login shell"
 msgid "Longest time for the check"
 msgstr "Longest time for the check"
 
-#: src/features/memory/components/graph-settings.tsx:88
+#: src/features/memory/components/graph-settings.tsx:93
 msgid "Look"
 msgstr "Look"
 
@@ -10530,7 +10530,7 @@ msgstr "Memory"
 msgid "Memory folders"
 msgstr "Memory folders"
 
-#: src/features/memory/components/memory-graph.tsx:151
+#: src/features/memory/components/memory-graph.tsx:159
 msgid "Memory graph, {noteCount} notes and {lineCount} lines. Arrow keys move between notes, Enter opens one, Escape clears."
 msgstr "Memory graph, {noteCount} notes and {lineCount} lines. Arrow keys move between notes, Enter opens one, Escape clears."
 
@@ -10546,7 +10546,7 @@ msgstr "Memory is off for every project in Settings → Memory."
 msgid "Memory used by Mood Code, agents and terminals"
 msgstr "Memory used by Mood Code, agents and terminals"
 
-#: src/features/memory/utils.ts:210
+#: src/features/memory/utils.ts:211
 msgid "Memory vault folder"
 msgstr "Memory vault folder"
 
@@ -10711,7 +10711,7 @@ msgstr "Missing"
 msgid "Missing {path}"
 msgstr "Missing {path}"
 
-#: src/features/memory/components/graph-settings.tsx:55
+#: src/features/memory/components/graph-settings.tsx:60
 msgid "Missing notes"
 msgstr "Missing notes"
 
@@ -11073,7 +11073,7 @@ msgstr "Move to Trash"
 msgid "Move up"
 msgstr "Move up"
 
-#: src/features/memory/utils.ts:484
+#: src/features/memory/utils.ts:487
 msgid "Moved “{title}” to the Trash"
 msgstr "Moved “{title}” to the Trash"
 
@@ -11130,11 +11130,11 @@ msgstr "Name, for example context7"
 msgid "Named after the thread: “{title}”"
 msgstr "Named after the thread: “{title}”"
 
-#: src/features/memory/utils.ts:299
+#: src/features/memory/utils.ts:300
 msgid "Named in this note"
 msgstr "Named in this note"
 
-#: src/features/memory/utils.ts:299
+#: src/features/memory/utils.ts:300
 msgid "Names this note"
 msgstr "Names this note"
 
@@ -11317,7 +11317,7 @@ msgstr "New mail in your inbox"
 
 #: src/features/memory/components/memory-header.tsx:71
 #: src/features/memory/components/note-editor.tsx:136
-#: src/routes/memory.tsx:157
+#: src/routes/memory.tsx:159
 msgid "New note"
 msgstr "New note"
 
@@ -11700,7 +11700,7 @@ msgstr "No labels"
 msgid "No language matches."
 msgstr "No language matches."
 
-#: src/features/memory/components/memory-graph.tsx:212
+#: src/features/memory/components/memory-graph.tsx:221
 msgid "No lines yet. A note gets one when it links to another with [[ ]], or shares a tag or a subject with it."
 msgstr "No lines yet. A note gets one when it links to another with [[ ]], or shares a tag or a subject with it."
 
@@ -11745,15 +11745,15 @@ msgstr "No models pulled"
 msgid "No models to show. Hidden models come back in Settings → Providers."
 msgstr "No models to show. Hidden models come back in Settings → Providers."
 
-#: src/features/memory/components/memory-graph.tsx:260
+#: src/features/memory/components/memory-graph.tsx:269
 msgid "No note has this name yet"
 msgstr "No note has this name yet"
 
-#: src/routes/memory.tsx:143
+#: src/routes/memory.tsx:145
 msgid "No note open"
 msgstr "No note open"
 
-#: src/features/memory/components/memory-graph.tsx:201
+#: src/features/memory/components/memory-graph.tsx:210
 msgid "No note passes the filters."
 msgstr "No note passes the filters."
 
@@ -11761,7 +11761,7 @@ msgstr "No note passes the filters."
 msgid "No note shares a tag or a subject with this one."
 msgstr "No note shares a tag or a subject with this one."
 
-#: src/features/memory/utils.ts:510
+#: src/features/memory/utils.ts:513
 msgid "No notes for {name} yet"
 msgstr "No notes for {name} yet"
 
@@ -12263,7 +12263,7 @@ msgstr "Notes before the standup"
 msgid "Notes for today’s meetings"
 msgstr "Notes for today’s meetings"
 
-#: src/features/memory/components/graph-settings.tsx:53
+#: src/features/memory/components/graph-settings.tsx:58
 msgid "Notes with no lines"
 msgstr "Notes with no lines"
 
@@ -12324,7 +12324,7 @@ msgstr "Nothing to commit"
 msgid "Nothing to download"
 msgstr "Nothing to download"
 
-#: src/features/memory/components/memory-graph.tsx:130
+#: src/features/memory/components/memory-graph.tsx:138
 msgid "Nothing to draw yet"
 msgstr "Nothing to draw yet"
 
@@ -12702,8 +12702,8 @@ msgstr "Open an IDE window to move its sidebar"
 msgid "Open as a project"
 msgstr "Open as a project"
 
-#: src/features/memory/components/note-view.tsx:94
-#: src/features/memory/components/note-view.tsx:97
+#: src/features/memory/components/note-view.tsx:115
+#: src/features/memory/components/note-view.tsx:118
 msgid "Open full page"
 msgstr "Open full page"
 
@@ -13033,7 +13033,7 @@ msgstr "Other computer"
 msgid "Other computers this Mac runs threads and terminals on."
 msgstr "Other computers this Mac runs threads and terminals on."
 
-#: src/features/memory/utils.ts:284
+#: src/features/memory/utils.ts:285
 msgid "Other files"
 msgstr "Other files"
 
@@ -13357,7 +13357,7 @@ msgstr "Pick a file to see and edit it here."
 msgid "Pick a model to use fast mode."
 msgstr "Pick a model to use fast mode."
 
-#: src/routes/memory.tsx:146
+#: src/routes/memory.tsx:148
 msgid "Pick a note on the left to read it, or write one yourself. Agents read these notes by their labels; the ones you write are never changed by the curator."
 msgstr "Pick a note on the left to read it, or write one yourself. Agents read these notes by their labels; the ones you write are never changed by the curator."
 
@@ -13731,8 +13731,8 @@ msgstr "Prompts that run on a timer"
 msgid "Prompts to start from. Fill in the part in brackets before you send one."
 msgstr "Prompts to start from. Fill in the part in brackets before you send one."
 
-#: src/features/memory/components/note-view.tsx:132
-#: src/features/memory/components/note-view.tsx:134
+#: src/features/memory/components/note-view.tsx:148
+#: src/features/memory/components/note-view.tsx:150
 msgid "Properties"
 msgstr "Properties"
 
@@ -13895,7 +13895,7 @@ msgstr "Purple"
 msgid "Push"
 msgstr "Push"
 
-#: src/features/memory/components/graph-settings.tsx:95
+#: src/features/memory/components/graph-settings.tsx:100
 msgid "Push apart"
 msgstr "Push apart"
 
@@ -14264,7 +14264,7 @@ msgstr "Refuse after 10 minutes"
 msgid "Related"
 msgstr "Related"
 
-#: src/features/memory/components/graph-settings.tsx:52
+#: src/features/memory/components/graph-settings.tsx:57
 msgid "Related notes"
 msgstr "Related notes"
 
@@ -14518,11 +14518,11 @@ msgstr "Removed {name}"
 msgid "Removed {name}, but it still trusts this computer"
 msgstr "Removed {name}, but it still trusts this computer"
 
-#: src/features/memory/utils.ts:340
+#: src/features/memory/utils.ts:341
 msgid "Removed {when}"
 msgstr "Removed {when}"
 
-#: src/features/memory/utils.ts:105
+#: src/features/memory/utils.ts:106
 msgid "Removed from memory: {label}"
 msgstr "Removed from memory: {label}"
 
@@ -14694,7 +14694,7 @@ msgstr "Requesting changes…"
 msgid "required"
 msgstr "required"
 
-#: src/features/memory/components/graph-settings.tsx:100
+#: src/features/memory/components/graph-settings.tsx:105
 #: src/features/plugins/components/plugin-detail-dialog.tsx:212
 #: src/features/remote/components/devices-section.tsx:310
 #: src/features/settings/components/project-page.tsx:198
@@ -15126,7 +15126,7 @@ msgstr "Run it once now"
 msgid "Run now"
 msgstr "Run now"
 
-#: src/features/new-thread/components/thread-options.tsx:60
+#: src/features/new-thread/components/thread-options.tsx:61
 #: src/features/schedules/components/schedule-detail.tsx:166
 #: src/features/schedules/components/where-fields.tsx:121
 msgid "Run on"
@@ -15358,7 +15358,7 @@ msgstr "Saved"
 msgid "Saved {name}"
 msgstr "Saved {name}"
 
-#: src/features/memory/utils.ts:336
+#: src/features/memory/utils.ts:337
 msgid "Saved {when}"
 msgstr "Saved {when}"
 
@@ -15378,7 +15378,7 @@ msgstr "Saved prompts"
 msgid "Saved prompts were removed"
 msgstr "Saved prompts were removed"
 
-#: src/features/memory/utils.ts:101
+#: src/features/memory/utils.ts:102
 msgid "Saved to memory: {label}"
 msgstr "Saved to memory: {label}"
 
@@ -16035,7 +16035,7 @@ msgstr "Shortcuts"
 #: src/features/agent-hub/components/mcp-table.tsx:59
 #: src/features/bots/components/bot-chat.tsx:53
 #: src/features/bots/components/part-choice.tsx:54
-#: src/features/memory/components/graph-settings.tsx:42
+#: src/features/memory/components/graph-settings.tsx:47
 #: src/features/plugins/components/plugins-toolbar.tsx:52
 #: src/features/simulators/components/device-row.tsx:101
 #: src/features/usage/components/usage-header.tsx:84
@@ -16046,7 +16046,7 @@ msgstr "Show"
 msgid "Show {hidden} more"
 msgstr "Show {hidden} more"
 
-#: src/features/memory/components/graph-settings.tsx:68
+#: src/features/memory/components/graph-settings.tsx:73
 #: src/features/sidebar/components/hidden-projects.tsx:93
 msgid "Show {name}"
 msgstr "Show {name}"
@@ -16079,6 +16079,11 @@ msgstr "Show all commands"
 #: src/features/usage/components/limits-view.tsx:55
 msgid "Show as"
 msgstr "Show as"
+
+#: src/features/memory/components/note-view.tsx:115
+#: src/features/memory/components/note-view.tsx:118
+msgid "Show beside the graph"
+msgstr "Show beside the graph"
 
 #: src/features/settings/constants.ts:849
 msgid "Show bold text in the bright variant of its colour, as most terminals do."
@@ -16159,7 +16164,7 @@ msgstr "Show more"
 msgid "Show notifications"
 msgstr "Show notifications"
 
-#: src/features/memory/components/graph-settings.tsx:44
+#: src/features/memory/components/graph-settings.tsx:49
 msgid "Show only notes matching"
 msgstr "Show only notes matching"
 
@@ -16416,7 +16421,7 @@ msgstr "Skip the thread or terminal shown in the window, even while you are in a
 msgid "Skip this version"
 msgstr "Skip this version"
 
-#: src/routes/memory.tsx:116
+#: src/routes/memory.tsx:118
 msgid "Skip to the graph"
 msgstr "Skip to the graph"
 
@@ -17198,11 +17203,11 @@ msgstr "Tab"
 msgid "Tabs"
 msgstr "Tabs"
 
-#: src/features/memory/components/memory-graph.tsx:258
+#: src/features/memory/components/memory-graph.tsx:267
 msgid "Tag"
 msgstr "Tag"
 
-#: src/features/memory/components/graph-settings.tsx:54
+#: src/features/memory/components/graph-settings.tsx:59
 msgid "Tags"
 msgstr "Tags"
 
@@ -17346,7 +17351,7 @@ msgstr "Text and layout"
 msgid "Text from GitHub, a web call or the check is marked as outside content, so the agent does not take it for your instructions."
 msgstr "Text from GitHub, a web call or the check is marked as outside content, so the agent does not take it for your instructions."
 
-#: src/features/memory/components/graph-settings.tsx:89
+#: src/features/memory/components/graph-settings.tsx:94
 msgid "Text size"
 msgstr "Text size"
 
@@ -17463,7 +17468,7 @@ msgstr "The agent remembers earlier runs. The thread grows, and so does what eac
 msgid "The agent will run commands and edit files anywhere your account can reach, without asking first."
 msgstr "The agent will run commands and edit files anywhere your account can reach, without asking first."
 
-#: src/features/new-thread/components/thread-options.tsx:110
+#: src/features/new-thread/components/thread-options.tsx:114
 msgid "The agent works in an empty scratch folder made for this thread."
 msgstr "The agent works in an empty scratch folder made for this thread."
 
@@ -18120,7 +18125,7 @@ msgstr "The tool server does not work: {error}"
 msgid "The tool’s page has no network at all: no `fetch`, no remote scripts, fonts, images, frames or forms. Ship every file in the plugin and use `mood.fetch` for data."
 msgstr "The tool’s page has no network at all: no `fetch`, no remote scripts, fonts, images, frames or forms. Ship every file in the plugin and use `mood.fetch` for data."
 
-#: src/features/new-thread/components/thread-options.tsx:83
+#: src/features/new-thread/components/thread-options.tsx:86
 msgid "The usual account is out of usage, so this thread starts on the first account in the fallback chain with room."
 msgstr "The usual account is out of usage, so this thread starts on the first account in the fallback chain with room."
 
@@ -18196,7 +18201,7 @@ msgstr "Themes"
 msgid "There are {MAX_SCHEDULES} automations, which is the limit. Delete one to make another."
 msgstr "There are {MAX_SCHEDULES} automations, which is the limit. Delete one to make another."
 
-#: src/features/memory/utils.ts:419
+#: src/features/memory/utils.ts:422
 msgid "There is no note at {path}"
 msgstr "There is no note at {path}"
 
@@ -18307,7 +18312,7 @@ msgstr "This lets the plugin run any code on this Mac."
 #: src/features/environments/components/environment-picker.tsx:112
 #: src/features/environments/components/environments-section.tsx:215
 #: src/features/inbox/components/inbox-header.tsx:54
-#: src/features/new-thread/components/thread-options.tsx:70
+#: src/features/new-thread/components/thread-options.tsx:72
 #: src/features/pull-requests/components/pr-summary-tab.tsx:275
 #: src/features/remote/constants.ts:44
 #: src/features/schedules/components/schedule-detail.tsx:173
@@ -18916,9 +18921,9 @@ msgstr "Under More"
 #: src/features/agent-hub/utils.ts:120
 #: src/features/memory/components/memory-chat-line.tsx:40
 #: src/features/memory/components/recent-changes.tsx:143
-#: src/features/memory/utils.ts:394
-#: src/features/memory/utils.ts:435
-#: src/features/memory/utils.ts:486
+#: src/features/memory/utils.ts:395
+#: src/features/memory/utils.ts:438
+#: src/features/memory/utils.ts:489
 #: src/features/menu-bar/constants.ts:20
 #: src/features/review-notes/utils.ts:85
 #: src/features/scripts/utils.ts:55
@@ -19088,11 +19093,11 @@ msgstr "updated {age}"
 msgid "updated {age} · every minute"
 msgstr "updated {age} · every minute"
 
-#: src/features/memory/utils.ts:338
+#: src/features/memory/utils.ts:339
 msgid "Updated {when}"
 msgstr "Updated {when}"
 
-#: src/features/memory/utils.ts:103
+#: src/features/memory/utils.ts:104
 msgid "Updated memory: {label}"
 msgstr "Updated memory: {label}"
 
@@ -19913,7 +19918,7 @@ msgstr "Without an event"
 msgid "Word wrap"
 msgstr "Word wrap"
 
-#: src/features/memory/components/graph-settings.tsx:45
+#: src/features/memory/components/graph-settings.tsx:50
 msgid "Words, or #tag"
 msgstr "Words, or #tag"
 
@@ -20135,7 +20140,7 @@ msgstr "Writes the weekly handover: what happened, what is open, what was only n
 msgid "Writing message…"
 msgstr "Writing message…"
 
-#: src/features/memory/components/note-view.tsx:127
+#: src/features/memory/components/note-view.tsx:143
 msgid "Written by you"
 msgstr "Written by you"
 

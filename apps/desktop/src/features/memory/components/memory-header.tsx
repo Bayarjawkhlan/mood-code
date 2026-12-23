@@ -5,19 +5,19 @@ import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { PageHeader } from '@/features/shell/components/page-header'
 import { PlusIcon, ScrollTextIcon, SearchIcon, WaypointsIcon } from 'lucide-react'
 import { useMemory } from '../store'
+import type { MemoryView } from '../types'
 
-export const MemoryHeader = ({ count }: { count: number | null }) => {
+export const MemoryHeader = ({ count, view }: { count: number | null; view: MemoryView }) => {
   const { t } = useLingui()
   const query = useMemory((state) => state.query)
   const setQuery = useMemory((state) => state.setQuery)
   const selectedFolder = useMemory((state) => state.selectedFolder)
   const setDraft = useMemory((state) => state.setDraft)
-  const view = useMemory((state) => state.view)
   const setView = useMemory((state) => state.setView)
 
-  // Pressing the chosen side again gives an empty value; one side always stays chosen.
+  // Pressing the chosen side again gives an empty value. It still counts: beside a full-page note it picks Notes.
   const handleViewChange = (next: string) => {
-    if (next === 'notes' || next === 'graph') setView(next)
+    setView(next === 'notes' || next === 'graph' ? next : view)
   }
 
   return (

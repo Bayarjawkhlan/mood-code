@@ -41,6 +41,8 @@ type MemoryStore = MemorySettings & {
   // Changes with every new draft, so the editor starts over even when one edit replaces another.
   draftKey: number
   query: string
+  // A note opened from the graph fills the page until it closes; `view` stays as chosen.
+  isFullPage: boolean
   collapsed: Array<FolderId>
   // `pageSeenAt` as it was when the page opened, so this visit still shows the dots.
   dotsSince: number
@@ -54,6 +56,7 @@ type MemoryStore = MemorySettings & {
   markPageOpened: (now: number) => void
   selectNote: (path: string, folder: FolderId) => void
   closeNote: () => void
+  setFullPage: (isFullPage: boolean) => void
   setView: (view: MemoryView) => void
   updateGraph: (patch: Partial<GraphSettings>) => void
   savePositions: (positions: GraphPositions) => void
@@ -73,6 +76,7 @@ export const useMemory = create<MemoryStore>()((set) => ({
   draft: null,
   draftKey: 0,
   query: '',
+  isFullPage: false,
   collapsed: [],
   dotsSince: 0,
   seenPaths: [],
@@ -86,7 +90,8 @@ export const useMemory = create<MemoryStore>()((set) => ({
     })),
   markChecked: (threadId, at) => set((state) => ({ checkedAt: { ...state.checkedAt, [threadId]: at } })),
   bumpRevision: () => set((state) => ({ revision: state.revision + 1 })),
-  markPageOpened: (now) => set((state) => ({ dotsSince: state.pageSeenAt, pageSeenAt: now, seenPaths: [] })),
+  markPageOpened: (now) =>
+    set((state) => ({ dotsSince: state.pageSeenAt, pageSeenAt: now, seenPaths: [], isFullPage: false })),
   selectNote: (path, folder) =>
     set((state) => ({
       selectedPath: path,
@@ -95,8 +100,9 @@ export const useMemory = create<MemoryStore>()((set) => ({
       collapsed: state.collapsed.filter((id) => id !== folder),
       seenPaths: state.seenPaths.includes(path) ? state.seenPaths : [...state.seenPaths, path]
     })),
-  closeNote: () => set({ selectedPath: null, draft: null }),
-  setView: (view) => set({ view }),
+  closeNote: () => set({ selectedPath: null, draft: null, isFullPage: false }),
+  setFullPage: (isFullPage) => set({ isFullPage }),
+  setView: (view) => set({ view, isFullPage: false }),
   updateGraph: (patch) => set((state) => ({ graph: { ...state.graph, ...patch } })),
   // Dots hidden by a filter keep their place; those of deleted notes go.
   savePositions: (positions) =>

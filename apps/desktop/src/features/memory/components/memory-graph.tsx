@@ -35,6 +35,7 @@ export const MemoryGraph = ({ vault, folders }: MemoryGraphProps) => {
   const closeNote = useMemory((state) => state.closeNote)
 
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const settingsRef = useRef<HTMLButtonElement>(null)
   const [isPanelOpen, setIsPanelOpen] = useState(false)
   const [focusedId, setFocusedId] = useState<string | null>(null)
   const [menuPath, setMenuPath] = useState<string | null>(null)
@@ -91,7 +92,7 @@ export const MemoryGraph = ({ vault, folders }: MemoryGraphProps) => {
     } else if (event.key === 'Enter' && focusedId !== null) {
       event.preventDefault()
       handleOpen(focusedId)
-    } else if (event.key === 'Escape') {
+    } else if (event.key === 'Escape' && !isPanelOpen) {
       event.preventDefault()
       clearFocus()
       closeNote()
@@ -112,6 +113,13 @@ export const MemoryGraph = ({ vault, folders }: MemoryGraphProps) => {
     }
     event.preventDefault()
     event.stopPropagation()
+  }
+
+  const handleEscape = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Escape' || !isPanelOpen) return
+    event.preventDefault()
+    setIsPanelOpen(false)
+    if (event.target !== canvasRef.current) settingsRef.current?.focus()
   }
 
   const menuNote = vault.notes.find((note) => note.path === menuPath)
@@ -140,7 +148,7 @@ export const MemoryGraph = ({ vault, folders }: MemoryGraphProps) => {
     )
   }
   return (
-    <div className='relative h-full min-w-0 overflow-hidden bg-background'>
+    <div onKeyDown={handleEscape} className='relative h-full min-w-0 overflow-hidden bg-background'>
       <ContextMenu onOpenChange={(isOpen) => !isOpen && setMenuPath(null)}>
         <ContextMenuTrigger asChild>
           <canvas
@@ -170,8 +178,8 @@ export const MemoryGraph = ({ vault, folders }: MemoryGraphProps) => {
         </p>
       ) : null}
       {hovered ? <HoverCard node={hovered} vault={vault} /> : null}
-      <div className='absolute top-3 right-3 flex flex-col items-end gap-2'>
-        <div className='flex gap-1 rounded-md border border-line bg-background p-0.5'>
+      <div className='pointer-events-none absolute inset-y-3 right-3 z-10 flex flex-col items-end gap-2 *:pointer-events-auto'>
+        <div className='flex shrink-0 gap-1 rounded-md border border-line bg-background p-0.5'>
           <IconTooltip label={t`Fit the whole graph`}>
             <button
               type='button'
@@ -184,6 +192,7 @@ export const MemoryGraph = ({ vault, folders }: MemoryGraphProps) => {
           </IconTooltip>
           <IconTooltip label={t`Graph settings`}>
             <button
+              ref={settingsRef}
               type='button'
               aria-label={t`Graph settings`}
               aria-expanded={isPanelOpen}

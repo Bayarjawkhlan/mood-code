@@ -30,6 +30,7 @@ import {
   CURATOR_MAX_AGE_MS,
   CURATOR_POLL_MS,
   FOLDER_LABELS,
+  GRAPH_CANVAS_ID,
   TRANSCRIPT_LIMIT
 } from './constants'
 import { folderColors } from './graph'
@@ -402,6 +403,8 @@ const showUpdatedLinks = ({ path, undo }: MemorySaved, followed: Rewritten | nul
     }
   })
 }
+
+export const focusGraph = () => document.getElementById(GRAPH_CANVAS_ID)?.focus()
 
 export const openNote = (path: string) => useMemory.getState().selectNote(path, folderOf(path))
 

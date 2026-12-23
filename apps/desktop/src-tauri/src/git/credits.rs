@@ -27,7 +27,7 @@ static GENERATED: LazyLock<Regex> = LazyLock::new(|| {
         r"\[[^\]]+\]\(https?://(?:www\.)?(?:claude\.com|claude\.ai|anthropic\.com|openai\.com|chatgpt\.com|cursor\.com|",
         r"opencode\.ai|ampcode\.com|aider\.chat|github\.com/(?:features/copilot|google-gemini/gemini-cli|QwenLM/qwen-code))",
         r"(?:/[^)\s]*)?\)|",
-        r"(?:Claude Code|OpenAI Codex|Codex CLI|Codex|Cursor|OpenCode|Gemini CLI|GitHub Copilot|Copilot|Qwen Code|Aider)",
+        r"(?-i:Claude Code|OpenAI Codex|Codex CLI|Codex|Cursor|OpenCode|Gemini CLI|GitHub Copilot|Copilot|Qwen Code|Aider)",
         r")[^\p{L}\p{N}]*$"
     ))
     .expect("a valid pattern")
@@ -46,35 +46,102 @@ fn is_agent_email(email: &str) -> bool {
     })
 }
 
-fn is_agent_credit(line: &str) -> bool {
-    match CO_AUTHOR.captures(line) {
-        Some(found) => is_agent_email(&found[1]),
-        None => GENERATED.is_match(line.trim_end()),
+// `Signed-off-by: …` and the like. A single word before the colon may as well start a sentence.
+static TRAILER: LazyLock<Regex> =
+    LazyLock::new(|| Regex::new(r"^[A-Za-z]+(?:-[A-Za-z]+)+: \S").expect("a valid pattern"));
+
+// A list item, a quote or indented code: part of what somebody wrote.
+static WITHIN_TEXT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(?: {4}|\t|\s*(?:[-*+•]\s|\d+[.)]\s|>))").expect("a valid pattern")
+});
+
+#[derive(Clone, Copy, PartialEq)]
+enum Line {
+    CoAuthor,
+    Generated,
+    Trailer,
+    Prose,
+}
+
+fn kind_of(line: &str) -> Line {
+    if WITHIN_TEXT.is_match(line) {
+        return Line::Prose;
     }
+    match CO_AUTHOR.captures(line) {
+        Some(found) if is_agent_email(&found[1]) => Line::CoAuthor,
+        Some(_) => Line::Trailer,
+        None if GENERATED.is_match(line.trim_end()) => Line::Generated,
+        None if TRAILER.is_match(line) => Line::Trailer,
+        None => Line::Prose,
+    }
+}
+
+fn ends_sentence(line: &str) -> bool {
+    line.trim_end().ends_with(['.', '!', '?'])
+}
+
+// Which lines of one paragraph are credits. In doubt a line stays: a sentence may end on one that reads like a credit.
+fn credits_in(paragraph: &[&str], is_last: bool) -> Vec<bool> {
+    let kinds: Vec<Line> = paragraph.iter().map(|line| kind_of(line)).collect();
+    if !is_last && kinds.contains(&Line::Prose) {
+        return vec![false; kinds.len()];
+    }
+    (0..kinds.len())
+        .map(|at| {
+            let goes_on = kinds.get(at + 1) == Some(&Line::Prose);
+            let is_begun =
+                at > 0 && kinds[at - 1] == Line::Prose && !ends_sentence(paragraph[at - 1]);
+            match kinds[at] {
+                Line::CoAuthor => !goes_on,
+                Line::Generated => !goes_on && !is_begun,
+                Line::Trailer | Line::Prose => false,
+            }
+        })
+        .collect()
+}
+
+fn is_fence(line: &str) -> bool {
+    let line = line.trim_start();
+    line.starts_with("```") || line.starts_with("~~~")
 }
 
 // The text without the lines that credit an agent; a text with none of them comes back untouched.
 pub fn without_agent_credits(text: &str) -> String {
+    let lines: Vec<&str> = text.split('\n').collect();
+    let last = lines.iter().rposition(|line| !line.trim().is_empty());
+    let mut is_credit = vec![false; lines.len()];
     let mut in_fence = false;
+    let mut start = 0;
+    for at in 0..=lines.len() {
+        let is_border = lines.get(at).is_none_or(|line| {
+            let fence = is_fence(line);
+            in_fence ^= fence;
+            fence || in_fence || line.trim().is_empty()
+        });
+        if is_border {
+            let found = credits_in(&lines[start..at], last.is_some_and(|last| last < at));
+            is_credit[start..at].copy_from_slice(&found);
+            start = at + 1;
+        }
+    }
+    if !is_credit.contains(&true) {
+        return text.to_string();
+    }
     let mut removed = false;
     let mut kept: Vec<&str> = Vec::new();
-    for line in text.split('\n') {
-        if line.trim_start().starts_with("```") {
-            in_fence = !in_fence;
-        }
-        if !in_fence && is_agent_credit(line) {
+    for (line, is_credit) in lines.into_iter().zip(is_credit) {
+        if is_credit {
             removed = true;
             continue;
         }
-        let is_blank = line.trim().is_empty();
         // The blank line that stood before a removed credit would leave two in a row.
-        if removed && is_blank && kept.last().is_some_and(|last| last.trim().is_empty()) {
+        if removed
+            && line.trim().is_empty()
+            && kept.last().is_some_and(|last| last.trim().is_empty())
+        {
             continue;
         }
         kept.push(line);
-    }
-    if !removed {
-        return text.to_string();
     }
     kept.join("\n").trim_end().to_string()
 }
@@ -123,6 +190,50 @@ mod tests {
             "Reviewed-by: Claude Shannon <noreply@anthropic.com>",
         ] {
             assert_eq!(without_agent_credits(line), line);
+        }
+    }
+
+    #[test]
+    fn a_line_that_may_be_part_of_the_text_stays() {
+        for text in [
+            "Update the fixtures\n\nThe fixtures were\ngenerated with Codex.",
+            "Update the fixtures\n\nNote: the fixtures were\nGenerated with Codex.",
+            "Read pages\n\n- Closed by the caller.\n- Created by cursor.",
+            "Read pages\n\n- Created by Cursor.",
+            "Read pages\n\n1. Created by Cursor.",
+            "Read pages\n\nCreated by cursor.",
+            "Quote it\n\n> Generated with Codex.",
+            "Show it\n\n    Generated with Codex.",
+            "Say why\n\nGenerated with Codex\nand then rewritten by hand.",
+            "Say why\n\nThe tool came first.\nGenerated with Codex.\nIt was not good.\n\nThe end.",
+            "Say why\n\nIt adds\nCo-Authored-By: Claude <noreply@anthropic.com>\nto the message.\n\nThe end.",
+            "Quote it\n\n~~~\nGenerated with Codex.\n~~~",
+        ] {
+            assert_eq!(without_agent_credits(text), text);
+        }
+    }
+
+    #[test]
+    fn credits_go_from_the_end_from_trailers_and_from_between_blank_lines() {
+        for (text, clean) in [
+            (
+                "Fix it\n\nIt was wrong.\n🤖 Generated with [Claude Code](https://claude.com/claude-code)",
+                "Fix it\n\nIt was wrong.",
+            ),
+            (
+                "Fix it\nCo-Authored-By: Claude <noreply@anthropic.com>",
+                "Fix it",
+            ),
+            (
+                "* One\n\nCo-Authored-By: Claude <noreply@anthropic.com>\nSigned-off-by: Bo <bo@example.com>\n\n* Two\n\nGenerated with Codex.\n\n* Three",
+                "* One\n\nSigned-off-by: Bo <bo@example.com>\n\n* Two\n\n* Three",
+            ),
+            (
+                "Fix it\r\n\r\nGenerated with Codex.\r\nCo-Authored-By: Codex <noreply@openai.com>\r\n",
+                "Fix it",
+            ),
+        ] {
+            assert_eq!(without_agent_credits(text), clean, "{text}");
         }
     }
 

@@ -1,6 +1,6 @@
 import type { ModelChoice } from '@/features/models/types'
 import { T0, aPrompt, aThread, link } from '@/features/orchestration/fixtures'
-import type { ProjectId, Thread } from '@/features/workspace/types'
+import type { ProjectId, PromptRequest, Thread } from '@/features/workspace/types'
 import { boardOf } from './engine'
 import type { JobsWorld } from './engine'
 import { NO_TRIES } from './gate'
@@ -14,6 +14,20 @@ export const HOUR = 60 * 60 * 1000
 export const P1 = 'p1' as ProjectId
 
 export const P2 = 'p2' as ProjectId
+
+export const aRequest = (patch: Partial<PromptRequest> = {}): PromptRequest => ({
+  source: 'github',
+  requestId: null,
+  requester: 'mallory',
+  asker: 'asker',
+  access: 'supervised',
+  reference: null,
+  url: null,
+  text: null,
+  trigger: null,
+  reply: false,
+  ...patch
+})
 
 export const aJob = (id: string, patch: Partial<Job> = {}): Job => ({
   id,

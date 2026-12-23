@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MAX_CHECK_RUNS, REVIEW_LIMIT_MS } from './constants'
 import { T0, aChange, aCheck, aHandIn, aJob, aReview } from './fixtures'
-import { NO_TRIES, gateOf } from './gate'
+import { NO_TRIES, gateOf, isCheckAllowed } from './gate'
 import type { GateFacts } from './gate'
 import { recipeOf } from './recipes'
 import type { Job } from './types'
@@ -24,6 +24,16 @@ const gate = (job: Job, facts: Partial<GateFacts> = {}) =>
 const passed = { check: aCheck(), review: aReview('pass') }
 
 describe('the gate', () => {
+  it('runs the check of someone else only on the files the user said yes to', () => {
+    const asks = { checkAsks: 'mallory' }
+    expect(gate(handedIn(), asks)).toEqual({ kind: 'stuck', reason: { kind: 'checkAsks', by: 'mallory' } })
+    const change = aChange()
+    expect(isCheckAllowed({ change, checkYes: { tree: change.tree, at: 0 } })).toBe(true)
+    expect(isCheckAllowed({ change, checkYes: { tree: 'before', at: change.at } })).toBe(false)
+    const noGit = { ...change, tree: null }
+    expect(isCheckAllowed({ change: noGit, checkYes: { tree: null, at: change.at - 1 } })).toBe(false)
+  })
+
   it('goes from the change over the check to the review, and lets only a full set through', () => {
     expect(gate(handedIn({ change: null }))).toEqual({ kind: 'look' })
     expect(gate(handedIn())).toEqual({ kind: 'check' })

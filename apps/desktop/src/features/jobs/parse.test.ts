@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { P1, T0, aHandIn, aJob, ended, queued, running } from './fixtures'
+import { P1, T0, aHandIn, aJob, aRequest, ended, queued, running } from './fixtures'
 import {
   markInterrupted,
   parseBreakdown,
@@ -20,6 +20,15 @@ const known = { projectIds: new Set<string>([P1]) }
 const parse = (raw: unknown) => parseJobs(raw, known, T0)
 
 describe('parseJobs', () => {
+  it('never reads a job of someone else as one of the user', () => {
+    const [job] = parse([{ ...aJob('a'), request: 'broken' }])
+    expect(job?.request).toMatchObject({ access: 'supervised' })
+    expect(parse([{ ...aJob('a'), request: aRequest({ access: 'autoEdits' }) }])[0]?.request).toEqual(
+      aRequest({ access: 'autoEdits' })
+    )
+    expect(parse([aJob('a')])[0]?.request).toBeNull()
+  })
+
   it('reads back what it saved', () => {
     const jobs = [
       queued('a', 1, {

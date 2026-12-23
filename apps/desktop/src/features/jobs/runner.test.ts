@@ -11,18 +11,21 @@ import { settleThread } from '@/features/workspace/utils'
 import type * as Ipc from '@/lib/ipc'
 import type { ProviderInstance, SessionEvent, ThreadToolCall, ThreadToolReply, WorktreeState } from '@/lib/ipc'
 import { hydrate, saveStateNow } from '@/lib/persist'
+import { touchedBy } from './asker'
 import { startBreakdown } from './breakdown'
 import { useJobDialogs } from './dialogs'
 import { jobTree } from './engine'
-import { HOUR, P1, P2, aJob, queued } from './fixtures'
+import { HOUR, P1, P2, aJob, aRequest, queued } from './fixtures'
 import { readRemains } from './remains'
 import {
+  allowCheck,
   approvePlan,
   askForHandIn,
   goOnJob,
   pauseJob,
   refreshNow,
   reopenJob,
+  startAsMine,
   startJob,
   stopForReview,
   takeOffQueue,
@@ -74,7 +77,7 @@ const app = vi.hoisted(() => ({
   onCall: null as ((call: ThreadToolCall) => void) | null,
   sessions: new Map<string, (event: SessionEvent) => void>(),
   working: new Set<string>(),
-  sent: [] as Array<{ threadId: string; text: string }>,
+  sent: [] as Array<{ threadId: string; text: string; ownTurn: boolean; limited: boolean }>,
   replies: new Map<number, (reply: ThreadToolReply) => void>(),
   limitDue: null as ((threadId: string) => void) | null,
   removed: [] as Array<string>,
@@ -233,10 +236,16 @@ vi.mock('@/lib/ipc', async (original) => {
       app.sessions.set(request.sessionId, onEvent)
       return { providerSessionId: 'x', running: false, pendingStart: null }
     },
-    sessionSend: (threadId: string, _id: string, text: string) => {
+    sessionSend: (
+      threadId: string,
+      _id: string,
+      text: string,
+      _images: unknown,
+      { ownTurn, limited }: { ownTurn: boolean; limited: boolean }
+    ) => {
       if (app.working.has(threadId)) throw new Error(`Two turns in ${threadId}`)
       app.working.add(threadId)
-      app.sent.push({ threadId, text })
+      app.sent.push({ threadId, text, ownTurn, limited })
       app.act?.(threadId, text)
     },
     sessionInterrupt: (threadId: string) => {
@@ -1256,6 +1265,78 @@ describe('between a hand-in and the user', () => {
     await handInAndEnd('a')
     expect(placeOf('a')).toEqual(['done', 'toReview', 'handedIn'])
     useJobs.setState({ recipes: [] })
+  })
+})
+
+describe('a job someone else asked for', () => {
+  const theirs = (id: string, patch: Partial<Job> = {}) =>
+    queued(id, 1, { recipe: 'standard', request: aRequest(), ...patch })
+
+  const beginWith = async (jobs: Array<Job>) => {
+    useJobs.setState({ checks: { [P1]: { command: COMMAND, minutes: 20, confirmedAt: 1 } }, checksAtOnce: 2 })
+    await begin(jobs)
+    useProviders.setState({ instances: [account, codex] as unknown as Array<ProviderInstance> })
+  }
+
+  const turnsOf = (threadId: string) =>
+    app.sent.filter((entry) => entry.threadId === threadId).map(({ ownTurn, limited }) => ({ ownTurn, limited }))
+
+  const THEIRS = { ownTurn: false, limited: true }
+
+  it('stays theirs through a fix, a review and what the user types into its thread', async () => {
+    app.check = () => ({ outcome: 'failed', code: 1, output: 'boom' })
+    await beginWith([theirs('a')])
+    const { id } = threadOfJob('a')
+    await handInAndEnd('a')
+    expect(app.checked).toEqual([])
+    expect(placeOf('a')).toEqual(['waiting', 'needsYou', 'checkAsks'])
+    allowCheck('a')
+    await settle(CHECK_MS)
+    expect(app.checked).toHaveLength(1)
+    expect(turnsOf(id)).toEqual([THEIRS, THEIRS])
+    changedTree.tree = 'tree-2'
+    app.check = () => ({})
+    await handInAndEnd('a')
+    // The yes was for the files before the fix.
+    expect(placeOf('a')).toEqual(['waiting', 'needsYou', 'checkAsks'])
+    allowCheck('a')
+    await settle(CHECK_MS)
+    expect(turnsOf(reviewerOf('a'))).toEqual([THEIRS])
+    await judge('a', 'changes')
+    expect(turnsOf(id)).toEqual([THEIRS, THEIRS, THEIRS])
+    endTurn(id)
+    sendPrompt(id, { text: 'Also this', images: [], by: 'owner' })
+    await settle()
+    await handIn(id)
+    expect(must('a').request).toMatchObject({ requester: 'mallory', access: 'supervised' })
+    changedTree.tree = 'tree-1'
+  })
+
+  it('becomes the own job of the user only when they start it as such', async () => {
+    await beginWith([aJob('a', { request: aRequest() })])
+    await startAsMine('a')
+    await settle()
+    expect(must('a').request).toBeNull()
+    expect(turnsOf(threadOfJob('a').id)).toEqual([{ ownTurn: true, limited: false }])
+    // Too late: this one already works for them.
+    await startJob('a')
+    useJobs.setState({ jobs: jobsNow().map((job) => ({ ...job, request: aRequest() })) })
+    await startAsMine('a')
+    expect(must('a').request).not.toBeNull()
+  })
+
+  it('marks what it adds, sees only its own, and takes over a job of the user it writes to', async () => {
+    await beginWith([theirs('a'), aJob('mine', { title: 'Private plans' })])
+    const { id } = threadOfJob('a')
+    await callTool(id, 'job_create', { title: 'More', description: 'x', doneWhen: ['It works'] })
+    const more = jobsNow().find((job) => job.title === 'More')
+    expect(more?.request).toMatchObject({ requester: 'mallory', access: 'supervised' })
+    const list = (await callTool(id, 'job_list')).text
+    expect(list).toContain('More')
+    expect(list).not.toContain('Private plans')
+    const own = queued('b')
+    expect(touchedBy(own, { request: aRequest() }).request).toMatchObject({ requester: 'mallory' })
+    expect(touchedBy({ ...own, request: aRequest() }, { by: 'owner' }).request).toMatchObject({ requester: 'mallory' })
   })
 })
 

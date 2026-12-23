@@ -29,6 +29,7 @@ import {
 } from '../utils'
 import { LeftOut } from './left-out'
 import { OptionToggle } from './option-toggle'
+import { PlacesHeader } from './places-header'
 import { ReplaceDialog } from './replace-dialog'
 import { ReportCard } from './report-card'
 import { ReviewDialog } from './review-dialog'
@@ -56,6 +57,7 @@ export const SearchTab = ({ location }: RightSidebarTabProps) => {
   const error = useSearch((state) => state.error)
   const report = useSearch((state) => state.report)
   const reviewing = useSearch((state) => state.reviewing)
+  const places = useSearch((state) => state.places)
   const pendingFocus = useSearch((state) => state.pendingFocus)
   const setQuery = useSearch((state) => state.setQuery)
   const setReplacement = useSearch((state) => state.setReplacement)
@@ -99,6 +101,15 @@ export const SearchTab = ({ location }: RightSidebarTabProps) => {
   const handleSubmit = () => {
     rememberSearch(root)
     void startSearch(root)
+  }
+
+  if (places) {
+    return (
+      <div className='flex min-h-0 flex-1 flex-col'>
+        <PlacesHeader places={places} />
+        <SearchResults root={root} />
+      </div>
+    )
   }
 
   const history = historyOf(histories, root)

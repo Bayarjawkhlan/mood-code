@@ -17,10 +17,10 @@ import { msg, t } from '@lingui/core/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import type { ReactNode } from 'react'
 import { toast } from 'sonner'
-import { useEditor } from '@/features/editor/store'
+import { viewOf } from '@/features/editor/view'
 import { definitionsOf, folderOf, originAt } from '@/features/navigation/lookup'
 import { registerCommands } from '@/features/shortcuts/store'
-import type { Command, CommandRun } from '@/features/shortcuts/types'
+import type { Command } from '@/features/shortcuts/types'
 import { keys } from '@/features/shortcuts/utils'
 import { DefinitionPicker } from './components/definition-picker'
 import { HoverCard } from './components/hover-card'
@@ -98,12 +98,18 @@ const hoverCardAt = async (view: EditorView, pos: number) => {
   return cardTooltip(from, to, hasContent(content) ? content : null, problems)
 }
 
-const showMessage = (view: EditorView, pos: number, text: string) =>
+// A card at the place in question, or a notice where the file has no language help to show cards with.
+export const sayAt = (view: EditorView, pos: number, text: string) => {
+  if (view.state.field(pinnedTooltip, false) === undefined) {
+    toast.info(text)
+    return
+  }
   view.dispatch({
     effects: setPinned.of(
       reactTooltip(pos, pos, () => <p className='px-3 py-1.5 text-[13px] text-muted-foreground'>{text}</p>)
     )
   })
+}
 
 const showCardAt = async (view: EditorView, pos: number) => {
   const tooltip = await hoverCardAt(view, pos)
@@ -357,7 +363,7 @@ const goToDefinition = async (view: EditorView, pos: number) => {
     return
   }
   const [only] = targets
-  if (!only) return showMessage(view, pos, t`No definition found`)
+  if (!only) return sayAt(view, pos, t`No definition found`)
   if (targets.length === 1) return openTarget(view, context, only)
   const root = serverRootOf(context.path) ?? folderOf(context.path)
   const items = targets.map((target) => ({
@@ -477,14 +483,6 @@ export const languageFeatures = (path: string, reveal: LanguageContext['reveal']
   theme
 ]
 
-const editorViewFor = ({ target }: CommandRun) => {
-  const group = useEditor.getState().focusedGroupId
-  const host =
-    target?.closest<HTMLElement>('.cm-editor') ??
-    document.querySelector<HTMLElement>(`[data-editor-group="${group}"] .cm-editor`)
-  return host ? EditorView.findFromDOM(host) : null
-}
-
 const moveToProblem = (view: EditorView, step: 1 | -1) => {
   const context = view.state.facet(languageContext)
   if (!context) return
@@ -509,7 +507,7 @@ const viewCommand = (
   defaultKeys: keys(combo),
   when: 'editor',
   run: (context) => {
-    const view = editorViewFor(context)
+    const view = viewOf(context.target)
     if (view && hasLanguageFeatures(view)) action(view)
   }
 })
@@ -522,7 +520,7 @@ registerCommands([
     defaultKeys: keys('F12'),
     when: 'editor',
     run: (context) => {
-      const view = editorViewFor(context)
+      const view = viewOf(context.target)
       if (view) goToDefinitionAtCursor(view)
     }
   },

@@ -6,6 +6,7 @@ import type { SearchHistories } from './history'
 import type {
   HistoryField,
   ListedSearch,
+  PlacesList,
   ReplacePlan,
   ResultsView,
   SearchOptions,
@@ -51,6 +52,7 @@ type SearchStore = {
   recent: Array<RecentEdit>
   // The file whose diff is open.
   reviewing: string | null
+  places: PlacesList | null
   setQuery: (query: string) => void
   setReplacement: (replacement: string) => void
   toggleOption: (id: keyof SearchOptions) => void
@@ -66,6 +68,7 @@ type SearchStore = {
   setPlan: (plan: ReplacePlan | null) => void
   setReport: (report: ShownReport | null) => void
   setReviewing: (path: string | null) => void
+  setPlaces: (places: PlacesList | null) => void
   remember: (root: string, used: Partial<Record<HistoryField, string>>) => void
   requestFocus: (prefill: string | null, field?: FocusRequest) => void
   clearFocusRequest: () => void
@@ -102,6 +105,7 @@ export const useSearch = create<SearchStore>()((set) => ({
   report: null,
   recent: [],
   reviewing: null,
+  places: null,
   setQuery: (query) => set({ query }),
   setReplacement: (replacement) => set({ replacement }),
   toggleOption: (id) => set((state) => ({ options: { ...state.options, [id]: !state.options[id] } })),
@@ -118,9 +122,11 @@ export const useSearch = create<SearchStore>()((set) => ({
   setPlan: (plan) => set({ plan }),
   setReport: (report) => set({ report }),
   setReviewing: (reviewing) => set({ reviewing }),
+  setPlaces: (places) => set({ places }),
   remember: (root, used) => set((state) => ({ histories: remembered(state.histories, root, used) })),
   requestFocus: (prefill, field = 'query') =>
     set((state) => ({
+      places: null,
       pendingFocus: field,
       showReplace: field === 'replacement' || state.showReplace,
       query: prefill ?? state.query

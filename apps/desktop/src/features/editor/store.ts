@@ -31,6 +31,8 @@ type EditorStore = {
   drag: TabDrag | null
   openFile: (path: string) => void
   openToSide: (path: string) => void
+  // Leaves the tab in front as it is.
+  openBehind: (path: string) => void
   openDiff: (root: string, relativePath: string) => void
   openCompare: (root: string, relativePath: string, originalPath: string) => void
   openTab: (tab: EditorTab) => void
@@ -133,6 +135,15 @@ export const useEditor = create<EditorStore>()((set, get) => ({
       const created = withTab(emptyGroup(newGroupId()), tab)
       return settle([...state.groups, created], created.id)
     }),
+  openBehind: (path) =>
+    set((state) =>
+      settle(
+        state.groups.map((group) =>
+          group.id === state.focusedGroupId ? { ...withTab(group, fileTab(path)), activeId: group.activeId } : group
+        ),
+        state.focusedGroupId
+      )
+    ),
   openDiff: (root, relativePath) => {
     const path = joinPath(root, relativePath)
     const { diffLayout, diffHideWhitespace } = useSettings.getState()

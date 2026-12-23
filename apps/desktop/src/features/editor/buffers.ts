@@ -93,8 +93,10 @@ const drafts = new Map<string, Draft>()
 // Cursors, folds and scroll from before a restart, taken when the file opens in that group.
 const positions = new Map<string, Position>()
 
-// Groups of their own for the editors that Peek opens under a line; the store never lists them.
-export const PEEK_GROUP = 'peek'
+// The editors Peek opens under a line are groups of their own, with the file each shows. The store never lists them.
+const peeks = new Map<string, string>()
+
+const peekGroup = (id: number) => `peek-${id}`
 
 const positionKey = (groupId: string, docId: string) => `${groupId} ${docId}`
 
@@ -802,6 +804,8 @@ const baseExtensions = (path: string, isReadOnly: boolean, fontSize: number, wra
       for (const slot of slots) if (slot !== source) applyToSlot(slot, update.changes)
       docChanged(path, update.changes, update.state.doc, update.startState.doc)
     }
+    // From the first key on it is a file with unsaved text, which needs its tab to be saved, kept and asked about.
+    if (!isOpen(path)) useEditor.getState().openBehind(path)
     settleIfDecided(path, buffer, update.state.doc)
     refreshDirty(path)
     textChanged(path)
@@ -812,7 +816,11 @@ const baseExtensions = (path: string, isReadOnly: boolean, fontSize: number, wra
   comparison.of(comparisonWith(path))
 ]
 
+const isOpen = (docId: string) =>
+  useEditor.getState().groups.some((group) => group.tabs.some((tab) => tab.id === docId))
+
 const isOpenIn = (groupId: string, docId: string) =>
+  peeks.get(groupId) === docId ||
   useEditor.getState().groups.some((group) => group.id === groupId && group.tabs.some((tab) => tab.id === docId))
 
 // A draft of a big file comes without the text it started from; the disk still has it when nobody wrote since.
@@ -1154,12 +1162,11 @@ export const reloadDiffIfClean = async (id: string, root: string, relativePath: 
 }
 
 // A buffer lives while some group has its tab; a slot while its own group does.
-useEditor.subscribe((state, previous) => {
-  if (state.groups === previous.groups) return
+const dropUnowned = () => {
   const owners = new Map<string, Set<string>>()
-  for (const group of state.groups) {
-    for (const tab of group.tabs) owners.set(tab.id, (owners.get(tab.id) ?? new Set()).add(group.id))
-  }
+  const own = (docId: string, groupId: string) => owners.set(docId, (owners.get(docId) ?? new Set()).add(groupId))
+  for (const group of useEditor.getState().groups) for (const tab of group.tabs) own(tab.id, group.id)
+  for (const [groupId, docId] of peeks) own(docId, groupId)
   for (const [path, buffer] of buffers) {
     const groupIds = owners.get(path)
     if (!groupIds) {
@@ -1172,7 +1179,22 @@ useEditor.subscribe((state, previous) => {
   for (const id of diffBuffers.keys()) if (!owners.has(id)) diffBuffers.delete(id)
   for (const id of drafts.keys()) if (!owners.has(id)) drafts.delete(id)
   for (const id of untidy) if (!owners.has(id)) untidy.delete(id)
+}
+
+useEditor.subscribe((state, previous) => {
+  if (state.groups !== previous.groups) dropUnowned()
 })
+
+export const openPeekGroup = (id: number, docId: string) => {
+  peeks.set(peekGroup(id), docId)
+  dropUnowned()
+  return peekGroup(id)
+}
+
+export const closePeekGroup = (id: number) => {
+  peeks.delete(peekGroup(id))
+  dropUnowned()
+}
 
 // Tabs move to the new paths; a moved file's unsaved text goes with it, though its undo history does not.
 export const followMovedFiles = (moves: ReadonlyArray<MovedPath>) => {

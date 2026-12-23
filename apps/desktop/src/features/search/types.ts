@@ -65,3 +65,13 @@ export type ReplacePlan = {
   // The other computer could not name every file in one answer.
   isPartial: boolean
 }
+
+export type PlacesKind = 'references' | 'implementations' | 'typeDefinitions'
+
+// What a language server found, shown in the place of the search until it is closed.
+export type PlacesList = {
+  kind: PlacesKind
+  name: string
+  files: ReadonlyArray<SearchFile>
+  collapsed: ReadonlySet<string>
+}

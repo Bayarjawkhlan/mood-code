@@ -11,6 +11,8 @@ import {
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
 import { canGoToDefinition, goToDefinitionAtCursor } from '@/features/language-server/extensions'
+import { peekAtCursor } from '@/features/navigation/peek'
+import { findImplementations, findReferences, findTypeDefinition } from '@/features/navigation/places-list'
 import { CommandMenuItem } from '@/features/shortcuts/components/command-menu-item'
 import { copySelection, formatActiveTab, pasteClipboard } from '../utils'
 
@@ -52,6 +54,34 @@ export const EditorContextMenu = ({ viewRef, children }: EditorContextMenuProps)
           onSelect={withView(goToDefinitionAtCursor)}
         >
           <Trans>Go to Definition</Trans>
+        </CommandMenuItem>
+        <CommandMenuItem
+          command='editor.peekDefinition'
+          disabled={!menu.hasDefinition}
+          onSelect={withView(peekAtCursor)}
+        >
+          <Trans>Peek Definition</Trans>
+        </CommandMenuItem>
+        <CommandMenuItem
+          command='editor.goToTypeDefinition'
+          disabled={!menu.hasDefinition}
+          onSelect={withView(findTypeDefinition)}
+        >
+          <Trans>Go to Type Definition</Trans>
+        </CommandMenuItem>
+        <CommandMenuItem
+          command='editor.findReferences'
+          disabled={!menu.hasDefinition}
+          onSelect={withView(findReferences)}
+        >
+          <Trans>Find All References</Trans>
+        </CommandMenuItem>
+        <CommandMenuItem
+          command='editor.findImplementations'
+          disabled={!menu.hasDefinition}
+          onSelect={withView(findImplementations)}
+        >
+          <Trans>Find Implementations</Trans>
         </CommandMenuItem>
         <ContextMenuSeparator />
         <ContextMenuItem

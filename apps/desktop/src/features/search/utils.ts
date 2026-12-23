@@ -267,9 +267,12 @@ export const rememberSearch = (root: string) => {
   })
 }
 
+export const revealMatch = (path: string, { line, column, length }: SearchMatch) =>
+  revealInFile(path, { line, column, length })
+
 export const openMatch = (root: string, path: string, match: SearchMatch) => {
   rememberSearch(root)
-  revealInFile(path, { line: match.line, column: match.column, length: match.length })
+  revealMatch(path, match)
 }
 
 const applyOpenEdits = (open: ReadonlyArray<OpenEdits>, unsaved: ReadonlyArray<UnsavedText>) =>

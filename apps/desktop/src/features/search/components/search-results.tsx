@@ -14,7 +14,7 @@ import {
 } from '../results'
 import { useSearch } from '../store'
 import type { ResultRow as Row, TickState } from '../types'
-import { matchesIn, openMatch, relativeFolder, replaceFiles, replaceMatch, replaceable } from '../utils'
+import { matchesIn, openMatch, relativeFolder, replaceFiles, replaceMatch, replaceable, revealMatch } from '../utils'
 import { ResultRow } from './result-row'
 
 const OVERSCAN = 12
@@ -23,14 +23,16 @@ const rowDomId = (index: number) => `search-result-${index}`
 
 export const SearchResults = ({ root }: { root: string }) => {
   const { t } = useLingui()
-  const allFiles = useSearch((state) => state.files)
+  const places = useSearch((state) => state.places)
+  const allFiles = useSearch((state) => state.places?.files ?? state.files)
   const view = useSearch((state) => state.view)
   const ticks = useSearch((state) => state.ticks)
-  const collapsed = useSearch((state) => state.collapsed)
-  const showReplace = useSearch((state) => state.showReplace)
+  const collapsed = useSearch((state) => state.places?.collapsed ?? state.collapsed)
+  const showReplace = useSearch((state) => state.showReplace && state.places === null)
   const canReplace = useSearch((state) => replaceable(root, state) !== null)
   const setTicks = useSearch((state) => state.setTicks)
   const setCollapsed = useSearch((state) => state.setCollapsed)
+  const setPlaces = useSearch((state) => state.setPlaces)
   const setReviewing = useSearch((state) => state.setReviewing)
 
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -76,12 +78,14 @@ export const SearchResults = ({ root }: { root: string }) => {
     if (row.kind === 'match') return
     const next = new Set(collapsed)
     if (!next.delete(row.id)) next.add(row.id)
-    setCollapsed(next)
+    if (places) setPlaces({ ...places, collapsed: next })
+    else setCollapsed(next)
   }
 
   const handleOpen = (row: Row) => {
     setActiveId(row.id)
-    if (row.kind === 'match') openMatch(root, row.file.path, row.match)
+    if (row.kind === 'match' && places) revealMatch(row.file.path, row.match)
+    else if (row.kind === 'match') openMatch(root, row.file.path, row.match)
     else if (row.kind === 'file' && showReplace) setReviewing(row.file.path)
     else handleToggle(row)
   }

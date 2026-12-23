@@ -2,7 +2,7 @@ import { startCompletion } from '@codemirror/autocomplete'
 import { copyLineDown, copyLineUp, moveLineDown, moveLineUp, selectParentSyntax } from '@codemirror/commands'
 import { selectNextOccurrence, selectSelectionMatches } from '@codemirror/search'
 import type { EditorState } from '@codemirror/state'
-import { EditorView } from '@codemirror/view'
+import type { EditorView } from '@codemirror/view'
 import type { MessageDescriptor } from '@lingui/core'
 import { msg, t } from '@lingui/core/macro'
 import { toast } from 'sonner'
@@ -10,6 +10,7 @@ import { isRemotePath } from '@/features/environments/mirror'
 import { refuseOnRemote } from '@/features/environments/utils'
 import { isInside } from '@/features/files/paths'
 import { revealInFinder } from '@/features/files/utils'
+import { closePeekAround } from '@/features/navigation/peek'
 import { useSettings } from '@/features/settings/store'
 import { registerCommands, useShortcuts } from '@/features/shortcuts/store'
 import type { Command, CommandRun } from '@/features/shortcuts/types'
@@ -19,7 +20,7 @@ import { projectRootOf } from '@/features/workspace/utils'
 import type { DropSide } from '@/lib/drop-zones'
 import { ipc } from '@/lib/ipc'
 import { isIdeWindow } from '@/lib/window'
-import { formatTab, saveTab } from './buffers'
+import { formatTab, saveDoc, saveTab } from './buffers'
 import { closeTarget } from './close-target'
 import { MAX_EDITOR_GROUPS } from './constants'
 import { findNext, findPrevious, openFind } from './find'
@@ -27,6 +28,7 @@ import { useStatus } from './status'
 import type { StatusMenu } from './status'
 import { groupOf, newGroupId, useEditor } from './store'
 import type { CloseRequest, EditorTab, TabRef } from './types'
+import { viewOf } from './view'
 
 let homeFolder: string | null = null
 
@@ -193,11 +195,7 @@ const cycleTab = (step: 1 | -1) => {
 const onEditorView =
   (command: (view: EditorView) => boolean) =>
   ({ target }: CommandRun) => {
-    const group = useEditor.getState().focusedGroupId
-    const host =
-      target?.closest<HTMLElement>('.cm-editor') ??
-      document.querySelector<HTMLElement>(`[data-editor-group="${group}"] .cm-editor`)
-    const view = host ? EditorView.findFromDOM(host) : null
+    const view = viewOf(target)
     if (view) command(view)
   }
 
@@ -300,7 +298,11 @@ registerCommands([
     category: 'Editor',
     defaultKeys: keys('Meta+KeyS'),
     when: 'editor',
-    run: withActiveTab(saveTab)
+    run: ({ target }) => {
+      const peeked = target?.closest<HTMLElement>('[data-peek-path]')?.dataset.peekPath
+      if (peeked === undefined) withActiveTab(saveTab)()
+      else void saveDoc(peeked)
+    }
   },
   {
     id: 'editor.format',
@@ -316,7 +318,9 @@ registerCommands([
     category: 'Editor',
     defaultKeys: keys('Meta+KeyW'),
     when: 'editor',
-    run: closeInEditor
+    run: ({ target }) => {
+      if (!closePeekAround(target)) closeInEditor()
+    }
   },
   tabCommand('editor.closeOthers', msg`Close other tabs`, 'Alt+Meta+KeyT', (_tab, ref) => closeOthers(ref)),
   // ⌘R U and ⌘R W join these once two-step keys exist.

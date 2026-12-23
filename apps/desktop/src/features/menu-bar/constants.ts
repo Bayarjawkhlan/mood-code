@@ -144,6 +144,11 @@ export const MENUS: ReadonlyArray<MenuDef> = [
       command(msg`Go to File…`, 'editor.quickOpen'),
       command(msg`Go to Symbol in File…`, 'editor.goToSymbol'),
       command(msg`Go to Symbol in Project…`, 'editor.goToProjectSymbol'),
+      command(msg`Go to Definition`, 'editor.goToDefinition'),
+      command(msg`Go to Type Definition`, 'editor.goToTypeDefinition'),
+      command(msg`Peek Definition`, 'editor.peekDefinition'),
+      command(msg`Find All References`, 'editor.findReferences'),
+      command(msg`Find Implementations`, 'editor.findImplementations'),
       {
         kind: 'submenu',
         title: msg`Go to Thread`,

@@ -255,6 +255,8 @@ export type Job = {
   limits: JobLimits
   // What it had used when the user last told it to go on; its limits count from there.
   granted: JobSpent | null
+  // What its reviewers used whose threads are gone. A review counts towards the job's limits like its own work.
+  readSpent: Pick<JobSpent, 'tokens' | 'costUsd'> | null
   // Its place among the jobs of its group, lowest first.
   order: number
   phase: JobPhase

@@ -114,6 +114,7 @@ const jobOf = (draft: JobDraft, order: number, now: number): Job => ({
   without: [],
   isDue: false,
   granted: null,
+  readSpent: null,
   order,
   phase: { kind: 'pending', at: now },
   startError: null,

@@ -27,7 +27,7 @@ import { LIVE_CHANGES_MS, PULSE_MS, REFRESH_MS, USAGE_READ_MS } from './constant
 import { useJobDialogs } from './dialogs'
 import { accountOfThread, boardOf, factoryState, hasHandedIn, jobTree, nextSteps, waitsForPlan } from './engine'
 import type { Board, JobStep, JobsWorld } from './engine'
-import { jobFacts } from './facts'
+import { jobFacts, withReviews } from './facts'
 import { cancelStale, forgetGateWork, gateWork, pinStart, readChange, takeGateStep } from './gatekeeper'
 import { dropHelperThreads, reviewersFor } from './helpers'
 import { whyNotAlone } from './land'
@@ -227,7 +227,9 @@ const FACTS_STEP_MS = 10_000
 
 const factsOf = (job: Job, now: number): JobFacts | null => {
   const tree = jobTree(threadsNow(), job.threadId)
-  return tree.length === 0 || job.startedAt === null ? null : jobFacts(tree, job.startedAt, now)
+  if (tree.length === 0 || job.startedAt === null) return null
+  const readers = threadsNow().filter(({ helper }) => helper?.role === 'review' && helper.jobId === job.id)
+  return withReviews(jobFacts(tree, job.startedAt, now), readers, job.readSpent)
 }
 
 const publish = (world: JobsWorld, board: Board) => {
@@ -368,6 +370,7 @@ const openThread = async (job: Job): Promise<string | null> => {
     threadId: thread.id,
     baseCommit: null,
     bringsOthers: false,
+    readSpent: null,
     work: worktree && {
       base: worktree.base,
       branch: worktree.branch,
@@ -825,6 +828,7 @@ export const throwAwayWork = async (jobId: string, shown: JobRemains, { alsoBran
     work: null,
     baseCommit: null,
     bringsOthers: false,
+    readSpent: null,
     handIn: null,
     lastHandIn: null,
     ...NO_RESULTS,

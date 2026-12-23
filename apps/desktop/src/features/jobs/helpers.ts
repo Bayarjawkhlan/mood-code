@@ -7,7 +7,8 @@ import type { Thread, ThreadHelper } from '@/features/workspace/types'
 import type { AgentKind, ProviderInstance } from '@/lib/ipc'
 import { ipc } from '@/lib/ipc'
 import { READ_ONLY_AGENTS } from './constants'
-import { threadsNow } from './now'
+import { withReviews } from './facts'
+import { changeJob, threadsNow } from './now'
 
 export const canBeReadOnly = (kind: AgentKind) => READ_ONLY_AGENTS.some((able) => able === kind)
 
@@ -82,9 +83,17 @@ export const addHelperThread = async ({ helper, title, choice, folder }: HelperI
   return thread
 }
 
+const keepSpent = (jobId: string, reader: Thread) =>
+  changeJob(jobId, (job) => {
+    const { tokens, costUsd } = withReviews({ tokens: null, costUsd: null }, [reader], job.readSpent)
+    return { ...job, readSpent: { tokens: tokens ?? 0, costUsd: costUsd ?? 0 } }
+  })
+
 export const dropHelperThreads = (isGone: (thread: Thread & { helper: ThreadHelper }) => boolean) => {
   for (const thread of threadsNow()) {
     const { helper } = thread
-    if (helper && isGone({ ...thread, helper })) deleteThread(thread.id)
+    if (!helper || !isGone({ ...thread, helper })) continue
+    if (helper.role === 'review' && helper.jobId !== null) keepSpent(helper.jobId, thread)
+    deleteThread(thread.id)
   }
 }

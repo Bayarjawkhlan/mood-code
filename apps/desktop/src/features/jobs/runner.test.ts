@@ -1428,6 +1428,24 @@ describe('between a hand-in and the user', () => {
     expect(app.sent.at(-1)?.text).not.toContain('There is no Git there')
   })
 
+  it('counts what its reviewers cost towards its limit, also once their threads are gone', async () => {
+    app.check = () => ({})
+    await beginWith([standard('a', { limits: { minutes: null, tokens: null, costUsd: 0.35 } })])
+    await handInAndEnd('a')
+    await settle(CHECK_MS)
+    const first = reviewerOf('a')
+    await judge('a', 'changes')
+    expect(placeOf('a')).toEqual(['implementing', null, null])
+    app.trees.set(threadOfJob('a').worktree?.path ?? '', { tree: 'tree-2' })
+    await handInAndEnd('a')
+    await settle(CHECK_MS)
+    expect(reviewerOf('a')).not.toBe(first)
+    expect(useWorkspace.getState().threads.some(({ id }) => id === first)).toBe(false)
+    await judge('a', 'changes')
+    expect(placeOf('a')).toEqual(['waiting', 'needsYou', 'overLimit'])
+    expect(useJobs.getState().liveFacts.get('a')?.costUsd).toBeCloseTo(0.4)
+  })
+
   it('stops the check and the reviewer of a job that is paused, and goes on where it was', async () => {
     app.check = null
     await beginWith([standard('a')])

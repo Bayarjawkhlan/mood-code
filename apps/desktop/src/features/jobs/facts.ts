@@ -1,5 +1,5 @@
 import type { ChatItem, Thread } from '@/features/workspace/types'
-import type { JobFacts } from './types'
+import type { JobFacts, JobSpent } from './types'
 
 type Turn = {
   sentAt: number | null
@@ -97,6 +97,26 @@ export const jobFacts = (tree: ReadonlyArray<Thread>, since: number, now: number
       })
   }
   return { ...facts, files: paths.size, workedMs: coveredMs(spans) }
+}
+
+// The time of a review is not the agent's, but its tokens and its cost are the job's.
+export const withReviews = <Facts extends Pick<JobFacts, 'tokens' | 'costUsd'>>(
+  facts: Facts,
+  readers: ReadonlyArray<Pick<Thread, 'items'>>,
+  before: Pick<JobSpent, 'tokens' | 'costUsd'> | null
+): Facts => {
+  const turns = readers.flatMap(({ items }) => turnsOf(items))
+  return {
+    ...facts,
+    tokens: turns.reduce(
+      (sum, turn) => addKnown(sum, turn.tokens),
+      addKnown(facts.tokens, before && before.tokens > 0 ? before.tokens : null)
+    ),
+    costUsd: turns.reduce(
+      (sum, turn) => addKnown(sum, turn.costUsd),
+      addKnown(facts.costUsd, before && before.costUsd > 0 ? before.costUsd : null)
+    )
+  }
 }
 
 export type SpentTotal = Pick<JobFacts, 'workedMs' | 'tokens' | 'costUsd'>

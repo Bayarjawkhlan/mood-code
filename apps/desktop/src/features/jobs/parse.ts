@@ -503,6 +503,7 @@ const parseJob = (raw: unknown, known: Known, now: number): Job | null => {
     startAt,
     isDue: raw.isDue === true,
     granted: parseSpent(raw.granted),
+    readSpent: parseSpent(raw.readSpent),
     order: numberOr(raw.order, 0),
     phase,
     startError: stringOr(raw.startError, null),

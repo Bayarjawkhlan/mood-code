@@ -47,6 +47,7 @@ export const aJob = (id: string, patch: Partial<Job> = {}): Job => ({
   isDue: false,
   limits: { minutes: null, tokens: null, costUsd: null },
   granted: null,
+  readSpent: null,
   order: 0,
   phase: { kind: 'pending', at: T0 },
   startError: null,

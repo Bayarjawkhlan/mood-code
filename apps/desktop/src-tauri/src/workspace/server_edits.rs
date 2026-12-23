@@ -8,7 +8,7 @@ use crate::workspace::edits::{
     LeftFile, MAX_EDIT_BYTES, OpenText, Refusal, Splice, UnitEdit, canonical_root,
     check_open_place, check_place, in_parallel, in_units, open_file, spliced, text_map,
 };
-use crate::workspace::file_ops::{FileOp, path_after};
+use crate::workspace::file_ops::{FileOp, path_after, spot};
 use crate::workspace::fs::MovedPath;
 use crate::workspace::pattern::{Found, Position};
 use crate::workspace::places::{PlaceRange, byte_at, line_starts};
@@ -86,6 +86,10 @@ impl Edited {
         let place = Path::new(&path)
             .canonicalize()
             .unwrap_or_else(|_| PathBuf::from(&path));
+        Self::at(path, place)
+    }
+
+    fn at(path: String, place: PathBuf) -> Self {
         Self {
             path,
             place,
@@ -108,6 +112,7 @@ struct Sorted {
     created: Vec<Edited>,
     moves: Vec<MovedPath>,
     deleted: Vec<String>,
+    touched: Vec<PathBuf>,
     refused: Vec<LeftFile>,
 }
 
@@ -134,6 +139,20 @@ impl Sorted {
         &mut self.files[at]
     }
 
+    // An earlier step has made, moved or deleted something there, so the disk no longer tells what is.
+    fn is_touched(&self, place: &Path) -> bool {
+        self.touched
+            .iter()
+            .any(|other| place.starts_with(other) || other.starts_with(place))
+    }
+
+    fn is_moved_away(&self, path: &str) -> bool {
+        let place = Path::new(path);
+        self.moves.iter().any(|MovedPath { from, to }| {
+            place.starts_with(from) && !place.starts_with(to) && self.path_before(path) == path
+        })
+    }
+
     fn refuse(&mut self, path: String, reason: Refusal) {
         self.refused.push(LeftFile { path, reason });
     }
@@ -152,8 +171,11 @@ fn sorted(steps: Vec<Step>) -> Sorted {
         }
         match step {
             Step::Edit { path, edits } => {
-                if let Some(new) = all.created.iter_mut().find(|file| file.path == path) {
+                let place = spot(Path::new(&path));
+                if let Some(new) = all.created.iter_mut().find(|file| file.place == place) {
                     new.add(group, edits);
+                } else if all.is_moved_away(&path) || all.deleted.contains(&path) {
+                    all.refuse(path, Refusal::Missing);
                 } else {
                     let before = all.path_before(&path);
                     all.file(before).add(group, edits);
@@ -164,8 +186,12 @@ fn sorted(steps: Vec<Step>) -> Sorted {
                 overwrite,
                 ignore_if_exists,
             } => {
-                if !exists(&path) {
-                    all.created.push(Edited::new(path));
+                let place = spot(Path::new(&path));
+                if all.is_touched(&place) {
+                    all.refuse(path, Refusal::Invalid);
+                } else if !exists(&path) {
+                    all.touched.push(place.clone());
+                    all.created.push(Edited::at(path, place));
                 } else if overwrite {
                     let file = all.file(path);
                     file.is_emptied = true;
@@ -179,7 +205,11 @@ fn sorted(steps: Vec<Step>) -> Sorted {
                 to,
                 ignore_if_exists,
             } => {
-                if !(ignore_if_exists && exists(&to)) {
+                let places = [spot(Path::new(&from)), spot(Path::new(&to))];
+                if places.iter().any(|place| all.is_touched(place)) {
+                    all.refuse(from, Refusal::Invalid);
+                } else if !(ignore_if_exists && exists(&to)) {
+                    all.touched.extend(places);
                     all.moves.push(MovedPath { from, to });
                 }
             }
@@ -187,7 +217,11 @@ fn sorted(steps: Vec<Step>) -> Sorted {
                 path,
                 ignore_if_missing,
             } => {
-                if exists(&path) {
+                let place = spot(Path::new(&path));
+                if all.is_touched(&place) {
+                    all.refuse(path, Refusal::Invalid);
+                } else if exists(&path) {
+                    all.touched.push(place);
                     all.deleted.push(path);
                 } else if !ignore_if_missing {
                     all.refuse(path, Refusal::Missing);
@@ -811,5 +845,92 @@ mod tests {
             assert_eq!((report.written.len(), report.open.len()), (0, 1));
             assert_eq!(report.open[0].path, name);
         }
+    }
+
+    #[test]
+    fn steps_that_depend_on_each_other_are_refused_before_anything_is_written() {
+        let folder = Folder::new();
+        let a = folder.write("a.ts", "old");
+        let b = folder.write("b.ts", "b");
+        folder.write("old/x.ts", "x");
+        let at = |name: &str| folder.at(name);
+        let rename = |from: String, to: String| json!({ "type": "rename", "from": from, "to": to });
+        let create = |path: String| json!({ "type": "create", "path": path });
+        for steps in [
+            vec![rename(at("old"), at("new")), create(at("new/x.ts"))],
+            vec![create(at("new/x.ts")), rename(at("old"), at("new"))],
+            vec![create(at("c.ts")), create(at("c.ts"))],
+            vec![create(at("New/c.ts")), create(at("new/C.ts"))],
+            vec![create(at("c")), create(at("c/d.ts"))],
+            vec![
+                rename(b.clone(), at("c.ts")),
+                rename(at("c.ts"), at("d.ts")),
+            ],
+            vec![rename(b.clone(), at("c.ts")), rename(at("old"), at("c.ts"))],
+            vec![
+                rename(at("old"), at("new")),
+                json!({ "type": "delete", "path": at("old/x.ts") }),
+            ],
+            vec![
+                rename(b.clone(), at("c.ts")),
+                json!({ "type": "delete", "path": at("c.ts"), "ignoreIfMissing": true }),
+            ],
+            vec![
+                rename(b.clone(), at("c.ts")),
+                json!({ "type": "create", "path": b, "overwrite": true }),
+            ],
+            vec![
+                rename(b.clone(), at("c.ts")),
+                json!({ "type": "edit", "path": b, "edits": [edit([0, 0, 0, 1], "?")] }),
+            ],
+            // A folder cannot be made where a file is.
+            vec![create(at("b.ts/c.ts"))],
+        ] {
+            let mut all =
+                vec![json!({ "type": "edit", "path": a, "edits": [edit([0, 0, 0, 3], "new")] })];
+            all.extend(steps);
+            let prepared = folder.prepare(json!(all), None);
+            assert!(!prepared.refused.is_empty(), "{all:?}");
+        }
+    }
+
+    #[test]
+    fn an_apply_checks_for_itself_that_no_step_depends_on_another() {
+        let folder = Folder::new();
+        let a = folder.write("a.ts", "old");
+        folder.write("old/x.ts", "x");
+        let steps = json!([{ "type": "edit", "path": a, "edits": [edit([0, 0, 0, 3], "new")] }]);
+        let mut prepared = folder.prepare(steps, None);
+        prepared.ops = vec![
+            FileOp::Create {
+                path: folder.at("new/x.ts"),
+                text: String::new(),
+            },
+            FileOp::Move {
+                from: folder.at("old"),
+                to: folder.at("new"),
+            },
+        ];
+        let report = folder.apply(&prepared, &HashMap::new());
+        assert_eq!((report.id, report.left.len()), (None, 1));
+        assert_eq!(folder.read("a.ts"), "old");
+        assert!(!folder.root().join("new").exists());
+    }
+
+    #[test]
+    fn files_that_only_share_a_new_folder_do_not_depend_on_each_other() {
+        let folder = Folder::new();
+        let steps = json!([
+            { "type": "rename", "from": folder.write("a.ts", "a"), "to": folder.at("new/a.ts") },
+            { "type": "rename", "from": folder.write("b.ts", "b"), "to": folder.at("new/b.ts") },
+            { "type": "create", "path": folder.at("new/index.ts") }
+        ]);
+        let prepared = folder.prepare(steps, None);
+        assert_eq!(prepared.refused, []);
+        let report = folder.apply(&prepared, &HashMap::new());
+        assert_eq!((report.left.len(), report.moved.len()), (0, 2));
+        folder.undo(&report);
+        assert_eq!(folder.read("a.ts"), "a");
+        assert!(!folder.root().join("new").exists());
     }
 }

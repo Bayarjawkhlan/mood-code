@@ -3,7 +3,9 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use crate::workspace::edits::{LeftFile, MAX_EDIT_BYTES, Refusal, check_place, is_in_git};
+use crate::workspace::edits::{
+    LeftFile, MAX_EDIT_BYTES, Refusal, check_place, is_in_git, is_writable,
+};
 use crate::workspace::fs::{MovedPath, is_same_file, normalize};
 use crate::workspace::text::{
     Encoding, Expected, Format, LineEnding, LocalPlace, Unreadable, WriteOutcome,
@@ -59,10 +61,16 @@ pub fn check_new_place(root: &Path, path: &Path) -> Result<(), Refusal> {
         .find(|folder| exists(folder))
         .ok_or(Refusal::Outside)?;
     let real = there.canonicalize().map_err(|_| Refusal::Missing)?;
+    if !real.is_dir() {
+        return Err(Refusal::Invalid);
+    }
     let inside = real.strip_prefix(root).map_err(|_| Refusal::Outside)?;
     let rest = path.strip_prefix(there).map_err(|_| Refusal::Outside)?;
     if is_in_git(inside) || is_in_git(rest) {
         return Err(Refusal::Git);
+    }
+    if !is_writable(&real) {
+        return Err(Refusal::ReadOnly);
     }
     Ok(())
 }
@@ -169,6 +177,7 @@ fn check(root: &Path, op: &FileOp, texts: &HashMap<String, String>) -> Result<Do
                 return Err(Refusal::Unsaved);
             }
             let place = Path::new(path);
+            check_new_place(root, place)?;
             let (encoding, text) = read_deleted(root, place, version)?;
             Ok(DoneOp::Delete {
                 path: path.clone(),
@@ -188,14 +197,61 @@ pub fn place_of(op: &FileOp) -> &str {
     }
 }
 
+// Where an item is or would be, whatever links or case name it.
+pub fn spot(path: &Path) -> PathBuf {
+    let there = path.ancestors().skip(1).find(|folder| exists(folder));
+    let place = there.and_then(|there| {
+        let rest = path.strip_prefix(there).ok()?;
+        Some(there.canonicalize().ok()?.join(rest))
+    });
+    let place = place.unwrap_or_else(|| path.to_path_buf());
+    PathBuf::from(place.to_string_lossy().to_lowercase())
+}
+
+fn spots(op: &FileOp) -> Vec<PathBuf> {
+    match op {
+        FileOp::Create { path, .. } | FileOp::Delete { path, .. } => vec![spot(Path::new(path))],
+        FileOp::Move { from, to } => vec![spot(Path::new(from)), spot(Path::new(to))],
+    }
+}
+
+// Each step is checked against the disk of before the change. That only holds while none is about a place another one
+// makes, moves or deletes.
+fn depending(ops: &[FileOp]) -> Vec<LeftFile> {
+    let places: Vec<Vec<PathBuf>> = ops.iter().map(spots).collect();
+    let mut owners: HashMap<&Path, usize> = HashMap::new();
+    let mut depends = vec![false; ops.len()];
+    for (at, own) in places.iter().enumerate() {
+        for place in own {
+            depends[at] |= *owners.entry(place).or_insert(at) != at;
+        }
+    }
+    for (at, own) in places.iter().enumerate() {
+        depends[at] |= own
+            .iter()
+            .flat_map(|place| place.ancestors())
+            .any(|folder| owners.get(folder).is_some_and(|other| *other != at));
+    }
+    let refused = ops.iter().zip(depends).filter(|(_, depends)| *depends);
+    refused
+        .map(|(op, _)| LeftFile {
+            path: place_of(op).to_owned(),
+            reason: Refusal::Invalid,
+        })
+        .collect()
+}
+
 // Nothing is changed here, so a step that cannot be done stops the whole change before it starts.
 pub fn plan_ops(
     root: &Path,
     ops: &[FileOp],
     texts: &HashMap<String, String>,
 ) -> Result<Vec<DoneOp>, Vec<LeftFile>> {
+    let mut left = depending(ops);
+    if !left.is_empty() {
+        return Err(left);
+    }
     let mut planned = Vec::new();
-    let mut left = Vec::new();
     for op in ops {
         match check(root, op, texts) {
             Ok(done) => planned.push(done),

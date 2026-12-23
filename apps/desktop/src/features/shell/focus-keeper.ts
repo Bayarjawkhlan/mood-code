@@ -33,6 +33,26 @@ const canFocus = (element: HTMLElement | null) => {
   return document.activeElement === element
 }
 
+// Never on a neighbour itself: after Approve removes its card, the next Enter or Space would answer the card below it.
+const restAt = (start: HTMLElement) => {
+  for (let element: HTMLElement | null = start; element && element !== document.body; element = element.parentElement) {
+    if (element.matches(FOCUSABLE)) continue
+    if (canFocus(element)) return
+    const place = element
+    place.tabIndex = -1
+    if (canFocus(place)) {
+      place.style.outline = 'none'
+      const leave = () => {
+        place.removeAttribute('tabindex')
+        place.style.outline = ''
+      }
+      place.addEventListener('blur', leave, { once: true })
+      return
+    }
+    place.removeAttribute('tabindex')
+  }
+}
+
 const restore = ({ element, ancestors, around }: Place) => {
   if (canFocus(element)) return
   const nearest = nearestFirst(around, element)
@@ -40,8 +60,8 @@ const restore = ({ element, ancestors, around }: Place) => {
   for (const area of [...ancestors, main]) {
     if (!area?.isConnected) continue
     if (canFocus(area.querySelector<HTMLElement>('[data-focus-home]'))) return
-    if (nearest.some((next) => area.contains(next) && canFocus(next))) return
-    if ([...area.querySelectorAll<HTMLElement>(FOCUSABLE)].some(canFocus)) return
+    const next = nearest.find((other) => other.isConnected && area.contains(other))
+    return restAt(next?.parentElement ?? area)
   }
 }
 

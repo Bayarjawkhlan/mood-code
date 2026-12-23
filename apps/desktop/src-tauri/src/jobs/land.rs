@@ -202,8 +202,13 @@ fn in_the_way(dir: &Path, changes: &[Change]) -> AppResult<Vec<String>> {
         .collect();
     let mut found = Vec::new();
     for change in changes.iter().filter(|change| change.status == 'A') {
-        let full = dir.join(&change.path);
-        if let Ok(meta) = std::fs::symlink_metadata(&full) {
+        if let Some(parent) = mend::blocker(dir, &change.path) {
+            if !gone.contains(&parent.to_lowercase()) {
+                found.push(parent);
+            }
+            continue;
+        }
+        if let Ok(meta) = std::fs::symlink_metadata(dir.join(&change.path)) {
             let is_taken = if meta.is_dir() {
                 !repo::paths(dir, &["ls-files", "--others", "-z", "--", &change.path])?.is_empty()
             } else {
@@ -213,16 +218,6 @@ fn in_the_way(dir: &Path, changes: &[Change]) -> AppResult<Vec<String>> {
             if is_taken {
                 found.push(change.path.clone());
             }
-            continue;
-        }
-        let parent = Path::new(&change.path).ancestors().skip(1).find(|parent| {
-            !parent.as_os_str().is_empty()
-                && std::fs::symlink_metadata(dir.join(parent)).is_ok_and(|meta| !meta.is_dir())
-        });
-        if let Some(parent) = parent.map(text)
-            && !gone.contains(&parent.to_lowercase())
-        {
-            found.push(parent);
         }
     }
     found.dedup();

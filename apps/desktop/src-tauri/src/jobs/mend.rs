@@ -244,10 +244,30 @@ fn is_named(dir: &Path, path: &str) -> bool {
         .any(|entry| Some(entry.file_name().as_os_str()) == full.file_name())
 }
 
+// The link or file that stands where a folder on the way to `path` would be. What lies behind a link is another file.
+pub fn blocker(dir: &Path, path: &str) -> Option<String> {
+    path.match_indices('/')
+        .map(|(end, _)| &path[..end])
+        .find_map(|parent| match std::fs::symlink_metadata(dir.join(parent)) {
+            Ok(meta) if meta.is_dir() => None,
+            Ok(_) => Some(Some(parent.to_string())),
+            Err(_) => Some(None),
+        })
+        .flatten()
+}
+
 fn look(dir: &Path, changes: &[Change]) -> Vec<Seen> {
+    let blockers: Vec<Option<String>> = changes
+        .iter()
+        .map(|change| blocker(dir, &change.path))
+        .collect();
     let metas: Vec<Option<Metadata>> = changes
         .iter()
-        .map(|change| std::fs::symlink_metadata(dir.join(&change.path)).ok())
+        .zip(&blockers)
+        .map(|(change, blocker)| match blocker {
+            Some(_) => None,
+            None => std::fs::symlink_metadata(dir.join(&change.path)).ok(),
+        })
         .collect();
     let files: Vec<&str> = changes
         .iter()
@@ -258,7 +278,7 @@ fn look(dir: &Path, changes: &[Change]) -> Vec<Seen> {
     let ids = ids_of(dir, &files);
     let twins = twins(changes, &metas);
     let new_names: HashSet<usize> = twins.values().copied().collect();
-    changes
+    let mut seen: Vec<Seen> = changes
         .iter()
         .zip(metas)
         .enumerate()
@@ -293,7 +313,29 @@ fn look(dir: &Path, changes: &[Change]) -> Vec<Seen> {
             };
             Seen { holds, meta, twin }
         })
-        .collect()
+        .collect();
+    let written: HashSet<&str> = changes
+        .iter()
+        .zip(&seen)
+        .filter(|(_, seen)| seen.holds == Holds::New)
+        .map(|(change, _)| change.path.as_str())
+        .collect();
+    // Gone because of something the move did not put there, so putting it back would write over that.
+    let kept: Vec<usize> = blockers
+        .iter()
+        .enumerate()
+        .filter(|(index, blocker)| {
+            changes[*index].old.is_some()
+                && blocker
+                    .as_ref()
+                    .is_some_and(|blocker| !written.contains(blocker.as_str()))
+        })
+        .map(|(index, _)| index)
+        .collect();
+    for index in kept {
+        seen[index].holds = Holds::Neither;
+    }
+    seen
 }
 
 fn link_id(dir: &Path, path: &str) -> Option<String> {
@@ -383,12 +425,7 @@ pub fn take_back(dir: &Path, changes: &[Change], until: Option<SystemTime>) -> T
 
 fn remove(dir: &Path, path: &str) {
     let full = dir.join(path);
-    let is_inside = full
-        .parent()
-        .and_then(|parent| parent.canonicalize().ok())
-        .zip(dir.canonicalize().ok())
-        .is_some_and(|(parent, dir)| parent.starts_with(dir));
-    if !is_inside || std::fs::remove_file(&full).is_err() {
+    if blocker(dir, path).is_some() || std::fs::remove_file(&full).is_err() {
         return;
     }
     for parent in full.ancestors().skip(1) {

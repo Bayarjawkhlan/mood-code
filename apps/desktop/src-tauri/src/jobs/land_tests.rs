@@ -414,6 +414,69 @@ fn a_cut_off_move_with_some_of_its_files_is_taken_back() {
     assert_eq!(read(&root, "a.txt").as_deref(), Some("mine\n"));
 }
 
+#[cfg(unix)]
+#[test]
+fn taking_back_never_goes_through_a_link() {
+    use std::os::unix::fs::symlink;
+    let repo = Repo::new(&[("v1/x", "1\n"), ("a.txt", "1\n")]);
+    let root = repo.root();
+    let current = root.join("current");
+    let commit = || {
+        repo.git(&["add", "-A"]);
+        repo.git(&["commit", "-q", "-m", "test"]);
+        repo.git(&["rev-parse", "HEAD"]).trim().to_string()
+    };
+    symlink("v1", &current).unwrap();
+    let from = commit();
+    repo.git(&["checkout", "-q", "-b", "job"]);
+    std::fs::remove_file(&current).unwrap();
+    write(&root, &[("current/x", "1\n"), ("a.txt", "2\n")]);
+    let tip = commit();
+    repo.git(&["checkout", "-q", "main"]);
+    let is_as_before = || {
+        std::fs::read_link(&current).unwrap() == Path::new("v1")
+            && read(&root, "v1/x").as_deref() == Some("1\n")
+            && status(&root).is_empty()
+    };
+
+    begin(&root, &from, &tip);
+    write(&root, &[("a.txt", "2\n")]);
+    assert_eq!(
+        recover(&root, MAIN, &from, &tip).unwrap(),
+        nothing(&["a.txt"])
+    );
+    assert!(is_as_before());
+
+    begin(&root, &from, &tip);
+    std::fs::remove_file(&current).unwrap();
+    write(&root, &[("current/x", "1\n")]);
+    assert_eq!(
+        recover(&root, MAIN, &from, &tip).unwrap(),
+        nothing(&["current", "current/x"])
+    );
+    assert!(is_as_before());
+
+    land(&root, MAIN, &from, &tip, None, "test").unwrap();
+    assert!(current.join("x").exists() && !current.is_symlink());
+    begin(&root, &tip, &from);
+    std::fs::remove_dir_all(&current).unwrap();
+    symlink("v1", &current).unwrap();
+    assert_eq!(
+        recover(&root, MAIN, &tip, &from).unwrap(),
+        nothing(&["current", "current/x"])
+    );
+    assert!(!current.is_symlink() && status(&root).is_empty());
+
+    begin(&root, &tip, &from);
+    std::fs::remove_dir_all(&current).unwrap();
+    symlink("a.txt", &current).unwrap();
+    let Recovered::Left { paths, .. } = recover(&root, MAIN, &tip, &from).unwrap() else {
+        panic!("the owner's link was not named");
+    };
+    assert_eq!(paths, ["current", "current/x"]);
+    assert_eq!(std::fs::read_link(&current).unwrap(), Path::new("a.txt"));
+}
+
 #[test]
 fn a_cut_off_undo_is_never_carried_on() {
     let repo = Repo::new(THREE);

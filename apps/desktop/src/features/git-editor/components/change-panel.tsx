@@ -42,7 +42,7 @@ const OldLines = ({ path, text }: { path: string; text: string }) => {
   return (
     <div
       ref={hostRef}
-      className='max-h-60 overflow-auto bg-[color-mix(in_srgb,var(--diff-deleted)_10%,transparent)] select-text [&_.cm-editor]:bg-transparent! [&_.cm-foldGutter]:hidden [&_.cm-gutters]:hidden'
+      className='max-h-60 overflow-auto bg-[color-mix(in_srgb,var(--diff-deleted)_10%,transparent)] select-text [&_.cm-editor]:bg-transparent! [&_.cm-gutters]:hidden!'
     />
   )
 }

@@ -4,8 +4,8 @@ import { baseName, joinPath } from '@/features/files/paths'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { ActiveLocation } from '@/features/workspace/types'
 import type { GitConflictFile } from '@/lib/ipc'
-import { BotIcon, CheckIcon } from 'lucide-react'
-import { countLeft, leftIn, markSolved, openConflict, solveWithAgent, useConflicts } from '../solving'
+import { BotIcon, CheckIcon, Trash2Icon } from 'lucide-react'
+import { countLeft, deleteConflicted, leftIn, markSolved, openConflict, solveWithAgent, useConflicts } from '../solving'
 import { useGitEditor } from '../store'
 
 const Left = ({ file, count }: { file: GitConflictFile; count: number | null }) => {
@@ -84,6 +84,30 @@ export const ConflictsList = ({ location }: { location: ActiveLocation }) => {
                     <CheckIcon />
                   </button>
                 </IconTooltip>
+              ) : null}
+              {file.kind === 'deletedByUs' || file.kind === 'deletedByThem' ? (
+                <>
+                  <IconTooltip label={t`Delete the file`}>
+                    <button
+                      type='button'
+                      aria-label={t`Delete ${name}`}
+                      onClick={() => void deleteConflicted(root, path)}
+                      className='icon-action focus-ring'
+                    >
+                      <Trash2Icon />
+                    </button>
+                  </IconTooltip>
+                  <IconTooltip label={t`Keep the file`}>
+                    <button
+                      type='button'
+                      aria-label={t`Keep ${name}`}
+                      onClick={() => void markSolved(root, joinPath(root, path))}
+                      className='icon-action focus-ring'
+                    >
+                      <CheckIcon />
+                    </button>
+                  </IconTooltip>
+                </>
               ) : null}
             </li>
           )

@@ -18,7 +18,7 @@ import { MinusIcon, PlusIcon, Undo2Icon } from 'lucide-react'
 import { GROUP_TITLES } from '../constants'
 import { useGit } from '../store'
 import type { ChangeGroup, ChangedFile } from '../types'
-import { changedFiles, discardPaths, stagePaths, unstagePaths } from '../utils'
+import { changedFiles, discardPaths, isConflict, stagePaths, unstagePaths } from '../utils'
 import { ChangeRow } from './change-row'
 
 export const ChangesList = ({ root }: { root: string }) => {
@@ -66,7 +66,7 @@ export const ChangesList = ({ root }: { root: string }) => {
           </div>
           {groups[group].length === 0 ? (
             <p className='px-1 py-1 text-xs text-muted-foreground'>
-              {group === 'unstaged' && groups.staged.length === 0
+              {group === 'unstaged' && groups.staged.length === 0 && !status.files.some(isConflict)
                 ? t`No changes. The working tree is clean.`
                 : t`None.`}
             </p>

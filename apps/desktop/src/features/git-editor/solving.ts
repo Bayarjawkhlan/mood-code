@@ -6,6 +6,7 @@ import { saveDoc } from '@/features/editor/buffers'
 import { useEditor } from '@/features/editor/store'
 import { viewOf } from '@/features/editor/view'
 import { baseName, isInside, joinPath, relativeTo } from '@/features/files/paths'
+import { trashItems, unsavedUnder } from '@/features/files/utils'
 import { useGit } from '@/features/git/store'
 import { isConflict, stagePaths } from '@/features/git/utils'
 import { writeToAgent } from '@/features/problems/utils'
@@ -50,7 +51,7 @@ export const leftIn = (root: string, file: GitConflictFile, onScreen: OnScreen) 
   onScreen[joinPath(root, file.path)] ?? file.count
 
 export const countLeft = (root: string, files: ReadonlyArray<GitConflictFile>, onScreen: OnScreen) => {
-  const counts = files.map((file) => leftIn(root, file, onScreen) ?? 0)
+  const counts = files.map((file) => (file.kind === 'bothChanged' ? (leftIn(root, file, onScreen) ?? 1) : 1))
   return {
     conflicts: counts.reduce((total, count) => total + count, 0),
     files: counts.filter((count) => count > 0).length
@@ -107,11 +108,19 @@ export const markSolved = async (root: string, path: string) => {
   await stagePaths(root, [relative])
 }
 
+export const deleteConflicted = async (root: string, path: string) => {
+  const file = joinPath(root, path)
+  const name = baseName(path)
+  if (unsavedUnder([file]).length > 0) toast.info(t`${name} has unsaved text. Save it first.`)
+  else if (await trashItems([file])) await stagePaths(root, [path])
+}
+
 export const solveWithAgent = async (location: ActiveLocation) => {
   try {
     const files = await load(location.root)
     if (files.length === 0) toast.info(t`There are no conflicts left.`)
-    else writeToAgent(location, buildConflictPrompt(files))
+    // A new worktree would start from a commit and have no conflicts to solve.
+    else writeToAgent(location, buildConflictPrompt(files), { kind: 'checkout' })
   } catch (error) {
     toast.error(t`Git could not read this folder`, {
       description: error instanceof Error ? error.message : String(error)

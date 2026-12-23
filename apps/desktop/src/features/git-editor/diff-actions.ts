@@ -91,7 +91,10 @@ const decorationsOf = (target: Target, changes: Changes | null | undefined): Dec
   )
 }
 
-const createPlugin = (view: EditorView, target: Target) => {
+// Lets the side with the old lines light up the buttons, which stand on the other side.
+type OldSide = { hover: (line: number | null) => void }
+
+const createPlugin = (view: EditorView, target: Target, oldSide: OldSide) => {
   let hovered: number | null = null
 
   const label = () => {
@@ -133,6 +136,12 @@ const createPlugin = (view: EditorView, target: Target) => {
 
   const handleLeave = () => hover(null)
 
+  oldSide.hover = (line) => {
+    const changes = view.state.field(changesField, false)?.changes
+    const index = line === null ? -1 : (changes?.hunks.findIndex(({ fromA, toA }) => fromA <= line && line < toA) ?? -1)
+    hover(index === -1 ? null : index)
+  }
+
   view.dom.addEventListener('mousemove', handleMove)
   view.dom.addEventListener('mouseleave', handleLeave)
   refresh()
@@ -170,12 +179,26 @@ const theme = EditorView.theme({
   '.cm-hunkButtons-shown .cm-hunkButtonsBox': { opacity: '1', pointerEvents: 'auto' }
 })
 
-export const changesInDiff = (path: string, docId: string): { old: Extension; shown: Extension } => ({
-  old: gitView.of({ path, docId, side: 'old' }),
-  shown: [
-    gitView.of({ path, docId, side: 'shown' }),
-    trackChanges(path, () => {}),
-    ViewPlugin.define((view) => createPlugin(view, { path, docId }), { decorations: (plugin) => plugin.decorations }),
-    theme
-  ]
-})
+export const changesInDiff = (path: string, docId: string): { old: Extension; shown: Extension } => {
+  const oldSide: OldSide = { hover: () => {} }
+  return {
+    old: [
+      gitView.of({ path, docId, side: 'old' }),
+      EditorView.domEventHandlers({
+        mousemove: (event, view) =>
+          oldSide.hover(
+            view.state.doc.lineAt(view.posAtCoords({ x: event.clientX, y: event.clientY }, false)).number - 1
+          ),
+        mouseleave: () => oldSide.hover(null)
+      })
+    ],
+    shown: [
+      gitView.of({ path, docId, side: 'shown' }),
+      trackChanges(path, () => {}),
+      ViewPlugin.define((view) => createPlugin(view, { path, docId }, oldSide), {
+        decorations: (plugin) => plugin.decorations
+      }),
+      theme
+    ]
+  }
+}

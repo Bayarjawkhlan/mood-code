@@ -1726,6 +1726,10 @@ msgstr "{name} hat sich geändert"
 msgid "{name} has no fast mode."
 msgstr "{name} hat keinen schnellen Modus."
 
+#: src/features/git-editor/solving.ts:114
+msgid "{name} has unsaved text. Save it first."
+msgstr "{name} hat ungespeicherten Text. Speichere ihn zuerst."
+
 #: src/features/user-plugins/utils.ts:226
 msgid "{name} is added"
 msgstr "{name} ist hinzugefügt"
@@ -1821,7 +1825,7 @@ msgstr "Optionen für {name}"
 msgid "{name} plugin is installed"
 msgstr "Das {name}-Plugin ist installiert"
 
-#: src/features/git-editor/solving.ts:100
+#: src/features/git-editor/solving.ts:101
 msgid "{name} still has conflicts."
 msgstr "{name} hat noch Konflikte."
 
@@ -7239,7 +7243,7 @@ msgstr "Befehl kopieren"
 msgid "Copy error"
 msgstr "Fehler kopieren"
 
-#: src/features/files/utils.ts:435
+#: src/features/files/utils.ts:436
 msgid "Copy file"
 msgstr "Datei kopieren"
 
@@ -7284,7 +7288,7 @@ msgstr "Beim Markieren kopieren"
 #: src/features/agent-hub/components/hub-editor.tsx:77
 #: src/features/agent-hub/components/hub-editor.tsx:81
 #: src/features/editor/utils.ts:351
-#: src/features/files/utils.ts:437
+#: src/features/files/utils.ts:438
 #: src/features/sidebar/components/thread-context-menu.tsx:131
 #: src/features/threads/components/thread-actions-menu.tsx:125
 #: src/features/threads/components/thread-actions-menu.tsx:128
@@ -7303,7 +7307,7 @@ msgid "Copy prompt"
 msgstr "Prompt kopieren"
 
 #: src/features/editor/utils.ts:352
-#: src/features/files/utils.ts:438
+#: src/features/files/utils.ts:439
 msgid "Copy relative path"
 msgstr "Relativen Pfad kopieren"
 
@@ -7953,7 +7957,7 @@ msgid "Could not snapshot the files before this prompt"
 msgstr "Dateien vor diesem Prompt konnten nicht gesichert werden"
 
 #: src/features/git-editor/actions.ts:104
-#: src/features/git-editor/solving.ts:104
+#: src/features/git-editor/solving.ts:105
 #: src/features/git/utils.ts:141
 msgid "Could not stage"
 msgstr "Stagen fehlgeschlagen"
@@ -8341,7 +8345,7 @@ msgstr "Ausschneiden"
 msgid "Cut a big branch into parts that people can review one at a time."
 msgstr "Einen großen Branch in Teile schneiden, die man einzeln prüfen kann."
 
-#: src/features/files/utils.ts:434
+#: src/features/files/utils.ts:435
 msgid "Cut file"
 msgstr "Datei ausschneiden"
 
@@ -8559,6 +8563,7 @@ msgid "Delete {deletingLabel}?"
 msgstr "{deletingLabel} löschen?"
 
 #: src/features/formatter/components/custom-formatter-list.tsx:129
+#: src/features/git-editor/components/conflicts-list.tsx:93
 msgid "Delete {name}"
 msgstr "{name} löschen"
 
@@ -8627,6 +8632,10 @@ msgstr "Branch löschen"
 #: src/features/pull-requests/components/merge-dialog.tsx:95
 msgid "Delete the branch after merging"
 msgstr "Branch nach dem Mergen löschen"
+
+#: src/features/git-editor/components/conflicts-list.tsx:90
+msgid "Delete the file"
+msgstr "Datei löschen"
 
 #: src/features/worktrees/components/worktree-dialogs.tsx:149
 msgid "Delete the worktree"
@@ -8902,7 +8911,7 @@ msgstr "Deaktiviert"
 #: src/features/agent-hub/components/leave-dialog.tsx:50
 #: src/features/bots/components/discard-dialog.tsx:31
 #: src/features/bots/components/trigger-editor.tsx:365
-#: src/features/git-editor/diff-actions.ts:114
+#: src/features/git-editor/diff-actions.ts:117
 #: src/features/git/components/changes-list.tsx:106
 #: src/features/review-notes/components/review-bar.tsx:179
 #: src/features/schedules/components/proposal-card.tsx:31
@@ -8928,7 +8937,7 @@ msgstr "Änderungen an {discardName} verwerfen?"
 msgid "Discard changes to {name}"
 msgstr "Änderungen an {name} verwerfen"
 
-#: src/features/git-editor/diff-actions.ts:114
+#: src/features/git-editor/diff-actions.ts:117
 msgid "Discard lines"
 msgstr "Zeilen verwerfen"
 
@@ -10131,7 +10140,7 @@ msgstr "In Datei suchen"
 msgid "Find in Files"
 msgstr "In Dateien suchen"
 
-#: src/features/files/utils.ts:433
+#: src/features/files/utils.ts:434
 msgid "Find in folder"
 msgstr "Im Ordner suchen"
 
@@ -10823,7 +10832,7 @@ msgstr "Git konnte den Projektordner nicht lesen: {problem}"
 msgid "Git could not read this file."
 msgstr "Git konnte diese Datei nicht lesen."
 
-#: src/features/git-editor/solving.ts:116
+#: src/features/git-editor/solving.ts:125
 #: src/features/git/components/git-tab.tsx:70
 msgid "Git could not read this folder"
 msgstr "Git konnte diesen Ordner nicht lesen"
@@ -13118,6 +13127,10 @@ msgstr "Beim Tippen nach unten springen"
 msgid "just now"
 msgstr "gerade eben"
 
+#: src/features/git-editor/components/conflicts-list.tsx:103
+msgid "Keep {name}"
+msgstr "{name} behalten"
+
 #: src/features/bots/templates/skills.ts:27
 msgid "Keep an incident log"
 msgstr "Ein Vorfall-Protokoll führen"
@@ -13187,6 +13200,10 @@ msgstr "Offen lassen"
 #: src/features/git-editor/conflict-marks.ts:83
 msgid "Keep ours"
 msgstr "Unsere behalten"
+
+#: src/features/git-editor/components/conflicts-list.tsx:100
+msgid "Keep the file"
+msgstr "Datei behalten"
 
 #: src/features/git-editor/conflict-marks.ts:83
 msgid "Keep the first lines"
@@ -14868,7 +14885,7 @@ msgid "Move to {label}"
 msgstr "Nach {label} verschieben"
 
 #: src/features/files/components/trash-dialog.tsx:49
-#: src/features/files/utils.ts:440
+#: src/features/files/utils.ts:441
 #: src/features/skills/components/delete-skill-dialog.tsx:53
 msgid "Move to Trash"
 msgstr "In den Papierkorb legen"
@@ -15138,7 +15155,7 @@ msgstr "Neuer Chat"
 msgid "New default shortcuts share keys with some of yours"
 msgstr "Neue Standard-Tastenkürzel teilen sich Tasten mit einigen von dir"
 
-#: src/features/files/utils.ts:428
+#: src/features/files/utils.ts:429
 msgid "New file"
 msgstr "Neue Datei"
 
@@ -15154,7 +15171,7 @@ msgstr "Name der neuen Datei"
 msgid "New File…"
 msgstr "Neue Datei…"
 
-#: src/features/files/utils.ts:429
+#: src/features/files/utils.ts:430
 msgid "New folder"
 msgstr "Neuer Ordner"
 
@@ -17174,7 +17191,7 @@ msgstr "Im Browser öffnen"
 msgid "Open in editor"
 msgstr "Im Editor öffnen"
 
-#: src/features/files/utils.ts:432
+#: src/features/files/utils.ts:433
 msgid "Open in integrated terminal"
 msgstr "Im integrierten Terminal öffnen"
 
@@ -17337,7 +17354,7 @@ msgstr "Thread in neuem Split öffnen"
 msgid "Open thread in split"
 msgstr "Thread im Split öffnen"
 
-#: src/features/files/utils.ts:430
+#: src/features/files/utils.ts:431
 msgid "Open to the side"
 msgstr "Seitlich öffnen"
 
@@ -17725,7 +17742,7 @@ msgstr "Letzte 24 h"
 msgid "Paste"
 msgstr "Einsetzen"
 
-#: src/features/files/utils.ts:436
+#: src/features/files/utils.ts:437
 msgid "Paste file"
 msgstr "Datei einsetzen"
 
@@ -17739,7 +17756,7 @@ msgstr "eingefügtes Bild"
 
 #: src/features/agent-hub/components/hub-editor.tsx:82
 #: src/features/editor/utils.ts:177
-#: src/features/files/utils.ts:392
+#: src/features/files/utils.ts:393
 #: src/features/sidebar/components/thread-context-menu.tsx:129
 #: src/features/threads/components/thread-actions-menu.tsx:129
 msgid "Path"
@@ -19120,7 +19137,7 @@ msgid "Relative"
 msgstr "Relativ"
 
 #: src/features/editor/utils.ts:179
-#: src/features/files/utils.ts:395
+#: src/features/files/utils.ts:396
 msgid "Relative path"
 msgstr "Relativer Pfad"
 
@@ -19439,7 +19456,7 @@ msgstr "{name} umbenennen"
 msgid "Rename chat"
 msgstr "Chat umbenennen"
 
-#: src/features/files/utils.ts:439
+#: src/features/files/utils.ts:440
 msgid "Rename file"
 msgstr "Datei umbenennen"
 
@@ -19861,7 +19878,7 @@ msgstr "Anzeigen"
 #: src/features/editor/utils.ts:353
 #: src/features/files/components/file-tree.tsx:316
 #: src/features/files/components/file-tree.tsx:355
-#: src/features/files/utils.ts:431
+#: src/features/files/utils.ts:432
 #: src/features/memory/components/note-menu.tsx:63
 #: src/features/memory/components/note-menu.tsx:101
 #: src/features/menu-bar/constants.ts:65
@@ -21495,7 +21512,7 @@ msgstr "Wochenlimits pro Modell anzeigen"
 msgid "Show phone access"
 msgstr "Telefonzugriff anzeigen"
 
-#: src/features/problems/utils.ts:220
+#: src/features/problems/utils.ts:226
 msgid "Show problems"
 msgstr "Probleme zeigen"
 
@@ -22158,7 +22175,7 @@ msgid "SSH already proved it is your account, so nothing needs Allow over there.
 msgstr "SSH hat schon bewiesen, dass es dein Konto ist, also muss dort nichts erlaubt werden. Dieser Mac merkt sich den Schlüssel und verbindet sich nicht, falls er sich je ändert."
 
 #: src/features/git-editor/components/change-panel.tsx:122
-#: src/features/git-editor/diff-actions.ts:112
+#: src/features/git-editor/diff-actions.ts:115
 #: src/features/git/components/change-row.tsx:53
 msgid "Stage"
 msgstr "Stagen"
@@ -22180,7 +22197,7 @@ msgstr "Änderung stagen"
 msgid "Stage changes or type a new message first."
 msgstr "Stage Änderungen oder gib zuerst eine neue Nachricht ein."
 
-#: src/features/git-editor/diff-actions.ts:111
+#: src/features/git-editor/diff-actions.ts:114
 msgid "Stage lines"
 msgstr "Zeilen stagen"
 
@@ -24355,8 +24372,8 @@ msgstr "Dann laufende Threads, dann der Rest"
 msgid "There are {MAX_SCHEDULES} automations, which is the limit. Delete one to make another."
 msgstr "Es gibt {MAX_SCHEDULES} Automatisierungen, das ist die Grenze. Lösche eine, um eine neue anzulegen."
 
-#: src/features/git-editor/solving.ts:85
-#: src/features/git-editor/solving.ts:113
+#: src/features/git-editor/solving.ts:86
+#: src/features/git-editor/solving.ts:121
 msgid "There are no conflicts left."
 msgstr "Es gibt keine Konflikte mehr."
 
@@ -25519,7 +25536,7 @@ msgid "Unsaved text is not kept for a restart: {reason}"
 msgstr "Ungespeicherter Text wird für einen Neustart nicht behalten: {reason}"
 
 #: src/features/git-editor/components/change-panel.tsx:122
-#: src/features/git-editor/diff-actions.ts:109
+#: src/features/git-editor/diff-actions.ts:112
 #: src/features/git/components/change-row.tsx:60
 msgid "Unstage"
 msgstr "Unstagen"
@@ -25533,7 +25550,7 @@ msgstr "{name} unstagen"
 msgid "Unstage all"
 msgstr "Alle unstagen"
 
-#: src/features/git-editor/diff-actions.ts:108
+#: src/features/git-editor/diff-actions.ts:111
 msgid "Unstage lines"
 msgstr "Zeilen unstagen"
 

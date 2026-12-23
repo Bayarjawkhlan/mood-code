@@ -150,7 +150,7 @@ const theme = EditorView.theme({
     fontSize: '0.92em',
     cursor: 'default'
   },
-  '.cm-content.cm-lineWrapping': { overflowX: 'clip' }
+  '.cm-content': { overflowX: 'clip' }
 })
 
 export const blameOfLine = (path: string): Extension => [

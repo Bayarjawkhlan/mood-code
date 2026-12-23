@@ -163,7 +163,7 @@ const createPlugin = (view: EditorView, path: string) => {
 }
 
 const theme = EditorView.theme({
-  '.cm-blameGutter': { borderRight: '1px solid var(--border)', marginRight: '4px' },
+  '.cm-blameGutter': { color: 'var(--muted-foreground)', borderRight: '1px solid var(--border)', marginRight: '4px' },
   '.cm-blameGutter .cm-gutterElement': { padding: '0 8px', cursor: 'pointer' },
   '.cm-blameGutter .cm-gutterElement:hover': { color: 'var(--foreground)' },
   '.cm-blameCell': {

@@ -136,7 +136,7 @@ export const FindBar = ({ view }: { view: EditorView }) => {
             </button>
           </IconTooltip>
         )}
-        <div className='grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] items-start gap-x-1 gap-y-1.5 @md:grid-cols-[minmax(0,28rem)_minmax(max-content,1fr)]'>
+        <div className='grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)] items-start gap-x-1 gap-y-1.5 @md:grid-cols-[minmax(0,28rem)_max-content]'>
           <SearchField
             inputRef={patternRef}
             value={ask.pattern}

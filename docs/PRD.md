@@ -501,6 +501,14 @@ Chromium runtimes. One Tauri app cuts that memory.
   counts down the 5 minutes the prompt cache stays warm after a turn ends, muted at 0:00 and hidden while a turn runs;
   Settings → Chat → Prompt cache, with a sentence on why the cache matters, turns it off (specs `desktop/0054`,
   `desktop/0059`).
+- **Suggested prompts** (spec 0095): Tab in the empty composer of an idle thread, whose last turn ended well, opens a menu
+  like the / and @ menus with up to five texts to send next. The agent's guess comes first (Claude writes it after a
+  turn, Codex only when Tab is pressed, with a row that says it is thinking), then texts from the last reply found by
+  rules: blocks of plain text, phrases the reply asks for ("reply “go ahead”") and the options of its last question. Code,
+  commands, data and output are left out. Tab or ↩ puts one into the composer and never sends it, Escape closes the menu,
+  and with nothing to offer Tab moves the focus. Nothing on the screen tells of them before Tab. Jobs, bot chats,
+  automations, sub-threads, threads on another computer and the phone have none. Settings → Threads → Suggest prompts with
+  Tab (on) turns it off, and then nothing is asked for.
 - **Providers**: Claude Code, Codex, OpenCode (`opencode serve`), Gemini CLI (ACP) and Muse Code (`muse acp`) as
   provider instances with their own binary, config folder, launch arguments, environment (secrets in the keychain) and
   model list (favourites, order, hidden, custom). Operations a CLI can't do are hidden. Cursor, Qwen Code, MiniMax
@@ -903,7 +911,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   rail footer's Activity monitor menu, which shows a dot while it holds, spec `desktop/0054`); Threads holds new thread defaults (agent,
   model, effort, access, project), Write thread titles (on) with the account and model that write them (the thread's own
   account and its small model; only Claude and Codex can), who reviews jobs (the builder's own model, or an account and
-  model), snooze options, the fallback chain (an ordered list of accounts a thread moves
+  model), Suggest prompts with Tab (on), snooze options, the fallback chain (an ordered list of accounts a thread moves
   along at a usage limit, each at its default or a picked model; a new thread whose account is out of usage starts on
   the first one with room), usage limit resume and auto-settle (days, keep unread threads, keep threads with an open
   pull request, on by default) and Settle threads whose pull request was merged (off; only a merge seen happening

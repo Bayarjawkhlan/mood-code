@@ -24,17 +24,19 @@ use super::limits::KEY_FILES;
 use super::provider::Runtime;
 use super::question::{self, PendingQuestion};
 use super::{
-    Access, AccountRef, ApprovalKind, Catalog, CatalogAccount, CatalogModel, SessionEvent,
-    SessionOptions, SinkSlot, scratch_cwd, str_at,
+    Access, AccountRef, ApprovalKind, Catalog, CatalogAccount, CatalogModel, NextPromptGuess,
+    SessionEvent, SessionOptions, SinkSlot, scratch_cwd, str_at,
 };
 use crate::error::{AppError, AppResult};
 use crate::memory::mcp::SERVER_NAME;
 
 const CALL_TIMEOUT: Duration = Duration::from_secs(120);
+const SAMPLE_TIMEOUT: Duration = Duration::from_secs(20);
 const STDERR_LINES: usize = 40;
 const FAST_TIER: &str = "priority";
 
 type Pending = Arc<Mutex<HashMap<u64, oneshot::Sender<Result<Value, String>>>>>;
+type Answer = oneshot::Receiver<Result<Value, String>>;
 
 #[derive(Clone)]
 struct Route {
@@ -263,6 +265,19 @@ impl CodexServer {
     }
 
     pub async fn call(&self, method: &str, params: Value) -> AppResult<Value> {
+        let (id, answer) = self.begin(method, params)?;
+        match tokio::time::timeout(CALL_TIMEOUT, answer).await {
+            Ok(answer) => self.finish(answer),
+            Err(_) => {
+                self.forget(id);
+                Err(AppError::msg(format!(
+                    "Codex did not answer `{method}` in time"
+                )))
+            }
+        }
+    }
+
+    fn begin(&self, method: &str, params: Value) -> AppResult<(u64, Answer)> {
         if let Ok(mut instant) = self.last_activity.lock() {
             *instant = Instant::now();
         }
@@ -275,18 +290,23 @@ impl CodexServer {
         if self.stdin.send(rpc::request(id, method, params)).is_err() {
             return Err(self.exited_error());
         }
-        match tokio::time::timeout(CALL_TIMEOUT, rx).await {
-            Ok(Ok(Ok(value))) => Ok(value),
-            Ok(Ok(Err(message))) => Err(AppError::msg(format!("Codex: {message}"))),
-            Ok(Err(_)) => Err(self.exited_error()),
-            Err(_) => {
-                if let Ok(mut map) = self.pending.lock() {
-                    map.remove(&id);
-                }
-                Err(AppError::msg(format!(
-                    "Codex did not answer `{method}` in time"
-                )))
-            }
+        Ok((id, rx))
+    }
+
+    fn finish(
+        &self,
+        answer: Result<Result<Value, String>, oneshot::error::RecvError>,
+    ) -> AppResult<Value> {
+        match answer {
+            Ok(Ok(value)) => Ok(value),
+            Ok(Err(message)) => Err(AppError::msg(format!("Codex: {message}"))),
+            Err(_) => Err(self.exited_error()),
+        }
+    }
+
+    fn forget(&self, id: u64) {
+        if let Ok(mut map) = self.pending.lock() {
+            map.remove(&id);
         }
     }
 
@@ -798,6 +818,45 @@ pub async fn interrupt(server: &CodexServer, thread_id: &str, turn_id: &str) -> 
         .map(|_| ())
 }
 
+const NEXT_PROMPT: &str = "Predict the human user's next message in this conversation, in their own words and in \
+     the language they write in, under 20 words. Answer with that message alone, without quotes or an explanation. If \
+     there is no clear follow-up, answer with nothing. Do not use tools.";
+
+fn sample_params(thread_id: &str, turn_id: &str) -> Value {
+    json!({
+        "threadId": thread_id,
+        "expectedTurnId": turn_id,
+        "prompt": NEXT_PROMPT,
+        "effort": "low",
+    })
+}
+
+// The owner's likely next message. It is not part of the thread, and dropping `cancel`'s sender ends the request.
+pub async fn sample_next_prompt(
+    server: &CodexServer,
+    thread_id: &str,
+    turn_id: &str,
+    mut cancel: oneshot::Receiver<()>,
+) -> AppResult<NextPromptGuess> {
+    if cancel.try_recv() != Err(oneshot::error::TryRecvError::Empty) {
+        return Ok(NextPromptGuess::Stopped);
+    }
+    let (id, answer) = server.begin("thread/sample", sample_params(thread_id, turn_id))?;
+    let unanswered = tokio::select! {
+        _ = cancel => NextPromptGuess::Stopped,
+        answer = tokio::time::timeout(SAMPLE_TIMEOUT, answer) => match answer {
+            Ok(answer) => {
+                let text = str_at(&server.finish(answer)?, "/text");
+                return Ok(text.map_or(NextPromptGuess::Nothing, |text| NextPromptGuess::Text { text }));
+            }
+            Err(_) => NextPromptGuess::Nothing,
+        },
+    };
+    server.forget(id);
+    server.begin("thread/sample/cancel", json!({ "requestId": id }))?;
+    Ok(unanswered)
+}
+
 pub async fn fork(
     server: &CodexServer,
     thread_id: &str,
@@ -949,7 +1008,7 @@ fn catalog_models(page: &Value) -> Vec<CatalogModel> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(super) mod tests {
     use super::*;
 
     #[test]
@@ -1010,6 +1069,7 @@ mod tests {
             access: Access::Supervised,
             extra_dirs: Vec::new(),
             leave_out_credits: false,
+            suggest_prompts: false,
             read_only: false,
             reads_web: false,
         };
@@ -1127,5 +1187,107 @@ mod tests {
         assert_eq!(models[0].efforts, vec!["low", "medium"]);
         assert_eq!(models[0].default_effort.as_deref(), Some("medium"));
         assert!(!models[0].supports_fast && models[1].supports_fast);
+    }
+
+    // Answers `thread/sample` for one thread, refuses it for another and lets a third wait, and notes what it was asked.
+    #[cfg(unix)]
+    const FAKE_CODEX: &str = r#"#!/usr/bin/env python3
+import json, os, sys, time
+log = open(os.environ["LOG"], "a")
+for line in sys.stdin:
+    m = json.loads(line)
+    log.write(line); log.flush()
+    if "id" not in m:
+        continue
+    thread = m["params"].get("threadId")
+    if thread == "waits":
+        continue
+    if m["method"] == "thread/resume":
+        print(json.dumps({"id": m["id"], "result": {"thread": {"id": thread}}}), flush=True)
+        continue
+    if thread == "slow":
+        time.sleep(0.3)
+    if thread == "refused":
+        print(json.dumps({"id": m["id"], "error": {"code": -32600, "message": "unknown method"}}), flush=True)
+        continue
+    text = "run the tests" if thread in ("answers", "slow") else None
+    print(json.dumps({"id": m["id"], "result": {"text": text}}), flush=True)
+"#;
+
+    #[cfg(unix)]
+    pub async fn fake_server(dir: &std::path::Path) -> Arc<CodexServer> {
+        let script = dir.join("fake_codex.py");
+        std::fs::write(&script, FAKE_CODEX).unwrap();
+        let runs = std::os::unix::fs::PermissionsExt::from_mode(0o755);
+        std::fs::set_permissions(&script, runs).unwrap();
+        CodexServer::start(&Runtime {
+            reference: AccountRef::new(super::super::AgentKind::Codex, None),
+            program: script.to_string_lossy().into_owned(),
+            launch_args: Vec::new(),
+            env: vec![("LOG".into(), dir.join("log").to_string_lossy().into_owned())],
+        })
+        .await
+        .unwrap()
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn the_next_prompt_is_sampled_and_a_request_nobody_waits_for_is_cancelled() {
+        let dir = tempfile::tempdir().unwrap();
+        let log = dir.path().join("log");
+        let server = fake_server(dir.path()).await;
+        let sample = async |thread: &str| {
+            let (_stop, stopped) = oneshot::channel();
+            sample_next_prompt(&server, thread, "turn-1", stopped).await
+        };
+        assert_eq!(
+            sample("answers").await.unwrap(),
+            NextPromptGuess::Text {
+                text: "run the tests".into()
+            }
+        );
+        assert_eq!(sample("nothing").await.unwrap(), NextPromptGuess::Nothing);
+        assert!(sample("refused").await.is_err());
+
+        let (stop, stopped) = oneshot::channel();
+        let waiting = sample_next_prompt(&server, "waits", "turn-2", stopped);
+        let stopping = async {
+            tokio::time::sleep(Duration::from_millis(50)).await;
+            drop(stop);
+        };
+        assert_eq!(
+            tokio::join!(waiting, stopping).0.unwrap(),
+            NextPromptGuess::Stopped
+        );
+
+        let (stop, stopped) = oneshot::channel::<()>();
+        drop(stop);
+        assert_eq!(
+            sample_next_prompt(&server, "never-asked", "turn-3", stopped)
+                .await
+                .unwrap(),
+            NextPromptGuess::Stopped
+        );
+
+        // The server answers in order, so everything before this call is in its log.
+        server.call("config/read", json!({})).await.unwrap();
+        let asked: Vec<Value> = std::fs::read_to_string(&log)
+            .unwrap()
+            .lines()
+            .map(|line| serde_json::from_str(line).unwrap())
+            .collect();
+        let samples: Vec<&Value> = asked
+            .iter()
+            .filter(|request| request["method"] == "thread/sample")
+            .collect();
+        assert_eq!(samples.len(), 4);
+        assert_eq!(samples[0]["params"]["expectedTurnId"], "turn-1");
+        assert_eq!(samples[0]["params"]["effort"], "low");
+        let cancels: Vec<&Value> = asked
+            .iter()
+            .filter(|request| request["method"] == "thread/sample/cancel")
+            .collect();
+        assert_eq!(cancels.len(), 1);
+        assert_eq!(cancels[0]["params"]["requestId"], samples[3]["id"]);
     }
 }

@@ -309,6 +309,8 @@ pub fn run() {
             agents::host::session_rewind,
             agents::host::session_fork,
             agents::host::session_side_question,
+            agents::host::session_guess_next_prompt,
+            agents::host::session_stop_guess,
             agents::host::session_move_account,
             agents::handoff::handoff_build,
             agents::host::session_close,

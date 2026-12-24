@@ -224,6 +224,24 @@ pub fn launch_args(start: &Start, options: &SessionOptions, guard: &Guard) -> Ve
     args
 }
 
+const SUGGESTION_ARGS: [&str; 2] = ["--prompt-suggestions", "true"];
+
+// Claude Code ends with "unknown option" on a flag it does not know, so an older one must not get this one.
+pub fn suggestion_args(
+    options: &SessionOptions,
+    guard: &Guard,
+    help: &str,
+) -> &'static [&'static str] {
+    let is_known = help
+        .split_whitespace()
+        .any(|word| word == SUGGESTION_ARGS[0]);
+    if options.suggest_prompts && !options.read_only && *guard == Guard::Open && is_known {
+        &SUGGESTION_ARGS
+    } else {
+        &[]
+    }
+}
+
 pub fn control_request(request_id: &str, request: Value) -> String {
     json!({ "type": "control_request", "request_id": request_id, "request": request }).to_string()
 }
@@ -498,6 +516,7 @@ mod tests {
             access: Access::Supervised,
             extra_dirs: vec!["/tmp/a b".into()],
             leave_out_credits: false,
+            suggest_prompts: false,
             read_only: false,
             reads_web: false,
         }
@@ -813,5 +832,30 @@ mod tests {
                 plan: Some("Claude Max".into())
             })
         );
+    }
+
+    #[test]
+    fn asks_for_suggestions_only_in_an_open_thread_with_a_cli_that_knows_the_flag() {
+        let help = "  --prompt-suggestions [value]   Turn on prompt suggestions.";
+        let options = SessionOptions {
+            suggest_prompts: true,
+            ..SessionOptions::default()
+        };
+        assert_eq!(
+            suggestion_args(&options, &Guard::Open, help),
+            ["--prompt-suggestions", "true"]
+        );
+        let none: [&str; 0] = [];
+        assert_eq!(suggestion_args(&options, &Guard::Open, ""), none);
+        assert_eq!(
+            suggestion_args(&options, &Guard::Open, "--prompt-suggestions-model"),
+            none
+        );
+        assert_eq!(suggestion_args(&options, &Guard::ReadOnly, help), none);
+        assert_eq!(
+            suggestion_args(&SessionOptions::default(), &Guard::Open, help),
+            none
+        );
+        assert_eq!(suggestion_args(&options.locked(), &Guard::Open, help), none);
     }
 }

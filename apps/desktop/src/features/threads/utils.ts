@@ -69,6 +69,7 @@ import { useSettings } from '@/features/settings/store'
 import type { FallbackEntry, ToolCallsMode } from '@/features/settings/types'
 import { commitInstanceOf } from '@/features/settings/utils'
 import { isThreadShown } from '@/features/splits/utils'
+import { forgetGuess, getsSuggestedPrompts, noteGuess } from '@/features/suggested-prompts/utils'
 import { isHiddenThread } from '@/features/workspace/order'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type {
@@ -241,15 +242,16 @@ const instanceRefOf = (choice: ModelChoice, agent: AgentKind): InstanceRef => {
 
 const optionsOf = (
   { model, effort, fast, ultracode, access }: ModelChoice,
-  extraDirs: Array<string>
+  thread: Thread | undefined
 ): SessionOptions => ({
   model,
   effort,
   fast,
   ultracode,
   access,
-  extraDirs,
-  leaveOutCredits: useSettings.getState().agentCredits === 'leaveOut'
+  extraDirs: thread?.extraDirs ?? [],
+  leaveOutCredits: useSettings.getState().agentCredits === 'leaveOut',
+  suggestPrompts: thread !== undefined && getsSuggestedPrompts(thread)
 })
 
 export const isRunning = (thread: Thread) => thread.turnStartedAt !== null
@@ -648,6 +650,9 @@ const handleEvent = (threadId: string, event: SessionEvent) => {
       endTurn(threadId, event.stopped ? 'stopped' : event.ok ? 'done' : 'failed', event.costUsd)
       return
     }
+    case 'promptSuggestion':
+      noteGuess(threadId, event.text)
+      return
     case 'usage':
       useProviders.getState().recordUsage(event.account, event.windows)
       return
@@ -738,6 +743,7 @@ export const deleteThread = (threadId: string) => {
   if (thread.limit?.resumeAt != null) void clearLimitTimer(threadId)
   const workspace = useWorkspace.getState()
   const stopped = interruptsBeforeClose.get(threadId)
+  forgetGuess(threadId)
   workspace.deleteThread(threadId)
   if (thread.worktree) void deleteWorktreeOfDeletedThread(thread, stopped)
   const { scratchPath } = thread
@@ -747,6 +753,8 @@ export const deleteThread = (threadId: string) => {
     .scratchRemove(scratchOwnerId(thread))
     .catch((error: unknown) => console.error('Could not remove the scratch folder', error))
 }
+
+export const isSessionOpen = (threadId: string) => opened.has(threadId)
 
 // Ends the agent's process; the next prompt opens the same conversation again.
 export const closeSession = async (threadId: string) => {
@@ -774,7 +782,7 @@ const openThread = async (threadId: string, wasReadOnly: boolean) => {
   // An open session never gets back a way to write, so it has to end first.
   if (wasReadOnly && !isReadOnly) await ipc.sessionClose(threadId)
   const asked = thread.asks && askedProject(thread.asks.projectId)
-  openedIn.set(threadId, { folder: cwd, noPush, isReadOnly })
+  openedIn.set(threadId, { folder: cwd, noPush, isReadOnly, suggests: getsSuggestedPrompts(thread) })
   const info = await ipc.sessionOpen(
     {
       sessionId: threadId,
@@ -782,7 +790,7 @@ const openThread = async (threadId: string, wasReadOnly: boolean) => {
       cwd,
       resumeId: thread.externalId,
       pendingStart: thread.pendingStart,
-      options: optionsOf(choice, thread.extraDirs ?? []),
+      options: optionsOf(choice, thread),
       memory: memoryRequestFor(thread),
       simulators: useSettings.getState().agentsUseSimulators,
       threads: thread.schedule?.role !== 'improve',
@@ -801,7 +809,7 @@ const openThread = async (threadId: string, wasReadOnly: boolean) => {
   applyInfo(threadId, info)
 }
 
-const openedIn = new Map<string, { folder: string; noPush: boolean; isReadOnly: boolean }>()
+const openedIn = new Map<string, { folder: string; noPush: boolean; isReadOnly: boolean; suggests: boolean }>()
 
 const isPushOff = ({ id, bot, items }: Thread) => {
   const last = items.findLast((item): item is UserItem => item.kind === 'user')
@@ -813,6 +821,7 @@ const isOpenOtherwise = (threadId: string) => {
   const open = openedIn.get(threadId)
   if (!thread || open === undefined) return false
   if (open.noPush !== isPushOff(thread) || open.isReadOnly !== isReadOnlyJob(threadId)) return true
+  if (open.suggests !== getsSuggestedPrompts(thread)) return true
   if (thread.projectId === null) return false
   const { folder } = open
   const project = useWorkspace.getState().projects.find((candidate) => candidate.id === thread.projectId)
@@ -974,6 +983,7 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
   live.lastError = null
   live.limit = null
   live.streaming.clear()
+  forgetGuess(threadId)
   if (switchedBack) live.continuation = { interruptedId: userItem.id }
   if (thread.limit?.resumeAt != null) void clearLimitTimer(threadId)
   change(threadId, (current) => ({
@@ -1015,7 +1025,7 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
       const current = findThread(threadId) ?? thread
       const choice = threadChoice(current)
       const access = cap === null ? choice.access : lowerAccess(choice.access, cap)
-      await ipc.sessionSetOptions(threadId, optionsOf({ ...choice, access }, current.extraDirs ?? []))
+      await ipc.sessionSetOptions(threadId, optionsOf({ ...choice, access }, current))
       live.dirsChanged = false
       live.accessCapped = access !== choice.access
     }
@@ -1574,6 +1584,7 @@ export const rewindToPrompt = async (threadId: string, itemId: string, restoreFi
     toast.error(t`Could not rewind: ${reason}`)
     return null
   }
+  forgetGuess(threadId)
   change(threadId, (current) => {
     const items = current.items.slice(0, index)
     return { ...current, items, subThreads: subThreadsShownIn(items, current.subThreads) }
@@ -1731,7 +1742,7 @@ export const changeChoice = async (threadId: string, next: ModelChoice) => {
   if (!opened.has(threadId)) return
   // A capped turn keeps its cap; the next turn sends the new options.
   if (liveState(threadId).accessCapped && isRunning(thread)) return
-  ipc.sessionSetOptions(threadId, optionsOf(next, findThread(threadId)?.extraDirs ?? [])).catch((error: unknown) => {
+  ipc.sessionSetOptions(threadId, optionsOf(next, findThread(threadId))).catch((error: unknown) => {
     const reason = String(error)
     toast.error(t`Could not apply the model options: ${reason}`)
   })
@@ -2090,7 +2101,7 @@ const moveSession = async (threadId: string, target: MoveTarget) => {
     applyInfo(threadId, await ipc.sessionMoveAccount(threadId, refOf(target.instance)))
   }
   useWorkspace.getState().updateThread(threadId, { choice: target.choice, fallback: target.fallback })
-  if (opened.has(threadId)) await ipc.sessionSetOptions(threadId, optionsOf(target.choice, thread.extraDirs ?? []))
+  if (opened.has(threadId)) await ipc.sessionSetOptions(threadId, optionsOf(target.choice, thread))
   appendNotice(threadId, switchLine(fromName, target), 'info', target.fallback ? { kind: 'switchBack' } : undefined)
   return true
 }

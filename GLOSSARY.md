@@ -105,6 +105,9 @@ stays warm after the last turn, while a reply rereads the thread at the cached p
 
 **Queue** (waiting list): prompts the user sent while a turn was running; they are sent one by one as turns end.
 
+**Suggested prompt**: a ready text for the composer that Tab offers when it is empty: the agent's guess of the next message,
+or a text from its last reply. It is never sent by itself. Avoid: completion, autocomplete, follow-up.
+
 **Sub-thread**: a thread another thread's agent started with `thread_create`. It is a full thread, listed under its
 **parent thread** in the sidebar, and posts its final reply back into the parent. Avoid: child thread, worker.
 

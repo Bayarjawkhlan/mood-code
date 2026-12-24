@@ -32,7 +32,8 @@ const ADDED = [
   'titleInstance',
   'titleModel',
   'jobReviewer',
-  'jobReviewerModel'
+  'jobReviewerModel',
+  'suggestPrompts'
 ]
 
 it('loads settings saved before the newest ones existed and leaves the old values alone', () => {

@@ -1027,6 +1027,9 @@ export type VoiceDownload =
     }
   | { type: 'failed'; model: string; failure: VoiceDownloadFailure }
 
+// `stopped`: nobody waits for it any more, or its session was closed meanwhile.
+export type NextPromptGuess = { kind: 'text'; text: string } | { kind: 'nothing' } | { kind: 'stopped' }
+
 export type SessionOptions = {
   model: string | null
   effort: string | null
@@ -1037,6 +1040,7 @@ export type SessionOptions = {
   extraDirs: Array<string>
   // Applied when the agent starts.
   leaveOutCredits: boolean
+  suggestPrompts: boolean
 }
 
 // Mirrors `claude::Start`: how a Claude session must start again until a prompt makes the CLI save it.
@@ -1068,6 +1072,7 @@ export type SessionEvent =
   | { type: 'subagent'; id: string; name: string; description: string; status: SubagentStatus }
   | { type: 'turnTokens'; tokens: number }
   | { type: 'turnDone'; ok: boolean; stopped: boolean; costUsd: number | null; durationMs: number | null }
+  | { type: 'promptSuggestion'; text: string }
   | { type: 'usage'; account: AccountRef; windows: Array<UsageWindow> }
   // `resetsAt` (Unix ms) is null when the CLI did not say when the limit resets.
   | { type: 'limitReached'; resetsAt: number | null }
@@ -2669,6 +2674,9 @@ export const ipc = {
     invoke<SessionInfo>('session_fork', { sessionId, newSessionId, upToMessageId }),
   sessionSideQuestion: (sessionId: string, question: string) =>
     invoke<string>('session_side_question', { sessionId, question }),
+  sessionGuessNextPrompt: (sessionId: string, messageId: string) =>
+    invoke<NextPromptGuess>('session_guess_next_prompt', { sessionId, messageId }),
+  sessionStopGuess: (sessionId: string) => invoke<void>('session_stop_guess', { sessionId }),
   // Fails while a turn runs. `sessionOpen` with another account moves the session the same way.
   handoffBuild: (request: HandoffRequest) => invoke<string>('handoff_build', { request }),
   sessionMoveAccount: (sessionId: string, account: AccountRef) =>

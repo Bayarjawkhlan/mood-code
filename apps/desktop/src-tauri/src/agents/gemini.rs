@@ -1,5 +1,4 @@
 use std::path::{Path, PathBuf};
-use std::time::Duration;
 
 use super::provider::{Capabilities, Profile, Provider, Runtime, shell_quote};
 use super::{Access, AgentKind, SessionOptions};
@@ -109,17 +108,8 @@ pub fn acp_flag(help: &str) -> &'static str {
     }
 }
 
-async fn help_text(runtime: &Runtime) -> String {
-    let mut command = runtime.command();
-    command.arg("--help").kill_on_drop(true);
-    match crate::git::output(command, None, Duration::from_secs(15)).await {
-        Ok(output) => String::from_utf8_lossy(&output.stdout).into_owned(),
-        Err(_) => String::new(),
-    }
-}
-
 pub async fn base_flags(runtime: &Runtime) -> Vec<String> {
-    vec![acp_flag(&help_text(runtime).await).to_string()]
+    vec![acp_flag(&runtime.help_text().await).to_string()]
 }
 
 pub fn option_flags(options: &SessionOptions) -> Vec<String> {

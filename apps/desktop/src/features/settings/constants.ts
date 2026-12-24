@@ -535,6 +535,13 @@ export const SETTINGS_SECTIONS = [
         group: msg`In a thread`
       },
       {
+        field: 'suggestPrompts',
+        title: msg`Suggest prompts with Tab`,
+        description: msg`Tab in an empty message box offers what to send next: the agent’s guess and texts from its last reply. Claude and Codex use a little of your usage limit for the guess.`,
+        group: msg`In a thread`,
+        keywords: msg`suggestion next prompt autocomplete`
+      },
+      {
         field: 'jobReviewer',
         title: msg`Jobs are reviewed by`,
         description: msg`Who reads a job’s changes before they come to you. No other account is ever tried on its own. A recipe with its own reviewer keeps it.`,

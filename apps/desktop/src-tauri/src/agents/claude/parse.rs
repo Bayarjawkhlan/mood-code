@@ -66,6 +66,10 @@ impl StreamParser {
                 .into_iter()
                 .chain(limit_reached(value))
                 .collect(),
+            Some("prompt_suggestion") => str_at(value, "/suggestion")
+                .map(|text| SessionEvent::PromptSuggestion { text })
+                .into_iter()
+                .collect(),
             Some("result") => {
                 turn_ended = true;
                 self.result(value)
@@ -661,5 +665,23 @@ mod tests {
             Some(None)
         );
         assert_eq!(legacy_limit_reset("Prompt is too long"), None);
+    }
+
+    #[test]
+    fn reads_the_prompt_the_cli_suggests() {
+        // Captured from claude 2.1.358 launched with `--prompt-suggestions true`; it follows the turn's `result`.
+        let value = serde_json::from_str(
+            r#"{"type":"prompt_suggestion","suggestion":"yes, write it","uuid":"bbfc9970-fa83-4763-b32d-346000fa60dc","session_id":"ded8b711-1dfd-413a-8f73-d28f3cca7e90","written_at":"2026-12-24T12:09:33.941Z"}"#,
+        )
+        .unwrap();
+        let account = AccountRef::new(crate::agents::AgentKind::Claude, None);
+        let parsed = StreamParser::new(account, None).parse(&value);
+        assert_eq!(
+            parsed.events,
+            [SessionEvent::PromptSuggestion {
+                text: "yes, write it".into()
+            }]
+        );
+        assert!(!parsed.turn_ended);
     }
 }

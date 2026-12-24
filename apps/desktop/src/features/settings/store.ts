@@ -108,6 +108,7 @@ export const DEFAULT_SETTINGS: Settings = {
   defaultEffort: '',
   fallbackChain: [],
   newThreadProject: NEW_THREAD_PROJECT.active,
+  suggestPrompts: true,
   threadTitles: true,
   titleAgent: 'default',
   titleInstance: '',

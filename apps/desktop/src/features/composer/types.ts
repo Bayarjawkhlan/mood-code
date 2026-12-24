@@ -1,4 +1,5 @@
 import type { ReactNode, Ref } from 'react'
+import type { OfferPrompts } from '@/features/suggested-prompts/types'
 import type { Dictation } from '@/features/voice/dictation'
 import type { Label } from '@/lib/i18n'
 
@@ -58,6 +59,7 @@ export type ComposerProps = {
   // Set while the host hides the composer; a running dictation stops and its text goes into the draft.
   isHidden?: boolean
   dictation?: Dictation
+  offerPrompts?: OfferPrompts
   className?: string
   // `isOtherWay` while the agent works: ⌥Enter, which queues or sends right away, whichever Enter does not.
   // In the new thread dialog: the thread starts and the dialog's opener stays in view.

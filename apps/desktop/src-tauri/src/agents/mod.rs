@@ -197,6 +197,9 @@ pub struct SessionOptions {
     // Commits and pull requests the agent makes leave out the line that credits it, where the CLI has a setting for it.
     #[serde(default)]
     pub leave_out_credits: bool,
+    // The page asks for suggested prompts; the host has the last word on which threads get them.
+    #[serde(default)]
+    pub suggest_prompts: bool,
     // Set by the app when it opens a job's reviewer or planner. Never read from the page, which could switch it off.
     #[serde(skip)]
     pub read_only: bool,
@@ -210,6 +213,7 @@ impl SessionOptions {
         Self {
             access: Access::Supervised,
             ultracode: false,
+            suggest_prompts: false,
             read_only: true,
             ..self
         }
@@ -229,6 +233,15 @@ pub struct SessionInfo {
     pub provider_session_id: Option<String>,
     pub running: bool,
     pub pending_start: Option<claude::Start>,
+}
+
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum NextPromptGuess {
+    Text { text: String },
+    Nothing,
+    // Nobody waits for it any more, or its session was closed meanwhile: it says nothing about the turn.
+    Stopped,
 }
 
 #[derive(Serialize, Clone, Copy, Debug, PartialEq, Eq)]
@@ -293,6 +306,10 @@ pub enum SessionEvent {
         stopped: bool,
         cost_usd: Option<f64>,
         duration_ms: Option<u64>,
+    },
+    // The agent's guess of the owner's next message, which comes after the turn's `TurnDone`.
+    PromptSuggestion {
+        text: String,
     },
     Usage {
         account: AccountRef,

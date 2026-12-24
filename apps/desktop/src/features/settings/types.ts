@@ -223,6 +223,7 @@ export type Settings = {
   fallbackChain: Array<FallbackEntry>
   // A NEW_THREAD_PROJECT value or a project id.
   newThreadProject: string
+  suggestPrompts: boolean
   threadTitles: boolean
   // 'default' is the thread's own account.
   titleAgent: TitleAgent

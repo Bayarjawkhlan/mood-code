@@ -375,6 +375,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'diffHideWhitespace':
     case 'diffWordWrap':
     case 'diffLineNumbers':
+    case 'suggestPrompts':
     case 'threadTitles':
     case 'resumeAfterLimit':
     case 'snoozeUntilLimitReset':

@@ -30,6 +30,7 @@ import {
   markdownNewline
 } from '../markdown'
 import { imageIdsIn, imagesToTokens, serializeImages } from '../prompt-text'
+import { closeSuggestions, suggestionMenu } from '../suggestion-menu'
 import type { AttachKind, ComposerAttachment, ComposerImage, ComposerProps } from '../types'
 import {
   addToDraft,
@@ -91,6 +92,7 @@ export const Composer = ({
   modelSlot,
   isHidden = false,
   dictation,
+  offerPrompts,
   className,
   onSubmit,
   sendsNow = false,
@@ -119,7 +121,12 @@ export const Composer = ({
   const recallIndex = useRef(-1)
   const fileCache = useRef<{ at: number; files: Promise<Array<string>> } | null>(null)
   const attachmentsRef = useRef<Array<ComposerAttachment>>([])
+  const isMicrophoneOn = dictation?.state === 'starting' || dictation?.state === 'recording'
+  const isDictating = isMicrophoneOn || dictation?.state === 'transcribing'
+  const isFinishing = dictation?.isFinishing ?? false
   const latest = useRef({
+    offerPrompts,
+    isDictating: isDictating || isFinishing,
     onSubmit,
     isRunning,
     onChange,
@@ -141,12 +148,9 @@ export const Composer = ({
   const [hasText, setHasText] = useState(false)
   const [isDragging, setIsDragging] = useState(false)
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
+  const [isThinking, setIsThinking] = useState(false)
   const [languagePick, setLanguagePick] = useState<LanguagePick | null>(null)
   const openImageRef = useRef((_id: string) => {})
-
-  const isMicrophoneOn = dictation?.state === 'starting' || dictation?.state === 'recording'
-  const isDictating = isMicrophoneOn || dictation?.state === 'transcribing'
-  const isFinishing = dictation?.isFinishing ?? false
 
   const getFiles = useCallback(() => {
     const fetchFiles = latest.current.listFiles
@@ -321,6 +325,8 @@ export const Composer = ({
 
   useLayoutEffect(() => {
     latest.current = {
+      offerPrompts,
+      isDictating: isDictating || isFinishing,
       onSubmit,
       isRunning,
       onChange,
@@ -346,6 +352,10 @@ export const Composer = ({
   useEffect(() => {
     if (!hostRef.current) return
     const initial = latest.current
+    const suggestions = suggestionMenu(
+      () => (latest.current.isDictating ? null : (latest.current.offerPrompts ?? null)),
+      setIsThinking
+    )
     const view = new EditorView({
       parent: hostRef.current,
       state: EditorState.create({
@@ -375,12 +385,14 @@ export const Composer = ({
             maxRenderedOptions: 80,
             addToOptions: [{ render: renderCompletionDescription, position: 90 }]
           }),
+          suggestions.extension,
           colorScheme(),
           placeholderCompartment.current.of(placeholderText(initial.placeholder)),
           labelCompartment.current.of(composerAttributes(initial.messageLabel)),
           keymap.of([
             { key: 'Tab', run: acceptCompletion },
             { key: 'Tab', run: indentInBlock, shift: dedentInBlock },
+            { key: 'Tab', run: suggestions.open },
             // With ⌘Enter to send, the thread.send shortcut sends and Enter is a plain new line.
             {
               key: 'Enter',
@@ -483,6 +495,10 @@ export const Composer = ({
   useEffect(() => {
     viewRef.current?.dispatch({ effects: labelCompartment.current.reconfigure(composerAttributes(messageLabel)) })
   }, [messageLabel])
+
+  useEffect(() => {
+    if (viewRef.current) closeSuggestions(viewRef.current)
+  }, [draftKey, isRunning, isDictating, isFinishing, isHidden])
 
   const commandKey = (commands ?? []).map(commandName).join('\n')
   useEffect(() => {
@@ -621,6 +637,9 @@ export const Composer = ({
         className
       )}
     >
+      <div role='status' className='sr-only'>
+        {isThinking && <Trans>Thinking of a prompt…</Trans>}
+      </div>
       {dictation && <DictationNotice />}
       {images.length > 0 && (
         <ImageThumbnails images={images} className='pt-2.5 pl-5' onOpen={setViewerIndex} onRemove={handleRemoveImage} />

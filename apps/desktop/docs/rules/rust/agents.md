@@ -69,8 +69,17 @@ keyed by the thread's id. So `SessionHost` and the `session_*` commands keep the
    or own text); every one ends with `questionResolved { requestId, answers }`, `answers` null when it went
    unanswered. Claude gets them back as `updatedInput.answers` keyed by question text, Codex as `answers` keyed by
    question id; the `AskUserQuestion` tool call and its result never reach the transcript.
-7. A session with no running turn for 10 minutes loses its process. `sessionSend` reopens it with resume on its own.
-8. `sessionMoveAccount(sessionId, account)` moves the conversation to another account of the same provider and
+7. **Suggested prompts.** With `options.suggestPrompts`, Claude Code starts with `--prompt-suggestions true` and sends a
+   `prompt_suggestion` line about a second after `result`, from the second reply on; it becomes `promptSuggestion` and
+   is dropped once the next turn runs. A CLI ends at a flag it does not know, so `ClaudeProcess::spawn` looks for it in
+   `--help` first. Codex is asked with `ipc.sessionGuessNextPrompt(sessionId, messageId)` (`thread/sample`, from 0.164),
+   and `sessionStopGuess`, the next prompt or closing the session cancels it. It answers `text`, `nothing` or `stopped`;
+   only `stopped` is asked again for the same turn. The page picks the threads (`getsSuggestedPrompts`): no jobs,
+   sub-threads, bots, automations, helpers, answers to another project or other computers. `may_suggest` in `host.rs`
+   refuses again what it can see: a read-only session, an unfinished job's `no_push`, a bot, an automation, an answer, and
+   a limited or shared turn. It cannot see a sub-thread or a finished job.
+8. A session with no running turn for 10 minutes loses its process. `sessionSend` reopens it with resume on its own.
+9. `sessionMoveAccount(sessionId, account)` moves the conversation to another account of the same provider and
    resumes it there (`sessionOpen` with another account does the same). It fails while a turn runs.
 
 ## Providers

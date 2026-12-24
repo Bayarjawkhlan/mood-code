@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use serde::Serialize;
 use tokio::process::Command;
@@ -79,6 +80,8 @@ pub fn provider(kind: AgentKind) -> &'static dyn Provider {
     }
 }
 
+const HELP_TIMEOUT: Duration = Duration::from_secs(15);
+
 // How to start one instance's CLI: the canonical ref plus what the instance adds to the plain program.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Runtime {
@@ -108,6 +111,16 @@ impl Runtime {
 
     pub fn label(&self) -> &'static str {
         provider(self.kind()).label()
+    }
+
+    // Empty when the CLI does not answer, so a flag looked up in it counts as unknown.
+    pub async fn help_text(&self) -> String {
+        let mut command = self.command();
+        command.arg("--help").kill_on_drop(true);
+        match crate::git::output(command, None, HELP_TIMEOUT).await {
+            Ok(output) => String::from_utf8_lossy(&output.stdout).into_owned(),
+            Err(_) => String::new(),
+        }
     }
 
     pub fn config_dir(&self) -> Option<&str> {

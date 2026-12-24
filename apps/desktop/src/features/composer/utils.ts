@@ -155,6 +155,16 @@ const composerTheme = EditorView.theme({
     backgroundColor: 'var(--accent)',
     color: 'var(--accent-foreground)'
   },
+  '.cm-suggestion': { minWidth: '0', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
+  '.cm-suggestions-thinking': {
+    minWidth: '20rem',
+    padding: '8px 12px 4px',
+    fontFamily: 'var(--font-sans)',
+    fontSize: '13px',
+    lineHeight: '1.5',
+    color: 'var(--muted-foreground)'
+  },
+  '.cm-suggestions-thinking:last-child': { paddingBottom: '8px' },
   '.cm-completionLabel': { whiteSpace: 'nowrap' },
   '.cm-completionMatchedText': { textDecoration: 'none', color: 'var(--code-function)' },
   '.cm-completionDetail': { marginLeft: '0', fontStyle: 'normal', color: 'var(--muted-foreground)' },

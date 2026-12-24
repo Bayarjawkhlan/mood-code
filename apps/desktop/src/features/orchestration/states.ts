@@ -110,7 +110,7 @@ export const needKey = (threadId: string, state: WorkerState) => {
   }
 }
 
-const inline = (text: string) => clip(text.replace(/\s+/g, ' ').trim(), MAX_STATE_DETAIL_CHARS).replace('\n', ' ')
+const inline = (text: string) => clip(text.replace(/\s+/g, ' ').trim(), MAX_STATE_DETAIL_CHARS).replaceAll('\n', ' ')
 
 const withSummary = (word: string, summary: string) => (summary.trim() === '' ? word : `${word} (“${inline(summary)}”)`)
 

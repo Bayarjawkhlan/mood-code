@@ -69,10 +69,11 @@ describe('snippets', () => {
   })
 })
 
+const BLOCK = /^(p|li|ul|ol|td|th|tr|table|pre|h\d|blockquote|hr)$/
+
 const screenText = (markdown: string) =>
   renderToStaticMarkup(<Markdown remarkPlugins={[remarkGfm, remarkBreaks]}>{markdown}</Markdown>)
-    .replace(/<br\/?>\n?|<\/?(p|li|ul|ol|td|th|tr|table|pre|h\d|blockquote|hr)\b[^>]*>/g, '\n')
-    .replace(/<[^>]+>/g, '')
+    .replace(/<br\/?>\n?|<\/?([a-z][\w-]*)[^>]*>/gi, (_, name?: string) => (!name || BLOCK.test(name) ? '\n' : ''))
     .replaceAll('&lt;', '<')
     .replaceAll('&gt;', '>')
     .replaceAll('&quot;', '"')

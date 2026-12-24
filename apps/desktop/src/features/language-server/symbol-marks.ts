@@ -38,7 +38,10 @@ const nameAt = (state: EditorState, pos: number) => {
 const sameWords = (view: EditorView, pos: number): Array<Use> => {
   const word = nameAt(view.state, pos)
   if (!word) return []
-  const pattern = new RegExp(`(?<![\\p{L}\\p{N}_$])${word.replace(/\$/g, '\\$')}(?![\\p{L}\\p{N}_$])`, 'gu')
+  const pattern = new RegExp(
+    `(?<![\\p{L}\\p{N}_$])${word.replace(/[\\$]/g, String.raw`\$&`)}(?![\\p{L}\\p{N}_$])`,
+    'gu'
+  )
   return view.visibleRanges.flatMap(({ from, to }) =>
     [...view.state.sliceDoc(from, to).matchAll(pattern)].map(({ index }) => ({
       from: from + index,

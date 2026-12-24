@@ -49,7 +49,8 @@ type Subscriber = (event: MessageEvent) => void
 const frames = new Map<MessageEventSource, Subscriber>()
 
 const route = (event: MessageEvent) => {
-  if (event.source !== null) frames.get(event.source)?.(event)
+  const subscriber = event.source === null ? undefined : frames.get(event.source)
+  if (typeof subscriber === 'function') subscriber(event)
 }
 
 // One listener for every frame: the window that sent a message picks the frame, and with it the plugin.

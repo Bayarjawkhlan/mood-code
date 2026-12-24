@@ -368,6 +368,12 @@ Not a **Device**: that word is kept for pairing a real phone.
 **Speech model**: the on-device model dictation transcribes with, picked in Settings → Voice: Whisper Base, Small or
 Large v3 Turbo, or Parakeet TDT v2 or v3. Avoid: voice model, dictation model.
 
+**Dictate anywhere**: dictation that works in any app while Mood Code runs, started with one key and pasted into the
+focused input. Avoid: global voice, system dictation.
+
+**Voice pill**: the floating capsule that shows a dictation started from anywhere, with cancel, sound bars and stop. It
+keeps a text that could not be copied until **Copy text**. Avoid: overlay, HUD, widget.
+
 **Dictionary**: the names and terms in Settings → Voice that dictation spells the user's way, each with optional **sounds
 like** words: what the speech model wrote instead. Avoid: vocabulary, custom words, glossary.
 

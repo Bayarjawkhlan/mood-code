@@ -64,6 +64,13 @@ describe('settings file', () => {
     expect(readSettingsFile(text, DEFAULT_SETTINGS)).toEqual({ kind: 'newer' })
   })
 
+  it('never lets a file switch on the key that works in every app', () => {
+    const own = { voiceAnywhere: true, voiceAnywhereKey: 'MetaRight' as const }
+    expect(JSON.parse(settingsFileText(settings(own)))).toMatchObject({ settings: {} })
+    expect(settingsFileText(settings(own))).not.toContain('voiceAnywhere')
+    expect(read(file(own))).toMatchObject({ changes: {}, skipped: Object.keys(own) })
+  })
+
   it('keeps the message style and branch prefix out of the file, but reads them from one', () => {
     const own = { commitStyleHint: 'Sign as Ada', worktreeBranchPrefix: 'ada/' }
     expect(JSON.parse(settingsFileText(settings(own)))).toMatchObject({ settings: {} })

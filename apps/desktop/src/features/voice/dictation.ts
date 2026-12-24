@@ -22,6 +22,21 @@ export type Dictation = Omit<DictationRunner, 'start'> & {
   start: (listener: DictationListener) => Promise<void>
 }
 
+export const dictationSettings = (microphone: string): DictationOptions => {
+  const settings = useSettings.getState()
+  return {
+    microphone,
+    silenceSeconds: settings.voiceSilenceStop === 'never' ? null : Number(settings.voiceSilenceStop),
+    model: settings.voiceModel,
+    language: voiceLanguageCode(settings.voiceLanguage),
+    useGpu: settings.voiceUseGpu,
+    keepLoadedMinutes: settings.voiceKeepLoaded === 'always' ? null : Number(settings.voiceKeepLoaded),
+    removeFillers: settings.voiceRemoveFillers,
+    terms: settings.voiceDictionary,
+    projects: useWorkspace.getState().projects.map((project) => project.name)
+  }
+}
+
 // Null while the model is still missing; its download is then on the way.
 const dictationOptions = async (): Promise<DictationOptions | null> => {
   const settings = useSettings.getState()
@@ -37,17 +52,7 @@ const dictationOptions = async (): Promise<DictationOptions | null> => {
     const language = new Intl.DisplayNames([i18n.locale], { type: 'language' }).of(code) ?? code
     throw new Error(t`${name} can’t hear ${language}. Pick another model or language in Settings → Voice.`)
   }
-  return {
-    microphone: await chosenMicrophone(),
-    silenceSeconds: settings.voiceSilenceStop === 'never' ? null : Number(settings.voiceSilenceStop),
-    model: model.id,
-    language: code,
-    useGpu: settings.voiceUseGpu,
-    keepLoadedMinutes: settings.voiceKeepLoaded === 'always' ? null : Number(settings.voiceKeepLoaded),
-    removeFillers: settings.voiceRemoveFillers,
-    terms: settings.voiceDictionary,
-    projects: useWorkspace.getState().projects.map((project) => project.name)
-  }
+  return dictationSettings(await chosenMicrophone())
 }
 
 export const useDictation = (): Dictation => {

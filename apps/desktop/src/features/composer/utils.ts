@@ -918,6 +918,7 @@ type ComposerActions = {
   // False when no dictation was running.
   cancelDictation: () => boolean
   insert: (text: string) => void
+  insertDictated: (text: string) => void
 }
 
 const composers = new WeakMap<Element, ComposerActions>()
@@ -939,6 +940,14 @@ export const submitComposerAt = (target: Element | null) => composerAt(target)?.
 export const dictateAt = (target: Element | null) => composerAt(target)?.dictate()
 
 export const cancelDictationAt = (target: Element | null) => composerAt(target)?.cancelDictation() ?? false
+
+// Only the message box that holds `target`: words dictated from anywhere go where the user is, and nowhere else.
+export const insertDictatedAt = (target: Element | null, text: string) => {
+  const input = target?.closest('[data-composer-input]')
+  const composer = input ? composers.get(input) : undefined
+  composer?.insertDictated(text)
+  return composer !== undefined
+}
 
 // A plugin or a command puts text in the focused split's message box, else in the first one.
 export const insertIntoComposer = (text: string) => {

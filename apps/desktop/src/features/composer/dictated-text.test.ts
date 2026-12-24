@@ -1,7 +1,14 @@
 import { EditorState } from '@codemirror/state'
 import type { TransactionSpec } from '@codemirror/state'
 import { describe, expect, it } from 'vitest'
-import { addDictated, beginDictation, dictatedText, endDictation, removeDictated } from './dictated-text'
+import {
+  addDictated,
+  beginDictation,
+  dictatedText,
+  endDictation,
+  insertDictated,
+  removeDictated
+} from './dictated-text'
 
 const start = (doc: string, anchor = doc.length, head = anchor) => {
   const state = EditorState.create({ doc, selection: { anchor, head }, extensions: [dictatedText] })
@@ -120,6 +127,17 @@ describe('dictated text', () => {
     const state = say(say(start('打开。文件', 3), '今天'), '天气')
     expect(state.doc.toString()).toBe('打开。今天天气文件')
     expect(say(start('Use'), 'ไฟล์').doc.toString()).toBe('Useไฟล์')
+  })
+
+  it('takes a whole dictation at the cursor and over a selection', () => {
+    const insert = (text: string, from: number, to = from) => {
+      const state = EditorState.create({ doc: 'open file', selection: { anchor: from, head: to } })
+      const next = state.update(insertDictated(state, text)).state
+      return { text: next.doc.toString(), cursor: next.selection.main.head }
+    }
+    expect(insert('the big', 4)).toEqual({ text: 'open the big file', cursor: 12 })
+    expect(insert('Close the', 0, 4)).toEqual({ text: 'Close the file', cursor: 9 })
+    expect(insert('now.', 9)).toEqual({ text: 'open file now.', cursor: 14 })
   })
 
   it('forgets everything at the end', () => {

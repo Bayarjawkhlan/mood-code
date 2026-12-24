@@ -54,6 +54,7 @@ pub fn run() {
         .manage(user_plugins::UserPlugins::default())
         .register_asynchronous_uri_scheme_protocol(user_plugins::SCHEME, user_plugins::handle)
         .manage(voice::VoiceState::default())
+        .manage(voice::anywhere::Anywhere::default())
         .manage(plugins::Plugins::default())
         .manage(lsp::LanguageServers::default())
         .manage(lsp::check::Checks::default())
@@ -132,7 +133,7 @@ pub fn run() {
         .menu(app::menu::app_menu)
         .on_menu_event(app::menu::on_menu_event);
     builder
-        .invoke_handler(tauri::generate_handler![
+        .invoke_handler(voice::anywhere::guard(tauri::generate_handler![
             appearance::fonts::fonts_list,
             appearance::themes::themes_search,
             appearance::themes::themes_install,
@@ -359,6 +360,14 @@ pub fn run() {
             voice::voice_dictation_start,
             voice::voice_dictation_stop,
             voice::voice_dictation_cancel,
+            voice::anywhere::dictate_anywhere_set,
+            voice::anywhere::dictate_anywhere_info,
+            voice::anywhere::dictated_text_taken,
+            voice::anywhere::voice_pill_watch,
+            voice::anywhere::voice_pill_seen,
+            voice::anywhere::voice_pill_stop,
+            voice::anywhere::voice_pill_copy,
+            voice::anywhere::voice_pill_cancel,
             terminal::terminal_open,
             terminal::terminal_write,
             terminal::terminal_resize,
@@ -556,12 +565,13 @@ pub fn run() {
             environments::environment_sync_back,
             environments::environment_sync_abandon,
             environments::environment_update,
-        ])
+        ]))
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
         .run(|app, event| {
             if let tauri::RunEvent::Exit = event {
                 use tauri::Manager;
+                voice::anywhere::leave(app, std::time::Duration::ZERO);
                 app.state::<agents::SessionHost>().kill_servers_now();
                 app.state::<lsp::LanguageServers>().kill_all_now();
                 app.state::<lsp::check::Checks>().kill_all_now();

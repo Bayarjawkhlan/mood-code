@@ -11,6 +11,8 @@ import { SoundVolumeSlider } from '@/features/notifications/components/sound-vol
 import { IconThemeSelect } from '@/features/plugins/components/icon-theme-select'
 import { AgentsSimulatorSwitch } from '@/features/simulators/components/agents-simulator-switch'
 import { ThemePicker } from '@/features/themes/components/theme-picker'
+import { DictateAnywhereSwitch } from '@/features/voice/components/dictate-anywhere-switch'
+import { TriggerKeyRecorder } from '@/features/voice/components/trigger-key-recorder'
 import { WorktreeLocationInput } from '@/features/worktrees/components/worktree-location-input'
 import { useTranslate } from '@/lib/i18n'
 import type { Label } from '@/lib/i18n'
@@ -445,6 +447,10 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
           onCheckedChange={(checked) => settings.update({ [field]: checked })}
         />
       )
+    case 'voiceAnywhere':
+      return <DictateAnywhereSwitch id={id} describedBy={describedBy} />
+    case 'voiceAnywhereKey':
+      return <TriggerKeyRecorder id={id} describedBy={describedBy} />
     case 'agentsUseSimulators':
       return <AgentsSimulatorSwitch id={id} describedBy={describedBy} />
     case 'voiceLanguage': {

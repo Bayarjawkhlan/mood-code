@@ -9,7 +9,8 @@ const FILE_KIND = 'mood-code-settings'
 
 const FILE_VERSION = 1
 
-// About this computer or its accounts: folders, a microphone's name, connections, a downloaded model.
+// About this computer or its accounts: folders, a microphone's name, connections, a downloaded model, a key every app
+// is watched for.
 const LOCAL_FIELDS: ReadonlyArray<SettingsField> = [
   ...NOT_SETTINGS,
   'fallbackChain',
@@ -17,6 +18,8 @@ const LOCAL_FIELDS: ReadonlyArray<SettingsField> = [
   'terminalShell',
   'voiceMicrophone',
   'voiceModel',
+  'voiceAnywhere',
+  'voiceAnywhereKey',
   'jobReviewer',
   'jobReviewerModel'
 ]

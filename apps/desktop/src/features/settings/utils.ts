@@ -10,6 +10,7 @@ import { parseUserSnippets } from '@/features/snippets/library'
 import { parseScmProviders } from '@/features/source-control/store'
 import { parsePluginThemes, parseUserThemes } from '@/features/themes/utils'
 import { parseDictionary, parseVoiceLanguage } from '@/features/voice/dictionary'
+import { parseTriggerKey } from '@/features/voice/trigger-key'
 import {
   DEFAULT_SNOOZE_PRESETS,
   MAX_SNOOZE_MINUTES,
@@ -307,6 +308,7 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     voiceDictionary: parseDictionary(stored.voiceDictionary),
     voiceSilenceStop: optionOr(stored.voiceSilenceStop, SILENCE_STOP_OPTIONS, voiceSilenceStop),
     voiceKeepLoaded: optionOr(stored.voiceKeepLoaded, KEEP_LOADED_OPTIONS, voiceKeepLoaded),
+    voiceAnywhereKey: parseTriggerKey(stored.voiceAnywhereKey),
     interfaceFontSize: fontSize ?? DEFAULT_SETTINGS.interfaceFontSize,
     autoSettleDays:
       typeof days === 'number' && Number.isFinite(days) ? clampSettleDays(days) : DEFAULT_SETTINGS.autoSettleDays,

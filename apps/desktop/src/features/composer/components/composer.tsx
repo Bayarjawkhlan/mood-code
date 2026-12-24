@@ -19,7 +19,14 @@ import { ipc } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { ArrowUpIcon, FileIcon, FolderIcon, PaperclipIcon, SquareIcon } from 'lucide-react'
 import { createComposingQueue } from '../composing'
-import { addDictated, beginDictation, dictatedText, endDictation, removeDictated } from '../dictated-text'
+import {
+  addDictated,
+  beginDictation,
+  dictatedText,
+  endDictation,
+  insertDictated,
+  removeDictated
+} from '../dictated-text'
 import { enterKey } from '../input'
 import {
   backspaceAtBlock,
@@ -449,7 +456,8 @@ export const Composer = ({
       insert: (text) => {
         insertAtCursor(view, text)
         view.focus()
-      }
+      },
+      insertDictated: (text) => onceComposed(() => view.dispatch(insertDictated(view.state, text)))
     })
     if (initial.autoFocus) view.focus()
     return () => {
@@ -459,7 +467,7 @@ export const Composer = ({
       composing.flush(false)
     }
     // Every dependency is stable, so the view is created once; props reach it through `latest` and the compartments.
-  }, [getFiles, submit, recallOlder, recallNewer, composing])
+  }, [getFiles, submit, recallOlder, recallNewer, composing, onceComposed])
 
   useEffect(() => {
     if (isHidden && isMicrophoneOn) dictateRef.current()

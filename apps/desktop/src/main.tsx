@@ -12,6 +12,7 @@ import { reopenIdeWindows, startIdeWindow } from '@/features/ide-window/utils'
 import { adoptDownloads } from '@/features/plugins/utils'
 import { applyInterfaceFontSize, isDarkTheme, useSettings } from '@/features/settings/store'
 import { watchSystemContrast } from '@/features/themes/contrast'
+import { watchDictatedText } from '@/features/voice/anywhere'
 import { activateLanguage, i18n } from '@/lib/i18n'
 import { hydrate } from '@/lib/persist'
 import { isIdeWindow } from '@/lib/window'
@@ -51,6 +52,7 @@ void hydrate({ readOnly: isIdeWindow }).then(async (notice) => {
   startIdeWindow()
   await restoreEditor()
   startAutoSave()
+  void watchDictatedText()
   // Before the first render, whose worktree cleanup must know what those windows have open.
   await reopenIdeWindows()
   if (!isIdeWindow) void adoptDownloads()

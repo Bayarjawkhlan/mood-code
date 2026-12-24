@@ -14,6 +14,7 @@ import { ROW_LINES, presetOf } from '@/features/sidebar/row-layout'
 import type { RowSlot } from '@/features/sidebar/row-layout'
 import { PROVIDER_INFO } from '@/features/source-control/constants'
 import { customThemes, themeLabel } from '@/features/themes/utils'
+import { parseTriggerKey, triggerKeyText } from '@/features/voice/trigger-key'
 import { durationLabel, snoozeDayLabel } from '@/features/workspace/utils'
 import { translate } from '@/lib/i18n'
 import type { Label } from '@/lib/i18n'
@@ -214,6 +215,7 @@ export const settingValueText = (settings: Settings, field: SettingsField): stri
   if (field === 'jobReviewer') return reviewerText(value)
   if (field === 'jobReviewerModel') return value || t`Its usual model`
   if (field === 'voiceLanguage') return voiceLanguageOptions().find((choice) => choice.id === value)?.label ?? value
+  if (field === 'voiceAnywhereKey') return value === 'default' ? t`Default` : triggerKeyText(parseTriggerKey(value))
   if (field === 'terminalFontFamily') return value ? firstFamily(value) : t`Same as code`
   if (field === 'codeFontFamily' || field === 'interfaceFontFamily') return firstFamily(value)
   return value.trim() || t`Not set`

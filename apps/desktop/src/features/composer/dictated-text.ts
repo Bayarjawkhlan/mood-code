@@ -102,17 +102,34 @@ const revise = (state: EditorState, dictated: Dictated, open: Span, text: string
   }
 }
 
+const spaced = (state: EditorState, { from, to }: Span, text: string) => {
+  const before = spaceBetween(state.sliceDoc(Math.max(0, from - 2), from), text)
+  const after = state.sliceDoc(to, to + 2)
+  return { before, after: /^[\p{L}\p{N}]/u.test(after) ? spaceBetween(text, after) : '' }
+}
+
+// A whole dictation at once, as one that was spoken outside this message box brings it.
+export const insertDictated = (state: EditorState, text: string): TransactionSpec => {
+  const { from, to } = state.selection.main
+  const { before, after } = spaced(state, { from, to }, text)
+  return {
+    changes: { from, to, insert: `${before}${text}${after}` },
+    selection: { anchor: from + before.length + text.length },
+    scrollIntoView: true,
+    userEvent: 'input.dictation'
+  }
+}
+
 export const addDictated = (state: EditorState, piece: Omit<DictationPiece, 'type'>): TransactionSpec => {
   const dictated = state.field(dictatedText)
   if (!dictated) return {}
   if (piece.revised !== null && dictated.open) return revise(state, dictated, dictated.open, piece.revised)
   if (piece.text === '') return {}
   const { from, to } = dictated.selected ?? { from: dictated.at, to: dictated.at }
-  const space = spaceBetween(state.sliceDoc(Math.max(0, from - 2), from), piece.text)
-  const after = state.sliceDoc(to, to + 2)
-  const start = from + space.length
+  const { before, after } = spaced(state, { from, to }, piece.text)
+  const start = from + before.length
   const at = start + piece.text.length
-  const insert = `${space}${piece.text}${/^[\p{L}\p{N}]/u.test(after) ? spaceBetween(piece.text, after) : ''}`
+  const insert = `${before}${piece.text}${after}`
   const changes = state.changes({ from, to, insert })
   const { main } = state.selection
   const isCursorHere = main.from === from && main.to === to

@@ -1010,6 +1010,49 @@ export type RecordingStart =
   | { type: 'refused'; reason: RecordingRefusal }
   // Stopped or cancelled before the microphone was open.
   | { type: 'ended' }
+// `KeyboardEvent.code` of a modifier key.
+export type TriggerKey = 'ControlLeft' | 'ControlRight' | 'AltLeft' | 'AltRight' | 'MetaLeft' | 'MetaRight'
+export type AnywhereConfig = {
+  // Null takes the system's default.
+  key: TriggerKey | null
+  locale: string
+  reducedMotion: boolean
+  dictation: DictationOptions
+}
+type AnywhereStatus =
+  | { type: 'off' }
+  | { type: 'starting' }
+  | { type: 'on' }
+  | { type: 'notAllowed' }
+  // Wayland without the desktop's portal for global shortcuts.
+  | { type: 'noPortal' }
+  | { type: 'failed'; message: string }
+export type AnywhereInfo = {
+  status: AnywhereStatus
+  defaultKey: TriggerKey
+  // The desktop asks which keys to use, so the choice in Settings is only a proposal.
+  asksForKey: boolean
+  // False where the text only goes to the clipboard.
+  canPaste: boolean
+}
+export type PillTrouble =
+  | { type: 'microphoneNotAllowed' }
+  | { type: 'noMicrophone' }
+  | { type: 'microphoneBusy' }
+  | { type: 'alreadyRecording' }
+  | { type: 'noModel' }
+  | { type: 'other'; message: string }
+// Why Mood Code still holds the text.
+export type PillReason = { type: 'password' } | { type: 'changed' } | { type: 'failed'; message: string }
+export type PillView =
+  | { type: 'listening'; level: number }
+  | { type: 'writing' }
+  | { type: 'done' }
+  | { type: 'copied' }
+  | { type: 'nothingHeard' }
+  | { type: 'kept'; why: PillReason }
+  | { type: 'failed'; trouble: PillTrouble }
+export type PillState = { version: number; locale: string; reducedMotion: boolean; view: PillView | null }
 export type VoiceDownloadFailure =
   | { type: 'connection' }
   | { type: 'server'; status: number }
@@ -2748,6 +2791,25 @@ export const ipc = {
   voiceDictationStop: (id: number) => invoke<void>('voice_dictation_stop', { id }),
   // Also ends a microphone test.
   voiceDictationCancel: (id: number) => invoke<void>('voice_dictation_cancel', { id }),
+  // Null switches it off.
+  dictateAnywhereSet: (config: AnywhereConfig | null) => invoke<void>('dictate_anywhere_set', { config }),
+  dictateAnywhereInfo: () => invoke<AnywhereInfo>('dictate_anywhere_info'),
+  onDictateAnywhereStatus: (handler: () => void) => listenHere<null>('dictate-anywhere-status', () => handler()),
+  onDictateAnywhereNoModel: (handler: () => void) => listenHere<null>('dictate-anywhere-no-model', () => handler()),
+  // Rust waits a second for `dictatedTextTaken` and copies the text when no answer comes.
+  onDictatedText: (handler: (dictated: { id: number; text: string }) => void) =>
+    listenHere<{ id: number; text: string }>('dictated-text', (event) => handler(event.payload)),
+  dictatedTextTaken: (id: number, isTaken: boolean) => invoke<void>('dictated_text_taken', { id, isTaken }),
+  // The pill's page may call these five and nothing else (`voice/anywhere/pill.rs`).
+  voicePillWatch: (onState: (state: PillState) => void) => {
+    const states = new Channel<PillState>()
+    states.onmessage = onState
+    return invoke<void>('voice_pill_watch', { states })
+  },
+  voicePillSeen: (version: number) => invoke<void>('voice_pill_seen', { version }),
+  voicePillStop: () => invoke<void>('voice_pill_stop'),
+  voicePillCopy: () => invoke<void>('voice_pill_copy'),
+  voicePillCancel: () => invoke<void>('voice_pill_cancel'),
   // `cwd` null starts in the home folder; `shell` null or empty uses the login shell.
   terminalOpen: (
     cwd: string | null,

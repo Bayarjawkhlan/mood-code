@@ -70,6 +70,7 @@ import {
 import { watchUpdates } from '@/features/updates/utils'
 import { UserPluginDialogs } from '@/features/user-plugins/components/user-plugin-dialogs'
 import { watchUserPlugins } from '@/features/user-plugins/utils'
+import { watchDictateAnywhere } from '@/features/voice/anywhere'
 import { watchVoiceDownload } from '@/features/voice/utils'
 import { lookUpMissingProjectIcons, useActiveLocation } from '@/features/workspace/utils'
 import { WorktreeDialogs } from '@/features/worktrees/components/worktree-dialogs'
@@ -130,6 +131,7 @@ function Page() {
   useEffect(() => watchUpdates(), [])
   useEffect(() => watchCliUpdates(), [])
   useEffect(() => watchVoiceDownload(), [])
+  useEffect(() => watchDictateAnywhere(), [])
 
   useEffect(() => watchLimitResumes(), [])
   useEffect(() => watchHandoffs(), [])

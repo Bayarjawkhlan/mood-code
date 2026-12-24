@@ -53,3 +53,18 @@ it('dictates in English unless a language was chosen', () => {
   expect(parseSettings({ voiceLanguage: 'system' }).voiceLanguage).toBe('en')
   expect(parseSettings({ voiceLanguage: 'de' }).voiceLanguage).toBe('de')
 })
+
+it('keeps dictate anywhere off for a state from before it, and drops a key it does not know', () => {
+  expect(parseSettings({ voiceModel: 'whisper-base' })).toMatchObject({
+    voiceAnywhere: false,
+    voiceAnywhereKey: 'default'
+  })
+  expect(parseSettings({ voiceAnywhere: 'yes', voiceAnywhereKey: 'KeyA' })).toMatchObject({
+    voiceAnywhere: false,
+    voiceAnywhereKey: 'default'
+  })
+  expect(parseSettings({ voiceAnywhere: true, voiceAnywhereKey: 'MetaRight' })).toMatchObject({
+    voiceAnywhere: true,
+    voiceAnywhereKey: 'MetaRight'
+  })
+})

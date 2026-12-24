@@ -235,6 +235,11 @@ src/
   (cpal), `resample.rs` (16 kHz mono), `speech.rs` (Silero, or the sound level on Intel Macs, cuts at pauses), `engine.rs`
   (the only file that knows the library running the models; loads and unloads them), `text.rs` (filler words, the
   dictionary), `mod.rs` (the `voice_*` commands).
+  - `anywhere/`: dictate anywhere, run by one thread and no web view. `key.rs` (hold, tap and double tap), `flow.rs` (one
+    dictation from the key to the paste, and what the pill shows) and `paste.rs` (paste, copy or keep the text, when the
+    clipboard comes back) decide and know no system. `<system>_keys.rs` hear the key, `<system>_desk.rs` know the app in front, its
+    field and the clipboard, `portal.rs` is Wayland's global shortcut portal. `pill.rs` is the pill's window
+    (`pill.html`); `guard` closes every app command but five to it.
 
 ## State and commands
 

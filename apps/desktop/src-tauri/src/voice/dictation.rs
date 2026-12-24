@@ -53,6 +53,12 @@ pub struct DictationOptions {
     projects: Vec<String>,
 }
 
+impl DictationOptions {
+    pub fn model(&self) -> &str {
+        &self.model
+    }
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub enum Outcome {
@@ -502,7 +508,7 @@ fn added(before: &str, all: &str) -> String {
 }
 
 // Chinese, Japanese, Thai and their neighbours put no spaces between words, so there every letter counts as one.
-fn is_unspaced(letter: char) -> bool {
+pub fn is_unspaced(letter: char) -> bool {
     matches!(letter,
         '\u{e00}'..='\u{eff}' | '\u{1000}'..='\u{109f}' | '\u{1780}'..='\u{17ff}'
         | '\u{3000}'..='\u{30ff}' | '\u{31f0}'..='\u{31ff}' | '\u{3400}'..='\u{4dbf}'

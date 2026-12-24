@@ -1590,6 +1590,19 @@ export const SETTINGS_SECTIONS = [
         description: msg`Dictation stops and transcribes on its own after this much quiet.`
       },
       {
+        field: 'voiceAnywhere',
+        title: msg`Dictate anywhere`,
+        description: msg`Hold one key in any app, speak and let go. The text goes into the input you are in. It works while Mood Code runs, also with its window closed.`,
+        group: msg`Dictate anywhere`
+      },
+      {
+        field: 'voiceAnywhereKey',
+        title: msg`Key`,
+        description: msg`Hold it to talk, let go to paste. Tap it twice to talk hands-free, and once more to end. Any other key pressed while you hold it cancels and types as normal.`,
+        group: msg`Dictate anywhere`,
+        dependsOn: 'voiceAnywhere'
+      },
+      {
         field: 'voiceUseGpu',
         title: msg`Use GPU`,
         description: msg`Run Whisper models on the graphics card. Turn off if dictation freezes the computer.`,
@@ -1603,7 +1616,7 @@ export const SETTINGS_SECTIONS = [
       }
     ],
     component: 'voice',
-    keywords: msg`dictation dictionary words terms spelling filler um microphone whisper parakeet speech model download remove input device test level silence stop gpu memory loaded`
+    keywords: msg`dictate anywhere other apps global key hotkey push to talk hands-free pill paste dictation dictionary words terms spelling filler um microphone whisper parakeet speech model download remove input device test level silence stop gpu memory loaded`
   },
   {
     id: 'services',

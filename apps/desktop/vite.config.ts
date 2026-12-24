@@ -33,6 +33,11 @@ export default defineConfig(({ command }) => ({
   resolve: {
     alias: { '@': path.resolve(import.meta.dirname, './src') }
   },
+  build: {
+    rollupOptions: {
+      input: ['index.html', 'pill.html'].map((page) => path.resolve(import.meta.dirname, page))
+    }
+  },
   clearScreen: false,
   server: {
     port: 1420,

@@ -138,6 +138,8 @@ export const DEFAULT_SETTINGS: Settings = {
   voiceSilenceStop: '60',
   voiceUseGpu: true,
   voiceKeepLoaded: '15',
+  voiceAnywhere: false,
+  voiceAnywhereKey: 'default',
   commitEditFirst: false,
   commitStyleHint: '',
   commitAgent: 'default',

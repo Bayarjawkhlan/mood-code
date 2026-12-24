@@ -482,6 +482,20 @@ Chromium runtimes. One Tauri app cuts that memory.
   keeps the text unsent, and nothing is sent when the engine fails. Leaving the thread ends it and the last words go
   into that thread's draft; closing the new thread dialog shows what was said in a notice with Copy. Closing the main
   window closes the microphone.
+- **Dictate anywhere** (Settings → Voice, off by default): while Mood Code runs, also with its window closed, one key works
+  in every app. Hold it for more than 250 ms to talk and let go to paste; two taps within 400 ms talk hands-free until one more
+  tap; any other key or a mouse button pressed while holding cancels and does what it always does. The key is Right Option on macOS and Right Ctrl
+  on Windows and Linux, or another single Ctrl, Alt or Command key. The **voice pill** shows at the bottom centre of the
+  screen with the focused window, above full-screen apps and without taking the focus: X, sound bars and stop while it
+  listens, then a spinner, then a check mark, "Copied. Press ⌘V", "Nothing heard" or the reason of an error. Escape does the
+  same as X (not on Wayland), until the paste keys go out. The text is pasted into the app the dictation started in, marked so that clipboard managers
+  leave it alone and with its line breaks as spaces, and the old clipboard comes back with all its formats 5 s after the app
+  has read the text, or before Mood Code quits. The text stays on the clipboard instead when another app is in front, no
+  input or a password field has the focus, the system does not say which, the old clipboard could not be put back, or the app
+  did not read the text within 2 s. A clipboard that a password manager marked is never replaced or saved, nor is something
+  copied during the delivery: then the pill says so and keeps the text until **Copy text** or X. In a Mood Code message box it goes
+  in at the cursor. A lock, sleep, a changed user or a pill that does not show turn the microphone off. macOS needs the
+  Accessibility permission. On Wayland the key comes from the desktop's global shortcut portal, and the text is only copied.
 - **Composer**: a `›` prompt line with attach, dictation and send (stop while a turn runs) at its end, the queued
   prompts listed above it ("QUEUED 2", edit, reorder, Send now, remove), and "Working · 0:43 · ⌘. to stop" at the end
   of the ledger while a turn runs. Under it a 26 px mono statusline (spec `desktop/0077`): the agent and model menu,
@@ -928,7 +942,7 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Changed settings** (spec `desktop/0092`): a dot marks a setting that differs from its default and resets it, with
   Undo. **Changed** at the top of the settings list shows only those, and Reset all… lists them first. General →
   Export settings… and Import settings… write and read a JSON file without accounts, paths, devices, custom themes, the
-  dictation dictionary, the commit message style and the branch prefix; the import shows what will change and skips values it does not know.
+  dictation dictionary, dictate anywhere and its key, the commit message style and the branch prefix; the import shows what will change and skips values it does not know.
 - **More choices** (spec `desktop/0092`): Appearance has Contrast (System follows macOS Increase contrast), Motion, a
   terminal font and wrapping of long code lines in chat. Chat has what Enter does while the agent works (⌥Enter does
   the other) and where a thread opens. Diffs has which files start closed. Terminal has the cursor's shape, its blink

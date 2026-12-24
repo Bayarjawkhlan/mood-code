@@ -98,7 +98,6 @@ const read = (path: string, tabId: string) => {
 
 const isLarge = (path: string) => useStatus.getState().large[path] !== undefined
 
-// For a file whose buffer was replaced by another one. Its excerpts take no keys until they show that text.
 const readAgain = async (tabId: string, path: string) => {
   const shown = shownTabs.get(tabId)
   if (!shown) return
@@ -226,7 +225,6 @@ export const openPlace = (view: EditorView, pos: number) => {
   if (place) revealInFile(place.path, { line: place.line, column: place.column, length: 0 })
 }
 
-// The lines between two excerpts of a file are shown from the end of the first or from the start of the second.
 export const showMore = (view: EditorView, pos: number, side: 'before' | 'here', [above, below]: [number, number]) => {
   const { excerpts } = shownIn(view.state)
   const index = indexAt(excerpts.list, pos)
@@ -327,7 +325,6 @@ const refreshNotes = (shown: Shown) => {
 
 const READERS = 8
 
-// Eight at a time, so the first of 300 files does not wait behind all of them.
 const readAll = async (tabId: string, paths: ReadonlyArray<string>) => {
   const unread: Array<Unread> = []
   const waiting = [...paths]
@@ -353,7 +350,7 @@ let count = 0
 export const openExcerpts = async (
   name: string,
   places: ReadonlyArray<FilePlaces>,
-  skipped: ReadonlyArray<Unread> = []
+  skipped: { unread: ReadonlyArray<Unread>; files: number } = { unread: [], files: 0 }
 ) => {
   const tabId = `excerpts ${++count}`
   const setInfo = useExcerpts.getState().setInfo
@@ -412,8 +409,8 @@ export const openExcerpts = async (
   useEditor.getState().setExcerptFiles(tabId, paths)
   setInfo(tabId, {
     isLoading: false,
-    hidden: cut.hidden + unasked,
-    unread: [...skipped, ...failures],
+    hidden: cut.hidden + unasked + skipped.files,
+    unread: [...skipped.unread, ...failures],
     count: cut.list.length
   })
 }

@@ -341,8 +341,11 @@ export const replaceAllInFile = async (view: EditorView) => {
   const { state } = view
   const edits = await editsFor(view, state.doc, rangesOf(findStateOf(state).scope))
   if (!edits || edits.length === 0) return
-  view.dispatch({ changes: edits, userEvent: 'input.replace.all' })
-  view.dispatch({ effects: setFound.of({ replaced: edits.length }) })
+  // A filter may leave some out, such as those in a file that is open for reading only.
+  const transaction = view.state.update({ changes: edits, userEvent: 'input.replace.all' })
+  const replaced = edits.filter(({ from, to }) => transaction.changes.touchesRange(from, to)).length
+  view.dispatch(transaction)
+  view.dispatch({ effects: setFound.of({ replaced }) })
 }
 
 const findTheme = EditorView.baseTheme({

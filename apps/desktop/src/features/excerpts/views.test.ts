@@ -61,6 +61,8 @@ const { useStatus } = await import('@/features/editor/status')
 const { useExcerpts } = await import('./store')
 const { attachExcerpts, detachExcerpts, openExcerpts, redoEdit, undoEdit } = await import('./views')
 const { saveFiles } = await import('./save')
+const { openChanges } = await import('./sources')
+const { useGit } = await import('@/features/git/store')
 const { closeAll, closeTab, discardAndClose, saveAndClose } = await import('@/features/editor/utils')
 
 const A = '/p/a.ts'
@@ -177,6 +179,20 @@ describe('editing', () => {
       userEvent: 'move.line'
     })
     expect(view.text()).toBe(text)
+  })
+})
+
+describe('replace all', () => {
+  it('keeps the selection and leaves out a file that is read-only', async () => {
+    const LIBRARY = '/p/node_modules/x.ts'
+    disk.set(LIBRARY, { text: numbered('c'), format: LF })
+    const view = await open([A, LIBRARY])
+    view.dispatch({ selection: { anchor: view.text().indexOf('a9;') } })
+    const edits = [...view.text().matchAll(/;/g)].map(({ index }) => ({ from: index, to: index + 1, insert: '!' }))
+    view.dispatch({ changes: edits, userEvent: 'input.replace.all' })
+    expect(view.text().match(/!/g)).toHaveLength(7)
+    expect(view.state.selection.ranges.map(({ from }) => from)).toEqual([view.text().indexOf('a9!')])
+    expect(fileText(LIBRARY)).toBe(numbered('c'))
   })
 })
 
@@ -327,6 +343,18 @@ describe('what is shown', () => {
     await open([A, '/p/none.ts'])
     expect(openDocuments(useEditor.getState().groups).map(({ id }) => id)).toEqual([A])
     expect(useExcerpts.getState().byTab[tabId()]?.unread.map(({ path }) => path)).toEqual(['/p/none.ts'])
+  })
+
+  it('says how many of the uncommitted changes are past the limit', async () => {
+    const files = Array.from({ length: 350 }, (_, index) => ({ path: `${index}.ts`, code: ' M' }))
+    for (const { path } of files) disk.set(`/p/${path}`, { text: numbered('x'), format: LF })
+    useGit.setState({ root: '/p', status: { isRepo: true, problem: null, branch: 'main', files } })
+    vi.spyOn(ipc, 'gitFileVersions').mockResolvedValue({
+      original: '',
+      modified: { text: numbered('x'), format: LF, version: '1' }
+    })
+    await openChanges('/p')
+    expect(useExcerpts.getState().byTab[tabId()]).toMatchObject({ count: 300, hidden: 50 })
   })
 
   it('counts the places past the limit', async () => {

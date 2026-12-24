@@ -29,7 +29,6 @@ export type DiffTab = TabMarks & {
   versus?: DiffVersus
 }
 
-// The files whose excerpts one editor shows. It has no file of its own, and it ends with the window.
 type ExcerptsTab = TabMarks & { kind: 'excerpts'; id: string; name: string; files: ReadonlyArray<string> }
 
 export type DocumentTab = FileTab | DiffTab

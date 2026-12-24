@@ -1,6 +1,6 @@
 import '@/lib/page-stub'
 import { describe, expect, it } from 'vitest'
-import { parseSession } from './session'
+import { parseSession, tabsToKeep } from './session'
 import { useEditor } from './store'
 
 const file = (path: string) => ({ kind: 'file', id: path, path, name: 'x' })
@@ -103,5 +103,14 @@ describe('parseSession', () => {
     expect(read({ root: '/', original, modified: null })).toMatchObject([{ versus: { original, modified: null } }])
     expect(read({ root: '/', original, modified: { rev: 3 } })).toEqual([])
     expect(read({ root: '/', original })).toEqual([])
+  })
+})
+
+describe('tabsToKeep', () => {
+  it('keeps the unsaved files of excerpts as tabs of their own', () => {
+    const own = { kind: 'file', id: '/a.ts', path: '/a.ts', name: 'a.ts' } as const
+    const excerpts = { kind: 'excerpts', id: 'e', name: 'Search: x', files: ['/a.ts', '/b.ts', '/c.ts'] } as const
+    const kept = tabsToKeep([excerpts, own], { '/a.ts': true, '/b.ts': true, '/c.ts': false })
+    expect(kept.map(({ id }) => id)).toEqual(['/a.ts', '/b.ts'])
   })
 })

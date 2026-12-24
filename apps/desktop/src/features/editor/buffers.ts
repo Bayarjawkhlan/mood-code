@@ -123,7 +123,6 @@ const peekGroup = (id: number) => `${PEEK}${id}`
 
 const EXCERPTS = 'excerpts-'
 
-// A tab with excerpts holds each of its files open in a group of its own, which no view shows.
 export const excerptsGroup = (tabId: string) => `${EXCERPTS}${tabId}`
 
 const isHidden = (groupId: string) => groupId.startsWith(PEEK) || groupId.startsWith(EXCERPTS)
@@ -379,7 +378,6 @@ export const editUnchangedDoc = (docId: string, before: Text, changes: ChangeSpe
   return true
 }
 
-// A change made in an excerpt. False when the file is not open, or its text is another than the excerpt was cut from.
 export const editFromExcerpt = (docId: string, before: Text, changes: ChangeSet) => {
   const buffer = buffers.get(docId)
   if (!buffer || docOf(buffer)?.eq(before) !== true || stateOfDoc(docId)?.readOnly) return false
@@ -700,8 +698,9 @@ export const saveDoc = async (docId: string, mode: SaveMode = 'asked') => {
   while (file.saving) await file.saving
   const run = saveNow(docId, file, mode).catch((error: unknown) => {
     const reason = error instanceof Error ? error.message : String(error)
+    const name = baseName(file.path)
     // One notice, however often auto save tries again.
-    toast.error(t`Could not save: ${reason}`, { id: `save ${docId}` })
+    toast.error(t`Could not save ${name}: ${reason}`, { id: `save ${docId}` })
   })
   file.saving = run
   await run
@@ -788,7 +787,8 @@ export const saveAnyway = async (docId: string) => {
     refreshDirty(docId)
   } catch (error) {
     const reason = error instanceof Error ? error.message : String(error)
-    toast.error(t`Could not save: ${reason}`)
+    const name = baseName(file.path)
+    toast.error(t`Could not save ${name}: ${reason}`)
   }
 }
 

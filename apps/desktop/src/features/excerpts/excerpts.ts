@@ -7,7 +7,6 @@ type Range = { from: number; to: number }
 
 type Edit = { from: number; to: number; insert: Text }
 
-// What a change does to the view: `changes` for its text, `excerpts` once they are in.
 export type Reshaped = { changes: ChangeSet; excerpts: Excerpts }
 
 const lengthOf = ({ list }: Excerpts) => list.at(-1)?.end ?? 0
@@ -82,7 +81,6 @@ export const excerptAt = (list: ReadonlyArray<Excerpt>, pos: number) => list[ind
 
 export type Edited = { excerpts: Excerpts; byFile: ReadonlyMap<string, ChangeSet> }
 
-// For a change that lies inside the excerpts, however many of them it touches.
 export const edited = ({ docs, list }: Excerpts, changes: ChangeSet): Edited => {
   const edits = new Map<string, Array<Edit>>()
   changes.iterChanges((fromA, toA, _fromB, _toB, insert) => {
@@ -110,7 +108,6 @@ export const edited = ({ docs, list }: Excerpts, changes: ChangeSet): Edited => 
   return { excerpts: { docs: next, list: moved }, byFile }
 }
 
-// `edits` holds the change of an excerpt where it is known; the others are compared with their new text.
 const reshape = (
   excerpts: Excerpts,
   path: string,
@@ -142,7 +139,6 @@ const reshape = (
   return { changes, excerpts: { docs: new Map(excerpts.docs).set(path, after), list } }
 }
 
-// For a change of a whole file, wherever it was made.
 export const received = (excerpts: Excerpts, path: string, changes: ChangeSet, after: Text): Reshaped => {
   const own = excerpts.list.filter((excerpt) => excerpt.path === path)
   const moved = own.map(({ from, to }) => ({ from: changes.mapPos(from, -1), to: changes.mapPos(to, 1) }))
@@ -197,7 +193,6 @@ export const renamed = ({ docs, list }: Excerpts, from: string, to: string): Exc
 
 export type Piece = { from: number; to: number; insert: Text | string }
 
-// The parts of a change that lie in excerpts and may be made. What it inserts goes into the first of them.
 export const piecesOf = (
   list: ReadonlyArray<Excerpt>,
   { from, to, insert }: Piece,

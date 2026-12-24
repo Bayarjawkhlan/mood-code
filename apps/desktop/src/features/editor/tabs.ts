@@ -10,7 +10,6 @@ export const fileTab = (path: string): DocumentTab => ({ kind: 'file', id: path,
 export const documentsIn = (tab: EditorTab): ReadonlyArray<DocumentTab> =>
   tab.kind === 'excerpts' ? tab.files.map(fileTab) : [tab]
 
-// Each once, however many tabs show it.
 export const openDocuments = (groups: ReadonlyArray<Pick<EditorGroup, 'tabs'>>): Array<DocumentTab> => {
   const documents = groups.flatMap((group) => group.tabs).flatMap(documentsIn)
   return [...new Map(documents.toReversed().map((tab) => [tab.id, tab])).values()].toReversed()

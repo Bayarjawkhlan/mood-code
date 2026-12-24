@@ -12,7 +12,7 @@ import type { Draft, Position } from './buffers'
 import { LARGE_TEXT, MAX_CLOSED_TABS, MAX_EDITOR_GROUPS, MAX_RECENT_FILES } from './constants'
 import { newGroupId, useEditor } from './store'
 import { openDocuments, tidied } from './tabs'
-import type { ClosedTab, DiffSide, DiffVersus, EditorTab } from './types'
+import type { ClosedTab, DiffSide, DiffVersus, DocumentTab, EditorTab } from './types'
 
 const WRITE_DELAY_MS = 1000
 
@@ -140,8 +140,19 @@ export const parseSession = (raw: unknown): Session => {
   }
 }
 
+// Excerpts end with the window, but worktree cleanup and the next start must know of the text only they hold.
+export const tabsToKeep = (
+  tabs: ReadonlyArray<EditorTab>,
+  dirty: Readonly<Record<string, boolean>>
+): Array<DocumentTab> => {
+  const kept = tabs.flatMap((tab) => (tab.kind === 'excerpts' ? [] : [tab]))
+  const held = openDocuments([{ tabs: tabs.filter((tab) => tab.kind === 'excerpts') }])
+  return [...kept, ...held.filter(({ id }) => dirty[id] && !kept.some((tab) => tab.id === id))]
+}
+
 const currentSession = (isOpen: boolean): Session => {
-  const { groups, focusedGroupId, closed, recent, encodings, languages, indents, bookmarks } = useEditor.getState()
+  const { groups, dirty, focusedGroupId, closed, recent, encodings, languages, indents, bookmarks } =
+    useEditor.getState()
   return {
     key: ideWindowKey,
     isOpen,
@@ -150,7 +161,7 @@ const currentSession = (isOpen: boolean): Session => {
       0
     ),
     groups: groups.map(({ id, tabs, activeId }) => ({
-      tabs: tabs.filter((tab) => tab.kind !== 'excerpts'),
+      tabs: tabsToKeep(tabs, dirty),
       activeId,
       positions: Object.fromEntries(
         tabs.flatMap((tab) => {

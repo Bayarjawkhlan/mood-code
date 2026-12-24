@@ -11,7 +11,6 @@ export type Excerpts = { docs: ReadonlyMap<string, Text>; list: ReadonlyArray<Ex
 // From 1, both included.
 export type Lines = { first: number; last: number }
 
-// `column` and `length` are known for a place that is worth a mark.
 export type Place = Lines & { column?: number; length?: number }
 
 export type FilePlaces = { path: string; places: ReadonlyArray<Place> }
@@ -20,7 +19,6 @@ export type FileLines = { path: string; lines: ReadonlyArray<Lines> }
 
 export type FileNote = { isDirty: boolean; disk: DiskChange['kind'] | null }
 
-// Why a file takes no edits here: `loading` while its text is read again, `gone` when it could not be.
 export type Lock = 'readOnly' | 'loading' | 'gone'
 
 export type Unread = { path: string; reason: string }

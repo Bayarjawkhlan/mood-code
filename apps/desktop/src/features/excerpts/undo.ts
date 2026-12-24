@@ -4,7 +4,6 @@ import { MAX_UNDO } from './constants'
 // `apply` takes the step back and `revert` makes it again. Both fit the text as it is when their step is on top.
 type Step = { apply: ChangeSet; revert: ChangeSet }
 
-// `changed` names the files whose place was changed by someone else since.
 type Group = { steps: Map<string, Step>; changed: Set<string> }
 
 export type Taken = { byFile: ReadonlyMap<string, ChangeSet>; changed: ReadonlyArray<string> }
@@ -19,7 +18,6 @@ const isTouched = (step: ChangeSet, by: ChangeSet) => {
   return isHit
 }
 
-// The change is carried down through the steps: each is moved past it, and it past each.
 const carry = (groups: ReadonlyArray<Group>, path: string, change: ChangeSet) => {
   let moving = change
   for (const { steps, changed } of groups.toReversed()) {

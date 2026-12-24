@@ -8,7 +8,6 @@ import { indexAt } from './excerpts'
 import { shownIn } from './state'
 import type { Syntax } from './syntax'
 
-// While the user types, and in the time between two keys.
 const BUDGET_MS = 5
 const LATER_BUDGET_MS = 12
 

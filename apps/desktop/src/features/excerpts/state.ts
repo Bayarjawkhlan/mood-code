@@ -26,7 +26,6 @@ export const setNotes = StateEffect.define<Readonly<Record<string, FileNote>>>()
 
 const editedIn = new WeakMap<Transaction, Edited>()
 
-// Null for what did not come from the keyboard here.
 export const editOf = (transaction: Transaction) => {
   if (!transaction.docChanged || transaction.effects.some((effect) => effect.is(setExcerpts))) return null
   const known = editedIn.get(transaction)
@@ -107,6 +106,10 @@ const keepInside = EditorState.transactionFilter.of((transaction) => {
     .filter((pieces) => pieces.length > 0)
   const changes = transaction.startState.changes(parts.flat())
   if (changes.empty) return []
+  if (!isCut) {
+    const selection = transaction.startState.selection.map(changes)
+    return { changes, selection, userEvent: event, effects: transaction.effects }
+  }
   const cursors = parts.flatMap(([first]) =>
     first ? EditorSelection.cursor(changes.mapPos(first.from, -1) + first.insert.length) : []
   )

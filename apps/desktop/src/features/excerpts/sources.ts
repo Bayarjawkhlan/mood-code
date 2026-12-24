@@ -99,5 +99,5 @@ export const openChanges = async (root: string) => {
     const own = found.get(joinPath(root, file))
     return own ? [{ path: joinPath(root, file), places: own }] : []
   })
-  await openExcerpts(t`Uncommitted changes`, places, unread)
+  await openExcerpts(t`Uncommitted changes`, places, { unread, files: Math.max(files.length - MAX_EXCERPTS, 0) })
 }

@@ -773,7 +773,6 @@ async fn record(
 
 #[cfg(test)]
 mod tests {
-    use super::super::models::MODELS;
     use super::super::speech::Level;
     use super::*;
 
@@ -1280,7 +1279,10 @@ mod tests {
             .map(|index| ((index * 7919) % 61) as f32 / 32768.0)
             .collect();
         let mut wrong = Vec::new();
-        for spec in MODELS.iter().filter(|spec| is_installed(&models, spec)) {
+        for spec in crate::voice::models::MODELS
+            .iter()
+            .filter(|spec| is_installed(&models, spec))
+        {
             for use_gpu in [true, false] {
                 let engines = Engines::default();
                 let mut hear =

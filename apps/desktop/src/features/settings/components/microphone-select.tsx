@@ -3,20 +3,14 @@ import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { openMicrophone, showMicrophoneError, watchLevel } from '@/features/composer/utils'
+import { chosenMicrophone, isWebDeviceId, showDictationError, showRefusal } from '@/features/voice/microphone'
+import { ipc } from '@/lib/ipc'
 import { useSettings } from '../store'
 
 const SYSTEM_DEFAULT = 'system'
 const TEST_MS = 15_000
 
-type Device = { id: string; label: string }
-
-const listInputs = async (): Promise<Array<Device>> => {
-  const devices = await navigator.mediaDevices.enumerateDevices()
-  return devices
-    .filter((device) => device.kind === 'audioinput' && device.deviceId !== '' && device.deviceId !== 'default')
-    .map((device) => ({ id: device.deviceId, label: device.label }))
-}
+type Test = { id: number | null; timer: number | null }
 
 type MicrophoneSelectProps = { id: string; describedBy: string }
 
@@ -25,48 +19,69 @@ export const MicrophoneSelect = ({ id, describedBy }: MicrophoneSelectProps) => 
   const value = useSettings((state) => state.voiceMicrophone)
   const update = useSettings((state) => state.update)
 
-  const stopTest = useRef<(() => void) | null>(null)
-  const [devices, setDevices] = useState<Array<Device> | null>(null)
+  const test = useRef<Test | null>(null)
+  const [names, setNames] = useState<Array<string> | null>(null)
   const [level, setLevel] = useState<number | null>(null)
 
+  const refresh = () => {
+    ipc.voiceMicrophones().then(setNames, (error: unknown) => console.error('Could not list microphones', error))
+  }
+
+  const stopTest = () => {
+    const running = test.current
+    if (!running) return
+    test.current = null
+    if (running.timer !== null) window.clearTimeout(running.timer)
+    if (running.id !== null) ipc.voiceDictationCancel(running.id).catch(showDictationError)
+    setLevel(null)
+  }
+
   useEffect(() => {
-    const refresh = () => {
-      listInputs().then(setDevices, (error: unknown) => console.error('Could not list microphones', error))
-    }
+    void chosenMicrophone()
     refresh()
-    navigator.mediaDevices.addEventListener('devicechange', refresh)
+    window.addEventListener('focus', refresh)
     return () => {
-      navigator.mediaDevices.removeEventListener('devicechange', refresh)
-      stopTest.current?.()
+      window.removeEventListener('focus', refresh)
+      stopTest()
     }
   }, [])
 
   const handleTest = async () => {
-    if (stopTest.current) {
-      stopTest.current()
+    if (test.current) {
+      stopTest()
       return
     }
+    const running: Test = { id: null, timer: null }
+    test.current = running
+    setLevel(0)
     try {
-      const { stream, fellBack } = await openMicrophone(value)
-      if (fellBack) toast(t`Your chosen microphone is not connected. Testing the system default.`)
-      const stopLevel = watchLevel(stream, setLevel)
-      const timer = window.setTimeout(() => stopTest.current?.(), TEST_MS)
-      stopTest.current = () => {
-        window.clearTimeout(timer)
-        stopLevel()
-        for (const track of stream.getTracks()) track.stop()
-        stopTest.current = null
-        setLevel(null)
+      const started = await ipc.voiceMicrophoneTest(await chosenMicrophone(), (next) => {
+        if (test.current === running) setLevel(next)
+      })
+      if (started.type === 'refused') {
+        if (test.current === running) stopTest()
+        showRefusal(started.reason)
+        return
       }
-      setLevel(0)
-      // Names only show once the microphone has been allowed.
-      setDevices(await listInputs())
+      if (started.type === 'ended') {
+        if (test.current === running) stopTest()
+        return
+      }
+      if (test.current !== running) {
+        await ipc.voiceDictationCancel(started.id)
+        return
+      }
+      running.id = started.id
+      running.timer = window.setTimeout(stopTest, TEST_MS)
+      if (started.fellBack) toast(t`Your chosen microphone is not connected. Testing the system default.`)
+      refresh()
     } catch (error) {
-      showMicrophoneError(error)
+      if (test.current === running) stopTest()
+      showDictationError(error)
     }
   }
 
-  const isMissing = value !== '' && devices !== null && !devices.some((device) => device.id === value)
+  const isMissing = value !== '' && names !== null && !names.includes(value)
   return (
     <span className='flex items-center gap-2'>
       {level === null ? (
@@ -92,6 +107,7 @@ export const MicrophoneSelect = ({ id, describedBy }: MicrophoneSelectProps) => 
       )}
       <Select
         value={value === '' ? SYSTEM_DEFAULT : value}
+        onOpenChange={(isOpen) => (isOpen ? refresh() : undefined)}
         onValueChange={(next) => update({ voiceMicrophone: next === SYSTEM_DEFAULT ? '' : next })}
       >
         <SelectTrigger id={id} aria-describedby={describedBy} className='w-44 text-[13px]'>
@@ -104,12 +120,12 @@ export const MicrophoneSelect = ({ id, describedBy }: MicrophoneSelectProps) => 
             </SelectItem>
             {isMissing ? (
               <SelectItem value={value} className='text-[13px]'>
-                <Trans>Disconnected microphone</Trans>
+                {isWebDeviceId(value) ? <Trans>Disconnected microphone</Trans> : value}
               </SelectItem>
             ) : null}
-            {(devices ?? []).map((device, index) => (
-              <SelectItem key={device.id} value={device.id} className='text-[13px]'>
-                {device.label || t`Microphone ${index + 1}`}
+            {(names ?? []).map((name) => (
+              <SelectItem key={name} value={name} className='text-[13px]'>
+                {name}
               </SelectItem>
             ))}
           </SelectGroup>

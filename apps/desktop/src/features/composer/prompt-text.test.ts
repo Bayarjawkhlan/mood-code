@@ -54,5 +54,6 @@ describe('appendText', () => {
     expect(appendText('', 'hello')).toBe('hello')
     expect(appendText('Fix this', 'hello')).toBe('Fix this hello')
     expect(appendText('Fix this\n', 'hello')).toBe('Fix this\nhello')
+    expect(appendText('打开文件', '然后关闭')).toBe('打开文件然后关闭')
   })
 })

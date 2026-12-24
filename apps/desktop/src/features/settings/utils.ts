@@ -9,6 +9,7 @@ import { parseCardLines, parseRowLayout } from '@/features/sidebar/row-layout'
 import { parseUserSnippets } from '@/features/snippets/library'
 import { parseScmProviders } from '@/features/source-control/store'
 import { parsePluginThemes, parseUserThemes } from '@/features/themes/utils'
+import { parseDictionary, parseVoiceLanguage } from '@/features/voice/dictionary'
 import {
   DEFAULT_SNOOZE_PRESETS,
   MAX_SNOOZE_MINUTES,
@@ -142,18 +143,14 @@ export const rowGroups = (rows: ReadonlyArray<SettingsRowDef>) =>
 
 export const voiceLanguageOptions = () => {
   const names = new Intl.DisplayNames([i18n.locale], { type: 'language' })
-  const system = names.of(new Intl.Locale(navigator.language).language) ?? navigator.language
   const languages = VOICE_LANGUAGE_CODES.map((code) => ({ id: code as string, label: names.of(code) ?? code })).sort(
     (a, b) => a.label.localeCompare(b.label, i18n.locale)
   )
-  return [{ id: 'system', label: t`System (${system})` }, { id: 'auto', label: t`Detect automatically` }, ...languages]
+  return [{ id: 'auto', label: t`Detect automatically` }, ...languages]
 }
 
-// What `ipc.voiceTranscribe` takes for the `voiceLanguage` setting: a BCP 47 tag, or null to auto-detect.
-export const voiceLanguageTag = (setting: string): string | null => {
-  if (setting === 'auto') return null
-  return setting === 'system' ? navigator.language : setting
-}
+// Null lets the speech model find out the language.
+export const voiceLanguageCode = (setting: string) => (setting === 'auto' ? null : setting)
 
 // The default agent writes commit messages only when it is Claude or Codex; otherwise Claude does.
 export const commitProvider = (commitAgent: CommitAgent, defaultAgent: AgentKind): 'claude' | 'codex' => {
@@ -306,6 +303,8 @@ export const parseSettingsAdditions = (stored: Record<string, unknown>) => {
     terminalScrollback: optionOr(stored.terminalScrollback, SCROLLBACK_OPTIONS, terminalScrollback),
     terminalGpu: optionOr(stored.terminalGpu, TERMINAL_GPU_OPTIONS, terminalGpu),
     voiceModel: VOICE_MODELS.some((model) => model.id === stored.voiceModel) ? String(stored.voiceModel) : voiceModel,
+    voiceLanguage: parseVoiceLanguage(stored.voiceLanguage, VOICE_LANGUAGE_CODES),
+    voiceDictionary: parseDictionary(stored.voiceDictionary),
     voiceSilenceStop: optionOr(stored.voiceSilenceStop, SILENCE_STOP_OPTIONS, voiceSilenceStop),
     voiceKeepLoaded: optionOr(stored.voiceKeepLoaded, KEEP_LOADED_OPTIONS, voiceKeepLoaded),
     interfaceFontSize: fontSize ?? DEFAULT_SETTINGS.interfaceFontSize,

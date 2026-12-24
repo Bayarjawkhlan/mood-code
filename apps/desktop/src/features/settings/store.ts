@@ -128,10 +128,12 @@ export const DEFAULT_SETTINGS: Settings = {
   subThreadsOtherProviders: false,
   subThreadsAutoClose: true,
   coordinatorsApprove: false,
-  voiceLanguage: 'system',
+  voiceLanguage: 'en',
   voiceModel: 'whisper-base',
   // Empty is the system default input.
   voiceMicrophone: '',
+  voiceRemoveFillers: true,
+  voiceDictionary: [],
   voiceSilenceStop: '60',
   voiceUseGpu: true,
   voiceKeepLoaded: '15',

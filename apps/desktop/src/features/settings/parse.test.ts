@@ -47,3 +47,8 @@ it('takes only a title agent that can write titles', () => {
   expect(parseSettings({ titleAgent: 'codex' }).titleAgent).toBe('codex')
   expect(parseSettings({ titleAgent: 'gemini' }).titleAgent).toBe('default')
 })
+
+it('dictates in English unless a language was chosen', () => {
+  expect(parseSettings({ voiceLanguage: 'system' }).voiceLanguage).toBe('en')
+  expect(parseSettings({ voiceLanguage: 'de' }).voiceLanguage).toBe('de')
+})

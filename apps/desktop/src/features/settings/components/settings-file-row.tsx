@@ -73,7 +73,7 @@ export const SettingsFileRow = () => {
         id='settings-file'
         title={t`Settings file`}
         stacked
-        description={t`A readable file with the settings you changed, for another computer. Accounts, folders, device names, your commit message style and your branch prefix are left out.`}
+        description={t`A readable file with the settings you changed, for another computer. Accounts, folders, device names, your dictation dictionary, your commit message style and your branch prefix are left out.`}
       >
         <div id='settings-file' role='group' aria-labelledby='settings-file-label' className='flex gap-2'>
           <Button

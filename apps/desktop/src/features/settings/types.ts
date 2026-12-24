@@ -5,7 +5,7 @@ import type { SidebarItemPref } from '@/features/sidebar/types'
 import type { UserSnippet } from '@/features/snippets/types'
 import type { UserTheme } from '@/features/themes/types'
 import type { SnoozePreset } from '@/features/workspace/types'
-import type { Access, AgentKind, CustomFormatter, FormatterTool, ScmProvider } from '@/lib/ipc'
+import type { Access, AgentKind, CustomFormatter, DictationTerm, FormatterTool, ScmProvider } from '@/lib/ipc'
 import type { LucideIcon } from 'lucide-react'
 import type {
   AGENT_CREDITS_OPTIONS,
@@ -254,6 +254,8 @@ export type Settings = {
   voiceLanguage: string
   voiceModel: string
   voiceMicrophone: string
+  voiceRemoveFillers: boolean
+  voiceDictionary: Array<DictationTerm>
   voiceSilenceStop: SilenceStop
   voiceUseGpu: boolean
   voiceKeepLoaded: KeepLoaded

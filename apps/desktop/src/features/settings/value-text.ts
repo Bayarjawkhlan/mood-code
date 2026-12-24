@@ -183,6 +183,8 @@ const listText = (settings: Settings, field: SettingsField): string | null => {
       return settings.hiddenTabs.map((id) => translate(TAB_LABELS[id] ?? id)).join(', ') || t`None`
     case 'scmProviders':
       return settings.scmProviders.map((id) => PROVIDER_INFO[id].name).join(', ') || t`None`
+    case 'voiceDictionary':
+      return settings.voiceDictionary.map((entry) => entry.term).join(', ') || t`None`
     case 'disabledFormatters':
       return settings.disabledFormatters.map((id) => FORMATTER_CATALOG[id].name).join(', ') || t`None`
     default:

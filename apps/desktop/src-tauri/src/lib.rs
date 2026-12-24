@@ -89,7 +89,9 @@ pub fn run() {
         .on_page_load(|webview, payload| {
             remote::on_page_load(webview, payload);
             orchestration::on_page_load(webview, payload);
+            voice::on_page_load(webview, payload);
         })
+        .on_window_event(voice::on_window_event)
         .on_window_event(app::tray::on_window_event)
         .setup(move |app| {
             user_plugins::init(app.handle());
@@ -338,7 +340,11 @@ pub fn run() {
             voice::voice_model_download,
             voice::voice_download_status,
             voice::voice_download_cancel,
-            voice::voice_transcribe,
+            voice::voice_microphones,
+            voice::voice_microphone_test,
+            voice::voice_dictation_start,
+            voice::voice_dictation_stop,
+            voice::voice_dictation_cancel,
             terminal::terminal_open,
             terminal::terminal_write,
             terminal::terminal_resize,

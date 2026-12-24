@@ -16,15 +16,13 @@ import {
 } from '@/features/bots/caps'
 import { isLook, isOnBotPage } from '@/features/bots/chats'
 import { noticeOf } from '@/features/bots/notices'
-import type { ComposerImage, ComposerSubmission, DictationState } from '@/features/composer/types'
+import type { ComposerImage, ComposerSubmission } from '@/features/composer/types'
 import {
-  WHISPER_SAMPLE_RATE,
   attachmentMention,
   commandName,
   isGrantableDir,
   outsideDirs,
-  replaceAttachmentTokens,
-  useMicrophoneCapture
+  replaceAttachmentTokens
 } from '@/features/composer/utils'
 import {
   answerApprovalOnEnvironment,
@@ -69,11 +67,8 @@ import { linkPullRequests, onPullRequestsMerged } from '@/features/pull-requests
 import { activeAutomationOf, rulesAutomationOf } from '@/features/schedules/active'
 import { useSettings } from '@/features/settings/store'
 import type { FallbackEntry, ToolCallsMode } from '@/features/settings/types'
-import { commitInstanceOf, voiceLanguageTag } from '@/features/settings/utils'
+import { commitInstanceOf } from '@/features/settings/utils'
 import { isThreadShown } from '@/features/splits/utils'
-import { canHear, downloadFraction, isMicWaiting, languageCode } from '@/features/voice/download'
-import { useVoice } from '@/features/voice/store'
-import { loadVoiceModels, startVoiceDownload, voiceModelName } from '@/features/voice/utils'
 import { isHiddenThread } from '@/features/workspace/order'
 import { newId, useWorkspace } from '@/features/workspace/store'
 import type {
@@ -106,7 +101,6 @@ import {
   restoreWorktree
 } from '@/features/worktrees/utils'
 import { useNow as useTickingNow } from '@/hooks/use-now'
-import { i18n } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type {
   AgentKind,
@@ -1833,20 +1827,6 @@ const notifyLimitResumed = (threadId: string) => {
   })
 }
 
-const pcmToBase64 = (samples: Float32Array) => {
-  const view = new DataView(new ArrayBuffer(samples.length * 2))
-  samples.forEach((sample, index) => {
-    const clamped = Math.max(-1, Math.min(1, sample))
-    view.setInt16(index * 2, clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff, true)
-  })
-  const bytes = new Uint8Array(view.buffer)
-  let binary = ''
-  for (let start = 0; start < bytes.length; start += 0x8000) {
-    binary += String.fromCharCode(...bytes.subarray(start, start + 0x8000))
-  }
-  return btoa(binary)
-}
-
 // Slash commands come from the instance's catalog, which the model picker would otherwise load only when opened.
 export const useCatalogCommands = (instanceId: string, isLocal: boolean) => {
   const catalog = useProviders((state) => state.catalogs[instanceId])
@@ -1861,77 +1841,6 @@ export const useCatalogCommands = (instanceId: string, isLocal: boolean) => {
   return (isLocal ? (catalog?.commands ?? []) : []).filter(
     (command) => command.name.replace(/^\//, '') !== SIDE_QUESTION_ENTRY.name
   )
-}
-
-const isSilent = (samples: Float32Array) => samples.every((sample) => Math.abs(sample) < 0.0005)
-
-export const useDictation = () => {
-  const microphone = useMicrophoneCapture()
-
-  const selected = useSettings((state) => state.voiceModel)
-  const isWaiting = useVoice((state) => isMicWaiting(state.download, state.models, selected))
-  const progress = useVoice((state) => downloadFraction(state.download))
-  const [activity, setActivity] = useState<Exclude<DictationState, 'downloading'>>('idle')
-
-  const start = async (onEnd: () => void) => {
-    if (isWaiting) {
-      useVoice.setState((state) => ({ isNoticeOpen: !state.isNoticeOpen }))
-      return
-    }
-    const settings = useSettings.getState()
-    const model = (await loadVoiceModels()).find((entry) => entry.id === settings.voiceModel)
-    if (!model?.installed) {
-      useVoice.setState({ isNoticeOpen: true })
-      await startVoiceDownload(settings.voiceModel)
-      return
-    }
-    const code = languageCode(voiceLanguageTag(settings.voiceLanguage))
-    if (code !== null && !canHear(model, code)) {
-      const name = voiceModelName(model.id)
-      const language = new Intl.DisplayNames([i18n.locale], { type: 'language' }).of(code) ?? code
-      throw new Error(t`${name} can’t hear ${language}. Pick another model or language in Settings → Voice.`)
-    }
-    const silence = settings.voiceSilenceStop
-    const { isStarted, fellBack } = await microphone.start({
-      deviceId: settings.voiceMicrophone,
-      silenceMs: silence === 'never' ? null : Number(silence) * 1000,
-      onEnd
-    })
-    if (!isStarted) return
-    if (fellBack) toast(t`Your chosen microphone is not connected. Recording from the system default.`)
-    setActivity('recording')
-  }
-
-  const stop = async () => {
-    setActivity('transcribing')
-    try {
-      const samples = await microphone.stop()
-      if (samples.length === 0) {
-        toast(t`The recording was too short. Click the microphone, speak, then click it again.`)
-        return ''
-      }
-      if (isSilent(samples)) {
-        toast.error(t`The microphone recorded no sound`, {
-          description: t`Check that it is not muted, or pick another one in Settings → Voice.`
-        })
-        return ''
-      }
-      const settings = useSettings.getState()
-      const text = await ipc.voiceTranscribe(pcmToBase64(samples), WHISPER_SAMPLE_RATE, {
-        model: settings.voiceModel,
-        language: voiceLanguageTag(settings.voiceLanguage),
-        useGpu: settings.voiceUseGpu,
-        keepLoadedMinutes: settings.voiceKeepLoaded === 'always' ? null : Number(settings.voiceKeepLoaded)
-      })
-      if (text === '') toast(t`No speech was heard.`)
-      return text
-    } finally {
-      setActivity('idle')
-    }
-  }
-
-  const state: DictationState = activity === 'idle' && isWaiting ? 'downloading' : activity
-  return { state, progress, start, stop }
 }
 
 // How often a job planned for later is looked at again; no store changes when its time comes near.

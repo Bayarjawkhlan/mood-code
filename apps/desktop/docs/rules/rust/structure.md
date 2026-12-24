@@ -221,8 +221,11 @@ src/
   `scaffold.rs` (Create a plugin, from `examples/plugins/`), `mod.rs` (the `user_plugin*` commands and
   `plugin_host_call`).
 - `voice/`: `models.rs` (the speech model catalog: Whisper on whisper.cpp, Parakeet on ONNX Runtime), `download.rs`
-  (one resumable download at a time, its state broadcast as `voice-download`, the hash check), `mod.rs` (the `voice_*`
-  commands and on-device transcription with an unload timer).
+  (one resumable download at a time, its state broadcast as `voice-download`, the hash check), `dictation.rs`
+  (one recording at a time, from the first sound to the last word, without knowing about the web view), `microphone.rs`
+  (cpal), `resample.rs` (16 kHz mono), `speech.rs` (Silero, or the sound level on Intel Macs, cuts at pauses), `engine.rs`
+  (the only file that knows the library running the models; loads and unloads them), `text.rs` (filler words, the
+  dictionary), `mod.rs` (the `voice_*` commands).
 
 ## State and commands
 

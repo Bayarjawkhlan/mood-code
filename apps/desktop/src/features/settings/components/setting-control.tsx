@@ -84,6 +84,7 @@ import { SidebarDialogButton } from './sidebar-dialog-button'
 import { SnoozePresetsEditor } from './snooze-presets-editor'
 import { TitleAgentSelect } from './title-agent-select'
 import { TitleModelSelect } from './title-model-select'
+import { VoiceDictionaryEditor } from './voice-dictionary-editor'
 
 type SettingControlProps = { field: SettingsField; id: string; describedBy: string }
 
@@ -207,6 +208,8 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <MicrophoneSelect id={id} describedBy={describedBy} />
     case 'diffColors':
       return <DiffColorsSelect id={id} describedBy={describedBy} />
+    case 'voiceDictionary':
+      return <VoiceDictionaryEditor id={id} describedBy={describedBy} />
     case 'snoozePresets':
       return <SnoozePresetsEditor id={id} describedBy={describedBy} />
     case 'newThreadProject':
@@ -431,6 +434,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'terminalOsc52':
     case 'terminalBoldBright':
     case 'voiceUseGpu':
+    case 'voiceRemoveFillers':
     case 'autoCheckUpdates':
       return (
         <Switch

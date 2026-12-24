@@ -14,8 +14,6 @@ export const downloadFraction = (download: VoiceDownload) =>
 export const isMicWaiting = (download: VoiceDownload, models: Models, selected: string) =>
   download.type === 'running' && !isInstalled(models, selected)
 
-export const languageCode = (tag: string | null) => tag?.split(/[-_]/)[0]?.toLowerCase() ?? null
-
 export const canHear = (model: VoiceModelInfo, code: string | null) =>
   code === null || model.languages === null || model.languages.includes(code)
 

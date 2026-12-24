@@ -1551,7 +1551,7 @@ export const SETTINGS_SECTIONS = [
   {
     id: 'voice',
     label: msg`Voice`,
-    description: msg`Dictation on this computer: the speech model, the microphone and the language.`,
+    description: msg`Dictation on this computer: the speech model, the language, the microphone and your own words.`,
     group: msg`App`,
     icon: MicIcon,
     rows: [
@@ -1559,6 +1559,17 @@ export const SETTINGS_SECTIONS = [
         field: 'voiceLanguage',
         title: msg`Language`,
         description: msg`The language you dictate in. Detecting it works, but naming it is faster and more accurate.`
+      },
+      {
+        field: 'voiceRemoveFillers',
+        title: msg`Remove filler words`,
+        description: msg`Leaves out “um”, “uh” and a short word you stumbled over.`
+      },
+      {
+        field: 'voiceDictionary',
+        title: msg`Dictionary`,
+        description: msg`Names and terms dictation should spell your way. Project names are in already, except those made of everyday words. Under “Sounds like”, write what it heard instead, separated by commas.`,
+        stacked: true
       },
       {
         field: 'voiceMicrophone',
@@ -1584,7 +1595,7 @@ export const SETTINGS_SECTIONS = [
       }
     ],
     component: 'voice',
-    keywords: msg`dictation microphone whisper parakeet speech model download remove input device test level silence stop gpu memory loaded`
+    keywords: msg`dictation dictionary words terms spelling filler um microphone whisper parakeet speech model download remove input device test level silence stop gpu memory loaded`
   },
   {
     id: 'devices',

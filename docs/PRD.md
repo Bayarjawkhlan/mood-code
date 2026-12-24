@@ -473,6 +473,15 @@ Chromium runtimes. One Tauri app cuts that memory.
   and Submit (⌘↩) once every question has one; approvals offer Allow once, Allow for this thread or Deny, and typed
   text denies with that reason. The thread row shows Needs input; the transcript keeps a card of the answers, or says
   the questions went unanswered when the turn stopped (spec `desktop/0029`).
+- **Dictation**: the mic button or its shortcut records in Rust, one recording at a time across windows, for at most 10
+  minutes. The text comes in while you talk: every pause of 0.6 s sends a piece to the speech model, and it lands where the
+  dictation started, also when you type or move the cursor elsewhere. The model hears a stretch of up to 29 s again with
+  each new piece and corrects its text, unless you edited it. Esc or the cross beside the button cancels and takes
+  out only what the dictation wrote. A second press before the microphone is open ends it too. Sending while you
+  dictate closes the microphone, waits for the last words and then sends the message with them; Esc during that wait
+  keeps the text unsent, and nothing is sent when the engine fails. Leaving the thread ends it and the last words go
+  into that thread's draft; closing the new thread dialog shows what was said in a notice with Copy. Closing the main
+  window closes the microphone.
 - **Composer**: a `›` prompt line with attach, dictation and send (stop while a turn runs) at its end, the queued
   prompts listed above it ("QUEUED 2", edit, reorder, Send now, remove), and "Working · 0:43 · ⌘. to stop" at the end
   of the ledger while a turn runs. Under it a 26 px mono statusline (spec `desktop/0077`): the agent and model menu,
@@ -875,8 +884,12 @@ Chromium runtimes. One Tauri app cuts that memory.
   continues where it stopped, and the disk is checked first) or removed on its row, with the same progress and Cancel in
   the composer when dictation has no model yet: Whisper Base (existing
   users keep it), Small and Large v3 Turbo on whisper.cpp, and Parakeet TDT v2 (English) and v3 (25 European
-  languages) on ONNX Runtime (not on Intel Macs, which have no ONNX Runtime build), a row saying when it can't hear the dictation language; plus a microphone picker with a
-  Test level meter (a missing device falls back to the system default with a notice; unplugging it keeps what was said), Stop after silence (Never to 2
+  languages) on ONNX Runtime (not on Intel Macs, which have no ONNX Runtime build), a row saying when it can't hear the dictation language; plus the dictation
+  language (English by default, never the system's), Remove filler words (on; English and German "um" and "ähm", and a
+  short word stuttered in those two languages, "the the"; a word that is often doubled on purpose stays), a Dictionary of names and terms with optional "sounds like" words (project names are in
+  without an entry, unless they are made of ordinary words like "landing-page"; Whisper reads the terms first, and every model's text is corrected by spelling and, in English, by
+  sound, except a capitalised name inside a sentence), a microphone picker with a
+  Test level meter of up to 15 seconds (a missing device falls back to the system default with a notice; unplugging it keeps what was said), Stop after silence (Never to 2
   minutes, 1 minute by default), and Advanced: Use GPU for Whisper and Keep model loaded (5, 15, 60 minutes or
   Always);
   confirmations, hold ⌘Q to quit, keep this Mac awake while agents are working (off by default; `caffeinate -i` while
@@ -901,7 +914,7 @@ Chromium runtimes. One Tauri app cuts that memory.
 - **Changed settings** (spec `desktop/0092`): a dot marks a setting that differs from its default and resets it, with
   Undo. **Changed** at the top of the settings list shows only those, and Reset all… lists them first. General →
   Export settings… and Import settings… write and read a JSON file without accounts, paths, devices, custom themes, the
-  commit message style and the branch prefix; the import shows what will change and skips values it does not know.
+  dictation dictionary, the commit message style and the branch prefix; the import shows what will change and skips values it does not know.
 - **More choices** (spec `desktop/0092`): Appearance has Contrast (System follows macOS Increase contrast), Motion, a
   terminal font and wrapping of long code lines in chat. Chat has what Enter does while the agent works (⌥Enter does
   the other) and where a thread opens. Diffs has which files start closed. Terminal has the cursor's shape, its blink

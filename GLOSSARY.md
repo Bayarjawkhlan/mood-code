@@ -365,6 +365,11 @@ Not a **Device**: that word is kept for pairing a real phone.
 **Speech model**: the on-device model dictation transcribes with, picked in Settings → Voice: Whisper Base, Small or
 Large v3 Turbo, or Parakeet TDT v2 or v3. Avoid: voice model, dictation model.
 
+**Dictionary**: the names and terms in Settings → Voice that dictation spells the user's way, each with optional **sounds
+like** words: what the speech model wrote instead. Avoid: vocabulary, custom words, glossary.
+
+**Filler word**: "um", "uh", "ähm" and the like, left out of dictated text. Avoid: disfluency, hesitation.
+
 **Permissions page**: Settings → Permissions, listing the operating system permissions Mood Code and the tools it
 runs may need, with each one's status and a button to grant it. Avoid: privacy page, macOS permissions.
 

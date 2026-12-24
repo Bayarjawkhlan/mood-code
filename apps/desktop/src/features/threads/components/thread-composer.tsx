@@ -17,12 +17,13 @@ import { takeAutomate } from '@/features/schedules/utils'
 import { useSettings } from '@/features/settings/store'
 import { PluginStatusItems } from '@/features/user-plugins/components/plugin-status-items'
 import { usePluginPrompts } from '@/features/user-plugins/prompts'
+import { useDictation } from '@/features/voice/dictation'
 import { ipc } from '@/lib/ipc'
 import type { AgentKind } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { EyeIcon, FolderIcon, LaptopIcon, ServerIcon } from 'lucide-react'
 import { AUTOMATE_ENTRY, COMPACT_COMPOSER_PX, JOB_ENTRY, SIDE_QUESTION_ENTRY } from '../constants'
-import { choiceProvider, useCatalogCommands, useDictation, useIsFolderBusy } from '../utils'
+import { choiceProvider, useCatalogCommands, useIsFolderBusy } from '../utils'
 import { CacheCountdown } from './cache-countdown'
 import { StatuslineCell, TurnStats } from './statusline'
 
@@ -138,10 +139,7 @@ export const ThreadComposer = ({
           placeholder={isRunning ? runningPlaceholder : placeholder}
           sendsNow={sendsNow}
           isHidden={isHidden}
-          dictationState={dictation.state}
-          dictationProgress={dictation.progress}
-          onDictateStart={dictation.start}
-          onDictateStop={dictation.stop}
+          dictation={dictation}
           onSubmit={handleSubmit}
           onStop={onStop}
         />

@@ -43,6 +43,7 @@ describe('settings file', () => {
         voiceMicrophone: 'secret’s iPhone',
         newThreadProject: 'secret-project',
         theme: 'user-secret',
+        voiceDictionary: [{ term: 'secret client', soundsLike: [] }],
         customFormatters: [{ id: 'secret' } as unknown as Settings['customFormatters'][number]],
         keepAwake: true
       })

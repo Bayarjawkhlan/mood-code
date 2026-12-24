@@ -941,13 +941,38 @@ export type VoiceModelInfo = {
   partialBytes: number
   languages: Array<string> | null
 }
-// `keepLoadedMinutes` null keeps the model loaded until the app quits.
-export type VoiceTranscribeOptions = {
+export type DictationTerm = { term: string; soundsLike: Array<string> }
+export type DictationOptions = {
+  // The device's name, or '' for the system's default.
+  microphone: string
+  silenceSeconds: number | null
   model: string
+  // An ISO 639-1 code, or null to let the model find out.
   language: string | null
   useGpu: boolean
+  // Null keeps the model loaded until the app quits.
   keepLoadedMinutes: number | null
+  removeFillers: boolean
+  terms: Array<DictationTerm>
+  projects: Array<string>
 }
+export type DictationOutcome = 'text' | 'tooShort' | 'noSound' | 'noSpeech'
+// `revised` takes the place of everything since the last piece without one, this piece included.
+export type DictationPiece = { type: 'piece'; text: string; revised: string | null }
+export type DictationEvent =
+  // Comes before the microphone opens, so that stop and cancel work from the start.
+  | { type: 'starting'; id: number }
+  | DictationPiece
+  // The microphone is off; the last pieces are still on their way.
+  | { type: 'stopped' }
+  | { type: 'finished'; outcome: DictationOutcome }
+  | { type: 'failed'; message: string }
+export type RecordingRefusal = 'notAllowed' | 'noMicrophone' | 'microphoneBusy' | 'alreadyRecording'
+export type RecordingStart =
+  | { type: 'recording'; id: number; fellBack: boolean }
+  | { type: 'refused'; reason: RecordingRefusal }
+  // Stopped or cancelled before the microphone was open.
+  | { type: 'ended' }
 export type VoiceDownloadFailure =
   | { type: 'connection' }
   | { type: 'server'; status: number }
@@ -2654,9 +2679,20 @@ export const ipc = {
   onVoiceDownload: (handler: (download: VoiceDownload) => void) =>
     listen<VoiceDownload>('voice-download', (event) => handler(event.payload)),
   voiceModelRemove: (id: string) => invoke<VoiceModelInfo>('voice_model_remove', { id }),
-  // `pcm` is base64 of 16-bit little-endian mono samples; `options.language` a BCP 47 tag, or null for auto-detect.
-  voiceTranscribe: (pcm: string, sampleRate: number, options: VoiceTranscribeOptions) =>
-    invoke<string>('voice_transcribe', { pcm, sampleRate, options }),
+  voiceMicrophones: () => invoke<Array<string>>('voice_microphones'),
+  voiceMicrophoneTest: (microphone: string, onLevel: (level: number) => void) => {
+    const levels = new Channel<number>()
+    levels.onmessage = onLevel
+    return invoke<RecordingStart>('voice_microphone_test', { microphone, levels })
+  },
+  voiceDictationStart: (options: DictationOptions, onEvent: (event: DictationEvent) => void) => {
+    const events = new Channel<DictationEvent>()
+    events.onmessage = onEvent
+    return invoke<RecordingStart>('voice_dictation_start', { options, events })
+  },
+  voiceDictationStop: (id: number) => invoke<void>('voice_dictation_stop', { id }),
+  // Also ends a microphone test.
+  voiceDictationCancel: (id: number) => invoke<void>('voice_dictation_cancel', { id }),
   // `cwd` null starts in the home folder; `shell` null or empty uses the login shell.
   terminalOpen: (
     cwd: string | null,

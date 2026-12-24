@@ -1,18 +1,24 @@
+import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
+import { useState } from 'react'
 import { StatusRing } from '@/components/status-ring'
 import { Button } from '@/components/ui/button'
 import { revealInFinder } from '@/features/files/utils'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useWorkspace } from '@/features/workspace/store'
 import { useTranslate } from '@/lib/i18n'
 import type { Bot } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
-import { PauseIcon, PlayIcon, SettingsIcon } from 'lucide-react'
+import { ChevronDownIcon, ChevronRightIcon, PauseIcon, PlayIcon, PlusIcon } from 'lucide-react'
+import { newBotChat } from '../chat-threads'
+import { chatsOf, workersOf } from '../chats'
 import { BOT_SECTIONS } from '../constants'
+import { faceOf } from '../faces'
 import { useBots } from '../store'
 import type { BotSection } from '../types'
-import { botRing, botStatusLabel, setBotPaused, useBotNeedsYou, useBotWorking } from '../utils'
-import { workersOf } from '../views'
+import { botRing, botStatusLabel, setBotPaused, useBotNeedsYou, useBotWorking, useUnsavedSections } from '../utils'
 import { BotAvatar } from './bot-avatar'
+import { ChatLine } from './chat-line'
 import { WorkerLine } from './worker-line'
 
 type BotSidebarProps = { bot: Bot; section: BotSection; now: number }
@@ -23,15 +29,31 @@ export const BotSidebar = ({ bot, section, now }: BotSidebarProps) => {
 
   const threads = useWorkspace((state) => state.threads)
   const setSection = useBots((state) => state.setSection)
-  const setEditing = useBots((state) => state.setEditing)
+  const openId = useBots((state) => state.openChats[bot.id] ?? null)
+  const openChat = useBots((state) => state.openChat)
+  const unsaved = useUnsavedSections(bot)
   const needsYou = useBotNeedsYou(bot.id)
   const working = useBotWorking(bot.id)
 
+  const [isSettledOpen, setIsSettledOpen] = useState(false)
+
+  const handleOpenChat = (threadId: string) => {
+    openChat(bot.id, threadId)
+    setSection(bot.id, 'chat')
+  }
+
+  const handleNewChat = () => {
+    newBotChat(bot)
+    setSection(bot.id, 'chat')
+  }
+
   const workers = workersOf(threads, bot.id)
+  const { home, open, settled } = chatsOf(threads, bot.id)
+  const shownId = section === 'chat' ? (openId ?? home?.id ?? null) : null
   return (
     <aside aria-label={t`Bot`} className='flex h-full w-60 shrink-0 flex-col border-r border-line bg-rail'>
       <div className='flex items-center gap-2.5 px-3 py-3'>
-        <BotAvatar size='md' />
+        <BotAvatar face={faceOf(bot)} size='lg' />
         <div className='flex min-w-0 flex-col'>
           <span className='truncate text-[13.5px] font-medium'>{bot.name}</span>
           <span className='flex items-center gap-1.5 text-[11.5px] text-muted-foreground'>
@@ -59,9 +81,22 @@ export const BotSidebar = ({ bot, section, now }: BotSidebarProps) => {
               {item.id === 'home' && needsYou > 0 ? (
                 <span className='font-mono text-[11px] text-warn tabular-nums'>{needsYou}</span>
               ) : null}
-              {item.id === 'access' ? (
-                <span className='font-mono text-[11px] text-muted-foreground tabular-nums'>
-                  {bot.askers.length + 1}
+              {unsaved.includes(item.id) ? (
+                <span title={t`Not saved`} className='size-1.5 rounded-full bg-warn'>
+                  <span className='sr-only'>
+                    <Trans>Not saved</Trans>
+                  </span>
+                </span>
+              ) : null}
+              {item.id === 'access' && bot.askers.length > 0 ? (
+                <span
+                  title={plural(bot.askers.length, {
+                    one: '# other person can ask',
+                    other: '# other people can ask'
+                  })}
+                  className='font-mono text-[11px] text-muted-foreground tabular-nums'
+                >
+                  {bot.askers.length}
                 </span>
               ) : null}
               {item.id === 'triggers' && bot.triggers.length > 0 ? (
@@ -72,7 +107,50 @@ export const BotSidebar = ({ bot, section, now }: BotSidebarProps) => {
         })}
       </nav>
       <div className='mt-4 flex min-h-0 flex-1 flex-col gap-px overflow-y-auto px-2'>
-        <div className='flex h-7 items-center gap-2 px-2'>
+        <div className='flex h-7 shrink-0 items-center gap-2 pr-1 pl-2'>
+          <span className='label'>
+            <Trans>Chats</Trans>
+          </span>
+          <span aria-hidden className='h-px flex-1 bg-line' />
+          <IconTooltip label={t`New chat`}>
+            <button type='button' aria-label={t`New chat`} onClick={handleNewChat} className='icon-action'>
+              <PlusIcon />
+            </button>
+          </IconTooltip>
+        </div>
+        {(home ? [home, ...open] : open).map((chat) => (
+          <ChatLine
+            key={chat.id}
+            chat={chat}
+            isHome={chat.id === home?.id}
+            isOpen={chat.id === shownId}
+            now={now}
+            onOpen={() => handleOpenChat(chat.id)}
+          />
+        ))}
+        {settled.length > 0 ? (
+          <button
+            type='button'
+            aria-expanded={isSettledOpen}
+            onClick={() => setIsSettledOpen(!isSettledOpen)}
+            className='flex h-7 shrink-0 items-center gap-2 rounded-[3px] px-2 text-[12px] text-muted-foreground focus-ring hover:text-foreground'
+          >
+            {isSettledOpen ? <ChevronDownIcon className='size-3' /> : <ChevronRightIcon className='size-3' />}
+            <Trans>Settled</Trans>
+            <span className='font-mono text-[11px] tabular-nums'>{settled.length}</span>
+          </button>
+        ) : null}
+        {(isSettledOpen ? settled : settled.filter((chat) => chat.id === shownId)).map((chat) => (
+          <ChatLine
+            key={chat.id}
+            chat={chat}
+            isHome={false}
+            isOpen={chat.id === shownId}
+            now={now}
+            onOpen={() => handleOpenChat(chat.id)}
+          />
+        ))}
+        <div className='mt-3 flex h-7 shrink-0 items-center gap-2 px-2'>
           <span className='label'>
             <Trans>Workers</Trans> {workers.length > 0 ? workers.length : null}
           </span>
@@ -106,10 +184,6 @@ export const BotSidebar = ({ bot, section, now }: BotSidebarProps) => {
           >
             {bot.paused ? <PlayIcon data-icon='inline-start' /> : <PauseIcon data-icon='inline-start' />}
             {bot.paused ? <Trans>Resume</Trans> : <Trans>Pause</Trans>}
-          </Button>
-          <Button size='sm' variant='ghost' onClick={() => setEditing(bot.id)}>
-            <SettingsIcon data-icon='inline-start' />
-            <Trans>Settings</Trans>
           </Button>
         </div>
       </div>

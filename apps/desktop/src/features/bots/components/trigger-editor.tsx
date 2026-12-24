@@ -1,3 +1,4 @@
+import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { FormEvent, ReactNode } from 'react'
 import { useState } from 'react'
@@ -16,19 +17,24 @@ import {
 } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import { AccessPicker } from '@/features/composer/components/access-picker'
+import { GithubFields } from '@/features/schedules/components/github-fields'
+import { OptionSelect } from '@/features/schedules/components/option-select'
 import { RepeatField } from '@/features/schedules/components/repeat-field'
-import { formatWhen, runRing, runStatusLabel, useRepeatPreview } from '@/features/schedules/utils'
+import { MAX_RETRIES } from '@/features/schedules/constants'
+import { formatWhen, runRing, runStatusLabel } from '@/features/schedules/labels'
+import { useRepeatPreview } from '@/features/schedules/utils'
 import { ACCESS_OPTIONS } from '@/features/settings/constants'
-import { useWorkspace } from '@/features/workspace/store'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
+import { formatCost } from '@/features/threads/tool-runs'
 import { useDateFormat } from '@/lib/dates'
 import { useTranslate } from '@/lib/i18n'
-import type { Access, Bot, GithubEvent, Repeat, Trigger, TriggerWhen, WorkIn } from '@/lib/ipc'
-import { PlayIcon, XIcon } from 'lucide-react'
+import type { Bot, StarterTrigger, Trigger, WorkIn } from '@/lib/ipc'
+import { cn } from '@/lib/utils'
+import { ArrowLeftIcon, PlayIcon, ShieldIcon, XIcon } from 'lucide-react'
 import {
   ENABLED_TRIGGER_KINDS,
   GITHUB_EVENTS,
@@ -38,17 +44,24 @@ import {
   WORK_IN_KINDS
 } from '../constants'
 import { useBots } from '../store'
-import type { TriggerKind, WorkInKind } from '../types'
-import { deleteTrigger, githubEventLabel, runTriggerNow, saveTrigger, setTriggerEnabled } from '../utils'
-import { chatOf, defaultTriggerLabel, repoFromInput } from '../views'
+import { defaultsFor, draftOfForm, isSameForm, triggerForm, withLabel } from '../trigger-form'
+import { testTrigger } from '../trigger-runs'
+import type { TriggerForm, TriggerKind, TriggerRun, WorkInKind } from '../types'
+import {
+  approveTrigger,
+  createTrigger,
+  deleteTrigger,
+  githubEventLabel,
+  setTriggerEnabled,
+  showChatOfThread,
+  updateTrigger
+} from '../utils'
+import { DiscardDialog } from './discard-dialog'
+import { Unsaved } from './unsaved'
 
 const RUNS_SHOWN = 10
 
-const DEFAULT_REPEAT: Repeat = { type: 'weekdays', hour: 9, minute: 0 }
-
 const KIND_OPTIONS = TRIGGER_KINDS.map((kind) => ({ ...kind, disabled: !ENABLED_TRIGGER_KINDS.includes(kind.id) }))
-
-const BRANCH_EVENTS: ReadonlyArray<GithubEvent> = ['ciFailed', 'pullRequestOpened']
 
 const workInValue = (workIn: WorkIn) => (workIn.type === 'chat' ? 'chat' : `${workIn.type}:${workIn.projectId}`)
 
@@ -61,70 +74,74 @@ const parseWorkIn = (value: string): WorkIn => {
 type TriggerEditorProps = {
   bot: Bot
   trigger: Trigger | null
+  // The starter a new trigger is made from; it leaves the bot's list once the trigger is saved.
+  starter: StarterTrigger | null
+  draftKey: string
+  isAlone: boolean
   now: number
   onClose: () => void
   onCreated: (triggerId: string) => void
 }
 
-export const TriggerEditor = ({ bot, trigger, now, onClose, onCreated }: TriggerEditorProps) => {
+export const TriggerEditor = ({
+  bot,
+  trigger,
+  starter,
+  draftKey,
+  isAlone,
+  now,
+  onClose,
+  onCreated
+}: TriggerEditorProps) => {
   const { t } = useLingui()
   const translate = useTranslate()
   const navigate = useNavigate()
   useDateFormat()
 
   const runs = useBots((state) => (trigger ? state.runs[trigger.id] : undefined))
-  const setSection = useBots((state) => state.setSection)
-  const chatId = useWorkspace((state) => chatOf(state.threads, bot.id)?.id ?? null)
+  const draft = useBots((state) => state.triggerDrafts[bot.id]?.[draftKey])
+  const setTriggerDraft = useBots((state) => state.setTriggerDraft)
 
-  const github = trigger?.when.type === 'github' ? trigger.when : null
-
-  const [name, setName] = useState(trigger?.name ?? '')
-  const [whenKind, setWhenKind] = useState<TriggerKind>(trigger?.when.type ?? 'schedule')
-  const [repeat, setRepeat] = useState<Repeat>(trigger?.when.type === 'schedule' ? trigger.when.repeat : DEFAULT_REPEAT)
-  const [githubEvent, setGithubEvent] = useState<GithubEvent>(github?.event ?? 'ciFailed')
-  const [repos, setRepos] = useState<Array<string>>(github?.repos ?? bot.github.repos)
-  const [repoInput, setRepoInput] = useState('')
-  const [branch, setBranch] = useState(github?.branch ?? '')
-  const [label, setLabel] = useState(github?.label ?? defaultTriggerLabel(bot.handle))
-  const [prompt, setPrompt] = useState(trigger?.prompt ?? '')
-  const [workIn, setWorkIn] = useState<WorkIn>(trigger?.workIn ?? { type: 'chat' })
-  const [access, setAccess] = useState<Access>(trigger?.access ?? bot.accessOwner)
-  const [enabled, setEnabled] = useState(trigger?.enabled ?? true)
   const [isSaving, setIsSaving] = useState(false)
+  const [isDiscarding, setIsDiscarding] = useState(false)
   const [isConfirmingDelete, setIsConfirmingDelete] = useState(false)
+
+  const saved = triggerForm(bot, trigger, starter)
+  const form = { ...saved, ...draft }
+  const { name, whenKind, repeat, github, prompt, workIn, access, overlap, retries } = form
+  const enabled = trigger?.enabled ?? form.enabled
   const preview = useRepeatPreview(repeat)
+
+  // A new trigger keeps all of its fields, because what it started from can go away.
+  const change = (patch: Partial<TriggerForm>) => {
+    const next = trigger ? { ...draft, ...patch } : { ...form, ...patch }
+    setTriggerDraft(bot.id, draftKey, isSameForm({ ...saved, ...next }, saved) ? null : next)
+  }
 
   const handleSubmit = async (event: FormEvent) => {
     event.preventDefault()
     if (isSaving) return
     setIsSaving(true)
-    const saved = await saveTrigger(bot.id, trigger?.id ?? null, {
-      name,
-      when,
-      prompt,
-      workIn,
-      access,
-      enabled
-    })
+    const fields = draftOfForm({ ...form, enabled })
+    const done = trigger
+      ? await updateTrigger(bot.id, trigger.id, fields)
+      : await createTrigger(bot.id, fields, starter)
     setIsSaving(false)
-    if (saved && !trigger) onCreated(saved.id)
+    if (!done) return
+    // Edits made while it was being saved stay.
+    if (!trigger || useBots.getState().triggerDrafts[bot.id]?.[draftKey] === draft)
+      setTriggerDraft(bot.id, draftKey, null)
+    if (!trigger) onCreated(done.id)
   }
 
   const handleKind = (next: TriggerKind) => {
-    setWhenKind(next)
-    if (!trigger) setAccess(next === 'github' ? 'supervised' : bot.accessOwner)
-  }
-
-  const handleAddRepo = () => {
-    const repo = repoFromInput(repoInput)
-    if (repo === null) return
-    if (!repos.some((known) => known.toLowerCase() === repo.toLowerCase())) setRepos([...repos, repo])
-    setRepoInput('')
+    if (next !== 'schedule' && next !== 'github') return
+    change({ whenKind: next, ...(!trigger && defaultsFor(next, bot)) })
   }
 
   const handleEnabled = (next: boolean) => {
-    setEnabled(next)
     if (trigger) void setTriggerEnabled(bot.id, trigger.id, next)
+    else change({ enabled: next })
   }
 
   const handleDelete = async () => {
@@ -132,65 +149,62 @@ export const TriggerEditor = ({ bot, trigger, now, onClose, onCreated }: Trigger
   }
 
   const handleOpenRun = (threadId: string) => {
-    if (threadId === chatId) setSection(bot.id, 'chat')
-    else void navigate({ to: '/threads/$threadId', params: { threadId } })
+    if (showChatOfThread(threadId) === null) void navigate({ to: '/threads/$threadId', params: { threadId } })
   }
 
-  const when: TriggerWhen =
-    whenKind === 'github'
-      ? {
-          type: 'github',
-          event: githubEvent,
-          repos,
-          branch: BRANCH_EVENTS.includes(githubEvent) && branch.trim() !== '' ? branch.trim() : null,
-          label: githubEvent === 'issueLabeled' ? label.trim() : null
-        }
-      : { type: 'schedule', repeat }
-  const isDirty =
-    trigger !== null &&
-    (name !== trigger.name ||
-      prompt !== trigger.prompt ||
-      access !== trigger.access ||
-      JSON.stringify(workIn) !== JSON.stringify(trigger.workIn) ||
-      JSON.stringify(when) !== JSON.stringify(trigger.when))
+  const isDirty = draft !== undefined
   const isGithub = whenKind === 'github'
-  const isWorker = workIn.type !== 'chat'
   const isWhenReady = isGithub
-    ? repos.length > 0 && (githubEvent !== 'issueLabeled' || label.trim() !== '')
+    ? github.repos.length > 0 &&
+      github.filters.every((filter) => filter.value.trim() !== '') &&
+      (github.event !== 'issueLabeled' || github.filters.some((filter) => filter.field === 'label'))
     : preview.error === null
   const othersAccess = translate(
     ACCESS_OPTIONS.find((option) => option.id === bot.accessOthersMax)?.label ?? ACCESS_OPTIONS[0].label
   )
-  const variables = TRIGGER_VARIABLES[githubEvent].join(' ')
-  const ownerAccess = translate(
-    ACCESS_OPTIONS.find((option) => option.id === bot.accessOwner)?.label ?? ACCESS_OPTIONS[0].label
-  )
+  const variables = TRIGGER_VARIABLES[github.event].join(' ')
   const shownName = trigger?.name ?? t`New trigger`
   const botName = bot.name
   const shownRuns = (runs ?? []).slice(0, RUNS_SHOWN)
   return (
     <aside
       aria-label={shownName}
-      className='flex h-full w-[min(30rem,50%)] min-w-[22rem] shrink-0 flex-col border-l border-line bg-background'
+      className={cn(
+        'flex h-full shrink-0 flex-col bg-background',
+        isAlone ? 'w-full' : 'w-[min(30rem,50%)] min-w-88 border-l border-line'
+      )}
     >
       <header className='flex h-12 shrink-0 items-center gap-2 border-b border-line px-5'>
+        {isAlone ? (
+          <IconTooltip label={t`All triggers`}>
+            <button type='button' aria-label={t`All triggers`} onClick={onClose} className='-ml-2 icon-action'>
+              <ArrowLeftIcon />
+            </button>
+          </IconTooltip>
+        ) : null}
         <h2 className='min-w-0 flex-1 truncate text-[14px] font-medium'>{shownName}</h2>
-        <Switch
-          checked={enabled}
-          aria-label={enabled ? t`Turn off ${shownName}` : t`Turn on ${shownName}`}
-          onCheckedChange={handleEnabled}
-        />
-        <button type='button' aria-label={t`Close`} onClick={onClose} className='icon-action'>
-          <XIcon />
-        </button>
+        {isDirty ? <Unsaved /> : null}
+        {trigger?.proposal ? null : (
+          <Switch
+            checked={enabled}
+            aria-label={enabled ? t`Turn off ${shownName}` : t`Turn on ${shownName}`}
+            onCheckedChange={handleEnabled}
+          />
+        )}
+        {isAlone ? null : (
+          <button type='button' aria-label={t`Close`} onClick={onClose} className='icon-action'>
+            <XIcon />
+          </button>
+        )}
       </header>
       <form onSubmit={(event) => void handleSubmit(event)} className='min-h-0 flex-1 overflow-y-auto px-5 pb-5'>
+        {trigger?.proposal ? <Proposal bot={bot} trigger={trigger} isDirty={isDirty} onDecline={onClose} /> : null}
         <Row label={t`Name`} htmlFor='trigger-name'>
           <Input
             id='trigger-name'
             value={name}
             placeholder={t`Weekday triage`}
-            onChange={(event) => setName(event.target.value)}
+            onChange={(event) => change({ name: event.target.value })}
             autoComplete='off'
             className='h-8 md:text-[13px]'
           />
@@ -207,124 +221,27 @@ export const TriggerEditor = ({ bot, trigger, now, onClose, onCreated }: Trigger
           <Segmented<TriggerKind> value={whenKind} options={KIND_OPTIONS} onChange={handleKind} label={t`When`} />
         </Row>
         {isGithub ? (
-          <>
-            <Row label={t`Event`}>
-              <RadioGroup
-                value={githubEvent}
-                onValueChange={(value) => setGithubEvent(value as GithubEvent)}
-                aria-label={t`Event`}
-                className='grid grid-cols-2 gap-x-4 gap-y-2'
-              >
-                {GITHUB_EVENTS.map((item) => (
-                  <label key={item.id} className='flex items-center gap-2 text-[13px]'>
-                    <RadioGroupItem value={item.id} />
-                    {item.id === 'mentioned'
-                      ? githubEventLabel(
-                          { type: 'github', event: item.id, repos, branch: null, label: null },
-                          bot.handle
-                        )
-                      : translate(item.label)}
-                  </label>
-                ))}
-              </RadioGroup>
-            </Row>
-            <Row
-              label={t`Repositories`}
+          <div className='border-t border-line py-3'>
+            <GithubFields
+              when={github}
+              events={GITHUB_EVENTS.map((item) => ({ value: item.id, label: githubEventLabel(item.id, bot.handle) }))}
+              suggested={bot.github.repos}
               hint={
-                githubEvent === 'reviewRequested' ? (
-                  <Trans>Fires when someone asks you, the gh account, for a review.</Trans>
-                ) : githubEvent === 'mentioned' ? (
+                github.event === 'mentioned' ? (
                   <Trans>Only people on Who can ask; other mentions are dropped before the agent sees them.</Trans>
-                ) : (
-                  <Trans>Checked every minute with gh while this Mac is awake.</Trans>
-                )
+                ) : undefined
               }
-            >
-              <div className='flex flex-wrap items-center gap-1.5'>
-                {repos.map((repo) => (
-                  <span
-                    key={repo}
-                    className='flex items-center gap-1 rounded-[3px] border border-line2 py-0.5 pr-0.5 pl-1.5 font-mono text-[11.5px] text-fg2'
-                  >
-                    {repo}
-                    <button
-                      type='button'
-                      aria-label={t`Remove ${repo}`}
-                      onClick={() => setRepos(repos.filter((item) => item !== repo))}
-                      className='icon-action size-4 [&_svg]:size-3'
-                    >
-                      <XIcon />
-                    </button>
-                  </span>
-                ))}
-                <Input
-                  value={repoInput}
-                  onChange={(change) => setRepoInput(change.target.value)}
-                  onKeyDown={(key) => {
-                    if (key.key !== 'Enter') return
-                    key.preventDefault()
-                    handleAddRepo()
-                  }}
-                  placeholder={t`owner/name`}
-                  aria-label={t`Repository to watch`}
-                  autoComplete='off'
-                  spellCheck={false}
-                  className='h-7 w-40 font-mono md:text-[12px]'
-                />
-                <Button
-                  type='button'
-                  size='sm'
-                  variant='secondary'
-                  disabled={repoFromInput(repoInput) === null}
-                  onClick={handleAddRepo}
-                >
-                  <Trans>Add</Trans>
-                </Button>
-              </div>
-            </Row>
-            {BRANCH_EVENTS.includes(githubEvent) ? (
-              <Row
-                label={t`Branch`}
-                htmlFor='trigger-branch'
-                hint={
-                  githubEvent === 'ciFailed' ? (
-                    <Trans>The branch the failed run was on. Empty means any branch.</Trans>
-                  ) : (
-                    <Trans>The branch the pull request goes into. Empty means any branch.</Trans>
-                  )
-                }
-              >
-                <Input
-                  id='trigger-branch'
-                  value={branch}
-                  onChange={(change) => setBranch(change.target.value)}
-                  placeholder='main'
-                  autoComplete='off'
-                  spellCheck={false}
-                  className='h-8 w-48 font-mono md:text-[12.5px]'
-                />
-              </Row>
-            ) : null}
-            {githubEvent === 'issueLabeled' ? (
-              <Row
-                label={t`Label`}
-                htmlFor='trigger-label'
-                hint={<Trans>Only people who can triage the repository can add labels.</Trans>}
-              >
-                <Input
-                  id='trigger-label'
-                  value={label}
-                  onChange={(change) => setLabel(change.target.value)}
-                  autoComplete='off'
-                  spellCheck={false}
-                  className='h-8 w-48 font-mono md:text-[12.5px]'
-                />
-              </Row>
-            ) : null}
-          </>
+              onChange={(next) => change({ github: withLabel(bot, next) })}
+            />
+          </div>
         ) : (
           <Row label={t`Repeat`} htmlFor='schedule-repeat'>
-            <RepeatField value={repeat} preview={preview} onChange={setRepeat} kinds={TRIGGER_REPEAT_KINDS} />
+            <RepeatField
+              value={repeat}
+              preview={preview}
+              onChange={(next) => change({ repeat: next })}
+              kinds={TRIGGER_REPEAT_KINDS}
+            />
           </Row>
         )}
         <Row
@@ -345,7 +262,7 @@ export const TriggerEditor = ({ bot, trigger, now, onClose, onCreated }: Trigger
             id='trigger-prompt'
             value={prompt}
             placeholder={t`Triage the issues opened since yesterday and label them.`}
-            onChange={(event) => setPrompt(event.target.value)}
+            onChange={(event) => change({ prompt: event.target.value })}
             className='min-h-28 md:text-[13px]'
           />
         </Row>
@@ -355,7 +272,7 @@ export const TriggerEditor = ({ bot, trigger, now, onClose, onCreated }: Trigger
             WORK_IN_KINDS.find((kind) => kind.id === workIn.type)?.description ?? WORK_IN_KINDS[0].description
           )}
         >
-          <Select value={workInValue(workIn)} onValueChange={(value) => setWorkIn(parseWorkIn(value))}>
+          <Select value={workInValue(workIn)} onValueChange={(value) => change({ workIn: parseWorkIn(value) })}>
             <SelectTrigger aria-label={t`Work in`} className='w-full text-[13px]'>
               <SelectValue />
             </SelectTrigger>
@@ -371,7 +288,7 @@ export const TriggerEditor = ({ bot, trigger, now, onClose, onCreated }: Trigger
                       <Trans>A new worktree of {projectName}</Trans>
                     </SelectItem>,
                     <SelectItem key={`c-${project.id}`} value={`checkout:${project.id}`} className='text-[13px]'>
-                      <Trans>{projectName}’s current checkout</Trans>
+                      <Trans>{projectName}’s main folder</Trans>
                     </SelectItem>
                   ]
                 })}
@@ -384,23 +301,57 @@ export const TriggerEditor = ({ bot, trigger, now, onClose, onCreated }: Trigger
           hint={
             isGithub ? (
               <Trans>
-                The most it runs with. An event caused by someone not on Who can ask gets at most {othersAccess}.
-                Approvals go to Home and your Inbox.
-              </Trans>
-            ) : isWorker ? (
-              <Trans>
-                The worker gets the lower of this and your access ({ownerAccess}). Approvals go to Home and your Inbox.
+                The most it runs with. Your own pushes, pull requests and releases get all of it, your comments only
+                Supervised, and events from others at most {othersAccess}. Approvals go to Home and your Inbox.
               </Trans>
             ) : (
-              <Trans>The chat runs with your access ({ownerAccess}). Approvals go to Home and your Inbox.</Trans>
+              <Trans>Each run gets the lower of this and the bot’s access. Approvals go to Home and your Inbox.</Trans>
             )
           }
         >
-          {isWorker || isGithub ? (
-            <div className='w-fit rounded-[3px] border border-line'>
-              <AccessPicker value={access} onChange={setAccess} />
-            </div>
-          ) : null}
+          <div className='w-fit rounded-[3px] border border-line'>
+            <AccessPicker value={access} onChange={(next) => change({ access: next })} />
+          </div>
+        </Row>
+        <Row
+          label={t`If the last run is still going`}
+          hint={
+            overlap === 'parallel' && workIn.type !== 'worktree' ? (
+              <span className='text-warn'>
+                <Trans>Side by side needs a new worktree per run; without one it waits.</Trans>
+              </span>
+            ) : overlap === 'wait' ? (
+              <Trans>
+                One waits at most for a schedule, and up to 20 for events. A run that waits for your approval longer
+                than 10 minutes holds nothing up.
+              </Trans>
+            ) : undefined
+          }
+        >
+          <OptionSelect
+            label={t`If the last run is still going`}
+            value={overlap}
+            options={[
+              { value: 'skip', label: t`Skip the new one` },
+              { value: 'wait', label: t`Wait for it` },
+              { value: 'parallel', label: t`Run side by side` }
+            ]}
+            onChange={(next) => change({ overlap: next })}
+            className='w-56'
+          />
+        </Row>
+        <Row label={t`If it fails`} hint={<Trans>Again after 1, 5 and 15 minutes, in the same run.</Trans>}>
+          <OptionSelect
+            label={t`If it fails`}
+            value={String(retries)}
+            options={Array.from({ length: MAX_RETRIES + 1 }, (_, count) => ({
+              value: String(count),
+              label:
+                count === 0 ? t`Do not try again` : plural(count, { one: 'Try # more time', other: 'Try # more times' })
+            }))}
+            onChange={(value) => change({ retries: Number(value) })}
+            className='w-56'
+          />
         </Row>
         <div className='flex items-center gap-2 border-t border-line pt-4'>
           {trigger ? (
@@ -409,19 +360,35 @@ export const TriggerEditor = ({ bot, trigger, now, onClose, onCreated }: Trigger
             </Button>
           ) : null}
           <span className='flex-1' />
+          {isDirty ? (
+            <Button type='button' variant='ghost' onClick={() => setIsDiscarding(true)}>
+              <Trans>Discard</Trans>
+            </Button>
+          ) : null}
           {trigger ? (
             <Button
               type='button'
               variant='secondary'
               disabled={isDirty}
-              title={isDirty ? t`Save first; Test runs the saved trigger.` : t`Run it once now`}
-              onClick={() => runTriggerNow(bot.id, trigger.id)}
+              title={
+                isDirty
+                  ? t`Save first; Test runs the saved trigger.`
+                  : isGithub
+                    ? t`Run it once now with the newest matching event, or with marked samples`
+                    : t`Run it once now`
+              }
+              onClick={() => void testTrigger(bot, trigger)}
             >
               <PlayIcon data-icon='inline-start' />
               <Trans>Test</Trans>
             </Button>
           ) : null}
-          <Button type='submit' disabled={isSaving || name.trim() === '' || prompt.trim() === '' || !isWhenReady}>
+          <Button
+            type='submit'
+            disabled={
+              isSaving || (trigger !== null && !isDirty) || name.trim() === '' || prompt.trim() === '' || !isWhenReady
+            }
+          >
             {trigger ? <Trans>Save</Trans> : <Trans>Create trigger</Trans>}
           </Button>
         </div>
@@ -436,34 +403,21 @@ export const TriggerEditor = ({ bot, trigger, now, onClose, onCreated }: Trigger
               </p>
             ) : (
               <ul className='flex flex-col'>
-                {shownRuns.map((run) => {
-                  const threadId = run.threadId
-                  return (
-                    <li key={run.id} className='flex h-8 items-center gap-2.5 border-b border-line text-[12.5px]'>
-                      <StatusRing state={runRing(run, false)} className='size-3 shrink-0' />
-                      {threadId === null ? (
-                        <span className='min-w-0 flex-1 truncate'>{formatWhen(run.startedAt, now)}</span>
-                      ) : (
-                        <button
-                          type='button'
-                          onClick={() => handleOpenRun(threadId)}
-                          className='min-w-0 flex-1 truncate text-left focus-ring hover:underline'
-                        >
-                          {formatWhen(run.startedAt, now)}
-                        </button>
-                      )}
-                      <span className='shrink-0 truncate text-muted-foreground'>
-                        {runStatusLabel(run, false)}
-                        {run.late ? <Trans>, ran late</Trans> : null}
-                      </span>
-                    </li>
-                  )
-                })}
+                {shownRuns.map((run) => (
+                  <RunRow key={run.id} run={run} now={now} onOpen={handleOpenRun} />
+                ))}
               </ul>
             )}
           </section>
         ) : null}
       </form>
+      {isDiscarding ? (
+        <DiscardDialog
+          name={shownName}
+          onDiscard={() => setTriggerDraft(bot.id, draftKey, null)}
+          onClose={() => setIsDiscarding(false)}
+        />
+      ) : null}
       <AlertDialog open={isConfirmingDelete} onOpenChange={setIsConfirmingDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -485,6 +439,88 @@ export const TriggerEditor = ({ bot, trigger, now, onClose, onCreated }: Trigger
         </AlertDialogContent>
       </AlertDialog>
     </aside>
+  )
+}
+
+type ProposalProps = { bot: Bot; trigger: Trigger; isDirty: boolean; onDecline: () => void }
+
+const Proposal = ({ bot, trigger, isDirty, onDecline }: ProposalProps) => {
+  const { t } = useLingui()
+  const translate = useTranslate()
+
+  const handleDecline = async () => {
+    if (await deleteTrigger(bot.id, trigger.id)) onDecline()
+  }
+
+  const { proposal } = trigger
+  if (!proposal) return null
+  const { by } = proposal
+  const cap = translate(ACCESS_OPTIONS.find((option) => option.id === proposal.cap)?.label ?? ACCESS_OPTIONS[0].label)
+  return (
+    <div className='my-3 flex flex-col gap-2.5 rounded-[3px] border border-line bg-panel px-4 py-3'>
+      <p className='flex items-start gap-2 text-[13px]'>
+        <ShieldIcon aria-hidden className='mt-0.5 size-4 shrink-0 text-warn' />
+        <Trans>
+          {by} asked for this trigger, not you. It never fires before you approve it, and gets at most {cap}.
+        </Trans>
+      </p>
+      <div className='flex justify-end gap-1.5'>
+        <Button type='button' size='sm' variant='secondary' onClick={() => void handleDecline()}>
+          <Trans>Decline</Trans>
+        </Button>
+        <Button
+          type='button'
+          size='sm'
+          disabled={isDirty}
+          title={isDirty ? t`Save your changes first` : undefined}
+          onClick={() => void approveTrigger(bot.id, trigger.id)}
+        >
+          <Trans>Approve</Trans>
+        </Button>
+      </div>
+    </div>
+  )
+}
+
+type RunRowProps = { run: TriggerRun; now: number; onOpen: (threadId: string) => void }
+
+const RunRow = ({ run, now, onOpen }: RunRowProps) => {
+  const { threadId } = run
+  const cost = run.costUsd === null ? null : formatCost(run.costUsd)
+  // The label of a skipped run gives its reason already.
+  const reason = run.status === 'skipped' ? null : run.reason
+  const facts = [run.detail, reason, cost].filter((fact) => fact !== null).join(' · ')
+  return (
+    <li className='flex flex-col justify-center gap-0.5 border-b border-line py-1.5 text-[12.5px]'>
+      <div className='flex items-center gap-2.5'>
+        <StatusRing state={runRing(run, run.isStuck)} className='size-3 shrink-0' />
+        {threadId === null ? (
+          <span className='min-w-0 flex-1 truncate'>{formatWhen(run.startedAt, now)}</span>
+        ) : (
+          <button
+            type='button'
+            onClick={() => onOpen(threadId)}
+            className='min-w-0 flex-1 truncate text-left focus-ring hover:underline'
+          >
+            {formatWhen(run.startedAt, now)}
+          </button>
+        )}
+        <span className='shrink-0 truncate text-muted-foreground'>
+          {run.kind === 'test' ? (
+            <>
+              <Trans>Test</Trans> ·{' '}
+            </>
+          ) : null}
+          {runStatusLabel(run, run.isStuck)}
+          {run.late ? <Trans>, ran late</Trans> : null}
+        </span>
+      </div>
+      {facts === '' ? null : (
+        <p className='truncate pl-[22px] text-[11.5px] text-muted-foreground' title={facts}>
+          {facts}
+        </p>
+      )}
+    </li>
   )
 }
 

@@ -11,6 +11,7 @@ import {
   ContextMenuSubTrigger,
   ContextMenuTrigger
 } from '@/components/ui/context-menu'
+import { makeJobOfThread, useThreadJobState } from '@/features/jobs/utils'
 import { useCapabilities } from '@/features/models/store'
 import { SubThreadContextItems } from '@/features/orchestration/components/sub-thread-menu-items'
 import { useSettings, useSettingsPage } from '@/features/settings/store'
@@ -19,8 +20,9 @@ import { useHasRoomForSplit, useIsThreadInSplit } from '@/features/splits/utils'
 import { forkThread, simulateUsageLimit, useRollBack } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
-import { setThreadArchived, setThreadPinned, setThreadUnread, settleThread } from '@/features/workspace/utils'
+import { setThreadPinned, setThreadUnread, settleThread } from '@/features/workspace/utils'
 import { WorktreeContextItems } from '@/features/worktrees/components/worktree-menu-items'
+import { isMade } from '@/features/worktrees/targets'
 import { ipc } from '@/lib/ipc'
 import {
   AlarmClockIcon,
@@ -37,16 +39,27 @@ import {
   PinIcon,
   PinOffIcon,
   RotateCcwIcon,
+  Rows3Icon,
   Settings2Icon,
+  SquareKanbanIcon,
   Trash2Icon
 } from 'lucide-react'
-import { copyToClipboard, requestDeleteThread } from '../utils'
+import type { PinSpot } from '../pin-place'
+import { useRail } from '../store'
+import { copyToClipboard, requestArchiveThread, requestDeleteThread } from '../utils'
 import { DeleteThreadDialog } from './delete-thread-dialog'
+import { PinMoveItems, PinWorktreeItem } from './pin-menu-items'
 import { SnoozeContextItems } from './snooze-menu-items'
 
-type ThreadContextMenuProps = { thread: Thread; children: React.ReactNode }
+type ThreadContextMenuProps = {
+  thread: Thread
+  // For a thread whose worktree has no row of its own to pin it on.
+  offersWorktreePin?: boolean
+  spot?: PinSpot
+  children: React.ReactNode
+}
 
-export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) => {
+export const ThreadContextMenu = ({ thread, offersWorktreePin = false, spot, children }: ThreadContextMenuProps) => {
   const params = useParams({ strict: false })
   const navigate = useNavigate()
   const { t } = useLingui()
@@ -63,6 +76,8 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
   const canFork = capabilities?.fork === true
   const canRewindChat = capabilities?.rewind === true
   const rollBack = useRollBack(thread.id)
+  const setRowsDialog = useRail((state) => state.setRowsDialog)
+  const jobState = useThreadJobState(thread)
 
   const [branch, setBranch] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
@@ -137,6 +152,12 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
             />
           ) : null}
           {isRemote ? null : <SubThreadContextItems thread={thread} />}
+          {jobState === 'none' ? null : (
+            <ContextMenuItem onSelect={() => makeJobOfThread(thread.id)}>
+              <SquareKanbanIcon />
+              {jobState === 'is' ? <Trans>Show its job</Trans> : <Trans>Make a job</Trans>}
+            </ContextMenuItem>
+          )}
           <ContextMenuSeparator />
           <ContextMenuItem onSelect={() => setThreadUnread(thread.id, !thread.unread)}>
             {thread.unread ? <MailOpenIcon /> : <MailIcon />}
@@ -146,6 +167,10 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
             {isPinned ? <PinOffIcon /> : <PinIcon />}
             {isPinned ? t`Unpin thread` : t`Pin thread`}
           </ContextMenuItem>
+          {offersWorktreePin && !isRemote && thread.projectId !== null && isMade(thread.worktree) ? (
+            <PinWorktreeItem Item={ContextMenuItem} projectId={thread.projectId} worktree={thread.worktree} />
+          ) : null}
+          {spot ? <PinMoveItems Item={ContextMenuItem} spot={spot} /> : null}
           {canFork ? (
             <ContextMenuItem disabled={thread.externalId === null || isRemote} onSelect={() => void handleFork()}>
               <GitForkIcon />
@@ -178,7 +203,12 @@ export const ThreadContextMenu = ({ thread, children }: ThreadContextMenuProps) 
             {isSettled ? t`Restore` : t`Settle`}
           </ContextMenuItem>
           <ContextMenuSeparator />
-          <ContextMenuItem disabled={thread.turnStartedAt !== null} onSelect={() => setThreadArchived(thread.id, true)}>
+          <ContextMenuItem onSelect={() => setRowsDialog('rows')}>
+            <Rows3Icon />
+            <Trans>Customize rows…</Trans>
+          </ContextMenuItem>
+          <ContextMenuSeparator />
+          <ContextMenuItem disabled={thread.turnStartedAt !== null} onSelect={() => requestArchiveThread(thread.id)}>
             <ArchiveIcon />
             <Trans>Archive thread</Trans>
           </ContextMenuItem>

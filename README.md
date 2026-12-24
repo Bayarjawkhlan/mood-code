@@ -32,7 +32,7 @@ no telemetry.
 - **Inbox.** Threads that need you, threads that are working, and finished ones you haven't read, across every project.
 - **Find sessions.** Search the sessions Claude Code, Codex, OpenCode, Cursor and Gemini CLI kept on your computer, and
   import them as threads, resuming in the same CLI session where it can.
-- **Automations.** Agents that run on a timer, each run kept in its automation's history.
+- **Automations.** Agents that run on a timer, a GitHub event or a web call, each run kept in its automation's history.
 - **Bots.** A named agent with its own soul, memory and chat. It acts on a schedule or a GitHub event, such as a failed
   CI run or an `@mention`, and hands code work to workers in their own worktrees.
 - **Memory.** A Markdown vault your agents keep and you can browse, edit and undo on the Memory page.

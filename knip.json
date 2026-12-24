@@ -1,6 +1,7 @@
 {
   "$schema": "https://unpkg.com/knip@6/schema.json",
   "ignoreDependencies": ["@xterm/xterm", "@xterm/addon-fit", "expo-updates"],
+  "ignore": ["examples/plugins/**", "apps/desktop/src-tauri/src/{user_plugins,workspace}/*.{js,css}"],
   "workspaces": {
     "apps/desktop": {
       "entry": ["src/components/ui/**/*.tsx", "src/hooks/use-mobile.ts"]

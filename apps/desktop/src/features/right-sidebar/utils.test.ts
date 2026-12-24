@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ActiveLocation, Project, Thread } from '@/features/workspace/types'
-import { compactPath, locationMode, projectCheckouts, showsThreadGit } from './utils'
+import { compactPath, locationMode, projectWorktrees, showsThreadGit } from './utils'
 
 const project = { id: 'p1', name: 'cors', path: '/Users/me/code/cors' } as unknown as Project
 
@@ -16,8 +16,8 @@ const thread = (id: string, fields: Partial<Thread>) =>
 
 const worktree = (path: string | null, branch: string) => ({ base: 'main', branch, path, root: path })
 
-describe('projectCheckouts', () => {
-  it('lists the active thread, other threads, bot workers, then the project folder', () => {
+describe('projectWorktrees', () => {
+  it('lists that of the active thread, those of other threads, then those of bot workers', () => {
     const threads = [
       thread('bot', {
         worktree: worktree('/w/bot', 'mood/fix-ci'),
@@ -32,8 +32,8 @@ describe('projectCheckouts', () => {
       thread('archived', { worktree: worktree('/w/archived', 'mood/archived'), archivedAt: 3 }),
       thread('elsewhere', { projectId: 'p2' as Thread['projectId'], worktree: worktree('/w/else', 'mood/else') })
     ]
-    const keys = projectCheckouts(project, threads, 'active').map((checkout) => checkout.key)
-    expect(keys).toEqual(['/w/active', '/w/newer', '/w/older', '/w/bot', 'p1'])
+    const keys = projectWorktrees(project, threads, 'active').map(({ key }) => key)
+    expect(keys).toEqual(['/w/active', '/w/newer', '/w/older', '/w/bot'])
   })
 
   it('lists a worktree two threads share once', () => {
@@ -41,7 +41,7 @@ describe('projectCheckouts', () => {
       thread('a', { worktree: worktree('/w/same', 'mood/same') }),
       thread('b', { worktree: worktree('/w/same', 'mood/same') })
     ]
-    expect(projectCheckouts(project, threads, null)).toHaveLength(2)
+    expect(projectWorktrees(project, threads, null)).toHaveLength(1)
   })
 })
 

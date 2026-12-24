@@ -75,7 +75,7 @@ describe('fitThread', () => {
 
 describe('parsePrompt and parseChoice', () => {
   it('accept well-formed values and refuse anything else', () => {
-    expect(parsePrompt({ text: 'hi', images: [] })).toEqual({ text: 'hi', images: [] })
+    expect(parsePrompt({ text: 'hi', images: [] })).toEqual({ text: 'hi', images: [], by: 'owner' })
     expect(parsePrompt({ text: 'hi' })).toBeNull()
     expect(parsePrompt({ text: 'hi', images: [{ name: 1 }] })).toBeNull()
 

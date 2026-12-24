@@ -6,6 +6,7 @@ use serde_json::Value;
 use tauri::State;
 
 use crate::error::{AppError, AppResult};
+use crate::git::credits;
 use crate::git::issues::{Label, github_repos, is_repo_part};
 use crate::git::source_control::GitProbe;
 use crate::git::{failure, gh, output};
@@ -328,6 +329,8 @@ pub enum PrAction {
     Merge {
         method: MergeMethod,
         delete_branch: bool,
+        #[serde(default)]
+        leave_out_credits: bool,
     },
     Close,
     Reopen,
@@ -1077,6 +1080,7 @@ fn action_calls(repo: &str, number: u64, action: &PrAction) -> AppResult<Vec<GhC
         PrAction::Merge {
             method,
             delete_branch,
+            ..
         } => {
             let mut args = pr(&["merge"]);
             args.push(
@@ -1424,14 +1428,67 @@ pub async fn pr_reviewer_candidates(repo: String) -> AppResult<Vec<String>> {
     Ok(logins.into_iter().map(|login| login.login).collect())
 }
 
+// GitHub writes the message of a squash or merge commit itself, from the commits; a rebase keeps each commit's own.
+fn merge_body_call(repo: &str, number: u64, method: MergeMethod) -> Option<GhCall> {
+    let merge_type = match method {
+        MergeMethod::Squash => "SQUASH",
+        MergeMethod::Merge => "MERGE",
+        MergeMethod::Rebase => return None,
+    };
+    let (owner, name) = repo.split_once('/')?;
+    let query = "query($owner:String!,$name:String!,$number:Int!,$type:PullRequestMergeMethod!){repository(owner:$owner,name:$name){pullRequest(number:$number){viewerMergeBodyText(mergeType:$type)}}}";
+    Some(GhCall {
+        args: strings(&[
+            "api",
+            "graphql",
+            "-f",
+            &format!("query={query}"),
+            "-f",
+            &format!("owner={owner}"),
+            "-f",
+            &format!("name={name}"),
+            "-F",
+            &format!("number={number}"),
+            "-f",
+            &format!("type={merge_type}"),
+        ]),
+        stdin: None,
+    })
+}
+
+// Null when GitHub's own message credits no agent, so it stays GitHub's.
+fn merge_body_without_credits(reply: &str) -> AppResult<Option<String>> {
+    let reply: Value = serde_json::from_str(reply)?;
+    let body = reply["data"]["repository"]["pullRequest"]["viewerMergeBodyText"]
+        .as_str()
+        .ok_or_else(|| AppError::msg("GitHub gave no merge message"))?;
+    let clean = credits::without_agent_credits(body);
+    Ok((clean != body).then_some(clean))
+}
+
+fn with_merge_body(mut calls: Vec<GhCall>, body: String) -> Vec<GhCall> {
+    if let Some(merge) = calls.first_mut() {
+        merge.args.extend(["--body-file".into(), "-".into()]);
+        merge.stdin = Some(body);
+    }
+    calls
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PrActionDone {
+    // The merge went through with GitHub's own message, which could not be read, so it may credit an agent.
+    credits_unread: bool,
+}
+
 #[tauri::command]
 pub async fn pr_action(
     repo: String,
     number: u64,
     action: PrAction,
     root: Option<String>,
-) -> AppResult<()> {
-    let calls = action_calls(&repo, number, &action)?;
+) -> AppResult<PrActionDone> {
+    let mut calls = action_calls(&repo, number, &action)?;
     let dir = match (&action, &root) {
         (PrAction::Checkout, Some(root)) => Path::new(root).to_path_buf(),
         (PrAction::Checkout, None) => {
@@ -1439,10 +1496,28 @@ pub async fn pr_action(
         }
         _ => std::env::temp_dir(),
     };
+    let mut credits_unread = false;
+    if let PrAction::Merge {
+        method,
+        leave_out_credits: true,
+        ..
+    } = action
+        && let Some(read) = merge_body_call(&repo, number, method)
+    {
+        let body = match gh_read(&read.args).await {
+            Ok(reply) => merge_body_without_credits(&reply),
+            Err(error) => Err(error),
+        };
+        match body {
+            Ok(Some(body)) => calls = with_merge_body(calls, body),
+            Ok(None) => {}
+            Err(_) => credits_unread = true,
+        }
+    }
     for call in calls {
         gh_in(&dir, &call.args, call.stdin.as_deref(), ACTION_TIMEOUT).await?;
     }
-    Ok(())
+    Ok(PrActionDone { credits_unread })
 }
 
 #[cfg(test)]
@@ -1720,21 +1795,24 @@ mod tests {
         assert_eq!(
             one(PrAction::Merge {
                 method: MergeMethod::Squash,
-                delete_branch: true
+                delete_branch: true,
+                leave_out_credits: false
             }),
             "pr merge 3 --repo o/r --squash --delete-branch"
         );
         assert_eq!(
             one(PrAction::Merge {
                 method: MergeMethod::Rebase,
-                delete_branch: false
+                delete_branch: false,
+                leave_out_credits: false
             }),
             "pr merge 3 --repo o/r --rebase"
         );
         assert_eq!(
             one(PrAction::Merge {
                 method: MergeMethod::Merge,
-                delete_branch: false
+                delete_branch: false,
+                leave_out_credits: false
             }),
             "pr merge 3 --repo o/r --merge"
         );
@@ -1833,6 +1911,41 @@ mod tests {
     }
 
     #[test]
+    fn a_merge_gets_a_message_only_when_github_s_own_credits_an_agent() {
+        let reply = |body: &str| {
+            serde_json::json!({ "data": { "repository": { "pullRequest": { "viewerMergeBodyText": body } } } })
+                .to_string()
+        };
+        let credited = "* Add login\n\nCo-Authored-By: Claude <noreply@anthropic.com>\n\n* Fix it";
+        let clean = merge_body_without_credits(&reply(credited)).unwrap();
+        assert_eq!(clean.as_deref(), Some("* Add login\n\n* Fix it"));
+        assert_eq!(
+            merge_body_without_credits(&reply("* Add login")).unwrap(),
+            None
+        );
+        assert_eq!(
+            merge_body_without_credits(&reply("Generated with Codex.")).unwrap(),
+            Some(String::new())
+        );
+        assert!(merge_body_without_credits(r#"{"data":{"repository":null}}"#).is_err());
+
+        let merge = PrAction::Merge {
+            method: MergeMethod::Squash,
+            delete_branch: false,
+            leave_out_credits: true,
+        };
+        let calls = with_merge_body(action_calls("o/r", 3, &merge).unwrap(), String::new());
+        assert_eq!(
+            calls[0].args.join(" "),
+            "pr merge 3 --repo o/r --squash --body-file -"
+        );
+        assert_eq!(calls[0].stdin.as_deref(), Some(""));
+        let read = merge_body_call("o/r", 3, MergeMethod::Squash).unwrap();
+        assert!(read.args.contains(&"type=SQUASH".to_string()));
+        assert!(merge_body_call("o/r", 3, MergeMethod::Rebase).is_none());
+    }
+
+    #[test]
     fn actions_arrive_from_the_web_view() {
         let action: PrAction =
             serde_json::from_str(r#"{"type":"merge","method":"squash","deleteBranch":true}"#)
@@ -1841,7 +1954,8 @@ mod tests {
             action,
             PrAction::Merge {
                 method: MergeMethod::Squash,
-                delete_branch: true
+                delete_branch: true,
+                leave_out_credits: false
             }
         );
         let action: PrAction =

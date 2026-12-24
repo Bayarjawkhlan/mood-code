@@ -7,19 +7,21 @@ import type { FontFamily } from '@/lib/ipc'
 import { ChevronDownIcon } from 'lucide-react'
 import { DEFAULT_CODE_FONT, DEFAULT_INTERFACE_FONT } from '../constants'
 import { useSettings } from '../store'
+import type { SettingsField } from '../types'
 import { firstFamily, fontStack, loadFonts, quoteFamily } from '../utils'
 import type { FontKind } from '../utils'
 
-type FontPickerProps = { kind: FontKind; id: string; describedBy: string }
+type FontPickerProps = { kind: keyof typeof FIELDS; id: string; describedBy: string }
 
 const FIELDS = {
-  code: { field: 'codeFontFamily', fallback: DEFAULT_CODE_FONT, defaultLabel: 'IBM Plex Mono' },
-  interface: { field: 'interfaceFontFamily', fallback: DEFAULT_INTERFACE_FONT, defaultLabel: 'IBM Plex Sans' }
-} as const
+  code: { field: 'codeFontFamily', fallback: DEFAULT_CODE_FONT, stack: 'code' },
+  terminal: { field: 'terminalFontFamily', fallback: '', stack: 'code' },
+  interface: { field: 'interfaceFontFamily', fallback: DEFAULT_INTERFACE_FONT, stack: 'interface' }
+} as const satisfies Record<string, { field: SettingsField; fallback: string; stack: FontKind }>
 
 export const FontPicker = ({ kind, id, describedBy }: FontPickerProps) => {
   const { t } = useLingui()
-  const { field, fallback, defaultLabel } = FIELDS[kind]
+  const { field, fallback, stack } = FIELDS[kind]
   const value = useSettings((state) => state[field])
   const update = useSettings((state) => state.update)
 
@@ -43,18 +45,19 @@ export const FontPicker = ({ kind, id, describedBy }: FontPickerProps) => {
     }
   }, [open, fonts])
 
-  const handlePick = (stack: string) => {
-    update({ [field]: stack })
+  const handlePick = (family: string) => {
+    update({ [field]: family })
     setOpen(false)
     setSearch('')
   }
 
+  const defaultLabel = fallback ? firstFamily(fallback) : t`Same as code`
   const isDefault = value === fallback
   const current = isDefault ? defaultLabel : firstFamily(value)
   const query = search.trim()
   const list = fonts ?? []
   const groups =
-    kind === 'code'
+    stack === 'code'
       ? [
           { label: t`Monospace`, items: list.filter((font) => font.monospace) },
           { label: t`Other fonts`, items: list.filter((font) => !font.monospace) }
@@ -73,7 +76,7 @@ export const FontPicker = ({ kind, id, describedBy }: FontPickerProps) => {
           aria-expanded={open}
           className='w-56 justify-between text-[13px] font-normal'
         >
-          <span className='truncate' style={{ fontFamily: value }}>
+          <span className='truncate' style={{ fontFamily: value || undefined }}>
             {current}
           </span>
           <ChevronDownIcon className='size-4 text-muted-foreground' />
@@ -86,7 +89,7 @@ export const FontPicker = ({ kind, id, describedBy }: FontPickerProps) => {
             <CommandEmpty>{fonts ? t`No installed font matches.` : t`Reading installed fonts…`}</CommandEmpty>
             {query && !isListed ? (
               <CommandGroup>
-                <CommandItem value={`use ${query}`} forceMount onSelect={() => handlePick(fontStack(query, kind))}>
+                <CommandItem value={`use ${query}`} forceMount onSelect={() => handlePick(fontStack(query, stack))}>
                   <Trans>Use “{query}”</Trans>
                 </CommandItem>
               </CommandGroup>
@@ -97,7 +100,7 @@ export const FontPicker = ({ kind, id, describedBy }: FontPickerProps) => {
                 data-checked={isDefault}
                 onSelect={() => handlePick(fallback)}
               >
-                <span style={{ fontFamily: fallback }}>{defaultLabel}</span>
+                <span style={{ fontFamily: fallback || undefined }}>{defaultLabel}</span>
                 <span className='text-xs text-muted-foreground'>
                   <Trans>default</Trans>
                 </span>
@@ -111,7 +114,7 @@ export const FontPicker = ({ kind, id, describedBy }: FontPickerProps) => {
                       key={font.family}
                       value={font.family}
                       data-checked={!isDefault && current === font.family}
-                      onSelect={() => handlePick(fontStack(font.family, kind))}
+                      onSelect={() => handlePick(fontStack(font.family, stack))}
                     >
                       <span className='truncate text-[14px]' style={{ fontFamily: quoteFamily(font.family) }}>
                         {font.family}

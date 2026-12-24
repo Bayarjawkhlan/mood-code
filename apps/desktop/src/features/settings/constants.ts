@@ -5,6 +5,7 @@ import type { OsPermissionId } from '@/lib/ipc'
 import {
   ArchiveIcon,
   BellIcon,
+  BracesIcon,
   BrainIcon,
   ChartColumnIcon,
   CodeXmlIcon,
@@ -22,15 +23,17 @@ import {
   MicIcon,
   MonitorSmartphoneIcon,
   PaletteIcon,
+  PanelLeftIcon,
   PencilIcon,
   ServerIcon,
   ShieldCheckIcon,
   ShieldOffIcon,
   SlidersHorizontalIcon,
   SmartphoneIcon,
-  SquareTerminalIcon
+  SquareTerminalIcon,
+  WorkflowIcon
 } from 'lucide-react'
-import type { SettingsField, SettingsSectionDef } from './types'
+import type { SettingsField, SettingsRowDef, SettingsSectionDef } from './types'
 
 export const ACCESS_OPTIONS = [
   { id: 'supervised', label: msg`Supervised`, description: msg`Ask before commands and file changes.`, icon: LockIcon },
@@ -119,6 +122,37 @@ export const THREAD_TIME_OPTIONS = [
   { id: 'clock', label: msg`System clock` }
 ] as const
 
+export const ROW_SPACING_OPTIONS = [
+  { id: 'compact', label: msg`Compact` },
+  { id: 'normal', label: msg`Normal` },
+  { id: 'roomy', label: msg`Roomy` }
+] as const
+
+export const PROJECT_ORDER_OPTIONS = [
+  { id: 'added', label: msg`As added` },
+  { id: 'hand', label: msg`By hand`, hint: msg`Drag a project’s name, or use its menu` },
+  { id: 'recent', label: msg`Recently used` },
+  { id: 'name', label: msg`Name` }
+] as const
+
+export const THREAD_ORDER_OPTIONS = [
+  { id: 'activity', label: msg`Last activity` },
+  { id: 'created', label: msg`Created` },
+  { id: 'needsYou', label: msg`Needs you first`, hint: msg`Then working threads, then the rest` }
+] as const
+
+export const THREAD_GROUPING_OPTIONS = [
+  { id: 'shared', label: msg`When shared` },
+  { id: 'always', label: msg`Always` },
+  { id: 'never', label: msg`Never` }
+] as const
+
+export const WORKTREE_SETTLED_OPTIONS = [
+  { id: 'keep', label: msg`Keep it` },
+  { id: 'ask', label: msg`Ask me` },
+  { id: 'remove', label: msg`Remove it after some days` }
+] as const
+
 export const TIME_FORMAT_OPTIONS = [
   { id: 'system', label: msg`System` },
   { id: '12h', label: msg`12-hour` },
@@ -144,15 +178,76 @@ export const IDE_SIDEBAR_SIDE_OPTIONS = [
   { id: 'left', label: msg`Left` }
 ] as const
 
+export const EDITOR_INDENT_OPTIONS = [
+  { id: 'space-2', label: msg`2 spaces` },
+  { id: 'space-4', label: msg`4 spaces` },
+  { id: 'space-8', label: msg`8 spaces` },
+  { id: 'tab-2', label: msg`Tabs, 2 wide` },
+  { id: 'tab-4', label: msg`Tabs, 4 wide` },
+  { id: 'tab-8', label: msg`Tabs, 8 wide` }
+] as const
+
+export const EDITOR_WHITESPACE_OPTIONS = [
+  { id: 'off', label: msg`Off` },
+  { id: 'selection', label: msg`In the selection` },
+  { id: 'all', label: msg`Everywhere` }
+] as const
+
+export const AUTO_SAVE_OPTIONS = [
+  { id: 'off', label: msg`Off` },
+  { id: 'delay', label: msg`After a moment` },
+  { id: 'focus', label: msg`On leaving` }
+] as const
+
+export const UPDATE_IMPORTS_OPTIONS = [
+  { id: 'ask', label: msg`Ask` },
+  { id: 'always', label: msg`Always` },
+  { id: 'never', label: msg`Never` }
+] as const
+
 export const SEND_WITH_OPTIONS = [
   { id: 'enter', label: msg`Enter`, hint: msg`Shift+Enter for a new line` },
   { id: 'modEnter', label: msg`⌘Enter`, hint: msg`Enter for a new line` }
+] as const
+
+export const ENTER_WHILE_WORKING_OPTIONS = [
+  { id: 'queue', label: msg`Queues it` },
+  { id: 'now', label: msg`Sends right away` }
+] as const
+
+export const OPEN_THREAD_OPTIONS = [
+  { id: 'end', label: msg`The end` },
+  { id: 'lastPrompt', label: msg`My last message` },
+  { id: 'left', label: msg`Where I left it`, hint: msg`Remembered until you quit Mood Code` }
+] as const
+
+export const HTML_PAGE_OPTIONS = [
+  { id: 'page', label: msg`Show the page` },
+  { id: 'line', label: msg`Show one line` }
 ] as const
 
 export const TOOL_CALL_OPTIONS = [
   { id: 'all', label: msg`Show all` },
   { id: 'hideSuccessful', label: msg`Hide successful` },
   { id: 'finalOnly', label: msg`Final answers only` }
+] as const
+
+export const MERGE_WITH_OPTIONS = [
+  { id: 'last', label: msg`Last used` },
+  { id: 'squash', label: msg`Squash` },
+  { id: 'merge', label: msg`Merge commit` },
+  { id: 'rebase', label: msg`Rebase` }
+] as const
+
+export const AGENT_CREDITS_OPTIONS = [
+  { id: 'keep', label: msg`Leave as they are` },
+  { id: 'leaveOut', label: msg`Leave out` }
+] as const
+
+export const DIFF_FILES_OPTIONS = [
+  { id: 'open', label: msg`Open` },
+  { id: 'closed', label: msg`Closed` },
+  { id: 'generated', label: msg`Closed if generated`, hint: msg`Or longer than 500 lines` }
 ] as const
 
 export const DIFF_LAYOUT_OPTIONS = [
@@ -217,6 +312,30 @@ export const SCROLLBACK_OPTIONS = [
   { id: '50000', label: msg`50,000 lines` }
 ] as const
 
+export const TERMINAL_CURSOR_OPTIONS = [
+  { id: 'block', label: msg`Block` },
+  { id: 'bar', label: msg`Bar` },
+  { id: 'underline', label: msg`Underline` }
+] as const
+
+export const TERMINAL_LINE_HEIGHT_OPTIONS = [
+  { id: '1', label: msg`Tight` },
+  { id: '1.2', label: msg`Normal` },
+  { id: '1.5', label: msg`Roomy` }
+] as const
+
+export const CONTRAST_OPTIONS = [
+  { id: 'system', label: msg`System` },
+  { id: 'standard', label: msg`Standard` },
+  { id: 'higher', label: msg`Higher` },
+  { id: 'highest', label: msg`Highest` }
+] as const
+
+export const MOTION_OPTIONS = [
+  { id: 'system', label: msg`System` },
+  { id: 'reduced', label: msg`Reduced` }
+] as const
+
 export const TERMINAL_GPU_OPTIONS = [
   { id: 'auto', label: msg`Auto` },
   { id: 'on', label: msg`On` },
@@ -266,10 +385,11 @@ export const AUTO_SETTLE_DAYS = { min: 1, max: 30 } as const
 
 export const WORKTREE_INACTIVE_DAYS = { min: 1, max: 365 } as const
 
+export const WORKTREE_SETTLED_DAYS = { min: 0, max: 365 } as const
+
 export const SUB_THREADS_MAX = { min: 1, max: 20 } as const
 
-// Orca allows 4 levels of nested workers; deeper fan-out spends usage faster than anyone can follow.
-export const SUB_THREAD_DEPTH = { min: 1, max: 4 } as const
+export const SUB_THREAD_DEPTH = { min: 1, max: 8 } as const
 
 // Ids match the `[data-theme]` blocks that scripts/themes/generate.ts writes to src/styles/themes.css, and THEMES in
 // src-tauri/src/app/window.rs. The first is the default.
@@ -382,6 +502,12 @@ export const SETTINGS_SECTIONS = [
         group: msg`New threads`
       },
       {
+        field: 'htmlPages',
+        title: msg`HTML pages`,
+        description: msg`A page an agent makes shows in the thread itself, or as one line you can open.`,
+        group: msg`In a thread`
+      },
+      {
         field: 'snoozePresets',
         title: msg`Snooze options`,
         description: msg`Choices in every snooze menu, listed soonest first. Weekdays mean the next one after today.`,
@@ -428,11 +554,36 @@ export const SETTINGS_SECTIONS = [
         dependsOn: 'autoSettle'
       },
       {
+        field: 'autoSettleKeepOpenPr',
+        title: msg`Keep threads with an open pull request`,
+        description: msg`Inactivity does not settle a thread that waits for a review or a merge.`,
+        group: msg`Settling`,
+        dependsOn: 'autoSettle',
+        keywords: msg`github pr`
+      },
+      {
+        field: 'settleMerged',
+        title: msg`Settle threads whose pull request was merged`,
+        description: msg`Once every open pull request of the thread is merged. The thread you are looking at waits until you leave it, and pinned threads stay.`,
+        group: msg`Settling`,
+        keywords: msg`github pr merge done`
+      },
+      {
         field: 'settleScheduleRuns',
         title: msg`Settle automation runs automatically when they finish`,
         description: msg`A finished automation run is marked settled. Runs live only in their automation’s History either way.`,
         group: msg`Settling`
-      },
+      }
+    ],
+    keywords: msg`threads sidebar group worktree branch new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive automation schedule`
+  },
+  {
+    id: 'orchestration',
+    label: msg`Orchestration`,
+    description: msg`How an agent starts and leads sub-threads, and what they may do on their own.`,
+    group: msg`Agents`,
+    icon: WorkflowIcon,
+    rows: [
       {
         field: 'subThreadsMax',
         title: msg`Sub-threads running at once`,
@@ -441,8 +592,8 @@ export const SETTINGS_SECTIONS = [
       },
       {
         field: 'subThreadDepth',
-        title: msg`Sub-thread depth`,
-        description: msg`How deep sub-threads nest. At 2, a sub-thread can start its own sub-threads, and theirs cannot start more.`,
+        title: msg`Worker nesting limit`,
+        description: msg`How deep sub-threads nest. At 1, only the thread you started can start others.`,
         group: msg`Sub-threads`
       },
       {
@@ -450,9 +601,22 @@ export const SETTINGS_SECTIONS = [
         title: msg`Allow other providers for sub-threads`,
         description: msg`A sub-thread may run on another provider whenever the agent asks. Off, only when your latest prompt names that provider.`,
         group: msg`Sub-threads`
+      },
+      {
+        field: 'subThreadsAutoClose',
+        title: msg`Close finished sub-threads`,
+        description: msg`Two minutes after its result reached the parent, a sub-thread settles and its agent process ends. Its worktree stays, and a new prompt brings it back.`,
+        group: msg`Sub-threads`
+      },
+      {
+        field: 'coordinatorsApprove',
+        title: msg`Let coordinators approve permissions`,
+        description: msg`When a sub-thread asks for permission, its parent thread’s agent may allow it once or deny it, up to the parent’s own access level. You can still answer first. Protected files, elevated commands, anything but a plain command or file change, and work that someone else asked a bot for always wait for you.`,
+        group: msg`Permissions`
       }
     ],
-    keywords: msg`threads new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive automation schedule sub-thread subthread orchestration parallel workers depth nested cap`
+    component: 'orchestration',
+    keywords: msg`orchestration coordinator parent sub-thread subthread parallel workers depth nesting nested cap limit close finished settle approve permissions phases tools mcp check hand off prompts`
   },
   {
     // Keeps the `accounts` id that the usage popover opens; the Providers section replaces its body.
@@ -544,7 +708,7 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'worktreeDeleteWithThread',
         title: msg`Delete a worktree when its thread is deleted`,
-        description: msg`Not while another thread uses it. A worktree with uncommitted changes is never deleted, and its branch is always kept.`,
+        description: msg`Not while another thread uses it. A worktree with uncommitted changes or ignored files that would be lost is never deleted, and its branch is always kept.`,
         group: msg`Cleanup`
       },
       {
@@ -565,9 +729,23 @@ export const SETTINGS_SECTIONS = [
         description: msg`Any new prompt counts as activity. A running thread keeps its worktree.`,
         group: msg`Cleanup`,
         dependsOn: 'worktreeDeleteInactive'
+      },
+      {
+        field: 'worktreeWhenSettled',
+        title: msg`When every thread in a worktree is settled`,
+        description: msg`Removing keeps the branch. A worktree with uncommitted changes, commits that are not pushed, ignored files that would be lost, unsaved text, a busy terminal, a running thread or a pin always stays.`,
+        group: msg`Cleanup`
+      },
+      {
+        field: 'worktreeSettledDays',
+        title: msg`Days after settling`,
+        description: msg`Counted from the last thread settled in the worktree; restoring a thread stops the count. 0 removes it at once. Checked at launch and every hour. A thread you continue later gets its worktree again.`,
+        group: msg`Cleanup`,
+        dependsOn: (settings) => settings.worktreeWhenSettled === 'remove'
       }
     ],
-    keywords: msg`worktree worktrees git branch prefix mood location folder remote fetch origin cleanup delete merged inactive stale`
+    component: 'worktrees',
+    keywords: msg`worktree worktrees git branch prefix mood location folder remote fetch origin cleanup delete remove merged settled inactive stale`
   },
   {
     id: 'sourceControl',
@@ -631,6 +809,20 @@ export const SETTINGS_SECTIONS = [
         group: msg`Pull requests`
       },
       {
+        field: 'mergeWith',
+        title: msg`Merge pull requests with`,
+        description: msg`What the merge dialog starts on. When the repository does not allow it, the dialog starts on one it allows.`,
+        group: msg`Pull requests`,
+        keywords: msg`squash rebase merge commit method`
+      },
+      {
+        field: 'agentCredits',
+        title: msg`Agent credits`,
+        description: msg`Leave out removes lines such as “Co-Authored-By: Claude” from the commits and pull requests you make here, and tells Claude Code to add none from its next start. Other agents have no setting for it. Lines for people stay, and no older commit changes.`,
+        group: msg`Credits`,
+        keywords: msg`co-authored-by coauthor attribution trailer generated with claude codex copilot cursor`
+      },
+      {
         field: 'keepMainUpToDate',
         title: msg`Keep local main up to date`,
         description: msg`When Mood Code fetches, such as for a worktree that starts from the remote, the local default branch moves up to the remote’s. Skipped when it has commits of its own, or is checked out with uncommitted changes.`,
@@ -653,34 +845,180 @@ export const SETTINGS_SECTIONS = [
   {
     id: 'editor',
     label: msg`Editor`,
-    description: msg`Text, wrapping, formatting and language servers in the code editor.`,
+    description: msg`Text, wrapping, indentation, saving and language servers in the code editor.`,
     group: msg`Editing`,
     icon: CodeXmlIcon,
     rows: [
-      { field: 'editorFontSize', title: msg`Font size`, description: msg`Text size in the code editor, in pixels.` },
+      {
+        field: 'editorFontSize',
+        title: msg`Font size`,
+        description: msg`Text size in the code editor, in pixels.`,
+        group: msg`Reading`
+      },
       {
         field: 'editorWordWrap',
         title: msg`Word wrap`,
-        description: msg`Wrap long lines at the panel edge instead of scrolling sideways.`
+        description: msg`Wrap long lines at the panel edge instead of scrolling sideways.`,
+        group: msg`Reading`
+      },
+      {
+        field: 'editorBreadcrumbs',
+        title: msg`Breadcrumbs`,
+        description: msg`The folders, the file and the function the cursor is in, above the code. Each opens a menu.`,
+        group: msg`Reading`
+      },
+      {
+        field: 'editorStickyScroll',
+        title: msg`Sticky scroll`,
+        description: msg`The first lines of the class and function you are in stay at the top while you scroll, at most five.`,
+        group: msg`Reading`
+      },
+      {
+        field: 'editorIndentGuides',
+        title: msg`Indent guides`,
+        description: msg`Thin lines down each level of indentation. The one around the cursor is stronger.`,
+        group: msg`Reading`
+      },
+      {
+        field: 'editorBracketColors',
+        title: msg`Colored brackets`,
+        description: msg`Give each pair of brackets the color of its depth, so the two that belong together match.`,
+        group: msg`Reading`
+      },
+      {
+        field: 'editorWhitespace',
+        title: msg`Show spaces and tabs`,
+        description: msg`Spaces as dots and tabs as arrows.`,
+        group: msg`Reading`
+      },
+      {
+        field: 'editorRulers',
+        title: msg`Rulers`,
+        description: msg`Lines after these columns, such as 80, 120. Leave empty for none. A line length in an .editorconfig comes first.`,
+        group: msg`Reading`
+      },
+      {
+        field: 'editorIndent',
+        title: msg`Indentation`,
+        description: msg`For new files, and for files that do not show their own. An .editorconfig comes first.`,
+        group: msg`Typing`
+      },
+      {
+        field: 'editorLinkedTags',
+        title: msg`Keep both tags the same`,
+        description: msg`When you change the name of an opening tag in HTML, JSX or XML, its closing tag changes with it, and the other way round.`,
+        group: msg`Typing`
+      },
+      {
+        field: 'editorEmmet',
+        title: msg`Emmet`,
+        description: msg`In HTML, CSS and JSX, Tab turns a short form such as ul>li*3 or m10 into the full code. It is also in the list of completions.`,
+        group: msg`Typing`
+      },
+      {
+        field: 'autoSave',
+        title: msg`Auto save`,
+        description: msg`Save changed files by themselves. Nothing is formatted while you type, only once you leave the file.`,
+        group: msg`Saving`
       },
       {
         field: 'formatOnSave',
         title: msg`Format on save`,
-        description: msg`Format a file each time you save it. Each language plugin on the Plugins page picks its formatter.`
+        description: msg`Format a file each time you save it. Each language plugin on the Plugins page picks its formatter.`,
+        group: msg`Saving`
       },
       {
-        field: 'languageFeatures',
-        title: msg`Language features`,
-        description: msg`Types and docs on hover, errors and warnings in the code and Go to Definition, from the language server and linter of each installed language plugin.`
+        field: 'organizeImportsOnSave',
+        title: msg`Organize imports on save`,
+        description: msg`Sort the imports each time you save, when the language server can. Organize imports (⌥⇧O) removes unused ones too. A save never waits longer than three seconds for it.`,
+        group: msg`Saving`
+      },
+      {
+        field: 'trimTrailingSpaces',
+        title: msg`Remove trailing spaces on save`,
+        description: msg`Take spaces and tabs off the end of each line when you save. Markdown files keep them, and an .editorconfig comes first.`,
+        group: msg`Saving`
+      },
+      {
+        field: 'finalNewline',
+        title: msg`End files with a new line`,
+        description: msg`Add a line break to the end of a file when you save. An .editorconfig comes first.`,
+        group: msg`Saving`
+      },
+      {
+        field: 'editorPreviewTabs',
+        title: msg`Preview tabs`,
+        description: msg`A file you open with one click shows in a tab the next one takes over. It stays when you edit it, or double-click the file or its tab.`,
+        group: msg`Tabs and windows`
       },
       {
         field: 'ideSidebarSide',
         title: msg`IDE window sidebar`,
-        description: msg`The side of the editor the sidebar (Files, Git, Search and Scripts) is on when an IDE window opens. Move IDE sidebar to the other side switches it in an open window.`
+        description: msg`The side of the editor the sidebar with Files, Search and the other tabs is on when an IDE window opens. Move IDE sidebar to the other side switches it in an open window.`,
+        group: msg`Tabs and windows`
+      },
+      {
+        field: 'askBeforeClosing',
+        title: msg`Ask before closing an IDE window`,
+        description: msg`Ask what to do with unsaved files when you close an IDE window. Off, they are kept and come back with the window.`,
+        group: msg`Tabs and windows`
+      },
+      {
+        field: 'editorChangeMarks',
+        title: msg`Change marks`,
+        description: msg`Bars beside the lines that differ from the last commit. A click shows the lines from before, to put them back or stage the change.`,
+        keywords: msg`git gutter diff hunk stage revert`,
+        group: msg`Git`
+      },
+      {
+        field: 'editorBlame',
+        title: msg`Commit of the current line`,
+        description: msg`Who last changed the line the cursor is on, and when, at the end of the line. Point at it to see the commit.`,
+        keywords: msg`git blame author annotate`,
+        group: msg`Git`
+      },
+      {
+        field: 'languageFeatures',
+        title: msg`Language features`,
+        description: msg`Types and docs on hover, errors and warnings in the code and Go to Definition, from the language server and linter of each installed language plugin.`,
+        group: msg`Language servers`
+      },
+      {
+        field: 'editorInlayHints',
+        title: msg`Inlay hints`,
+        description: msg`Types and parameter names from the language server, shown between the code.`,
+        keywords: msg`types parameter names annotations`,
+        group: msg`Language servers`,
+        dependsOn: 'languageFeatures'
+      },
+      {
+        field: 'editorSemanticColors',
+        title: msg`Colors from the language server`,
+        description: msg`Color names by what they are, such as a function kept in a variable, where the language server says so.`,
+        keywords: msg`semantic highlighting tokens syntax colours`,
+        group: msg`Language servers`,
+        dependsOn: 'languageFeatures'
+      },
+      {
+        field: 'updateImportsOnMove',
+        title: msg`Update imports when a file moves`,
+        description: msg`When you rename or move a file in Files, change the imports that name it. Undo brings back both.`,
+        keywords: msg`rename move file path import refactor`,
+        group: msg`Language servers`
       }
     ],
     component: 'editor',
-    keywords: msg`font size wrap language server lsp typescript javascript hover errors diagnostics definition tsserver node ide sidebar left right side`
+    keywords: msg`font size wrap breadcrumbs sticky scroll outline preview tabs indent tabs spaces editorconfig trailing whitespace final newline auto save autosave format language server lsp typescript javascript hover errors diagnostics definition tsserver node ide sidebar left right side indent guides bracket pair colors colours whitespace rulers column emmet closing tag linked html jsx`
+  },
+  {
+    id: 'snippets',
+    label: msg`Snippets`,
+    description: msg`Text you type often, put in from the list of completions. They work as in VS Code.`,
+    group: msg`Editing`,
+    icon: BracesIcon,
+    rows: [],
+    component: 'snippets',
+    keywords: msg`snippet snippets template prefix placeholder tab stop completion vs code import export code-snippets`
   },
   {
     id: 'diffs',
@@ -693,6 +1031,12 @@ export const SETTINGS_SECTIONS = [
         field: 'diffLayout',
         title: msg`Diff layout`,
         description: msg`Show diffs side by side or inline. The toggle in the diff toolbar changes it per tab.`
+      },
+      {
+        field: 'diffFilesStart',
+        title: msg`Files start`,
+        description: msg`In a pull request and in a turn’s changes. Generated files are lock files, minified files and what .gitattributes marks linguist-generated. A file you open in a tab of its own always shows.`,
+        keywords: msg`collapsed closed folded generated lock files minified large`
       },
       {
         field: 'diffHideWhitespace',
@@ -739,6 +1083,24 @@ export const SETTINGS_SECTIONS = [
         field: 'terminalSuggestions',
         title: msg`Command suggestions`,
         description: msg`While you type, show the last matching command you ran in this project in grey. → accepts it.`
+      },
+      {
+        field: 'terminalCursor',
+        title: msg`Cursor shape`,
+        description: msg`Programs such as Vim can still change it while they run.`,
+        group: msg`Cursor and lines`
+      },
+      {
+        field: 'terminalCursorBlink',
+        title: msg`Blinking cursor`,
+        description: msg`The cursor blinks in the terminal you type in.`,
+        group: msg`Cursor and lines`
+      },
+      {
+        field: 'terminalLineHeight',
+        title: msg`Line height`,
+        description: msg`The room between lines.`,
+        group: msg`Cursor and lines`
       },
       {
         field: 'terminalCopyOnSelect',
@@ -803,7 +1165,7 @@ export const SETTINGS_SECTIONS = [
       }
     ],
     component: 'terminal',
-    keywords: msg`history suggestions autosuggest clear commands zsh bash copy paste select right click clipboard osc 52 tmux option alt meta scroll speed scrollback gpu webgl renderer bold bright`
+    keywords: msg`history suggestions autosuggest clear commands zsh bash copy paste select right click clipboard osc 52 tmux option alt meta scroll speed scrollback gpu webgl renderer bold bright cursor blink block bar underline line height spacing font`
   },
   {
     id: 'simulators',
@@ -834,7 +1196,7 @@ export const SETTINGS_SECTIONS = [
   {
     id: 'general',
     label: msg`General`,
-    description: msg`Confirmations, quitting, sleep and how the rail shows times.`,
+    description: msg`Confirmations, quitting and sleep.`,
     group: msg`App`,
     icon: SlidersHorizontalIcon,
     rows: [
@@ -862,14 +1224,10 @@ export const SETTINGS_SECTIONS = [
         field: 'keepAwake',
         title: msg`Keep this Mac awake while agents are working`,
         description: msg`The Mac does not go to sleep while a thread or automation is running. The display may still sleep. A dot on the ⋯ button at the bottom of the activity bar shows when it is held.`
-      },
-      {
-        field: 'threadTimes',
-        title: msg`Thread times`,
-        description: msg`How the thread list shows when a thread was last active.`
       }
     ],
-    keywords: msg`confirm quit sleep awake caffeinate coffee time clock trash delete`
+    component: 'general',
+    keywords: msg`confirm quit sleep awake caffeinate coffee trash delete export import file backup copy settings sync json`
   },
   {
     id: 'appearance',
@@ -905,8 +1263,36 @@ export const SETTINGS_SECTIONS = [
       {
         field: 'codeFontFamily',
         title: msg`Code font`,
-        description: msg`The editor, diffs, code in chat and the terminal.`,
+        description: msg`The editor, diffs and code in chat.`,
         group: msg`Text and layout`
+      },
+      {
+        field: 'terminalFontFamily',
+        title: msg`Terminal font`,
+        description: msg`Same as the code font until you pick another.`,
+        group: msg`Text and layout`,
+        keywords: msg`terminal typeface`
+      },
+      {
+        field: 'contrast',
+        title: msg`Contrast`,
+        description: msg`How strongly borders and quiet text stand out, in every theme. System follows Increase contrast in your Mac’s settings.`,
+        group: msg`Text and layout`,
+        keywords: msg`accessibility borders grey readable`
+      },
+      {
+        field: 'motion',
+        title: msg`Motion`,
+        description: msg`Reduced stops animations and smooth scrolling. System follows Reduce motion in your Mac’s settings.`,
+        group: msg`Text and layout`,
+        keywords: msg`accessibility animation`
+      },
+      {
+        field: 'chatCodeWrap',
+        title: msg`Wrap long lines in chat code`,
+        description: msg`Code in a reply breaks at the edge instead of scrolling sideways.`,
+        group: msg`Text and layout`,
+        keywords: msg`chat`
       },
       {
         field: 'chatWidth',
@@ -931,6 +1317,76 @@ export const SETTINGS_SECTIONS = [
     keywords: msg`theme colours colors dark light darker github high contrast modern monokai ocean grove iris ember t3 create add import custom open vsx vs code font typeface typography monospace size width language english german deutsch time format clock 12-hour 24-hour am pm`
   },
   {
+    id: 'sidebar',
+    label: msg`Sidebar`,
+    description: msg`What thread rows show, how the list is grouped and which pages are in it.`,
+    group: msg`App`,
+    icon: PanelLeftIcon,
+    rows: [
+      {
+        field: 'rowLayout',
+        title: msg`Thread rows`,
+        description: msg`What each row shows, on up to three lines, with a live preview.`,
+        group: msg`Rows`
+      },
+      {
+        field: 'rowSpacing',
+        title: msg`Row spacing`,
+        description: msg`The room above and below each thread.`,
+        group: msg`Rows`
+      },
+      {
+        field: 'threadTimes',
+        title: msg`Thread times`,
+        description: msg`How the thread list shows when a thread was last active.`,
+        group: msg`Rows`,
+        keywords: msg`general time clock`
+      },
+      {
+        field: 'projectOrder',
+        title: msg`Project order`,
+        description: msg`Pinned projects always come first.`,
+        group: msg`Threads and projects`,
+        keywords: msg`sort manual`
+      },
+      {
+        field: 'threadOrder',
+        title: msg`Thread order`,
+        description: msg`The order inside a project. Pinned threads always come first.`,
+        group: msg`Threads and projects`,
+        keywords: msg`sort`
+      },
+      {
+        field: 'threadGrouping',
+        title: msg`Group threads by worktree`,
+        description: msg`Threads in the same checkout sit under one branch row in the sidebar.`,
+        group: msg`Threads and projects`,
+        keywords: msg`branch`
+      },
+      {
+        field: 'hoverCard',
+        title: msg`Show a card when hovering a thread`,
+        description: msg`A small card beside the row with the thread’s details.`,
+        group: msg`Hover card`
+      },
+      {
+        field: 'hoverCardLines',
+        title: msg`Lines on the card`,
+        description: msg`Which details the card shows, and in which order.`,
+        group: msg`Hover card`,
+        dependsOn: 'hoverCard'
+      },
+      {
+        field: 'sidebarItems',
+        title: msg`Pages`,
+        description: msg`Which pages sit at the top of the sidebar, and which are under More.`,
+        group: msg`Pages`,
+        keywords: msg`customize sidebar pin unpin more order`
+      }
+    ],
+    keywords: msg`sidebar rail threads list rows layout`
+  },
+  {
     id: 'chat',
     label: msg`Chat`,
     description: msg`Sending, tool calls and the prompt cache in a thread.`,
@@ -938,6 +1394,18 @@ export const SETTINGS_SECTIONS = [
     icon: MessageSquareTextIcon,
     rows: [
       { field: 'sendWith', title: msg`Send with`, description: msg`The key that sends a message from the composer.` },
+      {
+        field: 'enterWhileWorking',
+        title: msg`While the agent works, Enter`,
+        description: msg`⌥Enter does the other. Sending right away stops the turn that is running. A thread on another computer always queues.`,
+        keywords: msg`queue interrupt steer follow-up`
+      },
+      {
+        field: 'openThreadAt',
+        title: msg`Open a thread at`,
+        description: msg`Where the messages stand when you open it.`,
+        keywords: msg`scroll position bottom`
+      },
       {
         field: 'toolCalls',
         title: msg`Tool calls`,
@@ -1116,7 +1584,36 @@ export const SETTINGS_SECTIONS = [
   }
 ] as const satisfies ReadonlyArray<SettingsSectionDef>
 
-// Mirrors MODEL_SIZE in src-tauri/src/voice.rs; the backend only reports a size once the file is on disk.
+// Settings changed on another page, so no section lists them; the Changed view still does.
+export const OTHER_ROWS: ReadonlyArray<SettingsRowDef> = [
+  {
+    field: 'hiddenTabs',
+    title: msg`Hidden panel tabs`,
+    description: msg`Tabs you took off the right sidebar’s strip.`
+  },
+  {
+    field: 'scmProviders',
+    title: msg`Source control providers`,
+    description: msg`The hosts switched on in Source control.`
+  },
+  {
+    field: 'voiceModel',
+    title: msg`Speech model`,
+    description: msg`The model dictation uses, picked in Voice.`
+  },
+  {
+    field: 'useProjectFormatter',
+    title: msg`Use the project’s formatter`,
+    description: msg`Whether a formatter the project installed goes first.`
+  },
+  {
+    field: 'disabledFormatters',
+    title: msg`Formatters switched off`,
+    description: msg`Formatters you turned off on the Plugins page.`
+  }
+]
+
+// The ids mirror MODELS in src-tauri/src/voice/models.rs.
 export const VOICE_MODELS = [
   {
     id: 'whisper-base',

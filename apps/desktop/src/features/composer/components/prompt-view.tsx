@@ -2,7 +2,8 @@ import { Compartment, EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { Trans } from '@lingui/react/macro'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { colorScheme } from '@/features/editor/utils'
+import { colorScheme } from '@/features/editor/extensions'
+import { useRevealable } from '@/features/threads/reveal'
 import type { PromptImage } from '@/features/workspace/types'
 import { cn } from '@/lib/utils'
 import { imagesToTokens } from '../prompt-text'
@@ -16,16 +17,17 @@ type PromptViewProps = {
   text: string
   images: ReadonlyArray<PromptImage>
   names: ReadonlySet<string>
+  revealAt?: number | null
 }
 
-export const PromptView = ({ text, images, names }: PromptViewProps) => {
+export const PromptView = ({ text, images, names, revealAt = null }: PromptViewProps) => {
   const hostRef = useRef<HTMLDivElement>(null)
   const viewRef = useRef<EditorView | null>(null)
   const namesCompartment = useRef(new Compartment())
   const namesRef = useRef(names)
   const [viewerIndex, setViewerIndex] = useState<number | null>(null)
   const [isLong, setIsLong] = useState(false)
-  const [isExpanded, setIsExpanded] = useState(false)
+  const [isExpanded, setIsExpanded] = useRevealable(false, true, revealAt)
 
   const chips = useMemo(
     () =>

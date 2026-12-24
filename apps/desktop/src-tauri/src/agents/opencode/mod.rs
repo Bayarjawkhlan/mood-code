@@ -115,6 +115,7 @@ impl Provider for Kind {
             move_session: false,
             usage: false,
             allow_for_session: true,
+            limits_reads: false,
         }
     }
 
@@ -475,6 +476,7 @@ impl OpenCodeServer {
         &self,
         directory: &str,
         options: &SessionOptions,
+        hides_memory: bool,
     ) -> AppResult<String> {
         let session = self
             .call(
@@ -482,7 +484,7 @@ impl OpenCodeServer {
                 "/session",
                 directory,
                 Some(
-                    json!({ "permission": permission_rules(options.access, &options.extra_dirs) }),
+                    json!({ "permission": permission_rules(options.access, &options.extra_dirs, hides_memory) }),
                 ),
             )
             .await?;
@@ -510,12 +512,13 @@ impl OpenCodeServer {
         session_id: &str,
         directory: &str,
         options: &SessionOptions,
+        hides_memory: bool,
     ) -> AppResult<()> {
         self.call(
             Method::PATCH,
             &format!("/session/{session_id}"),
             directory,
-            Some(json!({ "permission": permission_rules(options.access, &options.extra_dirs) })),
+            Some(json!({ "permission": permission_rules(options.access, &options.extra_dirs, hides_memory) })),
         )
         .await
         .map(|_| ())
@@ -1010,6 +1013,7 @@ fn ask(
         rule_tool,
         mut rule_input,
         remember,
+        asked,
     } = permission;
     if let Some(paths) = rule_input["paths"].as_array_mut() {
         for path in paths.iter_mut() {
@@ -1030,9 +1034,12 @@ fn ask(
         return;
     }
     let line = |reply: &str| reply_line(&ask.request_id, reply, directory, session_id);
-    ledger.lock().approvals.insert(
+    let mut state = ledger.lock();
+    let facts = approval::opencode_facts(&ask, &asked, directory, &state.roots);
+    let asks = state.ask(
         ask.request_id.clone(),
         PendingApproval {
+            facts,
             replies: Replies {
                 once: line("once"),
                 session: line("once"),
@@ -1043,7 +1050,10 @@ fn ask(
             stdin: replies.clone(),
         },
     );
-    sink.emit(ask.event());
+    drop(state);
+    if asks {
+        sink.emit(ask.event());
+    }
 }
 
 pub fn listening_url(line: &str) -> Option<String> {
@@ -1067,7 +1077,7 @@ fn encode_query(value: &str) -> String {
 
 // Later rules win in OpenCode, so the session's rules override the agent's defaults. `auto` keeps OpenCode's own
 // defaults for commands.
-pub fn permission_rules(access: Access, extra_dirs: &[String]) -> Value {
+pub fn permission_rules(access: Access, extra_dirs: &[String], hides_memory: bool) -> Value {
     let rule = |permission: &str, pattern: &str, action: &str| json!({ "permission": permission, "pattern": pattern, "action": action });
     let mut rules = match access {
         Access::Supervised => vec![rule("edit", "*", "ask"), rule("bash", "*", "ask")],
@@ -1092,6 +1102,14 @@ pub fn permission_rules(access: Access, extra_dirs: &[String]) -> Value {
             "allow",
         )
     }));
+    // Its one tool server cannot tell which session calls, so a session that may not read the notes loses the tools.
+    if hides_memory {
+        let server = crate::memory::mcp::SERVER_NAME;
+        rules.extend(
+            ["memory_*", "project_soul_*"]
+                .map(|tools| rule(&format!("{server}_{tools}"), "*", "deny")),
+        );
+    }
     Value::Array(rules)
 }
 
@@ -1372,7 +1390,7 @@ mod tests {
 
     #[test]
     fn rules_follow_the_access_level() {
-        let supervised = permission_rules(Access::Supervised, &[]);
+        let supervised = permission_rules(Access::Supervised, &[], false);
         assert_eq!(
             supervised[0],
             json!({ "permission": "edit", "pattern": "*", "action": "ask" })
@@ -1387,17 +1405,26 @@ mod tests {
             json!({ "permission": "mood-code_simulator_list", "pattern": "*", "action": "allow" })
         );
         assert_eq!(
-            permission_rules(Access::AutoEdits, &[])[0]["action"],
+            permission_rules(Access::AutoEdits, &[], false)[0]["action"],
             "allow"
         );
         assert_eq!(
-            permission_rules(Access::Auto, &[])
+            permission_rules(Access::Auto, &[], false)
                 .as_array()
                 .unwrap()
                 .len(),
             1
         );
-        let full = permission_rules(Access::Full, &["/x/docs/".into()]);
+        let full = permission_rules(Access::Full, &["/x/docs/".into()], false);
+        let shared = permission_rules(Access::Full, &[], true);
+        assert_eq!(
+            shared[1],
+            json!({ "permission": "mood-code_memory_*", "pattern": "*", "action": "deny" })
+        );
+        assert_eq!(
+            shared[2],
+            json!({ "permission": "mood-code_project_soul_*", "pattern": "*", "action": "deny" })
+        );
         assert_eq!(full[0]["permission"], "*");
         assert_eq!(
             full[1],

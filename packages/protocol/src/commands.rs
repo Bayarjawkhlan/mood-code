@@ -39,6 +39,19 @@ pub enum Disposition {
     Queued,
 }
 
+// What a save expects to find on disk; anything else answers `changed` and writes nothing.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum FileExpected {
+    Missing,
+    Version { version: String },
+}
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "ts", derive(ts_rs::TS), ts(export))]
 #[serde(rename_all = "camelCase")]
@@ -332,6 +345,13 @@ pub enum Command {
         project_id: String,
         path: String,
         text: String,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        expected: Option<FileExpected>,
+        // `text` has \n endings, and every line that did not change keeps the ending it has on disk.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        keep_line_endings: Option<bool>,
     },
     // A shell in the home folder, outside any project.
     DesktopTerminalOpen {
@@ -352,6 +372,11 @@ pub enum Command {
     FileTrash {
         project_id: String,
         paths: Vec<String>,
+    },
+    // Find and replace in the project: `call` is JSON between two desktops, with paths relative to the project.
+    ProjectSearch {
+        project_id: String,
+        call: String,
     },
     FileTransfer {
         project_id: String,
@@ -560,6 +585,10 @@ pub enum CommandResult {
         binary: bool,
         size: u64,
         truncated: bool,
+        // Only for a whole text file; an older desktop leaves it out.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        version: Option<String>,
     },
     ListEnvironments {
         environments: Vec<EnvironmentChoice>,
@@ -591,6 +620,13 @@ pub enum CommandResult {
     FileWrite {
         path: String,
         size: u64,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        version: Option<String>,
+        // The file is not what `expected` says, so nothing was written.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        #[cfg_attr(feature = "ts", ts(optional))]
+        changed: Option<bool>,
     },
     DesktopTerminalOpen {
         terminal_id: String,
@@ -602,6 +638,9 @@ pub enum CommandResult {
         path: String,
     },
     FileTrash,
+    ProjectSearch {
+        reply: String,
+    },
     FileTransfer {
         moves: Vec<FileMove>,
     },
@@ -663,6 +702,7 @@ impl Command {
             | Self::FileCreate { .. }
             | Self::FileRename { .. }
             | Self::FileTrash { .. }
+            | Self::ProjectSearch { .. }
             | Self::FileTransfer { .. }
             | Self::FileWatch { .. }
             | Self::FileUnwatch { .. }

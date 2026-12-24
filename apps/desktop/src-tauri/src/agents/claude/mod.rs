@@ -15,7 +15,7 @@ use tokio::io::{AsyncWriteExt, BufReader};
 use tokio::sync::{mpsc, oneshot};
 
 pub use kind::Kind;
-pub use protocol::{Start, catalog};
+pub use protocol::{Guard, Start, catalog};
 
 use self::parse::StreamParser;
 use self::protocol::Incoming;
@@ -64,6 +64,7 @@ pub struct Launch<'a> {
     pub options: &'a SessionOptions,
     // Flags from outside the provider, such as the memory server's `--mcp-config`.
     pub extra_args: &'a [String],
+    pub guard: Guard,
 }
 
 impl ClaudeProcess {
@@ -74,7 +75,11 @@ impl ClaudeProcess {
     ) -> AppResult<Spawned> {
         let mut command = launch.runtime.command();
         command
-            .args(protocol::launch_args(launch.start, launch.options))
+            .args(protocol::launch_args(
+                launch.start,
+                launch.options,
+                &launch.guard,
+            ))
             .args(launch.extra_args)
             .current_dir(launch.cwd)
             .stdin(Stdio::piped())
@@ -425,9 +430,11 @@ fn ask_permission(
             return;
         }
         let allow = protocol::permission_reply(request_id, true, &input);
-        state.approvals.insert(
+        let facts = approval::claude_facts(&tool, &input, &state.roots);
+        let asks = state.ask(
             request_id.to_string(),
             PendingApproval {
+                facts,
                 replies: Replies {
                     once: allow.clone(),
                     session: allow,
@@ -438,6 +445,9 @@ fn ask_permission(
                 stdin: stdin.clone(),
             },
         );
+        if !asks {
+            return;
+        }
         Ask {
             request_id: request_id.to_string(),
             kind: approval::claude_kind(&tool),

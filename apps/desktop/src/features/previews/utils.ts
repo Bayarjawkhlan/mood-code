@@ -5,13 +5,24 @@ import { toast } from 'sonner'
 import { baseName } from '@/features/files/paths'
 import type { PathScope } from '@/features/response-links/types'
 import { openResolvedPath } from '@/features/response-links/utils'
+import { frameTheme } from '@/features/user-plugins/host'
 import { ipc } from '@/lib/ipc'
-import { PREVIEW_SCHEME } from './constants'
+import { PREVIEW_SCHEME, THREAD_PAGE_QUERY } from './constants'
 import { previewUrl } from './detect'
 import type { PreviewKind } from './types'
 
 export const previewSrc = (path: string, version: number) =>
   previewUrl(convertFileSrc('', PREVIEW_SCHEME), path, version)
+
+export type PageTheme = { scheme: 'dark' | 'light'; text: string; back: string }
+
+export const pageTheme = (): PageTheme => {
+  const { kind, css } = frameTheme()
+  return { scheme: kind, text: css['--foreground'] ?? '', back: css['--background'] ?? '' }
+}
+
+export const threadPageSrc = (path: string, version: number, theme: PageTheme) =>
+  `${previewSrc(path, version)}&${THREAD_PAGE_QUERY}&${new URLSearchParams(theme).toString()}`
 
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error))
 

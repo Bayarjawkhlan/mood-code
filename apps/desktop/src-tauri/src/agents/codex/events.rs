@@ -45,6 +45,12 @@ impl ThreadMapper {
             }
             "item/started" => self.item_started(&params["item"], parent_id, &mut mapped),
             "item/completed" => self.item_completed(&params["item"], parent_id, &mut mapped),
+            "thread/tokenUsage/updated" => {
+                let tokens = params.pointer("/tokenUsage/last/totalTokens");
+                if let Some(tokens) = tokens.and_then(Value::as_u64) {
+                    mapped.events.push(SessionEvent::TurnTokens { tokens });
+                }
+            }
             "turn/started" if parent.is_none() => {
                 mapped.turn_started = str_at(params, "/turn/id");
             }

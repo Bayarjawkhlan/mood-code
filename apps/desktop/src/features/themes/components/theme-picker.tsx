@@ -1,3 +1,4 @@
+import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
@@ -35,13 +36,14 @@ import { ThemeEditorDialog } from './theme-editor-dialog'
 
 type ThemePickerProps = { id: string; describedBy: string }
 
-type Card = { id: string; label: string; title: string; user: UserTheme | null }
+type Card = { id: string; label: string; title: string; user: UserTheme | null; pluginName?: string }
 
 export const ThemePicker = ({ id, describedBy }: ThemePickerProps) => {
   const { t } = useLingui()
   const translate = useTranslate()
   const theme = useSettings((state) => state.theme)
   const userThemes = useSettings((state) => state.userThemes)
+  const pluginThemes = useSettings((state) => state.pluginThemes)
   const update = useSettings((state) => state.update)
 
   const [editor, setEditor] = useState<ThemeEditorTarget | null>(null)
@@ -55,14 +57,29 @@ export const ThemePicker = ({ id, describedBy }: ThemePickerProps) => {
       title: item.label,
       user: null
     }))
-  const groups = [
+  const groups: Array<{ key: string; label: MessageDescriptor; cards: Array<Card> }> = [
     { key: 'dark', label: msg`Dark`, cards: builtIn('dark') },
     { key: 'light', label: msg`Light`, cards: builtIn('light') },
     {
       key: 'custom',
       label: msg`Custom`,
       cards: userThemes.map((item) => ({ id: item.id, label: item.label, title: item.label, user: item }))
-    }
+    },
+    ...(pluginThemes.length > 0
+      ? [
+          {
+            key: 'plugins',
+            label: msg`From your plugins`,
+            cards: pluginThemes.map((item) => ({
+              id: item.id,
+              label: item.label,
+              title: item.label,
+              user: null,
+              pluginName: item.origin ?? ''
+            }))
+          }
+        ]
+      : [])
   ]
 
   const deletingLabel = deleting?.label ?? ''
@@ -128,6 +145,11 @@ export const ThemePicker = ({ id, describedBy }: ThemePickerProps) => {
                           <span className='truncate'>{card.label}</span>
                           <CheckIcon aria-hidden className='hidden size-3.5 shrink-0 group-aria-checked:block' />
                         </span>
+                        {card.pluginName === undefined ? null : (
+                          <span className='truncate bg-background px-2 pb-1.5 text-[11.5px] text-muted-foreground'>
+                            {card.pluginName}
+                          </span>
+                        )}
                       </RadioGroupPrimitive.Item>
                       <div className='absolute top-1.5 right-1.5 opacity-0 transition-opacity group-focus-within/card:opacity-100 group-hover/card:opacity-100 has-aria-expanded:opacity-100'>
                         {card.user ? (

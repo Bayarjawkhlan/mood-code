@@ -3,11 +3,12 @@ import { EditorState } from '@codemirror/state'
 import { EditorView } from '@codemirror/view'
 import { useEffect, useRef } from 'react'
 import { useSettings } from '@/features/settings/store'
-import { languageCompartment, loadLanguage, readOnlyExtensions } from '../utils'
+import { cn } from '@/lib/utils'
+import { languageCompartment, loadLanguage, readOnlyExtensions } from '../extensions'
 
-type InlineDiffProps = { path: string; original: string; modified: string }
+type InlineDiffProps = { path: string; original: string; modified: string; className?: string }
 
-export const InlineDiff = ({ path, original, modified }: InlineDiffProps) => {
+export const InlineDiff = ({ path, original, modified, className }: InlineDiffProps) => {
   const fontSize = useSettings((state) => state.editorFontSize)
 
   const hostRef = useRef<HTMLDivElement>(null)
@@ -40,5 +41,5 @@ export const InlineDiff = ({ path, original, modified }: InlineDiffProps) => {
     }
   }, [path, original, modified, fontSize])
 
-  return <div ref={hostRef} className='max-h-96 overflow-auto select-text' />
+  return <div ref={hostRef} className={cn('max-h-96 overflow-auto select-text', className)} />
 }

@@ -3,6 +3,7 @@ import { msg } from '@lingui/core/macro'
 import type { ToolAction } from '@mood-code/protocol/tools'
 import type { ComposerCommand } from '@/features/composer/types'
 import type { SubThreadStatus } from '@/features/workspace/types'
+import type { FindScope } from './types'
 
 // Streamed text is applied in batches so a fast reply does not re-render the transcript on every token.
 export const DELTA_FLUSH_MS = 40
@@ -13,6 +14,20 @@ export const SIDE_QUESTION_ENTRY: ComposerCommand = {
   name: SIDE_QUESTION_COMMAND,
   description: msg`Ask a side question without interrupting the turn`,
   argumentHint: '<question>'
+}
+
+export const AUTOMATE_COMMAND = 'automate'
+
+export const AUTOMATE_ENTRY: ComposerCommand = {
+  name: AUTOMATE_COMMAND,
+  description: msg`Make an automation from a sentence`,
+  argumentHint: '<what and when>'
+}
+
+export const JOB_ENTRY: ComposerCommand = {
+  name: 'job',
+  description: msg`Make a job on the board`,
+  argumentHint: '<what to build>'
 }
 
 export const STICK_TO_BOTTOM_PX = 80
@@ -64,3 +79,21 @@ export const TOOL_TAGS: Record<ToolAction, MessageDescriptor> = {
 }
 
 export const THINK_TAG = msg`THINK`
+
+// More matches than this are cut from the list; the counter then says "10000+".
+export const FIND_MATCH_LIMIT = 10_000
+export const FIND_MESSAGE_ROW_PX = 28
+export const FIND_MATCH_ROW_PX = 44
+export const FIND_TARGET_GAP_PX = 12
+export const FIND_PANEL_MAX_PX = 416
+export const FIND_PANEL_SHARE = 0.55
+// How long a jump follows its target while folds open, diffs load and code is coloured.
+export const FIND_SETTLE_MS = 900
+export const RAIL_NEIGHBOURS = 2
+export const RAIL_CARD_LEAVE_MS = 180
+export const FIND_MARKS_AFTER_CLOSE_MS = 10_000
+
+export const FIND_SCOPES: ReadonlyArray<{ id: FindScope; label: MessageDescriptor }> = [
+  { id: 'messages', label: msg`My messages` },
+  { id: 'everything', label: msg`Everything` }
+]

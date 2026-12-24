@@ -1,11 +1,12 @@
 import { t } from '@lingui/core/macro'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { isPermissionGranted, onAction, requestPermission, sendNotification } from '@tauri-apps/plugin-notification'
+import { toast } from 'sonner'
 import { useSettings } from '@/features/settings/store'
 import { useApprovals, useQuestions } from '@/features/threads/store'
 import { ipc } from '@/lib/ipc'
 import { MAX_SOUND_VOLUME } from './constants'
-import { shouldNotify, threadsNeedingInput } from './rules'
+import { pluginNoticeTitle, shouldNotify, threadsNeedingInput } from './rules'
 import type { NotificationSound, NotifyEvent, NotifyTarget } from './types'
 
 let notificationPermission: Promise<boolean> | null = null
@@ -50,6 +51,12 @@ export const notify = async ({ event, title, body, target, isTargetShown }: Noti
   return isFocused
 }
 
+export const notifyFromPlugin = async (pluginName: string, title: string, body: string) => {
+  const shown = pluginNoticeTitle(pluginName, title)
+  if (await isWindowFocused()) toast(shown, { description: body })
+  else if (await canNotify()) sendNotification({ title: shown, body })
+}
+
 // Skips every rule, so the user hears and sees exactly what a real event sends.
 export const sendTestNotification = async () => {
   const { notifySound, notifySoundVolume } = useSettings.getState()
@@ -64,10 +71,16 @@ const parseTarget = (raw: unknown): NotifyTarget | null => {
   if (target.kind === 'thread' && typeof target.threadId === 'string')
     return { kind: 'thread', threadId: target.threadId }
   if (target.kind === 'terminal' && typeof target.tabId === 'string') return { kind: 'terminal', tabId: target.tabId }
-  return null
+  if (target.kind === 'job' && typeof target.jobId === 'string') return { kind: 'job', jobId: target.jobId }
+  return target.kind === 'jobs' ? { kind: 'jobs' } : null
 }
 
-type TargetOpeners = { thread: (threadId: string) => void; terminal: (tabId: string) => void }
+type TargetOpeners = {
+  thread: (threadId: string) => void
+  terminal: (tabId: string) => void
+  job: (jobId: string) => void
+  jobs: () => void
+}
 
 // macOS reports a click only while an action listener is registered, so this runs for the app's whole life.
 export const watchNotificationClicks = (open: TargetOpeners) => {
@@ -76,6 +89,8 @@ export const watchNotificationClicks = (open: TargetOpeners) => {
     const target = parseTarget(action.notification?.extra?.target)
     if (target?.kind === 'thread') open.thread(target.threadId)
     if (target?.kind === 'terminal') open.terminal(target.tabId)
+    if (target?.kind === 'job') open.job(target.jobId)
+    if (target?.kind === 'jobs') open.jobs()
   }).catch((error: unknown) => {
     console.error('Could not listen for notification clicks', error)
     return null

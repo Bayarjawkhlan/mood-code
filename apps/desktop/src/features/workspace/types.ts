@@ -9,6 +9,7 @@ import type {
   PendingStart,
   PickReason,
   PrState,
+  ReportStatus,
   SubThreadWorkspace,
   SubagentStatus,
   SyncBackReport,
@@ -41,6 +42,8 @@ export type Project = {
   // Missing on projects added before colours; they get one hashed from the id.
   color?: ProjectColorId | null
   archived?: boolean
+  // When it was hidden from the sidebar's list; missing means shown. For a remote project it is this Mac's choice.
+  hiddenAt?: number
   // What a new thread in this project starts with; null follows the last choice and Settings.
   threadDefaults?: ModelChoice | null
   // Set on a remote environment's project, mirrored here and never saved; its id is `<environment>~<remote id>`,
@@ -55,12 +58,25 @@ export type Project = {
   mirror?: boolean
   // False when the project opted out of a worktree per new thread; missing is the default, a worktree.
   worktreeByDefault?: boolean
+  // It had a worktree once, so an answer that it has no Git repository is not believed.
+  hadWorktree?: true
   // Run in a terminal tab after a new worktree is made, e.g. `pnpm install`.
   worktreeSetup?: string
 }
 
 // `path` and `root` stay null until the thread's first send creates the worktree.
-export type ThreadWorktree = { base: string; branch: string; path: string | null; root: string | null }
+export type ThreadWorktree = {
+  base: string
+  branch: string
+  path: string | null
+  root: string | null
+  // Set on one made again after a cleanup: the time of the commit its branch was on then.
+  remadeAt?: number
+}
+
+export type RemovedWorktree = Pick<ThreadWorktree, 'base' | 'branch'>
+
+export type MadeWorktree = ThreadWorktree & { path: string }
 
 export type PromptImage = { name: string; mediaType: string; dataBase64: string }
 
@@ -70,16 +86,29 @@ export type PromptRequest = {
   source: BotSource
   requestId: string | null
   requester: string | null
-  asker: 'owner' | 'asker' | null
-  access: Access | null
+  // `ownEvent`: something the owner did on GitHub, such as a push, set off a trigger.
+  asker: 'owner' | 'ownEvent' | 'asker' | null
+  access: Access
   reference: string | null
   url: string | null
   text: string | null
   trigger: string | null
   reply: boolean
+  // The trigger run that sent it, which ends with this prompt's turn.
+  runId?: string
 }
 
-export type Prompt = { text: string; images: Array<PromptImage>; request?: PromptRequest }
+// Another thread's agent wrote the prompt: a sub-thread's task, a message between threads, or a hand-off.
+export type PromptSender = { kind: 'task' | 'message' | 'handoff'; threadId: string; title: string }
+
+// `typed`: the owner sent it. Missing on what Mood Code itself writes, which can work for the owner too.
+type PromptBody = { text: string; images: Array<PromptImage>; from?: PromptSender; typed?: true }
+
+// Who a turn works for: the owner, or a request with the most access it gives. Every turn that starts says it, so one
+// that cannot tell gets the lowest access instead of the owner's.
+export type WorksFor = { by: 'owner'; request?: undefined } | { by?: undefined; request: PromptRequest }
+
+export type Prompt = PromptBody & WorksFor
 
 // `taken` is a file checkpoint from before turn snapshots, kept so older prompts can still be restored.
 export type FileSnapshot =
@@ -90,7 +119,10 @@ export type FileSnapshot =
 
 // `messageId` is what the CLI knows the prompt by (rewind and fork point at it); null for prompts sent before
 // long-lived CLI sessions.
-export type UserItem = Prompt & {
+// `by` and `request` are both missing on prompts saved before turns said who they work for.
+export type UserItem = PromptBody & {
+  by?: 'owner'
+  request?: PromptRequest
   id: string
   kind: 'user'
   messageId: string | null
@@ -109,7 +141,7 @@ export type UserItem = Prompt & {
   turn?: TurnRecord
 }
 
-export type TurnRecord = { durationMs: number; status: TurnStatus; costUsd: number | null }
+export type TurnRecord = { durationMs: number; status: TurnStatus; costUsd: number | null; tokens?: number }
 
 export type ToolItem = {
   id: string
@@ -152,9 +184,72 @@ export type ChatItem =
   // `answers` is null when the questions went unanswered.
   | { id: string; kind: 'questions'; questions: Array<AnsweredQuestion>; answers: Array<string> | null }
   // A hand-off waiting to be sent; `sendAt` is set when nobody was watching and it sends on its own.
-  | { id: string; kind: 'handoff'; text: string; target: string; sendAt: number | null }
-  // A sub-thread's final reply posted into its parent; `delivered` once the parent's agent got it.
-  | { id: string; kind: 'threadResult'; threadId: string; title: string; text: string; delivered: boolean }
+  | ({ id: string; kind: 'handoff'; text: string; target: string; sendAt: number | null } & Pick<
+      UserItem,
+      'by' | 'request'
+    >)
+  | ThreadResultItem
+  | ThreadQuestionItem
+  | ThreadHandoffItem
+  | AutomationProposalItem
+
+// A sub-thread's final reply posted into its parent; `delivered` once the parent's agent got it. The times are missing
+// on results saved before sub-threads closed on their own.
+export type ThreadResultItem = {
+  id: string
+  kind: 'threadResult'
+  threadId: string
+  title: string
+  text: string
+  status?: ReportStatus
+  at?: number
+  delivered: boolean
+  deliveredAt?: number
+  // The project whose question this answers. Gone once the answer was left out because that project closed.
+  asks?: Thread['asks']
+}
+
+export type ThreadAnswer = { text: string; by: 'user' | 'agent' }
+
+// A sub-thread's question in its parent. `closed` when the sub-thread stopped before anyone answered.
+export type ThreadQuestionItem = {
+  id: string
+  kind: 'threadQuestion'
+  threadId: string
+  title: string
+  question: string
+  options: Array<string>
+  answer: ThreadAnswer | null
+  closed?: true
+  delivered: boolean
+}
+
+// `targetId` null starts a new thread, whose id `sentTo` holds once the user agreed.
+export type ThreadHandoffItem = {
+  id: string
+  kind: 'threadHandoff'
+  targetId: string | null
+  title: string
+  text: string
+  status: 'asking' | 'sent' | 'declined'
+  sentTo: string | null
+}
+
+// What an agent wants to do with an automation. The texts are what the card showed when it asked; `expired` when the
+// app was closed before anyone answered.
+export type AutomationProposalItem = {
+  id: string
+  kind: 'automationProposal'
+  action: 'create' | 'update' | 'delete' | 'run'
+  name: string
+  sentence: string
+  // `isExact` shows the text as it is, with hidden characters marked.
+  details: Array<{ label: string; text: string; isRisky?: true; isExact?: true; isLong?: true }>
+  status: 'asking' | 'allowed' | 'declined' | 'expired'
+  scheduleId: string | null
+}
+
+export type ThreadReport = { status: ReportStatus; summary: string }
 
 export type SubThreadStatus = SubagentStatus
 
@@ -179,17 +274,29 @@ export type ThreadParent = {
   depth: number
   workspace: SubThreadWorkspace
   reason: PickReason
-  // Over the per-parent cap: its first prompt waits in `queue` until a running sibling ends.
+  // Its first prompt waits in `queue`: for `dependsOn` to complete, then for a free slot.
   waiting?: true
+  dependsOn?: Array<string>
+  // The dependency that did not complete, so this one never started.
+  blockedBy?: { title: string; reason: 'failed' | 'deleted' }
+  // The agent's own id for the thread_create call, so its retry finds this thread.
+  requestId?: string
+  keepOpen?: true
+  // Changed files the parent does not have yet; missing is none, or not counted yet.
+  unmerged?: number
 }
 
 // A run is a thread a schedule started; an improve thread is the hidden one-off turn that proposes new instructions.
 export type ScheduleLink = { scheduleId: string; role: 'run' | 'improve' }
 
-// A bot's chat is hidden from the rail and tabs like a schedule run; a worker is a sub-thread of that chat and keeps
-// the channel and person its request came from (`requester` null is the owner).
+export type ThreadHelper = { role: 'review' | 'plan'; jobId: string | null }
+
+// A bot's chats are hidden from the rail and tabs like a schedule run; a worker is a sub-thread of one and keeps the
+// channel and person its request came from (`requester` null is the owner). `side` is any chat but the Home chat, and
+// `about` the issue, pull request or repository it is for. A `look` is the read-only turn of a look around.
 export type ThreadBot =
-  | { botId: string; role: 'chat' }
+  | { botId: string; role: 'chat'; side?: true; about?: string }
+  | { botId: string; role: 'look' }
   | { botId: string; role: 'worker'; source: BotSource; requester: string | null }
 
 export type TurnStatus = 'done' | 'failed' | 'stopped'
@@ -236,6 +343,10 @@ export type Thread = {
   // A fixed working folder that is neither a project nor a scratch folder (a schedule's folder).
   cwd?: string
   schedule?: ScheduleLink
+  // Reads for a job and can write nothing. It is in no list; the job opens it.
+  helper?: ThreadHelper
+  // Answers its parent thread's question about this project, and can only read there. Its own project stays null.
+  asks?: { projectId: ProjectId }
   // Missing on threads that never linked one.
   pullRequests?: Array<LinkedPullRequest>
   queue: Array<QueuedPrompt>
@@ -250,9 +361,17 @@ export type Thread = {
   computeThreads?: Record<string, string>
   // Set on a thread that works in its own git worktree of the project instead of the project folder.
   worktree?: ThreadWorktree
+  // Where it worked until a cleanup removed the worktree; its next turn makes it again. Never beside `worktree`.
+  removedWorktree?: RemovedWorktree
+  // The `settledAt` a finished sub-thread got when it closed by itself; any other `settledAt` came from somebody.
+  autoClosedAt?: number
   parent?: ThreadParent
   // False when a sub-thread's result must not start a turn here; missing is on.
   wakeOnResults?: false
+  // What a sub-thread's agent said about the current turn's work; a new turn clears it.
+  report?: ThreadReport
+  // Its turn was running when Mood Code quit; cleared once the parent was told.
+  cutOff?: true
   bot?: ThreadBot
   // Set on a thread imported from another agent CLI's session; its earlier turns are history only.
   imported?: ThreadImport
@@ -261,7 +380,7 @@ export type Thread = {
 // `resumed` threads continue the CLI session itself (`externalId` is its id); the others start a new one.
 export type ThreadImport = { source: CliSource; sessionId: string; resumed: boolean; importedAt: number }
 
-export type NoticeAction = { kind: 'runHere' } | { kind: 'switchBack' }
+export type NoticeAction = { kind: 'runHere' } | { kind: 'switchBack' } | { kind: 'projectFolder' }
 
 export type SyncConflict = SyncBackReport['conflicts'][number]
 
@@ -280,8 +399,6 @@ export type ActiveLocation = {
 }
 
 export type ThreadBucket = 'active' | 'snoozed' | 'settled' | 'archived'
-
-export type ParkedBucket = Extract<ThreadBucket, 'snoozed' | 'settled'>
 
 export type ProjectChoice = ProjectId | typeof NO_PROJECT
 

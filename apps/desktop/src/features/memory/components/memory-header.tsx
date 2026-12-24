@@ -1,16 +1,24 @@
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
 import { PageHeader } from '@/features/shell/components/page-header'
-import { PlusIcon, SearchIcon } from 'lucide-react'
+import { PlusIcon, ScrollTextIcon, SearchIcon, WaypointsIcon } from 'lucide-react'
 import { useMemory } from '../store'
+import type { MemoryView } from '../types'
 
-export const MemoryHeader = ({ count }: { count: number | null }) => {
+export const MemoryHeader = ({ count, view }: { count: number | null; view: MemoryView }) => {
   const { t } = useLingui()
   const query = useMemory((state) => state.query)
   const setQuery = useMemory((state) => state.setQuery)
   const selectedFolder = useMemory((state) => state.selectedFolder)
   const setDraft = useMemory((state) => state.setDraft)
+  const setView = useMemory((state) => state.setView)
+
+  // Pressing the chosen side again gives an empty value. It still counts: beside a full-page note it picks Notes.
+  const handleViewChange = (next: string) => {
+    setView(next === 'notes' || next === 'graph' ? next : view)
+  }
 
   return (
     <PageHeader>
@@ -28,6 +36,24 @@ export const MemoryHeader = ({ count }: { count: number | null }) => {
           ) : null}
         </p>
       </div>
+      <ToggleGroup
+        type='single'
+        variant='outline'
+        size='sm'
+        spacing={0}
+        value={view}
+        onValueChange={handleViewChange}
+        aria-label={t`Show memory as`}
+      >
+        <ToggleGroupItem value='notes' className='h-7 gap-1.5 px-2.5 text-[13px]'>
+          <ScrollTextIcon className='size-3.5' />
+          <Trans>Notes</Trans>
+        </ToggleGroupItem>
+        <ToggleGroupItem value='graph' className='h-7 gap-1.5 px-2.5 text-[13px]'>
+          <WaypointsIcon className='size-3.5' />
+          <Trans>Graph</Trans>
+        </ToggleGroupItem>
+      </ToggleGroup>
       <div className='relative w-56 shrink-0'>
         <SearchIcon className='pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground' />
         <Input

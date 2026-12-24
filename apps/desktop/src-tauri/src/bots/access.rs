@@ -1,13 +1,14 @@
 use serde::{Deserialize, Serialize};
 
 use crate::agents::Access;
+use crate::automation::github::events::{repo_of, same_repo};
 use crate::error::{AppError, AppResult};
-use crate::git::issues::{is_repo_part, parse_github_remote};
 
 const ASKERS_MAX: usize = 100;
 const REPOS_MAX: usize = 20;
 const LOGIN_MAX: usize = 39;
 const CAN_ASK_FOR_MAX_CHARS: usize = 200;
+const AT_ONCE_MAX: u8 = 10;
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -25,11 +26,28 @@ pub struct Asker {
     pub can_ask_for: String,
 }
 
-#[derive(Serialize, Deserialize, Clone, Debug, PartialEq, Default)]
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct GithubChannel {
     pub enabled: bool,
     pub repos: Vec<String>,
+    // How many requests without a trigger run at the same time. The page queues the others.
+    #[serde(default = "default_at_once")]
+    pub at_once: u8,
+}
+
+fn default_at_once() -> u8 {
+    2
+}
+
+impl Default for GithubChannel {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            repos: vec![],
+            at_once: default_at_once(),
+        }
+    }
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq)]
@@ -37,6 +55,9 @@ pub struct GithubChannel {
 pub struct AccessDraft {
     pub askers: Vec<Asker>,
     pub github: GithubChannel,
+    // Lets other people ask even when the bot's agent can read any file on this Mac.
+    #[serde(default)]
+    pub open_reads: bool,
 }
 
 pub fn rank(access: Access) -> u8 {
@@ -69,24 +90,6 @@ fn login_of(raw: &str) -> AppResult<String> {
     } else {
         Err(AppError::msg(format!("{raw} is not a GitHub username")))
     }
-}
-
-pub fn repo_of(raw: &str) -> AppResult<String> {
-    let raw = raw.trim();
-    if let Some(repo) = parse_github_remote(raw) {
-        return Ok(repo);
-    }
-    let bare = raw.trim_end_matches('/');
-    match bare.split_once('/') {
-        Some((owner, name)) if is_repo_part(owner) && is_repo_part(name) => Ok(bare.to_string()),
-        _ => Err(AppError::msg(format!(
-            "{raw} is not a GitHub repository; write it as owner/name"
-        ))),
-    }
-}
-
-pub fn same_repo(a: &str, b: &str) -> bool {
-    a.eq_ignore_ascii_case(b)
 }
 
 // The list as it is stored: real logins and repositories, each once, and no one above the bot's others' access.
@@ -141,20 +144,26 @@ pub fn checked(draft: AccessDraft, others_max: Access) -> AppResult<AccessDraft>
         github: GithubChannel {
             enabled: draft.github.enabled,
             repos,
+            at_once: draft.github.at_once.clamp(1, AT_ONCE_MAX),
         },
+        open_reads: draft.open_reads,
     })
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Admission {
-    Owner { access: Access },
+    // The owner's GitHub account. Agents on this Mac post from it too, and GitHub does not say which of the two wrote.
+    OwnerAccount,
+    // Something the owner's account did that asks for nothing by itself: the trigger's instructions are the request.
+    OwnEvent,
     Asker { access: Access, can_ask_for: String },
 }
 
 impl Admission {
     pub fn access(&self) -> Access {
         match self {
-            Self::Owner { access } | Self::Asker { access, .. } => *access,
+            Self::OwnerAccount | Self::OwnEvent => Access::Supervised,
+            Self::Asker { access, .. } => *access,
         }
     }
 }
@@ -163,7 +172,6 @@ impl Admission {
 // nobody, not even the owner, can be recognised, so nothing is admitted.
 pub fn admit(
     askers: &[Asker],
-    access_owner: Access,
     access_others_max: Access,
     owner: Option<&str>,
     channel: Channel,
@@ -174,9 +182,7 @@ pub fn admit(
         return None;
     }
     if author.eq_ignore_ascii_case(owner) {
-        return Some(Admission::Owner {
-            access: access_owner,
-        });
+        return Some(Admission::OwnerAccount);
     }
     askers
         .iter()
@@ -201,14 +207,7 @@ mod tests {
     }
 
     fn gate(askers: &[Asker], owner: Option<&str>, author: &str) -> Option<Admission> {
-        admit(
-            askers,
-            Access::Auto,
-            Access::Supervised,
-            owner,
-            Channel::Github,
-            author,
-        )
+        admit(askers, Access::Supervised, owner, Channel::Github, author)
     }
 
     #[test]
@@ -229,13 +228,23 @@ mod tests {
     }
 
     #[test]
-    fn the_owner_is_always_admitted_with_the_owners_access() {
-        assert_eq!(
-            gate(&[], Some("Narangerelt"), "narangerelt"),
-            Some(Admission::Owner {
-                access: Access::Auto
-            })
-        );
+    fn the_owners_account_is_admitted_but_never_above_supervised() {
+        let listed = Asker {
+            login: "narangerelt".into(),
+            ..ana(Access::Full)
+        };
+        for askers in [vec![], vec![listed]] {
+            let admitted = admit(
+                &askers,
+                Access::Full,
+                Some("Narangerelt"),
+                Channel::Github,
+                "narangerelt",
+            )
+            .unwrap();
+            assert_eq!(admitted, Admission::OwnerAccount);
+            assert_eq!(admitted.access(), Access::Supervised);
+        }
     }
 
     #[test]
@@ -258,7 +267,6 @@ mod tests {
         );
         let raised = admit(
             &[ana(Access::AutoEdits)],
-            Access::Auto,
             Access::Full,
             Some("narangerelt"),
             Channel::Github,
@@ -282,6 +290,7 @@ mod tests {
     #[test]
     fn drafts_are_tidied_and_capped() {
         let draft = AccessDraft {
+            open_reads: false,
             askers: vec![
                 Asker {
                     login: " @ana-k ".into(),
@@ -301,6 +310,7 @@ mod tests {
                     "https://github.com/pallets/itsdangerous.git".into(),
                     "RS/cors".into(),
                 ],
+                at_once: 200,
             },
         };
         let tidy = checked(draft, Access::Supervised).unwrap();
@@ -309,11 +319,15 @@ mod tests {
         assert_eq!(tidy.askers[0].max_access, Access::Supervised);
         assert_eq!(tidy.askers[0].can_ask_for, "Code changes");
         assert_eq!(tidy.github.repos, vec!["rs/cors", "pallets/itsdangerous"]);
+        assert_eq!(tidy.github.at_once, AT_ONCE_MAX);
+        let saved: GithubChannel = serde_json::from_str(r#"{"enabled":true,"repos":[]}"#).unwrap();
+        assert_eq!(saved.at_once, 2);
     }
 
     #[test]
     fn bad_drafts_are_refused() {
         let twice = AccessDraft {
+            open_reads: false,
             askers: vec![ana(Access::Supervised), ana(Access::Supervised)],
             github: GithubChannel::default(),
         };
@@ -327,6 +341,7 @@ mod tests {
             "ana_k",
         ] {
             let draft = AccessDraft {
+                open_reads: false,
                 askers: vec![Asker {
                     login: login.into(),
                     ..ana(Access::Supervised)
@@ -337,10 +352,12 @@ mod tests {
         }
         for repo in ["cors", "rs/cors/extra", "../x", "https://gitlab.com/a/b"] {
             let draft = AccessDraft {
+                open_reads: false,
                 askers: vec![],
                 github: GithubChannel {
                     enabled: true,
                     repos: vec![repo.into()],
+                    ..GithubChannel::default()
                 },
             };
             assert!(checked(draft, Access::Supervised).is_err(), "{repo}");

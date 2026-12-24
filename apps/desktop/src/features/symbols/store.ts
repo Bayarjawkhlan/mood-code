@@ -1,0 +1,26 @@
+import { create } from 'zustand'
+import type { FileSymbols } from './types'
+
+type SymbolsStore = {
+  // Only files some editor shows.
+  byPath: Record<string, FileSymbols>
+  folded: ReadonlySet<string>
+  filter: string
+  setSymbols: (path: string, symbols: FileSymbols | null) => void
+  setFolded: (folded: ReadonlySet<string>) => void
+  setFilter: (filter: string) => void
+}
+
+export const useSymbols = create<SymbolsStore>()((set) => ({
+  byPath: {},
+  folded: new Set(),
+  filter: '',
+  setSymbols: (path, symbols) =>
+    set((state) => {
+      const { [path]: before, ...others } = state.byPath
+      if (!symbols) return before ? { byPath: others } : state
+      return { byPath: { ...others, [path]: symbols } }
+    }),
+  setFolded: (folded) => set({ folded }),
+  setFilter: (filter) => set({ filter })
+}))

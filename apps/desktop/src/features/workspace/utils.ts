@@ -3,6 +3,7 @@ import { useLingui } from '@lingui/react/macro'
 import { open } from '@tauri-apps/plugin-dialog'
 import { useEffect, useMemo } from 'react'
 import { toast } from 'sonner'
+import { useEditor } from '@/features/editor/store'
 import { useAddProject, useEnvironments } from '@/features/environments/store'
 import {
   isRemoteThread,
@@ -11,6 +12,7 @@ import {
   remoteSettle,
   remoteSnooze
 } from '@/features/environments/utils'
+import { isInside } from '@/features/files/paths'
 import { NEW_THREAD_PROJECT } from '@/features/settings/constants'
 import { useSettings } from '@/features/settings/store'
 import type { ThreadTimes } from '@/features/settings/types'
@@ -20,6 +22,7 @@ import { formattingLocale } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import { sliceWhole } from '@/lib/utils'
 import { NO_PROJECT, PROJECT_COLORS, PROJECT_INITIALS_MAX, SNOOZE_UNITS, WEEKDAYS } from './constants'
+import { lastActivityAt, listOrderAt, threadBucket } from './order'
 import { projectIdOfKey, useProjectIcons, useWorkspace, worktreeOfKey } from './store'
 import type {
   ActiveLocation,
@@ -33,16 +36,10 @@ import type {
   SnoozeDay,
   SnoozePreset,
   SnoozeUnit,
-  Thread,
-  ThreadBucket
+  Thread
 } from './types'
 
-export const threadBucket = (thread: Thread, now: number): ThreadBucket => {
-  if (thread.archivedAt !== null) return 'archived'
-  if (thread.settledAt !== null) return 'settled'
-  if (thread.snoozedUntil !== null && thread.snoozedUntil > now) return 'snoozed'
-  return 'active'
-}
+export { lastActivityAt, listOrderAt, threadBucket }
 
 export const titleFromPrompt = (prompt: string) => {
   const line = prompt.trim().split('\n')[0] ?? ''
@@ -65,10 +62,6 @@ export const formatDuration = (ms: number) => {
   return t`${hours}h ${restMinutes}m`
 }
 
-export const lastActivityAt = (thread: Thread) => thread.lastTurnEndedAt ?? thread.updatedAt
-
-export const listOrderAt = (thread: Thread) => thread.turnStartedAt ?? lastActivityAt(thread)
-
 const MINUTE_MS = 60_000
 
 // The largest unit that divides the duration evenly: 90 stays minutes, 120 is 2 hours.
@@ -88,7 +81,7 @@ export const snoozeUnitLabel = (unit: SnoozeUnit, amount: number) => {
   }
 }
 
-const durationLabel = (minutes: number) => {
+export const durationLabel = (minutes: number) => {
   const { amount, unit } = splitSnoozeMinutes(minutes)
   switch (unit.id) {
     case 'minutes':
@@ -314,21 +307,11 @@ export const paletteProjects = (projects: Array<Project>) =>
 export const findProject = (projects: Array<Project>, choice: ProjectChoice | null) =>
   choice === null || choice === NO_PROJECT ? null : (projects.find((project) => project.id === choice) ?? null)
 
-export const useActiveProject = () =>
+const useActiveProject = () =>
   useWorkspace((state) => {
     const id = projectIdOfKey(state, state.activeProjectKey)
     return state.projects.find((project) => project.id === id && project.environmentId === undefined) ?? null
   })
-
-// The folder of the project in front: a worktree's own folder when a worktree thread put it there.
-export const useActiveProjectRoot = () =>
-  useWorkspace(
-    (state) =>
-      worktreeOfKey(state.threads, state.activeProjectKey)?.worktree?.path ??
-      state.projects.find((project) => project.id === state.activeProjectKey && project.environmentId === undefined)
-        ?.path ??
-      null
-  )
 
 const projectLocation = (project: Project): ActiveLocation => ({
   key: project.id,
@@ -512,6 +495,7 @@ export const chooseProjectIcon = (project: Project, icon: ProjectIconId) =>
 
 export const removeProject = (project: Project) => {
   useWorkspace.getState().removeProject(project.id)
+  useEditor.getState().dropBookmarks((path) => isInside(project.path, path) && projectRootOf(path) === null)
   ipc
     .removeProjectIcon(project.id)
     .catch((error: unknown) => console.error('Could not remove the project image', error))

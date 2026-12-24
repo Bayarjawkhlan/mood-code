@@ -97,10 +97,14 @@ pub fn theme_file(theme: &str, binary: &str, scheme: &str) -> String {
 }
 
 pub fn load(root: &Path, relative: &str, scheme: &str) -> AppResult<IconTheme> {
-    let path = root.join(relative);
-    let text = std::fs::read_to_string(&path)
+    let text = std::fs::read_to_string(root.join(relative))
         .map_err(|error| AppError::msg(format!("Could not read the icon theme: {error}")))?;
-    let parsed: ThemeFile = serde_json::from_str(&text)?;
+    parse(root, relative, &text, scheme)
+}
+
+pub fn parse(root: &Path, relative: &str, text: &str, scheme: &str) -> AppResult<IconTheme> {
+    let path = root.join(relative);
+    let parsed: ThemeFile = serde_json::from_str(text)?;
     let theme_dir = path.parent().unwrap_or(root);
     let mut associations = parsed.dark;
     if scheme == "light"

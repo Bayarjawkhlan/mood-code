@@ -142,6 +142,9 @@ would ask arrives as a `can_use_tool` control request; Codex asks with `item/com
 | `auto`       | `edit` allow, the rest OpenCode's defaults     | `autoEdit`        | `onRequest`                            |
 | `full`       | `*` allow                                      | `yolo`            | `allowAll` + `--disable-sandbox`       |
 
+A Codex thread that may only read (reviewers, planners, capped bot turns) gets the `mood-code-read` permission profile
+instead of a sandbox: with `read-only`, an allow rule in `~/.codex/rules` still runs its command outside the sandbox.
+
 Extra folders become OpenCode `external_directory` allow rules and ACP `additionalDirectories` (when the agent offers
 them). OpenCode asks with `permission.asked` and is answered with `POST /permission/{id}/reply` (`once` / `reject`);
 "for this session" is kept as a ledger rule like Claude's (never OpenCode's `always`, which it may save beyond the
@@ -204,18 +207,67 @@ tools:
 | OpenCode | `OPENCODE_CONFIG_CONTENT` when the instance's server starts (shared, so no project; the block names the scope); `permission_rules` ask for `mood-code_simulator_*` where they ask for `bash` |
 | ACP agents | ACP `mcpServers` in `session/new`, `session/resume` and `session/load`                             |
 
+When the project has a soul (`<project>/SOUL.md`), the block and the description of `project_soul_update` say when to update
+it (`soul::CORE`) and when not (`soul::NOT_CORE`); the curator's prompt uses the same two texts. `memory_read` shows a
+revision under a soul, and an update must send it back, so it never replaces a part the agent has not seen.
+
 The block also gives the vault folder, so an agent that did not start the server can read the files.
 
 A bot's chat and workers open with `OpenRequest.bot` (`{ botId, role }`). The host puts the `<bot>` block
-(`bots/context.rs`: who the bot is, its `SOUL.md` and `MEMORY.md`, and for the chat its projects and the worker rule)
+(`bots/context.rs`: who the bot is, its `SOUL.md` and `MEMORY.md`, its skills by name and description, and for the chat
+its projects with their folders, the worker rule and the triggers it came with)
 in front of the Memory block on the first prompt, after a rewind or fork, and on any prompt where the block's hash
-differs from the last one sent, so an edited soul or memory reaches the agent on its next turn.
+differs from the last one sent, so an edited soul or memory reaches the agent on its next turn. The memory tools show a
+bot's notes (`bots/<handle>/`) only to that bot's own sessions (`--own-bot`), and on OpenCode, where threads share one
+server, to none; the owner's Memory page and its graph list them all.
 
-The thread tools (`thread_create`, `thread_send`, `thread_read`, `thread_wait`, `thread_list`, spec `desktop/0071`)
+A bot's look around opens with the role `look`: Supervised, and `bots/look.rs` answers every request itself, so only
+reading `git` and `gh` commands on the bot's own projects and repositories run and nobody is asked. A command the facts
+in `agents/approval.rs` do not explain is refused. That only holds when every command reaches the app, so a look starts
+Claude Code with `--strict-mcp-config`, `--setting-sources ""`, a fixed `--tools` list and an `ask` rule for `Bash`
+(`claude/protocol.rs`), and `session_open` refuses every provider but Claude Code and Ollama: `codex app-server` and
+the ACP agents apply the user's own allow rules and have no option to leave them out.
+
+Every prompt says who it is for (`WorksFor` in `features/workspace/types.ts`): the owner, or a request with its access.
+A bot's prompt without a mark is somebody else's at Supervised (`worksForOf` in `features/bots/caps.ts`), never the
+owner's. What a bot tool may do follows from that turn (`worksFor`), not from the bot's own access, and the origin
+travels on when a turn starts, resumes or wakes another. `session_send` gets it as `own_turn`, `shared` and `limited`: in a
+thread that holds somebody else's prompts, the `<bot>` and Memory blocks leave out the notes, and the memory tools,
+which ask the app before each call in any bot thread (`memory/mcp.rs`, `Gate`), are refused.
+
+`limited` marks a turn for somebody else: its answers are public, so it must not read outside its folders without the
+owner's approval (`agents/limits.rs`). A session whose `limited` changed is started again before the turn.
+
+| Provider | How a limited turn is held                                                                             |
+| -------- | ------------------------------------------------------------------------------------------------------ |
+| Codex    | A permission profile per access level in the thread's `config` (`limited_config`), chosen with `permissions`; an allow rule in the owner's Codex config does not lift it. The owner's MCP servers, apps and plugins are off. An older Codex that does not answer with the profile is refused |
+| Claude Code, Ollama | `--strict-mcp-config` and `--setting-sources ""`, and never above `acceptEdits`: `auto` and `bypassPermissions` read everything. Reading a `.env` file is denied everywhere, and every shell command asks when one is in the folder |
+| Others   | Nothing holds them (`Capabilities.limits_reads` is false): refused unless the bot's `open_reads` is on |
+
+`limits_reads` is true for the adapters where a run against a scratch file showed that a read, a symlink out of the
+folder and a shell command are all blocked or asked.
+
+The thread tools (`orchestration/tools.rs`, specs `desktop/0071` and `desktop/0086`)
 come from the same server when `OpenRequest.threads` is set: the server gets `--threads <port> --thread-token <token>`
 and forwards each call over loopback to the app (`orchestration/`), which hands it to the web view. OpenCode never
-gets them, because its server is shared by every thread on the instance. `thread_read`, `thread_wait` and
-`thread_list` never ask.
+gets them, because its server is shared by every thread on the instance. Only `thread_create`, `thread_send` and
+`project_ask` ask in the CLI; `thread_handoff` asks on a card in the app. The `automation_*` tools (spec `desktop/0087`) come with them:
+`automation_list` and `automation_history` only read, and every other one waits for the user's yes on a card, whatever
+the access level, because it lets an agent run later unwatched. The card's change is kept in Rust and applied once.
+
+`project_ask` opens its sub-thread with `OpenRequest.asks`. Rust then locks the options (`SessionOptions::locked`), keeps
+every turn `limited` to that project's folder whatever the page sends, denies `.env` files, and gives the agent only
+`memory_search` and `memory_read` over that project's notes, so it needs an agent that `can_be_read_only`. Before each turn
+`memory::check_asked` looks again whether the project, and every project inside its folder, still shares its memory.
+
+Every memory tool call reads `memory-access.json` in the data folder (`memory/access.rs`): the page writes there which
+projects use and share their memory. A missing or broken file refuses every call.
+
+`thread_approve` answers a sub-thread's permission request for its parent's agent. `orchestration/policy.rs` decides,
+from the facts each adapter gives in `agents/approval.rs` when it raises the request. A coordinator may allow only a
+command or file change whose every input field, path and word the app knows and checked, whatever the tool is called;
+everything else is `NotUnderstood` and stays with the user. So do protected files, elevated commands and requests that
+only offer "always". The same facts decide an automation's always-allow rules (`automation/rules.rs`). Each adapter fills in these facts and makes its request ids with `unique_request_id`.
 
 ## Changing a parser
 

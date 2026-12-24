@@ -9,7 +9,8 @@ import {
   MessagesSquareIcon,
   PuzzleIcon,
   SettingsIcon,
-  SparklesIcon
+  SparklesIcon,
+  SquareKanbanIcon
 } from 'lucide-react'
 
 export const DEFAULT_SIDEBAR_WIDTH = 280
@@ -28,7 +29,7 @@ export const ZOOM_STEP = 0.1
 
 export const FULLSCREEN_SETTLE_MS = 400
 
-// ⌥⌘1–⌥⌘8 and the Go menu follow this order. A page with a path fills the window right of the rail.
+// ⌥⌘1–⌥⌘9 and the Go menu follow this order. A page with a path fills the window right of the rail.
 export const GO_PAGES = [
   {
     id: 'workspace',
@@ -93,6 +94,15 @@ export const GO_PAGES = [
     icon: GaugeIcon,
     command: 'view.usage',
     path: '/usage'
+  },
+  // Last, so the shortcuts of the pages before it stay what people learned.
+  {
+    id: 'jobs',
+    label: msg`Jobs`,
+    title: msg`Go to Jobs`,
+    icon: SquareKanbanIcon,
+    command: 'view.jobs',
+    path: '/jobs'
   }
 ] as const
 

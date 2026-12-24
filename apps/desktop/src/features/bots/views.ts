@@ -1,34 +1,9 @@
 import type { ChatItem, PromptRequest, Thread, TurnStatus, UserItem } from '@/features/workspace/types'
-import type { Access, Bot, ChannelRequest, Repeat, ScheduleEntry, Trigger, WorkIn } from '@/lib/ipc'
-import { HANDLE_MAX_CHARS } from './constants'
+import type { Bot, BotNotify, ChannelRequest, Repeat, ScheduleEntry, Trigger } from '@/lib/ipc'
+import { aboutOf } from './chats'
 import type { BotProjectPick, ChatFilter, TriggerRun } from './types'
 
-// The same rule as Rust's `slugify`, so the dialog shows the handle the bot will get (before a `-2` for a clash).
-export const botHandle = (name: string) => {
-  let slug = ''
-  for (const char of name.toLowerCase()) {
-    if (/^[a-z0-9]$/.test(char)) slug += char
-    else if (slug !== '' && !slug.endsWith('-')) slug += '-'
-    if (slug.length >= HANDLE_MAX_CHARS) break
-  }
-  const trimmed = slug.replace(/^-+|-+$/g, '')
-  return trimmed === '' ? 'bot' : trimmed
-}
-
 export const defaultHomeFolder = (handle: string) => `~/.mood-code/bots/${handle}`
-
-const isBotChat = (thread: Thread, botId: string) => thread.bot?.role === 'chat' && thread.bot.botId === botId
-
-// A chat archived when the bot moved to another provider is history; the live one has no `archivedAt`.
-export const chatOf = (threads: ReadonlyArray<Thread>, botId: string) =>
-  threads.find((thread) => isBotChat(thread, botId) && thread.archivedAt === null) ?? null
-
-const activityAt = (thread: Thread) => thread.turnStartedAt ?? thread.lastTurnEndedAt ?? thread.updatedAt
-
-export const workersOf = (threads: ReadonlyArray<Thread>, botId: string) =>
-  threads
-    .filter((thread) => thread.bot?.role === 'worker' && thread.bot.botId === botId && thread.archivedAt === null)
-    .sort((a, b) => activityAt(b) - activityAt(a))
 
 export const botThreadIds = (threads: ReadonlyArray<Thread>, botId: string) =>
   threads.filter((thread) => thread.bot?.botId === botId).map((thread) => thread.id)
@@ -60,37 +35,25 @@ export const pickBotProject = (
 
 // Triggers
 
-const ACCESS_LEVELS: ReadonlyArray<Access> = ['supervised', 'autoEdits', 'auto', 'full']
-
-export const lowerAccess = (a: Access, b: Access) => (ACCESS_LEVELS.indexOf(a) <= ACCESS_LEVELS.indexOf(b) ? a : b)
-
 // A fire's run starts at the fire time, so the latest run is where the next due time is counted from.
 export const triggerAfter = (trigger: Pick<Trigger, 'anchorAt'>, runs: ReadonlyArray<TriggerRun>) =>
   runs.reduce((after, run) => Math.max(after, run.startedAt), trigger.anchorAt)
 
-export const isTriggerLive = (bot: Pick<Bot, 'paused'>, trigger: Pick<Trigger, 'enabled'>) =>
-  trigger.enabled && !bot.paused
+export const isTriggerLive = (bot: Pick<Bot, 'paused'>, trigger: Pick<Trigger, 'enabled' | 'proposal'>) =>
+  trigger.enabled && trigger.proposal === null && !bot.paused
 
 export const triggerEntries = (
   bots: ReadonlyArray<Bot>,
   runs: Readonly<Record<string, ReadonlyArray<TriggerRun> | undefined>>
 ): Array<ScheduleEntry> =>
-  bots.flatMap((bot) =>
-    bot.triggers.flatMap((trigger): Array<ScheduleEntry> => {
-      if (trigger.when.type !== 'schedule') return []
-      const list = runs[trigger.id] ?? []
-      return [
-        {
-          id: trigger.id,
-          botId: bot.id,
-          repeat: trigger.when.repeat,
-          enabled: isTriggerLive(bot, trigger),
-          after: triggerAfter(trigger, list),
-          running: list.some((run) => run.status === 'running')
-        }
-      ]
-    })
-  )
+  bots.flatMap((bot): Array<ScheduleEntry> => {
+    const times = bot.triggers.flatMap((trigger) =>
+      trigger.when.type === 'schedule' && trigger.enabled && trigger.proposal === null
+        ? [{ id: trigger.id, when: trigger.when, after: triggerAfter(trigger, runs[trigger.id] ?? []) }]
+        : []
+    )
+    return times.length === 0 ? [] : [{ id: bot.id, enabled: !bot.paused, missed: { type: 'run' }, times }]
+  })
 
 const pad = (value: number) => String(value).padStart(2, '0')
 
@@ -107,8 +70,12 @@ export const repeatText = (repeat: Repeat) => {
       return `every day at ${pad(repeat.hour)}:${pad(repeat.minute)}`
     case 'weekdays':
       return `every weekday at ${pad(repeat.hour)}:${pad(repeat.minute)}`
+    case 'minutes':
+      return `every ${repeat.every} minutes`
+    case 'monthly':
+      return `every month on day ${repeat.day} at ${pad(repeat.hour)}:${pad(repeat.minute)}`
     case 'weekly':
-      return `every ${ENGLISH_DAYS[repeat.weekday] ?? 'week'} at ${pad(repeat.hour)}:${pad(repeat.minute)}`
+      return `every ${repeat.weekdays.map((day) => ENGLISH_DAYS[day] ?? 'week').join(', ')} at ${pad(repeat.hour)}:${pad(repeat.minute)}`
     case 'custom':
       return `on the cron pattern ${repeat.cron}`
   }
@@ -129,84 +96,45 @@ export const triggerPrompt = (name: string, occasion: TriggerOccasion, prompt: s
   return `[Trigger "${name}" · ${when}]\n\n${prompt}`
 }
 
-export type RunEnd = { status: TurnStatus; endedAt: number; reason: string | null }
+// Whether later runs of its trigger wait for this one or are skipped.
+export const isBlocking = (run: Pick<TriggerRun, 'status' | 'retryAt' | 'isStuck'>, overlap: Trigger['overlap']) =>
+  run.status === 'running' ? !(run.isStuck && overlap === 'wait') : run.status === 'queued' && run.retryAt !== null
 
-// Null while the run's thread still has work for it: a turn going, a prompt queued, or no turn ended since it began.
-export const runEnd = (
-  run: Pick<TriggerRun, 'startedAt'>,
-  thread: Pick<Thread, 'turnStartedAt' | 'queue' | 'lastTurnEndedAt' | 'lastTurnStatus'> | undefined,
-  now: number
-): RunEnd | null => {
-  if (!thread) return { status: 'failed', endedAt: now, reason: 'its thread was deleted' }
-  if (thread.turnStartedAt !== null || thread.queue.length > 0) return null
-  if (thread.lastTurnEndedAt === null || thread.lastTurnEndedAt < run.startedAt) return null
-  return { status: thread.lastTurnStatus ?? 'failed', endedAt: thread.lastTurnEndedAt, reason: null }
-}
+export type ChatRunState =
+  | { state: 'going' }
+  | { state: 'gone' }
+  | { state: 'ended'; status: TurnStatus; promptId: string; costUsd: number | null; tokens: number | null }
 
-type Json = Record<string, unknown>
-
-type Refusal = { refusal: string }
-
-const intArg = (args: Json, key: string, min: number, max: number, fallback: number | null): number | Refusal => {
-  const value = args[key]
-  if (value === undefined || value === null) {
-    return fallback ?? { refusal: `Pass "${key}" (${min}-${max}).` }
+// A run in a chat is one turn of it. Without a record that turn never got going, or quitting cut it off.
+export const chatRunState = (
+  thread: Pick<Thread, 'items' | 'queue' | 'turnStartedAt' | 'lastTurnStatus'> | undefined,
+  runId: string
+): ChatRunState => {
+  if (!thread) return { state: 'gone' }
+  if (thread.queue.some((prompt) => prompt.request?.runId === runId)) return { state: 'going' }
+  const prompts = thread.items.filter((item): item is UserItem => item.kind === 'user')
+  const prompt = prompts.findLast((item) => item.request?.runId === runId)
+  if (!prompt) return { state: 'gone' }
+  const isLatest = prompts.at(-1)?.id === prompt.id
+  if (!prompt.turn && isLatest && thread.turnStartedAt !== null) return { state: 'going' }
+  return {
+    state: 'ended',
+    status: prompt.turn?.status ?? (isLatest ? (thread.lastTurnStatus ?? 'stopped') : 'failed'),
+    promptId: prompt.id,
+    costUsd: prompt.turn?.costUsd ?? null,
+    tokens: prompt.turn?.tokens ?? null
   }
-  return typeof value === 'number' && Number.isInteger(value) && value >= min && value <= max
-    ? value
-    : { refusal: `"${key}" must be a whole number from ${min} to ${max}.` }
-}
-
-const isRefusal = (value: unknown): value is Refusal =>
-  typeof value === 'object' && value !== null && 'refusal' in value
-
-// The arguments of the bot_trigger_create tool, read into the Automations engine's repeat.
-export const repeatFromToolArgs = (args: Json): Repeat | Refusal => {
-  const minute = intArg(args, 'minute', 0, 59, 0)
-  if (isRefusal(minute)) return minute
-  const every = args.every
-  if (every === 'hour') return { type: 'hourly', minute }
-  if (every === 'cron') {
-    const cron = typeof args.cron === 'string' ? args.cron.trim() : ''
-    return cron === '' ? { refusal: 'Pass "cron", a 5-field pattern such as 0 9 * * 1-5.' } : { type: 'custom', cron }
-  }
-  if (every !== 'day' && every !== 'weekday' && every !== 'week') {
-    return { refusal: '"every" must be one of hour, day, weekday, week or cron.' }
-  }
-  const hour = intArg(args, 'hour', 0, 23, null)
-  if (isRefusal(hour)) return hour
-  if (every === 'day') return { type: 'daily', hour, minute }
-  if (every === 'weekday') return { type: 'weekdays', hour, minute }
-  const weekday = intArg(args, 'weekday', 0, 6, null)
-  if (isRefusal(weekday)) return weekday
-  return { type: 'weekly', weekday, hour, minute }
-}
-
-export const workInFromToolArgs = (
-  bot: Pick<Bot, 'name' | 'projects'>,
-  known: ReadonlyArray<{ id: string; path: string }>,
-  args: Json
-): WorkIn | Refusal => {
-  const kind = args.workIn ?? 'chat'
-  if (kind === 'chat') return { type: 'chat' }
-  if (kind !== 'worktree' && kind !== 'checkout') return { refusal: '"workIn" must be chat, worktree or checkout.' }
-  const asked = typeof args.project === 'string' && args.project.trim() !== '' ? args.project : null
-  const picked = pickBotProject(bot, known, asked)
-  return 'refusal' in picked ? picked : { type: kind, projectId: picked.project.id }
 }
 
 // Channels
 
-const TRIGGER_PREFIX = '[Trigger "'
+export const TRIGGER_PREFIX = '[Trigger "'
 
+// A GitHub mention from before requests had chats of their own counts as brought in, not as the owner's.
 export const chatFilterOf = (prompt: Pick<UserItem, 'text' | 'request'> | null): Exclude<ChatFilter, 'all'> => {
-  if (prompt?.request?.source === 'github') return 'github'
-  if (prompt?.request?.source === 'trigger' || prompt?.text.startsWith(TRIGGER_PREFIX)) return 'triggers'
+  if (prompt?.request !== undefined || prompt?.text.startsWith(TRIGGER_PREFIX)) return 'triggers'
   return 'you'
 }
-
-const requestReference = (request: Pick<ChannelRequest, 'repo' | 'number'>) =>
-  request.number === null ? request.repo : `${request.repo}#${request.number}`
 
 export const promptRequestOf = (request: ChannelRequest, trigger: Pick<Trigger, 'name'> | null): PromptRequest => ({
   source: trigger ? 'trigger' : 'github',
@@ -214,11 +142,33 @@ export const promptRequestOf = (request: ChannelRequest, trigger: Pick<Trigger, 
   requester: request.requester,
   asker: request.asker,
   access: request.access,
-  reference: requestReference(request),
+  reference: aboutOf(request),
   url: request.url,
   text: request.text,
   trigger: trigger?.name ?? null,
   reply: request.reply
+})
+
+// What a run's prompt carries. A time that was due works with the trigger's own access, not with the bot's.
+export const runRequestOf = (
+  trigger: Pick<Trigger, 'name' | 'access'>,
+  run: Pick<TriggerRun, 'id' | 'request'>
+): PromptRequest => ({
+  ...(run.request
+    ? promptRequestOf(run.request, trigger)
+    : {
+        source: 'trigger' as const,
+        requestId: null,
+        requester: null,
+        asker: null,
+        access: trigger.access,
+        reference: null,
+        url: null,
+        text: null,
+        trigger: trigger.name,
+        reply: false
+      }),
+  runId: run.id
 })
 
 // The bot's answer to one prompt: its last reply before the next prompt.
@@ -238,7 +188,8 @@ export type ReplyDue = { requestId: string; text: string | null }
 // Prompts whose request wants a reply and whose turn has ended; `text` null when the turn did not finish.
 export const repliesDue = (items: ReadonlyArray<ChatItem>, posted: ReadonlySet<string>): Array<ReplyDue> =>
   items.flatMap((item): Array<ReplyDue> => {
-    if (item.kind !== 'user' || !item.turn || !item.request?.reply) return []
+    // A trigger run posts its own answer, once its last try has ended.
+    if (item.kind !== 'user' || !item.turn || !item.request?.reply || item.request.runId !== undefined) return []
     const { requestId } = item.request
     if (requestId === null || posted.has(requestId)) return []
     return [{ requestId, text: item.turn.status === 'done' ? turnReply(items, item.id) : null }]
@@ -260,3 +211,9 @@ export const repoFromInput = (raw: string) => {
   const bare = trimmed.replace(/^(?:https?:\/\/)?github\.com\//i, '')
   return /^[A-Za-z0-9_][A-Za-z0-9_.-]*\/[A-Za-z0-9_][A-Za-z0-9_.-]*$/.test(bare) ? bare : null
 }
+
+export const wantsNotice = (notify: BotNotify, needsYou: boolean) =>
+  notify === 'all' || (notify === 'needsYou' && needsYou)
+
+// The name Rust keeps a bot's always-allow rules under, `rule_owner` there.
+export const ruleOwner = (botId: string) => `bot:${botId}`

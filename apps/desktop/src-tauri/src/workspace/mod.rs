@@ -1,4 +1,15 @@
+pub mod editor_config;
+pub mod editor_state;
+pub mod edits;
+pub mod file_ops;
 pub mod fs;
+pub mod pattern;
+pub mod places;
 pub mod preview;
 pub mod projects;
+pub mod replace;
 pub mod search;
+pub mod server_edits;
+pub mod spelling;
+pub mod symbols;
+pub mod text;

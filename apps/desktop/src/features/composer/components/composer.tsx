@@ -10,10 +10,11 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, u
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
-import { colorScheme } from '@/features/editor/utils'
+import { colorScheme } from '@/features/editor/extensions'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { keys } from '@/features/shortcuts/utils'
+import { copyToClipboard } from '@/features/sidebar/utils'
 import { ipc } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { ArrowUpIcon, FileIcon, FolderIcon, PaperclipIcon, SquareIcon } from 'lucide-react'
@@ -29,6 +30,7 @@ import {
 import { imageIdsIn, imagesToTokens, serializeImages } from '../prompt-text'
 import type { AttachKind, ComposerAttachment, ComposerImage, ComposerProps } from '../types'
 import {
+  addToDraft,
   attachedFiles,
   attachedImage,
   attachmentToken,
@@ -51,11 +53,14 @@ import {
   renderCompletionDescription,
   replaceDoc,
   setFenceLanguage,
+  showDraft,
+  showMicrophoneError,
   skillNames,
   tokenPaths,
   unchipBackward
 } from '../utils'
 import { DictationButton } from './dictation-button'
+import { DictationNotice } from './dictation-notice'
 import { ImageThumbnails } from './image-thumbnails'
 import { ImageViewer } from './image-viewer'
 import { LanguagePicker } from './language-picker'
@@ -82,10 +87,12 @@ export const Composer = ({
   draftKey,
   commands,
   modelSlot,
+  isHidden = false,
   dictationState = 'idle',
   dictationProgress,
   className,
   onSubmit,
+  sendsNow = false,
   onStop,
   onChange,
   listFiles,
@@ -115,6 +122,7 @@ export const Composer = ({
   const attachmentsRef = useRef<Array<ComposerAttachment>>([])
   const latest = useRef({
     onSubmit,
+    isRunning,
     onChange,
     listFiles,
     commands,
@@ -167,16 +175,19 @@ export const Composer = ({
     recallIndex.current = -1
   }, [setAttached])
 
-  const submit = useCallback(() => {
-    const view = viewRef.current
-    if (!view) return true
-    const { text, images: attached } = serializeImages(view.state.doc.toString().trim(), imageRegistry.current)
-    const mentioned = tokenPaths(text)
-    const paths = attachmentsRef.current.filter((attachment) => mentioned.has(attachment.path))
-    if (!text && attached.length === 0 && paths.length === 0) return true
-    if (latest.current.onSubmit({ text, images: attached, attachments: paths }) !== false) clear()
-    return true
-  }, [clear])
+  const submit = useCallback(
+    (isOtherWay = false) => {
+      const view = viewRef.current
+      if (!view) return true
+      const { text, images: attached } = serializeImages(view.state.doc.toString().trim(), imageRegistry.current)
+      const mentioned = tokenPaths(text)
+      const paths = attachmentsRef.current.filter((attachment) => mentioned.has(attachment.path))
+      if (!text && attached.length === 0 && paths.length === 0) return true
+      if (latest.current.onSubmit({ text, images: attached, attachments: paths }, isOtherWay) !== false) clear()
+      return true
+    },
+    [clear]
+  )
 
   const addImages = (added: Array<ComposerImage>, atCursor: boolean) => {
     const view = viewRef.current
@@ -252,22 +263,34 @@ export const Composer = ({
     const view = viewRef.current
     if (!view || !onDictateStart || !onDictateStop) return
     try {
-      if (dictationState === 'idle') {
+      if (dictationState === 'idle' || dictationState === 'downloading') {
         await onDictateStart(() => void dictateRef.current())
       } else if (dictationState === 'recording') {
         const text = (await onDictateStop()).trim()
-        if (text) insertAtCursor(view, text)
-        view.focus()
+        // The thread can change while the model works, by a new composer or a new draft in this one.
+        if (viewRef.current === view && latest.current.draftKey === draftKey) {
+          if (text) insertAtCursor(view, text)
+          view.focus()
+        } else if (text && draftKey !== undefined) {
+          addToDraft(draftKey, text)
+        } else if (text) {
+          toast(t`The composer was closed before the dictation was ready`, {
+            description: text,
+            duration: Infinity,
+            closeButton: true,
+            action: { label: t`Copy`, onClick: () => void copyToClipboard(text, t`Dictation`) }
+          })
+        }
       }
     } catch (error) {
-      const reason = String(error)
-      toast.error(t`Dictation failed: ${reason}`)
+      showMicrophoneError(error)
     }
   }
 
   useLayoutEffect(() => {
     latest.current = {
       onSubmit,
+      isRunning,
       onChange,
       listFiles,
       commands,
@@ -320,7 +343,14 @@ export const Composer = ({
             { key: 'Tab', run: acceptCompletion },
             { key: 'Tab', run: indentInBlock, shift: dedentInBlock },
             // With ⌘Enter to send, the thread.send shortcut sends and Enter is a plain new line.
-            { key: 'Enter', run: enterKey(() => useSettings.getState().sendWith === 'enter', submit) },
+            {
+              key: 'Enter',
+              run: enterKey(
+                () => useSettings.getState().sendWith === 'enter',
+                () => submit()
+              )
+            },
+            { key: 'Alt-Enter', run: () => latest.current.isRunning && submit(true) },
             { key: 'Shift-Enter', run: markdownNewline },
             {
               key: 'Backspace',
@@ -360,7 +390,14 @@ export const Composer = ({
     viewRef.current = view
     const draft = initial.draftKey === undefined ? undefined : composerDrafts.get(initial.draftKey)
     if (draft !== undefined) replaceDoc(view, draft)
-    const unregister = registerComposer(view.contentDOM, { submit, dictate: () => dictateRef.current() })
+    const unregister = registerComposer(view.contentDOM, {
+      submit,
+      dictate: () => dictateRef.current(),
+      insert: (text) => {
+        insertAtCursor(view, text)
+        view.focus()
+      }
+    })
     if (initial.autoFocus) view.focus()
     return () => {
       unregister()
@@ -370,12 +407,21 @@ export const Composer = ({
     // Every dependency is stable, so the view is created once; props reach it through `latest` and the compartments.
   }, [getFiles, submit, recallOlder, recallNewer])
 
+  useEffect(() => {
+    if (isHidden && dictationState === 'recording') dictateRef.current()
+  }, [isHidden, dictationState])
+
   const shownDraftKey = useRef(draftKey)
   useEffect(() => {
     const view = viewRef.current
     if (!view || shownDraftKey.current === draftKey) return
     shownDraftKey.current = draftKey
     replaceDoc(view, draftKey === undefined ? '' : (composerDrafts.get(draftKey) ?? ''))
+  }, [draftKey])
+
+  useEffect(() => {
+    const view = viewRef.current
+    return view && draftKey !== undefined ? showDraft(draftKey, view) : undefined
   }, [draftKey])
 
   useEffect(() => {
@@ -523,6 +569,7 @@ export const Composer = ({
         className
       )}
     >
+      {onDictateStart && <DictationNotice />}
       {images.length > 0 && (
         <ImageThumbnails images={images} className='pt-2.5 pl-5' onOpen={setViewerIndex} onRemove={handleRemoveImage} />
       )}
@@ -572,7 +619,7 @@ export const Composer = ({
             </IconTooltip>
           ) : (
             <IconTooltip
-              label={isRunning ? t`Queue` : t`Send`}
+              label={isRunning && !sendsNow ? t`Queue` : t`Send`}
               command={sendWith === 'modEnter' ? 'thread.send' : undefined}
               combo={sendWith === 'enter' ? ENTER : undefined}
               side='top'
@@ -582,7 +629,7 @@ export const Composer = ({
                 <Button
                   type='button'
                   size='icon-sm'
-                  aria-label={isRunning ? t`Queue message` : t`Send`}
+                  aria-label={isRunning && !sendsNow ? t`Queue message` : t`Send`}
                   disabled={!canSend}
                   onClick={() => submit()}
                 >

@@ -1,5 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
+import { isOnBotPage } from '@/features/bots/chats'
 import { errorText } from '@/features/pull-requests/utils'
 import { isRunning, submitPrompt, threadRootIn } from '@/features/threads/utils'
 import type { Project, Thread } from '@/features/workspace/types'
@@ -34,7 +35,8 @@ export const threadChoices = (
 ) => {
   const { root } = target
   const open = threads.filter(
-    (thread) => thread.archivedAt === null && thread.schedule === undefined && thread.bot?.role !== 'chat'
+    (thread) =>
+      thread.archivedAt === null && thread.schedule === undefined && thread.helper === undefined && !isOnBotPage(thread)
   )
   const inProject = open.filter(
     (thread) => isLinkedTo(thread, target) || (root !== null && threadRootIn(projects, thread) === root)
@@ -64,7 +66,7 @@ const reanchorLocal = async (root: string, notes: ReadonlyArray<ReviewNote>) => 
   await Promise.all(
     paths.map(async (path) => {
       const found = await ipc.gitFileVersions(root, path).catch(() => null)
-      if (found) versions.set(path, found)
+      if (found) versions.set(path, { original: found.original, modified: found.modified?.text ?? null })
     })
   )
   return notes.map((note) => {

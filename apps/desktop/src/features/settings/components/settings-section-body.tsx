@@ -4,14 +4,17 @@ import { EnvironmentsSection } from '@/features/environments/components/environm
 import { LanguageServerStatus } from '@/features/language-server/components/language-server-status'
 import { MemorySection } from '@/features/memory/components/memory-section'
 import { TestNotificationRow } from '@/features/notifications/components/test-notification-row'
+import { OrchestrationSection } from '@/features/orchestration/components/orchestration-section'
 import { DevicesSection } from '@/features/remote/components/devices-section'
 import { KeybindingsSection } from '@/features/shortcuts/components/keybindings-section'
 import { SimulatorsSection } from '@/features/simulators/components/simulators-section'
+import { SnippetsSection } from '@/features/snippets/components/snippets-section'
 import { SourceControlSection } from '@/features/source-control/components/source-control-section'
 import { ClearHistoryButton } from '@/features/terminal/components/clear-history-button'
 import { ThemePicker } from '@/features/themes/components/theme-picker'
 import { AboutSection } from '@/features/updates/components/about-section'
 import { openUsageDashboard } from '@/features/usage/utils'
+import { WorktreeList } from '@/features/worktrees/components/worktree-list'
 import { ChartAreaIcon } from 'lucide-react'
 import { NOTIFICATION_RINGS } from '../constants'
 import type { SettingsRowDef, SettingsSectionDef } from '../types'
@@ -22,6 +25,7 @@ import { PermissionsSection } from './permissions-section'
 import { ProjectsSection } from './projects-section'
 import { ProvidersSection } from './providers-section'
 import { SettingsCard, SettingsRowFrame } from './settings-card'
+import { SettingsFileRow } from './settings-file-row'
 import { UsageList } from './usage-list'
 import { VoiceModelsCard } from './voice-models-card'
 
@@ -64,6 +68,8 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
           <LanguageServerStatus />
         </SettingsCard>
       )
+    case 'snippets':
+      return <SnippetsSection />
     case 'sourceControl':
       return <SourceControlSection rows={section.rows} />
     case 'simulators':
@@ -74,6 +80,19 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
       return <DevicesSection />
     case 'environments':
       return <EnvironmentsSection />
+    case 'worktrees':
+      return (
+        <div className='flex flex-col gap-8'>
+          <SettingsCard rows={section.rows} />
+          <WorktreeList />
+        </div>
+      )
+    case 'general':
+      return (
+        <SettingsCard rows={section.rows}>
+          <SettingsFileRow />
+        </SettingsCard>
+      )
     case 'about':
       return <AboutSection rows={section.rows} />
     case 'notifications':
@@ -85,6 +104,8 @@ export const SettingsSectionBody = ({ section, rows }: SettingsSectionBodyProps)
           </SettingsCard>
         </div>
       )
+    case 'orchestration':
+      return <OrchestrationSection rows={section.rows} />
     case 'appearance':
       return (
         <div className='flex flex-col gap-8'>

@@ -11,7 +11,7 @@ import { choiceProvider } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
 import { CheckoutField } from '@/features/worktrees/components/checkout-field'
-import type { WorkspaceChoice } from '@/features/worktrees/types'
+import type { SwitchBlock, WorkspaceChoice } from '@/features/worktrees/types'
 import type { GitBranches } from '@/lib/ipc'
 import { ChevronDownIcon, LaptopIcon, ServerIcon } from 'lucide-react'
 
@@ -21,6 +21,8 @@ type ThreadOptionsProps = {
   hasFallback: boolean
   branches: GitBranches | null
   workspace: WorkspaceChoice
+  switchTo: string | null
+  switchBlock: SwitchBlock | null
   prompt: string
   onWorkspaceChange: (value: WorkspaceChoice) => void
   onChoiceChange: (choice: ModelChoice) => void
@@ -32,6 +34,8 @@ export const ThreadOptions = ({
   hasFallback,
   branches,
   workspace,
+  switchTo,
+  switchBlock,
   prompt,
   onWorkspaceChange,
   onChoiceChange
@@ -44,51 +48,58 @@ export const ThreadOptions = ({
   const isLocalProject = project !== null && environmentId === undefined
   const canPickRunsOn = isLocalProject && workspace.kind === 'checkout' && hasEnvironments
   return (
-    <div className='picker-fields flex min-w-0 flex-col gap-3.5 p-4'>
+    <div className='flex min-w-0 flex-col gap-3.5 p-4'>
       {isLocalProject ? (
         <OptionField label={<Trans>Checkout</Trans>}>
           <CheckoutField
+            projectId={project.id}
             root={project.path}
             branches={branches}
             value={workspace}
+            switchTo={switchTo}
+            switchBlock={switchBlock}
             prompt={prompt}
             onChange={onWorkspaceChange}
           />
         </OptionField>
       ) : null}
-      <OptionField label={<Trans>Run on</Trans>}>
-        {canPickRunsOn ? (
-          <EnvironmentPicker
-            value={project.lastRunsOn ?? null}
-            agent={choiceProvider(choice)}
-            onChange={(next) => updateProject(project.id, { lastRunsOn: next ?? undefined })}
-          />
-        ) : (
-          <Button variant='outline' disabled>
-            {environmentId === undefined ? <LaptopIcon /> : <ServerIcon />}
-            <span>{environmentId === undefined ? <Trans>This Mac</Trans> : (environment?.name ?? environmentId)}</span>
-            <ChevronDownIcon />
-          </Button>
-        )}
-      </OptionField>
-      <OptionField label={<Trans>Agent</Trans>}>
-        {environmentId === undefined ? (
-          <ModelPicker value={choice} onChange={onChoiceChange} />
-        ) : (
-          <RemoteModelPicker environmentId={environmentId} value={choice} onChange={onChoiceChange} />
-        )}
-        {hasFallback && environmentId === undefined ? (
-          <p className='text-xs text-muted-foreground'>
-            <Trans>
-              The usual account is out of usage, so this thread starts on the first account in the fallback chain with
-              room.
-            </Trans>
-          </p>
-        ) : null}
-      </OptionField>
-      <OptionField label={<Trans>Access</Trans>}>
-        <AccessPicker value={choice.access} onChange={(access) => onChoiceChange({ ...choice, access })} />
-      </OptionField>
+      <div className='picker-fields flex flex-col gap-3.5'>
+        <OptionField label={<Trans>Run on</Trans>}>
+          {canPickRunsOn ? (
+            <EnvironmentPicker
+              value={project.lastRunsOn ?? null}
+              agent={choiceProvider(choice)}
+              onChange={(next) => updateProject(project.id, { lastRunsOn: next ?? undefined })}
+            />
+          ) : (
+            <Button variant='outline' disabled>
+              {environmentId === undefined ? <LaptopIcon /> : <ServerIcon />}
+              <span>
+                {environmentId === undefined ? <Trans>This Mac</Trans> : (environment?.name ?? environmentId)}
+              </span>
+              <ChevronDownIcon />
+            </Button>
+          )}
+        </OptionField>
+        <OptionField label={<Trans>Agent</Trans>}>
+          {environmentId === undefined ? (
+            <ModelPicker value={choice} onChange={onChoiceChange} />
+          ) : (
+            <RemoteModelPicker environmentId={environmentId} value={choice} onChange={onChoiceChange} />
+          )}
+          {hasFallback && environmentId === undefined ? (
+            <p className='text-xs text-muted-foreground'>
+              <Trans>
+                The usual account is out of usage, so this thread starts on the first account in the fallback chain with
+                room.
+              </Trans>
+            </p>
+          ) : null}
+        </OptionField>
+        <OptionField label={<Trans>Access</Trans>}>
+          <AccessPicker value={choice.access} onChange={(access) => onChoiceChange({ ...choice, access })} />
+        </OptionField>
+      </div>
       <DefaultsNote project={project} />
     </div>
   )

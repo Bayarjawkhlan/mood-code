@@ -4,8 +4,10 @@ import type { KeyboardEvent, ReactNode, RefObject } from 'react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { useCapabilities } from '@/features/models/store'
+import { ruleLabel } from '@/features/schedules/labels'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
-import type { ApprovalDecision, ApprovalKind } from '@/lib/ipc'
+import { ipc } from '@/lib/ipc'
+import type { ApprovalDecision, ApprovalKind, RuleKind } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import {
   ArrowLeftIcon,
@@ -32,7 +34,7 @@ import {
 } from '../questions'
 import { usePendingApprovals, usePendingQuestions, useQuestionDrafts } from '../store'
 import type { PendingApproval, PendingQuestion } from '../types'
-import { answerApproval, answerQuestion, useThreadField } from '../utils'
+import { allowAlways, answerApproval, answerQuestion, useThreadField } from '../utils'
 
 type RequestPanelProps = { threadId: string; isRunning: boolean; onStop: () => void }
 
@@ -42,7 +44,10 @@ export const RequestPanel = ({ threadId, isRunning, onStop }: RequestPanelProps)
   const questions = usePendingQuestions(threadId)
   const approvals = usePendingApprovals(threadId)
   const agent = useThreadField(threadId, 'agent')
-  const canAllowForThread = useCapabilities(agent)?.allowForSession === true
+  const isAutomationRun = useThreadField(threadId, 'schedule')?.role === 'run'
+  // In a bot's chat "for this thread" would last into turns that others ask for, so it has the bot's own rules instead.
+  const isBotChat = useThreadField(threadId, 'bot')?.role === 'chat'
+  const canAllowForThread = useCapabilities(agent)?.allowForSession === true && !isBotChat
 
   const [question] = questions
   const [approval] = approvals
@@ -65,6 +70,7 @@ export const RequestPanel = ({ threadId, isRunning, onStop }: RequestPanelProps)
           approval={approval}
           total={approvals.length}
           canAllowForThread={canAllowForThread}
+          rulesFor={isBotChat ? 'bot' : isAutomationRun ? 'automation' : null}
           isRunning={isRunning}
           onStop={onStop}
         />
@@ -81,7 +87,7 @@ export const RequestPanel = ({ threadId, isRunning, onStop }: RequestPanelProps)
 const isTyping = (element: Element | null) =>
   element instanceof HTMLElement &&
   element.checkVisibility() &&
-  (element.isContentEditable || element.matches('input, textarea, select'))
+  (element.isContentEditable || element.matches('input, textarea, select, iframe'))
 
 const isSubmitCombo = (event: KeyboardEvent) => event.key === 'Enter' && (event.metaKey || event.ctrlKey)
 
@@ -272,22 +278,35 @@ const diffLineClass = (line: string) => {
   return undefined
 }
 
+type ApprovalOption = { decision: ApprovalDecision; rule: RuleKind | null; label: string; description: string }
+
 type ApprovalPanelProps = {
   threadId: string
   approval: PendingApproval
   total: number
   canAllowForThread: boolean
+  // Whose always-allow rules an answer can add to.
+  rulesFor: 'bot' | 'automation' | null
   isRunning: boolean
   onStop: () => void
 }
 
-const ApprovalPanel = ({ threadId, approval, total, canAllowForThread, isRunning, onStop }: ApprovalPanelProps) => {
+const ApprovalPanel = ({
+  threadId,
+  approval,
+  total,
+  canAllowForThread,
+  rulesFor,
+  isRunning,
+  onStop
+}: ApprovalPanelProps) => {
   const { t } = useLingui()
 
   const optionRefs = useRef<Array<HTMLButtonElement | null>>([])
   const textRef = useRef<HTMLTextAreaElement>(null)
   const [reason, setReason] = useState('')
-  const [answering, setAnswering] = useState<ApprovalDecision | null>(null)
+  const [answering, setAnswering] = useState<number | null>(null)
+  const [rules, setRules] = useState<Array<RuleKind>>([])
 
   useEffect(() => {
     const active = document.activeElement
@@ -295,20 +314,51 @@ const ApprovalPanel = ({ threadId, approval, total, canAllowForThread, isRunning
     if (inPanel || !isTyping(active)) optionRefs.current[0]?.focus({ preventScroll: true })
   }, [])
 
-  const decisions: Array<{ decision: ApprovalDecision; label: string }> = [
-    { decision: 'once', label: t`Allow once` },
-    ...(canAllowForThread ? [{ decision: 'session' as const, label: t`Allow for this thread` }] : []),
-    { decision: 'deny', label: t`Deny` }
+  const { requestId } = approval
+  useEffect(() => {
+    if (rulesFor === null) return
+    let cancelled = false
+    ipc
+      .automationRuleOffers(threadId, requestId)
+      .then((offers) => {
+        if (!cancelled) setRules(offers)
+      })
+      .catch((error: unknown) => console.error('Could not read what may always be allowed', error))
+    return () => {
+      cancelled = true
+    }
+  }, [rulesFor, threadId, requestId])
+
+  const isAnswering = answering !== null
+  const plain = { rule: null, description: '' }
+  // The rules arrive a moment later, so they go last: a number key must not change its meaning.
+  const options: Array<ApprovalOption> = [
+    { ...plain, decision: 'once', label: t`Allow once` },
+    ...(canAllowForThread ? [{ ...plain, decision: 'session' as const, label: t`Allow for this thread` }] : []),
+    { ...plain, decision: 'deny', label: t`Deny` },
+    ...rules.map((rule) => ({
+      decision: 'once' as const,
+      rule,
+      label: rulesFor === 'bot' ? t`Always allow for this bot` : t`Always allow in this automation`,
+      description: ruleLabel(rule)
+    }))
   ]
 
   // The panel stays disabled after a successful answer: it leaves once the CLI reports the request resolved, and a
   // failed answer removes it at once.
-  const handleAnswer = (decision: ApprovalDecision) => {
-    if (answering) return
-    setAnswering(decision)
-    const typed = decision === 'deny' ? reason.trim() : ''
-    void answerApproval(threadId, approval.requestId, decision, typed || null)
+  const handleAnswer = async (index: number) => {
+    const option = options[index]
+    if (isAnswering || !option) return
+    setAnswering(index)
+    if (option.rule) {
+      if (!(await allowAlways(threadId, requestId, option.rule))) setAnswering(null)
+      return
+    }
+    const typed = option.decision === 'deny' ? reason.trim() : ''
+    void answerApproval(threadId, requestId, option.decision, typed || null)
   }
+
+  const handleDeny = () => void handleAnswer(options.findIndex((option) => option.decision === 'deny'))
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const field = textRef.current
@@ -316,17 +366,16 @@ const ApprovalPanel = ({ threadId, approval, total, canAllowForThread, isRunning
       const sends = event.key === 'Enter' && (!event.shiftKey || event.metaKey || event.ctrlKey)
       if (sends && !event.nativeEvent.isComposing) {
         event.preventDefault()
-        if (reason.trim()) handleAnswer('deny')
+        if (reason.trim()) handleDeny()
       } else if (event.key === 'ArrowUp' && isAtStart(field)) {
-        if (moveFocus(optionRefs.current, decisions.length, -1)) event.preventDefault()
+        if (moveFocus(optionRefs.current, options.length, -1)) event.preventDefault()
       }
       return
     }
     const digit = digitOf(event)
-    const picked = digit === null ? undefined : decisions[digit]
-    if (picked) {
+    if (digit !== null && options[digit]) {
       event.preventDefault()
-      handleAnswer(picked.decision)
+      void handleAnswer(digit)
       return
     }
     const focused = optionRefs.current.findIndex((button) => button === event.target)
@@ -370,31 +419,23 @@ const ApprovalPanel = ({ threadId, approval, total, canAllowForThread, isRunning
         refs={optionRefs}
         multiSelect={false}
         label={t`${tool} needs approval`}
-        options={decisions.map(({ decision, label }) => ({
+        options={options.map(({ label, description }, index) => ({
           label,
-          description: '',
-          selected: answering === decision
+          description,
+          selected: answering === index
         }))}
-        disabled={answering !== null}
-        onPick={(index) => {
-          const picked = decisions[index]
-          if (picked) handleAnswer(picked.decision)
-        }}
+        disabled={isAnswering}
+        onPick={(index) => void handleAnswer(index)}
       />
       <OwnText
         textRef={textRef}
         value={reason}
         placeholder={t`Type a reason to deny, or pick an option above`}
-        disabled={answering !== null}
+        disabled={isAnswering}
         onChange={setReason}
       />
       <PanelFooter isRunning={isRunning} onStop={onStop}>
-        <Button
-          size='sm'
-          variant='secondary'
-          disabled={!reason.trim() || answering !== null}
-          onClick={() => handleAnswer('deny')}
-        >
+        <Button size='sm' variant='secondary' disabled={!reason.trim() || isAnswering} onClick={handleDeny}>
           <Trans>Deny with reason</Trans>
         </Button>
       </PanelFooter>

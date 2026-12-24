@@ -77,7 +77,7 @@ export const openPage = (pageId: PageId, navigate: Navigate) => {
     return
   }
   if (pageId === 'bot') {
-    useBots.getState().setCreating(true)
+    useBots.getState().setDialog({ kind: 'gallery' })
     return
   }
   const page = PAGES.find((item): item is Exclude<(typeof PAGES)[number], { id: 'bot' }> => item.id === pageId)

@@ -300,6 +300,31 @@ impl Repo {
     }
 }
 
+pub(crate) struct WholeTree {
+    // New files too large to be in it.
+    pub skipped: Vec<String>,
+    pub id: String,
+}
+
+// The folder's repository as it is now, commits or not, as one tree. The user's index is not touched.
+pub(crate) fn whole_tree(folder: &Path) -> AppResult<WholeTree> {
+    let Some(repo) = Repo::open(folder)? else {
+        return Err(AppError::msg(format!(
+            "Git could not read {}",
+            folder.display()
+        )));
+    };
+    let repo = Repo {
+        scope: ".".into(),
+        ..repo
+    };
+    let tree = repo.snapshot_tree()?;
+    Ok(WholeTree {
+        id: tree.id,
+        skipped: tree.skipped.into_iter().map(|file| file.path).collect(),
+    })
+}
+
 // Git re-reads only entries not older than the index file, so a copy with a fresh mtime would hide a same-size
 // edit made in the index's last second.
 fn copy_index(from: &Path, to: &Path) -> std::io::Result<()> {
@@ -461,19 +486,14 @@ impl MergedIntoParent {
     }
 }
 
-// The sub-thread's changes since its start point, applied to the parent's folder as uncommitted changes. `git apply`
-// is all or nothing, so a change that does not fit leaves the parent's folder untouched.
-pub fn merge_into_parent(
-    parent: &Path,
-    sub: &Path,
-    sub_thread_id: &str,
-) -> AppResult<MergedIntoParent> {
-    let reference = parent_ref(sub_thread_id)?;
-    let sub_repo = Repo::open(sub)?
-        .ok_or_else(|| AppError::msg("The sub-thread's folder is not a git repository"))?;
-    let parent_repo = Repo::open(parent)?
-        .ok_or_else(|| AppError::msg("The parent's folder is not a git repository"))?;
-    let start = sub_repo
+struct SubChanges {
+    start: String,
+    current: String,
+    files: u32,
+}
+
+fn sub_changes(repo: &Repo, reference: &str) -> AppResult<SubChanges> {
+    let start = repo
         .run(
             None,
             &[
@@ -486,10 +506,9 @@ pub fn merge_into_parent(
         .map_err(|_| AppError::msg("This sub-thread has no start point to merge from"))?
         .trim()
         .to_string();
-    let snapshot = sub_repo.snapshot_tree()?;
-    let current = sub_repo.without_ignored_deletions(&start, &snapshot.id)?;
-    let scope = sub_repo.scope.clone();
-    let names = sub_repo.run(
+    let snapshot = repo.snapshot_tree()?;
+    let current = repo.without_ignored_deletions(&start, &snapshot.id)?;
+    let names = repo.run(
         None,
         &[
             "diff-tree",
@@ -498,10 +517,42 @@ pub fn merge_into_parent(
             &start,
             &current,
             "--",
-            &scope,
+            &repo.scope,
         ],
     )?;
     let files = names.lines().filter(|line| !line.is_empty()).count() as u32;
+    Ok(SubChanges {
+        start,
+        current,
+        files,
+    })
+}
+
+pub fn unmerged_files(sub: &Path, sub_thread_id: &str) -> AppResult<u32> {
+    let reference = parent_ref(sub_thread_id)?;
+    let repo = Repo::open(sub)?
+        .ok_or_else(|| AppError::msg("The sub-thread's folder is not a git repository"))?;
+    Ok(sub_changes(&repo, &reference)?.files)
+}
+
+// The sub-thread's changes since its start point, applied to the parent's folder as uncommitted changes. `git apply`
+// is all or nothing, so a change that does not fit leaves the parent's folder untouched.
+pub fn merge_into_parent(
+    parent: &Path,
+    sub: &Path,
+    sub_thread_id: &str,
+) -> AppResult<MergedIntoParent> {
+    let reference = parent_ref(sub_thread_id)?;
+    let sub_repo = Repo::open(sub)?
+        .ok_or_else(|| AppError::msg("The sub-thread's folder is not a git repository"))?;
+    let parent_repo = Repo::open(parent)?
+        .ok_or_else(|| AppError::msg("The parent's folder is not a git repository"))?;
+    let SubChanges {
+        start,
+        current,
+        files,
+    } = sub_changes(&sub_repo, &reference)?;
+    let scope = sub_repo.scope.clone();
     if files == 0 {
         return Err(AppError::msg(
             "Nothing to merge: the sub-thread changed no files since its start or its last merge.",
@@ -639,6 +690,17 @@ pub enum FileChange {
 pub struct ChangedFile {
     pub path: String,
     pub change: FileChange,
+}
+
+// The commit that holds the files as they were before the thread's first turn.
+pub(crate) fn start_commit(root: &Path, thread_id: &str) -> AppResult<Option<String>> {
+    let reference = snapshot_ref(thread_id, &SnapshotRef::Turn { turn: 0 })?;
+    let Some(repo) = Repo::open(root)? else {
+        return Ok(None);
+    };
+    let spec = format!("{reference}^{{commit}}");
+    let found = repo.run(None, &["rev-parse", "-q", "--verify", &spec]);
+    Ok(found.ok().map(|commit| commit.trim().to_string()))
 }
 
 // None when the folder is not a git repository or the thread has no start point (`turn-0`). Paths are relative

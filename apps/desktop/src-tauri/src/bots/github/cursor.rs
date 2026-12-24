@@ -3,86 +3,15 @@ use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 
-use super::super::access::same_repo;
-use super::super::triggers::GithubEvent;
 use crate::agents::Access;
+use crate::automation::github::cursor::{RepoCursor, cursor_of};
+use crate::automation::github::events::{GithubEvent, same_repo};
 use crate::error::{AppError, AppResult};
 use crate::workspace::fs::write_atomic;
 
 const FILE_VERSION: u32 = 1;
-// Spec 0076 AC-10: after sleep the channel catches up from its cursor, at most a day back.
-pub const CATCH_UP_MS: i64 = 24 * 60 * 60 * 1000;
-const SEEN_KEPT_MS: i64 = 2 * CATCH_UP_MS;
 const ACTIVITY_KEPT: usize = 50;
 const REQUESTS_KEPT: usize = 300;
-
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct EndpointCursor {
-    pub since: Option<String>,
-    pub etag: Option<String>,
-}
-
-#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
-#[serde(rename_all = "camelCase")]
-pub struct RepoCursor {
-    // When this repository was first read: nothing that happened before it is handled.
-    pub started_at: i64,
-    pub endpoints: BTreeMap<String, EndpointCursor>,
-    // Happening key → when it happened (Unix ms).
-    pub seen: BTreeMap<String, i64>,
-}
-
-impl RepoCursor {
-    pub fn floor(&self, now: i64) -> i64 {
-        self.started_at.max(now - CATCH_UP_MS)
-    }
-
-    pub fn is_new(&self, key: &str, at: i64, now: i64) -> bool {
-        at >= self.floor(now) && !self.seen.contains_key(key)
-    }
-
-    pub fn mark(&mut self, key: &str, at: i64) {
-        self.seen.insert(key.to_string(), at);
-    }
-
-    pub fn prune(&mut self, now: i64) {
-        self.seen.retain(|_, at| *at >= now - SEEN_KEPT_MS);
-    }
-
-    // `since` never reaches back past the floor, so a long sleep reads only the last day.
-    pub fn since(&self, endpoint: &str, now: i64) -> String {
-        let floor = self.floor(now);
-        let saved = self
-            .endpoints
-            .get(endpoint)
-            .and_then(|cursor| cursor.since.as_deref())
-            .and_then(|since| super::events::millis(since).map(|at| (at, since)));
-        match saved {
-            Some((at, since)) if at >= floor => since.to_string(),
-            _ => iso(floor),
-        }
-    }
-
-    pub fn etag(&self, endpoint: &str) -> Option<&str> {
-        self.endpoints.get(endpoint)?.etag.as_deref()
-    }
-
-    pub fn advance(&mut self, endpoint: &str, newest: Option<String>, etag: Option<String>) {
-        let cursor = self.endpoints.entry(endpoint.to_string()).or_default();
-        if newest.is_some() {
-            cursor.since = newest;
-        }
-        cursor.etag = etag;
-    }
-}
-
-pub fn iso(millis: i64) -> String {
-    chrono::DateTime::from_timestamp_millis(millis)
-        .unwrap_or_default()
-        .format("%Y-%m-%dT%H:%M:%SZ")
-        .to_string()
-}
 
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -110,6 +39,7 @@ pub struct Activity {
 #[serde(rename_all = "camelCase")]
 pub enum AskerRole {
     Owner,
+    OwnEvent,
     Asker,
 }
 
@@ -137,11 +67,23 @@ pub struct ChannelRequest {
     pub url: String,
     // The person's own words, clipped, for the chat; the agent gets `prompt`.
     pub text: Option<String>,
+    #[serde(default)]
+    pub title: Option<String>,
     pub prompt: String,
     // Whether the bot's answer is posted back as a comment.
     pub reply: bool,
     pub received_at: i64,
     pub state: RequestState,
+    #[serde(default)]
+    pub test: Option<TestEvent>,
+}
+
+// What a test run of a trigger was filled with.
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum TestEvent {
+    Real,
+    Sample,
 }
 
 #[derive(Serialize, Deserialize, Default, Debug, PartialEq)]
@@ -153,16 +95,7 @@ pub struct BotChannels {
 
 impl BotChannels {
     pub fn repo(&mut self, repo: &str, now: i64) -> &mut RepoCursor {
-        let key = self
-            .repos
-            .keys()
-            .find(|known| same_repo(known, repo))
-            .cloned()
-            .unwrap_or_else(|| repo.to_string());
-        self.repos.entry(key).or_insert_with(|| RepoCursor {
-            started_at: now,
-            ..RepoCursor::default()
-        })
+        cursor_of(&mut self.repos, repo, now)
     }
 
     pub fn log(&mut self, entry: Activity) {
@@ -200,7 +133,7 @@ impl ChannelFile {
         self.bots.entry(bot_id.to_string()).or_default()
     }
 
-    // Repositories no longer watched lose their cursor, so watching one again starts from then, not from the gap.
+    // Repositories no longer known lose their cursor, so adding one again starts from then, not from the gap.
     pub fn keep(&mut self, watched: &BTreeMap<String, Vec<String>>) {
         self.bots.retain(|bot_id, _| watched.contains_key(bot_id));
         for (bot_id, channels) in &mut self.bots {
@@ -229,25 +162,44 @@ impl ChannelFile {
         }
     }
 
-    pub fn take_queued(&mut self) -> Vec<ChannelRequest> {
+    // Requests stay queued until the page says it saved what it made of them, so quitting in between loses none.
+    pub fn queued(&self) -> Vec<ChannelRequest> {
         self.requests
-            .iter_mut()
+            .iter()
             .filter(|request| request.state == RequestState::Queued)
-            .map(|request| {
-                request.state = RequestState::Delivered;
-                request.clone()
-            })
+            .cloned()
             .collect()
     }
 
-    // Only a delivered request that asks for a reply gets one, once.
+    pub fn delivered(&mut self, ids: &[String]) {
+        for request in &mut self.requests {
+            if request.state == RequestState::Queued && ids.contains(&request.id) {
+                request.state = RequestState::Delivered;
+            }
+        }
+    }
+
+    pub fn unanswered(&self, id: &str) -> Option<&ChannelRequest> {
+        self.requests.iter().find(|request| {
+            request.id == id
+                && matches!(
+                    request.state,
+                    RequestState::Queued | RequestState::Delivered
+                )
+        })
+    }
+
+    // A request gets one reply. It can end before the page has said it was delivered.
     pub fn claim_reply(&mut self, id: &str, answered: bool) -> AppResult<Option<ChannelRequest>> {
         let request = self
             .requests
             .iter_mut()
             .find(|request| request.id == id)
             .ok_or_else(|| AppError::msg("That request is no longer known"))?;
-        if request.state != RequestState::Delivered {
+        if !matches!(
+            request.state,
+            RequestState::Queued | RequestState::Delivered
+        ) {
             return Ok(None);
         }
         request.state = if answered && request.reply {
@@ -267,8 +219,6 @@ pub fn file_path(data_dir: &Path) -> PathBuf {
 mod tests {
     use super::*;
 
-    const HOUR: i64 = 60 * 60 * 1000;
-
     fn request(id: &str, state: RequestState) -> ChannelRequest {
         ChannelRequest {
             id: id.into(),
@@ -286,44 +236,9 @@ mod tests {
             reply: true,
             received_at: 1,
             state,
+            title: None,
+            test: None,
         }
-    }
-
-    #[test]
-    fn a_new_repository_starts_from_now_and_catch_up_stops_at_a_day() {
-        let now = 100 * CATCH_UP_MS;
-        let mut channels = BotChannels::default();
-        let cursor = channels.repo("rs/cors", now);
-        assert_eq!(cursor.since("comments", now), iso(now));
-        assert!(!cursor.is_new("c:1", now - 1, now));
-        assert!(cursor.is_new("c:1", now, now));
-        let later = now + 3 * CATCH_UP_MS;
-        assert_eq!(cursor.floor(later), later - CATCH_UP_MS);
-        cursor.advance("comments", Some(iso(now + HOUR)), Some("W/\"a\"".into()));
-        assert_eq!(cursor.since("comments", later), iso(later - CATCH_UP_MS));
-        assert_eq!(cursor.since("comments", now + 2 * HOUR), iso(now + HOUR));
-        assert_eq!(cursor.etag("comments"), Some("W/\"a\""));
-        cursor.advance("comments", None, Some("W/\"b\"".into()));
-        assert_eq!(cursor.since("comments", now + 2 * HOUR), iso(now + HOUR));
-        assert_eq!(cursor.etag("comments"), Some("W/\"b\""));
-        assert_eq!(channels.repo("RS/Cors", now + 5).started_at, now);
-        assert_eq!(channels.repos.len(), 1);
-    }
-
-    #[test]
-    fn a_happening_is_handled_once_and_old_keys_are_pruned() {
-        let now = 10 * CATCH_UP_MS;
-        let mut cursor = RepoCursor {
-            started_at: now - HOUR,
-            ..RepoCursor::default()
-        };
-        assert!(cursor.is_new("c:1", now - 10, now));
-        cursor.mark("c:1", now - 10);
-        assert!(!cursor.is_new("c:1", now - 10, now));
-        cursor.mark("c:0", now - 3 * CATCH_UP_MS);
-        cursor.prune(now);
-        assert!(cursor.seen.contains_key("c:1"));
-        assert!(!cursor.seen.contains_key("c:0"));
     }
 
     #[test]
@@ -358,12 +273,29 @@ mod tests {
     }
 
     #[test]
-    fn requests_are_taken_once_and_replied_to_once() {
+    fn a_request_taken_but_not_sent_before_a_quit_is_there_at_the_next_launch() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = file_path(dir.path());
         let mut file = ChannelFile::default();
         file.push_request(request("r1", RequestState::Queued));
-        assert_eq!(file.take_queued().len(), 1);
-        assert!(file.take_queued().is_empty());
+        file.push_request(request("r2", RequestState::Queued));
+        assert_eq!(file.queued().len(), 2);
+        file.delivered(&["r1".to_string()]);
+        file.save(&path).unwrap();
+        let mut again = ChannelFile::load(&path);
+        let left: Vec<String> = again.queued().into_iter().map(|r| r.id).collect();
+        assert_eq!(left, vec!["r2"]);
+        again.delivered(&left);
+        assert!(again.queued().is_empty());
+    }
+
+    #[test]
+    fn requests_are_replied_to_once() {
+        let mut file = ChannelFile::default();
+        file.push_request(request("r1", RequestState::Queued));
+        assert!(file.unanswered("r1").is_some());
         assert!(file.claim_reply("r1", true).unwrap().is_some());
+        assert!(file.unanswered("r1").is_none());
         assert_eq!(file.requests[0].state, RequestState::Answered);
         assert!(file.claim_reply("r1", true).unwrap().is_none());
         assert!(file.claim_reply("nope", true).is_err());

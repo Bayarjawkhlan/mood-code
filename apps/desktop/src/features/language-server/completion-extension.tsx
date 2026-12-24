@@ -4,15 +4,24 @@ import {
   closeCompletion,
   completionStatus,
   insertCompletionText,
-  pickedCompletion,
-  snippet
+  pickedCompletion
 } from '@codemirror/autocomplete'
-import type { Completion, CompletionContext, CompletionInfo, CompletionResult } from '@codemirror/autocomplete'
+import type {
+  Completion,
+  CompletionContext,
+  CompletionInfo,
+  CompletionResult,
+  CompletionSource
+} from '@codemirror/autocomplete'
 import { language as languageFacet, syntaxTree } from '@codemirror/language'
 import { Facet, Prec, StateEffect, StateField } from '@codemirror/state'
 import type { EditorState, Extension, Text } from '@codemirror/state'
 import { EditorView, ViewPlugin, keymap, showTooltip } from '@codemirror/view'
 import type { Tooltip, ViewUpdate } from '@codemirror/view'
+import { emmetCompletions } from '@/features/snippets/emmet'
+import { snippetCompletions, targetsOf } from '@/features/snippets/insert'
+import { choiceCompletions, insertSnippet, isChoosing } from '@/features/snippets/session'
+import { snippetVariable } from '@/features/snippets/variables'
 import {
   BoxIcon,
   BracesIcon,
@@ -38,16 +47,13 @@ import {
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import {
-  codeMirrorSnippet,
   completionTrigger,
   createRecentCompletions,
   isTypedWord,
   keywordNames,
   markupText,
   orderCompletions,
-  parseSnippet,
   signatureHint,
-  snippetCursor,
   typedLength,
   wordsIn
 } from './completion'
@@ -195,25 +201,26 @@ const editsAbove = (
 const insertText = (
   view: EditorView,
   completion: Completion,
-  text: string,
-  isSnippet: boolean,
+  { host, text, isSnippet }: Pick<Prepared, 'host' | 'text' | 'isSnippet'>,
   range: { from: number; to: number },
   extra: ReadonlyArray<Change>
 ) => {
-  const parsed = isSnippet ? parseSnippet(text) : null
-  const template = parsed ? codeMirrorSnippet(parsed) : null
-  if (template !== null) {
-    snippet(template)(view, completion, range.from, range.to)
-    if (extra.length > 0) view.dispatch({ changes: extra, userEvent: 'input.complete' })
+  const { state } = view
+  const annotations = pickedCompletion.of(completion)
+  if (!isSnippet) {
+    view.dispatch(
+      state.update(insertCompletionText(state, text, range.from, range.to), { changes: [...extra], annotations })
+    )
     return
   }
-  const transaction = view.state.update(
-    insertCompletionText(view.state, parsed ? parsed.text : text, range.from, range.to),
-    { changes: [...extra], annotations: pickedCompletion.of(completion) }
-  )
-  view.dispatch(transaction)
-  if (parsed)
-    view.dispatch({ selection: { anchor: transaction.changes.mapPos(range.from, -1) + snippetCursor(parsed) } })
+  const place = { state, path: host.path, root: host.project, clipboard: '', now: new Date() }
+  insertSnippet(view, {
+    snippet: text,
+    targets: targetsOf(state, range.from, range.to),
+    variable: (name, target, index) => snippetVariable(place, name, target, index),
+    extra,
+    annotations
+  })
 }
 
 type Prepared = {
@@ -283,7 +290,7 @@ const applyServerItem =
     const end = clamp(doc, Math.max(start, to + prepared.toDelta))
     const { additionalTextEdits } = prepared.item
     const extra = editsAbove(additionalTextEdits, prepared.requestDoc, prepared.requestFrom, doc, from)
-    insertText(view, completion, prepared.text, prepared.isSnippet, { from: start, to: end }, extra)
+    insertText(view, completion, prepared, { from: start, to: end }, extra)
     recent.record(prepared.host.project, completion.label)
     if (!additionalTextEdits) void applyResolvedEdits(view, prepared, from)
   }
@@ -625,6 +632,18 @@ const theme = EditorView.theme({
     minWidth: '0'
   },
   '.cm-tooltip-autocomplete ul li[aria-selected] .cm-completionDetail': { color: 'inherit', opacity: '0.75' },
+  '.cm-snippet-info > p': { padding: '8px 12px 0', fontSize: '12.5px' },
+  '.cm-snippet-preview': {
+    margin: '0',
+    padding: '8px 12px',
+    maxWidth: '26rem',
+    maxHeight: '16rem',
+    overflow: 'hidden',
+    fontFamily: 'var(--font-mono)',
+    fontSize: '11.5px',
+    lineHeight: '1.5',
+    whiteSpace: 'pre-wrap'
+  },
   '.cm-tooltip.cm-completionInfo': {
     padding: '0',
     borderRadius: '6px',
@@ -648,10 +667,22 @@ const enterInProse = (view: EditorView) => {
   return false
 }
 
+const unlessChoosing =
+  (source: CompletionSource): CompletionSource =>
+  (context) =>
+    isChoosing(context.state) ? null : source(context)
+
+const sourcesFor = ({ path }: CompletionHost) => {
+  const snippets = snippetCompletions(path, isInCommentOrString)
+  // In the order the list shows them.
+  const sources = [emmetCompletions(path), snippets('typed'), completionSource, snippets('begun')]
+  return [choiceCompletions, ...sources.map(unlessChoosing)]
+}
+
 export const completionFeatures = (host: CompletionHost): Extension => [
   completionHost.of(host),
   autocompletion({
-    override: [completionSource],
+    override: sourcesFor(host),
     icons: false,
     addToOptions: [{ render: kindIcon, position: 20 }]
   }),

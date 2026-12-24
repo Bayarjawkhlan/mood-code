@@ -32,14 +32,14 @@
         "default-src": "'self'",
         "script-src": "'self'",
         "style-src": "'self' 'unsafe-inline'",
-        "img-src": "'self' data: asset: http://asset.localhost blob: mood-preview: http://mood-preview.localhost",
+        "img-src": "'self' data: asset: http://asset.localhost blob: mood-preview: http://mood-preview.localhost mood-plugin: http://mood-plugin.localhost",
         "font-src": "'self'",
         "connect-src": "'self' ipc: http://ipc.localhost",
         "worker-src": "'self' blob:",
         "object-src": "'none'",
         "base-uri": "'self'",
         "form-action": "'none'",
-        "frame-src": "mood-preview: http://mood-preview.localhost"
+        "frame-src": "mood-preview: http://mood-preview.localhost mood-plugin: http://mood-plugin.localhost"
       },
       "dangerousDisableAssetCspModification": ["style-src"],
       "assetProtocol": { "enable": true, "scope": [] }
@@ -51,6 +51,7 @@
     "createUpdaterArtifacts": false,
     "macOS": {
       "signingIdentity": "-",
+      "entitlements": "Entitlements.plist",
       "minimumSystemVersion": "10.15"
     },
     "icon": [

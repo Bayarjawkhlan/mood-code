@@ -1,12 +1,12 @@
+mod check;
 pub mod policy;
 pub mod tools;
 
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::Duration;
 
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Manager, State};
@@ -14,13 +14,14 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::oneshot;
 
+use crate::agents::{ApprovalDecision, SessionHost};
 use crate::error::AppResult;
+use policy::{Coordinator, CoordinatorDecision};
 pub use tools::{ThreadLink, ToolReply};
 
 const MAX_REQUEST_BYTES: u64 = 1024 * 1024;
-const CALL_TIMEOUT: Duration = Duration::from_secs(60);
-// A wait is answered by the page at its own deadline; this margin only covers a page that never answers.
-const WAIT_MARGIN: Duration = Duration::from_secs(30);
+// The caller of a check from Settings; no real thread has this id.
+const CHECK_THREAD: &str = "settings-check";
 
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -38,6 +39,8 @@ struct Inner {
     tokens: Mutex<HashMap<String, String>>,
     channel: Mutex<Option<Channel<ThreadCall>>>,
     pending: Mutex<HashMap<u64, oneshot::Sender<ToolReply>>>,
+    // Bots' threads by whether the turn they run may use the owner's notes. One that is missing may not.
+    memory_open: Mutex<HashMap<String, bool>>,
     next: AtomicU64,
 }
 
@@ -97,14 +100,14 @@ impl Orchestration {
                 "This thread can no longer use the thread tools. Mood Code restarted; send a new prompt to reconnect.",
             );
         };
+        if request.tool == tools::MEMORY_GATE {
+            return self.memory_gate(&thread_id);
+        }
         if !tools::is_tool(&request.tool) {
             return ToolReply::error(format!("Unknown tool {}", request.tool));
         }
-        let timeout = if request.tool == "thread_wait" {
-            Duration::from_secs(tools::wait_secs(&request.args)) + WAIT_MARGIN
-        } else {
-            CALL_TIMEOUT
-        };
+        let timeout = tools::timeout(&request.tool, &request.args);
+        let is_create = request.tool == "thread_create";
         let call_id = self.0.next.fetch_add(1, Ordering::Relaxed) + 1;
         let (sender, receiver) = oneshot::channel();
         if let Ok(mut pending) = self.0.pending.lock() {
@@ -125,8 +128,37 @@ impl Orchestration {
             Ok(Err(_)) => ToolReply::error("Mood Code reloaded before it answered. Try again."),
             Err(_) => {
                 self.forget(call_id);
-                ToolReply::error("Mood Code did not answer in time. Try again.")
+                ToolReply::error(if is_create {
+                    "Mood Code did not answer in time, but it may still be making the sub-thread. Call thread_create again with exactly the same arguments: you get the first result, not a second sub-thread."
+                } else {
+                    "Mood Code did not answer in time. Try again."
+                })
             }
+        }
+    }
+
+    pub fn set_memory_open(&self, thread_id: &str, is_open: bool) {
+        if let Ok(mut open) = self.0.memory_open.lock() {
+            open.insert(thread_id.to_string(), is_open);
+        }
+    }
+
+    fn memory_gate(&self, thread_id: &str) -> ToolReply {
+        let is_open = self
+            .0
+            .memory_open
+            .lock()
+            .is_ok_and(|open| open.get(thread_id) == Some(&true));
+        if is_open {
+            ToolReply {
+                text: String::new(),
+                is_error: false,
+            }
+        } else {
+            ToolReply::error(
+                "People other than the owner read this thread, so the owner's notes are not available in it. Do not try \
+                 again; the owner can ask you in your own chat.",
+            )
         }
     }
 
@@ -173,16 +205,15 @@ impl Orchestration {
         Some(ThreadLink { port, token })
     }
 
-    pub fn reply(&self, call_id: u64, reply: ToolReply) {
+    // False when the call had already timed out, so the agent never saw this answer.
+    pub fn reply(&self, call_id: u64, reply: ToolReply) -> bool {
         let sender = self
             .0
             .pending
             .lock()
             .ok()
             .and_then(|mut pending| pending.remove(&call_id));
-        if let Some(sender) = sender {
-            let _ = sender.send(reply);
-        }
+        sender.is_some_and(|sender| sender.send(reply).is_ok())
     }
 
     // Dropping the senders answers every waiting call, so no agent hangs on a page that reloaded.
@@ -227,9 +258,8 @@ pub async fn threads_reply(
     orchestration: State<'_, Orchestration>,
     call_id: u64,
     reply: ToolReply,
-) -> AppResult<()> {
-    orchestration.reply(call_id, reply);
-    Ok(())
+) -> AppResult<bool> {
+    Ok(orchestration.reply(call_id, reply))
 }
 
 #[tauri::command]
@@ -240,6 +270,90 @@ pub async fn threads_plan(request: policy::PlanRequest) -> AppResult<policy::Pla
 #[tauri::command]
 pub async fn threads_result(request: policy::ResultRequest) -> AppResult<policy::ResultPost> {
     Ok(policy::result_post(&request))
+}
+
+#[derive(Deserialize, Debug)]
+#[serde(rename_all = "camelCase")]
+pub struct ApprovalQuery {
+    parent_id: String,
+    thread_id: String,
+    request_id: String,
+    coordinator: Coordinator,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct ApprovalView {
+    exact: Option<String>,
+    // Why the parent's agent may not allow it; None when it may.
+    refusal: Option<String>,
+}
+
+#[derive(Serialize, Debug, PartialEq)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum ApprovalVerdict {
+    Answered { exact: Option<String> },
+    // The request is gone: the user answered it, or the turn ended.
+    Gone,
+    Refused { reason: String },
+}
+
+#[tauri::command]
+pub async fn threads_approval(
+    host: State<'_, SessionHost>,
+    query: ApprovalQuery,
+) -> AppResult<Option<ApprovalView>> {
+    let Some(facts) = host.approval_facts(&query.thread_id, &query.request_id)? else {
+        return Ok(None);
+    };
+    let parent = host.access_of(&query.parent_id).await.unwrap_or_default();
+    let sub = host.access_of(&query.thread_id).await?;
+    Ok(Some(ApprovalView {
+        refusal: policy::allow_refusal(&query.coordinator, parent, sub, &facts),
+        exact: facts.exact,
+    }))
+}
+
+// The rules judge the pending request itself, not the shortened text the page shows.
+#[tauri::command]
+pub async fn threads_approve(
+    host: State<'_, SessionHost>,
+    query: ApprovalQuery,
+    decision: CoordinatorDecision,
+    reason: String,
+) -> AppResult<ApprovalVerdict> {
+    let parent = host.access_of(&query.parent_id).await?;
+    let sub = host.access_of(&query.thread_id).await?;
+    let Some(facts) = host.approval_facts(&query.thread_id, &query.request_id)? else {
+        return Ok(ApprovalVerdict::Gone);
+    };
+    if let Some(reason) =
+        policy::decision_refusal(decision, &reason, &query.coordinator, parent, sub, &facts)
+    {
+        return Ok(ApprovalVerdict::Refused { reason });
+    }
+    let answer = match decision {
+        CoordinatorDecision::Allow => ApprovalDecision::Once,
+        CoordinatorDecision::Deny => ApprovalDecision::Deny,
+    };
+    match host.answer_approval(&query.thread_id, &query.request_id, answer, Some(&reason)) {
+        Ok(()) => Ok(ApprovalVerdict::Answered { exact: facts.exact }),
+        Err(_) => Ok(ApprovalVerdict::Gone),
+    }
+}
+
+#[tauri::command]
+pub async fn threads_check(
+    orchestration: State<'_, Orchestration>,
+) -> AppResult<check::ToolsCheck> {
+    let link = orchestration.link(CHECK_THREAD).ok_or_else(|| {
+        crate::error::AppError::msg("Mood Code is not listening for thread tools; restart it")
+    })?;
+    check::run(link).await
 }
 
 #[cfg(test)]
@@ -264,13 +378,32 @@ mod tests {
         assert_eq!(orchestration.thread_of("guess"), None);
     }
 
+    #[tokio::test]
+    async fn notes_are_open_only_while_nobody_else_reads_the_thread() {
+        let orchestration = Orchestration::default();
+        orchestration.0.port.set(1).unwrap();
+        let link = orchestration.link("t-1").unwrap();
+        let ask = || {
+            orchestration.answer(tools::Request {
+                token: link.token.clone(),
+                tool: tools::MEMORY_GATE.into(),
+                args: Value::Null,
+            })
+        };
+        assert!(ask().await.is_error);
+        orchestration.set_memory_open("t-1", true);
+        assert!(!ask().await.is_error);
+        orchestration.set_memory_open("t-1", false);
+        assert!(ask().await.is_error);
+    }
+
     #[test]
     fn a_reply_reaches_the_waiting_call_once() {
         let orchestration = Orchestration::default();
         let (sender, mut receiver) = oneshot::channel();
         orchestration.0.pending.lock().unwrap().insert(7, sender);
-        orchestration.reply(7, ToolReply::error("x"));
-        orchestration.reply(7, ToolReply::error("y"));
+        assert!(orchestration.reply(7, ToolReply::error("x")));
+        assert!(!orchestration.reply(7, ToolReply::error("y")));
         assert_eq!(receiver.try_recv().unwrap().text, "x");
     }
 

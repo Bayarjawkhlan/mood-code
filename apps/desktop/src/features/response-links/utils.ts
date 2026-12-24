@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } from 'react'
+import { revealInFile } from '@/features/editor/buffers'
 import { useEditor } from '@/features/editor/store'
-import { revealInFile } from '@/features/editor/utils'
 import { isInside } from '@/features/files/paths'
 import { revealInFinder, revealInTree } from '@/features/files/utils'
 import { useLayout } from '@/features/shell/store'
@@ -216,8 +216,11 @@ const openHere = (target: ResolvedPath, ref: PathRef, location: LocationKey | nu
     useLayout.getState().showRightSidebar('files')
   }
   if (!target.isDir) {
-    if (ref.line === null) useEditor.getState().openFile(target.path)
-    else revealInFile(target.path, { line: ref.line, column: (ref.column ?? 1) - 1, length: 0 })
+    if (ref.line === null) useEditor.getState().openFile(target.path, { isPreview: true })
+    else {
+      const place = { line: ref.line, column: (ref.column ?? 1) - 1, length: 0 }
+      revealInFile(target.path, place, { isPreview: true })
+    }
   } else if (location === null) {
     revealInFinder(target.path)
   }

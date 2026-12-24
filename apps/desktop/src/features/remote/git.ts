@@ -1,6 +1,6 @@
 import type { CommandOf, CommandResult, ErrorCode, GitPushView, Outcome } from '@mood-code/protocol'
 import { useGit } from '@/features/git/store'
-import { generateMessage, localName, prOptions, refreshAll } from '@/features/git/utils'
+import { generateMessage, leavesOutCredits, localName, prOptions, refreshAll } from '@/features/git/utils'
 import { isRunning, threadRootIn } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
@@ -78,7 +78,7 @@ const push = async (root: string, createPr: boolean): Promise<GitPushView> => {
   if (!createPr) return { ...view, pullRequestUrl: null }
   const target = `${pushed.remote}/${pushed.branch}`
   try {
-    return { ...view, pullRequestUrl: await ipc.ghPrCreate(root, prOptions()) }
+    return { ...view, pullRequestUrl: await ipc.ghPrCreate(root, prOptions(root)) }
   } catch (error) {
     const reason = errorText(error)
     throw new Error(`Pushed to ${target}, but gh could not open the pull request: ${reason}`, { cause: error })
@@ -104,7 +104,7 @@ const commit = async (root: string, command: CommandOf<'gitCommit'>) => {
   if (paths !== null && paths.length === 0) return refuse('badRequest', 'Choose at least one file to commit.')
   const message = command.message.trim() === '' ? await generateMessage(root) : command.message.trim()
   if (paths !== null) await stageOnly(root, paths)
-  const made = await ipc.gitCommit(root, message, paths === null, false)
+  const made = await ipc.gitCommit(root, message, paths === null, false, leavesOutCredits())
   if (command.plan === 'commit') return ok({ type: 'gitCommit', hash: made.hash, summary: made.summary, push: null })
   try {
     const pushed = await push(root, command.plan === 'createPr')
@@ -126,7 +126,8 @@ const discard = async (root: string, path: string) => {
     const trashed = await ipc.remoteFileTrash(root, [path])
     return trashed.status === 'ok' ? ok({ type: 'gitDiscard' }) : trashed
   }
-  await ipc.gitDiscard(root, [path])
+  const { problem } = await ipc.gitDiscard(root, [path])
+  if (problem !== null) return refuse('invalidState', problem)
   return ok({ type: 'gitDiscard' })
 }
 

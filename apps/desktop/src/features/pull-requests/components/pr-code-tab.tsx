@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Skeleton } from '@/components/ui/skeleton'
+import { DiffFold } from '@/features/editor/components/diff-fold'
 import { useEditor } from '@/features/editor/store'
 import { joinPath } from '@/features/files/paths'
 import { formatCount } from '@/features/git/utils'
@@ -142,14 +143,16 @@ export const PrCodeTab = ({ pr, root }: { pr: PrDetail; root: string | null }) =
                   <Trans>Open in editor</Trans>
                 </Button>
               </div>
-              <PrFileDiff
-                key={file.path}
-                repo={pr.repo}
-                base={current.files.mergeBase}
-                head={pr.headOid}
-                file={file}
-                reviewKey={reviewKey(target)}
-              />
+              <DiffFold key={file.path} root={root} path={file.path} lines={file.additions + file.deletions}>
+                <PrFileDiff
+                  key={file.path}
+                  repo={pr.repo}
+                  base={current.files.mergeBase}
+                  head={pr.headOid}
+                  file={file}
+                  reviewKey={reviewKey(target)}
+                />
+              </DiffFold>
             </>
           ) : null}
         </div>

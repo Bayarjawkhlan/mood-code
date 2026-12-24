@@ -10,9 +10,9 @@ import {
 import { useEffect, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import { useEditor } from '@/features/editor/store'
-import { followMovedFiles, tabsUnder } from '@/features/editor/utils'
+import { openDocuments, tabsUnder } from '@/features/editor/tabs'
 import { isRemotePath } from '@/features/environments/mirror'
-import { createAt, refuseOnRemote, renameAt, transferAt, trashAt } from '@/features/environments/utils'
+import { createAt, refuseOnRemote, renameAt, targetsAt, transferAt, trashAt } from '@/features/environments/utils'
 import { gitChange } from '@/features/git/utils'
 import { useSearch } from '@/features/search/store'
 import { useSettings } from '@/features/settings/store'
@@ -24,6 +24,7 @@ import { copyToClipboard } from '@/features/sidebar/utils'
 import { commandTabKey, newTerminal } from '@/features/terminal/utils'
 import type { DirEntry, GitFile, MovedPath } from '@/lib/ipc'
 import { FOLDER_CHANGE_PRIORITY, MAX_STICKY_ROWS, ROW_HEIGHT, STICKY_MAX_SHARE } from './constants'
+import { moveWithImports } from './import-moves'
 import { baseName, isInside, joinPath, parentFolder, relativeTo } from './paths'
 import { useFiles } from './store'
 import type { FileDraft, GitDecorations, StickyRow, TreeItem, TreeRow } from './types'
@@ -271,13 +272,6 @@ export const copyItems = (paths: Array<string>) => useFiles.getState().setClipbo
 
 export const cutItems = (paths: Array<string>) => useFiles.getState().setClipboard({ mode: 'cut', paths })
 
-const followMoves = (moves: ReadonlyArray<MovedPath>) => {
-  const changed = moves.filter((move) => move.from !== move.to)
-  if (changed.length === 0) return
-  followMovedFiles(changed)
-  useFiles.getState().followMoves(changed)
-}
-
 const intoItself = (sources: ReadonlyArray<string>, folder: string) =>
   sources.find((source) => isInside(source, folder))
 
@@ -301,8 +295,13 @@ export const pasteInto = async (item: TreeItem) => {
   }
   try {
     if (clipboard.mode === 'cut') {
-      const moves = await transferAt(clipboard.paths, folder, 'move')
-      followMoves(moves)
+      // A name that is taken there gets another one, which the imports have to know.
+      const planned = await targetsAt(clipboard.paths, folder)
+      const moves = await moveWithImports(
+        planned.map((move) => ({ ...move, isDir: entryAt(move.from)?.isDir === true })),
+        () => transferAt(clipboard.paths, folder, 'move')
+      )
+      if (!moves) return
       files.setClipboard(null)
       selectPaste(item.root, folder, moves)
     } else {
@@ -323,14 +322,15 @@ export const startRename = (item: TreeItem) => {
 
 // Resolves to an error message for the name field, or null once the item has its new name.
 export const renameItem = async (path: string, name: string): Promise<string | null> => {
+  const files = useFiles.getState()
   let renamed: string
   try {
-    renamed = await renameAt(path, name)
+    const planned = { from: path, to: joinPath(parentFolder(path), name), isDir: entryAt(path)?.isDir === true }
+    const moves = await moveWithImports([planned], async () => [{ from: path, to: await renameAt(path, name) }])
+    renamed = moves?.[0]?.to ?? path
   } catch (error) {
     return errorText(error)
   }
-  followMoves([{ from: path, to: renamed }])
-  const files = useFiles.getState()
   files.setRenaming(null)
   selectPath(renamed)
   await files.refreshLoaded()
@@ -339,9 +339,7 @@ export const renameItem = async (path: string, name: string): Promise<string | n
 
 export const unsavedUnder = (paths: ReadonlyArray<string>) => {
   const { dirty, groups } = useEditor.getState()
-  const unsaved = groups
-    .flatMap((group) => group.tabs)
-    .filter((tab) => dirty[tab.id] && paths.some((path) => isInside(path, tab.path)))
+  const unsaved = openDocuments(groups).filter((tab) => dirty[tab.id] && paths.some((path) => isInside(path, tab.path)))
   return [...new Set(unsaved.map((tab) => tab.name))]
 }
 
@@ -360,11 +358,14 @@ export const trashItems = async (paths: Array<string>) => {
   } catch (error) {
     const reason = errorText(error)
     toast.error(t`Could not move to the Trash: ${reason}`)
-    return
+    return false
   }
-  useEditor.getState().removeTabs(tabsUnder(paths))
+  const { groups, removeTabs, dropBookmarks } = useEditor.getState()
+  removeTabs(tabsUnder(groups, paths))
+  dropBookmarks((path) => paths.some((gone) => isInside(gone, path)))
   files.forget(paths)
   await files.refreshLoaded()
+  return true
 }
 
 export const openToSide = (item: TreeItem) => {

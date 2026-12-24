@@ -3,7 +3,7 @@ import { emit, listen } from '@tauri-apps/api/event'
 import type { EventCallback } from '@tauri-apps/api/event'
 import { homeDir } from '@tauri-apps/api/path'
 import { getCurrentWebviewWindow } from '@tauri-apps/api/webviewWindow'
-import type { Command, FileTransferMode, Outcome, Event as RemoteEvent } from '@mood-code/protocol'
+import type { Command, FileExpected, FileTransferMode, Outcome, Event as RemoteEvent } from '@mood-code/protocol'
 import type { Settings } from '@/features/settings/types'
 import type { KeyOverrides } from '@/features/shortcuts/types'
 
@@ -40,6 +40,45 @@ export type OsPermission = {
 }
 
 export type DirEntry = { name: string; path: string; isDir: boolean; isIgnored: boolean }
+export type TextFormat = {
+  // UTF-16 always has its byte order mark.
+  encoding: 'utf8' | 'utf8Bom' | 'utf16Le' | 'utf16Be'
+  // `mixed` is anything but all \n or all \r\n; a save then keeps the ending of every line that did not change.
+  lineEnding: 'lf' | 'crlf' | 'mixed'
+}
+// `text` always has \n endings and no byte order mark. `version` changes with any byte of the file.
+export type TextFile = { text: string; format: TextFormat; version: string }
+export type FileRead =
+  | ({ type: 'text' } & TextFile)
+  // The first part of a file that is too large to open whole.
+  | ({ type: 'start'; size: number } & TextFile)
+  | { type: 'tooLarge'; size: number }
+  | { type: 'binary' }
+  | { type: 'unknownEncoding' }
+  | { type: 'notAFile' }
+  | { type: 'missing' }
+// Null where no `.editorconfig` says anything about the file.
+export type EditorConfig = {
+  indentStyle: 'space' | 'tab' | null
+  indentSize: number | null
+  tabWidth: number | null
+  lineEnding: 'lf' | 'crlf' | null
+  finalNewline: boolean | null
+  trimTrailingSpaces: boolean | null
+  maxLineLength: number | null
+}
+
+// Unsaved text kept over a restart. `savedText` is what the edits started from, null when it is not known.
+export type EditorDraft = {
+  id: string
+  text: string
+  savedText: string | null
+  format: TextFormat
+  savedFormat: TextFormat
+  version: string | null
+}
+export type ExpectedFile = { type: 'any' } | { type: 'missing' } | { type: 'version'; version: string }
+export type FileWrite = { type: 'written'; version: string } | { type: 'changed' }
 export type ResolvedPath = { path: string; isDir: boolean }
 
 // `title` is an HTML page's `<title>`; `text` is sent for Markdown files only.
@@ -51,7 +90,8 @@ export type FoundIcon = { path: string; dataUrl: string }
 
 // `code` is git's two-column status, index then work tree: 'M ', ' M', 'MM', '??'.
 export type GitFile = { path: string; code: string }
-export type GitStatus = { isRepo: boolean; branch: string | null; files: Array<GitFile> }
+// `problem` is set when Git could not tell; `isRepo` false then does not mean there is no repository.
+export type GitStatus = { isRepo: boolean; problem: string | null; branch: string | null; files: Array<GitFile> }
 // `base` null: the repo has no remote, so the numbers are the uncommitted changes.
 export type GitDiffSummary = { base: string | null; added: number; removed: number; files: number }
 export type GitBranch = {
@@ -67,22 +107,100 @@ export type GitBranch = {
 }
 // `defaultBranch`: what the remote's HEAD points at, else a local main or master.
 export type GitBranches = { current: string | null; defaultBranch: string | null; branches: Array<GitBranch> }
-export type GitFileVersions = { original: string | null; modified: string | null }
+export type GitFileVersions = { original: string | null; modified: TextFile | null }
+// Why Git has no lines to show or stage for a file. `changed` is an index that moved on meanwhile.
+export type NoGitLines =
+  | 'notRepo'
+  | 'link'
+  | 'submodule'
+  | 'filter'
+  | 'binary'
+  | 'encoding'
+  | 'tooLarge'
+  | 'conflict'
+  | 'changed'
+// `text` is null when its id was among the known ones.
+export type GitBlob = { id: string; text: string | null }
+// `root` is the top folder of the repository and the names are relative to it; `headName` differs after a staged rename.
+export type GitFileBase =
+  | {
+      type: 'known'
+      root: string
+      name: string
+      headName: string
+      commit: string | null
+      head: GitBlob | null
+      index: GitBlob | null
+    }
+  | { type: 'none'; reason: NoGitLines }
+type GitStageOutcome = { type: 'staged' } | { type: 'refused'; reason: NoGitLines }
+// Times are in seconds. `parent` is null for a line that came with the file.
+export type GitBlamedCommit = {
+  id: string
+  author: string
+  mail: string
+  time: number
+  summary: string
+  name: string
+  parent: string | null
+  parentName: string | null
+}
+// Lines count from 1; `commit` is a place in `commits`.
+export type GitBlame = {
+  commits: Array<GitBlamedCommit>
+  lines: Array<{ line: number; count: number; commit: number }>
+}
+// `name` is null where the commit deleted the file, `parentName` where it added it. `line` is set for some lines only.
+export type GitHistoryEntry = Omit<GitBlamedCommit, 'name'> & { name: string | null; line: number | null }
+type GitHistory = { entries: Array<GitHistoryEntry>; hasMore: boolean }
+type GitFileThen = { commit: string; text: string | null }
+export type GitConflictKind = 'bothChanged' | 'deletedByUs' | 'deletedByThem' | 'other'
+// `count` is null when there is no text to read. `hasMarkers` also sees what is left of a conflict edited by hand.
+export type GitConflictFile = {
+  path: string
+  kind: GitConflictKind
+  markerSize: number
+  count: number | null
+  hasMarkers: boolean
+  isBinary: boolean
+  isOnDisk: boolean
+}
+export type GitConflicts = {
+  sides: { ours: string | null; theirs: string | null }
+  files: Array<GitConflictFile>
+}
+// What `gitDiscardUndo` needs to put a file back.
+export type GitDiscarded = { path: string; before: unknown; after: string | null }
+// With a `problem`, discarding stopped, and `items` are the files that could not be put back after it.
+export type GitDiscardOutcome = { items: Array<GitDiscarded>; problem: string | null }
+export type GitLeftAlone = { path: string; text: string | null }
 export type GitCommitResult = { hash: string; summary: string }
 
 // `path` is the project's folder inside the worktree; `root` the worktree itself (they differ for a subfolder project).
-export type WorktreeOptions = { location: string; fromRemote: boolean; keepMainUpToDate: boolean }
+export type WorktreeOptions = {
+  location: string
+  fromRemote: boolean
+  keepMainUpToDate: boolean
+  // The remote's version is used only while it has every commit of the local branch.
+  keepsLocal?: boolean
+}
 
 export type PrOptions = {
   draft: boolean
   useTemplate: boolean
   // The commit message agent writes the title and description; null takes them from the template or the commits.
   describeWith: { account: InstanceRef; model: string | null } | null
+  leaveOutCredits: boolean
+  // A line at the end of the description, and the title when nothing else gives one.
+  mention: { title: string; line: string } | null
 }
 
 export type CreatedWorktree = { path: string; root: string; branch: string; copied: Array<string> }
 
-export type WorktreeState = { exists: boolean; uncommitted: number; unmerged: number | null }
+// Files git ignores that only the worktree has. Not `complete` means the check hit a limit, so there may be more.
+export type IgnoredFiles = { count: number; complete: boolean }
+
+export type WorktreeState = { exists: boolean; uncommitted: number; unmerged: number | null; ignored: IgnoredFiles }
 
 export type WorktreeMergeResult = { base: string; commit: string }
 
@@ -116,8 +234,13 @@ export type SubThreadPlanRequest = {
   hint: string | null
   latestPrompt: string
   accounts: Array<{ instanceId: string; kind: AgentKind; windows: Array<UsageWindow> }>
+  dependsOn: Array<SubThreadDependency>
   now: number
 }
+
+export type DependencyState = 'completed' | 'pending' | 'failed'
+
+type SubThreadDependency = { threadId: string; title: string; own: boolean; state: DependencyState }
 
 export type SubThreadPlan =
   | {
@@ -128,6 +251,7 @@ export type SubThreadPlan =
       access: Access
       depth: number
       queued: boolean
+      waitsOn: Array<string>
     }
   | { type: 'refused'; reason: string }
 
@@ -137,6 +261,8 @@ export type SubThreadResultRequest = {
   threadId: string
   title: string
   outcome: SubThreadOutcome
+  report: { status: ReportStatus; summary: string } | null
+  cutOff: boolean
   reply: string | null
   parentRunning: boolean
   wake: boolean
@@ -144,7 +270,175 @@ export type SubThreadResultRequest = {
 
 type SubThreadWake = 'now' | 'afterTurn' | 'off'
 
-export type SubThreadResultPost = { text: string; wake: SubThreadWake }
+export type ReportStatus = 'completed' | 'failed' | 'blocked'
+
+export type SubThreadResultPost = { text: string; wake: SubThreadWake; status: ReportStatus }
+
+export type CoordinatorApprovalQuery = {
+  parentId: string
+  threadId: string
+  requestId: string
+  coordinator: { enabled: boolean; requester: string | null }
+}
+
+export type CoordinatorApprovalView = { exact: string | null; refusal: string | null }
+
+export type CoordinatorApprovalVerdict =
+  | { type: 'answered'; exact: string | null }
+  | { type: 'gone' }
+  | { type: 'refused'; reason: string }
+
+export type ThreadToolsCheck = { version: string; tools: Array<string> }
+
+export type AutomationToolName =
+  | 'automation_list'
+  | 'automation_create'
+  | 'automation_update'
+  | 'automation_run'
+  | 'automation_delete'
+  | 'automation_history'
+
+export type JobToolName = 'job_hand_in' | 'job_update' | 'job_list' | 'job_create' | 'job_review' | 'job_plan'
+
+export type CheckInput = {
+  path: string
+  why: 'script' | 'config' | 'named' | 'testDeleted' | 'testSkipped'
+  detail: string | null
+}
+
+export type JobChanges = {
+  tree: string
+  // Null while something is not committed.
+  commit: string | null
+  // A commit with these files, for the check and the reviewer; it may be on no branch. Null for a live look.
+  snapshot: string | null
+  added: number
+  removed: number
+  fileCount: number
+  files: Array<{ path: string; added: number | null; removed: number | null }>
+  inputs: Array<CheckInput>
+  // New files too large to be looked at.
+  skipped: Array<string>
+}
+
+export type JobReading = 'committed' | 'folder' | 'live'
+
+export type GitOperation = 'merge' | 'rebase' | 'cherryPick' | 'revert' | 'bisect' | 'other'
+
+export type JobCommitted =
+  | { kind: 'done'; commit: string; tree: string }
+  | { kind: 'hookFailed'; output: string }
+  | { kind: 'unfinished'; operation: GitOperation }
+  | { kind: 'otherBranch'; branch: string | null }
+  | { kind: 'tooLarge'; paths: Array<string> }
+
+// The check runs in a clean copy of the commit; `base` is a branch and its commit, `owner` the user's own checkout.
+export type CheckedCommit = {
+  commit: string
+  base: [string, string] | null
+  owner: string
+  // A failure is not tried again in the folder itself.
+  isAlone: boolean
+}
+
+// What keeps a branch from moving while it is checked out.
+export type LandObstacle =
+  | { kind: 'changes'; folder: string; paths: Array<string>; count: number }
+  | { kind: 'operation'; folder: string; operation: GitOperation }
+  | { kind: 'locked' | 'sparse' | 'severalCheckouts'; folder: string }
+  | { kind: 'inTheWay' | 'submodule' | 'sameName'; folder: string; paths: Array<string> }
+
+// Commits the work holds that are not the job's: the remote has them, or the branch a landing branch began on.
+export type LandOthers = { name: string; count: number; tip: string; canForward: boolean; isOnBase: boolean }
+
+export type LandLook = {
+  target: string | null
+  commit: string | null
+  tree: string | null
+  uncommitted: number | null
+  behind: number
+  ahead: number
+  conflicts: Array<string>
+  isLanded: boolean
+  isStartCurrent: boolean
+  foreign: number
+  others: LandOthers | null
+  checkout: string | null
+  obstacle: LandObstacle | null
+}
+
+export type LandUpdated =
+  | { kind: 'done'; commit: string; tree: string }
+  | { kind: 'conflict'; files: Array<string> }
+  | { kind: 'hookFailed'; output: string }
+
+export type LandMoved =
+  | { kind: 'done' | 'already'; commit: string }
+  | { kind: 'elsewhere'; commit: string | null }
+  | { kind: 'blocked'; obstacle: LandObstacle }
+  | { kind: 'left'; folder: string; paths: Array<string> }
+
+export type LandRecovered =
+  | { kind: 'done'; commit: string }
+  // `restored` names files that were put back to what they were before the move.
+  | { kind: 'nothing'; restored: Array<string> }
+  | { kind: 'blocked'; obstacle: LandObstacle }
+  | { kind: 'left'; folder: string; paths: Array<string>; restored: Array<string> }
+
+export type LandUndone =
+  | { kind: 'done' | 'elsewhere' }
+  | { kind: 'pushed'; remote: string }
+  | { kind: 'blocked'; obstacle: LandObstacle }
+  | { kind: 'left'; folder: string; paths: Array<string> }
+
+export const RISK_RULES = [
+  'secret',
+  'agentRules',
+  'ci',
+  'auth',
+  'payment',
+  'migration',
+  'dependencies',
+  'buildConfig',
+  'deletion',
+  'submodule',
+  'fileMode',
+  'unknownKind',
+  'size'
+] as const
+
+type RiskRule = (typeof RISK_RULES)[number]
+
+export type JobRisk = { rule: RiskRule; path: string | null; count: number }
+
+export type JobCommitLine = { commit: string; summary: string; author: string; at: number }
+
+export type JobReviewPlace = {
+  diff: { path: string; isCut: boolean } | null
+  folder: string | null
+  attached: Array<string>
+}
+
+export type JobCheckResult = {
+  // `onlyThere`: it fails in the clean copy and passes in the agent's folder.
+  outcome: 'passed' | 'failed' | 'timedOut' | 'stopped' | 'onlyThere'
+  code: number | null
+  output: string
+  isCut: boolean
+  durationMs: number
+}
+
+export type CheckSuggestion = { command: string; from: string }
+
+export type BotToolName =
+  | 'bot_trigger_create'
+  | 'bot_trigger_update'
+  | 'bot_trigger_delete'
+  | 'bot_trigger_list'
+  | 'bot_item_add'
+  | 'bot_item_update'
+  | 'bot_item_list'
+  | 'bot_suggest'
 
 type ThreadToolName =
   | 'thread_create'
@@ -152,8 +446,16 @@ type ThreadToolName =
   | 'thread_read'
   | 'thread_wait'
   | 'thread_list'
-  | 'bot_trigger_create'
-  | 'bot_trigger_list'
+  | 'thread_report'
+  | 'thread_ask'
+  | 'thread_reply'
+  | 'thread_stop'
+  | 'thread_approve'
+  | 'thread_handoff'
+  | 'project_ask'
+  | BotToolName
+  | AutomationToolName
+  | JobToolName
 
 export type ThreadToolCall = { callId: number; threadId: string; tool: ThreadToolName; args: unknown }
 
@@ -165,8 +467,20 @@ export type WorktreeEntry = {
   missing: boolean
   merged: boolean
   uncommitted: number
-  size: number
+  // Commits that exist on no remote and not in the default branch.
+  unpushed: number
+  ignored: IgnoredFiles
+  // Null when the list was asked for without sizes.
+  size: number | null
 }
+
+// `merged` also needs the branch merged into the default one, `pushed` that no commit exists only here.
+export type WorktreeCleanupRule = 'clean' | 'merged' | 'pushed'
+
+export type WorktreeCleanup =
+  | { kind: 'removed' | 'missing' | 'uncommitted' | 'notMerged' | 'unpushed' }
+  | { kind: 'ignoredFiles'; ignored: IgnoredFiles }
+
 // `added` and `removed` are null for binary files.
 type GitFileStat = { path: string; added: number | null; removed: number | null }
 // `remote` is where a push without an upstream goes.
@@ -251,6 +565,7 @@ export type IssueQuery = {
 }
 type IssueComment = { author: string | null; body: string; createdAt: string; url: string }
 export type IssueDetail = {
+  isOwn: boolean
   number: number
   title: string
   state: IssueState
@@ -370,7 +685,7 @@ export type MergeMethod = 'squash' | 'merge' | 'rebase'
 // `side` is GitHub's: LEFT is the base version, RIGHT the head. Lines are 1-based and inclusive.
 export type PrReviewComment = { path: string; side: 'LEFT' | 'RIGHT'; startLine: number; line: number; body: string }
 export type PrAction =
-  | { type: 'merge'; method: MergeMethod; deleteBranch: boolean }
+  | { type: 'merge'; method: MergeMethod; deleteBranch: boolean; leaveOutCredits: boolean }
   | { type: 'close' }
   | { type: 'reopen' }
   | { type: 'ready' }
@@ -444,6 +759,8 @@ export type ProviderCapabilities = {
   moveSession: boolean
   usage: boolean
   allowForSession: boolean
+  // False when nothing keeps the agent from reading any file on this Mac in a turn for someone else.
+  limitsReads: boolean
 }
 
 export type ProviderKindInfo = {
@@ -603,7 +920,13 @@ export type UsageDashboard = {
 }
 
 // `languages` null means Whisper's ~100; otherwise ISO 639-1 codes.
-export type VoiceModelInfo = { id: string; installed: boolean; sizeBytes: number; languages: Array<string> | null }
+export type VoiceModelInfo = {
+  id: string
+  installed: boolean
+  sizeBytes: number
+  partialBytes: number
+  languages: Array<string> | null
+}
 // `keepLoadedMinutes` null keeps the model loaded until the app quits.
 export type VoiceTranscribeOptions = {
   model: string
@@ -611,7 +934,22 @@ export type VoiceTranscribeOptions = {
   useGpu: boolean
   keepLoadedMinutes: number | null
 }
-export type VoiceDownloadProgress = { downloaded: number; total: number }
+export type VoiceDownloadFailure =
+  | { type: 'connection' }
+  | { type: 'server'; status: number }
+  | { type: 'checksum' }
+  | { type: 'diskFull'; needed: number; free: number }
+  | { type: 'storage'; reason: string }
+export type VoiceDownload =
+  | { type: 'idle' }
+  | {
+      type: 'running'
+      model: string
+      downloaded: number
+      total: number
+      phase: 'downloading' | 'retrying' | 'checking'
+    }
+  | { type: 'failed'; model: string; failure: VoiceDownloadFailure }
 
 export type SessionOptions = {
   model: string | null
@@ -621,6 +959,8 @@ export type SessionOptions = {
   access: Access
   // Absolute folders outside the working folder the agent may read; applied from the next turn.
   extraDirs: Array<string>
+  // Applied when the agent starts.
+  leaveOutCredits: boolean
 }
 
 // Mirrors `claude::Start`: how a Claude session must start again until a prompt makes the CLI save it.
@@ -650,6 +990,7 @@ export type SessionEvent =
   | { type: 'toolEdits'; id: string; edits: Array<ToolEdit> }
   | { type: 'thinking'; text: string; parentToolUseId: string | null }
   | { type: 'subagent'; id: string; name: string; description: string; status: SubagentStatus }
+  | { type: 'turnTokens'; tokens: number }
   | { type: 'turnDone'; ok: boolean; stopped: boolean; costUsd: number | null; durationMs: number | null }
   | { type: 'usage'; account: AccountRef; windows: Array<UsageWindow> }
   // `resetsAt` (Unix ms) is null when the CLI did not say when the limit resets.
@@ -678,42 +1019,141 @@ export type OpenSessionRequest = {
   simulators: boolean
   // Whether the thread's agent gets the thread tools (thread_create, thread_send, thread_read, thread_wait, thread_list).
   threads: boolean
+  // Set on a job's reviewer or planner: Rust opens it with no way to write and one tool to answer with.
+  helper?: 'review' | 'plan'
+  // Set on a thread that answers a question about this project: Rust lets it read there and nowhere else.
+  asks?: MemoryProject
   // Set on a bot's chat and its workers; Rust puts the bot's soul and memory in front of the prompts.
   bot?: BotRequest
+  // Whether the next turn works for someone else, so the agent starts with its limits.
+  limited?: boolean
+  // The thread works on a job, so Git in its agent's shell is set up to refuse a push. A guard against habit: the agent
+  // can take it off, OpenCode does not get it, and `gh` does not know it.
+  noPush?: boolean
+  // Set while the thread is a run of this automation, so the rules its owner always allows apply.
+  automation?: string
 }
 
-type BotRole = 'chat' | 'worker'
+// A `look` session is read-only: Rust refuses every approval but a few reading commands.
+type BotRole = 'chat' | 'worker' | 'look'
 type BotRequest = { botId: string; role: BotRole }
-export type BotTemplate = 'maintainer' | 'reviewer' | 'blank'
+export type FaceCharacter =
+  | 'calm'
+  | 'cheery'
+  | 'sleepy'
+  | 'curious'
+  | 'grumpy'
+  | 'startled'
+  | 'focused'
+  | 'shy'
+  | 'sly'
+  | 'proud'
+  | 'frazzled'
+  | 'cool'
+  | 'dreamy'
+  | 'chatty'
+  | 'picky'
+  | 'winky'
+export type FaceColor = 'red' | 'orange' | 'yellow' | 'green' | 'cyan' | 'blue' | 'purple' | 'gray'
+// A picture is a PNG, JPEG or WebP data URL of 128 KB or less.
+export type Face = { type: 'drawn'; character: FaceCharacter; color: FaceColor } | { type: 'picture'; dataUrl: string }
+// `toHour` is the first hour it no longer looks, up to 24.
+export type LookAround = {
+  enabled: boolean
+  focus: string
+  everyHours: number
+  weekdaysOnly: boolean
+  fromHour: number
+  toHour: number
+}
+export type BotNotify = 'all' | 'needsYou' | 'none'
+type StarterRepeat =
+  | { type: 'minutes'; every: number }
+  | { type: 'hourly'; minute: number }
+  | { type: 'daily'; hour: number; minute: number }
+  | { type: 'weekdays'; hour: number; minute: number }
+  | { type: 'weekly'; weekdays: Array<number>; hour: number; minute: number }
+  | { type: 'monthly'; day: number; hour: number; minute: number }
+  | { type: 'custom'; cron: string }
+export type StarterEvent =
+  | 'ciFailed'
+  | 'ciPassed'
+  | 'pullRequestOpened'
+  | 'pullRequestReady'
+  | 'pullRequestMerged'
+  | 'pullRequestClosed'
+  | 'reviewRequested'
+  | 'issueOpened'
+  | 'issueLabeled'
+  | 'releasePublished'
+  | 'mentioned'
+// What a template or a shared file brings along: no repository, project or access, and it never runs by itself.
+export type StarterTrigger = {
+  name: string
+  when: { type: 'schedule'; repeat: StarterRepeat } | { type: 'github'; event: StarterEvent }
+  prompt: string
+}
+export type NamedText = { name: string; text: string }
+// A new bot's folder. `skills` are named by folder, `memory` as `MEMORY.md` or `memory/<file>.md`; an empty soul gets
+// only its heading.
+export type BotContents = {
+  soul: string
+  skills: Array<NamedText>
+  triggers: Array<StarterTrigger>
+  memory: Array<NamedText>
+}
+// A `.moodbot.json` file. Rust refuses keys it does not know; `memory` is missing when empty.
+export type BotPackage = {
+  format: string
+  version: number
+  name: string
+  face: Face | null
+  soul: string
+  skills: Array<NamedText>
+  triggers: Array<StarterTrigger>
+  memory?: Array<NamedText>
+}
+export type FoundPackage = { package: BotPackage; source: string }
 type BotProject = { id: string; name: string; path: string }
 // `homeFolder` may start with `~/`; Rust stores it expanded.
 export type BotSettings = {
   name: string
+  handle: string
   instanceId: string
   model: string | null
   homeFolder: string
   projects: Array<BotProject>
   accessOwner: Access
   accessOthersMax: Access
+  face: Face
+  lookAround: LookAround
+  notify: BotNotify
 }
 export type GithubEvent =
   | 'ciFailed'
+  | 'ciPassed'
   | 'pullRequestOpened'
+  | 'pullRequestReady'
+  | 'pullRequestMerged'
+  | 'pullRequestClosed'
   | 'reviewRequested'
   | 'issueOpened'
   | 'issueLabeled'
+  | 'releasePublished'
   | 'mentioned'
-// A `github` trigger needs at least one `owner/name`; Rust keeps `branch` only for CI and pull requests and requires
-// `label` for Issue labeled.
+// A `github` trigger needs at least one `owner/name`; Rust requires a label filter for Issue labeled.
 export type TriggerWhen =
   | { type: 'schedule'; repeat: Repeat }
-  | { type: 'github'; event: GithubEvent; repos: Array<string>; branch: string | null; label: string | null }
+  | { type: 'github'; event: GithubEvent; repos: Array<string>; filters: Array<EventFilter> }
 // `chat` posts into the bot's chat; the others start a worker in one of the bot's projects.
 export type WorkIn =
   | { type: 'chat' }
   | { type: 'worktree'; projectId: string }
   | { type: 'checkout'; projectId: string }
-// `anchorAt` (Unix ms): due times at or before it are handled; Rust moves it on create, a new `when` and resume.
+type TriggerOverlap = 'skip' | 'wait' | 'parallel'
+// Someone other than the owner asked for it: it never fires before `botsTriggerApprove`, and never above `cap`.
+export type TriggerProposal = { by: string; cap: Access }
+// `anchorAt` (Unix ms): what happened at or before it is handled; Rust moves it on create, a new `when` and resume.
 export type Trigger = {
   id: string
   name: string
@@ -722,15 +1162,32 @@ export type Trigger = {
   workIn: WorkIn
   access: Access
   enabled: boolean
+  overlap: TriggerOverlap
+  retries: number
+  proposal: TriggerProposal | null
   anchorAt: number
   createdAt: number
 }
-export type TriggerDraft = Pick<Trigger, 'name' | 'when' | 'prompt' | 'workIn' | 'access' | 'enabled'>
+export type TriggerDraft = Omit<Trigger, 'id' | 'proposal' | 'anchorAt' | 'createdAt'>
+// What bot_trigger_create or bot_trigger_update asked for; null for what it left out.
+export type TriggerFields = {
+  triggerId: string | null
+  starter: string | null
+  name: string | null
+  prompt: string | null
+  when: TriggerWhen | null
+  workIn: 'chat' | 'worktree' | 'checkout' | null
+  project: string | null
+  overlap: TriggerOverlap | null
+  retries: number | null
+  enabled: boolean | null
+}
 type BotChannel = 'github'
 // `maxAccess` never exceeds the bot's `accessOthersMax`; Rust lowers it when that drops.
 export type Asker = { login: string; channels: Array<BotChannel>; maxAccess: Access; canAskFor: string }
-type GithubChannel = { enabled: boolean; repos: Array<string> }
-export type AccessDraft = { askers: Array<Asker>; github: GithubChannel }
+// `atOnce` is how many requests without a trigger run at the same time; the others wait.
+type GithubChannel = { enabled: boolean; repos: Array<string>; atOnce: number }
+export type AccessDraft = { askers: Array<Asker>; github: GithubChannel; openReads: boolean }
 type ChannelState = 'off' | 'paused' | 'listening' | 'signedOut' | 'rateLimited' | 'error'
 // `login` is the gh account replies post as; times are Unix ms.
 export type ChannelStatus = {
@@ -750,7 +1207,7 @@ export type BotActivity = {
   url: string
   detail: string | null
 }
-// A GitHub request that passed Who can ask (or an event for a trigger), handed to the web view once. `prompt` is what
+// A GitHub request that passed Who can ask (or an event for a trigger). `prompt` is what
 // the agent gets, with the outside text wrapped as untrusted; `text` is the person's own words for the chat.
 export type ChannelRequest = {
   id: string
@@ -758,31 +1215,40 @@ export type ChannelRequest = {
   triggerId: string | null
   event: GithubEvent
   requester: string | null
-  asker: 'owner' | 'asker' | null
+  asker: 'owner' | 'ownEvent' | 'asker' | null
   access: Access
   repo: string
   number: number | null
   url: string
   text: string | null
+  title: string | null
   prompt: string
   reply: boolean
   receivedAt: number
   state: 'queued' | 'delivered' | 'answered' | 'notAnswered'
+  // Set on a test run's event: the newest real one, or made-up values.
+  test: 'real' | 'sample' | null
 }
 // `folder` holds SOUL.md, MEMORY.md and memory/ in the Memory vault; `purpose` is SOUL.md's first line of prose.
-export type Bot = Omit<BotSettings, 'homeFolder'> & {
+// `face` null: a bot from before faces, which gets one from its name (`faceOf`).
+export type Bot = Omit<BotSettings, 'homeFolder' | 'face'> & {
   id: string
-  handle: string
   homeFolder: string
   paused: boolean
   createdAt: number
   folder: string
+  folderGone: boolean
   purpose: string | null
+  face: Face | null
+  starterTriggers: Array<StarterTrigger>
   triggers: Array<Trigger>
   askers: Array<Asker>
   github: GithubChannel
+  // The owner lets other people ask although its agent can read any file on this Mac.
+  openReads: boolean
 }
-// `name` is relative to the bot's folder: `SOUL.md`, `MEMORY.md` or `memory/<file>.md`.
+// `name` is relative to the bot's folder: `SOUL.md`, `MEMORY.md`, `memory/<file>.md` or `skills/<name>/SKILL.md`,
+// whose `title` is its description.
 export type BotFile = { name: string; path: string; lines: number; title: string | null }
 
 type MemoryProject = { name: string; path: string }
@@ -794,7 +1260,21 @@ export type MemoryUndo = {
   index: string
   lineBefore: string | null
   lineAfter: string | null
+  // A mark of the note as this change left it; undo refuses a note that reads differently by now.
+  left?: string
+  // A rename or move: the note's new path and the notes whose links followed it.
+  renamed?: {
+    to: string
+    after: string
+    links: Array<MemoryLinkEdit>
+    indexes: Array<MemoryLinkEdit>
+    indexLinks: Array<MemoryLinkEdit>
+    logged: Array<{ id: string; before: string; after: string }>
+  }
 }
+type MemoryLinkEdit = { path: string; before: string; after: string }
+// `undo` is null when the note kept its path.
+export type MemorySaved = { path: string; undo: MemoryUndo | null }
 export type MemoryChangeKind = 'added' | 'updated' | 'removed'
 export type MemoryChange = { kind: MemoryChangeKind; label: string; path: string; undo: MemoryUndo }
 // `scope` is `me`, `notes` or a project's slug; `file` is the absolute path. `body` leaves out the front matter and
@@ -826,12 +1306,57 @@ export type MemoryRecentChange = {
   threadId: string | null
   canUndo: boolean
 }
+// `folder` is the first part of the path, empty for a file at the vault's top; `label` is its index line.
+export type MemoryGraphNote = {
+  path: string
+  title: string
+  label: string
+  folder: string
+  tags: Array<string>
+  updatedAt: number
+  isIndex: boolean
+  isYours: boolean
+}
+export type MemoryReason =
+  | { type: 'tags'; tags: Array<string> }
+  | { type: 'mention'; by: string }
+  | { type: 'words'; words: Array<string> }
+type MemoryGraphLine =
+  | { from: string; to: string; kind: 'link' }
+  | { from: string; to: string; kind: 'related'; reason: MemoryReason }
+// `missing` holds the paths that links name and no note has; lines may lead to them.
+export type MemoryGraph = { notes: Array<MemoryGraphNote>; lines: Array<MemoryGraphLine>; missing: Array<string> }
+export type MemoryBacklink = {
+  path: string
+  title: string
+  lines: Array<{ before: string; text: string; after: string }>
+}
 export type CurateRequest = {
   threadId: string
   account: AccountRef
   model: string | null
   project: MemoryProject | null
+  // The folders of the projects a bot's thread works in; its own project is none of them.
+  worksIn: Array<string>
+  // Null for a project on another computer, whose soul this one leaves alone.
+  folder: string | null
   transcript: string
+}
+export type MemoryAccess = {
+  enabled: boolean
+  // Every local project, the last used first.
+  projects: Array<MemoryProject & { on: boolean; shared: boolean; archived: boolean }>
+}
+// The real paths of the projects that are private or off, removed ones too.
+export type ClosedFolders = { private: Array<string>; off: Array<string> }
+export type AskedProject = { type: 'open' } | { type: 'unknown' } | { type: 'refused'; reason: string }
+export type SoulDraftRequest = {
+  threadId: string | null
+  account: AccountRef
+  model: string | null
+  project: MemoryProject
+  // The answer is null when there is a soul already.
+  isFirst: boolean
 }
 
 export type CatalogModel = {
@@ -891,7 +1416,10 @@ export type FormatterConfig = {
 export type FormatterRoute =
   | { source: 'project'; name: string }
   | { source: 'custom'; name: string }
+  | { source: 'plugin'; name: string; plugin: string }
   | { source: 'builtin'; tool: FormatterTool }
+  // The project's own formatter, which is not in its node_modules.
+  | { source: 'notInstalled'; name: string }
   | { source: 'none' }
 // `format_text` rejects with this object instead of a plain string.
 export type FormatError =
@@ -967,6 +1495,115 @@ export type IconThemeMap = {
   icons: Record<string, string>
 }
 
+export type PluginProblem = { path: string; message: string }
+export type PluginPermission =
+  | 'workspace:read'
+  | 'workspace:write'
+  | 'git:read'
+  | 'threads:read'
+  | 'composer:write'
+  | 'notifications'
+type PluginProgram = { id: string; command: Array<string>; allowArgs: boolean; allowStdin: boolean }
+export type PluginTool = { id: string; title: string; icon: string; entry: string }
+export type PluginThemeItem = { id: string; title: string; kind: 'dark' | 'light'; path: string }
+export type PluginFileItem = { id: string; title: string; path: string }
+type PluginFormatter = { id: string; title: string; fileTypes: Array<string>; command: Array<string> }
+type PluginLanguageServer = PluginFormatter & { languageId: string; install: string | null }
+type PluginCommandAction =
+  | { type: 'openTool'; tool: string }
+  | { type: 'insertPrompt'; prompt: string }
+  | { type: 'runProgram'; program: string }
+  | { type: 'openUrl'; url: string }
+export type PluginCommand = { id: string; title: string; action: PluginCommandAction }
+export type PluginStatusItem = { id: string; text: string; tool: string | null }
+export type PluginBotItem = PluginFileItem & { description: string }
+export type PluginAutomationItem = PluginFileItem & {
+  description: string
+  when: { type: 'schedule'; repeat: StarterRepeat } | { type: 'github'; event: AutomationGithubEvent }
+  workspace: AutomationWorkspace
+}
+export type PluginContributes = {
+  tools: Array<PluginTool>
+  themes: Array<PluginThemeItem>
+  iconThemes: Array<PluginFileItem>
+  formatters: Array<PluginFormatter>
+  languageServers: Array<PluginLanguageServer>
+  commands: Array<PluginCommand>
+  // `key` is already in the app's own form ("Shift+Meta+KeyT").
+  keybindings: Array<{ command: string; key: string }>
+  statusItems: Array<PluginStatusItem>
+  prompts: Array<PluginFileItem>
+  botTemplates: Array<PluginBotItem>
+  automationTemplates: Array<PluginAutomationItem>
+}
+export type PluginManifest = {
+  id: string
+  name: string
+  version: string
+  description: string
+  author: { name: string; url: string | null } | null
+  homepage: string | null
+  icon: string | null
+  permissions: Array<PluginPermission>
+  network: Array<string>
+  programs: Array<PluginProgram>
+  contributes: PluginContributes
+}
+export type UserPluginSource =
+  | { type: 'folder'; path: string }
+  | { type: 'git'; url: string; reference: string | null; label: string; commit: string; hash: string }
+export type PluginCommandLine = {
+  kind: 'programs' | 'formatters' | 'languageServers'
+  id: string
+  title: string | null
+  line: string
+  allowArgs: boolean
+  allowStdin: boolean
+  // An interpreter or shell the plugin can feed.
+  runsAnyCode: boolean
+  isNew: boolean
+}
+// `review` holds a plugin back until the user approves what changed; `broken` has `problems`.
+export type UserPlugin = {
+  id: string
+  name: string
+  source: UserPluginSource
+  enabled: boolean
+  health: 'ready' | 'review' | 'broken'
+  problems: Array<PluginProblem>
+  manifest: PluginManifest | null
+  commands: Array<PluginCommandLine>
+  dir: string
+  // Changes with every edit or update of the plugin's files.
+  revision: string
+  // Tools that never answered before the app last ended.
+  stuckTools: Array<string>
+}
+export type PluginReview = {
+  token: string
+  isKnown: boolean
+  source: UserPluginSource
+  manifest: PluginManifest
+  commands: Array<PluginCommandLine>
+  newPermissions: Array<string>
+  newHosts: Array<string>
+  // Set for a new version of an installed plugin.
+  update: { label: string; changedFiles: number } | null
+}
+export type PluginTemplate = 'tool' | 'theme' | 'iconTheme' | 'formatter' | 'languageServer' | 'commands' | 'templates'
+export type PluginRun = { code: number | null; stdout: string; stderr: string }
+// What Rust allowed a tool to do; everything but `value` is carried out by the page.
+export type PluginHostReply =
+  | { type: 'value'; json: string }
+  | { type: 'context' }
+  | { type: 'threads' }
+  | { type: 'openFile'; path: string; line: number | null }
+  | { type: 'openTool'; tool: string }
+  | { type: 'openUrl'; url: string; host: string }
+  | { type: 'setStatus'; item: string; text: string }
+  | { type: 'insertText'; text: string }
+  | { type: 'notify'; title: string; body: string }
+
 type LspTypescriptInfo = { version: string; source: 'project' | 'bundled'; tsserverPath: string; nodePath: string }
 export type LspServerInfo = {
   name: string
@@ -992,40 +1629,293 @@ export type LspEvent =
   | { type: 'download'; name: string; downloaded: number; total: number }
   | { type: 'exited'; code: number | null; stderr: string }
 
-export type SearchQuery = {
+// `replacement` null only finds.
+export type FindQuery = {
   pattern: string
   matchCase: boolean
   wholeWord: boolean
   isRegex: boolean
+  preserveCase: boolean
+  replacement: string | null
+}
+// `openFiles` searches only those, ignored or not; `changedFiles` looks again at those of the usual files.
+export type SearchQuery = FindQuery & {
   include: Array<string>
   exclude: Array<string>
+  ignoredFiles: boolean
+  openFiles: Array<string> | null
+  changedFiles: Array<string> | null
+  countOnly: boolean
 }
-// `column`, `length` and `previewColumn` count UTF-16 code units; `line` is 1-based.
-export type SearchMatch = { line: number; column: number; length: number; preview: string; previewColumn: number }
-export type SearchFile = { path: string; matches: Array<SearchMatch> }
-export type SearchSummary = { files: number; matches: number; limited: boolean; cancelled: boolean }
+// `column` and `length` count UTF-16 code units; `line` is 1-based. `before`, `text` and `after` are the line as shown.
+export type SearchMatch = {
+  line: number
+  column: number
+  length: number
+  before: string
+  text: string
+  after: string
+  replacement?: string
+}
+export type SearchCaution = 'lockFile' | 'generated' | 'minified' | 'notTheName'
+export type Refusal =
+  | {
+      type:
+        | 'changed'
+        | 'missing'
+        | 'readOnly'
+        | 'outside'
+        | 'hardLink'
+        | 'git'
+        | 'package'
+        | 'tooLarge'
+        | 'binary'
+        | 'encoding'
+        | 'slow'
+        | 'stopped'
+        | 'invalid'
+        | 'exists'
+        | 'unsaved'
+    }
+  | { type: 'failed'; message: string }
+// `count` is every match in the file; `matches` ends early when the list is full.
+export type SearchFile = {
+  path: string
+  version: string
+  count: number
+  matches: Array<SearchMatch>
+  caution?: SearchCaution
+  // Set when the file is listed but may never be changed.
+  locked?: Refusal
+}
+export type SymbolKind =
+  | 'class'
+  | 'interface'
+  | 'enum'
+  | 'type'
+  | 'module'
+  | 'function'
+  | 'method'
+  | 'variable'
+  | 'implementation'
+  | 'selector'
+  | 'heading'
+// `column` and `length` count UTF-16 code units from 0; `line` and `endLine` count from 1.
+export type ScannedSymbol = {
+  name: string
+  kind: SymbolKind
+  line: number
+  column: number
+  length: number
+  endLine: number
+  depth: number
+  container: string | null
+}
+type SymbolHit = ScannedSymbol & { path: string }
+export type SymbolHits = { hits: Array<SymbolHit>; total: number }
+export type CheckProblem = {
+  path: string
+  line: number
+  column: number
+  length: number
+  severity: 'error' | 'warning'
+  message: string
+  code: string | null
+}
 
-// Mirrors `scheduler::Repeat`; times are in the Mac's local time zone.
+type CheckGap = 'noNode' | 'needsBuild' | 'tooMuchOutput' | 'tookTooLong' | 'failed'
+
+// `gap` is why it may not have seen everything, `said` what the tool wrote then.
+export type CheckRun = { tool: string; folder: string; gap: CheckGap | null; said: string | null }
+
+export type CheckSkipped = { reason: 'tooMany' | 'outsideWorkspace' | 'committedCompiler'; path: string }
+
+export type ProjectCheck = {
+  problems: Array<CheckProblem>
+  runs: Array<CheckRun>
+  skipped: Array<CheckSkipped>
+  isCut: boolean
+}
+
+// Zero-based, as a language server gives them.
+export type PlaceRange = { start: { line: number; character: number }; end: { line: number; character: number } }
+export type LeftOutFiles = {
+  reason: 'tooLarge' | 'binary' | 'encoding' | 'slow' | 'link' | 'unreadable'
+  count: number
+  paths: Array<string>
+}
+type SearchSummary = {
+  files: number
+  matches: number
+  limited: boolean
+  cancelled: boolean
+  leftOut: Array<LeftOutFiles>
+}
+export type SearchProblem =
+  | { type: 'pattern'; message: string }
+  | { type: 'unknownGroup'; group: string; groups: number }
+  | { type: 'glob'; glob: string; message: string }
+type SearchOutcome = { type: 'done'; summary: SearchSummary } | { type: 'problem'; problem: SearchProblem }
+
+// Unsaved text of an open file, with `\n` line breaks. It is used instead of the file on disk.
+export type OpenText = { path: string; text: string }
+// Offsets in the text before any of the edits, as CodeMirror takes them.
+export type TextEdit = { from: number; to: number; insert: string }
+export type OpenEdits = { path: string; edits: Array<TextEdit> }
+export type LeftFile = { path: string; reason: Refusal }
+export type EditLabel = { kind: 'replace' | 'rename' | 'fix'; from: string; to: string }
+// `open` still has to be done in the editor; `id` undoes everything.
+export type EditReport = {
+  id: string | null
+  written: Array<{ path: string; version: string; changes: number }>
+  open: Array<OpenEdits>
+  left: Array<LeftFile>
+  // Another computer with an older Mood Code leaves these out.
+  moved?: Array<MovedPath>
+  created?: Array<string>
+  deleted?: Array<string>
+}
+export type UndoReport = {
+  restored: Array<string>
+  open: Array<OpenEdits>
+  left: Array<LeftFile>
+  moved?: Array<MovedPath>
+  deleted?: Array<string>
+}
+// A step of a language server's `WorkspaceEdit`. After a rename the file goes by its new path.
+export type EditStep =
+  | { type: 'edit'; path: string; edits: Array<{ range: PlaceRange; newText: string }> }
+  | { type: 'create'; path: string; overwrite: boolean; ignoreIfExists: boolean }
+  | { type: 'rename'; from: string; to: string; ignoreIfExists: boolean }
+  | { type: 'delete'; path: string; ignoreIfMissing: boolean }
+export type FileOp =
+  | { type: 'create'; path: string; text: string }
+  | { type: 'move'; from: string; to: string }
+  | { type: 'delete'; path: string; version: string }
+type FileEdits = { path: string; version: string; edits: Array<TextEdit> }
+// Each match of `files` is the edit at the same place in `edits`; `refused` are the steps that stop the whole change.
+export type PreparedEdits = {
+  files: Array<SearchFile>
+  edits: Array<FileEdits>
+  ops: Array<FileOp>
+  refused: Array<LeftFile>
+}
+export type RecentEdit = { id: string; at: number; label: EditLabel; files: number; changes: number }
+// Matches by their place in the file; without `only`, all but `skip`.
+export type ReplacePick = { path: string; version: string; only?: Array<number>; skip?: Array<number> }
+type ReplaceOutcome = { type: 'done'; report: EditReport } | { type: 'problem'; problem: SearchProblem }
+export type ReplacePreview =
+  | { type: 'done'; before: string; after: string }
+  | { type: 'refused'; reason: Refusal }
+  | { type: 'problem'; problem: SearchProblem }
+// `marks` holds the start and end of each match in turn.
+type FindInText =
+  | { type: 'marks'; marks: Array<number>; more: boolean }
+  | { type: 'slow' }
+  | { type: 'problem'; problem: SearchProblem }
+type ReplaceInText =
+  | { type: 'edits'; edits: Array<TextEdit> }
+  | { type: 'slow' }
+  | { type: 'problem'; problem: SearchProblem }
+
+// Mirrors `repeat::Repeat`; times are in the Mac's local time zone.
 export type Repeat =
   | { type: 'manual' }
+  | { type: 'minutes'; every: number }
   | { type: 'hourly'; minute: number }
   | { type: 'daily'; hour: number; minute: number }
   | { type: 'weekdays'; hour: number; minute: number }
-  | { type: 'weekly'; weekday: number; hour: number; minute: number }
+  | { type: 'weekly'; weekdays: Array<number>; hour: number; minute: number }
+  | { type: 'monthly'; day: number; hour: number; minute: number }
   | { type: 'custom'; cron: string }
-// `after` (Unix ms): due times at or before it are already handled. A bot's trigger sets `botId`, and `id` is the
-// trigger's.
-export type ScheduleEntry = {
+export type Missed = { type: 'run' } | { type: 'within'; hours: number } | { type: 'skip' }
+// `after` (Unix ms): due times at or before it are already handled.
+type TimeTrigger = {
   id: string
-  botId?: string
-  repeat: Repeat
-  enabled: boolean
+  when: { type: 'schedule'; repeat: Repeat } | { type: 'once'; at: number }
   after: number
-  running: boolean
 }
-type ScheduleFireKind = 'run' | 'runLate' | 'skippedRunning'
-export type ScheduleFire = { scheduleId: string; dueAt: number; firedAt: number; kind: ScheduleFireKind }
-export type TriggerFire = { botId: string; triggerId: string; dueAt: number; firedAt: number; kind: ScheduleFireKind }
+// `id` is an automation's or a bot's.
+export type ScheduleEntry = { id: string; enabled: boolean; missed: Missed; times: Array<TimeTrigger> }
+export type ScheduleFire = {
+  ownerId: string
+  triggerId: string
+  dueAt: number
+  firedAt: number
+  kind: 'run' | 'runLate' | 'missed'
+}
+export type ScheduleProblem = { ownerId: string; triggerId: string; message: string }
+type FilterField = 'author' | 'title' | 'baseBranch' | 'headBranch' | 'label' | 'draft'
+type FilterOp = 'is' | 'isNot' | 'contains' | 'startsWith'
+export type EventFilter = { field: FilterField; op: FilterOp; value: string }
+type AutomationGithubEvent = Exclude<GithubEvent, 'mentioned'>
+export type GithubWatch = {
+  id: string
+  event: AutomationGithubEvent
+  repos: Array<string>
+  filters: Array<EventFilter>
+  anchorAt: number
+}
+export type AutomationWatch = { id: string; github: Array<GithubWatch>; webCall: string | null }
+// `event` is null for a web call; the texts are clipped, the agent gets the whole of them.
+export type AutomationEvent = {
+  id: string
+  scheduleId: string
+  triggerId: string
+  receivedAt: number
+  sample: boolean
+  event: GithubEvent | null
+  title: string | null
+  text: string | null
+  url: string | null
+  reference: string | null
+  author: string | null
+}
+export type AutomationStatus = {
+  github: ChannelStatus
+  webCall: { port: number | null; listening: boolean; message: string | null }
+  tokens: Array<string>
+}
+export type AfterRun = { name: string; outcome: string; result: string | null }
+export type PromptParts = {
+  instructions: string
+  eventId: string | null
+  after: AfterRun | null
+  checkOutput: string | null
+  lastResult: string | null
+}
+export type CheckResult = { outcome: 'passed' | 'failed' | 'timedOut'; code: number | null; output: string }
+export type RuleKind =
+  | { type: 'command'; tool: string; command: string }
+  | { type: 'commandPrefix'; tool: string; prefix: string }
+  | { type: 'files'; tool: string }
+export type StandingRule = { id: string; createdAt: number; rule: RuleKind }
+export type AfterOutcome = 'finished' | 'succeeded' | 'failed'
+export type AutomationWhen =
+  | { type: 'schedule'; repeat: Repeat }
+  | { type: 'once'; at: number }
+  | { type: 'github'; event: AutomationGithubEvent; repos: Array<string>; filters: Array<EventFilter> }
+  | { type: 'webCall' }
+  | { type: 'after'; scheduleId: string; outcome: AfterOutcome }
+export type AutomationWorkspace = 'none' | 'checkout' | 'worktree'
+export type AutomationFields = {
+  name?: string
+  description?: string
+  instructions?: string
+  triggers?: Array<AutomationWhen>
+  folder?: string
+  workspace?: AutomationWorkspace
+  access?: Access
+  checkCommand?: string
+  retries?: number
+  timeLimitMinutes?: number
+  enabled?: boolean
+}
+export type AutomationChange =
+  | { type: 'create'; fields: AutomationFields }
+  | { type: 'update'; scheduleId: string; fields: AutomationFields }
+  | { type: 'delete'; scheduleId: string }
+  | { type: 'run'; scheduleId: string }
 export type ScheduleFiles = { instructions: string; proposed: string | null }
 export type ImportableTask = { folder: string; name: string; description: string; instructions: string }
 
@@ -1239,6 +2129,8 @@ export type TraySpec = {
   quit: string
 }
 
+// The files with unsaved text and the folders of busy terminals in one IDE window; a null key asks the windows for them.
+export type InUse = { windowKey: string | null; paths: Array<string> }
 export type StateSync = { source: string; settings: Settings; overrides: KeyOverrides }
 
 export type FontFamily = { family: string; monospace: boolean }
@@ -1485,8 +2377,24 @@ export const ipc = {
   themesFetchUrl: (url: string) => invoke<string>('themes_fetch_url', { url }),
   listDir: (path: string) => invoke<Array<DirEntry>>('list_dir', { path }),
   listFiles: (root: string) => invoke<Array<string>>('list_files', { root }),
-  readFile: (path: string) => invoke<string>('read_file', { path }),
-  writeFile: (path: string, contents: string) => invoke<void>('write_file', { path, contents }),
+  readFile: (path: string) => invoke<FileRead>('read_file', { path }),
+  // `encoding` is a name of the web's encoding standard, or iso-8859-1 for real Latin-1.
+  readFileAs: (path: string, encoding: string) => invoke<FileRead>('read_file_as', { path, encoding }),
+  writeFile: (path: string, text: string, format: TextFormat, expected: ExpectedFile) =>
+    invoke<FileWrite>('write_file', { path, text, format, expected }),
+  editorConfig: (path: string) => invoke<EditorConfig>('editor_config', { path }),
+  editorStateLoad: () => invoke<{ session: unknown; drafts: Array<EditorDraft> }>('editor_state_load'),
+  editorSessionSave: (session: unknown) => invoke<void>('editor_session_save', { session }),
+  // False when the text is too much to keep.
+  editorDraftSave: (draft: EditorDraft) => invoke<boolean>('editor_draft_save', { draft }),
+  editorDraftDrop: (id: string) => invoke<void>('editor_draft_drop', { id }),
+  editorOtherSessions: () => invoke<Array<unknown>>('editor_other_sessions'),
+  // The app is about to quit or restart. It waits half a second for the first `editorFlushed`, longer while one writes.
+  onEditorFlush: (handler: () => void) => listen('editor-flush', handler),
+  editorFlushed: (isWriting: boolean, unkept: number) => invoke<void>('editor_flushed', { isWriting, unkept }),
+  // The quit or restart stopped, since this window has text that would be lost; `editorLeave` goes on with it.
+  onEditorUnkept: (handler: () => void) => listenHere('editor-unkept', handler),
+  editorLeave: () => invoke<void>('editor_leave'),
   // Returns the file written in the data folder; an existing file is never replaced.
   savedPromptsExport: (markdown: string) => invoke<string>('saved_prompts_export', { markdown }),
   watchDir: (path: string) => invoke<void>('watch_dir', { path }),
@@ -1494,6 +2402,9 @@ export const ipc = {
   fsCreateDir: (path: string) => invoke<void>('fs_create_dir', { path }),
   fsCopy: (sources: Array<string>, targetDir: string) => invoke<Array<MovedPath>>('fs_copy', { sources, targetDir }),
   fsMove: (sources: Array<string>, targetDir: string) => invoke<Array<MovedPath>>('fs_move', { sources, targetDir }),
+  // Where `fsMove` would put them, without moving anything.
+  fsMoveTargets: (sources: Array<string>, targetDir: string) =>
+    invoke<Array<MovedPath>>('fs_move_targets', { sources, targetDir }),
   fsRename: (path: string, name: string) => invoke<string>('fs_rename', { path, name }),
   fsTrash: (paths: Array<string>) => invoke<void>('fs_trash', { paths }),
   fsResolvePaths: (base: string | null, paths: Array<string>) =>
@@ -1509,11 +2420,36 @@ export const ipc = {
   gitStage: (root: string, paths: Array<string>) => invoke<void>('git_stage', { root, paths }),
   gitUnstage: (root: string, paths: Array<string>) => invoke<void>('git_unstage', { root, paths }),
   // Restores tracked files from the index and deletes untracked ones.
-  gitDiscard: (root: string, paths: Array<string>) => invoke<void>('git_discard', { root, paths }),
+  gitDiscard: (root: string, paths: Array<string>) => invoke<GitDiscardOutcome>('git_discard', { root, paths }),
+  // The paths left alone, because they changed after they were discarded.
+  gitDiscardUndo: (root: string, items: Array<GitDiscarded>) =>
+    invoke<Array<GitLeftAlone>>('git_discard_undo', { root, items }),
   gitFileVersions: (root: string, path: string) => invoke<GitFileVersions>('git_file_versions', { root, path }),
   // `amend` with an empty message keeps the last commit's message.
-  gitCommit: (root: string, message: string, stageAll: boolean, amend: boolean) =>
-    invoke<GitCommitResult>('git_commit', { root, message, stageAll, amend }),
+  gitCommit: (root: string, message: string, stageAll: boolean, amend: boolean, leaveOutCredits: boolean) =>
+    invoke<GitCommitResult>('git_commit', { root, message, stageAll, amend, leaveOutCredits }),
+  // Of `paths`, the ones .gitattributes marks linguist-generated.
+  gitGeneratedFiles: (root: string, paths: Array<string>) =>
+    invoke<Array<string>>('git_generated_files', { root, paths }),
+  gitFileBase: (path: string, known: Array<string>) => invoke<GitFileBase>('git_file_base', { path, known }),
+  // `text` is the whole text the index gets; `index` is the blob it was made from.
+  gitStageText: (wanted: { path: string; index: string | null; text: string; format: TextFormat }) =>
+    invoke<GitStageOutcome>('git_stage_text', { wanted }),
+  // A read in a lane ends the one before it there, which then answers null.
+  gitBlame: (lane: string, root: string, commit: string, name: string, range: [number, number] | null) =>
+    invoke<GitBlame | null>('git_blame', { lane, root, commit, name, range }),
+  gitHistory: (
+    lane: string,
+    root: string,
+    commit: string,
+    name: string,
+    range: [number, number] | null,
+    skip: number
+  ) => invoke<GitHistory | null>('git_history', { lane, root, commit, name, range, skip }),
+  gitReadCancel: (lane: string) => invoke<void>('git_read_cancel', { lane }),
+  gitCommitMessage: (root: string, commit: string) => invoke<string>('git_commit_message', { root, commit }),
+  gitFileThen: (root: string, rev: string, name: string) => invoke<GitFileThen>('git_file_then', { root, rev, name }),
+  gitConflicts: (root: string) => invoke<GitConflicts>('git_conflicts', { root }),
   gitInit: (root: string) => invoke<void>('git_init', { root }),
   gitPush: (root: string) => invoke<GitPushResult>('git_push', { root }),
   // Describes the staged changes, or every change when nothing is staged; `model` null is the provider's cheapest.
@@ -1525,9 +2461,10 @@ export const ipc = {
   worktreeCreate: (root: string, projectId: string, branch: string, base: string, options: WorktreeOptions) =>
     invoke<CreatedWorktree>('worktree_create', { root, projectId, branch, base, options }),
   // Returns the worktrees removed; one with uncommitted changes is skipped, and branches are kept.
-  worktreeCleanup: (root: string, worktrees: Array<string>, mergedOnly: boolean) =>
-    invoke<Array<string>>('worktree_cleanup', { root, worktrees, mergedOnly }),
-  worktreeState: (path: string, base: string | null) => invoke<WorktreeState>('worktree_state', { path, base }),
+  worktreeCleanup: (root: string, path: string, rule: WorktreeCleanupRule) =>
+    invoke<WorktreeCleanup>('worktree_cleanup', { root, path, rule }),
+  worktreeState: (root: string, path: string, base: string | null) =>
+    invoke<WorktreeState>('worktree_state', { root, path, base }),
   // A worktree for a sub-thread from a snapshot of its parent's folder, uncommitted and untracked work included.
   worktreeFromParent: (
     parent: string,
@@ -1539,12 +2476,15 @@ export const ipc = {
   // Applies the sub-thread's changes since its start (or its last merge) to the parent's folder, uncommitted.
   worktreeMergeIntoParent: (parent: string, path: string, subThreadId: string) =>
     invoke<MergedIntoParent>('worktree_merge_into_parent', { parent, path, subThreadId }),
+  worktreeUnmerged: (path: string, subThreadId: string) => invoke<number>('worktree_unmerged', { path, subThreadId }),
   worktreeMerge: (root: string, path: string, branch: string, base: string, squash: boolean, message: string) =>
     invoke<WorktreeMergeResult>('worktree_merge', { root, path, branch, base, squash, message }),
   // Without `force` a worktree with uncommitted changes is refused; the branch goes only when it is merged.
   worktreeRemove: (root: string, path: string, branch: string | null, base: string | null, force: boolean) =>
     invoke<{ branchDeleted: boolean }>('worktree_remove', { root, path, branch, base, force }),
-  worktreeList: (root: string, location: string) => invoke<Array<WorktreeEntry>>('worktree_list', { root, location }),
+  // `withSize` walks every file of each worktree, which is slow with a `node_modules` in it.
+  worktreeList: (root: string, location: string, withSize: boolean) =>
+    invoke<Array<WorktreeEntry>>('worktree_list', { root, location, withSize }),
   // `owner/repo` of the project's GitHub remote (origin first), or null.
   issuesRepo: (root: string) => invoke<string | null>('issues_repo', { root }),
   gitToolStatus: (force: boolean) => invoke<GitTool>('git_tool_status', { force }),
@@ -1574,7 +2514,7 @@ export const ipc = {
   prReviewerCandidates: (repo: string) => invoke<Array<string>>('pr_reviewer_candidates', { repo }),
   // `root` is the project folder a checkout runs in.
   prAction: (repo: string, number: number, action: PrAction, root: string | null) =>
-    invoke<void>('pr_action', { repo, number, action, root }),
+    invoke<{ creditsUnread: boolean }>('pr_action', { repo, number, action, root }),
   projectIcon: (root: string) => invoke<FoundIcon | null>('project_icon', { root }),
   imageDataUrl: (path: string) => invoke<string>('image_data_url', { path }),
   // `root` is the thread's folder: only files inside it are read, served to previews or opened.
@@ -1590,6 +2530,7 @@ export const ipc = {
   homeDir: () => homeDir(),
   loadState: () => invoke<unknown>('load_state'),
   saveState: (state: unknown) => invoke<void>('save_state', { state }),
+  keepOldState: () => invoke<void>('keep_old_state'),
   backupState: () => invoke<string | null>('backup_state'),
   agentCancel: (runId: string) => invoke<void>('agent_cancel', { runId }),
   agentRun: (request: RunRequest, onEvent: (event: AgentEvent) => void) => {
@@ -1602,8 +2543,16 @@ export const ipc = {
     channel.onmessage = onEvent
     return invoke<SessionInfo>('session_open', { request, onEvent: channel })
   },
-  sessionSend: (sessionId: string, messageId: string, text: string, images: Array<ImageInput>) =>
-    invoke<void>('session_send', { sessionId, messageId, text, images }),
+  // `ownTurn` false: a bot's chat works for someone else or by itself, so what the owner always allows does not count.
+  // `shared`: other people read its answers, so the owner's notes stay closed.
+  // `limited`: it works for someone else, so it reads only in its own folders.
+  sessionSend: (
+    sessionId: string,
+    messageId: string,
+    text: string,
+    images: Array<ImageInput>,
+    turn: { ownTurn: boolean; shared: boolean; limited: boolean }
+  ) => invoke<void>('session_send', { request: { sessionId, messageId, text, images, ...turn } }),
   sessionInterrupt: (sessionId: string) => invoke<void>('session_interrupt', { sessionId }),
   sessionSetOptions: (sessionId: string, options: SessionOptions) =>
     invoke<void>('session_set_options', { sessionId, options }),
@@ -1667,11 +2616,13 @@ export const ipc = {
     invoke<void>('snapshot_restore', { root, threadId, snapshot }),
   snapshotsPrune: (root: string, threadId: string) => invoke<void>('snapshots_prune', { root, threadId }),
   voiceModels: () => invoke<Array<VoiceModelInfo>>('voice_models'),
-  voiceModelDownload: (id: string, onProgress: (progress: VoiceDownloadProgress) => void) => {
-    const channel = new Channel<VoiceDownloadProgress>()
-    channel.onmessage = onProgress
-    return invoke<VoiceModelInfo>('voice_model_download', { id, onProgress: channel })
-  },
+  // Resolves once the download has started; `onVoiceDownload` reports the rest.
+  voiceModelDownload: (id: string) => invoke<void>('voice_model_download', { id }),
+  voiceDownloadStatus: () => invoke<VoiceDownload>('voice_download_status'),
+  // Also clears a failed download.
+  voiceDownloadCancel: () => invoke<void>('voice_download_cancel'),
+  onVoiceDownload: (handler: (download: VoiceDownload) => void) =>
+    listen<VoiceDownload>('voice-download', (event) => handler(event.payload)),
   voiceModelRemove: (id: string) => invoke<VoiceModelInfo>('voice_model_remove', { id }),
   // `pcm` is base64 of 16-bit little-endian mono samples; `options.language` a BCP 47 tag, or null for auto-detect.
   voiceTranscribe: (pcm: string, sampleRate: number, options: VoiceTranscribeOptions) =>
@@ -1695,12 +2646,67 @@ export const ipc = {
   historySuggest: (scope: string, prefix: string) => invoke<string | null>('history_suggest', { scope, prefix }),
   historyClear: (scope: string | null) => invoke<void>('history_clear', { scope }),
   // Starting a search cancels any other running one; results stream in per file.
-  searchStart: (id: number, root: string, query: SearchQuery, onResult: (file: SearchFile) => void) => {
+  searchStart: (
+    id: number,
+    root: string,
+    query: SearchQuery,
+    texts: Array<OpenText>,
+    onResult: (file: SearchFile) => void,
+    // Searches of one lane stop each other.
+    lane: string
+  ) => {
     const channel = new Channel<SearchFile>()
     channel.onmessage = onResult
-    return invoke<SearchSummary>('search_start', { id, root, query, onResult: channel })
+    return invoke<SearchOutcome>('search_start', { lane, id, root, query, texts, onResult: channel })
   },
-  searchCancel: (id: number) => invoke<void>('search_cancel', { id }),
+  searchCancel: (id: number, lane: string) => invoke<void>('search_cancel', { lane, id }),
+  placesRead: (files: Array<{ path: string; ranges: Array<PlaceRange> }>, texts: Array<OpenText>) =>
+    invoke<Array<SearchFile>>('places_read', { files, texts }),
+  // `isFresh` looks for changed files first; without it the list from the last look is searched.
+  symbolsSearch: (
+    root: string,
+    query: string,
+    options: { isExact: boolean; isFresh: boolean },
+    texts: Array<OpenText>
+  ) => invoke<SymbolHits>('symbols_search', { root, query, ...options, texts }),
+  symbolsInText: (path: string, text: string) => invoke<Array<ScannedSymbol>>('symbols_in_text', { path, text }),
+  // `replaceCancel` stops it between two files; nothing else does.
+  replaceStart: (
+    id: number,
+    root: string,
+    query: FindQuery,
+    picks: Array<ReplacePick>,
+    texts: Array<OpenText>,
+    onProgress: (written: number) => void,
+    lane?: string
+  ) => {
+    const channel = new Channel<number>()
+    channel.onmessage = onProgress
+    return invoke<ReplaceOutcome>('replace_start', { lane, id, root, query, picks, texts, onProgress: channel })
+  },
+  replaceCancel: (id: number, lane?: string) => invoke<void>('replace_cancel', { lane, id }),
+  replacePreview: (query: FindQuery, pick: ReplacePick, texts: Array<OpenText>) =>
+    invoke<ReplacePreview>('replace_preview', { query, pick, texts }),
+  // `within` limits it to matches inside those ranges; empty takes the whole text. A new `id` stops the last of `bar`.
+  findInText: (bar: number, id: number, query: FindQuery, text: string, within: Array<[number, number]>) =>
+    invoke<FindInText>('find_in_text', { bar, id, query, text, within }),
+  replaceInText: (query: FindQuery, text: string, within: Array<[number, number]>) =>
+    invoke<ReplaceInText>('replace_in_text', { query, text, within }),
+  // Edits for many files from anywhere: a rename, a quick fix. A file that no longer has its `version` is left alone.
+  // `askedAt` in milliseconds: a file on disk that changed since is locked.
+  editsPrepare: (
+    root: string,
+    steps: Array<EditStep>,
+    name: string | null,
+    texts: Array<OpenText>,
+    askedAt: number | null
+  ) => invoke<PreparedEdits>('edits_prepare', { root, steps, name, texts, askedAt }),
+  editsApply: (root: string, label: EditLabel, files: Array<FileEdits>, ops: Array<FileOp>, texts: Array<OpenText>) =>
+    invoke<EditReport>('edits_apply', { root, label, files, ops, texts }),
+  editsUndo: (id: string, texts: Array<OpenText>) => invoke<UndoReport>('edits_undo', { id, texts }),
+  // The open files whose text was changed back in the editor, or that the editor did not change after all.
+  editsForget: (id: string, paths: Array<string>) => invoke<void>('edits_forget', { id, paths }),
+  editsRecent: (root: string) => invoke<Array<RecentEdit>>('edits_recent', { root }),
   formatResolve: (root: string, path: string, config: FormatterConfig) =>
     invoke<FormatterRoute>('format_resolve', { root, path, config }),
   formatText: (root: string, path: string, text: string, config: FormatterConfig) =>
@@ -1720,7 +2726,39 @@ export const ipc = {
   pluginsLanguages: (roots: Array<string>) => invoke<Array<LanguageCount>>('plugins_languages', { roots }),
   iconThemeLoad: (theme: string, scheme: 'dark' | 'light') =>
     invoke<IconThemeMap>('icon_theme_load', { theme, scheme }),
-  // `server` is `plugin/tool`, for example `go/gopls`.
+  userPluginsList: () => invoke<Array<UserPlugin>>('user_plugins_list'),
+  userPluginInspectFolder: (path: string) => invoke<PluginReview>('user_plugin_inspect_folder', { path }),
+  userPluginInspectGit: (link: string, request: string) =>
+    invoke<PluginReview>('user_plugin_inspect_git', { link, request }),
+  userPluginInspectCancel: (request: string) => invoke<void>('user_plugin_inspect_cancel', { request }),
+  userPluginReview: (id: string) => invoke<PluginReview>('user_plugin_review', { id }),
+  userPluginApprove: (token: string) => invoke<string>('user_plugin_approve', { token }),
+  userPluginDiscard: (token: string) => invoke<void>('user_plugin_discard', { token }),
+  userPluginSetEnabled: (id: string, enabled: boolean) => invoke<void>('user_plugin_set_enabled', { id, enabled }),
+  // Null when the plugin is at its newest version.
+  userPluginCheckUpdate: (id: string) =>
+    invoke<{ label: string; commit: string } | null>('user_plugin_check_update', { id }),
+  // Null when the update is installed; a review when the new version asks for more.
+  userPluginUpdate: (id: string) => invoke<PluginReview | null>('user_plugin_update', { id }),
+  userPluginReload: (id: string) => invoke<void>('user_plugin_reload', { id }),
+  userPluginRemove: (id: string) => invoke<void>('user_plugin_remove', { id }),
+  userPluginCheck: (id: string) => invoke<Array<PluginProblem>>('user_plugin_check', { id }),
+  userPluginToolLoading: (id: string, tool: string, isLoading: boolean) =>
+    invoke<void>('user_plugin_tool_loading', { id, tool, isLoading }),
+  userPluginTheme: (id: string, theme: string) => invoke<Record<string, string>>('user_plugin_theme', { id, theme }),
+  userPluginIconTheme: (id: string, theme: string, scheme: 'dark' | 'light') =>
+    invoke<IconThemeMap>('user_plugin_icon_theme', { id, theme, scheme }),
+  userPluginPrompt: (id: string, prompt: string) => invoke<string>('user_plugin_prompt', { id, prompt }),
+  userPluginBot: (id: string, bot: string) => invoke<FoundPackage>('user_plugin_bot', { id, bot }),
+  userPluginAutomation: (id: string, template: string) => invoke<string>('user_plugin_automation', { id, template }),
+  userPluginRun: (id: string, command: string, root: string | null) =>
+    invoke<PluginRun>('user_plugin_run', { id, command, root }),
+  userPluginCreate: (kind: PluginTemplate, name: string, parent: string) =>
+    invoke<{ id: string; path: string }>('user_plugin_create', { kind, name, parent }),
+  pluginHostCall: (plugin: string, call: string, args: string, root: string | null) =>
+    invoke<PluginHostReply>('plugin_host_call', { plugin, call, args, root }),
+  onUserPluginsChanged: (handler: () => void) => listen('user-plugins-changed', () => handler()),
+  // `server` is `plugin/tool`, for example `go/gopls`; `user:plugin/server` for one of the user's own plugins.
   lspStart: (root: string, file: string, server: string, onEvent: (event: LspEvent) => void) => {
     const channel = new Channel<LspEvent>()
     channel.onmessage = onEvent
@@ -1732,9 +2770,14 @@ export const ipc = {
   lspMemory: (plugin: string) => invoke<Array<ServerMemory>>('lsp_memory', { plugin }),
   lintFile: (root: string, file: string, server: string) =>
     invoke<Array<LintDiagnostic>>('lint_file', { root, file, server }),
+  projectCheck: (root: string) => invoke<ProjectCheck>('project_check', { root }),
+  projectCheckStop: (root: string) => invoke<void>('project_check_stop', { root }),
   onFsChanged: (handler: (paths: Array<string>) => void) =>
     listenHere<Array<string>>('fs-changed', (event) => handler(event.payload)),
+  // The index or the last commit moved, maybe without a change to a file.
+  onGitChanged: (handler: () => void) => listenHere<null>('git-changed', handler),
   powerKeepAwake: (on: boolean) => invoke<void>('power_keep_awake', { on }),
+  powerOnBattery: () => invoke<boolean>('power_on_battery'),
   activityRead: () => invoke<ActivitySnapshot>('activity_read'),
   activityPorts: () => invoke<Array<PortRow>>('activity_ports'),
   // Rust refuses any pid that is not under one of Mood Code's own agents, agent servers or terminals.
@@ -1786,10 +2829,12 @@ export const ipc = {
   stateSyncSend: (payload: StateSync) => emit('state-sync', payload),
   onStateSync: (handler: (payload: StateSync) => void) =>
     listen<StateSync>('state-sync', (event) => handler(event.payload)),
-  onWindowCloseRequested: (handler: (event: { preventDefault: () => void }) => void) =>
+  inUseSend: (payload: InUse) => emit('in-use', payload),
+  onInUse: (handler: (payload: InUse) => void) => listen<InUse>('in-use', (event) => handler(event.payload)),
+  onWindowCloseRequested: (handler: (event: { preventDefault: () => void }) => void | Promise<void>) =>
     getCurrentWebviewWindow().onCloseRequested(handler),
   windowDestroy: () => getCurrentWebviewWindow().destroy(),
-  schedulerSync: (entries: Array<ScheduleEntry>) => invoke<void>('scheduler_sync', { entries }),
+  schedulerSync: (entries: Array<ScheduleEntry>) => invoke<Array<ScheduleProblem>>('scheduler_sync', { entries }),
   // Bots' schedule triggers, kept apart from the automations so neither sync replaces the other.
   schedulerSyncTriggers: (entries: Array<ScheduleEntry>) => invoke<void>('scheduler_sync_triggers', { entries }),
   // Rejects with a message when a custom cron pattern is invalid; empty for a manual repeat.
@@ -1806,6 +2851,74 @@ export const ipc = {
     invoke<boolean>('schedule_finish_draft', { scheduleId, keep }),
   scheduleRemove: (scheduleId: string) => invoke<void>('schedule_remove', { scheduleId }),
   // Reads ~/.claude/scheduled-tasks/*/SKILL.md; never writes there.
+  automationSync: (watches: Array<AutomationWatch>) => invoke<void>('automation_sync', { watches }),
+  automationEventsTake: () => invoke<Array<AutomationEvent>>('automation_events_take'),
+  automationEventsDone: (ids: Array<string>) => invoke<void>('automation_events_done', { ids }),
+  automationStatus: () => invoke<AutomationStatus>('automation_status'),
+  automationTokenNew: (scheduleId: string) => invoke<string>('automation_token_new', { scheduleId }),
+  automationPrompt: (parts: PromptParts) =>
+    invoke<{ startedBy: string | null; text: string }>('automation_prompt', { parts }),
+  automationTestEvent: (scheduleId: string, trigger: GithubWatch) =>
+    invoke<AutomationEvent>('automation_test_event', { scheduleId, trigger }),
+  automationCheck: (folder: string, command: string, timeoutSecs: number) =>
+    invoke<CheckResult>('automation_check', { folder, command, timeoutSecs }),
+  jobCheckRun: (runId: string, folder: string, command: string, limitSecs: number, commit: CheckedCommit | null) =>
+    invoke<JobCheckResult>('job_check_run', { runId, folder, command, limitSecs, commit }),
+  jobCheckStop: (runId: string) => invoke<void>('job_check_stop', { runId }),
+  jobCheckSuggest: (folder: string) => invoke<Array<CheckSuggestion>>('job_check_suggest', { folder }),
+  jobChanges: (folder: string, base: string, reading: JobReading, command: string | null) =>
+    invoke<JobChanges>('job_changes', { folder, base, reading, command }),
+  jobIsOnBase: (folder: string, branch: string, start: string) =>
+    invoke<boolean>('job_is_on_base', { folder, branch, start }),
+  jobStart: (folder: string, base: string | null, threadId: string | null) =>
+    invoke<string | null>('job_start', { folder, base, threadId }),
+  jobCommit: (worktree: string, branch: string, message: string) =>
+    invoke<JobCommitted>('job_commit', { worktree, branch, message }),
+  jobHolds: (folder: string, commit: string) => invoke<boolean>('job_holds', { folder, commit }),
+  jobRisk: (root: string, from: string, commit: string) => invoke<Array<JobRisk>>('job_risk', { root, from, commit }),
+  // `base` is the branch a landing branch goes into; null when the target is no landing branch.
+  jobLandLook: (
+    root: string,
+    worktree: string | null,
+    branch: string,
+    target: string,
+    start: string | null,
+    base: string | null
+  ) => invoke<LandLook>('job_land_look', { root, worktree, branch, target, start, base }),
+  jobLandUpdate: (worktree: string, branch: string, target: string, onto: string) =>
+    invoke<LandUpdated>('job_land_update', { worktree, branch, target, onto }),
+  jobLandMove: (root: string, target: string, from: string, commit: string, tree: string | null) =>
+    invoke<LandMoved>('job_land_move', { root, target, from, commit, tree }),
+  jobLandRecover: (root: string, target: string, from: string, to: string) =>
+    invoke<LandRecovered>('job_land_recover', { root, target, from, to }),
+  jobLandUndo: (root: string, target: string, from: string, to: string, keep: Array<[string, string]>) =>
+    invoke<LandUndone>('job_land_undo', { root, target, from, to, keep }),
+  jobLandingStart: (root: string, branch: string, base: string) =>
+    invoke<{ branch: string; commit: string }>('job_landing_start', { root, branch, base }),
+  jobLandingRefresh: (root: string, projectId: string, branch: string, target: string) =>
+    invoke<LandUpdated>('job_landing_refresh', { root, projectId, branch, target }),
+  jobBranchDelete: (root: string, branch: string, commit: string) =>
+    invoke<boolean>('job_branch_delete', { root, branch, commit }),
+  jobCommits: (root: string, base: string, tip: string) =>
+    invoke<Array<JobCommitLine>>('job_commits', { root, base, tip }),
+  jobDiffFiles: (root: string, from: string, to: string) => invoke<Array<PrFile>>('job_diff_files', { root, from, to }),
+  jobFileAt: (root: string, commit: string, path: string) =>
+    invoke<string | null>('job_file_at', { root, commit, path }),
+  jobReviewOpen: (threadId: string, folder: string, commits: [string, string] | null, files: Array<string>) =>
+    invoke<JobReviewPlace>('job_review_open', { threadId, folder, commits, files }),
+  jobReviewClose: (threadId: string) => invoke<void>('job_review_close', { threadId }),
+  automationRules: (scheduleId: string) => invoke<Array<StandingRule>>('automation_rules', { scheduleId }),
+  automationRulesClear: (scheduleId: string) => invoke<null>('automation_rules_clear', { scheduleId }),
+  automationRuleRemove: (scheduleId: string, ruleId: string) =>
+    invoke<Array<StandingRule>>('automation_rule_remove', { scheduleId, ruleId }),
+  automationRuleOffers: (sessionId: string, requestId: string) =>
+    invoke<Array<RuleKind>>('automation_rule_offers', { sessionId, requestId }),
+  automationAllowAlways: (sessionId: string, requestId: string, rule: RuleKind) =>
+    invoke<void>('automation_allow_always', { sessionId, requestId, rule }),
+  automationPropose: (tool: string, args: Record<string, unknown>, own: string | null) =>
+    invoke<{ id: string; change: AutomationChange }>('automation_propose', { tool, args, own }),
+  automationProposalAnswer: (proposalId: string, allow: boolean) =>
+    invoke<AutomationChange | null>('automation_proposal_answer', { proposalId, allow }),
   scheduleImportList: () => invoke<Array<ImportableTask>>('schedule_import_list'),
   // Also (re)starts watching the skill folders that exist; `skills-changed` fires when one changes.
   skillsScan: (projects: Array<SkillProjectRef>) => invoke<SkillScan>('skills_scan', { projects }),
@@ -1846,10 +2959,19 @@ export const ipc = {
     listen<Array<string>>('hub-changed', (event) => handler(event.payload)),
   onScheduleFired: (handler: (fire: ScheduleFire) => void) =>
     listen<ScheduleFire>('schedule-fired', (event) => handler(event.payload)),
+  onAutomationEvents: (handler: () => void) => listen('automation-events', () => handler()),
+  onAutomationStatus: (handler: () => void) => listen('automation-status', () => handler()),
   onScheduleFilesChanged: (handler: (scheduleId: string) => void) =>
     listen<string>('schedule-files-changed', (event) => handler(event.payload)),
   // Null puts the vault back at its default, ~/.mood-code/vault.
   memoryConfigure: (vaultDir: string | null) => invoke<void>('memory_configure', { vaultDir }),
+  // Whether another project may ask this one now. `unknown` also stands for one that is closed.
+  memoryCheckAsked: (path: string) => invoke<AskedProject>('memory_check_asked', { path }),
+  // Answers with where each path really leads.
+  memorySetAccess: (access: MemoryAccess, closed: ClosedFolders) =>
+    invoke<Array<{ path: string; real: string }>>('memory_set_access', { access, closed }),
+  // The names of the closed projects inside this folder.
+  memoryClosedInside: (path: string) => invoke<Array<string>>('memory_closed_inside', { path }),
   memoryVault: () => invoke<string>('memory_vault'),
   memoryNotes: () => invoke<Array<MemoryNote>>('memory_notes'),
   // Project path → its vault folder; a project that never ran a thread with memory is missing.
@@ -1859,34 +2981,75 @@ export const ipc = {
   memoryUndo: (undo: MemoryUndo) => invoke<void>('memory_undo', { undo }),
   // These three resolve to the note's path, which changes with a new title or folder.
   memoryCreate: (folder: MemoryFolder, note: MemoryNoteInput) => invoke<string>('memory_create', { folder, note }),
-  memorySave: (path: string, note: MemoryNoteInput) => invoke<string>('memory_save', { path, note }),
-  memoryMove: (path: string, folder: MemoryFolder) => invoke<string>('memory_move', { path, folder }),
+  memorySave: (path: string, note: MemoryNoteInput) => invoke<MemorySaved>('memory_save', { path, note }),
+  memoryMove: (path: string, folder: MemoryFolder) => invoke<MemorySaved>('memory_move', { path, folder }),
+  // The texts of the note at `path`, not saved yet, with the links another note's rename changes.
+  memoryFollowRename: (path: string, from: string, to: string, texts: Array<string>) =>
+    invoke<Array<string>>('memory_follow_rename', { path, from, to, texts }),
+  memoryTurnBack: (before: string, after: string, texts: Array<string>) =>
+    invoke<Array<string>>('memory_turn_back', { before, after, texts }),
+  memoryGraph: () => invoke<MemoryGraph>('memory_graph'),
+  memoryBacklinks: (path: string) => invoke<Array<MemoryBacklink>>('memory_backlinks', { path }),
+  // `wiki` is a `[[…]]` link, looked up by path or name; otherwise `target` is a path relative to `from`'s folder.
+  memoryResolve: (from: string, target: string, wiki: boolean) =>
+    invoke<string | null>('memory_resolve', { from, target, wiki }),
+  memoryLink: (path: string, related: string) => invoke<MemoryChange>('memory_link', { path, related }),
   memoryChanges: () => invoke<Array<MemoryRecentChange>>('memory_changes'),
   // Resolves to the undone change's undo record, so the thread's line can show it as undone too.
   memoryUndoChange: (id: string) => invoke<MemoryUndo>('memory_undo_change', { id }),
   // Runs the curator once; resolves to the changes it made, usually none.
   memoryCurate: (request: CurateRequest) => invoke<Array<MemoryChange>>('memory_curate', { request }),
+  memoryDraftSoul: (request: SoulDraftRequest) => invoke<MemoryChange | null>('memory_draft_soul', { request }),
+  // `base` is the text the editor opened with, so parts an agent changed since are kept.
+  memorySaveSoul: (path: string, base: string, body: string) => invoke<void>('memory_save_soul', { path, base, body }),
   botsList: () => invoke<Array<Bot>>('bots_list'),
-  botsCreate: (settings: BotSettings, template: BotTemplate) => invoke<Bot>('bots_create', { settings, template }),
+  botsCreate: (settings: BotSettings, contents: BotContents) => invoke<Bot>('bots_create', { settings, contents }),
   // A new name gives a new handle, and the bot's folder moves with it.
   botsUpdate: (id: string, settings: BotSettings) => invoke<Bot>('bots_update', { id, settings }),
   botsSetPaused: (id: string, paused: boolean) => invoke<void>('bots_set_paused', { id, paused }),
   // Moves the soul and memory to the Trash; the home folder stays.
   botsDelete: (id: string) => invoke<void>('bots_delete', { id }),
-  botsFiles: (id: string) => invoke<Array<BotFile>>('bots_files', { id }),
+  botsFiles: (id: string) => invoke<Array<BotFile> | null>('bots_files', { id }),
+  // `from` null starts a new folder.
+  botsFolderRestore: (id: string, from: string | null) => invoke<void>('bots_folder_restore', { id, from }),
   botsReadFile: (id: string, name: string) => invoke<string>('bots_read_file', { id, name }),
   // With `base`, a file that changed on disk since it was read is refused ("… changed on disk") instead of replaced.
   botsWriteFile: (id: string, name: string, text: string, base: string | null) =>
     invoke<void>('bots_write_file', { id, name, text, base }),
+  // The text needs a description in its front matter; a taken name is refused.
+  botsSkillAdd: (id: string, skill: NamedText) => invoke<void>('bots_skill_add', { id, skill }),
+  // Moves the skill's folder to the Trash.
+  botsSkillRemove: (id: string, name: string) => invoke<void>('bots_skill_remove', { id, name }),
+  // Everything the bot could share, its memory included; write only what the owner saw and picked.
+  botsPackage: (id: string) => invoke<BotPackage>('bots_package', { id }),
+  botsPackageWrite: (bot: BotPackage, path: string) => invoke<void>('bots_package_write', { package: bot, path }),
+  botsPackageRead: (path: string) => invoke<FoundPackage>('bots_package_read', { path }),
+  // Public https only, checked again on every redirect; GitHub and Gist pages are turned into their raw file.
+  botsPackageFetch: (link: string) => invoke<FoundPackage>('bots_package_fetch', { link }),
   onBotsChanged: (handler: () => void) => listen<null>('bots-changed', () => handler()),
-  // A null trigger id creates one. Rust checks the draft: a real schedule, a prompt, one of the bot's projects.
-  botsTriggerSave: (botId: string, triggerId: string | null, draft: TriggerDraft) =>
-    invoke<Trigger>('bots_trigger_save', { botId, triggerId, draft }),
+  // Rust checks the draft: a real schedule, a prompt, one of the bot's projects. `starter` leaves the bot's list with it.
+  botsTriggerCreate: (
+    botId: string,
+    draft: TriggerDraft,
+    starter: StarterTrigger | null,
+    proposal: TriggerProposal | null
+  ) => invoke<Trigger>('bots_trigger_create', { botId, draft, starter, proposal }),
+  botsTriggerUpdate: (botId: string, triggerId: string, draft: TriggerDraft) =>
+    invoke<Trigger>('bots_trigger_update', { botId, triggerId, draft }),
+  botsTriggerApprove: (botId: string, triggerId: string) =>
+    invoke<Trigger>('bots_trigger_approve', { botId, triggerId }),
+  botsTriggerArgs: (args: unknown) => invoke<TriggerFields>('bots_trigger_args', { args }),
+  // Its event as it would arrive now: the newest one on GitHub that fits, or made-up values.
+  botsTriggerTest: (botId: string, triggerId: string) =>
+    invoke<ChannelRequest>('bots_trigger_test', { botId, triggerId }),
+  botsStarterDrop: (botId: string, starter: StarterTrigger) => invoke<Bot>('bots_starter_drop', { botId, starter }),
+  // One value that changes with the bot's projects and repositories; null when it has neither.
+  botsLookState: (botId: string) => invoke<string | null>('bots_look_state', { botId }),
   botsTriggerSetEnabled: (botId: string, triggerId: string, enabled: boolean) =>
     invoke<Trigger>('bots_trigger_set_enabled', { botId, triggerId, enabled }),
   botsTriggerDelete: (botId: string, triggerId: string) => invoke<void>('bots_trigger_delete', { botId, triggerId }),
-  onBotTriggerFired: (handler: (fire: TriggerFire) => void) =>
-    listen<TriggerFire>('bot-trigger-fired', (event) => handler(event.payload)),
+  onBotTriggerFired: (handler: (fire: ScheduleFire) => void) =>
+    listen<ScheduleFire>('bot-trigger-fired', (event) => handler(event.payload)),
   // Rust checks every login and repository and caps each person at the bot's access for others.
   botsAccessSave: (id: string, draft: AccessDraft) => invoke<Bot>('bots_access_save', { id, draft }),
   // By bot id.
@@ -1895,10 +3058,13 @@ export const ipc = {
   onBotsGithubChanged: (handler: () => void) => listen<null>('bots-github-changed', () => handler()),
   // Newest first.
   botsActivity: (botId: string) => invoke<Array<BotActivity>>('bots_activity', { botId }),
-  // Each queued request comes out once.
+  // They stay queued until `botsRequestsDone`, so a quit in between loses none.
   botsRequestsTake: () => invoke<Array<ChannelRequest>>('bots_requests_take'),
+  botsRequestsDone: (ids: Array<string>) => invoke<void>('bots_requests_done', { ids }),
   onBotRequests: (handler: () => void) => listen<null>('bot-requests', () => handler()),
   // `text` null when the turn did not finish; posts only once per request. Resolves to the comment's URL.
+  // Tells the person who asked that others are before them.
+  botsGithubQueued: (requestId: string) => invoke<void>('bots_github_queued', { requestId }),
   botsGithubReply: (requestId: string, text: string | null) =>
     invoke<string | null>('bots_github_reply', { requestId, text }),
   remoteStatus: () => invoke<RemoteStatus>('remote_status'),
@@ -1922,15 +3088,21 @@ export const ipc = {
     channel.onmessage = onCall
     return invoke<void>('threads_attach', { onCall: channel })
   },
-  threadsReply: (callId: number, reply: ThreadToolReply) => invoke<void>('threads_reply', { callId, reply }),
+  // False when the call had already timed out on the agent's side.
+  threadsReply: (callId: number, reply: ThreadToolReply) => invoke<boolean>('threads_reply', { callId, reply }),
   threadsPlan: (request: SubThreadPlanRequest) => invoke<SubThreadPlan>('threads_plan', { request }),
   threadsResult: (request: SubThreadResultRequest) => invoke<SubThreadResultPost>('threads_result', { request }),
+  threadsApproval: (query: CoordinatorApprovalQuery) =>
+    invoke<CoordinatorApprovalView | null>('threads_approval', { query }),
+  threadsApprove: (query: CoordinatorApprovalQuery, decision: 'allow' | 'deny', reason: string) =>
+    invoke<CoordinatorApprovalVerdict>('threads_approve', { query, decision, reason }),
+  threadsCheck: () => invoke<ThreadToolsCheck>('threads_check'),
   remotePublish: (events: Array<RemoteEvent>) => invoke<void>('remote_publish', { events }),
   remoteFileList: (root: string, path: string) => invoke<Outcome>('remote_file_list', { root, path }),
   remoteFileRead: (root: string, path: string, maxBytes: number | null) =>
     invoke<Outcome>('remote_file_read', { root, path, maxBytes }),
-  remoteFileWrite: (root: string, path: string, text: string) =>
-    invoke<Outcome>('remote_file_write', { root, path, text }),
+  remoteFileWrite: (root: string, path: string, text: string, expected?: FileExpected, keepLineEndings?: boolean) =>
+    invoke<Outcome>('remote_file_write', { root, path, text, expected, keepLineEndings }),
   remoteFileCreate: (root: string, path: string, directory: boolean) =>
     invoke<Outcome>('remote_file_create', { root, path, directory }),
   remoteFileRename: (root: string, path: string, name: string) =>

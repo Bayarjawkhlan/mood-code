@@ -1,0 +1,21 @@
+{
+  "$schema": "../mood-plugin.schema.json",
+  "manifestVersion": 1,
+  "id": "trim-spaces",
+  "name": "Trim spaces",
+  "version": "1.0.0",
+  "description": "Removes spaces at the end of lines in text files.",
+  "engines": {
+    "moodCode": ">=0.2.3"
+  },
+  "contributes": {
+    "formatters": [
+      {
+        "id": "text",
+        "title": "Trim spaces",
+        "fileTypes": [".txt"],
+        "command": ["node", "{plugin}/format.mjs"]
+      }
+    ]
+  }
+}

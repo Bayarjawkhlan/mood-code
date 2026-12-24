@@ -8,13 +8,17 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use ignore::WalkBuilder;
 use notify::{RecursiveMode, Watcher};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Emitter, Manager, Runtime, State, Window, WindowEvent};
 
 use crate::app::store::data_dir;
 use crate::error::{AppError, AppResult, blocking};
 
+use super::text::{self, Expected, Format, TextFile, Unreadable, WriteOutcome};
+
 pub const MAX_FILE_BYTES: u64 = 5 * 1024 * 1024;
+const MAX_EDITOR_BYTES: u64 = 50 * 1024 * 1024;
+const START_BYTES: u64 = 10 * 1024 * 1024;
 const MAX_LISTED_FILES: usize = 50_000;
 
 #[derive(Serialize)]
@@ -35,6 +39,13 @@ pub fn is_hidden(name: &OsStr) -> bool {
 // One watcher per window, keyed by its label: each window watches the project it shows.
 #[derive(Default)]
 pub struct WatcherState(Mutex<HashMap<String, notify::RecommendedWatcher>>);
+
+// A commit, a checkout or `git add` in a terminal changes these and maybe no file of the project.
+fn is_git_state(path: &Path) -> bool {
+    [".git/index", ".git/HEAD", ".git/logs/HEAD"]
+        .iter()
+        .any(|end| path.ends_with(end))
+}
 
 pub fn on_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
     if let WindowEvent::Destroyed = event
@@ -122,29 +133,84 @@ pub async fn list_files(root: String) -> AppResult<Vec<String>> {
     blocking(move || Ok(walk_files(Path::new(&root)))).await
 }
 
-#[tauri::command]
-pub async fn read_file(path: String) -> AppResult<String> {
-    blocking(move || {
-        let metadata = std::fs::metadata(&path)?;
-        // A pipe or a device reports no size and then never stops giving bytes.
-        if !metadata.is_file() {
-            return Err(AppError::msg("Not a regular file: not shown in the editor"));
-        }
-        let size = metadata.len();
-        if size > MAX_FILE_BYTES {
-            return Err(AppError::msg(format!(
-                "File is too large to open ({size} bytes)"
-            )));
-        }
-        let bytes = std::fs::read(&path)?;
-        String::from_utf8(bytes).map_err(|_| AppError::msg("Binary file: not shown in the editor"))
+#[derive(Serialize)]
+#[serde(
+    tag = "type",
+    rename_all = "camelCase",
+    rename_all_fields = "camelCase"
+)]
+pub enum FileRead {
+    Text {
+        #[serde(flatten)]
+        file: TextFile,
+    },
+    // The first part of a file that is too large to open whole.
+    Start {
+        #[serde(flatten)]
+        file: TextFile,
+        size: u64,
+    },
+    TooLarge {
+        size: u64,
+    },
+    Binary,
+    UnknownEncoding,
+    NotAFile,
+    Missing,
+}
+
+fn file_read(read: Result<TextFile, Unreadable>) -> AppResult<FileRead> {
+    Ok(match read {
+        Ok(file) => FileRead::Text { file },
+        Err(Unreadable::TooLarge { size }) => FileRead::TooLarge { size },
+        Err(Unreadable::Binary) => FileRead::Binary,
+        Err(Unreadable::UnknownEncoding) => FileRead::UnknownEncoding,
+        Err(Unreadable::NotAFile) => FileRead::NotAFile,
+        Err(Unreadable::Io(error)) if error.kind() == ErrorKind::NotFound => FileRead::Missing,
+        Err(Unreadable::Io(error)) => return Err(error.into()),
     })
-    .await
+}
+
+fn read_for_editor(path: &Path, encoding: Option<&str>) -> AppResult<FileRead> {
+    let read = match encoding {
+        Some(encoding) => text::read_text_as(path, MAX_EDITOR_BYTES, encoding),
+        None => text::read_text(path, MAX_EDITOR_BYTES),
+    };
+    let Err(Unreadable::TooLarge { size }) = read else {
+        return file_read(read);
+    };
+    match text::read_start(path, START_BYTES, encoding) {
+        Ok(file) => Ok(FileRead::Start { file, size }),
+        failed => file_read(failed),
+    }
 }
 
 #[tauri::command]
-pub async fn write_file(path: String, contents: String) -> AppResult<()> {
-    blocking(move || write_atomic(&save_target(Path::new(&path))?, contents.as_bytes())).await
+pub async fn read_file(path: String) -> AppResult<FileRead> {
+    blocking(move || read_for_editor(Path::new(&path), None)).await
+}
+
+#[tauri::command]
+pub async fn read_file_as(path: String, encoding: String) -> AppResult<FileRead> {
+    blocking(move || read_for_editor(Path::new(&path), Some(&encoding))).await
+}
+
+#[tauri::command]
+pub async fn write_file(
+    path: String,
+    text: String,
+    format: Format,
+    expected: Expected,
+) -> AppResult<WriteOutcome> {
+    blocking(move || {
+        Ok(text::write_text(
+            Path::new(&path),
+            &text,
+            format,
+            &expected,
+        )?)
+    })
+    .await
 }
 
 // A save through a link edits the file it points at; renaming over the link would swap it for a copy.
@@ -156,22 +222,24 @@ pub(crate) fn save_target(path: &Path) -> std::io::Result<PathBuf> {
     }
 }
 
-// Write to a sibling temp file, then rename, so a crash never leaves a half-written file.
-pub fn write_atomic(path: &Path, bytes: &[u8]) -> AppResult<()> {
-    let parent = path
-        .parent()
-        .ok_or_else(|| AppError::msg("Path has no parent folder"))?;
+// One temp file per writer: the app and each memory server process can write the same file at once. `watch_dir` leaves
+// out the ending.
+pub(crate) fn temp_beside(path: &Path) -> std::io::Result<PathBuf> {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
     let name = path
         .file_name()
-        .ok_or_else(|| AppError::msg("Path has no file name"))?
+        .ok_or_else(|| std::io::Error::new(ErrorKind::InvalidInput, "Path has no file name"))?
         .to_string_lossy();
-    // One temp file per writer: the app and each memory server process can write the same file at once.
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let temp = parent.join(format!(
+    Ok(path.with_file_name(format!(
         ".{name}.{}-{}.mood-tmp",
         std::process::id(),
         NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
+    )))
+}
+
+// Write to a sibling temp file, then rename, so a crash never leaves a half-written file.
+pub fn write_atomic(path: &Path, bytes: &[u8]) -> AppResult<()> {
+    let temp = temp_beside(path)?;
     let written = (|| {
         let mut file = OpenOptions::new()
             .write(true)
@@ -413,7 +481,7 @@ pub(crate) enum Transfer {
     Move,
 }
 
-#[derive(Serialize, Debug, PartialEq)]
+#[derive(Serialize, Deserialize, Debug, Clone, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct MovedPath {
     pub(crate) from: String,
@@ -465,6 +533,46 @@ pub(crate) fn transfer(
     Ok(done)
 }
 
+// Where `transfer` would move them, so what depends on the new name can be asked for before.
+fn move_targets(
+    sources: &[String],
+    target_dir: &str,
+    roots: &[PathBuf],
+) -> AppResult<Vec<MovedPath>> {
+    let folder = checked_folder(Path::new(target_dir), roots)?;
+    let mut chosen: Vec<String> = Vec::new();
+    let mut targets = Vec::with_capacity(sources.len());
+    for source in sources {
+        let item = checked_item(Path::new(source), roots)?;
+        let to = if item.parent() == Some(folder.as_path()) {
+            source.clone()
+        } else {
+            let is_dir = item.symlink_metadata()?.is_dir();
+            let free = free_name(&item_name(&item), is_dir, |candidate| {
+                chosen.contains(&candidate.to_lowercase())
+                    || folder.join(candidate).symlink_metadata().is_ok()
+            });
+            chosen.push(free.to_lowercase());
+            let to = Path::new(target_dir).join(&free);
+            to.to_string_lossy().into_owned()
+        };
+        targets.push(MovedPath {
+            from: source.clone(),
+            to,
+        });
+    }
+    Ok(targets)
+}
+
+#[tauri::command]
+pub async fn fs_move_targets(
+    app: AppHandle,
+    sources: Vec<String>,
+    target_dir: String,
+) -> AppResult<Vec<MovedPath>> {
+    blocking(move || move_targets(&sources, &target_dir, &known_roots(&app)?)).await
+}
+
 #[tauri::command]
 pub async fn fs_copy(
     app: AppHandle,
@@ -484,7 +592,7 @@ pub async fn fs_move(
 }
 
 #[cfg(unix)]
-fn is_same_file(a: &Path, b: &Path) -> bool {
+pub(crate) fn is_same_file(a: &Path, b: &Path) -> bool {
     use std::os::unix::fs::MetadataExt;
     match (a.symlink_metadata(), b.symlink_metadata()) {
         (Ok(a), Ok(b)) => a.dev() == b.dev() && a.ino() == b.ino(),
@@ -493,7 +601,7 @@ fn is_same_file(a: &Path, b: &Path) -> bool {
 }
 
 #[cfg(not(unix))]
-fn is_same_file(_a: &Path, _b: &Path) -> bool {
+pub(crate) fn is_same_file(_a: &Path, _b: &Path) -> bool {
     false
 }
 
@@ -571,7 +679,7 @@ pub struct ResolvedPath {
 }
 
 // Lexical, not `canonicalize`: a symlinked folder must keep the path the file tree shows.
-fn normalize(path: &Path) -> PathBuf {
+pub fn normalize(path: &Path) -> PathBuf {
     let mut normal = PathBuf::new();
     for part in path.components() {
         match part {
@@ -628,6 +736,15 @@ pub async fn fs_resolve_paths(
     .await
 }
 
+// macOS reports the real path, while the window knows the project by the one it was opened with.
+fn as_opened(path: &Path, opened: &Path, real: &Path) -> PathBuf {
+    match path.strip_prefix(real) {
+        Ok(rest) if rest.as_os_str().is_empty() => opened.to_owned(),
+        Ok(rest) => opened.join(rest),
+        Err(_) => path.to_owned(),
+    }
+}
+
 #[tauri::command]
 pub fn watch_dir(
     app: AppHandle,
@@ -637,14 +754,23 @@ pub fn watch_dir(
 ) -> AppResult<()> {
     let label = window.label().to_owned();
     let target = label.clone();
+    let opened = PathBuf::from(&path);
+    let real = opened.canonicalize().unwrap_or_else(|_| opened.clone());
     let mut watcher = notify::recommended_watcher(move |result: notify::Result<notify::Event>| {
         let Ok(event) = result else { return };
+        if event.paths.iter().any(|path| is_git_state(path)) {
+            let _ = app.emit_to(target.as_str(), "git-changed", ());
+        }
         let paths: Vec<String> = event
             .paths
             .iter()
             .filter(|path| !path.components().any(|part| is_hidden(part.as_os_str())))
             .filter(|path| !path.to_string_lossy().ends_with(".mood-tmp"))
-            .map(|path| path.to_string_lossy().into_owned())
+            .map(|path| {
+                as_opened(path, &opened, &real)
+                    .to_string_lossy()
+                    .into_owned()
+            })
             .collect();
         if !paths.is_empty() {
             let _ = app.emit_to(target.as_str(), "fs-changed", paths);
@@ -705,6 +831,51 @@ mod tests {
             .iter()
             .map(|entry| (entry.name.as_str(), entry.is_dir, entry.is_ignored))
             .collect()
+    }
+
+    #[test]
+    fn a_change_in_a_linked_project_has_the_path_it_was_opened_with() {
+        let [opened, real] = ["/tmp/shop", "/private/tmp/shop"].map(Path::new);
+        let shown = |path: &str| as_opened(Path::new(path), opened, real);
+        assert_eq!(
+            shown("/private/tmp/shop/src/a.ts"),
+            Path::new("/tmp/shop/src/a.ts")
+        );
+        assert_eq!(shown("/private/tmp/shop"), opened);
+        assert_eq!(shown("/tmp/shop/b.ts"), Path::new("/tmp/shop/b.ts"));
+        assert_eq!(
+            shown("/private/tmp/shop-2/c.ts"),
+            Path::new("/private/tmp/shop-2/c.ts")
+        );
+        assert_eq!(
+            as_opened(
+                Path::new("/shop/a.ts"),
+                Path::new("/shop"),
+                Path::new("/shop")
+            ),
+            Path::new("/shop/a.ts")
+        );
+    }
+
+    #[test]
+    fn a_file_too_large_to_open_whole_shows_its_start() {
+        let dir = TempDir::new("large");
+        let line = "a line of a log\n";
+        dir.write(
+            "a.log",
+            &line.repeat(MAX_EDITOR_BYTES as usize / line.len() + 1),
+        );
+        dir.write(
+            "b.log",
+            &line.repeat(MAX_FILE_BYTES as usize / line.len() + 1),
+        );
+        let read = |name: &str| read_for_editor(&dir.0.join(name), None).unwrap();
+        let FileRead::Start { file, size } = read("a.log") else {
+            panic!("not the start");
+        };
+        assert!(size > MAX_EDITOR_BYTES);
+        assert_eq!(file.text.len() as u64, START_BYTES);
+        assert!(matches!(read("b.log"), FileRead::Text { .. }));
     }
 
     #[test]
@@ -922,6 +1093,23 @@ mod tests {
 
     fn path_string(path: &Path) -> String {
         path.to_string_lossy().into_owned()
+    }
+
+    #[test]
+    fn a_move_is_foretold_as_it_happens() {
+        let dir = project("move-targets");
+        dir.write("src/lib/main.ts", "taken");
+        dir.write("other/main.ts", "third");
+        let roots = [dir.0.clone()];
+        let sources = ["src/main.ts", "other/main.ts", "src/lib/main.ts"];
+        let sources = sources.map(|name| path_string(&dir.0.join(name)));
+        let target = path_string(&dir.0.join("src/lib"));
+        let foretold = move_targets(&sources, &target, &roots).unwrap();
+        assert!(foretold[0].to.ends_with("src/lib/main copy.ts"));
+        assert!(foretold[1].to.ends_with("src/lib/main copy 2.ts"));
+        assert!(Path::new(&sources[0]).exists());
+        let moved = transfer(&sources, &target, &roots, Transfer::Move).unwrap();
+        assert_eq!(foretold, moved);
     }
 
     #[test]

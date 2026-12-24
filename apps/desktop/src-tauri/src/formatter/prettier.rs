@@ -18,6 +18,15 @@ const BIOME_EXTENSIONS: [&str; 11] = [
 pub enum ProjectFormatter {
     Prettier(PathBuf),
     Biome(PathBuf),
+    Oxfmt(PathBuf),
+}
+
+#[derive(Debug, PartialEq)]
+pub enum ProjectChoice {
+    Use(ProjectFormatter),
+    // Another formatter would restyle the whole file, so this one's files stay as they are.
+    NotInstalled(&'static str),
+    None,
 }
 
 impl ProjectFormatter {
@@ -25,12 +34,13 @@ impl ProjectFormatter {
         match self {
             Self::Prettier(_) => "Prettier",
             Self::Biome(_) => "Biome",
+            Self::Oxfmt(_) => "Oxfmt",
         }
     }
 
     pub fn program(&self) -> &Path {
         match self {
-            Self::Prettier(path) | Self::Biome(path) => path,
+            Self::Prettier(path) | Self::Biome(path) | Self::Oxfmt(path) => path,
         }
     }
 }
@@ -112,6 +122,19 @@ fn installed_bin(dir: &Path, bin: &str, package: &str) -> Option<PathBuf> {
     (!tracked).then(|| dir.join(entry))
 }
 
+// For a package started by its own file, not through `.bin`: TypeScript's `tsc` runs in Node.js.
+pub fn is_committed(dir: &Path, package: &str) -> bool {
+    let link = Path::new("node_modules").join(package);
+    let Ok(real) = dir.join(&link).canonicalize() else {
+        return true;
+    };
+    git_tracks(dir, &link)
+        || real
+            .parent()
+            .zip(real.file_name())
+            .is_none_or(|(folder, name)| git_tracks(folder, Path::new(name)))
+}
+
 fn biome_config(dir: &Path) -> Option<PathBuf> {
     ["biome.json", "biome.jsonc"]
         .iter()
@@ -119,25 +142,52 @@ fn biome_config(dir: &Path) -> Option<PathBuf> {
         .find(|file| file.is_file())
 }
 
-pub fn project_formatter(root: &Path, path: &Path, extension: &str) -> Option<ProjectFormatter> {
+fn uses_oxfmt(dir: &Path) -> bool {
+    [
+        ".oxfmtrc.json",
+        ".oxfmtrc.jsonc",
+        "oxfmt.config.ts",
+        "oxfmt.config.mts",
+    ]
+    .iter()
+    .any(|name| dir.join(name).is_file())
+}
+
+fn installed(root: &Path, path: &Path, bin: &str, package: &str) -> Option<PathBuf> {
+    project_dirs(root, path).find_map(|dir| installed_bin(dir, bin, package))
+}
+
+// The nearest folder with a formatter's config decides. An installed Prettier says little: many projects have it only
+// as a dependency and are written for another formatter.
+pub fn project_formatter(root: &Path, path: &Path, extension: &str) -> ProjectChoice {
     if !PRETTIER_EXTENSIONS.contains(&extension) {
-        return None;
+        return ProjectChoice::None;
     }
-    let mut prettier = None;
-    let mut biome = None;
-    let mut config = None;
+    let prettier = || {
+        installed(root, path, "prettier", "prettier").map_or(ProjectChoice::None, |found| {
+            ProjectChoice::Use(ProjectFormatter::Prettier(found))
+        })
+    };
     for dir in project_dirs(root, path) {
-        prettier = prettier.or_else(|| installed_bin(dir, "prettier", "prettier"));
-        biome = biome.or_else(|| installed_bin(dir, "biome", "@biomejs/biome"));
-        config = config.or_else(|| biome_config(dir));
+        let has_biome = BIOME_EXTENSIONS.contains(&extension)
+            && biome_config(dir)
+                .as_deref()
+                .is_some_and(biome_formatter_enabled);
+        if has_biome && let Some(biome) = installed(root, path, "biome", "@biomejs/biome") {
+            return ProjectChoice::Use(ProjectFormatter::Biome(biome));
+        }
+        let has_oxfmt = uses_oxfmt(dir);
+        if has_oxfmt && let Some(oxfmt) = installed(root, path, "oxfmt", "oxfmt") {
+            return ProjectChoice::Use(ProjectFormatter::Oxfmt(oxfmt));
+        }
+        if matches!(config_in_dir(dir), Ok(Some(_))) {
+            return prettier();
+        }
+        if has_biome || has_oxfmt {
+            return ProjectChoice::NotInstalled(if has_biome { "Biome" } else { "Oxfmt" });
+        }
     }
-    let uses_biome = BIOME_EXTENSIONS.contains(&extension)
-        && biome.is_some()
-        && config.as_deref().is_some_and(biome_formatter_enabled);
-    if uses_biome {
-        return biome.map(ProjectFormatter::Biome);
-    }
-    prettier.map(ProjectFormatter::Prettier)
+    prettier()
 }
 
 pub fn project_formatters_at(root: &Path) -> Vec<ProjectFormatter> {
@@ -149,7 +199,11 @@ pub fn project_formatters_at(root: &Path) -> Vec<ProjectFormatter> {
     {
         found.push(ProjectFormatter::Biome(biome));
     }
-    if let Some(prettier) = installed_bin(root, "prettier", "prettier") {
+    let has_oxfmt = uses_oxfmt(root);
+    if has_oxfmt && let Some(oxfmt) = installed_bin(root, "oxfmt", "oxfmt") {
+        found.push(ProjectFormatter::Oxfmt(oxfmt));
+    }
+    if !has_oxfmt && let Some(prettier) = installed_bin(root, "prettier", "prettier") {
         found.push(ProjectFormatter::Prettier(prettier));
     }
     found
@@ -326,7 +380,11 @@ mod tests {
     fn found(project: &Project, relative: &str) -> Option<&'static str> {
         let path = project.root().join(relative);
         let extension = crate::formatter::extension(&path);
-        project_formatter(project.root(), &path, &extension).map(|found| found.name())
+        match project_formatter(project.root(), &path, &extension) {
+            ProjectChoice::Use(found) => Some(found.name()),
+            ProjectChoice::NotInstalled(_) => Some("not installed"),
+            ProjectChoice::None => None,
+        }
     }
 
     fn options(project: &Project, relative: &str) -> Value {
@@ -429,6 +487,55 @@ mod tests {
 
     #[cfg(unix)]
     #[test]
+    fn a_prettier_dependency_never_restyles_a_project_written_for_oxfmt() {
+        let project = Project::new();
+        project.write(".oxfmtrc.json", "{}");
+        project.write("apps/web/node_modules/prettier/bin/prettier.js", "");
+        project.link(
+            "apps/web/node_modules/.bin/prettier",
+            "../prettier/bin/prettier.js",
+        );
+        assert_eq!(found(&project, "apps/web/src/a.ts"), Some("not installed"));
+        project.install("oxfmt");
+        assert_eq!(found(&project, "apps/web/src/a.ts"), Some("Oxfmt"));
+        assert_eq!(found(&project, "README.md"), Some("Oxfmt"));
+        let names: Vec<_> = project_formatters_at(project.root())
+            .iter()
+            .map(ProjectFormatter::name)
+            .collect();
+        assert_eq!(names, vec!["Oxfmt"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn the_nearest_formatter_config_decides() {
+        let project = Project::new();
+        for bin in ["prettier", "oxfmt", "biome"] {
+            project.install(bin);
+        }
+        project.write(".oxfmtrc.jsonc", "{}");
+        project.write("packages/a/.prettierrc", "semi: false");
+        project.write("packages/b/biome.json", "{}");
+        project.write("packages/c/package.json", "{ broken");
+        assert_eq!(found(&project, "packages/a/x.ts"), Some("Prettier"));
+        assert_eq!(found(&project, "packages/b/x.ts"), Some("Biome"));
+        assert_eq!(found(&project, "packages/b/x.md"), Some("Oxfmt"));
+        assert_eq!(found(&project, "packages/c/x.ts"), Some("Oxfmt"));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_missing_biome_leaves_the_file_to_a_prettier_config_beside_it_only() {
+        let project = Project::new();
+        project.install("prettier");
+        project.write("biome.json", "{}");
+        assert_eq!(found(&project, "src/app.ts"), Some("not installed"));
+        project.write(".prettierrc", "semi: false");
+        assert_eq!(found(&project, "src/app.ts"), Some("Prettier"));
+    }
+
+    #[cfg(unix)]
+    #[test]
     fn biome_with_its_formatter_off_is_not_used() {
         let project = Project::new();
         project.install("biome");
@@ -443,8 +550,11 @@ mod tests {
         project.install("prettier");
         let root = project.root().join("app");
         let path = root.join("src/app.ts");
-        assert_eq!(project_formatter(&root, &path, "ts"), None);
-        assert_eq!(project_formatter(Path::new(""), &path, "ts"), None);
+        assert_eq!(project_formatter(&root, &path, "ts"), ProjectChoice::None);
+        assert_eq!(
+            project_formatter(Path::new(""), &path, "ts"),
+            ProjectChoice::None
+        );
     }
 
     #[test]

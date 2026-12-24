@@ -51,6 +51,9 @@ export { i18n }
 
 const english = setupI18n({ locale: 'en', messages: { en } })
 
+// For text an agent reads, which stays English in every language.
+export const inEnglish = (text: MessageDescriptor) => english._(text)
+
 // Both the English source and the active translation, so a search matches in either language.
 export const searchText = (text: Label) =>
   typeof text === 'string' ? text.toLowerCase() : `${english._(text)} ${i18n._(text)}`.toLowerCase()

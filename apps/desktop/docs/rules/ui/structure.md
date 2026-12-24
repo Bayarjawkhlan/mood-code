@@ -46,7 +46,9 @@ exported for that use (the file tree is used by the sidebar, for example).
 - Persisted app state (projects, threads, settings) is in Zustand stores and saved to `state.json` by
   `lib/persist.ts`. A new persisted field must be added to `snapshot()` there, and a breaking shape change bumps
   `STATE_VERSION` with a migration.
-- Transient state (running runs, search text, open tabs, tree expansion) stays in stores but is not persisted.
-- Editor buffers (CodeMirror `EditorState`) are not React state; they live in `features/editor/utils.ts`.
+- Transient state (running runs, search text, tree expansion) stays in stores but is not persisted.
+- The editor's open files and unsaved text are saved per window in `editor/` in the data folder by
+  `features/editor/session.ts`, not in `state.json`: they change with every key, and an IDE window has its own.
+- Editor buffers (CodeMirror `EditorState`) are not React state; they live in `features/editor/buffers.ts`.
 - Terminal instances (xterm and its PTY) are not React state either; they live in `features/terminal/utils.ts`, so a
   hidden panel keeps its shells running.

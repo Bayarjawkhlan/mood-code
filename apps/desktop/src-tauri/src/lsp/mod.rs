@@ -1,3 +1,4 @@
+pub mod check;
 mod framing;
 pub mod lint;
 pub mod resolve;
@@ -20,10 +21,13 @@ use crate::plugins::catalog;
 use crate::plugins::download::{self, Release};
 use crate::plugins::probe::Locator;
 use crate::system::process::{in_own_group, kill_group};
+use crate::user_plugins::UserPlugins;
 use framing::{FrameReader, encode};
 use resolve::{SERVER, TYPESCRIPT, TypescriptSource};
 
 const STDERR_LINES: usize = 20;
+// Set by the web view before the id of a plugin the user installed, so it never names a built-in one.
+const USER_PREFIX: &str = "user:";
 
 #[derive(Serialize, Clone)]
 #[serde(
@@ -58,7 +62,7 @@ pub struct TypescriptInfo {
 #[derive(Serialize, Debug)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerInfo {
-    name: &'static str,
+    name: String,
     version: Option<String>,
     path: String,
     typescript: Option<TypescriptInfo>,
@@ -219,6 +223,7 @@ pub fn on_window_event<R: Runtime>(window: &Window<R>, event: &WindowEvent) {
         window
             .state::<LanguageServers>()
             .stop_window(window.label());
+        window.state::<check::Checks>().stop_window(window.label());
     }
 }
 
@@ -401,12 +406,23 @@ async fn start_typescript(
     let tsserver_path = tsserver.to_string_lossy().into_owned();
     Ok(LspStart::Started {
         server: Box::new(ServerInfo {
-            name: SERVER.name,
+            name: SERVER.name.to_owned(),
             version: Some(SERVER.version.to_string()),
             path: cli.to_string_lossy().into_owned(),
             initialization_options: serde_json::json!({
                 "tsserver": { "path": tsserver_path },
-                "preferences": { "includeCompletionsForModuleExports": true }
+                "preferences": {
+                    "includeCompletionsForModuleExports": true,
+                    "providePrefixAndSuffixTextForRename": true,
+                    // Computed only when the editor asks, which it does while inlay hints are on.
+                    "includeInlayParameterNameHints": "literals",
+                    "includeInlayVariableTypeHints": true,
+                    "includeInlayVariableTypeHintsWhenTypeMatchesName": false,
+                    "includeInlayPropertyDeclarationTypeHints": true,
+                    "includeInlayFunctionLikeReturnTypeHints": true,
+                    "includeInlayFunctionParameterTypeHints": true,
+                    "includeInlayEnumMemberValueHints": true
+                }
             }),
             settings: serde_json::Value::Null,
             typescript: Some(TypescriptInfo {
@@ -415,6 +431,49 @@ async fn start_typescript(
                 tsserver_path,
                 node_path: node.to_string_lossy().into_owned(),
             }),
+        }),
+    })
+}
+
+async fn start_of_plugin(
+    app: &AppHandle,
+    servers: &LanguageServers,
+    key: &str,
+    server: &str,
+    root: String,
+    on_event: Channel<LspEvent>,
+) -> AppResult<LspStart> {
+    let unknown = || AppError::msg(format!("Unknown language server {server}."));
+    let (plugin_id, server_id) = server.split_once('/').ok_or_else(unknown)?;
+    let library = app.state::<UserPlugins>().library()?;
+    let (plugin_id, server_id) = (plugin_id.to_owned(), server_id.to_owned());
+    let id = servers.begin(key)?;
+    let (name, launch) = blocking(move || {
+        let plugin = library.active(&plugin_id)?;
+        let found = plugin
+            .manifest
+            .contributes
+            .language_servers
+            .iter()
+            .find(|server| server.id == server_id)
+            .ok_or_else(|| AppError::msg("The plugin no longer has this language server."))?;
+        let launch = plugin.launch(&found.command, None).map_err(|error| {
+            let install = found.install.as_deref().unwrap_or_default();
+            AppError::msg(format!("{error} {install}").trim_end().to_owned())
+        })?;
+        Ok((found.title.clone(), launch))
+    })
+    .await?;
+    let running = spawn_server(&launch.program, &launch.args, &[], &root, &name, on_event)?;
+    servers.finish(key, id, running)?;
+    Ok(LspStart::Started {
+        server: Box::new(ServerInfo {
+            name,
+            version: None,
+            path: launch.program.to_string_lossy().into_owned(),
+            typescript: None,
+            initialization_options: serde_json::Value::Null,
+            settings: serde_json::Value::Null,
         }),
     })
 }
@@ -430,6 +489,10 @@ pub async fn lsp_start(
     server: String,
     on_event: Channel<LspEvent>,
 ) -> AppResult<LspStart> {
+    if let Some(yours) = server.strip_prefix(USER_PREFIX) {
+        let key = server_key(window.label(), &root, &server);
+        return start_of_plugin(&app, &servers, &key, yours, root, on_event).await;
+    }
     let (plugin_id, server_id) = server
         .split_once('/')
         .ok_or_else(|| AppError::msg(format!("Unknown language server {server}.")))?;
@@ -458,7 +521,7 @@ pub async fn lsp_start(
     servers.finish(&key, id, running)?;
     Ok(LspStart::Started {
         server: Box::new(ServerInfo {
-            name: tool.name,
+            name: tool.name.to_owned(),
             version: launch.version,
             path: launch.path.to_string_lossy().into_owned(),
             typescript: None,

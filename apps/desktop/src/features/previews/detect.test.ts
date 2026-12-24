@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
 import type { ChatItem, ToolItem } from '@/features/workspace/types'
-import { HTML_SANDBOX, MAX_PREVIEW_CARDS } from './constants'
-import { markdownTitle, mentionedPaths, previewKind, previewUrl, resolvePreviewPath, turnPreviews } from './detect'
+import { HTML_SANDBOX, MAX_PREVIEW_CARDS, PREVIEW_KINDS } from './constants'
+import {
+  isThreadPage,
+  markdownTitle,
+  mentionedPaths,
+  previewKind,
+  previewUrl,
+  resolvePreviewPath,
+  turnPreviews
+} from './detect'
 
 const ROOT = '/work/site'
 
@@ -151,4 +159,8 @@ describe('HTML_SANDBOX', () => {
       expect(tokens).not.toContain(token)
     }
   })
+})
+
+it('shows only HTML as a page of the thread', () => {
+  expect(PREVIEW_KINDS.filter(isThreadPage)).toEqual(['html'])
 })

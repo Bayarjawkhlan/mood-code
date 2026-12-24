@@ -9,13 +9,13 @@ src/
   app/          window, menu, tray, updates, notifications, store
   system/       process, shell_env, power, permissions, load, activity/
   appearance/   themes, fonts
-  workspace/    fs, search, projects, preview
-  git/          git (mod.rs), source_control, issues, pull_requests, snapshots, worktrees
+  workspace/    fs, text, search, replace, edits, projects, preview
+  git/          git (mod.rs), lines, history, conflicts, discard, source_control, issues, pull_requests, snapshots, worktrees
   terminal/     terminal (mod.rs), history
   providers/    providers (mod.rs), accounts, usage
-  automation/   scheduler, limit_resume
+  automation/   scheduler, triggers, checks, always-allow rules, limit_resume
   agents/  bots/  cli_history/  environments/  formatter/  hub/  lsp/  memory/  orchestration/  plugins/  remote/
-  simulators/  skills/  voice.rs
+  simulators/  skills/  user_plugins/  voice/
 ```
 
 ## Rules
@@ -27,8 +27,8 @@ src/
   domain's main code in `mod.rs` and its parts beside it.
 - Folder modules use `mod.rs`, never `foo.rs` next to `foo/`; clippy's `self_named_module_files` enforces it.
 - At most three levels below `src/` (`agents/claude/parse.rs`).
-- The root holds only `main.rs`, `lib.rs`, `error.rs` and single-file domains with no group
-  (`voice.rs`). A new domain goes into a group when one fits; a root file that gains a second file becomes a folder.
+- The root holds only `main.rs`, `lib.rs`, `error.rs` and single-file domains with no group.
+  A new domain goes into a group when one fits; a root file that gains a second file becomes a folder.
 - No crates under `src-tauri/crates/` for now. Revisit when build times or a module's own tests and features call
   for one.
 
@@ -71,15 +71,28 @@ src/
   - `fonts.rs`: `fonts_list`, the installed font families (`fontdb`), scanned once per run.
 - `workspace/`: the open project's files.
   - `fs.rs`: list, read, atomic write, watch, resolve and check paths.
+  - `text.rs`: the one reader and writer of text files (encoding, line endings, version).
+  - `pattern.rs`: the one matching and replacement engine. Search, replace and the editor's find bar all use it.
   - `search.rs`: project-wide text search (`search_start`, `search_cancel`).
+  - `replace.rs`: replace in files, its preview, and find and replace in an open text (`find_in_text`,
+    `replace_in_text`).
+  - `edits.rs`: edits in many files at once: checked and prepared before the first write, and a journal in
+    `<data dir>/edits` that undoes them. A rename or a quick fix over several files goes through `edits_apply`.
+  - `symbols.rs`: declarations found by reading lines, for files no grammar or language server reads, and a refreshed
+    index of a project's symbols in memory. `places.rs`: the lines around places a language server names.
   - `projects.rs`: project icon detection (a bounded, scored walk of the folder, spec `desktop/0017`), stored project
     images, image data URLs, per-thread scratch folders.
   - `preview.rs`: preview cards (spec `desktop/0079`): the `mood-preview` URI scheme with its CSP, serving files only
-    inside folders `preview_read` registered, and `preview_open` / `preview_export`.
+    inside folders `preview_read` registered, and `preview_open` / `preview_export`. A page asked for with `thread=1`
+    gets `preview_page.js`, which reports its height, colours and links to the thread; the file on disk never does.
 - `git/`
   - `mod.rs`: the `git_*` and `gh_*` commands.
   - `source_control.rs`: the git check (`GitProbe`, cached; every git command calls `require` first so the macOS
     stub git never runs) and the source control providers' CLI status, install and sign-in (spec `desktop/0019`).
+  - `lines.rs`: a file in the last commit and in the index, and staging some of its lines with an exact patch.
+  - `history.rs`: blame, a file's commits and its text in a commit. A newer read in the same lane ends the one before.
+  - `conflicts.rs`: the files a merge left open. `discard.rs`: what a discard throws away, kept as loose Git objects so
+    it can come back.
   - `issues.rs`: GitHub issues through `gh`.
   - `pull_requests.rs`: GitHub pull requests through `gh` (spec `desktop/0031`): list, detail, files, linked states
     and every action.
@@ -105,9 +118,20 @@ src/
     `opencode.rs`), `prices.rs` (the bundled `prices.json`, made by `pnpm --filter @mood-code/desktop prices`) and
     `dashboard.rs` (`usage_dashboard`: totals per range, provider, model and day).
 - `automation/`: timers that start or resume runs; the web view starts the run itself.
-  - `scheduler.rs`: schedule timing (`Scheduler`, cron via `croner`), schedule folders under `user_dir`, and the
-    Claude desktop task import. Automations and bots' schedule triggers sync separate lists (`scheduler_sync`,
-    `scheduler_sync_triggers`); it only emits `schedule-fired` and `bot-trigger-fired`.
+  - `scheduler.rs`: the one timer for automations and bots (`Scheduler`), on `repeat.rs` (due times, cron via `croner`,
+    time zones). Each syncs its own list (`scheduler_sync`, `scheduler_sync_triggers`); it only emits `schedule-fired`
+    and `bot-trigger-fired`.
+  - `files.rs`: automation folders under `user_dir`, their instructions and proposals, the Claude desktop task import.
+  - `github/`: the one GitHub poller, for automations and bots: `api.rs` (`gh api -i` calls, rate limit verdicts),
+    `events.rs` (payloads into happenings), `filters.rs` (conditions), `cursor.rs` (what was seen), `describe.rs`,
+    `poll.rs` (the loop).
+  - `web_call.rs`: the loopback listener for web calls (token, `Host` and `Origin` checks, body and rate limits), bound
+    only while an automation uses it.
+  - `events.rs` (`Automations`: the watch list, stored events, status), `store.rs` (its file), `check.rs` (the check
+    command), `prompt.rs` and `outside.rs` (filling the prompt, wrapping outside text).
+  - `rules.rs` and `allow.rs`: always-allow rules, matched on `ApprovalFacts`. `ALLOWED` names every command and option
+    a prefix rule may cover; anything else gets an exact rule. `only_reads` uses the same list for a bot's look around.
+  - `agent.rs`: parsing and holding the changes an agent proposes with the `automation_*` tools.
   - `limit_resume.rs`: resumes after a usage limit (spec `desktop/0018`): `thread id → resume time`, a loop that
     re-reads the wall clock at least every 30 s and emits `limit-resume-due`.
 - `agents/`: long-lived CLI sessions (`SessionHost`, `session_*`, `provider_catalog`), one folder per provider; see
@@ -118,7 +142,8 @@ src/
   are found through `plugins/probe.rs`.
 - `lsp/`: language servers (specs `desktop/0034`, `desktop/0057`). `mod.rs` (one server per project and plugin tool,
   the `lsp_*` commands, a channel per server), `servers.rs` (how each plugin's server is started), `lint.rs` (linters
-  run on save and their JSON reports), `framing.rs` (Content-Length framing), `resolve.rs` (the pinned TypeScript
+  run on save and their JSON reports), `check.rs` (the project's own `tsc` and `cargo check` over all of it, on
+  request), `framing.rs` (Content-Length framing), `resolve.rs` (the pinned TypeScript
   packages, the project's TypeScript, Node).
 - `plugins/`: language plugins and icon themes (spec `desktop/0057`). `catalog.rs` (the static catalog: plugins,
   tools, pinned releases), `download.rs` (pinned, checksummed downloads and archive unpacking, also used by `lsp/` and
@@ -127,26 +152,33 @@ src/
   downloads), `icons.rs` (icon theme maps; Seti's font glyphs written out as SVGs), `mod.rs` (the `plugins_*`, `plugin_*` and `icon_theme_load` commands).
 - `memory/`: the memory vault (spec 0012). `vault.rs` (layout, index lines, notes, search, secret check, undo, the
   `by: user` mark the curator respects), `edit.rs` (the Memory page's hand edits: create, save with rename, move,
-  each with its index line), `changes.rs` (the change log in `<vault>/.changes.json` behind Recent changes),
+  each with its index line, and the links that follow a rename), `links.rs` (parsing, resolving and rewriting links in
+  notes), `graph.rs` (notes, links, related scoring, backlinks; cached by file time and size), `changes.rs` (the change log in `<vault>/.changes.json` behind Recent changes),
   `block.rs` (the Memory block of a thread's first prompt), `mcp.rs` (the stdio MCP server the app binary runs with
   `--memory-mcp`; it also serves the simulator and thread tools), `curator.rs` (the one-shot curator run and its JSON answer),
+  `soul.rs` (a project's `SOUL.md`: its parts, revisions, merging and limits), `draft.rs` (what a first draft and the
+  curator may read of a project, and the draft run),
   `mod.rs` (`Memory` state, the `memory_*` commands, `SessionMemory`, `ToolServer`: how each CLI registers the
   server).
 - `orchestration/`: sub-threads (spec `desktop/0071`). `policy.rs` (pure: account and provider pick, access, cap
   and depth, the result text), `tools.rs` (the thread tools' and a bot chat's trigger tools' schemas, and the MCP side of the loopback call), `mod.rs`
   (the token bridge to the web view and the `threads_*` commands). Sub-thread worktrees and merges are in
   `git/worktrees.rs` and `git/snapshots.rs`.
-- `bots/`: bots (spec `_root/0076`, ADRs 0023 and 0024). `store.rs` (`bots.json` in the data folder, the bot folders under
+- `bots/`: bots (specs `_root/0076` and `_root/0088`, ADRs 0023 and 0024). `store.rs` (`bots.json` in the data folder, the bot folders under
   `<vault>/bots/<handle>/`, handles, file names a bot may have, saves that refuse a file changed on disk and keep
   `.backups/`, the triggers' saves), `triggers.rs` (the trigger model and the checks a saved trigger passes), `access.rs` (Who can ask and the
   GitHub channel's settings, their checks, and `admit`, the gate every outside request passes),
-  `soul.rs` (the Maintainer, Reviewer and Blank `SOUL.md` and the first `MEMORY.md`), `context.rs` (the
-  `<bot>` block with the soul and memory a bot's chat and workers get), `mod.rs` (`Bots` state, the `bots_*` commands,
-  `bots-changed`, `session_bot` for `session_open`). `github/`: the GitHub channel: `api.rs` (`gh api -i` calls and their
-  answers, rate limit verdicts, posting a comment), `events.rs` (payloads into happenings, mentions, matching triggers,
-  routing through the gate), `cursor.rs` (`bot-channels.json`: cursors, seen keys, activity, the request queue),
-  `prompt.rs` (the agent's prompt with outside text wrapped, the reply body), `mod.rs` (`GithubChannels` state, the
-  polling loop, the `bots_github_*`, `bots_activity` and `bots_requests_take` commands). Fixtures are in
+  `face.rs` (the drawn characters and colours, the picture check), `contents.rs` (what a new or shared bot holds: soul,
+  skills, starter triggers, memory, with their limits), `starter.rs` (the triggers a bot came with, still off),
+  `look.rs` (what a look around may run), `tool_args.rs` (parsing the `bot_*` tools' arguments),
+  `package.rs` (the `.moodbot.json` format: strict, unknown keys refused; a plugin's bot templates pass it too), `fetch.rs` (a bot file from a public https
+  link, checked again at every redirect), `text.rs` (hidden characters), `context.rs` (the `<bot>` block with the soul,
+  memory, skills and starter triggers a bot's chat and workers get), `mod.rs` (`Bots` state, the `bots_*` commands,
+  `bots-changed`, `session_bot` for `session_open`). `github/`: the GitHub channel on the
+  shared poller in `automation/github/`: `routes.rs` (mentions, matching triggers, routing through the gate),
+  `cursor.rs` (`bot-channels.json`: activity, the request queue), `prompt.rs` (the agent's prompt with outside text
+  wrapped, the reply body), `mod.rs` (`GithubChannels` state, the `bots_github_*` (`bots_github_queued` tells an asker they wait), `bots_activity` and
+  `bots_requests_take` commands). Fixtures are in
   `tests/fixtures/bots/`.
 - `cli_history/`: Find sessions (spec `desktop/0078`), read-only. `reader.rs` (the `Reader` trait, `Session` and
   `Entry`, prompt cleaning, which sources resume), one reader per CLI (`claude.rs`, `codex.rs`, `opencode.rs`,
@@ -179,8 +211,18 @@ src/
   (Agent Sync: the check, the plan with diffs, applying an approved plan), `hooks.rs` (Test runs and the hooks turned
   off, in `<data dir>/agent-hub/hooks-off.json`), `mod.rs` (`Hub` state: stored plans, the one-second stat poll that emits
   `hub-changed`; the `hub_*` commands).
-- `voice.rs`: the speech model catalog (Whisper on whisper.cpp, Parakeet on ONNX Runtime), download and removal,
-  and on-device transcription with an unload timer.
+- `user_plugins/`: plugins from a folder or a Git link (spec `desktop/0085`, ADR 0025). `manifest.rs` (the parser with
+  every limit, the grants hash), `paths.rs` (reads that cannot leave a folder), `source.rs` (links, versions, the copy
+  from Git and its hash), `library.rs` (`<data dir>/user-plugins.json`: approvals, reviews, updates; `active()` is the
+  gate everything a plugin does passes), `run.rs` (its command lines, with output and time caps), `serve.rs` (the
+  `mood-plugin` URI scheme and its CSP), `bridge.js` and `base.css` (put into every tool's page), `lockdown.rs` (what
+  WebKit's CSP misses), `host/` (the calls a tool can make: the table with each permission, files, Git, fetch),
+  `storage.rs`, `loading.rs` (tools that never answered), `text.rs` (hidden characters, names that look alike),
+  `scaffold.rs` (Create a plugin, from `examples/plugins/`), `mod.rs` (the `user_plugin*` commands and
+  `plugin_host_call`).
+- `voice/`: `models.rs` (the speech model catalog: Whisper on whisper.cpp, Parakeet on ONNX Runtime), `download.rs`
+  (one resumable download at a time, its state broadcast as `voice-download`, the hash check), `mod.rs` (the `voice_*`
+  commands and on-device transcription with an unload timer).
 
 ## State and commands
 

@@ -11,9 +11,12 @@ import {
   DropdownMenuTrigger
 } from '@/components/ui/dropdown-menu'
 import { BotAvatar } from '@/features/bots/components/bot-avatar'
+import { faceOf } from '@/features/bots/faces'
 import { useBots } from '@/features/bots/store'
 import { useEnvironments } from '@/features/environments/store'
 import { withEnvironment } from '@/features/environments/utils'
+import { reasonLabel as jobReasonLabel } from '@/features/jobs/labels'
+import { useJobs } from '@/features/jobs/store'
 import { PROVIDERS } from '@/features/models/constants'
 import { useCapabilities } from '@/features/models/store'
 import { useSchedules } from '@/features/schedules/store'
@@ -51,21 +54,22 @@ export const InboxRow = memo(({ entry, now, isSelected, onSelect, onOpen }: Inbo
   const { thread, reason } = entry
   const scheduleId = thread.schedule?.role === 'run' ? thread.schedule.scheduleId : null
 
-  const project = useWorkspace((state) => state.projects.find((item) => item.id === thread.projectId) ?? null)
+  const project = useWorkspace(
+    (state) => state.projects.find((item) => item.id === (thread.asks?.projectId ?? thread.projectId)) ?? null
+  )
   const parentTitle = useWorkspace((state) =>
     thread.parent ? (state.threads.find((item) => item.id === thread.parent?.threadId)?.title ?? null) : null
   )
   const scheduleName = useSchedules((state) =>
     scheduleId === null ? null : (state.schedules.find((schedule) => schedule.id === scheduleId)?.name ?? null)
   )
-  const botName = useBots((state) =>
-    thread.bot ? (state.bots.find((bot) => bot.id === thread.bot?.botId)?.name ?? null) : null
-  )
+  const bot = useBots((state) => state.bots.find((candidate) => candidate.id === thread.bot?.botId))
   const environments = useEnvironments((state) => state.environments)
   const approvals = usePendingApprovals(thread.id)
   const questions = usePendingQuestions(thread.id)
   useDateFormat()
 
+  const botName = bot?.name ?? null
   const projectName =
     scheduleId !== null
       ? (scheduleName ?? t`Deleted automation`)
@@ -101,7 +105,9 @@ export const InboxRow = memo(({ entry, now, isSelected, onSelect, onOpen }: Inbo
           <div className='pointer-events-none flex min-w-0 flex-1 flex-col gap-1'>
             <div className='flex h-4.5 items-center gap-1.5 text-[12.5px] text-muted-foreground'>
               {thread.bot?.role === 'chat' ? (
-                <BotAvatar />
+                bot ? (
+                  <BotAvatar face={faceOf(bot)} />
+                ) : null
               ) : scheduleId === null ? (
                 <ProjectAvatar project={project} size='sm' />
               ) : (
@@ -135,6 +141,8 @@ export const InboxRow = memo(({ entry, now, isSelected, onSelect, onOpen }: Inbo
               <ApprovalLine key={approval.requestId} thread={thread} approval={approval} onOpen={onOpen} />
             ) : question ? (
               <QuestionLine key={question.requestId} threadId={thread.id} pending={question} onOpen={onOpen} />
+            ) : reason === 'job' ? (
+              <JobLine threadId={thread.id} now={now} />
             ) : reason === 'running' ? (
               <WorkingLine thread={thread} parentTitle={parentTitle} />
             ) : (
@@ -333,6 +341,20 @@ const WorkingLine = ({ thread, parentTitle }: WorkingLineProps) => {
 }
 
 type FinishedLineProps = { thread: Thread; isFailed: boolean }
+
+const JobLine = ({ threadId, now }: { threadId: string; now: number }) => {
+  const job = useJobs((state) => state.jobs.find((candidate) => candidate.threadId === threadId))
+  const reason = useJobs((state) => (job ? state.views.get(job.id)?.reason : null))
+
+  return (
+    <div className='flex min-w-0 items-center gap-2 text-[13px] text-fg2'>
+      <Kind tone='warn'>
+        <Trans>Job</Trans>
+      </Kind>
+      {reason ? <span className='min-w-0 truncate'>{jobReasonLabel(reason, now)}</span> : null}
+    </div>
+  )
+}
 
 const FinishedLine = ({ thread, isFailed }: FinishedLineProps) => {
   const reply = replyLine(thread.items)

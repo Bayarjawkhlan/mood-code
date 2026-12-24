@@ -51,3 +51,6 @@ export const threadsNeedingInput = (...pending: Array<Record<string, ReadonlyArr
   }
   return threads.size
 }
+
+// Led by the plugin's name, so a notice cannot pass for Mood Code's own.
+export const pluginNoticeTitle = (pluginName: string, title: string) => `${pluginName}: ${title}`

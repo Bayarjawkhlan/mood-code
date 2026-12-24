@@ -1,5 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import type { ComponentProps } from 'react'
+import { useMemo } from 'react'
+import type { ComponentProps, KeyboardEvent } from 'react'
 import Markdown, { defaultUrlTransform } from 'react-markdown'
 import type { Components, ExtraProps } from 'react-markdown'
 import remarkBreaks from 'remark-breaks'
@@ -7,29 +8,34 @@ import remarkGfm from 'remark-gfm'
 import { MarkdownLink } from '@/components/markdown-link'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { MarkdownPre } from '@/features/threads/components/chat-items'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useTranslate } from '@/lib/i18n'
 import type { MemoryNote } from '@/lib/ipc'
-import { PencilIcon, UserPenIcon } from 'lucide-react'
+import { Maximize2Icon, Minimize2Icon, PencilIcon, UserPenIcon, XIcon } from 'lucide-react'
 import { PROPERTY_LABELS } from '../constants'
-import { MEMORY_LINK, linkWikiLinks } from '../tree'
+import { useMemory } from '../store'
+import { MEMORY_LINK, isNotePath, remarkWikiLinks, soulFolder } from '../tree'
 import type { FolderOption, VaultView } from '../types'
-import { editMemoryNote, folderName, openMemoryLink } from '../utils'
+import { editMemoryNote, focusGraph, folderName, followLink } from '../utils'
+import { NoteLinks } from './note-links'
 import { NoteMenuButton } from './note-menu'
 
 const REMARK_PLUGINS = [remarkGfm, remarkBreaks]
 
 const NoteLink = ({ href, children, node, ...props }: ComponentProps<'a'> & ExtraProps) => {
-  if (href?.startsWith(MEMORY_LINK)) {
-    const target = href.slice(MEMORY_LINK.length)
+  const isWiki = href?.startsWith(MEMORY_LINK) ?? false
+  if (href && (isWiki || isNotePath(href))) {
+    const target = decodeURIComponent(isWiki ? href.slice(MEMORY_LINK.length) : href)
     return (
       <a
         {...props}
         href={href}
         onClick={(event) => {
           event.preventDefault()
-          openMemoryLink(target)
+          const from = useMemory.getState().selectedPath
+          if (from !== null) void followLink(from, target, isWiki)
         }}
         className='text-primary underline-offset-2 hover:underline'
       >
@@ -54,15 +60,46 @@ const COMPONENTS: Components = {
 // react-markdown drops links with schemes it does not know, which would strip `memory:` links.
 const urlTransform = (url: string) => (url.startsWith(MEMORY_LINK) ? url : defaultUrlTransform(url))
 
-type NoteViewProps = { note: MemoryNote; vault: VaultView; folders: ReadonlyArray<FolderOption> }
+type NoteViewProps = {
+  note: MemoryNote
+  vault: VaultView
+  folders: ReadonlyArray<FolderOption>
+  isBesideGraph: boolean
+  isFromGraph: boolean
+}
 
-export const NoteView = ({ note, vault, folders }: NoteViewProps) => {
+export const NoteView = ({ note, vault, folders, isBesideGraph, isFromGraph }: NoteViewProps) => {
   const translate = useTranslate()
   const { t } = useLingui()
 
+  const plugins = useMemo(() => {
+    const titles = new Map(vault.graph.notes.map((other) => [other.path, other.title]))
+    return [...REMARK_PLUGINS, () => remarkWikiLinks((path) => titles.get(path))]
+  }, [vault.graph])
+
+  const { closeNote, setFullPage } = useMemory.getState()
+
+  // An open menu or picker sits outside this element, and its own Escape must not reach the note.
+  const handleKeyDown = (event: KeyboardEvent<HTMLElement>) => {
+    if (event.key !== 'Escape' || !isFromGraph || !event.currentTarget.contains(event.target as Node)) return
+    event.preventDefault()
+    if (isBesideGraph) {
+      focusGraph()
+      closeNote()
+      return
+    }
+    setFullPage(false)
+    requestAnimationFrame(focusGraph)
+  }
+
   const project = vault.projects[note.scope] ?? null
   return (
-    <div className='flex h-full min-h-0 flex-col'>
+    <section
+      aria-label={note.title}
+      tabIndex={isFromGraph ? -1 : undefined}
+      onKeyDown={handleKeyDown}
+      className='flex h-full min-h-0 flex-col outline-none'
+    >
       <header className='flex min-h-14 shrink-0 items-center gap-2 border-b border-line px-6'>
         <span className='flex min-w-0 flex-1 items-center gap-1.5 font-mono text-xs text-muted-foreground'>
           {project ? <ProjectAvatar project={project} size='xs' /> : null}
@@ -73,6 +110,25 @@ export const NoteView = ({ note, vault, folders }: NoteViewProps) => {
           <Trans>Edit</Trans>
         </Button>
         <NoteMenuButton note={note} folders={folders} />
+        {isFromGraph ? (
+          <>
+            <IconTooltip label={isBesideGraph ? t`Open full page` : t`Show beside the graph`}>
+              <button
+                type='button'
+                aria-label={isBesideGraph ? t`Open full page` : t`Show beside the graph`}
+                onClick={() => setFullPage(isBesideGraph)}
+                className='icon-action'
+              >
+                {isBesideGraph ? <Maximize2Icon /> : <Minimize2Icon />}
+              </button>
+            </IconTooltip>
+            <IconTooltip label={t`Close`}>
+              <button type='button' aria-label={t`Close`} onClick={closeNote} className='icon-action'>
+                <XIcon />
+              </button>
+            </IconTooltip>
+          </>
+        ) : null}
       </header>
       <div className='min-h-0 flex-1 overflow-y-auto'>
         <article className='mx-auto flex max-w-3xl flex-col gap-4 px-8 py-6'>
@@ -80,6 +136,11 @@ export const NoteView = ({ note, vault, folders }: NoteViewProps) => {
             <h1 className='text-xl font-semibold break-words select-text'>{note.title}</h1>
             {note.label !== note.title ? (
               <p className='text-[13px] text-muted-foreground select-text'>{note.label}</p>
+            ) : null}
+            {soulFolder(note.path) !== null ? (
+              <p className='mt-1 text-[13px] text-muted-foreground'>
+                <Trans>Agents keep these parts up to date. “From you” is yours: no agent changes it.</Trans>
+              </p>
             ) : null}
             {note.byUser ? (
               <Badge variant='secondary' className='mt-1 w-fit'>
@@ -112,13 +173,14 @@ export const NoteView = ({ note, vault, folders }: NoteViewProps) => {
           ) : null}
           {note.body ? (
             <div className='markdown border-t border-line pt-4 text-sm leading-relaxed break-words select-text'>
-              <Markdown remarkPlugins={REMARK_PLUGINS} components={COMPONENTS} urlTransform={urlTransform}>
-                {linkWikiLinks(note.body)}
+              <Markdown remarkPlugins={plugins} components={COMPONENTS} urlTransform={urlTransform}>
+                {note.body}
               </Markdown>
             </div>
           ) : null}
+          <NoteLinks path={note.path} vault={vault} showsGraph={!isBesideGraph} />
         </article>
       </div>
-    </div>
+    </section>
   )
 }

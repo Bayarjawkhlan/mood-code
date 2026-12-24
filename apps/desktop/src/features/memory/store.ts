@@ -1,7 +1,20 @@
 import { create } from 'zustand'
 import type { ProjectId, Thread } from '@/features/workspace/types'
 import type { MemoryChange, MemoryChangeKind } from '@/lib/ipc'
-import type { FolderId, MemorySettings, MemorySnapshot, NoteDraft, VaultView } from './types'
+import { GRAPH_DEFAULTS, NOTE_GRAPH_STEPS, NOTE_SECTIONS } from './constants'
+import { parseGraphPositions, parseGraphSettings } from './graph'
+import type {
+  FolderId,
+  GraphPositions,
+  GraphSettings,
+  GraphView,
+  MemorySettings,
+  MemorySnapshot,
+  MemoryView,
+  NoteDraft,
+  NoteSection,
+  VaultView
+} from './types'
 
 const DEFAULTS: MemorySettings = {
   enabled: true,
@@ -9,8 +22,16 @@ const DEFAULTS: MemorySettings = {
   curatorInstanceId: null,
   curatorModel: '',
   disabledProjects: [],
+  privateProjects: [],
+  closedPaths: {},
   checkedAt: {},
-  pageSeenAt: 0
+  soulsDrafted: [],
+  pageSeenAt: 0,
+  view: 'notes',
+  graph: GRAPH_DEFAULTS,
+  positions: {},
+  noteGraphSteps: 1,
+  folded: []
 }
 
 type MemoryStore = MemorySettings & {
@@ -23,21 +44,41 @@ type MemoryStore = MemorySettings & {
   // Changes with every new draft, so the editor starts over even when one edit replaces another.
   draftKey: number
   query: string
+  // A note opened from the graph fills the page until it closes; `view` stays as chosen.
+  isFullPage: boolean
   collapsed: Array<FolderId>
   // `pageSeenAt` as it was when the page opened, so this visit still shows the dots.
   dotsSince: number
   seenPaths: Array<string>
+  draftingSouls: Array<ProjectId>
+  // Where the memory graph was scrolled to, kept until the app quits.
+  camera: GraphView | null
   update: (patch: Partial<MemorySettings>) => void
   setProjectEnabled: (projectId: ProjectId, enabled: boolean) => void
+  setProjectShared: (projectId: ProjectId, shared: boolean) => void
   markChecked: (threadId: string, at: number) => void
+  markSoulDrafted: (projectId: ProjectId) => void
+  setSoulDrafting: (projectId: ProjectId, isDrafting: boolean) => void
   bumpRevision: () => void
   markPageOpened: (now: number) => void
   selectNote: (path: string, folder: FolderId) => void
+  closeNote: () => void
+  setFullPage: (isFullPage: boolean) => void
+  setView: (view: MemoryView) => void
+  updateGraph: (patch: Partial<GraphSettings>) => void
+  savePositions: (positions: GraphPositions) => void
+  toggleSection: (section: NoteSection) => void
   selectFolder: (folder: FolderId) => void
   setDraft: (draft: NoteDraft | null) => void
   setQuery: (query: string) => void
   toggleFolder: (folder: FolderId) => void
 }
+
+const listed = (ids: ReadonlyArray<ProjectId>, id: ProjectId) => [...ids.filter((other) => other !== id), id]
+
+// Other ids for the same folder open along with it.
+const opened = (ids: ReadonlyArray<ProjectId>, id: ProjectId, paths: Readonly<Record<ProjectId, string>>) =>
+  ids.filter((other) => other !== id && (paths[id] === undefined || paths[other] !== paths[id]))
 
 export const useMemory = create<MemoryStore>()((set) => ({
   ...DEFAULTS,
@@ -48,19 +89,31 @@ export const useMemory = create<MemoryStore>()((set) => ({
   draft: null,
   draftKey: 0,
   query: '',
+  isFullPage: false,
   collapsed: [],
   dotsSince: 0,
   seenPaths: [],
+  draftingSouls: [],
+  camera: null,
   update: (patch) => set(patch),
   setProjectEnabled: (projectId, enabled) =>
-    set((state) => ({
-      disabledProjects: enabled
-        ? state.disabledProjects.filter((id) => id !== projectId)
-        : [...new Set([...state.disabledProjects, projectId])]
+    set(({ disabledProjects, closedPaths }) => ({
+      disabledProjects: enabled ? opened(disabledProjects, projectId, closedPaths) : listed(disabledProjects, projectId)
+    })),
+  setProjectShared: (projectId, shared) =>
+    set(({ privateProjects, closedPaths }) => ({
+      privateProjects: shared ? opened(privateProjects, projectId, closedPaths) : listed(privateProjects, projectId)
     })),
   markChecked: (threadId, at) => set((state) => ({ checkedAt: { ...state.checkedAt, [threadId]: at } })),
+  markSoulDrafted: (projectId) => set((state) => ({ soulsDrafted: [...new Set([...state.soulsDrafted, projectId])] })),
+  setSoulDrafting: (projectId, isDrafting) =>
+    set((state) => {
+      const others = state.draftingSouls.filter((id) => id !== projectId)
+      return { draftingSouls: isDrafting ? [...others, projectId] : others }
+    }),
   bumpRevision: () => set((state) => ({ revision: state.revision + 1 })),
-  markPageOpened: (now) => set((state) => ({ dotsSince: state.pageSeenAt, pageSeenAt: now, seenPaths: [] })),
+  markPageOpened: (now) =>
+    set((state) => ({ dotsSince: state.pageSeenAt, pageSeenAt: now, seenPaths: [], isFullPage: false })),
   selectNote: (path, folder) =>
     set((state) => ({
       selectedPath: path,
@@ -68,6 +121,23 @@ export const useMemory = create<MemoryStore>()((set) => ({
       draft: null,
       collapsed: state.collapsed.filter((id) => id !== folder),
       seenPaths: state.seenPaths.includes(path) ? state.seenPaths : [...state.seenPaths, path]
+    })),
+  closeNote: () => set({ selectedPath: null, draft: null, isFullPage: false }),
+  setFullPage: (isFullPage) => set({ isFullPage }),
+  setView: (view) => set({ view, isFullPage: false }),
+  updateGraph: (patch) => set((state) => ({ graph: { ...state.graph, ...patch } })),
+  // Dots hidden by a filter keep their place; those of deleted notes go.
+  savePositions: (positions) =>
+    set((state) => {
+      const known = new Set(state.vault?.graph.notes.map((note) => note.path))
+      const all = { ...state.positions, ...positions }
+      return { positions: Object.fromEntries(Object.entries(all).filter(([path]) => known.has(path))) }
+    }),
+  toggleSection: (section) =>
+    set((state) => ({
+      folded: state.folded.includes(section)
+        ? state.folded.filter((other) => other !== section)
+        : [...state.folded, section]
     })),
   selectFolder: (folder) =>
     set((state) => ({ selectedFolder: folder, collapsed: state.collapsed.filter((id) => id !== folder) })),
@@ -87,8 +157,16 @@ export const PERSISTED_MEMORY_KEYS = [
   'curatorInstanceId',
   'curatorModel',
   'disabledProjects',
+  'privateProjects',
+  'closedPaths',
   'checkedAt',
-  'pageSeenAt'
+  'soulsDrafted',
+  'pageSeenAt',
+  'view',
+  'graph',
+  'positions',
+  'noteGraphSteps',
+  'folded'
 ] as const satisfies ReadonlyArray<keyof MemorySettings>
 
 export const memorySnapshot = (): MemorySnapshot => {
@@ -99,8 +177,16 @@ export const memorySnapshot = (): MemorySnapshot => {
     curatorInstanceId: state.curatorInstanceId,
     curatorModel: state.curatorModel,
     disabledProjects: state.disabledProjects,
+    privateProjects: state.privateProjects,
+    closedPaths: state.closedPaths,
     checkedAt: state.checkedAt,
-    pageSeenAt: state.pageSeenAt
+    soulsDrafted: state.soulsDrafted,
+    pageSeenAt: state.pageSeenAt,
+    view: state.view,
+    graph: state.graph,
+    positions: state.positions,
+    noteGraphSteps: state.noteGraphSteps,
+    folded: state.folded
   }
 }
 
@@ -108,6 +194,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
 const stringOrNull = (value: unknown) => (typeof value === 'string' && value.trim() !== '' ? value : null)
+
+const projectIds = (value: unknown) =>
+  Array.isArray(value) ? value.filter((id): id is ProjectId => typeof id === 'string') : []
 
 // Check times of deleted threads are dropped, so the map does not grow forever.
 export const hydrateMemory = (raw: unknown, threads: ReadonlyArray<Thread>) => {
@@ -119,9 +208,14 @@ export const hydrateMemory = (raw: unknown, threads: ReadonlyArray<Thread>) => {
     vaultDir: stringOrNull(raw.vaultDir),
     curatorInstanceId: stringOrNull(raw.curatorInstanceId),
     curatorModel: typeof raw.curatorModel === 'string' ? raw.curatorModel : DEFAULTS.curatorModel,
-    disabledProjects: Array.isArray(raw.disabledProjects)
-      ? raw.disabledProjects.filter((id): id is ProjectId => typeof id === 'string')
-      : [],
+    disabledProjects: projectIds(raw.disabledProjects),
+    privateProjects: projectIds(raw.privateProjects),
+    closedPaths: isRecord(raw.closedPaths)
+      ? Object.fromEntries(
+          Object.entries(raw.closedPaths).filter((entry): entry is [ProjectId, string] => typeof entry[1] === 'string')
+        )
+      : {},
+    soulsDrafted: projectIds(raw.soulsDrafted),
     checkedAt: Object.fromEntries(
       Object.entries(checked).filter(
         (entry): entry is [string, number] =>
@@ -129,7 +223,12 @@ export const hydrateMemory = (raw: unknown, threads: ReadonlyArray<Thread>) => {
       )
     ),
     pageSeenAt:
-      typeof raw.pageSeenAt === 'number' && Number.isFinite(raw.pageSeenAt) ? raw.pageSeenAt : DEFAULTS.pageSeenAt
+      typeof raw.pageSeenAt === 'number' && Number.isFinite(raw.pageSeenAt) ? raw.pageSeenAt : DEFAULTS.pageSeenAt,
+    view: raw.view === 'graph' ? 'graph' : DEFAULTS.view,
+    graph: parseGraphSettings(raw.graph),
+    positions: parseGraphPositions(raw.positions),
+    noteGraphSteps: NOTE_GRAPH_STEPS.find((steps) => steps === raw.noteGraphSteps) ?? DEFAULTS.noteGraphSteps,
+    folded: NOTE_SECTIONS.filter((section) => Array.isArray(raw.folded) && raw.folded.includes(section))
   })
 }
 
@@ -153,7 +252,8 @@ export const parseMemoryChange = (raw: unknown): MemoryChange | null => {
       previous: textOrNull(undo.previous),
       index: undo.index,
       lineBefore: textOrNull(undo.lineBefore),
-      lineAfter: textOrNull(undo.lineAfter)
+      lineAfter: textOrNull(undo.lineAfter),
+      ...(typeof undo.left === 'string' && { left: undo.left })
     }
   }
 }

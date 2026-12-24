@@ -2,8 +2,11 @@ import { t } from '@lingui/core/macro'
 import { useEffect } from 'react'
 import { toast } from 'sonner'
 import type { Command, CommandResult, DesktopPending, Event, FileTransferMode, Outcome } from '@mood-code/protocol'
+import { baseName, joinPath } from '@/features/files/paths'
+import { fromRawText, toRawText } from '@/features/files/text'
 import type { ModelChoice } from '@/features/models/types'
 import { leaveFullPage } from '@/features/shell/utils'
+import { useRail } from '@/features/sidebar/store'
 import {
   openEnvironmentTerminal,
   remoteTerminalExited,
@@ -24,8 +27,12 @@ import type {
   EnvironmentMessage,
   EnvironmentProbe,
   EnvironmentStatus,
+  ExpectedFile,
+  FileRead,
+  FileWrite,
   MovedPath,
-  SshProbe
+  SshProbe,
+  TextFormat
 } from '@/lib/ipc'
 import {
   isMirrorProject,
@@ -150,11 +157,14 @@ const asThread = (value: unknown) => value as Thread
 
 const asProject = (value: unknown) => value as Project
 
+const mirroredProject = (environmentId: string, project: Project) =>
+  toLocalProject(environmentId, project, useRail.getState().hiddenRemote[remoteKey(environmentId, project.id)])
+
 // Mirrors of this Mac's projects run its threads' turns over there; they are never listed here as remote projects.
 const listedProjects = (environmentId: string, values: Array<unknown>) => {
   const projects = values.map(asProject)
   noteMirrorProjects(environmentId, projects)
-  return projects.filter((project) => project.mirror !== true).map((project) => toLocalProject(environmentId, project))
+  return projects.filter((project) => project.mirror !== true).map((project) => mirroredProject(environmentId, project))
 }
 
 const isShadow = (environmentId: string, thread: Thread) => isMirrorProject(environmentId, thread.projectId)
@@ -569,19 +579,55 @@ const listRemoteDir = async (path: string): Promise<Array<DirEntry>> => {
     }))
 }
 
+// An older Mood Code there sends no version, so the text itself stands in for one and a save reads it once more.
+const RAW_VERSION = 'raw:'
+
 // Only whole text files open: saving a cut-off read would drop the rest of the file over there.
-const readRemoteFile = async (path: string) => {
+const readRemoteFile = async (path: string): Promise<FileRead> => {
   const at = projectPath(path)
-  const result = await fileResult(at.environmentId, { type: 'fileRead', projectId: at.projectId, path: at.relative })
+  const outcome = await ipc.environmentRequest(at.environmentId, {
+    type: 'fileRead',
+    projectId: at.projectId,
+    path: at.relative
+  })
+  if (outcome.status === 'error') {
+    if (outcome.error.code === 'notFound') return { type: 'missing' }
+    throw new Error(outcome.error.message)
+  }
+  const { result } = outcome
   if (result.type !== 'fileRead') throw new Error(t`The other computer did not send the file.`)
-  if (result.binary || result.text === null) throw new Error(t`Binary file: not shown in the editor`)
-  if (result.truncated) throw new Error(t`That file is too large to open from another computer.`)
-  return result.text
+  if (result.binary || result.text === null) return { type: 'binary' }
+  if (result.truncated) return { type: 'tooLarge', size: result.size }
+  const version = result.version ?? RAW_VERSION + result.text
+  return { type: 'text', ...fromRawText(result.text, result.version !== undefined), version }
 }
 
-const writeRemoteFile = async (path: string, text: string) => {
+const writeRemoteFile = async (
+  path: string,
+  text: string,
+  format: TextFormat,
+  expected: ExpectedFile
+): Promise<FileWrite> => {
   const at = projectPath(path)
-  await fileResult(at.environmentId, { type: 'fileWrite', projectId: at.projectId, path: at.relative, text })
+  const isRaw = expected.type === 'version' && expected.version.startsWith(RAW_VERSION)
+  if (isRaw || expected.type === 'missing') {
+    const read = await readRemoteFile(path)
+    const isExpected = isRaw ? read.type === 'text' && read.version === expected.version : read.type === 'missing'
+    if (!isExpected) return { type: 'changed' }
+  }
+  const isMixed = format.lineEnding === 'mixed'
+  const raw = isMixed ? text : toRawText(text, format)
+  const result = await fileResult(at.environmentId, {
+    type: 'fileWrite',
+    projectId: at.projectId,
+    path: at.relative,
+    text: raw,
+    ...(!isRaw && expected.type !== 'any' && { expected }),
+    ...(isMixed && { keepLineEndings: true })
+  })
+  if (result.type !== 'fileWrite') throw new Error(t`The other computer did not save the file.`)
+  if (result.changed === true) return { type: 'changed' }
+  return { type: 'written', version: result.version ?? RAW_VERSION + raw }
 }
 
 const inProject = (at: { environmentId: string; projectId: string }, relative: string) => {
@@ -626,6 +672,11 @@ export const trashAt = async (paths: Array<string>) => {
   const at = sameProject(paths)
   await fileResult(at.environmentId, { type: 'fileTrash', projectId: at.projectId, paths: at.relatives })
 }
+
+export const targetsAt = async (paths: Array<string>, folder: string): Promise<Array<MovedPath>> =>
+  [...paths, folder].some(isRemotePath)
+    ? paths.map((from) => ({ from, to: joinPath(folder, baseName(from)) }))
+    : ipc.fsMoveTargets(paths, folder)
 
 export const transferAt = async (
   paths: Array<string>,
@@ -736,8 +787,8 @@ export const listDirAt = (path: string) => (isRemotePath(path) ? listRemoteDir(p
 
 export const readFileAt = (path: string) => (isRemotePath(path) ? readRemoteFile(path) : ipc.readFile(path))
 
-export const writeFileAt = (path: string, text: string) =>
-  isRemotePath(path) ? writeRemoteFile(path, text) : ipc.writeFile(path, text)
+export const writeFileAt = (path: string, text: string, format: TextFormat, expected: ExpectedFile) =>
+  isRemotePath(path) ? writeRemoteFile(path, text, format, expected) : ipc.writeFile(path, text, format, expected)
 
 export const updateEnvironment = async (environment: Environment) => {
   const name = environment.name
@@ -764,7 +815,7 @@ export const addRemoteProject = async (environmentId: string, path: string): Pro
   const outcome = await relayToEnvironment(environmentId, { type: 'desktopProjectAdd', path })
   if (outcome.status === 'error') return outcome.error.message
   if (outcome.result.type !== 'desktopProjectAdd') return t`The other computer did not add the project.`
-  const project = toLocalProject(environmentId, asProject(outcome.result.project))
+  const project = mirroredProject(environmentId, asProject(outcome.result.project))
   useWorkspace.setState((state) => ({
     projects: [...state.projects.filter((candidate) => candidate.id !== project.id), project]
   }))

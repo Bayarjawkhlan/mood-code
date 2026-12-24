@@ -1,6 +1,9 @@
 import { t } from '@lingui/core/macro'
 import { useEffect, useMemo, useState } from 'react'
 import type { useNavigate } from '@tanstack/react-router'
+import { jobThreadStates } from '@/features/jobs/rules'
+import { useJobs } from '@/features/jobs/store'
+import { nextTimeOf } from '@/features/schedules/next-times'
 import { useSchedules } from '@/features/schedules/store'
 import { openPage } from '@/features/shell/utils'
 import { useApprovals, useQuestions } from '@/features/threads/store'
@@ -18,7 +21,13 @@ export const useInbox = (now: number) => {
   const threads = useWorkspace((state) => state.threads)
   const approvals = useApprovals((state) => state.byThread)
   const questions = useQuestions((state) => state.byThread)
-  return useMemo(() => inboxOf(threads, approvals, questions, now), [threads, approvals, questions, now])
+  const jobs = useJobs((state) => state.jobs)
+  const views = useJobs((state) => state.views)
+  const jobThreads = useMemo(() => jobThreadStates(jobs, views), [jobs, views])
+  return useMemo(
+    () => inboxOf(threads, approvals, questions, now, jobThreads),
+    [threads, approvals, questions, now, jobThreads]
+  )
 }
 
 export const sectionLabel = (section: InboxSection) => {
@@ -40,6 +49,8 @@ export const reasonLabel = (reason: InboxReason) => {
       return t`Needs input`
     case 'failed':
       return t`Failed`
+    case 'job':
+      return t`Job needs you`
     case 'running':
       return t`Running`
     case 'done':
@@ -83,20 +94,13 @@ export const useUpcomingRuns = (scope: InboxScope) => {
   const environmentId = scope.kind === 'computer' ? scope.environmentId : undefined
   useEffect(() => {
     let cancelled = false
-    const due = schedules.filter(
-      (schedule) =>
-        schedule.enabled &&
-        schedule.repeat.type !== 'manual' &&
-        (environmentId === undefined || schedule.runsOn === environmentId)
-    )
+    const now = Date.now()
+    const listed = schedules.filter((schedule) => environmentId === undefined || schedule.runsOn === environmentId)
     void Promise.all(
-      due.map((schedule) =>
-        ipc.schedulePreview(schedule.repeat, 1).then(
-          ([at]) =>
-            at === undefined ? [] : [{ scheduleId: schedule.id, name: schedule.name, folder: schedule.folder, at }],
-          () => []
-        )
-      )
+      listed.map(async (schedule) => {
+        const at = await nextTimeOf(schedule, now)
+        return at === null ? [] : [{ scheduleId: schedule.id, name: schedule.name, folder: schedule.folder, at }]
+      })
     ).then((found) => {
       if (cancelled) return
       setRuns(
@@ -119,7 +123,8 @@ const traySpec = (): TraySpec => {
     useWorkspace.getState().threads,
     useApprovals.getState().byThread,
     useQuestions.getState().byThread,
-    Date.now()
+    Date.now(),
+    jobThreadStates(useJobs.getState().jobs, useJobs.getState().views)
   )
   return {
     count: needsYou.length,
@@ -151,6 +156,9 @@ export const watchTray = (navigate: ReturnType<typeof useNavigate>) => {
   const stops = [
     useWorkspace.subscribe((state, previous) => {
       if (state.threads !== previous.threads) sync()
+    }),
+    useJobs.subscribe((state, previous) => {
+      if (state.views !== previous.views) sync()
     }),
     useApprovals.subscribe(sync),
     useQuestions.subscribe(sync),

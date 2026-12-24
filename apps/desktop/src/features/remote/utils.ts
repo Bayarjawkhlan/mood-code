@@ -18,6 +18,7 @@ import type {
   ThreadSummary
 } from '@mood-code/protocol'
 import { DEFAULT_TRANSCRIPT_LIMIT, MAX_TRANSCRIPT_LIMIT } from '@mood-code/protocol'
+import { isUnlisted } from '@/features/bots/chats'
 import { computeBlocker } from '@/features/environments/compute'
 import { parseRemoteKey, remoteKey } from '@/features/environments/mirror'
 import { useEnvironments } from '@/features/environments/store'
@@ -30,11 +31,13 @@ import {
   retainRemoteThread,
   trackRelayedTerminal
 } from '@/features/environments/utils'
+import { soulFolder } from '@/features/memory/tree'
 import { signInInTerminal, signOutInTerminal, useProviders } from '@/features/models/store'
 import { pickerModels, providerLabel } from '@/features/models/utils'
 import { childrenOf } from '@/features/orchestration/views'
 import { latestPullRequest } from '@/features/pull-requests/utils'
 import { useSchedules } from '@/features/schedules/store'
+import { answerSearchCall } from '@/features/search/remote-calls'
 import { useSettings } from '@/features/settings/store'
 import { commitInstanceOf, defaultChoiceOf } from '@/features/settings/utils'
 import { closePtyTerminal, isPtyOpen, openPhoneTerminal, phoneTerminals } from '@/features/terminal/utils'
@@ -53,6 +56,7 @@ import {
   submitPrompt,
   toComposerImages
 } from '@/features/threads/utils'
+import { isHiddenThread } from '@/features/workspace/order'
 import { useWorkspace } from '@/features/workspace/store'
 import type { ChatItem, Project, SubThread, Thread } from '@/features/workspace/types'
 import {
@@ -73,6 +77,7 @@ import { compactAge } from '@/lib/dates'
 import { translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type {
+  MemoryChange,
   RemoteBridgeMessage,
   RemoteConfigPatch,
   RemoteDevice,
@@ -253,6 +258,11 @@ const toQuestionView = (question: PendingQuestion): QuestionView => ({
 
 const MEMORY_VERBS = { added: 'Saved', updated: 'Updated', removed: 'Removed' } as const
 
+const memorySummary = ({ kind, path, label }: MemoryChange) => {
+  const project = soulFolder(path)
+  return `${MEMORY_VERBS[kind]} ${project === null ? '' : `${project}’s soul: `}${label}`
+}
+
 type WorkFolds = ReturnType<typeof workFolds>
 
 const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>, folds: WorkFolds): ChatItemView => {
@@ -313,7 +323,7 @@ const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>, fo
       return {
         kind: 'memory',
         id: item.id,
-        summary: `${MEMORY_VERBS[item.change.kind]} ${item.change.label}`,
+        summary: memorySummary(item.change),
         undone: item.undone
       }
     case 'handoff': {
@@ -323,6 +333,30 @@ const toChatItemView = (item: ChatItem, subThreads: ReadonlyArray<SubThread>, fo
           ? `Hand-off to ${target} is waiting to be sent from the desktop.`
           : `Hand-off to ${target} sends on its own in a moment.`
       return { kind: 'notice', id: item.id, text, tone: 'info' }
+    }
+    case 'threadQuestion': {
+      const { title, question, answer } = item
+      const text = `${title} asks: ${question}${answer ? `\nAnswer: ${answer.text}` : ''}`
+      return { kind: 'notice', id: item.id, text: clipBytes(text, MESSAGE_TEXT_MAX_BYTES).text, tone: 'info' }
+    }
+    case 'threadHandoff': {
+      const { title, status } = item
+      const text = {
+        asking: `Hand-off to ${title} waits for your answer on the desktop.`,
+        sent: `Handed off to ${title}.`,
+        declined: `Hand-off to ${title} was declined.`
+      }[status]
+      return { kind: 'notice', id: item.id, text, tone: 'info' }
+    }
+    case 'automationProposal': {
+      const { sentence, status } = item
+      const text = {
+        asking: `Waits for your answer on the desktop: ${sentence}`,
+        allowed: `Allowed: ${sentence}`,
+        declined: `Declined: ${sentence}`,
+        expired: `Not answered in time: ${sentence}`
+      }[status]
+      return { kind: 'notice', id: item.id, text: clipBytes(text, MESSAGE_TEXT_MAX_BYTES).text, tone: 'info' }
     }
     case 'threadResult': {
       const { text, truncated } = clipBytes(item.text, MESSAGE_TEXT_MAX_BYTES)
@@ -489,7 +523,7 @@ const diffPublished = (
     )
   )
   for (const thread of threads) {
-    if (thread.archivedAt !== null || thread.schedule?.role === 'improve') continue
+    if (thread.archivedAt !== null || isHiddenThread(thread) || isUnlisted(thread)) continue
     const pending = approvals[thread.id] ?? NO_APPROVALS
     const asked = questions[thread.id] ?? NO_QUESTIONS
     const before = previous.threads.get(thread.id)
@@ -607,7 +641,8 @@ const listThreads = (projectId: string | null, statuses: ReadonlyArray<ThreadSta
     .threads.filter(
       (thread) =>
         thread.archivedAt === null &&
-        thread.schedule?.role !== 'improve' &&
+        !isHiddenThread(thread) &&
+        !isUnlisted(thread) &&
         (projectId === null || thread.projectId === projectId)
     )
     .sort((a, b) => Number(b.pinnedAt !== null) - Number(a.pinnedAt !== null) || listOrderAt(b) - listOrderAt(a))
@@ -819,7 +854,7 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       const disposition = isRunning(thread) ? 'queued' : 'sent'
       const submission = {
         text: command.text,
-        images: toComposerImages({ text: command.text, images }),
+        images: toComposerImages({ images }),
         attachments: []
       }
       if (!submitPrompt(thread.id, submission)) {
@@ -854,12 +889,17 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       if (!choice) return failure('badRequest', 'That model is not available on this computer.')
       const submission = {
         text: command.text,
-        images: toComposerImages({ text: command.text, images }),
+        images: toComposerImages({ images }),
         attachments: []
       }
       const worktreeBase = command.worktreeBase ?? null
       if (worktreeBase !== null && !project) return failure('badRequest', 'A worktree needs a project.')
-      const thread = startThread(project?.id ?? null, choice, submission, worktreeBase)
+      const thread = startThread(
+        project?.id ?? null,
+        choice,
+        submission,
+        worktreeBase === null ? { kind: 'checkout' } : { kind: 'worktree', base: worktreeBase }
+      )
       return ok({ type: 'startThread', threadId: thread.id })
     }
     case 'interrupt': {
@@ -1005,7 +1045,7 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
     case 'fileWrite': {
       const project = projectOf(command.projectId)
       if (!project) return noProject(command.projectId)
-      return ipc.remoteFileWrite(project.path, command.path, command.text)
+      return ipc.remoteFileWrite(project.path, command.path, command.text, command.expected, command.keepLineEndings)
     }
     case 'terminalClose': {
       const ptyId = Number(command.terminalId)
@@ -1038,6 +1078,11 @@ const handleCommand = async (command: Command, deviceId: string): Promise<Outcom
       const project = projectOf(command.projectId)
       if (!project) return noProject(command.projectId)
       return ipc.remoteFileTrash(project.path, command.paths)
+    }
+    case 'projectSearch': {
+      const project = projectOf(command.projectId)
+      if (!project) return noProject(command.projectId)
+      return ok({ type: 'projectSearch', reply: await answerSearchCall(deviceId, project.path, command.call) })
     }
     case 'fileTransfer': {
       const project = projectOf(command.projectId)

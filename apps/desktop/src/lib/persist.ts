@@ -1,9 +1,12 @@
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
+import { parseRequest, worksForOf } from '@/features/bots/caps'
 import { BOT_SOURCE_IDS } from '@/features/bots/constants'
-import { botsSnapshot, hydrateBots, useBots } from '@/features/bots/store'
+import { hydrateBots } from '@/features/bots/hydrate'
+import { PERSISTED_BOTS_KEYS, botsSnapshot, useBots } from '@/features/bots/store'
 import { isGrantableDir } from '@/features/composer/utils'
 import { revealInFinder } from '@/features/files/utils'
+import { PERSISTED_JOB_KEYS, hydrateJobs, jobsSnapshot, useJobs } from '@/features/jobs/store'
 import {
   PERSISTED_MEMORY_KEYS,
   hydrateMemory,
@@ -13,31 +16,44 @@ import {
 } from '@/features/memory/store'
 import { hydrateProviders, initProviders, providersSnapshot, useProviders } from '@/features/models/store'
 import { parseChoice } from '@/features/models/utils'
-import { parseThreadParent } from '@/features/orchestration/views'
+import {
+  parseAsks,
+  parsePromptSender,
+  parseReport,
+  parseResultFields,
+  parseThreadHandoff,
+  parseThreadParent,
+  parseThreadQuestion
+} from '@/features/orchestration/views'
 import { hydratePlugins, pluginsSnapshot, usePlugins } from '@/features/plugins/store'
+import { hydratePages, pagesSnapshot, usePages } from '@/features/previews/store'
 import { hydrateReviewNotes, reviewNotesSnapshot, useReviewNotes } from '@/features/review-notes/store'
 import { RIGHT_SIDEBAR_TABS } from '@/features/right-sidebar/constants'
-import type { RightSidebarTabId } from '@/features/right-sidebar/types'
-import { hydrateSchedules, schedulesSnapshot, useSchedules } from '@/features/schedules/store'
+import { parseAutomationProposal } from '@/features/schedules/proposals'
+import { PERSISTED_SCHEDULE_KEYS, hydrateSchedules, schedulesSnapshot, useSchedules } from '@/features/schedules/store'
 import { migrateScheduleThreads } from '@/features/schedules/utils'
 import { parseScript } from '@/features/scripts/utils'
-import { AGENT_OPTIONS, COMMIT_AGENT_OPTIONS, FONT_SIZES } from '@/features/settings/constants'
+import { PERSISTED_SEARCH_KEYS, hydrateSearch, searchSnapshot, useSearch } from '@/features/search/store'
+import { AGENT_OPTIONS } from '@/features/settings/constants'
 import { migrateFallbackChain } from '@/features/settings/fallback-chain'
+import { parseSettings } from '@/features/settings/parse'
 import {
   parseLegacySavedPrompts,
   savedPromptsMarkdown,
   unreadableSavedPrompts
 } from '@/features/settings/saved-prompts'
-import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/store'
+import { useSettings } from '@/features/settings/store'
 import type { Settings } from '@/features/settings/types'
-import { parseAccess, parseSettingsAdditions } from '@/features/settings/utils'
 import { ZOOM_MAX, ZOOM_MIN } from '@/features/shell/constants'
+import { parseRailWidth } from '@/features/shell/rail-width'
 import { useLayout } from '@/features/shell/store'
 import { hydrateShortcuts, shortcutsSnapshot, useShortcuts } from '@/features/shortcuts/store'
+import { PERSISTED_RAIL_KEYS, hydrateRail, railSnapshot, useRail } from '@/features/sidebar/store'
 import { hydrateSplits, splitsSnapshot, useSplits } from '@/features/splits/store'
 import { hydrateTabs, tabsSnapshot, useTabs } from '@/features/tabs/store'
-import { isKnownTheme } from '@/features/themes/utils'
+import { isToolTabId } from '@/features/user-plugins/contributions'
 import { NO_PROJECT, PROJECT_COLORS, PROJECT_ICONS } from '@/features/workspace/constants'
+import { parseHiddenAt } from '@/features/workspace/hidden'
 import { locationKeyOf, useProjectIcons, useWorkspace } from '@/features/workspace/store'
 import type {
   ChatItem,
@@ -46,27 +62,29 @@ import type {
   Project,
   ProjectId,
   PromptImage,
-  PromptRequest,
   QueuedPrompt,
+  RemovedWorktree,
   ScheduleLink,
   SubThread,
   SyncConflict,
   Thread,
   ThreadBot,
   ThreadFallback,
+  ThreadHelper,
   ThreadImport,
   ThreadLimit,
   ThreadWorktree,
-  TurnStatus
+  TurnStatus,
+  UserItem
 } from '@/features/workspace/types'
 import { assignMissingColors, cleanInitials } from '@/features/workspace/utils'
-import { migrateWorktreeSettings } from '@/features/worktrees/migrate'
+import { migrateSettledRule, migrateWorktreeSettings } from '@/features/worktrees/migrate'
 import { CLI_SOURCES, ipc } from './ipc'
 import type { AgentKind, PendingStart, PrState, SubagentStatus } from './ipc'
 import { isRecord, numberOr, oneOf, parseEditFields, parseList, parseTurn, stringOr } from './parse'
 import type { Json } from './parse'
 
-const STATE_VERSION = 7
+const STATE_VERSION = 8
 
 type WorkspaceState = ReturnType<typeof useWorkspace.getState>
 type LayoutState = ReturnType<typeof useLayout.getState>
@@ -84,6 +102,7 @@ type PersistedState = {
     | 'terminalOpen'
     | 'terminalHeight'
     | 'sidebarWidth'
+    | 'railWidth'
     | 'editorWidth'
     | 'rightSidebarWidth'
     | 'zoom'
@@ -97,12 +116,16 @@ type PersistedState = {
   tabs: ReturnType<typeof tabsSnapshot>
   schedules: ReturnType<typeof schedulesSnapshot>
   bots: ReturnType<typeof botsSnapshot>
+  jobs: ReturnType<typeof jobsSnapshot>
   memory: ReturnType<typeof memorySnapshot>
   reviewNotes: ReturnType<typeof reviewNotesSnapshot>
+  rail: ReturnType<typeof railSnapshot>
+  pages: ReturnType<typeof pagesSnapshot>
+  search: ReturnType<typeof searchSnapshot>
 }
 
-// The providers, plugins, shortcuts, splits, tabs, schedules, bots, memory and review notes slices are validated by
-// their own stores when hydrated.
+// The providers, plugins, shortcuts, splits, tabs, schedules, bots, jobs, memory, review notes, rail, pages and search
+// slices are validated by their own stores when hydrated.
 type LoadedState = Omit<
   PersistedState,
   | 'settings'
@@ -114,8 +137,12 @@ type LoadedState = Omit<
   | 'tabs'
   | 'schedules'
   | 'bots'
+  | 'jobs'
   | 'memory'
   | 'reviewNotes'
+  | 'rail'
+  | 'pages'
+  | 'search'
 > & {
   settings: Settings
   savedPrompts: unknown
@@ -127,18 +154,17 @@ type LoadedState = Omit<
   tabs: unknown
   schedules: unknown
   bots: unknown
+  jobs: unknown
   memory: unknown
   reviewNotes: unknown
+  rail: unknown
+  pages: unknown
+  search: unknown
 }
 
 type Parsed = { kind: 'empty' } | { kind: 'loaded'; state: LoadedState } | { kind: 'unreadable'; reason: string }
 
-const nearest = (value: unknown, options: ReadonlyArray<number>, fallback: number) =>
-  typeof value === 'number' && Number.isFinite(value)
-    ? options.reduce((best, option) => (Math.abs(option - value) < Math.abs(best - value) ? option : best), fallback)
-    : fallback
-
-const RIGHT_SIDEBAR_TAB_IDS: ReadonlyArray<RightSidebarTabId> = RIGHT_SIDEBAR_TABS.map((tab) => tab.id)
+const RIGHT_SIDEBAR_TAB_IDS = RIGHT_SIDEBAR_TABS.map((tab) => tab.id)
 const TURN_STATUSES: ReadonlyArray<TurnStatus> = ['done', 'failed', 'stopped']
 const SUBAGENT_STATUSES: ReadonlyArray<SubagentStatus> = ['running', 'done', 'failed', 'stopped']
 const AGENT_KINDS: ReadonlyArray<AgentKind> = AGENT_OPTIONS.map((option) => option.id)
@@ -168,15 +194,22 @@ const parseProject = (raw: unknown): Project | null => {
       null
     ),
     archived: raw.archived === true,
+    ...parseHiddenAt(raw.hiddenAt),
     threadDefaults: parseChoice(raw.threadDefaults),
     ...(typeof raw.lastRunsOn === 'string' && { lastRunsOn: raw.lastRunsOn }),
     ...(raw.syncEnvFiles === true && { syncEnvFiles: true }),
     ...(raw.mirror === true && { mirror: true }),
     ...(typeof raw.worktreeByDefault === 'boolean' && { worktreeByDefault: raw.worktreeByDefault }),
+    ...(raw.hadWorktree === true && { hadWorktree: true as const }),
     ...(typeof raw.worktreeSetup === 'string' &&
       raw.worktreeSetup.trim() !== '' && { worktreeSetup: raw.worktreeSetup })
   }
 }
+
+const parseRemovedWorktree = (raw: unknown): { removedWorktree?: RemovedWorktree } =>
+  isRecord(raw) && typeof raw.base === 'string' && typeof raw.branch === 'string'
+    ? { removedWorktree: { base: raw.base, branch: raw.branch } }
+    : {}
 
 const parseWorktree = (raw: unknown): { worktree?: ThreadWorktree } => {
   if (!isRecord(raw) || typeof raw.base !== 'string' || typeof raw.branch !== 'string') return {}
@@ -187,7 +220,8 @@ const parseWorktree = (raw: unknown): { worktree?: ThreadWorktree } => {
       base: raw.base,
       branch: raw.branch,
       path: isAbsolute ? path : null,
-      root: isAbsolute ? (stringOr(raw.root, null) ?? path) : null
+      root: isAbsolute ? (stringOr(raw.root, null) ?? path) : null,
+      ...(typeof raw.remadeAt === 'number' && { remadeAt: raw.remadeAt })
     }
   }
 }
@@ -239,7 +273,9 @@ const parseItem = (raw: unknown): ChatItem | null => {
         ...(raw.beforeHandoff === true && { beforeHandoff: true }),
         ...(raw.imported === true && { imported: true }),
         ...(raw.wake === true && { wake: true }),
-        ...parsePromptRequest(raw.request),
+        ...parseMark(raw),
+        ...parseTyped(raw),
+        ...parsePromptSender(raw.from),
         ...(typeof raw.sentAt === 'number' && { sentAt: raw.sentAt }),
         ...(turn && { turn })
       }
@@ -272,13 +308,21 @@ const parseItem = (raw: unknown): ChatItem | null => {
         tone: oneOf(raw.tone, ['info', 'error'], 'info'),
         ...(isRecord(raw.action) && raw.action.kind === 'runHere' && { action: { kind: 'runHere' } }),
         ...(isRecord(raw.action) && raw.action.kind === 'switchBack' && { action: { kind: 'switchBack' } }),
+        ...(isRecord(raw.action) && raw.action.kind === 'projectFolder' && { action: { kind: 'projectFolder' } }),
         ...(conflicts.length > 0 && { conflicts }),
         ...(typeof raw.root === 'string' && { root: raw.root })
       }
     }
     case 'handoff':
       return typeof raw.text === 'string'
-        ? { id, kind: 'handoff', text: raw.text, target: stringOr(raw.target, ''), sendAt: numberOr(raw.sendAt, null) }
+        ? {
+            id,
+            kind: 'handoff',
+            text: raw.text,
+            target: stringOr(raw.target, ''),
+            sendAt: numberOr(raw.sendAt, null),
+            ...parseMark(raw)
+          }
         : null
     case 'threadResult':
       return typeof raw.threadId === 'string' && typeof raw.text === 'string'
@@ -288,9 +332,16 @@ const parseItem = (raw: unknown): ChatItem | null => {
             threadId: raw.threadId,
             title: stringOr(raw.title, ''),
             text: raw.text,
-            delivered: raw.delivered !== false
+            delivered: raw.delivered !== false,
+            ...parseResultFields(raw)
           }
         : null
+    case 'threadQuestion':
+      return parseThreadQuestion(id, raw)
+    case 'threadHandoff':
+      return parseThreadHandoff(id, raw)
+    case 'automationProposal':
+      return parseAutomationProposal(id, raw)
     case 'memory': {
       const change = parseMemoryChange(raw.change)
       return change ? { id, kind: 'memory', change, undone: raw.undone === true } : null
@@ -323,29 +374,24 @@ const parseSubThread = (raw: unknown): SubThread | null => {
   }
 }
 
-const ASKER_ROLES = ['owner', 'asker'] as const
+const parseTyped = (raw: Record<string, unknown>): { typed?: true } => (raw.typed === true ? { typed: true } : {})
 
-const parsePromptRequest = (raw: unknown): { request?: PromptRequest } => {
-  if (!isRecord(raw)) return {}
-  return {
-    request: {
-      source: oneOf(raw.source, BOT_SOURCE_IDS, 'chat'),
-      requestId: stringOr(raw.requestId, null),
-      requester: stringOr(raw.requester, null),
-      asker: oneOf(raw.asker, ASKER_ROLES, null),
-      access: parseAccess(raw.access),
-      reference: stringOr(raw.reference, null),
-      url: stringOr(raw.url, null),
-      text: stringOr(raw.text, null),
-      trigger: stringOr(raw.trigger, null),
-      reply: raw.reply === true
-    }
-  }
+const parseMark = (raw: Record<string, unknown>): Pick<UserItem, 'by' | 'request'> => {
+  const request = parseRequest(raw.request)
+  if (request) return { request }
+  return raw.by === 'owner' ? { by: 'owner' } : {}
 }
 
-const parseQueued = (raw: unknown): QueuedPrompt | null => {
+const parseQueued = (raw: unknown, bot: ThreadBot | undefined): QueuedPrompt | null => {
   if (!isRecord(raw) || typeof raw.id !== 'string' || typeof raw.text !== 'string') return null
-  return { id: raw.id, text: raw.text, images: parseList(raw.images, parseImage), ...parsePromptRequest(raw.request) }
+  return {
+    id: raw.id,
+    text: raw.text,
+    images: parseList(raw.images, parseImage),
+    ...worksForOf(bot, parseMark(raw)),
+    ...parseTyped(raw),
+    ...parsePromptSender(raw.from)
+  }
 }
 
 // A turn cannot outlive the app, so a thread saved mid-run is restored as stopped.
@@ -355,6 +401,7 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
   const createdAt = numberOr(raw.createdAt, Date.now())
   const updatedAt = numberOr(raw.updatedAt, createdAt)
   const interruptedAt = numberOr(raw.turnStartedAt, null)
+  const link = parseBotLink(raw.bot)
   return {
     id: raw.id,
     projectId: projectIds.get(stringOr(raw.projectId, '')) ?? null,
@@ -366,6 +413,7 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     createdAt,
     updatedAt,
     settledAt: numberOr(raw.settledAt, null),
+    ...(typeof raw.autoClosedAt === 'number' && { autoClosedAt: raw.autoClosedAt }),
     snoozedUntil: numberOr(raw.snoozedUntil, null),
     pinnedAt: numberOr(raw.pinnedAt, null),
     archivedAt: numberOr(raw.archivedAt, isScheduleChat(raw.schedule) ? updatedAt : null),
@@ -376,18 +424,22 @@ const parseThread = (raw: unknown, projectIds: ReadonlyMap<string, ProjectId>, h
     choice: parseChoice(raw.choice),
     extraDirs: parseList(raw.extraDirs, (dir) => (typeof dir === 'string' && isGrantableDir(dir, home) ? dir : null)),
     ...(typeof raw.cwd === 'string' && raw.cwd.startsWith('/') ? { cwd: raw.cwd } : {}),
-    ...parseWorktree(raw.worktree),
+    ...(isRecord(raw.worktree) ? parseWorktree(raw.worktree) : parseRemovedWorktree(raw.removedWorktree)),
     ...(typeof raw.runsOn === 'string' && { runsOn: raw.runsOn }),
     ...parseComputeThreads(raw.computeThreads),
     ...parseScheduleLink(raw.schedule),
-    ...parseBotLink(raw.bot),
+    ...parseHelper(raw.helper),
+    ...parseAsks(raw.asks),
+    ...link,
     ...parseLimit(raw.limit),
     ...parseFallback(raw.fallback),
     ...parsePullRequests(raw.pullRequests),
     ...parseThreadParent(raw.parent),
     ...(raw.wakeOnResults === false && { wakeOnResults: false }),
+    ...parseReport(raw.report),
+    ...((interruptedAt !== null || raw.cutOff === true) && isRecord(raw.parent) && { cutOff: true }),
     ...parseImport(raw.imported),
-    queue: parseList(raw.queue, parseQueued),
+    queue: parseList(raw.queue, (item) => parseQueued(item, link.bot)),
     unread: raw.unread === true,
     items: parseList(raw.items, parseItem),
     subThreads: parseList(raw.subThreads, parseSubThread)
@@ -465,9 +517,26 @@ const parseScheduleLink = (raw: unknown): { schedule?: ScheduleLink } => {
   return role ? { schedule: { scheduleId: raw.scheduleId, role } } : {}
 }
 
+const parseHelper = (raw: unknown): { helper?: ThreadHelper } => {
+  if (!isRecord(raw)) return {}
+  const role = oneOf(raw.role, ['review', 'plan'], null)
+  return role ? { helper: { role, jobId: stringOr(raw.jobId, null) } } : {}
+}
+
 const parseBotLink = (raw: unknown): { bot?: ThreadBot } => {
   if (!isRecord(raw) || typeof raw.botId !== 'string') return {}
-  if (raw.role === 'chat') return { bot: { botId: raw.botId, role: 'chat' } }
+  if (raw.role === 'look') return { bot: { botId: raw.botId, role: 'look' } }
+  if (raw.role === 'chat') {
+    const about = stringOr(raw.about, null)
+    return {
+      bot: {
+        botId: raw.botId,
+        role: 'chat',
+        ...(raw.side === true && { side: true }),
+        ...(about !== null && { about })
+      }
+    }
+  }
   if (raw.role !== 'worker') return {}
   const source = oneOf(raw.source, BOT_SOURCE_IDS, 'chat')
   return { bot: { botId: raw.botId, role: 'worker', source, requester: stringOr(raw.requester, null) } }
@@ -491,29 +560,6 @@ const parsePendingStart = (raw: unknown): PendingStart | null => {
   }
 }
 
-const parseSettings = (raw: unknown): Settings => {
-  const stored = isRecord(raw) ? raw : {}
-  const settings: Json = { ...DEFAULT_SETTINGS }
-  for (const [key, fallback] of Object.entries(DEFAULT_SETTINGS)) {
-    if (typeof stored[key] === typeof fallback) settings[key] = stored[key]
-  }
-  const additions = parseSettingsAdditions(stored)
-  return {
-    ...(settings as Settings),
-    ...additions,
-    defaultAgent: oneOf(stored.defaultAgent, AGENT_KINDS, DEFAULT_SETTINGS.defaultAgent),
-    commitAgent: oneOf(
-      stored.commitAgent,
-      COMMIT_AGENT_OPTIONS.map((option) => option.id),
-      DEFAULT_SETTINGS.commitAgent
-    ),
-    access: parseAccess(stored.access) ?? DEFAULT_SETTINGS.access,
-    theme: isKnownTheme(stored.theme, additions.userThemes) ? stored.theme : DEFAULT_SETTINGS.theme,
-    editorFontSize: nearest(stored.editorFontSize, FONT_SIZES, DEFAULT_SETTINGS.editorFontSize),
-    terminalFontSize: nearest(stored.terminalFontSize, FONT_SIZES, DEFAULT_SETTINGS.terminalFontSize)
-  }
-}
-
 // Layouts before version 4 also kept `editorOpen`, `terminalPosition` and `terminalWidth`, and spec 0035 kept
 // `ideView`; they are dropped here, so the main window always shows the threads again.
 const parseLayout = (raw: unknown): PersistedState['layout'] => {
@@ -527,10 +573,13 @@ const parseLayout = (raw: unknown): PersistedState['layout'] => {
     sidebarOpen: typeof stored.sidebarOpen === 'boolean' ? stored.sidebarOpen : defaults.sidebarOpen,
     // The bottom panel opening at launch opens the right sidebar with it, as opening it any other way does.
     rightSidebarOpen: rightSidebarOpen || terminalOpen,
-    rightSidebarTab: oneOf(stored.rightSidebarTab, RIGHT_SIDEBAR_TAB_IDS, defaults.rightSidebarTab),
+    rightSidebarTab: isToolTabId(stored.rightSidebarTab)
+      ? stored.rightSidebarTab
+      : oneOf(stored.rightSidebarTab, RIGHT_SIDEBAR_TAB_IDS, defaults.rightSidebarTab),
     terminalOpen,
     terminalHeight: numberOr(stored.terminalHeight, defaults.terminalHeight),
     sidebarWidth: numberOr(stored.sidebarWidth, defaults.sidebarWidth),
+    railWidth: parseRailWidth(stored.railWidth),
     editorWidth: numberOr(stored.editorWidth, defaults.editorWidth),
     rightSidebarWidth: numberOr(stored.rightSidebarWidth, defaults.rightSidebarWidth),
     zoom: Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Math.round(zoom * 10) / 10))
@@ -653,7 +702,9 @@ const parseState = (stored: unknown, home: string | null): Parsed => {
     kind: 'loaded',
     state: {
       version: STATE_VERSION,
-      settings: parseSettings(migrateFallbackChain(migrateWorktreeSettings(raw.settings, version), version)),
+      settings: parseSettings(
+        migrateFallbackChain(migrateSettledRule(migrateWorktreeSettings(raw.settings, version)), version)
+      ),
       savedPrompts: isRecord(raw.settings) ? raw.settings.savedPrompts : undefined,
       workspace: parseWorkspace(isRecord(raw.workspace) ? raw.workspace : {}, version, home),
       layout: parseLayout(raw.layout),
@@ -666,8 +717,12 @@ const parseState = (stored: unknown, home: string | null): Parsed => {
       tabs: raw.tabs,
       schedules: raw.schedules,
       bots: raw.bots,
+      jobs: raw.jobs,
       memory: raw.memory,
-      reviewNotes: raw.reviewNotes
+      reviewNotes: raw.reviewNotes,
+      rail: raw.rail,
+      pages: raw.pages,
+      search: raw.search
     }
   }
 }
@@ -704,6 +759,7 @@ const snapshot = (): PersistedState => {
       terminalOpen: layout.terminalOpen,
       terminalHeight: layout.terminalHeight,
       sidebarWidth: layout.sidebarWidth,
+      railWidth: layout.railWidth,
       editorWidth: layout.editorWidth,
       rightSidebarWidth: layout.rightSidebarWidth,
       zoom: layout.zoom
@@ -716,8 +772,12 @@ const snapshot = (): PersistedState => {
     tabs: tabsSnapshot(),
     schedules: schedulesSnapshot(),
     bots: botsSnapshot(),
+    jobs: jobsSnapshot(),
     memory: memorySnapshot(),
-    reviewNotes: reviewNotesSnapshot()
+    reviewNotes: reviewNotesSnapshot(),
+    rail: railSnapshot(),
+    pages: pagesSnapshot(),
+    search: searchSnapshot()
   }
 }
 
@@ -725,6 +785,27 @@ let legacyFormatter: unknown
 let legacySavedPrompts: unknown
 let saveNow: (() => Promise<void>) | null = null
 let savedPromptsExport: Promise<string | null> | null = null
+
+// Set while an older state on disk has no copy yet. Nothing is saved over it until it has one.
+let needsBackup = false
+let backingUp: Promise<void> | null = null
+
+const backUpOldState = () => {
+  backingUp ??= ipc
+    .keepOldState()
+    .then(() => {
+      needsBackup = false
+    })
+    .finally(() => {
+      backingUp = null
+    })
+  return backingUp
+}
+
+const writeState = async () => {
+  if (needsBackup) await backUpOldState()
+  await ipc.saveState(snapshot())
+}
 
 const savedPromptsLabels = () => ({
   title: t`Saved prompts`,
@@ -800,11 +881,21 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
   try {
     const [raw, home] = await Promise.all([ipc.loadState(), ipc.homeDir().catch(() => null)])
     parsed = parseState(raw, home)
+    needsBackup = !readOnly && parsed.kind === 'loaded' && isRecord(raw) && raw.version !== STATE_VERSION
   } catch (error) {
     parsed = { kind: 'unreadable', reason: String(error) }
   }
 
   let notice: string | null = null
+  if (needsBackup) {
+    try {
+      await backUpOldState()
+    } catch (error) {
+      console.error('Could not copy the old state', error)
+      const reason = String(error)
+      notice = t`Your old state could not be copied before this update, so changes are not saved yet. Mood Code tries again with every change. ${reason}`
+    }
+  }
   if (parsed.kind === 'unreadable' && !readOnly) {
     console.error('Could not load saved state:', parsed.reason)
     try {
@@ -834,6 +925,11 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
     hydrateShortcuts(parsed.state.shortcuts)
     if (hydrateSchedules(parsed.state.schedules, workspace.threads)) migrateScheduleThreads()
     hydrateBots(parsed.state.bots)
+    hydrateJobs(
+      parsed.state.jobs,
+      workspace.projects.map((project) => project.id),
+      workspace.threads
+    )
     hydrateSplits(parsed.state.splits, workspace.threads)
     hydrateTabs(
       parsed.state.tabs,
@@ -842,6 +938,9 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
     )
     hydrateMemory(parsed.state.memory, workspace.threads)
     hydrateReviewNotes(parsed.state.reviewNotes)
+    hydrateRail(parsed.state.rail, workspace.projects, workspace.threads)
+    hydratePages(parsed.state.pages)
+    hydrateSearch(parsed.state.search)
   }
   void initProviders()
   if (readOnly) return null
@@ -850,12 +949,12 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
   const save = () => {
     clearTimeout(timer)
     timer = setTimeout(() => {
-      ipc.saveState(snapshot()).catch((error: unknown) => console.error('Could not save state', error))
+      writeState().catch((error: unknown) => console.error('Could not save state', error))
     }, 400)
   }
   saveNow = async () => {
     clearTimeout(timer)
-    await ipc.saveState(snapshot())
+    await writeState()
   }
   useSettings.subscribe(save)
   useLayout.subscribe(save)
@@ -866,13 +965,23 @@ export const hydrate = async ({ readOnly = false }: { readOnly?: boolean } = {})
     if (state.overrides !== previous.overrides) save()
   })
   useSchedules.subscribe((state, previous) => {
-    if (state.schedules !== previous.schedules) save()
+    if (PERSISTED_SCHEDULE_KEYS.some((key) => state[key] !== previous[key])) save()
   })
   useBots.subscribe((state, previous) => {
-    if (state.runs !== previous.runs) save()
+    if (PERSISTED_BOTS_KEYS.some((key) => state[key] !== previous[key])) save()
+  })
+  useJobs.subscribe((state, previous) => {
+    if (PERSISTED_JOB_KEYS.some((key) => state[key] !== previous[key])) save()
   })
   useMemory.subscribe((state, previous) => {
     if (PERSISTED_MEMORY_KEYS.some((key) => state[key] !== previous[key])) save()
+  })
+  useRail.subscribe((state, previous) => {
+    if (PERSISTED_RAIL_KEYS.some((key) => state[key] !== previous[key])) save()
+  })
+  usePages.subscribe(save)
+  useSearch.subscribe((state, previous) => {
+    if (PERSISTED_SEARCH_KEYS.some((key) => state[key] !== previous[key])) save()
   })
   useReviewNotes.subscribe((state, previous) => {
     if (state.reviews !== previous.reviews) save()

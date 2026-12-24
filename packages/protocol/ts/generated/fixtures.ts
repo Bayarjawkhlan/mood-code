@@ -437,6 +437,26 @@ export const commands = [
     "text": "fn main() {}\n"
   },
   {
+    "type": "fileWrite",
+    "projectId": "p1",
+    "path": "src/main.rs",
+    "text": "fn main() {}\n",
+    "expected": {
+      "type": "version",
+      "version": "9f86d081884c7d65"
+    },
+    "keepLineEndings": true
+  },
+  {
+    "type": "fileWrite",
+    "projectId": "p1",
+    "path": "src/new.rs",
+    "text": "",
+    "expected": {
+      "type": "missing"
+    }
+  },
+  {
     "type": "desktopTerminalOpen",
     "cols": 120,
     "rows": 32
@@ -460,6 +480,11 @@ export const commands = [
       "notes.txt",
       "build"
     ]
+  },
+  {
+    "type": "projectSearch",
+    "projectId": "p1",
+    "call": "{\"type\":\"recent\"}"
   },
   {
     "type": "fileTransfer",
@@ -1545,6 +1570,15 @@ export const results = [
   },
   {
     "type": "fileRead",
+    "path": "src/lib.rs",
+    "text": "",
+    "binary": false,
+    "size": 0,
+    "truncated": false,
+    "version": "9f86d081884c7d65"
+  },
+  {
+    "type": "fileRead",
     "path": "icon.png",
     "text": null,
     "binary": true,
@@ -1622,6 +1656,18 @@ export const results = [
     "size": 13
   },
   {
+    "type": "fileWrite",
+    "path": "src/main.rs",
+    "size": 13,
+    "version": "9f86d081884c7d65"
+  },
+  {
+    "type": "fileWrite",
+    "path": "src/main.rs",
+    "size": 0,
+    "changed": true
+  },
+  {
     "type": "desktopTerminalOpen",
     "terminalId": "7"
   },
@@ -1638,6 +1684,10 @@ export const results = [
   },
   {
     "type": "fileTrash"
+  },
+  {
+    "type": "projectSearch",
+    "reply": "[]"
   },
   {
     "type": "fileTransfer",

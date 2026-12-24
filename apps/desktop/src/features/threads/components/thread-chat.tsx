@@ -1,5 +1,5 @@
-import { Trans } from '@lingui/react/macro'
-import { useCallback, useEffect, useLayoutEffect, useRef } from 'react'
+import { Trans, useLingui } from '@lingui/react/macro'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef } from 'react'
 import type { ReactNode } from 'react'
 import type { ComposerHandle, ComposerSubmission } from '@/features/composer/types'
 import { EnvironmentNotice } from '@/features/environments/components/environment-notice'
@@ -8,18 +8,29 @@ import { isConnected, useRemoteThread } from '@/features/environments/utils'
 import { useCapabilities, useProviders } from '@/features/models/store'
 import type { ModelChoice } from '@/features/models/types'
 import { useNewThread } from '@/features/new-thread/store'
+import { AutoCloseNotice } from '@/features/orchestration/components/auto-close'
+import { HeldReports } from '@/features/orchestration/components/held-reports'
+import { SubThreadDock } from '@/features/orchestration/components/sub-thread-dock'
+import { KeepPlaceContext, keepPlace } from '@/features/previews/keep-place'
+import type { KeepPlace } from '@/features/previews/keep-place'
+import { useSettings } from '@/features/settings/store'
 import { NO_PROJECT } from '@/features/workspace/constants'
 import { useWorkspace } from '@/features/workspace/store'
 import type { UserItem } from '@/features/workspace/types'
 import { cn } from '@/lib/utils'
-import { LEDGER_COLUMN, STICK_TO_BOTTOM_PX } from '../constants'
+import { LEDGER_COLUMN } from '../constants'
+import { openingTop, rememberPlace } from '../open-at'
+import { FindChatContext } from '../reveal'
+import { endScrollJump, isInJump, isStuckAfterScroll, scrollToTop } from '../stick'
 import { useHasPendingRequest, useRewind } from '../store'
 import {
   changeChoice,
   changeRunsOn,
   defaultChoice,
+  itemsOfTurns,
   moveQueued,
   promptHistory,
+  refusesSharedRewind,
   removeQueued,
   restoreFilesToPrompt,
   rewindToPrompt,
@@ -40,6 +51,7 @@ import { RequestPanel } from './request-panel'
 import { RewindDialog } from './rewind-dialog'
 import { SwitchBackChip } from './switch-back-chip'
 import { ThreadComposer } from './thread-composer'
+import { ThreadFind } from './thread-find'
 
 // A `card` is a schedule run's run card or a bot's chat: no header, no forks and no side questions.
 type ThreadChatProps = {
@@ -59,6 +71,7 @@ export const ThreadChat = ({
   turnFilter,
   promptHeader
 }: ThreadChatProps) => {
+  const { t } = useLingui()
   const items = useThreadField(threadId, 'items')
   const subThreads = useThreadField(threadId, 'subThreads')
   const queue = useThreadField(threadId, 'queue')
@@ -71,12 +84,15 @@ export const ThreadChat = ({
   const environment = useEnvironment(environmentId)
   // A remote thread's folder is on the other computer, so nothing here may read it.
   const worktreePath = useThreadField(threadId, 'worktree')?.path ?? null
-  const hasWorktree = useThreadField(threadId, 'worktree') !== undefined
+  const removedWorktree = useThreadField(threadId, 'removedWorktree')
+  const hasWorktree = useThreadField(threadId, 'worktree') !== undefined || removedWorktree !== undefined
   const projectPath = useWorkspace((state) =>
     environmentId === undefined
       ? (worktreePath ?? state.projects.find((project) => project.id === projectId)?.path ?? null)
       : null
   )
+  const askedId = useThreadField(threadId, 'asks')?.projectId
+  const askedName = useWorkspace((state) => state.projects.find((project) => project.id === askedId)?.name)
   const openNewThread = useNewThread((state) => state.open)
   const capabilities = useCapabilities(agent)
   const canRewindChat = capabilities?.rewind === true
@@ -93,11 +109,26 @@ export const ThreadChat = ({
   const foldAnchor = useRef<number | null>(null)
   const hadRequest = useRef(hasRequest)
 
+  // Before the effect below, which follows the end unless this leaves it.
+  useLayoutEffect(() => {
+    const element = scrollRef.current
+    if (!element) return
+    const top = openingTop(threadId, element, useSettings.getState().openThreadAt)
+    const isAbove = top !== null && top < element.scrollHeight - element.clientHeight - 1
+    if (isAbove) scrollToTop(element, top, 'instant')
+    stickToBottom.current = !isAbove
+    return () => {
+      rememberPlace(threadId, element, stickToBottom.current)
+      endScrollJump(element)
+    }
+  }, [threadId])
+
+  const shownItems = useMemo(() => (items ? itemsOfTurns(items, turnFilter) : []), [items, turnFilter])
   const lastItem = items?.at(-1)
   const scrollSignal = `${items?.length}:${lastItem?.kind === 'assistant' ? lastItem.text.length : 0}`
   useEffect(() => {
     const element = scrollRef.current
-    if (element && stickToBottom.current) element.scrollTop = element.scrollHeight
+    if (element && stickToBottom.current && !isInJump(element)) element.scrollTop = element.scrollHeight
   }, [scrollSignal])
 
   // A finished turn folds the work above its reply; unless the view follows the bottom, keep the reply in place.
@@ -129,16 +160,23 @@ export const ThreadChat = ({
   const handleScroll = () => {
     const element = scrollRef.current
     if (!element) return
-    stickToBottom.current = element.scrollHeight - element.scrollTop - element.clientHeight < STICK_TO_BOTTOM_PX
+    stickToBottom.current = isStuckAfterScroll(element)
   }
+
+  const handleKeepPlace = useCallback<KeepPlace>(
+    (block, change) => keepPlace(scrollRef.current, stickToBottom.current, block, change),
+    []
+  )
 
   const handleJump = () => {
     stickToBottom.current = false
   }
 
-  const handleSubmit = (submission: ComposerSubmission) => {
+  const handleSubmit = (submission: ComposerSubmission, isOtherWay: boolean) => {
     stickToBottom.current = true
-    return submitPrompt(threadId, submission)
+    if (scrollRef.current) endScrollJump(scrollRef.current)
+    const sendsNow = useSettings.getState().enterWhileWorking === 'now'
+    return submitPrompt(threadId, submission, sendsNow !== isOtherWay)
   }
 
   const handleRewindConfirm = async (restoreFiles: boolean) => {
@@ -154,7 +192,9 @@ export const ThreadChat = ({
   }
 
   const handleRewind = useCallback(
-    (item: UserItem) => openRewind({ threadId, itemId: item.id, isStart: false }),
+    (item: UserItem) => {
+      if (!refusesSharedRewind(threadId)) openRewind({ threadId, itemId: item.id, isStart: false })
+    },
     [openRewind, threadId]
   )
 
@@ -181,7 +221,7 @@ export const ThreadChat = ({
   const isOffline = isRemote && !isConnected(environment?.status)
   return (
     <div className='@container relative flex h-full flex-col'>
-      <div className='group/chat relative min-h-0 flex-1'>
+      <div data-find-chat={threadId} className='group/chat relative min-h-0 flex-1'>
         <div
           ref={scrollRef}
           data-chat-scroller
@@ -189,27 +229,45 @@ export const ThreadChat = ({
           className='h-full [scrollbar-gutter:stable_both-edges] overflow-y-auto'
         >
           <div className={cn(LEDGER_COLUMN, 'flex flex-col pt-5 pb-6')}>
-            <ChatTranscript
-              threadId={threadId}
-              items={items}
-              subThreads={subThreads}
-              isRunning={isRunning}
-              canRewindChat={canRewindChat}
-              onRewind={!isRemote && runsOn === null ? handleRewind : undefined}
-              onForkFrom={capabilities?.fork && !isRemote && !isCard && runsOn === null ? handleForkFrom : undefined}
-              turnFilter={turnFilter}
-              promptHeader={promptHeader}
-            />
+            <KeepPlaceContext value={handleKeepPlace}>
+              <FindChatContext value={threadId}>
+                <ChatTranscript
+                  threadId={threadId}
+                  items={items}
+                  subThreads={subThreads}
+                  isRunning={isRunning}
+                  canRewindChat={canRewindChat}
+                  onRewind={!isRemote && runsOn === null ? handleRewind : undefined}
+                  onForkFrom={
+                    capabilities?.fork && !isRemote && !isCard && runsOn === null ? handleForkFrom : undefined
+                  }
+                  turnFilter={turnFilter}
+                  promptHeader={promptHeader}
+                />
+              </FindChatContext>
+            </KeepPlaceContext>
             {turnStartedAt !== null ? <WorkingIndicator startedAt={turnStartedAt} className='mt-4 ml-[52px]' /> : null}
           </div>
         </div>
-        <PromptRail items={items} scrollRef={scrollRef} onJump={handleJump} />
+        <PromptRail chatId={threadId} items={shownItems} scrollRef={scrollRef} onJump={handleJump} />
+        <ThreadFind
+          chatId={threadId}
+          threadId={threadId}
+          items={shownItems}
+          subThreads={subThreads}
+          scrollRef={scrollRef}
+          hasRail
+          onJump={handleJump}
+        />
       </div>
       <div className='shrink-0 border-t border-line'>
         <div className={cn(LEDGER_COLUMN, 'flex flex-col pt-2 empty:hidden')}>
           {isRemote ? null : <LimitNotice threadId={threadId} />}
           {isRemote ? null : <SwitchBackChip threadId={threadId} />}
           <ParkedNotice threadId={threadId} />
+          {isRemote ? null : <AutoCloseNotice threadId={threadId} />}
+          {isRemote ? null : <SubThreadDock threadId={threadId} />}
+          {isRemote ? null : <HeldReports threadId={threadId} />}
           <PromptQueue
             queue={queue}
             isRunning={isRunning}
@@ -235,8 +293,12 @@ export const ThreadChat = ({
           history={promptHistory(items)}
           threadProvider={agent}
           environmentId={environmentId}
-          hasSideQuestion={!isCard}
-          placeholder={placeholder}
+          hasSideQuestion={!isCard && askedId === undefined}
+          isReadOnly={askedId !== undefined}
+          placeholder={
+            placeholder ??
+            (askedName === undefined ? undefined : t`Ask more about ${askedName}. The agent here can only read.`)
+          }
           runsOn={environmentId === undefined && projectId !== null && !hasWorktree ? runsOn : undefined}
           onRunsOnChange={(next) => changeRunsOn(threadId, next)}
           onChoiceChange={(choice) => void changeChoice(threadId, choice)}

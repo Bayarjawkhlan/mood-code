@@ -1,12 +1,13 @@
 import { msg } from '@lingui/core/macro'
-import type { ScheduleTemplate } from './types'
 
 export const REPEAT_KINDS = [
   { id: 'manual', label: msg`Manual` },
+  { id: 'minutes', label: msg`Every few minutes` },
   { id: 'hourly', label: msg`Hourly` },
   { id: 'daily', label: msg`Daily` },
   { id: 'weekdays', label: msg`Weekdays` },
   { id: 'weekly', label: msg`Weekly` },
+  { id: 'monthly', label: msg`Monthly` },
   { id: 'custom', label: msg`Custom` }
 ] as const
 
@@ -17,17 +18,156 @@ export const DEFAULT_TIME = { hour: 8, minute: 0 }
 
 export const DEFAULT_CRON = '0 9 * * 1-5'
 
+export const DEFAULT_EVERY_MINUTES = 15
+
+export const MIN_EVERY_MINUTES = 5
+
+export const MAX_EVERY_MINUTES = 1440
+
+export const TRIGGER_KINDS = [
+  { id: 'schedule', label: msg`On a schedule` },
+  { id: 'once', label: msg`Once` },
+  { id: 'github', label: msg`GitHub` },
+  { id: 'webCall', label: msg`Web call` },
+  { id: 'after', label: msg`After another automation` }
+] as const
+
+export const MAX_TRIGGERS = 10
+
+export const MAX_REPOS = 20
+
+export const MAX_FILTERS = 10
+
+export const AUTOMATION_EVENTS = [
+  { id: 'ciFailed', label: msg`CI failed` },
+  { id: 'ciPassed', label: msg`CI passed` },
+  { id: 'pullRequestOpened', label: msg`Pull request opened` },
+  { id: 'pullRequestReady', label: msg`Pull request ready for review` },
+  { id: 'pullRequestMerged', label: msg`Pull request merged` },
+  { id: 'pullRequestClosed', label: msg`Pull request closed without merging` },
+  { id: 'reviewRequested', label: msg`Review requested from you` },
+  { id: 'issueOpened', label: msg`Issue opened` },
+  { id: 'issueLabeled', label: msg`Issue labeled` },
+  { id: 'releasePublished', label: msg`Release published` }
+] as const
+
+export const FILTER_FIELDS = [
+  { id: 'author', label: msg`Author` },
+  { id: 'title', label: msg`Title` },
+  { id: 'baseBranch', label: msg`Base branch` },
+  { id: 'headBranch', label: msg`Head branch` },
+  { id: 'label', label: msg`Label` },
+  { id: 'draft', label: msg`Draft` }
+] as const
+
+export const FILTER_OPS = [
+  { id: 'is', label: msg`is` },
+  { id: 'isNot', label: msg`is not` },
+  { id: 'contains', label: msg`contains` },
+  { id: 'startsWith', label: msg`starts with` }
+] as const
+
+export const AFTER_OUTCOMES = [
+  { id: 'finished', label: msg`When it finishes` },
+  { id: 'succeeded', label: msg`Only if it succeeded` },
+  { id: 'failed', label: msg`Only if it failed` }
+] as const
+
+export const VARIABLES = [
+  { id: 'event.title', label: msg`Title of what started the run` },
+  { id: 'event.url', label: msg`Its link` },
+  { id: 'event.text', label: msg`Its text, or the text of a web call` },
+  { id: 'date', label: msg`Today’s date` },
+  { id: 'check.output', label: msg`What the check command printed` },
+  { id: 'last.result', label: msg`The last run’s result` }
+] as const
+
+export const CI_VARIABLE = { id: 'run.log', label: msg`The end of the failed log` } as const
+
+export const DEFAULT_CHECK_SECS = 60
+
+export const MAX_CHECK_SECS = 600
+
+export const CHECK_SECS: ReadonlyArray<number> = [10, 30, 60, 120, 300, 600]
+
+export const MISSED_HOURS: ReadonlyArray<number> = [1, 2, 4, 8, 12, 24]
+
+export const MISSED_HOURS_MAX = 168
+
+// Minutes.
+export const TIME_LIMITS: ReadonlyArray<number> = [5, 10, 15, 30, 60, 120, 240, 360]
+
+export const MIN_TIME_LIMIT = 5
+
+export const MAX_TIME_LIMIT = 360
+
+export const RETRY_DELAYS_MS: ReadonlyArray<number> = [60_000, 5 * 60_000, 15 * 60_000]
+
+export const MAX_RETRIES = 3
+
+// The limits over all automations together.
+export const RUNS_PER_HOUR = 60
+
+export const MAX_SCHEDULES = 100
+
+export const MAX_QUEUED_TIMES = 1
+
+export const MAX_QUEUED_EVENTS = 20
+
+// Sub-thread results and the queue start another turn right after one ends, so a run counts as over a little later.
+export const SETTLE_DELAY_MS = 1_500
+
+// How often waiting runs, retries and time limits are looked at.
+export const PULSE_MS = 5_000
+
+export const RESULT_MAX_CHARS = 600
+
+export const STATS_DAYS = 30
+
+export const SCHEDULE_SORTS = [
+  { id: 'next', label: msg`Next run` },
+  { id: 'name', label: msg`Name` },
+  { id: 'result', label: msg`Last result` }
+] as const
+
+export const OUTCOME_FILTERS = [
+  { id: 'all', label: msg`Every result` },
+  { id: 'going', label: msg`Running or waiting` },
+  { id: 'succeeded', label: msg`Succeeded` },
+  { id: 'failed', label: msg`Failed or timed out` },
+  { id: 'stopped', label: msg`Stopped` },
+  { id: 'skipped', label: msg`Skipped` }
+] as const
+
+export const HISTORY_DAYS: ReadonlyArray<number> = [1, 7, 30]
+
+// Rows drawn at once on the History page; more come on request.
+export const HISTORY_PAGE = 200
+
+export const EXPORT_VERSION = 1
+
+export const TEMPLATE_GROUPS = [
+  { id: 'health', label: msg`Code health` },
+  { id: 'pulls', label: msg`Pull requests and CI` },
+  { id: 'releases', label: msg`Releases` },
+  { id: 'planning', label: msg`Planning` },
+  { id: 'personal', label: msg`Personal` }
+] as const
+
+// The night hours in which a sleeping Mac is likely; used only for the hint about Keep awake.
+export const NIGHT = { from: 22, to: 7 }
+
 export const PREVIEW_COUNT = 3
 
 export const PREVIEW_REFRESH_MS = 60_000
 
 export const TRANSCRIPT_LIMIT = 40_000
 
-export const HISTORY_LIMIT = 200
+export const HISTORY_LIMIT = 500
 
 export const SYNC_DELAY_MS = 50
 
-// An unanswered approval in a run is denied after this long, so the run ends and later firings are not skipped.
+// With "refuse", an unanswered approval in a run is denied after this long, so the run ends.
 export const APPROVAL_TIMEOUT_MS = 10 * 60_000
 
 export const DRAFT_FILE = 'INSTRUCTIONS.draft.md'
@@ -37,161 +177,11 @@ export const SCHEDULE_TABS = [
   { id: 'history', label: msg`History` }
 ] as const
 
-export const MIN_SCHEDULE_CARD_WIDTH = 320
+export const MIN_SCHEDULE_CARD_WIDTH = 460
 
 export const MIN_RUN_CARD_WIDTH = 400
 
 export const DEFAULT_RUN_CARD_WIDTH = 520
-
-export const SCHEDULE_TEMPLATES: ReadonlyArray<ScheduleTemplate> = [
-  {
-    id: 'weekday-repo-audit',
-    category: msg`Repo health`,
-    name: msg`Weekday repo audit`,
-    description: msg`Check dependencies, failing tests and risky open changes.`,
-    repeat: { type: 'weekdays', hour: 9, minute: 0 },
-    instructions: msg`# Weekday repo audit
-
-Audit the health of the repository in this folder and write a short report.
-
-## Steps
-
-1. Run the project's install and test commands (look in the README, \`package.json\`, \`Cargo.toml\` or the Makefile). List every failing test with its error.
-2. List dependencies that are outdated, deprecated or have known security advisories, using the package manager's own audit or outdated command.
-3. Look at uncommitted changes and branches with recent commits that are not merged. Flag changes that look risky: large deletions, edited migrations, changed secrets or config, code without tests.
-
-## Report
-
-- **Tests**: passing or failing, with the failures.
-- **Dependencies**: what needs attention, most urgent first.
-- **Risky changes**: each with the file and why.
-- End with the three things to do first.
-
-Report what you find; do not change, commit or delete anything unless the instructions above say otherwise.`
-  },
-  {
-    id: 'release-readiness',
-    category: msg`Release prep`,
-    name: msg`Release readiness`,
-    description: msg`A release risk summary from the current state.`,
-    repeat: { type: 'weekly', weekday: 5, hour: 10, minute: 0 },
-    instructions: msg`# Release readiness
-
-Decide how ready the repository in this folder is for a release and summarise the risks.
-
-## Steps
-
-1. Read the commits since the last release tag (\`git describe --tags --abbrev=0\`), or the last two weeks when there is no tag.
-2. Run the build and the test suite and note anything that fails.
-3. Check for open TODOs, debug code, disabled tests and version numbers that were not bumped in the changed files.
-4. Check that the changelog or release notes cover the user-visible changes.
-
-## Report
-
-- A one-line verdict: ready, ready with risks, or not ready.
-- The changes in this release, grouped by area.
-- Each risk with its file, how bad it is and what would fix it.
-
-Report what you find; do not change, commit or delete anything unless the instructions above say otherwise.`
-  },
-  {
-    id: 'daily-change-review',
-    category: msg`Recurring review`,
-    name: msg`Daily change review`,
-    description: msg`Scan the day's commits for correctness, UX and test gaps.`,
-    repeat: { type: 'daily', hour: 18, minute: 0 },
-    instructions: msg`# Daily change review
-
-Review today's commits in the repository in this folder like a careful senior reviewer.
-
-## Steps
-
-1. List today's commits on every local branch (\`git log --since=midnight --all\`).
-2. For each commit, read the diff and look for:
-   - correctness bugs: wrong conditions, missed edge cases, error handling, races;
-   - user experience problems: confusing text, missing loading or empty states, broken keyboard use;
-   - test gaps: changed behaviour with no test that covers it.
-
-## Report
-
-- One section per commit with its hash and title, then the findings, most serious first, each with the file and line.
-- Leave out commits with nothing to report, and say so at the end.
-
-Report what you find; do not change, commit or delete anything unless the instructions above say otherwise.`
-  },
-  {
-    id: 'dependency-updates',
-    category: msg`Maintenance`,
-    name: msg`Dependency updates`,
-    description: msg`List outdated packages and safe upgrades.`,
-    repeat: { type: 'weekly', weekday: 1, hour: 9, minute: 0 },
-    instructions: msg`# Dependency updates
-
-Find the outdated dependencies of the project in this folder and say which upgrades are safe.
-
-## Steps
-
-1. Run the package manager's outdated command for every package file in the repository.
-2. For each outdated package, read its changelog or release notes between the current and the latest version.
-3. Sort the upgrades into safe (patch and minor releases without breaking changes) and needs work (major releases or breaking changes), and say what would break.
-
-## Report
-
-- A table of package, current version, latest version and safe or needs work.
-- For each upgrade that needs work, the breaking changes that affect this project.
-- The exact commands to apply the safe upgrades.
-
-Report what you find; do not change, commit or delete anything unless the instructions above say otherwise.`
-  },
-  {
-    id: 'stale-branch-cleanup',
-    category: msg`Maintenance`,
-    name: msg`Stale branch cleanup`,
-    description: msg`List merged or abandoned branches to delete.`,
-    repeat: { type: 'weekly', weekday: 1, hour: 9, minute: 30 },
-    instructions: msg`# Stale branch cleanup
-
-List the branches of the repository in this folder that can be deleted.
-
-## Steps
-
-1. Run \`git fetch --prune\` and list local and remote branches with the date of their last commit.
-2. Mark branches already merged into the default branch.
-3. Mark branches with no commits in the last 60 days that are not merged, with their last commit's author and title.
-
-## Report
-
-- **Merged**: branches that are safe to delete.
-- **Abandoned**: unmerged branches with no recent work, with what each holds, so the owner can decide.
-- The commands that would delete the merged ones, for the owner to run.
-
-Report what you find; do not change, commit or delete anything unless the instructions above say otherwise.`
-  },
-  {
-    id: 'flaky-test-hunt',
-    category: msg`Tests`,
-    name: msg`Flaky test hunt`,
-    description: msg`Run the test suite and report tests that failed intermittently.`,
-    repeat: { type: 'daily', hour: 7, minute: 0 },
-    instructions: msg`# Flaky test hunt
-
-Find tests in the project in this folder that pass and fail without a code change.
-
-## Steps
-
-1. Find the test command (README, \`package.json\`, \`Cargo.toml\` or the Makefile).
-2. Run the whole suite three times in a row, and note every test that failed in at least one run but not in all.
-3. For each flaky test, read it and guess the cause: timing, shared state, test order, network or the clock.
-
-## Report
-
-- Each flaky test with its file, how many of the three runs it failed and the likely cause.
-- Tests that failed in every run, listed separately as real failures.
-- Say so plainly when nothing was flaky.
-
-Report what you find; do not change, commit or delete anything unless the instructions above say otherwise.`
-  }
-]
 
 export const RECENT_RUNS = 5
 

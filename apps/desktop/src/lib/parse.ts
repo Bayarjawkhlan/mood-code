@@ -23,7 +23,14 @@ const parseToolEdit = (raw: unknown): ToolEdit | null => {
 export const parseTurn = (raw: unknown): TurnRecord | null => {
   if (!isRecord(raw) || typeof raw.durationMs !== 'number') return null
   const status = oneOf(raw.status, ['done', 'failed', 'stopped'], null)
-  return status ? { durationMs: raw.durationMs, status, costUsd: numberOr(raw.costUsd, null) } : null
+  if (!status) return null
+  const tokens = numberOr(raw.tokens, null)
+  return {
+    durationMs: raw.durationMs,
+    status,
+    costUsd: numberOr(raw.costUsd, null),
+    ...(tokens !== null && { tokens })
+  }
 }
 
 const lineCount = (raw: unknown) => (typeof raw === 'number' && Number.isInteger(raw) && raw >= 0 ? raw : null)

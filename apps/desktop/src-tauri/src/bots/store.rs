@@ -3,8 +3,10 @@ use std::path::{Path, PathBuf};
 use serde::{Deserialize, Serialize};
 
 use super::access::{self, AccessDraft, Asker, GithubChannel};
-use super::soul::{self, Template};
-use super::triggers::{self, TRIGGERS_MAX, Trigger, TriggerDraft};
+use super::contents::{self, BotContents, NamedText};
+use super::face::{self, Face};
+use super::starter::StarterTrigger;
+use super::triggers::{self, Proposal, TRIGGERS_MAX, Trigger, TriggerDraft};
 use crate::agents::Access;
 use crate::error::{AppError, AppResult};
 use crate::memory::slugify;
@@ -13,13 +15,15 @@ use crate::workspace::fs::write_atomic;
 pub const SOUL: &str = "SOUL.md";
 pub const MEMORY: &str = "MEMORY.md";
 pub const BOTS_FOLDER: &str = "bots";
+pub const SKILLS_DIR: &str = "skills";
 const MEMORY_DIR: &str = "memory";
 const BACKUP_DIR: &str = ".backups";
 const BACKUPS_KEPT: usize = 10;
 const MANIFEST_VERSION: u32 = 1;
-const NAME_MAX_CHARS: usize = 40;
+pub const NAME_MAX_CHARS: usize = 40;
 const HANDLE_MAX: usize = 32;
 const FILE_CAP: usize = 256 * 1024;
+const FOCUS_MAX_CHARS: usize = 1_000;
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -27,6 +31,40 @@ pub struct BotProject {
     pub id: String,
     pub name: String,
     pub path: String,
+}
+
+// A read-only turn the bot takes now and then to suggest work. `to_hour` is the first hour it no longer looks.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct LookAround {
+    pub enabled: bool,
+    pub focus: String,
+    pub every_hours: u8,
+    pub weekdays_only: bool,
+    pub from_hour: u8,
+    pub to_hour: u8,
+}
+
+impl Default for LookAround {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            focus: String::new(),
+            every_hours: 4,
+            weekdays_only: true,
+            from_hour: 8,
+            to_hour: 20,
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[serde(rename_all = "camelCase")]
+pub enum Notify {
+    #[default]
+    All,
+    NeedsYou,
+    None,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -49,18 +87,45 @@ pub struct Bot {
     pub askers: Vec<Asker>,
     #[serde(default)]
     pub github: GithubChannel,
+    #[serde(default)]
+    pub open_reads: bool,
+    // None on a bot from before faces: the web view picks one from its name.
+    #[serde(default)]
+    pub face: Option<Face>,
+    #[serde(default)]
+    pub look_around: LookAround,
+    #[serde(default)]
+    pub notify: Notify,
+    #[serde(default)]
+    pub starter_triggers: Vec<StarterTrigger>,
+}
+
+impl Bot {
+    // What the owner always allowed was said about this agent, in these folders, with this access.
+    pub fn works_like(&self, before: &Bot) -> bool {
+        self.instance_id == before.instance_id
+            && self.home_folder == before.home_folder
+            && self.projects == before.projects
+            && self.access_owner == before.access_owner
+    }
 }
 
 #[derive(Deserialize, Clone, Debug, PartialEq)]
 #[serde(rename_all = "camelCase")]
 pub struct BotSettings {
     pub name: String,
+    // The name in Latin letters, which only the web view can make from another script.
+    #[serde(default)]
+    pub handle: Option<String>,
     pub instance_id: String,
     pub model: Option<String>,
     pub home_folder: String,
     pub projects: Vec<BotProject>,
     pub access_owner: Access,
     pub access_others_max: Access,
+    pub face: Face,
+    pub look_around: LookAround,
+    pub notify: Notify,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -76,6 +141,14 @@ pub struct BotFile {
 struct Manifest {
     version: u32,
     bots: Vec<Bot>,
+}
+
+pub struct NewTrigger {
+    pub id: String,
+    pub draft: TriggerDraft,
+    // The starter it was made from, which is done with then. Two starters may share a name, so it is the whole one.
+    pub starter: Option<StarterTrigger>,
+    pub proposal: Option<Proposal>,
 }
 
 pub struct BotStore {
@@ -104,13 +177,20 @@ fn base_handle(name: &str) -> String {
     }
 }
 
-// Only these names are bot files, so a path from the web view can never leave the bot's folder.
-fn file_rel(name: &str) -> AppResult<PathBuf> {
-    if name == SOUL || name == MEMORY {
-        return Ok(PathBuf::from(name));
+fn wanted_handle(handle: Option<&str>, name: &str) -> AppResult<String> {
+    match handle {
+        None => Ok(base_handle(name)),
+        Some(handle) if !handle.is_empty() && slugify(handle, HANDLE_MAX) == handle => {
+            Ok(handle.into())
+        }
+        Some(_) => Err(AppError::msg(
+            "A handle has only the letters a to z, digits and single dashes",
+        )),
     }
-    let valid = name
-        .strip_prefix("memory/")
+}
+
+pub fn is_memory_name(name: &str) -> bool {
+    name.strip_prefix("memory/")
         .and_then(|rest| rest.strip_suffix(".md"))
         .is_some_and(|stem| {
             !stem.is_empty()
@@ -118,14 +198,67 @@ fn file_rel(name: &str) -> AppResult<PathBuf> {
                 && stem
                     .chars()
                     .all(|c| c.is_ascii_alphanumeric() || matches!(c, '-' | '_' | '.'))
-        });
-    if valid {
+        })
+}
+
+fn skill_of(name: &str) -> Option<&str> {
+    name.strip_prefix("skills/")
+        .and_then(|rest| rest.strip_suffix("/SKILL.md"))
+        .filter(|skill| contents::is_skill_name(skill))
+}
+
+// Only these names are bot files, so a path from the web view can never leave the bot's folder.
+fn file_rel(name: &str) -> AppResult<PathBuf> {
+    if name == SOUL || name == MEMORY || is_memory_name(name) || skill_of(name).is_some() {
         Ok(PathBuf::from(name))
     } else {
         Err(AppError::msg(format!(
             "{name} is not one of the bot's files"
         )))
     }
+}
+
+fn look_around(settings: LookAround) -> AppResult<LookAround> {
+    if !(1..=24).contains(&settings.every_hours)
+        || settings.to_hour > 24
+        || settings.from_hour >= settings.to_hour
+    {
+        return Err(AppError::msg("Look around needs a start before its end"));
+    }
+    if settings.focus.chars().count() > FOCUS_MAX_CHARS {
+        return Err(AppError::msg(format!(
+            "What to look for can have at most {FOCUS_MAX_CHARS} characters"
+        )));
+    }
+    Ok(settings)
+}
+
+fn memory_text(name: &str) -> String {
+    format!("# Memory\n\nWhat {name} has learned. {name} adds to this file; keep it short.\n")
+}
+
+fn write_contents(folder: &Path, name: &str, contents: &BotContents) -> AppResult<()> {
+    let write = |file: &str, text: &str| {
+        let path = folder.join(file_rel(file)?);
+        if let Some(parent) = path.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        write_atomic(&path, text.as_bytes())
+    };
+    std::fs::create_dir_all(folder.join(MEMORY_DIR))?;
+    if contents.soul.trim().is_empty() {
+        write(SOUL, &format!("# {name}\n\n"))?;
+    } else {
+        write(SOUL, &contents.soul)?;
+    }
+    write(MEMORY, &memory_text(name))?;
+    for note in &contents.memory {
+        write(&note.name, &note.text)?;
+    }
+    for skill in &contents.skills {
+        write(&contents::skill_file(&skill.name), &skill.text)?;
+    }
+    Ok(())
 }
 
 fn file_title(text: &str) -> Option<String> {
@@ -246,13 +379,20 @@ impl BotStore {
     pub fn create(
         &self,
         settings: BotSettings,
-        template: Template,
+        contents: BotContents,
         id: String,
         now: i64,
     ) -> AppResult<Bot> {
         let (name, home) = self.check(&settings)?;
+        let contents = contents::checked(contents)?;
+        let face = face::checked(settings.face)?;
+        let look_around = look_around(settings.look_around)?;
         let mut manifest = self.load()?;
-        let handle = self.free_handle(&manifest.bots, &base_handle(&name), None);
+        let handle = self.free_handle(
+            &manifest.bots,
+            &wanted_handle(settings.handle.as_deref(), &name)?,
+            None,
+        );
         let bot = Bot {
             id,
             handle,
@@ -268,28 +408,31 @@ impl BotStore {
             triggers: Vec::new(),
             askers: Vec::new(),
             github: GithubChannel::default(),
+            open_reads: false,
+            face: Some(face),
+            look_around,
+            notify: settings.notify,
+            starter_triggers: contents.triggers.clone(),
         };
         std::fs::create_dir_all(&home)?;
         let folder = self.folder(&bot);
-        std::fs::create_dir_all(folder.join(MEMORY_DIR))?;
-        let project_names: Vec<&str> = bot.projects.iter().map(|p| p.name.as_str()).collect();
-        write_atomic(
-            &folder.join(SOUL),
-            soul::soul_text(template, &bot.name, &project_names).as_bytes(),
-        )?;
-        write_atomic(
-            &folder.join(MEMORY),
-            soul::memory_text(&bot.name).as_bytes(),
-        )?;
         manifest.version = MANIFEST_VERSION;
         manifest.bots.push(bot.clone());
-        self.save(&manifest)?;
+        let written =
+            write_contents(&folder, &bot.name, &contents).and_then(|()| self.save(&manifest));
+        if let Err(error) = written {
+            // The handle was free, so this folder is only what was just written.
+            let _ = std::fs::remove_dir_all(&folder);
+            return Err(error);
+        }
         Ok(bot)
     }
 
     // A new name brings a new handle, and the bot's folder moves with it.
     pub fn update(&self, id: &str, settings: BotSettings) -> AppResult<Bot> {
         let (name, home) = self.check(&settings)?;
+        let face = face::checked(settings.face)?;
+        let look_around = look_around(settings.look_around)?;
         let mut manifest = self.load()?;
         let at = manifest
             .bots
@@ -300,11 +443,17 @@ impl BotStore {
         let handle = if one_line_name(&before.name)? == name {
             before.handle.clone()
         } else {
-            self.free_handle(&manifest.bots, &base_handle(&name), Some(id))
+            self.free_handle(
+                &manifest.bots,
+                &wanted_handle(settings.handle.as_deref(), &name)?,
+                Some(id),
+            )
         };
         let bot = Bot {
             handle,
             name,
+            // The owner said it about the agent the bot had.
+            open_reads: before.open_reads && settings.instance_id == before.instance_id,
             instance_id: settings.instance_id,
             model: settings.model,
             home_folder: home.to_string_lossy().into_owned(),
@@ -319,6 +468,9 @@ impl BotStore {
                     ..asker.clone()
                 })
                 .collect(),
+            face: Some(face),
+            look_around,
+            notify: settings.notify,
             ..before.clone()
         };
         std::fs::create_dir_all(&home)?;
@@ -345,11 +497,16 @@ impl BotStore {
         Ok(result)
     }
 
-    // Times that passed while the bot was paused never fire, so resuming restarts every trigger's count.
+    // Times that passed while the bot was paused never fire, so resuming restarts a schedule's count. GitHub catches up
+    // from its cursors instead.
     pub fn set_paused(&self, id: &str, paused: bool, now: i64) -> AppResult<Bot> {
         self.change_bot(id, |bot| {
             if bot.paused && !paused {
-                for trigger in &mut bot.triggers {
+                for trigger in bot
+                    .triggers
+                    .iter_mut()
+                    .filter(|trigger| trigger.is_schedule())
+                {
                     trigger.anchor_at = trigger.anchor_at.max(now);
                 }
             }
@@ -363,38 +520,59 @@ impl BotStore {
             let draft = access::checked(draft, bot.access_others_max)?;
             bot.askers = draft.askers;
             bot.github = draft.github;
+            bot.open_reads = draft.open_reads;
             Ok(bot.clone())
         })
     }
 
-    // `trigger_id` None creates one with `new_id`.
-    pub fn save_trigger(
+    pub fn create_trigger(&self, bot_id: &str, new: NewTrigger, now: i64) -> AppResult<Trigger> {
+        self.change_bot(bot_id, |bot| {
+            let draft = triggers::checked(new.draft, &bot.projects)?;
+            if bot.triggers.len() >= TRIGGERS_MAX {
+                return Err(AppError::msg(format!(
+                    "A bot can have at most {TRIGGERS_MAX} triggers"
+                )));
+            }
+            if let Some(starter) = &new.starter
+                && let Some(at) = bot.starter_triggers.iter().position(|open| open == starter)
+            {
+                bot.starter_triggers.remove(at);
+            }
+            let trigger = triggers::created(draft, new.proposal, new.id, now);
+            bot.triggers.push(trigger.clone());
+            Ok(trigger)
+        })
+    }
+
+    pub fn update_trigger(
         &self,
         bot_id: &str,
-        trigger_id: Option<&str>,
+        trigger_id: &str,
         draft: TriggerDraft,
-        new_id: String,
         now: i64,
     ) -> AppResult<Trigger> {
         self.change_bot(bot_id, |bot| {
             let draft = triggers::checked(draft, &bot.projects)?;
-            match trigger_id {
-                None => {
-                    if bot.triggers.len() >= TRIGGERS_MAX {
-                        return Err(AppError::msg(format!(
-                            "A bot can have at most {TRIGGERS_MAX} triggers"
-                        )));
-                    }
-                    let trigger = triggers::created(draft, new_id, now);
-                    bot.triggers.push(trigger.clone());
-                    Ok(trigger)
-                }
-                Some(trigger_id) => {
-                    let slot = trigger_slot(bot, trigger_id)?;
-                    *slot = triggers::updated(slot, draft, now);
-                    Ok(slot.clone())
-                }
+            let slot = trigger_slot(bot, trigger_id)?;
+            *slot = triggers::updated(slot, draft, now);
+            Ok(slot.clone())
+        })
+    }
+
+    pub fn approve_trigger(&self, bot_id: &str, trigger_id: &str, now: i64) -> AppResult<Trigger> {
+        self.change_bot(bot_id, |bot| {
+            let slot = trigger_slot(bot, trigger_id)?;
+            *slot = triggers::approved(slot, now);
+            Ok(slot.clone())
+        })
+    }
+
+    pub fn drop_starter(&self, bot_id: &str, starter: &StarterTrigger) -> AppResult<Bot> {
+        self.change_bot(bot_id, |bot| {
+            if let Some(at) = bot.starter_triggers.iter().position(|open| open == starter) {
+                bot.starter_triggers.remove(at);
             }
+            Ok(bot.clone())
         })
     }
 
@@ -440,8 +618,47 @@ impl BotStore {
         Ok(bot)
     }
 
-    pub fn files(&self, id: &str) -> AppResult<Vec<BotFile>> {
+    // Puts a lost folder back: `from` is where the owner found it, and without it a new one starts empty.
+    pub fn restore_folder(&self, id: &str, from: Option<&Path>) -> AppResult<Bot> {
+        let bots = self.list()?;
+        let bot = self.get(id)?;
+        let folder = self.folder(&bot);
+        if folder.exists() {
+            return Err(AppError::msg("Its folder is there again"));
+        }
+        let Some(from) = from else {
+            write_contents(&folder, &bot.name, &BotContents::default())?;
+            return Ok(bot);
+        };
+        if !from.join(SOUL).is_file() {
+            return Err(AppError::msg(format!(
+                "That folder has no {SOUL}, so it is not a bot's"
+            )));
+        }
+        let found = from.canonicalize()?;
+        if let Some(other) = bots.iter().find(|other| {
+            self.folder(other)
+                .canonicalize()
+                .is_ok_and(|path| path == found)
+        }) {
+            return Err(AppError::msg(format!(
+                "That folder belongs to {}",
+                other.name
+            )));
+        }
+        if let Some(parent) = folder.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::rename(&found, &folder)?;
+        Ok(bot)
+    }
+
+    // None when the bot's folder is gone.
+    pub fn files(&self, id: &str) -> AppResult<Option<Vec<BotFile>>> {
         let folder = self.folder(&self.get(id)?);
+        if !folder.is_dir() {
+            return Ok(None);
+        }
         let mut names = vec![SOUL.to_string(), MEMORY.to_string()];
         let mut notes: Vec<String> = std::fs::read_dir(folder.join(MEMORY_DIR))
             .map(|entries| {
@@ -455,19 +672,29 @@ impl BotStore {
             .unwrap_or_default();
         notes.sort();
         names.extend(notes);
-        Ok(names
+        names.extend(
+            skill_names(&folder)
+                .iter()
+                .map(|skill| contents::skill_file(skill)),
+        );
+        let files = names
             .into_iter()
             .map(|name| {
                 let path = folder.join(&name);
                 let text = read_capped(&path).ok().flatten().unwrap_or_default();
                 BotFile {
                     lines: text.lines().count(),
-                    title: file_title(&text),
+                    title: if skill_of(&name).is_some() {
+                        contents::skill_description(&text).ok()
+                    } else {
+                        file_title(&text)
+                    },
                     path: path.to_string_lossy().into_owned(),
                     name,
                 }
             })
-            .collect())
+            .collect();
+        Ok(Some(files))
     }
 
     pub fn read_file(&self, id: &str, name: &str) -> AppResult<String> {
@@ -491,6 +718,17 @@ impl BotStore {
         let folder = self.folder(&self.get(id)?);
         let path = folder.join(file_rel(name)?);
         let current = read_capped(&path)?;
+        if let Some(skill) = skill_of(name) {
+            if current.is_none() {
+                return Err(AppError::msg(format!(
+                    "{skill} is no longer one of its skills"
+                )));
+            }
+            contents::check_skill(&NamedText {
+                name: skill.into(),
+                text: text.into(),
+            })?;
+        }
         if let Some(base) = base
             && current.as_deref().unwrap_or_default() != base
         {
@@ -507,6 +745,96 @@ impl BotStore {
         }
         write_atomic(&path, text.as_bytes())
     }
+
+    pub fn add_skill(&self, id: &str, skill: &NamedText) -> AppResult<()> {
+        contents::check_skill(skill)?;
+        let name = &skill.name;
+        let folder = self.folder(&self.get(id)?);
+        let path = folder.join(file_rel(&contents::skill_file(name))?);
+        if skill_names(&folder).len() >= contents::SKILLS_MAX {
+            return Err(AppError::msg(format!(
+                "A bot can have at most {} skills",
+                contents::SKILLS_MAX
+            )));
+        }
+        std::fs::create_dir_all(folder.join(SKILLS_DIR))?;
+        std::fs::create_dir(folder.join(SKILLS_DIR).join(name)).map_err(|error| {
+            if error.kind() == std::io::ErrorKind::AlreadyExists {
+                AppError::msg(format!("It already has a skill named {name}"))
+            } else {
+                error.into()
+            }
+        })?;
+        write_atomic(&path, skill.text.as_bytes())
+    }
+
+    pub fn remove_skill(
+        &self,
+        id: &str,
+        name: &str,
+        discard: impl FnOnce(&Path) -> AppResult<()>,
+    ) -> AppResult<()> {
+        if !contents::is_skill_name(name) {
+            return Err(AppError::msg(format!("“{name}” is not a skill name")));
+        }
+        let folder = self.folder(&self.get(id)?).join(SKILLS_DIR).join(name);
+        if std::fs::symlink_metadata(&folder).is_err() {
+            return Ok(());
+        }
+        discard(&folder)
+    }
+
+    // Everything a share could hold; the owner picks from it, and only what they saw is written.
+    pub fn contents(&self, id: &str) -> AppResult<(Bot, BotContents)> {
+        let bot = self.get(id)?;
+        let mut contents = BotContents {
+            triggers: bot.starter_triggers.clone(),
+            ..BotContents::default()
+        };
+        let Some(files) = self.files(id)? else {
+            return Err(AppError::msg(format!(
+                "{}'s folder is gone, so there is nothing to export",
+                bot.name
+            )));
+        };
+        for file in files {
+            let text = self.read_file(id, &file.name)?;
+            if file.name == SOUL {
+                contents.soul = text;
+            } else if let Some(skill) = skill_of(&file.name) {
+                contents.skills.push(NamedText {
+                    name: skill.into(),
+                    text,
+                });
+            } else {
+                contents.memory.push(NamedText {
+                    name: file.name,
+                    text,
+                });
+            }
+        }
+        Ok((bot, contents))
+    }
+}
+
+// Links are left out, so a skill's text always comes from the bot's own folder.
+pub fn skill_names(folder: &Path) -> Vec<String> {
+    let mut names: Vec<String> = std::fs::read_dir(folder.join(SKILLS_DIR))
+        .map(|entries| {
+            entries
+                .flatten()
+                .filter(|entry| entry.file_type().is_ok_and(|kind| kind.is_dir()))
+                .map(|entry| entry.file_name().to_string_lossy().into_owned())
+                .filter(|name| {
+                    contents::is_skill_name(name)
+                        && std::fs::symlink_metadata(folder.join(contents::skill_file(name)))
+                            .is_ok_and(|meta| meta.is_file())
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    names.sort();
+    names
 }
 
 fn trigger_slot<'a>(bot: &'a mut Bot, trigger_id: &str) -> AppResult<&'a mut Trigger> {
@@ -548,8 +876,12 @@ pub fn purpose(soul_text: &str) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::automation::scheduler::Repeat;
-    use crate::bots::triggers::{TriggerWhen, WorkIn};
+    use crate::automation::github::events::GithubEvent;
+    use crate::automation::repeat::Repeat;
+    use crate::bots::contents::skill;
+    use crate::bots::face::{FaceCharacter, FaceColor};
+    use crate::bots::starter::{StarterEvent, StarterWhen};
+    use crate::bots::triggers::{Overlap, TriggerWhen, WorkIn};
 
     struct Fixture {
         _dir: tempfile::TempDir,
@@ -575,6 +907,7 @@ mod tests {
     fn settings(name: &str) -> BotSettings {
         BotSettings {
             name: name.into(),
+            handle: None,
             instance_id: "claude:default".into(),
             model: Some("opus".into()),
             home_folder: format!("~/.mood-code/bots/{}", base_handle(name)),
@@ -585,7 +918,45 @@ mod tests {
             }],
             access_owner: Access::Auto,
             access_others_max: Access::Supervised,
+            face: Face::Drawn {
+                character: FaceCharacter::Calm,
+                color: FaceColor::Green,
+            },
+            look_around: LookAround::default(),
+            notify: Notify::All,
         }
+    }
+
+    fn contents() -> BotContents {
+        BotContents {
+            soul: "# Moss\n\nReviews pull requests on cors.\n".into(),
+            skills: vec![skill("ci-triage")],
+            triggers: vec![],
+            memory: vec![],
+        }
+    }
+
+    fn blank() -> BotContents {
+        BotContents::default()
+    }
+
+    #[test]
+    fn what_was_always_allowed_ends_when_the_bot_works_differently() {
+        let store = fixture().store;
+        let bot = store
+            .create(settings("Moss"), BotContents::default(), "b1".into(), 1)
+            .unwrap();
+        let after = |change: fn(&mut BotSettings)| {
+            let mut next = settings("Moss");
+            change(&mut next);
+            store.update("b1", next).unwrap()
+        };
+        assert!(after(|next| next.name = "Fern".into()).works_like(&bot));
+        assert!(after(|next| next.notify = Notify::None).works_like(&bot));
+        assert!(!after(|next| next.access_owner = Access::Supervised).works_like(&bot));
+        assert!(!after(|next| next.instance_id = "codex:default".into()).works_like(&bot));
+        assert!(!after(|next| next.projects.clear()).works_like(&bot));
+        assert!(!after(|next| next.home_folder = "~/elsewhere".into()).works_like(&bot));
     }
 
     #[test]
@@ -593,7 +964,7 @@ mod tests {
         let f = fixture();
         let bot = f
             .store
-            .create(settings("  Moss "), Template::Maintainer, "b1".into(), 7)
+            .create(settings("  Moss "), contents(), "b1".into(), 7)
             .unwrap();
         assert_eq!(bot.name, "Moss");
         assert_eq!(bot.handle, "moss");
@@ -612,7 +983,7 @@ mod tests {
         assert_eq!(f.store.get("b1").unwrap(), bot);
         let second = f
             .store
-            .create(settings("moss"), Template::Blank, "b2".into(), 8)
+            .create(settings("moss"), blank(), "b2".into(), 8)
             .unwrap();
         assert_eq!(second.handle, "moss-2");
         assert_eq!(
@@ -628,26 +999,14 @@ mod tests {
             name: "   ".into(),
             ..settings("x")
         };
-        assert!(
-            f.store
-                .create(empty, Template::Blank, "b".into(), 0)
-                .is_err()
-        );
+        assert!(f.store.create(empty, contents(), "b".into(), 0).is_err());
         let relative = BotSettings {
             home_folder: "bots/x".into(),
             ..settings("x")
         };
-        assert!(
-            f.store
-                .create(relative, Template::Blank, "b".into(), 0)
-                .is_err()
-        );
+        assert!(f.store.create(relative, contents(), "b".into(), 0).is_err());
         let long = settings(&"a".repeat(NAME_MAX_CHARS + 1));
-        assert!(
-            f.store
-                .create(long, Template::Blank, "b".into(), 0)
-                .is_err()
-        );
+        assert!(f.store.create(long, contents(), "b".into(), 0).is_err());
         assert!(f.store.list().unwrap().is_empty());
     }
 
@@ -655,7 +1014,7 @@ mod tests {
     fn rename_moves_the_folder_and_keeps_the_files() {
         let f = fixture();
         f.store
-            .create(settings("Moss"), Template::Reviewer, "b1".into(), 1)
+            .create(settings("Moss"), contents(), "b1".into(), 1)
             .unwrap();
         f.store
             .write_file("b1", MEMORY, "# Memory\n\n- likes tests\n", None, 2)
@@ -684,10 +1043,73 @@ mod tests {
     }
 
     #[test]
+    fn a_handle_can_differ_from_the_name() {
+        let f = fixture();
+        let named = |name: &str, handle: &str| BotSettings {
+            handle: Some(handle.into()),
+            ..settings(name)
+        };
+        let create = |id: &str, settings| f.store.create(settings, blank(), id.into(), 1);
+        let bot = create("b1", named("Туслах", "tuslakh")).unwrap();
+        assert_eq!(
+            (bot.name.as_str(), bot.handle.as_str()),
+            ("Туслах", "tuslakh")
+        );
+        assert_eq!(
+            create("b2", named("Туслах", "tuslakh")).unwrap().handle,
+            "tuslakh-2"
+        );
+        for bad in ["", "../x", "Moss", "a--b", "-a", "бот"] {
+            assert!(create("b3", named("Moss", bad)).is_err(), "{bad}");
+        }
+        let kept = f.store.update("b1", named("Туслах", "other")).unwrap();
+        assert_eq!(kept.handle, "tuslakh");
+        let renamed = f.store.update("b1", named("Нохой", "nokhoi")).unwrap();
+        assert_eq!(renamed.handle, "nokhoi");
+    }
+
+    #[test]
+    fn a_lost_folder_is_said_and_can_come_back() {
+        let f = fixture();
+        f.store
+            .create(settings("Moss"), contents(), "b1".into(), 1)
+            .unwrap();
+        f.store
+            .create(settings("Fern"), blank(), "b2".into(), 1)
+            .unwrap();
+        let folder = f.root.join("vault/bots/moss");
+        let elsewhere = f.root.join("elsewhere");
+        assert!(f.store.restore_folder("b1", None).is_err());
+        std::fs::rename(&folder, &elsewhere).unwrap();
+
+        assert!(f.store.files("b1").unwrap().is_none());
+        assert!(f.store.contents("b1").is_err());
+        assert!(!folder.exists());
+
+        std::fs::create_dir(f.root.join("photos")).unwrap();
+        for wrong in ["photos", "nowhere", "vault/bots/fern"] {
+            let from = f.root.join(wrong);
+            assert!(
+                f.store.restore_folder("b1", Some(&from)).is_err(),
+                "{wrong}"
+            );
+        }
+        assert!(f.root.join("vault/bots/fern/SOUL.md").is_file());
+
+        f.store.restore_folder("b1", Some(&elsewhere)).unwrap();
+        assert_eq!(f.store.read_file("b1", SOUL).unwrap(), contents().soul);
+        assert!(!elsewhere.exists());
+
+        std::fs::remove_dir_all(&folder).unwrap();
+        f.store.restore_folder("b1", None).unwrap();
+        assert_eq!(f.store.read_file("b1", SOUL).unwrap(), "# Moss\n\n");
+    }
+
+    #[test]
     fn delete_discards_the_folder_then_the_entry() {
         let f = fixture();
         f.store
-            .create(settings("Moss"), Template::Blank, "b1".into(), 1)
+            .create(settings("Moss"), contents(), "b1".into(), 1)
             .unwrap();
         let failed = f
             .store
@@ -708,7 +1130,7 @@ mod tests {
     fn soul_and_memory_round_trip_with_backups() {
         let f = fixture();
         f.store
-            .create(settings("Moss"), Template::Blank, "b1".into(), 1)
+            .create(settings("Moss"), contents(), "b1".into(), 1)
             .unwrap();
         let first = f.store.read_file("b1", SOUL).unwrap();
         f.store
@@ -726,9 +1148,13 @@ mod tests {
         f.store
             .write_file("b1", "memory/cors.md", "# Notes on cors\n", None, 101)
             .unwrap();
-        let files = f.store.files("b1").unwrap();
+        let files = f.store.files("b1").unwrap().unwrap();
         let names: Vec<&str> = files.iter().map(|file| file.name.as_str()).collect();
-        assert_eq!(names, vec![SOUL, MEMORY, "memory/cors.md"]);
+        assert_eq!(
+            names,
+            vec![SOUL, MEMORY, "memory/cors.md", "skills/ci-triage/SKILL.md"]
+        );
+        assert_eq!(files[3].title.as_deref(), Some("How to ci-triage."));
         assert_eq!(files[2].title.as_deref(), Some("Notes on cors"));
         assert_eq!(files[0].lines, 3);
     }
@@ -737,7 +1163,7 @@ mod tests {
     fn a_file_changed_on_disk_is_not_overwritten() {
         let f = fixture();
         f.store
-            .create(settings("Moss"), Template::Blank, "b1".into(), 1)
+            .create(settings("Moss"), contents(), "b1".into(), 1)
             .unwrap();
         let loaded = f.store.read_file("b1", MEMORY).unwrap();
         f.store
@@ -758,7 +1184,7 @@ mod tests {
     fn backups_keep_only_the_newest() {
         let f = fixture();
         f.store
-            .create(settings("Moss"), Template::Blank, "b1".into(), 1)
+            .create(settings("Moss"), contents(), "b1".into(), 1)
             .unwrap();
         for at in 0..(BACKUPS_KEPT as i64 + 5) {
             f.store
@@ -775,6 +1201,7 @@ mod tests {
     fn only_bot_files_can_be_named() {
         assert!(file_rel("SOUL.md").is_ok());
         assert!(file_rel("memory/ci-notes.md").is_ok());
+        assert!(file_rel("skills/ci-triage/SKILL.md").is_ok());
         for bad in [
             "../SOUL.md",
             "memory/../../x.md",
@@ -783,6 +1210,10 @@ mod tests {
             "notes.md",
             "memory/x.txt",
             "/etc/passwd",
+            "skills/../SOUL.md/SKILL.md",
+            "skills/a/b/SKILL.md",
+            "skills/a/other.md",
+            "skills//SKILL.md",
         ] {
             assert!(file_rel(bad).is_err(), "{bad}");
         }
@@ -795,7 +1226,7 @@ mod tests {
         std::fs::write(f.root.join("data/bots.json"), "{not json").unwrap();
         assert!(
             f.store
-                .create(settings("Moss"), Template::Blank, "b1".into(), 1)
+                .create(settings("Moss"), contents(), "b1".into(), 1)
                 .is_err()
         );
         assert_eq!(
@@ -814,6 +1245,17 @@ mod tests {
             work_in: WorkIn::Chat,
             access: Access::Supervised,
             enabled: true,
+            overlap: Overlap::Skip,
+            retries: 0,
+        }
+    }
+
+    fn new_trigger(name: &str, id: String) -> NewTrigger {
+        NewTrigger {
+            id,
+            draft: trigger_draft(name),
+            starter: None,
+            proposal: None,
         }
     }
 
@@ -832,6 +1274,127 @@ mod tests {
         assert!(bot.triggers.is_empty());
         assert!(bot.askers.is_empty());
         assert_eq!(bot.github, GithubChannel::default());
+        assert_eq!(bot.face, None);
+        assert_eq!(bot.look_around, LookAround::default());
+        assert_eq!(bot.notify, Notify::All);
+        assert!(bot.starter_triggers.is_empty());
+    }
+
+    #[test]
+    fn a_failed_create_leaves_no_folder_behind() {
+        let f = fixture();
+        std::fs::create_dir_all(f.root.join("data/bots.json.d")).unwrap();
+        let store = BotStore::new(
+            f.root.join("data"),
+            f.root.join("vault"),
+            f.root.join("home"),
+        );
+        assert!(
+            store
+                .create(settings("Moss"), contents(), "b1".into(), 1)
+                .is_err()
+        );
+        let bad_skill = BotContents {
+            skills: vec![skill("../escape")],
+            ..contents()
+        };
+        assert!(
+            f.store
+                .create(settings("Moss"), bad_skill, "b1".into(), 1)
+                .is_err()
+        );
+        assert!(!f.root.join("vault/bots/moss").exists());
+        assert!(f.store.list().unwrap().is_empty());
+    }
+
+    #[test]
+    fn a_bot_takes_at_most_30_skills() {
+        let f = fixture();
+        f.store
+            .create(settings("Moss"), blank(), "b1".into(), 0)
+            .unwrap();
+        for at in 0..contents::SKILLS_MAX {
+            f.store.add_skill("b1", &skill(&format!("s{at}"))).unwrap();
+        }
+        let error = f.store.add_skill("b1", &skill("one-more")).unwrap_err();
+        assert!(error.to_string().contains("at most 30 skills"));
+        assert!(f.store.contents("b1").unwrap().1.skills.len() == contents::SKILLS_MAX);
+    }
+
+    #[test]
+    fn skills_are_added_edited_and_removed() {
+        let f = fixture();
+        f.store
+            .create(settings("Moss"), contents(), "b1".into(), 1)
+            .unwrap();
+        f.store.add_skill("b1", &skill("review")).unwrap();
+        let taken = f.store.add_skill("b1", &skill("review")).unwrap_err();
+        assert!(taken.to_string().contains("already"));
+        assert!(f.store.add_skill("b1", &skill("../review")).is_err());
+        let file = "skills/review/SKILL.md";
+        let edited = "---\ndescription: Reviews.\n---\nNew\n";
+        f.store
+            .write_file("b1", file, edited, Some(&skill("review").text), 5)
+            .unwrap();
+        assert_eq!(f.store.read_file("b1", file).unwrap(), edited);
+        assert!(
+            f.store
+                .write_file("b1", file, "no front matter", None, 6)
+                .is_err()
+        );
+        assert!(
+            f.store
+                .write_file("b1", "skills/new/SKILL.md", edited, None, 6)
+                .is_err()
+        );
+        assert!(f.store.remove_skill("b1", "../memory", |_| Ok(())).is_err());
+        f.store
+            .remove_skill("b1", "review", |folder| {
+                Ok(std::fs::remove_dir_all(folder)?)
+            })
+            .unwrap();
+        assert_eq!(skill_names(&f.root.join("vault/bots/moss")), ["ci-triage"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_linked_skill_is_not_one_of_its_skills() {
+        let f = fixture();
+        f.store
+            .create(settings("Moss"), contents(), "b1".into(), 1)
+            .unwrap();
+        let skills = f.root.join("vault/bots/moss/skills");
+        std::os::unix::fs::symlink(f.root.join("home"), skills.join("linked")).unwrap();
+        std::fs::create_dir(skills.join("half")).unwrap();
+        std::os::unix::fs::symlink("/etc/hosts", skills.join("half/SKILL.md")).unwrap();
+        assert_eq!(skill_names(&f.root.join("vault/bots/moss")), ["ci-triage"]);
+    }
+
+    #[test]
+    fn a_share_starts_from_everything_the_bot_has() {
+        let f = fixture();
+        f.store
+            .create(settings("Moss"), contents(), "b1".into(), 1)
+            .unwrap();
+        let (bot, shared) = f.store.contents("b1").unwrap();
+        assert_eq!(bot.id, "b1");
+        assert_eq!(shared.soul, contents().soul);
+        assert_eq!(shared.skills, contents().skills);
+        assert_eq!(shared.memory[0].name, MEMORY);
+    }
+
+    #[test]
+    fn look_around_needs_hours_that_exist() {
+        let with = |edit: fn(&mut LookAround)| {
+            let mut settings = LookAround::default();
+            edit(&mut settings);
+            look_around(settings)
+        };
+        assert!(with(|_| ()).is_ok());
+        assert!(with(|look| look.from_hour = 20).is_err());
+        assert!(with(|look| look.to_hour = 25).is_err());
+        assert!(with(|look| look.every_hours = 0).is_err());
+        assert!(with(|look| look.focus = "x".repeat(FOCUS_MAX_CHARS + 1)).is_err());
     }
 
     #[test]
@@ -844,7 +1407,7 @@ mod tests {
                     access_others_max: Access::Auto,
                     ..settings("Moss")
                 },
-                Template::Blank,
+                contents(),
                 "b1".into(),
                 1,
             )
@@ -854,6 +1417,7 @@ mod tests {
             .save_access(
                 "b1",
                 AccessDraft {
+                    open_reads: true,
                     askers: vec![Asker {
                         login: "ana-k".into(),
                         channels: vec![Channel::Github],
@@ -863,6 +1427,7 @@ mod tests {
                     github: GithubChannel {
                         enabled: true,
                         repos: vec!["rs/cors".into()],
+                        ..GithubChannel::default()
                     },
                 },
             )
@@ -871,14 +1436,21 @@ mod tests {
         assert_eq!(f.store.get("b1").unwrap().github.repos, vec!["rs/cors"]);
         let lowered = f.store.update("b1", settings("Moss")).unwrap();
         assert_eq!(lowered.askers[0].max_access, Access::Supervised);
-        assert!(lowered.github.enabled);
+        assert!(lowered.github.enabled && lowered.open_reads);
+        let other_agent = BotSettings {
+            instance_id: "gemini:default".into(),
+            ..settings("Moss")
+        };
+        assert!(!f.store.update("b1", other_agent).unwrap().open_reads);
         let refused = f.store.save_access(
             "b1",
             AccessDraft {
+                open_reads: true,
                 askers: vec![],
                 github: GithubChannel {
                     enabled: true,
                     repos: vec!["not a repo".into()],
+                    ..GithubChannel::default()
                 },
             },
         );
@@ -890,27 +1462,21 @@ mod tests {
     fn triggers_are_saved_toggled_and_deleted_in_the_manifest() {
         let f = fixture();
         f.store
-            .create(settings("Moss"), Template::Blank, "b1".into(), 1)
+            .create(settings("Moss"), contents(), "b1".into(), 1)
             .unwrap();
         let made = f
             .store
-            .save_trigger("b1", None, trigger_draft("Triage"), "t1".into(), 10)
+            .create_trigger("b1", new_trigger("Triage", "t1".into()), 10)
             .unwrap();
         assert_eq!((made.id.as_str(), made.anchor_at), ("t1", 10));
         let renamed = f
             .store
-            .save_trigger(
-                "b1",
-                Some("t1"),
-                trigger_draft("Morning triage"),
-                "unused".into(),
-                20,
-            )
+            .update_trigger("b1", "t1", trigger_draft("Morning triage"), 20)
             .unwrap();
         assert_eq!((renamed.id.as_str(), renamed.anchor_at), ("t1", 10));
         assert!(
             f.store
-                .save_trigger("b1", Some("nope"), trigger_draft("x"), "x".into(), 20)
+                .update_trigger("b1", "nope", trigger_draft("x"), 20)
                 .is_err()
         );
         f.store.set_trigger_enabled("b1", "t1", false, 30).unwrap();
@@ -927,10 +1493,10 @@ mod tests {
     fn resuming_a_bot_restarts_its_triggers() {
         let f = fixture();
         f.store
-            .create(settings("Moss"), Template::Blank, "b1".into(), 1)
+            .create(settings("Moss"), contents(), "b1".into(), 1)
             .unwrap();
         f.store
-            .save_trigger("b1", None, trigger_draft("Triage"), "t1".into(), 10)
+            .create_trigger("b1", new_trigger("Triage", "t1".into()), 10)
             .unwrap();
         f.store.set_paused("b1", true, 20).unwrap();
         assert_eq!(f.store.get("b1").unwrap().triggers[0].anchor_at, 10);
@@ -941,19 +1507,73 @@ mod tests {
     }
 
     #[test]
+    fn resuming_a_bot_leaves_its_github_triggers_where_they_were() {
+        let f = fixture();
+        f.store
+            .create(settings("Moss"), contents(), "b1".into(), 1)
+            .unwrap();
+        let mut new = new_trigger("CI", "t1".into());
+        new.draft.when = TriggerWhen::Github {
+            event: GithubEvent::CiFailed,
+            repos: vec!["rs/cors".into()],
+            filters: vec![],
+        };
+        f.store.create_trigger("b1", new, 10).unwrap();
+        f.store.set_paused("b1", true, 20).unwrap();
+        f.store.set_paused("b1", false, 30).unwrap();
+        assert_eq!(f.store.get("b1").unwrap().triggers[0].anchor_at, 10);
+    }
+
+    #[test]
+    fn a_starter_is_done_with_once_its_own_trigger_is_made() {
+        let f = fixture();
+        let starter = |event| StarterTrigger {
+            name: "Watch".into(),
+            when: StarterWhen::Github { event },
+            prompt: "Look.".into(),
+        };
+        let (issues, pulls) = (
+            starter(StarterEvent::IssueOpened),
+            starter(StarterEvent::PullRequestOpened),
+        );
+        let contents = BotContents {
+            triggers: vec![issues.clone(), pulls.clone()],
+            ..contents()
+        };
+        f.store
+            .create(settings("Moss"), contents, "b1".into(), 1)
+            .unwrap();
+        f.store
+            .create_trigger("b1", new_trigger("Watch", "t1".into()), 10)
+            .unwrap();
+        assert_eq!(f.store.get("b1").unwrap().starter_triggers.len(), 2);
+        let made = NewTrigger {
+            starter: Some(pulls),
+            ..new_trigger("Pull requests", "t2".into())
+        };
+        f.store.create_trigger("b1", made, 20).unwrap();
+        assert_eq!(
+            f.store.get("b1").unwrap().starter_triggers,
+            vec![issues.clone()]
+        );
+        f.store.drop_starter("b1", &issues).unwrap();
+        assert!(f.store.get("b1").unwrap().starter_triggers.is_empty());
+    }
+
+    #[test]
     fn a_bot_has_a_trigger_cap() {
         let f = fixture();
         f.store
-            .create(settings("Moss"), Template::Blank, "b1".into(), 1)
+            .create(settings("Moss"), contents(), "b1".into(), 1)
             .unwrap();
         for n in 0..TRIGGERS_MAX {
             f.store
-                .save_trigger("b1", None, trigger_draft("T"), format!("t{n}"), 1)
+                .create_trigger("b1", new_trigger("T", format!("t{n}")), 1)
                 .unwrap();
         }
         assert!(
             f.store
-                .save_trigger("b1", None, trigger_draft("T"), "over".into(), 1)
+                .create_trigger("b1", new_trigger("T", "over".into()), 1)
                 .is_err()
         );
     }

@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
-  codeMirrorSnippet,
   completionTrigger,
   createRecentCompletions,
   fuzzyMatch,
   keywordNames,
   matchRanges,
   orderCompletions,
-  parseSnippet,
   signatureHint,
-  snippetCursor,
   typedLength
 } from './completion'
 
@@ -140,57 +137,6 @@ describe('createRecentCompletions', () => {
     ])
     expect([...recent.ranks('/b')]).toEqual([['reduce', 0]])
     expect(recent.ranks('/c').size).toBe(0)
-  })
-})
-
-describe('parseSnippet', () => {
-  it('reads tab stops, placeholders and the final cursor', () => {
-    expect(parseSnippet('map(${1:callbackfn})$0')).toEqual({
-      text: 'map(callbackfn)',
-      stops: [
-        { seq: 1, from: 4, to: 14 },
-        { seq: 0, from: 15, to: 15 }
-      ]
-    })
-    expect(parseSnippet('fn($1, $2)')).toEqual({
-      text: 'fn(, )',
-      stops: [
-        { seq: 1, from: 3, to: 3 },
-        { seq: 2, from: 5, to: 5 }
-      ]
-    })
-  })
-
-  it('takes the first choice, variable defaults and escapes', () => {
-    expect(parseSnippet('${1|let,const|} \\$x = ${TM_SELECTED_TEXT:value}\\}')).toEqual({
-      text: 'let $x = value}',
-      stops: [{ seq: 1, from: 0, to: 3 }]
-    })
-  })
-
-  it('keeps nested placeholder text without its inner stops', () => {
-    expect(parseSnippet('${1:a, ${2:b}}')).toEqual({ text: 'a, b', stops: [{ seq: 1, from: 0, to: 4 }] })
-  })
-
-  it('keeps a stray dollar as text', () => {
-    expect(parseSnippet('cost $ 5')).toEqual({ text: 'cost $ 5', stops: [] })
-  })
-})
-
-describe('codeMirrorSnippet', () => {
-  it('writes the tab stops in CodeMirror syntax', () => {
-    expect(codeMirrorSnippet(parseSnippet('map(${1:callbackfn})$0'))).toBe('map(${1:callbackfn})${0}')
-  })
-
-  it('returns null when there is nothing to tab through or it cannot be written', () => {
-    expect(codeMirrorSnippet(parseSnippet('length$0'))).toBeNull()
-    expect(codeMirrorSnippet(parseSnippet('"#{${1:name}}"'))).toBeNull()
-  })
-
-  it('puts the plain-text cursor on the first stop', () => {
-    expect(snippetCursor(parseSnippet('fn($2, $1)$0'))).toBe(5)
-    expect(snippetCursor(parseSnippet('length$0'))).toBe(6)
-    expect(snippetCursor(parseSnippet('length'))).toBe(6)
   })
 })
 

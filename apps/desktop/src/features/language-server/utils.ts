@@ -7,14 +7,22 @@ import { isRemotePath } from '@/features/environments/mirror'
 import { baseName } from '@/features/files/paths'
 import { usePlugins } from '@/features/plugins/store'
 import { useSettings } from '@/features/settings/store'
+import { PLUGIN_SERVER_PREFIX, languageServers, matchesFileType } from '@/features/user-plugins/contributions'
+import type { PluginServer } from '@/features/user-plugins/contributions'
+import { useUserPlugins } from '@/features/user-plugins/store'
 import { projectRootOf } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
 import type { LintDiagnostic, LspEvent, LspServerInfo } from '@/lib/ipc'
 import {
+  CLOSING_MS,
+  CODE_ACTION_KINDS,
   LANGUAGE_PLUGINS,
+  RELEASE_MS,
   REQUEST_CANCELLED,
   REQUEST_TIMEOUT_MS,
   SAVE_LINTERS,
+  SEMANTIC_MODIFIERS,
+  SEMANTIC_TYPES,
   SERVERS,
   SERVER_TOOLS,
   SYNC_DELAY_MS
@@ -39,10 +47,13 @@ import type {
   LspCompletionItem,
   LspCompletionList,
   LspDiagnostic,
+  LspDocumentSymbol,
   LspHover,
   LspLocation,
   LspLocationLink,
-  LspSignatureHelp
+  LspSignatureHelp,
+  LspSymbolInformation,
+  LspWorkspaceEdit
 } from './types'
 
 type FileUpdate = ReturnType<Workspace['syncFiles']>[number]
@@ -60,6 +71,28 @@ const externalRoots = new Map<string, string>()
 const diagnostics = new Map<string, Map<string, Array<EditorDiagnostic>>>()
 
 const diagnosticListeners = new Set<(path: string) => void>()
+
+// Every diagnostic of a server as it sent it, also of files that are not open. No path: all it said is void.
+type ServerReport = { root: string; server: string; isMain: boolean; path: string | null; items: Array<LspDiagnostic> }
+
+const reportListeners = new Set<(report: ServerReport) => void>()
+
+export const onServerReport = (listener: (report: ServerReport) => void) => void reportListeners.add(listener)
+
+const tellReport = (root: string, server: string, path: string | null, items: Array<LspDiagnostic>) => {
+  for (const listener of reportListeners) listener({ root, server, isMain: isMain(server), path, items })
+}
+
+const closedAt = new Map<string, number>()
+
+const readyListeners = new Set<(root: string) => void>()
+
+export const onServerReady = (listener: (root: string) => void) => {
+  readyListeners.add(listener)
+  return () => {
+    readyListeners.delete(listener)
+  }
+}
 
 class SyncedFile implements WorkspaceFile {
   version = 0
@@ -86,12 +119,17 @@ class DocumentWorkspace extends Workspace {
   constructor(
     client: LSPClient,
     readonly root: string,
-    server: string
+    readonly server: string
   ) {
     super(client)
     this.files = [...documents]
       .filter(([, tracked]) => tracked.root === root && tracked.servers.includes(server))
-      .map(([path, tracked]) => new SyncedFile(path, uriFromPath(path), tracked.languageId, tracked.doc, tracked.doc))
+      .map(([path, tracked]) => this.fileOf(path, tracked))
+  }
+
+  private fileOf(path: string, tracked: TrackedDocument) {
+    const languageId = pluginServers.get(this.server)?.languageId ?? tracked.languageId
+    return new SyncedFile(path, uriFromPath(path), languageId, tracked.doc, tracked.doc)
   }
 
   getFile(uri: string) {
@@ -123,7 +161,7 @@ class DocumentWorkspace extends Workspace {
 
   add(path: string, tracked: TrackedDocument) {
     if (this.fileAt(path)) return
-    const file = new SyncedFile(path, uriFromPath(path), tracked.languageId, tracked.doc, tracked.doc)
+    const file = this.fileOf(path, tracked)
     this.files.push(file)
     if (this.client.connected) this.client.didOpen(file)
   }
@@ -168,7 +206,12 @@ export const parseConnectionKey = (key: string) => {
   return { server: key.slice(0, split), root: key.slice(split + 1) }
 }
 
-export const serverName = (server: string) => SERVERS.find((item) => item.id === server)?.name ?? server
+let pluginServers = new Map<string, PluginServer>()
+
+const isPluginServer = (server: string) => server.startsWith(PLUGIN_SERVER_PREFIX)
+
+export const serverName = (server: string) =>
+  pluginServers.get(server)?.name ?? SERVERS.find((item) => item.id === server)?.name ?? server
 
 const toolOf = (server: string) => SERVER_TOOLS[server] ?? server.slice(server.indexOf('/') + 1)
 
@@ -178,21 +221,23 @@ const servesLanguage = (item: (typeof SERVERS)[number], languageId: string) => {
   return languages.includes(languageId)
 }
 
-const isMain = (server: string) => SERVERS.find((item) => item.id === server)?.isMain === true
+const isMain = (server: string) => isPluginServer(server) || SERVERS.find((item) => item.id === server)?.isMain === true
 
 export const isEnabled = () => useSettings.getState().languageFeatures
 
 type Installed = ReturnType<typeof usePlugins.getState>['installed']
 
 // Main servers first, so hover and Go to Definition ask the language server before a linter.
-const serversOf = (languageId: string, installed: Installed) => {
+const serversOf = (path: string, languageId: string, installed: Installed) => {
   const plugin = LANGUAGE_PLUGINS[languageId]
   const tools = plugin ? (installed[plugin]?.tools ?? []) : []
-  return SERVERS.filter(
+  const builtIn = SERVERS.filter(
     (item) => item.id.startsWith(`${plugin}/`) && tools.includes(toolOf(item.id)) && servesLanguage(item, languageId)
   )
     .sort((a, b) => Number(b.isMain) - Number(a.isMain))
     .map((item): string => item.id)
+  const added = [...pluginServers.values()].filter((item) => matchesFileType(item.fileTypes, path))
+  return [...builtIn, ...added.map((item) => item.id)]
 }
 
 const setServer = useLanguageServers.getState().setServer
@@ -213,6 +258,7 @@ const setDiagnostics = (path: string, server: string, items: Array<EditorDiagnos
 }
 
 const clearConnectionDiagnostics = (connection: Connection) => {
+  tellReport(connection.root, connection.server, null, [])
   for (const [path, tracked] of documents)
     if (tracked.root === connection.root) setDiagnostics(path, connection.server, null)
 }
@@ -250,6 +296,33 @@ const serverSettings = (server: string, root: string) => {
   }
 }
 
+type EditAnswer = { applied: boolean; failureReason?: string }
+
+type EditHandler = (server: string, root: string, edit: LspWorkspaceEdit) => Promise<EditAnswer>
+
+let handleServerEdit: EditHandler | null = null
+
+// A command of a quick fix makes its change by asking the editor for it.
+export const answerServerEdits = (handler: EditHandler) => {
+  handleServerEdit = handler
+}
+
+type RefreshKind = 'inlayHint' | 'semanticTokens'
+
+const refreshListeners = new Set<(kind: RefreshKind, root: string) => void>()
+
+export const onRefresh = (listener: (kind: RefreshKind, root: string) => void) => {
+  refreshListeners.add(listener)
+  return () => {
+    refreshListeners.delete(listener)
+  }
+}
+
+const refreshed = (kind: RefreshKind, root: string) => {
+  for (const listener of refreshListeners) listener(kind, root)
+  return null
+}
+
 type ServerRequest = { id: number | string; method: string; params?: { items?: Array<unknown> } }
 
 // The CodeMirror client answers every server request with "method not found"; these servers need a real answer.
@@ -262,6 +335,10 @@ const answerRequest = (connection: Connection, request: ServerRequest): unknown 
       )
     case 'workspace/workspaceFolders':
       return [workspaceFolder(root)]
+    case 'workspace/inlayHint/refresh':
+      return refreshed('inlayHint', root)
+    case 'workspace/semanticTokens/refresh':
+      return refreshed('semanticTokens', root)
     case 'client/registerCapability':
     case 'client/unregisterCapability':
     case 'window/workDoneProgress/create':
@@ -269,6 +346,16 @@ const answerRequest = (connection: Connection, request: ServerRequest): unknown 
       return null
     default:
       return undefined
+  }
+}
+
+const answerEdit = async ({ server, root }: Connection, request: ServerRequest): Promise<EditAnswer> => {
+  const { edit } = (request.params ?? {}) as { edit?: LspWorkspaceEdit }
+  if (!handleServerEdit || !edit) return { applied: false }
+  try {
+    return await handleServerEdit(server, root, edit)
+  } catch (error) {
+    return { applied: false, failureReason: serverErrorText(error) }
   }
 }
 
@@ -317,7 +404,14 @@ const createTransport = (connection: Connection) => {
     }
   }
   const receive = (body: string) => {
-    const request = server === 'typescript/typescript-language-server' ? null : serverRequest(body)
+    const isEditOnly = server === 'typescript/typescript-language-server'
+    const request = isEditOnly && !body.includes('"workspace/applyEdit"') ? null : serverRequest(body)
+    if (request?.method === 'workspace/applyEdit') {
+      void answerEdit(connection, request).then((result) =>
+        transport.send(JSON.stringify({ jsonrpc: '2.0', id: request.id, result }))
+      )
+      return
+    }
     // The JSON and YAML servers ask here for every schema not on disk; Mood Code never downloads one.
     if (request?.method === 'vscode/content') {
       const message = t`Mood Code uses only its bundled schemas and does not download others.`
@@ -338,9 +432,16 @@ type PublishDiagnostics = { uri: string; version?: number | null; diagnostics: A
 
 const receiveDiagnostics = (workspace: DocumentWorkspace, server: string, params: PublishDiagnostics) => {
   const path = pathFromUri(params.uri)
-  const file = path ? workspace.fileAt(path) : null
-  if (!path || !file) return
+  if (!path) return
+  const file = workspace.fileAt(path)
+  if (!file) {
+    // Servers that only look at open files empty a file's list when it closes, but its problems are still there.
+    const isClosing = Date.now() - (closedAt.get(path) ?? 0) < CLOSING_MS
+    if (params.diagnostics.length > 0 || !isClosing) tellReport(workspace.root, server, path, params.diagnostics)
+    return
+  }
   if (typeof params.version === 'number' && params.version !== file.version) return
+  tellReport(workspace.root, server, path, params.diagnostics)
   // Positions are in the text the server has; edits made since then move them.
   const items = toEditorDiagnostics(file.doc, params.diagnostics)
   setDiagnostics(path, server, file.pending ? mapDiagnostics(items, file.pending) : items)
@@ -374,8 +475,44 @@ const connectClient = (connection: Connection, info: LspServerInfo, transport: T
     extensions: [
       {
         clientCapabilities: {
+          workspace: {
+            symbol: {},
+            applyEdit: true,
+            workspaceEdit: {
+              documentChanges: true,
+              resourceOperations: ['create', 'rename', 'delete'],
+              failureHandling: 'abort',
+              normalizesLineEndings: true
+            },
+            fileOperations: { willRename: true },
+            inlayHint: { refreshSupport: true },
+            semanticTokens: { refreshSupport: true }
+          },
           textDocument: {
-            publishDiagnostics: { versionSupport: true, tagSupport: { valueSet: [1, 2] } },
+            documentSymbol: { hierarchicalDocumentSymbolSupport: true },
+            references: {},
+            implementation: { linkSupport: true },
+            typeDefinition: { linkSupport: true },
+            publishDiagnostics: { versionSupport: true, dataSupport: true, tagSupport: { valueSet: [1, 2] } },
+            rename: { prepareSupport: true, prepareSupportDefaultBehavior: 1 },
+            codeAction: {
+              isPreferredSupport: true,
+              disabledSupport: true,
+              dataSupport: true,
+              resolveSupport: { properties: ['edit', 'command'] },
+              codeActionLiteralSupport: { codeActionKind: { valueSet: [...CODE_ACTION_KINDS] } }
+            },
+            documentHighlight: {},
+            inlayHint: {},
+            semanticTokens: {
+              requests: { range: true, full: true },
+              tokenTypes: [...SEMANTIC_TYPES],
+              tokenModifiers: [...SEMANTIC_MODIFIERS],
+              formats: ['relative'],
+              overlappingTokenSupport: false,
+              multilineTokenSupport: false,
+              augmentsSyntaxTokens: true
+            },
             completion: {
               completionItem: {
                 labelDetailsSupport: true,
@@ -389,6 +526,11 @@ const connectClient = (connection: Connection, info: LspServerInfo, transport: T
   })
   connection.client = client
   client.connect(transport)
+  client.initializing
+    .then(() => {
+      if (connection.client === client) for (const listener of readyListeners) listener(connection.root)
+    })
+    .catch((error: unknown) => console.error('The language server did not start', error))
   const { settings } = info
   if (!settings) return
   client.initializing
@@ -442,13 +584,13 @@ const startServer = async (root: string, server: string, path: string) => {
   }
 }
 
-const stopServer = (key: string) => {
+const stopServer = (key: string, isUnused = false) => {
   const connection = connections.get(key)
   if (!connection) return
   clearTimeout(connection.syncTimer)
   connection.client?.disconnect()
   connections.delete(key)
-  clearConnectionDiagnostics(connection)
+  if (!isUnused) clearConnectionDiagnostics(connection)
   setServer(key, null)
   ipc
     .lspStop(connection.root, connection.server)
@@ -465,6 +607,18 @@ const isServerInUse = (connection: Connection) =>
     (tracked) => tracked.root === connection.root && tracked.servers.includes(connection.server)
   )
 
+const releases = new Map<string, ReturnType<typeof setTimeout>>()
+
+const releaseSoon = (connection: Connection) => {
+  const key = connectionKey(connection.server, connection.root)
+  clearTimeout(releases.get(key))
+  const release = () => {
+    releases.delete(key)
+    if (connections.get(key) === connection && !isServerInUse(connection)) stopServer(key, true)
+  }
+  releases.set(key, setTimeout(release, RELEASE_MS))
+}
+
 const scheduleSync = (connection: Connection) => {
   clearTimeout(connection.syncTimer)
   connection.syncTimer = setTimeout(() => connection.client?.sync(), SYNC_DELAY_MS)
@@ -473,16 +627,19 @@ const scheduleSync = (connection: Connection) => {
 // A remote environment's file has no language server here: one would run on this Mac against no folder.
 const rootFor = (path: string) => (isRemotePath(path) ? null : (projectRootOf(path) ?? externalRoots.get(path) ?? null))
 
-export const isLanguagePath = (path: string) => !isRemotePath(path) && languageIdOf(path) !== null
+export const isLanguagePath = (path: string) =>
+  !isRemotePath(path) &&
+  (languageIdOf(path) !== null || [...pluginServers.values()].some((item) => matchesFileType(item.fileTypes, path)))
 
 const connectionsOf = (tracked: TrackedDocument) =>
   tracked.servers.flatMap((server) => connections.get(connectionKey(server, tracked.root)) ?? [])
 
 export const openDocument = (path: string, doc: Text) => {
-  const languageId = languageIdOf(path)
+  // A file of no known language is kept too: a plugin added later may bring a server for it.
+  const languageId = languageIdOf(path) ?? 'plaintext'
   const root = rootFor(path)
-  if (!languageId || !root || documents.has(path)) return
-  const tracked = { root, languageId, doc, servers: serversOf(languageId, usePlugins.getState().installed) }
+  if (!root || documents.has(path)) return
+  const tracked = { root, languageId, doc, servers: serversOf(path, languageId, usePlugins.getState().installed) }
   documents.set(path, tracked)
   for (const connection of connectionsOf(tracked)) connection.workspace?.add(path, tracked)
   for (const server of tracked.servers) ensureServer(root, server, path)
@@ -528,6 +685,7 @@ const lintOnSave = async (path: string, tracked: TrackedDocument) => {
       if (current !== tracked) return
       const found = items.map((item) => lintDiagnostic(linter.name, item))
       setDiagnostics(path, linter.id, toEditorDiagnostics(tracked.doc, found))
+      tellReport(tracked.root, linter.id, path, found)
     } catch (error) {
       console.error(`Could not run ${linter.name}`, error)
     }
@@ -550,10 +708,11 @@ export const closeDocument = (path: string) => {
   if (!tracked) return
   documents.delete(path)
   externalRoots.delete(path)
+  closedAt.set(path, Date.now())
   if (diagnostics.delete(path)) notifyDiagnostics(path)
   for (const connection of connectionsOf(tracked)) {
     connection.workspace?.remove(path)
-    if (!isServerInUse(connection)) stopServer(connectionKey(connection.server, connection.root))
+    if (!isServerInUse(connection)) releaseSoon(connection)
   }
 }
 
@@ -574,6 +733,9 @@ export const serverKeysFor = (path: string) => {
 export const diagnosticsFor = (path: string): ReadonlyArray<EditorDiagnostic> =>
   [...(diagnostics.get(path)?.values() ?? [])].flat()
 
+export const diagnosticsOf = (path: string, server: string): ReadonlyArray<EditorDiagnostic> =>
+  diagnostics.get(path)?.get(server) ?? []
+
 export const onDiagnostics = (listener: (path: string) => void) => {
   diagnosticListeners.add(listener)
   return () => {
@@ -583,10 +745,21 @@ export const onDiagnostics = (listener: (path: string) => void) => {
 
 export const serverRootOf = (path: string) => documents.get(path)?.root ?? null
 
-type Capability = 'completionProvider' | 'signatureHelpProvider'
+type Capability =
+  | 'completionProvider'
+  | 'signatureHelpProvider'
+  | 'documentSymbolProvider'
+  | 'renameProvider'
+  | 'codeActionProvider'
+  | 'documentHighlightProvider'
+  | 'inlayHintProvider'
+  | 'semanticTokensProvider'
+  | LocationCapability
+
+type LocationCapability = 'referencesProvider' | 'implementationProvider' | 'typeDefinitionProvider'
 
 // A completion or signature request needs the server to have every edit, so it sends the pending ones now.
-const readyClient = (path: string, capability?: Capability) => {
+export const readyClient = (path: string, capability?: Capability) => {
   const tracked = documents.get(path)
   if (!tracked) return null
   for (const connection of connectionsOf(tracked)) {
@@ -596,15 +769,85 @@ const readyClient = (path: string, capability?: Capability) => {
     if (capability && !client.serverCapabilities?.[capability]) continue
     clearTimeout(connection.syncTimer)
     client.sync()
-    return { client, file }
+    return { client, file, server: connection.server, root: connection.root }
   }
   return null
+}
+
+// Every running server of the file, linters too, since those bring fixes of their own.
+export const readyClients = (path: string, capability: Capability) => {
+  const tracked = documents.get(path)
+  if (!tracked || !isEnabled()) return []
+  return connectionsOf(tracked).flatMap((connection) => {
+    const file = connection.workspace?.fileAt(path)
+    const { client } = connection
+    if (!client?.connected || !file || !client.serverCapabilities?.[capability]) return []
+    clearTimeout(connection.syncTimer)
+    client.sync()
+    return [{ client, file, server: connection.server, root: connection.root }]
+  })
+}
+
+export type ReadyClient = ReturnType<typeof readyClients>[number]
+
+export const offers = (path: string, capability: Capability) => {
+  const tracked = documents.get(path)
+  return (
+    tracked !== undefined &&
+    isEnabled() &&
+    connectionsOf(tracked).some(({ client }) => client?.connected && client.serverCapabilities?.[capability])
+  )
+}
+
+export const mayServe = (path: string, server: string) =>
+  serversOf(path, languageIdOf(path) ?? 'plaintext', usePlugins.getState().installed).includes(server)
+
+export const isStarting = (path: string) => {
+  const tracked = documents.get(path)
+  if (!tracked) return false
+  const { servers } = useLanguageServers.getState()
+  return connectionsOf(tracked).some(({ server, root, client }) => {
+    const kind = servers[connectionKey(server, root)]?.kind
+    return isMain(server) && (kind === 'starting' || (kind === 'running' && !client?.serverCapabilities))
+  })
+}
+
+export const rootClients = (root: string) =>
+  [...connections.values()].flatMap(({ root: own, server, client }) =>
+    own === root && client?.connected ? [{ server, client }] : []
+  )
+
+// The text of every open file as the servers were last told, to find out whether it changed while one was working.
+export const openTexts = (): ReadonlyMap<string, Text> =>
+  new Map([...documents].map(([path, tracked]) => [path, tracked.doc]))
+
+// Why a server cannot do something for a file: none runs, it still starts, or it does not know how.
+export const missingHelp = (path: string) => {
+  const tracked = documents.get(path)
+  const running = tracked && isEnabled() ? connectionsOf(tracked).filter(({ server }) => isMain(server)) : []
+  if (running.length === 0) return t`This needs a language server for the file. None is running.`
+  if (running.some(({ client }) => client?.connected && client.serverCapabilities))
+    return t`The language server of this file cannot do that.`
+  return running.some(({ client }) => client?.connected !== false)
+    ? t`The language server is still starting. Try again in a moment.`
+    : t`This needs a language server for the file. None is running.`
+}
+
+export const versionsAt = (server: string, root: string): ReadonlyMap<string, number> =>
+  new Map(connections.get(connectionKey(server, root))?.workspace?.files.map((file) => [file.path, file.version]))
+
+const isServerError = (error: unknown): error is { message: string } =>
+  typeof error === 'object' && error !== null && 'message' in error && typeof error.message === 'string'
+
+export const serverErrorText = (error: unknown) => {
+  const text = isServerError(error) ? error.message : String(error)
+  return text === 'Request timed out' ? t`The language server did not answer in time.` : text
 }
 
 const isCancelled = (error: unknown) =>
   typeof error === 'object' && error !== null && 'code' in error && error.code === REQUEST_CANCELLED
 
-const cancellable = <Result>(client: LSPClient, method: string, params: object) => {
+export const cancellable = <Result>(client: LSPClient, method: string, params: object) => {
   let isDone = false
   const promise = client.request<object, Result>(method, params).then(
     (result) => {
@@ -621,6 +864,17 @@ const cancellable = <Result>(client: LSPClient, method: string, params: object) 
     if (!isDone) client.cancelRequest(params)
   }
   return { promise, cancel }
+}
+
+// For what follows the cursor or the view: an answer nobody waits for any more is given up at the server too.
+export const askWhile = async <Result>(client: LSPClient, method: string, params: object, signal: AbortSignal) => {
+  const { promise, cancel } = cancellable<Result>(client, method, params)
+  signal.addEventListener('abort', cancel, { once: true })
+  try {
+    return await promise
+  } finally {
+    signal.removeEventListener('abort', cancel)
+  }
 }
 
 const firstConnected = (path: string, capability: Capability) => {
@@ -685,24 +939,59 @@ export const hoverAt = async (path: string, pos: number): Promise<HoverContent |
   return result ? splitHover(result) : null
 }
 
-export const definitionsAt = async (path: string, pos: number): Promise<Array<DefinitionTarget>> => {
-  const ready = readyClient(path)
-  if (!ready) return []
-  const result = await ready.client.request<unknown, LspLocation | Array<LspLocation | LspLocationLink> | null>(
-    'textDocument/definition',
-    { textDocument: { uri: ready.file.uri }, position: toPosition(ready.file.doc, pos) }
-  )
+type Locations = LspLocation | Array<LspLocation | LspLocationLink> | null
+
+const LOCATION_METHODS = {
+  definitionProvider: 'textDocument/definition',
+  referencesProvider: 'textDocument/references',
+  implementationProvider: 'textDocument/implementation',
+  typeDefinitionProvider: 'textDocument/typeDefinition'
+} as const
+
+export const locationsAt = async (
+  capability: keyof typeof LOCATION_METHODS,
+  path: string,
+  pos: number
+): Promise<Array<DefinitionTarget> | null> => {
+  // Some servers only announce definitions later, when they have read the project.
+  const ready = isEnabled() ? readyClient(path, capability === 'definitionProvider' ? undefined : capability) : null
+  if (!ready) return null
+  const result = await ready.client.request<unknown, Locations>(LOCATION_METHODS[capability], {
+    textDocument: { uri: ready.file.uri },
+    position: toPosition(ready.file.doc, pos),
+    ...(capability === 'referencesProvider' && { context: { includeDeclaration: true } })
+  })
   const root = documents.get(path)?.root
   const targets = definitionTargets(result)
   if (root) for (const target of targets) if (!projectRootOf(target.path)) externalRoots.set(target.path, root)
   return targets
 }
 
+export const canListSymbols = (path: string) => firstConnected(path, 'documentSymbolProvider') !== null
+
+export const documentSymbols = async (path: string) => {
+  const ready = isEnabled() ? readyClient(path, 'documentSymbolProvider') : null
+  if (!ready) return null
+  const { doc } = ready.file
+  const symbols = await ready.client.request<unknown, Array<LspDocumentSymbol | LspSymbolInformation> | null>(
+    'textDocument/documentSymbol',
+    { textDocument: { uri: ready.file.uri } }
+  )
+  return symbols ? { doc, symbols } : null
+}
+
+export const projectSymbolRequests = (root: string, query: string) =>
+  [...connections.values()].flatMap(({ root: ownRoot, server, client }) => {
+    if (ownRoot !== root || !isMain(server) || !client?.connected) return []
+    if (!client.serverCapabilities?.workspaceSymbolProvider) return []
+    return client.request<unknown, Array<LspSymbolInformation> | null>('workspace/symbol', { query }).catch(() => null)
+  })
+
 // Installing or removing a plugin's server, or switching language features, changes which servers each file gets.
 const applyServers = () => {
   const { installed } = usePlugins.getState()
   for (const [path, tracked] of documents) {
-    const next = isEnabled() ? serversOf(tracked.languageId, installed) : []
+    const next = isEnabled() ? serversOf(path, tracked.languageId, installed) : []
     for (const server of tracked.servers.filter((item) => !next.includes(item))) {
       connections.get(connectionKey(server, tracked.root))?.workspace?.remove(path)
       setDiagnostics(path, server, null)
@@ -722,4 +1011,25 @@ useSettings.subscribe((state, previous) => {
 
 usePlugins.subscribe((state, previous) => {
   if (state.installed !== previous.installed) applyServers()
+})
+
+// A server whose command or files changed is an old one: it stops here and `applyServers` starts the new one.
+const applyPluginServers = () => {
+  const next = new Map(languageServers(useUserPlugins.getState().plugins).map((server) => [server.id, server]))
+  const isSame =
+    next.size === pluginServers.size &&
+    [...next].every(([id, server]) => {
+      const known = pluginServers.get(id)
+      return known?.version === server.version && known.fileTypes.join() === server.fileTypes.join()
+    })
+  if (isSame) return
+  const previous = pluginServers
+  pluginServers = next
+  for (const [key, { server }] of [...connections])
+    if (isPluginServer(server) && previous.get(server)?.version !== next.get(server)?.version) stopServer(key)
+  applyServers()
+}
+
+useUserPlugins.subscribe((state, previous) => {
+  if (state.plugins !== previous.plugins) applyPluginServers()
 })

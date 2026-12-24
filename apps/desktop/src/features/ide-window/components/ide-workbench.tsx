@@ -2,8 +2,10 @@ import { useEffect } from 'react'
 import { usePanelRef } from 'react-resizable-panels'
 import type { Layout, LayoutChangedMeta } from 'react-resizable-panels'
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from '@/components/ui/resizable'
+import { BookmarkList } from '@/features/editor/components/bookmark-list'
 import { EditorPanel } from '@/features/editor/components/editor-panel'
 import { QuickOpen } from '@/features/editor/components/quick-open'
+import { QuitGuard } from '@/features/editor/components/quit-guard'
 import { SaveChangesDialog } from '@/features/editor/components/save-changes-dialog'
 import { onFilesChanged, watchFolder } from '@/features/environments/utils'
 import { useFiles } from '@/features/files/store'
@@ -20,7 +22,10 @@ import { CommandPalette } from '@/features/shortcuts/components/command-palette'
 import { ShortcutHandler } from '@/features/shortcuts/components/shortcut-handler'
 import { TerminalPanel } from '@/features/terminal/components/terminal-panel'
 import { watchTerminalFocus } from '@/features/terminal/utils'
+import { UserPluginDialogs } from '@/features/user-plugins/components/user-plugin-dialogs'
+import { watchUserPlugins } from '@/features/user-plugins/utils'
 import { useActiveLocation } from '@/features/workspace/utils'
+import { shareInUse } from '@/features/worktrees/in-use'
 import { syncAcrossWindows, watchRevealRequests } from '../utils'
 import { CloseWindowGuard } from './close-window-guard'
 
@@ -44,7 +49,9 @@ export const IdeWorkbench = () => {
   const terminalRef = usePanelRef()
 
   useEffect(() => syncAcrossWindows(), [])
+  useEffect(() => shareInUse(), [])
   useEffect(() => watchRevealRequests(), [])
+  useEffect(() => watchUserPlugins(), [])
 
   useEffect(() => watchTerminalFocus(), [])
 
@@ -140,7 +147,9 @@ export const IdeWorkbench = () => {
       </ResizablePanelGroup>
       <ShortcutHandler />
       <QuickOpen />
+      <BookmarkList />
       <SaveChangesDialog />
+      <QuitGuard />
       {rootPath === null ? null : (
         <>
           <CommitDialog root={rootPath} />
@@ -148,6 +157,7 @@ export const IdeWorkbench = () => {
         </>
       )}
       <CommandPalette />
+      <UserPluginDialogs />
       <CloseWindowGuard />
     </>
   )

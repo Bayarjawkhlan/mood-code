@@ -17,13 +17,16 @@ import { msg, t } from '@lingui/core/macro'
 import { openUrl } from '@tauri-apps/plugin-opener'
 import type { ReactNode } from 'react'
 import { toast } from 'sonner'
-import { useEditor } from '@/features/editor/store'
+import { viewOf } from '@/features/editor/view'
+import { definitionsOf, folderOf, originAt } from '@/features/navigation/lookup'
 import { registerCommands } from '@/features/shortcuts/store'
-import type { Command, CommandRun } from '@/features/shortcuts/types'
+import type { Command } from '@/features/shortcuts/types'
 import { keys } from '@/features/shortcuts/utils'
 import { DefinitionPicker } from './components/definition-picker'
 import { HoverCard } from './components/hover-card'
 import { HOVER_DELAY_MS } from './constants'
+import { inlayHints } from './inlay-hints'
+import { bulbMarkers, lightBulb, pressBulb } from './light-bulb'
 import {
   diagnosticsAt,
   mapDiagnostics,
@@ -34,9 +37,12 @@ import {
   urlRangeAt,
   worstSeverity
 } from './protocol'
+import { renameSymbol } from './rename'
 import { renderInto } from './render'
+import { semanticColors } from './semantic-colors'
+import { symbolMarks } from './symbol-marks'
 import type { DefinitionTarget, EditorDiagnostic, HoverContent, LspRange, Severity } from './types'
-import { definitionsAt, diagnosticsFor, hoverAt, isEnabled, onDiagnostics, serverRootOf } from './utils'
+import { diagnosticsFor, hoverAt, isEnabled, onDiagnostics, serverRootOf } from './utils'
 
 type LanguageContext = { path: string; reveal: (path: string, range: LspRange) => void }
 
@@ -68,7 +74,7 @@ const pinnedTooltip = StateField.define<Tooltip | null>({
   provide: (field) => showTooltip.from(field)
 })
 
-const closeCards = (view: EditorView) => {
+export const closeCards = (view: EditorView) => {
   view.dispatch({ effects: [setPinned.of(null), closeHoverTooltips] })
   view.focus()
 }
@@ -97,12 +103,20 @@ const hoverCardAt = async (view: EditorView, pos: number) => {
   return cardTooltip(from, to, hasContent(content) ? content : null, problems)
 }
 
-const showMessage = (view: EditorView, pos: number, text: string) =>
+export const sayAt = (view: EditorView, pos: number, text: string) => {
+  if (view.state.field(pinnedTooltip, false) === undefined) {
+    toast.info(text)
+    return
+  }
   view.dispatch({
     effects: setPinned.of(
       reactTooltip(pos, pos, () => <p className='px-3 py-1.5 text-[13px] text-muted-foreground'>{text}</p>)
     )
   })
+}
+
+export const showCard = (view: EditorView, pos: number, render: (view: EditorView) => ReactNode) =>
+  view.dispatch({ effects: setPinned.of(reactTooltip(pos, pos, render)) })
 
 const showCardAt = async (view: EditorView, pos: number) => {
   const tooltip = await hoverCardAt(view, pos)
@@ -228,7 +242,8 @@ const diagnosticsPlugin = ViewPlugin.fromClass(
 const diagnosticsGutter = Prec.high(
   gutter({
     class: 'cm-diagnostic-gutter',
-    markers: (view) => view.plugin(diagnosticsPlugin)?.markers ?? RangeSet.empty,
+    markers: (view) => [view.plugin(diagnosticsPlugin)?.markers ?? RangeSet.empty, bulbMarkers(view.state)],
+    domEventHandlers: { mousedown: (view, line, event) => pressBulb(view, line, event) },
     initialSpacer: () => MARKERS.error
   })
 )
@@ -345,19 +360,20 @@ const openTarget = (view: EditorView, context: LanguageContext, target: Definiti
 
 const goToDefinition = async (view: EditorView, pos: number) => {
   const context = view.state.facet(languageContext)
-  if (!context || !isEnabled()) return
+  const origin = originAt(view, pos)
+  if (!context || !origin) return
   let targets: Array<DefinitionTarget>
   try {
-    targets = await definitionsAt(context.path, pos)
+    targets = await definitionsOf(origin)
   } catch (error) {
     const reason = String(error instanceof Error ? error.message : error)
     toast.error(t`Could not find the definition: ${reason}`)
     return
   }
   const [only] = targets
-  if (!only) return showMessage(view, pos, t`No definition found`)
+  if (!only) return sayAt(view, pos, t`No definition found`)
   if (targets.length === 1) return openTarget(view, context, only)
-  const root = serverRootOf(context.path)
+  const root = serverRootOf(context.path) ?? folderOf(context.path)
   const items = targets.map((target) => ({
     label: relativeLabel(root, target.path),
     line: target.range.start.line + 1
@@ -381,7 +397,9 @@ const goToDefinition = async (view: EditorView, pos: number) => {
 
 export const goToDefinitionAtCursor = (view: EditorView) => void goToDefinition(view, view.state.selection.main.head)
 
-export const hasLanguageFeatures = (view: EditorView) => view.state.facet(languageContext) !== null && isEnabled()
+export const canGoToDefinition = (view: EditorView) => view.state.facet(languageContext) !== null
+
+const hasLanguageFeatures = (view: EditorView) => canGoToDefinition(view) && isEnabled()
 
 const definitionClick = Prec.high(
   EditorView.domEventHandlers({
@@ -440,7 +458,7 @@ const theme = EditorView.theme({
   '.cm-diagnostic-dot-info': { backgroundColor: 'var(--code-info)' },
   '.cm-diagnostic-ruler': {
     position: 'absolute',
-    top: '0',
+    top: 'var(--editor-scroll-top, 0)',
     right: '0',
     bottom: '0',
     width: '6px',
@@ -467,19 +485,16 @@ export const languageFeatures = (path: string, reveal: LanguageContext['reveal']
   pinnedTooltip,
   diagnosticsPlugin,
   diagnosticsGutter,
+  lightBulb(path),
+  renameSymbol,
+  symbolMarks(path),
+  inlayHints(path),
+  semanticColors(path),
   linkField,
   linkPlugin,
   definitionClick,
   theme
 ]
-
-const editorViewFor = ({ target }: CommandRun) => {
-  const group = useEditor.getState().focusedGroupId
-  const host =
-    target?.closest<HTMLElement>('.cm-editor') ??
-    document.querySelector<HTMLElement>(`[data-editor-group="${group}"] .cm-editor`)
-  return host ? EditorView.findFromDOM(host) : null
-}
 
 const moveToProblem = (view: EditorView, step: 1 | -1) => {
   const context = view.state.facet(languageContext)
@@ -505,13 +520,23 @@ const viewCommand = (
   defaultKeys: keys(combo),
   when: 'editor',
   run: (context) => {
-    const view = editorViewFor(context)
+    const view = viewOf(context.target)
     if (view && hasLanguageFeatures(view)) action(view)
   }
 })
 
 registerCommands([
-  viewCommand('editor.goToDefinition', msg`Go to definition`, 'F12', goToDefinitionAtCursor),
+  {
+    id: 'editor.goToDefinition',
+    title: msg`Go to definition`,
+    category: 'Editor',
+    defaultKeys: keys('F12'),
+    when: 'editor',
+    run: (context) => {
+      const view = viewOf(context.target)
+      if (view) goToDefinitionAtCursor(view)
+    }
+  },
   viewCommand('editor.showHover', msg`Show hover`, 'Meta+KeyK Meta+KeyI', (view) => {
     void showCardAt(view, view.state.selection.main.head)
   }),

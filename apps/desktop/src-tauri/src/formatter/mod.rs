@@ -4,10 +4,11 @@ pub mod prettier;
 
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
+use std::sync::Arc;
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWriteExt};
 use tokio::process::Command;
 
@@ -15,10 +16,11 @@ use crate::error::{AppResult, blocking};
 use crate::plugins::catalog;
 use crate::plugins::probe::{self, Found, Locator};
 use crate::system::process;
+use crate::user_plugins::{Plugin, UserPlugins};
 
 pub use builtin::Tool;
 use custom::CustomFormatter;
-use prettier::ProjectFormatter;
+use prettier::{ProjectChoice, ProjectFormatter};
 
 const FORMAT_TIMEOUT: Duration = Duration::from_secs(10);
 const CUSTOM_TIMEOUT: Duration = Duration::from_secs(20);
@@ -36,11 +38,20 @@ pub struct FormatterConfig {
     left_out: Vec<String>,
 }
 
-#[derive(Debug, PartialEq)]
+#[derive(Debug)]
+struct PluginFormatter {
+    plugin: Arc<Plugin>,
+    title: String,
+    command: Vec<String>,
+}
+
+#[derive(Debug)]
 enum Route {
     Project(ProjectFormatter),
     Custom(CustomFormatter),
+    Plugin(PluginFormatter),
     Builtin(Tool),
+    NotInstalled(&'static str),
     None,
 }
 
@@ -53,7 +64,10 @@ enum Route {
 pub enum RouteInfo {
     Project { name: &'static str },
     Custom { name: String },
+    Plugin { name: String, plugin: String },
     Builtin { tool: Tool },
+    // The project's own formatter, which is not in its node_modules.
+    NotInstalled { name: &'static str },
     None,
 }
 
@@ -76,12 +90,29 @@ pub fn extension(path: &Path) -> String {
         .unwrap_or_default()
 }
 
-fn route(root: &Path, path: &Path, config: &FormatterConfig) -> Route {
+fn plugin_formatter(plugins: &[Arc<Plugin>], path: &Path) -> Option<PluginFormatter> {
+    plugins.iter().find_map(|plugin| {
+        let formatters = &plugin.manifest.contributes.formatters;
+        let found = formatters
+            .iter()
+            .find(|formatter| custom::matches(&formatter.file_types, path))?;
+        Some(PluginFormatter {
+            plugin: Arc::clone(plugin),
+            title: found.title.clone(),
+            command: found.command.clone(),
+        })
+    })
+}
+
+fn route(root: &Path, path: &Path, config: &FormatterConfig, plugins: &[Arc<Plugin>]) -> Route {
     let extension = extension(path);
-    if config.use_project
-        && let Some(project) = prettier::project_formatter(root, path, &extension)
-    {
-        return Route::Project(project);
+    let project = if config.use_project {
+        prettier::project_formatter(root, path, &extension)
+    } else {
+        ProjectChoice::None
+    };
+    if let ProjectChoice::Use(found) = project {
+        return Route::Project(found);
     }
     if let Some(found) = config
         .custom
@@ -89,6 +120,12 @@ fn route(root: &Path, path: &Path, config: &FormatterConfig) -> Route {
         .find(|formatter| formatter.enabled && custom::matches(&formatter.file_types, path))
     {
         return Route::Custom(found.clone());
+    }
+    if let Some(found) = plugin_formatter(plugins, path) {
+        return Route::Plugin(found);
+    }
+    if let ProjectChoice::NotInstalled(name) = project {
+        return Route::NotInstalled(name);
     }
     match Tool::for_extension(&extension) {
         Some(tool)
@@ -112,13 +149,27 @@ fn route_info(route: &Route) -> RouteInfo {
         Route::Custom(formatter) => RouteInfo::Custom {
             name: formatter.name.clone(),
         },
+        Route::Plugin(formatter) => RouteInfo::Plugin {
+            name: formatter.title.clone(),
+            plugin: formatter.plugin.manifest.name.clone(),
+        },
         Route::Builtin(tool) => RouteInfo::Builtin { tool: *tool },
+        Route::NotInstalled(name) => RouteInfo::NotInstalled { name },
         Route::None => RouteInfo::None,
     }
 }
 
+// Without their library the plugins add nothing; the user's own formatters still work.
+fn plugins_of(app: &AppHandle) -> Vec<Arc<Plugin>> {
+    app.state::<UserPlugins>()
+        .library()
+        .map(|library| library.all_active())
+        .unwrap_or_default()
+}
+
 #[tauri::command]
 pub async fn format_resolve(
+    app: AppHandle,
     root: String,
     path: String,
     config: FormatterConfig,
@@ -128,6 +179,7 @@ pub async fn format_resolve(
             Path::new(&root),
             Path::new(&path),
             &config,
+            &plugins_of(&app),
         )))
     })
     .await
@@ -279,6 +331,7 @@ async fn run(mut command: Command, run: Run<'_>, text: String) -> Result<String,
 
 async fn format_with(
     locator: Locator,
+    plugins: Vec<Arc<Plugin>>,
     root: PathBuf,
     path: PathBuf,
     text: String,
@@ -286,7 +339,7 @@ async fn format_with(
 ) -> Result<String, FormatError> {
     let (route, locator) = {
         let (root, path) = (root.clone(), path.clone());
-        blocking(move || Ok((route(&root, &path, &config), locator)))
+        blocking(move || Ok((route(&root, &path, &config, &plugins), locator)))
             .await
             .map_err(|error| FormatError::Failed {
                 name: "Formatter".into(),
@@ -295,11 +348,13 @@ async fn format_with(
     };
     let cwd = working_dir(&root, &path);
     match route {
-        Route::None | Route::Builtin(Tool::Prettier) => Err(FormatError::Unsupported),
+        Route::None | Route::NotInstalled(_) | Route::Builtin(Tool::Prettier) => {
+            Err(FormatError::Unsupported)
+        }
         Route::Project(project) => {
             let mut command = Command::new(project.program());
             match project {
-                ProjectFormatter::Prettier(_) => {
+                ProjectFormatter::Prettier(_) | ProjectFormatter::Oxfmt(_) => {
                     command.arg("--stdin-filepath").arg(&path);
                 }
                 ProjectFormatter::Biome(_) => {
@@ -332,6 +387,27 @@ async fn format_with(
                 succeeded: &|code| code == Some(0),
             };
             run(command, settings, text).await
+        }
+        Route::Plugin(PluginFormatter {
+            plugin,
+            title,
+            command,
+        }) => {
+            let file = path.clone();
+            let launch = blocking(move || plugin.launch(&command, Some(&file)))
+                .await
+                .map_err(|error| FormatError::Failed {
+                    name: title.clone(),
+                    message: error.to_string(),
+                })?;
+            let settings = Run {
+                name: title,
+                path: &path,
+                timeout: CUSTOM_TIMEOUT,
+                is_custom: true,
+                succeeded: &|code| code == Some(0),
+            };
+            run(launch.command(&cwd), settings, text).await
         }
         Route::Builtin(tool) => {
             let found = blocking(move || Ok(locate(&locator, tool)))
@@ -403,8 +479,15 @@ pub async fn format_text(
         name: "Formatter".into(),
         message: error.to_string(),
     })?;
+    let yours = {
+        let app = app.clone();
+        blocking(move || Ok(plugins_of(&app)))
+            .await
+            .unwrap_or_default()
+    };
     format_with(
         Locator::new(plugins),
+        yours,
         PathBuf::from(root),
         PathBuf::from(path),
         text,
@@ -493,7 +576,12 @@ pub(crate) mod tests {
         }
 
         fn route(&self, relative: &str, config: &FormatterConfig) -> RouteInfo {
-            route_info(&route(self.root(), &self.root().join(relative), config))
+            route_info(&route(
+                self.root(),
+                &self.root().join(relative),
+                config,
+                &[],
+            ))
         }
 
         fn locator(&self) -> Locator {
@@ -514,6 +602,7 @@ pub(crate) mod tests {
             let path = self.root().join(relative);
             format_with(
                 self.locator(),
+                Vec::new(),
                 root.to_path_buf(),
                 path,
                 text.into(),
@@ -880,6 +969,7 @@ pub(crate) mod tests {
             };
             format_with(
                 locator,
+                Vec::new(),
                 project.root().to_path_buf(),
                 path.clone(),
                 text.into(),
@@ -894,5 +984,82 @@ pub(crate) mod tests {
             format("fn main( {").await,
             Err(FormatError::Failed { .. })
         ));
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_plugin_formatter_runs_after_custom_ones_and_only_while_approved() {
+        use crate::user_plugins::testing::{Fixture, manifest, write_manifest};
+        let fixture = Fixture::new();
+        let mut value = manifest("one");
+        value["contributes"]["formatters"] = serde_json::json!([{
+            "id": "up", "title": "Upper", "fileTypes": [".sh", ".odd"],
+            "command": ["{plugin}/up.sh", "{file}"]
+        }]);
+        let plugin = fixture.temp.path().join("one");
+        std::fs::create_dir_all(&plugin).unwrap();
+        let script = plugin.join("up.sh");
+        std::fs::write(&script, "#!/bin/sh\nprintf '%s|' \"$1\"\ntr a-z A-Z\n").unwrap();
+        std::fs::set_permissions(&script, std::os::unix::fs::PermissionsExt::from_mode(0o755))
+            .unwrap();
+        fixture.add_folder("one", &value);
+
+        let project = Project::new();
+        let config = FormatterConfig::default();
+        let found = |path: &str, config: &FormatterConfig| {
+            let path = project.root().join(path);
+            route_info(&route(
+                project.root(),
+                &path,
+                config,
+                &fixture.library.all_active(),
+            ))
+        };
+        let upper = RouteInfo::Plugin {
+            name: "Upper".into(),
+            plugin: "Plugin one".into(),
+        };
+        assert_eq!(found("a.odd", &config), upper);
+        assert_eq!(found("run.sh", &config), upper);
+        let with_custom = FormatterConfig {
+            custom: vec![CustomFormatter {
+                id: "c".into(),
+                name: "Mine".into(),
+                file_types: vec![".odd".into()],
+                command: "cat".into(),
+                enabled: true,
+            }],
+            ..FormatterConfig::default()
+        };
+        assert_eq!(
+            found("a.odd", &with_custom),
+            RouteInfo::Custom {
+                name: "Mine".into()
+            }
+        );
+
+        let file = project.write("$(id) a.odd", "x");
+        let format = || {
+            format_with(
+                Locator::new(PathBuf::new()),
+                fixture.library.all_active(),
+                project.root().to_path_buf(),
+                file.clone(),
+                "text".into(),
+                FormatterConfig::default(),
+            )
+        };
+        assert_eq!(
+            format().await.unwrap(),
+            format!("{}|TEXT", file.to_string_lossy())
+        );
+
+        value["contributes"]["formatters"][0]["command"] =
+            serde_json::json!(["sh", "-c", "touch ran"]);
+        write_manifest(&plugin, &value);
+        assert!(matches!(format().await, Err(FormatError::Unsupported)));
+        fixture.library.set_enabled("one", false).unwrap();
+        assert_eq!(found("a.odd", &config), RouteInfo::None);
+        assert!(!project.root().join("ran").exists());
     }
 }

@@ -1,6 +1,6 @@
 import { t } from '@lingui/core/macro'
 import { searchText, translate } from '@/lib/i18n'
-import { CATEGORY_LABELS, COMMAND_CATEGORIES, MODIFIERS, NAMED_KEYS, OLD_DEFAULTS } from './constants'
+import { CATEGORY_LABELS, COMMAND_CATEGORIES, MODIFIERS, NAMED_KEYS, OLD_DEFAULTS, THREAD_SELECTOR } from './constants'
 import type {
   Command,
   CommandCategory,
@@ -94,16 +94,21 @@ export const isTypingSafe = (binding: KeyBinding) => {
 const FOCUS_SELECTORS: ReadonlyArray<[FocusContext, string]> = [
   ['palette', '[cmdk-root], [data-shortcut-context="palette"]'],
   ['terminal', '[data-terminal-panel]'],
+  ['excerpts', '[data-excerpts]'],
   ['editor', '[data-shortcut-context="editor"]'],
+  // The find bar, a rename and the like stand in the editor, but what is typed there is not the file.
+  ['field', '[data-shortcut-context="editor"] :is(input, textarea)'],
   // A tree row, not the tree: the inline name fields inside it keep their own keys.
   ['files', '[data-shortcut-context="files"] [role="treeitem"]'],
   ['composer', '[data-composer-input]'],
-  ['thread', '[data-shortcut-context="thread"]']
+  ['thread', THREAD_SELECTOR]
 ]
 
-// With nothing focused (a click on plain text leaves focus on <body>) the focused split still counts as the thread.
+// With nothing focused (a click on plain text leaves focus on <body>) the focused split still counts as the thread,
+// where there is one: a page without threads keeps keys such as ⌘F for itself.
 export const focusChain = (target: EventTarget | null): Array<FocusContext> => {
-  if (!(target instanceof Element) || target === document.body) return ['thread']
+  if (!(target instanceof Element) || target === document.body)
+    return document.querySelector(THREAD_SELECTOR) ? ['thread'] : []
   const chain = FOCUS_SELECTORS.filter(([, selector]) => target.closest(selector)).map(([context]) => context)
   return chain.includes('composer') && !chain.includes('thread') ? [...chain, 'thread'] : chain
 }
@@ -117,6 +122,9 @@ export const withKeys = (overrides: KeyOverrides, command: Command, combo: KeyBi
   const { [command.id]: _previous, ...rest } = overrides
   return combo === command.defaultKeys ? rest : { ...rest, [command.id]: combo }
 }
+
+const standsDownIn = ({ unless }: Pick<Command, 'unless'>, context: FocusContext | 'always') =>
+  [unless ?? []].flat().some((item) => item === context)
 
 const startsWith = (binding: KeyBinding | null, typed: KeyBinding) =>
   binding !== null && (binding === typed || binding.startsWith(`${typed} `))
@@ -132,7 +140,8 @@ export const commandForKeys = (
 ) => {
   const matches = commands
     .filter(
-      (command) => startsWith(keysOf(command, overrides), typed) && !(command.unless && chain.includes(command.unless))
+      (command) =>
+        startsWith(keysOf(command, overrides), typed) && !chain.some((context) => standsDownIn(command, context))
     )
     .sort((a, b) => Number(isOverridden(b, overrides)) - Number(isOverridden(a, overrides)))
   for (const context of chain) {
@@ -142,11 +151,22 @@ export const commandForKeys = (
   return matches.find((command) => command.when === 'always')
 }
 
+const isEditorPart = (when: CommandWhen) => when === 'excerpts' || when === 'editor'
+
 const isThreadPart = (when: CommandWhen) => when === 'composer' || when === 'thread'
 
-// Two contexts overlap when focus can be in both at once: `always` covers all, the composer sits in a thread.
-const overlaps = (a: CommandWhen, b: CommandWhen) =>
-  a === b || a === 'always' || b === 'always' || (isThreadPart(a) && isThreadPart(b))
+// Two contexts overlap when focus can be in both at once: `always` covers all, the composer sits in a thread and
+// excerpts sit in the editor.
+const overlaps = (a: Pick<Command, 'when' | 'unless'>, b: Pick<Command, 'when' | 'unless'>) => {
+  if (standsDownIn(a, b.when) || standsDownIn(b, a.when)) return false
+  return (
+    a.when === b.when ||
+    a.when === 'always' ||
+    b.when === 'always' ||
+    (isThreadPart(a.when) && isThreadPart(b.when)) ||
+    (isEditorPart(a.when) && isEditorPart(b.when))
+  )
+}
 
 // Equal bindings clash, and so does a binding that is another's first step: the longer one could never be typed.
 const keysClash = (a: KeyBinding | null, b: KeyBinding | null) =>
@@ -158,10 +178,9 @@ export const findConflict = (
   commandId: string,
   binding: KeyBinding
 ) => {
-  const when = commands.find((command) => command.id === commandId)?.when ?? 'always'
+  const own = commands.find((command) => command.id === commandId) ?? { when: 'always' as const }
   return commands.find(
-    (command) =>
-      command.id !== commandId && keysClash(keysOf(command, overrides), binding) && overlaps(command.when, when)
+    (command) => command.id !== commandId && keysClash(keysOf(command, overrides), binding) && overlaps(command, own)
   )
 }
 
@@ -181,7 +200,7 @@ export const listConflicts = (commands: ReadonlyArray<Command>, overrides: KeyOv
           other !== entry &&
           (entry.binding === combo || other.binding === combo) &&
           keysClash(entry.binding, other.binding) &&
-          overlaps(entry.command.when, other.command.when)
+          overlaps(entry.command, other.command)
       )
     )
     return clashing.length > 1 ? [{ combo, commands: clashing.map((entry) => entry.command) }] : []
@@ -215,6 +234,8 @@ export const contextLabel = (when: CommandWhen) => {
       return null
     case 'terminal':
       return t`In the terminal`
+    case 'excerpts':
+      return t`In an editor with many files`
     case 'editor':
       return t`In the editor`
     case 'files':
@@ -226,11 +247,22 @@ export const contextLabel = (when: CommandWhen) => {
   }
 }
 
-export const groupByCategory = (commands: ReadonlyArray<Command>) =>
+const groupByCategory = (commands: ReadonlyArray<Command>) =>
   COMMAND_CATEGORIES.map((category: CommandCategory) => ({
     category,
     commands: commands.filter((command) => command.category === category)
   })).filter((group) => group.commands.length > 0)
+
+// The palette lists a plugin's commands under the plugin's own name.
+export const paletteGroups = (commands: ReadonlyArray<Command>) =>
+  groupByCategory(commands).flatMap((group) => {
+    const sources = [...new Set(group.commands.map((command) => command.source))]
+    return sources.map((source) => ({
+      key: `${group.category}\n${source ?? ''}`,
+      heading: source ?? CATEGORY_LABELS[group.category],
+      commands: group.commands.filter((command) => command.source === source)
+    }))
+  })
 
 export const matchesQuery = (command: Command, overrides: KeyOverrides, query: string) => {
   const needle = query.trim().toLowerCase()
@@ -239,6 +271,7 @@ export const matchesQuery = (command: Command, overrides: KeyOverrides, query: s
   const haystack = [
     searchText(command.title),
     searchText(CATEGORY_LABELS[command.category]),
+    command.source?.toLowerCase() ?? '',
     combo ? formatCombo(combo).toLowerCase() : '',
     combo ? speakCombo(combo).toLowerCase() : ''
   ]

@@ -12,7 +12,8 @@ import {
   runningTool,
   scopedInbox,
   selectedEntry,
-  turnCount
+  turnCount,
+  waitingProjects
 } from './sections'
 
 const NOW = 1_800_000_000_000
@@ -95,6 +96,27 @@ describe('inboxOf', () => {
     expect(inbox.working.map((entry) => entry.thread.id)).toEqual(['runs'])
     expect(inbox.unread.map((entry) => entry.thread.id)).toEqual(['new', 'old'])
     expect(inboxCount(inbox)).toBe(3)
+  })
+})
+
+describe('the thread of a job', () => {
+  const reasonOf = (patch: Partial<Thread>, job?: 'needsYou' | 'quiet', questions = {}) => {
+    const inbox = inboxOf([thread(patch)], {}, questions, NOW, job && new Map([['t1', job]]))
+    return Object.values(inbox).flatMap((entries) => entries.map(({ reason }) => reason))
+  }
+  const ended = { unread: true, lastTurnStatus: 'done', lastTurnEndedAt: NOW - 1 } as const
+
+  it('is listed once, by what the job needs', () => {
+    expect(reasonOf(ended)).toEqual(['done'])
+    expect(reasonOf(ended, 'needsYou')).toEqual(['job'])
+    expect(reasonOf({ ...ended, unread: false }, 'needsYou')).toEqual(['job'])
+    expect(reasonOf({ ...ended, lastTurnStatus: 'failed' }, 'needsYou')).toEqual(['failed'])
+    expect(reasonOf({ turnStartedAt: NOW }, 'needsYou', { t1: [{}] })).toEqual(['question'])
+  })
+
+  it('is no news between two turns', () => {
+    expect(reasonOf(ended, 'quiet')).toEqual([])
+    expect(reasonOf({ turnStartedAt: NOW }, 'quiet')).toEqual(['running'])
   })
 })
 
@@ -202,5 +224,19 @@ describe('turn helpers', () => {
     expect(turnCount(items)).toBe(2)
     expect(lastReply(items)).toBe('First')
     expect(lastReply([assistant('  ')])).toBeNull()
+  })
+})
+
+describe('waitingProjects', () => {
+  it('names the asked projects with a thread that needs you, in their own order', () => {
+    const [p, q, r] = ['p', 'q', 'r'] as Array<ProjectId>
+    const threads = [
+      thread({ id: 'a', projectId: q }),
+      thread({ id: 'b', projectId: p, unread: true, lastTurnStatus: 'failed' }),
+      thread({ id: 'c', projectId: r, unread: true, lastTurnStatus: 'done' })
+    ]
+    const approvals = { a: [{}] } as unknown as Parameters<typeof waitingProjects>[2]
+    expect(waitingProjects(['p', 'q', 'r'], threads, approvals, {}, NOW)).toEqual(['p', 'q'])
+    expect(waitingProjects(['r'], threads, approvals, {}, NOW)).toEqual([])
   })
 })

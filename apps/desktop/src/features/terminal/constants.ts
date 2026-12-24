@@ -30,3 +30,5 @@ export const ANSI_COLOURS = [
   ['brightCyan', '--ansi-bright-cyan'],
   ['brightWhite', '--ansi-bright-white']
 ] as const
+
+export const MAX_FOLDERS = 5

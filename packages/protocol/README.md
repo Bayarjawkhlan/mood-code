@@ -70,7 +70,7 @@ grant; pair mode then runs unchanged through the forwarded port, and the server 
 
 A paired desktop (device kind `desktop`, capability `desktop.v1`) may send the `desktop*` commands, `fileWrite` (replace
 an existing project file, at most `MAX_FILE_WRITE_BYTES`), `fileCreate`, `fileRename`, `fileTrash`, `fileTransfer` (copy
-or move into a folder of the same project), `fileWatch` and `fileUnwatch`, `desktopTerminalOpen` (a shell in the home
+or move into a folder of the same project), `projectSearch` (find and replace in a project), `fileWatch` and `fileUnwatch`, `desktopTerminalOpen` (a shell in the home
 folder), `desktopFolderList` and `desktopProjectAdd` (browse the home folder and add a project), `appUpdate` (run the
 app's own updater) and `desktopUnpair` (the remote forgets this desktop's device record), and gets the `desktop*` events
 and `filesChanged` (paths relative to the project, for a watched project). Their thread and project payloads are the

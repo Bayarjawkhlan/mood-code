@@ -1,6 +1,7 @@
 import { plural } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useRef } from 'react'
+import type { MouseEvent } from 'react'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -32,11 +33,14 @@ export const SaveChangesDialog = () => {
     if (!open) setClosing(null)
   }
 
-  const handleDiscard = () => {
+  // The next question may follow at once, and the dialog closing itself would take it away.
+  const handleDiscard = (event: MouseEvent) => {
+    event.preventDefault()
     if (closing) discardAndClose(closing)
   }
 
-  const handleSave = () => {
+  const handleSave = (event: MouseEvent) => {
+    event.preventDefault()
     if (closing) void saveAndClose(closing)
   }
 

@@ -5,6 +5,7 @@ import type { ComponentProps } from 'react'
 import { useNavigate, useParams, useRouterState } from '@tanstack/react-router'
 import { StatusRing } from '@/components/status-ring'
 import { BotAvatar } from '@/features/bots/components/bot-avatar'
+import { faceOf } from '@/features/bots/faces'
 import { useBots } from '@/features/bots/store'
 import { botPath, botRing, openBot, useBotNeedsYou, useBotWorking } from '@/features/bots/utils'
 import { useEditor } from '@/features/editor/store'
@@ -233,7 +234,7 @@ const BotTab = ({ botId, isActive }: { botId: string; isActive: boolean }) => {
       onClose={() => closeBotTab(botId, navigate)}
     >
       <StatusRing state={botRing(needsYou, working, bot.paused)} />
-      <BotAvatar />
+      <BotAvatar face={faceOf(bot)} />
       <span className='truncate'>{bot.name}</span>
     </TabFrame>
   )
@@ -245,7 +246,7 @@ const ThreadTab = ({ threadId, isActive, isInSplit, splitCount }: ThreadTabProps
   const navigate = useNavigate()
 
   const thread = useWorkspace((state) => state.threads.find((item) => item.id === threadId))
-  const projectId = thread?.projectId ?? null
+  const projectId = thread?.asks?.projectId ?? thread?.projectId ?? null
   const project = useWorkspace((state) => state.projects.find((item) => item.id === projectId) ?? null)
   const needsApproval = useNeedsApproval(threadId)
   const needsInput = useNeedsInput(threadId)

@@ -1,11 +1,21 @@
 import { useLingui } from '@lingui/react/macro'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, MouseEvent, RefObject } from 'react'
+import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { ChatItem } from '@/features/workspace/types'
 import { cn } from '@/lib/utils'
-import { PROMPT_RAIL_MIN_PROMPTS, PROMPT_RAIL_SPACING_PX, PROMPT_RAIL_WIDE_GUTTER_PX } from '../constants'
+import { SearchIcon } from 'lucide-react'
+import {
+  PROMPT_RAIL_MIN_PROMPTS,
+  PROMPT_RAIL_SPACING_PX,
+  PROMPT_RAIL_WIDE_GUTTER_PX,
+  RAIL_CARD_LEAVE_MS,
+  RAIL_NEIGHBOURS
+} from '../constants'
+import { useThreadFind } from '../store'
 import type { RailView } from '../types'
 import {
+  laneGutter,
   markdownPlainText,
   promptElements,
   promptRailItems,
@@ -14,7 +24,8 @@ import {
   railMarkIndex,
   railTopPercent,
   railView,
-  scrollToPrompt
+  scrollToPrompt,
+  useClaimPointer
 } from '../utils'
 
 const EMPTY_VIEW: RailView = { lit: [], current: null }
@@ -25,16 +36,28 @@ const sameView = (a: RailView, b: RailView) =>
 // Fisheye widths as fractions of the 24px strip, by distance from the hovered mark.
 const FISHEYE = ['scale-x-100', 'scale-x-[0.667]', 'scale-x-[0.417]']
 
-type PromptRailProps = { items: Array<ChatItem>; scrollRef: RefObject<HTMLDivElement | null>; onJump: () => void }
+type PromptRailProps = {
+  chatId: string
+  items: Array<ChatItem>
+  scrollRef: RefObject<HTMLDivElement | null>
+  onJump: () => void
+}
 
-export const PromptRail = ({ items, scrollRef, onJump }: PromptRailProps) => {
+export const PromptRail = ({ chatId, items, scrollRef, onJump }: PromptRailProps) => {
   const { t } = useLingui()
+  const isListOpen = useThreadFind((state) => chatId in state.panels)
+  const openList = useThreadFind((state) => state.open)
 
+  const wrapperRef = useRef<HTMLDivElement>(null)
   const railRef = useRef<HTMLButtonElement>(null)
+  const cardRef = useRef<HTMLDivElement>(null)
+  const leaveTimer = useRef(0)
+  useClaimPointer(wrapperRef)
   const [view, setView] = useState<RailView>(EMPTY_VIEW)
   const [gutter, setGutter] = useState(0)
   const [railHeight, setRailHeight] = useState(0)
   const [active, setActive] = useState<number | null>(null)
+  const [cardTop, setCardTop] = useState(0)
 
   const railItems = promptRailItems(items)
   const ids = railItems.map((item) => item.id).join('\n')
@@ -58,8 +81,7 @@ export const PromptRail = ({ items, scrollRef, onJump }: PromptRailProps) => {
       })
       const next = railView(tops, scroller.scrollHeight - scroller.scrollTop, box.height)
       setView((current) => (sameView(current, next) ? current : next))
-      const padding = Number.parseFloat(getComputedStyle(lane).paddingLeft) || 0
-      setGutter(Math.round(lane.getBoundingClientRect().left - box.left + padding))
+      setGutter(laneGutter(scroller))
     }
     const schedule = () => {
       if (frame === 0) frame = requestAnimationFrame(measure)
@@ -84,15 +106,7 @@ export const PromptRail = ({ items, scrollRef, onJump }: PromptRailProps) => {
       if (entry) setRailHeight(entry.contentRect.height)
     })
     observer.observe(rail)
-    // The panels library resizes on any unprevented pointerdown near a separator, which covers a split's left edge.
-    const claim = (event: PointerEvent) => {
-      if (event.target instanceof Node && rail.contains(event.target)) event.preventDefault()
-    }
-    window.addEventListener('pointerdown', claim, true)
-    return () => {
-      observer.disconnect()
-      window.removeEventListener('pointerdown', claim, true)
-    }
+    return () => observer.disconnect()
   }, [isShown])
 
   const jumpTo = (index: number) => {
@@ -102,6 +116,17 @@ export const PromptRail = ({ items, scrollRef, onJump }: PromptRailProps) => {
     if (!scroller || !element) return
     onJump()
     scrollToPrompt(scroller, element)
+  }
+
+  const show = (index: number | null) => {
+    clearTimeout(leaveTimer.current)
+    setActive(index)
+  }
+
+  // The pointer crosses a gap on its way from the marks to the card.
+  const handleLeave = () => {
+    clearTimeout(leaveTimer.current)
+    leaveTimer.current = window.setTimeout(() => setActive(null), RAIL_CARD_LEAVE_MS)
   }
 
   const indexAt = (event: MouseEvent<HTMLElement>) => {
@@ -114,7 +139,7 @@ export const PromptRail = ({ items, scrollRef, onJump }: PromptRailProps) => {
     if (event.detail === 0) return
     jumpTo(indexAt(event))
     // The chat scrolls under a still pointer, so no mouseleave may follow; the next move brings the preview back.
-    setActive(null)
+    show(null)
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -139,6 +164,16 @@ export const PromptRail = ({ items, scrollRef, onJump }: PromptRailProps) => {
     }
   }
 
+  useLayoutEffect(() => {
+    const card = cardRef.current
+    const chat = wrapperRef.current?.clientHeight ?? 0
+    if (!card || active === null) return
+    const mark = (chat - railHeight) / 2 + (railTopPercent(active, railItems.length) / 100) * railHeight
+    setCardTop(Math.max(8, Math.min(chat - card.offsetHeight - 8, mark - card.offsetHeight / 2)))
+  }, [active, railHeight, railItems.length])
+
+  useEffect(() => () => clearTimeout(leaveTimer.current), [])
+
   if (!isShown) return null
 
   const count = railItems.length
@@ -154,27 +189,62 @@ export const PromptRail = ({ items, scrollRef, onJump }: PromptRailProps) => {
   })
   const shownActive = active !== null && active < count ? active : null
   const activeMark = shownActive === null ? null : railMarkIndex(shownActive, count, markCount)
-  const preview = shownActive === null ? null : railItems[shownActive]
-  const reply = preview?.reply ? markdownPlainText(preview.reply) : ''
-  const jumpTarget = preview?.prompt ?? railItems[view.current ?? 0]?.prompt ?? ''
+  const jumpTarget = railItems[shownActive ?? view.current ?? 0]?.prompt ?? ''
+  const from = shownActive === null ? 0 : Math.max(0, shownActive - RAIL_NEIGHBOURS)
+  const neighbours = shownActive === null ? [] : railItems.slice(from, shownActive + RAIL_NEIGHBOURS + 1)
+  const above = from
+  const below = count - from - neighbours.length
+  const fade = cn(
+    'opacity-0 transition-opacity duration-150 group-hover/chat:opacity-100 focus-visible:opacity-100',
+    isListOpen && 'opacity-100'
+  )
+  const railTop = `calc(50% - ${railHeight / 2}px)`
   return (
-    <div className='pointer-events-none absolute inset-y-0 left-0 z-20 w-0 select-none'>
+    <div ref={wrapperRef} className='pointer-events-none absolute inset-y-0 left-0 z-20 w-0 select-none'>
+      <div
+        className={cn('pointer-events-auto absolute -translate-y-full pb-7', fade, 'focus-within:opacity-100')}
+        style={{ left: isWide ? 10 : 1, top: railTop }}
+      >
+        <IconTooltip label={t`Filter your messages`} command='thread.myMessages' side='right'>
+          <button
+            type='button'
+            aria-label={t`Filter your messages`}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => openList(chatId, 'messages')}
+            className='icon-action focus-ring'
+          >
+            <SearchIcon />
+          </button>
+        </IconTooltip>
+      </div>
+      {above > 0 ? (
+        <span
+          aria-hidden
+          className='absolute -translate-y-full pb-2 font-mono text-[10px] leading-4 text-muted-foreground tabular-nums'
+          style={{ left: isWide ? 12 : 3, top: railTop }}
+        >
+          {above}
+        </span>
+      ) : null}
       <button
         ref={railRef}
         type='button'
         aria-label={t`Jump to prompt: ${jumpTarget}`}
-        className="pointer-events-auto absolute top-1/2 -translate-y-1/2 cursor-pointer rounded-sm opacity-0 transition-opacity duration-150 group-hover/chat:opacity-100 before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] focus-visible:opacity-100 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none"
+        className={cn(
+          "pointer-events-auto absolute top-1/2 -translate-y-1/2 cursor-pointer rounded-sm before:absolute before:inset-x-0 before:-inset-y-1.5 before:content-[''] focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none",
+          fade
+        )}
         style={{
           left: isWide ? 12 : 2,
           width: isWide ? 32 : 12,
-          height: `min(${(count - 1) * PROMPT_RAIL_SPACING_PX}px, calc(100% - 4rem))`
+          height: `min(${(count - 1) * PROMPT_RAIL_SPACING_PX}px, calc(100% - 7rem))`
         }}
-        onMouseMove={(event) => setActive(indexAt(event))}
-        onMouseLeave={() => setActive(null)}
+        onMouseMove={(event) => show(indexAt(event))}
+        onMouseLeave={handleLeave}
         onMouseDown={(event) => event.preventDefault()}
         onClick={handleClick}
         onFocus={() => setActive((current) => current ?? view.current ?? 0)}
-        onBlur={() => setActive(null)}
+        onBlur={() => show(null)}
         onKeyDown={handleKeyDown}
         onWheel={(event) => scrollRef.current?.scrollBy({ top: event.deltaY })}
       >
@@ -198,19 +268,58 @@ export const PromptRail = ({ items, scrollRef, onJump }: PromptRailProps) => {
           )
         })}
       </button>
-      {preview ? (
+      {below > 0 && shownActive !== null ? (
+        <span
+          aria-hidden
+          className='absolute pt-2 font-mono text-[10px] leading-4 text-muted-foreground tabular-nums'
+          style={{ left: isWide ? 12 : 3, top: `calc(50% + ${railHeight / 2}px)` }}
+        >
+          {below}
+        </span>
+      ) : null}
+      {shownActive !== null && !isListOpen ? (
         <div
-          className='absolute -translate-y-1/2'
+          ref={cardRef}
+          onMouseEnter={() => clearTimeout(leaveTimer.current)}
+          onMouseLeave={handleLeave}
+          onWheel={(event) => scrollRef.current?.scrollBy({ top: event.deltaY })}
+          className='pointer-events-auto absolute flex flex-col rounded-lg bg-popover py-1 text-popover-foreground shadow-md ring-1 ring-line2'
           style={{
-            left: isWide ? 44 : 30,
-            top: `calc(50% + (${railTopPercent(shownActive ?? 0, count) / 100} - 0.5) * ${railHeight}px)`,
-            width: 'min(20rem, calc(100cqw - 3rem))'
+            left: isWide ? 48 : 30,
+            top: cardTop,
+            width: 'min(22rem, calc(100cqw - 3rem))'
           }}
         >
-          <div className='rounded-xl border bg-popover p-3 text-popover-foreground shadow-xl shadow-black/25'>
-            <div className='truncate text-sm font-medium'>{preview.prompt}</div>
-            {reply ? <div className='mt-1 line-clamp-3 text-sm text-muted-foreground'>{reply}</div> : null}
-          </div>
+          {neighbours.map((item, offset) => {
+            const index = from + offset
+            const isActive = index === shownActive
+            const reply = isActive && item.reply ? markdownPlainText(item.reply) : ''
+            return (
+              <button
+                key={item.id}
+                type='button'
+                tabIndex={-1}
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={() => {
+                  jumpTo(index)
+                  show(null)
+                }}
+                className={cn(
+                  'flex w-full min-w-0 flex-col px-3 text-left text-[13px] leading-5 hover:bg-raise',
+                  isActive ? 'py-1.5' : 'py-1 text-muted-foreground hover:text-foreground'
+                )}
+              >
+                <span
+                  className={cn('max-w-full wrap-anywhere', isActive ? 'line-clamp-2 font-medium' : 'line-clamp-1')}
+                >
+                  {item.prompt}
+                </span>
+                {reply ? (
+                  <span className='mt-0.5 line-clamp-2 text-[12px] leading-4 text-muted-foreground'>{reply}</span>
+                ) : null}
+              </button>
+            )
+          })}
         </div>
       ) : null}
     </div>

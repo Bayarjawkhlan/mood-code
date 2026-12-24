@@ -30,6 +30,9 @@ const PREVIEW_CSP: &str = "default-src 'none'; \
     worker-src blob:; connect-src 'none'; frame-src 'none'; object-src 'none'; \
     form-action 'none'; base-uri 'none'";
 
+// Reports the page's height to the thread; only in the served copy, never in the file.
+const PAGE_SCRIPT: &str = include_str!("preview_page.js");
+
 #[derive(Default)]
 pub struct Previews(Mutex<HashSet<PathBuf>>);
 
@@ -233,7 +236,7 @@ pub async fn preview_export(root: String, path: String, destination: String) -> 
     .await
 }
 
-fn mime_type(path: &Path) -> &'static str {
+pub(crate) fn mime_type(path: &Path) -> &'static str {
     match extension(path).as_str() {
         "html" | "htm" => "text/html; charset=utf-8",
         "css" => "text/css; charset=utf-8",
@@ -265,7 +268,7 @@ fn meta_tag() -> String {
 }
 
 // Also in the page itself, after the doctype so it stays in standards mode, in case a web view skips the header.
-fn with_csp_meta(html: &[u8]) -> Vec<u8> {
+fn with_csp_meta(html: &[u8], in_thread: bool) -> Vec<u8> {
     let text = String::from_utf8_lossy(html);
     let body = text.strip_prefix('\u{feff}').unwrap_or(&text);
     let start = body.len() - body.trim_start().len();
@@ -278,7 +281,16 @@ fn with_csp_meta(html: &[u8]) -> Vec<u8> {
     } else {
         start
     };
-    format!("{}{}{}", &body[..at], meta_tag(), &body[at..]).into_bytes()
+    let script = if in_thread {
+        format!("<script>{PAGE_SCRIPT}</script>")
+    } else {
+        String::new()
+    };
+    format!("{}{}{script}{}", &body[..at], meta_tag(), &body[at..]).into_bytes()
+}
+
+fn is_in_thread(query: Option<&str>) -> bool {
+    query.is_some_and(|query| query.split('&').any(|pair| pair == "thread=1"))
 }
 
 fn request_path(uri_path: &str) -> PathBuf {
@@ -315,7 +327,7 @@ fn respond(status: StatusCode, mime: &str, csp: &str, body: Vec<u8>) -> Response
 }
 
 // The PDF card's frame has no `sandbox`, so only a real PDF is served without the header's sandbox.
-fn preview_response(roots: &[PathBuf], uri_path: &str) -> Response<Vec<u8>> {
+fn preview_response(roots: &[PathBuf], uri_path: &str, in_thread: bool) -> Response<Vec<u8>> {
     let missing = || {
         respond(
             StatusCode::NOT_FOUND,
@@ -342,7 +354,7 @@ fn preview_response(roots: &[PathBuf], uri_path: &str) -> Response<Vec<u8>> {
         return respond(StatusCode::OK, mime, PREVIEW_CSP, bytes);
     }
     let body = if is_html(&file) {
-        with_csp_meta(&bytes)
+        with_csp_meta(&bytes, in_thread)
     } else {
         bytes
     };
@@ -356,8 +368,9 @@ pub fn handle<R: Runtime>(
 ) {
     let roots = context.app_handle().state::<Previews>().roots();
     let uri_path = request.uri().path().to_string();
+    let in_thread = is_in_thread(request.uri().query());
     tauri::async_runtime::spawn_blocking(move || {
-        responder.respond(preview_response(&roots, &uri_path));
+        responder.respond(preview_response(&roots, &uri_path, in_thread));
     });
 }
 
@@ -440,21 +453,62 @@ mod tests {
     }
 
     #[test]
-    fn the_app_csp_frames_only_the_preview_scheme() {
+    fn the_app_csp_frames_only_previews_and_plugin_tools() {
         let config: serde_json::Value =
             serde_json::from_str(include_str!("../../tauri.conf.json")).unwrap();
         let csp = &config["app"]["security"]["csp"];
         assert_eq!(
             csp["frame-src"].as_str(),
-            Some("mood-preview: http://mood-preview.localhost")
+            Some(
+                "mood-preview: http://mood-preview.localhost mood-plugin: http://mood-plugin.localhost"
+            )
         );
     }
 
     #[test]
+    fn only_a_page_in_the_thread_gets_the_height_script() {
+        let (_dir, root) = project();
+        let roots = [root.clone()];
+        let file = root.join("site/index.html");
+        let before = std::fs::read(&file).unwrap();
+        let serve = |path: &str, in_thread| {
+            preview_response(&roots, &root.join(path).to_string_lossy(), in_thread)
+        };
+        let page = serve("site/index.html", true);
+        let body = String::from_utf8(page.body().clone()).unwrap();
+        let script = body.find("<script>").unwrap();
+        assert!(body.find("Content-Security-Policy").unwrap() < script);
+        assert!(body[script..].starts_with(&format!("<script>{PAGE_SCRIPT}</script>")));
+        let card = serve("site/index.html", false);
+        assert!(!String::from_utf8_lossy(card.body()).contains("moodPage"));
+        assert_eq!(page.headers(), card.headers());
+        assert!(
+            page.headers()[header::CONTENT_SECURITY_POLICY]
+                .to_str()
+                .unwrap()
+                .ends_with("sandbox allow-scripts")
+        );
+        assert!(
+            !String::from_utf8_lossy(serve("site/style.css", true).body()).contains("moodPage")
+        );
+        assert_eq!(std::fs::read(&file).unwrap(), before);
+        assert!(!PAGE_SCRIPT.contains("</script"));
+    }
+
+    #[test]
+    fn the_query_says_whether_the_page_is_in_the_thread() {
+        assert!(is_in_thread(Some("v=1&thread=1&scheme=dark")));
+        assert!(!is_in_thread(Some("v=1&thread=10")));
+        assert!(!is_in_thread(Some("v=1")));
+        assert!(!is_in_thread(None));
+    }
+
+    #[test]
     fn with_csp_meta_goes_after_the_doctype() {
-        let page = String::from_utf8(with_csp_meta(b"\xef\xbb\xbf\n<!DOCTYPE html><p>Hi")).unwrap();
+        let page =
+            String::from_utf8(with_csp_meta(b"\xef\xbb\xbf\n<!DOCTYPE html><p>Hi", false)).unwrap();
         assert_eq!(page, format!("\n<!DOCTYPE html>{}<p>Hi", meta_tag()));
-        let bare = String::from_utf8(with_csp_meta(b"<p>Hi")).unwrap();
+        let bare = String::from_utf8(with_csp_meta(b"<p>Hi", false)).unwrap();
         assert_eq!(bare, format!("{}<p>Hi", meta_tag()));
     }
 
@@ -473,7 +527,7 @@ mod tests {
                 .join("/")
         };
 
-        let page = preview_response(&roots, &encoded(&root.join("site/index.html")));
+        let page = preview_response(&roots, &encoded(&root.join("site/index.html")), false);
         assert_eq!(page.status(), StatusCode::OK);
         assert_eq!(
             page.headers()[header::CONTENT_SECURITY_POLICY],
@@ -483,7 +537,7 @@ mod tests {
             String::from_utf8_lossy(page.body()).contains("http-equiv=\"Content-Security-Policy\"")
         );
 
-        let style = preview_response(&roots, &encoded(&root.join("site/style.css")));
+        let style = preview_response(&roots, &encoded(&root.join("site/style.css")), false);
         assert_eq!(style.status(), StatusCode::OK);
         assert_eq!(
             style.headers()[header::CONTENT_TYPE],
@@ -491,14 +545,14 @@ mod tests {
         );
         assert_eq!(style.body(), b"body{}");
 
-        let outside = preview_response(&roots, &encoded(&root.join("notes.md")));
+        let outside = preview_response(&roots, &encoded(&root.join("notes.md")), false);
         assert_eq!(outside.status(), StatusCode::NOT_FOUND);
-        let escaped = preview_response(&roots, &encoded(&root.join("site/../notes.md")));
+        let escaped = preview_response(&roots, &encoded(&root.join("site/../notes.md")), false);
         assert_eq!(escaped.status(), StatusCode::NOT_FOUND);
     }
 
     fn served(roots: &[PathBuf], path: &Path) -> Response<Vec<u8>> {
-        preview_response(roots, &path.to_string_lossy())
+        preview_response(roots, &path.to_string_lossy(), false)
     }
 
     #[cfg(unix)]

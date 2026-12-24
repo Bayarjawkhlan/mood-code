@@ -1,0 +1,21 @@
+{
+  "$schema": "../mood-plugin.schema.json",
+  "manifestVersion": 1,
+  "id": "quiet-dark",
+  "name": "Quiet dark",
+  "version": "1.0.0",
+  "description": "A dark colour theme with soft blues.",
+  "engines": {
+    "moodCode": ">=0.2.3"
+  },
+  "contributes": {
+    "themes": [
+      {
+        "id": "dark",
+        "title": "Quiet dark",
+        "kind": "dark",
+        "path": "themes/dark.json"
+      }
+    ]
+  }
+}

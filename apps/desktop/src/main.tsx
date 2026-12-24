@@ -6,9 +6,12 @@ import { RouterProvider, createRouter } from '@tanstack/react-router'
 import { toast } from 'sonner'
 import { Toaster } from '@/components/ui/sonner'
 import { TooltipProvider } from '@/components/ui/tooltip'
-import { startIdeWindow } from '@/features/ide-window/utils'
+import { startAutoSave } from '@/features/editor/auto-save'
+import { restoreEditor } from '@/features/editor/session'
+import { reopenIdeWindows, startIdeWindow } from '@/features/ide-window/utils'
 import { adoptDownloads } from '@/features/plugins/utils'
 import { applyInterfaceFontSize, isDarkTheme, useSettings } from '@/features/settings/store'
+import { watchSystemContrast } from '@/features/themes/contrast'
 import { activateLanguage, i18n } from '@/lib/i18n'
 import { hydrate } from '@/lib/persist'
 import { isIdeWindow } from '@/lib/window'
@@ -44,11 +47,16 @@ const AppToaster = () => {
 }
 
 // State loads before the first render so persisted threads never flash.
-void hydrate({ readOnly: isIdeWindow }).then((notice) => {
+void hydrate({ readOnly: isIdeWindow }).then(async (notice) => {
   startIdeWindow()
+  await restoreEditor()
+  startAutoSave()
+  // Before the first render, whose worktree cleanup must know what those windows have open.
+  await reopenIdeWindows()
   if (!isIdeWindow) void adoptDownloads()
   activateLanguage(useSettings.getState().language)
   applyInterfaceFontSize(useSettings.getState().interfaceFontSize)
+  watchSystemContrast(() => useSettings.getState().contrast)
   createRoot(root).render(
     <StrictMode>
       <I18nProvider i18n={i18n}>

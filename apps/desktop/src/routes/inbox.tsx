@@ -8,6 +8,7 @@ import { EVERYWHERE } from '@/features/inbox/constants'
 import { inboxSummary, scopedInbox, selectedEntry } from '@/features/inbox/sections'
 import type { InboxScope } from '@/features/inbox/types'
 import { useInbox, useUpcomingRuns } from '@/features/inbox/utils'
+import { InboxJobs } from '@/features/jobs/components/inbox-jobs'
 import { useNow } from '@/hooks/use-now'
 
 const NOW_TICK_MS = 30_000
@@ -38,6 +39,7 @@ function Page() {
   return (
     <div className='flex h-full min-w-0 flex-col bg-background'>
       <InboxHeader summary={inboxSummary(shown)} scope={scope} onScopeChange={setPickedScope} />
+      {scope.kind === 'computer' && scope.environmentId !== null ? null : <InboxJobs now={now} />}
       <div className='flex min-h-0 flex-1'>
         <InboxList
           inbox={shown}

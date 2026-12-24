@@ -1,28 +1,26 @@
 import { describe, expect, it } from 'vitest'
 import type { ChatItem, Thread, ThreadBot, UserItem } from '@/features/workspace/types'
 import type { Bot, ChannelRequest, Trigger } from '@/lib/ipc'
+import { lowerAccess } from './caps'
+import { homeChatOf, workersOf } from './chats'
 import type { TriggerRun } from './types'
 import {
-  botHandle,
   botThreadIds,
   chatFilterOf,
-  chatOf,
+  chatRunState,
+  isBlocking,
   isGithubLogin,
-  lowerAccess,
   needsYouCount,
   pickBotProject,
   promptRequestOf,
-  repeatFromToolArgs,
   repeatText,
   repliesDue,
   repoFromInput,
-  runEnd,
+  runRequestOf,
   triggerAfter,
   triggerEntries,
   triggerPrompt,
-  turnReply,
-  workInFromToolArgs,
-  workersOf
+  turnReply
 } from './views'
 
 const thread = (id: string, bot: ThreadBot | undefined, patch: Partial<Thread> = {}) =>
@@ -30,19 +28,10 @@ const thread = (id: string, bot: ThreadBot | undefined, patch: Partial<Thread> =
 
 const worker = (botId: string): ThreadBot => ({ botId, role: 'worker', source: 'chat', requester: null })
 
-describe('botHandle', () => {
-  it('follows the Rust slug rule', () => {
-    expect(botHandle('Moss')).toBe('moss')
-    expect(botHandle('  Fern  Bot! ')).toBe('fern-bot')
-    expect(botHandle('Ünïcode')).toBe('n-code')
-    expect(botHandle('日本')).toBe('bot')
-    expect(botHandle('a'.repeat(50))).toHaveLength(32)
-  })
-})
-
 describe('bot threads', () => {
   const threads = [
     thread('archived-chat', { botId: 'b1', role: 'chat' }, { archivedAt: 2 }),
+    thread('side', { botId: 'b1', role: 'chat', side: true }),
     thread('chat', { botId: 'b1', role: 'chat' }),
     thread('old', worker('b1'), { updatedAt: 1 }),
     thread('new', worker('b1'), { updatedAt: 5 }),
@@ -51,11 +40,11 @@ describe('bot threads', () => {
     thread('plain', undefined)
   ]
 
-  it('finds the chat and the live workers, newest first', () => {
-    expect(chatOf(threads, 'b1')?.id).toBe('chat')
-    expect(chatOf(threads, 'b3')).toBeNull()
+  it('finds the home chat and the live workers, newest first', () => {
+    expect(homeChatOf(threads, 'b1')?.id).toBe('chat')
+    expect(homeChatOf(threads, 'b3')).toBeNull()
     expect(workersOf(threads, 'b1').map((item) => item.id)).toEqual(['new', 'old'])
-    expect(botThreadIds(threads, 'b1')).toEqual(['archived-chat', 'chat', 'old', 'new', 'gone'])
+    expect(botThreadIds(threads, 'b1')).toEqual(['archived-chat', 'side', 'chat', 'old', 'new', 'gone'])
   })
 
   it('counts approvals and questions across the bot threads', () => {
@@ -94,6 +83,9 @@ const trigger = (patch: Partial<Trigger> = {}): Trigger => ({
   workIn: { type: 'chat' },
   access: 'auto',
   enabled: true,
+  overlap: 'skip',
+  retries: 0,
+  proposal: null,
   anchorAt: 100,
   createdAt: 100,
   ...patch
@@ -110,23 +102,31 @@ const run = (patch: Partial<TriggerRun> = {}): TriggerRun => ({
   status: 'running',
   late: false,
   reason: null,
+  kind: 'schedule',
+  request: null,
+  requestId: null,
+  detail: null,
+  url: null,
+  failedTries: 0,
+  retryAt: null,
+  isStuck: false,
+  costUsd: null,
+  tokens: null,
   ...patch
 })
 
 describe('trigger entries', () => {
   const bot = { id: 'b1', paused: false, triggers: [trigger()] } as Bot
 
-  it('count from the latest run and say when one is going', () => {
+  it('count from the latest run', () => {
     expect(triggerAfter(trigger(), [])).toBe(100)
     expect(triggerAfter(trigger(), [run({ startedAt: 50 }), run({ startedAt: 900 })])).toBe(900)
     expect(triggerEntries([bot], { t1: [run()] })).toEqual([
       {
-        id: 't1',
-        botId: 'b1',
-        repeat: { type: 'weekdays', hour: 9, minute: 0 },
+        id: 'b1',
         enabled: true,
-        after: 500,
-        running: true
+        missed: { type: 'run' },
+        times: [{ id: 't1', when: { type: 'schedule', repeat: { type: 'weekdays', hour: 9, minute: 0 } }, after: 500 }]
       }
     ])
   })
@@ -134,9 +134,14 @@ describe('trigger entries', () => {
   it('turn off with the trigger or a paused bot, and skip event triggers', () => {
     const paused = { ...bot, paused: true }
     expect(triggerEntries([paused], {})[0]?.enabled).toBe(false)
-    expect(triggerEntries([{ ...bot, triggers: [trigger({ enabled: false })] }], {})[0]?.enabled).toBe(false)
-    const github = trigger({ when: { type: 'github', event: 'ciFailed', repos: [], branch: null, label: null } })
+    expect(triggerEntries([{ ...bot, triggers: [trigger({ enabled: false })] }], {})).toEqual([])
+    const github = trigger({ when: { type: 'github', event: 'ciFailed', repos: [], filters: [] } })
     expect(triggerEntries([{ ...bot, triggers: [github] }], {})).toEqual([])
+  })
+
+  it('leave out a trigger someone else asked for until the owner approves it', () => {
+    const asked = trigger({ proposal: { by: 'ana-k', cap: 'supervised' } })
+    expect(triggerEntries([{ ...bot, triggers: [asked] }], {})).toEqual([])
   })
 })
 
@@ -147,55 +152,10 @@ describe('lowerAccess', () => {
   })
 })
 
-describe('repeatFromToolArgs', () => {
-  it('reads each kind', () => {
-    expect(repeatFromToolArgs({ every: 'weekday', hour: 9 })).toEqual({ type: 'weekdays', hour: 9, minute: 0 })
-    expect(repeatFromToolArgs({ every: 'hour', minute: 15 })).toEqual({ type: 'hourly', minute: 15 })
-    expect(repeatFromToolArgs({ every: 'week', weekday: 5, hour: 17, minute: 30 })).toEqual({
-      type: 'weekly',
-      weekday: 5,
-      hour: 17,
-      minute: 30
-    })
-    expect(repeatFromToolArgs({ every: 'cron', cron: ' 0 9 * * 1-5 ' })).toEqual({
-      type: 'custom',
-      cron: '0 9 * * 1-5'
-    })
-  })
-
-  it('refuses missing or bad fields', () => {
-    for (const args of [
-      {},
-      { every: 'daily', hour: 9 },
-      { every: 'day' },
-      { every: 'day', hour: 24 },
-      { every: 'day', hour: 9, minute: 7.5 },
-      { every: 'week', hour: 9 },
-      { every: 'cron', cron: '  ' }
-    ]) {
-      expect(repeatFromToolArgs(args)).toHaveProperty('refusal')
-    }
-  })
-
+describe('repeatText', () => {
   it('describes repeats in English for the agent', () => {
     expect(repeatText({ type: 'weekdays', hour: 9, minute: 5 })).toBe('every weekday at 09:05')
-    expect(repeatText({ type: 'weekly', weekday: 5, hour: 17, minute: 0 })).toBe('every Friday at 17:00')
-  })
-})
-
-describe('workInFromToolArgs', () => {
-  const cors = { id: 'p1', name: 'cors', path: '/w/cors' }
-  const bot = { name: 'Moss', projects: [cors] }
-
-  it('defaults to the chat and picks a project for workers', () => {
-    expect(workInFromToolArgs(bot, [cors], {})).toEqual({ type: 'chat' })
-    expect(workInFromToolArgs(bot, [cors], { workIn: 'worktree', project: 'cors' })).toEqual({
-      type: 'worktree',
-      projectId: 'p1'
-    })
-    expect(workInFromToolArgs(bot, [cors], { workIn: 'checkout' })).toEqual({ type: 'checkout', projectId: 'p1' })
-    expect(workInFromToolArgs(bot, [cors], { workIn: 'cloud' })).toHaveProperty('refusal')
-    expect(workInFromToolArgs(bot, [], { workIn: 'worktree', project: 'cors' })).toHaveProperty('refusal')
+    expect(repeatText({ type: 'weekly', weekdays: [5], hour: 17, minute: 0 })).toBe('every Friday at 17:00')
   })
 })
 
@@ -209,22 +169,57 @@ describe('triggerPrompt', () => {
   })
 })
 
-describe('runEnd', () => {
-  const idle = { turnStartedAt: null, queue: [], lastTurnEndedAt: 800, lastTurnStatus: 'done' as const }
+describe('runs', () => {
+  const prompt = (runId: string, patch: Partial<UserItem> = {}): UserItem => ({
+    id: `p-${runId}`,
+    kind: 'user',
+    text: 'Triage.',
+    images: [],
+    messageId: null,
+    fileSnapshot: { kind: 'none' },
+    request: runRequestOf(trigger(), run({ id: runId })),
+    ...patch
+  })
+  const idle = { turnStartedAt: null, queue: [], lastTurnStatus: 'done' as const }
+  const turn = { durationMs: 1, status: 'done' as const, costUsd: 0.2, tokens: 90 }
 
-  it('waits while the thread has work for the run', () => {
-    expect(runEnd(run(), { ...idle, turnStartedAt: 700 }, 1000)).toBeNull()
-    expect(runEnd(run(), { ...idle, queue: [{ id: 'q', text: 'x', images: [] }] }, 1000)).toBeNull()
-    expect(runEnd(run(), { ...idle, lastTurnEndedAt: 400 }, 1000)).toBeNull()
+  it('work with the access of the trigger at a time that was due', () => {
+    expect(runRequestOf(trigger({ access: 'supervised' }), run())).toMatchObject({
+      access: 'supervised',
+      source: 'trigger',
+      trigger: 'Weekday triage',
+      runId: 'r1'
+    })
   })
 
-  it('ends with the turn, or fails when the thread is gone', () => {
-    expect(runEnd(run(), idle, 1000)).toEqual({ status: 'done', endedAt: 800, reason: null })
-    expect(runEnd(run(), undefined, 1000)).toEqual({
-      status: 'failed',
-      endedAt: 1000,
-      reason: 'its thread was deleted'
-    })
+  it('end with their own turn, not with the next one in the chat', () => {
+    expect(chatRunState({ ...idle, turnStartedAt: 5, items: [prompt('r1')] }, 'r1')).toEqual({ state: 'going' })
+    const queued = {
+      id: 'q',
+      text: 'x',
+      images: [],
+      request: runRequestOf({ name: 'Weekday triage', access: 'auto' }, { id: 'r1', request: null })
+    }
+    expect(chatRunState({ ...idle, items: [], queue: [queued] }, 'r1')).toEqual({ state: 'going' })
+    const next = { ...idle, turnStartedAt: 9, items: [prompt('r1', { turn }), prompt('r2')] }
+    expect(chatRunState(next, 'r1')).toMatchObject({ state: 'ended', status: 'done', costUsd: 0.2, tokens: 90 })
+    expect(chatRunState(next, 'r2')).toEqual({ state: 'going' })
+  })
+
+  it('end when quitting cut the turn off, or the prompt is gone', () => {
+    const cut = { ...idle, lastTurnStatus: 'stopped' as const, items: [prompt('r1')] }
+    expect(chatRunState(cut, 'r1')).toMatchObject({ state: 'ended', status: 'stopped' })
+    expect(chatRunState({ ...idle, items: [] }, 'r1')).toEqual({ state: 'gone' })
+    expect(chatRunState(undefined, 'r1')).toEqual({ state: 'gone' })
+  })
+
+  it('hold up later ones, except one that waits for an approval too long', () => {
+    expect(isBlocking(run(), 'wait')).toBe(true)
+    expect(isBlocking(run({ isStuck: true }), 'wait')).toBe(false)
+    expect(isBlocking(run({ isStuck: true }), 'skip')).toBe(true)
+    expect(isBlocking(run({ status: 'queued', retryAt: 9 }), 'wait')).toBe(true)
+    expect(isBlocking(run({ status: 'queued' }), 'wait')).toBe(false)
+    expect(isBlocking(run({ status: 'done' }), 'wait')).toBe(false)
   })
 })
 
@@ -250,6 +245,8 @@ describe('chat channels', () => {
     number: 201,
     url: 'https://github.com/rs/cors/issues/201#issuecomment-1',
     text: '@moss look',
+    title: 'CORS preflight fails',
+    test: null,
     prompt: '[GitHub · …]',
     reply: true,
     receivedAt: 1,
@@ -261,7 +258,7 @@ describe('chat channels', () => {
     expect(chatFilterOf(prompt('a'))).toBe('you')
     expect(chatFilterOf(null)).toBe('you')
     expect(chatFilterOf(prompt('b', { text: '[Trigger "Triage" · scheduled]' }))).toBe('triggers')
-    expect(chatFilterOf(prompt('c', { request: promptRequestOf(request(), null) }))).toBe('github')
+    expect(chatFilterOf(prompt('c', { request: promptRequestOf(request(), null) }))).toBe('triggers')
     expect(chatFilterOf(prompt('d', { request: promptRequestOf(request(), { name: 'Mentions' }) }))).toBe('triggers')
   })
 
@@ -284,7 +281,11 @@ describe('chat channels', () => {
       { id: 'a2', kind: 'assistant', text: 'Fixed in #220.' },
       prompt('p2', { request: { ...tag, requestId: 'r2' }, turn: { durationMs: 1, status: 'failed', costUsd: null } }),
       prompt('p3', { request: { ...tag, requestId: 'r3' } }),
-      prompt('p4', { turn: { durationMs: 1, status: 'done', costUsd: null } })
+      prompt('p4', { turn: { durationMs: 1, status: 'done', costUsd: null } }),
+      prompt('p5', {
+        request: { ...tag, requestId: 'r5', runId: 'run' },
+        turn: { durationMs: 1, status: 'done', costUsd: null }
+      })
     ]
     expect(repliesDue(items, new Set())).toEqual([
       { requestId: 'r1', text: 'Fixed in #220.' },

@@ -2,6 +2,7 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { useNavigate } from '@tanstack/react-router'
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { isOnBotPage } from '@/features/bots/chats'
 import { AgentLogo } from '@/features/threads/components/agent-logo'
 import { ProjectAvatar } from '@/features/workspace/components/project-avatar'
 import { useWorkspace } from '@/features/workspace/store'
@@ -40,7 +41,8 @@ export const SplitThreadPicker = () => {
   const candidates = threads.filter(
     (thread) =>
       thread.schedule === undefined &&
-      thread.bot?.role !== 'chat' &&
+      thread.helper === undefined &&
+      !isOnBotPage(thread) &&
       thread.settledAt === null &&
       thread.archivedAt === null &&
       !shown.has(thread.id)

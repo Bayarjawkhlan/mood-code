@@ -877,6 +877,7 @@ function answer(command: Command, connection: Connection): Answer {
     case 'fileCreate':
     case 'fileRename':
     case 'fileTrash':
+    case 'projectSearch':
     case 'fileTransfer':
     case 'fileWatch':
     case 'fileUnwatch':

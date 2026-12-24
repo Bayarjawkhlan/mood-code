@@ -2,6 +2,7 @@ export type ThreadMenuEntry =
   | 'location'
   | 'projectSettings'
   | 'fork'
+  | 'job'
   | 'separator'
   | 'branch'
   | 'commitPush'
@@ -17,6 +18,7 @@ export type ThreadMenuContext = {
   hasLocation: boolean
   hasProject: boolean
   canFork: boolean
+  hasJobEntry: boolean
   isRepo: boolean
   isGithubOn: boolean
   hasSummary: boolean
@@ -39,6 +41,7 @@ export const threadMenuEntries = (context: ThreadMenuContext): Array<ThreadMenuE
   if (context.hasLocation) entries.push('location')
   if (context.hasLocation && context.hasProject) entries.push('projectSettings')
   if (context.canFork) entries.push('fork')
+  if (context.hasJobEntry) entries.push('job')
   entries.push('separator')
   if (context.isRepo) {
     entries.push('branch', 'commitPush', 'commit', 'push')

@@ -24,12 +24,15 @@ import {
   ANSI_COLOURS,
   BELL_COOLDOWN_MS,
   DEFAULT_TERMINAL_FONT_SIZE,
+  MAX_FOLDERS,
   MAX_PANES_PER_TAB,
   MAX_PHONE_COLUMNS,
   MAX_PHONE_ROWS,
   MAX_TERMINAL_TITLE_LENGTH,
   TERMINAL_PANEL_ATTRIBUTE
 } from './constants'
+import { placeLinks } from './place-links'
+import { folderInMark } from './places'
 import { useTerminals } from './store'
 import type { CloseTarget, ProjectTerminalTab, TerminalRun } from './types'
 
@@ -46,6 +49,7 @@ type Pane = {
   webgl: WebglAddon | null
   host: HTMLDivElement
   cwd: string | null
+  folders: ReadonlyArray<string>
   ptyId: number | null
   // Keystrokes typed before the shell has started; sent once it has.
   pending: string
@@ -76,6 +80,17 @@ const panes = new Map<string, Pane>()
 let focusTarget: string | 'active' | null = null
 let focusBeforeOpen: HTMLElement | null = null
 
+const activityListeners = new Set<() => void>()
+
+const tellActivity = () => {
+  for (const listener of activityListeners) listener()
+}
+
+export const onTerminalActivity = (listener: () => void) => {
+  activityListeners.add(listener)
+  return () => void activityListeners.delete(listener)
+}
+
 const cssVariable = (name: string) => getComputedStyle(document.documentElement).getPropertyValue(name).trim()
 
 const terminalTheme = (): ITheme => {
@@ -97,6 +112,8 @@ const behaviour = (): ITerminalOptions => {
     scrollSensitivity: Number(settings.terminalScrollSpeed),
     fastScrollSensitivity: Number(settings.terminalFastScrollSpeed),
     scrollOnUserInput: settings.terminalScrollOnInput,
+    cursorStyle: settings.terminalCursor,
+    cursorBlink: settings.terminalCursorBlink,
     drawBoldTextInBrightColors: settings.terminalBoldBright,
     macOptionIsMeta: settings.terminalOptionAsAlt === 'both',
     // xterm selects the word under a right click on macOS, which would leave a selection behind every paste.
@@ -104,12 +121,16 @@ const behaviour = (): ITerminalOptions => {
   }
 }
 
+const lineHeight = () => Number(useSettings.getState().terminalLineHeight)
+
 const BEHAVIOUR_FIELDS = [
   'terminalScrollback',
   'terminalScrollSpeed',
   'terminalFastScrollSpeed',
   'terminalScrollOnInput',
   'terminalBoldBright',
+  'terminalCursor',
+  'terminalCursorBlink',
   'terminalOptionAsAlt',
   'terminalRightClickPaste'
 ] as const
@@ -152,14 +173,20 @@ useSettings.subscribe((state, previous) => {
       applyRenderer(pane)
     })
   }
-  if (state.codeFontFamily !== previous.codeFontFamily) {
-    const fontFamily = cssVariable('--code-font-family')
+  if (
+    state.codeFontFamily !== previous.codeFontFamily ||
+    state.terminalFontFamily !== previous.terminalFontFamily ||
+    state.terminalLineHeight !== previous.terminalLineHeight
+  ) {
+    const fontFamily = cssVariable('--terminal-font-family')
     panes.forEach((pane, paneId) => {
       pane.term.options.fontFamily = fontFamily
+      pane.term.options.lineHeight = lineHeight()
       fitPane(paneId, pane)
     })
   }
-  if (state.theme === previous.theme && state.userThemes === previous.userThemes) return
+  const hasSameThemes = state.userThemes === previous.userThemes && state.pluginThemes === previous.pluginThemes
+  if (state.theme === previous.theme && hasSameThemes) return
   const theme = terminalTheme()
   panes.forEach((pane) => {
     pane.term.options.theme = theme
@@ -256,10 +283,9 @@ const handleKey = (pane: Pane, event: KeyboardEvent) => {
 
 const createPane = (paneId: string, cwd: string | null) => {
   const term = new Terminal({
-    fontFamily: cssVariable('--code-font-family'),
+    fontFamily: cssVariable('--terminal-font-family'),
     fontSize: fontSize(),
-    lineHeight: 1.2,
-    cursorBlink: true,
+    lineHeight: lineHeight(),
     ...behaviour(),
     // The ghost suggestion is a decoration, which xterm still gates behind its proposed API.
     allowProposedApi: true,
@@ -278,6 +304,7 @@ const createPane = (paneId: string, cwd: string | null) => {
     webgl: null,
     host,
     cwd,
+    folders: cwd === null ? [] : [cwd],
     ptyId: null,
     pending: '',
     opened: false,
@@ -301,9 +328,15 @@ const createPane = (paneId: string, cwd: string | null) => {
   term.attachCustomKeyEventHandler((event) => handleKey(pane, event))
   term.parser.registerOscHandler(133, (data) => {
     handlePromptMark(pane, data)
+    tellActivity()
     return true
   })
   term.parser.registerOscHandler(633, (data) => {
+    const folder = folderInMark(data)
+    if (folder !== null && folder !== pane.folders[0]) {
+      const others = pane.folders.filter((item) => item !== folder && item !== cwd)
+      pane.folders = [folder, ...others.slice(0, MAX_FOLDERS), ...(cwd === null || cwd === folder ? [] : [cwd])]
+    }
     if (data !== 'R') return false
     pane.rightPrompt?.marker.dispose()
     const marker = term.registerMarker(0)
@@ -314,6 +347,7 @@ const createPane = (paneId: string, cwd: string | null) => {
     copyFromProgram(data)
     return true
   })
+  term.registerLinkProvider(placeLinks(term, cwd ?? '', () => pane.folders))
   host.addEventListener('mouseup', () => copySelection(pane))
   host.addEventListener('contextmenu', (event) => pasteOnRightClick(pane, event))
   term.onWriteParsed(() => refreshSuggestion(pane))
@@ -590,6 +624,7 @@ export const remoteTerminalsConnected = (environmentId: string) => {
 
 const startShell = async (paneId: string, pane: Pane) => {
   pane.started = true
+  tellActivity()
   if (pane.remote) return startRemoteShell(paneId, pane, pane.remote)
   const shell = useSettings.getState().terminalShell ?? null
   const projectRoots = useWorkspace.getState().projects.map((project) => project.path)
@@ -663,6 +698,7 @@ const disposePane = (paneId: string) => {
   panes.delete(paneId)
   pane.disposed = true
   pane.onActivity?.('exited')
+  tellActivity()
   pane.observer?.disconnect()
   pane.host.remove()
   pane.term.dispose()
@@ -849,6 +885,12 @@ export const splitTerminal = (tabId: string, cwd: string | null) => {
 
 // Known only in shells with the OSC 133 integration; others always read as idle.
 const isPaneBusy = (paneId: string) => panes.get(paneId)?.prompt === 'running'
+
+// A shell that never says whether something runs in it counts as busy, so nobody loses what it runs.
+export const busyFolders = () =>
+  [...panes.values()].flatMap(({ cwd, remote, started, prompt }) =>
+    cwd !== null && remote === null && started && (prompt === 'running' || prompt === 'unknown') ? [cwd] : []
+  )
 
 const isTabBusy = (tabId: string) =>
   useTerminals

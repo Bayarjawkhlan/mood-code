@@ -1,7 +1,9 @@
 import { create } from 'zustand'
 import { showPage } from '@/features/shell/utils'
 import { DEFAULT_SIDEBAR_ITEMS } from '@/features/sidebar/nav'
-import { themeScheme, writeUserThemes } from '@/features/themes/utils'
+import { DEFAULT_CARD_LINES, DEFAULT_ROW_LAYOUT } from '@/features/sidebar/row-layout'
+import { applyContrast } from '@/features/themes/contrast'
+import { customThemes, themeScheme, writeUserThemes } from '@/features/themes/utils'
 import { DEFAULT_SNOOZE_PRESETS } from '@/features/workspace/constants'
 import { activateLanguage } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
@@ -13,6 +15,7 @@ import {
   NEW_THREAD_PROJECT,
   SETTINGS_SECTIONS
 } from './constants'
+import { DEFAULT_THREAD_TREE } from './options'
 import type { Settings, SettingsSection } from './types'
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -33,28 +36,66 @@ export const DEFAULT_SETTINGS: Settings = {
   quitMode: 'hold',
   keepAwake: false,
   sidebarItems: [...DEFAULT_SIDEBAR_ITEMS],
+  rowLayout: DEFAULT_ROW_LAYOUT,
+  rowSpacing: 'normal',
+  hoverCard: true,
+  hoverCardLines: DEFAULT_CARD_LINES,
   threadTimes: 'relative',
+  ...DEFAULT_THREAD_TREE,
+  projectOrder: 'added',
+  threadOrder: 'activity',
   timeFormat: 'system',
   language: 'system',
   theme: 'theme',
   userThemes: [],
+  pluginThemes: [],
+  hiddenTabs: [],
   interfaceFontFamily: DEFAULT_INTERFACE_FONT,
   interfaceFontSize: 13,
   chatWidth: 'comfortable',
   sendWith: 'enter',
+  enterWhileWorking: 'queue',
+  openThreadAt: 'end',
   toolCalls: 'all',
+  htmlPages: 'page',
   cacheCountdown: true,
   ideSidebarSide: 'left',
   codeFontFamily: DEFAULT_CODE_FONT,
+  terminalFontFamily: '',
+  contrast: 'system',
+  motion: 'system',
+  chatCodeWrap: false,
   editorFontSize: 13,
   editorWordWrap: false,
+  editorBreadcrumbs: true,
+  editorStickyScroll: true,
+  editorPreviewTabs: true,
   formatOnSave: true,
+  editorIndent: 'space-2',
+  trimTrailingSpaces: false,
+  finalNewline: false,
+  autoSave: 'off',
+  askBeforeClosing: false,
   languageFeatures: true,
+  editorChangeMarks: true,
+  editorBlame: true,
+  editorIndentGuides: true,
+  editorBracketColors: false,
+  editorWhitespace: 'off',
+  editorRulers: '',
+  editorLinkedTags: true,
+  editorEmmet: true,
+  snippets: [],
+  organizeImportsOnSave: false,
+  updateImportsOnMove: 'ask',
+  editorInlayHints: false,
+  editorSemanticColors: true,
   iconTheme: 'material',
   customFormatters: [],
   disabledFormatters: [],
   useProjectFormatter: true,
   diffLayout: 'split',
+  diffFilesStart: 'open',
   diffHideWhitespace: false,
   diffWordWrap: false,
   diffLineNumbers: true,
@@ -73,10 +114,14 @@ export const DEFAULT_SETTINGS: Settings = {
   autoSettle: false,
   autoSettleDays: 7,
   autoSettleKeepUnread: false,
+  autoSettleKeepOpenPr: true,
+  settleMerged: false,
   settleScheduleRuns: true,
   subThreadsMax: 6,
-  subThreadDepth: 2,
+  subThreadDepth: 4,
   subThreadsOtherProviders: false,
+  subThreadsAutoClose: true,
+  coordinatorsApprove: false,
   voiceLanguage: 'system',
   voiceModel: 'whisper-base',
   // Empty is the system default input.
@@ -94,6 +139,9 @@ export const DEFAULT_SETTINGS: Settings = {
   prUseTemplate: true,
   prFillWithAgent: false,
   prOpenInBrowser: false,
+  mergeWith: 'last',
+  lastMergeMethod: '',
+  agentCredits: 'keep',
   keepMainUpToDate: false,
   worktreeLocation: '',
   worktreeFromRemote: true,
@@ -115,6 +163,9 @@ export const DEFAULT_SETTINGS: Settings = {
   terminalFastScrollSpeed: '5',
   terminalScrollback: '10000',
   terminalGpu: 'auto',
+  terminalCursor: 'block',
+  terminalCursorBlink: true,
+  terminalLineHeight: '1.2',
   terminalBoldBright: true,
   usageDisplay: 'left',
   usageModelWindows: false,
@@ -122,7 +173,8 @@ export const DEFAULT_SETTINGS: Settings = {
   simulatorColdBoot: false,
   agentsUseSimulators: true,
   autoCheckUpdates: true,
-  skippedUpdateVersion: ''
+  skippedUpdateVersion: '',
+  projectChecks: {}
 }
 
 type SettingsStore = Settings & {
@@ -134,7 +186,7 @@ export const applyInterfaceFontSize = (size: number) => {
   document.documentElement.style.fontSize = `${(size / 14) * 100}%`
 }
 
-export const isDarkTheme = (theme: string) => themeScheme(theme, useSettings.getState().userThemes) !== 'light'
+export const isDarkTheme = (theme: string) => themeScheme(theme, customThemes(useSettings.getState())) !== 'light'
 
 export const useSettings = create<SettingsStore>()((set) => ({
   ...DEFAULT_SETTINGS,
@@ -145,10 +197,24 @@ export const useSettings = create<SettingsStore>()((set) => ({
 useSettings.subscribe((state, previous) => {
   const root = document.documentElement
   if (state.language !== previous.language) activateLanguage(state.language)
-  if (state.userThemes !== previous.userThemes) writeUserThemes(state.userThemes)
-  if (state.theme !== previous.theme || state.userThemes !== previous.userThemes) {
+  const hasNewThemes = state.userThemes !== previous.userThemes || state.pluginThemes !== previous.pluginThemes
+  if (hasNewThemes) writeUserThemes(customThemes(state))
+  if (state.theme !== previous.theme || hasNewThemes) {
     root.dataset.theme = state.theme
     root.classList.toggle('dark', isDarkTheme(state.theme))
+  }
+  if (state.theme !== previous.theme || hasNewThemes || state.contrast !== previous.contrast) {
+    applyContrast(state.contrast)
+  }
+  if (state.motion !== previous.motion) {
+    if (state.motion === 'reduced') root.dataset.motion = 'reduced'
+    else delete root.dataset.motion
+  }
+  if (state.chatCodeWrap !== previous.chatCodeWrap) {
+    root.style.setProperty('--chat-code-white-space', state.chatCodeWrap ? 'pre-wrap' : null)
+  }
+  if (state.terminalFontFamily !== previous.terminalFontFamily) {
+    root.style.setProperty('--terminal-font-family', state.terminalFontFamily.trim() || null)
   }
   if (state.interfaceFontFamily !== previous.interfaceFontFamily) {
     const family = state.interfaceFontFamily.trim()

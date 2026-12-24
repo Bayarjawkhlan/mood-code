@@ -6,6 +6,10 @@ import { useLingui } from '@lingui/react/macro'
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Toggle } from '@/components/ui/toggle'
 import { ToggleGroup, ToggleGroupItem } from '@/components/ui/toggle-group'
+import { baseName } from '@/features/files/paths'
+import { goToChange, revertAt, stageAt } from '@/features/git-editor/commands'
+import { changesInDiff } from '@/features/git-editor/diff-actions'
+import { useGitEditor } from '@/features/git-editor/store'
 import { useGit } from '@/features/git/store'
 import { ReviewBar } from '@/features/review-notes/components/review-bar'
 import { reviewNotesExtension } from '@/features/review-notes/extension'
@@ -13,19 +17,19 @@ import { reviewKey } from '@/features/review-notes/store'
 import { DIFF_CONTEXT_OPTIONS } from '@/features/settings/constants'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
-import { Columns2Icon, PilcrowIcon, RowsIcon } from 'lucide-react'
-import { useEditor } from '../store'
-import type { DiffMode, DiffTab } from '../types'
+import { cn } from '@/lib/utils'
+import { ChevronDownIcon, ChevronUpIcon, Columns2Icon, PilcrowIcon, PlusIcon, RowsIcon, Undo2Icon } from 'lucide-react'
 import {
   diffExtensions,
+  diffOriginal,
   diffRevision,
-  ignoringWhitespace,
-  languageCompartment,
   loadDiffBuffer,
-  loadLanguage,
   reloadDiffIfClean,
   subscribeDiffs
-} from '../utils'
+} from '../buffers'
+import { ignoringWhitespace, languageCompartment, loadLanguage } from '../extensions'
+import { useEditor } from '../store'
+import type { DiffMode, DiffTab } from '../types'
 
 type DiffEditorProps = { groupId: string; tab: DiffTab }
 
@@ -37,12 +41,17 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
   const showLineNumbers = useSettings((state) => state.diffLineNumbers)
   const context = useSettings((state) => state.diffContext)
   const gitStatus = useGit((state) => state.status)
+  const canStage = useGitEditor((state) => state.bases[tab.path]?.type === 'known')
+  const isComparing = useEditor((state) => state.diskChanges[tab.id]?.isComparing === true)
 
   const hostRef = useRef<HTMLDivElement>(null)
+  const viewsRef = useRef<ReadonlyArray<EditorView>>([])
   const [error, setError] = useState<string | null>(null)
   const [isDeleted, setIsDeleted] = useState(false)
 
-  const { id, root, relativePath, path, mode, hideWhitespace, originalPath } = tab
+  const { id, root, relativePath, path, mode, hideWhitespace, originalPath, versus } = tab
+  // Lines can be staged and discarded only against the last commit.
+  const isAgainstHead = versus === undefined && originalPath === undefined
 
   const revision = useSyncExternalStore(subscribeDiffs, () => diffRevision(id))
 
@@ -54,15 +63,17 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
 
     const show = async () => {
       try {
-        const buffer = await loadDiffBuffer(id, root, relativePath, path, originalPath)
+        const buffer = await loadDiffBuffer(id, root, relativePath, path, originalPath, versus)
         if (cancelled) return
         setError(null)
         setIsDeleted(buffer.modified === null)
         const extensions = diffExtensions(id, fontSize, wordWrap, showLineNumbers)
         const key = reviewKey({ kind: 'local', root })
-        const oldNotes = reviewNotesExtension({ key, path: relativePath, side: 'old' })
-        const newNotes = reviewNotesExtension({ key, path: relativePath, side: 'new' })
-        const original = buffer.original ?? ''
+        // Notes stand at lines of the last commit and the file, so other versions show none.
+        const notesOn = (side: 'old' | 'new') =>
+          isAgainstHead ? reviewNotesExtension({ key, path: relativePath, side }) : []
+        const actions = isAgainstHead && !isComparing ? changesInDiff(path, id) : { old: [], shown: [] }
+        const original = diffOriginal(id)
         const modified = buffer.modified ?? ''
         const diffConfig: DiffConfig | undefined = hideWhitespace ? ignoringWhitespace : undefined
         const { lines } = DIFF_CONTEXT_OPTIONS.find((option) => option.id === context) ?? DIFF_CONTEXT_OPTIONS[0]
@@ -70,8 +81,8 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
         let views: Array<EditorView>
         if (mode === 'split') {
           const merge = new MergeView({
-            a: { doc: original, extensions: [extensions.original, oldNotes] },
-            b: { doc: modified, extensions: [extensions.modified, newNotes] },
+            a: { doc: original, extensions: [extensions.original, notesOn('old'), actions.old] },
+            b: { doc: modified, extensions: [extensions.modified, notesOn('new'), actions.shown] },
             parent: host,
             gutter: true,
             collapseUnchanged,
@@ -86,7 +97,8 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
               doc: modified,
               extensions: [
                 extensions.modified,
-                newNotes,
+                notesOn('new'),
+                actions.shown,
                 unifiedMergeView({
                   original,
                   gutter: true,
@@ -100,6 +112,7 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
           views = [view]
           destroy = () => view.destroy()
         }
+        viewsRef.current = views
         if (useEditor.getState().focusedGroupId === groupId) views.at(-1)?.focus()
         const language = await loadLanguage(path)
         if (cancelled || !language) return
@@ -120,6 +133,9 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
     relativePath,
     path,
     originalPath,
+    versus,
+    isAgainstHead,
+    isComparing,
     mode,
     hideWhitespace,
     fontSize,
@@ -131,8 +147,30 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
 
   // A commit, checkout or save elsewhere changes either side; reload unless the user has unsaved edits here.
   useEffect(() => {
-    void reloadDiffIfClean(id, root, relativePath, originalPath)
-  }, [id, root, relativePath, originalPath, gitStatus])
+    void reloadDiffIfClean(id, root, relativePath, originalPath, versus)
+  }, [id, root, relativePath, originalPath, versus, gitStatus])
+
+  // The side with a selection, else the one last clicked, else the file as it is now.
+  const viewInUse = () => {
+    const views = viewsRef.current
+    return (
+      views.find((view) => view.state.selection.ranges.some((range) => !range.empty)) ??
+      views.find((view) => view.hasFocus) ??
+      views.at(-1) ??
+      null
+    )
+  }
+
+  const titleOf = () => {
+    if (isComparing) return t`On disk → unsaved`
+    if (versus?.modified) {
+      const { label } = versus.modified
+      return versus.original.name === null ? t`new in ${label}` : `${versus.original.label} → ${label}`
+    }
+    const other = versus?.original.label ?? (originalPath && baseName(originalPath))
+    if (other) return isDeleted ? t`${other} → deleted` : t`${other} → working tree`
+    return isDeleted ? t`HEAD → deleted` : t`HEAD → working tree`
+  }
 
   const handleModeChange = (value: string) => {
     if (value !== 'split' && value !== 'inline') return
@@ -145,14 +183,58 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
         <span className='min-w-0 truncate' title={path}>
           {relativePath}
         </span>
-        <span className='shrink-0'>{isDeleted ? t`HEAD → deleted` : t`HEAD → working tree`}</span>
+        <span className='min-w-0 shrink-[2] truncate'>{titleOf()}</span>
+        {isAgainstHead && canStage && !isComparing ? (
+          <div className='ml-auto flex shrink-0 items-center'>
+            <IconTooltip label={t`Previous change`} command='editor.previousChange'>
+              <button
+                type='button'
+                aria-label={t`Previous change`}
+                onClick={() => goToChange(viewInUse(), -1)}
+                className='icon-action size-6! focus-ring'
+              >
+                <ChevronUpIcon />
+              </button>
+            </IconTooltip>
+            <IconTooltip label={t`Next change`} command='editor.nextChange'>
+              <button
+                type='button'
+                aria-label={t`Next change`}
+                onClick={() => goToChange(viewInUse(), 1)}
+                className='icon-action size-6! focus-ring'
+              >
+                <ChevronDownIcon />
+              </button>
+            </IconTooltip>
+            <IconTooltip label={t`Stage or unstage the change or the selected lines`} command='editor.stageChange'>
+              <button
+                type='button'
+                aria-label={t`Stage or unstage the change or the selected lines`}
+                onClick={() => stageAt(viewInUse())}
+                className='icon-action size-6! focus-ring'
+              >
+                <PlusIcon />
+              </button>
+            </IconTooltip>
+            <IconTooltip label={t`Discard the change or the selected lines`} command='editor.revertChange'>
+              <button
+                type='button'
+                aria-label={t`Discard the change or the selected lines`}
+                onClick={() => revertAt(viewInUse())}
+                className='icon-action size-6! focus-ring'
+              >
+                <Undo2Icon />
+              </button>
+            </IconTooltip>
+          </div>
+        ) : null}
         <IconTooltip label={t`Hide whitespace changes`}>
           <Toggle
             size='sm'
             pressed={hideWhitespace}
             onPressedChange={(pressed) => setDiffView({ groupId, tabId: id }, { hideWhitespace: pressed })}
             aria-label={t`Hide whitespace changes`}
-            className='ml-auto h-6 px-1.5'
+            className={cn('h-6 px-1.5', !(isAgainstHead && canStage && !isComparing) && 'ml-auto')}
           >
             <PilcrowIcon className='size-3.5' />
           </Toggle>
@@ -170,7 +252,7 @@ export const DiffEditor = ({ groupId, tab }: DiffEditorProps) => {
           </IconTooltip>
         </ToggleGroup>
       </div>
-      <ReviewBar target={{ kind: 'local', root }} />
+      {isAgainstHead ? <ReviewBar target={{ kind: 'local', root }} /> : null}
       <div className='relative min-h-0 flex-1 select-text'>
         <div ref={hostRef} className='absolute inset-0 overflow-auto' />
         {error ? (

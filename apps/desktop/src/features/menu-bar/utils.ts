@@ -1,7 +1,7 @@
 import type { useNavigate } from '@tanstack/react-router'
 import { useShortcuts } from '@/features/shortcuts/store'
-import type { Command, KeyCombo, KeyOverrides } from '@/features/shortcuts/types'
-import { focusChain, formatCombo, keysOf, singleStep } from '@/features/shortcuts/utils'
+import type { Command, FocusContext, KeyCombo, KeyOverrides } from '@/features/shortcuts/types'
+import { commandForKeys, focusChain, formatCombo, keysOf, singleStep } from '@/features/shortcuts/utils'
 import { i18n, translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type { MenuCommand, MenuEntry, MenuSpec } from '@/lib/ipc'
@@ -60,7 +60,7 @@ const buildMenu = (commands: Record<string, Command>, overrides: KeyOverrides) =
           if (!commandIds.some((id) => id in commands)) return []
           const id = `${path}/${commandIds.join(',')}`
           const accelerator = menuKeys(commandIds)
-          actions.set(id, accelerator ? { kind: 'keys', combo: accelerator } : { kind: 'run', commandIds })
+          actions.set(id, accelerator ? { kind: 'keys', combo: accelerator, commandIds } : { kind: 'run', commandIds })
           const title = translate(item.title)
           const label = item.kind === 'command' ? titleWithSteps(title, commands[item.command], overrides) : title
           return [{ type: 'command', id, title: label, accelerator }]
@@ -110,14 +110,27 @@ const replayKeys = (target: Element, combo: KeyCombo, repeat: boolean) => {
   target.dispatchEvent(event)
 }
 
-const commandByFocus = (candidates: ReadonlyArray<Command>, target: Element) => {
+const commandByFocus = (candidates: ReadonlyArray<Command>, chain: ReadonlyArray<FocusContext>) => {
   if (candidates.length === 1) return candidates[0]
-  for (const context of focusChain(target)) {
+  for (const context of chain) {
     const match = candidates.find((command) => command.when === context)
     if (match) return match
   }
   return undefined
 }
+
+// The item shows the key of one of its commands. Where that key means nothing but another of them fits the focus, the
+// item stands for that one, whose own key was changed.
+export const replaysKeys = (
+  combo: KeyCombo,
+  candidates: ReadonlyArray<Command>,
+  commands: Record<string, Command>,
+  overrides: KeyOverrides,
+  chain: ReadonlyArray<FocusContext>
+) =>
+  candidates.length === 1 ||
+  commandForKeys(Object.values(commands), overrides, combo, chain) !== undefined ||
+  commandByFocus(candidates, chain) === undefined
 
 const runMenuCommand = (
   { id, repeat }: MenuCommand,
@@ -129,11 +142,12 @@ const runMenuCommand = (
   const action = actions.get(id)
   if (!action) return
   const target = document.activeElement ?? document.body
-  if (action.kind === 'keys') return replayKeys(target, action.combo, repeat)
-  if (repeat) return
-  const { commands } = useShortcuts.getState()
+  const { commands, overrides } = useShortcuts.getState()
   const candidates = action.commandIds.flatMap((commandId) => commands[commandId] ?? [])
-  commandByFocus(candidates, target)?.run({ target, navigate })
+  const chain = focusChain(target)
+  if (action.kind === 'keys' && replaysKeys(action.combo, candidates, commands, overrides, chain))
+    return replayKeys(target, action.combo, repeat)
+  if (!repeat) commandByFocus(candidates, chain)?.run({ target, navigate })
 }
 
 export const watchMenuBar = (navigate: ReturnType<typeof useNavigate>) => {

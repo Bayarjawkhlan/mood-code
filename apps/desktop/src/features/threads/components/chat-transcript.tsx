@@ -1,10 +1,12 @@
 import { useLingui as useLinguiContext } from '@lingui/react'
 import { Trans, useLingui } from '@lingui/react/macro'
-import { memo, useMemo, useState } from 'react'
+import { memo, useMemo } from 'react'
 import type { ReactNode } from 'react'
 import { StatusRing } from '@/components/status-ring'
 import { ComputeNotice } from '@/features/environments/components/compute-notice'
 import { MemoryChatLine } from '@/features/memory/components/memory-chat-line'
+import { ThreadHandoffCard } from '@/features/orchestration/components/thread-handoff-card'
+import { ThreadQuestionCard } from '@/features/orchestration/components/thread-question-card'
 import { ThreadResultCard } from '@/features/orchestration/components/thread-result-card'
 import { PreviewCards } from '@/features/previews/components/preview-cards'
 import { turnPreviews } from '@/features/previews/detect'
@@ -12,6 +14,7 @@ import type { PreviewRef } from '@/features/previews/types'
 import { PrCards } from '@/features/pull-requests/components/pr-card'
 import { PathScopeProvider } from '@/features/response-links/components/path-scope-provider'
 import { useThreadPathScope } from '@/features/response-links/utils'
+import { AutomationProposalCard } from '@/features/schedules/components/automation-proposal-card'
 import { useSettings } from '@/features/settings/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useCommandKeys } from '@/features/shortcuts/store'
@@ -21,6 +24,7 @@ import { formatDuration } from '@/features/workspace/utils'
 import { formatClock, useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
 import { ChevronRightIcon, GitForkIcon, Undo2Icon } from 'lucide-react'
+import { rowItemIds, useFoundItemId, useRevealAt, useRevealable } from '../reveal'
 import { snapshotRefOf } from '../snapshots'
 import { formatCost, formatTimer, ledgerTurns, lineTotals, workedSummary } from '../tool-runs'
 import type { LedgerTurn, TranscriptRow } from '../types'
@@ -32,6 +36,7 @@ import { SubThreadCard } from './sub-thread-card'
 import { SubagentGroup } from './subagent-group'
 import { SwitchNotice } from './switch-notice'
 import { ToolRun } from './tool-run'
+import { WorktreeNotice } from './worktree-notice'
 
 type ChatTranscriptProps = {
   threadId: string
@@ -66,10 +71,11 @@ export const ChatTranscript = ({
   const pullRequests = useThreadField(threadId, 'pullRequests')
   const isGithubOn = useSettings((state) => state.scmProviders.includes('github'))
   const { root } = useThreadPathScope(threadId)
+  const foundId = useFoundItemId(toolCalls !== 'all')
 
   const turns = useMemo(
-    () => ledgerTurns(filterTranscript(items, toolCalls), subThreads, isRunning),
-    [items, toolCalls, subThreads, isRunning]
+    () => ledgerTurns(filterTranscript(items, toolCalls, foundId), subThreads, isRunning),
+    [items, toolCalls, foundId, subThreads, isRunning]
   )
   // From every item, so cards stay when Settings hides tool calls.
   const previews = useMemo(() => turnPreviews(items, root), [items, root])
@@ -110,7 +116,7 @@ export const ChatTranscript = ({
         return <ToolRun key={row.id} items={row.items} isFlat={isFlat} />
       case 'work':
         return (
-          <WorkFold key={row.id} durationMs={row.durationMs} tools={row.tools}>
+          <WorkFold key={row.id} durationMs={row.durationMs} tools={row.tools} itemIds={rowItemIds(row)}>
             {row.rows.map((inner) => renderRow(inner, true))}
           </WorkFold>
         )
@@ -201,7 +207,7 @@ const LedgerTurnView = ({
         {header}
         {prompt ? <PromptLine item={prompt} skillNames={skillNames} /> : null}
         {children}
-        {previews ? <PreviewCards previews={previews} /> : null}
+        {previews ? <PreviewCards previews={previews} isInThread /> : null}
         {prompt && !turn.isRunning ? (
           <TurnFooter
             prompt={prompt}
@@ -302,7 +308,11 @@ type ChatRowProps = {
 // Memoized so a streaming flush re-renders only the row whose item changed.
 const ChatRow = memo((props: ChatRowProps) => {
   const { pullRequests } = props
-  const row = <ChatRowItem {...props} />
+  const row = (
+    <div data-find-id={props.item.id} className='contents'>
+      <ChatRowItem {...props} />
+    </div>
+  )
   if (!pullRequests) return row
   return (
     <>
@@ -322,6 +332,7 @@ const ChatRowItem = ({ threadId, item, subThread }: ChatRowProps) => {
       return null
     case 'notice':
       if (item.action?.kind === 'switchBack') return <SwitchNotice threadId={threadId} item={item} />
+      if (item.action?.kind === 'projectFolder') return <WorktreeNotice threadId={threadId} item={item} />
       return item.action || item.conflicts ? (
         <ComputeNotice threadId={threadId} item={item} />
       ) : (
@@ -338,15 +349,27 @@ const ChatRowItem = ({ threadId, item, subThread }: ChatRowProps) => {
       return <HandoffDraft threadId={threadId} item={item} />
     case 'threadResult':
       return <ThreadResultCard item={item} />
+    case 'threadQuestion':
+      return <ThreadQuestionCard threadId={threadId} item={item} />
+    case 'threadHandoff':
+      return <ThreadHandoffCard threadId={threadId} item={item} />
+    case 'automationProposal':
+      return <AutomationProposalCard threadId={threadId} item={item} />
   }
 }
 
-type WorkFoldProps = { durationMs: number | null; tools: Array<ToolItem>; children: ReactNode }
+type WorkFoldProps = {
+  durationMs: number | null
+  tools: Array<ToolItem>
+  itemIds: ReadonlyArray<string>
+  children: ReactNode
+}
 
-const WorkFold = ({ durationMs, tools, children }: WorkFoldProps) => {
+const WorkFold = ({ durationMs, tools, itemIds, children }: WorkFoldProps) => {
   useLinguiContext()
+  const revealAt = useRevealAt(itemIds)
 
-  const [isOpen, setOpen] = useState(false)
+  const [isOpen, setOpen] = useRevealable(false, true, revealAt)
 
   return (
     <div className='flex flex-col gap-1.5'>

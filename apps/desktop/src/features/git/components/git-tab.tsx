@@ -4,6 +4,11 @@ import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
+import { OpenInOneEditor } from '@/features/excerpts/components/open-in-one-editor'
+import { openChanges } from '@/features/excerpts/sources'
+import { ConflictsList } from '@/features/git-editor/components/conflicts-list'
+import { FileHistory } from '@/features/git-editor/components/file-history'
+import { useGitEditor } from '@/features/git-editor/store'
 import { IssuesButton } from '@/features/issues/components/issues-button'
 import { PullRequestsButton } from '@/features/pull-requests/components/pull-requests-button'
 import { ReviewBar } from '@/features/review-notes/components/review-bar'
@@ -26,6 +31,8 @@ export const GitTab = ({ location }: { location: ActiveLocation }) => {
   const loadGh = useGit((state) => state.loadGh)
   const git = useSourceControl((state) => state.git)
 
+  const history = useGitEditor((state) => state.history)
+
   const root = location.root
 
   useEffect(() => {
@@ -41,6 +48,9 @@ export const GitTab = ({ location }: { location: ActiveLocation }) => {
         <span className='min-w-0 flex-1 truncate text-[11px] font-semibold tracking-wide text-muted-foreground uppercase'>
           <Trans>Source control</Trans>
         </span>
+        {isLoaded && status.files.length > 0 ? (
+          <OpenInOneEditor command='excerpts.changes' onOpen={() => void openChanges(root)} />
+        ) : null}
         <IssuesButton location={location} />
         <PullRequestsButton />
         <IconTooltip label={t`Refresh`}>
@@ -58,6 +68,15 @@ export const GitTab = ({ location }: { location: ActiveLocation }) => {
         <GitMissingAlert git={git} />
       ) : !isLoaded ? (
         <p className='p-3 text-xs text-muted-foreground'>{git === null ? t`Checking git…` : t`Loading git status…`}</p>
+      ) : status.problem !== null ? (
+        <Empty className='flex-1 justify-start gap-2 p-4 pt-8'>
+          <EmptyHeader>
+            <EmptyTitle className='text-[13px]'>
+              <Trans>Git could not read this folder</Trans>
+            </EmptyTitle>
+            <EmptyDescription className='text-[12px] break-words'>{status.problem}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
       ) : !status.isRepo ? (
         <Empty className='flex-1 justify-start gap-2 p-4 pt-8'>
           <EmptyHeader>
@@ -75,6 +94,8 @@ export const GitTab = ({ location }: { location: ActiveLocation }) => {
             </Button>
           </EmptyContent>
         </Empty>
+      ) : history ? (
+        <FileHistory history={history} />
       ) : (
         <>
           <ReviewBar target={{ kind: 'local', root }} className='border-t' />
@@ -86,6 +107,7 @@ export const GitTab = ({ location }: { location: ActiveLocation }) => {
                 isWorktree={location.branch !== undefined}
               />
               <CommitBox root={root} />
+              <ConflictsList location={location} />
               <ChangesList root={root} />
             </div>
           </ScrollArea>

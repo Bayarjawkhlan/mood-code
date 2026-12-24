@@ -15,23 +15,36 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
 import { useNow } from '@/hooks/use-now'
 import { PlusIcon, SearchIcon, XIcon } from 'lucide-react'
-import { focusRailSearch, railGroups } from '../utils'
+import { projectTiles } from '../groups'
+import { useRailOrder } from '../use-rail-order'
+import { focusRailSearch } from '../utils'
 import { CustomizeSidebarDialog } from './customize-sidebar-dialog'
+import { HiddenProjects } from './hidden-projects'
 import { BotTiles, RailBots } from './rail-bots'
 import { Computers, FooterButtons, UsageMeter } from './rail-footer'
+import { RailFrame } from './rail-frame'
+import { RailLists } from './rail-lists'
 import { RailNav } from './rail-nav'
-import { RailProjects } from './rail-projects'
+import { SettledList } from './settled-list'
+import { ThreadRowsDialog } from './thread-rows-dialog'
 
 const NOW_TICK_MS = 30_000
 
-export const Rail = () => {
+export const Rail = ({ pageMin }: { pageMin: number }) => {
   const sidebarOpen = useLayout((state) => state.sidebarOpen)
   const now = useNow(NOW_TICK_MS)
 
   return (
     <>
-      {sidebarOpen ? <ExpandedRail now={now} /> : <CollapsedRail now={now} />}
+      {sidebarOpen ? (
+        <RailFrame pageMin={pageMin}>
+          <ExpandedRail now={now} />
+        </RailFrame>
+      ) : (
+        <CollapsedRail now={now} />
+      )}
       <CustomizeSidebarDialog />
+      <ThreadRowsDialog now={now} />
     </>
   )
 }
@@ -41,10 +54,7 @@ const ExpandedRail = ({ now }: { now: number }) => {
   const openNewThread = useNewThread((state) => state.open)
 
   return (
-    <aside
-      aria-label={t`Sidebar`}
-      className='flex h-full w-59 shrink-0 flex-col border-r border-line bg-rail text-sidebar-foreground'
-    >
+    <div className='[container-type:size] flex min-h-0 flex-1 flex-col'>
       <div className='flex shrink-0 items-center gap-1.5 p-2'>
         <RailSearch />
         <IconTooltip label={t`New thread`} command='thread.new'>
@@ -62,15 +72,19 @@ const ExpandedRail = ({ now }: { now: number }) => {
         <div className='flex flex-col gap-4 px-2 pb-3'>
           <RailNav now={now} isCollapsed={false} />
           <RailBots now={now} />
-          <RailProjects now={now} />
+          <RailLists now={now} />
         </div>
       </ScrollArea>
+      <div className='flex max-h-[50cqh] shrink-0 flex-col'>
+        <SettledList now={now} />
+        <HiddenProjects now={now} />
+      </div>
       <div className='flex shrink-0 flex-col gap-1 border-t border-line px-2 pt-2 pb-1.5'>
         <Computers now={now} />
         <UsageMeter />
         <FooterButtons isCollapsed={false} />
       </div>
-    </aside>
+    </div>
   )
 }
 
@@ -123,8 +137,9 @@ const CollapsedRail = ({ now }: { now: number }) => {
   const openNewThread = useNewThread((state) => state.open)
   const threads = useWorkspace((state) => state.threads)
   const projects = useWorkspace((state) => state.projects)
+  const order = useRailOrder()
 
-  const groups = railGroups(threads, projects, null, '', now).filter((group) => group.project !== null)
+  const tiles = projectTiles(threads, projects, now, order)
   return (
     <aside
       aria-label={t`Sidebar`}
@@ -155,11 +170,9 @@ const CollapsedRail = ({ now }: { now: number }) => {
       <ScrollArea className='min-h-0 w-full flex-1'>
         <div className='flex flex-col items-center gap-1 pb-2'>
           <BotTiles />
-          {groups.map((group) =>
-            group.project ? (
-              <ProjectTile key={group.key} project={group.project} threadId={group.active[0]?.id ?? null} now={now} />
-            ) : null
-          )}
+          {tiles.map(({ project, threadId }) => (
+            <ProjectTile key={project.id} project={project} threadId={threadId} now={now} />
+          ))}
         </div>
       </ScrollArea>
       <div className='flex shrink-0 flex-col items-center border-t border-line py-1.5'>

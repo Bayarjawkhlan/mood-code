@@ -1,91 +1,210 @@
 import { useLingui } from '@lingui/react/macro'
-import { useMemo, useState } from 'react'
-import { ScrollArea } from '@/components/ui/scroll-area'
-import { FileIcon } from '@/features/files/components/file-icon'
-import { baseName } from '@/features/files/paths'
-import type { SearchFile } from '@/lib/ipc'
-import { cn } from '@/lib/utils'
-import { ChevronRightIcon } from 'lucide-react'
+import { useDeferredValue, useMemo, useState } from 'react'
+import type { KeyboardEvent } from 'react'
+import { useVirtualRows } from '@/hooks/use-virtual-rows'
+import { ROW_HEIGHT } from '../constants'
+import {
+  buildRows,
+  filesUnder,
+  isTicked,
+  sortedFiles,
+  tickState,
+  tickedIn,
+  withFilesTicked,
+  withMatchTicked
+} from '../results'
 import { useSearch } from '../store'
-import { openMatch, previewParts, relativeFolder, sortedFiles } from '../utils'
+import type { ResultRow as Row, TickState } from '../types'
+import { matchesIn, openMatch, relativeFolder, replaceFiles, replaceMatch, replaceable, revealMatch } from '../utils'
+import { ResultRow } from './result-row'
 
-type FileGroupProps = { root: string; file: SearchFile; isCollapsed: boolean; onToggle: () => void }
-
-const FileGroup = ({ root, file, isCollapsed, onToggle }: FileGroupProps) => {
-  const name = baseName(file.path)
-  const folder = relativeFolder(root, file.path)
-  return (
-    <li>
-      <button
-        type='button'
-        aria-expanded={!isCollapsed}
-        title={file.path}
-        onClick={onToggle}
-        className='flex h-[22px] w-full items-center gap-1 pr-2 pl-1 text-left text-[13px] focus-ring hover:bg-sidebar-accent focus-visible:ring-inset'
-      >
-        <ChevronRightIcon className={cn('size-4 shrink-0 text-muted-foreground', !isCollapsed && 'rotate-90')} />
-        <FileIcon name={name} className='mr-0.5' />
-        <span className='shrink-0 truncate'>{name}</span>
-        <span className='min-w-0 flex-1 truncate text-[12px] text-muted-foreground'>{folder}</span>
-        <span className='shrink-0 rounded-sm bg-secondary px-1.5 text-[11px] leading-4 text-secondary-foreground'>
-          {file.matches.length}
-        </span>
-      </button>
-      {isCollapsed ? null : (
-        <ul>
-          {file.matches.map((match) => {
-            const { before, hit, after } = previewParts(match)
-            return (
-              <li key={`${match.line}:${match.column}`}>
-                <button
-                  type='button'
-                  title={`${name}:${match.line}:${match.column + 1}`}
-                  onClick={() => openMatch(file.path, match)}
-                  className='flex h-[22px] w-full items-center pr-2 pl-9 text-left font-mono text-[12px] whitespace-pre focus-ring hover:bg-sidebar-accent focus-visible:ring-inset'
-                >
-                  <span className='min-w-0 truncate text-muted-foreground'>
-                    {before}
-                    <span className='rounded-[2px] bg-(--code-selection) text-foreground'>{hit}</span>
-                    {after}
-                  </span>
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      )}
-    </li>
-  )
-}
+const rowDomId = (index: number) => `search-result-${index}`
 
 export const SearchResults = ({ root }: { root: string }) => {
   const { t } = useLingui()
-  const files = useSearch((state) => state.files)
+  const places = useSearch((state) => state.places)
+  const changes = useSearch((state) => state.changes)
+  const allFiles = useSearch((state) => state.places?.files ?? state.changes?.prepared.files ?? state.files)
+  const view = useSearch((state) => state.view)
+  const ticks = useSearch((state) => state.changes?.ticks ?? state.ticks)
+  const collapsed = useSearch((state) => state.places?.collapsed ?? state.changes?.collapsed ?? state.collapsed)
+  const showReplace = useSearch((state) => state.changes !== null || (state.showReplace && state.places === null))
+  // A server's change is made as a whole, so its rows have ticks and no buttons of their own.
+  const canReplace = useSearch((state) => state.changes === null && replaceable(root, state) !== null)
+  const setSearchTicks = useSearch((state) => state.setTicks)
+  const setCollapsed = useSearch((state) => state.setCollapsed)
+  const setPlaces = useSearch((state) => state.setPlaces)
+  const setChanges = useSearch((state) => state.setChanges)
+  const setReviewing = useSearch((state) => state.setReviewing)
 
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(new Set())
+  const { scrollRef, visible, scrollTo, isInView, page } = useVirtualRows(ROW_HEIGHT)
+  const [activeId, setActiveId] = useState<string | null>(null)
 
-  const handleToggle = (path: string) =>
-    setCollapsed((current) => {
-      const next = new Set(current)
-      if (!next.delete(path)) next.add(path)
-      return next
-    })
-
+  // Batches arrive every frame while a search runs; sorting may lag behind the scrolling, never block it.
+  const files = useDeferredValue(allFiles)
   const sorted = useMemo(() => sortedFiles(files), [files])
-  if (sorted.length === 0) return <div className='flex-1' />
+  const rows = useMemo(() => buildRows(root, sorted, view, collapsed), [root, sorted, view, collapsed])
+  const activeIndex = useMemo(() => rows.findIndex((row) => row.id === activeId), [rows, activeId])
+
+  const filesOf = (row: Row) => (row.kind === 'folder' ? filesUnder(row.path, sorted) : [row.file])
+
+  const tickOf = (row: Row): TickState =>
+    row.kind === 'match' ? (isTicked(row.file, row.index, ticks) ? 'on' : 'off') : tickState(filesOf(row), ticks)
+
+  const setTicks = (next: typeof ticks) => {
+    if (!changes) setSearchTicks(next)
+    else if (!changes.isWriting) setChanges({ ...changes, ticks: next })
+  }
+
+  const handleTick = (row: Row, isOn: boolean) =>
+    setTicks(
+      row.kind === 'match'
+        ? withMatchTicked(row.file, row.index, ticks, isOn)
+        : withFilesTicked(filesOf(row), ticks, isOn)
+    )
+
+  const handleToggle = (row: Row) => {
+    if (row.kind === 'match') return
+    const next = new Set(collapsed)
+    if (!next.delete(row.id)) next.add(row.id)
+    if (places) setPlaces({ ...places, collapsed: next })
+    else if (changes) setChanges({ ...changes, collapsed: next })
+    else setCollapsed(next)
+  }
+
+  const handleOpen = (row: Row, isPreview = true) => {
+    setActiveId(row.id)
+    if (row.kind === 'match' && (places ?? changes)) revealMatch(row.file.path, row.match, isPreview)
+    else if (row.kind === 'match') openMatch(root, row.file.path, row.match, isPreview)
+    else if (row.kind === 'file' && showReplace) setReviewing(row.file.path)
+    else handleToggle(row)
+  }
+
+  const handleReplace = (row: Row) => {
+    if (row.kind !== 'match') {
+      void replaceFiles(root, filesOf(row))
+      return
+    }
+    // The next match takes over, so one after another needs no pointer.
+    const next = rows[rows.indexOf(row) + 1]
+    setActiveId(next?.kind === 'match' && next.file === row.file ? row.id : (next?.id ?? null))
+    void replaceMatch(root, row.file, row.index)
+  }
+
+  const moveTo = (index: number) => {
+    const at = Math.min(Math.max(index, 0), rows.length - 1)
+    const row = rows[at]
+    if (!row) return
+    setActiveId(row.id)
+    scrollTo(at)
+  }
+
+  const handleKeyDown = (event: KeyboardEvent) => {
+    if (event.altKey || event.ctrlKey || event.shiftKey) return
+    const row = rows[activeIndex]
+    const isAction = event.key === 'Enter' || event.key === ' '
+    // Nothing happens to a row that is out of sight, or again while a key is held down.
+    if (isAction && row && (event.repeat || !isInView(activeIndex))) {
+      event.preventDefault()
+      moveTo(activeIndex)
+      return
+    }
+    if (event.metaKey) {
+      if (event.key !== 'Enter' || !row || !showReplace || changes || tickOf(row) === 'off') return
+      event.preventDefault()
+      handleReplace(row)
+      return
+    }
+    switch (event.key) {
+      case 'ArrowDown':
+        moveTo(activeIndex + 1)
+        break
+      case 'ArrowUp':
+        moveTo(activeIndex - 1)
+        break
+      case 'PageDown':
+        moveTo(activeIndex + page())
+        break
+      case 'PageUp':
+        moveTo(activeIndex - page())
+        break
+      case 'Home':
+        moveTo(0)
+        break
+      case 'End':
+        moveTo(rows.length - 1)
+        break
+      case 'ArrowRight':
+        if (row && row.kind !== 'match' && row.isCollapsed) handleToggle(row)
+        else moveTo(activeIndex + 1)
+        break
+      case 'ArrowLeft':
+        if (row && row.kind !== 'match' && !row.isCollapsed) handleToggle(row)
+        else if (row) {
+          for (let at = activeIndex - 1; at >= 0; at--) {
+            const above = rows[at]
+            if (above && above.kind !== 'match' && above.depth < row.depth) {
+              moveTo(at)
+              break
+            }
+          }
+        }
+        break
+      case 'Enter':
+        if (row) handleOpen(row)
+        break
+      case ' ':
+        if (row && showReplace) handleTick(row, tickOf(row) !== 'on')
+        break
+      default:
+        return
+    }
+    event.preventDefault()
+  }
+
+  const shown = rows.slice(visible.first, visible.first + visible.count)
   return (
-    <ScrollArea className='min-h-0 flex-1 [&_[data-slot=scroll-area-viewport]>div]:block!'>
-      <ul aria-label={t`Search results`} className='pb-2'>
-        {sorted.map((file) => (
-          <FileGroup
-            key={file.path}
-            root={root}
-            file={file}
-            isCollapsed={collapsed.has(file.path)}
-            onToggle={() => handleToggle(file.path)}
-          />
-        ))}
-      </ul>
-    </ScrollArea>
+    <div
+      ref={scrollRef}
+      role='tree'
+      tabIndex={rows.length > 0 ? 0 : -1}
+      aria-label={t`Search results`}
+      aria-multiselectable={showReplace}
+      aria-activedescendant={activeIndex >= 0 ? rowDomId(activeIndex) : undefined}
+      onKeyDown={handleKeyDown}
+      onFocus={() => {
+        if (activeIndex < 0) moveTo(0)
+      }}
+      className='group/results min-h-0 flex-1 overflow-y-auto outline-none'
+    >
+      <div className='relative' style={{ height: rows.length * ROW_HEIGHT + (rows.length > 0 ? 8 : 0) }}>
+        {shown.map((row, offset) => {
+          const index = visible.first + offset
+          return (
+            <ResultRow
+              key={row.id}
+              id={rowDomId(index)}
+              row={row}
+              folder={row.kind === 'file' && view === 'list' ? relativeFolder(root, row.file.path) : null}
+              isActive={index === activeIndex}
+              tick={showReplace ? tickOf(row) : null}
+              ticked={
+                !showReplace || row.kind === 'match'
+                  ? 0
+                  : row.kind === 'file'
+                    ? tickedIn(row.file, ticks)
+                    : matchesIn(filesOf(row), ticks)
+              }
+              onOpen={(isPreview) => handleOpen(row, isPreview)}
+              onToggle={() => handleToggle(row)}
+              onTick={(isOn) => handleTick(row, isOn)}
+              canReplace={canReplace}
+              onReplace={() => handleReplace(row)}
+              style={{ top: index * ROW_HEIGHT }}
+            />
+          )
+        })}
+      </div>
+    </div>
   )
 }

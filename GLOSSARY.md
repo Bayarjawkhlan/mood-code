@@ -8,11 +8,18 @@ the folder when it was added; without an image or icon, its tile shows the short
 **Archived project**: a project hidden from the project pickers and the rail's project filter; its threads are kept.
 Restored from the Archived group in Settings → Projects.
 
+**Hidden project**: a project kept out of the sidebar's list and shown under **Hidden projects** at its bottom. Its
+threads, agents and notifications keep working, and pickers and search still find it, unlike an archived project.
+
+**Branch row**: a foldable row in the sidebar for one checkout (a worktree, or the project's own folder) that holds the
+threads working in it.
+
 **No-project thread**: a thread not tied to a project; it works in its own scratch folder.
 
-**Worktree**: a separate checkout of a project on its own branch (`mood/<name>`), made by git for one thread so its
-agent's changes stay apart from the project folder and from other threads. Chosen as **New worktree** when starting
-a thread, against **Current checkout** (the project folder itself).
+**Worktree**: a separate checkout of a project on its own branch (`mood/<name>`), made by git so an
+agent's changes stay apart from the project folder and from other threads. Several threads can share one. Chosen as **New worktree** when starting
+a thread, against **Main folder** (the project folder itself, on the branch it is on or one
+you pick, which the folder then switches to).
 
 **Provider**: an agent CLI the app drives: Claude (Claude Code), Codex (GPT), OpenCode, Gemini (Gemini CLI), Muse
 Code, one of the other ACP agents, Ollama, or a custom agent. A configured copy of one (its own config folder, path, models)
@@ -29,6 +36,29 @@ own name and icon. Avoid: user agent, external agent.
 
 **Account**: one signed-in identity of a provider, tied to that provider's config folder. A provider can have several
 accounts; usage limits are per account.
+
+**Job**: a piece of coding work on the **Jobs** page. It has one main thread and, with Git, one worktree. Its column
+follows what that thread is doing.
+
+**Wave**: the jobs of one project that may run at the same time. The next wave starts when all of them are finished.
+
+**Factory**: the part that starts waiting jobs by itself. Its switch reads Running or Paused; paused, it starts nothing
+and lets running jobs finish.
+
+**Hand-in**: what an agent reports when it thinks its job is done, point by point. The user, never the agent, finishes
+a job.
+
+**Recipe**: the stages a job goes through between its start and the user's review: Plan, Build, Check, Review, Fix.
+
+**Check command**: the one command per project that Mood Code runs after a hand-in. The user confirms it; agents cannot
+change it.
+
+**Reviewer**: the agent that reads a handed-in change and cannot write. It is another provider than the builder's when
+there is one.
+
+**Landing branch**: a local branch that collects the finished jobs of one project and night, until the user merges it.
+
+**Break down**: turning a goal into a draft list of jobs, written by an agent that can only read.
 
 **Thread**: one conversation with one provider, shown as a row under its project in the **rail**. It belongs to a project or is a
 no-project thread. Called a session before [ADR 0014](docs/adr/0014-session-renamed-thread.md); "session" now means
@@ -59,28 +89,57 @@ stays warm after the last turn, while a reply rereads the thread at the cached p
 **Sub-thread**: a thread another thread's agent started with `thread_create`. It is a full thread, listed under its
 **parent thread** in the sidebar, and posts its final reply back into the parent. Avoid: child thread, worker.
 
+**Coordinator**: a thread that has started sub-threads. Say "parent thread" where one is meant.
+
+**Report**: how a sub-thread says it finished: completed, failed or blocked. Blocked also marks a sub-thread that never
+started because one it waited for did not complete.
+
 **Bot**: a named agent with a lasting identity: a handle (`@moss`), a soul, its own memory, its own chat, workers and
 a home folder. Its chat is a thread that lives on the bot's page, not in the rail. Avoid: assistant, persona.
 
 **Soul**: a bot's `SOUL.md`, who it is and how it works, sent to its agent at the start of every chat and worker.
 **Bot memory** is its `MEMORY.md` and `memory/*.md`; both live in the Memory vault under `bots/<handle>/`.
 
+**Bot template**: a ready-made bot in the gallery: a face, a soul, skills, triggers that start off and a first step for
+its chat. Avoid: preset, persona.
+
+**Face**: the drawn character or the picture that stands for a bot. Avoid: avatar, mascot.
+
+**Bot skill**: a `SKILL.md` that belongs to one bot, in its folder under `skills/`. The skills in Agent Hub belong to
+the agents.
+
+**Bot file**: `<handle>.moodbot.json`, one bot to share: face, soul, skills, triggers and, if its owner wants, memory.
+
+**Home chat**: the bot's first chat, where Message and scheduled triggers go. A bot can have other **chats** beside it:
+new ones the owner opens and one for each GitHub issue or pull request someone asks it about.
+
+**Board**: the list on a bot's Home of the longer work it keeps track of, made of **items** under Needs you, Working,
+Waiting, Planned and Done. Avoid: tasks, tickets, kanban.
+
+**Look around**: a bot's read-only turn in which it checks its projects on its own and leaves **suggestions**: work it
+proposes, with the request that would start it. Avoid: heartbeat, scan, ideas.
+
 **Worker**: a sub-thread a bot started for one piece of work, in one of the bot's projects and in its own worktree
 when it changes code. It keeps its source (Chat, GitHub, Slack, Linear or a trigger) and requester. Only a bot has
 workers; another thread's helpers are sub-threads. Avoid: job, task.
 
-**Trigger**: what gives a bot work without anyone asking: a schedule, or a GitHub event (CI failing, a pull request
-opened, a label, a mention). A schedule trigger runs on the Automations engine; an event trigger on the GitHub
-channel's polling. Either posts into the bot's chat or starts a worker. Avoid: cron job, hook.
+**Trigger**: what starts an **automation**, or gives a bot work, without anyone asking: a schedule or a GitHub event (CI
+failing, a pull request opened, a label, and for bots a mention). An automation can also start once, from a **web call** or after
+another automation. A bot's trigger posts into its chat or starts a worker. A **starter trigger** came with a bot and
+is off until the owner turns it on. Avoid: cron job, hook.
+
+**Web call**: a request to an address on this Mac, with a token, that starts an **automation**. Avoid: webhook, which
+suggests an address on the internet.
 
 **Channel**: where a bot can be reached: its Chat, GitHub (mentions of its handle on the repositories it listens on),
 and later Slack and Linear. Avoid: integration, connector.
 
 **Who can ask**: a bot's list of people whose requests it accepts, each with the most access they get and what they
-may ask for. The owner is always on it; anyone else is ignored, checked by Mood Code before the agent sees a request.
+may ask for. The owner in Mood Code is always on it, their GitHub account at Supervised; anyone else is ignored, checked by Mood Code before the agent sees a request.
 Avoid: allowlist (in copy), whitelist.
 
-**Requester**: the person a bot's request came from, kept on the turn and on every worker it starts.
+**Requester**: the person a bot's request came from, kept on the turn, on every worker it starts and on the board items
+it adds.
 
 **Subagent run** and **side chat**: conversations inside a thread with their own page: a subagent the agent
 delegated work to, or a question asked with `/btw` without interrupting the main conversation. The thread header
@@ -104,11 +163,18 @@ new session starts with the history as a hand-off. Importing the same session ag
 
 **Snoozed**: a thread hidden from the list until a chosen time.
 
-**Settled**: a thread the user marked as done, or that auto-settle found idle for the set number of days; kept, but
-listed apart from active threads.
+**Settled**: a thread the user marked as done, that auto-settle found idle for the set number of days, or, when the
+setting is on, whose pull request was merged; kept, but listed apart from active threads, in the **Settled list** at the bottom of the
+rail that holds the settled threads of every project.
 
-**Pinned thread**: a thread the user keeps first under its project in the rail, above the other active threads. Settling,
-snoozing or archiving it takes the pin away; auto-settle leaves it alone.
+**Pinned thread**: a thread the user keeps in the **Pinned threads** section of the rail, above Projects, instead of under
+its project. Settling, snoozing or archiving it takes the pin away; auto-settle leaves it alone.
+
+**Pinned worktree**: a worktree, or a project's main folder, kept in the **Pinned threads** section with its threads
+inside. No cleanup removes it.
+
+**Compact card**: the two-line row of a pinned or settled thread: project icon and title, then worktree and agent. Not
+the **hover card**, and not the Card preset of **row layout**.
 
 **Archived thread**: a thread the user hid from the rail without deleting it; its history is kept. Unlike a
 settled thread it is not listed at all, only in Settings → Archive, where it is restored or deleted.
@@ -116,20 +182,34 @@ settled thread it is not listed at all, only in Settings → Archive, where it i
 **Unread thread**: a thread whose finished turn the user has not opened yet, or one marked unread by hand; it shows
 a blue dot until opened.
 
+**Row layout**: what a thread's row in the **rail** shows and on which of its three lines, arranged under **Customize
+rows**. **Card** is one of its presets, not the **hover card**.
+
+**Hover card**: the small card beside a thread's row while the pointer is on it, with lines the user picks.
+
+**Marks**: the short lines on the left edge of a thread's chat, one per prompt. The magnifier above them opens the list
+of the user's own messages (in the UI: **My messages**) with a filter. In code: prompt rail.
+
+**Find in thread**: searching one thread's messages, replies, tool calls and questions (in the UI: **Everything**). Not
+**Find sessions**, which searches other CLIs, and not the editor's find.
+
+**Agent credit**: a line an agent CLI adds to a commit or pull request to name itself, such as `Co-Authored-By: Claude`.
+A line that names a person is never one.
+
 **Rail**: the column at the far left of the main window with the search field, the **sidebar items**, the projects
 and their threads, the computers, the usage meter and the footer buttons. Collapsed, it shows icons only. Not the
 prompt rail, which belongs to a thread.
 
-**Sidebar item**: one **page** link in the **rail**: Inbox, Threads, Find sessions (a dialog, not a page), Automations, Memory, Agent Hub or Plugins. A
-**pinned** item shows in the rail; the others are under **More**.
+**Sidebar item**: one **page** link in the **rail**: Inbox, Threads, Jobs, Find sessions (a dialog, not a page),
+Automations, Memory, Agent Hub, Pull requests or Plugins. A **pinned** item shows in the rail; the others are under **More**.
 
 **More**: the rail item whose popover lists the sidebar items that are not pinned, each with Pin.
 
 **Tab**: one entry in the title row: the Inbox tab, a **page** tab or a **thread** tab. A thread tab stays until
 closed; the **splits** show the focused tab's thread beside others.
 
-**Page**: Threads, Inbox, Automations, Agent Hub, Memory or Plugins. Threads shows the splits; the other pages fill the
-window right of the rail on their own.
+**Page**: Threads, Inbox, Jobs, Automations, Agent Hub, Memory, Pull requests or Plugins. Threads shows the splits; the
+other pages fill the window right of the rail on their own.
 
 **Activity monitor**: the panel showing how much memory and CPU Mood Code, its agents and its terminals use on this
 computer, per project and thread.
@@ -188,12 +268,38 @@ sidebar's header, the rightmost editor group's tab row, the bottom panel's tab r
 **Editor group**: one side of the editor panel, with its own row of tabs; the editor has one or two. Not a split:
 splits hold threads, editor groups hold files.
 
-**Automation**: saved instructions an agent runs on its own at set times (or by hand) in a chosen folder, on this Mac
+**Preview tab**: an editor tab in italics for a file opened with one click; the next file opened that way takes its
+place. Each editor group has at most one, and it is never unsaved.
+
+**Pinned tab**: an editor tab kept left of the others that only its own Unpin or Close removes.
+
+**Problem**: an error or a warning in a file, from a language server, a linter or **Check the project**. Listed in the
+right sidebar's Problems tab. Avoid: diagnostic, issue (which is an issue on a code host).
+
+**Peek**: a small editor under the current line that shows another place in the code, such as where a function is defined.
+Its text can be edited, and it is the same text as in the file's tab. Not a **preview tab**.
+
+**Excerpt**: a part of a file shown in the tab that **Open in one editor** opens. Its text can be edited, and it is the
+same text as in the file's tab. In the UI: the name of the list it came from, such as "Search: colors". Avoid:
+multibuffer, snippet (which is a text the user can insert).
+
+**Change marks**: the bars beside the line numbers where a file differs from the last commit. A click shows the lines from
+before. Avoid: gutter, hunk.
+
+**Bookmark**: a line in a file the user marked to come back to. It belongs to a window and follows its line. Not a **pinned
+tab**.
+
+**Snippet**: a piece of code the user puts in by a short prefix, with places Tab jumps to. Their own are in Settings →
+Snippets. Not a **template**, which is a ready-made automation.
+
+**Automation**: saved instructions an agent runs on its own when a **trigger** fires (or by hand) in a chosen folder, on this Mac
 or another **environment**. It has a history of runs. A folder only gives the run its files; it does not tie the
 run to a project. Avoid: schedule, routine. Code ids, routes and stored keys stay `schedules`.
 
 **Automation run**: one thread started by an automation; listed only in that automation's history, never in the rail,
 and in the **Inbox** only while it needs the user. Opened in a **run card**, which is not a split.
+
+**Always allow**: a rule that lets one **automation** do one exact kind of request without asking. Avoid: whitelist.
 
 **Run card**: the card beside the open automation on the Automations **page** that shows one **automation run**, headed by
 its date and time. It cannot be split or dragged. Avoid: run split, thread detail.
@@ -206,6 +312,20 @@ by label in index files; threads get the labels and read whole notes only when n
 **Memory page**: the **page** that shows the **memory vault**'s notes by folder, opens one to read or edit, and
 lists what agents changed lately. A note the user created or edited there is the user's, and the **memory curator**
 leaves it alone.
+
+**Project soul** (or just **soul**): the file `<project>/SOUL.md` in the **memory vault** that says what a project is, for
+somebody who does not have it open. It has parts; agents keep them true when the core of the project changes, and the part
+**From you** belongs to the user. A bot has a soul too, which says who the bot is. Avoid: project memory, summary, overview.
+
+**Question to a project**: a **sub-thread** that an agent in one project starts to learn something about another. It can only
+read there, and wears that project's picture. Avoid: cross-project query, consult.
+
+**Memory graph**: the **memory vault** drawn as dots (notes) and lines on the **Memory page**. The **note graph** is the
+same for one open note and the notes near it. Avoid: graph view, knowledge graph, mind map.
+
+**Link**, **related**, **linked from**: a note links to another when it names it with `[[…]]` or a Markdown link. Two
+notes that do not link but share a rare tag, a title or uncommon words are related. Linked from lists the notes that
+link to the open one. Avoid: backlinks, references, connections.
 
 **Memory curator**: the cheap model run that decides, strictly, what from an idle thread is worth keeping in the
 memory vault, and where.
@@ -315,4 +435,9 @@ Avoid: built-in skill, system skill.
 
 **Plugin**: something the user installs or removes on the Plugins page: a **language plugin** (a language's formatter,
 plus its errors and warnings in the editor) or an **icon theme** (file and folder icons; Material is built in). Not an
-agent plugin, which belongs to a provider.
+agent plugin, which belongs to a provider. One the user adds from a folder or a Git link is listed under **Your
+plugins**. Avoid: extension, add-on.
+
+**Folder plugin**: a **plugin** read from the user's own folder instead of a copy, so saving a file reloads it.
+
+**Plugin tool**: a page a **plugin** adds as a tab in the right sidebar. In the UI: tool. Avoid: panel, widget.

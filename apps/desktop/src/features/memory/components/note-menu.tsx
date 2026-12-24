@@ -24,35 +24,45 @@ import { revealInFinder } from '@/features/files/utils'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import type { MemoryNote } from '@/lib/ipc'
 import { EllipsisIcon, FolderInputIcon, FolderOpenIcon, PencilIcon, Trash2Icon } from 'lucide-react'
+import { soulFolder } from '../tree'
 import type { FolderOption } from '../types'
 import { deleteMemoryNote, editMemoryNote, moveMemoryNote } from '../utils'
 
 type NoteMenuProps = { note: MemoryNote; folders: ReadonlyArray<FolderOption> }
 
 const targetsOf = (note: MemoryNote, folders: ReadonlyArray<FolderOption>) =>
-  folders.filter((folder) => folder.id !== note.scope)
+  soulFolder(note.path) === null ? folders.filter((folder) => folder.id !== note.scope) : []
 
 export const NoteContextMenu = ({ note, folders, children }: NoteMenuProps & { children: ReactNode }) => (
   <ContextMenu>
     <ContextMenuTrigger asChild>{children}</ContextMenuTrigger>
+    <NoteContextMenuContent note={note} folders={folders} />
+  </ContextMenu>
+)
+
+export const NoteContextMenuContent = ({ note, folders }: NoteMenuProps) => {
+  const targets = targetsOf(note, folders)
+  return (
     <ContextMenuContent className='w-52'>
       <ContextMenuItem onSelect={() => editMemoryNote(note.path)}>
         <PencilIcon />
         <Trans>Edit</Trans>
       </ContextMenuItem>
-      <ContextMenuSub>
-        <ContextMenuSubTrigger>
-          <FolderInputIcon />
-          <Trans>Move to</Trans>
-        </ContextMenuSubTrigger>
-        <ContextMenuSubContent className='max-h-80 overflow-y-auto'>
-          {targetsOf(note, folders).map((folder) => (
-            <ContextMenuItem key={folder.id} onSelect={() => void moveMemoryNote(note, folder)}>
-              {folder.name}
-            </ContextMenuItem>
-          ))}
-        </ContextMenuSubContent>
-      </ContextMenuSub>
+      {targets.length > 0 ? (
+        <ContextMenuSub>
+          <ContextMenuSubTrigger>
+            <FolderInputIcon />
+            <Trans>Move to</Trans>
+          </ContextMenuSubTrigger>
+          <ContextMenuSubContent className='max-h-80 overflow-y-auto'>
+            {targets.map((folder) => (
+              <ContextMenuItem key={folder.id} onSelect={() => void moveMemoryNote(note, folder)}>
+                {folder.name}
+              </ContextMenuItem>
+            ))}
+          </ContextMenuSubContent>
+        </ContextMenuSub>
+      ) : null}
       <ContextMenuItem onSelect={() => revealInFinder(note.file)}>
         <FolderOpenIcon />
         <Trans>Reveal in Finder</Trans>
@@ -63,12 +73,13 @@ export const NoteContextMenu = ({ note, folders, children }: NoteMenuProps & { c
         <Trans>Delete</Trans>
       </ContextMenuItem>
     </ContextMenuContent>
-  </ContextMenu>
-)
+  )
+}
 
 export const NoteMenuButton = ({ note, folders }: NoteMenuProps) => {
   const { t } = useLingui()
 
+  const targets = targetsOf(note, folders)
   return (
     <DropdownMenu>
       <IconTooltip label={t`More`}>
@@ -79,19 +90,21 @@ export const NoteMenuButton = ({ note, folders }: NoteMenuProps) => {
         </DropdownMenuTrigger>
       </IconTooltip>
       <DropdownMenuContent align='end' className='w-52'>
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger>
-            <FolderInputIcon />
-            <Trans>Move to</Trans>
-          </DropdownMenuSubTrigger>
-          <DropdownMenuSubContent className='max-h-80 overflow-y-auto'>
-            {targetsOf(note, folders).map((folder) => (
-              <DropdownMenuItem key={folder.id} onSelect={() => void moveMemoryNote(note, folder)}>
-                {folder.name}
-              </DropdownMenuItem>
-            ))}
-          </DropdownMenuSubContent>
-        </DropdownMenuSub>
+        {targets.length > 0 ? (
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>
+              <FolderInputIcon />
+              <Trans>Move to</Trans>
+            </DropdownMenuSubTrigger>
+            <DropdownMenuSubContent className='max-h-80 overflow-y-auto'>
+              {targets.map((folder) => (
+                <DropdownMenuItem key={folder.id} onSelect={() => void moveMemoryNote(note, folder)}>
+                  {folder.name}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
+        ) : null}
         <DropdownMenuItem onSelect={() => revealInFinder(note.file)}>
           <FolderOpenIcon />
           <Trans>Reveal in Finder</Trans>

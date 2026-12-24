@@ -63,8 +63,8 @@ const isRunItem = (item: ChatItem): item is RunItem =>
 const CREATED_SUB_THREAD = /^Created sub-thread (\S+) /
 
 // The id comes from the reply text `createSubThread` writes in `features/orchestration/utils.ts`.
-const childThreadId = (item: ChatItem) =>
-  item.kind === 'tool' && item.name.endsWith('thread_create') && !item.isError
+export const childThreadId = (item: ChatItem) =>
+  item.kind === 'tool' && /(?:thread_create|project_ask)$/.test(item.name) && !item.isError
     ? (CREATED_SUB_THREAD.exec(item.output ?? '')?.[1] ?? null)
     : null
 
@@ -107,7 +107,15 @@ const turnsOf = (items: ReadonlyArray<ChatItem>) => {
 }
 
 // Only notices and memory lines may follow the final reply; anything else means the turn has no clear answer.
-const AFTER_REPLY: ReadonlySet<ChatItem['kind']> = new Set(['notice', 'memory', 'threadResult', 'handoff'])
+const AFTER_REPLY: ReadonlySet<ChatItem['kind']> = new Set([
+  'notice',
+  'memory',
+  'threadResult',
+  'threadQuestion',
+  'threadHandoff',
+  'automationProposal',
+  'handoff'
+])
 
 const isLargeReply = (item: ChatItem) => item.kind === 'assistant' && isLargeMessage(item.text)
 
@@ -151,7 +159,9 @@ const turnRows = (turn: Turn, isRunning: boolean, byId: ReadonlyMap<string, SubT
   const sameGroup = (piece: WorkPiece<ChatItem> | undefined, panel: string | null) =>
     panel !== null && piece?.kind === 'open' && panelOf(piece.item) === panel
   let isFirstFold = true
-  const pieces = splitWork(split.work, (item) => isLargeReply(item) || panelOf(item) !== null)
+  const waitsForUser = ({ kind }: ChatItem) =>
+    kind === 'threadQuestion' || kind === 'threadHandoff' || kind === 'automationProposal'
+  const pieces = splitWork(split.work, (item) => isLargeReply(item) || waitsForUser(item) || panelOf(item) !== null)
   const work = pieces.flatMap((piece, index): Array<TranscriptRow> => {
     if (piece.kind === 'open') {
       const panel = panelOf(piece.item)

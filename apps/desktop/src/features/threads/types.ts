@@ -1,3 +1,4 @@
+import type { BotSource } from '@/features/bots/types'
 import type { ChatItem, SubThread, ThinkingItem, ToolItem, UserItem } from '@/features/workspace/types'
 import type { ApprovalKind, QuestionPrompt } from '@/lib/ipc'
 
@@ -37,3 +38,63 @@ export type LedgerTurn = {
 
 // `isStart` is Roll back to start: the item is the thread's first prompt.
 export type RewindRequest = { threadId: string; itemId: string; isStart: boolean }
+
+export type FindScope = 'messages' | 'everything'
+
+// `sent` is what the agent got for a request whose own words the thread shows.
+export type FindPart = 'text' | 'sent' | 'output'
+
+export type FindField = { part: FindPart; text: string; folded: string }
+
+export type FindPlace =
+  | {
+      kind:
+        | 'message'
+        | 'reply'
+        | 'thinking'
+        | 'question'
+        | 'notice'
+        | 'memory'
+        | 'handoff'
+        | 'report'
+        | 'automation'
+        | 'subagent'
+    }
+  | { kind: 'tool'; name: string }
+
+// `rowId` differs from `itemId` for a subagent, whose line in the group is the row.
+export type FindMatch = {
+  id: string
+  index: number
+  itemId: string
+  rowId: string
+  part: FindPart
+  line: number
+  // 0 for the words side by side, then higher the further apart they are.
+  rank: number
+  text: string
+  place: FindPlace
+  isHidden: boolean
+}
+
+export type FindResult = { matches: Array<FindMatch>; isCut: boolean }
+
+export type MessageSender =
+  | { kind: 'request'; source: BotSource; name: string | null }
+  | { kind: 'thread'; name: string }
+  | { kind: 'handoff'; name: string | null }
+  | { kind: 'results' | 'automation' | 'bot' }
+
+export type ThreadMessage = { item: UserItem; reply: string | null; sender: MessageSender | null; isMine: boolean }
+
+// `text` is what was searched and `line` its line that matched; `at` tells two jumps to one place apart.
+export type FindTarget = {
+  chatId: string
+  itemId: string
+  rowId: string
+  part: FindPart
+  query: string
+  text: string
+  line: number
+  at: number
+}

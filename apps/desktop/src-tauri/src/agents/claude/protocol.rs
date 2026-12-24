@@ -1,3 +1,5 @@
+use std::path::PathBuf;
+
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
@@ -62,7 +64,47 @@ pub fn permission_mode(access: Access) -> &'static str {
     }
 }
 
-pub fn launch_args(start: &Start, options: &SessionOptions) -> Vec<String> {
+// With these three tools there is nothing left that can write or run a command, whatever is allowed elsewhere.
+const LOCKED_TOOLS: [&str; 2] = ["--tools", "Read,Grep,Glob"];
+
+// A file the builder wrote (project settings, hooks, MCP servers) must not reach the session that judges the builder.
+const LOCKED_ARGS: [&str; 4] = [
+    "--strict-mcp-config",
+    "--setting-sources",
+    "user",
+    "--disable-slash-commands",
+];
+
+// What a session may do without asking the owner.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Guard {
+    Open,
+    // For someone else: reading outside its folders asks, except in `read_dirs`.
+    Limited {
+        read_dirs: Vec<PathBuf>,
+        // A `.env` file is in reach of `cat` and `grep`, which run without asking inside the folder.
+        holds_secrets: bool,
+    },
+    ReadOnly,
+}
+
+// The person's settings, hooks, plugins, skills and MCP servers can each let something run without asking. The empty list
+// of setting sources loads none of the settings files, not even one an agent left in the session's folder.
+const GUARDED_ARGS: [&str; 4] = [
+    "--strict-mcp-config",
+    "--setting-sources",
+    "",
+    "--disable-slash-commands",
+];
+
+const READ_ONLY_ARGS: [&str; 4] = [
+    "--tools",
+    "Read,Glob,Grep,Bash",
+    "--disallowedTools",
+    "Edit,Write,MultiEdit,NotebookEdit",
+];
+
+pub fn launch_args(start: &Start, options: &SessionOptions, guard: &Guard) -> Vec<String> {
     let mut args: Vec<String> = [
         "-p",
         "--input-format",
@@ -79,6 +121,9 @@ pub fn launch_args(start: &Start, options: &SessionOptions) -> Vec<String> {
     ]
     .map(String::from)
     .to_vec();
+    if options.read_only {
+        args.extend(LOCKED_TOOLS.map(String::from));
+    }
     // Only absolute paths reach here (host checks), so none can be read as a flag.
     if !options.extra_dirs.is_empty() {
         args.push("--add-dir".into());
@@ -92,12 +137,51 @@ pub fn launch_args(start: &Start, options: &SessionOptions) -> Vec<String> {
     }
     // Fast mode only counts as opted in from flag settings; without it `initialize` says `sdk_opt_in_required`.
     // Without `showThinkingSummaries` the CLI sends thinking blocks with empty text.
-    let settings = if options.fast {
-        json!({ "fastMode": true, "showThinkingSummaries": true })
-    } else {
-        json!({ "showThinkingSummaries": true })
-    };
+    let mut settings = json!({ "showThinkingSummaries": true });
+    if options.fast {
+        settings["fastMode"] = json!(true);
+    }
+    if options.leave_out_credits {
+        // Claude Code 2.1.357 also takes `false` here, but older versions reject it.
+        settings["attribution"] = json!({ "commit": "", "pr": "", "sessionUrl": false });
+    }
+    // Grep and Glob ask nobody about a file that only an `ask` rule names, so these are denied. `//` starts at the disk's
+    // root: a pattern without it holds only in the folder the session runs in.
+    if *guard != Guard::Open || options.read_only {
+        let mut denied = vec!["Read(//**/.env)", "Read(//**/.env.*)"];
+        // It has no git, and the plain files in there name branches, commits and folders of other worktrees.
+        if options.read_only && matches!(guard, Guard::Limited { .. }) {
+            denied.extend(["Read(//**/.git)", "Read(//**/.git/**)"]);
+        }
+        settings["permissions"]["deny"] = json!(denied);
+    }
+    // Claude Code runs commands it knows to be read-only without asking, unless a rule says to ask.
+    match guard {
+        Guard::Open => {}
+        // `//` starts an absolute path in a rule. `ps` prints what other programs were started with.
+        Guard::Limited {
+            read_dirs,
+            holds_secrets,
+        } => {
+            settings["autoMemoryEnabled"] = json!(false);
+            settings["permissions"]["allow"] = read_dirs
+                .iter()
+                .map(|dir| json!(format!("Read(/{}/**)", dir.display())))
+                .collect();
+            settings["permissions"]["ask"] =
+                json!([if *holds_secrets { "Bash" } else { "Bash(ps:*)" }]);
+        }
+        Guard::ReadOnly => settings["permissions"]["ask"] = json!(["Bash"]),
+    }
     args.extend(["--settings".into(), settings.to_string()]);
+    if *guard != Guard::Open {
+        args.extend(GUARDED_ARGS.map(String::from));
+    } else if options.read_only {
+        args.extend(LOCKED_ARGS.map(String::from));
+    }
+    if *guard == Guard::ReadOnly {
+        args.extend(READ_ONLY_ARGS.map(String::from));
+    }
     match start {
         Start::New { session_id } => args.extend(["--session-id".into(), session_id.clone()]),
         // The `=` form keeps an id that starts with `-` from being read as another flag.
@@ -300,6 +384,55 @@ fn fast_unavailable(reason: &str) -> Option<String> {
 mod tests {
     use super::*;
 
+    #[test]
+    fn a_read_only_launch_has_no_tool_that_writes_and_no_settings_from_the_project() {
+        let start = Start::New {
+            session_id: "s".into(),
+        };
+        let locked = SessionOptions {
+            access: Access::Full,
+            ultracode: true,
+            extra_dirs: vec!["/work/tree".into()],
+            ..SessionOptions::default()
+        }
+        .locked();
+        let args = launch_args(&start, &locked, &Guard::Open);
+        let after = |flag: &str| {
+            let at = args.iter().position(|arg| arg == flag).unwrap();
+            args[at + 1].clone()
+        };
+        assert_eq!(after("--tools"), "Read,Grep,Glob");
+        assert_eq!(after("--setting-sources"), "user");
+        assert_eq!(after("--permission-mode"), "default");
+        assert_eq!(after("--add-dir"), "/work/tree");
+        assert!(args.iter().any(|arg| arg == "--strict-mcp-config"));
+        assert!(!locked.ultracode);
+        let normal = launch_args(&start, &options(), &Guard::Open);
+        assert!(!normal.iter().any(|arg| arg == "--tools"));
+
+        // For someone else's job it reads without the person's settings too.
+        let limited = Guard::Limited {
+            read_dirs: Vec::new(),
+            holds_secrets: false,
+        };
+        let args = launch_args(&start, &locked, &limited);
+        let count = |flag: &str| args.iter().filter(|arg| *arg == flag).count();
+        assert_eq!((count("--tools"), count("--setting-sources")), (1, 1));
+        let sources = args.iter().position(|arg| arg == "--setting-sources");
+        assert_eq!(args[sources.unwrap() + 1], "");
+        let settings = args.iter().position(|arg| arg == "--settings").unwrap();
+        let settings: Value = serde_json::from_str(&args[settings + 1]).unwrap();
+        assert_eq!(
+            settings["permissions"]["deny"],
+            json!([
+                "Read(//**/.env)",
+                "Read(//**/.env.*)",
+                "Read(//**/.git)",
+                "Read(//**/.git/**)"
+            ])
+        );
+    }
+
     fn options() -> SessionOptions {
         SessionOptions {
             model: Some("haiku".into()),
@@ -308,7 +441,107 @@ mod tests {
             ultracode: true,
             access: Access::Supervised,
             extra_dirs: vec!["/tmp/a b".into()],
+            leave_out_credits: false,
+            read_only: false,
         }
+    }
+
+    #[test]
+    fn a_read_only_session_loads_nobodys_rules_and_asks_before_every_command() {
+        let start = Start::New {
+            session_id: "s1".into(),
+        };
+        let args = launch_args(&start, &SessionOptions::default(), &Guard::ReadOnly);
+        let after = |name: &str| {
+            let at = args.iter().position(|arg| arg == name).unwrap();
+            args[at + 1].as_str()
+        };
+        assert_eq!(after("--setting-sources"), "");
+        assert_eq!(after("--tools"), "Read,Glob,Grep,Bash");
+        assert!(args.contains(&"--strict-mcp-config".into()));
+        assert!(args.contains(&"--disable-slash-commands".into()));
+        let settings: Value = serde_json::from_str(after("--settings")).unwrap();
+        assert_eq!(settings["permissions"]["ask"], json!(["Bash"]));
+        assert_eq!(args.iter().filter(|arg| *arg == "--settings").count(), 1);
+    }
+
+    #[test]
+    fn credits_are_left_out_only_when_asked() {
+        let settings = |leave_out_credits| {
+            let options = SessionOptions {
+                leave_out_credits,
+                ..SessionOptions::default()
+            };
+            let start = Start::New {
+                session_id: "s1".into(),
+            };
+            let args = launch_args(&start, &options, &Guard::Open);
+            let at = args.iter().position(|arg| arg == "--settings").unwrap();
+            serde_json::from_str::<Value>(&args[at + 1]).unwrap()
+        };
+        assert_eq!(settings(false).get("attribution"), None);
+        assert_eq!(
+            settings(true)["attribution"],
+            json!({ "commit": "", "pr": "", "sessionUrl": false })
+        );
+    }
+
+    #[test]
+    fn a_session_for_someone_else_leaves_the_owners_rules_and_servers_out() {
+        let start = Start::New {
+            session_id: "s1".into(),
+        };
+        let guard = Guard::Limited {
+            read_dirs: vec![PathBuf::from("/vault/bots/moss/skills")],
+            holds_secrets: true,
+        };
+        let args = launch_args(&start, &SessionOptions::default(), &guard);
+        let after = |flag: &str| args[args.iter().position(|arg| arg == flag).unwrap() + 1].clone();
+        assert_eq!(after("--setting-sources"), "");
+        assert!(args.contains(&"--strict-mcp-config".into()));
+        assert!(!args.contains(&"--tools".into()));
+        let settings: Value = serde_json::from_str(&after("--settings")).unwrap();
+        assert_eq!(
+            settings["permissions"]["allow"],
+            json!(["Read(//vault/bots/moss/skills/**)"])
+        );
+        assert_eq!(settings["permissions"]["ask"], json!(["Bash"]));
+    }
+
+    #[test]
+    fn no_session_that_works_for_others_or_only_reads_can_print_an_env_file() {
+        let start = Start::New {
+            session_id: "s1".into(),
+        };
+        let limited = |holds_secrets| Guard::Limited {
+            read_dirs: Vec::new(),
+            holds_secrets,
+        };
+        let free = SessionOptions::default();
+        let locked = SessionOptions::default().locked();
+        for (who, options, guard) in [
+            ("a bot's turn for someone else", &free, limited(false)),
+            ("the same beside a .env file", &free, limited(true)),
+            ("a bot looking around", &free, Guard::ReadOnly),
+            ("a job's reviewer or planner", &locked, Guard::Open),
+            (
+                "the reviewer of someone else's job",
+                &locked,
+                limited(false),
+            ),
+            ("the answer to a question", &locked, limited(true)),
+        ] {
+            let args = launch_args(&start, options, &guard);
+            let at = args.iter().position(|arg| arg == "--settings").unwrap();
+            let settings: Value = serde_json::from_str(&args[at + 1]).unwrap();
+            let mut denied = vec!["Read(//**/.env)", "Read(//**/.env.*)"];
+            if options.read_only && guard != Guard::Open {
+                denied.extend(["Read(//**/.git)", "Read(//**/.git/**)"]);
+            }
+            assert_eq!(settings["permissions"]["deny"], json!(denied), "{who}");
+        }
+        let own = launch_args(&start, &free, &Guard::Open).join(" ");
+        assert!(!own.contains("permissions"));
     }
 
     #[test]
@@ -318,6 +551,7 @@ mod tests {
                 session_id: "s1".into(),
             },
             &options(),
+            &Guard::Open,
         );
         assert_eq!(
             args.join(" "),
@@ -333,6 +567,7 @@ mod tests {
                 session_id: "b".into(),
             },
             &SessionOptions::default(),
+            &Guard::Open,
         );
         assert!(
             fork.join(" ")
@@ -344,6 +579,7 @@ mod tests {
                 at: "u3".into(),
             },
             &SessionOptions::default(),
+            &Guard::Open,
         );
         assert!(
             rewind
@@ -358,10 +594,11 @@ mod tests {
                 fast: true,
                 ..SessionOptions::default()
             },
+            &Guard::Open,
         );
         assert!(
             fast.join(" ").ends_with(
-                r#"--settings {"fastMode":true,"showThinkingSummaries":true} --resume=a"#
+                r#"--settings {"showThinkingSummaries":true,"fastMode":true} --resume=a"#
             )
         );
     }

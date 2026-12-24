@@ -81,6 +81,18 @@ const reportFailure = (path: string, error: unknown) => {
   }
 }
 
+const reportedProjects = new Set<string>()
+
+const reportNotInstalled = (root: string, path: string, name: string) => {
+  const key = `${name}\n${root}`
+  if (reportedProjects.has(key)) return
+  reportedProjects.add(key)
+  const file = fileName(path)
+  toast.warning(t`${file} was not formatted`, {
+    description: t`This project is written for ${name}, which is not in its node_modules. Install the project’s packages to format on save.`
+  })
+}
+
 const formatWithBundledPrettier = async (root: string, path: string, text: string) => {
   const [prettier, config] = await Promise.all([loadBundledPrettier(), ipc.prettierConfig(root, path)])
   try {
@@ -100,11 +112,15 @@ export const formatDocument = async (root: string, path: string, text: string): 
     switch (route.source) {
       case 'none':
         return null
+      case 'notInstalled':
+        reportNotInstalled(root, path, route.name)
+        return null
       case 'builtin':
         if (route.tool === 'prettier') return await formatWithBundledPrettier(root, path, text)
         return await ipc.formatText(root, path, text, config)
       case 'project':
       case 'custom':
+      case 'plugin':
         return await ipc.formatText(root, path, text, config)
     }
   } catch (error) {

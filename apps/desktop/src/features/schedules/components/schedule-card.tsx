@@ -13,29 +13,46 @@ import { useEnvironments } from '@/features/environments/store'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useDateFormat } from '@/lib/dates'
 import { cn } from '@/lib/utils'
-import { EllipsisIcon, PauseIcon, PencilIcon, PlayIcon, Trash2Icon, TriangleAlertIcon } from 'lucide-react'
+import {
+  CopyIcon,
+  EllipsisIcon,
+  FileUpIcon,
+  PauseIcon,
+  PencilIcon,
+  PlayIcon,
+  Trash2Icon,
+  TriangleAlertIcon
+} from 'lucide-react'
 import { RECENT_RUNS } from '../constants'
+import { runRing, scheduleStatusLabel } from '../labels'
+import { isEnvironmentMissing, runNow } from '../runs'
 import { useSchedules } from '../store'
 import type { Schedule } from '../types'
-import { isEnvironmentMissing, runNow, runRing, scheduleStatusLabel, setScheduleEnabled } from '../utils'
+import { duplicateSchedule, exportSchedules, openScheduleEditor, setScheduleEnabled } from '../utils'
 import { DeleteScheduleDialog } from './delete-schedule-dialog'
-import { ScheduleDialog } from './schedule-dialog'
 
 type ScheduleCardProps = { schedule: Schedule; isOpen: boolean }
 
 export const ScheduleCard = ({ schedule, isOpen }: ScheduleCardProps) => {
   const { t } = useLingui()
+  const schedules = useSchedules((state) => state.schedules)
+  const isAllPaused = useSchedules((state) => state.isAllPaused)
   const openSchedule = useSchedules((state) => state.openSchedule)
   const isEnvironmentGone = useEnvironments((state) => isEnvironmentMissing(schedule, state.environments))
   useDateFormat()
 
-  const [isEditing, setIsEditing] = useState(false)
   const [isDeleting, setIsDeleting] = useState(false)
 
   const { name } = schedule
-  const status = scheduleStatusLabel(schedule)
+  const status = scheduleStatusLabel(schedule, schedules)
   const isRunning = schedule.history.some((run) => run.status === 'running')
-  const ring = isRunning ? 'working' : schedule.enabled ? 'idle' : 'snoozed'
+  const ring = isRunning
+    ? 'working'
+    : schedule.problem
+      ? 'failed'
+      : schedule.enabled && !isAllPaused
+        ? 'idle'
+        : 'snoozed'
   const recent = schedule.history.slice(0, RECENT_RUNS)
   const empty = RECENT_RUNS - recent.length
   return (
@@ -48,6 +65,7 @@ export const ScheduleCard = ({ schedule, isOpen }: ScheduleCardProps) => {
       <button
         type='button'
         aria-current={isOpen ? 'true' : undefined}
+        data-focus-home={isOpen ? '' : undefined}
         aria-label={schedule.unread ? t`${name}, ${status}, new run` : t`${name}, ${status}`}
         onClick={() => openSchedule(schedule.id)}
         className='absolute inset-0 focus-visible:ring-1 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset'
@@ -66,7 +84,7 @@ export const ScheduleCard = ({ schedule, isOpen }: ScheduleCardProps) => {
               <TriangleAlertIcon
                 role='img'
                 aria-label={t`Its environment was removed`}
-                className='pointer-events-auto relative size-3.5 shrink-0 text-amber-500'
+                className='pointer-events-auto relative size-3.5 shrink-0 text-warn'
               />
             </TooltipTrigger>
             <TooltipContent>
@@ -87,7 +105,7 @@ export const ScheduleCard = ({ schedule, isOpen }: ScheduleCardProps) => {
             </DropdownMenuTrigger>
           </IconTooltip>
           <DropdownMenuContent align='end' className='min-w-40'>
-            <DropdownMenuItem onSelect={() => void runNow(schedule.id)}>
+            <DropdownMenuItem onSelect={() => runNow(schedule.id)}>
               <PlayIcon />
               <Trans>Run now</Trans>
             </DropdownMenuItem>
@@ -95,9 +113,17 @@ export const ScheduleCard = ({ schedule, isOpen }: ScheduleCardProps) => {
               {schedule.enabled ? <PauseIcon /> : <PlayIcon />}
               {schedule.enabled ? <Trans>Pause</Trans> : <Trans>Resume</Trans>}
             </DropdownMenuItem>
-            <DropdownMenuItem onSelect={() => setIsEditing(true)}>
+            <DropdownMenuItem onSelect={() => void openScheduleEditor(schedule.id)}>
               <PencilIcon />
               <Trans>Edit</Trans>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void duplicateSchedule(schedule.id)}>
+              <CopyIcon />
+              <Trans>Duplicate</Trans>
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => void exportSchedules([schedule])}>
+              <FileUpIcon />
+              <Trans>Export…</Trans>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem variant='destructive' onSelect={() => setIsDeleting(true)}>
@@ -107,7 +133,13 @@ export const ScheduleCard = ({ schedule, isOpen }: ScheduleCardProps) => {
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-      <p className='pointer-events-none line-clamp-2 pl-6 text-[12.5px] text-fg2'>{schedule.description}</p>
+      {schedule.problem ? (
+        <p className='pointer-events-none line-clamp-2 pl-6 text-[12.5px] wrap-anywhere text-bad'>{schedule.problem}</p>
+      ) : schedule.description ? (
+        <p className='pointer-events-none line-clamp-2 pl-6 text-[12.5px] wrap-anywhere text-fg2'>
+          {schedule.description}
+        </p>
+      ) : null}
       <span className='pointer-events-none flex items-center gap-2 pl-6'>
         <span
           className={cn(
@@ -126,7 +158,6 @@ export const ScheduleCard = ({ schedule, isOpen }: ScheduleCardProps) => {
           ))}
         </span>
       </span>
-      {isEditing ? <ScheduleDialog schedule={schedule} onClose={() => setIsEditing(false)} /> : null}
       <DeleteScheduleDialog schedule={schedule} open={isDeleting} onOpenChange={setIsDeleting} />
     </li>
   )

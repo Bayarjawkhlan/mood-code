@@ -21,6 +21,8 @@ export type ComposerCommand = {
   name: string
   description?: Label
   argumentHint?: string
+  // Text that takes the command's place, read when it is picked; without it `/name` stays in the message.
+  insert?: () => Promise<string>
 }
 
 export type ComposerSubmission = {
@@ -54,14 +56,19 @@ export type ComposerProps = {
   draftKey?: string
   commands?: Array<ComposerCommand>
   modelSlot?: ReactNode
+  // Set while the host hides the composer; a running dictation stops and its text goes into the draft.
+  isHidden?: boolean
   dictationState?: DictationState
   dictationProgress?: number
   className?: string
-  onSubmit: (submission: ComposerSubmission) => boolean | void
+  // `isOtherWay` while the agent works: ⌥Enter, which queues or sends right away, whichever Enter does not.
+  onSubmit: (submission: ComposerSubmission, isOtherWay: boolean) => boolean | void
+  // While the agent works, sending stops the turn instead of queueing.
+  sendsNow?: boolean
   onStop?: () => void
   onChange?: (text: string) => void
   listFiles?: () => Promise<Array<string>>
-  // `onSilence` stops dictation the way a second click would.
-  onDictateStart?: (onSilence: () => void) => Promise<void>
+  // `onEnd` stops dictation the way a second click would.
+  onDictateStart?: (onEnd: () => void) => Promise<void>
   onDictateStop?: () => Promise<string>
 }

@@ -4,6 +4,7 @@ import { toGitBranchViews, toGitStatusView } from './git-views'
 
 const status: GitStatus = {
   isRepo: true,
+  problem: null,
   branch: 'feat/login',
   files: [
     { path: 'src/app.ts', code: ' M' },
@@ -84,6 +85,7 @@ describe('toGitStatusView', () => {
   it('caps the file list and counts what it left out', () => {
     const many: GitStatus = {
       isRepo: true,
+      problem: null,
       branch: 'main',
       files: Array.from({ length: 502 }, (_, at) => ({ path: `f${at}`, code: '??' }))
     }

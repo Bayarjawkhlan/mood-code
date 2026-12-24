@@ -1,10 +1,11 @@
 import '@/lib/page-stub'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { THEME_FAMILIES } from '@mood-code/themes'
 import { THEMES } from '@/features/settings/constants'
-import { DEFAULT_SETTINGS } from '@/features/settings/store'
+import { DEFAULT_SETTINGS, useSettings } from '@/features/settings/store'
 import type { Settings } from '@/features/settings/types'
-import { afterThemeChange, schemeChoice, schemePatch, themeIn } from './scheme'
+import { afterThemeChange, applySharedSettings, schemeChoice, schemePatch, themeIn, watchSystemScheme } from './scheme'
+import { deleteTheme } from './utils'
 
 const settings = (patch: Partial<Settings>): Settings => ({ ...DEFAULT_SETTINGS, ...patch })
 
@@ -47,31 +48,68 @@ describe('light, dark or system', () => {
   })
 })
 
+const change = (after: Settings, previous: Settings, system: 'light' | 'dark') =>
+  afterThemeChange({ settings: after, previous, system })
+
 describe('after a change of the theme', () => {
   const dark = settings({ theme: 'ocean-dark' })
 
   it('remembers the theme of the scheme that was left', () => {
     const light = settings({ theme: 'iris-light' })
-    expect(afterThemeChange(light, dark, 'light')).toEqual({ themeOther: 'ocean-dark' })
-    expect(afterThemeChange(settings({ theme: 'monokai' }), dark, 'dark')).toBeNull()
+    expect(change(light, dark, 'light')).toMatchObject({ theme: 'iris-light', themeOther: 'ocean-dark' })
+    expect(change(settings({ theme: 'monokai' }), dark, 'dark')).toBeNull()
   })
 
   it('stops following the system when somebody picks against it', () => {
     const following = settings({ theme: 'ocean-dark', themeFollowsSystem: true })
     const picked = settings({ theme: 'iris-light', themeFollowsSystem: true })
-    expect(afterThemeChange(picked, following, 'dark')).toEqual({ themeOther: 'ocean-dark', themeFollowsSystem: false })
+    expect(change(picked, following, 'dark')).toEqual({
+      theme: 'iris-light',
+      themeOther: 'ocean-dark',
+      themeFollowsSystem: false
+    })
     const same = settings({ theme: 'monokai', themeFollowsSystem: true })
-    expect(afterThemeChange(same, following, 'dark')).toBeNull()
+    expect(change(same, following, 'dark')).toBeNull()
   })
 
   it('puts the system’s side on when following arrives from a settings file', () => {
-    expect(afterThemeChange(settings({ theme: 'ocean-dark', themeFollowsSystem: true }), dark, 'light')).toEqual({
-      theme: 'ocean-light'
+    expect(change(settings({ theme: 'ocean-dark', themeFollowsSystem: true }), dark, 'light')).toEqual({
+      theme: 'ocean-light',
+      themeOther: 'ocean-dark',
+      themeFollowsSystem: true
     })
   })
 
   it('leaves the theme alone when the system changed and nothing else did', () => {
     const following = settings({ theme: 'ocean-dark', themeFollowsSystem: true })
-    expect(afterThemeChange({ ...following, contrast: 'higher' } as Settings, following, 'light')).toBeNull()
+    expect(change({ ...following, contrast: 'higher' }, following, 'light')).toBeNull()
+  })
+})
+
+// The page stub's system is light.
+describe('while following a light system', () => {
+  beforeAll(() => void watchSystemScheme())
+
+  const theme = () => {
+    const { theme: shown, themeOther, themeFollowsSystem } = useSettings.getState()
+    return { theme: shown, themeOther, themeFollowsSystem }
+  }
+  const start = () => {
+    useSettings.setState(settings({ theme: 'user-1', userThemes: [mine], themeFollowsSystem: true }))
+    useSettings.setState({ themeOther: 'ocean-dark' })
+  }
+
+  it('goes on after its theme was deleted, with the standard light one', () => {
+    start()
+    deleteTheme('user-1')
+    expect(theme()).toEqual({ theme: 'mood-light', themeOther: 'ocean-dark', themeFollowsSystem: true })
+  })
+
+  it('does not take an older copy from another window for a pick', () => {
+    start()
+    applySharedSettings(settings({ ...useSettings.getState(), theme: 'ocean-dark', themeOther: 'user-1' }))
+    expect(theme()).toEqual({ theme: 'user-1', themeOther: 'ocean-dark', themeFollowsSystem: true })
+    useSettings.getState().update({ theme: 'monokai' })
+    expect(theme()).toEqual({ theme: 'monokai', themeOther: 'user-1', themeFollowsSystem: false })
   })
 })

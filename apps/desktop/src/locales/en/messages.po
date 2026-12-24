@@ -1266,7 +1266,7 @@ msgstr "{days}d {restHours}h"
 msgid "{detail} Install runs <0/>"
 msgstr "{detail} Install runs <0/>"
 
-#: src/features/models/store.ts:365
+#: src/features/models/store.ts:371
 msgid "{displayName} is installed"
 msgstr "{displayName} is installed"
 
@@ -1274,11 +1274,11 @@ msgstr "{displayName} is installed"
 msgid "{displayName} is now on version {version}"
 msgstr "{displayName} is now on version {version}"
 
-#: src/features/models/store.ts:314
+#: src/features/models/store.ts:315
 msgid "{displayName} is ready"
 msgstr "{displayName} is ready"
 
-#: src/features/models/store.ts:314
+#: src/features/models/store.ts:315
 msgid "{displayName} is signed in"
 msgstr "{displayName} is signed in"
 
@@ -1727,7 +1727,7 @@ msgstr "{more, plural, one {It {risk}, and # more rule holds it} other {It {risk
 msgid "{moreProblems, plural, one {# more problem} other {# more problems}}"
 msgstr "{moreProblems, plural, one {# more problem} other {# more problems}}"
 
-#: src/features/ide-window/utils.ts:26
+#: src/features/ide-window/utils.ts:27
 msgid "{name} — IDE"
 msgstr "{name} — IDE"
 
@@ -1747,7 +1747,7 @@ msgstr "{name} (copy)"
 msgid "{name} (diff)"
 msgstr "{name} (diff)"
 
-#: src/features/source-control/utils.ts:105
+#: src/features/source-control/utils.ts:106
 msgid "{name} {version} is installed"
 msgstr "{name} {version} is installed"
 
@@ -1892,7 +1892,7 @@ msgstr "{name} is generated or long, so it starts closed."
 msgid "{name} is hidden. Its agents keep running."
 msgstr "{name} is hidden. Its agents keep running."
 
-#: src/features/source-control/utils.ts:105
+#: src/features/source-control/utils.ts:106
 msgid "{name} is installed"
 msgstr "{name} is installed"
 
@@ -1933,7 +1933,7 @@ msgstr "{name} is paused, so its triggers do not fire. Resume it in the sidebar.
 msgid "{name} is read only"
 msgstr "{name} is read only"
 
-#: src/features/setup/components/dictation-rows.tsx:59
+#: src/features/setup/components/dictation-rows.tsx:67
 msgid "{name} is ready"
 msgstr "{name} is ready"
 
@@ -1959,7 +1959,7 @@ msgid "{name} options"
 msgstr "{name} options"
 
 #: src/features/plugins/utils.ts:110
-#: src/features/plugins/utils.ts:190
+#: src/features/plugins/utils.ts:191
 msgid "{name} plugin is installed"
 msgstr "{name} plugin is installed"
 
@@ -1975,7 +1975,7 @@ msgstr "{name} stopped: {message}"
 msgid "{name} took too long"
 msgstr "{name} took too long"
 
-#: src/features/source-control/utils.ts:112
+#: src/features/source-control/utils.ts:113
 msgid "{name} was not installed"
 msgstr "{name} was not installed"
 
@@ -4547,7 +4547,7 @@ msgstr "All jobs of {name}"
 msgid "All languages"
 msgstr "All languages"
 
-#: src/features/setup/components/project-step.tsx:131
+#: src/features/setup/components/project-step.tsx:132
 msgid "All languages are on the Plugins page."
 msgstr "All languages are on the Plugins page."
 
@@ -4663,7 +4663,7 @@ msgstr "Allow other providers for sub-threads"
 msgid "Allowing it gives {0} full access to this computer: it can open terminals here, and read, change and delete files in your home folder."
 msgstr "Allowing it gives {0} full access to this computer: it can open terminals here, and read, change and delete files in your home folder."
 
-#: src/features/setup/components/project-step.tsx:76
+#: src/features/setup/components/project-step.tsx:75
 msgid "Already added: {namesText}"
 msgstr "Already added: {namesText}"
 
@@ -5061,7 +5061,7 @@ msgstr "Ask for changes…"
 msgid "Ask for this"
 msgstr "Ask for this"
 
-#: src/features/voice/components/dictate-anywhere-status.tsx:122
+#: src/features/voice/components/dictate-anywhere-status.tsx:134
 msgid "Ask macOS"
 msgstr "Ask macOS"
 
@@ -5387,7 +5387,7 @@ msgstr "Available · {path}"
 #: src/features/settings/components/custom-agent-form.tsx:141
 #: src/features/skills/components/install-dialog.tsx:171
 #: src/features/threads/components/request-panel.tsx:252
-#: src/routes/setup.tsx:102
+#: src/routes/setup.tsx:105
 msgid "Back"
 msgstr "Back"
 
@@ -5944,7 +5944,7 @@ msgstr "Can’t hear {languageName}, the dictation language."
 #: src/features/settings/components/reset-all-dialog.tsx:50
 #: src/features/settings/components/settings-file-row.tsx:142
 #: src/features/settings/components/voice-models-card.tsx:134
-#: src/features/setup/components/dictation-rows.tsx:63
+#: src/features/setup/components/dictation-rows.tsx:71
 #: src/features/shell/components/quit-handler.tsx:68
 #: src/features/shortcuts/components/keybinding-row.tsx:175
 #: src/features/shortcuts/components/keybinding-row.tsx:199
@@ -6341,7 +6341,7 @@ msgstr "Check after a merge"
 #: src/features/orchestration/components/orchestration-tools-card.tsx:88
 #: src/features/pull-requests/components/pr-list.tsx:222
 #: src/features/settings/components/provider-detail.tsx:175
-#: src/features/setup/components/github-setup-row.tsx:66
+#: src/features/setup/components/github-setup-row.tsx:72
 #: src/features/simulators/components/simulators-section.tsx:59
 #: src/features/simulators/components/simulators-section.tsx:63
 #: src/features/source-control/components/git-install-actions.tsx:76
@@ -6450,7 +6450,7 @@ msgstr "Check the folder, access and check command of each before you resume it.
 msgid "Check the project"
 msgstr "Check the project"
 
-#: src/features/source-control/utils.ts:59
+#: src/features/source-control/utils.ts:60
 msgid "Check the terminal tab, then use Check again."
 msgstr "Check the terminal tab, then use Check again."
 
@@ -6516,7 +6516,7 @@ msgstr "Checking git…"
 msgid "Checking out…"
 msgstr "Checking out…"
 
-#: src/features/voice/utils.ts:61
+#: src/features/voice/utils.ts:62
 msgid "Checking the download…"
 msgstr "Checking the download…"
 
@@ -6614,7 +6614,7 @@ msgstr "Choose a file…"
 msgid "Choose a folder"
 msgstr "Choose a folder"
 
-#: src/features/setup/components/project-step.tsx:84
+#: src/features/setup/components/project-step.tsx:83
 msgid "Choose a folder…"
 msgstr "Choose a folder…"
 
@@ -6635,7 +6635,7 @@ msgstr "Choose a project"
 msgid "Choose a thread"
 msgstr "Choose a thread"
 
-#: src/features/setup/components/project-step.tsx:84
+#: src/features/setup/components/project-step.tsx:83
 msgid "Choose another folder…"
 msgstr "Choose another folder…"
 
@@ -6748,8 +6748,8 @@ msgid "Clear history"
 msgstr "Clear history"
 
 #: src/features/jobs/components/jobs-header.tsx:116
-#: src/features/sidebar/components/rail.tsx:116
-#: src/features/sidebar/components/rail.tsx:119
+#: src/features/sidebar/components/rail.tsx:118
+#: src/features/sidebar/components/rail.tsx:121
 msgid "Clear search"
 msgstr "Clear search"
 
@@ -6835,7 +6835,7 @@ msgstr "Click to edit"
 #: src/features/user-plugins/components/plugin-notices.tsx:57
 #: src/features/user-plugins/components/plugin-notices.tsx:96
 #: src/features/voice/components/voice-pill.tsx:159
-#: src/routes/setup.tsx:88
+#: src/routes/setup.tsx:91
 msgid "Close"
 msgstr "Close"
 
@@ -7164,7 +7164,7 @@ msgstr "Comma"
 #: src/features/pull-requests/components/pr-detail.tsx:367
 #: src/features/scripts/components/script-dialog.tsx:191
 #: src/features/shortcuts/components/keybindings-section.tsx:204
-#: src/features/terminal/utils.ts:728
+#: src/features/terminal/utils.ts:726
 msgid "Command"
 msgstr "Command"
 
@@ -7488,7 +7488,7 @@ msgid "Connect one, then try again."
 msgstr "Connect one, then try again."
 
 #: src/features/connections/components/key-service-row.tsx:56
-#: src/features/setup/components/github-setup-row.tsx:66
+#: src/features/setup/components/github-setup-row.tsx:72
 msgid "Connect…"
 msgstr "Connect…"
 
@@ -7510,11 +7510,11 @@ msgstr "Connecting over SSH; starting Mood Code there can take a minute…"
 msgid "Connecting…"
 msgstr "Connecting…"
 
-#: src/features/voice/utils.ts:59
+#: src/features/voice/utils.ts:60
 msgid "Connection lost, trying again · {done} of {total}"
 msgstr "Connection lost, trying again · {done} of {total}"
 
-#: src/features/terminal/utils.ts:609
+#: src/features/terminal/utils.ts:607
 msgid "Connection lost. Reconnecting…"
 msgstr "Connection lost. Reconnecting…"
 
@@ -7539,7 +7539,7 @@ msgstr "Context lines"
 
 #: src/features/bots/components/review-bot-dialog.tsx:93
 #: src/features/settings/components/voice-models-card.tsx:154
-#: src/routes/setup.tsx:118
+#: src/routes/setup.tsx:121
 msgid "Continue"
 msgstr "Continue"
 
@@ -7550,6 +7550,11 @@ msgstr "Continue for {name}"
 #: src/features/threads/components/worktree-notice.tsx:20
 msgid "Continue in the project folder"
 msgstr "Continue in the project folder"
+
+#: src/features/setup/components/continue-setup.tsx:18
+#: src/features/setup/components/continue-setup.tsx:28
+msgid "Continue setup"
+msgstr "Continue setup"
 
 #: src/features/schedules/components/run-options.tsx:163
 msgid "Continue the same one"
@@ -7915,7 +7920,7 @@ msgstr "Could not be written"
 msgid "Could not bring the changes back from {name}; nothing was applied. {reason}"
 msgstr "Could not bring the changes back from {name}; nothing was applied. {reason}"
 
-#: src/features/voice/utils.ts:76
+#: src/features/voice/utils.ts:93
 msgid "Could not cancel the download"
 msgstr "Could not cancel the download"
 
@@ -7950,7 +7955,7 @@ msgstr "Could not check the sign-in: {detail}"
 msgid "Could not check the speech models"
 msgstr "Could not check the speech models"
 
-#: src/features/terminal/utils.ts:564
+#: src/features/terminal/utils.ts:562
 msgid "Could not clear the terminal history"
 msgstr "Could not clear the terminal history"
 
@@ -8044,8 +8049,8 @@ msgstr "Could not disconnect {name}"
 msgid "Could not download {name}"
 msgstr "Could not download {name}"
 
-#: src/features/voice/utils.ts:69
-#: src/features/voice/utils.ts:103
+#: src/features/voice/utils.ts:70
+#: src/features/voice/utils.ts:120
 msgid "Could not download the speech model"
 msgstr "Could not download the speech model"
 
@@ -8185,11 +8190,11 @@ msgstr "Could not open settings"
 msgid "Could not open the browser: {reason}"
 msgstr "Could not open the browser: {reason}"
 
-#: src/features/setup/components/project-step.tsx:48
+#: src/features/setup/components/project-step.tsx:46
 msgid "Could not open the folder picker"
 msgstr "Could not open the folder picker"
 
-#: src/features/ide-window/utils.ts:28
+#: src/features/ide-window/utils.ts:29
 msgid "Could not open the IDE window"
 msgstr "Could not open the IDE window"
 
@@ -8214,7 +8219,7 @@ msgstr "Could not open the microphone. Another app may be using it."
 #: src/features/plugins/components/need-notice.tsx:21
 #: src/features/remote/utils.ts:1380
 #: src/features/simulators/utils.ts:203
-#: src/features/source-control/utils.ts:169
+#: src/features/source-control/utils.ts:176
 msgid "Could not open the page"
 msgstr "Could not open the page"
 
@@ -8227,14 +8232,14 @@ msgstr "Could not open the picker: {reason}"
 msgid "Could not open the project's notes: {reason}"
 msgstr "Could not open the project's notes: {reason}"
 
-#: src/features/voice/components/dictate-anywhere-status.tsx:114
+#: src/features/voice/components/dictate-anywhere-status.tsx:126
 #: src/features/voice/microphone.ts:51
 msgid "Could not open the system settings"
 msgstr "Could not open the system settings"
 
 #: src/features/editor/utils.ts:104
 #: src/features/files/utils.ts:312
-#: src/features/terminal/utils.ts:400
+#: src/features/terminal/utils.ts:398
 msgid "Could not paste: {reason}"
 msgstr "Could not paste: {reason}"
 
@@ -8443,7 +8448,7 @@ msgid "Could not search the sessions"
 msgstr "Could not search the sessions"
 
 #: src/features/voice/anywhere.ts:56
-#: src/features/voice/components/dictate-anywhere-switch.tsx:26
+#: src/features/voice/components/dictate-anywhere-switch.tsx:27
 msgid "Could not set up dictate anywhere"
 msgstr "Could not set up dictate anywhere"
 
@@ -8477,8 +8482,8 @@ msgstr "Could not start the job"
 msgid "Could not start the new thread"
 msgstr "Could not start the new thread"
 
-#: src/features/terminal/utils.ts:583
-#: src/features/terminal/utils.ts:645
+#: src/features/terminal/utils.ts:581
+#: src/features/terminal/utils.ts:643
 msgid "Could not start the terminal"
 msgstr "Could not start the terminal"
 
@@ -9385,6 +9390,7 @@ msgstr "Dictate"
 #: src/features/settings/constants.ts:1599
 #: src/features/settings/constants.ts:1601
 #: src/features/settings/constants.ts:1607
+#: src/features/setup/components/dictate-anywhere-rows.tsx:21
 msgid "Dictate anywhere"
 msgstr "Dictate anywhere"
 
@@ -9410,7 +9416,7 @@ msgstr "Dictation in the composer."
 msgid "Dictation needs {name} first. You can record as soon as the download is done."
 msgstr "Dictation needs {name} first. You can record as soon as the download is done."
 
-#: src/features/voice/components/dictate-anywhere-status.tsx:150
+#: src/features/voice/components/dictate-anywhere-status.tsx:162
 msgid "Dictation needs the speech model first."
 msgstr "Dictation needs the speech model first."
 
@@ -9701,11 +9707,12 @@ msgstr "Down arrow"
 
 #: src/features/plugins/components/plugin-detail-dialog.tsx:114
 #: src/features/settings/components/voice-models-card.tsx:156
-#: src/features/voice/components/dictate-anywhere-status.tsx:160
+#: src/features/setup/components/dictation-rows.tsx:86
+#: src/features/voice/components/dictate-anywhere-status.tsx:172
 msgid "Download"
 msgstr "Download"
 
-#: src/features/setup/components/dictation-rows.tsx:78
+#: src/features/setup/components/dictation-rows.tsx:88
 msgid "Download {name} ({size})"
 msgstr "Download {name} ({size})"
 
@@ -9714,7 +9721,7 @@ msgid "Download and install"
 msgstr "Download and install"
 
 #: src/features/settings/components/voice-models-card.tsx:119
-#: src/features/setup/components/dictation-rows.tsx:46
+#: src/features/setup/components/dictation-rows.tsx:54
 msgid "Download progress"
 msgstr "Download progress"
 
@@ -9731,7 +9738,7 @@ msgstr "Download: {totalSize}"
 msgid "Downloading"
 msgstr "Downloading"
 
-#: src/features/voice/utils.ts:57
+#: src/features/voice/utils.ts:58
 msgid "Downloading · {done} of {total}"
 msgstr "Downloading · {done} of {total}"
 
@@ -11224,11 +11231,11 @@ msgstr "Found"
 msgid "Found at {0}"
 msgstr "Found at {0}"
 
-#: src/features/setup/components/project-step.tsx:106
+#: src/features/setup/components/project-step.tsx:107
 msgid "Found in {name}."
 msgstr "Found in {name}."
 
-#: src/features/setup/components/project-step.tsx:104
+#: src/features/setup/components/project-step.tsx:105
 msgid "Found in {name}. The ticked ones are downloaded when you press Install and continue."
 msgstr "Found in {name}. The ticked ones are downloaded when you press Install and continue."
 
@@ -11482,7 +11489,7 @@ msgid "Git"
 msgstr "Git"
 
 #: src/features/source-control/components/git-install-actions.tsx:28
-#: src/features/source-control/utils.ts:159
+#: src/features/source-control/utils.ts:166
 msgid "Git {version} is ready"
 msgstr "Git {version} is ready"
 
@@ -11886,7 +11893,7 @@ msgstr "google-java-format and the Eclipse language server."
 msgid "GPU acceleration"
 msgstr "GPU acceleration"
 
-#: src/features/terminal/utils.ts:158
+#: src/features/terminal/utils.ts:156
 msgid "GPU acceleration is not available"
 msgstr "GPU acceleration is not available"
 
@@ -12277,6 +12284,10 @@ msgstr "History of Selected Lines"
 msgid "history suggestions autosuggest clear commands zsh bash copy paste select right click clipboard osc 52 tmux option alt meta scroll speed scrollback gpu webgl renderer bold bright cursor blink block bar underline line height spacing font"
 msgstr "history suggestions autosuggest clear commands zsh bash copy paste select right click clipboard osc 52 tmux option alt meta scroll speed scrollback gpu webgl renderer bold bright cursor blink block bar underline line height spacing font"
 
+#: src/features/setup/components/dictate-anywhere-rows.tsx:24
+msgid "Hold {key} in any app, speak and let go. The text goes into the input you are in. Settings → Voice changes the key."
+msgstr "Hold {key} in any app, speak and let go. The text goes into the input you are in. Settings → Voice changes the key."
+
 #: src/features/settings/constants.ts:123
 msgid "Hold ⌘Q"
 msgstr "Hold ⌘Q"
@@ -12322,7 +12333,7 @@ msgstr "Home chat"
 msgid "Home folder"
 msgstr "Home folder"
 
-#: src/features/source-control/utils.ts:94
+#: src/features/source-control/utils.ts:95
 msgid "Homebrew was not found, so its download page opened."
 msgstr "Homebrew was not found, so its download page opened."
 
@@ -12491,11 +12502,11 @@ msgstr "How wide the conversation and composer get."
 msgid "HTML pages"
 msgstr "HTML pages"
 
-#: src/features/voice/utils.ts:36
+#: src/features/voice/utils.ts:37
 msgid "Hugging Face is not answering properly (error {status}). Try again in a few minutes."
 msgstr "Hugging Face is not answering properly (error {status}). Try again in a few minutes."
 
-#: src/features/voice/utils.ts:35
+#: src/features/voice/utils.ts:36
 msgid "Hugging Face no longer offers this model (error {status}). Update Mood Code or pick another model."
 msgstr "Hugging Face no longer offers this model (error {status}). Update Mood Code or pick another model."
 
@@ -13024,8 +13035,8 @@ msgstr "Inspect"
 
 #: src/features/plugins/components/install-picker-dialog.tsx:132
 #: src/features/plugins/components/plugin-card.tsx:146
-#: src/features/setup/components/agent-row.tsx:60
-#: src/features/setup/components/github-setup-row.tsx:55
+#: src/features/setup/components/agent-row.tsx:61
+#: src/features/setup/components/github-setup-row.tsx:61
 #: src/features/simulators/components/tool-rows.tsx:150
 #: src/features/source-control/components/git-install-actions.tsx:53
 #: src/features/source-control/components/git-install-actions.tsx:63
@@ -13034,29 +13045,29 @@ msgstr "Inspect"
 msgid "Install"
 msgstr "Install"
 
-#: src/features/models/store.ts:372
+#: src/features/models/store.ts:378
 msgid "Install · {displayName}"
 msgstr "Install · {displayName}"
 
-#: src/features/setup/components/agent-row.tsx:55
+#: src/features/setup/components/agent-row.tsx:56
 msgid "Install {displayName}"
 msgstr "Install {displayName}"
 
 #: src/features/plugins/components/install-picker-dialog.tsx:77
 #: src/features/plugins/components/need-notice.tsx:27
-#: src/features/source-control/utils.ts:116
+#: src/features/source-control/utils.ts:117
 msgid "Install {name}"
 msgstr "Install {name}"
 
-#: src/features/plugins/utils.ts:179
+#: src/features/plugins/utils.ts:193
 msgid "Install {name} plugin"
 msgstr "Install {name} plugin"
 
-#: src/features/source-control/utils.ts:93
+#: src/features/source-control/utils.ts:94
 msgid "Install {name}’s command-line tool, then switch it on"
 msgstr "Install {name}’s command-line tool, then switch it on"
 
-#: src/routes/setup.tsx:116
+#: src/routes/setup.tsx:119
 msgid "Install and continue"
 msgstr "Install and continue"
 
@@ -13073,7 +13084,7 @@ msgstr "Install app"
 msgid "Install from link"
 msgstr "Install from link"
 
-#: src/features/source-control/utils.ts:164
+#: src/features/source-control/utils.ts:171
 msgid "Install Git"
 msgstr "Install Git"
 
@@ -13117,7 +13128,7 @@ msgstr "Install…"
 #: src/features/plugins/constants.ts:7
 #: src/features/settings/components/add-provider-dialog.tsx:183
 #: src/features/settings/components/add-provider-dialog.tsx:187
-#: src/features/setup/components/language-row.tsx:77
+#: src/features/setup/components/language-row.tsx:78
 #: src/features/skills/components/install-review.tsx:72
 #: src/features/themes/components/add-theme-dialog.tsx:342
 msgid "Installed"
@@ -13174,7 +13185,7 @@ msgstr "Installed. Sign in to use it."
 
 #: src/features/plugins/components/plugin-card.tsx:96
 #: src/features/plugins/components/plugin-detail-dialog.tsx:134
-#: src/features/setup/components/language-row.tsx:81
+#: src/features/setup/components/language-row.tsx:83
 msgid "Installing {name}"
 msgstr "Installing {name}"
 
@@ -13187,7 +13198,7 @@ msgstr "Installing in a terminal tab. It turns on when the command-line tool is 
 msgid "Installing Mood Code {version}…"
 msgstr "Installing Mood Code {version}…"
 
-#: src/features/setup/components/agent-row.tsx:37
+#: src/features/setup/components/agent-row.tsx:38
 #: src/features/source-control/components/git-install-actions.tsx:41
 #: src/features/source-control/components/provider-row.tsx:120
 msgid "Installing…"
@@ -13367,7 +13378,7 @@ msgstr "It disconnects now and can no longer control Mood Code. To use it again,
 msgid "It disconnects now and can no longer use this computer as an environment. To use it again, pair it with a new code."
 msgstr "It disconnects now and can no longer use this computer as an environment. To use it again, pair it with a new code."
 
-#: src/features/voice/components/dictate-anywhere-status.tsx:104
+#: src/features/voice/components/dictate-anywhere-status.tsx:116
 msgid "It does not run: {message}"
 msgstr "It does not run: {message}"
 
@@ -13439,6 +13450,10 @@ msgstr "It left files too large to commit: {text}"
 #: src/features/user-plugins/reference.ts:439
 msgid "It loads nothing from the internet, not even a font or a script."
 msgstr "It loads nothing from the internet, not even a font or a script."
+
+#: src/features/setup/components/dictate-anywhere-rows.tsx:42
+msgid "It needs a speech model. Turning it on starts the download."
+msgstr "It needs a speech model. Turning it on starts the download."
 
 #: src/features/jobs/components/move-dialogs.tsx:322
 msgid "It only read, so there is nothing to throw away."
@@ -14203,7 +14218,7 @@ msgid "Keys joined with +, with `Mod`, `Ctrl` or `Alt` among them. `Mod` is ⌘.
 msgstr "Keys joined with +, with `Mod`, `Ctrl` or `Alt` among them. `Mod` is ⌘."
 
 #: src/features/terminal/components/terminal-panel.tsx:139
-#: src/features/terminal/utils.ts:1037
+#: src/features/terminal/utils.ts:1035
 msgid "Kill terminal"
 msgstr "Kill terminal"
 
@@ -14275,7 +14290,7 @@ msgid "Language: {current}"
 msgstr "Language: {current}"
 
 #: src/features/plugins/constants.ts:12
-#: src/features/setup/components/project-step.tsx:90
+#: src/features/setup/components/project-step.tsx:89
 #: src/features/snippets/components/snippet-dialog.tsx:120
 msgid "Languages"
 msgstr "Languages"
@@ -14867,7 +14882,7 @@ msgstr "Looking around is paused with the bot."
 msgid "Looking around now"
 msgstr "Looking around now"
 
-#: src/features/setup/components/project-step.tsx:96
+#: src/features/setup/components/project-step.tsx:95
 msgid "Looking at the file names in {name}…"
 msgstr "Looking at the file names in {name}…"
 
@@ -15379,7 +15394,7 @@ msgstr "Message style"
 
 #: src/features/settings/constants.ts:353
 #: src/features/settings/constants.ts:1589
-#: src/features/setup/components/dictation-rows.tsx:87
+#: src/features/setup/components/dictation-rows.tsx:97
 msgid "Microphone"
 msgstr "Microphone"
 
@@ -15559,7 +15574,7 @@ msgstr "Mood Code bot"
 msgid "Mood Code cannot read this agent's sessions yet."
 msgstr "Mood Code cannot read this agent's sessions yet."
 
-#: src/features/voice/utils.ts:47
+#: src/features/voice/utils.ts:48
 msgid "Mood Code could not save the model: {reason}. Check the disk, then try again."
 msgstr "Mood Code could not save the model: {reason}. Check the disk, then try again."
 
@@ -15595,7 +15610,7 @@ msgstr "Mood Code downloads it and shows what it asks for. Nothing runs until yo
 msgid "Mood Code forgets the commands run in its terminals {where} and stops suggesting them. Your shell’s own history is not touched."
 msgstr "Mood Code forgets the commands run in its terminals {where} and stops suggesting them. Your shell’s own history is not touched."
 
-#: src/features/setup/components/project-step.tsx:101
+#: src/features/setup/components/project-step.tsx:102
 msgid "Mood Code is not allowed to read this folder. These are common languages."
 msgstr "Mood Code is not allowed to read this folder. These are common languages."
 
@@ -15636,7 +15651,7 @@ msgstr "Mood Code on {name} is too old to search and replace from here. Update i
 msgid "Mood Code reads GitHub through the gh command. <0>Install it or sign in</0>."
 msgstr "Mood Code reads GitHub through the gh command. <0>Install it or sign in</0>."
 
-#: src/features/setup/components/project-step.tsx:78
+#: src/features/setup/components/project-step.tsx:77
 msgid "Mood Code reads only the names of its files, to find its languages."
 msgstr "Mood Code reads only the names of its files, to find its languages."
 
@@ -16294,7 +16309,7 @@ msgstr "New skill…"
 
 #: src/features/terminal/components/terminal-panel.tsx:119
 #: src/features/terminal/components/terminal-panel.tsx:177
-#: src/features/terminal/utils.ts:1014
+#: src/features/terminal/utils.ts:1012
 msgid "New terminal"
 msgstr "New terminal"
 
@@ -16306,9 +16321,9 @@ msgstr "New Terminal"
 #: src/features/new-thread/components/new-thread-dialog.tsx:293
 #: src/features/shortcuts/commands.ts:318
 #: src/features/sidebar/components/project-header.tsx:166
-#: src/features/sidebar/components/rail.tsx:60
-#: src/features/sidebar/components/rail.tsx:63
-#: src/features/sidebar/components/rail.tsx:159
+#: src/features/sidebar/components/rail.tsx:61
+#: src/features/sidebar/components/rail.tsx:64
+#: src/features/sidebar/components/rail.tsx:161
 #: src/features/splits/components/threads-empty.tsx:26
 #: src/features/splits/components/threads-empty.tsx:29
 #: src/features/tabs/components/tab-strip.tsx:83
@@ -16469,7 +16484,7 @@ msgstr "Next tab"
 msgid "Next Tab"
 msgstr "Next Tab"
 
-#: src/features/terminal/utils.ts:1056
+#: src/features/terminal/utils.ts:1054
 msgid "Next terminal"
 msgstr "Next terminal"
 
@@ -16724,7 +16739,7 @@ msgstr "No finished runs"
 msgid "no folder"
 msgstr "no folder"
 
-#: src/features/setup/components/project-step.tsx:70
+#: src/features/setup/components/project-step.tsx:69
 msgid "No folder chosen"
 msgstr "No folder chosen"
 
@@ -16790,7 +16805,7 @@ msgstr "No language matches."
 msgid "No language server answers for this file, so these are all places with the same word."
 msgstr "No language server answers for this file, so these are all places with the same word."
 
-#: src/features/setup/components/project-step.tsx:109
+#: src/features/setup/components/project-step.tsx:110
 msgid "No languages were found in {name}. These are common ones."
 msgstr "No languages were found in {name}. These are common ones."
 
@@ -17337,7 +17352,7 @@ msgstr "Normal"
 msgid "Not a regular file: not shown in the editor"
 msgstr "Not a regular file: not shown in the editor"
 
-#: src/features/terminal/utils.ts:201
+#: src/features/terminal/utils.ts:199
 msgid "Not a remote terminal"
 msgstr "Not a remote terminal"
 
@@ -17362,12 +17377,13 @@ msgid "Not available for files on another computer."
 msgstr "Not available for files on another computer."
 
 #: src/features/environments/constants.ts:5
-#: src/features/ide-window/utils.ts:22
+#: src/features/ide-window/utils.ts:23
 msgid "Not available on remote environments yet"
 msgstr "Not available on remote environments yet"
 
 #: src/features/jobs/labels.ts:366
 #: src/features/jobs/results.ts:38
+#: src/features/setup/components/language-row.tsx:79
 msgid "Not checked"
 msgstr "Not checked"
 
@@ -17476,7 +17492,7 @@ msgstr "Not needed"
 
 #: src/features/jobs/components/check-notice.tsx:55
 #: src/features/plugins/components/plugin-nudge.tsx:38
-#: src/features/plugins/components/toolchain-dialog.tsx:56
+#: src/features/plugins/components/toolchain-dialog.tsx:61
 #: src/features/settings/components/cli-update-dialog.tsx:88
 msgid "Not now"
 msgstr "Not now"
@@ -17579,7 +17595,7 @@ msgstr "Not signed in. Open Settings to sign in."
 msgid "Not started"
 msgstr "Not started"
 
-#: src/features/voice/components/dictate-anywhere-status.tsx:97
+#: src/features/voice/components/dictate-anywhere-status.tsx:109
 msgid "Not supported here. This desktop runs on Wayland and offers no global shortcuts to apps. Recent versions of GNOME and KDE Plasma do, and so does an X11 session."
 msgstr "Not supported here. This desktop runs on Wayland and offers no global shortcuts to apps. Recent versions of GNOME and KDE Plasma do, and so does an X11 session."
 
@@ -18004,7 +18020,7 @@ msgstr "On its own branch, such as <0>{branch}</0>. One without changes is remov
 msgid "On leaving"
 msgstr "On leaving"
 
-#: src/features/voice/components/dictate-anywhere-status.tsx:193
+#: src/features/voice/components/dictate-anywhere-status.tsx:205
 msgid "On many keyboards this key types characters such as @ and €. They still work."
 msgstr "On many keyboards this key types characters such as @ and €. They still work."
 
@@ -18315,7 +18331,7 @@ msgstr "Open a file to see its classes, functions and headings here."
 msgid "Open a project first"
 msgstr "Open a project first"
 
-#: src/features/ide-window/utils.ts:34
+#: src/features/ide-window/utils.ts:35
 msgid "Open a project to use the IDE window"
 msgstr "Open a project to use the IDE window"
 
@@ -18339,7 +18355,7 @@ msgstr "Open a thread or pick a project above to see its files here."
 msgid "Open again"
 msgstr "Open again"
 
-#: src/features/ide-window/utils.ts:60
+#: src/features/ide-window/utils.ts:61
 msgid "Open an IDE window to move its sidebar"
 msgstr "Open an IDE window to move its sidebar"
 
@@ -18459,7 +18475,7 @@ msgid "Open parent thread"
 msgstr "Open parent thread"
 
 #: src/features/models/cli-updates.ts:58
-#: src/features/models/store.ts:316
+#: src/features/models/store.ts:317
 msgid "Open Providers"
 msgstr "Open Providers"
 
@@ -18517,7 +18533,7 @@ msgid "Open Simulator…"
 msgstr "Open Simulator…"
 
 #: src/features/notifications/components/test-notification-row.tsx:44
-#: src/features/voice/components/dictate-anywhere-status.tsx:125
+#: src/features/voice/components/dictate-anywhere-status.tsx:137
 msgid "Open System Settings"
 msgstr "Open System Settings"
 
@@ -18542,7 +18558,7 @@ msgstr "Open the file at the cursor"
 msgid "Open the file to choose which text to keep."
 msgstr "Open the file to choose which text to keep."
 
-#: src/routes/setup.tsx:113
+#: src/routes/setup.tsx:116
 msgid "Open the Inbox"
 msgstr "Open the Inbox"
 
@@ -19585,7 +19601,7 @@ msgstr "Previous tab"
 msgid "Previous Tab"
 msgstr "Previous Tab"
 
-#: src/features/terminal/utils.ts:1048
+#: src/features/terminal/utils.ts:1046
 msgid "Previous terminal"
 msgstr "Previous terminal"
 
@@ -19643,7 +19659,7 @@ msgstr "Programs such as Vim can still change it while they run."
 #: src/features/settings/components/project-page.tsx:87
 #: src/features/settings/components/project-page.tsx:130
 #: src/features/settings/constants.ts:507
-#: src/features/setup/components/project-step.tsx:64
+#: src/features/setup/components/project-step.tsx:63
 #: src/features/sidebar/constants.ts:54
 #: src/features/sidebar/constants.ts:83
 #: src/features/skills/components/install-dialog.tsx:202
@@ -19921,7 +19937,7 @@ msgstr "Pull requests that wait"
 msgid "Pull requests where your review is requested, in the repositories you choose"
 msgstr "Pull requests where your review is requested, in the repositories you choose"
 
-#: src/features/setup/components/github-setup-row.tsx:41
+#: src/features/setup/components/github-setup-row.tsx:42
 msgid "Pull requests, checks and issues, through GitHub’s own command-line tool."
 msgstr "Pull requests, checks and issues, through GitHub’s own command-line tool."
 
@@ -20136,7 +20152,7 @@ msgstr "Ran late"
 msgid "ran out of time"
 msgstr "ran out of time"
 
-#: src/features/terminal/utils.ts:415
+#: src/features/terminal/utils.ts:413
 msgid "Rang the bell"
 msgstr "Rang the bell"
 
@@ -20338,7 +20354,7 @@ msgstr "Ready for review"
 msgid "Ready for you to look at"
 msgstr "Ready for you to look at"
 
-#: src/features/voice/components/dictate-anywhere-status.tsx:81
+#: src/features/voice/components/dictate-anywhere-status.tsx:93
 msgid "Ready in every app."
 msgstr "Ready in every app."
 
@@ -20346,7 +20362,7 @@ msgstr "Ready in every app."
 msgid "Ready to look at"
 msgstr "Ready to look at"
 
-#: src/features/voice/components/dictate-anywhere-status.tsx:83
+#: src/features/voice/components/dictate-anywhere-status.tsx:95
 msgid "Ready. On Wayland no app may paste into another one, so the text goes to the clipboard and you paste it with Ctrl+V."
 msgstr "Ready. On Wayland no app may paste into another one, so the text goes to the clipboard and you paste it with Ctrl+V."
 
@@ -21609,7 +21625,7 @@ msgid "Rules and limits"
 msgstr "Rules and limits"
 
 #: src/features/inbox/utils.ts:64
-#: src/features/plugins/components/toolchain-dialog.tsx:59
+#: src/features/plugins/components/toolchain-dialog.tsx:64
 #: src/features/response-links/components/code-block-frame.tsx:45
 #: src/features/scripts/components/script-list.tsx:75
 #: src/features/scripts/components/script-list.tsx:94
@@ -21647,7 +21663,7 @@ msgstr "Run if not too late"
 
 #: src/features/settings/components/ollama-setup.tsx:86
 #: src/features/settings/components/provider-detail.tsx:209
-#: src/features/setup/components/agent-row.tsx:75
+#: src/features/setup/components/agent-row.tsx:76
 msgid "Run in a terminal"
 msgstr "Run in a terminal"
 
@@ -21708,7 +21724,7 @@ msgstr "Run plain {prefix} commands, without unusual options"
 msgid "Run side by side"
 msgstr "Run side by side"
 
-#: src/features/plugins/components/toolchain-dialog.tsx:30
+#: src/features/plugins/components/toolchain-dialog.tsx:35
 msgid "Run the {name} install commands?"
 msgstr "Run the {name} install commands?"
 
@@ -22157,7 +22173,7 @@ msgstr "Scrollback"
 #: src/features/schedules/components/schedules-sidebar.tsx:93
 #: src/features/search/components/search-tab.tsx:162
 #: src/features/settings/value-text.ts:125
-#: src/features/sidebar/components/rail.tsx:111
+#: src/features/sidebar/components/rail.tsx:113
 #: src/routes/settings.tsx:70
 msgid "Search"
 msgstr "Search"
@@ -22344,8 +22360,8 @@ msgid "Search themes…"
 msgstr "Search themes…"
 
 #: src/features/shortcuts/commands.ts:200
-#: src/features/sidebar/components/rail.tsx:112
-#: src/features/sidebar/components/rail.tsx:150
+#: src/features/sidebar/components/rail.tsx:114
+#: src/features/sidebar/components/rail.tsx:152
 msgid "Search threads"
 msgstr "Search threads"
 
@@ -22646,11 +22662,11 @@ msgstr "Set or remove a bookmark"
 msgid "Set up"
 msgstr "Set up"
 
-#: src/features/models/store.ts:328
+#: src/features/models/store.ts:329
 msgid "Set up · {displayName}"
 msgstr "Set up · {displayName}"
 
-#: src/features/setup/components/agent-row.tsx:67
+#: src/features/setup/components/agent-row.tsx:68
 msgid "Set up {displayName}"
 msgstr "Set up {displayName}"
 
@@ -22764,7 +22780,7 @@ msgid "Settling"
 msgstr "Settling"
 
 #: src/features/setup/components/open-setup-row.tsx:16
-#: src/routes/setup.tsx:91
+#: src/routes/setup.tsx:94
 msgid "Setup"
 msgstr "Setup"
 
@@ -22800,7 +22816,7 @@ msgstr "Shared folder"
 msgid "Shared instructions file ({main}) is missing"
 msgstr "Shared instructions file ({main}) is missing"
 
-#: src/features/voice/components/dictate-anywhere-status.tsx:198
+#: src/features/voice/components/dictate-anywhere-status.tsx:210
 msgid "Shared with {count} of Mood Code’s own shortcuts, such as {examples}. They still work: the second key cancels the dictation."
 msgstr "Shared with {count} of Mood Code’s own shortcuts, such as {examples}. They still work: the second key cancels the dictation."
 
@@ -23230,7 +23246,7 @@ msgstr "Side question"
 #: src/components/ui/sidebar.tsx:201
 #: src/features/settings/constants.ts:1374
 #: src/features/sidebar/components/rail-frame.tsx:69
-#: src/features/sidebar/components/rail.tsx:145
+#: src/features/sidebar/components/rail.tsx:147
 msgid "Sidebar"
 msgstr "Sidebar"
 
@@ -23243,14 +23259,14 @@ msgid "sign in"
 msgstr "sign in"
 
 #: src/features/settings/components/provider-detail.tsx:209
-#: src/features/setup/components/agent-row.tsx:75
-#: src/features/setup/components/github-setup-row.tsx:49
+#: src/features/setup/components/agent-row.tsx:76
+#: src/features/setup/components/github-setup-row.tsx:50
 #: src/features/source-control/components/provider-row.tsx:138
 #: src/features/source-control/components/provider-row.tsx:148
 msgid "Sign in"
 msgstr "Sign in"
 
-#: src/features/models/store.ts:328
+#: src/features/models/store.ts:329
 msgid "Sign in · {displayName}"
 msgstr "Sign in · {displayName}"
 
@@ -23266,11 +23282,11 @@ msgstr "Sign in opens a terminal tab running this command and closes Settings; M
 msgid "Sign in opens Codeberg. For another server, run fj -H <host> auth login in a terminal."
 msgstr "Sign in opens Codeberg. For another server, run fj -H <host> auth login in a terminal."
 
-#: src/features/setup/components/agent-row.tsx:67
+#: src/features/setup/components/agent-row.tsx:68
 msgid "Sign in to {displayName}"
 msgstr "Sign in to {displayName}"
 
-#: src/features/source-control/utils.ts:138
+#: src/features/source-control/utils.ts:141
 msgid "Sign in to {name}"
 msgstr "Sign in to {name}"
 
@@ -23278,7 +23294,7 @@ msgstr "Sign in to {name}"
 msgid "Sign in to the GitHub CLI (gh auth login) to create pull requests"
 msgstr "Sign in to the GitHub CLI (gh auth login) to create pull requests"
 
-#: src/features/source-control/utils.ts:106
+#: src/features/source-control/utils.ts:107
 msgid "Sign in to use it."
 msgstr "Sign in to use it."
 
@@ -23290,7 +23306,7 @@ msgstr "Sign in with the CLI’s own login, in a terminal tab."
 msgid "Sign in with the CLI’s own login."
 msgstr "Sign in with the CLI’s own login."
 
-#: src/features/models/store.ts:383
+#: src/features/models/store.ts:390
 msgid "Sign out · {displayName}"
 msgstr "Sign out · {displayName}"
 
@@ -23378,7 +23394,7 @@ msgid "Skills, instructions, hooks and MCPs"
 msgstr "Skills, instructions, hooks and MCPs"
 
 #: src/features/files/import-moves.ts:45
-#: src/routes/setup.tsx:106
+#: src/routes/setup.tsx:109
 msgid "Skip"
 msgstr "Skip"
 
@@ -23391,7 +23407,7 @@ msgstr "Skip it"
 msgid "Skip the new one"
 msgstr "Skip the new one"
 
-#: src/routes/setup.tsx:88
+#: src/routes/setup.tsx:91
 msgid "Skip the setup"
 msgstr "Skip the setup"
 
@@ -23563,7 +23579,7 @@ msgstr "Some issues could not be read"
 msgid "Some keys run more than one command"
 msgstr "Some keys run more than one command"
 
-#: src/features/setup/components/language-row.tsx:59
+#: src/features/setup/components/language-row.tsx:60
 msgid "Some of its tools need {needs}, which was not found on this computer."
 msgstr "Some of its tools need {needs}, which was not found on this computer."
 
@@ -23579,7 +23595,7 @@ msgstr "Someone else asked for it"
 msgid "Something else already has that name"
 msgstr "Something else already has that name"
 
-#: src/features/voice/utils.ts:32
+#: src/features/voice/utils.ts:33
 msgid "Something on your network, such as a proxy or a sign-in page, answered instead of Hugging Face. Check your connection, then try again."
 msgstr "Something on your network, such as a proxy or a sign-in page, answered instead of Hugging Face. Check your connection, then try again."
 
@@ -23708,9 +23724,13 @@ msgstr "Spaces as dots and tabs as arrows."
 msgid "Spaces: {size}"
 msgstr "Spaces: {size}"
 
-#: src/features/setup/components/dictation-rows.tsx:42
+#: src/features/setup/components/dictation-rows.tsx:49
 msgid "Speak instead of typing. It runs on this computer. Other models are in Settings → Voice."
 msgstr "Speak instead of typing. It runs on this computer. Other models are in Settings → Voice."
+
+#: src/features/setup/components/dictation-rows.tsx:47
+msgid "Speak instead of typing. It runs on this computer. Smaller models are in Settings → Voice."
+msgstr "Speak instead of typing. It runs on this computer. Smaller models are in Settings → Voice."
 
 #: src/features/bots/templates/planning.ts:75
 msgid "Spec writer"
@@ -23718,8 +23738,8 @@ msgstr "Spec writer"
 
 #: src/features/settings/components/voice-models-card.tsx:67
 #: src/features/settings/constants.ts:1688
-#: src/features/setup/components/dictation-rows.tsx:39
-#: src/features/voice/components/dictate-anywhere-status.tsx:149
+#: src/features/setup/components/dictation-rows.tsx:43
+#: src/features/voice/components/dictate-anywhere-status.tsx:161
 msgid "Speech model"
 msgstr "Speech model"
 
@@ -23727,7 +23747,7 @@ msgstr "Speech model"
 msgid "Speech model download"
 msgstr "Speech model download"
 
-#: src/features/voice/utils.ts:85
+#: src/features/voice/utils.ts:102
 msgid "Speech model ready. Click the microphone to dictate."
 msgstr "Speech model ready. Click the microphone to dictate."
 
@@ -23777,7 +23797,7 @@ msgid "Split Right"
 msgstr "Split Right"
 
 #: src/features/terminal/components/terminal-panel.tsx:123
-#: src/features/terminal/utils.ts:1026
+#: src/features/terminal/utils.ts:1024
 msgid "Split terminal"
 msgstr "Split terminal"
 
@@ -23920,7 +23940,7 @@ msgstr "Start a new thread with this model"
 
 #: src/features/orchestration/components/orchestration-section.tsx:89
 #: src/features/user-plugins/components/plugin-agent-box.tsx:44
-#: src/routes/setup.tsx:111
+#: src/routes/setup.tsx:114
 msgid "Start a thread"
 msgstr "Start a thread"
 
@@ -24041,7 +24061,7 @@ msgstr "Starting the tool server…"
 #: src/features/language-server/components/language-server-status.tsx:14
 #: src/features/orchestration/labels.ts:58
 #: src/features/threads/components/subagent-group.tsx:67
-#: src/features/voice/components/dictate-anywhere-status.tsx:77
+#: src/features/voice/components/dictate-anywhere-status.tsx:89
 msgid "Starting…"
 msgstr "Starting…"
 
@@ -24105,7 +24125,7 @@ msgid "State"
 msgstr "State"
 
 #: src/features/settings/components/provider-detail.tsx:186
-#: src/features/voice/components/dictate-anywhere-status.tsx:33
+#: src/features/voice/components/dictate-anywhere-status.tsx:49
 msgid "Status"
 msgstr "Status"
 
@@ -24146,7 +24166,7 @@ msgstr "Steps: {option}"
 msgid "Sticky scroll"
 msgstr "Sticky scroll"
 
-#: src/features/plugins/utils.ts:189
+#: src/features/plugins/utils.ts:190
 msgid "Still an older version after the install commands: {oldNames}"
 msgstr "Still an older version after the install commands: {oldNames}"
 
@@ -24162,11 +24182,11 @@ msgstr "Still merged into {target}: Mood Code was closed halfway through the und
 msgid "Still merged into {target}: Mood Code was closed halfway through the undo. These files in your checkout were changed since or could not be put back, so they stay as they are: {paths}"
 msgstr "Still merged into {target}: Mood Code was closed halfway through the undo. These files in your checkout were changed since or could not be put back, so they stay as they are: {paths}"
 
-#: src/features/plugins/utils.ts:188
+#: src/features/plugins/utils.ts:189
 msgid "Still missing after the install commands: {names}"
 msgstr "Still missing after the install commands: {names}"
 
-#: src/features/setup/components/language-row.tsx:65
+#: src/features/setup/components/language-row.tsx:66
 msgid "Still missing: {notRunText}. The Plugins page shows how to get it."
 msgstr "Still missing: {notRunText}. The Plugins page shows how to get it."
 
@@ -24380,7 +24400,7 @@ msgstr "Stopped by a signal."
 msgid "Stopped in its thread"
 msgstr "Stopped in its thread"
 
-#: src/features/source-control/utils.ts:59
+#: src/features/source-control/utils.ts:60
 msgid "Stopped waiting for the install"
 msgstr "Stopped waiting for the install"
 
@@ -24813,12 +24833,12 @@ msgstr "Templates people can start a bot or an automation from."
 #: src/features/terminal/components/terminal-panel.tsx:99
 #: src/features/terminal/components/terminal-panel.tsx:110
 #: src/features/terminal/components/terminal-tab.tsx:78
-#: src/features/terminal/utils.ts:414
+#: src/features/terminal/utils.ts:412
 #: src/features/themes/constants.ts:29
 msgid "Terminal"
 msgstr "Terminal"
 
-#: src/features/terminal/utils.ts:745
+#: src/features/terminal/utils.ts:743
 msgid "Terminal {number}"
 msgstr "Terminal {number}"
 
@@ -24834,7 +24854,7 @@ msgstr "Terminal command"
 msgid "Terminal font"
 msgstr "Terminal font"
 
-#: src/features/terminal/utils.ts:571
+#: src/features/terminal/utils.ts:569
 msgid "Terminal history cleared"
 msgstr "Terminal history cleared"
 
@@ -24842,7 +24862,7 @@ msgstr "Terminal history cleared"
 msgid "Terminal name"
 msgstr "Terminal name"
 
-#: src/features/terminal/utils.ts:846
+#: src/features/terminal/utils.ts:844
 msgid "Terminal on {name}"
 msgstr "Terminal on {name}"
 
@@ -24874,7 +24894,7 @@ msgstr "terraform fmt, terraform-ls for errors and hovers, and TFLint on save."
 msgid "Test"
 msgstr "Test"
 
-#: src/features/setup/components/dictation-rows.tsx:88
+#: src/features/setup/components/dictation-rows.tsx:98
 msgid "Test asks the system for the microphone and shows how loud you are."
 msgstr "Test asks the system for the microphone and shows how loud you are."
 
@@ -25328,7 +25348,7 @@ msgstr "The colleague who remembers that Maria never got an answer."
 msgid "The colour of the project’s tile."
 msgstr "The colour of the project’s tile."
 
-#: src/features/setup/components/agent-row.tsx:47
+#: src/features/setup/components/agent-row.tsx:48
 msgid "The command ended, but {displayName} was not found. Its terminal shows why."
 msgstr "The command ended, but {displayName} was not found. Its terminal shows why."
 
@@ -25356,7 +25376,7 @@ msgstr "The composer was closed before the dictation was ready"
 msgid "The connection a new thread starts with. Add or turn on connections in Providers."
 msgstr "The connection a new thread starts with. Add or turn on connections in Providers."
 
-#: src/features/voice/utils.ts:28
+#: src/features/voice/utils.ts:29
 msgid "The connection was lost. Check your internet connection, then try again. The download continues where it stopped."
 msgstr "The connection was lost. Check your internet connection, then try again. The download continues where it stopped."
 
@@ -25376,11 +25396,11 @@ msgstr "The cursor blinks in the terminal you type in."
 msgid "The Dock icon shows how many threads need your input."
 msgstr "The Dock icon shows how many threads need your input."
 
-#: src/features/voice/utils.ts:43
+#: src/features/voice/utils.ts:44
 msgid "The download needs {needed}, but only {free} is free. Free up space, then try again."
 msgstr "The download needs {needed}, but only {free} is free. Free up space, then try again."
 
-#: src/features/voice/utils.ts:39
+#: src/features/voice/utils.ts:40
 msgid "The downloaded file was damaged and has been deleted. Try again to download it from the start."
 msgstr "The downloaded file was damaged and has been deleted. Try again to download it from the start."
 
@@ -25428,11 +25448,15 @@ msgstr "The first lines of the class and function you are in stay at the top whi
 msgid "The fix for #512 waits for a review from you. After that, one thing is left."
 msgstr "The fix for #512 waits for a review from you. After that, one thing is left."
 
+#: src/features/setup/components/project-step.tsx:100
+msgid "The folder could not be read in time. These are common languages."
+msgstr "The folder could not be read in time. These are common languages."
+
 #: src/features/schedules/runs.ts:309
 msgid "The folder has no branch to start a worktree from"
 msgstr "The folder has no branch to start a worktree from"
 
-#: src/features/setup/components/project-step.tsx:114
+#: src/features/setup/components/project-step.tsx:115
 msgid "The folder is large, so only a part of it was read."
 msgstr "The folder is large, so only a part of it was read."
 
@@ -26048,7 +26072,7 @@ msgstr "The speech model is missing. Mood Code downloads it now, then try again.
 msgid "The sub-thread stopped, so it no longer waits for this answer"
 msgstr "The sub-thread stopped, so it no longer waits for this answer"
 
-#: src/features/source-control/utils.ts:112
+#: src/features/source-control/utils.ts:113
 msgid "The terminal tab shows what went wrong."
 msgstr "The terminal tab shows what went wrong."
 
@@ -26345,7 +26369,7 @@ msgstr "These move to the Trash. Agents that lose the skill: {agents}."
 msgid "These texts tell an agent on your Mac what to do. Create the bot only if you agree with all of them. Its triggers start off, and it gets no projects and the normal access levels."
 msgstr "These texts tell an agent on your Mac what to do. Create the bot only if you agree with all of them. Its triggers start off, and it gets no projects and the normal access levels."
 
-#: src/features/plugins/components/toolchain-dialog.tsx:33
+#: src/features/plugins/components/toolchain-dialog.tsx:38
 msgid "These tools install with your own toolchain. Mood Code runs these commands in a new terminal tab in your home folder, then checks which tools arrived."
 msgstr "These tools install with your own toolchain. Mood Code runs these commands in a new terminal tab in your home folder, then checks which tools arrived."
 
@@ -26852,7 +26876,7 @@ msgstr "Tick the jobs that should start."
 msgid "Tick this file"
 msgstr "Tick this file"
 
-#: src/features/setup/components/project-step.tsx:99
+#: src/features/setup/components/project-step.tsx:98
 msgid "Tick what you work with. Nothing is downloaded before you press Install and continue."
 msgstr "Tick what you work with. Nothing is downloaded before you press Install and continue."
 
@@ -27020,7 +27044,7 @@ msgstr "Toggle right sidebar"
 msgid "Toggle Sidebar"
 msgstr "Toggle Sidebar"
 
-#: src/features/terminal/utils.ts:1000
+#: src/features/terminal/utils.ts:998
 msgid "Toggle terminal"
 msgstr "Toggle terminal"
 
@@ -27194,14 +27218,14 @@ msgstr "Try a shorter or different word."
 #: src/features/jobs/components/issue-picker.tsx:285
 #: src/features/models/components/picker-models.tsx:111
 #: src/features/settings/components/voice-models-card.tsx:152
-#: src/features/setup/components/agent-row.tsx:60
-#: src/features/setup/components/dictation-rows.tsx:76
-#: src/features/setup/components/language-row.tsx:90
+#: src/features/setup/components/agent-row.tsx:61
+#: src/features/setup/components/dictation-rows.tsx:84
+#: src/features/setup/components/language-row.tsx:92
 #: src/features/setup/components/languages-progress.tsx:43
 #: src/features/updates/components/about-section.tsx:221
 #: src/features/updates/components/update-item.tsx:189
-#: src/features/voice/components/dictate-anywhere-status.tsx:132
-#: src/features/voice/utils.ts:105
+#: src/features/voice/components/dictate-anywhere-status.tsx:144
+#: src/features/voice/utils.ts:122
 #: src/routes/usage.tsx:59
 msgid "Try again"
 msgstr "Try again"
@@ -27218,11 +27242,11 @@ msgstr "Try it now"
 msgid "Try the rest again"
 msgstr "Try the rest again"
 
-#: src/features/setup/components/agent-row.tsx:55
+#: src/features/setup/components/agent-row.tsx:56
 msgid "Try to install {displayName} again"
 msgstr "Try to install {displayName} again"
 
-#: src/features/setup/components/language-row.tsx:87
+#: src/features/setup/components/language-row.tsx:89
 msgid "Try to install {name} again"
 msgstr "Try to install {name} again"
 
@@ -28044,11 +28068,11 @@ msgstr "Wait for the running Git action to finish"
 #: src/features/bots/constants.ts:93
 #: src/features/jobs/constants.ts:7
 #: src/features/schedules/labels.ts:174
-#: src/features/setup/components/language-row.tsx:78
+#: src/features/setup/components/language-row.tsx:80
 msgid "Waiting"
 msgstr "Waiting"
 
-#: src/features/voice/components/dictate-anywhere-status.tsx:90
+#: src/features/voice/components/dictate-anywhere-status.tsx:102
 msgid "Waiting for a permission. Turn on Mood Code under Privacy & Security → Accessibility. macOS asks for it because the key works in other apps and the text is pasted there."
 msgstr "Waiting for a permission. Turn on Mood Code under Privacy & Security → Accessibility. macOS asks for it because the key works in other apps and the text is pasted there."
 
@@ -28068,7 +28092,7 @@ msgstr "Waiting for the first message…"
 msgid "Waiting for the install…"
 msgstr "Waiting for the install…"
 
-#: src/features/voice/components/dictate-anywhere-status.tsx:79
+#: src/features/voice/components/dictate-anywhere-status.tsx:91
 msgid "Waiting for the speech model."
 msgstr "Waiting for the speech model."
 
@@ -28350,11 +28374,19 @@ msgstr "What is open now. `project` and `branch` can be null. The status is `run
 msgid "What is shared"
 msgstr "What is shared"
 
-#: src/features/voice/components/dictate-anywhere-status.tsx:62
+#: src/features/setup/components/dictate-anywhere-rows.tsx:30
+msgid "What it can see: only that your key was pressed. Your desktop tells Mood Code nothing else."
+msgstr "What it can see: only that your key was pressed. Your desktop tells Mood Code nothing else."
+
+#: src/features/setup/components/dictate-anywhere-rows.tsx:34
+msgid "What it can see: this one key, not what you type. Before a paste also which app is in front, and whether you are in a password field."
+msgstr "What it can see: this one key, not what you type. Before a paste also which app is in front, and whether you are in a password field."
+
+#: src/features/voice/components/dictate-anywhere-status.tsx:74
 msgid "What it can see: while this is on, Mood Code listens for the one key above and ignores all others. While you hold it, it also notices that another key was pressed, but not which one. While a dictation runs, Escape cancels it. Before a paste it looks at which app is in front and whether you are in a password field, and never types into one. Keys and sound are never saved, and nothing is sent anywhere."
 msgstr "What it can see: while this is on, Mood Code listens for the one key above and ignores all others. While you hold it, it also notices that another key was pressed, but not which one. While a dictation runs, Escape cancels it. Before a paste it looks at which app is in front and whether you are in a password field, and never types into one. Keys and sound are never saved, and nothing is sent anywhere."
 
-#: src/features/voice/components/dictate-anywhere-status.tsx:57
+#: src/features/voice/components/dictate-anywhere-status.tsx:69
 msgid "What it can see: your desktop tells Mood Code when the key you chose there is pressed and let go, and nothing else you type. The sound stays on this computer and is never saved."
 msgstr "What it can see: your desktop tells Mood Code when the key you chose there is pressed and let go, and nothing else you type. The sound stays on this computer and is never saved."
 
@@ -29412,7 +29444,7 @@ msgstr "Your chosen microphone is not connected. Testing the system default."
 msgid "Your commits, pull requests and the branches of your agents"
 msgstr "Your commits, pull requests and the branches of your agents"
 
-#: src/features/voice/components/dictate-anywhere-status.tsx:188
+#: src/features/voice/components/dictate-anywhere-status.tsx:200
 msgid "Your desktop asks you which keys to use. {name} is only a proposal."
 msgstr "Your desktop asks you which keys to use. {name} is only a proposal."
 

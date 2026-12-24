@@ -20,10 +20,13 @@ Chromium runtimes. One Tauri app cuts that memory.
   and access level. **First project and languages**: a folder, whose file names alone are read (8 levels, 20,000
   entries and 2 seconds at most) to tick its language plugins with their sizes; without one, five common languages,
   unticked. **Install and continue** downloads them in the background. **Extras**: GitHub, the other services,
-  a speech model, the microphone and a test notification. Every choice is saved when it is made, in the setting
-  itself; the next start goes on at the same screen; nothing downloads, signs in or asks for a permission before its
+  a speech model, the microphone, dictate anywhere and a test notification. Every choice is saved when it is made, in the setting
+  itself; a quit on a screen goes on there at the next start. Leaving it any other way, or a thread or another project,
+  ends that: **Continue setup** then waits at the foot of the sidebar until it is finished or skipped. Languages still to
+  install go on at the next start. Nothing downloads, signs in or asks for a permission before its
   button is pressed. It ends in the New thread dialog for the project, or in the Inbox. **Settings → General → Open
-  setup**, Help → Open Setup and the command palette show it again and change nothing by doing so.
+  setup**, Help → Open Setup and the command palette open it at the same place, or at the first screen once it is done, and
+  change nothing by doing so.
 - **Layout** (spec `desktop/0077` AC-5 and AC-6, replacing the activity bar and thread list of `desktop/ui/0009`):
   a 38px **title row** across the window, then the rail | thread splits | right panel (editor groups with the bottom
   panel under them) | full-height right sidebar. The title row holds the traffic lights, the sidebar toggle (⌥⌘B), the
@@ -921,7 +924,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   and a Refresh that also runs when the window regains focus; Voice dictates on this computer with one selected
   speech model from five, each downloaded (pinned and checksummed; a dropped, cancelled or quit download
   continues where it stopped, and the disk is checked first) or removed on its row, with the same progress and Cancel in
-  the composer when dictation has no model yet: Whisper Base (existing
+  the composer when dictation has no model yet. While none is there and none was picked, the setup, dictate anywhere and
+  the microphone button get the best one that hears the app's language and the dictation language: Parakeet v2, then v3,
+  then Whisper Base. The five are Whisper Base (existing
   users keep it), Small and Large v3 Turbo on whisper.cpp, and Parakeet TDT v2 (English) and v3 (25 European
   languages) on ONNX Runtime (not on Intel Macs, which have no ONNX Runtime build), a row saying when it can't hear the dictation language; plus the dictation
   language (English by default, never the system's), Remove filler words (on; English and German "um" and "ähm", and a

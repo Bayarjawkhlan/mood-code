@@ -8,6 +8,7 @@ import { AgentLogo } from '@/features/threads/components/agent-logo'
 import type { ProviderInstance } from '@/lib/ipc'
 import { DownloadIcon, LogInIcon, SquareTerminalIcon } from 'lucide-react'
 import { isInstallCommand } from '../agents'
+import { runInSetup } from '../utils'
 
 export const AgentRow = ({ instance }: { instance: ProviderInstance }) => {
   const { t } = useLingui()
@@ -54,7 +55,7 @@ export const AgentRow = ({ instance }: { instance: ProviderInstance }) => {
           size='sm'
           aria-label={install === 'failed' ? t`Try to install ${displayName} again` : t`Install ${displayName}`}
           disabled={install === 'running'}
-          onClick={() => installInTerminal(instance, hint)}
+          onClick={() => runInSetup(() => installInTerminal(instance, hint))}
         >
           {install === 'running' ? <Spinner data-icon='inline-start' /> : <DownloadIcon data-icon='inline-start' />}
           {install === 'failed' ? <Trans>Try again</Trans> : <Trans>Install</Trans>}
@@ -65,7 +66,7 @@ export const AgentRow = ({ instance }: { instance: ProviderInstance }) => {
           variant='outline'
           size='sm'
           aria-label={instance.kind === 'ollama' ? t`Set up ${displayName}` : t`Sign in to ${displayName}`}
-          onClick={() => signInInTerminal(instance, signInCommand)}
+          onClick={() => runInSetup(() => signInInTerminal(instance, signInCommand))}
         >
           {instance.kind === 'ollama' ? (
             <SquareTerminalIcon data-icon='inline-start' />

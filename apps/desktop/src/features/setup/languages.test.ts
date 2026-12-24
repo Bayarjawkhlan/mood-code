@@ -77,7 +77,14 @@ describe('the state of a language', () => {
       kind: 'failed',
       message: 'No connection'
     })
-    expect(languageState(html, { ...nothing, installed })).toEqual({ kind: 'installed' })
+  })
+
+  it('says installed only after a look at its tools', () => {
+    const state = (statuses: Record<string, PluginStatus>) =>
+      languageState(html, { ...nothing, installed, statuses }).kind
+    expect(state({})).toBe('unknown')
+    expect(state({ 'html-css': status('html-css', false) })).toBe('available')
+    expect(state({ 'html-css': status('html-css', true) })).toBe('installed')
   })
 
   it('offers TypeScript while its server is not there, although it counts as installed', () => {
@@ -94,7 +101,7 @@ describe('the state of a language', () => {
   })
 
   it('has no size left for what is already on the computer', () => {
-    expect(plannedDownloads(html, undefined)).toHaveLength(1)
-    expect(plannedDownloads(html, status('html-css', true))).toEqual([])
+    expect(plannedDownloads(html, undefined, undefined)).toHaveLength(1)
+    expect(plannedDownloads(html, undefined, status('html-css', true))).toEqual([])
   })
 })

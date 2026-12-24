@@ -4,7 +4,6 @@ import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { MicrophoneSelect } from '@/features/settings/components/microphone-select'
 import { SettingsRowFrame } from '@/features/settings/components/settings-card'
-import { useSettings } from '@/features/settings/store'
 import { formatMegabytes } from '@/features/settings/utils'
 import { downloadFraction, downloadOf } from '@/features/voice/download'
 import { useVoice } from '@/features/voice/store'
@@ -14,13 +13,15 @@ import {
   failureMessage,
   loadVoiceModels,
   startVoiceDownload,
+  useOfferedVoiceModel,
   voiceModelName
 } from '@/features/voice/utils'
 import { CheckIcon, DownloadIcon } from 'lucide-react'
+import { DictateAnywhereRows } from './dictate-anywhere-rows'
 
 export const DictationRows = () => {
   const { t } = useLingui()
-  const selected = useSettings((state) => state.voiceModel)
+  const offered = useOfferedVoiceModel()
   const models = useVoice((state) => state.models)
   const download = useVoice((state) => state.download)
 
@@ -28,9 +29,12 @@ export const DictationRows = () => {
     loadVoiceModels().catch((error: unknown) => console.error('Could not check the speech models', error))
   }, [])
 
-  const model = models?.find((candidate) => candidate.id === selected)
-  const own = downloadOf(download, selected)
-  const name = voiceModelName(selected)
+  // Another one can be on its way from Settings.
+  const id = download.type === 'running' ? download.model : offered
+  const model = models?.find((candidate) => candidate.id === id)
+  const own = downloadOf(download, id)
+  const name = voiceModelName(id)
+  const hasSmaller = model !== undefined && models?.some((other) => other.sizeBytes < model.sizeBytes)
   const size = model ? formatMegabytes(model.sizeBytes) : ''
   return (
     <>
@@ -39,7 +43,11 @@ export const DictationRows = () => {
         title={t`Speech model`}
         description={
           <span className='flex flex-col gap-1'>
-            <Trans>Speak instead of typing. It runs on this computer. Other models are in Settings → Voice.</Trans>
+            {hasSmaller ? (
+              <Trans>Speak instead of typing. It runs on this computer. Smaller models are in Settings → Voice.</Trans>
+            ) : (
+              <Trans>Speak instead of typing. It runs on this computer. Other models are in Settings → Voice.</Trans>
+            )}
             {own?.type === 'running' ? (
               <span className='flex flex-col gap-1 tabular-nums'>
                 {downloadLine(own)}
@@ -68,12 +76,14 @@ export const DictationRows = () => {
             aria-describedby='setup-voice-model-description'
             variant='outline'
             size='sm'
-            disabled={!model || download.type === 'running'}
-            onClick={() => void startVoiceDownload(selected)}
+            disabled={!model}
+            onClick={() => void startVoiceDownload(id)}
           >
             <DownloadIcon data-icon='inline-start' />
             {own?.type === 'failed' ? (
               <Trans>Try again</Trans>
+            ) : model === undefined ? (
+              <Trans>Download</Trans>
             ) : (
               <Trans>
                 Download {name} ({size})
@@ -89,6 +99,7 @@ export const DictationRows = () => {
       >
         <MicrophoneSelect id='setup-microphone' describedBy='setup-microphone-description' />
       </SettingsRowFrame>
+      <DictateAnywhereRows />
     </>
   )
 }

@@ -1,6 +1,5 @@
 import type { useNavigate } from '@tanstack/react-router'
 import { useNewThread } from '@/features/new-thread/store'
-import { chosenByDefault } from '@/features/plugins/filter'
 import { usePlugins } from '@/features/plugins/store'
 import { installPlugin, loadCatalog, refreshStatuses } from '@/features/plugins/utils'
 import { useLayout } from '@/features/shell/store'
@@ -10,10 +9,12 @@ import { useWorkspace } from '@/features/workspace/store'
 import type { Project } from '@/features/workspace/types'
 import { localProjects, pickLocalProjectFolder } from '@/features/workspace/utils'
 import { ipc } from '@/lib/ipc'
-import { SETUP_STEPS } from './constants'
-import { languageState, offeredLanguages } from './languages'
+import type { FolderLanguages } from '@/lib/ipc'
+import { FOLDER_LIMIT_MS, SETUP_STEPS } from './constants'
+import { languageState, offeredLanguages, toolsOf } from './languages'
+import { isSetupPath } from './open'
 import { useSetup } from './store'
-import type { SetupStep } from './types'
+import type { FolderScan, SetupStep } from './types'
 
 type Navigate = ReturnType<typeof useNavigate>
 
@@ -32,31 +33,57 @@ const world = () => {
   return { installed, statuses, downloads, installing: useSetup.getState().installing }
 }
 
-// Reads names only. What was ticked by hand, or before a restart, stays.
-export const lookForLanguages = async (project: Project) => {
-  if (useSetup.getState().scan?.folder === project.path) return
-  const [found] = await Promise.all([
-    ipc.pluginsFolderLanguages(project.path).catch((error: unknown) => {
+const UNREADABLE: FolderLanguages = { languages: [], readable: false, complete: true }
+
+// The scan stops by itself after two seconds, but not while a network folder leaves one of its reads hanging.
+const readFolder = async (folder: string): Promise<FolderScan> => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const late = new Promise<FolderScan>((resolve) => {
+    timer = setTimeout(() => resolve({ folder, found: UNREADABLE, isLate: true }), FOLDER_LIMIT_MS)
+  })
+  const read = ipc.pluginsFolderLanguages(folder).then(
+    (found) => ({ folder, found, isLate: false }),
+    (error: unknown) => {
       console.error('Could not read the folder’s file names', error)
-      return { languages: [], readable: false, complete: true }
-    }),
-    loadCatalog()
-  ])
-  const { plugins, isFromFolder } = offeredLanguages(usePlugins.getState().catalog ?? [], found.languages)
+      return { folder, found: UNREADABLE, isLate: false }
+    }
+  )
+  const scan = await Promise.race([read, late])
+  clearTimeout(timer)
+  return scan
+}
+
+const runLook = async (project: Project) => {
+  const [scan] = await Promise.all([readFolder(project.path), loadCatalog()])
+  const { plugins, isFromFolder } = offeredLanguages(usePlugins.getState().catalog ?? [], scan.found.languages)
   await refreshStatuses(plugins.map((plugin) => plugin.id))
   if (useSetup.getState().projectId !== project.id) return
   const ticked = isFromFolder
     ? plugins.filter((plugin) => languageState(plugin, world()).kind === 'available').map((plugin) => plugin.id)
     : []
-  useSetup.setState((state) => ({
-    scan: { folder: project.path, found },
-    languages: state.languages ?? ticked
-  }))
+  useSetup.setState((state) => ({ scan, languages: state.languages ?? ticked }))
+}
+
+const looks = new Map<string, Promise<void>>()
+
+// Reads names only. What was ticked by hand, or before a restart, stays.
+export const lookForLanguages = (project: Project): Promise<void> => {
+  if (useSetup.getState().scan?.folder === project.path) return Promise.resolve()
+  const look = looks.get(project.id) ?? runLook(project).finally(() => looks.delete(project.id))
+  looks.set(project.id, look)
+  return look
 }
 
 export const chooseProject = async () => {
   const project = await pickLocalProjectFolder()
-  if (project !== null) useSetup.setState({ projectId: project.id, languages: null, scan: null })
+  if (project === null) return
+  useSetup.setState(({ pickedIds }) => ({
+    projectId: project.id,
+    pickedIds: [...new Set([...pickedIds, project.id])],
+    languages: null,
+    scan: null
+  }))
+  void lookForLanguages(project)
 }
 
 export const tickLanguage = (pluginId: string, isTicked: boolean) =>
@@ -78,26 +105,41 @@ const toolchainAnswered = () =>
     })
   })
 
+const showTab = (tabId: string, wasPanelOpen: boolean) =>
+  useSetup.setState((state) => ({
+    terminalIds: [...new Set([...state.terminalIds, tabId])],
+    shownTerminalId: tabId,
+    isTerminalOpen: true,
+    wasPanelOpen: state.wasPanelOpen ?? wasPanelOpen
+  }))
+
+// For a button of the setup that starts a command in a terminal: the setup shows that tab, and no other.
+export const runInSetup = (start: () => string | null) => {
+  const { terminalOpen } = useLayout.getState()
+  const tabId = start()
+  if (tabId !== null) showTab(tabId, terminalOpen)
+}
+
+const handleToolchainTab = (tabId: string) => {
+  if (isSetupPath(window.location.pathname)) showTab(tabId, useLayout.getState().terminalOpen)
+}
+
 let isInstalling = false
 
 // One after the other: the question before a toolchain's commands holds one plugin, and the next would replace it.
-export const installLanguages = async (ids: ReadonlyArray<string>) => {
-  const { catalog, setInstalled } = usePlugins.getState()
-  const plugins = (catalog ?? []).filter((plugin) => ids.includes(plugin.id))
-  for (const plugin of plugins) setInstalled(plugin.id, { tools: chosenByDefault(plugin) })
-  useSetup.setState((state) => ({
-    languages: (state.languages ?? []).filter((id) => !ids.includes(id)),
-    installing: [...new Set([...state.installing, ...plugins.map((plugin) => plugin.id)])]
-  }))
-  if (isInstalling) return
+export const continueInstalls = async () => {
+  if (isInstalling || useSetup.getState().installing.length === 0) return
   isInstalling = true
   try {
+    await loadCatalog()
+    const { catalog } = usePlugins.getState()
+    if (catalog === null) return
     for (let next = useSetup.getState().installing[0]; next !== undefined; next = useSetup.getState().installing[0]) {
       const id = next
-      const plugin = usePlugins.getState().catalog?.find((candidate) => candidate.id === id)
+      const plugin = catalog.find((candidate) => candidate.id === id)
       if (plugin) {
         await refreshStatuses([id])
-        await installPlugin(plugin, chosenByDefault(plugin))
+        await installPlugin(plugin, toolsOf(plugin, usePlugins.getState().installed[id]), handleToolchainTab)
       }
       useSetup.setState((state) => ({ installing: state.installing.filter((other) => other !== id) }))
       await toolchainAnswered()
@@ -107,30 +149,40 @@ export const installLanguages = async (ids: ReadonlyArray<string>) => {
   }
 }
 
-// Tabs opened from here on, so the setup shows its own commands and not the user's other terminals.
-export const watchSetupTerminals = () =>
-  useTerminals.subscribe((state, previous) => {
-    if (state.tabs === previous.tabs) return
-    const known = new Set(previous.tabs.map((tab) => tab.id))
-    const added = state.tabs.filter((tab) => !known.has(tab.id) && tab.commandTitle !== null).map((tab) => tab.id)
-    if (added.length === 0) return
-    useSetup.setState(({ terminalIds }) => ({
-      terminalIds: [...terminalIds, ...added],
-      shownTerminalId: added.at(-1) ?? null,
-      isTerminalOpen: true
-    }))
-  })
-
-// The terminal panel shows one project's tabs, so what still runs moves to the project the setup ends in.
-const handOverTerminals = (cwdKey: string | null) => {
-  const { tabs, moveTabs } = useTerminals.getState()
-  const own = tabs.map((tab) => tab.id).filter((id) => useSetup.getState().terminalIds.includes(id))
-  if (own.length === 0) return
-  if (cwdKey !== null) moveTabs(own, cwdKey)
-  if (!own.some(mayTabBeBusy)) useLayout.getState().setTerminalOpen(false)
+export const installLanguages = async (ids: ReadonlyArray<string>) => {
+  const { catalog, installed, setInstalled } = usePlugins.getState()
+  const plugins = (catalog ?? []).filter((plugin) => ids.includes(plugin.id))
+  for (const plugin of plugins) setInstalled(plugin.id, { tools: toolsOf(plugin, installed[plugin.id]) })
+  useSetup.setState((state) => ({
+    languages: (state.languages ?? []).filter((id) => !ids.includes(id)),
+    installing: [...new Set([...state.installing, ...plugins.map((plugin) => plugin.id)])]
+  }))
+  await continueInstalls()
 }
 
-const end = () => useSetup.setState({ isDone: true, returnTo: null, scan: null, terminalIds: [] })
+// The terminal panel shows one project's tabs, so what the setup started moves only along with the person.
+const handOverTerminals = (cwdKey: string | null) => {
+  const { terminalIds, wasPanelOpen } = useSetup.getState()
+  if (wasPanelOpen === null) return
+  if (cwdKey !== null) useTerminals.getState().moveTabs(terminalIds, cwdKey)
+  useLayout.getState().setTerminalOpen(wasPanelOpen || terminalIds.some(mayTabBeBusy))
+  useSetup.setState({ terminalIds: [], wasPanelOpen: null })
+}
+
+// Runs for every way out. Only finishing and skipping end the setup, and they do so before they go.
+export const leaveSetup = () => {
+  handOverTerminals(null)
+  if (!useSetup.getState().isDone) useSetup.setState({ isLeft: true })
+}
+
+// Whether a start opens the setup: it was on screen at the end, and nobody works in the app yet.
+export const isSetupNext = () => {
+  const { isDone, isLeft, pickedIds } = useSetup.getState()
+  const { projects, threads } = useWorkspace.getState()
+  return !isDone && !isLeft && threads.length === 0 && projects.every((project) => pickedIds.includes(project.id))
+}
+
+const end = () => useSetup.setState({ isDone: true, isLeft: false, returnTo: null, scan: null })
 
 export const finishSetup = (navigate: Navigate) => {
   const { projects, setActiveProjectKey } = useWorkspace.getState()

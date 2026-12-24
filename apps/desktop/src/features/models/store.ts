@@ -4,6 +4,7 @@ import { create } from 'zustand'
 import { useSettingsPage } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { leaveFullPage } from '@/features/shell/utils'
+import { openCommandOnce } from '@/features/terminal/command-once'
 import { commandTabKey, openCommandTab } from '@/features/terminal/utils'
 import { ipc } from '@/lib/ipc'
 import type {
@@ -326,16 +327,21 @@ const watchSignIn = (instance: ProviderInstance) => {
 export const signInInTerminal = (instance: ProviderInstance, command: string) => {
   const { displayName } = instance
   const title = instance.kind === 'ollama' ? t`Set up · ${displayName}` : t`Sign in · ${displayName}`
-  openCommandTab(title, null, commandTabKey(), `${command}\r`, (activity) => {
-    if (activity !== 'running')
-      void useProviders
-        .getState()
-        .detect([instance.id])
-        .catch(() => undefined)
+  const tabId = openCommandOnce(`${instance.id} ${command}`, (onActivity) => {
+    const tab = openCommandTab(title, null, commandTabKey(), `${command}\r`, (activity) => {
+      onActivity(activity)
+      if (activity !== 'running')
+        void useProviders
+          .getState()
+          .detect([instance.id])
+          .catch(() => undefined)
+    })
+    return tab.tabId
   })
   useLayout.getState().setTerminalOpen(true)
   leaveFullPage()
   watchSignIn(instance)
+  return tabId
 }
 
 const setInstall = (id: string, install: 'running' | 'failed' | null) =>
@@ -345,9 +351,9 @@ const setInstall = (id: string, install: 'running' | 'failed' | null) =>
 
 // Only a found program says that an install worked: the command's exit code says nothing reliable, and a shell without
 // Mood Code's integration never says that it ended.
-export const installInTerminal = (instance: ProviderInstance, command: string) => {
+export const installInTerminal = (instance: ProviderInstance, command: string): string | null => {
   const { id, displayName } = instance
-  if (useProviders.getState().installs[id] === 'running') return
+  if (useProviders.getState().installs[id] === 'running') return null
   setInstall(id, 'running')
   const until = Date.now() + SIGN_IN_WATCH_MS
   let hasRun = false
@@ -369,13 +375,14 @@ export const installInTerminal = (instance: ProviderInstance, command: string) =
       timer = window.setTimeout(() => void check(false), SIGN_IN_POLL_MS)
     }
   }
-  openCommandTab(t`Install · ${displayName}`, null, commandTabKey(), `${command}\r`, (activity) => {
+  const { tabId } = openCommandTab(t`Install · ${displayName}`, null, commandTabKey(), `${command}\r`, (activity) => {
     if (activity === 'running') hasRun = true
     if (activity === 'exited' || (activity === 'idle' && hasRun)) void check(true)
   })
   useLayout.getState().setTerminalOpen(true)
   leaveFullPage()
   timer = window.setTimeout(() => void check(false), SIGN_IN_POLL_MS)
+  return tabId
 }
 
 export const signOutInTerminal = (instance: ProviderInstance, command: string) => {

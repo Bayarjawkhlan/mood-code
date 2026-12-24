@@ -34,12 +34,10 @@ import {
 import { placeLinks } from './place-links'
 import { folderInMark } from './places'
 import { useTerminals } from './store'
-import type { CloseTarget, ProjectTerminalTab, TerminalRun } from './types'
+import type { CloseTarget, PaneActivity, ProjectTerminalTab, TerminalRun } from './types'
 
 // Set from the shell integration's OSC 133 marks: A prompt, B input, C running, D done.
 type PromptState = 'unknown' | 'prompt' | 'input' | 'running' | 'done'
-
-export type PaneActivity = 'running' | 'idle' | 'exited'
 
 type Ghost = { typed: string; suffix: string; marker: IMarker; decoration: IDecoration | undefined }
 

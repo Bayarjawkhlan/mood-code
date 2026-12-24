@@ -9,7 +9,7 @@ import { ipc } from '@/lib/ipc'
 import type { AnywhereConfig, AnywhereInfo } from '@/lib/ipc'
 import { dictationSettings } from './dictation'
 import { chosenMicrophone } from './microphone'
-import { startVoiceDownload } from './utils'
+import { offeredVoiceModel, startVoiceDownload } from './utils'
 
 type AnywhereStore = {
   info: AnywhereInfo | null
@@ -68,7 +68,7 @@ export const watchDictateAnywhere = () => {
   ]
   const unlisten = Promise.all([
     ipc.onDictateAnywhereStatus(() => void loadInfo()),
-    ipc.onDictateAnywhereNoModel(() => void startVoiceDownload(useSettings.getState().voiceModel))
+    ipc.onDictateAnywhereNoModel(() => void startVoiceDownload(offeredVoiceModel()))
   ])
   void loadInfo()
   sync()

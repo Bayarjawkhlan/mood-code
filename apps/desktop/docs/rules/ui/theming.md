@@ -10,7 +10,8 @@
   (`lib/persist.ts`).
 - Light or dark (`features/themes/scheme.ts`): `themeFollowsSystem` changes `theme` with the computer, and `themeOther`
   is the last theme used in the other scheme. `theme` stays the one shown, so nothing else needs to know. A user theme
-  or one without the other side falls back to Mood or Mood Light. Rust paints the saved theme first, so a scheme that
+  or one without the other side falls back to Mood or Mood Light. Only the main window follows, before it
+  opens the IDE windows, and it corrects a theme that arrives in an older copy from one of them. Rust paints the saved theme first, so a scheme that
   changed while the app was closed shows a moment later.
 - The settings store sets `data-theme` on `<html>` and toggles its `dark` class from the scheme (`themeScheme`, which
   also knows user themes). Every colour is a CSS variable, so the UI, CodeMirror and chat code recolour without any

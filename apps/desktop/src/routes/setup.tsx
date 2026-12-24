@@ -17,15 +17,20 @@ import {
   closeSetup,
   finishSetup,
   installLanguages,
+  leaveSetup,
   projectOfSetup,
   showStep,
-  stepIndex,
-  watchSetupTerminals
+  stepIndex
 } from '@/features/setup/utils'
 import { useHasTrafficLights } from '@/features/shell/utils'
 import { useWorkspace } from '@/features/workspace/store'
 
-export const Route = createFileRoute('/setup')({ component: Page })
+// Not a mount effect: development runs those twice, and quitting on this page must not count as leaving it.
+export const Route = createFileRoute('/setup')({
+  component: Page,
+  onEnter: () => useSetup.setState({ isLeft: false }),
+  onLeave: leaveSetup
+})
 
 const STEP_BODIES: Record<SetupStep, () => React.ReactNode> = {
   look: LookStep,
@@ -50,8 +55,6 @@ function Page() {
   const hasTrafficLights = useHasTrafficLights()
 
   const headingRef = useRef<HTMLHeadingElement>(null)
-
-  useEffect(() => watchSetupTerminals(), [])
 
   useEffect(() => {
     headingRef.current?.focus()

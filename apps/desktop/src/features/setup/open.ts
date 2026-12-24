@@ -14,13 +14,10 @@ export const openSetup = (navigate: Navigate) => {
     return
   }
   if (isSetupPath(window.location.pathname)) return
-  useSetup.setState({
-    step: SETUP_STEPS[0].id,
-    projectId: null,
-    languages: null,
-    scan: null,
-    terminalIds: [],
-    returnTo: `${window.location.pathname}${window.location.search}`
-  })
+  // One that is not done yet goes on where it stopped.
+  if (useSetup.getState().isDone) {
+    useSetup.setState({ step: SETUP_STEPS[0].id, projectId: null, languages: null, scan: null })
+  }
+  useSetup.setState({ returnTo: `${window.location.pathname}${window.location.search}` })
   void navigate({ to: SETUP_PATH })
 }

@@ -18,3 +18,5 @@ export const FIRST_AGENTS: ReadonlyArray<AgentKind> = ['claude', 'codex']
 
 // Offered while there is no project to take the languages from.
 export const COMMON_LANGUAGES: ReadonlyArray<string> = ['typescript', 'html-css', 'python', 'rust', 'go']
+
+export const FOLDER_LIMIT_MS = 5000

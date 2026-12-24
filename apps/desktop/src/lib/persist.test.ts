@@ -97,7 +97,15 @@ it('reads where an unused worktree goes back to, and drops what it cannot trust'
 })
 
 describe('the first-run setup', () => {
-  const hidden = { isDone: true, step: 'look', projectId: null, languages: null }
+  const hidden = {
+    isDone: true,
+    isLeft: false,
+    step: 'look',
+    projectId: null,
+    pickedIds: [],
+    languages: null,
+    installing: []
+  }
 
   beforeEach(() => {
     vi.useFakeTimers()
@@ -140,11 +148,19 @@ describe('the first-run setup', () => {
   })
 
   it('goes on where it stopped', async () => {
-    const setup = { isDone: false, step: 'project', projectId: 'p', languages: ['rust'] }
+    const setup = {
+      isDone: false,
+      isLeft: true,
+      step: 'project',
+      projectId: 'p',
+      pickedIds: ['p'],
+      languages: ['rust'],
+      installing: ['go']
+    }
     disk.state = { version: 8, setup }
     await hydrate()
     expect(setupSnapshot()).toEqual(setup)
-    disk.state = { version: 8, setup: { ...setup, step: 'a later screen', projectId: 7, languages: 'rust' } }
+    disk.state = { version: 8, setup: { isDone: false, step: 'a later screen', projectId: 7, languages: 'rust' } }
     await hydrate()
     expect(setupSnapshot()).toEqual({ ...hidden, isDone: false })
   })

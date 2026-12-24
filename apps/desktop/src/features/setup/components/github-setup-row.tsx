@@ -7,6 +7,7 @@ import { githubSignIn } from '@/features/connections/utils'
 import { ScmMark } from '@/features/source-control/components/scm-mark'
 import { useSourceControl } from '@/features/source-control/store'
 import { installProvider, loadProvider, signInProvider } from '@/features/source-control/utils'
+import { runInSetup } from '../utils'
 
 export const GithubSetupRow = () => {
   const { t } = useLingui()
@@ -45,12 +46,17 @@ export const GithubSetupRow = () => {
       actions={
         <>
           {state === 'signedOut' ? (
-            <Button size='sm' variant='outline' onClick={() => signInProvider('github')}>
+            <Button size='sm' variant='outline' onClick={() => runInSetup(() => signInProvider('github'))}>
               <Trans>Sign in</Trans>
             </Button>
           ) : null}
           {state === 'missing' ? (
-            <Button size='sm' variant='outline' disabled={isInstalling} onClick={() => installProvider('github')}>
+            <Button
+              size='sm'
+              variant='outline'
+              disabled={isInstalling}
+              onClick={() => runInSetup(() => installProvider('github'))}
+            >
               {isInstalling ? <Spinner /> : null}
               <Trans>Install</Trans>
             </Button>

@@ -10,6 +10,7 @@ import { SETTINGS_SECTIONS } from '@/features/settings/constants'
 import { useSettings, useSettingsPage } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { useShortcuts } from '@/features/shortcuts/store'
+import { applySharedSettings } from '@/features/themes/scheme'
 import { useWorkspace } from '@/features/workspace/store'
 import type { LocationKey } from '@/features/workspace/types'
 import { expectInUse } from '@/features/worktrees/in-use'
@@ -93,11 +94,14 @@ export const syncAcrossWindows = () => {
     if (payload.source === source) return
     isApplying = true
     try {
-      useSettings.setState(payload.settings)
+      applySharedSettings(payload.settings)
       useShortcuts.setState({ overrides: payload.overrides })
     } finally {
       isApplying = false
     }
+    // The main window corrects a theme from an older copy, and the window that sent it has to hear that.
+    const { theme, themeFollowsSystem } = useSettings.getState()
+    if (theme !== payload.settings.theme || themeFollowsSystem !== payload.settings.themeFollowsSystem) send()
   })
   return () => {
     stopSettings()

@@ -3,7 +3,7 @@ import { toast } from 'sonner'
 import { Switch } from '@/components/ui/switch'
 import { useSettings } from '@/features/settings/store'
 import { ipc } from '@/lib/ipc'
-import { loadVoiceModels, startVoiceDownload } from '../utils'
+import { loadVoiceModels, offeredVoiceModel, startVoiceDownload } from '../utils'
 
 type DictateAnywhereSwitchProps = { id: string; describedBy: string }
 
@@ -21,7 +21,8 @@ export const DictateAnywhereSwitch = ({ id, describedBy }: DictateAnywhereSwitch
       }
       const { voiceModel } = useSettings.getState()
       const models = await loadVoiceModels()
-      if (!models.some((model) => model.id === voiceModel && model.installed)) await startVoiceDownload(voiceModel)
+      const isInstalled = models.some((model) => model.id === voiceModel && model.installed)
+      if (!isInstalled) await startVoiceDownload(offeredVoiceModel())
     } catch (error) {
       toast.error(t`Could not set up dictate anywhere`, { description: String(error) })
     }

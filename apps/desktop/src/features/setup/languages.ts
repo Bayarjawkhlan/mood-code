@@ -1,6 +1,6 @@
 import { chosenByDefault, isComingSoon, toolsToDownload } from '@/features/plugins/filter'
 import { DEFAULT_PLUGINS } from '@/features/plugins/store'
-import type { DownloadState, PluginsSnapshot } from '@/features/plugins/types'
+import type { DownloadState, InstalledPlugin, PluginsSnapshot } from '@/features/plugins/types'
 import type { LanguageCount, PluginInfo, PluginStatus } from '@/lib/ipc'
 import { COMMON_LANGUAGES } from './constants'
 import type { LanguageState } from './types'
@@ -41,15 +41,19 @@ export const languageState = (plugin: PluginInfo, world: World): LanguageState =
   const status = world.statuses[plugin.id]
   if (!installed) return { kind: 'available' }
   // TypeScript counts as installed from the start, while its server is only fetched later.
-  const isMissing =
-    status === undefined
-      ? plugin.id in DEFAULT_PLUGINS.installed
-      : toolsToDownload(plugin, installed.tools, status).length > 0
-  return { kind: isMissing ? 'available' : 'installed' }
+  if (status === undefined) return { kind: plugin.id in DEFAULT_PLUGINS.installed ? 'available' : 'unknown' }
+  return { kind: toolsToDownload(plugin, installed.tools, status).length > 0 ? 'available' : 'installed' }
 }
 
-export const plannedDownloads = (plugin: PluginInfo, status: PluginStatus | undefined) =>
-  toolsToDownload(plugin, chosenByDefault(plugin), status)
+// The tools somebody chose for a plugin they have stay the chosen ones.
+export const toolsOf = (plugin: PluginInfo, installed: InstalledPlugin | undefined) =>
+  installed?.tools ?? chosenByDefault(plugin)
+
+export const plannedDownloads = (
+  plugin: PluginInfo,
+  installed: InstalledPlugin | undefined,
+  status: PluginStatus | undefined
+) => toolsToDownload(plugin, toolsOf(plugin, installed), status)
 
 export const availableAmong = (catalog: ReadonlyArray<PluginInfo>, ids: ReadonlyArray<string>, world: World) =>
   catalog

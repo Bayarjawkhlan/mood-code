@@ -1,12 +1,13 @@
 import { t } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react'
 import { toast } from 'sonner'
 import { VOICE_MODELS } from '@/features/settings/constants'
 import { useSettings } from '@/features/settings/store'
-import { formatMegabytes } from '@/features/settings/utils'
-import { translate } from '@/lib/i18n'
+import { formatMegabytes, voiceLanguageCode } from '@/features/settings/utils'
+import { i18n, translate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
 import type { VoiceDownload, VoiceDownloadFailure } from '@/lib/ipc'
-import { downloadResult } from './download'
+import { downloadResult, offeredModel } from './download'
 import { useVoice } from './store'
 
 const GONE_STATUSES = [401, 403, 404, 410]
@@ -68,6 +69,22 @@ export const startVoiceDownload = async (id: string) => {
   } catch (error) {
     toast.error(t`Could not download the speech model`, { description: String(error) })
   }
+}
+
+// The one place that says which model a computer without one gets, for the setup, Settings and every microphone button.
+export const offeredVoiceModel = () => {
+  const { voiceModel, voiceLanguage } = useSettings.getState()
+  const { models } = useVoice.getState()
+  return offeredModel({ models, selected: voiceModel, locale: i18n.locale, code: voiceLanguageCode(voiceLanguage) })
+}
+
+export const useOfferedVoiceModel = () => {
+  const { i18n: active } = useLingui()
+  const selected = useSettings((state) => state.voiceModel)
+  const voiceLanguage = useSettings((state) => state.voiceLanguage)
+  const models = useVoice((state) => state.models)
+
+  return offeredModel({ models, selected, locale: active.locale, code: voiceLanguageCode(voiceLanguage) })
 }
 
 export const cancelVoiceDownload = () => {

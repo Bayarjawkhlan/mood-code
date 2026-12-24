@@ -10,7 +10,7 @@ import { chosenMicrophone } from './microphone'
 import { createDictationRunner } from './runner'
 import type { Activity, DictationListener, DictationRunner, RunnerState } from './runner'
 import { useVoice } from './store'
-import { loadVoiceModels, startVoiceDownload, voiceModelName } from './utils'
+import { loadVoiceModels, offeredVoiceModel, startVoiceDownload, voiceModelName } from './utils'
 
 export type DictationState = Activity | 'downloading'
 
@@ -43,7 +43,7 @@ const dictationOptions = async (): Promise<DictationOptions | null> => {
   const model = (await loadVoiceModels()).find((entry) => entry.id === settings.voiceModel)
   if (!model?.installed) {
     useVoice.setState({ isNoticeOpen: true })
-    await startVoiceDownload(settings.voiceModel)
+    await startVoiceDownload(offeredVoiceModel())
     return null
   }
   const code = voiceLanguageCode(settings.voiceLanguage)

@@ -4,13 +4,13 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Progress } from '@/components/ui/progress'
 import { PluginLogo } from '@/features/plugins/components/plugin-logo'
 import { DESCRIPTIONS, NEEDS } from '@/features/plugins/constants'
-import { chosenByDefault, downloadSize, isNeedMissing, toolsToRun } from '@/features/plugins/filter'
+import { downloadSize, isNeedMissing, toolsToRun } from '@/features/plugins/filter'
 import { usePlugins } from '@/features/plugins/store'
 import { formatSize } from '@/features/plugins/utils'
 import { useTranslate } from '@/lib/i18n'
 import type { PluginInfo } from '@/lib/ipc'
 import { CheckIcon } from 'lucide-react'
-import { plannedDownloads } from '../languages'
+import { plannedDownloads, toolsOf } from '../languages'
 import type { LanguageState } from '../types'
 import { installLanguages, tickLanguage } from '../utils'
 
@@ -20,6 +20,7 @@ export const LanguageRow = ({ plugin, state, isTicked }: LanguageRowProps) => {
   const { t } = useLingui()
   const translate = useTranslate()
   const status = usePlugins((store) => store.statuses[plugin.id])
+  const installed = usePlugins((store) => store.installed[plugin.id])
 
   const { name } = plugin
   const id = `setup-language-${plugin.id}`
@@ -28,8 +29,8 @@ export const LanguageRow = ({ plugin, state, isTicked }: LanguageRowProps) => {
     ...new Set(plugin.tools.filter((tool) => isNeedMissing(tool, status)).flatMap((tool) => tool.needs ?? []))
   ]
   const needs = missing.map((need) => NEEDS[need].name).join(', ')
-  const size = downloadSize(plannedDownloads(plugin, status))
-  const notRun = state.kind === 'installed' ? toolsToRun(plugin, chosenByDefault(plugin), status) : []
+  const size = downloadSize(plannedDownloads(plugin, installed, status))
+  const notRun = state.kind === 'installed' ? toolsToRun(plugin, toolsOf(plugin, installed), status) : []
   const notRunText = notRun.map((tool) => tool.name).join(', ')
   const isOpen = state.kind === 'available'
   return (
@@ -75,6 +76,7 @@ export const LanguageRow = ({ plugin, state, isTicked }: LanguageRowProps) => {
       <span role='status' className='shrink-0 text-right font-mono text-[11px] text-muted-foreground tabular-nums'>
         {state.kind === 'available' && size > 0 ? formatSize(size) : null}
         {state.kind === 'installed' ? <Trans>Installed</Trans> : null}
+        {state.kind === 'unknown' ? <Trans>Not checked</Trans> : null}
         {state.kind === 'waiting' ? <Trans>Waiting</Trans> : null}
       </span>
       {state.kind === 'downloading' ? (

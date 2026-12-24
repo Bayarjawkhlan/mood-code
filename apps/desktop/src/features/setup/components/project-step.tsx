@@ -25,7 +25,6 @@ export const ProjectStep = () => {
   const scan = useSetup((state) => state.scan)
   const languages = useSetup((state) => state.languages)
   const installing = useSetup((state) => state.installing)
-  const isDone = useSetup((state) => state.isDone)
   const catalog = usePlugins((state) => state.catalog)
   const installed = usePlugins((state) => state.installed)
   const statuses = usePlugins((state) => state.statuses)
@@ -33,15 +32,14 @@ export const ProjectStep = () => {
 
   const project = projectOfSetup(projects, projectId)
 
-  // On a new install nobody asked for anything yet, and looking for the tools starts some of them.
   useEffect(() => {
     void loadCatalog()
-    if (isDone) void refreshStatuses([...COMMON_LANGUAGES])
-  }, [isDone])
-
-  useEffect(() => {
-    if (project) void lookForLanguages(project)
-  }, [project])
+    const setup = useSetup.getState()
+    const chosen = projectOfSetup(useWorkspace.getState().projects, setup.projectId)
+    if (chosen) void lookForLanguages(chosen)
+    // On a new install nobody asked for anything yet, and looking for the tools starts some of them.
+    if (setup.isDone || setup.languages !== null) void refreshStatuses([...COMMON_LANGUAGES])
+  }, [])
 
   const handleChoose = () =>
     void chooseProject().catch((error: unknown) =>
@@ -49,7 +47,8 @@ export const ProjectStep = () => {
     )
 
   const others = localProjects(projects).filter((item) => item.archived !== true && item.id !== project?.id)
-  const found = project !== null && scan?.folder === project.path ? scan.found : null
+  const ownScan = project !== null && scan?.folder === project.path ? scan : null
+  const found = ownScan?.found ?? null
   const isLooking = project !== null && found === null
   const { plugins, isFromFolder } = offeredLanguages(catalog ?? [], found?.languages ?? [])
   const world = { installed, statuses, downloads, installing }
@@ -97,6 +96,8 @@ export const ProjectStep = () => {
             </span>
           ) : found === null ? (
             <Trans>Tick what you work with. Nothing is downloaded before you press Install and continue.</Trans>
+          ) : ownScan?.isLate ? (
+            <Trans>The folder could not be read in time. These are common languages.</Trans>
           ) : !found.readable ? (
             <Trans>Mood Code is not allowed to read this folder. These are common languages.</Trans>
           ) : isFromFolder ? (

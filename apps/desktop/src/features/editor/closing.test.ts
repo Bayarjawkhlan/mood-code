@@ -11,6 +11,8 @@ vi.mock('./buffers', () => ({
     return Promise.resolve()
   }
 }))
+vi.mock('@/features/excerpts/views', () => ({ fileAtCursor: () => null }))
+vi.mock('@/features/excerpts/save', () => ({ saveFiles: () => Promise.resolve() }))
 
 const { ipc } = await import('@/lib/ipc')
 vi.spyOn(ipc, 'homeDir').mockResolvedValue('/Users/me')

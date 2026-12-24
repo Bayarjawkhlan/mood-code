@@ -94,6 +94,7 @@ export const isTypingSafe = (binding: KeyBinding) => {
 const FOCUS_SELECTORS: ReadonlyArray<[FocusContext, string]> = [
   ['palette', '[cmdk-root], [data-shortcut-context="palette"]'],
   ['terminal', '[data-terminal-panel]'],
+  ['excerpts', '[data-excerpts]'],
   ['editor', '[data-shortcut-context="editor"]'],
   // The find bar, a rename and the like stand in the editor, but what is typed there is not the file.
   ['field', '[data-shortcut-context="editor"] :is(input, textarea)'],
@@ -150,13 +151,20 @@ export const commandForKeys = (
   return matches.find((command) => command.when === 'always')
 }
 
+const isEditorPart = (when: CommandWhen) => when === 'excerpts' || when === 'editor'
+
 const isThreadPart = (when: CommandWhen) => when === 'composer' || when === 'thread'
 
-// Two contexts overlap when focus can be in both at once: `always` covers all, the composer sits in a thread.
+// Two contexts overlap when focus can be in both at once: `always` covers all, the composer sits in a thread and
+// excerpts sit in the editor.
 const overlaps = (a: Pick<Command, 'when' | 'unless'>, b: Pick<Command, 'when' | 'unless'>) => {
   if (standsDownIn(a, b.when) || standsDownIn(b, a.when)) return false
   return (
-    a.when === b.when || a.when === 'always' || b.when === 'always' || (isThreadPart(a.when) && isThreadPart(b.when))
+    a.when === b.when ||
+    a.when === 'always' ||
+    b.when === 'always' ||
+    (isThreadPart(a.when) && isThreadPart(b.when)) ||
+    (isEditorPart(a.when) && isEditorPart(b.when))
   )
 }
 
@@ -226,6 +234,8 @@ export const contextLabel = (when: CommandWhen) => {
       return null
     case 'terminal':
       return t`In the terminal`
+    case 'excerpts':
+      return t`In an editor with many files`
     case 'editor':
       return t`In the editor`
     case 'files':

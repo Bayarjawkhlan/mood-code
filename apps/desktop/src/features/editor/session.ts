@@ -11,7 +11,7 @@ import { draftOf, onEdit, onMove, onRename, openDrafts, positionOf, restoreDraft
 import type { Draft, Position } from './buffers'
 import { LARGE_TEXT, MAX_CLOSED_TABS, MAX_EDITOR_GROUPS, MAX_RECENT_FILES } from './constants'
 import { newGroupId, useEditor } from './store'
-import { tidied } from './tabs'
+import { openDocuments, tidied } from './tabs'
 import type { ClosedTab, DiffSide, DiffVersus, EditorTab } from './types'
 
 const WRITE_DELAY_MS = 1000
@@ -150,7 +150,7 @@ const currentSession = (isOpen: boolean): Session => {
       0
     ),
     groups: groups.map(({ id, tabs, activeId }) => ({
-      tabs,
+      tabs: tabs.filter((tab) => tab.kind !== 'excerpts'),
       activeId,
       positions: Object.fromEntries(
         tabs.flatMap((tab) => {
@@ -308,9 +308,8 @@ export const flushBeforeClosing = () => {
 }
 
 export const unkeptTabs = () => {
-  const tabs = useEditor.getState().groups.flatMap((group) => group.tabs)
   const isUnkept = (docId: string) => refused.has(docId) || failed.has(docId)
-  return tabs.filter((tab, index) => isUnkept(tab.id) && tabs.findIndex((other) => other.id === tab.id) === index)
+  return openDocuments(useEditor.getState().groups).filter((tab) => isUnkept(tab.id))
 }
 
 export const dropDrafts = async (docIds: ReadonlyArray<string>) => {
@@ -326,7 +325,7 @@ const flushBeforeLeaving = async () => {
 }
 
 const dropClosed = () => {
-  const open = new Set(useEditor.getState().groups.flatMap((group) => group.tabs.map((tab) => tab.id)))
+  const open = new Set(openDocuments(useEditor.getState().groups).map((tab) => tab.id))
   for (const docId of [...kept, ...waiting.keys(), ...failed]) if (!open.has(docId)) dropDraft(docId)
 }
 
@@ -366,7 +365,8 @@ export const restoreEditor = async () => {
       activeId: group.activeId
     }))
     const focused = groups.find((group) => group.id === focusedGroupId)
-    const activePath = focused?.tabs.find((tab) => tab.id === focused.activeId)?.path ?? null
+    const active = focused?.tabs.find((tab) => tab.id === focused.activeId)
+    const activePath = active && active.kind !== 'excerpts' ? active.path : null
     useEditor.setState({ groups, focusedGroupId, activePath })
     saved.groups.forEach((group, index) => {
       for (const [tabId, position] of Object.entries(group.positions))

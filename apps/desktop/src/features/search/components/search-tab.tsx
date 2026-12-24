@@ -4,6 +4,8 @@ import { useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
 import { useEditor } from '@/features/editor/store'
+import { OpenInOneEditor } from '@/features/excerpts/components/open-in-one-editor'
+import { openSearch } from '@/features/excerpts/sources'
 import type { RightSidebarTabProps } from '@/features/right-sidebar/types'
 import { IconTooltip } from '@/features/shortcuts/components/icon-button'
 import { useTranslate } from '@/lib/i18n'
@@ -70,6 +72,7 @@ export const SearchTab = ({ location }: RightSidebarTabProps) => {
   const setExclude = useSearch((state) => state.setExclude)
   const setOpenOnly = useSearch((state) => state.setOpenOnly)
   const setIgnoredFiles = useSearch((state) => state.setIgnoredFiles)
+  const fileCount = useSearch((state) => state.files.length)
   const clearFocusRequest = useSearch((state) => state.clearFocusRequest)
   // Only open files: the search follows the tabs.
   const groups = useEditor((state) => (openOnly && showFilters ? state.groups : null))
@@ -99,6 +102,8 @@ export const SearchTab = ({ location }: RightSidebarTabProps) => {
     input?.select()
     clearFocusRequest()
   }, [pendingFocus, clearFocusRequest])
+
+  const handleOpenAll = () => openSearch(query, useSearch.getState().files)
 
   const handleSubmit = () => {
     rememberSearch(root)
@@ -251,6 +256,7 @@ export const SearchTab = ({ location }: RightSidebarTabProps) => {
             </button>
           </IconTooltip>
         ) : null}
+        {fileCount > 0 ? <OpenInOneEditor command='excerpts.search' onOpen={handleOpenAll} /> : null}
         <SearchMenu location={location} />
       </div>
       {report ? <ReportCard root={root} shown={report} /> : null}

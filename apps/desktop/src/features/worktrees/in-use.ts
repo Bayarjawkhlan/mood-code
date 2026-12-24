@@ -1,4 +1,5 @@
 import { useEditor } from '@/features/editor/store'
+import { openDocuments } from '@/features/editor/tabs'
 import { busyFolders, onTerminalActivity } from '@/features/terminal/utils'
 import { ipc } from '@/lib/ipc'
 import { ideWindowKey } from '@/lib/window'
@@ -10,7 +11,7 @@ const listeners = new Set<() => void>()
 
 const inUseHere = () => {
   const { groups, dirty } = useEditor.getState()
-  const unsaved = groups.flatMap((group) => group.tabs).filter((tab) => dirty[tab.id])
+  const unsaved = openDocuments(groups).filter((tab) => dirty[tab.id])
   return [...new Set([...unsaved.map((tab) => tab.path), ...busyFolders()])]
 }
 

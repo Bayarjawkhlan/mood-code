@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useRef } from 'react'
 import { Empty, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@/components/ui/empty'
+import { ExcerptsEditor } from '@/features/excerpts/components/excerpts-editor'
 import { ComboKeys } from '@/features/shortcuts/components/combo-keys'
 import { useCommandKeys } from '@/features/shortcuts/store'
 import { CodeIcon } from 'lucide-react'
@@ -67,6 +68,8 @@ export const EditorGroup = ({ groupId }: EditorGroupProps) => {
       {activeTab ? <DiskChangeBar key={`disk ${activeTab.id}`} groupId={groupId} tabId={activeTab.id} /> : null}
       {activeTab?.kind === 'diff' ? (
         <DiffEditor key={activeTab.id} groupId={groupId} tab={activeTab} />
+      ) : activeTab?.kind === 'excerpts' ? (
+        <ExcerptsEditor key={activeTab.id} groupId={groupId} tabId={activeTab.id} />
       ) : activeTab ? (
         <CodeEditor groupId={groupId} path={activeTab.path} />
       ) : (

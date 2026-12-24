@@ -10,7 +10,7 @@ import {
 import { useEffect, useSyncExternalStore } from 'react'
 import { toast } from 'sonner'
 import { useEditor } from '@/features/editor/store'
-import { tabsUnder } from '@/features/editor/tabs'
+import { openDocuments, tabsUnder } from '@/features/editor/tabs'
 import { isRemotePath } from '@/features/environments/mirror'
 import { createAt, refuseOnRemote, renameAt, transferAt, trashAt } from '@/features/environments/utils'
 import { gitChange } from '@/features/git/utils'
@@ -348,9 +348,7 @@ export const renameItem = async (path: string, name: string): Promise<string | n
 
 export const unsavedUnder = (paths: ReadonlyArray<string>) => {
   const { dirty, groups } = useEditor.getState()
-  const unsaved = groups
-    .flatMap((group) => group.tabs)
-    .filter((tab) => dirty[tab.id] && paths.some((path) => isInside(path, tab.path)))
+  const unsaved = openDocuments(groups).filter((tab) => dirty[tab.id] && paths.some((path) => isInside(path, tab.path)))
   return [...new Set(unsaved.map((tab) => tab.name))]
 }
 

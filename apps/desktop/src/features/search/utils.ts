@@ -4,7 +4,7 @@ import { toast } from 'sonner'
 import { editUnsavedText, onTextChanged, revealInFile, syncOpenBuffers, unsavedTexts } from '@/features/editor/buffers'
 import type { UnsavedText } from '@/features/editor/buffers'
 import { useEditor } from '@/features/editor/store'
-import { tabsUnder } from '@/features/editor/tabs'
+import { openDocuments, tabsUnder } from '@/features/editor/tabs'
 import { onFilesChanged } from '@/features/environments/utils'
 import { followMoves } from '@/features/files/moves'
 import { isInside, movedPath, relativeTo } from '@/features/files/paths'
@@ -37,7 +37,7 @@ import type { ListedSearch, ReplacedReport, Ticks } from './types'
 type SearchState = ReturnType<typeof useSearch.getState>
 
 const openPaths = (root: string) => {
-  const paths = useEditor.getState().groups.flatMap((group) => group.tabs.map((tab) => tab.path))
+  const paths = openDocuments(useEditor.getState().groups).map((tab) => tab.path)
   return [...new Set(paths)].filter((path) => isInside(root, path))
 }
 

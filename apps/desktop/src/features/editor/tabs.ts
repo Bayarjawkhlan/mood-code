@@ -1,9 +1,23 @@
-import { isInside } from '@/features/files/paths'
-import type { EditorGroup, EditorTab } from './types'
+import { baseName, isInside } from '@/features/files/paths'
+import type { DocumentTab, EditorGroup, EditorTab } from './types'
 
 export const isPreview = (tab: EditorTab) => tab.isPreview === true
 
 export const isPinned = (tab: EditorTab) => tab.isPinned === true
+
+export const fileTab = (path: string): DocumentTab => ({ kind: 'file', id: path, path, name: baseName(path) })
+
+export const documentsIn = (tab: EditorTab): ReadonlyArray<DocumentTab> =>
+  tab.kind === 'excerpts' ? tab.files.map(fileTab) : [tab]
+
+// Each once, however many tabs show it.
+export const openDocuments = (groups: ReadonlyArray<Pick<EditorGroup, 'tabs'>>): Array<DocumentTab> => {
+  const documents = groups.flatMap((group) => group.tabs).flatMap(documentsIn)
+  return [...new Map(documents.toReversed().map((tab) => [tab.id, tab])).values()].toReversed()
+}
+
+export const hasAny = (tab: EditorTab, byId: Readonly<Record<string, unknown>>) =>
+  documentsIn(tab).some(({ id }) => Boolean(byId[id]))
 
 const pinnedCount = (tabs: ReadonlyArray<EditorTab>) => tabs.filter(isPinned).length
 
@@ -63,7 +77,7 @@ export const tidied = (tabs: ReadonlyArray<EditorTab>): Array<EditorTab> => {
 }
 
 // A compare tab's id ends in its own path as well, after what it is compared with.
-export const movedId = ({ kind, id, path }: Pick<EditorTab, 'kind' | 'id' | 'path'>, target: string) => {
+export const movedId = ({ kind, id, path }: Pick<DocumentTab, 'kind' | 'id' | 'path'>, target: string) => {
   if (kind === 'file') return target
   return /^(?:versus|compare) /.test(id) && id.endsWith(path) ? id.slice(0, -path.length) + target : `diff:${target}`
 }
@@ -71,6 +85,6 @@ export const movedId = ({ kind, id, path }: Pick<EditorTab, 'kind' | 'id' | 'pat
 export const tabsUnder = (groups: ReadonlyArray<EditorGroup>, paths: ReadonlyArray<string>) =>
   groups.flatMap((group) =>
     group.tabs
-      .filter((tab) => paths.some((path) => isInside(path, tab.path)))
+      .filter((tab) => tab.kind !== 'excerpts' && paths.some((path) => isInside(path, tab.path)))
       .map((tab) => ({ groupId: group.id, tabId: tab.id }))
   )

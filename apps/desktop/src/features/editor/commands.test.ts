@@ -4,6 +4,9 @@ import { beforeEach, expect, it, vi } from 'vitest'
 const formatTab = vi.fn()
 const saveTab = vi.fn()
 vi.mock('./buffers', () => ({ docIdOf: () => null, formatTab, saveTab }))
+const saveFiles = vi.fn()
+vi.mock('@/features/excerpts/save', () => ({ saveFiles }))
+vi.mock('@/features/excerpts/views', () => ({ fileAtCursor: () => ({ id: '/p/at.ts', path: '/p/at.ts' }) }))
 vi.mock('@/features/navigation/peek', () => ({ closePeekAround: () => false }))
 const copyToClipboard = vi.fn()
 vi.mock('@/features/sidebar/utils', () => ({ copyToClipboard }))
@@ -50,4 +53,12 @@ it('opens no menu of the bottom line from a Peek, which it says nothing about', 
   expect(useStatus.getState().open).toBeNull()
   run('editor.status.language', null)
   expect(useStatus.getState().open).toMatchObject({ menu: 'language' })
+})
+
+it('saves all files of an excerpts tab and copies the path at its cursor', () => {
+  useEditor.getState().openTab({ kind: 'excerpts', id: 'x', name: 'Search: x', files: [OUTER, PEEKED] })
+  run('editor.save', null)
+  expect(saveFiles).toHaveBeenCalledWith([OUTER, PEEKED])
+  run('editor.copyPath', null)
+  expect(copyToClipboard).toHaveBeenCalledWith('/p/at.ts', expect.anything())
 })

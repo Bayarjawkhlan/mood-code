@@ -3,6 +3,7 @@ import { toast } from 'sonner'
 import { revealInFile } from '@/features/editor/buffers'
 import { parseSession } from '@/features/editor/session'
 import { useEditor } from '@/features/editor/store'
+import { openDocuments } from '@/features/editor/tabs'
 import { baseName } from '@/features/files/paths'
 import { revealInTree } from '@/features/files/utils'
 import { SETTINGS_SECTIONS } from '@/features/settings/constants'
@@ -44,7 +45,7 @@ export const reopenIdeWindows = async () => {
   const { projects } = useWorkspace.getState()
   for (const { key, isOpen, groups } of sessions.map(parseSession)) {
     if (isOpen && key !== null && (key.startsWith('/') || projects.some((project) => project.id === key))) {
-      const tabs = groups.flatMap((group) => group.tabs)
+      const tabs = openDocuments(groups)
       expectInUse(
         key,
         tabs.map((tab) => tab.path)

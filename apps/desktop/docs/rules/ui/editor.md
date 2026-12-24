@@ -102,3 +102,8 @@ The editor aims for Zed's feel: fast, minimal chrome, keyboard first.
 - The way of a language server's change: `language-server/apply.ts`, `edits_prepare` in Rust, the Search tab's preview
   (`search/changes.ts`), `edits_apply` with its undo. The timer behind marks, hints, colors and the light bulb is in
   `language-server/asker.ts`; the question about imports is in `files/import-moves.ts`.
+- Many files in one editor live in `features/excerpts/`. `excerpts.ts` (positions, moved through change sets) and
+  `undo.ts` know no view. `views.ts` ties them to the buffers: a tab of the kind `excerpts` lists its files, and
+  `buffers.ts` holds each open in the hidden group `excerptsGroup(tabId)`. `documentsIn` and `openDocuments` in
+  `editor/tabs.ts` give the files behind tabs. `state.ts` keeps edits inside the excerpts, and `syntax.ts` reads each
+  file with its own grammar. The lists that open this way are in `sources.ts`.

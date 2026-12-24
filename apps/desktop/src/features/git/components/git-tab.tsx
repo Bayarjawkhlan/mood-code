@@ -4,6 +4,8 @@ import { Button } from '@/components/ui/button'
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from '@/components/ui/empty'
 import { ScrollArea } from '@/components/ui/scroll-area'
 import { Spinner } from '@/components/ui/spinner'
+import { OpenInOneEditor } from '@/features/excerpts/components/open-in-one-editor'
+import { openChanges } from '@/features/excerpts/sources'
 import { ConflictsList } from '@/features/git-editor/components/conflicts-list'
 import { FileHistory } from '@/features/git-editor/components/file-history'
 import { useGitEditor } from '@/features/git-editor/store'
@@ -46,6 +48,9 @@ export const GitTab = ({ location }: { location: ActiveLocation }) => {
         <span className='min-w-0 flex-1 truncate text-[11px] font-semibold tracking-wide text-muted-foreground uppercase'>
           <Trans>Source control</Trans>
         </span>
+        {isLoaded && status.files.length > 0 ? (
+          <OpenInOneEditor command='excerpts.changes' onOpen={() => void openChanges(root)} />
+        ) : null}
         <IssuesButton location={location} />
         <PullRequestsButton />
         <IconTooltip label={t`Refresh`}>

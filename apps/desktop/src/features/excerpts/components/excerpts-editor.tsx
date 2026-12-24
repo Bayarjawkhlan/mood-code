@@ -2,6 +2,7 @@ import { EditorView } from '@codemirror/view'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { useEffect, useRef } from 'react'
 import { Spinner } from '@/components/ui/spinner'
+import { EditorContextMenu } from '@/features/editor/components/editor-context-menu'
 import { fontCompartment, fontTheme, wrapCompartment, wrapExtension } from '@/features/editor/extensions'
 import { useEditor } from '@/features/editor/store'
 import { displayPath } from '@/features/editor/utils'
@@ -48,7 +49,9 @@ export const ExcerptsEditor = ({ groupId, tabId }: ExcerptsEditorProps) => {
         <LeftOutLine hidden={info.hidden} unread={info.unread} />
       ) : null}
       <div data-excerpts={tabId} className='relative min-h-0 flex-1 select-text'>
-        <div ref={hostRef} className='absolute inset-0' />
+        <EditorContextMenu>
+          <div ref={hostRef} className='absolute inset-0' />
+        </EditorContextMenu>
         {isReady ? null : (
           <div
             role='status'

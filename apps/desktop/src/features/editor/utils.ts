@@ -241,7 +241,8 @@ const peekedPath = (target: Element | null) =>
 const formatFile = ({ id, path }: FileRef) => (isRemotePath(path) ? refuseOnRemote() : formatTab(id))
 
 export const formatIn = (view: EditorView) => {
-  const path = docIdOf(view)
+  const tabId = view.dom.closest<HTMLElement>('[data-excerpts]')?.dataset.excerpts
+  const path = tabId === undefined ? docIdOf(view) : (fileAtCursor(tabId)?.path ?? null)
   if (path !== null) void formatFile({ id: path, path })
 }
 

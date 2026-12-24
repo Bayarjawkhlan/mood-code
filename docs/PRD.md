@@ -92,6 +92,14 @@ Chromium runtimes. One Tauri app cuts that memory.
   first lines of the class and function around stay at the top while scrolling. All but references, implementations and
   type definitions works without a language server. Go to file and symbols of a project, places and problems work with
   projects on this Mac.
+- **Many files in one editor** (spec `desktop/0091`): **Open in one editor** in the Search tab, a list of references, the
+  Problems tab and the Git tab opens the matching parts of all those files in one tab, under their names and with their
+  own line numbers. Typing there works with cursors in several files, ⌘S saves every changed file, and ⌘Z takes back the
+  last edit in all of them; a place that somebody else changed since is left alone and named. The buttons between the
+  parts, or ⌥⇧↩ at the cursor, show 10 more lines; a file name, a line number or ⌥↩ opens the file there. A file that
+  changed on disk says so and is not saved over. The tab shows at most 300 parts, says how many places are missing, and
+  names files it cannot open. It does not come back after a restart, but unsaved text does, in tabs of the files. The
+  uncommitted changes open this way for projects on this Mac.
 - **Editor tabs**: one click on a file shows it in a **preview tab** (italic), which the next one takes over. Editing it, a
   double-click on the file or its tab, or ⌘R ↩ keeps it. A **pinned tab** (⌘R P) stays left, and ⌘W, Close Others, Close
   Saved and Close All leave it open. A reopened tab comes back at its place and cursor. The breadcrumbs, the lines that stay

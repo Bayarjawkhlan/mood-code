@@ -279,6 +279,10 @@ right sidebar's Problems tab. Avoid: diagnostic, issue (which is an issue on a c
 **Peek**: a small editor under the current line that shows another place in the code, such as where a function is defined.
 Its text can be edited, and it is the same text as in the file's tab. Not a **preview tab**.
 
+**Excerpt**: a part of a file shown in the tab that **Open in one editor** opens. Its text can be edited, and it is the
+same text as in the file's tab. In the UI: the name of the list it came from, such as "Search: colors". Avoid:
+multibuffer, snippet (which is a text the user can insert).
+
 **Change marks**: the bars beside the line numbers where a file differs from the last commit. A click shows the lines from
 before. Avoid: gutter, hunk.
 

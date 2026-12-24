@@ -287,7 +287,11 @@ const listen = (tabId: string) => {
     if (!place || place.path === file || !(update.selectionSet || update.docChanged)) return
     file = place.path
     const [name, line] = [displayPath(place.path), place.line]
-    update.view.dispatch({ effects: EditorView.announce.of(t`${name}, line ${line}`) })
+    // Any update takes an announcement off again, and marks of unsaved files follow this one.
+    setTimeout(() => {
+      if (shown.view === update.view)
+        update.view.dispatch({ effects: EditorView.announce.of(t`${name}, line ${line}`) })
+    })
   })
 }
 

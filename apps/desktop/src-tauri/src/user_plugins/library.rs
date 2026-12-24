@@ -1080,12 +1080,12 @@ pub mod tests {
     impl Fixture {
         pub fn new() -> Self {
             let temp = tempfile::tempdir().unwrap();
-            let library = Library::open(temp.path().join("data"), "0.2.3");
+            let library = Library::open(temp.path().join("data"), env!("CARGO_PKG_VERSION"));
             Self { temp, library }
         }
 
         pub fn reopen(&mut self) {
-            self.library = Library::open(self.temp.path().join("data"), "0.2.3");
+            self.library = Library::open(self.temp.path().join("data"), env!("CARGO_PKG_VERSION"));
         }
 
         pub fn folder(&self, name: &str, manifest: &Value) -> PathBuf {

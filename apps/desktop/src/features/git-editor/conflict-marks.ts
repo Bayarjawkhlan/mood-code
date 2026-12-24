@@ -5,7 +5,8 @@ import type { DecorationSet, ViewUpdate } from '@codemirror/view'
 import { t } from '@lingui/core/macro'
 import { toast } from 'sonner'
 import { isInside } from '@/features/files/paths'
-import { keptLines, nextConflict, parseConflicts, scanConflicts, sideName } from './conflicts'
+import { gitView } from './change-marks'
+import { keptLines, markerSizeOf, nextConflict, parseConflicts, scanConflicts, sideName } from './conflicts'
 import type { Conflict, Keep } from './conflicts'
 import { fitToView } from './fit'
 import { noteOnScreen, showOnScreen } from './on-screen'
@@ -13,7 +14,10 @@ import { useGitEditor } from './store'
 
 const PARSE_MS = 150
 
-const conflictsIn = (view: EditorView) => parseConflicts(view.state.doc.iterLines())
+const sizeFor = (path: string) => markerSizeOf(useGitEditor.getState().conflicts, path)
+
+const conflictsIn = (view: EditorView) =>
+  parseConflicts(view.state.doc.iterLines(), sizeFor(view.state.facet(gitView)?.path ?? ''))
 
 const conflictAt = (view: EditorView, pos: number) => {
   const line = view.state.doc.lineAt(pos).number - 1
@@ -180,7 +184,7 @@ const createPlugin = (view: EditorView, path: string) => {
   const hide = showOnScreen(path)
 
   const parse = () => {
-    const { conflicts, hasLoose } = scanConflicts(view.state.doc.iterLines())
+    const { conflicts, hasLoose } = scanConflicts(view.state.doc.iterLines(), sizeFor(path))
     noteOnScreen(path, { count: conflicts.length, hasLoose })
     if (conflicts.length === 0 && count === 0) return
     count = conflicts.length
@@ -193,7 +197,9 @@ const createPlugin = (view: EditorView, path: string) => {
   }
 
   const stop = useGitEditor.subscribe((state, before) => {
-    if (count > 0 && state.conflicts?.sides !== before.conflicts?.sides) parseSoon(0)
+    if (state.conflicts === before.conflicts) return
+    const isNewSize = markerSizeOf(state.conflicts, path) !== markerSizeOf(before.conflicts, path)
+    if (count > 0 || isNewSize) parseSoon(0)
   })
   parseSoon(0)
 

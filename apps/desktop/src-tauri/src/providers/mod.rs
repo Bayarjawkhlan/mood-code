@@ -452,7 +452,7 @@ impl Providers {
 
     pub fn set_models(&self, id: &str, models: ModelPrefs) -> AppResult<Instance> {
         for custom in &models.custom {
-            if !crate::git::is_safe_model(&custom.id) {
+            if !crate::agents::ask::is_safe_model(&custom.id) {
                 return Err(AppError::msg(format!(
                     "{} is not a valid model id",
                     custom.id

@@ -44,6 +44,7 @@ import type {
   THREAD_ORDER_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
+  TITLE_AGENT_OPTIONS,
   TOOL_CALL_OPTIONS,
   UPDATE_IMPORTS_OPTIONS,
   USAGE_DISPLAY_OPTIONS,
@@ -118,6 +119,8 @@ type TerminalLineHeight = (typeof TERMINAL_LINE_HEIGHT_OPTIONS)[number]['id']
 type TerminalGpu = (typeof TERMINAL_GPU_OPTIONS)[number]['id']
 
 export type CommitAgent = (typeof COMMIT_AGENT_OPTIONS)[number]['id']
+
+type TitleAgent = (typeof TITLE_AGENT_OPTIONS)[number]['id']
 
 export type Settings = {
   notifyFinished: boolean
@@ -220,6 +223,13 @@ export type Settings = {
   fallbackChain: Array<FallbackEntry>
   // A NEW_THREAD_PROJECT value or a project id.
   newThreadProject: string
+  threadTitles: boolean
+  // 'default' is the thread's own account.
+  titleAgent: TitleAgent
+  // Empty means the title agent's default instance.
+  titleInstance: string
+  // Empty means the provider's cheapest model.
+  titleModel: string
   snoozePresets: Array<SnoozePreset>
   resumeAfterLimit: boolean
   snoozeUntilLimitReset: boolean

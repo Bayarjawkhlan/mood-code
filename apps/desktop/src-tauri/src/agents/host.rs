@@ -1698,7 +1698,7 @@ fn check_options(options: &SessionOptions) -> AppResult<()> {
         return Err(AppError::msg("Extra folders must be absolute paths"));
     }
     if let Some(model) = options.model.as_deref()
-        && !crate::git::is_safe_model(model)
+        && !crate::agents::ask::is_safe_model(model)
     {
         return Err(AppError::msg(format!("{model} is not a valid model id")));
     }

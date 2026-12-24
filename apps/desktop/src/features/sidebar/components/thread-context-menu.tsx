@@ -17,6 +17,8 @@ import { SubThreadContextItems } from '@/features/orchestration/components/sub-t
 import { useSettings, useSettingsPage } from '@/features/settings/store'
 import { useSplits } from '@/features/splits/store'
 import { useHasRoomForSplit, useIsThreadInSplit } from '@/features/splits/utils'
+import { useTitleRequests } from '@/features/threads/store'
+import { newTitleState, writeNewTitle } from '@/features/threads/titles'
 import { forkThread, simulateUsageLimit, useRollBack } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
 import type { Thread } from '@/features/workspace/types'
@@ -42,6 +44,7 @@ import {
   Rows3Icon,
   Settings2Icon,
   SquareKanbanIcon,
+  TextCursorInputIcon,
   Trash2Icon
 } from 'lucide-react'
 import type { PinSpot } from '../pin-place'
@@ -78,9 +81,11 @@ export const ThreadContextMenu = ({ thread, offersWorktreePin = false, spot, chi
   const rollBack = useRollBack(thread.id)
   const setRowsDialog = useRail((state) => state.setRowsDialog)
   const jobState = useThreadJobState(thread)
+  const isTitleBusy = useTitleRequests((state) => state.byThread[thread.id] !== undefined)
 
   const [branch, setBranch] = useState<string | null>(null)
   const [deleting, setDeleting] = useState(false)
+  const [titleState, setTitleState] = useState<ReturnType<typeof newTitleState>>('none')
 
   const isRemote = thread.environmentId !== undefined
   const root = isRemote
@@ -89,6 +94,7 @@ export const ThreadContextMenu = ({ thread, offersWorktreePin = false, spot, chi
 
   const handleOpenChange = (open: boolean) => {
     if (!open) return
+    setTitleState(newTitleState(thread))
     setBranch(null)
     if (root === null) return
     ipc
@@ -171,6 +177,15 @@ export const ThreadContextMenu = ({ thread, offersWorktreePin = false, spot, chi
             <PinWorktreeItem Item={ContextMenuItem} projectId={thread.projectId} worktree={thread.worktree} />
           ) : null}
           {spot ? <PinMoveItems Item={ContextMenuItem} spot={spot} /> : null}
+          {titleState === 'none' ? null : (
+            <ContextMenuItem
+              disabled={titleState === 'blocked' || isTitleBusy}
+              onSelect={() => writeNewTitle(thread.id)}
+            >
+              <TextCursorInputIcon />
+              <Trans>Write a new title</Trans>
+            </ContextMenuItem>
+          )}
           {canFork ? (
             <ContextMenuItem disabled={thread.externalId === null || isRemote} onSelect={() => void handleFork()}>
               <GitForkIcon />

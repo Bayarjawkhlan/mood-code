@@ -54,6 +54,7 @@ import {
   THREAD_ORDER_OPTIONS,
   THREAD_TIME_OPTIONS,
   TIME_FORMAT_OPTIONS,
+  TITLE_AGENT_OPTIONS,
   TOOL_CALL_OPTIONS,
   USAGE_DISPLAY_OPTIONS,
   VOICE_MODELS,
@@ -67,6 +68,7 @@ const FIELD_OPTIONS: Partial<Record<SettingsField, ReadonlyArray<{ id: string; l
   access: ACCESS_OPTIONS,
   defaultAgent: AGENT_OPTIONS,
   commitAgent: COMMIT_AGENT_OPTIONS,
+  titleAgent: TITLE_AGENT_OPTIONS,
   quitMode: QUIT_OPTIONS,
   rowSpacing: ROW_SPACING_OPTIONS,
   threadTimes: THREAD_TIME_OPTIONS,
@@ -194,7 +196,9 @@ export const settingValueText = (settings: Settings, field: SettingsField): stri
   if (option) {
     const label = translate(option.label)
     const hasAccount =
-      (field === 'defaultAgent' && settings.defaultInstance) || (field === 'commitAgent' && settings.commitInstance)
+      (field === 'defaultAgent' && settings.defaultInstance) ||
+      (field === 'commitAgent' && settings.commitInstance) ||
+      (field === 'titleAgent' && settings.titleInstance)
     return hasAccount ? t`${label}, with a chosen account` : label
   }
   if (field === 'theme') return themeLabel(value, customThemes(settings))

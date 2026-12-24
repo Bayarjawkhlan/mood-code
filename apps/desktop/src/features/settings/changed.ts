@@ -8,6 +8,7 @@ import { getSection, rowsOf } from './utils'
 export const NOT_SETTINGS: ReadonlyArray<SettingsField> = [
   'defaultInstance',
   'commitInstance',
+  'titleInstance',
   'userThemes',
   'pluginThemes',
   'customFormatters',
@@ -20,20 +21,23 @@ export const NOT_SETTINGS: ReadonlyArray<SettingsField> = [
 // Fields one control writes together: a changed account marks the agent's row.
 const MARKED_WITH: Partial<Record<SettingsField, ReadonlyArray<SettingsField>>> = {
   defaultAgent: ['defaultInstance'],
-  commitAgent: ['commitInstance']
+  commitAgent: ['commitInstance'],
+  titleAgent: ['titleInstance']
 }
 
 // A model belongs to its agent, so it cannot stay when the agent changes.
 const RESET_WITH: Partial<Record<SettingsField, ReadonlyArray<SettingsField>>> = {
   defaultAgent: ['defaultInstance', 'defaultModel', 'defaultEffort'],
   defaultModel: ['defaultEffort'],
-  commitAgent: ['commitInstance', 'commitModel']
+  commitAgent: ['commitInstance', 'commitModel'],
+  titleAgent: ['titleInstance', 'titleModel']
 }
 
 // Read apart, a model or an effort would land on another agent.
 const TRAVEL_TOGETHER: ReadonlyArray<ReadonlyArray<SettingsField>> = [
   ['defaultAgent', 'defaultModel', 'defaultEffort'],
-  ['commitAgent', 'commitModel']
+  ['commitAgent', 'commitModel'],
+  ['titleAgent', 'titleModel']
 ]
 
 export const withTravelMates = (fields: ReadonlyArray<SettingsField>) => [

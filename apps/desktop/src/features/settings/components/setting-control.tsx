@@ -81,6 +81,8 @@ import { MicrophoneSelect } from './microphone-select'
 import { NewThreadProjectSelect } from './new-thread-project-select'
 import { SidebarDialogButton } from './sidebar-dialog-button'
 import { SnoozePresetsEditor } from './snooze-presets-editor'
+import { TitleAgentSelect } from './title-agent-select'
+import { TitleModelSelect } from './title-model-select'
 
 type SettingControlProps = { field: SettingsField; id: string; describedBy: string }
 
@@ -369,6 +371,7 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
     case 'diffHideWhitespace':
     case 'diffWordWrap':
     case 'diffLineNumbers':
+    case 'threadTitles':
     case 'resumeAfterLimit':
     case 'snoozeUntilLimitReset':
     case 'autoSettleKeepUnread':
@@ -474,6 +477,10 @@ export const SettingControl = ({ field, id, describedBy }: SettingControlProps) 
       return <CommitAgentSelect id={id} describedBy={describedBy} />
     case 'commitModel':
       return <CommitModelSelect id={id} describedBy={describedBy} />
+    case 'titleAgent':
+      return <TitleAgentSelect id={id} describedBy={describedBy} />
+    case 'titleModel':
+      return <TitleModelSelect id={id} describedBy={describedBy} />
     case 'terminalShell':
       return (
         <Input

@@ -78,14 +78,20 @@ export const AGENT_OPTIONS = [
   { id: 'custom', label: 'Custom agent' }
 ] as const
 
-// Only these kinds write commit messages (git.rs refuses the others).
+// Only these kinds write commit messages (git/mod.rs refuses the others).
 export const COMMIT_AGENT_OPTIONS = [
   { id: 'default', label: msg`Default agent` },
   { id: 'claude', label: 'Claude' },
   { id: 'codex', label: 'Codex' }
 ] as const
 
-// Mirrors CLAUDE_CHEAP_MODEL and CODEX_CHEAP_MODEL in src-tauri/src/git.rs.
+export const TITLE_AGENT_OPTIONS = [
+  { id: 'default', label: msg`The thread’s own account` },
+  { id: 'claude', label: 'Claude' },
+  { id: 'codex', label: 'Codex' }
+] as const
+
+// Mirrors CLAUDE_CHEAP_MODEL and CODEX_CHEAP_MODEL in src-tauri/src/agents/ask.rs.
 export const CHEAPEST_MODEL = { claude: 'haiku', codex: 'gpt-6-luna' } as const
 
 export const FONT_SIZES = [11, 12, 13, 14, 15, 16, 17, 18] as const
@@ -502,6 +508,26 @@ export const SETTINGS_SECTIONS = [
         group: msg`New threads`
       },
       {
+        field: 'threadTitles',
+        title: msg`Write thread titles`,
+        description: msg`A small model names a thread from your first prompt, or from the first answer when the prompt says too little. Off, the title is the prompt’s first line.`,
+        group: msg`Titles`
+      },
+      {
+        field: 'titleAgent',
+        title: msg`Title agent`,
+        description: msg`The account that writes the titles. Only Claude and Codex can: a thread on another agent keeps its first line until you pick one here.`,
+        group: msg`Titles`,
+        dependsOn: 'threadTitles'
+      },
+      {
+        field: 'titleModel',
+        title: msg`Title model`,
+        description: msg`Cheapest is fast and low-cost. Pick an account above to choose another model.`,
+        group: msg`Titles`,
+        dependsOn: 'threadTitles'
+      },
+      {
         field: 'htmlPages',
         title: msg`HTML pages`,
         description: msg`A page an agent makes shows in the thread itself, or as one line you can open.`,
@@ -575,7 +601,7 @@ export const SETTINGS_SECTIONS = [
         group: msg`Settling`
       }
     ],
-    keywords: msg`threads sidebar group worktree branch new thread default agent model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive automation schedule`
+    keywords: msg`threads sidebar group worktree branch new thread default agent title titles name small model effort reasoning fallback chain failover switch account hand-off handoff out of usage access permissions project snooze presets options later tonight tomorrow next week remind usage limits quota rate limit reset resume continue wake auto-settle settle inactive idle unread archive automation schedule`
   },
   {
     id: 'orchestration',

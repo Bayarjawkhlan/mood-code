@@ -282,6 +282,7 @@ pub fn run() {
             app::store::backup_state,
             app::store::keep_old_state,
             app::store::saved_prompts_export,
+            agents::title::thread_title,
             agents::oneshot::agent_run,
             agents::oneshot::agent_cancel,
             agents::host::session_open,

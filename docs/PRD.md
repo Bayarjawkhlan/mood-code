@@ -186,7 +186,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   Snoozed group per project; ⌘1–⌘9 go to thread tabs. A row shows its running subagents count and its linked pull request
   (`#3`, coloured by state), and hovering it shows a card with whether it needs input or approval, the sub-thread's
   account and why it was picked, the project, branch, model, running subagents and the linked pull requests' titles. Right-click: Open in split, Copy path, Copy branch, Project
-  settings, Mark as unread (or read), Pin, Snooze, Settle, Archive, Delete. Snooze menus list the user's snooze options (durations or day and
+  settings, Mark as unread (or read), Pin, Write a new title, Snooze, Settle, Archive, Delete. Snooze menus list the user's snooze options (durations or day and
   time, soonest first). Archived threads leave the list and are restored or deleted from
   Settings → Archive (spec `desktop/0015`). Drag a thread to a split's left or right edge to open it in a new split
   there, or onto a split to show it there (desktop/ui/0006).
@@ -211,6 +211,11 @@ Chromium runtimes. One Tauri app cuts that memory.
   "Switched to Claude (Personal) · Opus 5.5 High" marks the move; the thread returns to its first account at the next
   prompt once that one resets when the move is lossless, else a chip offers "Claude (Work) has room again · Switch
   back" (spec `desktop/0069`).
+- **Thread titles** (spec 0095): a thread starts with its first prompt's first line, and a small model's title (one line,
+  at most 60 characters, in the prompt's language) replaces it once. A prompt under four words, or only a link or an
+  attachment, waits for the first answer. **Write a new title** in the right-click menu asks again, from the first and
+  the last two prompts. A name given meanwhile wins, a failure keeps the first line without a message, and jobs, bot
+  chats, sub-threads, automation runs, imported threads and threads that run on another computer keep their titles.
 - **Thread orchestration** (specs `desktop/0071`, `desktop/0086`): a thread's agent can start, message, read, stop and
   wait on its own sub-threads through Mood Code's built-in MCP server (Claude, Codex and ACP agents, not OpenCode). A sub-thread is a full thread
   listed under its parent in the sidebar, with the account it runs on and why it was picked; it runs on the parent's provider, on the account
@@ -858,7 +863,8 @@ Chromium runtimes. One Tauri app cuts that memory.
   confirmations, hold ⌘Q to quit, keep this Mac awake while agents are working (off by default; `caffeinate -i` while
   any local thread or automation run is in a turn, released when all are idle or on quit, also a switch in the
   rail footer's Activity monitor menu, which shows a dot while it holds, spec `desktop/0054`); Threads holds new thread defaults (agent,
-  model, effort, access, project), snooze options, the fallback chain (an ordered list of accounts a thread moves
+  model, effort, access, project), Write thread titles (on) with the account and model that write them (the thread's own
+  account and its small model; only Claude and Codex can), snooze options, the fallback chain (an ordered list of accounts a thread moves
   along at a usage limit, each at its default or a picked model; a new thread whose account is out of usage starts on
   the first one with room), usage limit resume and auto-settle (days, keep unread threads, keep threads with an open
   pull request, on by default) and Settle threads whose pull request was merged (off; only a merge seen happening

@@ -146,6 +146,7 @@ import { isIdle, mergedVerdict } from './settle'
 import { firstPromptOf, snapshotRefOf, snapshotTurnOf } from './snapshots'
 import { scrollToTop } from './stick'
 import { useApprovals, useDirGrants, useKeepAwake, useQuestionDrafts, useQuestions, useRewind } from './store'
+import { writeTitleOfAnswer, writeTitleOfPrompt } from './titles'
 import { editCounts } from './tool-runs'
 import type { PromptRailItem, RailView } from './types'
 
@@ -989,6 +990,7 @@ const runTurn = async (threadId: string, asked: Prompt, origin: TurnOrigin = 'us
     turnStartedAt: Date.now(),
     items: [...current.items, userItem]
   }))
+  if (!thread.items.some((item) => item.kind === 'user')) writeTitleOfPrompt(threadId, prompt.text)
   const unsent = unsentPrompts(thread.items).filter((item) => isSameAsker(worksForOf(thread.bot, item), prompt))
   const agentText = [...unsent.map((item) => item.text), automatePrompt(prompt.text) ?? prompt.text].join('\n\n')
   const images = [...unsent.flatMap((item) => item.images), ...prompt.images]
@@ -1161,6 +1163,7 @@ const endTurn = (threadId: string, status: TurnStatus, costUsd: number | null, q
       )
     }
   })
+  writeTitleOfAnswer(threadId, status)
   const limit = live.limit
   const continuation = live.continuation
   live.continuation = null

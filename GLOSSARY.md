@@ -64,6 +64,12 @@ there is one.
 no-project thread. Called a session before [ADR 0014](docs/adr/0014-session-renamed-thread.md); "session" now means
 only the provider CLI's own session, which a thread keeps open and resumes by its id.
 
+**Title**: a thread's name in the rail, its tab and on the phone. The first prompt's first line, until a small model
+writes a better one. Avoid: thread name, summary.
+
+**Small model**: the cheapest model of an account, for short jobs such as titles and commit messages: Haiku on Claude,
+Luna on Codex.
+
 **Turn**: one prompt from the user and everything the agent does in reply until it finishes, fails or is stopped.
 
 **Tool call**: one use of a tool by the agent (a command, a file read, an edit, an MCP call), one row in the chat.

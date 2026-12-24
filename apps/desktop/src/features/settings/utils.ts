@@ -26,6 +26,7 @@ import {
   AUTO_SAVE_OPTIONS,
   AUTO_SETTLE_DAYS,
   CHAT_WIDTH_OPTIONS,
+  CHEAPEST_MODEL,
   CONTRAST_OPTIONS,
   DEFAULT_CODE_FONT,
   DEFAULT_INTERFACE_FONT,
@@ -159,6 +160,8 @@ export const commitProvider = (commitAgent: CommitAgent, defaultAgent: AgentKind
   if (commitAgent !== 'default') return commitAgent
   return defaultAgent === 'codex' ? 'codex' : 'claude'
 }
+
+export const hasSmallModel = (kind: AgentKind): kind is keyof typeof CHEAPEST_MODEL => kind in CHEAPEST_MODEL
 
 export const commitInstanceOf = (
   kind: AgentKind,

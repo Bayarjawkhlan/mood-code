@@ -1331,6 +1331,14 @@ export type MemoryBacklink = {
   title: string
   lines: Array<{ before: string; text: string; after: string }>
 }
+// `model` null is the provider's cheapest.
+export type TitleRequest = {
+  account: AccountRef
+  model: string | null
+  prompts: Array<string>
+  answer: string | null
+}
+
 export type CurateRequest = {
   threadId: string
   account: AccountRef
@@ -3002,6 +3010,7 @@ export const ipc = {
   memoryChanges: () => invoke<Array<MemoryRecentChange>>('memory_changes'),
   // Resolves to the undone change's undo record, so the thread's line can show it as undone too.
   memoryUndoChange: (id: string) => invoke<MemoryUndo>('memory_undo_change', { id }),
+  threadTitle: (request: TitleRequest) => invoke<string>('thread_title', { request }),
   // Runs the curator once; resolves to the changes it made, usually none.
   memoryCurate: (request: CurateRequest) => invoke<Array<MemoryChange>>('memory_curate', { request }),
   memoryDraftSoul: (request: SoulDraftRequest) => invoke<MemoryChange | null>('memory_draft_soul', { request }),

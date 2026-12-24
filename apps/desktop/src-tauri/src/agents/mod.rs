@@ -1,5 +1,6 @@
 mod acp;
 pub mod approval;
+pub(crate) mod ask;
 pub mod attachments;
 mod claude;
 mod codex;
@@ -16,6 +17,7 @@ pub mod oneshot;
 mod opencode;
 pub mod provider;
 mod question;
+pub mod title;
 
 use std::path::PathBuf;
 use std::sync::{Arc, RwLock};

@@ -20,6 +20,8 @@ keyed by the thread's id. So `SessionHost` and the `session_*` commands keep the
 | `ledger.rs`            | Per-session state the reader tasks share: provider id, running turn, prompt anchors, approvals |
 | `approval.rs`          | Pending approvals, their prepared answers, Claude's "for this session" rules, card details   |
 | `question.rs`          | Agent questions (Claude `AskUserQuestion`, Codex `request_user_input`): parsing and answers  |
+| `ask.rs`               | One question to Claude or Codex without tools or project files (commit messages, pull request text, titles, the memory curator), the cheap models, the model name check |
+| `title.rs`             | `thread_title`: the prompt for a thread's title, the texts marked as data, the answer cleaned to one plain line |
 | `attachments.rs`       | `agent_inspect_paths`: whether attached paths are folders, and small images as base64       |
 | `claude/protocol.rs`   | Launch arguments, control envelopes, user messages, `initialize` → `Catalog`                 |
 | `claude/parse.rs`      | stream-json lines → `SessionEvent`s                                                          |

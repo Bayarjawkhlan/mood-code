@@ -99,6 +99,24 @@ export const useDirGrants = create<DirGrantsStore>()((set, get) => ({
   }
 }))
 
+// Not persisted: the last title asked for wins, so an older answer that comes later is dropped.
+type TitleRequestStore = {
+  byThread: Record<string, string>
+  start: (threadId: string, requestId: string) => void
+  finish: (threadId: string, requestId: string) => void
+}
+
+export const useTitleRequests = create<TitleRequestStore>()((set) => ({
+  byThread: {},
+  start: (threadId, requestId) => set((state) => ({ byThread: { ...state.byThread, [threadId]: requestId } })),
+  finish: (threadId, requestId) =>
+    set((state) => {
+      if (state.byThread[threadId] !== requestId) return state
+      const { [threadId]: _done, ...byThread } = state.byThread
+      return { byThread }
+    })
+}))
+
 export const useKeepAwake = create<{ isHeld: boolean }>()(() => ({ isHeld: false }))
 
 // Not persisted: menus outside the chat ask for a rewind here, and that thread's chat shows the dialog.

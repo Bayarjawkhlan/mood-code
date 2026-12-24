@@ -138,7 +138,8 @@ describe('settings file', () => {
       { defaultModel: 'opus', defaultEffort: 'high' },
       { defaultModel: 'sonnet', defaultEffort: 'high' }
     ],
-    [{ commitModel: 'opus' }, { commitAgent: 'codex', commitModel: 'gpt-5', commitInstance: 'codex-2' }]
+    [{ commitModel: 'opus' }, { commitAgent: 'codex', commitModel: 'gpt-5', commitInstance: 'codex-2' }],
+    [{ titleModel: 'opus' }, { titleAgent: 'codex', titleModel: 'gpt-5', titleInstance: 'codex-2' }]
   ] satisfies Array<[Partial<Settings>, Partial<Settings>]>)(
     'brings the agent with its model and effort: %j over %j',
     (exported, other) => {

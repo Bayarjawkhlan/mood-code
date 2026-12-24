@@ -7,6 +7,7 @@ import { refuseOnRemote } from '@/features/environments/utils'
 import { joinPath } from '@/features/files/paths'
 import { useGit } from '@/features/git/store'
 import type { ProblemFile } from '@/features/problems/types'
+import { sortedFiles } from '@/features/search/results'
 import type { PlacesList } from '@/features/search/types'
 import { ipc } from '@/lib/ipc'
 import type { SearchFile } from '@/lib/ipc'
@@ -15,7 +16,7 @@ import type { FilePlaces, Place, Unread } from './types'
 import { openExcerpts } from './views'
 
 const placesIn = (files: ReadonlyArray<SearchFile>): Array<FilePlaces> =>
-  files.map(({ path, matches }) => ({
+  sortedFiles(files).map(({ path, matches }) => ({
     path,
     places: matches.map(({ line, column, length, text }) => ({
       first: line,

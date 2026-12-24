@@ -12,7 +12,7 @@ import { toast } from 'sonner'
 import { useEditor } from '@/features/editor/store'
 import { tabsUnder } from '@/features/editor/tabs'
 import { isRemotePath } from '@/features/environments/mirror'
-import { createAt, refuseOnRemote, renameAt, transferAt, trashAt } from '@/features/environments/utils'
+import { createAt, refuseOnRemote, renameAt, targetsAt, transferAt, trashAt } from '@/features/environments/utils'
 import { gitChange } from '@/features/git/utils'
 import { useSearch } from '@/features/search/store'
 import { useSettings } from '@/features/settings/store'
@@ -25,7 +25,6 @@ import { commandTabKey, newTerminal } from '@/features/terminal/utils'
 import type { DirEntry, GitFile, MovedPath } from '@/lib/ipc'
 import { FOLDER_CHANGE_PRIORITY, MAX_STICKY_ROWS, ROW_HEIGHT, STICKY_MAX_SHARE } from './constants'
 import { moveWithImports } from './import-moves'
-import { followMoves } from './moves'
 import { baseName, isInside, joinPath, parentFolder, relativeTo } from './paths'
 import { useFiles } from './store'
 import type { FileDraft, GitDecorations, StickyRow, TreeItem, TreeRow } from './types'
@@ -296,15 +295,13 @@ export const pasteInto = async (item: TreeItem) => {
   }
   try {
     if (clipboard.mode === 'cut') {
-      const planned = clipboard.paths.map((from) => ({
-        from,
-        to: joinPath(folder, baseName(from)),
-        isDir: entryAt(from)?.isDir === true
-      }))
-      const outcome = await moveWithImports(planned)
-      if (outcome === 'cancelled') return
-      const moves = outcome === 'moved' ? planned : await transferAt(clipboard.paths, folder, 'move')
-      if (outcome === 'plain') followMoves(moves)
+      // A name that is taken there gets another one, which the imports have to know.
+      const planned = await targetsAt(clipboard.paths, folder)
+      const moves = await moveWithImports(
+        planned.map((move) => ({ ...move, isDir: entryAt(move.from)?.isDir === true })),
+        () => transferAt(clipboard.paths, folder, 'move')
+      )
+      if (!moves) return
       files.setClipboard(null)
       selectPaste(item.root, folder, moves)
     } else {
@@ -326,17 +323,11 @@ export const startRename = (item: TreeItem) => {
 // Resolves to an error message for the name field, or null once the item has its new name.
 export const renameItem = async (path: string, name: string): Promise<string | null> => {
   const files = useFiles.getState()
-  let renamed = joinPath(parentFolder(path), name)
+  let renamed: string
   try {
-    const outcome = await moveWithImports([{ from: path, to: renamed, isDir: entryAt(path)?.isDir === true }])
-    if (outcome === 'cancelled') {
-      files.setRenaming(null)
-      return null
-    }
-    if (outcome === 'plain') {
-      renamed = await renameAt(path, name)
-      followMoves([{ from: path, to: renamed }])
-    }
+    const planned = { from: path, to: joinPath(parentFolder(path), name), isDir: entryAt(path)?.isDir === true }
+    const moves = await moveWithImports([planned], async () => [{ from: path, to: await renameAt(path, name) }])
+    renamed = moves?.[0]?.to ?? path
   } catch (error) {
     return errorText(error)
   }

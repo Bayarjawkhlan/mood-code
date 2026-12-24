@@ -251,7 +251,7 @@ msgid "{0, plural, one {# hour} other {# hours}}"
 msgstr "{0, plural, one {# hour} other {# hours}}"
 
 #. placeholder {0}: moves.length
-#: src/features/files/import-moves.ts:83
+#: src/features/files/import-moves.ts:84
 msgid "{0, plural, one {# item} other {# items}}"
 msgstr "{0, plural, one {# item} other {# items}}"
 
@@ -1208,7 +1208,7 @@ msgstr "{count} across your agents"
 msgid "{count} done"
 msgstr "{count} done"
 
-#: src/features/environments/utils.ts:173
+#: src/features/environments/utils.ts:174
 msgid "{count} earlier items are only on {name}."
 msgstr "{count} earlier items are only on {name}."
 
@@ -1356,7 +1356,7 @@ msgstr "{files, plural, one {# changed file} other {# changed files}} not merged
 msgid "{files, plural, one {# file changed} other {# files changed}}"
 msgstr "{files, plural, one {# file changed} other {# files changed}}"
 
-#: src/features/files/import-moves.ts:112
+#: src/features/files/import-moves.ts:113
 #: src/features/search/utils.ts:540
 msgid "{files, plural, one {# file} other {# files}}"
 msgstr "{files, plural, one {# file} other {# files}}"
@@ -1677,7 +1677,7 @@ msgstr "{models, plural, one {Ready · # model} other {Ready · # models}}"
 msgid "{months}mo ago"
 msgstr "{months}mo ago"
 
-#: src/features/files/import-moves.ts:100
+#: src/features/files/import-moves.ts:101
 msgid "{more, plural, one {{names} and # more} other {{names} and # more}}"
 msgstr "{more, plural, one {{names} and # more} other {{names} and # more}}"
 
@@ -1757,7 +1757,7 @@ msgstr "{name} changed on disk"
 msgid "{name} connected"
 msgstr "{name} connected"
 
-#: src/features/environments/utils.ts:756
+#: src/features/environments/utils.ts:762
 msgid "{name} could not be reached. On {name}, open Settings → Devices and revoke this computer."
 msgstr "{name} could not be reached. On {name}, open Settings → Devices and revoke this computer."
 
@@ -1888,7 +1888,7 @@ msgstr "{name} is up to date"
 msgid "{name} is updated"
 msgstr "{name} is updated"
 
-#: src/features/environments/utils.ts:753
+#: src/features/environments/utils.ts:759
 msgid "{name} no longer trusts this computer."
 msgstr "{name} no longer trusts this computer."
 
@@ -1949,11 +1949,11 @@ msgstr "{name}, my way"
 msgid "{name}: {line}, {position} of {count}"
 msgstr "{name}: {line}, {position} of {count}"
 
-#: src/features/environments/utils.ts:140
+#: src/features/environments/utils.ts:141
 msgid "{name}: {message}"
 msgstr "{name}: {message}"
 
-#: src/features/environments/utils.ts:150
+#: src/features/environments/utils.ts:151
 msgid "{name}: {reason}"
 msgstr "{name}: {reason}"
 
@@ -2036,7 +2036,7 @@ msgstr "{other}, read-only"
 msgid "{others, plural, one {“{name}” and # other project have no check command yet, so their jobs come back without one having run.} other {“{name}” and # other projects have no check command yet, so their jobs come back without one having run.}}"
 msgstr "{others, plural, one {“{name}” and # other project have no check command yet, so their jobs come back without one having run.} other {“{name}” and # other projects have no check command yet, so their jobs come back without one having run.}}"
 
-#: src/features/files/import-moves.ts:134
+#: src/features/files/import-moves.ts:145
 msgid "{others, plural, one {{name} and # more} other {{name} and # more}}"
 msgstr "{others, plural, one {{name} and # more} other {{name} and # more}}"
 
@@ -3447,7 +3447,7 @@ msgstr "A Markdown vault your agents keep"
 msgid "A merge, a rebase or something like it is half done in {folder}"
 msgstr "A merge, a rebase or something like it is half done in {folder}"
 
-#: src/features/files/utils.ts:226
+#: src/features/files/utils.ts:225
 msgid "A name cannot contain a slash."
 msgstr "A name cannot contain a slash."
 
@@ -4110,7 +4110,7 @@ msgstr "added"
 msgid "added {added}"
 msgstr "added {added}"
 
-#: src/features/environments/utils.ts:508
+#: src/features/environments/utils.ts:509
 msgid "Added {name}"
 msgstr "Added {name}"
 
@@ -4666,7 +4666,7 @@ msgstr "Another app may be using it. Close that app or pick another microphone i
 msgid "another command"
 msgstr "another command"
 
-#: src/features/files/import-moves.ts:127
+#: src/features/files/import-moves.ts:138
 msgid "Another file is still being moved. Try again in a moment."
 msgstr "Another file is still being moved. Try again in a moment."
 
@@ -5809,11 +5809,11 @@ msgstr "Cancel auto-resume"
 msgid "Cancelled"
 msgstr "Cancelled"
 
-#: src/features/files/utils.ts:294
+#: src/features/files/utils.ts:293
 msgid "Cannot copy {name} into itself."
 msgstr "Cannot copy {name} into itself."
 
-#: src/features/files/utils.ts:294
+#: src/features/files/utils.ts:293
 msgid "Cannot move {name} into itself."
 msgstr "Cannot move {name} into itself."
 
@@ -6430,7 +6430,7 @@ msgstr "Choose a project"
 msgid "Choose a thread"
 msgstr "Choose a thread"
 
-#: src/features/files/utils.ts:227
+#: src/features/files/utils.ts:226
 msgid "Choose another name."
 msgstr "Choose another name."
 
@@ -7410,9 +7410,9 @@ msgstr "Copy"
 msgid "Copy {name}"
 msgstr "Copy {name}"
 
-#: src/features/environments/utils.ts:642
-#: src/features/environments/utils.ts:670
-#: src/features/environments/utils.ts:682
+#: src/features/environments/utils.ts:643
+#: src/features/environments/utils.ts:671
+#: src/features/environments/utils.ts:688
 msgid "Copy and move work within one project on another computer."
 msgstr "Copy and move work within one project on another computer."
 
@@ -7443,7 +7443,7 @@ msgstr "Copy command"
 msgid "Copy error"
 msgstr "Copy error"
 
-#: src/features/files/utils.ts:444
+#: src/features/files/utils.ts:435
 msgid "Copy file"
 msgstr "Copy file"
 
@@ -7488,7 +7488,7 @@ msgstr "Copy on select"
 #: src/features/agent-hub/components/hub-editor.tsx:77
 #: src/features/agent-hub/components/hub-editor.tsx:81
 #: src/features/editor/utils.ts:357
-#: src/features/files/utils.ts:446
+#: src/features/files/utils.ts:437
 #: src/features/sidebar/components/thread-context-menu.tsx:131
 #: src/features/threads/components/thread-actions-menu.tsx:125
 #: src/features/threads/components/thread-actions-menu.tsx:128
@@ -7507,7 +7507,7 @@ msgid "Copy prompt"
 msgstr "Copy prompt"
 
 #: src/features/editor/utils.ts:358
-#: src/features/files/utils.ts:447
+#: src/features/files/utils.ts:438
 msgid "Copy relative path"
 msgstr "Copy relative path"
 
@@ -7896,7 +7896,7 @@ msgstr "Could not move the folder back"
 msgid "Could not move the note: {reason}"
 msgstr "Could not move the note: {reason}"
 
-#: src/features/files/utils.ts:371
+#: src/features/files/utils.ts:362
 msgid "Could not move to the Trash: {reason}"
 msgstr "Could not move to the Trash: {reason}"
 
@@ -7964,7 +7964,7 @@ msgid "Could not open the system settings"
 msgstr "Could not open the system settings"
 
 #: src/features/editor/utils.ts:101
-#: src/features/files/utils.ts:315
+#: src/features/files/utils.ts:312
 #: src/features/terminal/utils.ts:400
 msgid "Could not paste: {reason}"
 msgstr "Could not paste: {reason}"
@@ -8047,7 +8047,7 @@ msgstr "Could not remove {name}"
 msgid "Could not remove the automation folder: {detail}"
 msgstr "Could not remove the automation folder: {detail}"
 
-#: src/features/environments/utils.ts:762
+#: src/features/environments/utils.ts:768
 msgid "Could not remove the environment"
 msgstr "Could not remove the environment"
 
@@ -8063,7 +8063,7 @@ msgstr "Could not remove the speech model"
 msgid "Could not remove the starter trigger"
 msgstr "Could not remove the starter trigger"
 
-#: src/features/environments/utils.ts:744
+#: src/features/environments/utils.ts:750
 msgid "Could not rename the environment"
 msgstr "Could not rename the environment"
 
@@ -8083,7 +8083,7 @@ msgstr "Could not restore the files"
 msgid "Could not resume the bot"
 msgstr "Could not resume the bot"
 
-#: src/features/files/utils.ts:252
+#: src/features/files/utils.ts:251
 msgid "Could not reveal {name}: {reason}"
 msgstr "Could not reveal {name}: {reason}"
 
@@ -8275,7 +8275,7 @@ msgstr "Could not undo: {reason}"
 msgid "Could not unstage"
 msgstr "Could not unstage"
 
-#: src/features/environments/utils.ts:794
+#: src/features/environments/utils.ts:800
 #: src/features/user-plugins/utils.ts:285
 msgid "Could not update {name}"
 msgstr "Could not update {name}"
@@ -8568,7 +8568,7 @@ msgstr "Cut"
 msgid "Cut a big branch into parts that people can review one at a time."
 msgstr "Cut a big branch into parts that people can review one at a time."
 
-#: src/features/files/utils.ts:443
+#: src/features/files/utils.ts:434
 msgid "Cut file"
 msgstr "Cut file"
 
@@ -10411,7 +10411,7 @@ msgstr "Find in file"
 msgid "Find in Files"
 msgstr "Find in Files"
 
-#: src/features/files/utils.ts:442
+#: src/features/files/utils.ts:433
 msgid "Find in folder"
 msgstr "Find in folder"
 
@@ -12272,7 +12272,7 @@ msgstr "Imported from {label}. The next prompt starts a new session with this hi
 msgid "Imported from T3 Code"
 msgstr "Imported from T3 Code"
 
-#: src/features/files/import-moves.ts:114
+#: src/features/files/import-moves.ts:115
 msgid "Imports updated in {count}"
 msgstr "Imports updated in {count}"
 
@@ -12997,15 +12997,15 @@ msgstr "it points outside the extension"
 msgid "It printed nothing."
 msgstr "It printed nothing."
 
-#: src/features/environments/utils.ts:113
+#: src/features/environments/utils.ts:114
 msgid "It runs Mood Code {remoteVersion}, this Mac {localVersion}."
 msgstr "It runs Mood Code {remoteVersion}, this Mac {localVersion}."
 
-#: src/features/environments/utils.ts:114
+#: src/features/environments/utils.ts:115
 msgid "It runs Mood Code {remoteVersion}, this Mac {localVersion}. Update Mood Code on {name}."
 msgstr "It runs Mood Code {remoteVersion}, this Mac {localVersion}. Update Mood Code on {name}."
 
-#: src/features/environments/utils.ts:111
+#: src/features/environments/utils.ts:112
 msgid "It runs Mood Code {remoteVersion}, this Mac {localVersion}. Update Mood Code on this Mac."
 msgstr "It runs Mood Code {remoteVersion}, this Mac {localVersion}. Update Mood Code on this Mac."
 
@@ -14284,7 +14284,7 @@ msgstr "Looking around now"
 msgid "Looking for devices…"
 msgstr "Looking for devices…"
 
-#: src/features/files/import-moves.ts:45
+#: src/features/files/import-moves.ts:46
 msgid "Looking for imports of {moved}"
 msgstr "Looking for imports of {moved}"
 
@@ -14929,7 +14929,7 @@ msgstr "Monthly backlog round"
 msgid "Monthly on day {day} at {time}"
 msgstr "Monthly on day {day} at {time}"
 
-#: src/features/environments/utils.ts:118
+#: src/features/environments/utils.ts:119
 msgid "Mood Code {remoteVersion} is updating itself there; this Mac reconnects once it restarts."
 msgstr "Mood Code {remoteVersion} is updating itself there; this Mac reconnects once it restarts."
 
@@ -15015,7 +15015,7 @@ msgstr "Mood Code no longer has saved prompts. These are the ones you had, kept 
 msgid "Mood Code on {0} has this key:"
 msgstr "Mood Code on {0} has this key:"
 
-#: src/features/environments/utils.ts:791
+#: src/features/environments/utils.ts:797
 msgid "Mood Code on {name} is already up to date. Update this Mac instead."
 msgstr "Mood Code on {name} is already up to date. Update this Mac instead."
 
@@ -15199,7 +15199,7 @@ msgstr "MOVE"
 msgid "Move “{name}” to the Trash?"
 msgstr "Move “{name}” to the Trash?"
 
-#: src/features/files/import-moves.ts:84
+#: src/features/files/import-moves.ts:85
 msgid "Move {count}"
 msgstr "Move {count}"
 
@@ -15287,7 +15287,7 @@ msgid "Move to {label}"
 msgstr "Move to {label}"
 
 #: src/features/files/components/trash-dialog.tsx:49
-#: src/features/files/utils.ts:449
+#: src/features/files/utils.ts:440
 #: src/features/skills/components/delete-skill-dialog.tsx:53
 msgid "Move to Trash"
 msgstr "Move to Trash"
@@ -15568,7 +15568,7 @@ msgstr "New chat"
 msgid "New default shortcuts share keys with some of yours"
 msgstr "New default shortcuts share keys with some of yours"
 
-#: src/features/files/utils.ts:437
+#: src/features/files/utils.ts:428
 msgid "New file"
 msgstr "New file"
 
@@ -15588,7 +15588,7 @@ msgstr "New file name"
 msgid "New File…"
 msgstr "New File…"
 
-#: src/features/files/utils.ts:438
+#: src/features/files/utils.ts:429
 msgid "New folder"
 msgstr "New folder"
 
@@ -17074,7 +17074,7 @@ msgstr "Nothing starts it on its own yet, so it runs only when you press Run now
 msgid "Nothing to amend"
 msgstr "Nothing to amend"
 
-#: src/features/environments/utils.ts:640
+#: src/features/environments/utils.ts:641
 msgid "Nothing to change."
 msgstr "Nothing to change."
 
@@ -17677,7 +17677,7 @@ msgstr "Open in browser"
 msgid "Open in editor"
 msgstr "Open in editor"
 
-#: src/features/files/utils.ts:441
+#: src/features/files/utils.ts:432
 msgid "Open in integrated terminal"
 msgstr "Open in integrated terminal"
 
@@ -17840,7 +17840,7 @@ msgstr "Open thread in new split"
 msgid "Open thread in split"
 msgstr "Open thread in split"
 
-#: src/features/files/utils.ts:439
+#: src/features/files/utils.ts:430
 msgid "Open to the side"
 msgstr "Open to the side"
 
@@ -18252,7 +18252,7 @@ msgstr "Past 24h"
 msgid "Paste"
 msgstr "Paste"
 
-#: src/features/files/utils.ts:445
+#: src/features/files/utils.ts:436
 msgid "Paste file"
 msgstr "Paste file"
 
@@ -18266,7 +18266,7 @@ msgstr "pasted image"
 
 #: src/features/agent-hub/components/hub-editor.tsx:82
 #: src/features/editor/utils.ts:180
-#: src/features/files/utils.ts:401
+#: src/features/files/utils.ts:392
 #: src/features/sidebar/components/thread-context-menu.tsx:129
 #: src/features/threads/components/thread-actions-menu.tsx:129
 msgid "Path"
@@ -19680,7 +19680,7 @@ msgid "Relative"
 msgstr "Relative"
 
 #: src/features/editor/utils.ts:182
-#: src/features/files/utils.ts:404
+#: src/features/files/utils.ts:395
 msgid "Relative path"
 msgstr "Relative path"
 
@@ -19747,12 +19747,12 @@ msgstr "Remembered until you quit Mood Code"
 msgid "Remote"
 msgstr "Remote"
 
-#: src/features/environments/utils.ts:71
-#: src/features/environments/utils.ts:79
+#: src/features/environments/utils.ts:72
+#: src/features/environments/utils.ts:80
 msgid "Remote environment"
 msgstr "Remote environment"
 
-#: src/features/environments/utils.ts:825
+#: src/features/environments/utils.ts:831
 msgid "remote link"
 msgstr "remote link"
 
@@ -19939,12 +19939,12 @@ msgstr "Remove…"
 msgid "Removed"
 msgstr "Removed"
 
-#: src/features/environments/utils.ts:753
+#: src/features/environments/utils.ts:759
 #: src/features/user-plugins/utils.ts:272
 msgid "Removed {name}"
 msgstr "Removed {name}"
 
-#: src/features/environments/utils.ts:755
+#: src/features/environments/utils.ts:761
 msgid "Removed {name}, but it still trusts this computer"
 msgstr "Removed {name}, but it still trusts this computer"
 
@@ -20011,7 +20011,7 @@ msgstr "Rename {name}"
 msgid "Rename chat"
 msgstr "Rename chat"
 
-#: src/features/files/utils.ts:448
+#: src/features/files/utils.ts:439
 msgid "Rename file"
 msgstr "Rename file"
 
@@ -20449,7 +20449,7 @@ msgstr "Reveal"
 #: src/features/editor/utils.ts:359
 #: src/features/files/components/file-tree.tsx:317
 #: src/features/files/components/file-tree.tsx:356
-#: src/features/files/utils.ts:440
+#: src/features/files/utils.ts:431
 #: src/features/memory/components/note-menu.tsx:68
 #: src/features/memory/components/note-menu.tsx:110
 #: src/features/menu-bar/constants.ts:65
@@ -21912,7 +21912,7 @@ msgstr "Shortcuts"
 #: src/features/agent-hub/components/mcp-table.tsx:59
 #: src/features/bots/components/bot-chat.tsx:94
 #: src/features/bots/components/part-choice.tsx:54
-#: src/features/files/import-moves.ts:106
+#: src/features/files/import-moves.ts:107
 #: src/features/memory/components/graph-settings.tsx:47
 #: src/features/plugins/components/plugins-toolbar.tsx:52
 #: src/features/previews/components/thread-page.tsx:97
@@ -22412,7 +22412,7 @@ msgstr "Skills from GitHub, skills.sh, or a link to a SKILL.md or .zip file."
 msgid "Skills, instructions, hooks and MCPs"
 msgstr "Skills, instructions, hooks and MCPs"
 
-#: src/features/files/import-moves.ts:44
+#: src/features/files/import-moves.ts:45
 msgid "Skip"
 msgstr "Skip"
 
@@ -22831,7 +22831,7 @@ msgstr "squash rebase merge commit method"
 msgid "SSH"
 msgstr "SSH"
 
-#: src/features/environments/utils.ts:828
+#: src/features/environments/utils.ts:834
 msgid "SSH {target}"
 msgstr "SSH {target}"
 
@@ -23897,7 +23897,7 @@ msgstr "That JSON is not a VS Code, T3 Code or Mood Code theme."
 msgid "That Mood Code theme has no scheme or background."
 msgstr "That Mood Code theme has no scheme or background."
 
-#: src/features/environments/utils.ts:562
+#: src/features/environments/utils.ts:563
 #: src/features/search/backend.ts:129
 msgid "That path is not in a project on the other computer."
 msgstr "That path is not in a project on the other computer."
@@ -24380,15 +24380,15 @@ msgstr "The icon theme’s JSON file."
 msgid "The imports are in order already."
 msgstr "The imports are in order already."
 
-#: src/features/files/import-moves.ts:107
+#: src/features/files/import-moves.ts:108
 msgid "The imports in {names} were left alone."
 msgstr "The imports in {names} were left alone."
 
-#: src/features/files/import-moves.ts:55
+#: src/features/files/import-moves.ts:56
 msgid "The imports of {moved} were not looked at: {reason}"
 msgstr "The imports of {moved} were not looked at: {reason}"
 
-#: src/features/files/import-moves.ts:49
+#: src/features/files/import-moves.ts:50
 msgid "The imports of {moved} were not looked at: the language server did not answer in time."
 msgstr "The imports of {moved} were not looked at: the language server did not answer in time."
 
@@ -24558,7 +24558,7 @@ msgstr "The most anyone else gets once others can ask. Supervised asks you befor
 msgid "The most it runs with. Your own pushes, pull requests and releases get all of it, your comments only Supervised, and events from others at most {othersAccess}. Approvals go to Home and your Inbox."
 msgstr "The most it runs with. Your own pushes, pull requests and releases get all of it, your comments only Supervised, and events from others at most {othersAccess}. Approvals go to Home and your Inbox."
 
-#: src/features/files/import-moves.ts:153
+#: src/features/files/import-moves.ts:162
 msgid "The move did not work, so its imports were changed back."
 msgstr "The move did not work, so its imports were changed back."
 
@@ -24622,7 +24622,7 @@ msgstr "the other computer"
 msgid "The other computer"
 msgstr "The other computer"
 
-#: src/features/environments/utils.ts:811
+#: src/features/environments/utils.ts:817
 msgid "The other computer did not add the project."
 msgstr "The other computer did not add the project."
 
@@ -24630,11 +24630,11 @@ msgstr "The other computer did not add the project."
 msgid "The other computer did not answer the search."
 msgstr "The other computer did not answer the search."
 
-#: src/features/environments/utils.ts:691
+#: src/features/environments/utils.ts:697
 msgid "The other computer did not copy them."
 msgstr "The other computer did not copy them."
 
-#: src/features/environments/utils.ts:803
+#: src/features/environments/utils.ts:809
 msgid "The other computer did not list its folders."
 msgstr "The other computer did not list its folders."
 
@@ -24642,15 +24642,15 @@ msgstr "The other computer did not list its folders."
 msgid "The other computer did not make the mirror folder."
 msgstr "The other computer did not make the mirror folder."
 
-#: src/features/environments/utils.ts:664
+#: src/features/environments/utils.ts:665
 msgid "The other computer did not rename it."
 msgstr "The other computer did not rename it."
 
-#: src/features/environments/utils.ts:627
+#: src/features/environments/utils.ts:628
 msgid "The other computer did not save the file."
 msgstr "The other computer did not save the file."
 
-#: src/features/environments/utils.ts:597
+#: src/features/environments/utils.ts:598
 msgid "The other computer did not send the file."
 msgstr "The other computer did not send the file."
 
@@ -24662,7 +24662,7 @@ msgstr "The other computer did not send the thread."
 msgid "The other computer did not start the thread."
 msgstr "The other computer did not start the thread."
 
-#: src/features/environments/utils.ts:121
+#: src/features/environments/utils.ts:122
 msgid "The other computer revoked this Mac in Settings → Devices. Remove it and pair again."
 msgstr "The other computer revoked this Mac in Settings → Devices. Remove it and pair again."
 
@@ -26216,7 +26216,7 @@ msgstr "Underline"
 
 #: src/features/agent-hub/utils.ts:120
 #: src/features/bots/components/board-row.tsx:263
-#: src/features/files/import-moves.ts:113
+#: src/features/files/import-moves.ts:114
 #: src/features/git/undo.ts:36
 #: src/features/jobs/components/land-bar.tsx:179
 #: src/features/jobs/components/recipes-dialog.tsx:76
@@ -26529,7 +26529,7 @@ msgstr "Updating branch…"
 msgid "Updating labels…"
 msgstr "Updating labels…"
 
-#: src/features/environments/utils.ts:792
+#: src/features/environments/utils.ts:798
 msgid "Updating Mood Code on {name} to {version}. It reconnects once it restarts."
 msgstr "Updating Mood Code on {name} to {version}. It reconnects once it restarts."
 

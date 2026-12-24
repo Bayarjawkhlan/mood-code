@@ -12,7 +12,8 @@ import { undoReplacements } from '@/features/search/utils'
 import { useSettings } from '@/features/settings/store'
 import { useLayout } from '@/features/shell/store'
 import { projectRootOf } from '@/features/workspace/utils'
-import type { EditLabel, PreparedEdits, SearchFile } from '@/lib/ipc'
+import type { EditLabel, MovedPath, PreparedEdits, SearchFile } from '@/lib/ipc'
+import { followMoves } from './moves'
 import { baseName, isInside, relativeTo } from './paths'
 
 export type ImportAnswer = 'update' | 'leave' | 'cancel'
@@ -73,7 +74,7 @@ const prepare = async (root: string, moves: ReadonlyArray<FileMove>, moved: stri
   const left = prepared.files.filter((file) => !isUpdated(file))
   const canUpdate = prepared.refused.length === 0 && left.length < prepared.files.length
   // `writeChanges` names the locked ones itself.
-  const unnamed = canUpdate ? left.filter((file) => !file.locked) : left
+  const unnamed = canUpdate ? left.filter((file) => !file.locked) : prepared.files
   return { prepared: canUpdate ? prepared : null, skipped: unnamed.map((file) => file.path) }
 }
 
@@ -116,16 +117,26 @@ const tellDone = (root: string, files: number, undoIds: ReadonlyArray<string>) =
 
 let isMoving = false
 
-// 'moved' when the items are at their new place with their imports, 'plain' when they still have to be moved.
-export const moveWithImports = async (moves: ReadonlyArray<FileMove>): Promise<'moved' | 'plain' | 'cancelled'> => {
+// Where the items are now, or null when they stay where they were. `movePlainly` moves them without their imports.
+export const moveWithImports = async (
+  all: ReadonlyArray<FileMove>,
+  movePlainly: () => Promise<ReadonlyArray<MovedPath>>
+): Promise<ReadonlyArray<MovedPath> | null> => {
+  const plainly = async (leftAlone: ReadonlyArray<string> = []) => {
+    const done = await movePlainly()
+    followMoves(done)
+    tellLeft(leftAlone, false)
+    return done
+  }
+  const moves = all.filter(({ from, to }) => from !== to)
   const [first] = moves
   const { updateImportsOnMove } = useSettings.getState()
-  if (!first || updateImportsOnMove === 'never' || isRemotePath(first.from)) return 'plain'
+  if (!first || updateImportsOnMove === 'never' || isRemotePath(first.from)) return plainly()
   const root = projectRootOf(first.from)
-  if (!root || !moves.every(({ from, to }) => isInside(root, from) && isInside(root, to))) return 'plain'
+  if (!root || !moves.every(({ from, to }) => isInside(root, from) && isInside(root, to))) return plainly()
   if (isMoving) {
     toast.info(t`Another file is still being moved. Try again in a moment.`)
-    return 'cancelled'
+    return null
   }
   isMoving = true
   try {
@@ -133,28 +144,26 @@ export const moveWithImports = async (moves: ReadonlyArray<FileMove>): Promise<'
     const name = baseName(first.from)
     const moved = others > 0 ? plural(others, { one: `${name} and # more`, other: `${name} and # more` }) : name
     const { prepared, skipped } = await prepare(root, moves, moved)
-    if (!prepared) {
-      tellLeft(skipped, false)
-      return 'plain'
-    }
+    if (!prepared) return await plainly(skipped)
+    const updated = prepared.files.filter(isUpdated).map((file) => file.path)
     if (updateImportsOnMove === 'ask') {
       const answer = await ask(
         moved,
-        prepared.files.filter(isUpdated).map(({ path }) => relativeTo(root, path))
+        updated.map((path) => relativeTo(root, path))
       )
-      if (answer !== 'update') return answer === 'leave' ? 'plain' : 'cancelled'
+      if (answer !== 'update') return answer === 'leave' ? await plainly() : null
     }
     const done = await writeChanges(root, labelOf(root, moves), prepared, {})
     if (done.moved.length < moves.length) {
       // Nothing was changed, and the plain move says best why it cannot be made.
-      if (done.undoIds.length === 0) return 'plain'
+      if (done.undoIds.length === 0) return await plainly([...updated, ...skipped])
       // Moved outside this change, its Undo would bring back the imports without the move.
       await undoReplacements(root, done.undoIds)
       throw new Error(t`The move did not work, so its imports were changed back.`)
     }
     tellDone(root, done.files, done.undoIds)
     tellLeft([...skipped, ...done.left.map((file) => file.path)], done.left.length > 0)
-    return 'moved'
+    return all
   } finally {
     isMoving = false
   }

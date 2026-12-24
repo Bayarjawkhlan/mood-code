@@ -148,6 +148,7 @@ pub fn run() {
             workspace::fs::fs_create_dir,
             workspace::fs::fs_copy,
             workspace::fs::fs_move,
+            workspace::fs::fs_move_targets,
             workspace::fs::fs_rename,
             workspace::fs::fs_trash,
             workspace::fs::fs_resolve_paths,

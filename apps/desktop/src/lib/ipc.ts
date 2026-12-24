@@ -2399,6 +2399,9 @@ export const ipc = {
   fsCreateDir: (path: string) => invoke<void>('fs_create_dir', { path }),
   fsCopy: (sources: Array<string>, targetDir: string) => invoke<Array<MovedPath>>('fs_copy', { sources, targetDir }),
   fsMove: (sources: Array<string>, targetDir: string) => invoke<Array<MovedPath>>('fs_move', { sources, targetDir }),
+  // Where `fsMove` would put them, without moving anything.
+  fsMoveTargets: (sources: Array<string>, targetDir: string) =>
+    invoke<Array<MovedPath>>('fs_move_targets', { sources, targetDir }),
   fsRename: (path: string, name: string) => invoke<string>('fs_rename', { path, name }),
   fsTrash: (paths: Array<string>) => invoke<void>('fs_trash', { paths }),
   fsResolvePaths: (base: string | null, paths: Array<string>) =>

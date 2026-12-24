@@ -27,6 +27,8 @@ const repeatOf = (repeat: Repeat): StarterRepeat | null => {
 export const starterOf = (trigger: Pick<Trigger, 'name' | 'when' | 'prompt'>): StarterTrigger | null => {
   const { name, prompt, when } = trigger
   if (when.type === 'github') return { name, prompt, when: { type: 'github', event: when.event } }
+  // Teams and channels are the owner's own, and a shared file has no field for them.
+  if (when.type !== 'schedule') return null
   const repeat = repeatOf(when.repeat)
   return repeat && { name, prompt, when: { type: 'schedule', repeat } }
 }

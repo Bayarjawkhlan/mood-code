@@ -144,7 +144,8 @@ export const CreateBotDialog = ({ source, onClose }: CreateBotDialogProps) => {
         accessOthersMax: accessOthers,
         face: shownFace,
         lookAround: { ...NEW_LOOK_AROUND, enabled: isLooking },
-        notify: 'all'
+        notify: 'all',
+        commitsWork: true
       },
       {
         soul: isPackage

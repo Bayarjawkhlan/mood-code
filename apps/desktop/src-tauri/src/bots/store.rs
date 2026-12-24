@@ -1,12 +1,14 @@
 use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
+use serde_json::Value;
 
-use super::access::{self, AccessDraft, Asker, GithubChannel};
+use super::access::{self, AccessDraft, Asker, GithubChannel, Person};
 use super::contents::{self, BotContents, NamedText};
 use super::face::{self, Face};
 use super::starter::StarterTrigger;
 use super::triggers::{self, Proposal, TRIGGERS_MAX, Trigger, TriggerDraft};
+use super::work;
 use crate::agents::Access;
 use crate::error::{AppError, AppResult};
 use crate::memory::slugify;
@@ -20,6 +22,7 @@ const MEMORY_DIR: &str = "memory";
 const BACKUP_DIR: &str = ".backups";
 const BACKUPS_KEPT: usize = 10;
 const MANIFEST_VERSION: u32 = 1;
+const NO_COMMITS: &str = "bots-without-commits.json";
 pub const NAME_MAX_CHARS: usize = 40;
 const HANDLE_MAX: usize = 32;
 const FILE_CAP: usize = 256 * 1024;
@@ -98,6 +101,65 @@ pub struct Bot {
     pub notify: Notify,
     #[serde(default)]
     pub starter_triggers: Vec<StarterTrigger>,
+    #[serde(default, deserialize_with = "access::readable_people")]
+    pub people: Vec<Person>,
+    // Off: what it changed stays uncommitted in its worktree.
+    #[serde(default = "yes")]
+    pub commits_work: bool,
+    // Triggers a newer version wrote, which go back into the file as they are.
+    #[serde(skip)]
+    pub kept_triggers: Vec<Value>,
+}
+
+fn yes() -> bool {
+    true
+}
+
+// How a bot is written down. A version from before Linear and Slack refuses the whole file over a trigger it does not
+// know, so those are beside the others, where it does not look.
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SavedBot {
+    #[serde(flatten)]
+    bot: Bot,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    service_triggers: Vec<Value>,
+}
+
+impl From<SavedBot> for Bot {
+    fn from(saved: SavedBot) -> Self {
+        let mut bot = saved.bot;
+        for raw in saved.service_triggers {
+            match Trigger::deserialize(&raw) {
+                Ok(trigger) => bot.triggers.push(trigger),
+                Err(error) => {
+                    eprintln!("A trigger of the bot {} could not be read: {error}", bot.id);
+                    bot.kept_triggers.push(raw);
+                }
+            }
+        }
+        bot
+    }
+}
+
+impl TryFrom<Bot> for SavedBot {
+    type Error = serde_json::Error;
+
+    fn try_from(mut bot: Bot) -> Result<Self, Self::Error> {
+        let (services, triggers): (Vec<Trigger>, Vec<Trigger>) = std::mem::take(&mut bot.triggers)
+            .into_iter()
+            .partition(|trigger| trigger.when.service().is_some());
+        bot.triggers = triggers;
+        let mut service_triggers = services
+            .iter()
+            .map(serde_json::to_value)
+            .collect::<Result<Vec<_>, _>>()?;
+        service_triggers.append(&mut bot.kept_triggers);
+        Ok(Self {
+            bot,
+            service_triggers,
+        })
+    }
 }
 
 impl Bot {
@@ -126,6 +188,8 @@ pub struct BotSettings {
     pub face: Face,
     pub look_around: LookAround,
     pub notify: Notify,
+    #[serde(default = "yes")]
+    pub commits_work: bool,
 }
 
 #[derive(Serialize, Clone, Debug, PartialEq)]
@@ -137,10 +201,16 @@ pub struct BotFile {
     pub title: Option<String>,
 }
 
-#[derive(Serialize, Deserialize, Default)]
+#[derive(Default)]
 struct Manifest {
     version: u32,
     bots: Vec<Bot>,
+}
+
+#[derive(Serialize, Deserialize)]
+struct SavedManifest {
+    version: u32,
+    bots: Vec<SavedBot>,
 }
 
 pub struct NewTrigger {
@@ -290,12 +360,23 @@ impl BotStore {
     // A manifest that cannot be read stops every change, so a broken file is never replaced by an empty list.
     fn load(&self) -> AppResult<Manifest> {
         match std::fs::read(&self.manifest) {
-            Ok(bytes) => serde_json::from_slice(&bytes).map_err(|error| {
-                AppError::msg(format!(
-                    "{} is unreadable: {error}",
-                    self.manifest.display()
-                ))
-            }),
+            Ok(bytes) => {
+                let saved: SavedManifest = serde_json::from_slice(&bytes).map_err(|error| {
+                    AppError::msg(format!(
+                        "{} is unreadable: {error}",
+                        self.manifest.display()
+                    ))
+                })?;
+                let off = self.without_commits()?;
+                let bots = saved.bots.into_iter().map(Bot::from).map(|mut bot| {
+                    bot.commits_work &= !off.contains(&bot.id);
+                    bot
+                });
+                Ok(Manifest {
+                    version: saved.version,
+                    bots: bots.collect(),
+                })
+            }
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Manifest {
                 version: MANIFEST_VERSION,
                 bots: Vec::new(),
@@ -304,11 +385,37 @@ impl BotStore {
         }
     }
 
+    // A version from before this switch writes its own file without it, and "on" is what a missing one means. So
+    // "off" is kept in a file that version does not know.
+    fn without_commits(&self) -> AppResult<Vec<String>> {
+        match std::fs::read(self.manifest.with_file_name(NO_COMMITS)) {
+            Ok(bytes) => serde_json::from_slice(&bytes)
+                .map_err(|error| AppError::msg(format!("{NO_COMMITS} is unreadable: {error}"))),
+            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
+            Err(error) => Err(error.into()),
+        }
+    }
+
     fn save(&self, manifest: &Manifest) -> AppResult<()> {
         if let Some(parent) = self.manifest.parent() {
             std::fs::create_dir_all(parent)?;
         }
-        write_atomic(&self.manifest, &serde_json::to_vec_pretty(manifest)?)
+        let off: Vec<&String> = manifest
+            .bots
+            .iter()
+            .filter(|bot| !bot.commits_work)
+            .map(|bot| &bot.id)
+            .collect();
+        if self.without_commits()?.iter().ne(off.iter().copied()) {
+            let path = self.manifest.with_file_name(NO_COMMITS);
+            write_atomic(&path, &serde_json::to_vec(&off)?)?;
+        }
+        let bots = manifest.bots.iter().cloned().map(SavedBot::try_from);
+        let saved = SavedManifest {
+            version: manifest.version,
+            bots: bots.collect::<Result<_, _>>()?,
+        };
+        write_atomic(&self.manifest, &serde_json::to_vec_pretty(&saved)?)
     }
 
     pub fn list(&self) -> AppResult<Vec<Bot>> {
@@ -413,6 +520,9 @@ impl BotStore {
             look_around,
             notify: settings.notify,
             starter_triggers: contents.triggers.clone(),
+            people: Vec::new(),
+            commits_work: settings.commits_work,
+            kept_triggers: Vec::new(),
         };
         std::fs::create_dir_all(&home)?;
         let folder = self.folder(&bot);
@@ -468,9 +578,18 @@ impl BotStore {
                     ..asker.clone()
                 })
                 .collect(),
+            people: before
+                .people
+                .iter()
+                .map(|person| Person {
+                    max_access: access::lower(person.max_access, settings.access_others_max),
+                    ..person.clone()
+                })
+                .collect(),
             face: Some(face),
             look_around,
             notify: settings.notify,
+            commits_work: settings.commits_work,
             ..before.clone()
         };
         std::fs::create_dir_all(&home)?;
@@ -497,8 +616,8 @@ impl BotStore {
         Ok(result)
     }
 
-    // Times that passed while the bot was paused never fire, so resuming restarts a schedule's count. GitHub catches up
-    // from its cursors instead.
+    // Times that passed while the bot was paused never fire, so resuming restarts a schedule's count. What comes from
+    // outside catches up from its cursors instead.
     pub fn set_paused(&self, id: &str, paused: bool, now: i64) -> AppResult<Bot> {
         self.change_bot(id, |bot| {
             if bot.paused && !paused {
@@ -519,6 +638,7 @@ impl BotStore {
         self.change_bot(id, |bot| {
             let draft = access::checked(draft, bot.access_others_max)?;
             bot.askers = draft.askers;
+            bot.people = draft.people;
             bot.github = draft.github;
             bot.open_reads = draft.open_reads;
             Ok(bot.clone())
@@ -538,7 +658,8 @@ impl BotStore {
             {
                 bot.starter_triggers.remove(at);
             }
-            let trigger = triggers::created(draft, new.proposal, new.id, now);
+            let pull_requests_in = pull_requests_in(bot, &draft, None)?;
+            let trigger = triggers::created(draft, new.proposal, pull_requests_in, new.id, now);
             bot.triggers.push(trigger.clone());
             Ok(trigger)
         })
@@ -553,8 +674,10 @@ impl BotStore {
     ) -> AppResult<Trigger> {
         self.change_bot(bot_id, |bot| {
             let draft = triggers::checked(draft, &bot.projects)?;
+            let before = trigger_slot(bot, trigger_id)?.clone();
+            let pull_requests_in = pull_requests_in(bot, &draft, Some(&before))?;
             let slot = trigger_slot(bot, trigger_id)?;
-            *slot = triggers::updated(slot, draft, now);
+            *slot = triggers::updated(&before, draft, pull_requests_in, now);
             Ok(slot.clone())
         })
     }
@@ -837,6 +960,29 @@ pub fn skill_names(folder: &Path) -> Vec<String> {
     names
 }
 
+// The repository stays the one the owner turned it on for, until they turn it off and on or pick another project.
+fn pull_requests_in(
+    bot: &Bot,
+    draft: &TriggerDraft,
+    before: Option<&Trigger>,
+) -> AppResult<Option<String>> {
+    if !draft.opens_pull_requests {
+        return Ok(None);
+    }
+    let known = before
+        .filter(|before| before.work_in == draft.work_in)
+        .and_then(|before| before.pull_requests_in.clone());
+    if known.is_some() || !bot.commits_work {
+        return Ok(known);
+    }
+    let project = draft
+        .work_in
+        .project_id()
+        .and_then(|id| bot.projects.iter().find(|project| project.id == id))
+        .ok_or_else(|| AppError::msg("That project is no longer one of the bot's"))?;
+    work::github_repo_of(Path::new(&project.path)).map(Some)
+}
+
 fn trigger_slot<'a>(bot: &'a mut Bot, trigger_id: &str) -> AppResult<&'a mut Trigger> {
     bot.triggers
         .iter_mut()
@@ -924,6 +1070,7 @@ mod tests {
             },
             look_around: LookAround::default(),
             notify: Notify::All,
+            commits_work: true,
         }
     }
 
@@ -1247,6 +1394,7 @@ mod tests {
             enabled: true,
             overlap: Overlap::Skip,
             retries: 0,
+            opens_pull_requests: false,
         }
     }
 
@@ -1278,6 +1426,67 @@ mod tests {
         assert_eq!(bot.look_around, LookAround::default());
         assert_eq!(bot.notify, Notify::All);
         assert!(bot.starter_triggers.is_empty());
+        assert!(bot.people.is_empty() && bot.commits_work);
+    }
+
+    #[test]
+    fn a_trigger_of_a_service_does_not_cost_an_older_app_the_bot() {
+        let f = fixture();
+        f.store
+            .create(settings("Moss"), contents(), "b1".into(), 1)
+            .unwrap();
+        f.store
+            .create_trigger("b1", new_trigger("Triage", "t1".into()), 10)
+            .unwrap();
+        let mut in_slack = new_trigger("Asked", "t2".into());
+        in_slack.draft.when = TriggerWhen::Slack {
+            channels: vec![triggers::Spot {
+                id: "C1ENG".into(),
+                name: "eng".into(),
+            }],
+        };
+        f.store.create_trigger("b1", in_slack, 10).unwrap();
+        let path = f.root.join("data/bots.json");
+        let read = || serde_json::from_slice::<Value>(&std::fs::read(&path).unwrap()).unwrap();
+        let mut file = read();
+        // An older app refuses the whole file for a kind it doesn't know in this list.
+        let kinds: Vec<_> = file["bots"][0]["triggers"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|trigger| trigger["when"]["type"].as_str().unwrap().to_string())
+            .collect();
+        assert_eq!(kinds, ["schedule"]);
+        assert_eq!(f.store.get("b1").unwrap().triggers.len(), 2);
+
+        let newer = serde_json::json!({ "id": "t3", "when": { "type": "telepathy" } });
+        let later = file["bots"][0]["serviceTriggers"].as_array_mut().unwrap();
+        later.push(newer.clone());
+        std::fs::write(&path, file.to_string()).unwrap();
+        assert_eq!(f.store.get("b1").unwrap().triggers.len(), 2);
+        f.store.update("b1", settings("Moss")).unwrap();
+        let kept = read()["bots"][0]["serviceTriggers"].clone();
+        assert!(kept.as_array().unwrap().contains(&newer));
+    }
+
+    #[test]
+    fn a_bot_that_does_not_commit_stays_so_after_an_older_app_wrote_the_file() {
+        let f = fixture();
+        let quiet = || BotSettings {
+            commits_work: false,
+            ..settings("Moss")
+        };
+        f.store.create(quiet(), contents(), "b1".into(), 1).unwrap();
+        let path = f.root.join("data/bots.json");
+        let mut file: Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
+        let known = file["bots"][0].as_object_mut().unwrap();
+        known.remove("commitsWork").unwrap();
+        std::fs::write(&path, file.to_string()).unwrap();
+        assert!(!f.store.get("b1").unwrap().commits_work);
+        f.store.update("b1", settings("Moss")).unwrap();
+        assert!(f.store.get("b1").unwrap().commits_work);
+        f.store.update("b1", quiet()).unwrap();
+        assert!(!f.store.get("b1").unwrap().commits_work);
     }
 
     #[test]
@@ -1417,6 +1626,7 @@ mod tests {
             .save_access(
                 "b1",
                 AccessDraft {
+                    people: vec![],
                     open_reads: true,
                     askers: vec![Asker {
                         login: "ana-k".into(),
@@ -1445,6 +1655,7 @@ mod tests {
         let refused = f.store.save_access(
             "b1",
             AccessDraft {
+                people: vec![],
                 open_reads: true,
                 askers: vec![],
                 github: GithubChannel {

@@ -6,15 +6,16 @@ import { startedLastHour } from '@/features/schedules/engine'
 import { isRunAsking } from '@/features/threads/asking'
 import { isRunning, sendPrompt } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
-import type { Prompt, Thread, UserItem } from '@/features/workspace/types'
+import type { Prompt, PromptRequest, Thread, UserItem } from '@/features/workspace/types'
 import { ipc } from '@/lib/ipc'
-import type { Access, AgentKind, Bot, ChannelRequest } from '@/lib/ipc'
+import type { Access, AgentKind, Bot, ChannelRequest, ConnectionService, GithubRequest } from '@/lib/ipc'
 import { isFromOutside, isLimited, lowerAccess, readsRefusal } from './caps'
 import { chatForRequest } from './chat-threads'
 import { aboutOf, newestChatAbout } from './chats'
 import { DIRECT_PER_HOUR, STUCK_MS } from './constants'
 import { useBots } from './store'
 import { promptRequestOf } from './views'
+import { tellSent } from './work-notices'
 
 // What people ask a bot for without a trigger waits here, so that many mentions do not start as many agents at once.
 
@@ -26,18 +27,33 @@ const findBot = (botId: string) => store().bots.find((bot) => bot.id === botId)
 
 const errorText = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
-// `text` null says that nothing comes.
-export const closeRequest = (request: Pick<ChannelRequest, 'id' | 'botId' | 'reply'> | null, text: string | null) => {
+type Open = { id: string; botId: string; reply: boolean; source?: ConnectionService }
+
+const PLACES = { github: 'GitHub', linear: 'Linear', slack: 'Slack' }
+
+// `text` null says that nothing comes. `threadId` is where the owner reads what became of it.
+export const closeRequest = (request: Open | null, text: string | null, threadId: string | null = null) => {
   if (!request?.reply) return
-  ipc.botsGithubReply(request.id, text).catch((error: unknown) => {
+  const { id, source } = request
+  const place = PLACES[source ?? 'github']
+  const posting =
+    source === undefined
+      ? ipc.botsGithubReply(id, text)
+      : ipc.botsServiceReply(id, text).then((sent) => {
+          if (threadId !== null && text !== null) tellSent(threadId, PLACES[source], sent)
+        })
+  posting.catch((error: unknown) => {
     if (text === null) {
-      console.error('Could not close the GitHub request', error)
+      console.error(`Could not close the request from ${place}`, error)
       return
     }
     const name = findBot(request.botId)?.name ?? ''
-    toast.error(t`Could not post ${name}’s reply on GitHub`, { description: errorText(error) })
+    toast.error(t`Could not post ${name}’s reply on ${place}`, { description: errorText(error) })
   })
 }
+
+// A prompt keeps where it came from as one of all bot sources.
+const serviceOf = ({ source }: PromptRequest) => (source === 'linear' || source === 'slack' ? source : undefined)
 
 const kindInfo = (kind: AgentKind | undefined) => useProviders.getState().kinds.find((info) => info.kind === kind)
 
@@ -53,15 +69,20 @@ const CANNOT_ANSWER =
 
 export const refuseReads = (request: ChannelRequest) => closeRequest(request, CANNOT_ANSWER)
 
-type Caller = Pick<ChannelRequest, 'asker' | 'requester' | 'access'>
+type Caller = Pick<PromptRequest, 'asker' | 'requester' | 'access' | 'source' | 'personId'>
 
 // What a request may use now: it may have waited since it was let in. Null when only people on Who can ask may ask for
 // it and this one no longer is. A comment from the owner's account may be an agent's, so it stays Supervised.
 const accessNow = (
-  bot: Pick<Bot, 'askers' | 'accessOthersMax'>,
-  { asker, requester, access }: Caller,
+  bot: Pick<Bot, 'askers' | 'people' | 'accessOthersMax'>,
+  { asker, requester, access, source, personId }: Caller,
   isAsking: boolean
 ): Access | null => {
+  if (personId !== undefined) {
+    if (asker === 'owner') return lowerAccess(access, bot.accessOthersMax)
+    const person = bot.people.find((known) => known.service === source && known.id === personId)
+    return person ? lowerAccess(access, lowerAccess(person.maxAccess, bot.accessOthersMax)) : null
+  }
   if (asker === 'ownEvent') return access
   if (asker === 'owner') return lowerAccess(access, isAsking ? 'supervised' : bot.accessOthersMax)
   const listed = bot.askers.find(
@@ -72,7 +93,11 @@ const accessNow = (
 }
 
 export const requestAccessNow = (bot: Bot, request: ChannelRequest) =>
-  accessNow(bot, request, request.event === 'mentioned' && request.test !== 'sample')
+  accessNow(
+    bot,
+    { ...request, source: request.source ?? 'github' },
+    request.source === undefined && request.event === 'mentioned' && request.test !== 'sample'
+  )
 
 // Runs before every turn. Turns that go on with something keep going when the asker was removed, at the lowest access.
 export const promptNow = (thread: Thread, prompt: Prompt): Prompt | null => {
@@ -82,7 +107,8 @@ export const promptNow = (thread: Thread, prompt: Prompt): Prompt | null => {
   const isMention = request.source === 'github' && request.requester !== null
   const access = bot ? accessNow(bot, request, isMention) : 'supervised'
   if (access === null && request.requestId !== null && thread.bot.role === 'chat') {
-    closeRequest({ id: request.requestId, botId: thread.bot.botId, reply: request.reply }, null)
+    const { requestId: id, reply } = request
+    closeRequest({ id, botId: thread.bot.botId, reply, source: serviceOf(request) }, null)
     return null
   }
   // The chat may be from before the bot changed its agent. Any other turn is refused by Rust, where its thread shows it.
@@ -117,7 +143,7 @@ const startsOf = (threads: ReadonlyArray<Thread>, botId: string) =>
     .flatMap(promptsOf)
     .flatMap((prompt) => (isDirect(prompt) && prompt.request?.requestId != null ? [prompt.sentAt ?? 0] : []))
 
-const start = (bot: Bot, request: ChannelRequest) => {
+const start = (bot: Bot, request: GithubRequest) => {
   const access = requestAccessNow(bot, request)
   if (access === null || !bot.github.enabled) {
     closeRequest(request, null)
@@ -134,7 +160,7 @@ const start = (bot: Bot, request: ChannelRequest) => {
   })
 }
 
-const isChatBusy = (bot: Bot, request: ChannelRequest) => {
+const isChatBusy = (bot: Bot, request: GithubRequest) => {
   const chat = newestChatAbout(threadsNow(), bot.id, aboutOf(request))
   return chat !== null && isRunning(chat)
 }
@@ -158,7 +184,7 @@ export const startWaiting = (now = Date.now()) => {
 }
 
 // One note per person and place, however often they ask while they wait.
-const tellWaiting = (request: ChannelRequest) => {
+const tellWaiting = (request: GithubRequest) => {
   const { waiting } = store()
   const isTold = waiting.some(
     (other) =>
@@ -173,7 +199,7 @@ const tellWaiting = (request: ChannelRequest) => {
     .catch((error: unknown) => console.error('Could not say that the request waits', error))
 }
 
-export const addWaiting = (request: ChannelRequest) => {
+export const addWaiting = (request: GithubRequest) => {
   store().addWaiting(request)
   startWaiting()
   tellWaiting(request)

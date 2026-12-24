@@ -2,6 +2,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::agents::Access;
 use crate::automation::github::events::{repo_of, same_repo};
+use crate::automation::outside;
+use crate::connections::Service;
 use crate::error::{AppError, AppResult};
 
 const ASKERS_MAX: usize = 100;
@@ -24,6 +26,27 @@ pub struct Asker {
     pub max_access: Access,
     #[serde(default)]
     pub can_ask_for: String,
+}
+
+// Someone in Linear or Slack. The service's own id says who it is; the name is only shown.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Person {
+    pub service: Service,
+    pub id: String,
+    pub name: String,
+    pub max_access: Access,
+    #[serde(default)]
+    pub can_ask_for: String,
+}
+
+// One entry this version cannot read must not cost the bot, or let anybody else in.
+pub fn readable_people<'de, D: serde::Deserializer<'de>>(from: D) -> Result<Vec<Person>, D::Error> {
+    let raw = Vec::<serde_json::Value>::deserialize(from)?;
+    Ok(raw
+        .into_iter()
+        .filter_map(|person| serde_json::from_value(person).ok())
+        .collect())
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -54,6 +77,8 @@ impl Default for GithubChannel {
 #[serde(rename_all = "camelCase")]
 pub struct AccessDraft {
     pub askers: Vec<Asker>,
+    #[serde(default)]
+    pub people: Vec<Person>,
     pub github: GithubChannel,
     // Lets other people ask even when the bot's agent can read any file on this Mac.
     #[serde(default)]
@@ -92,9 +117,49 @@ fn login_of(raw: &str) -> AppResult<String> {
     }
 }
 
+fn tidy_can_ask_for(text: &str) -> String {
+    let words: Vec<&str> = text.split_whitespace().collect();
+    words
+        .join(" ")
+        .chars()
+        .take(CAN_ASK_FOR_MAX_CHARS)
+        .collect()
+}
+
+fn is_person_id(service: Service, id: &str) -> bool {
+    match service {
+        Service::Slack => crate::connections::slack::is_user(id),
+        Service::Linear => uuid::Uuid::try_parse(id).is_ok(),
+    }
+}
+
+fn checked_people(people: Vec<Person>, others_max: Access) -> AppResult<Vec<Person>> {
+    let mut known: Vec<Person> = Vec::new();
+    for person in people {
+        let name = outside::field(Some(&person.name)).unwrap_or_else(|| person.id.clone());
+        if !is_person_id(person.service, &person.id) {
+            let service = person.service.name();
+            return Err(AppError::msg(format!("{name} is not a {service} user")));
+        }
+        if known
+            .iter()
+            .any(|other| other.service == person.service && other.id == person.id)
+        {
+            return Err(AppError::msg(format!("{name} is on the list twice")));
+        }
+        known.push(Person {
+            name,
+            max_access: lower(person.max_access, others_max),
+            can_ask_for: tidy_can_ask_for(&person.can_ask_for),
+            ..person
+        });
+    }
+    Ok(known)
+}
+
 // The list as it is stored: real logins and repositories, each once, and no one above the bot's others' access.
 pub fn checked(draft: AccessDraft, others_max: Access) -> AppResult<AccessDraft> {
-    if draft.askers.len() > ASKERS_MAX {
+    if draft.askers.len() + draft.people.len() > ASKERS_MAX {
         return Err(AppError::msg(format!(
             "Who can ask can have at most {ASKERS_MAX} people"
         )));
@@ -117,14 +182,7 @@ pub fn checked(draft: AccessDraft, others_max: Access) -> AppResult<AccessDraft>
             login,
             channels,
             max_access: lower(asker.max_access, others_max),
-            can_ask_for: asker
-                .can_ask_for
-                .split_whitespace()
-                .collect::<Vec<_>>()
-                .join(" ")
-                .chars()
-                .take(CAN_ASK_FOR_MAX_CHARS)
-                .collect(),
+            can_ask_for: tidy_can_ask_for(&asker.can_ask_for),
         });
     }
     if draft.github.repos.len() > REPOS_MAX {
@@ -141,6 +199,7 @@ pub fn checked(draft: AccessDraft, others_max: Access) -> AppResult<AccessDraft>
     }
     Ok(AccessDraft {
         askers,
+        people: checked_people(draft.people, others_max)?,
         github: GithubChannel {
             enabled: draft.github.enabled,
             repos,
@@ -193,9 +252,78 @@ pub fn admit(
         })
 }
 
+// The gate of Linear and Slack. Only the id counts: a name or an address can be changed to somebody else's.
+pub fn admit_person(
+    people: &[Person],
+    access_others_max: Access,
+    service: Service,
+    id: &str,
+) -> Option<Admission> {
+    people
+        .iter()
+        .find(|person| person.service == service && person.id == id && is_person_id(service, id))
+        .map(|person| Admission::Asker {
+            access: lower(person.max_access, access_others_max),
+            can_ask_for: person.can_ask_for.clone(),
+        })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn eve(service: Service, id: &str) -> Person {
+        Person {
+            service,
+            id: id.into(),
+            name: "Ana".into(),
+            max_access: Access::Full,
+            can_ask_for: String::new(),
+        }
+    }
+
+    #[test]
+    fn a_person_is_known_by_the_id_of_their_service_alone() {
+        let people = [eve(Service::Slack, "U123")];
+        let gate = |service, id: &str| admit_person(&people, Access::AutoEdits, service, id);
+        assert_eq!(
+            gate(Service::Slack, "U123").map(|admission| admission.access()),
+            Some(Access::AutoEdits)
+        );
+        for id in ["Ana", "u123", "U1234", "U12", "", "ana@example.com"] {
+            assert_eq!(gate(Service::Slack, id), None, "{id}");
+        }
+        assert_eq!(gate(Service::Linear, "U123"), None);
+        assert_eq!(
+            admit_person(&[eve(Service::Slack, "")], Access::Full, Service::Slack, ""),
+            None
+        );
+    }
+
+    #[test]
+    fn only_real_ids_get_on_the_list_and_nobody_above_the_others() {
+        let draft = |people| AccessDraft {
+            askers: vec![],
+            people,
+            github: GithubChannel::default(),
+            open_reads: false,
+        };
+        let id = "6f9619ff-8b86-4d01-b42d-00cf4fc964ff";
+        let people = vec![eve(Service::Slack, "U123"), eve(Service::Linear, id)];
+        let tidy = checked(draft(people), Access::Supervised).unwrap();
+        assert!(
+            tidy.people
+                .iter()
+                .all(|person| person.max_access == Access::Supervised)
+        );
+        for bad in [
+            vec![eve(Service::Slack, "Ana")],
+            vec![eve(Service::Linear, "U123")],
+            vec![eve(Service::Slack, "U123"), eve(Service::Slack, "U123")],
+        ] {
+            assert!(checked(draft(bad), Access::Full).is_err());
+        }
+    }
 
     fn ana(max_access: Access) -> Asker {
         Asker {
@@ -291,6 +419,7 @@ mod tests {
     fn drafts_are_tidied_and_capped() {
         let draft = AccessDraft {
             open_reads: false,
+            people: vec![],
             askers: vec![
                 Asker {
                     login: " @ana-k ".into(),
@@ -328,6 +457,7 @@ mod tests {
     fn bad_drafts_are_refused() {
         let twice = AccessDraft {
             open_reads: false,
+            people: vec![],
             askers: vec![ana(Access::Supervised), ana(Access::Supervised)],
             github: GithubChannel::default(),
         };
@@ -342,6 +472,7 @@ mod tests {
         ] {
             let draft = AccessDraft {
                 open_reads: false,
+                people: vec![],
                 askers: vec![Asker {
                     login: login.into(),
                     ..ana(Access::Supervised)
@@ -353,6 +484,7 @@ mod tests {
         for repo in ["cors", "rs/cors/extra", "../x", "https://gitlab.com/a/b"] {
             let draft = AccessDraft {
                 open_reads: false,
+                people: vec![],
                 askers: vec![],
                 github: GithubChannel {
                     enabled: true,

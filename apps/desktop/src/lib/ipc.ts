@@ -183,6 +183,8 @@ export type WorktreeOptions = {
   keepMainUpToDate: boolean
   // The remote's version is used only while it has every commit of the local branch.
   keepsLocal?: boolean
+  // Notes how the project is before the agent starts, for the end of a bot's run.
+  forBot?: boolean
 }
 
 export type PrOptions = {
@@ -593,7 +595,7 @@ export type IssueDetail = {
   comments: Array<IssueComment>
 }
 
-export type ConnectionService = 'linear'
+export type ConnectionService = 'linear' | 'slack'
 // Rust never sends a key back. Times are Unix ms.
 export type ConnectionStatus = {
   service: ConnectionService
@@ -1299,6 +1301,7 @@ export type BotSettings = {
   face: Face
   lookAround: LookAround
   notify: BotNotify
+  commitsWork: boolean
 }
 export type GithubEvent =
   | 'ciFailed'
@@ -1316,6 +1319,11 @@ export type GithubEvent =
 export type TriggerWhen =
   | { type: 'schedule'; repeat: Repeat }
   | { type: 'github'; event: GithubEvent; repos: Array<string>; filters: Array<EventFilter> }
+  | { type: 'linear'; event: LinearEvent; teams: Array<Spot>; label: string | null }
+  | { type: 'slack'; channels: Array<Spot> }
+export type LinearEvent = 'labelAdded' | 'mentioned'
+// A Linear team or a Slack channel. The id decides, the name is only shown.
+export type Spot = { id: string; name: string }
 // `chat` posts into the bot's chat; the others start a worker in one of the bot's projects.
 export type WorkIn =
   | { type: 'chat' }
@@ -1336,10 +1344,14 @@ export type Trigger = {
   overlap: TriggerOverlap
   retries: number
   proposal: TriggerProposal | null
+  // Where Mood Code opens a draft pull request after a run, as it was when the owner turned that on.
+  pullRequestsIn: string | null
   anchorAt: number
   createdAt: number
 }
-export type TriggerDraft = Omit<Trigger, 'id' | 'proposal' | 'anchorAt' | 'createdAt'>
+export type TriggerDraft = Omit<Trigger, 'id' | 'proposal' | 'pullRequestsIn' | 'anchorAt' | 'createdAt'> & {
+  opensPullRequests: boolean
+}
 // What bot_trigger_create or bot_trigger_update asked for; null for what it left out.
 export type TriggerFields = {
   triggerId: string | null
@@ -1358,7 +1370,14 @@ type BotChannel = 'github'
 export type Asker = { login: string; channels: Array<BotChannel>; maxAccess: Access; canAskFor: string }
 // `atOnce` is how many requests without a trigger run at the same time; the others wait.
 type GithubChannel = { enabled: boolean; repos: Array<string>; atOnce: number }
-export type AccessDraft = { askers: Array<Asker>; github: GithubChannel; openReads: boolean }
+// Known by `id` alone. `name` is what the service called them when they were added.
+export type Person = { service: ConnectionService; id: string; name: string; maxAccess: Access; canAskFor: string }
+export type AccessDraft = {
+  askers: Array<Asker>
+  people: Array<Person>
+  github: GithubChannel
+  openReads: boolean
+}
 type ChannelState = 'off' | 'paused' | 'listening' | 'signedOut' | 'rateLimited' | 'error'
 // `login` is the gh account replies post as; times are Unix ms.
 export type ChannelStatus = {
@@ -1368,8 +1387,18 @@ export type ChannelStatus = {
   resumesAt: number | null
   message: string | null
 }
-type ActivityKind = 'dropped' | 'received' | 'triggerFired' | 'answered' | 'notAnswered' | 'replyFailed'
-// `reference` is `owner/name#number`; `detail` is the trigger's name, the reply's URL or the error.
+// `nobodyNamed`: the service did not say who did it. `alreadyWorking`: a run for the same issue was still going.
+type ActivityKind =
+  | 'dropped'
+  | 'received'
+  | 'triggerFired'
+  | 'answered'
+  | 'notAnswered'
+  | 'replyFailed'
+  | 'nobodyNamed'
+  | 'alreadyWorking'
+  | 'edited'
+// `reference` is `owner/name#number`, an issue key or a channel; `detail` is the trigger's name, the reply's URL or the error.
 export type BotActivity = {
   at: number
   kind: ActivityKind
@@ -1380,7 +1409,8 @@ export type BotActivity = {
 }
 // A GitHub request that passed Who can ask (or an event for a trigger). `prompt` is what
 // the agent gets, with the outside text wrapped as untrusted; `text` is the person's own words for the chat.
-export type ChannelRequest = {
+export type GithubRequest = {
+  source?: undefined
   id: string
   botId: string
   triggerId: string | null
@@ -1400,6 +1430,44 @@ export type ChannelRequest = {
   // Set on a test run's event: the newest real one, or made-up values.
   test: 'real' | 'sample' | null
 }
+// The same from Linear or Slack. `about` names the issue or message thread, which has one chat of the bot.
+export type ServiceRequest = Pick<
+  GithubRequest,
+  'id' | 'botId' | 'requester' | 'access' | 'url' | 'text' | 'title' | 'prompt' | 'reply' | 'receivedAt' | 'state'
+> & {
+  source: ConnectionService
+  triggerId: string
+  event: LinearEvent
+  personId: string
+  asker: 'owner' | 'asker'
+  about: string
+  reference: string
+}
+export type ChannelRequest = GithubRequest | ServiceRequest
+// `branch` and `start` are the ones Mood Code made for the run.
+// `worktree` is the top of the checkout, also for a project in a folder of its repository.
+export type WorkPlace = { worktree: string; endedAt: number | null }
+export type WorkAbout = { title: string; reference: string | null; url: string | null; requester: string | null }
+// What became of an answer in Linear or Slack. `later` is tried again for a day; `unsure` is not, or it could be there
+// twice.
+export type SentAnswer =
+  | { kind: 'nothing' | 'posted' | 'withheld' }
+  | { kind: 'later' | 'unsure' | 'failed'; reason: string }
+
+// `isBehind` while more was said than one look reads. `leftChannels` are ids of Slack channels the app is not in.
+export type ServiceStatus = ChannelStatus & { isBehind: boolean; leftChannels: Array<string> }
+
+export type WorkHold =
+  | { kind: 'noRecord' | 'startNotPublished' | 'otherCommits' | 'secretInWords' }
+  | { kind: 'ownersBranch'; branch: string }
+  | { kind: 'runsOnGithub' | 'secret' | 'filter'; file: string }
+// `kept`: the refs that still have the commits that were taken back. `problem` can name folders.
+export type WorkEnd = {
+  pullRequest: string | null
+  kept: Array<string>
+  hold: WorkHold | null
+  problem: string | null
+}
 // `folder` holds SOUL.md, MEMORY.md and memory/ in the Memory vault; `purpose` is SOUL.md's first line of prose.
 // `face` null: a bot from before faces, which gets one from its name (`faceOf`).
 export type Bot = Omit<BotSettings, 'homeFolder' | 'face'> & {
@@ -1414,6 +1482,7 @@ export type Bot = Omit<BotSettings, 'homeFolder' | 'face'> & {
   starterTriggers: Array<StarterTrigger>
   triggers: Array<Trigger>
   askers: Array<Asker>
+  people: Array<Person>
   github: GithubChannel
   // The owner lets other people ask although its agent can read any file on this Mac.
   openReads: boolean
@@ -2723,6 +2792,10 @@ export const ipc = {
   codeSuggestionKeysChanged: () => emit('code-suggestion-keys-changed'),
   onCodeSuggestionKeysChanged: (handler: () => void) => listen('code-suggestion-keys-changed', () => handler()),
   linearTeams: () => invoke<Array<LinearTeam>>('linear_teams'),
+  linearPeople: () => invoke<Array<{ id: string; name: string; isMe: boolean }>>('linear_people'),
+  // Only the channels the app was added to.
+  slackChannels: () => invoke<Array<Spot>>('slack_channels'),
+  slackPeople: () => invoke<Array<{ id: string; name: string }>>('slack_people'),
   linearIssues: (query: LinearQuery) => invoke<LinearPage>('linear_issues', { query }),
   // In the order of `ids`; one that is gone or out of reach is left out.
   linearIssuesRead: (ids: Array<string>) => invoke<Array<LinearIssue>>('linear_issues_read', { ids }),
@@ -3309,7 +3382,7 @@ export const ipc = {
   botsTriggerArgs: (args: unknown) => invoke<TriggerFields>('bots_trigger_args', { args }),
   // Its event as it would arrive now: the newest one on GitHub that fits, or made-up values.
   botsTriggerTest: (botId: string, triggerId: string) =>
-    invoke<ChannelRequest>('bots_trigger_test', { botId, triggerId }),
+    invoke<GithubRequest>('bots_trigger_test', { botId, triggerId }),
   botsStarterDrop: (botId: string, starter: StarterTrigger) => invoke<Bot>('bots_starter_drop', { botId, starter }),
   // One value that changes with the bot's projects and repositories; null when it has neither.
   botsLookState: (botId: string) => invoke<string | null>('bots_look_state', { botId }),
@@ -3327,7 +3400,7 @@ export const ipc = {
   // Newest first.
   botsActivity: (botId: string) => invoke<Array<BotActivity>>('bots_activity', { botId }),
   // They stay queued until `botsRequestsDone`, so a quit in between loses none.
-  botsRequestsTake: () => invoke<Array<ChannelRequest>>('bots_requests_take'),
+  botsRequestsTake: () => invoke<Array<GithubRequest>>('bots_requests_take'),
   botsRequestsDone: (ids: Array<string>) => invoke<void>('bots_requests_done', { ids }),
   onBotRequests: (handler: () => void) => listen<null>('bot-requests', () => handler()),
   // `text` null when the turn did not finish; posts only once per request. Resolves to the comment's URL.
@@ -3335,6 +3408,19 @@ export const ipc = {
   botsGithubQueued: (requestId: string) => invoke<void>('bots_github_queued', { requestId }),
   botsGithubReply: (requestId: string, text: string | null) =>
     invoke<string | null>('bots_github_reply', { requestId, text }),
+  // By service, and missing before its first look.
+  botsServiceStatus: () => invoke<Partial<Record<ConnectionService, ServiceStatus>>>('bots_service_status'),
+  // They stay queued until `botsServiceRequestsDone`.
+  botsServiceRequests: () => invoke<Array<ServiceRequest>>('bots_service_requests'),
+  botsServiceRequestsDone: (ids: Array<string>) => invoke<void>('bots_service_requests_done', { ids }),
+  // The runs that still go. Every other request Rust handed over was lost, and is answered as failed.
+  botsServiceRequestsKnown: (ids: Array<string>) => invoke<void>('bots_service_requests_known', { ids }),
+  // `text` null when the run did not finish. Posts once per request.
+  botsServiceReply: (requestId: string, text: string | null) =>
+    invoke<SentAnswer>('bots_service_reply', { requestId, text }),
+  // Commits what a finished run left, or takes its commits back, and opens the draft pull request.
+  botsWorkEnd: (botId: string, triggerId: string, place: WorkPlace, about: WorkAbout) =>
+    invoke<WorkEnd>('bots_work_end', { botId, triggerId, place, about }),
   remoteStatus: () => invoke<RemoteStatus>('remote_status'),
   // Saves remote.json and starts, restarts or stops the server to match.
   remoteConfigure: (patch: RemoteConfigPatch) => invoke<RemoteStatus>('remote_configure', { patch }),

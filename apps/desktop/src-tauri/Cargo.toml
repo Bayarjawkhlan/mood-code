@@ -45,7 +45,7 @@ zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2
 fontdb = { version = "0.24.0", default-features = false, features = ["fs", "memmap"] }
 tauri-plugin-updater = "2.14.1"
 mood-protocol = { version = "0.1.0", path = "../../../packages/protocol", features = ["crypto"] }
-tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect", "handshake"] }
+tokio-tungstenite = { version = "0.30.0", default-features = false, features = ["connect", "handshake", "rustls-tls-native-roots"] }
 futures-util = { version = "0.3.34", default-features = false, features = ["sink", "std"] }
 if-addrs = "0.16.0"
 qrcode = { version = "0.15.0", default-features = false, features = ["std", "svg"] }
@@ -68,6 +68,8 @@ fancy-regex = "0.20.2"
 cpal = "0.18.2"
 rubato = "5.1.1"
 tauri-plugin-single-instance = "2"
+rustls = { version = "0.23", default-features = false, features = ["std", "tls12", "aws_lc_rs"] }
+rustls-platform-verifier = "0.6"
 
 [profile.dev]
 debug = "line-tables-only"

@@ -1,6 +1,6 @@
 import type { ChatItem, PromptRequest, Thread, TurnStatus, UserItem } from '@/features/workspace/types'
-import type { Bot, BotNotify, ChannelRequest, Repeat, ScheduleEntry, Trigger } from '@/lib/ipc'
-import { aboutOf } from './chats'
+import type { Bot, BotNotify, ChannelRequest, Repeat, ScheduleEntry, Trigger, WorkEnd } from '@/lib/ipc'
+import { referenceOf } from './chats'
 import type { BotProjectPick, ChatFilter, TriggerRun } from './types'
 
 export const defaultHomeFolder = (handle: string) => `~/.mood-code/bots/${handle}`
@@ -96,6 +96,9 @@ export const triggerPrompt = (name: string, occasion: TriggerOccasion, prompt: s
   return `[Trigger "${name}" · ${when}]\n\n${prompt}`
 }
 
+// Something that happened, as opposed to a time that was due or a run started by hand.
+export const isEventRun = ({ kind }: Pick<TriggerRun, 'kind'>) => kind !== 'schedule' && kind !== 'test'
+
 // Whether later runs of its trigger wait for this one or are skipped.
 export const isBlocking = (run: Pick<TriggerRun, 'status' | 'retryAt' | 'isStuck'>, overlap: Trigger['overlap']) =>
   run.status === 'running' ? !(run.isStuck && overlap === 'wait') : run.status === 'queued' && run.retryAt !== null
@@ -137,21 +140,22 @@ export const chatFilterOf = (prompt: Pick<UserItem, 'text' | 'request'> | null):
 }
 
 export const promptRequestOf = (request: ChannelRequest, trigger: Pick<Trigger, 'name'> | null): PromptRequest => ({
-  source: trigger ? 'trigger' : 'github',
+  source: request.source ?? (trigger ? 'trigger' : 'github'),
   requestId: request.id,
   requester: request.requester,
   asker: request.asker,
   access: request.access,
-  reference: aboutOf(request),
+  reference: referenceOf(request),
   url: request.url,
   text: request.text,
   trigger: trigger?.name ?? null,
-  reply: request.reply
+  reply: request.reply,
+  ...(request.source !== undefined && { personId: request.personId, noPush: true })
 })
 
 // What a run's prompt carries. A time that was due works with the trigger's own access, not with the bot's.
 export const runRequestOf = (
-  trigger: Pick<Trigger, 'name' | 'access'>,
+  trigger: Pick<Trigger, 'name' | 'access' | 'pullRequestsIn'>,
   run: Pick<TriggerRun, 'id' | 'request'>
 ): PromptRequest => ({
   ...(run.request
@@ -168,8 +172,39 @@ export const runRequestOf = (
         trigger: trigger.name,
         reply: false
       }),
+  ...(trigger.pullRequestsIn !== null && { noPush: true }),
   runId: run.id
 })
+
+// For the agent. Its Git refuses a push in these runs, so it has to know who pushes.
+export const pushNote = (trigger: Pick<Trigger, 'workIn' | 'pullRequestsIn'>, run: Pick<TriggerRun, 'request'>) => {
+  if (trigger.workIn.type === 'chat') return ''
+  if (trigger.pullRequestsIn !== null)
+    return '\n\nDo not push and do not open a pull request. Mood Code pushes your branch and opens a draft pull request once you have finished.'
+  return run.request?.source === undefined ? '' : '\n\nDo not push and do not open a pull request. Only the owner does.'
+}
+
+// Posted where the request came from, so in English and without what went wrong: that can name folders.
+export const replyWithWork = (reply: string | null, end: WorkEnd, wantsPullRequest: boolean) => {
+  if (end.pullRequest !== null) return [reply, `Draft pull request: ${end.pullRequest}`].filter(Boolean).join('\n\n')
+  if (!wantsPullRequest || (end.problem === null && end.hold === null)) return reply
+  return [reply, 'I could not open the draft pull request. My owner sees the reason in Mood Code.']
+    .filter(Boolean)
+    .join('\n\n')
+}
+
+// The channels of these triggers that Slack's app is not in any more, for a sentence.
+export const leftChannels = (
+  triggers: ReadonlyArray<Pick<Trigger, 'when' | 'enabled'>>,
+  left: ReadonlyArray<string> = []
+) => {
+  const names = triggers.flatMap(({ when, enabled }) =>
+    when.type === 'slack' && enabled
+      ? when.channels.filter(({ id }) => left.includes(id)).map(({ name }) => `#${name.replace(/^#/, '')}`)
+      : []
+  )
+  return [...new Set(names)].join(', ')
+}
 
 // The bot's answer to one prompt: its last reply before the next prompt.
 export const turnReply = (items: ReadonlyArray<ChatItem>, promptId: string) => {

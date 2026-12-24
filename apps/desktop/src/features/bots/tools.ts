@@ -53,6 +53,13 @@ const workInText = (bot: Bot, trigger: Trigger) => {
 
 const whenText = ({ when }: Trigger) => {
   if (when.type === 'schedule') return repeatText(when.repeat)
+  if (when.type === 'slack')
+    return `when somebody mentions Mood Code in Slack in ${when.channels.map(({ name }) => `#${name}`).join(', ')}`
+  if (when.type === 'linear') {
+    const teams = when.teams.map(({ name }) => name).join(', ')
+    const event = when.event === 'mentioned' ? 'a comment mentions you' : `somebody adds the label ${when.label}`
+    return `when in Linear ${event} in ${teams}`
+  }
   const filters = when.filters.map(({ field, op, value }) => `${field} ${op} ${value}`).join(' and ')
   return `on GitHub ${when.event} in ${when.repos.join(', ')}${filters === '' ? '' : ` when ${filters}`}`
 }
@@ -64,10 +71,12 @@ const workInOf = (bot: Bot, fields: TriggerFields): WorkIn => {
 }
 
 // `parallel` needs a worktree for each run, so the draft without one waits; Rust applies the same rule.
-const draftOf = (bot: Bot, fields: TriggerFields, before: TriggerDraft | null): TriggerDraft => {
+const draftOf = (bot: Bot, fields: TriggerFields, before: Trigger | null): TriggerDraft => {
   const when = fields.when ?? before?.when ?? refuse('Pass "every" for a schedule or "event" for GitHub.')
   const hasNewPlace = fields.workIn !== null || fields.project !== null
   const place = fields.workIn ?? before?.workIn.type ?? 'chat'
+  // The owner turned it on for this event and this project. No tool can turn it on.
+  const opensPullRequests = before != null && before.pullRequestsIn !== null && fields.when === null && !hasNewPlace
   return {
     name: fields.name ?? before?.name ?? refuse('The trigger needs a name.'),
     prompt: fields.prompt ?? before?.prompt ?? refuse('The trigger needs a prompt.'),
@@ -75,8 +84,9 @@ const draftOf = (bot: Bot, fields: TriggerFields, before: TriggerDraft | null): 
     workIn: before && !hasNewPlace ? before.workIn : workInOf(bot, { ...fields, workIn: place }),
     access: before?.access ?? bot.accessOwner,
     enabled: fields.enabled ?? before?.enabled ?? true,
-    overlap: fields.overlap ?? before?.overlap ?? (when.type === 'github' ? 'wait' : 'skip'),
-    retries: fields.retries ?? before?.retries ?? 0
+    overlap: fields.overlap ?? before?.overlap ?? (when.type === 'schedule' ? 'skip' : 'wait'),
+    retries: fields.retries ?? before?.retries ?? 0,
+    opensPullRequests
   }
 }
 

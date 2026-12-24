@@ -1,4 +1,5 @@
 pub mod api;
+pub mod events;
 
 use std::sync::LazyLock;
 

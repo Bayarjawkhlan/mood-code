@@ -271,6 +271,20 @@ export const triggerWhenLabel = (trigger: Trigger, handle: string) => {
       const repos = trigger.when.repos.join(', ')
       return t`GitHub · ${event} · ${repos}`
     }
+    case 'linear': {
+      const { event, teams } = trigger.when
+      const label = trigger.when.label ?? ''
+      const names = teams.map(({ name }) => name).join(', ')
+      if (event === 'mentioned') {
+        const mention = mentionText(handle)
+        return t`Linear · ${mention} mentioned · ${names}`
+      }
+      return t`Linear · Label ${label} added · ${names}`
+    }
+    case 'slack': {
+      const names = trigger.when.channels.map(({ name }) => `#${name}`).join(', ')
+      return t`Slack · Mentioned · ${names}`
+    }
   }
 }
 
@@ -366,9 +380,19 @@ const loadGithub = () =>
     .then((github) => useBots.getState().setGithub(github))
     .catch((error: unknown) => console.error('Could not read the GitHub channel', error))
 
+const loadServices = () =>
+  ipc
+    .botsServiceStatus()
+    .then((services) => useBots.getState().setServices(services))
+    .catch((error: unknown) => console.error('Could not read the state of Linear and Slack', error))
+
 export const watchChannels = () => {
   void loadGithub()
-  const stop = ipc.onBotsGithubChanged(() => void loadGithub())
+  void loadServices()
+  const stop = ipc.onBotsGithubChanged(() => {
+    void loadGithub()
+    void loadServices()
+  })
   return () => void stop.then((unlisten) => unlisten())
 }
 

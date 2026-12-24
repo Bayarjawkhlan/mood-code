@@ -146,7 +146,8 @@ when it changes code. It keeps its source (Chat, GitHub, Slack, Linear or a trig
 workers; another thread's helpers are sub-threads. Avoid: job, task.
 
 **Trigger**: what starts an **automation**, or gives a bot work, without anyone asking: a schedule or a GitHub event (CI
-failing, a pull request opened, a label, and for bots a mention). An automation can also start once, from a **web call** or after
+failing, a pull request opened, a label, and for bots a mention), and for bots a label or mention in Linear or a mention
+in Slack. An automation can also start once, from a **web call** or after
 another automation. A bot's trigger posts into its chat or starts a worker. A **starter trigger** came with a bot and
 is off until the owner turns it on. Avoid: cron job, hook.
 
@@ -154,10 +155,11 @@ is off until the owner turns it on. Avoid: cron job, hook.
 suggests an address on the internet.
 
 **Channel**: where a bot can be reached: its Chat, GitHub (mentions of its handle on the repositories it listens on),
-and later Slack and Linear. Avoid: integration, connector.
+Slack and Linear (through its triggers). A place in Slack is a **Slack channel**. Avoid: integration, connector.
 
 **Who can ask**: a bot's list of people whose requests it accepts, each with the most access they get and what they
-may ask for. The owner in Mood Code is always on it, their GitHub account at Supervised; anyone else is ignored, checked by Mood Code before the agent sees a request.
+may ask for. The owner in Mood Code is always on it, their GitHub and Linear accounts at Supervised. People from Linear
+and Slack are known by their id there, not by their name; anyone else is ignored, checked by Mood Code before the agent sees a request.
 Avoid: allowlist (in copy), whitelist.
 
 **Requester**: the person a bot's request came from, kept on the turn, on every worker it starts and on the board items
@@ -396,7 +398,7 @@ thread of a project on this Mac can run its turns there, on a mirror of the proj
 (the thread **runs on** that environment). A remote environment's own projects, with their threads, terminals and
 files, can show here too. Not a **Paired device**: a phone drives environments, it never is one.
 
-**Connection**: a signed-in outside service (GitHub, Linear) that Mood Code itself can read, listed in Settings →
+**Connection**: a signed-in outside service (GitHub, Linear, Slack) that Mood Code itself can read, listed in Settings →
 **Services**. Its key belongs to Mood Code and reaches no agent. Not an agent's MCP server, and not a **Paired device**
 or an **Environment**, although they share the settings group Connections. Avoid: connector, integration.
 

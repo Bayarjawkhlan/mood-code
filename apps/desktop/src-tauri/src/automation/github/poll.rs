@@ -9,6 +9,7 @@ use tokio::sync::Notify;
 use super::api::{self, GhResponse, Verdict};
 use super::cursor::RepoCursor;
 use super::events::{Endpoint, Happening, happenings, newest_update};
+use super::own;
 use crate::error::{AppError, AppResult};
 
 const POLL_MS: i64 = 60_000;
@@ -284,6 +285,24 @@ enum Step {
     Stop,
 }
 
+fn fresh(
+    cursor: &RepoCursor,
+    found: Vec<Happening>,
+    now: i64,
+    is_from_a_bot: impl Fn(&Happening) -> AppResult<bool>,
+) -> AppResult<Vec<Happening>> {
+    let mut fresh: Vec<Happening> = Vec::new();
+    for happening in found {
+        if cursor.is_new(&happening.key, happening.at, now)
+            && !fresh.iter().any(|known| known.key == happening.key)
+            && !is_from_a_bot(&happening)?
+        {
+            fresh.push(happening);
+        }
+    }
+    Ok(fresh)
+}
+
 struct Reader<'a> {
     app: &'a AppHandle,
     poller: &'a GithubPoller,
@@ -310,14 +329,8 @@ impl Reader<'_> {
                 continue;
             }
             let json = response.json()?;
-            let mut fresh: Vec<Happening> = Vec::new();
-            for happening in happenings(*endpoint, self.repo, &self.watch.handle, &json) {
-                if cursor.is_new(&happening.key, happening.at, now)
-                    && !fresh.iter().any(|known| known.key == happening.key)
-                {
-                    fresh.push(happening);
-                }
-            }
+            let found = happenings(*endpoint, self.repo, &self.watch.handle, &json);
+            let mut fresh = fresh(&cursor, found, now, |found| own::caused(self.app, found))?;
             for happening in &mut fresh {
                 if let Some(number) = happening.number
                     && self.source.needs_pull(self.app, happening)
@@ -379,5 +392,28 @@ impl Reader<'_> {
             }
             Verdict::Go => Ok(Ok(response)),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::automation::github::events::GithubEvent;
+
+    #[test]
+    fn what_a_bot_caused_never_reaches_a_trigger() {
+        let mut found = Vec::new();
+        for (key, number) in [("po:1", 7), ("po:2", 8), ("po:2", 8)] {
+            let mut happening =
+                Happening::sample(GithubEvent::PullRequestOpened, "rs/cors", now_ms());
+            happening.key = key.into();
+            happening.number = Some(number);
+            found.push(happening);
+        }
+        let left = fresh(&RepoCursor::default(), found, now_ms(), |happening| {
+            Ok(happening.number == Some(7))
+        });
+        let keys: Vec<String> = left.unwrap().into_iter().map(|left| left.key).collect();
+        assert_eq!(keys, ["po:2"]);
     }
 }

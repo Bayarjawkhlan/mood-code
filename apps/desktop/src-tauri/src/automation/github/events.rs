@@ -428,6 +428,9 @@ fn pull_of(
     at: &str,
     event: GithubEvent,
 ) -> Option<Happening> {
+    if item["body"].as_str().is_some_and(is_ours) {
+        return None;
+    }
     let mut happening = Happening::new(
         key,
         millis(item[at].as_str()?)?,
@@ -441,7 +444,7 @@ fn pull_of(
     happening.creator = happening.author.clone();
     happening.labels = labels(item, "/labels");
     happening.title = str_at(item, "/title");
-    happening.text = str_at(item, "/body").filter(|text| !text.is_empty() && !is_ours(text));
+    happening.text = str_at(item, "/body").filter(|text| !text.is_empty());
     happening.read_pull(item);
     Some(happening)
 }
@@ -497,6 +500,13 @@ fn issue_event(item: &Value, repo: &str) -> Option<Happening> {
         "ready_for_review" => GithubEvent::PullRequestReady,
         _ => return None,
     };
+    if item
+        .pointer("/issue/body")
+        .and_then(Value::as_str)
+        .is_some_and(is_ours)
+    {
+        return None;
+    }
     let mut happening = Happening::new(
         format!("e:{}", item["id"].as_u64()?),
         millis(item["created_at"].as_str()?)?,
@@ -714,6 +724,27 @@ pub mod tests {
         let passed = happenings(Endpoint::PassedRuns, "rs/cors", "", &runs);
         assert_eq!(passed[0].event, GithubEvent::CiPassed);
         assert_ne!(passed[0].key, "r:48717034825:1");
+    }
+
+    #[test]
+    fn a_pull_request_of_a_bot_is_no_event() {
+        let mark = format!("Made by Moss.\n\n{MARKER}:moss -->");
+        let count = |endpoint, json: &Value| happenings(endpoint, "rs/cors", "moss", json).len();
+        for endpoint in [Endpoint::Pulls, Endpoint::ClosedPulls] {
+            let mut pulls = fixture("pulls.json");
+            let list = pulls.as_array_mut().unwrap();
+            list.truncate(1);
+            list[0]["merged_at"] = "2026-09-01T00:00:00Z".into();
+            assert_eq!(count(endpoint, &pulls), 1);
+            pulls[0]["body"] = mark.clone().into();
+            assert_eq!(count(endpoint, &pulls), 0);
+        }
+        let mut events = fixture("issue-events.json");
+        assert!(count(Endpoint::Events, &events) > 0);
+        for event in events.as_array_mut().unwrap() {
+            event["issue"]["body"] = mark.clone().into();
+        }
+        assert_eq!(count(Endpoint::Events, &events), 0);
     }
 
     #[test]

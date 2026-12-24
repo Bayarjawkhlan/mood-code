@@ -1,18 +1,13 @@
-use std::time::Duration;
-
 use mood_protocol::handshake::Zeroizing;
 use reqwest::header::{AUTHORIZATION, CONTENT_TYPE, HeaderMap, HeaderValue};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::appearance::themes::cause;
+use crate::connections::http::{self, number, without_key};
 use crate::connections::{Failure, now_ms};
 
 pub const ENDPOINT: &str = "https://api.linear.app/graphql";
-const TIMEOUT: Duration = Duration::from_secs(30);
-const BODY_MAX_BYTES: usize = 16 * 1024 * 1024;
-const MESSAGE_MAX_CHARS: usize = 300;
 const WAIT_USUAL_MS: i64 = 60_000;
 // Linear counts by the hour, so a longer wait is a wrong clock or a wrong answer.
 const WAIT_MAX_MS: i64 = 60 * 60 * 1000;
@@ -71,17 +66,8 @@ impl GraphError {
 
 impl Linear {
     pub fn new(endpoint: String, key: Zeroizing<String>) -> Result<Self, Failure> {
-        // A redirect would carry the key to another address, so none is followed.
-        let client = reqwest::Client::builder()
-            .connect_timeout(Duration::from_secs(10))
-            .timeout(TIMEOUT)
-            .redirect(reqwest::redirect::Policy::none())
-            .https_only(!cfg!(test))
-            .user_agent("Mood Code")
-            .build()
-            .map_err(|error| Failure::Other(format!("Could not reach Linear: {error}")))?;
         Ok(Self {
-            client,
+            client: http::client("Linear")?,
             endpoint,
             key,
         })
@@ -94,55 +80,22 @@ impl Linear {
     ) -> Result<T, Failure> {
         self.send(query, variables)
             .await
-            .map_err(|failure| match failure {
-                Failure::Other(text) => Failure::Other(without_key(&text, &self.key)),
-                known => known,
-            })
+            .map_err(|failure| without_key(failure, &self.key))
     }
 
     async fn send<T: DeserializeOwned>(&self, query: &str, variables: Value) -> Result<T, Failure> {
-        let unreachable = |error: reqwest::Error| {
-            Failure::Other(format!("Could not reach Linear: {}", cause(&error)))
-        };
         let mut key = HeaderValue::from_str(&self.key).map_err(|_| Failure::Refused)?;
         key.set_sensitive(true);
         let body = serde_json::json!({ "query": query, "variables": variables }).to_string();
-        let mut response = self
+        let request = self
             .client
             .post(&self.endpoint)
             .header(AUTHORIZATION, key)
             .header(CONTENT_TYPE, "application/json")
-            .body(body)
-            .send()
-            .await
-            .map_err(unreachable)?;
-        let mut bytes = Vec::new();
-        while let Some(chunk) = response.chunk().await.map_err(unreachable)? {
-            if bytes.len() + chunk.len() > BODY_MAX_BYTES {
-                return Err(Failure::Other(
-                    "Linear sent more than Mood Code reads at once.".into(),
-                ));
-            }
-            bytes.extend_from_slice(&chunk);
-        }
-        read(
-            response.status().as_u16(),
-            response.headers(),
-            &bytes,
-            now_ms(),
-        )
+            .body(body);
+        let answer = http::send("Linear", request).await?;
+        read(answer.status, &answer.headers, &answer.body, now_ms())
     }
-}
-
-fn without_key(text: &str, key: &str) -> String {
-    text.replace(key, "[key]")
-        .chars()
-        .take(MESSAGE_MAX_CHARS)
-        .collect()
-}
-
-fn number(headers: &HeaderMap, name: &str) -> Option<i64> {
-    headers.get(name)?.to_str().ok()?.trim().parse().ok()
 }
 
 // `Retry-After` counts seconds. The resets are times in Unix milliseconds, and only the spent one says when to go on.
@@ -181,7 +134,7 @@ fn read<T: DeserializeOwned>(
     }
     if status == 403 || has("forbidden") {
         return Err(Failure::Other(
-            "This Linear key may not read that. Give it the Read permission in Linear.".into(),
+            "This Linear key may not do that. Give it the Read permission in Linear, and Create comments for bot triggers.".into(),
         ));
     }
     if let Some(error) = errors.first() {

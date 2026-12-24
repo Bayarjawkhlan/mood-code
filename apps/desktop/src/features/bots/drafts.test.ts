@@ -111,13 +111,22 @@ describe('an unsaved edit of a trigger', () => {
     overlap: 'skip',
     retries: 0,
     proposal: null,
+    pullRequestsIn: null,
     anchorAt: 0,
     createdAt: 0
   }
 
   it('starts as the trigger is saved', () => {
-    const { id: _id, proposal: _proposal, anchorAt: _anchor, createdAt: _created, ...draft } = trigger
-    expect(draftOfForm(triggerForm(bot, trigger, null))).toEqual(draft)
+    const { id: _id, proposal: _proposal, pullRequestsIn: _in, anchorAt: _at, createdAt: _made, ...draft } = trigger
+    expect(draftOfForm(triggerForm(bot, trigger, null))).toEqual({ ...draft, opensPullRequests: false })
+    const inSlack = { type: 'slack' as const, channels: [{ id: 'C1ENG', name: 'eng' }] }
+    const opens = {
+      ...trigger,
+      when: inSlack,
+      workIn: { type: 'worktree' as const, projectId: 'p1' },
+      pullRequestsIn: 'rs/cors'
+    }
+    expect(draftOfForm(triggerForm(bot, opens, null))).toMatchObject({ when: inSlack, opensPullRequests: true })
     const form = triggerForm(bot, trigger, null)
     expect(isSameForm({ ...form, ...{ name: 'Triage' } }, form)).toBe(true)
     expect(isSameForm({ ...form, prompt: 'Stop.' }, form)).toBe(false)

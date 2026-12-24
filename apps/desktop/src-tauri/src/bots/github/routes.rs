@@ -7,7 +7,6 @@ use crate::automation::github::filters;
 
 fn trigger_matches(trigger: &Trigger, happening: &Happening, owner: Option<&str>) -> bool {
     match &trigger.when {
-        TriggerWhen::Schedule { .. } => false,
         TriggerWhen::Github {
             event,
             repos,
@@ -16,6 +15,7 @@ fn trigger_matches(trigger: &Trigger, happening: &Happening, owner: Option<&str>
             happening.at >= trigger.anchor_at
                 && filters::matches(*event, repos, filters, happening, owner)
         }
+        _ => false,
     }
 }
 
@@ -29,7 +29,7 @@ pub fn needs_pull(bot: &Bot, happening: &Happening) -> bool {
 fn live_github_triggers(bot: &Bot) -> impl Iterator<Item = &Trigger> {
     bot.triggers
         .iter()
-        .filter(|trigger| trigger.is_live() && !trigger.is_schedule())
+        .filter(|trigger| trigger.is_live() && trigger.is_github())
 }
 
 fn channel_listens(bot: &Bot, repo: &str) -> bool {
@@ -47,7 +47,7 @@ fn add_repos<'a>(repos: &mut Vec<String>, more: impl Iterator<Item = &'a String>
 fn trigger_repos(bot: &Bot) -> impl Iterator<Item = &String> {
     live_github_triggers(bot).flat_map(|trigger| match &trigger.when {
         TriggerWhen::Github { repos, .. } => repos.as_slice(),
-        TriggerWhen::Schedule { .. } => &[],
+        _ => &[],
     })
 }
 
@@ -213,6 +213,7 @@ mod tests {
             overlap: Overlap::Wait,
             retries: 0,
             proposal: None,
+            pull_requests_in: None,
             anchor_at: 0,
             created_at: 0,
         }
@@ -248,6 +249,9 @@ mod tests {
             notify: Default::default(),
             starter_triggers: vec![],
             open_reads: false,
+            people: vec![],
+            commits_work: true,
+            kept_triggers: vec![],
         }
     }
 

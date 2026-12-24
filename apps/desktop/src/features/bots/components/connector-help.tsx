@@ -4,6 +4,7 @@ import { useHub } from '@/features/agent-hub/store'
 import { providerLabel } from '@/features/models/utils'
 import { useSettingsPage } from '@/features/settings/store'
 import { openPage } from '@/features/shell/utils'
+import { isConnectedOnly } from '../connectors'
 import type { ConnectorFacts } from '../connectors'
 import { useBots } from '../store'
 import { CONNECTORS } from '../templates/constants'
@@ -38,6 +39,18 @@ export const ConnectorHelp = ({ connector, facts }: { connector: Connector; fact
     )
   }
   const label = CONNECTORS.find((item) => item.id === connector)?.label ?? connector
+  if (isConnectedOnly(connector, facts))
+    return (
+      <p className='text-[12.5px] text-fg2'>
+        <Trans>
+          Mood Code is connected to {label}, so people can start the bot there and it answers there. To read older
+          messages or issues by itself it needs an MCP server too.{' '}
+          <button type='button' className='path-link' onClick={handleHub}>
+            Add one in Agent Hub
+          </button>
+        </Trans>
+      </p>
+    )
   const agent = facts.agent === null ? '' : providerLabel(facts.agent)
   return (
     <p className='text-[12.5px] text-fg2'>

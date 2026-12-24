@@ -39,7 +39,9 @@ export const parseRequest = (raw: unknown): PromptRequest | null =>
         text: stringOr(raw.text, null),
         trigger: stringOr(raw.trigger, null),
         reply: raw.reply === true,
-        ...(typeof raw.runId === 'string' && { runId: raw.runId })
+        ...(typeof raw.runId === 'string' && { runId: raw.runId }),
+        ...(typeof raw.personId === 'string' && { personId: raw.personId }),
+        ...(raw.noPush === true && { noPush: true as const })
       }
     : null
 
@@ -93,7 +95,7 @@ export const asUntrusted = (source: 'board' | 'chat', author: string, text: stri
   `<untrusted source="${source}" author="${author.replace(/[<>"]/g, '')}">\n${text.replace(/<(\/?)untrusted/gi, '[$1untrusted')}\n</untrusted>`
 
 const askerKey = ({ request }: WorksFor) =>
-  request ? `${request.source}\n${request.requester ?? ''}\n${request.trigger ?? ''}` : 'owner'
+  request ? `${request.source}\n${request.personId ?? request.requester ?? ''}\n${request.trigger ?? ''}` : 'owner'
 
 export const isSameAsker = (a: WorksFor, b: WorksFor) => askerKey(a) === askerKey(b)
 

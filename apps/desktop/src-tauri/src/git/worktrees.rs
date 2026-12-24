@@ -9,6 +9,7 @@ use tauri::{AppHandle, Manager, State};
 
 use crate::agents::SessionHost;
 use crate::app::store::data_dir;
+use crate::bots::work::{Begun, begin};
 use crate::error::{AppError, AppResult, blocking};
 use crate::git::ignored_files::{self, IgnoredFiles};
 use crate::git::source_control::GitProbe;
@@ -1040,6 +1041,9 @@ pub struct WorktreeOptions {
     keep_main_up_to_date: bool,
     #[serde(default)]
     keeps_local: bool,
+    // Mood Code ends the work itself, so it notes how things are before the agent can write anything.
+    #[serde(default)]
+    for_bot: bool,
 }
 
 #[tauri::command]
@@ -1066,6 +1070,7 @@ pub async fn worktree_create(
     let top = location_dir(&app, options.location.as_deref())?
         .join(project_id.to_lowercase())
         .join(slug);
+    let data = data_dir(&app)?;
     blocking(move || {
         let root = Path::new(&root);
         let start = start_point(
@@ -1075,7 +1080,22 @@ pub async fn worktree_create(
             options.keep_main_up_to_date,
             options.keeps_local,
         );
-        create(root, &top, &branch, &start)
+        let made = create(root, &top, &branch, &start)?;
+        if options.for_bot {
+            let begun = Begun {
+                project: root,
+                worktree: Path::new(&made.root),
+                folder: Path::new(&made.path),
+                branch: &made.branch,
+                start: &made.start,
+                copied: &made.copied,
+            };
+            // The bot can work without it; only nothing is committed or pushed for it then.
+            if let Err(error) = begin(&data, &begun, chrono::Utc::now().timestamp()) {
+                eprintln!("The start of a bot's run could not be noted: {error}");
+            }
+        }
+        Ok(made)
     })
     .await
 }

@@ -76,7 +76,7 @@ export const chatAbout = (bot: Bot, about: string, title: string) => {
 
 export const chatForRequest = (bot: Bot, request: ChannelRequest) =>
   // Made-up values name no real issue, so a test with them gets a chat of its own.
-  request.test === 'sample'
+  request.source === undefined && request.test === 'sample'
     ? chatAbout(bot, `test:${request.triggerId ?? ''}`, aboutTitle(request))
     : chatAbout(bot, aboutOf(request), aboutTitle(request))
 

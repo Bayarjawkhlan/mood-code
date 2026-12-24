@@ -1,6 +1,7 @@
 use std::collections::HashMap;
 use std::time::Duration;
 
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::error::{AppError, AppResult};
@@ -124,6 +125,96 @@ pub async fn post_comment(repo: &str, number: u64, body: &str) -> AppResult<Opti
     Ok(posted["html_url"].as_str().map(str::to_string))
 }
 
+#[derive(Deserialize, Debug)]
+pub struct Repository {
+    pub full_name: String,
+    pub default_branch: String,
+}
+
+pub async fn repository(repo: &str) -> AppResult<Repository> {
+    let response = get(&format!("repos/{repo}"), None).await?;
+    if !response.is_ok() {
+        return Err(AppError::msg(format!(
+            "GitHub did not show {repo}: {}",
+            response.message()
+        )));
+    }
+    serde_json::from_value(response.json()?).map_err(|error| {
+        AppError::msg(format!(
+            "GitHub sent a reply Mood Code cannot read: {error}"
+        ))
+    })
+}
+
+#[derive(Serialize)]
+pub struct DraftPull<'a> {
+    pub title: &'a str,
+    pub head: &'a str,
+    pub base: &'a str,
+    pub body: &'a str,
+}
+
+fn is_pull_of(url: &str, repo: &str) -> bool {
+    let start = format!("https://github.com/{repo}/pull/");
+    url.get(..start.len())
+        .is_some_and(|begin| begin.eq_ignore_ascii_case(&start))
+        && url[start.len()..].bytes().all(|byte| byte.is_ascii_digit())
+}
+
+// Resolves to the pull request's link, also to the one that is open for this branch already.
+pub async fn open_draft(repo: &str, draft: &DraftPull<'_>) -> AppResult<String> {
+    let mut payload = serde_json::to_value(draft)?;
+    payload["draft"] = true.into();
+    let mut command = gh();
+    command.args([
+        "api",
+        "-i",
+        "--method",
+        "POST",
+        &format!("repos/{repo}/pulls"),
+        "--input",
+        "-",
+    ]);
+    let result = output(command, Some(&payload.to_string()), GH_TIMEOUT).await?;
+    let response = parse_response(&String::from_utf8_lossy(&result.stdout))
+        .ok_or_else(|| failure(&result, "gh api failed"))?;
+    let link = |value: &Value| {
+        let url = value["html_url"].as_str()?;
+        is_pull_of(url, repo).then(|| url.to_string())
+    };
+    if response.is_ok() {
+        return link(&response.json()?)
+            .ok_or_else(|| AppError::msg("GitHub did not name the pull request it opened"));
+    }
+    if response.body.contains("already exists") {
+        let owner = repo.split('/').next().unwrap_or_default();
+        let head = reqwest::Url::parse_with_params(
+            "https://github.com",
+            [
+                ("state", "open"),
+                ("head", &format!("{owner}:{}", draft.head)),
+            ],
+        )
+        .ok()
+        .and_then(|url| url.query().map(str::to_string))
+        .unwrap_or_default();
+        let open = get(&format!("repos/{repo}/pulls?{head}"), None)
+            .await?
+            .json()?;
+        if let Some(url) = open.get(0).and_then(link) {
+            return Ok(url);
+        }
+    }
+    let why = response
+        .json()
+        .ok()
+        .and_then(|json| json["errors"][0]["message"].as_str().map(str::to_string));
+    Err(AppError::msg(format!(
+        "GitHub did not open the draft pull request: {}",
+        why.unwrap_or_else(|| response.message())
+    )))
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Verdict {
     Go,
@@ -185,6 +276,18 @@ mod tests {
         text.push_str("\r\n");
         text.push_str(body);
         parse_response(&text).unwrap()
+    }
+
+    #[test]
+    fn a_pull_request_is_named_only_by_its_own_link() {
+        assert!(is_pull_of("https://github.com/rs/cors/pull/12", "RS/cors"));
+        for bad in [
+            "https://github.com/rs/cors/pull/12/files",
+            "https://github.com/rs/other/pull/12",
+            "https://evil.dev/rs/cors/pull/12",
+        ] {
+            assert!(!is_pull_of(bad, "rs/cors"), "{bad}");
+        }
     }
 
     #[test]

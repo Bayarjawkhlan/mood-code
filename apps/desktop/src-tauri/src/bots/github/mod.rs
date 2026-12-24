@@ -1,5 +1,5 @@
 mod cursor;
-mod prompt;
+pub(super) mod prompt;
 mod routes;
 
 use std::collections::{BTreeMap, HashMap};
@@ -10,6 +10,7 @@ use futures_util::future::BoxFuture;
 use tauri::{AppHandle, Emitter, Manager, State};
 
 use super::access::Admission;
+use super::services::BotServices;
 use super::store::Bot;
 use super::triggers::{Trigger, TriggerWhen};
 use crate::agents::Access;
@@ -20,8 +21,9 @@ use crate::automation::github::{Found, GithubPoller, PollState, PollStatus, Sour
 use crate::automation::outside::clip;
 use crate::error::{AppError, AppResult, blocking};
 use crate::memory::Memory;
+use cursor::ChannelFile;
 pub use cursor::{Activity, ChannelRequest};
-use cursor::{ActivityKind, AskerRole, ChannelFile, RequestState, TestEvent};
+pub(super) use cursor::{ActivityKind, AskerRole, RequestState, TestEvent};
 use routes::Route;
 pub use routes::known_repos;
 
@@ -189,7 +191,7 @@ impl Source for BotSource {
     }
 }
 
-fn role_of(admission: Option<&Admission>) -> Option<AskerRole> {
+pub(super) fn role_of(admission: Option<&Admission>) -> Option<AskerRole> {
     admission.map(|admission| match admission {
         Admission::OwnerAccount => AskerRole::Owner,
         Admission::OwnEvent => AskerRole::OwnEvent,
@@ -322,14 +324,18 @@ pub async fn bots_github_check_now(poller: State<'_, GithubPoller>) -> AppResult
 pub async fn bots_activity(
     app: AppHandle,
     channels: State<'_, GithubChannels>,
+    services: State<'_, BotServices>,
     bot_id: String,
 ) -> AppResult<Vec<Activity>> {
-    channels.with(&app, |_, file| {
+    let mut activity = channels.with(&app, |_, file| {
         file.bots
             .get(&bot_id)
             .map(|channels| channels.activity.clone())
             .unwrap_or_default()
-    })
+    })?;
+    activity.extend(services.activity(&bot_id));
+    activity.sort_by_key(|entry| std::cmp::Reverse(entry.at));
+    Ok(activity)
 }
 
 #[tauri::command]
@@ -550,6 +556,9 @@ mod tests {
             notify: Default::default(),
             starter_triggers: vec![],
             open_reads: false,
+            people: vec![],
+            commits_work: true,
+            kept_triggers: vec![],
         }
     }
 
@@ -610,6 +619,7 @@ mod tests {
             overlap: crate::bots::triggers::Overlap::Wait,
             retries: 0,
             proposal: None,
+            pull_requests_in: None,
             anchor_at: 0,
             created_at: 0,
         };

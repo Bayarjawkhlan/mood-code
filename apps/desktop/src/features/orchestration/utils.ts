@@ -337,6 +337,11 @@ const botWorkerPlacement = async (
   const picked = pickBotProject(bot, useWorkspace.getState().projects, stringArg(args, 'project'))
   if ('refusal' in picked) return refuse(picked.refusal)
   const { project } = picked
+  const isFromService = turn.request?.personId !== undefined
+  if (!isOwnersProject && isFromService)
+    return refuse(
+      `This request did not come from a repository, so only the owner can start work in ${project.name} from a chat. The owner can let the trigger work in a worktree of it instead.`
+    )
   const repo = isOwnersProject || !isLimited(turn) ? null : (turn.request?.reference?.split('#')[0] ?? '')
   if (repo !== null && !(await isProjectOf(project.path, repo)))
     return refuse(

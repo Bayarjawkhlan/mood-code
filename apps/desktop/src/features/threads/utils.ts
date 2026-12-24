@@ -525,7 +525,7 @@ const linkFrom = (threadId: string, itemId: string | null, text: string) => {
 const appendItem = (threadId: string, target: Target, item: ChatItem) =>
   change(threadId, (thread) => changeItems(thread, target, (items) => [...items, item]))
 
-const appendNotice = (threadId: string, text: string, tone: 'info' | 'error', action?: NoticeAction) =>
+export const appendNotice = (threadId: string, text: string, tone: 'info' | 'error', action?: NoticeAction) =>
   appendItem(threadId, null, { id: newId(), kind: 'notice', text, tone, ...(action && { action }) })
 
 const resolveQuestion = (threadId: string, requestId: string, answers: Array<string> | null) => {
@@ -813,7 +813,8 @@ const openedIn = new Map<string, { folder: string; noPush: boolean; isReadOnly: 
 
 const isPushOff = ({ id, bot, items }: Thread) => {
   const last = items.findLast((item): item is UserItem => item.kind === 'user')
-  return isKeptFromPushing(id, worksForOf(bot, last).by === 'owner')
+  const turn = worksForOf(bot, last)
+  return turn.request?.noPush === true || isKeptFromPushing(id, turn.by === 'owner')
 }
 
 const isOpenOtherwise = (threadId: string) => {

@@ -1,5 +1,15 @@
 import { msg } from '@lingui/core/macro'
-import type { Access, BotNotify, FaceCharacter, FaceColor, GithubEvent, LookAround, StarterEvent } from '@/lib/ipc'
+import type {
+  Access,
+  BotNotify,
+  ConnectionService,
+  FaceCharacter,
+  FaceColor,
+  GithubEvent,
+  LinearEvent,
+  LookAround,
+  StarterEvent
+} from '@/lib/ipc'
 import { ClockIcon, HouseIcon, MessageSquareIcon, NotebookPenIcon, SettingsIcon, ShieldIcon } from 'lucide-react'
 
 // The tag is the short source chip on a worker or request.
@@ -22,7 +32,7 @@ export const BOT_SECTIONS = [
   { id: 'settings', label: msg`Settings`, icon: SettingsIcon }
 ] as const
 
-// Slack, Linear and webhooks wait for spec 0076 phase 4 and a relay.
+// Webhooks wait for a relay.
 export const TRIGGER_KINDS = [
   { id: 'schedule', label: msg`Schedule` },
   { id: 'github', label: msg`GitHub` },
@@ -46,7 +56,7 @@ export const WORK_IN_KINDS = [
   }
 ] as const
 
-export const ENABLED_TRIGGER_KINDS: ReadonlyArray<string> = ['schedule', 'github']
+export const ENABLED_TRIGGER_KINDS: ReadonlyArray<string> = ['schedule', 'github', 'slack', 'linear']
 
 // The variables Rust fills in a GitHub trigger's instructions, by event.
 export const TRIGGER_VARIABLES = {
@@ -62,6 +72,11 @@ export const TRIGGER_VARIABLES = {
   releasePublished: ['{url}', '{author}'],
   mentioned: ['{url}', '{number}', '{author}']
 } as const satisfies Record<GithubEvent, ReadonlyArray<string>>
+
+export const SERVICE_VARIABLES = {
+  linear: ['{issue.key}', '{issue.url}', '{url}', '{author}', '{label}'],
+  slack: ['{url}', '{author}', '{channel}']
+} as const satisfies Record<ConnectionService, ReadonlyArray<string>>
 
 export const CHAT_FILTERS = [
   { id: 'all', label: msg`All` },
@@ -172,6 +187,12 @@ export const GITHUB_EVENTS = [
   { id: 'releasePublished', label: msg`Release published` },
   { id: 'mentioned', label: msg`Mentioned` }
 ] as const satisfies ReadonlyArray<{ id: GithubEvent & StarterEvent; label: unknown }>
+
+// `mentioned` is labelled with the bot's handle where it shows.
+export const LINEAR_EVENTS = [
+  { id: 'labelAdded', label: msg`Label added` },
+  { id: 'mentioned', label: msg`Mentioned in a comment` }
+] as const satisfies ReadonlyArray<{ id: LinearEvent; label: unknown }>
 
 export const BOT_NOTIFY = [
   { id: 'all', label: msg`Everything` },

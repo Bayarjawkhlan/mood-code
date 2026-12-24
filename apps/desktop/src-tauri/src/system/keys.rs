@@ -7,8 +7,10 @@ use mood_protocol::handshake::Zeroizing;
 use crate::error::{AppError, AppResult};
 
 // A key file that is not in this list can be read back through any command that opens a file.
-pub const KEY_FILES: [&str; 9] = [
+pub const KEY_FILES: [&str; 11] = [
     "linear-key",
+    "slack-app-token",
+    "slack-bot-token",
     "remote-key",
     "environment-key",
     "suggestions-openai-key",

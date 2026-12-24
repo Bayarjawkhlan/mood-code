@@ -9,15 +9,17 @@ import { useApprovals } from '@/features/threads/store'
 import type { PendingApproval } from '@/features/threads/types'
 import { closeSession, resumeAfterLimitNow, sendHandoff, sendPrompt } from '@/features/threads/utils'
 import { useWorkspace } from '@/features/workspace/store'
-import type { PromptRequest, Thread } from '@/features/workspace/types'
+import type { Project, PromptRequest, Thread } from '@/features/workspace/types'
 import type * as Ipc from '@/lib/ipc'
 import type {
   AgentKind,
   Bot,
-  ChannelRequest,
+  GithubRequest,
   ProviderInstance,
   ProviderKindInfo,
   ScheduleFire,
+  SentAnswer,
+  ServiceRequest,
   SessionEvent,
   SubThreadResultRequest,
   ThreadToolCall,
@@ -25,7 +27,8 @@ import type {
   Trigger,
   TriggerDraft,
   TriggerFields,
-  TriggerProposal
+  TriggerProposal,
+  WorkEnd
 } from '@/lib/ipc'
 import { mayBecomeNotes } from './caps'
 import { ensureBotChat } from './chat-threads'
@@ -45,14 +48,22 @@ const app = vi.hoisted(() => ({
   sent: [] as Array<{ threadId: string; text: string; isOwn: boolean; isShared: boolean; isLimited: boolean }>,
   access: [] as Array<string>,
   tool: new Map<number, (reply: ThreadToolReply) => void>(),
+  updated: [] as Array<TriggerDraft>,
   created: [] as Array<{ draft: TriggerDraft; starter: unknown; proposal: TriggerProposal | null }>,
-  queued: [] as Array<ChannelRequest>,
+  queued: [] as Array<GithubRequest>,
+  asked: [] as Array<ServiceRequest>,
+  known: [] as Array<string>,
+  opened: [] as Array<{ sessionId: string; noPush?: boolean }>,
+  made: [] as Array<boolean | undefined>,
+  ended: [] as Array<{ place: unknown; about: unknown }>,
+  workEnd: null as WorkEnd | null,
+  sentAs: { kind: 'posted' } as SentAnswer,
   done: [] as Array<string>,
   replies: [] as Array<[string, string | null]>,
   told: [] as Array<string>,
   saves: 0,
   planned: 'claude' as AgentKind,
-  test: null as ChannelRequest | null
+  test: null as GithubRequest | null
 }))
 
 vi.mock('@/lib/ipc', async (original) => {
@@ -86,13 +97,64 @@ vi.mock('@/lib/ipc', async (original) => {
     }),
     botsTriggerCreate: (_id: string, draft: TriggerDraft, starter: unknown, proposal: TriggerProposal | null) => {
       app.created.push({ draft, starter, proposal })
-      return { ...draft, id: `made-${app.created.length}`, proposal, anchorAt: 0, createdAt: 0 } satisfies Trigger
+      return {
+        ...draft,
+        id: `made-${app.created.length}`,
+        proposal,
+        pullRequestsIn: null,
+        anchorAt: 0,
+        createdAt: 0
+      } satisfies Trigger
+    },
+    botsTriggerUpdate: (_id: string, triggerId: string, draft: TriggerDraft) => {
+      app.updated.push(draft)
+      return {
+        ...draft,
+        id: triggerId,
+        proposal: null,
+        pullRequestsIn: null,
+        anchorAt: 0,
+        createdAt: 0
+      } satisfies Trigger
     },
     botsTriggerTest: () => app.test,
     botsRequestsTake: () => [...app.queued],
     botsRequestsDone: (ids: Array<string>) => {
       app.done.push(...ids)
       app.queued = app.queued.filter((request) => !ids.includes(request.id))
+    },
+    botsServiceRequests: () => [...app.asked],
+    botsServiceRequestsDone: (ids: Array<string>) => {
+      app.done.push(...ids)
+      app.asked = app.asked.filter((request) => !ids.includes(request.id))
+    },
+    botsServiceRequestsKnown: (ids: Array<string>) => {
+      app.known = ids
+    },
+    botsServiceReply: (id: string, text: string | null) => {
+      app.replies.push([`service:${id}`, text])
+      return app.sentAs
+    },
+    botsWorkEnd: (_bot: string, _trigger: string, place: unknown, about: unknown) => {
+      app.ended.push({ place, about })
+      return app.workEnd
+    },
+    gitBranches: () => ({ current: 'main', defaultBranch: 'main', branches: [] }),
+    worktreeCreate: (
+      _root: string,
+      _project: string,
+      branch: string,
+      base: string,
+      { forBot }: { forBot?: boolean }
+    ) => {
+      app.made.push(forBot)
+      return {
+        path: '/trees/1/apps/cors',
+        root: '/trees/1',
+        branch,
+        base,
+        start: 'abc1234'
+      }
     },
     botsGithubReply: (id: string, text: string | null) => {
       app.replies.push([id, text])
@@ -107,7 +169,8 @@ vi.mock('@/lib/ipc', async (original) => {
       wake: 'now',
       status: 'completed'
     }),
-    sessionOpen: (request: { sessionId: string }, onEvent: (event: SessionEvent) => void) => {
+    sessionOpen: (request: { sessionId: string; noPush?: boolean }, onEvent: (event: SessionEvent) => void) => {
+      app.opened.push(request)
       app.sessions.set(request.sessionId, onEvent)
       return { providerSessionId: 'x', running: false, pendingStart: null }
     },
@@ -149,6 +212,8 @@ vi.mock('@/lib/ipc', async (original) => {
 
 vi.mock('@/features/notifications/utils', () => ({ notify: () => Promise.resolve(false) }))
 
+const noWork: WorkEnd = { pullRequest: null, kept: [], hold: null, problem: null }
+
 const aTrigger = (patch: Partial<Trigger> = {}): Trigger => ({
   id: 't1',
   name: 'Triage',
@@ -160,6 +225,7 @@ const aTrigger = (patch: Partial<Trigger> = {}): Trigger => ({
   overlap: 'skip',
   retries: 0,
   proposal: null,
+  pullRequestsIn: null,
   anchorAt: 0,
   createdAt: 0,
   ...patch
@@ -178,6 +244,8 @@ const aBot = (patch: Partial<Bot> = {}): Bot => ({
   projects: [],
   accessOwner: 'full',
   accessOthersMax: 'supervised',
+  people: [],
+  commitsWork: true,
   face: null,
   lookAround: { enabled: false, focus: '', everyHours: 4, weekdaysOnly: true, fromHour: 8, toHour: 20 },
   notify: 'all',
@@ -193,7 +261,7 @@ const aBot = (patch: Partial<Bot> = {}): Bot => ({
   ...patch
 })
 
-const aRequest = (id: string, patch: Partial<ChannelRequest> = {}): ChannelRequest => ({
+const aRequest = (id: string, patch: Partial<GithubRequest> = {}): GithubRequest => ({
   id,
   botId: 'b1',
   triggerId: null,
@@ -310,10 +378,18 @@ beforeEach(() => {
   app.sent.length = 0
   app.access.length = 0
   app.created.length = 0
+  app.updated.length = 0
   app.done.length = 0
   app.replies.length = 0
   app.told.length = 0
   app.queued = []
+  app.asked = []
+  app.known = []
+  app.opened.length = 0
+  app.ended.length = 0
+  app.made.length = 0
+  app.workEnd = noWork
+  app.sentAs = { kind: 'posted' }
   app.saves = 0
   useWorkspace.setState({ threads: [], projects: [] })
   useBots.setState({
@@ -792,7 +868,7 @@ describe('reading files for someone else', () => {
 
 describe('events on GitHub', () => {
   const ciFailed = { ...onGithub, event: 'ciFailed' as const }
-  const run = async (id: string, patch: Partial<ChannelRequest>) => {
+  const run = async (id: string, patch: Partial<GithubRequest>) => {
     app.queued = [aRequest(id, { triggerId: 't1', event: 'ciFailed', reply: false, access: 'auto', ...patch })]
     await begin(aBot({ triggers: [aTrigger({ when: ciFailed, access: 'auto' })] }))
   }
@@ -1096,5 +1172,220 @@ describe('the board tools', () => {
       expect(await callTool('look', tool, { title: 'x' }), tool).toMatchObject({ isError: true })
     expect(await callTool(chat.id, 'bot_suggest', { ...idea, title: 'Other' })).toMatchObject({ isError: true })
     expect(useBots.getState().suggestions.b1).toHaveLength(1)
+  })
+})
+
+describe('requests from Linear and Slack', () => {
+  const inSlack = { type: 'slack' as const, channels: [{ id: 'C1ENG', name: 'eng' }] }
+  const ana = { service: 'slack' as const, id: 'U1ANA', name: 'Ana', maxAccess: 'auto' as const, canAskFor: '' }
+
+  const fromSlack = (id: string, patch: Partial<ServiceRequest> = {}): ServiceRequest => ({
+    source: 'slack',
+    id,
+    botId: 'b1',
+    triggerId: 't1',
+    event: 'mentioned',
+    requester: 'Ana',
+    personId: 'U1ANA',
+    asker: 'asker',
+    access: 'auto',
+    about: 'slack:C1ENG:1712345678.000100',
+    reference: '#eng',
+    url: 'https://acme.slack.com/archives/C1ENG/p1712345678000100',
+    text: '@Mood Code fix it',
+    title: null,
+    prompt: `[Slack ${id}]`,
+    reply: true,
+    receivedAt: 1,
+    state: 'queued',
+    ...patch
+  })
+
+  const cors = { id: 'p1', name: 'cors', path: '/code/cors' }
+  const inWorktree = { type: 'worktree' as const, projectId: 'p1' }
+
+  const start = async (trigger: Partial<Trigger> = {}, bot: Partial<Bot> = {}) => {
+    useWorkspace.setState({ projects: [{ ...cors, name: 'cors' }] as unknown as Array<Project> })
+    await begin(
+      aBot({
+        projects: [cors],
+        people: [ana],
+        accessOthersMax: 'auto',
+        triggers: [aTrigger({ when: inSlack, overlap: 'wait', access: 'full', ...trigger })],
+        ...bot
+      })
+    )
+  }
+
+  const endWorker = async (text: string | null) => {
+    const worker = threads().find((thread) => thread.bot?.role === 'worker')
+    if (!worker) throw new Error('No worker')
+    if (text !== null) say(worker.id, text)
+    await endTurn(worker.id)
+    await vi.advanceTimersByTimeAsync(60_000)
+    return worker.id
+  }
+
+  it('run once each, are answered once in their own place, and never let the agent push', async () => {
+    app.asked = [fromSlack('s1')]
+    await start()
+    expect(app.done).toEqual(['s1'])
+    const [run] = runsOf()
+    expect(run).toMatchObject({ kind: 'slack', detail: '#eng', status: 'running' })
+    const chat = run?.threadId ?? ''
+    expect(app.opened.find(({ sessionId }) => sessionId === chat)?.noPush).toBe(true)
+    expect(app.sent.at(-1)).toMatchObject({ isLimited: true, isShared: true })
+    app.asked = [fromSlack('s1')]
+    await takeRequests()
+    expect(runsOf()).toHaveLength(1)
+    say(chat, 'Fixed.')
+    await endTurn(chat)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(app.replies).toEqual([['service:s1', 'Fixed.']])
+  })
+
+  it('tell the owner in the thread when the answer may be missing', async () => {
+    app.sentAs = { kind: 'unsure', reason: 'Slack answered with 502.' }
+    app.asked = [fromSlack('s1')]
+    await start()
+    const chat = runsOf()[0]?.threadId ?? ''
+    say(chat, 'Fixed.')
+    await endTurn(chat)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(app.replies).toHaveLength(1)
+    const notice = must(chat).items.at(-1)
+    expect(notice?.kind === 'notice' && notice.text).toContain('may be missing in Slack')
+  })
+
+  it('are answered once when the run fails', async () => {
+    app.asked = [fromSlack('s1')]
+    await start()
+    await endTurn(runsOf()[0]?.threadId ?? '', 'failed')
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(app.replies).toEqual([['service:s1', null]])
+  })
+
+  it('look at the list again before the turn, by id and not by name', async () => {
+    app.asked = [fromSlack('s1'), fromSlack('s2', { about: 'slack:C1ENG:2' })]
+    await start({}, { people: [{ ...ana, maxAccess: 'supervised' }] })
+    expect(
+      threads()
+        .flatMap((thread) => thread.items)
+        .find((item) => item.kind === 'user')
+    ).toMatchObject({
+      request: { access: 'supervised', personId: 'U1ANA' }
+    })
+    useBots
+      .getState()
+      .setBots([aBot({ people: [{ ...ana, id: 'U2EVE' }], triggers: useBots.getState().bots[0]?.triggers ?? [] })])
+    await endTurn(runsOf()[1]?.threadId ?? '')
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(app.replies).toContainEqual(['service:s2', null])
+    expect(app.sent).toHaveLength(1)
+  })
+
+  it('open a draft only through Mood Code, and answer with its link', async () => {
+    app.workEnd = { ...noWork, pullRequest: 'https://github.com/rs/cors/pull/7' }
+    app.asked = [fromSlack('s1', { title: 'Login fails' })]
+    await start({ workIn: inWorktree, pullRequestsIn: 'rs/cors' })
+    await endWorker('Fixed.')
+    expect(app.sent[0]?.text).toContain('Mood Code pushes your branch')
+    expect(app.opened.every(({ noPush }) => noPush === true)).toBe(true)
+    expect(app.ended).toEqual([
+      {
+        place: { worktree: '/trees/1', endedAt: expect.any(Number) as number },
+        about: { title: 'Login fails', reference: '#eng', url: fromSlack('s1').url, requester: 'Ana' }
+      }
+    ])
+    expect(app.replies).toEqual([['service:s1', 'Fixed.\n\nDraft pull request: https://github.com/rs/cors/pull/7']])
+    expect(statuses()).toEqual(['done'])
+  })
+
+  it('say in plain words that no draft could be opened, and keep the reason for the owner', async () => {
+    app.workEnd = { ...noWork, problem: 'fatal: /Users/me/code is broken' }
+    app.asked = [fromSlack('s1')]
+    await start({ workIn: inWorktree, pullRequestsIn: 'rs/cors' })
+    const worker = await endWorker(null)
+    expect(app.replies).toEqual([
+      ['service:s1', 'I could not open the draft pull request. My owner sees the reason in Mood Code.']
+    ])
+    expect(must(worker).items.at(-1)).toMatchObject({ kind: 'notice', tone: 'error' })
+  })
+
+  it('say in the thread why a branch stays here, and to the person only that it does', async () => {
+    const file = '.github/workflows/ci.yml'
+    app.workEnd = { ...noWork, hold: { kind: 'runsOnGithub', file } }
+    app.asked = [fromSlack('s1')]
+    await start({ workIn: inWorktree, pullRequestsIn: 'rs/cors' })
+    const worker = await endWorker('Done.')
+    const notice = must(worker).items.at(-1)
+    expect(notice).toMatchObject({ kind: 'notice', tone: 'error' })
+    expect(notice?.kind === 'notice' && notice.text).toContain(file)
+    expect(app.replies[0]?.[1]).toContain('could not open the draft')
+    expect(app.replies[0]?.[1]).not.toContain(file)
+  })
+
+  it('do not start work in a project from a chat', async () => {
+    app.asked = [fromSlack('s1')]
+    await start()
+    const reply = await callTool(runsOf()[0]?.threadId ?? '', 'thread_create', { prompt: 'x', project: 'cors' })
+    expect(reply).toMatchObject({ isError: true })
+  })
+
+  it('tell Rust after a restart which ones still go', async () => {
+    app.asked = [fromSlack('s1')]
+    await start()
+    const saved = JSON.parse(JSON.stringify(botsSnapshot())) as unknown
+    const { bots } = useBots.getState()
+    await end()
+    useBots.setState({ bots: [], isLoaded: false, runs: {} })
+    hydrateBots(saved)
+    app.known = []
+    await begin(bots[0] ?? aBot())
+    expect(app.known).toEqual(['s1'])
+  })
+})
+
+describe('the owner’s draft pull requests', () => {
+  it.each([
+    ['schedule', aTrigger().when],
+    ['GitHub', onGithub]
+  ])('of a %s trigger are asked for with the top of the worktree', async (_name, when) => {
+    const cors = { id: 'p1', name: 'cors', path: '/code/cors' }
+    const trigger = aTrigger({ when, workIn: { type: 'worktree', projectId: 'p1' } })
+    const bot = aBot({ projects: [cors], triggers: [trigger] })
+    const ref = 'refs/mood-code/taken-back/abc'
+    app.workEnd = { ...noWork, kept: [ref] }
+    app.queued = [aRequest('r1', { triggerId: 't1', event: 'issueOpened', requester: null, asker: null })]
+    if (when.type === 'schedule') app.queued = []
+    useWorkspace.setState({ projects: [{ ...cors }] as unknown as Array<Project> })
+    await begin(bot)
+    if (when.type === 'schedule') await fire()
+    const worker = threads().find((thread) => thread.bot?.role === 'worker')
+    await endTurn(worker?.id ?? '')
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(app.made).toEqual([true])
+    expect(app.ended.map(({ place }) => place)).toEqual([
+      { worktree: '/trees/1', endedAt: must(worker?.id ?? '').lastTurnEndedAt }
+    ])
+    const notice = must(worker?.id ?? '').items.at(-1)
+    expect(notice?.kind === 'notice' && notice.text).toContain(ref)
+  })
+
+  it('are never turned on by a tool, and end with a new event or place', async () => {
+    const trigger = aTrigger({ workIn: { type: 'worktree', projectId: 'p1' }, pullRequestsIn: 'rs/cors' })
+    await begin(aBot({ projects: [{ id: 'p1', name: 'cors', path: '/code/cors' }], triggers: [trigger] }))
+    sendPrompt(chatId(), { text: 'Change it', images: [], by: 'owner' })
+    await settle()
+    await callTool(chatId(), 'bot_trigger_create', {
+      name: 'New',
+      prompt: 'Go.',
+      when: trigger.when,
+      opensPullRequests: true
+    })
+    expect(app.created[0]?.draft.opensPullRequests).toBe(false)
+    await callTool(chatId(), 'bot_trigger_update', { triggerId: 't1', name: 'Renamed' })
+    await callTool(chatId(), 'bot_trigger_update', { triggerId: 't1', when: { type: 'github' } })
+    expect(app.updated.map(({ opensPullRequests }) => opensPullRequests)).toEqual([true, false])
   })
 })

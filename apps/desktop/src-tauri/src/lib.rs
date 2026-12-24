@@ -79,11 +79,13 @@ pub fn run() {
         .manage(automation::scheduler::Scheduler::default())
         .manage(automation::files::ScheduleFolders::default())
         .manage(automation::github::GithubPoller::default())
+        .manage(automation::github::OwnPulls::default())
         .manage(automation::events::Automations::default())
         .manage(automation::agent::Proposals::default())
         .manage(memory::Memory::default())
         .manage(bots::Bots::default())
         .manage(bots::GithubChannels::default())
+        .manage(bots::BotServices::default())
         .manage(skills::Skills::default())
         .manage(hub::Hub::default())
         .manage(appearance::fonts::Fonts::default())
@@ -127,6 +129,7 @@ pub fn run() {
             environments.init(app.handle(), app::store::data_dir(app.handle())?);
             connections.init(app.handle(), app::store::data_dir(app.handle())?);
             code_suggestions.init(app::store::data_dir(app.handle())?);
+            bots::services::start(app.handle(), &app::store::data_dir(app.handle())?);
             orchestration::init(app.handle());
             cli_history::start(app.handle());
             workspace::edits::init(app.handle());
@@ -257,6 +260,9 @@ pub fn run() {
             connections::connection_connect,
             connections::connection_test,
             connections::connection_disconnect,
+            connections::linear::events::linear_people,
+            connections::slack::slack_channels,
+            connections::slack::slack_people,
             connections::linear::linear_teams,
             connections::linear::linear_issues,
             connections::linear::linear_issues_read,
@@ -542,6 +548,12 @@ pub fn run() {
             bots::github::bots_trigger_test,
             bots::github::bots_github_queued,
             bots::github::bots_github_reply,
+            bots::services::bots_service_status,
+            bots::services::bots_service_requests,
+            bots::services::bots_service_requests_done,
+            bots::services::bots_service_requests_known,
+            bots::services::bots_service_reply,
+            bots::work::bots_work_end,
             remote::remote_status,
             remote::remote_configure,
             remote::remote_pair_start,

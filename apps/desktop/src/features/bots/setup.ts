@@ -1,7 +1,8 @@
 import { t } from '@lingui/core/macro'
 import { open, save } from '@tauri-apps/plugin-dialog'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { toast } from 'sonner'
+import { useConnections } from '@/features/connections/store'
 import { useSourceControl } from '@/features/source-control/store'
 import { sendPrompt } from '@/features/threads/utils'
 import { i18n } from '@/lib/i18n'
@@ -24,7 +25,12 @@ export const createAndGreet = async (settings: BotSettings, contents: BotContent
   const bot = await createBot(settings, contents)
   if (bot && kickoff !== null) {
     sendPrompt(ensureBotChat(bot), {
-      text: kickoffText(kickoff, contents.triggers, answerLanguage()),
+      text: kickoffText(
+        kickoff,
+        contents.triggers,
+        answerLanguage(),
+        (useConnections.getState().statuses ?? []).map(({ service }) => service)
+      ),
       images: [],
       by: 'owner'
     })
@@ -43,7 +49,8 @@ const settingsOf = (bot: Bot): Omit<BotSettings, 'handle'> => ({
   // Written out, so a bot whose face came from its name keeps it when the name changes.
   face: faceOf(bot),
   lookAround: bot.lookAround,
-  notify: bot.notify
+  notify: bot.notify,
+  commitsWork: bot.commitsWork
 })
 
 let saving: Promise<unknown> = Promise.resolve()
@@ -65,6 +72,8 @@ export const useConnectorFacts = (agent: AgentKind | null) => {
   const github = useSourceControl((state) => state.providers.github ?? null)
   const setProvider = useSourceControl((state) => state.setProvider)
 
+  const statuses = useConnections((state) => state.statuses)
+
   const [servers, setServers] = useState<Array<McpRow> | null>(null)
 
   useEffect(() => {
@@ -84,7 +93,12 @@ export const useConnectorFacts = (agent: AgentKind | null) => {
     }
   }, [setProvider])
 
-  return { github, servers, agent }
+  return {
+    github,
+    servers,
+    agent,
+    connected: useMemo(() => statuses?.map(({ service }) => service) ?? null, [statuses])
+  }
 }
 
 export const pictureFrom = async (file: Blob) => {

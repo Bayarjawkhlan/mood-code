@@ -33,7 +33,13 @@ export const DisconnectDialog = ({ service, uses, isOpen, onOpenChange }: Discon
             <Trans>Disconnect {name}?</Trans>
           </AlertDialogTitle>
           <AlertDialogDescription>
-            <Trans>Mood Code deletes the key from this computer. Jobs that are on the board stay. This stops:</Trans>
+            {service === 'linear' ? (
+              <Trans>Mood Code deletes the key from this computer. Jobs that are on the board stay. This stops:</Trans>
+            ) : uses.length > 0 ? (
+              <Trans>Mood Code deletes both tokens from this computer. This stops:</Trans>
+            ) : (
+              <Trans>Mood Code deletes both tokens from this computer. No trigger uses the connection.</Trans>
+            )}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <ul className='max-h-60 list-disc overflow-y-auto pl-5 text-[13px] text-foreground'>

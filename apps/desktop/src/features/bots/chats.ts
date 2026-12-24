@@ -1,5 +1,5 @@
 import type { Thread } from '@/features/workspace/types'
-import type { ChannelRequest } from '@/lib/ipc'
+import type { GithubRequest, ServiceRequest } from '@/lib/ipc'
 import { TITLE_MAX_CHARS } from './constants'
 import { withoutHidden } from './hidden'
 
@@ -44,23 +44,39 @@ export const workersOf = (threads: ReadonlyArray<Thread>, botId: string) =>
     .filter((thread) => thread.bot?.role === 'worker' && thread.bot.botId === botId && thread.archivedAt === null)
     .sort((a, b) => activityAt(b) - activityAt(a))
 
-// The chat a GitHub request goes on in: one per issue or pull request, and one per repository for what has no number.
-export const aboutOf = ({ repo, number }: Pick<ChannelRequest, 'repo' | 'number'>) =>
-  number === null ? repo : `${repo}#${number}`
+type GithubPlace = Pick<GithubRequest, 'source' | 'repo' | 'number' | 'title'>
+
+type ServicePlace = Pick<ServiceRequest, 'source' | 'about' | 'reference' | 'title' | 'text'>
+
+const numbered = ({ repo, number }: GithubPlace) => (number === null ? repo : `${repo}#${number}`)
+
+// The chat a request goes on in: one per issue, pull request or Slack thread, and one per repository for what has no
+// number.
+export const aboutOf = (request: GithubPlace | ServicePlace) =>
+  request.source === undefined ? numbered(request) : request.about
+
+export const referenceOf = (request: GithubPlace | ServicePlace) =>
+  request.source === undefined ? numbered(request) : request.reference
 
 export const newestChatAbout = (threads: ReadonlyArray<Thread>, botId: string, about: string) =>
   liveChatsOf(threads, botId)
     .filter((thread) => thread.bot?.role === 'chat' && thread.bot.about?.toLowerCase() === about.toLowerCase())
     .reduce<Thread | null>((newest, thread) => (newest && newest.createdAt >= thread.createdAt ? newest : thread), null)
 
-// The title comes from GitHub, so it is one plain line with nothing hidden in it.
-export const aboutTitle = ({ repo, number, title }: Pick<ChannelRequest, 'repo' | 'number' | 'title'>) => {
-  const short = repo.split('/')[1] ?? repo
-  if (number === null) return short
-  const clean = withoutHidden(title ?? '')
+const placeTitle = (request: GithubPlace | ServicePlace) => {
+  if (request.source !== undefined) return request.reference
+  const short = request.repo.split('/')[1] ?? request.repo
+  return request.number === null ? short : `${short}#${request.number}`
+}
+
+// The words are somebody else's, so they become one plain line with nothing hidden in it.
+export const aboutTitle = (request: GithubPlace | ServicePlace) => {
+  const place = placeTitle(request)
+  if (request.source === undefined && request.number === null) return place
+  const clean = withoutHidden(request.title ?? (request.source === 'slack' ? request.text : null) ?? '')
     .replace(/\s+/g, ' ')
     .trim()
-  const line = clean === '' ? `${short}#${number}` : `${short}#${number} ${clean}`
+  const line = clean === '' ? place : `${place} ${clean}`
   return line.length > TITLE_MAX_CHARS ? `${line.slice(0, TITLE_MAX_CHARS - 1)}…` : line
 }
 

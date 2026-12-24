@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { ChatItem, Thread, ThreadBot, UserItem } from '@/features/workspace/types'
-import type { Bot, ChannelRequest, Trigger } from '@/lib/ipc'
+import type { Bot, GithubRequest, Trigger } from '@/lib/ipc'
 import { lowerAccess } from './caps'
 import { homeChatOf, workersOf } from './chats'
 import type { TriggerRun } from './types'
@@ -10,6 +10,7 @@ import {
   chatRunState,
   isBlocking,
   isGithubLogin,
+  leftChannels,
   needsYouCount,
   pickBotProject,
   promptRequestOf,
@@ -86,6 +87,7 @@ const trigger = (patch: Partial<Trigger> = {}): Trigger => ({
   overlap: 'skip',
   retries: 0,
   proposal: null,
+  pullRequestsIn: null,
   anchorAt: 100,
   createdAt: 100,
   ...patch
@@ -113,6 +115,19 @@ const run = (patch: Partial<TriggerRun> = {}): TriggerRun => ({
   costUsd: null,
   tokens: null,
   ...patch
+})
+
+describe('channels the app has left', () => {
+  const inSlack = (names: Array<string>, enabled = true): Pick<Trigger, 'when' | 'enabled'> => ({
+    enabled,
+    when: { type: 'slack', channels: names.map((name) => ({ id: `C-${name}`, name })) }
+  })
+
+  it('are named once and only for triggers that are on', () => {
+    const triggers = [inSlack(['eng', 'ops']), inSlack(['eng']), inSlack(['web'], false)]
+    expect(leftChannels(triggers, ['C-eng', 'C-web'])).toBe('#eng')
+    expect(leftChannels(triggers, undefined)).toBe('')
+  })
 })
 
 describe('trigger entries', () => {
@@ -198,7 +213,10 @@ describe('runs', () => {
       id: 'q',
       text: 'x',
       images: [],
-      request: runRequestOf({ name: 'Weekday triage', access: 'auto' }, { id: 'r1', request: null })
+      request: runRequestOf(
+        { name: 'Weekday triage', access: 'auto', pullRequestsIn: null },
+        { id: 'r1', request: null }
+      )
     }
     expect(chatRunState({ ...idle, items: [], queue: [queued] }, 'r1')).toEqual({ state: 'going' })
     const next = { ...idle, turnStartedAt: 9, items: [prompt('r1', { turn }), prompt('r2')] }
@@ -233,7 +251,7 @@ describe('chat channels', () => {
     fileSnapshot: { kind: 'none' },
     ...patch
   })
-  const request = (patch: Partial<ChannelRequest> = {}): ChannelRequest => ({
+  const request = (patch: Partial<GithubRequest> = {}): GithubRequest => ({
     id: 'r1',
     botId: 'b1',
     triggerId: null,

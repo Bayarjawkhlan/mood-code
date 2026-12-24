@@ -104,6 +104,10 @@ export type PromptRequest = {
   reply: boolean
   // The trigger run that sent it, which ends with this prompt's turn.
   runId?: string
+  // Who asked in Linear or Slack, where only the id says who somebody is.
+  personId?: string
+  // Mood Code pushes what comes of it, so the agent does not.
+  noPush?: true
 }
 
 // Another thread's agent wrote the prompt: a sub-thread's task, a message between threads, or a hand-off.

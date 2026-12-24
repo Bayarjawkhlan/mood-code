@@ -50,6 +50,7 @@ export const BotSidebar = ({ bot, section, now }: BotSidebarProps) => {
   const workers = workersOf(threads, bot.id)
   const { home, open, settled } = chatsOf(threads, bot.id)
   const shownId = section === 'chat' ? (openId ?? home?.id ?? null) : null
+  const peopleCount = bot.askers.length + bot.people.length
   return (
     <aside aria-label={t`Bot`} className='flex h-full w-60 shrink-0 flex-col border-r border-line bg-rail'>
       <div className='flex items-center gap-2.5 px-3 py-3'>
@@ -88,15 +89,15 @@ export const BotSidebar = ({ bot, section, now }: BotSidebarProps) => {
                   </span>
                 </span>
               ) : null}
-              {item.id === 'access' && bot.askers.length > 0 ? (
+              {item.id === 'access' && peopleCount > 0 ? (
                 <span
-                  title={plural(bot.askers.length, {
+                  title={plural(peopleCount, {
                     one: '# other person can ask',
                     other: '# other people can ask'
                   })}
                   className='font-mono text-[11px] text-muted-foreground tabular-nums'
                 >
-                  {bot.askers.length}
+                  {peopleCount}
                 </span>
               ) : null}
               {item.id === 'triggers' && bot.triggers.length > 0 ? (

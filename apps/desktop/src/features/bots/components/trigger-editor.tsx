@@ -38,13 +38,14 @@ import { ArrowLeftIcon, PlayIcon, ShieldIcon, XIcon } from 'lucide-react'
 import {
   ENABLED_TRIGGER_KINDS,
   GITHUB_EVENTS,
+  SERVICE_VARIABLES,
   TRIGGER_KINDS,
   TRIGGER_REPEAT_KINDS,
   TRIGGER_VARIABLES,
   WORK_IN_KINDS
 } from '../constants'
 import { useBots } from '../store'
-import { defaultsFor, draftOfForm, isSameForm, triggerForm, withLabel } from '../trigger-form'
+import { defaultsFor, draftOfForm, isSameForm, mayOpenPullRequests, triggerForm, withLabel } from '../trigger-form'
 import { testTrigger } from '../trigger-runs'
 import type { TriggerForm, TriggerKind, TriggerRun, WorkInKind } from '../types'
 import {
@@ -57,6 +58,7 @@ import {
   updateTrigger
 } from '../utils'
 import { DiscardDialog } from './discard-dialog'
+import { LinearFields, SlackFields } from './service-fields'
 import { Unsaved } from './unsaved'
 
 const RUNS_SHOWN = 10
@@ -108,7 +110,7 @@ export const TriggerEditor = ({
 
   const saved = triggerForm(bot, trigger, starter)
   const form = { ...saved, ...draft }
-  const { name, whenKind, repeat, github, prompt, workIn, access, overlap, retries } = form
+  const { name, whenKind, repeat, github, linear, slack, prompt, workIn, access, overlap, retries } = form
   const enabled = trigger?.enabled ?? form.enabled
   const preview = useRepeatPreview(repeat)
 
@@ -135,7 +137,7 @@ export const TriggerEditor = ({
   }
 
   const handleKind = (next: TriggerKind) => {
-    if (next !== 'schedule' && next !== 'github') return
+    if (next === 'webhook') return
     change({ whenKind: next, ...(!trigger && defaultsFor(next, bot)) })
   }
 
@@ -154,15 +156,32 @@ export const TriggerEditor = ({
 
   const isDirty = draft !== undefined
   const isGithub = whenKind === 'github'
-  const isWhenReady = isGithub
-    ? github.repos.length > 0 &&
-      github.filters.every((filter) => filter.value.trim() !== '') &&
-      (github.event !== 'issueLabeled' || github.filters.some((filter) => filter.field === 'label'))
-    : preview.error === null
+  const isEvent = whenKind !== 'schedule'
+  const isWhenReady = (() => {
+    switch (whenKind) {
+      case 'schedule':
+        return preview.error === null
+      case 'github':
+        return (
+          github.repos.length > 0 &&
+          github.filters.every((filter) => filter.value.trim() !== '') &&
+          (github.event !== 'issueLabeled' || github.filters.some((filter) => filter.field === 'label'))
+        )
+      case 'linear':
+        return linear.teams.length > 0 && (linear.event === 'mentioned' || (linear.label ?? '').trim() !== '')
+      case 'slack':
+        return slack.channels.length > 0
+    }
+  })()
   const othersAccess = translate(
     ACCESS_OPTIONS.find((option) => option.id === bot.accessOthersMax)?.label ?? ACCESS_OPTIONS[0].label
   )
-  const variables = TRIGGER_VARIABLES[github.event].join(' ')
+  const variables = (
+    whenKind === 'linear' || whenKind === 'slack' ? SERVICE_VARIABLES[whenKind] : TRIGGER_VARIABLES[github.event]
+  ).join(' ')
+  const mayOpen = mayOpenPullRequests(bot, form)
+  const opensPullRequests = form.opensPullRequests && mayOpen
+  const pullRequestsIn = trigger?.pullRequestsIn ?? null
   const shownName = trigger?.name ?? t`New trigger`
   const botName = bot.name
   const shownRuns = (runs ?? []).slice(0, RUNS_SHOWN)
@@ -209,15 +228,7 @@ export const TriggerEditor = ({
             className='h-8 md:text-[13px]'
           />
         </Row>
-        <Row
-          label={t`When`}
-          hint={
-            <Trans>
-              Slack and Linear triggers arrive with those channels. Webhooks need a public URL, so they wait for a
-              relay.
-            </Trans>
-          }
-        >
+        <Row label={t`When`} hint={<Trans>Webhooks need a public URL, so they wait for a relay.</Trans>}>
           <Segmented<TriggerKind> value={whenKind} options={KIND_OPTIONS} onChange={handleKind} label={t`When`} />
         </Row>
         {isGithub ? (
@@ -233,6 +244,14 @@ export const TriggerEditor = ({
               }
               onChange={(next) => change({ github: withLabel(bot, next) })}
             />
+          </div>
+        ) : whenKind === 'linear' || whenKind === 'slack' ? (
+          <div className='border-t border-line py-3'>
+            {whenKind === 'linear' ? (
+              <LinearFields bot={bot} when={linear} onChange={(next) => change({ linear: next })} />
+            ) : (
+              <SlackFields bot={bot} when={slack} onChange={(next) => change({ slack: next })} />
+            )}
           </div>
         ) : (
           <Row label={t`Repeat`} htmlFor='schedule-repeat'>
@@ -252,6 +271,11 @@ export const TriggerEditor = ({
               <Trans>
                 Sent after a line naming the event; these are filled in: <span className='font-mono'>{variables}</span>.
                 Titles and text from GitHub follow, marked as outside content.
+              </Trans>
+            ) : isEvent ? (
+              <Trans>
+                Sent after a line naming the event; these are filled in: <span className='font-mono'>{variables}</span>.
+                The issue or message follows, marked as outside content.
               </Trans>
             ) : (
               <Trans>Sent as written, after a line naming the trigger and the time it was due.</Trans>
@@ -297,12 +321,44 @@ export const TriggerEditor = ({
           </Select>
         </Row>
         <Row
+          label={t`Open a draft pull request`}
+          hint={
+            !bot.commitsWork ? (
+              <Trans>{botName} leaves its changes uncommitted. Turn on Commits its work in its settings first.</Trans>
+            ) : workIn.type !== 'worktree' ? (
+              <Trans>Needs a new worktree for each run.</Trans>
+            ) : pullRequestsIn !== null && opensPullRequests ? (
+              <Trans>
+                After a run that made commits, Mood Code pushes its branch to {pullRequestsIn} and opens a draft there.{' '}
+                {botName} itself cannot push, and nothing is merged.
+              </Trans>
+            ) : (
+              <Trans>
+                After a run that made commits, Mood Code pushes its branch to the GitHub repository of the project and
+                opens a draft there. {botName} itself cannot push, and nothing is merged.
+              </Trans>
+            )
+          }
+        >
+          <Switch
+            checked={opensPullRequests}
+            disabled={!mayOpen}
+            aria-label={t`Open a draft pull request`}
+            onCheckedChange={(next) => change({ opensPullRequests: next })}
+          />
+        </Row>
+        <Row
           label={t`Access`}
           hint={
             isGithub ? (
               <Trans>
                 The most it runs with. Your own pushes, pull requests and releases get all of it, your comments only
                 Supervised, and events from others at most {othersAccess}. Approvals go to Home and your Inbox.
+              </Trans>
+            ) : isEvent ? (
+              <Trans>
+                The most it runs with. Each run gets the lowest of this, what the person may use, and {othersAccess},
+                the most others get. Approvals go to Home and your Inbox.
               </Trans>
             ) : (
               <Trans>Each run gets the lower of this and the bot’s access. Approvals go to Home and your Inbox.</Trans>

@@ -112,7 +112,8 @@ export const createThreadWorktree = (
       location: worktreeLocation,
       fromRemote: worktreeFromRemote && remote !== 'never',
       keepMainUpToDate,
-      keepsLocal: remote === 'whenAhead'
+      keepsLocal: remote === 'whenAhead',
+      forBot: thread.bot?.role === 'worker'
     })
     .then((made) => {
       useWorkspace.getState().updateThread(thread.id, {

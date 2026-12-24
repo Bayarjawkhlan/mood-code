@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { McpRow, Repeat, ScmProviderStatus, Trigger } from '@/lib/ipc'
-import { connectorState, needsSetup } from './connectors'
+import { connectorState, isConnectedOnly, needsSetup } from './connectors'
 import { FACE_CHARACTERS, FACE_COLORS, faceFromName, faceOf } from './faces'
 import { botHandle, freeHandle, isHandle } from './handles'
 import { countHidden, hiddenRuns } from './hidden'
@@ -64,6 +64,7 @@ describe('starter triggers', () => {
     overlap: 'skip',
     retries: 0,
     proposal: null,
+    pullRequestsIn: null,
     anchorAt: 1,
     createdAt: 1
   })
@@ -110,7 +111,7 @@ describe('connectors', () => {
 
   it('looks only at the servers of the agent the bot runs on', () => {
     const servers = [row('team-chat', 'codex', 'https://mcp.slack.com/mcp'), row('linear', null)]
-    const known = { github: github('signedIn'), servers }
+    const known = { github: github('signedIn'), servers, connected: [] }
     expect(connectorState('slack', { ...known, agent: 'codex' })).toBe('ready')
     expect(connectorState('slack', { ...known, agent: 'claude' })).toBe('missing')
     expect(connectorState('linear', { ...known, agent: 'claude' })).toBe('missing')
@@ -119,17 +120,27 @@ describe('connectors', () => {
 
   it('does not take other Google servers for mail and calendar', () => {
     const state = (name: string) =>
-      connectorState('google', { github: null, servers: [row(name, 'claude')], agent: 'claude' })
+      connectorState('google', { github: null, servers: [row(name, 'claude')], agent: 'claude', connected: [] })
     expect(state('google-workspace')).toBe('ready')
     expect(state('gmail')).toBe('ready')
     expect(state('google-maps')).toBe('missing')
     expect(state('google-search-console')).toBe('missing')
   })
 
+  it('uses Mood Code’s own connection, and says when the bot still cannot read there', () => {
+    const facts = { github: null, servers: [row('slack', 'codex')], connected: ['slack'] } as const
+    expect(connectorState('slack', { ...facts, agent: 'claude' })).toBe('ready')
+    expect(isConnectedOnly('slack', { ...facts, agent: 'claude' })).toBe(true)
+    expect(isConnectedOnly('slack', { ...facts, agent: 'codex' })).toBe(false)
+    expect(connectorState('linear', { ...facts, agent: 'claude' })).toBe('missing')
+  })
+
   it('needs setup only once something is known to be missing', () => {
     const template = { connectors: ['github', 'slack'] } as const
-    expect(needsSetup(template, { github: null, servers: null, agent: 'claude' })).toBe(false)
-    expect(needsSetup(template, { github: github('signedOut'), servers: null, agent: 'claude' })).toBe(true)
+    expect(needsSetup(template, { github: null, servers: null, agent: 'claude', connected: null })).toBe(false)
+    expect(needsSetup(template, { github: github('signedOut'), servers: null, agent: 'claude', connected: null })).toBe(
+      true
+    )
   })
 })
 
@@ -158,9 +169,15 @@ describe('soulText', () => {
 
   it('names the triggers that are off in the first message', () => {
     const triggers = [{ name: 'CI', prompt: 'p', when: { type: 'github', event: 'ciFailed' } }] as const
-    expect(kickoffText('Ask me.', triggers, 'German')).toContain('still off: “CI”')
-    expect(kickoffText('Ask me.', triggers, 'German')).toContain('answer in German')
-    expect(kickoffText('Ask me.', [], 'English')).toBe('Hello! This is our first chat. Ask me.')
+    expect(kickoffText('Ask me.', triggers, 'German', [])).toContain('still off: “CI”')
+    expect(kickoffText('Ask me.', triggers, 'German', [])).toContain('answer in German')
+    expect(kickoffText('Ask me.', [], 'English', ['slack'])).toBe('Hello! This is our first chat. Ask me.')
+  })
+
+  it('tells a bot about a connection its template needs', () => {
+    expect(kickoffText('Do you have tools for Slack?', [], 'English', ['linear', 'slack'])).toContain(
+      'Mood Code itself is connected to Slack.'
+    )
   })
 })
 
@@ -213,6 +230,7 @@ describe('handles, starters and notices', () => {
       overlap: 'skip',
       retries: 0,
       proposal: by === null ? null : { by, cap: 'supervised' },
+      pullRequestsIn: null,
       anchorAt: 0,
       createdAt: 0
     })

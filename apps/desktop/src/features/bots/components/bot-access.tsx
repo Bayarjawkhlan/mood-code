@@ -8,19 +8,23 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
+import { connectionOf, useConnections } from '@/features/connections/store'
 import { useProviders } from '@/features/models/store'
 import { RulesList } from '@/features/schedules/components/rules-list'
 import { ACCESS_OPTIONS } from '@/features/settings/constants'
 import { formatClock, timeAgo, useDateFormat } from '@/lib/dates'
 import { useTranslate } from '@/lib/i18n'
 import { ipc } from '@/lib/ipc'
-import type { Access, AccessDraft, Asker, Bot, BotActivity, ChannelStatus } from '@/lib/ipc'
+import type { Access, AccessDraft, Asker, Bot, BotActivity, ChannelStatus, Person } from '@/lib/ipc'
 import { cn } from '@/lib/utils'
 import { RefreshCwIcon, ShieldIcon, XIcon } from 'lucide-react'
 import { ACTIVITY_SHOWN, AT_ONCE_OPTIONS, DIRECT_PER_HOUR, GITHUB_POLL_SECONDS } from '../constants'
 import { useBots } from '../store'
 import { checkGithubNow, saveAccess } from '../utils'
 import { isGithubLogin, mentionText, repoFromInput, ruleOwner } from '../views'
+import { ChannelRow } from './channel-row'
+import type { Dot } from './channel-row'
+import { AddPerson, ServiceChannel } from './service-channels'
 import { SourceTag } from './source-tag'
 
 const accessLevel = (access: Access) =>
@@ -36,6 +40,8 @@ export const BotAccess = ({ bot, now }: { bot: Bot; now: number }) => {
 
   const status = useBots((state) => state.github[bot.id] ?? null)
   const waiting = useBots((state) => state.waiting.filter((request) => request.botId === bot.id).length)
+
+  const hasLinear = useConnections((state) => connectionOf(state.statuses, 'linear') !== null)
 
   const kind = useProviders((state) => state.instances.find((instance) => instance.id === bot.instanceId)?.kind)
   const kindInfo = useProviders((state) => state.kinds.find((info) => info.kind === kind))
@@ -62,7 +68,13 @@ export const BotAccess = ({ bot, now }: { bot: Bot; now: number }) => {
   }, [bot.id])
 
   const save = (patch: Partial<AccessDraft>) =>
-    saveAccess(bot.id, { askers: bot.askers, github: bot.github, openReads: bot.openReads, ...patch })
+    saveAccess(bot.id, {
+      askers: bot.askers,
+      people: bot.people,
+      github: bot.github,
+      openReads: bot.openReads,
+      ...patch
+    })
 
   const handleAddRepo = async (event: FormEvent) => {
     event.preventDefault()
@@ -89,6 +101,16 @@ export const BotAccess = ({ bot, now }: { bot: Bot; now: number }) => {
 
   const handleRemoveAsker = (login: string) =>
     void save({ askers: bot.askers.filter((asker) => asker.login !== login) })
+
+  const isPerson = (one: Person, other: Person) => one.service === other.service && one.id === other.id
+
+  const handlePerson = (person: Person, patch: Partial<Person>) =>
+    void save({ people: bot.people.map((other) => (isPerson(person, other) ? { ...other, ...patch } : other)) })
+
+  const handleRemovePerson = (person: Person) =>
+    void save({ people: bot.people.filter((other) => !isPerson(person, other)) })
+
+  const handleAddPerson = (person: Person) => void save({ people: [...bot.people, person] })
 
   const name = bot.name
   const mention = mentionText(bot.handle)
@@ -246,22 +268,18 @@ export const BotAccess = ({ bot, now }: { bot: Bot; now: number }) => {
               </Trans>
             </p>
           </ChannelRow>
-          <ChannelRow tag='SL' title={t`Slack`} dot='off' isMuted>
-            <Trans>Socket Mode, with no public URL. Comes in a later version.</Trans>
-          </ChannelRow>
-          <ChannelRow tag='LN' title={t`Linear`} dot='off' isMuted>
-            <Trans>Reads issues that mention or are labeled for {name}. Comes in a later version.</Trans>
-          </ChannelRow>
+          <ServiceChannel service='slack' bot={bot} now={now} />
+          <ServiceChannel service='linear' bot={bot} now={now} />
           <ChannelRow tag='WH' title={t`Webhooks`} dot='off' isMuted>
             <Trans>Need a public URL, so a relay or a tunnel. Not in this version.</Trans>
           </ChannelRow>
         </section>
 
         <section className='flex flex-col gap-3'>
-          <div className='flex items-center gap-3'>
-            <SectionLabel>
-              <Trans>Who can ask</Trans>
-            </SectionLabel>
+          <SectionLabel>
+            <Trans>Who can ask</Trans>
+          </SectionLabel>
+          <div className='flex flex-wrap items-center gap-1.5'>
             <form onSubmit={(event) => void handleAddAsker(event)} className='flex items-center gap-1.5'>
               <Input
                 value={loginInput}
@@ -278,6 +296,8 @@ export const BotAccess = ({ bot, now }: { bot: Bot; now: number }) => {
                 <Trans>Add person</Trans>
               </Button>
             </form>
+            <AddPerson bot={bot} service='slack' onAdd={handleAddPerson} />
+            <AddPerson bot={bot} service='linear' onAdd={handleAddPerson} />
           </div>
           <p id='login-problem' role='status' className='text-[12.5px] text-warn empty:hidden'>
             {loginProblem}
@@ -381,13 +401,43 @@ export const BotAccess = ({ bot, now }: { bot: Bot; now: number }) => {
                 </td>
                 <td />
               </tr>
+              {hasLinear ? (
+                <tr className='h-11 border-b border-line'>
+                  <td>
+                    <Trans>Your Linear account</Trans>
+                  </td>
+                  <td>
+                    <SourceTag tag='LN' />
+                  </td>
+                  <td>
+                    <AccessLabel access='supervised' />
+                  </td>
+                  <td className='text-muted-foreground'>
+                    <Trans>Everything, once you approve it</Trans>
+                  </td>
+                  <td />
+                </tr>
+              ) : null}
               {bot.askers.map((asker) => (
                 <AskerRow
                   key={`${asker.login}:${asker.canAskFor}`}
+                  name={asker.login}
+                  tag='GH'
                   asker={asker}
                   othersMax={bot.accessOthersMax}
                   onChange={(patch) => handleAsker(asker.login, patch)}
                   onRemove={() => handleRemoveAsker(asker.login)}
+                />
+              ))}
+              {bot.people.map((person) => (
+                <AskerRow
+                  key={`${person.service}:${person.id}:${person.canAskFor}`}
+                  name={person.name}
+                  tag={person.service === 'linear' ? 'LN' : 'SL'}
+                  asker={person}
+                  othersMax={bot.accessOthersMax}
+                  onChange={(patch) => handlePerson(person, patch)}
+                  onRemove={() => handleRemovePerson(person)}
                 />
               ))}
               <tr className='h-11 border-b border-line text-muted-foreground'>
@@ -449,8 +499,6 @@ export const BotAccess = ({ bot, now }: { bot: Bot; now: number }) => {
   )
 }
 
-type Dot = 'ok' | 'warn' | 'bad' | 'off'
-
 const githubDot = (bot: Bot, status: ChannelStatus | null): Dot => {
   if (!bot.github.enabled || bot.paused || bot.github.repos.length === 0) return 'off'
   switch (status?.state) {
@@ -472,38 +520,6 @@ const SectionLabel = ({ children }: { children: ReactNode }) => (
   <div className='flex items-center gap-3'>
     <h2 className='label'>{children}</h2>
     <span aria-hidden className='h-px flex-1 bg-line' />
-  </div>
-)
-
-type ChannelRowProps = {
-  tag: string
-  title: string
-  dot: Dot
-  isMuted?: boolean
-  action?: ReactNode
-  children: ReactNode
-}
-
-const ChannelRow = ({ tag, title, dot, isMuted = false, action, children }: ChannelRowProps) => (
-  <div className={cn('flex items-start gap-3 border-b border-line py-3.5', isMuted && 'opacity-60')}>
-    <SourceTag tag={tag} className='mt-0.5' />
-    <div className='flex min-w-0 flex-1 flex-col gap-1'>
-      <h3 className='flex items-center gap-2 text-[13.5px] font-medium'>
-        {title}
-        <span
-          aria-hidden
-          className={cn(
-            'size-1.5 rounded-full',
-            dot === 'ok' && 'bg-ok',
-            dot === 'warn' && 'bg-warn',
-            dot === 'bad' && 'bg-bad',
-            dot === 'off' && 'bg-line2'
-          )}
-        />
-      </h3>
-      <div className='flex flex-col gap-1 text-[12.5px] text-muted-foreground'>{children}</div>
-    </div>
-    {action}
   </div>
 )
 
@@ -570,14 +586,18 @@ const AccessLabel = ({ access }: { access: Access }) => {
   )
 }
 
+type Allowance = Pick<Asker, 'maxAccess' | 'canAskFor'>
+
 type AskerRowProps = {
-  asker: Asker
+  name: string
+  tag: string
+  asker: Allowance
   othersMax: Access
-  onChange: (patch: Partial<Asker>) => void
+  onChange: (patch: Partial<Allowance>) => void
   onRemove: () => void
 }
 
-const AskerRow = ({ asker, othersMax, onChange, onRemove }: AskerRowProps) => {
+const AskerRow = ({ name, tag, asker, othersMax, onChange, onRemove }: AskerRowProps) => {
   const { t } = useLingui()
   const translate = useTranslate()
 
@@ -587,17 +607,16 @@ const AskerRow = ({ asker, othersMax, onChange, onRemove }: AskerRowProps) => {
     if (canAskFor.trim() !== asker.canAskFor) onChange({ canAskFor })
   }
 
-  const login = asker.login
   const options = ACCESS_OPTIONS.filter((option) => accessLevel(option.id) <= accessLevel(othersMax))
   return (
     <tr className='h-11 border-b border-line'>
-      <td>{login}</td>
+      <td>{name}</td>
       <td>
-        <SourceTag tag='GH' />
+        <SourceTag tag={tag} />
       </td>
       <td>
         <Select value={asker.maxAccess} onValueChange={(value) => onChange({ maxAccess: value as Access })}>
-          <SelectTrigger aria-label={t`Most access for ${login}`} size='sm' className='w-44 text-[12.5px]'>
+          <SelectTrigger aria-label={t`Most access for ${name}`} size='sm' className='w-44 text-[12.5px]'>
             <SelectValue />
           </SelectTrigger>
           <SelectContent position='popper' align='start'>
@@ -621,18 +640,20 @@ const AskerRow = ({ asker, othersMax, onChange, onRemove }: AskerRowProps) => {
             if (event.key === 'Enter') event.currentTarget.blur()
           }}
           placeholder={t`Anything; the bot reads this`}
-          aria-label={t`What ${login} can ask for`}
+          aria-label={t`What ${name} can ask for`}
           className='h-7 md:text-[12.5px]'
         />
       </td>
       <td>
-        <button type='button' aria-label={t`Remove ${login}`} onClick={onRemove} className='icon-action'>
+        <button type='button' aria-label={t`Remove ${name}`} onClick={onRemove} className='icon-action'>
           <XIcon />
         </button>
       </td>
     </tr>
   )
 }
+
+const DROPPED: ReadonlySet<BotActivity['kind']> = new Set(['dropped', 'nobodyNamed', 'alreadyWorking', 'edited'])
 
 const ActivityRow = ({ entry, now }: { entry: BotActivity; now: number }) => {
   const who = entry.login === null ? null : `@${entry.login}`
@@ -668,6 +689,12 @@ const ActivityRow = ({ entry, now }: { entry: BotActivity; now: number }) => {
             Could not reply on {where}: {detail}
           </Trans>
         )
+      case 'nobodyNamed':
+        return <Trans>Dropped on {where}: the service does not say who did it</Trans>
+      case 'alreadyWorking':
+        return <Trans>Dropped on {where}: a run for it is still going</Trans>
+      case 'edited':
+        return <Trans>Dropped on {where}: the text was edited after it was written</Trans>
     }
   })()
   return (
@@ -675,7 +702,7 @@ const ActivityRow = ({ entry, now }: { entry: BotActivity; now: number }) => {
       <span
         className={cn(
           'min-w-0 flex-1 truncate',
-          entry.kind === 'dropped' && 'text-muted-foreground',
+          DROPPED.has(entry.kind) && 'text-muted-foreground',
           entry.kind === 'replyFailed' && 'text-bad'
         )}
       >

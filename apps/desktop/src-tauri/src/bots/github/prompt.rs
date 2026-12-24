@@ -230,6 +230,7 @@ mod tests {
             overlap: Overlap::Wait,
             retries: 0,
             proposal: None,
+            pull_requests_in: None,
             anchor_at: 0,
             created_at: 0,
         };
@@ -290,6 +291,7 @@ mod tests {
             overlap: Overlap::Wait,
             retries: 0,
             proposal: None,
+            pull_requests_in: None,
             anchor_at: 0,
             created_at: 0,
         };

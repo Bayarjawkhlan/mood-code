@@ -293,8 +293,9 @@ Chromium runtimes. One Tauri app cuts that memory.
   chat, Rename, Pause, Mark as read, Mute, Settings, Export and Delete. **New bot** opens
   **Bot templates**: 24 templates in six categories with a search and a category filter, and for each one a sample of
   its chat, what it does first, its skills, its triggers (they start off) and its connectors. **Needs setup** marks a
-  template whose connector is missing: GitHub needs a signed-in `gh`, Slack, Linear and Google an MCP server of the
-  chosen agent. A template, **Blank bot** or **From a link or file** leads to the form: face, name (its handle,
+  template whose connector is missing: GitHub needs a signed-in `gh`, Slack and Linear a connection under Services or an
+  MCP server of the chosen agent, Google an MCP server. With only the connection people can start the bot there, and
+  the template says that reading older messages or issues takes an MCP server. A template, **Blank bot** or **From a link or file** leads to the form: face, name (its handle,
   `@moss`, comes from it, in Latin letters for a Cyrillic name, and can be edited there), who it is, what it watches, does and reports (these write `SOUL.md`), a switch per skill and
   trigger, the agent and model, its projects, Your access (default Auto), Others' access (default Supervised; the most
   anyone else's request runs with) and Look around. Nothing is saved before **Create bot**. A bot from a template
@@ -306,7 +307,7 @@ Chromium runtimes. One Tauri app cuts that memory.
   projects and the default access, its triggers start off, and its chat waits for the first message.
   Each bot opens as its own page tab with a sidebar: status ("Working · This Mac"), **Home** (with its Needs you
   count), **Chat**, **Triggers** (count), **Access** (how many other people can ask), **Soul, memory and skills**, **Settings**, its **Workers**, the home folder, "Works while this Mac is awake" and
-  **Pause**, and its **Chats**. **Settings** has the face, name, agent and model, projects, both access levels, Look around (what to look
+  **Pause**, and its **Chats**. **Settings** has the face, name, agent and model, projects, **Commits its work** (on; off leaves a worker's changes uncommitted in its worktree), both access levels, Look around (what to look
   for, how often, between which hours, weekdays only), notifications (everything, only when it needs you, nothing),
   home folder, **Export bot…** (a bot file with the soul and the skills and triggers you pick, each shown in full
   with repository names, paths and likely keys marked; triggers you have not approved are left out; memory only when you turn it on, after seeing it) and Delete: the chat is deleted, the soul, memory and skills go to the Trash, the
@@ -343,10 +344,13 @@ Chromium runtimes. One Tauri app cuts that memory.
   every save keeps the replaced text in `.backups/` (the last 10 per file). When the folder is gone, every page of the
   bot says so, and this one says where it was and offers to find it, make a new empty one or delete the bot. **Triggers** lists each trigger (clock
   icon, name, when, last run and next run, an on/off switch) with **New trigger**; a trigger opens in an editor
-  beside the list: name, **When** (Schedule or GitHub; Slack and Linear are shown but wait for their channels, Webhook
-  waits for a relay), for a schedule the repeat (the same choices as in Automations, with the next times and the time
+  beside the list: name, **When** (Schedule, GitHub, Slack or Linear; Webhook waits for a relay), for a schedule the repeat (the same choices as in Automations, with the next times and the time
   zone), **Do** (the instructions), **Work in** (the bot's chat, a new worktree of one of its
-  projects, or a project's main folder), **Access** (the lower of it and the bot's, also for runs in its chat),
+  projects, or a project's main folder), **Open a draft pull request** (off; needs a new worktree and a bot that commits
+  its work: after the run Mood Code itself pushes the bot's own branch to the GitHub repository that was set when you
+  turned it on, and opens a draft; the agent cannot push; the branch stays in the worktree, and the thread says why, when
+  it has commits this run did not make, a file that looks like a password or key, or a file GitHub acts on by itself,
+  such as a workflow; the pull request starts no bot and no automation), **Access** (the lower of it and the bot's, also for runs in its chat),
   what to do **if the last run is still going** (skip, wait, or side by side in worktrees), **tries again** after a
   failure, **Test** (runs the saved trigger once now with the newest matching event or marked samples), Save, Discard, Delete
   and its last runs (a click opens the chat or the worker). Waiting events queue, up to 20, and survive a restart; turning
@@ -365,13 +369,21 @@ Chromium runtimes. One Tauri app cuts that memory.
   @<handle> mentioned and more), its **Repositories** (`owner/name`) and conditions, the same as in Automations; its
   instructions get `{run.url}`, `{run.log}` (the `gh run view --log-failed` command), `{commit.sha}`, `{pr.url}`,
   `{issue.url}`, `{author}` and the like filled in, and titles and text from GitHub follow, wrapped as untrusted
-  outside content. **Access** shows **Channels** (Chat, always on; **GitHub** with an on/off switch, the repositories
+  outside content. A **Slack** trigger picks channels the app was invited to and starts when somebody writes
+  `@Mood Code moss …` there; the bot's name can be left out when it is the only one that listens in the channel, and
+  otherwise the reply lists the bots. A channel the app has left shows on the trigger and on the Slack row. A **Linear** trigger picks teams and starts when a label is added or `@moss` is
+  written in a comment. Both start only for people on Who can ask, for a label the person who added it; when Linear does
+  not say who that was, nothing starts and Activity says so. A run gets the lowest of the person's level, the trigger's
+  and the bot's level for others. The answer goes into the message's thread or a comment on the issue, once, also when
+  the run failed. An issue does not start the same trigger again while its run is open. After a break Mood Code reads
+  back up to 24 hours, and at most five runs start a minute from what it missed. **Access** shows **Channels** (Chat, always on; **GitHub** with an on/off switch, the repositories
   it listens on, the `gh` account, its state: listening and when it last checked, slowed down by GitHub until a time,
   signed out, or an error; Check now; and the How to ask line, "write `@moss` in an issue, a pull request or a
-  comment", and **Requests at the same time**, 2 unless you change it; Slack, Linear and Webhooks shown as not yet), **Who can ask** (the warning that anyone listed can make the
+  comment", and **Requests at the same time**, 2 unless you change it; **Slack** and **Linear** with where the bot listens, the state of the connection and how to
+  ask; Webhooks shown as not yet), **Who can ask** (the warning that anyone listed can make the
   bot run commands with your access and that Mood Code checks the list before the agent sees a request; a table of
   Who, Where, Most access (up to the bot's Others' access) and Can ask for (shown to the bot), with you in Mood Code first at your
-  access, your GitHub account at Supervised, and **Anyone else: ignored, not answered** last; Add person by GitHub username), **Always allowed** (what you
+  access, your GitHub account at Supervised, and **Anyone else: ignored, not answered** last; Add person by GitHub username, or picked from the people in Slack or Linear), **Always allowed** (what you
   let this bot do without asking, from **Always allow for this bot** on an approval of your own request in its chat;
   never for others' requests or triggers, and cleared when its agent, home folder, projects or your access change) and
   **Activity** (requests,
@@ -986,13 +998,15 @@ Chromium runtimes. One Tauri app cuts that memory.
   macOS blocks Mood Code, says so with a button to System Settings. Clicking a notification brings the window back
   and opens its thread or terminal. The Dock icon counts threads waiting for approval or an answer (switchable), and
   the in-app toast still covers the focused window. Settings from the old single mode carry over.
-- **Services** (spec `_root/0095`, part E): Settings → Services shows GitHub and Linear: who is signed in, the last
+- **Services** (spec `_root/0095`, part E): Settings → Services shows GitHub, Linear and Slack: who is signed in, the last
   contact, what uses the connection and Test. GitHub signs in through `gh`, and its row links to Source control. Linear
   takes a personal API key, which is tested before it is kept in the macOS keychain, or on Windows and Linux in a file
   only the user can read. The key never comes back to the window and goes to no agent, and no command that opens, copies or
   searches files touches a key file. Replace key and Disconnect are on
   the row, and Disconnect names what stops. A key Linear no longer accepts shows there and once in the Inbox, and nothing
-  is asked until it is replaced. When Linear asks Mood Code to wait, it waits that long. Slack and bot triggers come next.
+  is asked until it is replaced. When Linear asks Mood Code to wait, it waits that long. Slack takes an app of your own: the row opens Slack's page with the manifest filled in, says where to
+  install it and where its two tokens are, and checks both and the app's permissions. The names of the triggers that use Linear or Slack show
+  on their rows.
 - **Source control** (spec `desktop/0019`): Settings → Source control shows Git (version, or why it is missing) and
   the source control providers GitHub, GitLab, Forgejo / Gitea and Azure DevOps (Bitbucket listed as coming soon),
   each with its CLI version, sign-in state, Install, Sign in and an on/off switch. Switching on a missing provider

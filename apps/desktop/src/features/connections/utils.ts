@@ -41,10 +41,12 @@ export const testConnection = async (service: ConnectionService) => {
 }
 
 export const disconnect = async (service: ConnectionService) => {
-  const { name } = SERVICES[service]
+  const { name, fields } = SERVICES[service]
   try {
     await ipc.connectionDisconnect(service)
-    toast(t`${name} is disconnected`, { description: t`Its key was deleted from this computer.` })
+    const description =
+      fields.length > 1 ? t`Its tokens were deleted from this computer.` : t`Its key was deleted from this computer.`
+    toast(t`${name} is disconnected`, { description })
   } catch (error) {
     toast.error(t`Could not disconnect ${name}`, { description: String(error) })
   }

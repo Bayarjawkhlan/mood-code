@@ -2,6 +2,8 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Spinner } from '@/components/ui/spinner'
+import { useBots } from '@/features/bots/store'
+import { leftChannels } from '@/features/bots/views'
 import { useNow } from '@/hooks/use-now'
 import { formatClock, timeAgo, useDateFormat } from '@/lib/dates'
 import { useTranslate } from '@/lib/i18n'
@@ -23,6 +25,12 @@ export const KeyServiceRow = ({ service, uses }: KeyServiceRowProps) => {
   const { t } = useLingui()
   const translate = useTranslate()
   const statuses = useConnections((state) => state.statuses)
+  const missing = useBots(({ bots, services }) =>
+    leftChannels(
+      bots.flatMap((bot) => bot.triggers),
+      services[service]?.leftChannels
+    )
+  )
 
   useDateFormat()
 
@@ -73,7 +81,8 @@ export const KeyServiceRow = ({ service, uses }: KeyServiceRowProps) => {
       ? t`Its key is stored, but the account it belongs to is not known. Test looks it up.`
       : t`Signed in as ${user} in ${workspace}`,
     ...(contact === null ? [] : [t`Last contact: ${contact}`]),
-    ...(waits === null ? [] : [t`${name} asked Mood Code to wait until ${waits}.`])
+    ...(waits === null ? [] : [t`${name} asked Mood Code to wait until ${waits}.`]),
+    ...(missing === '' ? [] : [t`The app is no longer in ${missing}. Invite it there with /invite.`])
   ]
   return (
     <ServiceRow
@@ -93,7 +102,7 @@ export const KeyServiceRow = ({ service, uses }: KeyServiceRowProps) => {
           </Button>
           {isEditing ? null : (
             <Button size='sm' variant={isRefused ? 'default' : 'outline'} onClick={() => setEditing(true)}>
-              <Trans>Replace key…</Trans>
+              {SERVICES[service].fields.length > 1 ? <Trans>Replace tokens…</Trans> : <Trans>Replace key…</Trans>}
             </Button>
           )}
           <Button size='sm' variant='outline' onClick={() => setLeaving(true)}>
